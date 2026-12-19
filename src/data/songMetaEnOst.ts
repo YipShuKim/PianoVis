@@ -2067,4 +2067,19 @@ export const SONG_META_EN_OST: SongEnglishMetaMap = {
       "From bar 49, play only the top notes until you can sing the melody. Add the inner notes softly enough to keep that line clear.",
     ],
   },
+  "ost-lalaland-someone-in-the-crowd": {
+    description: "In this complete 68-bar piano solo from La La Land, Mia and her roommates' dance number opens with crisp double notes. Octaves in both hands give way to syncopated chords and a bright C major ending.",
+    techniqueFocus: ["Staccato double notes", "Dotted rhythms and syncopation", "Octaves in both hands"],
+    eraOrStyle: "Film musical · Jazz-pop piano solo",
+    year: "2016",
+    originalLang: "English",
+    catalogOpus: "La La Land Original Motion Picture Soundtrack",
+    detailedIntro: "In Someone in the Crowd, Mia's roommates coax her into joining them at a party. In this piano solo, Justin Hurwitz's tune starts with short pairs of notes. The right hand drops into a lower register in bar 9 and answers an octave higher at forte in bar 13. Both hands then take up the rhythm in octaves.\n\nThe complete 68-bar solo is in E♭ major, in 4/4 at 130 BPM. A C minor chord fills bar 53. The opening syncopation returns in fuller chords at bar 54, marked rubato. In the final bar, E natural brightens the harmony to C major. Hold the chord in both hands for all four beats.",
+    practiceTips: [
+      "Release both notes together on beats one and two. Divide beat three into four parts. Play the next pair on the last subdivision and hold through the first half of beat four without striking again.",
+      "From bar 17, play just the upper note of each octave in both hands to line up the syncopation. Add the lower notes, relaxing your wrists between attacks.",
+      "In bar 44, catch the low G octave with the pedal and move your left hand up to play G, F, D. Hold the right-hand chord through beat two of bar 45.",
+      "From bar 54, count the eighth rests on beats one and two before letting the tempo follow the phrase. On beat four of bar 62, sustain the right-hand chord while the left hand strikes again.",
+    ],
+  },
 };

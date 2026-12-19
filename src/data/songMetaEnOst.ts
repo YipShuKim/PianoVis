@@ -2039,4 +2039,18 @@ export const SONG_META_EN_OST: SongEnglishMetaMap = {
     detailedIntro: "Composed by Hans Zimmer, Beyond My Beloved Horizon (Pirates 5) is arranged here for solo piano in A Minor (3/4, 109 BPM, 776 notes), preserving the signature phrasing, harmonic sweep, and dramatic character of the original soundtrack.",
     practiceTips: ["Shape the pure white-key balance of A Minor, letting the main theme ring cleanly above inner accompaniment.", "Follow the natural lilt of 3/4 meter around 109 BPM so phrasing flows gracefully.", "Refresh the sustain pedal cleanly at chord changes to combine rich resonance with crisp articulation."],
   },
+  "ost-lalaland-mia-sebastian": {
+    description: "Expressive solo piano arrangement of Mia & Sebastian's Theme from La La Land (Justin Hurwitz) in F# Minor, capturing its bittersweet 3/4 waltz lyricism and sweeping octave reprise.",
+    techniqueFocus: ["Gentle 3/4 waltz lilt", "Legato octave melody voicing", "Clean harmonic pedaling"],
+    eraOrStyle: "Modern Film Score Lyrical Waltz",
+    year: "2016",
+    originalLang: "English",
+    catalogOpus: "La La Land Original Motion Picture Soundtrack",
+    detailedIntro: "Composed by Justin Hurwitz for the Academy Award-winning film La La Land (2016), Mia & Sebastian's Theme serves as the emotional leitmotif throughout the soundtrack. This solo piano arrangement in F# Minor (3/4, 80 BPM, 237 notes) preserves the delicate opening theme, soaring octave reprise, lyrical B section, and ascending harmonic build.",
+    practiceTips: [
+      "Settle comfortably into the three sharps of F# Minor (F#, C#, G#) with a hushed, singing opening touch.",
+      "Shape the natural 3/4 waltz lilt around 80 BPM, voicing the top pinky melody cleanly in the octave reprise.",
+      "Refresh the sustain pedal on each barline harmony change to keep ascending bass passages crisp and transparent.",
+    ],
+  },
 };

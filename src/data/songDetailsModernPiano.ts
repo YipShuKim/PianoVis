@@ -2468,4 +2468,22 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "随和声变换干净浅踩更换延音踏板，兼顾电影感共鸣与清晰颗粒。",
     ],
   },
+  "ost-lalaland-mia-sebastian": {
+    names: {
+      popular: [],
+      officialZh: "米娅与塞巴斯蒂安的主题曲（爱乐之城）",
+      officialEn: "Mia & Sebastian's Theme (La La Land)",
+      original: "Mia & Sebastian's Theme",
+      originalLang: "英语",
+      catalogOpus: "电影《爱乐之城》原声专辑（Justin Hurwitz）",
+    },
+    year: "2016",
+    eraOrStyle: "现代电影配乐 · 抒情圆舞曲钢琴独奏",
+    detailedIntro: "《米娅与塞巴斯蒂安的主题曲》（Mia & Sebastian's Theme）由贾斯汀·赫尔维茨作曲，是第 89 届奥斯卡最佳原创配乐《爱乐之城》（La La Land）贯穿全片的灵魂主题。以轻柔的 f♯ 小调 3/4 拍圆舞曲开篇，中段推向温暖而克制的八度高潮，兼具爵士浪漫气息与淡淡的怅惘。\n\n本钢琴独奏谱采用 f♯ 小调、3/4 拍（80 BPM，共 237 个音符），保留了主题陈述、八度再现与 B 段转折的完整层次，并对双手分部、音符时值、强弱起伏与踏板换踏进行了精校。来源：`thewildwestmidis/midis`。",
+    practiceTips: [
+      "熟悉 f♯ 小调三个升号（F♯、C♯、G♯）的黑键手型，开篇保持如梦似幻的轻柔触键。",
+      "稳住 3/4 拍圆舞曲的轻盈摆动（强—弱—弱），中段八度主题用右手五指贴键突出上声部旋律。",
+      "每小节低音和弦更换时干净浅换延音踏板，第 16 小节左手上行八度渐强推进时注意声部衔接。",
+    ],
+  },
 };

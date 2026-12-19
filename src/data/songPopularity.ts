@@ -705,6 +705,7 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'ost-lemon': 95,
   'ost-uchiage-hanabi': 94,
   'ost-city-of-stars': 94,
+  'ost-lalaland-mia-sebastian': 96,
   'ost-moon-river': 94,
   'ost-cinema-paradiso': 93,
   'ost-schindlers-list': 93,

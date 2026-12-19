@@ -736,7 +736,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         }
       }
       pianoAudio.stopAll();
-      pianoAudio.pauseKeepAlive();
       metronomeAudio.stopAll();
       solfegeVoiceAudio.stopAll();
     };

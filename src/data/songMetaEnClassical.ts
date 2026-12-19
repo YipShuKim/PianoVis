@@ -133,15 +133,15 @@ export const SONG_META_EN_CLASSICAL: SongEnglishMetaMap = {
   },
   "beg-auld-lang-syne": {
     description: "Beloved Scottish folk melody sung worldwide at farewells and New Year celebrations, ideal for lyrical beginner playing.",
-    techniqueFocus: ["Lyrical legato phrasing", "F-major black-key comfort", "Steady pickup entries"],
+    techniqueFocus: ["Lyrical legato phrasing", "G-major black-key comfort", "Steady pickup entries"],
     eraOrStyle: "Scottish Folk Song · Public-Domain Score",
     year: "18th c.",
     originalLang: "Scots / English",
     catalogOpus: "Traditional Scottish folk tune",
-    detailedIntro: "Immortalized by poet Robert Burns in 1788, \"Auld Lang Syne\" evokes warmth, friendship, and bittersweet nostalgia around the globe.\n\nThis straightforward public-domain version focuses on smooth dotted rhythms and clean, heartfelt phrasing in F major.",
+    detailedIntro: "Immortalized by poet Robert Burns in 1788, \"Auld Lang Syne\" evokes warmth, friendship, and bittersweet nostalgia around the globe.\n\nThis straightforward public-domain version focuses on smooth dotted rhythms and clean, heartfelt phrasing in G major.",
     practiceTips: [
       "Guide every upbeat pickup smoothly into the following downbeat.",
-      "Prepare the B-flat in F major comfortably on the key surface before playing.",
+      "Prepare the F-sharp in G major comfortably on the key surface before playing.",
       "Shape the soaring chorus phrase gently without forcing the top note.",
     ],
   },

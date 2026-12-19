@@ -328,16 +328,8 @@ export class PianoAudioEngine {
   private readonly contextRecreatedListeners = new Set<(ctx: AudioContext) => void>();
   private handleCtxStateChange: (() => void) | null = null;
   private recoverPromise: Promise<boolean> | null = null;
-  private keepAliveAudio: HTMLAudioElement | null = null;
   private lastObservedAudioTime = -1;
   private lastObservedAdvanceMs = 0;
-
-  /**
-   * 12.5ms valid 16-bit mono 8kHz silent PCM WAV data-URI used to lock the
-   * iOS/iPadOS media playback route (bypasses mute switch & transient drops).
-   */
-  private static readonly SILENT_WAV_DATA_URI =
-    'data:audio/wav;base64,UklGRuwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YcgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
 
   private observeHardwareClock(ctx: AudioContext): void {
     if (ctx.state !== 'running') return;
@@ -361,42 +353,6 @@ export class PianoAudioEngine {
       return false;
     }
     return performance.now() - this.lastObservedAdvanceMs >= 1000;
-  }
-
-  /**
-   * Synchronously unlocks/keeps alive the iOS media audio route inside a user
-   * gesture using a quiet looping silent PCM WAV (`volume = 0.01`, unmuted).
-   */
-  private ensureIosAudioRouteUnlocked(): void {
-    if (this.disposed || typeof document === 'undefined') return;
-    try {
-      if (!this.keepAliveAudio) {
-        const audio = document.createElement('audio');
-        audio.setAttribute('playsinline', '');
-        audio.setAttribute('webkit-playsinline', '');
-        audio.loop = true;
-        audio.preload = 'auto';
-        audio.src = PianoAudioEngine.SILENT_WAV_DATA_URI;
-        audio.muted = false;
-        audio.volume = 0.01;
-        this.keepAliveAudio = audio;
-      }
-      if (this.keepAliveAudio.paused) {
-        void this.keepAliveAudio.play().catch(() => {});
-      }
-    } catch {
-      // Safe to ignore on restricted environments
-    }
-  }
-
-  /** Pauses the hidden iOS audio route keep-alive element when entering background. */
-  pauseKeepAlive(): void {
-    if (!this.keepAliveAudio) return;
-    try {
-      this.keepAliveAudio.pause();
-    } catch {
-      // ignore
-    }
   }
 
   /** Exposes the shared post-fader master limiter input for vocal/aux buses. */
@@ -538,9 +494,6 @@ export class PianoAudioEngine {
     const fromGesture = opts?.fromGesture === true;
 
     this.configureAudioSession();
-    if (fromGesture) {
-      this.ensureIosAudioRouteUnlocked();
-    }
 
     let ctx = this.ensureContext();
     if (!ctx) return Promise.resolve(false);
@@ -1344,8 +1297,6 @@ export class PianoAudioEngine {
     this.abortControllers.clear();
 
     this.stopAll();
-    this.pauseKeepAlive();
-    this.keepAliveAudio = null;
     this.statusListeners.clear();
     this.audioStateListeners.clear();
     this.contextRecreatedListeners.clear();

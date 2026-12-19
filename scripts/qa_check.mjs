@@ -1,0 +1,151 @@
+/**
+ * Static QA guard for PianoVis catalog integrity, docs counts, metadata, and boilerplate copy.
+ * Usage:
+ *   npm run qa:check
+ *   node scripts/qa_check.mjs --strict-copy   # fail on boilerplate hits too
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const STRICT_COPY = process.argv.includes('--strict-copy');
+const BUILTIN_COUNT = 5;
+
+const errors = [];
+const warnings = [];
+
+function readText(rel) {
+  return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+}
+
+function listFiles(relDir, filterFn) {
+  const full = path.join(ROOT, relDir);
+  if (!fs.existsSync(full)) return [];
+  return fs
+    .readdirSync(full)
+    .filter(filterFn)
+    .sort()
+    .map((f) => path.join(relDir, f));
+}
+
+// 1. Score JSON files vs catalog entries
+const scoreFiles = listFiles('public/scores', (f) => f.endsWith('.json'));
+const scoreIds = new Set(scoreFiles.map((f) => path.basename(f, '.json')));
+
+const catalogFiles = listFiles('src/data/catalog', (f) => f.endsWith('.ts'));
+const catalogIds = [];
+const scoreUrls = [];
+for (const rel of catalogFiles) {
+  const src = readText(rel);
+  for (const m of src.matchAll(/\bid:\s*['"]([^'"]+)['"]/g)) catalogIds.push(m[1]);
+  for (const m of src.matchAll(/scoreUrl:\s*['"]\/scores\/([^'"]+)\.json['"]/g)) scoreUrls.push(m[1]);
+}
+const dupCatalogIds = catalogIds.filter((id, i) => catalogIds.indexOf(id) !== i);
+if (dupCatalogIds.length > 0) {
+  errors.push(`Duplicate catalog ids: ${dupCatalogIds.slice(0, 10).join(', ')}`);
+}
+const missingScoreFiles = scoreUrls.filter((id) => !scoreIds.has(id));
+if (missingScoreFiles.length > 0) {
+  errors.push(`Catalog references missing score JSONs: ${missingScoreFiles.slice(0, 10).join(', ')}`);
+}
+const expectedTotal = BUILTIN_COUNT + scoreFiles.length;
+if (catalogIds.length !== scoreFiles.length) {
+  errors.push(`Catalog external count (${catalogIds.length}) != public/scores/*.json (${scoreFiles.length})`);
+}
+
+// 2. SONG_SLUGS uniqueness & completeness
+const slugSrc = readText('src/data/songSlugs.ts');
+const slugEntries = [...slugSrc.matchAll(/['"]([^'"]+)['"]\s*:\s*['"]([^'"]+)['"]/g)];
+const slugToIds = new Map();
+const idToSlug = new Map();
+for (const [, id, slug] of slugEntries) {
+  idToSlug.set(id, slug);
+  if (!slugToIds.has(slug)) slugToIds.set(slug, []);
+  slugToIds.get(slug).push(id);
+}
+const dupSlugs = [...slugToIds.entries()].filter(([, ids]) => ids.length > 1);
+if (dupSlugs.length > 0) {
+  errors.push(`Duplicate slugs: ${dupSlugs.slice(0, 10).map(([s, ids]) => `${s}(${ids.join(',')})`).join(', ')}`);
+}
+const missingSlugs = catalogIds.filter((id) => !idToSlug.has(id));
+if (missingSlugs.length > 0) {
+  errors.push(`Missing slugs for ${missingSlugs.length} songs: ${missingSlugs.slice(0, 10).join(', ')}`);
+}
+
+// 3. Docs total count alignment
+const readme = readText('README.md');
+const sources = readText('docs/SCORE_SOURCES.md');
+if (!readme.includes(`${expectedTotal} 首`) || !readme.includes(`${scoreFiles.length} 个`)) {
+  errors.push(`README.md counts out of date (expected total ${expectedTotal} / external ${scoreFiles.length})`);
+}
+if (!sources.includes(`${expectedTotal} 首`) || !sources.includes(`${scoreFiles.length} 份`)) {
+  errors.push(`docs/SCORE_SOURCES.md counts out of date (expected total ${expectedTotal} / external ${scoreFiles.length})`);
+}
+
+// 4. English metadata coverage check (spot major gaps)
+const enFiles = listFiles('src/data', (f) => /^songMetaEn.*\.ts$/.test(f) && !/(Loader|Types)\.ts$/.test(f));
+const enIds = new Set();
+for (const rel of enFiles) {
+  const src = readText(rel);
+  for (const m of src.matchAll(/^\s*['"]([a-z0-9-]+)['"]\s*:\s*\{/gm)) enIds.add(m[1]);
+}
+const missingEn = catalogIds.filter((id) => !enIds.has(id));
+if (missingEn.length > 10) {
+  errors.push(`Missing English metadata for ${missingEn.length} songs: ${missingEn.slice(0, 10).join(', ')}`);
+} else if (missingEn.length > 0) {
+  warnings.push(`Missing English metadata for ${missingEn.length} songs: ${missingEn.join(', ')}`);
+}
+
+// 5. Known opus mismatch guard (cls-br-rhap / cls-br-im2)
+const detailFiles = listFiles('src/data', (f) => /^songDetails.*\.ts$/.test(f));
+const allDetailsSrc = detailFiles.map((f) => readText(f)).join('\n');
+const rhapBlock = allDetailsSrc.match(/['"]cls-br-rhap['"]\s*:\s*\{[\s\S]{0,1200}?\n  \},/);
+if (rhapBlock && /Op\.?\s*79\s*No\.?\s*2/i.test(rhapBlock[0])) {
+  warnings.push('cls-br-rhap detail block still mentions Op.79 No.2 (title is Op.119 No.4)');
+}
+const im2Block = allDetailsSrc.match(/['"]cls-br-im2['"]\s*:\s*\{[\s\S]{0,1200}?\n  \},/);
+if (im2Block && /Op\.?\s*118\s*No\.?\s*2/i.test(im2Block[0])) {
+  warnings.push('cls-br-im2 detail block still mentions Op.118 No.2 (title is Op.116 No.2)');
+}
+
+// 6. Boilerplate copy check
+const BANNED_COPY = [
+  '旋律动人，情感层次鲜明',
+  '旋律细腻动人，情感层次丰富',
+  '呈现饱满声部层次与动人旋律',
+  '呈现细腻声部层次与动人旋律',
+  '经过动态音高序分手动校与人体工学指法优化',
+  '左右手声部清晰不打架',
+  '左右手清晰不倒置',
+  '适合流畅视奏与情感表达',
+  '采用非倒置双轨重排与人体工学指法',
+  '打开即弹',
+  '打开即可流畅演奏',
+  '源自 piano-midi.de',
+  '本版本整理自公共领域',
+  '本版本源自公开钢琴谱库',
+  '已重新规范左右手分配',
+  '并已清理开头空白小节',
+  '保留完整双轨声部与',
+  '保留了演奏级力度起伏与真实 CC64',
+];
+const copyCorpus = [...detailFiles, ...catalogFiles].map((f) => readText(f)).join('\n');
+let totalHits = 0;
+for (const phrase of BANNED_COPY) {
+  const count = copyCorpus.split(phrase).length - 1;
+  if (count > 0) {
+    totalHits += count;
+    const msg = `Boilerplate phrase "${phrase}": ${count}x`;
+    if (STRICT_COPY) errors.push(msg);
+    else warnings.push(msg);
+  }
+}
+
+console.log(
+  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}`,
+);
+for (const w of warnings) console.warn(`[qa:check] WARN: ${w}`);
+for (const e of errors) console.error(`[qa:check] FAIL: ${e}`);
+if (errors.length > 0) process.exit(1);
+console.log('[qa:check] PASS');

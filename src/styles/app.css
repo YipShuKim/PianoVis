@@ -392,12 +392,32 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.group-mode-segmented {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.group-mode-segmented::-webkit-scrollbar {
+  display: none;
 }
 
 .group-mode-segmented .segmented-btn {
   padding: 0 11px;
   height: 30px;
   font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .group-mode-segmented .segmented-btn {
+    padding: 0 7px;
+    font-size: 0.68rem;
+  }
 }
 
 .filter-panel {
@@ -3440,7 +3460,7 @@ input:focus-visible {
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1360px) {
   .control-bar {
     padding: 9px 12px 10px;
   }

@@ -33,6 +33,7 @@ import {
   matchesDifficultyTier,
 } from '../utils/difficulty';
 import { SONG_CATALOG, resolveSongDetails } from '../data/songCatalog';
+import { getSongSlug } from '../data/songSlugs';
 import { extractDisplayArtist, getSongPopularity } from '../data/songPopularity';
 import { computeClickBoost, PlayCountsMap } from '../utils/playHistory';
 import type { SongEnglishMeta } from '../data/songMetaEnTypes';
@@ -237,6 +238,8 @@ const CJK_RE = /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
 
 function normalizeSearchText(raw: string): string {
   return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[\s·.,，。()（）\-—_/:：'"!！?？]/g, '')
     .trim();
@@ -543,6 +546,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         [
           entry.titleZh,
           entry.titleEn,
+          getSongSlug(entry.id),
           entry.composer,
           artist,
           formatComposerForLang(entry.composer, 'en'),

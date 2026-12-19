@@ -1603,7 +1603,22 @@ const LIVE_TARGETS = [
   { id: 'pop-eason-fushishanxia', label: 'pop-eason-fushishanxia (富士山下)', beat: 96.0, fallbackTotalBeats: 432.0, extraBeats: [100.0, 108.0] },
   { id: 'la-campanella', scoreId: 'mxl-la-campanella', label: 'la-campanella / mxl-la-campanella (钟)', beat: 64.0, fallbackTotalBeats: 447.0, extraBeats: [80.0, 120.0] },
   { id: 'ost-luv-letter', label: 'ost-luv-letter M8 (Luv Letter 00:20/00:21)', beat: 28.5, fallbackTotalBeats: 320.0, extraBeats: [29.5, 32.5] },
+  { id: 'ost-cornfield-chase', label: 'ost-cornfield-chase (Interstellar held-note span b=19/63/147)', beat: 19.0, fallbackTotalBeats: 190.5, extraBeats: [63.25, 109.5, 147.0] },
 ];
+
+function loadSlugMap() {
+  // Routes are `/song/<slug>`; map score ids to slugs from src/data/songSlugs.ts.
+  const map = {};
+  try {
+    const src = readText('src/data/songSlugs.ts');
+    const re = /"([a-z0-9-]+)"\s*:\s*"([a-z0-9-]+)"/g;
+    let m;
+    while ((m = re.exec(src)) !== null) map[m[1]] = m[2];
+  } catch {
+    // ignore: fall back to raw ids
+  }
+  return map;
+}
 
 function readTotalBeats(songId, fallback) {
   try {
@@ -1674,10 +1689,15 @@ async function runLiveProbe() {
 
   try {
     await waitForServer(baseUrl, 20000);
-    const targets = LIVE_TARGETS.map((t) => ({
-      ...t,
-      totalBeats: readTotalBeats(t.scoreId ?? t.id, t.fallbackTotalBeats),
-    }));
+    const slugMap = loadSlugMap();
+    const targets = LIVE_TARGETS.map((t) => {
+      const scoreId = t.scoreId ?? t.id;
+      return {
+        ...t,
+        slug: slugMap[scoreId] ?? t.id,
+        totalBeats: readTotalBeats(scoreId, t.fallbackTotalBeats),
+      };
+    });
 
     const pyScript = `
 import json, sys, time
@@ -1710,7 +1730,7 @@ with sync_playwright() as p:
     page.on('requestfailed', lambda r: failed_requests.append(f'{r.url}: {r.failure}'))
 
     for t in targets:
-        url = f"{base_url}/song/{t['id']}"
+        url = f"{base_url}/song/{t.get('slug', t['id'])}"
         print(f"[live] checking {t['id']} -> {url}", file=sys.stderr, flush=True)
         page.goto(url, wait_until='domcontentloaded', timeout=30000)
         page.wait_for_function("typeof window.__PIANOVIS_AUDIT__ === 'function'", polling=250, timeout=30000)

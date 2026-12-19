@@ -8,16 +8,16 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **941 首** 曲目（5 首内置启蒙乐曲 + 936 份独立 JSON 乐谱）：
+当前版本共收录 **956 首** 曲目（5 首内置启蒙乐曲 + 951 份独立 JSON 乐谱）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
 | 练习曲（Etude） | 219 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project（`HOAI-droid/Pianooo`）+ `piano-midi.de` + `hsdllcw/everyonepiano-music-database`（拜厄 101 共 80、哈农 1–31、车尔尼 599/821/840、布格缪勒 Op.100/109、克莱门蒂 Op.36/教程、库劳 Op.20、巴赫创意曲/小前奏曲/笔记本） |
-| 古典音乐（Classical） | 180 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 126 首（35 + 25 + 26 + 40）+ `hsdllcw/everyonepiano-music-database` 13 首（8 + 5） |
-| 影视与纯音乐（OST） | 137 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首（8 + 51 + 48，覆盖电影、华语经典电视剧、游戏与动漫） |
+| 古典音乐（Classical） | 192 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首（35 + 25 + 26 + 40 + 柴可夫斯基《四季》补齐 8）+ Mutopia Project 4 首（维瓦尔第《四季》II. Largo）+ `hsdllcw/everyonepiano-music-database` 13 首（8 + 5） |
+| 影视与纯音乐（OST） | 140 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首（8 + 51 + 48，覆盖电影、华语经典电视剧、游戏与动漫）+ 《爱乐之城》新增 3 首（`Mia & Sebastian's Theme`、`Another Day of Sun`、`Someone in the Crowd`） |
 | 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首（基础 45 + 扩展 150）+ `hsdllcw/everyonepiano-music-database` 132 首（陈奕迅专题 24 + 冯曦妤《A Little Love》1 + 华语/欧美流行金曲 107） |
-| **合计** | **941** | **内置 5 首 + `public/scores/*.json` 936 份** |
+| **合计** | **956** | **内置 5 首 + `public/scores/*.json` 951 份** |
 
 ---
 

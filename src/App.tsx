@@ -12,7 +12,7 @@ import {
 import { pianoAudio } from './audio/pianoAudio';
 import { metronomeAudio } from './audio/metronomeAudio';
 import { solfegeVoiceAudio } from './audio/solfegeVoiceAudio';
-import { loadSongById } from './data/songCatalog';
+import { getCatalogEntryBySlug, loadSongBySlug } from './data/songCatalog';
 import {
   CategoryFilter,
   DEFAULT_HOME_FILTERS,
@@ -165,7 +165,7 @@ function buildHomeUrl(filters: HomeFilterState): string {
   return qs ? `/?${qs}` : '/';
 }
 
-function parseSongIdFromPathname(pathname: string): string | null {
+function parseSongSlugFromPathname(pathname: string): string | null {
   const match = pathname.match(/^\/song\/([^/]+)\/?$/);
   if (!match) return null;
   try {
@@ -211,7 +211,7 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  const loadSongByIdInternal = useCallback(async (songId: string, label?: string) => {
+  const loadSongBySlugInternal = useCallback(async (songSlug: string, label?: string, uiId?: string) => {
     if (loadAbortRef.current) {
       loadAbortRef.current.abort();
       loadAbortRef.current = null;
@@ -220,14 +220,14 @@ export const App: React.FC = () => {
     loadAbortRef.current = controller;
     const reqId = ++loadRequestRef.current;
     setLoadError(null);
-    setLoadingSongId(songId);
+    setLoadingSongId(uiId ?? getCatalogEntryBySlug(songSlug)?.id ?? null);
 
     const timeoutId = window.setTimeout(() => {
       controller.abort();
     }, 15000);
 
     try {
-      const fullSong = await loadSongById(songId, controller.signal);
+      const fullSong = await loadSongBySlug(songSlug, controller.signal);
       if (loadRequestRef.current !== reqId) return;
       setSelectedSong(fullSong);
     } catch (err) {
@@ -239,7 +239,7 @@ export const App: React.FC = () => {
         return;
       }
       const message =
-        err instanceof Error ? err.message : `乐谱加载失败：${label ?? songId}`;
+        err instanceof Error ? err.message : `乐谱加载失败：${label ?? songSlug}`;
       setLoadError(message);
       setSelectedSong(null);
     } finally {
@@ -262,19 +262,19 @@ export const App: React.FC = () => {
     }
   }, [settings]);
 
-  // Initial route check: support direct page load / refresh on /song/<id>
+  // Initial route check: support direct page load / refresh on /song/<slug>
   useEffect(() => {
-    const initialSongId = parseSongIdFromPathname(window.location.pathname);
-    if (initialSongId) {
+    const initialSongSlug = parseSongSlugFromPathname(window.location.pathname);
+    if (initialSongSlug) {
       enteredFromHomeRef.current = false;
-      void loadSongByIdInternal(initialSongId);
+      void loadSongBySlugInternal(initialSongSlug);
     }
-  }, [loadSongByIdInternal]);
+  }, [loadSongBySlugInternal]);
 
   // Keep URL query params synced with Home filters while on Home view
   useEffect(() => {
     if (selectedSong !== null) return;
-    if (parseSongIdFromPathname(window.location.pathname) !== null) return;
+    if (parseSongSlugFromPathname(window.location.pathname) !== null) return;
     const nextUrl = buildHomeUrl(homeFilters);
     const currentUrl = `${window.location.pathname}${window.location.search}`;
     if (currentUrl !== nextUrl) {
@@ -285,9 +285,9 @@ export const App: React.FC = () => {
   // Handle browser Back / Forward navigation & iOS Safari bfcache restore
   useEffect(() => {
     const handlePopState = () => {
-      const songId = parseSongIdFromPathname(window.location.pathname);
-      if (songId) {
-        void loadSongByIdInternal(songId);
+      const songSlug = parseSongSlugFromPathname(window.location.pathname);
+      if (songSlug) {
+        void loadSongBySlugInternal(songSlug);
       } else {
         if (loadAbortRef.current) {
           loadAbortRef.current.abort();
@@ -312,15 +312,15 @@ export const App: React.FC = () => {
       loadRequestRef.current += 1;
       setLoadingSongId(null);
       setLoadError(null);
-      const songId = parseSongIdFromPathname(window.location.pathname);
-      if (!songId) {
+      const songSlug = parseSongSlugFromPathname(window.location.pathname);
+      if (!songSlug) {
         stopAudioSafely();
         setSelectedSong(null);
         setHomeFilters(parseFiltersFromSearch(window.location.search));
         setRestoreScrollY(savedHomeScrollRef.current);
       } else {
-        setSelectedSong((cur) => (cur?.id === songId ? cur : null));
-        void loadSongByIdInternal(songId);
+        setSelectedSong((cur) => (cur?.slug === songSlug ? cur : null));
+        void loadSongBySlugInternal(songSlug);
       }
     };
 
@@ -330,7 +330,7 @@ export const App: React.FC = () => {
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [loadSongByIdInternal, stopAudioSafely]);
+  }, [loadSongBySlugInternal, stopAudioSafely]);
 
   const handleSelectSong = useCallback(
     async (entry: SongCatalogEntry) => {
@@ -357,15 +357,21 @@ export const App: React.FC = () => {
       savedHomeScrollRef.current = homeEl ? homeEl.scrollTop : 0;
       enteredFromHomeRef.current = true;
 
+      const songSlug = entry.slug;
+      if (!songSlug) {
+        setLoadError(`乐谱未找到：${entry.titleZh}`);
+        return;
+      }
+
       window.history.pushState(
-        { view: 'song', songId: entry.id, fromHome: true },
+        { view: 'song', songSlug, fromHome: true },
         '',
-        `/song/${encodeURIComponent(entry.id)}`,
+        `/song/${encodeURIComponent(songSlug)}`,
       );
 
-      await loadSongByIdInternal(entry.id, entry.titleZh);
+      await loadSongBySlugInternal(songSlug, entry.titleZh, entry.id);
     },
-    [loadSongByIdInternal],
+    [loadSongBySlugInternal],
   );
 
   const handleBackHome = useCallback(() => {

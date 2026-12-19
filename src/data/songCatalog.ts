@@ -24,6 +24,7 @@ import { POP_EXTRA_SONG_DETAILS } from './songDetailsPopExtra';
 import { CLASSICAL_EXTRA_SONG_DETAILS } from './songDetailsClassicalExtra';
 import { CLASSICAL_MORE_SONG_DETAILS } from './songDetailsClassicalMore';
 import { MODERN_PIANO_SONG_DETAILS } from './songDetailsModernPiano';
+import { SONG_SLUGS } from './songSlugs';
 
 interface LazyScorePayload {
   notes: NoteEvent[];
@@ -117,12 +118,21 @@ function toBuiltinCatalogEntry(
 
 function buildCatalog(): SongCatalogEntry[] {
   const seen = new Set<string>();
+  const seenSlugs = new Set<string>();
   const result: SongCatalogEntry[] = [];
 
   const pushUnique = (entry: SongCatalogEntry) => {
     if (seen.has(entry.id)) return;
+    const slug = SONG_SLUGS[entry.id];
+    if (!slug) {
+      throw new Error(`Missing readable URL slug for song ID: ${entry.id}`);
+    }
+    if (seenSlugs.has(slug)) {
+      throw new Error(`Duplicate readable URL slug: ${slug} (${entry.id})`);
+    }
     seen.add(entry.id);
-    result.push(entry);
+    seenSlugs.add(slug);
+    result.push({ ...entry, slug });
   };
 
   for (const song of BUILTIN_BEGINNER_SONGS) {
@@ -171,11 +181,18 @@ function buildCatalog(): SongCatalogEntry[] {
 
 export const SONG_CATALOG: SongCatalogEntry[] = buildCatalog();
 
-const CATALOG_MAP = new Map<string, SongCatalogEntry>(
-  SONG_CATALOG.map((entry) => [entry.id, entry]),
+const CATALOG_BY_SLUG = new Map<string, SongCatalogEntry>(
+  SONG_CATALOG.map((entry) => [entry.slug!, entry]),
 );
 
 const LOADED_SONG_CACHE = new Map<string, SongDefinition>();
+
+/**
+ * Looks up a catalog entry strictly by its readable URL slug (no internal ID fallback).
+ */
+export function getCatalogEntryBySlug(slug: string): SongCatalogEntry | undefined {
+  return CATALOG_BY_SLUG.get(slug);
+}
 
 /**
  * Safely resolves rich multilingual metadata & practice tips for any song.
@@ -202,19 +219,24 @@ export function resolveSongDetails(
 }
 
 /**
- * Resolves a full playable `SongDefinition` by catalog ID.
+ * Resolves a full playable `SongDefinition` strictly by readable URL slug.
+ * Old internal IDs (e.g. `pop-516`) are intentionally NOT supported.
  * Lazy catalog entries fetch their compact JSON score once and cache it;
  * built-in songs resolve synchronously into the cache.
  */
-export async function loadSongById(
-  id: string,
+export async function loadSongBySlug(
+  slug: string,
   signal?: AbortSignal,
 ): Promise<SongDefinition> {
-  const cached = LOADED_SONG_CACHE.get(id);
+  const entry = CATALOG_BY_SLUG.get(slug);
+  if (!entry) {
+    throw new Error(`乐谱未找到：${slug}`);
+  }
+
+  const cached = LOADED_SONG_CACHE.get(entry.id);
   if (cached) return cached;
 
-  const entry = CATALOG_MAP.get(id);
-  if (entry?.scoreUrl) {
+  if (entry.scoreUrl) {
     const response = await fetch(entry.scoreUrl, signal ? { signal } : undefined);
     if (!response.ok) {
       throw new Error(`乐谱加载失败 (${response.status})：${entry.titleZh}`);
@@ -227,6 +249,7 @@ export async function loadSongById(
 
     const song: SongDefinition = {
       id: entry.id,
+      slug: entry.slug,
       titleZh: entry.titleZh,
       titleEn: entry.titleEn,
       composer: entry.composer,
@@ -247,18 +270,16 @@ export async function loadSongById(
       dynamics: Array.isArray(payload.dynamics) ? payload.dynamics : [],
     };
 
-    LOADED_SONG_CACHE.set(id, song);
+    LOADED_SONG_CACHE.set(entry.id, song);
     return song;
   }
 
-  const builtin = BUILTIN_MAP.get(id);
+  const builtin = BUILTIN_MAP.get(entry.id);
   if (builtin) {
-    LOADED_SONG_CACHE.set(id, builtin);
-    return builtin;
+    const songWithSlug: SongDefinition = { ...builtin, slug: entry.slug };
+    LOADED_SONG_CACHE.set(entry.id, songWithSlug);
+    return songWithSlug;
   }
 
-  if (!entry) {
-    throw new Error(`未找到曲目：${id}`);
-  }
   throw new Error(`曲目缺少乐谱地址：${entry.titleZh}`);
 }

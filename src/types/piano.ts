@@ -42,6 +42,7 @@ export interface SongDetailedMeta {
 
 export interface SongCatalogEntry {
   id: string;
+  slug?: string;
   titleZh: string;
   titleEn: string;
   composer: string;
@@ -115,6 +116,7 @@ export interface TimeSignature {
 
 export interface SongDefinition {
   id: string;
+  slug?: string;
   titleZh: string;
   titleEn: string;
   composer: string;

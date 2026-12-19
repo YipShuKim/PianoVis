@@ -1563,10 +1563,19 @@ input:focus-visible {
 
 .hud-badge-tempo {
   max-width: 240px;
-  min-width: 96px;
+  min-width: 0;
+  width: auto;
   flex-shrink: 1;
-  display: inline-block;
-  line-height: 27px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hud-tempo-marking {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1692,10 +1701,13 @@ input:focus-visible {
 
 .btn-hud-info {
   height: 36px;
+  min-width: 36px;
   padding: 0 11px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border-hairline);
@@ -3580,9 +3592,11 @@ input:focus-visible {
     display: none;
   }
   .btn-hud-info {
+    min-width: 34px;
     width: 34px;
     padding: 0;
     justify-content: center;
+    flex-shrink: 0;
   }
   .controls-row {
     flex-wrap: wrap;
@@ -3634,9 +3648,11 @@ input:focus-visible {
     display: none;
   }
   .btn-hud-info {
+    min-width: 36px;
     width: 36px;
     padding: 0;
     justify-content: center;
+    flex-shrink: 0;
   }
   .mode-btn span {
     font-size: 0.73rem;
@@ -3717,7 +3733,10 @@ input:focus-visible {
   }
   .btn-hud-info {
     height: 30px;
-    width: 30px;
+    min-width: 34px;
+    width: 34px;
+    padding: 0;
+    justify-content: center;
     flex-shrink: 0;
   }
   .hud-right {
@@ -3894,7 +3913,9 @@ input:focus-visible {
     height: 28px;
   }
   .btn-hud-info {
-    width: 28px;
+    min-width: 34px;
+    width: 34px;
+    flex-shrink: 0;
   }
   .mode-btn {
     height: 26px;
@@ -3944,7 +3965,13 @@ input:focus-visible {
   .hud-right .btn-icon {
     height: 28px;
   }
-  .btn-hud-info,
+  .btn-hud-info {
+    min-width: 34px;
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
+  }
   .hud-right .btn-icon {
     width: 28px;
     padding: 0;
@@ -4094,6 +4121,14 @@ input:focus-visible {
     padding: 0 6px;
     font-size: 0.66rem;
     white-space: nowrap;
+  }
+  .hud-badge-tempo {
+    min-width: 0;
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: normal;
   }
   .hud-badge-time,
   .hud-badge-measure,

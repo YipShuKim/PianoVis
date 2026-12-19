@@ -124,6 +124,12 @@ function formatMeasureBeat(
   return `${measureDisplay} · ${displayBeatNum} 拍`;
 }
 
+function bindSharedAudio(ctx: AudioContext): void {
+  const limiter = pianoAudio.getMasterLimiterInput();
+  metronomeAudio.ensureStarted(ctx, limiter);
+  solfegeVoiceAudio.ensureStarted(ctx, limiter);
+}
+
 export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   song,
   settings,
@@ -152,75 +158,35 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
   const [cameraAdjusted, setCameraAdjusted] = useState(false);
   const [leadMelody, setLeadMelody] = useState<readonly LeadMelodyNote[]>([]);
-  const [audioUnlocked, setAudioUnlocked] = useState<boolean>(() =>
-    pianoAudio.isAudioRunning(),
-  );
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false);
-  const needsAudioUnlockRef = useRef(false);
-  needsAudioUnlockRef.current = needsAudioUnlock;
-  const autoStartCheckTimerRef = useRef<number | null>(null);
-  const autoStartedByGestureTsRef = useRef<number>(0);
-  const wasPlayingBeforeHideRef = useRef(false);
+  const pendingPlayRef = useRef(false);
+  const coldLoadRef = useRef(!pianoAudio.getAudioContext());
 
-  const clearAutoStartCheckTimer = useCallback(() => {
-    if (autoStartCheckTimerRef.current !== null) {
-      window.clearTimeout(autoStartCheckTimerRef.current);
-      autoStartCheckTimerRef.current = null;
-    }
-  }, []);
-
-  const startPlaybackAfterUnlock = useCallback((engine: PlaybackEngine) => {
-    if (engineRef.current !== engine) return;
-    if (!needsAudioUnlockRef.current) return;
-    needsAudioUnlockRef.current = false;
-    wasPlayingBeforeHideRef.current = false;
+  // All transport paths share this gate. Never run the score on a fallback
+  // performance clock while WebKit is still deciding whether audio can start.
+  const startPlaybackIfReady = useCallback((engine: PlaybackEngine) => {
+    const ctx = pianoAudio.getAudioContext();
+    if (engineRef.current !== engine || !ctx || !pianoAudio.isAudioRunning()) return;
+    coldLoadRef.current = false;
     setNeedsAudioUnlock(false);
+    if (!pendingPlayRef.current || document.hidden) return;
+
+    pendingPlayRef.current = false;
+    bindSharedAudio(ctx);
+    engine.resetClockTracker();
     const snap = engine.getSnapshot();
-    if (!snap.isPlaying) {
-      autoStartedByGestureTsRef.current = performance.now();
-      if (snap.currentBeat >= snap.totalBeats - 0.05) {
-        engine.seekBeat(0);
-      }
-      engine.play();
-    }
+    if (snap.currentBeat >= snap.totalBeats - 0.05) engine.seekBeat(0);
+    engine.play();
   }, []);
 
-  const unlockAudioFromGesture = useCallback(
-    (autoStartIfWaiting = true) => {
-      const p = pianoAudio.recoverAfterBackground({ fromGesture: true });
-      const ctx = pianoAudio.getAudioContext();
-      metronomeAudio.ensureStarted(ctx ?? undefined);
-      solfegeVoiceAudio.ensureStarted(
-        ctx ?? undefined,
-        pianoAudio.getMasterLimiterInput(),
-      );
-
-      const finish = () => {
-        const latestCtx = pianoAudio.getAudioContext();
-        if (latestCtx) {
-          metronomeAudio.ensureStarted(latestCtx);
-          solfegeVoiceAudio.ensureStarted(
-            latestCtx,
-            pianoAudio.getMasterLimiterInput(),
-          );
-        }
-        if (pianoAudio.isAudioRunning()) {
-          engineRef.current?.resetClockTracker();
-          setAudioUnlocked(true);
-          if (autoStartIfWaiting && engineRef.current) {
-            startPlaybackAfterUnlock(engineRef.current);
-          }
-        }
-      };
-
-      if (pianoAudio.isAudioRunning()) {
-        finish();
-      } else {
-        void p.then(finish);
-      }
-    },
-    [startPlaybackAfterUnlock],
-  );
+  const requestPlayback = useCallback((engine: PlaybackEngine, ready: Promise<unknown>) => {
+    pendingPlayRef.current = true;
+    if (pianoAudio.isAudioRunning()) {
+      startPlaybackIfReady(engine);
+    } else {
+      void ready.then(() => startPlaybackIfReady(engine));
+    }
+  }, [startPlaybackIfReady]);
 
   const handleResetCamera = useCallback(() => {
     setCameraResetNonce((n) => n + 1);
@@ -327,14 +293,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
     pianoAudio.setVolume(settingsRef.current.volume);
     solfegeVoiceAudio.setVolume(settingsRef.current.vocalSolfegeVolume);
-    // Attempt immediate unlock & start progressive sample loads on mount (non-blocking even if suspended).
-    void pianoAudio.ensureStarted();
-    if (settingsRef.current.vocalSolfegeMode !== 'off') {
-      solfegeVoiceAudio.ensureStarted(
-        pianoAudio.getAudioContext() ?? undefined,
-        pianoAudio.getMasterLimiterInput(),
-      );
-    }
+    const startup = pianoAudio.ensureStarted();
     engine.setClockSource({
       getCurrentTime: () => pianoAudio.getClockTime(),
       getOutputLatencySec: () => pianoAudio.getOutputLatencySec(),
@@ -352,6 +311,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     lastSheetActiveKeyRef.current = '';
 
     const handleSnapshot = (next: PlaybackSnapshot) => {
+      // A frozen WebKit clock can keep reporting running without a statechange.
+      if (next.isPlaying && !pianoAudio.isAudioRunning()) {
+        pendingPlayRef.current = true;
+        engine.pause();
+        return;
+      }
       const merged = manualPedalRef.current
         ? { ...next, pedalActive: true }
         : next;
@@ -448,45 +413,26 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     syncDomFromSnapshot(initialSnap);
 
     clearAutoPlayTimer();
-    clearAutoStartCheckTimer();
-    needsAudioUnlockRef.current = false;
-    wasPlayingBeforeHideRef.current = false;
+    pendingPlayRef.current = false;
     setNeedsAudioUnlock(false);
     autoPlayTimerRef.current = window.setTimeout(() => {
       autoPlayTimerRef.current = null;
       if (engineRef.current !== engine) return;
-      void pianoAudio.ensureStarted();
-      if (settingsRef.current.vocalSolfegeMode !== 'off') {
-        solfegeVoiceAudio.ensureStarted(
-          pianoAudio.getAudioContext() ?? undefined,
-          pianoAudio.getMasterLimiterInput(),
-        );
+      requestPlayback(engine, startup);
+      // A pending home gesture may take longer than the initial render. Only
+      // prompt for a blocked cold start, once the bounded attempt has settled.
+      if (coldLoadRef.current) {
+        void startup.then(() => {
+          if (engineRef.current === engine && pendingPlayRef.current && !pianoAudio.isAudioRunning()) {
+            setNeedsAudioUnlock(true);
+          }
+        });
       }
-      if (pianoAudio.isAudioRunning()) {
-        setAudioUnlocked(true);
-        engine.play();
-        return;
-      }
-      // Give browsers up to 120ms to resolve resume() before parking cleanly at beat 0.
-      autoStartCheckTimerRef.current = window.setTimeout(() => {
-        autoStartCheckTimerRef.current = null;
-        if (engineRef.current !== engine) return;
-        if (pianoAudio.isAudioRunning()) {
-          setAudioUnlocked(true);
-          needsAudioUnlockRef.current = false;
-          setNeedsAudioUnlock(false);
-          engine.play();
-        } else {
-          // Do NOT waste playback silently on a suspended AudioContext!
-          needsAudioUnlockRef.current = true;
-          setNeedsAudioUnlock(true);
-        }
-      }, 120);
     }, 500);
 
     return () => {
       clearAutoPlayTimer();
-      clearAutoStartCheckTimer();
+      pendingPlayRef.current = false;
       unsubSnapshot();
       unsubNoteOn();
       unsubNoteOff();
@@ -504,7 +450,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
     };
-  }, [song, clearAutoPlayTimer, clearAutoStartCheckTimer, syncDomFromSnapshot]);
+  }, [song, clearAutoPlayTimer, requestPlayback, syncDomFromSnapshot]);
 
   // Keep engine settings and audio volume synchronized
   useEffect(() => {
@@ -514,10 +460,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     if (settings.vocalSolfegeMode === 'off') {
       solfegeVoiceAudio.stopAll();
     } else {
-      solfegeVoiceAudio.ensureStarted(
-        pianoAudio.getAudioContext() ?? undefined,
-        pianoAudio.getMasterLimiterInput(),
-      );
+      const ctx = pianoAudio.getAudioContext();
+      if (ctx && ctx.state !== 'closed') bindSharedAudio(ctx);
     }
     if (settings.mode === 'sheet') {
       setSheetSnapshot(snapshotRef.current);
@@ -536,47 +480,37 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     pianoAudio.setPedal(manualPedal || snapshotRef.current.pedalActive);
   }, [manualPedal]);
 
-  const handleTogglePlay = useCallback(() => {
-    clearAutoPlayTimer();
-    clearAutoStartCheckTimer();
+  const unlockAudioFromGesture = useCallback(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    const wasAudioRunning = pianoAudio.isAudioRunning();
-    unlockAudioFromGesture(false);
-    const snap = engine.getSnapshot();
-    if (snap.isPlaying) {
-      // Never accidentally pause when the user's click was unlocking a suspended context
-      // or immediately follows gesture-triggered auto-start on the same click cycle.
-      if (!wasAudioRunning || performance.now() - autoStartedByGestureTsRef.current < 350) {
-        return;
-      }
-      engine.pause();
-      solfegeVoiceAudio.stopAll();
-    } else {
-      needsAudioUnlockRef.current = false;
-      setNeedsAudioUnlock(false);
-      if (snap.currentBeat >= snap.totalBeats - 0.05) {
-        engine.seekBeat(0);
-      }
-      engine.play();
+    const ready = pianoAudio.recoverAfterBackground({ fromGesture: true });
+    if (pendingPlayRef.current || autoPlayTimerRef.current !== null) {
+      clearAutoPlayTimer();
+      requestPlayback(engine, ready);
     }
-  }, [clearAutoPlayTimer, clearAutoStartCheckTimer, unlockAudioFromGesture]);
+  }, [clearAutoPlayTimer, requestPlayback]);
+
+  const handleTogglePlay = useCallback(() => {
+    clearAutoPlayTimer();
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (engine.getSnapshot().isPlaying) {
+      const wasRunning = pianoAudio.isAudioRunning();
+      pendingPlayRef.current = false;
+      engine.pause();
+      if (wasRunning) return;
+    }
+    requestPlayback(engine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
+  }, [clearAutoPlayTimer, requestPlayback]);
 
   const handleRestart = useCallback(() => {
     clearAutoPlayTimer();
-    clearAutoStartCheckTimer();
     const engine = engineRef.current;
     if (!engine) return;
-    needsAudioUnlockRef.current = false;
-    wasPlayingBeforeHideRef.current = false;
-    setNeedsAudioUnlock(false);
-    unlockAudioFromGesture(false);
-    pianoAudio.stopAll();
-    metronomeAudio.stopAll();
-    solfegeVoiceAudio.stopAll();
+    engine.pause();
     engine.seekBeat(0);
-    engine.play();
-  }, [clearAutoPlayTimer, clearAutoStartCheckTimer, unlockAudioFromGesture]);
+    requestPlayback(engine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
+  }, [clearAutoPlayTimer, requestPlayback]);
 
   const handleSeekBeat = useCallback((beat: number) => {
     clearAutoPlayTimer();
@@ -590,7 +524,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const handleUserNoteOn = useCallback(
     (midi: number, velocity: number) => {
-      void pianoAudio.ensureStarted();
       pianoAudio.noteOn(midi, velocity, `user-ptr-${midi}`);
       syncManualSet((prev) => (prev.includes(midi) ? prev : [...prev, midi]));
     },
@@ -633,7 +566,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
       if (e.key === 'Shift') {
         if (!e.repeat) {
-          void pianoAudio.ensureStarted();
           setShiftPedal(true);
         }
         return;
@@ -655,7 +587,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       const midi = KEYBOARD_MIDI_MAP[key];
       if (midi !== undefined && !e.repeat && !heldKeysRef.current.has(key)) {
         heldKeysRef.current.set(key, midi);
-        void pianoAudio.ensureStarted();
         pianoAudio.noteOn(midi, 0.78, `user-kbd-${midi}`);
         syncManualSet((prev) => (prev.includes(midi) ? prev : [...prev, midi]));
       }
@@ -695,45 +626,42 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     };
   }, [drawerOpen, infoOpen, handleRestart, handleTogglePlay, syncManualSet]);
 
-  // Subscribe to AudioContext state transitions, recreation, and iOS background recovery.
+  // State changes can arrive either side of the resume promise on WebKit.
   useEffect(() => {
     const syncState = (state: AudioContextState) => {
-      const running = state === 'running';
-      setAudioUnlocked(running);
-      if (running) {
-        solfegeVoiceAudio.ensureStarted(
-          pianoAudio.getAudioContext() ?? undefined,
-          pianoAudio.getMasterLimiterInput(),
-        );
-        if (needsAudioUnlockRef.current && engineRef.current) {
-          startPlaybackAfterUnlock(engineRef.current);
-        }
+      const engine = engineRef.current;
+      if (!engine) return;
+      if (state === 'running') {
+        startPlaybackIfReady(engine);
+      } else if (engine.getSnapshot().isPlaying) {
+        pendingPlayRef.current = true;
+        engine.pause();
       }
     };
-    syncState(pianoAudio.isAudioRunning() ? 'running' : (pianoAudio.getAudioContext()?.state ?? 'suspended'));
+    syncState(pianoAudio.getAudioContext()?.state ?? 'suspended');
     const unsubState = pianoAudio.onAudioStateChange(syncState);
     const unsubRecreated = pianoAudio.onContextRecreated((ctx) => {
-      metronomeAudio.ensureStarted(ctx);
-      solfegeVoiceAudio.ensureStarted(ctx, pianoAudio.getMasterLimiterInput());
+      bindSharedAudio(ctx);
       engineRef.current?.resetClockTracker();
     });
     return () => {
       unsubState();
       unsubRecreated();
     };
-  }, [startPlaybackAfterUnlock]);
+  }, [startPlaybackIfReady]);
 
-  // Recover audio cleanly after iPhone/iPad lockscreen or app switching.
   useEffect(() => {
-    let recovering = false;
+    let hidden = false;
+    let wasRunningBeforeHide = false;
 
     const handleHide = () => {
+      if (hidden) return;
+      hidden = true;
+      wasRunningBeforeHide = pianoAudio.isAudioRunning();
       const engine = engineRef.current;
-      if (engine) {
-        if (engine.getSnapshot().isPlaying) {
-          wasPlayingBeforeHideRef.current = true;
-          engine.pause();
-        }
+      if (engine?.getSnapshot().isPlaying) {
+        pendingPlayRef.current = true;
+        engine.pause();
       }
       pianoAudio.stopAll();
       metronomeAudio.stopAll();
@@ -741,33 +669,16 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     };
 
     const handleShow = () => {
-      if (recovering) return;
-      recovering = true;
-      void pianoAudio.recoverAfterBackground().then((ok) => {
-        recovering = false;
-        const ctx = pianoAudio.getAudioContext();
-        if (ctx) {
-          metronomeAudio.ensureStarted(ctx);
-          solfegeVoiceAudio.ensureStarted(ctx, pianoAudio.getMasterLimiterInput());
-        }
-        const engine = engineRef.current;
-        if (ok) {
-          setAudioUnlocked(true);
-          engine?.resetClockTracker();
-          if (wasPlayingBeforeHideRef.current && engine) {
-            wasPlayingBeforeHideRef.current = false;
-            needsAudioUnlockRef.current = false;
-            setNeedsAudioUnlock(false);
-            if (!engine.getSnapshot().isPlaying) {
-              engine.play();
-            }
-          }
-        } else if (wasPlayingBeforeHideRef.current) {
-          setAudioUnlocked(false);
-          needsAudioUnlockRef.current = true;
-          setNeedsAudioUnlock(true);
-        }
-      });
+      if (document.hidden) return;
+      hidden = false;
+      const engine = engineRef.current;
+      if (!engine) return;
+      if (pianoAudio.isAudioRunning()) {
+        startPlaybackIfReady(engine);
+      } else if (wasRunningBeforeHide) {
+        const ready = pianoAudio.recoverAfterBackground();
+        if (pendingPlayRef.current) requestPlayback(engine, ready);
+      }
     };
 
     const onVisibilityChange = () => {
@@ -785,9 +696,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     };
 
     const onFocus = () => {
-      if (document.visibilityState === 'visible' && !pianoAudio.isAudioRunning()) {
-        void pianoAudio.ensureStarted();
-      }
+      if (wasRunningBeforeHide && !pianoAudio.isAudioRunning()) handleShow();
     };
 
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -800,32 +709,30 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('pagehide', handleHide);
     };
-  }, []);
+  }, [requestPlayback, startPlaybackIfReady]);
 
   useEffect(() => {
-    if (audioUnlocked && !needsAudioUnlock) return;
-    const onFirstGesture = (e: Event) => {
-      const target = e.target;
-      const isBackBtn =
-        target instanceof Element && target.closest('.btn-back') !== null;
-      unlockAudioFromGesture(!isBackBtn);
+    const onGesture = (e: Event) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('.btn-play')) {
+        // Reserve this press for the button's click, even across the autoplay delay.
+        if (e.type === 'pointerdown') {
+          clearAutoPlayTimer();
+          pendingPlayRef.current = false;
+        }
+        return;
+      }
+      if (target?.closest('.btn-back, .audio-unlock-banner') || pianoAudio.isAudioRunning()) return;
+      if (e instanceof KeyboardEvent && (e.code === 'Space' || e.code === 'KeyR')) return;
+      unlockAudioFromGesture();
     };
     const opts: AddEventListenerOptions = { capture: true, passive: true };
-    window.addEventListener('pointerdown', onFirstGesture, opts);
-    window.addEventListener('keydown', onFirstGesture, opts);
-    window.addEventListener('touchstart', onFirstGesture, opts);
-    window.addEventListener('touchend', onFirstGesture, opts);
-    window.addEventListener('click', onFirstGesture, opts);
+    const events = ['pointerdown', 'keydown', 'touchstart', 'touchend', 'click'];
+    for (const event of events) window.addEventListener(event, onGesture, opts);
     return () => {
-      window.removeEventListener('pointerdown', onFirstGesture, opts);
-      window.removeEventListener('keydown', onFirstGesture, opts);
-      window.removeEventListener('touchstart', onFirstGesture, opts);
-      window.removeEventListener('touchend', onFirstGesture, opts);
-      window.removeEventListener('click', onFirstGesture, opts);
+      for (const event of events) window.removeEventListener(event, onGesture, opts);
     };
-  }, [audioUnlocked, needsAudioUnlock, unlockAudioFromGesture]);
-
-  const showAudioUnlockBanner = !audioUnlocked && (needsAudioUnlock || uiState.isPlaying);
+  }, [clearAutoPlayTimer, unlockAudioFromGesture]);
 
   const controlBarSnapshot = useMemo<PlaybackSnapshot>(
     () => ({
@@ -1104,13 +1011,13 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         )}
 
         <section className="stage-3d-pane" aria-label="3D 钢琴舞台">
-          {(showAudioUnlockBanner || (settings.mode === 'waterfall' && settings.showLyricsBar)) && (
+          {(needsAudioUnlock || (settings.mode === 'waterfall' && settings.showLyricsBar)) && (
             <div className="stage-top-center-stack">
-              {showAudioUnlockBanner && (
+              {needsAudioUnlock && (
                 <button
                   type="button"
                   className="audio-unlock-banner"
-                  onClick={() => unlockAudioFromGesture(true)}
+                  onClick={unlockAudioFromGesture}
                 >
                   <Volume2 size={14} />
                   <span>{t.visualizer.audioUnlockHint}</span>

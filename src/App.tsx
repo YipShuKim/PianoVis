@@ -337,33 +337,44 @@ export const App: React.FC = () => {
       }
     };
 
+    // The first context may already exist while the score and player are loading.
+    const markBackgrounded = () => pianoAudio.markBackgrounded();
+    const onVisibilityChange = () => {
+      if (document.hidden) markBackgrounded();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', markBackgrounded);
     window.addEventListener('popstate', handlePopState);
     window.addEventListener('pageshow', handlePageShow);
     return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', markBackgrounded);
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('pageshow', handlePageShow);
     };
   }, [loadSongBySlugInternal, stopAudioSafely]);
 
+  // Prime only on the catalog. A direct song load must respect autoplay policy.
+  useEffect(() => {
+    if (selectedSong || parseSongSlugFromPathname(window.location.pathname)) return;
+    const events = ['pointerdown', 'touchstart', 'click'];
+    const cleanup = () => {
+      for (const event of events) window.removeEventListener(event, prime, true);
+    };
+    const prime = () => {
+      cleanup();
+      void pianoAudio.recoverAfterBackground({ fromGesture: true });
+    };
+    for (const event of events) {
+      window.addEventListener(event, prime, { capture: true, passive: true });
+    }
+    return cleanup;
+  }, [selectedSong]);
+
   const handleSelectSong = useCallback(
     async (entry: SongCatalogEntry) => {
-      // Unlock Web Audio synchronously within the user gesture without letting
-      // mobile Safari audio errors block song navigation.
-      try {
-        void pianoAudio.ensureStarted();
-      } catch {
-        // Ignore Web Audio unlock failure on restricted mobile contexts
-      }
-      try {
-        metronomeAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
-      } catch {
-        // Ignore metronome unlock failure
-      }
-      try {
-        solfegeVoiceAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
-      } catch {
-        // Ignore vocal solfege unlock failure
-      }
+      // Touch activation may arrive only on click. Never wait for the player or score.
+      void pianoAudio.recoverAfterBackground({ fromGesture: true });
 
       // Save current home scroll position before leaving the catalog
       const homeEl = document.querySelector('.home-page') as HTMLElement | null;

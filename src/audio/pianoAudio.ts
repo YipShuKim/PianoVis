@@ -280,6 +280,23 @@ function createHammerNoiseBuffer(ctx: AudioContext): AudioBuffer {
   return buffer;
 }
 
+// Safari can leave resume() pending forever. Invoke it before yielding the gesture.
+export async function resumeWithTimeout(ctx: AudioContext): Promise<void> {
+  let timer: number | undefined;
+  try {
+    await Promise.race([
+      ctx.resume(),
+      new Promise<void>((resolve) => {
+        timer = window.setTimeout(resolve, 1500);
+      }),
+    ]);
+  } catch {
+    // Autoplay can be denied. The caller checks the actual state before playing.
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 function getAudioContextConstructor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
   const win = window as unknown as {
@@ -328,11 +345,14 @@ export class PianoAudioEngine {
   private readonly contextRecreatedListeners = new Set<(ctx: AudioContext) => void>();
   private handleCtxStateChange: (() => void) | null = null;
   private recoverPromise: Promise<boolean> | null = null;
+  private recoveryGeneration = 0;
+  private hiddenBeforeUnlock = false;
   private lastObservedAudioTime = -1;
   private lastObservedAdvanceMs = 0;
 
   private observeHardwareClock(ctx: AudioContext): void {
     if (ctx.state !== 'running') return;
+    this.hiddenBeforeUnlock = false;
     const nowMs = performance.now();
     const t = ctx.currentTime;
     if (this.lastObservedAudioTime < 0 || t > this.lastObservedAudioTime + 1e-4) {
@@ -347,11 +367,7 @@ export class PianoAudioEngine {
 
   private isClockConfirmedStuck(ctx: AudioContext): boolean {
     if (ctx.state !== 'running') return false;
-    if (this.lastObservedAudioTime < 0) return false;
-    if (ctx.currentTime > this.lastObservedAudioTime + 1e-4) {
-      this.observeHardwareClock(ctx);
-      return false;
-    }
+    this.observeHardwareClock(ctx);
     return performance.now() - this.lastObservedAdvanceMs >= 1000;
   }
 
@@ -379,20 +395,15 @@ export class PianoAudioEngine {
     }
   }
 
-  private configureAudioSession(): void {
-    try {
-      const nav = navigator as { audioSession?: { type: string } };
-      if (nav?.audioSession && nav.audioSession.type !== 'playback') {
-        nav.audioSession.type = 'playback';
-      }
-    } catch {
-      // Unsupported outside Safari / iOS 17+
+  markBackgrounded(): void {
+    if (this.ctx && this.ctx.state !== 'running' && this.lastObservedAudioTime < 0) {
+      this.hiddenBeforeUnlock = true;
     }
   }
 
   /** Returns whether the underlying AudioContext is currently actively running. */
   isAudioRunning(): boolean {
-    return this.ctx?.state === 'running';
+    return this.ctx?.state === 'running' && !this.isClockConfirmedStuck(this.ctx);
   }
 
   /** Subscribes to `AudioContext.state` transitions (`running` / `suspended` / `interrupted` / `closed`). */
@@ -440,33 +451,11 @@ export class PianoAudioEngine {
     return clamp(raw, 0, 0.25);
   }
 
-  /**
-   * Creates/resumes the AudioContext on user gesture, initializes the concert
-   * hall acoustics graph, and kicks off non-blocking Salamander sample loading.
-   */
+  /** Load samples independently of the autoplay decision, reusing any home gesture. */
   async ensureStarted(): Promise<void> {
-    if (this.disposed) return;
-
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-
-    // Never block progressive MP3 loading behind `await ctx.resume()`, which stays
-    // pending indefinitely on refreshed pages when browser autoplay is gated.
-    if (!this.loadStarted && !this.disposed) {
-      this.startProgressiveSampleLoad();
-    }
-
-    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
-      this.kickWebKitClock(ctx);
-      try {
-        await ctx.resume();
-      } catch {
-        // Autoplay policy may still block until next gesture; safe to ignore.
-      }
-      if (ctx.state === 'running') {
-        this.kickWebKitClock(ctx);
-      }
-    }
+    const ready = this.recoverAfterBackground();
+    if (this.ctx && this.ctx.state !== 'closed') this.startProgressiveSampleLoad();
+    await ready;
   }
 
   /** Plays a 1-sample silent buffer to wake WebKit's hardware audio clock on iOS/iPadOS. */
@@ -482,71 +471,56 @@ export class PianoAudioEngine {
     }
   }
 
-  /**
-   * Recovers Web Audio after returning from iOS/iPadOS background/lockscreen.
-   * NEVER recreates AudioContext asynchronously outside a user gesture (which
-   * leaves iOS Safari permanently suspended). Only recreates synchronously
-   * when `opts.fromGesture === true` and the running clock is confirmed stuck
-   * for >= 1000ms.
-   */
+  private resumeContext(ctx: AudioContext): Promise<void> {
+    this.kickWebKitClock(ctx);
+    return resumeWithTimeout(ctx);
+  }
+
+  /** A gesture must always reach WebKit synchronously, even during a pending resume. */
   recoverAfterBackground(opts?: { fromGesture?: boolean }): Promise<boolean> {
     if (this.disposed) return Promise.resolve(false);
     const fromGesture = opts?.fromGesture === true;
+    if (!fromGesture && this.recoverPromise) return this.recoverPromise;
 
-    this.configureAudioSession();
-
-    let ctx = this.ensureContext();
+    const generation = ++this.recoveryGeneration;
+    this.recoverPromise = null;
+    const previous = this.ctx;
+    if (!fromGesture && previous?.state === 'closed') return Promise.resolve(false);
+    const needsRebuild = fromGesture && previous &&
+      (previous.state === 'closed' || this.isClockConfirmedStuck(previous));
+    let ctx = needsRebuild ? this.recreateContext() : this.ensureContext();
     if (!ctx) return Promise.resolve(false);
 
-    // Only recreate SYNCHRONOUSLY inside a user gesture when confirmed frozen >= 1000ms.
-    if (fromGesture && this.isClockConfirmedStuck(ctx)) {
-      const freshCtx = this.recreateContext();
-      if (!freshCtx) return Promise.resolve(false);
-      ctx = freshCtx;
-      this.kickWebKitClock(ctx);
-      this.emitContextRecreated(ctx);
+    const retryFresh = fromGesture && ctx === previous &&
+      (this.hiddenBeforeUnlock || (ctx.state as string) === 'interrupted');
+    let ready = Promise.resolve();
+    if (fromGesture || ctx.state !== 'running') {
+      ready = this.resumeContext(ctx);
+      // Some WebKit contexts never recover after a pre-unlock background transition.
+      // A new context can only be unlocked while this same gesture is still active.
+      if (retryFresh && ctx.state !== 'running') {
+        ctx = this.recreateContext();
+        if (!ctx) return Promise.resolve(false);
+        ready = this.resumeContext(ctx);
+      }
     }
-
-    if (!this.loadStarted && !this.disposed) {
-      this.startProgressiveSampleLoad();
-    }
-
+    if (previous && ctx !== previous) this.emitContextRecreated(ctx);
     if (ctx.state === 'running') {
-      this.observeHardwareClock(ctx);
-      this.emitAudioState('running');
-      return Promise.resolve(true);
+      return Promise.resolve(this.isAudioRunning());
     }
 
-    if (this.recoverPromise) return this.recoverPromise;
-
-    const targetCtx = ctx;
-    this.kickWebKitClock(targetCtx);
-    const promise = (async (): Promise<boolean> => {
-      if (
-        targetCtx.state === 'suspended' ||
-        (targetCtx.state as string) === 'interrupted'
-      ) {
-        try {
-          await targetCtx.resume();
-        } catch {
-          // May still require a user gesture on iOS Safari.
-        }
+    const target = ctx;
+    this.recoverPromise = ready.then(() => {
+      if (generation !== this.recoveryGeneration || this.ctx !== target || this.disposed) {
+        return false;
       }
-      if (this.disposed || this.ctx !== targetCtx) {
-        return this.isAudioRunning();
-      }
-      if (targetCtx.state === 'running') {
-        this.observeHardwareClock(targetCtx);
-      }
-      this.emitAudioState(targetCtx.state);
-      return targetCtx.state === 'running';
-    })().finally(() => {
-      if (this.recoverPromise === promise) {
-        this.recoverPromise = null;
-      }
+      this.observeHardwareClock(target);
+      this.emitAudioState(target.state);
+      return target.state === 'running';
+    }).finally(() => {
+      if (generation === this.recoveryGeneration) this.recoverPromise = null;
     });
-    this.recoverPromise = promise;
-    return promise;
+    return this.recoverPromise;
   }
 
   private recreateContext(): AudioContext | null {
@@ -591,6 +565,7 @@ export class PianoAudioEngine {
     this.hammerNoiseBuffer = null;
     this.lastObservedAudioTime = -1;
     this.lastObservedAdvanceMs = 0;
+    this.hiddenBeforeUnlock = false;
 
     const freshCtx = this.ensureContext();
     if (freshCtx) {
@@ -605,7 +580,6 @@ export class PianoAudioEngine {
       return this.ctx;
     }
 
-    this.configureAudioSession();
     const AudioCtx = getAudioContextConstructor();
     if (!AudioCtx) return null;
 
@@ -613,16 +587,20 @@ export class PianoAudioEngine {
     try {
       ctx = new AudioCtx({ latencyHint: 'interactive' });
     } catch {
-      ctx = new AudioCtx();
+      try {
+        ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
     }
     this.ctx = ctx;
     const onStateChange = () => {
-      if (this.disposed) return;
+      if (this.disposed || this.ctx !== ctx) return;
+      this.observeHardwareClock(ctx);
       this.emitAudioState(ctx.state);
     };
     this.handleCtxStateChange = onStateChange;
     ctx.addEventListener('statechange', onStateChange);
-    this.emitAudioState(ctx.state);
 
     // Master bus: dry (78%) + convolver hall wet (22%) -> compressor -> master gain -> shared limiter -> output
     const dryGain = ctx.createGain();
@@ -707,11 +685,12 @@ export class PianoAudioEngine {
     this.loadAborted = false;
     this.setEngineMode('loading');
 
+    const targetCtx = this.ctx;
     const queue = [...LOAD_PRIORITY_NOTES];
     let nextIndex = 0;
 
     const worker = async (): Promise<void> => {
-      while (!this.loadAborted && !this.disposed) {
+      while (!this.loadAborted && !this.disposed && this.ctx === targetCtx) {
         const idx = nextIndex++;
         if (idx >= queue.length) return;
         const noteName = queue[idx];
@@ -731,7 +710,7 @@ export class PianoAudioEngine {
     }
 
     void Promise.allSettled(workers).then(() => {
-      if (this.disposed || this.loadAborted) return;
+      if (this.disposed || this.loadAborted || this.ctx !== targetCtx) return;
       if (this.sampleBuffers.size > 0) {
         this.setEngineMode('salamander');
       } else {
@@ -768,7 +747,7 @@ export class PianoAudioEngine {
       }
 
       const decoded = await ctx.decodeAudioData(arrayBuffer);
-      if (this.disposed || this.loadAborted) return;
+      if (this.disposed || this.loadAborted || this.ctx !== ctx) return;
 
       this.sampleBuffers.set(midi, decoded);
       this.loadedSampleMidis.push(midi);
@@ -814,12 +793,9 @@ export class PianoAudioEngine {
   noteOn(midi: number, velocity = 0.72, id?: string, when?: number): void {
     if (this.disposed || !Number.isFinite(midi)) return;
 
-    const ctx = this.ensureContext();
+    const ctx = this.ctx;
     if (!ctx || !this.dryGain || !this.wetSend) return;
 
-    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
-      void ctx.resume().catch(() => {});
-    }
     if (!this.loadStarted) {
       this.startProgressiveSampleLoad();
     }

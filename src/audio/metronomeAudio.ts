@@ -1,3 +1,5 @@
+import { resumeWithTimeout } from './pianoAudio';
+
 function getAudioContextConstructor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
   const win = window as unknown as {
@@ -38,6 +40,7 @@ interface ScheduledTick {
 class MetronomeAudioEngine {
   private ctx: AudioContext | null = null;
   private ownsContext = false;
+  private destination: AudioNode | null = null;
   private clickBuffer: AudioBuffer | null = null;
   private readonly activeTicks = new Set<ScheduledTick>();
 
@@ -45,20 +48,17 @@ class MetronomeAudioEngine {
    * Initializes or resumes the metronome AudioContext. Optionally accepts an
    * existing AudioContext so it shares the same audio clock and hardware output.
    */
-  ensureStarted(sharedContext?: AudioContext): void {
+  ensureStarted(sharedContext?: AudioContext, sharedDestination?: AudioNode | null): void {
     if (sharedContext && sharedContext.state !== 'closed') {
       if (this.ctx !== sharedContext) {
+        this.stopAll();
         this.releaseOwnedContext();
         this.ctx = sharedContext;
         this.ownsContext = false;
         this.clickBuffer = createClickBuffer(sharedContext);
       }
-      if (
-        sharedContext.state === 'suspended' ||
-        (sharedContext.state as string) === 'interrupted'
-      ) {
-        void sharedContext.resume().catch(() => {});
-      }
+      this.destination = sharedDestination ?? sharedContext.destination;
+      // The piano owns recovery of the shared clock.
       return;
     }
 
@@ -71,28 +71,20 @@ class MetronomeAudioEngine {
         this.ctx = new AudioCtx();
       }
       this.ownsContext = true;
+      this.destination = this.ctx.destination;
       this.clickBuffer = createClickBuffer(this.ctx);
     }
 
-    if (
-      this.ctx.state === 'suspended' ||
-      (this.ctx.state as string) === 'interrupted'
-    ) {
-      void this.ctx.resume().catch(() => {});
+    if (this.ownsContext && this.ctx.state !== 'running') {
+      void resumeWithTimeout(this.ctx);
     }
   }
 
   /** Plays or schedules a single acoustic wooden metronome tick at `when`. */
   playBeat(isAccent: boolean, volume = 0.6, when?: number): void {
-    if (!this.ctx || this.ctx.state === 'closed') {
-      this.ensureStarted();
-    }
+    if (!this.ctx) this.ensureStarted();
     const ctx = this.ctx;
-    if (!ctx || ctx.state === 'closed') return;
-
-    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
-      void ctx.resume().catch(() => {});
-    }
+    if (!ctx || ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
     const startAt =
@@ -105,7 +97,7 @@ class MetronomeAudioEngine {
 
     const bus = ctx.createGain();
     bus.gain.setValueAtTime(1, startAt);
-    bus.connect(ctx.destination);
+    bus.connect(this.destination ?? ctx.destination);
     nodesToClean.push(bus);
 
     // Primary hollow woodblock resonant body
@@ -214,6 +206,7 @@ class MetronomeAudioEngine {
     this.stopAll();
     this.releaseOwnedContext();
     this.ctx = null;
+    this.destination = null;
     this.clickBuffer = null;
   }
 

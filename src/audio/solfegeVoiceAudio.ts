@@ -1,3 +1,4 @@
+import { resumeWithTimeout } from './pianoAudio';
 import type { SolfegeSyllable } from '../utils/leadMelody';
 import { midiToFreq } from '../utils/musicTheory';
 
@@ -258,12 +259,7 @@ class SolfegeVoiceAudioEngine {
       if (!this.loadStarted) {
         this.startProgressiveSampleLoad();
       }
-      if (
-        sharedContext.state === 'suspended' ||
-        (sharedContext.state as string) === 'interrupted'
-      ) {
-        void sharedContext.resume().catch(() => {});
-      }
+      // The piano owns recovery of the shared clock.
       return;
     }
 
@@ -287,11 +283,8 @@ class SolfegeVoiceAudioEngine {
       this.startProgressiveSampleLoad();
     }
 
-    if (
-      this.ctx.state === 'suspended' ||
-      (this.ctx.state as string) === 'interrupted'
-    ) {
-      void this.ctx.resume().catch(() => {});
+    if (this.ownsContext && this.ctx.state !== 'running') {
+      void resumeWithTimeout(this.ctx);
     }
   }
 
@@ -491,10 +484,6 @@ class SolfegeVoiceAudioEngine {
       this.startProgressiveSampleLoad();
     }
 
-    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
-      void ctx.resume().catch(() => {});
-    }
-    // Strictly skip piling up dead voices on a suspended hardware clock.
     if (ctx.state !== 'running') return;
 
     const now = ctx.currentTime;

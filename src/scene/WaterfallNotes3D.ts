@@ -34,9 +34,9 @@ const MEASURE_LINE_POOL = 24;
 const BEAT_LINE_POOL = 64;
 const SPARK_POOL_SIZE = 32;
 
-const ATLAS_SIZE = 1024;
-const ATLAS_ROW_H = 64;
-const ATLAS_PAD = 4;
+const ATLAS_SIZE = 2048;
+const ATLAS_ROW_H = 128;
+const ATLAS_PAD = 8;
 
 interface BadgeAtlasEntry {
   u0: number;
@@ -437,7 +437,10 @@ export class WaterfallNotes3D {
   private lastUniformAlpha = -1;
   private pulsePhase = 0;
 
-  constructor() {
+  private readonly maxAnisotropy: number;
+
+  constructor(maxAnisotropy = 16) {
+    this.maxAnisotropy = Math.max(1, maxAnisotropy);
     this.group.name = 'WaterfallNotes3D';
 
     // Anchor flush 0.01 above the low-profile fallboard top (y = 0.42) so 100% of every
@@ -776,13 +779,13 @@ export class WaterfallNotes3D {
 
     const h = ATLAS_ROW_H;
     const font = label.length <= 1
-      ? '800 34px Inter, -apple-system, sans-serif'
+      ? '800 68px Inter, -apple-system, sans-serif'
       : label.length <= 2
-        ? '800 28px Inter, -apple-system, sans-serif'
-        : '800 24px Inter, -apple-system, sans-serif';
+        ? '800 56px Inter, -apple-system, sans-serif'
+        : '800 48px Inter, -apple-system, sans-serif';
     ctx.font = font;
     const textW = ctx.measureText(label).width;
-    const w = Math.max(h, Math.min(180, Math.ceil(textW + 30)));
+    const w = Math.max(h, Math.min(360, Math.ceil(textW + 60)));
 
     let px = this.badgeAtlasCursorX;
     let py = this.badgeAtlasCursorY;
@@ -800,7 +803,7 @@ export class WaterfallNotes3D {
     this.badgeAtlasCursorY = py;
 
     const isRight = hand === 'right';
-    const pad = 7;
+    const pad = 14;
     const pillW = w - pad * 2;
     const pillH = h - pad * 2;
     const r = pillH / 2;
@@ -817,7 +820,7 @@ export class WaterfallNotes3D {
     ctx.closePath();
     ctx.fill();
 
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 6;
     ctx.strokeStyle = isRight ? 'rgba(253, 224, 71, 0.94)' : 'rgba(125, 211, 252, 0.94)';
     ctx.stroke();
 
@@ -825,7 +828,7 @@ export class WaterfallNotes3D {
     ctx.font = font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, w / 2, h / 2 + 1);
+    ctx.fillText(label, w / 2, h / 2 + 2);
     ctx.restore();
 
     const entry: BadgeAtlasEntry = {
@@ -848,9 +851,10 @@ export class WaterfallNotes3D {
 
     this.badgeAtlasTex = new THREE.CanvasTexture(this.badgeAtlasCanvas);
     this.badgeAtlasTex.colorSpace = THREE.SRGBColorSpace;
-    this.badgeAtlasTex.generateMipmaps = false;
-    this.badgeAtlasTex.minFilter = THREE.LinearFilter;
+    this.badgeAtlasTex.generateMipmaps = true;
+    this.badgeAtlasTex.minFilter = THREE.LinearMipmapLinearFilter;
     this.badgeAtlasTex.magFilter = THREE.LinearFilter;
+    this.badgeAtlasTex.anisotropy = this.maxAnisotropy;
 
     // Pre-warm common finger (1..5) and solfege (Do..Si) badges to avoid mid-frame canvas bursts
     const warmLabels = ['1', '2', '3', '4', '5', 'Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];

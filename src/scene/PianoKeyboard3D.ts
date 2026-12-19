@@ -95,7 +95,7 @@ const TOTAL_KEYS = KEY_RANGE.MAX_MIDI - KEY_RANGE.MIN_MIDI + 1;
 
 const LABEL_ATLAS_COLS = 8;
 const LABEL_ATLAS_ROWS = 7;
-const LABEL_CELL_SIZE = 128;
+const LABEL_CELL_SIZE = 256;
 const LABEL_HALF_W = WHITE_KEY_WIDTH * 0.43;
 const LABEL_LOCAL_Y = 0.005;
 const LABEL_CENTER_Z = WHITE_KEY_DEPTH - 0.175;
@@ -171,7 +171,10 @@ export class PianoKeyboard3D {
   private readonly whiteUserColor = new THREE.Color(WHITE_KEY_USER_DEEP);
   private readonly whiteUserActive = new THREE.Color(WHITE_KEY_USER_ACTIVE);
 
-  constructor() {
+  private readonly maxAnisotropy: number;
+
+  constructor(maxAnisotropy = 16) {
+    this.maxAnisotropy = Math.max(1, maxAnisotropy);
     this.group.name = 'PianoKeyboard3D';
     // Pre-rotate ripple plane once so each instance only scales & translates
     this.rippleGeometry.rotateX(-Math.PI / 2);
@@ -253,25 +256,25 @@ export class PianoKeyboard3D {
 
   private createNameplateTexture(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 96;
+    canvas.width = 1024;
+    canvas.height = 192;
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const grad = ctx.createLinearGradient(120, 0, 392, 0);
+      const grad = ctx.createLinearGradient(240, 0, 784, 0);
       grad.addColorStop(0, '#9e7c32');
       grad.addColorStop(0.5, '#ebd08a');
       grad.addColorStop(1, '#9e7c32');
       ctx.fillStyle = grad;
-      ctx.font = '600 44px "HarmonyOS_Medium", "HarmonyOS Sans SC", Georgia, serif';
+      ctx.font = '600 88px "HarmonyOS_Medium", "HarmonyOS Sans SC", Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.letterSpacing = '10px';
-      ctx.fillText('PIANOVIS', canvas.width / 2, canvas.height / 2 + 2);
+      ctx.letterSpacing = '20px';
+      ctx.fillText('PIANOVIS', canvas.width / 2, canvas.height / 2 + 4);
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = this.maxAnisotropy;
     tex.needsUpdate = true;
     return tex;
   }
@@ -302,22 +305,25 @@ export class PianoKeyboard3D {
         // Subtle golden dot on Middle C
         if (isMiddleC) {
           ctx.beginPath();
-          ctx.arc(ox + 64, oy + 30, 10, 0, Math.PI * 2);
+          ctx.arc(ox + 128, oy + 60, 20, 0, Math.PI * 2);
           ctx.fillStyle = '#c89732';
           ctx.fill();
         }
 
         ctx.font = text.length > 2
-          ? '800 42px Inter, -apple-system, sans-serif'
-          : '800 50px Inter, -apple-system, sans-serif';
+          ? '800 84px Inter, -apple-system, sans-serif'
+          : '800 100px Inter, -apple-system, sans-serif';
         ctx.fillStyle = isMiddleC ? '#6e4506' : '#141822';
-        ctx.fillText(text, ox + 64, oy + (isMiddleC ? 82 : 70));
+        ctx.fillText(text, ox + 128, oy + (isMiddleC ? 164 : 140));
       }
       ctx.globalAlpha = 1.0;
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = this.maxAnisotropy;
     tex.needsUpdate = true;
     return tex;
   }

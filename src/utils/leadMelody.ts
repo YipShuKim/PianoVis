@@ -219,21 +219,115 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
     ? selectVoices(
         onsets,
         percentile(right.map(n => n.midi), 0.5),
-        velocities[Math.floor(right.length * 0.75)],
+        velocities[Math.floor(right.length * 0.80)],
       )
     : onsets.map(entry => entry.note);
+
+  // Drop contiguous quiet RH instrumental interlude runs (>=2 notes, >=1.5 beats)
+  // sandwiched between clearly louder RH vocal phrases on both sides.
+  // Skips metric-accented scores with very few distinct velocity levels.
+  const distinctRhVels = new Set<number>();
+  for (let k = 0; k < right.length; k++) {
+    distinctRhVels.add(Math.round(right[k].velocity * 100));
+  }
+  const songAccent = hasContrast ? velocities[Math.floor(right.length * 0.80)] : 1;
+  const voicesAfterInterludes: NoteEvent[] = [];
+  if (hasContrast && distinctRhVels.size >= 5) {
+    const softThreshold = songAccent - 0.14;
+    let idx = 0;
+    while (idx < voices.length) {
+      const cur = voices[idx];
+      if (cur.hand !== 'right' || cur.velocity > softThreshold) {
+        voicesAfterInterludes.push(cur);
+        idx++;
+        continue;
+      }
+      // Gather contiguous soft RH run (skipping nothing)
+      let endIdx = idx;
+      let maxRunVel = cur.velocity;
+      while (
+        endIdx < voices.length &&
+        voices[endIdx].hand === 'right' &&
+        voices[endIdx].velocity <= softThreshold
+      ) {
+        if (voices[endIdx].velocity > maxRunVel) maxRunVel = voices[endIdx].velocity;
+        endIdx++;
+      }
+      const runLen = endIdx - idx;
+      const runFirst = voices[idx];
+      const runLast = voices[endIdx - 1];
+      const runSpan = runLast.startBeat + runLast.durationBeats - runFirst.startBeat;
+
+      // Find nearest preceding & following RH notes in `voices`
+      let prevRh: NoteEvent | null = null;
+      for (let p = idx - 1; p >= 0; p--) {
+        if (voices[p].hand === 'right') {
+          prevRh = voices[p];
+          break;
+        }
+      }
+      let nextRh: NoteEvent | null = null;
+      for (let q = endIdx; q < voices.length; q++) {
+        if (voices[q].hand === 'right') {
+          nextRh = voices[q];
+          break;
+        }
+      }
+
+      const surroundingVel =
+        prevRh && nextRh ? Math.min(prevRh.velocity, nextRh.velocity) : 0;
+      let maxRunMidi = -Infinity;
+      for (let k = idx; k < endIdx; k++) {
+        if (voices[k].midi > maxRunMidi) maxRunMidi = voices[k].midi;
+      }
+      const surroundingMaxMidi =
+        prevRh && nextRh ? Math.max(prevRh.midi, nextRh.midi) : -Infinity;
+      // Require a genuine SHORT quiet interlude (<=6.5 beats, <=8 notes) tucked
+      // between two immediately adjacent loud RH phrase edges — never delete
+      // real classical `p` dynamic sections or running 16th-note melodies.
+      const totalGap =
+        prevRh && nextRh ? nextRh.startBeat - prevRh.startBeat : Infinity;
+      const sandwichedByAccents =
+        runLen >= 2 &&
+        runLen <= 8 &&
+        runSpan >= 1.5 &&
+        totalGap <= 6.5 &&
+        prevRh !== null &&
+        nextRh !== null &&
+        maxRunMidi <= surroundingMaxMidi &&
+        maxRunVel <= surroundingVel - 0.14;
+
+      if (!sandwichedByAccents) {
+        for (let k = idx; k < endIdx; k++) {
+          voicesAfterInterludes.push(voices[k]);
+        }
+      }
+      idx = endIdx;
+    }
+  } else {
+    voicesAfterInterludes.push(...voices);
+  }
 
   // Only a selected voice may mask subsequent inner notes during its sustain.
   const sustained: NoteEvent[] = [];
   let active: NoteEvent | undefined;
   let lastRhEnd = -Infinity;
-  for (const note of voices) {
+  for (const note of voicesAfterInterludes) {
     if (note.hand === 'left') {
       if (lastRhEnd > note.startBeat + 0.04) continue;
     } else {
-      if (active && active.startBeat + active.durationBeats > note.startBeat + 0.04 &&
-          note.midi < active.midi - 2 && note.durationBeats <= 0.6 &&
-          note.velocity <= active.velocity + 0.06) continue;
+      if (active) {
+        const activeEnd = active.startBeat + active.durationBeats;
+        const noteEnd = note.startBeat + note.durationBeats;
+        if (activeEnd > note.startBeat + 0.04 && note.midi < active.midi - 2) {
+          const shortInner = note.durationBeats <= 0.6 && note.velocity <= active.velocity + 0.06;
+          const enclosedSoftInner =
+            note.midi <= active.midi - 4 &&
+            note.velocity <= active.velocity - 0.10 &&
+            noteEnd <= activeEnd + 0.12;
+          if (shortInner || enclosedSoftInner) continue;
+        }
+      }
       active = note;
       lastRhEnd = Math.max(lastRhEnd, note.startBeat + note.durationBeats);
     }

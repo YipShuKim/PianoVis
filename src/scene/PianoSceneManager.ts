@@ -54,6 +54,9 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 export class PianoSceneManager {
+  private static readonly MAX_DPR = 3;
+  private static readonly MAX_BACKING_PIXELS = 6_500_000;
+
   private readonly container: HTMLElement;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
@@ -149,7 +152,7 @@ export class PianoSceneManager {
     const rect = container.getBoundingClientRect();
     const initW = Math.max(1, Math.floor(rect.width || window.innerWidth));
     const initH = Math.max(1, Math.floor(rect.height || window.innerHeight));
-    const initDpr = this.computeTargetDpr(initW);
+    const initDpr = this.computeTargetDpr(initW, initH);
     this.lastWidth = initW;
     this.lastHeight = initH;
     this.lastDpr = initDpr;
@@ -192,8 +195,12 @@ export class PianoSceneManager {
     this.scene.add(this.rimLight);
 
     // 3D subsystems sharing exact musicTheory geometry constants
-    this.keyboard = new PianoKeyboard3D();
-    this.waterfall = new WaterfallNotes3D();
+    const maxAnisotropy = Math.min(
+      16,
+      Math.max(1, this.renderer.capabilities.getMaxAnisotropy() || 4),
+    );
+    this.keyboard = new PianoKeyboard3D(maxAnisotropy);
+    this.waterfall = new WaterfallNotes3D(maxAnisotropy);
     this.hands = new TranslucentHands3D();
     this.scene.add(this.keyboard.group, this.waterfall.group, this.hands.group);
 
@@ -242,14 +249,16 @@ export class PianoSceneManager {
     this.tick(this.lastFrameTime);
   }
 
-  private computeTargetDpr(width: number): number {
-    const maxDpr = width > 1600 ? 1.25 : 1.5;
-    return Math.min(window.devicePixelRatio || 1, maxDpr);
+  private computeTargetDpr(width: number, height: number): number {
+    const nativeDpr = Math.min(window.devicePixelRatio || 1, PianoSceneManager.MAX_DPR);
+    const area = Math.max(1, width * height);
+    const pixelBudgetDpr = Math.sqrt(PianoSceneManager.MAX_BACKING_PIXELS / area);
+    return Math.max(1, Math.min(nativeDpr, pixelBudgetDpr));
   }
 
   private handleResize(width: number, height: number): void {
     if (this.disposed) return;
-    const dpr = this.computeTargetDpr(width);
+    const dpr = this.computeTargetDpr(width, height);
     if (width === this.lastWidth && height === this.lastHeight && dpr === this.lastDpr) {
       return;
     }

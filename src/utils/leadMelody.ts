@@ -90,25 +90,34 @@ interface Onset {
   right: NoteEvent[];
 }
 
+const ONSET_WINDOW = 0.06;
+const RELEASE_TOLERANCE = 0.04;
+
+function endBeat(note: NoteEvent): number {
+  return note.startBeat + note.durationBeats;
+}
+
 /** Keep the top voice unless another voice has a clear accent. */
-function collectOnsets(sorted: NoteEvent[]): Onset[] {
+function collectOnsets(sorted: NoteEvent[], leftSolo: boolean): Onset[] {
   const onsets: Onset[] = [];
   for (let i = 0; i < sorted.length;) {
     const start = sorted[i].startBeat;
     const right: NoteEvent[] = [];
     let left: NoteEvent | undefined;
     let leftCount = 0;
-    while (i < sorted.length && sorted[i].startBeat - start <= 0.06) {
+    while (i < sorted.length && sorted[i].startBeat - start <= ONSET_WINDOW) {
       const note = sorted[i++];
       if (note.hand === 'right') right.push(note);
       else {
-        left = note;
+        if (!left || note.midi > left.midi) left = note;
         leftCount++;
       }
     }
 
     if (!right.length) {
-      if (leftCount === 1 && left && left.midi >= 48) onsets.push({ note: left, right });
+      if (left && (leftSolo || (leftCount === 1 && left.midi >= 48))) {
+        onsets.push({ note: left, right });
+      }
       continue;
     }
     const top = right.reduce((a, b) =>
@@ -129,22 +138,98 @@ function percentile(values: number[], fraction: number): number {
   return values[Math.floor(values.length * fraction)];
 }
 
+/** Distinguish a single moving line from bass pulses and broken chords. */
+function isMelodicLine(notes: NoteEvent[]): boolean {
+  if (notes.length < 4) return false;
+  let steps = 0;
+  for (let i = 1; i < notes.length; i++) {
+    const prev = notes[i - 1];
+    const gap = notes[i].startBeat - prev.startBeat;
+    if (gap <= ONSET_WINDOW || gap > prev.durationBeats + 1 + RELEASE_TOLERANCE) return false;
+    const interval = Math.abs(notes[i].midi - prev.midi);
+    if (interval > 0 && interval <= 2) steps++;
+  }
+  return steps * 3 >= notes.length - 1;
+}
+
+/** A prominent lower line can carry the tune under a repeated upper part.
+ * Require it to span the piece, so a solo introduction cannot switch hands
+ * for a later repeated melody. Include notes coinciding with upper chords. */
+function findLeftMelody(sorted: NoteEvent[], onsets: Onset[]): NoteEvent[] | undefined {
+  const upper = onsets.filter(o => o.right.length);
+  let repeats = 0;
+  for (let i = 1; i < upper.length; i++) {
+    if (upper[i].note.midi === upper[i - 1].note.midi) repeats++;
+  }
+  if (upper.length < 8 || repeats < upper.length * 0.6) return;
+
+  const left = sorted.filter(n => n.hand === 'left');
+  if (left.length < upper.length / 2 || !isMelodicLine(left)) return;
+  const last = left[left.length - 1];
+  if (left[0].startBeat > upper[0].note.startBeat + 1 ||
+      endBeat(last) < upper[upper.length - 1].note.startBeat - 1) return;
+  if (percentile(left.map(n => n.velocity), 0.75) >=
+      percentile(upper.map(o => o.note.velocity), 0.75) + 0.05) return left;
+}
+
+/** Measure a breath from the release of the last surviving melody note.
+ * A sustained lead may have started several beats before the bass enters. */
+function removeBassFills(notes: NoteEvent[]): NoteEvent[] {
+  const result: NoteEvent[] = [];
+  for (let i = 0; i < notes.length;) {
+    if (notes[i].hand === 'right') {
+      result.push(notes[i++]);
+      continue;
+    }
+    const first = i;
+    while (i < notes.length && notes[i].hand === 'left') i++;
+    const before = notes[first - 1];
+    const after = notes[i];
+    if (before && after) {
+      const rest = after.startBeat - endBeat(before);
+      const ceiling = Math.min(before.midi, after.midi) - 12;
+      const accent = Math.min(before.velocity, after.velocity);
+      // Shorter gaps are often rapid hand alternation. Keep moving lines
+      // spanning more than four attacks, accents and crossings intact.
+      if (rest >= 0.5 - RELEASE_TOLERANCE && rest <= 2 + RELEASE_TOLERANCE && i - first <= 4) {
+        const bassFill = notes.slice(first, i).every(n => {
+          // Require an extra fifth of separation for a long bass note
+          // whose sung duration would be clipped by the next attack.
+          const short = n.durationBeats <= 1 ||
+            (n.midi <= ceiling - 7 && after.startBeat - n.startBeat <= 1);
+          return short && n.midi <= ceiling && n.velocity <= accent + 0.06;
+        });
+        if (bassFill) continue;
+      }
+    }
+    for (let k = first; k < i; k++) result.push(notes[k]);
+  }
+  return result;
+}
+
+/** The left hand can take the upper voice over a held right-hand note. */
+function masksLeft(held: NoteEvent | undefined, note: NoteEvent): boolean {
+  if (!held || endBeat(held) <= note.startBeat + RELEASE_TOLERANCE) return false;
+  return note.midi <= held.midi || note.velocity < held.velocity + 0.06;
+}
+
 /**
  * Compare each attack with the same unfiltered phrase. A run of quiet chords
  * must not become its own reference just because the lead rests for a beat.
  */
-function selectVoices(onsets: Onset[], register: number, songAccent: number): NoteEvent[] {
+function selectByDynamics(onsets: Onset[], register: number, songAccent: number): NoteEvent[] {
   const selected: NoteEvent[] = [];
   let start = 0;
   let end = 0;
-  let rightEnd = -Infinity;
+  let held: NoteEvent | undefined;
   for (let i = 0; i < onsets.length; i++) {
     const { note, right } = onsets[i];
     const beat = note.startBeat;
     // Even a discarded chord occupies the right hand. Don't fill the gap
     // with the left-hand arpeggio underneath it.
-    if (right.length) rightEnd = Math.max(rightEnd, beat + note.durationBeats);
-    else if (rightEnd > beat + 0.04) continue;
+    if (right.length) {
+      if (!held || endBeat(note) > endBeat(held)) held = note;
+    } else if (masksLeft(held, note)) continue;
 
     while (onsets[start].note.startBeat < beat - 4) start++;
     while (end < onsets.length && onsets[end].note.startBeat <= beat + 4) end++;
@@ -210,17 +295,17 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
   if (!song.notes?.length) return [];
   const sorted = song.notes.slice().sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
   const right = sorted.filter(n => n.hand === 'right');
+  const onsets = collectOnsets(sorted, !right.length);
+  if (!right.length) return toLeadNotes(onsets.map(o => o.note), song.keySignature);
+  const leftMelody = findLeftMelody(sorted, onsets);
+  if (leftMelody) return toLeadNotes(leftMelody, song.keySignature);
   const velocities = right.map(n => n.velocity).sort((a, b) => a - b);
   // Equal-velocity scores have no evidence for separating voices by dynamics.
   const hasContrast = right.length >= 8 &&
     velocities[Math.floor(right.length * 0.9)] - velocities[Math.floor(right.length * 0.25)] >= 0.12;
-  const onsets = collectOnsets(sorted);
+  const songAccent = velocities[Math.floor(right.length * 0.80)];
   const voices = hasContrast
-    ? selectVoices(
-        onsets,
-        percentile(right.map(n => n.midi), 0.5),
-        velocities[Math.floor(right.length * 0.80)],
-      )
+    ? selectByDynamics(onsets, percentile(right.map(n => n.midi), 0.5), songAccent)
     : onsets.map(entry => entry.note);
 
   // Drop contiguous quiet RH instrumental interlude runs (>=2 notes, >=1.5 beats)
@@ -230,7 +315,6 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
   for (let k = 0; k < right.length; k++) {
     distinctRhVels.add(Math.round(right[k].velocity * 100));
   }
-  const songAccent = hasContrast ? velocities[Math.floor(right.length * 0.80)] : 1;
   const voicesAfterInterludes: NoteEvent[] = [];
   if (hasContrast && distinctRhVels.size >= 5) {
     const softThreshold = songAccent - 0.14;
@@ -256,7 +340,7 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
       const runLen = endIdx - idx;
       const runFirst = voices[idx];
       const runLast = voices[endIdx - 1];
-      const runSpan = runLast.startBeat + runLast.durationBeats - runFirst.startBeat;
+      const runSpan = endBeat(runLast) - runFirst.startBeat;
 
       // Find nearest preceding & following RH notes in `voices`
       let prevRh: NoteEvent | null = null;
@@ -297,7 +381,16 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
         maxRunMidi <= surroundingMaxMidi &&
         maxRunVel <= surroundingVel - 0.14;
 
-      if (!sandwichedByAccents) {
+      // A quiet scale connecting both accents is still part of the line.
+      const connectsAccents = sandwichedByAccents && prevRh && nextRh &&
+        Math.abs(nextRh.midi - prevRh.midi) >= 3 &&
+        [prevRh, ...voices.slice(idx, endIdx), nextRh].every((n, i, line) => {
+          if (i === 0) return true;
+          const step = n.midi - line[i - 1].midi;
+          return Math.abs(step) <= 2 && step * (nextRh.midi - prevRh.midi) >= 0 &&
+            n.startBeat - endBeat(line[i - 1]) <= 0.5;
+        });
+      if (!sandwichedByAccents || connectsAccents) {
         for (let k = idx; k < endIdx; k++) {
           voicesAfterInterludes.push(voices[k]);
         }
@@ -309,30 +402,36 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
   }
 
   // Only a selected voice may mask subsequent inner notes during its sustain.
-  const sustained: NoteEvent[] = [];
+  const sounding: NoteEvent[] = [];
   let active: NoteEvent | undefined;
-  let lastRhEnd = -Infinity;
+  let held: NoteEvent | undefined;
   for (const note of voicesAfterInterludes) {
     if (note.hand === 'left') {
-      if (lastRhEnd > note.startBeat + 0.04) continue;
+      if (masksLeft(held, note)) continue;
     } else {
       if (active) {
-        const activeEnd = active.startBeat + active.durationBeats;
-        const noteEnd = note.startBeat + note.durationBeats;
-        if (activeEnd > note.startBeat + 0.04 && note.midi < active.midi - 2) {
+        const activeEnd = endBeat(active);
+        const noteEnd = endBeat(note);
+        if (activeEnd > note.startBeat + RELEASE_TOLERANCE && note.midi < active.midi - 2) {
           const shortInner = note.durationBeats <= 0.6 && note.velocity <= active.velocity + 0.06;
           const enclosedSoftInner =
             note.midi <= active.midi - 4 &&
             note.velocity <= active.velocity - 0.10 &&
             noteEnd <= activeEnd + 0.12;
-          if (shortInner || enclosedSoftInner) continue;
+          const enclosedBass = note.midi <= active.midi - 12 &&
+            note.durationBeats <= 1 && note.velocity <= active.velocity &&
+            noteEnd <= activeEnd + RELEASE_TOLERANCE;
+          if (shortInner || enclosedSoftInner || enclosedBass) continue;
         }
       }
       active = note;
-      lastRhEnd = Math.max(lastRhEnd, note.startBeat + note.durationBeats);
+      if (!held || endBeat(note) > endBeat(held)) held = note;
     }
-    sustained.push(note);
+    sounding.push(note);
   }
+
+  // Register and timing remain informative even without velocity contrast.
+  const sustained = removeBassFills(sounding);
 
   // Drop isolated low accompaniment dips between two neighboring higher melody notes
   const candidates: NoteEvent[] = [];
@@ -360,9 +459,16 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
   const filtered: NoteEvent[] = [];
   for (let k = 0; k < candidates.length; k++) {
     const cur = candidates[k];
+    const prev = candidates[k - 1];
     const next = k + 1 < candidates.length ? candidates[k + 1] : null;
+    // Keep a stepwise turn in a fast line, even if its last step rises.
+    const turn = prev && next && next.durationBeats >= 0.25 &&
+      prev.hand === cur.hand && next.hand === cur.hand &&
+      cur.startBeat - prev.startBeat <= 0.3 && prev.durationBeats < 0.14 &&
+      prev.midi === next.midi && prev.midi > cur.midi && prev.midi - cur.midi <= 2 &&
+      cur.velocity >= Math.max(prev.velocity, next.velocity) - 0.05;
     if (
-      next &&
+      next && !turn &&
       cur.durationBeats < 0.14 &&
       next.startBeat - cur.startBeat < 0.16 &&
       (next.midi > cur.midi || next.velocity > cur.velocity + 0.05)
@@ -372,9 +478,19 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
     filtered.push(cur);
   }
 
-  // Enforce strict monophonic non-overlapping durations and attach solfège metadata
+  // A monophonic introduction is independent of the register and dynamics
+  // of the right-hand phrase that follows it.
+  const entry = right[0].startBeat - ONSET_WINDOW;
+  const intro = sorted.slice(0, sorted.findIndex(n => n.startBeat >= entry));
+  if (isMelodicLine(intro)) {
+    return toLeadNotes(intro.concat(filtered.filter(n => n.startBeat >= entry)), song.keySignature);
+  }
+  return toLeadNotes(filtered, song.keySignature);
+}
+
+// Enforce strict monophonic non-overlapping durations and attach solfège metadata
+function toLeadNotes(filtered: NoteEvent[], ks: KeySignature): LeadMelodyNote[] {
   const result: LeadMelodyNote[] = [];
-  const ks = song.keySignature;
   for (let k = 0; k < filtered.length; k++) {
     const cur = filtered[k];
     const next = k + 1 < filtered.length ? filtered[k + 1] : null;

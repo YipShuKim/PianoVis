@@ -736,6 +736,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         }
       }
       pianoAudio.stopAll();
+      pianoAudio.pauseKeepAlive();
       metronomeAudio.stopAll();
       solfegeVoiceAudio.stopAll();
     };
@@ -779,14 +780,14 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     };
 
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted || document.visibilityState === 'visible') {
+      if (event.persisted) {
         handleShow();
       }
     };
 
     const onFocus = () => {
-      if (document.visibilityState === 'visible') {
-        handleShow();
+      if (document.visibilityState === 'visible' && !pianoAudio.isAudioRunning()) {
+        void pianoAudio.ensureStarted();
       }
     };
 

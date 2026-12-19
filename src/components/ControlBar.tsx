@@ -445,7 +445,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
       {/* Main Controls Row */}
       <div className="controls-row">
         {/* Transport + Speed */}
-        <div className="controls-group">
+        <div className="controls-group controls-group-transport">
           <button
             type="button"
             className="btn-play"
@@ -518,8 +518,9 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           </div>
         </div>
 
-        {/* Practice Hand + Note Badge Mode + Metronome + Camera */}
-        <div className="controls-group controls-group-center">
+        <div className="controls-secondary-scroll">
+          {/* Practice Hand + Note Badge Mode + Metronome + Camera */}
+          <div className="controls-group controls-group-center">
           <div className="segmented" role="group" aria-label={cb.handsAria}>
             {handOptions.map((opt) => (
               <button
@@ -641,16 +642,17 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             >
               {settings.volume > 0.01 ? <Volume2 size={15} /> : <VolumeX size={15} />}
             </button>
-            <input
-              type="range"
-              className="pv-slider compact"
-              min={0}
-              max={1}
-              step={0.01}
-              value={settings.volume}
-              onChange={(e) => onUpdateSettings({ volume: Number(e.target.value) })}
-              aria-label={cb.volumeAria}
-            />
+              <input
+                type="range"
+                className="pv-slider compact"
+                min={0}
+                max={1}
+                step={0.01}
+                value={settings.volume}
+                onChange={(e) => onUpdateSettings({ volume: Number(e.target.value) })}
+                aria-label={cb.volumeAria}
+              />
+            </div>
           </div>
         </div>
       </div>

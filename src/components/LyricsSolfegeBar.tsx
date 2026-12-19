@@ -138,6 +138,7 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
     anchorIdx: 0,
   });
   const lastBeatRef = useRef<number>(0);
+  const chipsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     lastBeatRef.current = 0;
@@ -189,6 +190,17 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
   );
   const currentPhrase = currentPhraseIdx >= 0 ? phrases[currentPhraseIdx] : null;
 
+  // Scroll the active chip into view ONLY when the chip strip actually overflows horizontally
+  // (e.g. narrow phone portrait), keeping desktop/iPad layout 100% stationary (deltaX = 0px).
+  useEffect(() => {
+    const chipsEl = chipsRef.current;
+    if (!chipsEl || chipsEl.scrollWidth <= chipsEl.clientWidth + 1) return;
+    const activeChipEl = chipsEl.querySelector<HTMLElement>('.solfege-chip.is-current');
+    if (activeChipEl) {
+      activeChipEl.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
+  }, [leadState.activeIdx, currentPhraseIdx, solfegeSystem]);
+
   if (!currentPhrase) {
     return null;
   }
@@ -219,7 +231,7 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
           </button>
         </div>
 
-        <div className="solfege-chips" aria-label={text.leadSolfegeLabel}>
+        <div ref={chipsRef} className="solfege-chips" aria-label={text.leadSolfegeLabel}>
           {currentPhrase.notes.map((note, offset) => {
             const globalIndex = currentPhrase.startIndex + offset;
             const isCurrent = globalIndex === leadState.activeIdx;

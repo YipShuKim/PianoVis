@@ -103,12 +103,25 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
   if (!src || src.length === 0) return [];
 
   const sorted = src.slice().sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
-  const candidates: NoteEvent[] = [];
+
+  // Detect whether the right hand carries real dynamic velocity contrast so
+  // equal-velocity beginner/urtext scores remain 100% untouched.
+  const rhVels: number[] = [];
+  for (let k = 0; k < sorted.length; k++) {
+    if (sorted[k].hand === 'right') rhVels.push(sorted[k].velocity);
+  }
+  rhVels.sort((a, b) => a - b);
+  const hasDynamicContrast =
+    rhVels.length >= 8 &&
+    rhVels[Math.floor(rhVels.length * 0.9)] - rhVels[Math.floor(rhVels.length * 0.25)] >= 0.12;
+
+  const rawCandidates: Array<{ note: NoteEvent; rhCount: number }> = [];
 
   let i = 0;
   let lastRhEnd = -Infinity;
   let activeRhTopMidi = -Infinity;
   let activeRhTopEnd = -Infinity;
+  let activeRhTopVel = -Infinity;
 
   while (i < sorted.length) {
     const bucketStart = sorted[i].startBeat;
@@ -119,6 +132,7 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
 
     let rhCount = 0;
     let rhTop: NoteEvent | null = null;
+    let rhLoudest: NoteEvent | null = null;
     let lhCount = 0;
     let lhSingle: NoteEvent | null = null;
 
@@ -133,26 +147,43 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
         ) {
           rhTop = n;
         }
+        if (
+          !rhLoudest ||
+          n.velocity > rhLoudest.velocity ||
+          (n.velocity === rhLoudest.velocity && n.midi > rhLoudest.midi)
+        ) {
+          rhLoudest = n;
+        }
       } else {
         lhCount++;
         lhSingle = n;
       }
     }
 
-    if (rhCount > 0 && rhTop) {
+    if (rhCount > 0 && rhTop && rhLoudest) {
       // Skip dense low-register accompaniment clusters on RH
       if (!(rhCount >= 3 && rhTop.midi < 55)) {
-        // Skip short inner-voice accompaniment fills popping up underneath a sustaining RH top melody note
+        // Prefer a clearly accented lower-voice melody note over a soft high chord pad
+        const chosen =
+          rhCount > 1 &&
+          rhLoudest.midi >= 55 &&
+          rhLoudest.velocity >= rhTop.velocity + 0.12
+            ? rhLoudest
+            : rhTop;
+
+        // Skip short inner-voice accompaniment fills unless clearly louder than active lead
         const isInnerAccompFill =
           activeRhTopEnd > bucketStart + 0.04 &&
-          rhTop.midi < activeRhTopMidi - 2 &&
-          rhTop.durationBeats <= 0.6;
+          chosen.midi < activeRhTopMidi - 2 &&
+          chosen.durationBeats <= 0.6 &&
+          chosen.velocity <= activeRhTopVel + 0.06;
         if (!isInnerAccompFill) {
-          candidates.push(rhTop);
-          const rhEnd = rhTop.startBeat + rhTop.durationBeats;
+          rawCandidates.push({ note: chosen, rhCount });
+          const rhEnd = chosen.startBeat + chosen.durationBeats;
           if (rhEnd > lastRhEnd) lastRhEnd = rhEnd;
-          activeRhTopMidi = rhTop.midi;
+          activeRhTopMidi = chosen.midi;
           activeRhTopEnd = rhEnd;
+          activeRhTopVel = chosen.velocity;
         }
       }
     } else if (
@@ -161,10 +192,59 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
       lhSingle.midi >= 48 &&
       lastRhEnd <= bucketStart + 0.04
     ) {
-      candidates.push(lhSingle);
+      rawCandidates.push({ note: lhSingle, rhCount: 0 });
     }
 
     i = j;
+  }
+
+  // Pass 2a: drop soft sustained RH chord-pad entries when the piece has dynamic contrast
+  const afterPads: NoteEvent[] = [];
+  for (let k = 0; k < rawCandidates.length; k++) {
+    const entry = rawCandidates[k];
+    const cur = entry.note;
+    if (hasDynamicContrast && entry.rhCount >= 2 && cur.durationBeats >= 0.75) {
+      const localRhVels: number[] = [];
+      for (let m = 0; m < rawCandidates.length; m++) {
+        const other = rawCandidates[m];
+        if (other.rhCount > 0 && Math.abs(other.note.startBeat - cur.startBeat) <= 4.0) {
+          localRhVels.push(other.note.velocity);
+        }
+      }
+      if (localRhVels.length > 0) {
+        localRhVels.sort((a, b) => a - b);
+        const p75Idx = Math.min(
+          localRhVels.length - 1,
+          Math.floor(localRhVels.length * 0.75),
+        );
+        if (cur.velocity <= localRhVels[p75Idx] - 0.14) {
+          continue;
+        }
+      }
+    }
+    afterPads.push(cur);
+  }
+
+  // Pass 2b: drop isolated low accompaniment dips between two neighboring higher melody notes
+  const candidates: NoteEvent[] = [];
+  for (let k = 0; k < afterPads.length; k++) {
+    const cur = afterPads[k];
+    const prev = k > 0 ? afterPads[k - 1] : null;
+    const next = k + 1 < afterPads.length ? afterPads[k + 1] : null;
+    if (
+      prev &&
+      next &&
+      cur.durationBeats <= 0.5 &&
+      cur.startBeat - prev.startBeat <= 0.6 &&
+      next.startBeat - cur.startBeat <= 0.6 &&
+      prev.midi - cur.midi >= 7 &&
+      next.midi - cur.midi >= 7 &&
+      Math.abs(prev.midi - next.midi) <= 5 &&
+      cur.velocity <= Math.min(prev.velocity, next.velocity) - 0.06
+    ) {
+      continue;
+    }
+    candidates.push(cur);
   }
 
   // Filter ultra-short grace/arpeggio ornaments followed quickly by a higher or louder lead note

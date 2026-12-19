@@ -328,6 +328,76 @@ export class PianoAudioEngine {
   private readonly contextRecreatedListeners = new Set<(ctx: AudioContext) => void>();
   private handleCtxStateChange: (() => void) | null = null;
   private recoverPromise: Promise<boolean> | null = null;
+  private keepAliveAudio: HTMLAudioElement | null = null;
+  private lastObservedAudioTime = -1;
+  private lastObservedAdvanceMs = 0;
+
+  /**
+   * 12.5ms valid 16-bit mono 8kHz silent PCM WAV data-URI used to lock the
+   * iOS/iPadOS media playback route (bypasses mute switch & transient drops).
+   */
+  private static readonly SILENT_WAV_DATA_URI =
+    'data:audio/wav;base64,UklGRuwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YcgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
+
+  private observeHardwareClock(ctx: AudioContext): void {
+    if (ctx.state !== 'running') return;
+    const nowMs = performance.now();
+    const t = ctx.currentTime;
+    if (this.lastObservedAudioTime < 0 || t > this.lastObservedAudioTime + 1e-4) {
+      this.lastObservedAudioTime = t;
+      this.lastObservedAdvanceMs = nowMs;
+    } else if (t < this.lastObservedAudioTime - 0.1) {
+      // Clock reset backwards; re-baseline
+      this.lastObservedAudioTime = t;
+      this.lastObservedAdvanceMs = nowMs;
+    }
+  }
+
+  private isClockConfirmedStuck(ctx: AudioContext): boolean {
+    if (ctx.state !== 'running') return false;
+    if (this.lastObservedAudioTime < 0) return false;
+    if (ctx.currentTime > this.lastObservedAudioTime + 1e-4) {
+      this.observeHardwareClock(ctx);
+      return false;
+    }
+    return performance.now() - this.lastObservedAdvanceMs >= 1000;
+  }
+
+  /**
+   * Synchronously unlocks/keeps alive the iOS media audio route inside a user
+   * gesture using a quiet looping silent PCM WAV (`volume = 0.01`, unmuted).
+   */
+  private ensureIosAudioRouteUnlocked(): void {
+    if (this.disposed || typeof document === 'undefined') return;
+    try {
+      if (!this.keepAliveAudio) {
+        const audio = document.createElement('audio');
+        audio.setAttribute('playsinline', '');
+        audio.setAttribute('webkit-playsinline', '');
+        audio.loop = true;
+        audio.preload = 'auto';
+        audio.src = PianoAudioEngine.SILENT_WAV_DATA_URI;
+        audio.muted = false;
+        audio.volume = 0.01;
+        this.keepAliveAudio = audio;
+      }
+      if (this.keepAliveAudio.paused) {
+        void this.keepAliveAudio.play().catch(() => {});
+      }
+    } catch {
+      // Safe to ignore on restricted environments
+    }
+  }
+
+  /** Pauses the hidden iOS audio route keep-alive element when entering background. */
+  pauseKeepAlive(): void {
+    if (!this.keepAliveAudio) return;
+    try {
+      this.keepAliveAudio.pause();
+    } catch {
+      // ignore
+    }
+  }
 
   /** Exposes the shared post-fader master limiter input for vocal/aux buses. */
   getMasterLimiterInput(): AudioNode | null {
@@ -398,6 +468,7 @@ export class PianoAudioEngine {
    */
   getClockTime(): number {
     if (this.ctx && this.ctx.state === 'running') {
+      this.observeHardwareClock(this.ctx);
       return this.ctx.currentTime;
     }
     return performance.now() / 1000;
@@ -457,71 +528,66 @@ export class PianoAudioEngine {
 
   /**
    * Recovers Web Audio after returning from iOS/iPadOS background/lockscreen.
-   * Detects CoreAudio "zombie running" sessions (state === 'running' while
-   * `currentTime` stays frozen for >= 280ms) and cleanly recreates the context.
+   * NEVER recreates AudioContext asynchronously outside a user gesture (which
+   * leaves iOS Safari permanently suspended). Only recreates synchronously
+   * when `opts.fromGesture === true` and the running clock is confirmed stuck
+   * for >= 1000ms.
    */
   recoverAfterBackground(opts?: { fromGesture?: boolean }): Promise<boolean> {
     if (this.disposed) return Promise.resolve(false);
+    const fromGesture = opts?.fromGesture === true;
+
+    this.configureAudioSession();
+    if (fromGesture) {
+      this.ensureIosAudioRouteUnlocked();
+    }
+
+    let ctx = this.ensureContext();
+    if (!ctx) return Promise.resolve(false);
+
+    // Only recreate SYNCHRONOUSLY inside a user gesture when confirmed frozen >= 1000ms.
+    if (fromGesture && this.isClockConfirmedStuck(ctx)) {
+      const freshCtx = this.recreateContext();
+      if (!freshCtx) return Promise.resolve(false);
+      ctx = freshCtx;
+      this.kickWebKitClock(ctx);
+      this.emitContextRecreated(ctx);
+    }
+
+    if (!this.loadStarted && !this.disposed) {
+      this.startProgressiveSampleLoad();
+    }
+
+    if (ctx.state === 'running') {
+      this.observeHardwareClock(ctx);
+      this.emitAudioState('running');
+      return Promise.resolve(true);
+    }
+
     if (this.recoverPromise) return this.recoverPromise;
 
-    const run = async (): Promise<boolean> => {
-      this.configureAudioSession();
-      const ctx = this.ensureContext();
-      if (!ctx) return false;
-
-      if (!this.loadStarted && !this.disposed) {
-        this.startProgressiveSampleLoad();
-      }
-
-      this.kickWebKitClock(ctx);
-      if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
+    const targetCtx = ctx;
+    this.kickWebKitClock(targetCtx);
+    const promise = (async (): Promise<boolean> => {
+      if (
+        targetCtx.state === 'suspended' ||
+        (targetCtx.state as string) === 'interrupted'
+      ) {
         try {
-          await ctx.resume();
+          await targetCtx.resume();
         } catch {
           // May still require a user gesture on iOS Safari.
         }
       }
-
-      if (ctx.state !== 'running') {
-        this.emitAudioState(ctx.state);
-        return false;
+      if (this.disposed || this.ctx !== targetCtx) {
+        return this.isAudioRunning();
       }
-
-      // Probe hardware clock progression up to 280ms to catch frozen zombie sessions.
-      const t0 = ctx.currentTime;
-      const startMs = performance.now();
-      while (performance.now() - startMs < 280) {
-        if (this.disposed || this.ctx !== ctx) return this.isAudioRunning();
-        if (ctx.currentTime > t0 + 0.008) {
-          this.emitAudioState('running');
-          return true;
-        }
-        await new Promise<void>((resolve) => {
-          globalThis.setTimeout(resolve, 40);
-        });
+      if (targetCtx.state === 'running') {
+        this.observeHardwareClock(targetCtx);
       }
-
-      // Clock stayed frozen while reporting 'running' -> recreate AudioContext cleanly.
-      if (this.disposed) return false;
-      const freshCtx = this.recreateContext();
-      if (!freshCtx) return false;
-      this.kickWebKitClock(freshCtx);
-      if (freshCtx.state === 'suspended' || (freshCtx.state as string) === 'interrupted') {
-        try {
-          await freshCtx.resume();
-        } catch {
-          // Safe to ignore; gesture path will retry.
-        }
-      }
-      if (opts?.fromGesture && freshCtx.state === 'running') {
-        this.kickWebKitClock(freshCtx);
-      }
-      this.emitAudioState(freshCtx.state);
-      this.emitContextRecreated(freshCtx);
-      return freshCtx.state === 'running';
-    };
-
-    const promise = run().finally(() => {
+      this.emitAudioState(targetCtx.state);
+      return targetCtx.state === 'running';
+    })().finally(() => {
       if (this.recoverPromise === promise) {
         this.recoverPromise = null;
       }
@@ -570,6 +636,8 @@ export class PianoAudioEngine {
     this.masterGain = null;
     this.masterLimiter = null;
     this.hammerNoiseBuffer = null;
+    this.lastObservedAudioTime = -1;
+    this.lastObservedAdvanceMs = 0;
 
     const freshCtx = this.ensureContext();
     if (freshCtx) {
@@ -807,6 +875,7 @@ export class PianoAudioEngine {
     if (ctx.state !== 'running') {
       return;
     }
+    this.observeHardwareClock(ctx);
 
     const now = ctx.currentTime;
     const startAt =
@@ -1275,6 +1344,8 @@ export class PianoAudioEngine {
     this.abortControllers.clear();
 
     this.stopAll();
+    this.pauseKeepAlive();
+    this.keepAliveAudio = null;
     this.statusListeners.clear();
     this.audioStateListeners.clear();
     this.contextRecreatedListeners.clear();

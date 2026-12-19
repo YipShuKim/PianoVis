@@ -460,9 +460,10 @@ export class PlaybackEngine {
           this.lastRawAdvancePerfMs = perfNowMs;
           return { clockTime: rawAudio, kind: 'audio' };
         }
-        // Detect frozen iOS/iPadOS WebKit hardware clock stuck at 0.000s and
-        // smoothly fall back to performance.now() until hardware clock resumes.
-        if (perfNowMs - this.lastRawAdvancePerfMs >= 250) {
+        // Detect frozen iOS/iPadOS WebKit hardware clock without thrashing mid-song
+        // on transient GC/rotation frame drops (600ms at start vs 1500ms mid-song).
+        const stallThresholdMs = rawAudio < 0.05 ? 600 : 1500;
+        if (perfNowMs - this.lastRawAdvancePerfMs >= stallThresholdMs) {
           return { clockTime: perfSec, kind: 'perf' };
         }
         return { clockTime: rawAudio, kind: 'audio' };

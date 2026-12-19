@@ -20,9 +20,80 @@ interface SolfegePhrase {
   notes: LeadMelodyNote[];
 }
 
+function computeMedianIoi(leadMelody: readonly LeadMelodyNote[]): number {
+  const iois: number[] = [];
+  for (let i = 1; i < leadMelody.length; i++) {
+    const dt = leadMelody[i].startBeat - leadMelody[i - 1].startBeat;
+    if (dt > 0.01) iois.push(dt);
+  }
+  if (iois.length === 0) return 0.5;
+  iois.sort((a, b) => a - b);
+  const mid = iois.length >> 1;
+  const raw = iois.length % 2 === 1 ? iois[mid] : (iois[mid - 1] + iois[mid]) * 0.5;
+  return Math.max(0.25, Math.min(1.0, raw));
+}
+
+function splitLongPhraseBalanced(
+  phrase: SolfegePhrase,
+  safeBpm: number,
+  pickupBeats: number,
+): SolfegePhrase[] {
+  const n = phrase.notes.length;
+  if (n <= 8) return [phrase];
+
+  const k = Math.ceil(n / 8);
+  const out: SolfegePhrase[] = [];
+  let pos = 0;
+  let chunksLeft = k;
+
+  while (chunksLeft > 1) {
+    const remaining = n - pos;
+    const idealLen = Math.round(remaining / chunksLeft);
+    const minLen = Math.max(3, remaining - (chunksLeft - 1) * 8);
+    const maxLen = Math.min(8, remaining - (chunksLeft - 1) * 3);
+    const searchStart = Math.max(minLen, idealLen - 1);
+    const searchEnd = Math.min(maxLen, idealLen + 1);
+
+    let bestLen = Math.max(minLen, Math.min(maxLen, idealLen));
+    let bestScore = -Infinity;
+
+    for (let len = searchStart; len <= searchEnd; len++) {
+      const prev = phrase.notes[pos + len - 1];
+      const next = phrase.notes[pos + len];
+      const gap = Math.max(0, next.startBeat - (prev.startBeat + Math.max(0, prev.durationBeats)));
+      const ioi = Math.max(0, next.startBeat - prev.startBeat);
+      const prevMeasure = Math.floor(Math.max(0, prev.startBeat - pickupBeats) / safeBpm);
+      const nextMeasure = Math.floor(Math.max(0, next.startBeat - pickupBeats) / safeBpm);
+      const crossesBarline = nextMeasure > prevMeasure ? 0.6 : 0;
+      const score = gap * 3 + ioi * 2 + crossesBarline;
+      if (score > bestScore + 1e-6 || (Math.abs(score - bestScore) <= 1e-6 && Math.abs(len - idealLen) < Math.abs(bestLen - idealLen))) {
+        bestScore = score;
+        bestLen = len;
+      }
+    }
+
+    out.push({
+      startIndex: phrase.startIndex + pos,
+      endIndex: phrase.startIndex + pos + bestLen - 1,
+      notes: phrase.notes.slice(pos, pos + bestLen),
+    });
+    pos += bestLen;
+    chunksLeft--;
+  }
+
+  out.push({
+    startIndex: phrase.startIndex + pos,
+    endIndex: phrase.endIndex,
+    notes: phrase.notes.slice(pos),
+  });
+  return out;
+}
+
 /**
- * Splits a monophonic lead melody into stable 4–10 note phrases so the display
- * row stays completely stationary while highlighting advances left-to-right.
+ * Splits a monophonic lead melody into balanced 3–8 note musical phrases using
+ * a two-stage strategy: (1) natural rest/long-note/2-bar boundaries, then
+ * (2) balanced splitting for phrases longer than 8 notes so the display row
+ * stays completely stationary while highlighting advances left-to-right.
  */
 function buildSolfegePhrases(
   leadMelody: readonly LeadMelodyNote[],
@@ -31,26 +102,34 @@ function buildSolfegePhrases(
 ): SolfegePhrase[] {
   if (leadMelody.length === 0) return [];
   const safeBpm = Math.max(0.5, beatsPerMeasure);
-  const phrases: SolfegePhrase[] = [];
+  const medianIoi = computeMedianIoi(leadMelody);
+  const longNoteThreshold = Math.max(1.25, medianIoi * 2.1);
+  const twoBarIoiThreshold = Math.max(0.75, medianIoi * 1.4);
+
+  // Stage 1: Natural musical phrases
+  const naturalPhrases: SolfegePhrase[] = [];
   let cur: LeadMelodyNote[] = [];
   let curStartIdx = 0;
 
   for (let i = 0; i < leadMelody.length; i++) {
     const note = leadMelody[i];
-    if (cur.length > 0) {
+    if (cur.length >= 2) {
       const prev = leadMelody[i - 1];
       const gap = note.startBeat - (prev.startBeat + Math.max(0, prev.durationBeats));
+      const ioi = note.startBeat - prev.startBeat;
       const prevMeasure = Math.floor(Math.max(0, prev.startBeat - pickupBeats) / safeBpm);
       const curMeasure = Math.floor(Math.max(0, note.startBeat - pickupBeats) / safeBpm);
-      const hitRestBreak = gap >= 0.75 && cur.length >= 4;
+
+      const hitRestBreak = gap >= 0.5;
+      const hitLongNoteBreak = ioi >= longNoteThreshold;
       const hitTwoBarBreak =
+        cur.length >= 4 &&
         curMeasure > prevMeasure &&
         Math.floor(curMeasure / 2) > Math.floor(prevMeasure / 2) &&
-        cur.length >= 6;
-      const hitHardCap = cur.length >= 10;
+        ioi >= twoBarIoiThreshold;
 
-      if (hitRestBreak || hitTwoBarBreak || hitHardCap) {
-        phrases.push({ startIndex: curStartIdx, endIndex: i - 1, notes: cur });
+      if (hitRestBreak || hitLongNoteBreak || hitTwoBarBreak) {
+        naturalPhrases.push({ startIndex: curStartIdx, endIndex: i - 1, notes: cur });
         cur = [];
         curStartIdx = i;
       }
@@ -59,18 +138,30 @@ function buildSolfegePhrases(
   }
 
   if (cur.length > 0) {
-    phrases.push({
+    naturalPhrases.push({
       startIndex: curStartIdx,
       endIndex: leadMelody.length - 1,
       notes: cur,
     });
   }
 
-  // Avoid an awkward 1–2 note orphan phrase at the end of a piece
+  // Stage 2: Balanced split for any phrase exceeding 8 notes
+  const phrases: SolfegePhrase[] = [];
+  for (let i = 0; i < naturalPhrases.length; i++) {
+    const split = splitLongPhraseBalanced(naturalPhrases[i], safeBpm, pickupBeats);
+    for (let j = 0; j < split.length; j++) {
+      phrases.push(split[j]);
+    }
+  }
+
+  // Merge a tiny trailing orphan (<= 2 notes) into the previous phrase only when close & <= 8
   if (phrases.length >= 2) {
     const last = phrases[phrases.length - 1];
     const prev = phrases[phrases.length - 2];
-    if (last.notes.length <= 2 && prev.notes.length + last.notes.length <= 12) {
+    const prevEndNote = prev.notes[prev.notes.length - 1];
+    const lastStartNote = last.notes[0];
+    const gap = lastStartNote.startBeat - (prevEndNote.startBeat + Math.max(0, prevEndNote.durationBeats));
+    if (last.notes.length <= 2 && prev.notes.length + last.notes.length <= 8 && gap < 1.5) {
       prev.notes = prev.notes.concat(last.notes);
       prev.endIndex = last.endIndex;
       phrases.pop();
@@ -246,10 +337,7 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
                 key={note.id}
                 className={`solfege-chip${isCurrent ? ' is-current' : ''}${isPast ? ' is-past' : ''}${note.hand === 'left' ? ' is-lh' : ''}`}
               >
-                <span>{label}</span>
-                {solfegeSystem === 'movable' && (
-                  <span className="solfege-deg">{note.degreeNumber}</span>
-                )}
+                {label}
               </span>
             );
           })}

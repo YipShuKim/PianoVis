@@ -249,6 +249,7 @@ interface SheetSvgContentProps {
   pxPerBeat: number;
   winMinX: number;
   winMaxX: number;
+  sheetScale: number;
   handMode: HandPracticeMode;
   noteBadgeMode: NoteBadgeMode;
   showPedal: boolean;
@@ -265,6 +266,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
     pxPerBeat,
     winMinX,
     winMaxX,
+    sheetScale,
     handMode,
     noteBadgeMode,
     showPedal,
@@ -355,10 +357,10 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
     return (
       <svg
         className="sheet-svg-window"
-        width={winWidth}
-        height={engraved.svgHeight}
+        width={winWidth * sheetScale}
+        height={engraved.svgHeight * sheetScale}
         viewBox={`${winMinX} 0 ${winWidth} ${engraved.svgHeight}`}
-        style={{ left: `${winMinX}px` }}
+        style={{ left: `${winMinX * sheetScale}px` }}
       >
         <defs>
           <filter id="active-glow-rh" x="-60%" y="-60%" width="220%" height="220%">
@@ -839,6 +841,23 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
   const pxPerBeat = song.timeSignature.denominator === 8 ? 116 : 78;
 
+  const [viewportHeight, setViewportHeight] = useState<number>(280);
+  const sheetScaleRef = useRef<number>(1);
+
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const readHeight = () => {
+      const h = vp.getBoundingClientRect().height;
+      if (h > 0) setViewportHeight(h);
+    };
+    readHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(readHeight);
+    ro.observe(vp);
+    return () => ro.disconnect();
+  }, []);
+
   const [windowState, setWindowState] = useState<{ bucket: number; widthBucket: number }>({
     bucket: 0,
     widthBucket: 4,
@@ -848,8 +867,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
   const syncWindow = useCallback((vp: HTMLDivElement | null) => {
     if (!vp) return;
-    const bucket = Math.floor(Math.max(0, vp.scrollLeft) / WINDOW_BUCKET_PX);
-    const widthBucket = Math.max(2, Math.ceil((vp.clientWidth || 1280) / WINDOW_BUCKET_PX));
+    const scale = Math.max(0.28, sheetScaleRef.current);
+    const bucket = Math.floor(Math.max(0, vp.scrollLeft / scale) / WINDOW_BUCKET_PX);
+    const widthBucket = Math.max(
+      2,
+      Math.ceil(((vp.clientWidth || 1280) / scale) / WINDOW_BUCKET_PX),
+    );
     if (bucket !== lastBucketRef.current || widthBucket !== lastWidthBucketRef.current) {
       lastBucketRef.current = bucket;
       lastWidthBucketRef.current = widthBucket;
@@ -1267,6 +1290,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             ? topBadgeY - (badgeFontSize * 0.85)
             : Math.min(TREBLE_TOP_Y - 7, stemTop - 5);
         const crossoverY = visualTop - 9;
+        // Always reserve vertical space for extreme high notes, stems, and badges
+        minTrebleClearY = Math.min(minTrebleClearY, topMostY - 12, stemTop - 10);
         if (chord.hasCrossover) {
           minTrebleClearY = Math.min(minTrebleClearY, crossoverY - 8);
         } else if (showBadge && badgeLines.length > 0 && !chord.segments[0].isContinuation) {
@@ -1282,7 +1307,11 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             ? bottomBadgeY + 4
             : Math.max(BASS_BOTTOM_Y + 7, stemBot + 6);
         const crossoverY = visualBot + 10;
-        const chordClearBottom = chord.hasCrossover ? crossoverY + 8 : visualBot + 2;
+        const chordClearBottom = Math.max(
+          bottomMostY + 12,
+          stemBot + 10,
+          chord.hasCrossover ? crossoverY + 8 : visualBot + 2,
+        );
         if (chordClearBottom > maxBassClearY) {
           maxBassClearY = chordClearBottom;
         }
@@ -1290,9 +1319,24 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
     }
 
-    const topShift = minTrebleClearY < 20 ? 20 - minTrebleClearY : 0;
+    // Reserve clearance for beamed stem tips as well
+    for (const beam of beams) {
+      if (beam.hand === 'right' && beam.stemDir === -1) {
+        minTrebleClearY = Math.min(
+          minTrebleClearY,
+          Math.min(beam.primary.y1, beam.primary.y2) - 10,
+        );
+      } else if (beam.hand === 'left' && beam.stemDir === 1) {
+        maxBassClearY = Math.max(
+          maxBassClearY,
+          Math.max(beam.primary.y1, beam.primary.y2) + 10,
+        );
+      }
+    }
+
+    const topShift = minTrebleClearY < 24 ? 24 - minTrebleClearY : 0;
     const pedalY = Math.max(BASS_BOTTOM_Y + 34, maxBassClearY + 14);
-    const svgHeight = Math.max(256, pedalY + 14) + topShift;
+    const svgHeight = Math.max(256, pedalY + 20) + topShift;
 
     return {
       boundaries,
@@ -1312,6 +1356,19 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       svgHeight,
     };
   }, [song, pxPerBeat, settings.noteBadgeMode, settings.solfegeSystem]);
+
+  const sheetScale = Math.min(
+    1,
+    Math.max(0.28, (viewportHeight - 10) / Math.max(1, engraved.svgHeight)),
+  );
+  sheetScaleRef.current = sheetScale;
+  const scaledHeaderWidth = Math.round(headerWidth * sheetScale);
+  const scaledTotalWidth = Math.round(engraved.totalWidth * sheetScale);
+  const scaledSvgHeight = Math.round(engraved.svgHeight * sheetScale);
+
+  useEffect(() => {
+    syncWindow(viewportRef.current);
+  }, [sheetScale, syncWindow]);
 
   const activeNoteIdsKey = useMemo(() => {
     if (snapshot.activeNotes.length === 0) return '';
@@ -1341,19 +1398,22 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const snap = snapshotRef?.current ?? snapshotLatestRef.current;
       const playheadEl = playheadRef.current;
       const vp = viewportRef.current;
+      const scale = Math.max(0.28, sheetScaleRef.current);
       const px =
         LEFT_PAD + Math.max(0, Math.min(song.totalBeats, snap.currentBeat)) * pxPerBeat;
+      const scaledPx = px * scale;
 
       if (playheadEl) {
-        playheadEl.style.transform = `translate3d(${px}px, 0, 0)`;
+        playheadEl.style.transform = `translate3d(${scaledPx}px, 0, 0)`;
       }
 
       if (vp) {
         const allowScroll =
           snap.isPlaying || Date.now() - lastManualScrollRef.current >= 1600;
         if (allowScroll) {
-          const visibleWidth = Math.max(120, vp.clientWidth - headerWidth);
-          const targetScrollLeft = px - visibleWidth * 0.28;
+          const curScaledHeader = Math.round(headerWidth * scale);
+          const visibleWidth = Math.max(120, vp.clientWidth - curScaledHeader);
+          const targetScrollLeft = scaledPx - visibleWidth * 0.28;
           const maxScroll = Math.max(0, vp.scrollWidth - vp.clientWidth);
           const clamped = Math.max(0, Math.min(maxScroll, targetScrollLeft));
 
@@ -1387,11 +1447,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   );
 
   const initialPlayheadX =
-    LEFT_PAD + Math.max(0, Math.min(song.totalBeats, snapshot.currentBeat)) * pxPerBeat;
+    (LEFT_PAD + Math.max(0, Math.min(song.totalBeats, snapshot.currentBeat)) * pxPerBeat) *
+    sheetScale;
 
   const handleSvgClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
+    const clickX = (e.clientX - rect.left) / Math.max(0.28, sheetScaleRef.current);
     const beat = (clickX - LEFT_PAD) / pxPerBeat;
     const clamped = Math.max(0, Math.min(song.totalBeats, beat));
     onSeekBeat(clamped);
@@ -1413,7 +1474,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             {song.timeSignature.numerator}/{song.timeSignature.denominator} ·{' '}
             {song.bpm} BPM · {formatTempoMarking(song.tempoMarking, lang)}
           </span>
-          <span>{sheetText.seekHint}</span>
+          <span className="sheet-seek-hint">{sheetText.seekHint}</span>
         </div>
         <div className="sheet-toolbar-right">
           <span>
@@ -1442,10 +1503,10 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         }}
       >
         {/* Sticky Clef + Key Sig + Time Sig Header */}
-        <div className="sheet-sticky-header" style={{ width: headerWidth }}>
+        <div className="sheet-sticky-header" style={{ width: scaledHeaderWidth }}>
           <svg
-            width={headerWidth}
-            height={engraved.svgHeight}
+            width={scaledHeaderWidth}
+            height={scaledSvgHeight}
             viewBox={`0 0 ${headerWidth} ${engraved.svgHeight}`}
             aria-hidden="true"
           >
@@ -1553,7 +1614,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         {/* Scrollable Grand Staff Track */}
         <div
           className="sheet-track"
-          style={{ width: engraved.totalWidth, height: engraved.svgHeight }}
+          style={{ width: scaledTotalWidth, height: scaledSvgHeight }}
           onClick={handleSvgClick}
           role="button"
           tabIndex={0}
@@ -1582,6 +1643,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             pxPerBeat={pxPerBeat}
             winMinX={winMinX}
             winMaxX={winMaxX}
+            sheetScale={sheetScale}
             handMode={settings.handMode}
             noteBadgeMode={settings.noteBadgeMode}
             showPedal={settings.showPedal}

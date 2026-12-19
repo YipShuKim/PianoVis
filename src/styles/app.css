@@ -949,6 +949,7 @@ input:focus-visible {
   gap: 5px;
   font-size: 0.78rem;
   color: var(--slate);
+  white-space: nowrap;
 }
 
 .dot {
@@ -1937,13 +1938,12 @@ input:focus-visible {
 
 .solfege-chip {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
-  gap: 2px;
-  width: 48px;
+  width: 40px;
   height: 22px;
   line-height: 20px;
-  padding: 0 4px;
+  padding: 0 3px;
   border-radius: 999px;
   font-size: 0.73rem;
   font-weight: 600;
@@ -1953,12 +1953,6 @@ input:focus-visible {
   transition: opacity 0.12s ease, background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   flex-shrink: 0;
   box-sizing: border-box;
-}
-
-.solfege-chip .solfege-deg {
-  font-size: 0.6rem;
-  font-family: var(--font-mono);
-  opacity: 0.72;
 }
 
 .solfege-chip.is-past {
@@ -1971,10 +1965,6 @@ input:focus-visible {
   border-color: rgba(255, 243, 196, 0.8);
   box-shadow: 0 0 12px rgba(245, 180, 50, 0.5);
   font-weight: 700;
-}
-
-.solfege-chip.is-current .solfege-deg {
-  opacity: 0.78;
 }
 
 .solfege-chip.is-lh {
@@ -2126,6 +2116,7 @@ input:focus-visible {
   gap: 8px;
   font-size: 0.7rem;
   color: var(--slate);
+  white-space: nowrap;
 }
 
 .velocity-track {
@@ -2277,7 +2268,9 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 28px;
   padding: 5px 14px;
   background: rgba(235, 227, 210, 0.65);
   border-bottom: 1px solid rgba(28, 29, 34, 0.09);
@@ -2290,7 +2283,20 @@ input:focus-visible {
 .sheet-toolbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+}
+
+.sheet-toolbar-left {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.sheet-toolbar-right,
+.sheet-toolbar-right > span {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .sheet-key-tag {
@@ -2298,6 +2304,15 @@ input:focus-visible {
   font-variant-numeric: lining-nums tabular-nums;
   font-weight: 700;
   color: #27241c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.sheet-seek-hint {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .sheet-legend-dot {
@@ -3479,9 +3494,33 @@ input:focus-visible {
     left: 10px;
   }
   .stage-legend {
-    padding: 5px 8px;
+    padding: 6px 9px;
+    gap: 5px;
+    max-width: none;
+    width: fit-content;
+  }
+  .stage-legend-row {
+    gap: 8px;
     font-size: 0.66rem;
-    max-width: 152px;
+    flex-wrap: nowrap;
+  }
+  .stage-legend .legend-item {
+    font-size: 0.66rem;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .stage-legend .dot {
+    width: 6px;
+    height: 6px;
+  }
+  .stage-legend .velocity-meter {
+    font-size: 0.64rem;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .stage-legend .velocity-track {
+    width: 76px;
+    height: 4px;
   }
   .stage-top-center-stack {
     max-width: calc(100% - 340px);
@@ -3489,21 +3528,40 @@ input:focus-visible {
   .lyrics-solfege-bar {
     padding: 4px 7px;
   }
+  .sheet-seek-hint {
+    display: none;
+  }
   .solfege-chip {
-    width: 42px;
+    width: 36px;
     height: 22px;
     line-height: 20px;
     font-size: 0.67rem;
-    padding: 0 3px;
+    padding: 0 2px;
+  }
+}
+
+@media (max-width: 1320px) {
+  .hud-badges {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .hud-badge {
+    padding: 0 7px;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+  .hud-badge-measure,
+  .hud-badge-dynamic,
+  .hud-badge-pedal,
+  .hud-tempo-marking {
+    display: none;
   }
 }
 
 @media (max-width: 1120px) {
   .song-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .hud-badges {
-    display: none;
   }
   .pedal-lyre-widget {
     width: 156px;
@@ -3513,10 +3571,36 @@ input:focus-visible {
 }
 
 @media (max-width: 900px) {
+  .hud-badge-time {
+    display: none;
+  }
+  .btn-hud-info span {
+    display: none;
+  }
+  .btn-hud-info {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
   .controls-row {
     flex-wrap: wrap;
     justify-content: center;
     row-gap: 8px;
+  }
+}
+
+@media (max-width: 719px) {
+  .hud-badges {
+    display: none;
+  }
+}
+
+@media (max-width: 880px) {
+  .stage-legend {
+    display: none;
+  }
+  .stage-top-center-stack {
+    max-width: calc(100% - 24px);
   }
 }
 
@@ -3678,7 +3762,7 @@ input:focus-visible {
     flex-wrap: nowrap;
     width: auto;
     max-width: 100%;
-    gap: 4px;
+    gap: 3px;
     min-height: 22px;
     justify-content: center;
   }
@@ -3688,14 +3772,14 @@ input:focus-visible {
     max-width: 100%;
     overflow-x: auto;
     justify-content: flex-start;
-    gap: 3px;
+    gap: 2px;
   }
   .solfege-chip {
-    width: 34px;
+    width: 30px;
     height: 20px;
     line-height: 18px;
     font-size: 0.6rem;
-    padding: 0 2px;
+    padding: 0 1px;
     flex-shrink: 0;
   }
   .solfege-switch-btn {
@@ -3847,7 +3931,6 @@ input:focus-visible {
     gap: 4px;
   }
   .hud-song-composer,
-  .hud-badges,
   .fps-badge,
   .btn-github-hud,
   .btn-back span,
@@ -3979,6 +4062,49 @@ input:focus-visible {
     height: 26px;
     padding: 0 6px;
     font-size: 0.66rem;
+  }
+  .stage-sheet-pane {
+    height: 62%;
+    min-height: 148px;
+    padding: 4px 8px 2px;
+  }
+  .sheet-toolbar {
+    min-height: 24px;
+    padding: 2px 10px;
+  }
+}
+
+@media (min-height: 820px) and (max-width: 900px) {
+  .stage-sheet-pane {
+    height: 46%;
+    min-height: 280px;
+  }
+}
+
+@media (max-height: 540px) and (min-width: 720px) {
+  .hud-badges {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .hud-badge {
+    height: 24px;
+    padding: 0 6px;
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+  .hud-badge-time,
+  .hud-badge-measure,
+  .hud-badge-dynamic,
+  .hud-badge-pedal,
+  .hud-tempo-marking {
+    display: none;
+  }
+}
+
+@media (max-height: 540px) and (max-width: 719px) {
+  .hud-badges {
+    display: none;
   }
 }
 

@@ -85,152 +85,167 @@ export function formatSolfegeSyllable(
   return { label, syllable, degreeNumber };
 }
 
+interface Onset {
+  note: NoteEvent;
+  right: NoteEvent[];
+}
+
+/** Keep the top voice unless another voice has a clear accent. */
+function collectOnsets(sorted: NoteEvent[]): Onset[] {
+  const onsets: Onset[] = [];
+  for (let i = 0; i < sorted.length;) {
+    const start = sorted[i].startBeat;
+    const right: NoteEvent[] = [];
+    let left: NoteEvent | undefined;
+    let leftCount = 0;
+    while (i < sorted.length && sorted[i].startBeat - start <= 0.06) {
+      const note = sorted[i++];
+      if (note.hand === 'right') right.push(note);
+      else {
+        left = note;
+        leftCount++;
+      }
+    }
+
+    if (!right.length) {
+      if (leftCount === 1 && left && left.midi >= 48) onsets.push({ note: left, right });
+      continue;
+    }
+    const top = right.reduce((a, b) =>
+      b.midi > a.midi || (b.midi === a.midi && b.velocity > a.velocity) ? b : a,
+    );
+    if (right.length >= 3 && top.midi < 55) continue;
+    const loudest = right.reduce((a, b) =>
+      b.velocity > a.velocity || (b.velocity === a.velocity && b.midi > a.midi) ? b : a,
+    );
+    const note = loudest.midi >= 55 && loudest.velocity >= top.velocity + 0.12 ? loudest : top;
+    onsets.push({ note, right });
+  }
+  return onsets;
+}
+
+function percentile(values: number[], fraction: number): number {
+  values.sort((a, b) => a - b);
+  return values[Math.floor(values.length * fraction)];
+}
+
 /**
- * Extracts a strictly monophonic lead melody line from a piano score.
- * Rule: "Chords are never sung in harmony — if there is a lead tone, sing only the lead."
- *
- * 1. Buckets simultaneous onsets within 0.06 beats.
- * 2. When `right` has notes in the bucket: picks the highest (top-voice) lead note
- *    (skipping low `>=3`-note accompaniment clusters with `maxMidi < 55`).
- * 3. When `right` is empty: picks `left` only when no RH lead is sustaining and LH
- *    plays a single melodic note with `midi >= 48`.
- * 4. Drops ultra-short grace/arpeggio passing notes (`durationBeats < 0.14` followed
- *    within `< 0.16` beats by a higher or louder lead note).
- * 5. Enforces strict monophony (non-overlapping durations).
+ * Compare each attack with the same unfiltered phrase. A run of quiet chords
+ * must not become its own reference just because the lead rests for a beat.
  */
+function selectVoices(onsets: Onset[], register: number, songAccent: number): NoteEvent[] {
+  const selected: NoteEvent[] = [];
+  let start = 0;
+  let end = 0;
+  let rightEnd = -Infinity;
+  for (let i = 0; i < onsets.length; i++) {
+    const { note, right } = onsets[i];
+    const beat = note.startBeat;
+    // Even a discarded chord occupies the right hand. Don't fill the gap
+    // with the left-hand arpeggio underneath it.
+    if (right.length) rightEnd = Math.max(rightEnd, beat + note.durationBeats);
+    else if (rightEnd > beat + 0.04) continue;
+
+    while (onsets[start].note.startBeat < beat - 4) start++;
+    while (end < onsets.length && onsets[end].note.startBeat <= beat + 4) end++;
+    const nearby = onsets.slice(start, end).map(entry => entry.note);
+    const phrase = nearby.filter(n => n.hand === 'right');
+    if (phrase.length < 3) {
+      // During an extended rest, reject quiet repeated bass pulses, but
+      // allow an independent line to pass to the left hand.
+      const bassPulse = !right.length && note.midi <= register - 12 &&
+        note.velocity <= songAccent - 0.06 && note.durationBeats <= 1 &&
+        nearby.some(n => n !== note && n.hand === 'left' && n.midi === note.midi &&
+          Math.abs(n.startBeat - beat) <= 0.75);
+      if (!bassPulse) selected.push(note);
+      continue;
+    }
+
+    const accent = percentile(phrase.map(n => n.velocity), 0.75);
+    const prominent = phrase.filter(n => n.velocity >= accent - 0.06);
+    const center = percentile(prominent.map(n => n.midi), 0.5);
+    const deficit = accent - note.velocity;
+    const drop = center - note.midi;
+    if (!right.length) {
+      // In crossed-hand passages the left hand can be the upper voice.
+      const prev = onsets[i - 1]?.note;
+      if (prev?.hand === 'right' && prev.midi < note.midi && beat - prev.startBeat <= 0.5) {
+        selected.push(note);
+        continue;
+      }
+      // A long arpeggio note may only get a fraction of a beat before
+      // the next right-hand attack cuts it off in the monophonic line.
+      const next = onsets[i + 1]?.note;
+      const gap = next?.hand === 'right' ? next.startBeat - beat : Infinity;
+      if (Math.min(note.durationBeats, gap) <= 1 && drop >= 10 && deficit >= 0.06) continue;
+    }
+
+    if (right.length > 1 && note.durationBeats >= 0.75 && deficit >= 0.14) {
+      // A soft sustained pad can hide a quieter rearticulation of the melody.
+      // Recover that voice only if its pitch continues on both sides.
+      const continuation = right.find(n => n.durationBeats < 0.75 &&
+        prominent.some(p => p.midi === n.midi && p.startBeat < beat && beat - p.startBeat <= 0.6) &&
+        prominent.some(p => p.midi === n.midi && p.startBeat > beat && p.startBeat - beat <= 0.6));
+      if (continuation) selected.push(continuation);
+      continue;
+    }
+
+    // A full octave below the phrase needs less dynamic contrast than a fifth.
+    const minDeficit = drop >= 12 ? 0.05 : 0.12;
+    if (note.durationBeats <= 0.6 && drop >= 7 && deficit >= minDeficit) {
+      const higher = prominent.filter(n => n.midi >= note.midi + 7 && Math.abs(n.startBeat - beat) <= 2);
+      if (higher.some(n => n.startBeat < beat) && higher.some(n => n.startBeat > beat)) continue;
+      // At a score boundary only one side is available. Require a larger
+      // leap, a clear dynamic gap and several nearby attacks as evidence.
+      const atEdge = i === 0 || i === onsets.length - 1;
+      if (atEdge && drop >= 12 && deficit >= 0.12 && higher.length >= 3) continue;
+    }
+    selected.push(note);
+  }
+  return selected;
+}
+
+/** Extract one non-overlapping vocal line, retaining original note identities. */
 export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
-  const src = song.notes;
-  if (!src || src.length === 0) return [];
+  if (!song.notes?.length) return [];
+  const sorted = song.notes.slice().sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
+  const right = sorted.filter(n => n.hand === 'right');
+  const velocities = right.map(n => n.velocity).sort((a, b) => a - b);
+  // Equal-velocity scores have no evidence for separating voices by dynamics.
+  const hasContrast = right.length >= 8 &&
+    velocities[Math.floor(right.length * 0.9)] - velocities[Math.floor(right.length * 0.25)] >= 0.12;
+  const onsets = collectOnsets(sorted);
+  const voices = hasContrast
+    ? selectVoices(
+        onsets,
+        percentile(right.map(n => n.midi), 0.5),
+        velocities[Math.floor(right.length * 0.75)],
+      )
+    : onsets.map(entry => entry.note);
 
-  const sorted = src.slice().sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
-
-  // Detect whether the right hand carries real dynamic velocity contrast so
-  // equal-velocity beginner/urtext scores remain 100% untouched.
-  const rhVels: number[] = [];
-  for (let k = 0; k < sorted.length; k++) {
-    if (sorted[k].hand === 'right') rhVels.push(sorted[k].velocity);
-  }
-  rhVels.sort((a, b) => a - b);
-  const hasDynamicContrast =
-    rhVels.length >= 8 &&
-    rhVels[Math.floor(rhVels.length * 0.9)] - rhVels[Math.floor(rhVels.length * 0.25)] >= 0.12;
-
-  const rawCandidates: Array<{ note: NoteEvent; rhCount: number }> = [];
-
-  let i = 0;
+  // Only a selected voice may mask subsequent inner notes during its sustain.
+  const sustained: NoteEvent[] = [];
+  let active: NoteEvent | undefined;
   let lastRhEnd = -Infinity;
-  let activeRhTopMidi = -Infinity;
-  let activeRhTopEnd = -Infinity;
-  let activeRhTopVel = -Infinity;
-
-  while (i < sorted.length) {
-    const bucketStart = sorted[i].startBeat;
-    let j = i + 1;
-    while (j < sorted.length && sorted[j].startBeat - bucketStart <= 0.06) {
-      j++;
+  for (const note of voices) {
+    if (note.hand === 'left') {
+      if (lastRhEnd > note.startBeat + 0.04) continue;
+    } else {
+      if (active && active.startBeat + active.durationBeats > note.startBeat + 0.04 &&
+          note.midi < active.midi - 2 && note.durationBeats <= 0.6 &&
+          note.velocity <= active.velocity + 0.06) continue;
+      active = note;
+      lastRhEnd = Math.max(lastRhEnd, note.startBeat + note.durationBeats);
     }
-
-    let rhCount = 0;
-    let rhTop: NoteEvent | null = null;
-    let rhLoudest: NoteEvent | null = null;
-    let lhCount = 0;
-    let lhSingle: NoteEvent | null = null;
-
-    for (let k = i; k < j; k++) {
-      const n = sorted[k];
-      if (n.hand === 'right') {
-        rhCount++;
-        if (
-          !rhTop ||
-          n.midi > rhTop.midi ||
-          (n.midi === rhTop.midi && n.velocity > rhTop.velocity)
-        ) {
-          rhTop = n;
-        }
-        if (
-          !rhLoudest ||
-          n.velocity > rhLoudest.velocity ||
-          (n.velocity === rhLoudest.velocity && n.midi > rhLoudest.midi)
-        ) {
-          rhLoudest = n;
-        }
-      } else {
-        lhCount++;
-        lhSingle = n;
-      }
-    }
-
-    if (rhCount > 0 && rhTop && rhLoudest) {
-      // Skip dense low-register accompaniment clusters on RH
-      if (!(rhCount >= 3 && rhTop.midi < 55)) {
-        // Prefer a clearly accented lower-voice melody note over a soft high chord pad
-        const chosen =
-          rhCount > 1 &&
-          rhLoudest.midi >= 55 &&
-          rhLoudest.velocity >= rhTop.velocity + 0.12
-            ? rhLoudest
-            : rhTop;
-
-        // Skip short inner-voice accompaniment fills unless clearly louder than active lead
-        const isInnerAccompFill =
-          activeRhTopEnd > bucketStart + 0.04 &&
-          chosen.midi < activeRhTopMidi - 2 &&
-          chosen.durationBeats <= 0.6 &&
-          chosen.velocity <= activeRhTopVel + 0.06;
-        if (!isInnerAccompFill) {
-          rawCandidates.push({ note: chosen, rhCount });
-          const rhEnd = chosen.startBeat + chosen.durationBeats;
-          if (rhEnd > lastRhEnd) lastRhEnd = rhEnd;
-          activeRhTopMidi = chosen.midi;
-          activeRhTopEnd = rhEnd;
-          activeRhTopVel = chosen.velocity;
-        }
-      }
-    } else if (
-      lhCount === 1 &&
-      lhSingle &&
-      lhSingle.midi >= 48 &&
-      lastRhEnd <= bucketStart + 0.04
-    ) {
-      rawCandidates.push({ note: lhSingle, rhCount: 0 });
-    }
-
-    i = j;
+    sustained.push(note);
   }
 
-  // Pass 2a: drop soft sustained RH chord-pad entries when the piece has dynamic contrast
-  const afterPads: NoteEvent[] = [];
-  for (let k = 0; k < rawCandidates.length; k++) {
-    const entry = rawCandidates[k];
-    const cur = entry.note;
-    if (hasDynamicContrast && entry.rhCount >= 2 && cur.durationBeats >= 0.75) {
-      const localRhVels: number[] = [];
-      for (let m = 0; m < rawCandidates.length; m++) {
-        const other = rawCandidates[m];
-        if (other.rhCount > 0 && Math.abs(other.note.startBeat - cur.startBeat) <= 4.0) {
-          localRhVels.push(other.note.velocity);
-        }
-      }
-      if (localRhVels.length > 0) {
-        localRhVels.sort((a, b) => a - b);
-        const p75Idx = Math.min(
-          localRhVels.length - 1,
-          Math.floor(localRhVels.length * 0.75),
-        );
-        if (cur.velocity <= localRhVels[p75Idx] - 0.14) {
-          continue;
-        }
-      }
-    }
-    afterPads.push(cur);
-  }
-
-  // Pass 2b: drop isolated low accompaniment dips between two neighboring higher melody notes
+  // Drop isolated low accompaniment dips between two neighboring higher melody notes
   const candidates: NoteEvent[] = [];
-  for (let k = 0; k < afterPads.length; k++) {
-    const cur = afterPads[k];
-    const prev = k > 0 ? afterPads[k - 1] : null;
-    const next = k + 1 < afterPads.length ? afterPads[k + 1] : null;
+  for (let k = 0; k < sustained.length; k++) {
+    const cur = sustained[k];
+    const prev = k > 0 ? sustained[k - 1] : null;
+    const next = k + 1 < sustained.length ? sustained[k + 1] : null;
     if (
       prev &&
       next &&
@@ -270,8 +285,7 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
     const cur = filtered[k];
     const next = k + 1 < filtered.length ? filtered[k + 1] : null;
     const rawDur = Math.max(0.05, cur.durationBeats);
-    const maxAllowed = next ? Math.max(0.05, next.startBeat - cur.startBeat) : rawDur;
-    const durationBeats = Math.min(rawDur, maxAllowed);
+    const durationBeats = next ? Math.min(rawDur, next.startBeat - cur.startBeat) : rawDur;
 
     const fixed = formatSolfegeSyllable(cur.midi, ks, 'fixed');
     const movable = formatSolfegeSyllable(cur.midi, ks, 'movable');

@@ -1029,8 +1029,8 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishMetaMap = {
     year: "2007",
     originalLang: "Mandarin",
     catalogOpus: "Album \"On the Run\"",
-    detailedIntro: "Composed by Jay Chou with lyrics by Vincent Fang for \"On the Run\" (2007), \"Blue and White Porcelain\" swept the Golden Melody Awards and remains the pinnacle of modern Guofeng piano pop.\n\nThis piano arrangement is set in C Major (4/4, 55 BPM) with pitch-ordered left/right hand splits and ergonomic fingering.",
-    practiceTips: ["Use the relaxed white-key hand posture to shape warm, breathing phrases.", "Keep a steady 55 BPM pulse; practice dense chorus textures hands-separately before combining.", "Refresh the sustain pedal cleanly on each harmonic change so bass lines stay clear."],
+    detailedIntro: "Composed by Jay Chou with lyrics by Vincent Fang for \"On the Run\" (2007), \"Blue and White Porcelain\" swept the Golden Melody Awards and remains the pinnacle of modern Guofeng piano pop.\n\nThis piano arrangement is set in C Major (4/4, 54 BPM) with pitch-ordered left/right hand splits and ergonomic fingering.",
+    practiceTips: ["Use the relaxed white-key hand posture to shape warm, breathing phrases.", "Keep a steady 54 BPM pulse; practice dense chorus textures hands-separately before combining.", "Refresh the sustain pedal cleanly on each harmonic change so bass lines stay clear."],
   },
   "pop-famous-jay-daoxiang": {
     description: "Rice Field — Warm Folk-Pop Anthem classic performed by Jay Chou.",

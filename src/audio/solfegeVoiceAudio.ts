@@ -6,7 +6,7 @@ const FETCH_CONCURRENCY = 3;
 const FETCH_TIMEOUT_MS = 12_000;
 
 const MIN_VOCAL_MIDI = 48; // C3
-const MAX_VOCAL_MIDI = 67; // G4 (warm grounded chest/lower-mid register)
+const MAX_VOCAL_MIDI = 74; // D5
 const TARGET_MEDIAN_MIDI = 56; // G#3
 const LEGATO_FADE_SEC = 0.018;
 const NOTE_RELEASE_SEC = 0.05;
@@ -177,7 +177,7 @@ interface ActiveVocalVoice {
 /**
  * Hardware-clock-synchronized monophonic vocal solfege engine.
  * - Tier 1: Self-hosted real human solfege multi-samples (SolfeSinger, MIT License)
- *   across `C3..G4` (warm chest register with whole-octave song centering),
+ *   across `C3..D5` (with whole-octave song centering),
  *   routed through a 100% dry warm close-mic EQ + gentle compressor chain
  *   (zero ethereal reverb tail), 18ms legato crossfade, natural breath taper
  *   after 0.12s, and 50ms smooth release.
@@ -212,7 +212,7 @@ class SolfegeVoiceAudioEngine {
 
   /**
    * Computes a whole-octave shift centering the song's lead melody median
-   * around `G#3` (MIDI 56) within the warm `C3..G4` (`48..67`) vocal register.
+   * around `G#3` (MIDI 56) within the warm `C3..D5` (`48..74`) vocal register.
    */
   setSongOctaveShift(leadMelody: ReadonlyArray<{ midi: number }>): void {
     if (!leadMelody || leadMelody.length === 0) {

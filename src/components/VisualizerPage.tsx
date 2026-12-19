@@ -969,12 +969,15 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         {/* Piano Standard Metadata Badges */}
         <div className="hud-badges" aria-label={lang === 'en' ? 'Music theory status' : '乐曲乐理与演奏状态'}>
           <span
-            className="hud-badge"
+            className="hud-badge hud-badge-key"
             title={`${MUSIC_TERM_LABELS.keySignature} · ${keySignatureBilingual}`}
           >
             {lang === 'en' ? 'Key' : '调号'} <strong>{keyBadgeText}</strong>
           </span>
-          <span className="hud-badge" title={MUSIC_TERM_LABELS.timeSignature}>
+          <span
+            className="hud-badge hud-badge-time"
+            title={MUSIC_TERM_LABELS.timeSignature}
+          >
             {lang === 'en' ? 'Time' : '拍号'}{' '}
             <strong>
               {song.timeSignature.numerator}/{song.timeSignature.denominator}
@@ -984,8 +987,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             className="hud-badge hud-badge-tempo"
             title={`${MUSIC_TERM_LABELS.tempo} · ${MUSIC_TERM_LABELS.bpm} · ${tempoMarkingBilingual}`}
           >
-            <strong>{uiState.effectiveBpm}</strong> BPM ·{' '}
-            {lang === 'en' ? song.tempoMarking : tempoMarkingBilingual}
+            <strong>{uiState.effectiveBpm}</strong> BPM
+            <span className="hud-tempo-marking">
+              {' '}· {lang === 'en' ? song.tempoMarking : tempoMarkingBilingual}
+            </span>
           </span>
           <span
             ref={measureBadgeRef}

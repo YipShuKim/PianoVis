@@ -13,6 +13,7 @@ import { pianoAudio } from './audio/pianoAudio';
 import { metronomeAudio } from './audio/metronomeAudio';
 import { solfegeVoiceAudio } from './audio/solfegeVoiceAudio';
 import { getCatalogEntryBySlug, loadSongBySlug } from './data/songCatalog';
+import { getPlayCounts, PlayCountsMap, recordSongPlay } from './utils/playHistory';
 import {
   CategoryFilter,
   DEFAULT_HOME_FILTERS,
@@ -182,6 +183,7 @@ export const App: React.FC = () => {
   const loadRequestRef = useRef(0);
   const loadAbortRef = useRef<AbortController | null>(null);
   const [settings, setSettings] = useState<VisualizerSettings>(loadInitialSettings);
+  const [playCounts, setPlayCounts] = useState<PlayCountsMap>(() => getPlayCounts());
 
   const [homeFilters, setHomeFilters] = useState<HomeFilterState>(() =>
     parseFiltersFromSearch(window.location.search),
@@ -243,6 +245,7 @@ export const App: React.FC = () => {
       if (playerResult.status === 'rejected') throw playerResult.reason;
       setPlayer(playerResult.value);
       setSelectedSong(fullSong);
+      setPlayCounts(recordSongPlay(fullSong.id));
     } catch (err) {
       if (loadRequestRef.current !== reqId) return;
       if (err instanceof DOMException && err.name === 'AbortError') {
@@ -462,6 +465,7 @@ export const App: React.FC = () => {
             onScrollChange={handleHomeScrollChange}
             loadingSongId={loadingSongId}
             loadError={loadError}
+            playCounts={playCounts}
             onSelectSong={handleSelectSong}
           />
         )}

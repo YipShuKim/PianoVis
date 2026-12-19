@@ -34,6 +34,7 @@ import {
 } from '../utils/difficulty';
 import { SONG_CATALOG, resolveSongDetails } from '../data/songCatalog';
 import { extractDisplayArtist, getSongPopularity } from '../data/songPopularity';
+import { computeClickBoost, PlayCountsMap } from '../utils/playHistory';
 import type { SongEnglishMeta } from '../data/songMetaEnTypes';
 import {
   formatComposerForLang,
@@ -98,6 +99,7 @@ export interface HomePageProps {
   onScrollChange?: (scrollY: number) => void;
   loadingSongId?: string | null;
   loadError?: string | null;
+  playCounts?: PlayCountsMap;
   onSelectSong: (entry: SongCatalogEntry) => void;
 }
 
@@ -429,13 +431,14 @@ interface SongCardProps {
   aliasLine: string;
   lang: AppLanguage;
   enMeta?: SongEnglishMeta;
+  playCount: number;
   isLoading: boolean;
   disabled: boolean;
   onSelectSong: (entry: SongCatalogEntry) => void;
 }
 
 const SongCard: React.FC<SongCardProps> = React.memo(
-  ({ entry, estSeconds, aliasLine, lang, enMeta, isLoading, disabled, onSelectSong }) => {
+  ({ entry, estSeconds, aliasLine, lang, enMeta, playCount, isLoading, disabled, onSelectSong }) => {
     const t = getUiText(lang);
     const keyLabel =
       lang === 'en' ? entry.keySignature.labelEn : formatKeySignatureBilingual(entry.keySignature);
@@ -521,7 +524,29 @@ const SongCard: React.FC<SongCardProps> = React.memo(
         </div>
 
         <div className="song-card-footer">
-          <span className="song-note-count">{t.home.noteEvents(entry.noteCount)}</span>
+          <span className="song-note-count">
+            {t.home.noteEvents(entry.noteCount)}
+            {playCount > 0 && (
+              <span
+                className="song-play-count"
+                title={
+                  lang === 'en'
+                    ? `Played ${playCount} ${playCount === 1 ? 'time' : 'times'} locally`
+                    : `本地点击 ${playCount} 次`
+                }
+                style={{
+                  marginLeft: 8,
+                  paddingLeft: 8,
+                  borderLeft: '1px solid var(--border-subtle)',
+                  color: 'var(--gold-bright)',
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                ▶ {playCount}
+              </span>
+            )}
+          </span>
           <span className="play-cta">
             {isLoading ? (
               <>
@@ -557,6 +582,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onScrollChange,
   loadingSongId = null,
   loadError = null,
+  playCounts,
   onSelectSong,
 }) => {
   const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
@@ -734,7 +760,9 @@ export const HomePage: React.FC<HomePageProps> = ({
     (a: SongCatalogEntry, b: SongCatalogEntry): number => {
       const ma = entryMetaMap.get(a.id);
       const mb = entryMetaMap.get(b.id);
-      const popDiff = (mb?.popularity ?? 0) - (ma?.popularity ?? 0);
+      const basePopA = ma?.popularity ?? 0;
+      const basePopB = mb?.popularity ?? 0;
+      const popDiff = basePopB - basePopA;
 
       let primary: number;
       switch (sortBy) {
@@ -756,12 +784,27 @@ export const HomePage: React.FC<HomePageProps> = ({
         case 'title':
           return titleCollator.compare(a.titleZh, b.titleZh) || popDiff;
         case 'popular':
-        default:
-          return popDiff || a.difficulty - b.difficulty || titleCollator.compare(a.titleZh, b.titleZh);
+        default: {
+          const recA = playCounts?.[a.id];
+          const recB = playCounts?.[b.id];
+          const countA = recA?.count ?? 0;
+          const countB = recB?.count ?? 0;
+          const lastA = recA?.lastPlayedAt ?? 0;
+          const lastB = recB?.lastPlayedAt ?? 0;
+          const effPopDiff =
+            basePopB + computeClickBoost(countB) - (basePopA + computeClickBoost(countA));
+          return (
+            effPopDiff ||
+            countB - countA ||
+            lastB - lastA ||
+            a.difficulty - b.difficulty ||
+            titleCollator.compare(a.titleZh, b.titleZh)
+          );
+        }
       }
       return primary || popDiff || titleCollator.compare(a.titleZh, b.titleZh);
     },
-    [entryMetaMap, sortBy],
+    [entryMetaMap, sortBy, playCounts],
   );
 
   const { filteredSongs, isCrossCategoryFallback } = useMemo(() => {
@@ -1412,6 +1455,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           aliasLine={meta?.aliasLine ?? ''}
                           lang={lang}
                           enMeta={englishMetaMap?.[entry.id]}
+                          playCount={playCounts?.[entry.id]?.count ?? 0}
                           isLoading={loadingSongId === entry.id}
                           disabled={false}
                           onSelectSong={onSelectSong}

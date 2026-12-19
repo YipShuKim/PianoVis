@@ -236,28 +236,62 @@ export function midiToJianpu(midi: number, preferFlats = false): string {
   return base;
 }
 
+const TONIC_PC_MAP: Readonly<Record<string, number>> = {
+  C: 0, 'B#': 0, 'B♯': 0,
+  'C#': 1, 'C♯': 1, Db: 1, 'D♭': 1,
+  D: 2,
+  'D#': 3, 'D♯': 3, Eb: 3, 'E♭': 3,
+  E: 4, Fb: 4, 'F♭': 4,
+  F: 5, 'E#': 5, 'E♯': 5,
+  'F#': 6, 'F♯': 6, Gb: 6, 'G♭': 6,
+  G: 7,
+  'G#': 8, 'G♯': 8, Ab: 8, 'A♭': 8,
+  A: 9,
+  'A#': 10, 'A♯': 10, Bb: 10, 'B♭': 10,
+  B: 11, Cb: 11, 'C♭': 11,
+};
+
+/**
+ * Returns the pitch class (`0..11`) representing movable-Do (`1 = Do`) for the
+ * given key signature. Minor keys use standard la-based movable-Do (relative
+ * major = tonic + 3 semitones). Defaults to `0` (C) when omitted.
+ */
+export function getMovableDoRootPc(keySignature?: KeySignature): number {
+  if (!keySignature) return 0;
+  const raw = (keySignature.tonic ?? 'C').trim();
+  if (!raw) return 0;
+  const normalized = raw.charAt(0).toUpperCase() + raw.slice(1);
+  const tonicPc = TONIC_PC_MAP[normalized] ?? 0;
+  return keySignature.mode === 'minor' ? positiveMod(tonicPc + 3, 12) : tonicPc;
+}
+
 /**
  * Formats the per-note badge label shown on waterfall notes, translucent hands,
- * and sheet music according to the active `NoteBadgeMode`.
+ * and sheet music according to the active `NoteBadgeMode` and solfège system.
  */
 export function formatNoteBadgeText(
   midi: number,
   finger: FingerNumber,
   mode: NoteBadgeMode,
   keySignature?: KeySignature,
+  solfegeSystem: 'fixed' | 'movable' = 'fixed',
 ): string {
   const preferFlats = (keySignature?.sharps ?? 0) < 0;
+  const rootPc =
+    solfegeSystem === 'movable' && keySignature
+      ? getMovableDoRootPc(keySignature)
+      : 0;
   switch (mode) {
     case 'finger':
       return String(finger);
     case 'solfege':
-      return midiToSolfegeDisplay(midi, preferFlats);
+      return midiToSolfegeDisplay(midi - rootPc, preferFlats);
     case 'note':
       return midiToNoteName(midi, preferFlats)
         .replace(/#/g, '♯')
         .replace(/b/g, '♭');
     case 'jianpu':
-      return midiToJianpu(midi, preferFlats);
+      return midiToJianpu(midi - rootPc, preferFlats);
     case 'none':
       return '';
   }

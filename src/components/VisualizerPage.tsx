@@ -152,6 +152,7 @@ interface LiveNoteStripProps {
   song: SongDefinition;
   noteBadgeMode: NoteBadgeMode;
   keySignature: KeySignature;
+  solfegeSystem: 'fixed' | 'movable';
   updaterRef: React.MutableRefObject<((activeNotes: NoteEvent[]) => void) | null>;
 }
 
@@ -159,6 +160,7 @@ const LiveNoteStripInner: React.FC<LiveNoteStripProps> = ({
   song,
   noteBadgeMode,
   keySignature,
+  solfegeSystem,
   updaterRef,
 }) => {
   const [stripState, setStripState] = useState<StripState>({
@@ -317,6 +319,7 @@ const LiveNoteStripInner: React.FC<LiveNoteStripProps> = ({
         item.finger,
         noteBadgeMode,
         keySignature,
+        solfegeSystem,
       );
       if (label && !seen.has(label)) {
         seen.add(label);
@@ -324,7 +327,7 @@ const LiveNoteStripInner: React.FC<LiveNoteStripProps> = ({
       }
     }
     return out;
-  }, [stripState.rh, noteBadgeMode, keySignature]);
+  }, [stripState.rh, noteBadgeMode, keySignature, solfegeSystem]);
 
   const liveLhLabels = useMemo(() => {
     const seen = new Set<string>();
@@ -336,6 +339,7 @@ const LiveNoteStripInner: React.FC<LiveNoteStripProps> = ({
         item.finger,
         noteBadgeMode,
         keySignature,
+        solfegeSystem,
       );
       if (label && !seen.has(label)) {
         seen.add(label);
@@ -343,7 +347,7 @@ const LiveNoteStripInner: React.FC<LiveNoteStripProps> = ({
       }
     }
     return out;
-  }, [stripState.lh, noteBadgeMode, keySignature]);
+  }, [stripState.lh, noteBadgeMode, keySignature, solfegeSystem]);
 
   if (liveRhLabels.length === 0 && liveLhLabels.length === 0) {
     return null;
@@ -1261,6 +1265,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                   song={song}
                   noteBadgeMode={settings.noteBadgeMode}
                   keySignature={song.keySignature}
+                  solfegeSystem={
+                    settings.vocalSolfegeMode === 'movable' ? 'movable' : 'fixed'
+                  }
                   updaterRef={noteStripUpdaterRef}
                 />
               )}

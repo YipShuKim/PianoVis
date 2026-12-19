@@ -124,7 +124,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             />
           </section>
 
-          {/* Lyrics & Vocal Solfege */}
+          {/* Vocal Solfège */}
           <section className="drawer-section">
             <h3 className="drawer-section-title">{text.sectionVocalLyrics}</h3>
             <span className="toggle-desc">{text.vocalModeLabel}</span>

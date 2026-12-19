@@ -422,11 +422,15 @@ export class WaterfallNotes3D {
   private lastShowDynamics = false;
   private lastShowHands = true;
   private lastBadgeMode: VisualizerSettings['noteBadgeMode'] | null = null;
+  private lastSolfegeSystem: 'fixed' | 'movable' | null = null;
   private cachedMaxDuration = 8;
 
   // Cached formatted badge labels (integer key -> label string)
   private cachedLabelMode: VisualizerSettings['noteBadgeMode'] | null = null;
   private cachedKeySharps = Number.NaN;
+  private cachedKeyTonic = '';
+  private cachedKeyMode = '';
+  private cachedSolfegeSystem: 'fixed' | 'movable' | null = null;
   private readonly badgeLabelCache = new Map<number, string>();
 
   private visibilityAlpha = 1;
@@ -981,16 +985,32 @@ export class WaterfallNotes3D {
     note: NoteEvent,
     badgeMode: VisualizerSettings['noteBadgeMode'],
     song: SongDefinition,
+    solfegeSystem: 'fixed' | 'movable',
   ): string {
-    if (this.cachedLabelMode !== badgeMode || this.cachedKeySharps !== song.keySignature.sharps) {
+    if (
+      this.cachedLabelMode !== badgeMode ||
+      this.cachedKeySharps !== song.keySignature.sharps ||
+      this.cachedKeyTonic !== song.keySignature.tonic ||
+      this.cachedKeyMode !== song.keySignature.mode ||
+      this.cachedSolfegeSystem !== solfegeSystem
+    ) {
       this.badgeLabelCache.clear();
       this.cachedLabelMode = badgeMode;
       this.cachedKeySharps = song.keySignature.sharps;
+      this.cachedKeyTonic = song.keySignature.tonic;
+      this.cachedKeyMode = song.keySignature.mode;
+      this.cachedSolfegeSystem = solfegeSystem;
     }
     const cacheKey = (note.midi << 3) | (note.finger & 7);
     const cached = this.badgeLabelCache.get(cacheKey);
     if (cached !== undefined) return cached;
-    const label = formatNoteBadgeText(note.midi, note.finger, badgeMode, song.keySignature);
+    const label = formatNoteBadgeText(
+      note.midi,
+      note.finger,
+      badgeMode,
+      song.keySignature,
+      solfegeSystem,
+    );
     this.badgeLabelCache.set(cacheKey, label);
     return label;
   }
@@ -1089,6 +1109,9 @@ export class WaterfallNotes3D {
       this.cachedMaxDuration = maxDur;
     }
 
+    const solfegeSystem: 'fixed' | 'movable' =
+      settings.vocalSolfegeMode === 'movable' ? 'movable' : 'fixed';
+
     const stateUnchanged =
       !songChanged &&
       currentBeat === this.lastCurrentBeat &&
@@ -1097,6 +1120,7 @@ export class WaterfallNotes3D {
       settings.showDynamics === this.lastShowDynamics &&
       settings.showHands === this.lastShowHands &&
       settings.noteBadgeMode === this.lastBadgeMode &&
+      solfegeSystem === this.lastSolfegeSystem &&
       !this.badgeAtlasNeedsReset;
 
     if (stateUnchanged) {
@@ -1240,7 +1264,7 @@ export class WaterfallNotes3D {
           horizonFade > 0.35 &&
           (pinActiveOnWaterfall || distFromStrike >= 0.08)
         ) {
-          const label = this.getFormattedBadgeLabel(note, badgeMode, song);
+          const label = this.getFormattedBadgeLabel(note, badgeMode, song, solfegeSystem);
           if (label) {
             const entry = this.getOrCreateBadgeAtlasEntry(note.hand, label);
             if (entry) {
@@ -1386,6 +1410,7 @@ export class WaterfallNotes3D {
     this.lastShowDynamics = showDynamics;
     this.lastShowHands = showHands;
     this.lastBadgeMode = badgeMode;
+    this.lastSolfegeSystem = solfegeSystem;
   }
 
   public dispose(): void {

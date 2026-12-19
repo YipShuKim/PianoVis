@@ -191,6 +191,7 @@ interface HandRig {
   lastBadgeLabel: string[];
   lastBadgeMode: string;
   lastKeySigObj: KeySignature | undefined;
+  lastSolfegeSystem: 'fixed' | 'movable' | null;
   lastBadgeKeySig: string;
   lastSettled: boolean;
   lastBeat: number;
@@ -214,6 +215,7 @@ interface HandRig {
   activeSpanKeys: number;
   hasCrossover: boolean;
   keySigStr: string;
+  solfegeSystem: 'fixed' | 'movable';
   badgeMode: VisualizerSettings['noteBadgeMode'];
   targetRest: number;
   targetWeight: number;
@@ -587,6 +589,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       lastBadgeLabel: ['', '', '', '', ''],
       lastBadgeMode: '',
       lastKeySigObj: undefined,
+      lastSolfegeSystem: null,
       lastBadgeKeySig: '',
       lastSettled: false,
       lastBeat: Number.NaN,
@@ -608,6 +611,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       activeSpanKeys: 0,
       hasCrossover: false,
       keySigStr: '',
+      solfegeSystem: 'fixed',
       badgeMode: 'finger',
       targetRest: 0.8,
       targetWeight: 0,
@@ -1274,6 +1278,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           effectiveFinger,
           badgeMode,
           keySignature,
+          rig.solfegeSystem,
         );
         rig.lastBadgeMidi[idx] = activeNote.midi;
         rig.lastBadgeFinger[idx] = effectiveFinger;
@@ -1329,15 +1334,22 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     isMutedByPractice: boolean,
     keySignature?: KeySignature,
   ): boolean {
-    let keySigStr = rig.lastBadgeKeySig;
-    if (rig.lastKeySigObj !== keySignature) {
+    const solfegeSystem: 'fixed' | 'movable' =
+      settings.vocalSolfegeMode === 'movable' ? 'movable' : 'fixed';
+    let keySigStr = rig.keySigStr;
+    if (
+      rig.lastKeySigObj !== keySignature ||
+      rig.lastSolfegeSystem !== solfegeSystem
+    ) {
       keySigStr = keySignature
-        ? `${keySignature.tonic}:${keySignature.mode}:${keySignature.sharps}`
-        : '';
+        ? `${keySignature.tonic}:${keySignature.mode}:${keySignature.sharps}:${solfegeSystem}`
+        : solfegeSystem;
       rig.lastKeySigObj = keySignature;
+      rig.lastSolfegeSystem = solfegeSystem;
     }
     const badgeMode = settings.noteBadgeMode;
     rig.keySigStr = keySigStr;
+    rig.solfegeSystem = solfegeSystem;
     rig.badgeMode = badgeMode;
     rig.targetYaw = 0;
 
@@ -1352,7 +1364,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
             ? 8
             : badgeMode === 'note'
               ? 12
-              : 16);
+              : 16) |
+      (solfegeSystem === 'movable' ? 32 : 0);
 
     // Fast path when hand is muted by practice mode and already faded out
     if (isMutedByPractice && rig.currentOpacity <= 0.015) {

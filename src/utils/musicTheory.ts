@@ -1,0 +1,443 @@
+import type {
+  DynamicMarking,
+  KeySignature,
+  TimeSignature,
+} from '../types/piano';
+
+/** Full 88-key piano MIDI range: A0 (21) through C8 (108). */
+export const KEY_RANGE = {
+  MIN_MIDI: 21,
+  MAX_MIDI: 108,
+} as const;
+
+/**
+ * Shared 3D keyboard geometry constants (Three.js world units).
+ *
+ * Coordinate convention so `PianoKeyboard3D`, `WaterfallNotes3D`, and
+ * `TranslucentHands3D` align 1:1:
+ * - X axis: symmetrically centered around `0` across all 52 white keys (A0..C8).
+ *   Use `getKeyGeometrySpec(midi).x` as the exact X center for any key,
+ *   waterfall bar, or fingertip target.
+ * - Z axis:
+ *   - `KEY_BACK_Z = -WHITE_KEY_DEPTH / 2` (-0.74): back pivot / fallboard edge
+ *     and waterfall hit/contact line.
+ *   - `KEY_FRONT_Z = +WHITE_KEY_DEPTH / 2` (+0.74): front playing edge toward
+ *     the performer.
+ *   - `WHITE_KEY_CENTER_Z = 0`.
+ *   - `BLACK_KEY_CENTER_Z = KEY_BACK_Z + BLACK_KEY_DEPTH / 2` (-0.27): flush
+ *     with the back edge of the white keys.
+ * - Y axis:
+ *   - `WHITE_KEY_HEIGHT = 0.22`: white key thickness (with resting top surface
+ *     placed at `WHITE_KEY_TOP_Y = WHITE_KEY_HEIGHT` when base sits at `y = 0`).
+ *   - `BLACK_KEY_HEIGHT = 0.20`: black key height rising above the keybed step.
+ */
+export const WHITE_KEY_WIDTH = 0.23;
+export const WHITE_KEY_GAP = 0.012;
+export const WHITE_KEY_PITCH = WHITE_KEY_WIDTH + WHITE_KEY_GAP;
+export const WHITE_KEY_DEPTH = 1.48;
+export const WHITE_KEY_HEIGHT = 0.22;
+
+export const BLACK_KEY_WIDTH = 0.142;
+export const BLACK_KEY_DEPTH = 0.94;
+export const BLACK_KEY_HEIGHT = 0.2;
+
+export const TOTAL_WHITE_KEYS = 52;
+export const KEYBOARD_TOTAL_WIDTH =
+  TOTAL_WHITE_KEYS * WHITE_KEY_PITCH - WHITE_KEY_GAP;
+
+export const KEY_BACK_Z = -WHITE_KEY_DEPTH / 2;
+export const KEY_FRONT_Z = WHITE_KEY_DEPTH / 2;
+export const WHITE_KEY_CENTER_Z = 0;
+export const BLACK_KEY_CENTER_Z = KEY_BACK_Z + BLACK_KEY_DEPTH / 2;
+export const WHITE_KEY_TOP_Y = WHITE_KEY_HEIGHT;
+
+const BLACK_KEY_PCS = new Set([1, 3, 6, 8, 10]);
+
+const NOTE_NAMES_SHARP = [
+  'C',
+  'C#',
+  'D',
+  'D#',
+  'E',
+  'F',
+  'F#',
+  'G',
+  'G#',
+  'A',
+  'A#',
+  'B',
+] as const;
+
+const NOTE_NAMES_FLAT = [
+  'C',
+  'Db',
+  'D',
+  'Eb',
+  'E',
+  'F',
+  'Gb',
+  'G',
+  'Ab',
+  'A',
+  'Bb',
+  'B',
+] as const;
+
+const SOLFEGE_NAMES = [
+  'Do',
+  'Di',
+  'Re',
+  'Ri',
+  'Mi',
+  'Fa',
+  'Fi',
+  'Sol',
+  'Si',
+  'La',
+  'Li',
+  'Ti',
+] as const;
+
+// Letter index: 0=C, 1=D, 2=E, 3=F, 4=G, 5=A, 6=B
+const LETTER_BASE_PC = [0, 2, 4, 5, 7, 9, 11] as const;
+const SHARP_ORDER = [3, 0, 4, 1, 5, 2, 6] as const; // F C G D A E B
+const FLAT_ORDER = [6, 2, 5, 1, 4, 0, 3] as const; // B E A D G C F
+
+/**
+ * Subtle optical offsets (as a fraction of `WHITE_KEY_PITCH`) applied to black
+ * keys relative to the midpoint between their neighboring white keys, matching
+ * acoustic grand piano geometry.
+ */
+const BLACK_KEY_OPTICAL_OFFSETS: Readonly<Record<number, number>> = {
+  1: -0.07, // C#
+  3: 0.07, // D#
+  6: -0.08, // F#
+  8: 0, // G#
+  10: 0.08, // A#
+};
+
+function positiveMod(n: number, m: number): number {
+  return ((n % m) + m) % m;
+}
+
+/** Returns true if the given MIDI note number corresponds to a black key. */
+export function isBlackKey(midi: number): boolean {
+  return BLACK_KEY_PCS.has(positiveMod(Math.round(midi), 12));
+}
+
+/**
+ * Converts a MIDI note number to scientific pitch notation (e.g. `C4`, `F#4`,
+ * or `Bb4` when `preferFlats` is true).
+ */
+export function midiToNoteName(midi: number, preferFlats = false): string {
+  const rounded = Math.round(midi);
+  const pc = positiveMod(rounded, 12);
+  const octave = Math.floor(rounded / 12) - 1;
+  const names = preferFlats ? NOTE_NAMES_FLAT : NOTE_NAMES_SHARP;
+  return `${names[pc]}${octave}`;
+}
+
+/**
+ * Converts a MIDI note number to fixed-do solfege (`Do`, `Di`, `Re`, ...).
+ */
+export function midiToSolfege(midi: number): string {
+  const pc = positiveMod(Math.round(midi), 12);
+  return SOLFEGE_NAMES[pc];
+}
+
+/** Converts a MIDI note number to equal-temperament frequency in Hz (A4 = 440). */
+export function midiToFreq(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+/**
+ * Returns the length of one measure expressed in quarter-note beats.
+ * E.g. 4/4 -> 4, 3/4 -> 3, 6/8 -> 3, 2/2 -> 4.
+ */
+export function getBeatsPerMeasure(ts: TimeSignature): number {
+  return ts.numerator * (4 / ts.denominator);
+}
+
+/**
+ * Maps a continuous beat position (in quarter-note beats) to measure number
+ * (1-based; 0 for pickup/anacrusis) and 0-based beat offset inside the measure.
+ */
+export function beatToMeasureInfo(
+  beat: number,
+  ts: TimeSignature,
+  pickupBeats = 0,
+): { measure: number; beatInMeasure: number; isPickup: boolean } {
+  const beatsPerMeasure = getBeatsPerMeasure(ts);
+  const pickup = pickupBeats > 0 ? pickupBeats : 0;
+  const eps = 1e-9;
+
+  if (pickup > 0 && beat + eps < pickup) {
+    return {
+      measure: 0,
+      beatInMeasure: Math.max(0, beat),
+      isPickup: true,
+    };
+  }
+
+  const shifted = Math.max(0, beat - pickup) + eps;
+  const measure = Math.floor(shifted / beatsPerMeasure) + 1;
+  const rawBeatInMeasure = shifted % beatsPerMeasure;
+  const beatInMeasure = Math.max(0, rawBeatInMeasure - eps);
+
+  return {
+    measure,
+    beatInMeasure,
+    isPickup: false,
+  };
+}
+
+/** Maps MIDI velocity (0..127) to a standard dynamic marking. */
+export function velocityToDynamic(velocity: number): DynamicMarking {
+  if (velocity < 30) return 'pp';
+  if (velocity < 50) return 'p';
+  if (velocity < 70) return 'mp';
+  if (velocity < 90) return 'mf';
+  if (velocity < 110) return 'f';
+  return 'ff';
+}
+
+const DYNAMIC_LABELS_ZH: Readonly<Record<DynamicMarking, string>> = {
+  pp: 'pp 极弱',
+  p: 'p 弱',
+  mp: 'mp 中弱',
+  mf: 'mf 中强',
+  f: 'f 强',
+  ff: 'ff 极强',
+};
+
+/** Returns the bilingual Chinese dynamic label (e.g. `mf 中强`). */
+export function dynamicToLabelZh(marking: DynamicMarking): string {
+  return DYNAMIC_LABELS_ZH[marking];
+}
+
+function getKeySignatureAlterations(sharps: number): number[] {
+  const alterations = [0, 0, 0, 0, 0, 0, 0];
+  const clamped = Math.max(-7, Math.min(7, Math.trunc(sharps)));
+  if (clamped > 0) {
+    for (let i = 0; i < clamped; i++) {
+      alterations[SHARP_ORDER[i]] = 1;
+    }
+  } else if (clamped < 0) {
+    for (let i = 0; i < -clamped; i++) {
+      alterations[FLAT_ORDER[i]] = -1;
+    }
+  }
+  return alterations;
+}
+
+function findSpellingByAlteration(
+  midi: number,
+  alteration: -1 | 0 | 1,
+): { letterIndex: number; octave: number; alteration: -1 | 0 | 1 } | null {
+  const baseOctave = Math.floor(midi / 12) - 1;
+  for (let octOffset = -1; octOffset <= 1; octOffset++) {
+    const octave = baseOctave + octOffset;
+    for (let letterIndex = 0; letterIndex < 7; letterIndex++) {
+      const naturalMidi = (octave + 1) * 12 + LETTER_BASE_PC[letterIndex];
+      if (naturalMidi + alteration === midi) {
+        return { letterIndex, octave, alteration };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Computes grand-staff vertical position and displayed accidental symbol for a
+ * MIDI note under the given key signature.
+ *
+ * Step convention: C4 = 0, D4 = 1, E4 = 2, F4 = 3, G4 = 4, A4 = 5, B4 = 6,
+ * C5 = 7, B3 = -1, C3 = -7.
+ *
+ * Notes already altered by the key signature (e.g. F#4 in G major, Bb4 in
+ * F major) return `accidentalSymbol: null`. Naturalized notes affected by the
+ * key signature (e.g. F4 in G major) return `♮`.
+ */
+export function midiToStaffPosition(
+  midi: number,
+  keySignature: KeySignature,
+  accidental?: 'sharp' | 'flat' | 'natural',
+): { diatonicStep: number; accidentalSymbol: '♯' | '♭' | '♮' | null } {
+  const rounded = Math.round(midi);
+  const sigAlts = getKeySignatureAlterations(keySignature.sharps);
+  const preferFlats = keySignature.sharps < 0;
+
+  let spelling: {
+    letterIndex: number;
+    octave: number;
+    alteration: -1 | 0 | 1;
+  } | null = null;
+
+  if (accidental === 'sharp') {
+    spelling = findSpellingByAlteration(rounded, 1);
+  } else if (accidental === 'flat') {
+    spelling = findSpellingByAlteration(rounded, -1);
+  } else if (accidental === 'natural') {
+    spelling = findSpellingByAlteration(rounded, 0);
+  }
+
+  if (!spelling) {
+    // Prefer natural white-key spelling first (so F4 in G major renders as F♮).
+    spelling = findSpellingByAlteration(rounded, 0);
+  }
+
+  if (!spelling) {
+    // Black key: check whether the key signature natively supplies a sharp or flat.
+    const sharpSpell = findSpellingByAlteration(rounded, 1);
+    const flatSpell = findSpellingByAlteration(rounded, -1);
+
+    if (sharpSpell && sigAlts[sharpSpell.letterIndex] === 1) {
+      spelling = sharpSpell;
+    } else if (flatSpell && sigAlts[flatSpell.letterIndex] === -1) {
+      spelling = flatSpell;
+    } else {
+      spelling = preferFlats ? flatSpell ?? sharpSpell : sharpSpell ?? flatSpell;
+    }
+  }
+
+  // Fallback should never occur for valid integer MIDI pitches.
+  if (!spelling) {
+    const octave = Math.floor(rounded / 12) - 1;
+    return { diatonicStep: (octave - 4) * 7, accidentalSymbol: null };
+  }
+
+  const diatonicStep = (spelling.octave - 4) * 7 + spelling.letterIndex;
+  const sigAlt = sigAlts[spelling.letterIndex] ?? 0;
+
+  let accidentalSymbol: '♯' | '♭' | '♮' | null = null;
+  if (spelling.alteration !== sigAlt) {
+    if (spelling.alteration === 1) accidentalSymbol = '♯';
+    else if (spelling.alteration === -1) accidentalSymbol = '♭';
+    else accidentalSymbol = '♮';
+  }
+
+  return { diatonicStep, accidentalSymbol };
+}
+
+export interface KeyGeometrySpec {
+  midi: number;
+  isBlack: boolean;
+  x: number;
+  width: number;
+  depth: number;
+  height: number;
+  whiteIndex: number;
+}
+
+const WHITE_INDEX_BY_MIDI: number[] = [];
+(() => {
+  let whiteIdx = 0;
+  for (let m = KEY_RANGE.MIN_MIDI; m <= KEY_RANGE.MAX_MIDI; m++) {
+    if (isBlackKey(m)) {
+      // Associate each black key with its immediately preceding white key.
+      WHITE_INDEX_BY_MIDI[m] = whiteIdx - 1;
+    } else {
+      WHITE_INDEX_BY_MIDI[m] = whiteIdx;
+      whiteIdx++;
+    }
+  }
+})();
+
+function whiteIndexToX(whiteIndex: number): number {
+  return (whiteIndex - (TOTAL_WHITE_KEYS - 1) / 2) * WHITE_KEY_PITCH;
+}
+
+/**
+ * Returns exact 3D placement and dimensions for any key on the 88-key piano
+ * (MIDI 21..108), symmetrically centered around `x = 0`.
+ *
+ * For black keys, `whiteIndex` is the index of the white key immediately to
+ * the left of the black key.
+ */
+export function getKeyGeometrySpec(midi: number): KeyGeometrySpec {
+  const clamped = Math.max(
+    KEY_RANGE.MIN_MIDI,
+    Math.min(KEY_RANGE.MAX_MIDI, Math.round(midi)),
+  );
+  const black = isBlackKey(clamped);
+  const whiteIndex = WHITE_INDEX_BY_MIDI[clamped];
+
+  if (!black) {
+    return {
+      midi: clamped,
+      isBlack: false,
+      x: whiteIndexToX(whiteIndex),
+      width: WHITE_KEY_WIDTH,
+      depth: WHITE_KEY_DEPTH,
+      height: WHITE_KEY_HEIGHT,
+      whiteIndex,
+    };
+  }
+
+  const pc = positiveMod(clamped, 12);
+  const prevWhiteX = whiteIndexToX(whiteIndex);
+  const nextWhiteX = whiteIndexToX(whiteIndex + 1);
+  const opticalOffset = (BLACK_KEY_OPTICAL_OFFSETS[pc] ?? 0) * WHITE_KEY_PITCH;
+
+  return {
+    midi: clamped,
+    isBlack: true,
+    x: (prevWhiteX + nextWhiteX) / 2 + opticalOffset,
+    width: BLACK_KEY_WIDTH,
+    depth: BLACK_KEY_DEPTH,
+    height: BLACK_KEY_HEIGHT,
+    whiteIndex,
+  };
+}
+
+/**
+ * Computes MIDI range and horizontal X span of a set of notes for smart camera
+ * framing. Falls back to C3..C5 if `notes` is empty.
+ */
+export function getSongMidiBounds(notes: { midi: number }[]): {
+  minMidi: number;
+  maxMidi: number;
+  centerX: number;
+  width: number;
+} {
+  if (notes.length === 0) {
+    const minSpec = getKeyGeometrySpec(48);
+    const maxSpec = getKeyGeometrySpec(72);
+    const leftEdge = minSpec.x - minSpec.width / 2;
+    const rightEdge = maxSpec.x + maxSpec.width / 2;
+    return {
+      minMidi: 48,
+      maxMidi: 72,
+      centerX: (leftEdge + rightEdge) / 2,
+      width: rightEdge - leftEdge,
+    };
+  }
+
+  let minMidi = notes[0].midi;
+  let maxMidi = notes[0].midi;
+  for (let i = 1; i < notes.length; i++) {
+    const m = notes[i].midi;
+    if (m < minMidi) minMidi = m;
+    if (m > maxMidi) maxMidi = m;
+  }
+
+  const minSpec = getKeyGeometrySpec(minMidi);
+  const maxSpec = getKeyGeometrySpec(maxMidi);
+  const leftEdge = minSpec.x - minSpec.width / 2;
+  const rightEdge = maxSpec.x + maxSpec.width / 2;
+
+  return {
+    minMidi: minSpec.midi,
+    maxMidi: maxSpec.midi,
+    centerX: (leftEdge + rightEdge) / 2,
+    width: rightEdge - leftEdge,
+  };
+}
+
+/** Formats a duration in seconds as `mm:ss`. */
+export function formatTime(seconds: number): string {
+  const safe = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}

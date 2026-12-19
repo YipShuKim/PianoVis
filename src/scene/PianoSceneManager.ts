@@ -63,6 +63,9 @@ export class PianoSceneManager {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly keyboard: PianoKeyboard3D;
   private readonly hands: TranslucentHands3D;
+  private readonly warmingHands: THREE.Object3D[] = [];
+  private readonly handPrograms: THREE.WebGLProgram[] = [];
+  private handWarmupDeadline = 0;
   private readonly waterfall: WaterfallNotes3D;
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly keyLight: THREE.DirectionalLight;
@@ -204,6 +207,13 @@ export class PianoSceneManager {
     this.hands = new TranslucentHands3D();
     this.scene.add(this.keyboard.group, this.waterfall.group, this.hands.group);
 
+    // Submit all variants together, including initially hidden key effects and
+    // badges, before the first draw starts querying individual programs.
+    this.renderer.compile(this.scene, this.camera);
+    this.hands.group.traverse((node) => {
+      if (node instanceof THREE.Group) node.addEventListener('childadded', this.onHandAdded);
+    });
+
     // Bind resize observer
     this.resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -225,6 +235,7 @@ export class PianoSceneManager {
     this.boundContextMenu = (e) => e.preventDefault();
     this.boundContextLost = (e) => {
       e.preventDefault();
+      this.releaseWarmingHands();
       this.callbacks.onContextLost?.();
     };
     this.boundContextRestored = () => {
@@ -247,6 +258,49 @@ export class PianoSceneManager {
     // Start render loop
     this.lastFrameTime = performance.now();
     this.tick(this.lastFrameTime);
+  }
+
+  private readonly onHandAdded = ({ child }: { child: THREE.Object3D }): void => {
+    // The GLB loader attaches the armature before installing the depth and
+    // glass passes. Wait for that synchronous setup to finish before compiling.
+    queueMicrotask(() => {
+      if (this.disposed || !child.parent || !child.visible) return;
+      const gl = this.renderer.getContext();
+      if (gl.isContextLost()) return;
+      const programs = this.renderer.info.programs;
+      const previousCount = programs?.length ?? 0;
+      this.renderer.compile(child, this.camera, this.scene);
+      if (!programs || !gl.getExtension('KHR_parallel_shader_compile')) return;
+      this.handPrograms.push(...programs.slice(previousCount));
+      if (!this.handPrograms.length) return;
+      if (!this.warmingHands.length) this.handWarmupDeadline = performance.now() + 500;
+      child.visible = false;
+      this.warmingHands.push(child);
+    });
+  };
+
+  private finishHandWarmup(): void {
+    const gl = this.renderer.getContext();
+    const extension = gl.getExtension('KHR_parallel_shader_compile');
+    // Fall back to normal rendering if the driver never signals completion.
+    if (!extension || gl.isContextLost() || performance.now() >= this.handWarmupDeadline) {
+      this.releaseWarmingHands();
+      return;
+    }
+    // Poll in the existing frame loop so leaving the page cancels the work.
+    // Both hands share programs. Resolve their uniforms together before any
+    // draw calls are queued between the depth and glass passes.
+    for (const shader of this.handPrograms) {
+      if (!gl.getProgramParameter(shader.program, extension.COMPLETION_STATUS_KHR)) return;
+    }
+    for (const shader of this.handPrograms) shader.getUniforms();
+    this.releaseWarmingHands();
+  }
+
+  private releaseWarmingHands(): void {
+    for (const hand of this.warmingHands) hand.visible = true;
+    this.warmingHands.length = 0;
+    this.handPrograms.length = 0;
   }
 
   private computeTargetDpr(width: number, height: number): number {
@@ -874,6 +928,7 @@ export class PianoSceneManager {
       }
     }
 
+    if (this.warmingHands.length) this.finishHandWarmup();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -921,6 +976,8 @@ export class PianoSceneManager {
     this.activePointers.clear();
 
     this.keyboard.dispose();
+    this.hands.group.traverse((node) => node.removeEventListener('childadded', this.onHandAdded));
+    this.releaseWarmingHands();
     this.hands.dispose();
     this.waterfall.dispose();
 

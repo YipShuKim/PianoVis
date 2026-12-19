@@ -145,7 +145,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   settingsRef.current = settings;
 
   const heldKeysRef = useRef<Map<string, number>>(new Map());
-  const autoPlayTimerRef = useRef<number | null>(null);
+  const autoPlayRef = useRef<{ startup: Promise<void>; timer?: number } | null>(null);
   const [manualActiveNotes, setManualActiveNotes] = useState<number[]>([]);
   const [shiftPedal, setShiftPedal] = useState(false);
   const [pointerPedal, setPointerPedal] = useState(false);
@@ -159,6 +159,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const [cameraAdjusted, setCameraAdjusted] = useState(false);
   const [leadMelody, setLeadMelody] = useState<readonly LeadMelodyNote[]>([]);
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false);
+  const [mountStage, setMountStage] = useState(false);
+  const stageMountedRef = useRef(false);
   const pendingPlayRef = useRef(false);
   const coldLoadRef = useRef(!pianoAudio.getAudioContext());
 
@@ -169,7 +171,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     if (engineRef.current !== engine || !ctx || !pianoAudio.isAudioRunning()) return;
     coldLoadRef.current = false;
     setNeedsAudioUnlock(false);
-    if (!pendingPlayRef.current || document.hidden) return;
+    if (!pendingPlayRef.current || !stageMountedRef.current || document.hidden) return;
 
     pendingPlayRef.current = false;
     bindSharedAudio(ctx);
@@ -178,6 +180,22 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     if (snap.currentBeat >= snap.totalBeats - 0.05) engine.seekBeat(0);
     engine.play();
   }, []);
+
+  // Let the controls paint and sample loading start before the cold WebGL work.
+  // A gesture still unlocks audio synchronously. Start the score only after the
+  // stage's mount effect, so a slow graphics driver can't swallow the first beat.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setMountStage(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!mountStage) return;
+    stageMountedRef.current = true;
+    const engine = engineRef.current;
+    if (engine && pendingPlayRef.current) startPlaybackIfReady(engine);
+    return () => { stageMountedRef.current = false; };
+  }, [mountStage, startPlaybackIfReady]);
 
   const requestPlayback = useCallback((engine: PlaybackEngine, ready: Promise<unknown>) => {
     pendingPlayRef.current = true;
@@ -240,10 +258,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   }, [manualPedal]);
 
   const clearAutoPlayTimer = useCallback(() => {
-    if (autoPlayTimerRef.current !== null) {
-      window.clearTimeout(autoPlayTimerRef.current);
-      autoPlayTimerRef.current = null;
-    }
+    window.clearTimeout(autoPlayRef.current?.timer);
+    autoPlayRef.current = null;
   }, []);
 
   const syncManualSet = useCallback((updater: (prev: number[]) => number[]) => {
@@ -415,20 +431,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     clearAutoPlayTimer();
     pendingPlayRef.current = false;
     setNeedsAudioUnlock(false);
-    autoPlayTimerRef.current = window.setTimeout(() => {
-      autoPlayTimerRef.current = null;
-      if (engineRef.current !== engine) return;
-      requestPlayback(engine, startup);
-      // A pending home gesture may take longer than the initial render. Only
-      // prompt for a blocked cold start, once the bounded attempt has settled.
-      if (coldLoadRef.current) {
-        void startup.then(() => {
-          if (engineRef.current === engine && pendingPlayRef.current && !pianoAudio.isAudioRunning()) {
-            setNeedsAudioUnlock(true);
-          }
-        });
-      }
-    }, 500);
+    autoPlayRef.current = { startup };
 
     return () => {
       clearAutoPlayTimer();
@@ -450,7 +453,29 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
     };
-  }, [song, clearAutoPlayTimer, requestPlayback, syncDomFromSnapshot]);
+  }, [song, clearAutoPlayTimer, syncDomFromSnapshot]);
+
+  // Preserve the original 500 ms for samples and hands to settle after WebGL
+  // initialization. A manual transport action can cancel this even before mount.
+  useEffect(() => {
+    const engine = engineRef.current;
+    const autoPlay = autoPlayRef.current;
+    if (!mountStage || !engine || !autoPlay) return;
+    autoPlay.timer = window.setTimeout(() => {
+      autoPlayRef.current = null;
+      if (engineRef.current !== engine) return;
+      requestPlayback(engine, autoPlay.startup);
+      // A pending home gesture may take longer than the initial render. Only
+      // prompt for a blocked cold start, once the bounded attempt has settled.
+      if (coldLoadRef.current) {
+        void autoPlay.startup.then(() => {
+          if (engineRef.current === engine && pendingPlayRef.current && !pianoAudio.isAudioRunning()) {
+            setNeedsAudioUnlock(true);
+          }
+        });
+      }
+    }, 500);
+  }, [mountStage, song, requestPlayback]);
 
   // Keep engine settings and audio volume synchronized
   useEffect(() => {
@@ -484,7 +509,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const engine = engineRef.current;
     if (!engine) return;
     const ready = pianoAudio.recoverAfterBackground({ fromGesture: true });
-    if (pendingPlayRef.current || autoPlayTimerRef.current !== null) {
+    if (pendingPlayRef.current || autoPlayRef.current !== null) {
       clearAutoPlayTimer();
       requestPlayback(engine, ready);
     }
@@ -1101,18 +1126,20 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             </div>
           )}
 
-          <PianoStage3D
-            snapshot={initialSnapshot}
-            snapshotRef={snapshotRef}
-            song={song}
-            settings={settings}
-            theme={theme}
-            manualActiveNotes={manualActiveNotes}
-            cameraResetNonce={cameraResetNonce}
-            onCameraAdjusted={setCameraAdjusted}
-            onUserNoteOn={handleUserNoteOn}
-            onUserNoteOff={handleUserNoteOff}
-          />
+          {mountStage && (
+            <PianoStage3D
+              snapshot={initialSnapshot}
+              snapshotRef={snapshotRef}
+              song={song}
+              settings={settings}
+              theme={theme}
+              manualActiveNotes={manualActiveNotes}
+              cameraResetNonce={cameraResetNonce}
+              onCameraAdjusted={setCameraAdjusted}
+              onUserNoteOn={handleUserNoteOn}
+              onUserNoteOff={handleUserNoteOff}
+            />
+          )}
         </section>
       </main>
 

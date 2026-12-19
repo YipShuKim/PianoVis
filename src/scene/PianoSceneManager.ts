@@ -833,10 +833,12 @@ export class PianoSceneManager {
     this.lastFrameTime = now;
     this.elapsedTime += dt;
 
-    const snap = this.snapshotRef?.current ?? this.latestSnapshot;
-    if (snap && this.latestSong && this.latestSettings) {
+    const playback = this.snapshotRef?.current ?? this.latestSnapshot;
+    if (playback && this.latestSong && this.latestSettings) {
       const song = this.latestSong;
       const settings = this.latestSettings;
+
+      const snap = this.hands.contactSnapshot(playback, song, settings);
 
       // 1. Update keyboard (key presses, glows, labels, ripples)
       this.keyboard.update(
@@ -848,7 +850,7 @@ export class PianoSceneManager {
       );
 
       // 2. Update 3D waterfall notes runway
-      this.waterfall.update(dt, snap, song, settings);
+      this.waterfall.update(dt, snap, snap.displaySong, settings);
 
       // 3. Update articulated translucent hands (after keyboard so key dip syncs 1:1)
       this.hands.update(dt, snap, settings, this.keyboard, song.keySignature);
@@ -921,7 +923,7 @@ export class PianoSceneManager {
 
       // Subtle dynamic key-light warmth pulse based on active note density (zero extra lights)
       const targetIntensity =
-        this.keyLightBaseIntensity - 0.16 + Math.min(0.46, snap.activeNotes.length * 0.08);
+        this.keyLightBaseIntensity - 0.16 + Math.min(0.46, playback.activeNotes.length * 0.08);
       const diff = targetIntensity - this.keyLight.intensity;
       if (Math.abs(diff) > 0.001) {
         this.keyLight.intensity += diff * (1 - Math.exp(-dt / 0.14));

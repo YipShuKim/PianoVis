@@ -6,12 +6,15 @@ import type {
   KeySignature,
   NoteEvent,
   PlaybackSnapshot,
+  SongDefinition,
   VisualizerSettings,
 } from '../types/piano';
 import {
   formatNoteBadgeText,
   getSongMidiBounds,
   BLACK_KEY_HEIGHT,
+  BLACK_KEY_DEPTH,
+  KEY_BACK_Z,
   KEY_FRONT_Z,
   WHITE_KEY_PITCH,
   WHITE_KEY_TOP_Y,
@@ -117,8 +120,8 @@ const ACTIVE_MAX_SPLAY_RAD: Readonly<Record<FingerNumber, number>> = {
  */
 const MIN_PALM_SEPARATION_X = WHITE_KEY_PITCH * 4.4; // 1.065 scene units
 const CROSSING_TRIGGER_GAP_X = WHITE_KEY_PITCH * 0.5; // 0.121 scene units
-const MAX_PUSH_REACH_OFFSET_X = WHITE_KEY_PITCH * 1.45; // 0.351 scene units (prevents pulling fingers off keys)
-const MAX_COLLISION_YAW_RAD = 0.26; // ~15 deg gentle outward wrist V-angle
+const MAX_PUSH_REACH_OFFSET_X = WHITE_KEY_PITCH * 0.65; // preserve outer-finger reach during collision avoidance
+const MAX_COLLISION_YAW_RAD = 0.18; // ~10 degrees outward wrist yaw
 const CROSSING_LIFT_Y = 0.36;
 const CROSSING_UPPER_SHIFT_Z = -0.08;
 const CROSSING_LOWER_SHIFT_Z = 0.06;
@@ -167,7 +170,46 @@ interface FingerChain {
   lastIsBlack: boolean;
 }
 
+// Reachable lateral offsets from the wrist in white-key widths, mirrored for LH.
+// Keep the thumb closer to the wrist on black keys, which require more depth.
+const REACH_MIN = [0, -3.28, -3.65, -2.9, -1.85, -0.55];
+const REACH_MAX = [0, -0.45, 1.1, 2.45, 3.45, 3.86];
+
+// Monotone subsets are the only conflict-free fingerings for sorted keys.
+function fingeringsByCount(hand: Hand): FingerNumber[][][] {
+  const groups: FingerNumber[][][] = Array.from({ length: 6 }, () => []);
+  for (let mask = 1; mask < 32; mask++) {
+    const fingers: FingerNumber[] = [];
+    for (let f = 1; f <= 5; f++) {
+      if (mask & (1 << (f - 1))) fingers.push(f as FingerNumber);
+    }
+    if (hand === 'left') fingers.reverse();
+    groups[fingers.length].push(fingers);
+  }
+  return groups;
+}
+
+const FINGERINGS = { left: fingeringsByCount('left'), right: fingeringsByCount('right') };
+
+interface Contact extends NoteEvent {
+  /** End of physical contact, independent of the audio note-off. */
+  release: number;
+}
+
+interface HandPose {
+  beat: number;
+  notes: Contact[];
+  x: number;
+  spread: number;
+  blackShift: number;
+  travel: number;
+}
+
 interface HandRig {
+  poses: HandPose[];
+  poseIndex: number;
+  motion: number;
+
   hand: Hand;
   sign: 1 | -1; // +1 right hand (thumb on -X), -1 left hand (thumb on +X)
   root: THREE.Group;
@@ -206,17 +248,12 @@ interface HandRig {
   lastMuted: boolean;
   /** Per-rig reusable note buffers (avoid overwriting between Pass 1 & Pass 3) */
   activeNotes: NoteEvent[];
-  solvedActiveNotes: NoteEvent[];
-  solvedFingers: FingerNumber[];
-  upcomingNotes: NoteEvent[];
   activeByFinger: Array<NoteEvent | null>;
-  effectiveFinger: number[];
   upcomingByFinger: Array<NoteEvent | null>;
   /** Pass 1 computed frame inputs for Pass 2 two-hand constraint */
   inputsChanged: boolean;
   hasActive: boolean;
   activeMeanX: number;
-  activeSpanKeys: number;
   hasCrossover: boolean;
   keySigStr: string;
   solfegeSystem: 'fixed' | 'movable';
@@ -240,7 +277,8 @@ interface HandRig {
   restFactor: number;
   weightImpulse: number;
   currentOpacity: number;
-  lastPalmTargetX: number;
+  collisionX: number;
+  plannedX: number;
   baseColor: number;
   brightColor: number;
   rimColorHex: number;
@@ -290,8 +328,10 @@ export class TranslucentHands3D {
   // Reusable zero-allocation scratch buffers for ergonomic hand-shape solver
   private readonly resolvedLeftNotes: NoteEvent[] = [];
   private readonly resolvedRightNotes: NoteEvent[] = [];
-  private readonly solverXs: number[] = [];
-  private readonly solverUsedFinger = new Uint8Array(6);
+  private plannedSong?: SongDefinition;
+  private displaySong?: SongDefinition;
+  private plannedMode?: VisualizerSettings['handMode'];
+  private readonly contacts: NoteEvent[] = [];
 
   constructor() {
     this.group.name = 'TranslucentHands3D';
@@ -572,6 +612,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const palmCenter = new THREE.Vector3(startX, WHITE_KEY_TOP_Y + 0.62, KEY_FRONT_Z + 0.9);
 
     return {
+      poses: [],
+      poseIndex: -1,
+      motion: 0,
       hand,
       sign,
       root,
@@ -607,16 +650,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       lastIsPlaying: false,
       lastMuted: false,
       activeNotes: [],
-      solvedActiveNotes: [],
-      solvedFingers: [],
-      upcomingNotes: [],
       activeByFinger: [null, null, null, null, null, null],
-      effectiveFinger: [0, 1, 2, 3, 4, 5],
       upcomingByFinger: [null, null, null, null, null, null],
       inputsChanged: true,
       hasActive: false,
       activeMeanX: startX,
-      activeSpanKeys: 0,
       hasCrossover: false,
       keySigStr: '',
       solfegeSystem: 'fixed',
@@ -639,7 +677,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       restFactor: 0.8,
       weightImpulse: 0,
       currentOpacity: 0.78,
-      lastPalmTargetX: startX,
+      collisionX: 0,
+      plannedX: startX,
       baseColor,
       brightColor,
       rimColorHex,
@@ -878,7 +917,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       let deltaYaw = rawYaw - chain.restYaw;
       if (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
       else if (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
-      const maxSplay = chain.isActive
+      const maxSplay = chain.isActive || chain.currentGlow > 0.03 || !!rig.upcomingByFinger[chain.finger]
         ? ACTIVE_MAX_SPLAY_RAD[chain.finger]
         : IDLE_MAX_SPLAY_RAD[chain.finger];
       const clampedOffset = Math.max(-maxSplay, Math.min(maxSplay, deltaYaw));
@@ -1059,197 +1098,281 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
   }
 
   /**
-   * Zero-allocation ergonomic hand-shape solver:
-   * 1–2. Uses pre-resolved `rig.activeNotes` from shared `resolvePhysicalTwoHandNotes`
-   *      (dynamic cross-hand rescue + whole-chord consistent release, sorted ascending by midi).
-   * 3. Ensures strictly monotonic, duplicate-free fingering (RH ascending 1..5, LH descending 5..1).
+   * Sweep the score once, resolving reach at both attacks and releases. Each hand
+   * keeps its shape through partial releases. Never edit playback or score notes.
    */
-  private solveErgonomicActiveNotes(rig: HandRig): void {
-    const kept = rig.activeNotes;
-    const solved = rig.solvedActiveNotes;
-    const solvedFingers = rig.solvedFingers;
-    solved.length = 0;
-    solvedFingers.length = 0;
-
-    for (let f = 1; f <= 5; f++) {
-      rig.activeByFinger[f] = null;
-      rig.effectiveFinger[f] = f;
+  private planHands(song: SongDefinition, mode: VisualizerSettings['handMode']): void {
+    this.plannedSong = song;
+    this.plannedMode = mode;
+    const notes = song.notes.filter(n => mode === 'both' || n.hand === mode);
+    const beats = new Set<number>();
+    for (const n of notes) {
+      beats.add(n.startBeat);
+      beats.add(n.startBeat + n.durationBeats);
     }
-
-    const count = kept.length;
-    if (count === 0) return;
-
-    const isRight = rig.sign === 1;
-    const span = kept[count - 1].midi - kept[0].midi;
-
-    // Check whether existing score fingering is valid (unique, strictly monotonic, ergonomic)
-    const used = this.solverUsedFinger;
-    used[1] = 0;
-    used[2] = 0;
-    used[3] = 0;
-    used[4] = 0;
-    used[5] = 0;
-
-    let originalValid = true;
-    for (let i = 0; i < count; i++) {
-      const f = kept[i].finger;
-      if (f < 1 || f > 5 || (f | 0) !== f || used[f]) {
-        originalValid = false;
-        break;
+    const left = this.leftRig;
+    const right = this.rightRig;
+    left.collisionX = right.collisionX = 0;
+    left.lastSettled = right.lastSettled = false;
+    this.clearRigOverlays(left);
+    this.clearRigOverlays(right);
+    left.poses.length = right.poses.length = 0;
+    const active: NoteEvent[] = [];
+    let cursor = 0;
+    for (const beat of Array.from(beats).sort((a, b) => a - b)) {
+      while (cursor < notes.length && notes[cursor].startBeat <= beat + 1e-6) {
+        active.push(notes[cursor++]);
       }
-      used[f] = 1;
-      if (i > 0) {
-        const prevF = kept[i - 1].finger;
-        if (isRight ? f <= prevF : f >= prevF) {
-          originalValid = false;
-          break;
+      for (let i = active.length - 1; i >= 0; i--) {
+        if (active[i].startBeat + active[i].durationBeats <= beat + 1e-6) active.splice(i, 1);
+      }
+      resolvePhysicalTwoHandNotes(active, this.resolvedLeftNotes, this.resolvedRightNotes);
+      this.addPose(left, this.resolvedLeftNotes, beat);
+      this.addPose(right, this.resolvedRightNotes, beat);
+    }
+    this.planFingers(left, song);
+    this.planFingers(right, song);
+
+    // The incoming waterfall labels must preview the same fingering as the
+    // hand. Keep score timing and the audio engine's source objects immutable.
+    const attacks = new Map<string, FingerNumber>();
+    for (const rig of [left, right]) {
+      for (const pose of rig.poses) {
+        for (const n of pose.notes) {
+          if (Math.abs(n.startBeat - pose.beat) < 1e-6) attacks.set(n.id, n.finger);
         }
       }
     }
+    this.displaySong = {
+      ...song,
+      notes: song.notes.map(n => {
+        const finger = attacks.get(n.id);
+        return finger && finger !== n.finger ? { ...n, finger } : n;
+      }),
+    };
+  }
 
-    // Ergonomic check: reject squeezed inner/adjacent fingers on wide intervals/chords
-    if (originalValid && count === 2) {
-      const fA = kept[0].finger;
-      const fB = kept[1].finger;
-      const lo = fA < fB ? fA : fB;
-      const hi = fA > fB ? fA : fB;
-      if (span >= 8) {
-        if (lo !== 1 || hi < 4) originalValid = false;
-        if (span >= 10 && hi !== 5) originalValid = false;
-      } else if (span >= 6) {
-        if (lo !== 1 || hi < 4) originalValid = false;
-      } else if (span >= 5 && hi - lo === 1) {
-        originalValid = false;
-      } else if (span >= 4 && lo >= 4) {
-        originalValid = false;
+  private addPose(rig: HandRig, notes: NoteEvent[], beat: number): void {
+    const last = rig.poses[rig.poses.length - 1];
+    if (last) {
+      for (const n of last.notes) {
+        if (!notes.some(other => other.id === n.id)) {
+          n.release = Math.min(n.release, beat);
+        }
       }
-    } else if (originalValid && count >= 3 && span >= 7) {
-      const fA = kept[0].finger;
-      const fB = kept[count - 1].finger;
-      const lo = fA < fB ? fA : fB;
-      const hi = fA > fB ? fA : fB;
-      if (lo !== 1 || hi !== 5) {
-        originalValid = false;
-      } else {
-        // Also reject squeezed inner fingers far off their proportional X slot (e.g. [1,4,5] on [73,74,85])
-        const x0 = getCachedKeySpec(kept[0].midi).x;
-        const xSpan = getCachedKeySpec(kept[count - 1].midi).x - x0;
-        const xThumb = isRight ? x0 : x0 + xSpan;
-        const signedSpan = isRight ? xSpan : -xSpan;
-        if (Math.abs(signedSpan) > 1e-4) {
-          for (let i = 1; i < count - 1; i++) {
-            const xi = getCachedKeySpec(kept[i].midi).x;
-            const t = (xi - xThumb) / signedSpan;
-            const idealF = 1 + t * 4;
-            if (Math.abs(kept[i].finger - idealF) > 1.05) {
-              originalValid = false;
-              break;
+      if (notes.every(n => last.notes.some(old =>
+        old.id === n.id && old.release > beat + 1e-6))) return;
+    }
+    if (!notes.length) return;
+    rig.poses.push({
+      beat, notes: notes.map(n => ({ ...n, hand: rig.hand, release: n.startBeat + n.durationBeats })),
+      x: 0, spread: 1, blackShift: 0, travel: 0,
+    });
+  }
+
+  /**
+   * Dynamic programming over at most ten ordered fingerings per attack.
+   * Prefer the score and a relaxed shape, penalize moving a held key to a
+   * different finger, and reserve free fingers for the following attack.
+   */
+  private planFingers(rig: HandRig, song: SongDefinition): void {
+    type Choice = { fingers: FingerNumber[]; x: number; cost: number; parent?: Choice };
+    let choices: Choice[] = [];
+    let prev: HandPose | undefined;
+    const poses = rig.poses;
+    for (const pose of poses) {
+      const notes = pose.notes;
+      const xs = notes.map(n => getCachedKeySpec(n.midi).x);
+      const activeSpanX = xs[xs.length - 1] - xs[0];
+      const activeSpanKeys = activeSpanX / WHITE_KEY_PITCH;
+      const wideT = Math.max(0, Math.min(1, (activeSpanKeys - 4.0) / 3.5));
+      const targetPalmSpreadX = 1.0 + wideT * 0.42;
+      pose.spread = targetPalmSpreadX;
+      const next: Choice[] = [];
+      const rest = prev ? pose.beat - Math.max(...prev.notes.map(n => n.release)) : Infinity;
+      const connected = 1 - THREE.MathUtils.smoothstep(rest, 0.5, 1.5);
+      for (const fingers of FINGERINGS[rig.hand][notes.length]) {
+        if (activeSpanKeys >= 5.5 && !fingers.includes(1)) continue;
+        let weightedPalmX = 0;
+        for (let j = 0; j < notes.length; j++) {
+          const offsetX = FINGER_SPREAD_X[fingers[j]] * rig.sign;
+          weightedPalmX += xs[j] - offsetX * 0.9;
+        }
+        const weightSum = notes.length;
+        if (activeSpanX > WHITE_KEY_PITCH * 4.0 && weightSum > 1) {
+          const midpointX = (xs[0] + xs[xs.length - 1]) / 2 + 0.52 * WHITE_KEY_PITCH * rig.sign;
+          weightedPalmX = weightedPalmX * 0.35 + midpointX * weightSum * 0.65;
+        }
+        const x = weightedPalmX / weightSum;
+        let shape = 0;
+        for (let j = 0; j < notes.length; j++) {
+          const reach = (xs[j] - x - FINGER_SPREAD_X[fingers[j]] * rig.sign * pose.spread) / WHITE_KEY_PITCH;
+          shape += reach * reach + (fingers[j] === notes[j].finger ? 0 : 0.65);
+        }
+        const option: Choice = { fingers, x, cost: prev ? Infinity : shape };
+        if (prev) {
+          for (const old of choices) {
+            const dx = (x - old.x) / WHITE_KEY_PITCH;
+            let penalty = dx * dx * 0.36;
+            let legato = false;
+            for (let k = 0; k < prev.notes.length; k++) {
+              const n = prev.notes[k];
+              if (n.release < pose.beat - Math.max(0, rest) - 1e-6) continue;
+              const keyX = getCachedKeySpec(n.midi).x;
+              const f = old.fingers[k];
+              if (notes.every((m, j) => {
+                const gap = (xs[j] - keyX) * rig.sign / WHITE_KEY_PITCH;
+                return Math.sign(m.midi - n.midi) === Math.sign(fingers[j] - f) * rig.sign &&
+                  gap <= (REACH_MAX[fingers[j]] - REACH_MIN[f]) * 1.42 &&
+                  gap >= (REACH_MIN[fingers[j]] - REACH_MAX[f]) * 1.42;
+              })) {
+                legato = true;
+                break;
+              }
+            }
+            if (!legato) penalty += 18;
+            for (let j = 0; j < notes.length; j++) {
+              for (let k = 0; k < prev.notes.length; k++) {
+                const sameKey = notes[j].midi === prev.notes[k].midi;
+                const sameFinger = fingers[j] === old.fingers[k];
+                if (sameKey && !sameFinger) penalty += notes[j].id === prev.notes[k].id ? 80 : 6;
+                if (!sameKey && sameFinger) penalty += 5;
+              }
+            }
+            const cost = old.cost + shape + penalty * connected;
+            if (cost < option.cost) {
+              option.cost = cost;
+              option.parent = old;
             }
           }
         }
+        next.push(option);
+      }
+      choices = next;
+      prev = pose;
+    }
+    if (!choices.length) return;
+    let best = choices.reduce((a, b) => a.cost <= b.cost ? a : b);
+    for (let i = poses.length - 1; i >= 0; i--) {
+      const pose = poses[i];
+      pose.x = best.x;
+      pose.notes.forEach((n, j) => { n.finger = best.fingers[j]; });
+      const needsBlackReach = pose.notes.some(n => getCachedKeySpec(n.midi).isBlack);
+      const thumbNeedsBlack = pose.notes.some(n => n.finger === 1 && getCachedKeySpec(n.midi).isBlack);
+      const activeSpanX = getCachedKeySpec(pose.notes[pose.notes.length - 1].midi).x -
+        getCachedKeySpec(pose.notes[0].midi).x;
+      const isWideBlackChord = needsBlackReach && activeSpanX >= WHITE_KEY_PITCH * 4.2;
+      const blackShiftZ = isWideBlackChord ? -0.42 : thumbNeedsBlack ? -0.42 : needsBlackReach ? -0.20 : 0;
+      pose.blackShift = blackShiftZ;
+      if (best.parent) best = best.parent;
+    }
+
+    this.planTransfers(poses, rig.sign, song);
+  }
+
+  private planTransfers(poses: HandPose[], sign: number, song: SongDefinition): void {
+    const key = (n: NoteEvent) => getCachedKeySpec(n.midi).x * sign / WHITE_KEY_PITCH;
+    let pedal = 0;
+    for (let i = 0; i < poses.length - 1; i++) {
+      const pose = poses[i];
+      const next = poses[i + 1];
+      // A pedalled repeated key can stay under the finger. Bridge only tiny
+      // articulation gaps otherwise. Preserve the original audio note-offs.
+      const end = Math.max(...pose.notes.map(n => n.release));
+      const gap = next.beat - end;
+      while (pedal < song.pedalEvents.length && song.pedalEvents[pedal].endBeat < next.beat) pedal++;
+      if (gap > 1e-6 && gap <= 0.5 && song.pedalEvents[pedal]?.startBeat <= end) {
+        for (const n of pose.notes) {
+          if (n.release < end - 1e-6) continue;
+          if (gap <= 0.055 || next.notes.some(m => m.midi === n.midi)) {
+            n.release = next.beat;
+          }
+        }
+      }
+      // At a legato boundary the incoming notes and the last releasing
+      // finger share one wrist. Intersect the lateral reach of their knuckles.
+      const x = next.x * sign / WHITE_KEY_PITCH;
+      const held = pose.notes.filter(n => n.release >= next.beat - 1e-6 &&
+        next.notes.every(m => Math.sign(m.midi - n.midi) === Math.sign(m.finger - n.finger) * sign));
+      held.sort((a, b) => Math.abs(key(a) - x) - Math.abs(key(b) - x));
+      if (held.length) {
+        // Use the smallest spread that keeps the old contact on the way in.
+        const shared = next.notes.concat(held[0]);
+        const preferred = x * 0.65 + pose.x * sign / WHITE_KEY_PITCH * 0.35;
+        for (let step = 0; step <= 6; step++) {
+          const scale = Math.min(1.42, next.spread + step * 0.07);
+          const lo = Math.max(...shared.map(n => key(n) - REACH_MAX[n.finger] * scale));
+          const hi = Math.min(...shared.map(n => key(n) - REACH_MIN[n.finger] * scale));
+          if (lo <= hi) {
+            next.spread = scale;
+            next.x = THREE.MathUtils.clamp(preferred, lo, hi) * sign * WHITE_KEY_PITCH;
+            break;
+          }
+          if (scale === 1.42) break;
+        }
+      }
+      const dist = Math.abs(next.x - pose.x) / WHITE_KEY_PITCH;
+      // Leave each attack a contact phase, even in dense arpeggios.
+      const travelSeconds = 0.095 + Math.min(0.14, dist * 0.012);
+      pose.travel = Math.min((next.beat - pose.beat) * 0.85, travelSeconds * song.bpm / 60);
+      for (const n of pose.notes) {
+        const dest = next.notes.find(m => m.finger === n.finger);
+        if (dest?.midi === n.midi) continue;
+        const reach = (key(n) - next.x * sign / WHITE_KEY_PITCH) / next.spread;
+        const overflow = Math.max(REACH_MIN[n.finger] - reach, reach - REACH_MAX[n.finger]);
+        const lift = Math.max(
+          dest ? 0.60 : 0,
+          overflow > 0.001 ? Math.min(0.85, 0.32 + overflow * 0.15) : 0,
+        );
+        if (lift > 0) {
+          n.release = Math.min(n.release, next.beat - pose.travel * lift);
+        }
       }
     }
+  }
 
-    if (originalValid) {
-      for (let i = 0; i < count; i++) {
-        const n = kept[i];
-        const effF = n.finger;
-        solved.push(n);
-        solvedFingers.push(effF);
-        rig.activeByFinger[effF] = n;
-        rig.effectiveFinger[effF] = effF;
+  /** Share the same physical contact interval with the keyboard, waterfall and IK. */
+  public contactSnapshot(
+    snapshot: PlaybackSnapshot,
+    song: SongDefinition,
+    settings: VisualizerSettings,
+  ): PlaybackSnapshot & { displaySong: SongDefinition } {
+    if (this.plannedSong !== song || this.plannedMode !== settings.handMode) {
+      this.planHands(song, settings.handMode);
+    }
+    const articulate = settings.showHands;
+    this.contacts.length = 0;
+    if (!articulate) {
+      resolvePhysicalTwoHandNotes(snapshot.activeNotes, this.resolvedLeftNotes, this.resolvedRightNotes);
+    }
+    const beat = snapshot.currentBeat + 1e-6;
+    for (const rig of [this.leftRig, this.rightRig]) {
+      const poses = rig.poses;
+      let lo = 0;
+      let hi = poses.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (poses[mid].beat <= beat) lo = mid + 1;
+        else hi = mid;
       }
-      return;
-    }
-
-    // 4. Reassign strictly monotonic, collision-free fingers
-    if (count === 1) {
-      const n = kept[0];
-      const rawF = Math.round(n.finger);
-      const effF = (rawF >= 1 && rawF <= 5 ? rawF : 3) as FingerNumber;
-      solved.push(n);
-      solvedFingers.push(effF);
-      rig.activeByFinger[effF] = n;
-      rig.effectiveFinger[effF] = effF;
-      return;
-    }
-
-    if (count === 2) {
-      const n0 = kept[0];
-      const n1 = kept[1];
-      let fSmall: FingerNumber;
-      let fLarge: FingerNumber;
-      if (span >= 8) {
-        fSmall = 1;
-        fLarge = 5;
-      } else if (span >= 5) {
-        fSmall = 1;
-        fLarge = 4;
-      } else if (span >= 3) {
-        fSmall = 1;
-        fLarge = 3;
-      } else if (n0.finger === 1 || n1.finger === 1) {
-        fSmall = 1;
-        fLarge = 2;
+      rig.poseIndex = lo - 1;
+      const pose = poses[rig.poseIndex];
+      const next = poses[lo];
+      rig.motion = pose && next ? THREE.MathUtils.smoothstep(beat, next.beat - pose.travel, next.beat) : 0;
+      if (!pose || (settings.handMode !== 'both' && rig.hand !== settings.handMode)) continue;
+      if (articulate) {
+        for (const n of pose.notes) {
+          // Single-hand practice must not sustain any rescued note into a rest.
+          const release = settings.handMode === 'both'
+            ? n.release : Math.min(n.release, n.startBeat + n.durationBeats);
+          if (beat < release) this.contacts.push(n);
+        }
       } else {
-        fSmall = 2;
-        fLarge = 3;
+        const active = rig.sign === 1 ? this.resolvedRightNotes : this.resolvedLeftNotes;
+        for (const n of active) this.contacts.push(pose.notes.find(m => m.id === n.id) ?? n);
       }
-      const eff0: FingerNumber = isRight ? fSmall : fLarge;
-      const eff1: FingerNumber = isRight ? fLarge : fSmall;
-      solved.push(n0, n1);
-      solvedFingers.push(eff0, eff1);
-      rig.activeByFinger[eff0] = n0;
-      rig.activeByFinger[eff1] = n1;
-      rig.effectiveFinger[eff0] = eff0;
-      rig.effectiveFinger[eff1] = eff1;
-      return;
     }
-
-    // 3..5 notes: anchor thumb & pinky on wide spans, distribute inner fingers proportionally by key X
-    const xs = this.solverXs;
-    xs.length = count;
-    for (let i = 0; i < count; i++) {
-      xs[i] = getCachedKeySpec(kept[i].midi).x;
-    }
-
-    const startF = 1;
-    const endF =
-      span >= 7 || count === 5
-        ? 5
-        : span >= 5
-          ? 5
-          : 4;
-
-    const xThumb = isRight ? xs[0] : xs[count - 1];
-    const xPinky = isRight ? xs[count - 1] : xs[0];
-    const xSpan = xPinky - xThumb;
-
-    // Assign in hand order (k = 0 -> thumb side, k = count-1 -> pinky side)
-    let prevF = 0;
-    for (let k = 0; k < count; k++) {
-      const idx = isRight ? k : count - 1 - k;
-      let effF: number;
-      if (k === 0) {
-        effF = startF;
-      } else if (k === count - 1) {
-        effF = endF;
-      } else {
-        const lo = prevF + 1;
-        const hi = endF - (count - 1 - k);
-        const t =
-          Math.abs(xSpan) > 1e-4 ? (xs[idx] - xThumb) / xSpan : k / (count - 1);
-        const rawF = Math.round(startF + t * (endF - startF));
-        effF = rawF < lo ? lo : rawF > hi ? hi : rawF;
-      }
-      prevF = effF;
-      const n = kept[idx];
-      const fNum = effF as FingerNumber;
-      solved.push(n);
-      solvedFingers.push(fNum);
-      rig.activeByFinger[fNum] = n;
-      rig.effectiveFinger[fNum] = fNum;
-    }
+    return { ...snapshot, activeNotes: this.contacts, displaySong: this.displaySong ?? song };
   }
 
   private updateFingerBadge(
@@ -1284,7 +1407,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       }
       return false;
     }
-    const holdDuration = isPlaying ? 0.16 : 0;
+    const holdDuration = isPlaying ? (badgeMode === 'finger' ? 0.16 : 0.11) : 0;
     if (!isPlaying) {
       rig.badgeHoldTimers[idx] = 0;
     }
@@ -1318,7 +1441,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         badge.scale.set(badgeH * entry.aspect, badgeH, 1);
         badge.position.set(posX, posY, posZ);
         badge.visible = true;
-        badgeMat.opacity = 0.98;
+        if (isPlaying) {
+          badgeMat.opacity += (0.98 - badgeMat.opacity) * (1 - Math.exp(-dt / 0.025));
+        } else {
+          badgeMat.opacity = 0.98;
+        }
         rig.badgeHoldTimers[idx] = holdDuration;
         rig.overlaysCleared = false;
         return false;
@@ -1328,7 +1455,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     if (badgeMode !== 'none' && holdDuration > 0 && rig.badgeHoldTimers[idx] > 0) {
       rig.badgeHoldTimers[idx] = Math.max(0, rig.badgeHoldTimers[idx] - dt);
       const t = rig.badgeHoldTimers[idx] / holdDuration;
-      badgeMat.opacity = 0.98 * t;
+      badgeMat.opacity = Math.min(badgeMat.opacity, 0.98 * THREE.MathUtils.smoothstep(t, 0, 1));
+      if (badgeMode === 'finger' && rig.loaded && rig.palmGroup.visible) {
+        badge.position.set(posX, posY, posZ);
+      }
       badge.visible = t > 0.03;
       rig.overlaysCleared = false;
       return true; // still animating fade-out
@@ -1408,14 +1538,18 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       return false;
     }
 
+    // A seek is a discontinuity: a previous badge or glow must not travel
+    // across the keyboard from an unrelated phrase.
+    if (snapshot.currentBeat < rig.lastBeat || snapshot.currentBeat - rig.lastBeat > 0.5) {
+      this.clearRigOverlays(rig);
+      rig.collisionX = 0;
+      for (const chain of rig.chains) chain.currentGlow = 0;
+    }
     const activeNotes = rig.activeNotes;
-    const upcomingNotes = rig.upcomingNotes;
     activeNotes.length = 0;
-    upcomingNotes.length = 0;
 
     for (let i = 1; i <= 5; i++) {
       rig.activeByFinger[i] = null;
-      rig.effectiveFinger[i] = i;
       rig.upcomingByFinger[i] = null;
     }
 
@@ -1427,23 +1561,16 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       for (let i = 0; i < src.length; i++) {
         activeNotes.push(src[i]);
       }
-      // Run ergonomic finger assignment on pre-resolved notes (matches keyboard & waterfall 1:1)
-      this.solveErgonomicActiveNotes(rig);
-      for (let i = 0; i < rig.solvedActiveNotes.length; i++) {
-        const n = rig.solvedActiveNotes[i];
-        const effF = rig.solvedFingers[i];
-        activeSig = ((activeSig * 31) + n.midi * 7 + effF * 3 + (n.isCrossover ? 1 : 0)) | 0;
+      for (const n of activeNotes) {
+        rig.activeByFinger[n.finger] = n;
+        activeSig = ((activeSig * 31) + n.midi * 7 + n.finger * 3 + (n.isCrossover ? 1 : 0)) | 0;
       }
       if (settings.showHands) {
-        const maxUpcomingBeat = snapshot.currentBeat + 3.2;
-        for (let i = 0; i < snapshot.upcomingNotes.length; i++) {
-          const n = snapshot.upcomingNotes[i];
-          if (n.hand === rig.hand && n.startBeat <= maxUpcomingBeat) {
-            upcomingNotes.push(n);
+        const next = rig.poses[rig.poseIndex + 1];
+        if (next) {
+          for (const n of next.notes) {
             upcomingSig = ((upcomingSig * 31) + n.midi * 7 + n.finger * 3) | 0;
-            if (!rig.upcomingByFinger[n.finger]) {
-              rig.upcomingByFinger[n.finger] = n;
-            }
+            rig.upcomingByFinger[n.finger] = n;
           }
         }
       }
@@ -1525,7 +1652,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
             rig.badges[idx],
             rig.badgeMats[idx],
             activeNote,
-            rig.effectiveFinger[f] as FingerNumber,
+            f,
             badgeMode,
             snapshot.isPlaying,
             dt,
@@ -1560,135 +1687,39 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     rig.lastUpcomingSig = upcomingSig;
     rig.lastSettingsSig = settingsSig;
 
-    const solvedNotes = rig.solvedActiveNotes;
-    const solvedFingers = rig.solvedFingers;
-    const hasActive = solvedNotes.length > 0;
+    const pose = rig.poses[rig.poseIndex] ?? rig.poses[0];
+    const next = rig.poses[rig.poseIndex + 1] ?? pose;
+    const hasActive = activeNotes.length > 0;
     rig.hasActive = hasActive;
-    let nextBeatDist = Infinity;
-    if (upcomingNotes.length > 0) {
-      nextBeatDist = Math.max(0, upcomingNotes[0].startBeat - snapshot.currentBeat);
-    }
-
-    // Rest state: smooth lift & slightly softer opacity when waiting > 1.5 beats
-    const targetRest = isMutedByPractice
-      ? 1.0
-      : hasActive
-        ? 0.0
-        : nextBeatDist > 1.5
-          ? Math.min(1.0, (nextBeatDist - 1.2) / 1.4)
-          : nextBeatDist * 0.28;
-    rig.targetRest = targetRest;
-
-    // Active-first palm centering strictly from reachable solved (note, effFinger) pairs
-    let weightedPalmX = 0;
-    let weightSum = 0;
+    const nextBeatDist = rig.poses[rig.poseIndex + 1] ? next.beat - snapshot.currentBeat : Infinity;
+    rig.targetRest = isMutedByPractice ? 1 : hasActive ? 0 : THREE.MathUtils.smoothstep(nextBeatDist, 0.55, 2.6);
+    rig.hasCrossover = activeNotes.some(n => n.isCrossover);
     let maxVel = 0;
-    let needsBlackReach = false;
-    let thumbNeedsBlack = false;
-    let crossoverDetected = false;
     let activeXSum = 0;
-    let activeSpanX = 0;
-
-    if (hasActive) {
-      let minActiveX = Infinity;
-      let maxActiveX = -Infinity;
-      for (let i = 0; i < solvedNotes.length; i++) {
-        const n = solvedNotes[i];
-        const effF = solvedFingers[i];
-        const spec = getCachedKeySpec(n.midi);
-        const offsetX = FINGER_SPREAD_X[effF] * rig.sign;
-        weightedPalmX += spec.x - offsetX * 0.9;
-        activeXSum += spec.x;
-        weightSum += 1;
-        if (spec.x < minActiveX) minActiveX = spec.x;
-        if (spec.x > maxActiveX) maxActiveX = spec.x;
-        const v = settings.showDynamics ? normalizeVelocity(n.velocity) : 0.72;
-        if (v > maxVel) maxVel = v;
-        if (spec.isBlack) {
-          needsBlackReach = true;
-          if (effF === 1) thumbNeedsBlack = true;
-        }
-        if (n.isCrossover) crossoverDetected = true;
-      }
-      activeSpanX = maxActiveX - minActiveX;
-      rig.activeMeanX = activeXSum / solvedNotes.length;
-
-      // Balance wide chords with slight pinky-side bias matching asymmetric GLB palm geometry
-      if (activeSpanX > WHITE_KEY_PITCH * 4.0 && weightSum > 1) {
-        const midpointX = (minActiveX + maxActiveX) / 2 + 0.52 * WHITE_KEY_PITCH * rig.sign;
-        weightedPalmX = weightedPalmX * 0.35 + midpointX * weightSum * 0.65;
-      }
-    } else {
-      rig.activeMeanX = rig.targetPalmX;
+    for (const n of activeNotes) {
+      activeXSum += getCachedKeySpec(n.midi).x;
+      maxVel = Math.max(maxVel, settings.showDynamics ? normalizeVelocity(n.velocity) : 0.72);
     }
+    rig.activeMeanX = hasActive ? activeXSum / activeNotes.length : rig.palmCenter.x;
+    rig.targetWeight = maxVel;
 
-    // Smooth lookahead anticipation only when hand is not holding active notes
-    if (upcomingNotes.length > 0) {
-      const firstBeat = upcomingNotes[0].startBeat;
-      const lookWeightBase = hasActive ? 0.0 : 1.0;
-      for (let i = 0; i < upcomingNotes.length; i++) {
-        const n = upcomingNotes[i];
-        const dtBeat = n.startBeat - snapshot.currentBeat;
-        if (dtBeat > 2.2 && i > 0) break;
-        const spec = getCachedKeySpec(n.midi);
-        const offsetX = FINGER_SPREAD_X[n.finger] * rig.sign;
-        if (lookWeightBase > 0) {
-          const proximity = Math.max(
-            0.15,
-            1 - Math.max(0, dtBeat - (firstBeat - snapshot.currentBeat)) / 2.2,
-          );
-          const w = lookWeightBase * proximity * (n.startBeat === firstBeat ? 1.0 : 0.45);
-          weightedPalmX += (spec.x - offsetX * 0.9) * w;
-          weightSum += w;
-        }
-        if (!hasActive && dtBeat < 0.7 && spec.isBlack) {
-          needsBlackReach = true;
-          if (n.finger === 1) thumbNeedsBlack = true;
-        }
-        if (dtBeat < 0.75 && n.isCrossover) crossoverDetected = true;
-      }
+    const t = rig.motion;
+    if (pose && next) {
+      rig.targetPalmX = THREE.MathUtils.lerp(pose.x, next.x, t);
+      rig.targetPalmSpreadX = THREE.MathUtils.lerp(pose.spread, next.spread, t);
+      rig.crossoverArc = 4 * t * (1 - t) * Math.min(1, Math.abs(next.x - pose.x) / (5 * WHITE_KEY_PITCH));
     }
-
-    rig.hasCrossover = crossoverDetected;
-
-    if (weightSum > 0) {
-      const rawTargetX = weightedPalmX / weightSum;
-      const jumpDist = Math.abs(rawTargetX - rig.lastPalmTargetX);
-      if (jumpDist > WHITE_KEY_PITCH * 2.4 || crossoverDetected) {
-        rig.crossoverArc = Math.min(1.0, rig.crossoverArc + (crossoverDetected ? 0.9 : 0.75));
-      }
-      rig.lastPalmTargetX = rawTargetX;
-      rig.targetPalmX = rawTargetX;
-    }
-
-    const activeSpanKeys = hasActive ? activeSpanX / WHITE_KEY_PITCH : 0;
-    const wideT = Math.max(0, Math.min(1, (activeSpanKeys - 4.0) / 3.5));
-    rig.activeSpanKeys = activeSpanKeys;
-    rig.targetPalmSpreadX = 1.0 + wideT * 0.42;
-
-    rig.targetWeight = hasActive ? maxVel : 0;
-
-    // Store raw vertical/depth targets; lower natural palm arch for soft finger-pad touch
-    const restLiftY = rig.restFactor * 0.28;
-    const blackLiftY = needsBlackReach ? BLACK_KEY_HEIGHT * 0.5 : 0;
-    const weightDropY = settings.showDynamics ? rig.weightImpulse * 0.08 : 0.035;
-    const crossoverLiftY = rig.crossoverArc * 0.2;
+    rig.plannedX = rig.targetPalmX;
+    const blackShiftZ = pose && next ? THREE.MathUtils.lerp(pose.blackShift, next.blackShift, t) : 0;
+    const wideT = (rig.targetPalmSpreadX - 1) / 0.42;
     const wideArchDropY = wideT * 0.14;
-
+    const blackLiftY = Math.min(1, -blackShiftZ / 0.2) * BLACK_KEY_HEIGHT * 0.5;
+    const restLiftY = rig.restFactor * 0.28;
+    const weightDropY = settings.showDynamics ? rig.weightImpulse * 0.08 : 0.035;
+    const crossoverLiftY = rig.crossoverArc * 0.12;
     rig.targetPalmY =
       WHITE_KEY_TOP_Y + 0.40 - wideArchDropY + blackLiftY + restLiftY + crossoverLiftY - weightDropY;
-
-    const isWideBlackChord = needsBlackReach && activeSpanX >= WHITE_KEY_PITCH * 4.2;
-    const blackShiftZ = isWideBlackChord
-      ? -0.42
-      : thumbNeedsBlack
-        ? -0.42
-        : needsBlackReach
-          ? -0.20
-          : 0;
-    // Keep MCP knuckles naturally behind the strike line while preserving full black-key thumb reach
-    rig.targetPalmZ =
-      KEY_FRONT_Z + 0.94 + blackShiftZ + rig.restFactor * 0.12;
+    rig.targetPalmZ = KEY_FRONT_Z + 0.94 + blackShiftZ + rig.restFactor * 0.12;
 
     return true;
   }
@@ -1742,46 +1773,15 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       return;
     }
 
-    // Both active (or both idle): separate symmetrically around the true anchor midpoint
-    // (using actual active key midpoint if finger offsets inverted raw palms)
-    const mid =
-      left.hasActive && right.hasActive && rawRight < rawLeft
-        ? (left.activeMeanX + right.activeMeanX) * 0.5
-        : (rawLeft + rawRight) * 0.5;
+    // Limit the *offset*, not the distance to the key centroid. At the
+    // separation threshold both corrections must tend continuously to zero.
+    const push = Math.min(deficit * 0.5, MAX_PUSH_REACH_OFFSET_X);
+    left.targetPalmX -= push;
+    right.targetPalmX += push;
 
-    let desiredLeft = mid - MIN_PALM_SEPARATION_X * 0.5;
-    let desiredRight = mid + MIN_PALM_SEPARATION_X * 0.5;
-
-    // Keep pushed palms within comfortable IK reach of their active keys
-    if (left.hasActive && right.hasActive) {
-      const minAllowedLeft = left.activeMeanX - MAX_PUSH_REACH_OFFSET_X;
-      const maxAllowedRight = right.activeMeanX + MAX_PUSH_REACH_OFFSET_X;
-      if (desiredLeft < minAllowedLeft) {
-        const overflow = minAllowedLeft - desiredLeft;
-        desiredLeft = minAllowedLeft;
-        desiredRight = Math.min(maxAllowedRight, desiredRight + overflow);
-      } else if (desiredRight > maxAllowedRight) {
-        const overflow = desiredRight - maxAllowedRight;
-        desiredRight = maxAllowedRight;
-        desiredLeft = Math.max(minAllowedLeft, desiredLeft - overflow);
-      }
-    }
-
-    const pushL = Math.max(0, rawLeft - desiredLeft);
-    const pushR = Math.max(0, desiredRight - rawRight);
-
-    left.targetPalmX = desiredLeft;
-    right.targetPalmX = desiredRight;
-
-    // Gentle outward wrist V-yaw (fingers tilt subtly back toward their center keys while wrists separate)
-    left.targetYaw = -Math.min(
-      MAX_COLLISION_YAW_RAD,
-      (pushL / (WHITE_KEY_PITCH * 2.2)) * 0.24,
-    );
-    right.targetYaw = Math.min(
-      MAX_COLLISION_YAW_RAD,
-      (pushR / (WHITE_KEY_PITCH * 2.2)) * 0.24,
-    );
+    const yaw = Math.min(MAX_COLLISION_YAW_RAD, push / (WHITE_KEY_PITCH * 2.2) * 0.24);
+    left.targetYaw = -yaw;
+    right.targetYaw = yaw;
   }
 
   /**
@@ -1796,16 +1796,16 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     isMutedByPractice: boolean,
     keySignature?: KeySignature,
   ): void {
-    const hasActive = rig.hasActive;
+    // Keep the hand lit during a transfer. The key and fingertip still lift.
+    const upcoming = rig.poses[rig.poseIndex + 1];
+    const hasActive = rig.hasActive || (!!upcoming && upcoming.beat - snapshot.currentBeat < 0.5);
     const targetRest = rig.targetRest;
-    const targetWeight = rig.targetWeight;
+    const targetWeight = !rig.hasActive && hasActive ? rig.weightImpulse : rig.targetWeight;
     const badgeMode = rig.badgeMode;
     const keySigStr = rig.keySigStr;
 
     const restRate = 1 - Math.exp(-dt / (hasActive ? 0.08 : 0.22));
     rig.restFactor += (targetRest - rig.restFactor) * restRate;
-
-    rig.crossoverArc *= Math.exp(-dt / 0.22);
 
     const weightRate = 1 - Math.exp(-dt / (hasActive ? 0.035 : 0.18));
     rig.weightImpulse += (targetWeight - rig.weightImpulse) * weightRate;
@@ -1817,14 +1817,29 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     rig.targetPitch =
       0.02 + rig.restFactor * 0.12 + (settings.showDynamics ? rig.weightImpulse * 0.05 : 0);
 
-    // Smooth palm glide (including outward wrist yaw from collision avoidance & wide-chord spread)
-    const palmDistX = Math.abs(rig.targetPalmX - rig.palmCenter.x);
-    const tauX = hasActive ? (palmDistX > WHITE_KEY_PITCH * 2.0 ? 0.032 : 0.052) : 0.11;
-    rig.palmCenter.x += (rig.targetPalmX - rig.palmCenter.x) * (1 - Math.exp(-dt / tauX));
-    rig.palmCenter.y += (rig.targetPalmY - rig.palmCenter.y) * (1 - Math.exp(-dt / 0.085));
-    rig.palmCenter.z += (rig.targetPalmZ - rig.palmCenter.z) * (1 - Math.exp(-dt / 0.1));
-    rig.currentPalmSpreadX +=
-      (rig.targetPalmSpreadX - rig.currentPalmSpreadX) * (1 - Math.exp(-dt / 0.04));
+    // X and spread already follow a beat-timed ease. Filtering them again
+    // would leave the knuckles behind their keys at the instant of attack.
+    const plannedX = rig.plannedX;
+    rig.collisionX += (rig.targetPalmX - plannedX - rig.collisionX) * (1 - Math.exp(-dt / 0.05));
+    rig.palmCenter.x = plannedX + rig.collisionX;
+    // Reserve depth for black keys until the last actual finger lifts.
+    for (const n of rig.activeNotes) {
+      const spec = getCachedKeySpec(n.midi);
+      const finger = n.finger;
+      const minReach = spec.isBlack && finger === 1 ? -3.0 : REACH_MIN[finger];
+      const unit = rig.targetPalmSpreadX * WHITE_KEY_PITCH;
+      rig.palmCenter.x = rig.sign * THREE.MathUtils.clamp(
+        rig.sign * rig.palmCenter.x,
+        rig.sign * spec.x - REACH_MAX[finger] * unit,
+        rig.sign * spec.x - minReach * unit,
+      );
+      if (spec.isBlack && finger === 1) {
+        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 0.94 - 0.42);
+      }
+    }
+    rig.palmCenter.y += (rig.targetPalmY - rig.palmCenter.y) * (1 - Math.exp(-dt / 0.045));
+    rig.palmCenter.z += (rig.targetPalmZ - rig.palmCenter.z) * (1 - Math.exp(-dt / 0.045));
+    rig.currentPalmSpreadX = rig.targetPalmSpreadX;
     rig.currentRoll += (rig.targetRoll - rig.currentRoll) * (1 - Math.exp(-dt / 0.12));
     rig.currentYaw += (rig.targetYaw - rig.currentYaw) * (1 - Math.exp(-dt / 0.095));
     rig.currentPitch += (rig.targetPitch - rig.currentPitch) * (1 - Math.exp(-dt / 0.12));
@@ -1883,7 +1898,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     let converged =
       !snapshot.isPlaying &&
       rig.loaded &&
-      Math.abs(rig.targetPalmX - rig.palmCenter.x) < 1e-3 &&
+      Math.abs(rig.targetPalmX - plannedX - rig.collisionX) < 1e-3 &&
       Math.abs(rig.targetPalmY - rig.palmCenter.y) < 1e-3 &&
       Math.abs(rig.targetPalmZ - rig.palmCenter.z) < 1e-3 &&
       Math.abs(rig.targetPalmSpreadX - rig.currentPalmSpreadX) < 1e-3 &&
@@ -1892,8 +1907,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       Math.abs(rig.targetPitch - rig.currentPitch) < 1e-3 &&
       Math.abs(targetOpacity - rig.currentOpacity) < 1e-3 &&
       Math.abs(targetRest - rig.restFactor) < 1e-3 &&
-      Math.abs(targetWeight - rig.weightImpulse) < 1e-3 &&
-      rig.crossoverArc < 1e-3;
+      Math.abs(targetWeight - rig.weightImpulse) < 1e-3;
 
     // While GLB is still loading, render floating active note pills above pressed keys
     if (!showHandMesh || !rig.loaded) {
@@ -1918,7 +1932,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
             rig.badges[idx],
             rig.badgeMats[idx],
             activeNote,
-            rig.effectiveFinger[f] as FingerNumber,
+            f,
             badgeMode,
             snapshot.isPlaying,
             dt,
@@ -1937,8 +1951,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     }
 
     // Solve all 5 anatomical finger chains on the flat 25-bone GLB skeleton
-    const tipRateActive = 1 - Math.exp(-dt / 0.026);
-    const tipRateIdle = 1 - Math.exp(-dt / 0.065);
+    const secondsToAttack = upcoming
+      ? Math.max(0, upcoming.beat - snapshot.currentBeat) * 60 / snapshot.effectiveBpm
+      : Infinity;
+    const tipRateIdle = 1 - Math.exp(-dt / 0.048);
     const glowRate = 1 - Math.exp(-dt / 0.06);
 
     for (let i = 0; i < rig.chains.length; i++) {
@@ -1980,53 +1996,56 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         chain.targetTipLocal.x *= invScaleX;
         chain.targetTipLocal.y *= INV_HAND_SCALE;
         chain.targetTipLocal.z *= INV_HAND_SCALE;
+        // Keep the lateral contact fixed when the nominal strike depth would
+        // overextend the finger or fold the pinky back into its knuckle.
+        const delta = this.tmpVecA.subVectors(chain.targetTipLocal, j0Aligned);
+        const [a, b, c] = chain.lengths;
+        const reach = (a + b + c) * 0.985;
+        const depth = Math.sqrt(Math.max(0, reach * reach - delta.x * delta.x - delta.y * delta.y));
+        const front = spec.isBlack ? KEY_BACK_Z + BLACK_KEY_DEPTH : KEY_FRONT_Z;
+        const desiredDepth = Math.max(0.021, Math.min(depth, -delta.z));
+        const shift = Math.min(front - 0.025 - chain.lastKeyZ, (-delta.z - desiredDepth) * HAND_SCALE);
+        if (Math.abs(shift) > 1e-6) {
+          this.tmpVecA.set(0, 0, shift * INV_HAND_SCALE).applyQuaternion(this.tmpInvPalmQuat);
+          this.tmpVecA.x /= spreadX;
+          chain.targetTipLocal.add(this.tmpVecA);
+          chain.lastKeyZ += shift;
+        }
         chain.isActive = true;
         chain.targetVelocity = settings.showDynamics
           ? normalizeVelocity(activeNote.velocity)
           : 0.72;
         chain.targetGlow = 0.55 + chain.targetVelocity * 0.65;
         desiredPhi = chain.isThumb ? 12 : spec.isBlack ? 34 : 44;
-      } else if (
-        upcomingNote &&
-        upcomingNote.startBeat - snapshot.currentBeat < 0.6
-      ) {
-        const beatsAway = Math.max(0, upcomingNote.startBeat - snapshot.currentBeat);
-        keyboard.getKeyStrikePoint(upcomingNote.midi, this.tmpVecB);
-        const spec = getCachedKeySpec(upcomingNote.midi);
-        if (!spec.isBlack) {
-          this.tmpVecB.z = KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
-        }
-        // Compute knuckle world position for reach check (accounting for spreadX)
-        this.tmpVecA
-          .set(j0Aligned.x * scaleX, j0Aligned.y * HAND_SCALE, j0Aligned.z * HAND_SCALE)
-          .applyQuaternion(this.tmpPalmQuat)
-          .add(rig.palmCenter);
-        if (Math.abs(this.tmpVecB.x - this.tmpVecA.x) <= WHITE_KEY_PITCH * 2.9) {
-          chain.lastActiveMidi = null;
-          this.tmpVecB.y += 0.11 + beatsAway * 0.18;
-          chain.targetTipLocal
-            .copy(this.tmpVecB)
-            .sub(rig.palmCenter)
-            .applyQuaternion(this.tmpInvPalmQuat);
-          chain.targetTipLocal.x *= invScaleX;
-          chain.targetTipLocal.y *= INV_HAND_SCALE;
-          chain.targetTipLocal.z *= INV_HAND_SCALE;
-          chain.isActive = false;
-          chain.targetGlow = 0.14 * (1 - beatsAway / 0.6);
-          desiredPhi = chain.isThumb ? 12 : spec.isBlack ? 32 : 42;
-        } else {
-          chain.lastActiveMidi = null;
-          chain.isActive = false;
-          chain.targetGlow = 0;
-        }
       } else {
         chain.lastActiveMidi = null;
         chain.isActive = false;
         chain.targetGlow = 0;
+        if (upcomingNote && upcoming) {
+          // Prepare the *landing shape* relative to the future wrist, even if
+          // the key is still well outside the current hand's reach.
+          const prepare = 1 - THREE.MathUtils.smoothstep(secondsToAttack, 0.04, 0.22);
+          if (prepare > 0) {
+            keyboard.getKeyStrikePoint(upcomingNote.midi, this.tmpVecB);
+            const spec = getCachedKeySpec(upcomingNote.midi);
+            if (!spec.isBlack) this.tmpVecB.z = KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
+            this.tmpVecB.x -= upcoming.x;
+            this.tmpVecB.y += 0.06 + Math.min(0.14, secondsToAttack * 1.2) - rig.palmCenter.y;
+            this.tmpVecB.z -= rig.palmCenter.z;
+            this.tmpVecB.applyQuaternion(this.tmpInvPalmQuat).multiplyScalar(INV_HAND_SCALE);
+            this.tmpVecB.x /= upcoming.spread;
+            chain.targetTipLocal.lerp(this.tmpVecB, prepare);
+            desiredPhi = THREE.MathUtils.lerp(desiredPhi, chain.isThumb ? 12 : spec.isBlack ? 34 : 44, prepare);
+            chain.targetGlow = 0.14 * prepare;
+          }
+        }
       }
 
-      // Smooth fingertip motion in palm-local aligned meters (zero trailing lag on fast horizontal shifts)
-      chain.currentTipLocal.lerp(chain.targetTipLocal, chain.isActive ? tipRateActive : tipRateIdle);
+      // A pressed finger is constrained to the key. Idle fingers approach
+      // their landing shape continuously and finish by the attack beat.
+      const remaining = upcomingNote ? secondsToAttack : Infinity;
+      const rate = Math.max(tipRateIdle, dt / Math.max(dt, remaining + dt * 0.5));
+      chain.currentTipLocal.lerp(chain.targetTipLocal, chain.isActive ? 1 : rate);
       chain.currentGlow += (chain.targetGlow - chain.currentGlow) * glowRate;
 
       if (
@@ -2074,7 +2093,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           chain.badge,
           chain.badgeMat,
           badgeNote,
-          rig.effectiveFinger[f] as FingerNumber,
+          f,
           badgeMode,
           snapshot.isPlaying,
           dt,

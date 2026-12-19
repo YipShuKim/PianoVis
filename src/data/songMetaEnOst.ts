@@ -1196,7 +1196,7 @@ export const SONG_META_EN_OST: SongEnglishMetaMap = {
     year: "2013",
     originalLang: "Japanese",
     catalogOpus: "Joe Hisaishi Solo Piano Arrangement",
-    detailedIntro: "Composed by Joe Hisaishi, A Journey (The Wind Rises) translates gracefully to solo piano in C Major (4/4, 76 BPM, 1,247 notes), preserving the signature melodic warmth and emotional arc of the original work.",
+    detailedIntro: "Composed by Joe Hisaishi, A Journey (The Wind Rises) translates gracefully to solo piano in C Major (4/4, 76 BPM, 1,120 notes), preserving the signature melodic warmth and emotional arc of the original work.",
     practiceTips: ["Shape the pure white-key balance of C Major, letting the upper melody glow above subordinate inner voices.", "Stabilize the pulse around 76 BPM and taper phrase endings gently to bring out natural breathing.", "Refresh the sustain pedal cleanly at chord changes to combine warm resonance with razor-clear articulation."],
   },
   "ost-ponyo-sunflower": {

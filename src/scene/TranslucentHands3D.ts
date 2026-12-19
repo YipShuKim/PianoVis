@@ -16,7 +16,7 @@ import {
   WHITE_KEY_PITCH,
   WHITE_KEY_TOP_Y,
 } from '../utils/musicTheory';
-import { filterPhysicalHandNotes } from '../utils/handReach';
+import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
 import {
   COLOR_LH,
   COLOR_LH_BRIGHT,
@@ -282,7 +282,8 @@ export class TranslucentHands3D {
   private readonly tmpSide = new THREE.Vector3();
 
   // Reusable zero-allocation scratch buffers for ergonomic hand-shape solver
-  private readonly solverKept: NoteEvent[] = [];
+  private readonly resolvedLeftNotes: NoteEvent[] = [];
+  private readonly resolvedRightNotes: NoteEvent[] = [];
   private readonly solverXs: number[] = [];
   private readonly solverUsedFinger = new Uint8Array(6);
 
@@ -1047,12 +1048,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
   /**
    * Zero-allocation ergonomic hand-shape solver:
-   * 1–2. Uses shared `filterPhysicalHandNotes` (<= 13 semitones, dedup, anchor priority)
-   *      so hands and keyboard lit keys stay 1:1 synchronized (0 ghost lit keys).
+   * 1–2. Uses pre-resolved `rig.activeNotes` from shared `resolvePhysicalTwoHandNotes`
+   *      (dynamic cross-hand rescue + whole-chord consistent release, sorted ascending by midi).
    * 3. Ensures strictly monotonic, duplicate-free fingering (RH ascending 1..5, LH descending 5..1).
    */
   private solveErgonomicActiveNotes(rig: HandRig): void {
-    const raw = rig.activeNotes;
+    const kept = rig.activeNotes;
     const solved = rig.solvedActiveNotes;
     const solvedFingers = rig.solvedFingers;
     solved.length = 0;
@@ -1063,10 +1064,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       rig.effectiveFinger[f] = f;
     }
 
-    if (raw.length === 0) return;
-
-    // 1–2. Shared physical span filter (dedup, <= 13 semitones, <= 5 fingers, sorted by midi asc)
-    const kept = filterPhysicalHandNotes(raw, rig.hand, this.solverKept);
     const count = kept.length;
     if (count === 0) return;
 
@@ -1390,13 +1387,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     let upcomingSig = 31;
 
     if (!isMutedByPractice) {
-      for (let i = 0; i < snapshot.activeNotes.length; i++) {
-        const n = snapshot.activeNotes[i];
-        if (n.hand === rig.hand) {
-          activeNotes.push(n);
-        }
+      const src = rig.hand === 'left' ? this.resolvedLeftNotes : this.resolvedRightNotes;
+      for (let i = 0; i < src.length; i++) {
+        activeNotes.push(src[i]);
       }
-      // Run ergonomic hand-shape solver (dedup, <= 13 semitone span filter, monotonic collision-free fingers)
+      // Run ergonomic finger assignment on pre-resolved notes (matches keyboard & waterfall 1:1)
       this.solveErgonomicActiveNotes(rig);
       for (let i = 0; i < rig.solvedActiveNotes.length; i++) {
         const n = rig.solvedActiveNotes[i];
@@ -2072,6 +2067,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     const muteLeft = settings.handMode === 'right';
     const muteRight = settings.handMode === 'left';
+
+    // Resolve two-hand physical reach once per frame (shared contract with keyboard & waterfall)
+    resolvePhysicalTwoHandNotes(
+      snapshot.activeNotes,
+      this.resolvedLeftNotes,
+      this.resolvedRightNotes,
+    );
 
     // Pass 1: gather per-hand note targets & raw desired palm positions
     const runLeft = this.prepareHandRigTarget(

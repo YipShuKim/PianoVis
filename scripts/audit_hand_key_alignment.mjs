@@ -126,6 +126,18 @@ function loadLiveConstants() {
     13,
     'MAX_HAND_SPAN_SEMITONES',
   );
+  const MAX_CROSS_BEAT_SPAN_SEMITONES = matchNum(
+    reachSrc,
+    /MAX_CROSS_BEAT_SPAN_SEMITONES\s*=\s*([0-9]+)/,
+    10,
+    'MAX_CROSS_BEAT_SPAN_SEMITONES',
+  );
+  const OTHER_HAND_RESCUE_MAX_SPAN = matchNum(
+    reachSrc,
+    /OTHER_HAND_RESCUE_MAX_SPAN\s*=\s*([0-9]+)/,
+    12,
+    'OTHER_HAND_RESCUE_MAX_SPAN',
+  );
   const HAND_ANCHOR_WINDOW_BEATS = matchNum(
     reachSrc,
     /HAND_ANCHOR_WINDOW_BEATS\s*=\s*([0-9.]+)/,
@@ -264,6 +276,8 @@ function loadLiveConstants() {
     BLACK_KEY_CENTER_Z,
     WHITE_KEY_TOP_Y,
     MAX_HAND_SPAN_SEMITONES,
+    MAX_CROSS_BEAT_SPAN_SEMITONES,
+    OTHER_HAND_RESCUE_MAX_SPAN,
     HAND_ANCHOR_WINDOW_BEATS,
     MAX_HAND_POLYPHONY,
     HAND_SCALE,
@@ -298,8 +312,9 @@ function loadLiveConstants() {
     PALM_FINGER_OFFSET_WEIGHT,
     sharedHandReachWired:
       fs.existsSync(path.join(ROOT, 'src/utils/handReach.ts')) &&
-      readText('src/scene/PianoKeyboard3D.ts').includes('filterPhysicalHandNotes') &&
-      handsSrc.includes('filterPhysicalHandNotes'),
+      readText('src/scene/PianoKeyboard3D.ts').includes('resolvePhysicalTwoHandNotes') &&
+      handsSrc.includes('resolvePhysicalTwoHandNotes') &&
+      readText('src/scene/WaterfallNotes3D.ts').includes('resolvePhysicalTwoHandNotes'),
   };
 }
 
@@ -517,139 +532,321 @@ function parseHandGLB(relPath, hand) {
 }
 
 // ---------------------------------------------------------------------------
-// Exact port of src/utils/handReach.ts: filterPhysicalHandNotes
+// Exact port of src/utils/handReach.ts: resolvePhysicalTwoHandNotes
 // ---------------------------------------------------------------------------
-const _dedup = [];
+const _leftRaw = [];
+const _rightRaw = [];
 const _anchors = [];
 const _earlier = [];
+const _buckets = [];
+const _bucketOrder = [];
 
-function filterPhysicalHandNotes(activeNotes, hand, out, C) {
+function dedupHand(activeNotes, hand, out) {
   out.length = 0;
-  if (activeNotes.length === 0) return out;
-
-  _dedup.length = 0;
   for (let i = 0; i < activeNotes.length; i++) {
     const n = activeNotes[i];
     if (n.hand !== hand) continue;
     let foundIdx = -1;
-    for (let j = 0; j < _dedup.length; j++) {
-      if (_dedup[j].midi === n.midi) {
+    for (let j = 0; j < out.length; j++) {
+      if (out[j].midi === n.midi) {
         foundIdx = j;
         break;
       }
     }
     if (foundIdx === -1) {
-      _dedup.push(n);
+      out.push(n);
     } else {
-      const prev = _dedup[foundIdx];
+      const prev = out[foundIdx];
       if (
         n.startBeat > prev.startBeat ||
         (n.startBeat === prev.startBeat && n.velocity > prev.velocity)
       ) {
-        _dedup[foundIdx] = n;
+        out[foundIdx] = n;
       }
     }
   }
+}
 
-  const dedupLen = _dedup.length;
-  if (dedupLen === 0) return out;
-
-  let minMidi = Infinity;
-  let maxMidi = -Infinity;
-  let latestStartBeat = -Infinity;
-  for (let i = 0; i < dedupLen; i++) {
-    const n = _dedup[i];
-    if (n.midi < minMidi) minMidi = n.midi;
-    if (n.midi > maxMidi) maxMidi = n.midi;
-    if (n.startBeat > latestStartBeat) latestStartBeat = n.startBeat;
-  }
-
-  if (maxMidi - minMidi <= C.MAX_HAND_SPAN_SEMITONES && dedupLen <= C.MAX_HAND_POLYPHONY) {
-    for (let i = 0; i < dedupLen; i++) out.push(_dedup[i]);
-  } else {
-    _anchors.length = 0;
-    _earlier.length = 0;
-    const anchorCutoff = latestStartBeat - C.HAND_ANCHOR_WINDOW_BEATS;
-    for (let i = 0; i < dedupLen; i++) {
-      const n = _dedup[i];
-      if (n.startBeat >= anchorCutoff) _anchors.push(n);
-      else _earlier.push(n);
-    }
-    if (_anchors.length === 0) _anchors.push(_dedup[0]);
-
-    for (let i = 1; i < _anchors.length; i++) {
-      const cur = _anchors[i];
-      let j = i - 1;
-      while (
-        j >= 0 &&
-        (_anchors[j].velocity < cur.velocity ||
-          (_anchors[j].velocity === cur.velocity && _anchors[j].startBeat < cur.startBeat))
-      ) {
-        _anchors[j + 1] = _anchors[j];
-        j--;
-      }
-      _anchors[j + 1] = cur;
-    }
-
-    let keptMin = Infinity;
-    let keptMax = -Infinity;
-    for (let i = 0; i < _anchors.length && out.length < C.MAX_HAND_POLYPHONY; i++) {
-      const n = _anchors[i];
-      if (out.length === 0) {
-        out.push(n);
-        keptMin = n.midi;
-        keptMax = n.midi;
-      } else {
-        const nextMin = n.midi < keptMin ? n.midi : keptMin;
-        const nextMax = n.midi > keptMax ? n.midi : keptMax;
-        if (nextMax - nextMin <= C.MAX_HAND_SPAN_SEMITONES) {
-          out.push(n);
-          keptMin = nextMin;
-          keptMax = nextMax;
-        }
-      }
-    }
-
-    if (_earlier.length > 0 && out.length < C.MAX_HAND_POLYPHONY) {
-      const keptCenter = (keptMin + keptMax) * 0.5;
-      for (let i = 1; i < _earlier.length; i++) {
-        const cur = _earlier[i];
-        const curScore =
-          Math.abs(cur.midi - keptCenter) + Math.max(0, latestStartBeat - cur.startBeat) * 1.5;
-        let j = i - 1;
-        while (j >= 0) {
-          const pj = _earlier[j];
-          const prevScore =
-            Math.abs(pj.midi - keptCenter) + Math.max(0, latestStartBeat - pj.startBeat) * 1.5;
-          if (prevScore <= curScore) break;
-          _earlier[j + 1] = pj;
-          j--;
-        }
-        _earlier[j + 1] = cur;
-      }
-      for (let i = 0; i < _earlier.length && out.length < C.MAX_HAND_POLYPHONY; i++) {
-        const n = _earlier[i];
-        const nextMin = n.midi < keptMin ? n.midi : keptMin;
-        const nextMax = n.midi > keptMax ? n.midi : keptMax;
-        if (nextMax - nextMin <= C.MAX_HAND_SPAN_SEMITONES) {
-          out.push(n);
-          keptMin = nextMin;
-          keptMax = nextMax;
-        }
-      }
-    }
-  }
-
-  for (let i = 1; i < out.length; i++) {
-    const cur = out[i];
+function sortByMidiAsc(arr) {
+  for (let i = 1; i < arr.length; i++) {
+    const cur = arr[i];
     let j = i - 1;
-    while (j >= 0 && out[j].midi > cur.midi) {
-      out[j + 1] = out[j];
+    while (j >= 0 && arr[j].midi > cur.midi) {
+      arr[j + 1] = arr[j];
       j--;
     }
-    out[j + 1] = cur;
+    arr[j + 1] = cur;
   }
-  return out;
+}
+
+function handNeedsRelief(sorted, C) {
+  const len = sorted.length;
+  if (len <= 1) return false;
+  if (len > C.MAX_HAND_POLYPHONY) return true;
+  if (sorted[len - 1].midi - sorted[0].midi > C.MAX_HAND_SPAN_SEMITONES) return true;
+
+  let latestBeat = -Infinity;
+  for (let i = 0; i < len; i++) {
+    if (sorted[i].startBeat > latestBeat) latestBeat = sorted[i].startBeat;
+  }
+  const cutoff = latestBeat - C.HAND_ANCHOR_WINDOW_BEATS;
+  let anchorMin = Infinity;
+  let anchorMax = -Infinity;
+  let hasEarlier = false;
+  for (let i = 0; i < len; i++) {
+    const n = sorted[i];
+    if (n.startBeat >= cutoff) {
+      if (n.midi < anchorMin) anchorMin = n.midi;
+      if (n.midi > anchorMax) anchorMax = n.midi;
+    } else {
+      hasEarlier = true;
+    }
+  }
+  if (!hasEarlier) return false;
+
+  for (let i = 0; i < len; i++) {
+    const n = sorted[i];
+    if (n.startBeat >= cutoff) continue;
+    const nextMin = n.midi < anchorMin ? n.midi : anchorMin;
+    const nextMax = n.midi > anchorMax ? n.midi : anchorMax;
+    if (nextMax - nextMin > C.MAX_CROSS_BEAT_SPAN_SEMITONES) return true;
+  }
+  return false;
+}
+
+function tryRescueEdgeNotes(src, dst, isSrcRight, C) {
+  if (!handNeedsRelief(src, C)) return;
+  if (dst.length >= C.MAX_HAND_POLYPHONY) return;
+
+  let dstMin = dst.length > 0 ? dst[0].midi : Infinity;
+  let dstMax = dst.length > 0 ? dst[dst.length - 1].midi : -Infinity;
+
+  while (src.length > 1 && dst.length < C.MAX_HAND_POLYPHONY && handNeedsRelief(src, C)) {
+    const candidate = isSrcRight ? src[0] : src[src.length - 1];
+    const remainingEdge = isSrcRight ? src[1].midi : src[src.length - 2].midi;
+
+    const nextDstMin = candidate.midi < dstMin ? candidate.midi : dstMin;
+    const nextDstMax = candidate.midi > dstMax ? candidate.midi : dstMax;
+
+    if (isSrcRight) {
+      if (nextDstMax >= remainingEdge) break;
+    } else {
+      if (nextDstMin <= remainingEdge) break;
+    }
+    if (nextDstMax - nextDstMin > C.OTHER_HAND_RESCUE_MAX_SPAN) break;
+
+    if (isSrcRight) {
+      src.shift();
+      dst.push(candidate);
+    } else {
+      src.pop();
+      dst.unshift(candidate);
+    }
+    dstMin = nextDstMin;
+    dstMax = nextDstMax;
+  }
+  if (dst.length > 1) sortByMidiAsc(dst);
+}
+
+function buildEarlierBuckets(earlier, C) {
+  for (let i = 1; i < earlier.length; i++) {
+    const cur = earlier[i];
+    let j = i - 1;
+    while (j >= 0 && earlier[j].startBeat < cur.startBeat) {
+      earlier[j + 1] = earlier[j];
+      j--;
+    }
+    earlier[j + 1] = cur;
+  }
+  _buckets.length = 0;
+  for (let i = 0; i < earlier.length; i++) {
+    const n = earlier[i];
+    let bucket = null;
+    for (let b = 0; b < _buckets.length; b++) {
+      if (Math.abs(_buckets[b].repBeat - n.startBeat) <= C.HAND_ANCHOR_WINDOW_BEATS) {
+        bucket = _buckets[b];
+        break;
+      }
+    }
+    if (!bucket) {
+      bucket = { repBeat: n.startBeat, notes: [] };
+      _buckets.push(bucket);
+    }
+    bucket.notes.push(n);
+  }
+  return _buckets;
+}
+
+function resolveSingleHandWholeChords(src, out, C) {
+  out.length = 0;
+  const len = src.length;
+  if (len === 0) return { partialChordDrops: 0 };
+
+  if (!handNeedsRelief(src, C)) {
+    for (let i = 0; i < len; i++) out.push(src[i]);
+    return { partialChordDrops: 0 };
+  }
+
+  let latestStartBeat = -Infinity;
+  for (let i = 0; i < len; i++) {
+    if (src[i].startBeat > latestStartBeat) latestStartBeat = src[i].startBeat;
+  }
+  const anchorCutoff = latestStartBeat - C.HAND_ANCHOR_WINDOW_BEATS;
+
+  _anchors.length = 0;
+  _earlier.length = 0;
+  for (let i = 0; i < len; i++) {
+    const n = src[i];
+    if (n.startBeat >= anchorCutoff) _anchors.push(n);
+    else _earlier.push(n);
+  }
+  if (_anchors.length === 0) _anchors.push(src[0]);
+
+  for (let i = 1; i < _anchors.length; i++) {
+    const cur = _anchors[i];
+    let j = i - 1;
+    while (
+      j >= 0 &&
+      (_anchors[j].velocity < cur.velocity ||
+        (_anchors[j].velocity === cur.velocity && _anchors[j].startBeat < cur.startBeat))
+    ) {
+      _anchors[j + 1] = _anchors[j];
+      j--;
+    }
+    _anchors[j + 1] = cur;
+  }
+
+  let keptMin = Infinity;
+  let keptMax = -Infinity;
+  for (let i = 0; i < _anchors.length && out.length < C.MAX_HAND_POLYPHONY; i++) {
+    const n = _anchors[i];
+    if (out.length === 0) {
+      out.push(n);
+      keptMin = n.midi;
+      keptMax = n.midi;
+    } else {
+      const nextMin = n.midi < keptMin ? n.midi : keptMin;
+      const nextMax = n.midi > keptMax ? n.midi : keptMax;
+      if (nextMax - nextMin <= C.MAX_HAND_SPAN_SEMITONES) {
+        out.push(n);
+        keptMin = nextMin;
+        keptMax = nextMax;
+      }
+    }
+  }
+
+  let partialChordDrops = 0;
+  if (_earlier.length > 0) {
+    const buckets = buildEarlierBuckets(_earlier, C);
+    if (out.length < C.MAX_HAND_POLYPHONY) {
+      const keptCenter = (keptMin + keptMax) * 0.5;
+      _bucketOrder.length = 0;
+      for (let b = 0; b < buckets.length; b++) _bucketOrder.push(b);
+      for (let i = 1; i < _bucketOrder.length; i++) {
+        const curIdx = _bucketOrder[i];
+        const curB = buckets[curIdx];
+        let curDist = 0;
+        for (let k = 0; k < curB.notes.length; k++) curDist += Math.abs(curB.notes[k].midi - keptCenter);
+        curDist /= curB.notes.length;
+        let j = i - 1;
+        while (j >= 0) {
+          const prevB = buckets[_bucketOrder[j]];
+          const beatDiff = curB.repBeat - prevB.repBeat;
+          if (beatDiff < -1e-6) break;
+          if (Math.abs(beatDiff) <= 1e-6) {
+            let prevDist = 0;
+            for (let k = 0; k < prevB.notes.length; k++) prevDist += Math.abs(prevB.notes[k].midi - keptCenter);
+            prevDist /= prevB.notes.length;
+            if (prevDist <= curDist) break;
+          }
+          _bucketOrder[j + 1] = _bucketOrder[j];
+          j--;
+        }
+        _bucketOrder[j + 1] = curIdx;
+      }
+
+      for (let i = 0; i < _bucketOrder.length; i++) {
+        const bNotes = buckets[_bucketOrder[i]].notes;
+        if (out.length + bNotes.length > C.MAX_HAND_POLYPHONY) continue;
+        let nextMin = keptMin;
+        let nextMax = keptMax;
+        for (let k = 0; k < bNotes.length; k++) {
+          const m = bNotes[k].midi;
+          if (m < nextMin) nextMin = m;
+          if (m > nextMax) nextMax = m;
+        }
+        if (nextMax - nextMin <= C.MAX_CROSS_BEAT_SPAN_SEMITONES) {
+          for (let k = 0; k < bNotes.length; k++) out.push(bNotes[k]);
+          keptMin = nextMin;
+          keptMax = nextMax;
+        }
+      }
+    }
+
+    // Assert whole-chord consistency: every earlier onset bucket is all-kept or all-dropped
+    const keptSet = new Set(out);
+    for (let b = 0; b < buckets.length; b++) {
+      const bNotes = buckets[b].notes;
+      let keptInBucket = 0;
+      for (let k = 0; k < bNotes.length; k++) {
+        if (keptSet.has(bNotes[k])) keptInBucket++;
+      }
+      if (keptInBucket > 0 && keptInBucket < bNotes.length) {
+        partialChordDrops++;
+      }
+    }
+  }
+
+  sortByMidiAsc(out);
+  return { partialChordDrops };
+}
+
+function countRescuableIdleHandDrops(src, dst, isSrcRight, srcOut, C) {
+  if (!handNeedsRelief(src, C)) return 0;
+  if (src.length <= 1 || dst.length >= C.MAX_HAND_POLYPHONY) return 0;
+  const keptSet = new Set(srcOut);
+  const candidate = isSrcRight ? src[0] : src[src.length - 1];
+  if (keptSet.has(candidate)) return 0;
+  const remainingEdge = isSrcRight ? src[1].midi : src[src.length - 2].midi;
+  const dstMin = dst.length > 0 ? dst[0].midi : Infinity;
+  const dstMax = dst.length > 0 ? dst[dst.length - 1].midi : -Infinity;
+  const nextDstMin = candidate.midi < dstMin ? candidate.midi : dstMin;
+  const nextDstMax = candidate.midi > dstMax ? candidate.midi : dstMax;
+  if (isSrcRight) {
+    if (nextDstMax >= remainingEdge) return 0;
+  } else {
+    if (nextDstMin <= remainingEdge) return 0;
+  }
+  const spanLimit = dst.length === 0 ? C.OTHER_HAND_RESCUE_MAX_SPAN : C.MAX_CROSS_BEAT_SPAN_SEMITONES;
+  if (nextDstMax - nextDstMin > spanLimit) return 0;
+  return 1;
+}
+
+function resolvePhysicalTwoHandNotes(activeNotes, outLeft, outRight, C) {
+  outLeft.length = 0;
+  outRight.length = 0;
+  if (activeNotes.length === 0) {
+    return { partialChordDrops: 0, rescuableIdleHandDrops: 0 };
+  }
+  dedupHand(activeNotes, 'left', _leftRaw);
+  dedupHand(activeNotes, 'right', _rightRaw);
+  sortByMidiAsc(_leftRaw);
+  sortByMidiAsc(_rightRaw);
+
+  tryRescueEdgeNotes(_rightRaw, _leftRaw, true, C);
+  tryRescueEdgeNotes(_leftRaw, _rightRaw, false, C);
+
+  const lStat = resolveSingleHandWholeChords(_leftRaw, outLeft, C);
+  const rStat = resolveSingleHandWholeChords(_rightRaw, outRight, C);
+
+  const rescuable =
+    countRescuableIdleHandDrops(_rightRaw, _leftRaw, true, outRight, C) +
+    countRescuableIdleHandDrops(_leftRaw, _rightRaw, false, outLeft, C);
+
+  return {
+    partialChordDrops: lStat.partialChordDrops + rStat.partialChordDrops,
+    rescuableIdleHandDrops: rescuable,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1080,6 +1277,8 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
   let totalFrames = 0;
   let totalCheckedTips = 0;
   let totalGhostKeys = 0;
+  let totalPartialChordDrops = 0;
+  let totalRescuableIdleHandDrops = 0;
   let totalFingerConflicts = 0;
   let totalFingerInversions = 0;
   let totalOutOfBoundsX = 0;
@@ -1165,13 +1364,16 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
         }
       }
 
-      // Shared physical filter (keyboard lit keys vs hand solved keys)
-      filterPhysicalHandNotes(activeBuf, 'left', leftFiltered, C);
-      filterPhysicalHandNotes(activeBuf, 'right', rightFiltered, C);
+      // Shared two-hand physical resolver (keyboard lit keys === waterfall sparks === hand solved keys)
+      const reachStats = resolvePhysicalTwoHandNotes(activeBuf, leftFiltered, rightFiltered, C);
+      totalPartialChordDrops += reachStats.partialChordDrops;
+      totalRescuableIdleHandDrops += reachStats.rescuableIdleHandDrops;
 
       if (C.sharedHandReachWired) {
-        filterPhysicalHandNotes(activeBuf, 'left', leftLit, C);
-        filterPhysicalHandNotes(activeBuf, 'right', rightLit, C);
+        leftLit.length = 0;
+        rightLit.length = 0;
+        for (let k = 0; k < leftFiltered.length; k++) leftLit.push(leftFiltered[k]);
+        for (let k = 0; k < rightFiltered.length; k++) rightLit.push(rightFiltered[k]);
       } else {
         // Before @scene-keyboard wires PianoKeyboard3D, keyboard lights ALL active notes!
         leftLit.length = 0;
@@ -1363,6 +1565,8 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
     totalCheckedTips,
     sharedHandReachWired: C.sharedHandReachWired,
     totalGhostKeys,
+    totalPartialChordDrops,
+    totalRescuableIdleHandDrops,
     totalFingerConflicts,
     totalFingerInversions,
     totalOutOfBoundsX,
@@ -1380,6 +1584,8 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
     blackZSamples,
     passed:
       totalGhostKeys === 0 &&
+      totalPartialChordDrops === 0 &&
+      totalRescuableIdleHandDrops === 0 &&
       totalFingerConflicts === 0 &&
       totalFingerInversions === 0 &&
       totalOutOfBoundsX === 0 &&
@@ -1396,6 +1602,7 @@ const LIVE_TARGETS = [
   { id: 'pop-215', label: 'pop-215 M9 (匆匆那年)', beat: 32.0, fallbackTotalBeats: 536.0, extraBeats: [33.0, 34.0] },
   { id: 'pop-eason-fushishanxia', label: 'pop-eason-fushishanxia (富士山下)', beat: 96.0, fallbackTotalBeats: 432.0, extraBeats: [100.0, 108.0] },
   { id: 'la-campanella', scoreId: 'mxl-la-campanella', label: 'la-campanella / mxl-la-campanella (钟)', beat: 64.0, fallbackTotalBeats: 447.0, extraBeats: [80.0, 120.0] },
+  { id: 'ost-luv-letter', label: 'ost-luv-letter M8 (Luv Letter 00:20/00:21)', beat: 28.5, fallbackTotalBeats: 320.0, extraBeats: [29.5, 32.5] },
 ];
 
 function readTotalBeats(songId, fallback) {
@@ -1649,6 +1856,8 @@ async function main() {
       console.log(`Strike frames         : ${offline.totalFrames}`);
       console.log(`Active fingertips     : ${offline.totalCheckedTips}`);
       console.log(`Ghost lit keys        : ${offline.totalGhostKeys}`);
+      console.log(`Partial chord drops   : ${offline.totalPartialChordDrops}`);
+      console.log(`Rescuable idle drops  : ${offline.totalRescuableIdleHandDrops}`);
       console.log(`Finger conflicts      : ${offline.totalFingerConflicts}`);
       console.log(`Finger inversions     : ${offline.totalFingerInversions}`);
       console.log(`Out-of-bounds X (>0.4): ${offline.totalOutOfBoundsX}`);

@@ -949,7 +949,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "2013",
     eraOrStyle: "吉卜力动画配乐 · 温柔圆舞曲",
-    detailedIntro: "《旅路（起风了）》（A Journey (The Wind Rises)）是久石让 Joe Hisaishi广受欢迎的经典作品，本钢琴独奏版采用 C 大调、4/4 拍（76 BPM，共 1247 个音符），忠实保留原曲动人旋律线条与和声推进层次。\n\n来源：`hsdllcw/everyonepiano-music-database`（经 `emizuki/eop2midi` 公开规范转换）。",
+    detailedIntro: "《旅路（起风了）》（A Journey (The Wind Rises)）是久石让 Joe Hisaishi广受欢迎的经典作品，本钢琴独奏版采用 C 大调、4/4 拍（76 BPM，共 1120 个音符），忠实保留原曲动人旋律线条与和声推进层次。\n\n来源：`hsdllcw/everyonepiano-music-database`（经 `emizuki/eop2midi` 公开规范转换）。",
     practiceTips: [
       "把握 C 大调 的键位手型（纯白键自然重心），保证主旋律圆润歌唱。",
       "保持左手伴奏轻柔均匀托底，以 76 BPM 为基准做好乐句呼吸与强弱起伏。",

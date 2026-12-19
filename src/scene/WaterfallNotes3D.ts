@@ -16,6 +16,7 @@ import {
   isBlackKey,
   type KeyGeometrySpec,
 } from '../utils/musicTheory';
+import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
 import {
   COLOR_LH,
   COLOR_LH_BRIGHT,
@@ -403,6 +404,11 @@ export class WaterfallNotes3D {
   private sparkCount = 0;
   private readonly sparkMetaMidi = new Int16Array(SPARK_POOL_SIZE);
   private readonly sparkMetaVel = new Float32Array(SPARK_POOL_SIZE);
+
+  // Shared two-hand physical reach buffers so strike glow matches pressed keys & fingers 1:1
+  private readonly resolvedLeftNotes: NoteEvent[] = [];
+  private readonly resolvedRightNotes: NoteEvent[] = [];
+  private readonly physicalActiveMask = new Uint8Array(128);
 
   // Pre-allocated scratch buffer for back-to-front note ordering
   private readonly visibleNoteIndices = new Int32Array(NOTE_POOL_SIZE);
@@ -1174,6 +1180,24 @@ export class WaterfallNotes3D {
     const sparkPosArr = this.sparkPosAlphaAttr.array as Float32Array;
     const sparkSizeArr = this.sparkSizeHandAttr.array as Float32Array;
 
+    // Resolve physically pressed notes once per frame (zero glowing sparks without a real finger)
+    this.physicalActiveMask.fill(0);
+    if (snapshot.activeNotes.length > 0) {
+      resolvePhysicalTwoHandNotes(
+        snapshot.activeNotes,
+        this.resolvedLeftNotes,
+        this.resolvedRightNotes,
+      );
+      for (let i = 0; i < this.resolvedLeftNotes.length; i++) {
+        const m = this.resolvedLeftNotes[i].midi;
+        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 1;
+      }
+      for (let i = 0; i < this.resolvedRightNotes.length; i++) {
+        const m = this.resolvedRightNotes[i].midi;
+        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 2;
+      }
+    }
+
     let visibleCount = 0;
     let badgeCount = 0;
     let sparkCount = 0;
@@ -1187,7 +1211,12 @@ export class WaterfallNotes3D {
 
       this.visibleNoteIndices[visibleCount++] = i;
 
-      const isActive = note.startBeat <= currentBeat && noteEnd > currentBeat;
+      const isActive =
+        note.startBeat <= currentBeat &&
+        noteEnd > currentBeat &&
+        note.midi >= 0 &&
+        note.midi < 128 &&
+        this.physicalActiveMask[note.midi] !== 0;
       const needBadge = badgeMode !== 'none' && badgeCount < BADGE_POOL_SIZE;
       const needSpark = isActive && sparkCount < SPARK_POOL_SIZE;
       if (!needBadge && !needSpark) continue;
@@ -1273,7 +1302,12 @@ export class WaterfallNotes3D {
       const spec = this.getCachedKeySpec(note.midi);
       const isRight = note.hand === 'right' ? 1 : 0;
       const noteEnd = note.startBeat + note.durationBeats;
-      const isActive = note.startBeat <= currentBeat && noteEnd > currentBeat;
+      const isActive =
+        note.startBeat <= currentBeat &&
+        noteEnd > currentBeat &&
+        note.midi >= 0 &&
+        note.midi < 128 &&
+        this.physicalActiveMask[note.midi] !== 0;
       const v = showDynamics ? normalizeVelocity(note.velocity) : 0.72;
 
       const visibleStartBeat = Math.max(currentBeat, note.startBeat);

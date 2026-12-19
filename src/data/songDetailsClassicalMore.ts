@@ -1874,4 +1874,236 @@ export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "结合和声变化干净踩换踏板，避免低音混浊。",
     ],
   },
+
+  // Mutopia Project · piano reductions · https://creativecommons.org/licenses/by-sa/3.0/
+  // https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=301
+  "cls-vivaldi-spring": {
+    names: {
+      popular: ["春（维瓦尔第《四季》）"],
+      officialZh: "维瓦尔第《四季》：春（第一乐章）",
+      officialEn: "Spring: I. Allegro (The Four Seasons, RV 269)",
+      original: "La primavera – I. Allegro",
+      originalLang: "意大利语",
+      catalogOpus: "Op. 8, No. 1, RV 269, I",
+    },
+    year: "1725",
+    eraOrStyle: "巴洛克时期 · 协奏曲钢琴缩编",
+    detailedIntro: "《春》的第一乐章用一段反复出现的合奏主题串起几幅春景。同一句旋律先响亮地奏出，随即轻声回应。中间的鸟鸣由几个高声部轮流接唱，溪流渐渐让位给雷声。钢琴版把雷声中密集的同音反复分给双手，在两个八度音区之间交替。\n\n本钢琴独奏版据独奏小提琴与弦乐总谱缩编，按原许可共享。Mutopia Project · Anonymous © 2010 · CC BY-SA 3.0。",
+    practiceTips: [
+      "先数出第一小节的重拍，再从它之前的半拍弹入，避免把第一个音弹重。",
+      "把开头两次主题连起来练，第二次弹轻，保持相同的脉搏。",
+      "先单练雷声段交替的八度音，右手提前移向随后上行的快速音阶。",
+    ],
+  },
+  // https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=336
+  "cls-vivaldi-summer": {
+    names: {
+      popular: ["夏（维瓦尔第《四季》）"],
+      officialZh: "维瓦尔第《四季》：夏（第三乐章 急板）",
+      officialEn: "Summer: III. Presto (The Four Seasons, RV 315)",
+      original: "L’estate – III. Presto",
+      originalLang: "意大利语",
+      catalogOpus: "Op. 8, No. 2, RV 315, III",
+    },
+    year: "1725",
+    eraOrStyle: "巴洛克时期 · 协奏曲钢琴缩编",
+    detailedIntro: "《夏》终乐章写的是风暴来临时的雷雨和冰雹。开头的齐奏突然停住，短暂的寂静之后，雨势再次加剧。钢琴版让左手接住独奏中反复出现的低音，右手便能留在高音区弹奏下行的急句。\n\n本钢琴独奏版据独奏小提琴与弦乐总谱缩编，按原许可共享。Mutopia Project · Anonymous © 2010 · CC BY-SA 3.0。",
+    practiceTips: [
+      "把同音连奏分成每拍四音的小组，缓慢轮换手指，保持手腕松弛。",
+      "只弹每组第一个音，听清高声部逐级下行的方向，再补回其余音。",
+      "在开头整小节的休止中继续数三拍，双手按原速同时进入下一句。",
+    ],
+  },
+  // https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=350
+  "cls-vivaldi-autumn": {
+    names: {
+      popular: ["秋（维瓦尔第《四季》）"],
+      officialZh: "维瓦尔第《四季》：秋（第一乐章）",
+      officialEn: "Autumn: I. Allegro (The Four Seasons, RV 293)",
+      original: "L’autunno – I. Allegro",
+      originalLang: "意大利语",
+      catalogOpus: "Op. 8, No. 3, RV 293, I",
+    },
+    year: "1725",
+    eraOrStyle: "巴洛克时期 · 协奏曲钢琴缩编",
+    detailedIntro: "《秋》的开场描绘村民庆祝丰收。舞曲的短句有时在低八度轻声重现，随后独奏以大跳和急速下行音型模仿醉步。临近结尾，旋律在轻声反复的和声上停驻，最后又回到开场的舞步。\n\n本钢琴独奏版据独奏小提琴与弦乐总谱缩编，按原许可共享。Mutopia Project · Anonymous © 2010 · CC BY-SA 3.0。",
+    practiceTips: [
+      "先把开头和弦连同休止一起练，右手各音同时离键。",
+      "将快速分解和弦还原为和弦，找到每次换位的落点后再拆开。",
+      "安静段落单独弹出长音的旋律，再以更小的音量加入反复和弦。",
+    ],
+  },
+  // https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=351
+  "cls-vivaldi-winter": {
+    names: {
+      popular: ["冬（维瓦尔第《四季》）"],
+      officialZh: "维瓦尔第《四季》：冬（第二乐章 广板）",
+      officialEn: "Winter: II. Largo (The Four Seasons, RV 297)",
+      original: "L’inverno – II. Largo",
+      originalLang: "意大利语",
+      catalogOpus: "Op. 8, No. 4, RV 297, II",
+    },
+    year: "1725",
+    eraOrStyle: "巴洛克时期 · 协奏曲钢琴缩编",
+    detailedIntro: "《冬》第二乐章把户外的雨声和炉边的暖意放在一起。钢琴版由右手独奏，左手在大提琴低音之间穿插两把小提琴的拨弦和声。旋律停顿时，左手细小的雨点仍在继续。\n\n本钢琴独奏版据独奏小提琴与弦乐总谱缩编，按原许可共享。Mutopia Project · Anonymous © 2010 · CC BY-SA 3.0。",
+    practiceTips: [
+      "先分手练左手，让低音与随后的双音保持均匀的十六分音符间距。",
+      "右手先唱再弹，每一长句只选一个音作为力度高点。",
+      "结尾按住旋律长音，左手保持轻巧，一直数到最后的和弦。",
+    ],
+  },
+
+  // Bernd Krueger · http://www.piano-midi.de · https://creativecommons.org/licenses/by-sa/3.0/de/
+  // http://piano-midi.de/midis/tchaikovsky/ty_januar.mid
+  "cls-ty-january": {
+    names: {
+      popular: ["炉边"],
+      officialZh: "一月：炉边",
+      officialEn: "January: By the Hearth (The Seasons, Op. 37a)",
+      original: "Январь. У камелька",
+      originalLang: "俄语",
+      catalogOpus: "Op. 37a, No. 1",
+    },
+    year: "1876",
+    eraOrStyle: "浪漫主义时期 · 钢琴套曲",
+    detailedIntro: "《炉边》以 A 大调开始。最初的几个音由右手轻声唱出，左手随后进入，和声藏在旋律下方。中段转向 G 大调，开头的主题归来后，尾声让双手在高音区会合。原谱标记为 Moderato semplice, ma espressivo（朴素而富有表情的中板）。\n\n钢琴演奏数据 © 2000 Bernd Krueger（www.piano-midi.de）。本版整理双手分工与指法，沿用 CC BY-SA 3.0 DE 许可。",
+    practiceTips: [
+      "先弹右手每个和弦的最高音，把它们连成一句，再轻轻补上内声部。",
+      "左手遇到宽和弦时从最低音滚向上方，低音响起后及时放松手掌。",
+      "尾声琶音从换手处向两端加音，听清交接前后的力度是否一致。",
+    ],
+  },
+  // http://piano-midi.de/midis/tchaikovsky/ty_februar.mid
+  "cls-ty-february": {
+    names: {
+      popular: ["狂欢节"],
+      officialZh: "二月：狂欢节",
+      officialEn: "February: Carnival (The Seasons, Op. 37a)",
+      original: "Февраль. Масленица",
+      originalLang: "俄语",
+      catalogOpus: "Op. 37a, No. 2",
+    },
+    year: "1876",
+    eraOrStyle: "浪漫主义时期 · 钢琴套曲",
+    detailedIntro: "二月的节日是俄罗斯的谢肉节。开头两手在相隔较远的音区同时奏出 D 大调和弦，随后的短音穿插在重拍之间。每次主题重现，都要让听众从热闹的织体里听出这两拍的舞步。原谱标记为 Allegro giusto（节拍严整的快板）。\n\n钢琴演奏数据 © 2004 Bernd Krueger（www.piano-midi.de）。本版整理双手分工与指法，沿用 CC BY-SA 3.0 DE 许可。",
+    practiceTips: [
+      "先按两拍一小节拍手，唱出主题里长短不同的音。",
+      "分手找准和弦外侧两音，再加入中间音，合手时检查起音是否整齐。",
+      "利用跳音后的空隙移动手腕，提前在下一组和弦上方停稳。",
+    ],
+  },
+  // http://piano-midi.de/midis/tchaikovsky/ty_maerz.mid
+  "cls-ty-march": {
+    names: {
+      popular: ["云雀之歌"],
+      officialZh: "三月：云雀之歌",
+      officialEn: "March: Song of the Lark (The Seasons, Op. 37a)",
+      original: "Март. Песнь жаворонка",
+      originalLang: "俄语",
+      catalogOpus: "Op. 37a, No. 3",
+    },
+    year: "1876",
+    eraOrStyle: "浪漫主义时期 · 钢琴套曲",
+    detailedIntro: "《云雀之歌》开头先听到左手交错延续的和声，右手等了两小节才加入。短促的同音和回转音型穿插在绵长的旋律中。两手的音区一度靠近，轻巧的鸟鸣仍要清晰可辨。原谱标记为 Andantino espressivo（富有表情的小行板）。\n\n钢琴演奏数据 © 2004 Bernd Krueger（www.piano-midi.de）。本版整理双手分工与指法，沿用 CC BY-SA 3.0 DE 许可。",
+    practiceTips: [
+      "单练前两小节的左手，听一个音延续时另一个音怎样进入。",
+      "先去掉装饰音唱出旋律，再把快速回转放回原来的一拍内。",
+      "在双手靠近时把伴奏弹得更轻，检查短音能否自然地从和声中浮现。",
+    ],
+  },
+  // http://piano-midi.de/midis/tchaikovsky/ty_mai.mid
+  "cls-ty-may": {
+    names: {
+      popular: ["白夜"],
+      officialZh: "五月：白夜",
+      officialEn: "May: White Nights (The Seasons, Op. 37a)",
+      original: "Май. Белые ночи",
+      originalLang: "俄语",
+      catalogOpus: "Op. 37a, No. 5",
+    },
+    year: "1876",
+    eraOrStyle: "浪漫主义时期 · 钢琴套曲",
+    detailedIntro: "《白夜》开头的和弦自下而上依次响起，旋律音落在正拍。外段以九八拍展开，中段转入二四拍，回归前有一小节三四拍。此版以开头拍号显示，首个琶音提前四分之一拍进入。\n\n钢琴演奏数据 © 2004 Bernd Krueger（www.piano-midi.de）。本版整理双手分工与指法，沿用 CC BY-SA 3.0 DE 许可。",
+    practiceTips: [
+      "把每三个八分音符归成一组，感受每小节的三个大拍。",
+      "先按节拍弹最上面的旋律音，再从低音向上铺开和弦，让顶音准时到达。",
+      "单练中段转回开头的几小节，数清过渡的三拍再接回琶音。",
+    ],
+  },
+  // http://piano-midi.de/midis/tchaikovsky/ty_juli.mid
+  "cls-ty-july": {
+    names: {
+      popular: ["刈麦人之歌"],
+      officialZh: "七月：刈麦人之歌",
+      officialEn: "July: Song of the Reaper (The Seasons, Op. 37a)",
+      original: "Июль. Песнь косаря",
+      originalLang: "俄语",
+      catalogOpus: "Op. 37a, No. 7",
+    },
+    year: "1876",
+    eraOrStyle: "浪漫主义时期 · 钢琴套曲",
+    detailedIntro: "《刈麦人之歌》开头把旋律放在八度音程的上端，左手的低音持续三拍。较活跃的段落里，短和弦穿插在歌声之间。旋律每次重新展开时，长音都要有足够的空间。原谱标记为 Allegro moderato con moto（富有动感的中庸快板）。\n\n钢琴演奏数据 © 2004 Bernd Krueger（www.piano-midi.de）。本版整理双手分工与指法，沿用 CC BY-SA 3.0 DE 许可。",
+    practiceTips: [
+      "数准开头附点四分音符的长度，等到第四个八分音符再接短音。",
+      "只弹低音与最高声部，听清它们的节奏关系后再加入中间音。",
+      "练习宽和弦时让前臂随音型横移，滚奏到最高音后立即放松。",
+    ],
+  },
+  // http://piano-midi.de/midis/tchaikovsky/ty_august.mid
+  "cls-ty-august": {
+    names: {
+      popular: ["收获"],
+      officialZh: "八月：收获",
+      officialEn: "August: Harvest (The Seasons, Op. 37a)",
+      original: "Август. Жатва",
+      originalLang: "俄语",
+      catalogOpus: "Op. 37a, No. 8",
+    },
+    year: "1876",
+    eraOrStyle: "浪漫主义时期 · 钢琴套曲",
+    detailedIntro: "《收获》在手稿中标作谐谑曲。开头的两枚八分音符引向第一个完整小节，右手双音和左手低音在不同的位置落下。中段旋律舒展开来，重回快段时又能听到开头的短小动机。原谱标记为 Allegro vivace（活泼的快板）。\n\n钢琴演奏数据 © 2004 Bernd Krueger（www.piano-midi.de）。本版整理双手分工与指法，沿用 CC BY-SA 3.0 DE 许可。",
+    practiceTips: [
+      "先从弱起两音练到下一小节第一拍，重心放在落点。",
+      "六八拍每小节数两大拍，双音离键后让手腕自然回弹。",
+      "把中段末尾和快段开头接起来慢练，确认两手都知道主题从哪里进入。",
+    ],
+  },
+  // http://piano-midi.de/midis/tchaikovsky/ty_september.mid
+  "cls-ty-september": {
+    names: {
+      popular: ["狩猎"],
+      officialZh: "九月：狩猎",
+      officialEn: "September: The Hunt (The Seasons, Op. 37a)",
+      original: "Сентябрь. Охота",
+      originalLang: "俄语",
+      catalogOpus: "Op. 37a, No. 9",
+    },
+    year: "1876",
+    eraOrStyle: "浪漫主义时期 · 钢琴套曲",
+    detailedIntro: "《狩猎》开头只用右手八度奏出号角动机。两小节后左手加入，原先开阔的呼唤渐渐变成紧凑的和弦问答。尾段再次听到号角时，低音与上方八度的节奏各自独立。原谱标记为 Allegro non troppo（不过分急促的快板）。\n\n钢琴演奏数据 © 2004 Bernd Krueger（www.piano-midi.de）。本版整理双手分工与指法，沿用 CC BY-SA 3.0 DE 许可。",
+    practiceTips: [
+      "用单音练熟开头长短音的比例，再加上八度，两端同时落键。",
+      "交替数一拍四等分和三等分，换节奏时保持拍长相同。",
+      "左手先只弹每组的最低音，再逐层加上和弦，始终听清右手号角。",
+    ],
+  },
+  // http://piano-midi.de/midis/tchaikovsky/ty_dezember.mid
+  "cls-ty-december": {
+    names: {
+      popular: ["圣诞节"],
+      officialZh: "十二月：圣诞节",
+      officialEn: "December: Christmas (The Seasons, Op. 37a)",
+      original: "Декабрь. Святки",
+      originalLang: "俄语",
+      catalogOpus: "Op. 37a, No. 12",
+    },
+    year: "1876",
+    eraOrStyle: "浪漫主义时期 · 钢琴套曲",
+    detailedIntro: "柴可夫斯基以节日圆舞曲结束《四季》。第一拍的低音过后，右手旋律与左手和弦一起进入。中段转到 E 大调，主题回到降 A 大调时，熟悉的舞步也随之归来。\n\n钢琴演奏数据 © 2000 Bernd Krueger（www.piano-midi.de）。本版整理双手分工与指法，沿用 CC BY-SA 3.0 DE 许可。",
+    practiceTips: [
+      "先练左手低音与两个轻和弦，把移动安排在低音离键之后。",
+      "右手从第二拍进入，把旋律唱过小节线，避免每小节都重新加重。",
+      "比较中段与主题再现的音色，换调时先松开踏板，听清新低音。",
+    ],
+  },
 };

@@ -797,6 +797,20 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'ost-game-dire-dire-docks': 90,
   'ost-game-chrono-far-away': 90,
   'ost-game-castle-sky-bg': 89,
+
+  // Vivaldi and Tchaikovsky · The Seasons
+  'cls-vivaldi-spring': 97, // 维瓦尔第《四季》：春（第一乐章）
+  'cls-vivaldi-summer': 96, // 维瓦尔第《四季》：夏（第三乐章 急板）
+  'cls-vivaldi-autumn': 87, // 维瓦尔第《四季》：秋（第一乐章）
+  'cls-vivaldi-winter': 94, // 维瓦尔第《四季》：冬（第二乐章 广板）
+  'cls-ty-january': 85, // 一月：炉边
+  'cls-ty-february': 82, // 二月：狂欢节
+  'cls-ty-march': 84, // 三月：云雀之歌
+  'cls-ty-may': 86, // 五月：白夜
+  'cls-ty-july': 79, // 七月：刈麦人之歌
+  'cls-ty-august': 81, // 八月：收获
+  'cls-ty-september': 82, // 九月：狩猎
+  'cls-ty-december': 88, // 十二月：圣诞节
 };
 
 /**

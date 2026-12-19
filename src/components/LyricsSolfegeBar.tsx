@@ -1,17 +1,84 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { SongDefinition, VocalSolfegeMode } from '../types/piano';
+import { X } from 'lucide-react';
+import { SongDefinition } from '../types/piano';
 import { getUiText, useAppPreferences } from '../i18n';
 import { LeadMelodyNote } from '../utils/leadMelody';
+import { getBeatsPerMeasure } from '../utils/musicTheory';
 
 export interface LyricsSolfegeBarProps {
   song: SongDefinition;
   leadMelody: readonly LeadMelodyNote[];
-  vocalSolfegeMode: VocalSolfegeMode;
+  solfegeSystem: 'fixed' | 'movable';
+  onChangeSolfegeSystem: (system: 'fixed' | 'movable') => void;
+  onHideBar: () => void;
   beatUpdaterRef: React.MutableRefObject<((beat: number, timeSec: number) => void) | null>;
 }
 
-const PREVIEW_BEFORE = 1;
-const PREVIEW_AFTER = 7;
+interface SolfegePhrase {
+  startIndex: number;
+  endIndex: number;
+  notes: LeadMelodyNote[];
+}
+
+/**
+ * Splits a monophonic lead melody into stable 4–10 note phrases so the display
+ * row stays completely stationary while highlighting advances left-to-right.
+ */
+function buildSolfegePhrases(
+  leadMelody: readonly LeadMelodyNote[],
+  beatsPerMeasure: number,
+  pickupBeats: number,
+): SolfegePhrase[] {
+  if (leadMelody.length === 0) return [];
+  const safeBpm = Math.max(0.5, beatsPerMeasure);
+  const phrases: SolfegePhrase[] = [];
+  let cur: LeadMelodyNote[] = [];
+  let curStartIdx = 0;
+
+  for (let i = 0; i < leadMelody.length; i++) {
+    const note = leadMelody[i];
+    if (cur.length > 0) {
+      const prev = leadMelody[i - 1];
+      const gap = note.startBeat - (prev.startBeat + Math.max(0, prev.durationBeats));
+      const prevMeasure = Math.floor(Math.max(0, prev.startBeat - pickupBeats) / safeBpm);
+      const curMeasure = Math.floor(Math.max(0, note.startBeat - pickupBeats) / safeBpm);
+      const hitRestBreak = gap >= 0.75 && cur.length >= 4;
+      const hitTwoBarBreak =
+        curMeasure > prevMeasure &&
+        Math.floor(curMeasure / 2) > Math.floor(prevMeasure / 2) &&
+        cur.length >= 6;
+      const hitHardCap = cur.length >= 10;
+
+      if (hitRestBreak || hitTwoBarBreak || hitHardCap) {
+        phrases.push({ startIndex: curStartIdx, endIndex: i - 1, notes: cur });
+        cur = [];
+        curStartIdx = i;
+      }
+    }
+    cur.push(note);
+  }
+
+  if (cur.length > 0) {
+    phrases.push({
+      startIndex: curStartIdx,
+      endIndex: leadMelody.length - 1,
+      notes: cur,
+    });
+  }
+
+  // Avoid an awkward 1–2 note orphan phrase at the end of a piece
+  if (phrases.length >= 2) {
+    const last = phrases[phrases.length - 1];
+    const prev = phrases[phrases.length - 2];
+    if (last.notes.length <= 2 && prev.notes.length + last.notes.length <= 12) {
+      prev.notes = prev.notes.concat(last.notes);
+      prev.endIndex = last.endIndex;
+      phrases.pop();
+    }
+  }
+
+  return phrases;
+}
 
 function findActiveLeadIndex(
   leadMelody: readonly LeadMelodyNote[],
@@ -41,10 +108,26 @@ function findActiveLeadIndex(
   };
 }
 
+function findPhraseIndexForNote(phrases: readonly SolfegePhrase[], noteIdx: number): number {
+  if (phrases.length === 0) return -1;
+  let lo = 0;
+  let hi = phrases.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const p = phrases[mid];
+    if (noteIdx < p.startIndex) hi = mid - 1;
+    else if (noteIdx > p.endIndex) lo = mid + 1;
+    else return mid;
+  }
+  return noteIdx <= phrases[0].startIndex ? 0 : phrases.length - 1;
+}
+
 const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
   song,
   leadMelody,
-  vocalSolfegeMode,
+  solfegeSystem,
+  onChangeSolfegeSystem,
+  onHideBar,
   beatUpdaterRef,
 }) => {
   const { lang } = useAppPreferences();
@@ -60,6 +143,16 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
     lastBeatRef.current = 0;
     setLeadState({ activeIdx: -1, anchorIdx: 0 });
   }, [song.id]);
+
+  const phrases = useMemo(
+    () =>
+      buildSolfegePhrases(
+        leadMelody,
+        getBeatsPerMeasure(song.timeSignature),
+        song.pickupBeats ?? 0,
+      ),
+    [leadMelody, song.timeSignature, song.pickupBeats],
+  );
 
   const leadRef = useRef(leadMelody);
   leadRef.current = leadMelody;
@@ -90,37 +183,61 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
     };
   }, [beatUpdaterRef, song.id, leadMelody]);
 
-  const solfegeSystem: 'fixed' | 'movable' =
-    vocalSolfegeMode === 'movable' ? 'movable' : 'fixed';
-  const systemBadge = solfegeSystem === 'fixed' ? text.fixedDoBadge : text.movableDoBadge;
+  const currentPhraseIdx = useMemo(
+    () => findPhraseIndexForNote(phrases, leadState.anchorIdx),
+    [phrases, leadState.anchorIdx],
+  );
+  const currentPhrase = currentPhraseIdx >= 0 ? phrases[currentPhraseIdx] : null;
+  const nextPhrase =
+    currentPhraseIdx >= 0 && currentPhraseIdx + 1 < phrases.length
+      ? phrases[currentPhraseIdx + 1]
+      : null;
 
-  const visibleLeadSlice = useMemo(() => {
-    if (leadMelody.length === 0) return [];
-    const start = Math.max(0, leadState.anchorIdx - PREVIEW_BEFORE);
-    const end = Math.min(leadMelody.length, leadState.anchorIdx + 1 + PREVIEW_AFTER);
-    const items: { note: LeadMelodyNote; index: number }[] = [];
-    for (let i = start; i < end; i++) {
-      items.push({ note: leadMelody[i], index: i });
-    }
-    return items;
-  }, [leadMelody, leadState.anchorIdx]);
+  const nextPhrasePreview = useMemo(() => {
+    if (!nextPhrase) return '';
+    return nextPhrase.notes
+      .map((n) => (solfegeSystem === 'fixed' ? n.solfegeFixed : n.solfegeMovable))
+      .join(' · ');
+  }, [nextPhrase, solfegeSystem]);
 
-  if (leadMelody.length === 0) {
+  if (!currentPhrase) {
     return null;
   }
 
   return (
     <div className="lyrics-solfege-bar is-compact" aria-label={text.ariaLabel}>
       <div className="solfege-ribbon-row">
-        <span className="solfege-system-tag" title={text.leadSolfegeLabel}>
-          {systemBadge}
-        </span>
+        <div
+          className="solfege-system-switch"
+          role="group"
+          aria-label={text.leadSolfegeLabel}
+        >
+          <button
+            type="button"
+            className={`solfege-switch-btn${solfegeSystem === 'fixed' ? ' active' : ''}`}
+            aria-pressed={solfegeSystem === 'fixed'}
+            onClick={() => onChangeSolfegeSystem('fixed')}
+          >
+            {text.fixedDoBadge}
+          </button>
+          <button
+            type="button"
+            className={`solfege-switch-btn${solfegeSystem === 'movable' ? ' active' : ''}`}
+            aria-pressed={solfegeSystem === 'movable'}
+            onClick={() => onChangeSolfegeSystem('movable')}
+          >
+            {text.movableDoBadge}
+          </button>
+        </div>
 
         <div className="solfege-chips" aria-label={text.leadSolfegeLabel}>
-          {visibleLeadSlice.map(({ note, index }) => {
-            const isCurrent = index === leadState.activeIdx;
+          {currentPhrase.notes.map((note, offset) => {
+            const globalIndex = currentPhrase.startIndex + offset;
+            const isCurrent = globalIndex === leadState.activeIdx;
             const isPast =
-              index < (leadState.activeIdx >= 0 ? leadState.activeIdx : leadState.anchorIdx);
+              leadState.activeIdx >= 0
+                ? globalIndex < leadState.activeIdx
+                : leadState.anchorIdx > 0 && globalIndex <= leadState.anchorIdx;
             const label =
               solfegeSystem === 'fixed' ? note.solfegeFixed : note.solfegeMovable;
             return (
@@ -136,7 +253,25 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
             );
           })}
         </div>
+
+        <button
+          type="button"
+          className="solfege-hide-btn"
+          title={text.hideBarTitle}
+          aria-label={text.hideBarTitle}
+          onClick={onHideBar}
+        >
+          <X size={12} />
+        </button>
       </div>
+
+      {nextPhrasePreview && (
+        <div className="solfege-next-line">
+          {text.nextPhrasePrefix}
+          {lang === 'en' ? ': ' : '：'}
+          {nextPhrasePreview}
+        </div>
+      )}
     </div>
   );
 };

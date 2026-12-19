@@ -1109,8 +1109,7 @@ export class WaterfallNotes3D {
       this.cachedMaxDuration = maxDur;
     }
 
-    const solfegeSystem: 'fixed' | 'movable' =
-      settings.vocalSolfegeMode === 'movable' ? 'movable' : 'fixed';
+    const solfegeSystem: 'fixed' | 'movable' = settings.solfegeSystem;
 
     const stateUnchanged =
       !songChanged &&

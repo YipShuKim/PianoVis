@@ -6,7 +6,8 @@ const FETCH_CONCURRENCY = 3;
 const FETCH_TIMEOUT_MS = 12_000;
 
 const MIN_VOCAL_MIDI = 48; // C3
-const MAX_VOCAL_MIDI = 84; // C6
+const MAX_VOCAL_MIDI = 67; // G4 (warm grounded chest/lower-mid register)
+const TARGET_MEDIAN_MIDI = 56; // G#3
 const LEGATO_FADE_SEC = 0.018;
 const NOTE_RELEASE_SEC = 0.05;
 const STOP_ALL_RELEASE_SEC = 0.026;
@@ -41,8 +42,8 @@ interface SampleJob {
   url: string;
 }
 
-/** Priority order: octave 4 (core singing range) -> octave 5 -> octave 3. */
-const LOAD_JOBS: readonly SampleJob[] = ([4, 5, 3] as const).flatMap((octave) =>
+/** Priority order: octave 3 (warm core vocal range) -> octave 4 -> octave 5. */
+const LOAD_JOBS: readonly SampleJob[] = ([3, 4, 5] as const).flatMap((octave) =>
   SYLLABLES.map((syllable) => ({
     syllable,
     octave,
@@ -119,8 +120,8 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function foldMidiToVocalRange(midi: number): number {
-  let m = Math.round(midi);
+function foldMidiToVocalRange(midi: number, songOctaveShift = 0): number {
+  let m = Math.round(midi) + songOctaveShift;
   while (m < MIN_VOCAL_MIDI) m += 12;
   while (m > MAX_VOCAL_MIDI) m -= 12;
   return m;
@@ -168,9 +169,10 @@ interface ActiveVocalVoice {
 /**
  * Hardware-clock-synchronized monophonic vocal solfege engine.
  * - Tier 1: Self-hosted real human solfege multi-samples (SolfeSinger, MIT License)
- *   across 3 octaves (`C3..B5`, 21 MP3s) routed through a 100% dry close-mic vocal
- *   EQ + gentle compressor chain (zero ethereal reverb tail), 18ms legato crossfade,
- *   natural breath taper after 0.12s, and 50ms smooth release.
+ *   across `C3..G4` (warm chest register with whole-octave song centering),
+ *   routed through a 100% dry warm close-mic EQ + gentle compressor chain
+ *   (zero ethereal reverb tail), 18ms legato crossfade, natural breath taper
+ *   after 0.12s, and 50ms smooth release.
  * - Tier 2: Cleaned formant fallback synth used ONLY before MP3s finish decoding.
  */
 class SolfegeVoiceAudioEngine {
@@ -182,6 +184,7 @@ class SolfegeVoiceAudioEngine {
   private glottalWave: PeriodicWave | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private volume = 0.72;
+  private songOctaveShift = 0;
 
   private readonly sampleAnchors = new Map<SolfegeSyllable, LoadedAnchor[]>();
   private readonly loadedJobUrls = new Set<string>();
@@ -196,6 +199,20 @@ class SolfegeVoiceAudioEngine {
   /** Returns number of real vocal MP3 samples currently decoded and ready. */
   getLoadedSampleCount(): number {
     return this.loadedCount;
+  }
+
+  /**
+   * Computes a whole-octave shift centering the song's lead melody median
+   * around `G#3` (MIDI 56) within the warm `C3..G4` (`48..67`) vocal register.
+   */
+  setSongOctaveShift(leadMelody: ReadonlyArray<{ midi: number }>): void {
+    if (!leadMelody || leadMelody.length === 0) {
+      this.songOctaveShift = 0;
+      return;
+    }
+    const midis = leadMelody.map((n) => n.midi).sort((a, b) => a - b);
+    const medianMidi = midis[Math.floor(midis.length / 2)];
+    this.songOctaveShift = Math.round((TARGET_MEDIAN_MIDI - medianMidi) / 12) * 12;
   }
 
   /**
@@ -262,27 +279,27 @@ class SolfegeVoiceAudioEngine {
       this.glottalWave = createGlottalWave(ctx);
       this.noiseBuffer = createNoiseBuffer(ctx, 0.25);
 
-      // 100% dry close-mic vocal bus: highpass -> chest warmth -> presence -> air lowpass -> gentle compressor -> master
+      // 100% dry warm close-mic vocal bus: highpass 95Hz -> chest 220Hz (+1.8dB) -> de-harsh 3200Hz (-2.2dB) -> lowpass 6500Hz -> gentle compressor -> master
       const highpass = ctx.createBiquadFilter();
       highpass.type = 'highpass';
-      highpass.frequency.setValueAtTime(105, ctx.currentTime);
+      highpass.frequency.setValueAtTime(95, ctx.currentTime);
       highpass.Q.setValueAtTime(0.7, ctx.currentTime);
 
       const chestEq = ctx.createBiquadFilter();
       chestEq.type = 'peaking';
-      chestEq.frequency.setValueAtTime(260, ctx.currentTime);
-      chestEq.gain.setValueAtTime(2.4, ctx.currentTime);
+      chestEq.frequency.setValueAtTime(220, ctx.currentTime);
+      chestEq.gain.setValueAtTime(1.8, ctx.currentTime);
       chestEq.Q.setValueAtTime(0.9, ctx.currentTime);
 
       const presenceEq = ctx.createBiquadFilter();
       presenceEq.type = 'peaking';
-      presenceEq.frequency.setValueAtTime(2850, ctx.currentTime);
-      presenceEq.gain.setValueAtTime(2.6, ctx.currentTime);
-      presenceEq.Q.setValueAtTime(1.1, ctx.currentTime);
+      presenceEq.frequency.setValueAtTime(3200, ctx.currentTime);
+      presenceEq.gain.setValueAtTime(-2.2, ctx.currentTime);
+      presenceEq.Q.setValueAtTime(1.0, ctx.currentTime);
 
       const lowpass = ctx.createBiquadFilter();
       lowpass.type = 'lowpass';
-      lowpass.frequency.setValueAtTime(11500, ctx.currentTime);
+      lowpass.frequency.setValueAtTime(6500, ctx.currentTime);
       lowpass.Q.setValueAtTime(0.65, ctx.currentTime);
 
       const compressor = ctx.createDynamicsCompressor();
@@ -439,7 +456,7 @@ class SolfegeVoiceAudioEngine {
       when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
     const durSec = clamp(durationSec, 0.08, 12);
     const velGain = clamp(velocity, 0.15, 1.0);
-    const foldedMidi = foldMidiToVocalRange(midi);
+    const foldedMidi = foldMidiToVocalRange(midi, this.songOctaveShift);
 
     // Strictly monophonic: crossfade out the previous syllable right at `startAt`.
     if (this.currentVoice && !this.currentVoice.cleaned) {

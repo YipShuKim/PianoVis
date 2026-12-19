@@ -127,20 +127,35 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           {/* Vocal Solfège */}
           <section className="drawer-section">
             <h3 className="drawer-section-title">{text.sectionVocalLyrics}</h3>
-            <span className="toggle-desc">{text.vocalModeLabel}</span>
-            <div className="drawer-segmented" role="group" aria-label={text.vocalModeLabel}>
-              {text.vocalChoices.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`drawer-choice ${settings.vocalSolfegeMode === opt.value ? 'active' : ''}`}
-                  onClick={() => onUpdateSettings({ vocalSolfegeMode: opt.value })}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <span className="toggle-desc">{text.solfegeSystemLabel}</span>
+            <div className="drawer-segmented" role="group" aria-label={text.solfegeSystemLabel}>
+              <button
+                type="button"
+                className={`drawer-choice ${settings.solfegeSystem === 'fixed' ? 'active' : ''}`}
+                onClick={() => onUpdateSettings({ solfegeSystem: 'fixed' })}
+              >
+                {text.fixedDoOption}
+              </button>
+              <button
+                type="button"
+                className={`drawer-choice ${settings.solfegeSystem === 'movable' ? 'active' : ''}`}
+                onClick={() => onUpdateSettings({ solfegeSystem: 'movable' })}
+              >
+                {text.movableDoOption}
+              </button>
             </div>
-            <span className="toggle-desc">{text.vocalModeHint}</span>
+
+            <ToggleRow
+              label={text.vocalSingToggle}
+              desc={text.vocalModeHint}
+              checked={settings.vocalSolfegeMode !== 'off'}
+              onToggle={() =>
+                onUpdateSettings({
+                  vocalSolfegeMode:
+                    settings.vocalSolfegeMode === 'off' ? settings.solfegeSystem : 'off',
+                })
+              }
+            />
 
             <div className="drawer-slider-row">
               <div className="drawer-slider-top">

@@ -2,6 +2,7 @@ import React, { startTransition, useCallback, useEffect, useMemo, useRef, useSta
 import {
   ArrowLeft,
   BookOpen,
+  Eye,
   Footprints,
   Layers,
   Moon,
@@ -15,10 +16,6 @@ import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
 import { formatComposerForLang } from '../data/songMetaEnLoader';
 import {
   DynamicMarking,
-  FingerNumber,
-  KeySignature,
-  NoteBadgeMode,
-  NoteEvent,
   PlaybackSnapshot,
   SongDefinition,
   VisualizerSettings,
@@ -38,7 +35,6 @@ import { FpsMonitorBadge } from './FpsMonitorBadge';
 import {
   dynamicToLabelZh,
   formatKeySignatureBilingual,
-  formatNoteBadgeText,
   formatTempoMarkingBilingual,
   MUSIC_TERM_LABELS,
   PEDAL_LABELS,
@@ -112,26 +108,6 @@ interface DiscreteUiState {
   totalTimeSec: number;
 }
 
-interface StripItem {
-  midi: number;
-  finger: FingerNumber;
-}
-
-interface StripState {
-  rh: StripItem[];
-  lh: StripItem[];
-  lingeringRh: boolean;
-  lingeringLh: boolean;
-}
-
-function sameStripItems(a: StripItem[], b: StripItem[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i].midi !== b[i].midi || a[i].finger !== b[i].finger) return false;
-  }
-  return true;
-}
-
 function formatMeasureBeat(
   measure: number,
   beatInMeasure: number,
@@ -147,244 +123,6 @@ function formatMeasureBeat(
   const measureDisplay = measure === 0 ? '弱起' : `第 ${measure} 小节`;
   return `${measureDisplay} · ${displayBeatNum} 拍`;
 }
-
-interface LiveNoteStripProps {
-  song: SongDefinition;
-  noteBadgeMode: NoteBadgeMode;
-  keySignature: KeySignature;
-  solfegeSystem: 'fixed' | 'movable';
-  updaterRef: React.MutableRefObject<((activeNotes: NoteEvent[]) => void) | null>;
-}
-
-const LiveNoteStripInner: React.FC<LiveNoteStripProps> = ({
-  song,
-  noteBadgeMode,
-  keySignature,
-  solfegeSystem,
-  updaterRef,
-}) => {
-  const [stripState, setStripState] = useState<StripState>({
-    rh: [],
-    lh: [],
-    lingeringRh: false,
-    lingeringLh: false,
-  });
-  const rhLingerRef = useRef<number | null>(null);
-  const lhLingerRef = useRef<number | null>(null);
-  const lastEmitTsRef = useRef<number>(0);
-
-  useEffect(() => {
-    if (rhLingerRef.current !== null) {
-      window.clearTimeout(rhLingerRef.current);
-      rhLingerRef.current = null;
-    }
-    if (lhLingerRef.current !== null) {
-      window.clearTimeout(lhLingerRef.current);
-      lhLingerRef.current = null;
-    }
-    lastEmitTsRef.current = 0;
-    setStripState({ rh: [], lh: [], lingeringRh: false, lingeringLh: false });
-  }, [song]);
-
-  useEffect(() => {
-    return () => {
-      if (rhLingerRef.current !== null) window.clearTimeout(rhLingerRef.current);
-      if (lhLingerRef.current !== null) window.clearTimeout(lhLingerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    const updateNotes = (activeNotes: NoteEvent[]) => {
-      const now = performance.now();
-      if (activeNotes.length > 0 && now - lastEmitTsRef.current < 75) {
-        return;
-      }
-
-      const rhMap = new Map<number, FingerNumber>();
-      const lhMap = new Map<number, FingerNumber>();
-      for (let i = 0; i < activeNotes.length; i++) {
-        const n = activeNotes[i];
-        if (n.hand === 'right') {
-          if (!rhMap.has(n.midi)) rhMap.set(n.midi, n.finger);
-        } else {
-          if (!lhMap.has(n.midi)) lhMap.set(n.midi, n.finger);
-        }
-      }
-      const nextRh = [...rhMap.entries()]
-        .sort((a, b) => a[0] - b[0])
-        .slice(-5)
-        .map(([midi, finger]) => ({ midi, finger }));
-      const nextLh = [...lhMap.entries()]
-        .sort((a, b) => a[0] - b[0])
-        .slice(0, 5)
-        .map(([midi, finger]) => ({ midi, finger }));
-
-      let rhChanged = false;
-      let lhChanged = false;
-
-      if (nextRh.length > 0) {
-        if (rhLingerRef.current !== null) {
-          window.clearTimeout(rhLingerRef.current);
-          rhLingerRef.current = null;
-        }
-        rhChanged = true;
-      } else if (rhLingerRef.current === null) {
-        rhLingerRef.current = window.setTimeout(() => {
-          rhLingerRef.current = null;
-          setStripState((prev) =>
-            prev.rh.length === 0 && !prev.lingeringRh
-              ? prev
-              : { ...prev, rh: [], lingeringRh: false },
-          );
-        }, 220);
-        rhChanged = true;
-      }
-
-      if (nextLh.length > 0) {
-        if (lhLingerRef.current !== null) {
-          window.clearTimeout(lhLingerRef.current);
-          lhLingerRef.current = null;
-        }
-        lhChanged = true;
-      } else if (lhLingerRef.current === null) {
-        lhLingerRef.current = window.setTimeout(() => {
-          lhLingerRef.current = null;
-          setStripState((prev) =>
-            prev.lh.length === 0 && !prev.lingeringLh
-              ? prev
-              : { ...prev, lh: [], lingeringLh: false },
-          );
-        }, 220);
-        lhChanged = true;
-      }
-
-      if (!rhChanged && !lhChanged) return;
-
-      lastEmitTsRef.current = now;
-      setStripState((prev) => {
-        let outRh = prev.rh;
-        let outLingeringRh = prev.lingeringRh;
-        let outLh = prev.lh;
-        let outLingeringLh = prev.lingeringLh;
-        let mutated = false;
-
-        if (nextRh.length > 0) {
-          if (!sameStripItems(prev.rh, nextRh) || prev.lingeringRh) {
-            outRh = nextRh;
-            outLingeringRh = false;
-            mutated = true;
-          }
-        } else if (prev.rh.length > 0 && !prev.lingeringRh) {
-          outLingeringRh = true;
-          mutated = true;
-        }
-
-        if (nextLh.length > 0) {
-          if (!sameStripItems(prev.lh, nextLh) || prev.lingeringLh) {
-            outLh = nextLh;
-            outLingeringLh = false;
-            mutated = true;
-          }
-        } else if (prev.lh.length > 0 && !prev.lingeringLh) {
-          outLingeringLh = true;
-          mutated = true;
-        }
-
-        return mutated
-          ? {
-              rh: outRh,
-              lh: outLh,
-              lingeringRh: outLingeringRh,
-              lingeringLh: outLingeringLh,
-            }
-          : prev;
-      });
-    };
-
-    updaterRef.current = updateNotes;
-    return () => {
-      if (updaterRef.current === updateNotes) {
-        updaterRef.current = null;
-      }
-    };
-  }, [updaterRef]);
-
-  const liveRhLabels = useMemo(() => {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (let i = 0; i < stripState.rh.length; i++) {
-      const item = stripState.rh[i];
-      const label = formatNoteBadgeText(
-        item.midi,
-        item.finger,
-        noteBadgeMode,
-        keySignature,
-        solfegeSystem,
-      );
-      if (label && !seen.has(label)) {
-        seen.add(label);
-        out.push(label);
-      }
-    }
-    return out;
-  }, [stripState.rh, noteBadgeMode, keySignature, solfegeSystem]);
-
-  const liveLhLabels = useMemo(() => {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (let i = 0; i < stripState.lh.length; i++) {
-      const item = stripState.lh[i];
-      const label = formatNoteBadgeText(
-        item.midi,
-        item.finger,
-        noteBadgeMode,
-        keySignature,
-        solfegeSystem,
-      );
-      if (label && !seen.has(label)) {
-        seen.add(label);
-        out.push(label);
-      }
-    }
-    return out;
-  }, [stripState.lh, noteBadgeMode, keySignature, solfegeSystem]);
-
-  if (liveRhLabels.length === 0 && liveLhLabels.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="live-note-strip" aria-live="off" aria-hidden="true">
-      {liveLhLabels.length > 0 && (
-        <div
-          className={`live-note-group ${stripState.lingeringLh ? 'is-lingering' : ''}`}
-        >
-          {liveLhLabels.map((label) => (
-            <span key={`lh-${label}`} className="live-note-pill is-lh">
-              {label}
-            </span>
-          ))}
-        </div>
-      )}
-      {liveLhLabels.length > 0 && liveRhLabels.length > 0 && (
-        <span className="live-note-divider" />
-      )}
-      {liveRhLabels.length > 0 && (
-        <div
-          className={`live-note-group ${stripState.lingeringRh ? 'is-lingering' : ''}`}
-        >
-          {liveRhLabels.map((label) => (
-            <span key={`rh-${label}`} className="live-note-pill is-rh">
-              {label}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-const LiveNoteStrip = React.memo(LiveNoteStripInner);
 
 export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   song,
@@ -501,7 +239,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const progressUpdaterRef = useRef<
     ((beat: number, timeSec: number, totalBeats: number) => void) | null
   >(null);
-  const noteStripUpdaterRef = useRef<((activeNotes: NoteEvent[]) => void) | null>(null);
   const leadBeatUpdaterRef = useRef<((beat: number, timeSec: number) => void) | null>(null);
   const measureBadgeRef = useRef<HTMLSpanElement | null>(null);
   const velocityFillRef = useRef<HTMLDivElement | null>(null);
@@ -588,7 +325,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     });
     engine.loadSong(song);
     engine.setSettings(settingsRef.current);
-    setLeadMelody(engine.getLeadMelody());
+    const loadedLeadMelody = engine.getLeadMelody();
+    solfegeVoiceAudio.setSongOctaveShift(loadedLeadMelody);
+    setLeadMelody(loadedLeadMelody);
 
     lastMeasureTextRef.current = '';
     lastVelocityPctRef.current = -1;
@@ -604,16 +343,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       // Fast imperative DOM updates (zero React re-renders)
       syncDomFromSnapshot(next);
       leadBeatUpdaterRef.current?.(next.currentBeat, next.currentTimeSec);
-
-      // Update live note strip only when visible (isolated React.memo subtree)
-      const badgeMode = settingsRef.current.noteBadgeMode;
-      if (
-        badgeMode === 'solfege' ||
-        badgeMode === 'note' ||
-        badgeMode === 'jianpu'
-      ) {
-        noteStripUpdaterRef.current?.(next.activeNotes);
-      }
 
       // Discrete HUD / ControlBar React state (changes rarely)
       const roundedBpm = Math.round(next.effectiveBpm);
@@ -674,7 +403,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       if (mode === 'off') return;
       const effectiveBpm = Math.max(1, song.bpm * settingsRef.current.tempoScale);
       const durationSec = (Math.max(0.08, lead.durationBeats) / effectiveBpm) * 60;
-      const syllable = mode === 'fixed' ? lead.syllableFixed : lead.syllableMovable;
+      const sys = settingsRef.current.solfegeSystem;
+      const syllable = sys === 'fixed' ? lead.syllableFixed : lead.syllableMovable;
       solfegeVoiceAudio.singNote(
         lead.midi,
         syllable,
@@ -977,11 +707,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     };
   }, [audioUnlocked, needsAudioUnlock, unlockAudioFromGesture]);
 
-  // Show live singing / active note strip only in note-label modes
-  const showLiveNoteStrip =
-    settings.noteBadgeMode === 'solfege' ||
-    settings.noteBadgeMode === 'note' ||
-    settings.noteBadgeMode === 'jianpu';
   const showAudioUnlockBanner = !audioUnlocked && (needsAudioUnlock || uiState.isPlaying);
 
   const controlBarSnapshot = useMemo<PlaybackSnapshot>(
@@ -1051,7 +776,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         patch.showFingering !== undefined ||
         patch.keyLabelMode !== undefined ||
         patch.showHands !== undefined ||
-        patch.showLyricsBar !== undefined;
+        patch.showLyricsBar !== undefined ||
+        patch.solfegeSystem !== undefined;
       if (isHeavyVisualToggle) {
         startTransition(() => {
           onUpdateSettings(patch);
@@ -1062,6 +788,21 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     },
     [onUpdateSettings],
   );
+
+  const handleChangeSolfegeSystem = useCallback(
+    (system: 'fixed' | 'movable') => {
+      handleUiUpdateSettings({ solfegeSystem: system });
+    },
+    [handleUiUpdateSettings],
+  );
+
+  const handleHideLyricsBar = useCallback(() => {
+    handleUiUpdateSettings({ showLyricsBar: false });
+  }, [handleUiUpdateSettings]);
+
+  const handleShowLyricsBar = useCallback(() => {
+    handleUiUpdateSettings({ showLyricsBar: true });
+  }, [handleUiUpdateSettings]);
 
   const displaySongTitle = lang === 'en' ? song.titleEn || song.titleZh : song.titleZh;
   const displayComposer = formatComposerForLang(song.composer, lang);
@@ -1240,7 +981,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         )}
 
         <section className="stage-3d-pane" aria-label="3D 钢琴舞台">
-          {(showAudioUnlockBanner || (settings.mode === 'waterfall' && settings.showLyricsBar) || showLiveNoteStrip) && (
+          {(showAudioUnlockBanner || (settings.mode === 'waterfall' && settings.showLyricsBar)) && (
             <div className="stage-top-center-stack">
               {showAudioUnlockBanner && (
                 <button
@@ -1256,19 +997,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                 <LyricsSolfegeBar
                   song={song}
                   leadMelody={leadMelody}
-                  vocalSolfegeMode={settings.vocalSolfegeMode}
+                  solfegeSystem={settings.solfegeSystem}
+                  onChangeSolfegeSystem={handleChangeSolfegeSystem}
+                  onHideBar={handleHideLyricsBar}
                   beatUpdaterRef={leadBeatUpdaterRef}
-                />
-              )}
-              {showLiveNoteStrip && (
-                <LiveNoteStrip
-                  song={song}
-                  noteBadgeMode={settings.noteBadgeMode}
-                  keySignature={song.keySignature}
-                  solfegeSystem={
-                    settings.vocalSolfegeMode === 'movable' ? 'movable' : 'fixed'
-                  }
-                  updaterRef={noteStripUpdaterRef}
                 />
               )}
             </div>
@@ -1305,6 +1037,19 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                     </div>
                   )}
                 </div>
+              )}
+
+              {settings.mode === 'waterfall' && !settings.showLyricsBar && (
+                <button
+                  type="button"
+                  className="stage-restore-bar-btn"
+                  onClick={handleShowLyricsBar}
+                  title={t.lyricsBar.showBarBtn}
+                  aria-label={t.lyricsBar.showBarBtn}
+                >
+                  <Eye size={13} />
+                  <span>{t.lyricsBar.showBarBtn}</span>
+                </button>
               )}
 
               {cameraAdjusted && (

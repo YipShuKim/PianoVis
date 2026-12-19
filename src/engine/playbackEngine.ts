@@ -132,6 +132,8 @@ export class PlaybackEngine {
   private activeClockKind: 'audio' | 'perf' = 'perf';
   private anchorClockTime = 0;
   private anchorBeat = 0;
+  private lastRawAudioTime = -1;
+  private lastRawAdvancePerfMs = 0;
 
   // Lookahead audio scheduler state
   private scheduleEpoch = 0;
@@ -168,6 +170,8 @@ export class PlaybackEngine {
    */
   setClockSource(source: AudioClockSource | null): void {
     this.clockSource = source;
+    this.lastRawAudioTime = -1;
+    this.lastRawAdvancePerfMs = 0;
     if (this.isPlaying) {
       this.currentBeat = this.computeVisualBeat();
       this.reanchorClock(this.currentBeat, false);
@@ -234,6 +238,8 @@ export class PlaybackEngine {
 
     this.isPlaying = true;
     this.scheduleEpoch++;
+    this.lastRawAudioTime = -1;
+    this.lastRawAdvancePerfMs = 0;
     this.emitCancelScheduled();
 
     this.reanchorClock(this.currentBeat, true);
@@ -428,15 +434,33 @@ export class PlaybackEngine {
   }
 
   private readClock(): { clockTime: number; kind: 'audio' | 'perf' } {
+    const perfNowMs = performance.now();
+    const perfSec = perfNowMs / 1000;
     if (this.clockSource) {
       const running = this.clockSource.isRunning
         ? this.clockSource.isRunning()
         : true;
       if (running) {
-        return { clockTime: this.clockSource.getCurrentTime(), kind: 'audio' };
+        const rawAudio = this.clockSource.getCurrentTime();
+        if (!this.isPlaying || this.lastRawAudioTime < 0) {
+          this.lastRawAudioTime = rawAudio;
+          this.lastRawAdvancePerfMs = perfNowMs;
+          return { clockTime: rawAudio, kind: 'audio' };
+        }
+        if (rawAudio > this.lastRawAudioTime + 1e-4) {
+          this.lastRawAudioTime = rawAudio;
+          this.lastRawAdvancePerfMs = perfNowMs;
+          return { clockTime: rawAudio, kind: 'audio' };
+        }
+        // Detect frozen iOS/iPadOS WebKit hardware clock stuck at 0.000s and
+        // smoothly fall back to performance.now() until hardware clock resumes.
+        if (perfNowMs - this.lastRawAdvancePerfMs >= 250) {
+          return { clockTime: perfSec, kind: 'perf' };
+        }
+        return { clockTime: rawAudio, kind: 'audio' };
       }
     }
-    return { clockTime: performance.now() / 1000, kind: 'perf' };
+    return { clockTime: perfSec, kind: 'perf' };
   }
 
   private reanchorClock(beat: number, applyPreroll: boolean): void {

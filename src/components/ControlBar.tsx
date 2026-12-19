@@ -18,7 +18,6 @@ import {
   PlaybackSnapshot,
   SongDefinition,
   VisualizerSettings,
-  VocalSolfegeMode,
 } from '../types/piano';
 import { getUiText, useAppPreferences } from '../i18n';
 import { PedalLyreWidget } from './PedalLyreWidget';
@@ -108,12 +107,6 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   const hoverTipRef = useRef<HTMLDivElement | null>(null);
   const currentTimeRef = useRef<HTMLSpanElement | null>(null);
   const lastVolumeRef = useRef<number>(settings.volume > 0 ? settings.volume : 0.85);
-  const lastVocalModeRef = useRef<Exclude<VocalSolfegeMode, 'off'>>(
-    settings.vocalSolfegeMode !== 'off' ? settings.vocalSolfegeMode : 'movable',
-  );
-  if (settings.vocalSolfegeMode !== 'off') {
-    lastVocalModeRef.current = settings.vocalSolfegeMode;
-  }
   const [dragging, setDragging] = useState(false);
 
   const initialRatio =
@@ -584,7 +577,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             onClick={() =>
               onUpdateSettings({
                 vocalSolfegeMode:
-                  settings.vocalSolfegeMode === 'off' ? lastVocalModeRef.current : 'off',
+                  settings.vocalSolfegeMode === 'off' ? settings.solfegeSystem : 'off',
               })
             }
             title={

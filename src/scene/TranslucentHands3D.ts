@@ -1334,8 +1334,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     isMutedByPractice: boolean,
     keySignature?: KeySignature,
   ): boolean {
-    const solfegeSystem: 'fixed' | 'movable' =
-      settings.vocalSolfegeMode === 'movable' ? 'movable' : 'fixed';
+    const solfegeSystem: 'fixed' | 'movable' = settings.solfegeSystem;
     let keySigStr = rig.keySigStr;
     if (
       rig.lastKeySigObj !== keySignature ||

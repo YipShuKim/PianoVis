@@ -25,8 +25,8 @@ const LANG_STORAGE_KEY = 'pianovis.lang.v1';
 const THEME_STORAGE_KEY = 'pianovis.theme.v1';
 
 const APP_TITLES: Readonly<Record<AppLanguage, string>> = {
-  zh: 'PianoVis — 3D 钢琴可视化演奏与指法教学',
-  en: 'PianoVis — 3D Piano Visualizer & Fingering Coach',
+  zh: 'PianoVis — 3D 钢琴可视化演奏与指法练习',
+  en: 'PianoVis — 3D Piano Visualizer & Fingering Practice',
 };
 
 function readStoredLang(): AppLanguage {
@@ -317,6 +317,10 @@ export interface UiTextBundle {
     metronomeLabel: string;
     metronomeDesc: string;
     sectionVocalLyrics: string;
+    solfegeSystemLabel: string;
+    fixedDoOption: string;
+    movableDoOption: string;
+    vocalSingToggle: string;
     vocalModeLabel: string;
     vocalModeHint: string;
     vocalChoices: Readonly<{ value: 'off' | 'movable' | 'fixed'; label: string }[]>;
@@ -386,6 +390,9 @@ export interface UiTextBundle {
     leadSolfegeLabel: string;
     movableDoBadge: string;
     fixedDoBadge: string;
+    hideBarTitle: string;
+    showBarBtn: string;
+    nextPhrasePrefix: string;
   };
 }
 
@@ -407,9 +414,9 @@ const UI_TEXT_ZH: UiTextBundle = {
     resetView: '复位视角',
   },
   home: {
-    subtitle: '沉浸式 3D 钢琴可视化演奏与指法教学',
-    pill3dKeys: '3D 琴键建模',
-    pillHands: '半透明指法手势',
+    subtitle: '3D 钢琴可视化演奏与指法练习',
+    pill3dKeys: '88 键 3D 钢琴',
+    pillHands: '双手自然指法',
     pillModes: '瀑布流 / 五线谱',
     all: '全部',
     searchPlaceholder: '搜索曲名、周杰伦、林俊杰、陈奕迅、肖邦、久石让或调号…',
@@ -428,7 +435,7 @@ const UI_TEXT_ZH: UiTextBundle = {
     songCountSuffix: (count) => `${count} 首`,
     alsoKnownAs: (alias) => `又名 ${alias}`,
     footerPrefix: '支持电脑键盘',
-    footerSuffix: '即兴弹奏，或进入演奏厅直接点击 / 滑动 3D 琴键',
+    footerSuffix: '即兴弹奏，或进曲目页直接点击 / 滑动 3D 琴键',
     artistFilterPop: '歌手筛选',
     artistFilterEtude: '作曲家 / 教材筛选',
     artistFilterOst: '作曲家筛选',
@@ -509,18 +516,22 @@ const UI_TEXT_ZH: UiTextBundle = {
   settingsDrawer: {
     title: '演奏与视觉设置',
     closeAria: '关闭设置',
-    sectionVisual: '视觉与指法教学',
-    handsLabel: '半透明手势',
-    handsDesc: '显示 3D 左右手掌与关节按压、换手抬腕动作',
+    sectionVisual: '视觉与演奏辅助',
+    handsLabel: '半透明双手',
+    handsDesc: '显示 3D 双手按压琴键与跨手避让动作',
     dynamicsLabel: '力度与波纹 Dynamics',
-    dynamicsDesc: '按触键轻重（pp–ff）呈现发光与波纹',
+    dynamicsDesc: '随触键轻重（pp–ff）显示按键发光与波纹',
     pedalLabel: '延音踏板 Sustain',
-    pedalDesc: '显示乐谱 Ped. 延音记号、3D 踏板机构与实时状态',
+    pedalDesc: '显示踏板标记、三踏板联动与实时状态',
     metronomeLabel: '节拍器 Metronome',
-    metronomeDesc: '播放时以木质敲击声提示每小节强弱拍',
+    metronomeDesc: '播放时提示每小节强弱拍',
     sectionVocalLyrics: '人声唱音',
+    solfegeSystemLabel: '唱名制式',
+    fixedDoOption: '固定调',
+    movableDoOption: '首调',
+    vocalSingToggle: '人声跟唱',
     vocalModeLabel: '主旋律唱音发音',
-    vocalModeHint: '仅唱主旋律单音（和弦不唱，如有主音则唱主音）',
+    vocalModeHint: '仅跟唱主旋律单音，不叠唱和弦',
     vocalChoices: [
       { value: 'off', label: '关' },
       { value: 'movable', label: '首调唱音' },
@@ -528,16 +539,16 @@ const UI_TEXT_ZH: UiTextBundle = {
     ],
     vocalVolumeLabel: '人声唱音音量',
     showLyricsBarLabel: '显示主旋律唱音栏',
-    showLyricsBarDesc: '在瀑布流顶部显示单行主旋律唱音预览',
+    showLyricsBarDesc: '在瀑布流上方显示静止乐句唱音行，可随时收起',
     sectionBadge: '音符提示显示',
-    badgeHint: '同步切换瀑布流音符条、半透明指尖与五线谱上方的提示标记',
+    badgeHint: '同步切换瀑布流、指尖与五线谱上的音符标注',
     sectionKeyLabels: '琴键标注',
     sectionWaterfallSpeed: '瀑布流下落速度',
     fallRate: '下落速率',
     sectionCamera: '演奏视角',
     sectionKeyboardGuide: '键盘自由弹奏',
     keyboardGuideAria: '电脑键盘对应琴键示意图',
-    keyboardGuideNote: '除使用电脑键盘 A–L / ; 与黑键 W E T Y U O P 自由演奏外，也可直接点击或滑奏下方 3D 钢琴琴键。',
+    keyboardGuideNote: '用电脑键盘 A–L / ;（白键）与 W E T Y U O P（黑键）弹奏，或直接点击 / 滑动下方 3D 琴键。',
     shortcutPlayPause: '播放 / 暂停',
     shortcutRestart: '重头开始演奏',
     shortcutPedal: '按住延音踏板',
@@ -606,6 +617,9 @@ const UI_TEXT_ZH: UiTextBundle = {
     leadSolfegeLabel: '主旋律唱音',
     movableDoBadge: '首调',
     fixedDoBadge: '固定调',
+    hideBarTitle: '隐藏主旋律唱音栏',
+    showBarBtn: '唱音栏',
+    nextPhrasePrefix: '下一句',
   },
 };
 
@@ -627,9 +641,9 @@ const UI_TEXT_EN: UiTextBundle = {
     resetView: 'Reset View',
   },
   home: {
-    subtitle: 'Immersive 3D Piano Visualizer & Fingering Coach',
-    pill3dKeys: '3D Piano Modeling',
-    pillHands: 'Translucent Hand IK',
+    subtitle: '3D piano visualizer and fingering practice',
+    pill3dKeys: '88-Key 3D Piano',
+    pillHands: 'Natural Fingering',
     pillModes: 'Waterfall / Sheet',
     all: 'All',
     searchPlaceholder: 'Search titles, composers, Jay Chou, Chopin, Hisaishi, or key…',
@@ -648,7 +662,7 @@ const UI_TEXT_EN: UiTextBundle = {
     songCountSuffix: (count) => `${count}`,
     alsoKnownAs: (alias) => `aka ${alias}`,
     footerPrefix: 'Play freely with keyboard',
-    footerSuffix: 'or enter a song to click / slide on the 3D keys',
+    footerSuffix: 'or open a piece and click / slide on the 3D keys',
     artistFilterPop: 'Artist Filter',
     artistFilterEtude: 'Composer / Method',
     artistFilterOst: 'Composer Filter',
@@ -729,18 +743,22 @@ const UI_TEXT_EN: UiTextBundle = {
   settingsDrawer: {
     title: 'Playback & Visual Settings',
     closeAria: 'Close settings',
-    sectionVisual: 'Visuals & Coaching',
+    sectionVisual: 'Visuals & Practice',
     handsLabel: 'Translucent Hands',
-    handsDesc: 'Show 3D articulated hands, finger strikes, and wrist lifts',
+    handsDesc: 'Show 3D hands pressing keys with crossover lifts',
     dynamicsLabel: 'Dynamics & Ripples',
-    dynamicsDesc: 'Scale key glow and ripples by velocity (pp–ff)',
+    dynamicsDesc: 'Key glow and ripples respond to touch velocity (pp–ff)',
     pedalLabel: 'Sustain Pedal',
-    pedalDesc: 'Show score Ped. marks, 3D damper rail, and live pedal state',
+    pedalDesc: 'Show pedal marks, linked pedals, and live state',
     metronomeLabel: 'Metronome',
-    metronomeDesc: 'Woodblock click accenting each bar downbeat',
+    metronomeDesc: 'Click cue marking each bar downbeat',
     sectionVocalLyrics: 'Vocal Solfège',
+    solfegeSystemLabel: 'Solfège System',
+    fixedDoOption: 'Fixed Do',
+    movableDoOption: 'Movable Do',
+    vocalSingToggle: 'Vocal Singing',
     vocalModeLabel: 'Lead Solfège Voice',
-    vocalModeHint: 'Sings only the lead melody line (no chord stacking)',
+    vocalModeHint: 'Sings the lead melody line only, without chord stacking',
     vocalChoices: [
       { value: 'off', label: 'Off' },
       { value: 'movable', label: 'Movable Do' },
@@ -748,16 +766,16 @@ const UI_TEXT_EN: UiTextBundle = {
     ],
     vocalVolumeLabel: 'Vocal Volume',
     showLyricsBarLabel: 'Show lead solfège bar',
-    showLyricsBarDesc: 'Show a compact lead melody solfège ribbon above the waterfall',
+    showLyricsBarDesc: 'Show a steady phrase solfège bar above the waterfall',
     sectionBadge: 'Note Hint Overlay',
-    badgeHint: 'Syncs labels on waterfall notes, fingertips, and sheet music',
+    badgeHint: 'Sync labels across waterfall notes, fingertips, and sheet music',
     sectionKeyLabels: 'Key Labels',
     sectionWaterfallSpeed: 'Waterfall Fall Speed',
     fallRate: 'Fall Rate',
     sectionCamera: 'Camera Preset',
     sectionKeyboardGuide: 'Keyboard Free Play',
     keyboardGuideAria: 'Computer keyboard to piano key mapping',
-    keyboardGuideNote: 'Use keys A–L / ; (white) and W E T Y U O P (black), or click/slide directly on the 3D piano keys.',
+    keyboardGuideNote: 'Play with A–L / ; (white) and W E T Y U O P (black), or click / slide on the 3D keys.',
     shortcutPlayPause: 'Play / Pause',
     shortcutRestart: 'Restart Song',
     shortcutPedal: 'Hold Sustain Pedal',
@@ -826,6 +844,9 @@ const UI_TEXT_EN: UiTextBundle = {
     leadSolfegeLabel: 'Lead Solfège',
     movableDoBadge: 'Movable Do',
     fixedDoBadge: 'Fixed Do',
+    hideBarTitle: 'Hide lead solfège bar',
+    showBarBtn: 'Solfège Bar',
+    nextPhrasePrefix: 'Next',
   },
 };
 

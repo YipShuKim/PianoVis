@@ -151,6 +151,7 @@ export interface VisualizerSettings {
   showPedal: boolean;
   keyLabelMode: KeyLabelMode;
   metronomeEnabled: boolean;
+  solfegeSystem: 'fixed' | 'movable';
   vocalSolfegeMode: VocalSolfegeMode;
   vocalSolfegeVolume: number;
   showLyricsBar: boolean;
@@ -185,6 +186,7 @@ export const DEFAULT_SETTINGS: VisualizerSettings = {
   showPedal: true,
   keyLabelMode: 'note',
   metronomeEnabled: false,
+  solfegeSystem: 'fixed',
   vocalSolfegeMode: 'off',
   vocalSolfegeVolume: 0.72,
   showLyricsBar: true,

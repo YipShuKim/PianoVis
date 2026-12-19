@@ -392,11 +392,28 @@ export class PianoAudioEngine {
     }
 
     if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
+      this.kickWebKitClock(ctx);
       try {
         await ctx.resume();
       } catch {
         // Autoplay policy may still block until next gesture; safe to ignore.
       }
+      if (ctx.state === 'running') {
+        this.kickWebKitClock(ctx);
+      }
+    }
+  }
+
+  /** Plays a 1-sample silent buffer to wake WebKit's hardware audio clock on iOS/iPadOS. */
+  private kickWebKitClock(ctx: AudioContext): void {
+    try {
+      const buf = ctx.createBuffer(1, 1, ctx.sampleRate);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // Safe to ignore on restricted audio states
     }
   }
 

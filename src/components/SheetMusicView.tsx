@@ -1176,8 +1176,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
     // Compute dynamic vertical layout clearances so note badges, crossover badges, and Ped. never overlap
     const badgeMode = settings.noteBadgeMode;
-    const solfegeSystem: 'fixed' | 'movable' =
-      settings.vocalSolfegeMode === 'movable' ? 'movable' : 'fixed';
+    const solfegeSystem: 'fixed' | 'movable' = settings.solfegeSystem;
     const showBadge = badgeMode !== 'none';
     const badgeFontSize =
       badgeMode === 'finger' ? 10.2 : badgeMode === 'jianpu' ? 9.4 : 8.4;
@@ -1312,7 +1311,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       pedalY,
       svgHeight,
     };
-  }, [song, pxPerBeat, settings.noteBadgeMode, settings.vocalSolfegeMode]);
+  }, [song, pxPerBeat, settings.noteBadgeMode, settings.solfegeSystem]);
 
   const activeNoteIdsKey = useMemo(() => {
     if (snapshot.activeNotes.length === 0) return '';

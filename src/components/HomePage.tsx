@@ -140,11 +140,11 @@ const SORT_LABELS_BY_LANG: Record<AppLanguage, Record<SortByMode, string>> = {
 };
 
 const CATEGORY_SECTION_SUB_EN: Record<SongCategory, string> = {
-  beginner: 'Catchy melodies ideal for first steps and hand coordination',
+  beginner: 'Simple melodies for learning keys and basic coordination',
   etude: 'Classic Beyer, Czerny, Burgmüller, Hanon & Clementi exercises',
-  classical: 'Baroque, Classical, Romantic & Impressionist piano repertoire',
+  classical: 'Baroque, Classical, Romantic & Impressionist piano pieces',
   ost: 'Film scores, anime OSTs & modern solo piano favorites',
-  pop: 'Curated Mandarin pop piano arrangements with expressive accompaniment',
+  pop: 'Curated Mandarin & international pop piano songs',
 };
 
 const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
@@ -188,11 +188,11 @@ const KEY_CHIPS: { value: KeyFilter; label: string }[] = [
 ];
 
 const CATEGORY_SECTION_META: Record<SongCategory, { title: string; subtitle: string }> = {
-  beginner: { title: '启蒙音乐', subtitle: '旋律朗朗上口，适合零基础熟悉键盘与双手配合' },
-  etude: { title: '练习曲', subtitle: '拜厄、车尔尼、布格缪勒、哈农与克莱门蒂经典基本功训练' },
-  classical: { title: '古典音乐', subtitle: '巴洛克、古典、浪漫派与印象派经典钢琴文献' },
-  ost: { title: '影视与纯音乐', subtitle: '电影配乐、动漫原声与现代新世纪钢琴独奏经典' },
-  pop: { title: '流行音乐', subtitle: '精选华语流行代表作，体验现代伴奏织体与延音' },
+  beginner: { title: '启蒙音乐', subtitle: '旋律简单好听，适合入门认键与双手配合' },
+  etude: { title: '练习曲', subtitle: '拜厄、车尔尼、布格缪勒、哈农与克莱门蒂经典练习' },
+  classical: { title: '古典音乐', subtitle: '巴洛克、古典、浪漫与印象派经典钢琴曲' },
+  ost: { title: '影视与纯音乐', subtitle: '电影配乐、动漫原声与现代纯音乐精选' },
+  pop: { title: '流行音乐', subtitle: '精选华语与欧美流行钢琴曲' },
 };
 
 function getKeyGroup(sharps: number): 'natural' | 'sharp' | 'flat' {
@@ -859,13 +859,13 @@ export const HomePage: React.FC<HomePageProps> = ({
       lang === 'en'
         ? [
             { key: 'natural', title: 'Natural (C Major / A Minor)', subtitle: 'White-key home tonality for easy reading' },
-            { key: 'sharp', title: 'Sharp Keys (♯)', subtitle: 'Bright and crisp sharp tonalities' },
-            { key: 'flat', title: 'Flat Keys (♭)', subtitle: 'Warm and lyrical flat tonalities' },
+            { key: 'sharp', title: 'Sharp Keys (♯)', subtitle: 'Bright sharp tonalities' },
+            { key: 'flat', title: 'Flat Keys (♭)', subtitle: 'Warm flat tonalities' },
           ]
         : [
-            { key: 'natural', title: '无升降号 (C 大调 / a 小调)', subtitle: '纯白键主调，便于直观理解音程与唱名' },
-            { key: 'sharp', title: '升号调 (♯)', subtitle: '明亮清澈的升号调性体系' },
-            { key: 'flat', title: '降号调 (♭)', subtitle: '温润抒情的降号调性体系' },
+            { key: 'natural', title: '无升降号 (C 大调 / a 小调)', subtitle: '纯白键主调，容易上手读谱' },
+            { key: 'sharp', title: '升号调 (♯)', subtitle: '明亮清澈的升号调' },
+            { key: 'flat', title: '降号调 (♭)', subtitle: '柔和抒情的降号调' },
           ];
     return keyGroups
       .map((g) => ({

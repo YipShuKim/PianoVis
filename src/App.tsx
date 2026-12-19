@@ -66,6 +66,12 @@ function loadInitialSettings(): VisualizerSettings {
       parsed.vocalSolfegeMode && VALID_VOCAL_MODES.has(parsed.vocalSolfegeMode)
         ? parsed.vocalSolfegeMode
         : DEFAULT_SETTINGS.vocalSolfegeMode;
+    const migratedSolfegeSystem: 'fixed' | 'movable' =
+      parsed.solfegeSystem === 'fixed' || parsed.solfegeSystem === 'movable'
+        ? parsed.solfegeSystem
+        : migratedVocalMode === 'movable'
+          ? 'movable'
+          : 'fixed';
     const migratedVocalVolume =
       typeof parsed.vocalSolfegeVolume === 'number' && Number.isFinite(parsed.vocalSolfegeVolume)
         ? Math.max(0, Math.min(1, parsed.vocalSolfegeVolume))
@@ -79,6 +85,7 @@ function loadInitialSettings(): VisualizerSettings {
       ...parsed,
       noteBadgeMode: migratedNoteBadgeMode,
       showFingering: migratedNoteBadgeMode !== 'none',
+      solfegeSystem: migratedSolfegeSystem,
       vocalSolfegeMode: migratedVocalMode,
       vocalSolfegeVolume: migratedVocalVolume,
       showLyricsBar: migratedShowLyricsBar,
@@ -389,7 +396,20 @@ export const App: React.FC = () => {
 
   const handleUpdateSettings = useCallback(
     (patch: Partial<VisualizerSettings>) => {
-      setSettings((prev) => ({ ...prev, ...patch }));
+      setSettings((prev) => {
+        const next: VisualizerSettings = { ...prev, ...patch };
+        if (patch.solfegeSystem !== undefined && patch.vocalSolfegeMode === undefined) {
+          if (prev.vocalSolfegeMode !== 'off') {
+            next.vocalSolfegeMode = patch.solfegeSystem;
+          }
+        } else if (
+          (patch.vocalSolfegeMode === 'fixed' || patch.vocalSolfegeMode === 'movable') &&
+          patch.solfegeSystem === undefined
+        ) {
+          next.solfegeSystem = patch.vocalSolfegeMode;
+        }
+        return next;
+      });
     },
     [],
   );

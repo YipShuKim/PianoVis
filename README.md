@@ -57,3 +57,4 @@ npm run check:hands  # 全库手键几何对齐审计
 
 - 本项目基于 [MIT License](LICENSE) 开源（Copyright © 2026 ypwhs）。仓库地址：<https://github.com/ypwhs/PianoVis>
 - 曲目与开源资源来源详见 [docs/SCORE_SOURCES.md](docs/SCORE_SOURCES.md)。
+- 乐曲谱子录入、清洗与验收流程详见 [docs/SCORE_INGESTION_GUIDE.md](docs/SCORE_INGESTION_GUIDE.md)。

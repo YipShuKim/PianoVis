@@ -8,16 +8,16 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **726 首** 曲目（5 首内置启蒙乐曲 + 721 份独立 JSON 乐谱）：
+当前版本共收录 **941 首** 曲目（5 首内置启蒙乐曲 + 936 份独立 JSON 乐谱）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
-| 练习曲（Etude） | 151 | `ya-luotao/dacapo`（MusicXML）+ Mutopia Project（`HOAI-droid/Pianooo`）+ `piano-midi.de` + `hsdllcw/everyonepiano-music-database`（拜厄 101 共 41 + 哈农 1–20 + 车尔尼 599/821/840 + 布格缪勒 Op.100/109 + 克莱门蒂 Op.36 + 库劳 Op.20 + 巴赫二部创意曲/小前奏曲） |
-| 古典音乐（Classical） | 135 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 86 首（35 + 25 + 26）+ `hsdllcw/everyonepiano-music-database` 8 首 |
-| 影视与纯音乐（OST） | 89 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 59 首（8 + 51，全部为真实开源乐谱） |
-| 华语流行音乐（Pop） | 273 | `music-x-lab/POP909-Dataset` 195 首（基础 45 + 扩展 150）+ `hsdllcw/everyonepiano-music-database` 78 首（陈奕迅专题 24 + 冯曦妤《A Little Love》1 + 华语世纪金曲 53） |
-| **合计** | **726** | **内置 5 首 + `public/scores/*.json` 721 份** |
+| 练习曲（Etude） | 219 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project（`HOAI-droid/Pianooo`）+ `piano-midi.de` + `hsdllcw/everyonepiano-music-database`（拜厄 101 共 80、哈农 1–31、车尔尼 599/821/840、布格缪勒 Op.100/109、克莱门蒂 Op.36/教程、库劳 Op.20、巴赫创意曲/小前奏曲/笔记本） |
+| 古典音乐（Classical） | 180 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 126 首（35 + 25 + 26 + 40）+ `hsdllcw/everyonepiano-music-database` 13 首（8 + 5） |
+| 影视与纯音乐（OST） | 137 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首（8 + 51 + 48，覆盖电影、华语经典电视剧、游戏与动漫） |
+| 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首（基础 45 + 扩展 150）+ `hsdllcw/everyonepiano-music-database` 132 首（陈奕迅专题 24 + 冯曦妤《A Little Love》1 + 华语/欧美流行金曲 107） |
+| **合计** | **941** | **内置 5 首 + `public/scores/*.json` 936 份** |
 
 ---
 
@@ -41,28 +41,29 @@
 
 ---
 
-## 三、钢琴练习曲（`etude-*.json`，151 首）
+## 三、钢琴练习曲（`etude-*.json`，219 首）
 
 - **目录与文件**：`public/scores/etude-*.json`、`src/data/catalog/etudeCatalog.ts`、`src/data/songDetailsEtude.ts`
 - **来源汇总**：
   - [`ya-luotao/dacapo`](https://github.com/ya-luotao/dacapo)（MIT License，MusicXML，源自 IMSLP / Edition Peters 等公版乐谱）
+  - [`EndeavorYen/Rexiano`](https://github.com/EndeavorYen/Rexiano)（第 6 波新增 37 首：拜厄 Op.101 No.8–31、车尔尼 Op.821 No.12/17、布格缪勒 Op.100 No.11/12/13/16/18、巴赫《安娜·玛格达莲娜笔记本》6 首）
   - **Mutopia Project** 公版 MIDI（经由 [`HOAI-droid/Pianooo`](https://github.com/HOAI-droid/Pianooo) 收录）
   - [`piano-midi.de`](http://www.piano-midi.de/)（镜像数据集仓库：[`cheriell/ClassicalPianoMIDI-dataset`](https://github.com/cheriell/ClassicalPianoMIDI-dataset)，SMF MIDI 格式）
-  - [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（经公开规范 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，用于补充车尔尼 Op. 599、拜厄 Op. 101 与哈农 No. 11–20）
-- **教材与作曲家明细（共 151 首，全部校准为英皇 / 中国考级 1–7 级）**：
-  - **拜厄（Ferdinand Beyer，41 首）**：原有 3 首 Op. 101（`dacapo`）+ 24 首 + 追加 14 首 Op. 101 核心里程碑（`everyonepiano-music-database`）。
-  - **哈农（Charles-Louis Hanon，20 首，No. 1–20 全收）**：No. 1–10 源自 Mutopia Project（`HOAI-droid/Pianooo`）；No. 11–20 源自 `everyonepiano-music-database`。
-  - **车尔尼（Carl Czerny，42 首）**：Op. 599 共 **24 首**（No. 11 `dacapo`；No. 1–10、12–22、36、100 `everyonepiano-music-database`），Op. 821 No. 1–10（10 首，Mutopia Project），Op. 840 No. 1–8（8 首，Mutopia Project）。
-  - **布格缪勒（Friedrich Burgmüller，21 首）**：Op. 100 新增 8 首（No. 3–8、10、17，Mutopia Project）+ 原有 Op. 100 No. 1/2/9/15 及 Op. 109 共 9 首（`piano-midi.de`）。
-  - **克莱门蒂（Muzio Clementi，16 首）**：Op. 36 小奏鸣曲精选 16 个乐章（`piano-midi.de`）。
+  - [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（经公开规范 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，用于补充车尔尼 Op. 599、拜厄 Op. 101 与哈农 No. 11–31）
+- **教材与作曲家明细（共 219 首，全部校准为英皇 / 中国考级 1–7 级）**：
+  - **拜厄（Ferdinand Beyer，80 首）**：Op. 101 No. 8–31、42–106 核心里程碑（`dacapo` 3 首、`Rexiano` 24 首、`everyonepiano-music-database` 53 首）。
+  - **哈农（Charles-Louis Hanon，31 首，No. 1–31 齐套）**：No. 1–10 源自 Mutopia Project（`HOAI-droid/Pianooo`）；No. 11–31 源自 `everyonepiano-music-database`。
+  - **车尔尼（Carl Czerny，44 首）**：Op. 599 共 **24 首**（No. 11 `dacapo`；No. 1–10、12–22、36、100 `everyonepiano-music-database`），Op. 821 共 12 首（No. 1–10 Mutopia；No. 12/17 `Rexiano`），Op. 840 No. 1–8（8 首，Mutopia Project）。
+  - **布格缪勒（Friedrich Burgmüller，26 首）**：Op. 100 共 17 首（No. 1/2 `dacapo`；No. 3–10/15/17 Mutopia；No. 11/12/13/16/18 `Rexiano`）及 Op. 109 共 9 首（`piano-midi.de`）。
+  - **克莱门蒂（Muzio Clementi，18 首）**：Op. 36 小奏鸣曲精选 16 个乐章（`piano-midi.de`）+ 键盘教程第 1–2 课（`Pianooo`）。
   - **库劳（Friedrich Kuhlau，3 首）**：小奏鸣曲 Op. 20 No. 1 三个乐章（Mutopia Project）。
-  - **巴赫与亨德尔（8 首）**：巴赫二部创意曲 BWV 772、775、779、784，小前奏曲 BWV 924a、926、928 与亨德尔 HWV 585（Mutopia Project）。
+  - **巴赫与亨德尔（17 首）**：二部创意曲 BWV 772、775、779、784，小前奏曲 BWV 924a、926、928，指法练习 BWV 994，进行曲 BWV Anh.127，波洛涅兹 BWV Anh.128，《安娜·玛格达莲娜笔记本》BWV Anh.113/117a/118/119/120/121，及亨德尔 HWV 585（Mutopia / `Rexiano` / `Pianooo`）。
 
 ---
 
-## 四、扩展古典钢琴乐谱（`cls-*.json`，94 首）
+## 四、扩展古典钢琴乐谱（`cls-*.json`，139 首）
 
-- **来源数据库**：[`piano-midi.de`](http://www.piano-midi.de/)（镜像数据集仓库：[`cheriell/ClassicalPianoMIDI-dataset`](https://github.com/cheriell/ClassicalPianoMIDI-dataset)，SMF MIDI 格式，**86 首**）+ [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，**8 首**）
+- **来源数据库**：[`piano-midi.de`](http://www.piano-midi.de/)（镜像数据集仓库：[`cheriell/ClassicalPianoMIDI-dataset`](https://github.com/cheriell/ClassicalPianoMIDI-dataset)，SMF MIDI 格式，**126 首**）+ [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，**13 首**）
 - **目录与文件**：`public/scores/cls-*.json`、`src/data/catalog/classicalExtraCatalog.ts`、`src/data/songDetailsClassicalExtra.ts`、`src/data/catalog/classicalMoreCatalog.ts`、`src/data/songDetailsClassicalMore.ts`
 - **首轮扩展（35 首，94,377 个音符）**：
   - **肖邦（Frédéric Chopin，9 首）**：《幻想即兴曲》（`cls-chpn-op66`）、《革命练习曲》（`cls-chpn-op10-e12`）、《黑键练习曲》（`cls-chpn-op10-e05`）、《冬风练习曲》（`cls-chpn-op25-e11`）、《英雄波兰舞曲》（`cls-chpn-op53`）、《华丽大圆舞曲》（`cls-chp-op18`）、《雨滴前奏曲 Op. 28 No. 15》（`cls-chpn-p15`）、《降 D 大调夜曲 Op. 27 No. 2》（`cls-chpn-op27-2`）、《葬礼进行曲 Op. 35 No. 3》（`cls-chpn-op35-3`）。
@@ -86,6 +87,9 @@
 - **第三批扩充（34 首：`piano-midi.de` 26 首 + `everyonepiano-music-database` 8 首）**：
   - **`piano-midi.de`（26 首）**：贝多芬（《告别》《Op.10 No.1》《槌子键琴》《热情 II》）、莫扎特（K.332 I、K.311 I、K.545 III）、肖邦（Op.25 No.2/3、Op.33 No.2、Op.28 No.6/20/24）、李斯特（《狩猎》、匈牙利狂想曲第十二号、《拉科齐进行曲》）、拉赫玛尼诺夫（Op.23 No.2/3）、德彪西（贝加摩组曲小步舞曲/帕斯比叶舞曲）、拉威尔（《斯卡波》）、巴拉基列夫（《伊斯拉美》）、舒伯特（《流浪者幻想曲 I》、Op.142 No.3）、阿尔贝尼兹（Op.165 No.1）、格里格（《小矮人》）。
   - **`everyonepiano-music-database`（8 首）**：巴赫（《哥德堡变奏曲：咏叹调》《耶稣，世人仰望的喜悦》）、肖邦（《小狗圆舞曲 Op.64 No.1》《离别练习曲 Op.10 No.3》）、圣-桑（《天鹅》）、施特劳斯（《拉德斯基进行曲》《蓝色多瑙河》）、比才（《卡门：哈巴涅拉》）。
+- **第四批扩充（第 6 波，45 首：`piano-midi.de` 40 首 + `everyonepiano-music-database` 5 首）**：
+  - **`piano-midi.de`（40 首）**：贝多芬（Op.10 No.1 III、《告别 III》、Op.90 I、Op.22 I）、莫扎特（K.330 III、K.333 I、K.570 I）、海顿（Hob.XVI:33 I、Hob.XVI:35 I）、肖邦（Op.35 I/II/IV、Op.28 No.1/3/16/22、Op.25 No.4、Op.7 No.1）、李斯特（《帕格尼尼大练习曲》No.1/2/4/5/6、匈牙利狂想曲第十号）、勃拉姆斯（Op.118 No.2、Op.117 No.2）、拉赫玛尼诺夫（Op.23 No.7、Op.32 No.13）、阿尔贝尼兹（《格拉纳达》《加泰罗尼亚》《阿斯图里亚斯》）、舒伯特（D.960 I、Op.142 No.2）、舒曼（Op.15 No.4/12、Op.68 No.12）、德彪西（《洋娃娃的小夜曲》）、门德尔松（《猎歌》《晨歌》）、拉威尔（《夜蛾》）。
+  - **`everyonepiano-music-database`（5 首）**：门德尔松《婚礼进行曲》、瓦格纳《婚礼合唱》、门德尔松《春之歌 Op.62 No.6》、舒伯特《鳟鱼 D.550》、奥芬巴赫《船歌（霍夫曼的故事）》。
 - **数据转换与整理说明**：
   - 使用 Python 标准库解析原 SMF MIDI 中的速度变化、拍号、调号、CC64 延音踏板事件与力度曲线。
   - 优先保留原曲双音轨左右手分轨，多声部与踏板低音轨（如 `mendel_op19_1`、`grieg_spring`、`rac_op3_2`、`rav_eau`）单独归并校验，同时保留作曲家原意的双手交叉演奏段落。
@@ -94,7 +98,7 @@
 
 ---
 
-## 五、影视与纯音乐钢琴乐谱（`ost-*.json`，89 首）
+## 五、影视与纯音乐钢琴乐谱（`ost-*.json`，137 首）
 
 - **目录与文件**：`public/scores/ost-*.json`、`src/data/catalog/modernPianoCatalog.ts`、`src/data/songDetailsModernPiano.ts`
 - **真实来源汇总（共 38 首，全部源自公开开源乐谱，零自造旋律）**：
@@ -107,14 +111,15 @@
      - **理查德·克莱德曼（Richard Clayderman，5 首）**：《水边的阿狄丽娜》、《秋日私语》、《童年的回忆》、《蓝色的爱》、《梁祝（钢琴版）》。
      - **电影配乐与新古典（5 首）**：汉斯·季默《星际穿越：玉米地追逐》、卢多维科·艾奥迪《白云》《Experience》、扬·提尔森《艾米丽圆舞曲》《另一个夏天的童谣》。
      - **动漫原声（5 首）**：《铃芽之旅》、《Sparkle（你的名字。）》、《Unravel》、《Orange（四月是你的谎言）》、《哀与悲》。
-  2. **[`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database) 经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码（59 首）**：
+  2. **[`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database) 经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码（107 首）**：
      - **首轮补齐（8 首，6,805 个音符）**：石进《夜的钢琴曲五/六/四/二》（4 首）、DJ Okawari《Luv Letter（情书）》、久石让《天空之城》、坂本龙一《Energy Flow》《Aqua》。
      - **二轮扩充（51 首）**：石进《夜的钢琴曲》其他独立编号（1/3/7/8/9/10/11/12/13/14/15/31，共 12 首）、吉卜力/久石让（6 首：《风之谷》《幽灵公主》《旅路（起风了）》《向日葵之家的圆舞曲》《世界的约定》《Mother》）、坂本龙一（4 首：`Forbidden Colours`/`Opus`/`andata`/`Solitude`）、克莱德曼（3 首：《星空》《罗密欧与朱丽叶》《乒乓之恋》）、马克西姆（2 首：《克罗地亚狂想曲》《出埃及记》）、新世纪纯音乐（4 首：《风居住的街道》《神秘园之歌》《安妮的仙境》《初雪》）、经典电影原声（6 首：《我心永恒》《星光之城》《加勒比海盗》《天堂电影院》《辛德勒的名单》《月亮河》）、动漫与 Vocaloid（14 首：《千本樱》《鸟之诗》《青鸟》《穿越时空的思念》《打上花火》《Lemon》《Secret Base》《名侦探柯南主题曲》《直到世界的尽头》《残酷天使的行动纲领》《潮鸣》《团子大家族》《红莲华》《亡灵序曲》）。
-- **收录边界说明**：坂本龙一《Rain》未在公开开源仓库命中独立可靠的完整钢琴谱；`ost-mia-sebastian` 源文件仅 172 音符未达完整版阈值，故遵循“宁缺毋滥、零编造”原则暂不强行录入。
+     - **第 6 波影视 / 电视剧 / 游戏扩充（48 首）**：华语电视剧/电影 17 首（《雨蝶》《六月的雨》《一直很安静》《逍遥叹》《三寸天堂》《凉凉》《无羁 / 忘羡》《红颜劫》《凤凰于飞》《情非得已》《千年等一回》《云宫迅音》《敢问路在何方》《铁血丹心》《倩女幽魂》《美丽的神话》《路小雨》）、《你的名字。》/ RADWIMPS 3 首（《没什么大不了》《前前前世》《梦灯笼》）、欧美影视原声 16 首（《七神之光》《海德薇变奏曲》《霍比特人的故乡》《May It Be》《教父圆舞曲》《温柔的倾诉》《贝拉的摇篮曲》《随它吧》《请记住我》《试飞》《侏罗纪公园主题曲》《阿甘正传》《飞屋环游记》《Now We Are Free》《戴维·琼斯》《地平线彼端》）、游戏原声 12 首（《扎纳尔坎德》《迷失森林》《塞尔达传说主题曲》《超级马里奥主题曲》《水下关卡》《草地关卡》《俄罗斯方块》《Megalovania》《Sweden》《Dearly Beloved》《去往遥远的时代》《Bad Apple!!》）。
+- **收录边界说明**：坂本龙一《Rain》未在公开开源仓库命中独立可靠的完整钢琴谱；`ost-mia-sebastian`、`ost-film-star-wars-force`、`ost-film-inception-time` 音符数偏少未达完整版阈值；`ost-film-por-una-cabeza`（半音簇 34.3%）、`ost-game-un-owen`（半音簇 57.8%）被质量门禁拦截剔除。
 
 ---
 
-## 六、华语流行钢琴乐谱（`pop-*.json`，273 首）
+## 六、华语与欧美流行钢琴乐谱（`pop-*.json`，327 首）
 
 ### 1. `POP909-Dataset`（195 首）
 
@@ -132,17 +137,20 @@
   - `pop-eason-fushishanxia`《富士山下》（2,634 音符，独立华彩独奏编配，区别于 `pop-609`《爱情转移》1,608 音符）、`pop-eason-k-song-king`《K歌之王》、《浮夸》（`fukua`）、《孤勇者》（`guyongzhe`）、《好久不见》（`long-time-no-see`）、《淘汰》（`elimination`）、《最佳损友》（`best-friend`）、《你的背包》（`your-backpack`）、《稳稳的幸福》（`steady-happiness`）、《单车》（`bike`）、《红玫瑰（陈奕迅原版）》（`red-rose`）、《我们》（`us`）、《陪你度过漫长岁月》（`companion`）、《让我留在你身边》（`stay-with-me`）、《圣诞结》（`christmas`）、《人来人往》（`people-come-and-go`）、《一丝不挂》（`unattached`）、《苦瓜》（`bitter-melon`）、《倾城》（`qingcheng`）、《Lonely Christmas》（`lonely-christmas`，拍号修正为 `4/4`）、《兄妹》（`xiongmei`）、《你给我听好》（`nigeiwotinghao`）、《婚礼的祝福》（`hunlidezhufu`）、《岁月如歌》（`suiyueruge`）。
 - **加工与校验**：全部 24 首满足 `firstBeat === 0.0`、`pickupBeats === 0`、0 左右手倒置/重叠交叉、单手并发 ≤ 5、跨度 ≤ 13 半音、MIDI `21..108`、力度 `0.15..1.0`、指法 `1..5`、`tempoMarking` 100% 对齐双语词表。
 
-### 3. 其他点名流行曲目与华语世纪金曲（54 首）
+### 3. 其他点名流行曲目与华语/欧美金曲（108 首）
 
 - **来源与解析**：[`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)，经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码。
 - **冯曦妤《A Little Love》（1 首）**：`pop-fiona-a-little-love`（1,510 个音符，`80 BPM` `Andante`，`F 大调 (1♭)`，6 级）。
-- **华语世纪金曲扩充（`pop-famous-*.json`，53 首，59,537 个音符）**：周杰伦 12 首（《告白气球》《青花瓷》《稻香》《七里香》《兰亭序》《珊瑚海》《枫》《一路向北》《烟花易冷》《安静》《彩虹》《听妈妈的话》）、林俊杰 7 首（《江南》《可惜没如果》《不为谁而作的歌》《她说》《醉赤壁》《小酒窝》《关键词》）、冯曦妤《Proud of You》1 首、Beyond 3 首（《海阔天空》《光辉岁月》《喜欢你》）、张国荣 / 李宗盛 2 首（《风继续吹》《当爱已成往事》）、邓紫棋 3 首（《泡沫》《光年之外》《多远都要在一起》）、邓丽君 2 首（《月亮代表我的心》《漫步人生路》）、孙燕姿《天黑黑》1 首、五月天 3 首（《知足》《倔强》《温柔》）及 19 首华语经典（《大鱼》《起风了》《那些年》《平凡之路》《体面》《后来》《童话》《可惜不是你》《月半小夜曲》《追光者》《年少有为》《演员》《认真的雪》《隐形的翅膀》《夜空中最亮的星》《千千阙歌》《至少还有你》《大海》《小情歌》）。（审计剔除 1 份半音簇异常源文件《朋友》。）
+- **华语世纪金曲第一批（`pop-famous-*.json`，53 首，59,537 个音符）**：周杰伦 12 首、林俊杰 7 首、冯曦妤《Proud of You》1 首、Beyond 3 首、张国荣 / 李宗盛 2 首、邓紫棋 3 首、邓丽君 2 首、孙燕姿 1 首、五月天 3 首及 19 首华语经典。（审计剔除 1 份半音簇异常源文件《朋友》。）
+- **第 6 波华语精选与欧美流行经典（`pop-famous-*.json`，54 首，69,591 个音符；`pop-famous-*` 合计 107 首 / 129,128 音符）**：
+  - **华语精选（35 首）**：张学友 4 首（《吻别》《一千个伤心的理由》《她来听我的演唱会》《祝福》）、周杰伦 7 首（《星晴》《说好不哭》《退后》《轨迹》《借口》《给我一首歌的时间》《等你下课》）、其他华语经典 24 首（《冰雨》《我怀念的》《分手快乐》《慢冷》《寂寞寂寞就好》《刚刚好》《李白》《模特》《断桥残雪》《烟火里的尘埃》《以后别做朋友》《你，好不好？》《爱人错过》《欧若拉》《小半》《奇妙能力歌》《安和桥》《盛夏的果实》《这世界那么多人》《红色高跟鞋》《爱很简单》《普通朋友》《大城小爱》《来自天堂的魔鬼》）。
+  - **欧美经典（19 首）**：`Someone Like You`、`Rolling in the Deep`、`Viva La Vida`、`Fix You`、`Hey Jude`、`Bohemian Rhapsody`、`Perfect`、`Shape of You`、`All of Me`、`Love Story`、`When I Was Your Man`、`You Raise Me Up`、`Right Here Waiting`、`Yesterday Once More`、`Imagine`、`Faded`、`Shallow`、`A Thousand Years`、`Just the Way You Are`。（跳过音符不足 350 的 `beatles-yesterday`。）
 
 ---
 
 ## 七、通用谱面清洗与质量校验
 
-对全部乐谱（合计 **721 份** 独立 JSON 乐谱 + 5 首内置编配 = **726 首**）统一执行了以下清洗与校验流程：
+对全部乐谱（合计 **936 份** 独立 JSON 乐谱 + 5 首内置编配 = **941 首**）统一执行了以下清洗与校验流程：
 
 1. **整小节前导空白与尾随静音裁剪（Leading/Trailing Silence Trim）**：
    - 针对原有 275 份乐谱执行整小节（`shiftMeasures * beatsPerMeasure`）偏移清洗，共裁剪 **37 首**（36 首前导空小节 + 1 首尾随长静音，完整保留弱起拍 `pickupBeats` 与小节强弱拍对齐，同步更新 `pedalEvents`、`dynamics`、`totalBeats` 与预览谱条 `previewNotes`）。
@@ -151,8 +159,8 @@
 2. **音高有序的左右手分离**：在全量 195 首流行乐谱及 8 首 POP909 儿歌中实施动态音高排序分轨（保证同时及重叠时窗内满足 `max(left.midi) <= min(right.midi)`），彻底消除男声低音旋律与左手伴奏倒置引起的“手部重叠/打架”现象（校验结果：同时刻倒置为 `0`，延音重叠交叉为 `0`），单手并发上限 5 音，新增流行曲目单手跨度控制在 `14` 半音以内。
 3. **人体工学指法与边界约束**：分轨后统一重算舒适的 `1..5` 指法编号，音高严格限定在 `21..108`，力度归一化至 `0.15..1.0`，零 `NaN` / `inf` / 负时间戳。
 4. **倍速与调性校准**：对原数据集中出现半拍记谱（Half-time）的曲目（如 `pop-609`、`pop-296`、`pop-304`、`pop-386`、`pop-462`、`pop-580`）统一进行 2× 节拍缩放与 BPM 修正；核校与实际主和弦走向不符的相对大小调标签（如 `pop-067` `B` 大调、`pop-494` `C` 大调），并通过音高直方图与终结和弦核验修正 `beginnerExtraCatalog.ts` 中 9 首启蒙曲目的错标调号（包括 `beg-donkey`《小毛驴》`F 大调 → D♭ 大调 (5♭)`）。
-5. **速度术语与元数据清理**：全部 726 首曲目的 `tempoMarking` 均与 `src/utils/musicTheory.ts` 的双语词表一一对应；清理全部 `names.popular` 中的专辑标签与宣传词，仅保留真实别名（如《十年》→《明年今日（粤语原版）》），并逐条核验歌词引用、专辑名称与发行年份。
-6. **英皇 / 中国考级 1–10 级定级与纯英文元数据**：全库 726 首曲目完成 `1..10` 级难度校准（按考级锚点 + 谱面客观指标），并建立按需懒加载的纯英文零中文元数据分片（`songMetaEnCore.ts` 95 首、`songMetaEnClassical.ts` 314 首、`songMetaEnOst.ts` 163 首、`songMetaEnPopExtra.ts` 154 首，合计 **`726 / 726`，`CJK = 0`**）。
+5. **速度术语与元数据清理**：全部 941 首曲目的 `tempoMarking` 均与 `src/utils/musicTheory.ts` 的双语词表一一对应；清理全部 `names.popular` 中的专辑标签与宣传词，仅保留真实别名（如《十年》→《明年今日（粤语原版）》），并逐条核验歌词引用、专辑名称与发行年份。
+6. **英皇 / 中国考级 1–10 级定级与纯英文元数据**：全库 941 首曲目完成 `1..10` 级难度校准（按考级锚点 + 谱面客观指标），并建立按需懒加载的纯英文零中文元数据分片（`songMetaEnCore.ts` 95 首、`songMetaEnClassical.ts` 427 首、`songMetaEnOst.ts` 211 首、`songMetaEnPopExtra.ts` 208 首，合计 **`941 / 941`，`CJK = 0`**）。
 
 ---
 

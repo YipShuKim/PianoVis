@@ -190,6 +190,62 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'pop-famous-stefanie-tianheihei': 94,
   'pop-famous-fiona-proud-of-you': 92,
 
+  // Wave 6 Mandopop & Western Pop Classics (+54)
+  'pop-famous-jacky-wenbie': 98, // 吻别
+  'pop-famous-jacky-yiqian-shaxin': 96, // 一千个伤心的理由
+  'pop-famous-jacky-tala-ting': 95,
+  'pop-famous-jacky-zhufu': 94,
+  'pop-famous-jay-shuohao-buku': 97, // 说好不哭
+  'pop-famous-jay-xingqing': 96, // 星晴
+  'pop-famous-jay-tuihou': 95,
+  'pop-famous-jay-guiji': 95,
+  'pop-famous-jay-jiekou': 95,
+  'pop-famous-jay-geiwo-yishouge': 95,
+  'pop-famous-jay-dengni-xiake': 95,
+  'pop-famous-stefanie-wohuainian': 97, // 我怀念的
+  'pop-famous-andy-bingyu': 95, // 冰雨
+  'pop-famous-fish-fenshou-kuaile': 95,
+  'pop-famous-fish-manleng': 93,
+  'pop-famous-hebe-jimo-jimo': 94,
+  'pop-famous-joker-gangganghao': 94,
+  'pop-famous-li-libai': 95,
+  'pop-famous-li-mote': 94,
+  'pop-famous-vae-duanqiao-canxue': 95,
+  'pop-famous-hua-yanhuo-chenai': 94,
+  'pop-famous-eric-yihou-biezuo': 94,
+  'pop-famous-eric-ni-haobuhao': 94,
+  'pop-famous-accusefive-airen': 94,
+  'pop-famous-angela-ouluola': 94,
+  'pop-famous-chenli-xiaoban': 93,
+  'pop-famous-chenli-qimiao': 93,
+  'pop-famous-song-anheqiao': 94,
+  'pop-famous-karen-shengxia': 94,
+  'pop-famous-karen-zheshijie': 95,
+  'pop-famous-tanya-hongse': 94,
+  'pop-famous-david-ai-henjiandan': 95,
+  'pop-famous-david-putong': 93,
+  'pop-famous-leehom-dacheng': 94,
+  'pop-famous-gem-tiantang-mogui': 94,
+  'pop-famous-adele-someone-like-you': 98, // Someone Like You
+  'pop-famous-adele-rolling-deep': 96,
+  'pop-famous-coldplay-viva': 97, // Viva La Vida
+  'pop-famous-coldplay-fix-you': 95,
+  'pop-famous-queen-bohemian': 98, // Bohemian Rhapsody
+  'pop-famous-beatles-hey-jude': 97, // Hey Jude
+  'pop-famous-ed-perfect': 96,
+  'pop-famous-ed-shape-of-you': 95,
+  'pop-famous-john-all-of-me': 96,
+  'pop-famous-taylor-love-story': 96,
+  'pop-famous-bruno-when-i-was': 95,
+  'pop-famous-bruno-just-the-way': 94,
+  'pop-famous-westlife-raise-me-up': 95,
+  'pop-famous-richard-right-here': 94,
+  'pop-famous-carpenters-yesterday-once-more': 96,
+  'pop-famous-lennon-imagine': 96,
+  'pop-famous-alan-faded': 95,
+  'pop-famous-gaga-shallow': 95,
+  'pop-famous-christina-thousand-years': 95,
+
   // Round 3 Beginner expansion
   'beg-rabbit': 93,
   'beg-donkey': 91,
@@ -352,6 +408,76 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'etude-bach-bwv924a': 86,
   'etude-bach-bwv926': 86,
   'etude-bach-bwv928': 86,
+
+  // Wave 6 Etude expansion (+68)
+  'etude-burg-op100-11': 86,
+  'etude-burg-op100-12': 88,
+  'etude-burg-op100-13': 87,
+  'etude-burg-op100-16': 86,
+  'etude-burg-op100-18': 87,
+  'etude-amb-anh113': 86,
+  'etude-amb-anh117a': 85,
+  'etude-amb-anh118': 85,
+  'etude-amb-anh119': 85,
+  'etude-amb-anh120': 86,
+  'etude-amb-anh121': 85,
+  'etude-bach-bwv994': 84,
+  'etude-bach-anh127': 85,
+  'etude-bach-anh128': 84,
+  'etude-clem-method-1': 83,
+  'etude-clem-method-2': 83,
+  'etude-czerny-821-12': 80,
+  'etude-czerny-821-17': 80,
+  'etude-hanon-21': 80,
+  'etude-hanon-22': 80,
+  'etude-hanon-23': 80,
+  'etude-hanon-24': 80,
+  'etude-hanon-25': 80,
+  'etude-hanon-26': 80,
+  'etude-hanon-27': 80,
+  'etude-hanon-28': 80,
+  'etude-hanon-29': 80,
+  'etude-hanon-30': 80,
+  'etude-hanon-31': 83,
+  'etude-beyer-101-8': 81,
+  'etude-beyer-101-9': 80,
+  'etude-beyer-101-10': 80,
+  'etude-beyer-101-11': 80,
+  'etude-beyer-101-12': 81,
+  'etude-beyer-101-13': 80,
+  'etude-beyer-101-14': 80,
+  'etude-beyer-101-15': 80,
+  'etude-beyer-101-16': 80,
+  'etude-beyer-101-17': 80,
+  'etude-beyer-101-18': 80,
+  'etude-beyer-101-19': 80,
+  'etude-beyer-101-20': 80,
+  'etude-beyer-101-21': 80,
+  'etude-beyer-101-22': 80,
+  'etude-beyer-101-23': 80,
+  'etude-beyer-101-24': 80,
+  'etude-beyer-101-25': 80,
+  'etude-beyer-101-26': 80,
+  'etude-beyer-101-27': 80,
+  'etude-beyer-101-28': 80,
+  'etude-beyer-101-29': 80,
+  'etude-beyer-101-30': 80,
+  'etude-beyer-101-31': 81,
+  'etude-beyer-101-45': 80,
+  'etude-beyer-101-49': 80,
+  'etude-beyer-101-53': 80,
+  'etude-beyer-101-56': 80,
+  'etude-beyer-101-57': 80,
+  'etude-beyer-101-59': 80,
+  'etude-beyer-101-61': 80,
+  'etude-beyer-101-63': 80,
+  'etude-beyer-101-64': 81,
+  'etude-beyer-101-67': 80,
+  'etude-beyer-101-71': 80,
+  'etude-beyer-101-73': 81,
+  'etude-beyer-101-75': 81,
+  'etude-beyer-101-77': 81,
+  'etude-beyer-101-79': 81,
   'etude-kuhlau-20-1-1': 88,
   'etude-kuhlau-20-1-2': 85,
   'etude-kuhlau-20-1-3': 87,
@@ -481,6 +607,53 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'cls-grieg-kobold': 83,
   'cls-alb-esp1': 82,
 
+  // Wave 6 Classical expansion (+45)
+  'cls-mendel-wedding-march': 96, // 婚礼进行曲
+  'cls-wagner-bridal-chorus': 94, // 婚礼合唱
+  'cls-mendel-spring-song': 93, // 春之歌 Op.62 No.6
+  'cls-schub-trout': 92, // 鳟鱼
+  'cls-offenbach-barcarolle': 91, // 船歌（霍夫曼的故事）
+  'cls-alb-se5': 91, // 阿斯图里亚斯
+  'cls-chpn-op35-1': 88,
+  'cls-chpn-op35-2': 87,
+  'cls-chpn-op35-4': 87,
+  'cls-liz-et1': 88,
+  'cls-liz-et2': 89,
+  'cls-liz-et4': 88,
+  'cls-liz-et5': 89,
+  'cls-liz-et6': 90,
+  'cls-liz-rhap10': 87,
+  'cls-br-im2': 88,
+  'cls-br-117-2': 87,
+  'cls-rac-op23-7': 86,
+  'cls-rac-op32-13': 87,
+  'cls-schub-d960-1': 89,
+  'cls-schub-d935-2': 88,
+  'cls-beet-les-adieux-3': 86,
+  'cls-beet-opus10-3': 85,
+  'cls-beet-opus90-1': 85,
+  'cls-beet-opus22-1': 84,
+  'cls-mz-330-3': 85,
+  'cls-mz-333-1': 86,
+  'cls-mz-570-1': 84,
+  'cls-haydn-33-1': 84,
+  'cls-haydn-35-1': 84,
+  'cls-chpn-p1': 85,
+  'cls-chpn-p3': 84,
+  'cls-chpn-p16': 86,
+  'cls-chpn-p22': 84,
+  'cls-chpn-op25-e4': 85,
+  'cls-chpn-op7-1': 85,
+  'cls-alb-se1': 86,
+  'cls-alb-se3': 84,
+  'cls-scn15-4': 83,
+  'cls-scn15-12': 83,
+  'cls-scn68-12': 84,
+  'cls-debussy-cc-3': 85,
+  'cls-mendel-op19-3': 85,
+  'cls-mendel-op62-4': 84,
+  'cls-rav-miroirs-1': 87,
+
   // Round 4 Modern Piano / Film & Anime OST
   'ost-merry-christmas-mr-lawrence': 100,
   'ost-river-flows': 99,
@@ -573,6 +746,56 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'ost-motn-14': 85,
   'ost-motn-15': 85,
   'ost-motn-31': 86,
+
+  // Wave 6 OST / Film / TV / Game expansion (+48)
+  'ost-film-let-it-go': 98, // 随它吧
+  'ost-film-hedwigs-theme': 97, // 海德薇变奏曲
+  'ost-tv-liangliang': 96, // 凉凉
+  'ost-tv-qiannian-deng-yihui': 96, // 千年等一回
+  'ost-tv-yungong-xunyin': 96, // 云宫迅音
+  'ost-tv-tiexue-danxin': 95, // 铁血丹心
+  'ost-game-super-mario': 96, // 超级马里奥主题曲
+  'ost-game-megalovania': 96, // Megalovania
+  'ost-game-pvz-grasswalk': 95, // 植物大战僵尸
+  'ost-game-tetris': 95, // 俄罗斯方块
+  'ost-game-zelda-theme': 95, // 塞尔达传说
+  'ost-game-to-zanarkand': 94, // 扎纳尔坎德
+  'ost-game-bad-apple': 94, // Bad Apple!!
+  'ost-film-married-life': 95, // 飞屋环游记
+  'ost-film-forrest-gump': 94, // 阿甘正传
+  'ost-film-remember-me': 94, // 请记住我
+  'ost-film-godfather-waltz': 94, // 教父圆舞曲
+  'ost-film-jurassic-park': 93, // 侏罗纪公园
+  'ost-film-meili-shenhua': 94, // 美丽的神话
+  'ost-film-lu-xiaoyu': 94, // 路小雨
+  'ost-anime-zenzenzense': 94, // 前前前世
+  'ost-anime-nandemonaiya': 94, // 没什么大不了
+  'ost-anime-yumetourou': 92, // 梦灯笼
+  'ost-tv-wuji': 94, // 无羁 / 忘羡
+  'ost-tv-liuyue': 94, // 六月的雨
+  'ost-tv-yizhi-anjing': 94, // 一直很安静
+  'ost-tv-sancun-tiantang': 93, // 三寸天堂
+  'ost-tv-yudie': 93, // 雨蝶
+  'ost-tv-qingfeideyi': 93, // 情非得已
+  'ost-tv-qiannv-youhun': 93, // 倩女幽魂
+  'ost-tv-ganwen-lu': 93, // 敢问路在何方
+  'ost-tv-hongyanjie': 92, // 红颜劫
+  'ost-tv-fenghuang-yufei': 91, // 凤凰于飞
+  'ost-tv-xiaoyaotan': 92, // 逍遥叹
+  'ost-film-bellas-lullaby': 93, // 贝拉的摇篮曲
+  'ost-film-concerning-hobbits': 92, // 霍比特人的故乡
+  'ost-film-httyd-test-drive': 92, // 试飞（驯龙高手）
+  'ost-film-godfather-speak': 92, // 温柔的倾诉
+  'ost-film-now-we-are-free': 91,
+  'ost-film-got-light-seven': 91,
+  'ost-film-lotr-may-it-be': 90,
+  'ost-film-davy-jones': 90,
+  'ost-game-zelda-lost-woods': 92,
+  'ost-game-minecraft': 93,
+  'ost-game-dearly-beloved': 91,
+  'ost-game-dire-dire-docks': 90,
+  'ost-game-chrono-far-away': 90,
+  'ost-game-castle-sky-bg': 89,
 };
 
 /**

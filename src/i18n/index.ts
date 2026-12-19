@@ -296,6 +296,9 @@ export interface UiTextBundle {
     mute: string;
     unmute: string;
     volumeAria: string;
+    vocalSolfege: string;
+    vocalSolfegeOn: string;
+    vocalSolfegeOff: string;
   };
   settingsDrawer: {
     title: string;
@@ -309,6 +312,13 @@ export interface UiTextBundle {
     pedalDesc: string;
     metronomeLabel: string;
     metronomeDesc: string;
+    sectionVocalLyrics: string;
+    vocalModeLabel: string;
+    vocalModeHint: string;
+    vocalChoices: Readonly<{ value: 'off' | 'movable' | 'fixed'; label: string }[]>;
+    vocalVolumeLabel: string;
+    showLyricsBarLabel: string;
+    showLyricsBarDesc: string;
     sectionBadge: string;
     badgeHint: string;
     sectionKeyLabels: string;
@@ -366,6 +376,27 @@ export interface UiTextBundle {
   };
   fpsBadge: {
     title: string;
+  };
+  lyricsBar: {
+    ariaLabel: string;
+    leadSolfegeLabel: string;
+    noLyricsHint: string;
+    importLrc: string;
+    closeModalAria: string;
+    modalTitle: string;
+    pastePlaceholder: string;
+    chooseFile: string;
+    offsetLabel: string;
+    clearLrc: string;
+    save: string;
+    cancel: string;
+    sourceCustom: string;
+    sourceBuiltin: string;
+    movableDoBadge: string;
+    fixedDoBadge: string;
+    off: string;
+    movableDo: string;
+    fixedDo: string;
   };
 }
 
@@ -478,6 +509,9 @@ const UI_TEXT_ZH: UiTextBundle = {
     mute: '静音',
     unmute: '取消静音',
     volumeAria: '音量',
+    vocalSolfege: '人声唱音',
+    vocalSolfegeOn: '关闭人声唱音 Vocal',
+    vocalSolfegeOff: '开启人声唱音 Vocal',
   },
   settingsDrawer: {
     title: '演奏与视觉设置',
@@ -491,6 +525,17 @@ const UI_TEXT_ZH: UiTextBundle = {
     pedalDesc: '显示乐谱 Ped. 延音记号、3D 踏板机构与实时状态',
     metronomeLabel: '节拍器 Metronome',
     metronomeDesc: '播放时以木质敲击声提示每小节强弱拍',
+    sectionVocalLyrics: '歌词与人声唱音',
+    vocalModeLabel: '主旋律唱音发音',
+    vocalModeHint: '仅唱主旋律单音（和弦不唱，如有主音则唱主音）',
+    vocalChoices: [
+      { value: 'off', label: '关' },
+      { value: 'movable', label: '首调唱音' },
+      { value: 'fixed', label: '固定调唱音' },
+    ],
+    vocalVolumeLabel: '人声唱音音量',
+    showLyricsBarLabel: '显示歌词与唱音字幕栏',
+    showLyricsBarDesc: '在瀑布流顶部显示同步歌词与主旋律唱音预览',
     sectionBadge: '音符提示显示',
     badgeHint: '同步切换瀑布流音符条、半透明指尖与五线谱上方的提示标记',
     sectionKeyLabels: '琴键标注',
@@ -562,6 +607,27 @@ const UI_TEXT_ZH: UiTextBundle = {
   },
   fpsBadge: {
     title: '实时渲染帧率',
+  },
+  lyricsBar: {
+    ariaLabel: '歌词与主旋律唱音字幕栏',
+    leadSolfegeLabel: '主旋律唱音',
+    noLyricsHint: '暂无歌词，可导入本地 LRC',
+    importLrc: '导入 LRC',
+    closeModalAria: '关闭 LRC 导入面板',
+    modalTitle: '导入本地 LRC 歌词',
+    pastePlaceholder: '粘贴 LRC 歌词或选择文件',
+    chooseFile: '选择 .lrc 文件',
+    offsetLabel: '时间偏移',
+    clearLrc: '清除歌词',
+    save: '保存',
+    cancel: '取消',
+    sourceCustom: '本地 LRC',
+    sourceBuiltin: '内置公版',
+    movableDoBadge: '首调',
+    fixedDoBadge: '固定调',
+    off: '关',
+    movableDo: '首调唱音',
+    fixedDo: '固定调唱音',
   },
 };
 
@@ -674,6 +740,9 @@ const UI_TEXT_EN: UiTextBundle = {
     mute: 'Mute',
     unmute: 'Unmute',
     volumeAria: 'Volume',
+    vocalSolfege: 'Vocal',
+    vocalSolfegeOn: 'Disable Vocal Solfege',
+    vocalSolfegeOff: 'Enable Vocal Solfege',
   },
   settingsDrawer: {
     title: 'Playback & Visual Settings',
@@ -687,6 +756,17 @@ const UI_TEXT_EN: UiTextBundle = {
     pedalDesc: 'Show score Ped. marks, 3D damper rail, and live pedal state',
     metronomeLabel: 'Metronome',
     metronomeDesc: 'Woodblock click accenting each bar downbeat',
+    sectionVocalLyrics: 'Lyrics & Vocal Solfege',
+    vocalModeLabel: 'Lead Solfege Voice',
+    vocalModeHint: 'Sings only the lead melody line (no chord stacking)',
+    vocalChoices: [
+      { value: 'off', label: 'Off' },
+      { value: 'movable', label: 'Movable Do' },
+      { value: 'fixed', label: 'Fixed Do' },
+    ],
+    vocalVolumeLabel: 'Vocal Volume',
+    showLyricsBarLabel: 'Lyrics & Solfege Bar',
+    showLyricsBarDesc: 'Show synced lyrics and lead melody solfege preview above the waterfall',
     sectionBadge: 'Note Hint Overlay',
     badgeHint: 'Syncs labels on waterfall notes, fingertips, and sheet music',
     sectionKeyLabels: 'Key Labels',
@@ -758,6 +838,27 @@ const UI_TEXT_EN: UiTextBundle = {
   },
   fpsBadge: {
     title: 'Live rendering FPS',
+  },
+  lyricsBar: {
+    ariaLabel: 'Lyrics and lead solfege bar',
+    leadSolfegeLabel: 'Lead Solfege',
+    noLyricsHint: 'No lyrics yet — import a local LRC',
+    importLrc: 'Import LRC',
+    closeModalAria: 'Close LRC import dialog',
+    modalTitle: 'Import Local LRC Lyrics',
+    pastePlaceholder: 'Paste LRC lyrics or choose file',
+    chooseFile: 'Choose .lrc file',
+    offsetLabel: 'Offset',
+    clearLrc: 'Clear LRC',
+    save: 'Save',
+    cancel: 'Cancel',
+    sourceCustom: 'Local LRC',
+    sourceBuiltin: 'Built-in',
+    movableDoBadge: 'Movable Do',
+    fixedDoBadge: 'Fixed Do',
+    off: 'Off',
+    movableDo: 'Movable Do',
+    fixedDo: 'Fixed Do',
   },
 };
 

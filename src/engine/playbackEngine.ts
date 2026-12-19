@@ -13,6 +13,10 @@ import {
   getBeatsPerMeasure,
   velocityToDynamic,
 } from '../utils/musicTheory';
+import {
+  extractLeadMelody,
+  type LeadMelodyNote,
+} from '../utils/leadMelody';
 
 const LOOKAHEAD_BEATS = 12;
 /** Hardware audio-clock lookahead window in seconds (immune to UI stalls). */
@@ -38,6 +42,7 @@ type MetronomeListener = (
   when?: number,
 ) => void;
 type CancelScheduledListener = () => void;
+type LeadNoteListener = (lead: LeadMelodyNote, when?: number) => void;
 
 interface PedalTransition {
   beat: number;
@@ -114,6 +119,8 @@ export class PlaybackEngine {
   private maxNoteDuration = 0;
   private maxPedalDuration = 0;
   private pedalTransitions: PedalTransition[] = [];
+  private leadMelodyNotes: LeadMelodyNote[] = [];
+  private leadMelodyIdSet = new Set<string>();
   private settings: VisualizerSettings = { ...DEFAULT_SETTINGS };
 
   private isPlaying = false;
@@ -130,8 +137,10 @@ export class PlaybackEngine {
   private scheduleEpoch = 0;
   private scheduledBeat = 0;
   private nextNoteOnIdx = 0;
+  private nextLeadOnIdx = 0;
   private nextPedalTransIdx = 0;
   private scheduledNoteMap = new Map<string, NoteEvent>();
+  private scheduledLeadNote: LeadMelodyNote | null = null;
   private lastScheduledMetronomeIdx: number | null = null;
   private lastScheduledPedalState = false;
 
@@ -147,6 +156,8 @@ export class PlaybackEngine {
   private pedalListeners = new Set<PedalListener>();
   private metronomeListeners = new Set<MetronomeListener>();
   private cancelScheduledListeners = new Set<CancelScheduledListener>();
+  private leadNoteOnListeners = new Set<LeadNoteListener>();
+  private leadNoteOffListeners = new Set<LeadNoteListener>();
 
   private disposed = false;
 
@@ -198,12 +209,15 @@ export class PlaybackEngine {
     this.maxNoteDuration = maxNoteDur;
     this.maxPedalDuration = maxPedalDur;
     this.pedalTransitions = buildPedalTransitions(pedalEvents);
-    this.song = {
+    const orderedSong: SongDefinition = {
       ...song,
       notes,
       pedalEvents,
       dynamics,
     };
+    this.song = orderedSong;
+    this.leadMelodyNotes = extractLeadMelody(orderedSong);
+    this.leadMelodyIdSet = new Set(this.leadMelodyNotes.map((n) => n.id));
     this.currentBeat = 0;
     this.anchorBeat = 0;
     this.pedalActive = false;
@@ -365,6 +379,30 @@ export class PlaybackEngine {
     };
   }
 
+  /** Returns precomputed strict monophonic lead melody notes for this song. */
+  getLeadMelody(): readonly LeadMelodyNote[] {
+    return this.leadMelodyNotes;
+  }
+
+  /** Checks in O(1) whether a given note ID belongs to the extracted lead melody. */
+  isLeadNote(noteId: string): boolean {
+    return this.leadMelodyIdSet.has(noteId);
+  }
+
+  onLeadNoteOn(cb: LeadNoteListener): () => void {
+    this.leadNoteOnListeners.add(cb);
+    return () => {
+      this.leadNoteOnListeners.delete(cb);
+    };
+  }
+
+  onLeadNoteOff(cb: LeadNoteListener): () => void {
+    this.leadNoteOffListeners.add(cb);
+    return () => {
+      this.leadNoteOffListeners.delete(cb);
+    };
+  }
+
   getSnapshot(): PlaybackSnapshot {
     return this.buildSnapshot();
   }
@@ -379,6 +417,8 @@ export class PlaybackEngine {
     this.pedalListeners.clear();
     this.metronomeListeners.clear();
     this.cancelScheduledListeners.clear();
+    this.leadNoteOnListeners.clear();
+    this.leadNoteOffListeners.clear();
   }
 
   private getBeatsPerSec(): number {
@@ -478,6 +518,7 @@ export class PlaybackEngine {
     this.scheduledBeat = beat;
     if (!this.song) {
       this.nextNoteOnIdx = 0;
+      this.nextLeadOnIdx = 0;
       this.nextPedalTransIdx = 0;
       this.lastScheduledMetronomeIdx = null;
       this.lastScheduledPedalState = false;
@@ -485,6 +526,10 @@ export class PlaybackEngine {
     }
     this.nextNoteOnIdx = this.lowerBoundStartBeat(
       this.song.notes,
+      beat - BEAT_EPS,
+    );
+    this.nextLeadOnIdx = this.lowerBoundStartBeat(
+      this.leadMelodyNotes,
       beat - BEAT_EPS,
     );
     let pIdx = 0;
@@ -604,6 +649,46 @@ export class PlaybackEngine {
         this.scheduledNoteMap.set(note.id, note);
       }
       if (this.scheduleEpoch !== epoch) return;
+    }
+
+    // 3b. Schedule strict monophonic lead melody solfege cues on the same hardware clock
+    if (this.leadNoteOnListeners.size > 0 || this.leadNoteOffListeners.size > 0) {
+      if (this.scheduledLeadNote) {
+        const endBeat =
+          this.scheduledLeadNote.startBeat + this.scheduledLeadNote.durationBeats;
+        if (endBeat <= horizonBeat + BEAT_EPS) {
+          const prevLead = this.scheduledLeadNote;
+          this.scheduledLeadNote = null;
+          this.emitLeadNoteOff(prevLead, this.beatToWhen(endBeat, useAudio));
+          if (this.scheduleEpoch !== epoch) return;
+        }
+      }
+
+      const leads = this.leadMelodyNotes;
+      while (this.nextLeadOnIdx < leads.length) {
+        const lead = leads[this.nextLeadOnIdx];
+        if (lead.startBeat > horizonBeat + BEAT_EPS) break;
+        this.nextLeadOnIdx++;
+        if (lead.startBeat < this.scheduledBeat - BEAT_EPS) continue;
+        if (
+          this.settings.handMode !== 'both' &&
+          lead.hand !== this.settings.handMode
+        ) {
+          continue;
+        }
+
+        const onWhen = this.beatToWhen(lead.startBeat, useAudio);
+        this.emitLeadNoteOn(lead, onWhen);
+        if (this.scheduleEpoch !== epoch) return;
+
+        const endBeat = lead.startBeat + lead.durationBeats;
+        if (endBeat <= horizonBeat + BEAT_EPS) {
+          this.emitLeadNoteOff(lead, this.beatToWhen(endBeat, useAudio));
+        } else {
+          this.scheduledLeadNote = lead;
+        }
+        if (this.scheduleEpoch !== epoch) return;
+      }
     }
 
     // 4. Schedule metronome ticks sample-accurately on the same audio clock
@@ -838,6 +923,11 @@ export class PlaybackEngine {
   }
 
   private releaseAllScheduledNotes(): void {
+    if (this.scheduledLeadNote) {
+      const prevLead = this.scheduledLeadNote;
+      this.scheduledLeadNote = null;
+      this.emitLeadNoteOff(prevLead, undefined);
+    }
     if (this.scheduledNoteMap.size === 0) return;
     const toRelease = Array.from(this.scheduledNoteMap.values());
     this.scheduledNoteMap.clear();
@@ -937,6 +1027,18 @@ export class PlaybackEngine {
   private emitCancelScheduled(): void {
     for (const cb of this.cancelScheduledListeners) {
       cb();
+    }
+  }
+
+  private emitLeadNoteOn(lead: LeadMelodyNote, when?: number): void {
+    for (const cb of this.leadNoteOnListeners) {
+      cb(lead, when);
+    }
+  }
+
+  private emitLeadNoteOff(lead: LeadMelodyNote, when?: number): void {
+    for (const cb of this.leadNoteOffListeners) {
+      cb(lead, when);
     }
   }
 

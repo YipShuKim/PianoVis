@@ -124,6 +124,53 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             />
           </section>
 
+          {/* Lyrics & Vocal Solfege */}
+          <section className="drawer-section">
+            <h3 className="drawer-section-title">{text.sectionVocalLyrics}</h3>
+            <span className="toggle-desc">{text.vocalModeLabel}</span>
+            <div className="drawer-segmented" role="group" aria-label={text.vocalModeLabel}>
+              {text.vocalChoices.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`drawer-choice ${settings.vocalSolfegeMode === opt.value ? 'active' : ''}`}
+                  onClick={() => onUpdateSettings({ vocalSolfegeMode: opt.value })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <span className="toggle-desc">{text.vocalModeHint}</span>
+
+            <div className="drawer-slider-row">
+              <div className="drawer-slider-top">
+                <span>{text.vocalVolumeLabel}</span>
+                <span style={{ color: 'var(--gold-bright)', fontFamily: 'var(--font-mono)' }}>
+                  {Math.round(settings.vocalSolfegeVolume * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                className="pv-slider"
+                min={0}
+                max={1}
+                step={0.01}
+                value={settings.vocalSolfegeVolume}
+                onChange={(e) =>
+                  onUpdateSettings({ vocalSolfegeVolume: Number(e.target.value) })
+                }
+                aria-label={text.vocalVolumeLabel}
+              />
+            </div>
+
+            <ToggleRow
+              label={text.showLyricsBarLabel}
+              desc={text.showLyricsBarDesc}
+              checked={settings.showLyricsBar}
+              onToggle={() => onUpdateSettings({ showLyricsBar: !settings.showLyricsBar })}
+            />
+          </section>
+
           {/* Note Badge Mode */}
           <section className="drawer-section">
             <h3 className="drawer-section-title">{text.sectionBadge}</h3>

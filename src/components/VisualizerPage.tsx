@@ -25,11 +25,14 @@ import {
 import { PlaybackEngine } from '../engine/playbackEngine';
 import { pianoAudio } from '../audio/pianoAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
+import { solfegeVoiceAudio } from '../audio/solfegeVoiceAudio';
+import { LeadMelodyNote } from '../utils/leadMelody';
 import { PianoStage3D } from './PianoStage3D';
 import { SheetMusicView } from './SheetMusicView';
 import { ControlBar } from './ControlBar';
 import { SettingsDrawer } from './SettingsDrawer';
 import { SongInfoDrawer } from './SongInfoDrawer';
+import { LyricsSolfegeBar } from './LyricsSolfegeBar';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
 import {
   dynamicToLabelZh,
@@ -405,6 +408,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const [infoOpen, setInfoOpen] = useState(false);
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
   const [cameraAdjusted, setCameraAdjusted] = useState(false);
+  const [leadMelody, setLeadMelody] = useState<readonly LeadMelodyNote[]>([]);
 
   const handleResetCamera = useCallback(() => {
     setCameraResetNonce((n) => n + 1);
@@ -438,6 +442,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     ((beat: number, timeSec: number, totalBeats: number) => void) | null
   >(null);
   const noteStripUpdaterRef = useRef<((activeNotes: NoteEvent[]) => void) | null>(null);
+  const leadBeatUpdaterRef = useRef<((beat: number, timeSec: number) => void) | null>(null);
   const measureBadgeRef = useRef<HTMLSpanElement | null>(null);
   const velocityFillRef = useRef<HTMLDivElement | null>(null);
   const lastMeasureTextRef = useRef<string>('');
@@ -510,6 +515,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     engineRef.current = engine;
 
     pianoAudio.setVolume(settingsRef.current.volume);
+    solfegeVoiceAudio.setVolume(settingsRef.current.vocalSolfegeVolume);
     engine.setClockSource({
       getCurrentTime: () => pianoAudio.getClockTime(),
       getOutputLatencySec: () => pianoAudio.getOutputLatencySec(),
@@ -517,6 +523,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     });
     engine.loadSong(song);
     engine.setSettings(settingsRef.current);
+    setLeadMelody(engine.getLeadMelody());
 
     lastMeasureTextRef.current = '';
     lastVelocityPctRef.current = -1;
@@ -531,6 +538,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
       // Fast imperative DOM updates (zero React re-renders)
       syncDomFromSnapshot(next);
+      leadBeatUpdaterRef.current?.(next.currentBeat, next.currentTimeSec);
 
       // Update live note strip only when visible (isolated React.memo subtree)
       const badgeMode = settingsRef.current.noteBadgeMode;
@@ -596,9 +604,28 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const unsubMetro = engine.onMetronomeBeat((isAccent, _beatNumber, when) => {
       metronomeAudio.playBeat(isAccent, Math.min(1, settingsRef.current.volume * 0.72), when);
     });
+    const unsubLeadOn = engine.onLeadNoteOn((lead, when) => {
+      const mode = settingsRef.current.vocalSolfegeMode;
+      if (mode === 'off') return;
+      const effectiveBpm = Math.max(1, song.bpm * settingsRef.current.tempoScale);
+      const durationSec = (Math.max(0.08, lead.durationBeats) / effectiveBpm) * 60;
+      const syllable = mode === 'fixed' ? lead.syllableFixed : lead.syllableMovable;
+      solfegeVoiceAudio.singNote(
+        lead.midi,
+        syllable,
+        durationSec,
+        lead.velocity,
+        when,
+        lead.id,
+      );
+    });
+    const unsubLeadOff = engine.onLeadNoteOff((lead, when) => {
+      solfegeVoiceAudio.stopNote(lead.id, when);
+    });
     const unsubCancel = engine.onCancelScheduled(() => {
       pianoAudio.stopAll();
       metronomeAudio.stopAll();
+      solfegeVoiceAudio.stopAll();
     });
 
     const initialSnap = engine.getSnapshot();
@@ -623,12 +650,15 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       unsubNoteOff();
       unsubPedal();
       unsubMetro();
+      unsubLeadOn();
+      unsubLeadOff();
       unsubCancel();
       engine.setClockSource(null);
       engine.dispose();
       engineRef.current = null;
       pianoAudio.stopAll();
       metronomeAudio.stopAll();
+      solfegeVoiceAudio.stopAll();
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
     };
@@ -638,6 +668,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   useEffect(() => {
     engineRef.current?.setSettings(settings);
     pianoAudio.setVolume(settings.volume);
+    solfegeVoiceAudio.setVolume(settings.vocalSolfegeVolume);
+    if (settings.vocalSolfegeMode === 'off') {
+      solfegeVoiceAudio.stopAll();
+    } else if (pianoAudio.getAudioContext()) {
+      solfegeVoiceAudio.ensureStarted(pianoAudio.getAudioContext());
+    }
     if (settings.mode === 'sheet') {
       setSheetSnapshot(snapshotRef.current);
     } else if (settings.showDynamics) {
@@ -661,9 +697,11 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     if (!engine) return;
     void pianoAudio.ensureStarted();
     metronomeAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
+    solfegeVoiceAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
     const snap = engine.getSnapshot();
     if (snap.isPlaying) {
       engine.pause();
+      solfegeVoiceAudio.stopAll();
     } else {
       if (snap.currentBeat >= snap.totalBeats - 0.05) {
         engine.seekBeat(0);
@@ -678,8 +716,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     if (!engine) return;
     void pianoAudio.ensureStarted();
     metronomeAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
+    solfegeVoiceAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
     pianoAudio.stopAll();
     metronomeAudio.stopAll();
+    solfegeVoiceAudio.stopAll();
     engine.seekBeat(0);
     engine.play();
   }, [clearAutoPlayTimer]);
@@ -873,7 +913,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         patch.noteBadgeMode !== undefined ||
         patch.showFingering !== undefined ||
         patch.keyLabelMode !== undefined ||
-        patch.showHands !== undefined;
+        patch.showHands !== undefined ||
+        patch.showLyricsBar !== undefined;
       if (isHeavyVisualToggle) {
         startTransition(() => {
           onUpdateSettings(patch);
@@ -1062,13 +1103,25 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         )}
 
         <section className="stage-3d-pane" aria-label="3D 钢琴舞台">
-          {showLiveNoteStrip && (
-            <LiveNoteStrip
-              song={song}
-              noteBadgeMode={settings.noteBadgeMode}
-              keySignature={song.keySignature}
-              updaterRef={noteStripUpdaterRef}
-            />
+          {((settings.mode === 'waterfall' && settings.showLyricsBar) || showLiveNoteStrip) && (
+            <div className="stage-top-center-stack">
+              {settings.mode === 'waterfall' && settings.showLyricsBar && (
+                <LyricsSolfegeBar
+                  song={song}
+                  leadMelody={leadMelody}
+                  vocalSolfegeMode={settings.vocalSolfegeMode}
+                  beatUpdaterRef={leadBeatUpdaterRef}
+                />
+              )}
+              {showLiveNoteStrip && (
+                <LiveNoteStrip
+                  song={song}
+                  noteBadgeMode={settings.noteBadgeMode}
+                  keySignature={song.keySignature}
+                  updaterRef={noteStripUpdaterRef}
+                />
+              )}
+            </div>
           )}
 
           {(settings.mode === 'waterfall' || cameraAdjusted) && (

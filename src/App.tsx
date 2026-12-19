@@ -7,9 +7,11 @@ import {
   SongCatalogEntry,
   SongDefinition,
   VisualizerSettings,
+  VocalSolfegeMode,
 } from './types/piano';
 import { pianoAudio } from './audio/pianoAudio';
 import { metronomeAudio } from './audio/metronomeAudio';
+import { solfegeVoiceAudio } from './audio/solfegeVoiceAudio';
 import { loadSongById } from './data/songCatalog';
 import {
   CategoryFilter,
@@ -47,6 +49,8 @@ const VALID_SORTS = new Set<SortByMode>([
   'title',
 ]);
 
+const VALID_VOCAL_MODES = new Set<VocalSolfegeMode>(['off', 'fixed', 'movable']);
+
 function loadInitialSettings(): VisualizerSettings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
@@ -58,11 +62,26 @@ function loadInitialSettings(): VisualizerSettings {
         : parsed.showFingering === false
           ? 'none'
           : 'finger';
+    const migratedVocalMode: VocalSolfegeMode =
+      parsed.vocalSolfegeMode && VALID_VOCAL_MODES.has(parsed.vocalSolfegeMode)
+        ? parsed.vocalSolfegeMode
+        : DEFAULT_SETTINGS.vocalSolfegeMode;
+    const migratedVocalVolume =
+      typeof parsed.vocalSolfegeVolume === 'number' && Number.isFinite(parsed.vocalSolfegeVolume)
+        ? Math.max(0, Math.min(1, parsed.vocalSolfegeVolume))
+        : DEFAULT_SETTINGS.vocalSolfegeVolume;
+    const migratedShowLyricsBar =
+      typeof parsed.showLyricsBar === 'boolean'
+        ? parsed.showLyricsBar
+        : DEFAULT_SETTINGS.showLyricsBar;
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
       noteBadgeMode: migratedNoteBadgeMode,
       showFingering: migratedNoteBadgeMode !== 'none',
+      vocalSolfegeMode: migratedVocalMode,
+      vocalSolfegeVolume: migratedVocalVolume,
+      showLyricsBar: migratedShowLyricsBar,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -171,6 +190,11 @@ export const App: React.FC = () => {
       metronomeAudio.stopAll();
     } catch {
       // Ignore metronome shutdown errors on mobile Safari
+    }
+    try {
+      solfegeVoiceAudio.stopAll();
+    } catch {
+      // Ignore vocal solfege shutdown errors on mobile Safari
     }
   }, []);
 
@@ -308,6 +332,11 @@ export const App: React.FC = () => {
         metronomeAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
       } catch {
         // Ignore metronome unlock failure
+      }
+      try {
+        solfegeVoiceAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
+      } catch {
+        // Ignore vocal solfege unlock failure
       }
 
       // Save current home scroll position before leaving the catalog

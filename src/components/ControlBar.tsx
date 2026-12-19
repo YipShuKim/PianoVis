@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
+  Mic,
   Minus,
   Pause,
   Play,
@@ -17,6 +18,7 @@ import {
   PlaybackSnapshot,
   SongDefinition,
   VisualizerSettings,
+  VocalSolfegeMode,
 } from '../types/piano';
 import { getUiText, useAppPreferences } from '../i18n';
 import { PedalLyreWidget } from './PedalLyreWidget';
@@ -106,6 +108,12 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   const hoverTipRef = useRef<HTMLDivElement | null>(null);
   const currentTimeRef = useRef<HTMLSpanElement | null>(null);
   const lastVolumeRef = useRef<number>(settings.volume > 0 ? settings.volume : 0.85);
+  const lastVocalModeRef = useRef<Exclude<VocalSolfegeMode, 'off'>>(
+    settings.vocalSolfegeMode !== 'off' ? settings.vocalSolfegeMode : 'movable',
+  );
+  if (settings.vocalSolfegeMode !== 'off') {
+    lastVocalModeRef.current = settings.vocalSolfegeMode;
+  }
   const [dragging, setDragging] = useState(false);
 
   const initialRatio =
@@ -568,6 +576,25 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             aria-pressed={settings.metronomeEnabled}
           >
             <Timer size={16} />
+          </button>
+
+          <button
+            type="button"
+            className={`btn-vocal-toggle ${settings.vocalSolfegeMode !== 'off' ? 'active' : ''}`}
+            onClick={() =>
+              onUpdateSettings({
+                vocalSolfegeMode:
+                  settings.vocalSolfegeMode === 'off' ? lastVocalModeRef.current : 'off',
+              })
+            }
+            title={
+              settings.vocalSolfegeMode !== 'off' ? cb.vocalSolfegeOn : cb.vocalSolfegeOff
+            }
+            aria-label={cb.vocalSolfege}
+            aria-pressed={settings.vocalSolfegeMode !== 'off'}
+          >
+            <Mic size={14} />
+            <span>{cb.vocalSolfege}</span>
           </button>
 
           <div

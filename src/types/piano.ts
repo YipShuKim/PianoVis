@@ -7,6 +7,7 @@ export type CameraPreset = 'classic' | 'performer' | 'cinematic';
 export type KeyLabelMode = 'none' | 'note' | 'solfege';
 export type NoteBadgeMode = 'finger' | 'solfege' | 'note' | 'jianpu' | 'none';
 export type AudioEngineMode = 'synth' | 'loading' | 'salamander';
+export type VocalSolfegeMode = 'off' | 'fixed' | 'movable';
 export type SongCategory = 'beginner' | 'etude' | 'classical' | 'ost' | 'pop';
 export type DifficultyGrade = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type DifficultyTier = 'beginner' | 'intermediate' | 'advanced' | 'virtuoso';
@@ -150,6 +151,9 @@ export interface VisualizerSettings {
   showPedal: boolean;
   keyLabelMode: KeyLabelMode;
   metronomeEnabled: boolean;
+  vocalSolfegeMode: VocalSolfegeMode;
+  vocalSolfegeVolume: number;
+  showLyricsBar: boolean;
   cameraPreset: CameraPreset;
   waterfallSpeed: number;
   volume: number;
@@ -181,6 +185,9 @@ export const DEFAULT_SETTINGS: VisualizerSettings = {
   showPedal: true,
   keyLabelMode: 'note',
   metronomeEnabled: false,
+  vocalSolfegeMode: 'off',
+  vocalSolfegeVolume: 0.72,
+  showLyricsBar: true,
   cameraPreset: 'classic',
   waterfallSpeed: 1.0,
   volume: 0.85,

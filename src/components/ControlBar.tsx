@@ -1,0 +1,369 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Camera,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Timer,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
+  CameraPreset,
+  HandPracticeMode,
+  NoteBadgeMode,
+  PlaybackSnapshot,
+  SongDefinition,
+  VisualizerSettings,
+} from '../types/piano';
+import { formatTime, getBeatsPerMeasure } from '../utils/musicTheory';
+
+export interface ControlBarProps {
+  song: SongDefinition;
+  snapshot: PlaybackSnapshot;
+  settings: VisualizerSettings;
+  onTogglePlay: () => void;
+  onRestart: () => void;
+  onSeekBeat: (beat: number) => void;
+  onUpdateSettings: (patch: Partial<VisualizerSettings>) => void;
+}
+
+const CAMERA_OPTIONS: { value: CameraPreset; label: string }[] = [
+  { value: 'classic', label: '经典' },
+  { value: 'performer', label: '演奏者' },
+  { value: 'cinematic', label: '电影' },
+];
+
+const HAND_OPTIONS: { value: HandPracticeMode; label: string; activeClass: string }[] = [
+  { value: 'both', label: '双手', activeClass: 'active' },
+  { value: 'right', label: '右手', activeClass: 'active-rh' },
+  { value: 'left', label: '左手', activeClass: 'active-lh' },
+];
+
+const NOTE_BADGE_OPTIONS: { value: NoteBadgeMode; label: string }[] = [
+  { value: 'finger', label: '指法' },
+  { value: 'solfege', label: '唱名' },
+  { value: 'note', label: '音名' },
+  { value: 'jianpu', label: '简谱' },
+  { value: 'none', label: '关' },
+];
+
+const ControlBarInner: React.FC<ControlBarProps> = ({
+  song,
+  snapshot,
+  settings,
+  onTogglePlay,
+  onRestart,
+  onSeekBeat,
+  onUpdateSettings,
+}) => {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const lastVolumeRef = useRef<number>(settings.volume > 0 ? settings.volume : 0.85);
+  const [dragging, setDragging] = useState(false);
+
+  const progressPct =
+    snapshot.totalBeats > 0
+      ? Math.max(0, Math.min(100, (snapshot.currentBeat / snapshot.totalBeats) * 100))
+      : 0;
+
+  const timelineSvgData = useMemo(() => {
+    const total = Math.max(1, song.totalBeats);
+    const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
+    const pickup = song.pickupBeats ?? 0;
+    const ticks: number[] = [];
+    for (let b = pickup; b < total; b += beatsPerMeasure) {
+      if (b > 0.01) {
+        ticks.push((b / total) * 1000);
+      }
+    }
+    const pedals = song.pedalEvents.map((p) => ({
+      x: (p.startBeat / total) * 1000,
+      w: Math.max(3, ((p.endBeat - p.startBeat) / total) * 1000),
+    }));
+    return { ticks, pedals };
+  }, [song]);
+
+  const seekFromClientX = (clientX: number) => {
+    const el = trackRef.current;
+    if (!el || song.totalBeats <= 0) return;
+    const rect = el.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    onSeekBeat(ratio * song.totalBeats);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+    seekFromClientX(e.clientX);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging) return;
+    seekFromClientX(e.clientX);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragging) {
+      setDragging(false);
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  const stepTempo = (delta: number) => {
+    const next = Math.max(0.25, Math.min(1.5, Math.round((settings.tempoScale + delta) * 20) / 20));
+    onUpdateSettings({ tempoScale: next });
+  };
+
+  const handleToggleMute = () => {
+    if (settings.volume > 0.01) {
+      lastVolumeRef.current = settings.volume;
+      onUpdateSettings({ volume: 0 });
+    } else {
+      onUpdateSettings({ volume: lastVolumeRef.current || 0.85 });
+    }
+  };
+
+  const isDefaultTempo = Math.abs(settings.tempoScale - 1) < 0.005;
+
+  return (
+    <footer className="control-bar" aria-label="播放控制栏">
+      {/* Timeline Scrubber */}
+      <div className="timeline-row">
+        <span className="time-readout current">{formatTime(snapshot.currentTimeSec)}</span>
+
+        <div
+          ref={trackRef}
+          className="timeline-track"
+          role="slider"
+          aria-label="播放进度"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(snapshot.totalBeats)}
+          aria-valuenow={Math.round(snapshot.currentBeat * 10) / 10}
+          tabIndex={0}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              onSeekBeat(Math.min(song.totalBeats, snapshot.currentBeat + 1));
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              onSeekBeat(Math.max(0, snapshot.currentBeat - 1));
+            }
+          }}
+        >
+          <div className="timeline-rail">
+            <svg
+              className="timeline-overlay-svg"
+              viewBox="0 0 1000 12"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              {timelineSvgData.ticks.map((tx, idx) => (
+                <line
+                  key={`t-${idx}`}
+                  x1={tx}
+                  x2={tx}
+                  y1="0"
+                  y2="8"
+                  stroke="rgba(255,255,255,0.2)"
+                  strokeWidth="1"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+              {settings.showPedal &&
+                timelineSvgData.pedals.map((p, idx) => (
+                  <rect
+                    key={`p-${idx}`}
+                    x={p.x}
+                    y="10"
+                    width={p.w}
+                    height="2"
+                    rx="1"
+                    fill="rgba(212,175,55,0.58)"
+                  />
+                ))}
+            </svg>
+
+            <div className="timeline-fill" style={{ width: `${progressPct}%` }} />
+            <div className="timeline-thumb" style={{ left: `${progressPct}%` }} />
+          </div>
+        </div>
+
+        <span className="time-readout">{formatTime(snapshot.totalTimeSec)}</span>
+      </div>
+
+      {/* Main Controls Row */}
+      <div className="controls-row">
+        {/* Transport + Speed */}
+        <div className="controls-group">
+          <button
+            type="button"
+            className="btn-play"
+            onClick={onTogglePlay}
+            title={snapshot.isPlaying ? '暂停 (Space)' : '播放 (Space)'}
+            aria-label={snapshot.isPlaying ? '暂停' : '播放'}
+          >
+            {snapshot.isPlaying ? (
+              <Pause size={19} fill="currentColor" />
+            ) : (
+              <Play size={19} fill="currentColor" style={{ marginLeft: 2 }} />
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={onRestart}
+            title="从头开始 (R)"
+            aria-label="从头开始"
+          >
+            <RotateCcw size={16} />
+          </button>
+
+          <div className="control-divider" aria-hidden="true" />
+
+          <div className="speed-control" title="调节播放速度">
+            <button
+              type="button"
+              className="segmented-btn"
+              style={{ width: 22, padding: 0, height: 22 }}
+              onClick={() => stepTempo(-0.1)}
+              aria-label="减速"
+            >
+              <Minus size={13} />
+            </button>
+            <input
+              type="range"
+              className="pv-slider compact"
+              min={0.25}
+              max={1.5}
+              step={0.05}
+              value={settings.tempoScale}
+              onChange={(e) => onUpdateSettings({ tempoScale: Number(e.target.value) })}
+              aria-label="速度倍率"
+            />
+            <button
+              type="button"
+              className="segmented-btn"
+              style={{ width: 22, padding: 0, height: 22 }}
+              onClick={() => stepTempo(0.1)}
+              aria-label="加速"
+            >
+              <Plus size={13} />
+            </button>
+            <span className="speed-label">{settings.tempoScale.toFixed(2)}x</span>
+            <button
+              type="button"
+              className={`speed-reset-btn ${isDefaultTempo ? 'is-default' : 'is-modified'}`}
+              onClick={() => onUpdateSettings({ tempoScale: 1.0 })}
+              disabled={isDefaultTempo}
+              title="恢复原速 (1.00x)"
+              aria-label="恢复原速"
+            >
+              原速
+            </button>
+            <span className="bpm-pill">{Math.round(snapshot.effectiveBpm)} BPM</span>
+          </div>
+        </div>
+
+        {/* Practice Hand + Note Badge Mode + Metronome + Camera */}
+        <div className="controls-group controls-group-center">
+          <div className="segmented" role="group" aria-label="练习手部选择">
+            {HAND_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className={`segmented-btn ${settings.handMode === opt.value ? opt.activeClass : ''}`}
+                onClick={() => onUpdateSettings({ handMode: opt.value })}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="segmented note-badge-segmented" role="group" aria-label="音符提示显示模式">
+            {NOTE_BADGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className={`segmented-btn ${settings.noteBadgeMode === opt.value ? 'active-gold' : ''}`}
+                onClick={() =>
+                  onUpdateSettings({
+                    noteBadgeMode: opt.value,
+                    showFingering: opt.value !== 'none',
+                  })
+                }
+                aria-pressed={settings.noteBadgeMode === opt.value}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className={`btn-icon btn-icon-compact ${settings.metronomeEnabled ? 'active' : ''}`}
+            onClick={() =>
+              onUpdateSettings({ metronomeEnabled: !settings.metronomeEnabled })
+            }
+            title={settings.metronomeEnabled ? '关闭节拍器' : '开启节拍器'}
+            aria-label="节拍器"
+            aria-pressed={settings.metronomeEnabled}
+          >
+            <Timer size={16} />
+          </button>
+
+          <div className="segmented" role="group" aria-label="相机视角">
+            <span
+              className="segmented-icon"
+              aria-hidden="true"
+            >
+              <Camera size={13} />
+            </span>
+            {CAMERA_OPTIONS.map((cam) => (
+              <button
+                key={cam.value}
+                type="button"
+                className={`segmented-btn ${settings.cameraPreset === cam.value ? 'active-gold' : ''}`}
+                onClick={() => onUpdateSettings({ cameraPreset: cam.value })}
+              >
+                {cam.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Volume */}
+        <div className="controls-group">
+          <div className="volume-control">
+            <button
+              type="button"
+              className="btn-icon btn-icon-compact"
+              onClick={handleToggleMute}
+              aria-label={settings.volume > 0 ? '静音' : '取消静音'}
+            >
+              {settings.volume > 0.01 ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            </button>
+            <input
+              type="range"
+              className="pv-slider compact"
+              min={0}
+              max={1}
+              step={0.01}
+              value={settings.volume}
+              onChange={(e) => onUpdateSettings({ volume: Number(e.target.value) })}
+              aria-label="音量"
+            />
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+};
+
+export const ControlBar = React.memo(ControlBarInner);

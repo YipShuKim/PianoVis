@@ -5,7 +5,64 @@ export type VisualMode = 'waterfall' | 'sheet';
 export type HandPracticeMode = 'both' | 'right' | 'left';
 export type CameraPreset = 'classic' | 'performer' | 'cinematic';
 export type KeyLabelMode = 'none' | 'note' | 'solfege';
+export type NoteBadgeMode = 'finger' | 'solfege' | 'note' | 'jianpu' | 'none';
 export type AudioEngineMode = 'synth' | 'loading' | 'salamander';
+export type SongCategory = 'beginner' | 'classical' | 'pop';
+
+export interface PreviewNote {
+  /** Normalized start position along song timeline `[0..1]`. */
+  s: number;
+  /** Normalized duration along song timeline `[0..1]`. */
+  d: number;
+  /** MIDI pitch number. */
+  m: number;
+  /** Hand indicator: `1` = right, `0` = left. */
+  h: 0 | 1;
+}
+
+export interface SongNames {
+  popular?: string[];
+  officialZh?: string;
+  officialEn?: string;
+  original?: string;
+  originalLang?: string;
+  catalogOpus?: string;
+}
+
+export interface SongDetailedMeta {
+  names: SongNames;
+  year?: string;
+  eraOrStyle?: string;
+  detailedIntro: string;
+  practiceTips: string[];
+}
+
+export interface SongCatalogEntry {
+  id: string;
+  titleZh: string;
+  titleEn: string;
+  composer: string;
+  category: SongCategory;
+  difficulty: 1 | 2 | 3;
+  difficultyLabel: string;
+  bpm: number;
+  tempoMarking: string;
+  timeSignature: TimeSignature;
+  keySignature: KeySignature;
+  pickupBeats?: number;
+  totalBeats: number;
+  noteCount: number;
+  description: string;
+  techniqueFocus: string[];
+  accentColor: string;
+  previewNotes: PreviewNote[];
+  scoreUrl?: string;
+  names?: SongNames;
+  year?: string;
+  eraOrStyle?: string;
+  detailedIntro?: string;
+  practiceTips?: string[];
+}
 
 /**
  * Single note event in a song score.
@@ -58,6 +115,7 @@ export interface SongDefinition {
   titleZh: string;
   titleEn: string;
   composer: string;
+  category?: SongCategory;
   difficulty: 1 | 2 | 3;
   difficultyLabel: string;
   bpm: number;
@@ -72,6 +130,11 @@ export interface SongDefinition {
   notes: NoteEvent[];
   pedalEvents: PedalEvent[];
   dynamics: DynamicEvent[];
+  names?: SongNames;
+  year?: string;
+  eraOrStyle?: string;
+  detailedIntro?: string;
+  practiceTips?: string[];
 }
 
 export interface VisualizerSettings {
@@ -80,6 +143,7 @@ export interface VisualizerSettings {
   handMode: HandPracticeMode;
   showHands: boolean;
   showFingering: boolean;
+  noteBadgeMode: NoteBadgeMode;
   showDynamics: boolean;
   showPedal: boolean;
   keyLabelMode: KeyLabelMode;
@@ -110,6 +174,7 @@ export const DEFAULT_SETTINGS: VisualizerSettings = {
   handMode: 'both',
   showHands: true,
   showFingering: true,
+  noteBadgeMode: 'finger',
   showDynamics: true,
   showPedal: true,
   keyLabelMode: 'note',

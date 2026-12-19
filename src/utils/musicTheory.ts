@@ -1,6 +1,8 @@
 import type {
   DynamicMarking,
+  FingerNumber,
   KeySignature,
+  NoteBadgeMode,
   TimeSignature,
 } from '../types/piano';
 
@@ -98,6 +100,66 @@ const SOLFEGE_NAMES = [
   'Ti',
 ] as const;
 
+const SOLFEGE_DISPLAY_SHARP = [
+  'Do',
+  'Do♯',
+  'Re',
+  'Re♯',
+  'Mi',
+  'Fa',
+  'Fa♯',
+  'Sol',
+  'Sol♯',
+  'La',
+  'La♯',
+  'Si',
+] as const;
+
+const SOLFEGE_DISPLAY_FLAT = [
+  'Do',
+  'Re♭',
+  'Re',
+  'Mi♭',
+  'Mi',
+  'Fa',
+  'Sol♭',
+  'Sol',
+  'La♭',
+  'La',
+  'Si♭',
+  'Si',
+] as const;
+
+const JIANPU_SHARP = [
+  '1',
+  '♯1',
+  '2',
+  '♯2',
+  '3',
+  '4',
+  '♯4',
+  '5',
+  '♯5',
+  '6',
+  '♯6',
+  '7',
+] as const;
+
+const JIANPU_FLAT = [
+  '1',
+  '♭2',
+  '2',
+  '♭3',
+  '3',
+  '4',
+  '♭5',
+  '5',
+  '♭6',
+  '6',
+  '♭7',
+  '7',
+] as const;
+
 // Letter index: 0=C, 1=D, 2=E, 3=F, 4=G, 5=A, 6=B
 const LETTER_BASE_PC = [0, 2, 4, 5, 7, 9, 11] as const;
 const SHARP_ORDER = [3, 0, 4, 1, 5, 2, 6] as const; // F C G D A E B
@@ -143,6 +205,62 @@ export function midiToNoteName(midi: number, preferFlats = false): string {
 export function midiToSolfege(midi: number): string {
   const pc = positiveMod(Math.round(midi), 12);
   return SOLFEGE_NAMES[pc];
+}
+
+/**
+ * Converts a MIDI note number to readable fixed-do solfege with crisp
+ * accidental glyphs (`Do`, `Do♯`/`Re♭`, `Re`, ..., `Si`).
+ */
+export function midiToSolfegeDisplay(midi: number, preferFlats = false): string {
+  const pc = positiveMod(Math.round(midi), 12);
+  return preferFlats ? SOLFEGE_DISPLAY_FLAT[pc] : SOLFEGE_DISPLAY_SHARP[pc];
+}
+
+/**
+ * Converts a MIDI note number to numbered musical notation (简谱 `'1'..'7'`)
+ * with crisp accidental symbols (`♯`/`♭`) and octave dots (`⁺` above B4,
+ * `₋` below C4, clean `'1'..'7'` for C4–B4).
+ */
+export function midiToJianpu(midi: number, preferFlats = false): string {
+  const rounded = Math.round(midi);
+  const pc = positiveMod(rounded, 12);
+  const octave = Math.floor(rounded / 12) - 1;
+  const base = preferFlats ? JIANPU_FLAT[pc] : JIANPU_SHARP[pc];
+  const octDiff = octave - 4;
+  if (octDiff > 0) {
+    return `${base}${'⁺'.repeat(Math.min(octDiff, 3))}`;
+  }
+  if (octDiff < 0) {
+    return `${base}${'₋'.repeat(Math.min(-octDiff, 3))}`;
+  }
+  return base;
+}
+
+/**
+ * Formats the per-note badge label shown on waterfall notes, translucent hands,
+ * and sheet music according to the active `NoteBadgeMode`.
+ */
+export function formatNoteBadgeText(
+  midi: number,
+  finger: FingerNumber,
+  mode: NoteBadgeMode,
+  keySignature?: KeySignature,
+): string {
+  const preferFlats = (keySignature?.sharps ?? 0) < 0;
+  switch (mode) {
+    case 'finger':
+      return String(finger);
+    case 'solfege':
+      return midiToSolfegeDisplay(midi, preferFlats);
+    case 'note':
+      return midiToNoteName(midi, preferFlats)
+        .replace(/#/g, '♯')
+        .replace(/b/g, '♭');
+    case 'jianpu':
+      return midiToJianpu(midi, preferFlats);
+    case 'none':
+      return '';
+  }
 }
 
 /** Converts a MIDI note number to equal-temperament frequency in Hz (A4 = 440). */

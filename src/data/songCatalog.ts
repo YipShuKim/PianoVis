@@ -206,13 +206,16 @@ export function resolveSongDetails(
  * Lazy catalog entries fetch their compact JSON score once and cache it;
  * built-in songs resolve synchronously into the cache.
  */
-export async function loadSongById(id: string): Promise<SongDefinition> {
+export async function loadSongById(
+  id: string,
+  signal?: AbortSignal,
+): Promise<SongDefinition> {
   const cached = LOADED_SONG_CACHE.get(id);
   if (cached) return cached;
 
   const entry = CATALOG_MAP.get(id);
   if (entry?.scoreUrl) {
-    const response = await fetch(entry.scoreUrl);
+    const response = await fetch(entry.scoreUrl, signal ? { signal } : undefined);
     if (!response.ok) {
       throw new Error(`乐谱加载失败 (${response.status})：${entry.titleZh}`);
     }

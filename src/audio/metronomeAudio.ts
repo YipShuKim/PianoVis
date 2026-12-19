@@ -53,7 +53,10 @@ class MetronomeAudioEngine {
         this.ownsContext = false;
         this.clickBuffer = createClickBuffer(sharedContext);
       }
-      if (sharedContext.state === 'suspended') {
+      if (
+        sharedContext.state === 'suspended' ||
+        (sharedContext.state as string) === 'interrupted'
+      ) {
         void sharedContext.resume().catch(() => {});
       }
       return;
@@ -71,7 +74,10 @@ class MetronomeAudioEngine {
       this.clickBuffer = createClickBuffer(this.ctx);
     }
 
-    if (this.ctx.state === 'suspended') {
+    if (
+      this.ctx.state === 'suspended' ||
+      (this.ctx.state as string) === 'interrupted'
+    ) {
       void this.ctx.resume().catch(() => {});
     }
   }
@@ -84,7 +90,7 @@ class MetronomeAudioEngine {
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return;
 
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
       void ctx.resume().catch(() => {});
     }
 

@@ -609,7 +609,9 @@ export const HomePage: React.FC<HomePageProps> = ({
       if (pageRef.current) {
         pageRef.current.scrollTop = restoreScrollY;
       }
-      window.scrollTo(0, restoreScrollY);
+      if (window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [restoreScrollY]);
@@ -1349,7 +1351,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           lang={lang}
                           enMeta={englishMetaMap?.[entry.id]}
                           isLoading={loadingSongId === entry.id}
-                          disabled={loadingSongId !== null}
+                          disabled={false}
                           onSelectSong={onSelectSong}
                         />
                       );

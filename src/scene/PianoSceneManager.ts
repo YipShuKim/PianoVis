@@ -870,6 +870,11 @@ export class PianoSceneManager {
     this.waterfall.dispose();
 
     this.renderer.dispose();
+    try {
+      this.renderer.forceContextLoss();
+    } catch {
+      /* ignore */
+    }
     if (dom.parentElement === this.container) {
       this.container.removeChild(dom);
     }

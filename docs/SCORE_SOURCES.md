@@ -164,12 +164,13 @@
 
 ---
 
-## 八、3D 手模与钢琴音源
+## 八、3D 手模、钢琴音源与网页字体
 
 | 资源 | 来源 | 协议 / 授权 | 用途 |
 | --- | --- | --- | --- |
 | 通用 25 骨骼 3D 手模（`left.glb`、`right.glb`） | [`@webxr-input-profiles/assets`](https://github.com/immersive-web/webxr-input-profiles) | **MIT License** | 3D 半透明双手与逐指逆运动学（Inverse Kinematics, IK）指法演示（存放于 `public/models/hands/`） |
-| Salamander Grand Piano 三角钢琴采样音源 | [`tonejs.github.io/audio/salamander/`](https://tonejs.github.io/audio/salamander/)（采样制作：Alexander Holm） | **CC-BY-3.0** | 演奏厅分层按需加载的 30 键位真实三角钢琴多采样音频（无网络或加载期间自动无缝降级至 Web Audio 合成钢琴） |
+| Salamander Grand Piano 三角钢琴采样音源 | 采样制作：Alexander Holm（上游仓库：[`sfzinstruments/SalamanderGrandPiano`](https://github.com/sfzinstruments/SalamanderGrandPiano) · MP3 转码发布：[`Tonejs/audio`](https://github.com/Tonejs/audio)） | **CC-BY-3.0** | 30 个 MP3 采样（合计 `1.92 MB`），已本地自托管于 `public/audio/salamander/` 同源分层按需加载（加载期间自动无缝降级至 Web Audio 合成钢琴） |
+| 鸿蒙字体（HarmonyOS Sans） | 国内 CDN `s1.hdslb.com`（`regular.css` / `medium.css`） | **免费商用** | 网页界面与 3D 琴键文字，通过分片 `.woff2` 按需加载（无须请求境外字体服务） |
 
 ---
 

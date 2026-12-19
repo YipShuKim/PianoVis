@@ -1,7 +1,7 @@
 import type { AudioEngineMode } from '../types/piano';
 import { KEY_RANGE, midiToFreq } from '../utils/musicTheory';
 
-const SALAMANDER_BASE_URL = 'https://tonejs.github.io/audio/salamander/';
+const SALAMANDER_BASE_URL = `${import.meta.env.BASE_URL}audio/salamander/`;
 
 /**
  * Complete Salamander Grand Piano multi-sample set (30 MP3s across A0..C8,
@@ -360,7 +360,7 @@ export class PianoAudioEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
       try {
         await ctx.resume();
       } catch {
@@ -506,7 +506,6 @@ export class PianoAudioEngine {
     try {
       const url = `${SALAMANDER_BASE_URL}${noteName}.mp3`;
       const response = await fetch(url, {
-        mode: 'cors',
         signal: controller.signal,
       });
       if (!response.ok) return;
@@ -567,7 +566,7 @@ export class PianoAudioEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.dryGain || !this.wetSend) return;
 
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
       void ctx.resume().catch(() => {});
     }
     if (!this.loadStarted) {
@@ -1006,7 +1005,11 @@ export class PianoAudioEngine {
         }
         this.cleanupVoice(voice);
       } else {
-        this.releaseVoiceImmediate(voice, STOP_ALL_RELEASE_SEC);
+        try {
+          this.releaseVoiceImmediate(voice, STOP_ALL_RELEASE_SEC);
+        } catch {
+          this.cleanupVoice(voice);
+        }
       }
     }
   }

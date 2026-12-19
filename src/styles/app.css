@@ -32,10 +32,12 @@
   --ink: #1c1d22;
   --ink-muted: #5a5d68;
 
-  --font-display: 'Playfair Display', 'Noto Serif SC', Georgia, 'Songti SC', serif;
-  --font-serif: 'Playfair Display', 'Noto Serif SC', Georgia, 'Songti SC', serif;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC',
-    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-display: 'HarmonyOS_Medium', 'HarmonyOS_Regular', 'HarmonyOS Sans SC', 'HarmonyOS Sans',
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-serif: 'HarmonyOS_Medium', 'HarmonyOS_Regular', 'HarmonyOS Sans SC', Georgia, 'Songti SC',
+    serif;
+  --font-sans: 'HarmonyOS_Regular', 'HarmonyOS Sans SC', 'HarmonyOS Sans', -apple-system,
+    BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --font-mono: 'SF Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
 
   --radius-sm: 8px;
@@ -121,6 +123,8 @@ input:focus-visible {
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
   background:
     radial-gradient(ellipse 68% 48% at 50% -6%, rgba(212, 175, 55, 0.13), transparent 70%),
     radial-gradient(ellipse 46% 38% at 88% 18%, rgba(56, 189, 248, 0.08), transparent 72%),
@@ -962,8 +966,8 @@ input:focus-visible {
   transition: transform 0.28s var(--ease-out), border-color 0.28s var(--ease-out),
     box-shadow 0.28s var(--ease-out), background 0.28s var(--ease-out);
   overflow: hidden;
-  content-visibility: auto;
-  contain-intrinsic-size: 280px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .song-card::before {
@@ -976,14 +980,16 @@ input:focus-visible {
   transition: opacity 0.28s var(--ease-out);
 }
 
-.song-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(212, 175, 55, 0.42);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(212, 175, 55, 0.12);
-}
+@media (hover: hover) and (pointer: fine) {
+  .song-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(212, 175, 55, 0.42);
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(212, 175, 55, 0.12);
+  }
 
-.song-card:hover::before {
-  opacity: 1;
+  .song-card:hover::before {
+    opacity: 1;
+  }
 }
 
 .song-preview-wrap {
@@ -1297,11 +1303,13 @@ input:focus-visible {
   transition: background 0.22s ease, transform 0.22s ease, color 0.22s ease;
 }
 
-.song-card:hover .play-cta {
-  background: linear-gradient(135deg, #f5c85b, #d4af37);
-  border-color: transparent;
-  color: #131007;
-  transform: translateX(2px);
+@media (hover: hover) and (pointer: fine) {
+  .song-card:hover .play-cta {
+    background: linear-gradient(135deg, #f5c85b, #d4af37);
+    border-color: transparent;
+    color: #131007;
+    transform: translateX(2px);
+  }
 }
 
 .home-footer {
@@ -1462,6 +1470,8 @@ input:focus-visible {
   font-size: 0.82rem;
   font-weight: 500;
   white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: all 0.18s ease;
 }
 .btn-back:hover {
@@ -3544,9 +3554,11 @@ input:focus-visible {
   border-color: rgba(15, 23, 42, 0.1);
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
 }
-[data-theme="light"] .song-card:hover {
-  border-color: rgba(180, 125, 18, 0.48);
-  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.13), 0 0 0 1px rgba(180, 125, 18, 0.16);
+@media (hover: hover) and (pointer: fine) {
+  [data-theme="light"] .song-card:hover {
+    border-color: rgba(180, 125, 18, 0.48);
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.13), 0 0 0 1px rgba(180, 125, 18, 0.16);
+  }
 }
 [data-theme="light"] .song-preview-wrap {
   background: linear-gradient(180deg, #161d2b, #0f1521);
@@ -3589,9 +3601,11 @@ input:focus-visible {
   border-color: rgba(180, 125, 18, 0.36);
   color: #8a5600;
 }
-[data-theme="light"] .song-card:hover .play-cta {
-  background: linear-gradient(135deg, #eab308, #b47d12);
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  [data-theme="light"] .song-card:hover .play-cta {
+    background: linear-gradient(135deg, #eab308, #b47d12);
+    color: #ffffff;
+  }
 }
 [data-theme="light"] .kbd {
   background: rgba(15, 23, 42, 0.07);

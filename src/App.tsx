@@ -148,6 +148,7 @@ export const App: React.FC = () => {
   const [loadingSongId, setLoadingSongId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const loadRequestRef = useRef(0);
+  const loadAbortRef = useRef<AbortController | null>(null);
   const [settings, setSettings] = useState<VisualizerSettings>(loadInitialSettings);
 
   const [homeFilters, setHomeFilters] = useState<HomeFilterState>(() =>
@@ -160,21 +161,55 @@ export const App: React.FC = () => {
   const [restoreScrollY, setRestoreScrollY] = useState<number>(0);
   const enteredFromHomeRef = useRef<boolean>(false);
 
+  const stopAudioSafely = useCallback(() => {
+    try {
+      pianoAudio.stopAll();
+    } catch {
+      // Ignore audio shutdown errors on mobile Safari
+    }
+    try {
+      metronomeAudio.stopAll();
+    } catch {
+      // Ignore metronome shutdown errors on mobile Safari
+    }
+  }, []);
+
   const loadSongByIdInternal = useCallback(async (songId: string, label?: string) => {
+    if (loadAbortRef.current) {
+      loadAbortRef.current.abort();
+      loadAbortRef.current = null;
+    }
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
     const reqId = ++loadRequestRef.current;
     setLoadError(null);
     setLoadingSongId(songId);
+
+    const timeoutId = window.setTimeout(() => {
+      controller.abort();
+    }, 15000);
+
     try {
-      const fullSong = await loadSongById(songId);
+      const fullSong = await loadSongById(songId, controller.signal);
       if (loadRequestRef.current !== reqId) return;
       setSelectedSong(fullSong);
     } catch (err) {
       if (loadRequestRef.current !== reqId) return;
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
       const message =
         err instanceof Error ? err.message : `乐谱加载失败：${label ?? songId}`;
       setLoadError(message);
       setSelectedSong(null);
     } finally {
+      window.clearTimeout(timeoutId);
+      if (loadAbortRef.current === controller) {
+        loadAbortRef.current = null;
+      }
       if (loadRequestRef.current === reqId) {
         setLoadingSongId(null);
       }
@@ -210,37 +245,74 @@ export const App: React.FC = () => {
     }
   }, [homeFilters, selectedSong]);
 
-  // Handle browser Back / Forward navigation
+  // Handle browser Back / Forward navigation & iOS Safari bfcache restore
   useEffect(() => {
     const handlePopState = () => {
       const songId = parseSongIdFromPathname(window.location.pathname);
       if (songId) {
         void loadSongByIdInternal(songId);
       } else {
+        if (loadAbortRef.current) {
+          loadAbortRef.current.abort();
+          loadAbortRef.current = null;
+        }
         loadRequestRef.current += 1;
         setLoadingSongId(null);
         setLoadError(null);
-        pianoAudio.stopAll();
-        metronomeAudio.stopAll();
+        stopAudioSafely();
         setSelectedSong(null);
         setHomeFilters(parseFiltersFromSearch(window.location.search));
         setRestoreScrollY(savedHomeScrollRef.current);
       }
     };
 
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      if (loadAbortRef.current) {
+        loadAbortRef.current.abort();
+        loadAbortRef.current = null;
+      }
+      loadRequestRef.current += 1;
+      setLoadingSongId(null);
+      setLoadError(null);
+      const songId = parseSongIdFromPathname(window.location.pathname);
+      if (!songId) {
+        stopAudioSafely();
+        setSelectedSong(null);
+        setHomeFilters(parseFiltersFromSearch(window.location.search));
+        setRestoreScrollY(savedHomeScrollRef.current);
+      } else {
+        setSelectedSong((cur) => (cur?.id === songId ? cur : null));
+        void loadSongByIdInternal(songId);
+      }
+    };
+
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [loadSongByIdInternal]);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [loadSongByIdInternal, stopAudioSafely]);
 
   const handleSelectSong = useCallback(
     async (entry: SongCatalogEntry) => {
-      // Unlock Web Audio synchronously within the user click gesture.
-      void pianoAudio.ensureStarted();
-      metronomeAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
+      // Unlock Web Audio synchronously within the user gesture without letting
+      // mobile Safari audio errors block song navigation.
+      try {
+        void pianoAudio.ensureStarted();
+      } catch {
+        // Ignore Web Audio unlock failure on restricted mobile contexts
+      }
+      try {
+        metronomeAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
+      } catch {
+        // Ignore metronome unlock failure
+      }
 
       // Save current home scroll position before leaving the catalog
       const homeEl = document.querySelector('.home-page') as HTMLElement | null;
-      savedHomeScrollRef.current = homeEl ? homeEl.scrollTop : window.scrollY;
+      savedHomeScrollRef.current = homeEl ? homeEl.scrollTop : 0;
       enteredFromHomeRef.current = true;
 
       window.history.pushState(
@@ -255,11 +327,16 @@ export const App: React.FC = () => {
   );
 
   const handleBackHome = useCallback(() => {
+    if (loadAbortRef.current) {
+      loadAbortRef.current.abort();
+      loadAbortRef.current = null;
+    }
     loadRequestRef.current += 1;
+    stopAudioSafely();
     setLoadingSongId(null);
     setLoadError(null);
-    pianoAudio.stopAll();
-    metronomeAudio.stopAll();
+    setSelectedSong(null);
+    setRestoreScrollY(savedHomeScrollRef.current);
 
     if (enteredFromHomeRef.current && window.history.state?.fromHome) {
       enteredFromHomeRef.current = false;
@@ -268,10 +345,8 @@ export const App: React.FC = () => {
     }
 
     enteredFromHomeRef.current = false;
-    window.history.pushState({ view: 'home' }, '', buildHomeUrl(homeFiltersRef.current));
-    setSelectedSong(null);
-    setRestoreScrollY(savedHomeScrollRef.current);
-  }, []);
+    window.history.replaceState({ view: 'home' }, '', buildHomeUrl(homeFiltersRef.current));
+  }, [stopAudioSafely]);
 
   const handleHomeScrollChange = useCallback((scrollY: number) => {
     savedHomeScrollRef.current = scrollY;

@@ -11,6 +11,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
+import { formatComposerForLang } from '../data/songMetaEnLoader';
 import {
   DynamicMarking,
   FingerNumber,
@@ -885,6 +886,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   );
 
   const displaySongTitle = lang === 'en' ? song.titleEn || song.titleZh : song.titleZh;
+  const displayComposer = formatComposerForLang(song.composer, lang);
   const keyBadgeText = lang === 'en' ? song.keySignature.labelEn : song.keySignature.labelZh;
   const dynamicBadgeText =
     lang === 'en' ? uiState.currentDynamic : dynamicToLabelZh(uiState.currentDynamic);
@@ -908,7 +910,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             <span className="hud-song-title" title={displaySongTitle}>
               {displaySongTitle}
             </span>
-            <span className="hud-song-composer">{song.composer}</span>
+            <span className="hud-song-composer" title={displayComposer}>
+              {displayComposer}
+            </span>
           </div>
 
           <button

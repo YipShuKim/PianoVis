@@ -140,6 +140,13 @@ const KNOWN_COMPOSER_EN: Readonly<Record<string, string>> = {
   '莱翁托维奇': 'Mykola Leontovych',
   '倪椤': 'Luo Ni',
   '何占豪 / 陈钢': 'He Zhanhao / Chen Gang',
+  '冯曦妤': 'Fiona Fung',
+  '邓紫棋': 'G.E.M.',
+  '周深': 'Zhou Shen',
+  '张国荣': 'Leslie Cheung',
+  '马克西姆': 'Maksim Mrvica',
+  '圣-桑': 'Camille Saint-Saëns',
+  '库劳': 'Friedrich Kuhlau',
 };
 
 const CJK_RE = /[\u4e00-\u9fff]/;
@@ -157,9 +164,10 @@ export function formatComposerForLang(composer: string, lang: AppLanguage): stri
   const exact = KNOWN_COMPOSER_EN[trimmed];
   if (exact) return exact;
 
-  // Handle "中文名 English Name" pattern (e.g. "周杰伦 Jay Chou" -> "Jay Chou").
+  // Handle "中文名 English Name" pattern (e.g. "周杰伦 Jay Chou" -> "Jay Chou",
+  // "米尔德里德 & 帕蒂·希尔 Mildred & Patty Hill" -> "Mildred & Patty Hill").
   const bilingualMatch = trimmed.match(
-    /^[\u4e00-\u9fff][\u4e00-\u9fff·/()\s-]*?\s+([A-Za-zÀ-ÿ0-9].*)$/,
+    /^[\u4e00-\u9fff][\u4e00-\u9fff·/&()\s-]*?\s+([A-Za-zÀ-ÿ0-9].*)$/,
   );
   if (bilingualMatch) {
     const candidate = bilingualMatch[1]
@@ -195,6 +203,10 @@ export function formatComposerForLang(composer: string, lang: AppLanguage): stri
   const cleaned = out
     .replace(/[\u4e00-\u9fff·（）【】、，。；：]+/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/^(?:[&/,-]\s*)+/, '')
+    .replace(/(?:\s*[&/,-])+$/, '')
+    .replace(/\s*&\s*&\s*/g, ' & ')
+    .replace(/\s*\/\s*\/\s*/g, ' / ')
     .trim();
   return cleaned || 'Traditional / Arrangement';
 }

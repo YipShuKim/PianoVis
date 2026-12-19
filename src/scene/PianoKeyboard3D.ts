@@ -23,6 +23,7 @@ import {
   midiToSolfege,
   type KeyGeometrySpec,
 } from '../utils/musicTheory';
+import { filterPhysicalHandNotes } from '../utils/handReach';
 
 export const COLOR_RH = 0xf59e0b;
 export const COLOR_RH_BRIGHT = 0xfcd34d;
@@ -63,6 +64,7 @@ interface KeyEntry {
   targetColor: THREE.Color;
   maxDipAngle: number;
   lastActiveHand: Hand | 'user' | null;
+  lastScoreHand: Hand | null;
   wasPressed: boolean;
   needsReset: boolean; // true until resting visual state has been flushed once
 }
@@ -152,6 +154,8 @@ export class PianoKeyboard3D {
   private disposables: Array<{ dispose: () => void }> = [];
 
   // Reusable scratch objects (zero allocations per frame)
+  private readonly filteredLeftNotes: NoteEvent[] = [];
+  private readonly filteredRightNotes: NoteEvent[] = [];
   private readonly tmpColor = new THREE.Color();
   private readonly tmpMatrix = new THREE.Matrix4();
   private readonly rhColor = new THREE.Color(COLOR_RH);
@@ -736,6 +740,7 @@ export class PianoKeyboard3D {
         targetColor: new THREE.Color(COLOR_RH),
         maxDipAngle: isBlack ? BLACK_KEY_DIP_ANGLE : WHITE_KEY_DIP_ANGLE,
         lastActiveHand: null,
+        lastScoreHand: null,
         wasPressed: false,
         needsReset: false,
       };
@@ -1010,6 +1015,52 @@ export class PianoKeyboard3D {
     return target.set(spec.x, y, z);
   }
 
+  /** Zero-overhead read-only probe invoked only by `window.__PIANOVIS_AUDIT__()`. */
+  public getAuditLitScoreKeys(): Array<{ midi: number; hand: Hand }> {
+    const out: Array<{ midi: number; hand: Hand }> = [];
+    for (let i = 0; i < this.keyList.length; i++) {
+      const entry = this.keyList[i];
+      if (entry.lastScoreHand !== null) {
+        out.push({ midi: entry.midi, hand: entry.lastScoreHand });
+      }
+    }
+    return out;
+  }
+
+  private applyFilteredScoreNote(
+    note: NoteEvent,
+    settings: VisualizerSettings,
+  ): void {
+    const entry = note.midi >= 0 && note.midi < 128 ? this.keyByMidi[note.midi] : null;
+    if (!entry) return;
+    const v = settings.showDynamics ? normalizeVelocity(note.velocity) : 0.78;
+    const pressStrength = 0.68 + v * 0.32;
+    if (pressStrength > entry.targetPress) {
+      entry.targetPress = pressStrength;
+      entry.targetGlow = 0.45 + v * 0.75;
+      entry.lastActiveHand = note.hand;
+      entry.lastScoreHand = note.hand;
+      if (entry.spec.isBlack) {
+        entry.targetColor
+          .copy(note.hand === 'right' ? this.rhColor : this.lhColor)
+          .lerp(note.hand === 'right' ? this.rhBright : this.lhBright, v * 0.42);
+      } else {
+        // Deeper saturated yellow/amber (RH) and cobalt-sky blue (LH) on bright ivory white keys
+        entry.targetColor
+          .copy(note.hand === 'right' ? this.whiteRhColor : this.whiteLhColor)
+          .lerp(note.hand === 'right' ? this.whiteRhActive : this.whiteLhActive, v * 0.45);
+      }
+      if (!entry.wasPressed) {
+        this.spawnRipple(
+          note.midi,
+          note.hand === 'right' ? COLOR_RH_BRIGHT : COLOR_LH_BRIGHT,
+          v,
+          settings.showDynamics,
+        );
+      }
+    }
+  }
+
   public update(
     dt: number,
     activeNotes: NoteEvent[],
@@ -1025,38 +1076,17 @@ export class PianoKeyboard3D {
       entry.targetPress = 0;
       entry.targetGlow = 0;
       entry.lastActiveHand = null;
+      entry.lastScoreHand = null;
     }
 
-    // Apply playback active notes
-    for (let i = 0; i < activeNotes.length; i++) {
-      const note = activeNotes[i];
-      const entry = note.midi >= 0 && note.midi < 128 ? this.keyByMidi[note.midi] : null;
-      if (!entry) continue;
-      const v = settings.showDynamics ? normalizeVelocity(note.velocity) : 0.78;
-      const pressStrength = 0.68 + v * 0.32;
-      if (pressStrength > entry.targetPress) {
-        entry.targetPress = pressStrength;
-        entry.targetGlow = 0.45 + v * 0.75;
-        entry.lastActiveHand = note.hand;
-        if (entry.spec.isBlack) {
-          entry.targetColor
-            .copy(note.hand === 'right' ? this.rhColor : this.lhColor)
-            .lerp(note.hand === 'right' ? this.rhBright : this.lhBright, v * 0.42);
-        } else {
-          // Deeper saturated yellow/amber (RH) and cobalt-sky blue (LH) on bright ivory white keys
-          entry.targetColor
-            .copy(note.hand === 'right' ? this.whiteRhColor : this.whiteLhColor)
-            .lerp(note.hand === 'right' ? this.whiteRhActive : this.whiteLhActive, v * 0.45);
-        }
-        if (!entry.wasPressed) {
-          this.spawnRipple(
-            note.midi,
-            note.hand === 'right' ? COLOR_RH_BRIGHT : COLOR_LH_BRIGHT,
-            v,
-            settings.showDynamics,
-          );
-        }
-      }
+    // Apply physically reachable score notes per hand (matches TranslucentHands3D 1:1; 0 ghost lit keys)
+    const leftFiltered = filterPhysicalHandNotes(activeNotes, 'left', this.filteredLeftNotes);
+    for (let i = 0; i < leftFiltered.length; i++) {
+      this.applyFilteredScoreNote(leftFiltered[i], settings);
+    }
+    const rightFiltered = filterPhysicalHandNotes(activeNotes, 'right', this.filteredRightNotes);
+    for (let i = 0; i < rightFiltered.length; i++) {
+      this.applyFilteredScoreNote(rightFiltered[i], settings);
     }
 
     // Apply manual user free-play notes

@@ -305,7 +305,7 @@ export const odeToJoySong: SongDefinition = {
   titleEn: 'Ode to Joy',
   composer: '贝多芬 Ludwig van Beethoven',
   difficulty: 2,
-  difficultyLabel: '初级',
+  difficultyLabel: '2 级',
   bpm: 108,
   tempoMarking: 'Allegro moderato',
   timeSignature: { numerator: 4, denominator: 4 },

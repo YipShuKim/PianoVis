@@ -18,9 +18,27 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { SongCatalogEntry, SongCategory } from '../types/piano';
+import {
+  DifficultyGrade,
+  DifficultyTier,
+  SongCatalogEntry,
+  SongCategory,
+} from '../types/piano';
+import {
+  ALL_DIFFICULTY_GRADES,
+  DIFFICULTY_TIERS,
+  formatGradeLabel,
+  getDifficultyTier,
+  getGradeDescription,
+  matchesDifficultyTier,
+} from '../utils/difficulty';
 import { SONG_CATALOG, resolveSongDetails } from '../data/songCatalog';
 import { extractDisplayArtist, getSongPopularity } from '../data/songPopularity';
+import type { SongEnglishMeta } from '../data/songMetaEnTypes';
+import {
+  formatComposerForLang,
+  useEnglishSongMeta,
+} from '../data/songMetaEnLoader';
 import {
   AppLanguage,
   CATEGORY_BADGES_BY_LANG,
@@ -38,7 +56,7 @@ import {
 
 export type CategoryFilter = 'all' | SongCategory;
 export type GroupByMode = 'category' | 'difficulty' | 'key' | 'artist';
-export type DifficultyFilter = 'all' | 1 | 2 | 3;
+export type DifficultyFilter = 'all' | DifficultyTier | DifficultyGrade;
 export type KeyFilter = 'all' | 'natural' | 'sharp' | 'flat';
 export type SortByMode =
   | 'popular'
@@ -84,12 +102,6 @@ export interface HomePageProps {
 }
 
 const GITHUB_REPO_URL = 'https://github.com/ypwhs/PianoVis';
-
-const DIFFICULTY_LABELS_EN: Readonly<Record<1 | 2 | 3, string>> = {
-  1: 'Beginner',
-  2: 'Intermediate',
-  3: 'Advanced',
-};
 
 const GROUP_MODE_LABELS_BY_LANG: Record<AppLanguage, Record<GroupByMode, string>> = {
   zh: {
@@ -161,12 +173,12 @@ const SORT_OPTIONS: { value: SortByMode; label: string }[] = [
   { value: 'title', label: '曲名排序' },
 ];
 
-const DIFFICULTY_CHIPS: { value: DifficultyFilter; label: string }[] = [
-  { value: 'all', label: '全部难度' },
-  { value: 1, label: '入门' },
-  { value: 2, label: '初级' },
-  { value: 3, label: '进阶' },
-];
+const TIER_COLOR_BY_ID: Readonly<Record<DifficultyTier, 'emerald' | 'sky' | 'amber' | 'rose'>> = {
+  beginner: 'emerald',
+  intermediate: 'sky',
+  advanced: 'amber',
+  virtuoso: 'rose',
+};
 
 const KEY_CHIPS: { value: KeyFilter; label: string }[] = [
   { value: 'all', label: '全部调号' },
@@ -190,6 +202,50 @@ function getKeyGroup(sharps: number): 'natural' | 'sharp' | 'flat' {
 
 function getEstimatedSeconds(entry: SongCatalogEntry): number {
   return (entry.totalBeats / Math.max(1, entry.bpm)) * 60;
+}
+
+const DIGIT_TO_ZH: Readonly<Record<string, string>> = {
+  '0': '零',
+  '1': '一',
+  '2': '二',
+  '3': '三',
+  '4': '四',
+  '5': '五',
+  '6': '六',
+  '7': '七',
+  '8': '八',
+  '9': '九',
+};
+
+const ZH_TO_DIGIT: Readonly<Record<string, string>> = {
+  零: '0',
+  一: '1',
+  二: '2',
+  两: '2',
+  三: '3',
+  四: '4',
+  五: '5',
+  六: '6',
+  七: '7',
+  八: '8',
+  九: '9',
+};
+
+const CJK_RE = /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
+
+function normalizeSearchText(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[\s·.,，。()（）\-—_/:：'"!！?？]/g, '')
+    .trim();
+}
+
+function buildSearchVariants(raw: string): string[] {
+  const base = normalizeSearchText(raw);
+  if (!base) return [];
+  const toDigits = base.replace(/[零一二两三四五六七八九]/g, (ch) => ZH_TO_DIGIT[ch] ?? ch);
+  const toZh = base.replace(/[0-9]/g, (ch) => DIGIT_TO_ZH[ch] ?? ch);
+  return [...new Set([base, toDigits, toZh])];
 }
 
 interface CatalogDerivedMeta {
@@ -370,28 +426,39 @@ interface SongCardProps {
   estSeconds: number;
   aliasLine: string;
   lang: AppLanguage;
+  enMeta?: SongEnglishMeta;
   isLoading: boolean;
   disabled: boolean;
   onSelectSong: (entry: SongCatalogEntry) => void;
 }
 
 const SongCard: React.FC<SongCardProps> = React.memo(
-  ({ entry, estSeconds, aliasLine, lang, isLoading, disabled, onSelectSong }) => {
+  ({ entry, estSeconds, aliasLine, lang, enMeta, isLoading, disabled, onSelectSong }) => {
     const t = getUiText(lang);
     const keyLabel =
       lang === 'en' ? entry.keySignature.labelEn : formatKeySignatureBilingual(entry.keySignature);
     const tempoLabel =
       lang === 'en' ? entry.tempoMarking : formatTempoMarkingBilingual(entry.tempoMarking);
     const badgeLabel = CATEGORY_BADGES_BY_LANG[lang][entry.category];
-    const diffLabel =
-      lang === 'en' ? DIFFICULTY_LABELS_EN[entry.difficulty] : entry.difficultyLabel;
+    const diffLabel = formatGradeLabel(entry.difficulty, lang, 'short');
+    const tierColor = TIER_COLOR_BY_ID[getDifficultyTier(entry.difficulty)];
     const primaryTitle = lang === 'en' ? entry.titleEn || entry.titleZh : entry.titleZh;
-    const secondaryTitle =
+    const secondaryTitle = lang === 'en' ? '' : entry.titleEn;
+    const displayComposer = formatComposerForLang(entry.composer, lang);
+    const displayAliasLine =
       lang === 'en'
-        ? entry.titleZh && entry.titleZh !== entry.titleEn
-          ? entry.titleZh
+        ? enMeta?.catalogOpus && !CJK_RE.test(enMeta.catalogOpus)
+          ? enMeta.catalogOpus
           : ''
-        : entry.titleEn;
+        : aliasLine;
+    const displayDesc =
+      lang === 'en'
+        ? enMeta?.description ?? (!CJK_RE.test(entry.description) ? entry.description : '')
+        : entry.description;
+    const displayFocus =
+      lang === 'en'
+        ? enMeta?.techniqueFocus ?? []
+        : entry.techniqueFocus;
 
     return (
       <button
@@ -404,15 +471,8 @@ const SongCard: React.FC<SongCardProps> = React.memo(
         <div className="song-preview-wrap">
           <PianoRollPreview entry={entry} />
           <div className="song-card-top">
-            <span className="difficulty-badge">
-              <span className="diff-dots" aria-hidden="true">
-                {[1, 2, 3].map((lvl) => (
-                  <span
-                    key={lvl}
-                    className={`diff-dot ${lvl <= entry.difficulty ? 'filled' : ''}`}
-                  />
-                ))}
-              </span>
+            <span className={`difficulty-badge tier-${tierColor}`}>
+              <span className="tier-dot" aria-hidden="true" />
               {diffLabel}
             </span>
             <span className="duration-badge">{formatTime(estSeconds)}</span>
@@ -424,12 +484,12 @@ const SongCard: React.FC<SongCardProps> = React.memo(
           <span className={`cat-pill cat-${entry.category}`}>{badgeLabel}</span>
         </div>
         {secondaryTitle && <div className="song-title-en">{secondaryTitle}</div>}
-        {aliasLine && (
-          <div className="song-alias-line" title={aliasLine}>
-            {aliasLine}
+        {displayAliasLine && (
+          <div className="song-alias-line" title={displayAliasLine}>
+            {displayAliasLine}
           </div>
         )}
-        <div className="song-composer">{entry.composer}</div>
+        <div className="song-composer">{displayComposer}</div>
 
         <div className="song-meta-chips">
           <span className="meta-chip" title={keyLabel}>
@@ -448,10 +508,10 @@ const SongCard: React.FC<SongCardProps> = React.memo(
           </span>
         </div>
 
-        <p className="song-desc">{entry.description}</p>
+        <p className="song-desc">{displayDesc}</p>
 
         <div className="song-focus-row">
-          {entry.techniqueFocus.map((tag) => (
+          {displayFocus.map((tag) => (
             <span key={tag} className="focus-tag">
               {tag}
             </span>
@@ -498,6 +558,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onSelectSong,
 }) => {
   const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
+  const englishMetaMap = useEnglishSongMeta(lang);
   const t = getUiText(lang);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
@@ -561,26 +622,29 @@ export const HomePage: React.FC<HomePageProps> = ({
       const popularity = getSongPopularity(entry);
       const estSeconds = getEstimatedSeconds(entry);
       const aliasLine = buildCleanAliasLine(entry, details);
-      const haystack = [
-        entry.titleZh,
-        entry.titleEn,
-        entry.composer,
-        artist,
-        entry.keySignature.labelZh,
-        entry.keySignature.labelEn,
-        entry.keySignature.tonic,
-        entry.difficultyLabel,
-        CATEGORY_SECTION_META[entry.category].title,
-        ...entry.techniqueFocus,
-        ...(details.names.popular ?? []),
-        details.names.officialZh ?? '',
-        details.names.officialEn ?? '',
-        details.names.original ?? '',
-        details.names.catalogOpus ?? '',
-        details.eraOrStyle ?? '',
-      ]
-        .join(' ')
-        .toLowerCase();
+      const haystack = normalizeSearchText(
+        [
+          entry.titleZh,
+          entry.titleEn,
+          entry.composer,
+          artist,
+          formatComposerForLang(entry.composer, 'en'),
+          entry.keySignature.labelZh,
+          entry.keySignature.labelEn,
+          entry.keySignature.tonic,
+          entry.difficultyLabel,
+          `grade${entry.difficulty}`,
+          CATEGORY_SECTION_META[entry.category].title,
+          CATEGORY_LABELS_BY_LANG.en[entry.category],
+          ...entry.techniqueFocus,
+          ...(details.names.popular ?? []),
+          details.names.officialZh ?? '',
+          details.names.officialEn ?? '',
+          details.names.original ?? '',
+          details.names.catalogOpus ?? '',
+          details.eraOrStyle ?? '',
+        ].join(' '),
+      );
       map.set(entry.id, { artist, popularity, estSeconds, aliasLine, haystack });
     }
     return map;
@@ -606,16 +670,22 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const artistChipItems = useMemo(() => {
     if (!showArtistBar) return [];
-    const counts = new Map<string, number>();
+    const counts = new Map<string, { count: number; sampleComposer: string }>();
     for (const entry of SONG_CATALOG) {
       if (entry.category !== categoryFilter) continue;
       const artist = entryMetaMap.get(entry.id)?.artist ?? extractDisplayArtist(entry.composer);
-      counts.set(artist, (counts.get(artist) ?? 0) + 1);
+      const prev = counts.get(artist);
+      if (prev) prev.count += 1;
+      else counts.set(artist, { count: 1, sampleComposer: entry.composer });
     }
     return [...counts.entries()]
-      .map(([name, count]) => ({ name, count }))
+      .map(([name, info]) => ({
+        name,
+        label: lang === 'en' ? formatComposerForLang(info.sampleComposer, 'en') : name,
+        count: info.count,
+      }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'));
-  }, [entryMetaMap, categoryFilter, showArtistBar]);
+  }, [entryMetaMap, categoryFilter, showArtistBar, lang]);
 
   const compareSongs = useCallback(
     (a: SongCatalogEntry, b: SongCatalogEntry): number => {
@@ -645,9 +715,16 @@ export const HomePage: React.FC<HomePageProps> = ({
     [entryMetaMap, sortBy],
   );
 
-  const filteredSongs = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return SONG_CATALOG.filter((entry) => {
+  const { filteredSongs, isCrossCategoryFallback } = useMemo(() => {
+    const queryVariants = buildSearchVariants(query);
+    const hasQuery = queryVariants.length > 0;
+    const matchesQuery = (entry: SongCatalogEntry) => {
+      if (!hasQuery) return true;
+      const haystack = entryMetaMap.get(entry.id)?.haystack ?? '';
+      return queryVariants.some((v) => haystack.includes(v));
+    };
+
+    const strict = SONG_CATALOG.filter((entry) => {
       if (categoryFilter !== 'all' && entry.category !== categoryFilter) {
         return false;
       }
@@ -655,21 +732,34 @@ export const HomePage: React.FC<HomePageProps> = ({
         const artist = entryMetaMap.get(entry.id)?.artist ?? extractDisplayArtist(entry.composer);
         if (artist !== artistFilter) return false;
       }
-      if (difficultyFilter !== 'all' && entry.difficulty !== difficultyFilter) {
-        return false;
+      if (difficultyFilter !== 'all') {
+        if (typeof difficultyFilter === 'number') {
+          if (entry.difficulty !== difficultyFilter) return false;
+        } else if (!matchesDifficultyTier(entry.difficulty, difficultyFilter)) {
+          return false;
+        }
       }
       if (keyFilter !== 'all' && getKeyGroup(entry.keySignature.sharps) !== keyFilter) {
         return false;
       }
-      if (normalizedQuery) {
-        const haystack = entryMetaMap.get(entry.id)?.haystack ?? '';
-        if (!haystack.includes(normalizedQuery)) {
-          return false;
-        }
-      }
-      return true;
+      return matchesQuery(entry);
     });
-  }, [categoryFilter, artistFilter, difficultyFilter, keyFilter, query, entryMetaMap]);
+
+    const hasOtherFilter =
+      categoryFilter !== 'all' ||
+      (showArtistBar && artistFilter !== 'all') ||
+      difficultyFilter !== 'all' ||
+      keyFilter !== 'all';
+
+    if (hasQuery && strict.length === 0 && hasOtherFilter) {
+      const globalHits = SONG_CATALOG.filter(matchesQuery);
+      if (globalHits.length > 0) {
+        return { filteredSongs: globalHits, isCrossCategoryFallback: true };
+      }
+    }
+
+    return { filteredSongs: strict, isCrossCategoryFallback: false };
+  }, [categoryFilter, showArtistBar, artistFilter, difficultyFilter, keyFilter, query, entryMetaMap]);
 
   const allSections = useMemo<SongSection[]>(() => {
     if (groupBy === 'category') {
@@ -686,26 +776,12 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
 
     if (groupBy === 'difficulty') {
-      const tiers: { level: 1 | 2 | 3; title: string; subtitle: string }[] =
-        lang === 'en'
-          ? [
-              { level: 1, title: 'Beginner', subtitle: 'Clear rhythm and comfortable hand span' },
-              { level: 2, title: 'Intermediate', subtitle: 'Pedaling, chords, and finger crossings' },
-              { level: 3, title: 'Advanced', subtitle: 'Polyphony, fast runs, and wide dynamics' },
-            ]
-          : [
-              { level: 1, title: '入门', subtitle: '节奏清晰、跨度舒适，适合轻松上手' },
-              { level: 2, title: '初级', subtitle: '加入踏板、和弦伴奏与基础换指' },
-              { level: 3, title: '进阶', subtitle: '复调织体、快速跑动与细腻强弱对比' },
-            ];
-      return tiers
-        .map((t) => ({
-          key: `diff-${t.level}`,
-          title: t.title,
-          subtitle: t.subtitle,
-          items: filteredSongs.filter((s) => s.difficulty === t.level).sort(compareSongs),
-        }))
-        .filter((sec) => sec.items.length > 0);
+      return ALL_DIFFICULTY_GRADES.map((grade) => ({
+        key: `diff-${grade}`,
+        title: formatGradeLabel(grade, lang, 'full'),
+        subtitle: getGradeDescription(grade, lang),
+        items: filteredSongs.filter((s) => s.difficulty === grade).sort(compareSongs),
+      })).filter((sec) => sec.items.length > 0);
     }
 
     if (groupBy === 'artist') {
@@ -987,23 +1063,55 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             <div className="filter-chips-row">
               <div className="chip-group" role="group" aria-label={lang === 'en' ? 'Difficulty' : '难度筛选'}>
-                {DIFFICULTY_CHIPS.map((chip) => (
-                  <button
-                    key={chip.value}
-                    type="button"
-                    className={`filter-chip ${difficultyFilter === chip.value ? 'active' : ''}`}
-                    onClick={() => updateFilters({ difficulty: chip.value })}
-                    aria-pressed={difficultyFilter === chip.value}
+                <button
+                  type="button"
+                  className={`filter-chip ${difficultyFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => updateFilters({ difficulty: 'all' })}
+                  aria-pressed={difficultyFilter === 'all'}
+                >
+                  {lang === 'en' ? 'All Grades' : '全部'}
+                </button>
+                {DIFFICULTY_TIERS.map((tier) => {
+                  const isActive = difficultyFilter === tier.id;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      className={`filter-chip tier-chip-${tier.colorToken} ${isActive ? 'active' : ''}`}
+                      onClick={() =>
+                        updateFilters({ difficulty: isActive ? 'all' : tier.id })
+                      }
+                      aria-pressed={isActive}
+                    >
+                      {lang === 'en' ? tier.labelEn : tier.labelZh}
+                    </button>
+                  );
+                })}
+                <label
+                  className="grade-select-wrap"
+                  aria-label={lang === 'en' ? 'Exact grade' : '精确级数筛选'}
+                >
+                  <select
+                    className="grade-select"
+                    value={typeof difficultyFilter === 'number' ? String(difficultyFilter) : ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (!val) {
+                        updateFilters({ difficulty: 'all' });
+                      } else {
+                        updateFilters({ difficulty: Number(val) as DifficultyGrade });
+                      }
+                    }}
+                    aria-label={lang === 'en' ? 'Select grade' : '选择级数'}
                   >
-                    {chip.value === 'all'
-                      ? lang === 'en'
-                        ? 'All Levels'
-                        : '全部难度'
-                      : lang === 'en'
-                        ? DIFFICULTY_LABELS_EN[chip.value]
-                        : chip.label}
-                  </button>
-                ))}
+                    <option value="">{lang === 'en' ? 'Grade 1–10' : '精确级数'}</option>
+                    {ALL_DIFFICULTY_GRADES.map((g) => (
+                      <option key={g} value={String(g)}>
+                        {formatGradeLabel(g, lang, 'short')}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
 
               <div className="filter-divider" aria-hidden="true" />
@@ -1145,7 +1253,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                         }
                         aria-pressed={isActive}
                       >
-                        <span>{a.name}</span>
+                        <span>{a.label}</span>
                         <span className="artist-chip-count">{a.count}</span>
                       </button>
                     );
@@ -1170,16 +1278,34 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="section-meta">
               <div className="hand-dot-legend">
                 <span className="legend-item">
-                  <span className="dot dot-rh" />
-                  {t.home.rhLegend}
-                </span>
-                <span className="legend-item">
                   <span className="dot dot-lh" />
                   {t.home.lhLegend}
+                </span>
+                <span className="legend-item">
+                  <span className="dot dot-rh" />
+                  {t.home.rhLegend}
                 </span>
               </div>
             </div>
           </div>
+
+          {isCrossCategoryFallback && (
+            <div className="fallback-search-banner" role="status">
+              <span>
+                {lang === 'en'
+                  ? `No matches in current filter — showing ${filteredSongs.length} matches across all songs`
+                  : `当前筛选无匹配，已自动在全部曲库中找到 ${filteredSongs.length} 首`}
+              </span>
+              <button
+                type="button"
+                className="fallback-clear-btn"
+                onClick={handleResetFilters}
+              >
+                <RotateCcw size={12} />
+                {lang === 'en' ? 'Clear filters' : '清除筛选'}
+              </button>
+            </div>
+          )}
 
           {loadError && (
             <div className="catalog-error-banner" role="alert">
@@ -1221,6 +1347,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           estSeconds={meta?.estSeconds ?? getEstimatedSeconds(entry)}
                           aliasLine={meta?.aliasLine ?? ''}
                           lang={lang}
+                          enMeta={englishMetaMap?.[entry.id]}
                           isLoading={loadingSongId === entry.id}
                           disabled={loadingSongId !== null}
                           onSelectSong={onSelectSong}

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:hands": "node scripts/audit_hand_key_alignment.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",

@@ -427,7 +427,7 @@ export const jingleBellsSong: SongDefinition = {
   titleEn: 'Jingle Bells',
   composer: '詹姆斯·罗德·皮尔庞特 James Lord Pierpont',
   difficulty: 1,
-  difficultyLabel: '入门',
+  difficultyLabel: '1 级',
   bpm: 120,
   tempoMarking: 'Allegro',
   timeSignature: { numerator: 4, denominator: 4 },

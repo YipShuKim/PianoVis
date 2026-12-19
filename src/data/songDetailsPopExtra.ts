@@ -2438,4 +2438,18 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《岁月如歌》由陈奕迅演绎，由徐伟贤作曲、刘卓辉作词，收录于 2003 年专辑《Live For Today》，亦为 TVB 经典剧集《冲上云霄》主题曲。“天气不似预期，但要走总要飞”伴随开阔昂扬的旋律，成为粤语乐坛经典励志名曲。\n\n本版采用C 大调、4/4 拍、75 BPM 编配，经过动态音高序分手动校与人体工学指法优化，左右手清晰不倒置，适合流畅视奏与情感表达。",
     practiceTips: ["充分利用白键自然手型，把注意力放在句尾呼吸与音色层次上。", "先以慢速分手练熟密集乐句与左右手协调，再逐步推至原速展现情绪起伏。", "延音踏板随每小节低音和声变化干净浅换，高潮段落自然释放手臂重量增强共鸣。"],
   },
+  "pop-fiona-a-little-love": {
+    names: {
+      popular: [],
+      officialZh: "A Little Love",
+      officialEn: "A Little Love",
+      original: "A Little Love",
+      originalLang: "英语",
+      catalogOpus: "专辑《A Little Love》",
+    },
+    year: "2008",
+    eraOrStyle: "华语/英语流行 · 清新治愈钢琴小品",
+    detailedIntro: "《A Little Love》由陈光荣作曲、冯曦妤（Fiona Fung）作词并演唱，收录于 2008 年个人专辑《A Little Love》。这首旋律纯净明亮的英语抒情曲凭借清澈温柔的嗓音与轻快灵动的钢琴织体风靡亚洲，成为无数人记忆里温暖治愈的经典。\n\n本版采用 F 大调（1♭）、4/4 拍、80 BPM 编配，经过动态音高序分手动校与人体工学指法优化，左右手清晰不倒置，适合流畅视奏与情感表达。",
+    practiceTips: ["牢记 F 大调（1♭）调号音位，留意降 B 黑键触键流畅。", "稳住 80 BPM 行板律动，右手旋律轻盈如歌、左手分解伴奏均匀柔和。", "延音踏板随每小节和声变化干净浅换，突出清新明亮的音色层次。"],
+  },
 };

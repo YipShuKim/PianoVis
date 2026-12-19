@@ -15,6 +15,24 @@ import { PianoKeyboard3D } from './PianoKeyboard3D';
 import { TranslucentHands3D } from './TranslucentHands3D';
 import { WaterfallNotes3D } from './WaterfallNotes3D';
 
+export interface PianoVisAuditFingertip {
+  hand: 'left' | 'right';
+  finger: number;
+  midi: number;
+  tipX: number;
+  tipY: number;
+  tipZ: number;
+  keyX: number;
+  keyZ: number;
+  isBlack: boolean;
+  errKeys: number;
+}
+
+export interface PianoVisAuditState {
+  litScoreKeys: Array<{ midi: number; hand: 'left' | 'right' }>;
+  activeFingertips: PianoVisAuditFingertip[];
+}
+
 export interface PianoSceneCallbacks {
   onUserNoteOn?: (midi: number, velocity: number) => void;
   onUserNoteOff?: (midi: number) => void;
@@ -116,6 +134,7 @@ export class PianoSceneManager {
   private readonly boundContextMenu: (e: MouseEvent) => void;
   private readonly boundContextLost: (e: Event) => void;
   private readonly boundContextRestored: () => void;
+  private readonly boundAuditFn: () => PianoVisAuditState;
 
   constructor(container: HTMLElement, callbacks: PianoSceneCallbacks = {}) {
     this.container = container;
@@ -205,6 +224,8 @@ export class PianoSceneManager {
     this.boundContextRestored = () => {
       this.callbacks.onContextRestored?.();
     };
+    this.boundAuditFn = () => this.getAuditState();
+    (window as unknown as Record<string, unknown>).__PIANOVIS_AUDIT__ = this.boundAuditFn;
 
     dom.addEventListener('pointerdown', this.boundPointerDown);
     dom.addEventListener('pointermove', this.boundPointerMove);
@@ -801,7 +822,19 @@ export class PianoSceneManager {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** Zero-overhead read-only alignment probe exposed on `window.__PIANOVIS_AUDIT__`. */
+  public getAuditState(): PianoVisAuditState {
+    return {
+      litScoreKeys: this.keyboard.getAuditLitScoreKeys(),
+      activeFingertips: this.hands.getAuditFingertips(),
+    };
+  }
+
   public dispose(): void {
+    const win = window as unknown as Record<string, unknown>;
+    if (win.__PIANOVIS_AUDIT__ === this.boundAuditFn) {
+      delete win.__PIANOVIS_AUDIT__;
+    }
     this.disposed = true;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);

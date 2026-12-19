@@ -1378,12 +1378,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         </div>
         <div className="sheet-toolbar-right">
           <span>
-            <span className="sheet-legend-dot" style={{ background: '#d97706' }} />
-            {sheetText.rh}
-          </span>
-          <span>
             <span className="sheet-legend-dot" style={{ background: '#0284c7' }} />
             {sheetText.lh}
+          </span>
+          <span>
+            <span className="sheet-legend-dot" style={{ background: '#d97706' }} />
+            {sheetText.rh}
           </span>
           <span>
             <span className="sheet-legend-dot" style={{ background: '#b48216' }} />

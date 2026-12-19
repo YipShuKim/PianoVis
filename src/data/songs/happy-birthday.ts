@@ -268,7 +268,7 @@ export const happyBirthdaySong: SongDefinition = {
   titleEn: 'Happy Birthday',
   composer: '米尔德里德 & 帕蒂·希尔 Mildred & Patty Hill',
   difficulty: 1,
-  difficultyLabel: '入门',
+  difficultyLabel: '1 级',
   bpm: 104,
   tempoMarking: 'Moderato',
   timeSignature: { numerator: 3, denominator: 4 },

@@ -238,7 +238,7 @@ export const twoTigersSong: SongDefinition = {
   titleEn: 'Frère Jacques',
   composer: '法国民歌 Traditional',
   difficulty: 1,
-  difficultyLabel: '入门',
+  difficultyLabel: '1 级',
   bpm: 116,
   tempoMarking: 'Allegretto',
   timeSignature: { numerator: 4, denominator: 4 },

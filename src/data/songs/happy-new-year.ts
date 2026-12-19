@@ -273,7 +273,7 @@ export const happyNewYearSong: SongDefinition = {
   titleEn: 'Happy New Year',
   composer: '传统民歌 Traditional',
   difficulty: 1,
-  difficultyLabel: '入门',
+  difficultyLabel: '1 级',
   bpm: 112,
   tempoMarking: 'Allegretto',
   timeSignature: { numerator: 3, denominator: 4 },

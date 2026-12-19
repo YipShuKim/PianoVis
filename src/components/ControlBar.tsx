@@ -19,11 +19,20 @@ import {
   VisualizerSettings,
 } from '../types/piano';
 import { getUiText, useAppPreferences } from '../i18n';
+import { PedalLyreWidget } from './PedalLyreWidget';
 import {
+  beatToMeasureInfo,
   formatTime,
   getBeatsPerMeasure,
   MUSIC_TERM_LABELS,
 } from '../utils/musicTheory';
+
+const WAVEFORM_BARS = 120;
+const WAVEFORM_SVG_W = 1000;
+const WAVEFORM_SVG_H = 30;
+const WAVEFORM_BAR_PITCH = WAVEFORM_SVG_W / WAVEFORM_BARS;
+const WAVEFORM_BAR_W = Math.max(3.6, WAVEFORM_BAR_PITCH * 0.56);
+const WAVEFORM_MAX_H = 22;
 
 export interface ControlBarProps {
   song: SongDefinition;
@@ -38,6 +47,9 @@ export interface ControlBarProps {
   onSeekBeat: (beat: number) => void;
   onResetCamera?: () => void;
   onUpdateSettings: (patch: Partial<VisualizerSettings>) => void;
+  showPedal?: boolean;
+  pedalActive?: boolean;
+  onManualPedalChange?: (active: boolean) => void;
 }
 
 const ControlBarInner: React.FC<ControlBarProps> = ({
@@ -51,6 +63,9 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   onSeekBeat,
   onResetCamera,
   onUpdateSettings,
+  showPedal = false,
+  pedalActive = false,
+  onManualPedalChange,
 }) => {
   const { lang } = useAppPreferences();
   const text = getUiText(lang);
@@ -67,9 +82,9 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   const handOptions = useMemo<{ value: HandPracticeMode; label: string; title: string; activeClass: string }[]>(
     () => [
+      { value: 'left', label: text.common.leftHand, title: cb.handLeftTitle, activeClass: 'active-lh' },
       { value: 'both', label: text.common.bothHands, title: cb.handBothTitle, activeClass: 'active' },
       { value: 'right', label: text.common.rightHand, title: cb.handRightTitle, activeClass: 'active-rh' },
-      { value: 'left', label: text.common.leftHand, title: cb.handLeftTitle, activeClass: 'active-lh' },
     ],
     [text, cb],
   );
@@ -88,6 +103,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const fillRef = useRef<HTMLDivElement | null>(null);
   const thumbCarrierRef = useRef<HTMLDivElement | null>(null);
+  const hoverTipRef = useRef<HTMLDivElement | null>(null);
   const currentTimeRef = useRef<HTMLSpanElement | null>(null);
   const lastVolumeRef = useRef<number>(settings.volume > 0 ? settings.volume : 0.85);
   const [dragging, setDragging] = useState(false);
@@ -110,12 +126,12 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
       const pctKey = Math.round(ratio * 10000);
       if (pctKey !== lastPctKey) {
         lastPctKey = pctKey;
-        const clampedRatio = pctKey / 10000;
+        const pct = pctKey / 100;
         if (fillRef.current) {
-          fillRef.current.style.transform = `scaleX(${clampedRatio})`;
+          fillRef.current.style.clipPath = `inset(0 ${(100 - pct).toFixed(2)}% 0 0)`;
         }
         if (thumbCarrierRef.current) {
-          thumbCarrierRef.current.style.transform = `translate3d(${(clampedRatio * 100).toFixed(2)}%, 0, 0)`;
+          thumbCarrierRef.current.style.transform = `translate3d(${pct.toFixed(2)}%, 0, 0)`;
         }
       }
 
@@ -151,18 +167,106 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     const total = Math.max(1, song.totalBeats);
     const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
     const pickup = song.pickupBeats ?? 0;
-    const ticks: number[] = [];
-    for (let b = pickup; b < total; b += beatsPerMeasure) {
-      if (b > 0.01) {
-        ticks.push((b / total) * 1000);
+
+    // Build 120-bar note density + velocity waveform profile once per song.
+    const rawEnergy = new Float32Array(WAVEFORM_BARS);
+    const rhEnergy = new Float32Array(WAVEFORM_BARS);
+    const lhEnergy = new Float32Array(WAVEFORM_BARS);
+    for (let i = 0; i < song.notes.length; i++) {
+      const n = song.notes[i];
+      const start = Math.max(0, n.startBeat);
+      const end = Math.min(total, n.startBeat + Math.max(0.18, n.durationBeats));
+      const b0 = Math.max(0, Math.min(WAVEFORM_BARS - 1, Math.floor((start / total) * WAVEFORM_BARS)));
+      const b1 = Math.max(b0, Math.min(WAVEFORM_BARS - 1, Math.floor((end / total) * WAVEFORM_BARS)));
+      const vel = Math.max(0.2, Math.min(1, n.velocity));
+      const span = b1 - b0 + 1;
+      const contrib = vel / Math.pow(span, 0.45);
+      for (let b = b0; b <= b1; b++) {
+        rawEnergy[b] += contrib;
+        if (n.hand === 'right') rhEnergy[b] += contrib;
+        else lhEnergy[b] += contrib;
       }
     }
+
+    // Light 3-tap smoothing so sparse passages look musical and organic.
+    const smoothed = new Float32Array(WAVEFORM_BARS);
+    let maxVal = 0.001;
+    for (let i = 0; i < WAVEFORM_BARS; i++) {
+      const prev = i > 0 ? rawEnergy[i - 1] : rawEnergy[i];
+      const next = i < WAVEFORM_BARS - 1 ? rawEnergy[i + 1] : rawEnergy[i];
+      const val = prev * 0.2 + rawEnergy[i] * 0.6 + next * 0.2;
+      smoothed[i] = val;
+      if (val > maxVal) maxVal = val;
+    }
+
+    const bars: { x: number; y: number; w: number; h: number; bias: number }[] = [];
+    for (let i = 0; i < WAVEFORM_BARS; i++) {
+      const norm = smoothed[i] <= 0 ? 0 : Math.pow(smoothed[i] / maxVal, 0.68);
+      const heightRatio = Math.max(0.15, Math.min(1, 0.15 + norm * 0.85));
+      const h = heightRatio * WAVEFORM_MAX_H;
+      const y = (WAVEFORM_SVG_H - 3 - h) * 0.5 + 1.5;
+      const totalHand = rhEnergy[i] + lhEnergy[i];
+      const bias = totalHand > 0 ? (rhEnergy[i] - lhEnergy[i]) / totalHand : 0;
+      bars.push({
+        x: Number((i * WAVEFORM_BAR_PITCH + (WAVEFORM_BAR_PITCH - WAVEFORM_BAR_W) * 0.5).toFixed(2)),
+        y: Number(y.toFixed(2)),
+        w: Number(WAVEFORM_BAR_W.toFixed(2)),
+        h: Number(h.toFixed(2)),
+        bias: Number(bias.toFixed(2)),
+      });
+    }
+
+    // 4- or 8-bar structural section ticks along the bottom rail.
+    const totalMeasures = Math.max(1, Math.ceil((total - pickup) / Math.max(0.5, beatsPerMeasure)));
+    const tickStride = totalMeasures > 64 ? 8 : 4;
+    const ticks: { x: number; major: boolean }[] = [];
+    let barIdx = 0;
+    for (let b = pickup; b < total; b += beatsPerMeasure) {
+      if (b > 0.01 && barIdx % tickStride === 0) {
+        ticks.push({
+          x: Number(((b / total) * WAVEFORM_SVG_W).toFixed(2)),
+          major: barIdx % (tickStride * 2) === 0,
+        });
+      }
+      barIdx++;
+    }
+
     const pedals = song.pedalEvents.map((p) => ({
-      x: (p.startBeat / total) * 1000,
-      w: Math.max(3, ((p.endBeat - p.startBeat) / total) * 1000),
+      x: Number(((p.startBeat / total) * WAVEFORM_SVG_W).toFixed(2)),
+      w: Number(Math.max(3, ((p.endBeat - p.startBeat) / total) * WAVEFORM_SVG_W).toFixed(2)),
     }));
-    return { ticks, pedals };
+    return { bars, ticks, pedals };
   }, [song]);
+
+  const updateHoverPreview = (clientX: number) => {
+    const el = trackRef.current;
+    const tip = hoverTipRef.current;
+    if (!el || !tip || song.totalBeats <= 0) return;
+    const rect = el.getBoundingClientRect();
+    const width = Math.max(1, rect.width);
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / width));
+    const beat = ratio * song.totalBeats;
+    const totalTime = snapshotRef?.current.totalTimeSec || snapshot.totalTimeSec;
+    const timeSec = ratio * Math.max(0, totalTime);
+    const { measure, isPickup } = beatToMeasureInfo(beat, song.timeSignature, song.pickupBeats ?? 0);
+    const barLabel = isPickup
+      ? lang === 'en'
+        ? 'Pickup'
+        : '弱起'
+      : lang === 'en'
+        ? `Bar ${measure}`
+        : `第 ${measure} 小节`;
+    tip.textContent = `${formatTime(timeSec)} · ${barLabel}`;
+    const clampedPct = Math.max(6, Math.min(94, ratio * 100));
+    tip.style.left = `${clampedPct.toFixed(2)}%`;
+    tip.style.opacity = '1';
+  };
+
+  const hideHoverPreview = () => {
+    if (hoverTipRef.current) {
+      hoverTipRef.current.style.opacity = '0';
+    }
+  };
 
   const seekFromClientX = (clientX: number) => {
     const el = trackRef.current;
@@ -175,10 +279,12 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragging(true);
+    updateHoverPreview(e.clientX);
     seekFromClientX(e.clientX);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    updateHoverPreview(e.clientX);
     if (!dragging) return;
     seekFromClientX(e.clientX);
   };
@@ -208,15 +314,15 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   return (
     <footer className="control-bar" aria-label={cb.ariaLabel}>
-      {/* Timeline Scrubber */}
+      {/* Concert-Console Waveform Timeline Scrubber */}
       <div className="timeline-row">
-        <span ref={currentTimeRef} className="time-readout current">
+        <span ref={currentTimeRef} className="time-readout current time-pill">
           {formatTime(snapshot.currentTimeSec)}
         </span>
 
         <div
           ref={trackRef}
-          className="timeline-track"
+          className={`timeline-track progress-waveform-well${dragging ? ' is-dragging' : ''}`}
           role="slider"
           aria-label={cb.progressAria}
           aria-valuemin={0}
@@ -227,6 +333,9 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onPointerLeave={() => {
+            if (!dragging) hideHoverPreview();
+          }}
           onKeyDown={(e) => {
             const curBeat = snapshotRef?.current.currentBeat ?? snapshot.currentBeat;
             if (e.key === 'ArrowRight') {
@@ -238,22 +347,35 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             }
           }}
         >
+          <div ref={hoverTipRef} className="progress-hover-tip" aria-hidden="true" />
+
           <div className="timeline-rail">
+            {/* Unplayed muted waveform + 4/8-bar ticks + pedal track */}
             <svg
-              className="timeline-overlay-svg"
-              viewBox="0 0 1000 12"
+              className="progress-waveform-svg is-base"
+              viewBox={`0 0 ${WAVEFORM_SVG_W} ${WAVEFORM_SVG_H}`}
               preserveAspectRatio="none"
               aria-hidden="true"
             >
-              {timelineSvgData.ticks.map((tx, idx) => (
+              {timelineSvgData.bars.map((bar, idx) => (
+                <rect
+                  key={idx}
+                  className={bar.bias < -0.25 ? 'wf-bar wf-bar-lh' : bar.bias > 0.25 ? 'wf-bar wf-bar-rh' : 'wf-bar'}
+                  x={bar.x}
+                  y={bar.y}
+                  width={bar.w}
+                  height={bar.h}
+                  rx={1.8}
+                />
+              ))}
+              {timelineSvgData.ticks.map((t, idx) => (
                 <line
                   key={`t-${idx}`}
-                  x1={tx}
-                  x2={tx}
-                  y1="0"
-                  y2="8"
-                  stroke="rgba(255,255,255,0.2)"
-                  strokeWidth="1"
+                  className={t.major ? 'wf-tick is-major' : 'wf-tick'}
+                  x1={t.x}
+                  x2={t.x}
+                  y1={t.major ? 22 : 24}
+                  y2={WAVEFORM_SVG_H - 2}
                   vectorEffect="non-scaling-stroke"
                 />
               ))}
@@ -261,32 +383,62 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
                 timelineSvgData.pedals.map((p, idx) => (
                   <rect
                     key={`p-${idx}`}
+                    className="wf-pedal"
                     x={p.x}
-                    y="10"
+                    y={WAVEFORM_SVG_H - 2.2}
                     width={p.w}
                     height="2"
                     rx="1"
-                    fill="rgba(212,175,55,0.58)"
                   />
                 ))}
             </svg>
 
+            {/* Played amber-gold waveform mask driven via clipPath (zero React renders) */}
             <div
               ref={fillRef}
-              className="timeline-fill"
-              style={{ transform: `scaleX(${initialRatio})` }}
-            />
+              className="progress-waveform-played"
+              style={{ clipPath: `inset(0 ${(100 - initialPct).toFixed(2)}% 0 0)` }}
+              aria-hidden="true"
+            >
+              <svg
+                className="progress-waveform-svg is-played"
+                viewBox={`0 0 ${WAVEFORM_SVG_W} ${WAVEFORM_SVG_H}`}
+                preserveAspectRatio="none"
+              >
+                <defs>
+                  <linearGradient id="pv-wf-gold" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fde68a" />
+                    <stop offset="52%" stopColor="#f59e0b" />
+                    <stop offset="100%" stopColor="#b45309" />
+                  </linearGradient>
+                </defs>
+                {timelineSvgData.bars.map((bar, idx) => (
+                  <rect
+                    key={idx}
+                    className="wf-bar-played"
+                    x={bar.x}
+                    y={bar.y}
+                    width={bar.w}
+                    height={bar.h}
+                    rx={1.8}
+                    fill="url(#pv-wf-gold)"
+                  />
+                ))}
+              </svg>
+            </div>
+
             <div
               ref={thumbCarrierRef}
               className="timeline-thumb-carrier"
-              style={{ transform: `translate3d(${initialPct}%, 0, 0)` }}
+              style={{ transform: `translate3d(${initialPct.toFixed(2)}%, 0, 0)` }}
             >
+              <div className="progress-playhead-needle" />
               <div className="timeline-thumb" />
             </div>
           </div>
         </div>
 
-        <span className="time-readout">{formatTime(snapshot.totalTimeSec)}</span>
+        <span className="time-readout time-pill">{formatTime(snapshot.totalTimeSec)}</span>
       </div>
 
       {/* Main Controls Row */}
@@ -317,7 +469,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             <RotateCcw size={16} />
           </button>
 
-          <div className="control-divider" aria-hidden="true" />
+          <div className="control-sep" aria-hidden="true" />
 
           <div className="speed-control" title={cb.speedTitle}>
             <button
@@ -381,6 +533,8 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             ))}
           </div>
 
+          <div className="control-sep" aria-hidden="true" />
+
           <div className="segmented note-badge-segmented" role="group" aria-label={cb.badgeModeAria}>
             {noteBadgeOptions.map((opt) => (
               <button
@@ -400,6 +554,8 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
               </button>
             ))}
           </div>
+
+          <div className="control-sep" aria-hidden="true" />
 
           <button
             type="button"
@@ -443,8 +599,19 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           </div>
         </div>
 
-        {/* Volume */}
+        {/* Docked Pedal Lyre + Volume */}
         <div className="controls-group">
+          {showPedal && (
+            <>
+              <div className="control-sep" aria-hidden="true" />
+              <PedalLyreWidget
+                active={Boolean(pedalActive)}
+                onManualPedalChange={onManualPedalChange}
+                variant="dock"
+              />
+            </>
+          )}
+          <div className="control-sep" aria-hidden="true" />
           <div className="volume-control">
             <button
               type="button"

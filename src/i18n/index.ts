@@ -234,6 +234,12 @@ export interface UiTextBundle {
     allArtists: string;
     allEtudes: string;
     allComposers: string;
+    allGrades: string;
+    tierBeginner: string;
+    tierIntermediate: string;
+    tierAdvanced: string;
+    tierVirtuoso: string;
+    gradeLabel: (grade: number) => string;
     prevPage: string;
     nextPage: string;
     paginationSummary: (total: number, page: number, totalPages: number, start: number, end: number) => string;
@@ -409,6 +415,12 @@ const UI_TEXT_ZH: UiTextBundle = {
     allArtists: '全部歌手',
     allEtudes: '全部练习曲',
     allComposers: '全部作曲家',
+    allGrades: '全部级数',
+    tierBeginner: '1–2 级 启蒙',
+    tierIntermediate: '3–5 级 初中级',
+    tierAdvanced: '6–8 级 中高级',
+    tierVirtuoso: '9–10 级 演奏级',
+    gradeLabel: (grade) => `${grade} 级`,
     prevPage: '上一页',
     nextPage: '下一页',
     paginationSummary: (total, page, totalPages, start, end) =>
@@ -599,6 +611,12 @@ const UI_TEXT_EN: UiTextBundle = {
     allArtists: 'All Artists',
     allEtudes: 'All Etudes',
     allComposers: 'All Composers',
+    allGrades: 'All Grades',
+    tierBeginner: 'Grades 1–2 · Starter',
+    tierIntermediate: 'Grades 3–5 · Early-Int',
+    tierAdvanced: 'Grades 6–8 · Upper-Int',
+    tierVirtuoso: 'Grades 9–10 · Concert',
+    gradeLabel: (grade) => `Grade ${grade}`,
     prevPage: 'Prev',
     nextPage: 'Next',
     paginationSummary: (total, page, totalPages, start, end) =>

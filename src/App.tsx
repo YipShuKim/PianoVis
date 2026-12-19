@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_SETTINGS,
+  DifficultyGrade,
+  DifficultyTier,
   NoteBadgeMode,
   SongCatalogEntry,
   SongDefinition,
@@ -67,11 +69,25 @@ function loadInitialSettings(): VisualizerSettings {
   }
 }
 
+const VALID_TIERS = new Set<DifficultyTier>(['beginner', 'intermediate', 'advanced', 'virtuoso']);
+
+function parseDifficultyParam(raw: string | null): DifficultyFilter {
+  if (!raw) return 'all';
+  if (VALID_TIERS.has(raw as DifficultyTier)) {
+    return raw as DifficultyTier;
+  }
+  const num = Number(raw);
+  if (Number.isInteger(num) && num >= 1 && num <= 10) {
+    return num as DifficultyGrade;
+  }
+  return 'all';
+}
+
 function parseFiltersFromSearch(search: string): HomeFilterState {
   const params = new URLSearchParams(search);
   const rawCat = params.get('cat') as CategoryFilter | null;
   const rawGroup = params.get('group') as GroupByMode | null;
-  const rawDiff = Number(params.get('diff'));
+  const rawDiff = params.get('diff');
   const rawKey = params.get('key') as KeyFilter | null;
   const rawSort = params.get('sort') as SortByMode | null;
   const rawArtist = params.get('artist')?.trim() || 'all';
@@ -82,8 +98,7 @@ function parseFiltersFromSearch(search: string): HomeFilterState {
     rawCat && VALID_CATEGORIES.has(rawCat) ? rawCat : DEFAULT_HOME_FILTERS.category;
   const groupBy: GroupByMode =
     rawGroup && VALID_GROUPS.has(rawGroup) ? rawGroup : DEFAULT_HOME_FILTERS.groupBy;
-  const difficulty: DifficultyFilter =
-    rawDiff === 1 || rawDiff === 2 || rawDiff === 3 ? rawDiff : 'all';
+  const difficulty: DifficultyFilter = parseDifficultyParam(rawDiff);
   const keyFilter: KeyFilter =
     rawKey && VALID_KEYS.has(rawKey) ? rawKey : DEFAULT_HOME_FILTERS.keyFilter;
   const sortBy: SortByMode =

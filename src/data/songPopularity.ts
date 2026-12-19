@@ -133,6 +133,7 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'pop-eason-lonely-christmas': 90, // Lonely Christmas
   'pop-eason-hunlidezhufu': 90, // 婚礼的祝福
   'pop-eason-xiongmei': 90, // 兄妹
+  'pop-fiona-a-little-love': 94, // A Little Love (冯曦妤)
 
   // Round 3 Beginner expansion
   'beg-rabbit': 93,
@@ -163,6 +164,53 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'etude-hanon-4': 84,
   'etude-hanon-5': 82,
   'etude-czerny-599-11': 91,
+  'etude-czerny-599-100': 92,
+  'etude-czerny-599-1': 89,
+  'etude-czerny-599-2': 87,
+  'etude-czerny-599-3': 86,
+  'etude-czerny-599-4': 85,
+  'etude-czerny-599-5': 85,
+  'etude-czerny-599-6': 84,
+  'etude-czerny-599-7': 83,
+  'etude-czerny-599-8': 83,
+  'etude-czerny-599-9': 83,
+  'etude-czerny-599-10': 84,
+  'etude-czerny-599-12': 84,
+  'etude-czerny-599-13': 84,
+  'etude-czerny-599-14': 84,
+  'etude-czerny-599-15': 85,
+  'etude-czerny-599-16': 83,
+  'etude-czerny-599-17': 83,
+  'etude-czerny-599-18': 86,
+  'etude-czerny-599-19': 84,
+  'etude-czerny-599-20': 85,
+  'etude-czerny-599-21': 86,
+  'etude-czerny-599-22': 86,
+  'etude-czerny-599-36': 87,
+  'etude-beyer-101-106': 88,
+  'etude-beyer-101-100': 86,
+  'etude-beyer-101-104': 84,
+  'etude-beyer-101-102': 83,
+  'etude-beyer-101-98': 83,
+  'etude-beyer-101-95': 82,
+  'etude-beyer-101-92': 82,
+  'etude-beyer-101-90': 83,
+  'etude-beyer-101-88': 83,
+  'etude-beyer-101-85': 81,
+  'etude-beyer-101-82': 81,
+  'etude-beyer-101-80': 82,
+  'etude-beyer-101-78': 82,
+  'etude-beyer-101-74': 82,
+  'etude-beyer-101-70': 80,
+  'etude-beyer-101-68': 80,
+  'etude-beyer-101-65': 81,
+  'etude-beyer-101-60': 81,
+  'etude-beyer-101-55': 82,
+  'etude-beyer-101-52': 81,
+  'etude-beyer-101-50': 81,
+  'etude-beyer-101-48': 80,
+  'etude-beyer-101-44': 81,
+  'etude-beyer-101-42': 80,
   'etude-czerny-821-1': 87,
   'etude-czerny-821-2': 84,
   'etude-czerny-821-3': 82,
@@ -222,7 +270,15 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'ost-always-with-me': 98,
   'ost-summer': 98,
   'ost-flower-dance': 97,
-  'ost-melody-of-the-night': 97,
+  'ost-melody-of-the-night': 95,
+  'ost-melody-of-the-night-5': 99, // 夜的钢琴曲五
+  'ost-melody-of-the-night-6': 91, // 夜的钢琴曲六
+  'ost-melody-of-the-night-4': 89, // 夜的钢琴曲四
+  'ost-melody-of-the-night-2': 88, // 夜的钢琴曲二
+  'ost-luv-letter': 99, // Luv Letter（情书）
+  'ost-castle-in-the-sky': 100, // 天空之城
+  'ost-energy-flow': 96, // Energy Flow
+  'ost-aqua': 94, // Aqua
   'ost-merry-go-round': 96,
   'ost-kiss-the-rain': 96,
   'ost-one-summers-day': 95,
@@ -291,6 +347,7 @@ const POPULARITY_BY_TITLE: Readonly<Record<string, number>> = {
   lonelychristmas: 90,
   婚礼的祝福: 90,
   兄妹: 90,
+  alittlelove: 94,
   花海: 95,
   小幸运: 95,
   突然好想你: 95,
@@ -370,6 +427,15 @@ const POPULARITY_BY_TITLE: Readonly<Record<string, number>> = {
   世界末日: 52,
 
   // Classical iconic masterpieces
+  夜的钢琴曲五: 99,
+  夜的钢琴曲5: 99,
+  夜的钢琴曲六: 91,
+  夜的钢琴曲四: 89,
+  夜的钢琴曲二: 88,
+  luvletter: 99,
+  天空之城: 100,
+  energyflow: 96,
+  aqua: 94,
   致爱丽丝: 100,
   d大调卡农: 99,
   梦中的婚礼: 98,

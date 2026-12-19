@@ -4,6 +4,7 @@ import { getUiText, useAppPreferences } from '../i18n';
 export interface PedalLyreWidgetProps {
   active: boolean;
   onManualPedalChange?: (pressed: boolean) => void;
+  variant?: 'floating' | 'dock';
 }
 
 /**
@@ -14,6 +15,7 @@ export interface PedalLyreWidgetProps {
 const PedalLyreWidgetInner: React.FC<PedalLyreWidgetProps> = ({
   active,
   onManualPedalChange,
+  variant = 'floating',
 }) => {
   const { lang } = useAppPreferences();
   const t = getUiText(lang);
@@ -58,6 +60,65 @@ const PedalLyreWidgetInner: React.FC<PedalLyreWidgetProps> = ({
     }
     releaseManual();
   };
+
+  if (variant === 'dock') {
+    return (
+      <div
+        className={`pedal-lyre-dock ${active ? 'is-active' : ''}`}
+        aria-label={t.pedalWidget.ariaLabel}
+      >
+        <div
+          className="pedal-dock-slot is-passive"
+          title={t.common.unaCordaPedal}
+          aria-hidden="true"
+        >
+          <span className="pedal-dock-lever" />
+          <span className="pedal-dock-label">{t.pedalWidget.unaCordaTop}</span>
+        </div>
+        <div
+          className="pedal-dock-slot is-passive"
+          title={t.common.sostenutoPedal}
+          aria-hidden="true"
+        >
+          <span className="pedal-dock-lever" />
+          <span className="pedal-dock-label">{t.pedalWidget.sostenutoTop}</span>
+        </div>
+        <button
+          type="button"
+          className={`pedal-dock-slot pedal-dock-btn ${active ? 'depressed' : ''}`}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // Ignore synthetic events without pointer capture support
+            }
+            pressedRef.current = true;
+            onManualPedalChange?.(true);
+          }}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            try {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+            } catch {
+              // Ignore
+            }
+            releaseManual();
+          }}
+          onPointerCancel={releaseManual}
+          onPointerLeave={releaseManual}
+          aria-pressed={active}
+          aria-label={t.pedalWidget.sustainTitle}
+          title={t.pedalWidget.sustainTitle}
+        >
+          <span className="pedal-dock-lever is-sustain" />
+          <span className="pedal-dock-label">{t.pedalWidget.sustainTop}</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -29,7 +29,6 @@ import { SheetMusicView } from './SheetMusicView';
 import { ControlBar } from './ControlBar';
 import { SettingsDrawer } from './SettingsDrawer';
 import { SongInfoDrawer } from './SongInfoDrawer';
-import { PedalLyreWidget } from './PedalLyreWidget';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
 import {
   dynamicToLabelZh,
@@ -1074,12 +1073,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                 <div className="stage-legend" aria-hidden="true">
                   <div className="stage-legend-row">
                     <span className="legend-item">
-                      <span className="dot dot-rh" />
-                      {t.common.rightHand}
-                    </span>
-                    <span className="legend-item">
                       <span className="dot dot-lh" />
                       {t.common.leftHand}
+                    </span>
+                    <span className="legend-item">
+                      <span className="dot dot-rh" />
+                      {t.common.rightHand}
                     </span>
                     <span className="legend-item">
                       <span className="dot dot-crossover" />
@@ -1132,23 +1131,19 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             onUserNoteOn={handleUserNoteOn}
             onUserNoteOff={handleUserNoteOff}
           />
-
-          {settings.showPedal && (
-            <PedalLyreWidget
-              active={effectivePedalActive}
-              onManualPedalChange={setPointerPedal}
-            />
-          )}
         </section>
       </main>
 
-      {/* Bottom Glass Control Bar */}
+      {/* Bottom Console Control Bar */}
       <ControlBar
         song={song}
         snapshot={controlBarSnapshot}
         snapshotRef={snapshotRef}
         progressUpdaterRef={progressUpdaterRef}
         settings={settings}
+        showPedal={settings.showPedal}
+        pedalActive={effectivePedalActive}
+        onManualPedalChange={setPointerPedal}
         onTogglePlay={handleTogglePlay}
         onRestart={handleRestart}
         onSeekBeat={handleSeekBeat}

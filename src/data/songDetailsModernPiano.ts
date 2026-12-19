@@ -1,7 +1,151 @@
 import type { SongDetailedMeta } from '../types/piano';
 
-// 影视与纯音乐（现代钢琴 / 吉卜力 / 动漫 OST）曲目档案（30 首）。
+// 影视与纯音乐（现代钢琴 / 吉卜力 / 动漫 OST）曲目档案（38 首）。
 export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
+  "ost-melody-of-the-night-5": {
+    names: {
+      popular: ["夜的钢琴曲5", "夜的钢琴曲 5", "Melody of the Night 5"],
+      officialZh: "夜的钢琴曲五",
+      officialEn: "Melody of the Night 5",
+      original: "夜的钢琴曲五",
+      originalLang: "中文",
+      catalogOpus: "石进《夜的钢琴曲》专辑第 5 首（完整还原版）",
+    },
+    year: "2010",
+    eraOrStyle: "当代新世纪治愈系钢琴独奏",
+    detailedIntro: "《夜的钢琴曲五》是中国独立音乐人石进最具知名度与传唱度的原创钢琴独奏作品，曾作为电影《非诚勿扰 2》配乐广受喜爱。a 小调纯净温暖的旋律配合轻盈流畅的分解和弦，是无数钢琴爱好者入门现代抒情曲的首选。\n\n来源：提取自公开社区库 `hsdllcw/everyonepiano-music-database` 中的《夜的钢琴曲 5-还原版》（`.eop` 经 `emizuki/eop2midi` 公开规范转换）。",
+    practiceTips: [
+      "右手高音旋律贴键歌唱，保持圆润自然的连奏与句尾收轻。",
+      "左手分解和弦均匀稳定、音量控制在右手之下，像轻柔的夜风托底。",
+      "每小节和声转换时及时浅踩更换延音踏板，避免音色浑浊。",
+    ],
+  },
+  "ost-melody-of-the-night-6": {
+    names: {
+      popular: ["夜的钢琴曲6", "Melody of the Night 6"],
+      officialZh: "夜的钢琴曲六",
+      officialEn: "Melody of the Night 6",
+      original: "夜的钢琴曲六",
+      originalLang: "中文",
+      catalogOpus: "石进《夜的钢琴曲》专辑第 6 首",
+    },
+    year: "2010",
+    eraOrStyle: "当代新世纪治愈系钢琴独奏",
+    detailedIntro: "《夜的钢琴曲六》延续了石进细腻真挚的夜间叙事气质，旋律线条更显舒展悠长，中段情绪层层递进后归于宁静。\n\n来源：`hsdllcw/everyonepiano-music-database`（经 `emizuki/eop2midi` 规范转换）。",
+    practiceTips: [
+      "关注中段密度增加时的手腕放松，避免僵硬发力导致音色发硬。",
+      "控制好左手低音八度根音的共鸣与释放，与高音旋律形成清晰对话。",
+      "在反复出现的主题中做出强弱对比（mp–mf–mp），增强叙述感。",
+    ],
+  },
+  "ost-melody-of-the-night-4": {
+    names: {
+      popular: ["夜的钢琴曲4", "Melody of the Night 4"],
+      officialZh: "夜的钢琴曲四",
+      officialEn: "Melody of the Night 4",
+      original: "夜的钢琴曲四",
+      originalLang: "中文",
+      catalogOpus: "石进《夜的钢琴曲》专辑第 4 首",
+    },
+    year: "2010",
+    eraOrStyle: "当代新世纪治愈系钢琴独奏",
+    detailedIntro: "《夜的钢琴曲四》以简净舒缓的织体与温柔流畅的句子打动人心，适合初学现代纯音乐者练习双手协调与踏板呼吸。\n\n来源：`hsdllcw/everyonepiano-music-database`（经 `emizuki/eop2midi` 规范转换）。",
+    practiceTips: [
+      "保持稳定的慢速呼吸感，切勿在简单的长音段落急躁抢拍。",
+      "双手交接句尾时注意声部音量衔接自然，像同一架歌唱机器。",
+      "利用每小节一次的干净换踏板建立温润透明的夜间空间感。",
+    ],
+  },
+  "ost-melody-of-the-night-2": {
+    names: {
+      popular: ["夜的钢琴曲2", "Melody of the Night 2"],
+      officialZh: "夜的钢琴曲二",
+      officialEn: "Melody of the Night 2",
+      original: "夜的钢琴曲二",
+      originalLang: "中文",
+      catalogOpus: "石进《夜的钢琴曲》专辑第 2 首",
+    },
+    year: "2010",
+    eraOrStyle: "当代新世纪治愈系钢琴独奏",
+    detailedIntro: "《夜的钢琴曲二》以 d 小调温婉内敛的色调勾勒出夜雨般的思绪，结构紧凑而余韵悠长。\n\n来源：`hsdllcw/everyonepiano-music-database`（经 `emizuki/eop2midi` 规范转换）。",
+    practiceTips: [
+      "留意 d 小调中的降 B 黑键与临时升 C 导音位置，稳定指法规划。",
+      "右手装饰音与切分节奏轻盈处理，突出旋律本身的抒情倾诉。",
+      "收尾段落自然放慢呼吸与音量，营造悄悄淡出的画面。",
+    ],
+  },
+  "ost-luv-letter": {
+    names: {
+      popular: ["情书", "Luv Letter"],
+      officialZh: "Luv Letter（情书）",
+      officialEn: "Luv Letter",
+      original: "Luv Letter",
+      originalLang: "英语",
+      catalogOpus: "专辑《Mirror》 / 2009",
+    },
+    year: "2009",
+    eraOrStyle: "爵士嘻哈 / 唯美现代钢琴独奏",
+    detailedIntro: "《Luv Letter（情书）》是日本音乐制作人 DJ Okawari 与《Flower Dance》齐名的殿堂级现代钢琴作品。本版本为完整华丽独奏编配，兼具如珠玉倾泻的高音跑动与饱满深沉的现代爵士和声。\n\n来源：`hsdllcw/everyonepiano-music-database` 中的《情书-完美版》（经 `emizuki/eop2midi` 规范转换）。",
+    practiceTips: [
+      "将高速华彩跑动先拆分为慢速分组练习，确保指尖轻盈清晰、颗粒均匀。",
+      "五声部饱满和弦段落注意沉臂借重而非砸键，保持声音宽广通透。",
+      "切分律动感鲜明时保持左手低音拍点稳定如鼓点，突出爵士嘻哈弹性。",
+    ],
+  },
+  "ost-castle-in-the-sky": {
+    names: {
+      popular: ["伴随着你", "君をのせて", "Castle in the Sky", "Carrying You"],
+      officialZh: "天空之城（伴随着你）",
+      officialEn: "Carrying You (Castle in the Sky)",
+      original: "君をのせて",
+      originalLang: "日语",
+      catalogOpus: "1986 年吉卜力电影《天空之城》主题曲",
+    },
+    year: "1986",
+    eraOrStyle: "吉卜力动画电影配乐 · 经典抒情钢琴独奏",
+    detailedIntro: "久石让为宫崎骏 1986 年传世动画《天空之城》创作的主题曲《伴随着你》（君をのせて）是几代人心目中最具辨识度的钢琴旋律之一。本版本为精美独奏编配，从孤寂清澈的序奏缓缓铺开，直至充满希望与苍凉美感的宽广高潮。\n\n来源：`hsdllcw/everyonepiano-music-database` 中的《天空之城-精美版》（经 `emizuki/eop2midi` 规范转换）。",
+    practiceTips: [
+      "序奏部分克制柔美，突出高音区空灵悠远的云端氛围。",
+      "高潮段落的宽跨度八度与柱式和弦提前打开手掌弓形，稳准落键。",
+      "注意小调主旋律长音的呼吸张力，适度运用弹性速度表现电影叙事。",
+    ],
+  },
+  "ost-energy-flow": {
+    names: {
+      popular: ["能量流动"],
+      officialZh: "Energy Flow",
+      officialEn: "Energy Flow",
+      original: "Energy Flow",
+      originalLang: "英语",
+      catalogOpus: "单曲专辑《BTTB》 / 1999",
+    },
+    year: "1999",
+    eraOrStyle: "当代新古典极简治愈钢琴独奏",
+    detailedIntro: "《Energy Flow》是坂本龙一 1999 年发行的经典治愈系钢琴独奏单曲，曾创下日本公信榜史上首张纯音乐器乐冠军纪录。舒缓重复的和声波纹与克制的旋律起伏，极具安抚人心的力量。\n\n来源：`hsdllcw/everyonepiano-music-database`（经 `emizuki/eop2midi` 规范转换）。",
+    practiceTips: [
+      "追求极其松弛的触键与干净的泛音共鸣，避免生硬颗粒感。",
+      "细心倾听每个和弦之间细微的声部色彩变化，学会为音符留白。",
+      "控制全曲速度稳定流畅，让情绪如温柔水流自然涌动。",
+    ],
+  },
+  "ost-aqua": {
+    names: {
+      popular: ["水"],
+      officialZh: "Aqua",
+      officialEn: "Aqua",
+      original: "Aqua",
+      originalLang: "英语",
+      catalogOpus: "专辑《BTTB》 / 1998",
+    },
+    year: "1998",
+    eraOrStyle: "当代新古典极简禅意钢琴独奏",
+    detailedIntro: "《Aqua》收录于坂本龙一经典个人钢琴专辑《BTTB》（Back to the Basics），是他写给女儿的温柔摇篮曲。缓慢而透明的 C 大调和声色彩宛如清澈湖水般静谧纯净。\n\n来源：`hsdllcw/everyonepiano-music-database`（经 `emizuki/eop2midi` 规范转换）。",
+    practiceTips: [
+      "极慢速度下尤其考验节奏内在张力，心中保持稳定的细分拍感。",
+      "善用柔和的延音踏板衔接缓慢展开的和弦，营造水晶般的透明泛音。",
+      "弱音（p–pp）触键时贴键缓压，让每个单音都如水滴般圆润晶莹。",
+    ],
+  },
   "ost-melody-of-the-night": {
     names: {
       popular: ["Melody of the Night"],

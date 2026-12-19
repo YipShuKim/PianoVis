@@ -4,10 +4,25 @@ import { SongCategory, SongDefinition } from '../types/piano';
 import { resolveSongDetails } from '../data/songCatalog';
 import { CATEGORY_LABELS_BY_LANG, getUiText, useAppPreferences } from '../i18n';
 import {
+  formatComposerForLang,
+  translateOriginalLangToEn,
+  useEnglishSongMeta,
+} from '../data/songMetaEnLoader';
+import {
   formatKeySignature,
   formatTempoMarking,
   formatTime,
 } from '../utils/musicTheory';
+
+const CJK_RE = /[\u4e00-\u9fff]/;
+
+function formatDrawerGrade(difficulty: number, lang: 'zh' | 'en'): string {
+  const tierZh =
+    difficulty <= 2 ? '启蒙' : difficulty <= 5 ? '初中级' : difficulty <= 8 ? '中高级' : '演奏级';
+  const tierEn =
+    difficulty <= 2 ? 'Starter' : difficulty <= 5 ? 'Early-Int' : difficulty <= 8 ? 'Upper-Int' : 'Concert';
+  return lang === 'en' ? `Grade ${difficulty} · ${tierEn}` : `${difficulty} 级 · ${tierZh}`;
+}
 
 export interface SongInfoDrawerProps {
   open: boolean;
@@ -21,6 +36,9 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   onClose,
 }) => {
   const { lang } = useAppPreferences();
+  const isEn = lang === 'en';
+  const enMetaMap = useEnglishSongMeta(lang);
+  const enMeta = isEn ? enMetaMap?.[song.id] : undefined;
   const text = getUiText(lang).songInfoDrawer;
   const catLabels = CATEGORY_LABELS_BY_LANG[lang];
 
@@ -36,17 +54,36 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   }), [song]);
 
   const estSeconds = (song.totalBeats / Math.max(1, song.bpm)) * 60;
+  const introSource = isEn
+    ? enMeta?.detailedIntro ?? enMeta?.description ?? song.titleEn
+    : details.detailedIntro;
   const paragraphs = useMemo(
     () =>
-      details.detailedIntro
+      introSource
         .split(/\n{2,}|\n/)
         .map((p) => p.trim())
         .filter(Boolean),
-    [details.detailedIntro],
+    [introSource],
   );
 
   const { names } = details;
   const category: SongCategory = song.category ?? 'classical';
+  const displayComposer = formatComposerForLang(song.composer, lang);
+  const displayEra = isEn ? enMeta?.eraOrStyle : details.eraOrStyle;
+  const displayYear = isEn ? enMeta?.year ?? (details.year && !CJK_RE.test(details.year) ? details.year : undefined) : details.year;
+  const displayPopular = useMemo(() => {
+    const raw = names.popular ?? [];
+    if (!isEn) return raw;
+    return raw.filter((alias) => !CJK_RE.test(alias));
+  }, [names.popular, isEn]);
+  const displayOriginalLang = isEn
+    ? enMeta?.originalLang ?? translateOriginalLangToEn(names.originalLang)
+    : names.originalLang;
+  const displayCatalogOpus = isEn
+    ? enMeta?.catalogOpus ?? (names.catalogOpus && !CJK_RE.test(names.catalogOpus) ? names.catalogOpus : undefined)
+    : names.catalogOpus;
+  const displayTips = isEn ? (enMeta?.practiceTips ?? []) : details.practiceTips;
+  const showOriginalRow = names.original && (!isEn || !CJK_RE.test(names.original));
 
   return (
     <>
@@ -83,28 +120,28 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
               <span className={`cat-pill cat-${category}`}>
                 {catLabels[category]}
               </span>
-              {details.eraOrStyle && (
-                <span className="info-era-tag">{details.eraOrStyle}</span>
+              {displayEra && (
+                <span className="info-era-tag">{displayEra}</span>
               )}
-              {details.year && (
-                <span className="info-year-tag">{details.year}</span>
+              {displayYear && (
+                <span className="info-year-tag">{displayYear}</span>
               )}
             </div>
             <h3 className="info-song-title">
-              {lang === 'en' ? song.titleEn || song.titleZh : song.titleZh}
+              {isEn ? song.titleEn || song.titleZh : song.titleZh}
             </h3>
-            <p className="info-song-composer">{song.composer}</p>
+            <p className="info-song-composer">{displayComposer}</p>
           </div>
 
           {/* Multilingual Name Archive */}
           <section className="drawer-section">
             <h3 className="drawer-section-title">{text.sectionNames}</h3>
             <div className="info-card info-names-grid">
-              {names.popular && names.popular.length > 0 && (
+              {displayPopular.length > 0 && (
                 <div className="info-name-row">
                   <span className="info-name-label">{text.popularLabel}</span>
                   <div className="info-alias-chips">
-                    {names.popular.map((alias) => (
+                    {displayPopular.map((alias) => (
                       <span key={alias} className="info-alias-chip">
                         {alias}
                       </span>
@@ -113,7 +150,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
                 </div>
               )}
 
-              {names.officialZh && (
+              {!isEn && names.officialZh && (
                 <div className="info-name-row">
                   <span className="info-name-label">{text.officialZhLabel}</span>
                   <span className="info-name-val">{names.officialZh}</span>
@@ -127,22 +164,22 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
                 </div>
               )}
 
-              {names.original && (
+              {showOriginalRow && (
                 <div className="info-name-row">
                   <span className="info-name-label">{text.originalLabel}</span>
                   <span className="info-name-val info-original-val">
                     <span>{names.original}</span>
-                    {names.originalLang && (
-                      <span className="info-lang-badge">{names.originalLang}</span>
+                    {displayOriginalLang && (
+                      <span className="info-lang-badge">{displayOriginalLang}</span>
                     )}
                   </span>
                 </div>
               )}
 
-              {names.catalogOpus && (
+              {displayCatalogOpus && (
                 <div className="info-name-row">
                   <span className="info-name-label">{text.opusLabel}</span>
-                  <span className="info-name-val info-opus-val">{names.catalogOpus}</span>
+                  <span className="info-name-val info-opus-val">{displayCatalogOpus}</span>
                 </div>
               )}
             </div>
@@ -158,9 +195,9 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
                   className="info-stat-value"
                   title={formatKeySignature(song.keySignature, lang)}
                 >
-                  {lang === 'en' ? song.keySignature.labelEn : song.keySignature.labelZh}
+                  {isEn ? song.keySignature.labelEn : song.keySignature.labelZh}
                 </span>
-                {lang === 'zh' && song.keySignature.labelEn && (
+                {!isEn && song.keySignature.labelEn && (
                   <span className="info-stat-label" style={{ opacity: 0.85 }}>
                     {song.keySignature.labelEn}
                   </span>
@@ -180,7 +217,9 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
               </div>
               <div className="info-stat-box">
                 <span className="info-stat-label">{text.difficultyLabel}</span>
-                <span className="info-stat-value">{song.difficultyLabel}</span>
+                <span className="info-stat-value">
+                  {formatDrawerGrade(song.difficulty, lang)}
+                </span>
               </div>
               <div className="info-stat-box">
                 <span className="info-stat-label">{text.notesLabel}</span>
@@ -212,14 +251,14 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
           </section>
 
           {/* Practice & Playing Tips */}
-          {details.practiceTips.length > 0 && (
+          {displayTips.length > 0 && (
             <section className="drawer-section">
               <h3 className="drawer-section-title info-tips-heading">
                 <Sparkles size={13} aria-hidden="true" />
                 {text.sectionTips}
               </h3>
               <ul className="info-tips-list">
-                {details.practiceTips.map((tip, idx) => (
+                {displayTips.map((tip, idx) => (
                   <li key={idx}>{tip}</li>
                 ))}
               </ul>

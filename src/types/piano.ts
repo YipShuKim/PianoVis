@@ -8,6 +8,8 @@ export type KeyLabelMode = 'none' | 'note' | 'solfege';
 export type NoteBadgeMode = 'finger' | 'solfege' | 'note' | 'jianpu' | 'none';
 export type AudioEngineMode = 'synth' | 'loading' | 'salamander';
 export type SongCategory = 'beginner' | 'etude' | 'classical' | 'ost' | 'pop';
+export type DifficultyGrade = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type DifficultyTier = 'beginner' | 'intermediate' | 'advanced' | 'virtuoso';
 
 export interface PreviewNote {
   /** Normalized start position along song timeline `[0..1]`. */
@@ -43,7 +45,7 @@ export interface SongCatalogEntry {
   titleEn: string;
   composer: string;
   category: SongCategory;
-  difficulty: 1 | 2 | 3;
+  difficulty: DifficultyGrade;
   difficultyLabel: string;
   bpm: number;
   tempoMarking: string;
@@ -116,7 +118,7 @@ export interface SongDefinition {
   titleEn: string;
   composer: string;
   category?: SongCategory;
-  difficulty: 1 | 2 | 3;
+  difficulty: DifficultyGrade;
   difficultyLabel: string;
   bpm: number;
   tempoMarking: string;

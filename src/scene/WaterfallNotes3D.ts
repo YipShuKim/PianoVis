@@ -14,6 +14,7 @@ import {
   getBeatsPerMeasure,
   isBlackKey,
 } from '../utils/musicTheory';
+import { buildChordSymbolLookup, type ChordSymbolGroup } from '../utils/chordSymbol';
 import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
 import {
   COLOR_LH,
@@ -29,12 +30,15 @@ const RUNWAY_TILT_X = 0.14; // ~8 deg gentle slope for clean high-overhead casca
 const BASE_SPEED_UNIT = 1.18; // runway units per quarter-note beat at speed 1.0
 const NOTE_POOL_SIZE = 200;
 const BADGE_POOL_SIZE = 64;
+const CHORD_BADGE_HEIGHT = 0.33;
+const MIN_CHORD_HEIGHT = 0.21;
 const MEASURE_LINE_POOL = 24;
 const BEAT_LINE_POOL = 64;
 const SPARK_POOL_SIZE = 32;
 
 const ATLAS_SIZE = 2048;
 const ATLAS_ROW_H = 128;
+const ATLAS_MAX_WIDTH = 360;
 const ATLAS_PAD = 8;
 
 interface BadgeAtlasEntry {
@@ -268,9 +272,16 @@ const BADGE_VERTEX_SHADER = /* glsl */ `
 
   void main() {
     vec4 mvCenter = modelViewMatrix * vec4(aPosAlpha.xyz, 1.0);
+    vAlpha = aPosAlpha.w;
+    // Fade in the entire chord once both ends are inside the camera frustum.
+    if (aSize.y >= ${MIN_CHORD_HEIGHT}) {
+      vec4 center = projectionMatrix * mvCenter;
+      vec2 halfSize = 0.5 * aSize * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+      vec2 margin = center.ww - abs(center.xy) - halfSize;
+      vAlpha *= smoothstep(0.0, halfSize.y, min(margin.x, margin.y));
+    }
     mvCenter.xy += position.xy * aSize;
     vUv = aUvRect.xy + uv * aUvRect.zw;
-    vAlpha = aPosAlpha.w;
     gl_Position = projectionMatrix * mvCenter;
   }
 `;
@@ -383,8 +394,10 @@ export class WaterfallNotes3D {
   private badgeAtlasTex!: THREE.CanvasTexture;
   private badgeAtlasCursorX = 0;
   private badgeAtlasCursorY = 0;
-  private badgeAtlasDirty = false;
-  private badgeAtlasNeedsReset = false;
+  private chordsByNoteId: ReadonlyMap<string, ChordSymbolGroup> = new Map();
+  private chordGaps = new Float32Array(0);
+  private readonly chordCenters: (number | undefined)[] = [];
+  private readonly noteBadges: (BadgeAtlasEntry | null)[] = [];
   private readonly badgeAtlasEntries = {
     left: new Map<string, BadgeAtlasEntry>(),
     right: new Map<string, BadgeAtlasEntry>(),
@@ -423,14 +436,6 @@ export class WaterfallNotes3D {
   private lastBadgeMode: VisualizerSettings['noteBadgeMode'] | null = null;
   private lastSolfegeSystem: 'fixed' | 'movable' | null = null;
   private cachedMaxDuration = 8;
-
-  // Cached formatted badge labels (integer key -> label string)
-  private cachedLabelMode: VisualizerSettings['noteBadgeMode'] | null = null;
-  private cachedKeySharps = Number.NaN;
-  private cachedKeyTonic = '';
-  private cachedKeyMode = '';
-  private cachedSolfegeSystem: 'fixed' | 'movable' | null = null;
-  private readonly badgeLabelCache = new Map<number, string>();
 
   private visibilityAlpha = 1;
   private lastUniformAlpha = -1;
@@ -762,11 +767,9 @@ export class WaterfallNotes3D {
     this.badgeAtlasCursorX = 0;
     this.badgeAtlasCursorY = 0;
     this.clearBadgeEntries();
-    this.badgeAtlasDirty = true;
-    this.badgeAtlasNeedsReset = false;
   }
 
-  private getOrCreateBadgeAtlasEntry(hand: Hand, label: string): BadgeAtlasEntry | null {
+  private getOrCreateBadgeAtlasEntry(hand: Hand, label: string, scale: number): BadgeAtlasEntry | null {
     const entries = this.badgeAtlasEntries[hand];
     const existing = entries.get(label);
     if (existing) return existing;
@@ -782,21 +785,19 @@ export class WaterfallNotes3D {
         : '800 48px Inter, -apple-system, sans-serif';
     ctx.font = font;
     const textW = ctx.measureText(label).width;
-    const w = Math.max(h, Math.min(360, Math.ceil(textW + 60)));
+    const w = Math.max(h, Math.min(ATLAS_MAX_WIDTH, Math.ceil(textW + 60)));
 
+    const tileW = Math.ceil(w * scale);
+    const tileH = Math.ceil(h * scale);
     let px = this.badgeAtlasCursorX;
     let py = this.badgeAtlasCursorY;
-    if (px + w + ATLAS_PAD > ATLAS_SIZE) {
+    if (px + tileW + ATLAS_PAD > ATLAS_SIZE) {
       px = 0;
-      py += ATLAS_ROW_H + ATLAS_PAD;
+      py += tileH + ATLAS_PAD;
     }
-    if (py + ATLAS_ROW_H > ATLAS_SIZE) {
-      // Defer full repack to start of next frame so already-assigned entries this frame stay valid
-      this.badgeAtlasNeedsReset = true;
-      return null;
-    }
+    if (py + tileH > ATLAS_SIZE) return null;
 
-    this.badgeAtlasCursorX = px + w + ATLAS_PAD;
+    this.badgeAtlasCursorX = px + tileW + ATLAS_PAD;
     this.badgeAtlasCursorY = py;
 
     const isRight = hand === 'right';
@@ -807,6 +808,7 @@ export class WaterfallNotes3D {
 
     ctx.save();
     ctx.translate(px, py);
+    ctx.scale(scale, scale);
     ctx.fillStyle = isRight ? 'rgba(28, 17, 3, 0.88)' : 'rgba(4, 22, 34, 0.88)';
     ctx.beginPath();
     ctx.moveTo(pad + r, pad);
@@ -825,18 +827,17 @@ export class WaterfallNotes3D {
     ctx.font = font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, w / 2, h / 2 + 2);
+    ctx.fillText(label, w / 2, h / 2 + 2, w - 56);
     ctx.restore();
 
     const entry: BadgeAtlasEntry = {
       u0: px / ATLAS_SIZE,
-      v0: 1.0 - (py + h) / ATLAS_SIZE, // flipY = true
-      uW: w / ATLAS_SIZE,
-      vH: h / ATLAS_SIZE,
+      v0: 1.0 - (py + tileH) / ATLAS_SIZE, // flipY = true
+      uW: tileW / ATLAS_SIZE,
+      vH: tileH / ATLAS_SIZE,
       aspect: w / h,
     };
     entries.set(label, entry);
-    this.badgeAtlasDirty = true;
     return entry;
   }
 
@@ -852,18 +853,6 @@ export class WaterfallNotes3D {
     this.badgeAtlasTex.minFilter = THREE.LinearMipmapLinearFilter;
     this.badgeAtlasTex.magFilter = THREE.LinearFilter;
     this.badgeAtlasTex.anisotropy = this.maxAnisotropy;
-
-    // Pre-warm common finger (1..5) and solfege (Do..Si) badges to avoid mid-frame canvas bursts
-    const warmLabels = ['1', '2', '3', '4', '5', 'Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
-    for (const hand of ['left', 'right'] as Hand[]) {
-      for (const lbl of warmLabels) {
-        this.getOrCreateBadgeAtlasEntry(hand, lbl);
-      }
-    }
-    if (this.badgeAtlasDirty) {
-      this.badgeAtlasTex.needsUpdate = true;
-      this.badgeAtlasDirty = false;
-    }
 
     const badgeGeo = new THREE.PlaneGeometry(1, 1);
     this.badgePosAlphaAttr = new THREE.InstancedBufferAttribute(new Float32Array(BADGE_POOL_SIZE * 4), 4);
@@ -982,38 +971,70 @@ export class WaterfallNotes3D {
     this.disposables.push(sparkGeo, this.sparkMat, this.sparkInstanced);
   }
 
-  private getFormattedBadgeLabel(
-    note: NoteEvent,
-    badgeMode: VisualizerSettings['noteBadgeMode'],
-    song: SongDefinition,
-    solfegeSystem: 'fixed' | 'movable',
-  ): string {
-    if (
-      this.cachedLabelMode !== badgeMode ||
-      this.cachedKeySharps !== song.keySignature.sharps ||
-      this.cachedKeyTonic !== song.keySignature.tonic ||
-      this.cachedKeyMode !== song.keySignature.mode ||
-      this.cachedSolfegeSystem !== solfegeSystem
-    ) {
-      this.badgeLabelCache.clear();
-      this.cachedLabelMode = badgeMode;
-      this.cachedKeySharps = song.keySignature.sharps;
-      this.cachedKeyTonic = song.keySignature.tonic;
-      this.cachedKeyMode = song.keySignature.mode;
-      this.cachedSolfegeSystem = solfegeSystem;
+  private prepareChords(song: SongDefinition): void {
+    this.chordsByNoteId = buildChordSymbolLookup(song.notes, song.keySignature).byNoteId;
+    // Dense repeated chords share a column. Limit both capsules by the shorter
+    // neighboring interval, keeping the beat gap independent of playback speed.
+    const gaps = new Float32Array(song.notes.length).fill(Infinity);
+    const previous = { left: -1, right: -1 };
+    for (let i = 0; i < song.notes.length; i++) {
+      const note = song.notes[i];
+      const chord = this.chordsByNoteId.get(note.id);
+      if (!chord || chord.anchorId !== note.id) continue;
+      const prev = previous[note.hand];
+      if (prev >= 0) {
+        const prior = this.chordsByNoteId.get(song.notes[prev].id);
+        if (prior && Math.abs(chord.centerX - prior.centerX) < CHORD_BADGE_HEIGHT * ATLAS_MAX_WIDTH / ATLAS_ROW_H) {
+          gaps[i] = chord.startBeat - prior.startBeat;
+          gaps[prev] = Math.min(gaps[prev], gaps[i]);
+        }
+      }
+      previous[note.hand] = i;
     }
-    const cacheKey = (note.midi << 3) | (note.finger & 7);
-    const cached = this.badgeLabelCache.get(cacheKey);
-    if (cached !== undefined) return cached;
-    const label = formatNoteBadgeText(
-      note.midi,
-      note.finger,
-      badgeMode,
-      song.keySignature,
-      solfegeSystem,
-    );
-    this.badgeLabelCache.set(cacheKey, label);
-    return label;
+    this.chordGaps = gaps;
+  }
+
+  // Build a single atlas for the selected score and label mode. Repack at a lower
+  // resolution only if necessary, before any instance can reference a stale UV.
+  private prepareBadges(song: SongDefinition, settings: VisualizerSettings): void {
+    const mode = settings.noteBadgeMode;
+    this.noteBadges.length = 0;
+    if (mode === 'none' || !this.badgeAtlasCtx) return;
+
+    const singles = new Map<number, string>();
+    this.chordCenters.length = song.notes.length;
+    const labels = song.notes.map((note, i) => {
+      const chord = mode === 'finger' ? undefined : this.chordsByNoteId.get(note.id);
+      this.chordCenters[i] = chord?.centerX;
+      if (chord) return note.id === chord.anchorId ? chord.symbol : '';
+      const key = mode === 'finger' ? note.finger : note.midi;
+      let label = singles.get(key);
+      if (label === undefined) {
+        label = formatNoteBadgeText(note.midi, note.finger, mode, song.keySignature, settings.solfegeSystem);
+        singles.set(key, label);
+      }
+      return label;
+    });
+
+    for (let scale = 1; scale >= 0.125; scale *= 0.5) {
+      this.resetBadgeAtlas();
+      let full = false;
+      for (let i = 0; i < labels.length; i++) {
+        const label = labels[i];
+        const entry = label ? this.getOrCreateBadgeAtlasEntry(song.notes[i].hand, label, scale) : null;
+        this.noteBadges[i] = entry;
+        if (label && !entry) {
+          full = true;
+          break;
+        }
+      }
+      if (!full) {
+        this.badgeAtlasTex.needsUpdate = true;
+        return;
+      }
+    }
+    // Never render partial or stale tiles if the repertoire grows beyond capacity.
+    this.noteBadges.length = 0;
   }
 
   private updateSparkPulses(): void {
@@ -1099,6 +1120,7 @@ export class WaterfallNotes3D {
 
     if (songChanged) {
       this.lastSong = song;
+      this.prepareChords(song);
       this.lastCursorIdx = 0;
       let maxDur = 8;
       const allNotes = song.notes;
@@ -1120,8 +1142,7 @@ export class WaterfallNotes3D {
       settings.showDynamics === this.lastShowDynamics &&
       settings.showHands === this.lastShowHands &&
       settings.noteBadgeMode === this.lastBadgeMode &&
-      solfegeSystem === this.lastSolfegeSystem &&
-      !this.badgeAtlasNeedsReset;
+      solfegeSystem === this.lastSolfegeSystem;
 
     if (stateUnchanged) {
       // Keep hit spark breathing glow alive even while paused
@@ -1129,8 +1150,8 @@ export class WaterfallNotes3D {
       return;
     }
 
-    if (this.badgeAtlasNeedsReset) {
-      this.resetBadgeAtlas();
+    if (songChanged || settings.noteBadgeMode !== this.lastBadgeMode || solfegeSystem !== this.lastSolfegeSystem) {
+      this.prepareBadges(song, settings);
     }
 
     const maxLookaheadBeats = RUNWAY_LENGTH / speedUnit;
@@ -1195,7 +1216,6 @@ export class WaterfallNotes3D {
 
     const showDynamics = settings.showDynamics;
     const showHands = settings.showHands;
-    const badgeMode = settings.noteBadgeMode;
 
     const badgePosArr = this.badgePosAlphaAttr.array as Float32Array;
     const badgeSizeArr = this.badgeSizeAttr.array as Float32Array;
@@ -1241,9 +1261,9 @@ export class WaterfallNotes3D {
         note.midi >= 0 &&
         note.midi < 128 &&
         this.physicalActiveMask[note.midi] !== 0;
-      const needBadge = badgeMode !== 'none' && badgeCount < BADGE_POOL_SIZE;
+      const entry = badgeCount < BADGE_POOL_SIZE ? this.noteBadges[i] : null;
       const needSpark = isActive && sparkCount < SPARK_POOL_SIZE;
-      if (!needBadge && !needSpark) continue;
+      if (!entry && !needSpark) continue;
 
       const spec = getCachedKeySpec(note.midi);
       const v = showDynamics ? normalizeVelocity(note.velocity) : 0.72;
@@ -1251,41 +1271,39 @@ export class WaterfallNotes3D {
       const baseY = spec.isBlack ? 0.05 : 0.015;
 
       // Crisp note badges (fingering / solfege / note name / jianpu)
-      if (needBadge) {
+      if (entry) {
         const visibleStartBeat = Math.max(currentBeat, note.startBeat);
         const distFromStrike = (visibleStartBeat - currentBeat) * speedUnit;
         const horizonFade =
           distFromStrike > RUNWAY_LENGTH - 2.2
             ? Math.max(0, (RUNWAY_LENGTH - distFromStrike) / 2.2)
             : 1;
-        const pinActiveOnWaterfall = isActive && !showHands;
+        const centerX = this.chordCenters[i];
+        // The hand renderer still shows a centered chord in badge-only mode.
+        const pinActiveOnWaterfall = isActive && !showHands && centerX === undefined;
         if (
           distFromStrike < RUNWAY_LENGTH - 1.5 &&
           horizonFade > 0.35 &&
           (pinActiveOnWaterfall || distFromStrike >= 0.08)
         ) {
-          const label = this.getFormattedBadgeLabel(note, badgeMode, song, solfegeSystem);
-          if (label) {
-            const entry = this.getOrCreateBadgeAtlasEntry(note.hand, label);
-            if (entry) {
-              const badgeH = pinActiveOnWaterfall ? 0.195 : 0.165;
-              const bpOff = badgeCount * 4;
-              badgePosArr[bpOff] = spec.x;
-              badgePosArr[bpOff + 1] = baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115);
-              badgePosArr[bpOff + 2] = pinActiveOnWaterfall ? -0.18 : -(distFromStrike + 0.16);
-              badgePosArr[bpOff + 3] = pinActiveOnWaterfall ? 0.96 : horizonFade * 0.94;
+          const badgeH = centerX !== undefined
+            ? Math.max(MIN_CHORD_HEIGHT, Math.min(CHORD_BADGE_HEIGHT, this.chordGaps[i] * speedUnit * 0.75))
+            : pinActiveOnWaterfall ? 0.195 : 0.165;
+          const bpOff = badgeCount * 4;
+          badgePosArr[bpOff] = centerX ?? spec.x;
+          badgePosArr[bpOff + 1] = baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115);
+          badgePosArr[bpOff + 2] = pinActiveOnWaterfall ? -0.18 : -(distFromStrike + 0.16);
+          badgePosArr[bpOff + 3] = pinActiveOnWaterfall ? 0.96 : horizonFade * 0.94;
 
-              const bsOff = badgeCount * 2;
-              badgeSizeArr[bsOff] = badgeH * entry.aspect;
-              badgeSizeArr[bsOff + 1] = badgeH;
+          const bsOff = badgeCount * 2;
+          badgeSizeArr[bsOff] = badgeH * entry.aspect;
+          badgeSizeArr[bsOff + 1] = badgeH;
 
-              badgeUvArr[bpOff] = entry.u0;
-              badgeUvArr[bpOff + 1] = entry.v0;
-              badgeUvArr[bpOff + 2] = entry.uW;
-              badgeUvArr[bpOff + 3] = entry.vH;
-              badgeCount++;
-            }
-          }
+          badgeUvArr[bpOff] = entry.u0;
+          badgeUvArr[bpOff + 1] = entry.v0;
+          badgeUvArr[bpOff + 2] = entry.uW;
+          badgeUvArr[bpOff + 3] = entry.vH;
+          badgeCount++;
         }
       }
 
@@ -1380,11 +1398,6 @@ export class WaterfallNotes3D {
       }
     }
 
-    if (this.badgeAtlasDirty) {
-      this.badgeAtlasTex.needsUpdate = true;
-      this.badgeAtlasDirty = false;
-    }
-
     this.barInstanced.count = barCount;
     flushAttributeRange(this.barGeomAttr, barCount * 4);
     flushAttributeRange(this.barSizeAttr, barCount * 4);
@@ -1409,7 +1422,7 @@ export class WaterfallNotes3D {
     this.lastHandMode = handMode;
     this.lastShowDynamics = showDynamics;
     this.lastShowHands = showHands;
-    this.lastBadgeMode = badgeMode;
+    this.lastBadgeMode = settings.noteBadgeMode;
     this.lastSolfegeSystem = solfegeSystem;
   }
 
@@ -1417,6 +1430,7 @@ export class WaterfallNotes3D {
     this.disposables.forEach((d) => d.dispose());
     this.disposables.length = 0;
     this.clearBadgeEntries();
-    this.badgeLabelCache.clear();
+    this.chordCenters.length = 0;
+    this.noteBadges.length = 0;
   }
 }

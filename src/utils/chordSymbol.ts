@@ -1,4 +1,6 @@
-import type { KeySignature } from '../types/piano';
+import type { Hand, KeySignature, NoteEvent } from '../types/piano';
+import { HAND_ANCHOR_WINDOW_BEATS } from './handReach';
+import { getSongMidiBounds } from './musicTheory';
 
 const SHARP_PITCH_NAMES = [
   'C',
@@ -30,98 +32,166 @@ const FLAT_PITCH_NAMES = [
   'B',
 ] as const;
 
-interface ChordTemplate {
-  suffix: string;
-  intervals: readonly number[];
-  priority: number;
-}
-
-const CHORD_TEMPLATES: readonly ChordTemplate[] = [
-  // Triads & suspended chords
-  { suffix: '', intervals: [0, 4, 7], priority: 100 },
-  { suffix: 'm', intervals: [0, 3, 7], priority: 98 },
-  { suffix: 'dim', intervals: [0, 3, 6], priority: 82 },
-  { suffix: 'aug', intervals: [0, 4, 8], priority: 80 },
-  { suffix: 'sus4', intervals: [0, 5, 7], priority: 78 },
-  { suffix: 'sus2', intervals: [0, 2, 7], priority: 76 },
-  // Seventh, sixth & add9 chords
-  { suffix: '7', intervals: [0, 4, 7, 10], priority: 96 },
-  { suffix: 'maj7', intervals: [0, 4, 7, 11], priority: 95 },
-  { suffix: 'm7', intervals: [0, 3, 7, 10], priority: 94 },
-  { suffix: 'm7b5', intervals: [0, 3, 6, 10], priority: 88 },
-  { suffix: 'dim7', intervals: [0, 3, 6, 9], priority: 86 },
-  { suffix: 'add9', intervals: [0, 2, 4, 7], priority: 85 },
-  { suffix: '6', intervals: [0, 4, 7, 9], priority: 84 },
-  { suffix: 'm6', intervals: [0, 3, 7, 9], priority: 83 },
+// In ambiguous inversions prefer sevenths over sixths. Root position always wins
+// (e.g. C-E-G-A = C6, A-C-E-G = Am7). Never infer missing thirds or roots.
+const CHORD_TEMPLATES: [string, number[]][] = [
+  ['', [0, 4, 7]],
+  ['m', [0, 3, 7]],
+  ['dim', [0, 3, 6]],
+  ['aug', [0, 4, 8]],
+  ['sus4', [0, 5, 7]],
+  ['sus2', [0, 2, 7]],
+  ['7', [0, 4, 7, 10]],
+  ['maj7', [0, 4, 7, 11]],
+  ['m7', [0, 3, 7, 10]],
+  ['m7b5', [0, 3, 6, 10]],
+  ['dim7', [0, 3, 6, 9]],
+  ['mMaj7', [0, 3, 7, 11]],
+  ['7sus4', [0, 5, 7, 10]],
+  ['6', [0, 4, 7, 9]],
+  ['m6', [0, 3, 7, 9]],
+  ['add9', [0, 2, 4, 7]],
+  ['madd9', [0, 2, 3, 7]],
+  ['9', [0, 2, 4, 7, 10]],
+  ['maj9', [0, 2, 4, 7, 11]],
+  ['m9', [0, 2, 3, 7, 10]],
+  // Seventh shells without the fifth
+  ['7', [0, 4, 10]],
+  ['maj7', [0, 4, 11]],
+  ['m7', [0, 3, 10]],
+  ['mMaj7', [0, 3, 11]],
 ];
+
+// Every key is an exact mask with at least three distinct pitch classes.
+const candidates = new Map<number, { root: number; suffix: string }[]>();
+for (const [suffix, intervals] of CHORD_TEMPLATES) {
+  for (let root = 0; root < 12; root++) {
+    let mask = 0;
+    for (const interval of intervals) mask |= 1 << ((root + interval) % 12);
+    const list = candidates.get(mask) ?? [];
+    list.push({ root, suffix });
+    candidates.set(mask, list);
+  }
+}
 
 function toPitchClass(midi: number): number {
   return ((midi % 12) + 12) % 12;
 }
 
-function buildMask(root: number, intervals: readonly number[]): number {
-  let mask = 0;
-  for (let i = 0; i < intervals.length; i++) {
-    mask |= 1 << ((root + intervals[i]) % 12);
-  }
-  return mask;
-}
-
-/**
- * Detects a concise standard chord symbol (including slash inversions such as
- * `C/G` or `G/B`) from a chord's MIDI pitches. Returns `null` when fewer than
- * 3 distinct pitch classes are present or no standard template matches.
- */
+/** Match a complete voicing, including octave doublings and an unsorted bass. */
 export function detectChordSymbol(
   midis: readonly number[],
-  keySignature: KeySignature,
+  keySignature?: KeySignature,
 ): string | null {
   if (midis.length < 3) return null;
+  let mask = 0;
+  let bass = Infinity;
+  for (const midi of midis) {
+    mask |= 1 << toPitchClass(midi);
+    bass = Math.min(bass, midi);
+  }
+  const matches = candidates.get(mask);
+  if (!matches) return null;
 
-  let inputMask = 0;
-  let uniqueCount = 0;
-  let bassMidi = Infinity;
+  const bassPc = toPitchClass(bass);
+  const names = (keySignature?.sharps ?? 0) < 0 ? FLAT_PITCH_NAMES : SHARP_PITCH_NAMES;
+  for (const match of matches) {
+    if (match.root === bassPc) return names[bassPc] + match.suffix;
+  }
+  const { root, suffix } = matches[0];
+  // A minor triad over its minor seventh is conventionally written Am/G.
+  const quality = suffix === 'm7' && (root + 10) % 12 === bassPc ? 'm' : suffix;
+  return `${names[root]}${quality}/${names[bassPc]}`;
+}
 
-  for (let i = 0; i < midis.length; i++) {
-    const m = midis[i];
-    if (m < bassMidi) bassMidi = m;
-    const bit = 1 << toPitchClass(m);
-    if ((inputMask & bit) === 0) {
-      inputMask |= bit;
-      uniqueCount++;
+export interface ChordSymbolGroup {
+  hand: Hand | 'both';
+  startBeat: number;
+  anchorId: string;
+  memberIds: ReadonlySet<string>;
+  symbol: string;
+  centerX: number;
+  width: number;
+}
+
+export interface ChordSymbolLookup {
+  byNoteId: ReadonlyMap<string, ChordSymbolGroup>;
+  // A sustained bass can participate in several harmonies without changing its own badge.
+  combined: readonly ChordSymbolGroup[];
+}
+
+function recognize(
+  notes: NoteEvent[],
+  anchor: NoteEvent,
+  hand: ChordSymbolGroup['hand'],
+  keySignature: KeySignature,
+): ChordSymbolGroup | null {
+  if (notes.length < 3) return null;
+  const symbol = detectChordSymbol(notes.map((note) => note.midi), keySignature);
+  if (!symbol) return null;
+  const { centerX, width } = getSongMidiBounds(notes);
+  return {
+    hand,
+    startBeat: anchor.startBeat,
+    anchorId: anchor.id,
+    memberIds: new Set(notes.map((note) => note.id)),
+    symbol,
+    centerX,
+    width,
+  };
+}
+
+/** Anchor each hand independently so an earlier attack in the other hand can't
+ * split a rolled chord. Merge the two timelines only for the harmony layer. */
+export function buildChordSymbolLookup(
+  notes: readonly NoteEvent[],
+  keySignature: KeySignature,
+): ChordSymbolLookup {
+  const byNoteId = new Map<string, ChordSymbolGroup>();
+  const combined: ChordSymbolGroup[] = [];
+  const windowBeats = HAND_ANCHOR_WINDOW_BEATS + 1e-9;
+  const onsets: NoteEvent[][] = [];
+  const latest: Partial<Record<Hand, NoteEvent[]>> = {};
+  for (const note of [...notes].sort((a, b) => a.startBeat - b.startBeat)) {
+    const part = latest[note.hand];
+    if (part && note.startBeat <= part[0].startBeat + windowBeats) {
+      part.push(note);
+    } else {
+      const onset = [note];
+      latest[note.hand] = onset;
+      onsets.push(onset);
     }
   }
 
-  if (uniqueCount < 3) return null;
+  let held: NoteEvent[] = [];
+  for (let i = 0; i < onsets.length; i++) {
+    const first = onsets[i];
+    const anchor = first[0];
+    const beat = anchor.startBeat;
+    const next = onsets[i + 1];
+    const simultaneous = next && next[next.length - 1].startBeat <= beat + windowBeats;
+    const attacks = simultaneous ? [first, next] : [first];
+    if (simultaneous) i++;
+    held = held.filter((n) => n.startBeat + n.durationBeats > beat + 1e-9);
 
-  const bassPc = toPitchClass(bassMidi);
-  const names = keySignature.sharps < 0 ? FLAT_PITCH_NAMES : SHARP_PITCH_NAMES;
-
-  let bestScore = -1;
-  let bestRoot = -1;
-  let bestSuffix = '';
-
-  for (let i = 0; i < CHORD_TEMPLATES.length; i++) {
-    const tmpl = CHORD_TEMPLATES[i];
-    if (tmpl.intervals.length !== uniqueCount) continue;
-
-    for (let root = 0; root < 12; root++) {
-      if (buildMask(root, tmpl.intervals) !== inputMask) continue;
-      // Strongly prefer root position over inversions, and complete triads over sus/6th aliases.
-      const score = tmpl.priority + (root === bassPc ? 30 : 0);
-      if (score > bestScore) {
-        bestScore = score;
-        bestRoot = root;
-        bestSuffix = tmpl.suffix;
+    let recognized = false;
+    for (const attack of attacks) {
+      const group = recognize(attack, attack[0], attack[0].hand, keySignature);
+      if (group) {
+        for (const id of group.memberIds) byNoteId.set(id, group);
+        recognized = true;
       }
     }
+    if (!recognized && (simultaneous || held.some((n) => n.hand !== anchor.hand))) {
+      // Prefer a complete simultaneous attack over incidental earlier sustains.
+      const fresh = simultaneous ? first.concat(next) : first;
+      let joint = simultaneous ? recognize(fresh, anchor, 'both', keySignature) : null;
+      if (!joint && held.length > 0) {
+        joint = recognize(held.concat(fresh), anchor, 'both', keySignature);
+      }
+      if (joint) combined.push(joint);
+    }
+    for (const attack of attacks) held.push(...attack);
   }
-
-  if (bestRoot < 0) return null;
-
-  const rootName = names[bestRoot];
-  if (bassPc !== bestRoot) {
-    return `${rootName}${bestSuffix}/${names[bassPc]}`;
-  }
-  return `${rootName}${bestSuffix}`;
+  return { byNoteId, combined };
 }

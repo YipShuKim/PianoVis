@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Hand,
   HandPracticeMode,
@@ -10,6 +10,7 @@ import {
 } from '../types/piano';
 import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
 import {
+  beatToMeasureInfo,
   dynamicToLabel,
   formatKeySignature,
   formatNoteBadgeText,
@@ -18,7 +19,7 @@ import {
   getPedalLabel,
   midiToStaffPosition,
 } from '../utils/musicTheory';
-import { detectChordSymbol } from '../utils/chordSymbol';
+import { buildChordSymbolLookup, type ChordSymbolLookup } from '../utils/chordSymbol';
 
 export interface SheetMusicViewProps {
   song: SongDefinition;
@@ -218,7 +219,61 @@ const GrandBraceGlyph: React.FC<{ x: number; topY: number; bottomY: number }> = 
   );
 };
 
+interface SheetSymbol {
+  anchorId: string;
+  hand: Hand | 'both';
+  symbol: string;
+  x: number;
+  y: number;
+  width: number;
+}
+
+// Keep harmony above the treble staff in a separate band, below measure numbers.
+// Measure long inversions before placing them so neighboring beats can share a row.
+function layoutSymbols(
+  song: SongDefinition,
+  lookup: ChordSymbolLookup,
+  handMode: HandPracticeMode,
+  pxPerBeat: number,
+  totalWidth: number,
+  fontSize: number,
+) {
+  const groups = handMode === 'both' ? [...lookup.combined] : [];
+  for (const [id, group] of lookup.byNoteId) {
+    if (id === group.anchorId && (handMode === 'both' || group.hand === handMode)) {
+      groups.push(group);
+    }
+  }
+  groups.sort((a, b) => a.startBeat - b.startBeat);
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (ctx) ctx.font = `700 ${fontSize}px Arial, sans-serif`;
+  const symbols: SheetSymbol[] = [];
+  const seen = new Set<string>();
+  const rowEnds: number[] = [];
+  const rowHeight = fontSize + 9;
+  let lastMeasure = -1;
+  for (const { startBeat, anchorId, hand, symbol } of groups) {
+    const { measure } = beatToMeasureInfo(startBeat, song.timeSignature, song.pickupBeats);
+    if (measure !== lastMeasure) {
+      seen.clear();
+      lastMeasure = measure;
+    }
+    if (seen.has(symbol)) continue;
+    seen.add(symbol);
+    const width = Math.ceil(ctx?.measureText(symbol).width ?? symbol.length * fontSize) + 14;
+    const half = width / 2;
+    const x = Math.max(half + 2, Math.min(totalWidth - half - 2, LEFT_PAD + startBeat * pxPerBeat));
+    let row = 0;
+    while (row < rowEnds.length && rowEnds[row] + 4 > x - half) row++;
+    rowEnds[row] = x + half;
+    const y = 19 + (row + 0.5) * rowHeight;
+    symbols.push({ anchorId, hand, symbol, x, y, width });
+  }
+  return { symbols, fontSize, bottom: rowEnds.length ? 19 + rowEnds.length * rowHeight : 0 };
+}
+
 interface SheetEngravedData {
+  harmony: ReturnType<typeof layoutSymbols>;
   boundaries: number[];
   measures: MeasureBoundary[];
   totalWidth: number;
@@ -351,6 +406,12 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
       [engraved.chords, winMinX, winMaxX],
     );
 
+    const { symbols, fontSize } = engraved.harmony;
+    const visibleSymbols = useMemo(
+      () => symbols.filter((s) => s.x + s.width / 2 >= winMinX && s.x - s.width / 2 <= winMaxX),
+      [symbols, winMinX, winMaxX],
+    );
+
     const finalBarX = LEFT_PAD + song.totalBeats * pxPerBeat;
     const showFinalBar = finalBarX >= winMinX - 20 && finalBarX <= winMaxX + 20;
 
@@ -378,6 +439,35 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
             </feMerge>
           </filter>
         </defs>
+
+        {visibleSymbols.map(({ anchorId, hand, symbol, x, y, width }) => (
+          <g
+            key={anchorId}
+            className="sheet-chord-symbol"
+            data-hand={hand}
+            transform={`translate(${x}, ${y})`}
+          >
+            <rect
+              x={-width / 2}
+              y={-(fontSize + 5) / 2}
+              width={width}
+              height={fontSize + 5}
+              rx="6"
+              fill="#ffedc4"
+              stroke="#d9a34a"
+            />
+            <text
+              y={fontSize * 0.35}
+              textAnchor="middle"
+              fontFamily="Arial, sans-serif"
+              fontSize={fontSize}
+              fontWeight="700"
+              fill="#844007"
+            >
+              {symbol}
+            </text>
+          </g>
+        ))}
 
         <g transform={`translate(0, ${engraved.topShift})`}>
           {/* Continuous Grand Staff Lines (window-clipped) */}
@@ -865,8 +955,6 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const snapshotLatestRef = useRef<PlaybackSnapshot>(snapshot);
   snapshotLatestRef.current = snapshot;
 
-  const pxPerBeat = song.timeSignature.denominator === 8 ? 116 : 78;
-
   const [viewportHeight, setViewportHeight] = useState<number>(280);
   const sheetScaleRef = useRef<number>(1);
 
@@ -893,7 +981,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
   const syncWindow = useCallback((vp: HTMLDivElement | null) => {
     if (!vp) return;
-    const scale = Math.max(0.28, sheetScaleRef.current);
+    const scale = sheetScaleRef.current;
     const bucket = Math.floor(Math.max(0, vp.scrollLeft / scale) / WINDOW_BUCKET_PX);
     const widthBucket = Math.max(
       2,
@@ -911,6 +999,15 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     return 98 + accCount * 12;
   }, [song.keySignature.sharps]);
 
+  const chordLookup = useMemo(() => buildChordSymbolLookup(song.notes, song.keySignature), [song]);
+  const showSymbols = settings.noteBadgeMode !== 'finger' && settings.noteBadgeMode !== 'none' &&
+    (chordLookup.byNoteId.size > 0 || chordLookup.combined.length > 0);
+  // More horizontal room on short screens keeps inversions legible after scaling.
+  const symbolFontSize = viewportHeight < 160 ? 32 : 19;
+  const pxPerBeat = Math.max(
+    song.timeSignature.denominator === 8 ? 116 : 78,
+    showSymbols ? symbolFontSize * 6 : 0,
+  );
   const engraved = useMemo(() => {
     const boundaries = buildMeasureBoundaries(song);
     const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
@@ -1232,8 +1329,10 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     const badgeLineGap = badgeMode === 'jianpu' ? 10.2 : 9.4;
 
     let maxBassClearY = BASS_BOTTOM_Y + 24;
-    let minTrebleClearY = 22;
-    const lastChordSymbolByMeasureHand = new Map<string, string>();
+    let minTrebleClearY = showSymbols ? TREBLE_TOP_Y - 10 : 22;
+    const harmony = showSymbols
+      ? layoutSymbols(song, chordLookup, settings.handMode, pxPerBeat, totalWidth, symbolFontSize)
+      : { symbols: [], bottom: 0, fontSize: symbolFontSize };
     const chordLayouts = new Map<
       string,
       {
@@ -1259,21 +1358,13 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           return joined ? [joined] : [];
         }
 
-        // In solfege / note / jianpu modes, collapse chords with >= 3 distinct pitch classes
-        // into a single chord symbol (deduplicating consecutive identical symbols per measure+hand)
-        // or the highest lead-note label instead of stacking 3-4 vertical rows.
-        const hmKey = `${chord.measureIndex}:${chord.hand}`;
-        const midis = chord.segments.map((s) => s.note.midi);
-        const uniquePcs = new Set(midis.map((m) => ((m % 12) + 12) % 12));
-
+        // Engraving still uses exact attacks for stems and ties. Suppress badges
+        // across the whole onset window, even when it spans several stem groups.
+        if (chord.segments.some((s) => !s.isContinuation && chordLookup.byNoteId.has(s.note.id))) {
+          return [];
+        }
+        const uniquePcs = new Set(chord.segments.map((s) => s.note.midi % 12));
         if (uniquePcs.size >= 3) {
-          const symbol = detectChordSymbol(midis, song.keySignature);
-          if (symbol) {
-            const prevSymbol = lastChordSymbolByMeasureHand.get(hmKey);
-            lastChordSymbolByMeasureHand.set(hmKey, symbol);
-            return prevSymbol === symbol ? [] : [symbol];
-          }
-          lastChordSymbolByMeasureHand.delete(hmKey);
           const highestSeg = chord.segments.reduce((best, cur) =>
             cur.note.midi > best.note.midi ? cur : best,
           );
@@ -1287,20 +1378,17 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           return topLabel ? [topLabel] : [];
         }
 
-        lastChordSymbolByMeasureHand.delete(hmKey);
-        // Stack highest note first for readable single notes / two-note intervals
-        const labels = [...chord.segments]
-          .reverse()
-          .map((s) =>
-            formatNoteBadgeText(
-              s.note.midi,
-              s.note.finger,
-              badgeMode,
-              song.keySignature,
-              solfegeSystem,
-            ),
-          )
-          .filter((v, idx, arr) => v !== '' && arr.indexOf(v) === idx);
+        // Preserve both notes of an interval. With extra octave doublings,
+        // keep the highest representative of each pitch class.
+        const labels: string[] = [];
+        for (let i = chord.segments.length - 1; i >= 0; i--) {
+          const { note } = chord.segments[i];
+          if (chord.segments.length > 2 && !uniquePcs.delete(note.midi % 12)) continue;
+          const label = formatNoteBadgeText(
+            note.midi, note.finger, badgeMode, song.keySignature, solfegeSystem,
+          );
+          if (label && !labels.includes(label)) labels.push(label);
+        }
         return labels;
       })();
 
@@ -1360,7 +1448,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
     }
 
-    const topShift = minTrebleClearY < 24 ? 24 - minTrebleClearY : 0;
+    const topShift = Math.max(0, Math.max(24, harmony.bottom + 4) - minTrebleClearY);
     const pedalY = Math.max(BASS_BOTTOM_Y + 34, maxBassClearY + 14);
     const svgHeight = Math.max(256, pedalY + 20) + topShift;
 
@@ -1375,26 +1463,56 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       crossovers,
       beatTicks,
       chordLayouts,
+      harmony,
       badgeFontSize,
       badgeLineGap,
       topShift,
       pedalY,
       svgHeight,
     };
-  }, [song, pxPerBeat, settings.noteBadgeMode, settings.solfegeSystem]);
+  }, [
+    song, chordLookup, showSymbols, symbolFontSize, pxPerBeat,
+    settings.handMode, settings.noteBadgeMode, settings.solfegeSystem,
+  ]);
 
   const sheetScale = Math.min(
     1,
-    Math.max(0.28, (viewportHeight - 10) / Math.max(1, engraved.svgHeight)),
+    Math.max(showSymbols ? 0.1 : 0.28, (viewportHeight - 10) / engraved.svgHeight),
   );
   sheetScaleRef.current = sheetScale;
   const scaledHeaderWidth = Math.round(headerWidth * sheetScale);
   const scaledTotalWidth = Math.round(engraved.totalWidth * sheetScale);
   const scaledSvgHeight = Math.round(engraved.svgHeight * sheetScale);
 
+  // Changing badge modes can change both the beat spacing and the fit scale.
+  // Re-anchor immediately instead of leaving a paused cursor behind the clefs.
+  useLayoutEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const beat = (snapshotRef?.current ?? snapshotLatestRef.current).currentBeat;
+    const visibleWidth = Math.max(120, vp.clientWidth - scaledHeaderWidth);
+    vp.scrollLeft = (LEFT_PAD + beat * pxPerBeat) * sheetScale - visibleWidth * 0.28;
+    syncWindow(vp);
+  }, [pxPerBeat, scaledHeaderWidth, sheetScale, snapshotRef, syncWindow]);
+
+  // A slash chord must enter the viewport as a unit, never as a lone bass or
+  // root peeking out from under the sticky clefs. Only observe the virtual window.
   useEffect(() => {
-    syncWindow(viewportRef.current);
-  }, [sheetScale, syncWindow]);
+    const vp = viewportRef.current;
+    if (!vp || !engraved.harmony.bottom || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        (entry.target as SVGGElement).style.visibility =
+          entry.intersectionRatio >= 0.999 ? 'visible' : 'hidden';
+      }
+    }, {
+      root: vp,
+      rootMargin: `0px -1px 0px -${scaledHeaderWidth + 1}px`,
+      threshold: 0.999,
+    });
+    vp.querySelectorAll('.sheet-chord-symbol').forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [engraved.harmony, windowState, scaledHeaderWidth]);
 
   const activeNoteIdsKey = useMemo(() => {
     if (snapshot.activeNotes.length === 0) return '';
@@ -1424,7 +1542,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const snap = snapshotRef?.current ?? snapshotLatestRef.current;
       const playheadEl = playheadRef.current;
       const vp = viewportRef.current;
-      const scale = Math.max(0.28, sheetScaleRef.current);
+      const scale = sheetScaleRef.current;
       const px =
         LEFT_PAD + Math.max(0, Math.min(song.totalBeats, snap.currentBeat)) * pxPerBeat;
       const scaledPx = px * scale;
@@ -1478,7 +1596,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
   const handleSvgClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = (e.clientX - rect.left) / Math.max(0.28, sheetScaleRef.current);
+    const clickX = (e.clientX - rect.left) / sheetScaleRef.current;
     const beat = (clickX - LEFT_PAD) / pxPerBeat;
     const clamped = Math.max(0, Math.min(song.totalBeats, beat));
     onSeekBeat(clamped);
@@ -1659,7 +1777,10 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           <div
             ref={playheadRef}
             className="sheet-playhead"
-            style={{ transform: `translate3d(${initialPlayheadX}px, 0, 0)` }}
+            style={{
+              transform: `translate3d(${initialPlayheadX}px, 0, 0)`,
+              top: engraved.harmony.bottom ? engraved.harmony.bottom * sheetScale + 3 : undefined,
+            }}
             aria-hidden="true"
           />
 

@@ -10,11 +10,13 @@ import type {
 } from '../types/piano';
 import {
   formatNoteBadgeText,
+  getSongMidiBounds,
   BLACK_KEY_HEIGHT,
   KEY_FRONT_Z,
   WHITE_KEY_PITCH,
   WHITE_KEY_TOP_Y,
 } from '../utils/musicTheory';
+import { detectChordSymbol } from '../utils/chordSymbol';
 import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
 import {
   COLOR_LH,
@@ -184,6 +186,8 @@ interface HandRig {
   badges: THREE.Sprite[];
   badgeMats: THREE.SpriteMaterial[];
   badgeHoldTimers: number[];
+  chordBadge: BadgeTextureEntry | null;
+  chordCenterX: number;
   /** Overlay & dirty-state caches */
   overlaysCleared: boolean;
   lastBadgeMidi: number[];
@@ -411,7 +415,7 @@ export class TranslucentHands3D {
       ctx.font = font;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, w / 2, h / 2 + 2);
+      ctx.fillText(label, w / 2, h / 2 + 2, w - 60);
     }
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -585,6 +589,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       badges,
       badgeMats,
       badgeHoldTimers: [0, 0, 0, 0, 0],
+      chordBadge: null,
+      chordCenterX: 0,
       overlaysCleared: true,
       lastBadgeMidi: [-1, -1, -1, -1, -1],
       lastBadgeFinger: [-1, -1, -1, -1, -1],
@@ -1262,6 +1268,22 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     keySignature: KeySignature | undefined,
     keySigStr: string,
   ): boolean {
+    // Reuse a single sprite in all three paths (mesh, loading, badges only).
+    // Never carry the previous chord into a new fingering through the fade timer.
+    if (rig.chordBadge) {
+      rig.badgeHoldTimers[idx] = 0;
+      badge.visible = idx === 0;
+      if (idx === 0) {
+        const entry = rig.chordBadge;
+        badgeMat.map = entry.tex;
+        badgeMat.opacity = 0.98;
+        const height = 0.4;
+        badge.scale.set(height * entry.aspect, height, 1);
+        badge.position.set(rig.chordCenterX, WHITE_KEY_TOP_Y + 0.62, KEY_FRONT_Z - 0.55);
+        rig.overlaysCleared = false;
+      }
+      return false;
+    }
     const holdDuration = isPlaying ? 0.16 : 0;
     if (!isPlaying) {
       rig.badgeHoldTimers[idx] = 0;
@@ -1437,6 +1459,19 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       rig.lastBadgeKeySig !== keySigStr;
 
     rig.inputsChanged = inputsChanged;
+
+    // Use the pitches actually held after reach resolution, including sustained keys.
+    if (rig.lastActiveSig !== activeSig || rig.lastBadgeMode !== badgeMode ||
+        rig.lastBadgeKeySig !== keySigStr || rig.lastMuted !== isMutedByPractice) {
+      rig.chordBadge = null;
+      if (badgeMode !== 'finger' && badgeMode !== 'none' && activeNotes.length >= 3) {
+        const symbol = detectChordSymbol(activeNotes.map((n) => n.midi), keySignature);
+        if (symbol) {
+          rig.chordBadge = this.getOrCreateBadgeTexture(rig.hand, symbol);
+          rig.chordCenterX = getSongMidiBounds(activeNotes).centerX;
+        }
+      }
+    }
 
     // Badge-only fast path when hand meshes are toggled off
     if (!settings.showHands) {

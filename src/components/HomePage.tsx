@@ -52,8 +52,8 @@ import {
   formatKeySignatureBilingual,
   formatTempoMarkingBilingual,
   formatTime,
-  getBeatsPerMeasure,
 } from '../utils/musicTheory';
+import { SongCoverPreview } from './SongCoverPreview';
 
 export type CategoryFilter = 'all' | SongCategory;
 export type GroupByMode = 'category' | 'difficulty' | 'key' | 'artist';
@@ -307,124 +307,6 @@ const GitHubOctocatIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
 
 const titleCollator = new Intl.Collator('zh-CN');
 
-const PianoRollPreview: React.FC<{ entry: SongCatalogEntry }> = React.memo(({ entry }) => {
-  const { rects, measureLines, minMidi, maxMidi } = useMemo(() => {
-    const viewW = 320;
-    const viewH = 88;
-    const padX = 6;
-    const padY = 18;
-    const usableW = viewW - padX * 2;
-    const usableH = viewH - padY - 8;
-
-    let minM = 84;
-    let maxM = 48;
-    for (const n of entry.previewNotes) {
-      if (n.m < minM) minM = n.m;
-      if (n.m > maxM) maxM = n.m;
-    }
-    const low = minM - 2;
-    const high = maxM + 2;
-    const span = Math.max(12, high - low);
-
-    const previewRects = entry.previewNotes.map((n, idx) => {
-      const x = padX + Math.max(0, Math.min(1, n.s)) * usableW;
-      const w = Math.max(2.6, Math.min(usableW - (x - padX), Math.max(0.01, n.d) * usableW));
-      const normY = (n.m - low) / span;
-      const y = padY + (1 - normY) * usableH;
-      return {
-        key: idx,
-        x,
-        y,
-        w,
-        hand: n.h,
-      };
-    });
-
-    const total = Math.max(1, entry.totalBeats);
-    const beatsPerMeasure = getBeatsPerMeasure(entry.timeSignature);
-    const measureCount = Math.floor(total / Math.max(1, beatsPerMeasure));
-    const tickStride = Math.max(1, Math.ceil(measureCount / 16));
-    const lines: number[] = [];
-    const pickup = entry.pickupBeats ?? 0;
-    let barIdx = 0;
-    for (let b = pickup; b < total; b += beatsPerMeasure) {
-      if (barIdx % tickStride === 0) {
-        lines.push(padX + (b / total) * usableW);
-      }
-      barIdx++;
-    }
-
-    return { rects: previewRects, measureLines: lines, minMidi: minM, maxMidi: maxM };
-  }, [entry]);
-
-  return (
-    <svg
-      className="song-preview-svg"
-      viewBox="0 0 320 88"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      data-range={`${minMidi}-${maxMidi}`}
-    >
-      <defs>
-        <linearGradient id={`rh-${entry.id}`} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0%" stopColor="#f59e0b" />
-          <stop offset="100%" stopColor="#fcd34d" />
-        </linearGradient>
-        <linearGradient id={`lh-${entry.id}`} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0%" stopColor="#0284c7" />
-          <stop offset="100%" stopColor="#7dd3fc" />
-        </linearGradient>
-        <radialGradient id={`glow-${entry.id}`} cx="50%" cy="55%" r="55%">
-          <stop offset="0%" stopColor={entry.accentColor} stopOpacity="0.16" />
-          <stop offset="100%" stopColor={entry.accentColor} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      <rect x="0" y="0" width="320" height="88" fill={`url(#glow-${entry.id})`} />
-
-      {[28, 44, 60, 74].map((gy) => (
-        <line
-          key={gy}
-          x1="0"
-          x2="320"
-          y1={gy}
-          y2={gy}
-          stroke="rgba(255,255,255,0.045)"
-          strokeWidth="0.7"
-        />
-      ))}
-
-      {measureLines.map((lx, idx) => (
-        <line
-          key={idx}
-          x1={lx}
-          x2={lx}
-          y1="14"
-          y2="86"
-          stroke="rgba(255,255,255,0.065)"
-          strokeWidth="0.7"
-          strokeDasharray="2 3"
-        />
-      ))}
-
-      {rects.map((r) => (
-        <rect
-          key={r.key}
-          x={r.x}
-          y={r.y}
-          width={r.w}
-          height={3.6}
-          rx={1.8}
-          fill={r.hand === 1 ? `url(#rh-${entry.id})` : `url(#lh-${entry.id})`}
-          opacity={r.hand === 1 ? 0.92 : 0.78}
-        />
-      ))}
-    </svg>
-  );
-});
-
-PianoRollPreview.displayName = 'PianoRollPreview';
-
 interface SongCardProps {
   entry: SongCatalogEntry;
   estSeconds: number;
@@ -474,7 +356,7 @@ const SongCard: React.FC<SongCardProps> = React.memo(
         onClick={() => onSelectSong(entry)}
       >
         <div className="song-preview-wrap">
-          <PianoRollPreview entry={entry} />
+          <SongCoverPreview entry={entry} lang={lang} />
           <div className="song-card-top">
             <span className={`difficulty-badge tier-${tierColor}`}>
               <span className="tier-dot" aria-hidden="true" />

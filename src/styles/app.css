@@ -1020,15 +1020,15 @@ input:focus-visible {
   content-visibility: auto;
   position: relative;
   width: 100%;
-  height: 92px;
+  height: 104px;
   border-radius: var(--radius-md);
-  background: linear-gradient(180deg, rgba(7, 9, 14, 0.92), rgba(13, 17, 26, 0.92));
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, #080e20, #101c31);
+  border: 1px solid rgba(164, 193, 232, 0.16);
   overflow: hidden;
   margin-bottom: 15px;
 }
 
-.song-preview-svg {
+.song-preview-wrap canvas {
   width: 100%;
   height: 100%;
   display: block;
@@ -4398,8 +4398,8 @@ input:focus-visible {
   }
 }
 [data-theme="light"] .song-preview-wrap {
-  background: linear-gradient(180deg, #161d2b, #0f1521);
-  border-color: rgba(15, 23, 42, 0.14);
+  background: linear-gradient(180deg, #101a2f, #0b1222);
+  border-color: rgba(15, 23, 42, 0.24);
 }
 [data-theme="light"] .difficulty-badge,
 [data-theme="light"] .duration-badge {

@@ -10,3 +10,5 @@ export interface SongEnglishMeta {
 }
 
 export type SongEnglishMetaMap = Record<string, SongEnglishMeta>;
+
+export type SongEnglishSourceMap = Record<string, Omit<SongEnglishMeta, 'description'>>;

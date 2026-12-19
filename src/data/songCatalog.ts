@@ -116,6 +116,28 @@ function toBuiltinCatalogEntry(
   };
 }
 
+/** Preserve paragraph boundaries for the drawer and remove editorial markup. */
+export function plainSongIntro(value: string): string {
+  return value
+    .replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/<[^>\n]+>/g, '')
+    .replace(/^[ \t]*(?:[>#*+-]+\s*|\d+\.\s+)+/gm, '')
+    .replace(/([A-G])#(?=\d|\b)/g, '$1♯')
+    .replace(/[*_~`#>\[\]]/g, '')
+    .trim();
+}
+
+export function extractCardSummary(detailedIntro: string, fallback: string): string {
+  const source = plainSongIntro(detailedIntro) || plainSongIntro(fallback) || '暂无简介。';
+  const first = source.split(/[\r\n]/, 1)[0].trim();
+  // Skip punctuation inside titles, opus numbers, initials and decimal numbers.
+  const boundary = /《[^》]*》|[。！？]+[”’」』]*|[!?]+(?=["’”]?(?:\s|$))["’”]?|(?<!\b(?:Op|No|Anh|Vol|Dr|Mr|Mrs|St|ca|ed|vs|[A-Z]))\.(?=["’”]?(?:\s|$))["’”]?/gi;
+  for (const match of first.matchAll(boundary)) {
+    if (!match[0].startsWith('《')) return first.slice(0, match.index! + match[0].length);
+  }
+  return first;
+}
+
 function buildCatalog(): SongCatalogEntry[] {
   const seen = new Set<string>();
   const seenSlugs = new Set<string>();
@@ -132,7 +154,15 @@ function buildCatalog(): SongCatalogEntry[] {
     }
     seen.add(entry.id);
     seenSlugs.add(slug);
-    result.push({ ...entry, slug });
+    const resolvedDetails = resolveSongDetails(entry);
+    const detailedIntro = plainSongIntro(resolvedDetails.detailedIntro) || plainSongIntro(entry.description) || entry.titleZh;
+    result.push({
+      ...entry,
+      ...resolvedDetails,
+      slug,
+      detailedIntro,
+      description: extractCardSummary(detailedIntro, entry.description),
+    });
   };
 
   for (const song of BUILTIN_BEGINNER_SONGS) {
@@ -276,7 +306,7 @@ export async function loadSongBySlug(
 
   const builtin = BUILTIN_MAP.get(entry.id);
   if (builtin) {
-    const songWithSlug: SongDefinition = { ...builtin, slug: entry.slug };
+    const songWithSlug: SongDefinition = { ...builtin, slug: entry.slug, description: entry.description };
     LOADED_SONG_CACHE.set(entry.id, songWithSlug);
     return songWithSlug;
   }

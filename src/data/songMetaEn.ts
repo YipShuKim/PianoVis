@@ -1,3 +1,4 @@
+import { extractCardSummary, plainSongIntro } from './songCatalog';
 import type { SongEnglishMetaMap } from './songMetaEnTypes';
 import { SONG_META_EN_CORE } from './songMetaEnCore';
 import { SONG_META_EN_CLASSICAL } from './songMetaEnClassical';
@@ -8,9 +9,16 @@ import { SONG_META_EN_POP_EXTRA } from './songMetaEnPopExtra';
  * Consolidated pure-English metadata map covering every song in the catalog.
  * Loaded lazily via `loadEnglishSongMeta()` / `useEnglishSongMeta(lang)`.
  */
-export const SONG_META_EN: SongEnglishMetaMap = {
+const sources = {
   ...SONG_META_EN_CORE,
   ...SONG_META_EN_CLASSICAL,
   ...SONG_META_EN_OST,
   ...SONG_META_EN_POP_EXTRA,
 };
+
+export const SONG_META_EN: SongEnglishMetaMap = Object.fromEntries(
+  Object.entries(sources).map(([id, source]) => {
+    const detailedIntro = plainSongIntro(source.detailedIntro);
+    return [id, { ...source, detailedIntro, description: extractCardSummary(detailedIntro, id) }];
+  }),
+);

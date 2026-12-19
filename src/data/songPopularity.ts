@@ -569,7 +569,7 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'cls-schuim-4': 88, // 即兴曲 Op.90 No.4
   'cls-debussy-cc-1': 87, // 梯度博士练习曲
   'cls-rav-ondi': 89, // 水妖
-  'cls-br-rhap': 86, // g 小调狂想曲 Op.79 No.2
+  'cls-br-rhap': 86, // 降 E 大调狂想曲 Op.119 No.4
 
   // Wave 8 Classical expansion (+34)
   'cls-strauss-blue-danube': 97, // 蓝色多瑙河

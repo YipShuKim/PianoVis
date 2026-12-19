@@ -244,7 +244,7 @@ PianoVis 通过 `src/utils/chordSymbol.ts` 统一执行和弦名称识别，并�
 
 ### 3. 预览缩略条一致性校验
 
-- 曲目目录条目中的 `previewNotes: PreviewNote[]`（每项为 `{ s, d, m, h }`，分别表示归一化起点 `0..1`、归一化时长 `0..1`、MIDI 音高、`h: 1` 代表右手、`h: 0` 代表左手）用于首页卡片渲染微缩乐谱条（`src/components/HomePage.tsx`）。
+- 曲目目录中的 `previewNotes: PreviewNote[]`（每项为 `{ s, d, m, h }`，分别表示归一化起点 `0..1`、归一化时长 `0..1`、MIDI 音高、`h: 1` 代表右手、`h: 0` 代表左手）用于首页卡片渲染微缩乐谱条（`src/components/HomePage.tsx`）。
 - 每次对 `public/scores/<song-id>.json` 执行前导或尾部裁切、左右手重新分轨或音区修正后，都必须重新按清洗后的音符采样生成 `previewNotes`，确保预览缩略条的左右手配色比例、音高走势与进入演奏页后的正式谱面完全一致。
 
 ---
@@ -258,11 +258,19 @@ PianoVis 通过 `src/utils/chordSymbol.ts` 统一执行和弦名称识别，并�
 | 序号 | 文件路径 | 职责与核心字段 |
 | :---: | --- | --- |
 | 1 | `public/scores/<song-id>.json` | 外置乐谱主体（`totalBeats`、`pickupBeats`、`notes`、`pedalEvents`、`dynamics`） |
-| 2 | `src/data/catalog/<categoryCatalog>.ts` | 曲目目录条目（`id`、`titleZh`、`titleEn`、`composer`、`category`、`difficulty`、`difficultyLabel`、`bpm`、`tempoMarking`、`timeSignature`、`keySignature`、`totalBeats`、`noteCount`、`description`、`techniqueFocus`、`accentColor`、`scoreUrl`、`previewNotes`） |
+| 2 | `src/data/catalog/<categoryCatalog>.ts` | 曲目目录记录（`id`、`titleZh`、`titleEn`、`composer`、`category`、`difficulty`、`difficultyLabel`、`bpm`、`tempoMarking`、`timeSignature`、`keySignature`、`totalBeats`、`noteCount`、`description`（缺少详情时备用）、`techniqueFocus`、`accentColor`、`scoreUrl`、`previewNotes`） |
 | 3 | `src/data/songDetails*.ts` | 中文详细档案（`names` 多语言别名、`year`、`eraOrStyle`、`detailedIntro`、`practiceTips`） |
-| 4 | `src/data/songMetaEn*.ts` | 纯英文懒加载元数据（`description`、`techniqueFocus`、`eraOrStyle`、`year`、`originalLang`、`catalogOpus`、`detailedIntro`、`practiceTips`，须保证零中文字符 `CJK = 0`） |
+| 4 | `src/data/songMetaEn*.ts` | 纯英文懒加载元数据（`techniqueFocus`、`eraOrStyle`、`year`、`originalLang`、`catalogOpus`、`detailedIntro`、`practiceTips`，须保证零中文字符 `CJK = 0`） |
 | 5 | `src/data/songPopularity.ts` | 在 `POPULARITY_BY_ID` 中配置 `0..100` 热度分值，确保分区默认排序合理 |
 | 6 | `src/data/songSlugs.ts` | 在 `SONG_SLUGS` 中登记全局唯一的 URL 短路径标识 |
+
+#### 曲目文案只维护一份正文
+
+- 中文和英文各自以 `detailedIntro` 为唯一正文。首段第一句要能独立介绍作品，卡片由 `extractCardSummary` 提取整句，详情从同一句开始逐段展示。不要另写宣传语，也不要在正文前拼接卡片简介。
+- 中文目录保留 `description` 以兼容旧曲目，缺少详情时才使用。新曲可用曲名作为备用值。英文分片只写正文，加载时生成 `description`。
+- 优先写可核实的出处、作者、曲式或听得见的音乐特点。材料有限时一两句即可。避免空泛赞美、批量替换曲名的相同句式和重复罗列参数。练习建议写明要听什么、练哪一处。
+- 导入工具、文件格式、分轨、指法处理、校验记录和来源网址不写进简介、标签或练习建议。来源记录放在 `docs/SCORE_SOURCES.md`，按许可保留必要署名。
+- 发布前逐曲检查两种语言的卡片都是详情开头的完整句子，正文无格式标记。按句和子句统计高频重复内容，逐条复核。
 
 #### 各分区对应的目录、详情与英文元数据分片
 

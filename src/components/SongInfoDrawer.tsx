@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { BookOpen, Sparkles, X } from 'lucide-react';
 import { SongCategory, SongDefinition } from '../types/piano';
-import { resolveSongDetails } from '../data/songCatalog';
+import { plainSongIntro, resolveSongDetails } from '../data/songCatalog';
 import { CATEGORY_LABELS_BY_LANG, getUiText, useAppPreferences } from '../i18n';
 import {
   formatComposerForLang,
@@ -12,6 +12,8 @@ import {
   formatKeySignature,
   formatTempoMarking,
   formatTime,
+  getBeatsPerMeasure,
+  midiToNoteName,
 } from '../utils/musicTheory';
 
 const CJK_RE = /[\u4e00-\u9fff]/;
@@ -54,12 +56,26 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   }), [song]);
 
   const estSeconds = (song.totalBeats / Math.max(1, song.bpm)) * 60;
+  const pickup = song.pickupBeats ?? 0;
+  const measures = Math.ceil(Math.max(0, song.totalBeats - pickup) / getBeatsPerMeasure(song.timeSignature));
+  const range = useMemo(() => {
+    if (!song.notes.length) return null;
+    let low = Infinity;
+    let high = -Infinity;
+    for (const { midi } of song.notes) {
+      low = Math.min(low, midi);
+      high = Math.max(high, midi);
+    }
+    const flats = song.keySignature.sharps < 0;
+    return { low: midiToNoteName(low, flats), high: midiToNoteName(high, flats), span: high - low };
+  }, [song.notes, song.keySignature.sharps]);
+  const focus = isEn ? enMeta?.techniqueFocus ?? [] : song.techniqueFocus;
   const introSource = isEn
     ? enMeta?.detailedIntro ?? enMeta?.description ?? song.titleEn
-    : details.detailedIntro;
+    : details.detailedIntro || song.description;
   const paragraphs = useMemo(
     () =>
-      introSource
+      plainSongIntro(introSource)
         .split(/\n{2,}|\n/)
         .map((p) => p.trim())
         .filter(Boolean),
@@ -72,10 +88,11 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   const displayEra = isEn ? enMeta?.eraOrStyle : details.eraOrStyle;
   const displayYear = isEn ? enMeta?.year ?? (details.year && !CJK_RE.test(details.year) ? details.year : undefined) : details.year;
   const displayPopular = useMemo(() => {
-    const raw = names.popular ?? [];
+    const listed = new Set([song.titleZh, song.titleEn, names.officialZh, names.officialEn, names.original]);
+    const raw = [...new Set(names.popular)].filter((alias) => !listed.has(alias));
     if (!isEn) return raw;
     return raw.filter((alias) => !CJK_RE.test(alias));
-  }, [names.popular, isEn]);
+  }, [names, song.titleZh, song.titleEn, isEn]);
   const displayOriginalLang = isEn
     ? enMeta?.originalLang ?? translateOriginalLangToEn(names.originalLang)
     : names.originalLang;
@@ -83,7 +100,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
     ? enMeta?.catalogOpus ?? (names.catalogOpus && !CJK_RE.test(names.catalogOpus) ? names.catalogOpus : undefined)
     : names.catalogOpus;
   const displayTips = isEn ? (enMeta?.practiceTips ?? []) : details.practiceTips;
-  const showOriginalRow = names.original && (!isEn || !CJK_RE.test(names.original));
+  const englishTitles = [...new Set([song.titleEn, names.officialEn].filter(Boolean))];
 
   return (
     <>
@@ -113,7 +130,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
           </button>
         </div>
 
-        <div className="drawer-body">
+        <div className="drawer-body" style={{ overflowWrap: 'anywhere' }}>
           {/* Hero Summary */}
           <div className="info-hero">
             <div className="info-hero-badges">
@@ -133,6 +150,27 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
             <p className="info-song-composer">{displayComposer}</p>
           </div>
 
+          {/* Detailed Introduction */}
+          <section className="drawer-section">
+            <h3 className="drawer-section-title">{text.sectionIntro}</h3>
+            <div className="info-card info-prose">
+              {paragraphs.map((textLine, idx) => (
+                <p key={idx}>{textLine}</p>
+              ))}
+            </div>
+          </section>
+
+          {focus.length > 0 && (
+            <section className="drawer-section">
+              <h3 className="drawer-section-title">{isEn ? 'Technique focus' : '练习重点'}</h3>
+              <div className="info-alias-chips">
+                {[...new Set(focus)].map((tag) => (
+                  <span className="info-alias-chip" key={tag}>{tag}</span>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Multilingual Name Archive */}
           <section className="drawer-section">
             <h3 className="drawer-section-title">{text.sectionNames}</h3>
@@ -150,21 +188,21 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
                 </div>
               )}
 
-              {!isEn && names.officialZh && (
+              {(names.officialZh || song.titleZh) && (
                 <div className="info-name-row">
                   <span className="info-name-label">{text.officialZhLabel}</span>
-                  <span className="info-name-val">{names.officialZh}</span>
+                  <span className="info-name-val">{names.officialZh || song.titleZh}</span>
                 </div>
               )}
 
-              {names.officialEn && (
+              {englishTitles.length > 0 && (
                 <div className="info-name-row">
                   <span className="info-name-label">{text.officialEnLabel}</span>
-                  <span className="info-name-val">{names.officialEn}</span>
+                  <span className="info-name-val">{englishTitles.join(' · ')}</span>
                 </div>
               )}
 
-              {showOriginalRow && (
+              {names.original && (
                 <div className="info-name-row">
                   <span className="info-name-label">{text.originalLabel}</span>
                   <span className="info-name-val info-original-val">
@@ -229,6 +267,25 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
                 <span className="info-stat-label">{text.durationLabel}</span>
                 <span className="info-stat-value">{formatTime(estSeconds)}</span>
               </div>
+              <div className="info-stat-box">
+                <span className="info-stat-label">{isEn ? 'Measures' : '小节数'}</span>
+                <span className="info-stat-value">{measures}</span>
+                {pickup > 0 && (
+                  <span className="info-stat-label">{isEn ? '+ pickup' : '另有弱起'}</span>
+                )}
+              </div>
+              {range && (
+                <>
+                  <div className="info-stat-box">
+                    <span className="info-stat-label">{isEn ? 'Range' : '音域'}</span>
+                    <span className="info-stat-value">{range.low}–{range.high}</span>
+                  </div>
+                  <div className="info-stat-box">
+                    <span className="info-stat-label">{isEn ? 'Pitch span' : '音域跨度'}</span>
+                    <span className="info-stat-value">{range.span} {isEn ? 'semitones' : '半音'}</span>
+                  </div>
+                </>
+              )}
               {song.tempoMarking && (
                 <div className="info-stat-box" style={{ gridColumn: '1 / -1' }}>
                   <span className="info-stat-label">{text.tempoMarkingLabel}</span>
@@ -237,16 +294,6 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
                   </span>
                 </div>
               )}
-            </div>
-          </section>
-
-          {/* Detailed Introduction */}
-          <section className="drawer-section">
-            <h3 className="drawer-section-title">{text.sectionIntro}</h3>
-            <div className="info-card info-prose">
-              {paragraphs.map((textLine, idx) => (
-                <p key={idx}>{textLine}</p>
-              ))}
             </div>
           </section>
 

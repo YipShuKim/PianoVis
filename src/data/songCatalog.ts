@@ -9,6 +9,19 @@ import type {
   SongDetailedMeta,
 } from '../types/piano';
 import { SONGS } from './songs';
+import { MUSETRAINER_CATALOG } from './catalog/musetrainerCatalog';
+import { BEGINNER_EXTRA_CATALOG } from './catalog/beginnerExtraCatalog';
+import { ETUDE_CATALOG } from './catalog/etudeCatalog';
+import { POP_CATALOG } from './catalog/popCatalog';
+import { POP_EXTRA_CATALOG } from './catalog/popExtraCatalog';
+import { CLASSICAL_EXTRA_CATALOG } from './catalog/classicalExtraCatalog';
+import { CLASSICAL_MORE_CATALOG } from './catalog/classicalMoreCatalog';
+import { getSongDetails } from './songDetails';
+import { BEGINNER_EXTRA_SONG_DETAILS } from './songDetailsBeginnerExtra';
+import { ETUDE_SONG_DETAILS } from './songDetailsEtude';
+import { POP_EXTRA_SONG_DETAILS } from './songDetailsPopExtra';
+import { CLASSICAL_EXTRA_SONG_DETAILS } from './songDetailsClassicalExtra';
+import { CLASSICAL_MORE_SONG_DETAILS } from './songDetailsClassicalMore';
 
 interface LazyScorePayload {
   notes: NoteEvent[];
@@ -17,29 +30,6 @@ interface LazyScorePayload {
   totalBeats: number;
   pickupBeats?: number;
 }
-
-type CatalogModule = {
-  MUSETRAINER_CATALOG?: SongCatalogEntry[];
-  POP_CATALOG?: SongCatalogEntry[];
-};
-
-type SongDetailsGetter = (
-  song: Pick<
-    SongCatalogEntry,
-    | 'id'
-    | 'titleZh'
-    | 'titleEn'
-    | 'composer'
-    | 'category'
-    | 'difficultyLabel'
-    | 'description'
-    | 'techniqueFocus'
-  >,
-) => SongDetailedMeta;
-
-type SongDetailsModule = {
-  getSongDetails?: SongDetailsGetter;
-};
 
 const BEGINNER_IDS = new Set([
   'jingle-bells',
@@ -64,13 +54,13 @@ const BUILTIN_MAP = new Map<string, SongDefinition>(
   ]),
 );
 
-const catalogModules = import.meta.glob<CatalogModule>('./catalog/*.ts', {
-  eager: true,
-});
-
-const detailsModules = import.meta.glob<SongDetailsModule>('./songDetails.ts', {
-  eager: true,
-});
+const EXTRA_DETAILS_MAP: Record<string, SongDetailedMeta> = {
+  ...BEGINNER_EXTRA_SONG_DETAILS,
+  ...ETUDE_SONG_DETAILS,
+  ...CLASSICAL_EXTRA_SONG_DETAILS,
+  ...CLASSICAL_MORE_SONG_DETAILS,
+  ...POP_EXTRA_SONG_DETAILS,
+};
 
 const MAX_PREVIEW_NOTES = 72;
 
@@ -136,23 +126,35 @@ function buildCatalog(): SongCatalogEntry[] {
     pushUnique(toBuiltinCatalogEntry(song, 'beginner'));
   }
 
-  for (const mod of Object.values(catalogModules)) {
-    if (Array.isArray(mod?.MUSETRAINER_CATALOG)) {
-      for (const entry of mod.MUSETRAINER_CATALOG) {
-        pushUnique(entry);
-      }
-    }
+  for (const entry of BEGINNER_EXTRA_CATALOG) {
+    pushUnique(entry);
   }
 
-  for (const mod of Object.values(catalogModules)) {
-    if (Array.isArray(mod?.POP_CATALOG)) {
-      for (const entry of mod.POP_CATALOG) {
-        pushUnique(entry);
-      }
-    }
+  for (const entry of ETUDE_CATALOG) {
+    pushUnique(entry);
   }
 
-  // Keep built-in classical scores visible until musetrainerCatalog.ts lands
+  for (const entry of MUSETRAINER_CATALOG) {
+    pushUnique(entry);
+  }
+
+  for (const entry of CLASSICAL_EXTRA_CATALOG) {
+    pushUnique(entry);
+  }
+
+  for (const entry of CLASSICAL_MORE_CATALOG) {
+    pushUnique(entry);
+  }
+
+  for (const entry of POP_CATALOG) {
+    pushUnique(entry);
+  }
+
+  for (const entry of POP_EXTRA_CATALOG) {
+    pushUnique(entry);
+  }
+
+  // Keep built-in classical scores visible as fallbacks if missing from external catalogs
   for (const song of BUILTIN_CLASSICAL_FALLBACKS) {
     pushUnique(toBuiltinCatalogEntry(song, 'classical'));
   }
@@ -170,7 +172,7 @@ const LOADED_SONG_CACHE = new Map<string, SongDefinition>();
 
 /**
  * Safely resolves rich multilingual metadata & practice tips for any song.
- * Uses `src/data/songDetails.ts` when present and falls back cleanly otherwise.
+ * Checks expanded pop/classical detail tables first, then `songDetails.ts`.
  */
 export function resolveSongDetails(
   song: Pick<
@@ -185,21 +187,11 @@ export function resolveSongDetails(
     | 'techniqueFocus'
   >,
 ): SongDetailedMeta {
-  const mod = Object.values(detailsModules)[0];
-  if (mod && typeof mod.getSongDetails === 'function') {
-    return mod.getSongDetails(song);
+  const extra = EXTRA_DETAILS_MAP[song.id];
+  if (extra) {
+    return extra;
   }
-  return {
-    names: {
-      officialZh: song.titleZh,
-      officialEn: song.titleEn,
-    },
-    detailedIntro: song.description,
-    practiceTips:
-      song.techniqueFocus.length > 0
-        ? song.techniqueFocus.map((tag) => `重点关注：${tag}`)
-        : ['先放慢速度分手练习熟悉指法，再合手逐步回到原速。'],
-  };
+  return getSongDetails(song);
 }
 
 /**

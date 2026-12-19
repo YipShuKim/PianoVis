@@ -12,6 +12,8 @@ export interface PianoStage3DProps {
   song: SongDefinition;
   settings: VisualizerSettings;
   manualActiveNotes: number[];
+  cameraResetNonce?: number;
+  onCameraAdjusted?: (adjusted: boolean) => void;
   onUserNoteOn?: (midi: number, velocity: number) => void;
   onUserNoteOff?: (midi: number) => void;
 }
@@ -22,6 +24,8 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
   song,
   settings,
   manualActiveNotes,
+  cameraResetNonce = 0,
+  onCameraAdjusted,
   onUserNoteOn,
   onUserNoteOff,
 }) => {
@@ -29,12 +33,14 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
   const managerRef = useRef<PianoSceneManager | null>(null);
   const noteOnRef = useRef(onUserNoteOn);
   const noteOffRef = useRef(onUserNoteOff);
+  const cameraAdjustedRef = useRef(onCameraAdjusted);
 
   const [webglError, setWebglError] = useState<string | null>(null);
   const [contextLost, setContextLost] = useState(false);
 
   noteOnRef.current = onUserNoteOn;
   noteOffRef.current = onUserNoteOff;
+  cameraAdjustedRef.current = onCameraAdjusted;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -45,6 +51,7 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
       manager = new PianoSceneManager(container, {
         onUserNoteOn: (midi, velocity) => noteOnRef.current?.(midi, velocity),
         onUserNoteOff: (midi) => noteOffRef.current?.(midi),
+        onCameraAdjusted: (adjusted) => cameraAdjustedRef.current?.(adjusted),
         onContextLost: () => setContextLost(true),
         onContextRestored: () => setContextLost(false),
       });
@@ -75,6 +82,12 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
       snapshotRef,
     );
   }, [snapshot, snapshotRef, song, settings, manualActiveNotes]);
+
+  useEffect(() => {
+    if (cameraResetNonce > 0) {
+      managerRef.current?.resetUserCamera();
+    }
+  }, [cameraResetNonce]);
 
   return (
     <div

@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
   Footprints,
   Layers,
   Music,
+  RotateCcw,
   Settings,
 } from 'lucide-react';
 import {
@@ -35,6 +36,20 @@ import {
   MUSIC_TERM_LABELS,
   PEDAL_LABELS,
 } from '../utils/musicTheory';
+
+const GITHUB_REPO_URL = 'https://github.com/ypwhs/PianoVis';
+
+const GitHubOctocatIcon: React.FC<{ size?: number }> = ({ size = 17 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <path d="M12 0.297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385 0.6 0.113 0.82-0.258 0.82-0.577 0-0.285-0.01-1.04-0.015-2.04-3.338 0.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-0.744 0.084-0.729 0.084-0.729 1.205 0.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495 0.998 0.108-0.776 0.417-1.305 0.76-1.605-2.665-0.3-5.466-1.332-5.466-5.93 0-1.31 0.465-2.38 1.235-3.22-0.135-0.303-0.54-1.523 0.105-3.176 0 0 1.005-0.322 3.3 1.23 0.96-0.267 1.98-0.399 3-0.405 1.02 0.006 2.04 0.138 3 0.405 2.28-1.552 3.285-1.23 3.285-1.23 0.645 1.653 0.24 2.873 0.12 3.176 0.765 0.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92 0.42 0.36 0.81 1.096 0.81 2.22 0 1.606-0.015 2.896-0.015 3.286 0 0.315 0.21 0.69 0.825 0.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+  </svg>
+);
 
 export interface VisualizerPageProps {
   song: SongDefinition;
@@ -375,6 +390,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [cameraResetNonce, setCameraResetNonce] = useState(0);
+  const [cameraAdjusted, setCameraAdjusted] = useState(false);
+
+  const handleResetCamera = useCallback(() => {
+    setCameraResetNonce((n) => n + 1);
+  }, []);
 
   const initialSnapshot = useMemo(
     () => createInitialSnapshot(song, settings),
@@ -475,6 +496,11 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     engineRef.current = engine;
 
     pianoAudio.setVolume(settingsRef.current.volume);
+    engine.setClockSource({
+      getCurrentTime: () => pianoAudio.getClockTime(),
+      getOutputLatencySec: () => pianoAudio.getOutputLatencySec(),
+      isRunning: () => pianoAudio.getAudioContext()?.state === 'running',
+    });
     engine.loadSong(song);
     engine.setSettings(settingsRef.current);
 
@@ -536,23 +562,29 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         ) {
           lastSheetActiveKeyRef.current = activeKey;
           lastSheetEmitTsRef.current = now;
-          setSheetSnapshot(next);
+          startTransition(() => {
+            setSheetSnapshot(next);
+          });
         }
       }
     };
 
     const unsubSnapshot = engine.subscribe(handleSnapshot);
-    const unsubNoteOn = engine.onNoteOn((note) => {
-      pianoAudio.noteOn(note.midi, note.velocity, note.id);
+    const unsubNoteOn = engine.onNoteOn((note, when) => {
+      pianoAudio.noteOn(note.midi, note.velocity, note.id, when);
     });
-    const unsubNoteOff = engine.onNoteOff((note) => {
-      pianoAudio.noteOff(note.midi, note.id);
+    const unsubNoteOff = engine.onNoteOff((note, when) => {
+      pianoAudio.noteOff(note.midi, note.id, when);
     });
-    const unsubPedal = engine.onPedalChange((active) => {
-      pianoAudio.setPedal(active || manualPedalRef.current);
+    const unsubPedal = engine.onPedalChange((active, when) => {
+      pianoAudio.setPedal(active || manualPedalRef.current, when);
     });
-    const unsubMetro = engine.onMetronomeBeat((isAccent) => {
-      metronomeAudio.playBeat(isAccent, Math.min(1, settingsRef.current.volume * 0.72));
+    const unsubMetro = engine.onMetronomeBeat((isAccent, _beatNumber, when) => {
+      metronomeAudio.playBeat(isAccent, Math.min(1, settingsRef.current.volume * 0.72), when);
+    });
+    const unsubCancel = engine.onCancelScheduled(() => {
+      pianoAudio.stopAll();
+      metronomeAudio.stopAll();
     });
 
     const initialSnap = engine.getSnapshot();
@@ -577,9 +609,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       unsubNoteOff();
       unsubPedal();
       unsubMetro();
+      unsubCancel();
+      engine.setClockSource(null);
       engine.dispose();
       engineRef.current = null;
       pianoAudio.stopAll();
+      metronomeAudio.stopAll();
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
     };
@@ -597,17 +632,21 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     }
   }, [settings, syncDomFromSnapshot]);
 
-  // Forward combined score + manual sustain pedal to audio engine
+  // Forward manual sustain pedal changes immediately without clobbering
+  // lookahead score pedal transitions scheduled by PlaybackEngine.
+  const prevManualPedalRef = useRef<boolean>(manualPedal);
   useEffect(() => {
-    pianoAudio.setPedal(effectivePedalActive);
-  }, [effectivePedalActive]);
+    if (prevManualPedalRef.current === manualPedal) return;
+    prevManualPedalRef.current = manualPedal;
+    pianoAudio.setPedal(manualPedal || snapshotRef.current.pedalActive);
+  }, [manualPedal]);
 
   const handleTogglePlay = useCallback(() => {
     clearAutoPlayTimer();
     const engine = engineRef.current;
     if (!engine) return;
     void pianoAudio.ensureStarted();
-    metronomeAudio.ensureStarted();
+    metronomeAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
     const snap = engine.getSnapshot();
     if (snap.isPlaying) {
       engine.pause();
@@ -624,7 +663,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const engine = engineRef.current;
     if (!engine) return;
     void pianoAudio.ensureStarted();
+    metronomeAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
     pianoAudio.stopAll();
+    metronomeAudio.stopAll();
     engine.seekBeat(0);
     engine.play();
   }, [clearAutoPlayTimer]);
@@ -673,8 +714,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (e.key === 'Escape' && (drawerOpen || infoOpen)) {
-        setDrawerOpen(false);
-        setInfoOpen(false);
+        startTransition(() => {
+          setDrawerOpen(false);
+          setInfoOpen(false);
+        });
         return;
       }
 
@@ -777,8 +820,51 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     [song.keySignature],
   );
 
-  const handleCloseInfo = useCallback(() => setInfoOpen(false), []);
-  const handleCloseDrawer = useCallback(() => setDrawerOpen(false), []);
+  const handleCloseInfo = useCallback(() => {
+    startTransition(() => setInfoOpen(false));
+  }, []);
+  const handleCloseDrawer = useCallback(() => {
+    startTransition(() => setDrawerOpen(false));
+  }, []);
+
+  const handleToggleInfo = useCallback(() => {
+    startTransition(() => {
+      setInfoOpen((v) => {
+        const next = !v;
+        if (next) setDrawerOpen(false);
+        return next;
+      });
+    });
+  }, []);
+
+  const handleToggleDrawer = useCallback(() => {
+    startTransition(() => {
+      setDrawerOpen((v) => {
+        const next = !v;
+        if (next) setInfoOpen(false);
+        return next;
+      });
+    });
+  }, []);
+
+  const handleUiUpdateSettings = useCallback(
+    (patch: Partial<VisualizerSettings>) => {
+      const isHeavyVisualToggle =
+        patch.mode !== undefined ||
+        patch.noteBadgeMode !== undefined ||
+        patch.showFingering !== undefined ||
+        patch.keyLabelMode !== undefined ||
+        patch.showHands !== undefined;
+      if (isHeavyVisualToggle) {
+        startTransition(() => {
+          onUpdateSettings(patch);
+        });
+      } else {
+        onUpdateSettings(patch);
+      }
+    },
+    [onUpdateSettings],
+  );
 
   return (
     <div className="visualizer-page">
@@ -803,13 +889,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
           <button
             type="button"
             className={`btn-hud-info ${infoOpen ? 'active' : ''}`}
-            onClick={() => {
-              setInfoOpen((v) => {
-                const next = !v;
-                if (next) setDrawerOpen(false);
-                return next;
-              });
-            }}
+            onClick={handleToggleInfo}
             title="曲目介绍"
             aria-label="曲目介绍"
             aria-pressed={infoOpen}
@@ -872,7 +952,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
               role="tab"
               aria-selected={settings.mode === 'waterfall'}
               className={`mode-btn ${settings.mode === 'waterfall' ? 'active' : ''}`}
-              onClick={() => onUpdateSettings({ mode: 'waterfall' })}
+              onClick={() => handleUiUpdateSettings({ mode: 'waterfall' })}
             >
               <Layers size={14} />
               <span>琴键落下</span>
@@ -882,7 +962,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
               role="tab"
               aria-selected={settings.mode === 'sheet'}
               className={`mode-btn ${settings.mode === 'sheet' ? 'active' : ''}`}
-              onClick={() => onUpdateSettings({ mode: 'sheet' })}
+              onClick={() => handleUiUpdateSettings({ mode: 'sheet' })}
             >
               <Music size={14} />
               <span>五线谱</span>
@@ -891,16 +971,21 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
           <FpsMonitorBadge />
 
+          <a
+            className="btn-icon btn-github-hud"
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="GitHub 开源仓库 (ypwhs/PianoVis)"
+            aria-label="GitHub 开源仓库 (ypwhs/PianoVis)"
+          >
+            <GitHubOctocatIcon size={17} />
+          </a>
+
           <button
             type="button"
             className={`btn-icon ${drawerOpen ? 'active' : ''}`}
-            onClick={() => {
-              setDrawerOpen((v) => {
-                const next = !v;
-                if (next) setInfoOpen(false);
-                return next;
-              });
-            }}
+            onClick={handleToggleDrawer}
             title="打开设置"
             aria-label="打开设置"
           >
@@ -933,33 +1018,50 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             />
           )}
 
-          {settings.mode === 'waterfall' && (
-            <div className="stage-legend" aria-hidden="true">
-              <div className="stage-legend-row">
-                <span className="legend-item">
-                  <span className="dot dot-rh" />
-                  右手
-                </span>
-                <span className="legend-item">
-                  <span className="dot dot-lh" />
-                  左手
-                </span>
-                <span className="legend-item">
-                  <span className="dot dot-crossover" />
-                  换手
-                </span>
-              </div>
-              {settings.showDynamics && (
-                <div className="velocity-meter">
-                  <span>触键力度</span>
-                  <div className="velocity-track">
-                    <div
-                      ref={velocityFillRef}
-                      className="velocity-fill"
-                      style={{ transform: 'scaleX(0)' }}
-                    />
+          {(settings.mode === 'waterfall' || cameraAdjusted) && (
+            <div className="stage-top-left-stack">
+              {settings.mode === 'waterfall' && (
+                <div className="stage-legend" aria-hidden="true">
+                  <div className="stage-legend-row">
+                    <span className="legend-item">
+                      <span className="dot dot-rh" />
+                      右手
+                    </span>
+                    <span className="legend-item">
+                      <span className="dot dot-lh" />
+                      左手
+                    </span>
+                    <span className="legend-item">
+                      <span className="dot dot-crossover" />
+                      换手
+                    </span>
                   </div>
+                  {settings.showDynamics && (
+                    <div className="velocity-meter">
+                      <span>触键力度</span>
+                      <div className="velocity-track">
+                        <div
+                          ref={velocityFillRef}
+                          className="velocity-fill"
+                          style={{ transform: 'scaleX(0)' }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
+              )}
+
+              {cameraAdjusted && (
+                <button
+                  type="button"
+                  className="btn-reset-camera"
+                  onClick={handleResetCamera}
+                  title="恢复当前预设默认视角（也可双击空白处或再点下方视角预设）"
+                  aria-label="复位视角"
+                >
+                  <RotateCcw size={12} />
+                  <span>复位视角</span>
+                </button>
               )}
             </div>
           )}
@@ -970,6 +1072,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             song={song}
             settings={settings}
             manualActiveNotes={manualActiveNotes}
+            cameraResetNonce={cameraResetNonce}
+            onCameraAdjusted={setCameraAdjusted}
             onUserNoteOn={handleUserNoteOn}
             onUserNoteOff={handleUserNoteOff}
           />
@@ -993,7 +1097,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         onTogglePlay={handleTogglePlay}
         onRestart={handleRestart}
         onSeekBeat={handleSeekBeat}
-        onUpdateSettings={onUpdateSettings}
+        onResetCamera={handleResetCamera}
+        onUpdateSettings={handleUiUpdateSettings}
       />
 
       {/* Slide-Over Song Info Drawer */}
@@ -1008,7 +1113,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         open={drawerOpen}
         settings={settings}
         onClose={handleCloseDrawer}
-        onUpdateSettings={onUpdateSettings}
+        onUpdateSettings={handleUiUpdateSettings}
       />
     </div>
   );

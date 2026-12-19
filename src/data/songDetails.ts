@@ -56,7 +56,7 @@ const BEGINNER_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'happy-new-year': {
     names: {
-      popular: ['恭喜新年好', '新年歌', 'Happy New Year Song'],
+      popular: ['恭喜新年好', '新年歌'],
       officialZh: '新年好',
       officialEn: 'Happy New Year',
       original: 'Happy New Year',
@@ -94,7 +94,7 @@ const BEGINNER_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'two-tigers': {
     names: {
-      popular: ['雅克兄弟', '两只老虎卡农', 'Are You Sleeping'],
+      popular: ['雅克兄弟', 'Are You Sleeping'],
       officialZh: '两只老虎',
       officialEn: 'Frère Jacques',
       original: 'Frère Jacques',
@@ -113,7 +113,7 @@ const BEGINNER_DETAILS: Record<string, SongDetailedMeta> = {
   },
   greensleeves: {
     names: {
-      popular: ['绿袖子民谣', 'What Child Is This'],
+      popular: ['What Child Is This'],
       officialZh: '绿袖子',
       officialEn: 'Greensleeves',
       original: 'Greensleeves',
@@ -132,7 +132,7 @@ const BEGINNER_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'carol-of-the-bells': {
     names: {
-      popular: ['铃声颂歌', '钟声卡洛尔', '乌克兰钟声颂歌'],
+      popular: ['铃声颂歌', '乌克兰钟声颂歌'],
       officialZh: '钟声颂歌',
       officialEn: 'Carol of the Bells',
       original: 'Щедрик (Shchedryk)',
@@ -151,7 +151,7 @@ const BEGINNER_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'bella-ciao': {
     names: {
-      popular: ['再见吧姑娘', '纸钞屋插曲', '贝拉乔'],
+      popular: ['再见吧姑娘', '贝拉乔'],
       officialZh: '啊朋友再见',
       officialEn: 'Bella Ciao',
       original: 'Bella ciao',
@@ -195,7 +195,7 @@ const BEGINNER_DETAILS: Record<string, SongDetailedMeta> = {
 const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   'minuet-in-g': {
     names: {
-      popular: ['小步舞曲', '巴赫小步舞曲', 'G 大调小步舞曲'],
+      popular: ['小步舞曲', '巴赫小步舞曲'],
       officialZh: 'G 大调小步舞曲（安娜·玛格达莱娜笔记本）',
       officialEn: 'Minuet in G Major, BWV Anh. 114',
       original: 'Menuett in G-Dur',
@@ -214,7 +214,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'canon-in-d': {
     names: {
-      popular: ['卡农', '帕赫贝尔卡农', 'D 大调卡农'],
+      popular: ['卡农', '帕赫贝尔卡农'],
       officialZh: 'D 大调卡农',
       officialEn: 'Canon in D Major',
       original: 'Kanon und Gigue in D-Dur',
@@ -233,7 +233,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'mariage-damour': {
     names: {
-      popular: ['梦中的婚礼', '爱的婚礼', '理查德·克莱德曼名曲'],
+      popular: ['爱的婚礼'],
       officialZh: '梦中的婚礼',
       officialEn: "Mariage d'Amour",
       original: "Mariage d'Amour",
@@ -252,7 +252,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'fur-elise': {
     names: {
-      popular: ['致爱丽丝', '献给爱丽丝', '给爱丽丝', 'a 小调巴加泰勒'],
+      popular: ['献给爱丽丝', '给爱丽丝', 'a 小调巴加泰勒', 'Für Elise'],
       officialZh: '致爱丽丝（a 小调小品）',
       officialEn: 'Für Elise (Bagatelle in A Minor)',
       original: 'Für Elise',
@@ -271,7 +271,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'turkish-march': {
     names: {
-      popular: ['土耳其进行曲', '土耳其回旋曲', '莫扎特土耳其进行曲'],
+      popular: ['土耳其回旋曲', 'Alla Turca'],
       officialZh: '土耳其进行曲（A 大调第 11 号钢琴奏鸣曲第三乐章）',
       officialEn: 'Turkish March (Rondo Alla Turca)',
       original: 'Alla Turca (Klaviersonate Nr. 11)',
@@ -290,7 +290,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'moonlight-sonata': {
     names: {
-      popular: ['月光奏鸣曲', '月光第一乐章', '贝多芬月光', '升 c 小调月光奏鸣曲'],
+      popular: ['月光奏鸣曲', '月光第一乐章'],
       officialZh: '升 c 小调第 14 号钢琴奏鸣曲 第一乐章',
       officialEn: 'Moonlight Sonata (1st Mvt., Adagio sostenuto)',
       original: 'Klaviersonate Nr. 14 cis-Moll (Quasi una fantasia)',
@@ -309,7 +309,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'moonlight-sonata-3rd': {
     names: {
-      popular: ['月光第三乐章', '月光终曲', '月光激昂乐章'],
+      popular: ['月光第三乐章', '月光终曲'],
       officialZh: '升 c 小调第 14 号钢琴奏鸣曲 第三乐章',
       officialEn: 'Moonlight Sonata (3rd Mvt., Presto agitato)',
       original: 'Presto agitato (Klaviersonate Nr. 14)',
@@ -328,7 +328,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'chopin-nocturne': {
     names: {
-      popular: ['肖邦夜曲', '降 E 大调夜曲', '肖邦最著名夜曲'],
+      popular: ['肖邦夜曲', '降 E 大调夜曲'],
       officialZh: '降 E 大调夜曲 Op. 9 No. 2',
       officialEn: 'Nocturne in E♭ Major, Op. 9 No. 2',
       original: 'Nocturne en mi bémol majeur, Op. 9 n° 2',
@@ -347,7 +347,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pathetique-2nd': {
     names: {
-      popular: ['悲怆第二乐章', '悲怆如歌慢板', '贝多芬悲怆'],
+      popular: ['悲怆第二乐章', '悲怆如歌慢板'],
       officialZh: 'c 小调第 8 号钢琴奏鸣曲《悲怆》第二乐章',
       officialEn: 'Pathétique Sonata (2nd Mvt., Adagio cantabile)',
       original: 'Adagio cantabile (Sonate Pathétique)',
@@ -366,7 +366,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'beethoven-symphony-5': {
     names: {
-      popular: ['命运交响曲', '命运', '命运在敲门', '贝五'],
+      popular: ['命运交响曲', '命运', '贝五'],
       officialZh: 'c 小调第 5 号交响曲《命运》第一乐章',
       officialEn: 'Symphony No. 5 in C Minor (1st Mvt.)',
       original: 'Sinfonie Nr. 5 in c-Moll',
@@ -385,7 +385,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'danse-villageoise': {
     names: {
-      popular: ['乡村舞曲', '贝多芬乡村舞曲', '兰德勒舞曲'],
+      popular: ['兰德勒舞曲', '七首兰德勒舞曲'],
       officialZh: '乡村舞曲（七首兰德勒舞曲之一）',
       officialEn: 'Danse Villageoise (Ländler, WoO 11)',
       original: 'Danse villageoise / Sieben Ländler',
@@ -423,7 +423,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'chopin-nocturne-20': {
     names: {
-      popular: ['升 c 小调夜曲', '肖邦遗作夜曲', '钢琴家插曲夜曲'],
+      popular: ['升 c 小调夜曲', '肖邦遗作夜曲'],
       officialZh: '升 c 小调第 20 号夜曲（遗作）',
       officialEn: 'Nocturne No. 20 in C♯ Minor, Op. posth.',
       original: 'Nocturne en ut dièse mineur (Lento con gran espressione)',
@@ -442,7 +442,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'chopin-prelude-4': {
     names: {
-      popular: ['e 小调前奏曲', '窒息前奏曲', '肖邦前奏曲 No. 4'],
+      popular: ['e 小调前奏曲', '窒息前奏曲'],
       officialZh: 'e 小调前奏曲 Op. 28 No. 4',
       officialEn: 'Prelude in E Minor, Op. 28 No. 4',
       original: 'Prélude en mi mineur, Op. 28 n° 4',
@@ -461,7 +461,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'chopin-waltz-a-minor': {
     names: {
-      popular: ['a 小调圆舞曲', '肖邦圆舞曲入门', '遗作圆舞曲'],
+      popular: ['a 小调圆舞曲', '遗作圆舞曲'],
       officialZh: 'a 小调圆舞曲（遗作）',
       officialEn: 'Waltz in A Minor, Op. posth. (B. 150)',
       original: 'Valse en la mineur, B. 150',
@@ -499,7 +499,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'chopin-ballade-1': {
     names: {
-      popular: ['肖邦第一叙事曲', 'g 小调叙事曲', '叙一', '四月是你的谎言曲目'],
+      popular: ['肖邦第一叙事曲', 'g 小调叙事曲', '叙一'],
       officialZh: 'g 小调第一叙事曲 Op. 23',
       officialEn: 'Ballade No. 1 in G Minor, Op. 23',
       original: 'Ballade n° 1 en sol mineur, Op. 23',
@@ -518,7 +518,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'bach-prelude-1': {
     names: {
-      popular: ['平均律第一首前奏曲', 'C 大调前奏曲', '古诺圣母颂伴奏'],
+      popular: ['平均律第一首前奏曲', 'C 大调前奏曲'],
       officialZh: 'C 大调前奏曲（平均律钢琴曲集第一册）',
       officialEn: 'Prelude No. 1 in C Major, BWV 846',
       original: 'Präludium in C-Dur (Das Wohltemperierte Klavier I)',
@@ -556,7 +556,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'air-on-the-g-string': {
     names: {
-      popular: ['G 弦上的咏叹调', '巴赫咏叹调', 'G 弦之歌'],
+      popular: ['巴赫咏叹调', 'G 弦之歌'],
       officialZh: 'G 弦上的咏叹调（第三号管弦乐组曲）',
       officialEn: 'Air on the G String (Orchestral Suite No. 3)',
       original: 'Air (Ouvertüre Nr. 3 D-Dur)',
@@ -575,7 +575,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'toccata-and-fugue': {
     names: {
-      popular: ['d 小调托卡塔与赋格', '万圣节管风琴名曲', '巴赫托卡塔'],
+      popular: ['巴赫托卡塔'],
       officialZh: 'd 小调托卡塔与赋格',
       officialEn: 'Toccata and Fugue in D Minor',
       original: 'Toccata und Fuge d-Moll',
@@ -594,7 +594,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'bach-g-minor': {
     names: {
-      popular: ['G 小调巴赫', 'Luo Ni G 小调巴赫', '钢琴块 G 小调巴赫'],
+      popular: ['Luo Ni G 小调巴赫'],
       officialZh: 'G 小调巴赫（现代流行钢琴改编）',
       officialEn: 'G Minor Bach',
       original: 'G Minor Bach',
@@ -613,7 +613,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'mozart-sonata-16': {
     names: {
-      popular: ['简易奏鸣曲', '莫扎特简易奏鸣曲', 'K.545', 'C 大调奏鸣曲'],
+      popular: ['简易奏鸣曲', '莫扎特简易奏鸣曲', 'K. 545'],
       officialZh: 'C 大调第 16 号钢琴奏鸣曲《简易奏鸣曲》第一乐章',
       officialEn: 'Piano Sonata No. 16 in C Major (Sonata facile)',
       original: 'Klaviersonate Nr. 16 C-Dur (Sonata facile)',
@@ -632,7 +632,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   lacrimosa: {
     names: {
-      popular: ['安魂曲落泪之日', '落泪之日', '莫扎特安魂曲', '痛哭之日'],
+      popular: ['落泪之日', '痛哭之日', '安魂曲落泪之日'],
       officialZh: '安魂曲：落泪之日（Lacrimosa）',
       officialEn: 'Lacrimosa (from Requiem, K. 626)',
       original: 'Lacrimosa (Requiem in d-Moll)',
@@ -651,7 +651,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'clair-de-lune': {
     names: {
-      popular: ['月光', '德彪西月光', '贝加摩组曲月光'],
+      popular: ['月光', '德彪西月光'],
       officialZh: '月光（贝加摩组曲第三乐章）',
       officialEn: 'Clair de Lune (Suite bergamasque)',
       original: 'Clair de lune (Suite bergamasque)',
@@ -670,7 +670,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'arabesque-no-1': {
     names: {
-      popular: ['阿拉伯风格曲', '第一号阿拉伯风格曲', '德彪西阿拉伯风'],
+      popular: ['阿拉伯风格曲', '第一号阿拉伯风格曲'],
       officialZh: '第一号阿拉伯风格曲',
       officialEn: 'Arabesque No. 1 in E Major',
       original: 'Première Arabesque (Deux Arabesques)',
@@ -689,7 +689,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'gymnopedie-no-1': {
     names: {
-      popular: ['裸体歌舞', '吉姆诺佩蒂第一首', '萨蒂第一首'],
+      popular: ['裸体歌舞', '吉姆诺佩蒂第一首'],
       officialZh: '裸体歌舞 第一首（吉姆诺佩蒂）',
       officialEn: 'Gymnopédie No. 1',
       original: 'Gymnopédie n° 1',
@@ -708,7 +708,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'gnossienne-no-1': {
     names: {
-      popular: ['玄秘曲', '诺西恩第一首', '萨蒂玄秘曲'],
+      popular: ['诺西恩第一首'],
       officialZh: '玄秘曲 第一首',
       officialEn: 'Gnossienne No. 1',
       original: 'Gnossienne n° 1',
@@ -727,7 +727,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'liebestraum-no-3': {
     names: {
-      popular: ['爱之梦', '李斯特爱之梦', '第三首爱之梦'],
+      popular: ['爱之梦', '第三首爱之梦'],
       officialZh: '爱之梦 第三号（降 A 大调）',
       officialEn: 'Liebestraum No. 3 in A♭ Major',
       original: 'Liebestraum Nr. 3 (O lieb, so lang du lieben kannst)',
@@ -746,7 +746,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'la-campanella': {
     names: {
-      popular: ['钟', '李斯特钟', '帕格尼尼大练习曲第三首', '小铃铛'],
+      popular: ['小铃铛', '帕格尼尼大练习曲第三首'],
       officialZh: '钟（帕格尼尼大练习曲第三号）',
       officialEn: 'La Campanella (Grandes études de Paganini No. 3)',
       original: 'La Campanella',
@@ -765,7 +765,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'schubert-serenade': {
     names: {
-      popular: ['舒伯特小夜曲', '小夜曲', '天鹅之歌小夜曲'],
+      popular: ['舒伯特小夜曲', '天鹅之歌小夜曲'],
       officialZh: '小夜曲（舒伯特作曲 / 李斯特改编）',
       officialEn: 'Serenade (Ständchen)',
       original: 'Ständchen (Schwanengesang, D. 957 Nr. 4)',
@@ -784,7 +784,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'ave-maria': {
     names: {
-      popular: ['圣母颂', '舒伯特圣母颂', '埃伦的第三首歌'],
+      popular: ['舒伯特圣母颂', '埃伦的第三首歌'],
       officialZh: '圣母颂（埃伦的第三首歌）',
       officialEn: 'Ave Maria, D. 839',
       original: 'Ellens dritter Gesang (Ave Maria)',
@@ -803,7 +803,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'swan-lake': {
     names: {
-      popular: ['天鹅湖', '天鹅湖主题', '天鹅之歌芭蕾'],
+      popular: ['天鹅湖主题', '天鹅之歌'],
       officialZh: '天鹅湖（主题旋律）',
       officialEn: 'Swan Lake Theme',
       original: 'Лебединое озеро (Lebedinoe ozero)',
@@ -822,7 +822,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'waltz-of-the-flowers': {
     names: {
-      popular: ['花之圆舞曲', '胡桃夹子花之圆舞曲'],
+      popular: ['胡桃夹子花之圆舞曲'],
       officialZh: '花之圆舞曲（胡桃夹子组曲）',
       officialEn: 'Waltz of the Flowers (The Nutcracker)',
       original: 'Вальс цветов (Щелкунчик)',
@@ -841,7 +841,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'sugar-plum-fairy': {
     names: {
-      popular: ['糖梅仙子', '糖梅仙子舞曲', '胡桃夹子钢片琴'],
+      popular: ['糖梅仙子'],
       officialZh: '糖梅仙子舞曲（胡桃夹子组曲）',
       officialEn: 'Dance of the Sugar Plum Fairy',
       original: 'Танец феи Драже (Щелкунчик)',
@@ -860,7 +860,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'hungarian-dance-5': {
     names: {
-      popular: ['匈牙利舞曲', '匈牙利舞曲第五号', '勃拉姆斯匈牙利舞曲'],
+      popular: ['匈牙利舞曲第五号', '匈五'],
       officialZh: '匈牙利舞曲 第五号',
       officialEn: 'Hungarian Dance No. 5',
       original: 'Ungarischer Tanz Nr. 5',
@@ -879,7 +879,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'flight-of-the-bumblebee': {
     names: {
-      popular: ['野蜂飞舞', '大黄蜂的飞行', '黄蜂飞舞'],
+      popular: ['大黄蜂的飞行', '黄蜂飞舞'],
       officialZh: '野蜂飞舞',
       officialEn: 'Flight of the Bumblebee',
       original: 'Полёт шмеля (Сказка о царе Салтане)',
@@ -898,7 +898,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   passacaglia: {
     names: {
-      popular: ['帕萨卡利亚', '亨德尔帕萨卡利亚', '秘密花园风帕萨卡利亚'],
+      popular: ['亨德尔帕萨卡利亚'],
       officialZh: '帕萨卡利亚（亨德尔主题 / 哈尔沃森改编）',
       officialEn: 'Passacaglia (Handel / Halvorsen)',
       original: 'Passacaglia (Harpsichord Suite No. 7, HWV 432)',
@@ -917,7 +917,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'hungarian-sonata': {
     names: {
-      popular: ['匈牙利奏鸣曲', '理查德·克莱德曼匈牙利奏鸣曲'],
+      popular: [],
       officialZh: '匈牙利奏鸣曲',
       officialEn: 'Hungarian Sonata',
       original: 'Sonate hongroise',
@@ -936,7 +936,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'the-entertainer': {
     names: {
-      popular: ['演艺人', '艺人', '骗中骗主题曲', '乔普林演艺人'],
+      popular: ['艺人', '骗中骗主题曲'],
       officialZh: '演艺人',
       officialEn: 'The Entertainer',
       original: 'The Entertainer (A Ragtime Two-Step)',
@@ -955,7 +955,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'maple-leaf-rag': {
     names: {
-      popular: ['枫叶拉格', '枫叶拉格泰姆', '乔普林枫叶拉格'],
+      popular: ['枫叶拉格泰姆'],
       officialZh: '枫叶拉格',
       officialEn: 'Maple Leaf Rag',
       original: 'Maple Leaf Rag',
@@ -975,13 +975,13 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
 };
 
 /**
- * POP909 华语流行经典档案（23 首周杰伦 + 16 首林俊杰 = 39 首）。
+ * POP909 华语流行经典档案（23 首周杰伦 + 16 首林俊杰 + 6 首陈奕迅 = 45 首）。
  */
 const POP_DETAILS: Record<string, SongDetailedMeta> = {
   // ===== 周杰伦 Jay Chou (23 首) =====
   'pop-063': {
     names: {
-      popular: ['不能说的秘密主题曲', 'Secret', '周杰伦电影主题曲'],
+      popular: [],
       officialZh: '不能说的秘密',
       officialEn: 'Secret',
       original: '不能说的秘密',
@@ -1000,7 +1000,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-071': {
     names: {
-      popular: ['世界末日', '范特西PLUS', '周杰伦早期经典'],
+      popular: [],
       officialZh: '世界末日',
       officialEn: 'End of the World',
       original: '世界末日',
@@ -1019,7 +1019,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-074': {
     names: {
-      popular: ['东风破', '中国风代表作', '周杰伦中国风'],
+      popular: [],
       officialZh: '东风破',
       officialEn: 'East Wind Breaks',
       original: '东风破',
@@ -1038,7 +1038,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-194': {
     names: {
-      popular: ['最长的电影', '周杰伦催泪情歌'],
+      popular: [],
       officialZh: '最长的电影',
       officialEn: 'The Longest Movie',
       original: '最长的电影',
@@ -1057,7 +1057,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-224': {
     names: {
-      popular: ['半岛铁盒', '八度空间代表作'],
+      popular: [],
       officialZh: '半岛铁盒',
       officialEn: 'Peninsula Ironbox',
       original: '半岛铁盒',
@@ -1076,7 +1076,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-236': {
     names: {
-      popular: ['发如雪', '十一月的萧邦中国风'],
+      popular: [],
       officialZh: '发如雪',
       officialEn: 'Hair Like Snow',
       original: '发如雪',
@@ -1095,7 +1095,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-292': {
     names: {
-      popular: ['夜曲', '周杰伦夜曲', '为你弹奏肖邦的夜曲'],
+      popular: [],
       officialZh: '夜曲',
       officialEn: 'Nocturne',
       original: '夜曲',
@@ -1114,7 +1114,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-353': {
     names: {
-      popular: ['开不了口', '范特西情歌'],
+      popular: [],
       officialZh: '开不了口',
       officialEn: "Can't Speak (I Find It Hard to Say)",
       original: '开不了口',
@@ -1133,7 +1133,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-473': {
     names: {
-      popular: ['搁浅', '七里香经典情歌'],
+      popular: [],
       officialZh: '搁浅',
       officialEn: 'Stranded',
       original: '搁浅',
@@ -1152,7 +1152,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-499': {
     names: {
-      popular: ['明明就', '十二新作主打抒情'],
+      popular: [],
       officialZh: '明明就',
       officialEn: 'Obviously',
       original: '明明就',
@@ -1171,7 +1171,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-516': {
     names: {
-      popular: ['晴天', '叶惠美晴天', '周杰伦青春代表作'],
+      popular: [],
       officialZh: '晴天',
       officialEn: 'Sunny Day',
       original: '晴天',
@@ -1190,7 +1190,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-605': {
     names: {
-      popular: ['爱在西元前', '范特西代表作', '古巴比伦情歌'],
+      popular: [],
       officialZh: '爱在西元前',
       officialEn: 'Love Before AD',
       original: '爱在西元前',
@@ -1209,7 +1209,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-639': {
     names: {
-      popular: ['甜甜的', '我很忙甜甜的'],
+      popular: [],
       officialZh: '甜甜的',
       officialEn: 'Sweet',
       original: '甜甜的',
@@ -1228,7 +1228,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-702': {
     names: {
-      popular: ['简单爱', '范特西经典', '周杰伦校园情歌'],
+      popular: [],
       officialZh: '简单爱',
       officialEn: 'Simple Love',
       original: '简单爱',
@@ -1247,7 +1247,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-704': {
     names: {
-      popular: ['算什么男人', '哎呦不错哦主打'],
+      popular: [],
       officialZh: '算什么男人',
       officialEn: 'What Kind of Man',
       original: '算什么男人',
@@ -1266,7 +1266,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-710': {
     names: {
-      popular: ['红尘客栈', '十二新作中国风'],
+      popular: [],
       officialZh: '红尘客栈',
       officialEn: 'Mundane Inn',
       original: '红尘客栈',
@@ -1285,7 +1285,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-751': {
     names: {
-      popular: ['花海', '魔杰座经典情歌'],
+      popular: [],
       officialZh: '花海',
       officialEn: 'Ocean of Flowers',
       original: '花海',
@@ -1304,7 +1304,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-757': {
     names: {
-      popular: ['菊花台', '满城尽带黄金甲片尾曲'],
+      popular: [],
       officialZh: '菊花台',
       officialEn: 'Chrysanthemum Terrace',
       original: '菊花台',
@@ -1323,7 +1323,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-761': {
     names: {
-      popular: ['蒲公英的约定', '我很忙青春慢歌'],
+      popular: [],
       officialZh: '蒲公英的约定',
       officialEn: "Dandelion's Promise",
       original: '蒲公英的约定',
@@ -1342,7 +1342,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-776': {
     names: {
-      popular: ['说了再见', '海洋天堂主题曲'],
+      popular: [],
       officialZh: '说了再见',
       officialEn: 'Said Goodbye',
       original: '说了再见',
@@ -1361,7 +1361,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-779': {
     names: {
-      popular: ['说好的幸福呢', '魔杰座代表情歌'],
+      popular: [],
       officialZh: '说好的幸福呢',
       officialEn: 'Where Is the Promised Happiness',
       original: '说好的幸福呢',
@@ -1375,12 +1375,12 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
     practiceTips: [
       '开篇钢琴前奏务必轻柔均匀、克制冷静，宛如空荡房间里的时钟回响。',
       'a 小调虽以白键为主，但仍需留意临时升音或和声小调带来的浓郁情感色彩。',
-      '从副歌“懂了，你倦了”开始打开声音厚度，用饱满的低音支撑唱出内心的委屈与不舍。',
+      '从副歌“我懂了，不说了，爱淡了，梦远了”开始打开声音厚度，用饱满的低音支撑唱出内心的委屈与不舍。',
     ],
   },
   'pop-889': {
     names: {
-      popular: ['黑色幽默', '同名专辑Jay经典'],
+      popular: [],
       officialZh: '黑色幽默',
       officialEn: 'Black Humor',
       original: '黑色幽默',
@@ -1390,7 +1390,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
     year: '2000',
     eraOrStyle: '华语流行 · 经典 R&B 抒情',
     detailedIntro:
-      '收录于 2000 年首张同名专辑《Jay》的《黑色幽默》，是周杰伦早期天才创作力的惊艳注脚。当年尚属新人的他包揽词曲编排，在宽广沉郁的 B♭ 大调中以极其自由流畅的 R&B 转音与撕心裂肺的副歌情绪，刻画了“懂你的太多，反而成了负担”的无奈荒诞，二十余年来一直是无数歌手与乐迷的试金石曲目。\n\n钢琴独奏版去除了繁复伴奏，反而更加凸显它直抵人心的和声骨架与情感张力。',
+      '收录于 2000 年首张同名专辑《Jay》的《黑色幽默》，是周杰伦早期天才创作力的惊艳注脚。当年尚属新人的他包揽词曲编排，在宽广沉郁的 B♭ 大调中以极其自由流畅的 R&B 转音与撕心裂肺的副歌情绪，刻画了“不懂你的黑色幽默，想通却又再考倒我”的无奈失落，二十余年来一直是无数歌手与乐迷的试金石曲目。\n\n钢琴独奏版去除了繁复伴奏，反而更加凸显它直抵人心的和声骨架与情感张力。',
     practiceTips: [
       '牢记 B♭ 大调两个降号（B♭、E♭），副歌宽广跨度的长线条要一气呵成、富有呼吸感。',
       '体会原曲略带爵士与 R&B 的自由切分，主歌柔和倾诉、副歌果断释放能量。',
@@ -1399,7 +1399,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-891': {
     names: {
-      popular: ['龙卷风', '同名专辑Jay主打', '爱像一阵风'],
+      popular: [],
       officialZh: '龙卷风',
       officialEn: 'Tornado',
       original: '龙卷风',
@@ -1420,7 +1420,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   // ===== 林俊杰 JJ Lin (16 首) =====
   'pop-019': {
     names: {
-      popular: ['一千年以后', '编号89757主打'],
+      popular: [],
       officialZh: '一千年以后',
       officialEn: 'A Thousand Years Later',
       original: '一千年以后',
@@ -1439,7 +1439,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-147': {
     names: {
-      popular: ['你要的不是我', '曹操专辑抒情'],
+      popular: [],
       officialZh: '你要的不是我',
       officialEn: "What You Want Isn't Me",
       original: '你要的不是我',
@@ -1449,7 +1449,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
     year: '2006',
     eraOrStyle: '华语流行 · 伤感抒情慢歌',
     detailedIntro:
-      '2006 年收录于专辑《曹操》的《你要的不是我》，由林俊杰作曲、林怡凤作词，与同名霸气主打形成极大反差，呈现出一份极尽克制、卑微却清醒的成全之爱。“怎么忍心怪你犯了错，是我给你自由过了火”，平实扎心的词句配合层层跌宕的旋律线，道尽了无数人在情感里欲言又止的委屈与痛楚。\n\n在柔和温暖的 A 大调中，细腻的钢琴触键能将这种暗涌般的酸楚表现得淋漓尽致。',
+      '2006 年收录于专辑《曹操》的《你要的不是我》，由林俊杰作曲、林怡凤作词，与同名霸气主打形成极大反差，呈现出一份极尽克制、卑微却清醒的成全之爱。“你要的不是我，心碎得失去轮廓”，平实扎心的词句配合层层跌宕的旋律线，道尽了无数人在情感里欲言又止的委屈与痛楚。\n\n在柔和温暖的 A 大调中，细腻的钢琴触键能将这种暗涌般的酸楚表现得淋漓尽致。',
     practiceTips: [
       '主歌压低力度贴键轻抚，突出小心翼翼的倾诉感。',
       '副歌情绪涌起时留意节奏呼吸与长音保持，适当加深左手低音厚度烘托心碎张力。',
@@ -1458,7 +1458,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-149': {
     names: {
-      popular: ['修炼爱情', '因你而在主打', 'JJ十周年代表作'],
+      popular: [],
       officialZh: '修炼爱情',
       officialEn: 'Practice Love',
       original: '修炼爱情',
@@ -1477,7 +1477,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-197': {
     names: {
-      popular: ['冻结', '乐行者经典'],
+      popular: [],
       officialZh: '冻结',
       officialEn: 'Freeze',
       original: '冻结',
@@ -1487,7 +1487,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
     year: '2003',
     eraOrStyle: '华语流行 · R&B 抒情慢歌',
     detailedIntro:
-      '收录于 2003 年首张个人创作专辑《乐行者》的《冻结》，是林俊杰初入华语乐坛便展露惊人旋律天赋的代表作。“你笑得像个小孩，我以为这就是未来”，他希望用音乐把美好的瞬间永远冻结在时光琥珀里。纯净明朗的嗓音、灵巧的 R&B 转音与毫不做作的少年深情，让这首歌历久弥新。\n\n本版为纯净友好的 C 大调，音域适中、线条流畅，非常适宜初学者练习流行钢琴歌唱性。',
+      '收录于 2003 年首张个人创作专辑《乐行者》的《冻结》，由张思尔作词、林俊杰作曲，是他初入华语乐坛便展露惊人旋律天赋的代表作。“冻结那时间，冻结初遇那一天”，他希望用音乐把美好的瞬间永远冻结在时光琥珀里。纯净明朗的嗓音、灵巧的 R&B 转音与毫不做作的少年深情，让这首歌历久弥新。\n\n本版为纯净友好的 C 大调，音域适中、线条流畅，非常适宜初学者练习流行钢琴歌唱性。',
     practiceTips: [
       'C 大调白键清晰直观，可专注打磨右手连贯的 R&B 乐句弧度与温柔触键。',
       '主歌保持晶莹清澈的质感，副歌通过左手分解和弦流动感推起温暖浪潮。',
@@ -1496,7 +1496,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-315': {
     names: {
-      popular: ['学不会', 'Lost N Found 主打'],
+      popular: [],
       officialZh: '学不会',
       officialEn: 'Never Learn',
       original: '学不会',
@@ -1515,7 +1515,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-359': {
     names: {
-      popular: ['当你', '她说自选辑', '王心凌当你原曲'],
+      popular: [],
       officialZh: '当你',
       officialEn: 'When You',
       original: '当你',
@@ -1534,7 +1534,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-463': {
     names: {
-      popular: ['我还想她', 'JJ陆代表情歌'],
+      popular: [],
       officialZh: '我还想她',
       officialEn: 'I Still Miss Her',
       original: '我还想她',
@@ -1544,7 +1544,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
     year: '2008',
     eraOrStyle: '华语流行 · 校园回忆抒情',
     detailedIntro:
-      '收录于 2008 年专辑《JJ 陆》的《我还想她》，由林俊杰作曲、邢增华填词，是一首刻画失恋后自我安慰与深夜思念的催泪代表作。“告诉她，我还想她，像笨蛋一样爱着她”，干净的木吉他与钢琴层层交织，将那份明知回不去却依旧放不下的执拗唱得令人心疼。\n\n本版为清澈暖心的 A 大调，副歌线条极具歌唱性，很适合练琴时抒发情绪、磨炼右手长乐句呼吸。',
+      '收录于 2008 年专辑《JJ 陆》的《我还想她》，由林俊杰作曲、邢增华填词，是一首刻画失恋后自我安慰与深夜思念的催泪代表作。“请告诉她我不爱她，笑着难过自我惩罚”“别告诉她我还想她”，干净的木吉他与钢琴层层交织，将那份明知回不去却依旧放不下的执拗唱得令人心疼。\n\n本版为清澈暖心的 A 大调，副歌线条极具歌唱性，很适合练琴时抒发情绪、磨炼右手长乐句呼吸。',
     practiceTips: [
       '熟悉 A 大调三个升号（F♯、C♯、G♯），主歌节奏平稳温柔，如对挚友轻声倾诉。',
       '副歌高音攀升时手指贴键稳稳托出饱满音色，切勿突然砸响。',
@@ -1553,7 +1553,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-520': {
     names: {
-      popular: ['曹操', 'JJ中国风摇滚'],
+      popular: [],
       officialZh: '曹操',
       officialEn: 'Cao Cao',
       original: '曹操',
@@ -1572,7 +1572,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-620': {
     names: {
-      popular: ['爱笑的眼睛', '徐若瑄爱笑的眼睛原曲'],
+      popular: [],
       officialZh: '爱笑的眼睛',
       officialEn: 'Smiling Eyes',
       original: '爱笑的眼睛',
@@ -1591,17 +1591,17 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-621': {
     names: {
-      popular: ['爱要怎么说出口', '赵传经典', 'JJ梦想的声音翻唱'],
+      popular: [],
       officialZh: '爱要怎么说出口',
       officialEn: 'How to Say I Love You',
       original: '爱要怎么说出口',
       originalLang: '汉语',
-      catalogOpus: '原唱赵传 1993 年《约定》（词曲：李宗盛；JJ 2016 年经典翻唱）',
+      catalogOpus: '原唱赵传 1993 年《约定》（词曲：李宗盛；JJ《梦想的声音》翻唱）',
     },
-    year: '1993（JJ 翻唱 2016）',
+    year: '1993（JJ 翻唱 2017 年播出）',
     eraOrStyle: '华语经典 · 深情摇滚抒情',
     detailedIntro:
-      '这首传唱三十余年的华语经典原由音乐教父李宗盛包揽词曲、赵传于 1993 年原唱（收录于《约定》）。2016 年，林俊杰在综艺《梦想的声音》中以神级唱功与细腻钢琴/弦乐改编重新演绎，瞬间引爆全网泪点，使 POP909 等曲库也将其归于 JJ 经典演绎系列收录。\n\n在纯净的 C 大调中，旋律起伏跌宕、情绪从压抑低吟直逼痛彻心扉的呐喊，是极其适合全身心投入演奏的抒情名作。',
+      '这首传唱三十余年的华语经典原由音乐教父李宗盛包揽词曲、赵传于 1993 年原唱（收录于《约定》）。2016 年底录制、2017 年 1 月 1 日播出的综艺《梦想的声音》第 10 期中，林俊杰以细腻钢琴与弦乐改编重新演绎，瞬间引爆全网泪点，使 POP909 等曲库也将其归于 JJ 经典演绎系列收录。\n\n在纯净的 C 大调中，旋律起伏跌宕、情绪从压抑低吟直逼痛彻心扉的呐喊，是极其适合全身心投入演奏的抒情名作。',
     practiceTips: [
       'C 大调白键清晰直接，重点打磨从轻柔叙述到撕心裂肺副歌的宏大动态跨度。',
       '副歌长音切忌僵硬砸键，利用手臂自然沉落与踏板共鸣拉出宽阔余韵。',
@@ -1610,7 +1610,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-643': {
     names: {
-      popular: ['生生', '新地球抒情主打'],
+      popular: [],
       officialZh: '生生',
       officialEn: 'Sheng Sheng',
       original: '生生',
@@ -1629,7 +1629,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-731': {
     names: {
-      popular: ['翅膀', '乐行者经典情歌'],
+      popular: [],
       officialZh: '翅膀',
       officialEn: 'Wings',
       original: '翅膀',
@@ -1639,7 +1639,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
     year: '2003',
     eraOrStyle: '华语流行 · 温暖抒情慢歌',
     detailedIntro:
-      '同样诞生于 2003 年首张个人专辑《乐行者》的《翅膀》，与《冻结》并称林俊杰早期最纯真温柔的双璧。“你就是我心中的翅膀，带我飞过那绝望”，清澈明亮的旋律仿佛穿透乌云的第一缕晨光，陪伴了无数歌迷度过迷茫的青春岁月，也在林俊杰此后的多次演唱会中作为全场大合唱保留曲目。\n\n本版为清越明净的 B 大调（五个升号），琴声璀璨通透，如羽翼展开般令人心生希望。',
+      '同样诞生于 2003 年首张个人专辑《乐行者》的《翅膀》，与《冻结》并称林俊杰早期最纯真温柔的双璧。“用你给我的翅膀飞，我懂这不是伤悲”，清澈明亮的旋律仿佛穿透乌云的第一缕晨光，陪伴了无数歌迷度过迷茫的青春岁月，也在林俊杰此后的多次演唱会中作为全场大合唱保留曲目。\n\n本版为清越明净的 B 大调（五个升号），琴声璀璨通透，如羽翼展开般令人心生希望。',
     practiceTips: [
       'B 大调五个升号贴合双手自然弧度，先慢速适应音阶与主/属和弦指位。',
       '右手高音旋律保持明亮飞行感，避免沉重粘滞的触键。',
@@ -1648,7 +1648,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-739': {
     names: {
-      popular: ['背对背拥抱', '100天代表作'],
+      popular: [],
       officialZh: '背对背拥抱',
       officialEn: 'Back to Back Hug',
       original: '背对背拥抱',
@@ -1667,7 +1667,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-773': {
     names: {
-      popular: ['记得', '张惠妹记得原曲', '她说自选辑'],
+      popular: [],
       officialZh: '记得',
       officialEn: 'Remember',
       original: '记得',
@@ -1686,7 +1686,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-790': {
     names: {
-      popular: ['豆浆油条', '第二天堂代表作', '江南专辑甜歌'],
+      popular: [],
       officialZh: '豆浆油条',
       officialEn: 'Soy Milk & Youtiao',
       original: '豆浆油条',
@@ -1705,7 +1705,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-822': {
     names: {
-      popular: ['那些你很冒险的梦', 'Lost N Found 抒情主打'],
+      popular: [],
       officialZh: '那些你很冒险的梦',
       officialEn: 'Those Were the Days',
       original: '那些你很冒险的梦',
@@ -1724,7 +1724,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-067': {
     names: {
-      popular: ['不要说话', '不想放手主打情歌'],
+      popular: [],
       officialZh: '不要说话',
       officialEn: "Don't Want to Talk",
       original: '不要说话',
@@ -1734,7 +1734,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
     year: '2008',
     eraOrStyle: '华语流行 · 内敛深情抒情慢歌',
     detailedIntro:
-      '收录于 2008 年专辑《不想放手》的《不要说话》，由小柯包揽词曲，是陈奕迅最具“暗恋与隐忍”气质的国语经典。“深色的海面布满白色的月光，我出神望着海心不知飞哪去”，没有歇斯底里的控诉，却把默默守护、欲言又止的酸楚刻画得入木三分。该曲在当年一举斩获中歌榜等多项年度金曲荣誉，成为 KTV 必点与钢琴独奏的热门曲目。\n\n本版为醇厚幽静的 B 大调（五个升号），主歌低回如语、副歌如海潮涌上心头，非常适合细腻的情感表达训练。',
+      '收录于 2008 年专辑《不想放手》的《不要说话》，由小柯包揽词曲，同时也是电影《时尚先生》主题曲，是陈奕迅最具“暗恋与隐忍”气质的国语经典。“深色的海面布满白色的月光，我出神望着海心不知飞哪去”，没有歇斯底里的控诉，却把默默守护、欲言又止的酸楚刻画得入木三分。专辑《不想放手》亦荣获第 20 届台湾金曲奖“最佳国语专辑奖”。\n\n本版为醇厚幽静的 B 大调（五个升号），主歌低回如语、副歌如海潮涌上心头，非常适合细腻的情感表达训练。',
     practiceTips: [
       'B 大调五个升号高度贴合黑键手型弧度，先慢速巩固主属和弦把位。',
       '前奏与主歌用轻柔贴键弹奏出深夜海面般的静谧呼吸感，切忌提前抢强。',
@@ -1743,7 +1743,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-220': {
     names: {
-      popular: ['十年', '明年今日国语版', '黑·白·灰主打'],
+      popular: ['明年今日（粤语原版）'],
       officialZh: '十年',
       officialEn: 'Ten Years',
       original: '明年今日',
@@ -1762,7 +1762,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-494': {
     names: {
-      popular: ['无条件', '无条件粤语经典', '准备中主打'],
+      popular: [],
       officialZh: '无条件',
       officialEn: 'Unconditional',
       original: '無條件',
@@ -1781,7 +1781,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-609': {
     names: {
-      popular: ['爱情转移', '富士山下国语版', '认了吧主打'],
+      popular: ['富士山下（粤语原版）'],
       officialZh: '爱情转移',
       officialEn: 'Love Transfer',
       original: '富士山下',
@@ -1800,7 +1800,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-844': {
     names: {
-      popular: ['阴天快乐', '米·闪代表作', '林俊杰作曲阴天快乐'],
+      popular: [],
       officialZh: '阴天快乐',
       officialEn: 'Cloudy Day Happiness',
       original: '阴天快乐',
@@ -1810,7 +1810,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
     year: '2014',
     eraOrStyle: '华语流行 · 爵士感治愈钢琴慢歌',
     detailedIntro:
-      '收录于 2014 年双制作人概念专辑《米·闪》中《闪》辑的《阴天快乐》，由林俊杰作曲、易家扬作词、陈奕迅深情演绎。两位华语乐坛顶尖音乐人的强强联手，营造出一种如午后阴天咖啡馆般的松弛与微光——“想起了你，也想起了我，阴天快乐”，既带有一丝挥之不去的怀念，又在钢琴轻吟间给予温柔抚慰。\n\n本版采用幽雅沉静的 G♭ 大调（六个降号），黑键丰富的丝绒音色与歌曲微微带爵士色彩的和声走向相得益彰。',
+      '收录于 2014 年双制作人概念专辑《米·闪》中《闪》辑的《阴天快乐》，由林俊杰作曲、易家扬作词、陈奕迅深情演绎。两位华语乐坛顶尖音乐人的强强联手，营造出一种如午后阴天咖啡馆般的松弛与微光——“想对着天讲说无论如何阴天快乐”，既带有一丝挥之不去的怀念，又在钢琴轻吟间给予温柔抚慰。\n\n本版采用幽雅沉静的 G♭ 大调（六个降号），黑键丰富的丝绒音色与歌曲微微带爵士色彩的和声走向相得益彰。',
     practiceTips: [
       'G♭ 大调六个降号大多位于黑键，练习时手指保持舒展微弯、充分利用黑键触键稳定性。',
       '留意伴奏里带七和弦、九和弦色彩的内声部，弹轻弹柔以衬托主旋律呼吸。',
@@ -1819,7 +1819,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'pop-896': {
     names: {
-      popular: ['可以了', '米·闪主打情歌', '林俊杰作曲可以了'],
+      popular: [],
       officialZh: '可以了',
       officialEn: "It's Okay",
       original: '可以了',

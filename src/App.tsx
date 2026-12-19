@@ -17,6 +17,7 @@ import {
   HomeFilterState,
   HomePage,
   KeyFilter,
+  SortByMode,
 } from './components/HomePage';
 import { VisualizerPage } from './components/VisualizerPage';
 
@@ -30,9 +31,18 @@ const VALID_NOTE_BADGE_MODES = new Set<NoteBadgeMode>([
   'none',
 ]);
 
-const VALID_CATEGORIES = new Set<CategoryFilter>(['all', 'beginner', 'classical', 'pop']);
-const VALID_GROUPS = new Set<GroupByMode>(['category', 'difficulty', 'key']);
+const VALID_CATEGORIES = new Set<CategoryFilter>(['all', 'beginner', 'etude', 'classical', 'pop']);
+const VALID_GROUPS = new Set<GroupByMode>(['category', 'difficulty', 'key', 'artist']);
 const VALID_KEYS = new Set<KeyFilter>(['all', 'natural', 'sharp', 'flat']);
+const VALID_SORTS = new Set<SortByMode>([
+  'popular',
+  'difficulty-asc',
+  'difficulty-desc',
+  'duration-asc',
+  'duration-desc',
+  'bpm-desc',
+  'title',
+]);
 
 function loadInitialSettings(): VisualizerSettings {
   try {
@@ -62,6 +72,9 @@ function parseFiltersFromSearch(search: string): HomeFilterState {
   const rawGroup = params.get('group') as GroupByMode | null;
   const rawDiff = Number(params.get('diff'));
   const rawKey = params.get('key') as KeyFilter | null;
+  const rawSort = params.get('sort') as SortByMode | null;
+  const rawArtist = params.get('artist')?.trim() || 'all';
+  const rawPage = Number(params.get('page'));
   const rawQ = params.get('q') ?? '';
 
   const category: CategoryFilter =
@@ -72,12 +85,19 @@ function parseFiltersFromSearch(search: string): HomeFilterState {
     rawDiff === 1 || rawDiff === 2 || rawDiff === 3 ? rawDiff : 'all';
   const keyFilter: KeyFilter =
     rawKey && VALID_KEYS.has(rawKey) ? rawKey : DEFAULT_HOME_FILTERS.keyFilter;
+  const sortBy: SortByMode =
+    rawSort && VALID_SORTS.has(rawSort) ? rawSort : DEFAULT_HOME_FILTERS.sortBy;
+  const artist = category === 'pop' || category === 'etude' ? rawArtist : 'all';
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
 
   return {
     category,
     groupBy,
     difficulty,
     keyFilter,
+    sortBy,
+    artist,
+    page,
     searchQuery: rawQ,
   };
 }
@@ -88,6 +108,9 @@ function buildHomeUrl(filters: HomeFilterState): string {
   if (filters.groupBy !== 'category') params.set('group', filters.groupBy);
   if (filters.difficulty !== 'all') params.set('diff', String(filters.difficulty));
   if (filters.keyFilter !== 'all') params.set('key', filters.keyFilter);
+  if (filters.sortBy !== 'popular') params.set('sort', filters.sortBy);
+  if (filters.artist !== 'all') params.set('artist', filters.artist);
+  if (filters.page > 1) params.set('page', String(filters.page));
   const trimmedQ = filters.searchQuery.trim();
   if (trimmedQ) params.set('q', trimmedQ);
   const qs = params.toString();
@@ -182,6 +205,7 @@ export const App: React.FC = () => {
         setLoadingSongId(null);
         setLoadError(null);
         pianoAudio.stopAll();
+        metronomeAudio.stopAll();
         setSelectedSong(null);
         setHomeFilters(parseFiltersFromSearch(window.location.search));
         setRestoreScrollY(savedHomeScrollRef.current);
@@ -196,7 +220,7 @@ export const App: React.FC = () => {
     async (entry: SongCatalogEntry) => {
       // Unlock Web Audio synchronously within the user click gesture.
       void pianoAudio.ensureStarted();
-      metronomeAudio.ensureStarted();
+      metronomeAudio.ensureStarted(pianoAudio.getAudioContext() ?? undefined);
 
       // Save current home scroll position before leaving the catalog
       const homeEl = document.querySelector('.home-page') as HTMLElement | null;
@@ -219,6 +243,7 @@ export const App: React.FC = () => {
     setLoadingSongId(null);
     setLoadError(null);
     pianoAudio.stopAll();
+    metronomeAudio.stopAll();
 
     if (enteredFromHomeRef.current && window.history.state?.fromHome) {
       enteredFromHomeRef.current = false;

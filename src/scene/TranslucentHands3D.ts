@@ -89,12 +89,26 @@ const REST_CURVE_LOCAL: Readonly<
 };
 
 const MAX_SPLAY_RAD: Readonly<Record<FingerNumber, number>> = {
-  1: THREE.MathUtils.degToRad(28),
-  2: THREE.MathUtils.degToRad(16),
-  3: THREE.MathUtils.degToRad(16),
-  4: THREE.MathUtils.degToRad(16),
-  5: THREE.MathUtils.degToRad(16),
+  1: THREE.MathUtils.degToRad(26),
+  2: THREE.MathUtils.degToRad(14),
+  3: THREE.MathUtils.degToRad(11),
+  4: THREE.MathUtils.degToRad(12),
+  5: THREE.MathUtils.degToRad(15),
 };
+
+/**
+ * Two-hand collision avoidance constants measured directly from aligned GLB palm geometry:
+ * - Wrist slice (z in [-0.2, 0.2]): width 0.642 (2.65 keys), inner 2x = 0.579 (2.39 keys)
+ * - Mid-palm slice (z in [-0.55, -0.2]): width 0.979 (4.05 keys), inner 2x = 1.081 (4.47 keys)
+ * - Full palm slice (z in [-0.7, 0.3]): width 1.066 (4.41 keys), inner 2x = 1.218 (5.03 keys)
+ */
+const MIN_PALM_SEPARATION_X = WHITE_KEY_PITCH * 4.4; // 1.065 scene units
+const CROSSING_TRIGGER_GAP_X = WHITE_KEY_PITCH * 0.5; // 0.121 scene units
+const MAX_PUSH_REACH_OFFSET_X = WHITE_KEY_PITCH * 2.3; // 0.557 scene units
+const MAX_COLLISION_YAW_RAD = 0.26; // ~15 deg gentle outward wrist V-angle
+const CROSSING_LIFT_Y = 0.36;
+const CROSSING_UPPER_SHIFT_Z = -0.08;
+const CROSSING_LOWER_SHIFT_Z = 0.06;
 
 interface GlassUniforms {
   uOpacity: { value: number };
@@ -120,9 +134,9 @@ interface FingerChain {
   lengths: [number, number, number];
   /** Natural horizontal yaw angle of the finger in rest pose (rad). */
   restYaw: number;
-  /** Current smoothed fingertip world position (used by IK, aura, badge). */
-  currentTipWorld: THREE.Vector3;
-  targetTipWorld: THREE.Vector3;
+  /** Current smoothed fingertip position in aligned palm-local meter space (rigid during palm glides). */
+  currentTipLocal: THREE.Vector3;
+  targetTipLocal: THREE.Vector3;
   /** Visual state */
   aura: THREE.Mesh;
   auraMat: THREE.MeshBasicMaterial;
@@ -167,6 +181,20 @@ interface HandRig {
   lastSettingsSig: number;
   lastIsPlaying: boolean;
   lastMuted: boolean;
+  /** Per-rig reusable note buffers (avoid overwriting between Pass 1 & Pass 3) */
+  activeNotes: NoteEvent[];
+  upcomingNotes: NoteEvent[];
+  activeByFinger: Array<NoteEvent | null>;
+  upcomingByFinger: Array<NoteEvent | null>;
+  /** Pass 1 computed frame inputs for Pass 2 two-hand constraint */
+  inputsChanged: boolean;
+  hasActive: boolean;
+  activeMeanX: number;
+  hasCrossover: boolean;
+  keySigStr: string;
+  badgeMode: VisualizerSettings['noteBadgeMode'];
+  targetRest: number;
+  targetWeight: number;
   /** Kinematic state */
   palmCenter: THREE.Vector3;
   targetPalmX: number;
@@ -174,6 +202,8 @@ interface HandRig {
   targetPalmZ: number;
   currentRoll: number;
   targetRoll: number;
+  currentYaw: number;
+  targetYaw: number;
   currentPitch: number;
   targetPitch: number;
   crossoverArc: number;
@@ -212,7 +242,6 @@ export class TranslucentHands3D {
   private readonly tmpEuler = new THREE.Euler();
   private readonly tmpVecA = new THREE.Vector3();
   private readonly tmpVecB = new THREE.Vector3();
-  private readonly tmpVecC = new THREE.Vector3();
   private readonly tmpDir0 = new THREE.Vector3();
   private readonly tmpDir1 = new THREE.Vector3();
   private readonly tmpDir2 = new THREE.Vector3();
@@ -227,25 +256,6 @@ export class TranslucentHands3D {
   private readonly tmpJ1World = new THREE.Vector3();
   private readonly tmpForward = new THREE.Vector3();
   private readonly tmpSide = new THREE.Vector3();
-
-  private readonly activeByFinger: Array<NoteEvent | null> = [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-  ];
-  private readonly upcomingByFinger: Array<NoteEvent | null> = [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-  ];
-  private readonly activeList: NoteEvent[] = [];
-  private readonly upcomingList: NoteEvent[] = [];
 
   constructor() {
     this.group.name = 'TranslucentHands3D';
@@ -554,12 +564,26 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       lastSettingsSig: 0,
       lastIsPlaying: false,
       lastMuted: false,
+      activeNotes: [],
+      upcomingNotes: [],
+      activeByFinger: [null, null, null, null, null, null],
+      upcomingByFinger: [null, null, null, null, null, null],
+      inputsChanged: true,
+      hasActive: false,
+      activeMeanX: startX,
+      hasCrossover: false,
+      keySigStr: '',
+      badgeMode: 'finger',
+      targetRest: 0.8,
+      targetWeight: 0,
       palmCenter,
       targetPalmX: startX,
       targetPalmY: palmCenter.y,
       targetPalmZ: palmCenter.z,
       currentRoll: 0,
       targetRoll: 0,
+      currentYaw: 0,
+      targetYaw: 0,
       currentPitch: 0.04,
       targetPitch: 0.04,
       crossoverArc: 0,
@@ -738,10 +762,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       const tipSpan = restPosAligned[3].clone().sub(restPosAligned[0]);
       const restYaw = Math.atan2(tipSpan.x, -tipSpan.z);
 
-      const initTipWorld = restPosAligned[3]
-        .clone()
-        .multiplyScalar(HAND_SCALE)
-        .add(rig.palmCenter);
+      const restCurve = REST_CURVE_LOCAL[f];
+      const initTipLocal = new THREE.Vector3(
+        restPosAligned[0].x + restCurve.dx * rig.sign * -1,
+        restPosAligned[0].y + restCurve.dy,
+        restPosAligned[0].z + restCurve.dz,
+      );
 
       chains.push({
         finger: f,
@@ -753,8 +779,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         restDirAligned: [d0, d1, d2],
         lengths: [l0, l1, l2],
         restYaw,
-        currentTipWorld: initTipWorld.clone(),
-        targetTipWorld: initTipWorld.clone(),
+        currentTipLocal: initTipLocal.clone(),
+        targetTipLocal: initTipLocal.clone(),
         aura: rig.auras[f - 1],
         auraMat: rig.auraMats[f - 1],
         badge: rig.badges[f - 1],
@@ -789,16 +815,16 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     // Displacement from knuckle (j0) to target in aligned palm-local meters
     this.tmpVecA.subVectors(targetAligned, j0);
 
-    // Compute lateral MCP splay relative to finger's anatomical rest yaw
+    // Compute lateral MCP splay relative to finger's anatomical rest yaw (wrapped to [-PI, PI])
     const horizDist = Math.hypot(this.tmpVecA.x, this.tmpVecA.z);
     let yaw = chain.restYaw;
     if (horizDist > 0.008) {
       const rawYaw = Math.atan2(this.tmpVecA.x, -this.tmpVecA.z);
+      let deltaYaw = rawYaw - chain.restYaw;
+      if (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
+      else if (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
       const maxSplay = MAX_SPLAY_RAD[chain.finger];
-      const clampedOffset = Math.max(
-        -maxSplay,
-        Math.min(maxSplay, rawYaw - chain.restYaw),
-      );
+      const clampedOffset = Math.max(-maxSplay, Math.min(maxSplay, deltaYaw));
       yaw = chain.restYaw + clampedOffset;
     }
 
@@ -808,8 +834,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     this.tmpForward.set(sinY, 0, -cosY);
     this.tmpSide.set(cosY, 0, sinY);
 
-    // Project target into sagittal plane (sFwd, sUp)
+    // Project target into sagittal plane (sFwd, sUp); prevent non-thumb fingers folding backward
     let sFwd = this.tmpVecA.dot(this.tmpForward);
+    if (!chain.isThumb && sFwd < 0.012) {
+      sFwd = 0.012;
+    }
     let sUp = this.tmpVecA.y;
 
     // Clamp radial distance to prevent stretching or singularity collapse
@@ -1042,7 +1071,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     return false;
   }
 
-  private updateHandRig(
+  /**
+   * Pass 1: gather per-hand notes, check input dirty flags, and compute raw desired palm pose.
+   * Returns `false` if this rig is muted/faded out or in badge-only mode (handled immediately).
+   */
+  private prepareHandRigTarget(
     rig: HandRig,
     dt: number,
     snapshot: PlaybackSnapshot,
@@ -1050,7 +1083,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     keyboard: PianoKeyboard3D,
     isMutedByPractice: boolean,
     keySignature?: KeySignature,
-  ): void {
+  ): boolean {
     let keySigStr = rig.lastBadgeKeySig;
     if (rig.lastKeySigObj !== keySignature) {
       keySigStr = keySignature
@@ -1059,6 +1092,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       rig.lastKeySigObj = keySignature;
     }
     const badgeMode = settings.noteBadgeMode;
+    rig.keySigStr = keySigStr;
+    rig.badgeMode = badgeMode;
+    rig.targetYaw = 0;
+
     const settingsSig =
       (settings.showHands ? 1 : 0) |
       (settings.showDynamics ? 2 : 0) |
@@ -1080,20 +1117,24 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       }
       rig.palmGroup.visible = false;
       rig.root.visible = false;
-      this.clearRigOverlays(rig);
+      rig.hasActive = false;
+      rig.hasCrossover = false;
+      rig.inputsChanged = rig.lastMuted !== true || rig.lastSettingsSig !== settingsSig;
       rig.lastMuted = true;
+      rig.lastSettingsSig = settingsSig;
       rig.lastSettled = true;
-      return;
+      this.clearRigOverlays(rig);
+      return false;
     }
 
-    const activeNotes = this.activeList;
-    const upcomingNotes = this.upcomingList;
+    const activeNotes = rig.activeNotes;
+    const upcomingNotes = rig.upcomingNotes;
     activeNotes.length = 0;
     upcomingNotes.length = 0;
 
     for (let i = 1; i <= 5; i++) {
-      this.activeByFinger[i] = null;
-      this.upcomingByFinger[i] = null;
+      rig.activeByFinger[i] = null;
+      rig.upcomingByFinger[i] = null;
     }
 
     let activeSig = 17;
@@ -1105,9 +1146,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         if (n.hand === rig.hand) {
           activeNotes.push(n);
           activeSig = ((activeSig * 31) + n.midi * 7 + n.finger * 3 + (n.isCrossover ? 1 : 0)) | 0;
-          const existing = this.activeByFinger[n.finger];
+          const existing = rig.activeByFinger[n.finger];
           if (!existing || n.velocity > existing.velocity) {
-            this.activeByFinger[n.finger] = n;
+            rig.activeByFinger[n.finger] = n;
           }
         }
       }
@@ -1118,59 +1159,59 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           if (n.hand === rig.hand && n.startBeat <= maxUpcomingBeat) {
             upcomingNotes.push(n);
             upcomingSig = ((upcomingSig * 31) + n.midi * 7 + n.finger * 3) | 0;
-            if (!this.upcomingByFinger[n.finger]) {
-              this.upcomingByFinger[n.finger] = n;
+            if (!rig.upcomingByFinger[n.finger]) {
+              rig.upcomingByFinger[n.finger] = n;
             }
           }
         }
       }
     }
 
-    // Skip full kinematics/IK when paused and all damped states have already converged
-    if (
-      !snapshot.isPlaying &&
-      rig.lastSettled &&
-      rig.lastBeat === snapshot.currentBeat &&
-      rig.lastIsPlaying === snapshot.isPlaying &&
-      rig.lastMuted === isMutedByPractice &&
-      rig.lastActiveSig === activeSig &&
-      rig.lastUpcomingSig === upcomingSig &&
-      rig.lastSettingsSig === settingsSig &&
-      rig.lastBadgeKeySig === keySigStr
-    ) {
-      return;
-    }
+    const inputsChanged =
+      rig.lastBeat !== snapshot.currentBeat ||
+      rig.lastIsPlaying !== snapshot.isPlaying ||
+      rig.lastMuted !== isMutedByPractice ||
+      rig.lastActiveSig !== activeSig ||
+      rig.lastUpcomingSig !== upcomingSig ||
+      rig.lastSettingsSig !== settingsSig ||
+      rig.lastBadgeKeySig !== keySigStr;
 
-    if (rig.lastBadgeMode !== badgeMode || rig.lastBadgeKeySig !== keySigStr) {
-      for (let i = 0; i < 5; i++) {
-        rig.lastBadgeMidi[i] = -1;
-        rig.lastBadgeLabel[i] = '';
-      }
-      rig.lastBadgeMode = badgeMode;
-      rig.lastBadgeKeySig = keySigStr;
-    }
+    rig.inputsChanged = inputsChanged;
 
-    rig.lastBeat = snapshot.currentBeat;
-    rig.lastIsPlaying = snapshot.isPlaying;
-    rig.lastMuted = isMutedByPractice;
-    rig.lastActiveSig = activeSig;
-    rig.lastUpcomingSig = upcomingSig;
-    rig.lastSettingsSig = settingsSig;
-
-    // Fast path when hand meshes are toggled off: skip all palm kinematics, uniforms, and IK
+    // Badge-only fast path when hand meshes are toggled off
     if (!settings.showHands) {
+      rig.hasActive = activeNotes.length > 0;
+      rig.hasCrossover = false;
+      if (!snapshot.isPlaying && rig.lastSettled && !inputsChanged) {
+        return false;
+      }
+      if (rig.lastBadgeMode !== badgeMode || rig.lastBadgeKeySig !== keySigStr) {
+        for (let i = 0; i < 5; i++) {
+          rig.lastBadgeMidi[i] = -1;
+          rig.lastBadgeLabel[i] = '';
+        }
+        rig.lastBadgeMode = badgeMode;
+        rig.lastBadgeKeySig = keySigStr;
+      }
+      rig.lastBeat = snapshot.currentBeat;
+      rig.lastIsPlaying = snapshot.isPlaying;
+      rig.lastMuted = isMutedByPractice;
+      rig.lastActiveSig = activeSig;
+      rig.lastUpcomingSig = upcomingSig;
+      rig.lastSettingsSig = settingsSig;
+
       rig.palmGroup.visible = false;
       rig.root.visible = !isMutedByPractice && badgeMode !== 'none';
       if (!rig.root.visible) {
         this.clearRigOverlays(rig);
         rig.lastSettled = true;
-        return;
+        return false;
       }
       let anyAnimating = false;
       for (let f = 1 as FingerNumber; f <= 5; f = (f + 1) as FingerNumber) {
         const idx = f - 1;
         if (rig.auras[idx].visible) rig.auras[idx].visible = false;
-        const activeNote = this.activeByFinger[f];
+        const activeNote = rig.activeByFinger[f];
         let bx = 0;
         let by = 0;
         let bz = 0;
@@ -1202,10 +1243,27 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         }
       }
       rig.lastSettled = !snapshot.isPlaying && !anyAnimating;
-      return;
+      return false;
     }
 
+    if (rig.lastBadgeMode !== badgeMode || rig.lastBadgeKeySig !== keySigStr) {
+      for (let i = 0; i < 5; i++) {
+        rig.lastBadgeMidi[i] = -1;
+        rig.lastBadgeLabel[i] = '';
+      }
+      rig.lastBadgeMode = badgeMode;
+      rig.lastBadgeKeySig = keySigStr;
+    }
+
+    rig.lastBeat = snapshot.currentBeat;
+    rig.lastIsPlaying = snapshot.isPlaying;
+    rig.lastMuted = isMutedByPractice;
+    rig.lastActiveSig = activeSig;
+    rig.lastUpcomingSig = upcomingSig;
+    rig.lastSettingsSig = settingsSig;
+
     const hasActive = activeNotes.length > 0;
+    rig.hasActive = hasActive;
     let nextBeatDist = Infinity;
     if (upcomingNotes.length > 0) {
       nextBeatDist = Math.max(0, upcomingNotes[0].startBeat - snapshot.currentBeat);
@@ -1219,8 +1277,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         : nextBeatDist > 1.5
           ? Math.min(1.0, (nextBeatDist - 1.2) / 1.4)
           : nextBeatDist * 0.28;
-    const restRate = 1 - Math.exp(-dt / (hasActive ? 0.08 : 0.22));
-    rig.restFactor += (targetRest - rig.restFactor) * restRate;
+    rig.targetRest = targetRest;
 
     // Active-first palm centering with knuckle offsets
     let weightedPalmX = 0;
@@ -1229,6 +1286,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     let needsBlackReach = false;
     let thumbNeedsBlack = false;
     let crossoverDetected = false;
+    let activeXSum = 0;
 
     if (hasActive) {
       let minActiveX = Infinity;
@@ -1238,6 +1296,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         const spec = getKeyGeometrySpec(n.midi);
         const offsetX = FINGER_SPREAD_X[n.finger] * rig.sign;
         weightedPalmX += spec.x - offsetX * 0.9;
+        activeXSum += spec.x;
         weightSum += 1;
         if (spec.x < minActiveX) minActiveX = spec.x;
         if (spec.x > maxActiveX) maxActiveX = spec.x;
@@ -1249,12 +1308,15 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         }
         if (n.isCrossover) crossoverDetected = true;
       }
+      rig.activeMeanX = activeXSum / activeNotes.length;
 
       // Balance wide chords cleanly around midpoint so edge fingers stay inside anatomical limits
       if (maxActiveX - minActiveX > WHITE_KEY_PITCH * 4.2 && weightSum > 1) {
         const midpointX = (minActiveX + maxActiveX) / 2;
         weightedPalmX = weightedPalmX * 0.35 + midpointX * weightSum * 0.65;
       }
+    } else {
+      rig.activeMeanX = rig.targetPalmX;
     }
 
     // Smooth lookahead anticipation only when hand is not holding active notes
@@ -1284,6 +1346,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       }
     }
 
+    rig.hasCrossover = crossoverDetected;
+
     if (weightSum > 0) {
       const rawTargetX = weightedPalmX / weightSum;
       const jumpDist = Math.abs(rawTargetX - rig.lastPalmTargetX);
@@ -1294,13 +1358,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       rig.targetPalmX = rawTargetX;
     }
 
-    rig.crossoverArc *= Math.exp(-dt / 0.22);
+    rig.targetWeight = hasActive ? maxVel : 0;
 
-    // Velocity / weight impulse drives subtle wrist dip & crystal rim glow
-    const targetWeight = hasActive ? maxVel : 0;
-    const weightRate = 1 - Math.exp(-dt / (hasActive ? 0.035 : 0.18));
-    rig.weightImpulse += (targetWeight - rig.weightImpulse) * weightRate;
-
+    // Store raw vertical/depth targets; Pass 2 may adjust for crossing clearance
     const restLiftY = rig.restFactor * 0.36;
     const blackLiftY = needsBlackReach ? BLACK_KEY_HEIGHT * 0.5 : 0;
     const weightDropY = settings.showDynamics ? rig.weightImpulse * 0.08 : 0.035;
@@ -1309,28 +1369,148 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     rig.targetPalmY =
       WHITE_KEY_TOP_Y + 0.52 + blackLiftY + restLiftY + crossoverLiftY - weightDropY;
 
-    // Wrist Z positions knuckles right over the front lip of white keys so all 5 fingers hit 60–81% reach
     const blackShiftZ = thumbNeedsBlack ? -0.4 : needsBlackReach ? -0.18 : 0;
     rig.targetPalmZ =
       KEY_FRONT_Z + 0.78 + blackShiftZ + rig.restFactor * 0.14;
 
-    // Gentle anatomical pronation / roll & pitch
+    return true;
+  }
+
+  /**
+   * Pass 2: prevent left and right palms/wrists from overlapping when close together,
+   * and lift the crossing hand cleanly during true hand-crossing phrases.
+   */
+  private applyTwoHandCollisionAvoidance(left: HandRig, right: HandRig): void {
+    // True crossing based on actual active key X positions (never false-triggered by finger offsets)
+    const isTrueCrossing =
+      left.hasActive &&
+      right.hasActive &&
+      left.activeMeanX > right.activeMeanX + CROSSING_TRIGGER_GAP_X;
+
+    if (isTrueCrossing) {
+      if (right.hasCrossover && !left.hasCrossover) {
+        right.targetPalmY += CROSSING_LIFT_Y;
+        right.targetPalmZ += CROSSING_UPPER_SHIFT_Z;
+        left.targetPalmZ += CROSSING_LOWER_SHIFT_Z;
+      } else {
+        left.targetPalmY += CROSSING_LIFT_Y;
+        left.targetPalmZ += CROSSING_UPPER_SHIFT_Z;
+        right.targetPalmZ += CROSSING_LOWER_SHIFT_Z;
+      }
+      left.targetYaw = 0;
+      right.targetYaw = 0;
+      return;
+    }
+
+    const rawLeft = left.targetPalmX;
+    const rawRight = right.targetPalmX;
+    const gap = rawRight - rawLeft;
+    if (gap >= MIN_PALM_SEPARATION_X) return;
+
+    const deficit = MIN_PALM_SEPARATION_X - gap;
+
+    if (left.hasActive && !right.hasActive) {
+      // Keep active left hand centered; gently nudge idle right hand outward
+      right.targetPalmX = rawRight + deficit;
+      const pushR = right.targetPalmX - rawRight;
+      right.targetYaw = Math.min(0.18, (pushR / (WHITE_KEY_PITCH * 2.4)) * 0.16);
+      return;
+    }
+
+    if (right.hasActive && !left.hasActive) {
+      // Keep active right hand centered; gently nudge idle left hand outward
+      left.targetPalmX = rawLeft - deficit;
+      const pushL = rawLeft - left.targetPalmX;
+      left.targetYaw = -Math.min(0.18, (pushL / (WHITE_KEY_PITCH * 2.4)) * 0.16);
+      return;
+    }
+
+    // Both active (or both idle): separate symmetrically around the true anchor midpoint
+    // (using actual active key midpoint if finger offsets inverted raw palms)
+    const mid =
+      left.hasActive && right.hasActive && rawRight < rawLeft
+        ? (left.activeMeanX + right.activeMeanX) * 0.5
+        : (rawLeft + rawRight) * 0.5;
+
+    let desiredLeft = mid - MIN_PALM_SEPARATION_X * 0.5;
+    let desiredRight = mid + MIN_PALM_SEPARATION_X * 0.5;
+
+    // Keep pushed palms within comfortable IK reach of their active keys
+    if (left.hasActive && right.hasActive) {
+      const minAllowedLeft = left.activeMeanX - MAX_PUSH_REACH_OFFSET_X;
+      const maxAllowedRight = right.activeMeanX + MAX_PUSH_REACH_OFFSET_X;
+      if (desiredLeft < minAllowedLeft) {
+        const overflow = minAllowedLeft - desiredLeft;
+        desiredLeft = minAllowedLeft;
+        desiredRight = Math.min(maxAllowedRight, desiredRight + overflow);
+      } else if (desiredRight > maxAllowedRight) {
+        const overflow = desiredRight - maxAllowedRight;
+        desiredRight = maxAllowedRight;
+        desiredLeft = Math.max(minAllowedLeft, desiredLeft - overflow);
+      }
+    }
+
+    const pushL = Math.max(0, rawLeft - desiredLeft);
+    const pushR = Math.max(0, desiredRight - rawRight);
+
+    left.targetPalmX = desiredLeft;
+    right.targetPalmX = desiredRight;
+
+    // Gentle outward wrist V-yaw (fingers tilt subtly back toward their center keys while wrists separate)
+    left.targetYaw = -Math.min(
+      MAX_COLLISION_YAW_RAD,
+      (pushL / (WHITE_KEY_PITCH * 2.2)) * 0.24,
+    );
+    right.targetYaw = Math.min(
+      MAX_COLLISION_YAW_RAD,
+      (pushR / (WHITE_KEY_PITCH * 2.2)) * 0.24,
+    );
+  }
+
+  /**
+   * Pass 3: smooth damped palm kinematics, shader uniforms, 5-finger IK, auras, and badges.
+   */
+  private solveAndRenderHandRig(
+    rig: HandRig,
+    dt: number,
+    snapshot: PlaybackSnapshot,
+    settings: VisualizerSettings,
+    keyboard: PianoKeyboard3D,
+    isMutedByPractice: boolean,
+    keySignature?: KeySignature,
+  ): void {
+    const hasActive = rig.hasActive;
+    const targetRest = rig.targetRest;
+    const targetWeight = rig.targetWeight;
+    const badgeMode = rig.badgeMode;
+    const keySigStr = rig.keySigStr;
+
+    const restRate = 1 - Math.exp(-dt / (hasActive ? 0.08 : 0.22));
+    rig.restFactor += (targetRest - rig.restFactor) * restRate;
+
+    rig.crossoverArc *= Math.exp(-dt / 0.22);
+
+    const weightRate = 1 - Math.exp(-dt / (hasActive ? 0.035 : 0.18));
+    rig.weightImpulse += (targetWeight - rig.weightImpulse) * weightRate;
+
+    // Subtle, steady anatomical pronation / roll & pitch (calm during fast horizontal shifts)
     rig.targetRoll =
-      -rig.sign * (0.035 + rig.crossoverArc * 0.14) +
-      Math.max(-0.14, Math.min(0.14, (rig.targetPalmX - rig.palmCenter.x) * 0.14));
+      -rig.sign * (0.025 + rig.crossoverArc * 0.07) +
+      Math.max(-0.08, Math.min(0.08, (rig.targetPalmX - rig.palmCenter.x) * 0.05));
     rig.targetPitch =
       0.02 + rig.restFactor * 0.12 + (settings.showDynamics ? rig.weightImpulse * 0.05 : 0);
 
-    // Smooth palm glide
+    // Smooth palm glide (including outward wrist yaw from two-hand collision avoidance)
     const palmDistX = Math.abs(rig.targetPalmX - rig.palmCenter.x);
     const tauX = hasActive ? (palmDistX > WHITE_KEY_PITCH * 2.0 ? 0.032 : 0.052) : 0.11;
     rig.palmCenter.x += (rig.targetPalmX - rig.palmCenter.x) * (1 - Math.exp(-dt / tauX));
     rig.palmCenter.y += (rig.targetPalmY - rig.palmCenter.y) * (1 - Math.exp(-dt / 0.085));
     rig.palmCenter.z += (rig.targetPalmZ - rig.palmCenter.z) * (1 - Math.exp(-dt / 0.1));
     rig.currentRoll += (rig.targetRoll - rig.currentRoll) * (1 - Math.exp(-dt / 0.12));
+    rig.currentYaw += (rig.targetYaw - rig.currentYaw) * (1 - Math.exp(-dt / 0.095));
     rig.currentPitch += (rig.targetPitch - rig.currentPitch) * (1 - Math.exp(-dt / 0.12));
 
-    this.tmpEuler.set(rig.currentPitch, 0, rig.currentRoll, 'YXZ');
+    this.tmpEuler.set(rig.currentPitch, rig.currentYaw, rig.currentRoll, 'YXZ');
     this.tmpPalmQuat.setFromEuler(this.tmpEuler);
     this.tmpInvPalmQuat.copy(this.tmpPalmQuat).invert();
     rig.palmGroup.position.copy(rig.palmCenter);
@@ -1383,6 +1563,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       Math.abs(rig.targetPalmY - rig.palmCenter.y) < 1e-3 &&
       Math.abs(rig.targetPalmZ - rig.palmCenter.z) < 1e-3 &&
       Math.abs(rig.targetRoll - rig.currentRoll) < 1e-3 &&
+      Math.abs(rig.targetYaw - rig.currentYaw) < 1e-3 &&
       Math.abs(rig.targetPitch - rig.currentPitch) < 1e-3 &&
       Math.abs(targetOpacity - rig.currentOpacity) < 1e-3 &&
       Math.abs(targetRest - rig.restFactor) < 1e-3 &&
@@ -1394,7 +1575,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       for (let f = 1 as FingerNumber; f <= 5; f = (f + 1) as FingerNumber) {
         const idx = f - 1;
         if (rig.auras[idx].visible) rig.auras[idx].visible = false;
-        const activeNote = this.activeByFinger[f];
+        const activeNote = rig.activeByFinger[f];
         let bx = 0;
         let by = 0;
         let bz = 0;
@@ -1431,41 +1612,42 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     // Solve all 5 anatomical finger chains on the flat 25-bone GLB skeleton
     const tipRateActive = 1 - Math.exp(-dt / 0.026);
-    const tipRateIdle = 1 - Math.exp(-dt / 0.085);
+    const tipRateIdle = 1 - Math.exp(-dt / 0.065);
     const glowRate = 1 - Math.exp(-dt / 0.06);
 
     for (let i = 0; i < rig.chains.length; i++) {
       const chain = rig.chains[i];
       const f = chain.finger;
-      const activeNote = this.activeByFinger[f];
-      const upcomingNote = this.upcomingByFinger[f];
+      const activeNote = rig.activeByFinger[f];
+      const upcomingNote = rig.upcomingByFinger[f];
       const restCurve = REST_CURVE_LOCAL[f];
 
-      // Default relaxed C-arch dome hover target in aligned wrist-origin meters
+      // Default relaxed C-arch dome hover target in aligned palm-local meters
+      // (interpolating in palm-local space keeps resting fingers rigid during palm glides — no jelly lag)
       const j0Aligned = chain.restPosAligned[0];
-      this.tmpVecC.set(
+      chain.targetTipLocal.set(
         j0Aligned.x + restCurve.dx * rig.sign * -1, // thumb dx moves inward toward -X (RH) / +X (LH)
         j0Aligned.y + restCurve.dy + rig.restFactor * 0.008,
         j0Aligned.z + restCurve.dz,
       );
-      // Convert rest target to world space so lerp works smoothly across palm glides
-      chain.targetTipWorld
-        .copy(this.tmpVecC)
-        .multiplyScalar(HAND_SCALE)
-        .applyQuaternion(this.tmpPalmQuat)
-        .add(rig.palmCenter);
 
       let desiredPhi = restCurve.phiDeg;
 
       if (activeNote) {
-        keyboard.getKeyStrikePoint(activeNote.midi, chain.targetTipWorld);
+        keyboard.getKeyStrikePoint(activeNote.midi, this.tmpVecB);
         const spec = getKeyGeometrySpec(activeNote.midi);
         if (!spec.isBlack) {
           // Natural ergonomic piano landing depths across fingers 1..5 on white keys
-          chain.targetTipWorld.z = KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
+          this.tmpVecB.z = KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
         }
         // Subtle fingertip pad offset above key surface so mesh kisses key cleanly without clipping
-        chain.targetTipWorld.y += chain.isThumb ? 0.042 : 0.036;
+        this.tmpVecB.y += chain.isThumb ? 0.042 : 0.036;
+        // Convert world strike target into current palm-local aligned meters
+        chain.targetTipLocal
+          .copy(this.tmpVecB)
+          .sub(rig.palmCenter)
+          .applyQuaternion(this.tmpInvPalmQuat)
+          .multiplyScalar(INV_HAND_SCALE);
         chain.isActive = true;
         chain.targetVelocity = settings.showDynamics
           ? normalizeVelocity(activeNote.velocity)
@@ -1489,8 +1671,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           .applyQuaternion(this.tmpPalmQuat)
           .add(rig.palmCenter);
         if (Math.abs(this.tmpVecB.x - this.tmpVecA.x) <= WHITE_KEY_PITCH * 2.9) {
-          chain.targetTipWorld.copy(this.tmpVecB);
-          chain.targetTipWorld.y += 0.11 + beatsAway * 0.18;
+          this.tmpVecB.y += 0.11 + beatsAway * 0.18;
+          chain.targetTipLocal
+            .copy(this.tmpVecB)
+            .sub(rig.palmCenter)
+            .applyQuaternion(this.tmpInvPalmQuat)
+            .multiplyScalar(INV_HAND_SCALE);
           chain.isActive = false;
           chain.targetGlow = 0.14 * (1 - beatsAway / 0.6);
           desiredPhi = chain.isThumb ? 16 : spec.isBlack ? 40 : 58;
@@ -1503,26 +1689,19 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         chain.targetGlow = 0;
       }
 
-      // Smooth fingertip motion in world space
-      chain.currentTipWorld.lerp(chain.targetTipWorld, chain.isActive ? tipRateActive : tipRateIdle);
+      // Smooth fingertip motion in palm-local aligned meters (zero trailing lag on fast horizontal shifts)
+      chain.currentTipLocal.lerp(chain.targetTipLocal, chain.isActive ? tipRateActive : tipRateIdle);
       chain.currentGlow += (chain.targetGlow - chain.currentGlow) * glowRate;
 
       if (
         converged &&
-        (chain.currentTipWorld.distanceToSquared(chain.targetTipWorld) > 1e-6 ||
+        (chain.currentTipLocal.distanceToSquared(chain.targetTipLocal) > 1e-8 ||
           Math.abs(chain.targetGlow - chain.currentGlow) > 1e-3)
       ) {
         converged = false;
       }
 
-      // Transform target fingertip into aligned wrist-origin meters for exact bone IK
-      this.tmpVecB
-        .copy(chain.currentTipWorld)
-        .sub(rig.palmCenter)
-        .applyQuaternion(this.tmpInvPalmQuat)
-        .multiplyScalar(INV_HAND_SCALE);
-
-      this.solveFingerChain(rig, chain, this.tmpVecB, desiredPhi);
+      this.solveFingerChain(rig, chain, chain.currentTipLocal, desiredPhi);
 
       // Compute exact solved fingertip & PIP positions in world space for crisp aura & badge alignment
       this.tmpTipWorld
@@ -1602,8 +1781,67 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const muteLeft = settings.handMode === 'right';
     const muteRight = settings.handMode === 'left';
 
-    this.updateHandRig(this.leftRig, dt, snapshot, settings, keyboard, muteLeft, keySignature);
-    this.updateHandRig(this.rightRig, dt, snapshot, settings, keyboard, muteRight, keySignature);
+    // Pass 1: gather per-hand note targets & raw desired palm positions
+    const runLeft = this.prepareHandRigTarget(
+      this.leftRig,
+      dt,
+      snapshot,
+      settings,
+      keyboard,
+      muteLeft,
+      keySignature,
+    );
+    const runRight = this.prepareHandRigTarget(
+      this.rightRig,
+      dt,
+      snapshot,
+      settings,
+      keyboard,
+      muteRight,
+      keySignature,
+    );
+
+    if (!runLeft && !runRight) return;
+
+    // Skip Pass 2 & Pass 3 completely when paused and both hands have already converged
+    if (
+      !snapshot.isPlaying &&
+      !this.leftRig.inputsChanged &&
+      !this.rightRig.inputsChanged &&
+      (!runLeft || this.leftRig.lastSettled) &&
+      (!runRight || this.rightRig.lastSettled)
+    ) {
+      return;
+    }
+
+    // Pass 2: enforce two-hand collision avoidance or clean crossing clearance
+    if (runLeft && runRight && !muteLeft && !muteRight) {
+      this.applyTwoHandCollisionAvoidance(this.leftRig, this.rightRig);
+    }
+
+    // Pass 3: smooth kinematics, uniforms, 5-finger IK, auras, and badges
+    if (runLeft) {
+      this.solveAndRenderHandRig(
+        this.leftRig,
+        dt,
+        snapshot,
+        settings,
+        keyboard,
+        muteLeft,
+        keySignature,
+      );
+    }
+    if (runRight) {
+      this.solveAndRenderHandRig(
+        this.rightRig,
+        dt,
+        snapshot,
+        settings,
+        keyboard,
+        muteRight,
+        keySignature,
+      );
+    }
   }
 
   public dispose(): void {

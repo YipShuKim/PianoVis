@@ -7,7 +7,7 @@ export type CameraPreset = 'classic' | 'performer' | 'cinematic';
 export type KeyLabelMode = 'none' | 'note' | 'solfege';
 export type NoteBadgeMode = 'finger' | 'solfege' | 'note' | 'jianpu' | 'none';
 export type AudioEngineMode = 'synth' | 'loading' | 'salamander';
-export type SongCategory = 'beginner' | 'classical' | 'pop';
+export type SongCategory = 'beginner' | 'etude' | 'classical' | 'pop';
 
 export interface PreviewNote {
   /** Normalized start position along song timeline `[0..1]`. */

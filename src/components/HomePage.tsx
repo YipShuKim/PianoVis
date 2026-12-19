@@ -1,6 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowUpDown,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Hand,
   Loader2,
   Music,
@@ -8,10 +13,12 @@ import {
   RotateCcw,
   Search,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react';
 import { SongCatalogEntry, SongCategory } from '../types/piano';
 import { SONG_CATALOG, resolveSongDetails } from '../data/songCatalog';
+import { extractDisplayArtist, getSongPopularity } from '../data/songPopularity';
 import {
   MUSIC_TERM_LABELS,
   formatKeySignatureBilingual,
@@ -21,15 +28,26 @@ import {
 } from '../utils/musicTheory';
 
 export type CategoryFilter = 'all' | SongCategory;
-export type GroupByMode = 'category' | 'difficulty' | 'key';
+export type GroupByMode = 'category' | 'difficulty' | 'key' | 'artist';
 export type DifficultyFilter = 'all' | 1 | 2 | 3;
 export type KeyFilter = 'all' | 'natural' | 'sharp' | 'flat';
+export type SortByMode =
+  | 'popular'
+  | 'difficulty-asc'
+  | 'difficulty-desc'
+  | 'duration-asc'
+  | 'duration-desc'
+  | 'bpm-desc'
+  | 'title';
 
 export interface HomeFilterState {
   category: CategoryFilter;
   groupBy: GroupByMode;
   difficulty: DifficultyFilter;
   keyFilter: KeyFilter;
+  sortBy: SortByMode;
+  artist: string;
+  page: number;
   searchQuery: string;
 }
 
@@ -38,8 +56,13 @@ export const DEFAULT_HOME_FILTERS: HomeFilterState = {
   groupBy: 'category',
   difficulty: 'all',
   keyFilter: 'all',
+  sortBy: 'popular',
+  artist: 'all',
+  page: 1,
   searchQuery: '',
 };
+
+const PAGE_SIZE = 100;
 
 export interface HomePageProps {
   filters?: HomeFilterState;
@@ -51,9 +74,12 @@ export interface HomePageProps {
   onSelectSong: (entry: SongCatalogEntry) => void;
 }
 
+const GITHUB_REPO_URL = 'https://github.com/ypwhs/PianoVis';
+
 const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
   { value: 'all', label: '全部' },
   { value: 'beginner', label: '启蒙音乐' },
+  { value: 'etude', label: '练习曲' },
   { value: 'classical', label: '古典音乐' },
   { value: 'pop', label: '流行音乐' },
 ];
@@ -62,6 +88,17 @@ const GROUP_MODE_OPTIONS: { value: GroupByMode; label: string }[] = [
   { value: 'category', label: '按类型分区' },
   { value: 'difficulty', label: '按难度分区' },
   { value: 'key', label: '按调号分区' },
+  { value: 'artist', label: '按歌手/作曲家分区' },
+];
+
+const SORT_OPTIONS: { value: SortByMode; label: string }[] = [
+  { value: 'popular', label: '热度优先' },
+  { value: 'difficulty-asc', label: '难度从易到难' },
+  { value: 'difficulty-desc', label: '难度从难到易' },
+  { value: 'duration-asc', label: '时长从短到长' },
+  { value: 'duration-desc', label: '时长从长到短' },
+  { value: 'bpm-desc', label: '速度从快到慢' },
+  { value: 'title', label: '曲名排序' },
 ];
 
 const DIFFICULTY_CHIPS: { value: DifficultyFilter; label: string }[] = [
@@ -80,12 +117,14 @@ const KEY_CHIPS: { value: KeyFilter; label: string }[] = [
 
 const CATEGORY_SECTION_META: Record<SongCategory, { title: string; subtitle: string }> = {
   beginner: { title: '启蒙音乐', subtitle: '旋律朗朗上口，适合零基础熟悉键盘与双手配合' },
-  classical: { title: '古典音乐', subtitle: '巴洛克、古典、浪漫派经典钢琴文献与完整乐谱' },
+  etude: { title: '练习曲', subtitle: '拜厄、车尔尼、布格缪勒、哈农与克莱门蒂经典基本功训练' },
+  classical: { title: '古典音乐', subtitle: '巴洛克、古典、浪漫派与印象派经典钢琴文献' },
   pop: { title: '流行音乐', subtitle: '精选华语流行代表作，体验现代伴奏织体与延音' },
 };
 
 const CATEGORY_BADGE_LABEL: Record<SongCategory, string> = {
   beginner: '启蒙',
+  etude: '练习',
   classical: '古典',
   pop: '流行',
 };
@@ -95,7 +134,66 @@ function getKeyGroup(sharps: number): 'natural' | 'sharp' | 'flat' {
   return sharps > 0 ? 'sharp' : 'flat';
 }
 
-const PianoRollPreview: React.FC<{ entry: SongCatalogEntry }> = ({ entry }) => {
+function getEstimatedSeconds(entry: SongCatalogEntry): number {
+  return (entry.totalBeats / Math.max(1, entry.bpm)) * 60;
+}
+
+interface CatalogDerivedMeta {
+  artist: string;
+  popularity: number;
+  estSeconds: number;
+  aliasLine: string;
+  haystack: string;
+}
+
+function buildCleanAliasLine(
+  entry: SongCatalogEntry,
+  details: ReturnType<typeof resolveSongDetails>,
+): string {
+  const titleZhNorm = entry.titleZh.trim().toLowerCase();
+  const titleEnNorm = entry.titleEn.trim().toLowerCase();
+  const opusTrim = details.names.catalogOpus?.trim() ?? '';
+  const opusNorm = opusTrim.toLowerCase();
+
+  const parts: string[] = [];
+
+  const originalTrim = details.names.original?.trim() ?? '';
+  const originalNorm = originalTrim.toLowerCase();
+  if (originalTrim && originalNorm !== titleZhNorm && originalNorm !== titleEnNorm) {
+    parts.push(originalTrim);
+  } else if (details.names.popular && details.names.popular.length > 0) {
+    const genuineAlias = details.names.popular.find((raw) => {
+      const trimmed = raw.trim();
+      const norm = trimmed.toLowerCase();
+      if (!trimmed || norm === titleZhNorm || norm === titleEnNorm) return false;
+      if (opusNorm && norm === opusNorm) return false;
+      return true;
+    });
+    if (genuineAlias) {
+      parts.push(`又名 ${genuineAlias.trim()}`);
+    }
+  }
+
+  if (opusTrim && !parts.some((p) => p.toLowerCase().includes(opusNorm))) {
+    parts.push(opusTrim);
+  }
+
+  return parts.slice(0, 2).join(' · ');
+}
+
+const GitHubOctocatIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <path d="M12 0.297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385 0.6 0.113 0.82-0.258 0.82-0.577 0-0.285-0.01-1.04-0.015-2.04-3.338 0.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-0.744 0.084-0.729 0.084-0.729 1.205 0.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495 0.998 0.108-0.776 0.417-1.305 0.76-1.605-2.665-0.3-5.466-1.332-5.466-5.93 0-1.31 0.465-2.38 1.235-3.22-0.135-0.303-0.54-1.523 0.105-3.176 0 0 1.005-0.322 3.3 1.23 0.96-0.267 1.98-0.399 3-0.405 1.02 0.006 2.04 0.138 3 0.405 2.28-1.552 3.285-1.23 3.285-1.23 0.645 1.653 0.24 2.873 0.12 3.176 0.765 0.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92 0.42 0.36 0.81 1.096 0.81 2.22 0 1.606-0.015 2.896-0.015 3.286 0 0.315 0.21 0.69 0.825 0.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+  </svg>
+);
+
+const PianoRollPreview: React.FC<{ entry: SongCatalogEntry }> = React.memo(({ entry }) => {
   const { rects, measureLines, minMidi, maxMidi } = useMemo(() => {
     const viewW = 320;
     const viewH = 88;
@@ -209,7 +307,113 @@ const PianoRollPreview: React.FC<{ entry: SongCatalogEntry }> = ({ entry }) => {
       ))}
     </svg>
   );
-};
+});
+
+PianoRollPreview.displayName = 'PianoRollPreview';
+
+interface SongCardProps {
+  entry: SongCatalogEntry;
+  estSeconds: number;
+  aliasLine: string;
+  isLoading: boolean;
+  disabled: boolean;
+  onSelectSong: (entry: SongCatalogEntry) => void;
+}
+
+const SongCard: React.FC<SongCardProps> = React.memo(
+  ({ entry, estSeconds, aliasLine, isLoading, disabled, onSelectSong }) => {
+    const keyLabel = formatKeySignatureBilingual(entry.keySignature);
+    const tempoLabel = formatTempoMarkingBilingual(entry.tempoMarking);
+
+    return (
+      <button
+        type="button"
+        className={`song-card ${isLoading ? 'is-loading' : ''}`}
+        style={{ '--card-accent': entry.accentColor } as React.CSSProperties}
+        disabled={disabled}
+        onClick={() => onSelectSong(entry)}
+      >
+        <div className="song-preview-wrap">
+          <PianoRollPreview entry={entry} />
+          <div className="song-card-top">
+            <span className="difficulty-badge">
+              <span className="diff-dots" aria-hidden="true">
+                {[1, 2, 3].map((lvl) => (
+                  <span
+                    key={lvl}
+                    className={`diff-dot ${lvl <= entry.difficulty ? 'filled' : ''}`}
+                  />
+                ))}
+              </span>
+              {entry.difficultyLabel}
+            </span>
+            <span className="duration-badge">{formatTime(estSeconds)}</span>
+          </div>
+        </div>
+
+        <div className="song-title-row">
+          <h4 className="song-title-zh">{entry.titleZh}</h4>
+          <span className={`cat-pill cat-${entry.category}`}>
+            {CATEGORY_BADGE_LABEL[entry.category]}
+          </span>
+        </div>
+        <div className="song-title-en">{entry.titleEn}</div>
+        {aliasLine && (
+          <div className="song-alias-line" title={aliasLine}>
+            {aliasLine}
+          </div>
+        )}
+        <div className="song-composer">{entry.composer}</div>
+
+        <div className="song-meta-chips">
+          <span className="meta-chip" title={keyLabel}>
+            {keyLabel}
+          </span>
+          <span className="meta-chip" title={MUSIC_TERM_LABELS.timeSignature}>
+            {entry.timeSignature.numerator}/{entry.timeSignature.denominator}
+          </span>
+          <span
+            className="meta-chip"
+            style={{ whiteSpace: 'normal', lineHeight: 1.25 }}
+            title={`${entry.bpm} ${MUSIC_TERM_LABELS.bpm} · ${tempoLabel}`}
+          >
+            <Activity size={11} opacity={0.8} style={{ flexShrink: 0 }} />
+            {entry.bpm} BPM · {tempoLabel}
+          </span>
+        </div>
+
+        <p className="song-desc">{entry.description}</p>
+
+        <div className="song-focus-row">
+          {entry.techniqueFocus.map((tag) => (
+            <span key={tag} className="focus-tag">
+              {tag}
+            </span>
+          ))}
+        </div>
+
+        <div className="song-card-footer">
+          <span className="song-note-count">{entry.noteCount} 个音符事件</span>
+          <span className="play-cta">
+            {isLoading ? (
+              <>
+                <Loader2 size={13} className="spin-icon" />
+                正在加载…
+              </>
+            ) : (
+              <>
+                <Play size={13} fill="currentColor" />
+                点击演奏
+              </>
+            )}
+          </span>
+        </div>
+      </button>
+    );
+  },
+);
+
+SongCard.displayName = 'SongCard';
 
 interface SongSection {
   key: string;
@@ -228,16 +432,47 @@ export const HomePage: React.FC<HomePageProps> = ({
   onSelectSong,
 }) => {
   const pageRef = useRef<HTMLDivElement | null>(null);
+  const resultsTopRef = useRef<HTMLDivElement | null>(null);
   const [localFilters, setLocalFilters] = useState<HomeFilterState>(DEFAULT_HOME_FILTERS);
+  const [artistBarExpanded, setArtistBarExpanded] = useState<boolean>(true);
   const activeFilters = filters ?? localFilters;
-  const { category: categoryFilter, groupBy, difficulty: difficultyFilter, keyFilter, searchQuery: query } =
-    activeFilters;
+  const {
+    category: categoryFilter,
+    groupBy,
+    difficulty: difficultyFilter,
+    keyFilter,
+    sortBy,
+    artist: artistFilter,
+    page: requestedPage,
+    searchQuery: query,
+  } = activeFilters;
 
-  const updateFilters = (patch: Partial<HomeFilterState>) => {
-    const next: HomeFilterState = { ...activeFilters, ...patch };
-    if (onFiltersChange) onFiltersChange(next);
-    else setLocalFilters(next);
-  };
+  const updateFilters = useCallback(
+    (patch: Partial<HomeFilterState>) => {
+      const resetsPage =
+        patch.category !== undefined ||
+        patch.artist !== undefined ||
+        patch.difficulty !== undefined ||
+        patch.keyFilter !== undefined ||
+        patch.searchQuery !== undefined ||
+        patch.sortBy !== undefined ||
+        patch.groupBy !== undefined;
+      const next: HomeFilterState = {
+        ...activeFilters,
+        ...patch,
+        ...(resetsPage && patch.page === undefined ? { page: 1 } : {}),
+      };
+      if (
+        (patch.category !== undefined && patch.category !== activeFilters.category && patch.artist === undefined) ||
+        (next.category !== 'pop' && next.category !== 'etude')
+      ) {
+        next.artist = 'all';
+      }
+      if (onFiltersChange) onFiltersChange(next);
+      else setLocalFilters(next);
+    },
+    [activeFilters, onFiltersChange],
+  );
 
   useEffect(() => {
     if (restoreScrollY <= 0) return;
@@ -250,10 +485,44 @@ export const HomePage: React.FC<HomePageProps> = ({
     return () => window.cancelAnimationFrame(rafId);
   }, [restoreScrollY]);
 
+  const entryMetaMap = useMemo(() => {
+    const map = new Map<string, CatalogDerivedMeta>();
+    for (const entry of SONG_CATALOG) {
+      const details = resolveSongDetails(entry);
+      const artist = extractDisplayArtist(entry.composer);
+      const popularity = getSongPopularity(entry);
+      const estSeconds = getEstimatedSeconds(entry);
+      const aliasLine = buildCleanAliasLine(entry, details);
+      const haystack = [
+        entry.titleZh,
+        entry.titleEn,
+        entry.composer,
+        artist,
+        entry.keySignature.labelZh,
+        entry.keySignature.labelEn,
+        entry.keySignature.tonic,
+        entry.difficultyLabel,
+        CATEGORY_SECTION_META[entry.category].title,
+        ...entry.techniqueFocus,
+        ...(details.names.popular ?? []),
+        details.names.officialZh ?? '',
+        details.names.officialEn ?? '',
+        details.names.original ?? '',
+        details.names.catalogOpus ?? '',
+        details.eraOrStyle ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      map.set(entry.id, { artist, popularity, estSeconds, aliasLine, haystack });
+    }
+    return map;
+  }, []);
+
   const categoryCounts = useMemo(() => {
     const counts: Record<CategoryFilter, number> = {
       all: SONG_CATALOG.length,
       beginner: 0,
+      etude: 0,
       classical: 0,
       pop: 0,
     };
@@ -263,11 +532,58 @@ export const HomePage: React.FC<HomePageProps> = ({
     return counts;
   }, []);
 
+  const showArtistBar = categoryFilter === 'pop' || categoryFilter === 'etude';
+
+  const artistChipItems = useMemo(() => {
+    if (!showArtistBar) return [];
+    const counts = new Map<string, number>();
+    for (const entry of SONG_CATALOG) {
+      if (entry.category !== categoryFilter) continue;
+      const artist = entryMetaMap.get(entry.id)?.artist ?? extractDisplayArtist(entry.composer);
+      counts.set(artist, (counts.get(artist) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'));
+  }, [entryMetaMap, categoryFilter, showArtistBar]);
+
+  const compareSongs = useCallback(
+    (a: SongCatalogEntry, b: SongCatalogEntry): number => {
+      const ma = entryMetaMap.get(a.id);
+      const mb = entryMetaMap.get(b.id);
+      const popDiff = (mb?.popularity ?? 0) - (ma?.popularity ?? 0);
+      const titleDiff = a.titleZh.localeCompare(b.titleZh, 'zh-CN');
+
+      switch (sortBy) {
+        case 'difficulty-asc':
+          return a.difficulty - b.difficulty || popDiff || titleDiff;
+        case 'difficulty-desc':
+          return b.difficulty - a.difficulty || popDiff || titleDiff;
+        case 'duration-asc':
+          return (ma?.estSeconds ?? 0) - (mb?.estSeconds ?? 0) || popDiff || titleDiff;
+        case 'duration-desc':
+          return (mb?.estSeconds ?? 0) - (ma?.estSeconds ?? 0) || popDiff || titleDiff;
+        case 'bpm-desc':
+          return b.bpm - a.bpm || popDiff || titleDiff;
+        case 'title':
+          return titleDiff || popDiff;
+        case 'popular':
+        default:
+          return popDiff || a.difficulty - b.difficulty || titleDiff;
+      }
+    },
+    [entryMetaMap, sortBy],
+  );
+
   const filteredSongs = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return SONG_CATALOG.filter((entry) => {
       if (categoryFilter !== 'all' && entry.category !== categoryFilter) {
         return false;
+      }
+      if (showArtistBar && artistFilter !== 'all') {
+        const artist = entryMetaMap.get(entry.id)?.artist ?? extractDisplayArtist(entry.composer);
+        if (artist !== artistFilter) return false;
       }
       if (difficultyFilter !== 'all' && entry.difficulty !== difficultyFilter) {
         return false;
@@ -276,43 +592,24 @@ export const HomePage: React.FC<HomePageProps> = ({
         return false;
       }
       if (normalizedQuery) {
-        const details = resolveSongDetails(entry);
-        const haystack = [
-          entry.titleZh,
-          entry.titleEn,
-          entry.composer,
-          entry.keySignature.labelZh,
-          entry.keySignature.labelEn,
-          entry.keySignature.tonic,
-          entry.difficultyLabel,
-          CATEGORY_SECTION_META[entry.category].title,
-          ...entry.techniqueFocus,
-          ...(details.names.popular ?? []),
-          details.names.officialZh ?? '',
-          details.names.officialEn ?? '',
-          details.names.original ?? '',
-          details.names.catalogOpus ?? '',
-          details.eraOrStyle ?? '',
-        ]
-          .join(' ')
-          .toLowerCase();
+        const haystack = entryMetaMap.get(entry.id)?.haystack ?? '';
         if (!haystack.includes(normalizedQuery)) {
           return false;
         }
       }
       return true;
     });
-  }, [categoryFilter, difficultyFilter, keyFilter, query]);
+  }, [categoryFilter, artistFilter, difficultyFilter, keyFilter, query, entryMetaMap]);
 
-  const sections = useMemo<SongSection[]>(() => {
+  const allSections = useMemo<SongSection[]>(() => {
     if (groupBy === 'category') {
-      const order: SongCategory[] = ['beginner', 'classical', 'pop'];
+      const order: SongCategory[] = ['beginner', 'etude', 'classical', 'pop'];
       return order
         .map((cat) => ({
           key: `cat-${cat}`,
           title: CATEGORY_SECTION_META[cat].title,
           subtitle: CATEGORY_SECTION_META[cat].subtitle,
-          items: filteredSongs.filter((s) => s.category === cat),
+          items: filteredSongs.filter((s) => s.category === cat).sort(compareSongs),
         }))
         .filter((sec) => sec.items.length > 0);
     }
@@ -328,9 +625,39 @@ export const HomePage: React.FC<HomePageProps> = ({
           key: `diff-${t.level}`,
           title: t.title,
           subtitle: t.subtitle,
-          items: filteredSongs.filter((s) => s.difficulty === t.level),
+          items: filteredSongs.filter((s) => s.difficulty === t.level).sort(compareSongs),
         }))
         .filter((sec) => sec.items.length > 0);
+    }
+
+    if (groupBy === 'artist') {
+      const groups = new Map<string, SongCatalogEntry[]>();
+      for (const s of filteredSongs) {
+        const artist = entryMetaMap.get(s.id)?.artist ?? extractDisplayArtist(s.composer);
+        const list = groups.get(artist);
+        if (list) list.push(s);
+        else groups.set(artist, [s]);
+      }
+      return [...groups.entries()]
+        .map(([artist, items]) => {
+          const sortedItems = items.sort(compareSongs);
+          const maxPop = Math.max(
+            ...sortedItems.map((it) => entryMetaMap.get(it.id)?.popularity ?? 0),
+          );
+          return {
+            key: `artist-${artist}`,
+            title: artist,
+            subtitle: sortedItems[0]?.composer !== artist ? sortedItems[0]?.composer : undefined,
+            items: sortedItems,
+            maxPop,
+          };
+        })
+        .sort(
+          (a, b) =>
+            b.items.length - a.items.length ||
+            b.maxPop - a.maxPop ||
+            a.title.localeCompare(b.title, 'zh-CN'),
+        );
     }
 
     const keyGroups: { key: 'natural' | 'sharp' | 'flat'; title: string; subtitle: string }[] = [
@@ -343,21 +670,83 @@ export const HomePage: React.FC<HomePageProps> = ({
         key: `key-${g.key}`,
         title: g.title,
         subtitle: g.subtitle,
-        items: filteredSongs.filter((s) => getKeyGroup(s.keySignature.sharps) === g.key),
+        items: filteredSongs
+          .filter((s) => getKeyGroup(s.keySignature.sharps) === g.key)
+          .sort(compareSongs),
       }))
       .filter((sec) => sec.items.length > 0);
-  }, [filteredSongs, groupBy]);
+  }, [filteredSongs, groupBy, compareSongs, entryMetaMap]);
+
+  const orderedCount = filteredSongs.length;
+  const totalPages = Math.max(1, Math.ceil(orderedCount / PAGE_SIZE));
+  const safePage = Math.max(
+    1,
+    Math.min(totalPages, Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 1),
+  );
+  const pageStartIdx = (safePage - 1) * PAGE_SIZE;
+  const pageEndIdx = Math.min(orderedCount, pageStartIdx + PAGE_SIZE);
+
+  const sections = useMemo<SongSection[]>(() => {
+    if (orderedCount <= PAGE_SIZE) return allSections;
+    const flatOrdered: SongCatalogEntry[] = [];
+    for (const sec of allSections) {
+      for (const item of sec.items) {
+        flatOrdered.push(item);
+      }
+    }
+    const pageIds = new Set<string>(
+      flatOrdered.slice(pageStartIdx, pageEndIdx).map((item) => item.id),
+    );
+    return allSections
+      .map((sec) => ({
+        ...sec,
+        items: sec.items.filter((item) => pageIds.has(item.id)),
+      }))
+      .filter((sec) => sec.items.length > 0);
+  }, [allSections, orderedCount, pageStartIdx, pageEndIdx]);
+
+  const pageNumbers = useMemo<(number | 'ellipsis-start' | 'ellipsis-end')[]>(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages: (number | 'ellipsis-start' | 'ellipsis-end')[] = [1];
+    const windowStart = Math.max(2, safePage - 1);
+    const windowEnd = Math.min(totalPages - 1, safePage + 1);
+    if (windowStart > 2) pages.push('ellipsis-start');
+    for (let p = windowStart; p <= windowEnd; p++) pages.push(p);
+    if (windowEnd < totalPages - 1) pages.push('ellipsis-end');
+    pages.push(totalPages);
+    return pages;
+  }, [safePage, totalPages]);
+
+  const handlePageChange = useCallback(
+    (nextPage: number) => {
+      const clamped = Math.max(1, Math.min(totalPages, nextPage));
+      if (clamped === safePage) return;
+      updateFilters({ page: clamped });
+      window.requestAnimationFrame(() => {
+        if (resultsTopRef.current) {
+          resultsTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (pageRef.current) {
+          pageRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    },
+    [safePage, totalPages, updateFilters],
+  );
 
   const hasActiveFilters =
     categoryFilter !== 'all' ||
     difficultyFilter !== 'all' ||
     keyFilter !== 'all' ||
+    artistFilter !== 'all' ||
+    sortBy !== 'popular' ||
     query.trim().length > 0;
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback(() => {
     if (onFiltersChange) onFiltersChange(DEFAULT_HOME_FILTERS);
     else setLocalFilters(DEFAULT_HOME_FILTERS);
-  };
+  }, [onFiltersChange]);
 
   return (
     <div
@@ -369,6 +758,19 @@ export const HomePage: React.FC<HomePageProps> = ({
     >
       <div className="home-ambient-grid" aria-hidden="true" />
       <div className="home-inner">
+        <div className="home-top-actions">
+          <a
+            className="github-pill-link"
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="访问 PianoVis GitHub 开源仓库"
+          >
+            <GitHubOctocatIcon size={15} />
+            <span>GitHub 开源</span>
+          </a>
+        </div>
+
         <header className="home-hero">
           <div className="brand-mark">
             <div className="brand-icon" aria-hidden="true">
@@ -451,7 +853,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* Search + Multi-Dimensional Filter Chips */}
+          {/* Search + Multi-Dimensional Filter Chips + Sort */}
           <div className="filter-panel">
             <div className="search-field">
               <Search size={15} className="search-icon" aria-hidden="true" />
@@ -460,7 +862,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="search-input"
                 value={query}
                 onChange={(e) => updateFilters({ searchQuery: e.target.value })}
-                placeholder="搜索曲名、周杰伦、林俊杰、肖邦、贝多芬或调号…"
+                placeholder="搜索曲名、周杰伦、林俊杰、陈奕迅、邓丽君、王菲、肖邦、贝多芬或调号…"
                 aria-label="搜索曲目"
               />
               {query && (
@@ -506,25 +908,113 @@ export const HomePage: React.FC<HomePageProps> = ({
                 ))}
               </div>
 
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  className="filter-reset-btn"
-                  onClick={handleResetFilters}
-                >
-                  <RotateCcw size={12} />
-                  重置筛选
-                </button>
-              )}
+              <div className="filter-controls-right">
+                <label className="sort-select-wrap" aria-label="曲目排序方式">
+                  <ArrowUpDown size={12} className="sort-select-icon" aria-hidden="true" />
+                  <select
+                    className="sort-select"
+                    value={sortBy}
+                    onChange={(e) => updateFilters({ sortBy: e.target.value as SortByMode })}
+                    aria-label="排序方式"
+                  >
+                    {SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    className="filter-reset-btn"
+                    onClick={handleResetFilters}
+                  >
+                    <RotateCcw size={12} />
+                    重置筛选
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
+          {/* Pop Artist / Etude Method Chip Bar */}
+          {showArtistBar && artistChipItems.length > 0 && (
+            <div
+              className={`artist-filter-panel ${categoryFilter === 'etude' ? 'is-etude' : ''}`}
+              aria-label={categoryFilter === 'etude' ? '练习曲作曲家与教材筛选' : '流行歌手筛选'}
+            >
+              <div className="artist-filter-head">
+                <span className="artist-filter-title">
+                  <Users size={13} aria-hidden="true" />
+                  {categoryFilter === 'etude' ? '作曲家 / 教材筛选' : '歌手筛选'}
+                  <span className="artist-filter-meta">共 {artistChipItems.length} 位</span>
+                </span>
+                <button
+                  type="button"
+                  className="artist-toggle-btn"
+                  onClick={() => setArtistBarExpanded((prev) => !prev)}
+                  aria-expanded={artistBarExpanded}
+                >
+                  {artistBarExpanded ? (
+                    <>
+                      收起
+                      <ChevronUp size={13} />
+                    </>
+                  ) : (
+                    <>
+                      展开
+                      <ChevronDown size={13} />
+                    </>
+                  )}
+                </button>
+              </div>
+              {artistBarExpanded && (
+                <div
+                  className="artist-chip-list"
+                  role="group"
+                  aria-label={categoryFilter === 'etude' ? '选择作曲家或教材' : '选择歌手'}
+                >
+                  <button
+                    type="button"
+                    className={`artist-chip ${artistFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => updateFilters({ artist: 'all' })}
+                    aria-pressed={artistFilter === 'all'}
+                  >
+                    <span>{categoryFilter === 'etude' ? '全部练习曲' : '全部歌手'}</span>
+                    <span className="artist-chip-count">{categoryCounts[categoryFilter]}</span>
+                  </button>
+                  {artistChipItems.map((a) => {
+                    const isActive = artistFilter === a.name;
+                    return (
+                      <button
+                        key={a.name}
+                        type="button"
+                        className={`artist-chip ${isActive ? 'active' : ''}`}
+                        onClick={() =>
+                          updateFilters({ artist: isActive ? 'all' : a.name })
+                        }
+                        aria-pressed={isActive}
+                      >
+                        <span>{a.name}</span>
+                        <span className="artist-chip-count">{a.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Summary Row */}
-          <div className="section-header">
+          <div ref={resultsTopRef} className="section-header">
             <h2 className="section-title">
               精选曲库
               <span className="section-count-pill">
-                显示 {filteredSongs.length} / {SONG_CATALOG.length} 首
+                {orderedCount > PAGE_SIZE
+                  ? `显示 ${pageStartIdx + 1}–${pageEndIdx} / 共 ${orderedCount} 首`
+                  : `显示 ${orderedCount} / ${SONG_CATALOG.length} 首`}
               </span>
             </h2>
             <div className="section-meta">
@@ -550,11 +1040,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           {sections.length === 0 ? (
             <div className="empty-catalog-state">
               <p>未找到符合当前筛选条件的曲目</p>
-              <button
-                type="button"
-                className="play-cta"
-                onClick={handleResetFilters}
-              >
+              <button type="button" className="play-cta" onClick={handleResetFilters}>
                 <RotateCcw size={13} />
                 清空筛选查看全部曲目
               </button>
@@ -575,131 +1061,72 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                   <div className="song-grid">
                     {section.items.map((entry) => {
-                      const estSeconds = (entry.totalBeats / Math.max(1, entry.bpm)) * 60;
-                      const isLoading = loadingSongId === entry.id;
-                      const entryDetails = resolveSongDetails(entry);
-                      const subMetaParts: string[] = [];
-                      if (
-                        entryDetails.names.original &&
-                        entryDetails.names.original !== entry.titleZh &&
-                        entryDetails.names.original !== entry.titleEn
-                      ) {
-                        subMetaParts.push(entryDetails.names.original);
-                      } else if (
-                        entryDetails.names.popular &&
-                        entryDetails.names.popular.length > 0
-                      ) {
-                        const diffAlias = entryDetails.names.popular.find(
-                          (a) => a !== entry.titleZh && a !== entry.titleEn,
-                        );
-                        if (diffAlias) subMetaParts.push(`又名 ${diffAlias}`);
-                      }
-                      if (entryDetails.names.catalogOpus) {
-                        subMetaParts.push(entryDetails.names.catalogOpus);
-                      }
-                      const aliasLine = subMetaParts.slice(0, 2).join(' · ');
-
+                      const meta = entryMetaMap.get(entry.id);
                       return (
-                        <button
+                        <SongCard
                           key={entry.id}
-                          type="button"
-                          className={`song-card ${isLoading ? 'is-loading' : ''}`}
-                          style={{ '--card-accent': entry.accentColor } as React.CSSProperties}
+                          entry={entry}
+                          estSeconds={meta?.estSeconds ?? getEstimatedSeconds(entry)}
+                          aliasLine={meta?.aliasLine ?? ''}
+                          isLoading={loadingSongId === entry.id}
                           disabled={loadingSongId !== null}
-                          onClick={() => onSelectSong(entry)}
-                        >
-                          <div className="song-preview-wrap">
-                            <PianoRollPreview entry={entry} />
-                            <div className="song-card-top">
-                              <span className="difficulty-badge">
-                                <span className="diff-dots" aria-hidden="true">
-                                  {[1, 2, 3].map((lvl) => (
-                                    <span
-                                      key={lvl}
-                                      className={`diff-dot ${lvl <= entry.difficulty ? 'filled' : ''}`}
-                                    />
-                                  ))}
-                                </span>
-                                {entry.difficultyLabel}
-                              </span>
-                              <span className="duration-badge">
-                                {formatTime(estSeconds)}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="song-title-row">
-                            <h4 className="song-title-zh">{entry.titleZh}</h4>
-                            <span className={`cat-pill cat-${entry.category}`}>
-                              {CATEGORY_BADGE_LABEL[entry.category]}
-                            </span>
-                          </div>
-                          <div className="song-title-en">{entry.titleEn}</div>
-                          {aliasLine && (
-                            <div className="song-alias-line" title={aliasLine}>
-                              {aliasLine}
-                            </div>
-                          )}
-                          <div className="song-composer">{entry.composer}</div>
-
-                          <div className="song-meta-chips">
-                            <span
-                              className="meta-chip"
-                              title={formatKeySignatureBilingual(entry.keySignature)}
-                            >
-                              {formatKeySignatureBilingual(entry.keySignature)}
-                            </span>
-                            <span
-                              className="meta-chip"
-                              title={MUSIC_TERM_LABELS.timeSignature}
-                            >
-                              {entry.timeSignature.numerator}/{entry.timeSignature.denominator}
-                            </span>
-                            <span
-                              className="meta-chip"
-                              style={{ whiteSpace: 'normal', lineHeight: 1.25 }}
-                              title={`${entry.bpm} ${MUSIC_TERM_LABELS.bpm} · ${formatTempoMarkingBilingual(entry.tempoMarking)}`}
-                            >
-                              <Activity size={11} opacity={0.8} style={{ flexShrink: 0 }} />
-                              {entry.bpm} BPM · {formatTempoMarkingBilingual(entry.tempoMarking)}
-                            </span>
-                          </div>
-
-                          <p className="song-desc">{entry.description}</p>
-
-                          <div className="song-focus-row">
-                            {entry.techniqueFocus.map((tag) => (
-                              <span key={tag} className="focus-tag">
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-
-                          <div className="song-card-footer">
-                            <span className="song-note-count">
-                              {entry.noteCount} 个音符事件
-                            </span>
-                            <span className="play-cta">
-                              {isLoading ? (
-                                <>
-                                  <Loader2 size={13} className="spin-icon" />
-                                  正在加载…
-                                </>
-                              ) : (
-                                <>
-                                  <Play size={13} fill="currentColor" />
-                                  点击演奏
-                                </>
-                              )}
-                            </span>
-                          </div>
-                        </button>
+                          onSelectSong={onSelectSong}
+                        />
                       );
                     })}
                   </div>
                 </div>
               ))}
             </div>
+          )}
+
+          {orderedCount > PAGE_SIZE && (
+            <nav className="catalog-pagination" aria-label="曲库分页导航">
+              <div className="pagination-info">
+                共 {orderedCount} 首 · 第 {safePage} / {totalPages} 页（显示 {pageStartIdx + 1}–{pageEndIdx} 首）
+              </div>
+              <div className="pagination-controls">
+                <button
+                  type="button"
+                  className="pagination-btn pagination-nav-btn"
+                  disabled={safePage <= 1}
+                  onClick={() => handlePageChange(safePage - 1)}
+                  aria-label="上一页"
+                >
+                  <ChevronLeft size={14} />
+                  <span>上一页</span>
+                </button>
+
+                {pageNumbers.map((token) =>
+                  typeof token === 'number' ? (
+                    <button
+                      key={token}
+                      type="button"
+                      className={`pagination-btn pagination-page-btn ${token === safePage ? 'active' : ''}`}
+                      onClick={() => handlePageChange(token)}
+                      aria-current={token === safePage ? 'page' : undefined}
+                    >
+                      {token}
+                    </button>
+                  ) : (
+                    <span key={token} className="pagination-ellipsis" aria-hidden="true">
+                      …
+                    </span>
+                  ),
+                )}
+
+                <button
+                  type="button"
+                  className="pagination-btn pagination-nav-btn"
+                  disabled={safePage >= totalPages}
+                  onClick={() => handlePageChange(safePage + 1)}
+                  aria-label="下一页"
+                >
+                  <span>下一页</span>
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </nav>
           )}
         </section>
 

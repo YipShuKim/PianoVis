@@ -35,6 +35,7 @@ export interface ControlBarProps {
   onTogglePlay: () => void;
   onRestart: () => void;
   onSeekBeat: (beat: number) => void;
+  onResetCamera?: () => void;
   onUpdateSettings: (patch: Partial<VisualizerSettings>) => void;
 }
 
@@ -67,6 +68,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   onTogglePlay,
   onRestart,
   onSeekBeat,
+  onResetCamera,
   onUpdateSettings,
 }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -402,7 +404,12 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             <Timer size={16} />
           </button>
 
-          <div className="segmented" role="group" aria-label="相机视角">
+          <div
+            className="segmented"
+            role="group"
+            aria-label="相机视角"
+            title="滚轮缩放 · 拖空白平移/俯仰 · 右键旋转 · 双击或再点预设复位"
+          >
             <span
               className="segmented-icon"
               aria-hidden="true"
@@ -414,8 +421,11 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
                 key={cam.value}
                 type="button"
                 className={`segmented-btn ${settings.cameraPreset === cam.value ? 'active-gold' : ''}`}
-                title={cam.title}
-                onClick={() => onUpdateSettings({ cameraPreset: cam.value })}
+                title={`${cam.title}（滚轮缩放 · 拖空白平移/俯仰 · 右键旋转 · 双击或再点预设复位）`}
+                onClick={() => {
+                  onUpdateSettings({ cameraPreset: cam.value });
+                  onResetCamera?.();
+                }}
               >
                 {cam.label}
               </button>

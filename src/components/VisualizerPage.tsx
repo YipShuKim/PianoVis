@@ -8,7 +8,11 @@ import {
   Settings,
 } from 'lucide-react';
 import {
+  DynamicMarking,
   FingerNumber,
+  KeySignature,
+  NoteBadgeMode,
+  NoteEvent,
   PlaybackSnapshot,
   SongDefinition,
   VisualizerSettings,
@@ -23,7 +27,14 @@ import { SettingsDrawer } from './SettingsDrawer';
 import { SongInfoDrawer } from './SongInfoDrawer';
 import { PedalLyreWidget } from './PedalLyreWidget';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
-import { dynamicToLabelZh, formatNoteBadgeText } from '../utils/musicTheory';
+import {
+  dynamicToLabelZh,
+  formatKeySignatureBilingual,
+  formatNoteBadgeText,
+  formatTempoMarkingBilingual,
+  MUSIC_TERM_LABELS,
+  PEDAL_LABELS,
+} from '../utils/musicTheory';
 
 export interface VisualizerPageProps {
   song: SongDefinition;
@@ -70,6 +81,279 @@ function createInitialSnapshot(song: SongDefinition, settings: VisualizerSetting
   };
 }
 
+interface DiscreteUiState {
+  isPlaying: boolean;
+  currentDynamic: DynamicMarking;
+  effectiveBpm: number;
+  scorePedalActive: boolean;
+  totalBeats: number;
+  totalTimeSec: number;
+}
+
+interface StripItem {
+  midi: number;
+  finger: FingerNumber;
+}
+
+interface StripState {
+  rh: StripItem[];
+  lh: StripItem[];
+  lingeringRh: boolean;
+  lingeringLh: boolean;
+}
+
+function sameStripItems(a: StripItem[], b: StripItem[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].midi !== b[i].midi || a[i].finger !== b[i].finger) return false;
+  }
+  return true;
+}
+
+function formatMeasureBeat(
+  measure: number,
+  beatInMeasure: number,
+  beatUnitFactor: number,
+): string {
+  const measureDisplay = measure === 0 ? '弱起' : `第 ${measure} 小节`;
+  const displayBeatNum = Math.floor(beatInMeasure * beatUnitFactor) + 1;
+  return `${measureDisplay} · ${displayBeatNum} 拍`;
+}
+
+interface LiveNoteStripProps {
+  song: SongDefinition;
+  noteBadgeMode: NoteBadgeMode;
+  keySignature: KeySignature;
+  updaterRef: React.MutableRefObject<((activeNotes: NoteEvent[]) => void) | null>;
+}
+
+const LiveNoteStripInner: React.FC<LiveNoteStripProps> = ({
+  song,
+  noteBadgeMode,
+  keySignature,
+  updaterRef,
+}) => {
+  const [stripState, setStripState] = useState<StripState>({
+    rh: [],
+    lh: [],
+    lingeringRh: false,
+    lingeringLh: false,
+  });
+  const rhLingerRef = useRef<number | null>(null);
+  const lhLingerRef = useRef<number | null>(null);
+  const lastEmitTsRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (rhLingerRef.current !== null) {
+      window.clearTimeout(rhLingerRef.current);
+      rhLingerRef.current = null;
+    }
+    if (lhLingerRef.current !== null) {
+      window.clearTimeout(lhLingerRef.current);
+      lhLingerRef.current = null;
+    }
+    lastEmitTsRef.current = 0;
+    setStripState({ rh: [], lh: [], lingeringRh: false, lingeringLh: false });
+  }, [song]);
+
+  useEffect(() => {
+    return () => {
+      if (rhLingerRef.current !== null) window.clearTimeout(rhLingerRef.current);
+      if (lhLingerRef.current !== null) window.clearTimeout(lhLingerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const updateNotes = (activeNotes: NoteEvent[]) => {
+      const now = performance.now();
+      if (activeNotes.length > 0 && now - lastEmitTsRef.current < 75) {
+        return;
+      }
+
+      const rhMap = new Map<number, FingerNumber>();
+      const lhMap = new Map<number, FingerNumber>();
+      for (let i = 0; i < activeNotes.length; i++) {
+        const n = activeNotes[i];
+        if (n.hand === 'right') {
+          if (!rhMap.has(n.midi)) rhMap.set(n.midi, n.finger);
+        } else {
+          if (!lhMap.has(n.midi)) lhMap.set(n.midi, n.finger);
+        }
+      }
+      const nextRh = [...rhMap.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .slice(-5)
+        .map(([midi, finger]) => ({ midi, finger }));
+      const nextLh = [...lhMap.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .slice(0, 5)
+        .map(([midi, finger]) => ({ midi, finger }));
+
+      let rhChanged = false;
+      let lhChanged = false;
+
+      if (nextRh.length > 0) {
+        if (rhLingerRef.current !== null) {
+          window.clearTimeout(rhLingerRef.current);
+          rhLingerRef.current = null;
+        }
+        rhChanged = true;
+      } else if (rhLingerRef.current === null) {
+        rhLingerRef.current = window.setTimeout(() => {
+          rhLingerRef.current = null;
+          setStripState((prev) =>
+            prev.rh.length === 0 && !prev.lingeringRh
+              ? prev
+              : { ...prev, rh: [], lingeringRh: false },
+          );
+        }, 220);
+        rhChanged = true;
+      }
+
+      if (nextLh.length > 0) {
+        if (lhLingerRef.current !== null) {
+          window.clearTimeout(lhLingerRef.current);
+          lhLingerRef.current = null;
+        }
+        lhChanged = true;
+      } else if (lhLingerRef.current === null) {
+        lhLingerRef.current = window.setTimeout(() => {
+          lhLingerRef.current = null;
+          setStripState((prev) =>
+            prev.lh.length === 0 && !prev.lingeringLh
+              ? prev
+              : { ...prev, lh: [], lingeringLh: false },
+          );
+        }, 220);
+        lhChanged = true;
+      }
+
+      if (!rhChanged && !lhChanged) return;
+
+      lastEmitTsRef.current = now;
+      setStripState((prev) => {
+        let outRh = prev.rh;
+        let outLingeringRh = prev.lingeringRh;
+        let outLh = prev.lh;
+        let outLingeringLh = prev.lingeringLh;
+        let mutated = false;
+
+        if (nextRh.length > 0) {
+          if (!sameStripItems(prev.rh, nextRh) || prev.lingeringRh) {
+            outRh = nextRh;
+            outLingeringRh = false;
+            mutated = true;
+          }
+        } else if (prev.rh.length > 0 && !prev.lingeringRh) {
+          outLingeringRh = true;
+          mutated = true;
+        }
+
+        if (nextLh.length > 0) {
+          if (!sameStripItems(prev.lh, nextLh) || prev.lingeringLh) {
+            outLh = nextLh;
+            outLingeringLh = false;
+            mutated = true;
+          }
+        } else if (prev.lh.length > 0 && !prev.lingeringLh) {
+          outLingeringLh = true;
+          mutated = true;
+        }
+
+        return mutated
+          ? {
+              rh: outRh,
+              lh: outLh,
+              lingeringRh: outLingeringRh,
+              lingeringLh: outLingeringLh,
+            }
+          : prev;
+      });
+    };
+
+    updaterRef.current = updateNotes;
+    return () => {
+      if (updaterRef.current === updateNotes) {
+        updaterRef.current = null;
+      }
+    };
+  }, [updaterRef]);
+
+  const liveRhLabels = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (let i = 0; i < stripState.rh.length; i++) {
+      const item = stripState.rh[i];
+      const label = formatNoteBadgeText(
+        item.midi,
+        item.finger,
+        noteBadgeMode,
+        keySignature,
+      );
+      if (label && !seen.has(label)) {
+        seen.add(label);
+        out.push(label);
+      }
+    }
+    return out;
+  }, [stripState.rh, noteBadgeMode, keySignature]);
+
+  const liveLhLabels = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (let i = 0; i < stripState.lh.length; i++) {
+      const item = stripState.lh[i];
+      const label = formatNoteBadgeText(
+        item.midi,
+        item.finger,
+        noteBadgeMode,
+        keySignature,
+      );
+      if (label && !seen.has(label)) {
+        seen.add(label);
+        out.push(label);
+      }
+    }
+    return out;
+  }, [stripState.lh, noteBadgeMode, keySignature]);
+
+  if (liveRhLabels.length === 0 && liveLhLabels.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="live-note-strip" aria-live="off" aria-hidden="true">
+      {liveLhLabels.length > 0 && (
+        <div
+          className={`live-note-group ${stripState.lingeringLh ? 'is-lingering' : ''}`}
+        >
+          {liveLhLabels.map((label) => (
+            <span key={`lh-${label}`} className="live-note-pill is-lh">
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+      {liveLhLabels.length > 0 && liveRhLabels.length > 0 && (
+        <span className="live-note-divider" />
+      )}
+      {liveRhLabels.length > 0 && (
+        <div
+          className={`live-note-group ${stripState.lingeringRh ? 'is-lingering' : ''}`}
+        >
+          {liveRhLabels.map((label) => (
+            <span key={`rh-${label}`} className="live-note-pill is-rh">
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const LiveNoteStrip = React.memo(LiveNoteStripInner);
+
 export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   song,
   settings,
@@ -91,21 +375,44 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [snapshot, setSnapshot] = useState<PlaybackSnapshot>(() =>
-    createInitialSnapshot(song, settings),
-  );
-  const snapshotRef = useRef<PlaybackSnapshot>(snapshot);
-  const lastUiEmitTsRef = useRef<number>(0);
-  const lastUiKeyRef = useRef<string>('');
 
-  const effectivePedalActive = snapshot.pedalActive || manualPedal;
-  const snapshotWithPedal = useMemo(
-    () =>
-      effectivePedalActive === snapshot.pedalActive
-        ? snapshot
-        : { ...snapshot, pedalActive: effectivePedalActive },
-    [snapshot, effectivePedalActive],
+  const initialSnapshot = useMemo(
+    () => createInitialSnapshot(song, settings),
+    // Rebuild initial fallback only when song changes; live frames flow via snapshotRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [song],
   );
+  const snapshotRef = useRef<PlaybackSnapshot>(initialSnapshot);
+
+  // Truly discrete UI state (updates only on play/pause, tempo, dynamic, pedal flip).
+  const [uiState, setUiState] = useState<DiscreteUiState>(() => ({
+    isPlaying: initialSnapshot.isPlaying,
+    currentDynamic: initialSnapshot.currentDynamic,
+    effectiveBpm: Math.round(initialSnapshot.effectiveBpm),
+    scorePedalActive: initialSnapshot.pedalActive,
+    totalBeats: initialSnapshot.totalBeats,
+    totalTimeSec: initialSnapshot.totalTimeSec,
+  }));
+
+  // Separate throttled snapshot state used ONLY when sheet music view is mounted.
+  const [sheetSnapshot, setSheetSnapshot] = useState<PlaybackSnapshot>(initialSnapshot);
+  const lastSheetEmitTsRef = useRef<number>(0);
+  const lastSheetActiveKeyRef = useRef<string>('');
+
+  // Imperative DOM/child updaters to keep steady 60–120fps playback at near-zero React renders.
+  const progressUpdaterRef = useRef<
+    ((beat: number, timeSec: number, totalBeats: number) => void) | null
+  >(null);
+  const noteStripUpdaterRef = useRef<((activeNotes: NoteEvent[]) => void) | null>(null);
+  const measureBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const velocityFillRef = useRef<HTMLDivElement | null>(null);
+  const lastMeasureTextRef = useRef<string>('');
+  const lastVelocityPctRef = useRef<number>(-1);
+
+  const effectivePedalActive = uiState.scorePedalActive || manualPedal;
+  const beatUnitFactor = song.timeSignature.denominator === 8 ? 2 : 1;
+  const beatUnitFactorRef = useRef(beatUnitFactor);
+  beatUnitFactorRef.current = beatUnitFactor;
 
   // Ensure snapshotRef always reflects manual sustain pedal state immediately
   useEffect(() => {
@@ -127,6 +434,41 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     setManualActiveNotes((prev) => updater(prev));
   }, []);
 
+  const syncDomFromSnapshot = useCallback((next: PlaybackSnapshot) => {
+    progressUpdaterRef.current?.(
+      next.currentBeat,
+      next.currentTimeSec,
+      next.totalBeats,
+    );
+
+    const measureEl = measureBadgeRef.current;
+    if (measureEl) {
+      const text = formatMeasureBeat(
+        next.currentMeasure,
+        next.currentBeatInMeasure,
+        beatUnitFactorRef.current,
+      );
+      if (text !== lastMeasureTextRef.current) {
+        lastMeasureTextRef.current = text;
+        measureEl.textContent = text;
+      }
+    }
+
+    const velEl = velocityFillRef.current;
+    if (velEl) {
+      let peak = 0;
+      const notes = next.activeNotes;
+      for (let i = 0; i < notes.length; i++) {
+        if (notes[i].velocity > peak) peak = notes[i].velocity;
+      }
+      const pct = notes.length === 0 ? 0 : Math.round(Math.min(1, peak) * 100);
+      if (pct !== lastVelocityPctRef.current) {
+        lastVelocityPctRef.current = pct;
+        velEl.style.transform = `scaleX(${pct / 100})`;
+      }
+    }
+  }, []);
+
   // Initialize PlaybackEngine and bind audio callbacks
   useEffect(() => {
     const engine = new PlaybackEngine();
@@ -136,23 +478,70 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     engine.loadSong(song);
     engine.setSettings(settingsRef.current);
 
-    const unsubSnapshot = engine.subscribe((next) => {
+    lastMeasureTextRef.current = '';
+    lastVelocityPctRef.current = -1;
+    lastSheetEmitTsRef.current = 0;
+    lastSheetActiveKeyRef.current = '';
+
+    const handleSnapshot = (next: PlaybackSnapshot) => {
       const merged = manualPedalRef.current
         ? { ...next, pedalActive: true }
         : next;
       snapshotRef.current = merged;
 
-      const now = performance.now();
-      const beatWhole = Math.floor(next.currentBeatInMeasure);
-      const activeKey = next.activeNotes.map((n) => n.id).join(',');
-      const discreteKey = `${next.isPlaying ? 1 : 0}|${next.currentMeasure}|${beatWhole}|${merged.pedalActive ? 1 : 0}|${next.currentDynamic}|${Math.round(next.effectiveBpm)}|${activeKey}`;
+      // Fast imperative DOM updates (zero React re-renders)
+      syncDomFromSnapshot(next);
 
-      if (discreteKey !== lastUiKeyRef.current || now - lastUiEmitTsRef.current >= 80) {
-        lastUiKeyRef.current = discreteKey;
-        lastUiEmitTsRef.current = now;
-        setSnapshot(next);
+      // Update live note strip only when visible (isolated React.memo subtree)
+      const badgeMode = settingsRef.current.noteBadgeMode;
+      if (
+        badgeMode === 'solfege' ||
+        badgeMode === 'note' ||
+        badgeMode === 'jianpu'
+      ) {
+        noteStripUpdaterRef.current?.(next.activeNotes);
       }
-    });
+
+      // Discrete HUD / ControlBar React state (changes rarely)
+      const roundedBpm = Math.round(next.effectiveBpm);
+      setUiState((prev) =>
+        prev.isPlaying === next.isPlaying &&
+        prev.currentDynamic === next.currentDynamic &&
+        prev.effectiveBpm === roundedBpm &&
+        prev.scorePedalActive === next.pedalActive &&
+        prev.totalBeats === next.totalBeats &&
+        prev.totalTimeSec === next.totalTimeSec
+          ? prev
+          : {
+              isPlaying: next.isPlaying,
+              currentDynamic: next.currentDynamic,
+              effectiveBpm: roundedBpm,
+              scorePedalActive: next.pedalActive,
+              totalBeats: next.totalBeats,
+              totalTimeSec: next.totalTimeSec,
+            },
+      );
+
+      // Only push throttled snapshots to SheetMusicView when sheet mode is active
+      if (settingsRef.current.mode === 'sheet') {
+        const now = performance.now();
+        let activeKey = '';
+        const notes = next.activeNotes;
+        for (let i = 0; i < notes.length; i++) {
+          activeKey += i === 0 ? notes[i].id : `,${notes[i].id}`;
+        }
+        if (
+          activeKey !== lastSheetActiveKeyRef.current ||
+          now - lastSheetEmitTsRef.current >= 100
+        ) {
+          lastSheetActiveKeyRef.current = activeKey;
+          lastSheetEmitTsRef.current = now;
+          setSheetSnapshot(next);
+        }
+      }
+    };
+
+    const unsubSnapshot = engine.subscribe(handleSnapshot);
     const unsubNoteOn = engine.onNoteOn((note) => {
       pianoAudio.noteOn(note.midi, note.velocity, note.id);
     });
@@ -170,9 +559,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     snapshotRef.current = manualPedalRef.current
       ? { ...initialSnap, pedalActive: true }
       : initialSnap;
-    lastUiEmitTsRef.current = performance.now();
-    lastUiKeyRef.current = '';
-    setSnapshot(initialSnap);
+    setSheetSnapshot(initialSnap);
+    syncDomFromSnapshot(initialSnap);
+
     clearAutoPlayTimer();
     autoPlayTimerRef.current = window.setTimeout(() => {
       autoPlayTimerRef.current = null;
@@ -194,13 +583,19 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
     };
-  }, [song, clearAutoPlayTimer]);
+  }, [song, clearAutoPlayTimer, syncDomFromSnapshot]);
 
   // Keep engine settings and audio volume synchronized
   useEffect(() => {
     engineRef.current?.setSettings(settings);
     pianoAudio.setVolume(settings.volume);
-  }, [settings]);
+    if (settings.mode === 'sheet') {
+      setSheetSnapshot(snapshotRef.current);
+    } else if (settings.showDynamics) {
+      lastVelocityPctRef.current = -1;
+      syncDomFromSnapshot(snapshotRef.current);
+    }
+  }, [settings, syncDomFromSnapshot]);
 
   // Forward combined score + manual sustain pedal to audio engine
   useEffect(() => {
@@ -349,145 +744,41 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     };
   }, [drawerOpen, infoOpen, handleRestart, handleTogglePlay, syncManualSet]);
 
-  // Compute live peak velocity for floating dynamics bar in waterfall mode
-  const peakVelocityPct = useMemo(() => {
-    if (snapshot.activeNotes.length === 0) return 0;
-    let peak = 0;
-    for (const n of snapshot.activeNotes) {
-      if (n.velocity > peak) peak = n.velocity;
-    }
-    return Math.round(Math.min(1, peak) * 100);
-  }, [snapshot.activeNotes]);
-
-  // Live Singing / Active Note Strip with smooth ~220ms persistence
+  // Show live singing / active note strip only in note-label modes
   const showLiveNoteStrip =
     settings.noteBadgeMode === 'solfege' ||
     settings.noteBadgeMode === 'note' ||
     settings.noteBadgeMode === 'jianpu';
 
-  const [stripState, setStripState] = useState<{
-    rh: { midi: number; finger: FingerNumber }[];
-    lh: { midi: number; finger: FingerNumber }[];
-    lingeringRh: boolean;
-    lingeringLh: boolean;
-  }>({ rh: [], lh: [], lingeringRh: false, lingeringLh: false });
+  const controlBarSnapshot = useMemo<PlaybackSnapshot>(
+    () => ({
+      ...initialSnapshot,
+      isPlaying: uiState.isPlaying,
+      effectiveBpm: uiState.effectiveBpm,
+      totalBeats: uiState.totalBeats,
+      totalTimeSec: uiState.totalTimeSec,
+      pedalActive: effectivePedalActive,
+      currentDynamic: uiState.currentDynamic,
+    }),
+    [initialSnapshot, uiState, effectivePedalActive],
+  );
 
-  const rhLingerRef = useRef<number | null>(null);
-  const lhLingerRef = useRef<number | null>(null);
+  const initialMeasureText = formatMeasureBeat(
+    initialSnapshot.currentMeasure,
+    initialSnapshot.currentBeatInMeasure,
+    beatUnitFactor,
+  );
+  const tempoMarkingBilingual = useMemo(
+    () => formatTempoMarkingBilingual(song.tempoMarking),
+    [song.tempoMarking],
+  );
+  const keySignatureBilingual = useMemo(
+    () => formatKeySignatureBilingual(song.keySignature),
+    [song.keySignature],
+  );
 
-  useEffect(() => {
-    if (rhLingerRef.current !== null) {
-      window.clearTimeout(rhLingerRef.current);
-      rhLingerRef.current = null;
-    }
-    if (lhLingerRef.current !== null) {
-      window.clearTimeout(lhLingerRef.current);
-      lhLingerRef.current = null;
-    }
-    setStripState({ rh: [], lh: [], lingeringRh: false, lingeringLh: false });
-  }, [song]);
-
-  useEffect(() => {
-    return () => {
-      if (rhLingerRef.current !== null) window.clearTimeout(rhLingerRef.current);
-      if (lhLingerRef.current !== null) window.clearTimeout(lhLingerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    const rhMap = new Map<number, FingerNumber>();
-    const lhMap = new Map<number, FingerNumber>();
-    for (const n of snapshot.activeNotes) {
-      if (n.hand === 'right') {
-        if (!rhMap.has(n.midi)) rhMap.set(n.midi, n.finger);
-      } else {
-        if (!lhMap.has(n.midi)) lhMap.set(n.midi, n.finger);
-      }
-    }
-    const nextRh = [...rhMap.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .slice(-5)
-      .map(([midi, finger]) => ({ midi, finger }));
-    const nextLh = [...lhMap.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .slice(0, 5)
-      .map(([midi, finger]) => ({ midi, finger }));
-
-    if (nextRh.length > 0) {
-      if (rhLingerRef.current !== null) {
-        window.clearTimeout(rhLingerRef.current);
-        rhLingerRef.current = null;
-      }
-      setStripState((prev) => ({ ...prev, rh: nextRh, lingeringRh: false }));
-    } else if (rhLingerRef.current === null) {
-      setStripState((prev) =>
-        prev.rh.length > 0 ? { ...prev, lingeringRh: true } : prev,
-      );
-      rhLingerRef.current = window.setTimeout(() => {
-        rhLingerRef.current = null;
-        setStripState((prev) => ({ ...prev, rh: [], lingeringRh: false }));
-      }, 220);
-    }
-
-    if (nextLh.length > 0) {
-      if (lhLingerRef.current !== null) {
-        window.clearTimeout(lhLingerRef.current);
-        lhLingerRef.current = null;
-      }
-      setStripState((prev) => ({ ...prev, lh: nextLh, lingeringLh: false }));
-    } else if (lhLingerRef.current === null) {
-      setStripState((prev) =>
-        prev.lh.length > 0 ? { ...prev, lingeringLh: true } : prev,
-      );
-      lhLingerRef.current = window.setTimeout(() => {
-        lhLingerRef.current = null;
-        setStripState((prev) => ({ ...prev, lh: [], lingeringLh: false }));
-      }, 220);
-    }
-  }, [snapshot.activeNotes]);
-
-  const liveRhLabels = useMemo(() => {
-    if (!showLiveNoteStrip) return [];
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const item of stripState.rh) {
-      const label = formatNoteBadgeText(
-        item.midi,
-        item.finger,
-        settings.noteBadgeMode,
-        song.keySignature,
-      );
-      if (label && !seen.has(label)) {
-        seen.add(label);
-        out.push(label);
-      }
-    }
-    return out;
-  }, [showLiveNoteStrip, stripState.rh, settings.noteBadgeMode, song.keySignature]);
-
-  const liveLhLabels = useMemo(() => {
-    if (!showLiveNoteStrip) return [];
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const item of stripState.lh) {
-      const label = formatNoteBadgeText(
-        item.midi,
-        item.finger,
-        settings.noteBadgeMode,
-        song.keySignature,
-      );
-      if (label && !seen.has(label)) {
-        seen.add(label);
-        out.push(label);
-      }
-    }
-    return out;
-  }, [showLiveNoteStrip, stripState.lh, settings.noteBadgeMode, song.keySignature]);
-
-  const measureDisplay =
-    snapshot.currentMeasure === 0 ? '弱起' : `第 ${snapshot.currentMeasure} 小节`;
-  const beatUnitFactor = song.timeSignature.denominator === 8 ? 2 : 1;
-  const displayBeatNum = Math.floor(snapshot.currentBeatInMeasure * beatUnitFactor) + 1;
+  const handleCloseInfo = useCallback(() => setInfoOpen(false), []);
+  const handleCloseDrawer = useCallback(() => setDrawerOpen(false), []);
 
   return (
     <div className="visualizer-page">
@@ -530,35 +821,45 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
         {/* Piano Standard Metadata Badges */}
         <div className="hud-badges" aria-label="乐曲乐理与演奏状态">
-          <span className="hud-badge">
+          <span
+            className="hud-badge"
+            title={`${MUSIC_TERM_LABELS.keySignature} · ${keySignatureBilingual}`}
+          >
             调号 <strong>{song.keySignature.labelZh}</strong>
           </span>
-          <span className="hud-badge">
+          <span className="hud-badge" title={MUSIC_TERM_LABELS.timeSignature}>
             拍号{' '}
             <strong>
               {song.timeSignature.numerator}/{song.timeSignature.denominator}
             </strong>
           </span>
-          <span className="hud-badge">
-            <strong>{Math.round(snapshot.effectiveBpm)}</strong> BPM ·{' '}
-            {song.tempoMarking}
-          </span>
-          <span className="hud-badge hud-badge-measure">
-            {measureDisplay} · {displayBeatNum} 拍
+          <span
+            className="hud-badge hud-badge-tempo"
+            title={`${MUSIC_TERM_LABELS.tempo} · ${MUSIC_TERM_LABELS.bpm} · ${tempoMarkingBilingual}`}
+          >
+            <strong>{uiState.effectiveBpm}</strong> BPM ·{' '}
+            {tempoMarkingBilingual}
           </span>
           <span
-            className={`hud-badge hud-badge-dynamic dyn-${snapshot.currentDynamic}`}
-            title="当前力度记号"
+            ref={measureBadgeRef}
+            className="hud-badge hud-badge-measure"
+            title={`${MUSIC_TERM_LABELS.measure} · ${MUSIC_TERM_LABELS.beat}`}
           >
-            {dynamicToLabelZh(snapshot.currentDynamic)}
+            {initialMeasureText}
+          </span>
+          <span
+            className={`hud-badge hud-badge-dynamic dyn-${uiState.currentDynamic}`}
+            title={`${MUSIC_TERM_LABELS.dynamic} · ${dynamicToLabelZh(uiState.currentDynamic)}`}
+          >
+            {dynamicToLabelZh(uiState.currentDynamic)}
           </span>
           {settings.showPedal && (
             <span
               className={`hud-badge hud-badge-pedal ${effectivePedalActive ? 'active' : ''}`}
-              title="延音踏板状态（可按住 Shift 手动踩下）"
+              title={`${PEDAL_LABELS.sustain.bilingual}（可按住 Shift 手动踩下）`}
             >
               <Footprints size={13} />
-              延音踏板
+              {PEDAL_LABELS.sustain.shortBilingual}
             </span>
           )}
         </div>
@@ -614,7 +915,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
           <section className="stage-sheet-pane" aria-label="五线谱视图">
             <SheetMusicView
               song={song}
-              snapshot={snapshot}
+              snapshot={sheetSnapshot}
               snapshotRef={snapshotRef}
               settings={settings}
               onSeekBeat={handleSeekBeat}
@@ -623,34 +924,13 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         )}
 
         <section className="stage-3d-pane" aria-label="3D 钢琴舞台">
-          {showLiveNoteStrip && (liveRhLabels.length > 0 || liveLhLabels.length > 0) && (
-            <div className="live-note-strip" aria-live="off" aria-hidden="true">
-              {liveLhLabels.length > 0 && (
-                <div
-                  className={`live-note-group ${stripState.lingeringLh ? 'is-lingering' : ''}`}
-                >
-                  {liveLhLabels.map((label) => (
-                    <span key={`lh-${label}`} className="live-note-pill is-lh">
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {liveLhLabels.length > 0 && liveRhLabels.length > 0 && (
-                <span className="live-note-divider" />
-              )}
-              {liveRhLabels.length > 0 && (
-                <div
-                  className={`live-note-group ${stripState.lingeringRh ? 'is-lingering' : ''}`}
-                >
-                  {liveRhLabels.map((label) => (
-                    <span key={`rh-${label}`} className="live-note-pill is-rh">
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
+          {showLiveNoteStrip && (
+            <LiveNoteStrip
+              song={song}
+              noteBadgeMode={settings.noteBadgeMode}
+              keySignature={song.keySignature}
+              updaterRef={noteStripUpdaterRef}
+            />
           )}
 
           {settings.mode === 'waterfall' && (
@@ -674,8 +954,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                   <span>触键力度</span>
                   <div className="velocity-track">
                     <div
+                      ref={velocityFillRef}
                       className="velocity-fill"
-                      style={{ width: `${peakVelocityPct}%` }}
+                      style={{ transform: 'scaleX(0)' }}
                     />
                   </div>
                 </div>
@@ -684,7 +965,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
           )}
 
           <PianoStage3D
-            snapshot={snapshotWithPedal}
+            snapshot={initialSnapshot}
             snapshotRef={snapshotRef}
             song={song}
             settings={settings}
@@ -705,7 +986,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       {/* Bottom Glass Control Bar */}
       <ControlBar
         song={song}
-        snapshot={snapshotWithPedal}
+        snapshot={controlBarSnapshot}
+        snapshotRef={snapshotRef}
+        progressUpdaterRef={progressUpdaterRef}
         settings={settings}
         onTogglePlay={handleTogglePlay}
         onRestart={handleRestart}
@@ -717,14 +1000,14 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       <SongInfoDrawer
         open={infoOpen}
         song={song}
-        onClose={() => setInfoOpen(false)}
+        onClose={handleCloseInfo}
       />
 
       {/* Slide-Over Settings Drawer */}
       <SettingsDrawer
         open={drawerOpen}
         settings={settings}
-        onClose={() => setDrawerOpen(false)}
+        onClose={handleCloseDrawer}
         onUpdateSettings={onUpdateSettings}
       />
     </div>

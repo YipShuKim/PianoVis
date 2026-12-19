@@ -215,12 +215,11 @@ input:focus-visible {
   gap: 7px;
   padding: 7px 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(16, 20, 30, 0.82);
   border: 1px solid var(--border-hairline);
   color: var(--slate);
   font-size: 0.8rem;
   letter-spacing: 0.02em;
-  backdrop-filter: blur(10px);
 }
 
 .feature-pill svg {
@@ -248,9 +247,8 @@ input:focus-visible {
   gap: 6px;
   padding: 4px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(15, 19, 28, 0.88);
   border: 1px solid var(--border-hairline);
-  backdrop-filter: blur(12px);
   flex-wrap: wrap;
 }
 
@@ -318,9 +316,8 @@ input:focus-visible {
   gap: 12px;
   padding: 14px 16px;
   border-radius: 14px;
-  background: rgba(15, 19, 28, 0.72);
+  background: rgba(15, 19, 28, 0.88);
   border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(12px);
 }
 
 .search-field {
@@ -645,13 +642,12 @@ input:focus-visible {
   text-align: left;
   padding: 18px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(165deg, rgba(22, 26, 37, 0.86), rgba(11, 14, 21, 0.92));
+  background: linear-gradient(165deg, rgba(22, 26, 37, 0.94), rgba(11, 14, 21, 0.97));
   border: 1px solid var(--border-hairline);
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
   transition: transform 0.28s var(--ease-out), border-color 0.28s var(--ease-out),
     box-shadow 0.28s var(--ease-out), background 0.28s var(--ease-out);
   overflow: hidden;
-  backdrop-filter: blur(12px);
 }
 
 .song-card::before {
@@ -708,12 +704,11 @@ input:focus-visible {
   gap: 5px;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(8, 10, 15, 0.78);
+  background: rgba(8, 10, 15, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.12);
   font-size: 0.7rem;
   font-weight: 600;
   color: var(--ivory);
-  backdrop-filter: blur(8px);
 }
 
 .diff-dots {
@@ -734,12 +729,11 @@ input:focus-visible {
 .duration-badge {
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(8, 10, 15, 0.78);
+  background: rgba(8, 10, 15, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.1);
   font-family: var(--font-mono);
   font-size: 0.68rem;
   color: var(--slate);
-  backdrop-filter: blur(8px);
 }
 
 .song-title-row {
@@ -915,9 +909,10 @@ input:focus-visible {
   gap: 14px;
   padding: 10px 18px;
   min-height: 60px;
-  background: linear-gradient(180deg, rgba(11, 14, 21, 0.94), rgba(10, 12, 18, 0.84));
+  background: linear-gradient(180deg, rgba(12, 15, 22, 0.97), rgba(10, 12, 18, 0.94));
   border-bottom: 1px solid var(--border-hairline);
-  backdrop-filter: blur(18px);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+  contain: layout style;
   flex-shrink: 0;
 }
 
@@ -979,7 +974,8 @@ input:focus-visible {
 .hud-badges {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  min-width: 0;
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
@@ -994,14 +990,22 @@ input:focus-visible {
   align-items: center;
   gap: 5px;
   height: 29px;
-  padding: 0 10px;
+  padding: 0 9px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.045);
   border: 1px solid rgba(255, 255, 255, 0.085);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   color: var(--ivory-muted);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.hud-badge-tempo {
+  max-width: 340px;
+  display: inline-block;
+  line-height: 27px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hud-badge strong {
@@ -1042,7 +1046,8 @@ input:focus-visible {
 }
 
 .hud-badge-pedal {
-  transition: all 0.18s ease;
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease,
+    box-shadow 0.18s ease;
   color: var(--slate-dim);
 }
 .hud-badge-pedal.active {
@@ -1245,10 +1250,10 @@ input:focus-visible {
   gap: 8px;
   padding: 5px 10px;
   border-radius: 999px;
-  background: rgba(9, 12, 18, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
-  backdrop-filter: blur(12px);
+  background: rgba(9, 12, 18, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  contain: layout style;
   white-space: nowrap;
   max-width: calc(100% - 260px);
   overflow: hidden;
@@ -1316,9 +1321,10 @@ input:focus-visible {
   gap: 8px;
   padding: 10px 13px;
   border-radius: 12px;
-  background: rgba(9, 12, 18, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(12px);
+  background: rgba(9, 12, 18, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  contain: layout style;
 }
 
 .stage-legend-row {
@@ -1346,10 +1352,13 @@ input:focus-visible {
 }
 
 .velocity-fill {
+  width: 100%;
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, var(--lh-cyan), var(--gold-bright), var(--rh-amber));
-  transition: width 0.09s linear;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 0.08s linear;
 }
 
 /* ==========================================================================
@@ -1363,7 +1372,7 @@ input:focus-visible {
   transform: translateX(-50%);
   z-index: 14;
   width: 178px;
-  height: 81px;
+  height: 87px;
   padding: 0;
   background: transparent;
   border: none;
@@ -1398,7 +1407,8 @@ input:focus-visible {
 }
 
 .pedal-contact-shadow {
-  transition: all 0.1s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.1s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.1s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pedal-floor-bounce {
@@ -1412,9 +1422,9 @@ input:focus-visible {
 
 .pedal-lever-slot {
   position: absolute;
-  top: 47.6%;
+  top: 44.35%;
   width: 21%;
-  height: 41%;
+  height: 38.2%;
   margin-left: -10.5%;
   perspective: 200px;
   pointer-events: none;
@@ -1446,7 +1456,7 @@ input:focus-visible {
 
 .pedal-lever-3d.depressed {
   transform: translateY(6.5px) rotateX(-26deg);
-  filter: brightness(1.12) drop-shadow(0 2px 6px rgba(245, 200, 91, 0.45));
+  filter: brightness(1.14);
 }
 
 .pedal-slot-right:hover .pedal-lever-3d:not(.depressed) {
@@ -1613,9 +1623,10 @@ input:focus-visible {
   flex-direction: column;
   gap: 8px;
   padding: 10px 18px 12px;
-  background: linear-gradient(180deg, rgba(12, 15, 22, 0.88), rgba(8, 10, 15, 0.96));
+  background: linear-gradient(180deg, rgba(12, 15, 22, 0.94), rgba(8, 10, 15, 0.98));
   border-top: 1px solid var(--border-hairline);
-  backdrop-filter: blur(20px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  contain: layout style;
 }
 
 .timeline-row {
@@ -1686,15 +1697,26 @@ input:focus-visible {
   position: absolute;
   left: 0;
   top: 0;
+  width: 100%;
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #b88a1e, var(--gold-bright));
-  box-shadow: 0 0 10px rgba(245, 200, 91, 0.35);
+  box-shadow: 0 0 8px rgba(245, 200, 91, 0.32);
+  transform-origin: left center;
+  transform: scaleX(0);
   pointer-events: none;
+}
+
+.timeline-thumb-carrier {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translate3d(0%, 0, 0);
 }
 
 .timeline-thumb {
   position: absolute;
+  left: 0;
   top: 50%;
   width: 14px;
   height: 14px;
@@ -1703,7 +1725,7 @@ input:focus-visible {
   border-radius: 999px;
   background: #fff7dc;
   border: 2px solid var(--gold);
-  box-shadow: 0 0 12px rgba(245, 200, 91, 0.65);
+  box-shadow: 0 0 10px rgba(245, 200, 91, 0.6);
   pointer-events: none;
   transition: transform 0.12s ease;
 }
@@ -1971,8 +1993,7 @@ input:focus-visible {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(4, 6, 10, 0.55);
-  backdrop-filter: blur(4px);
+  background: rgba(4, 6, 10, 0.68);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s ease;
@@ -1991,10 +2012,9 @@ input:focus-visible {
   width: min(380px, 92vw);
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, rgba(16, 20, 29, 0.96), rgba(10, 12, 18, 0.98));
+  background: linear-gradient(180deg, rgba(16, 20, 29, 0.97), rgba(10, 12, 18, 0.99));
   border-left: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(22px);
+  box-shadow: -20px 0 48px rgba(0, 0, 0, 0.62);
   transform: translateX(102%);
   transition: transform 0.3s var(--ease-out);
 }
@@ -2493,7 +2513,7 @@ input:focus-visible {
   }
   .pedal-lyre-widget {
     width: 156px;
-    height: 71px;
+    height: 76px;
     bottom: 4px;
   }
 }

@@ -144,8 +144,7 @@ interface HandRig {
   wristRestPos: THREE.Vector3;
   wristRestQuat: THREE.Quaternion;
   restAlignQuat: THREE.Quaternion;
-  glassMat: THREE.MeshPhysicalMaterial | null;
-  prepassMat: THREE.MeshBasicMaterial | null;
+  glassMat: THREE.MeshPhongMaterial | null;
   uniforms: GlassUniforms | null;
   chains: FingerChain[];
   /** Visual overlays created immediately even before GLB resolves */
@@ -154,6 +153,20 @@ interface HandRig {
   badges: THREE.Sprite[];
   badgeMats: THREE.SpriteMaterial[];
   badgeHoldTimers: number[];
+  /** Overlay & dirty-state caches */
+  overlaysCleared: boolean;
+  lastBadgeMidi: number[];
+  lastBadgeLabel: string[];
+  lastBadgeMode: string;
+  lastKeySigObj: KeySignature | undefined;
+  lastBadgeKeySig: string;
+  lastSettled: boolean;
+  lastBeat: number;
+  lastActiveSig: number;
+  lastUpcomingSig: number;
+  lastSettingsSig: number;
+  lastIsPlaying: boolean;
+  lastMuted: boolean;
   /** Kinematic state */
   palmCenter: THREE.Vector3;
   targetPalmX: number;
@@ -189,6 +202,8 @@ export class TranslucentHands3D {
   private readonly badgeTextures = new Map<string, BadgeTextureEntry>();
   private readonly auraTexture: THREE.CanvasTexture;
   private readonly auraGeo: THREE.PlaneGeometry;
+  private readonly sharedPrepassMat: THREE.MeshBasicMaterial;
+  private readonly measureCtx: CanvasRenderingContext2D | null;
   private disposed = false;
 
   // Reusable scratch objects (zero per-frame heap allocations)
@@ -236,7 +251,19 @@ export class TranslucentHands3D {
     this.group.name = 'TranslucentHands3D';
     this.auraTexture = this.createAuraTexture();
     this.auraGeo = new THREE.PlaneGeometry(1, 1);
-    this.disposables.push(this.auraTexture, this.auraGeo);
+    // Shared depth-prepass material bound across both hands to prevent self-occlusion overlap.
+    // `transparent: true` runs Pass 1 in the transparent queue AFTER opaque keys, key labels (2),
+    // waterfall (3-4), and fingertip auras (5) so key labels behind the hands remain visible.
+    this.sharedPrepassMat = new THREE.MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: true,
+      depthTest: true,
+      transparent: true,
+      opacity: 1,
+      side: THREE.FrontSide,
+    });
+    this.measureCtx = document.createElement('canvas').getContext('2d');
+    this.disposables.push(this.auraTexture, this.auraGeo, this.sharedPrepassMat);
 
     // Pre-warm common finger (1..5) and solfege (Do..Si) textures to avoid mid-frame canvas bursts
     const warmLabels = ['1', '2', '3', '4', '5', 'Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
@@ -291,8 +318,7 @@ export class TranslucentHands3D {
     if (existing) return existing;
 
     const h = 128;
-    const measureCanvas = document.createElement('canvas');
-    const mctx = measureCanvas.getContext('2d');
+    const mctx = this.measureCtx;
     const font = label.length <= 1
       ? '800 56px Inter, -apple-system, sans-serif'
       : label.length <= 2
@@ -359,24 +385,21 @@ export class TranslucentHands3D {
     rig: HandRig,
     wristPosArm: THREE.Vector3,
     wristFwdArm: THREE.Vector3,
-  ): { material: THREE.MeshPhysicalMaterial; uniforms: GlassUniforms } {
+  ): { material: THREE.MeshPhongMaterial; uniforms: GlassUniforms } {
     const uniforms: GlassUniforms = {
-      uOpacity: { value: 0.72 },
+      uOpacity: { value: 0.88 },
       uRimBoost: { value: 0.0 },
       uRimColor: { value: new THREE.Color(rig.rimColorHex) },
       uWristPos: { value: wristPosArm.clone() },
       uWristFwd: { value: wristFwdArm.clone() },
     };
 
-    const material = new THREE.MeshPhysicalMaterial({
+    const material = new THREE.MeshPhongMaterial({
       color: rig.brightColor,
       emissive: rig.baseColor,
-      emissiveIntensity: 0.08,
-      roughness: 0.1,
-      metalness: 0.08,
-      clearcoat: 0.98,
-      clearcoatRoughness: 0.07,
-      reflectivity: 0.96,
+      emissiveIntensity: 0.22,
+      specular: rig.rimColorHex,
+      shininess: 96,
       transparent: true,
       opacity: 1.0,
       depthWrite: false,
@@ -387,7 +410,7 @@ export class TranslucentHands3D {
       polygonOffsetUnits: -1,
     });
 
-    material.customProgramCacheKey = () => 'pianovis-crystal-fresnel-v2';
+    material.customProgramCacheKey = () => 'pianovis-crystal-fresnel-v3';
 
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uOpacity = uniforms.uOpacity;
@@ -411,7 +434,7 @@ varying float vPalmDist;`,
 vPalmDist = dot(position - uWristPos, uWristFwd);`,
         );
 
-      // View-space Fresnel crystal rim + clear translucent interior + wrist fade-out
+      // View-space Fresnel crystal rim + clear legible translucent interior + wrist fade-out
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
@@ -423,16 +446,16 @@ varying float vPalmDist;`,
         )
         .replace(
           '#include <opaque_fragment>',
-          `float pvNdv = clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
-float pvFresnel = pow(1.0 - pvNdv, 2.55);
-float pvWristFade = smoothstep(-0.024, 0.028, vPalmDist);
-float pvInteriorAlpha = 0.095;
-float pvRimAlpha = 0.90;
+          `float pvNdv = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
+float pvFresnel = pow(1.0 - pvNdv, 1.75);
+float pvWristFade = smoothstep(-0.032, 0.012, vPalmDist);
+float pvInteriorAlpha = 0.42;
+float pvRimAlpha = 0.96;
 float pvGlassAlpha = mix(pvInteriorAlpha, pvRimAlpha, pvFresnel) * uOpacity * pvWristFade;
-vec3 pvRimGlow = uRimColor * (1.24 + uRimBoost * 0.72);
-outgoingLight = mix(outgoingLight * 0.56, pvRimGlow, pvFresnel * 0.9);
-outgoingLight += uRimColor * pow(pvFresnel, 3.6) * (0.45 + uRimBoost * 0.52);
-diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
+vec3 pvRimGlow = uRimColor * (1.28 + uRimBoost * 0.68);
+outgoingLight = mix(outgoingLight * 0.88, pvRimGlow, pvFresnel * 0.88);
+outgoingLight += uRimColor * (pvFresnel * pvFresnel * pvFresnel) * (0.38 + uRimBoost * 0.45);
+diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 #include <opaque_fragment>`,
         );
     };
@@ -511,7 +534,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
       wristRestQuat: new THREE.Quaternion(),
       restAlignQuat: new THREE.Quaternion(),
       glassMat: null,
-      prepassMat: null,
       uniforms: null,
       chains: [],
       auras,
@@ -519,6 +541,19 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
       badges,
       badgeMats,
       badgeHoldTimers: [0, 0, 0, 0, 0],
+      overlaysCleared: true,
+      lastBadgeMidi: [-1, -1, -1, -1, -1],
+      lastBadgeLabel: ['', '', '', '', ''],
+      lastBadgeMode: '',
+      lastKeySigObj: undefined,
+      lastBadgeKeySig: '',
+      lastSettled: false,
+      lastBeat: Number.NaN,
+      lastActiveSig: 0,
+      lastUpcomingSig: 0,
+      lastSettingsSig: 0,
+      lastIsPlaying: false,
+      lastMuted: false,
       palmCenter,
       targetPalmX: startX,
       targetPalmY: palmCenter.y,
@@ -530,7 +565,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
       crossoverArc: 0,
       restFactor: 0.8,
       weightImpulse: 0,
-      currentOpacity: 0.5,
+      currentOpacity: 0.78,
       lastPalmTargetX: startX,
       baseColor,
       brightColor,
@@ -612,24 +647,15 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
     const wristFwdArm = new THREE.Vector3(0, 0, -1).applyQuaternion(rig.wristRestQuat).normalize();
 
     // Two-pass self-occlusion-free Crystal Fresnel Glass material
-    // Pass 1: Depth-prepass SkinnedMesh twin bound to the EXACT same skeleton
-    // IMPORTANT: `transparent: true` puts Pass 1 into the transparent render queue so it executes
-    // AFTER opaque keys, transparent key labels (renderOrder 2), waterfall (3–4), and auras (5),
-    // preventing the depth buffer from slicing/erasing key labels behind the translucent hands!
-    const prepassMat = new THREE.MeshBasicMaterial({
-      colorWrite: false,
-      depthWrite: true,
-      depthTest: true,
-      transparent: true,
-      opacity: 1,
-      side: THREE.FrontSide,
-    });
-    const prepassMesh = new THREE.SkinnedMesh(skinnedMesh.geometry, prepassMat);
+    // Pass 1: Depth-prepass SkinnedMesh twin bound to the EXACT same skeleton (shared material)
+    const prepassMesh = new THREE.SkinnedMesh(skinnedMesh.geometry, this.sharedPrepassMat);
     prepassMesh.name = `HandPrepass_${rig.hand}`;
     prepassMesh.position.copy(skinnedMesh.position);
     prepassMesh.quaternion.copy(skinnedMesh.quaternion);
     prepassMesh.scale.copy(skinnedMesh.scale);
     prepassMesh.bind(skinnedMesh.skeleton, skinnedMesh.bindMatrix);
+    prepassMesh.castShadow = false;
+    prepassMesh.receiveShadow = false;
     prepassMesh.frustumCulled = false;
     prepassMesh.renderOrder = 10;
     if (skinnedMesh.parent) {
@@ -651,10 +677,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
     skinnedMesh.frustumCulled = false;
     skinnedMesh.renderOrder = 11;
 
-    rig.prepassMat = prepassMat;
     rig.glassMat = glassMat;
     rig.uniforms = uniforms;
-    this.disposables.push(prepassMat, glassMat);
+    this.disposables.push(glassMat);
 
     // Build exact flat-bone IK chains directly from GLB rest transforms
     const chains: FingerChain[] = [];
@@ -743,6 +768,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
 
     rig.chains = chains;
     rig.loaded = true;
+    rig.lastSettled = false;
   }
 
   /**
@@ -916,9 +942,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
     deltaAligned: THREE.Quaternion,
   ): void {
     const bone = chain.bones[idx];
-    if (idx === 0) {
-      bone.position.copy(chain.restPosArm[0]);
-    } else {
+    if (idx !== 0) {
       bone.position
         .copy(posAligned)
         .applyQuaternion(rig.wristRestQuat)
@@ -933,6 +957,91 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
     bone.quaternion.copy(this.tmpQuat);
   }
 
+  private clearRigOverlays(rig: HandRig): void {
+    if (rig.overlaysCleared) return;
+    for (let i = 0; i < 5; i++) {
+      rig.auras[i].visible = false;
+      rig.badges[i].visible = false;
+      rig.badgeMats[i].opacity = 0;
+      rig.badgeHoldTimers[i] = 0;
+      rig.lastBadgeMidi[i] = -1;
+      rig.lastBadgeLabel[i] = '';
+    }
+    rig.overlaysCleared = true;
+  }
+
+  private updateFingerBadge(
+    rig: HandRig,
+    idx: number,
+    badge: THREE.Sprite,
+    badgeMat: THREE.SpriteMaterial,
+    activeNote: NoteEvent | null,
+    badgeMode: VisualizerSettings['noteBadgeMode'],
+    isPlaying: boolean,
+    dt: number,
+    posX: number,
+    posY: number,
+    posZ: number,
+    keySignature: KeySignature | undefined,
+    keySigStr: string,
+  ): boolean {
+    const holdDuration = isPlaying ? 0.16 : 0;
+    if (!isPlaying) {
+      rig.badgeHoldTimers[idx] = 0;
+    }
+
+    if (badgeMode !== 'none' && activeNote) {
+      let label = rig.lastBadgeLabel[idx];
+      if (
+        rig.lastBadgeMidi[idx] !== activeNote.midi ||
+        rig.lastBadgeMode !== badgeMode ||
+        rig.lastBadgeKeySig !== keySigStr
+      ) {
+        label = formatNoteBadgeText(
+          activeNote.midi,
+          activeNote.finger,
+          badgeMode,
+          keySignature,
+        );
+        rig.lastBadgeMidi[idx] = activeNote.midi;
+        rig.lastBadgeLabel[idx] = label;
+      }
+
+      if (label) {
+        const entry = this.getOrCreateBadgeTexture(rig.hand, label);
+        if (badgeMat.map !== entry.tex) {
+          badgeMat.map = entry.tex;
+        }
+        const badgeH = 0.265;
+        badge.scale.set(badgeH * entry.aspect, badgeH, 1);
+        badge.position.set(posX, posY, posZ);
+        badge.visible = true;
+        badgeMat.opacity = 0.98;
+        rig.badgeHoldTimers[idx] = holdDuration;
+        rig.overlaysCleared = false;
+        return false;
+      }
+    }
+
+    if (badgeMode !== 'none' && holdDuration > 0 && rig.badgeHoldTimers[idx] > 0) {
+      rig.badgeHoldTimers[idx] = Math.max(0, rig.badgeHoldTimers[idx] - dt);
+      const t = rig.badgeHoldTimers[idx] / holdDuration;
+      badgeMat.opacity = 0.98 * t;
+      badge.visible = t > 0.03;
+      rig.overlaysCleared = false;
+      return true; // still animating fade-out
+    }
+
+    if (badge.visible || badgeMat.opacity !== 0 || rig.badgeHoldTimers[idx] !== 0) {
+      badge.visible = false;
+      badgeMat.opacity = 0;
+      rig.badgeHoldTimers[idx] = 0;
+      rig.lastBadgeMidi[idx] = -1;
+      rig.lastBadgeLabel[idx] = '';
+    }
+    return false;
+  }
+
   private updateHandRig(
     rig: HandRig,
     dt: number,
@@ -942,6 +1051,41 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
     isMutedByPractice: boolean,
     keySignature?: KeySignature,
   ): void {
+    let keySigStr = rig.lastBadgeKeySig;
+    if (rig.lastKeySigObj !== keySignature) {
+      keySigStr = keySignature
+        ? `${keySignature.tonic}:${keySignature.mode}:${keySignature.sharps}`
+        : '';
+      rig.lastKeySigObj = keySignature;
+    }
+    const badgeMode = settings.noteBadgeMode;
+    const settingsSig =
+      (settings.showHands ? 1 : 0) |
+      (settings.showDynamics ? 2 : 0) |
+      (badgeMode === 'none'
+        ? 0
+        : badgeMode === 'finger'
+          ? 4
+          : badgeMode === 'solfege'
+            ? 8
+            : badgeMode === 'note'
+              ? 12
+              : 16);
+
+    // Fast path when hand is muted by practice mode and already faded out
+    if (isMutedByPractice && rig.currentOpacity <= 0.015) {
+      rig.currentOpacity = 0;
+      if (rig.uniforms && rig.uniforms.uOpacity.value !== 0) {
+        rig.uniforms.uOpacity.value = 0;
+      }
+      rig.palmGroup.visible = false;
+      rig.root.visible = false;
+      this.clearRigOverlays(rig);
+      rig.lastMuted = true;
+      rig.lastSettled = true;
+      return;
+    }
+
     const activeNotes = this.activeList;
     const upcomingNotes = this.upcomingList;
     activeNotes.length = 0;
@@ -952,26 +1096,113 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
       this.upcomingByFinger[i] = null;
     }
 
+    let activeSig = 17;
+    let upcomingSig = 31;
+
     if (!isMutedByPractice) {
       for (let i = 0; i < snapshot.activeNotes.length; i++) {
         const n = snapshot.activeNotes[i];
         if (n.hand === rig.hand) {
           activeNotes.push(n);
+          activeSig = ((activeSig * 31) + n.midi * 7 + n.finger * 3 + (n.isCrossover ? 1 : 0)) | 0;
           const existing = this.activeByFinger[n.finger];
           if (!existing || n.velocity > existing.velocity) {
             this.activeByFinger[n.finger] = n;
           }
         }
       }
-      for (let i = 0; i < snapshot.upcomingNotes.length; i++) {
-        const n = snapshot.upcomingNotes[i];
-        if (n.hand === rig.hand && n.startBeat <= snapshot.currentBeat + 3.2) {
-          upcomingNotes.push(n);
-          if (!this.upcomingByFinger[n.finger]) {
-            this.upcomingByFinger[n.finger] = n;
+      if (settings.showHands) {
+        const maxUpcomingBeat = snapshot.currentBeat + 3.2;
+        for (let i = 0; i < snapshot.upcomingNotes.length; i++) {
+          const n = snapshot.upcomingNotes[i];
+          if (n.hand === rig.hand && n.startBeat <= maxUpcomingBeat) {
+            upcomingNotes.push(n);
+            upcomingSig = ((upcomingSig * 31) + n.midi * 7 + n.finger * 3) | 0;
+            if (!this.upcomingByFinger[n.finger]) {
+              this.upcomingByFinger[n.finger] = n;
+            }
           }
         }
       }
+    }
+
+    // Skip full kinematics/IK when paused and all damped states have already converged
+    if (
+      !snapshot.isPlaying &&
+      rig.lastSettled &&
+      rig.lastBeat === snapshot.currentBeat &&
+      rig.lastIsPlaying === snapshot.isPlaying &&
+      rig.lastMuted === isMutedByPractice &&
+      rig.lastActiveSig === activeSig &&
+      rig.lastUpcomingSig === upcomingSig &&
+      rig.lastSettingsSig === settingsSig &&
+      rig.lastBadgeKeySig === keySigStr
+    ) {
+      return;
+    }
+
+    if (rig.lastBadgeMode !== badgeMode || rig.lastBadgeKeySig !== keySigStr) {
+      for (let i = 0; i < 5; i++) {
+        rig.lastBadgeMidi[i] = -1;
+        rig.lastBadgeLabel[i] = '';
+      }
+      rig.lastBadgeMode = badgeMode;
+      rig.lastBadgeKeySig = keySigStr;
+    }
+
+    rig.lastBeat = snapshot.currentBeat;
+    rig.lastIsPlaying = snapshot.isPlaying;
+    rig.lastMuted = isMutedByPractice;
+    rig.lastActiveSig = activeSig;
+    rig.lastUpcomingSig = upcomingSig;
+    rig.lastSettingsSig = settingsSig;
+
+    // Fast path when hand meshes are toggled off: skip all palm kinematics, uniforms, and IK
+    if (!settings.showHands) {
+      rig.palmGroup.visible = false;
+      rig.root.visible = !isMutedByPractice && badgeMode !== 'none';
+      if (!rig.root.visible) {
+        this.clearRigOverlays(rig);
+        rig.lastSettled = true;
+        return;
+      }
+      let anyAnimating = false;
+      for (let f = 1 as FingerNumber; f <= 5; f = (f + 1) as FingerNumber) {
+        const idx = f - 1;
+        if (rig.auras[idx].visible) rig.auras[idx].visible = false;
+        const activeNote = this.activeByFinger[f];
+        let bx = 0;
+        let by = 0;
+        let bz = 0;
+        if (activeNote) {
+          keyboard.getKeyStrikePoint(activeNote.midi, this.tmpTipWorld);
+          const spec = getKeyGeometrySpec(activeNote.midi);
+          bx = this.tmpTipWorld.x;
+          by = this.tmpTipWorld.y + 0.36;
+          bz = (spec.isBlack ? this.tmpTipWorld.z : KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f]) - 0.02;
+        }
+        if (
+          this.updateFingerBadge(
+            rig,
+            idx,
+            rig.badges[idx],
+            rig.badgeMats[idx],
+            activeNote,
+            badgeMode,
+            snapshot.isPlaying,
+            dt,
+            bx,
+            by,
+            bz,
+            keySignature,
+            keySigStr,
+          )
+        ) {
+          anyAnimating = true;
+        }
+      }
+      rig.lastSettled = !snapshot.isPlaying && !anyAnimating;
+      return;
     }
 
     const hasActive = activeNotes.length > 0;
@@ -980,7 +1211,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
       nextBeatDist = Math.max(0, upcomingNotes[0].startBeat - snapshot.currentBeat);
     }
 
-    // Rest state: smooth lift & soften opacity when waiting > 1.5 beats
+    // Rest state: smooth lift & slightly softer opacity when waiting > 1.5 beats
     const targetRest = isMutedByPractice
       ? 1.0
       : hasActive
@@ -1105,99 +1336,104 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
     rig.palmGroup.position.copy(rig.palmCenter);
     rig.palmGroup.quaternion.copy(this.tmpPalmQuat);
 
-    // Crystal Fresnel shader dynamic uniforms
+    // Crystal Fresnel shader dynamic uniforms (raised opacity so hands stay unmistakably clear)
     const targetOpacity = isMutedByPractice
       ? 0.0
       : hasActive
-        ? 0.94 + (settings.showDynamics ? rig.weightImpulse * 0.06 : 0.02)
-        : 0.78 - rig.restFactor * 0.34;
+        ? 0.95 + (settings.showDynamics ? rig.weightImpulse * 0.05 : 0.02)
+        : 0.84 - rig.restFactor * 0.22;
     rig.currentOpacity += (targetOpacity - rig.currentOpacity) * (1 - Math.exp(-dt / 0.14));
 
     if (rig.uniforms && rig.glassMat) {
-      rig.uniforms.uOpacity.value = Math.max(0, Math.min(1.0, rig.currentOpacity));
-      rig.uniforms.uRimBoost.value = settings.showDynamics
+      const nextOpacity = Math.max(0, Math.min(1.0, rig.currentOpacity));
+      if (Math.abs(rig.uniforms.uOpacity.value - nextOpacity) > 1e-4) {
+        rig.uniforms.uOpacity.value = nextOpacity;
+      }
+      const nextRimBoost = settings.showDynamics
         ? rig.weightImpulse
         : hasActive
           ? 0.45
           : 0.0;
-      rig.glassMat.emissiveIntensity = hasActive
-        ? 0.09 + (settings.showDynamics ? rig.weightImpulse * 0.14 : 0.06)
-        : 0.045 - rig.restFactor * 0.025;
+      if (Math.abs(rig.uniforms.uRimBoost.value - nextRimBoost) > 1e-4) {
+        rig.uniforms.uRimBoost.value = nextRimBoost;
+      }
+      const nextEmissive = hasActive
+        ? 0.22 + (settings.showDynamics ? rig.weightImpulse * 0.16 : 0.08)
+        : 0.16 - rig.restFactor * 0.04;
+      if (Math.abs(rig.glassMat.emissiveIntensity - nextEmissive) > 1e-4) {
+        rig.glassMat.emissiveIntensity = nextEmissive;
+      }
     }
 
     const showHandMesh = settings.showHands && rig.currentOpacity > 0.015;
     rig.palmGroup.visible = showHandMesh;
-    rig.root.visible =
-      !isMutedByPractice && (showHandMesh || settings.noteBadgeMode !== 'none');
+    rig.root.visible = !isMutedByPractice && (showHandMesh || badgeMode !== 'none');
 
     if (!rig.root.visible) {
-      for (let i = 0; i < 5; i++) {
-        rig.auras[i].visible = false;
-        rig.badges[i].visible = false;
-        rig.badgeMats[i].opacity = 0;
-        rig.badgeHoldTimers[i] = 0;
-      }
+      this.clearRigOverlays(rig);
+      rig.lastSettled = !snapshot.isPlaying && Math.abs(targetOpacity - rig.currentOpacity) < 1e-3;
       return;
     }
 
-    // When hand meshes are hidden (or still loading), still render crisp floating active note pills above pressed keys
+    // Track whether all damped channels converged while paused
+    let converged =
+      !snapshot.isPlaying &&
+      rig.loaded &&
+      Math.abs(rig.targetPalmX - rig.palmCenter.x) < 1e-3 &&
+      Math.abs(rig.targetPalmY - rig.palmCenter.y) < 1e-3 &&
+      Math.abs(rig.targetPalmZ - rig.palmCenter.z) < 1e-3 &&
+      Math.abs(rig.targetRoll - rig.currentRoll) < 1e-3 &&
+      Math.abs(rig.targetPitch - rig.currentPitch) < 1e-3 &&
+      Math.abs(targetOpacity - rig.currentOpacity) < 1e-3 &&
+      Math.abs(targetRest - rig.restFactor) < 1e-3 &&
+      Math.abs(targetWeight - rig.weightImpulse) < 1e-3 &&
+      rig.crossoverArc < 1e-3;
+
+    // While GLB is still loading, render floating active note pills above pressed keys
     if (!showHandMesh || !rig.loaded) {
-      const badgeMode = settings.noteBadgeMode;
-      const badgeH = 0.265;
-      const holdDuration = snapshot.isPlaying ? 0.16 : 0;
       for (let f = 1 as FingerNumber; f <= 5; f = (f + 1) as FingerNumber) {
         const idx = f - 1;
-        rig.auras[idx].visible = false;
-        const badge = rig.badges[idx];
-        const badgeMat = rig.badgeMats[idx];
+        if (rig.auras[idx].visible) rig.auras[idx].visible = false;
         const activeNote = this.activeByFinger[f];
-
-        if (!snapshot.isPlaying) {
-          rig.badgeHoldTimers[idx] = 0;
+        let bx = 0;
+        let by = 0;
+        let bz = 0;
+        if (activeNote) {
+          keyboard.getKeyStrikePoint(activeNote.midi, this.tmpTipWorld);
+          const spec = getKeyGeometrySpec(activeNote.midi);
+          bx = this.tmpTipWorld.x;
+          by = this.tmpTipWorld.y + 0.36;
+          bz = (spec.isBlack ? this.tmpTipWorld.z : KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f]) - 0.02;
         }
-
-        if (badgeMode !== 'none' && activeNote) {
-          const label = formatNoteBadgeText(
-            activeNote.midi,
-            activeNote.finger,
+        if (
+          this.updateFingerBadge(
+            rig,
+            idx,
+            rig.badges[idx],
+            rig.badgeMats[idx],
+            activeNote,
             badgeMode,
+            snapshot.isPlaying,
+            dt,
+            bx,
+            by,
+            bz,
             keySignature,
-          );
-          if (label) {
-            const entry = this.getOrCreateBadgeTexture(rig.hand, label);
-            if (badgeMat.map !== entry.tex) {
-              badgeMat.map = entry.tex;
-            }
-            keyboard.getKeyStrikePoint(activeNote.midi, this.tmpTipWorld);
-            const spec = getKeyGeometrySpec(activeNote.midi);
-            const zPos = spec.isBlack
-              ? this.tmpTipWorld.z
-              : KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
-            badge.scale.set(badgeH * entry.aspect, badgeH, 1);
-            badge.position.set(this.tmpTipWorld.x, this.tmpTipWorld.y + 0.36, zPos - 0.02);
-            badge.visible = true;
-            badgeMat.opacity = 0.98;
-            rig.badgeHoldTimers[idx] = holdDuration;
-          } else {
-            badge.visible = false;
-            badgeMat.opacity = 0;
-            rig.badgeHoldTimers[idx] = 0;
-          }
-        } else if (badgeMode !== 'none' && holdDuration > 0 && rig.badgeHoldTimers[idx] > 0) {
-          rig.badgeHoldTimers[idx] = Math.max(0, rig.badgeHoldTimers[idx] - dt);
-          const t = rig.badgeHoldTimers[idx] / holdDuration;
-          badgeMat.opacity = 0.98 * t;
-          badge.visible = t > 0.03;
-        } else {
-          badge.visible = false;
-          badgeMat.opacity = 0;
-          rig.badgeHoldTimers[idx] = 0;
+            keySigStr,
+          )
+        ) {
+          converged = false;
         }
       }
+      rig.lastSettled = false;
       return;
     }
 
     // Solve all 5 anatomical finger chains on the flat 25-bone GLB skeleton
+    const tipRateActive = 1 - Math.exp(-dt / 0.026);
+    const tipRateIdle = 1 - Math.exp(-dt / 0.085);
+    const glowRate = 1 - Math.exp(-dt / 0.06);
+
     for (let i = 0; i < rig.chains.length; i++) {
       const chain = rig.chains[i];
       const f = chain.finger;
@@ -1212,8 +1448,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
         j0Aligned.y + restCurve.dy + rig.restFactor * 0.008,
         j0Aligned.z + restCurve.dz,
       );
-      // Wait: double-check sign! RH thumb is on -X (sign=+1, so -dx moves outward toward thumb tip)
-      // RH pinky is on +X (dx=-0.003 * -1 = +0.003 moves slightly outward toward pinky tip)
       // Convert rest target to world space so lerp works smoothly across palm glides
       chain.targetTipWorld
         .copy(this.tmpVecC)
@@ -1270,9 +1504,16 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
       }
 
       // Smooth fingertip motion in world space
-      const tipRate = 1 - Math.exp(-dt / (chain.isActive ? 0.026 : 0.085));
-      chain.currentTipWorld.lerp(chain.targetTipWorld, tipRate);
-      chain.currentGlow += (chain.targetGlow - chain.currentGlow) * (1 - Math.exp(-dt / 0.06));
+      chain.currentTipWorld.lerp(chain.targetTipWorld, chain.isActive ? tipRateActive : tipRateIdle);
+      chain.currentGlow += (chain.targetGlow - chain.currentGlow) * glowRate;
+
+      if (
+        converged &&
+        (chain.currentTipWorld.distanceToSquared(chain.targetTipWorld) > 1e-6 ||
+          Math.abs(chain.targetGlow - chain.currentGlow) > 1e-3)
+      ) {
+        converged = false;
+      }
 
       // Transform target fingertip into aligned wrist-origin meters for exact bone IK
       this.tmpVecB
@@ -1295,7 +1536,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
         .applyQuaternion(this.tmpPalmQuat)
         .add(rig.palmCenter);
 
-      // Soft key-surface pressure aura glow under active fingertips (showDynamics)
+      // Soft key-surface pressure aura glow under active fingertips
       const auraVisible = chain.currentGlow > 0.02;
       chain.aura.visible = auraVisible;
       if (auraVisible) {
@@ -1306,55 +1547,34 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.95);
         const auraScale = 0.24 + chain.currentGlow * 0.4;
         chain.aura.scale.setScalar(auraScale);
         chain.auraMat.opacity = Math.min(0.86, chain.currentGlow * 0.72);
+        rig.overlaysCleared = false;
       }
 
       // Crisp floating capsule badge above active fingertips (finger / solfege / note / jianpu)
-      // Instant full opacity on strike + ~0.16s readability linger after release so singing stays smooth.
-      const badgeMode = settings.noteBadgeMode;
-      const badgeH = 0.265;
-      const holdDuration = snapshot.isPlaying ? 0.16 : 0;
       const idx = f - 1;
-      if (!snapshot.isPlaying) {
-        rig.badgeHoldTimers[idx] = 0;
-      }
-      const showBadge = badgeMode !== 'none' && chain.isActive && !!activeNote;
-      if (showBadge && activeNote) {
-        const label = formatNoteBadgeText(
-          activeNote.midi,
-          activeNote.finger,
+      const badgeNote = chain.isActive ? activeNote : null;
+      if (
+        this.updateFingerBadge(
+          rig,
+          idx,
+          chain.badge,
+          chain.badgeMat,
+          badgeNote,
           badgeMode,
+          snapshot.isPlaying,
+          dt,
+          this.tmpTipWorld.x,
+          Math.max(this.tmpTipWorld.y + 0.34, this.tmpJ1World.y + 0.2),
+          this.tmpTipWorld.z - 0.02,
           keySignature,
-        );
-        if (label) {
-          const entry = this.getOrCreateBadgeTexture(rig.hand, label);
-          if (chain.badgeMat.map !== entry.tex) {
-            chain.badgeMat.map = entry.tex;
-          }
-          chain.badge.scale.set(badgeH * entry.aspect, badgeH, 1);
-          chain.badge.visible = true;
-          chain.badge.position.set(
-            this.tmpTipWorld.x,
-            Math.max(this.tmpTipWorld.y + 0.34, this.tmpJ1World.y + 0.2),
-            this.tmpTipWorld.z - 0.02,
-          );
-          chain.badgeMat.opacity = 0.98;
-          rig.badgeHoldTimers[idx] = holdDuration;
-        } else {
-          chain.badge.visible = false;
-          chain.badgeMat.opacity = 0;
-          rig.badgeHoldTimers[idx] = 0;
-        }
-      } else if (badgeMode !== 'none' && holdDuration > 0 && rig.badgeHoldTimers[idx] > 0) {
-        rig.badgeHoldTimers[idx] = Math.max(0, rig.badgeHoldTimers[idx] - dt);
-        const t = rig.badgeHoldTimers[idx] / holdDuration;
-        chain.badgeMat.opacity = 0.98 * t;
-        chain.badge.visible = t > 0.03;
-      } else {
-        chain.badge.visible = false;
-        chain.badgeMat.opacity = 0;
-        rig.badgeHoldTimers[idx] = 0;
+          keySigStr,
+        )
+      ) {
+        converged = false;
       }
     }
+
+    rig.lastSettled = converged;
   }
 
   private disposeObject3D(obj: THREE.Object3D): void {

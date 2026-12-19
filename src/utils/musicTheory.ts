@@ -333,6 +333,205 @@ export function dynamicToLabelZh(marking: DynamicMarking): string {
   return DYNAMIC_LABELS_ZH[marking];
 }
 
+const TEMPO_MARKING_ZH: Readonly<Record<string, string>> = {
+  adagio: '柔板',
+  'adagio / allegro': '柔板 / 快板',
+  'adagio cantabile': '如歌的柔板',
+  'adagio sostenuto': '持续的柔板',
+  allegretto: '小快板',
+  allegro: '快板',
+  'allegro con brio': '充满活力的快板',
+  'allegro moderato': '中庸的快板',
+  andante: '行板',
+  'andante con moto': '流动的行板',
+  'andante espressivo': '富有表现力的行板',
+  'andante non troppo': '不太慢的行板',
+  'andante très expressif': '富有表现力的行板',
+  andantino: '小行板',
+  'andantino con moto': '流动的小行板',
+  larghetto: '小广板',
+  largo: '广板',
+  'largo / moderato': '广板 / 中板',
+  lent: '慢板',
+  'lent et douloureux': '缓慢而悲痛地',
+  'lento con gran espressione': '充满深情的慢板',
+  moderato: '中板',
+  'not fast (ragtime)': '不快（拉格泰姆）',
+  'poco allegro, con affetto': '稍快板，深情地',
+  'poco moto': '略带流动',
+  presto: '急板',
+  'presto agitato': '激动的急板',
+  'sehr langsam': '极慢',
+  'tempo di marcia': '进行曲速度',
+  'tempo di valse': '圆舞曲速度',
+  'tempo giusto': '严格按速度',
+};
+
+const TEMPO_WORD_ZH: Readonly<Record<string, string>> = {
+  grave: '庄板',
+  largo: '广板',
+  larghetto: '小广板',
+  lento: '慢板',
+  lent: '慢板',
+  adagio: '柔板',
+  andante: '行板',
+  andantino: '小行板',
+  moderato: '中板',
+  allegretto: '小快板',
+  allegro: '快板',
+  vivace: '活泼的快板',
+  vivo: '生动地',
+  presto: '急板',
+  prestissimo: '最急板',
+  cantabile: '如歌地',
+  sostenuto: '持续地',
+  espressivo: '富有表现力',
+  expressif: '富有表现力',
+  'très': '非常',
+  tres: '非常',
+  agitato: '激动地',
+  brio: '活力',
+  moto: '流动',
+  poco: '略微',
+  non: '不',
+  troppo: '过分',
+  ma: '但',
+  con: '带',
+  gran: '极大',
+  espressione: '表情',
+  affetto: '深情',
+  tempo: '速度',
+  marcia: '进行曲',
+  valse: '圆舞曲',
+  giusto: '严格',
+  sehr: '极',
+  langsam: '慢',
+  douloureux: '悲痛地',
+  et: '而',
+  di: '',
+  ragtime: '拉格泰姆',
+  fast: '快',
+  not: '不',
+};
+
+function normalizeTempoKey(marking: string): string {
+  return marking.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Returns the Chinese translation for a tempo marking (Italian / French /
+ * German / English), covering all catalog markings with a word-dictionary
+ * fallback for unknown compound terms. Returns `''` when no match exists.
+ */
+export function getTempoMarkingZh(marking: string): string {
+  const normalized = normalizeTempoKey(marking);
+  if (!normalized) return '';
+
+  const exact = TEMPO_MARKING_ZH[normalized];
+  if (exact) return exact;
+
+  // Fallback: translate slash-separated parts first, then word tokens.
+  if (normalized.includes(' / ')) {
+    const parts = normalized.split(' / ').map((p) => getTempoMarkingZh(p));
+    if (parts.every(Boolean)) return parts.join(' / ');
+  }
+
+  const tokens = normalized
+    .split(/[\s,()]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const translated = tokens
+    .map((tok) => TEMPO_WORD_ZH[tok] ?? '')
+    .filter(Boolean);
+
+  if (translated.length > 0 && translated.length >= Math.ceil(tokens.length * 0.5)) {
+    return translated.join(' ');
+  }
+  return '';
+}
+
+/**
+ * Formats a tempo marking bilingually as `<original> <中文>` (e.g.
+ * `Allegretto 小快板`, `Andante 行板`). Returns the trimmed original string
+ * if it already contains Chinese characters or has no known translation.
+ */
+export function formatTempoMarkingBilingual(marking: string): string {
+  const trimmed = marking.trim();
+  if (!trimmed) return '';
+  if (/[\u4e00-\u9fff]/.test(trimmed)) return trimmed;
+  const zh = getTempoMarkingZh(trimmed);
+  return zh ? `${trimmed} ${zh}` : trimmed;
+}
+
+export type PedalType = 'unaCorda' | 'sostenuto' | 'sustain';
+
+export interface BilingualPedalLabel {
+  zh: string;
+  en: string;
+  shortZh: string;
+  bilingual: string;
+  shortBilingual: string;
+}
+
+/** Bilingual labels for the three acoustic grand piano pedals. */
+export const PEDAL_LABELS: Readonly<Record<PedalType, BilingualPedalLabel>> = {
+  unaCorda: {
+    zh: '柔音踏板',
+    en: 'Una Corda',
+    shortZh: '柔音',
+    bilingual: '柔音踏板 Una Corda',
+    shortBilingual: '柔音 Una Corda',
+  },
+  sostenuto: {
+    zh: '持音踏板',
+    en: 'Sostenuto',
+    shortZh: '持音',
+    bilingual: '持音踏板 Sostenuto',
+    shortBilingual: '持音 Sostenuto',
+  },
+  sustain: {
+    zh: '延音踏板',
+    en: 'Sustain',
+    shortZh: '延音',
+    bilingual: '延音踏板 Sustain',
+    shortBilingual: '延音 Sustain',
+  },
+};
+
+/** Compact bilingual labels for common music theory and UI terminology. */
+export const MUSIC_TERM_LABELS = {
+  bpm: 'BPM 拍/分',
+  keySignature: '调号 Key',
+  timeSignature: '拍号 Time',
+  tempo: '速度 Tempo',
+  dynamic: '力度 Dynamic',
+  pedal: '踏板 Pedal',
+  sustainMark: 'Ped. 延音',
+  fingering: '指法 Fingering',
+  solfege: '唱名 Solfège',
+  pitchName: '音名 Pitch',
+  jianpu: '简谱 Jianpu',
+  metronome: '节拍器 Metronome',
+  measure: '小节 Bar',
+  beat: '拍 Beat',
+  difficulty: '难度 Level',
+  notes: '音符 Notes',
+  duration: '时长 Duration',
+} as const;
+
+/**
+ * Formats a `KeySignature` bilingually without repeating accidental counts
+ * (e.g. `C 大调 · C Major`, `A 大调 · A Major (3♯)`).
+ */
+export function formatKeySignatureBilingual(ks: KeySignature): string {
+  const zh = ks.labelZh.trim();
+  const en = ks.labelEn.trim();
+  if (!en) return zh;
+  if (!zh) return en;
+  const zhBase = zh.replace(/\s*\([^)]*[♯♭][^)]*\)\s*$/, '').trim();
+  return `${zhBase} · ${en}`;
+}
+
 function getKeySignatureAlterations(sharps: number): number[] {
   const alterations = [0, 0, 0, 0, 0, 0, 0];
   const clamped = Math.max(-7, Math.min(7, Math.trunc(sharps)));

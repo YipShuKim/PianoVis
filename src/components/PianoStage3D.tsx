@@ -16,7 +16,7 @@ export interface PianoStage3DProps {
   onUserNoteOff?: (midi: number) => void;
 }
 
-export const PianoStage3D: React.FC<PianoStage3DProps> = ({
+const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
   snapshot,
   snapshotRef,
   song,
@@ -160,5 +160,7 @@ export const PianoStage3D: React.FC<PianoStage3DProps> = ({
     </div>
   );
 };
+
+export const PianoStage3D = React.memo(PianoStage3DInner);
 
 export default PianoStage3D;

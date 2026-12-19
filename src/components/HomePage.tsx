@@ -12,7 +12,13 @@ import {
 } from 'lucide-react';
 import { SongCatalogEntry, SongCategory } from '../types/piano';
 import { SONG_CATALOG, resolveSongDetails } from '../data/songCatalog';
-import { formatTime, getBeatsPerMeasure } from '../utils/musicTheory';
+import {
+  MUSIC_TERM_LABELS,
+  formatKeySignatureBilingual,
+  formatTempoMarkingBilingual,
+  formatTime,
+  getBeatsPerMeasure,
+} from '../utils/musicTheory';
 
 export type CategoryFilter = 'all' | SongCategory;
 export type GroupByMode = 'category' | 'difficulty' | 'key';
@@ -637,13 +643,25 @@ export const HomePage: React.FC<HomePageProps> = ({
                           <div className="song-composer">{entry.composer}</div>
 
                           <div className="song-meta-chips">
-                            <span className="meta-chip">{entry.keySignature.labelZh}</span>
-                            <span className="meta-chip">
+                            <span
+                              className="meta-chip"
+                              title={formatKeySignatureBilingual(entry.keySignature)}
+                            >
+                              {formatKeySignatureBilingual(entry.keySignature)}
+                            </span>
+                            <span
+                              className="meta-chip"
+                              title={MUSIC_TERM_LABELS.timeSignature}
+                            >
                               {entry.timeSignature.numerator}/{entry.timeSignature.denominator}
                             </span>
-                            <span className="meta-chip">
-                              <Activity size={11} opacity={0.8} />
-                              {entry.bpm} BPM · {entry.tempoMarking}
+                            <span
+                              className="meta-chip"
+                              style={{ whiteSpace: 'normal', lineHeight: 1.25 }}
+                              title={`${entry.bpm} ${MUSIC_TERM_LABELS.bpm} · ${formatTempoMarkingBilingual(entry.tempoMarking)}`}
+                            >
+                              <Activity size={11} opacity={0.8} style={{ flexShrink: 0 }} />
+                              {entry.bpm} BPM · {formatTempoMarkingBilingual(entry.tempoMarking)}
                             </span>
                           </div>
 

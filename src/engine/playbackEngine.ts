@@ -36,6 +36,7 @@ export class PlaybackEngine {
   private currentBeat = 0;
   private pedalActive = false;
   private activeNoteMap = new Map<string, NoteEvent>();
+  private tempActiveIds = new Set<string>();
 
   private rafId: number | null = null;
   private lastTimestampMs: number | null = null;
@@ -140,8 +141,8 @@ export class PlaybackEngine {
     this.lastMetronomeIndex = this.computeMetronomeGridIndex(clamped);
 
     // Reconcile active notes cleanly against the new playhead.
-    this.syncNotesAndPedal(wasPlaying);
-    this.emitSnapshot();
+    const activeNotes = this.syncNotesAndPedal(wasPlaying);
+    this.emitSnapshot(activeNotes);
   }
 
   setSettings(settings: VisualizerSettings): void {
@@ -210,6 +211,10 @@ export class PlaybackEngine {
   }
 
   getSnapshot(): PlaybackSnapshot {
+    return this.buildSnapshot();
+  }
+
+  private buildSnapshot(precomputedActiveNotes?: NoteEvent[]): PlaybackSnapshot {
     const song = this.song;
     if (!song) {
       return {
@@ -237,7 +242,8 @@ export class PlaybackEngine {
       song.pickupBeats ?? 0,
     );
 
-    const activeNotes = this.collectActiveNotes(this.currentBeat);
+    const activeNotes =
+      precomputedActiveNotes ?? this.collectActiveNotes(this.currentBeat);
     const upcomingNotes = this.collectUpcomingNotes(this.currentBeat);
     const currentDynamic = this.computeCurrentDynamic(this.currentBeat, activeNotes);
 
@@ -296,9 +302,9 @@ export class PlaybackEngine {
       return;
     }
 
-    this.syncNotesAndPedal(true);
+    const activeNotes = this.syncNotesAndPedal(true);
     this.checkMetronomeTick(prevBeat, nextBeat, false);
-    this.emitSnapshot();
+    this.emitSnapshot(activeNotes);
 
     this.rafId = requestAnimationFrame(this.tick);
   };
@@ -357,28 +363,38 @@ export class PlaybackEngine {
     return upcoming;
   }
 
-  private syncNotesAndPedal(triggerAudio: boolean): void {
-    if (!this.song) return;
+  private syncNotesAndPedal(triggerAudio: boolean): NoteEvent[] {
+    if (!this.song) return [];
 
     const shouldBeActive = this.collectActiveNotes(this.currentBeat);
-    const nextIds = new Set(shouldBeActive.map((n) => n.id));
-
-    // Fire noteOff for notes no longer active.
-    for (const [id, note] of this.activeNoteMap) {
-      if (!nextIds.has(id)) {
-        this.activeNoteMap.delete(id);
-        this.emitNoteOff(note);
+    if (this.activeNoteMap.size > 0 || shouldBeActive.length > 0) {
+      const nextIds = this.tempActiveIds;
+      nextIds.clear();
+      for (let i = 0; i < shouldBeActive.length; i++) {
+        nextIds.add(shouldBeActive[i].id);
       }
-    }
 
-    // Track / trigger newly active notes.
-    if (triggerAudio) {
-      for (const note of shouldBeActive) {
-        if (!this.activeNoteMap.has(note.id)) {
-          this.activeNoteMap.set(note.id, note);
-          this.emitNoteOn(note);
+      // Fire noteOff for notes no longer active.
+      if (this.activeNoteMap.size > 0) {
+        for (const [id, note] of this.activeNoteMap) {
+          if (!nextIds.has(id)) {
+            this.activeNoteMap.delete(id);
+            this.emitNoteOff(note);
+          }
         }
       }
+
+      // Track / trigger newly active notes.
+      if (triggerAudio) {
+        for (let i = 0; i < shouldBeActive.length; i++) {
+          const note = shouldBeActive[i];
+          if (!this.activeNoteMap.has(note.id)) {
+            this.activeNoteMap.set(note.id, note);
+            this.emitNoteOn(note);
+          }
+        }
+      }
+      nextIds.clear();
     }
 
     const pedalEvents = this.song.pedalEvents;
@@ -394,6 +410,7 @@ export class PlaybackEngine {
       }
     }
     this.setPedalActive(nextPedal);
+    return shouldBeActive;
   }
 
   private releaseAllActiveNotes(): void {
@@ -497,8 +514,9 @@ export class PlaybackEngine {
     return 'mf';
   }
 
-  private emitSnapshot(): void {
-    const snapshot = this.getSnapshot();
+  private emitSnapshot(precomputedActiveNotes?: NoteEvent[]): void {
+    if (this.snapshotListeners.size === 0) return;
+    const snapshot = this.buildSnapshot(precomputedActiveNotes);
     for (const listener of this.snapshotListeners) {
       listener(snapshot);
     }

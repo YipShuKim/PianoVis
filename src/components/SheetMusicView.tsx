@@ -9,7 +9,11 @@ import {
   VisualizerSettings,
 } from '../types/piano';
 import {
+  PEDAL_LABELS,
+  dynamicToLabelZh,
+  formatKeySignatureBilingual,
   formatNoteBadgeText,
+  formatTempoMarkingBilingual,
   getBeatsPerMeasure,
   midiToStaffPosition,
 } from '../utils/musicTheory';
@@ -486,6 +490,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
             const stroke = isActive ? '#b48216' : '#70695c';
             return (
               <g key={`ped-${p.startBeat}-${idx}`} opacity={isActive ? 1 : 0.72}>
+                <title>{PEDAL_LABELS.sustain.bilingual}</title>
                 <text
                   x={x1}
                   y={engraved.pedalY + 4}
@@ -532,6 +537,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
                 fill={isCurrent ? '#b45309' : '#2f2d28'}
                 textAnchor="middle"
               >
+                <title>{dynamicToLabelZh(d.marking)}</title>
                 {d.marking}
               </text>
             );
@@ -1357,8 +1363,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       <div className="sheet-toolbar">
         <div className="sheet-toolbar-left">
           <span className="sheet-key-tag">
-            {song.titleZh} · {song.keySignature.labelZh} ·{' '}
-            {song.timeSignature.numerator}/{song.timeSignature.denominator}
+            {song.titleZh} · {formatKeySignatureBilingual(song.keySignature)} ·{' '}
+            {song.timeSignature.numerator}/{song.timeSignature.denominator} ·{' '}
+            {song.bpm} BPM · {formatTempoMarkingBilingual(song.tempoMarking)}
           </span>
           <span>点击五线谱任意位置即可跳转播放</span>
         </div>

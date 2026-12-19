@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Minus,
@@ -18,11 +18,19 @@ import {
   SongDefinition,
   VisualizerSettings,
 } from '../types/piano';
-import { formatTime, getBeatsPerMeasure } from '../utils/musicTheory';
+import {
+  formatTime,
+  getBeatsPerMeasure,
+  MUSIC_TERM_LABELS,
+} from '../utils/musicTheory';
 
 export interface ControlBarProps {
   song: SongDefinition;
   snapshot: PlaybackSnapshot;
+  snapshotRef?: React.MutableRefObject<PlaybackSnapshot>;
+  progressUpdaterRef?: React.MutableRefObject<
+    ((beat: number, timeSec: number, totalBeats: number) => void) | null
+  >;
   settings: VisualizerSettings;
   onTogglePlay: () => void;
   onRestart: () => void;
@@ -30,29 +38,31 @@ export interface ControlBarProps {
   onUpdateSettings: (patch: Partial<VisualizerSettings>) => void;
 }
 
-const CAMERA_OPTIONS: { value: CameraPreset; label: string }[] = [
-  { value: 'classic', label: '经典' },
-  { value: 'performer', label: '演奏者' },
-  { value: 'cinematic', label: '电影' },
+const CAMERA_OPTIONS: { value: CameraPreset; label: string; title: string }[] = [
+  { value: 'classic', label: '经典', title: '经典视角 Classic' },
+  { value: 'performer', label: '演奏者', title: '演奏者视角 Performer' },
+  { value: 'cinematic', label: '电影', title: '电影视角 Cinematic' },
 ];
 
-const HAND_OPTIONS: { value: HandPracticeMode; label: string; activeClass: string }[] = [
-  { value: 'both', label: '双手', activeClass: 'active' },
-  { value: 'right', label: '右手', activeClass: 'active-rh' },
-  { value: 'left', label: '左手', activeClass: 'active-lh' },
+const HAND_OPTIONS: { value: HandPracticeMode; label: string; title: string; activeClass: string }[] = [
+  { value: 'both', label: '双手', title: '双手 Both Hands', activeClass: 'active' },
+  { value: 'right', label: '右手', title: '右手 Right Hand (RH)', activeClass: 'active-rh' },
+  { value: 'left', label: '左手', title: '左手 Left Hand (LH)', activeClass: 'active-lh' },
 ];
 
-const NOTE_BADGE_OPTIONS: { value: NoteBadgeMode; label: string }[] = [
-  { value: 'finger', label: '指法' },
-  { value: 'solfege', label: '唱名' },
-  { value: 'note', label: '音名' },
-  { value: 'jianpu', label: '简谱' },
-  { value: 'none', label: '关' },
+const NOTE_BADGE_OPTIONS: { value: NoteBadgeMode; label: string; title: string }[] = [
+  { value: 'finger', label: '指法', title: MUSIC_TERM_LABELS.fingering },
+  { value: 'solfege', label: '唱名', title: MUSIC_TERM_LABELS.solfege },
+  { value: 'note', label: '音名', title: MUSIC_TERM_LABELS.pitchName },
+  { value: 'jianpu', label: '简谱', title: MUSIC_TERM_LABELS.jianpu },
+  { value: 'none', label: '关', title: '关闭提示 Off' },
 ];
 
 const ControlBarInner: React.FC<ControlBarProps> = ({
   song,
   snapshot,
+  snapshotRef,
+  progressUpdaterRef,
   settings,
   onTogglePlay,
   onRestart,
@@ -60,13 +70,66 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   onUpdateSettings,
 }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const fillRef = useRef<HTMLDivElement | null>(null);
+  const thumbCarrierRef = useRef<HTMLDivElement | null>(null);
+  const currentTimeRef = useRef<HTMLSpanElement | null>(null);
   const lastVolumeRef = useRef<number>(settings.volume > 0 ? settings.volume : 0.85);
   const [dragging, setDragging] = useState(false);
 
-  const progressPct =
+  const initialRatio =
     snapshot.totalBeats > 0
-      ? Math.max(0, Math.min(100, (snapshot.currentBeat / snapshot.totalBeats) * 100))
+      ? Math.max(0, Math.min(1, snapshot.currentBeat / snapshot.totalBeats))
       : 0;
+  const initialPct = initialRatio * 100;
+
+  useEffect(() => {
+    if (!progressUpdaterRef) return;
+    let lastPctKey = -1;
+    let lastTimeSecInt = -1;
+    let lastAriaVal = -1;
+
+    const applyProgress = (beat: number, timeSec: number, totalBeats: number) => {
+      const ratio =
+        totalBeats > 0 ? Math.max(0, Math.min(1, beat / totalBeats)) : 0;
+      const pctKey = Math.round(ratio * 10000);
+      if (pctKey !== lastPctKey) {
+        lastPctKey = pctKey;
+        const clampedRatio = pctKey / 10000;
+        if (fillRef.current) {
+          fillRef.current.style.transform = `scaleX(${clampedRatio})`;
+        }
+        if (thumbCarrierRef.current) {
+          thumbCarrierRef.current.style.transform = `translate3d(${(clampedRatio * 100).toFixed(2)}%, 0, 0)`;
+        }
+      }
+
+      const secInt = Math.max(0, Math.floor(timeSec));
+      if (secInt !== lastTimeSecInt) {
+        lastTimeSecInt = secInt;
+        if (currentTimeRef.current) {
+          currentTimeRef.current.textContent = formatTime(timeSec);
+        }
+      }
+
+      const ariaVal = Math.round(beat * 10) / 10;
+      if (ariaVal !== lastAriaVal) {
+        lastAriaVal = ariaVal;
+        if (trackRef.current) {
+          trackRef.current.setAttribute('aria-valuenow', String(ariaVal));
+        }
+      }
+    };
+
+    progressUpdaterRef.current = applyProgress;
+    const live = snapshotRef?.current ?? snapshot;
+    applyProgress(live.currentBeat, live.currentTimeSec, live.totalBeats);
+
+    return () => {
+      if (progressUpdaterRef.current === applyProgress) {
+        progressUpdaterRef.current = null;
+      }
+    };
+  }, [progressUpdaterRef, snapshotRef, snapshot]);
 
   const timelineSvgData = useMemo(() => {
     const total = Math.max(1, song.totalBeats);
@@ -131,7 +194,9 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     <footer className="control-bar" aria-label="播放控制栏">
       {/* Timeline Scrubber */}
       <div className="timeline-row">
-        <span className="time-readout current">{formatTime(snapshot.currentTimeSec)}</span>
+        <span ref={currentTimeRef} className="time-readout current">
+          {formatTime(snapshot.currentTimeSec)}
+        </span>
 
         <div
           ref={trackRef}
@@ -147,12 +212,13 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onKeyDown={(e) => {
+            const curBeat = snapshotRef?.current.currentBeat ?? snapshot.currentBeat;
             if (e.key === 'ArrowRight') {
               e.preventDefault();
-              onSeekBeat(Math.min(song.totalBeats, snapshot.currentBeat + 1));
+              onSeekBeat(Math.min(song.totalBeats, curBeat + 1));
             } else if (e.key === 'ArrowLeft') {
               e.preventDefault();
-              onSeekBeat(Math.max(0, snapshot.currentBeat - 1));
+              onSeekBeat(Math.max(0, curBeat - 1));
             }
           }}
         >
@@ -189,8 +255,18 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
                 ))}
             </svg>
 
-            <div className="timeline-fill" style={{ width: `${progressPct}%` }} />
-            <div className="timeline-thumb" style={{ left: `${progressPct}%` }} />
+            <div
+              ref={fillRef}
+              className="timeline-fill"
+              style={{ transform: `scaleX(${initialRatio})` }}
+            />
+            <div
+              ref={thumbCarrierRef}
+              className="timeline-thumb-carrier"
+              style={{ transform: `translate3d(${initialPct}%, 0, 0)` }}
+            >
+              <div className="timeline-thumb" />
+            </div>
           </div>
         </div>
 
@@ -267,7 +343,9 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             >
               原速
             </button>
-            <span className="bpm-pill">{Math.round(snapshot.effectiveBpm)} BPM</span>
+            <span className="bpm-pill" title={MUSIC_TERM_LABELS.bpm}>
+              {snapshot.effectiveBpm} BPM
+            </span>
           </div>
         </div>
 
@@ -279,6 +357,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
                 key={opt.value}
                 type="button"
                 className={`segmented-btn ${settings.handMode === opt.value ? opt.activeClass : ''}`}
+                title={opt.title}
                 onClick={() => onUpdateSettings({ handMode: opt.value })}
               >
                 {opt.label}
@@ -292,6 +371,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
                 key={opt.value}
                 type="button"
                 className={`segmented-btn ${settings.noteBadgeMode === opt.value ? 'active-gold' : ''}`}
+                title={opt.title}
                 onClick={() =>
                   onUpdateSettings({
                     noteBadgeMode: opt.value,
@@ -311,8 +391,12 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             onClick={() =>
               onUpdateSettings({ metronomeEnabled: !settings.metronomeEnabled })
             }
-            title={settings.metronomeEnabled ? '关闭节拍器' : '开启节拍器'}
-            aria-label="节拍器"
+            title={
+              settings.metronomeEnabled
+                ? `关闭 ${MUSIC_TERM_LABELS.metronome}`
+                : `开启 ${MUSIC_TERM_LABELS.metronome}`
+            }
+            aria-label={MUSIC_TERM_LABELS.metronome}
             aria-pressed={settings.metronomeEnabled}
           >
             <Timer size={16} />
@@ -330,6 +414,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
                 key={cam.value}
                 type="button"
                 className={`segmented-btn ${settings.cameraPreset === cam.value ? 'active-gold' : ''}`}
+                title={cam.title}
                 onClick={() => onUpdateSettings({ cameraPreset: cam.value })}
               >
                 {cam.label}

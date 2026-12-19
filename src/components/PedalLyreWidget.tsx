@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
+import { PEDAL_LABELS } from '../utils/musicTheory';
 
 export interface PedalLyreWidgetProps {
   active: boolean;
@@ -10,7 +11,7 @@ export interface PedalLyreWidgetProps {
  * center of the 3D stage directly beneath Middle C between both wrists.
  * Only the right sustain pedal (延音) responds interactively to pointer press.
  */
-export const PedalLyreWidget: React.FC<PedalLyreWidgetProps> = ({
+const PedalLyreWidgetInner: React.FC<PedalLyreWidgetProps> = ({
   active,
   onManualPedalChange,
 }) => {
@@ -65,7 +66,7 @@ export const PedalLyreWidget: React.FC<PedalLyreWidgetProps> = ({
         {/* Layer 1: Brushed-brass linkage rods, glossy ebony lyre box, felt wells, floor shadows */}
         <svg
           className="pedal-lyre-base-svg"
-          viewBox="0 0 180 82"
+          viewBox="0 0 180 88"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
@@ -244,27 +245,44 @@ export const PedalLyreWidget: React.FC<PedalLyreWidgetProps> = ({
             className={`pedal-floor-bounce ${active ? 'active' : ''}`}
           />
 
-          {/* Minimal unobtrusive labels directly beneath pedals */}
+          {/* Minimal bilingual labels directly beneath pedals */}
           <g
             fontFamily="var(--font-sans)"
-            fontSize="7.8"
-            fontWeight="500"
-            letterSpacing="0.06em"
             textAnchor="middle"
           >
-            <text x="48" y="77.5" fill="rgba(182, 189, 202, 0.56)">
-              柔音
+            <text x="48" y="76" fontSize="7.4" fontWeight="500" letterSpacing="0.06em" fill="rgba(182, 189, 202, 0.62)">
+              {PEDAL_LABELS.unaCorda.shortZh}
             </text>
-            <text x="90" y="77.5" fill="rgba(182, 189, 202, 0.56)">
-              持音
+            <text x="48" y="83.6" fontSize="5.1" fontWeight="500" letterSpacing="0.03em" fill="rgba(160, 168, 184, 0.52)">
+              {PEDAL_LABELS.unaCorda.en}
+            </text>
+
+            <text x="90" y="76" fontSize="7.4" fontWeight="500" letterSpacing="0.06em" fill="rgba(182, 189, 202, 0.62)">
+              {PEDAL_LABELS.sostenuto.shortZh}
+            </text>
+            <text x="90" y="83.6" fontSize="5.1" fontWeight="500" letterSpacing="0.03em" fill="rgba(160, 168, 184, 0.52)">
+              {PEDAL_LABELS.sostenuto.en}
+            </text>
+
+            <text
+              x="132"
+              y="76"
+              fontSize="7.4"
+              letterSpacing="0.06em"
+              fill={active ? 'rgba(253, 224, 132, 0.98)' : 'rgba(218, 202, 158, 0.82)'}
+              fontWeight={active ? '700' : '500'}
+            >
+              {PEDAL_LABELS.sustain.shortZh}
             </text>
             <text
               x="132"
-              y="77.5"
-              fill={active ? 'rgba(253, 224, 132, 0.98)' : 'rgba(218, 202, 158, 0.78)'}
-              fontWeight={active ? '700' : '500'}
+              y="83.6"
+              fontSize="5.1"
+              letterSpacing="0.03em"
+              fill={active ? 'rgba(253, 224, 132, 0.86)' : 'rgba(202, 186, 142, 0.64)'}
+              fontWeight={active ? '600' : '500'}
             >
-              延音
+              {PEDAL_LABELS.sustain.en}
             </text>
           </g>
         </svg>
@@ -365,8 +383,8 @@ export const PedalLyreWidget: React.FC<PedalLyreWidgetProps> = ({
           onPointerLeave={releaseManual}
           role="button"
           aria-pressed={active}
-          aria-label="延音踏板"
-          title="延音踏板"
+          aria-label={PEDAL_LABELS.sustain.bilingual}
+          title={PEDAL_LABELS.sustain.bilingual}
           tabIndex={-1}
         >
           <div className={`pedal-lever-3d ${active ? 'depressed' : ''}`}>
@@ -437,3 +455,5 @@ export const PedalLyreWidget: React.FC<PedalLyreWidgetProps> = ({
     </div>
   );
 };
+
+export const PedalLyreWidget = React.memo(PedalLyreWidgetInner);

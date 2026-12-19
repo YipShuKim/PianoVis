@@ -31,7 +31,6 @@ export class PianoSceneManager {
   private readonly hands: TranslucentHands3D;
   private readonly waterfall: WaterfallNotes3D;
   private readonly keyLight: THREE.DirectionalLight;
-  private readonly centerAccentLight: THREE.PointLight;
   private readonly resizeObserver: ResizeObserver;
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointerNdc = new THREE.Vector2();
@@ -49,9 +48,16 @@ export class PianoSceneManager {
   private lastFrameTime = 0;
   private elapsedTime = 0;
   private disposed = false;
+  private lastWidth = 0;
+  private lastHeight = 0;
+  private lastDpr = 0;
 
   // Smart camera framing state
   private lastSongId = '';
+  private lastMode = '';
+  private lastCameraPreset = '';
+  private cameraTargetDirty = true;
+  private cameraSettled = false;
   private songCenterX = -0.3;
   private songSpanWidth = 7.2;
   private currentCamPos = new THREE.Vector3(-0.3, 10.1, 4.1);
@@ -59,7 +65,9 @@ export class PianoSceneManager {
   private targetCamPos = new THREE.Vector3(-0.3, 10.1, 4.1);
   private targetLookAt = new THREE.Vector3(-0.3, 0.3, -1.75);
   private cameraInitialized = false;
+  private keyLightBaseIntensity = 2.25;
 
+  private readonly boundTick: (t: number) => void;
   private readonly boundPointerDown: (e: PointerEvent) => void;
   private readonly boundPointerMove: (e: PointerEvent) => void;
   private readonly boundPointerUp: (e: PointerEvent) => void;
@@ -70,17 +78,21 @@ export class PianoSceneManager {
     this.container = container;
     this.callbacks = callbacks;
 
-    // Renderer
+    // Renderer (disable unused stencil buffer & cap DPR conservatively for stable high FPS)
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: false,
+      stencil: false,
       powerPreference: 'high-performance',
     });
     const rect = container.getBoundingClientRect();
-    const initW = Math.max(1, rect.width || window.innerWidth);
-    const initH = Math.max(1, rect.height || window.innerHeight);
-    const maxDpr = initW > 1200 ? 1.75 : 2;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    const initW = Math.max(1, Math.floor(rect.width || window.innerWidth));
+    const initH = Math.max(1, Math.floor(rect.height || window.innerHeight));
+    const initDpr = this.computeTargetDpr(initW);
+    this.lastWidth = initW;
+    this.lastHeight = initH;
+    this.lastDpr = initDpr;
+    this.renderer.setPixelRatio(initDpr);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -103,38 +115,20 @@ export class PianoSceneManager {
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
 
-    // Dramatic concert-hall lighting rig
-    const hemiLight = new THREE.HemisphereLight(0xb8ccee, 0x1a1510, 0.72);
+    // Lean 3-light concert-hall rig (avoids expensive per-pixel PointLight + redundant fill light)
+    const hemiLight = new THREE.HemisphereLight(0xc2d4f0, 0x2d2418, 0.88);
     this.scene.add(hemiLight);
 
-    // Warm overhead concert spotlight / directional key light
-    this.keyLight = new THREE.DirectionalLight(0xfff1d4, 2.05);
-    this.keyLight.position.set(2.5, 9.5, 5.2);
+    // Warm overhead/front concert key light (also pulses subtly with active note density)
+    this.keyLight = new THREE.DirectionalLight(0xfff1d4, this.keyLightBaseIntensity);
+    this.keyLight.position.set(2.2, 8.8, 6.2);
     this.keyLight.castShadow = false;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
-    this.keyLight.shadow.camera.near = 2;
-    this.keyLight.shadow.camera.far = 26;
-    this.keyLight.shadow.camera.left = -8;
-    this.keyLight.shadow.camera.right = 8;
-    this.keyLight.shadow.camera.top = 6;
-    this.keyLight.shadow.camera.bottom = -6;
-    this.keyLight.shadow.bias = -0.0005;
     this.scene.add(this.keyLight);
 
     // Cool sapphire rim light from back-left carving out ebony & translucent glass contours
-    const rimLight = new THREE.DirectionalLight(0x60a5fa, 1.15);
+    const rimLight = new THREE.DirectionalLight(0x60a5fa, 1.22);
     rimLight.position.set(-7.5, 4.8, -6.5);
     this.scene.add(rimLight);
-
-    // Subtle warm rose/amber front bounce light lifting shadows on front key lips
-    const frontFill = new THREE.DirectionalLight(0xfde2b3, 0.45);
-    frontFill.position.set(-1.5, 2.2, 8.0);
-    this.scene.add(frontFill);
-
-    // Dynamic accent glow light tracking active musical center
-    this.centerAccentLight = new THREE.PointLight(0xfbbf24, 1.35, 11, 1.8);
-    this.centerAccentLight.position.set(-0.3, 2.1, 0.8);
-    this.scene.add(this.centerAccentLight);
 
     // 3D subsystems sharing exact musicTheory geometry constants
     this.keyboard = new PianoKeyboard3D();
@@ -154,6 +148,7 @@ export class PianoSceneManager {
 
     // Bind pointer interactions (click + multi-touch + glissando drag)
     const dom = this.renderer.domElement;
+    this.boundTick = (t) => this.tick(t);
     this.boundPointerDown = (e) => this.handlePointerDown(e);
     this.boundPointerMove = (e) => this.handlePointerMove(e);
     this.boundPointerUp = (e) => this.handlePointerUp(e);
@@ -178,13 +173,26 @@ export class PianoSceneManager {
     this.tick(this.lastFrameTime);
   }
 
+  private computeTargetDpr(width: number): number {
+    const maxDpr = width > 1600 ? 1.25 : 1.5;
+    return Math.min(window.devicePixelRatio || 1, maxDpr);
+  }
+
   private handleResize(width: number, height: number): void {
     if (this.disposed) return;
-    const maxDpr = width > 1200 ? 1.75 : 2;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    const dpr = this.computeTargetDpr(width);
+    if (width === this.lastWidth && height === this.lastHeight && dpr === this.lastDpr) {
+      return;
+    }
+    this.lastWidth = width;
+    this.lastHeight = height;
+    this.lastDpr = dpr;
+    this.renderer.setPixelRatio(dpr);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+    this.cameraTargetDirty = true;
+    this.cameraSettled = false;
   }
 
   private hitTestPointer(e: PointerEvent): { midi: number; velocity: number } | null {
@@ -323,17 +331,30 @@ export class PianoSceneManager {
     this.latestSettings = settings;
     this.latestManualNotes = manualActiveNotes;
 
+    if (
+      settings.mode !== this.lastMode ||
+      settings.cameraPreset !== this.lastCameraPreset
+    ) {
+      this.lastMode = settings.mode;
+      this.lastCameraPreset = settings.cameraPreset;
+      this.cameraTargetDirty = true;
+      this.cameraSettled = false;
+    }
+
     if (song.id !== this.lastSongId) {
       this.lastSongId = song.id;
       const bounds = getSongMidiBounds(song.notes);
       this.songCenterX = bounds.centerX;
       this.songSpanWidth = bounds.width;
-      this.centerAccentLight.position.x = this.songCenterX;
-      this.keyLight.position.x = this.songCenterX + 2.5;
+      this.keyLight.position.x = this.songCenterX + 2.2;
+      this.cameraTargetDirty = true;
+      this.cameraSettled = false;
 
       // Snap immediately on first load so there's no dizzy initial fly-in
       if (!this.cameraInitialized) {
         this.updateCameraTargets(settings);
+        this.cameraTargetDirty = false;
+        this.cameraSettled = true;
         this.currentCamPos.copy(this.targetCamPos);
         this.currentLookAt.copy(this.targetLookAt);
         this.camera.position.copy(this.currentCamPos);
@@ -345,7 +366,7 @@ export class PianoSceneManager {
 
   private tick(now: number): void {
     if (this.disposed) return;
-    this.rafId = requestAnimationFrame((t) => this.tick(t));
+    this.rafId = requestAnimationFrame(this.boundTick);
 
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
     this.lastFrameTime = now;
@@ -371,24 +392,39 @@ export class PianoSceneManager {
       // 3. Update articulated translucent hands (after keyboard so key dip syncs 1:1)
       this.hands.update(dt, snap, settings, this.keyboard, song.keySignature);
 
-      // 4. Smart smooth camera framing lerp
-      this.updateCameraTargets(settings);
-      const camRate = 1 - Math.exp(-dt / 0.38);
-      this.currentCamPos.lerp(this.targetCamPos, camRate);
-      this.currentLookAt.lerp(this.targetLookAt, camRate);
-      this.camera.position.copy(this.currentCamPos);
-      this.camera.lookAt(this.currentLookAt);
-
-      // Subtle dynamic lighting warmth pulse based on active hand balance
-      let rhCount = 0;
-      let lhCount = 0;
-      for (let i = 0; i < snap.activeNotes.length; i++) {
-        if (snap.activeNotes[i].hand === 'right') rhCount++;
-        else lhCount++;
+      // 4. Smart smooth camera framing lerp (skip when settled & static preset)
+      const isCinematic = settings.mode !== 'sheet' && settings.cameraPreset === 'cinematic';
+      if (this.cameraTargetDirty || isCinematic) {
+        this.updateCameraTargets(settings);
+        this.cameraTargetDirty = false;
+        this.cameraSettled = false;
       }
-      const targetIntensity = 1.1 + Math.min(1.1, (rhCount + lhCount) * 0.25);
-      this.centerAccentLight.intensity +=
-        (targetIntensity - this.centerAccentLight.intensity) * (1 - Math.exp(-dt / 0.12));
+      if (!this.cameraSettled) {
+        const camRate = 1 - Math.exp(-dt / 0.38);
+        this.currentCamPos.lerp(this.targetCamPos, camRate);
+        this.currentLookAt.lerp(this.targetLookAt, camRate);
+        this.camera.position.copy(this.currentCamPos);
+        this.camera.lookAt(this.currentLookAt);
+        if (
+          !isCinematic &&
+          this.currentCamPos.distanceToSquared(this.targetCamPos) < 1e-7 &&
+          this.currentLookAt.distanceToSquared(this.targetLookAt) < 1e-7
+        ) {
+          this.currentCamPos.copy(this.targetCamPos);
+          this.currentLookAt.copy(this.targetLookAt);
+          this.camera.position.copy(this.currentCamPos);
+          this.camera.lookAt(this.currentLookAt);
+          this.cameraSettled = true;
+        }
+      }
+
+      // Subtle dynamic key-light warmth pulse based on active note density (zero extra lights)
+      const targetIntensity =
+        this.keyLightBaseIntensity - 0.16 + Math.min(0.46, snap.activeNotes.length * 0.08);
+      const diff = targetIntensity - this.keyLight.intensity;
+      if (Math.abs(diff) > 0.001) {
+        this.keyLight.intensity += diff * (1 - Math.exp(-dt / 0.14));
+      }
     }
 
     this.renderer.render(this.scene, this.camera);

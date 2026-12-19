@@ -2,7 +2,12 @@ import React, { useMemo } from 'react';
 import { BookOpen, Sparkles, X } from 'lucide-react';
 import { SongCategory, SongDefinition } from '../types/piano';
 import { resolveSongDetails } from '../data/songCatalog';
-import { formatTime } from '../utils/musicTheory';
+import {
+  MUSIC_TERM_LABELS,
+  formatKeySignatureBilingual,
+  formatTempoMarkingBilingual,
+  formatTime,
+} from '../utils/musicTheory';
 
 export interface SongInfoDrawerProps {
   open: boolean;
@@ -148,33 +153,51 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
             <h3 className="drawer-section-title">乐理参数概览</h3>
             <div className="info-stats-grid">
               <div className="info-stat-box">
-                <span className="info-stat-label">调号</span>
-                <span className="info-stat-value">{song.keySignature.labelZh}</span>
+                <span className="info-stat-label">{MUSIC_TERM_LABELS.keySignature}</span>
+                <span
+                  className="info-stat-value"
+                  title={formatKeySignatureBilingual(song.keySignature)}
+                >
+                  {song.keySignature.labelZh}
+                </span>
+                {song.keySignature.labelEn && (
+                  <span className="info-stat-label" style={{ opacity: 0.85 }}>
+                    {song.keySignature.labelEn}
+                  </span>
+                )}
               </div>
               <div className="info-stat-box">
-                <span className="info-stat-label">拍号</span>
+                <span className="info-stat-label">{MUSIC_TERM_LABELS.timeSignature}</span>
                 <span className="info-stat-value">
                   {song.timeSignature.numerator}/{song.timeSignature.denominator}
                 </span>
               </div>
               <div className="info-stat-box">
-                <span className="info-stat-label">速度</span>
+                <span className="info-stat-label">{MUSIC_TERM_LABELS.tempo}</span>
                 <span className="info-stat-value">
                   {song.bpm} BPM
                 </span>
               </div>
               <div className="info-stat-box">
-                <span className="info-stat-label">难度</span>
+                <span className="info-stat-label">{MUSIC_TERM_LABELS.difficulty}</span>
                 <span className="info-stat-value">{song.difficultyLabel}</span>
               </div>
               <div className="info-stat-box">
-                <span className="info-stat-label">音符数</span>
+                <span className="info-stat-label">{MUSIC_TERM_LABELS.notes}</span>
                 <span className="info-stat-value">{song.notes.length}</span>
               </div>
               <div className="info-stat-box">
-                <span className="info-stat-label">时长</span>
+                <span className="info-stat-label">{MUSIC_TERM_LABELS.duration}</span>
                 <span className="info-stat-value">{formatTime(estSeconds)}</span>
               </div>
+              {song.tempoMarking && (
+                <div className="info-stat-box" style={{ gridColumn: '1 / -1' }}>
+                  <span className="info-stat-label">速度术语 Tempo Marking</span>
+                  <span className="info-stat-value">
+                    {formatTempoMarkingBilingual(song.tempoMarking)}
+                  </span>
+                </div>
+              )}
             </div>
           </section>
 

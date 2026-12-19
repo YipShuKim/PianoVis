@@ -1,27 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
-interface FpsStats {
-  fps: number;
-  avgMs: number;
-  maxMs: number;
-  hitchActive: boolean;
-}
-
-const INITIAL_STATS: FpsStats = {
-  fps: 60,
-  avgMs: 16.7,
-  maxMs: 16.7,
-  hitchActive: false,
-};
+const INITIAL_FPS = 60;
+const INITIAL_TOOLTIP = '平均帧耗时 16.7ms / 最大帧耗时 16.7ms';
 
 /**
  * Minimal live FPS badge (`● 60 FPS`) driven by `requestAnimationFrame`.
+ * Updates DOM refs directly so it triggers zero React re-renders during playback.
  * Fixed compact width with zero text churn: green >= 45, amber 30-44,
  * red < 30 or briefly (1.2s) after a severe hitch (> 80ms).
  * Detailed frame timings stay quietly inside the hover tooltip.
  */
-export const FpsMonitorBadge: React.FC = () => {
-  const [stats, setStats] = useState<FpsStats>(INITIAL_STATS);
+const FpsMonitorBadgeInner: React.FC = () => {
+  const badgeRef = useRef<HTMLDivElement | null>(null);
+  const valueRef = useRef<HTMLSpanElement | null>(null);
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -33,6 +24,10 @@ export const FpsMonitorBadge: React.FC = () => {
     let lastEmitTs = lastTs;
     let maxFrameMs = 0;
     let lastHitchTs = -Infinity;
+
+    let lastFps = INITIAL_FPS;
+    let lastTone = 'fps-good';
+    let lastTooltip = INITIAL_TOOLTIP;
 
     const tick = (now: number) => {
       const dt = now - lastTs;
@@ -60,13 +55,35 @@ export const FpsMonitorBadge: React.FC = () => {
         const avgMs = sum / sampleCount;
         const fps = avgMs > 0 ? Math.min(240, Math.round(1000 / avgMs)) : 60;
         const hitchActive = now - lastHitchTs <= 1200;
+        const tone =
+          fps < 30 || hitchActive
+            ? 'fps-bad'
+            : fps < 45
+              ? 'fps-warn'
+              : 'fps-good';
 
-        setStats({
-          fps,
-          avgMs,
-          maxMs: maxFrameMs,
-          hitchActive,
-        });
+        const badgeEl = badgeRef.current;
+        if (badgeEl) {
+          if (tone !== lastTone) {
+            lastTone = tone;
+            badgeEl.className = `fps-badge ${tone}`;
+          }
+          const tooltip = `平均帧耗时 ${avgMs.toFixed(1)}ms / 最大帧耗时 ${maxFrameMs.toFixed(1)}ms`;
+          if (tooltip !== lastTooltip) {
+            lastTooltip = tooltip;
+            badgeEl.title = tooltip;
+          }
+        }
+
+        if (fps !== lastFps) {
+          lastFps = fps;
+          if (valueRef.current) {
+            valueRef.current.textContent = `${fps} FPS`;
+          }
+          if (badgeEl) {
+            badgeEl.setAttribute('aria-label', `当前帧率 ${fps} FPS`);
+          }
+        }
       }
 
       rafRef.current = window.requestAnimationFrame(tick);
@@ -80,22 +97,19 @@ export const FpsMonitorBadge: React.FC = () => {
     };
   }, []);
 
-  const toneClass =
-    stats.fps < 30 || stats.hitchActive
-      ? 'fps-bad'
-      : stats.fps < 45
-        ? 'fps-warn'
-        : 'fps-good';
-  const tooltip = `平均帧耗时 ${stats.avgMs.toFixed(1)}ms / 最大帧耗时 ${stats.maxMs.toFixed(1)}ms`;
-
   return (
     <div
-      className={`fps-badge ${toneClass}`}
-      title={tooltip}
-      aria-label={`当前帧率 ${stats.fps} FPS`}
+      ref={badgeRef}
+      className="fps-badge fps-good"
+      title={INITIAL_TOOLTIP}
+      aria-label={`当前帧率 ${INITIAL_FPS} FPS`}
     >
       <span className="fps-dot" aria-hidden="true" />
-      <span className="fps-value">{stats.fps} FPS</span>
+      <span ref={valueRef} className="fps-value">
+        {INITIAL_FPS} FPS
+      </span>
     </div>
   );
 };
+
+export const FpsMonitorBadge = React.memo(FpsMonitorBadgeInner);

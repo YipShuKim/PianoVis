@@ -6,6 +6,7 @@ import {
   NoteBadgeMode,
   VisualizerSettings,
 } from '../types/piano';
+import { MUSIC_TERM_LABELS, PEDAL_LABELS } from '../utils/musicTheory';
 
 export interface SettingsDrawerProps {
   open: boolean;
@@ -38,17 +39,17 @@ const BLACK_KEYS_GUIDE = [
 ];
 
 const NOTE_BADGE_CHOICES: { value: NoteBadgeMode; label: string }[] = [
-  { value: 'finger', label: '指法 1–5' },
-  { value: 'solfege', label: '唱名 Do Re Mi' },
-  { value: 'note', label: '音名 C4' },
-  { value: 'jianpu', label: '简谱 1 2 3' },
-  { value: 'none', label: '关闭' },
+  { value: 'finger', label: '指法 Fingering (1–5)' },
+  { value: 'solfege', label: '唱名 Solfège (Do Re)' },
+  { value: 'note', label: '音名 Pitch (C4)' },
+  { value: 'jianpu', label: '简谱 Jianpu (1 2 3)' },
+  { value: 'none', label: '关闭 Off' },
 ];
 
 const KEY_LABEL_OPTIONS: { value: KeyLabelMode; label: string }[] = [
-  { value: 'none', label: '关闭' },
-  { value: 'note', label: '音名 (C4)' },
-  { value: 'solfege', label: '唱名 (Do)' },
+  { value: 'none', label: '关闭 Off' },
+  { value: 'note', label: '音名 Pitch' },
+  { value: 'solfege', label: '唱名 Solfège' },
 ];
 
 const CAMERA_PRESETS: { value: CameraPreset; label: string }[] = [
@@ -123,19 +124,19 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               onToggle={() => onUpdateSettings({ showHands: !settings.showHands })}
             />
             <ToggleRow
-              label="力度与波纹"
-              desc="按触键轻重呈现琴键发光强度与扩散波纹"
+              label="力度与波纹 Dynamics"
+              desc="按触键轻重（pp–ff）呈现发光与波纹"
               checked={settings.showDynamics}
               onToggle={() => onUpdateSettings({ showDynamics: !settings.showDynamics })}
             />
             <ToggleRow
-              label="延音踏板提示"
-              desc="显示乐谱踏板记号、3D 踏板机构与实时延音状态"
+              label={PEDAL_LABELS.sustain.bilingual}
+              desc={`显示乐谱 ${MUSIC_TERM_LABELS.sustainMark} 记号、3D 踏板机构与实时状态`}
               checked={settings.showPedal}
               onToggle={() => onUpdateSettings({ showPedal: !settings.showPedal })}
             />
             <ToggleRow
-              label="节拍器"
+              label={MUSIC_TERM_LABELS.metronome}
               desc="播放时以木质敲击声提示每小节强弱拍"
               checked={settings.metronomeEnabled}
               onToggle={() =>

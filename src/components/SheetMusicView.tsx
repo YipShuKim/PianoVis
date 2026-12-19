@@ -616,210 +616,236 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
           })}
 
           {/* Note Chords, Stems, Flags, Ledger Lines, Accidentals, Note Badges */}
-          {visibleChords.map((chord) => {
-            const isMuted = handMode !== 'both' && handMode !== chord.hand;
-            const isActive = chord.segments.some((s) => activeNoteIds.has(s.note.id));
-            const activeColor = chord.hand === 'right' ? '#d97706' : '#0284c7';
-            const haloColor = chord.hand === 'right' ? '#f59e0b' : '#38bdf8';
-            const inkColor = isActive ? activeColor : '#1d1f26';
-            const isBeamed = engraved.beamedChordKeys.has(chord.key);
-
-            const layout = engraved.chordLayouts.get(chord.key) ?? {
-              badgeLines: [],
-              badgeAnchorY: chord.hand === 'right' ? TREBLE_TOP_Y - 12 : BASS_BOTTOM_Y + 15,
-              crossoverY: chord.hand === 'right' ? TREBLE_TOP_Y - 30 : BASS_BOTTOM_Y + 30,
-            };
-            const { badgeLines, badgeAnchorY, crossoverY } = layout;
-
-            return (
-              <g key={chord.key} opacity={isMuted ? 0.24 : 1}>
-                {chord.hasStem && (
-                  <line
-                    x1={chord.stemX}
-                    x2={chord.stemX}
-                    y1={chord.stemBaseY}
-                    y2={chord.stemTipY}
-                    stroke={inkColor}
-                    strokeWidth={isActive ? 1.85 : 1.3}
-                  />
-                )}
-
-                {!isBeamed && chord.flags >= 1 && (
-                  <path
-                    d={
-                      chord.stemDir === -1
-                        ? `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY + 5}, ${chord.stemX + 10} ${chord.stemTipY + 14}, ${chord.stemX + 4} ${chord.stemTipY + 21}`
-                        : `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY - 5}, ${chord.stemX + 10} ${chord.stemTipY - 14}, ${chord.stemX + 4} ${chord.stemTipY - 21}`
-                    }
-                    fill="none"
-                    stroke={inkColor}
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                  />
-                )}
-                {!isBeamed && chord.flags >= 2 && (
-                  <path
-                    d={
-                      chord.stemDir === -1
-                        ? `M ${chord.stemX} ${chord.stemTipY + 6} C ${chord.stemX + 8} ${chord.stemTipY + 11}, ${chord.stemX + 10} ${chord.stemTipY + 19}, ${chord.stemX + 4} ${chord.stemTipY + 26}`
-                        : `M ${chord.stemX} ${chord.stemTipY - 6} C ${chord.stemX + 8} ${chord.stemTipY - 11}, ${chord.stemX + 10} ${chord.stemTipY - 19}, ${chord.stemX + 4} ${chord.stemTipY - 26}`
-                    }
-                    fill="none"
-                    stroke={inkColor}
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                )}
-
-                {chord.segments.map((seg) => {
-                  const segActive = activeNoteIds.has(seg.note.id);
-                  const nx = chord.x + seg.headOffsetX;
-                  const ny = seg.y;
-                  const ledgers = getLedgerSteps(seg.diatonicStep, chord.hand);
-
-                  return (
-                    <g
-                      key={seg.segId}
-                      filter={
-                        segActive
-                          ? chord.hand === 'right'
-                            ? 'url(#active-glow-rh)'
-                            : 'url(#active-glow-lh)'
-                          : undefined
-                      }
-                    >
-                      {ledgers.map((ls) => {
-                        const ly = stepToY(ls, chord.hand);
-                        return (
-                          <line
-                            key={ls}
-                            x1={nx - 9.5}
-                            x2={nx + 9.5}
-                            y1={ly}
-                            y2={ly}
-                            stroke="#2b2823"
-                            strokeWidth="1.15"
-                          />
-                        );
-                      })}
-
-                      {segActive && (
-                        <ellipse
-                          cx={nx}
-                          cy={ny}
-                          rx={8.5}
-                          ry={6.4}
-                          transform={`rotate(-18 ${nx} ${ny})`}
-                          fill={haloColor}
-                          opacity="0.34"
-                        />
-                      )}
-
-                      {seg.accidentalSymbol && (
-                        <text
-                          x={nx + seg.accidentalOffsetX}
-                          y={ny + 4.8}
-                          fontSize="14.5"
-                          fontWeight="700"
-                          fill={segActive ? activeColor : '#1c1d22'}
-                          textAnchor="middle"
-                        >
-                          {seg.accidentalSymbol}
-                        </text>
-                      )}
-
-                      <ellipse
-                        cx={nx}
-                        cy={ny}
-                        rx={5.7}
-                        ry={4.1}
-                        transform={`rotate(-18 ${nx} ${ny})`}
-                        fill={
-                          chord.isHollow
-                            ? segActive
-                              ? '#fef3c7'
-                              : '#faf7f0'
-                            : segActive
-                              ? activeColor
-                              : '#1c1d22'
-                        }
-                        stroke={segActive ? activeColor : '#1c1d22'}
-                        strokeWidth={chord.isHollow ? 1.85 : 1}
-                      />
-
-                      {chord.hasDot && (
-                        <circle
-                          cx={nx + 9.5}
-                          cy={ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny}
-                          r="1.9"
-                          fill={segActive ? activeColor : '#1c1d22'}
-                        />
-                      )}
-                    </g>
-                  );
-                })}
-
-                {chord.hasCrossover && !isMuted && (
-                  <g transform={`translate(${chord.x}, ${crossoverY})`}>
-                    <rect
-                      x="-11.5"
-                      y="-6.5"
-                      width="23"
-                      height="12"
-                      rx="6"
-                      fill="#f9f2df"
-                      stroke="rgba(180, 130, 22, 0.65)"
-                      strokeWidth="0.9"
-                    />
-                    <text
-                      x="0"
-                      y="2.2"
-                      fontSize="7.5"
-                      fontWeight="700"
-                      fill="#8c5f08"
-                      textAnchor="middle"
-                    >
-                      {crossoverTag}
-                    </text>
-                  </g>
-                )}
-
-                {noteBadgeMode !== 'none' &&
-                  badgeLines.length > 0 &&
-                  !chord.segments[0].isContinuation && (
-                    <text
-                      x={chord.x}
-                      y={
-                        chord.hand === 'right'
-                          ? badgeAnchorY - (badgeLines.length - 1) * engraved.badgeLineGap
-                          : badgeAnchorY
-                      }
-                      fontSize={engraved.badgeFontSize}
-                      fontWeight="700"
-                      fontFamily={
-                        noteBadgeMode === 'finger'
-                          ? 'var(--font-serif)'
-                          : 'var(--font-sans)'
-                      }
-                      fill={isActive ? activeColor : '#4b463d'}
-                      textAnchor="middle"
-                    >
-                      {badgeLines.map((line, lineIdx) => (
-                        <tspan
-                          key={lineIdx}
-                          x={chord.x}
-                          dy={lineIdx === 0 ? 0 : engraved.badgeLineGap}
-                        >
-                          {line}
-                        </tspan>
-                      ))}
-                    </text>
-                  )}
-              </g>
-            );
-          })}
+          {visibleChords.map((chord) => (
+            <SheetChord
+              key={chord.key}
+              chord={chord}
+              engraved={engraved}
+              handMode={handMode}
+              noteBadgeMode={noteBadgeMode}
+              crossoverTag={crossoverTag}
+              activeNoteIds={
+                chord.segments.some((s) => activeNoteIds.has(s.note.id)) ? activeNoteIds : null
+              }
+            />
+          ))}
         </g>
       </svg>
+    );
+  },
+);
+
+// Inactive chords receive the same null prop while the playhead crosses other notes.
+interface SheetChordProps {
+  chord: ChordGroup;
+  engraved: SheetEngravedData;
+  handMode: HandPracticeMode;
+  noteBadgeMode: NoteBadgeMode;
+  crossoverTag: string;
+  activeNoteIds: ReadonlySet<string> | null;
+}
+
+const SheetChord = React.memo(
+  ({ chord, engraved, handMode, noteBadgeMode, crossoverTag, activeNoteIds }: SheetChordProps) => {
+    const isMuted = handMode !== 'both' && handMode !== chord.hand;
+    const isActive = activeNoteIds !== null;
+    const activeColor = chord.hand === 'right' ? '#d97706' : '#0284c7';
+    const haloColor = chord.hand === 'right' ? '#f59e0b' : '#38bdf8';
+    const inkColor = isActive ? activeColor : '#1d1f26';
+    const isBeamed = engraved.beamedChordKeys.has(chord.key);
+
+    const layout = engraved.chordLayouts.get(chord.key) ?? {
+      badgeLines: [],
+      badgeAnchorY: chord.hand === 'right' ? TREBLE_TOP_Y - 12 : BASS_BOTTOM_Y + 15,
+      crossoverY: chord.hand === 'right' ? TREBLE_TOP_Y - 30 : BASS_BOTTOM_Y + 30,
+    };
+    const { badgeLines, badgeAnchorY, crossoverY } = layout;
+
+    return (
+      <g opacity={isMuted ? 0.24 : 1}>
+        {chord.hasStem && (
+          <line
+            x1={chord.stemX}
+            x2={chord.stemX}
+            y1={chord.stemBaseY}
+            y2={chord.stemTipY}
+            stroke={inkColor}
+            strokeWidth={isActive ? 1.85 : 1.3}
+          />
+        )}
+
+        {!isBeamed && chord.flags >= 1 && (
+          <path
+            d={
+              chord.stemDir === -1
+                ? `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY + 5}, ${chord.stemX + 10} ${chord.stemTipY + 14}, ${chord.stemX + 4} ${chord.stemTipY + 21}`
+                : `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY - 5}, ${chord.stemX + 10} ${chord.stemTipY - 14}, ${chord.stemX + 4} ${chord.stemTipY - 21}`
+            }
+            fill="none"
+            stroke={inkColor}
+            strokeWidth="1.9"
+            strokeLinecap="round"
+          />
+        )}
+        {!isBeamed && chord.flags >= 2 && (
+          <path
+            d={
+              chord.stemDir === -1
+                ? `M ${chord.stemX} ${chord.stemTipY + 6} C ${chord.stemX + 8} ${chord.stemTipY + 11}, ${chord.stemX + 10} ${chord.stemTipY + 19}, ${chord.stemX + 4} ${chord.stemTipY + 26}`
+                : `M ${chord.stemX} ${chord.stemTipY - 6} C ${chord.stemX + 8} ${chord.stemTipY - 11}, ${chord.stemX + 10} ${chord.stemTipY - 19}, ${chord.stemX + 4} ${chord.stemTipY - 26}`
+            }
+            fill="none"
+            stroke={inkColor}
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        )}
+
+        {chord.segments.map((seg) => {
+          const segActive = activeNoteIds?.has(seg.note.id);
+          const nx = chord.x + seg.headOffsetX;
+          const ny = seg.y;
+          const ledgers = getLedgerSteps(seg.diatonicStep, chord.hand);
+
+          return (
+            <g
+              key={seg.segId}
+              filter={
+                segActive
+                  ? chord.hand === 'right'
+                    ? 'url(#active-glow-rh)'
+                    : 'url(#active-glow-lh)'
+                  : undefined
+              }
+            >
+              {ledgers.map((ls) => {
+                const ly = stepToY(ls, chord.hand);
+                return (
+                  <line
+                    key={ls}
+                    x1={nx - 9.5}
+                    x2={nx + 9.5}
+                    y1={ly}
+                    y2={ly}
+                    stroke="#2b2823"
+                    strokeWidth="1.15"
+                  />
+                );
+              })}
+
+              {segActive && (
+                <ellipse
+                  cx={nx}
+                  cy={ny}
+                  rx={8.5}
+                  ry={6.4}
+                  transform={`rotate(-18 ${nx} ${ny})`}
+                  fill={haloColor}
+                  opacity="0.34"
+                />
+              )}
+
+              {seg.accidentalSymbol && (
+                <text
+                  x={nx + seg.accidentalOffsetX}
+                  y={ny + 4.8}
+                  fontSize="14.5"
+                  fontWeight="700"
+                  fill={segActive ? activeColor : '#1c1d22'}
+                  textAnchor="middle"
+                >
+                  {seg.accidentalSymbol}
+                </text>
+              )}
+
+              <ellipse
+                cx={nx}
+                cy={ny}
+                rx={5.7}
+                ry={4.1}
+                transform={`rotate(-18 ${nx} ${ny})`}
+                fill={
+                  chord.isHollow
+                    ? segActive
+                      ? '#fef3c7'
+                      : '#faf7f0'
+                    : segActive
+                      ? activeColor
+                      : '#1c1d22'
+                }
+                stroke={segActive ? activeColor : '#1c1d22'}
+                strokeWidth={chord.isHollow ? 1.85 : 1}
+              />
+
+              {chord.hasDot && (
+                <circle
+                  cx={nx + 9.5}
+                  cy={ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny}
+                  r="1.9"
+                  fill={segActive ? activeColor : '#1c1d22'}
+                />
+              )}
+            </g>
+          );
+        })}
+
+        {chord.hasCrossover && !isMuted && (
+          <g transform={`translate(${chord.x}, ${crossoverY})`}>
+            <rect
+              x="-11.5"
+              y="-6.5"
+              width="23"
+              height="12"
+              rx="6"
+              fill="#f9f2df"
+              stroke="rgba(180, 130, 22, 0.65)"
+              strokeWidth="0.9"
+            />
+            <text
+              x="0"
+              y="2.2"
+              fontSize="7.5"
+              fontWeight="700"
+              fill="#8c5f08"
+              textAnchor="middle"
+            >
+              {crossoverTag}
+            </text>
+          </g>
+        )}
+
+        {noteBadgeMode !== 'none' &&
+          badgeLines.length > 0 &&
+          !chord.segments[0].isContinuation && (
+            <text
+              x={chord.x}
+              y={
+                chord.hand === 'right'
+                  ? badgeAnchorY - (badgeLines.length - 1) * engraved.badgeLineGap
+                  : badgeAnchorY
+              }
+              fontSize={engraved.badgeFontSize}
+              fontWeight="700"
+              fontFamily={
+                noteBadgeMode === 'finger'
+                  ? 'var(--font-serif)'
+                  : 'var(--font-sans)'
+              }
+              fill={isActive ? activeColor : '#4b463d'}
+              textAnchor="middle"
+            >
+              {badgeLines.map((line, lineIdx) => (
+                <tspan
+                  key={lineIdx}
+                  x={chord.x}
+                  dy={lineIdx === 0 ? 0 : engraved.badgeLineGap}
+                >
+                  {line}
+                </tspan>
+              ))}
+            </text>
+          )}
+      </g>
     );
   },
 );

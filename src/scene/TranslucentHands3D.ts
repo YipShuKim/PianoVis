@@ -10,7 +10,6 @@ import type {
 } from '../types/piano';
 import {
   formatNoteBadgeText,
-  getKeyGeometrySpec,
   BLACK_KEY_HEIGHT,
   KEY_FRONT_Z,
   WHITE_KEY_PITCH,
@@ -22,6 +21,7 @@ import {
   COLOR_LH_BRIGHT,
   COLOR_RH,
   COLOR_RH_BRIGHT,
+  getCachedKeySpec,
   normalizeVelocity,
   type PianoKeyboard3D,
 } from './PianoKeyboard3D';
@@ -533,6 +533,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
+        // A flat quad has no overlapping front/back surfaces to sort.
+        forceSinglePass: true,
       });
       const aura = new THREE.Mesh(this.auraGeo, auraMat);
       aura.rotation.x = -Math.PI / 2;
@@ -1124,13 +1126,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         originalValid = false;
       } else {
         // Also reject squeezed inner fingers far off their proportional X slot (e.g. [1,4,5] on [73,74,85])
-        const x0 = getKeyGeometrySpec(kept[0].midi).x;
-        const xSpan = getKeyGeometrySpec(kept[count - 1].midi).x - x0;
+        const x0 = getCachedKeySpec(kept[0].midi).x;
+        const xSpan = getCachedKeySpec(kept[count - 1].midi).x - x0;
         const xThumb = isRight ? x0 : x0 + xSpan;
         const signedSpan = isRight ? xSpan : -xSpan;
         if (Math.abs(signedSpan) > 1e-4) {
           for (let i = 1; i < count - 1; i++) {
-            const xi = getKeyGeometrySpec(kept[i].midi).x;
+            const xi = getCachedKeySpec(kept[i].midi).x;
             const t = (xi - xThumb) / signedSpan;
             const idealF = 1 + t * 4;
             if (Math.abs(kept[i].finger - idealF) > 1.05) {
@@ -1202,7 +1204,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const xs = this.solverXs;
     xs.length = count;
     for (let i = 0; i < count; i++) {
-      xs[i] = getKeyGeometrySpec(kept[i].midi).x;
+      xs[i] = getCachedKeySpec(kept[i].midi).x;
     }
 
     const startF = 1;
@@ -1476,7 +1478,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         let bz = 0;
         if (activeNote) {
           keyboard.getKeyStrikePoint(activeNote.midi, this.tmpTipWorld);
-          const spec = getKeyGeometrySpec(activeNote.midi);
+          const spec = getCachedKeySpec(activeNote.midi);
           bx = this.tmpTipWorld.x;
           by = this.tmpTipWorld.y + 0.36;
           bz = (spec.isBlack ? this.tmpTipWorld.z : KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f]) - 0.02;
@@ -1558,7 +1560,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       for (let i = 0; i < solvedNotes.length; i++) {
         const n = solvedNotes[i];
         const effF = solvedFingers[i];
-        const spec = getKeyGeometrySpec(n.midi);
+        const spec = getCachedKeySpec(n.midi);
         const offsetX = FINGER_SPREAD_X[effF] * rig.sign;
         weightedPalmX += spec.x - offsetX * 0.9;
         activeXSum += spec.x;
@@ -1593,7 +1595,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         const n = upcomingNotes[i];
         const dtBeat = n.startBeat - snapshot.currentBeat;
         if (dtBeat > 2.2 && i > 0) break;
-        const spec = getKeyGeometrySpec(n.midi);
+        const spec = getCachedKeySpec(n.midi);
         const offsetX = FINGER_SPREAD_X[n.finger] * rig.sign;
         if (lookWeightBase > 0) {
           const proximity = Math.max(
@@ -1869,7 +1871,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         let bz = 0;
         if (activeNote) {
           keyboard.getKeyStrikePoint(activeNote.midi, this.tmpTipWorld);
-          const spec = getKeyGeometrySpec(activeNote.midi);
+          const spec = getCachedKeySpec(activeNote.midi);
           bx = this.tmpTipWorld.x;
           by = this.tmpTipWorld.y + 0.36;
           bz = (spec.isBlack ? this.tmpTipWorld.z : KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f]) - 0.02;
@@ -1924,7 +1926,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
       if (activeNote) {
         keyboard.getKeyStrikePoint(activeNote.midi, this.tmpVecB);
-        const spec = getKeyGeometrySpec(activeNote.midi);
+        const spec = getCachedKeySpec(activeNote.midi);
         if (!spec.isBlack) {
           // Natural ergonomic piano landing depths across fingers 1..5 on white keys
           this.tmpVecB.z = KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
@@ -1955,7 +1957,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       ) {
         const beatsAway = Math.max(0, upcomingNote.startBeat - snapshot.currentBeat);
         keyboard.getKeyStrikePoint(upcomingNote.midi, this.tmpVecB);
-        const spec = getKeyGeometrySpec(upcomingNote.midi);
+        const spec = getCachedKeySpec(upcomingNote.midi);
         if (!spec.isBlack) {
           this.tmpVecB.z = KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
         }

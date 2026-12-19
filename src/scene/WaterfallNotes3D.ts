@@ -12,9 +12,7 @@ import {
   KEYBOARD_TOTAL_WIDTH,
   formatNoteBadgeText,
   getBeatsPerMeasure,
-  getKeyGeometrySpec,
   isBlackKey,
-  type KeyGeometrySpec,
 } from '../utils/musicTheory';
 import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
 import {
@@ -22,6 +20,7 @@ import {
   COLOR_LH_BRIGHT,
   COLOR_RH,
   COLOR_RH_BRIGHT,
+  getCachedKeySpec,
   normalizeVelocity,
 } from './PianoKeyboard3D';
 
@@ -339,9 +338,6 @@ export class WaterfallNotes3D {
   private readonly runwayGroup = new THREE.Group();
   private readonly disposables: Array<{ dispose: () => void }> = [];
 
-  // Cached 88-key geometry specs (eliminates per-frame object allocations)
-  private readonly keySpecs: KeyGeometrySpec[] = [];
-
   // Shared colors
   private readonly rhColor = new THREE.Color(COLOR_RH);
   private readonly rhBright = new THREE.Color(COLOR_RH_BRIGHT);
@@ -389,7 +385,10 @@ export class WaterfallNotes3D {
   private badgeAtlasCursorY = 0;
   private badgeAtlasDirty = false;
   private badgeAtlasNeedsReset = false;
-  private readonly badgeAtlasEntries = new Map<string, BadgeAtlasEntry>();
+  private readonly badgeAtlasEntries = {
+    left: new Map<string, BadgeAtlasEntry>(),
+    right: new Map<string, BadgeAtlasEntry>(),
+  };
   private badgeInstanced!: THREE.InstancedMesh;
   private badgeMat!: THREE.ShaderMaterial;
   private badgePosAlphaAttr!: THREE.InstancedBufferAttribute;
@@ -449,10 +448,6 @@ export class WaterfallNotes3D {
     this.runwayGroup.rotation.x = RUNWAY_TILT_X;
     this.group.add(this.runwayGroup);
 
-    for (let midi = KEY_RANGE.MIN_MIDI; midi <= KEY_RANGE.MAX_MIDI; midi++) {
-      this.keySpecs.push(getKeyGeometrySpec(midi));
-    }
-
     this.sparkTex = this.createSparkTexture();
     this.disposables.push(this.sparkTex);
 
@@ -462,11 +457,6 @@ export class WaterfallNotes3D {
     this.buildBadgePool();
     this.buildGridLinePools();
     this.buildSparkPool();
-  }
-
-  private getCachedKeySpec(midi: number): KeyGeometrySpec {
-    const idx = Math.max(0, Math.min(this.keySpecs.length - 1, Math.round(midi) - KEY_RANGE.MIN_MIDI));
-    return this.keySpecs[idx];
   }
 
   private paintRunwayBackdrop(theme: 'dark' | 'light'): void {
@@ -596,6 +586,8 @@ export class WaterfallNotes3D {
       opacity: 0.92,
       depthWrite: false,
       side: THREE.DoubleSide,
+      // A flat quad has no overlapping front/back surfaces to sort.
+      forceSinglePass: true,
     });
     const bgGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.3, RUNWAY_LENGTH);
     const bgMesh = new THREE.Mesh(bgGeo, this.backdropMat);
@@ -609,7 +601,7 @@ export class WaterfallNotes3D {
     const laneRects: FlatPlaneRect[] = [];
     const octaveRects: FlatPlaneRect[] = [];
     for (let midi = KEY_RANGE.MIN_MIDI; midi <= KEY_RANGE.MAX_MIDI; midi++) {
-      const spec = this.getCachedKeySpec(midi);
+      const spec = getCachedKeySpec(midi);
       if (isBlackKey(midi)) {
         laneRects.push({
           x: spec.x,
@@ -758,20 +750,25 @@ export class WaterfallNotes3D {
     this.disposables.push(unitGeo, this.barMat, this.barInstanced, tipGeo, this.tipMat, this.tipInstanced);
   }
 
+  private clearBadgeEntries(): void {
+    this.badgeAtlasEntries.left.clear();
+    this.badgeAtlasEntries.right.clear();
+  }
+
   private resetBadgeAtlas(): void {
     if (this.badgeAtlasCtx) {
       this.badgeAtlasCtx.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
     }
     this.badgeAtlasCursorX = 0;
     this.badgeAtlasCursorY = 0;
-    this.badgeAtlasEntries.clear();
+    this.clearBadgeEntries();
     this.badgeAtlasDirty = true;
     this.badgeAtlasNeedsReset = false;
   }
 
   private getOrCreateBadgeAtlasEntry(hand: Hand, label: string): BadgeAtlasEntry | null {
-    const key = `${hand}|${label}`;
-    const existing = this.badgeAtlasEntries.get(key);
+    const entries = this.badgeAtlasEntries[hand];
+    const existing = entries.get(label);
     if (existing) return existing;
 
     const ctx = this.badgeAtlasCtx;
@@ -838,7 +835,7 @@ export class WaterfallNotes3D {
       vH: h / ATLAS_SIZE,
       aspect: w / h,
     };
-    this.badgeAtlasEntries.set(key, entry);
+    entries.set(label, entry);
     this.badgeAtlasDirty = true;
     return entry;
   }
@@ -1248,7 +1245,7 @@ export class WaterfallNotes3D {
       const needSpark = isActive && sparkCount < SPARK_POOL_SIZE;
       if (!needBadge && !needSpark) continue;
 
-      const spec = this.getCachedKeySpec(note.midi);
+      const spec = getCachedKeySpec(note.midi);
       const v = showDynamics ? normalizeVelocity(note.velocity) : 0.72;
       const barHeight = (spec.isBlack ? 0.11 : 0.095) + (showDynamics ? v * 0.048 : 0.025);
       const baseY = spec.isBlack ? 0.05 : 0.015;
@@ -1326,7 +1323,7 @@ export class WaterfallNotes3D {
 
     for (let k = visibleCount - 1; k >= 0; k--) {
       const note = notes[this.visibleNoteIndices[k]];
-      const spec = this.getCachedKeySpec(note.midi);
+      const spec = getCachedKeySpec(note.midi);
       const isRight = note.hand === 'right' ? 1 : 0;
       const noteEnd = note.startBeat + note.durationBeats;
       const isActive =
@@ -1419,7 +1416,7 @@ export class WaterfallNotes3D {
   public dispose(): void {
     this.disposables.forEach((d) => d.dispose());
     this.disposables.length = 0;
-    this.badgeAtlasEntries.clear();
+    this.clearBadgeEntries();
     this.badgeLabelCache.clear();
   }
 }

@@ -23,7 +23,6 @@ import {
   KeyFilter,
   SortByMode,
 } from './components/HomePage';
-import { VisualizerPage } from './components/VisualizerPage';
 import { AppPreferencesProvider } from './i18n';
 
 const SETTINGS_STORAGE_KEY = 'pianovis.settings.v1';
@@ -176,6 +175,7 @@ function parseSongSlugFromPathname(pathname: string): string | null {
 }
 
 export const App: React.FC = () => {
+  const [player, setPlayer] = useState<typeof import('./components/VisualizerPage') | null>(null);
   const [selectedSong, setSelectedSong] = useState<SongDefinition | null>(null);
   const [loadingSongId, setLoadingSongId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -222,6 +222,14 @@ export const App: React.FC = () => {
     setLoadError(null);
     setLoadingSongId(uiId ?? getCatalogEntryBySlug(songSlug)?.id ?? null);
 
+    // Observe import failures even if the score fails first. A dynamic import can't be
+    // cancelled, but navigation or the score timeout must also stop waiting for it.
+    const playerRequest = Promise.race([
+      Promise.allSettled([import('./components/VisualizerPage')]),
+      new Promise<null>((resolve) => {
+        controller.signal.addEventListener('abort', () => resolve(null), { once: true });
+      }),
+    ]);
     const timeoutId = window.setTimeout(() => {
       controller.abort();
     }, 15000);
@@ -229,6 +237,11 @@ export const App: React.FC = () => {
     try {
       const fullSong = await loadSongBySlug(songSlug, controller.signal);
       if (loadRequestRef.current !== reqId) return;
+      const playerResult = (await playerRequest)?.[0];
+      if (loadRequestRef.current !== reqId) return;
+      if (!playerResult || controller.signal.aborted) throw new Error('播放器加载超时，请重试。');
+      if (playerResult.status === 'rejected') throw playerResult.reason;
+      setPlayer(playerResult.value);
       setSelectedSong(fullSong);
     } catch (err) {
       if (loadRequestRef.current !== reqId) return;
@@ -423,8 +436,8 @@ export const App: React.FC = () => {
   return (
     <AppPreferencesProvider>
       <div className="app-shell">
-        {selectedSong ? (
-          <VisualizerPage
+        {selectedSong && player ? (
+          <player.VisualizerPage
             song={selectedSong}
             settings={settings}
             onBackHome={handleBackHome}

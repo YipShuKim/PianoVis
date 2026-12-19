@@ -93,6 +93,15 @@ const BLACK_KEY_DIP_ANGLE = 0.076; // ~4.35 deg
 const RIPPLE_POOL_SIZE = 36;
 const TOTAL_KEYS = KEY_RANGE.MAX_MIDI - KEY_RANGE.MIN_MIDI + 1;
 
+// The keyboard, waterfall and finger solver all use the same fixed dimensions.
+const keySpecs = Array.from({ length: TOTAL_KEYS }, (_, i) =>
+  getKeyGeometrySpec(i + KEY_RANGE.MIN_MIDI),
+);
+
+export function getCachedKeySpec(midi: number): Readonly<KeyGeometrySpec> {
+  return keySpecs[midi - KEY_RANGE.MIN_MIDI] ?? getKeyGeometrySpec(midi);
+}
+
 const LABEL_ATLAS_COLS = 8;
 const LABEL_ATLAS_ROWS = 7;
 const LABEL_CELL_SIZE = 256;
@@ -632,7 +641,7 @@ export class PianoKeyboard3D {
     const blackSpecs: Array<{ midi: number; spec: KeyGeometrySpec }> = [];
 
     for (let midi: number = KEY_RANGE.MIN_MIDI; midi <= KEY_RANGE.MAX_MIDI; midi++) {
-      const spec = getKeyGeometrySpec(midi);
+      const spec = getCachedKeySpec(midi);
       if (spec.isBlack) blackSpecs.push({ midi, spec });
       else whiteSpecs.push({ midi, spec });
     }
@@ -700,7 +709,7 @@ export class PianoKeyboard3D {
     let blackIdx = 0;
 
     for (let midi: number = KEY_RANGE.MIN_MIDI; midi <= KEY_RANGE.MAX_MIDI; midi++) {
-      const spec = getKeyGeometrySpec(midi);
+      const spec = getCachedKeySpec(midi);
       const isBlack = spec.isBlack;
       const pivotY = isBlack ? WHITE_KEY_TOP_Y + BLACK_KEY_HEIGHT : WHITE_KEY_TOP_Y;
       const leverArm = isBlack
@@ -902,6 +911,8 @@ export class PianoKeyboard3D {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
+      // A flat quad has no overlapping front/back surfaces to sort.
+      forceSinglePass: true,
     });
     this.rippleInstanced = new THREE.InstancedMesh(
       this.rippleGeometry,
@@ -1013,7 +1024,7 @@ export class PianoKeyboard3D {
   /** Returns the exact 3D strike position for hands/effects on a given key (accounting for live dip). */
   public getKeyStrikePoint(midi: number, target: THREE.Vector3): THREE.Vector3 {
     const entry = midi >= 0 && midi < 128 ? this.keyByMidi[midi] : null;
-    const spec = entry?.spec ?? getKeyGeometrySpec(midi);
+    const spec = entry?.spec ?? getCachedKeySpec(midi);
     const dip = midi >= 0 && midi < 128 ? this.keyDipCache[midi] : 0;
     const z = spec.isBlack ? BLACK_KEY_CENTER_Z + 0.24 : KEY_FRONT_Z - 0.34;
     const y =

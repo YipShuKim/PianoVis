@@ -1017,6 +1017,7 @@ input:focus-visible {
 }
 
 .song-preview-wrap {
+  content-visibility: auto;
   position: relative;
   width: 100%;
   height: 92px;
@@ -2325,6 +2326,7 @@ input:focus-visible {
 }
 
 .sheet-scroll-viewport {
+  will-change: scroll-position;
   position: relative;
   flex: 1;
   min-height: 0;

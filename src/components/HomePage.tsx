@@ -303,6 +303,8 @@ const GitHubOctocatIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
   </svg>
 );
 
+const titleCollator = new Intl.Collator('zh-CN');
+
 const PianoRollPreview: React.FC<{ entry: SongCatalogEntry }> = React.memo(({ entry }) => {
   const { rects, measureLines, minMidi, maxMidi } = useMemo(() => {
     const viewW = 320;
@@ -699,7 +701,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         label: lang === 'en' ? formatComposerForLang(info.sampleComposer, 'en') : name,
         count: info.count,
       }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'));
+      .sort((a, b) => b.count - a.count || titleCollator.compare(a.name, b.name));
   }, [entryMetaMap, categoryFilter, showArtistBar, lang]);
 
   // Measure whether artist chips exceed 2 rows (28 + 7 + 28 = 63px) and auto-expand
@@ -733,25 +735,31 @@ export const HomePage: React.FC<HomePageProps> = ({
       const ma = entryMetaMap.get(a.id);
       const mb = entryMetaMap.get(b.id);
       const popDiff = (mb?.popularity ?? 0) - (ma?.popularity ?? 0);
-      const titleDiff = a.titleZh.localeCompare(b.titleZh, 'zh-CN');
 
+      let primary: number;
       switch (sortBy) {
         case 'difficulty-asc':
-          return a.difficulty - b.difficulty || popDiff || titleDiff;
+          primary = a.difficulty - b.difficulty;
+          break;
         case 'difficulty-desc':
-          return b.difficulty - a.difficulty || popDiff || titleDiff;
+          primary = b.difficulty - a.difficulty;
+          break;
         case 'duration-asc':
-          return (ma?.estSeconds ?? 0) - (mb?.estSeconds ?? 0) || popDiff || titleDiff;
+          primary = (ma?.estSeconds ?? 0) - (mb?.estSeconds ?? 0);
+          break;
         case 'duration-desc':
-          return (mb?.estSeconds ?? 0) - (ma?.estSeconds ?? 0) || popDiff || titleDiff;
+          primary = (mb?.estSeconds ?? 0) - (ma?.estSeconds ?? 0);
+          break;
         case 'bpm-desc':
-          return b.bpm - a.bpm || popDiff || titleDiff;
+          primary = b.bpm - a.bpm;
+          break;
         case 'title':
-          return titleDiff || popDiff;
+          return titleCollator.compare(a.titleZh, b.titleZh) || popDiff;
         case 'popular':
         default:
-          return popDiff || a.difficulty - b.difficulty || titleDiff;
+          return popDiff || a.difficulty - b.difficulty || titleCollator.compare(a.titleZh, b.titleZh);
       }
+      return primary || popDiff || titleCollator.compare(a.titleZh, b.titleZh);
     },
     [entryMetaMap, sortBy],
   );
@@ -851,7 +859,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           (a, b) =>
             b.items.length - a.items.length ||
             b.maxPop - a.maxPop ||
-            a.title.localeCompare(b.title, 'zh-CN'),
+            titleCollator.compare(a.title, b.title),
         );
     }
 

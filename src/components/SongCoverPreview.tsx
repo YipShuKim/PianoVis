@@ -87,63 +87,44 @@ interface Plot {
 }
 
 function drawNotes(
-  ctx: CanvasRenderingContext2D, plot: Plot, notes: SongPreviewNote[], duration: number,
+  ctx: CanvasRenderingContext2D, plot: Plot, notes: SongPreviewNote[],
 ) {
   const { top, bottom, left, span, pitchY } = plot;
-  const curve = new Path2D();
-  const area = new Path2D();
   const layers = Array.from({ length: 12 }, () => new Path2D());
-  let lastX = 0, lastY = 0, release = -Infinity;
   for (const n of notes) {
     const x = left + span * n.x;
     const y = pitchY(n.midi);
     const layer = layers[(n.isLead ? 8 : n.hand * 4) + n.velTier];
-    const r = n.isLead ? 1.4 : 1;
+    const r = n.isLead ? 1.5 : 1;
     const w = Math.max(r * 2 + 0.8, Math.min(1 - n.x, n.w) * span);
     layer.moveTo(x + r, y);
     layer.lineTo(x + w - r, y);
-    if (!n.isLead) continue;
-
-    const cx = x + w * 0.32;
-    if ((n.x - release) * duration > 2.5) {
-      if (lastX) area.lineTo(lastX, bottom + 2);
-      area.moveTo(cx, bottom + 2);
-      area.lineTo(cx, y);
-      curve.moveTo(cx, y);
-    } else {
-      const mid = (lastX + cx) / 2;
-      curve.bezierCurveTo(mid, lastY, mid, y, cx, y);
-      area.bezierCurveTo(mid, lastY, mid, y, cx, y);
-    }
-    lastX = cx;
-    lastY = y;
-    release = n.x + n.w;
   }
   ctx.lineCap = 'round';
-  if (lastX) {
-    area.lineTo(lastX, bottom + 2);
-    const wash = ctx.createLinearGradient(0, top, 0, bottom);
-    wash.addColorStop(0, 'rgba(255, 205, 75, 0.24)');
-    wash.addColorStop(1, 'rgba(255, 199, 74, 0)');
-    ctx.fillStyle = wash;
-    ctx.fill(area);
-    ctx.strokeStyle = 'rgba(255, 201, 73, 0.14)';
-    ctx.lineWidth = 4;
-    ctx.stroke(curve);
-    ctx.strokeStyle = 'rgba(255, 232, 145, 0.83)';
-    ctx.lineWidth = 1;
-    ctx.stroke(curve);
+
+  // Soft per-bar local glow strictly around lead-melody bars (no area fill or connecting lines).
+  ctx.strokeStyle = 'rgba(252, 211, 77, 0.22)';
+  ctx.lineWidth = 5.4;
+  ctx.globalAlpha = 1;
+  for (let tier = 0; tier < 4; tier++) {
+    ctx.stroke(layers[8 + tier]);
   }
 
   const colors = [['#0ea5e9', '#7dd3fc'], ['#d97706', '#fbbf24'], ['#fcd34d', '#fef08a']];
+  const widths = [2.1, 2.2, 3.0];
   colors.forEach(([from, to], voice) => {
     const tint = ctx.createLinearGradient(0, bottom, 0, top);
     tint.addColorStop(0, from);
     tint.addColorStop(1, to);
     ctx.strokeStyle = tint;
-    ctx.lineWidth = voice === 2 ? 2.8 : 2;
+    ctx.lineWidth = widths[voice];
     for (let tier = 0; tier < 4; tier++) {
-      ctx.globalAlpha = (voice === 2 ? 0.85 : 0.56) + tier * (voice === 2 ? 0.05 : 0.1);
+      ctx.globalAlpha =
+        voice === 0
+          ? 0.48 + tier * 0.1
+          : voice === 1
+            ? 0.62 + tier * 0.08
+            : 0.88 + tier * 0.04;
       ctx.stroke(layers[voice * 4 + tier]);
     }
   });
@@ -187,8 +168,7 @@ function drawCover(
     ctx.fillRect(x, top - 3, 0.8, bottom - top + 6);
   }
 
-  const duration = preview ? preview.endSec - preview.startSec : 0;
-  drawNotes(ctx, { top, bottom, left, span, pitchY }, notes, duration);
+  drawNotes(ctx, { top, bottom, left, span, pitchY }, notes);
   if (preview) {
     const time = (sec: number) => formatTime(sec).replace(/^0/, '');
     const whole = preview.startSec === 0 && preview.endSec === preview.totalSec;

@@ -82,11 +82,11 @@ const REST_CURVE_LOCAL: Readonly<
   Record<FingerNumber, { dx: number; dy: number; dz: number; phiDeg: number }>
 > = {
   // Thumb rests softly slightly forward & outward, hovering on its side pad
-  1: { dx: 0.022, dy: -0.022, dz: -0.056, phiDeg: 18 },
-  2: { dx: 0.001, dy: -0.036, dz: -0.044, phiDeg: 58 },
-  3: { dx: 0.0, dy: -0.039, dz: -0.048, phiDeg: 62 },
-  4: { dx: -0.001, dy: -0.036, dz: -0.045, phiDeg: 60 },
-  5: { dx: -0.003, dy: -0.029, dz: -0.037, phiDeg: 56 },
+  1: { dx: 0.022, dy: -0.020, dz: -0.058, phiDeg: 12 },
+  2: { dx: 0.001, dy: -0.028, dz: -0.052, phiDeg: 30 },
+  3: { dx: 0.0, dy: -0.030, dz: -0.056, phiDeg: 33 },
+  4: { dx: -0.001, dy: -0.028, dz: -0.053, phiDeg: 32 },
+  5: { dx: -0.003, dy: -0.024, dz: -0.044, phiDeg: 28 },
 };
 
 /** Relaxed MCP abduction/splay limits when fingers are hovering/gliding (keeps hand solid, no jelly). */
@@ -910,7 +910,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     // Smoothly blend distal phalanx pitch (phi) flatter when stretched far, steeper when arched close
     const stretchT = Math.max(0, Math.min(1, (rTotal / totalLen - 0.56) / 0.36));
-    const phiMin = chain.isThumb ? 6 : 26;
+    const phiMin = chain.isThumb ? 5 : 16;
     const phiRad = THREE.MathUtils.degToRad(
       THREE.MathUtils.lerp(phiDeg, phiMin, stretchT),
     );
@@ -1619,27 +1619,27 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     rig.targetWeight = hasActive ? maxVel : 0;
 
-    // Store raw vertical/depth targets; wide chords flatten palm arch slightly for physical octave reach
-    const restLiftY = rig.restFactor * 0.36;
+    // Store raw vertical/depth targets; lower natural palm arch for soft finger-pad touch
+    const restLiftY = rig.restFactor * 0.28;
     const blackLiftY = needsBlackReach ? BLACK_KEY_HEIGHT * 0.5 : 0;
     const weightDropY = settings.showDynamics ? rig.weightImpulse * 0.08 : 0.035;
     const crossoverLiftY = rig.crossoverArc * 0.2;
-    const wideArchDropY = wideT * 0.22;
+    const wideArchDropY = wideT * 0.14;
 
     rig.targetPalmY =
-      WHITE_KEY_TOP_Y + 0.48 - wideArchDropY + blackLiftY + restLiftY + crossoverLiftY - weightDropY;
+      WHITE_KEY_TOP_Y + 0.40 - wideArchDropY + blackLiftY + restLiftY + crossoverLiftY - weightDropY;
 
     const isWideBlackChord = needsBlackReach && activeSpanX >= WHITE_KEY_PITCH * 4.2;
     const blackShiftZ = isWideBlackChord
-      ? -0.40
+      ? -0.42
       : thumbNeedsBlack
-        ? -0.40
+        ? -0.42
         : needsBlackReach
-          ? -0.18
+          ? -0.20
           : 0;
-    // Keep MCP knuckles naturally behind the strike line so fingers curve forward cleanly without extreme yaw
+    // Keep MCP knuckles naturally behind the strike line while preserving full black-key thumb reach
     rig.targetPalmZ =
-      KEY_FRONT_Z + 0.90 + blackShiftZ + rig.restFactor * 0.14;
+      KEY_FRONT_Z + 0.94 + blackShiftZ + rig.restFactor * 0.12;
 
     return true;
   }
@@ -1936,7 +1936,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           ? normalizeVelocity(activeNote.velocity)
           : 0.72;
         chain.targetGlow = 0.55 + chain.targetVelocity * 0.65;
-        desiredPhi = chain.isThumb ? 14 : spec.isBlack ? 42 : 64;
+        desiredPhi = chain.isThumb ? 12 : spec.isBlack ? 34 : 44;
       } else if (
         upcomingNote &&
         upcomingNote.startBeat - snapshot.currentBeat < 0.6
@@ -1964,7 +1964,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           chain.targetTipLocal.z *= INV_HAND_SCALE;
           chain.isActive = false;
           chain.targetGlow = 0.14 * (1 - beatsAway / 0.6);
-          desiredPhi = chain.isThumb ? 16 : spec.isBlack ? 40 : 58;
+          desiredPhi = chain.isThumb ? 12 : spec.isBlack ? 32 : 42;
         } else {
           chain.lastActiveMidi = null;
           chain.isActive = false;

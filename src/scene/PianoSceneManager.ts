@@ -44,9 +44,8 @@ export interface PianoSceneCallbacks {
 const USER_ZOOM_MIN = 0.52;
 const USER_ZOOM_MAX = 1.65;
 const USER_PAN_X_LIMIT = KEYBOARD_TOTAL_WIDTH * 0.45;
-const USER_YAW_LIMIT = 0.65;
-const CAMERA_PITCH_MIN = 0.24;
-const CAMERA_PITCH_MAX = 1.44;
+const CAMERA_PITCH_MIN = 0.06;
+const CAMERA_PITCH_MAX = 1.54;
 const CAMERA_DIST_MIN = 2.6;
 const CAMERA_DIST_MAX = 26;
 
@@ -319,6 +318,11 @@ export class PianoSceneManager {
     this.targetUserZoom = 1.0;
     this.targetUserPanX = 0;
     this.targetUserPitchDelta = 0;
+    // Normalize current yaw to shortest arc so double-click reset never unwinds multiple turns
+    this.currentUserYawDelta = Math.atan2(
+      Math.sin(this.currentUserYawDelta),
+      Math.cos(this.currentUserYawDelta),
+    );
     this.targetUserYawDelta = 0;
     this.cameraTargetDirty = true;
     this.cameraSettled = false;
@@ -522,11 +526,8 @@ export class PianoSceneManager {
             this.targetUserPitchDelta + dy * 0.0032,
           );
         } else {
-          this.targetUserYawDelta = clamp(
-            this.targetUserYawDelta - dx * 0.0036,
-            -USER_YAW_LIMIT,
-            USER_YAW_LIMIT,
-          );
+          // Unbounded 360-degree horizontal orbit
+          this.targetUserYawDelta -= dx * 0.0042;
           this.targetUserPitchDelta = this.clampPitchDelta(
             this.targetUserPitchDelta + dy * 0.0032,
           );
@@ -659,6 +660,51 @@ export class PianoSceneManager {
       const d = baseDist * 0.875;
       this.baseCamPos.set(cx, 1.55 + d * 0.92, KEY_FRONT_Z + 0.25 + d * 0.42);
       this.baseLookAt.set(cx, WHITE_KEY_TOP_Y + 0.08, -1.55);
+    }
+
+    // On portrait/narrow viewports, eliminate excessive empty margin below the hand cuffs
+    // via a closed-form pure-Z shift (keeps pitch angle identical; widescreens untouched).
+    if (settings.mode !== 'sheet') {
+      const fx = this.baseLookAt.x - this.baseCamPos.x;
+      const fy = this.baseLookAt.y - this.baseCamPos.y;
+      const fz = this.baseLookAt.z - this.baseCamPos.z;
+      const fLen = Math.max(1e-6, Math.hypot(fx, fy, fz));
+      const Fx = fx / fLen;
+      const Fy = fy / fLen;
+      const Fz = fz / fLen;
+
+      // R = normalize(F x (0, 1, 0)) = normalize((-Fz, 0, Fx))
+      const rLen = Math.max(1e-6, Math.hypot(Fz, Fx));
+      const Rx = -Fz / rLen;
+      const Rz = Fx / rLen;
+
+      // U = R x F (with Ry = 0)
+      const Ux = -Rz * Fy;
+      const Uy = Rz * Fx - Rx * Fz;
+      const Uz = Rx * Fy;
+
+      const vx = cx - this.baseCamPos.x;
+      const vy = WHITE_KEY_TOP_Y + 0.32 - this.baseCamPos.y;
+      const vz = KEY_FRONT_Z + 1.55 - this.baseCamPos.z;
+      const depth = vx * Fx + vy * Fy + vz * Fz;
+      if (depth > 1e-3) {
+        const upProj = vx * Ux + vy * Uy + vz * Uz;
+        const tanHalfV = Math.tan(vFovRad / 2);
+        const currentNdcY = upProj / (depth * tanHalfV);
+        const targetNdcY = -0.84;
+        if (currentNdcY > targetNdcY) {
+          const denom = Uz - targetNdcY * tanHalfV * Fz;
+          if (Math.abs(denom) > 1e-4) {
+            const shiftZ = clamp(
+              (targetNdcY * tanHalfV * depth - upProj) / denom,
+              0,
+              6.5,
+            );
+            this.baseCamPos.z -= shiftZ;
+            this.baseLookAt.z -= shiftZ;
+          }
+        }
+      }
     }
 
     this.applyUserCameraOffsets();

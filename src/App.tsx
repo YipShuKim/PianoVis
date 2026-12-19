@@ -122,7 +122,13 @@ function parseFiltersFromSearch(search: string): HomeFilterState {
     rawKey && VALID_KEYS.has(rawKey) ? rawKey : DEFAULT_HOME_FILTERS.keyFilter;
   const sortBy: SortByMode =
     rawSort && VALID_SORTS.has(rawSort) ? rawSort : DEFAULT_HOME_FILTERS.sortBy;
-  const artist = category === 'pop' || category === 'etude' || category === 'ost' ? rawArtist : 'all';
+  const artist =
+    category === 'pop' ||
+    category === 'etude' ||
+    category === 'ost' ||
+    category === 'classical'
+      ? rawArtist
+      : 'all';
   const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
 
   return {

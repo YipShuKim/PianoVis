@@ -323,6 +323,31 @@ export class PianoAudioEngine {
   private readonly sustainedVoices = new Set<ActiveVoice>();
   private readonly allVoices = new Set<ActiveVoice>();
   private readonly statusListeners = new Set<StatusListener>();
+  private readonly audioStateListeners = new Set<(state: AudioContextState) => void>();
+  private handleCtxStateChange: (() => void) | null = null;
+
+  /** Returns whether the underlying AudioContext is currently actively running. */
+  isAudioRunning(): boolean {
+    return this.ctx?.state === 'running';
+  }
+
+  /** Subscribes to `AudioContext.state` transitions (`running` / `suspended` / `interrupted` / `closed`). */
+  onAudioStateChange(cb: (state: AudioContextState) => void): () => void {
+    this.audioStateListeners.add(cb);
+    return () => {
+      this.audioStateListeners.delete(cb);
+    };
+  }
+
+  private emitAudioState(state: AudioContextState): void {
+    for (const listener of this.audioStateListeners) {
+      try {
+        listener(state);
+      } catch {
+        // Ignore subscriber errors
+      }
+    }
+  }
 
   /** Exposes the active AudioContext (if initialized) for optional sharing. */
   getAudioContext(): AudioContext | null {
@@ -389,6 +414,13 @@ export class PianoAudioEngine {
       ctx = new AudioCtx();
     }
     this.ctx = ctx;
+    const onStateChange = () => {
+      if (this.disposed) return;
+      this.emitAudioState(ctx.state);
+    };
+    this.handleCtxStateChange = onStateChange;
+    ctx.addEventListener('statechange', onStateChange);
+    this.emitAudioState(ctx.state);
 
     // Master bus: dry (78%) + convolver hall wet (22%) -> compressor -> master gain -> output
     const dryGain = ctx.createGain();
@@ -571,6 +603,11 @@ export class PianoAudioEngine {
     }
     if (!this.loadStarted) {
       this.startProgressiveSampleLoad();
+    }
+    // Avoid piling up dead voices on a suspended hardware clock; PlaybackEngine
+    // will re-anchor and re-seed active notes once the context enters 'running'.
+    if (ctx.state !== 'running') {
+      return;
     }
 
     const now = ctx.currentTime;
@@ -1041,8 +1078,18 @@ export class PianoAudioEngine {
 
     this.stopAll();
     this.statusListeners.clear();
+    this.audioStateListeners.clear();
     this.sampleBuffers.clear();
     this.loadedSampleMidis.length = 0;
+
+    if (this.ctx && this.handleCtxStateChange) {
+      try {
+        this.ctx.removeEventListener('statechange', this.handleCtxStateChange);
+      } catch {
+        // ignore
+      }
+      this.handleCtxStateChange = null;
+    }
 
     for (const node of this.busNodes) {
       try {

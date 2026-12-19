@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowUpDown,
@@ -563,7 +563,9 @@ export const HomePage: React.FC<HomePageProps> = ({
   const pageRef = useRef<HTMLDivElement | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
   const [localFilters, setLocalFilters] = useState<HomeFilterState>(DEFAULT_HOME_FILTERS);
-  const [artistBarExpanded, setArtistBarExpanded] = useState<boolean>(true);
+  const [artistBarExpanded, setArtistBarExpanded] = useState<boolean>(false);
+  const [hasArtistOverflow, setHasArtistOverflow] = useState<boolean>(false);
+  const artistChipListRef = useRef<HTMLDivElement | null>(null);
   const activeFilters = filters ?? localFilters;
   const {
     category: categoryFilter,
@@ -593,7 +595,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       };
       if (
         (patch.category !== undefined && patch.category !== activeFilters.category && patch.artist === undefined) ||
-        (next.category !== 'pop' && next.category !== 'etude' && next.category !== 'ost')
+        (next.category !== 'pop' &&
+          next.category !== 'etude' &&
+          next.category !== 'ost' &&
+          next.category !== 'classical')
       ) {
         next.artist = 'all';
       }
@@ -668,7 +673,15 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, []);
 
   const showArtistBar =
-    categoryFilter === 'pop' || categoryFilter === 'etude' || categoryFilter === 'ost';
+    categoryFilter === 'pop' ||
+    categoryFilter === 'etude' ||
+    categoryFilter === 'ost' ||
+    categoryFilter === 'classical';
+
+  // Collapse artist/composer bar to 2 rows whenever category changes
+  useEffect(() => {
+    setArtistBarExpanded(false);
+  }, [categoryFilter]);
 
   const artistChipItems = useMemo(() => {
     if (!showArtistBar) return [];
@@ -688,6 +701,32 @@ export const HomePage: React.FC<HomePageProps> = ({
       }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'));
   }, [entryMetaMap, categoryFilter, showArtistBar, lang]);
+
+  // Measure whether artist chips exceed 2 rows (28 + 7 + 28 = 63px) and auto-expand
+  // if the currently selected chip sits below the 2-row fold.
+  useLayoutEffect(() => {
+    const el = artistChipListRef.current;
+    if (!showArtistBar || !el) {
+      setHasArtistOverflow(false);
+      return;
+    }
+
+    const measure = () => {
+      setHasArtistOverflow(el.scrollHeight > 70);
+      if (artistFilter !== 'all') {
+        const activeChip = el.querySelector<HTMLElement>('.artist-chip.active');
+        if (activeChip && activeChip.offsetTop >= 60) {
+          setArtistBarExpanded(true);
+        }
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showArtistBar, artistChipItems, artistFilter, lang]);
 
   const compareSongs = useCallback(
     (a: SongCatalogEntry, b: SongCatalogEntry): number => {
@@ -1171,16 +1210,26 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* Pop Artist / Etude Method / OST Composer Chip Bar */}
+          {/* Pop Artist / Etude Method / OST & Classical Composer Chip Bar */}
           {showArtistBar && artistChipItems.length > 0 && (
             <div
-              className={`artist-filter-panel ${categoryFilter === 'etude' ? 'is-etude' : categoryFilter === 'ost' ? 'is-ost' : ''}`}
+              className={`artist-filter-panel ${
+                categoryFilter === 'etude'
+                  ? 'is-etude'
+                  : categoryFilter === 'ost'
+                    ? 'is-ost'
+                    : categoryFilter === 'classical'
+                      ? 'is-classical'
+                      : ''
+              }`}
               aria-label={
                 categoryFilter === 'etude'
                   ? t.home.artistFilterEtude
                   : categoryFilter === 'ost'
                     ? t.home.artistFilterOst
-                    : t.home.artistFilterPop
+                    : categoryFilter === 'classical'
+                      ? t.home.artistFilterClassical
+                      : t.home.artistFilterPop
               }
             >
               <div className="artist-filter-head">
@@ -1190,78 +1239,83 @@ export const HomePage: React.FC<HomePageProps> = ({
                     ? t.home.artistFilterEtude
                     : categoryFilter === 'ost'
                       ? t.home.artistFilterOst
-                      : t.home.artistFilterPop}
+                      : categoryFilter === 'classical'
+                        ? t.home.artistFilterClassical
+                        : t.home.artistFilterPop}
                   <span className="artist-filter-meta">
                     {lang === 'en'
                       ? `${artistChipItems.length}`
                       : `共 ${artistChipItems.length} 位`}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  className="artist-toggle-btn"
-                  onClick={() => setArtistBarExpanded((prev) => !prev)}
-                  aria-expanded={artistBarExpanded}
-                >
-                  {artistBarExpanded ? (
-                    <>
-                      {lang === 'en' ? 'Collapse' : '收起'}
-                      <ChevronUp size={13} />
-                    </>
-                  ) : (
-                    <>
-                      {lang === 'en' ? 'Expand' : '展开'}
-                      <ChevronDown size={13} />
-                    </>
-                  )}
-                </button>
-              </div>
-              {artistBarExpanded && (
-                <div
-                  className="artist-chip-list"
-                  role="group"
-                  aria-label={
-                    categoryFilter === 'etude'
-                      ? t.home.artistFilterEtude
-                      : categoryFilter === 'ost'
-                        ? t.home.artistFilterOst
-                        : t.home.artistFilterPop
-                  }
-                >
+                {(hasArtistOverflow || artistBarExpanded) && (
                   <button
                     type="button"
-                    className={`artist-chip ${artistFilter === 'all' ? 'active' : ''}`}
-                    onClick={() => updateFilters({ artist: 'all' })}
-                    aria-pressed={artistFilter === 'all'}
+                    className="artist-toggle-btn"
+                    onClick={() => setArtistBarExpanded((prev) => !prev)}
+                    aria-expanded={artistBarExpanded}
                   >
-                    <span>
-                      {categoryFilter === 'etude'
-                        ? t.home.allEtudes
-                        : categoryFilter === 'ost'
-                          ? t.home.allComposers
-                          : t.home.allArtists}
-                    </span>
-                    <span className="artist-chip-count">{categoryCounts[categoryFilter]}</span>
+                    {artistBarExpanded ? (
+                      <>
+                        {t.home.collapseArtists}
+                        <ChevronUp size={13} />
+                      </>
+                    ) : (
+                      <>
+                        {t.home.expandAllArtists(artistChipItems.length)}
+                        <ChevronDown size={13} />
+                      </>
+                    )}
                   </button>
-                  {artistChipItems.map((a) => {
-                    const isActive = artistFilter === a.name;
-                    return (
-                      <button
-                        key={a.name}
-                        type="button"
-                        className={`artist-chip ${isActive ? 'active' : ''}`}
-                        onClick={() =>
-                          updateFilters({ artist: isActive ? 'all' : a.name })
-                        }
-                        aria-pressed={isActive}
-                      >
-                        <span>{a.label}</span>
-                        <span className="artist-chip-count">{a.count}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                )}
+              </div>
+              <div
+                ref={artistChipListRef}
+                className={`artist-chip-list${!artistBarExpanded ? ' is-collapsed' : ''}${hasArtistOverflow ? ' has-overflow' : ''}`}
+                role="group"
+                aria-label={
+                  categoryFilter === 'etude'
+                    ? t.home.artistFilterEtude
+                    : categoryFilter === 'ost'
+                      ? t.home.artistFilterOst
+                      : categoryFilter === 'classical'
+                        ? t.home.artistFilterClassical
+                        : t.home.artistFilterPop
+                }
+              >
+                <button
+                  type="button"
+                  className={`artist-chip ${artistFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => updateFilters({ artist: 'all' })}
+                  aria-pressed={artistFilter === 'all'}
+                >
+                  <span>
+                    {categoryFilter === 'etude'
+                      ? t.home.allEtudes
+                      : categoryFilter === 'ost' || categoryFilter === 'classical'
+                        ? t.home.allComposers
+                        : t.home.allArtists}
+                  </span>
+                  <span className="artist-chip-count">{categoryCounts[categoryFilter]}</span>
+                </button>
+                {artistChipItems.map((a) => {
+                  const isActive = artistFilter === a.name;
+                  return (
+                    <button
+                      key={a.name}
+                      type="button"
+                      className={`artist-chip ${isActive ? 'active' : ''}`}
+                      onClick={() =>
+                        updateFilters({ artist: isActive ? 'all' : a.name })
+                      }
+                      aria-pressed={isActive}
+                    >
+                      <span>{a.label}</span>
+                      <span className="artist-chip-count">{a.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 

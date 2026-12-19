@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Settings,
   Sun,
+  Volume2,
 } from 'lucide-react';
 import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
 import { formatComposerForLang } from '../data/songMetaEnLoader';
@@ -409,6 +410,20 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
   const [cameraAdjusted, setCameraAdjusted] = useState(false);
   const [leadMelody, setLeadMelody] = useState<readonly LeadMelodyNote[]>([]);
+  const [audioUnlocked, setAudioUnlocked] = useState<boolean>(() =>
+    pianoAudio.isAudioRunning(),
+  );
+  const [audioBannerReady, setAudioBannerReady] = useState(false);
+
+  const unlockAudioFromGesture = useCallback(() => {
+    void pianoAudio.ensureStarted();
+    const ctx = pianoAudio.getAudioContext();
+    metronomeAudio.ensureStarted(ctx ?? undefined);
+    solfegeVoiceAudio.ensureStarted(ctx ?? undefined);
+    if (pianoAudio.isAudioRunning()) {
+      setAudioUnlocked(true);
+    }
+  }, []);
 
   const handleResetCamera = useCallback(() => {
     setCameraResetNonce((n) => n + 1);
@@ -516,6 +531,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
     pianoAudio.setVolume(settingsRef.current.volume);
     solfegeVoiceAudio.setVolume(settingsRef.current.vocalSolfegeVolume);
+    // Attempt immediate unlock on mount for browsers with prior media engagement.
+    void pianoAudio.ensureStarted();
     engine.setClockSource({
       getCurrentTime: () => pianoAudio.getClockTime(),
       getOutputLatencySec: () => pianoAudio.getOutputLatencySec(),
@@ -639,6 +656,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     autoPlayTimerRef.current = window.setTimeout(() => {
       autoPlayTimerRef.current = null;
       if (engineRef.current === engine) {
+        void pianoAudio.ensureStarted();
         engine.play();
       }
     }, 500);
@@ -841,11 +859,53 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     };
   }, [drawerOpen, infoOpen, handleRestart, handleTogglePlay, syncManualSet]);
 
+  // Subscribe to AudioContext state transitions and unlock on first user gesture.
+  useEffect(() => {
+    setAudioUnlocked(pianoAudio.isAudioRunning());
+    return pianoAudio.onAudioStateChange((state) => {
+      setAudioUnlocked(state === 'running');
+    });
+  }, []);
+
+  useEffect(() => {
+    if (audioUnlocked) return;
+    const onFirstGesture = () => {
+      unlockAudioFromGesture();
+    };
+    const opts: AddEventListenerOptions = { capture: true, passive: true };
+    window.addEventListener('pointerdown', onFirstGesture, opts);
+    window.addEventListener('keydown', onFirstGesture, opts);
+    window.addEventListener('touchstart', onFirstGesture, opts);
+    window.addEventListener('click', onFirstGesture, opts);
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture, opts);
+      window.removeEventListener('keydown', onFirstGesture, opts);
+      window.removeEventListener('touchstart', onFirstGesture, opts);
+      window.removeEventListener('click', onFirstGesture, opts);
+    };
+  }, [audioUnlocked, unlockAudioFromGesture]);
+
+  // Delay autoplay-blocked banner by 200ms so already-permitted browsers never flash it.
+  useEffect(() => {
+    if (!uiState.isPlaying || audioUnlocked) {
+      setAudioBannerReady(false);
+      return;
+    }
+    const timerId = window.setTimeout(() => {
+      setAudioBannerReady(true);
+    }, 200);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [uiState.isPlaying, audioUnlocked]);
+
   // Show live singing / active note strip only in note-label modes
   const showLiveNoteStrip =
     settings.noteBadgeMode === 'solfege' ||
     settings.noteBadgeMode === 'note' ||
     settings.noteBadgeMode === 'jianpu';
+  const showAudioUnlockBanner =
+    uiState.isPlaying && !audioUnlocked && audioBannerReady;
 
   const controlBarSnapshot = useMemo<PlaybackSnapshot>(
     () => ({
@@ -1103,8 +1163,18 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         )}
 
         <section className="stage-3d-pane" aria-label="3D 钢琴舞台">
-          {((settings.mode === 'waterfall' && settings.showLyricsBar) || showLiveNoteStrip) && (
+          {(showAudioUnlockBanner || (settings.mode === 'waterfall' && settings.showLyricsBar) || showLiveNoteStrip) && (
             <div className="stage-top-center-stack">
+              {showAudioUnlockBanner && (
+                <button
+                  type="button"
+                  className="audio-unlock-banner"
+                  onClick={unlockAudioFromGesture}
+                >
+                  <Volume2 size={14} />
+                  <span>{t.visualizer.audioUnlockHint}</span>
+                </button>
+              )}
               {settings.mode === 'waterfall' && settings.showLyricsBar && (
                 <LyricsSolfegeBar
                   song={song}

@@ -242,8 +242,8 @@ function loadLiveConstants() {
   // Base palm position offsets
   const palmYMatch = handsSrc.match(/WHITE_KEY_TOP_Y\s*\+\s*([0-9.]+)\s*-\s*wideArchDropY/);
   const PALM_BASE_Y_OFFSET = palmYMatch ? Number(palmYMatch[1]) : 0.48;
-  const palmZMatch = handsSrc.match(/KEY_FRONT_Z\s*\+\s*([0-9.]+)/);
-  const PALM_BASE_Z_OFFSET = palmZMatch ? Number(palmZMatch[1]) : 0.90;
+  const palmZMatch = handsSrc.match(/targetPalmZ\s*=\s*KEY_FRONT_Z\s*\+\s*([0-9.]+)/);
+  const PALM_BASE_Z_OFFSET = palmZMatch ? Number(palmZMatch[1]) : 1.04;
 
   const tipYThumbMatch = handsSrc.match(/tmpVecB\.y\s*\+=\s*chain\.isThumb\s*\?\s*([0-9.]+)\s*:\s*([0-9.]+)/);
   const TIP_Y_PAD_THUMB = tipYThumbMatch ? Number(tipYThumbMatch[1]) : 0.042;
@@ -1202,9 +1202,9 @@ function solveActiveTipWorld(chain, targetWorld, palmPose, C, outTipWorld) {
     rTotal = minTotal;
   }
 
-  const phiDeg = chain.isThumb ? 14 : targetWorld._isBlack ? 42 : 64;
+  const phiDeg = chain.isThumb ? 12 : targetWorld._isBlack ? 34 : 44;
   const stretchT = Math.max(0, Math.min(1, (rTotal / totalLen - 0.56) / 0.36));
-  const phiMin = chain.isThumb ? 6 : 26;
+  const phiMin = chain.isThumb ? 5 : 16;
   const phiRad = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(phiDeg, phiMin, stretchT));
 
   let p2Fwd = sFwd - L2 * Math.cos(phiRad);

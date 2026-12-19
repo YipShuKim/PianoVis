@@ -231,6 +231,9 @@ export interface UiTextBundle {
     artistFilterPop: string;
     artistFilterEtude: string;
     artistFilterOst: string;
+    artistFilterClassical: string;
+    expandAllArtists: (count: number) => string;
+    collapseArtists: string;
     allArtists: string;
     allEtudes: string;
     allComposers: string;
@@ -255,6 +258,7 @@ export interface UiTextBundle {
     stageLegendRh: string;
     stageLegendLh: string;
     stageLegendUser: string;
+    audioUnlockHint: string;
   };
   controlBar: {
     ariaLabel: string;
@@ -443,6 +447,9 @@ const UI_TEXT_ZH: UiTextBundle = {
     artistFilterPop: '歌手筛选',
     artistFilterEtude: '作曲家 / 教材筛选',
     artistFilterOst: '作曲家筛选',
+    artistFilterClassical: '古典作曲家筛选',
+    expandAllArtists: (count) => `展开全部 (${count})`,
+    collapseArtists: '收起',
     allArtists: '全部歌手',
     allEtudes: '全部练习曲',
     allComposers: '全部作曲家',
@@ -468,6 +475,7 @@ const UI_TEXT_ZH: UiTextBundle = {
     stageLegendRh: '右手旋律',
     stageLegendLh: '左手伴奏',
     stageLegendUser: '自由弹奏',
+    audioUnlockHint: '浏览器已拦截自动放音 · 点击任意位置开启声音',
   },
   controlBar: {
     ariaLabel: '播放控制栏',
@@ -674,6 +682,9 @@ const UI_TEXT_EN: UiTextBundle = {
     artistFilterPop: 'Artist Filter',
     artistFilterEtude: 'Composer / Method',
     artistFilterOst: 'Composer Filter',
+    artistFilterClassical: 'Classical Composers',
+    expandAllArtists: (count) => `Show all (${count})`,
+    collapseArtists: 'Collapse',
     allArtists: 'All Artists',
     allEtudes: 'All Etudes',
     allComposers: 'All Composers',
@@ -699,6 +710,7 @@ const UI_TEXT_EN: UiTextBundle = {
     stageLegendRh: 'Right Hand',
     stageLegendLh: 'Left Hand',
     stageLegendUser: 'Free Play',
+    audioUnlockHint: 'Autoplay muted by browser · Click anywhere to enable sound',
   },
   controlBar: {
     ariaLabel: 'Playback controls',

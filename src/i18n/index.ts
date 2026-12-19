@@ -392,7 +392,6 @@ export interface UiTextBundle {
     fixedDoBadge: string;
     hideBarTitle: string;
     showBarBtn: string;
-    nextPhrasePrefix: string;
   };
 }
 
@@ -619,7 +618,6 @@ const UI_TEXT_ZH: UiTextBundle = {
     fixedDoBadge: '固定调',
     hideBarTitle: '隐藏主旋律唱音栏',
     showBarBtn: '唱音栏',
-    nextPhrasePrefix: '下一句',
   },
 };
 
@@ -846,7 +844,6 @@ const UI_TEXT_EN: UiTextBundle = {
     fixedDoBadge: 'Fixed Do',
     hideBarTitle: 'Hide lead solfège bar',
     showBarBtn: 'Solfège Bar',
-    nextPhrasePrefix: 'Next',
   },
 };
 

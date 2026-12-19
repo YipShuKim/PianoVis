@@ -304,6 +304,7 @@ export class PianoAudioEngine {
   private dryGain: GainNode | null = null;
   private wetSend: GainNode | null = null;
   private masterGain: GainNode | null = null;
+  private masterLimiter: DynamicsCompressorNode | null = null;
   private busNodes: AudioNode[] = [];
   private hammerNoiseBuffer: AudioBuffer | null = null;
 
@@ -324,7 +325,44 @@ export class PianoAudioEngine {
   private readonly allVoices = new Set<ActiveVoice>();
   private readonly statusListeners = new Set<StatusListener>();
   private readonly audioStateListeners = new Set<(state: AudioContextState) => void>();
+  private readonly contextRecreatedListeners = new Set<(ctx: AudioContext) => void>();
   private handleCtxStateChange: (() => void) | null = null;
+  private recoverPromise: Promise<boolean> | null = null;
+
+  /** Exposes the shared post-fader master limiter input for vocal/aux buses. */
+  getMasterLimiterInput(): AudioNode | null {
+    if (!this.ctx || this.ctx.state === 'closed') return null;
+    return this.masterLimiter;
+  }
+
+  /** Subscribes to full AudioContext recreation (e.g. after iOS CoreAudio freeze). */
+  onContextRecreated(cb: (ctx: AudioContext) => void): () => void {
+    this.contextRecreatedListeners.add(cb);
+    return () => {
+      this.contextRecreatedListeners.delete(cb);
+    };
+  }
+
+  private emitContextRecreated(ctx: AudioContext): void {
+    for (const listener of this.contextRecreatedListeners) {
+      try {
+        listener(ctx);
+      } catch {
+        // Ignore subscriber errors
+      }
+    }
+  }
+
+  private configureAudioSession(): void {
+    try {
+      const nav = navigator as { audioSession?: { type: string } };
+      if (nav?.audioSession && nav.audioSession.type !== 'playback') {
+        nav.audioSession.type = 'playback';
+      }
+    } catch {
+      // Unsupported outside Safari / iOS 17+
+    }
+  }
 
   /** Returns whether the underlying AudioContext is currently actively running. */
   isAudioRunning(): boolean {
@@ -417,12 +455,136 @@ export class PianoAudioEngine {
     }
   }
 
+  /**
+   * Recovers Web Audio after returning from iOS/iPadOS background/lockscreen.
+   * Detects CoreAudio "zombie running" sessions (state === 'running' while
+   * `currentTime` stays frozen for >= 280ms) and cleanly recreates the context.
+   */
+  recoverAfterBackground(opts?: { fromGesture?: boolean }): Promise<boolean> {
+    if (this.disposed) return Promise.resolve(false);
+    if (this.recoverPromise) return this.recoverPromise;
+
+    const run = async (): Promise<boolean> => {
+      this.configureAudioSession();
+      const ctx = this.ensureContext();
+      if (!ctx) return false;
+
+      if (!this.loadStarted && !this.disposed) {
+        this.startProgressiveSampleLoad();
+      }
+
+      this.kickWebKitClock(ctx);
+      if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
+        try {
+          await ctx.resume();
+        } catch {
+          // May still require a user gesture on iOS Safari.
+        }
+      }
+
+      if (ctx.state !== 'running') {
+        this.emitAudioState(ctx.state);
+        return false;
+      }
+
+      // Probe hardware clock progression up to 280ms to catch frozen zombie sessions.
+      const t0 = ctx.currentTime;
+      const startMs = performance.now();
+      while (performance.now() - startMs < 280) {
+        if (this.disposed || this.ctx !== ctx) return this.isAudioRunning();
+        if (ctx.currentTime > t0 + 0.008) {
+          this.emitAudioState('running');
+          return true;
+        }
+        await new Promise<void>((resolve) => {
+          globalThis.setTimeout(resolve, 40);
+        });
+      }
+
+      // Clock stayed frozen while reporting 'running' -> recreate AudioContext cleanly.
+      if (this.disposed) return false;
+      const freshCtx = this.recreateContext();
+      if (!freshCtx) return false;
+      this.kickWebKitClock(freshCtx);
+      if (freshCtx.state === 'suspended' || (freshCtx.state as string) === 'interrupted') {
+        try {
+          await freshCtx.resume();
+        } catch {
+          // Safe to ignore; gesture path will retry.
+        }
+      }
+      if (opts?.fromGesture && freshCtx.state === 'running') {
+        this.kickWebKitClock(freshCtx);
+      }
+      this.emitAudioState(freshCtx.state);
+      this.emitContextRecreated(freshCtx);
+      return freshCtx.state === 'running';
+    };
+
+    const promise = run().finally(() => {
+      if (this.recoverPromise === promise) {
+        this.recoverPromise = null;
+      }
+    });
+    this.recoverPromise = promise;
+    return promise;
+  }
+
+  private recreateContext(): AudioContext | null {
+    if (this.disposed) return null;
+    this.stopAll();
+    for (const controller of this.abortControllers) {
+      controller.abort();
+    }
+    this.abortControllers.clear();
+    this.loadAborted = true;
+    this.loadStarted = false;
+    this.sampleBuffers.clear();
+    this.loadedSampleMidis.length = 0;
+
+    if (this.ctx) {
+      if (this.handleCtxStateChange) {
+        try {
+          this.ctx.removeEventListener('statechange', this.handleCtxStateChange);
+        } catch {
+          // ignore
+        }
+        this.handleCtxStateChange = null;
+      }
+      if (this.ctx.state !== 'closed') {
+        void this.ctx.close().catch(() => {});
+      }
+    }
+
+    for (const node of this.busNodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.busNodes = [];
+    this.ctx = null;
+    this.dryGain = null;
+    this.wetSend = null;
+    this.masterGain = null;
+    this.masterLimiter = null;
+    this.hammerNoiseBuffer = null;
+
+    const freshCtx = this.ensureContext();
+    if (freshCtx) {
+      this.startProgressiveSampleLoad();
+    }
+    return freshCtx;
+  }
+
   private ensureContext(): AudioContext | null {
     if (this.disposed) return null;
     if (this.ctx && this.ctx.state !== 'closed') {
       return this.ctx;
     }
 
+    this.configureAudioSession();
     const AudioCtx = getAudioContextConstructor();
     if (!AudioCtx) return null;
 
@@ -441,7 +603,7 @@ export class PianoAudioEngine {
     ctx.addEventListener('statechange', onStateChange);
     this.emitAudioState(ctx.state);
 
-    // Master bus: dry (78%) + convolver hall wet (22%) -> compressor -> master gain -> output
+    // Master bus: dry (78%) + convolver hall wet (22%) -> compressor -> master gain -> shared limiter -> output
     const dryGain = ctx.createGain();
     dryGain.gain.value = DRY_MIX;
 
@@ -465,17 +627,34 @@ export class PianoAudioEngine {
     const masterGain = ctx.createGain();
     masterGain.gain.value = this.volume;
 
+    const masterLimiter = ctx.createDynamicsCompressor();
+    masterLimiter.threshold.value = -2.0;
+    masterLimiter.knee.value = 6;
+    masterLimiter.ratio.value = 16;
+    masterLimiter.attack.value = 0.002;
+    masterLimiter.release.value = 0.08;
+
     dryGain.connect(compressor);
     wetSend.connect(convolver);
     convolver.connect(wetGain);
     wetGain.connect(compressor);
     compressor.connect(masterGain);
-    masterGain.connect(ctx.destination);
+    masterGain.connect(masterLimiter);
+    masterLimiter.connect(ctx.destination);
 
     this.dryGain = dryGain;
     this.wetSend = wetSend;
     this.masterGain = masterGain;
-    this.busNodes = [dryGain, wetSend, convolver, wetGain, compressor, masterGain];
+    this.masterLimiter = masterLimiter;
+    this.busNodes = [
+      dryGain,
+      wetSend,
+      convolver,
+      wetGain,
+      compressor,
+      masterGain,
+      masterLimiter,
+    ];
     this.hammerNoiseBuffer = createHammerNoiseBuffer(ctx);
 
     return ctx;
@@ -1098,6 +1277,7 @@ export class PianoAudioEngine {
     this.stopAll();
     this.statusListeners.clear();
     this.audioStateListeners.clear();
+    this.contextRecreatedListeners.clear();
     this.sampleBuffers.clear();
     this.loadedSampleMidis.length = 0;
 
@@ -1127,6 +1307,7 @@ export class PianoAudioEngine {
     this.dryGain = null;
     this.wetSend = null;
     this.masterGain = null;
+    this.masterLimiter = null;
     this.hammerNoiseBuffer = null;
   }
 

@@ -55,7 +55,15 @@ const LOAD_JOBS: readonly SampleJob[] = ([3, 4, 5] as const).flatMap((octave) =>
 interface LoadedAnchor {
   midi: number;
   buffer: AudioBuffer;
+  normGain: number;
 }
+
+/** Trim excessive unvoiced breath onsets on fricative/sibilant samples only. */
+const SYLLABLE_ONSET_TRIM_SEC: Partial<Readonly<Record<SolfegeSyllable, number>>> = {
+  fa: 0.055,
+  sol: 0.055,
+  si: 0.06,
+};
 
 interface FormantSpec {
   f: number;
@@ -180,6 +188,7 @@ class SolfegeVoiceAudioEngine {
   private ownsContext = false;
   private warmthFilter: BiquadFilterNode | null = null;
   private masterGain: GainNode | null = null;
+  private connectedDestination: AudioNode | null = null;
   private busNodes: AudioNode[] = [];
   private glottalWave: PeriodicWave | null = null;
   private noiseBuffer: AudioBuffer | null = null;
@@ -219,8 +228,12 @@ class SolfegeVoiceAudioEngine {
    * Attaches to the shared piano AudioContext and kicks off progressive loading
    * of all 21 real vocal solfege MP3s immediately (even while `suspended`).
    */
-  ensureStarted(sharedContext?: AudioContext | null): void {
+  ensureStarted(
+    sharedContext?: AudioContext | null,
+    sharedDestination?: AudioNode | null,
+  ): void {
     if (sharedContext && sharedContext.state !== 'closed') {
+      const nextDest = sharedDestination ?? sharedContext.destination;
       if (this.ctx !== sharedContext) {
         this.stopAll();
         this.abortSampleLoads();
@@ -232,7 +245,15 @@ class SolfegeVoiceAudioEngine {
         this.loadStarted = false;
         this.ctx = sharedContext;
         this.ownsContext = false;
-        this.buildAssets(sharedContext);
+        this.buildAssets(sharedContext, nextDest);
+      } else if (this.masterGain && this.connectedDestination !== nextDest) {
+        try {
+          this.masterGain.disconnect();
+          this.masterGain.connect(nextDest);
+          this.connectedDestination = nextDest;
+        } catch {
+          // ignore
+        }
       }
       if (!this.loadStarted) {
         this.startProgressiveSampleLoad();
@@ -259,7 +280,7 @@ class SolfegeVoiceAudioEngine {
       this.loadedJobUrls.clear();
       this.loadedCount = 0;
       this.loadStarted = false;
-      this.buildAssets(this.ctx);
+      this.buildAssets(this.ctx, this.ctx.destination);
     }
 
     if (!this.loadStarted) {
@@ -274,59 +295,75 @@ class SolfegeVoiceAudioEngine {
     }
   }
 
-  private buildAssets(ctx: AudioContext): void {
+  private buildAssets(ctx: AudioContext, destination: AudioNode): void {
     try {
       this.glottalWave = createGlottalWave(ctx);
       this.noiseBuffer = createNoiseBuffer(ctx, 0.25);
 
-      // 100% dry warm close-mic vocal bus: highpass 95Hz -> chest 220Hz (+1.8dB) -> de-harsh 3200Hz (-2.2dB) -> lowpass 6500Hz -> gentle compressor -> master
+      // 100% dry de-breathed close-mic vocal chain -> optional shared master limiter
       const highpass = ctx.createBiquadFilter();
       highpass.type = 'highpass';
-      highpass.frequency.setValueAtTime(95, ctx.currentTime);
+      highpass.frequency.setValueAtTime(125, ctx.currentTime);
       highpass.Q.setValueAtTime(0.7, ctx.currentTime);
 
       const chestEq = ctx.createBiquadFilter();
       chestEq.type = 'peaking';
-      chestEq.frequency.setValueAtTime(220, ctx.currentTime);
-      chestEq.gain.setValueAtTime(1.8, ctx.currentTime);
-      chestEq.Q.setValueAtTime(0.9, ctx.currentTime);
+      chestEq.frequency.setValueAtTime(280, ctx.currentTime);
+      chestEq.gain.setValueAtTime(0.4, ctx.currentTime);
+      chestEq.Q.setValueAtTime(0.8, ctx.currentTime);
 
       const presenceEq = ctx.createBiquadFilter();
       presenceEq.type = 'peaking';
       presenceEq.frequency.setValueAtTime(3200, ctx.currentTime);
-      presenceEq.gain.setValueAtTime(-2.2, ctx.currentTime);
+      presenceEq.gain.setValueAtTime(-2.4, ctx.currentTime);
       presenceEq.Q.setValueAtTime(1.0, ctx.currentTime);
+
+      const deEssShelf = ctx.createBiquadFilter();
+      deEssShelf.type = 'highshelf';
+      deEssShelf.frequency.setValueAtTime(3800, ctx.currentTime);
+      deEssShelf.gain.setValueAtTime(-5.5, ctx.currentTime);
 
       const lowpass = ctx.createBiquadFilter();
       lowpass.type = 'lowpass';
-      lowpass.frequency.setValueAtTime(6500, ctx.currentTime);
+      lowpass.frequency.setValueAtTime(4400, ctx.currentTime);
       lowpass.Q.setValueAtTime(0.65, ctx.currentTime);
 
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
-      compressor.knee.setValueAtTime(12, ctx.currentTime);
-      compressor.ratio.setValueAtTime(2.6, ctx.currentTime);
-      compressor.attack.setValueAtTime(0.004, ctx.currentTime);
-      compressor.release.setValueAtTime(0.1, ctx.currentTime);
+      compressor.threshold.setValueAtTime(-15, ctx.currentTime);
+      compressor.knee.setValueAtTime(14, ctx.currentTime);
+      compressor.ratio.setValueAtTime(3.0, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.006, ctx.currentTime);
+      compressor.release.setValueAtTime(0.14, ctx.currentTime);
 
       const master = ctx.createGain();
-      master.gain.setValueAtTime(this.volume * 0.95, ctx.currentTime);
+      master.gain.setValueAtTime(this.volume * 0.65, ctx.currentTime);
 
       highpass.connect(chestEq);
       chestEq.connect(presenceEq);
-      presenceEq.connect(lowpass);
+      presenceEq.connect(deEssShelf);
+      deEssShelf.connect(lowpass);
       lowpass.connect(compressor);
       compressor.connect(master);
-      master.connect(ctx.destination);
+      master.connect(destination);
 
       this.warmthFilter = highpass;
       this.masterGain = master;
-      this.busNodes = [highpass, chestEq, presenceEq, lowpass, compressor, master];
+      this.connectedDestination = destination;
+      this.busNodes = [
+        highpass,
+        chestEq,
+        presenceEq,
+        deEssShelf,
+        lowpass,
+        compressor,
+        master,
+      ];
     } catch {
       this.glottalWave = null;
       this.noiseBuffer = null;
       this.warmthFilter = null;
       this.masterGain = null;
+      this.connectedDestination = null;
       this.busNodes = [];
     }
   }
@@ -375,12 +412,21 @@ class SolfegeVoiceAudioEngine {
       const decoded = await ctx.decodeAudioData(arrayBuffer);
       if (this.loadAborted || this.ctx !== ctx || (ctx.state as string) === 'closed') return;
 
+      // Per-anchor decoded peak normalization to prevent loud/clipped syllables
+      let peak = 0;
+      const ch0 = decoded.getChannelData(0);
+      for (let i = 0; i < ch0.length; i++) {
+        const abs = Math.abs(ch0[i]);
+        if (abs > peak) peak = abs;
+      }
+      const normGain = clamp(0.32 / Math.max(peak, 0.05), 0.55, 1.25);
+
       let list = this.sampleAnchors.get(job.syllable);
       if (!list) {
         list = [];
         this.sampleAnchors.set(job.syllable, list);
       }
-      list.push({ midi: job.midi, buffer: decoded });
+      list.push({ midi: job.midi, buffer: decoded, normGain });
       list.sort((a, b) => a.midi - b.midi);
       this.loadedCount++;
     } catch {
@@ -418,7 +464,7 @@ class SolfegeVoiceAudioEngine {
     try {
       const now = ctx.currentTime;
       master.gain.cancelScheduledValues(now);
-      master.gain.setTargetAtTime(this.volume * 0.95, now, 0.02);
+      master.gain.setTargetAtTime(this.volume * 0.65, now, 0.02);
     } catch {
       // ignore
     }
@@ -470,6 +516,7 @@ class SolfegeVoiceAudioEngine {
         ctx,
         bus,
         anchor,
+        syllable,
         foldedMidi,
         durSec,
         velGain,
@@ -498,6 +545,7 @@ class SolfegeVoiceAudioEngine {
     ctx: AudioContext,
     bus: AudioNode,
     anchor: LoadedAnchor,
+    syllable: SolfegeSyllable,
     foldedMidi: number,
     durSec: number,
     velGain: number,
@@ -510,18 +558,24 @@ class SolfegeVoiceAudioEngine {
     const rate = Math.pow(2, semitoneDiff / 12);
     src.playbackRate.setValueAtTime(rate, startAt);
 
-    // Gentle high-shelf smoothing if pitched upward significantly
+    // Trim excessive breathy onset ONLY on fa / sol / si (safe guard against short buffers)
+    const rawTrim = SYLLABLE_ONSET_TRIM_SEC[syllable] ?? 0;
+    const offsetSec =
+      rawTrim > 0 && rawTrim < anchor.buffer.duration - 0.12 ? rawTrim : 0;
+
     const outputGain = ctx.createGain();
-    const peakGain = (0.48 + 0.52 * velGain);
-    const samplePlayableSec = Math.max(0.08, anchor.buffer.duration / rate);
+    const peakGain = (0.45 + 0.35 * velGain) * anchor.normGain;
+    const samplePlayableSec = Math.max(
+      0.08,
+      (anchor.buffer.duration - offsetSec) / rate,
+    );
     const effectiveDur = Math.min(durSec, Math.max(0.08, samplePlayableSec - NOTE_RELEASE_SEC));
     const releaseStart = startAt + effectiveDur;
     const stopAt = releaseStart + NOTE_RELEASE_SEC + 0.03;
 
-    // Crisp 3ms anti-click onset preserving real consonant articulation,
-    // followed by a gentle breath taper after 0.12s (avoiding flat organ sustain).
+    // Smooth 10ms anti-click onset followed by a natural breath taper after 0.12s.
     outputGain.gain.setValueAtTime(0.0001, startAt);
-    outputGain.gain.linearRampToValueAtTime(peakGain, startAt + 0.003);
+    outputGain.gain.linearRampToValueAtTime(peakGain, startAt + 0.01);
     if (effectiveDur > 0.12) {
       outputGain.gain.setTargetAtTime(peakGain * 0.72, startAt + 0.12, 0.32);
     }
@@ -548,7 +602,7 @@ class SolfegeVoiceAudioEngine {
     };
 
     try {
-      src.start(startAt);
+      src.start(startAt, offsetSec);
       src.stop(stopAt);
     } catch {
       this.cleanupVoice(voice);
@@ -834,6 +888,7 @@ class SolfegeVoiceAudioEngine {
     this.busNodes = [];
     this.warmthFilter = null;
     this.masterGain = null;
+    this.connectedDestination = null;
     this.glottalWave = null;
     this.noiseBuffer = null;
   }

@@ -170,6 +170,14 @@ export class PlaybackEngine {
    */
   setClockSource(source: AudioClockSource | null): void {
     this.clockSource = source;
+    this.resetClockTracker();
+  }
+
+  /**
+   * Resets frozen-clock tracking and smoothly re-anchors to the current clock
+   * after background resume or AudioContext recreation (zero playhead jump).
+   */
+  resetClockTracker(): void {
     this.lastRawAudioTime = -1;
     this.lastRawAdvancePerfMs = 0;
     if (this.isPlaying) {

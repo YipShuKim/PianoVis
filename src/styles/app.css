@@ -1853,25 +1853,23 @@ input:focus-visible {
   border-color: rgba(254, 240, 138, 0.88);
 }
 
-/* Stationary Phrase-Based Lead-Melody Solfège Bar */
+/* Compact Single-Row Stationary Lead-Melody Solfège Bar */
 .lyrics-solfege-bar {
   pointer-events: none;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 6px 10px 6px;
+  padding: 4px 8px;
   max-width: min(760px, 100%);
-  border-radius: 14px;
+  border-radius: 999px;
   background: rgba(9, 12, 18, 0.9);
   border: 1px solid rgba(245, 200, 91, 0.26);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   contain: layout style;
 }
 
 .lyrics-solfege-bar.is-compact {
-  padding: 6px 10px 6px;
-  border-radius: 14px;
+  padding: 4px 8px;
+  border-radius: 999px;
   min-width: 0;
 }
 
@@ -1879,9 +1877,9 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   width: 100%;
-  min-height: 26px;
+  min-height: 24px;
 }
 
 .solfege-system-switch {
@@ -1936,8 +1934,8 @@ input:focus-visible {
   justify-content: center;
   gap: 2px;
   width: 48px;
-  height: 24px;
-  line-height: 22px;
+  height: 22px;
+  line-height: 20px;
   padding: 0 4px;
   border-radius: 999px;
   font-size: 0.73rem;
@@ -1996,19 +1994,6 @@ input:focus-visible {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.28);
   color: #fff6da;
-}
-
-.solfege-next-line {
-  width: 100%;
-  max-width: 100%;
-  font-size: 0.66rem;
-  line-height: 1.2;
-  color: rgba(148, 163, 184, 0.74);
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 6px;
 }
 
 .stage-restore-bar-btn {
@@ -3482,7 +3467,7 @@ input:focus-visible {
     max-width: calc(100% - 220px);
   }
   .lyrics-solfege-bar {
-    padding: 5px 8px 5px;
+    padding: 4px 7px;
   }
   .solfege-chip {
     width: 42px;
@@ -3645,7 +3630,7 @@ input:focus-visible {
     min-width: 0;
     width: 100%;
     max-width: 100%;
-    padding: 5px 7px 5px;
+    padding: 3px 6px;
   }
   .solfege-ribbon-row {
     gap: 5px;
@@ -4328,9 +4313,6 @@ input:focus-visible {
 [data-theme="light"] .solfege-hide-btn:hover {
   background: rgba(15, 23, 42, 0.1);
   color: #0f172a;
-}
-[data-theme="light"] .solfege-next-line {
-  color: #64748b;
 }
 [data-theme="light"] .stage-restore-bar-btn {
   background: rgba(255, 255, 255, 0.92);

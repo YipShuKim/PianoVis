@@ -188,17 +188,6 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
     [phrases, leadState.anchorIdx],
   );
   const currentPhrase = currentPhraseIdx >= 0 ? phrases[currentPhraseIdx] : null;
-  const nextPhrase =
-    currentPhraseIdx >= 0 && currentPhraseIdx + 1 < phrases.length
-      ? phrases[currentPhraseIdx + 1]
-      : null;
-
-  const nextPhrasePreview = useMemo(() => {
-    if (!nextPhrase) return '';
-    return nextPhrase.notes
-      .map((n) => (solfegeSystem === 'fixed' ? n.solfegeFixed : n.solfegeMovable))
-      .join(' · ');
-  }, [nextPhrase, solfegeSystem]);
 
   if (!currentPhrase) {
     return null;
@@ -264,14 +253,6 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
           <X size={12} />
         </button>
       </div>
-
-      {nextPhrasePreview && (
-        <div className="solfege-next-line">
-          {text.nextPhrasePrefix}
-          {lang === 'en' ? ': ' : '：'}
-          {nextPhrasePreview}
-        </div>
-      )}
     </div>
   );
 };

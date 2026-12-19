@@ -170,7 +170,7 @@
 | --- | --- | --- | --- |
 | 3D 手部模型（`left.glb`、`right.glb`） | [`@webxr-input-profiles/assets`](https://github.com/immersive-web/webxr-input-profiles) | **MIT License** | 3D 半透明双手与逐指逆运动学（Inverse Kinematics, IK）指法演示（存放于 `public/models/hands/`） |
 | Salamander Grand Piano 三角钢琴采样音源 | 采样制作：Alexander Holm（上游仓库：[`sfzinstruments/SalamanderGrandPiano`](https://github.com/sfzinstruments/SalamanderGrandPiano) · MP3 转码发布：[`Tonejs/audio`](https://github.com/Tonejs/audio)） | **CC-BY-3.0** | 30 个 MP3 采样（合计 `1.92 MB`），已本地自托管于 `public/audio/salamander/` 同源分层按需加载（加载期间自动无缝降级至 Web Audio 合成钢琴） |
-| SolfeSinger 真人感唱名采样（`samples/011`） | Copyright (c) 2023 Frieve-A（仓库：[`Frieve-A/solfesinger`](https://github.com/Frieve-A/solfesinger)） | **MIT License** | 21 个自然音阶唱名采样（`C3..B5`，单声道 `96kbps` MP3，合计 `373.0 KB`），已本地自托管于 `public/audio/solfege/{do,re,mi,fa,sol,la,si}_{3,4,5}.mp3` |
+| SolfeSinger 真人感唱名采样（`samples/010`） | Copyright (c) 2023 Frieve-A（仓库：[`Frieve-A/solfesinger`](https://github.com/Frieve-A/solfesinger)） | **MIT License** | 21 个自然音阶唱名采样（`C3..B5`，单声道 `96kbps` MP3，合计 `373.0 KB`），已本地自托管于 `public/audio/solfege/{do,re,mi,fa,sol,la,si}_{3,4,5}.mp3` |
 | 鸿蒙字体（HarmonyOS Sans） | 国内 CDN `s1.hdslb.com`（`regular.css` / `medium.css`） | **免费商用** | 网页界面与 3D 琴键文字，通过分片 `.woff2` 按需加载（无须请求境外字体服务） |
 
 ---

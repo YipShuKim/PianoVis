@@ -7,11 +7,9 @@ const FETCH_TIMEOUT_MS = 12_000;
 
 const MIN_VOCAL_MIDI = 48; // C3
 const MAX_VOCAL_MIDI = 84; // C6
-const DRY_MIX = 0.82;
-const WET_MIX = 0.18;
 const LEGATO_FADE_SEC = 0.018;
-const NOTE_RELEASE_SEC = 0.055;
-const STOP_ALL_RELEASE_SEC = 0.028;
+const NOTE_RELEASE_SEC = 0.05;
+const STOP_ALL_RELEASE_SEC = 0.026;
 const VIBRATO_RATE_HZ = 5.2;
 const VIBRATO_DELAY_SEC = 0.22;
 const VIBRATO_DEPTH_RATIO = 0.0042;
@@ -128,30 +126,6 @@ function foldMidiToVocalRange(midi: number): number {
   return m;
 }
 
-/** Smooth stereo hall impulse response tailored for natural singing voice warmth. */
-function createVocalHallImpulse(ctx: AudioContext): AudioBuffer {
-  const durationSec = 1.35;
-  const sampleRate = ctx.sampleRate;
-  const length = Math.max(1, Math.floor(sampleRate * durationSec));
-  const buffer = ctx.createBuffer(2, length, sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const out = buffer.getChannelData(ch);
-    let seed = ch === 0 ? 0x2f6e2b1 : 0x7c15a3d;
-    let lp = 0;
-    for (let i = 0; i < length; i++) {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      const white = (seed / 0xffffffff) * 2 - 1;
-      const t = i / length;
-      // Soft pre-delay rise + smooth exponential decay with progressive HF damping
-      const attack = i < sampleRate * 0.015 ? i / (sampleRate * 0.015) : 1;
-      const env = attack * Math.pow(1 - t, 3.1);
-      lp = lp * 0.62 + white * 0.38;
-      out[i] = lp * env * 0.42;
-    }
-  }
-  return buffer;
-}
-
 function createGlottalWave(ctx: AudioContext): PeriodicWave {
   const harmonics = 28;
   const real = new Float32Array(harmonics + 1);
@@ -194,8 +168,9 @@ interface ActiveVocalVoice {
 /**
  * Hardware-clock-synchronized monophonic vocal solfege engine.
  * - Tier 1: Self-hosted real human solfege multi-samples (SolfeSinger, MIT License)
- *   across 3 octaves (`C3..B5`, 21 MP3s) with stereo hall reverb (`82%` dry / `18%` wet),
- *   warm low-pass smoothing, 18ms legato crossfade, and 55ms smooth release.
+ *   across 3 octaves (`C3..B5`, 21 MP3s) routed through a 100% dry close-mic vocal
+ *   EQ + gentle compressor chain (zero ethereal reverb tail), 18ms legato crossfade,
+ *   natural breath taper after 0.12s, and 50ms smooth release.
  * - Tier 2: Cleaned formant fallback synth used ONLY before MP3s finish decoding.
  */
 class SolfegeVoiceAudioEngine {
@@ -287,34 +262,49 @@ class SolfegeVoiceAudioEngine {
       this.glottalWave = createGlottalWave(ctx);
       this.noiseBuffer = createNoiseBuffer(ctx, 0.25);
 
-      const warmth = ctx.createBiquadFilter();
-      warmth.type = 'lowpass';
-      warmth.frequency.setValueAtTime(5800, ctx.currentTime);
-      warmth.Q.setValueAtTime(0.65, ctx.currentTime);
+      // 100% dry close-mic vocal bus: highpass -> chest warmth -> presence -> air lowpass -> gentle compressor -> master
+      const highpass = ctx.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.setValueAtTime(105, ctx.currentTime);
+      highpass.Q.setValueAtTime(0.7, ctx.currentTime);
 
-      const dryGain = ctx.createGain();
-      dryGain.gain.setValueAtTime(DRY_MIX, ctx.currentTime);
+      const chestEq = ctx.createBiquadFilter();
+      chestEq.type = 'peaking';
+      chestEq.frequency.setValueAtTime(260, ctx.currentTime);
+      chestEq.gain.setValueAtTime(2.4, ctx.currentTime);
+      chestEq.Q.setValueAtTime(0.9, ctx.currentTime);
 
-      const convolver = ctx.createConvolver();
-      convolver.normalize = false;
-      convolver.buffer = createVocalHallImpulse(ctx);
+      const presenceEq = ctx.createBiquadFilter();
+      presenceEq.type = 'peaking';
+      presenceEq.frequency.setValueAtTime(2850, ctx.currentTime);
+      presenceEq.gain.setValueAtTime(2.6, ctx.currentTime);
+      presenceEq.Q.setValueAtTime(1.1, ctx.currentTime);
 
-      const wetGain = ctx.createGain();
-      wetGain.gain.setValueAtTime(WET_MIX, ctx.currentTime);
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.setValueAtTime(11500, ctx.currentTime);
+      lowpass.Q.setValueAtTime(0.65, ctx.currentTime);
+
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+      compressor.knee.setValueAtTime(12, ctx.currentTime);
+      compressor.ratio.setValueAtTime(2.6, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.004, ctx.currentTime);
+      compressor.release.setValueAtTime(0.1, ctx.currentTime);
 
       const master = ctx.createGain();
-      master.gain.setValueAtTime(this.volume * 0.9, ctx.currentTime);
+      master.gain.setValueAtTime(this.volume * 0.95, ctx.currentTime);
 
-      warmth.connect(dryGain);
-      warmth.connect(convolver);
-      convolver.connect(wetGain);
-      dryGain.connect(master);
-      wetGain.connect(master);
+      highpass.connect(chestEq);
+      chestEq.connect(presenceEq);
+      presenceEq.connect(lowpass);
+      lowpass.connect(compressor);
+      compressor.connect(master);
       master.connect(ctx.destination);
 
-      this.warmthFilter = warmth;
+      this.warmthFilter = highpass;
       this.masterGain = master;
-      this.busNodes = [warmth, dryGain, convolver, wetGain, master];
+      this.busNodes = [highpass, chestEq, presenceEq, lowpass, compressor, master];
     } catch {
       this.glottalWave = null;
       this.noiseBuffer = null;
@@ -411,7 +401,7 @@ class SolfegeVoiceAudioEngine {
     try {
       const now = ctx.currentTime;
       master.gain.cancelScheduledValues(now);
-      master.gain.setTargetAtTime(this.volume * 0.9, now, 0.02);
+      master.gain.setTargetAtTime(this.volume * 0.95, now, 0.02);
     } catch {
       // ignore
     }
@@ -511,9 +501,13 @@ class SolfegeVoiceAudioEngine {
     const releaseStart = startAt + effectiveDur;
     const stopAt = releaseStart + NOTE_RELEASE_SEC + 0.03;
 
-    // Soft 4ms anti-click onset preserving the real consonant articulation
+    // Crisp 3ms anti-click onset preserving real consonant articulation,
+    // followed by a gentle breath taper after 0.12s (avoiding flat organ sustain).
     outputGain.gain.setValueAtTime(0.0001, startAt);
-    outputGain.gain.linearRampToValueAtTime(peakGain, startAt + 0.004);
+    outputGain.gain.linearRampToValueAtTime(peakGain, startAt + 0.003);
+    if (effectiveDur > 0.12) {
+      outputGain.gain.setTargetAtTime(peakGain * 0.72, startAt + 0.12, 0.32);
+    }
     outputGain.gain.setTargetAtTime(0.0001, releaseStart, NOTE_RELEASE_SEC / 3.5);
 
     src.connect(outputGain);

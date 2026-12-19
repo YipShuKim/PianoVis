@@ -12,6 +12,7 @@ export interface PianoStage3DProps {
   song: SongDefinition;
   settings: VisualizerSettings;
   manualActiveNotes: number[];
+  theme?: 'dark' | 'light';
   cameraResetNonce?: number;
   onCameraAdjusted?: (adjusted: boolean) => void;
   onUserNoteOn?: (midi: number, velocity: number) => void;
@@ -24,6 +25,7 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
   song,
   settings,
   manualActiveNotes,
+  theme = 'dark',
   cameraResetNonce = 0,
   onCameraAdjusted,
   onUserNoteOn,
@@ -56,6 +58,7 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
         onContextRestored: () => setContextLost(false),
       });
       managerRef.current = manager;
+      manager.setTheme(theme);
       manager.updateState(snapshot, song, settings, manualActiveNotes, snapshotRef);
     } catch (err) {
       const msg =
@@ -84,6 +87,10 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
   }, [snapshot, snapshotRef, song, settings, manualActiveNotes]);
 
   useEffect(() => {
+    managerRef.current?.setTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
     if (cameraResetNonce > 0) {
       managerRef.current?.resetUserCamera();
     }
@@ -97,7 +104,7 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
         width: '100%',
         height: '100%',
         overflow: 'hidden',
-        backgroundColor: '#080a0f',
+        backgroundColor: theme === 'light' ? '#e6eaf2' : '#080a0f',
         touchAction: 'none',
         userSelect: 'none',
       }}

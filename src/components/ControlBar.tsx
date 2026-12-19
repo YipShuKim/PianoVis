@@ -18,6 +18,7 @@ import {
   SongDefinition,
   VisualizerSettings,
 } from '../types/piano';
+import { getUiText, useAppPreferences } from '../i18n';
 import {
   formatTime,
   getBeatsPerMeasure,
@@ -39,26 +40,6 @@ export interface ControlBarProps {
   onUpdateSettings: (patch: Partial<VisualizerSettings>) => void;
 }
 
-const CAMERA_OPTIONS: { value: CameraPreset; label: string; title: string }[] = [
-  { value: 'classic', label: '经典', title: '经典视角 Classic' },
-  { value: 'performer', label: '演奏者', title: '演奏者视角 Performer' },
-  { value: 'cinematic', label: '电影', title: '电影视角 Cinematic' },
-];
-
-const HAND_OPTIONS: { value: HandPracticeMode; label: string; title: string; activeClass: string }[] = [
-  { value: 'both', label: '双手', title: '双手 Both Hands', activeClass: 'active' },
-  { value: 'right', label: '右手', title: '右手 Right Hand (RH)', activeClass: 'active-rh' },
-  { value: 'left', label: '左手', title: '左手 Left Hand (LH)', activeClass: 'active-lh' },
-];
-
-const NOTE_BADGE_OPTIONS: { value: NoteBadgeMode; label: string; title: string }[] = [
-  { value: 'finger', label: '指法', title: MUSIC_TERM_LABELS.fingering },
-  { value: 'solfege', label: '唱名', title: MUSIC_TERM_LABELS.solfege },
-  { value: 'note', label: '音名', title: MUSIC_TERM_LABELS.pitchName },
-  { value: 'jianpu', label: '简谱', title: MUSIC_TERM_LABELS.jianpu },
-  { value: 'none', label: '关', title: '关闭提示 Off' },
-];
-
 const ControlBarInner: React.FC<ControlBarProps> = ({
   song,
   snapshot,
@@ -71,6 +52,39 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   onResetCamera,
   onUpdateSettings,
 }) => {
+  const { lang } = useAppPreferences();
+  const text = getUiText(lang);
+  const cb = text.controlBar;
+
+  const cameraOptions = useMemo<{ value: CameraPreset; label: string; title: string }[]>(
+    () => [
+      { value: 'classic', label: cb.cameraClassic, title: cb.cameraClassicTitle },
+      { value: 'performer', label: cb.cameraPerformer, title: cb.cameraPerformerTitle },
+      { value: 'cinematic', label: cb.cameraCinematic, title: cb.cameraCinematicTitle },
+    ],
+    [cb],
+  );
+
+  const handOptions = useMemo<{ value: HandPracticeMode; label: string; title: string; activeClass: string }[]>(
+    () => [
+      { value: 'both', label: text.common.bothHands, title: cb.handBothTitle, activeClass: 'active' },
+      { value: 'right', label: text.common.rightHand, title: cb.handRightTitle, activeClass: 'active-rh' },
+      { value: 'left', label: text.common.leftHand, title: cb.handLeftTitle, activeClass: 'active-lh' },
+    ],
+    [text, cb],
+  );
+
+  const noteBadgeOptions = useMemo<{ value: NoteBadgeMode; label: string; title: string }[]>(
+    () => [
+      { value: 'finger', label: cb.badgeFinger, title: lang === 'en' ? 'Fingering' : MUSIC_TERM_LABELS.fingering },
+      { value: 'solfege', label: cb.badgeSolfege, title: lang === 'en' ? 'Solfège' : MUSIC_TERM_LABELS.solfege },
+      { value: 'note', label: cb.badgeNote, title: lang === 'en' ? 'Pitch Name' : MUSIC_TERM_LABELS.pitchName },
+      { value: 'jianpu', label: cb.badgeJianpu, title: lang === 'en' ? 'Numbered Notation' : MUSIC_TERM_LABELS.jianpu },
+      { value: 'none', label: cb.badgeOff, title: cb.badgeOffTitle },
+    ],
+    [cb, lang],
+  );
+
   const trackRef = useRef<HTMLDivElement | null>(null);
   const fillRef = useRef<HTMLDivElement | null>(null);
   const thumbCarrierRef = useRef<HTMLDivElement | null>(null);
@@ -193,7 +207,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   const isDefaultTempo = Math.abs(settings.tempoScale - 1) < 0.005;
 
   return (
-    <footer className="control-bar" aria-label="播放控制栏">
+    <footer className="control-bar" aria-label={cb.ariaLabel}>
       {/* Timeline Scrubber */}
       <div className="timeline-row">
         <span ref={currentTimeRef} className="time-readout current">
@@ -204,7 +218,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           ref={trackRef}
           className="timeline-track"
           role="slider"
-          aria-label="播放进度"
+          aria-label={cb.progressAria}
           aria-valuemin={0}
           aria-valuemax={Math.round(snapshot.totalBeats)}
           aria-valuenow={Math.round(snapshot.currentBeat * 10) / 10}
@@ -283,8 +297,8 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             type="button"
             className="btn-play"
             onClick={onTogglePlay}
-            title={snapshot.isPlaying ? '暂停 (Space)' : '播放 (Space)'}
-            aria-label={snapshot.isPlaying ? '暂停' : '播放'}
+            title={snapshot.isPlaying ? cb.pauseTitle : cb.playTitle}
+            aria-label={snapshot.isPlaying ? cb.pause : cb.play}
           >
             {snapshot.isPlaying ? (
               <Pause size={19} fill="currentColor" />
@@ -297,21 +311,21 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             type="button"
             className="btn-icon"
             onClick={onRestart}
-            title="从头开始 (R)"
-            aria-label="从头开始"
+            title={cb.restartTitle}
+            aria-label={cb.restart}
           >
             <RotateCcw size={16} />
           </button>
 
           <div className="control-divider" aria-hidden="true" />
 
-          <div className="speed-control" title="调节播放速度">
+          <div className="speed-control" title={cb.speedTitle}>
             <button
               type="button"
               className="segmented-btn"
               style={{ width: 22, padding: 0, height: 22 }}
               onClick={() => stepTempo(-0.1)}
-              aria-label="减速"
+              aria-label={cb.speedDown}
             >
               <Minus size={13} />
             </button>
@@ -323,14 +337,14 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
               step={0.05}
               value={settings.tempoScale}
               onChange={(e) => onUpdateSettings({ tempoScale: Number(e.target.value) })}
-              aria-label="速度倍率"
+              aria-label={cb.speedSlider}
             />
             <button
               type="button"
               className="segmented-btn"
               style={{ width: 22, padding: 0, height: 22 }}
               onClick={() => stepTempo(0.1)}
-              aria-label="加速"
+              aria-label={cb.speedUp}
             >
               <Plus size={13} />
             </button>
@@ -340,10 +354,10 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
               className={`speed-reset-btn ${isDefaultTempo ? 'is-default' : 'is-modified'}`}
               onClick={() => onUpdateSettings({ tempoScale: 1.0 })}
               disabled={isDefaultTempo}
-              title="恢复原速 (1.00x)"
-              aria-label="恢复原速"
+              title={cb.originalSpeedTitle}
+              aria-label={cb.originalSpeedTitle}
             >
-              原速
+              {cb.originalSpeed}
             </button>
             <span className="bpm-pill" title={MUSIC_TERM_LABELS.bpm}>
               {snapshot.effectiveBpm} BPM
@@ -353,8 +367,8 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
         {/* Practice Hand + Note Badge Mode + Metronome + Camera */}
         <div className="controls-group controls-group-center">
-          <div className="segmented" role="group" aria-label="练习手部选择">
-            {HAND_OPTIONS.map((opt) => (
+          <div className="segmented" role="group" aria-label={cb.handsAria}>
+            {handOptions.map((opt) => (
               <button
                 key={opt.value}
                 type="button"
@@ -367,8 +381,8 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             ))}
           </div>
 
-          <div className="segmented note-badge-segmented" role="group" aria-label="音符提示显示模式">
-            {NOTE_BADGE_OPTIONS.map((opt) => (
+          <div className="segmented note-badge-segmented" role="group" aria-label={cb.badgeModeAria}>
+            {noteBadgeOptions.map((opt) => (
               <button
                 key={opt.value}
                 type="button"
@@ -393,12 +407,8 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             onClick={() =>
               onUpdateSettings({ metronomeEnabled: !settings.metronomeEnabled })
             }
-            title={
-              settings.metronomeEnabled
-                ? `关闭 ${MUSIC_TERM_LABELS.metronome}`
-                : `开启 ${MUSIC_TERM_LABELS.metronome}`
-            }
-            aria-label={MUSIC_TERM_LABELS.metronome}
+            title={settings.metronomeEnabled ? cb.metronomeOn : cb.metronomeOff}
+            aria-label={cb.metronomeAria}
             aria-pressed={settings.metronomeEnabled}
           >
             <Timer size={16} />
@@ -407,8 +417,8 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           <div
             className="segmented"
             role="group"
-            aria-label="相机视角"
-            title="滚轮缩放 · 拖空白平移/俯仰 · 右键旋转 · 双击或再点预设复位"
+            aria-label={cb.cameraAria}
+            title={cb.cameraHint}
           >
             <span
               className="segmented-icon"
@@ -416,12 +426,12 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             >
               <Camera size={13} />
             </span>
-            {CAMERA_OPTIONS.map((cam) => (
+            {cameraOptions.map((cam) => (
               <button
                 key={cam.value}
                 type="button"
                 className={`segmented-btn ${settings.cameraPreset === cam.value ? 'active-gold' : ''}`}
-                title={`${cam.title}（滚轮缩放 · 拖空白平移/俯仰 · 右键旋转 · 双击或再点预设复位）`}
+                title={`${cam.title} — ${cb.cameraHint}`}
                 onClick={() => {
                   onUpdateSettings({ cameraPreset: cam.value });
                   onResetCamera?.();
@@ -440,7 +450,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
               type="button"
               className="btn-icon btn-icon-compact"
               onClick={handleToggleMute}
-              aria-label={settings.volume > 0 ? '静音' : '取消静音'}
+              aria-label={settings.volume > 0 ? cb.mute : cb.unmute}
             >
               {settings.volume > 0.01 ? <Volume2 size={15} /> : <VolumeX size={15} />}
             </button>
@@ -452,7 +462,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
               step={0.01}
               value={settings.volume}
               onChange={(e) => onUpdateSettings({ volume: Number(e.target.value) })}
-              aria-label="音量"
+              aria-label={cb.volumeAria}
             />
           </div>
         </div>

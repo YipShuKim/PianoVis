@@ -108,6 +108,32 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'pop-712': 92, // 红玫瑰 (张碧晨 / 原唱陈奕迅)
   'pop-071': 52, // 世界末日 — niche early track, keep clearly below mega-hits
 
+  // Eason Chan expansion (18 authentic full-length EOP arrangements)
+  'pop-eason-fushishanxia': 99, // 富士山下
+  'pop-eason-k-song-king': 98, // K歌之王
+  'pop-eason-fukua': 98, // 浮夸
+  'pop-eason-guyongzhe': 97, // 孤勇者
+  'pop-eason-long-time-no-see': 96, // 好久不见
+  'pop-eason-elimination': 95, // 淘汰
+  'pop-eason-best-friend': 95, // 最佳损友
+  'pop-eason-your-backpack': 94, // 你的背包
+  'pop-eason-steady-happiness': 94, // 稳稳的幸福
+  'pop-eason-red-rose': 94, // 红玫瑰（陈奕迅原唱）
+  'pop-eason-bike': 93, // 单车
+  'pop-eason-companion': 93, // 陪你度过漫长岁月
+  'pop-eason-stay-with-me': 92, // 让我留在你身边
+  'pop-eason-people-come-and-go': 92, // 人来人往
+  'pop-eason-christmas': 91, // 圣诞结
+  'pop-eason-us': 91, // 我们
+  'pop-eason-unattached': 90, // 一丝不挂
+  'pop-eason-bitter-melon': 89, // 苦瓜
+  'pop-eason-qingcheng': 92, // 倾城
+  'pop-eason-suiyueruge': 92, // 岁月如歌
+  'pop-eason-nigeiwotinghao': 91, // 你给我听好
+  'pop-eason-lonely-christmas': 90, // Lonely Christmas
+  'pop-eason-hunlidezhufu': 90, // 婚礼的祝福
+  'pop-eason-xiongmei': 90, // 兄妹
+
   // Round 3 Beginner expansion
   'beg-rabbit': 93,
   'beg-donkey': 91,
@@ -189,6 +215,38 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'cls-debussy-cc-1': 87, // 梯度博士练习曲
   'cls-rav-ondi': 89, // 水妖
   'cls-br-rhap': 86, // g 小调狂想曲 Op.79 No.2
+
+  // Round 4 Modern Piano / Film & Anime OST
+  'ost-merry-christmas-mr-lawrence': 100,
+  'ost-river-flows': 99,
+  'ost-always-with-me': 98,
+  'ost-summer': 98,
+  'ost-flower-dance': 97,
+  'ost-melody-of-the-night': 97,
+  'ost-merry-go-round': 96,
+  'ost-kiss-the-rain': 96,
+  'ost-one-summers-day': 95,
+  'ost-adeline': 95, // 水边的阿狄丽娜
+  'ost-a-comme-amour': 94, // 秋日私语
+  'ost-cornfield-chase': 94, // 星际穿越：玉米地追逐
+  'ost-comptine': 93, // 另一个夏天的童谣
+  'ost-nuvole-bianche': 93, // 白云
+  'ost-experience': 92,
+  'ost-totoro': 92,
+  'ost-souvenir-denfance': 91, // 童年的回忆
+  'ost-ocean-view': 91, // 看得见海的街道
+  'ost-butterfly-lovers': 91, // 梁祝
+  'ost-suzume': 90,
+  'ost-sparkle': 90,
+  'ost-unravel': 90,
+  'ost-sadness-sorrow': 89, // 哀与悲
+  'ost-amelie': 89,
+  'ost-orange': 88,
+  'ost-ashitaka': 88,
+  'ost-name-of-life': 87,
+  'ost-love-is-blue': 87,
+  'ost-maybe': 86,
+  'ost-shi-jin-smile': 85,
 };
 
 /**
@@ -210,6 +268,29 @@ const POPULARITY_BY_TITLE: Readonly<Record<string, number>> = {
   发如雪: 96,
   简单爱: 96,
   爱情转移: 96,
+  富士山下: 99,
+  k歌之王: 98,
+  浮夸: 98,
+  孤勇者: 97,
+  好久不见: 96,
+  淘汰: 95,
+  最佳损友: 95,
+  你的背包: 94,
+  稳稳的幸福: 94,
+  单车: 93,
+  陪你度过漫长岁月: 93,
+  让我留在你身边: 92,
+  人来人往: 92,
+  圣诞结: 91,
+  我们: 91,
+  一丝不挂: 90,
+  苦瓜: 89,
+  倾城: 92,
+  岁月如歌: 92,
+  你给我听好: 91,
+  lonelychristmas: 90,
+  婚礼的祝福: 90,
+  兄妹: 90,
   花海: 95,
   小幸运: 95,
   突然好想你: 95,
@@ -419,6 +500,15 @@ const ARTIST_FALLBACK_BASE: Readonly<Record<string, number>> = {
   哈农: 67,
   拜厄: 66,
   克莱门蒂: 67,
+  坂本龙一: 76,
+  久石让: 76,
+  石进: 74,
+  'DJ Okawari': 74,
+  李闰珉: 74,
+  '理查德·克莱德曼': 73,
+  '汉斯·季默': 73,
+  '鲁多维科·艾奥迪': 72,
+  '扬·提尔森': 71,
   门德尔松: 65,
 };
 
@@ -436,7 +526,7 @@ function normalizeTitleKey(raw: string): string {
 export function extractDisplayArtist(composer: string): string {
   const trimmed = composer.trim();
   if (!trimmed) return '未知';
-  const cjkMatch = trimmed.match(/^(.+?)\s+[A-Za-zÀ-ÿ]/);
+  const cjkMatch = trimmed.match(/^([\u4e00-\u9fff][\u4e00-\u9fff·/\s-]*?)\s+[A-Za-zÀ-ÿ]/);
   if (cjkMatch && cjkMatch[1]) {
     return cjkMatch[1].trim();
   }
@@ -468,7 +558,13 @@ export function getSongPopularity(entry: SongCatalogEntry): number {
   const artist = extractDisplayArtist(entry.composer);
   const artistBase =
     ARTIST_FALLBACK_BASE[artist] ??
-    (entry.category === 'classical' ? 62 : entry.category === 'etude' ? 64 : 56);
+    (entry.category === 'classical'
+      ? 62
+      : entry.category === 'etude'
+        ? 64
+        : entry.category === 'ost'
+          ? 68
+          : 56);
 
   // Subtle deterministic spread by note count so ordering within the same artist feels rich
   const lengthBonus = Math.min(5, Math.floor(entry.noteCount / 400));

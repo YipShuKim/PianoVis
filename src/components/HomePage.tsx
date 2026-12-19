@@ -8,17 +8,26 @@ import {
   ChevronUp,
   Hand,
   Loader2,
+  Moon,
   Music,
   Play,
   RotateCcw,
   Search,
   Sparkles,
+  Sun,
   Users,
   X,
 } from 'lucide-react';
 import { SongCatalogEntry, SongCategory } from '../types/piano';
 import { SONG_CATALOG, resolveSongDetails } from '../data/songCatalog';
 import { extractDisplayArtist, getSongPopularity } from '../data/songPopularity';
+import {
+  AppLanguage,
+  CATEGORY_BADGES_BY_LANG,
+  CATEGORY_LABELS_BY_LANG,
+  getUiText,
+  useAppPreferences,
+} from '../i18n';
 import {
   MUSIC_TERM_LABELS,
   formatKeySignatureBilingual,
@@ -76,11 +85,62 @@ export interface HomePageProps {
 
 const GITHUB_REPO_URL = 'https://github.com/ypwhs/PianoVis';
 
+const DIFFICULTY_LABELS_EN: Readonly<Record<1 | 2 | 3, string>> = {
+  1: 'Beginner',
+  2: 'Intermediate',
+  3: 'Advanced',
+};
+
+const GROUP_MODE_LABELS_BY_LANG: Record<AppLanguage, Record<GroupByMode, string>> = {
+  zh: {
+    category: '按类型分区',
+    difficulty: '按难度分区',
+    key: '按调号分区',
+    artist: '按歌手/作曲家分区',
+  },
+  en: {
+    category: 'By Category',
+    difficulty: 'By Difficulty',
+    key: 'By Key',
+    artist: 'By Artist',
+  },
+};
+
+const SORT_LABELS_BY_LANG: Record<AppLanguage, Record<SortByMode, string>> = {
+  zh: {
+    popular: '热度优先',
+    'difficulty-asc': '难度从易到难',
+    'difficulty-desc': '难度从难到易',
+    'duration-asc': '时长从短到长',
+    'duration-desc': '时长从长到短',
+    'bpm-desc': '速度从快到慢',
+    title: '曲名排序',
+  },
+  en: {
+    popular: 'Popular First',
+    'difficulty-asc': 'Difficulty: Easy → Hard',
+    'difficulty-desc': 'Difficulty: Hard → Easy',
+    'duration-asc': 'Duration: Short → Long',
+    'duration-desc': 'Duration: Long → Short',
+    'bpm-desc': 'Tempo: Fast → Slow',
+    title: 'Title A–Z',
+  },
+};
+
+const CATEGORY_SECTION_SUB_EN: Record<SongCategory, string> = {
+  beginner: 'Catchy melodies ideal for first steps and hand coordination',
+  etude: 'Classic Beyer, Czerny, Burgmüller, Hanon & Clementi exercises',
+  classical: 'Baroque, Classical, Romantic & Impressionist piano repertoire',
+  ost: 'Film scores, anime OSTs & modern solo piano favorites',
+  pop: 'Curated Mandarin pop piano arrangements with expressive accompaniment',
+};
+
 const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
   { value: 'all', label: '全部' },
   { value: 'beginner', label: '启蒙音乐' },
   { value: 'etude', label: '练习曲' },
   { value: 'classical', label: '古典音乐' },
+  { value: 'ost', label: '影视与纯音乐' },
   { value: 'pop', label: '流行音乐' },
 ];
 
@@ -119,14 +179,8 @@ const CATEGORY_SECTION_META: Record<SongCategory, { title: string; subtitle: str
   beginner: { title: '启蒙音乐', subtitle: '旋律朗朗上口，适合零基础熟悉键盘与双手配合' },
   etude: { title: '练习曲', subtitle: '拜厄、车尔尼、布格缪勒、哈农与克莱门蒂经典基本功训练' },
   classical: { title: '古典音乐', subtitle: '巴洛克、古典、浪漫派与印象派经典钢琴文献' },
+  ost: { title: '影视与纯音乐', subtitle: '电影配乐、动漫原声与现代新世纪钢琴独奏经典' },
   pop: { title: '流行音乐', subtitle: '精选华语流行代表作，体验现代伴奏织体与延音' },
-};
-
-const CATEGORY_BADGE_LABEL: Record<SongCategory, string> = {
-  beginner: '启蒙',
-  etude: '练习',
-  classical: '古典',
-  pop: '流行',
 };
 
 function getKeyGroup(sharps: number): 'natural' | 'sharp' | 'flat' {
@@ -315,15 +369,29 @@ interface SongCardProps {
   entry: SongCatalogEntry;
   estSeconds: number;
   aliasLine: string;
+  lang: AppLanguage;
   isLoading: boolean;
   disabled: boolean;
   onSelectSong: (entry: SongCatalogEntry) => void;
 }
 
 const SongCard: React.FC<SongCardProps> = React.memo(
-  ({ entry, estSeconds, aliasLine, isLoading, disabled, onSelectSong }) => {
-    const keyLabel = formatKeySignatureBilingual(entry.keySignature);
-    const tempoLabel = formatTempoMarkingBilingual(entry.tempoMarking);
+  ({ entry, estSeconds, aliasLine, lang, isLoading, disabled, onSelectSong }) => {
+    const t = getUiText(lang);
+    const keyLabel =
+      lang === 'en' ? entry.keySignature.labelEn : formatKeySignatureBilingual(entry.keySignature);
+    const tempoLabel =
+      lang === 'en' ? entry.tempoMarking : formatTempoMarkingBilingual(entry.tempoMarking);
+    const badgeLabel = CATEGORY_BADGES_BY_LANG[lang][entry.category];
+    const diffLabel =
+      lang === 'en' ? DIFFICULTY_LABELS_EN[entry.difficulty] : entry.difficultyLabel;
+    const primaryTitle = lang === 'en' ? entry.titleEn || entry.titleZh : entry.titleZh;
+    const secondaryTitle =
+      lang === 'en'
+        ? entry.titleZh && entry.titleZh !== entry.titleEn
+          ? entry.titleZh
+          : ''
+        : entry.titleEn;
 
     return (
       <button
@@ -345,19 +413,17 @@ const SongCard: React.FC<SongCardProps> = React.memo(
                   />
                 ))}
               </span>
-              {entry.difficultyLabel}
+              {diffLabel}
             </span>
             <span className="duration-badge">{formatTime(estSeconds)}</span>
           </div>
         </div>
 
         <div className="song-title-row">
-          <h4 className="song-title-zh">{entry.titleZh}</h4>
-          <span className={`cat-pill cat-${entry.category}`}>
-            {CATEGORY_BADGE_LABEL[entry.category]}
-          </span>
+          <h4 className="song-title-zh">{primaryTitle}</h4>
+          <span className={`cat-pill cat-${entry.category}`}>{badgeLabel}</span>
         </div>
-        <div className="song-title-en">{entry.titleEn}</div>
+        {secondaryTitle && <div className="song-title-en">{secondaryTitle}</div>}
         {aliasLine && (
           <div className="song-alias-line" title={aliasLine}>
             {aliasLine}
@@ -393,17 +459,17 @@ const SongCard: React.FC<SongCardProps> = React.memo(
         </div>
 
         <div className="song-card-footer">
-          <span className="song-note-count">{entry.noteCount} 个音符事件</span>
+          <span className="song-note-count">{t.home.noteEvents(entry.noteCount)}</span>
           <span className="play-cta">
             {isLoading ? (
               <>
                 <Loader2 size={13} className="spin-icon" />
-                正在加载…
+                {t.home.loading}
               </>
             ) : (
               <>
                 <Play size={13} fill="currentColor" />
-                点击演奏
+                {t.home.playCta}
               </>
             )}
           </span>
@@ -431,6 +497,8 @@ export const HomePage: React.FC<HomePageProps> = ({
   loadError = null,
   onSelectSong,
 }) => {
+  const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
+  const t = getUiText(lang);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
   const [localFilters, setLocalFilters] = useState<HomeFilterState>(DEFAULT_HOME_FILTERS);
@@ -464,7 +532,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       };
       if (
         (patch.category !== undefined && patch.category !== activeFilters.category && patch.artist === undefined) ||
-        (next.category !== 'pop' && next.category !== 'etude')
+        (next.category !== 'pop' && next.category !== 'etude' && next.category !== 'ost')
       ) {
         next.artist = 'all';
       }
@@ -524,6 +592,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       beginner: 0,
       etude: 0,
       classical: 0,
+      ost: 0,
       pop: 0,
     };
     for (const entry of SONG_CATALOG) {
@@ -532,7 +601,8 @@ export const HomePage: React.FC<HomePageProps> = ({
     return counts;
   }, []);
 
-  const showArtistBar = categoryFilter === 'pop' || categoryFilter === 'etude';
+  const showArtistBar =
+    categoryFilter === 'pop' || categoryFilter === 'etude' || categoryFilter === 'ost';
 
   const artistChipItems = useMemo(() => {
     if (!showArtistBar) return [];
@@ -603,23 +673,31 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const allSections = useMemo<SongSection[]>(() => {
     if (groupBy === 'category') {
-      const order: SongCategory[] = ['beginner', 'etude', 'classical', 'pop'];
+      const order: SongCategory[] = ['beginner', 'etude', 'classical', 'ost', 'pop'];
       return order
         .map((cat) => ({
           key: `cat-${cat}`,
-          title: CATEGORY_SECTION_META[cat].title,
-          subtitle: CATEGORY_SECTION_META[cat].subtitle,
+          title: CATEGORY_LABELS_BY_LANG[lang][cat],
+          subtitle:
+            lang === 'en' ? CATEGORY_SECTION_SUB_EN[cat] : CATEGORY_SECTION_META[cat].subtitle,
           items: filteredSongs.filter((s) => s.category === cat).sort(compareSongs),
         }))
         .filter((sec) => sec.items.length > 0);
     }
 
     if (groupBy === 'difficulty') {
-      const tiers: { level: 1 | 2 | 3; title: string; subtitle: string }[] = [
-        { level: 1, title: '入门', subtitle: '节奏清晰、跨度舒适，适合轻松上手' },
-        { level: 2, title: '初级', subtitle: '加入踏板、和弦伴奏与基础换指' },
-        { level: 3, title: '进阶', subtitle: '复调织体、快速跑动与细腻强弱对比' },
-      ];
+      const tiers: { level: 1 | 2 | 3; title: string; subtitle: string }[] =
+        lang === 'en'
+          ? [
+              { level: 1, title: 'Beginner', subtitle: 'Clear rhythm and comfortable hand span' },
+              { level: 2, title: 'Intermediate', subtitle: 'Pedaling, chords, and finger crossings' },
+              { level: 3, title: 'Advanced', subtitle: 'Polyphony, fast runs, and wide dynamics' },
+            ]
+          : [
+              { level: 1, title: '入门', subtitle: '节奏清晰、跨度舒适，适合轻松上手' },
+              { level: 2, title: '初级', subtitle: '加入踏板、和弦伴奏与基础换指' },
+              { level: 3, title: '进阶', subtitle: '复调织体、快速跑动与细腻强弱对比' },
+            ];
       return tiers
         .map((t) => ({
           key: `diff-${t.level}`,
@@ -660,11 +738,18 @@ export const HomePage: React.FC<HomePageProps> = ({
         );
     }
 
-    const keyGroups: { key: 'natural' | 'sharp' | 'flat'; title: string; subtitle: string }[] = [
-      { key: 'natural', title: '无升降号 (C 大调 / a 小调)', subtitle: '纯白键主调，便于直观理解音程与唱名' },
-      { key: 'sharp', title: '升号调 (♯)', subtitle: '明亮清澈的升号调性体系' },
-      { key: 'flat', title: '降号调 (♭)', subtitle: '温润抒情的降号调性体系' },
-    ];
+    const keyGroups: { key: 'natural' | 'sharp' | 'flat'; title: string; subtitle: string }[] =
+      lang === 'en'
+        ? [
+            { key: 'natural', title: 'Natural (C Major / A Minor)', subtitle: 'White-key home tonality for easy reading' },
+            { key: 'sharp', title: 'Sharp Keys (♯)', subtitle: 'Bright and crisp sharp tonalities' },
+            { key: 'flat', title: 'Flat Keys (♭)', subtitle: 'Warm and lyrical flat tonalities' },
+          ]
+        : [
+            { key: 'natural', title: '无升降号 (C 大调 / a 小调)', subtitle: '纯白键主调，便于直观理解音程与唱名' },
+            { key: 'sharp', title: '升号调 (♯)', subtitle: '明亮清澈的升号调性体系' },
+            { key: 'flat', title: '降号调 (♭)', subtitle: '温润抒情的降号调性体系' },
+          ];
     return keyGroups
       .map((g) => ({
         key: `key-${g.key}`,
@@ -675,7 +760,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           .sort(compareSongs),
       }))
       .filter((sec) => sec.items.length > 0);
-  }, [filteredSongs, groupBy, compareSongs, entryMetaMap]);
+  }, [filteredSongs, groupBy, compareSongs, entryMetaMap, lang]);
 
   const orderedCount = filteredSongs.length;
   const totalPages = Math.max(1, Math.ceil(orderedCount / PAGE_SIZE));
@@ -759,15 +844,36 @@ export const HomePage: React.FC<HomePageProps> = ({
       <div className="home-ambient-grid" aria-hidden="true" />
       <div className="home-inner">
         <div className="home-top-actions">
+          <button
+            type="button"
+            className="pref-btn"
+            onClick={toggleLang}
+            title={t.common.langToggleTitle}
+            aria-label={t.common.langToggleTitle}
+          >
+            {t.common.langSwitchLabel}
+          </button>
+
+          <button
+            type="button"
+            className="pref-btn pref-btn-icon"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? t.common.themeToLight : t.common.themeToDark}
+            aria-label={theme === 'dark' ? t.common.themeToLight : t.common.themeToDark}
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+
           <a
             className="github-pill-link"
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="访问 PianoVis GitHub 开源仓库"
+            aria-label={t.common.github}
+            title={t.common.github}
           >
             <GitHubOctocatIcon size={15} />
-            <span>GitHub 开源</span>
+            <span>{t.common.github}</span>
           </a>
         </div>
 
@@ -796,30 +902,32 @@ export const HomePage: React.FC<HomePageProps> = ({
             <h1 className="brand-title">PianoVis</h1>
           </div>
 
-          <p className="home-subtitle">沉浸式 3D 钢琴可视化演奏与指法教学</p>
+          <p className="home-subtitle">{t.home.subtitle}</p>
 
           <div className="feature-pills" role="list">
             <span className="feature-pill" role="listitem">
               <Sparkles size={13} />
-              3D 琴键建模
+              {t.home.pill3dKeys}
             </span>
             <span className="feature-pill" role="listitem">
               <Hand size={13} />
-              半透明指法手势
+              {t.home.pillHands}
             </span>
             <span className="feature-pill" role="listitem">
               <Music size={13} />
-              瀑布流 / 五线谱
+              {t.home.pillModes}
             </span>
           </div>
         </header>
 
-        <section className="repertoire-section" aria-label="精选曲库">
+        <section className="repertoire-section" aria-label={t.home.repertoireHeading}>
           {/* Primary Category Tabs + Grouping Mode Switcher */}
           <div className="catalog-toolbar">
-            <div className="category-tabs" role="tablist" aria-label="曲库类型分区">
+            <div className="category-tabs" role="tablist" aria-label={lang === 'en' ? 'Categories' : '曲库类型分区'}>
               {CATEGORY_TABS.map((tab) => {
                 const isActive = categoryFilter === tab.value;
+                const tabLabel =
+                  tab.value === 'all' ? t.home.all : CATEGORY_LABELS_BY_LANG[lang][tab.value];
                 return (
                   <button
                     key={tab.value}
@@ -829,7 +937,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     className={`category-tab ${isActive ? 'active' : ''}`}
                     onClick={() => updateFilters({ category: tab.value })}
                   >
-                    <span>{tab.label}</span>
+                    <span>{tabLabel}</span>
                     <span className="tab-count">{categoryCounts[tab.value]}</span>
                   </button>
                 );
@@ -837,7 +945,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             <div className="catalog-toolbar-right">
-              <div className="segmented group-mode-segmented" role="group" aria-label="分区方式">
+              <div className="segmented group-mode-segmented" role="group" aria-label={lang === 'en' ? 'Grouping' : '分区方式'}>
                 {GROUP_MODE_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
@@ -846,7 +954,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={() => updateFilters({ groupBy: opt.value })}
                     aria-pressed={groupBy === opt.value}
                   >
-                    {opt.label}
+                    {GROUP_MODE_LABELS_BY_LANG[lang][opt.value]}
                   </button>
                 ))}
               </div>
@@ -862,15 +970,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="search-input"
                 value={query}
                 onChange={(e) => updateFilters({ searchQuery: e.target.value })}
-                placeholder="搜索曲名、周杰伦、林俊杰、陈奕迅、邓丽君、王菲、肖邦、贝多芬或调号…"
-                aria-label="搜索曲目"
+                placeholder={t.home.searchPlaceholder}
+                aria-label={t.home.searchAria}
               />
               {query && (
                 <button
                   type="button"
                   className="search-clear"
                   onClick={() => updateFilters({ searchQuery: '' })}
-                  aria-label="清空搜索"
+                  aria-label={t.home.clearSearch}
                 >
                   <X size={14} />
                 </button>
@@ -878,7 +986,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             <div className="filter-chips-row">
-              <div className="chip-group" role="group" aria-label="难度筛选">
+              <div className="chip-group" role="group" aria-label={lang === 'en' ? 'Difficulty' : '难度筛选'}>
                 {DIFFICULTY_CHIPS.map((chip) => (
                   <button
                     key={chip.value}
@@ -887,14 +995,20 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={() => updateFilters({ difficulty: chip.value })}
                     aria-pressed={difficultyFilter === chip.value}
                   >
-                    {chip.label}
+                    {chip.value === 'all'
+                      ? lang === 'en'
+                        ? 'All Levels'
+                        : '全部难度'
+                      : lang === 'en'
+                        ? DIFFICULTY_LABELS_EN[chip.value]
+                        : chip.label}
                   </button>
                 ))}
               </div>
 
               <div className="filter-divider" aria-hidden="true" />
 
-              <div className="chip-group" role="group" aria-label="调号筛选">
+              <div className="chip-group" role="group" aria-label={lang === 'en' ? 'Key signature' : '调号筛选'}>
                 {KEY_CHIPS.map((chip) => (
                   <button
                     key={chip.value}
@@ -903,23 +1017,31 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={() => updateFilters({ keyFilter: chip.value })}
                     aria-pressed={keyFilter === chip.value}
                   >
-                    {chip.label}
+                    {lang === 'en'
+                      ? chip.value === 'all'
+                        ? 'All Keys'
+                        : chip.value === 'natural'
+                          ? 'C / a'
+                          : chip.value === 'sharp'
+                            ? 'Sharps (♯)'
+                            : 'Flats (♭)'
+                      : chip.label}
                   </button>
                 ))}
               </div>
 
               <div className="filter-controls-right">
-                <label className="sort-select-wrap" aria-label="曲目排序方式">
+                <label className="sort-select-wrap" aria-label={lang === 'en' ? 'Sort order' : '曲目排序方式'}>
                   <ArrowUpDown size={12} className="sort-select-icon" aria-hidden="true" />
                   <select
                     className="sort-select"
                     value={sortBy}
                     onChange={(e) => updateFilters({ sortBy: e.target.value as SortByMode })}
-                    aria-label="排序方式"
+                    aria-label={lang === 'en' ? 'Sort' : '排序方式'}
                   >
                     {SORT_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
-                        {opt.label}
+                        {SORT_LABELS_BY_LANG[lang][opt.value]}
                       </option>
                     ))}
                   </select>
@@ -932,24 +1054,38 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={handleResetFilters}
                   >
                     <RotateCcw size={12} />
-                    重置筛选
+                    {t.home.resetFilters}
                   </button>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Pop Artist / Etude Method Chip Bar */}
+          {/* Pop Artist / Etude Method / OST Composer Chip Bar */}
           {showArtistBar && artistChipItems.length > 0 && (
             <div
-              className={`artist-filter-panel ${categoryFilter === 'etude' ? 'is-etude' : ''}`}
-              aria-label={categoryFilter === 'etude' ? '练习曲作曲家与教材筛选' : '流行歌手筛选'}
+              className={`artist-filter-panel ${categoryFilter === 'etude' ? 'is-etude' : categoryFilter === 'ost' ? 'is-ost' : ''}`}
+              aria-label={
+                categoryFilter === 'etude'
+                  ? t.home.artistFilterEtude
+                  : categoryFilter === 'ost'
+                    ? t.home.artistFilterOst
+                    : t.home.artistFilterPop
+              }
             >
               <div className="artist-filter-head">
                 <span className="artist-filter-title">
                   <Users size={13} aria-hidden="true" />
-                  {categoryFilter === 'etude' ? '作曲家 / 教材筛选' : '歌手筛选'}
-                  <span className="artist-filter-meta">共 {artistChipItems.length} 位</span>
+                  {categoryFilter === 'etude'
+                    ? t.home.artistFilterEtude
+                    : categoryFilter === 'ost'
+                      ? t.home.artistFilterOst
+                      : t.home.artistFilterPop}
+                  <span className="artist-filter-meta">
+                    {lang === 'en'
+                      ? `${artistChipItems.length}`
+                      : `共 ${artistChipItems.length} 位`}
+                  </span>
                 </span>
                 <button
                   type="button"
@@ -959,12 +1095,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                 >
                   {artistBarExpanded ? (
                     <>
-                      收起
+                      {lang === 'en' ? 'Collapse' : '收起'}
                       <ChevronUp size={13} />
                     </>
                   ) : (
                     <>
-                      展开
+                      {lang === 'en' ? 'Expand' : '展开'}
                       <ChevronDown size={13} />
                     </>
                   )}
@@ -974,7 +1110,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <div
                   className="artist-chip-list"
                   role="group"
-                  aria-label={categoryFilter === 'etude' ? '选择作曲家或教材' : '选择歌手'}
+                  aria-label={
+                    categoryFilter === 'etude'
+                      ? t.home.artistFilterEtude
+                      : categoryFilter === 'ost'
+                        ? t.home.artistFilterOst
+                        : t.home.artistFilterPop
+                  }
                 >
                   <button
                     type="button"
@@ -982,7 +1124,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={() => updateFilters({ artist: 'all' })}
                     aria-pressed={artistFilter === 'all'}
                   >
-                    <span>{categoryFilter === 'etude' ? '全部练习曲' : '全部歌手'}</span>
+                    <span>
+                      {categoryFilter === 'etude'
+                        ? t.home.allEtudes
+                        : categoryFilter === 'ost'
+                          ? t.home.allComposers
+                          : t.home.allArtists}
+                    </span>
                     <span className="artist-chip-count">{categoryCounts[categoryFilter]}</span>
                   </button>
                   {artistChipItems.map((a) => {
@@ -1010,22 +1158,24 @@ export const HomePage: React.FC<HomePageProps> = ({
           {/* Summary Row */}
           <div ref={resultsTopRef} className="section-header">
             <h2 className="section-title">
-              精选曲库
+              {t.home.repertoireHeading}
               <span className="section-count-pill">
                 {orderedCount > PAGE_SIZE
-                  ? `显示 ${pageStartIdx + 1}–${pageEndIdx} / 共 ${orderedCount} 首`
-                  : `显示 ${orderedCount} / ${SONG_CATALOG.length} 首`}
+                  ? lang === 'en'
+                    ? `Showing ${pageStartIdx + 1}–${pageEndIdx} of ${orderedCount}`
+                    : `显示 ${pageStartIdx + 1}–${pageEndIdx} / 共 ${orderedCount} 首`
+                  : t.home.showingCount(orderedCount, SONG_CATALOG.length)}
               </span>
             </h2>
             <div className="section-meta">
               <div className="hand-dot-legend">
                 <span className="legend-item">
                   <span className="dot dot-rh" />
-                  右手旋律
+                  {t.home.rhLegend}
                 </span>
                 <span className="legend-item">
                   <span className="dot dot-lh" />
-                  左手伴奏
+                  {t.home.lhLegend}
                 </span>
               </div>
             </div>
@@ -1039,10 +1189,10 @@ export const HomePage: React.FC<HomePageProps> = ({
 
           {sections.length === 0 ? (
             <div className="empty-catalog-state">
-              <p>未找到符合当前筛选条件的曲目</p>
+              <p>{t.home.noMatches}</p>
               <button type="button" className="play-cta" onClick={handleResetFilters}>
                 <RotateCcw size={13} />
-                清空筛选查看全部曲目
+                {t.home.clearFiltersShowAll}
               </button>
             </div>
           ) : (
@@ -1052,7 +1202,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <div className="catalog-section-head">
                     <div className="catalog-section-title-row">
                       <h3 className="catalog-section-title">{section.title}</h3>
-                      <span className="catalog-section-count">{section.items.length} 首</span>
+                      <span className="catalog-section-count">
+                        {t.home.songCountSuffix(section.items.length)}
+                      </span>
                     </div>
                     {section.subtitle && (
                       <span className="catalog-section-sub">{section.subtitle}</span>
@@ -1068,6 +1220,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           entry={entry}
                           estSeconds={meta?.estSeconds ?? getEstimatedSeconds(entry)}
                           aliasLine={meta?.aliasLine ?? ''}
+                          lang={lang}
                           isLoading={loadingSongId === entry.id}
                           disabled={loadingSongId !== null}
                           onSelectSong={onSelectSong}
@@ -1081,9 +1234,15 @@ export const HomePage: React.FC<HomePageProps> = ({
           )}
 
           {orderedCount > PAGE_SIZE && (
-            <nav className="catalog-pagination" aria-label="曲库分页导航">
+            <nav className="catalog-pagination" aria-label={lang === 'en' ? 'Pagination' : '曲库分页导航'}>
               <div className="pagination-info">
-                共 {orderedCount} 首 · 第 {safePage} / {totalPages} 页（显示 {pageStartIdx + 1}–{pageEndIdx} 首）
+                {t.home.paginationSummary(
+                  orderedCount,
+                  safePage,
+                  totalPages,
+                  pageStartIdx + 1,
+                  pageEndIdx,
+                )}
               </div>
               <div className="pagination-controls">
                 <button
@@ -1091,10 +1250,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                   className="pagination-btn pagination-nav-btn"
                   disabled={safePage <= 1}
                   onClick={() => handlePageChange(safePage - 1)}
-                  aria-label="上一页"
+                  aria-label={t.home.prevPage}
                 >
                   <ChevronLeft size={14} />
-                  <span>上一页</span>
+                  <span>{t.home.prevPage}</span>
                 </button>
 
                 {pageNumbers.map((token) =>
@@ -1120,9 +1279,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                   className="pagination-btn pagination-nav-btn"
                   disabled={safePage >= totalPages}
                   onClick={() => handlePageChange(safePage + 1)}
-                  aria-label="下一页"
+                  aria-label={t.home.nextPage}
                 >
-                  <span>下一页</span>
+                  <span>{t.home.nextPage}</span>
                   <ChevronRight size={14} />
                 </button>
               </div>
@@ -1131,9 +1290,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         </section>
 
         <footer className="home-footer">
-          <span>支持电脑键盘</span>
+          <span>{t.home.footerPrefix}</span>
           <span className="kbd">A</span>–<span className="kbd">L</span>
-          <span>即兴弹奏，或进入演奏厅直接点击 / 滑动 3D 琴键</span>
+          <span>{t.home.footerSuffix}</span>
         </footer>
       </div>
     </div>

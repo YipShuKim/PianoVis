@@ -4,10 +4,13 @@ import {
   BookOpen,
   Footprints,
   Layers,
+  Moon,
   Music,
   RotateCcw,
   Settings,
+  Sun,
 } from 'lucide-react';
+import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
 import {
   DynamicMarking,
   FingerNumber,
@@ -129,9 +132,15 @@ function formatMeasureBeat(
   measure: number,
   beatInMeasure: number,
   beatUnitFactor: number,
+  lang: AppLanguage,
 ): string {
-  const measureDisplay = measure === 0 ? '弱起' : `第 ${measure} 小节`;
   const displayBeatNum = Math.floor(beatInMeasure * beatUnitFactor) + 1;
+  if (lang === 'en') {
+    return measure === 0
+      ? `Pickup · Beat ${displayBeatNum}`
+      : `Bar ${measure} · Beat ${displayBeatNum}`;
+  }
+  const measureDisplay = measure === 0 ? '弱起' : `第 ${measure} 小节`;
   return `${measureDisplay} · ${displayBeatNum} 拍`;
 }
 
@@ -375,6 +384,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   onBackHome,
   onUpdateSettings,
 }) => {
+  const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
+  const t = getUiText(lang);
+  const langRef = useRef<AppLanguage>(lang);
+  langRef.current = lang;
   const engineRef = useRef<PlaybackEngine | null>(null);
   const settingsRef = useRef<VisualizerSettings>(settings);
   settingsRef.current = settings;
@@ -468,6 +481,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         next.currentMeasure,
         next.currentBeatInMeasure,
         beatUnitFactorRef.current,
+        langRef.current,
       );
       if (text !== lastMeasureTextRef.current) {
         lastMeasureTextRef.current = text;
@@ -810,7 +824,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     initialSnapshot.currentMeasure,
     initialSnapshot.currentBeatInMeasure,
     beatUnitFactor,
+    lang,
   );
+  useEffect(() => {
+    lastMeasureTextRef.current = '';
+    syncDomFromSnapshot(snapshotRef.current);
+  }, [lang, syncDomFromSnapshot]);
   const tempoMarkingBilingual = useMemo(
     () => formatTempoMarkingBilingual(song.tempoMarking),
     [song.tempoMarking],
@@ -866,6 +885,11 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     [onUpdateSettings],
   );
 
+  const displaySongTitle = lang === 'en' ? song.titleEn || song.titleZh : song.titleZh;
+  const keyBadgeText = lang === 'en' ? song.keySignature.labelEn : song.keySignature.labelZh;
+  const dynamicBadgeText =
+    lang === 'en' ? uiState.currentDynamic : dynamicToLabelZh(uiState.currentDynamic);
+
   return (
     <div className="visualizer-page">
       {/* Top Concert HUD Bar */}
@@ -875,14 +899,16 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             type="button"
             className="btn-back"
             onClick={handleBackHome}
-            title="返回曲库首页"
+            title={t.visualizer.backToLibrary}
           >
             <ArrowLeft size={16} />
-            <span>返回曲库</span>
+            <span>{t.visualizer.backToLibrary}</span>
           </button>
 
           <div className="hud-title-block">
-            <span className="hud-song-title">{song.titleZh}</span>
+            <span className="hud-song-title" title={displaySongTitle}>
+              {displaySongTitle}
+            </span>
             <span className="hud-song-composer">{song.composer}</span>
           </div>
 
@@ -890,25 +916,25 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             type="button"
             className={`btn-hud-info ${infoOpen ? 'active' : ''}`}
             onClick={handleToggleInfo}
-            title="曲目介绍"
-            aria-label="曲目介绍"
+            title={t.visualizer.songInfo}
+            aria-label={t.visualizer.songInfo}
             aria-pressed={infoOpen}
           >
             <BookOpen size={15} />
-            <span>曲目介绍</span>
+            <span>{t.visualizer.songInfo}</span>
           </button>
         </div>
 
         {/* Piano Standard Metadata Badges */}
-        <div className="hud-badges" aria-label="乐曲乐理与演奏状态">
+        <div className="hud-badges" aria-label={lang === 'en' ? 'Music theory status' : '乐曲乐理与演奏状态'}>
           <span
             className="hud-badge"
             title={`${MUSIC_TERM_LABELS.keySignature} · ${keySignatureBilingual}`}
           >
-            调号 <strong>{song.keySignature.labelZh}</strong>
+            {lang === 'en' ? 'Key' : '调号'} <strong>{keyBadgeText}</strong>
           </span>
           <span className="hud-badge" title={MUSIC_TERM_LABELS.timeSignature}>
-            拍号{' '}
+            {lang === 'en' ? 'Time' : '拍号'}{' '}
             <strong>
               {song.timeSignature.numerator}/{song.timeSignature.denominator}
             </strong>
@@ -918,7 +944,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             title={`${MUSIC_TERM_LABELS.tempo} · ${MUSIC_TERM_LABELS.bpm} · ${tempoMarkingBilingual}`}
           >
             <strong>{uiState.effectiveBpm}</strong> BPM ·{' '}
-            {tempoMarkingBilingual}
+            {lang === 'en' ? song.tempoMarking : tempoMarkingBilingual}
           </span>
           <span
             ref={measureBadgeRef}
@@ -931,22 +957,26 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             className={`hud-badge hud-badge-dynamic dyn-${uiState.currentDynamic}`}
             title={`${MUSIC_TERM_LABELS.dynamic} · ${dynamicToLabelZh(uiState.currentDynamic)}`}
           >
-            {dynamicToLabelZh(uiState.currentDynamic)}
+            {dynamicBadgeText}
           </span>
           {settings.showPedal && (
             <span
               className={`hud-badge hud-badge-pedal ${effectivePedalActive ? 'active' : ''}`}
-              title={`${PEDAL_LABELS.sustain.bilingual}（可按住 Shift 手动踩下）`}
+              title={
+                lang === 'en'
+                  ? 'Sustain Pedal (hold Shift)'
+                  : `${PEDAL_LABELS.sustain.bilingual}（可按住 Shift 手动踩下）`
+              }
             >
               <Footprints size={13} />
-              {PEDAL_LABELS.sustain.shortBilingual}
+              {lang === 'en' ? 'Sustain' : PEDAL_LABELS.sustain.shortBilingual}
             </span>
           )}
         </div>
 
-        {/* Right: Mode Toggle & Settings */}
+        {/* Right: Mode Toggle, FPS, Language, Theme, GitHub & Settings */}
         <div className="hud-right">
-          <div className="mode-toggle" role="tablist" aria-label="可视化模式切换">
+          <div className="mode-toggle" role="tablist" aria-label={lang === 'en' ? 'View mode' : '可视化模式切换'}>
             <button
               type="button"
               role="tab"
@@ -955,7 +985,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
               onClick={() => handleUiUpdateSettings({ mode: 'waterfall' })}
             >
               <Layers size={14} />
-              <span>琴键落下</span>
+              <span>{t.visualizer.modeWaterfall}</span>
             </button>
             <button
               type="button"
@@ -965,19 +995,39 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
               onClick={() => handleUiUpdateSettings({ mode: 'sheet' })}
             >
               <Music size={14} />
-              <span>五线谱</span>
+              <span>{t.visualizer.modeSheet}</span>
             </button>
           </div>
 
           <FpsMonitorBadge />
+
+          <button
+            type="button"
+            className="btn-icon hud-pref-btn"
+            onClick={toggleLang}
+            title={t.common.langToggleTitle}
+            aria-label={t.common.langToggleTitle}
+          >
+            {t.common.langSwitchLabel}
+          </button>
+
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? t.common.themeToLight : t.common.themeToDark}
+            aria-label={theme === 'dark' ? t.common.themeToLight : t.common.themeToDark}
+          >
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
 
           <a
             className="btn-icon btn-github-hud"
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            title="GitHub 开源仓库 (ypwhs/PianoVis)"
-            aria-label="GitHub 开源仓库 (ypwhs/PianoVis)"
+            title={t.common.github}
+            aria-label={t.common.github}
           >
             <GitHubOctocatIcon size={17} />
           </a>
@@ -986,8 +1036,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             type="button"
             className={`btn-icon ${drawerOpen ? 'active' : ''}`}
             onClick={handleToggleDrawer}
-            title="打开设置"
-            aria-label="打开设置"
+            title={t.visualizer.settings}
+            aria-label={t.visualizer.settings}
           >
             <Settings size={18} />
           </button>
@@ -1025,20 +1075,20 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                   <div className="stage-legend-row">
                     <span className="legend-item">
                       <span className="dot dot-rh" />
-                      右手
+                      {t.common.rightHand}
                     </span>
                     <span className="legend-item">
                       <span className="dot dot-lh" />
-                      左手
+                      {t.common.leftHand}
                     </span>
                     <span className="legend-item">
                       <span className="dot dot-crossover" />
-                      换手
+                      {t.common.crossover}
                     </span>
                   </div>
                   {settings.showDynamics && (
                     <div className="velocity-meter">
-                      <span>触键力度</span>
+                      <span>{lang === 'en' ? 'Velocity' : '触键力度'}</span>
                       <div className="velocity-track">
                         <div
                           ref={velocityFillRef}
@@ -1056,11 +1106,15 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                   type="button"
                   className="btn-reset-camera"
                   onClick={handleResetCamera}
-                  title="恢复当前预设默认视角（也可双击空白处或再点下方视角预设）"
-                  aria-label="复位视角"
+                  title={
+                    lang === 'en'
+                      ? 'Reset to default preset view (or double-click canvas)'
+                      : '恢复当前预设默认视角（也可双击空白处或再点下方视角预设）'
+                  }
+                  aria-label={t.common.resetView}
                 >
                   <RotateCcw size={12} />
-                  <span>复位视角</span>
+                  <span>{t.common.resetView}</span>
                 </button>
               )}
             </div>
@@ -1071,6 +1125,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             snapshotRef={snapshotRef}
             song={song}
             settings={settings}
+            theme={theme}
             manualActiveNotes={manualActiveNotes}
             cameraResetNonce={cameraResetNonce}
             onCameraAdjusted={setCameraAdjusted}

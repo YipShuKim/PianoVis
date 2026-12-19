@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
+import { useAppPreferences } from '../i18n';
 
 const INITIAL_FPS = 60;
-const INITIAL_TOOLTIP = '平均帧耗时 16.7ms / 最大帧耗时 16.7ms';
 
 /**
  * Minimal live FPS badge (`● 60 FPS`) driven by `requestAnimationFrame`.
@@ -11,9 +11,19 @@ const INITIAL_TOOLTIP = '平均帧耗时 16.7ms / 最大帧耗时 16.7ms';
  * Detailed frame timings stay quietly inside the hover tooltip.
  */
 const FpsMonitorBadgeInner: React.FC = () => {
+  const { lang } = useAppPreferences();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const badgeRef = useRef<HTMLDivElement | null>(null);
   const valueRef = useRef<HTMLSpanElement | null>(null);
   const rafRef = useRef<number | null>(null);
+
+  const initialTooltip =
+    lang === 'en'
+      ? 'Avg frame 16.7ms / Max frame 16.7ms'
+      : '平均帧耗时 16.7ms / 最大帧耗时 16.7ms';
+  const initialAria =
+    lang === 'en' ? `Frame rate ${INITIAL_FPS} FPS` : `当前帧率 ${INITIAL_FPS} FPS`;
 
   useEffect(() => {
     const WINDOW_SIZE = 30;
@@ -27,7 +37,7 @@ const FpsMonitorBadgeInner: React.FC = () => {
 
     let lastFps = INITIAL_FPS;
     let lastTone = 'fps-good';
-    let lastTooltip = INITIAL_TOOLTIP;
+    let lastTooltip = '';
 
     const tick = (now: number) => {
       const dt = now - lastTs;
@@ -68,7 +78,10 @@ const FpsMonitorBadgeInner: React.FC = () => {
             lastTone = tone;
             badgeEl.className = `fps-badge ${tone}`;
           }
-          const tooltip = `平均帧耗时 ${avgMs.toFixed(1)}ms / 最大帧耗时 ${maxFrameMs.toFixed(1)}ms`;
+          const tooltip =
+            langRef.current === 'en'
+              ? `Avg frame ${avgMs.toFixed(1)}ms / Max frame ${maxFrameMs.toFixed(1)}ms`
+              : `平均帧耗时 ${avgMs.toFixed(1)}ms / 最大帧耗时 ${maxFrameMs.toFixed(1)}ms`;
           if (tooltip !== lastTooltip) {
             lastTooltip = tooltip;
             badgeEl.title = tooltip;
@@ -81,7 +94,12 @@ const FpsMonitorBadgeInner: React.FC = () => {
             valueRef.current.textContent = `${fps} FPS`;
           }
           if (badgeEl) {
-            badgeEl.setAttribute('aria-label', `当前帧率 ${fps} FPS`);
+            badgeEl.setAttribute(
+              'aria-label',
+              langRef.current === 'en'
+                ? `Frame rate ${fps} FPS`
+                : `当前帧率 ${fps} FPS`,
+            );
           }
         }
       }
@@ -101,8 +119,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
     <div
       ref={badgeRef}
       className="fps-badge fps-good"
-      title={INITIAL_TOOLTIP}
-      aria-label={`当前帧率 ${INITIAL_FPS} FPS`}
+      title={initialTooltip}
+      aria-label={initialAria}
     >
       <span className="fps-dot" aria-hidden="true" />
       <span ref={valueRef} className="fps-value">

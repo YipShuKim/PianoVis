@@ -333,6 +333,20 @@ export function dynamicToLabelZh(marking: DynamicMarking): string {
   return DYNAMIC_LABELS_ZH[marking];
 }
 
+const DYNAMIC_LABELS_EN: Readonly<Record<DynamicMarking, string>> = {
+  pp: 'pp pianissimo',
+  p: 'p piano',
+  mp: 'mp mezzo-piano',
+  mf: 'mf mezzo-forte',
+  f: 'f forte',
+  ff: 'ff fortissimo',
+};
+
+/** Returns a localized dynamic label (`zh`: bilingual `mf 中强`, `en`: `mf mezzo-forte`). */
+export function dynamicToLabel(marking: DynamicMarking, lang: 'zh' | 'en' = 'zh'): string {
+  return lang === 'en' ? DYNAMIC_LABELS_EN[marking] : DYNAMIC_LABELS_ZH[marking];
+}
+
 const TEMPO_MARKING_ZH: Readonly<Record<string, string>> = {
   adagio: '柔板',
   'adagio / allegro': '柔板 / 快板',
@@ -530,6 +544,25 @@ export function formatKeySignatureBilingual(ks: KeySignature): string {
   if (!zh) return en;
   const zhBase = zh.replace(/\s*\([^)]*[♯♭][^)]*\)\s*$/, '').trim();
   return `${zhBase} · ${en}`;
+}
+
+/** Formats a tempo marking according to active UI language (`zh`: bilingual, `en`: original). */
+export function formatTempoMarking(marking: string, lang: 'zh' | 'en' = 'zh'): string {
+  return lang === 'en' ? marking.trim() : formatTempoMarkingBilingual(marking);
+}
+
+/** Formats a key signature according to active UI language (`zh`: bilingual, `en`: English). */
+export function formatKeySignature(ks: KeySignature, lang: 'zh' | 'en' = 'zh'): string {
+  return lang === 'en' ? (ks.labelEn.trim() || ks.labelZh.trim()) : formatKeySignatureBilingual(ks);
+}
+
+/** Returns a compact localized pedal label. */
+export function getPedalLabel(type: PedalType, lang: 'zh' | 'en' = 'zh', full = false): string {
+  const entry = PEDAL_LABELS[type];
+  if (lang === 'en') {
+    return full ? `${entry.en} Pedal` : entry.en;
+  }
+  return full ? entry.bilingual : entry.shortBilingual;
 }
 
 function getKeySignatureAlterations(sharps: number): number[] {

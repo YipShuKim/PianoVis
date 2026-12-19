@@ -8,13 +8,14 @@ import {
   SongDefinition,
   VisualizerSettings,
 } from '../types/piano';
+import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
 import {
-  PEDAL_LABELS,
-  dynamicToLabelZh,
-  formatKeySignatureBilingual,
+  dynamicToLabel,
+  formatKeySignature,
   formatNoteBadgeText,
-  formatTempoMarkingBilingual,
+  formatTempoMarking,
   getBeatsPerMeasure,
+  getPedalLabel,
   midiToStaffPosition,
 } from '../utils/musicTheory';
 
@@ -253,6 +254,7 @@ interface SheetSvgContentProps {
   showDynamics: boolean;
   currentBeatRounded: number;
   activeNoteIdsKey: string;
+  lang: AppLanguage;
 }
 
 const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
@@ -268,7 +270,9 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
     showDynamics,
     currentBeatRounded,
     activeNoteIdsKey,
+    lang,
   }) => {
+    const crossoverTag = getUiText(lang).sheet.crossoverTag;
     const activeNoteIds = useMemo(
       () => new Set(activeNoteIdsKey ? activeNoteIdsKey.split(',') : []),
       [activeNoteIdsKey],
@@ -490,7 +494,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
             const stroke = isActive ? '#b48216' : '#70695c';
             return (
               <g key={`ped-${p.startBeat}-${idx}`} opacity={isActive ? 1 : 0.72}>
-                <title>{PEDAL_LABELS.sustain.bilingual}</title>
+                <title>{getPedalLabel('sustain', lang, true)}</title>
                 <text
                   x={x1}
                   y={engraved.pedalY + 4}
@@ -537,7 +541,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
                 fill={isCurrent ? '#b45309' : '#2f2d28'}
                 textAnchor="middle"
               >
-                <title>{dynamicToLabelZh(d.marking)}</title>
+                <title>{dynamicToLabel(d.marking, lang)}</title>
                 {d.marking}
               </text>
             );
@@ -772,7 +776,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
                       fill="#8c5f08"
                       textAnchor="middle"
                     >
-                      换手
+                      {crossoverTag}
                     </text>
                   </g>
                 )}
@@ -824,6 +828,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   settings,
   onSeekBeat,
 }) => {
+  const { lang } = useAppPreferences();
+  const sheetText = getUiText(lang).sheet;
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const playheadRef = useRef<HTMLDivElement | null>(null);
   const lastManualScrollRef = useRef<number>(0);
@@ -1363,24 +1369,25 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       <div className="sheet-toolbar">
         <div className="sheet-toolbar-left">
           <span className="sheet-key-tag">
-            {song.titleZh} · {formatKeySignatureBilingual(song.keySignature)} ·{' '}
+            {lang === 'en' ? song.titleEn || song.titleZh : song.titleZh} ·{' '}
+            {formatKeySignature(song.keySignature, lang)} ·{' '}
             {song.timeSignature.numerator}/{song.timeSignature.denominator} ·{' '}
-            {song.bpm} BPM · {formatTempoMarkingBilingual(song.tempoMarking)}
+            {song.bpm} BPM · {formatTempoMarking(song.tempoMarking, lang)}
           </span>
-          <span>点击五线谱任意位置即可跳转播放</span>
+          <span>{sheetText.seekHint}</span>
         </div>
         <div className="sheet-toolbar-right">
           <span>
             <span className="sheet-legend-dot" style={{ background: '#d97706' }} />
-            右手
+            {sheetText.rh}
           </span>
           <span>
             <span className="sheet-legend-dot" style={{ background: '#0284c7' }} />
-            左手
+            {sheetText.lh}
           </span>
           <span>
             <span className="sheet-legend-dot" style={{ background: '#b48216' }} />
-            换手
+            {sheetText.crossover}
           </span>
         </div>
       </div>
@@ -1511,7 +1518,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           onClick={handleSvgClick}
           role="button"
           tabIndex={0}
-          aria-label="五线谱乐谱视图，点击可跳转至对应小节与拍子"
+          aria-label={sheetText.ariaLabel}
           onKeyDown={(e) => {
             if (e.key === 'ArrowRight') {
               e.preventDefault();
@@ -1542,6 +1549,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             showDynamics={settings.showDynamics}
             currentBeatRounded={currentBeatRounded}
             activeNoteIdsKey={activeNoteIdsKey}
+            lang={lang}
           />
         </div>
       </div>

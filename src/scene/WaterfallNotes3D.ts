@@ -350,6 +350,19 @@ export class WaterfallNotes3D {
   // Shared spark texture (reused between strike halo and hit sparks)
   private readonly sparkTex: THREE.CanvasTexture;
 
+  // Theme-reactive runway materials (in-place update, zero extra draw calls)
+  private currentTheme: 'dark' | 'light' = 'dark';
+  private backdropCanvas!: HTMLCanvasElement;
+  private backdropCtx: CanvasRenderingContext2D | null = null;
+  private backdropTex!: THREE.CanvasTexture;
+  private backdropMat!: THREE.MeshBasicMaterial;
+  private laneMat: THREE.MeshBasicMaterial | null = null;
+  private octaveMat: THREE.MeshBasicMaterial | null = null;
+  private measureMat!: THREE.MeshBasicMaterial;
+  private beatMat!: THREE.MeshBasicMaterial;
+  private strikeRailMat!: THREE.MeshBasicMaterial;
+  private strikeHaloMat!: THREE.MeshBasicMaterial;
+
   // Instanced grid lines
   private measureInstanced!: THREE.InstancedMesh;
   private beatInstanced!: THREE.InstancedMesh;
@@ -443,24 +456,63 @@ export class WaterfallNotes3D {
     return this.keySpecs[idx];
   }
 
-  private createRunwayBackdropTexture(): THREE.CanvasTexture {
-    const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+  private paintRunwayBackdrop(theme: 'dark' | 'light'): void {
+    const ctx = this.backdropCtx;
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 64, 512);
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    if (theme === 'light') {
+      grad.addColorStop(0.0, 'rgba(230, 234, 242, 0.0)');
+      grad.addColorStop(0.22, 'rgba(230, 234, 242, 0.62)');
+      grad.addColorStop(0.85, 'rgba(221, 227, 238, 0.90)');
+      grad.addColorStop(1.0, 'rgba(216, 223, 235, 0.96)');
+    } else {
       grad.addColorStop(0.0, 'rgba(8, 10, 16, 0.0)');
       grad.addColorStop(0.22, 'rgba(10, 13, 22, 0.55)');
       grad.addColorStop(0.85, 'rgba(9, 11, 18, 0.88)');
       grad.addColorStop(1.0, 'rgba(6, 8, 14, 0.94)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 64, 512);
     }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    return tex;
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 512);
+    this.backdropTex.needsUpdate = true;
+  }
+
+  public setTheme(theme: 'dark' | 'light'): void {
+    if (theme === this.currentTheme) return;
+    this.currentTheme = theme;
+    const isLight = theme === 'light';
+
+    this.paintRunwayBackdrop(theme);
+    this.backdropMat.opacity = isLight ? 0.95 : 0.92;
+
+    if (this.laneMat) {
+      this.laneMat.color.setHex(isLight ? 0xc5cedd : 0x03050a);
+      this.laneMat.opacity = isLight ? 0.62 : 0.38;
+    }
+    if (this.octaveMat) {
+      this.octaveMat.color.setHex(0x94a3b8);
+      this.octaveMat.opacity = isLight ? 0.42 : 0.16;
+    }
+
+    this.measureMat.color.setHex(isLight ? 0x94a3b8 : 0xfef3c7);
+    this.measureMat.opacity = isLight ? 0.58 : 0.28;
+    this.beatMat.color.setHex(isLight ? 0xcbd5e1 : 0x94a3b8);
+    this.beatMat.opacity = isLight ? 0.65 : 0.12;
+
+    const targetBlending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+    this.strikeRailMat.color.setHex(isLight ? 0xd97706 : 0xfde68a);
+    this.strikeRailMat.opacity = isLight ? 0.82 : 0.72;
+    if (this.strikeRailMat.blending !== targetBlending) {
+      this.strikeRailMat.blending = targetBlending;
+      this.strikeRailMat.needsUpdate = true;
+    }
+
+    this.strikeHaloMat.color.setHex(0xf59e0b);
+    this.strikeHaloMat.opacity = isLight ? 0.22 : 0.24;
+    if (this.strikeHaloMat.blending !== targetBlending) {
+      this.strikeHaloMat.blending = targetBlending;
+      this.strikeHaloMat.needsUpdate = true;
+    }
   }
 
   private createSparkTexture(): THREE.CanvasTexture {
@@ -517,21 +569,28 @@ export class WaterfallNotes3D {
   }
 
   private buildRunwayBackdrop(): void {
-    const tex = this.createRunwayBackdropTexture();
-    const bgMat = new THREE.MeshBasicMaterial({
-      map: tex,
+    this.backdropCanvas = document.createElement('canvas');
+    this.backdropCanvas.width = 64;
+    this.backdropCanvas.height = 512;
+    this.backdropCtx = this.backdropCanvas.getContext('2d');
+    this.backdropTex = new THREE.CanvasTexture(this.backdropCanvas);
+    this.backdropTex.colorSpace = THREE.SRGBColorSpace;
+    this.paintRunwayBackdrop(this.currentTheme);
+
+    this.backdropMat = new THREE.MeshBasicMaterial({
+      map: this.backdropTex,
       transparent: true,
       opacity: 0.92,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     const bgGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.3, RUNWAY_LENGTH);
-    const bgMesh = new THREE.Mesh(bgGeo, bgMat);
+    const bgMesh = new THREE.Mesh(bgGeo, this.backdropMat);
     bgMesh.rotation.x = -Math.PI / 2;
     bgMesh.position.set(0, -0.02, -RUNWAY_LENGTH / 2);
     bgMesh.renderOrder = 0;
     this.runwayGroup.add(bgMesh);
-    this.disposables.push(tex, bgMat, bgGeo);
+    this.disposables.push(this.backdropTex, this.backdropMat, bgGeo);
 
     // Merge all black-key lane tints (36) into 1 draw call and all C-octave dividers into 1 draw call
     const laneRects: FlatPlaneRect[] = [];
@@ -559,49 +618,49 @@ export class WaterfallNotes3D {
 
     if (laneRects.length > 0) {
       const laneGeo = createMergedHorizontalPlanes(laneRects);
-      const laneMat = new THREE.MeshBasicMaterial({
+      this.laneMat = new THREE.MeshBasicMaterial({
         color: 0x03050a,
         transparent: true,
         opacity: 0.38,
         depthWrite: false,
       });
-      const lanesMesh = new THREE.Mesh(laneGeo, laneMat);
+      const lanesMesh = new THREE.Mesh(laneGeo, this.laneMat);
       lanesMesh.renderOrder = 0;
       this.runwayGroup.add(lanesMesh);
-      this.disposables.push(laneGeo, laneMat);
+      this.disposables.push(laneGeo, this.laneMat);
     }
 
     if (octaveRects.length > 0) {
       const octaveGeo = createMergedHorizontalPlanes(octaveRects);
-      const octaveMat = new THREE.MeshBasicMaterial({
+      this.octaveMat = new THREE.MeshBasicMaterial({
         color: 0x94a3b8,
         transparent: true,
         opacity: 0.16,
         depthWrite: false,
       });
-      const octaveMesh = new THREE.Mesh(octaveGeo, octaveMat);
+      const octaveMesh = new THREE.Mesh(octaveGeo, this.octaveMat);
       octaveMesh.renderOrder = 0;
       this.runwayGroup.add(octaveMesh);
-      this.disposables.push(octaveGeo, octaveMat);
+      this.disposables.push(octaveGeo, this.octaveMat);
     }
   }
 
   private buildStrikeLine(): void {
     const railGeo = new THREE.BoxGeometry(KEYBOARD_TOTAL_WIDTH + 0.12, 0.022, 0.036);
-    const railMat = new THREE.MeshBasicMaterial({
+    this.strikeRailMat = new THREE.MeshBasicMaterial({
       color: 0xfde68a,
       transparent: true,
       opacity: 0.72,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const rail = new THREE.Mesh(railGeo, railMat);
+    const rail = new THREE.Mesh(railGeo, this.strikeRailMat);
     rail.position.set(0, 0.02, 0.0);
     rail.renderOrder = 2;
     this.runwayGroup.add(rail);
 
     const haloGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.25, 0.34);
-    const haloMat = new THREE.MeshBasicMaterial({
+    this.strikeHaloMat = new THREE.MeshBasicMaterial({
       map: this.sparkTex,
       color: 0xf59e0b,
       transparent: true,
@@ -609,13 +668,13 @@ export class WaterfallNotes3D {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const halo = new THREE.Mesh(haloGeo, haloMat);
+    const halo = new THREE.Mesh(haloGeo, this.strikeHaloMat);
     halo.rotation.x = -Math.PI / 2;
     halo.position.set(0, 0.008, -0.02);
     halo.renderOrder = 1;
     this.runwayGroup.add(halo);
 
-    this.disposables.push(railGeo, railMat, haloGeo, haloMat);
+    this.disposables.push(railGeo, this.strikeRailMat, haloGeo, this.strikeHaloMat);
   }
 
   private buildNotePool(): void {
@@ -831,13 +890,13 @@ export class WaterfallNotes3D {
     const mGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.1, 0.032);
     mGeo.rotateX(-Math.PI / 2);
     mGeo.translate(0, 0.004, 0);
-    const mMat = new THREE.MeshBasicMaterial({
+    this.measureMat = new THREE.MeshBasicMaterial({
       color: 0xfef3c7,
       transparent: true,
       opacity: 0.28,
       depthWrite: false,
     });
-    this.measureInstanced = new THREE.InstancedMesh(mGeo, mMat, MEASURE_LINE_POOL);
+    this.measureInstanced = new THREE.InstancedMesh(mGeo, this.measureMat, MEASURE_LINE_POOL);
     this.measureInstanced.count = 0;
     this.measureInstanced.frustumCulled = false;
     this.measureInstanced.renderOrder = 1;
@@ -855,13 +914,13 @@ export class WaterfallNotes3D {
     const bGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.1, 0.014);
     bGeo.rotateX(-Math.PI / 2);
     bGeo.translate(0, 0.002, 0);
-    const bMat = new THREE.MeshBasicMaterial({
+    this.beatMat = new THREE.MeshBasicMaterial({
       color: 0x94a3b8,
       transparent: true,
       opacity: 0.12,
       depthWrite: false,
     });
-    this.beatInstanced = new THREE.InstancedMesh(bGeo, bMat, BEAT_LINE_POOL);
+    this.beatInstanced = new THREE.InstancedMesh(bGeo, this.beatMat, BEAT_LINE_POOL);
     this.beatInstanced.count = 0;
     this.beatInstanced.frustumCulled = false;
     this.beatInstanced.renderOrder = 1;
@@ -876,7 +935,7 @@ export class WaterfallNotes3D {
     }
     this.runwayGroup.add(this.beatInstanced);
 
-    this.disposables.push(mGeo, mMat, this.measureInstanced, bGeo, bMat, this.beatInstanced);
+    this.disposables.push(mGeo, this.measureMat, this.measureInstanced, bGeo, this.beatMat, this.beatInstanced);
   }
 
   private buildSparkPool(): void {

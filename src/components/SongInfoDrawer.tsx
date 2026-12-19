@@ -2,10 +2,10 @@ import React, { useMemo } from 'react';
 import { BookOpen, Sparkles, X } from 'lucide-react';
 import { SongCategory, SongDefinition } from '../types/piano';
 import { resolveSongDetails } from '../data/songCatalog';
+import { CATEGORY_LABELS_BY_LANG, getUiText, useAppPreferences } from '../i18n';
 import {
-  MUSIC_TERM_LABELS,
-  formatKeySignatureBilingual,
-  formatTempoMarkingBilingual,
+  formatKeySignature,
+  formatTempoMarking,
   formatTime,
 } from '../utils/musicTheory';
 
@@ -15,18 +15,15 @@ export interface SongInfoDrawerProps {
   onClose: () => void;
 }
 
-const CATEGORY_LABEL: Record<SongCategory, string> = {
-  beginner: '启蒙音乐',
-  etude: '练习曲',
-  classical: '古典音乐',
-  pop: '流行音乐',
-};
-
 export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   open,
   song,
   onClose,
 }) => {
+  const { lang } = useAppPreferences();
+  const text = getUiText(lang).songInfoDrawer;
+  const catLabels = CATEGORY_LABELS_BY_LANG[lang];
+
   const details = useMemo(() => resolveSongDetails({
     id: song.id,
     titleZh: song.titleZh,
@@ -62,18 +59,18 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
         className={`settings-drawer song-info-drawer ${open ? 'open' : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label="曲目介绍"
+        aria-label={text.title}
       >
         <div className="drawer-header">
           <div className="info-drawer-title-wrap">
             <BookOpen size={17} className="info-drawer-icon" aria-hidden="true" />
-            <h2 className="drawer-title">曲目介绍</h2>
+            <h2 className="drawer-title">{text.title}</h2>
           </div>
           <button
             type="button"
             className="btn-icon"
             onClick={onClose}
-            aria-label="关闭曲目介绍"
+            aria-label={text.closeAria}
           >
             <X size={18} />
           </button>
@@ -84,7 +81,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
           <div className="info-hero">
             <div className="info-hero-badges">
               <span className={`cat-pill cat-${category}`}>
-                {CATEGORY_LABEL[category]}
+                {catLabels[category]}
               </span>
               {details.eraOrStyle && (
                 <span className="info-era-tag">{details.eraOrStyle}</span>
@@ -93,17 +90,19 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
                 <span className="info-year-tag">{details.year}</span>
               )}
             </div>
-            <h3 className="info-song-title">{song.titleZh}</h3>
+            <h3 className="info-song-title">
+              {lang === 'en' ? song.titleEn || song.titleZh : song.titleZh}
+            </h3>
             <p className="info-song-composer">{song.composer}</p>
           </div>
 
           {/* Multilingual Name Archive */}
           <section className="drawer-section">
-            <h3 className="drawer-section-title">名称档案</h3>
+            <h3 className="drawer-section-title">{text.sectionNames}</h3>
             <div className="info-card info-names-grid">
               {names.popular && names.popular.length > 0 && (
                 <div className="info-name-row">
-                  <span className="info-name-label">大众俗称 / 别名</span>
+                  <span className="info-name-label">{text.popularLabel}</span>
                   <div className="info-alias-chips">
                     {names.popular.map((alias) => (
                       <span key={alias} className="info-alias-chip">
@@ -116,21 +115,21 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
 
               {names.officialZh && (
                 <div className="info-name-row">
-                  <span className="info-name-label">官方中文名</span>
+                  <span className="info-name-label">{text.officialZhLabel}</span>
                   <span className="info-name-val">{names.officialZh}</span>
                 </div>
               )}
 
               {names.officialEn && (
                 <div className="info-name-row">
-                  <span className="info-name-label">官方英文名</span>
+                  <span className="info-name-label">{text.officialEnLabel}</span>
                   <span className="info-name-val">{names.officialEn}</span>
                 </div>
               )}
 
               {names.original && (
                 <div className="info-name-row">
-                  <span className="info-name-label">原始语言原名</span>
+                  <span className="info-name-label">{text.originalLabel}</span>
                   <span className="info-name-val info-original-val">
                     <span>{names.original}</span>
                     {names.originalLang && (
@@ -142,7 +141,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
 
               {names.catalogOpus && (
                 <div className="info-name-row">
-                  <span className="info-name-label">作品编号 / 专辑出处</span>
+                  <span className="info-name-label">{text.opusLabel}</span>
                   <span className="info-name-val info-opus-val">{names.catalogOpus}</span>
                 </div>
               )}
@@ -151,51 +150,51 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
 
           {/* Theory Parameters Overview */}
           <section className="drawer-section">
-            <h3 className="drawer-section-title">乐理参数概览</h3>
+            <h3 className="drawer-section-title">{text.sectionTheory}</h3>
             <div className="info-stats-grid">
               <div className="info-stat-box">
-                <span className="info-stat-label">{MUSIC_TERM_LABELS.keySignature}</span>
+                <span className="info-stat-label">{text.keyLabel}</span>
                 <span
                   className="info-stat-value"
-                  title={formatKeySignatureBilingual(song.keySignature)}
+                  title={formatKeySignature(song.keySignature, lang)}
                 >
-                  {song.keySignature.labelZh}
+                  {lang === 'en' ? song.keySignature.labelEn : song.keySignature.labelZh}
                 </span>
-                {song.keySignature.labelEn && (
+                {lang === 'zh' && song.keySignature.labelEn && (
                   <span className="info-stat-label" style={{ opacity: 0.85 }}>
                     {song.keySignature.labelEn}
                   </span>
                 )}
               </div>
               <div className="info-stat-box">
-                <span className="info-stat-label">{MUSIC_TERM_LABELS.timeSignature}</span>
+                <span className="info-stat-label">{text.timeLabel}</span>
                 <span className="info-stat-value">
                   {song.timeSignature.numerator}/{song.timeSignature.denominator}
                 </span>
               </div>
               <div className="info-stat-box">
-                <span className="info-stat-label">{MUSIC_TERM_LABELS.tempo}</span>
+                <span className="info-stat-label">{text.tempoLabel}</span>
                 <span className="info-stat-value">
                   {song.bpm} BPM
                 </span>
               </div>
               <div className="info-stat-box">
-                <span className="info-stat-label">{MUSIC_TERM_LABELS.difficulty}</span>
+                <span className="info-stat-label">{text.difficultyLabel}</span>
                 <span className="info-stat-value">{song.difficultyLabel}</span>
               </div>
               <div className="info-stat-box">
-                <span className="info-stat-label">{MUSIC_TERM_LABELS.notes}</span>
+                <span className="info-stat-label">{text.notesLabel}</span>
                 <span className="info-stat-value">{song.notes.length}</span>
               </div>
               <div className="info-stat-box">
-                <span className="info-stat-label">{MUSIC_TERM_LABELS.duration}</span>
+                <span className="info-stat-label">{text.durationLabel}</span>
                 <span className="info-stat-value">{formatTime(estSeconds)}</span>
               </div>
               {song.tempoMarking && (
                 <div className="info-stat-box" style={{ gridColumn: '1 / -1' }}>
-                  <span className="info-stat-label">速度术语 Tempo Marking</span>
+                  <span className="info-stat-label">{text.tempoMarkingLabel}</span>
                   <span className="info-stat-value">
-                    {formatTempoMarkingBilingual(song.tempoMarking)}
+                    {formatTempoMarking(song.tempoMarking, lang)}
                   </span>
                 </div>
               )}
@@ -204,10 +203,10 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
 
           {/* Detailed Introduction */}
           <section className="drawer-section">
-            <h3 className="drawer-section-title">作品详细介绍</h3>
+            <h3 className="drawer-section-title">{text.sectionIntro}</h3>
             <div className="info-card info-prose">
-              {paragraphs.map((text, idx) => (
-                <p key={idx}>{text}</p>
+              {paragraphs.map((textLine, idx) => (
+                <p key={idx}>{textLine}</p>
               ))}
             </div>
           </section>
@@ -217,7 +216,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
             <section className="drawer-section">
               <h3 className="drawer-section-title info-tips-heading">
                 <Sparkles size={13} aria-hidden="true" />
-                弹奏与练琴要点
+                {text.sectionTips}
               </h3>
               <ul className="info-tips-list">
                 {details.practiceTips.map((tip, idx) => (

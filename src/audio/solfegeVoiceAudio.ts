@@ -1,14 +1,62 @@
 import type { SolfegeSyllable } from '../utils/leadMelody';
 import { midiToFreq } from '../utils/musicTheory';
 
+const SOLFEGE_BASE_URL = `${import.meta.env.BASE_URL}audio/solfege/`;
+const FETCH_CONCURRENCY = 3;
+const FETCH_TIMEOUT_MS = 12_000;
+
 const MIN_VOCAL_MIDI = 48; // C3
 const MAX_VOCAL_MIDI = 84; // C6
+const DRY_MIX = 0.82;
+const WET_MIX = 0.18;
 const LEGATO_FADE_SEC = 0.018;
-const NOTE_RELEASE_SEC = 0.048;
-const STOP_ALL_RELEASE_SEC = 0.025;
+const NOTE_RELEASE_SEC = 0.055;
+const STOP_ALL_RELEASE_SEC = 0.028;
 const VIBRATO_RATE_HZ = 5.2;
 const VIBRATO_DELAY_SEC = 0.22;
-const VIBRATO_DEPTH_RATIO = 0.0046; // ~8 cents natural vocal shimmer
+const VIBRATO_DEPTH_RATIO = 0.0042;
+
+const SYLLABLES: readonly SolfegeSyllable[] = [
+  'do',
+  're',
+  'mi',
+  'fa',
+  'sol',
+  'la',
+  'si',
+];
+
+const SYLLABLE_SEMITONE_OFFSET: Readonly<Record<SolfegeSyllable, number>> = {
+  do: 0,
+  re: 2,
+  mi: 4,
+  fa: 5,
+  sol: 7,
+  la: 9,
+  si: 11,
+};
+
+interface SampleJob {
+  syllable: SolfegeSyllable;
+  octave: 3 | 4 | 5;
+  midi: number;
+  url: string;
+}
+
+/** Priority order: octave 4 (core singing range) -> octave 5 -> octave 3. */
+const LOAD_JOBS: readonly SampleJob[] = ([4, 5, 3] as const).flatMap((octave) =>
+  SYLLABLES.map((syllable) => ({
+    syllable,
+    octave,
+    midi: (octave + 1) * 12 + SYLLABLE_SEMITONE_OFFSET[syllable],
+    url: `${SOLFEGE_BASE_URL}${syllable}_${octave}.mp3`,
+  })),
+);
+
+interface LoadedAnchor {
+  midi: number;
+  buffer: AudioBuffer;
+}
 
 interface FormantSpec {
   f: number;
@@ -17,33 +65,29 @@ interface FormantSpec {
 }
 
 const VOWEL_FORMANTS: Record<'o' | 'e' | 'i' | 'a', readonly FormantSpec[]> = {
-  // Warm rounded /o/ for "do", "sol"
   o: [
     { f: 460, q: 5.2, gain: 1.0 },
-    { f: 880, q: 6.0, gain: 0.52 },
-    { f: 2450, q: 8.0, gain: 0.12 },
-    { f: 3250, q: 9.0, gain: 0.06 },
+    { f: 880, q: 6.0, gain: 0.5 },
+    { f: 2450, q: 8.0, gain: 0.1 },
+    { f: 3250, q: 9.0, gain: 0.05 },
   ],
-  // Open bright /e/ for "re"
   e: [
     { f: 530, q: 5.0, gain: 0.92 },
-    { f: 1850, q: 6.2, gain: 0.44 },
-    { f: 2550, q: 8.0, gain: 0.16 },
-    { f: 3450, q: 9.0, gain: 0.07 },
+    { f: 1850, q: 6.2, gain: 0.42 },
+    { f: 2550, q: 8.0, gain: 0.14 },
+    { f: 3450, q: 9.0, gain: 0.06 },
   ],
-  // Clear forward /i/ for "mi", "si"
   i: [
-    { f: 320, q: 5.0, gain: 0.96 },
-    { f: 2280, q: 6.4, gain: 0.36 },
-    { f: 3050, q: 8.2, gain: 0.15 },
-    { f: 3650, q: 9.0, gain: 0.06 },
+    { f: 320, q: 5.0, gain: 0.94 },
+    { f: 2280, q: 6.4, gain: 0.34 },
+    { f: 3050, q: 8.2, gain: 0.13 },
+    { f: 3650, q: 9.0, gain: 0.05 },
   ],
-  // Full resonant /a/ for "fa", "la"
   a: [
     { f: 740, q: 4.8, gain: 0.95 },
-    { f: 1180, q: 5.8, gain: 0.58 },
-    { f: 2600, q: 8.0, gain: 0.14 },
-    { f: 3400, q: 9.0, gain: 0.06 },
+    { f: 1180, q: 5.8, gain: 0.56 },
+    { f: 2600, q: 8.0, gain: 0.12 },
+    { f: 3400, q: 9.0, gain: 0.05 },
   ],
 };
 
@@ -84,20 +128,39 @@ function foldMidiToVocalRange(midi: number): number {
   return m;
 }
 
-/**
- * Generates a warm Rosenberg-inspired glottal periodic waveform (rich yet smooth
- * upper harmonics, avoiding harsh sawtooth buzz).
- */
+/** Smooth stereo hall impulse response tailored for natural singing voice warmth. */
+function createVocalHallImpulse(ctx: AudioContext): AudioBuffer {
+  const durationSec = 1.35;
+  const sampleRate = ctx.sampleRate;
+  const length = Math.max(1, Math.floor(sampleRate * durationSec));
+  const buffer = ctx.createBuffer(2, length, sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const out = buffer.getChannelData(ch);
+    let seed = ch === 0 ? 0x2f6e2b1 : 0x7c15a3d;
+    let lp = 0;
+    for (let i = 0; i < length; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const white = (seed / 0xffffffff) * 2 - 1;
+      const t = i / length;
+      // Soft pre-delay rise + smooth exponential decay with progressive HF damping
+      const attack = i < sampleRate * 0.015 ? i / (sampleRate * 0.015) : 1;
+      const env = attack * Math.pow(1 - t, 3.1);
+      lp = lp * 0.62 + white * 0.38;
+      out[i] = lp * env * 0.42;
+    }
+  }
+  return buffer;
+}
+
 function createGlottalWave(ctx: AudioContext): PeriodicWave {
   const harmonics = 28;
   const real = new Float32Array(harmonics + 1);
   const imag = new Float32Array(harmonics + 1);
   for (let n = 1; n <= harmonics; n++) {
-    // Rosenberg glottal slope roll-off with soft low-mid body
-    const rolloff = 1 / Math.pow(n, 1.32);
-    const tilt = Math.exp(-n * 0.045);
+    const rolloff = 1 / Math.pow(n, 1.36);
+    const tilt = Math.exp(-n * 0.05);
     imag[n] = rolloff * tilt;
-    real[n] = (n % 2 === 0 ? -0.18 : 0.12) * rolloff * tilt;
+    real[n] = (n % 2 === 0 ? -0.16 : 0.1) * rolloff * tilt;
   }
   return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
 }
@@ -111,7 +174,6 @@ function createNoiseBuffer(ctx: AudioContext, durationSec = 0.25): AudioBuffer {
   for (let i = 0; i < length; i++) {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     const white = (seed / 0xffffffff) * 2 - 1;
-    // Slight pinkish warmth
     last = (last + 0.35 * white) * 0.74;
     data[i] = last * 1.4;
   }
@@ -130,34 +192,58 @@ interface ActiveVocalVoice {
 }
 
 /**
- * Hardware-clock-synchronized monophonic vocal solfege synthesizer.
- * Shares `pianoAudio.getAudioContext()` so every sung syllable (`do/re/mi/fa/sol/la/si`)
- * locks sample-accurately to the lead piano melody with zero drift or chord stacking.
+ * Hardware-clock-synchronized monophonic vocal solfege engine.
+ * - Tier 1: Self-hosted real human solfege multi-samples (SolfeSinger, MIT License)
+ *   across 3 octaves (`C3..B5`, 21 MP3s) with stereo hall reverb (`82%` dry / `18%` wet),
+ *   warm low-pass smoothing, 18ms legato crossfade, and 55ms smooth release.
+ * - Tier 2: Cleaned formant fallback synth used ONLY before MP3s finish decoding.
  */
 class SolfegeVoiceAudioEngine {
   private ctx: AudioContext | null = null;
   private ownsContext = false;
+  private warmthFilter: BiquadFilterNode | null = null;
   private masterGain: GainNode | null = null;
+  private busNodes: AudioNode[] = [];
   private glottalWave: PeriodicWave | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private volume = 0.72;
 
+  private readonly sampleAnchors = new Map<SolfegeSyllable, LoadedAnchor[]>();
+  private readonly loadedJobUrls = new Set<string>();
+  private loadStarted = false;
+  private loadAborted = false;
+  private abortControllers = new Set<AbortController>();
+  private loadedCount = 0;
+
   private currentVoice: ActiveVocalVoice | null = null;
   private readonly allVoices = new Set<ActiveVocalVoice>();
 
+  /** Returns number of real vocal MP3 samples currently decoded and ready. */
+  getLoadedSampleCount(): number {
+    return this.loadedCount;
+  }
+
   /**
-   * Initializes or attaches to the shared piano AudioContext. Safe to call on
-   * iPadOS Safari where contexts may transition into `'interrupted'`.
+   * Attaches to the shared piano AudioContext and kicks off progressive loading
+   * of all 21 real vocal solfege MP3s immediately (even while `suspended`).
    */
   ensureStarted(sharedContext?: AudioContext | null): void {
     if (sharedContext && sharedContext.state !== 'closed') {
       if (this.ctx !== sharedContext) {
         this.stopAll();
+        this.abortSampleLoads();
         this.teardownMasterBus();
         this.releaseOwnedContext();
+        this.sampleAnchors.clear();
+        this.loadedJobUrls.clear();
+        this.loadedCount = 0;
+        this.loadStarted = false;
         this.ctx = sharedContext;
         this.ownsContext = false;
         this.buildAssets(sharedContext);
+      }
+      if (!this.loadStarted) {
+        this.startProgressiveSampleLoad();
       }
       if (
         sharedContext.state === 'suspended' ||
@@ -177,7 +263,15 @@ class SolfegeVoiceAudioEngine {
         this.ctx = new AudioCtx();
       }
       this.ownsContext = true;
+      this.sampleAnchors.clear();
+      this.loadedJobUrls.clear();
+      this.loadedCount = 0;
+      this.loadStarted = false;
       this.buildAssets(this.ctx);
+    }
+
+    if (!this.loadStarted) {
+      this.startProgressiveSampleLoad();
     }
 
     if (
@@ -192,15 +286,121 @@ class SolfegeVoiceAudioEngine {
     try {
       this.glottalWave = createGlottalWave(ctx);
       this.noiseBuffer = createNoiseBuffer(ctx, 0.25);
+
+      const warmth = ctx.createBiquadFilter();
+      warmth.type = 'lowpass';
+      warmth.frequency.setValueAtTime(5800, ctx.currentTime);
+      warmth.Q.setValueAtTime(0.65, ctx.currentTime);
+
+      const dryGain = ctx.createGain();
+      dryGain.gain.setValueAtTime(DRY_MIX, ctx.currentTime);
+
+      const convolver = ctx.createConvolver();
+      convolver.normalize = false;
+      convolver.buffer = createVocalHallImpulse(ctx);
+
+      const wetGain = ctx.createGain();
+      wetGain.gain.setValueAtTime(WET_MIX, ctx.currentTime);
+
       const master = ctx.createGain();
-      master.gain.setValueAtTime(this.volume * 0.42, ctx.currentTime);
+      master.gain.setValueAtTime(this.volume * 0.9, ctx.currentTime);
+
+      warmth.connect(dryGain);
+      warmth.connect(convolver);
+      convolver.connect(wetGain);
+      dryGain.connect(master);
+      wetGain.connect(master);
       master.connect(ctx.destination);
+
+      this.warmthFilter = warmth;
       this.masterGain = master;
+      this.busNodes = [warmth, dryGain, convolver, wetGain, master];
     } catch {
       this.glottalWave = null;
       this.noiseBuffer = null;
+      this.warmthFilter = null;
       this.masterGain = null;
+      this.busNodes = [];
     }
+  }
+
+  private startProgressiveSampleLoad(): void {
+    if (this.loadStarted || !this.ctx || this.ctx.state === 'closed') return;
+    this.loadStarted = true;
+    this.loadAborted = false;
+
+    const targetCtx = this.ctx;
+    let nextIdx = 0;
+
+    const worker = async (): Promise<void> => {
+      while (!this.loadAborted && this.ctx === targetCtx && targetCtx.state !== 'closed') {
+        const idx = nextIdx++;
+        if (idx >= LOAD_JOBS.length) break;
+        const job = LOAD_JOBS[idx];
+        await this.fetchAndDecodeSample(targetCtx, job);
+      }
+    };
+
+    for (let i = 0; i < FETCH_CONCURRENCY; i++) {
+      void worker();
+    }
+  }
+
+  private async fetchAndDecodeSample(
+    ctx: AudioContext,
+    job: SampleJob,
+  ): Promise<void> {
+    if (this.loadedJobUrls.has(job.url)) return;
+    this.loadedJobUrls.add(job.url);
+
+    const controller = new AbortController();
+    this.abortControllers.add(controller);
+    const timeoutId = globalThis.setTimeout(() => {
+      controller.abort();
+    }, FETCH_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(job.url, { signal: controller.signal });
+      if (!response.ok) return;
+      const arrayBuffer = await response.arrayBuffer();
+      if (this.loadAborted || this.ctx !== ctx || ctx.state === 'closed') return;
+
+      const decoded = await ctx.decodeAudioData(arrayBuffer);
+      if (this.loadAborted || this.ctx !== ctx || (ctx.state as string) === 'closed') return;
+
+      let list = this.sampleAnchors.get(job.syllable);
+      if (!list) {
+        list = [];
+        this.sampleAnchors.set(job.syllable, list);
+      }
+      list.push({ midi: job.midi, buffer: decoded });
+      list.sort((a, b) => a.midi - b.midi);
+      this.loadedCount++;
+    } catch {
+      // Missing sample or aborted fetch gracefully falls back to another octave / synth.
+      this.loadedJobUrls.delete(job.url);
+    } finally {
+      globalThis.clearTimeout(timeoutId);
+      this.abortControllers.delete(controller);
+    }
+  }
+
+  private findNearestAnchor(
+    syllable: SolfegeSyllable,
+    foldedMidi: number,
+  ): LoadedAnchor | null {
+    const list = this.sampleAnchors.get(syllable);
+    if (!list || list.length === 0) return null;
+    let best = list[0];
+    let bestDist = Math.abs(best.midi - foldedMidi);
+    for (let i = 1; i < list.length; i++) {
+      const dist = Math.abs(list[i].midi - foldedMidi);
+      if (dist < bestDist) {
+        best = list[i];
+        bestDist = dist;
+      }
+    }
+    return best;
   }
 
   setVolume(volume: number): void {
@@ -211,7 +411,7 @@ class SolfegeVoiceAudioEngine {
     try {
       const now = ctx.currentTime;
       master.gain.cancelScheduledValues(now);
-      master.gain.setTargetAtTime(this.volume * 0.42, now, 0.02);
+      master.gain.setTargetAtTime(this.volume * 0.9, now, 0.02);
     } catch {
       // ignore
     }
@@ -219,7 +419,7 @@ class SolfegeVoiceAudioEngine {
 
   /**
    * Schedules a single sung solfege syllable strictly in monophonic legato mode.
-   * Any previous active voice smoothly fades out over 18ms at `when`.
+   * Never stacks dead voices on a suspended/interrupted AudioContext.
    */
   singNote(
     midi: number,
@@ -230,17 +430,19 @@ class SolfegeVoiceAudioEngine {
     noteId?: string,
   ): void {
     if (this.volume <= 0.005) return;
-    if (!this.ctx || this.ctx.state === 'closed') {
-      this.ensureStarted();
-    }
     const ctx = this.ctx;
-    const master = this.masterGain;
-    const wave = this.glottalWave;
-    if (!ctx || !master || !wave || ctx.state === 'closed') return;
+    const bus = this.warmthFilter;
+    if (!ctx || !bus || ctx.state === 'closed') return;
+
+    if (!this.loadStarted) {
+      this.startProgressiveSampleLoad();
+    }
 
     if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
       void ctx.resume().catch(() => {});
     }
+    // Strictly skip piling up dead voices on a suspended hardware clock.
+    if (ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
     const startAt =
@@ -248,7 +450,6 @@ class SolfegeVoiceAudioEngine {
     const durSec = clamp(durationSec, 0.08, 12);
     const velGain = clamp(velocity, 0.15, 1.0);
     const foldedMidi = foldMidiToVocalRange(midi);
-    const freq = midiToFreq(foldedMidi);
 
     // Strictly monophonic: crossfade out the previous syllable right at `startAt`.
     if (this.currentVoice && !this.currentVoice.cleaned) {
@@ -256,28 +457,131 @@ class SolfegeVoiceAudioEngine {
       this.currentVoice = null;
     }
 
+    const anchor = this.findNearestAnchor(syllable, foldedMidi);
+    if (anchor) {
+      this.spawnSampleVoice(
+        ctx,
+        bus,
+        anchor,
+        foldedMidi,
+        durSec,
+        velGain,
+        startAt,
+        noteId ?? null,
+      );
+      return;
+    }
+
+    // Tier 2 clean fallback synth only while real MP3s are still decoding.
+    if (this.glottalWave) {
+      this.spawnFallbackSynthVoice(
+        ctx,
+        bus,
+        foldedMidi,
+        syllable,
+        durSec,
+        velGain,
+        startAt,
+        noteId ?? null,
+      );
+    }
+  }
+
+  private spawnSampleVoice(
+    ctx: AudioContext,
+    bus: AudioNode,
+    anchor: LoadedAnchor,
+    foldedMidi: number,
+    durSec: number,
+    velGain: number,
+    startAt: number,
+    noteId: string | null,
+  ): void {
+    const src = ctx.createBufferSource();
+    src.buffer = anchor.buffer;
+    const semitoneDiff = foldedMidi - anchor.midi;
+    const rate = Math.pow(2, semitoneDiff / 12);
+    src.playbackRate.setValueAtTime(rate, startAt);
+
+    // Gentle high-shelf smoothing if pitched upward significantly
+    const outputGain = ctx.createGain();
+    const peakGain = (0.48 + 0.52 * velGain);
+    const samplePlayableSec = Math.max(0.08, anchor.buffer.duration / rate);
+    const effectiveDur = Math.min(durSec, Math.max(0.08, samplePlayableSec - NOTE_RELEASE_SEC));
+    const releaseStart = startAt + effectiveDur;
+    const stopAt = releaseStart + NOTE_RELEASE_SEC + 0.03;
+
+    // Soft 4ms anti-click onset preserving the real consonant articulation
+    outputGain.gain.setValueAtTime(0.0001, startAt);
+    outputGain.gain.linearRampToValueAtTime(peakGain, startAt + 0.004);
+    outputGain.gain.setTargetAtTime(0.0001, releaseStart, NOTE_RELEASE_SEC / 3.5);
+
+    src.connect(outputGain);
+    outputGain.connect(bus);
+
+    const voice: ActiveVocalVoice = {
+      noteId,
+      startedAt: startAt,
+      endAt: stopAt,
+      outputGain,
+      sources: [src],
+      nodes: [src, outputGain],
+      released: false,
+      cleaned: false,
+    };
+    this.currentVoice = voice;
+    this.allVoices.add(voice);
+
+    src.onended = () => {
+      this.cleanupVoice(voice);
+    };
+
+    try {
+      src.start(startAt);
+      src.stop(stopAt);
+    } catch {
+      this.cleanupVoice(voice);
+    }
+  }
+
+  private spawnFallbackSynthVoice(
+    ctx: AudioContext,
+    bus: AudioNode,
+    foldedMidi: number,
+    syllable: SolfegeSyllable,
+    durSec: number,
+    velGain: number,
+    startAt: number,
+    noteId: string | null,
+  ): void {
+    const wave = this.glottalWave;
+    if (!wave) return;
+
+    const freq = midiToFreq(foldedMidi);
     const sources: AudioScheduledSourceNode[] = [];
     const nodes: AudioNode[] = [];
 
     const outputGain = ctx.createGain();
     outputGain.gain.setValueAtTime(0.0001, startAt);
-    outputGain.connect(master);
+    outputGain.connect(bus);
     nodes.push(outputGain);
 
-    // Primary Rosenberg glottal source
+    // Pre-envelope consonant attack node so bursts ride cleanly inside outputGain
+    const consonantAttack = this.scheduleFallbackConsonant(
+      ctx,
+      syllable,
+      startAt,
+      velGain,
+      outputGain,
+      nodes,
+    );
+
     const osc = ctx.createOscillator();
     osc.setPeriodicWave(wave);
-    // Tiny consonant-to-vowel pitch scoop on dental/liquid onsets for naturalness
-    if (syllable === 'do' || syllable === 're' || syllable === 'la') {
-      osc.frequency.setValueAtTime(freq * 0.975, startAt);
-      osc.frequency.exponentialRampToValueAtTime(freq, startAt + 0.032);
-    } else {
-      osc.frequency.setValueAtTime(freq, startAt);
-    }
+    osc.frequency.setValueAtTime(freq, startAt);
     sources.push(osc);
     nodes.push(osc);
 
-    // Subtle delayed vibrato (5.2 Hz, 0.22s delay)
     const vibOsc = ctx.createOscillator();
     vibOsc.type = 'sine';
     vibOsc.frequency.setValueAtTime(VIBRATO_RATE_HZ, startAt);
@@ -296,14 +600,12 @@ class SolfegeVoiceAudioEngine {
     sources.push(vibOsc);
     nodes.push(vibOsc, vibGain);
 
-    // Formant filterbank bus
     const formantSum = ctx.createGain();
-    formantSum.gain.setValueAtTime(1.0, startAt);
+    formantSum.gain.setValueAtTime(0.46, startAt);
     formantSum.connect(outputGain);
     nodes.push(formantSum);
 
-    // Slight upper-register warmth scaling so C5–C6 never sounds shrill
-    const registerScale = foldedMidi > 72 ? 1 - (foldedMidi - 72) * 0.026 : 1;
+    const registerScale = foldedMidi > 72 ? 1 - (foldedMidi - 72) * 0.024 : 1;
     const vowel = syllableToVowel(syllable);
     const formants = VOWEL_FORMANTS[vowel];
     for (let i = 0; i < formants.length; i++) {
@@ -322,57 +624,26 @@ class SolfegeVoiceAudioEngine {
       nodes.push(filter, fg);
     }
 
-    // Gentle breathiness layer for airy realism
-    if (this.noiseBuffer) {
-      const breath = ctx.createBufferSource();
-      breath.buffer = this.noiseBuffer;
-      breath.loop = true;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(vowel === 'i' ? 2400 : 1400, startAt);
-      bp.Q.setValueAtTime(1.4, startAt);
-      const bg = ctx.createGain();
-      bg.gain.setValueAtTime(0.032, startAt);
-      breath.connect(bp);
-      bp.connect(bg);
-      bg.connect(outputGain);
-      sources.push(breath);
-      nodes.push(breath, bp, bg);
-    }
-
-    // Consonant attack cue tailored per syllable
-    const attackSec = this.scheduleConsonantOnset(
-      ctx,
-      syllable,
-      startAt,
-      velGain,
-      outputGain,
-      sources,
-      nodes,
-    );
-
-    // Smooth syllable vowel amplitude envelope
+    // Smooth continuous envelope (no hard setValueAtTime click before release)
     const peakGain = (0.34 + 0.66 * velGain) * (syllable === 'mi' || syllable === 'si' ? 0.92 : 1.0);
-    const vowelEnd = startAt + durSec;
-    const stopAt = vowelEnd + NOTE_RELEASE_SEC + 0.025;
-    const peakAt = startAt + attackSec;
+    const attackSec = consonantAttack.attackSec;
+    const peakAt = Math.min(startAt + durSec, startAt + attackSec);
+    const releaseStart = startAt + durSec;
+    const stopAt = releaseStart + NOTE_RELEASE_SEC + 0.03;
 
-    outputGain.gain.linearRampToValueAtTime(
-      peakGain,
-      Math.min(vowelEnd, peakAt),
-    );
-    if (durSec > attackSec + 0.06) {
-      outputGain.gain.setTargetAtTime(peakGain * 0.86, peakAt + 0.01, 0.14);
-    }
-    outputGain.gain.setValueAtTime(Math.max(0.0001, peakGain * 0.82), Math.max(peakAt, vowelEnd - 0.012));
-    outputGain.gain.exponentialRampToValueAtTime(0.0001, vowelEnd + NOTE_RELEASE_SEC);
+    outputGain.gain.linearRampToValueAtTime(peakGain, peakAt);
+    outputGain.gain.setTargetAtTime(0.0001, releaseStart, NOTE_RELEASE_SEC / 3.5);
+
+    const allSources = consonantAttack.source
+      ? [...sources, consonantAttack.source]
+      : sources;
 
     const voice: ActiveVocalVoice = {
-      noteId: noteId ?? null,
+      noteId,
       startedAt: startAt,
       endAt: stopAt,
       outputGain,
-      sources,
+      sources: allSources,
       nodes,
       released: false,
       cleaned: false,
@@ -380,9 +651,11 @@ class SolfegeVoiceAudioEngine {
     this.currentVoice = voice;
     this.allVoices.add(voice);
 
-    // Start and schedule stop ONLY for the continuous vocal sources not yet started.
-    const continuousCount = this.noiseBuffer ? 3 : 2;
-    for (let i = 0; i < continuousCount && i < sources.length; i++) {
+    osc.onended = () => {
+      this.cleanupVoice(voice);
+    };
+
+    for (let i = 0; i < sources.length; i++) {
       try {
         sources[i].start(startAt);
         sources[i].stop(stopAt);
@@ -390,136 +663,66 @@ class SolfegeVoiceAudioEngine {
         // ignore
       }
     }
-
-    osc.onended = () => {
-      this.cleanupVoice(voice);
-    };
   }
 
-  private scheduleConsonantOnset(
+  private scheduleFallbackConsonant(
     ctx: AudioContext,
     syllable: SolfegeSyllable,
     startAt: number,
     velGain: number,
     target: AudioNode,
-    sources: AudioScheduledSourceNode[],
     nodes: AudioNode[],
-  ): number {
+  ): { attackSec: number; source: AudioScheduledSourceNode | null } {
     const noise = this.noiseBuffer;
+    if (!noise || syllable === 'la' || syllable === 'mi') {
+      return { attackSec: syllable === 'mi' ? 0.022 : 0.018, source: null };
+    }
 
-    if (syllable === 'do' && noise) {
-      // Soft dental plosive (18ms)
-      const dur = 0.018;
-      const src = ctx.createBufferSource();
-      src.buffer = noise;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(2100, startAt);
-      bp.Q.setValueAtTime(2.4, startAt);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, startAt);
-      g.gain.linearRampToValueAtTime(0.22 * velGain, startAt + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
-      src.connect(bp);
-      bp.connect(g);
-      g.connect(target);
+    let freq = 2100;
+    let q = 2.4;
+    let dur = 0.018;
+    let gain = 0.14;
+    if (syllable === 're') {
+      freq = 1450;
+      q = 3.0;
+      dur = 0.02;
+      gain = 0.11;
+    } else if (syllable === 'fa') {
+      freq = 3800;
+      q = 2.0;
+      dur = 0.024;
+      gain = 0.12;
+    } else if (syllable === 'sol' || syllable === 'si') {
+      freq = syllable === 'si' ? 5800 : 5300;
+      q = 2.6;
+      dur = 0.028;
+      gain = 0.1;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(freq, startAt);
+    bp.Q.setValueAtTime(q, startAt);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, startAt);
+    g.gain.linearRampToValueAtTime(gain * velGain, startAt + 0.004);
+    g.gain.setTargetAtTime(0.0001, startAt + dur * 0.55, dur * 0.25);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(target);
+    nodes.push(src, bp, g);
+
+    try {
       src.start(startAt);
-      src.stop(startAt + dur + 0.008);
-      sources.push(src);
-      nodes.push(src, bp, g);
-      return 0.024;
+      src.stop(startAt + dur + 0.02);
+    } catch {
+      return { attackSec: 0.02, source: null };
     }
 
-    if (syllable === 're' && noise) {
-      // Light liquid tap (22ms)
-      const dur = 0.022;
-      const src = ctx.createBufferSource();
-      src.buffer = noise;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1450, startAt);
-      bp.Q.setValueAtTime(3.2, startAt);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, startAt);
-      g.gain.linearRampToValueAtTime(0.14 * velGain, startAt + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
-      src.connect(bp);
-      bp.connect(g);
-      g.connect(target);
-      src.start(startAt);
-      src.stop(startAt + dur + 0.008);
-      sources.push(src);
-      nodes.push(src, bp, g);
-      return 0.028;
-    }
-
-    if (syllable === 'mi') {
-      // Warm nasal /m/ hum swell (30ms)
-      const dur = 0.032;
-      const hum = ctx.createOscillator();
-      hum.type = 'sine';
-      hum.frequency.setValueAtTime(310, startAt);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, startAt);
-      g.gain.linearRampToValueAtTime(0.18 * velGain, startAt + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
-      hum.connect(g);
-      g.connect(target);
-      hum.start(startAt);
-      hum.stop(startAt + dur + 0.008);
-      sources.push(hum);
-      nodes.push(hum, g);
-      return 0.034;
-    }
-
-    if (syllable === 'fa' && noise) {
-      // Soft labiodental fricative (28ms)
-      const dur = 0.028;
-      const src = ctx.createBufferSource();
-      src.buffer = noise;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(3800, startAt);
-      bp.Q.setValueAtTime(2.0, startAt);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, startAt);
-      g.gain.linearRampToValueAtTime(0.16 * velGain, startAt + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
-      src.connect(bp);
-      bp.connect(g);
-      g.connect(target);
-      src.start(startAt);
-      src.stop(startAt + dur + 0.008);
-      sources.push(src);
-      nodes.push(src, bp, g);
-      return 0.03;
-    }
-
-    if ((syllable === 'sol' || syllable === 'si') && noise) {
-      // Crisp gentle sibilant (32ms)
-      const dur = 0.032;
-      const src = ctx.createBufferSource();
-      src.buffer = noise;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(syllable === 'si' ? 5900 : 5400, startAt);
-      bp.Q.setValueAtTime(2.8, startAt);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, startAt);
-      g.gain.linearRampToValueAtTime(0.14 * velGain, startAt + 0.007);
-      g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
-      src.connect(bp);
-      bp.connect(g);
-      g.connect(target);
-      src.start(startAt);
-      src.stop(startAt + dur + 0.008);
-      sources.push(src);
-      nodes.push(src, bp, g);
-      return 0.034;
-    }
-
-    // `la` lateral gentle onset (24ms)
-    return 0.026;
+    return { attackSec: dur + 0.004, source: src };
   }
 
   /** Smoothly stops the currently sounding lead vocal note if it matches `noteId`. */
@@ -569,7 +772,7 @@ class SolfegeVoiceAudioEngine {
   private fadeOutVoiceAt(voice: ActiveVocalVoice, at: number, fadeSec: number): void {
     if (voice.cleaned || voice.released) return;
     voice.released = true;
-    const stopAt = at + fadeSec + 0.015;
+    const stopAt = at + fadeSec + 0.02;
     try {
       voice.outputGain.gain.cancelScheduledValues(at);
       voice.outputGain.gain.setTargetAtTime(0.0001, at, Math.max(0.004, fadeSec / 3.5));
@@ -601,15 +804,25 @@ class SolfegeVoiceAudioEngine {
     }
   }
 
+  private abortSampleLoads(): void {
+    this.loadAborted = true;
+    for (const controller of this.abortControllers) {
+      controller.abort();
+    }
+    this.abortControllers.clear();
+  }
+
   private teardownMasterBus(): void {
-    if (this.masterGain) {
+    for (const node of this.busNodes) {
       try {
-        this.masterGain.disconnect();
+        node.disconnect();
       } catch {
         // ignore
       }
-      this.masterGain = null;
     }
+    this.busNodes = [];
+    this.warmthFilter = null;
+    this.masterGain = null;
     this.glottalWave = null;
     this.noiseBuffer = null;
   }
@@ -623,8 +836,13 @@ class SolfegeVoiceAudioEngine {
 
   dispose(): void {
     this.stopAll();
+    this.abortSampleLoads();
     this.teardownMasterBus();
     this.releaseOwnedContext();
+    this.sampleAnchors.clear();
+    this.loadedJobUrls.clear();
+    this.loadedCount = 0;
+    this.loadStarted = false;
     this.ctx = null;
   }
 }

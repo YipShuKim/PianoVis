@@ -475,7 +475,7 @@ const UI_TEXT_ZH: UiTextBundle = {
     stageLegendRh: '右手旋律',
     stageLegendLh: '左手伴奏',
     stageLegendUser: '自由弹奏',
-    audioUnlockHint: '浏览器已拦截自动放音 · 点击任意位置开启声音',
+    audioUnlockHint: '点击开启声音并开始演奏',
   },
   controlBar: {
     ariaLabel: '播放控制栏',
@@ -710,7 +710,7 @@ const UI_TEXT_EN: UiTextBundle = {
     stageLegendRh: 'Right Hand',
     stageLegendLh: 'Left Hand',
     stageLegendUser: 'Free Play',
-    audioUnlockHint: 'Autoplay muted by browser · Click anywhere to enable sound',
+    audioUnlockHint: 'Click to enable sound & play',
   },
   controlBar: {
     ariaLabel: 'Playback controls',

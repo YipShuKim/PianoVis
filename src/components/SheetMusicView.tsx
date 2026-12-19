@@ -18,6 +18,7 @@ import {
   getPedalLabel,
   midiToStaffPosition,
 } from '../utils/musicTheory';
+import { detectChordSymbol } from '../utils/chordSymbol';
 
 export interface SheetMusicViewProps {
   song: SongDefinition;
@@ -1182,6 +1183,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
     let maxBassClearY = BASS_BOTTOM_Y + 24;
     let minTrebleClearY = 22;
+    const lastChordSymbolByMeasureHand = new Map<string, string>();
     const chordLayouts = new Map<
       string,
       {
@@ -1206,7 +1208,36 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             .join('·');
           return joined ? [joined] : [];
         }
-        // Stack highest note first for readable chord labels
+
+        // In solfege / note / jianpu modes, collapse chords with >= 3 distinct pitch classes
+        // into a single chord symbol (deduplicating consecutive identical symbols per measure+hand)
+        // or the highest lead-note label instead of stacking 3-4 vertical rows.
+        const hmKey = `${chord.measureIndex}:${chord.hand}`;
+        const midis = chord.segments.map((s) => s.note.midi);
+        const uniquePcs = new Set(midis.map((m) => ((m % 12) + 12) % 12));
+
+        if (uniquePcs.size >= 3) {
+          const symbol = detectChordSymbol(midis, song.keySignature);
+          if (symbol) {
+            const prevSymbol = lastChordSymbolByMeasureHand.get(hmKey);
+            lastChordSymbolByMeasureHand.set(hmKey, symbol);
+            return prevSymbol === symbol ? [] : [symbol];
+          }
+          lastChordSymbolByMeasureHand.delete(hmKey);
+          const highestSeg = chord.segments.reduce((best, cur) =>
+            cur.note.midi > best.note.midi ? cur : best,
+          );
+          const topLabel = formatNoteBadgeText(
+            highestSeg.note.midi,
+            highestSeg.note.finger,
+            badgeMode,
+            song.keySignature,
+          );
+          return topLabel ? [topLabel] : [];
+        }
+
+        lastChordSymbolByMeasureHand.delete(hmKey);
+        // Stack highest note first for readable single notes / two-note intervals
         const labels = [...chord.segments]
           .reverse()
           .map((s) =>

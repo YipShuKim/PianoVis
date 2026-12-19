@@ -107,6 +107,8 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
 
   let i = 0;
   let lastRhEnd = -Infinity;
+  let activeRhTopMidi = -Infinity;
+  let activeRhTopEnd = -Infinity;
 
   while (i < sorted.length) {
     const bucketStart = sorted[i].startBeat;
@@ -140,9 +142,18 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
     if (rhCount > 0 && rhTop) {
       // Skip dense low-register accompaniment clusters on RH
       if (!(rhCount >= 3 && rhTop.midi < 55)) {
-        candidates.push(rhTop);
-        const rhEnd = rhTop.startBeat + rhTop.durationBeats;
-        if (rhEnd > lastRhEnd) lastRhEnd = rhEnd;
+        // Skip short inner-voice accompaniment fills popping up underneath a sustaining RH top melody note
+        const isInnerAccompFill =
+          activeRhTopEnd > bucketStart + 0.04 &&
+          rhTop.midi < activeRhTopMidi - 2 &&
+          rhTop.durationBeats <= 0.6;
+        if (!isInnerAccompFill) {
+          candidates.push(rhTop);
+          const rhEnd = rhTop.startBeat + rhTop.durationBeats;
+          if (rhEnd > lastRhEnd) lastRhEnd = rhEnd;
+          activeRhTopMidi = rhTop.midi;
+          activeRhTopEnd = rhEnd;
+        }
       }
     } else if (
       lhCount === 1 &&

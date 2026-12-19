@@ -385,16 +385,18 @@ export class PianoAudioEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
+    // Never block progressive MP3 loading behind `await ctx.resume()`, which stays
+    // pending indefinitely on refreshed pages when browser autoplay is gated.
+    if (!this.loadStarted && !this.disposed) {
+      this.startProgressiveSampleLoad();
+    }
+
     if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
       try {
         await ctx.resume();
       } catch {
         // Autoplay policy may still block until next gesture; safe to ignore.
       }
-    }
-
-    if (!this.loadStarted && !this.disposed) {
-      this.startProgressiveSampleLoad();
     }
   }
 

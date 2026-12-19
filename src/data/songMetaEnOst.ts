@@ -2053,4 +2053,18 @@ export const SONG_META_EN_OST: SongEnglishMetaMap = {
       "Refresh the sustain pedal on each barline harmony change to keep ascending bass passages crisp and transparent.",
     ],
   },
+  "ost-lalaland-another-day-of-sun": {
+    description: "A rhythmic solo piano take on Another Day of Sun, the opening number of La La Land. Short paired notes and leaping bass octaves set up the chorus, which returns an octave higher.",
+    techniqueFocus: ["Staccato double notes", "Dotted rhythms and syncopation", "Bass octave leaps"],
+    eraOrStyle: "Film musical · Jazz-pop piano solo",
+    year: "2016",
+    originalLang: "English",
+    catalogOpus: "La La Land Original Motion Picture Soundtrack",
+    detailedIntro: "Justin Hurwitz opens La La Land with a dance number on a Los Angeles freeway. In this solo arrangement, two crisp chords lead into a dotted rhythm that anticipates beat four. The verse cycles through Fm7, B♭7, E♭maj7 and either C7 or Cm7. The opening figure returns in bar 41, followed by the chorus an octave higher in bar 49. The score has 64 bars and 1,254 notes in E♭ major, 4/4 at 130 BPM. Melody and harmony references come from another_day_of_sun.mxl and another_day_of_sun.py in mjkaufer/jamnetic-algorhythms.",
+    practiceTips: [
+      "Release both notes together on the first two beats. Divide beat three into four equal parts and play the next chord on the last subdivision, holding it through the first half of beat four.",
+      "Practice the left-hand octave leaps alone. Move your wrist sideways as you release each chord and keep the pedal up for the first two beats.",
+      "From bar 49, play only the top notes until you can sing the melody. Add the inner notes softly enough to keep that line clear.",
+    ],
+  },
 };

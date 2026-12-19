@@ -544,6 +544,7 @@ export const SONG_SLUGS: Readonly<Record<string, string>> = {
   "ost-hes-a-pirate": "hes-a-pirate",
   "ost-kikujiro-mother": "mother",
   "ost-kiss-the-rain": "kiss-the-rain",
+  "ost-lalaland-another-day-of-sun": "another-day-of-sun",
   "ost-lalaland-mia-sebastian": "mia-and-sebastians-theme",
   "ost-lemon": "lemon",
   "ost-love-is-blue": "lamour-est-bleu",

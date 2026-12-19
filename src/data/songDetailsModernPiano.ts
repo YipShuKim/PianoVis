@@ -2486,4 +2486,22 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "每小节低音和弦更换时干净浅换延音踏板，第 16 小节左手上行八度渐强推进时注意声部衔接。",
     ],
   },
+  "ost-lalaland-another-day-of-sun": {
+    names: {
+      popular: [],
+      officialZh: "艳阳高照的一天（爱乐之城）",
+      officialEn: "Another Day of Sun",
+      original: "Another Day of Sun",
+      originalLang: "英语",
+      catalogOpus: "电影《爱乐之城》（La La Land）开场曲 · 钢琴律动版",
+    },
+    year: "2016",
+    eraOrStyle: "电影音乐剧 · 爵士流行钢琴独奏",
+    detailedIntro: "贾斯汀·赫尔维茨为《爱乐之城》创作的开场曲《艳阳高照的一天》（Another Day of Sun），把洛杉矶堵车的公路变成了群舞的舞台。钢琴律动版以两次短促的双音开场，第三拍的附点八分音符接十六分音符，提前带出下一拍。\n\n全曲采用 E♭ 大调、4/4 拍，速度为 130 BPM，共 64 小节、1254 个音符。主歌在 Fm7、B♭7、E♭maj7 与 C7 或 Cm7 之间循环。第 41 小节的间奏重现开场双音，第 49 小节副歌升高八度。旋律与和声参考 `mjkaufer/jamnetic-algorhythms` 中的 `another_day_of_sun.mxl` 和 `another_day_of_sun.py`。",
+    practiceTips: [
+      "开头两拍用手腕带动双音同时离键。第三拍细分为四份，数到第四份时弹出下一个双音，延续到第四拍的前半拍。",
+      "先单练左手八度跳进，离键后让手腕横向带动手掌，提前找准下一组低音。前两拍保持踏板松开。",
+      "第 49 小节起先单弹右手最高音，唱熟旋律后再轻轻加回内声部，避免和弦盖过旋律。",
+    ],
+  },
 };

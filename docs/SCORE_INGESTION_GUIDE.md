@@ -182,7 +182,7 @@ flowchart LR
 | 检验指标 | 离线清洗硬性标准 | 关联源码常量与说明 |
 | --- | --- | --- |
 | 单手同时跨度（同拍起音） | `maxOnsetSpan <= 14` 半音（常规尽量 `<= 12` 半音） | `src/utils/handReach.ts` 中 `MAX_HAND_SPAN_SEMITONES = 13`、对侧手援救上限 `OTHER_HAND_RESCUE_MAX_SPAN = 12`、邻近距离上限 `MAX_RESCUE_GAP_SEMITONES = 9`、自然音区边界 `MIN_RIGHT_RESCUE_MIDI = 52`（`E3`）与 `MAX_LEFT_RESCUE_MIDI = 72`（`C5`） |
-| 单手跨拍持续保持音跨度 | `crossBeatSpan <= 10` 半音（合法琶音和弦豁免至 `<= 13` 半音） | `MAX_CROSS_BEAT_SPAN_SEMITONES = 10`；检查同手在 `startBeat <= b + 0.06` 且 `startBeat + durationBeats > b + 0.02` 窗口内的保持音与新起音组合跨度，超限长保持音必须在新音起音前干净抬指（如截断至 `nextBeat - startBeat - 0.05`），长和声交由延音踏板（`pedalEvents`）维持，并核实踏板覆盖被截断小节；对于同手连续滚动的琶音和弦（相邻起音间隔 `<= 0.12` 拍、总展开 `<= 0.30` 拍、音符共同延音或单调滚奏且总跨度 `<= 13` 半音、并发 `<= 5` 音），`computeUnifiedAnchorCutoff` 将其视作统一和弦锚点完整保留，不被跨拍阈值误丢低音 |
+| 单手跨拍持续保持音跨度 | `crossBeatSpan <= 10` 半音（合法琶音和弦豁免至 `<= 13` 半音） | `MAX_CROSS_BEAT_SPAN_SEMITONES = 10`；检查同手在 `startBeat <= b + 0.06` 且 `startBeat + durationBeats > b + 0.02` 窗口内的保持音与新起音组合跨度，超限长保持音必须在新音起音前干净抬指（如截断至 `nextBeat - startBeat - 0.05`），长和声交由延音踏板（`pedalEvents`）维持，并核实踏板覆盖被截断小节；对于同手连续滚动的琶音和弦（相邻起音组平均间隔 `<= 0.12` 拍，单步超过 `0.12` 拍时仅允许单调滚奏、共同延音至少 `0.20` 拍且收音相差不超过 `0.25` 拍，单步上限 `0.14` 拍、总展开 `<= 0.30` 拍、音符共同延音或单调滚奏且总跨度 `<= 13` 半音、并发 `<= 5` 音），`computeUnifiedAnchorCutoff` 将其视作统一和弦锚点完整保留，不被跨拍阈值误丢低音 |
 | 单手同时发声上限 | `<= 5` 音 | `MAX_HAND_POLYPHONY = 5`（一只手最多五指同时按键） |
 | 同手同音重叠 | `overlap = 0` | 同一只手在同一 MIDI 音高尚未松键前不得再次起音，须先截断前音留出起音间隙 |
 | 同手同时刻同指法与倒置 | `sameFinger = 0`，指序无倒置 | 同手同时刻各音必须分配互异指号且遵循人体工学单调顺序 |

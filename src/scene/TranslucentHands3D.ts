@@ -23,7 +23,13 @@ import {
   WHITE_KEY_WIDTH,
 } from '../utils/musicTheory';
 import { detectChordSymbol } from '../utils/chordSymbol';
-import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
+import {
+  resolvePhysicalTwoHandNotes,
+  MAX_HAND_SPAN_SEMITONES,
+  ROLLED_CHORD_MAX_STEP_BEATS,
+  ROLLED_CHORD_MAX_SPREAD_BEATS,
+  ROLLED_CHORD_MIN_OVERLAP_BEATS,
+} from '../utils/handReach';
 import {
   COLOR_LH,
   COLOR_LH_BRIGHT,
@@ -89,13 +95,34 @@ const WHITE_STRIKE_Z_OFFSET: Readonly<Record<FingerNumber, number>> = {
 const REST_CURVE_LOCAL: Readonly<
   Record<FingerNumber, { dx: number; dy: number; dz: number; phiDeg: number }>
 > = {
-  // Aligned with each finger's GLB restYaw so idle fingers fan naturally without pinching inward
   1: { dx: 0.044, dy: -0.012, dz: -0.056, phiDeg: 12 },
   2: { dx: -0.004, dy: -0.012, dz: -0.070, phiDeg: 32 },
   3: { dx: -0.008, dy: -0.013, dz: -0.075, phiDeg: 34 },
   4: { dx: -0.016, dy: -0.011, dz: -0.070, phiDeg: 33 },
   5: { dx: -0.016, dy: -0.006, dz: -0.058, phiDeg: 28 },
 };
+
+// Curl unused outer fingers towards a held white-key chord. Keep the extra
+// clearance for black keys and crossings, and let attack preparation take over.
+const TUCKED_THUMB = { dx: 0.026, dy: -0.018, dz: -0.063, phiDeg: 12 };
+const TUCKED_PINKY = { dx: -0.009, dy: -0.012, dz: -0.058, phiDeg: 28 };
+
+function isWhiteChord(active: readonly NoteEvent[]) {
+  return active.length >= 3 && active.every(n => !getCachedKeySpec(n.midi).isBlack);
+}
+
+// Keep narrow fingertips nearer the key center when the whole chord can
+// land on the apron. The wider thumb still needs its full side clearance.
+export function whiteKeyOffsetLimit(isThumb: boolean, active: readonly NoteEvent[]) {
+  return WHITE_KEY_PITCH * (!isThumb && isWhiteChord(active) ? 0.19 : 0.215);
+}
+
+export function idleFingerCurve(f: FingerNumber, active: readonly NoteEvent[]) {
+  if ((f === 1 || f === 5) && isWhiteChord(active) && !active.some(n => n.isCrossover)) {
+    return f === 1 ? TUCKED_THUMB : TUCKED_PINKY;
+  }
+  return REST_CURVE_LOCAL[f];
+}
 
 /**
  * Physical skin thickness offsets measured directly from `public/models/hands/{left,right}.glb`
@@ -1653,7 +1680,30 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     let choices: Choice[] = [];
     let prev: HandPose | undefined;
     const poses = rig.poses;
-    const ROLL_STEP_MAX = 0.14 + 1e-6;
+    const ROLL_STEP_MAX = ROLLED_CHORD_MAX_STEP_BEATS + 1e-6;
+    // When the last attack will force a release, let the pedal take the
+    // trailing key one step earlier. This leaves time for the wrist to travel.
+    for (let i = 1; i + 1 < poses.length; i++) {
+      const prevPose = poses[i - 1];
+      const pose = poses[i];
+      const next = poses[i + 1];
+      if (pose.notes.length < 3 || pose.beat - prevPose.beat > ROLL_STEP_MAX ||
+          next.beat - pose.beat > ROLL_STEP_MAX) continue;
+      const ascending = next.notes[next.notes.length - 1].midi > pose.notes[pose.notes.length - 1].midi;
+      const edge = ascending ? 0 : pose.notes.length - 1;
+      const first = pose.notes[edge];
+      const last = next.notes[ascending ? next.notes.length - 1 : 0];
+      if (Math.abs(last.midi - first.midi) <= MAX_HAND_SPAN_SEMITONES ||
+          next.beat - first.startBeat > ROLLED_CHORD_MAX_SPREAD_BEATS + 1e-6 ||
+          first.startBeat + first.durationBeats - next.beat < ROLLED_CHORD_MIN_OVERLAP_BEATS ||
+          !pose.notes.every(n => n === first || next.notes.some(m => m.id === n.id))) continue;
+      const held = prevPose.notes.find(n => n.id === first.id);
+      if (held && song.pedalEvents.some(p => p.startBeat <= prevPose.beat && p.endBeat >= next.beat)) {
+        held.release = Math.min(held.release, pose.beat);
+        pose.notes.splice(edge, 1);
+      }
+    }
+
     // Detect poses participating in short-interval rolled-chord build-ups or held-note bridges
     // so intermediate roll steps never hard-prune the final rolled chord's finger assignment.
     const isRollBuildup = new Uint8Array(poses.length);
@@ -1696,8 +1746,20 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         prev.notes.every(pn => notes.some(cn => cn.id === pn.id)) &&
         notes.length > prev.notes.length;
       const allowFlexibleBridge = isRollBridge[pi] === 1;
+      // Score the completed hand shape once. Backtracking reserves the outer
+      // fingers from the first attack without moving notes or changing holds.
+      const rolledTriad = isBuildupTransition && !isRollBuildup[pi] && notes.length === 3 &&
+        notes.every((n, k) =>
+          pose.beat - n.startBeat <= ROLLED_CHORD_MAX_SPREAD_BEATS + 1e-6 &&
+          n.release - pose.beat >= ROLLED_CHORD_MIN_OVERLAP_BEATS &&
+          (!k || (n.midi - notes[k - 1].midi >= 3 && n.midi - notes[k - 1].midi <= 4)));
       for (const fingers of FINGERINGS[rig.hand][notes.length]) {
         let spanSoftPenalty = 0;
+        if (rolledTriad) {
+          // A complete fifth outweighs the cost of repositioning from the previous phrase.
+          spanSoftPenalty += 20 * (4 - Math.abs(fingers[2] - fingers[0]));
+          if (fingers[1] !== 3) spanSoftPenalty += 6;
+        }
         const missingThumbWide = notes.length >= 2 && activeSpanKeys >= 5.0 && !fingers.includes(1);
         const missingOctaveAnchors = notes.length >= 2 && spanSemitones >= 10 && (!fingers.includes(1) || !fingers.includes(5));
         const missingPinkyWide3 = notes.length >= 3 && (spanSemitones >= 8 || activeSpanKeys >= 4.5) && !fingers.includes(5);
@@ -3691,7 +3753,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       const f = chain.finger;
       const activeNote = rig.activeByFinger[f];
       const upcomingNote = rig.upcomingByFinger[f];
-      const restCurve = REST_CURVE_LOCAL[f];
+      const restCurve = idleFingerCurve(f, rig.activeNotes);
       const j0Aligned = chain.restPosAligned[0];
 
       chain.targetTipLocal.set(
@@ -3813,7 +3875,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         // When a white-key finger lands between adjacent black keys, apply bounded slot-centering X offset
         if (!spec.isBlack) {
           const rawSlot = getWhiteKeySlotOffsetX(activeNote.midi, chain.lastKeyZ);
-          const maxOff = WHITE_KEY_PITCH * 0.215;
+          const maxOff = whiteKeyOffsetLimit(chain.isThumb, rig.activeNotes);
           const totalOff = THREE.MathUtils.clamp(semitonePushX + rawSlot, -maxOff, maxOff);
           const extraOff = totalOff - semitonePushX;
           if (Math.abs(extraOff) > 1e-5) {
@@ -4271,7 +4333,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         }
         if (!spec.isBlack) {
           const rawSlot = getWhiteKeySlotOffsetX(ch.lastActiveMidi, ch.lastKeyZ);
-          const maxOff = WHITE_KEY_PITCH * 0.215;
+          const maxOff = whiteKeyOffsetLimit(ch.isThumb, rig.activeNotes);
           const extraOff = THREE.MathUtils.clamp(semitonePushX + rawSlot, -maxOff, maxOff) - semitonePushX;
           if (Math.abs(extraOff) > 1e-5) {
             this.tmpVecA.set(extraOff * INV_HAND_SCALE, 0, 0).applyQuaternion(this.tmpInvPalmQuat);

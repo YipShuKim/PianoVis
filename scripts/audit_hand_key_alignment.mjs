@@ -34,7 +34,7 @@ import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import * as THREE from 'three';
-import { transformSync } from 'esbuild';
+import { hands, createHandPlanner } from './hand_planner.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -190,7 +190,7 @@ function loadLiveConstants() {
   const ROLLED_CHORD_MAX_STEP_BEATS = matchNum(
     reachSrc,
     /ROLLED_CHORD_MAX_STEP_BEATS\s*=\s*([0-9.]+)/,
-    0.12,
+    0.14,
     'ROLLED_CHORD_MAX_STEP_BEATS',
   );
   const ROLLED_CHORD_MAX_SPREAD_BEATS = matchNum(
@@ -368,25 +368,6 @@ function loadLiveConstants() {
     5: THREE.MathUtils.degToRad(14),
   });
 
-  const REST_CURVE_LOCAL = {
-    1: { dx: 0.025, dy: -0.011, dz: -0.072 },
-    2: { dx: 0.002, dy: -0.022, dz: -0.070 },
-    3: { dx: 0.0, dy: -0.023, dz: -0.077 },
-    4: { dx: -0.001, dy: -0.022, dz: -0.072 },
-    5: { dx: -0.003, dy: -0.016, dz: -0.060 },
-  };
-  const restCurveBlock = handsSrc.match(/const\s+REST_CURVE_LOCAL[\s\S]*?=\s*\{([\s\S]*?)\};/);
-  if (restCurveBlock) {
-    for (const f of [1, 2, 3, 4, 5]) {
-      const m = restCurveBlock[1].match(
-        new RegExp(`\\b${f}\\s*:\\s*\\{\\s*dx:\\s*([+-]?[0-9.]+),\\s*dy:\\s*([+-]?[0-9.]+),\\s*dz:\\s*([+-]?[0-9.]+)`),
-      );
-      if (m) {
-        REST_CURVE_LOCAL[f] = { dx: Number(m[1]), dy: Number(m[2]), dz: Number(m[3]) };
-      }
-    }
-  }
-
   const IDLE_HOVER_MARGIN = handsSrc.includes('const IDLE_HOVER_MARGIN')
     ? matchNum(handsSrc, /const\s+IDLE_HOVER_MARGIN\s*=\s*([0-9.]+)/, 0.03, 'IDLE_HOVER_MARGIN')
     : 0;
@@ -504,7 +485,6 @@ function loadLiveConstants() {
     TIP_Y_PAD_FINGER,
     ACTIVE_TIP_Y_PAD,
     IDLE_MAX_SPLAY_RAD,
-    REST_CURVE_LOCAL,
     IDLE_HOVER_MARGIN,
     IDLE_JOINT_MARGIN,
     PALM_CLEARANCE_MARGIN,
@@ -549,19 +529,6 @@ function loadSongBpmMap() {
     }
   }
   return bpmMap;
-}
-
-async function loadLiveHandReachModule() {
-  const tsPath = path.join(ROOT, 'src/utils/handReach.ts');
-  const tsSource = fs.readFileSync(tsPath, 'utf8');
-  const { code } = transformSync(tsSource, {
-    loader: 'ts',
-    format: 'esm',
-    target: 'es2022',
-    sourcefile: tsPath,
-  });
-  const dataUrl = `data:text/javascript;base64,${Buffer.from(code, 'utf8').toString('base64')}`;
-  return import(dataUrl);
 }
 
 // ---------------------------------------------------------------------------
@@ -881,7 +848,8 @@ function computeRolledAnchorInfo(sorted, C) {
     bucket.notes.push(n);
   }
 
-  let extended = false;
+  let cutoff = baseCutoff;
+  let totalStep = 0;
   let rollDir = 0;
   for (let b = 0; b < buckets.length; b++) {
     const bNotes = buckets[b].notes;
@@ -928,6 +896,8 @@ function computeRolledAnchorInfo(sorted, C) {
       isMonotonic && nextMinEnd - latestBeat >= C.ROLLED_CHORD_MIN_OVERLAP_BEATS - BEAT_EPS;
 
     if (!endsMatch && !sustainedTogether) break;
+    const step = anchorMinStart - bMaxStart;
+    if (step > hands.ROLLED_CHORD_TIGHT_STEP_BEATS + BEAT_EPS && (!endsMatch || !sustainedTogether)) break;
 
     anchorCount += bNotes.length;
     anchorMinMidi = nextMinMidi;
@@ -936,13 +906,16 @@ function computeRolledAnchorInfo(sorted, C) {
     anchorMinEnd = nextMinEnd;
     anchorMaxEnd = nextMaxEnd;
     rollDir = nextRollDir;
-    extended = true;
+    totalStep += step;
+    if (totalStep <= (b + 1) * hands.ROLLED_CHORD_TIGHT_STEP_BEATS + BEAT_EPS) {
+      cutoff = anchorMinStart - BEAT_EPS;
+    }
   }
 
   return {
-    cutoff: extended ? anchorMinStart - BEAT_EPS : baseCutoff,
+    cutoff,
     baseCutoff,
-    isRolled: extended,
+    isRolled: cutoff < baseCutoff,
   };
 }
 
@@ -1726,7 +1699,7 @@ function solveActiveTipWorld(chain, targetWorld, palmPose, C, outJ0World, outJ1W
   if (!targetWorld._isBlack && C.hasWhiteSlotOffset && targetWorld._midi !== undefined) {
     const rawSlot = getWhiteKeySlotOffsetX(targetWorld._midi, finalZ, C);
     const semiPush = targetWorld._semitonePushX ?? 0;
-    const maxOff = C.WHITE_KEY_PITCH * 0.215;
+    const maxOff = hands.whiteKeyOffsetLimit(chain.isThumb, palmPose.activeNotes);
     const extraOff = THREE.MathUtils.clamp(semiPush + rawSlot, -maxOff, maxOff) - semiPush;
     if (Math.abs(extraOff) > 1e-5) {
       _vecA.set(extraOff * C.INV_HAND_SCALE, 0, 0).applyQuaternion(_invPalmQuat);
@@ -1887,7 +1860,7 @@ function solveIdleFingerWorld(
 ) {
   const f = chain.finger;
   const j0 = chain.restPosAligned[0];
-  const rc = C.REST_CURVE_LOCAL[f];
+  const rc = hands.idleFingerCurve(f, palmPose.activeNotes);
 
   setPalmTransform(palmPose);
   _idleLocalTmp.set(j0.x + rc.dx * rig.sign * -1, j0.y + rc.dy, j0.z + rc.dz);
@@ -2093,336 +2066,6 @@ function createPhysicalKeyLookup(keySpecs, C) {
 }
 
 // ---------------------------------------------------------------------------
-// Exact mirror of TranslucentHands3D.planFingers DP & planTransfers
-// ---------------------------------------------------------------------------
-function buildDpFingerings(hand) {
-  const groups = Array.from({ length: 6 }, () => []);
-  for (let mask = 1; mask < 32; mask++) {
-    const fingers = [];
-    for (let f = 1; f <= 5; f++) {
-      if (mask & (1 << (f - 1))) fingers.push(f);
-    }
-    if (hand === 'left') fingers.reverse();
-    groups[fingers.length].push(fingers);
-  }
-  return groups;
-}
-const DP_FINGERINGS = { left: buildDpFingerings('left'), right: buildDpFingerings('right') };
-
-function planHandPosesDP(poses, hand, keySpecs, C) {
-  if (!poses.length) return;
-  const sign = hand === 'right' ? 1 : -1;
-  const ROLL_STEP_MAX = 0.14 + BEAT_EPS;
-  const isRollBuildup = new Uint8Array(poses.length);
-  const isRollBridge = new Uint8Array(poses.length);
-  for (let i = 0; i < poses.length - 1; i++) {
-    const a = poses[i];
-    const b = poses[i + 1];
-    if (b.beat - a.beat <= ROLL_STEP_MAX) {
-      let shared = 0;
-      for (const na of a.notes) {
-        if (b.notes.some((nb) => nb.id === na.id)) shared++;
-      }
-      if (shared > 0) {
-        isRollBridge[i] = 1;
-        isRollBridge[i + 1] = 1;
-        if (shared === a.notes.length && b.notes.length > a.notes.length) {
-          isRollBuildup[i] = 1;
-        }
-      }
-    }
-  }
-  const reachMin = C.REACH_MIN;
-  const reachMax = C.REACH_MAX;
-  const maxTransferSpread = C.MAX_TRANSFER_SPREAD;
-  let choices = [];
-  let prev = null;
-  for (let pi = 0; pi < poses.length; pi++) {
-    const pose = poses[pi];
-    const notes = pose.notes;
-    const xs = notes.map((n) => keySpecs[n.midi].x);
-    const activeSpanX = xs[xs.length - 1] - xs[0];
-    const activeSpanKeys = activeSpanX / C.WHITE_KEY_PITCH;
-    const spanSemitones = notes.length > 1 ? notes[notes.length - 1].midi - notes[0].midi : 0;
-    const wideT = Math.max(0, Math.min(1, (activeSpanKeys - C.WIDE_SPAN_START) / C.WIDE_SPAN_RANGE));
-    pose.spread = 1.0 + wideT * C.WIDE_SPREAD_GAIN;
-    const next = [];
-    const rest = prev ? pose.beat - Math.max(...prev.notes.map((n) => n.release)) : Infinity;
-    const connected = 1 - THREE.MathUtils.smoothstep(rest, 0.5, 1.5);
-    const isTightRollStep = !!prev && pose.beat - prev.beat <= ROLL_STEP_MAX;
-    const isBuildupTransition =
-      isTightRollStep &&
-      !!prev &&
-      prev.notes.every((pn) => notes.some((cn) => cn.id === pn.id)) &&
-      notes.length > prev.notes.length;
-    const allowFlexibleBridge = isRollBridge[pi] === 1;
-    for (const fingers of DP_FINGERINGS[hand][notes.length]) {
-      let spanSoftPenalty = 0;
-      const missingThumbWide = notes.length >= 2 && activeSpanKeys >= (C.hasInterFingerSep ? 5.0 : 5.5) && !fingers.includes(1);
-      const missingOctaveAnchors = notes.length >= 2 && spanSemitones >= 10 && (!fingers.includes(1) || !fingers.includes(5));
-      const missingPinkyWide3 = C.hasInterFingerSep && notes.length >= 3 && (spanSemitones >= 8 || activeSpanKeys >= 4.5) && !fingers.includes(5);
-      const missingWideAnchors = notes.length >= 2 && spanSemitones >= 8 && (!fingers.includes(1) || (!fingers.includes(4) && !fingers.includes(5)));
-      let impossibleAdjacent = false;
-      let crowdedSkipPenalty = 0;
-      if (C.hasInterFingerSep) {
-        for (let k = 1; k < notes.length; k++) {
-          const fA = fingers[k - 1], fB = fingers[k];
-          const loF = fA < fB ? fA : fB, hiF = fA > fB ? fA : fB;
-          const slots = hiF - loF;
-          const gapKeys = (xs[k] - xs[k - 1]) / C.WHITE_KEY_PITCH;
-          if (slots === 1) {
-            if (
-              (loF === 4 && gapKeys > 2.55) ||
-              (loF === 3 && gapKeys > 3.15) ||
-              (loF === 2 && gapKeys > 3.55) ||
-              (loF === 1 && notes.length <= 3 && gapKeys > 3.65)
-            ) {
-              impossibleAdjacent = true;
-            }
-          } else if (slots >= 3) {
-            const minNeed = loF === 1 ? slots * 0.85 : slots * 0.78;
-            if (gapKeys < minNeed) {
-              const short = minNeed - gapKeys;
-              const extreme = gapKeys < slots * 0.72;
-              crowdedSkipPenalty +=
-                (extreme ? 2800 : allowFlexibleBridge ? 90 : 320) * short * short +
-                (gapKeys < slots * 0.72 ? (extreme ? 1400 : allowFlexibleBridge ? 80 : 260) : 0);
-            }
-          } else if (slots === 2 && gapKeys < 1.22) {
-            const short = 1.22 - gapKeys;
-            crowdedSkipPenalty += (allowFlexibleBridge ? 140 : 260) * short * short;
-          }
-        }
-      }
-      spanSoftPenalty += crowdedSkipPenalty;
-      if (C.hasInterFingerSep) {
-        if (notes.length < 5) {
-          if (!allowFlexibleBridge) {
-            if (missingThumbWide || missingOctaveAnchors || missingPinkyWide3 || missingWideAnchors) spanSoftPenalty += 1200;
-            if (impossibleAdjacent) spanSoftPenalty += 900;
-          } else if (isRollBuildup[pi] === 0) {
-            if (missingOctaveAnchors) spanSoftPenalty += 1200;
-            else if (missingPinkyWide3) spanSoftPenalty += 950;
-            else if (missingWideAnchors) spanSoftPenalty += 950;
-            if (missingThumbWide) spanSoftPenalty += 950;
-            if (impossibleAdjacent) spanSoftPenalty += 950;
-          } else {
-            if (missingThumbWide || missingWideAnchors || missingOctaveAnchors) spanSoftPenalty += 650;
-            if (impossibleAdjacent) spanSoftPenalty += 750;
-          }
-        }
-      } else {
-        if (!allowFlexibleBridge) {
-          if (missingThumbWide || missingOctaveAnchors || missingWideAnchors) continue;
-        } else if (isRollBuildup[pi] === 0) {
-          if (missingOctaveAnchors) spanSoftPenalty += 60;
-          else if (missingWideAnchors) spanSoftPenalty += 28;
-          if (missingThumbWide) spanSoftPenalty += 24;
-        }
-      }
-      let wp = 0;
-      for (let j = 0; j < notes.length; j++) {
-        wp += xs[j] - C.FINGER_SPREAD_X[fingers[j]] * sign * C.PALM_FINGER_OFFSET_WEIGHT;
-      }
-      if (activeSpanX > C.WHITE_KEY_PITCH * C.WIDE_MID_TRIGGER_KEYS && notes.length > 1) {
-        const mid = (xs[0] + xs[xs.length - 1]) / 2 + C.WIDE_MID_PINKY_BIAS * C.WHITE_KEY_PITCH * sign;
-        wp = wp * C.WIDE_MID_W_OLD + mid * notes.length * C.WIDE_MID_W_MID;
-      }
-      let x = wp / notes.length;
-      if (C.hasInterFingerSep) {
-        const unit = pose.spread * C.WHITE_KEY_PITCH;
-        let loSigned = -Infinity;
-        let hiSigned = Infinity;
-        for (let j = 0; j < notes.length; j++) {
-          const f = fingers[j];
-          const kx = sign * xs[j];
-          const loJ = kx - reachMax[f] * unit;
-          const hiJ = kx - reachMin[f] * unit;
-          if (loJ > loSigned) loSigned = loJ;
-          if (hiJ < hiSigned) hiSigned = hiJ;
-        }
-        if (loSigned <= hiSigned) {
-          x = sign * THREE.MathUtils.clamp(sign * x, loSigned, hiSigned);
-        } else {
-          x = sign * 0.5 * (loSigned + hiSigned);
-          const excessKeys = (loSigned - hiSigned) / C.WHITE_KEY_PITCH;
-          spanSoftPenalty += excessKeys * excessKeys * (C.hasSplayConeRefine ? 2400 : 24);
-        }
-      }
-      let shape = spanSoftPenalty;
-      for (let j = 0; j < notes.length; j++) {
-        const reach = (xs[j] - x - C.FINGER_SPREAD_X[fingers[j]] * sign * pose.spread) / C.WHITE_KEY_PITCH;
-        shape += reach * reach + (fingers[j] === notes[j].rawFinger ? 0 : 0.65);
-      }
-      const option = { fingers, x, cost: prev ? Infinity : shape, parent: null };
-      if (prev) {
-        for (const old of choices) {
-          const dx = (x - old.x) / C.WHITE_KEY_PITCH;
-          let penalty = dx * dx * 0.36;
-          let legato = false;
-          for (let k = 0; k < prev.notes.length; k++) {
-            const n = prev.notes[k];
-            if (n.release < pose.beat - Math.max(0, rest) - BEAT_EPS) continue;
-            const keyX = keySpecs[n.midi].x;
-            const f = old.fingers[k];
-            if (notes.every((m, j) => {
-              const gap = ((xs[j] - keyX) * sign) / C.WHITE_KEY_PITCH;
-              return (
-                Math.sign(m.midi - n.midi) === Math.sign(fingers[j] - f) * sign &&
-                gap <= (reachMax[fingers[j]] - reachMin[f]) * maxTransferSpread &&
-                gap >= (reachMin[fingers[j]] - reachMax[f]) * maxTransferSpread
-              );
-            })) {
-              legato = true;
-              break;
-            }
-          }
-          if (!legato) penalty += C.hasInterFingerSep ? 8 : 18;
-          for (let j = 0; j < notes.length; j++) {
-            for (let k = 0; k < prev.notes.length; k++) {
-              const sameKey = notes[j].midi === prev.notes[k].midi;
-              const sameFinger = fingers[j] === old.fingers[k];
-              if (sameKey && !sameFinger) {
-                if (notes[j].id === prev.notes[k].id) {
-                  const tightWeight = isBuildupTransition
-                    ? 50000
-                    : isTightRollStep
-                      ? 4000
-                      : 240;
-                  penalty += tightWeight;
-                } else {
-                  penalty += 6;
-                }
-              }
-              if (!sameKey && sameFinger) penalty += 5;
-            }
-          }
-          const cost = old.cost + shape + penalty * connected;
-          if (cost < option.cost) {
-            option.cost = cost;
-            option.parent = old;
-          }
-        }
-      }
-      next.push(option);
-    }
-    choices = next;
-    prev = pose;
-  }
-  if (!choices.length) return;
-  let best = choices.reduce((a, b) => (a.cost <= b.cost ? a : b));
-  for (let i = poses.length - 1; i >= 0; i--) {
-    const pose = poses[i];
-    pose.x = best.x;
-    pose.notes.forEach((n, j) => { n.finger = best.fingers[j]; });
-    const needsBlackReach = pose.notes.some((n) => keySpecs[n.midi].isBlack);
-    const thumbNeedsBlack = pose.notes.some((n) => n.finger === 1 && keySpecs[n.midi].isBlack);
-    const pinkyNeedsBlack = pose.notes.some((n) => n.finger === 5 && keySpecs[n.midi].isBlack);
-    const thumbActive = pose.notes.some((n) => n.finger === 1);
-    let hasInnerSemitonePair = false;
-    if (C.hasWhiteAlleyRefine && needsBlackReach && !thumbNeedsBlack && !pinkyNeedsBlack && pose.notes.length >= 2) {
-      for (let k = 1; k < pose.notes.length; k++) {
-        const sA = keySpecs[pose.notes[k - 1].midi];
-        const sB = keySpecs[pose.notes[k].midi];
-        if (Math.abs(sB.x - sA.x) < 0.17 && sA.isBlack !== sB.isBlack && Math.abs(pose.notes[k].finger - pose.notes[k - 1].finger) === 1) {
-          hasInnerSemitonePair = true;
-          break;
-        }
-      }
-    }
-    const activeSpanX = keySpecs[pose.notes[pose.notes.length - 1].midi].x - keySpecs[pose.notes[0].midi].x;
-    const isWideBlackChord = needsBlackReach && activeSpanX >= C.WHITE_KEY_PITCH * C.WIDE_BLACK_SPAN_KEYS;
-    pose.blackShift = thumbNeedsBlack
-      ? C.BLACK_SHIFT_THUMB_Z
-      : isWideBlackChord
-        ? C.BLACK_SHIFT_WIDE_Z
-        : hasInnerSemitonePair
-          ? -0.24
-          : needsBlackReach
-            ? C.BLACK_SHIFT_Z
-            : thumbActive
-              ? C.THUMB_WHITE_SHIFT_Z
-              : 0;
-    pose.travel = 0;
-    if (best.parent) best = best.parent;
-  }
-}
-
-function planHandTransfers(poses, hand, pedalEvents, bpm, keySpecs, C) {
-  if (poses.length < 2) return;
-  const sign = hand === 'right' ? 1 : -1;
-  const key = (n) => (keySpecs[n.midi].x * sign) / C.WHITE_KEY_PITCH;
-  const reachMin = C.REACH_MIN;
-  const reachMax = C.REACH_MAX;
-  const maxSpread = C.MAX_TRANSFER_SPREAD;
-  let pedal = 0;
-  for (let i = 0; i < poses.length - 1; i++) {
-    const pose = poses[i];
-    const next = poses[i + 1];
-    const end = Math.max(...pose.notes.map((n) => n.release));
-    const gap = next.beat - end;
-    while (pedal < pedalEvents.length && pedalEvents[pedal].endBeat < next.beat) pedal++;
-    if (gap > BEAT_EPS && gap <= 0.5 && pedalEvents[pedal]?.startBeat <= end) {
-      for (const n of pose.notes) {
-        if (n.release < end - BEAT_EPS) continue;
-        if (gap <= 0.055 || next.notes.some((m) => m.midi === n.midi)) {
-          n.release = next.beat;
-        }
-      }
-    }
-    const x = (next.x * sign) / C.WHITE_KEY_PITCH;
-    const held = pose.notes.filter(
-      (n) =>
-        n.release >= next.beat - BEAT_EPS &&
-        next.notes.every((m) => Math.sign(m.midi - n.midi) === Math.sign(m.finger - n.finger) * sign),
-    );
-    held.sort((a, b) => Math.abs(key(a) - x) - Math.abs(key(b) - x));
-    if (held.length) {
-      const shared = next.notes.concat(held[0]);
-      const preferred = x * 0.65 + ((pose.x * sign) / C.WHITE_KEY_PITCH) * 0.35;
-      const stepInc = C.hasInterFingerSep ? 0.04 : 0.07;
-      for (let step = 0; step <= 6; step++) {
-        const scale = Math.min(maxSpread, next.spread + step * stepInc);
-        const lo = Math.max(...shared.map((n) => key(n) - reachMax[n.finger] * scale));
-        const hi = Math.min(...shared.map((n) => key(n) - reachMin[n.finger] * scale));
-        if (lo <= hi) {
-          next.spread = scale;
-          next.x = THREE.MathUtils.clamp(preferred, lo, hi) * sign * C.WHITE_KEY_PITCH;
-          break;
-        }
-        if (scale >= maxSpread - 1e-6) break;
-      }
-    }
-    const dist = Math.abs(next.x - pose.x) / C.WHITE_KEY_PITCH;
-    const travelSeconds = 0.095 + Math.min(0.14, dist * 0.012);
-    pose.travel = Math.min((next.beat - pose.beat) * 0.85, (travelSeconds * bpm) / 60);
-    for (const n of pose.notes) {
-      const dest = next.notes.find((m) => m.finger === n.finger);
-      if (dest?.midi === n.midi) continue;
-      const reach = (key(n) - (next.x * sign) / C.WHITE_KEY_PITCH) / next.spread;
-      const overflow = Math.max(reachMin[n.finger] - reach, reach - reachMax[n.finger]);
-      let lift;
-      if (C.hasInterFingerSep) {
-        const blackBackout = keySpecs[n.midi].isBlack && next.blackShift - pose.blackShift > 0.14;
-        lift = Math.max(
-          dest ? 0.65 : 0,
-          overflow > 0.001 ? Math.min(0.92, 0.55 + overflow * 0.25) : 0,
-          dist > 1.2 ? 0.72 : 0,
-          blackBackout ? 0.80 : 0,
-        );
-      } else {
-        lift = Math.max(
-          dest ? 0.60 : 0,
-          overflow > 0.001 ? Math.min(0.85, 0.32 + overflow * 0.15) : 0,
-        );
-      }
-      if (lift > 0) {
-        n.release = Math.min(n.release, next.beat - pose.travel * lift);
-      }
-    }
-  }
-}
-
 function findPoseIndexAtBeat(poses, beat) {
   let lo = 0;
   let hi = poses.length;
@@ -3588,7 +3231,7 @@ function reSolveStateForPalmAudit(state, otherState, keySpecs, physKey, C, getKe
       }
       if (!spec.isBlack) {
         const rawSlot = getWhiteKeySlotOffsetX(an.midi, curKeyZ, C);
-        const maxOff = C.WHITE_KEY_PITCH * 0.215;
+        const maxOff = hands.whiteKeyOffsetLimit(chain.isThumb, state.activeNotes);
         const extraOff = THREE.MathUtils.clamp(semitonePushX + rawSlot, -maxOff, maxOff) - semitonePushX;
         if (Math.abs(extraOff) > 1e-5) {
           _vecA.set(extraOff * C.INV_HAND_SCALE, 0, 0).applyQuaternion(_invPalmQuat);
@@ -4401,7 +4044,9 @@ function checkTwoHand3DCollision(leftState, rightState) {
 // ---------------------------------------------------------------------------
 // Offline full-catalog kinematic & temporal scan
 // ---------------------------------------------------------------------------
-function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmMap) {
+function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
+  const planner = createHandPlanner();
+  let reassignedRollNotes = 0;
   const t0 = Date.now();
   const scoresDir = path.join(ROOT, 'public/scores');
   let files = fs
@@ -4597,12 +4242,16 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
   for (const file of files) {
     const songId = file.slice(0, -5);
     const data = JSON.parse(fs.readFileSync(path.join(scoresDir, file), 'utf8'));
-    const notes = (data.notes || [])
+    const rawNotes = (data.notes || [])
       .filter((n) => n && Number.isFinite(n.startBeat) && Number.isFinite(n.durationBeats) && n.durationBeats > BEAT_EPS)
       .slice()
       .sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
 
+    const notes = hands.assignRolledVoices(rawNotes);
     if (notes.length === 0) continue;
+    if (notes !== rawNotes) {
+      reassignedRollNotes += notes.filter((n, i) => n.hand !== rawNotes[i].hand).length;
+    }
     const bpm = bpmMap[songId] || 100;
 
     // Sweep BOTH strike beats and release beats (exact match to TranslucentHands3D.planHands)
@@ -4674,7 +4323,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
       const rawRightMax = rawRightLen > 0 ? _rightRaw[rawRightLen - 1].midi : -Infinity;
 
       // Call live src/utils/handReach.ts resolver directly
-      resolveLiveTwoHand(effectiveActive, leftFiltered, rightFiltered);
+      hands.resolvePhysicalTwoHandNotes(effectiveActive, leftFiltered, rightFiltered);
 
       // Identify rescued notes & audit cross-hand rescues
       const rescuedFromLeft = new Set();
@@ -4988,6 +4637,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
           sec,
           meanMidi,
           ownMeanMidi,
+          travel: 0,
           palmKeys: pose.targetPalmX / C.WHITE_KEY_PITCH,
           midis: arr.map((n) => n.midi),
           notes: arr.map((n) => ({
@@ -4997,7 +4647,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
             durationBeats: n.durationBeats,
             velocity: n.velocity,
             isCrossover: !!n.isCrossover,
-            rawFinger: n.finger,
+            hand,
             finger: n.finger,
             release: n.startBeat + n.durationBeats,
           })),
@@ -5008,12 +4658,11 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
       }
     }
 
-    // Exact runtime DP fingering & transfer planning (1:1 mirror of TranslucentHands3D.planFingers + planTransfers)
-    planHandPosesDP(handPoses.left, 'left', keySpecs, C);
-    planHandPosesDP(handPoses.right, 'right', keySpecs, C);
-    const pedalEvents = data.pedalEvents || [];
-    planHandTransfers(handPoses.left, 'left', pedalEvents, bpm, keySpecs, C);
-    planHandTransfers(handPoses.right, 'right', pedalEvents, bpm, keySpecs, C);
+    // Run production fingering and transfers on the independently swept poses.
+    for (const rig of [planner.leftRig, planner.rightRig]) {
+      rig.poses = handPoses[rig.hand];
+      planner.planFingers(rig, { bpm, pedalEvents: data.pedalEvents || [] });
+    }
 
     // Check 5: Unnatural adjacent fingering & pose-level finger integrity on actual DP-planned poses
     for (const hand of ['left', 'right']) {
@@ -6132,6 +5781,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
     totalOutOfBoundsWhiteZ,
     totalClampedReach,
     totalCrossHandRescues,
+    reassignedRollNotes,
     totalUnreasonableRescues,
     maxRescueJumpSemitones: +maxRescueJumpSemitones.toFixed(1),
     totalNoteResurrections,
@@ -6621,7 +6271,6 @@ async function main() {
   const keySpecs = buildKeySpecs(C);
   const leftRig = parseHandGLB('public/models/hands/left.glb', 'left');
   const rightRig = parseHandGLB('public/models/hands/right.glb', 'right');
-  const handReachMod = await loadLiveHandReachModule();
   const bpmMap = loadSongBpmMap();
 
   let offline = null;
@@ -6642,7 +6291,7 @@ async function main() {
   }
 
   if (RUN_OFFLINE) {
-    offline = runOfflineScan(C, keySpecs, leftRig, rightRig, handReachMod.resolvePhysicalTwoHandNotes, bpmMap);
+    offline = runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap);
     if (!FLAG_JSON) {
       console.log('\n--- Offline Full-Catalog Kinematic & Temporal Scan ---');
       console.log(`Scores scanned              : ${offline.scoreCount} (${offline.elapsedMs} ms)`);
@@ -6688,6 +6337,7 @@ async function main() {
       console.log(`Boomerang jumps (<=0.6s)    : ${offline.totalBoomerangJumps}`);
       console.log(`Teleport/velocity spikes    : ${offline.totalTeleportVelocitySpikes} (maxSolverVel=${offline.maxSolverPalmVelKeysPerSec} keys/s)`);
       console.log(`Excessive active spans      : ${offline.totalExcessiveSpans}`);
+      console.log(`Reassigned roll notes       : ${offline.reassignedRollNotes}`);
       console.log(`Rolled chords scanned       : ${offline.totalRolledChords}`);
       console.log(`Mid-roll finger swaps       : ${offline.totalMidRollFingerSwaps} (all <=0.14b sliding overlaps: ${offline.totalTightOverlapSwapsInfo})`);
       console.log(`Rolled waterfall defects    : ${offline.totalRolledWaterfallDefects}`);

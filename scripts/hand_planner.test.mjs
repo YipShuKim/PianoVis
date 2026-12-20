@@ -1,0 +1,180 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHandPlanner, hands } from './hand_planner.mjs';
+
+function roll(pitches, hand = 'left') {
+  return pitches.map((midi, i) => {
+    const startBeat = [0, 0.062, 0.188, 0.25][i];
+    return { id: String(i), midi, startBeat, durationBeats: 2 - startBeat,
+      hand, velocity: 0.55, finger: hand === 'left' ? 1 : 5 };
+  });
+}
+
+function splitRoll(pitches, split, melody) {
+  const notes = roll(pitches);
+  for (const n of notes.slice(split)) n.hand = 'right';
+  notes.splice(1, 0, { ...notes[0], id: 'top', hand: 'right', midi: melody, velocity: 0.8 });
+  return notes;
+}
+
+function snapshot(notes, currentBeat, handMode = 'both', showHands = true) {
+  const activeNotes = notes.filter(n => n.startBeat <= currentBeat &&
+    n.startBeat + n.durationBeats > currentBeat && (handMode === 'both' || n.hand === handMode));
+  return createHandPlanner().contactSnapshot({ currentBeat, activeNotes },
+    { notes, bpm: 96, pedalEvents: [] }, { handMode, showHands });
+}
+
+test('reserve the whole triad from the first attack, mirrored and transposed', () => {
+  for (const hand of ['left', 'right']) {
+    for (const pitches of [[60, 64, 67], [53, 57, 60], [57, 60, 64]]) {
+      const notes = roll(pitches, hand);
+      const expected = hand === 'left' ? [5, 3, 1] : [1, 3, 5];
+      for (const [i, n] of notes.entries()) {
+        const frame = snapshot(notes, n.startBeat);
+        assert.deepEqual(frame.activeNotes.map(n => n.finger), expected.slice(0, i + 1));
+        assert.deepEqual(frame.displaySong.notes.map(n => n.finger), expected);
+      }
+    }
+  }
+});
+
+test('a quiet roll split below a louder melody stays together throughout practice', () => {
+  for (const raw of [splitRoll([60, 64, 67], 2, 79), splitRoll([55, 59, 64], 1, 71)]) {
+    const original = structuredClone(raw);
+    const notes = hands.assignRolledVoices(raw);
+    assert.deepEqual(raw, original);
+    assert.deepEqual(notes.map(n => n.hand), ['left', 'right', 'left', 'left']);
+    assert.deepEqual(hands.assignRolledVoices(notes), notes);
+    for (const show of [false, true]) {
+      const both = snapshot(notes, 0.4, 'both', show);
+      assert.deepEqual(both.activeNotes.map(n => n.id), ['0', '1', '2', 'top']);
+      assert.deepEqual(both.displaySong.notes.map(n => n.hand), notes.map(n => n.hand));
+      for (const hand of ['left', 'right']) {
+        const single = snapshot(notes, 0.4, hand, show);
+        assert.deepEqual(single.activeNotes.map(n => n.id), notes.filter(n => n.hand === hand).map(n => n.id));
+      }
+    }
+  }
+});
+
+test('a wrist shift from a lower fifth does not displace the little finger on a sustained triad', () => {
+  const lead = roll([55, 62]).map(n => ({
+    ...n, id: 'lead-' + n.id, startBeat: n.startBeat - 2, durationBeats: n.durationBeats - 0.062,
+  }));
+  const start = roll([55, 60, 64]).map(n => ({
+    ...n, id: 'start-' + n.id, startBeat: n.startBeat - 4, durationBeats: n.durationBeats - 0.062,
+  }));
+  const phrase = [...start, ...lead, ...roll([60, 64, 67])];
+  assert.deepEqual(snapshot(phrase, 0.25).activeNotes.map(n => n.finger), [5, 3, 1]);
+});
+
+test('rescuing an overloaded hand never puts two fingers on the same key', () => {
+  const notes = [...roll([40, 55]), ...roll([55, 62, 67], 'right')]
+    .map((n, i) => ({ ...n, id: String(i), startBeat: 0 }));
+  const left = [], right = [];
+  hands.resolvePhysicalTwoHandNotes(notes, left, right);
+  assert.deepEqual(left.map(n => n.midi), [40]);
+  assert.deepEqual(right.map(n => n.midi), [55, 62, 67]);
+  notes[1].durationBeats = 2;
+  notes[2].durationBeats = 0.2;
+  for (const show of [false, true]) {
+    assert.deepEqual(snapshot(notes, 0.5, 'both', show).activeNotes.map(n => n.midi), [40, 55, 62, 67]);
+  }
+  notes[2].startBeat = -0.062;
+  notes[2].durationBeats = 3;
+  hands.resolvePhysicalTwoHandNotes(notes, left, right);
+  assert.equal(right[0].id, notes[2].id);
+});
+
+test('an unrelated sustain does not turn a loose pair into a roll', () => {
+  const notes = roll([57, 60, 71]).map((n, i) => ({
+    ...n, startBeat: [0, 1, 1.13][i], durationBeats: [3, 2, 1.87][i],
+  }));
+  assert.ok(hands.computeUnifiedAnchorCutoff(notes) > 1);
+  assert.ok(hands.handNeedsRelief(notes));
+});
+
+test('idle outer fingers tuck towards a chord and clear raised keys and crossings', () => {
+  for (const f of [1, 5]) {
+    const normal = hands.idleFingerCurve(f, []);
+    const white = roll([60, 64, 67]);
+    const tucked = hands.idleFingerCurve(f, white);
+    assert.ok(Math.abs(tucked.dx) < Math.abs(normal.dx));
+    assert.ok(tucked.dy < normal.dy);
+    assert.deepEqual(hands.idleFingerCurve(f, roll([60, 63, 67])), normal);
+    white[0].isCrossover = true;
+    assert.deepEqual(hands.idleFingerCurve(f, white), normal);
+  }
+});
+
+test('only narrow fingers on an all-white chord land closer to the key center', () => {
+  const white = roll([60, 64, 67]);
+  const limit = hands.whiteKeyOffsetLimit(false, []);
+  assert.ok(hands.whiteKeyOffsetLimit(false, white) < limit);
+  assert.equal(hands.whiteKeyOffsetLimit(true, white), limit);
+  assert.equal(hands.whiteKeyOffsetLimit(false, white.slice(1)), limit);
+  assert.equal(hands.whiteKeyOffsetLimit(false, roll([60, 63, 67])), limit);
+});
+
+test('assignment respects attack order and ignores the order of simultaneous parts', () => {
+  const notes = splitRoll([57, 60, 64], 2, 76);
+  const reversed = [notes[1], notes[0], ...notes.slice(2)];
+  const assigned = hands.assignRolledVoices(reversed);
+  assert.deepEqual(assigned.map(n => n.id), reversed.map(n => n.id));
+  assert.deepEqual(assigned.map(n => n.hand), ['right', 'left', 'left', 'left']);
+});
+
+test('leave independent voices, crossovers, short notes and unreachable rolls intact', () => {
+  for (const change of [
+    ns => { ns[1].velocity = ns[0].velocity; },
+    ns => { ns[2].isCrossover = true; },
+    ns => { ns[3].durationBeats = 0.05; },
+    ns => { ns[3].startBeat = 0.5; },
+    ns => { ns[3].midi = 73; },
+    ns => { ns[0].midi -= 12; },
+    ns => { ns[2].midi = ns[3].midi; },
+    ns => { ns.push({ ...ns[0], id: 'jump', midi: 36, startBeat: 1 }); },
+    ns => { ns.unshift({ ...ns[0], id: 'bass', midi: 38, startBeat: -1 }); },
+  ]) {
+    const notes = splitRoll([60, 64, 67], 2, 79);
+    change(notes);
+    const original = structuredClone(notes);
+    assert.deepEqual(hands.assignRolledVoices(notes), original);
+  }
+});
+
+test('an over-wide roll moves off its bass without refingering the held keys', () => {
+  const notes = roll([72, 79, 84, 88], 'right');
+  const frames = notes.map(n => snapshot(notes, n.startBeat));
+  assert.deepEqual(frames[2].activeNotes.map(n => n.midi), [72, 79, 84]);
+  assert.deepEqual(frames[3].activeNotes.map(n => n.midi), [79, 84, 88]);
+  for (const { activeNotes, displaySong } of frames) {
+    const fingers = activeNotes.map(n => n.finger);
+    assert.ok(fingers.every((f, i) => !i || f > fingers[i - 1]));
+    assert.deepEqual(fingers, activeNotes.map(n => displaySong.notes.find(m => m.id === n.id).finger));
+  }
+});
+
+test('pedal lets the wrist follow a roll before the last attack would overextend it', () => {
+  const notes = roll([72, 79, 84, 88], 'right');
+  const song = { notes, bpm: 96, pedalEvents: [{ startBeat: 0, endBeat: 2 }] };
+  const planner = createHandPlanner();
+  const frame = currentBeat => planner.contactSnapshot({ currentBeat }, song,
+    { handMode: 'both', showHands: true }).activeNotes.map(n => [n.midi, n.finger]);
+  assert.deepEqual(frame(0), [[72, 1]]);
+  assert.deepEqual(frame(0.062), [[72, 1], [79, 2]]);
+  assert.deepEqual(frame(0.188), [[79, 2], [84, 4]]);
+  assert.deepEqual(frame(0.25), [[79, 2], [84, 4], [88, 5]]);
+  assert.deepEqual(frame(0.22), [[79, 2], [84, 4]]);
+  assert.equal(notes[0].durationBeats, 2);
+});
+
+test('a descending roll only frees the high key early with continuous pedal coverage', () => {
+  const notes = roll([76, 69, 64, 60]);
+  for (const endBeat of [0.15, 1]) {
+    const song = { notes, bpm: 96, pedalEvents: [{ startBeat: 0, endBeat }] };
+    const frame = createHandPlanner().contactSnapshot({ currentBeat: 0.188 }, song,
+      { handMode: 'both', showHands: true });
+    assert.deepEqual(frame.activeNotes.map(n => n.midi), endBeat < 0.25 ? [64, 69, 76] : [64, 69]);
+  }
+});

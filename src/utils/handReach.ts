@@ -21,8 +21,9 @@ export const MAX_LEFT_RESCUE_MIDI = 72;
 /** Anchor window (beats) treating near-simultaneous attacks as a single chord onset. */
 export const HAND_ANCHOR_WINDOW_BEATS = 0.06;
 
-/** Maximum onset gap (beats) between adjacent steps of a rolled (arpeggiated) chord. */
-export const ROLLED_CHORD_MAX_STEP_BEATS = 0.12;
+/** Allow a rounded eighth of a beat in an otherwise tightly connected roll. */
+export const ROLLED_CHORD_MAX_STEP_BEATS = 0.14;
+export const ROLLED_CHORD_TIGHT_STEP_BEATS = 0.12;
 
 /** Maximum total onset spread (beats) from the first to last note of a rolled chord. */
 export const ROLLED_CHORD_MAX_SPREAD_BEATS = 0.3;
@@ -37,6 +38,60 @@ export const ROLLED_CHORD_MIN_OVERLAP_BEATS = 0.2;
 export const MAX_HAND_POLYPHONY = 5;
 
 const BEAT_EPS = 1e-6;
+
+/**
+ * Restore a quiet ascending accompaniment split by a pitch-based hand boundary.
+ * Decide before playback so practice filters and visual cues agree from attack
+ * to release. Only borrow from below a distinct, louder upper voice.
+ */
+export function assignRolledVoices(notes: NoteEvent[]): NoteEvent[] {
+  let result = notes;
+  let heldUntil = -Infinity;
+  const end = (n: NoteEvent) => n.startBeat + n.durationBeats;
+  for (let i = 0; i < notes.length; i++) {
+    const first = notes[i];
+    const second = notes[i + 1];
+    const reversed = second && second.startBeat === first.startBeat && first.hand === 'right';
+    const bass = reversed ? second : first;
+    const top = reversed ? first : second;
+    const hasSustain = heldUntil > bass.startBeat + BEAT_EPS;
+    heldUntil = Math.max(heldUntil, end(first));
+    if (hasSustain || !top || bass.hand !== 'left' || top.hand !== 'right' ||
+        bass.isCrossover || top.isCrossover || top.startBeat - bass.startBeat > HAND_ANCHOR_WINDOW_BEATS ||
+        top.velocity - bass.velocity < 0.1) continue;
+
+    let last = bass;
+    let minEnd = end(bass);
+    let maxEnd = minEnd;
+    let j = i + 2;
+    for (; j < notes.length && j - i <= MAX_HAND_POLYPHONY; j++) {
+      const n = notes[j];
+      const gap = n.startBeat - last.startBeat;
+      if (gap <= BEAT_EPS || gap > ROLLED_CHORD_MAX_STEP_BEATS + BEAT_EPS ||
+          n.startBeat - bass.startBeat > ROLLED_CHORD_MAX_SPREAD_BEATS + BEAT_EPS ||
+          n.isCrossover || n.midi <= last.midi || n.midi >= top.midi ||
+          n.midi > MAX_LEFT_RESCUE_MIDI || n.midi - bass.midi > MAX_CROSS_BEAT_SPAN_SEMITONES ||
+          Math.abs(n.velocity - bass.velocity) > 0.06) break;
+      minEnd = Math.min(minEnd, end(n));
+      maxEnd = Math.max(maxEnd, end(n));
+      last = n;
+    }
+    if (j - i < 4 || last.hand !== 'right' || end(top) <= last.startBeat ||
+        maxEnd - minEnd > ROLLED_CHORD_MAX_END_DIFF_BEATS + BEAT_EPS ||
+        minEnd - last.startBeat < ROLLED_CHORD_MIN_OVERLAP_BEATS ||
+        (notes[j] && notes[j].startBeat <= bass.startBeat + ROLLED_CHORD_MAX_SPREAD_BEATS)) continue;
+    // Leave the original split if the bass hand has to leave before the roll ends.
+    let k = j;
+    while (k < notes.length && notes[k].startBeat < maxEnd - BEAT_EPS && notes[k].hand === 'right') k++;
+    if (k < notes.length && notes[k].startBeat < maxEnd - BEAT_EPS) continue;
+
+    if (result === notes) result = notes.slice();
+    for (let k = i + 2; k < j; k++) {
+      if (notes[k].hand === 'right') result[k] = { ...notes[k], hand: 'left' };
+    }
+  }
+  return result;
+}
 
 interface OnsetBucket {
   repBeat: number;
@@ -124,7 +179,7 @@ function sortByMidiAsc(arr: NoteEvent[]): void {
  *
  * Normally this is `latestStartBeat - HAND_ANCHOR_WINDOW_BEATS` (0.06 beats).
  * When earlier onset buckets chain smoothly onto the latest onset as a **rolled chord**
- * (adjacent onset gap `<= 0.12` beats, total roll spread `<= 0.30` beats, matching chord
+ * (adjacent onset gap `<= 0.14` beats, total roll spread `<= 0.30` beats, matching chord
  * release `<= 0.25` beats OR monotonically rolled chord tones remaining active together
  * for `>= 0.20` beats after the latest onset) AND the combined group stays within
  * `MAX_HAND_SPAN_SEMITONES` (13) and `MAX_HAND_POLYPHONY` (5), the cutoff extends backward
@@ -210,7 +265,8 @@ export function computeUnifiedAnchorCutoff(sorted: readonly NoteEvent[]): number
     bucket.notes.push(n);
   }
 
-  let extended = false;
+  let cutoff = baseCutoff;
+  let totalStep = 0;
   let rollDir: -1 | 0 | 1 = 0; // +1 = ascending roll (earlier notes lower), -1 = descending roll
 
   for (let b = 0; b < scratchAnchorBuckets.length; b++) {
@@ -235,7 +291,8 @@ export function computeUnifiedAnchorCutoff(sorted: readonly NoteEvent[]): number
       if (endBeat > bMaxEnd) bMaxEnd = endBeat;
     }
 
-    if (anchorMinStart - bMaxStart > ROLLED_CHORD_MAX_STEP_BEATS + BEAT_EPS) break;
+    const step = anchorMinStart - bMaxStart;
+    if (step > ROLLED_CHORD_MAX_STEP_BEATS + BEAT_EPS) break;
     if (latestBeat - bMinStart > ROLLED_CHORD_MAX_SPREAD_BEATS + BEAT_EPS) break;
 
     const nextMinMidi = bMinMidi < anchorMinMidi ? bMinMidi : anchorMinMidi;
@@ -259,6 +316,7 @@ export function computeUnifiedAnchorCutoff(sorted: readonly NoteEvent[]): number
       isMonotonic && nextMinEnd - latestBeat >= ROLLED_CHORD_MIN_OVERLAP_BEATS - BEAT_EPS;
 
     if (!endsMatch && !sustainedTogether) break;
+    if (step > ROLLED_CHORD_TIGHT_STEP_BEATS + BEAT_EPS && (!endsMatch || !sustainedTogether)) break;
 
     anchorCount += bLen;
     anchorMinMidi = nextMinMidi;
@@ -267,10 +325,15 @@ export function computeUnifiedAnchorCutoff(sorted: readonly NoteEvent[]): number
     anchorMinEnd = nextMinEnd;
     anchorMaxEnd = nextMaxEnd;
     rollDir = nextRollDir;
-    extended = true;
+    // A loose step needs a faster one in the same roll. An unrelated sustain
+    // outside the window must never qualify an isolated pair.
+    totalStep += step;
+    if (totalStep <= (b + 1) * ROLLED_CHORD_TIGHT_STEP_BEATS + BEAT_EPS) {
+      cutoff = anchorMinStart - BEAT_EPS;
+    }
   }
 
-  return extended ? anchorMinStart - BEAT_EPS : baseCutoff;
+  return cutoff;
 }
 
 /**
@@ -431,6 +494,21 @@ function tryRescueEdgeNotes(
       : MAX_CROSS_BEAT_SPAN_SEMITONES;
     if (nextDstMax - nextDstMin > maxAllowedSpan) break;
 
+    // A unison already covered by the receiving hand needs no second finger.
+    const unison = dst.findIndex(n => n.midi === candidate.midi);
+    if (unison !== -1) {
+      const other = dst[unison];
+      // Keep an ongoing contact through a shorter doubled attack. Both sound
+      // events remain in the score, but the physical key has only one release.
+      if (candidate.startBeat + candidate.durationBeats > other.startBeat + other.durationBeats + BEAT_EPS) {
+        dst[unison] = candidate;
+        dstLatestBeat = Math.max(dstLatestBeat, candidate.startBeat);
+      }
+      src.splice(candIdx, 1);
+      inspectSimultaneousOverload(src);
+      continue;
+    }
+
     // Never overload the receiving hand or force it to drop its own notes
     scratchTrialDst.length = 0;
     for (let i = 0; i < dst.length; i++) scratchTrialDst.push(dst[i]);
@@ -452,7 +530,7 @@ function tryRescueEdgeNotes(
 /**
  * Resolves a single hand using whole-chord consistent release:
  * - Always anchors on the newest unified chord onset (simultaneous `0.06`-beat onset, or
- *   a physically playable rolled chord chaining backward within `0.12`-beat steps / `0.30`-beat
+ *   a physically playable rolled chord chaining backward within `0.14`-beat steps / `0.30`-beat
  *   total spread, `<= 13` semitones, `<= 5` notes).
  * - Groups earlier sustained notes into `0.06`-beat chord buckets.
  * - Admits an earlier bucket ONLY if ALL of its notes fit together within

@@ -9,6 +9,7 @@ import type {
   SongDetailedMeta,
 } from '../types/piano';
 import { SONGS } from './songs';
+import { assignRolledVoices } from '../utils/handReach';
 import { MUSETRAINER_CATALOG } from './catalog/musetrainerCatalog';
 import { BEGINNER_EXTRA_CATALOG } from './catalog/beginnerExtraCatalog';
 import { ETUDE_CATALOG } from './catalog/etudeCatalog';
@@ -295,7 +296,7 @@ export async function loadSongBySlug(
       description: entry.description,
       techniqueFocus: entry.techniqueFocus,
       accentColor: entry.accentColor,
-      notes: payload.notes,
+      notes: assignRolledVoices(payload.notes),
       pedalEvents: Array.isArray(payload.pedalEvents) ? payload.pedalEvents : [],
       dynamics: Array.isArray(payload.dynamics) ? payload.dynamics : [],
     };
@@ -306,7 +307,9 @@ export async function loadSongBySlug(
 
   const builtin = BUILTIN_MAP.get(entry.id);
   if (builtin) {
-    const songWithSlug: SongDefinition = { ...builtin, slug: entry.slug, description: entry.description };
+    const songWithSlug: SongDefinition = {
+      ...builtin, notes: assignRolledVoices(builtin.notes), slug: entry.slug, description: entry.description,
+    };
     LOADED_SONG_CACHE.set(entry.id, songWithSlug);
     return songWithSlug;
   }

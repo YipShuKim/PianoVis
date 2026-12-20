@@ -44,6 +44,18 @@ export interface PianoVisAuditState {
     minIdleTipClearance: number;
     minPalmUndersideY: number;
   };
+  biomechanics?: {
+    nonThumbOrderInversion: number;
+    thumbFingerIllegalCross: number;
+    fingerCapsuleSelfIntersect: number;
+    sameKeyMultiFinger: number;
+    excessiveMcpSplay: number;
+    palmOverStretch: number;
+    twoHandCollision: number;
+    activeBlackKeySideClip: number;
+    activeFloat: number;
+    maxSpreadX: number;
+  };
 }
 
 export interface PianoSceneCallbacks {
@@ -1272,6 +1284,7 @@ export class PianoSceneManager {
       litScoreKeys: this.keyboard.getAuditLitScoreKeys(),
       activeFingertips: this.hands.getAuditFingertips(),
       clearance: this.hands.getAuditClearance(),
+      biomechanics: this.hands.getAuditBiomechanics(),
     };
   }
 

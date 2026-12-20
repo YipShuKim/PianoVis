@@ -14,6 +14,7 @@ import { metronomeAudio } from './audio/metronomeAudio';
 import { solfegeVoiceAudio } from './audio/solfegeVoiceAudio';
 import { getCatalogEntryBySlug, loadSongBySlug } from './data/songCatalog';
 import { getPlayCounts, PlayCountsMap, recordSongPlay } from './utils/playHistory';
+import { reportClientEvent, setDiagSongId } from './utils/clientErrorLogger';
 import {
   CategoryFilter,
   DEFAULT_HOME_FILTERS,
@@ -256,6 +257,10 @@ export const App: React.FC = () => {
       }
       const message =
         err instanceof Error ? err.message : `乐谱加载失败：${label ?? songSlug}`;
+      reportClientEvent('score_load_fail', {
+        songId: uiId ?? getCatalogEntryBySlug(songSlug)?.id ?? songSlug,
+        message,
+      });
       setLoadError(message);
       setSelectedSong(null);
     } finally {
@@ -268,6 +273,11 @@ export const App: React.FC = () => {
       }
     }
   }, []);
+
+  // Keep current song ID synced for client diagnostic telemetry
+  useEffect(() => {
+    setDiagSongId(selectedSong?.id ?? '');
+  }, [selectedSong]);
 
   // Persist user visualizer settings
   useEffect(() => {
@@ -386,6 +396,10 @@ export const App: React.FC = () => {
 
       const songSlug = entry.slug;
       if (!songSlug) {
+        reportClientEvent('score_load_fail', {
+          songId: entry.id,
+          message: 'missing_slug',
+        });
         setLoadError(`乐谱未找到：${entry.titleZh}`);
         return;
       }

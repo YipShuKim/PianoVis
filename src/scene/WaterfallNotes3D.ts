@@ -1427,10 +1427,38 @@ export class WaterfallNotes3D {
   }
 
   public dispose(): void {
-    this.disposables.forEach((d) => d.dispose());
+    for (const d of this.disposables) {
+      d.dispose();
+      const image = (d as { image?: unknown }).image;
+      if (
+        image &&
+        typeof HTMLCanvasElement !== 'undefined' &&
+        image instanceof HTMLCanvasElement
+      ) {
+        image.width = 0;
+        image.height = 0;
+      }
+    }
     this.disposables.length = 0;
+    if (this.badgeAtlasCanvas) {
+      this.badgeAtlasCanvas.width = 0;
+      this.badgeAtlasCanvas.height = 0;
+    }
+    if (this.backdropCanvas) {
+      this.backdropCanvas.width = 0;
+      this.backdropCanvas.height = 0;
+    }
+    this.badgeAtlasCtx = null;
+    this.backdropCtx = null;
+    this.lastSong = null;
+    this.chordsByNoteId = new Map();
+    this.chordGaps = new Float32Array(0);
     this.clearBadgeEntries();
     this.chordCenters.length = 0;
     this.noteBadges.length = 0;
+    this.resolvedLeftNotes.length = 0;
+    this.resolvedRightNotes.length = 0;
+    this.runwayGroup.clear();
+    this.group.clear();
   }
 }

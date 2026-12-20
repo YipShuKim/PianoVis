@@ -603,6 +603,7 @@ export class PianoKeyboard3D {
       damperRailGeo,
       damperLipGeo,
       bracketGeo,
+      brackets,
     );
 
     // 7. Concert hall floor plane (Phong replaces expensive clearcoat PBR across full viewport)
@@ -861,6 +862,9 @@ export class PianoKeyboard3D {
       whiteMat,
       blackMat,
       stripMat,
+      this.whiteKeyInstanced,
+      this.blackKeyInstanced,
+      this.stripInstanced,
       labelGeo,
       this.labelMat,
       this.labelNoteAtlas,
@@ -932,7 +936,7 @@ export class PianoKeyboard3D {
     }
     this.freezeStatic(this.rippleInstanced);
     this.group.add(this.rippleInstanced);
-    this.disposables.push(rippleMat);
+    this.disposables.push(rippleMat, this.rippleInstanced);
 
     for (let i = 0; i < RIPPLE_POOL_SIZE; i++) {
       this.ripplePool.push({
@@ -1389,10 +1393,28 @@ export class PianoKeyboard3D {
   }
 
   public dispose(): void {
-    this.disposables.forEach((d) => d.dispose());
+    for (const d of this.disposables) {
+      d.dispose();
+      const image = (d as { image?: unknown }).image;
+      if (
+        image &&
+        typeof HTMLCanvasElement !== 'undefined' &&
+        image instanceof HTMLCanvasElement
+      ) {
+        image.width = 0;
+        image.height = 0;
+      }
+    }
     this.disposables = [];
+    this.whiteKeyInstanced.userData = {};
+    this.blackKeyInstanced.userData = {};
+    this.ripplePool.length = 0;
+    this.filteredLeftNotes.length = 0;
+    this.filteredRightNotes.length = 0;
     this.keyList.length = 0;
     this.keyByMidi.fill(null);
     this.interactiveMeshes.length = 0;
+    this.damperBarGroup.clear();
+    this.group.clear();
   }
 }

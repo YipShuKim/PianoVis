@@ -14,6 +14,10 @@ import {
 import { PianoKeyboard3D } from './PianoKeyboard3D';
 import { TranslucentHands3D } from './TranslucentHands3D';
 import { WaterfallNotes3D } from './WaterfallNotes3D';
+import {
+  registerDiagSnapshotProvider,
+  reportClientEvent,
+} from '../utils/clientErrorLogger';
 
 export interface PianoVisAuditFingertip {
   hand: 'left' | 'right';
@@ -97,9 +101,18 @@ export class PianoSceneManager {
   private lastFrameTime = 0;
   private elapsedTime = 0;
   private disposed = false;
+  private contextLost = false;
   private lastWidth = 0;
   private lastHeight = 0;
   private lastDpr = 0;
+  private readonly unregisterDiag: () => void;
+
+  // Sustained slow-frame telemetry during active playback
+  private jankWindowStartMs = 0;
+  private jankFrameCount = 0;
+  private jankFrameSumMs = 0;
+  private jankMaxFrameMs = 0;
+  private lastAvgFrameMs = 0;
 
   // Smart camera framing state
   private lastSongId = '';
@@ -255,14 +268,36 @@ export class PianoSceneManager {
     this.boundWindowBlur = () => this.cancelActiveInteractions();
     this.boundContextLost = (e) => {
       e.preventDefault();
+      this.contextLost = true;
       this.releaseWarmingHands();
+      reportClientEvent('webgl_context_lost', {
+        songId: this.lastSongId,
+        message: 'WebGL context lost',
+        meta: { dpr: this.lastDpr, w: this.lastWidth, h: this.lastHeight },
+      });
       this.callbacks.onContextLost?.();
     };
     this.boundContextRestored = () => {
+      this.contextLost = false;
+      this.cameraSettled = false;
+      this.lastFrameTime = performance.now();
+      this.resetJankWindow();
       this.callbacks.onContextRestored?.();
     };
     this.boundAuditFn = () => this.getAuditState();
     (window as unknown as Record<string, unknown>).__PIANOVIS_AUDIT__ = this.boundAuditFn;
+    this.unregisterDiag = registerDiagSnapshotProvider('webgl', () => ({
+      contextLost: this.contextLost,
+      disposed: this.disposed,
+      avgFrameMs: Number(this.lastAvgFrameMs.toFixed(1)),
+      dpr: this.lastDpr,
+      w: this.lastWidth,
+      h: this.lastHeight,
+      programs: this.renderer.info.programs?.length ?? 0,
+      textures: this.renderer.info.memory.textures,
+      geometries: this.renderer.info.memory.geometries,
+      calls: this.renderer.info.render.calls,
+    }));
 
     dom.addEventListener('pointerdown', this.boundPointerDown);
     dom.addEventListener('pointermove', this.boundPointerMove);
@@ -927,15 +962,61 @@ export class PianoSceneManager {
     }
   }
 
+  private resetJankWindow(): void {
+    this.jankWindowStartMs = 0;
+    this.jankFrameCount = 0;
+    this.jankFrameSumMs = 0;
+    this.jankMaxFrameMs = 0;
+  }
+
   private tick(now: number): void {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.boundTick);
 
-    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+    const rawFrameMs = now - this.lastFrameTime;
+    const dt = Math.min(0.05, Math.max(0.001, rawFrameMs / 1000));
     this.lastFrameTime = now;
+    if (this.contextLost) {
+      this.resetJankWindow();
+      return;
+    }
     this.elapsedTime += dt;
 
     const playback = this.snapshotRef?.current ?? this.latestSnapshot;
+    if (playback?.isPlaying && (typeof document === 'undefined' || !document.hidden)) {
+      if (rawFrameMs > 0 && rawFrameMs < 2000) {
+        if (this.jankWindowStartMs === 0) {
+          this.jankWindowStartMs = now;
+        }
+        this.jankFrameCount++;
+        this.jankFrameSumMs += rawFrameMs;
+        if (rawFrameMs > this.jankMaxFrameMs) {
+          this.jankMaxFrameMs = rawFrameMs;
+        }
+        const elapsedMs = now - this.jankWindowStartMs;
+        if (elapsedMs >= 2000 && this.jankFrameCount >= 6) {
+          const avgMs = this.jankFrameSumMs / this.jankFrameCount;
+          this.lastAvgFrameMs = avgMs;
+          if (avgMs > 120) {
+            reportClientEvent('render_jank', {
+              songId: this.lastSongId,
+              message: 'sustained_slow_frames',
+              meta: {
+                avgMs: Math.round(avgMs),
+                maxMs: Math.round(this.jankMaxFrameMs),
+                frames: this.jankFrameCount,
+                dpr: this.lastDpr,
+              },
+            });
+          }
+          this.resetJankWindow();
+        }
+      } else {
+        this.resetJankWindow();
+      }
+    } else if (this.jankFrameCount > 0) {
+      this.resetJankWindow();
+    }
     if (playback && this.latestSong && this.latestSettings) {
       const song = this.latestSong;
       const settings = this.latestSettings;
@@ -1060,7 +1141,10 @@ export class PianoSceneManager {
     if (win.__PIANOVIS_AUDIT__ === this.boundAuditFn) {
       delete win.__PIANOVIS_AUDIT__;
     }
+    this.unregisterDiag();
     this.disposed = true;
+    this.contextLost = false;
+    this.resetJankWindow();
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -1089,6 +1173,13 @@ export class PianoSceneManager {
     this.releaseWarmingHands();
     this.hands.dispose();
     this.waterfall.dispose();
+    this.scene.clear();
+
+    this.latestSnapshot = null;
+    this.snapshotRef = null;
+    this.latestSong = null;
+    this.latestSettings = null;
+    this.latestManualNotes = [];
 
     this.renderer.dispose();
     try {

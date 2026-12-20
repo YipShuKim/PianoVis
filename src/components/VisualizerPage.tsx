@@ -25,6 +25,7 @@ import { pianoAudio } from '../audio/pianoAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
 import { solfegeVoiceAudio } from '../audio/solfegeVoiceAudio';
 import { LeadMelodyNote } from '../utils/leadMelody';
+import { reportClientEvent } from '../utils/clientErrorLogger';
 import { PianoStage3D } from './PianoStage3D';
 import { SheetMusicView } from './SheetMusicView';
 import { ControlBar } from './ControlBar';
@@ -163,6 +164,17 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const stageMountedRef = useRef(false);
   const pendingPlayRef = useRef(false);
   const coldLoadRef = useRef(!pianoAudio.getAudioContext());
+  const manualPlayStartRef = useRef<{ startedAt: number; songId: string } | null>(null);
+  const playLagRafRef = useRef<number | null>(null);
+  const hiddenAtRef = useRef<number>(0);
+
+  const cancelPlayLagMeasure = useCallback(() => {
+    manualPlayStartRef.current = null;
+    if (playLagRafRef.current !== null) {
+      cancelAnimationFrame(playLagRafRef.current);
+      playLagRafRef.current = null;
+    }
+  }, []);
 
   // All transport paths share this gate. Never run the score on a fallback
   // performance clock while WebKit is still deciding whether audio can start.
@@ -179,6 +191,31 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const snap = engine.getSnapshot();
     if (snap.currentBeat >= snap.totalBeats - 0.05) engine.seekBeat(0);
     engine.play();
+
+    const marker = manualPlayStartRef.current;
+    if (marker) {
+      manualPlayStartRef.current = null;
+      if (playLagRafRef.current !== null) {
+        cancelAnimationFrame(playLagRafRef.current);
+      }
+      playLagRafRef.current = requestAnimationFrame(() => {
+        playLagRafRef.current = null;
+        if (engineRef.current !== engine || !engine.getSnapshot().isPlaying) return;
+        const elapsedMs = performance.now() - marker.startedAt;
+        if (elapsedMs > 280) {
+          const audioSnap = pianoAudio.getDiagSnapshot();
+          reportClientEvent('play_start_lag', {
+            songId: marker.songId,
+            message: 'manual_play_lag',
+            meta: {
+              ms: Math.round(elapsedMs),
+              audioState: audioSnap.state,
+              rawLatencyMs: audioSnap.rawLatencyMs,
+            },
+          });
+        }
+      });
+    }
   }, []);
 
   // Let the controls paint and sample loading start before the cold WebGL work.
@@ -435,6 +472,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
     return () => {
       clearAutoPlayTimer();
+      cancelPlayLagMeasure();
       pendingPlayRef.current = false;
       unsubSnapshot();
       unsubNoteOn();
@@ -453,7 +491,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
     };
-  }, [song, clearAutoPlayTimer, syncDomFromSnapshot]);
+  }, [song, clearAutoPlayTimer, cancelPlayLagMeasure, syncDomFromSnapshot]);
 
   // Preserve the original 500 ms for samples and hands to settle after WebGL
   // initialization. A manual transport action can cancel this even before mount.
@@ -522,11 +560,13 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     if (engine.getSnapshot().isPlaying) {
       const wasRunning = pianoAudio.isAudioRunning();
       pendingPlayRef.current = false;
+      cancelPlayLagMeasure();
       engine.pause();
       if (wasRunning) return;
     }
+    manualPlayStartRef.current = { startedAt: performance.now(), songId: song.id };
     requestPlayback(engine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
-  }, [clearAutoPlayTimer, requestPlayback]);
+  }, [clearAutoPlayTimer, cancelPlayLagMeasure, requestPlayback, song.id]);
 
   const handleRestart = useCallback(() => {
     clearAutoPlayTimer();
@@ -534,8 +574,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     if (!engine) return;
     engine.pause();
     engine.seekBeat(0);
+    manualPlayStartRef.current = { startedAt: performance.now(), songId: song.id };
     requestPlayback(engine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
-  }, [clearAutoPlayTimer, requestPlayback]);
+  }, [clearAutoPlayTimer, requestPlayback, song.id]);
 
   const handleSeekBeat = useCallback((beat: number) => {
     clearAutoPlayTimer();
@@ -544,13 +585,14 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const handleBackHome = useCallback(() => {
     clearAutoPlayTimer();
+    cancelPlayLagMeasure();
     pendingPlayRef.current = false;
     engineRef.current?.pause();
     pianoAudio.stopAll();
     metronomeAudio.stopAll();
     solfegeVoiceAudio.stopAll();
     onBackHome();
-  }, [clearAutoPlayTimer, onBackHome]);
+  }, [clearAutoPlayTimer, cancelPlayLagMeasure, onBackHome]);
 
   const handleUserNoteOn = useCallback(
     (midi: number, velocity: number) => {
@@ -687,7 +729,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const handleHide = () => {
       if (hidden) return;
       hidden = true;
+      hiddenAtRef.current = performance.now();
       wasRunningBeforeHide = pianoAudio.isAudioRunning();
+      cancelPlayLagMeasure();
       const engine = engineRef.current;
       if (engine?.getSnapshot().isPlaying) {
         pendingPlayRef.current = true;
@@ -698,9 +742,14 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       solfegeVoiceAudio.stopAll();
     };
 
-    const handleShow = () => {
+    const handleShow = (fromBfcache = false) => {
       if (document.hidden) return;
       hidden = false;
+      const hiddenDurationMs = hiddenAtRef.current > 0 ? performance.now() - hiddenAtRef.current : 0;
+      hiddenAtRef.current = 0;
+      if (fromBfcache || hiddenDurationMs >= 5000) {
+        pianoAudio.maybeHealHighLatency('background-return', { fromGesture: false });
+      }
       const engine = engineRef.current;
       if (!engine) return;
       if (pianoAudio.isAudioRunning()) {
@@ -715,22 +764,23 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       if (document.visibilityState === 'hidden') {
         handleHide();
       } else {
-        handleShow();
+        handleShow(false);
       }
     };
 
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
-        handleShow();
+        handleShow(true);
       }
     };
 
     const onFocus = () => {
-      if (wasRunningBeforeHide && !pianoAudio.isAudioRunning()) handleShow();
+      if (wasRunningBeforeHide && !pianoAudio.isAudioRunning()) handleShow(false);
     };
 
     const onPopState = () => {
       clearAutoPlayTimer();
+      cancelPlayLagMeasure();
       pendingPlayRef.current = false;
       engineRef.current?.pause();
       pianoAudio.stopAll();
@@ -750,7 +800,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       window.removeEventListener('pagehide', handleHide);
       window.removeEventListener('popstate', onPopState);
     };
-  }, [clearAutoPlayTimer, requestPlayback, startPlaybackIfReady]);
+  }, [clearAutoPlayTimer, cancelPlayLagMeasure, requestPlayback, startPlaybackIfReady]);
 
   useEffect(() => {
     const onGesture = (e: Event) => {

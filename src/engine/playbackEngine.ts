@@ -79,6 +79,7 @@ function createSchedulerWorker(): { worker: Worker; url: string } | null {
   if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') {
     return null;
   }
+  let url: string | null = null;
   try {
     const source = `
 let timerId = null;
@@ -98,10 +99,17 @@ self.onmessage = function (e) {
 };
 `;
     const blob = new Blob([source], { type: 'application/javascript' });
-    const url = URL.createObjectURL(blob);
+    url = URL.createObjectURL(blob);
     const worker = new Worker(url);
     return { worker, url };
   } catch {
+    if (url) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // ignore
+      }
+    }
     return null;
   }
 }
@@ -261,6 +269,7 @@ export class PlaybackEngine {
 
     this.pedalActive = this.computePedalActiveAtBeat(this.currentBeat);
     this.emitSnapshot();
+    this.cancelRaf();
     this.rafId = requestAnimationFrame(this.tick);
   }
 
@@ -425,6 +434,13 @@ export class PlaybackEngine {
     this.disposed = true;
     this.stopInternal(false);
     this.destroySchedulerWorker();
+    this.song = null;
+    this.pedalTransitions = [];
+    this.leadMelodyNotes = [];
+    this.leadMelodyIdSet.clear();
+    this.scheduledNoteMap.clear();
+    this.scheduledLeadNote = null;
+    this.clockSource = null;
     this.snapshotListeners.clear();
     this.noteOnListeners.clear();
     this.noteOffListeners.clear();
@@ -825,6 +841,7 @@ export class PlaybackEngine {
     this.stopSchedulerTimer();
     if (this.schedulerWorker) {
       this.schedulerWorker.onmessage = null;
+      this.schedulerWorker.onerror = null;
       this.schedulerWorker.terminate();
       this.schedulerWorker = null;
     }

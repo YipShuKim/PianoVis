@@ -450,7 +450,8 @@ export class TranslucentHands3D {
   private readonly auraTexture: THREE.CanvasTexture;
   private readonly auraGeo: THREE.PlaneGeometry;
   private readonly sharedPrepassMat: THREE.MeshBasicMaterial;
-  private readonly measureCtx: CanvasRenderingContext2D | null;
+  private readonly measureCanvas: HTMLCanvasElement;
+  private measureCtx: CanvasRenderingContext2D | null;
   private disposed = false;
 
   // Reusable scratch objects (zero per-frame heap allocations)
@@ -503,7 +504,8 @@ export class TranslucentHands3D {
       opacity: 1,
       side: THREE.FrontSide,
     });
-    this.measureCtx = document.createElement('canvas').getContext('2d');
+    this.measureCanvas = document.createElement('canvas');
+    this.measureCtx = this.measureCanvas.getContext('2d');
     this.disposables.push(this.auraTexture, this.auraGeo, this.sharedPrepassMat);
 
     // Pre-warm common finger (1..5) and solfege (Do..Si) textures to avoid mid-frame canvas bursts
@@ -873,6 +875,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     if (!sourceMesh) {
       console.warn(`[TranslucentHands3D] No SkinnedMesh found in ${rig.hand} hand GLB.`);
+      this.disposeObject3D(sceneRoot);
       return;
     }
 
@@ -880,11 +883,16 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const wristBone = boneByName.get('wrist');
     if (!wristBone) {
       console.warn(`[TranslucentHands3D] Missing wrist bone in ${rig.hand} hand GLB.`);
+      this.disposeObject3D(sceneRoot);
       return;
     }
 
-    // Track original GLB geometries/materials for disposal
+    // Track original GLB geometries/materials/skeleton for disposal
+    const trackedSkeleton = skinnedMesh.skeleton;
     this.disposables.push(skinnedMesh.geometry);
+    if (trackedSkeleton) {
+      this.disposables.push(trackedSkeleton);
+    }
     const oldMats = Array.isArray(skinnedMesh.material)
       ? skinnedMesh.material
       : [skinnedMesh.material];
@@ -958,6 +966,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       const b3 = boneByName.get(names[3]);
       if (!b0 || !b1 || !b2 || !b3) {
         console.warn(`[TranslucentHands3D] Missing bones for ${rig.hand} finger ${f}`);
+        rig.palmGroup.remove(armature);
+        rig.armature = null;
+        rig.glassMat = null;
+        rig.uniforms = null;
+        this.disposeObject3D(sceneRoot);
         return;
       }
 
@@ -2573,7 +2586,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
   }
 
   private disposeObject3D(obj: THREE.Object3D): void {
+    const skeletons = new Set<THREE.Skeleton>();
     obj.traverse((child) => {
+      const skinned = child as THREE.SkinnedMesh;
+      if (skinned.isSkinnedMesh && skinned.skeleton) {
+        skeletons.add(skinned.skeleton);
+      }
       const mesh = child as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
       if (mesh.material) {
@@ -2581,6 +2599,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         mats.forEach((m) => m.dispose());
       }
     });
+    skeletons.forEach((s) => s.dispose());
   }
 
   public update(
@@ -2812,8 +2831,40 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
   public dispose(): void {
     this.disposed = true;
-    this.disposables.forEach((d) => d.dispose());
+    for (const d of this.disposables) {
+      d.dispose();
+      const image = (d as { image?: unknown }).image;
+      if (
+        image &&
+        typeof HTMLCanvasElement !== 'undefined' &&
+        image instanceof HTMLCanvasElement
+      ) {
+        image.width = 0;
+        image.height = 0;
+      }
+    }
     this.disposables.length = 0;
     this.badgeTextures.clear();
+    this.measureCanvas.width = 0;
+    this.measureCanvas.height = 0;
+    this.measureCtx = null;
+
+    for (const rig of [this.leftRig, this.rightRig]) {
+      rig.poses = [];
+      rig.chordBadge = null;
+      rig.chains.length = 0;
+      rig.armature = null;
+      rig.glassMat = null;
+      rig.uniforms = null;
+      rig.activeNotes.length = 0;
+      rig.palmGroup.clear();
+      rig.root.clear();
+    }
+    this.plannedSong = undefined;
+    this.displaySong = undefined;
+    this.contacts.length = 0;
+    this.resolvedLeftNotes.length = 0;
+    this.resolvedRightNotes.length = 0;
+    this.group.clear();
   }
 }

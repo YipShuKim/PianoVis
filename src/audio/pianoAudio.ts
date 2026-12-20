@@ -1,5 +1,9 @@
 import type { AudioEngineMode } from '../types/piano';
 import { KEY_RANGE, midiToFreq } from '../utils/musicTheory';
+import {
+  registerDiagSnapshotProvider,
+  reportClientEvent,
+} from '../utils/clientErrorLogger';
 
 const SALAMANDER_BASE_URL = `${import.meta.env.BASE_URL}audio/salamander/`;
 
@@ -91,6 +95,12 @@ const FETCH_TIMEOUT_MS = 12000;
 const DRY_MIX = 0.78;
 const WET_MIX = 0.22;
 const HALL_IR_SECONDS = 2.2;
+
+const HIGH_LATENCY_REPORT_SEC = 0.2;
+const HIGH_LATENCY_HEAL_SEC = 0.3;
+const HIGH_LATENCY_RESET_SEC = 0.25;
+const HIGH_LATENCY_HEAL_COOLDOWN_MS = 30_000;
+const MAX_HIGH_LATENCY_HEALS = 2;
 
 const DAMPER_RELEASE_SEC = 0.28;
 const STEAL_RELEASE_SEC = 0.022;
@@ -352,6 +362,8 @@ export class PianoAudioEngine {
   private busNodes: AudioNode[] = [];
   private hammerNoiseBuffer: AudioBuffer | null = null;
   private stopMuted = false;
+  private busDirtySinceFlush = false;
+  private reverbFlushed = true;
   private reverbFlushTimer: number | null = null;
 
   private readonly sampleBuffers = new Map<number, AudioBuffer>();
@@ -378,6 +390,46 @@ export class PianoAudioEngine {
   private hiddenBeforeUnlock = false;
   private lastObservedAudioTime = -1;
   private lastObservedAdvanceMs = 0;
+
+  private rawLatencySec = 0;
+  private rawLatencySource: 'timestamp' | 'props' | 'none' = 'none';
+  private lastLatencyProbeMs = 0;
+  private highLatencySinceMs = 0;
+  private highLatencyPeakSec = 0;
+  private lastHighLatencyReportMs = 0;
+  private pendingLatencyHeal = false;
+  private highLatencyHealCount = 0;
+  private lastHighLatencyHealMs = 0;
+  private recreateCount = 0;
+  private readonly unregisterDiag: () => void;
+
+  constructor() {
+    this.unregisterDiag = registerDiagSnapshotProvider('audio', () =>
+      this.getDiagSnapshot(),
+    );
+  }
+
+  getDiagSnapshot(): Record<string, unknown> {
+    const ctx = this.ctx;
+    const rawMs = Math.round(this.rawLatencySec * 1000);
+    return {
+      state: ctx ? ctx.state : 'none',
+      sampleRate: ctx ? ctx.sampleRate : 0,
+      mode: this.engineMode,
+      loadedSamples: this.sampleBuffers.size,
+      activeVoices: this.activeVoices.size,
+      allVoices: this.allVoices.size,
+      sustainedVoices: this.sustainedVoices.size,
+      rawLatencyMs: rawMs,
+      latencySource: this.rawLatencySource,
+      pendingLatencyHeal: this.pendingLatencyHeal,
+      highLatencyHealCount: this.highLatencyHealCount,
+      recreateCount: this.recreateCount,
+      pedalTimelineLen: this.pedalTimeline.length,
+      stopMuted: this.stopMuted,
+      busDirty: this.busDirtySinceFlush,
+    };
+  }
 
   private observeHardwareClock(ctx: AudioContext): void {
     if (ctx.state !== 'running') {
@@ -480,10 +532,13 @@ export class PianoAudioEngine {
     return performance.now() / 1000;
   }
 
-  /** Returns estimated hardware output latency in seconds, clamped to [0, 0.25]. */
-  getOutputLatencySec(): number {
-    const ctx = this.ctx;
-    if (!ctx || ctx.state === 'closed') return 0;
+  private measureRawOutputLatency(ctx: AudioContext): {
+    latencySec: number;
+    source: 'timestamp' | 'props' | 'none';
+  } {
+    if (!ctx || ctx.state === 'closed') {
+      return { latencySec: 0, source: 'none' };
+    }
     // Prefer the live hardware output timestamp when valid so backends where
     // outputLatency already includes baseLatency are not counted twice.
     if (ctx.state === 'running' && typeof ctx.getOutputTimestamp === 'function') {
@@ -503,8 +558,8 @@ export class PianoAudioEngine {
           if (ageMs >= 0 && ageMs <= 250) {
             const heardContextTime = contextTime + ageMs / 1000;
             const impliedLatency = ctx.currentTime - heardContextTime;
-            if (Number.isFinite(impliedLatency) && impliedLatency >= 0 && impliedLatency <= 0.35) {
-              return clamp(impliedLatency, 0, 0.25);
+            if (Number.isFinite(impliedLatency) && impliedLatency >= 0 && impliedLatency <= 2.0) {
+              return { latencySec: impliedLatency, source: 'timestamp' };
             }
           }
         }
@@ -515,7 +570,124 @@ export class PianoAudioEngine {
     const raw =
       (Number.isFinite(ctx.outputLatency) ? ctx.outputLatency : 0) +
       (Number.isFinite(ctx.baseLatency) ? ctx.baseLatency : 0);
-    return clamp(raw, 0, 0.25);
+    if (raw > 0) {
+      return { latencySec: raw, source: 'props' };
+    }
+    return { latencySec: 0, source: 'none' };
+  }
+
+  private recordLatencyTelemetry(
+    latencySec: number,
+    source: 'timestamp' | 'props' | 'none',
+    nowMs: number,
+  ): void {
+    this.rawLatencySec = latencySec;
+    this.rawLatencySource = source;
+    this.lastLatencyProbeMs = nowMs;
+
+    if (source === 'none') return;
+
+    if (latencySec > HIGH_LATENCY_REPORT_SEC && nowMs - this.lastHighLatencyReportMs >= 5000) {
+      this.lastHighLatencyReportMs = nowMs;
+      reportClientEvent('audio_high_latency', {
+        message: 'high_output_latency',
+        meta: {
+          latencyMs: Math.round(latencySec * 1000),
+          source,
+          state: this.ctx?.state ?? 'none',
+        },
+      });
+    }
+
+    if (latencySec > HIGH_LATENCY_HEAL_SEC) {
+      if (this.highLatencySinceMs === 0) {
+        this.highLatencySinceMs = nowMs;
+      }
+      if (latencySec > this.highLatencyPeakSec) {
+        this.highLatencyPeakSec = latencySec;
+      }
+    } else if (latencySec <= HIGH_LATENCY_RESET_SEC) {
+      this.highLatencySinceMs = 0;
+      this.highLatencyPeakSec = 0;
+      this.pendingLatencyHeal = false;
+    }
+  }
+
+  private canHealHighLatency(nowMs: number): boolean {
+    if (this.highLatencyHealCount >= MAX_HIGH_LATENCY_HEALS) return false;
+    if (
+      this.lastHighLatencyHealMs > 0 &&
+      nowMs - this.lastHighLatencyHealMs < HIGH_LATENCY_HEAL_COOLDOWN_MS
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Safely rebuilds a severely degraded AudioContext (> 0.30s output latency)
+   * at non-disruptive boundaries (idle, song switch, long background return, gesture).
+   * Defers rebuild until the next user gesture when called without a gesture token
+   * so iOS WebKit never drops autoplay unlock.
+   */
+  maybeHealHighLatency(
+    reason: 'idle' | 'song-switch' | 'background-return' | 'gesture',
+    opts?: { fromGesture?: boolean },
+  ): boolean {
+    if (this.disposed) return false;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return false;
+
+    const nowMs = performance.now();
+    const probe = this.measureRawOutputLatency(ctx);
+    this.recordLatencyTelemetry(probe.latencySec, probe.source, nowMs);
+
+    const severelyDegraded =
+      probe.latencySec > HIGH_LATENCY_HEAL_SEC ||
+      (this.pendingLatencyHeal && this.rawLatencySec > HIGH_LATENCY_HEAL_SEC);
+    if (!severelyDegraded) return false;
+    if (!this.canHealHighLatency(nowMs)) return false;
+
+    if (!opts?.fromGesture) {
+      this.pendingLatencyHeal = true;
+      return false;
+    }
+
+    const prevLatencyMs = Math.round(
+      Math.max(probe.latencySec, this.highLatencyPeakSec) * 1000,
+    );
+    const prevSource = probe.source !== 'none' ? probe.source : this.rawLatencySource;
+    this.highLatencyHealCount++;
+    this.lastHighLatencyHealMs = nowMs;
+    this.pendingLatencyHeal = false;
+    this.highLatencySinceMs = 0;
+    this.highLatencyPeakSec = 0;
+
+    const freshCtx = this.recreateContext();
+    if (!freshCtx) return false;
+    reportClientEvent('audio_stall_recreate', {
+      message: `high_latency_${reason}`,
+      meta: {
+        prevLatencyMs,
+        source: prevSource,
+        healCount: this.highLatencyHealCount,
+      },
+    });
+    void this.resumeContext(freshCtx);
+    this.emitContextRecreated(freshCtx);
+    return true;
+  }
+
+  /** Returns estimated hardware output latency in seconds, clamped to [0, 0.25]. */
+  getOutputLatencySec(): number {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return 0;
+    const probe = this.measureRawOutputLatency(ctx);
+    const nowMs = performance.now();
+    if (ctx.state === 'running' && nowMs - this.lastLatencyProbeMs >= 500) {
+      this.recordLatencyTelemetry(probe.latencySec, probe.source, nowMs);
+    }
+    return clamp(probe.latencySec, 0, 0.25);
   }
 
   /** Load samples independently of the autoplay decision, reusing any home gesture. */
@@ -532,6 +704,13 @@ export class PianoAudioEngine {
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.connect(ctx.destination);
+      src.onended = () => {
+        try {
+          src.disconnect();
+        } catch {
+          // ignore
+        }
+      };
       src.start(0);
     } catch {
       // Safe to ignore on restricted audio states
@@ -553,10 +732,41 @@ export class PianoAudioEngine {
     this.recoverPromise = null;
     const previous = this.ctx;
     if (!fromGesture && previous?.state === 'closed') return Promise.resolve(false);
-    const needsRebuild = fromGesture && previous &&
-      (previous.state === 'closed' || this.isClockConfirmedStuck(previous));
+    const nowMs = performance.now();
+    let rebuildReason: string | null = null;
+    if (fromGesture && previous) {
+      if (previous.state === 'closed') {
+        rebuildReason = 'closed';
+      } else if (this.isClockConfirmedStuck(previous)) {
+        rebuildReason = 'clock_stuck';
+      } else if (previous.state === 'running' && this.canHealHighLatency(nowMs)) {
+        const probe = this.measureRawOutputLatency(previous);
+        this.recordLatencyTelemetry(probe.latencySec, probe.source, nowMs);
+        if (probe.latencySec > HIGH_LATENCY_HEAL_SEC) {
+          rebuildReason = 'high_latency_gesture';
+          this.highLatencyHealCount++;
+          this.lastHighLatencyHealMs = nowMs;
+          this.pendingLatencyHeal = false;
+        }
+      }
+    }
+    const needsRebuild = rebuildReason !== null;
+    const prevLatencyMs = Math.round(this.rawLatencySec * 1000);
+    const prevSource = this.rawLatencySource;
+    const prevState = previous?.state ?? 'none';
     let ctx = needsRebuild ? this.recreateContext() : this.ensureContext();
     if (!ctx) return Promise.resolve(false);
+    if (rebuildReason && ctx !== previous) {
+      reportClientEvent('audio_stall_recreate', {
+        message: rebuildReason,
+        meta: {
+          prevState,
+          prevLatencyMs,
+          source: prevSource,
+          recreateCount: this.recreateCount,
+        },
+      });
+    }
 
     const retryFresh = fromGesture && ctx === previous &&
       (this.hiddenBeforeUnlock || (ctx.state as string) === 'interrupted');
@@ -566,8 +776,17 @@ export class PianoAudioEngine {
       // Some WebKit contexts never recover after a pre-unlock background transition.
       // A new context can only be unlocked while this same gesture is still active.
       if (retryFresh && ctx.state !== 'running') {
+        const failedState = ctx.state;
         ctx = this.recreateContext();
         if (!ctx) return Promise.resolve(false);
+        reportClientEvent('audio_stall_recreate', {
+          message: 'retry_after_interrupt',
+          meta: {
+            prevState: failedState,
+            hiddenBeforeUnlock: this.hiddenBeforeUnlock,
+            recreateCount: this.recreateCount,
+          },
+        });
         ready = this.resumeContext(ctx);
       }
     }
@@ -583,6 +802,15 @@ export class PianoAudioEngine {
       }
       this.observeHardwareClock(target);
       this.emitAudioState(target.state);
+      if (target.state !== 'running') {
+        reportClientEvent('audio_resume_fail', {
+          message: `state_${target.state}`,
+          meta: {
+            fromGesture,
+            hiddenBeforeUnlock: this.hiddenBeforeUnlock,
+          },
+        });
+      }
       return target.state === 'running';
     }).finally(() => {
       if (generation === this.recoveryGeneration) this.recoverPromise = null;
@@ -592,6 +820,7 @@ export class PianoAudioEngine {
 
   private recreateContext(): AudioContext | null {
     if (this.disposed) return null;
+    this.recreateCount++;
     this.stopAll();
     for (const controller of this.abortControllers) {
       controller.abort();
@@ -625,6 +854,8 @@ export class PianoAudioEngine {
     }
     this.clearReverbFlushTimer();
     this.stopMuted = false;
+    this.busDirtySinceFlush = false;
+    this.reverbFlushed = true;
     this.busNodes = [];
     this.ctx = null;
     this.dryGain = null;
@@ -639,6 +870,11 @@ export class PianoAudioEngine {
     this.lastObservedAudioTime = -1;
     this.lastObservedAdvanceMs = 0;
     this.hiddenBeforeUnlock = false;
+    this.rawLatencySec = 0;
+    this.rawLatencySource = 'none';
+    this.lastLatencyProbeMs = 0;
+    this.highLatencySinceMs = 0;
+    this.highLatencyPeakSec = 0;
 
     const freshCtx = this.ensureContext();
     if (freshCtx) {
@@ -925,6 +1161,8 @@ export class PianoAudioEngine {
 
     this.activeVoices.set(key, voice);
     this.allVoices.add(voice);
+    this.busDirtySinceFlush = true;
+    this.reverbFlushed = false;
   }
 
   private spawnSampleVoice(
@@ -1334,13 +1572,17 @@ export class PianoAudioEngine {
     nextConvolver.connect(wetGain);
     this.convolverNode = nextConvolver;
     this.busNodes.push(nextConvolver);
+    this.busDirtySinceFlush = false;
+    this.reverbFlushed = true;
   }
 
   /** Clears stale hall reverb state and reopens the bus smoothly for a new note. */
   private ensureBusReadyForNoteOn(now: number): void {
     if (!this.stopMuted) return;
     this.stopMuted = false;
-    this.flushReverbConvolver();
+    if (!this.reverbFlushed) {
+      this.flushReverbConvolver();
+    }
     const stopFade = this.stopFadeGain;
     if (!stopFade || !this.ctx || this.ctx.state === 'closed') return;
     try {
@@ -1370,13 +1612,15 @@ export class PianoAudioEngine {
       } catch {
         // ignore
       }
-      this.clearReverbFlushTimer();
-      this.reverbFlushTimer = globalThis.setTimeout(() => {
-        this.reverbFlushTimer = null;
-        if (this.stopMuted) {
-          this.flushReverbConvolver();
-        }
-      }, Math.ceil((STOP_ALL_RELEASE_SEC + 0.008) * 1000));
+      if (this.busDirtySinceFlush && !this.reverbFlushed) {
+        this.clearReverbFlushTimer();
+        this.reverbFlushTimer = globalThis.setTimeout(() => {
+          this.reverbFlushTimer = null;
+          if (this.stopMuted && this.busDirtySinceFlush && !this.reverbFlushed) {
+            this.flushReverbConvolver();
+          }
+        }, Math.ceil((STOP_ALL_RELEASE_SEC + 0.008) * 1000));
+      }
     }
 
     const live = Array.from(this.allVoices);
@@ -1427,6 +1671,7 @@ export class PianoAudioEngine {
     if (this.disposed) return;
     this.disposed = true;
     this.loadAborted = true;
+    this.unregisterDiag();
 
     for (const controller of this.abortControllers) {
       controller.abort();

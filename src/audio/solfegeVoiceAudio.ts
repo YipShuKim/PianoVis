@@ -1,5 +1,9 @@
 import { fadeOutGainParam, resumeWithTimeout } from './pianoAudio';
 import type { SolfegeSyllable } from '../utils/leadMelody';
+import {
+  registerDiagSnapshotProvider,
+  reportClientEvent,
+} from '../utils/clientErrorLogger';
 
 const SOLFEGE_BASE_URL = `${import.meta.env.BASE_URL}audio/solfege/`;
 const BANK_FILE = 'voice-bank.json';
@@ -108,6 +112,24 @@ class SolfegeVoiceAudioEngine {
   private loadToken = 0;
   private abortController: AbortController | null = null;
   private anchorCount = 0;
+  private readonly unregisterDiag: () => void;
+
+  constructor() {
+    this.unregisterDiag = registerDiagSnapshotProvider('solfege', () =>
+      this.getDiagSnapshot(),
+    );
+  }
+
+  getDiagSnapshot(): Record<string, unknown> {
+    return {
+      mode: this.mode,
+      anchorCount: this.anchorCount,
+      hasContext: Boolean(this.ctx),
+      contextState: this.ctx ? this.ctx.state : 'none',
+      ownsContext: this.ownsContext,
+      loadStarted: this.loadStarted,
+    };
+  }
 
   /** Returns the number of analysed real-singer anchors loaded into the live voice. */
   getLoadedSampleCount(): number {
@@ -226,10 +248,18 @@ class SolfegeVoiceAudioEngine {
     if (this.loadStarted || !ctx || ctx.state === 'closed' || !this.busInput) return;
     this.loadStarted = true;
     const token = ++this.loadToken;
-    void this.loadSinger(ctx, token).catch(() => {
+    void this.loadSinger(ctx, token).catch((err) => {
       if (this.loadToken === token) {
         // Allow a later ensureStarted() to retry (e.g. after a network hiccup).
         this.loadStarted = false;
+        const isAbort =
+          (err instanceof DOMException && err.name === 'AbortError') ||
+          (err instanceof Error && err.name === 'AbortError');
+        if (!isAbort) {
+          reportClientEvent('solfege_load_fail', {
+            message: err instanceof Error ? err.message : String(err ?? 'load_error'),
+          });
+        }
       }
     });
   }
@@ -263,7 +293,12 @@ class SolfegeVoiceAudioEngine {
     token: number,
     bank: unknown,
   ): Promise<boolean> {
-    if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') return false;
+    if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') {
+      reportClientEvent('solfege_worklet_fallback', {
+        message: 'audioworklet_unavailable',
+      });
+      return false;
+    }
     let node: AudioWorkletNode | null = null;
     try {
       await ctx.audioWorklet.addModule(assetUrl(PROCESSOR_FILE));
@@ -290,15 +325,19 @@ class SolfegeVoiceAudioEngine {
       this.mode = 'worklet';
       this.anchorCount = countAnchors(bank);
       return true;
-    } catch {
+    } catch (err) {
       if (node) {
         try {
+          node.port.onmessage = null;
           node.port.close();
           node.disconnect();
         } catch {
           // ignore
         }
       }
+      reportClientEvent('solfege_worklet_fallback', {
+        message: err instanceof Error ? err.message : String(err ?? 'worklet_error'),
+      });
       return false;
     }
   }
@@ -422,6 +461,7 @@ class SolfegeVoiceAudioEngine {
           node.onaudioprocess = null;
         }
         if (typeof AudioWorkletNode !== 'undefined' && node instanceof AudioWorkletNode) {
+          node.port.onmessage = null;
           node.port.postMessage({ type: 'stopAll' });
           node.port.close();
         }
@@ -460,6 +500,7 @@ class SolfegeVoiceAudioEngine {
   }
 
   dispose(): void {
+    this.unregisterDiag();
     this.stopAll();
     this.teardownSinger();
     this.teardownMasterBus();

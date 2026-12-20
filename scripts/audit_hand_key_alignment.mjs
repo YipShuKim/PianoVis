@@ -2924,7 +2924,7 @@ const LIVE_TARGETS = [
   { id: 'beg-donkey', label: 'beg-donkey 00:05 (M2B3, orig Gb2 ghost)', beat: 8.1, fallbackTotalBeats: 254.848, extraBeats: [8.848, 9.5] },
   { id: 'pop-582', label: 'pop-582 M9 (清明雨上)', beat: 33.0, fallbackTotalBeats: 261.0, extraBeats: [34.0, 35.0] },
   { id: 'pop-215', label: 'pop-215 M9 (匆匆那年)', beat: 32.0, fallbackTotalBeats: 536.0, extraBeats: [33.0, 34.0] },
-  { id: 'pop-eason-fushishanxia', label: 'pop-eason-fushishanxia (富士山下)', beat: 96.0, fallbackTotalBeats: 432.0, extraBeats: [100.0, 108.0] },
+  { id: 'pop-eason-fushishanxia', label: 'pop-eason-fushishanxia (富士山下)', beat: 96.0, fallbackTotalBeats: 430.0, extraBeats: [100.0, 108.0] },
   { id: 'la-campanella', scoreId: 'mxl-la-campanella', label: 'la-campanella / mxl-la-campanella (钟)', beat: 64.0, fallbackTotalBeats: 447.0, extraBeats: [80.0, 120.0] },
   { id: 'ost-luv-letter', label: 'ost-luv-letter M8 (Luv Letter 00:20/00:21)', beat: 28.5, fallbackTotalBeats: 320.0, extraBeats: [29.5, 32.5] },
   { id: 'ost-cornfield-chase', label: 'ost-cornfield-chase (Interstellar held-note span b=19/63/147)', beat: 19.0, fallbackTotalBeats: 190.5, extraBeats: [63.25, 109.5, 147.0] },

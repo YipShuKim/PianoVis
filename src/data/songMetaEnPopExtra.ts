@@ -687,13 +687,13 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     practiceTips: ["Sing the leap from D5 up to A5 before you play it.", "Keep the left-hand G3, A3, G3 rocking quietly under the right-hand melody."],
   },
   "pop-eason-fushishanxia": {
-    techniqueFocus: ["F Major (1b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
-    eraOrStyle: "Cantopop - Virtuoso Piano Solo",
+    techniqueFocus: ["F Major (1b) hand position and chords", "Even descending sixteenth-note arpeggio runs", "Clean damper-pedal changes"],
+    eraOrStyle: "Cantopop - Narrative Piano Solo",
     year: "2006",
     originalLang: "Cantonese",
     catalogOpus: "Album \"What's Going On...?\"",
-    detailedIntro: "Eason Chan's Under Mount Fuji is a Cantonese song from the 2006 album What's Going On...?; its Mandarin counterpart is Love Transfer.\n\nThe right hand uses many octave doublings, opening with F5+F6 and F6+F7 in the extreme high register up to A7, while the left hand flows with broken chords on D3, A3 and D4.",
-    practiceTips: ["The right hand opens with octaves F5+F6 and F6+F7; drive them from the wrist and practise slowly until relaxed.", "Over 108 dense bars, rehearse the left-hand flow D3, A3, D4, A3 section by section."],
+    detailedIntro: "Eason Chan's Under Mount Fuji is a Cantonese song composed by Christopher Chak with lyrics by Lin Xi, from the 2006 album What's Going On...?; its Mandarin counterpart is Love Transfer.\n\nSet in the original F major with a two-beat pickup (F5), the opening moves through F6 and E6 before descending stepwise. Bars 6–8 feature three consecutive bars of cascading sixteenth-note arpeggios (Dm: A6–F6–D6–A5, Am: G6–E6–C6–A5, B♭–C: F6–D6–B♭5–F5 down to G4), settling smoothly into the first verse. The full arrangement spans 107 measures (including pickup) across F1–A6.",
+    practiceTips: ["Keep the wrist loose and the tone even across the descending sixteenth-note arpeggios in bars 6–8, leaning gently on the first note of each four-note group.", "Shape the opening F5 pickup and F6–E6 entry delicately, then voice the single-note right-hand verse melody cleanly over the flowing left-hand eighth-note arpeggios."],
   },
   "pop-eason-k-song-king": {
     techniqueFocus: ["D Major (2#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],

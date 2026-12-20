@@ -2112,9 +2112,9 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "专辑《What's Going On...?》",
     },
     year: "2006",
-    eraOrStyle: "华语流行 · 华丽叙事钢琴独奏",
-    detailedIntro: "陈奕迅演唱的《富士山下》是粤语歌曲，收录于2006年的专辑《What's Going On...?》，国语同曲为《爱情转移》。\n\n钢琴版右手大量使用八度叠音，开头 F5+F6、F6+F7 一路在极高音区进行，音域上到 A7；左手以 D3、A3、D4 的分解和弦相伴。",
-    practiceTips: ["右手开头是 F5+F6、F6+F7 的八度叠音，要用手腕带动，先慢练到不僵。", "全曲 108 小节、音符密度高，先分段练左手 D3、A3、D4、A3 的流动。"],
+    eraOrStyle: "华语流行 · 叙事抒情钢琴独奏",
+    detailedIntro: "陈奕迅演唱的《富士山下》是粤语歌曲，由 Christopher Chak 作曲、林夕作词，收录于2006年专辑《What's Going On...?》，国语同曲为《爱情转移》。\n\n本版采用原曲 F 大调与两拍弱起（F5），右手经 F6、E6 切入后顺势展开级进下行；第 6 至第 8 小节连续三小节使用十六分音符瀑布式下行琶音（Dm: A6–F6–D6–A5、Am: G6–E6–C6–A5、B♭–C: F6–D6–B♭5–F5 一路倾泻至 G4），随后自然落入主歌。全曲 107 小节（含弱起），音域 F1–A6。",
+    practiceTips: ["第 6 至第 8 小节的十六分音符下行琶音要保持颗粒均匀与手腕放松，每组四音以首音轻作重心。", "弱起 F5 与前两小节 F6、E6 切入要轻盈克制，进入主歌后让右手单音旋律压过左手八分音符分解和弦。"],
   },
   "pop-eason-k-song-king": {
     names: {

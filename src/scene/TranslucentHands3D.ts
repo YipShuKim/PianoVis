@@ -95,18 +95,19 @@ const WHITE_STRIKE_Z_OFFSET: Readonly<Record<FingerNumber, number>> = {
 const REST_CURVE_LOCAL: Readonly<
   Record<FingerNumber, { dx: number; dy: number; dz: number; phiDeg: number }>
 > = {
-  // Natural relaxed pianist arch; idle thumb sits comfortably beside index (~2.44 keys from palm center, ~18 deg)
-  1: { dx: 0.022, dy: -0.015, dz: -0.067, phiDeg: 12 },
-  2: { dx: -0.004, dy: -0.012, dz: -0.070, phiDeg: 32 },
-  3: { dx: -0.008, dy: -0.013, dz: -0.075, phiDeg: 34 },
-  4: { dx: -0.016, dy: -0.011, dz: -0.070, phiDeg: 33 },
-  5: { dx: -0.016, dy: -0.006, dz: -0.058, phiDeg: 28 },
+  // Natural relaxed pianist arch: idle thumb rests comfortably on the white-key front apron beside index,
+  // while fingers 2-5 keep a gentle C-arch clear of black keys.
+  1: { dx: 0.018, dy: -0.006, dz: -0.077, phiDeg: 12 },
+  2: { dx: -0.004, dy: -0.018, dz: -0.058, phiDeg: 32 },
+  3: { dx: -0.008, dy: -0.020, dz: -0.062, phiDeg: 34 },
+  4: { dx: -0.016, dy: -0.018, dz: -0.058, phiDeg: 33 },
+  5: { dx: -0.016, dy: -0.012, dz: -0.050, phiDeg: 28 },
 };
 
 // Curl unused outer fingers towards a held white-key chord. Keep the extra
 // clearance for black keys and crossings, and let attack preparation take over.
-const TUCKED_THUMB = { dx: 0.018, dy: -0.018, dz: -0.067, phiDeg: 12 };
-const TUCKED_PINKY = { dx: -0.009, dy: -0.012, dz: -0.058, phiDeg: 28 };
+const TUCKED_THUMB = { dx: 0.014, dy: -0.010, dz: -0.077, phiDeg: 12 };
+const TUCKED_PINKY = { dx: -0.009, dy: -0.016, dz: -0.050, phiDeg: 28 };
 
 function isWhiteChord(active: readonly NoteEvent[]) {
   return active.length >= 3 && active.every(n => !getCachedKeySpec(n.midi).isBlack);
@@ -435,8 +436,8 @@ function pointSegDist3D(p: THREE.Vector3, a0: THREE.Vector3, a1: THREE.Vector3):
  * - Close active hands separate laterally within anatomical reach and stagger in Y/Z when adjacent or crossing.
  */
 const MIN_PALM_SEPARATION_X = WHITE_KEY_PITCH * 7.6; // 1.839 scene units (active-active lateral buffer)
-const IDLE_YIELD_PALM_SEPARATION_X = WHITE_KEY_PITCH * 9.2; // 2.226 scene units (idle hand yields generously)
-const BOTH_IDLE_PALM_SEPARATION_X = WHITE_KEY_PITCH * 8.6; // 2.081 scene units (both hands resting)
+const IDLE_YIELD_PALM_SEPARATION_X = WHITE_KEY_PITCH * 7.8; // 1.888 scene units (idle hand yields only when close)
+const BOTH_IDLE_PALM_SEPARATION_X = WHITE_KEY_PITCH * 7.6; // 1.839 scene units (both hands resting calmly)
 const CROSSING_TRIGGER_GAP_X = WHITE_KEY_PITCH * 0.5; // 0.121 scene units
 const MAX_PUSH_REACH_OFFSET_X = WHITE_KEY_PITCH * 0.85;
 const MAX_COLLISION_YAW_RAD = 0.18;
@@ -2056,15 +2057,15 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         getCachedKeySpec(pose.notes[0].midi).x;
       const isWideBlackChord = needsBlackReach && activeSpanX >= WHITE_KEY_PITCH * 4.2;
       const blackShiftZ = thumbNeedsBlack
-        ? -0.74
+        ? -0.50
         : isWideBlackChord
-          ? -0.48
+          ? -0.24
           : hasInnerSemitonePair
-            ? -0.24
+            ? -0.04
             : needsBlackReach
-              ? -0.42
+              ? -0.18
               : thumbActive
-                ? -0.22
+                ? 0
                 : 0;
       pose.blackShift = blackShiftZ;
       if (best.parent) best = best.parent;
@@ -2545,17 +2546,29 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     rig.activeMeanX = hasActive ? activeXSum / activeNotes.length : rig.smoothPalmCenter.x;
     rig.targetWeight = maxVel;
 
-    const t = rig.motion;
+    let moveT = rig.motion;
+    if (!hasActive && pose && next && next !== pose && snapshot.currentBeat < next.beat) {
+      let poseEnd = pose.beat;
+      for (let i = 0; i < pose.notes.length; i++) {
+        if (pose.notes[i].release > poseEnd) poseEnd = pose.notes[i].release;
+      }
+      const idleGap = next.beat - poseEnd;
+      if (snapshot.currentBeat > poseEnd && idleGap > pose.travel + 0.05) {
+        const prepSpan = Math.min(idleGap, Math.max(pose.travel, 0.65 * (snapshot.effectiveBpm / 60)));
+        const earlyT = THREE.MathUtils.smoothstep(snapshot.currentBeat, poseEnd, poseEnd + prepSpan);
+        if (earlyT > moveT) moveT = earlyT;
+      }
+    }
     if (pose && next) {
-      rig.targetPalmX = THREE.MathUtils.lerp(pose.x, next.x, t);
-      rig.targetPalmSpreadX = THREE.MathUtils.lerp(pose.spread, next.spread, t);
-      rig.crossoverArc = 4 * t * (1 - t) * Math.min(1, Math.abs(next.x - pose.x) / (5 * WHITE_KEY_PITCH));
+      rig.targetPalmX = THREE.MathUtils.lerp(pose.x, next.x, moveT);
+      rig.targetPalmSpreadX = THREE.MathUtils.lerp(pose.spread, next.spread, moveT);
+      rig.crossoverArc = 4 * moveT * (1 - moveT) * Math.min(1, Math.abs(next.x - pose.x) / (5 * WHITE_KEY_PITCH));
     }
     rig.plannedX = rig.targetPalmX;
-    const blackShiftZ = pose && next ? THREE.MathUtils.lerp(pose.blackShift, next.blackShift, t) : 0;
+    const blackShiftZ = pose && next ? THREE.MathUtils.lerp(pose.blackShift, next.blackShift, moveT) : 0;
     const wideT = Math.max(0, Math.min(1, (rig.targetPalmSpreadX - 1) / 0.22));
     const wideArchDropY = wideT * 0.04;
-    const blackLiftY = Math.min(1, Math.max(0, -blackShiftZ - 0.04) / 0.18) * BLACK_KEY_HEIGHT * 0.72;
+    const blackLiftY = Math.min(1, Math.max(0, -blackShiftZ - 0.04) / 0.14) * BLACK_KEY_HEIGHT * 0.72;
     const restLiftY = rig.restFactor * 0.10;
     const weightDropY = settings.showDynamics ? rig.weightImpulse * 0.028 : 0.014;
     const crossoverLiftY = rig.crossoverArc * 0.12;
@@ -2574,7 +2587,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET,
       WHITE_KEY_TOP_Y + 0.40 - wideArchDropY + blackLiftY + restLiftY + crossoverLiftY + reattackPalmLiftY - weightDropY,
     );
-    rig.targetPalmZ = KEY_FRONT_Z + 1.44 - wideT * 0.16 + blackShiftZ + rig.restFactor * 0.08;
+    rig.targetPalmZ = KEY_FRONT_Z + 1.20 - wideT * 0.10 + blackShiftZ;
 
     // Pre-clamp active palm X & reserve active black/white-thumb Z BEFORE Pass 2 two-hand avoidance
     if (activeNotes.length > 0) {
@@ -2611,12 +2624,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           : rig.sign * 0.5 * (loSigned + hiSigned);
       rig.plannedX = rig.targetPalmX;
       if (thumbBlack) {
-        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.44 - 0.74);
+        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.20 - 0.50);
       } else if (anyBlack) {
         const isWide = maxActiveX - minActiveX >= WHITE_KEY_PITCH * 4.2;
-        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.44 - (isWide ? 0.48 : 0.42));
+        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.20 - (isWide ? 0.24 : 0.18));
       } else if (thumbWhite) {
-        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.44 - 0.22);
+        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.20);
       }
     }
 
@@ -2651,12 +2664,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     const rawLeft = left.targetPalmX;
     const rawRight = right.targetPalmX;
-    let leftInnerX = rawLeft + 0.95 * left.targetPalmSpreadX;
+    let leftInnerX = rawLeft + (left.hasActive ? 0.80 : 0.74) * left.targetPalmSpreadX;
     for (const n of left.activeNotes) {
       const kx = getCachedKeySpec(n.midi).x + 0.14;
       if (kx > leftInnerX) leftInnerX = kx;
     }
-    let rightInnerX = rawRight - 0.95 * right.targetPalmSpreadX;
+    let rightInnerX = rawRight - (right.hasActive ? 0.80 : 0.74) * right.targetPalmSpreadX;
     for (const n of right.activeNotes) {
       const kx = getCachedKeySpec(n.midi).x - 0.14;
       if (kx < rightInnerX) rightInnerX = kx;
@@ -2676,9 +2689,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         ? THREE.MathUtils.lerp(MIN_PALM_SEPARATION_X, BOTH_IDLE_PALM_SEPARATION_X, yieldWeight)
         : MIN_PALM_SEPARATION_X;
     const innerPad = singleIdle
-      ? THREE.MathUtils.lerp(0.32, 0.58, yieldWeight)
+      ? THREE.MathUtils.lerp(0.34, 0.36, yieldWeight)
       : bothIdle
-        ? THREE.MathUtils.lerp(0.32, 0.46, yieldWeight)
+        ? THREE.MathUtils.lerp(0.28, 0.32, yieldWeight)
         : gap < WHITE_KEY_PITCH * 6.0
           ? 0.36
           : 0.28;
@@ -2686,42 +2699,34 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const deficit = Math.max(minSepX - gap, innerOverlap);
 
     if (left.hasActive && !right.hasActive) {
-      const pushedR = deficit > 0 ? rawRight + deficit : rawRight;
-      if (right.idleYield > 0.25 && deficit > 0) {
-        right.idleYieldParkX =
-          right.idleYieldParkX === null ? pushedR : Math.max(right.idleYieldParkX, pushedR);
+      right.idleYieldParkX = null;
+      if (deficit <= 0) {
+        right.targetYaw = 0;
+        return;
       }
-      right.targetPalmX =
-        right.idleYield > 0.25 && right.idleYieldParkX !== null
-          ? Math.max(pushedR, right.idleYieldParkX)
-          : pushedR;
-      const pushR = right.targetPalmX - rawRight;
-      if (pushR > 0) {
-        right.targetYaw = Math.min(0.14, (pushR / (WHITE_KEY_PITCH * 2.8)) * 0.14);
-      }
+      right.targetPalmX = rawRight + deficit;
+      right.targetYaw =
+        deficit > 0.08 ? Math.min(0.10, ((deficit - 0.08) / (WHITE_KEY_PITCH * 2.8)) * 0.10) : 0;
       return;
     }
 
     if (right.hasActive && !left.hasActive) {
-      const pushedL = deficit > 0 ? rawLeft - deficit : rawLeft;
-      if (left.idleYield > 0.25 && deficit > 0) {
-        left.idleYieldParkX =
-          left.idleYieldParkX === null ? pushedL : Math.min(left.idleYieldParkX, pushedL);
+      left.idleYieldParkX = null;
+      if (deficit <= 0) {
+        left.targetYaw = 0;
+        return;
       }
-      left.targetPalmX =
-        left.idleYield > 0.25 && left.idleYieldParkX !== null
-          ? Math.min(pushedL, left.idleYieldParkX)
-          : pushedL;
-      const pushL = rawLeft - left.targetPalmX;
-      if (pushL > 0) {
-        left.targetYaw = -Math.min(0.14, (pushL / (WHITE_KEY_PITCH * 2.8)) * 0.14);
-      }
+      left.targetPalmX = rawLeft - deficit;
+      left.targetYaw =
+        deficit > 0.08 ? -Math.min(0.10, ((deficit - 0.08) / (WHITE_KEY_PITCH * 2.8)) * 0.10) : 0;
       return;
     }
 
     if (gap >= minSepX && innerOverlap <= 0) return;
 
     if (!left.hasActive && !right.hasActive) {
+      left.idleYieldParkX = null;
+      right.idleYieldParkX = null;
       left.targetPalmX = rawLeft - deficit * 0.5;
       right.targetPalmX = rawRight + deficit * 0.5;
       return;
@@ -3413,7 +3418,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           rig.palmCenter.x - maxThumbSpan,
           rig.palmCenter.x + maxThumbSpan,
         );
-        maxSplay = Math.min(maxSplay, THREE.MathUtils.degToRad(26));
+        maxSplay = Math.min(maxSplay, THREE.MathUtils.degToRad(32));
       }
 
       this.tmpSolvedTipLocal
@@ -3472,7 +3477,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
             const blocked = Math.abs(wantX - clampedX) > 1e-3;
             this.tmpVecB.x = clampedX;
             this.tmpVecB.z += Math.min(0.14, over * 0.45 + (blocked ? 0.06 * ramp : 0));
-            this.tmpVecB.y += Math.min(0.24, over * 0.65 + (blocked ? 0.14 * ramp : 0));
+            this.tmpVecB.y +=
+              Math.min(0.24, over * 0.65 + (blocked ? 0.14 * ramp : 0)) +
+              (iter === 0 && ch.isThumb && otherRig?.hasActive ? 0.08 * ramp : 0);
             resolveIdleToWorld(ch, this.tmpVecB, ACTIVE_MAX_SPLAY_RAD[ch.finger] - 0.02);
           }
         }
@@ -3861,13 +3868,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         clampedActiveX = rig.sign * 0.5 * (loSigned + hiSigned);
       }
       if (thumbBlack) {
-        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.44 - 0.74);
+        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.20 - 0.50);
       } else if (anyBlack) {
         const isWide = maxActiveX - minActiveX >= WHITE_KEY_PITCH * 4.2;
-        const shiftZ = isWide ? 0.48 : hasInnerSemitonePair ? 0.24 : 0.42;
-        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.44 - shiftZ);
+        const shiftZ = isWide ? 0.24 : hasInnerSemitonePair ? 0.04 : 0.18;
+        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.20 - shiftZ);
       } else if (thumbWhite) {
-        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.44 - 0.22);
+        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.20);
       }
     }
 

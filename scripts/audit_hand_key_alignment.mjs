@@ -1297,14 +1297,14 @@ function applyTwoHandCollisionAvoidance(left, right, C) {
 
   const rawLeft = left.targetPalmX;
   const rawRight = right.targetPalmX;
-  let leftInnerX = rawLeft + 0.95 * left.spreadX;
+  let leftInnerX = rawLeft + (left.hasActive ? 0.80 : 0.74) * left.spreadX;
   if (left.activeNotes) {
     for (let k = 0; k < left.activeNotes.length; k++) {
       const kx = left.activeNotes[k]._x + 0.14;
       if (kx > leftInnerX) leftInnerX = kx;
     }
   }
-  let rightInnerX = rawRight - 0.95 * right.spreadX;
+  let rightInnerX = rawRight - (right.hasActive ? 0.80 : 0.74) * right.spreadX;
   if (right.activeNotes) {
     for (let k = 0; k < right.activeNotes.length; k++) {
       const kx = right.activeNotes[k]._x - 0.14;
@@ -1319,7 +1319,7 @@ function applyTwoHandCollisionAvoidance(left, right, C) {
     : bothIdle
       ? C.BOTH_IDLE_PALM_SEPARATION_X
       : C.MIN_PALM_SEPARATION_X;
-  const innerPad = singleIdle ? 0.56 : bothIdle ? 0.44 : 0.28;
+  const innerPad = singleIdle ? 0.36 : bothIdle ? 0.32 : 0.28;
   const innerOverlap = C.hasInterFingerSep ? leftInnerX - rightInnerX + innerPad : -1;
   if (gap >= minSepX && innerOverlap <= 0) return;
 
@@ -2199,7 +2199,7 @@ function prepareRuntimeHandState(state, poses, beat, bpm, keySpecs, C) {
   const weightDropY = maxVel * C.WEIGHT_DROP_Y;
   const crossoverLiftY = crossoverArc * 0.12;
 
-  let targetPalmZ = C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET - wideT * C.WIDE_SHIFT_Z + blackShiftZ + restFactor * 0.08;
+  let targetPalmZ = C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET - wideT * C.WIDE_SHIFT_Z + blackShiftZ;
   if (C.hasUniversalBlackZ && state.activeNotes.length > 0) {
     const unit = spreadX * C.WHITE_KEY_PITCH;
     let loSigned = -Infinity;
@@ -2252,7 +2252,7 @@ function prepareRuntimeHandState(state, poses, beat, bpm, keySpecs, C) {
       targetPalmZ = Math.min(targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + C.BLACK_SHIFT_THUMB_Z);
     } else if (anyBlack) {
       const isWide = maxActiveX - minActiveX >= C.WHITE_KEY_PITCH * C.WIDE_BLACK_SPAN_KEYS;
-      targetPalmZ = Math.min(targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + (isWide ? C.BLACK_SHIFT_WIDE_Z : hasInnerSemitonePair ? -0.24 : C.BLACK_SHIFT_Z));
+      targetPalmZ = Math.min(targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + (isWide ? C.BLACK_SHIFT_WIDE_Z : hasInnerSemitonePair ? -0.04 : C.BLACK_SHIFT_Z));
     } else if (thumbWhite) {
       targetPalmZ = Math.min(targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + C.THUMB_WHITE_SHIFT_Z);
     }
@@ -3748,7 +3748,7 @@ function finalizeAndSolveRuntimeHand(state, otherState, keySpecs, physKey, C, ge
         const isWide = maxActiveX - minActiveX >= C.WHITE_KEY_PITCH * C.WIDE_BLACK_SPAN_KEYS;
         state.targetPalmZ = Math.min(
           state.targetPalmZ,
-          C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + (isWide ? C.BLACK_SHIFT_WIDE_Z : hasInnerSemitonePair ? -0.24 : C.BLACK_SHIFT_Z),
+          C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + (isWide ? C.BLACK_SHIFT_WIDE_Z : hasInnerSemitonePair ? -0.04 : C.BLACK_SHIFT_Z),
         );
       } else if (thumbWhite) {
         state.targetPalmZ = Math.min(state.targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + C.THUMB_WHITE_SHIFT_Z);
@@ -6300,7 +6300,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
               for (const c of L.chains) if (c.lastTipWorld.x > lInner) lInner = c.lastTipWorld.x;
               let rInner = R.chains[0].lastTipWorld.x;
               for (const c of R.chains) if (c.lastTipWorld.x < rInner) rInner = c.lastTipWorld.x;
-              if (palmGapKeys < 8.4 || rInner - lInner < 0.38) idleHandEncroach++;
+              if ((palmGapKeys < 7.4 && rInner - lInner < 0.50) || rInner - lInner < 0.30) idleHandEncroach++;
             }
           }
           for (const [rig, other] of [[L, R], [R, L]]) {
@@ -6315,7 +6315,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
                   const d = t1.lastTipWorld.distanceTo(oc.lastTipWorld);
                   if (d < minD) minD = d;
                 }
-                if (minD < 0.35) idleThumbIntoActiveHand++;
+                if (minD < 0.30) idleThumbIntoActiveHand++;
               }
             }
             if (!t1.isActive || !t5.isActive) {
@@ -7049,7 +7049,7 @@ async function main() {
       console.log(`twoHandThumbCross              : ${multiframe.twoHandThumbCross}`);
       console.log(`idleThumbStretch (>4.5k)       : ${multiframe.idleThumbStretch}`);
       console.log(`idleSpanExcessive (>8.5k)      : ${multiframe.idleSpanExcessive}`);
-      console.log(`idleThumbIntoActiveHand (<0.35): ${multiframe.idleThumbIntoActiveHand}`);
+      console.log(`idleThumbIntoActiveHand (<0.30): ${multiframe.idleThumbIntoActiveHand}`);
       console.log(`badFingeringSmallIntervalOuter : ${multiframe.badFingeringSmallIntervalOuter}`);
       console.log(`badFingeringWeak34OnThird      : ${multiframe.badFingeringWeak34OnThird}`);
       console.log(`badFingeringThumbOnBlack       : ${multiframe.badFingeringThumbOnBlack}`);

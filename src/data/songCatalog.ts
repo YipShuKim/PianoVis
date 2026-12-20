@@ -21,6 +21,7 @@ import { CLASSICAL_EXTRA_CATALOG } from './catalog/classicalExtraCatalog';
 import { CLASSICAL_MORE_CATALOG } from './catalog/classicalMoreCatalog';
 import { MODERN_PIANO_CATALOG } from './catalog/modernPianoCatalog';
 import { PD_BACH_CATALOG } from './catalog/pdBachCatalog';
+import { PD_ROMANTIC_CATALOG } from './catalog/pdRomanticCatalog';
 import { getSongDetails } from './songDetails';
 import { BEGINNER_EXTRA_SONG_DETAILS } from './songDetailsBeginnerExtra';
 import { ETUDE_SONG_DETAILS } from './songDetailsEtude';
@@ -31,6 +32,7 @@ import { CLASSICAL_EXTRA_SONG_DETAILS } from './songDetailsClassicalExtra';
 import { CLASSICAL_MORE_SONG_DETAILS } from './songDetailsClassicalMore';
 import { MODERN_PIANO_SONG_DETAILS } from './songDetailsModernPiano';
 import { PD_BACH_SONG_DETAILS } from './songDetailsPdBach';
+import { PD_ROMANTIC_SONG_DETAILS } from './songDetailsPdRomantic';
 import { SONG_SLUGS } from './songSlugs';
 
 interface LazyScorePayload {
@@ -71,6 +73,7 @@ const EXTRA_DETAILS_MAP: Record<string, SongDetailedMeta> = {
   ...PD_BEYER_HANON_SONG_DETAILS,
   ...CLASSICAL_EXTRA_SONG_DETAILS,
   ...CLASSICAL_MORE_SONG_DETAILS,
+  ...PD_ROMANTIC_SONG_DETAILS,
   ...MODERN_PIANO_SONG_DETAILS,
   ...PD_BACH_SONG_DETAILS,
   ...POP_EXTRA_SONG_DETAILS,
@@ -205,6 +208,7 @@ function buildCatalog(): SongCatalogEntry[] {
   }
 
   for (const entry of PD_BACH_CATALOG) {
+  for (const entry of PD_ROMANTIC_CATALOG) {
     pushUnique(entry);
   }
 

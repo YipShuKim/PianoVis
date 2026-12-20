@@ -2,6 +2,7 @@ import { extractCardSummary, plainSongIntro } from './songCatalog';
 import type { SongEnglishMetaMap } from './songMetaEnTypes';
 import { SONG_META_EN_CORE } from './songMetaEnCore';
 import { SONG_META_EN_CLASSICAL } from './songMetaEnClassical';
+import { SONG_META_EN_PD_ROMANTIC } from './songMetaEnPdRomantic';
 import { SONG_META_EN_OST } from './songMetaEnOst';
 import { SONG_META_EN_POP_EXTRA } from './songMetaEnPopExtra';
 import { SONG_META_EN_PD_BACH } from './songMetaEnPdBach';
@@ -15,6 +16,7 @@ import { SONG_META_EN_PD_BEYER_HANON } from './songMetaEnPdBeyerHanon';
 const sources = {
   ...SONG_META_EN_CORE,
   ...SONG_META_EN_CLASSICAL,
+  ...SONG_META_EN_PD_ROMANTIC,
   ...SONG_META_EN_OST,
   ...SONG_META_EN_POP_EXTRA,
   ...SONG_META_EN_PD_BACH,

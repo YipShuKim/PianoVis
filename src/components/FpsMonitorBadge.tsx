@@ -35,6 +35,7 @@ const FpsMonitorBadgeInner: React.FC = () => {
     let maxFrameMs = 0;
     let lastHitchTs = -Infinity;
 
+    let lastMeasuredFps = INITIAL_FPS;
     let lastFps = INITIAL_FPS;
     let lastTone = 'fps-good';
     let lastTooltip = '';
@@ -57,19 +58,21 @@ const FpsMonitorBadgeInner: React.FC = () => {
         }
         const tooltip =
           langRef.current === 'en'
-            ? 'Demand-driven render idle (0 FPS)'
-            : '按需渲染休眠中 (0 FPS)';
+            ? `Last measured ${lastMeasuredFps} FPS (power-saving)`
+            : `最近实测 ${lastMeasuredFps} FPS（静止节能中）`;
         if (tooltip !== lastTooltip) {
           lastTooltip = tooltip;
           badgeEl.title = tooltip;
         }
         badgeEl.setAttribute(
           'aria-label',
-          langRef.current === 'en' ? 'Renderer idle' : '渲染器休眠中',
+          langRef.current === 'en'
+            ? `Frame rate ${lastMeasuredFps} FPS (power-saving)`
+            : `当前帧率 ${lastMeasuredFps} FPS（静止节能中）`,
         );
       }
       if (valueRef.current) {
-        valueRef.current.textContent = langRef.current === 'en' ? 'IDLE' : '休眠';
+        valueRef.current.textContent = `${lastMeasuredFps} FPS`;
       }
       lastFps = -1;
     };
@@ -116,6 +119,7 @@ const FpsMonitorBadgeInner: React.FC = () => {
         }
         const avgMs = sum / sampleCount;
         const fps = avgMs > 0 ? Math.min(240, Math.round(1000 / avgMs)) : 60;
+        lastMeasuredFps = fps;
         const hitchActive = now - lastHitchTs <= 1200;
         const tone =
           fps < 30 || hitchActive

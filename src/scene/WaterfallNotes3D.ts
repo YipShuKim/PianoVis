@@ -49,78 +49,6 @@ interface BadgeAtlasEntry {
   aspect: number;
 }
 
-interface FlatPlaneRect {
-  x: number;
-  y: number;
-  z: number;
-  w: number;
-  h: number;
-}
-
-function createMergedHorizontalPlanes(rects: FlatPlaneRect[]): THREE.BufferGeometry {
-  const count = rects.length;
-  const positions = new Float32Array(count * 4 * 3);
-  const normals = new Float32Array(count * 4 * 3);
-  const uvs = new Float32Array(count * 4 * 2);
-  const indices = new Uint16Array(count * 6);
-
-  for (let i = 0; i < count; i++) {
-    const r = rects[i];
-    const hw = r.w * 0.5;
-    const hh = r.h * 0.5;
-    const vBase = i * 4;
-    const pBase = vBase * 3;
-    const uBase = vBase * 2;
-    const iBase = i * 6;
-
-    // 4 corners lying flat in XZ facing +Y (matching PlaneGeometry rotated -PI/2 around X)
-    // v0: back-left (-x, -z)
-    positions[pBase + 0] = r.x - hw;
-    positions[pBase + 1] = r.y;
-    positions[pBase + 2] = r.z - hh;
-    // v1: back-right (+x, -z)
-    positions[pBase + 3] = r.x + hw;
-    positions[pBase + 4] = r.y;
-    positions[pBase + 5] = r.z - hh;
-    // v2: front-left (-x, +z)
-    positions[pBase + 6] = r.x - hw;
-    positions[pBase + 7] = r.y;
-    positions[pBase + 8] = r.z + hh;
-    // v3: front-right (+x, +z)
-    positions[pBase + 9] = r.x + hw;
-    positions[pBase + 10] = r.y;
-    positions[pBase + 11] = r.z + hh;
-
-    for (let k = 0; k < 4; k++) {
-      normals[pBase + k * 3 + 1] = 1;
-    }
-
-    uvs[uBase + 0] = 0;
-    uvs[uBase + 1] = 1;
-    uvs[uBase + 2] = 1;
-    uvs[uBase + 3] = 1;
-    uvs[uBase + 4] = 0;
-    uvs[uBase + 5] = 0;
-    uvs[uBase + 6] = 1;
-    uvs[uBase + 7] = 0;
-
-    // CCW winding for +Y normal
-    indices[iBase + 0] = vBase;
-    indices[iBase + 1] = vBase + 2;
-    indices[iBase + 2] = vBase + 1;
-    indices[iBase + 3] = vBase + 2;
-    indices[iBase + 4] = vBase + 3;
-    indices[iBase + 5] = vBase + 1;
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.setIndex(new THREE.BufferAttribute(indices, 1));
-  return geo;
-}
-
 function flushBufferRange(
   attr: THREE.InstancedBufferAttribute | THREE.InstancedInterleavedBuffer,
   floatCount: number,
@@ -237,16 +165,22 @@ const BAR_FRAGMENT_SHADER = /* glsl */ `
     vec3 n = normalize(vWorldNormal);
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
 
-    // Concert-hall warm overhead key light + cool back-left rim light
-    vec3 keyDir = normalize(vec3(0.24, 0.90, 0.36));
-    vec3 rimDir = normalize(vec3(-0.68, 0.44, -0.58));
+    // Pre-normalized concert-hall warm overhead key light + cool back-left rim light
+    const vec3 keyDir = vec3(0.24077, 0.90289, 0.36116);
+    const vec3 rimDir = vec3(-0.68204, 0.44132, -0.58174);
 
     float keyDiff = max(dot(n, keyDir), 0.0);
     float rimDiff = max(dot(n, rimDir), 0.0);
 
     vec3 halfKey = normalize(keyDir + viewDir);
-    float spec = pow(max(dot(n, halfKey), 0.0001), 28.0) * 0.58;
-    float fresnel = pow(max(1.0 - max(dot(n, viewDir), 0.0), 0.0001), 2.6);
+    float nh = max(dot(n, halfKey), 0.0001);
+    float nh2 = nh * nh;
+    float nh4 = nh2 * nh2;
+    float nh7 = nh4 * nh2 * nh;
+    float nh14 = nh7 * nh7;
+    float spec = (nh14 * nh14) * 0.58;
+    float nv = max(1.0 - max(dot(n, viewDir), 0.0), 0.0001);
+    float fresnel = nv * nv * sqrt(nv);
 
     // Subtle glassy top gradient & bright leading edge near strike end
     float bodyShade = 0.72 + vHeightFrac * 0.28;
@@ -402,8 +336,6 @@ export class WaterfallNotes3D {
   private backdropCtx: CanvasRenderingContext2D | null = null;
   private backdropTex!: THREE.CanvasTexture;
   private backdropMat!: THREE.MeshBasicMaterial;
-  private laneMat: THREE.MeshBasicMaterial | null = null;
-  private octaveMat: THREE.MeshBasicMaterial | null = null;
   private gridMat!: THREE.ShaderMaterial;
   private strikeRailMat!: THREE.MeshBasicMaterial;
   private strikeHaloMat!: THREE.MeshBasicMaterial;
@@ -510,21 +442,54 @@ export class WaterfallNotes3D {
   private paintRunwayBackdrop(theme: 'dark' | 'light'): void {
     const ctx = this.backdropCtx;
     if (!ctx) return;
-    ctx.clearRect(0, 0, 64, 512);
-    const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    if (theme === 'light') {
+    const w = this.backdropCanvas.width;
+    const h = this.backdropCanvas.height;
+    const isLight = theme === 'light';
+    const bgOpacity = isLight ? 0.95 : 0.92;
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. Base horizon-faded runway backdrop (pre-scaled by base opacity so lanes/octaves composite identically)
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    if (isLight) {
       grad.addColorStop(0.0, 'rgba(230, 234, 242, 0.0)');
-      grad.addColorStop(0.22, 'rgba(230, 234, 242, 0.62)');
-      grad.addColorStop(0.85, 'rgba(221, 227, 238, 0.90)');
-      grad.addColorStop(1.0, 'rgba(216, 223, 235, 0.96)');
+      grad.addColorStop(0.22, `rgba(230, 234, 242, ${(0.62 * bgOpacity).toFixed(4)})`);
+      grad.addColorStop(0.85, `rgba(221, 227, 238, ${(0.90 * bgOpacity).toFixed(4)})`);
+      grad.addColorStop(1.0, `rgba(216, 223, 235, ${(0.96 * bgOpacity).toFixed(4)})`);
     } else {
       grad.addColorStop(0.0, 'rgba(8, 10, 16, 0.0)');
-      grad.addColorStop(0.22, 'rgba(10, 13, 22, 0.55)');
-      grad.addColorStop(0.85, 'rgba(9, 11, 18, 0.88)');
-      grad.addColorStop(1.0, 'rgba(6, 8, 14, 0.94)');
+      grad.addColorStop(0.22, `rgba(10, 13, 22, ${(0.55 * bgOpacity).toFixed(4)})`);
+      grad.addColorStop(0.85, `rgba(9, 11, 18, ${(0.88 * bgOpacity).toFixed(4)})`);
+      grad.addColorStop(1.0, `rgba(6, 8, 14, ${(0.94 * bgOpacity).toFixed(4)})`);
     }
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 64, 512);
+    ctx.fillRect(0, 0, w, h);
+
+    // 2. Bake all 36 black-key lane tints & 8 C-octave dividers directly into the single runway texture
+    // (Porter-Duff source-over is associative, eliminating 2 full-runway transparent overdraw passes)
+    const runwayW = KEYBOARD_TOTAL_WIDTH + 0.3;
+    const halfW = runwayW * 0.5;
+    const toPxX = (worldX: number) => ((worldX + halfW) / runwayW) * w;
+
+    ctx.fillStyle = isLight ? 'rgba(197, 206, 221, 0.62)' : 'rgba(3, 5, 10, 0.38)';
+    for (let midi = KEY_RANGE.MIN_MIDI; midi <= KEY_RANGE.MAX_MIDI; midi++) {
+      if (!isBlackKey(midi)) continue;
+      const spec = getCachedKeySpec(midi);
+      const laneW = spec.width * 0.98;
+      const x0 = toPxX(spec.x - laneW * 0.5);
+      const x1 = toPxX(spec.x + laneW * 0.5);
+      ctx.fillRect(x0, 0, x1 - x0, h);
+    }
+
+    ctx.fillStyle = isLight ? 'rgba(148, 163, 184, 0.42)' : 'rgba(148, 163, 184, 0.16)';
+    for (let midi = KEY_RANGE.MIN_MIDI; midi <= KEY_RANGE.MAX_MIDI; midi++) {
+      if (isBlackKey(midi) || midi % 12 !== 0) continue;
+      const spec = getCachedKeySpec(midi);
+      const cx = spec.x - spec.width * 0.5 - 0.006;
+      const x0 = toPxX(cx - 0.007);
+      const pw = Math.max(1.25, toPxX(cx + 0.007) - x0);
+      ctx.fillRect(x0, 0, pw, h);
+    }
+
     this.backdropTex.needsUpdate = true;
   }
 
@@ -534,16 +499,7 @@ export class WaterfallNotes3D {
     const isLight = theme === 'light';
 
     this.paintRunwayBackdrop(theme);
-    this.backdropMat.opacity = isLight ? 0.95 : 0.92;
-
-    if (this.laneMat) {
-      this.laneMat.color.setHex(isLight ? 0xc5cedd : 0x03050a);
-      this.laneMat.opacity = isLight ? 0.62 : 0.38;
-    }
-    if (this.octaveMat) {
-      this.octaveMat.color.setHex(0x94a3b8);
-      this.octaveMat.opacity = isLight ? 0.42 : 0.16;
-    }
+    this.backdropMat.opacity = 1.0;
 
     (this.gridMat.uniforms.uMeasureColor.value as THREE.Color).setHex(isLight ? 0x94a3b8 : 0xfef3c7);
     this.gridMat.uniforms.uMeasureOpacity.value = isLight ? 0.58 : 0.28;
@@ -621,17 +577,21 @@ export class WaterfallNotes3D {
 
   private buildRunwayBackdrop(): void {
     this.backdropCanvas = document.createElement('canvas');
-    this.backdropCanvas.width = 64;
-    this.backdropCanvas.height = 512;
+    this.backdropCanvas.width = 2048;
+    this.backdropCanvas.height = 256;
     this.backdropCtx = this.backdropCanvas.getContext('2d');
     this.backdropTex = new THREE.CanvasTexture(this.backdropCanvas);
     this.backdropTex.colorSpace = THREE.SRGBColorSpace;
+    this.backdropTex.generateMipmaps = true;
+    this.backdropTex.minFilter = THREE.LinearMipmapLinearFilter;
+    this.backdropTex.magFilter = THREE.LinearFilter;
+    this.backdropTex.anisotropy = this.maxAnisotropy;
     this.paintRunwayBackdrop(this.currentTheme);
 
     this.backdropMat = new THREE.MeshBasicMaterial({
       map: this.backdropTex,
       transparent: true,
-      opacity: 0.92,
+      opacity: 1.0,
       depthWrite: false,
       side: THREE.DoubleSide,
       // A flat quad has no overlapping front/back surfaces to sort.
@@ -644,58 +604,6 @@ export class WaterfallNotes3D {
     bgMesh.renderOrder = 0;
     this.runwayGroup.add(bgMesh);
     this.disposables.push(this.backdropTex, this.backdropMat, bgGeo);
-
-    // Merge all black-key lane tints (36) into 1 draw call and all C-octave dividers into 1 draw call
-    const laneRects: FlatPlaneRect[] = [];
-    const octaveRects: FlatPlaneRect[] = [];
-    for (let midi = KEY_RANGE.MIN_MIDI; midi <= KEY_RANGE.MAX_MIDI; midi++) {
-      const spec = getCachedKeySpec(midi);
-      if (isBlackKey(midi)) {
-        laneRects.push({
-          x: spec.x,
-          y: -0.01,
-          z: -RUNWAY_LENGTH / 2,
-          w: spec.width * 0.98,
-          h: RUNWAY_LENGTH,
-        });
-      } else if (midi % 12 === 0) {
-        octaveRects.push({
-          x: spec.x - spec.width / 2 - 0.006,
-          y: -0.005,
-          z: -RUNWAY_LENGTH / 2,
-          w: 0.014,
-          h: RUNWAY_LENGTH,
-        });
-      }
-    }
-
-    if (laneRects.length > 0) {
-      const laneGeo = createMergedHorizontalPlanes(laneRects);
-      this.laneMat = new THREE.MeshBasicMaterial({
-        color: 0x03050a,
-        transparent: true,
-        opacity: 0.38,
-        depthWrite: false,
-      });
-      const lanesMesh = new THREE.Mesh(laneGeo, this.laneMat);
-      lanesMesh.renderOrder = 0;
-      this.runwayGroup.add(lanesMesh);
-      this.disposables.push(laneGeo, this.laneMat);
-    }
-
-    if (octaveRects.length > 0) {
-      const octaveGeo = createMergedHorizontalPlanes(octaveRects);
-      this.octaveMat = new THREE.MeshBasicMaterial({
-        color: 0x94a3b8,
-        transparent: true,
-        opacity: 0.16,
-        depthWrite: false,
-      });
-      const octaveMesh = new THREE.Mesh(octaveGeo, this.octaveMat);
-      octaveMesh.renderOrder = 0;
-      this.runwayGroup.add(octaveMesh);
-      this.disposables.push(octaveGeo, this.octaveMat);
-    }
   }
 
   private buildStrikeLine(): void {

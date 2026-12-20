@@ -254,6 +254,44 @@ const RIPPLE_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+const FLOOR_VERTEX_SHADER = /* glsl */ `
+  varying vec3 vWorldPos;
+  varying float vFogDepth;
+
+  void main() {
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vec4 mvPos = viewMatrix * worldPos;
+    vWorldPos = worldPos.xyz;
+    vFogDepth = -mvPos.z;
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const FLOOR_FRAGMENT_SHADER = /* glsl */ `
+  uniform vec3 uBaseColor;
+  uniform vec3 uSpecColor;
+  uniform float uShininess;
+  uniform vec3 uFogColor;
+  uniform float uFogDensity;
+
+  varying vec3 vWorldPos;
+  varying float vFogDepth;
+
+  void main() {
+    vec3 viewDir = normalize(cameraPosition - vWorldPos);
+    // Analytical flat-plane (N = (0, 1, 0)) concert-hall key + rim specular sheen
+    const vec3 keyDir = vec3(0.2007, 0.8027, 0.5619);
+    vec3 halfKey = normalize(keyDir + viewDir);
+    float spec = pow(max(halfKey.y, 0.0001), uShininess) * 0.45;
+    vec3 col = uBaseColor + uSpecColor * spec;
+    float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+    col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+    gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 export class PianoKeyboard3D {
   public readonly group = new THREE.Group();
 
@@ -288,7 +326,7 @@ export class PianoKeyboard3D {
   private damperLipMesh!: THREE.Mesh;
   private damperBrassMat!: THREE.MeshPhongMaterial;
   private damperGlowMat!: THREE.MeshBasicMaterial;
-  private floorMat!: THREE.MeshPhongMaterial;
+  private floorMat!: THREE.ShaderMaterial;
   private damperLift = 0; // 0 = resting on felt, 1 = lifted
   private lastFlushedDamperLift = -1;
   private lastShowPedal = true;
@@ -734,30 +772,45 @@ export class PianoKeyboard3D {
       damperLipGeo,
     );
 
-    // 7. Concert hall floor plane (Phong replaces expensive clearcoat PBR across full viewport)
+    // 7. Concert hall floor plane (analytical flat-normal shader + renderOrder=1 so keys/chassis populate Early-Z first)
     const floorGeo = new THREE.PlaneGeometry(60, 40);
-    this.floorMat = new THREE.MeshPhongMaterial({
-      color: 0x06080d,
-      specular: 0x1e2636,
-      shininess: 46,
+    this.floorMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uBaseColor: { value: new THREE.Color(0x06080d).multiplyScalar(1.35) },
+        uSpecColor: { value: new THREE.Color(0x1e2636) },
+        uShininess: { value: 46.0 },
+        uFogColor: { value: new THREE.Color(0x080a0f) },
+        uFogDensity: { value: 0.02 },
+      },
+      vertexShader: FLOOR_VERTEX_SHADER,
+      fragmentShader: FLOOR_FRAGMENT_SHADER,
+      depthWrite: true,
+      depthTest: true,
     });
     const floor = new THREE.Mesh(floorGeo, this.floorMat);
+    floor.name = 'ConcertHallFloor';
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, -0.59, -3.5);
+    floor.renderOrder = 1;
     this.freezeStatic(floor);
     this.group.add(floor);
     this.disposables.push(floorGeo, this.floorMat);
   }
 
   public setTheme(theme: 'dark' | 'light'): void {
+    const u = this.floorMat.uniforms;
     if (theme === 'light') {
-      this.floorMat.color.setHex(0xdce2ec);
-      this.floorMat.specular.setHex(0xf8fafc);
-      this.floorMat.shininess = 26;
+      (u.uBaseColor.value as THREE.Color).setHex(0xdce2ec).multiplyScalar(1.12);
+      (u.uSpecColor.value as THREE.Color).setHex(0xf8fafc);
+      u.uShininess.value = 26.0;
+      (u.uFogColor.value as THREE.Color).setHex(0xe6eaf2);
+      u.uFogDensity.value = 0.014;
     } else {
-      this.floorMat.color.setHex(0x06080d);
-      this.floorMat.specular.setHex(0x1e2636);
-      this.floorMat.shininess = 46;
+      (u.uBaseColor.value as THREE.Color).setHex(0x06080d).multiplyScalar(1.35);
+      (u.uSpecColor.value as THREE.Color).setHex(0x1e2636);
+      u.uShininess.value = 46.0;
+      (u.uFogColor.value as THREE.Color).setHex(0x080a0f);
+      u.uFogDensity.value = 0.02;
     }
   }
 

@@ -1182,7 +1182,7 @@ export class PianoSceneManager {
 
       const snap = this.hands.contactSnapshot(playback, song, settings);
 
-      // Resolve physical two-hand notes once per frame and share across keyboard & waterfall
+      // Resolve physical two-hand notes once per frame and share across keyboard, waterfall & hands
       resolvePhysicalTwoHandNotes(
         snap.activeNotes,
         this.resolvedTwoHand.left,
@@ -1209,7 +1209,7 @@ export class PianoSceneManager {
       );
 
       // 3. Update articulated translucent hands (after keyboard so key dip syncs 1:1)
-      this.hands.update(dt, snap, settings, this.keyboard, song.keySignature);
+      this.hands.update(dt, snap, settings, this.keyboard, song.keySignature, this.resolvedTwoHand);
 
       // 4. Smart smooth camera framing lerp + damped user offsets (skip when settled)
       const userRate = 1 - Math.exp(-dt / 0.09);

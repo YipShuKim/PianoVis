@@ -289,6 +289,9 @@ let midArpeggioHandFlipNotes = 0;
 const flipSamples = [];
 let barPhaseMismatchSongs = 0;
 const phaseSamples = [];
+let rhStealsLhAccompSongs = 0;
+let rhStealsLhAccompNotes = 0;
+const rhStealSamples = [];
 
 for (const rel of scoreFiles) {
   const base = path.basename(rel);
@@ -372,6 +375,79 @@ for (const rel of scoreFiles) {
       }
     }
   }
+
+  // 9d. rhStealsLhAccomp: pop scores where RH dips >=12st into LH accompaniment register while LH can take it
+  if (base.startsWith('pop-')) {
+    const rhGroups = [];
+    const lhNotes = [];
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      if (n.hand === 'left') {
+        lhNotes.push(n);
+      } else {
+        const last = rhGroups[rhGroups.length - 1];
+        if (last && Math.abs(n.startBeat - last.beat) < 0.04) last.items.push({ n, idx: i });
+        else rhGroups.push({ beat: n.startBeat, items: [{ n, idx: i }] });
+      }
+    }
+    let fileSteals = 0;
+    for (let g = 1; g + 1 < rhGroups.length; g++) {
+      const cur = rhGroups[g];
+      const prev = rhGroups[g - 1];
+      const next = rhGroups[g + 1];
+      const curMax = Math.max(...cur.items.map((x) => x.n.midi));
+      const curMin = Math.min(...cur.items.map((x) => x.n.midi));
+      const curMaxVel = Math.max(...cur.items.map((x) => x.n.velocity ?? 0.65));
+      const prevMin = Math.min(...prev.items.map((x) => x.n.midi));
+      const nextMin = Math.min(...next.items.map((x) => x.n.midi));
+      const prevMaxVel = Math.max(...prev.items.map((x) => x.n.velocity ?? 0.65));
+      const nextMaxVel = Math.max(...next.items.map((x) => x.n.velocity ?? 0.65));
+      const dtPrev = cur.beat - prev.beat;
+      const dtNext = next.beat - cur.beat;
+      const normalDip = curMax <= 67 && prevMin - curMax >= 12 && nextMin - curMax >= 12 && dtPrev <= 2.0 && dtNext <= 2.0;
+      const extremeDip = curMax <= 71 && prevMin - curMax >= 18 && nextMin - curMax >= 18 && dtPrev <= 1.25 && dtNext <= 1.25;
+      if (!normalDip && !extremeDip) continue;
+      if (curMaxVel > Math.max(prevMaxVel, nextMaxVel) + 0.12) continue;
+      const maxPitchDist = extremeDip ? 24 : 16;
+      if (
+        !lhNotes.some(
+          (l) =>
+            Math.abs(l.startBeat - cur.beat) <= 2.0 &&
+            (Math.abs(l.midi - curMin) <= maxPitchDist || Math.abs(l.midi - curMax) <= maxPitchDist),
+        )
+      ) {
+        continue;
+      }
+      const lhSimul = lhNotes.filter((l) => Math.abs(l.startBeat - cur.beat) < 0.06);
+      const combMidis = [...lhSimul.map((l) => l.midi), ...cur.items.map((x) => x.n.midi)];
+      if (Math.max(...combMidis) - Math.min(...combMidis) > 13 || new Set(combMidis).size > 5) continue;
+      const idxSet = new Set(cur.items.map((x) => x.idx));
+      let conflict = false;
+      for (const { n } of cur.items) {
+        const nEnd = n.startBeat + n.durationBeats;
+        for (let i = 0; i < notes.length; i++) {
+          if (idxSet.has(i)) continue;
+          const m = notes[i];
+          if (m.midi !== n.midi) continue;
+          if (Math.abs(m.startBeat - n.startBeat) < 0.05) {
+            conflict = true;
+            break;
+          }
+          if (m.hand === 'right' && m.startBeat < nEnd - 1e-6 && m.startBeat + m.durationBeats > n.startBeat + 1e-6) {
+            conflict = true;
+            break;
+          }
+        }
+        if (conflict) break;
+      }
+      if (!conflict) fileSteals += cur.items.length;
+    }
+    if (fileSteals > 0) {
+      rhStealsLhAccompSongs++;
+      rhStealsLhAccompNotes += fileSteals;
+      if (rhStealSamples.length < 8) rhStealSamples.push(`${base}(${fileSteals})`);
+    }
+  }
 }
 
 if (swappedHandInversionSongs > 0) {
@@ -383,9 +459,14 @@ if (midArpeggioHandFlipNotes > 0) {
 if (barPhaseMismatchSongs > 0) {
   warnings.push(`barPhaseMismatch: ${barPhaseMismatchSongs} songs (e.g. ${phaseSamples.join(', ')})`);
 }
+if (rhStealsLhAccompNotes > 0) {
+  warnings.push(
+    `rhStealsLhAccomp: ${rhStealsLhAccompNotes} notes in ${rhStealsLhAccompSongs} pop songs (e.g. ${rhStealSamples.join(', ')})`,
+  );
+}
 
 console.log(
-  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs})`,
+  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs}, rhSteal:${rhStealsLhAccompNotes})`,
 );
 for (const w of warnings) console.warn(`[qa:check] WARN: ${w}`);
 for (const e of errors) console.error(`[qa:check] FAIL: ${e}`);

@@ -316,7 +316,8 @@ export class SingerCore {
         break;
       case 'stopAll':
         this.queue.length = 0;
-        this.release(this.time, 0.008);
+        this.voice.onset = null;
+        this.release(this.time, 0.005);
         break;
       default:
         break;

@@ -544,6 +544,11 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const handleBackHome = useCallback(() => {
     clearAutoPlayTimer();
+    pendingPlayRef.current = false;
+    engineRef.current?.pause();
+    pianoAudio.stopAll();
+    metronomeAudio.stopAll();
+    solfegeVoiceAudio.stopAll();
     onBackHome();
   }, [clearAutoPlayTimer, onBackHome]);
 
@@ -724,17 +729,28 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       if (wasRunningBeforeHide && !pianoAudio.isAudioRunning()) handleShow();
     };
 
+    const onPopState = () => {
+      clearAutoPlayTimer();
+      pendingPlayRef.current = false;
+      engineRef.current?.pause();
+      pianoAudio.stopAll();
+      metronomeAudio.stopAll();
+      solfegeVoiceAudio.stopAll();
+    };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('pageshow', onPageShow);
     window.addEventListener('focus', onFocus);
     window.addEventListener('pagehide', handleHide);
+    window.addEventListener('popstate', onPopState);
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('pagehide', handleHide);
+      window.removeEventListener('popstate', onPopState);
     };
-  }, [requestPlayback, startPlaybackIfReady]);
+  }, [clearAutoPlayTimer, requestPlayback, startPlaybackIfReady]);
 
   useEffect(() => {
     const onGesture = (e: Event) => {

@@ -1,4 +1,4 @@
-import { resumeWithTimeout } from './pianoAudio';
+import { fadeOutGainParam, resumeWithTimeout } from './pianoAudio';
 import type { SolfegeSyllable } from '../utils/leadMelody';
 
 const SOLFEGE_BASE_URL = `${import.meta.env.BASE_URL}audio/solfege/`;
@@ -6,7 +6,8 @@ const BANK_FILE = 'voice-bank.json';
 const PROCESSOR_FILE = 'singer-processor.js';
 const PROCESSOR_NAME = 'pianovis-solfege-singer';
 const FETCH_TIMEOUT_MS = 12_000;
-const SCRIPT_BUFFER_SIZE = 2048;
+const SCRIPT_BUFFER_SIZE = 1024;
+const STOP_ALL_RELEASE_SEC = 0.02;
 
 const MIN_VOCAL_MIDI = 48; // C3
 const MAX_VOCAL_MIDI = 74; // D5
@@ -97,6 +98,7 @@ class SolfegeVoiceAudioEngine {
   private connectedDestination: AudioNode | null = null;
   private busNodes: AudioNode[] = [];
   private volume = 0.72;
+  private mutedByStop = false;
   private songOctaveShift = 0;
 
   private singerNode: AudioNode | null = null;
@@ -209,6 +211,7 @@ class SolfegeVoiceAudioEngine {
       this.busInput = highpass;
       this.masterGain = master;
       this.connectedDestination = destination;
+      this.mutedByStop = false;
       this.busNodes = [highpass, compressor, master];
     } catch {
       this.busInput = null;
@@ -327,6 +330,7 @@ class SolfegeVoiceAudioEngine {
 
   setVolume(volume: number): void {
     this.volume = clamp(volume, 0, 1);
+    if (this.mutedByStop) return;
     const ctx = this.ctx;
     const master = this.masterGain;
     if (!ctx || !master || ctx.state === 'closed') return;
@@ -360,6 +364,16 @@ class SolfegeVoiceAudioEngine {
     if (!post || ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
+    if (this.mutedByStop && this.masterGain) {
+      this.mutedByStop = false;
+      try {
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(0, now);
+        this.masterGain.gain.linearRampToValueAtTime(this.volume * 0.65, now + 0.004);
+      } catch {
+        // ignore
+      }
+    }
     const startAt = when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
     post({
       type: 'note',
@@ -385,6 +399,16 @@ class SolfegeVoiceAudioEngine {
   /** Cancels all future-scheduled syllables and quickly fades the sounding voice. */
   stopAll(): void {
     this.postToSinger?.({ type: 'stopAll' });
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (ctx && master && ctx.state !== 'closed') {
+      this.mutedByStop = true;
+      try {
+        fadeOutGainParam(master.gain, ctx.currentTime, STOP_ALL_RELEASE_SEC, this.volume * 0.65);
+      } catch {
+        // ignore
+      }
+    }
   }
 
   private teardownSinger(): void {
@@ -425,6 +449,7 @@ class SolfegeVoiceAudioEngine {
     this.busInput = null;
     this.masterGain = null;
     this.connectedDestination = null;
+    this.mutedByStop = false;
   }
 
   private releaseOwnedContext(): void {

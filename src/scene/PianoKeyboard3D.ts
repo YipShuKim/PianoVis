@@ -1128,8 +1128,8 @@ export class PianoKeyboard3D {
     }
 
     // Precompute frame exponential smoothing rates once
-    const attackRate = 1 - Math.exp(-dt / 0.022);
-    const releaseRate = 1 - Math.exp(-dt / 0.055);
+    const attackRate = 1 - Math.exp(-dt / 0.012);
+    const releaseRate = 1 - Math.exp(-dt / 0.05);
     const colorRate = 1 - Math.exp(-dt / 0.04);
     const showPedal = settings.showPedal;
 

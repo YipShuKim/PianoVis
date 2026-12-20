@@ -94,7 +94,7 @@ const HALL_IR_SECONDS = 2.2;
 
 const DAMPER_RELEASE_SEC = 0.28;
 const STEAL_RELEASE_SEC = 0.022;
-const STOP_ALL_RELEASE_SEC = 0.04;
+const STOP_ALL_RELEASE_SEC = 0.02;
 
 const NOTE_NAME_TO_PC: Readonly<Record<string, number>> = {
   C: 0,
@@ -280,6 +280,29 @@ function createHammerNoiseBuffer(ctx: AudioContext): AudioBuffer {
   return buffer;
 }
 
+/**
+ * Smoothly ramps an AudioParam to exact zero without clicking or jumping on
+ * WebKit (where `gainParam.value` can lag behind scheduled automation curves).
+ */
+export function fadeOutGainParam(
+  gainParam: AudioParam,
+  now: number,
+  fadeSec: number,
+  fallbackPeak = 1,
+): void {
+  const paramWithHold = gainParam as AudioParam & {
+    cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;
+  };
+  if (typeof paramWithHold.cancelAndHoldAtTime === 'function') {
+    paramWithHold.cancelAndHoldAtTime(now);
+  } else {
+    gainParam.cancelScheduledValues(now);
+    const currentValue = clamp(gainParam.value, 0, Math.max(0.0001, fallbackPeak));
+    gainParam.setValueAtTime(currentValue, now);
+  }
+  gainParam.linearRampToValueAtTime(0, now + fadeSec);
+}
+
 // Safari can leave resume() pending forever. Invoke it before yielding the gesture.
 export async function resumeWithTimeout(ctx: AudioContext): Promise<void> {
   let timer: number | undefined;
@@ -320,10 +343,16 @@ export class PianoAudioEngine {
   private ctx: AudioContext | null = null;
   private dryGain: GainNode | null = null;
   private wetSend: GainNode | null = null;
+  private convolverNode: ConvolverNode | null = null;
+  private wetGainNode: GainNode | null = null;
+  private hallImpulseBuffer: AudioBuffer | null = null;
+  private stopFadeGain: GainNode | null = null;
   private masterGain: GainNode | null = null;
   private masterLimiter: DynamicsCompressorNode | null = null;
   private busNodes: AudioNode[] = [];
   private hammerNoiseBuffer: AudioBuffer | null = null;
+  private stopMuted = false;
+  private reverbFlushTimer: number | null = null;
 
   private readonly sampleBuffers = new Map<number, AudioBuffer>();
   private readonly loadedSampleMidis: number[] = [];
@@ -351,7 +380,13 @@ export class PianoAudioEngine {
   private lastObservedAdvanceMs = 0;
 
   private observeHardwareClock(ctx: AudioContext): void {
-    if (ctx.state !== 'running') return;
+    if (ctx.state !== 'running') {
+      // Clear stall baseline while suspended/interrupted so resuming after >1s
+      // never looks like a frozen hardware clock.
+      this.lastObservedAudioTime = -1;
+      this.lastObservedAdvanceMs = 0;
+      return;
+    }
     this.hiddenBeforeUnlock = false;
     const nowMs = performance.now();
     const t = ctx.currentTime;
@@ -367,6 +402,10 @@ export class PianoAudioEngine {
 
   private isClockConfirmedStuck(ctx: AudioContext): boolean {
     if (ctx.state !== 'running') return false;
+    if (this.lastObservedAudioTime < 0) {
+      this.observeHardwareClock(ctx);
+      return false;
+    }
     this.observeHardwareClock(ctx);
     return performance.now() - this.lastObservedAdvanceMs >= 1000;
   }
@@ -445,6 +484,34 @@ export class PianoAudioEngine {
   getOutputLatencySec(): number {
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return 0;
+    // Prefer the live hardware output timestamp when valid so backends where
+    // outputLatency already includes baseLatency are not counted twice.
+    if (ctx.state === 'running' && typeof ctx.getOutputTimestamp === 'function') {
+      try {
+        const ts = ctx.getOutputTimestamp();
+        const contextTime = ts?.contextTime;
+        const performanceTime = ts?.performanceTime;
+        if (
+          typeof contextTime === 'number' &&
+          typeof performanceTime === 'number' &&
+          Number.isFinite(contextTime) &&
+          Number.isFinite(performanceTime) &&
+          contextTime > 0 &&
+          performanceTime > 0
+        ) {
+          const ageMs = performance.now() - performanceTime;
+          if (ageMs >= 0 && ageMs <= 250) {
+            const heardContextTime = contextTime + ageMs / 1000;
+            const impliedLatency = ctx.currentTime - heardContextTime;
+            if (Number.isFinite(impliedLatency) && impliedLatency >= 0 && impliedLatency <= 0.35) {
+              return clamp(impliedLatency, 0, 0.25);
+            }
+          }
+        }
+      } catch {
+        // Fall through to baseLatency + outputLatency estimate
+      }
+    }
     const raw =
       (Number.isFinite(ctx.outputLatency) ? ctx.outputLatency : 0) +
       (Number.isFinite(ctx.baseLatency) ? ctx.baseLatency : 0);
@@ -556,10 +623,16 @@ export class PianoAudioEngine {
         // ignore
       }
     }
+    this.clearReverbFlushTimer();
+    this.stopMuted = false;
     this.busNodes = [];
     this.ctx = null;
     this.dryGain = null;
     this.wetSend = null;
+    this.convolverNode = null;
+    this.wetGainNode = null;
+    this.hallImpulseBuffer = null;
+    this.stopFadeGain = null;
     this.masterGain = null;
     this.masterLimiter = null;
     this.hammerNoiseBuffer = null;
@@ -602,16 +675,17 @@ export class PianoAudioEngine {
     this.handleCtxStateChange = onStateChange;
     ctx.addEventListener('statechange', onStateChange);
 
-    // Master bus: dry (78%) + convolver hall wet (22%) -> compressor -> master gain -> shared limiter -> output
+    // Master bus: dry (78%) + convolver hall wet (22%) -> compressor -> stopFadeGain -> master gain -> shared limiter -> output
     const dryGain = ctx.createGain();
     dryGain.gain.value = DRY_MIX;
 
     const wetSend = ctx.createGain();
     wetSend.gain.value = 1.0;
 
+    const hallImpulse = createHallImpulseResponse(ctx);
     const convolver = ctx.createConvolver();
     convolver.normalize = false;
-    convolver.buffer = createHallImpulseResponse(ctx);
+    convolver.buffer = hallImpulse;
 
     const wetGain = ctx.createGain();
     wetGain.gain.value = WET_MIX;
@@ -622,6 +696,9 @@ export class PianoAudioEngine {
     compressor.ratio.value = 3.2;
     compressor.attack.value = 0.008;
     compressor.release.value = 0.18;
+
+    const stopFadeGain = ctx.createGain();
+    stopFadeGain.gain.value = 1.0;
 
     const masterGain = ctx.createGain();
     masterGain.gain.value = this.volume;
@@ -637,12 +714,18 @@ export class PianoAudioEngine {
     wetSend.connect(convolver);
     convolver.connect(wetGain);
     wetGain.connect(compressor);
-    compressor.connect(masterGain);
+    compressor.connect(stopFadeGain);
+    stopFadeGain.connect(masterGain);
     masterGain.connect(masterLimiter);
     masterLimiter.connect(ctx.destination);
 
     this.dryGain = dryGain;
     this.wetSend = wetSend;
+    this.convolverNode = convolver;
+    this.wetGainNode = wetGain;
+    this.hallImpulseBuffer = hallImpulse;
+    this.stopFadeGain = stopFadeGain;
+    this.stopMuted = false;
     this.masterGain = masterGain;
     this.masterLimiter = masterLimiter;
     this.busNodes = [
@@ -651,6 +734,7 @@ export class PianoAudioEngine {
       convolver,
       wetGain,
       compressor,
+      stopFadeGain,
       masterGain,
       masterLimiter,
     ];
@@ -809,6 +893,7 @@ export class PianoAudioEngine {
     const now = ctx.currentTime;
     const startAt =
       when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
+    this.ensureBusReadyForNoteOn(now);
     const clampedMidi = clamp(Math.round(midi), KEY_RANGE.MIN_MIDI, KEY_RANGE.MAX_MIDI);
     const vel = normalizeVelocity(velocity);
     const key = id ?? String(clampedMidi);
@@ -1210,7 +1295,64 @@ export class PianoAudioEngine {
     }
   }
 
-  /** Immediately cancels future-scheduled voices and smoothly stops sounding voices. */
+  private clearReverbFlushTimer(): void {
+    if (this.reverbFlushTimer !== null) {
+      globalThis.clearTimeout(this.reverbFlushTimer);
+      this.reverbFlushTimer = null;
+    }
+  }
+
+  /** Replaces the convolver with a fresh zero-state node reusing the cached hall IR. */
+  private flushReverbConvolver(): void {
+    this.clearReverbFlushTimer();
+    const ctx = this.ctx;
+    const wetSend = this.wetSend;
+    const wetGain = this.wetGainNode;
+    const hallBuffer = this.hallImpulseBuffer;
+    if (!ctx || ctx.state === 'closed' || !wetSend || !wetGain || !hallBuffer) return;
+
+    const oldConvolver = this.convolverNode;
+    if (oldConvolver) {
+      try {
+        wetSend.disconnect(oldConvolver);
+      } catch {
+        // ignore
+      }
+      try {
+        oldConvolver.disconnect();
+      } catch {
+        // ignore
+      }
+      const idx = this.busNodes.indexOf(oldConvolver);
+      if (idx >= 0) this.busNodes.splice(idx, 1);
+    }
+
+    const nextConvolver = ctx.createConvolver();
+    nextConvolver.normalize = false;
+    nextConvolver.buffer = hallBuffer;
+    wetSend.connect(nextConvolver);
+    nextConvolver.connect(wetGain);
+    this.convolverNode = nextConvolver;
+    this.busNodes.push(nextConvolver);
+  }
+
+  /** Clears stale hall reverb state and reopens the bus smoothly for a new note. */
+  private ensureBusReadyForNoteOn(now: number): void {
+    if (!this.stopMuted) return;
+    this.stopMuted = false;
+    this.flushReverbConvolver();
+    const stopFade = this.stopFadeGain;
+    if (!stopFade || !this.ctx || this.ctx.state === 'closed') return;
+    try {
+      stopFade.gain.cancelScheduledValues(now);
+      stopFade.gain.setValueAtTime(0, now);
+      stopFade.gain.linearRampToValueAtTime(1.0, now + 0.004);
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Immediately cancels future-scheduled voices and smoothly stops sounding voices and hall reverb. */
   stopAll(): void {
     this.activeVoices.clear();
     this.sustainedVoices.clear();
@@ -1218,17 +1360,37 @@ export class PianoAudioEngine {
     this.pedalDown = false;
 
     const ctx = this.ctx;
-    const now = ctx && ctx.state !== 'closed' ? ctx.currentTime : 0;
+    const runningOrOpen = Boolean(ctx && ctx.state !== 'closed');
+    const now = runningOrOpen && ctx ? ctx.currentTime : 0;
+
+    if (runningOrOpen && this.stopFadeGain) {
+      this.stopMuted = true;
+      try {
+        fadeOutGainParam(this.stopFadeGain.gain, now, STOP_ALL_RELEASE_SEC, 1.0);
+      } catch {
+        // ignore
+      }
+      this.clearReverbFlushTimer();
+      this.reverbFlushTimer = globalThis.setTimeout(() => {
+        this.reverbFlushTimer = null;
+        if (this.stopMuted) {
+          this.flushReverbConvolver();
+        }
+      }, Math.ceil((STOP_ALL_RELEASE_SEC + 0.008) * 1000));
+    }
+
     const live = Array.from(this.allVoices);
     for (const voice of live) {
-      if (ctx && ctx.state !== 'closed' && voice.startedAt > now + 0.0005) {
-        // Cancel future-scheduled voice before it ever plays (zero ghost notes).
+      if (runningOrOpen && voice.startedAt > now) {
+        // Disconnect first so future-scheduled sources never leak audio even if
+        // WebKit ignores source.stop(now) for now < startedAt.
         try {
           voice.outputGain.gain.cancelScheduledValues(now);
-          voice.outputGain.gain.setValueAtTime(0.0001, now);
+          voice.outputGain.gain.setValueAtTime(0, now);
         } catch {
           // ignore
         }
+        this.cleanupVoice(voice);
         for (const source of voice.sources) {
           try {
             source.stop(now);
@@ -1236,7 +1398,6 @@ export class PianoAudioEngine {
             // Already stopped or not yet started.
           }
         }
-        this.cleanupVoice(voice);
       } else {
         try {
           this.releaseVoiceImmediate(voice, STOP_ALL_RELEASE_SEC);
@@ -1273,6 +1434,8 @@ export class PianoAudioEngine {
     this.abortControllers.clear();
 
     this.stopAll();
+    this.clearReverbFlushTimer();
+    this.stopMuted = false;
     this.statusListeners.clear();
     this.audioStateListeners.clear();
     this.contextRecreatedListeners.clear();
@@ -1304,6 +1467,10 @@ export class PianoAudioEngine {
     this.ctx = null;
     this.dryGain = null;
     this.wetSend = null;
+    this.convolverNode = null;
+    this.wetGainNode = null;
+    this.hallImpulseBuffer = null;
+    this.stopFadeGain = null;
     this.masterGain = null;
     this.masterLimiter = null;
     this.hammerNoiseBuffer = null;
@@ -1420,15 +1587,12 @@ export class PianoAudioEngine {
     const gainParam = voice.outputGain.gain;
 
     try {
-      gainParam.cancelScheduledValues(now);
-      const currentValue = Math.max(0.0001, gainParam.value);
-      gainParam.setValueAtTime(currentValue, now);
-      gainParam.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+      fadeOutGainParam(gainParam, now, fadeSec, voice.peakAmp);
     } catch {
       // Node may already be finalized; fall through to stop/cleanup.
     }
 
-    const stopTime = now + fadeSec + 0.025;
+    const stopTime = now + fadeSec + 0.01;
     for (const source of voice.sources) {
       try {
         source.stop(stopTime);

@@ -225,6 +225,8 @@ node scripts/audit_hand_key_alignment.mjs --live
 - **非原谱折返闪现（Boomerang Jumps）**：`= 0`（严禁求解器引入 `<= 0.6s` 内先跳离 `>= 15` 半音再折返原位的幽灵来回闪现）；
 - **非原谱手掌瞬移与速度尖峰（Teleport / Velocity Spikes）**：`= 0`（严禁求解器引入 `< 0.3s` 跳变 `>= 15` 半音或手掌移速 `> 70` 键/秒的非原谱突变）；
 - **有效跨度超限（Excessive Active Spans）**：`= 0`（求解后单手同时跨度 `<= 13` 半音、跨拍跨度 `<= 10` 半音、同时按键 `<= 5` 音）；
+- **短间隔琶音和弦中途换指与瀑布流指法一致（Rolled-Chord Mid-Roll Swaps & Waterfall Labels）**：`= 0`（同手短间隔滚动琶音和弦自首音起即采用最终单调和弦指法，不出现保持音中途换指或瀑布流重复/倒置指号）；
+- **指节自然外凸弧度与零折指（Convex Posture & Zero DIP Hyperextension）**：`dipHyperextensionCount = 0`（所有活跃触键满足 `theta0 >= theta1 >= theta2`，零远端指节反弯折指，近端指节弯曲保持自然弧度）；
 - 最终输出必须为 **`Offline Verdict: PASS`**（启用 `--live` 时同时要求 **`Live Verdict: PASS`**）。
 
 ---

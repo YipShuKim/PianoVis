@@ -75,23 +75,23 @@ const FINGER_SPREAD_X: Readonly<Record<FingerNumber, number>> = {
 
 /** Natural resting finger-landing Z offsets inward from KEY_FRONT_Z on white keys. */
 const WHITE_STRIKE_Z_OFFSET: Readonly<Record<FingerNumber, number>> = {
-  1: -0.24, // thumb rests closer to front lip
-  2: -0.5,
-  3: -0.56, // longest finger lands slightly deeper
-  4: -0.48,
-  5: -0.36,
+  1: -0.14, // thumb rests near front lip on outer side-pad
+  2: -0.54,
+  3: -0.60, // longest finger lands slightly deeper for gentle convex arch
+  4: -0.52,
+  5: -0.32,
 };
 
 /** Natural pianist C-arch resting tip offsets relative to each knuckle (j0) in palm-aligned meters. */
 const REST_CURVE_LOCAL: Readonly<
   Record<FingerNumber, { dx: number; dy: number; dz: number; phiDeg: number }>
 > = {
-  // Thumb rests softly slightly forward & outward, hovering on its side pad
-  1: { dx: 0.022, dy: -0.020, dz: -0.058, phiDeg: 12 },
-  2: { dx: 0.001, dy: -0.028, dz: -0.052, phiDeg: 30 },
-  3: { dx: 0.0, dy: -0.030, dz: -0.056, phiDeg: 33 },
-  4: { dx: -0.001, dy: -0.028, dz: -0.053, phiDeg: 32 },
-  5: { dx: -0.003, dy: -0.024, dz: -0.044, phiDeg: 28 },
+  // Thumb rests softly forward & outward on outer side-pad; fingers 2..5 form a relaxed textbook arch (~0.92 * totalLen)
+  1: { dx: 0.025, dy: -0.011, dz: -0.072, phiDeg: 12 },
+  2: { dx: 0.002, dy: -0.022, dz: -0.070, phiDeg: 32 },
+  3: { dx: 0.0, dy: -0.023, dz: -0.077, phiDeg: 34 },
+  4: { dx: -0.001, dy: -0.022, dz: -0.072, phiDeg: 33 },
+  5: { dx: -0.003, dy: -0.016, dz: -0.060, phiDeg: 28 },
 };
 
 /** Relaxed MCP abduction/splay limits when fingers are hovering/gliding (keeps hand solid, no jelly). */
@@ -168,6 +168,12 @@ interface FingerChain {
   lastKeyX: number;
   lastKeyZ: number;
   lastIsBlack: boolean;
+  /** Last solved sagittal posture angles (degrees) for read-only posture audit. */
+  lastTheta0Deg: number;
+  lastTheta1Deg: number;
+  lastTheta2Deg: number;
+  lastPipBendDeg: number;
+  lastDipBendDeg: number;
 }
 
 // Reachable lateral offsets from the wrist in white-key widths, mirrored for LH.
@@ -882,6 +888,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         lastKeyX: 0,
         lastKeyZ: 0,
         lastIsBlack: false,
+        lastTheta0Deg: 0,
+        lastTheta1Deg: 0,
+        lastTheta2Deg: 0,
+        lastPipBendDeg: 0,
+        lastDipBendDeg: 0,
       });
     }
 
@@ -891,15 +902,16 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
   }
 
   /**
-   * Analytic 3-link curved piano-finger IK in aligned wrist-origin meter space.
-   * Preserves exact GLB bone lengths (`L0, L1, L2`) with zero stretching, zero twisting,
-   * and anatomical lateral splay limits.
+   * Analytic strictly-convex 3-link piano-finger IK in aligned wrist-origin meter space.
+   * Uses anatomical flexor tendon coupling (`dipBend = gamma * pipBend`) to solve exact
+   * bone lengths (`L0, L1, L2`) with zero stretching, zero twisting, and a mathematically
+   * guaranteed convex monotonic arch (`theta0 >= theta1 >= theta2`, zero dorsal DIP buckling).
    */
   private solveFingerChain(
     rig: HandRig,
     chain: FingerChain,
     targetAligned: THREE.Vector3,
-    phiDeg: number,
+    _phiDeg: number,
   ): void {
     const j0 = chain.restPosAligned[0];
     const [L0, L1, L2] = chain.lengths;
@@ -932,15 +944,23 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     // Project target into sagittal plane (sFwd, sUp); prevent non-thumb fingers folding backward
     let sFwd = this.tmpVecA.dot(this.tmpForward);
-    const minFwd = chain.isActive ? 0.002 : 0.012;
+    const minFwd = chain.isActive ? 0.004 : 0.016;
     if (!chain.isThumb && sFwd < minFwd) {
       sFwd = minFwd;
     }
     let sUp = this.tmpVecA.y;
 
-    // Clamp radial distance to prevent stretching or singularity collapse
-    const maxTotal = totalLen * 0.988;
-    const minTotal = Math.max(0.015, Math.abs(L0 - L1) + L2 * 0.25);
+    // Natural flexor tendon coupling ratio (DIP flexion = gamma * PIP flexion)
+    const gamma = chain.isThumb ? 0.40 : chain.finger === 5 ? 0.42 : 0.46;
+    const uMax = Math.min(Math.PI * 0.68, (Math.PI / (1 + gamma)) * 0.92);
+    const uMax2 = (1 + gamma) * uMax;
+    const minArchX = L0 + L1 * Math.cos(uMax) + L2 * Math.cos(uMax2);
+    const minArchY = -(L1 * Math.sin(uMax) + L2 * Math.sin(uMax2));
+    const minReachable = Math.hypot(minArchX, minArchY);
+
+    // Clamp radial distance strictly to reachable coupled-arch domain
+    const maxTotal = totalLen * 0.992;
+    const minTotal = Math.max(minReachable + 0.001, 0.018);
     let rTotal = Math.hypot(sFwd, sUp);
     if (rTotal > maxTotal) {
       const k = maxTotal / rTotal;
@@ -949,8 +969,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       rTotal = maxTotal;
     } else if (rTotal < minTotal) {
       if (rTotal < 1e-4) {
-        sFwd = minTotal * 0.6;
-        sUp = -minTotal * 0.8;
+        sFwd = minTotal * 0.8;
+        sUp = -minTotal * 0.6;
       } else {
         const k = minTotal / rTotal;
         sFwd *= k;
@@ -959,57 +979,47 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       rTotal = minTotal;
     }
 
-    // Smoothly blend distal phalanx pitch (phi) flatter when stretched far, steeper when arched close
-    const stretchT = Math.max(0, Math.min(1, (rTotal / totalLen - 0.56) / 0.36));
-    const phiMin = chain.isThumb ? 5 : 16;
-    const phiRad = THREE.MathUtils.degToRad(
-      THREE.MathUtils.lerp(phiDeg, phiMin, stretchT),
-    );
-
-    // Back-project from fingertip along distal link (L2) to locate the 2-bone target (DIP = j2)
-    let p2Fwd = sFwd - L2 * Math.cos(phiRad);
-    let p2Up = sUp + L2 * Math.sin(phiRad);
-
-    // Ensure 2-bone target is strictly reachable by (L0, L1)
-    const max2 = (L0 + L1) * 0.992;
-    const min2 = Math.abs(L0 - L1) + 0.003;
-    let d2 = Math.hypot(p2Fwd, p2Up);
-
-    if (d2 > max2) {
-      // Gently flatten distal angle toward target direction if arch angle pushed DIP out of reach
-      const dirAngle = Math.atan2(-sUp, sFwd);
-      const blendPhi = THREE.MathUtils.lerp(phiRad, dirAngle, 0.72);
-      p2Fwd = sFwd - L2 * Math.cos(blendPhi);
-      p2Up = sUp + L2 * Math.sin(blendPhi);
-      d2 = Math.hypot(p2Fwd, p2Up);
-      if (d2 > max2) {
-        const k = max2 / d2;
-        p2Fwd *= k;
-        p2Up *= k;
-        d2 = max2;
+    // Solve strictly monotone scalar R(u) = rTotal for PIP flexion u >= 0 via 14-step bisection
+    let lo = 0;
+    let hi = uMax;
+    let u = 0;
+    if (rTotal < totalLen * 0.9999) {
+      for (let iter = 0; iter < 14; iter++) {
+        const mid = 0.5 * (lo + hi);
+        const mid2 = (1 + gamma) * mid;
+        const ax = L0 + L1 * Math.cos(mid) + L2 * Math.cos(mid2);
+        const ay = -(L1 * Math.sin(mid) + L2 * Math.sin(mid2));
+        if (Math.hypot(ax, ay) > rTotal) lo = mid;
+        else hi = mid;
       }
-    } else if (d2 < min2) {
-      const k = min2 / Math.max(1e-4, d2);
-      p2Fwd *= k;
-      p2Up *= k;
-      d2 = min2;
+      u = 0.5 * (lo + hi);
     }
 
-    // Law of cosines in sagittal plane, choosing dorsal-UP (convex pianist arch) elbow/PIP solution
-    const baseAngle = Math.atan2(p2Up, p2Fwd);
-    const cosAlpha = THREE.MathUtils.clamp(
-      (L0 * L0 + d2 * d2 - L1 * L1) / (2 * L0 * d2),
-      -1,
-      1,
-    );
-    const alpha = Math.acos(cosAlpha);
-    const theta0 = baseAngle + alpha; // +alpha lifts PIP joint dorsally UP (+Y)!
+    const u2 = (1 + gamma) * u;
+    const archX = L0 + L1 * Math.cos(u) + L2 * Math.cos(u2);
+    const archY = -(L1 * Math.sin(u) + L2 * Math.sin(u2));
+
+    // Rigid sagittal orientation placing exact coupled arch onto (sFwd, sUp):
+    // theta0 >= theta1 >= theta2 is guaranteed unconditionally!
+    const psi = Math.atan2(sUp, sFwd);
+    const theta0 = psi - Math.atan2(archY, archX);
+    const theta1 = theta0 - u;
+    const theta2 = theta0 - u2;
+
+    chain.lastTheta0Deg = THREE.MathUtils.radToDeg(theta0);
+    chain.lastTheta1Deg = THREE.MathUtils.radToDeg(theta1);
+    chain.lastTheta2Deg = THREE.MathUtils.radToDeg(theta2);
+    chain.lastPipBendDeg = THREE.MathUtils.radToDeg(u);
+    chain.lastDipBendDeg = THREE.MathUtils.radToDeg(gamma * u);
 
     // Reconstruct exact joint positions in sagittal plane -> aligned meter space
     const j1Fwd = L0 * Math.cos(theta0);
     const j1Up = L0 * Math.sin(theta0);
+    const j2Fwd = j1Fwd + L1 * Math.cos(theta1);
+    const j2Up = j1Up + L1 * Math.sin(theta1);
+    const tipFwd = j2Fwd + L2 * Math.cos(theta2);
+    const tipUp = j2Up + L2 * Math.sin(theta2);
 
-    // Place j1, j2, tip exactly along L0, L1, L2
     this.tmpJ1
       .copy(j0)
       .addScaledVector(this.tmpForward, j1Fwd)
@@ -1017,25 +1027,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     this.tmpJ2
       .copy(j0)
-      .addScaledVector(this.tmpForward, p2Fwd)
-      .addScaledVector(WORLD_UP, p2Up);
+      .addScaledVector(this.tmpForward, j2Fwd)
+      .addScaledVector(WORLD_UP, j2Up);
 
-    // Guarantee exact L2 segment length from j2 to tip
-    this.tmpVecB
+    this.tmpTip
       .copy(j0)
-      .addScaledVector(this.tmpForward, sFwd)
-      .addScaledVector(WORLD_UP, sUp)
-      .sub(this.tmpJ2);
-    const len2 = this.tmpVecB.length();
-    if (len2 > 1e-5) {
-      this.tmpVecB.multiplyScalar(L2 / len2);
-    } else {
-      this.tmpVecB
-        .copy(this.tmpForward)
-        .multiplyScalar(L2 * Math.cos(phiRad))
-        .addScaledVector(WORLD_UP, -L2 * Math.sin(phiRad));
-    }
-    this.tmpTip.copy(this.tmpJ2).add(this.tmpVecB);
+      .addScaledVector(this.tmpForward, tipFwd)
+      .addScaledVector(WORLD_UP, tipUp);
 
     // Gentle outward anatomical roll offset on thumb metacarpal feel
     if (chain.isThumb && !chain.isActive) {
@@ -1168,11 +1166,38 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     // The incoming waterfall labels must preview the same fingering as the
     // hand. Keep score timing and the audio engine's source objects immutable.
+    // For rolled chords, prefer each note's finger at the peak rolled-chord pose
+    // so the waterfall always shows strictly monotonic, conflict-free chord fingers.
     const attacks = new Map<string, FingerNumber>();
     for (const rig of [left, right]) {
       for (const pose of rig.poses) {
         for (const n of pose.notes) {
           if (Math.abs(n.startBeat - pose.beat) < 1e-6) attacks.set(n.id, n.finger);
+        }
+      }
+      for (const pose of rig.poses) {
+        if (pose.notes.length < 3) continue;
+        const ns = pose.notes;
+        if (ns[ns.length - 1].midi - ns[0].midi > 14) continue;
+        let minStart = Infinity;
+        let maxStart = -Infinity;
+        let minEnd = Infinity;
+        let maxEnd = -Infinity;
+        for (const n of ns) {
+          if (n.startBeat < minStart) minStart = n.startBeat;
+          if (n.startBeat > maxStart) maxStart = n.startBeat;
+          const e = n.startBeat + n.durationBeats;
+          if (e < minEnd) minEnd = e;
+          if (e > maxEnd) maxEnd = e;
+        }
+        const spread = maxStart - minStart;
+        if (
+          spread >= 0.015 - 1e-6 &&
+          spread <= 0.32 + 1e-6 &&
+          maxEnd - minEnd <= 0.30 + 1e-6 &&
+          Math.abs(maxStart - pose.beat) < 1e-6
+        ) {
+          for (const n of ns) attacks.set(n.id, n.finger);
         }
       }
     }
@@ -1213,7 +1238,31 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     let choices: Choice[] = [];
     let prev: HandPose | undefined;
     const poses = rig.poses;
-    for (const pose of poses) {
+    const ROLL_STEP_MAX = 0.14 + 1e-6;
+    // Detect poses participating in short-interval rolled-chord build-ups or held-note bridges
+    // so intermediate roll steps never hard-prune the final rolled chord's finger assignment.
+    const isRollBuildup = new Uint8Array(poses.length);
+    const isRollBridge = new Uint8Array(poses.length);
+    for (let i = 0; i < poses.length - 1; i++) {
+      const a = poses[i];
+      const b = poses[i + 1];
+      if (b.beat - a.beat <= ROLL_STEP_MAX) {
+        let shared = 0;
+        for (const na of a.notes) {
+          if (b.notes.some(nb => nb.id === na.id)) shared++;
+        }
+        if (shared > 0) {
+          isRollBridge[i] = 1;
+          isRollBridge[i + 1] = 1;
+          if (shared === a.notes.length && b.notes.length > a.notes.length) {
+            isRollBuildup[i] = 1;
+          }
+        }
+      }
+    }
+
+    for (let pi = 0; pi < poses.length; pi++) {
+      const pose = poses[pi];
       const notes = pose.notes;
       const xs = notes.map(n => getCachedKeySpec(n.midi).x);
       const activeSpanX = xs[xs.length - 1] - xs[0];
@@ -1225,12 +1274,27 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       const next: Choice[] = [];
       const rest = prev ? pose.beat - Math.max(...prev.notes.map(n => n.release)) : Infinity;
       const connected = 1 - THREE.MathUtils.smoothstep(rest, 0.5, 1.5);
+      const isTightRollStep = !!prev && pose.beat - prev.beat <= ROLL_STEP_MAX;
+      const isBuildupTransition =
+        isTightRollStep &&
+        !!prev &&
+        prev.notes.every(pn => notes.some(cn => cn.id === pn.id)) &&
+        notes.length > prev.notes.length;
+      const allowFlexibleBridge = isRollBridge[pi] === 1;
       for (const fingers of FINGERINGS[rig.hand][notes.length]) {
-        if (activeSpanKeys >= 5.5 && !fingers.includes(1)) continue;
-        // Wide intervals (>= minor 6th / >= minor 7th & octave) must anchor on thumb + outer finger
-        // so legato DP never distorts an octave into 1-3 or twists a rolled 5-2-1 chord into 5-4-1.
-        if (spanSemitones >= 10 && (!fingers.includes(1) || !fingers.includes(5))) continue;
-        if (spanSemitones >= 8 && (!fingers.includes(1) || (!fingers.includes(4) && !fingers.includes(5)))) continue;
+        let spanSoftPenalty = 0;
+        const missingThumbWide = activeSpanKeys >= 5.5 && !fingers.includes(1);
+        const missingOctaveAnchors = spanSemitones >= 10 && (!fingers.includes(1) || !fingers.includes(5));
+        const missingWideAnchors = spanSemitones >= 8 && (!fingers.includes(1) || (!fingers.includes(4) && !fingers.includes(5)));
+        if (!allowFlexibleBridge) {
+          if (missingThumbWide || missingOctaveAnchors || missingWideAnchors) continue;
+        } else if (isRollBuildup[pi] === 0) {
+          // Non-buildup bridge (e.g. peak rolled chord or sweeping arpeggio): strongly prefer
+          // anatomical outer anchors while still allowing a swap-free held-note bridge.
+          if (missingOctaveAnchors) spanSoftPenalty += 60;
+          else if (missingWideAnchors) spanSoftPenalty += 28;
+          if (missingThumbWide) spanSoftPenalty += 24;
+        }
         let weightedPalmX = 0;
         for (let j = 0; j < notes.length; j++) {
           const offsetX = FINGER_SPREAD_X[fingers[j]] * rig.sign;
@@ -1242,7 +1306,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           weightedPalmX = weightedPalmX * 0.35 + midpointX * weightSum * 0.65;
         }
         const x = weightedPalmX / weightSum;
-        let shape = 0;
+        let shape = spanSoftPenalty;
         for (let j = 0; j < notes.length; j++) {
           const reach = (xs[j] - x - FINGER_SPREAD_X[fingers[j]] * rig.sign * pose.spread) / WHITE_KEY_PITCH;
           shape += reach * reach + (fingers[j] === notes[j].finger ? 0 : 0.65);
@@ -1273,7 +1337,18 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
               for (let k = 0; k < prev.notes.length; k++) {
                 const sameKey = notes[j].midi === prev.notes[k].midi;
                 const sameFinger = fingers[j] === old.fingers[k];
-                if (sameKey && !sameFinger) penalty += notes[j].id === prev.notes[k].id ? 80 : 6;
+                if (sameKey && !sameFinger) {
+                  if (notes[j].id === prev.notes[k].id) {
+                    const tightWeight = isBuildupTransition
+                      ? 50000
+                      : isTightRollStep
+                        ? (notes.length >= 3 && prev.notes.length >= 3 ? 8000 : 2400)
+                        : 240;
+                    penalty += tightWeight;
+                  } else {
+                    penalty += 6;
+                  }
+                }
                 if (!sameKey && sameFinger) penalty += 5;
               }
             }
@@ -1297,10 +1372,19 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       pose.notes.forEach((n, j) => { n.finger = best.fingers[j]; });
       const needsBlackReach = pose.notes.some(n => getCachedKeySpec(n.midi).isBlack);
       const thumbNeedsBlack = pose.notes.some(n => n.finger === 1 && getCachedKeySpec(n.midi).isBlack);
+      const thumbActive = pose.notes.some(n => n.finger === 1);
       const activeSpanX = getCachedKeySpec(pose.notes[pose.notes.length - 1].midi).x -
         getCachedKeySpec(pose.notes[0].midi).x;
       const isWideBlackChord = needsBlackReach && activeSpanX >= WHITE_KEY_PITCH * 4.2;
-      const blackShiftZ = isWideBlackChord ? -0.42 : thumbNeedsBlack ? -0.42 : needsBlackReach ? -0.20 : 0;
+      const blackShiftZ = thumbNeedsBlack
+        ? -0.66
+        : isWideBlackChord
+          ? -0.36
+          : needsBlackReach
+            ? -0.30
+            : thumbActive
+              ? -0.06
+              : 0;
       pose.blackShift = blackShiftZ;
       if (best.parent) best = best.parent;
     }
@@ -1750,14 +1834,14 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     rig.plannedX = rig.targetPalmX;
     const blackShiftZ = pose && next ? THREE.MathUtils.lerp(pose.blackShift, next.blackShift, t) : 0;
     const wideT = (rig.targetPalmSpreadX - 1) / 0.42;
-    const wideArchDropY = wideT * 0.14;
-    const blackLiftY = Math.min(1, -blackShiftZ / 0.2) * BLACK_KEY_HEIGHT * 0.5;
-    const restLiftY = rig.restFactor * 0.28;
-    const weightDropY = settings.showDynamics ? rig.weightImpulse * 0.08 : 0.035;
+    const wideArchDropY = wideT * 0.08;
+    const blackLiftY = Math.min(1, Math.max(0, -blackShiftZ - 0.06) / 0.16) * BLACK_KEY_HEIGHT * 0.45;
+    const restLiftY = rig.restFactor * 0.10;
+    const weightDropY = settings.showDynamics ? rig.weightImpulse * 0.05 : 0.025;
     const crossoverLiftY = rig.crossoverArc * 0.12;
     rig.targetPalmY =
-      WHITE_KEY_TOP_Y + 0.40 - wideArchDropY + blackLiftY + restLiftY + crossoverLiftY - weightDropY;
-    rig.targetPalmZ = KEY_FRONT_Z + 0.94 + blackShiftZ + rig.restFactor * 0.12;
+      WHITE_KEY_TOP_Y + 0.27 - wideArchDropY + blackLiftY + restLiftY + crossoverLiftY - weightDropY;
+    rig.targetPalmZ = KEY_FRONT_Z + 1.24 + blackShiftZ + rig.restFactor * 0.08;
 
     return true;
   }
@@ -1848,12 +1932,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const weightRate = 1 - Math.exp(-dt / (hasActive ? 0.035 : 0.18));
     rig.weightImpulse += (targetWeight - rig.weightImpulse) * weightRate;
 
-    // Subtle, steady anatomical pronation / roll & pitch (calm during fast horizontal shifts)
+    // Subtle, steady anatomical pronation / roll & level wrist pitch (never tilting knuckles upward)
     rig.targetRoll =
       -rig.sign * (0.025 + rig.crossoverArc * 0.07) +
       Math.max(-0.08, Math.min(0.08, (rig.targetPalmX - rig.palmCenter.x) * 0.05));
     rig.targetPitch =
-      0.02 + rig.restFactor * 0.12 + (settings.showDynamics ? rig.weightImpulse * 0.05 : 0);
+      -0.022 + rig.restFactor * 0.02 + (settings.showDynamics ? -rig.weightImpulse * 0.018 : 0);
 
     // X and spread already follow a beat-timed ease. Filtering them again
     // would leave the knuckles behind their keys at the instant of attack.
@@ -1872,7 +1956,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         rig.sign * spec.x - minReach * unit,
       );
       if (spec.isBlack && finger === 1) {
-        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 0.94 - 0.42);
+        rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.24 - 0.66);
       }
     }
     rig.palmCenter.y += (rig.targetPalmY - rig.palmCenter.y) * (1 - Math.exp(-dt / 0.045));
@@ -2016,7 +2100,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       if (activeNote) {
         keyboard.getKeyStrikePoint(activeNote.midi, this.tmpVecB);
         const spec = getCachedKeySpec(activeNote.midi);
-        if (!spec.isBlack) {
+        if (spec.isBlack) {
+          // Thumb touches near the front lip of black keys; fingers 2..5 land comfortably on the black key surface
+          this.tmpVecB.z = chain.isThumb
+            ? KEY_BACK_Z + BLACK_KEY_DEPTH - 0.07
+            : this.tmpVecB.z - 0.04;
+        } else {
           // Natural ergonomic piano landing depths across fingers 1..5 on white keys
           this.tmpVecB.z = KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
         }
@@ -2034,15 +2123,33 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         chain.targetTipLocal.x *= invScaleX;
         chain.targetTipLocal.y *= INV_HAND_SCALE;
         chain.targetTipLocal.z *= INV_HAND_SCALE;
-        // Keep the lateral contact fixed when the nominal strike depth would
-        // overextend the finger or fold the pinky back into its knuckle.
+        // Slide the fingertip naturally along the key's Z axis within the physical key surface
+        // so neither overextension nor cramped claw-folding occurs when the palm shifts for black keys.
         const delta = this.tmpVecA.subVectors(chain.targetTipLocal, j0Aligned);
         const [a, b, c] = chain.lengths;
-        const reach = (a + b + c) * 0.985;
-        const depth = Math.sqrt(Math.max(0, reach * reach - delta.x * delta.x - delta.y * delta.y));
-        const front = spec.isBlack ? KEY_BACK_Z + BLACK_KEY_DEPTH : KEY_FRONT_Z;
-        const desiredDepth = Math.max(0.021, Math.min(depth, -delta.z));
-        const shift = Math.min(front - 0.025 - chain.lastKeyZ, (-delta.z - desiredDepth) * HAND_SCALE);
+        const totalL = a + b + c;
+        const lateralSq = delta.x * delta.x + delta.y * delta.y;
+        const maxReach = totalL * 0.985;
+        const maxDepth = Math.sqrt(Math.max(0, maxReach * maxReach - lateralSq));
+        const minComfortR = totalL * (chain.isThumb ? 0.82 : chain.finger === 5 ? 0.87 : 0.88);
+        const minComfortDepth = Math.sqrt(Math.max(0, minComfortR * minComfortR - lateralSq));
+        const idealR = totalL * (chain.isThumb ? 0.92 : chain.finger === 5 ? 0.93 : 0.925);
+        const idealDepth = Math.sqrt(Math.max(0, idealR * idealR - lateralSq));
+        const currentDepth = -delta.z;
+        let desiredDepth = currentDepth;
+        if (currentDepth > maxDepth) {
+          desiredDepth = maxDepth;
+        } else if (currentDepth < minComfortDepth) {
+          desiredDepth = Math.min(maxDepth, idealDepth);
+        }
+        const keyFrontLimit = spec.isBlack ? KEY_BACK_Z + BLACK_KEY_DEPTH - 0.04 : KEY_FRONT_Z - 0.05;
+        const keyBackLimit = spec.isBlack ? KEY_BACK_Z + 0.10 : KEY_BACK_Z + 0.20;
+        const rawShift = (currentDepth - desiredDepth) * HAND_SCALE;
+        const shift = THREE.MathUtils.clamp(
+          rawShift,
+          keyBackLimit - chain.lastKeyZ,
+          keyFrontLimit - chain.lastKeyZ,
+        );
         if (Math.abs(shift) > 1e-6) {
           this.tmpVecA.set(0, 0, shift * INV_HAND_SCALE).applyQuaternion(this.tmpInvPalmQuat);
           this.tmpVecA.x /= spreadX;
@@ -2054,7 +2161,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           ? normalizeVelocity(activeNote.velocity)
           : 0.72;
         chain.targetGlow = 0.55 + chain.targetVelocity * 0.65;
-        desiredPhi = chain.isThumb ? 12 : spec.isBlack ? 34 : 44;
+        desiredPhi = chain.isThumb ? 12 : spec.isBlack ? 32 : 38;
       } else {
         chain.lastActiveMidi = null;
         chain.isActive = false;
@@ -2256,6 +2363,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     keyZ: number;
     isBlack: boolean;
     errKeys: number;
+    theta0Deg: number;
+    theta1Deg: number;
+    theta2Deg: number;
+    pipBendDeg: number;
+    dipBendDeg: number;
   }> {
     const out: Array<{
       hand: Hand;
@@ -2268,6 +2380,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       keyZ: number;
       isBlack: boolean;
       errKeys: number;
+      theta0Deg: number;
+      theta1Deg: number;
+      theta2Deg: number;
+      pipBendDeg: number;
+      dipBendDeg: number;
     }> = [];
     const rigs = [this.leftRig, this.rightRig];
     for (let r = 0; r < rigs.length; r++) {
@@ -2288,6 +2405,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           keyZ: chain.lastKeyZ,
           isBlack: chain.lastIsBlack,
           errKeys: Math.abs(tipX - chain.lastKeyX) / WHITE_KEY_PITCH,
+          theta0Deg: chain.lastTheta0Deg,
+          theta1Deg: chain.lastTheta1Deg,
+          theta2Deg: chain.lastTheta2Deg,
+          pipBendDeg: chain.lastPipBendDeg,
+          dipBendDeg: chain.lastDipBendDeg,
         });
       }
     }

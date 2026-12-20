@@ -272,18 +272,36 @@ function loadLiveConstants() {
   );
   const WIDE_BLACK_SPAN_KEYS = blackWideMatch ? Number(blackWideMatch[1]) : 4.2;
 
-  const blackShiftMatch = handsSrc.match(
+  const blackShiftMatchNew = handsSrc.match(
+    /const blackShiftZ\s*=\s*thumbNeedsBlack\s*\?\s*([+-]?[0-9.]+)\s*:\s*isWideBlackChord\s*\?\s*([+-]?[0-9.]+)\s*:\s*needsBlackReach\s*\?\s*([+-]?[0-9.]+)\s*:\s*thumbActive\s*\?\s*([+-]?[0-9.]+)/,
+  );
+  const blackShiftMatchOld = handsSrc.match(
     /const blackShiftZ\s*=\s*isWideBlackChord\s*\?\s*([+-]?[0-9.]+)\s*:\s*thumbNeedsBlack\s*\?\s*([+-]?[0-9.]+)\s*:\s*needsBlackReach\s*\?\s*([+-]?[0-9.]+)/,
   );
-  const BLACK_SHIFT_WIDE_Z = blackShiftMatch ? Number(blackShiftMatch[1]) : -0.14;
-  const BLACK_SHIFT_THUMB_Z = blackShiftMatch ? Number(blackShiftMatch[2]) : -0.24;
-  const BLACK_SHIFT_Z = blackShiftMatch ? Number(blackShiftMatch[3]) : -0.18;
+  const BLACK_SHIFT_THUMB_Z = blackShiftMatchNew
+    ? Number(blackShiftMatchNew[1])
+    : blackShiftMatchOld
+      ? Number(blackShiftMatchOld[2])
+      : -0.52;
+  const BLACK_SHIFT_WIDE_Z = blackShiftMatchNew
+    ? Number(blackShiftMatchNew[2])
+    : blackShiftMatchOld
+      ? Number(blackShiftMatchOld[1])
+      : -0.26;
+  const BLACK_SHIFT_Z = blackShiftMatchNew
+    ? Number(blackShiftMatchNew[3])
+    : blackShiftMatchOld
+      ? Number(blackShiftMatchOld[3])
+      : -0.22;
+  const THUMB_WHITE_SHIFT_Z = blackShiftMatchNew ? Number(blackShiftMatchNew[4]) : 0;
 
   // Base palm position offsets
   const palmYMatch = handsSrc.match(/WHITE_KEY_TOP_Y\s*\+\s*([0-9.]+)\s*-\s*wideArchDropY/);
-  const PALM_BASE_Y_OFFSET = palmYMatch ? Number(palmYMatch[1]) : 0.48;
+  const PALM_BASE_Y_OFFSET = palmYMatch ? Number(palmYMatch[1]) : 0.27;
   const palmZMatch = handsSrc.match(/targetPalmZ\s*=\s*KEY_FRONT_Z\s*\+\s*([0-9.]+)/);
-  const PALM_BASE_Z_OFFSET = palmZMatch ? Number(palmZMatch[1]) : 1.04;
+  const PALM_BASE_Z_OFFSET = palmZMatch ? Number(palmZMatch[1]) : 1.24;
+  const pitchMatch = handsSrc.match(/rig\.targetPitch\s*=\s*([+-]?[0-9.]+)/);
+  const PALM_BASE_PITCH = pitchMatch ? Number(pitchMatch[1]) : -0.022;
 
   const tipYThumbMatch = handsSrc.match(/tmpVecB\.y\s*\+=\s*chain\.isThumb\s*\?\s*([0-9.]+)\s*:\s*([0-9.]+)/);
   const TIP_Y_PAD_THUMB = tipYThumbMatch ? Number(tipYThumbMatch[1]) : 0.042;
@@ -345,8 +363,10 @@ function loadLiveConstants() {
     BLACK_SHIFT_WIDE_Z,
     BLACK_SHIFT_THUMB_Z,
     BLACK_SHIFT_Z,
+    THUMB_WHITE_SHIFT_Z,
     PALM_BASE_Y_OFFSET,
     PALM_BASE_Z_OFFSET,
+    PALM_BASE_PITCH,
     TIP_Y_PAD_THUMB,
     TIP_Y_PAD_FINGER,
     WIDE_MID_TRIGGER_KEYS,
@@ -1048,6 +1068,7 @@ function computePalmTarget(rig, solvedNotes, solvedFingers, keySpecs, C, fallbac
   let maxVel = 0;
   let needsBlackReach = false;
   let thumbNeedsBlack = false;
+  let thumbActive = false;
   let hasCrossover = false;
   let activeXSum = 0;
   let activeSpanX = 0;
@@ -1068,6 +1089,7 @@ function computePalmTarget(rig, solvedNotes, solvedFingers, keySpecs, C, fallbac
       if (spec.x > maxActiveX) maxActiveX = spec.x;
       const v = normalizeVelocity(n.velocity);
       if (v > maxVel) maxVel = v;
+      if (effF === 1) thumbActive = true;
       if (spec.isBlack) {
         needsBlackReach = true;
         if (effF === 1) thumbNeedsBlack = true;
@@ -1087,19 +1109,20 @@ function computePalmTarget(rig, solvedNotes, solvedFingers, keySpecs, C, fallbac
   const activeSpanKeys = hasActive ? activeSpanX / C.WHITE_KEY_PITCH : 0;
   const wideT = Math.max(0, Math.min(1, (activeSpanKeys - C.WIDE_SPAN_START) / C.WIDE_SPAN_RANGE));
   const spreadX = 1.0 + wideT * C.WIDE_SPREAD_GAIN;
-  const blackLiftY = needsBlackReach ? C.BLACK_KEY_HEIGHT * 0.5 : 0;
-  const weightDropY = maxVel * 0.08;
-  const wideArchDropY = wideT * C.WIDE_ARCH_DROP_Y;
-  const targetPalmY = C.WHITE_KEY_TOP_Y + C.PALM_BASE_Y_OFFSET - wideArchDropY + blackLiftY - weightDropY;
-
   const isWideBlackChord = needsBlackReach && activeSpanX >= C.WHITE_KEY_PITCH * C.WIDE_BLACK_SPAN_KEYS;
-  const blackShiftZ = isWideBlackChord
-    ? C.BLACK_SHIFT_WIDE_Z
-    : thumbNeedsBlack
-      ? C.BLACK_SHIFT_THUMB_Z
+  const blackShiftZ = thumbNeedsBlack
+    ? C.BLACK_SHIFT_THUMB_Z
+    : isWideBlackChord
+      ? C.BLACK_SHIFT_WIDE_Z
       : needsBlackReach
         ? C.BLACK_SHIFT_Z
-        : 0;
+        : thumbActive
+          ? C.THUMB_WHITE_SHIFT_Z
+          : 0;
+  const blackLiftY = Math.min(1, Math.max(0, -blackShiftZ - 0.06) / 0.16) * C.BLACK_KEY_HEIGHT * 0.45;
+  const weightDropY = maxVel * 0.05;
+  const wideArchDropY = wideT * C.WIDE_ARCH_DROP_Y;
+  const targetPalmY = C.WHITE_KEY_TOP_Y + C.PALM_BASE_Y_OFFSET - wideArchDropY + blackLiftY - weightDropY;
   const targetPalmZ = C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET - wideT * C.WIDE_SHIFT_Z + blackShiftZ;
 
   return {
@@ -1115,7 +1138,7 @@ function computePalmTarget(rig, solvedNotes, solvedFingers, keySpecs, C, fallbac
     targetPalmZ,
     targetYaw: 0,
     targetRoll: -rig.sign * 0.025,
-    targetPitch: 0.02 + maxVel * 0.05,
+    targetPitch: C.PALM_BASE_PITCH - maxVel * 0.018,
   };
 }
 
@@ -1218,6 +1241,32 @@ function solveActiveTipWorld(chain, targetWorld, palmPose, C, outTipWorld) {
   const [L0, L1, L2] = chain.lengths;
   const totalLen = chain.totalLen;
 
+  // Ergonomic key-axis Z sliding (exact mirror of TranslucentHands3D.solveAndRenderHandRig)
+  _vecA.subVectors(_vecB, j0);
+  const lateralSq = _vecA.x * _vecA.x + _vecA.y * _vecA.y;
+  const maxReach = totalLen * 0.985;
+  const maxDepth = Math.sqrt(Math.max(0, maxReach * maxReach - lateralSq));
+  const minComfortR = totalLen * (chain.isThumb ? 0.82 : chain.finger === 5 ? 0.87 : 0.88);
+  const minComfortDepth = Math.sqrt(Math.max(0, minComfortR * minComfortR - lateralSq));
+  const idealR = totalLen * (chain.isThumb ? 0.92 : chain.finger === 5 ? 0.93 : 0.925);
+  const idealDepth = Math.sqrt(Math.max(0, idealR * idealR - lateralSq));
+  const currentDepth = -_vecA.z;
+  let desiredDepth = currentDepth;
+  if (currentDepth > maxDepth) {
+    desiredDepth = maxDepth;
+  } else if (currentDepth < minComfortDepth) {
+    desiredDepth = Math.min(maxDepth, idealDepth);
+  }
+  const keyFrontLimit = targetWorld._isBlack ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH - 0.04 : C.KEY_FRONT_Z - 0.05;
+  const keyBackLimit = targetWorld._isBlack ? C.KEY_BACK_Z + 0.10 : C.KEY_BACK_Z + 0.20;
+  const rawShift = (currentDepth - desiredDepth) * C.HAND_SCALE;
+  const shift = THREE.MathUtils.clamp(rawShift, keyBackLimit - targetWorld.z, keyFrontLimit - targetWorld.z);
+  if (Math.abs(shift) > 1e-6) {
+    _vecA.set(0, 0, shift * C.INV_HAND_SCALE).applyQuaternion(_invPalmQuat);
+    _vecA.x /= palmPose.spreadX;
+    _vecB.add(_vecA);
+  }
+
   _vecA.subVectors(_vecB, j0);
   const horizDist = Math.hypot(_vecA.x, _vecA.z);
   const yawThreshold = 0.0005;
@@ -1234,11 +1283,18 @@ function solveActiveTipWorld(chain, targetWorld, palmPose, C, outTipWorld) {
 
   _forward.set(Math.sin(yaw), 0, -Math.cos(yaw));
   let sFwd = _vecA.dot(_forward);
-  if (!chain.isThumb && sFwd < 0.002) sFwd = 0.002;
+  if (!chain.isThumb && sFwd < 0.004) sFwd = 0.004;
   let sUp = _vecA.y;
 
-  const maxTotal = totalLen * 0.988;
-  const minTotal = Math.max(0.015, Math.abs(L0 - L1) + L2 * 0.25);
+  const gamma = chain.isThumb ? 0.40 : chain.finger === 5 ? 0.42 : 0.46;
+  const uMax = Math.min(Math.PI * 0.68, (Math.PI / (1 + gamma)) * 0.92);
+  const uMax2 = (1 + gamma) * uMax;
+  const minReachable = Math.hypot(
+    L0 + L1 * Math.cos(uMax) + L2 * Math.cos(uMax2),
+    -(L1 * Math.sin(uMax) + L2 * Math.sin(uMax2)),
+  );
+  const maxTotal = totalLen * 0.992;
+  const minTotal = Math.max(minReachable + 0.001, 0.018);
   let rTotal = Math.hypot(sFwd, sUp);
   if (rTotal > maxTotal) {
     const k = maxTotal / rTotal;
@@ -1247,8 +1303,8 @@ function solveActiveTipWorld(chain, targetWorld, palmPose, C, outTipWorld) {
     rTotal = maxTotal;
   } else if (rTotal < minTotal) {
     if (rTotal < 1e-4) {
-      sFwd = minTotal * 0.6;
-      sUp = -minTotal * 0.8;
+      sFwd = minTotal * 0.8;
+      sUp = -minTotal * 0.6;
     } else {
       const k = minTotal / rTotal;
       sFwd *= k;
@@ -1257,45 +1313,31 @@ function solveActiveTipWorld(chain, targetWorld, palmPose, C, outTipWorld) {
     rTotal = minTotal;
   }
 
-  const phiDeg = chain.isThumb ? 12 : targetWorld._isBlack ? 34 : 44;
-  const stretchT = Math.max(0, Math.min(1, (rTotal / totalLen - 0.56) / 0.36));
-  const phiMin = chain.isThumb ? 5 : 16;
-  const phiRad = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(phiDeg, phiMin, stretchT));
-
-  let p2Fwd = sFwd - L2 * Math.cos(phiRad);
-  let p2Up = sUp + L2 * Math.sin(phiRad);
-  const max2 = (L0 + L1) * 0.992;
-  const min2 = Math.abs(L0 - L1) + 0.003;
-  let d2 = Math.hypot(p2Fwd, p2Up);
-  if (d2 > max2) {
-    const dirAngle = Math.atan2(-sUp, sFwd);
-    const blendPhi = THREE.MathUtils.lerp(phiRad, dirAngle, 0.72);
-    p2Fwd = sFwd - L2 * Math.cos(blendPhi);
-    p2Up = sUp + L2 * Math.sin(blendPhi);
-    d2 = Math.hypot(p2Fwd, p2Up);
-    if (d2 > max2) {
-      const k = max2 / d2;
-      p2Fwd *= k;
-      p2Up *= k;
+  let lo = 0;
+  let hi = uMax;
+  let u = 0;
+  if (rTotal < totalLen * 0.9999) {
+    for (let iter = 0; iter < 14; iter++) {
+      const mid = 0.5 * (lo + hi);
+      const mid2 = (1 + gamma) * mid;
+      const ax = L0 + L1 * Math.cos(mid) + L2 * Math.cos(mid2);
+      const ay = -(L1 * Math.sin(mid) + L2 * Math.sin(mid2));
+      if (Math.hypot(ax, ay) > rTotal) lo = mid;
+      else hi = mid;
     }
-  } else if (d2 < min2) {
-    const k = min2 / Math.max(1e-4, d2);
-    p2Fwd *= k;
-    p2Up *= k;
+    u = 0.5 * (lo + hi);
   }
+  const u2 = (1 + gamma) * u;
+  const archX = L0 + L1 * Math.cos(u) + L2 * Math.cos(u2);
+  const archY = -(L1 * Math.sin(u) + L2 * Math.sin(u2));
+  const psi = Math.atan2(sUp, sFwd);
+  const theta0 = psi - Math.atan2(archY, archX);
+  const theta1 = theta0 - u;
+  const theta2 = theta0 - u2;
 
-  _j2.copy(j0).addScaledVector(_forward, p2Fwd).addScaledVector(WORLD_UP, p2Up);
-  _vecB.copy(j0).addScaledVector(_forward, sFwd).addScaledVector(WORLD_UP, sUp).sub(_j2);
-  const len2 = _vecB.length();
-  if (len2 > 1e-5) {
-    _vecB.multiplyScalar(L2 / len2);
-  } else {
-    _vecB
-      .copy(_forward)
-      .multiplyScalar(L2 * Math.cos(phiRad))
-      .addScaledVector(WORLD_UP, -L2 * Math.sin(phiRad));
-  }
-  _tip.copy(_j2).add(_vecB);
+  const tipFwd = L0 * Math.cos(theta0) + L1 * Math.cos(theta1) + L2 * Math.cos(theta2);
+  const tipUp = L0 * Math.sin(theta0) + L1 * Math.sin(theta1) + L2 * Math.sin(theta2);
+  _tip.copy(j0).addScaledVector(_forward, tipFwd).addScaledVector(WORLD_UP, tipUp);
 
   outTipWorld
     .set(_tip.x * scaleX, _tip.y * C.HAND_SCALE, _tip.z * C.HAND_SCALE)
@@ -1308,7 +1350,166 @@ function solveActiveTipWorld(chain, targetWorld, palmPose, C, outTipWorld) {
       horizDist > 0.008 ? Math.atan2(_vecA.x, -_vecA.z) - chain.restYaw : 0,
     ),
     splayUsedDeg: THREE.MathUtils.radToDeg(yaw - chain.restYaw),
+    theta0Deg: THREE.MathUtils.radToDeg(theta0),
+    theta1Deg: THREE.MathUtils.radToDeg(theta1),
+    theta2Deg: THREE.MathUtils.radToDeg(theta2),
+    pipBendDeg: THREE.MathUtils.radToDeg(u),
+    dipBendDeg: THREE.MathUtils.radToDeg(gamma * u),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Exact mirror of TranslucentHands3D.planFingers DP for rolled-chord audit
+// ---------------------------------------------------------------------------
+const DP_REACH_MIN = [0, -3.28, -3.65, -2.9, -1.85, -0.55];
+const DP_REACH_MAX = [0, -0.45, 1.1, 2.45, 3.45, 3.86];
+
+function buildDpFingerings(hand) {
+  const groups = Array.from({ length: 6 }, () => []);
+  for (let mask = 1; mask < 32; mask++) {
+    const fingers = [];
+    for (let f = 1; f <= 5; f++) {
+      if (mask & (1 << (f - 1))) fingers.push(f);
+    }
+    if (hand === 'left') fingers.reverse();
+    groups[fingers.length].push(fingers);
+  }
+  return groups;
+}
+const DP_FINGERINGS = { left: buildDpFingerings('left'), right: buildDpFingerings('right') };
+
+function planHandPosesDP(poses, hand, keySpecs, C) {
+  if (!poses.length) return;
+  const sign = hand === 'right' ? 1 : -1;
+  const ROLL_STEP_MAX = 0.14 + BEAT_EPS;
+  const isRollBuildup = new Uint8Array(poses.length);
+  const isRollBridge = new Uint8Array(poses.length);
+  for (let i = 0; i < poses.length - 1; i++) {
+    const a = poses[i];
+    const b = poses[i + 1];
+    if (b.beat - a.beat <= ROLL_STEP_MAX) {
+      let shared = 0;
+      for (const na of a.notes) {
+        if (b.notes.some((nb) => nb.id === na.id)) shared++;
+      }
+      if (shared > 0) {
+        isRollBridge[i] = 1;
+        isRollBridge[i + 1] = 1;
+        if (shared === a.notes.length && b.notes.length > a.notes.length) {
+          isRollBuildup[i] = 1;
+        }
+      }
+    }
+  }
+  let choices = [];
+  let prev = null;
+  for (let pi = 0; pi < poses.length; pi++) {
+    const pose = poses[pi];
+    const notes = pose.notes;
+    const xs = notes.map((n) => keySpecs[n.midi].x);
+    const activeSpanX = xs[xs.length - 1] - xs[0];
+    const activeSpanKeys = activeSpanX / C.WHITE_KEY_PITCH;
+    const spanSemitones = notes.length > 1 ? notes[notes.length - 1].midi - notes[0].midi : 0;
+    const wideT = Math.max(0, Math.min(1, (activeSpanKeys - C.WIDE_SPAN_START) / C.WIDE_SPAN_RANGE));
+    pose.spread = 1.0 + wideT * C.WIDE_SPREAD_GAIN;
+    const next = [];
+    const rest = prev ? pose.beat - Math.max(...prev.notes.map((n) => n.release)) : Infinity;
+    const connected = 1 - THREE.MathUtils.smoothstep(rest, 0.5, 1.5);
+    const isTightRollStep = !!prev && pose.beat - prev.beat <= ROLL_STEP_MAX;
+    const isBuildupTransition =
+      isTightRollStep &&
+      !!prev &&
+      prev.notes.every((pn) => notes.some((cn) => cn.id === pn.id)) &&
+      notes.length > prev.notes.length;
+    const allowFlexibleBridge = isRollBridge[pi] === 1;
+    for (const fingers of DP_FINGERINGS[hand][notes.length]) {
+      let spanSoftPenalty = 0;
+      const missingThumbWide = activeSpanKeys >= 5.5 && !fingers.includes(1);
+      const missingOctaveAnchors = spanSemitones >= 10 && (!fingers.includes(1) || !fingers.includes(5));
+      const missingWideAnchors = spanSemitones >= 8 && (!fingers.includes(1) || (!fingers.includes(4) && !fingers.includes(5)));
+      if (!allowFlexibleBridge) {
+        if (missingThumbWide || missingOctaveAnchors || missingWideAnchors) continue;
+      } else if (isRollBuildup[pi] === 0) {
+        if (missingOctaveAnchors) spanSoftPenalty += 60;
+        else if (missingWideAnchors) spanSoftPenalty += 28;
+        if (missingThumbWide) spanSoftPenalty += 24;
+      }
+      let wp = 0;
+      for (let j = 0; j < notes.length; j++) {
+        wp += xs[j] - C.FINGER_SPREAD_X[fingers[j]] * sign * C.PALM_FINGER_OFFSET_WEIGHT;
+      }
+      if (activeSpanX > C.WHITE_KEY_PITCH * C.WIDE_MID_TRIGGER_KEYS && notes.length > 1) {
+        const mid = (xs[0] + xs[xs.length - 1]) / 2 + C.WIDE_MID_PINKY_BIAS * C.WHITE_KEY_PITCH * sign;
+        wp = wp * C.WIDE_MID_W_OLD + mid * notes.length * C.WIDE_MID_W_MID;
+      }
+      const x = wp / notes.length;
+      let shape = spanSoftPenalty;
+      for (let j = 0; j < notes.length; j++) {
+        const reach = (xs[j] - x - C.FINGER_SPREAD_X[fingers[j]] * sign * pose.spread) / C.WHITE_KEY_PITCH;
+        shape += reach * reach + (fingers[j] === notes[j].rawFinger ? 0 : 0.65);
+      }
+      const option = { fingers, x, cost: prev ? Infinity : shape, parent: null };
+      if (prev) {
+        for (const old of choices) {
+          const dx = (x - old.x) / C.WHITE_KEY_PITCH;
+          let penalty = dx * dx * 0.36;
+          let legato = false;
+          for (let k = 0; k < prev.notes.length; k++) {
+            const n = prev.notes[k];
+            if (n.release < pose.beat - Math.max(0, rest) - BEAT_EPS) continue;
+            const keyX = keySpecs[n.midi].x;
+            const f = old.fingers[k];
+            if (notes.every((m, j) => {
+              const gap = ((xs[j] - keyX) * sign) / C.WHITE_KEY_PITCH;
+              return (
+                Math.sign(m.midi - n.midi) === Math.sign(fingers[j] - f) * sign &&
+                gap <= (DP_REACH_MAX[fingers[j]] - DP_REACH_MIN[f]) * 1.42 &&
+                gap >= (DP_REACH_MIN[fingers[j]] - DP_REACH_MAX[f]) * 1.42
+              );
+            })) {
+              legato = true;
+              break;
+            }
+          }
+          if (!legato) penalty += 18;
+          for (let j = 0; j < notes.length; j++) {
+            for (let k = 0; k < prev.notes.length; k++) {
+              const sameKey = notes[j].midi === prev.notes[k].midi;
+              const sameFinger = fingers[j] === old.fingers[k];
+              if (sameKey && !sameFinger) {
+                if (notes[j].id === prev.notes[k].id) {
+                  const tightWeight = isBuildupTransition
+                    ? 50000
+                    : isTightRollStep
+                      ? (notes.length >= 3 && prev.notes.length >= 3 ? 8000 : 2400)
+                      : 240;
+                  penalty += tightWeight;
+                } else {
+                  penalty += 6;
+                }
+              }
+              if (!sameKey && sameFinger) penalty += 5;
+            }
+          }
+          const cost = old.cost + shape + penalty * connected;
+          if (cost < option.cost) {
+            option.cost = cost;
+            option.parent = old;
+          }
+        }
+      }
+      next.push(option);
+    }
+    choices = next;
+    prev = pose;
+  }
+  if (!choices.length) return;
+  let best = choices.reduce((a, b) => (a.cost <= b.cost ? a : b));
+  for (let i = poses.length - 1; i >= 0; i--) {
+    poses[i].x = best.x;
+    poses[i].notes.forEach((n, j) => { n.finger = best.fingers[j]; });
+    if (best.parent) best = best.parent;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1352,6 +1553,24 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
   let errSum = 0;
   let maxErrKeys = 0;
   const errBuckets = new Uint32Array(100); // 0.00..0.99+ in 0.01 steps
+  // Posture joint-angle distributions
+  const pipHist = new Uint32Array(181);
+  const dipSignedHist = new Uint32Array(361); // idx = round(deg) + 180
+  const nonThumbDistalHist = new Uint32Array(181);
+  const thumbDistalHist = new Uint32Array(181);
+  let nonThumbTips = 0;
+  let thumbTips = 0;
+  let pipOver75Count = 0;
+  let dipHyperextensionCount = 0;
+  let maxPipDeg = 0;
+  let minDipDeg = 999;
+  // Rolled-chord solved-fingering & waterfall label metrics
+  let totalRolledChords = 0;
+  let totalMidRollFingerSwaps = 0;
+  let totalTightOverlapSwapsInfo = 0;
+  let totalRolledWaterfallDefects = 0;
+  const midRollSwapSamples = [];
+  const rolledWaterfallSamples = [];
   const topWorst = [];
   const ghostSamples = [];
   const rolledDropSamples = [];
@@ -1796,7 +2015,15 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
           ownMeanMidi,
           palmKeys: pose.targetPalmX / C.WHITE_KEY_PITCH,
           midis: arr.map((n) => n.midi),
-          notes: arr.map((n) => ({ id: n.id, midi: n.midi, release: n.startBeat + n.durationBeats })),
+          notes: arr.map((n) => ({
+            id: n.id,
+            midi: n.midi,
+            startBeat: n.startBeat,
+            durationBeats: n.durationBeats,
+            rawFinger: n.finger,
+            finger: n.finger,
+            release: n.startBeat + n.durationBeats,
+          })),
           hasFreshOwnAttack,
           hasRescuedNote,
           isResurrection,
@@ -1821,7 +2048,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
             (0.68 + normalizeVelocity(n.velocity) * 0.38);
           const strikeY = (spec.isBlack ? C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT : C.WHITE_KEY_TOP_Y) - dip;
           const strikeZ = spec.isBlack
-            ? C.BLACK_KEY_CENTER_Z + 0.24
+            ? (chain.isThumb ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH - 0.07 : C.BLACK_KEY_CENTER_Z + 0.20)
             : C.KEY_FRONT_Z + C.WHITE_STRIKE_Z_OFFSET[effF];
           targetWorld.set(spec.x, strikeY + (chain.isThumb ? C.TIP_Y_PAD_THUMB : C.TIP_Y_PAD_FINGER), strikeZ);
           targetWorld._isBlack = spec.isBlack;
@@ -1836,6 +2063,27 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
           errBuckets[bucket]++;
           if (errKeys > maxErrKeys) maxErrKeys = errKeys;
           if (ikInfo.clampedReach) totalClampedReach++;
+
+          // Accumulate posture joint-angle distributions
+          const pip = ikInfo.pipBendDeg;
+          const dipDeg = ikInfo.dipBendDeg;
+          const distDeg = Math.max(0, -ikInfo.theta2Deg);
+          pipHist[Math.max(0, Math.min(180, Math.round(pip)))]++;
+          dipSignedHist[Math.max(0, Math.min(360, Math.round(dipDeg) + 180))]++;
+          if (chain.isThumb) {
+            thumbTips++;
+            thumbDistalHist[Math.max(0, Math.min(180, Math.round(distDeg)))]++;
+          } else {
+            nonThumbTips++;
+            nonThumbDistalHist[Math.max(0, Math.min(180, Math.round(distDeg)))]++;
+          }
+          if (pip > 75) pipOver75Count++;
+          if (dipDeg < -0.5) {
+            dipHyperextensionCount++;
+            badSongs.add(songId);
+          }
+          if (pip > maxPipDeg) maxPipDeg = pip;
+          if (dipDeg < minDipDeg) minDipDeg = dipDeg;
 
           const oobX = errKeys > OFFLINE_MAX_ERR_KEYS;
           const oobBlackZ = spec.isBlack && (_tipWorld.z < blackZMin || _tipWorld.z > blackZMax);
@@ -1880,6 +2128,123 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
               poly: arr.length,
               clampedReach: ikInfo.clampedReach,
               splayDeg: +ikInfo.splayUsedDeg.toFixed(1),
+            });
+          }
+        }
+      }
+    }
+
+    // Rolled-chord DP fingering & waterfall label audit (exact mirror of TranslucentHands3D.planFingers + displaySong)
+    planHandPosesDP(handPoses.left, 'left', keySpecs, C);
+    planHandPosesDP(handPoses.right, 'right', keySpecs, C);
+    const attackFingerById = new Map();
+    for (const hand of ['left', 'right']) {
+      for (const p of handPoses[hand]) {
+        for (const n of p.notes) {
+          if (Math.abs(n.startBeat - p.beat) < BEAT_EPS) {
+            attackFingerById.set(n.id, n.finger);
+          }
+        }
+      }
+      for (const p of handPoses[hand]) {
+        if (p.notes.length < 3) continue;
+        const ns = p.notes;
+        if (ns[ns.length - 1].midi - ns[0].midi > 14) continue;
+        let minStart = Infinity;
+        let maxStart = -Infinity;
+        let minEnd = Infinity;
+        let maxEnd = -Infinity;
+        for (const n of ns) {
+          if (n.startBeat < minStart) minStart = n.startBeat;
+          if (n.startBeat > maxStart) maxStart = n.startBeat;
+          const e = n.startBeat + n.durationBeats;
+          if (e < minEnd) minEnd = e;
+          if (e > maxEnd) maxEnd = e;
+        }
+        const spread = maxStart - minStart;
+        if (
+          spread >= 0.015 - BEAT_EPS &&
+          spread <= 0.32 + BEAT_EPS &&
+          maxEnd - minEnd <= 0.30 + BEAT_EPS &&
+          Math.abs(maxStart - p.beat) < BEAT_EPS
+        ) {
+          for (const n of ns) attackFingerById.set(n.id, n.finger);
+        }
+      }
+    }
+    for (const hand of ['left', 'right']) {
+      const sp = handPoses[hand];
+      const isRight = hand === 'right';
+      for (let k = 0; k < sp.length - 1; k++) {
+        const a = sp[k];
+        const b = sp[k + 1];
+        if (b.beat - a.beat > 0.14 + BEAT_EPS) continue;
+        const isBuildup = a.notes.every((na) => b.notes.some((nb) => nb.id === na.id)) && b.notes.length > a.notes.length;
+        for (const na of a.notes) {
+          const nb = b.notes.find((m) => m.id === na.id);
+          if (nb && nb.finger !== na.finger) {
+            totalTightOverlapSwapsInfo++;
+            if (isBuildup) {
+              totalMidRollFingerSwaps++;
+              badSongs.add(songId);
+              if (midRollSwapSamples.length < TOP_N) {
+                midRollSwapSamples.push({
+                  songId,
+                  hand,
+                  beatA: +a.beat.toFixed(3),
+                  beatB: +b.beat.toFixed(3),
+                  midi: na.midi,
+                  fingerA: na.finger,
+                  fingerB: nb.finger,
+                });
+              }
+            }
+          }
+        }
+      }
+      for (let k = 0; k < sp.length; k++) {
+        const p = sp[k];
+        if (p.notes.length < 3) continue;
+        const ns = p.notes;
+        if (ns[ns.length - 1].midi - ns[0].midi > 14) continue;
+        const starts = ns.map((n) => n.startBeat).sort((x, y) => x - y);
+        const spread = starts[starts.length - 1] - starts[0];
+        if (spread < 0.015 - BEAT_EPS || spread > 0.32 + BEAT_EPS) continue;
+        let maxStep = 0;
+        for (let m = 1; m < starts.length; m++) {
+          const step = starts[m] - starts[m - 1];
+          if (step > maxStep) maxStep = step;
+        }
+        if (maxStep < 0.015 - BEAT_EPS || maxStep > 0.14 + BEAT_EPS) continue;
+        let minEnd = Infinity;
+        let maxEnd = -Infinity;
+        for (let m = 0; m < ns.length; m++) {
+          const e = ns[m].startBeat + ns[m].durationBeats;
+          if (e < minEnd) minEnd = e;
+          if (e > maxEnd) maxEnd = e;
+        }
+        if (maxEnd - minEnd > 0.30 + BEAT_EPS) continue;
+        if (Math.abs(starts[starts.length - 1] - p.beat) > BEAT_EPS) continue;
+        totalRolledChords++;
+        const wfFingers = ns.map((n) => attackFingerById.get(n.id) ?? n.finger);
+        let badWf = false;
+        for (let m = 1; m < wfFingers.length; m++) {
+          if (isRight ? wfFingers[m] <= wfFingers[m - 1] : wfFingers[m] >= wfFingers[m - 1]) {
+            badWf = true;
+            break;
+          }
+        }
+        if (badWf) {
+          totalRolledWaterfallDefects++;
+          badSongs.add(songId);
+          if (rolledWaterfallSamples.length < TOP_N) {
+            rolledWaterfallSamples.push({
+              songId,
+              hand,
+              beat: +p.beat.toFixed(3),
+              midis: ns.map((n) => n.midi),
+              wfFingers,
+              peakFingers: ns.map((n) => n.finger),
             });
           }
         }
@@ -1994,6 +2359,17 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
     )
     .slice(0, TOP_N);
 
+  const histPct = (hist, total, p, offset = 0) => {
+    if (total === 0) return 0;
+    const target = Math.ceil(total * p);
+    let acc = 0;
+    for (let i = 0; i < hist.length; i++) {
+      acc += hist[i];
+      if (acc >= target) return i - offset;
+    }
+    return hist.length - 1 - offset;
+  };
+
   return {
     elapsedMs: Date.now() - t0,
     scoreCount: files.length,
@@ -2019,6 +2395,24 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
     totalTeleportVelocitySpikes,
     maxSolverPalmVelKeysPerSec: +maxSolverPalmVelKeysPerSec.toFixed(1),
     totalExcessiveSpans,
+    totalRolledChords,
+    totalMidRollFingerSwaps,
+    totalTightOverlapSwapsInfo,
+    totalRolledWaterfallDefects,
+    posture: {
+      pipMedianDeg: histPct(pipHist, totalCheckedTips, 0.50),
+      pipP95Deg: histPct(pipHist, totalCheckedTips, 0.95),
+      pipMaxDeg: +maxPipDeg.toFixed(1),
+      pipOver75Count,
+      pipOver75Pct: totalCheckedTips > 0 ? +((pipOver75Count / totalCheckedTips) * 100).toFixed(2) : 0,
+      dipMedianDeg: histPct(dipSignedHist, totalCheckedTips, 0.50, 180),
+      dipP95Deg: histPct(dipSignedHist, totalCheckedTips, 0.95, 180),
+      dipMinDeg: totalCheckedTips > 0 ? +minDipDeg.toFixed(1) : 0,
+      dipHyperextensionCount,
+      nonThumbDistalMedianDeg: histPct(nonThumbDistalHist, nonThumbTips, 0.50),
+      nonThumbDistalP95Deg: histPct(nonThumbDistalHist, nonThumbTips, 0.95),
+      thumbDistalMedianDeg: histPct(thumbDistalHist, thumbTips, 0.50),
+    },
     meanErrKeys: totalCheckedTips > 0 ? +(errSum / totalCheckedTips).toFixed(4) : 0,
     p95ErrKeys: +percentile(0.95).toFixed(3),
     p99ErrKeys: +percentile(0.99).toFixed(3),
@@ -2035,6 +2429,8 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
     teleportSamples,
     resurrectionSamples,
     spanSamples,
+    midRollSwapSamples,
+    rolledWaterfallSamples,
     passed:
       totalGhostKeys === 0 &&
       totalPartialChordDrops === 0 &&
@@ -2048,7 +2444,10 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmM
       totalMidSustainHandSwaps === 0 &&
       totalBoomerangJumps === 0 &&
       totalTeleportVelocitySpikes === 0 &&
-      totalExcessiveSpans === 0,
+      totalExcessiveSpans === 0 &&
+      dipHyperextensionCount === 0 &&
+      totalMidRollFingerSwaps === 0 &&
+      totalRolledWaterfallDefects === 0,
   };
 }
 
@@ -2091,6 +2490,27 @@ const LIVE_TARGETS = [
     beat: 20.0,
     fallbackTotalBeats: 620.0,
     extraBeats: [40.0, 60.0],
+  },
+  {
+    id: 'beg-jasmine',
+    label: 'beg-jasmine (茉莉花 rolled chord b=148.88..149.08)',
+    beat: 148.88,
+    fallbackTotalBeats: 152.625,
+    extraBeats: [148.95, 149.08],
+  },
+  {
+    id: 'beg-farewell',
+    label: 'beg-farewell (送别 rolled chords b=64.08/94.25)',
+    beat: 64.08,
+    fallbackTotalBeats: 128.0,
+    extraBeats: [64.22, 94.26],
+  },
+  {
+    id: 'cls-alb-se1',
+    label: 'cls-alb-se1 (Granada rolled arpeggio b=0.08..0.22)',
+    beat: 0.08,
+    fallbackTotalBeats: 280.0,
+    extraBeats: [0.15, 0.22],
   },
 ];
 
@@ -2274,6 +2694,13 @@ with sync_playwright() as p:
             extra_tips = sorted(list(tip_set - lit_set))
             sample_max_err = max([float(tp.get('errKeys', 0.0)) for tp in tips], default=0.0)
             worst_tip = max(tips, key=lambda tp: float(tp.get('errKeys', 0.0)), default=None)
+            dip_hyper = [
+                {'hand': tp.get('hand'), 'finger': tp.get('finger'), 'midi': tp.get('midi'), 'dip': round(float(tp.get('dipBendDeg', 0.0)), 1)}
+                for tp in tips
+                if tp.get('dipBendDeg') is not None and float(tp.get('dipBendDeg', 0.0)) < -0.5
+            ]
+            max_pip = max([float(tp.get('pipBendDeg', 0.0)) for tp in tips if tp.get('pipBendDeg') is not None], default=0.0)
+            min_dip = min([float(tp.get('dipBendDeg', 0.0)) for tp in tips if tp.get('dipBendDeg') is not None], default=0.0)
             min_right_midi = t.get('minRightMidi')
             right_low_violations = [
                 int(tp.get('midi'))
@@ -2297,7 +2724,7 @@ with sync_playwright() as p:
             song_entry['totalTips'] += len(tips)
             if sample_max_err > song_entry['maxErrKeys']:
                 song_entry['maxErrKeys'] = sample_max_err
-            if len(ghosts) > 0 or len(extra_tips) > 0 or sample_max_err >= max_err_limit or len(right_low_violations) > 0 or len(missing_required) > 0:
+            if len(ghosts) > 0 or len(extra_tips) > 0 or sample_max_err >= max_err_limit or len(right_low_violations) > 0 or len(missing_required) > 0 or len(dip_hyper) > 0:
                 song_entry['passed'] = False
 
             song_entry['samples'].append({
@@ -2308,6 +2735,9 @@ with sync_playwright() as p:
                 'extraTips': extra_tips,
                 'rightLowViolations': right_low_violations,
                 'missingRequired': missing_required,
+                'dipHyper': dip_hyper,
+                'maxPipDeg': round(max_pip, 1),
+                'minDipDeg': round(min_dip, 1),
                 'maxErrKeys': round(sample_max_err, 4),
                 'worstTip': {
                     'hand': worst_tip.get('hand'),
@@ -2401,10 +2831,35 @@ async function main() {
       console.log(`Boomerang jumps (<=0.6s)    : ${offline.totalBoomerangJumps}`);
       console.log(`Teleport/velocity spikes    : ${offline.totalTeleportVelocitySpikes} (maxSolverVel=${offline.maxSolverPalmVelKeysPerSec} keys/s)`);
       console.log(`Excessive active spans      : ${offline.totalExcessiveSpans}`);
+      console.log(`Rolled chords scanned       : ${offline.totalRolledChords}`);
+      console.log(`Mid-roll finger swaps       : ${offline.totalMidRollFingerSwaps} (all <=0.14b sliding overlaps: ${offline.totalTightOverlapSwapsInfo})`);
+      console.log(`Rolled waterfall defects    : ${offline.totalRolledWaterfallDefects}`);
+      console.log(
+        `Posture PIP bend (deg)      : median=${offline.posture.pipMedianDeg}°, p95=${offline.posture.pipP95Deg}°, max=${offline.posture.pipMaxDeg}°, >75°=${offline.posture.pipOver75Count} (${offline.posture.pipOver75Pct}%)`,
+      );
+      console.log(
+        `Posture DIP bend (deg)      : median=${offline.posture.dipMedianDeg}°, p95=${offline.posture.dipP95Deg}°, min=${offline.posture.dipMinDeg}°, hyperext(<0°)=${offline.posture.dipHyperextensionCount}`,
+      );
+      console.log(
+        `Posture distal angle (deg)  : nonThumb median=${offline.posture.nonThumbDistalMedianDeg}° (p95=${offline.posture.nonThumbDistalP95Deg}°), thumb median=${offline.posture.thumbDistalMedianDeg}°`,
+      );
       console.log(
         `Error (keys)                : mean=${offline.meanErrKeys}, p95=${offline.p95ErrKeys}, p99=${offline.p99ErrKeys}, max=${offline.maxErrKeys}`,
       );
       console.log(`Affected songs              : ${offline.badSongCount}`);
+
+      if (offline.midRollSwapSamples.length > 0) {
+        console.log('\nMid-Roll Finger Swap Samples (first 10):');
+        for (const sw of offline.midRollSwapSamples) {
+          console.log(`  ${sw.songId} [${sw.hand}] b=${sw.beatA}->${sw.beatB} midi=${sw.midi} f${sw.fingerA}->f${sw.fingerB}`);
+        }
+      }
+      if (offline.rolledWaterfallSamples.length > 0) {
+        console.log('\nRolled Chord Waterfall Defect Samples (first 10):');
+        for (const wf of offline.rolledWaterfallSamples) {
+          console.log(`  ${wf.songId} [${wf.hand}] b=${wf.beat} midis=${JSON.stringify(wf.midis)} wf=${JSON.stringify(wf.wfFingers)} peak=${JSON.stringify(wf.peakFingers)}`);
+        }
+      }
 
       if (offline.unreasonableRescueSamples.length > 0) {
         console.log('\nUnreasonable Cross-Hand Rescue Samples (first 10):');
@@ -2493,7 +2948,13 @@ async function main() {
           const mreq = s.missingRequired && s.missingRequired.length > 0
             ? ` missingReq=${JSON.stringify(s.missingRequired)}`
             : '';
-          console.log(`    beat=${s.beat} lit=${s.litCount} tips=${s.tipCount} ghosts=${JSON.stringify(s.ghosts)} maxErr=${s.maxErrKeys}${wt}${rlv}${mreq}`);
+          const dhyp = s.dipHyper && s.dipHyper.length > 0
+            ? ` dipHyper=${JSON.stringify(s.dipHyper)}`
+            : '';
+          const post = s.tipCount > 0
+            ? ` maxPIP=${s.maxPipDeg}° minDIP=${s.minDipDeg}°`
+            : '';
+          console.log(`    beat=${s.beat} lit=${s.litCount} tips=${s.tipCount} ghosts=${JSON.stringify(s.ghosts)} maxErr=${s.maxErrKeys}${post}${wt}${rlv}${mreq}${dhyp}`);
         }
       }
       if (live.consoleErrors.length > 0) {

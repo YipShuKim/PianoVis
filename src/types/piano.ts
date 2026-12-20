@@ -52,6 +52,7 @@ export interface SongCatalogEntry {
   bpm: number;
   tempoMarking: string;
   timeSignature: TimeSignature;
+  timeSignatureChanges?: TimeSignatureChange[];
   keySignature: KeySignature;
   pickupBeats?: number;
   totalBeats: number;
@@ -116,6 +117,10 @@ export interface TimeSignature {
   denominator: number;
 }
 
+export interface TimeSignatureChange extends TimeSignature {
+  beat: number;
+}
+
 export interface SongDefinition {
   id: string;
   slug?: string;
@@ -128,6 +133,7 @@ export interface SongDefinition {
   bpm: number;
   tempoMarking: string;
   timeSignature: TimeSignature;
+  timeSignatureChanges?: TimeSignatureChange[];
   keySignature: KeySignature;
   pickupBeats?: number;
   totalBeats: number;

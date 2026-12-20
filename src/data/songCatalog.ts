@@ -7,6 +7,7 @@ import type {
   SongCatalogEntry,
   SongDefinition,
   SongDetailedMeta,
+  TimeSignatureChange,
 } from '../types/piano';
 import { SONGS } from './songs';
 import { assignRolledVoices } from '../utils/handReach';
@@ -41,6 +42,7 @@ interface LazyScorePayload {
   dynamics: DynamicEvent[];
   totalBeats: number;
   pickupBeats?: number;
+  timeSignatureChanges?: TimeSignatureChange[];
 }
 
 const BEGINNER_IDS = new Set([
@@ -118,6 +120,7 @@ function toBuiltinCatalogEntry(
     bpm: song.bpm,
     tempoMarking: song.tempoMarking,
     timeSignature: song.timeSignature,
+    ...(song.timeSignatureChanges ? { timeSignatureChanges: song.timeSignatureChanges } : {}),
     keySignature: song.keySignature,
     pickupBeats: song.pickupBeats,
     totalBeats: song.totalBeats,
@@ -318,6 +321,9 @@ export async function loadSongBySlug(
       bpm: entry.bpm,
       tempoMarking: entry.tempoMarking,
       timeSignature: entry.timeSignature,
+      ...(payload.timeSignatureChanges ?? entry.timeSignatureChanges
+        ? { timeSignatureChanges: payload.timeSignatureChanges ?? entry.timeSignatureChanges }
+        : {}),
       keySignature: entry.keySignature,
       pickupBeats: payload.pickupBeats ?? entry.pickupBeats,
       totalBeats: payload.totalBeats || entry.totalBeats,

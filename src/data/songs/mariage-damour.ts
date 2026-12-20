@@ -5,6 +5,7 @@ import type {
   NoteEvent,
   PedalEvent,
   SongDefinition,
+  TimeSignatureChange,
 } from '../../types/piano';
 
 // Generated from Richard Clayderman 1979 classic edition (quangvu16/Piano-Led: MARIAGE-DAMOUR---Richard-Clayderman.mid)
@@ -1245,6 +1246,40 @@ const DYNAMICS_DATA: readonly DynamicEvent[] = [
   { beat: 190, marking: 'p' },
 ];
 
+const TIME_SIGNATURE_CHANGES: readonly TimeSignatureChange[] = [
+  { beat: 8, numerator: 3, denominator: 4 },
+  { beat: 11, numerator: 7, denominator: 8 },
+  { beat: 14.5, numerator: 6, denominator: 8 },
+  { beat: 17.5, numerator: 12, denominator: 8 },
+  { beat: 23.5, numerator: 9, denominator: 8 },
+  { beat: 28, numerator: 12, denominator: 8 },
+  { beat: 34, numerator: 9, denominator: 8 },
+  { beat: 38.5, numerator: 12, denominator: 8 },
+  { beat: 44.5, numerator: 9, denominator: 8 },
+  { beat: 49, numerator: 12, denominator: 8 },
+  { beat: 67, numerator: 9, denominator: 8 },
+  { beat: 71.5, numerator: 6, denominator: 8 },
+  { beat: 74.5, numerator: 12, denominator: 8 },
+  { beat: 80.5, numerator: 9, denominator: 8 },
+  { beat: 85, numerator: 12, denominator: 8 },
+  { beat: 91, numerator: 9, denominator: 8 },
+  { beat: 95.5, numerator: 12, denominator: 8 },
+  { beat: 113.5, numerator: 9, denominator: 8 },
+  { beat: 118, numerator: 6, denominator: 8 },
+  { beat: 121, numerator: 4, denominator: 4 },
+  { beat: 125, numerator: 3, denominator: 4 },
+  { beat: 128, numerator: 7, denominator: 8 },
+  { beat: 131.5, numerator: 6, denominator: 8 },
+  { beat: 134.5, numerator: 12, denominator: 8 },
+  { beat: 140.5, numerator: 9, denominator: 8 },
+  { beat: 145, numerator: 12, denominator: 8 },
+  { beat: 151, numerator: 9, denominator: 8 },
+  { beat: 155.5, numerator: 12, denominator: 8 },
+  { beat: 161.5, numerator: 9, denominator: 8 },
+  { beat: 166, numerator: 12, denominator: 8 },
+  { beat: 196, numerator: 9, denominator: 8 },
+];
+
 export const mariageDamourSong: SongDefinition = {
   id: 'mariage-damour',
   titleZh: '梦中的婚礼',
@@ -1256,6 +1291,7 @@ export const mariageDamourSong: SongDefinition = {
   bpm: 72,
   tempoMarking: 'Andante espressivo',
   timeSignature: { numerator: 4, denominator: 4 },
+  timeSignatureChanges: [...TIME_SIGNATURE_CHANGES],
   keySignature: {
     tonic: 'G',
     mode: 'minor',
@@ -1264,7 +1300,7 @@ export const mariageDamourSong: SongDefinition = {
     labelEn: 'G Minor (2♭)',
   },
   totalBeats: 208.0,
-  description: '《梦中的婚礼》由法国作曲家保罗·德·塞内维尔创作于 1978 年，1979 年经理查德·克莱德曼演绎成为经典钢琴名曲（并非肖邦所作）。',
+  description: '《梦中的婚礼》由法国作曲家保罗·德·塞内维尔创作于 1978 年，1979 年经理查德·克莱德曼演绎成为经典钢琴名曲（并非肖邦所作）；原谱包含 4/4、3/4、7/8、6/8、12/8 与 9/8 混合拍号过渡。',
   techniqueFocus: ['g 小调与临时升 F# 色彩', '左手分解琶音与踏板衔接', '混合拍号乐句呼吸'],
   accentColor: '#60a5fa',
   notes: unpackNotes(NOTE_DATA),

@@ -6,11 +6,11 @@ import {
   NoteEvent,
   PlaybackSnapshot,
   SongDefinition,
+  TimeSignature,
   VisualizerSettings,
 } from '../types/piano';
 import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
 import {
-  beatToMeasureInfo,
   dynamicToLabel,
   formatKeySignature,
   formatNoteBadgeText,
@@ -42,6 +42,8 @@ const DYNAMICS_Y = 130;
 const LEFT_PAD = 24;
 const RIGHT_PAD = 56;
 const STEM_LEN = 25;
+const TIME_SIG_GUTTER = 56;
+const TIME_SIG_OFFSET_X = 20;
 
 // Standard key signature diatonic steps (C4 = 0)
 const TREBLE_SHARP_STEPS = [10, 7, 11, 8, 5, 9, 6]; // F5 C5 G5 D5 A4 E5 B4
@@ -74,10 +76,15 @@ function getLedgerSteps(diatonicStep: number, hand: Hand): number[] {
   return lines;
 }
 
-interface MeasureBoundary {
+export interface MeasureBoundary {
   beat: number;
+  endBeat: number;
   measureNumber: number;
   isPickupStart?: boolean;
+  timeSignature: TimeSignature;
+  timeSignatureChange?: TimeSignature;
+  barX: number;
+  sigX?: number;
 }
 
 interface SplitSegment {
@@ -139,23 +146,185 @@ function classifyDuration(d: number): {
   return { isHollow: false, hasStem: true, hasDot: false, flags: 2 };
 }
 
-function buildMeasureBoundaries(song: SongDefinition): number[] {
-  const bpm = getBeatsPerMeasure(song.timeSignature);
-  const pickup = song.pickupBeats ?? 0;
-  const lines: number[] = [];
-  if (pickup > 0) {
-    lines.push(0);
-    lines.push(pickup);
-    for (let b = pickup + bpm; b < song.totalBeats - 0.02; b += bpm) {
-      lines.push(b);
-    }
-  } else {
-    for (let b = 0; b < song.totalBeats - 0.02; b += bpm) {
-      lines.push(b);
-    }
+function sameTimeSignature(a: TimeSignature, b: TimeSignature): boolean {
+  return a.numerator === b.numerator && a.denominator === b.denominator;
+}
+
+export function normalizeTimeSignatureChanges(
+  base: TimeSignature,
+  changes: SongDefinition['timeSignatureChanges'],
+  totalBeats: number,
+): { startTimeSignature: TimeSignature; inlineChanges: { beat: number; numerator: number; denominator: number }[] } {
+  let startTimeSignature: TimeSignature = base;
+  const inlineChanges: { beat: number; numerator: number; denominator: number }[] = [];
+  if (!changes || changes.length === 0) {
+    return { startTimeSignature, inlineChanges };
   }
-  lines.push(song.totalBeats);
-  return lines;
+
+  const sorted = [...changes]
+    .filter(
+      (c) =>
+        Number.isFinite(c.beat) &&
+        c.beat >= -1e-6 &&
+        c.beat < totalBeats - 0.02 &&
+        c.numerator > 0 &&
+        c.denominator > 0,
+    )
+    .sort((a, b) => a.beat - b.beat);
+
+  let current: TimeSignature = base;
+  for (const ch of sorted) {
+    const nextTs: TimeSignature = { numerator: ch.numerator, denominator: ch.denominator };
+    if (ch.beat <= 1e-6) {
+      startTimeSignature = nextTs;
+      current = nextTs;
+      continue;
+    }
+    if (
+      inlineChanges.length > 0 &&
+      Math.abs(inlineChanges[inlineChanges.length - 1].beat - ch.beat) <= 1e-6
+    ) {
+      inlineChanges[inlineChanges.length - 1] = { beat: ch.beat, ...nextTs };
+      current = nextTs;
+      continue;
+    }
+    if (sameTimeSignature(current, nextTs)) continue;
+    inlineChanges.push({ beat: ch.beat, ...nextTs });
+    current = nextTs;
+  }
+
+  return { startTimeSignature, inlineChanges };
+}
+
+export function buildMeasureTimeline(
+  song: Pick<SongDefinition, 'timeSignature' | 'timeSignatureChanges' | 'pickupBeats' | 'totalBeats'>,
+  pxPerBeat: number,
+) {
+  const { startTimeSignature, inlineChanges } = normalizeTimeSignatureChanges(
+    song.timeSignature,
+    song.timeSignatureChanges,
+    song.totalBeats,
+  );
+  const pickup = song.pickupBeats ?? 0;
+  const hasMeterChanges = inlineChanges.length > 0;
+
+  // Each inline meter change reserves a clean horizontal gutter right after its barline
+  // so stacked numerals never collide with downbeat noteheads or accidentals.
+  const changeBeats = inlineChanges.map((c) => c.beat);
+  const barXForChangeBeat = changeBeats.map(
+    (cb, idx) => LEFT_PAD + cb * pxPerBeat + idx * TIME_SIG_GUTTER,
+  );
+
+  const beatToX = (beat: number): number => {
+    if (!hasMeterChanges) return LEFT_PAD + beat * pxPerBeat;
+    let extra = 0;
+    for (let i = 0; i < changeBeats.length; i++) {
+      if (beat + 1e-6 >= changeBeats[i]) extra += TIME_SIG_GUTTER;
+      else break;
+    }
+    return LEFT_PAD + beat * pxPerBeat + extra;
+  };
+
+  const xToBeat = (x: number): number => {
+    if (!hasMeterChanges) return (x - LEFT_PAD) / pxPerBeat;
+    let extra = 0;
+    for (let i = 0; i < changeBeats.length; i++) {
+      const gx = barXForChangeBeat[i];
+      if (x < gx) break;
+      if (x <= gx + TIME_SIG_GUTTER) return changeBeats[i];
+      extra += TIME_SIG_GUTTER;
+    }
+    return (x - LEFT_PAD - extra) / pxPerBeat;
+  };
+
+  const boundaries: number[] = [];
+  const measures: MeasureBoundary[] = [];
+  let cursor = 0;
+  let changeIdx = 0;
+  let currentTs: TimeSignature = startTimeSignature;
+  let nextNumber = 1;
+
+  if (pickup > 0) {
+    boundaries.push(0);
+    measures.push({
+      beat: 0,
+      endBeat: Math.min(pickup, song.totalBeats),
+      measureNumber: 0,
+      isPickupStart: true,
+      timeSignature: currentTs,
+      barX: LEFT_PAD,
+    });
+    cursor = pickup;
+  }
+
+  while (cursor < song.totalBeats - 0.02) {
+    let timeSignatureChange: TimeSignature | undefined;
+    let gutterBarX: number | undefined;
+    while (changeIdx < inlineChanges.length && inlineChanges[changeIdx].beat <= cursor + 1e-6) {
+      const ch = inlineChanges[changeIdx];
+      currentTs = { numerator: ch.numerator, denominator: ch.denominator };
+      timeSignatureChange = currentTs;
+      gutterBarX = barXForChangeBeat[changeIdx];
+      changeIdx++;
+    }
+
+    const barLen = getBeatsPerMeasure(currentTs);
+    let endBeat = Math.min(song.totalBeats, cursor + barLen);
+    if (
+      changeIdx < inlineChanges.length &&
+      inlineChanges[changeIdx].beat < endBeat - 0.02 &&
+      inlineChanges[changeIdx].beat > cursor + 0.02
+    ) {
+      endBeat = inlineChanges[changeIdx].beat;
+    }
+
+    const barX = gutterBarX ?? beatToX(cursor);
+    boundaries.push(cursor);
+    measures.push({
+      beat: cursor,
+      endBeat,
+      measureNumber: nextNumber++,
+      timeSignature: currentTs,
+      timeSignatureChange,
+      barX,
+      sigX: timeSignatureChange ? barX + TIME_SIG_OFFSET_X : undefined,
+    });
+    cursor = endBeat;
+  }
+
+  boundaries.push(song.totalBeats);
+  const totalWidth =
+    LEFT_PAD + song.totalBeats * pxPerBeat + inlineChanges.length * TIME_SIG_GUTTER + RIGHT_PAD;
+
+  const timeSignatureAtBeat = (beat: number): TimeSignature => {
+    let ts = startTimeSignature;
+    for (let i = 0; i < inlineChanges.length; i++) {
+      if (beat + 1e-6 >= inlineChanges[i].beat) {
+        ts = { numerator: inlineChanges[i].numerator, denominator: inlineChanges[i].denominator };
+      } else {
+        break;
+      }
+    }
+    return ts;
+  };
+
+  const measureAtBeat = (beat: number): number => {
+    for (let i = 0; i < measures.length; i++) {
+      if (beat < measures[i].endBeat - 1e-6) return measures[i].measureNumber;
+    }
+    return measures[measures.length - 1]?.measureNumber ?? 1;
+  };
+
+  return {
+    boundaries,
+    measures,
+    beatToX,
+    xToBeat,
+    timeSignatureAtBeat,
+    measureAtBeat,
+    totalWidth,
+    hasMeterChanges,
+  };
 }
 
 const TrebleClefGlyph: React.FC<{ x: number; topY: number }> = ({ x, topY }) => (
@@ -232,10 +401,10 @@ interface SheetSymbol {
 // Keep harmony above the treble staff in a separate band, below measure numbers.
 // Measure long inversions before placing them so neighboring beats can share a row.
 function layoutSymbols(
-  song: SongDefinition,
+  measureAtBeat: (beat: number) => number,
+  beatToX: (beat: number) => number,
   lookup: ChordSymbolLookup,
   handMode: HandPracticeMode,
-  pxPerBeat: number,
   totalWidth: number,
   fontSize: number,
 ) {
@@ -254,7 +423,7 @@ function layoutSymbols(
   const rowHeight = fontSize + 9;
   let lastMeasure = -1;
   for (const { startBeat, anchorId, hand, symbol } of groups) {
-    const { measure } = beatToMeasureInfo(startBeat, song.timeSignature, song.pickupBeats);
+    const measure = measureAtBeat(startBeat);
     if (measure !== lastMeasure) {
       seen.clear();
       lastMeasure = measure;
@@ -263,7 +432,7 @@ function layoutSymbols(
     seen.add(symbol);
     const width = Math.ceil(ctx?.measureText(symbol).width ?? symbol.length * fontSize) + 14;
     const half = width / 2;
-    const x = Math.max(half + 2, Math.min(totalWidth - half - 2, LEFT_PAD + startBeat * pxPerBeat));
+    const x = Math.max(half + 2, Math.min(totalWidth - half - 2, beatToX(startBeat)));
     let row = 0;
     while (row < rowEnds.length && rowEnds[row] + 4 > x - half) row++;
     rowEnds[row] = x + half;
@@ -277,6 +446,9 @@ interface SheetEngravedData {
   harmony: ReturnType<typeof layoutSymbols>;
   boundaries: number[];
   measures: MeasureBoundary[];
+  beatToX: (beat: number) => number;
+  xToBeat: (x: number) => number;
+  timeSignatureAtBeat: (beat: number) => TimeSignature;
   totalWidth: number;
   chords: ChordGroup[];
   beams: BeamSpan[];
@@ -302,7 +474,6 @@ interface SheetEngravedData {
 interface SheetSvgContentProps {
   song: SongDefinition;
   engraved: SheetEngravedData;
-  pxPerBeat: number;
   winMinX: number;
   winMaxX: number;
   sheetScale: number;
@@ -319,7 +490,6 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
   ({
     song,
     engraved,
-    pxPerBeat,
     winMinX,
     winMaxX,
     sheetScale,
@@ -349,34 +519,34 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
     const visibleMeasures = useMemo(
       () =>
         engraved.measures.filter((m) => {
-          const bx = LEFT_PAD + m.beat * pxPerBeat;
-          return bx >= winMinX - 40 && bx <= winMaxX + 40;
+          const rightEdge = (m.sigX ?? m.barX) + (m.timeSignatureChange ? 36 : 0);
+          return rightEdge >= winMinX - 40 && m.barX <= winMaxX + 40;
         }),
-      [engraved.measures, pxPerBeat, winMinX, winMaxX],
+      [engraved.measures, winMinX, winMaxX],
     );
 
     const visiblePedals = useMemo(() => {
       if (!showPedal) return [];
       return song.pedalEvents.filter((p) => {
-        const x1 = LEFT_PAD + p.startBeat * pxPerBeat;
-        const x2 = LEFT_PAD + p.endBeat * pxPerBeat;
+        const x1 = engraved.beatToX(p.startBeat);
+        const x2 = engraved.beatToX(p.endBeat);
         return x2 >= winMinX && x1 <= winMaxX;
       });
-    }, [showPedal, song.pedalEvents, pxPerBeat, winMinX, winMaxX]);
+    }, [showPedal, song.pedalEvents, engraved, winMinX, winMaxX]);
 
     const visibleDynamics = useMemo(() => {
       if (!showDynamics) return [];
       const out: { d: SongDefinition['dynamics'][number]; idx: number; dx: number; nextBeat: number }[] = [];
       for (let idx = 0; idx < song.dynamics.length; idx++) {
         const d = song.dynamics[idx];
-        const dx = LEFT_PAD + d.beat * pxPerBeat;
+        const dx = engraved.beatToX(d.beat);
         if (dx >= winMinX - 40 && dx <= winMaxX + 40) {
           const nextBeat = song.dynamics[idx + 1]?.beat ?? song.totalBeats + 1;
           out.push({ d, idx, dx, nextBeat });
         }
       }
       return out;
-    }, [showDynamics, song.dynamics, song.totalBeats, pxPerBeat, winMinX, winMaxX]);
+    }, [showDynamics, song.dynamics, song.totalBeats, engraved, winMinX, winMaxX]);
 
     const visibleCrossovers = useMemo(
       () =>
@@ -413,7 +583,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
       [symbols, winMinX, winMaxX],
     );
 
-    const finalBarX = LEFT_PAD + song.totalBeats * pxPerBeat;
+    const finalBarX = engraved.beatToX(song.totalBeats);
     const showFinalBar = finalBarX >= winMinX - 20 && finalBarX <= winMaxX + 20;
 
     return (
@@ -511,9 +681,9 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
             />
           ))}
 
-          {/* Barlines & Measure Numbers */}
+          {/* Barlines, Measure Numbers & Inline Time Signature Changes */}
           {visibleMeasures.map((m, idx) => {
-            const bx = LEFT_PAD + m.beat * pxPerBeat;
+            const bx = m.barX;
             const numY = 14 - engraved.topShift;
             if (m.beat === 0) {
               return m.measureNumber > 0 ? (
@@ -530,6 +700,9 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
                 </text>
               ) : null;
             }
+            const ts = m.timeSignatureChange;
+            const sigX = m.sigX ?? bx + TIME_SIG_OFFSET_X;
+            const sigHalfW = ts && Math.max(ts.numerator, ts.denominator) >= 10 ? 15 : 10;
             return (
               <g key={`m-${m.measureNumber}-${idx}`}>
                 <line
@@ -541,6 +714,48 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
                   strokeWidth="1.25"
                   opacity="0.72"
                 />
+                {ts && (
+                  <g className="sheet-inline-time-sig" aria-label={`${ts.numerator}/${ts.denominator}`}>
+                    <rect
+                      x={sigX - sigHalfW}
+                      y={TREBLE_TOP_Y - 1}
+                      width={sigHalfW * 2}
+                      height={42}
+                      rx="2"
+                      fill="#faf7f0"
+                      opacity="0.92"
+                    />
+                    <rect
+                      x={sigX - sigHalfW}
+                      y={BASS_TOP_Y - 1}
+                      width={sigHalfW * 2}
+                      height={42}
+                      rx="2"
+                      fill="#faf7f0"
+                      opacity="0.92"
+                    />
+                    <g
+                      fill="#1c1d22"
+                      fontFamily="var(--font-serif)"
+                      fontWeight="700"
+                      fontSize="24"
+                      textAnchor="middle"
+                    >
+                      <text x={sigX} y={TREBLE_TOP_Y + 18}>
+                        {ts.numerator}
+                      </text>
+                      <text x={sigX} y={TREBLE_TOP_Y + 38}>
+                        {ts.denominator}
+                      </text>
+                      <text x={sigX} y={BASS_TOP_Y + 18}>
+                        {ts.numerator}
+                      </text>
+                      <text x={sigX} y={BASS_TOP_Y + 38}>
+                        {ts.denominator}
+                      </text>
+                    </g>
+                  </g>
+                )}
                 {m.measureNumber > 0 && (
                   <text
                     x={bx + 4}
@@ -581,8 +796,8 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
 
           {/* Sustain Pedal Markings */}
           {visiblePedals.map((p, idx) => {
-            const x1 = LEFT_PAD + p.startBeat * pxPerBeat;
-            const x2 = LEFT_PAD + p.endBeat * pxPerBeat;
+            const x1 = engraved.beatToX(p.startBeat);
+            const x2 = engraved.beatToX(p.endBeat);
             const isActive =
               currentBeatRounded >= p.startBeat && currentBeatRounded < p.endBeat;
             const stroke = isActive ? '#b48216' : '#70695c';
@@ -1012,22 +1227,10 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     showSymbols ? symbolFontSize * 6 : 0,
   );
   const engraved = useMemo(() => {
-    const boundaries = buildMeasureBoundaries(song);
+    const timeline = buildMeasureTimeline(song, pxPerBeat);
+    const { boundaries, measures, beatToX, xToBeat, timeSignatureAtBeat, measureAtBeat, totalWidth, hasMeterChanges } = timeline;
     const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
     const pickup = song.pickupBeats ?? 0;
-
-    const measures: MeasureBoundary[] = [];
-    for (let i = 0; i < boundaries.length - 1; i++) {
-      const start = boundaries[i];
-      if (pickup > 0 && i === 0) {
-        measures.push({ beat: start, measureNumber: 0, isPickupStart: true });
-      } else {
-        const num = pickup > 0 ? i : i + 1;
-        measures.push({ beat: start, measureNumber: num });
-      }
-    }
-
-    const totalWidth = LEFT_PAD + song.totalBeats * pxPerBeat + RIGHT_PAD;
 
     // Split notes across measure boundaries for ties
     const segments: SplitSegment[] = [];
@@ -1098,7 +1301,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       else groupMap.set(key, [seg]);
     }
 
-    const beamUnit = song.timeSignature.denominator === 8 ? beatsPerMeasure : 1.0;
+    const defaultBeamUnit = song.timeSignature.denominator === 8 ? beatsPerMeasure : 1.0;
 
     const chords: ChordGroup[] = [];
     for (const [key, segs] of groupMap.entries()) {
@@ -1114,7 +1317,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         segs.reduce((acc, s) => acc + s.diatonicStep, 0) / segs.length;
       const stemDir: 1 | -1 = avgStep >= midStep ? 1 : -1;
 
-      const x = LEFT_PAD + startBeat * pxPerBeat;
+      const x = beatToX(startBeat);
 
       // Second-interval horizontal offset
       const arrangedSegs = segs.map((s) => ({
@@ -1151,8 +1354,21 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           ? Math.min(topY - STEM_LEN, hand === 'right' ? TREBLE_TOP_Y + 20 : BASS_TOP_Y + 20)
           : Math.max(bottomY + STEM_LEN, hand === 'right' ? TREBLE_TOP_Y + 20 : BASS_TOP_Y + 20);
 
+      const measure = measures[measureIndex];
+      const beamUnit = (() => {
+        if (!hasMeterChanges || !measure) return defaultBeamUnit;
+        const ts = measure.timeSignature;
+        if (ts.denominator === 8) {
+          return ts.numerator % 3 === 0 && ts.numerator >= 6 ? 1.5 : getBeatsPerMeasure(ts);
+        }
+        return 1.0;
+      })();
       const relBeat =
-        pickup > 0 && startBeat >= pickup ? startBeat - pickup : startBeat;
+        hasMeterChanges && measure
+          ? Math.max(0, startBeat - measure.beat)
+          : pickup > 0 && startBeat >= pickup
+            ? startBeat - pickup
+            : startBeat;
       const beatBucket = Math.floor((relBeat + 1e-6) / beamUnit);
       const beamGroupKey =
         flags > 0 ? `${hand}:${measureIndex}:${beatBucket}` : null;
@@ -1283,9 +1499,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       if (!target) continue;
       ties.push({
         id: `${seg.segId}->${target.segId}`,
-        x1: LEFT_PAD + seg.startBeat * pxPerBeat + 5,
+        x1: beatToX(seg.startBeat) + 5,
         y1: seg.y,
-        x2: LEFT_PAD + target.startBeat * pxPerBeat - 5,
+        x2: beatToX(target.startBeat) - 5,
         y2: target.y,
         hand: seg.note.hand,
       });
@@ -1308,9 +1524,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         );
         crossovers.push({
           id: `${a.id}-${b.id}`,
-          x1: LEFT_PAD + a.startBeat * pxPerBeat,
+          x1: beatToX(a.startBeat),
           y1: ya,
-          x2: LEFT_PAD + b.startBeat * pxPerBeat,
+          x2: beatToX(b.startBeat),
           y2: yb,
         });
       }
@@ -1318,9 +1534,18 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
     // Build beat grid ticks inside measures
     const beatTicks: number[] = [];
-    const tickStep = song.timeSignature.denominator === 8 ? 0.5 : 1;
-    for (let b = 0; b < song.totalBeats; b += tickStep) {
-      beatTicks.push(LEFT_PAD + b * pxPerBeat);
+    if (hasMeterChanges) {
+      for (const m of measures) {
+        const tickStep = m.timeSignature.denominator === 8 ? 0.5 : 1;
+        for (let b = m.beat; b < m.endBeat - 1e-6; b += tickStep) {
+          beatTicks.push(beatToX(b));
+        }
+      }
+    } else {
+      const tickStep = song.timeSignature.denominator === 8 ? 0.5 : 1;
+      for (let b = 0; b < song.totalBeats; b += tickStep) {
+        beatTicks.push(beatToX(b));
+      }
     }
 
     // Compute dynamic vertical layout clearances so note badges, crossover badges, and Ped. never overlap
@@ -1334,7 +1559,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     let maxBassClearY = BASS_BOTTOM_Y + 24;
     let minTrebleClearY = showSymbols ? TREBLE_TOP_Y - 10 : 22;
     const harmony = showSymbols
-      ? layoutSymbols(song, chordLookup, settings.handMode, pxPerBeat, totalWidth, symbolFontSize)
+      ? layoutSymbols(measureAtBeat, beatToX, chordLookup, settings.handMode, totalWidth, symbolFontSize)
       : { symbols: [], bottom: 0, fontSize: symbolFontSize };
     const chordLayouts = new Map<
       string,
@@ -1458,6 +1683,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     return {
       boundaries,
       measures,
+      beatToX,
+      xToBeat,
+      timeSignatureAtBeat,
       totalWidth,
       chords,
       beams,
@@ -1494,9 +1722,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     if (!vp) return;
     const beat = (snapshotRef?.current ?? snapshotLatestRef.current).currentBeat;
     const visibleWidth = Math.max(120, vp.clientWidth - scaledHeaderWidth);
-    vp.scrollLeft = (LEFT_PAD + beat * pxPerBeat) * sheetScale - visibleWidth * 0.28;
+    vp.scrollLeft = engraved.beatToX(beat) * sheetScale - visibleWidth * 0.28;
     syncWindow(vp);
-  }, [pxPerBeat, scaledHeaderWidth, sheetScale, snapshotRef, syncWindow]);
+  }, [engraved, scaledHeaderWidth, sheetScale, snapshotRef, syncWindow]);
 
   // A slash chord must enter the viewport as a unit, never as a lone bass or
   // root peeking out from under the sticky clefs. Only observe the virtual window.
@@ -1583,8 +1811,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const playheadEl = playheadRef.current;
       const vp = viewportRef.current;
       const scale = sheetScaleRef.current;
-      const px =
-        LEFT_PAD + Math.max(0, Math.min(song.totalBeats, snap.currentBeat)) * pxPerBeat;
+      const px = engraved.beatToX(Math.max(0, Math.min(song.totalBeats, snap.currentBeat)));
       const scaledPx = px * scale;
 
       if (playheadEl) {
@@ -1662,7 +1889,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       cancelFrame();
       clearCooldownTimer();
     };
-  }, [snapshotRef, wakeRef, song.totalBeats, pxPerBeat, headerWidth, syncWindow]);
+  }, [snapshotRef, wakeRef, song.totalBeats, engraved, headerWidth, syncWindow]);
 
   useEffect(() => {
     scheduleLoopRef.current?.();
@@ -1677,16 +1904,18 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   );
 
   const initialPlayheadX =
-    (LEFT_PAD + Math.max(0, Math.min(song.totalBeats, snapshot.currentBeat)) * pxPerBeat) *
+    engraved.beatToX(Math.max(0, Math.min(song.totalBeats, snapshot.currentBeat))) *
     sheetScale;
 
   const handleSvgClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = (e.clientX - rect.left) / sheetScaleRef.current;
-    const beat = (clickX - LEFT_PAD) / pxPerBeat;
+    const beat = engraved.xToBeat(clickX);
     const clamped = Math.max(0, Math.min(song.totalBeats, beat));
     onSeekBeat(clamped);
   };
+
+  const activeTimeSignature = engraved.timeSignatureAtBeat(currentBeatRounded);
 
   const sharpsCount = song.keySignature.sharps;
   const sigSymbol = sharpsCount >= 0 ? '♯' : '♭';
@@ -1701,7 +1930,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           <span className="sheet-key-tag">
             {lang === 'en' ? song.titleEn || song.titleZh : song.titleZh} ·{' '}
             {formatKeySignature(song.keySignature, lang)} ·{' '}
-            {song.timeSignature.numerator}/{song.timeSignature.denominator} ·{' '}
+            {activeTimeSignature.numerator}/{activeTimeSignature.denominator} ·{' '}
             {song.bpm} BPM · {formatTempoMarking(song.tempoMarking, lang)}
           </span>
           <span className="sheet-seek-hint">{sheetText.seekHint}</span>
@@ -1875,7 +2104,6 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           <SheetSvgContent
             song={song}
             engraved={engraved}
-            pxPerBeat={pxPerBeat}
             winMinX={winMinX}
             winMaxX={winMaxX}
             sheetScale={sheetScale}

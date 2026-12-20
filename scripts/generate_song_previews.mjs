@@ -1,15 +1,41 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
+import { BUILTIN_PREVIEWS_FILE, PACK_FORMAT, ROOT, SCORES_DIR, collectSongPreviews, packSongPreviews,
+  readBuiltinPreviews, toPreviewField, writeBuiltinPreviews, writeScorePreview } from './pack_song_previews.mjs';
+
+/**
+ * Picks a representative phrase for each homepage cover and stores it with the song
+ * (see pack_song_previews.mjs for the field layout).
+ * Usage:
+ *   npm run generate:previews                 # whole catalog
+ *   npm run generate:previews -- --song <id>  # one song, after editing its score
+ */
+const started = performance.now();
+const songArg = process.argv.indexOf('--song');
+const songId = songArg > 0 ? process.argv[songArg + 1] : undefined;
+if (songArg > 0 && !songId) throw new Error('Usage: generate_song_previews.mjs [--song <id>]');
+
+// One song only needs its own catalog file. The full catalog also bundles every description.
+function catalogSource(id) {
+  if (!id) return `export { SONG_CATALOG, loadSongBySlug } from './src/data/songCatalog';`;
+  if (existsSync(BUILTIN_PREVIEWS_FILE) && Object.hasOwn(readBuiltinPreviews(), id)) {
+    return `export { SONGS } from './src/data/songs';`;
+  }
+  const dir = path.join(ROOT, 'src', 'data', 'catalog');
+  const pattern = new RegExp(`\\bid:\\s*['"]${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`);
+  const file = readdirSync(dir).find(f => f.endsWith('.ts') && pattern.test(readFileSync(path.join(dir, f), 'utf8')));
+  if (!file) throw new Error(`Unknown song id: ${id}`);
+  return `export * as catalogModule from './src/data/catalog/${file.slice(0, -'.ts'.length)}';`;
+}
 
 // Bundle the same TypeScript modules as the player, in memory and without a dev server.
-const root = new URL('../', import.meta.url);
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: fileURLToPath(root),
+    resolveDir: ROOT,
     contents: `
-      export { SONG_CATALOG, loadSongBySlug } from './src/data/songCatalog';
+      ${catalogSource(songId)}
       export { extractLeadMelody } from './src/utils/leadMelody';
       export { buildChordSymbolLookup } from './src/utils/chordSymbol';
       export { getBeatsPerMeasure } from './src/utils/musicTheory';
@@ -18,9 +44,11 @@ const { outputFiles } = await build({
   },
   platform: 'node', format: 'esm', bundle: true, write: false,
 });
-const { SONG_CATALOG, loadSongBySlug, extractLeadMelody, buildChordSymbolLookup,
-  getBeatsPerMeasure, PREVIEW_PACK, parseSongPreviewPack } =
-  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+const lib = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+const { extractLeadMelody, buildChordSymbolLookup, getBeatsPerMeasure, PREVIEW_PACK, parseSongPreviewPack } = lib;
+for (const [key, value] of Object.entries(PACK_FORMAT)) {
+  if (PREVIEW_PACK[key] !== value) throw new Error(`PACK_FORMAT.${key} differs from src/utils/songPreviewPack.ts`);
+}
 
 const noteBudget = 280;
 const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -245,81 +273,78 @@ function makePreview(source) {
   };
 }
 
-function encode(previews) {
-  const { magic, version, headerSize, recordSize, xMax } = PREVIEW_PACK;
-  const symbols = new Map();
-  for (const p of previews) for (const { text } of p.chords) {
-    if (!symbols.has(text)) symbols.set(text, symbols.size);
-  }
-  const strings = Buffer.from([...previews.map(p => p.id), ...symbols.keys()].join('\0'));
-  let offset = headerSize + strings.length + recordSize * previews.length;
-  const size = previews.reduce((sum, p) => sum + p.notes.length * 4 + p.chords.length * 3, offset);
-  const out = Buffer.alloc(size);
-  out.writeUInt32LE(magic, 0);
-  out.writeUInt16LE(version, 4);
-  out.writeUInt16LE(previews.length, 6);
-  out.writeUInt32LE(strings.length, 8);
-  strings.copy(out, headerSize);
-  let index = headerSize + strings.length;
-  for (const p of previews) {
-    const count = p.notes.length;
-    if (count > 4095) throw new Error(`Too many notes: ${p.id}`);
-    for (const value of [p.startSec, p.endSec, p.totalSec, p.beatsPerMeasure,
-      p.startBeat, p.endBeat, p.pickupBeats]) {
-      index = out.writeFloatLE(value, index);
-    }
-    out[index++] = p.minMidi;
-    out[index++] = p.maxMidi;
-    index = out.writeUInt16LE(count | p.chords.length << 12, index);
-    index = out.writeUInt32LE(offset, index);
 
-    // Columnar deltas compress repeated rhythms. Square-root widths favor short attacks.
-    let previous = 0;
-    for (const [i, n] of p.notes.entries()) {
-      const x = Math.round(n.x * xMax);
-      const delta = x - previous;
-      previous = x;
-      out[offset + i] = delta & 255;
-      out[offset + count + i] = delta >>> 8 | n.hand << 4 | Number(n.isLead) << 5 | n.velTier << 6;
-      out[offset + 2 * count + i] = Math.max(1, Math.round(Math.sqrt(n.w) * 255));
-      out[offset + 3 * count + i] = n.midi;
-    }
-    offset += 4 * count;
-    for (const chord of p.chords) {
-      out[offset++] = Math.round(chord.x * 255);
-      offset = out.writeUInt16LE(symbols.get(chord.text), offset);
-    }
-  }
-  return out;
+function scoreSource(entry) {
+  const score = JSON.parse(readFileSync(path.join(ROOT, 'public', entry.scoreUrl), 'utf8'));
+  return { ...entry, ...score, totalBeats: score.totalBeats || entry.totalBeats,
+    pickupBeats: score.pickupBeats ?? entry.pickupBeats };
 }
 
-const scores = new Set(readdirSync(new URL('public/scores/', root)).filter(f => f.endsWith('.json')));
-const external = scores.size;
-const previews = [];
-for (const entry of SONG_CATALOG) {
-  if (!entry.scoreUrl) {
-    previews.push(makePreview(await loadSongBySlug(entry.slug)));
-    continue;
+/** Packs the stored fields the way the build does and decodes every record. */
+function checkPack(entries) {
+  const pack = packSongPreviews(entries);
+  const parsed = parseSongPreviewPack(pack.buffer.slice(pack.byteOffset, pack.byteOffset + pack.length));
+  for (const field of entries) {
+    const p = parsed.get(field.id);
+    if (p?.notes.length * 4 !== Buffer.from(field.notes, 'base64').length || p.chords.length !== field.chords.length) {
+      throw new Error(`Preview does not decode: ${field.id}`);
+    }
   }
-  if (!scores.delete(entry.scoreUrl.slice('/scores/'.length))) {
-    throw new Error(`Missing or duplicate score: ${entry.scoreUrl}`);
-  }
-  const score = JSON.parse(readFileSync(new URL('public' + entry.scoreUrl, root), 'utf8'));
-  previews.push(makePreview({ ...entry, ...score, totalBeats: score.totalBeats || entry.totalBeats,
-    pickupBeats: score.pickupBeats ?? entry.pickupBeats }));
+  return { pack, parsed };
 }
-if (scores.size) throw new Error(`Unindexed scores: ${[...scores].join(', ')}`);
-const pack = encode(previews);
-const parsed = parseSongPreviewPack(pack.buffer);
-const gzip = gzipSync(pack).length;
-mkdirSync(new URL('public/previews/', root), { recursive: true });
-writeFileSync(new URL('public/previews/song-previews.v1.bin', root), pack);
-console.log(`Coverage: ${parsed.size}/${SONG_CATALOG.length} (${parsed.size - external} builtin + ${external} JSON)`);
-console.log(`PVSP v1: ${pack.length} bytes, gzip: ${gzip} bytes`);
-console.log(`Full songs: ${previews.filter(p => p.totalSec <= 50).length}, no recognized chords: ${previews.filter(p => !p.chords.length).length}, lead alone > ${noteBudget}: ${previews.filter(p => p.notes.filter(n => n.isLead).length > noteBudget).length}`);
-for (const id of ['pop-516', 'ost-lyphard-melodie', 'mariage-damour', 'fur-elise',
-  'ost-lalaland-another-day-of-sun', 'ost-cornfield-chase', 'beg-little-star', 'ost-castle-in-the-sky']) {
-  const p = parsed.get(id);
-  const title = previews.find(item => item.id === id).title;
-  console.log(`${title} [${id}] ${p.startSec.toFixed(2)}–${p.endSec.toFixed(2)}s | ${p.chords.map(c => c.text).join(' · ') || '—'}`);
+
+if (songId) {
+  let field, target, changed;
+  if (lib.SONGS) {
+    const builtin = readBuiltinPreviews();
+    const song = lib.SONGS.find(s => s.id === songId);
+    if (!song) throw new Error(`Unknown built-in song id: ${songId}`);
+    field = builtin[songId] = toPreviewField(makePreview(song));
+    target = BUILTIN_PREVIEWS_FILE;
+    changed = writeBuiltinPreviews(builtin);
+  } else {
+    const entry = Object.values(lib.catalogModule).filter(Array.isArray).flat().find(e => e?.id === songId);
+    if (!entry?.scoreUrl) throw new Error(`No score for ${songId}`);
+    field = toPreviewField(makePreview(scoreSource(entry)));
+    target = path.join(ROOT, 'public', entry.scoreUrl);
+    changed = writeScorePreview(target, field);
+  }
+  checkPack([field]);
+  console.log(`${songId}: ${changed ? 'updated' : 'unchanged'} ${path.relative(ROOT, target)} ` +
+    `(${Buffer.from(field.notes, 'base64').length / 4} notes, ${field.chords.length} chords, ` +
+    `${field.startSec}–${field.endSec}s) in ${Math.round(performance.now() - started)} ms`);
+} else {
+  const { SONG_CATALOG, loadSongBySlug } = lib;
+  const scores = new Set(readdirSync(SCORES_DIR).filter(f => f.endsWith('.json')));
+  const external = scores.size;
+  const previews = [];
+  const builtin = {};
+  let updated = 0;
+  for (const entry of SONG_CATALOG) {
+    if (!entry.scoreUrl) {
+      const preview = makePreview(await loadSongBySlug(entry.slug));
+      builtin[entry.id] = toPreviewField(preview);
+      previews.push(preview);
+      continue;
+    }
+    const name = entry.scoreUrl.slice('/scores/'.length);
+    if (!scores.delete(name)) throw new Error(`Missing or duplicate score: ${entry.scoreUrl}`);
+    const preview = makePreview(scoreSource(entry));
+    previews.push(preview);
+    if (writeScorePreview(path.join(SCORES_DIR, name), toPreviewField(preview))) updated++;
+  }
+  if (scores.size) throw new Error(`Unindexed scores: ${[...scores].join(', ')}`);
+  if (writeBuiltinPreviews(builtin)) updated++;
+
+  const { pack, parsed } = checkPack(collectSongPreviews().entries);
+  console.log(`Coverage: ${parsed.size}/${SONG_CATALOG.length} (${parsed.size - external} builtin + ${external} JSON), ` +
+    `updated files: ${updated}, ${Math.round(performance.now() - started)} ms`);
+  console.log(`PVSP v1 (built by Vite): ${pack.length} bytes, gzip: ${gzipSync(pack).length} bytes`);
+  console.log(`Full songs: ${previews.filter(p => p.totalSec <= 50).length}, no recognized chords: ${previews.filter(p => !p.chords.length).length}, lead alone > ${noteBudget}: ${previews.filter(p => p.notes.filter(n => n.isLead).length > noteBudget).length}`);
+  for (const id of ['pop-516', 'ost-lyphard-melodie', 'mariage-damour', 'fur-elise',
+    'ost-lalaland-another-day-of-sun', 'ost-cornfield-chase', 'beg-little-star', 'ost-castle-in-the-sky']) {
+    const p = parsed.get(id);
+    const title = previews.find(item => item.id === id).title;
+    console.log(`${title} [${id}] ${p.startSec.toFixed(2)}–${p.endSec.toFixed(2)}s | ${p.chords.map(c => c.text).join(' · ') || '—'}`);
+  }
 }

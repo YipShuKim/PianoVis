@@ -25,7 +25,7 @@ flowchart LR
 | 2. 时间轴与空白裁切 | 消除前后冗余静音与异常毛刺音符 | `src/types/piano.ts`、`src/utils/musicTheory.ts` | 零前导空小节（合法弱起除外）、总时长误差 `< 2%` |
 | 3. 双手与指法治理 | 保障左右手声部正确与物理可弹奏性 | `src/utils/handReach.ts`、`scripts/audit_hand_key_alignment.mjs` | 跨度 `<= 14` 半音、并发 `<= 5` 音、`check:hands` 返回 `PASS` |
 | 4. 主旋律算法验收 | 验证人声跟唱轨连续、准确、不渗伴奏 | `src/utils/leadMelody.ts`、`src/engine/playbackEngine.ts` | `EMPTY = 0`、`BAD_OVERLAP = 0`、左手主旋律不丢失 |
-| 5. 调号、和弦与渲染核验 | 确保调号、和弦名称与预览条准确显示 | `src/utils/chordSymbol.ts`、`src/scene/`、`src/components/SheetMusicView.tsx` | 调拍吻合、三处和弦无重叠裁切、`previewNotes` 同步 |
+| 5. 调号、和弦与渲染核验 | 确保调号、和弦名称与预览条准确显示 | `src/utils/chordSymbol.ts`、`src/scene/`、`src/components/SheetMusicView.tsx` | 调拍吻合、三处和弦无重叠裁切、`previewNotes` 与 `preview` 同步 |
 | 6. 曲库注册与上线验证 | 完成六处文件注册、构建与线上回归 | `src/data/`、`package.json` | `tsc --noEmit` 与 `npm run build` 零错、多视口零报错 |
 
 ### 外置乐谱 JSON 数据结构规范
@@ -68,6 +68,7 @@ flowchart LR
 - **全局节拍单位约定（Universal Timing Invariant）**：`startBeat` 与 `durationBeats` 始终以**四分音符拍（Quarter-note Beat）**计量（`1.0` 为四分音符，`0.5` 为八分音符，`0.25` 为十六分音符，`2.0` 为二分音符，`3.0` 为附点二分音符，`4.0` 为全音符），不受拍号分母为 `8`（如 `6/8`、`3/8`）影响。
 - **可选音符属性**：`NoteEvent` 支持可选的 `accidental`（`'sharp' | 'flat' | 'natural'`）与 `isCrossover`（布尔值，用于标记作曲家原意的跨手音符）。
 - **力度标记枚举**：`dynamics[].marking` 仅允许 `'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff'`。
+- **首页封面预览（`preview`）**：文件第一行固定为 `{"preview":{...},`，第二行起是原样保留的音符、踏板与力度数据。该字段由 `npm run generate:previews` 生成，不要手工编辑，详见第六章第 4 节。
 
 ---
 
@@ -247,6 +248,21 @@ PianoVis 通过 `src/utils/chordSymbol.ts` 统一执行和弦名称识别，并�
 - 曲目目录中的 `previewNotes: PreviewNote[]`（每项为 `{ s, d, m, h }`，分别表示归一化起点 `0..1`、归一化时长 `0..1`、MIDI 音高、`h: 1` 代表右手、`h: 0` 代表左手）用于首页卡片渲染微缩乐谱条（`src/components/HomePage.tsx`）。
 - 每次对 `public/scores/<song-id>.json` 执行前导或尾部裁切、左右手重新分轨或音区修正后，都必须重新按清洗后的音符采样生成 `previewNotes`，确保预览缩略条的左右手配色比例、音高走势与进入演奏页后的正式谱面完全一致。
 
+### 4. 首页封面预览（`preview` 字段）
+
+首页卡片封面绘制每首曲目中最有代表性的一段（约 36 到 48 秒，含和弦标记）。这份数据随曲目一起保存，构建时再打包成一个文件：
+
+| 位置 | 内容 | 是否提交 |
+| --- | --- | --- |
+| `public/scores/<song-id>.json` 第一行 | 外置曲目的 `preview` 字段 | 提交 |
+| `src/data/builtinSongPreviews.json` | 5 首内置启蒙曲目的预览，每首一行 | 提交 |
+| `/previews/song-previews.v1.bin` | 全部曲目打包后的 PVSP v1 二进制，首页只请求这一个文件 | 不提交，由 `vite.config.ts` 插件在 `vite build` 时输出到 `dist/previews/`，`vite dev` 时从内存提供 |
+
+- **字段内容**：`id`（目录中的曲目编号，部分文件名与编号不同，如 `mxl-fur-elise.json` 对应 `fur-elise`）、`startSec`、`endSec`、`totalSec`、`beatsPerMeasure`、`startBeat`、`endBeat`、`pickupBeats`、`minMidi`、`maxMidi`、`notes`（四列音符字节的 Base64 编码，每个音符 4 字节）与 `chords`（`[位置 × 255, 和弦名]`）。编码细节见 `scripts/pack_song_previews.mjs` 文件头注释。
+- **修改单首曲目后**：运行 `npm run generate:previews -- --song <song-id>`，约 0.2 秒内只改写该曲目文件第一行（内置曲目改写 `src/data/builtinSongPreviews.json` 对应行），提交差异通常只有 1 到 3 KB。
+- **调整选段算法后**：运行 `npm run generate:previews` 重新生成全部曲目，约 8 秒；脚本会把写回的数据重新打包并用 `parseSongPreviewPack` 逐首解码。
+- **检查**：`npm run qa:check` 校验每份乐谱都有合法的 `preview`、内置预览共 5 首，并确认 `public/previews/song-previews.v1.bin` 没有被 Git 跟踪；`npm run pack:previews` 可单独打包并输出大小。缺少或损坏的预览会让 `npm run build` 直接失败，开发服务器只在终端警告并跳过该曲目。
+
 ---
 
 ## 七、曲库接入、URL 命名规范与上线验收清单
@@ -257,7 +273,7 @@ PianoVis 通过 `src/utils/chordSymbol.ts` 统一执行和弦名称识别，并�
 
 | 序号 | 文件路径 | 职责与核心字段 |
 | :---: | --- | --- |
-| 1 | `public/scores/<song-id>.json` | 外置乐谱主体（`totalBeats`、`pickupBeats`、`notes`、`pedalEvents`、`dynamics`） |
+| 1 | `public/scores/<song-id>.json` | 外置乐谱主体（第一行 `preview`，其后 `totalBeats`、`pickupBeats`、`notes`、`pedalEvents`、`dynamics`） |
 | 2 | `src/data/catalog/<categoryCatalog>.ts` | 曲目目录记录（`id`、`titleZh`、`titleEn`、`composer`、`category`、`difficulty`、`difficultyLabel`、`bpm`、`tempoMarking`、`timeSignature`、`keySignature`、`totalBeats`、`noteCount`、`description`（缺少详情时备用）、`techniqueFocus`、`accentColor`、`scoreUrl`、`previewNotes`） |
 | 3 | `src/data/songDetails*.ts` | 中文详细档案（`names` 多语言别名、`year`、`eraOrStyle`、`detailedIntro`、`practiceTips`） |
 | 4 | `src/data/songMetaEn*.ts` | 纯英文懒加载元数据（`techniqueFocus`、`eraOrStyle`、`year`、`originalLang`、`catalogOpus`、`detailedIntro`、`practiceTips`，须保证零中文字符 `CJK = 0`） |
@@ -298,9 +314,10 @@ PianoVis 通过 `src/utils/chordSymbol.ts` 统一执行和弦名称识别，并�
 1. **静态类型检查与生产构建**：
    ```bash
    npx tsc --noEmit
+   npm run qa:check
    npm run build
    ```
-   要求零 TypeScript 类型报错、零 Vite 打包报错。
+   要求零 TypeScript 类型报错、`qa:check` 输出 `PASS`、零 Vite 打包报错，且 `dist/previews/song-previews.v1.bin` 已生成。
 2. **手键运动学全库核验**：
    ```bash
    npm run check:hands
@@ -328,7 +345,7 @@ PianoVis 通过 `src/utils/chordSymbol.ts` 统一执行和弦名称识别，并�
 - [ ] **空白与时间轴**：前导空小节已裁切（非弱起曲目满足 `firstBeat === 0.0` 且 `pickupBeats === 0`，弱起曲目保留合法拍内偏移）；尾部静音已截断；无零时长、过短毛刺（`< 1/32` 拍）与悬空不松键音符；总时长与参考误差 `< 2%`。
 - [ ] **主旋律与跟唱**：已离线运行 `extractLeadMelody(song)`，确认 `EMPTY = 0`、`BAD_OVERLAP = 0`；无高音点缀音、伴奏和弦或左手低音过门渗入主唱；左手主旋律曲目已专项确认命中正确；固定调与首调唱名及音域自然。
 - [ ] **双手与人体工学**：左右手声部保留原谱大谱表归属，无平行八度合轨错手，非原意无双手交叉；满足同拍起音跨度 `maxOnsetSpan <= 14` 半音（常规尽量 `<= 12`）、跨拍持续保持音跨度 `crossBeatSpan <= 10` 半音（超限长和声提前抬指并交由 `pedalEvents` 延音踏板维持）、单手并发 `<= 5` 音、`overlap = 0`、`sameFinger = 0`、`MIDI 21..108`、指法 `1..5`、力度 `0.15..1.0`；`npm run check:hands` 通过（`PASS`）。
-- [ ] **调号、和弦与预览**：`keySignature`、`timeSignature`、`bpm`、`tempoMarking` 与实际音符吻合；`chordSymbol` 在 3D 瀑布流、半透明双手与五线谱三处显示清晰无重叠裁切；`previewNotes`、`totalBeats`、`noteCount` 与外置 JSON 同步一致。
+- [ ] **调号、和弦与预览**：`keySignature`、`timeSignature`、`bpm`、`tempoMarking` 与实际音符吻合；`chordSymbol` 在 3D 瀑布流、半透明双手与五线谱三处显示清晰无重叠裁切；`previewNotes`、`totalBeats`、`noteCount` 与外置 JSON 同步一致；已运行 `npm run generate:previews -- --song <song-id>` 更新首页封面预览。
 - [ ] **六处注册与 URL**：已完成 `public/scores/*.json`、`src/data/catalog/*`、`src/data/songDetails*`、`src/data/songMetaEn*`（`CJK = 0`）、`src/data/songPopularity.ts`、`src/data/songSlugs.ts` 全部六处登记，并同步更新 `docs/SCORE_SOURCES.md`；URL 短路径遵循全库唯一 kebab-case 原语言与拼音规范。
 - [ ] **构建与验图上线**：`npx tsc --noEmit` 与 `npm run build` 零错误；无头浏览器多视口验证 3D 瀑布流、五线谱与中英文界面零报错；上线后已核验线上 `/scores/<song-id>.json` 与 `/song/<slug>` 同步生效。
 ```

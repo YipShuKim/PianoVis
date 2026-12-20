@@ -1,12 +1,21 @@
 /**
- * Static QA guard for PianoVis catalog integrity, docs counts, metadata, and boilerplate copy.
+ * Static QA guard for PianoVis catalog integrity, docs counts, metadata, boilerplate copy, and song previews.
  * Usage:
  *   npm run qa:check
  *   node scripts/qa_check.mjs --strict-copy   # fail on boilerplate hits too
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  BUILTIN_PREVIEWS_FILE,
+  PREVIEW_ASSET,
+  packSongPreviews,
+  readBuiltinPreviews,
+  readScorePreview,
+  validatePreviewField,
+} from './pack_song_previews.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STRICT_COPY = process.argv.includes('--strict-copy');
@@ -142,8 +151,65 @@ for (const phrase of BANNED_COPY) {
   }
 }
 
+// 7. Per-song homepage previews; the PVSP pack itself is built by Vite and stays out of Git.
+const previewFields = [];
+const previewErrors = [];
+for (const rel of scoreFiles) {
+  try {
+    const field = readScorePreview(path.join(ROOT, rel));
+    validatePreviewField(field, rel);
+    previewFields.push(field);
+  } catch (error) {
+    previewErrors.push(error.message);
+  }
+}
+let builtinPreviews = {};
+try {
+  builtinPreviews = readBuiltinPreviews();
+} catch (error) {
+  previewErrors.push(`${path.relative(ROOT, BUILTIN_PREVIEWS_FILE)}: ${error.message}`);
+}
+for (const [id, field] of Object.entries(builtinPreviews)) {
+  try {
+    validatePreviewField(field, `builtin ${id}`);
+    previewFields.push(field);
+  } catch (error) {
+    previewErrors.push(error.message);
+  }
+}
+if (Object.keys(builtinPreviews).length !== BUILTIN_COUNT) {
+  previewErrors.push(`Expected ${BUILTIN_COUNT} built-in previews, found ${Object.keys(builtinPreviews).length}`);
+}
+const previewIds = new Set(previewFields.map((f) => f?.id));
+const missingPreviewIds = catalogIds.filter((id) => !previewIds.has(id));
+if (missingPreviewIds.length > 0) {
+  previewErrors.push(`Catalog songs without a preview: ${missingPreviewIds.slice(0, 10).join(', ')}`);
+}
+let packBytes = 0;
+if (previewErrors.length === 0) {
+  try {
+    packBytes = packSongPreviews(previewFields).length;
+  } catch (error) {
+    previewErrors.push(error.message);
+  }
+}
+if (previewErrors.length > 0) {
+  errors.push(
+    `${previewErrors.length} preview problem(s), run "npm run generate:previews -- --song <id>": ` +
+      previewErrors.slice(0, 5).join('; '),
+  );
+}
+const packRel = `public/${PREVIEW_ASSET}`;
+try {
+  if (execFileSync('git', ['ls-files', '--', packRel], { cwd: ROOT, encoding: 'utf8' }).trim()) {
+    errors.push(`${packRel} is generated at build time and must not be tracked by Git (git rm --cached ${packRel})`);
+  }
+} catch {
+  warnings.push(`git unavailable; skipped the tracked ${packRel} check`);
+}
+
 console.log(
-  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}`,
+  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack)`,
 );
 for (const w of warnings) console.warn(`[qa:check] WARN: ${w}`);
 for (const e of errors) console.error(`[qa:check] FAIL: ${e}`);

@@ -292,6 +292,13 @@ const phaseSamples = [];
 let rhStealsLhAccompSongs = 0;
 let rhStealsLhAccompNotes = 0;
 const rhStealSamples = [];
+let severePopOffGridSongs = 0;
+const offGridSamples = [];
+
+function distToGrid(beat, subdiv) {
+  const scaled = beat * subdiv;
+  return Math.abs(scaled - Math.round(scaled)) / subdiv;
+}
 
 for (const rel of scoreFiles) {
   const base = path.basename(rel);
@@ -447,7 +454,38 @@ for (const rel of scoreFiles) {
       rhStealsLhAccompNotes += fileSteals;
       if (rhStealSamples.length < 8) rhStealSamples.push(`${base}(${fileSteals})`);
     }
+
+    // 9e. severePopOffGrid: pop scores with severe off-grid beat drift (>8% non-32nd-run or >12% total off 16th/triplet)
+    const onsetKeys = new Set(notes.map((n) => Math.round(n.startBeat * 1000)));
+    let offBothCount = 0;
+    let offNon32Count = 0;
+    for (const n of notes) {
+      const b = n.startBeat;
+      if (distToGrid(b, 4) > 0.04 && distToGrid(b, 6) > 0.04) {
+        offBothCount++;
+        const k = Math.round(b * 1000);
+        const isConsecutive32nd =
+          distToGrid(b, 8) <= 0.015 &&
+          n.durationBeats <= 0.26 &&
+          (onsetKeys.has(k - 125) || onsetKeys.has(k + 125));
+        if (!isConsecutive32nd) offNon32Count++;
+      }
+    }
+    const offBothPct = (offBothCount / notes.length) * 100;
+    const offNon32Pct = (offNon32Count / notes.length) * 100;
+    if (offNon32Pct > 8.0 || offBothPct > 12.0) {
+      severePopOffGridSongs++;
+      if (offGridSamples.length < 10) {
+        offGridSamples.push(`${base}(off=${offBothPct.toFixed(1)}%,non32=${offNon32Pct.toFixed(1)}%)`);
+      }
+    }
   }
+}
+
+if (severePopOffGridSongs > 0) {
+  errors.push(
+    `Severe pop beat-grid drift detected in ${severePopOffGridSongs} song(s): ${offGridSamples.join(', ')}`,
+  );
 }
 
 if (swappedHandInversionSongs > 0) {
@@ -466,7 +504,7 @@ if (rhStealsLhAccompNotes > 0) {
 }
 
 console.log(
-  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs}, rhSteal:${rhStealsLhAccompNotes})`,
+  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), offGridPop=${severePopOffGridSongs}, blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs}, rhSteal:${rhStealsLhAccompNotes})`,
 );
 for (const w of warnings) console.warn(`[qa:check] WARN: ${w}`);
 for (const e of errors) console.error(`[qa:check] FAIL: ${e}`);

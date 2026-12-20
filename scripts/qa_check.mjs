@@ -282,8 +282,151 @@ if (dupSameHandSameKey > 0 || simulCrossHandSameKey > 0 || overlapCrossHandSameK
   );
 }
 
+// 9. Permanent hand-split & phrasing blind-spot scans on pop/ost/beg scores (non-blocking WARN summary).
+let swappedHandInversionSongs = 0;
+const swappedSamples = [];
+let midArpeggioHandFlipNotes = 0;
+const flipSamples = [];
+let barPhaseMismatchSongs = 0;
+const phaseSamples = [];
+let invertedVoicingSongs = 0;
+const voicingSamples = [];
+
+for (const rel of scoreFiles) {
+  const base = path.basename(rel);
+  if (!(base.startsWith('pop-') || base.startsWith('ost-') || base.startsWith('beg-'))) continue;
+  let scoreData;
+  try {
+    scoreData = JSON.parse(readText(rel));
+  } catch {
+    continue;
+  }
+  const notes = scoreData.notes || [];
+  if (notes.length < 16) continue;
+
+  // 9a. swappedHandInversion: sustained LH.midi > RH.midi bars
+  const byBeat = new Map();
+  for (const n of notes) {
+    const k = Math.round(n.startBeat * 100);
+    let arr = byBeat.get(k);
+    if (!arr) { arr = []; byBeat.set(k, arr); }
+    arr.push(n);
+  }
+  let invBeats = 0;
+  for (const arr of byBeat.values()) {
+    let maxL = -1;
+    let minR = 999;
+    for (const n of arr) {
+      if (n.hand === 'left' && n.midi > maxL) maxL = n.midi;
+      if (n.hand === 'right' && n.midi < minR) minR = n.midi;
+    }
+    if (maxL >= 0 && minR < 999 && maxL > minR) invBeats++;
+  }
+  if (invBeats >= 3) {
+    swappedHandInversionSongs++;
+    if (swappedSamples.length < 8) swappedSamples.push(`${base}(${invBeats})`);
+  }
+
+  // 9b. midArpeggioHandFlip: isolated mid-register RH note flanked by LH ±3 semitones while LH is idle
+  let fileFlips = 0;
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
+    if (n.hand !== 'right' || n.midi > 67) continue;
+    const nEnd = n.startBeat + n.durationBeats;
+    let lhBusy = false;
+    let lhNear = false;
+    let rhClose = false;
+    for (let j = Math.max(0, i - 16); j < Math.min(notes.length, i + 16); j++) {
+      if (j === i) continue;
+      const m = notes[j];
+      const mEnd = m.startBeat + m.durationBeats;
+      if (m.hand === 'left') {
+        if (m.startBeat < nEnd - 1e-4 && mEnd > n.startBeat + 1e-4) { lhBusy = true; break; }
+        if (Math.abs(m.startBeat - n.startBeat) <= 1.0 && Math.abs(m.midi - n.midi) <= 3) lhNear = true;
+      } else if (Math.abs(m.startBeat - n.startBeat) < 1e-3 && m.midi < n.midi + 8) {
+        rhClose = true;
+        break;
+      }
+    }
+    if (!lhBusy && lhNear && !rhClose) fileFlips++;
+  }
+  if (fileFlips > 0) {
+    midArpeggioHandFlipNotes += fileFlips;
+    if (flipSamples.length < 8) flipSamples.push(`${base}(${fileFlips})`);
+  }
+
+  // 9c. barPhaseMismatch: pickupBeats === 0 with bass downbeats overwhelmingly off beat 0 mod 4
+  if (!scoreData.pickupBeats || scoreData.pickupBeats === 0) {
+    const mod = [0, 0, 0, 0];
+    let totalBass = 0;
+    for (const n of notes) {
+      if (n.hand === 'left' && n.midi <= 55 && Math.abs(n.startBeat - Math.round(n.startBeat)) < 0.05) {
+        const b = ((Math.round(n.startBeat) % 4) + 4) % 4;
+        mod[b]++;
+        totalBass++;
+      }
+    }
+    if (totalBass >= 24) {
+      const best = Math.max(...mod);
+      if (best !== mod[0] && best > mod[0] * 1.45) {
+        barPhaseMismatchSongs++;
+        if (phaseSamples.length < 8) phaseSamples.push(`${base}(b${mod.indexOf(best)}=${best}/b0=${mod[0]})`);
+      }
+    }
+  }
+
+  // 9d. invertedAccompanimentVoicing: RH owns >=75% of lead melody yet LH non-melody accompaniment is louder
+  const leadBuckets = new Map();
+  for (const n of notes) {
+    const k = Math.round(n.startBeat * 4);
+    const prev = leadBuckets.get(k);
+    if (!prev || n.midi > prev.midi) leadBuckets.set(k, n);
+  }
+  const leadSet = new Set();
+  let leadRH = 0;
+  for (const n of leadBuckets.values()) {
+    leadSet.add(n);
+    if (n.hand === 'right') leadRH++;
+  }
+  if (leadBuckets.size >= 16 && leadRH / leadBuckets.size >= 0.75) {
+    let rhSum = 0;
+    let rhCnt = 0;
+    let lhSum = 0;
+    let lhCnt = 0;
+    for (const n of notes) {
+      const v = n.velocity ?? 0.65;
+      if (n.hand === 'right') {
+        rhSum += v;
+        rhCnt++;
+      } else if (!leadSet.has(n)) {
+        lhSum += v;
+        lhCnt++;
+      }
+    }
+    if (rhCnt >= 10 && lhCnt >= 10 && lhSum / lhCnt > rhSum / rhCnt) {
+      invertedVoicingSongs++;
+      if (voicingSamples.length < 8) {
+        voicingSamples.push(`${base}(${(lhSum / lhCnt).toFixed(2)}/${(rhSum / rhCnt).toFixed(2)})`);
+      }
+    }
+  }
+}
+
+if (swappedHandInversionSongs > 0) {
+  warnings.push(`swappedHandInversion: ${swappedHandInversionSongs} songs (e.g. ${swappedSamples.join(', ')})`);
+}
+if (midArpeggioHandFlipNotes > 0) {
+  warnings.push(`midArpeggioHandFlip: ${midArpeggioHandFlipNotes} notes (e.g. ${flipSamples.join(', ')})`);
+}
+if (barPhaseMismatchSongs > 0) {
+  warnings.push(`barPhaseMismatch: ${barPhaseMismatchSongs} songs (e.g. ${phaseSamples.join(', ')})`);
+}
+if (invertedVoicingSongs > 0) {
+  warnings.push(`invertedAccompanimentVoicing: ${invertedVoicingSongs} songs (e.g. ${voicingSamples.join(', ')})`);
+}
+
 console.log(
-  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey})`,
+  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs}, voicing:${invertedVoicingSongs})`,
 );
 for (const w of warnings) console.warn(`[qa:check] WARN: ${w}`);
 for (const e of errors) console.error(`[qa:check] FAIL: ${e}`);

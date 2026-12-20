@@ -178,3 +178,35 @@ test('a descending roll only frees the high key early with continuous pedal cove
     assert.deepEqual(frame.activeNotes.map(n => n.midi), endBeat < 0.25 ? [64, 69, 76] : [64, 69]);
   }
 });
+
+test('crossHandFingeringCollision: right hand avoids outer fingers when left thumb sits close', () => {
+  const song = {
+    bpm: 72,
+    pedalEvents: [],
+    notes: [
+      { id: 'lh-1', hand: 'left', midi: 60, startBeat: 0, durationBeats: 1, velocity: 0.6, finger: 1 },
+      { id: 'rh-1', hand: 'right', midi: 63, startBeat: 0, durationBeats: 1, velocity: 0.8, finger: 4 },
+    ],
+  };
+  const frame = createHandPlanner().contactSnapshot({ currentBeat: 0.1 }, song,
+    { handMode: 'both', showHands: true });
+  const rh = frame.activeNotes.find(n => n.id === 'rh-1');
+  assert.ok(rh && rh.finger <= 2, `Expected right hand finger <= 2 near left thumb, got ${rh?.finger}`);
+});
+
+test('repeatedNoteReattackLift: same-key reattack releases before next strike even under pedal', () => {
+  const song = {
+    bpm: 68,
+    pedalEvents: [{ startBeat: 0, endBeat: 4 }],
+    notes: [
+      { id: 'r1', hand: 'right', midi: 67, startBeat: 0, durationBeats: 0.23, velocity: 0.75, finger: 3 },
+      { id: 'r2', hand: 'right', midi: 67, startBeat: 0.25, durationBeats: 0.23, velocity: 0.75, finger: 3 },
+    ],
+  };
+  const planner = createHandPlanner();
+  const countAt = currentBeat => planner.contactSnapshot({ currentBeat }, song,
+    { handMode: 'both', showHands: true }).activeNotes.length;
+  assert.equal(countAt(0.08), 1);
+  assert.equal(countAt(0.235), 0, 'Expected visible lift gap before repeated strike');
+  assert.equal(countAt(0.26), 1);
+});

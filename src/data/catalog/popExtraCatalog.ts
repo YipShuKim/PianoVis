@@ -5039,8 +5039,8 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
     category: 'pop',
     difficulty: 5,
     difficultyLabel: "5 级",
-    bpm: 95,
-    tempoMarking: "Andantino",
+    bpm: 76,
+    tempoMarking: "Andante",
     timeSignature: { numerator: 4, denominator: 4 },
     keySignature: {
       tonic: "C",
@@ -5049,6 +5049,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
       labelZh: "C 大调",
       labelEn: "C Major",
     },
+    pickupBeats: 3,
     totalBeats: 352.0,
     noteCount: 1245,
     description: "林俊杰 2010 年的《她说 概念自选辑》里，同名歌曲《她说》由孙燕姿作词。",

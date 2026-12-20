@@ -671,6 +671,7 @@ export const POP_CATALOG: SongCatalogEntry[] = [
       labelEn: 'E♭ Major (3♭)',
     },
     totalBeats: 320.0,
+    pickupBeats: 1,
     noteCount: 1587,
     description: '出自林俊杰 2013 年十周年专辑《因你而在》的《修炼爱情》，以庄重深沉的抒情钢琴语言悼念一段未能告别的青春记忆。',
     techniqueFocus: ['副歌连续推进层次', '精准流畅的右手指法', '踏板与和声同步切换'],

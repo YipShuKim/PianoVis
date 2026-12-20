@@ -8,16 +8,16 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1033 首** 曲目（5 首内置启蒙乐曲 + 1028 份独立 JSON 乐谱）：
+当前版本共收录 **1076 首** 曲目（5 首内置启蒙乐曲 + 1071 份独立 JSON 乐谱）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
-| 练习曲（Etude） | 295 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project（`HOAI-droid/Pianooo`）+ `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `inq-OS/pianor`（MIT / IMSLP 公有领域）+ `wwelder/fur-elise` MusicXML（拜厄 101 共 80、哈农 1–31、车尔尼 599 全套 100/100、821/840、布格缪勒 Op.100/109、克莱门蒂 Op.36/教程、库劳 Op.20、巴赫创意曲/小前奏曲/笔记本） |
+| 练习曲（Etude） | 338 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project（`HOAI-droid/Pianooo`）+ `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `inq-OS/pianor`（MIT / IMSLP 公有领域）+ `wwelder/fur-elise` MusicXML + PDMX CC0 MusicXML（`kimyir111/PPP`）+ `ArturoBarrios/MusicClassification`（拜厄 101 共 80、哈农 1–31、车尔尼 599 全套 100/100、821/840/849/299、布格缪勒 Op.100/109、克莱门蒂 Op.36/教程、库劳 Op.20、巴赫创意曲/小前奏曲/笔记本） |
 | 古典音乐（Classical） | 192 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首（35 + 25 + 26 + 40 + 柴可夫斯基《四季》补齐 8）+ Mutopia Project 4 首（维瓦尔第《四季》II. Largo）+ `hsdllcw/everyonepiano-music-database` 13 首（8 + 5） |
 | 影视与纯音乐（OST） | 141 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首（8 + 51 + 48，覆盖电影、华语经典电视剧、游戏与动漫）+ 《爱乐之城》新增 3 首（`Mia & Sebastian's Theme`、`Another Day of Sun`、`Someone in the Crowd`）+ 《螺丝机器人工厂 2：十大世界音阶版》（原创微分音变奏编曲 1 首） |
 | 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首（基础 45 + 扩展 150）+ `hsdllcw/everyonepiano-music-database` 132 首（陈奕迅专题 24 + 冯曦妤《A Little Love》1 + 华语/欧美流行金曲 107） |
-| **合计** | **1033** | **内置 5 首 + `public/scores/*.json` 1028 份** |
+| **合计** | **1076** | **内置 5 首 + `public/scores/*.json` 1071 份** |
 
 ---
 
@@ -41,9 +41,9 @@
 
 ---
 
-## 三、钢琴练习曲（`etude-*.json`，295 首）
+## 三、钢琴练习曲（`etude-*.json`，338 首）
 
-- **目录与文件**：`public/scores/etude-*.json`、`src/data/catalog/etudeCatalog.ts`、`src/data/songDetailsEtude.ts`
+- **目录与文件**：`public/scores/etude-*.json`、`src/data/catalog/etudeCatalog.ts`、`src/data/songDetailsEtude.ts`、`src/data/catalog/pdBurgCzernyCatalog.ts`、`src/data/songDetailsPdBurgCzerny.ts`、`src/data/songMetaEnPdBurgCzerny.ts`
 - **来源汇总**：
   - [`ya-luotao/dacapo`](https://github.com/ya-luotao/dacapo)（MIT License，MusicXML，源自 IMSLP / Edition Peters 等公版乐谱）
   - [`EndeavorYen/Rexiano`](https://github.com/EndeavorYen/Rexiano)（第 6 波新增 37 首：拜厄 Op.101 No.8–31、车尔尼 Op.821 No.12/17、布格缪勒 Op.100 No.11/12/13/16/18、巴赫《安娜·玛格达莲娜笔记本》6 首）
@@ -52,10 +52,10 @@
   - [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（经公开规范 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，用于补充车尔尼 Op. 599、拜厄 Op. 101 与哈农 No. 11–31）
   - [`inq-OS/pianor`](https://github.com/inq-OS/pianor)（MIT License，收编车尔尼 Op. 599 缺失 74 首：No. 23–27、29–35、37–43 共 19 首取自公有领域 **IMSLP #105466** G. Schirmer / Giuseppe Buonamici 版 ABC 人工逐小节录入并附指法；No. 44–46、48–99 共 55 首取自 **CC0-1.0 / IMSLP #856415** 排版谱经 Audiveris 识别并人工逐小节校对的 `score.chart.json` v2 数据）
   - [`wwelder/fur-elise`](https://github.com/wwelder/fur-elise)（MusicXML，`backend/static/backup/599-47.xml`，用于车尔尼 Op. 599 No. 47，并与 IMSLP #856415 版本完成 144/144 逐音符交叉核对零误差）
-- **教材与作曲家明细（共 295 首，全部校准为英皇 / 中国考级 1–7 级）**：
+- **教材与作曲家明细（共 338 首，全部校准为英皇 / 中国考级 1–7 级）**：
   - **拜厄（Ferdinand Beyer，80 首）**：Op. 101 No. 8–31、42–106 核心里程碑（`dacapo` 3 首、`Rexiano` 24 首、`everyonepiano-music-database` 53 首）。
   - **哈农（Charles-Louis Hanon，31 首，No. 1–31 齐套）**：No. 1–10 源自 Mutopia Project（`HOAI-droid/Pianooo`）；No. 11–31 源自 `everyonepiano-music-database`。
-  - **车尔尼（Carl Czerny，120 首）**：Op. 599 共 **100 首（100/100 齐全）**：
+  - **车尔尼（Carl Czerny，158 首）**：Op. 599 共 **100 首（100/100 齐全）**：
     - No. 11（`ya-luotao/dacapo` MusicXML，1 首）
     - No. 28（`pianoml.org` 公有领域 MusicXML，1 首）
     - No. 1–10、12–22、36、100（`hsdllcw/everyonepiano-music-database`，23 首）
@@ -63,7 +63,9 @@
     - No. 47（`wwelder/fur-elise` MusicXML，并与 IMSLP #856415 交叉核对 144/144 一致，1 首）
     - No. 44–46、48–99（`inq-OS/pianor` / IMSLP #856415 CC0 `score.chart.json` v2，55 首）
     - Op. 821 共 12 首（No. 1–10 Mutopia；No. 12/17 `Rexiano`），Op. 840 No. 1–8（8 首，Mutopia Project）。
-  - **布格缪勒（Friedrich Burgmüller，26 首）**：Op. 100 共 17 首（No. 1/2 `dacapo`；No. 3–10/15/17 Mutopia；No. 11/12/13/16/18 `Rexiano`）及 Op. 109 共 9 首（`piano-midi.de`）。
+    - Op. 849 共 **28 首（28/30）**：No. 1–27、30（`kimyir111/PPP`，Neru Hayashi CC0 排版谱 / PDMX MusicXML；尚缺 No. 28、29）。
+    - Op. 299 共 **10 首（10/40）**：No. 1–10（`kimyir111/PPP`，PDMX CC0 MusicXML；尚缺 No. 11–40）。
+  - **布格缪勒（Friedrich Burgmüller，31 首）**：Op. 100 共 **22 首（22/25）**（No. 1/2 `dacapo`；No. 3–10/15/17 Mutopia；No. 11/12/13/16/18 `Rexiano`；No. 14 `inq-OS/pianor` `score.chart.json` v2；No. 19/21/23 `kimyir111/PPP` PDMX CC0 MusicXML；No. 25 `ArturoBarrios/MusicClassification` MusicXML；尚缺 No. 20、22、24）及 Op. 109 共 9 首（`piano-midi.de`，尚缺 No. 1、3、4、6、7、9、11、14、17）。
   - **克莱门蒂（Muzio Clementi，18 首）**：Op. 36 小奏鸣曲精选 16 个乐章（`piano-midi.de`）+ 键盘教程第 1–2 课（`Pianooo`）。
   - **库劳（Friedrich Kuhlau，3 首）**：小奏鸣曲 Op. 20 No. 1 三个乐章（Mutopia Project）。
   - **巴赫与亨德尔（17 首）**：二部创意曲 BWV 772、775、779、784，小前奏曲 BWV 924a、926、928，指法练习 BWV 994，进行曲 BWV Anh.127，波洛涅兹 BWV Anh.128，《安娜·玛格达莲娜笔记本》BWV Anh.113/117a/118/119/120/121，及亨德尔 HWV 585（Mutopia / `Rexiano` / `Pianooo`）。

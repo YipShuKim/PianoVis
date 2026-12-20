@@ -13,6 +13,7 @@ import { assignRolledVoices } from '../utils/handReach';
 import { MUSETRAINER_CATALOG } from './catalog/musetrainerCatalog';
 import { BEGINNER_EXTRA_CATALOG } from './catalog/beginnerExtraCatalog';
 import { ETUDE_CATALOG } from './catalog/etudeCatalog';
+import { PD_BURG_CZERNY_CATALOG } from './catalog/pdBurgCzernyCatalog';
 import { POP_CATALOG } from './catalog/popCatalog';
 import { POP_EXTRA_CATALOG } from './catalog/popExtraCatalog';
 import { CLASSICAL_EXTRA_CATALOG } from './catalog/classicalExtraCatalog';
@@ -21,6 +22,7 @@ import { MODERN_PIANO_CATALOG } from './catalog/modernPianoCatalog';
 import { getSongDetails } from './songDetails';
 import { BEGINNER_EXTRA_SONG_DETAILS } from './songDetailsBeginnerExtra';
 import { ETUDE_SONG_DETAILS } from './songDetailsEtude';
+import { PD_BURG_CZERNY_SONG_DETAILS } from './songDetailsPdBurgCzerny';
 import { POP_EXTRA_SONG_DETAILS } from './songDetailsPopExtra';
 import { CLASSICAL_EXTRA_SONG_DETAILS } from './songDetailsClassicalExtra';
 import { CLASSICAL_MORE_SONG_DETAILS } from './songDetailsClassicalMore';
@@ -61,6 +63,7 @@ const BUILTIN_MAP = new Map<string, SongDefinition>(
 const EXTRA_DETAILS_MAP: Record<string, SongDetailedMeta> = {
   ...BEGINNER_EXTRA_SONG_DETAILS,
   ...ETUDE_SONG_DETAILS,
+  ...PD_BURG_CZERNY_SONG_DETAILS,
   ...CLASSICAL_EXTRA_SONG_DETAILS,
   ...CLASSICAL_MORE_SONG_DETAILS,
   ...MODERN_PIANO_SONG_DETAILS,
@@ -175,6 +178,10 @@ function buildCatalog(): SongCatalogEntry[] {
   }
 
   for (const entry of ETUDE_CATALOG) {
+    pushUnique(entry);
+  }
+
+  for (const entry of PD_BURG_CZERNY_CATALOG) {
     pushUnique(entry);
   }
 

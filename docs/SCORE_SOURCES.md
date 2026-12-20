@@ -8,16 +8,17 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1076 首** 曲目（5 首内置启蒙乐曲 + 1071 份独立 JSON 乐谱）：
+当前版本共收录 **1210 首** 曲目（5 首内置启蒙乐曲 + 1205 份独立 JSON 乐谱）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
-| 练习曲（Etude） | 338 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project（`HOAI-droid/Pianooo`）+ `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `inq-OS/pianor`（MIT / IMSLP 公有领域）+ `wwelder/fur-elise` MusicXML + PDMX CC0 MusicXML（`kimyir111/PPP`）+ `ArturoBarrios/MusicClassification`（拜厄 101 共 80、哈农 1–31、车尔尼 599 全套 100/100、821/840/849/299、布格缪勒 Op.100/109、克莱门蒂 Op.36/教程、库劳 Op.20、巴赫创意曲/小前奏曲/笔记本） |
-| 古典音乐（Classical） | 192 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首（35 + 25 + 26 + 40 + 柴可夫斯基《四季》补齐 8）+ Mutopia Project 4 首（维瓦尔第《四季》II. Largo）+ `hsdllcw/everyonepiano-music-database` 13 首（8 + 5） |
-| 影视与纯音乐（OST） | 141 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首（8 + 51 + 48，覆盖电影、华语经典电视剧、游戏与动漫）+ 《爱乐之城》新增 3 首（`Mia & Sebastian's Theme`、`Another Day of Sun`、`Someone in the Crowd`）+ 《螺丝机器人工厂 2：十大世界音阶版》（原创微分音变奏编曲 1 首） |
-| 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首（基础 45 + 扩展 150）+ `hsdllcw/everyonepiano-music-database` 132 首（陈奕迅专题 24 + 冯曦妤《A Little Love》1 + 华语/欧美流行金曲 107） |
-| **合计** | **1076** | **内置 5 首 + `public/scores/*.json` 1071 份** |
+| 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
+| 练习曲（Etude） | 380 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `inq-OS/pianor` + `wwelder/fur-elise` + `kimyir111/PPP` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` |
+| 古典音乐（Classical） | 284 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首 + Mutopia Project 4 首 + `hsdllcw/everyonepiano-music-database` 13 首 + `humdrum-tools/bach-wtc` 92 乐章 |
+| 影视与纯音乐（OST） | 141 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首 + 《爱乐之城》3 首 + 《螺丝机器人工厂 2：十大世界音阶版》1 首 |
+| 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首 + `hsdllcw/everyonepiano-music-database` 132 首 |
+| **合计** | **1210** | **内置 5 首 + `public/scores/*.json` 1205 份** |
 
 ---
 
@@ -68,7 +69,8 @@
   - **布格缪勒（Friedrich Burgmüller，31 首）**：Op. 100 共 **22 首（22/25）**（No. 1/2 `dacapo`；No. 3–10/15/17 Mutopia；No. 11/12/13/16/18 `Rexiano`；No. 14 `inq-OS/pianor` `score.chart.json` v2；No. 19/21/23 `kimyir111/PPP` PDMX CC0 MusicXML；No. 25 `ArturoBarrios/MusicClassification` MusicXML；尚缺 No. 20、22、24）及 Op. 109 共 9 首（`piano-midi.de`，尚缺 No. 1、3、4、6、7、9、11、14、17）。
   - **克莱门蒂（Muzio Clementi，18 首）**：Op. 36 小奏鸣曲精选 16 个乐章（`piano-midi.de`）+ 键盘教程第 1–2 课（`Pianooo`）。
   - **库劳（Friedrich Kuhlau，3 首）**：小奏鸣曲 Op. 20 No. 1 三个乐章（Mutopia Project）。
-  - **巴赫与亨德尔（17 首）**：二部创意曲 BWV 772、775、779、784，小前奏曲 BWV 924a、926、928，指法练习 BWV 994，进行曲 BWV Anh.127，波洛涅兹 BWV Anh.128，《安娜·玛格达莲娜笔记本》BWV Anh.113/117a/118/119/120/121，及亨德尔 HWV 585（Mutopia / `Rexiano` / `Pianooo`）。
+  - **巴赫与亨德尔（59 首）**：二部创意曲 BWV 772–786（15/15 全套）、三部创意曲 BWV 787–801（15/15 全套）、小前奏曲 BWV 924/924a/926/928/933–943/999（16 首）、指法练习 BWV 994、进行曲 BWV Anh.127、波洛涅兹 BWV Anh.128、《安娜·玛格达莲娜笔记本》BWV Anh.113/116/117a/117b/118/119/120/121/131，及亨德尔 HWV 585（`humdrum-tools/inventions` / Mutopia Project / `Rexiano` / `Pianooo`）。
+  - **巴赫《平均律键盘曲集》补全（新增 92 乐章）**：来源仓库 [`humdrum-tools/bach-wtc`](https://github.com/humdrum-tools/bach-wtc)（Humdrum `**kern` 公版乐谱，经 `src/data/catalog/pdBachCatalog.ts` 接入）。第一册（BWV 846–869）保留既有 `bach-prelude-1`（BWV 846 前奏曲）、`bach-prelude-2`（BWV 847 前奏曲）与 `cls-bach-850`（BWV 850 前奏曲与赋格），补齐其余 44 个乐章（**24/24 全套齐全**）；第二册（BWV 870–893）补齐全部 48 个乐章（**24/24 全套齐全**）。
 
 ---
 

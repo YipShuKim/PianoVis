@@ -355,7 +355,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     engine.loadSong(song);
     engine.setSettings(settingsRef.current);
     const loadedLeadMelody = engine.getLeadMelody();
-    solfegeVoiceAudio.setSongOctaveShift(loadedLeadMelody);
+    solfegeVoiceAudio.setSongOctaveShift(loadedLeadMelody, song.timeSignature);
     setLeadMelody(loadedLeadMelody);
 
     lastMeasureTextRef.current = '';

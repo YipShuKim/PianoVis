@@ -1838,6 +1838,9 @@ input:focus-visible {
   min-height: 0;
   width: 100%;
   overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* Top-center stage stack so lyrics/solfege bar and live note strip never collide */

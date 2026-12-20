@@ -44,6 +44,7 @@ export interface PianoSceneCallbacks {
 const USER_ZOOM_MIN = 0.52;
 const USER_ZOOM_MAX = 1.65;
 const USER_PAN_X_LIMIT = KEYBOARD_TOTAL_WIDTH * 0.45;
+const USER_PAN_Z_LIMIT = 6.0;
 const CAMERA_PITCH_MIN = 0.06;
 const CAMERA_PITCH_MAX = 1.54;
 const CAMERA_DIST_MIN = 2.6;
@@ -114,6 +115,8 @@ export class PianoSceneManager {
   private currentUserZoom = 1.0;
   private targetUserPanX = 0;
   private currentUserPanX = 0;
+  private targetUserPanZ = 0;
+  private currentUserPanZ = 0;
   private targetUserPitchDelta = 0;
   private currentUserPitchDelta = 0;
   private targetUserYawDelta = 0;
@@ -126,6 +129,7 @@ export class PianoSceneManager {
   private lastDragX = 0;
   private lastDragY = 0;
   private readonly touchPoints = new Map<number, { x: number; y: number }>();
+  private twoFingerGestureActive = false;
   private lastPinchDist = 0;
   private lastPinchMidX = 0;
   private lastPinchMidY = 0;
@@ -134,9 +138,11 @@ export class PianoSceneManager {
   private readonly boundPointerDown: (e: PointerEvent) => void;
   private readonly boundPointerMove: (e: PointerEvent) => void;
   private readonly boundPointerUp: (e: PointerEvent) => void;
+  private readonly boundPointerLeave: (e: PointerEvent) => void;
   private readonly boundWheel: (e: WheelEvent) => void;
   private readonly boundDoubleClick: (e: MouseEvent) => void;
   private readonly boundContextMenu: (e: MouseEvent) => void;
+  private readonly boundWindowBlur: () => void;
   private readonly boundContextLost: (e: Event) => void;
   private readonly boundContextRestored: () => void;
   private readonly boundAuditFn: () => PianoVisAuditState;
@@ -224,15 +230,20 @@ export class PianoSceneManager {
     });
     this.resizeObserver.observe(this.container);
 
-    // Bind pointer interactions (piano key play + empty-space pan/zoom/orbit + pinch)
+    // Bind pointer interactions (piano key play + empty-space orbit + right/middle/Shift/2-finger pan & zoom)
     const dom = this.renderer.domElement;
     this.boundTick = (t) => this.tick(t);
     this.boundPointerDown = (e) => this.handlePointerDown(e);
     this.boundPointerMove = (e) => this.handlePointerMove(e);
     this.boundPointerUp = (e) => this.handlePointerUp(e);
+    this.boundPointerLeave = (e) => this.handlePointerLeave(e);
     this.boundWheel = (e) => this.handleWheel(e);
     this.boundDoubleClick = (e) => this.handleDoubleClick(e);
-    this.boundContextMenu = (e) => e.preventDefault();
+    this.boundContextMenu = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    this.boundWindowBlur = () => this.cancelActiveInteractions();
     this.boundContextLost = (e) => {
       e.preventDefault();
       this.releaseWarmingHands();
@@ -248,12 +259,14 @@ export class PianoSceneManager {
     dom.addEventListener('pointermove', this.boundPointerMove);
     dom.addEventListener('pointerup', this.boundPointerUp);
     dom.addEventListener('pointercancel', this.boundPointerUp);
-    dom.addEventListener('pointerleave', this.boundPointerUp);
+    dom.addEventListener('pointerleave', this.boundPointerLeave);
     dom.addEventListener('wheel', this.boundWheel, { passive: false });
     dom.addEventListener('dblclick', this.boundDoubleClick);
     dom.addEventListener('contextmenu', this.boundContextMenu);
+    this.container.addEventListener('contextmenu', this.boundContextMenu);
     dom.addEventListener('webglcontextlost', this.boundContextLost);
     dom.addEventListener('webglcontextrestored', this.boundContextRestored);
+    window.addEventListener('blur', this.boundWindowBlur);
 
     // Start render loop
     this.lastFrameTime = performance.now();
@@ -331,14 +344,31 @@ export class PianoSceneManager {
     const rect = this.renderer.domElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
 
-    this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const interactive = this.keyboard.getInteractiveMeshes();
 
+    this.pointerNdc.set(ndcX, ndcY);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    const hits = this.raycaster.intersectObjects(
-      this.keyboard.getInteractiveMeshes(),
-      false,
-    );
+    let hits = this.raycaster.intersectObjects(interactive, false);
+
+    // If a click lands in the narrow visual gap between two adjacent keys, snap to
+    // the neighboring key only when both immediate sides hit keys (never on empty stage).
+    if (hits.length === 0) {
+      const epsX = 4 / rect.width;
+      this.pointerNdc.set(ndcX - epsX, ndcY);
+      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+      const leftHits = this.raycaster.intersectObjects(interactive, false);
+      if (leftHits.length > 0) {
+        this.pointerNdc.set(ndcX + epsX, ndcY);
+        this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+        const rightHits = this.raycaster.intersectObjects(interactive, false);
+        if (rightHits.length > 0) {
+          hits = leftHits[0].distance <= rightHits[0].distance ? leftHits : rightHits;
+        }
+      }
+    }
+
     if (hits.length === 0) return null;
 
     const hit = hits[0];
@@ -358,6 +388,7 @@ export class PianoSceneManager {
     return (
       Math.abs(this.targetUserZoom - 1) > 0.008 ||
       Math.abs(this.targetUserPanX) > 0.02 ||
+      Math.abs(this.targetUserPanZ) > 0.02 ||
       Math.abs(this.targetUserPitchDelta) > 0.006 ||
       Math.abs(this.targetUserYawDelta) > 0.006
     );
@@ -380,6 +411,7 @@ export class PianoSceneManager {
   public resetUserCamera(): void {
     this.targetUserZoom = 1.0;
     this.targetUserPanX = 0;
+    this.targetUserPanZ = 0;
     this.targetUserPitchDelta = 0;
     // Normalize current yaw to shortest arc so double-click reset never unwinds multiple turns
     this.currentUserYawDelta = Math.atan2(
@@ -431,6 +463,12 @@ export class PianoSceneManager {
     this.waterfall.setTheme(theme);
   }
 
+  private getCurrentBaseYaw(): number {
+    const ox = this.baseCamPos.x - this.baseLookAt.x;
+    const oz = this.baseCamPos.z - this.baseLookAt.z;
+    return Math.atan2(ox, oz);
+  }
+
   private getCurrentBasePitch(): number {
     const ox = this.baseCamPos.x - this.baseLookAt.x;
     const oy = this.baseCamPos.y - this.baseLookAt.y;
@@ -442,6 +480,41 @@ export class PianoSceneManager {
   private clampPitchDelta(nextDelta: number): number {
     const basePitch = this.getCurrentBasePitch();
     return clamp(nextDelta, CAMERA_PITCH_MIN - basePitch, CAMERA_PITCH_MAX - basePitch);
+  }
+
+  private applyPanDelta(dx: number, dy: number): void {
+    const panScale = 0.009 * this.targetUserZoom;
+    const yaw = this.getCurrentBaseYaw() + this.targetUserYawDelta;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    // Camera-relative horizontal plane pan (XZ):
+    // right = (cosY, 0, -sinY), forward = (-sinY, 0, -cosY)
+    // Dragging right shifts lookAt along -right; dragging down shifts lookAt along +forward
+    const deltaX = (-dx * cosY - dy * sinY) * panScale;
+    const deltaZ = (dx * sinY - dy * cosY) * panScale;
+    this.targetUserPanX = clamp(
+      this.targetUserPanX + deltaX,
+      -USER_PAN_X_LIMIT,
+      USER_PAN_X_LIMIT,
+    );
+    this.targetUserPanZ = clamp(
+      this.targetUserPanZ + deltaZ,
+      -USER_PAN_Z_LIMIT,
+      USER_PAN_Z_LIMIT,
+    );
+  }
+
+  private cancelActiveInteractions(): void {
+    this.touchPoints.clear();
+    this.twoFingerGestureActive = false;
+    this.lastPinchDist = 0;
+    this.cameraDragMode = 'none';
+    this.cameraDragPointerId = null;
+    this.renderer.domElement.style.cursor = 'pointer';
+    this.activePointers.forEach((midi) => {
+      this.callbacks.onUserNoteOff?.(midi);
+    });
+    this.activePointers.clear();
   }
 
   private initPinchFromTouchPoints(): void {
@@ -470,18 +543,22 @@ export class PianoSceneManager {
   }
 
   private handlePointerDown(e: PointerEvent): void {
-    // Track touch points for two-finger pinch zoom & pan
+    // Track touch points for 2-finger pan + pinch zoom (replaces right-drag on touchscreens)
     if (e.pointerType === 'touch') {
       this.touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.touchPoints.size === 2) {
-        // Cancel any single-finger note or pan drag cleanly
+      if (this.touchPoints.size >= 2) {
+        // Cancel any single-finger note or single-finger orbit cleanly
         this.activePointers.forEach((midi) => {
           this.callbacks.onUserNoteOff?.(midi);
         });
         this.activePointers.clear();
         this.cameraDragMode = 'none';
         this.cameraDragPointerId = null;
-        this.initPinchFromTouchPoints();
+        this.renderer.domElement.style.cursor = 'pointer';
+        this.twoFingerGestureActive = true;
+        if (this.touchPoints.size === 2) {
+          this.initPinchFromTouchPoints();
+        }
         try {
           this.renderer.domElement.setPointerCapture(e.pointerId);
         } catch {
@@ -489,15 +566,23 @@ export class PianoSceneManager {
         }
         return;
       }
+      // After a 2-finger gesture begins, wait until all fingers lift before starting a new 1-finger gesture
+      if (this.twoFingerGestureActive) {
+        return;
+      }
     }
 
-    // Right-drag or middle-drag anywhere on canvas orbits the camera (yaw + pitch)
-    if (e.pointerType === 'mouse' && (e.button === 2 || e.button === 1)) {
+    // Right-drag, middle-drag, or Shift + Left-drag anywhere on canvas pans the camera
+    if (
+      e.pointerType !== 'touch' &&
+      (e.button === 2 || e.button === 1 || (e.button === 0 && e.shiftKey))
+    ) {
       e.preventDefault();
-      this.cameraDragMode = 'orbit';
+      this.cameraDragMode = 'pan';
       this.cameraDragPointerId = e.pointerId;
       this.lastDragX = e.clientX;
       this.lastDragY = e.clientY;
+      this.renderer.domElement.style.cursor = 'grabbing';
       try {
         this.renderer.domElement.setPointerCapture(e.pointerId);
       } catch {
@@ -506,9 +591,9 @@ export class PianoSceneManager {
       return;
     }
 
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (e.button !== 0 && e.pointerType !== 'touch') return;
 
-    // Left-click / single touch on piano keys keeps playing notes normally
+    // Left-click / single touch on piano keys keeps playing notes & glissando normally
     const hit = this.hitTestPointer(e);
     if (hit) {
       try {
@@ -521,11 +606,12 @@ export class PianoSceneManager {
       return;
     }
 
-    // Left-drag / single-touch drag on empty stage area pans X & adjusts pitch
-    this.cameraDragMode = 'pan';
+    // Left-drag / single-finger touch drag on empty stage area orbits 360 deg (yaw + pitch)
+    this.cameraDragMode = 'orbit';
     this.cameraDragPointerId = e.pointerId;
     this.lastDragX = e.clientX;
     this.lastDragY = e.clientY;
+    this.renderer.domElement.style.cursor = 'grabbing';
     try {
       this.renderer.domElement.setPointerCapture(e.pointerId);
     } catch {
@@ -534,10 +620,10 @@ export class PianoSceneManager {
   }
 
   private handlePointerMove(e: PointerEvent): void {
-    // Two-finger touch pinch zoom + pan
+    // Two-finger touch pan + pinch zoom
     if (e.pointerType === 'touch' && this.touchPoints.has(e.pointerId)) {
       this.touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.touchPoints.size === 2) {
+      if (this.touchPoints.size >= 2) {
         const iter = this.touchPoints.values();
         const a = iter.next().value;
         const b = iter.next().value;
@@ -552,15 +638,7 @@ export class PianoSceneManager {
               USER_ZOOM_MIN,
               USER_ZOOM_MAX,
             );
-            const panScale = 0.0085 * this.targetUserZoom;
-            this.targetUserPanX = clamp(
-              this.targetUserPanX - (midX - this.lastPinchMidX) * panScale,
-              -USER_PAN_X_LIMIT,
-              USER_PAN_X_LIMIT,
-            );
-            this.targetUserPitchDelta = this.clampPitchDelta(
-              this.targetUserPitchDelta + (midY - this.lastPinchMidY) * 0.0032,
-            );
+            this.applyPanDelta(midX - this.lastPinchMidX, midY - this.lastPinchMidY);
             this.markCameraAdjustedDirty();
           }
           this.lastPinchDist = dist;
@@ -569,9 +647,13 @@ export class PianoSceneManager {
         }
         return;
       }
+      // Lifting one finger from a 2-finger gesture should not suddenly jump-orbit with the remaining finger
+      if (this.twoFingerGestureActive) {
+        return;
+      }
     }
 
-    // Active camera drag (empty-space pan/pitch or right/middle-button orbit)
+    // Active camera drag (empty-space orbit or right/middle/Shift+left pan)
     if (this.cameraDragMode !== 'none' && e.pointerId === this.cameraDragPointerId) {
       const dx = e.clientX - this.lastDragX;
       const dy = e.clientY - this.lastDragY;
@@ -579,20 +661,12 @@ export class PianoSceneManager {
       this.lastDragY = e.clientY;
       if (dx !== 0 || dy !== 0) {
         if (this.cameraDragMode === 'pan') {
-          const panScale = 0.0085 * this.targetUserZoom;
-          this.targetUserPanX = clamp(
-            this.targetUserPanX - dx * panScale,
-            -USER_PAN_X_LIMIT,
-            USER_PAN_X_LIMIT,
-          );
-          this.targetUserPitchDelta = this.clampPitchDelta(
-            this.targetUserPitchDelta + dy * 0.0032,
-          );
+          this.applyPanDelta(dx, dy);
         } else {
-          // Unbounded 360-degree horizontal orbit
-          this.targetUserYawDelta -= dx * 0.0042;
+          // Unbounded 360-degree horizontal orbit + clamped vertical pitch
+          this.targetUserYawDelta -= dx * 0.0045;
           this.targetUserPitchDelta = this.clampPitchDelta(
-            this.targetUserPitchDelta + dy * 0.0032,
+            this.targetUserPitchDelta + dy * 0.0034,
           );
         }
         this.markCameraAdjustedDirty();
@@ -616,17 +690,36 @@ export class PianoSceneManager {
     }
   }
 
+  private handlePointerLeave(e: PointerEvent): void {
+    // Do not cancel captured or active camera drags / multi-touch gestures when
+    // the cursor crosses an overlay element or the canvas boundary.
+    if (this.cameraDragPointerId === e.pointerId) return;
+    if (e.pointerType === 'touch' && this.touchPoints.has(e.pointerId)) return;
+    try {
+      if (this.renderer.domElement.hasPointerCapture(e.pointerId)) return;
+    } catch {
+      // ignore
+    }
+    this.handlePointerUp(e);
+  }
+
   private handlePointerUp(e: PointerEvent): void {
     if (e.pointerType === 'touch') {
       this.touchPoints.delete(e.pointerId);
       if (this.touchPoints.size < 2) {
         this.lastPinchDist = 0;
       }
+      if (this.touchPoints.size === 0) {
+        this.twoFingerGestureActive = false;
+      } else if (this.touchPoints.size === 2) {
+        this.initPinchFromTouchPoints();
+      }
     }
 
     if (e.pointerId === this.cameraDragPointerId) {
       this.cameraDragMode = 'none';
       this.cameraDragPointerId = null;
+      this.renderer.domElement.style.cursor = 'pointer';
     }
 
     const prevMidi = this.activePointers.get(e.pointerId);
@@ -661,7 +754,7 @@ export class PianoSceneManager {
 
     const lx = this.baseLookAt.x + this.currentUserPanX;
     const ly = this.baseLookAt.y;
-    const lz = this.baseLookAt.z;
+    const lz = this.baseLookAt.z + this.currentUserPanZ;
     const cosP = Math.cos(newPitch);
 
     this.targetLookAt.set(lx, ly, lz);
@@ -872,6 +965,13 @@ export class PianoSceneManager {
         this.currentUserPanX = this.targetUserPanX;
         userMoving = true;
       }
+      if (Math.abs(this.targetUserPanZ - this.currentUserPanZ) > 1e-4) {
+        this.currentUserPanZ += (this.targetUserPanZ - this.currentUserPanZ) * userRate;
+        userMoving = true;
+      } else if (this.currentUserPanZ !== this.targetUserPanZ) {
+        this.currentUserPanZ = this.targetUserPanZ;
+        userMoving = true;
+      }
       if (Math.abs(this.targetUserPitchDelta - this.currentUserPitchDelta) > 1e-4) {
         this.currentUserPitchDelta +=
           (this.targetUserPitchDelta - this.currentUserPitchDelta) * userRate;
@@ -901,7 +1001,10 @@ export class PianoSceneManager {
 
       if (!this.cameraSettled) {
         // Use brisker camera follow while actively adjusting by user
-        const tau = userMoving || this.cameraDragMode !== 'none' ? 0.08 : 0.34;
+        const tau =
+          userMoving || this.cameraDragMode !== 'none' || this.twoFingerGestureActive
+            ? 0.08
+            : 0.34;
         const camRate = 1 - Math.exp(-dt / tau);
         this.currentCamPos.lerp(this.targetCamPos, camRate);
         this.currentLookAt.lerp(this.targetLookAt, camRate);
@@ -960,22 +1063,16 @@ export class PianoSceneManager {
     dom.removeEventListener('pointermove', this.boundPointerMove);
     dom.removeEventListener('pointerup', this.boundPointerUp);
     dom.removeEventListener('pointercancel', this.boundPointerUp);
-    dom.removeEventListener('pointerleave', this.boundPointerUp);
+    dom.removeEventListener('pointerleave', this.boundPointerLeave);
     dom.removeEventListener('wheel', this.boundWheel);
     dom.removeEventListener('dblclick', this.boundDoubleClick);
     dom.removeEventListener('contextmenu', this.boundContextMenu);
+    this.container.removeEventListener('contextmenu', this.boundContextMenu);
     dom.removeEventListener('webglcontextlost', this.boundContextLost);
     dom.removeEventListener('webglcontextrestored', this.boundContextRestored);
+    window.removeEventListener('blur', this.boundWindowBlur);
 
-    this.touchPoints.clear();
-    this.cameraDragMode = 'none';
-    this.cameraDragPointerId = null;
-
-    // Release any held notes on unmount
-    this.activePointers.forEach((midi) => {
-      this.callbacks.onUserNoteOff?.(midi);
-    });
-    this.activePointers.clear();
+    this.cancelActiveInteractions();
 
     this.keyboard.dispose();
     this.hands.group.traverse((node) => node.removeEventListener('childadded', this.onHandAdded));

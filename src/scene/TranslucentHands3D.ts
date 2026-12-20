@@ -1118,15 +1118,48 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     this.clearRigOverlays(right);
     left.poses.length = right.poses.length = 0;
     const active: NoteEvent[] = [];
+    const keptActive = new Set<string>();
+    const rescuedHandById = new Map<string, Hand>();
+    const effectiveActive: NoteEvent[] = [];
     let cursor = 0;
     for (const beat of Array.from(beats).sort((a, b) => a - b)) {
       while (cursor < notes.length && notes[cursor].startBeat <= beat + 1e-6) {
         active.push(notes[cursor++]);
       }
       for (let i = active.length - 1; i >= 0; i--) {
-        if (active[i].startBeat + active[i].durationBeats <= beat + 1e-6) active.splice(i, 1);
+        if (active[i].startBeat + active[i].durationBeats <= beat + 1e-6) {
+          rescuedHandById.delete(active[i].id);
+          active.splice(i, 1);
+        }
       }
-      resolvePhysicalTwoHandNotes(active, this.resolvedLeftNotes, this.resolvedRightNotes);
+      effectiveActive.length = 0;
+      for (let i = 0; i < active.length; i++) {
+        const n = active[i];
+        const overrideHand = rescuedHandById.get(n.id);
+        effectiveActive.push(
+          overrideHand && overrideHand !== n.hand ? { ...n, hand: overrideHand } : n,
+        );
+      }
+      resolvePhysicalTwoHandNotes(effectiveActive, this.resolvedLeftNotes, this.resolvedRightNotes);
+      keptActive.clear();
+      for (let i = 0; i < this.resolvedLeftNotes.length; i++) {
+        const n = this.resolvedLeftNotes[i];
+        keptActive.add(n.id);
+        if (n.hand !== 'left') rescuedHandById.set(n.id, 'left');
+      }
+      for (let i = 0; i < this.resolvedRightNotes.length; i++) {
+        const n = this.resolvedRightNotes[i];
+        keptActive.add(n.id);
+        if (n.hand !== 'right') rescuedHandById.set(n.id, 'right');
+      }
+      // Once a sustained note is physically released (sustain pedal holds its audio),
+      // prune it from `active` so it never resurrects on a later rest beat.
+      for (let i = active.length - 1; i >= 0; i--) {
+        if (!keptActive.has(active[i].id)) {
+          rescuedHandById.delete(active[i].id);
+          active.splice(i, 1);
+        }
+      }
       this.addPose(left, this.resolvedLeftNotes, beat);
       this.addPose(right, this.resolvedRightNotes, beat);
     }

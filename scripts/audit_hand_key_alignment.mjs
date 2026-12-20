@@ -16,10 +16,16 @@
  *   2. Zero finger conflicts or inversions (strictly monotonic unique fingers per hand/frame)
  *   3. Zero fingertip out-of-bounds (`|tipWorld.x - keyX| <= 0.40 * WHITE_KEY_PITCH`,
  *      plus black-key Z depth inside `[KEY_BACK_Z, KEY_BACK_Z + BLACK_KEY_DEPTH]`)
+ *   4. Zero unreasonable cross-hand rescues (never steal cross-beat sustains, earlier
+ *      onset buckets, onto an idle/empty opposite hand, or out of natural register)
+ *   5. Zero note resurrections, mid-sustain hand swaps, phantom boomerang jumps
+ *      (>= 15st & snap back <= 0.6s), non-score teleport/velocity spikes (>= 15st in
+ *      < 0.3s or > 70 keys/sec), and zero excessive active finger spans (> 13st sim /
+ *      > 10st cross-beat / > 5 polyphony)
  *
  * In `--live` mode, starts a local `vite preview` server and queries
  * `window.__PIANOVIS_AUDIT__()` via headless Playwright on key stress songs,
- * asserting 0 ghost lit keys and `maxErrKeys < 0.35`.
+ * asserting 0 ghost lit keys, valid hand registers, and `maxErrKeys < 0.35`.
  */
 
 import fs from 'node:fs';
@@ -28,6 +34,7 @@ import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import * as THREE from 'three';
+import { transformSync } from 'esbuild';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,6 +57,15 @@ const OFFLINE_MAX_ERR_KEYS = 0.40;
 const LIVE_MAX_ERR_KEYS = 0.35;
 const BEAT_EPS = 1e-6;
 const TOP_N = 10;
+const MIN_RIGHT_RESCUE_MIDI = 52; // E3: never pull right hand into bass register
+const MAX_LEFT_RESCUE_MIDI = 72;  // C5: never pull left hand into high treble register
+const MAX_RESCUE_GAP_SEMITONES = 9; // rescued note must sit within 9st of receiving hand's nearest active note
+const BOOMERANG_WINDOW_SEC = 0.6;
+const BOOMERANG_JUMP_SEMITONES = 15;
+const BOOMERANG_RETURN_SEMITONES = 10;
+const TELEPORT_WINDOW_SEC = 0.3;
+const TELEPORT_JUMP_SEMITONES = 15;
+const TELEPORT_VELOCITY_KEYS_PER_SEC = 70;
 
 // ---------------------------------------------------------------------------
 // Dynamic constant loader (stays synced with live TS sources)
@@ -315,7 +331,47 @@ function loadLiveConstants() {
       readText('src/scene/PianoKeyboard3D.ts').includes('resolvePhysicalTwoHandNotes') &&
       handsSrc.includes('resolvePhysicalTwoHandNotes') &&
       readText('src/scene/WaterfallNotes3D.ts').includes('resolvePhysicalTwoHandNotes'),
+    planHandsPrunesReleased:
+      handsSrc.includes('planHands(') &&
+      handsSrc.includes('keptActive') &&
+      handsSrc.includes('rescuedHandById'),
   };
+}
+
+function loadSongBpmMap() {
+  const bpmMap = {};
+  const catDir = path.join(ROOT, 'src/data/catalog');
+  if (!fs.existsSync(catDir)) return bpmMap;
+  for (const cf of fs.readdirSync(catDir).filter((f) => f.endsWith('.ts'))) {
+    const txt = fs.readFileSync(path.join(catDir, cf), 'utf8');
+    const blocks = txt.split(/\{\s*id:\s*["']/);
+    for (let i = 1; i < blocks.length; i++) {
+      const idM = blocks[i].match(/^([^"']+)["']/);
+      const scoreM = blocks[i].match(/scoreUrl:\s*["']\/scores\/([^"']+)\.json["']/);
+      const bpmM = blocks[i].match(/bpm:\s*([0-9.]+)/);
+      if (bpmM) {
+        const bpm = Number(bpmM[1]);
+        if (Number.isFinite(bpm) && bpm > 0) {
+          if (idM) bpmMap[idM[1]] = bpm;
+          if (scoreM) bpmMap[scoreM[1]] = bpm;
+        }
+      }
+    }
+  }
+  return bpmMap;
+}
+
+async function loadLiveHandReachModule() {
+  const tsPath = path.join(ROOT, 'src/utils/handReach.ts');
+  const tsSource = fs.readFileSync(tsPath, 'utf8');
+  const { code } = transformSync(tsSource, {
+    loader: 'ts',
+    format: 'esm',
+    target: 'es2022',
+    sourcefile: tsPath,
+  });
+  const dataUrl = `data:text/javascript;base64,${Buffer.from(code, 'utf8').toString('base64')}`;
+  return import(dataUrl);
 }
 
 // ---------------------------------------------------------------------------
@@ -532,14 +588,11 @@ function parseHandGLB(relPath, hand) {
 }
 
 // ---------------------------------------------------------------------------
-// Exact port of src/utils/handReach.ts: resolvePhysicalTwoHandNotes
+// Live handReach helpers (invokes actual src/utils/handReach.ts directly)
 // ---------------------------------------------------------------------------
 const _leftRaw = [];
 const _rightRaw = [];
-const _anchors = [];
-const _earlier = [];
 const _buckets = [];
-const _bucketOrder = [];
 
 function dedupHand(activeNotes, hand, out) {
   out.length = 0;
@@ -614,50 +667,48 @@ function handNeedsRelief(sorted, C) {
   return false;
 }
 
-function tryRescueEdgeNotes(src, dst, isSrcRight, C) {
-  if (!handNeedsRelief(src, C)) return;
-  if (dst.length >= C.MAX_HAND_POLYPHONY) return;
-
-  let dstMin = dst.length > 0 ? dst[0].midi : Infinity;
-  let dstMax = dst.length > 0 ? dst[dst.length - 1].midi : -Infinity;
-
-  while (src.length > 1 && dst.length < C.MAX_HAND_POLYPHONY && handNeedsRelief(src, C)) {
-    const candidate = isSrcRight ? src[0] : src[src.length - 1];
-    const remainingEdge = isSrcRight ? src[1].midi : src[src.length - 2].midi;
-
-    const nextDstMin = candidate.midi < dstMin ? candidate.midi : dstMin;
-    const nextDstMax = candidate.midi > dstMax ? candidate.midi : dstMax;
-
-    if (isSrcRight) {
-      if (nextDstMax >= remainingEdge) break;
-    } else {
-      if (nextDstMin <= remainingEdge) break;
-    }
-    if (nextDstMax - nextDstMin > C.OTHER_HAND_RESCUE_MAX_SPAN) break;
-
-    if (isSrcRight) {
-      src.shift();
-      dst.push(candidate);
-    } else {
-      src.pop();
-      dst.unshift(candidate);
-    }
-    dstMin = nextDstMin;
-    dstMax = nextDstMax;
+function getSimultaneousOverloadInfo(sorted, C) {
+  const len = sorted.length;
+  if (len <= 1) return { overloaded: false, latestBeat: len === 1 ? sorted[0].startBeat : -Infinity, cutoff: -Infinity };
+  let latestBeat = -Infinity;
+  for (let i = 0; i < len; i++) {
+    if (sorted[i].startBeat > latestBeat) latestBeat = sorted[i].startBeat;
   }
-  if (dst.length > 1) sortByMidiAsc(dst);
+  const cutoff = latestBeat - C.HAND_ANCHOR_WINDOW_BEATS;
+  let count = 0;
+  let minM = Infinity;
+  let maxM = -Infinity;
+  for (let i = 0; i < len; i++) {
+    const n = sorted[i];
+    if (n.startBeat >= cutoff) {
+      count++;
+      if (n.midi < minM) minM = n.midi;
+      if (n.midi > maxM) maxM = n.midi;
+    }
+  }
+  return {
+    overloaded: count > C.MAX_HAND_POLYPHONY || (count > 1 && maxM - minM > C.MAX_HAND_SPAN_SEMITONES),
+    latestBeat,
+    cutoff,
+  };
 }
 
-function buildEarlierBuckets(earlier, C) {
-  for (let i = 1; i < earlier.length; i++) {
-    const cur = earlier[i];
-    let j = i - 1;
-    while (j >= 0 && earlier[j].startBeat < cur.startBeat) {
-      earlier[j + 1] = earlier[j];
-      j--;
-    }
-    earlier[j + 1] = cur;
+function countPartialChordDrops(rawSorted, resolvedSameHand, rescuedAwaySet, C) {
+  const len = rawSorted.length;
+  if (len <= 1) return 0;
+  let latestStartBeat = -Infinity;
+  for (let i = 0; i < len; i++) {
+    if (rawSorted[i].startBeat > latestStartBeat) latestStartBeat = rawSorted[i].startBeat;
   }
+  const anchorCutoff = latestStartBeat - C.HAND_ANCHOR_WINDOW_BEATS;
+  const earlier = [];
+  for (let i = 0; i < len; i++) {
+    const n = rawSorted[i];
+    if (n.startBeat < anchorCutoff && !rescuedAwaySet.has(n)) earlier.push(n);
+  }
+  if (earlier.length === 0) return 0;
+  earlier.sort((a, b) => b.startBeat - a.startBeat);
+
   _buckets.length = 0;
   for (let i = 0; i < earlier.length; i++) {
     const n = earlier[i];
@@ -674,179 +725,20 @@ function buildEarlierBuckets(earlier, C) {
     }
     bucket.notes.push(n);
   }
-  return _buckets;
-}
 
-function resolveSingleHandWholeChords(src, out, C) {
-  out.length = 0;
-  const len = src.length;
-  if (len === 0) return { partialChordDrops: 0 };
-
-  if (!handNeedsRelief(src, C)) {
-    for (let i = 0; i < len; i++) out.push(src[i]);
-    return { partialChordDrops: 0 };
-  }
-
-  let latestStartBeat = -Infinity;
-  for (let i = 0; i < len; i++) {
-    if (src[i].startBeat > latestStartBeat) latestStartBeat = src[i].startBeat;
-  }
-  const anchorCutoff = latestStartBeat - C.HAND_ANCHOR_WINDOW_BEATS;
-
-  _anchors.length = 0;
-  _earlier.length = 0;
-  for (let i = 0; i < len; i++) {
-    const n = src[i];
-    if (n.startBeat >= anchorCutoff) _anchors.push(n);
-    else _earlier.push(n);
-  }
-  if (_anchors.length === 0) _anchors.push(src[0]);
-
-  for (let i = 1; i < _anchors.length; i++) {
-    const cur = _anchors[i];
-    let j = i - 1;
-    while (
-      j >= 0 &&
-      (_anchors[j].velocity < cur.velocity ||
-        (_anchors[j].velocity === cur.velocity && _anchors[j].startBeat < cur.startBeat))
-    ) {
-      _anchors[j + 1] = _anchors[j];
-      j--;
-    }
-    _anchors[j + 1] = cur;
-  }
-
-  let keptMin = Infinity;
-  let keptMax = -Infinity;
-  for (let i = 0; i < _anchors.length && out.length < C.MAX_HAND_POLYPHONY; i++) {
-    const n = _anchors[i];
-    if (out.length === 0) {
-      out.push(n);
-      keptMin = n.midi;
-      keptMax = n.midi;
-    } else {
-      const nextMin = n.midi < keptMin ? n.midi : keptMin;
-      const nextMax = n.midi > keptMax ? n.midi : keptMax;
-      if (nextMax - nextMin <= C.MAX_HAND_SPAN_SEMITONES) {
-        out.push(n);
-        keptMin = nextMin;
-        keptMax = nextMax;
-      }
-    }
-  }
-
+  const keptSet = new Set(resolvedSameHand);
   let partialChordDrops = 0;
-  if (_earlier.length > 0) {
-    const buckets = buildEarlierBuckets(_earlier, C);
-    if (out.length < C.MAX_HAND_POLYPHONY) {
-      const keptCenter = (keptMin + keptMax) * 0.5;
-      _bucketOrder.length = 0;
-      for (let b = 0; b < buckets.length; b++) _bucketOrder.push(b);
-      for (let i = 1; i < _bucketOrder.length; i++) {
-        const curIdx = _bucketOrder[i];
-        const curB = buckets[curIdx];
-        let curDist = 0;
-        for (let k = 0; k < curB.notes.length; k++) curDist += Math.abs(curB.notes[k].midi - keptCenter);
-        curDist /= curB.notes.length;
-        let j = i - 1;
-        while (j >= 0) {
-          const prevB = buckets[_bucketOrder[j]];
-          const beatDiff = curB.repBeat - prevB.repBeat;
-          if (beatDiff < -1e-6) break;
-          if (Math.abs(beatDiff) <= 1e-6) {
-            let prevDist = 0;
-            for (let k = 0; k < prevB.notes.length; k++) prevDist += Math.abs(prevB.notes[k].midi - keptCenter);
-            prevDist /= prevB.notes.length;
-            if (prevDist <= curDist) break;
-          }
-          _bucketOrder[j + 1] = _bucketOrder[j];
-          j--;
-        }
-        _bucketOrder[j + 1] = curIdx;
-      }
-
-      for (let i = 0; i < _bucketOrder.length; i++) {
-        const bNotes = buckets[_bucketOrder[i]].notes;
-        if (out.length + bNotes.length > C.MAX_HAND_POLYPHONY) continue;
-        let nextMin = keptMin;
-        let nextMax = keptMax;
-        for (let k = 0; k < bNotes.length; k++) {
-          const m = bNotes[k].midi;
-          if (m < nextMin) nextMin = m;
-          if (m > nextMax) nextMax = m;
-        }
-        if (nextMax - nextMin <= C.MAX_CROSS_BEAT_SPAN_SEMITONES) {
-          for (let k = 0; k < bNotes.length; k++) out.push(bNotes[k]);
-          keptMin = nextMin;
-          keptMax = nextMax;
-        }
-      }
+  for (let b = 0; b < _buckets.length; b++) {
+    const bNotes = _buckets[b].notes;
+    let keptInBucket = 0;
+    for (let k = 0; k < bNotes.length; k++) {
+      if (keptSet.has(bNotes[k])) keptInBucket++;
     }
-
-    // Assert whole-chord consistency: every earlier onset bucket is all-kept or all-dropped
-    const keptSet = new Set(out);
-    for (let b = 0; b < buckets.length; b++) {
-      const bNotes = buckets[b].notes;
-      let keptInBucket = 0;
-      for (let k = 0; k < bNotes.length; k++) {
-        if (keptSet.has(bNotes[k])) keptInBucket++;
-      }
-      if (keptInBucket > 0 && keptInBucket < bNotes.length) {
-        partialChordDrops++;
-      }
+    if (keptInBucket > 0 && keptInBucket < bNotes.length) {
+      partialChordDrops++;
     }
   }
-
-  sortByMidiAsc(out);
-  return { partialChordDrops };
-}
-
-function countRescuableIdleHandDrops(src, dst, isSrcRight, srcOut, C) {
-  if (!handNeedsRelief(src, C)) return 0;
-  if (src.length <= 1 || dst.length >= C.MAX_HAND_POLYPHONY) return 0;
-  const keptSet = new Set(srcOut);
-  const candidate = isSrcRight ? src[0] : src[src.length - 1];
-  if (keptSet.has(candidate)) return 0;
-  const remainingEdge = isSrcRight ? src[1].midi : src[src.length - 2].midi;
-  const dstMin = dst.length > 0 ? dst[0].midi : Infinity;
-  const dstMax = dst.length > 0 ? dst[dst.length - 1].midi : -Infinity;
-  const nextDstMin = candidate.midi < dstMin ? candidate.midi : dstMin;
-  const nextDstMax = candidate.midi > dstMax ? candidate.midi : dstMax;
-  if (isSrcRight) {
-    if (nextDstMax >= remainingEdge) return 0;
-  } else {
-    if (nextDstMin <= remainingEdge) return 0;
-  }
-  const spanLimit = dst.length === 0 ? C.OTHER_HAND_RESCUE_MAX_SPAN : C.MAX_CROSS_BEAT_SPAN_SEMITONES;
-  if (nextDstMax - nextDstMin > spanLimit) return 0;
-  return 1;
-}
-
-function resolvePhysicalTwoHandNotes(activeNotes, outLeft, outRight, C) {
-  outLeft.length = 0;
-  outRight.length = 0;
-  if (activeNotes.length === 0) {
-    return { partialChordDrops: 0, rescuableIdleHandDrops: 0 };
-  }
-  dedupHand(activeNotes, 'left', _leftRaw);
-  dedupHand(activeNotes, 'right', _rightRaw);
-  sortByMidiAsc(_leftRaw);
-  sortByMidiAsc(_rightRaw);
-
-  tryRescueEdgeNotes(_rightRaw, _leftRaw, true, C);
-  tryRescueEdgeNotes(_leftRaw, _rightRaw, false, C);
-
-  const lStat = resolveSingleHandWholeChords(_leftRaw, outLeft, C);
-  const rStat = resolveSingleHandWholeChords(_rightRaw, outRight, C);
-
-  const rescuable =
-    countRescuableIdleHandDrops(_rightRaw, _leftRaw, true, outRight, C) +
-    countRescuableIdleHandDrops(_leftRaw, _rightRaw, false, outLeft, C);
-
-  return {
-    partialChordDrops: lStat.partialChordDrops + rStat.partialChordDrops,
-    rescuableIdleHandDrops: rescuable,
-  };
+  return partialChordDrops;
 }
 
 // ---------------------------------------------------------------------------
@@ -1257,9 +1149,9 @@ function solveActiveTipWorld(chain, targetWorld, palmPose, C, outTipWorld) {
 }
 
 // ---------------------------------------------------------------------------
-// Offline full-catalog kinematic scan
+// Offline full-catalog kinematic & temporal scan
 // ---------------------------------------------------------------------------
-function runOfflineScan(C, keySpecs, leftRig, rightRig) {
+function runOfflineScan(C, keySpecs, leftRig, rightRig, resolveLiveTwoHand, bpmMap) {
   const t0 = Date.now();
   const scoresDir = path.join(ROOT, 'public/scores');
   let files = fs
@@ -1278,13 +1170,21 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
   let totalCheckedTips = 0;
   let totalGhostKeys = 0;
   let totalPartialChordDrops = 0;
-  let totalRescuableIdleHandDrops = 0;
   let totalFingerConflicts = 0;
   let totalFingerInversions = 0;
   let totalOutOfBoundsX = 0;
   let totalOutOfBoundsBlackZ = 0;
   let totalOutOfBoundsWhiteZ = 0;
   let totalClampedReach = 0;
+  let totalCrossHandRescues = 0;
+  let totalUnreasonableRescues = 0;
+  let maxRescueJumpSemitones = 0;
+  let totalNoteResurrections = 0;
+  let totalMidSustainHandSwaps = 0;
+  let totalBoomerangJumps = 0;
+  let totalTeleportVelocitySpikes = 0;
+  let totalExcessiveSpans = 0;
+  let maxSolverPalmVelKeysPerSec = 0;
   let errSum = 0;
   let maxErrKeys = 0;
   const errBuckets = new Uint32Array(100); // 0.00..0.99+ in 0.01 steps
@@ -1292,7 +1192,13 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
   const ghostSamples = [];
   const conflictSamples = [];
   const blackZSamples = [];
+  const unreasonableRescueSamples = [];
+  const boomerangSamples = [];
+  const teleportSamples = [];
+  const resurrectionSamples = [];
+  const spanSamples = [];
   const badSongs = new Set();
+  const temporalBadBySong = new Map();
 
   const leftFiltered = [];
   const rightFiltered = [];
@@ -1300,13 +1206,22 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
   const rightLit = [];
   const leftFingers = [];
   const rightFingers = [];
-  const activeBuf = [];
   const targetWorld = new THREE.Vector3();
 
   const blackZMin = C.KEY_BACK_Z;
   const blackZMax = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH;
   const whiteZMin = C.KEY_BACK_Z;
   const whiteZMax = C.KEY_FRONT_Z;
+
+  const bumpSongTemporal = (songId, field) => {
+    let entry = temporalBadBySong.get(songId);
+    if (!entry) {
+      entry = { songId, unreasonableRescues: 0, resurrections: 0, handSwaps: 0, boomerangs: 0, teleports: 0, excessSpans: 0 };
+      temporalBadBySong.set(songId, entry);
+    }
+    entry[field]++;
+    badSongs.add(songId);
+  };
 
   const pushTopWorst = (sample) => {
     if (topWorst.length < TOP_N) {
@@ -1329,45 +1244,202 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
       .sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
 
     if (notes.length === 0) continue;
+    const bpm = bpmMap[songId] || 100;
 
-    // Track max note duration for fast active-note window scan
-    let maxDur = 0;
+    // Sweep BOTH strike beats and release beats (exact match to TranslucentHands3D.planHands)
+    const beatSet = new Set();
     for (let i = 0; i < notes.length; i++) {
-      if (notes[i].durationBeats > maxDur) maxDur = notes[i].durationBeats;
+      beatSet.add(notes[i].startBeat);
+      beatSet.add(notes[i].startBeat + notes[i].durationBeats);
     }
+    const beats = Array.from(beatSet).sort((a, b) => a - b);
 
     let lastLeftX = -1.4;
     let lastRightX = 0.55;
-    let winStart = 0;
+    let lastLeftMeanMidi = null;
+    let lastRightMeanMidi = null;
+    const active = [];
+    const rescuedHandById = new Map();
+    const releasedIds = new Set();
+    const handPoses = { left: [], right: [] };
+    let cursor = 0;
 
-    // Iterate every unique strike beat
-    let i = 0;
-    while (i < notes.length) {
-      const beat = notes[i].startBeat;
-      while (i < notes.length && Math.abs(notes[i].startBeat - beat) <= BEAT_EPS) {
-        i++;
+    for (let bi = 0; bi < beats.length; bi++) {
+      const beat = beats[bi];
+      const sec = (beat * 60) / bpm;
+
+      while (cursor < notes.length && notes[cursor].startBeat <= beat + BEAT_EPS) {
+        active.push(notes[cursor++]);
       }
-      totalFrames++;
-
-      // Advance window lower bound
-      const minStart = beat - maxDur - BEAT_EPS;
-      while (winStart < i && notes[winStart].startBeat < minStart) {
-        winStart++;
-      }
-
-      // Collect active notes at `beat`
-      activeBuf.length = 0;
-      for (let k = winStart; k < i; k++) {
-        const n = notes[k];
-        if (n.startBeat <= beat + BEAT_EPS && n.startBeat + n.durationBeats > beat + BEAT_EPS) {
-          activeBuf.push(n);
+      for (let k = active.length - 1; k >= 0; k--) {
+        if (active[k].startBeat + active[k].durationBeats <= beat + BEAT_EPS) {
+          rescuedHandById.delete(active[k].id);
+          active.splice(k, 1);
         }
       }
 
-      // Shared two-hand physical resolver (keyboard lit keys === waterfall sparks === hand solved keys)
-      const reachStats = resolvePhysicalTwoHandNotes(activeBuf, leftFiltered, rightFiltered, C);
-      totalPartialChordDrops += reachStats.partialChordDrops;
-      totalRescuableIdleHandDrops += reachStats.rescuableIdleHandDrops;
+      if (active.length === 0) {
+        // Close out any open pose releases cleanly
+        for (const hand of ['left', 'right']) {
+          const last = handPoses[hand][handPoses[hand].length - 1];
+          if (last) {
+            for (const old of last.notes) {
+              if (old.release > beat) {
+                old.release = beat;
+                releasedIds.add(`${hand}:${old.id}`);
+              }
+            }
+          }
+        }
+        continue;
+      }
+      totalFrames++;
+
+      // Mirror TranslucentHands3D.planHands rescued-hand ownership when enabled
+      const effectiveActive = C.planHandsPrunesReleased
+        ? active.map((n) => (rescuedHandById.has(n.id) ? { ...n, hand: rescuedHandById.get(n.id) } : n))
+        : active;
+
+      dedupHand(effectiveActive, 'left', _leftRaw);
+      dedupHand(effectiveActive, 'right', _rightRaw);
+      sortByMidiAsc(_leftRaw);
+      sortByMidiAsc(_rightRaw);
+
+      const leftSimInfo = getSimultaneousOverloadInfo(_leftRaw, C);
+      const rightSimInfo = getSimultaneousOverloadInfo(_rightRaw, C);
+      const rawLeftLen = _leftRaw.length;
+      const rawRightLen = _rightRaw.length;
+      const rawLeftMin = rawLeftLen > 0 ? _leftRaw[0].midi : Infinity;
+      const rawLeftMax = rawLeftLen > 0 ? _leftRaw[rawLeftLen - 1].midi : -Infinity;
+      const rawRightMin = rawRightLen > 0 ? _rightRaw[0].midi : Infinity;
+      const rawRightMax = rawRightLen > 0 ? _rightRaw[rawRightLen - 1].midi : -Infinity;
+
+      // Call live src/utils/handReach.ts resolver directly
+      resolveLiveTwoHand(effectiveActive, leftFiltered, rightFiltered);
+
+      // Identify rescued notes & audit cross-hand rescues
+      const rescuedFromLeft = new Set();
+      const rescuedFromRight = new Set();
+      for (let k = 0; k < leftFiltered.length; k++) {
+        const n = leftFiltered[k];
+        if (n.hand !== 'left') {
+          rescuedFromRight.add(n);
+          totalCrossHandRescues++;
+          const jump = lastLeftMeanMidi !== null ? Math.abs(n.midi - lastLeftMeanMidi) : 0;
+          if (jump > maxRescueJumpSemitones) maxRescueJumpSemitones = jump;
+          const reasons = [];
+          if (rawLeftLen === 0) reasons.push('empty-dst');
+          if (!rightSimInfo.overloaded) reasons.push('cross-beat-only');
+          if (n.startBeat < rightSimInfo.cutoff - BEAT_EPS) reasons.push('earlier-bucket');
+          if (n.midi > MAX_LEFT_RESCUE_MIDI) reasons.push('out-of-register');
+          if (rawLeftLen > 0) {
+            const spanWithDst = Math.max(rawLeftMax, n.midi) - Math.min(rawLeftMin, n.midi);
+            if (spanWithDst > C.OTHER_HAND_RESCUE_MAX_SPAN) reasons.push(`far-from-dst(${spanWithDst}st)`);
+            const nearestGap = n.midi - rawLeftMax;
+            if (nearestGap > MAX_RESCUE_GAP_SEMITONES) reasons.push(`gap-to-dst(${nearestGap}st)`);
+          }
+          if (reasons.length > 0) {
+            totalUnreasonableRescues++;
+            bumpSongTemporal(songId, 'unreasonableRescues');
+            if (unreasonableRescueSamples.length < TOP_N) {
+              unreasonableRescueSamples.push({
+                songId,
+                beat: +beat.toFixed(3),
+                sec: +sec.toFixed(2),
+                dir: 'R->L',
+                midi: n.midi,
+                reasons: reasons.join('+'),
+                jumpSt: +jump.toFixed(1),
+                prevDstMidi: lastLeftMeanMidi !== null ? +lastLeftMeanMidi.toFixed(1) : null,
+              });
+            }
+          }
+        }
+      }
+      for (let k = 0; k < rightFiltered.length; k++) {
+        const n = rightFiltered[k];
+        if (n.hand !== 'right') {
+          rescuedFromLeft.add(n);
+          totalCrossHandRescues++;
+          const jump = lastRightMeanMidi !== null ? Math.abs(n.midi - lastRightMeanMidi) : 0;
+          if (jump > maxRescueJumpSemitones) maxRescueJumpSemitones = jump;
+          const reasons = [];
+          if (rawRightLen === 0) reasons.push('empty-dst');
+          if (!leftSimInfo.overloaded) reasons.push('cross-beat-only');
+          if (n.startBeat < leftSimInfo.cutoff - BEAT_EPS) reasons.push('earlier-bucket');
+          if (n.midi < MIN_RIGHT_RESCUE_MIDI) reasons.push('out-of-register');
+          if (rawRightLen > 0) {
+            const spanWithDst = Math.max(rawRightMax, n.midi) - Math.min(rawRightMin, n.midi);
+            if (spanWithDst > C.OTHER_HAND_RESCUE_MAX_SPAN) reasons.push(`far-from-dst(${spanWithDst}st)`);
+            const nearestGap = rawRightMin - n.midi;
+            if (nearestGap > MAX_RESCUE_GAP_SEMITONES) reasons.push(`gap-to-dst(${nearestGap}st)`);
+          }
+          if (reasons.length > 0) {
+            totalUnreasonableRescues++;
+            bumpSongTemporal(songId, 'unreasonableRescues');
+            if (unreasonableRescueSamples.length < TOP_N) {
+              unreasonableRescueSamples.push({
+                songId,
+                beat: +beat.toFixed(3),
+                sec: +sec.toFixed(2),
+                dir: 'L->R',
+                midi: n.midi,
+                reasons: reasons.join('+'),
+                jumpSt: +jump.toFixed(1),
+                prevDstMidi: lastRightMeanMidi !== null ? +lastRightMeanMidi.toFixed(1) : null,
+              });
+            }
+          }
+        }
+      }
+
+      // Check whole-chord partial drops on earlier onset buckets
+      totalPartialChordDrops +=
+        countPartialChordDrops(_leftRaw, leftFiltered, rescuedFromLeft, C) +
+        countPartialChordDrops(_rightRaw, rightFiltered, rescuedFromRight, C);
+
+      // Check excessive active spans / polyphony on solved output
+      for (const [hand, arr] of [
+        ['left', leftFiltered],
+        ['right', rightFiltered],
+      ]) {
+        if (arr.length > 0 && handNeedsRelief(arr, C)) {
+          totalExcessiveSpans++;
+          bumpSongTemporal(songId, 'excessSpans');
+          if (spanSamples.length < TOP_N) {
+            spanSamples.push({
+              songId,
+              beat: +beat.toFixed(3),
+              sec: +sec.toFixed(2),
+              hand,
+              poly: arr.length,
+              span: arr[arr.length - 1].midi - arr[0].midi,
+              midis: arr.map((n) => n.midi),
+            });
+          }
+        }
+      }
+
+      // Mirror TranslucentHands3D.planHands pruning of physically released notes when wired
+      if (C.planHandsPrunesReleased) {
+        const keptIds = new Set();
+        for (let k = 0; k < leftFiltered.length; k++) {
+          const n = leftFiltered[k];
+          keptIds.add(n.id);
+          if (n.hand !== 'left') rescuedHandById.set(n.id, 'left');
+        }
+        for (let k = 0; k < rightFiltered.length; k++) {
+          const n = rightFiltered[k];
+          keptIds.add(n.id);
+          if (n.hand !== 'right') rescuedHandById.set(n.id, 'right');
+        }
+        for (let k = active.length - 1; k >= 0; k--) {
+          if (!keptIds.has(active[k].id)) {
+            rescuedHandById.delete(active[k].id);
+            active.splice(k, 1);
+          }
+        }
+      }
 
       if (C.sharedHandReachWired) {
         leftLit.length = 0;
@@ -1375,13 +1447,12 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
         for (let k = 0; k < leftFiltered.length; k++) leftLit.push(leftFiltered[k]);
         for (let k = 0; k < rightFiltered.length; k++) rightLit.push(rightFiltered[k]);
       } else {
-        // Before @scene-keyboard wires PianoKeyboard3D, keyboard lights ALL active notes!
         leftLit.length = 0;
         rightLit.length = 0;
         const seenL = new Set();
         const seenR = new Set();
-        for (let k = 0; k < activeBuf.length; k++) {
-          const n = activeBuf[k];
+        for (let k = 0; k < effectiveActive.length; k++) {
+          const n = effectiveActive[k];
           if (n.hand === 'left' && !seenL.has(n.midi)) {
             seenL.add(n.midi);
             leftLit.push(n);
@@ -1399,11 +1470,9 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
       ]) {
         const litMidis = new Set(litArr.map((n) => n.midi));
         const handMidis = new Set(handArr.map((n) => n.midi));
-        let mismatch = false;
         for (const m of litMidis) {
           if (!handMidis.has(m)) {
             totalGhostKeys++;
-            mismatch = true;
             badSongs.add(songId);
             if (ghostSamples.length < TOP_N) {
               ghostSamples.push({ songId, beat: +beat.toFixed(3), hand, midi: m, span: handArr.length > 0 ? `${Math.min(...litMidis)}..${Math.max(...litMidis)}` : 'none' });
@@ -1413,11 +1482,9 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
         for (const m of handMidis) {
           if (!litMidis.has(m)) {
             totalGhostKeys++;
-            mismatch = true;
             badSongs.add(songId);
           }
         }
-        void mismatch;
       }
 
       // Solve fingers & assert 0 conflicts / 0 inversions
@@ -1460,8 +1527,93 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
       // Pass 2: two-hand collision avoidance
       applyTwoHandCollisionAvoidance(leftPose, rightPose, C);
 
-      if (leftPose.hasActive) lastLeftX = leftPose.targetPalmX;
-      if (rightPose.hasActive) lastRightX = rightPose.targetPalmX;
+      if (leftPose.hasActive) {
+        lastLeftX = leftPose.targetPalmX;
+        lastLeftMeanMidi = (leftFiltered[0].midi + leftFiltered[leftFiltered.length - 1].midi) * 0.5;
+      }
+      if (rightPose.hasActive) {
+        lastRightX = rightPose.targetPalmX;
+        lastRightMeanMidi = (rightFiltered[0].midi + rightFiltered[rightFiltered.length - 1].midi) * 0.5;
+      }
+
+      // Track pose timeline (mirroring TranslucentHands3D.addPose) for resurrection/swap/boomerang/velocity audit
+      for (const [hand, arr, pose] of [
+        ['left', leftFiltered, leftPose],
+        ['right', rightFiltered, rightPose],
+      ]) {
+        const last = handPoses[hand][handPoses[hand].length - 1];
+        if (last) {
+          for (const old of last.notes) {
+            if (!arr.some((other) => other.id === old.id)) {
+              if (old.release > beat) {
+                old.release = beat;
+                releasedIds.add(`${hand}:${old.id}`);
+              }
+            }
+          }
+          if (arr.every((n) => last.notes.some((old) => old.id === n.id && old.release > beat + BEAT_EPS))) {
+            continue;
+          }
+        }
+        if (arr.length === 0) continue;
+
+        let isResurrection = false;
+        let hasHandSwap = false;
+        let hasFreshOwnAttack = false;
+        let hasRescuedNote = false;
+        let ownMin = Infinity;
+        let ownMax = -Infinity;
+        const otherHand = hand === 'left' ? 'right' : 'left';
+        for (let k = 0; k < arr.length; k++) {
+          const n = arr[k];
+          if (n.hand === hand) {
+            if (Math.abs(n.startBeat - beat) <= C.HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS) {
+              hasFreshOwnAttack = true;
+            }
+            if (n.midi < ownMin) ownMin = n.midi;
+            if (n.midi > ownMax) ownMax = n.midi;
+          } else {
+            hasRescuedNote = true;
+          }
+          if (releasedIds.has(`${hand}:${n.id}`)) isResurrection = true;
+          if (n.startBeat < beat - C.HAND_ANCHOR_WINDOW_BEATS - BEAT_EPS && releasedIds.has(`${otherHand}:${n.id}`)) {
+            hasHandSwap = true;
+          }
+        }
+
+        if (isResurrection) {
+          totalNoteResurrections++;
+          bumpSongTemporal(songId, 'resurrections');
+          if (resurrectionSamples.length < TOP_N) {
+            resurrectionSamples.push({
+              songId,
+              beat: +beat.toFixed(3),
+              sec: +sec.toFixed(2),
+              hand,
+              midis: arr.map((n) => n.midi),
+            });
+          }
+        }
+        if (hasHandSwap) {
+          totalMidSustainHandSwaps++;
+          bumpSongTemporal(songId, 'handSwaps');
+        }
+
+        const meanMidi = (arr[0].midi + arr[arr.length - 1].midi) * 0.5;
+        const ownMeanMidi = ownMin <= ownMax ? (ownMin + ownMax) * 0.5 : null;
+        handPoses[hand].push({
+          beat,
+          sec,
+          meanMidi,
+          ownMeanMidi,
+          palmKeys: pose.targetPalmX / C.WHITE_KEY_PITCH,
+          midis: arr.map((n) => n.midi),
+          notes: arr.map((n) => ({ id: n.id, midi: n.midi, release: n.startBeat + n.durationBeats })),
+          hasFreshOwnAttack,
+          hasRescuedNote,
+          isResurrection,
+        });
+      }
 
       // Pass 3: solve exact GLB 3-link IK for every active fingertip
       for (const [rig, pose, arr, fArr] of [
@@ -1545,6 +1697,94 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
         }
       }
     }
+
+    // Temporal post-pass per song: boomerang jumps & non-score teleport/velocity spikes
+    for (const hand of ['left', 'right']) {
+      const sp = handPoses[hand];
+      for (let k = 1; k < sp.length - 1; k++) {
+        const a = sp[k - 1];
+        const b = sp[k];
+        const c = sp[k + 1];
+        const dtTotal = c.sec - a.sec;
+        const d1 = b.meanMidi - a.meanMidi;
+        const d2 = c.meanMidi - b.meanMidi;
+        if (
+          dtTotal <= BOOMERANG_WINDOW_SEC &&
+          Math.abs(d1) >= BOOMERANG_JUMP_SEMITONES &&
+          Math.abs(d2) >= BOOMERANG_JUMP_SEMITONES &&
+          Math.sign(d1) === -Math.sign(d2) &&
+          Math.abs(c.meanMidi - a.meanMidi) <= BOOMERANG_RETURN_SEMITONES
+        ) {
+          // Flag solver-induced boomerangs (phantom pose without fresh own-hand attack,
+          // resurrection, or rescue that caused a boomerang absent from own-hand notes)
+          const ownBoomerang =
+            b.hasFreshOwnAttack &&
+            !b.isResurrection &&
+            b.ownMeanMidi !== null &&
+            Math.abs(b.ownMeanMidi - a.meanMidi) >= BOOMERANG_JUMP_SEMITONES &&
+            Math.abs(c.meanMidi - b.ownMeanMidi) >= BOOMERANG_JUMP_SEMITONES;
+          if (!ownBoomerang) {
+            totalBoomerangJumps++;
+            bumpSongTemporal(songId, 'boomerangs');
+            if (boomerangSamples.length < TOP_N) {
+              boomerangSamples.push({
+                songId,
+                hand,
+                beatA: +a.beat.toFixed(3),
+                beatB: +b.beat.toFixed(3),
+                beatC: +c.beat.toFixed(3),
+                secB: +b.sec.toFixed(2),
+                dtSec: +dtTotal.toFixed(3),
+                midisA: a.midis,
+                midisB: b.midis,
+                midisC: c.midis,
+                jumpSt: +Math.abs(d1).toFixed(1),
+                cause: b.isResurrection ? 'resurrection' : b.hasRescuedNote ? 'rescue' : 'phantom-pose',
+              });
+            }
+          }
+        }
+      }
+
+      for (let k = 1; k < sp.length; k++) {
+        const a = sp[k - 1];
+        const b = sp[k];
+        const dt = b.sec - a.sec;
+        if (dt <= 1e-4) continue;
+        const dm = Math.abs(b.meanMidi - a.meanMidi);
+        const velKeysPerSec = Math.abs(b.palmKeys - a.palmKeys) / dt;
+        const isFastJump = dt < TELEPORT_WINDOW_SEC && dm >= TELEPORT_JUMP_SEMITONES;
+        const isVelSpike = velKeysPerSec > TELEPORT_VELOCITY_KEYS_PER_SEC;
+        if (isFastJump || isVelSpike) {
+          // Only gate solver-induced teleports/spikes (phantom pose, resurrection, or rescue inflating jump >= 4st)
+          const ownDm = b.ownMeanMidi !== null ? Math.abs(b.ownMeanMidi - a.meanMidi) : 0;
+          const genuineScoreJump =
+            b.hasFreshOwnAttack &&
+            !b.isResurrection &&
+            (!b.hasRescuedNote || dm - ownDm < 4);
+          if (!genuineScoreJump) {
+            totalTeleportVelocitySpikes++;
+            if (velKeysPerSec > maxSolverPalmVelKeysPerSec) maxSolverPalmVelKeysPerSec = velKeysPerSec;
+            bumpSongTemporal(songId, 'teleports');
+            if (teleportSamples.length < TOP_N) {
+              teleportSamples.push({
+                songId,
+                hand,
+                beatA: +a.beat.toFixed(3),
+                beatB: +b.beat.toFixed(3),
+                secB: +b.sec.toFixed(2),
+                dtSec: +dt.toFixed(3),
+                jumpSt: +dm.toFixed(1),
+                velKeysPerSec: +velKeysPerSec.toFixed(1),
+                midisA: a.midis,
+                midisB: b.midis,
+                cause: b.isResurrection ? 'resurrection' : b.hasRescuedNote ? 'rescue' : 'phantom-pose',
+              });
+            }
+          }
+        }
+      }
+    }
   }
 
   const percentile = (p) => {
@@ -1558,38 +1798,66 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig) {
     return maxErrKeys;
   };
 
+  const topTemporalOffenders = Array.from(temporalBadBySong.values())
+    .sort(
+      (a, b) =>
+        b.boomerangs + b.teleports + b.unreasonableRescues -
+        (a.boomerangs + a.teleports + a.unreasonableRescues),
+    )
+    .slice(0, TOP_N);
+
   return {
     elapsedMs: Date.now() - t0,
     scoreCount: files.length,
     totalFrames,
     totalCheckedTips,
     sharedHandReachWired: C.sharedHandReachWired,
+    planHandsPrunesReleased: C.planHandsPrunesReleased,
     totalGhostKeys,
     totalPartialChordDrops,
-    totalRescuableIdleHandDrops,
     totalFingerConflicts,
     totalFingerInversions,
     totalOutOfBoundsX,
     totalOutOfBoundsBlackZ,
     totalOutOfBoundsWhiteZ,
     totalClampedReach,
+    totalCrossHandRescues,
+    totalUnreasonableRescues,
+    maxRescueJumpSemitones: +maxRescueJumpSemitones.toFixed(1),
+    totalNoteResurrections,
+    totalMidSustainHandSwaps,
+    totalBoomerangJumps,
+    totalTeleportVelocitySpikes,
+    maxSolverPalmVelKeysPerSec: +maxSolverPalmVelKeysPerSec.toFixed(1),
+    totalExcessiveSpans,
     meanErrKeys: totalCheckedTips > 0 ? +(errSum / totalCheckedTips).toFixed(4) : 0,
     p95ErrKeys: +percentile(0.95).toFixed(3),
     p99ErrKeys: +percentile(0.99).toFixed(3),
     maxErrKeys: +maxErrKeys.toFixed(4),
     badSongCount: badSongs.size,
     topWorst,
+    topTemporalOffenders,
     ghostSamples,
     conflictSamples,
     blackZSamples,
+    unreasonableRescueSamples,
+    boomerangSamples,
+    teleportSamples,
+    resurrectionSamples,
+    spanSamples,
     passed:
       totalGhostKeys === 0 &&
       totalPartialChordDrops === 0 &&
-      totalRescuableIdleHandDrops === 0 &&
       totalFingerConflicts === 0 &&
       totalFingerInversions === 0 &&
       totalOutOfBoundsX === 0 &&
-      totalOutOfBoundsBlackZ === 0,
+      totalOutOfBoundsBlackZ === 0 &&
+      totalUnreasonableRescues === 0 &&
+      totalNoteResurrections === 0 &&
+      totalMidSustainHandSwaps === 0 &&
+      totalBoomerangJumps === 0 &&
+      totalTeleportVelocitySpikes === 0 &&
+      totalExcessiveSpans === 0,
   };
 }
 
@@ -1604,6 +1872,28 @@ const LIVE_TARGETS = [
   { id: 'la-campanella', scoreId: 'mxl-la-campanella', label: 'la-campanella / mxl-la-campanella (钟)', beat: 64.0, fallbackTotalBeats: 447.0, extraBeats: [80.0, 120.0] },
   { id: 'ost-luv-letter', label: 'ost-luv-letter M8 (Luv Letter 00:20/00:21)', beat: 28.5, fallbackTotalBeats: 320.0, extraBeats: [29.5, 32.5] },
   { id: 'ost-cornfield-chase', label: 'ost-cornfield-chase (Interstellar held-note span b=19/63/147)', beat: 19.0, fallbackTotalBeats: 190.5, extraBeats: [63.25, 109.5, 147.0] },
+  {
+    id: 'ost-croatian-rhapsody',
+    label: 'ost-croatian-rhapsody (Croatian Rhapsody RH no-teleport b=16.17/17.67/24.17/25.67)',
+    beat: 16.17,
+    fallbackTotalBeats: 328.0,
+    extraBeats: [16.42, 17.42, 17.67, 24.17, 25.67],
+    minRightMidi: 56,
+  },
+  {
+    id: 'ost-a-comme-amour',
+    label: 'ost-a-comme-amour (A Comme Amour no-resurrection b=9.5/10.5/17.5)',
+    beat: 9.5,
+    fallbackTotalBeats: 212.0,
+    extraBeats: [10.5, 17.5],
+  },
+  {
+    id: 'cls-pathetique-1',
+    label: 'cls-pathetique-1 (Pathetique No.8 Mvt.1 no-teleport b=20/40/60)',
+    beat: 20.0,
+    fallbackTotalBeats: 620.0,
+    extraBeats: [40.0, 60.0],
+  },
 ];
 
 function loadSlugMap() {
@@ -1786,12 +2076,18 @@ with sync_playwright() as p:
             extra_tips = sorted(list(tip_set - lit_set))
             sample_max_err = max([float(tp.get('errKeys', 0.0)) for tp in tips], default=0.0)
             worst_tip = max(tips, key=lambda tp: float(tp.get('errKeys', 0.0)), default=None)
+            min_right_midi = t.get('minRightMidi')
+            right_low_violations = [
+                int(tp.get('midi'))
+                for tp in tips
+                if tp.get('hand') == 'right' and min_right_midi is not None and int(tp.get('midi', 999)) < int(min_right_midi)
+            ]
 
             song_entry['ghostKeys'] += len(ghosts) + len(extra_tips)
             song_entry['totalTips'] += len(tips)
             if sample_max_err > song_entry['maxErrKeys']:
                 song_entry['maxErrKeys'] = sample_max_err
-            if len(ghosts) > 0 or len(extra_tips) > 0 or sample_max_err >= max_err_limit:
+            if len(ghosts) > 0 or len(extra_tips) > 0 or sample_max_err >= max_err_limit or len(right_low_violations) > 0:
                 song_entry['passed'] = False
 
             song_entry['samples'].append({
@@ -1800,6 +2096,7 @@ with sync_playwright() as p:
                 'tipCount': len(tips),
                 'ghosts': ghosts,
                 'extraTips': extra_tips,
+                'rightLowViolations': right_low_violations,
                 'maxErrKeys': round(sample_max_err, 4),
                 'worstTip': {
                     'hand': worst_tip.get('hand'),
@@ -1850,15 +2147,17 @@ async function main() {
   const keySpecs = buildKeySpecs(C);
   const leftRig = parseHandGLB('public/models/hands/left.glb', 'left');
   const rightRig = parseHandGLB('public/models/hands/right.glb', 'right');
+  const handReachMod = await loadLiveHandReachModule();
+  const bpmMap = loadSongBpmMap();
 
   let offline = null;
   let live = null;
 
   if (!FLAG_JSON) {
-    console.log('=== PianoVis Hand-Key Alignment Auditor ===');
+    console.log('=== PianoVis Hand-Key Alignment & Temporal Auditor ===');
     console.log(
       `[config] MAX_HAND_SPAN=${C.MAX_HAND_SPAN_SEMITONES}, HAND_SCALE=${C.HAND_SCALE}, ` +
-        `sharedHandReachWired=${C.sharedHandReachWired}, ` +
+        `sharedHandReachWired=${C.sharedHandReachWired}, planHandsPrunesReleased=${C.planHandsPrunesReleased}, ` +
         `palmZ=+${C.PALM_BASE_Z_OFFSET}, wideShiftZ=${C.WIDE_SHIFT_Z}, ` +
         `spreadGain=${C.WIDE_SPREAD_GAIN}, blackShiftZ=(wide:${C.BLACK_SHIFT_WIDE_Z}, thumb:${C.BLACK_SHIFT_THUMB_Z}, def:${C.BLACK_SHIFT_Z})`,
     );
@@ -1869,26 +2168,68 @@ async function main() {
   }
 
   if (RUN_OFFLINE) {
-    offline = runOfflineScan(C, keySpecs, leftRig, rightRig);
+    offline = runOfflineScan(C, keySpecs, leftRig, rightRig, handReachMod.resolvePhysicalTwoHandNotes, bpmMap);
     if (!FLAG_JSON) {
-      console.log('\n--- Offline Full-Catalog Kinematic Scan ---');
-      console.log(`Scores scanned        : ${offline.scoreCount} (${offline.elapsedMs} ms)`);
-      console.log(`Strike frames         : ${offline.totalFrames}`);
-      console.log(`Active fingertips     : ${offline.totalCheckedTips}`);
-      console.log(`Ghost lit keys        : ${offline.totalGhostKeys}`);
-      console.log(`Partial chord drops   : ${offline.totalPartialChordDrops}`);
-      console.log(`Rescuable idle drops  : ${offline.totalRescuableIdleHandDrops}`);
-      console.log(`Finger conflicts      : ${offline.totalFingerConflicts}`);
-      console.log(`Finger inversions     : ${offline.totalFingerInversions}`);
-      console.log(`Out-of-bounds X (>0.4): ${offline.totalOutOfBoundsX}`);
-      console.log(`Out-of-bounds black Z : ${offline.totalOutOfBoundsBlackZ}`);
-      console.log(`Out-of-bounds white Z : ${offline.totalOutOfBoundsWhiteZ} (info)`);
-      console.log(`Clamped IK reach      : ${offline.totalClampedReach} (info)`);
+      console.log('\n--- Offline Full-Catalog Kinematic & Temporal Scan ---');
+      console.log(`Scores scanned              : ${offline.scoreCount} (${offline.elapsedMs} ms)`);
+      console.log(`Active frames (start+end)   : ${offline.totalFrames}`);
+      console.log(`Active fingertips           : ${offline.totalCheckedTips}`);
+      console.log(`Ghost lit keys              : ${offline.totalGhostKeys}`);
+      console.log(`Partial chord drops         : ${offline.totalPartialChordDrops}`);
+      console.log(`Finger conflicts            : ${offline.totalFingerConflicts}`);
+      console.log(`Finger inversions           : ${offline.totalFingerInversions}`);
+      console.log(`Out-of-bounds X (>0.4)      : ${offline.totalOutOfBoundsX}`);
+      console.log(`Out-of-bounds black Z       : ${offline.totalOutOfBoundsBlackZ}`);
+      console.log(`Out-of-bounds white Z       : ${offline.totalOutOfBoundsWhiteZ} (info)`);
+      console.log(`Clamped IK reach            : ${offline.totalClampedReach} (info)`);
+      console.log(`Cross-hand rescues (total)  : ${offline.totalCrossHandRescues} (maxJump=${offline.maxRescueJumpSemitones}st)`);
+      console.log(`Unreasonable rescues        : ${offline.totalUnreasonableRescues}`);
+      console.log(`Note resurrections          : ${offline.totalNoteResurrections}`);
+      console.log(`Mid-sustain hand swaps      : ${offline.totalMidSustainHandSwaps}`);
+      console.log(`Boomerang jumps (<=0.6s)    : ${offline.totalBoomerangJumps}`);
+      console.log(`Teleport/velocity spikes    : ${offline.totalTeleportVelocitySpikes} (maxSolverVel=${offline.maxSolverPalmVelKeysPerSec} keys/s)`);
+      console.log(`Excessive active spans      : ${offline.totalExcessiveSpans}`);
       console.log(
-        `Error (keys)          : mean=${offline.meanErrKeys}, p95=${offline.p95ErrKeys}, p99=${offline.p99ErrKeys}, max=${offline.maxErrKeys}`,
+        `Error (keys)                : mean=${offline.meanErrKeys}, p95=${offline.p95ErrKeys}, p99=${offline.p99ErrKeys}, max=${offline.maxErrKeys}`,
       );
-      console.log(`Affected songs        : ${offline.badSongCount}`);
+      console.log(`Affected songs              : ${offline.badSongCount}`);
 
+      if (offline.unreasonableRescueSamples.length > 0) {
+        console.log('\nUnreasonable Cross-Hand Rescue Samples (first 10):');
+        for (const r of offline.unreasonableRescueSamples) {
+          console.log(`  ${r.songId} @ beat ${r.beat} (${r.sec}s) ${r.dir} midi=${r.midi} [${r.reasons}] prevDst=${r.prevDstMidi} jump=${r.jumpSt}st`);
+        }
+      }
+      if (offline.boomerangSamples.length > 0) {
+        console.log('\nBoomerang Jump Samples (first 10):');
+        for (const b of offline.boomerangSamples) {
+          console.log(`  ${b.songId} [${b.hand}] b=${b.beatA}->${b.beatB}(${b.secB}s)->${b.beatC} dt=${b.dtSec}s jump=${b.jumpSt}st [${b.cause}] ${JSON.stringify(b.midisA)}->${JSON.stringify(b.midisB)}->${JSON.stringify(b.midisC)}`);
+        }
+      }
+      if (offline.teleportSamples.length > 0) {
+        console.log('\nTeleport / Velocity Spike Samples (first 10):');
+        for (const tp of offline.teleportSamples) {
+          console.log(`  ${tp.songId} [${tp.hand}] b=${tp.beatA}->${tp.beatB}(${tp.secB}s) dt=${tp.dtSec}s jump=${tp.jumpSt}st vel=${tp.velKeysPerSec}k/s [${tp.cause}] ${JSON.stringify(tp.midisA)}->${JSON.stringify(tp.midisB)}`);
+        }
+      }
+      if (offline.resurrectionSamples.length > 0) {
+        console.log('\nNote Resurrection Samples (first 10):');
+        for (const rs of offline.resurrectionSamples) {
+          console.log(`  ${rs.songId} @ beat ${rs.beat} (${rs.sec}s) [${rs.hand}] midis=${JSON.stringify(rs.midis)}`);
+        }
+      }
+      if (offline.spanSamples.length > 0) {
+        console.log('\nExcessive Active Span Samples (first 10):');
+        for (const sp of offline.spanSamples) {
+          console.log(`  ${sp.songId} @ beat ${sp.beat} (${sp.sec}s) [${sp.hand}] poly=${sp.poly} span=${sp.span}st midis=${JSON.stringify(sp.midis)}`);
+        }
+      }
+      if (offline.topTemporalOffenders.length > 0) {
+        console.log('\nTop Temporal Offender Songs:');
+        for (const o of offline.topTemporalOffenders) {
+          console.log(`  ${o.songId}: unreasonableRescues=${o.unreasonableRescues}, resurrections=${o.resurrections}, handSwaps=${o.handSwaps}, boomerangs=${o.boomerangs}, teleports=${o.teleports}, excessSpans=${o.excessSpans}`);
+        }
+      }
       if (offline.ghostSamples.length > 0) {
         console.log('\nGhost Lit Key Samples (first 10):');
         for (const g of offline.ghostSamples) {
@@ -1928,7 +2269,10 @@ async function main() {
           const wt = s.worstTip
             ? ` worst=${s.worstTip.hand} f${s.worstTip.finger} m${s.worstTip.midi} err=${s.worstTip.errKeys}`
             : '';
-          console.log(`    beat=${s.beat} lit=${s.litCount} tips=${s.tipCount} ghosts=${JSON.stringify(s.ghosts)} maxErr=${s.maxErrKeys}${wt}`);
+          const rlv = s.rightLowViolations && s.rightLowViolations.length > 0
+            ? ` rightLow=${JSON.stringify(s.rightLowViolations)}`
+            : '';
+          console.log(`    beat=${s.beat} lit=${s.litCount} tips=${s.tipCount} ghosts=${JSON.stringify(s.ghosts)} maxErr=${s.maxErrKeys}${wt}${rlv}`);
         }
       }
       if (live.consoleErrors.length > 0) {

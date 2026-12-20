@@ -181,7 +181,7 @@ flowchart LR
 
 | 检验指标 | 离线清洗硬性标准 | 关联源码常量与说明 |
 | --- | --- | --- |
-| 单手同时跨度（同拍起音） | `maxOnsetSpan <= 14` 半音（常规尽量 `<= 12` 半音） | `src/utils/handReach.ts` 中 `MAX_HAND_SPAN_SEMITONES = 13`、对侧手援救上限 `OTHER_HAND_RESCUE_MAX_SPAN = 12` |
+| 单手同时跨度（同拍起音） | `maxOnsetSpan <= 14` 半音（常规尽量 `<= 12` 半音） | `src/utils/handReach.ts` 中 `MAX_HAND_SPAN_SEMITONES = 13`、对侧手援救上限 `OTHER_HAND_RESCUE_MAX_SPAN = 12`、邻近距离上限 `MAX_RESCUE_GAP_SEMITONES = 9`、自然音区边界 `MIN_RIGHT_RESCUE_MIDI = 52`（`E3`）与 `MAX_LEFT_RESCUE_MIDI = 72`（`C5`） |
 | 单手跨拍持续保持音跨度 | `crossBeatSpan <= 10` 半音 | `MAX_CROSS_BEAT_SPAN_SEMITONES = 10`；检查同手在 `startBeat <= b + 0.06` 且 `startBeat + durationBeats > b + 0.02` 窗口内的保持音与新起音组合跨度，超限长保持音必须在新音起音前干净抬指（如截断至 `nextBeat - startBeat - 0.05`），长和声交由延音踏板（`pedalEvents`）维持，并核实踏板覆盖被截断小节 |
 | 单手同时发声上限 | `<= 5` 音 | `MAX_HAND_POLYPHONY = 5`（一只手最多五指同时按键） |
 | 同手同音重叠 | `overlap = 0` | 同一只手在同一 MIDI 音高尚未松键前不得再次起音，须先截断前音留出起音间隙 |
@@ -190,16 +190,16 @@ flowchart LR
 | 指法编号范围 | 整数 `1..5` | `src/types/piano.ts` 中 `FingerNumber`（1 为大拇指，5 为小指） |
 | 力度归一化范围 | `0.15..1.0` | 保留音乐强弱对比，避免过小不可听或超出 `[0, 1]` |
 
-> 说明：前端 `resolvePhysicalTwoHandNotes`（`src/utils/handReach.ts`）会在 `HAND_ANCHOR_WINDOW_BEATS = 0.06` 拍的起音窗口内做跨手援救与整和弦一致释放，以保证三维钢琴键、瀑布流与半透明指尖一一同步，但这属于渲染期保护机制，绝不能替代谱面清洗阶段对 `maxOnsetSpan`、`crossBeatSpan` 与左右手分轨的源头治理。
+> 说明：前端 `resolvePhysicalTwoHandNotes`（`src/utils/handReach.ts`）仅在单手同一拍起音窗口（`HAND_ANCHOR_WINDOW_BEATS = 0.06` 拍）出现同时跨度超限（`> 13` 半音）或同时发声超限（`> 5` 音），且对侧手当前已有有效按键、候选音位于对侧手自然音区（右手 `>= E3`、左手 `<= C5`）与邻近距离（`<= 9` 半音、合跨 `<= 12` 半音）且不导致对侧手过载时才执行跨手援救；严禁把跨拍持续保持音借给空闲对侧手，超限保持音统一交由 `resolveSingleHandWholeChords` 整和弦干净释放（音频由延音踏板继续维持），并在 `TranslucentHands3D.planHands` 中清理已物理释放音符以杜绝休止间隙复活回跳。这属于渲染期保护机制，绝不能替代谱面清洗阶段对 `maxOnsetSpan`、`crossBeatSpan` 与左右手分轨的源头治理。
 >
 > 典型案例：《星际穿越：玉米地追逐》（`ost-cornfield-chase`）原谱曾有大量 `6` 拍长保持音与同手后续高音分解和弦叠加，导致跨拍实际保持跨度达 `11–14` 半音（如右手保持 `D5+E5+G5` 的同时击打 `E6`，左手保持 `F3` 的同时扫到 `F4`）。按本规范将超限保持音截断至新音起音前 `0.05` 拍干净抬指并确认 `63` 处小节级延音踏板完整覆盖后，跨拍保持跨度全部降至 `<= 10` 半音，视觉手势与听感均恢复自然连贯。
 
-### 3. 必跑手键几何位置核验脚本
+### 3. 必跑手键几何位置与时序突变核验脚本
 
-完成清洗与指法重算后，必须运行仓库内置的运动学核验工具 `scripts/audit_hand_key_alignment.mjs`：
+完成清洗与指法重算后，必须运行仓库内置的运动学与时序核验工具 `scripts/audit_hand_key_alignment.mjs`：
 
 ```bash
-# 全库离线运动学扫描（扫描全部 public/scores/*.json）
+# 全库离线运动学与时序扫描（扫描全部 public/scores/*.json 的起音与松键全时间轴）
 npm run check:hands
 
 # 定向扫描单首新增或修订曲目（最快定位问题拍位）
@@ -212,13 +212,18 @@ node scripts/audit_hand_key_alignment.mjs --song ost-lalaland-mia-sebastian --js
 node scripts/audit_hand_key_alignment.mjs --live
 ```
 
-该脚本直接加载真实三维手模骨骼 `public/models/hands/left.glb` 与 `public/models/hands/right.glb`，并动态同步 `src/utils/musicTheory.ts`、`src/utils/handReach.ts` 与 `src/scene/TranslucentHands3D.ts` 的实时求解常数。硬性通过门槛如下：
+该脚本直接加载真实三维手模骨骼 `public/models/hands/left.glb` 与 `public/models/hands/right.glb`，并直接执行实时 `src/utils/handReach.ts` 及同步 `src/utils/musicTheory.ts`、`src/scene/TranslucentHands3D.ts` 的求解常数，覆盖每首乐曲的全部起音与松键拍位。硬性通过门槛如下：
 
 - **幽灵亮键（Ghost Lit Keys）**：`= 0`（谱面点亮的琴键集合与三维指尖按压集合严格一对一匹配）；
 - **部分和弦丢音（Partial Chord Drops）**：`= 0`；
 - **指法冲突与倒置（Finger Conflicts & Inversions）**：`= 0`；
 - **指尖横向越界（Out-of-bounds X）**：`= 0`（离线阈值 `|tipWorld.x - keyX| <= 0.40 * WHITE_KEY_PITCH`；`--live` 模式要求 `maxErrKeys < 0.35`）；
 - **黑键纵深越界（Out-of-bounds Black Z）**：`= 0`（指尖落点须处于 `[KEY_BACK_Z, KEY_BACK_Z + BLACK_KEY_DEPTH]` 内）；
+- **不合理跨手借音（Unreasonable Cross-Hand Rescues）**：`= 0`（严禁借给空闲对侧手、严禁因跨拍保持跨度触发借音、严禁借早期保持音、严禁拉出自然音区或超出邻近距离上限 `9` 半音）；
+- **已释放音符复活与延音中途换手（Note Resurrections & Mid-Sustain Hand Swaps）**：`= 0`（被提前抬指释放的长保持音不得在后续休止或松键帧重新亮起，也不得在持续期间无声切换至对侧手）；
+- **非原谱折返闪现（Boomerang Jumps）**：`= 0`（严禁求解器引入 `<= 0.6s` 内先跳离 `>= 15` 半音再折返原位的幽灵来回闪现）；
+- **非原谱手掌瞬移与速度尖峰（Teleport / Velocity Spikes）**：`= 0`（严禁求解器引入 `< 0.3s` 跳变 `>= 15` 半音或手掌移速 `> 70` 键/秒的非原谱突变）；
+- **有效跨度超限（Excessive Active Spans）**：`= 0`（求解后单手同时跨度 `<= 13` 半音、跨拍跨度 `<= 10` 半音、同时按键 `<= 5` 音）；
 - 最终输出必须为 **`Offline Verdict: PASS`**（启用 `--live` 时同时要求 **`Live Verdict: PASS`**）。
 
 ---
@@ -344,7 +349,7 @@ PianoVis 通过 `src/utils/chordSymbol.ts` 统一执行和弦名称识别，并�
 - [ ] **来源与完整性**：核实作品号、调号、拍号与演奏版本，未混用同名或同片其他主题；反复记号（`D.C. al Fine`、`D.S.`、跳房子）已完整展开；多曲串联 MIDI 已精准裁切；无节拍网格漂移（`GRID_DRIFT`）或错误拉伸。
 - [ ] **空白与时间轴**：前导空小节已裁切（非弱起曲目满足 `firstBeat === 0.0` 且 `pickupBeats === 0`，弱起曲目保留合法拍内偏移）；尾部静音已截断；无零时长、过短毛刺（`< 1/32` 拍）与悬空不松键音符；总时长与参考误差 `< 2%`。
 - [ ] **主旋律与跟唱**：已离线运行 `extractLeadMelody(song)`，确认 `EMPTY = 0`、`BAD_OVERLAP = 0`；无高音点缀音、伴奏和弦或左手低音过门渗入主唱；左手主旋律曲目已专项确认命中正确；固定调与首调唱名及音域自然。
-- [ ] **双手与人体工学**：左右手声部保留原谱大谱表归属，无平行八度合轨错手，非原意无双手交叉；满足同拍起音跨度 `maxOnsetSpan <= 14` 半音（常规尽量 `<= 12`）、跨拍持续保持音跨度 `crossBeatSpan <= 10` 半音（超限长和声提前抬指并交由 `pedalEvents` 延音踏板维持）、单手并发 `<= 5` 音、`overlap = 0`、`sameFinger = 0`、`MIDI 21..108`、指法 `1..5`、力度 `0.15..1.0`；`npm run check:hands` 通过（`PASS`）。
+- [ ] **双手与人体工学**：左右手声部保留原谱大谱表归属，无平行八度合轨错手，非原意无双手交叉；满足同拍起音跨度 `maxOnsetSpan <= 14` 半音（常规尽量 `<= 12`）、跨拍持续保持音跨度 `crossBeatSpan <= 10` 半音（超限长和声提前抬指并交由 `pedalEvents` 延音踏板维持）、单手并发 `<= 5` 音、`overlap = 0`、`sameFinger = 0`、`MIDI 21..108`、指法 `1..5`、力度 `0.15..1.0`；`npm run check:hands` 空间与时序门禁（含不合理跨手借音、音符复活、折返闪现与非原谱速度尖峰均为 `0`）全部通过（`PASS`）。
 - [ ] **调号、和弦与预览**：`keySignature`、`timeSignature`、`bpm`、`tempoMarking` 与实际音符吻合；`chordSymbol` 在 3D 瀑布流、半透明双手与五线谱三处显示清晰无重叠裁切；`previewNotes`、`totalBeats`、`noteCount` 与外置 JSON 同步一致；已运行 `npm run generate:previews -- --song <song-id>` 更新首页封面预览。
 - [ ] **六处注册与 URL**：已完成 `public/scores/*.json`、`src/data/catalog/*`、`src/data/songDetails*`、`src/data/songMetaEn*`（`CJK = 0`）、`src/data/songPopularity.ts`、`src/data/songSlugs.ts` 全部六处登记，并同步更新 `docs/SCORE_SOURCES.md`；URL 短路径遵循全库唯一 kebab-case 原语言与拼音规范。
 - [ ] **构建与验图上线**：`npx tsc --noEmit` 与 `npm run build` 零错误；无头浏览器多视口验证 3D 瀑布流、五线谱与中英文界面零报错；上线后已核验线上 `/scores/<song-id>.json` 与 `/song/<slug>` 同步生效。

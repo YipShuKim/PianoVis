@@ -9,6 +9,15 @@ export const MAX_CROSS_BEAT_SPAN_SEMITONES = 10;
 /** Maximum span permitted when dynamically rescuing edge notes onto the opposite hand. */
 export const OTHER_HAND_RESCUE_MAX_SPAN = 12;
 
+/** Maximum distance from a rescued note to the receiving hand's nearest active note. */
+export const MAX_RESCUE_GAP_SEMITONES = 9;
+
+/** Lowest MIDI pitch the right hand may dynamically rescue from the left hand (E3). */
+export const MIN_RIGHT_RESCUE_MIDI = 52;
+
+/** Highest MIDI pitch the left hand may dynamically rescue from the right hand (C5). */
+export const MAX_LEFT_RESCUE_MIDI = 72;
+
 /** Anchor window (beats) treating near-simultaneous attacks as a single chord onset. */
 export const HAND_ANCHOR_WINDOW_BEATS = 0.06;
 
@@ -20,6 +29,13 @@ interface OnsetBucket {
   notes: NoteEvent[];
 }
 
+interface SimultaneousOverloadInfo {
+  overloaded: boolean;
+  cutoff: number;
+  lowIdx: number;
+  highIdx: number;
+}
+
 // Reusable module-level scratch buffers for zero-allocation per-frame resolution
 const scratchLeftRaw: NoteEvent[] = [];
 const scratchRightRaw: NoteEvent[] = [];
@@ -27,6 +43,13 @@ const scratchLeftOut: NoteEvent[] = [];
 const scratchRightOut: NoteEvent[] = [];
 const scratchAnchors: NoteEvent[] = [];
 const scratchEarlier: NoteEvent[] = [];
+const scratchTrialDst: NoteEvent[] = [];
+const scratchSimInfo: SimultaneousOverloadInfo = {
+  overloaded: false,
+  cutoff: 0,
+  lowIdx: -1,
+  highIdx: -1,
+};
 const scratchBucketPool: OnsetBucket[] = Array.from({ length: 16 }, () => ({
   repBeat: 0,
   notes: [],
@@ -116,24 +139,104 @@ function handNeedsRelief(sorted: readonly NoteEvent[]): boolean {
 }
 
 /**
- * Dynamically rescues edge notes from an overloaded hand onto the opposite hand
- * when the opposite hand stays within `OTHER_HAND_RESCUE_MAX_SPAN` (12 semitones),
- * `MAX_HAND_POLYPHONY` (5), and strictly non-crossing `max(LH) < min(RH)`.
+ * Inspects whether a sorted-ascending note list has a genuine simultaneous onset overload
+ * (`> 5` simultaneous notes or `> 13` semitones span inside the latest anchor onset window),
+ * populating `scratchSimInfo` with the anchor cutoff and lowest/highest anchor indices.
+ * Cross-beat stretch alone is NOT considered a simultaneous overload (earlier sustained chords
+ * are released cleanly via `resolveSingleHandWholeChords` while sustain pedal holds audio).
+ */
+function inspectSimultaneousOverload(sorted: readonly NoteEvent[]): void {
+  const len = sorted.length;
+  scratchSimInfo.overloaded = false;
+  scratchSimInfo.cutoff = 0;
+  scratchSimInfo.lowIdx = -1;
+  scratchSimInfo.highIdx = -1;
+  if (len <= 1) return;
+
+  let latestBeat = -Infinity;
+  for (let i = 0; i < len; i++) {
+    if (sorted[i].startBeat > latestBeat) latestBeat = sorted[i].startBeat;
+  }
+  const cutoff = latestBeat - HAND_ANCHOR_WINDOW_BEATS;
+  let anchorCount = 0;
+  let anchorMin = Infinity;
+  let anchorMax = -Infinity;
+  let lowIdx = -1;
+  let highIdx = -1;
+  for (let i = 0; i < len; i++) {
+    const n = sorted[i];
+    if (n.startBeat >= cutoff) {
+      anchorCount++;
+      if (n.midi < anchorMin) {
+        anchorMin = n.midi;
+        lowIdx = i;
+      }
+      if (n.midi > anchorMax) {
+        anchorMax = n.midi;
+        highIdx = i;
+      }
+    }
+  }
+  if (anchorCount <= 1) return;
+  if (anchorCount > MAX_HAND_POLYPHONY || anchorMax - anchorMin > MAX_HAND_SPAN_SEMITONES) {
+    scratchSimInfo.overloaded = true;
+    scratchSimInfo.cutoff = cutoff;
+    scratchSimInfo.lowIdx = lowIdx;
+    scratchSimInfo.highIdx = highIdx;
+  }
+}
+
+/**
+ * Dynamically rescues edge notes from a simultaneously overloaded anchor chord (`> 13`
+ * semitones or `> 5` notes at the same onset) onto an active opposite hand when:
+ * - The opposite hand is already active (`dst.length > 0`; never steal onto an idle hand
+ *   or pull a hand across the keyboard during an articulation gap);
+ * - The candidate belongs to the source hand's current anchor onset (never steal earlier
+ *   sustained notes, which belong to `resolveSingleHandWholeChords`);
+ * - The candidate stays inside the receiving hand's natural register (`>= E3` for RH,
+ *   `<= C5` for LH), satisfies strict non-crossing (`max(LH) < min(RH)`), and keeps the
+ *   receiving hand comfortable (`<= 12` semitones if simultaneous, `<= 10` cross-beat,
+ *   `<= 5` notes, and `!handNeedsRelief`).
  */
 function tryRescueEdgeNotes(
   src: NoteEvent[],
   dst: NoteEvent[],
   isSrcRight: boolean,
 ): void {
-  if (!handNeedsRelief(src)) return;
-  if (dst.length >= MAX_HAND_POLYPHONY) return;
+  if (dst.length === 0 || dst.length >= MAX_HAND_POLYPHONY) return;
+  inspectSimultaneousOverload(src);
+  if (!scratchSimInfo.overloaded) return;
 
-  let dstMin = dst.length > 0 ? dst[0].midi : Infinity;
-  let dstMax = dst.length > 0 ? dst[dst.length - 1].midi : -Infinity;
+  let dstMin = dst[0].midi;
+  let dstMax = dst[dst.length - 1].midi;
+  let dstLatestBeat = -Infinity;
+  for (let i = 0; i < dst.length; i++) {
+    if (dst[i].startBeat > dstLatestBeat) dstLatestBeat = dst[i].startBeat;
+  }
 
-  while (src.length > 1 && dst.length < MAX_HAND_POLYPHONY && handNeedsRelief(src)) {
-    const candidate = isSrcRight ? src[0] : src[src.length - 1];
-    const remainingEdge = isSrcRight ? src[1].midi : src[src.length - 2].midi;
+  while (dst.length < MAX_HAND_POLYPHONY && scratchSimInfo.overloaded) {
+    const candIdx = isSrcRight ? scratchSimInfo.lowIdx : scratchSimInfo.highIdx;
+    if (candIdx < 0) break;
+    const candidate = src[candIdx];
+
+    // Natural register guard: never pull RH into bass or LH into high treble
+    if (isSrcRight) {
+      if (candidate.midi > MAX_LEFT_RESCUE_MIDI) break;
+    } else {
+      if (candidate.midi < MIN_RIGHT_RESCUE_MIDI) break;
+    }
+
+    // Locate remaining inner edge among source anchor notes
+    let remainingEdge = isSrcRight ? Infinity : -Infinity;
+    for (let i = 0; i < src.length; i++) {
+      if (i === candIdx || src[i].startBeat < scratchSimInfo.cutoff) continue;
+      if (isSrcRight) {
+        if (src[i].midi < remainingEdge) remainingEdge = src[i].midi;
+      } else {
+        if (src[i].midi > remainingEdge) remainingEdge = src[i].midi;
+      }
+    }
+    if (!Number.isFinite(remainingEdge)) break;
 
     const nextDstMin = candidate.midi < dstMin ? candidate.midi : dstMin;
     const nextDstMax = candidate.midi > dstMax ? candidate.midi : dstMax;
@@ -145,20 +248,35 @@ function tryRescueEdgeNotes(
       if (nextDstMin <= remainingEdge) break;
     }
 
-    if (nextDstMax - nextDstMin > OTHER_HAND_RESCUE_MAX_SPAN) break;
+    // Proximity check: candidate must sit comfortably near the receiving hand's active notes
+    const nearestGap = isSrcRight
+      ? candidate.midi - dstMax
+      : dstMin - candidate.midi;
+    if (nearestGap > MAX_RESCUE_GAP_SEMITONES) break;
 
-    if (isSrcRight) {
-      src.shift();
-      dst.push(candidate);
-    } else {
-      src.pop();
-      dst.unshift(candidate);
-    }
+    const isSimultaneousWithDst =
+      Math.abs(candidate.startBeat - dstLatestBeat) <= HAND_ANCHOR_WINDOW_BEATS;
+    const maxAllowedSpan = isSimultaneousWithDst
+      ? OTHER_HAND_RESCUE_MAX_SPAN
+      : MAX_CROSS_BEAT_SPAN_SEMITONES;
+    if (nextDstMax - nextDstMin > maxAllowedSpan) break;
+
+    // Never overload the receiving hand or force it to drop its own notes
+    scratchTrialDst.length = 0;
+    for (let i = 0; i < dst.length; i++) scratchTrialDst.push(dst[i]);
+    scratchTrialDst.push(candidate);
+    sortByMidiAsc(scratchTrialDst);
+    if (handNeedsRelief(scratchTrialDst)) break;
+
+    src.splice(candIdx, 1);
+    dst.push(candidate);
+    sortByMidiAsc(dst);
     dstMin = nextDstMin;
     dstMax = nextDstMax;
-  }
+    if (candidate.startBeat > dstLatestBeat) dstLatestBeat = candidate.startBeat;
 
-  if (dst.length > 1) sortByMidiAsc(dst);
+    inspectSimultaneousOverload(src);
+  }
 }
 
 /**
@@ -342,9 +460,11 @@ function resolveSingleHandWholeChords(
  * and translucent fingertips stay 1:1 synchronized:
  *
  * 1. Deduplicates each hand by MIDI (prefer latest `startBeat`, then highest `velocity`).
- * 2. Dynamically rescues edge notes onto the opposite hand when the source hand is
- *    overloaded (>13 semitones, >5 notes, or >10 cross-beat stretch) and the opposite
- *    hand can play them cleanly (`span <= 12`, `count <= 5`, strict `max(LH) < min(RH)`).
+ * 2. Dynamically rescues edge notes ONLY from a simultaneously overloaded anchor chord
+ *    (`> 13` semitones or `> 5` notes at the same onset) onto an already-active opposite
+ *    hand inside its natural register (`>= E3` for RH, `<= C5` for LH), keeping `span <= 12`
+ *    (or `<= 10` cross-beat), `count <= 5`, strict `max(LH) < min(RH)`, and never overloading
+ *    the receiving hand. Never steals cross-beat sustains or pulls an idle opposite hand.
  * 3. Releases remaining unreachable earlier sustained chords **whole** (all-or-nothing
  *    by `0.06`-beat onset bucket) when cross-beat span exceeds 10 semitones or polyphony > 5.
  * 4. Audio in `PlaybackEngine` remains 100% full duration (sustain pedal holds released notes).

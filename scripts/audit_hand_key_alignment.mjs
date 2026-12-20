@@ -1771,11 +1771,26 @@ function solveIdleTargetToWorld(
     const surfTip = getKeySurfaceHeightAt(outTipWorld.x, outTipWorld.z, rX, rZ, 0.06, 0.14);
     const minTipY = surfTip > 0 ? surfTip + FINGER_TIP_SKIN_RADIUS[f] + hoverMargin : -Infinity;
     if (outTipWorld.y < minTipY) {
+      const liftY = minTipY - outTipWorld.y;
       outTipWorld.y = minTipY;
       _vecB.copy(outTipWorld).sub(_palmCenter).applyQuaternion(_invPalmQuat);
       _vecB.x *= invScaleX;
       _vecB.y *= C.INV_HAND_SCALE;
       _vecB.z *= C.INV_HAND_SCALE;
+      if (!chain.isThumb) {
+        const dx = _vecB.x - j0.x;
+        const dy = _vecB.y - j0.y;
+        const dz = _vecB.z - j0.z;
+        const dist = Math.hypot(dx, dy, dz);
+        const relaxFrac = Math.min(1, liftY / C.BLACK_KEY_HEIGHT);
+        const targetDist = Math.min(totalL * 0.965, dist + totalL * 0.032 * relaxFrac);
+        if (targetDist > dist + 1e-5) {
+          const remSq = targetDist * targetDist - dx * dx - dy * dy;
+          if (remSq > 0.0004) {
+            _vecB.z = Math.min(_vecB.z, j0.z - Math.sqrt(remSq));
+          }
+        }
+      }
     }
     ikInfo = solveFingerChainLocal(
       chain,
@@ -1811,10 +1826,16 @@ function solveIdleTargetToWorld(
         const dz = _vecB.z - j0.z;
         const dist = Math.hypot(dx, dy, dz);
         const horiz = Math.hypot(dx, dz);
-        if (ikInfo.theta0Deg > 35 && dist < totalL * 0.965) {
-          const remSq = (totalL * 0.965) * (totalL * 0.965) - dx * dx - dy * dy;
+        const archT = !chain.isThumb
+          ? THREE.MathUtils.smoothstep(ikInfo.theta0Deg, 22, 34)
+          : ikInfo.theta0Deg > 35
+            ? 1
+            : 0;
+        const desiredDist = totalL * THREE.MathUtils.lerp(0.935, 0.968, archT);
+        if ((archT > 0 || (!chain.isThumb && lift > 0.015)) && dist < desiredDist) {
+          const remSq = desiredDist * desiredDist - dx * dx - dy * dy;
           if (remSq > 0.0004) {
-            _vecB.z = j0.z - Math.sqrt(remSq);
+            _vecB.z = Math.min(_vecB.z, j0.z - Math.sqrt(remSq));
           }
         } else if (dist > totalL * 0.97 && horiz > 1e-4) {
           const allowHoriz = Math.sqrt(Math.max(0.0004, (totalL * 0.96) * (totalL * 0.96) - dy * dy));
@@ -6142,6 +6163,9 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
   let idleThumbStretch = 0;
   let idleSpanExcessive = 0;
   let idleThumbIntoActiveHand = 0;
+  let idle25ClawCount = 0;
+  let idle25MaxPipDeg = 0;
+  let idle25MinTheta2Deg = 0;
   let badFingeringSmallIntervalOuter = 0;
   let badFingeringWeak34OnThird = 0;
   let badFingeringThumbOnBlack = 0;
@@ -6321,6 +6345,13 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
             if (!t1.isActive || !t5.isActive) {
               if (Math.abs(t5.lastTipWorld.x - t1.lastTipWorld.x) / WHITE_KEY_PITCH > 8.5) idleSpanExcessive++;
             }
+            for (let fi = 1; fi < 5; fi++) {
+              const ch = rig.chains[fi];
+              if (ch.isActive || rig.upcomingByFinger[ch.finger]) continue;
+              if (ch.lastPipBendDeg > idle25MaxPipDeg) idle25MaxPipDeg = ch.lastPipBendDeg;
+              if (ch.lastTheta2Deg < idle25MinTheta2Deg) idle25MinTheta2Deg = ch.lastTheta2Deg;
+              if (ch.lastPipBendDeg > 58 && ch.lastTheta2Deg < -65) idle25ClawCount++;
+            }
           }
           if (song.id === 'etude-hanon-1' && Math.abs(beat - 14.55) < 0.05) {
             hanonLeftThumbX = +L.chains[0].lastTipWorld.x.toFixed(3);
@@ -6349,6 +6380,9 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     idleThumbStretch,
     idleSpanExcessive,
     idleThumbIntoActiveHand,
+    idle25ClawCount,
+    idle25MaxPipDeg: +idle25MaxPipDeg.toFixed(1),
+    idle25MinTheta2Deg: +idle25MinTheta2Deg.toFixed(1),
     badFingeringSmallIntervalOuter,
     badFingeringWeak34OnThird,
     badFingeringThumbOnBlack,
@@ -6367,6 +6401,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
       idleThumbStretch <= 10 &&
       idleSpanExcessive === 0 &&
       idleThumbIntoActiveHand <= 65 &&
+      idle25ClawCount === 0 &&
       badFingeringSmallIntervalOuter === 0 &&
       badFingeringWeak34OnThird <= 50 &&
       badFingeringIdleSqueeze <= 5 &&
@@ -7050,6 +7085,7 @@ async function main() {
       console.log(`idleThumbStretch (>4.5k)       : ${multiframe.idleThumbStretch}`);
       console.log(`idleSpanExcessive (>8.5k)      : ${multiframe.idleSpanExcessive}`);
       console.log(`idleThumbIntoActiveHand (<0.30): ${multiframe.idleThumbIntoActiveHand}`);
+      console.log(`idle25ClawCount (PIP>58&th2<-65): ${multiframe.idle25ClawCount} (maxPip=${multiframe.idle25MaxPipDeg}°, minTh2=${multiframe.idle25MinTheta2Deg}°)`);
       console.log(`badFingeringSmallIntervalOuter : ${multiframe.badFingeringSmallIntervalOuter}`);
       console.log(`badFingeringWeak34OnThird      : ${multiframe.badFingeringWeak34OnThird}`);
       console.log(`badFingeringThumbOnBlack       : ${multiframe.badFingeringThumbOnBlack}`);

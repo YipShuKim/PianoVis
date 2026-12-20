@@ -100,19 +100,20 @@ const WHITE_STRIKE_Z_OFFSET: Readonly<Record<FingerNumber, number>> = {
 const REST_CURVE_LOCAL: Readonly<
   Record<FingerNumber, { dx: number; dy: number; dz: number; phiDeg: number }>
 > = {
-  // Natural relaxed pianist arch: idle thumb rests comfortably on the white-key front apron beside index,
-  // while fingers 2-5 keep a gentle C-arch clear of black keys.
+  // Natural relaxed pianist arch ("holding an egg lightly"): idle thumb rests comfortably on the
+  // white-key front apron beside index, while fingers 2-5 extend forward in a gentle, open C-arch
+  // with soft fingertip pads hovering above the keys instead of hooking steeply downward.
   1: { dx: 0.018, dy: -0.006, dz: -0.077, phiDeg: 12 },
-  2: { dx: -0.004, dy: -0.018, dz: -0.058, phiDeg: 32 },
-  3: { dx: -0.008, dy: -0.020, dz: -0.062, phiDeg: 34 },
-  4: { dx: -0.016, dy: -0.018, dz: -0.058, phiDeg: 33 },
-  5: { dx: -0.016, dy: -0.012, dz: -0.050, phiDeg: 28 },
+  2: { dx: -0.004, dy: -0.013, dz: -0.075, phiDeg: 19 },
+  3: { dx: -0.008, dy: -0.014, dz: -0.080, phiDeg: 20 },
+  4: { dx: -0.016, dy: -0.013, dz: -0.074, phiDeg: 19 },
+  5: { dx: -0.016, dy: -0.009, dz: -0.060, phiDeg: 17 },
 };
 
 // Curl unused outer fingers towards a held white-key chord. Keep the extra
 // clearance for black keys and crossings, and let attack preparation take over.
 const TUCKED_THUMB = { dx: 0.014, dy: -0.010, dz: -0.077, phiDeg: 12 };
-const TUCKED_PINKY = { dx: -0.009, dy: -0.016, dz: -0.050, phiDeg: 28 };
+const TUCKED_PINKY = { dx: -0.009, dy: -0.013, dz: -0.060, phiDeg: 17 };
 
 function isWhiteChord(active: readonly NoteEvent[]) {
   return active.length >= 3 && active.every(n => !getCachedKeySpec(n.midi).isBlack);
@@ -477,6 +478,14 @@ interface FingerChain {
   /** Current smoothed fingertip position in aligned palm-local meter space (rigid during palm glides). */
   currentTipLocal: THREE.Vector3;
   targetTipLocal: THREE.Vector3;
+  /** Post-clearance continuous physical display tip & velocity (aligned palm-local meters, zero overshoot). */
+  displayTipLocal: THREE.Vector3;
+  displayTipVelLocal: THREE.Vector3;
+  displayTipInit: boolean;
+  wasActiveLastFrame: boolean;
+  isReattacking: boolean;
+  lastSolvedPhi: number;
+  lastSolvedMaxSplay: number | undefined;
   /** Visual state */
   aura: THREE.Mesh;
   auraMat: THREE.MeshBasicMaterial;
@@ -578,6 +587,11 @@ interface HandRig {
   lastBadgeKeySig: string;
   lastSettled: boolean;
   lastBeat: number;
+  prevDisplayBeat: number;
+  prevDisplaySong: SongDefinition | undefined;
+  displayPalmY: number;
+  displayPalmVelY: number;
+  displayPalmInit: boolean;
   lastActiveSig: number;
   lastUpcomingSig: number;
   lastSettingsSig: number;
@@ -691,6 +705,8 @@ export class TranslucentHands3D {
   ];
   private readonly tmpQuatL = new THREE.Quaternion();
   private readonly tmpQuatR = new THREE.Quaternion();
+  private tmpDampPos = 0;
+  private tmpDampVel = 0;
 
   // Reusable zero-allocation scratch buffers for ergonomic hand-shape solver
   private readonly resolvedLeftNotes: NoteEvent[] = [];
@@ -1014,6 +1030,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       lastBadgeKeySig: '',
       lastSettled: false,
       lastBeat: Number.NaN,
+      prevDisplayBeat: Number.NaN,
+      prevDisplaySong: undefined,
+      displayPalmY: palmCenter.y,
+      displayPalmVelY: 0,
+      displayPalmInit: false,
       lastActiveSig: 0,
       lastUpcomingSig: 0,
       lastSettingsSig: 0,
@@ -1255,6 +1276,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         restYaw,
         currentTipLocal: initTipLocal.clone(),
         targetTipLocal: initTipLocal.clone(),
+        displayTipLocal: initTipLocal.clone(),
+        displayTipVelLocal: new THREE.Vector3(),
+        displayTipInit: false,
+        wasActiveLastFrame: false,
+        isReattacking: false,
+        lastSolvedPhi: restCurve.phiDeg,
+        lastSolvedMaxSplay: undefined,
         aura: rig.auras[f - 1],
         auraMat: rig.auraMats[f - 1],
         badge: rig.badges[f - 1],
@@ -1300,6 +1328,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     _phiDeg: number,
     maxSplayOverride?: number,
   ): void {
+    chain.lastSolvedPhi = _phiDeg;
+    chain.lastSolvedMaxSplay = maxSplayOverride;
     const j0 = chain.restPosAligned[0];
     const [L0, L1, L2] = chain.lengths;
     const totalLen = L0 + L1 + L2;
@@ -2656,7 +2686,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         if (next.notes.some(mn => mn.midi === pn.midi && mn.id !== pn.id)) {
           const span = Math.max(1e-4, next.beat - pn.release);
           const phase = THREE.MathUtils.clamp((snapshot.currentBeat - pn.release) / span, 0, 1);
-          reattackPalmLiftY = Math.max(reattackPalmLiftY, 0.16 * Math.sin(Math.PI * phase));
+          reattackPalmLiftY = Math.max(reattackPalmLiftY, 0.05 * Math.sin(Math.PI * phase));
         }
       }
     }
@@ -2870,6 +2900,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     scaleX: number,
     invScaleX: number,
     hoverMargin: number,
+    featherScale = 1,
+    isReattack = false,
   ): void {
     this.tmpClearWorld
       .set(tipLocal.x * scaleX, tipLocal.y * HAND_SCALE, tipLocal.z * HAND_SCALE)
@@ -2880,12 +2912,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       this.tmpClearWorld.z,
       FINGER_FOOTPRINT_RX[finger],
       FINGER_FOOTPRINT_RZ[finger],
-      IDLE_FEATHER_X,
-      IDLE_FEATHER_Z,
+      isReattack ? 0 : IDLE_FEATHER_X * featherScale,
+      isReattack ? 0 : IDLE_FEATHER_Z * featherScale,
     );
     if (surfY <= 0) return;
-    const minTipY = surfY + FINGER_TIP_SKIN_RADIUS[finger] + hoverMargin;
+    const minTipY = surfY + FINGER_TIP_SKIN_RADIUS[finger] + (isReattack ? 0.006 : hoverMargin);
     if (this.tmpClearWorld.y < minTipY) {
+      const liftY = minTipY - this.tmpClearWorld.y;
       this.tmpClearWorld.y = minTipY;
       tipLocal
         .copy(this.tmpClearWorld)
@@ -2894,6 +2927,25 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       tipLocal.x *= invScaleX;
       tipLocal.y *= INV_HAND_SCALE;
       tipLocal.z *= INV_HAND_SCALE;
+      // When lifting an idle non-thumb finger above raised black keys, smoothly uncurl slightly
+      // along -Z (keeping lateral X fixed) so the arch stays open instead of hooking steeper.
+      const chain = rig.chains[finger - 1];
+      if (chain && !chain.isThumb) {
+        const j0 = chain.restPosAligned[0];
+        const totalL = chain.lengths[0] + chain.lengths[1] + chain.lengths[2];
+        const dx = tipLocal.x - j0.x;
+        const dy = tipLocal.y - j0.y;
+        const dz = tipLocal.z - j0.z;
+        const dist = Math.hypot(dx, dy, dz);
+        const relaxFrac = Math.min(1, liftY / BLACK_KEY_HEIGHT);
+        const targetDist = Math.min(totalL * 0.965, dist + totalL * 0.032 * relaxFrac);
+        if (targetDist > dist + 1e-5) {
+          const remSq = targetDist * targetDist - dx * dx - dy * dy;
+          if (remSq > 0.0004) {
+            tipLocal.z = Math.min(tipLocal.z, j0.z - Math.sqrt(remSq));
+          }
+        }
+      }
     }
   }
 
@@ -2949,17 +3001,23 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       this.tmpSolvedTipLocal.y *= INV_HAND_SCALE;
       this.tmpSolvedTipLocal.z *= INV_HAND_SCALE;
 
-      // If lifting approaches the 44 deg MCP extension ceiling, straighten along -Z only (keeping dx fixed so
-      // idle fingers never drift sideways across neighbors) so PIP arch angle shrinks and the tip lifts cleanly.
+      // When lifting an idle finger above keys, smoothly straighten along -Z (keeping dx fixed so
+      // idle fingers never drift sideways across neighbors) so MCP extension stays low and PIP arch relaxes.
       const dx = this.tmpSolvedTipLocal.x - j0.x;
       const dy = this.tmpSolvedTipLocal.y - j0.y;
       const dz = this.tmpSolvedTipLocal.z - j0.z;
       const dist = Math.hypot(dx, dy, dz);
       const horiz = Math.hypot(dx, dz);
-      if (chain.lastTheta0Deg > 35 && dist < totalL * 0.965) {
-        const remSq = (totalL * 0.965) * (totalL * 0.965) - dx * dx - dy * dy;
+      const archT = !chain.isThumb
+        ? THREE.MathUtils.smoothstep(chain.lastTheta0Deg, 22, 34)
+        : chain.lastTheta0Deg > 35
+          ? 1
+          : 0;
+      const desiredDist = totalL * THREE.MathUtils.lerp(0.935, 0.968, archT);
+      if ((archT > 0 || (!chain.isThumb && lift > 0.015)) && dist < desiredDist) {
+        const remSq = desiredDist * desiredDist - dx * dx - dy * dy;
         if (remSq > 0.0004) {
-          this.tmpSolvedTipLocal.z = j0.z - Math.sqrt(remSq);
+          this.tmpSolvedTipLocal.z = Math.min(this.tmpSolvedTipLocal.z, j0.z - Math.sqrt(remSq));
         }
       } else if (dist > totalL * 0.97 && horiz > 1e-4) {
         const allowHoriz = Math.sqrt(Math.max(0.0004, (totalL * 0.96) * (totalL * 0.96) - dy * dy));
@@ -4129,9 +4187,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       let desiredPhi = restCurve.phiDeg;
       const idleHoverMargin =
         !activeNote && upcomingNote
-          ? THREE.MathUtils.lerp(0.014, IDLE_HOVER_MARGIN, THREE.MathUtils.smoothstep(secondsToAttack, 0.02, 0.14))
+          ? THREE.MathUtils.lerp(0.005, IDLE_HOVER_MARGIN, THREE.MathUtils.smoothstep(secondsToAttack, 0.0, 0.12))
           : IDLE_HOVER_MARGIN;
       this.tmpIdleMargins[i] = idleHoverMargin;
+      chain.isReattacking = false;
 
       if (activeNote) {
         keyboard.getKeyStrikePoint(activeNote.midi, this.tmpVecB);
@@ -4266,13 +4325,14 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
               )
             : undefined;
         if (prevReattack && upcomingNote && upcoming && snapshot.currentBeat >= prevReattack.release - 1e-6) {
+          chain.isReattacking = true;
           const span = Math.max(1e-4, upcoming.beat - prevReattack.release);
           const phase = THREE.MathUtils.clamp((snapshot.currentBeat - prevReattack.release) / span, 0, 1);
           const arc = Math.sin(Math.PI * phase);
           keyboard.getKeyStrikePoint(upcomingNote.midi, this.tmpVecB);
           const spec = getCachedKeySpec(upcomingNote.midi);
           if (!spec.isBlack) this.tmpVecB.z = KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
-          this.tmpVecB.y += ACTIVE_TIP_Y_PAD[f] + 0.20 * arc;
+          this.tmpVecB.y += ACTIVE_TIP_Y_PAD[f] + 0.15 * arc;
           chain.targetTipLocal
             .copy(this.tmpVecB)
             .sub(rig.palmCenter)
@@ -4283,7 +4343,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           desiredPhi = chain.isThumb ? 12 : spec.isBlack ? 32 : 38;
           chain.targetGlow = 0.22 * (1 - arc * 0.5);
         } else if (upcomingNote && upcoming) {
-          const prepare = 1 - THREE.MathUtils.smoothstep(secondsToAttack, 0.04, 0.22);
+          const prepare = 1 - THREE.MathUtils.smoothstep(secondsToAttack, 0.015, 0.24);
           if (prepare > 0) {
             keyboard.getKeyStrikePoint(upcomingNote.midi, this.tmpVecB);
             const spec = getCachedKeySpec(upcomingNote.midi);
@@ -4330,7 +4390,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
               }
             }
             this.tmpVecB.x = prepWorldX - rig.palmCenter.x;
-            this.tmpVecB.y += FINGER_TIP_SKIN_RADIUS[f] + 0.024 + Math.min(0.12, secondsToAttack * 1.0) - rig.palmCenter.y;
+            this.tmpVecB.y += FINGER_TIP_SKIN_RADIUS[f] + 0.006 + Math.min(0.11, secondsToAttack * 0.85) - rig.palmCenter.y;
             this.tmpVecB.z -= rig.palmCenter.z;
             this.tmpVecB.applyQuaternion(this.tmpInvPalmQuat).multiplyScalar(INV_HAND_SCALE);
             this.tmpVecB.x /= spreadX;
@@ -4343,12 +4403,16 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
               this.tmpVecA.multiplyScalar(clampedD / prepDist);
               this.tmpVecB.copy(j0Aligned).add(this.tmpVecA);
             }
-            chain.targetTipLocal.lerp(this.tmpVecB, prepare * 0.75);
+            chain.targetTipLocal.lerp(this.tmpVecB, prepare * 0.92);
             desiredPhi = THREE.MathUtils.lerp(desiredPhi, chain.isThumb ? 12 : spec.isBlack ? 34 : 44, prepare);
             chain.targetGlow = 0.14 * prepare;
           }
         }
-        this.liftIdleTipLocalAboveKeys(rig, f, chain.targetTipLocal, scaleX, invScaleX, idleHoverMargin);
+        const prepFeatherScale =
+          upcomingNote && !getCachedKeySpec(upcomingNote.midi).isBlack
+            ? THREE.MathUtils.smoothstep(secondsToAttack, 0.015, 0.14)
+            : 1;
+        this.liftIdleTipLocalAboveKeys(rig, f, chain.targetTipLocal, scaleX, invScaleX, idleHoverMargin, prepFeatherScale, chain.isReattacking);
       }
 
       this.tmpDesiredPhis[i] = desiredPhi;
@@ -4400,7 +4464,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           this.tmpSolvedTipLocal.z *= INV_HAND_SCALE;
         }
       }
-      this.liftIdleTipLocalAboveKeys(rig, chain.finger, this.tmpSolvedTipLocal, scaleX, invScaleX, this.tmpIdleMargins[i]);
+      const upN = rig.upcomingByFinger[chain.finger];
+      const prepFeather =
+        upN && !getCachedKeySpec(upN.midi).isBlack
+          ? THREE.MathUtils.smoothstep(secondsToAttack, 0.015, 0.14)
+          : 1;
+      this.liftIdleTipLocalAboveKeys(rig, chain.finger, this.tmpSolvedTipLocal, scaleX, invScaleX, this.tmpIdleMargins[i], prepFeather, chain.isReattacking);
       this.solveFingerChain(rig, chain, this.tmpSolvedTipLocal, this.tmpDesiredPhis[i]);
       this.applyIdleFingerClearance(rig, chain, this.tmpDesiredPhis[i], scaleX, invScaleX, this.tmpIdleMargins[i]);
       this.cacheChainWorldJoints(rig, chain, scaleX);
@@ -4592,6 +4661,224 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       this.rightRig.palmGroup.visible
     ) {
       this.enforceTwoHand3DClearance(this.leftRig, this.rightRig);
+    }
+
+    // Pass 5: continuous critically-damped physical fingertip motion during playback (zero teleport, zero overshoot)
+    if (runLeft && !muteLeft && this.leftRig.loaded && this.leftRig.palmGroup.visible) {
+      this.applyContinuousFingerMotion(this.leftRig, dt, snapshot);
+    }
+    if (runRight && !muteRight && this.rightRig.loaded && this.rightRig.palmGroup.visible) {
+      this.applyContinuousFingerMotion(this.rightRig, dt, snapshot);
+    }
+  }
+
+  /**
+   * Closed-form critically-damped scalar spring with physical velocity ceiling and zero overshoot.
+   * Writes result into `this.tmpDampPos` / `this.tmpDampVel` (zero allocations).
+   */
+  private stepCriticallyDampedAxis(
+    cur: number,
+    target: number,
+    vel: number,
+    smoothTime: number,
+    maxSpeed: number,
+    dt: number,
+  ): void {
+    const safeTau = Math.max(1e-4, smoothTime);
+    const omega = 2 / safeTau;
+    const x = omega * dt;
+    const exp = Math.exp(-x);
+    let delta = cur - target;
+    const maxChange = maxSpeed * safeTau;
+    if (delta > maxChange) delta = maxChange;
+    else if (delta < -maxChange) delta = -maxChange;
+    const clampedTarget = cur - delta;
+    const temp = (vel + omega * delta) * dt;
+    let nextVel = (vel - omega * temp) * exp;
+    let nextPos = clampedTarget + (delta + temp) * exp;
+    // Zero-overshoot guard
+    if ((target - cur > 0) === (nextPos > target)) {
+      nextPos = target;
+      nextVel = 0;
+    }
+    // Physical per-frame speed ceiling so extreme target jumps accelerate smoothly without teleporting
+    const maxStep = maxSpeed * dt;
+    const step = nextPos - cur;
+    if (step > maxStep) {
+      nextPos = cur + maxStep;
+      nextVel = maxSpeed;
+    } else if (step < -maxStep) {
+      nextPos = cur - maxStep;
+      nextVel = -maxSpeed;
+    }
+    this.tmpDampPos = nextPos;
+    this.tmpDampVel = nextVel;
+  }
+
+  /**
+   * Pass 5: smoothly integrates rendered fingertips toward their post-clearance solved targets during
+   * live playback using critically-damped physical acceleration/deceleration (eliminates single-frame
+   * downstroke/release/reattack teleports while snapping to exact audited poses on pause or seek).
+   */
+  private applyContinuousFingerMotion(
+    rig: HandRig,
+    dt: number,
+    snapshot: PlaybackSnapshot,
+  ): void {
+    const spreadX = rig.currentPalmSpreadX;
+    const scaleX = HAND_SCALE * spreadX;
+    const invScaleX = 1 / scaleX;
+    this.tmpEuler.set(rig.currentPitch, rig.currentYaw, rig.currentRoll, 'YXZ');
+    this.tmpPalmQuat.setFromEuler(this.tmpEuler);
+    this.tmpInvPalmQuat.copy(this.tmpPalmQuat).invert();
+
+    const songChanged = rig.prevDisplaySong !== this.plannedSong;
+    const beatJump =
+      !Number.isFinite(rig.prevDisplayBeat) ||
+      Math.abs(snapshot.currentBeat - rig.prevDisplayBeat) > 1.25 ||
+      snapshot.currentBeat < rig.prevDisplayBeat - 0.05;
+    const snapImmediate = !snapshot.isPlaying || songChanged || beatJump;
+
+    rig.prevDisplaySong = this.plannedSong;
+    rig.prevDisplayBeat = snapshot.currentBeat;
+
+    // Smooth palmCenter.y during playback so Pass 3/4 vertical clamps never teleport the hand
+    const targetPalmY = rig.palmCenter.y;
+    const prevPalmY = rig.displayPalmInit ? rig.displayPalmY : targetPalmY;
+    if (snapImmediate || !rig.displayPalmInit) {
+      rig.displayPalmY = targetPalmY;
+      rig.displayPalmVelY = 0;
+      rig.displayPalmInit = true;
+    } else {
+      const palmMovingDown = targetPalmY < rig.displayPalmY - 1e-4;
+      this.stepCriticallyDampedAxis(
+        rig.displayPalmY,
+        targetPalmY,
+        rig.displayPalmVelY,
+        palmMovingDown ? 0.026 : 0.036,
+        palmMovingDown ? 3.2 : 2.8,
+        dt,
+      );
+      rig.displayPalmY = Math.max(WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET, this.tmpDampPos);
+      rig.displayPalmVelY = this.tmpDampVel;
+      rig.palmCenter.y = rig.displayPalmY;
+      rig.palmGroup.position.y = rig.displayPalmY;
+    }
+    const palmDeltaY = rig.displayPalmY - prevPalmY;
+
+    for (let i = 0; i < rig.chains.length; i++) {
+      const ch = rig.chains[i];
+      // Convert exact post-Pass-4 world fingertip target into aligned palm-local meter space
+      // relative to the smoothed palm height
+      this.tmpSolvedTipLocal
+        .copy(ch.lastTipWorld)
+        .sub(rig.palmCenter)
+        .applyQuaternion(this.tmpInvPalmQuat);
+      this.tmpSolvedTipLocal.x *= invScaleX;
+      this.tmpSolvedTipLocal.y *= INV_HAND_SCALE;
+      this.tmpSolvedTipLocal.z *= INV_HAND_SCALE;
+
+      if (snapImmediate || !ch.displayTipInit) {
+        ch.displayTipLocal.copy(this.tmpSolvedTipLocal);
+        ch.displayTipVelLocal.set(0, 0, 0);
+        ch.displayTipInit = true;
+        ch.wasActiveLastFrame = ch.isActive;
+        continue;
+      }
+
+      // Compensate local Y for palm Y shift so vertical spring regulates true world-space fingertip speed
+      // while keeping X/Z strictly palm-local (zero horizontal rubber/jelly lag during palm glides).
+      ch.displayTipLocal.y -= palmDeltaY * INV_HAND_SCALE;
+
+      const movingDown = this.tmpSolvedTipLocal.y < ch.displayTipLocal.y - 1e-4;
+      let tauX: number;
+      let tauY: number;
+      let tauZ: number;
+      let maxSpeedYWorld: number;
+      let maxSpeedXZWorld: number;
+
+      if (ch.isActive) {
+        if (movingDown) {
+          // Crisp physical downstroke synchronized with keybed depression (zero beat lag, zero snap)
+          tauX = 0.014;
+          tauY = 0.018;
+          tauZ = 0.016;
+          maxSpeedYWorld = 5.2;
+          maxSpeedXZWorld = 10.0;
+        } else {
+          // Steady active hold tracking live keybed
+          tauX = 0.016;
+          tauY = 0.018;
+          tauZ = 0.018;
+          maxSpeedYWorld = 3.8;
+          maxSpeedXZWorld = 10.0;
+        }
+      } else if (ch.isReattacking) {
+        // Continuous same-key reattack bounce arc
+        tauX = 0.018;
+        tauY = 0.020;
+        tauZ = 0.020;
+        maxSpeedYWorld = 4.2;
+        maxSpeedXZWorld = 8.0;
+      } else if (!movingDown) {
+        // Release & upward lift: lift Y cleanly first before retracting Z over black keys
+        tauX = 0.040;
+        tauY = 0.036;
+        tauZ = 0.050;
+        maxSpeedYWorld = 3.6;
+        maxSpeedXZWorld = 7.5;
+      } else {
+        // Idle preparatory descent & horizontal glide
+        tauX = 0.034;
+        tauY = 0.032;
+        tauZ = 0.038;
+        maxSpeedYWorld = 3.6;
+        maxSpeedXZWorld = 7.5;
+      }
+
+      this.stepCriticallyDampedAxis(
+        ch.displayTipLocal.x,
+        this.tmpSolvedTipLocal.x,
+        ch.displayTipVelLocal.x,
+        tauX,
+        maxSpeedXZWorld * invScaleX,
+        dt,
+      );
+      ch.displayTipLocal.x = this.tmpDampPos;
+      ch.displayTipVelLocal.x = this.tmpDampVel;
+
+      this.stepCriticallyDampedAxis(
+        ch.displayTipLocal.y,
+        this.tmpSolvedTipLocal.y,
+        ch.displayTipVelLocal.y,
+        tauY,
+        maxSpeedYWorld * INV_HAND_SCALE,
+        dt,
+      );
+      ch.displayTipLocal.y = this.tmpDampPos;
+      ch.displayTipVelLocal.y = this.tmpDampVel;
+
+      this.stepCriticallyDampedAxis(
+        ch.displayTipLocal.z,
+        this.tmpSolvedTipLocal.z,
+        ch.displayTipVelLocal.z,
+        tauZ,
+        maxSpeedXZWorld * INV_HAND_SCALE,
+        dt,
+      );
+      ch.displayTipLocal.z = this.tmpDampPos;
+      ch.displayTipVelLocal.z = this.tmpDampVel;
+
+      ch.wasActiveLastFrame = ch.isActive;
+
+      // Re-solve skeleton from smoothed display tip whenever palm or finger smoothed away from raw target
+      if (
+        Math.abs(rig.displayPalmY - targetPalmY) > 1e-5 ||
+        ch.displayTipLocal.distanceToSquared(this.tmpSolvedTipLocal) > 1e-10
+      ) {
+        this.solveFingerChain(rig, ch, ch.displayTipLocal, ch.lastSolvedPhi, ch.lastSolvedMaxSplay);
+        this.cacheChainWorldJoints(rig, ch, scaleX);
+      }
     }
   }
 

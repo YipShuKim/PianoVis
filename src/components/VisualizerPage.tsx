@@ -28,6 +28,7 @@ import { LeadMelodyNote } from '../utils/leadMelody';
 import { reportClientEvent } from '../utils/clientErrorLogger';
 import { PianoStage3D } from './PianoStage3D';
 import { SheetMusicView } from './SheetMusicView';
+import { planDisplaySongForHands } from '../scene/TranslucentHands3D';
 import { ControlBar } from './ControlBar';
 import { SettingsDrawer } from './SettingsDrawer';
 import { SongInfoDrawer } from './SongInfoDrawer';
@@ -252,6 +253,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     // Rebuild initial fallback only when song changes; live frames flow via snapshotRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [song],
+  );
+  const sheetDisplaySong = useMemo(
+    () => planDisplaySongForHands(song, settings.handMode),
+    [song, settings.handMode],
   );
   const snapshotRef = useRef<PlaybackSnapshot>(initialSnapshot);
 
@@ -1115,7 +1120,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         {settings.mode === 'sheet' && (
           <section className="stage-sheet-pane" aria-label="五线谱视图">
             <SheetMusicView
-              song={song}
+              song={sheetDisplaySong}
               snapshot={sheetSnapshot}
               snapshotRef={snapshotRef}
               wakeRef={sheetWakeRef}

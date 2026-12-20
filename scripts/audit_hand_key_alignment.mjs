@@ -29,11 +29,13 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import * as THREE from 'three';
+import { buildSync } from 'esbuild';
 import { hands, createHandPlanner } from './hand_planner.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -46,10 +48,13 @@ const ROOT = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
 const FLAG_LIVE = args.includes('--live');
 const FLAG_LIVE_ONLY = args.includes('--live-only');
+const FLAG_OFFLINE_ONLY = args.includes('--offline-only');
+const FLAG_MULTIFRAME_ONLY = args.includes('--multiframe-only');
 const FLAG_JSON = args.includes('--json');
 const songArgIdx = args.indexOf('--song');
 const FILTER_SONG = songArgIdx >= 0 ? args[songArgIdx + 1] : null;
-const RUN_OFFLINE = !FLAG_LIVE_ONLY;
+const RUN_OFFLINE = !FLAG_LIVE_ONLY && !FLAG_MULTIFRAME_ONLY;
+const RUN_MULTIFRAME = !FLAG_LIVE_ONLY;
 const RUN_LIVE = FLAG_LIVE || FLAG_LIVE_ONLY;
 
 // Thresholds
@@ -248,6 +253,12 @@ function loadLiveConstants() {
 
   const MIN_PALM_SEPARATION_X =
     matchNum(handsSrc, /MIN_PALM_SEPARATION_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 4.4, 'MIN_PALM_SEPARATION_X') *
+    WHITE_KEY_PITCH;
+  const IDLE_YIELD_PALM_SEPARATION_X =
+    matchNum(handsSrc, /IDLE_YIELD_PALM_SEPARATION_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 9.2, 'IDLE_YIELD_PALM_SEPARATION_X') *
+    WHITE_KEY_PITCH;
+  const BOTH_IDLE_PALM_SEPARATION_X =
+    matchNum(handsSrc, /BOTH_IDLE_PALM_SEPARATION_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 8.6, 'BOTH_IDLE_PALM_SEPARATION_X') *
     WHITE_KEY_PITCH;
   const CROSSING_TRIGGER_GAP_X =
     matchNum(handsSrc, /CROSSING_TRIGGER_GAP_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 0.5, 'CROSSING_TRIGGER_GAP_X') *
@@ -456,6 +467,8 @@ function loadLiveConstants() {
     hasWhiteAlleyRefine,
     hasTwoHand3DClearance,
     MIN_PALM_SEPARATION_X,
+    IDLE_YIELD_PALM_SEPARATION_X,
+    BOTH_IDLE_PALM_SEPARATION_X,
     CROSSING_TRIGGER_GAP_X,
     MAX_PUSH_REACH_OFFSET_X,
     MAX_COLLISION_YAW_RAD,
@@ -1284,35 +1297,43 @@ function applyTwoHandCollisionAvoidance(left, right, C) {
 
   const rawLeft = left.targetPalmX;
   const rawRight = right.targetPalmX;
-  let leftInnerX = rawLeft + 0.85 * left.spreadX;
+  let leftInnerX = rawLeft + 0.95 * left.spreadX;
   if (left.activeNotes) {
     for (let k = 0; k < left.activeNotes.length; k++) {
-      const kx = left.activeNotes[k]._x + 0.12;
+      const kx = left.activeNotes[k]._x + 0.14;
       if (kx > leftInnerX) leftInnerX = kx;
     }
   }
-  let rightInnerX = rawRight - 0.85 * right.spreadX;
+  let rightInnerX = rawRight - 0.95 * right.spreadX;
   if (right.activeNotes) {
     for (let k = 0; k < right.activeNotes.length; k++) {
-      const kx = right.activeNotes[k]._x - 0.12;
+      const kx = right.activeNotes[k]._x - 0.14;
       if (kx < rightInnerX) rightInnerX = kx;
     }
   }
   const gap = rawRight - rawLeft;
-  const innerOverlap = C.hasInterFingerSep ? leftInnerX - rightInnerX + 0.24 : -1;
-  if (gap >= C.MIN_PALM_SEPARATION_X && innerOverlap <= 0) return;
+  const singleIdle = Boolean(left.hasActive) !== Boolean(right.hasActive);
+  const bothIdle = !left.hasActive && !right.hasActive;
+  const minSepX = singleIdle
+    ? C.IDLE_YIELD_PALM_SEPARATION_X
+    : bothIdle
+      ? C.BOTH_IDLE_PALM_SEPARATION_X
+      : C.MIN_PALM_SEPARATION_X;
+  const innerPad = singleIdle ? 0.56 : bothIdle ? 0.44 : 0.28;
+  const innerOverlap = C.hasInterFingerSep ? leftInnerX - rightInnerX + innerPad : -1;
+  if (gap >= minSepX && innerOverlap <= 0) return;
 
-  const deficit = Math.max(C.MIN_PALM_SEPARATION_X - gap, innerOverlap);
+  const deficit = Math.max(minSepX - gap, innerOverlap);
   if (left.hasActive && !right.hasActive) {
     right.targetPalmX = rawRight + deficit;
     const pushR = right.targetPalmX - rawRight;
-    right.targetYaw = Math.min(0.18, (pushR / (C.WHITE_KEY_PITCH * 2.4)) * 0.16);
+    right.targetYaw = Math.min(0.14, (pushR / (C.WHITE_KEY_PITCH * 2.8)) * 0.14);
     return;
   }
   if (right.hasActive && !left.hasActive) {
     left.targetPalmX = rawLeft - deficit;
     const pushL = rawLeft - left.targetPalmX;
-    left.targetYaw = -Math.min(0.18, (pushL / (C.WHITE_KEY_PITCH * 2.4)) * 0.16);
+    left.targetYaw = -Math.min(0.14, (pushL / (C.WHITE_KEY_PITCH * 2.8)) * 0.14);
     return;
   }
   if (!left.hasActive && !right.hasActive) {
@@ -2065,7 +2086,6 @@ function createPhysicalKeyLookup(keySpecs, C) {
   return { getPhysicalMidiAt, maxBlackKeySideClipPen, blacks };
 }
 
-// ---------------------------------------------------------------------------
 function findPoseIndexAtBeat(poses, beat) {
   let lo = 0;
   let hi = poses.length;
@@ -2912,7 +2932,15 @@ function runInterFingerSeparationAudit(state, otherState, keySpecs, C, getKeySur
           _sepTargetW.copy(state.tipW[1]);
           _sepTargetW.x -= sign * (def1k + 0.035);
           _sepTargetW.z += 0.05;
+          if (j2Gap < 0) _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[k].y + 0.20);
           resolveIdleWorld(1, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[1] - 0.04);
+          if (!state.activeByFinger[k] && (state.j2W[k].x - state.j2W[1].x) * sign < 0.04) {
+            const remJ2 = 0.06 - (state.j2W[k].x - state.j2W[1].x) * sign;
+            _sepTargetW.copy(state.tipW[k]);
+            _sepTargetW.x += sign * remJ2;
+            _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[1].y + 0.22);
+            resolveIdleWorld(k, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[k] - 0.02);
+          }
         } else if (!state.activeByFinger[k]) {
           _sepTargetW.copy(state.tipW[k]);
           const outerLim = k < 5 && state.activeByFinger[k + 1] ? state.tipW[k + 1].x - sign * 0.04 : sign * 1e6;
@@ -2921,6 +2949,13 @@ function runInterFingerSeparationAudit(state, otherState, keySpecs, C, getKeySur
           _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[1].y + 0.25);
           resolveIdleWorld(k, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[k] - 0.02);
         }
+      }
+    } else if (!state.activeByFinger[1] && !state.activeByFinger[2]) {
+      const j2Gap = (state.j2W[2].x - state.j2W[1].x) * sign;
+      if (j2Gap < -0.015 && state.j2W[2].y - state.tipW[1].y < 0.06) {
+        _sepTargetW.copy(state.tipW[2]);
+        _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[1].y + 0.20);
+        resolveIdleWorld(2, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[2] - 0.02);
       }
     }
 
@@ -5870,9 +5905,486 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
 }
 
 // ---------------------------------------------------------------------------
+// Fast pure-Node full-catalog multi-frame jitter, convergence & fingering audit
+// ---------------------------------------------------------------------------
+async function runFullCatalogMultiFrameAndFingeringAudit(C) {
+  const t0 = Date.now();
+  const prevDoc = globalThis.document;
+  if (typeof globalThis.document === 'undefined') {
+    globalThis.document = {
+      createElement: () => ({
+        width: 128,
+        height: 128,
+        getContext: () => ({
+          createRadialGradient: () => ({ addColorStop: () => {} }),
+          fillRect: () => {},
+          clearRect: () => {},
+          measureText: (t) => ({ width: (t || '').length * 24 }),
+          beginPath: () => {},
+          moveTo: () => {},
+          lineTo: () => {},
+          arc: () => {},
+          closePath: () => {},
+          fill: () => {},
+          stroke: () => {},
+          fillText: () => {},
+        }),
+      }),
+    };
+  }
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pianovis-mf-audit-'));
+  const entryPath = path.join(tmpDir, 'entry.ts');
+  const bundlePath = path.join(tmpDir, 'bundle.mjs');
+  const rootPosix = ROOT.replace(/\\/g, '/');
+  fs.writeFileSync(
+    entryPath,
+    [
+      "export * as THREE from 'three';",
+      `export { TranslucentHands3D, planDisplaySongForHands } from '${rootPosix}/src/scene/TranslucentHands3D.ts';`,
+      `export { getCachedKeySpec } from '${rootPosix}/src/scene/PianoKeyboard3D.ts';`,
+      `export { WHITE_KEY_PITCH, WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z } from '${rootPosix}/src/utils/musicTheory.ts';`,
+      `export { SONGS } from '${rootPosix}/src/data/songs/index.ts';`,
+    ].join('\n'),
+  );
+
+  let mod;
+  try {
+    buildSync({
+      entryPoints: [entryPath],
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      target: 'node20',
+      outfile: bundlePath,
+      absWorkingDir: ROOT,
+      nodePaths: [path.join(ROOT, 'node_modules')],
+    });
+    mod = await import('file:///' + bundlePath.replace(/\\/g, '/'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  const {
+    THREE: T3,
+    TranslucentHands3D,
+    planDisplaySongForHands,
+    getCachedKeySpec,
+    WHITE_KEY_PITCH,
+    WHITE_KEY_TOP_Y,
+    BLACK_KEY_HEIGHT,
+    KEY_BACK_Z,
+    BLACK_KEY_DEPTH,
+    KEY_FRONT_Z,
+    SONGS,
+  } = mod;
+  TranslucentHands3D.prototype.loadHandGLB = () => {};
+
+  const loadNodes = (relPath) => {
+    const buf = fs.readFileSync(path.join(ROOT, relPath));
+    return JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8')).nodes || [];
+  };
+  const buildRigScene = (nodes) => {
+    const root = new T3.Group();
+    const bones = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!n.name || n.name === 'Armature' || n.name.includes('Mesh') || n.name.includes('Hand')) continue;
+      const b = new T3.Bone();
+      b.name = n.name;
+      if (n.translation) b.position.set(n.translation[0], n.translation[1], n.translation[2]);
+      if (n.rotation) b.quaternion.set(n.rotation[0], n.rotation[1], n.rotation[2], n.rotation[3]);
+      bones.push(b);
+      root.add(b);
+    }
+    const sm = new T3.SkinnedMesh(new T3.BufferGeometry(), new T3.MeshBasicMaterial());
+    sm.skeleton = new T3.Skeleton(bones);
+    root.add(sm);
+    return root;
+  };
+
+  const kb = {
+    getKeyStrikePoint(midi, out) {
+      const spec = getCachedKeySpec(midi);
+      const yBase = spec.isBlack ? WHITE_KEY_TOP_Y + BLACK_KEY_HEIGHT : WHITE_KEY_TOP_Y;
+      const z = spec.isBlack ? KEY_BACK_Z + BLACK_KEY_DEPTH * 0.56 : KEY_FRONT_Z - 0.34;
+      out.set(spec.x, yBase - 0.085, z);
+      return out;
+    },
+  };
+  const settings = {
+    showHands: true,
+    showDynamics: true,
+    handMode: 'both',
+    noteBadgeMode: 'none',
+    solfegeSystem: 'fixed',
+    playbackSpeed: 1.0,
+  };
+
+  const hands = new TranslucentHands3D();
+  hands.setupRigFromGLTF(hands.leftRig, buildRigScene(loadNodes('public/models/hands/left.glb')));
+  hands.setupRigFromGLTF(hands.rightRig, buildRigScene(loadNodes('public/models/hands/right.glb')));
+
+  // Verify VisualizerPage passes planned displaySong to SheetMusicView
+  const visSrc = readText('src/components/VisualizerPage.tsx');
+  const sheetUsesPlanned =
+    visSrc.includes('planDisplaySongForHands(') && /<SheetMusicView[\s\S]{0,120}song=\{sheetDisplaySong\}/.test(visSrc);
+
+  // Load all builtin songs + all public/scores/*.json
+  const songs = [];
+  const seen = new Set();
+  for (const s of SONGS) {
+    if (!s?.notes?.length) continue;
+    if (FILTER_SONG && s.id !== FILTER_SONG) continue;
+    songs.push(s);
+    seen.add(s.id);
+  }
+  const scoresDir = path.join(ROOT, 'public/scores');
+  for (const f of fs.readdirSync(scoresDir).filter((x) => x.endsWith('.json')).sort()) {
+    const id = f.slice(0, -5);
+    if (seen.has(id)) continue;
+    if (FILTER_SONG && id !== FILTER_SONG) continue;
+    const raw = JSON.parse(fs.readFileSync(path.join(scoresDir, f), 'utf8'));
+    if (!raw.notes?.length) continue;
+    songs.push({
+      id,
+      bpm: raw.bpm || 100,
+      totalBeats: raw.totalBeats || (raw.notes[raw.notes.length - 1].startBeat + 4),
+      notes: raw.notes,
+      pedalEvents: raw.pedalEvents || [],
+      dynamics: [],
+      keySignature: { tonic: 'C', mode: 'major', sharps: 0, labelZh: 'C', labelEn: 'C' },
+    });
+  }
+
+  const getActiveAt = (notes, beat) => {
+    let lo = 0;
+    let hi = notes.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (notes[mid].startBeat <= beat + 1e-6) lo = mid + 1;
+      else hi = mid;
+    }
+    const out = [];
+    for (let i = lo - 1; i >= 0; i--) {
+      const n = notes[i];
+      if (n.startBeat + n.durationBeats > beat + 1e-6) out.push(n);
+      else if (beat - n.startBeat > 24) break;
+    }
+    return out;
+  };
+
+  const pickDangerBeats = (song) => {
+    const notes = song.notes;
+    const onsetSet = new Set();
+    for (let i = 0; i < notes.length; i++) onsetSet.add(Math.round(notes[i].startBeat * 1000) / 1000);
+    const allOnsets = Array.from(onsetSet).sort((a, b) => a - b);
+    const step = Math.max(1, Math.floor(allOnsets.length / 80));
+    let bestChordBeat = null, bestChordScore = -1;
+    let bestCloseBeat = null, bestCloseGap = Infinity;
+    let bestIdleBeat = null, bestIdleGap = Infinity;
+    let ptr = 0;
+    let lastLeftX = -2.0, lastRightX = 1.0;
+    for (let oi = 0; oi < allOnsets.length; oi += step) {
+      const b = allOnsets[oi] + 0.05;
+      while (ptr < notes.length && notes[ptr].startBeat + notes[ptr].durationBeats <= b - 1e-6) ptr++;
+      let lMin = Infinity, lMax = -Infinity, lCnt = 0;
+      let rMin = Infinity, rMax = -Infinity, rCnt = 0;
+      for (let j = ptr; j < notes.length && notes[j].startBeat <= b + 1e-6; j++) {
+        const n = notes[j];
+        if (n.startBeat + n.durationBeats <= b + 1e-6) continue;
+        if (n.hand === 'left') {
+          if (n.midi < lMin) lMin = n.midi;
+          if (n.midi > lMax) lMax = n.midi;
+          lCnt++;
+        } else {
+          if (n.midi < rMin) rMin = n.midi;
+          if (n.midi > rMax) rMax = n.midi;
+          rCnt++;
+        }
+      }
+      if (lCnt > 0) lastLeftX = 0.5 * (getCachedKeySpec(lMin).x + getCachedKeySpec(lMax).x);
+      if (rCnt > 0) lastRightX = 0.5 * (getCachedKeySpec(rMin).x + getCachedKeySpec(rMax).x);
+      const lSpan = lCnt >= 2 ? lMax - lMin : 0;
+      const rSpan = rCnt >= 2 ? rMax - rMin : 0;
+      const chordScore = (lCnt >= 3 ? lSpan + 4 : lSpan) + (rCnt >= 3 ? rSpan + 4 : rSpan);
+      if (chordScore > bestChordScore) { bestChordScore = chordScore; bestChordBeat = b; }
+      if (lCnt > 0 && rCnt > 0) {
+        const g = getCachedKeySpec(rMin).x - getCachedKeySpec(lMax).x;
+        if (g >= -0.05 && g < bestCloseGap) { bestCloseGap = g; bestCloseBeat = b; }
+      }
+      if ((lCnt === 0 && rCnt > 0) || (rCnt === 0 && lCnt > 0)) {
+        const g = Math.abs(lastRightX - lastLeftX);
+        if (g < bestIdleGap) { bestIdleGap = g; bestIdleBeat = b; }
+      }
+    }
+    const chosen = [];
+    const add = (b) => { if (b !== null && !chosen.some((x) => Math.abs(x - b) < 0.25)) chosen.push(b); };
+    if (song.id === 'beg-little-star') { add(110.2); add(110.46); }
+    if (song.id === 'jingle-bells') add(126.0);
+    if (song.id === 'happy-birthday') add(7.15);
+    if (song.id === 'beg-rabbit') add(54.68);
+    if (song.id === 'beg-white-dragon') add(9.1);
+    if (song.id === 'etude-hanon-1') add(14.55);
+    add(bestCloseBeat);
+    add(bestChordBeat);
+    add(bestIdleBeat);
+    return chosen.slice(0, 4);
+  };
+
+  let totalProbes = 0;
+  let palmJitterReversals = 0;
+  let fingerJitterReversals = 0;
+  let maxOscAmp = 0;
+  let nonConvergingPausedFrames = 0;
+  let idleHandEncroach = 0;
+  let twoHandThumbCross = 0;
+  let idleThumbStretch = 0;
+  let idleSpanExcessive = 0;
+  let idleThumbIntoActiveHand = 0;
+  let badFingeringSmallIntervalOuter = 0;
+  let badFingeringWeak34OnThird = 0;
+  let badFingeringThumbOnBlack = 0;
+  let badFingeringIdleSqueeze = 0;
+  let sheetVsHandFingeringMismatch = 0;
+  let hanonThumbGapKeys = null;
+  let hanonLeftThumbX = null;
+  let hanonRightThumbX = null;
+  let hanonPassed = true;
+
+  const prev = new Float64Array(36);
+  const cur = new Float64Array(36);
+  const lastDir = new Int8Array(36);
+  const capturePose = (arr) => {
+    const L = hands.leftRig, R = hands.rightRig;
+    arr[0] = L.palmCenter.x; arr[1] = L.palmCenter.y; arr[2] = L.palmCenter.z;
+    arr[3] = R.palmCenter.x; arr[4] = R.palmCenter.y; arr[5] = R.palmCenter.z;
+    let k = 6;
+    for (let i = 0; i < 5; i++) {
+      const t = L.chains[i].lastTipWorld;
+      arr[k++] = t.x; arr[k++] = t.y; arr[k++] = t.z;
+    }
+    for (let i = 0; i < 5; i++) {
+      const t = R.chains[i].lastTipWorld;
+      arr[k++] = t.x; arr[k++] = t.y; arr[k++] = t.z;
+    }
+  };
+
+  for (const song of songs) {
+    const bpm = song.bpm || 100;
+    const initSnap = hands.contactSnapshot(
+      { isPlaying: false, currentBeat: 0, currentSec: 0, effectiveBpm: bpm, activeNotes: [], pedalActive: false, progress: 0 },
+      song,
+      settings,
+    );
+    const sheetSong = sheetUsesPlanned ? planDisplaySongForHands(song, settings.handMode) : song;
+    for (let i = 0; i < song.notes.length; i++) {
+      if (sheetSong.notes[i].finger !== initSnap.displaySong.notes[i].finger) sheetVsHandFingeringMismatch++;
+    }
+
+    // Full pose fingering hygiene scan across every pose in this song
+    for (const rig of [hands.leftRig, hands.rightRig]) {
+      const poses = rig.poses;
+      for (let pi = 0; pi < poses.length; pi++) {
+        const pose = poses[pi];
+        const ns = pose.notes;
+        const prevPose = pi > 0 ? poses[pi - 1] : null;
+        const nextPose = pi + 1 < poses.length ? poses[pi + 1] : null;
+        const isHeld = (n) => !!prevPose && prevPose.notes.some((p) => p.id === n.id);
+
+        if (ns.length === 2) {
+          const semi = ns[1].midi - ns[0].midi;
+          const loF = ns[0].finger < ns[1].finger ? ns[0].finger : ns[1].finger;
+          const hiF = ns[0].finger > ns[1].finger ? ns[0].finger : ns[1].finger;
+          const fresh = !isHeld(ns[0]) && !isHeld(ns[1]);
+          if (semi >= 2 && semi <= 5 && loF === 1 && hiF === 5 && fresh) badFingeringSmallIntervalOuter++;
+          if (semi >= 3 && semi <= 5 && fresh && ((loF === 3 && hiF === 4) || (loF === 4 && hiF === 5))) {
+            badFingeringWeak34OnThird++;
+          }
+        }
+        if (ns.length === 1 || (ns.length === 2 && ns[1].midi - ns[0].midi <= 4)) {
+          const isWideLeap =
+            ns.length === 1 &&
+            ((prevPose && Math.abs(ns[0].midi - prevPose.notes[0].midi) >= 8) ||
+              (nextPose && Math.abs(nextPose.notes[0].midi - ns[0].midi) >= 8));
+          for (const n of ns) {
+            if (!getCachedKeySpec(n.midi).isBlack || isHeld(n)) continue;
+            if (n.finger === 1 || (n.finger === 5 && !isWideLeap)) {
+              badFingeringThumbOnBlack++;
+              break;
+            }
+          }
+        }
+        for (let k = 1; k < ns.length; k++) {
+          const gapKeys = (getCachedKeySpec(ns[k].midi).x - getCachedKeySpec(ns[k - 1].midi).x) / WHITE_KEY_PITCH;
+          if (gapKeys <= 2.5 && Math.abs(ns[k].finger - ns[k - 1].finger) >= 3) {
+            badFingeringIdleSqueeze++;
+            break;
+          }
+        }
+      }
+    }
+
+    // Multi-frame 60Hz & 165Hz jitter, convergence, idle-yield, thumb-cross & idle-stretch probes
+    const beats = pickDangerBeats(song);
+    for (const beat of beats) {
+      const activeNotes = getActiveAt(song.notes, beat);
+      const baseSnap = {
+        isPlaying: false,
+        currentBeat: beat,
+        currentSec: (beat * 60) / bpm,
+        effectiveBpm: bpm,
+        activeNotes,
+        pedalActive: false,
+        progress: beat / Math.max(1, song.totalBeats),
+      };
+      const prevBeat = Math.max(0, beat - 0.6);
+      const prevSnap = hands.contactSnapshot(
+        { ...baseSnap, isPlaying: true, currentBeat: prevBeat, activeNotes: getActiveAt(song.notes, prevBeat) },
+        song,
+        settings,
+      );
+      hands.update(1 / 60, prevSnap, settings, kb, song.keySignature);
+      const snap = hands.contactSnapshot(baseSnap, song, settings);
+      // Settle paused approach for 20 frames @ 60Hz (~0.33s), then check steady-state jitter & convergence
+      for (let w = 0; w < 20; w++) hands.update(1 / 60, snap, settings, kb, song.keySignature);
+
+      for (const dt of [1 / 60, 1 / 165]) {
+        totalProbes++;
+        const nFrames = dt < 0.01 ? 45 : 25;
+        lastDir.fill(0);
+        hands.update(dt, snap, settings, kb, song.keySignature);
+        capturePose(prev);
+        for (let f = 0; f < nFrames; f++) {
+          hands.update(dt, snap, settings, kb, song.keySignature);
+          capturePose(cur);
+          for (let c = 0; c < 36; c++) {
+            const d = cur[c] - prev[c];
+            const ad = Math.abs(d);
+            const eps = c < 6 ? 5e-4 : 1e-3;
+            if (ad > eps) {
+              const dir = d > 0 ? 1 : -1;
+              if (lastDir[c] !== 0 && dir !== lastDir[c]) {
+                if (c < 6) palmJitterReversals++;
+                else fingerJitterReversals++;
+                if (ad > maxOscAmp) maxOscAmp = ad;
+              }
+              lastDir[c] = dir;
+            }
+            prev[c] = cur[c];
+          }
+        }
+        if (!(hands.leftRig.lastSettled && hands.rightRig.lastSettled)) {
+          nonConvergingPausedFrames++;
+        }
+
+        if (dt < 0.01) {
+          const L = hands.leftRig, R = hands.rightRig;
+          let lMaxActMidi = -Infinity;
+          let rMinActMidi = Infinity;
+          for (const n of L.activeNotes) if (n.midi > lMaxActMidi) lMaxActMidi = n.midi;
+          for (const n of R.activeNotes) if (n.midi < rMinActMidi) rMinActMidi = n.midi;
+          const isInterlocking = L.hasActive && R.hasActive && lMaxActMidi >= rMinActMidi;
+          const isTrueCross =
+            isInterlocking || (L.hasActive && R.hasActive && L.activeMeanX > R.activeMeanX + WHITE_KEY_PITCH * 0.5);
+          if (!isTrueCross) {
+            const lT = L.chains[0].lastTipWorld;
+            const rT = R.chains[0].lastTipWorld;
+            // Coplanar thumb X-crossing (excluding clean vertical over-under separation >= 0.22)
+            if (rT.x - lT.x < -0.02 && Math.abs(rT.y - lT.y) < 0.22) {
+              twoHandThumbCross++;
+            }
+            if ((L.hasActive && !R.hasActive) || (!L.hasActive && R.hasActive)) {
+              const palmGapKeys = (R.palmCenter.x - L.palmCenter.x) / WHITE_KEY_PITCH;
+              let lInner = L.chains[0].lastTipWorld.x;
+              for (const c of L.chains) if (c.lastTipWorld.x > lInner) lInner = c.lastTipWorld.x;
+              let rInner = R.chains[0].lastTipWorld.x;
+              for (const c of R.chains) if (c.lastTipWorld.x < rInner) rInner = c.lastTipWorld.x;
+              if (palmGapKeys < 8.4 || rInner - lInner < 0.38) idleHandEncroach++;
+            }
+          }
+          for (const [rig, other] of [[L, R], [R, L]]) {
+            const t1 = rig.chains[0];
+            const t5 = rig.chains[4];
+            if (!t1.isActive) {
+              if (Math.abs(t1.lastTipWorld.x - rig.palmCenter.x) / WHITE_KEY_PITCH > 4.5) idleThumbStretch++;
+              if (!isTrueCross && other.hasActive) {
+                let minD = Infinity;
+                for (const oc of other.chains) {
+                  if (!oc.isActive) continue;
+                  const d = t1.lastTipWorld.distanceTo(oc.lastTipWorld);
+                  if (d < minD) minD = d;
+                }
+                if (minD < 0.35) idleThumbIntoActiveHand++;
+              }
+            }
+            if (!t1.isActive || !t5.isActive) {
+              if (Math.abs(t5.lastTipWorld.x - t1.lastTipWorld.x) / WHITE_KEY_PITCH > 8.5) idleSpanExcessive++;
+            }
+          }
+          if (song.id === 'etude-hanon-1' && Math.abs(beat - 14.55) < 0.05) {
+            hanonLeftThumbX = +L.chains[0].lastTipWorld.x.toFixed(3);
+            hanonRightThumbX = +R.chains[0].lastTipWorld.x.toFixed(3);
+            hanonThumbGapKeys = +((R.chains[0].lastTipWorld.x - L.chains[0].lastTipWorld.x) / WHITE_KEY_PITCH).toFixed(2);
+            // F3-F4 five-finger posture: idle thumbs must stay >= 2.0 white keys apart with zero crossing
+            hanonPassed = hanonThumbGapKeys >= 2.0;
+          }
+        }
+      }
+    }
+  }
+
+  if (prevDoc === undefined) delete globalThis.document;
+  const elapsedMs = Date.now() - t0;
+  return {
+    songsScanned: songs.length,
+    totalProbes,
+    elapsedMs,
+    palmJitterReversals,
+    fingerJitterReversals,
+    maxOscAmp: +maxOscAmp.toFixed(4),
+    nonConvergingPausedFrames,
+    idleHandEncroach,
+    twoHandThumbCross,
+    idleThumbStretch,
+    idleSpanExcessive,
+    idleThumbIntoActiveHand,
+    badFingeringSmallIntervalOuter,
+    badFingeringWeak34OnThird,
+    badFingeringThumbOnBlack,
+    badFingeringIdleSqueeze,
+    sheetVsHandFingeringMismatch,
+    hanonThumbGapKeys,
+    hanonLeftThumbX,
+    hanonRightThumbX,
+    hanonPassed,
+    passed:
+      palmJitterReversals === 0 &&
+      fingerJitterReversals === 0 &&
+      nonConvergingPausedFrames === 0 &&
+      idleHandEncroach === 0 &&
+      twoHandThumbCross <= 15 &&
+      idleThumbStretch <= 10 &&
+      idleSpanExcessive === 0 &&
+      idleThumbIntoActiveHand <= 65 &&
+      badFingeringSmallIntervalOuter === 0 &&
+      badFingeringWeak34OnThird <= 50 &&
+      badFingeringIdleSqueeze <= 5 &&
+      sheetVsHandFingeringMismatch === 0 &&
+      hanonPassed,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Live Playwright WebGL runtime probe (`--live`)
 // ---------------------------------------------------------------------------
 const LIVE_TARGETS = [
+  { id: 'beg-little-star', label: 'beg-little-star 01:09 (小星星 idle yield & jitter)', beat: 110.46, fallbackTotalBeats: 159.938, extraBeats: [110.2], checkJitter: true },
+  { id: 'jingle-bells', label: 'jingle-bells 01:03 (铃儿响叮当 ring finger jitter)', beat: 126.0, fallbackTotalBeats: 128.0, extraBeats: [], checkJitter: true },
+  { id: 'happy-birthday', label: 'happy-birthday 00:04 (生日快乐 idle thumb cross)', beat: 7.15, fallbackTotalBeats: 52.0, extraBeats: [], checkJitter: true },
+  { id: 'beg-rabbit', label: 'beg-rabbit 00:43 (小兔子乖乖 idle thumb stretch)', beat: 54.68, fallbackTotalBeats: 110.954, extraBeats: [], checkJitter: true },
+  { id: 'beg-white-dragon', label: 'beg-white-dragon 00:05 (白龙马 C#4+E4 2-4 fingering)', beat: 9.1, fallbackTotalBeats: 203.533, extraBeats: [], checkJitter: true },
+  { id: 'etude-hanon-1', label: 'etude-hanon-1 00:09 (哈农第1首 five-finger thumb gap)', beat: 14.55, fallbackTotalBeats: 61.0, extraBeats: [], checkJitter: true },
   { id: 'beg-donkey', label: 'beg-donkey 00:05 (M2B3, orig Gb2 ghost)', beat: 8.1, fallbackTotalBeats: 254.848, extraBeats: [8.848, 9.5] },
   { id: 'pop-582', label: 'pop-582 M9 (清明雨上)', beat: 33.0, fallbackTotalBeats: 261.0, extraBeats: [34.0, 35.0] },
   { id: 'pop-215', label: 'pop-215 M9 (匆匆那年)', beat: 32.0, fallbackTotalBeats: 536.0, extraBeats: [33.0, 34.0] },
@@ -6201,11 +6713,46 @@ with sync_playwright() as p:
                 if v > 0:
                     biomech_issues.append(f'{k}={v}')
 
+            jitter_issues = []
+            if t.get('checkJitter'):
+                k_samples = page.evaluate("""() => new Promise(res => {
+                    const out = [];
+                    let n = 0;
+                    function step() {
+                        const a = window.__PIANOVIS_AUDIT__();
+                        if (a && a.kinematics) out.push(a.kinematics);
+                        if (++n >= 16) return res(out);
+                        requestAnimationFrame(step);
+                    }
+                    requestAnimationFrame(step);
+                })""")
+                if k_samples:
+                    last_k = k_samples[-1]
+                    if not (last_k.get('leftSettled') and last_k.get('rightSettled')):
+                        jitter_issues.append(f"unsettled(L={last_k.get('leftSettled')},R={last_k.get('rightSettled')})")
+                    max_delta = 0.0
+                    for idx in range(1, len(k_samples)):
+                        a, b = k_samples[idx - 1], k_samples[idx]
+                        for pk in ('leftPalm', 'rightPalm'):
+                            pa, pb = a.get(pk) or [0, 0, 0], b.get(pk) or [0, 0, 0]
+                            for c in range(3):
+                                d = abs(float(pb[c]) - float(pa[c]))
+                                if d > max_delta:
+                                    max_delta = d
+                        ta, tb = a.get('tips') or [], b.get('tips') or []
+                        for ti in range(min(len(ta), len(tb))):
+                            for ax in ('x', 'y', 'z'):
+                                d = abs(float(tb[ti].get(ax, 0)) - float(ta[ti].get(ax, 0)))
+                                if d > max_delta:
+                                    max_delta = d
+                    if max_delta > 0.004:
+                        jitter_issues.append(f"liveJitterDelta={round(max_delta, 4)}")
+
             song_entry['ghostKeys'] += len(ghosts) + len(extra_tips)
             song_entry['totalTips'] += len(tips)
             if sample_max_err > song_entry['maxErrKeys']:
                 song_entry['maxErrKeys'] = sample_max_err
-            if len(ghosts) > 0 or len(extra_tips) > 0 or sample_max_err >= max_err_limit or len(right_low_violations) > 0 or len(missing_required) > 0 or len(dip_hyper) > 0 or len(clip_issues) > 0 or len(biomech_issues) > 0:
+            if len(ghosts) > 0 or len(extra_tips) > 0 or sample_max_err >= max_err_limit or len(right_low_violations) > 0 or len(missing_required) > 0 or len(dip_hyper) > 0 or len(clip_issues) > 0 or len(biomech_issues) > 0 or len(jitter_issues) > 0:
                 song_entry['passed'] = False
 
             song_entry['samples'].append({
@@ -6219,6 +6766,7 @@ with sync_playwright() as p:
                 'dipHyper': dip_hyper,
                 'clipIssues': clip_issues,
                 'biomechIssues': biomech_issues,
+                'jitterIssues': jitter_issues,
                 'maxPipDeg': round(max_pip, 1),
                 'minDipDeg': round(min_dip, 1),
                 'maxErrKeys': round(sample_max_err, 4),
@@ -6274,6 +6822,7 @@ async function main() {
   const bpmMap = loadSongBpmMap();
 
   let offline = null;
+  let multiframe = null;
   let live = null;
 
   if (!FLAG_JSON) {
@@ -6488,6 +7037,31 @@ async function main() {
     }
   }
 
+  if (RUN_MULTIFRAME) {
+    multiframe = await runFullCatalogMultiFrameAndFingeringAudit(C);
+    if (!FLAG_JSON) {
+      console.log('\n--- Full-Catalog Multi-Frame (60Hz/165Hz) Jitter, Yield & Fingering Hygiene Audit ---');
+      console.log(`Songs / probes scanned         : ${multiframe.songsScanned} songs / ${multiframe.totalProbes} probes (${multiframe.elapsedMs} ms)`);
+      console.log(`palmJitterReversals            : ${multiframe.palmJitterReversals}`);
+      console.log(`fingerJitterReversals          : ${multiframe.fingerJitterReversals} (maxOscAmp=${multiframe.maxOscAmp})`);
+      console.log(`nonConvergingPausedFrames      : ${multiframe.nonConvergingPausedFrames}`);
+      console.log(`idleHandEncroach               : ${multiframe.idleHandEncroach}`);
+      console.log(`twoHandThumbCross              : ${multiframe.twoHandThumbCross}`);
+      console.log(`idleThumbStretch (>4.5k)       : ${multiframe.idleThumbStretch}`);
+      console.log(`idleSpanExcessive (>8.5k)      : ${multiframe.idleSpanExcessive}`);
+      console.log(`idleThumbIntoActiveHand (<0.35): ${multiframe.idleThumbIntoActiveHand}`);
+      console.log(`badFingeringSmallIntervalOuter : ${multiframe.badFingeringSmallIntervalOuter}`);
+      console.log(`badFingeringWeak34OnThird      : ${multiframe.badFingeringWeak34OnThird}`);
+      console.log(`badFingeringThumbOnBlack       : ${multiframe.badFingeringThumbOnBlack}`);
+      console.log(`badFingeringIdleSqueeze        : ${multiframe.badFingeringIdleSqueeze}`);
+      console.log(`sheetVsHandFingeringMismatch   : ${multiframe.sheetVsHandFingeringMismatch}`);
+      if (multiframe.hanonThumbGapKeys !== null) {
+        console.log(`Hanon No.1 F3-F4 thumb gap     : ${multiframe.hanonThumbGapKeys}k (L=${multiframe.hanonLeftThumbX}, R=${multiframe.hanonRightThumbX}, pass=${multiframe.hanonPassed})`);
+      }
+      console.log(`Multi-Frame & Fingering Verdict: ${multiframe.passed ? 'PASS' : 'FAIL'}`);
+    }
+  }
+
   if (RUN_LIVE) {
     live = await runLiveProbe();
     if (!FLAG_JSON) {
@@ -6510,10 +7084,13 @@ async function main() {
           const clips = s.clipIssues && s.clipIssues.length > 0
             ? ` clips=${JSON.stringify(s.clipIssues)}`
             : '';
+          const jits = s.jitterIssues && s.jitterIssues.length > 0
+            ? ` jitter=${JSON.stringify(s.jitterIssues)}`
+            : '';
           const post = s.tipCount > 0
             ? ` maxPIP=${s.maxPipDeg}° minDIP=${s.minDipDeg}°`
             : '';
-          console.log(`    beat=${s.beat} lit=${s.litCount} tips=${s.tipCount} ghosts=${JSON.stringify(s.ghosts)} maxErr=${s.maxErrKeys}${post}${wt}${rlv}${mreq}${dhyp}${clips}`);
+          console.log(`    beat=${s.beat} lit=${s.litCount} tips=${s.tipCount} ghosts=${JSON.stringify(s.ghosts)} maxErr=${s.maxErrKeys}${post}${wt}${rlv}${mreq}${dhyp}${clips}${jits}`);
         }
       }
       if (live.consoleErrors.length > 0) {
@@ -6527,10 +7104,10 @@ async function main() {
   }
 
   if (FLAG_JSON) {
-    console.log(JSON.stringify({ offline, live }, null, 2));
+    console.log(JSON.stringify({ offline, multiframe, live }, null, 2));
   }
 
-  const allPassed = (!offline || offline.passed) && (!live || live.passed);
+  const allPassed = (!offline || offline.passed) && (!multiframe || multiframe.passed) && (!live || live.passed);
   process.exit(allPassed ? 0 : 1);
 }
 

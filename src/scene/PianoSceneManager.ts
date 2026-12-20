@@ -56,6 +56,22 @@ export interface PianoVisAuditState {
     activeFloat: number;
     maxSpreadX: number;
   };
+  kinematics?: {
+    leftSettled: boolean;
+    rightSettled: boolean;
+    leftActive: boolean;
+    rightActive: boolean;
+    leftPalm: [number, number, number];
+    rightPalm: [number, number, number];
+    tips: Array<{
+      hand: 'left' | 'right';
+      finger: number;
+      active: boolean;
+      x: number;
+      y: number;
+      z: number;
+    }>;
+  };
 }
 
 export interface PianoSceneCallbacks {
@@ -1285,6 +1301,7 @@ export class PianoSceneManager {
       activeFingertips: this.hands.getAuditFingertips(),
       clearance: this.hands.getAuditClearance(),
       biomechanics: this.hands.getAuditBiomechanics(),
+      kinematics: this.hands.getAuditKinematics(),
     };
   }
 

@@ -662,7 +662,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
   },
 
   // ===== Mandopop Classics: Jay Chou (23), JJ Lin (16), Eason Chan (6) =====
-  'pop-063': {
+  'bu-neng-shuo-de-mi-mi': {
     techniqueFocus: ['Delicate piano intro', 'Chorus layering', 'Syncopated melody', 'Clean pedal'],
     eraOrStyle: 'Mandopop · Campus Ballad Rock',
     year: '2007',
@@ -675,7 +675,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'The left-hand half-step drop from G3 to F♯3 turns the harmony; play it alone a few times and hear how it moves the right hand.',
     ],
   },
-  'pop-071': {
+  'shi-jie-mo-ri': {
     techniqueFocus: ['Unhurried pacing', 'Pickup legato', 'Top-voice projection', 'Dynamic arc'],
     eraOrStyle: 'Mandopop · Slow Ballad',
     year: '2001',
@@ -688,7 +688,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Play the left-hand G2+D3+G3 triad full but not heavy, and ease the weight back as the right-hand phrase closes.',
     ],
   },
-  'pop-074': {
+  'dong-feng-po': {
     techniqueFocus: ['Pentatonic phrasing', 'Gentle syncopation', 'Open textures', 'Subtle pedal'],
     eraOrStyle: 'Mandopop · Pentatonic R&B ("Zhongguo Feng")',
     year: '2003',
@@ -701,7 +701,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Refresh the pedal cleanly on each of the 94 bar boundaries as fast ornamental fills enter over G2–D3–G3.',
     ],
   },
-  'pop-194': {
+  'zui-chang-de-dian-ying': {
     techniqueFocus: ['E-major sharps', 'Long dynamic build', 'Sustained climax', 'Spacious pedal'],
     eraOrStyle: 'Mandopop · Cinematic Slow Ballad',
     year: '2007',
@@ -714,7 +714,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Pace the dynamic arc from pp to mf across 116 bars so the final chorus lift carries full weight.',
     ],
   },
-  'pop-224': {
+  'ban-dao-tie-he': {
     techniqueFocus: ['Ab-major flats', 'Crisp vs legato contrast', 'R&B syncopation', 'Relaxed wrist'],
     eraOrStyle: 'Mandopop · R&B Narrative Ballad',
     year: '2002',
@@ -727,7 +727,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Keep the 145 pedal changes crisp across 85 measures so syncopated verse rhythms never blur.',
     ],
   },
-  'pop-236': {
+  'fa-ru-xue': {
     techniqueFocus: ['B-major black keys', 'Crisp vs singing touch', 'Octave bass climax', 'Clean pedal'],
     eraOrStyle: 'Mandopop · Classical Chinese-Style Ballad',
     year: '2005',
@@ -740,7 +740,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Keep the 142 pedal changes tidy across 137 bars, preparing left-hand root shifts down to B2 and A♯2 early.',
     ],
   },
-  'pop-292': {
+  'ye-qu': {
     techniqueFocus: ['Even intro ostinato', 'Syncopated verse', 'Bass-line clarity', 'Nocturnal tone'],
     eraOrStyle: 'Mandopop · Classical-Crossover Hip-Hop Ballad',
     year: '2005',
@@ -753,7 +753,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Keep the repeated A♭5 notes expressive and feather the quick drop down to E♭4 before rebounding to G5.',
     ],
   },
-  'pop-353': {
+  'kai-bu-liao-kou': {
     techniqueFocus: ['A-major sharps', 'R&B melodic turns', 'Wrist shifts', 'Dynamic arc'],
     eraOrStyle: 'Mandopop · R&B Slow Ballad',
     year: '2001',
@@ -766,7 +766,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Follow the descending bass octaves cleanly down to A1, refreshing the 149 pedal changes on every chord.',
     ],
   },
-  'pop-473': {
+  'ge-qian': {
     techniqueFocus: ['F-major Bb control', 'Tidal dynamics', 'Octave support', 'Gentle releases'],
     eraOrStyle: 'Mandopop · Dramatic Slow Ballad',
     year: '2004',
@@ -779,7 +779,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Keep the tone warm rather than harsh during the chorus ascents across the 60 measures.',
     ],
   },
-  'pop-499': {
+  'ming-ming-jiu': {
     techniqueFocus: ['Smooth legato', 'Balanced chorus', 'A-major chords', 'Atmospheric pedal'],
     eraOrStyle: 'Mandopop · Brit-Pop Influenced Ballad',
     year: '2012',
@@ -792,7 +792,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Slow down the dense accompaniment runs (nearly seven notes per beat) across 60 Largo bars until completely even.',
     ],
   },
-  'pop-516': {
+  'qing-tian': {
     techniqueFocus: ['Clean picked intro', 'G-major F#', 'Rock-ballad pulse', 'Gentle ritardando'],
     eraOrStyle: 'Mandopop · Campus Rock Ballad',
     year: '2003',
@@ -805,7 +805,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Voice the descending bass line (G3–F♯3–E3–C3) clearly and refresh the pedal across all 77 measures.',
     ],
   },
-  'pop-605': {
+  'ai-zai-xi-yuan-qian': {
     techniqueFocus: ['Retro R&B groove', 'Light rhythmic touch', 'Chorus legato', 'Ab-major agility'],
     eraOrStyle: 'Mandopop · Retro R&B Groove',
     year: '2001',
@@ -818,7 +818,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Lift the pedal promptly around syncopated chorus jumps across the 61 bars to keep the groove tight.',
     ],
   },
-  'pop-639': {
+  'tian-tian-de': {
     techniqueFocus: ['Buoyant staccato', 'E-major sharps', 'Short clean pedal', 'Playful accents'],
     eraOrStyle: 'Mandopop · Upbeat Campus Pop',
     year: '2007',
@@ -831,7 +831,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Keep the 174 pedal changes brief over 114 Allegretto bars to preserve a crisp, playful bounce.',
     ],
   },
-  'pop-702': {
+  'jian-dan-ai': {
     techniqueFocus: ['White-key clarity', 'Syncopated bounce', 'Phrase energy', 'Light pedal'],
     eraOrStyle: 'Mandopop · Breezy Campus Rock',
     year: '2001',
@@ -844,7 +844,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Play the C3–G3 and G2–G3 left-hand pulse lightly across all 106 bars to sustain the breezy feel.',
     ],
   },
-  'pop-704': {
+  'suan-shen-me-nan-ren': {
     techniqueFocus: ['Db-major ergonomics', 'Verse-to-chorus swell', 'Octave bass', 'Pedal timing'],
     eraOrStyle: 'Mandopop · Emotional Ballad Rock',
     year: '2014',
@@ -857,7 +857,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Use the natural hand arch on black keys over D♭3+A♭3 and clear the pedal cleanly on shifts to E♭2.',
     ],
   },
-  'pop-710': {
+  'hong-chen-ke-zhan': {
     techniqueFocus: ['Pentatonic flow', 'C-major balance', 'Chorus legato', 'Arpeggio backing'],
     eraOrStyle: 'Mandopop · Wuxia Chinese-Style Ballad',
     year: '2012',
@@ -870,7 +870,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Anchor low left-hand drops to F2 and E2 smoothly across the 101 bars with timely pedal changes.',
     ],
   },
-  'pop-751': {
+  'hua-hai': {
     techniqueFocus: ['Long singing lines', 'Relaxed high register', 'Flowing left hand', 'Open pedal'],
     eraOrStyle: 'Mandopop · Healing Slow Ballad',
     year: '2008',
@@ -883,7 +883,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Connect the right-hand dip from E5 down to F♯4 and back up to C♯5 cleanly over 81 flowing measures.',
     ],
   },
-  'pop-757': {
+  'ju-hua-tai': {
     techniqueFocus: ['Slow stately pacing', 'Space & silence', 'Warm finger-pad tone', 'Gentle swell'],
     eraOrStyle: 'Mandopop · Historical Film Ballad',
     year: '2006',
@@ -896,7 +896,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Keep the 142 pedal shifts transparent at Adagio speed whenever the left hand drops to F2 and B2.',
     ],
   },
-  'pop-761': {
+  'pu-gong-ying-de-yue-ding': {
     techniqueFocus: ['Transparent intro', 'Gentle dynamics', 'Even broken chords', 'Clean pedaling'],
     eraOrStyle: 'Mandopop · Nostalgic Campus Ballad',
     year: '2007',
@@ -909,7 +909,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Guide the left hand smoothly through its F2-to-A3 tenth span across the 69 bars without stiff fingers.',
     ],
   },
-  'pop-776': {
+  'shuo-le-zai-jian': {
     techniqueFocus: ['D-major sharps', 'Fragile intro', 'Chorus support', 'Ritardando close'],
     eraOrStyle: 'Mandopop · Film Theme Piano Ballad',
     year: '2010',
@@ -922,7 +922,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Roll cleanly across G2–D3–G3–B3 and F♯2–C♯3 in the left hand, syncing the 129 pedal marks to root shifts.',
     ],
   },
-  'pop-779': {
+  'shuo-hao-de-xing-fu-ne': {
     techniqueFocus: ['White-key clarity', 'Restrained intro', 'Harmonic minor colors', 'Emotional build'],
     eraOrStyle: 'Mandopop · Piano Heartbreak Ballad',
     year: '2008',
@@ -935,7 +935,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Keep the 121 Allegretto measures steady as the chorus builds toward f, avoiding rushing on repeated figures.',
     ],
   },
-  'pop-889': {
+  'hei-se-you-mo': {
     techniqueFocus: ['Bb-major flats', 'Free R&B phrasing', 'Verse-chorus shift', 'Colorful pedal'],
     eraOrStyle: 'Mandopop · Classic R&B Ballad',
     year: '2000',
@@ -948,7 +948,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Keep the 136 pedal changes crisp over 75 Adagio bars when the left hand shifts from B♭2+B♭3 to E♭2.',
     ],
   },
-  'pop-891': {
+  'long-juan-feng': {
     techniqueFocus: ['A-major sharps', 'Restrained verse tension', 'Ascending drive', 'Flexible wrist'],
     eraOrStyle: 'Mandopop · R&B Rock Ballad',
     year: '2000',
@@ -961,7 +961,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Keep the fast accompaniment (over six notes per beat) tight across 73 measures with concise pedal changes.',
     ],
   },
-  'pop-019': {
+  'yi-qian-nian-yi-hou': {
     techniqueFocus: ['D-major sharps', 'Starry intro touch', 'High-register support', 'Lush arpeggios'],
     eraOrStyle: 'Mandopop · Sci-Fi Slow Ballad',
     year: '2005',
@@ -974,7 +974,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Use the D3–A3–F♯2–C♯3 bass motion to pace the dynamic swell from pp to f over 58 measures.',
     ],
   },
-  'pop-147': {
+  'ni-yao-de-bu-shi-wo': {
     techniqueFocus: ['Intimate verse touch', 'Breath & phrasing', 'Bass thickness', 'Clean pedal'],
     eraOrStyle: 'Mandopop · Heartbreak Slow Ballad',
     year: '2006',
@@ -987,7 +987,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Sync the 66 pedal changes neatly to each bar as the left hand shifts from A2–E3 to F♯2–C♯3.',
     ],
   },
-  'pop-149': {
+  'xiu-lian-ai-qing': {
     techniqueFocus: ['Eb-major flats', 'Unhurried intro', 'Octave bass build', 'Quiet ending'],
     eraOrStyle: 'Mandopop · Symphonic Piano Ballad',
     year: '2013',
@@ -1000,7 +1000,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Roll evenly across the E♭2–G3–B♭2 left-hand tenth span and refresh the pedal cleanly on each of the 80 bars.',
     ],
   },
-  'pop-197': {
+  'dong-jie': {
     techniqueFocus: ['White-key flow', 'R&B phrasing', 'Warm bass waves', 'Clear pedal'],
     eraOrStyle: 'Mandopop · Early R&B Ballad',
     year: '2003',
@@ -1013,7 +1013,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Anticipate the left-hand shift from B2–A3 onto A♯2+A♯3, refreshing the 148 pedal marks cleanly across 144 bars.',
     ],
   },
-  'pop-315': {
+  'xue-bu-hui': {
     techniqueFocus: ['Gb-major black keys', 'Spacious opening', 'Full-arm climax', 'Rich legato'],
     eraOrStyle: 'Mandopop · Symphonic Piano Ballad',
     year: '2011',
@@ -1026,7 +1026,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Spot the soaring chorus leaps toward B♭7 early and keep the 57 pedal changes crisp across 58 Adagio bars.',
     ],
   },
-  'pop-359': {
+  'dang-ni': {
     techniqueFocus: ['Light bounce', 'Simple syncopation', 'Clean white keys', 'Dynamic charm'],
     eraOrStyle: 'Mandopop · Sweet Pop Ballad',
     year: '2010 (orig. Cyndi Wang, 2003)',
@@ -1039,7 +1039,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Follow the left-hand bass drops down to E2 and F2 smoothly, keeping all 137 pedal changes clean.',
     ],
   },
-  'pop-463': {
+  'wo-hai-xiang-ta': {
     techniqueFocus: ['A-major sharps', 'Long breath arcs', 'Smooth wrist', 'Even backing'],
     eraOrStyle: 'Mandopop · Nostalgic Ballad',
     year: '2008',
@@ -1052,7 +1052,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Keep the F♯2–F♯3–A3 left-hand pulse steady across 60 Adagio bars and clear the 112 pedal shifts cleanly.',
     ],
   },
-  'pop-520': {
+  'cao-cao': {
     techniqueFocus: ['Crisp rock touch', 'Driving octave bass', 'Short pedal', 'Rhythmic grip'],
     eraOrStyle: 'Mandopop · Historical Pop Rock',
     year: '2006',
@@ -1065,7 +1065,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Anchor the dense accompaniment (over seven notes per beat) with crisp E2–C3–D3–E3 left-hand accents.',
     ],
   },
-  'pop-620': {
+  'ai-xiao-de-yan-jing': {
     techniqueFocus: ['Db-major warmth', 'Wide lyrical leaps', 'Dynamic contrast', 'Smooth legato'],
     eraOrStyle: 'Mandopop · Healing Slow Ballad',
     year: '2010 (orig. Vivian Hsu, 2005)',
@@ -1078,7 +1078,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Lighten the repeating left-hand A♭3 strokes so the bass shift from D♭3 to C3 remains clear over 68 bars.',
     ],
   },
-  'pop-621': {
+  'ai-yao-zen-me-shuo-chu-kou': {
     techniqueFocus: ['Wide dynamic range', 'Arm-weight release', 'Phrase silence', 'C-major poise'],
     eraOrStyle: 'Mandopop · Classic Rock Ballad',
     year: '1993 (JJ live cover aired 2017)',
@@ -1091,7 +1091,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Dynamics climb from mp to ff over 59 bars; decide which phrase is the loudest and keep everything before it quieter.',
     ],
   },
-  'pop-643': {
+  'sheng-sheng': {
     techniqueFocus: ['Velvet black-key tone', 'Harmonic listening', 'Measured climax', 'Smooth pedal'],
     eraOrStyle: 'Mandopop · Philosophical Piano Ballad',
     year: '2014',
@@ -1104,7 +1104,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'The right hand climbs as high as C7. Play phrases above C5 softly and on their own so they do not crowd the left hand.',
     ],
   },
-  'pop-731': {
+  'chi-bang': {
     techniqueFocus: ['B-major hand shape', 'Luminous treble', 'Flowing left hand', 'Clean pedal'],
     eraOrStyle: 'Mandopop · Uplifting Slow Ballad',
     year: '2003',
@@ -1117,7 +1117,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'The left hand jumps B1, B3, B2 in the opening bars. Practise those octave leaps alone, moving from the arm rather than stretching the fingers.',
     ],
   },
-  'pop-739': {
+  'bei-dui-bei-yong-bao': {
     techniqueFocus: ['Eb-major flats', 'Restrained tension', 'Heavy chordal chorus', 'Syncopated holds'],
     eraOrStyle: 'Mandopop · Dramatic Piano Ballad',
     year: '2009',
@@ -1130,7 +1130,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Play the left hand alone with one pedal change per bar and listen for muddiness in low notes such as C2.',
     ],
   },
-  'pop-773': {
+  'ji-de': {
     techniqueFocus: ['G-major clarity', 'Singing intro', 'Arm-weight swells', 'Soft fade'],
     eraOrStyle: 'Mandopop · Classic Piano Ballad',
     year: '2010 (orig. A-Mei, 2001)',
@@ -1143,7 +1143,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'The left hand leaps from E2 to B3 at the start. Practise it alone and change the pedal exactly with each bass note.',
     ],
   },
-  'pop-790': {
+  'dou-jiang-you-tiao': {
     techniqueFocus: ['Playful R&B bounce', 'Light accompaniment', 'Short pedal', 'Cheerful phrasing'],
     eraOrStyle: 'Mandopop · Upbeat Everyday Pop',
     year: '2004',
@@ -1156,7 +1156,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Dynamics fall as low as pp over 91 bars. Find the quietest passage and rehearse it alone until the volume is steady.',
     ],
   },
-  'pop-822': {
+  'na-xie-ni-hen-mao-xian-de-meng': {
     techniqueFocus: ['D-major sharps', 'Quiet space', 'High-register ease', 'Octave grounding'],
     eraOrStyle: 'Mandopop · Grand Piano Ballad',
     year: '2011',
@@ -1169,7 +1169,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Dynamics run from p to f in 66 bars. Choose the loudest phrase first, then plan the build-up before it backwards.',
     ],
   },
-  'pop-067': {
+  'bu-yao-shuo-hua': {
     techniqueFocus: ['B-major black keys', 'Midnight whisper', 'Wrist transfer', 'Subtle pedal'],
     eraOrStyle: 'Mandopop · Intimate Slow Ballad',
     year: '2008',
@@ -1182,7 +1182,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'The range reaches down to F♯1. Change the pedal in short sections and listen for whether the low notes cover the right hand.',
     ],
   },
-  'pop-220': {
+  'shi-nian': {
     techniqueFocus: ['Ab-major flats', 'Restrained tone', 'Subtle chorus lift', 'Clean pedal'],
     eraOrStyle: 'Mandopop · Iconic Piano Ballad',
     year: '2003 (Cantonese orig. 2002)',
@@ -1195,7 +1195,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'With only about 3.4 notes per beat over 102 bars, let each long note ring its full value before moving on.',
     ],
   },
-  'pop-494': {
+  'wu-tiao-jian': {
     techniqueFocus: ['Pure white-key tone', 'Smooth wide leaps', 'Gentle taper', 'Clean voicing'],
     eraOrStyle: 'Cantopop · Healing Slow Ballad',
     year: '2015',
@@ -1208,7 +1208,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'The left hand runs C3, G3, C4, G3, then C3, B3, A2. Practise it alone to hear how the bass moves from C towards A.',
     ],
   },
-  'pop-609': {
+  'ai-qing-zhuan-yi': {
     techniqueFocus: ['Long-phrase breath', 'F-major Bb', 'Compact chorus shifts', 'Rolling accompaniment'],
     eraOrStyle: 'Mandopop · Long-Phrase Narrative Ballad',
     year: '2007 (Cantonese orig. 2006)',
@@ -1221,7 +1221,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Left-hand arpeggios on D2, A2, D3, A3 form the base. Count each note\'s length slowly before adding the right hand.',
     ],
   },
-  'pop-844': {
+  'yin-tian-kuai-le': {
     techniqueFocus: ['Gb-major black keys', 'Extended-chord voicing', 'Subtle shading', 'Soft touch'],
     eraOrStyle: 'Mandopop · Jazz-Tinged Healing Ballad',
     year: '2014',
@@ -1234,7 +1234,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'At seven notes per beat the texture blurs easily. Settle the left-hand G♭2 and B♭3 pattern slowly before the right hand joins.',
     ],
   },
-  'pop-896': {
+  'ke-yi-le': {
     techniqueFocus: ['F-major Bb', 'Dynamic headroom', 'Taut chorus rhythm', 'Octave finale'],
     eraOrStyle: 'Mandopop · Grand Cathartic Ballad',
     year: '2014',

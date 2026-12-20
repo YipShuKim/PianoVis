@@ -61,52 +61,52 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'danse-villageoise': 64,
 
   // Existing Pop catalog (round 1)
-  'pop-516': 100, // 晴天
-  'pop-063': 99, // 不能说的秘密
-  'pop-220': 99, // 十年
-  'pop-292': 98, // 夜曲
-  'pop-149': 97, // 修炼爱情
-  'pop-074': 96, // 东风破
-  'pop-236': 96, // 发如雪
-  'pop-702': 96, // 简单爱
-  'pop-609': 96, // 爱情转移
-  'pop-751': 95, // 花海
-  'pop-757': 94, // 菊花台
-  'pop-019': 94, // 一千年以后
-  'pop-739': 93, // 背对背拥抱
-  'pop-822': 92, // 那些你很冒险的梦
-  'pop-773': 91, // 记得
-  'pop-359': 91, // 当你
-  'pop-473': 90, // 搁浅
-  'pop-194': 90, // 最长的电影
-  'pop-779': 90, // 说好的幸福呢
-  'pop-761': 89, // 蒲公英的约定
-  'pop-520': 89, // 曹操
-  'pop-710': 88, // 红尘客栈
-  'pop-620': 88, // 爱笑的眼睛
-  'pop-315': 87, // 学不会
-  'pop-891': 87, // 龙卷风
-  'pop-605': 86, // 爱在西元前
-  'pop-353': 86, // 开不了口
-  'pop-224': 85, // 半岛铁盒
-  'pop-499': 85, // 明明就
-  'pop-776': 84, // 说了再见
-  'pop-889': 83, // 黑色幽默
-  'pop-639': 82, // 甜甜的
-  'pop-704': 81, // 算什么男人
-  'pop-067': 89, // 不要说话
-  'pop-494': 85, // 无条件
-  'pop-844': 84, // 阴天快乐
-  'pop-896': 80, // 可以了
-  'pop-197': 82, // 冻结
-  'pop-463': 82, // 我还想她
-  'pop-147': 78, // 你要的不是我
-  'pop-790': 77, // 豆浆油条
-  'pop-643': 74, // 生生
-  'pop-731': 73, // 翅膀
-  'pop-621': 72, // 爱要怎么说出口
-  'pop-712': 92, // 红玫瑰 (张碧晨 / 原唱陈奕迅)
-  'pop-071': 52, // 世界末日 — niche early track, keep clearly below mega-hits
+  'qing-tian': 100, // 晴天
+  'bu-neng-shuo-de-mi-mi': 99, // 不能说的秘密
+  'shi-nian': 99, // 十年
+  'ye-qu': 98, // 夜曲
+  'xiu-lian-ai-qing': 97, // 修炼爱情
+  'dong-feng-po': 96, // 东风破
+  'fa-ru-xue': 96, // 发如雪
+  'jian-dan-ai': 96, // 简单爱
+  'ai-qing-zhuan-yi': 96, // 爱情转移
+  'hua-hai': 95, // 花海
+  'ju-hua-tai': 94, // 菊花台
+  'yi-qian-nian-yi-hou': 94, // 一千年以后
+  'bei-dui-bei-yong-bao': 93, // 背对背拥抱
+  'na-xie-ni-hen-mao-xian-de-meng': 92, // 那些你很冒险的梦
+  'ji-de': 91, // 记得
+  'dang-ni': 91, // 当你
+  'ge-qian': 90, // 搁浅
+  'zui-chang-de-dian-ying': 90, // 最长的电影
+  'shuo-hao-de-xing-fu-ne': 90, // 说好的幸福呢
+  'pu-gong-ying-de-yue-ding': 89, // 蒲公英的约定
+  'cao-cao': 89, // 曹操
+  'hong-chen-ke-zhan': 88, // 红尘客栈
+  'ai-xiao-de-yan-jing': 88, // 爱笑的眼睛
+  'xue-bu-hui': 87, // 学不会
+  'long-juan-feng': 87, // 龙卷风
+  'ai-zai-xi-yuan-qian': 86, // 爱在西元前
+  'kai-bu-liao-kou': 86, // 开不了口
+  'ban-dao-tie-he': 85, // 半岛铁盒
+  'ming-ming-jiu': 85, // 明明就
+  'shuo-le-zai-jian': 84, // 说了再见
+  'hei-se-you-mo': 83, // 黑色幽默
+  'tian-tian-de': 82, // 甜甜的
+  'suan-shen-me-nan-ren': 81, // 算什么男人
+  'bu-yao-shuo-hua': 89, // 不要说话
+  'wu-tiao-jian': 85, // 无条件
+  'yin-tian-kuai-le': 84, // 阴天快乐
+  'ke-yi-le': 80, // 可以了
+  'dong-jie': 82, // 冻结
+  'wo-hai-xiang-ta': 82, // 我还想她
+  'ni-yao-de-bu-shi-wo': 78, // 你要的不是我
+  'dou-jiang-you-tiao': 77, // 豆浆油条
+  'sheng-sheng': 74, // 生生
+  'chi-bang': 73, // 翅膀
+  'ai-yao-zen-me-shuo-chu-kou': 72, // 爱要怎么说出口
+  'hong-mei-gui-diamond-zhang': 92, // 红玫瑰 (张碧晨 / 原唱陈奕迅)
+  'shi-jie-mo-ri': 52, // 世界末日 — niche early track, keep clearly below mega-hits
 
   // Eason Chan expansion (18 authentic full-length EOP arrangements)
   'pop-eason-fushishanxia': 99, // 富士山下

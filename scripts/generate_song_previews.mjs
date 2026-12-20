@@ -341,7 +341,7 @@ if (songId) {
     `updated files: ${updated}, ${Math.round(performance.now() - started)} ms`);
   console.log(`PVSP v1 (built by Vite): ${pack.length} bytes, gzip: ${gzipSync(pack).length} bytes`);
   console.log(`Full songs: ${previews.filter(p => p.totalSec <= 50).length}, no recognized chords: ${previews.filter(p => !p.chords.length).length}, lead alone > ${noteBudget}: ${previews.filter(p => p.notes.filter(n => n.isLead).length > noteBudget).length}`);
-  for (const id of ['pop-516', 'ost-lyphard-melodie', 'mariage-damour', 'fur-elise',
+  for (const id of ['qing-tian', 'ost-lyphard-melodie', 'mariage-damour', 'fur-elise',
     'ost-lalaland-another-day-of-sun', 'ost-cornfield-chase', 'beg-little-star', 'ost-castle-in-the-sky']) {
     const p = parsed.get(id);
     const title = previews.find(item => item.id === id).title;

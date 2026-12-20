@@ -2,7 +2,7 @@ import type { SongEnglishSourceMap } from './songMetaEnTypes';
 
 // Pure-English metadata for popExtraCatalog.ts indices 74..173 (100 songs, incl. all 24 Eason Chan EOPs).
 export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
-  "pop-411": {
+  "cheng-quan": {
     techniqueFocus: ["B Major (5#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Healing Ballad",
     year: "2000",
@@ -11,7 +11,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Letting Go is a restrained, healing love song that Rene Liu sang on her 2000 album.\n\nThe right hand opens on the B4+D♯5 double note and moves back and forth between F♯4 and the double note before a four-note chord appears, while the left hand steps down B3, A♯3, G♯3. It has 94 bars and 155 pedal marks.",
     practiceTips: ["Alternate the B4+D♯5 double note with the low F♯4 slowly and reset the hand shape each time you return to the double note.", "The left-hand B3, A♯3, G♯3 descent leads the opening, so change the pedal with each bass note to avoid blurring."],
   },
-  "pop-413": {
+  "wo": {
     techniqueFocus: ["Db Major (5b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Minimalist Piano Ballad",
     year: "2012",
@@ -20,7 +20,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "I is a slow, piano-led monologue from Jolin Tsai's 2012 album Muse.\n\nThe right hand climbs step by step in thirds, D♭5+F5, E♭5+G♭5, F5+A♭5, while the left-hand bass moves the opposite way, down through B♭2, A♭2 and G♭2. It has 65 bars and runs about four and a half minutes.",
     practiceTips: ["Play the rising thirds from D♭5+F5 to F5+A♭5 with both notes pressed together and equal in weight, practising the finger changes slowly.", "The left-hand B♭2, A♭2, G♭2 descent moves against the right hand, so let each bass note sound fully before changing the pedal."],
   },
-  "pop-417": {
+  "wo-bu-yuan-rang-ni-yi-ge-ren": {
     techniqueFocus: ["G Major (1#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Anthem Rock Ballad",
     year: "2011",
@@ -29,7 +29,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "I Won't Let You Be Alone is a grand rock ballad from Mayday's 2011 album.\n\nThe right hand sings the melody in octaves, B3+B4, C4+C5, E4+E5, D4+D5, F♯4+F♯5, and ends on a single high G5, while the left hand also starts on the G2+G3 octave before breaking upward.",
     practiceTips: ["Play the octave melody C4+C5, E4+E5, D4+D5 from the palm, keeping both notes sounding together rather than digging with the fingertips.", "There are 164 pedal marks over 78 bars, about two per bar, so practise the pedal changes first on the left-hand roots G2, D3 and A2."],
   },
-  "pop-422": {
+  "wo-men-de-ge": {
     techniqueFocus: ["Db Major (5b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Upbeat Romantic Pop",
     year: "2007",
@@ -38,7 +38,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Wang Leehom composed and sang Our Song for his 2007 album Change Me, pairing upbeat pop charm with nimble keyboard writing.\n\nAcross 70 dense measures with 138 pedal marks, the right hand leaps from D♭5 to A♭5 and falls toward D♭4 over D♭3-A♭3-D♭4 chords and G♭2-G♭3 octaves.",
     practiceTips: ["Prepare a smooth thumb-under shift as the opening right-hand line falls from A♭5 all the way to D♭4.", "Keep pedal changes crisp through the dense 70 measures, especially on the low G♭2-G♭3 octaves."],
   },
-  "pop-424": {
+  "wo-men-shuo-hao-de": {
     techniqueFocus: ["G Minor (2b) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Cinematic Ballad",
     year: "2007",
@@ -47,7 +47,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "What We Agreed On appeared on Jane Zhang's 2007 album Update and served as a nostalgic film theme.\n\nSpanning 84 measures up to D7, the opening right-hand D5-B♭5-A5-G5 motif drops to D4 and repeats above sweeping left-hand arpeggios from G2-D3-A3 down to F2.",
     practiceTips: ["Lighten the thumb on D4 before leaping back up to D5 and B♭5 in the opening motif.", "Keep the wide left-hand arpeggios from G2-D3-A3 and F2-D3-B♭3 even beneath the upper melody."],
   },
-  "pop-427": {
+  "wo-zui-qin-ai-de": {
     techniqueFocus: ["E Major (4#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Warm Healing Ballad",
     year: "2011",
@@ -56,7 +56,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "A-Mei's 2011 ballad My Dearest from Are You Watching wraps warm lyricism in gentle chordal motion.\n\nAcross 83 measures, the right hand steps down through top voices E5, D♯5, and C♯5 inside E4-G♯4-based chords over alternating E2, A2, and B3 bass leaps.",
     practiceTips: ["Connect the falling top line E5-D♯5-C♯5 with the fifth finger across the opening right-hand chords.", "Arc your wrist smoothly when jumping between low E2 and B3 in the left hand so B3 stays gentle."],
   },
-  "pop-428": {
+  "wo-zhi-zai-hu-ni": {
     techniqueFocus: ["F Major (1b) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Timeless Classic Ballad",
     year: "1987",
@@ -65,7 +65,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Recorded by Teresa Teng in 1987 from a Japanese original, I Only Care About You stands as an enduring Mandarin pop classic.\n\nAcross 73 measures with 150 pedal marks, a G4-C5 opening steps down to C4 before soaring through F5-G5-A5 above deep C3-C2 bass octaves.",
     practiceTips: ["Blend the opening C4-E4-C5 octave smoothly into the rising F5-G5-A5 melodic line.", "Lift the pedal cleanly as the left hand moves from C3-G3-C4 chords down to F2 and up to A3-C4."],
   },
-  "pop-432": {
+  "wo-hai-pa": {
     techniqueFocus: ["White-key legato phrasing and balance", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Restrained Ballad",
     year: "2017",
@@ -74,7 +74,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "I Am Scared is a 2017 inward-looking ballad written and performed by Joker Xue on his album The Crossing.\n\nRunning 64 measures, the opening pairs a rocking C5-G5-C5 right-hand line and E4-G4 dyads with a clean C3-G3-E4-C4 broken-chord pattern in the left hand.",
     practiceTips: ["Keep the inner E4-G4 dyad soft between the alternating C5 and G5 melody notes.", "Use gentle forearm rotation for the left-hand C3-G3-E4-C4 ten-note-span broken pattern."],
   },
-  "pop-434": {
+  "wo-zong-shi-yi-ge-ren-zai-lian-xi-yi-ge-ren": {
     techniqueFocus: ["Eb Minor (6b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Minimalist Piano Ballad",
     year: "2008",
@@ -83,7 +83,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Yoga Lin's 2008 debut Mystery Guest features Practicing Being Alone, built on spare, cool keyboard textures.\n\nOver 57 measures with 106 pedal marks, the right hand steps E♭5-F5 before dropping to G♭4 and leaping to G♭5 over wide G♭2-B♭3 bass intervals.",
     practiceTips: ["Control the sudden right-hand drop to G♭4 and immediate octave leap back to G♭5 with a soft wrist.", "Use the frequent pedal marks to sustain low G♭2 and E♭2 tones underneath the B♭3-D♭4 bass notes."],
   },
-  "pop-435": {
+  "wo-xiang-wo-bu-hui-ai-ni": {
     techniqueFocus: ["Eb Minor (6b) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Intimate Pop Ballad",
     year: "2010",
@@ -92,7 +92,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Appearing on Hebe Tien's 2010 solo debut To Hebe, I Think I Will Not Love You unfolds with cool, understated poise.\n\nAcross 91 measures, it opens in striking contrast as the right hand rocks between high B♭6 and G♭6 above quiet G♭2 and G♭3 octaves in the bass.",
     practiceTips: ["Keep your shoulders relaxed while playing the delicate high-register B♭6 and G♭6 alternation.", "Balance the low G♭2-G♭3 octaves and G♭3-B3 dyad softly beneath the crystalline treble motif."],
   },
-  "pop-437": {
+  "wo-yuan-yi": {
     techniqueFocus: ["A Major (3#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Ethereal Piano Classic",
     year: "1994",
@@ -101,7 +101,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "I Am Willing from Faye Wong's 1994 album Mystery remains one of Mandarin pop's purest keyboard ballads.\n\nAcross 89 measures, the right hand steps from an A4-A5 octave through F♯4-A4-D5 into F♯5-B5 and G♯4-G♯5 intervals over flowing D3-A3-D4 and E2-E3-G♯3-B3 arpeggios.",
     practiceTips: ["Bring out the top line through the opening A4-A5 octave, F♯5-B5 fourth, and G♯4-G♯5 octave.", "Touch the low E2 and D2 bass drops lightly so the airy D3-A3-D4 texture stays buoyant."],
   },
-  "pop-455": {
+  "wo-zhen-de-shou-shang-le": {
     techniqueFocus: ["G Major (1#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Minimalist Piano Ballad",
     year: "2004",
@@ -110,7 +110,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Jacky Cheung's 2004 concert version of I Am Really Hurt pairs stripped-back fragility with sudden dynamic reach.\n\nOver 63 measures with 116 pedal marks, both hands open close together in the middle-low register—B3-A3-G3 above E3-G3-D3-F♯3—before later surging to ff and G6.",
     practiceTips: ["Because both hands start around E3 to C4, keep the left-hand E3-G3-F♯3 line very quiet.", "Leave headroom in the soft opening bars so the later ff climaxes up to G6 have impact."],
   },
-  "pop-456": {
+  "wo-zhi-dao-ni-hen-nan-guo": {
     techniqueFocus: ["Gb Major (6b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Early Teen Ballad",
     year: "1999",
@@ -119,7 +119,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Featured on her 1999 debut album Jolin 1019, I Know You Are Feeling Blue introduced Jolin Tsai with classic late-1990s ballad sweep.\n\nAcross 67 dense measures, a descending B♭4-B4-B♭4-A♭4-G♭4 motif lands on an E♭4-E♭5 octave over wide E2-B2-E3-A♭3 bass patterns.",
     practiceTips: ["Connect the top voices E♭5, A♭4, and D♭5 smoothly after the falling B♭4-B4-B♭4-A♭4-G♭4 line.", "Pace the dense left-hand leaps from low E2 up to A♭3-B3 carefully with clean pedal changes."],
   },
-  "pop-457": {
+  "wo-deng-dao-hua-er-ye-xie-le": {
     techniqueFocus: ["E Minor (1#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Dramatic Classic Ballad",
     year: "1994",
@@ -128,7 +128,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "In Waiting Until the Flowers Wither (1994), Jacky Cheung contrasts quiet storytelling against ff chorus swells.\n\nAcross 80 measures, the right hand opens with repeated E4, G4, and A4 tones above steady E2-B2-E3 fifths in the left hand.",
     practiceTips: ["Shape the repeated E4 and G4 groups in the opening bar with gentle dynamic taper like a vocal sigh.", "Anchor the ff chorus swells firmly through the E2-B2-E3 left-hand pattern while watching pedal cues."],
   },
-  "pop-462": {
+  "wo-zou-yi-hou": {
     techniqueFocus: ["D Major (2#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Expressive Ballad",
     year: "2010s",
@@ -137,7 +137,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "After I Leave is a 2010s Mandarin pop ballad sung by Jane Zhang, marked by wide keyboard reach from B1 up to D7.\n\nOver 108 measures, the opening right-hand E6-F♯6-E6-B5 motif plunges down to F♯4 and rebounds to F♯6 above sweeping G2-D3-G3-B3-D4 left-hand arpeggios.",
     practiceTips: ["Practice the sudden two-octave right-hand drop from B5 to F♯4 and rebound to F♯6 slowly first.", "Use a fluid wrist circle to span the wide left-hand G2-D3-G3-B3-D4 arpeggios evenly."],
   },
-  "pop-465": {
+  "jie-yan": {
     techniqueFocus: ["G Major (1#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Minimalist Urban Ballad",
     year: "2017",
@@ -146,7 +146,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Li Ronghao's 2017 track Quit Smoking pairs laid-back urban groove with subtle chromatic bass motion.\n\nAcross 73 measures, repeated B3-D4 and G3-B3-D4 right-hand chords lock into a steady pulse while the left hand walks chromatically down from G2 through F♯2 to F2.",
     practiceTips: ["Stay close to the keys on the repeated G3-B3-D4 chords so the opening groove never turns heavy.", "Track the chromatic left-hand descent from G2 through F♯2 to F2 clearly beneath each chord change."],
   },
-  "pop-490": {
+  "xuan-mu": {
     techniqueFocus: ["D Major (2#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Dreamy Art-Pop Ballad",
     year: "2003",
@@ -155,7 +155,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Carousel (2003) from Faye Wong's album To Love turns a music-box image into delicate, circling piano motion.\n\nAcross 61 dense measures, the right hand weaves an airy G5-D5-F♯4-G5-F♯5 motif while the left hand rises from G2-D3-G3 through A♯3 up to E4 and D4.",
     practiceTips: ["Use a light, music-box touch on the leaping opening right-hand figure G5-D5-F♯4-G5-F♯5.", "Smooth out the left-hand chromatic shift through A♯3 up to E4 and D4 with timely pedal releases."],
   },
-  "pop-495": {
+  "ri-bu-luo": {
     techniqueFocus: ["Db Major (5b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Upbeat Euro-Pop",
     year: "2007",
@@ -164,7 +164,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Jolin Tsai brings bright European retro-pop bounce to the keyboard in her 2007 hit Sun Will Never Set.\n\nSpanning 114 measures, the right hand leaps from B♭3 up to F5 and ripples over B♭4 and G♭4 while the left hand drives with G♭3-G♭2 and D♭3-D♭4 octaves.",
     practiceTips: ["Articulate the crisp jump from B♭3 up to F5 and the bouncy F5-B♭4-G♭4 pattern cleanly.", "Keep the left-hand octave jumps from G♭3 to G♭2 and D♭3-D♭4 snappy to hold the dance pulse."],
   },
-  "pop-498": {
+  "ming-tian-guo-hou": {
     techniqueFocus: ["F Major (1b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Warm Pop Ballad",
     year: "2008",
@@ -173,7 +173,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "As the title track of Jason Zhang's 2008 album, After Tomorrow frames expansive vocal-style lines in rich piano texture.\n\nAcross 59 dense measures with 119 pedal marks, the right hand rises A4-B♭4-C5 into F4-F5 octaves while the left shifts from F2-F3 to A♭2-E♭3-A♭3.",
     practiceTips: ["Keep the transition from C4-F4 into the F4-F5 octave and wide C4-D5-C5 leap relaxed and singing.", "Refresh the pedal on the warm left-hand harmonic shift from F2-F3 to A♭2-E♭3-A♭3."],
   },
-  "pop-503": {
+  "xing-zuo-shu-shang": {
     techniqueFocus: ["Bb Major (2b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Campus Pop Ballad",
     year: "2009",
@@ -182,7 +182,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Xu Song brought youthful campus-pop charm to his 2009 album Custom with In the Book of Constellations.\n\nOver 63 fluent measures, the right hand starts high with F5-F6 and steps chromatically down from E♭6 to D♭6 above warm B♭2-F3-B♭3-D4 left-hand arpeggios.",
     practiceTips: ["Use varied fingerings on the repeated E♭6 notes before gliding chromatically down through D6 to D♭6.", "Trace a gentle wrist circle across the regular left-hand B♭2-F3-B♭3-D4 arpeggio pattern."],
   },
-  "pop-518": {
+  "nuan-nuan": {
     techniqueFocus: ["B Major (5#) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Acoustic Feel-Good Pop",
     year: "2006",
@@ -191,7 +191,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Warm from Fish Leong's 2006 album Kissing the Future of Love bounces along with bright folk-pop optimism.\n\nAcross 101 measures with 158 pedal marks, the right hand pairs B5, D♯6, and F♯6 high above a gentle, cycling B3-F♯4-D♯4-F♯4 figure in the left hand.",
     practiceTips: ["Lift lightly on the second note of each paired B5, D♯6, and F♯6 figure to keep the opening buoyant.", "Keep the cycling left-hand B3-F♯4-D♯4-F♯4 accompaniment soft below the bright treble melody."],
   },
-  "pop-519": {
+  "qu-zhong-ren-san": {
     techniqueFocus: ["E Minor (1#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Narrative Power Ballad",
     year: "1998",
@@ -200,7 +200,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Phil Chang captures the quiet ache of parting in After the Song Ends, released on his 1998 album Moon and Sun.\n\nAcross 99 measures, both hands begin deep in the middle-low register—right-hand G3-B3-E4-F♯4 motifs over E3-E2 bass steps—before eventually rising to A6.",
     practiceTips: ["Keep the right-hand F♯4-G4 melodic line distinct from the rising left-hand E3-F♯3-G3 tones.", "Pace the gradual climb from the low opening register toward the high A6 climax without rushing."],
   },
-  "pop-527": {
+  "yue-liang-re-de-huo": {
     techniqueFocus: ["G Minor (2b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Classic Rock Ballad",
     year: "1998",
@@ -209,7 +209,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Also from Phil Chang's 1998 album Moon and Sun, Blame It on the Moon brings punchy rock-ballad energy to the keys.\n\nAcross 65 dense measures, the right hand leaps steeply down from G5 through D4 to G3 and from F5 to C4-C5 above wide G2-G3 and B♭2-F3-B♭3 bass patterns.",
     practiceTips: ["Guide the wide opening right-hand drops from G5 to D4 and G3 with the forearm rather than stiff fingers.", "Keep pedal changes nimble across the dense rhythm as the left hand leaps between G2 and B♭3."],
   },
-  "pop-533": {
+  "you-he-bu-ke": {
     techniqueFocus: ["Gb Major (6b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Bright Campus Pop",
     year: "2009",
@@ -218,7 +218,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Written for his 2009 album Custom, Xu Song's Why Not bursts with lively campus-pop rhythm.\n\nAcross 101 measures, eight crisp right-hand D♭5-G♭5 fourths bounce above a sweeping left-hand arpeggio climbing from G♭2 through B♭3 up to G♭4.",
     practiceTips: ["Use a light, springy wrist bounce across the eight repeated D♭5-G♭5 fourths in the opening.", "Connect the rising G♭2-D♭3-B♭3-G♭4 sweep smoothly into the B♭3-D♭4 and D♭3-A♭3 chords."],
   },
-  "pop-544": {
+  "ning-meng-cao-de-wei-dao": {
     techniqueFocus: ["G Major (1#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Tender Breakup Ballad",
     year: "2004",
@@ -227,7 +227,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Released on her 2004 album Castle, Jolin Tsai's The Smell of Lemon Grass pairs breezy lyricism with serene piano.\n\nAcross 76 measures with 128 pedal marks, three gentle G4-B4 thirds launch a D4-G4-C5-B4-A4 melody over G2-D3-G3-B3 and C3-G3-C4 patterns.",
     practiceTips: ["Give the three opening G4-B4 thirds a gentle swell before connecting smoothly through D4 to C5-B4-A4.", "Keep the left-hand G2-D3-G3-B3 figures softer than the tune and change pedal on the move to C3."],
   },
-  "pop-557": {
+  "can-ku-yue-guang": {
     techniqueFocus: ["A Major (3#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Poignant Piano Ballad",
     year: "2008",
@@ -236,7 +236,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Cruel Moonlight from Yoga Lin's 2008 album Mystery Guest gleams with cool, crystalline ballad textures.\n\nOver 71 measures with 138 pedal marks, the right hand weaves E4-C♯5-E4 into a C♯4-B4 seventh and high E5-A4 above flowing A2-E3-B3 and F♯2-C♯3 bass lines.",
     practiceTips: ["Measure the right-hand C♯4-B4 seventh carefully after E4-C♯5-E4 so the rise to E5 stays clean.", "Sustain low A2 and F♯2 clearly with the pedal as the left hand flows through E3, B3, and C♯3."],
   },
-  "pop-571": {
+  "liu-nian": {
     techniqueFocus: ["Bb Minor (5b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Urban Classic Ballad",
     year: "2000",
@@ -245,7 +245,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Faye Wong reflects on passing time in Fleeting Years, a poised 2000 ballad from the album Fable.\n\nAcross 61 measures, a sweeping right-hand line climbs from F4 through B♭4-C5-D♭5-E♭5 up to A♭5 above steady G♭2-D♭3-G♭3 bass waves.",
     practiceTips: ["Plan an early thumb-under pass so the opening right-hand ascent from F4 to A♭5 flows cleanly.", "Keep a soft wrist when the left hand pivots out of G♭2-D♭3-G♭3 up toward B♭3 and F4."],
   },
-  "pop-577": {
+  "lang-fei": {
     techniqueFocus: ["B Major (5#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Storytelling Pop Ballad",
     year: "2012",
@@ -254,7 +254,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Spanning F♯1 to D♯7, Yoga Lin's 2012 ballad Waste builds quiet longing across 89 sweeping measures.\n\nThe right hand arcs through F♯5-B5-C♯6-D♯6 while the left hand rolls smoothly from B2 up through F♯3, B3, and D♯4 to F♯4.",
     practiceTips: ["Use a focused fingertip tone across the high opening right-hand curve from F♯5 to D♯6.", "Glide the wrist smoothly across the wide left-hand roll from B2 to F♯4 and D♯3-A♯3-F♯4."],
   },
-  "pop-580": {
+  "xiao-chou": {
     techniqueFocus: ["F Minor (4b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Contemporary Folk Anthem",
     year: "2018",
@@ -263,7 +263,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Written and sung by Mao Buyi in 2018 for An Ordinary Day, Drowning Sorrows speaks with plainspoken folk sincerity.\n\nAcross 81 sparse measures, the right hand rocks gently between F4-A♭3-C4 and C4-G4 over a steady, open F2-C3-F3 fifth pattern in the left hand.",
     practiceTips: ["Keep the opening right-hand F4-A♭3-C4-A♭3 pattern understated so the C4-G4 step speaks softly.", "Maintain an even, calm tone on the repeating F2-C3-F3 left-hand fifths across the 81 bars."],
   },
-  "pop-582": {
+  "qing-ming-yu-shang": {
     techniqueFocus: ["Db Major (5b) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Guofeng Classic Ballad",
     year: "2009",
@@ -272,7 +272,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Rain on Qingming from Xu Song's 2009 album Custom weaves Chinese pentatonic grace into a tender ballad.\n\nAcross 65 measures with 122 pedal marks, the right hand traces an A♭4-B♭4-D♭5-F5-E♭5-D♭5 arch down to C4-B♭4 above flowing G♭2-D♭3-G♭3 and A♭2-E♭3-A♭3 patterns.",
     practiceTips: ["Taper the volume gently as the pentatonic A♭4-F5 arch settles down to E♭4 and C4-B♭4.", "Follow the frequent pedal cues closely as the bass shifts from G♭2-D♭3-G♭3 to A♭2-E♭3-A♭3."],
   },
-  "pop-596": {
+  "ai-jiu-jian-ren-xin": {
     techniqueFocus: ["D Major (2#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Warm Ballad",
     year: "2012",
@@ -281,7 +281,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Time Will Tell, the title track of Fish Leong's 2012 album, balances calm serenity with quiet resolve.\n\nAcross 115 measures with 165 pedal marks, a cascading right-hand A5-D5-A4-D5-F♯4-D4 line drops nearly an octave and a half over D3-A3-D4 and C♯3-C♯4 bass patterns.",
     practiceTips: ["Keep the long downward cascade from A5 through F♯4 to D4 and back to D5 smooth and unhurried.", "Clear the pedal promptly on the bass step down from D3 to C♯3 across the 165 pedal cues."],
   },
-  "pop-600": {
+  "ai-ni-mei-cuo": {
     techniqueFocus: ["Bb Major (2b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Soundtrack Ballad",
     year: "2015",
@@ -290,7 +290,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Heard as a television drama insert song, Jeff Chang's 2015 ballad No Mistake Loving You comes from Still Love.\n\nOver 69 measures with 130 pedal cues, right-hand B♭5-F6 curves float above a B♭2-D3-F3-B♭3 chord and chromatic bass steps down to G♭2.",
     practiceTips: ["Follow the chromatic bass descent through A♭2, G2, and G♭2 with clean pedal releases.", "Relax your wrist when reaching from B♭5 and the C6-D6 dyad up to the high F6 peak."],
   },
-  "pop-606": {
+  "ai-ru-chao-shui": {
     techniqueFocus: ["E Major (4#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Iconic Classic Ballad",
     year: "1993",
@@ -299,7 +299,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Rising like a wave from p to ff, Love Like a Tide is a 1993 classic from Jeff Chang's album Mind Games.\n\nAcross 76 measures with 148 pedal cues, the right hand sighs from C♯5-B4-G♯4 into an E4-E5 octave and D♯5-E5 turn over flowing E2-B2-E3 and G♯2-D♯3-G♯3 bass waves.",
     practiceTips: ["Shape the opening C♯5-B4-G♯4 sigh cleanly into the E4-E5 octave and D♯5-E5 turn.", "Change the pedal cleanly on each bass shift through E2, G♯2, and A2 as dynamics build toward ff."],
   },
-  "pop-608": {
+  "ai-jiu-yi-ge-zi": {
     techniqueFocus: ["White-key legato phrasing and balance", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Animated Film Classic",
     year: "1999",
@@ -308,7 +308,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Love Is Just One Word is a film song sung by Jeff Chang, from the soundtrack of the 1999 animated movie Lotus Lantern.\n\nThe right hand starts on E5 and soon leaps to G5 and F5, while the left hand begins on a low C2 and moves through C3, G3 and F2.",
     practiceTips: ["Play the right-hand opening alone first: E5, G4, F5, G5. Hear the leaps before adding the left hand.", "The right hand climbs to D6 over 68 bars. Practise those high phrases on their own, then bring in the left hand."],
   },
-  "pop-613": {
+  "ai-wo-hai-shi-ta": {
     techniqueFocus: ["B Major (5#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Dramatic R&B Ballad",
     year: "2005",
@@ -317,7 +317,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "David Tao's Love Me or Him comes from his 2005 album Tai Ping Sheng Shi and is a dramatic R&B ballad.\n\nThe right hand steps down from F♯5 to D♯5 and then hammers D♯ chords, while the left hand swings between low and high D♯ with A♯3 and F♯3 added on top.",
     practiceTips: ["Sing the descending F♯5, E5, D♯5 at the start before you add the repeated D♯ chords underneath.", "The range reaches D♯7. Mark the few very high phrases in the score and rehearse their hand positions first."],
   },
-  "pop-623": {
+  "fu-qin-xie-de-san-wen-shi": {
     techniqueFocus: ["White-key legato phrasing and balance", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Narrative Folk Ballad",
     year: "2017",
@@ -326,7 +326,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Li Jian covered Prose Poem Written by Father on the 2017 television show Singer; the song was first recorded by Xu Fei.\n\nThe piano version opens with the right hand repeating a D4+G4 dyad, while the left hand starts on C3 and sinks through A2 to F2.",
     practiceTips: ["All eight opening right-hand notes are the same D4+G4 dyad, so shape them with tiny dynamic swells.", "Practise the left-hand descent C3, A2, F2 alone until it is steady, then add the right hand."],
   },
-  "pop-630": {
+  "hu-li": {
     techniqueFocus: ["F Minor (4b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Cinematic Ballad",
     year: "2017",
@@ -335,7 +335,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Fox is a Joker Xue song from his 2017 album Du.\n\nThe right hand opens on an A♭3+C4+F4 chord, climbs to A♭4 and then leaps to G5, while the left hand alternates octaves on F and E♭.",
     practiceTips: ["Sing the right-hand line G4, A♭4 and the leap up to G5 slowly before playing it at speed.", "The left-hand octave jumps between F and E♭ are busy; drill them alone until you can play without looking."],
   },
-  "pop-636": {
+  "mei-gui-hua-de-zang-li": {
     techniqueFocus: ["F# Minor (3#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Nostalgic Internet-Era Classic",
     year: "2006",
@@ -344,7 +344,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Xu Song wrote and sang Funeral of Roses in 2006, an early piece that spread widely online.\n\nThe right hand starts on a C♯4 and C♯5 octave before settling on B4 and E5, while the left hand begins on an F♯ octave and moves to E2 and B2.",
     practiceTips: ["Play the opening right-hand turns on C♯, B and E slowly, one note per beat, before adding the pedal.", "The pedal changes about 165 times; change it with each new bass note in the left hand."],
   },
-  "pop-640": {
+  "tian-mi-mi": {
     techniqueFocus: ["D Major (2#) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Evergreen Folk-Pop Classic",
     year: "1979",
@@ -353,7 +353,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Sweet as Honey, sung by Teresa Teng in 1979 with lyrics by Zhuang Nu, borrows its tune from the Indonesian folk song Dayung Sampan.\n\nThe right hand begins on A4 and climbs five steps to E5, while the left hand starts from low D2 and D3 and rises to A3 and D4.",
     practiceTips: ["The opening A4 to E5 is a five-note stepwise climb; play it legato in a single breath.", "With 111 bars, learn the left-hand start D2, D3, A3 first, then add the right hand section by section."],
   },
-  "pop-644": {
+  "yong-xin-liang-ku": {
     techniqueFocus: ["G Major (1#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Iconic Power Ballad",
     year: "1993",
@@ -362,7 +362,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Phil Chang released the album Good Intentions in 1993, and its title song is a tearful ballad he sang himself.\n\nThe right hand opens on a B3+D4+B4 chord and rises through B4 and D5 to G5, while the left hand starts on a G2+G3 octave.",
     practiceTips: ["Touch the opening B3+D4+B4 chord lightly and listen to the rising line B4, D5, G5 above it.", "Keep the left-hand G2+G3 octave deep but not heavy, and prepare the A2+F3+A3 chord change early."],
   },
-  "pop-646": {
+  "nan-ren-de-hao": {
     techniqueFocus: ["G# Minor (5#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Warm Pop Ballad",
     year: "2003",
@@ -371,7 +371,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "A Good Man, released by Phil Chang in 2003, is a warm, gentle pop ballad.\n\nThe right hand opens on a repeated G♯4 and then climbs through A♯4, B4 and D♯5 to E5, while the left hand moves between roots such as G♯2, D♯3 and E2.",
     practiceTips: ["Vary the dynamics across the repeated G♯4 at the start, then lead into the rise through A♯4 and B4.", "Practise the first eight left-hand notes alone so the bass movement between G♯2, D♯3 and E2 is secure."],
   },
-  "pop-657": {
+  "sheng-xia": {
     techniqueFocus: ["G Major (1#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Graduation Folk Ballad",
     year: "2018",
@@ -380,7 +380,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Mao Buyi's Midsummer, from the album An Ordinary Day, is a nostalgic folk ballad about graduation.\n\nThe right hand begins high with C5+G5, B5 and D6, while the left hand unfolds slowly in the middle register around C4 and B3.",
     practiceTips: ["The right hand jumps straight up to D6; settle the hand shape for C5+G5, B5, D6 before the first beat.", "Keep the left-hand notes C4, B3, G4, A4 soft in the middle register so the high melody floats above."],
   },
-  "pop-665": {
+  "kan-yue-liang-pa-shang-lai": {
     techniqueFocus: ["Gb Major (6b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Light Romantic Pop",
     year: "2009",
@@ -389,7 +389,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Watching the Moon Climb Up, sung by Jason Zhang on the album Chuan Yue San Bu Qu, is a light and romantic pop song.\n\nThe right hand starts simply on G♭4 and climbs to E♭5, while the left hand lays rising broken chords across G♭, D♭, A♭ and B♭.",
     practiceTips: ["Make the climb G♭4, G♭4, A♭4, B♭4 up to E♭5 brighter with every step.", "Nearly everything lies on black keys; practise the left-hand arpeggios from G♭2 to D♭4 slowly to fit the hand to them."],
   },
-  "pop-668": {
+  "zhao-mo": {
     techniqueFocus: ["Eb Minor (6b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Driving Rhythm Pop",
     year: "2010",
@@ -398,7 +398,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Obsessed, from Jason Zhang's 2010 album, is a pop song driven by a strong rhythm.\n\nThe right hand hammers chords built on B♭3, E♭4 and G♭4, while the left hand drives the groove with a low E♭2 and repeated B♭3 notes.",
     practiceTips: ["The right hand repeats E♭4+G♭4 at the start; accent the strong beats so the pulse does not flatten out.", "Rehearse the left-hand pattern, one E♭2 followed by repeated B♭3, on its own before joining the hands."],
   },
-  "pop-669": {
+  "zhi-dao-bu-zhi-dao": {
     techniqueFocus: ["Eb Major (3b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Traditional Folk Melody",
     year: "1970s",
@@ -407,7 +407,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Do You Know is a Teresa Teng song from the 1970s with a folk-like melody.\n\nThe right hand starts on B♭4 and C5 and climbs through E♭5 and G5 to B♭5, while the left hand supports it with bass notes on B♭3, E♭3 and C3.",
     practiceTips: ["After B♭4 and C5 the line rises through E♭5 and G5 to B♭5; sing it before you play it.", "The range reaches B♭6, so hold back at mf before the top phrases and keep some volume in reserve."],
   },
-  "pop-684": {
+  "tu-ran-hao-xiang-ni": {
     techniqueFocus: ["D Major (2#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Iconic Rock Ballad",
     year: "2008",
@@ -416,7 +416,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Suddenly Missing You So Much is a lyrical rock ballad from Mayday's 2008 album Poetry of the Day After.\n\nThe right hand starts on F♯5, drops to E4 and F♯4, then leaps up to A5, while the left hand keeps cycling D3, A3 and D4.",
     practiceTips: ["After the opening F♯5 the right hand drops to E4; carry the leap with the arm and drill that spot slowly.", "Keep the left-hand D3, A3, D4 cycle even, and give a slight accent only when it shifts to C♯3."],
   },
-  "pop-685": {
+  "tu-ran-xiang-qi-ni": {
     techniqueFocus: ["White-key legato phrasing and balance", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Dynamic Pop Ballad",
     year: "2011",
@@ -425,7 +425,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Suddenly Thinking of You is a driving pop ballad sung by Yoga Lin.\n\nThe right hand opens by repeating a C5+G5 dyad before turning through C4 and B3+D4, while the left hand moves between A2+A3, G3 and C4; the range stretches from D2 to C7.",
     practiceTips: ["Build the four opening C5+G5 dyads from soft to louder instead of starting at full strength.", "The range reaches C7 over 113 bars; circle the high passages in the score and prepare those hand positions early."],
   },
-  "pop-689": {
+  "xiao-wang-shu": {
     techniqueFocus: ["D Minor (1b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Contemporary Urban Cover",
     year: "2018",
@@ -434,7 +434,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Book of Forgetting Laughter was first sung by Faye Wong; Li Ronghao later made his own cover of it.\n\nThe right hand starts on A4 and C5 and repeats D5 before a F4+A4+D5 chord, while the left hand plays D3, A3, D4, then C3, A3, C4 and lands on B♭2.",
     practiceTips: ["Play the opening A4, C5, D5, D5 softly, almost like speech, without gaps between the notes.", "The left-hand shapes D3-A3-D4 and C3-A3-C4 look alike; practise the switch so the hand never loses its shape."],
   },
-  "pop-700": {
+  "deng-wo-hui-jia": {
     techniqueFocus: ["Db Major (5b) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Warm Narrative Ballad",
     year: "2013",
@@ -443,7 +443,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "On his 2013 album Unexpected, Joker Xue sings Wait for Me Home, a narrative ballad.\n\nThe right hand opens on a D♭4+D♭5 octave and moves back and forth between A♭4 and D♭5, while the left hand starts on D♭3+A♭3 and later shifts to B♭2 and G♭2.",
     practiceTips: ["Keep the A♭4 and D♭5 figure at the start even, and bring out the C5 as a gentle melody note.", "Over 111 bars the left hand moves down to B♭2 and G♭2; read those bass changes ahead so the line does not break."],
   },
-  "pop-707": {
+  "fen-hong-se-de-hui-yi": {
     techniqueFocus: ["B Major (5#) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Retro Upbeat Pop",
     year: "1980s",
@@ -452,7 +452,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Pink Memories is a bright, retro pop song from the 1980s, sung by Teresa Teng.\n\nThe right hand begins at once with three- and four-note chords on B, D♯, F♯ and B, while the left hand starts on a very low B1 and moves between F♯2 and G♯2.",
     practiceTips: ["The right hand opens with a run of chords; break them into single notes to learn the order, then play them whole.", "Land the very low left-hand B1 cleanly before moving on to F♯2 and G♯2."],
   },
-  "pop-712": {
+  "hong-mei-gui-diamond-zhang": {
     techniqueFocus: ["E Minor (1#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Dramatic Piano Ballad",
     year: "2015",
@@ -461,7 +461,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Red Rose, as sung by Diamond Zhang, was originally recorded by Eason Chan; its Cantonese counterpart is White Rose.\n\nThe right hand begins with B3+E4 and moves through F♯4 to a G4 chord, while the left hand alternates low notes E2, B2, D2 and A2 for a dramatic feel.",
     practiceTips: ["Shape the opening B3+E4 and F♯4 alternation like a breath, and hum it slowly first.", "The texture is dense; practise the left-hand bass line E2, B2, D2, A2 alone before putting the hands together."],
   },
-  "pop-714": {
+  "hong-dou": {
     techniqueFocus: ["White-key legato phrasing and balance", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Iconic Timeless Ballad",
     year: "1998",
@@ -470,7 +470,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Faye Wong's Red Bean appears on her 1998 album Chang You; the Cantonese counterpart is called Repayment.\n\nThe right hand starts high on C6+E6 and steps down through B5+D6, G6 and D6, while the left hand lays a foundation with C4, G2 and A2+A3.",
     practiceTips: ["The right hand opens above C6; set the hand position first, then play the descending line G6, D6, C6, A5.", "With 117 sparse bars, connect the left-hand A2+A3 octaves so the bass carries every bar."],
   },
-  "pop-718": {
+  "lian-xi": {
     techniqueFocus: ["Ab Major (4b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Tearful Piano Ballad",
     year: "2002",
@@ -479,7 +479,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Practice is a piano ballad from Andy Lau's 2002 album A Beautiful Day.\n\nThe right hand taps E♭6 four times and then C6 four times, while the left hand rises from A♭2 through E♭3 and B♭3.",
     practiceTips: ["The four E♭6 notes and four C6 notes share one shape; mark the step down between them.", "Over 121 bars, keep the left-hand arpeggios from A♭2 up to E♭4 equally even on every beat."],
   },
-  "pop-719": {
+  "shen-shi": {
     techniqueFocus: ["Db Major (5b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Signature Urban Ballad",
     year: "2015",
@@ -488,7 +488,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Gentleman, released by Joker Xue in 2015, is a slow, lyrical ballad.\n\nThe right hand starts on D♭4 and circles gently around B♭3, C4 and E♭4, while the left hand starts on F2 and alternates with B♭2 in the bass.",
     practiceTips: ["Play the opening D♭4, B♭3, C4, E♭4 turn in one breath instead of splitting it into two beats.", "The tempo is very slow (about 290 seconds in total); hold the pedal on the left-hand F2 and B♭2 until the harmony changes."],
   },
-  "pop-721": {
+  "gei-wei-lai-de-zi-ji": {
     techniqueFocus: ["F# Minor (3#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Uplifting Pop Ballad",
     year: "2008",
@@ -497,7 +497,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Fish Leong's To My Future Self, from the album Jin Tian Qing Ren Jie, carries an encouraging tone.\n\nThe right hand opens with an A4+C♯5+A5 chord and returns to E4, while the left hand flows below in broken chords on A2, E3 and A3.",
     practiceTips: ["Drop the opening A4+C♯5+A5 chord together and let the top A5 sing a little.", "Practise the left-hand pattern A2, E3, A3, E3 slowly so that every beat is covered."],
   },
-  "pop-723": {
+  "lu-dao-xiao-ye-qu": {
     techniqueFocus: ["Eb Major (3b) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Classic Serenade",
     year: "1970s",
@@ -506,7 +506,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Green Island Serenade, composed by Chou Lan-ping, is a Chinese serenade that Teresa Teng recorded.\n\nThe right hand starts on F5 and G5 and then drops to G4 and E♭4+B♭4, while the left hand spreads broken chords on E♭2, B♭2, E♭3 and B♭3.",
     practiceTips: ["After the high F5 and G5 the right hand falls to G4; prepare that change of register early.", "The left-hand pattern E♭2, B♭2, E♭3, B♭3 rises like a gentle rocking; practise it alone as one unit."],
   },
-  "pop-730": {
+  "mei-jiu-jia-ka-fei": {
     techniqueFocus: ["F Major (1b) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Vintage Jazz-Pop",
     year: "1972",
@@ -515,7 +515,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Teresa Teng sang Fine Wine and Coffee in 1972, a retro song with a light jazz flavour.\n\nThe right hand starts on C4 and D4 and hops gently through A3+C4 and G4, while the left hand plays F2 and C3 before moving to D2 and A2.",
     practiceTips: ["The opening C4, D4, C4 and the rise to G4 sit in a narrow range; hum them first, then play them as one smooth phrase.", "The left hand alternates two fifths, F2-C3 and D2-A2; learn it alone before joining the right hand."],
   },
-  "pop-744": {
+  "zhi-qing-chun": {
     techniqueFocus: ["C Minor (3b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Nostalgic Film Theme",
     year: "2013",
@@ -524,7 +524,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "So Young is the theme song Faye Wong sang for the 2013 film So Young.\n\nThe right hand opens with four repeated C4+E♭4 dyads and the left hand rocks between C3, G3 and G2, which gives a sparse start.",
     practiceTips: ["After four C4+E♭4 dyads the line steps down through E♭4 and D4; sing every note.", "The texture is thin over 99 bars; keep the left-hand cycle C3, G3, G2, G3 at an even volume."],
   },
-  "pop-769": {
+  "ren-cuo": {
     techniqueFocus: ["D Major (2#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Sincere Pop Ballad",
     year: "2009",
@@ -533,7 +533,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Xu Song wrote Admit the Mistake for his 2009 album Custom, a slow lyrical ballad.\n\nThe right hand starts on F♯5, descends through E5, D5 and B4 to F♯4 and D4, then leaps back to F♯5, while the left hand begins on B2.",
     practiceTips: ["The opening descent from F♯5 to D4 and the leap back is the hardest spot; loop it on its own.", "The range reaches D7; find those high notes in the score before drilling the rest."],
   },
-  "pop-782": {
+  "shuo-huang": {
     techniqueFocus: ["Bb Major (2b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Iconic Contemporary Ballad",
     year: "2009",
@@ -542,7 +542,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Lying is a piano ballad from Yoga Lin's 2009 album Senses / World.\n\nThe left hand opens by alternating a B♭2+F3+B♭3 chord with an E♭2+E♭3 octave, while the right hand enters softly on D4+B♭4.",
     practiceTips: ["Differentiate the repeated alternation of the left-hand B♭ chord and E♭ octave with small dynamic changes.", "Play the right-hand opening D4+B♭4, F4, B♭4 alone, almost like speech, then add the left hand."],
   },
-  "pop-788": {
+  "xie-xie-ni-de-ai": {
     techniqueFocus: ["E Minor (1#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Classic 90s Ballad",
     year: "1992",
@@ -551,7 +551,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Andy Lau sang Thank You for Your Love in 1992, an early-1990s love song.\n\nThe right hand rises slowly from G3 and B3+E4 through D4, E4 and F♯4 to G4, while the left hand starts on E3, E2 and B2 in the bass.",
     practiceTips: ["Play the right-hand stepwise rise from G3 up to G4 legato, connecting every note.", "The texture is dense; drill the left-hand move from E3, E2, B2 to the E4+G4+B4 chord on its own."],
   },
-  "pop-791": {
+  "bei-jia-er-hu-pan": {
     techniqueFocus: ["D Minor (1b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Classical-Tinged Folk Ballad",
     year: "2011",
@@ -560,7 +560,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Lake Baikal is a folk ballad with a classical flavour from Li Jian's 2011 album Still.\n\nThe right hand starts on F5 and D5 and repeats D5, while the left hand circles around D4 and then sinks to D3; the range spans G1 to E7.",
     practiceTips: ["The left-hand D4 and D♭4 shift is tiny; play it alone and listen to the difference.", "The top note is E7; play it very lightly so the high register does not turn harsh."],
   },
-  "pop-794": {
+  "chen-zao": {
     techniqueFocus: ["Bb Major (2b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Dramatic Classic Ballad",
     year: "2003",
@@ -569,7 +569,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Sooner Rather Than Later is a ballad written and sung by Phil Chang.\n\nThe right hand opens with A4, B♭3+G4 and C4+E♭4+A4 and sways between B♭4 and G4, while the left hand starts on G2 and G3 and moves on to B♭3 and E♭2; the piece runs 140 bars.",
     practiceTips: ["With 140 sparse bars, add dynamic contrast in the middle so the piece does not turn monotonous.", "Sing the small stepwise line A4, G4, E♭4 at the start of the right hand before you play it."],
   },
-  "pop-797": {
+  "lu-bian-de-ye-hua-bu-yao-cai": {
     techniqueFocus: ["F Major (1b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Playful Retro Classic",
     year: "1973",
@@ -578,7 +578,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Teresa Teng sang Do Not Pick the Roadside Wildflowers in 1973; it is a light, playful song from the album Shao Nian Ai Gu Niang.\n\nThe left hand taps C3 eight times in a row, while the right hand answers with a C4+F4+A4+C5 chord and a short A4, C5, D5 figure.",
     practiceTips: ["Keep the eight opening left-hand C3 notes even, and do not let them speed up.", "The short right-hand figure A4, C5, D5 returns often; place the hand early for the C4+F4+A4+C5 chord that follows."],
   },
-  "pop-803": {
+  "guo-huo": {
     techniqueFocus: ["Db Major (5b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Iconic Dramatic Ballad",
     year: "1995",
@@ -587,7 +587,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Going Too Far is a torch ballad by Jeff Chang, included on his 1995 album Forgiveness.\n\nThe right hand starts on F4 and B♭4 and climbs through C5 and D♭5 to A♭5, while the left hand begins on a low E♭2 and spreads B♭2 and E♭3 into broken chords.",
     practiceTips: ["The opening F4, B♭4, C5, D♭5, F5, A♭5 is one long rise; grow the dynamics step by step.", "The top G6 only appears near the climax, so save some volume for it."],
   },
-  "pop-814": {
+  "ni-zhan": {
     techniqueFocus: ["Eb Minor (6b) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - High-Octane Pop Rock",
     year: "2012",
@@ -596,7 +596,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Reverse War, sung by Jason Zhang, is the theme song of the online game of the same name and came out in 2012.\n\nThe right hand hammers B♭3+E♭4 and then repeated E♭4, while the left hand plays an E♭2+E♭3 octave followed by repeated B♭3, pushing the rhythm forward.",
     practiceTips: ["Use dynamics to drive the long run of repeated E♭4 in the right hand so it does not sound like a flat line.", "Practise the left-hand E♭2+E♭3 octave plus repeated B♭3 with a metronome before combining hands."],
   },
-  "pop-826": {
+  "dou-guai-wo": {
     techniqueFocus: ["F# Minor (3#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Sincere Classic Ballad",
     year: "1997",
@@ -605,7 +605,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "All My Fault is a heartfelt slow ballad from Andy Lau's 1997 album Love Is So Magical.\n\nThe right hand begins on a repeated D4 and then falls to B3 and A3, while the left hand lays out broken figures on B2+A3, B3 and F♯3.",
     practiceTips: ["Shape the repeated right-hand D4 with small dynamic differences before it falls to B3 and A3.", "The texture is dense and the right hand rises to A6 at the climax; prepare that hand position ahead of time."],
   },
-  "pop-854": {
+  "yu-yi-zhi-xia": {
     techniqueFocus: ["E Minor (1#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Stormy Power Ballad",
     year: "1999",
@@ -614,7 +614,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Rain Keeps Falling is the title song of Phil Chang's 1999 album, a strongly dramatic ballad.\n\nThe piano part is very dense, with roughly 7.5 notes per beat; the right hand starts on E5 and G4 and descends through D5 and B4, while the left hand cycles E2, B2 and E3 in the bass.",
     practiceTips: ["Practise the opening leaps E5, G4, E5, D5 and the descent D5, B4, G4 slowly with the right hand alone.", "The left hand cycles E2, B2, E3 into E3+B3 chords; keep its accents off the right hand's strong notes."],
   },
-  "pop-858": {
+  "xu-yao-ren-pei": {
     techniqueFocus: ["F Major (1b) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Bare Piano Monologue",
     year: "2010",
@@ -623,7 +623,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Need Someone With Me is a piano-led, monologue-like song from Wang Leehom's 2010 album Shi Ba Ban Wu Yi.\n\nThe right hand starts on C4 and G3, moves to F4 and climbs step by step to C5, while the left hand begins with low F2 and C3 in a sparse texture.",
     practiceTips: ["Play the stepwise rise C4, G3, F4, F4, G4 legato and sing every note.", "Over 82 sparse bars, give the left-hand F2 and C3 their full value so the harmony has room to breathe."],
   },
-  "pop-867": {
+  "feng-chui-mai-lang": {
     techniqueFocus: ["A Major (3#) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Pastoral Folk Ballad",
     year: "2007",
@@ -632,7 +632,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Wind Blows Through Wheat Waves is a pastoral folk song from Li Jian's 2007 album Thinking of You.\n\nThe right hand begins high on A6, G♯6 and E6 and falls back to E4 and A4, while the left hand lays a bed of A2+A3 and E3 broken chords.",
     practiceTips: ["Play the opening descent A6, G♯6, E6 lightly, and move the hand early for the drop to E4.", "The left-hand cycle A2, E3, A3 keeps returning; arrive on each new bass note a beat early."],
   },
-  "pop-883": {
+  "mo-gui-zhong-de-tian-shi": {
     techniqueFocus: ["Eb Minor (6b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Dark Atmospheric Ballad",
     year: "2011",
@@ -641,7 +641,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Hebe Tien's Angel in the Devil, from her 2011 album My Love, is a moody, dark-toned ballad.\n\nThe right hand circles through F6, B♭5 and E♭6 in a very high register, while the left hand starts on E♭3, B♭3 and E♭4 and then steps down to D♭3 and A♭3.",
     practiceTips: ["The right-hand turn F6, B♭5, E♭6 comes twice; practise it slowly and let the second pass differ slightly.", "The left-hand shapes E♭3-B♭3-E♭4 and D♭3-A♭3-D♭4 are alike; just shift the hand position for the second."],
   },
-  "pop-893": {
+  "dan-yuan-ren-chang-jiu": {
     techniqueFocus: ["E Major (4#) hand position and chords", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Classical Poem Adaptation",
     year: "1995",
@@ -650,7 +650,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Faye Wong's Wishing We Last Forever sets Su Shi's poem Prelude to Water Melody and appears on her 1995 album Fei Mi Mi Zhi Yin.\n\nThe right hand alternates E4 with F♯4+B4 at the start, while the left hand plays an E2+E3 octave followed by broken B2, E3 and B3.",
     practiceTips: ["Alternate E4 and F♯4+B4 in the opening, and let the top B4 sound a little brighter than E4.", "Practise the left-hand base, the E2+E3 octave and B2, E3, B3, alone at an even speed."],
   },
-  "pop-898": {
+  "zai-shui-yi-fang": {
     techniqueFocus: ["White-key legato phrasing and balance", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Poetic Classic Ballad",
     year: "1980",
@@ -659,7 +659,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Teresa Teng sang Across the Water, with lyrics by Chiung Yao inspired by a poem in the Book of Songs.\n\nThe right hand starts on G4 and climbs stepwise through A4, B4, C5, D5 and E5 like a scale, while the left hand swings between F2+F3 and C3.",
     practiceTips: ["The six notes from G4 to E5 form a smooth scale; play them legato with a gradual crescendo.", "The range reaches C7; keep the volume down when the high notes appear so they stay soft."],
   },
-  "pop-899": {
+  "da-nu-ren": {
     techniqueFocus: ["E Minor (1#) hand position and chords", "Clean rhythmic clarity and pulse", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Rhythmic Narrative Pop",
     year: "2005",
@@ -668,7 +668,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Big Woman, sung by Phil Chang and released in 2005, is a fairly fast narrative pop song.\n\nThe right hand opens with eight repeated E4+B4 fifths, while the left hand alternates between E2 and E3+B3.",
     practiceTips: ["Give the eight repeated E4+B4 fifths a pattern of strong and weak beats before the music changes.", "The pedal changes 235 times, about twice a bar, so follow the harmony closely."],
   },
-  "pop-900": {
+  "tian-kong": {
     techniqueFocus: ["F Major (1b) hand position and chords", "Slow expressive touch and voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Expansive Pop Ballad",
     year: "2005",
@@ -677,7 +677,7 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "Sky is a grand, slow ballad from Jolin Tsai's 2005 album J-Game.\n\nThe right hand taps C6 repeatedly before dropping to B♭5 and A5, while the left hand strikes a low F2 three times before moving to B♭3 and A3.",
     practiceTips: ["Shape the repeated C6 at the start with small swells before the line falls to B♭5 and A5.", "The dynamics run from p to ff, so leave room and do not spend the crescendo too early."],
   },
-  "pop-905": {
+  "xiao-cheng-gu-shi": {
     techniqueFocus: ["White-key legato phrasing and balance", "Flowing melody above soft accompaniment", "Clean damper-pedal changes"],
     eraOrStyle: "Mandopop - Evergreen Folk-Pop",
     year: "1979",

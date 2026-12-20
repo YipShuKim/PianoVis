@@ -931,7 +931,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
  */
 const POP_DETAILS: Record<string, SongDetailedMeta> = {
   // ===== 周杰伦 Jay Chou (23 首) =====
-  'pop-063': {
+  'bu-neng-shuo-de-mi-mi': {
     names: {
       popular: [],
       officialZh: '不能说的秘密',
@@ -949,7 +949,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手从 G3 降到 F♯3 的半音下行是和声的转折，单独弹几遍，听清它如何牵动右手。',
     ],
   },
-  'pop-071': {
+  'shi-jie-mo-ri': {
     names: {
       popular: [],
       officialZh: '世界末日',
@@ -967,7 +967,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手 G2+D3+G3 的三音和弦要弹得厚而不重，随右手的收尾逐渐把力度收回。',
     ],
   },
-  'pop-074': {
+  'dong-feng-po': {
     names: {
       popular: [],
       officialZh: '东风破',
@@ -985,7 +985,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲共 94 小节、每拍音符较密，注意右手装饰音与左手 G2-D3-G3 踏板同步换净。',
     ],
   },
-  'pop-194': {
+  'zui-chang-de-dian-ying': {
     names: {
       popular: [],
       officialZh: '最长的电影',
@@ -1003,7 +1003,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲 116 小节、动态由 pp 攀至 mf，副歌转调推进时留意左手大跨度八度精准落点。',
     ],
   },
-  'pop-224': {
+  'ban-dao-tie-he': {
     names: {
       popular: [],
       officialZh: '半岛铁盒',
@@ -1021,7 +1021,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲 85 小节包含 145 次踏板切换，主歌切分节奏段落控制好踩踏深度保持干净。',
     ],
   },
-  'pop-236': {
+  'fa-ru-xue': {
     names: {
       popular: [],
       officialZh: '发如雪',
@@ -1039,7 +1039,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手由 F♯3+B3 跨至 B2 与 A♯2 的根音换位时，提前移位并在 137 小节中保持稳健拍感。',
     ],
   },
-  'pop-292': {
+  'ye-qu': {
     names: {
       popular: [],
       officialZh: '夜曲',
@@ -1057,7 +1057,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '右手连弹四下 A♭5 后急落 E♭4 再跳回 G5，收拢手指动作控制好每次落键音量。',
     ],
   },
-  'pop-353': {
+  'kai-bu-liao-kou': {
     names: {
       popular: [],
       officialZh: '开不了口',
@@ -1075,7 +1075,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手由 A2+E3+A3 下行至 E2、D2 后再落入 A1 低音八度，注意 149 次踏板的及时更换。',
     ],
   },
-  'pop-473': {
+  'ge-qian': {
     names: {
       popular: [],
       officialZh: '搁浅',
@@ -1093,7 +1093,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲 60 小节伴随 113 次踏板，副歌情绪推进时切忌右手砸键，保持共鸣通透。',
     ],
   },
-  'pop-499': {
+  'ming-ming-jiu': {
     names: {
       popular: [],
       officialZh: '明明就',
@@ -1111,7 +1111,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲仅 60 小节但每拍近七个音，中后段密集分解伴奏先慢练匀手再合拍。',
     ],
   },
-  'pop-516': {
+  'qing-tian': {
     names: {
       popular: [],
       officialZh: '晴天',
@@ -1129,7 +1129,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手根音由 G3 顺着 F♯3-E3 走往 C3 的经典下行线条要弹稳，带动全曲 77 小节呼吸。',
     ],
   },
-  'pop-605': {
+  'ai-zai-xi-yuan-qian': {
     names: {
       popular: [],
       officialZh: '爱在西元前',
@@ -1147,7 +1147,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲共 61 小节、踏板逾百次，注意副歌切分跳音处及时抬踏板免于浑浊。',
     ],
   },
-  'pop-639': {
+  'tian-tian-de': {
     names: {
       popular: [],
       officialZh: '甜甜的',
@@ -1165,7 +1165,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲 114 小节节奏欢快，左手由 E3 切至 A2+A3-C♯4+E4 时保持颗粒弹性与短踏板。',
     ],
   },
-  'pop-702': {
+  'jian-dan-ai': {
     names: {
       popular: [],
       officialZh: '简单爱',
@@ -1183,7 +1183,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲共 106 小节、节奏明朗，左手 C3-G3 与 G2-G3 伴奏手腕放松莫压死拍点。',
     ],
   },
-  'pop-704': {
+  'suan-shen-me-nan-ren': {
     names: {
       popular: [],
       officialZh: '算什么男人',
@@ -1201,7 +1201,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲共 125 小节、左手持续 D♭3+A♭3 摇曳，注意长乐段切换 E♭2 低音时的踏板换净。',
     ],
   },
-  'pop-710': {
+  'hong-chen-ke-zhan': {
     names: {
       popular: [],
       officialZh: '红尘客栈',
@@ -1219,7 +1219,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手自 F3、G3 跨向低音 F2 与 E2 时保持柔缓踏板衔接，衬出古意盎然的五声长句。',
     ],
   },
-  'pop-751': {
+  'hua-hai': {
     names: {
       popular: [],
       officialZh: '花海',
@@ -1237,7 +1237,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '右手 E5 落回 F♯4 再上挑 C♯5-B4 时，保持指尖贴键连奏，唱出 81 小节的长句呼吸。',
     ],
   },
-  'pop-757': {
+  'ju-hua-tai': {
     names: {
       popular: [],
       officialZh: '菊花台',
@@ -1255,7 +1255,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲 85 小节配有 142 次踏板且整体慢板，左手跨至 F2、B2 低音时换踏板务必清澈。',
     ],
   },
-  'pop-761': {
+  'pu-gong-ying-de-yue-ding': {
     names: {
       popular: [],
       officialZh: '蒲公英的约定',
@@ -1273,7 +1273,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手由低音 F2 跨越十度上探 A3 再折返，借助手腕自然转动完成 69 小节伴奏。',
     ],
   },
-  'pop-776': {
+  'shuo-le-zai-jian': {
     names: {
       popular: [],
       officialZh: '说了再见',
@@ -1291,7 +1291,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手 G2-D3-G3-B3 与 F♯2-C♯3 跨度较大且全曲 71 小节踏板勤，留意换和弦净度。',
     ],
   },
-  'pop-779': {
+  'shuo-hao-de-xing-fu-ne': {
     names: {
       popular: [],
       officialZh: '说好的幸福呢',
@@ -1309,7 +1309,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲共 121 小节且后段副歌力度推至 f，注意左手跨八度低音的稳准节奏。',
     ],
   },
-  'pop-889': {
+  'hei-se-you-mo': {
     names: {
       popular: [],
       officialZh: '黑色幽默',
@@ -1327,7 +1327,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲 75 小节却设了 136 次踏板，左手在 B♭2+B♭3 与 E♭2 转换时及时换净踏板。',
     ],
   },
-  'pop-891': {
+  'long-juan-feng': {
     names: {
       popular: [],
       officialZh: '龙卷风',
@@ -1347,7 +1347,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
   },
 
   // ===== 林俊杰 JJ Lin (16 首) =====
-  'pop-019': {
+  'yi-qian-nian-yi-hou': {
     names: {
       popular: [],
       officialZh: '一千年以后',
@@ -1365,7 +1365,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲 58 小节配 119 次踏板，高潮段由 pp 推至 f 时用左手 D3-F♯2-C♯3 稳住拍底。',
     ],
   },
-  'pop-147': {
+  'ni-yao-de-bu-shi-wo': {
     names: {
       popular: [],
       officialZh: '你要的不是我',
@@ -1383,7 +1383,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲共 67 小节且几乎每小节换一次踏板，左手 A2-E3-A3-B3 转 F♯2-C♯3 时保持轻柔呼吸。',
     ],
   },
-  'pop-149': {
+  'xiu-lian-ai-qing': {
     names: {
       popular: [],
       officialZh: '修炼爱情',
@@ -1401,7 +1401,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手自 E♭2 跨十度摸向 G3 再接 B♭2，全曲 80 小节每小节踏板一次，保持庄重稳健呼吸。',
     ],
   },
-  'pop-197': {
+  'dong-jie': {
     names: {
       popular: [],
       officialZh: '冻结',
@@ -1419,7 +1419,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手由 C3-G3-B2-A3 突接 A♯2+A♯3 降音八度时提前移位，144 小节中注意轻巧切换。',
     ],
   },
-  'pop-315': {
+  'xue-bu-hui': {
     names: {
       popular: [],
       officialZh: '学不会',
@@ -1437,7 +1437,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲共 58 小节、副歌宽幅大跳可达 B♭7，高潮处提前看准高音区落指并稳住踏板换音。',
     ],
   },
-  'pop-359': {
+  'dang-ni': {
     names: {
       popular: [],
       officialZh: '当你',
@@ -1455,7 +1455,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手自 C3+G3 转往 D3+F3 再低探 E2 与 F2，全曲 69 小节保持明快柔和的踏板切换。',
     ],
   },
-  'pop-463': {
+  'wo-hai-xiang-ta': {
     names: {
       popular: [],
       officialZh: '我还想她',
@@ -1473,7 +1473,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲共 60 小节配有 112 次踏板，左手在 F♯2-F♯3-A3 交替时保持均匀流畅脉冲。',
     ],
   },
-  'pop-520': {
+  'cao-cao': {
     names: {
       popular: [],
       officialZh: '曹操',
@@ -1491,7 +1491,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲共 72 小节且每拍音符超过七个，快节奏跑动时靠左手 E2-C3-D3 稳住果断拍点。',
     ],
   },
-  'pop-620': {
+  'ai-xiao-de-yan-jing': {
     names: {
       popular: [],
       officialZh: '爱笑的眼睛',
@@ -1509,7 +1509,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手频繁重复 A♭3 伴奏音时保持指尖轻贴，由 D♭3 转 C3 根音变化时清晰切换踏板。',
     ],
   },
-  'pop-621': {
+  'ai-yao-zen-me-shuo-chu-kou': {
     names: {
       popular: [],
       officialZh: '爱要怎么说出口',
@@ -1527,7 +1527,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '力度从mp到ff共四档，先找出最响的乐句，把它之前的乐句压低，高潮才有对比。',
     ],
   },
-  'pop-643': {
+  'sheng-sheng': {
     names: {
       popular: [],
       officialZh: '生生',
@@ -1545,7 +1545,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '右手最高到C7，先把C5以上的乐句单独挑出来，用很轻的力度反复弹，免得压过左手。',
     ],
   },
-  'pop-731': {
+  'chi-bang': {
     names: {
       popular: [],
       officialZh: '翅膀',
@@ -1563,7 +1563,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手开头B1、B3、B2是连续的八度大跳，先单练左手，用手臂带动，不要只靠手指去够。',
     ],
   },
-  'pop-739': {
+  'bei-dui-bei-yong-bao': {
     names: {
       popular: [],
       officialZh: '背对背拥抱',
@@ -1581,7 +1581,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手C2、G2的低音很深，先按每小节换一次踏板来弹，听低音是否混浊，再微调换踏板的位置。',
     ],
   },
-  'pop-773': {
+  'ji-de': {
     names: {
       popular: [],
       officialZh: '记得',
@@ -1599,7 +1599,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手开头从E2跳到B3，跨度超过一个八度，先单手慢练，让踏板与每个低音同时更换。',
     ],
   },
-  'pop-790': {
+  'dou-jiang-you-tiao': {
     names: {
       popular: [],
       officialZh: '豆浆油条',
@@ -1617,7 +1617,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '力度从pp到f，先找出最轻的pp段落，单独练到音量稳定，再接回前后的乐句。',
     ],
   },
-  'pop-822': {
+  'na-xie-ni-hen-mao-xian-de-meng': {
     names: {
       popular: [],
       officialZh: '那些你很冒险的梦',
@@ -1635,7 +1635,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '力度从p到f，全曲66小节；先定好最响的乐句，再倒着安排前面的渐强，别在前半段用光力气。',
     ],
   },
-  'pop-067': {
+  'bu-yao-shuo-hua': {
     names: {
       popular: [],
       officialZh: '不要说话',
@@ -1653,7 +1653,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '音域最低到F♯1，先分小段换踏板，听低音有没有盖住右手，再决定换踏板的位置。',
     ],
   },
-  'pop-220': {
+  'shi-nian': {
     names: {
       popular: ['明年今日（粤语原版）'],
       officialZh: '十年',
@@ -1671,7 +1671,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '全曲102小节，每拍平均只有三个多音符，空隙较多，让每个长音保持满值再进入下一个音。',
     ],
   },
-  'pop-494': {
+  'wu-tiao-jian': {
     names: {
       popular: [],
       officialZh: '无条件',
@@ -1689,7 +1689,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手开头C3、G3、C4、G3之后走向C3、B3、A2，先单练，听低音如何从C走向A。',
     ],
   },
-  'pop-609': {
+  'ai-qing-zhuan-yi': {
     names: {
       popular: ['富士山下（粤语原版）'],
       officialZh: '爱情转移',
@@ -1707,7 +1707,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '左手以D2、A2、D3、A3的分解和弦打底，先在慢速下数清每个音的时值，再叠右手。',
     ],
   },
-  'pop-844': {
+  'yin-tian-kuai-le': {
     names: {
       popular: [],
       officialZh: '阴天快乐',
@@ -1725,7 +1725,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       '每拍约七个音符容易发糊，先用慢速把左手G♭2、B♭3的循环弹稳，再让右手双音落在它的拍点上。',
     ],
   },
-  'pop-896': {
+  'ke-yi-le': {
     names: {
       popular: [],
       officialZh: '可以了',

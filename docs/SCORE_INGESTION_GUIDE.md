@@ -315,7 +315,7 @@ PianoVis 通过 `src/utils/chordSymbol.ts` 统一执行和弦名称识别，并�
   - 外语来源作品：使用原语言拉丁转写或通行英文标题，并按需附加作品号或乐章序号（如 `mia-and-sebastians-theme`、`traumerei-op-15-no-7`、`la-valse-damelie`、`prelude-in-b-minor-op-28-no-6`）。
   - 中文来源作品：使用不带声调的汉语拼音按字以连字符拼接（如 `qing-hua-ci`、`xiao-tu-zi-guai-guai`、`ye-de-gang-qin-qu-5`）。
 - **同名消歧**：若存在同名作品或不同演唱者版本，在末尾附加作曲家或演唱者英文名消歧（如 `hong-mei-gui-eason-chan` 与 `hong-mei-gui-diamond-zhang`、`prelude-claude-debussy` 与 `prelude-isaac-albeniz`）。
-- **不保留旧编号映射**：页面路由固定为 `/song/<slug>`，`getCatalogEntryBySlug` 与 `loadSongBySlug` 严格按可读短路径解析，不维护也不重定向旧内部编号地址（如 `/song/pop-516`）。
+- **不保留旧编号映射**：页面路由固定为 `/song/<slug>`，`getCatalogEntryBySlug` 与 `loadSongBySlug` 严格按可读短路径解析，不维护也不重定向非短路径内部标识地址（如 `/song/pop-famous-jay-qinghuaci`）。
 
 ### 3. 本地构建、多视口验图与线上同步核验
 

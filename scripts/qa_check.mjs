@@ -45,10 +45,19 @@ const scoreIds = new Set(scoreFiles.map((f) => path.basename(f, '.json')));
 const catalogFiles = listFiles('src/data/catalog', (f) => f.endsWith('.ts'));
 const catalogIds = [];
 const scoreUrls = [];
+const scoreIdToCategory = new Map();
 for (const rel of catalogFiles) {
   const src = readText(rel);
   for (const m of src.matchAll(/\bid:\s*['"]([^'"]+)['"]/g)) catalogIds.push(m[1]);
   for (const m of src.matchAll(/scoreUrl:\s*['"]\/scores\/([^'"]+)\.json['"]/g)) scoreUrls.push(m[1]);
+  for (const block of src.split(/(?=\{\s*\r?\n\s*id:)/)) {
+    const idM = block.match(/\bid:\s*['"]([^'"]+)['"]/);
+    const catM = block.match(/\bcategory:\s*['"]([^'"]+)['"]/);
+    const urlM = block.match(/scoreUrl:\s*['"]\/scores\/([^'"]+)\.json['"]/);
+    if (catM && (urlM || idM)) {
+      scoreIdToCategory.set((urlM ?? idM)[1], catM[1]);
+    }
+  }
 }
 const dupCatalogIds = catalogIds.filter((id, i) => catalogIds.indexOf(id) !== i);
 if (dupCatalogIds.length > 0) {
@@ -61,6 +70,9 @@ if (missingScoreFiles.length > 0) {
 const expectedTotal = BUILTIN_COUNT + scoreFiles.length;
 if (catalogIds.length !== scoreFiles.length) {
   errors.push(`Catalog external count (${catalogIds.length}) != public/scores/*.json (${scoreFiles.length})`);
+}
+if (scoreIdToCategory.size !== scoreFiles.length) {
+  errors.push(`Catalog category map (${scoreIdToCategory.size}) != public/scores/*.json (${scoreFiles.length})`);
 }
 
 // 2. SONG_SLUGS uniqueness & completeness
@@ -300,9 +312,12 @@ function distToGrid(beat, subdiv) {
   return Math.abs(scaled - Math.round(scaled)) / subdiv;
 }
 
+let checkedPopSongs = 0;
 for (const rel of scoreFiles) {
   const base = path.basename(rel);
-  if (!(base.startsWith('pop-') || base.startsWith('ost-') || base.startsWith('beg-'))) continue;
+  const scoreId = path.basename(rel, '.json');
+  const category = scoreIdToCategory.get(scoreId);
+  if (!(category === 'pop' || category === 'ost' || base.startsWith('beg-'))) continue;
   let scoreData;
   try {
     scoreData = JSON.parse(readText(rel));
@@ -384,7 +399,8 @@ for (const rel of scoreFiles) {
   }
 
   // 9d. rhStealsLhAccomp: pop scores where RH dips >=12st into LH accompaniment register while LH can take it
-  if (base.startsWith('pop-')) {
+  if (category === 'pop') {
+    checkedPopSongs++;
     const rhGroups = [];
     const lhNotes = [];
     for (let i = 0; i < notes.length; i++) {
@@ -504,7 +520,7 @@ if (rhStealsLhAccompNotes > 0) {
 }
 
 console.log(
-  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), offGridPop=${severePopOffGridSongs}, blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs}, rhSteal:${rhStealsLhAccompNotes})`,
+  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), popChecked=${checkedPopSongs}, offGridPop=${severePopOffGridSongs}, blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs}, rhSteal:${rhStealsLhAccompNotes})`,
 );
 for (const w of warnings) console.warn(`[qa:check] WARN: ${w}`);
 for (const e of errors) console.error(`[qa:check] FAIL: ${e}`);

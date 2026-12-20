@@ -2,7 +2,7 @@ import type { SongDetailedMeta } from '../types/piano';
 
 // Curated encyclopedia metadata for the 150 expanded POP909 pop piano arrangements.
 export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
-  "pop-006": {
+  "love-love-love": {
     names: {
       popular: [],
       officialZh: "Lovelovelove",
@@ -16,7 +16,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "蔡依林的《Lovelovelove》收录于2004年专辑《城堡》，是一首节奏明快的流行舞曲。\n\n钢琴版共109小节，每拍近七个音符。右手开头反复出现C4、E♭4、G4的和弦，左手从C3下行到B♭2、A♭2。",
     practiceTips: ["开头右手C4、E♭4、G4的和弦连着出现好几次，先练到每次落键轻重一致，再加D4加F4的小动作。", "踏板变化多达190次，先不踩踏板弹一遍，确认每个音都干净，再逐步加上。"],
   },
-  "pop-012": {
+  "yi-ge-ren-de-tian-huang-di-lao": {
     names: {
       popular: [],
       officialZh: "一个人的天荒地老",
@@ -30,7 +30,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张宇创作并演唱的《一个人的天荒地老》，收录于1997年专辑《整个八月》。\n\n钢琴版速度很慢，全曲近五分钟。右手开头从E♭4、B♭3出发，跳到B♭4；左手在E♭3、B♭3与D4之间摆动，音域F2到C6。",
     practiceTips: ["开头右手E♭4、B♭3、B♭4跨度较大，先单独慢练这三个音的跳进，让落点准确。", "左手E♭3、B♭3、D4的循环出现很多次，把D4压轻一点，让它像内声部的低语。"],
   },
-  "pop-026": {
+  "yi-lian-you-meng": {
     names: {
       popular: [],
       officialZh: "一帘幽梦",
@@ -44,7 +44,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "邓丽君演唱的《一帘幽梦》，是同名电影的原声歌曲，1974年发行。\n\n钢琴版开头相当安静，右手只在A3、D4、B3之间轻轻来回，左手G2、D3、G3按固定型态循环。全曲65小节。",
     practiceTips: ["开头右手A3、D4、A3、B3的小音程来回要连贯，先用p弹这八个音，再慢慢加上后面的旋律。", "左手G2、D3、G3、G3的型态一遍遍重复，先让它稳定下来，再让右手的重音落在它之上。"],
   },
-  "pop-038": {
+  "san-cun-ri-guang": {
     names: {
       popular: [],
       officialZh: "三寸日光",
@@ -58,7 +58,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "梁静茹演唱的《三寸日光》，收录于2007年专辑《崇拜》。\n\n钢琴版右手开头是四音的C和弦连奏两次，随后落到F4、F5，再到B3、D4、G4、B4；左手以C3、G3、F2的低音展开。全曲92小节，每拍不到四个音符。",
     practiceTips: ["开头是四个音叠成的C和弦，连着按两次，先练和弦同时落下，让最上方的E5听得清楚。", "接着是F4加F5的八度与B3、D4、G4、B4的和弦，先把和弦之间的换位练顺，再加左手。"],
   },
-  "pop-046": {
+  "xia-yu-le": {
     names: {
       popular: [],
       officialZh: "下雨了",
@@ -72,7 +72,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "薛之谦的《下雨了》收录于2015年专辑《绅士》。\n\n钢琴版以F4、B♭4、D5、F5一路上行的分解和弦开头，左手从B♭2、B♭3走到F3。全曲113小节，约五分钟，每拍不到三个音符，留白很多。",
     practiceTips: ["开头右手F4、B♭4、D5、F5是一条上行的分解和弦，让每个音比前一个略响一点。", "全曲113小节、每拍不到三个音符，练习时数着拍子，让每个长音真正保持满值。"],
   },
-  "pop-055": {
+  "bu-jiang-jiu": {
     names: {
       popular: [],
       officialZh: "不将就",
@@ -86,7 +86,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "李荣浩的《不将就》收录于2016年专辑《有理想》，属于电影主题类的慢歌。\n\n钢琴版右手开头是E4加G4的双音与G4，随后D5落在和弦最上方；左手以C3、G3、A2、E3循环。全曲93小节，超过五分钟。",
     practiceTips: ["开头E4加G4加D5的和弦里，让D5唱出来当作旋律音，E4、G4压在下面。", "左手C3、G3、A2、E3的跨度较大，换到A2前手要提前到位，先单练这条低音线。"],
   },
-  "pop-069": {
+  "bu-zui-bu-hui": {
     names: {
       popular: [],
       officialZh: "不醉不会",
@@ -100,7 +100,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "田馥甄演唱的《不醉不会》，收录于2013年专辑《渺小》，带有摇滚气质。\n\n钢琴版共121小节，右手开头是G♯4加C5的双音与D♯5，左手后来落到反复的G♯1、G♯2八度低音上。",
     practiceTips: ["左手后段反复的G♯1、G♯2八度，先单练稳定，用手臂重量而不是手指使劲。", "右手开头G♯4加C5、D♯5、D♯4的跳进较快，先慢到每拍一个音，再逐步加到原速。"],
   },
-  "pop-070": {
+  "chou-ba-guai": {
     names: {
       popular: [],
       officialZh: "丑八怪",
@@ -114,7 +114,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "薛之谦演唱的《丑八怪》，由李荣浩作曲，收录于2013年专辑《意外》。\n\n钢琴版开头最有辨识度：右手在F4与E♭4的八度上交替，像敲击一样；左手从G♭2向上铺开。全曲63小节，踏板变化只有47次。",
     practiceTips: ["开头五次F、E♭交替的八度，先练到每次两个音同时落下，力度均匀。", "踏板变化只有47次，要靠手指把旋律连起来；先不踩踏板弹第一遍，确认连贯再加上。"],
   },
-  "pop-085": {
+  "wei-ai-chi-kuang": {
     names: {
       popular: [],
       officialZh: "为爱痴狂",
@@ -128,7 +128,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "刘若英演唱的《为爱痴狂》，收录于1995年专辑《少女小渔的美丽与哀愁》。\n\n钢琴版全曲114小节，约五分钟。右手开头在B♭3、D♭4、E♭4附近盘旋，起音不高；左手以A♭2、E♭3、A♭3平稳铺底，音域E♭2到E♭6。",
     practiceTips: ["左手A♭2、E♭3、A♭3的分解和弦贯穿开头，先单练到三个音等距，再让右手从B♭3进来。", "右手从低位B♭3进入，开头保持mp，让声音随着后面的F4逐渐抬高。"],
   },
-  "pop-095": {
+  "qin-ai-de-lu-ren": {
     names: {
       popular: [],
       officialZh: "亲爱的路人",
@@ -142,7 +142,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "刘若英演唱的《亲爱的路人》，是她2013年同名专辑里的歌曲。\n\n钢琴版右手开头以D4、F4、C5的和弦起步，左手B♭2加B♭3、A2加A3的八度先走，再接D3、E♭3。全曲91小节，约五分二十秒，音域F1到D7，跨度极大。",
     practiceTips: ["左手开头的八度B♭2、A2、B♭2，接D3、E♭3，再下行A2、G2、F2，先单练这条低音线。", "右手最高到D7，高音区只用指尖轻触，先把这几个高音单独弹几遍，确认不刺耳。"],
   },
-  "pop-098": {
+  "ren-zhi": {
     names: {
       popular: [],
       officialZh: "人质",
@@ -156,7 +156,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张惠妹演唱的《人质》，收录于2006年专辑《我要快乐？》。\n\n这个钢琴版只有14小节，约45秒，篇幅短小：右手开头是A♭4加A♭5的八度，接G5、A♭5，左手以D♭3加D♭4的八度打底。",
     practiceTips: ["只有14小节、169个音符，先把右手A♭5、G5、A♭5、E♭5这条线背熟。", "左手D♭3、F3、A♭3、D♭4的分解和弦，拆成两个音一组慢练，再连成整句。"],
   },
-  "pop-099": {
+  "ren-jian": {
     names: {
       popular: [],
       officialZh: "人间",
@@ -170,7 +170,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "王菲演唱的《人间》，收录于1997年的专辑《王菲》。\n\n钢琴版左手F2、E2、D2、C3逐级下行，形成清楚的低音线，右手开头则是A4加A5的八度、C5、B4。全曲77小节，音域D♯1到B6。",
     practiceTips: ["左手开头连续两遍从F2逐级下行，第二遍终点变成G2，先单练这处变化。", "右手A5反复出现在A4、C5、B4之间，把高音A5弹得比中音更轻，让C5、B4的主线留在前景。"],
   },
-  "pop-104": {
+  "jin-tian": {
     names: {
       popular: [],
       officialZh: "今天",
@@ -184,7 +184,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "刘德华演唱的《今天》，收录于1995年专辑《真永远》。\n\n钢琴版右手开头在D♭4、A♭3、E♭4之间小幅起落，左手以D♭2、D♭3、F3、A♭3的分解和弦铺开。全曲58小节，约三分四十八秒，力度从p一路到ff。",
     practiceTips: ["开头右手D♭4、A♭3、E♭4、F4的起落不大，先把它当成一句话，一口气弹完再加左手。", "58小节里力度从p到ff共五档，先找出ff所在的乐句，再给前面的mf、f留出台阶。"],
   },
-  "pop-112": {
+  "hui-hu-xi-de-tong": {
     names: {
       popular: [],
       officialZh: "会呼吸的痛",
@@ -198,7 +198,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "梁静茹演唱的《会呼吸的痛》，收录于专辑《崇拜》。\n\n钢琴版速度很慢，每拍约六个半音符，全曲64小节。右手在G4之后于B3、C4之间来回摆动，左手G2加G3的八度与D3交替，像缓慢的呼吸。",
     practiceTips: ["G4出现后，右手B3、C4的小幅摆动像内声部，压得很轻，托住上方的G4。", "左手G2、D3交替出现，每次G2落下时踏板同时更换，先单练掌握换踏板的时机。"],
   },
-  "pop-114": {
+  "chuan-qi": {
     names: {
       popular: [],
       officialZh: "传奇",
@@ -212,7 +212,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "李健创作并演唱的《传奇》，收录于2003年专辑《似水流年》。\n\n钢琴版右手一开始就在F♯3加B3与F♯5、D♯5之间大幅跳动，高低音相隔很远；左手以B1的深低音起步。全曲76小节，音域B1到G♯6。",
     practiceTips: ["右手从F♯3加B3的低位双音跳到F♯5，跨两个八度，先单练这个跳进，练到不看手也能落准。", "左手从B1的深低音跳到D♯4，再回到F♯3，先单练并数拍子，只在和声变化处换踏板。"],
   },
-  "pop-123": {
+  "he-bi-zai-yi-qi": {
     names: {
       popular: [],
       officialZh: "何必在一起",
@@ -226,7 +226,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张杰演唱的《何必在一起》，收录于2008年专辑《明天过后》。\n\n钢琴版右手开头C5、F5，再到B♭4加B♭5，沿A5、G5下行；左手从中音区的C4、F4起步，之后才落到E♭2。全曲79小节，音域D2到A6。",
     practiceTips: ["左手开头C4、F4来回在中音区，先弹得很轻，右手B♭5、A5、G5的下行线才听得清。", "低音E♭2在左手第六个音位突然出现，先在耳朵里记住它，让手提前到位。"],
   },
-  "pop-124": {
+  "he-ri-jun-zai-lai": {
     names: {
       popular: [],
       officialZh: "何日君再来",
@@ -240,7 +240,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "邓丽君演唱的《何日君再来》，原曲是1937年电影《三星伴月》的插曲，由刘雪庵作曲。\n\n钢琴版右手开头从B3跳到G5，再沿F♯5、E5、D5逐级下行。全曲65小节，约两分四十八秒。",
     practiceTips: ["开头B3跳到G5是超过一个八度的上跳，随后F♯5、E5、D5下行，把这一跳一降当成一个动作来练。", "左手G2加G3、D3、G3、B3的型态，先用节拍器从慢速开始，保证节奏均匀。"],
   },
-  "pop-127": {
+  "ni-bu-zhi-dao-de-shi": {
     names: {
       popular: [],
       officialZh: "你不知道的事",
@@ -254,7 +254,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2010 年收录于专辑《十八般武艺》的《你不知道的事》，由王力宏创作并演唱，也是电影主题曲。\n\n全曲共 98 小节，右手从 F4、A♭3 与 D♭4 的分解音型切入，左手自低音 D♭2+A♭2 稳步上行至 A♭3，随后动态由弱渐推至强拍段落，歌唱感贯穿始终。",
     practiceTips: ["前奏右手 F4 与 A♭3、D♭4 交替时保持手腕松弛，突出高音 F4 的线条。", "左手从 D♭2+A♭2 五度上行至 A♭3 时控制力度，避免盖过中声部旋律。"],
   },
-  "pop-131": {
+  "ni-jiu-bu-yao-xiang-qi-wo": {
     names: {
       popular: [],
       officialZh: "你就不要想起我",
@@ -268,7 +268,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "田馥甄演唱的《你就不要想起我》选自 2013 年专辑《渺小》，是一首情绪张力突出的华语抒情慢歌。\n\n乐曲共 64 小节、踏板标记密集，右手以连续的 C4+E4 双音重复起步，左手在 C3+G3 与 A2+A3 间下沉呼应，音区一路攀升至 A6。",
     practiceTips: ["开头右手三次重复 C4+E4 双音时用指尖轻触，让第三拍后的 D4 自然带出句尾。", "全曲踏板更换频繁，在左手低音 A2+A3 落至 F2 处及时换踩，防止和声混浊。"],
   },
-  "pop-148": {
+  "ni-hai-yao-wo-zen-yang": {
     names: {
       popular: [],
       officialZh: "你还要我怎样",
@@ -282,7 +282,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《你还要我怎样》由薛之谦创作并演唱，收录于他 2013 年发行的专辑《意外》。\n\n全曲绵延 122 小节、织体较为疏朗，开篇便将双手置于中高音区：右手自 A5 上行至 F♯6，左手以 G4、D5、A4 等分解音温柔托底，从 p 逐步递进到 f。",
     practiceTips: ["前奏右手在高音区 A5 至 F♯6 之间流动，需控制指腹触键以维持轻柔的叙事感。", "注意左手前八拍均位于高音谱表区 G4 至 D5 一带，弹奏时保持比右手旋律更轻。"],
   },
-  "pop-150": {
+  "dao-dai": {
     names: {
       popular: [],
       officialZh: "倒带",
@@ -296,7 +296,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "收录在蔡依林 2004 年专辑《城堡》中的《倒带》，是一首广受喜爱的华语抒情慢歌。\n\n乐曲共 70 小节，开篇右手以 C5、A4 引出四音和弦与 A4+A5 八度交替，左手从 A2、E3、A3 的分解琶音下行至 F2，织体细腻而紧凑。",
     practiceTips: ["开头右手在 C5-A4 单音与四音和弦之间切换时，始终让顶音 C5 或 A5 保持突出。", "左手由 A2 跨至 E4 再跳回 F2 的跨度较大，建议提前目视目标低音再落键。"],
   },
-  "pop-151": {
+  "jie": {
     names: {
       popular: [],
       officialZh: "借",
@@ -310,7 +310,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《借》是毛不易 2018 年发行于专辑《平凡的一天》的叙事民谣，由他本人创作并演唱。\n\n全曲 67 小节，质朴克制，开篇右手在中低音区围绕 F3、A3、D4 缓缓铺陈，左手低沉地从 D2 下行至 G1，再折返 A2 与 D2。",
     practiceTips: ["开篇右手停留在 F3 至 D4 之间，弹奏时重心微向右倾，清晰交代重复的 F3。", "左手低音 D2、B♭1、G1 的下行要平稳沉稳，随后跳至 F3 衔接 A2 时注意手腕圆滑过渡。"],
   },
-  "pop-152": {
+  "jia-ru-ai-you-tian-yi": {
     names: {
       popular: [],
       officialZh: "假如爱有天意",
@@ -324,7 +324,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "李健 2015 年在《我是歌手》舞台翻唱的《假如爱有天意》，是极具代表性的电影抒情改编曲。\n\n全曲 139 小节、每拍音符稀疏舒展，前奏右手在高音区 A5、C6、D6 唱出主题后经 A4+C5+A5 落向 F4，左手以 B♭3-D4-F4 分解伴奏。",
     practiceTips: ["前奏右手从 A5-C6-D6 落向 A4+C5+A5 八度时保持连贯，不要在跳进处断音。", "左手伴奏声部较轻且踏板几乎每小节一换，注意听清 B♭3 到 C4 的低音转换。"],
   },
-  "pop-158": {
+  "chang-huan": {
     names: {
       popular: ["つぐない"],
       officialZh: "偿还",
@@ -338,7 +338,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "1985 年由邓丽君灌录于同名专辑的《偿还》，改编自日语原曲，带有鲜明的演歌抒情气质。\n\n全曲 104 小节，音域广及 D2 至 D7，开篇右手从 A5、G5、E5、D♭5 下行折返 B♭5 后落入四音和弦，左手则以 D3-A3-D4 的稳健五八度铺底。",
     practiceTips: ["前奏右手下行经过 D♭5 跳上 B♭5 时保留一点呼吸感，再清晰弹出四音和弦的顶音 G5 与 F5。", "乐曲后段右手音域可上探 D7，高把位跑动时提前调整坐姿与手臂重心。"],
   },
-  "pop-159": {
+  "cui-mian": {
     names: {
       popular: [],
       officialZh: "催眠",
@@ -352,7 +352,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "在王菲 1999 年发行的《催眠》里，全曲散发出迷幻清冷的流行气质。\n\n乐曲共 102 小节，前奏颇具节制：右手反复以 D4 与 F4 两音轻吟，左手先以 D3+A3、G3+A3 双音和声铺垫，随后连续停留在 A3 上烘托悬停感。",
     practiceTips: ["开头右手不断重复 D4 与 F4 时保持均匀轻巧的触键，避免重音呆板。", "左手持续反复 A3 音时注意放松掌心，并用脚下踏板将 D3+A3 的和声底色连起来。"],
   },
-  "pop-160": {
+  "sha-zi": {
     names: {
       popular: [],
       officialZh: "傻子",
@@ -366,7 +366,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "作为林宥嘉 2012 年专辑《大小说家》中的电影主题曲，《傻子》具有鲜明的戏剧抒情张力。\n\n全曲 69 小节，左手从第一拍起便在 G♯2+E3+G♯3 与 F♯2+F♯3 八度之间来回摆动，右手以 B3+D♯4 与 D♯4、E4 紧贴中音区缓缓诉说。",
     practiceTips: ["左手前八拍反复在 G♯2+E3+G♯3 和弦与 F♯2+F♯3 八度间切换，先慢练确保低音位置准确。", "右手起始声部在 B3 至 E4 一带活动，注意避开左手 G♯3 的声响，保持中音线条独立。"],
   },
-  "pop-161": {
+  "xiang-wo-zhe-yang-de-ren": {
     names: {
       popular: [],
       officialZh: "像我这样的人",
@@ -380,7 +380,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "毛不易 2018 年作品《像我这样的人》收录于专辑《平凡的一天》，以质朴民谣唱尽日常迷茫。\n\n乐曲仅 44 小节却有 104 次踏板标记与从 p 到 ff 的宽广起伏；开篇右手从 D♭5 跳上 F5 后沿 A♭4、B♭4、G♭4 级进下行，左手则由 B♭2 大跨度分解至 D♭4。",
     practiceTips: ["开头右手经过 F4+E♭5 双音挑起 F5 后，下行至 G♭4 的五连音线条要保持均匀连奏。", "全曲仅 44 小节却踏板密集且跨度达 A♭1 至 F6，高潮 ff 段落需果断切换踏板。"],
   },
-  "pop-172": {
+  "ke-bu-le": {
     names: {
       popular: [],
       officialZh: "克卜勒",
@@ -394,7 +394,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "孙燕姿 2014 年同名专辑主打《克卜勒》，以空灵的艺术流行气质勾勒孤星般的遥望。\n\n全曲 66 小节，开篇右手先由 C5、D5、E5 轻声引出 G3+C4+E4+G4 四音柱式和弦并逐步下行，左手则连续使用 C2+C3、F2+F3 等厚实低音八度推进。",
     practiceTips: ["前奏左手连续出现 C2+C3、F2+F3 与 D2+A2+D3 八度进行，用前臂重量下沉而非硬砸。", "右手四音和弦后紧接 G4、F4、E4 下行时注意收轻腕力，突出高声部的呼吸。"],
   },
-  "pop-175": {
+  "qi-shi": {
     names: {
       popular: [],
       officialZh: "其实",
@@ -408,7 +408,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "在 2013 年专辑《意外》中，薛之谦创作并演唱了克制内敛的《其实》。\n\n全篇共 58 小节，动态跨度从 p 延伸至 ff，开篇右手沿 B4、C♯5、F♯5 上行再折回 B4-C♯5-B4 绕指回环，左手则由 B3 逐级半音下行至 F3 后落入 G♯2+G♯3。",
     practiceTips: ["前奏左手 B3、G3、F♯3、F3 的下行线条要听清连接，跳入 G♯2+G♯3 八度时提前换手位。", "右手跨越 D♯4+F♯4+B4+D♯5 和弦后回到 C♯5-B4 时放轻拇指，保留高声部的吟唱感。"],
   },
-  "pop-190": {
+  "zui-mei-de-tai-yang": {
     names: {
       popular: [],
       officialZh: "最美的太阳",
@@ -422,7 +422,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "以励志流行摇滚见长的《最美的太阳》，由张杰于 2007 年推出。\n\n乐曲共 78 小节，音符密度颇高（每拍近 8 音），开篇右手先在 C4-G3-C4 低鸣三音，随即骤然跃上 F6、G6、D6、E6 的明亮高音区。",
     practiceTips: ["开篇右手从 C4 骤然大跳至 F6，练习时先做闭眼定位，保证高音落点干脆准确。", "全曲音符密度较高，左手围绕 C2+C3 与 C3-G3 交替伴奏时需保持腕部弹性。"],
   },
-  "pop-209": {
+  "jian-ai": {
     names: {
       popular: [],
       officialZh: "剪爱",
@@ -436,7 +436,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "出自张惠妹 1996 年首张专辑《姐妹》的《剪爱》，是她早期广为人知的抒情代表作。\n\n全曲共 151 小节，织体清透舒朗，前奏右手以 F5-E5 起落再借 G4+G5 八度折入 C5、A4 与 B♭4，左手则用 F3-C4-F4 与 B♭3-C4 柔和伴行。",
     practiceTips: ["右手前奏 F5-E5 接 G4+G5 八度后下落至 C5，注意手腕顺势下沉以柔化八度声响。", "全曲 151 小节踏板一一对应小节律动，弹奏 F3-C4-F4 分解音型时每小节换净一次。"],
   },
-  "pop-210": {
+  "yong-qi": {
     names: {
       popular: [],
       officialZh: "勇气",
@@ -450,7 +450,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "梁静茹于 2000 年发表的同名专辑主打《勇气》，以明朗真挚的歌唱感成为千禧年前后华语流行符号。\n\n乐曲共 111 小节，最高音可至 F7；开篇右手轻盈盘旋在 A5、C6、F5+F6 与 A6 之间，左手则由高音域 F4、C5 逐步滑落至 B♭2。",
     practiceTips: ["前奏左手从 F4、C5 一路降落到 F3 与 B♭2，注意顺手更换指法避免跨指别扭。", "右手开篇 A5-C6 后接 F5+F6 八度再冲向 A6，高音区触键要集中而不发虚。"],
   },
-  "pop-213": {
+  "wu-wang-xin-an": {
     names: {
       popular: [],
       officialZh: "勿忘心安",
@@ -464,7 +464,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2009 年收录于专辑《穿越三部曲》的《勿忘心安》，由张杰演唱并曾担任电影主题曲。\n\n全曲 135 小节，开头双手同以厚重柱式和弦立起气势：右手从 A♭4+C5+E♭5+A♭5 四音和弦展开再推向 A♭5+B♭5，左手则紧接 A♭3+C4+E♭4 与 C3+E♭3+G3+B♭3 进行。",
     practiceTips: ["前奏双手密集出现四音柱式和弦，起手先贴键发力，保证和声齐整落地。", "右手从四音和弦转入 E♭5-A♭4-C5 单音折返时，注意卸掉掌背多余重量。"],
   },
-  "pop-215": {
+  "cong-cong-na-nian": {
     names: {
       popular: [],
       officialZh: "匆匆那年",
@@ -478,7 +478,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "王菲为 2014 年同名电影献唱的主题曲《匆匆那年》，以三拍子的摇曳律动勾勒回望感。\n\n乐曲长达 168 小节、踏板与小节呼吸高度同步；前奏右手以 F4-D♭5-B♭4 不断回环，左手在 B♭2-F3-B♭3 的宽广三音琶音上沉静托举。",
     practiceTips: ["前奏右手 F4-D♭5-B♭4 的三音循环要带有微弱的强弱拍起伏，切勿弹成机械等强。", "全曲共 168 小节且高频换踏板，左手 B♭2-F3-B♭3 琶音每三拍换净一次踏板。"],
   },
-  "pop-222": {
+  "qian-yan-wan-yu": {
     names: {
       popular: [],
       officialZh: "千言万语",
@@ -492,7 +492,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "出自 1972 年电影原声《彩云飞》的《千言万语》，是邓丽君早期最具辨识度的抒情名曲。\n\n全曲 67 小节、音符绵密，开篇右手先奏出 B♭4+G♭5 大六度再经 D♭5、G♭4、E♭5 绕回 D♭5+B♭5，左手围绕 G♭3、D♭4 与 B♭3 细腻呼应。",
     practiceTips: ["前奏右手 B♭4+G♭5 与 D♭5+B♭5 两次六度双音出现时，大指轻托、小指唱出高音线条。", "乐句中左手低音由 B♭3 下沉至 B♭2 的八度落点要轻柔收住，避免打断连贯感。"],
   },
-  "pop-223": {
+  "ban-cheng-yan-sha": {
     names: {
       popular: [],
       officialZh: "半城烟沙",
@@ -506,7 +506,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《半城烟沙》由许嵩在 2010 年创作并演唱，收录于同名专辑，带有浓厚的中国风流行色彩。\n\n全曲 141 小节，音域从 C2 直跨至 F7；开篇右手沿 F4-C5-F5-A♭5 快速上扬后折回 G3 低区，左手则以 F2-C3-F3 的五八度交替推动。",
     practiceTips: ["开篇右手自 A♭5 骤然回落至 G3 再上行，跨两个八度的移位要预先看准 G3 键位。", "左手 F2-C3-F3 转往 E♭2-B♭2 时保持大指与小指稳固，维持五声音阶般的开阔底色。"],
   },
-  "pop-231": {
+  "yuan-lai-ni-ye-zai-zhe-li": {
     names: {
       popular: ["愛される花 愛されぬ花"],
       officialZh: "原来你也在这里",
@@ -520,7 +520,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "翻唱自日语作品的《原来你也在这里》，经刘若英收录于 2003 年专辑《我的失败与伟大》后广受喜爱。\n\n全曲 95 小节、踏板变换达 145 次，前奏右手以 A4 引出 E4+C♯5+E5 三音和弦与 A4+A5 八度，随后下行经过 E5-C♯5-A4-E4 再跳上八度。",
     practiceTips: ["前奏左手第一拍出现 B3+C♯4 二度碰撞双音，控制力度使其作为柔和前倚色彩即可。", "右手从 E5-C♯5-A4-E4 一路下行至 E4+E5 八度时，依靠手腕带动打开虎口。"],
   },
-  "pop-232": {
+  "yuan-lai-ni-shen-me-dou-bu-yao": {
     names: {
       popular: [],
       officialZh: "原来你什么都不要",
@@ -534,7 +534,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张惠妹在 1996 年专辑《姐妹》里演绎的《原来你什么都不要》，以浓烈的高音副歌著称。\n\n乐曲共 133 小节，音区上探至 D7；前奏右手以 G5-A5-G5-F5 的级进短句回落至 E♭4+E♭5 八度，左手则由一系列四音大七和弦缓缓向下流动。",
     practiceTips: ["前奏左手连续出现 E♭3+G3+B♭3+D4 等四音七和弦，逐拍换净踏板以免低中音区浑浊。", "右手由 F5 向下跳进 E♭4+E♭5 八度再接 F5 时，提前架好八度手型避免漏音。"],
   },
-  "pop-242": {
+  "ting-hai": {
     names: {
       popular: [],
       officialZh: "听海",
@@ -548,7 +548,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张学友 2004 年在《活出生命》现场翻唱的《听海》，以醇厚男声重塑了这首海韵情歌。\n\n全曲 71 小节、织体绵密，开篇右手先由 D4 跳八度至 D5，随后以 C5、B4、A4 逐级双音般平稳下行，左手以 G2-D3-G3-A3-B3 琶音潮涌般铺开。",
     practiceTips: ["前奏右手 D4 跳至 D5 后逐级下行 C5-B4-A4，同音重复时用不同指法换指更显柔和。", "全曲每拍音符较密且有 107 次踏板，左手 G2 上行至 B3 再折返 B2 时保持腕部连贯。"],
   },
-  "pop-250": {
+  "ku-sha": {
     names: {
       popular: [],
       officialZh: "哭砂",
@@ -562,7 +562,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2000 年收录于张惠妹专辑《歌声妹影》的《哭砂》，以舒缓空旷的键盘线条承接旧日哀愁。\n\n全曲共 192 小节、每拍约两音，前奏右手以 F♯4-G4-F♯4 轻叹起步，随即翻高八度在 F♯5-G5-A5-G5 展开，左手以 D3-A3-E4-D4 温和呼应。",
     practiceTips: ["前奏右手由 F♯4-G4-F♯4 跃高八度接 F♯5-G5-A5，转换把位时控制落键力度不要突兀。", "全曲长达 192 小节且织体清简，左手在 D3-A3-E4 之间流动时留出足够呼吸感。"],
   },
-  "pop-252": {
+  "wei-yi": {
     names: {
       popular: [],
       officialZh: "唯一",
@@ -576,7 +576,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "王力宏创作并演唱的《唯一》问世于 2001 年同名专辑，带有浓烈的节奏蓝调抒情色彩。\n\n全曲 137 小节，开篇右手先以 B♭4-D5-G5-F5 四音上扬后落回 E♭4+E♭5 八度，左手则以 A♭3-E♭3-B♭3-D3 织出带有蓝调和声色彩的低音线条。",
     practiceTips: ["前奏右手由 B♭4-D5-G5-F5 接 E♭4+E♭5 八度时，突出顶音 E♭5 并轻收 F4+B♭4。", "左手由 A♭3、E♭3 行至低音 A♭2 再回 A♭3，大跳时保持手腕松软并按标记换踏板。"],
   },
-  "pop-253": {
+  "xi-ju-zhi-wang": {
     names: {
       popular: [],
       officialZh: "喜剧之王",
@@ -590,7 +590,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2014 年出自李荣浩同名专辑的《喜剧之王》，以都市爵士和声烘托出独白般的反差感。\n\n全曲 70 小节、密度颇高，开篇右手先奏响 C4+E4+G4+A4 小七和弦再由 E5-D♯5 半音徘徊转入 D4+G4+D5，左手则穿插 A2+E3+A3 与 E2+B2+E3 的爵士低音。",
     practiceTips: ["前奏右手 C4+E4+G4+A4 等四音爵士和弦需轻巧点出，突出 E5-D♯5 半音走动。", "左手连续在 A2+E3+A3 与低音 E2、B3 间大幅跨跳，建议单独慢练低音和弦定位。"],
   },
-  "pop-257": {
+  "si-ji-ge": {
     names: {
       popular: [],
       officialZh: "四季歌",
@@ -604,7 +604,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "由邓丽君演绎于二十世纪七十年代的《四季歌》，将中国传统民谣旋律融入清丽的钢琴语汇。\n\n全曲 74 小节，开篇双手齐以八度齐奏立出清亮主题：右手在 C5+C6 至 A5+A6 间连续八度歌唱，左手则用 F2+F3 与 B♭2+B♭3 八度稳步承托。",
     practiceTips: ["前奏右手连续八个八度双音在 C5+C6 至 A5+A6 间移动，用小指引领线条、腕部随行微颤。", "左手同步跨行 F2+F3、B♭2+B♭3 与 F3+C4+F4 八度，踩紧踏板衔接切勿强砸低音。"],
   },
-  "pop-282": {
+  "tian-shi": {
     names: {
       popular: [],
       officialZh: "天使",
@@ -618,7 +618,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "五月天 2006 年专辑《为爱而生》中的《天使》，是一首从柔静走向开阔的温暖摇滚抒情曲。\n\n全曲 74 小节，动态跨度自 p 延展到 ff；前奏右手以 A4-D4-A4-E4 交代下行五度动机的呼吸感，随后转为 D4+F♯4+A4 三和弦与 C♯4+E4+A4 交替。",
     practiceTips: ["前奏左手顺着 D3-A2-B2-G2 级进下行，随后接入 D2+D3 八度时注意底音持续发声。", "右手从单音 A4-D4-A4-E4 转入 D4+F♯4+A4 和弦时保持高音 A4 的清晰指向。"],
   },
-  "pop-285": {
+  "tian-yi": {
     names: {
       popular: [],
       officialZh: "天意",
@@ -632,7 +632,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "刘德华 1994 年同名专辑主打《天意》，将粤港抒情金曲的戏剧感铺陈于宏阔的键盘跨度之上。\n\n全曲 75 小节，音域涵盖 G1 至 C7 且含 ff 高潮；开篇右手由 C4-D4 切入 C4+E4+G4 与 C4+E4+A4 柱式和弦并上探 C5，左手则由 C3、A2+A3、F2+F3 稳步推进。",
     practiceTips: ["开篇右手在 C4+E4+G4 与 C4+E4+A4 之间向上移动时，突出最上方的 G4、A4 到 C5 线条。", "左手出现 A2+A3 与 F2+F3 八度接 C4 大跨跳时，靠前臂平移动作完成不要硬拉手指。"],
   },
-  "pop-289": {
+  "tai-xiang-ai-ni": {
     names: {
       popular: [],
       officialZh: "太想爱你",
@@ -646,7 +646,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张信哲 1996 年收录于专辑《梦想》的《太想爱你》，以清亮高音与绵密流动的伴奏见长。\n\n全曲 71 小节、踏板多达 127 次；开篇右手自 A♭4-B♭4-D♭5 折回 G♭4 再经过 B♭3+A♭4 七度跨度回升至 D♭5，左手则用 G♭2-D♭3-A♭3-D♭3-G♭3 轻柔托举。",
     practiceTips: ["前奏右手经过 G♭4 后跳进 B♭3+A♭4 七度再转至 D♭4-B♭4-D♭5，大跨位处提前伸展手掌。", "全曲踏板密集（127 次），在左手 G♭2 转 F3 与 A♭3+B♭3 时需干净切换以防浑浊。"],
   },
-  "pop-296": {
+  "hao-bu-rong-yi": {
     names: {
       popular: [],
       officialZh: "好不容易",
@@ -660,7 +660,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张靓颖于 2011 年专辑《改变》献唱的《好不容易》，将柔美叙事推进至 D♭7 高音区。\n\n全曲 105 小节、疏密有致，前奏右手以 F5-G♭5 接 G♭4+F5 大七度柔和起音，再经 B♭4-D♭5-G♭5-E♭5-D♭5 下行；左手则由 G♭3-D♭4 平稳过渡至 F3-C4。",
     practiceTips: ["开篇右手从 F5-G♭5 落向 G♭4+F5 七度双音时轻点低音 G♭4，让高音 F5 持续唱出。", "左手 G♭3-D♭4-G♭3 接 F3-C4-B♭3 的流动伴奏要保持均匀，后半程高音可延展至 D♭7。"],
   },
-  "pop-301": {
+  "ru-guo-ni-ye-ting-shuo": {
     names: {
       popular: [],
       officialZh: "如果你也听说",
@@ -674,7 +674,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张惠妹2007年演唱的《如果你也听说》，收录于专辑《STAR》，是一首速度很慢的华语抒情歌。\n\n钢琴谱开头右手在 D4、F4、B♭4 的和弦上连敲四下，左手低音从 B♭2 经 A2、G2 下行到 G♭2。全曲 71 小节，力度从 p 一直用到 ff，音域从 C2 到 F6。",
     practiceTips: ["先练开头四下重复的 D4+F4+B♭4 和弦，每下力度略有不同，再叠上左手 B♭2 到 G♭2 的下行低音。", "每拍平均近六个音，慢歌里偏密；先把 71 小节分段慢练，再按谱上 p 到 ff 的力度连成整首。"],
   },
-  "pop-302": {
+  "ru-guo-ni-shi-wo-de-chuan-shuo": {
     names: {
       popular: [],
       officialZh: "如果你是我的传说",
@@ -688,7 +688,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《如果你是我的传说》是刘德华1990年同名专辑里的早期情歌。\n\n谱子开头右手以 F4+C5 的五度叠音起步，随后从 B♭4 跃上 G5 又回落到 A♭4；左手从 F3 落到 D♭3、B♭2，低音线条起伏明显。全曲 82 小节，每拍平均四个多音。",
     practiceTips: ["先把右手从 B♭4 跃上 G5、再回落 B♭4、A♭4 的开头乐句唱出来，再决定每个音的轻重。", "左手 F3、D♭3、B♭2 依次下落，先单手练到不用低头看键，再合双手。"],
   },
-  "pop-303": {
+  "ru-guo-dang-shi": {
     names: {
       popular: [],
       officialZh: "如果当时",
@@ -702,7 +702,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "开头就停在高音区的《如果当时》，是许嵩2009年专辑《自定义》里的中国风 R&B。\n\n右手从 A♭5 起，只在 G♭5、B♭5 一带相邻音之间小幅移动；左手用 D♭3、A♭3、D♭4 这样的分解和弦托底。全曲 98 小节，超过五分钟，篇幅不短。",
     practiceTips: ["右手开头在 A♭5、G♭5、B♭5 附近小幅进退，用轻而亮的音色弹，避免高音区发硬。", "左手 D♭3、A♭3、D♭4 三个音一组，下一组换成 C3、A♭3、C4；先慢速弹匀，再随右手加速。"],
   },
-  "pop-304": {
+  "ru-guo-ai-xia-qu": {
     names: {
       popular: [],
       officialZh: "如果爱下去",
@@ -716,7 +716,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2006年，张靓颖在专辑《The One》里唱出《如果爱下去》，是一首中速的华语情歌。\n\n谱子开头右手先在 D♭4、C4 附近低声絮语，接着一下跳到 F5；左手低音沿 B♭2、A♭2、G♭2 逐级下行。全曲 96 小节，约三分半钟。",
     practiceTips: ["开头右手 D♭4、C4 的小幅摆动弹得近乎说话，跳到 F5 时提前看好落点，不要砸音。", "左手 B♭2、A♭2、G♭2 的下行低音，每换一个低音就换一次踏板，听低音不要发糊。"],
   },
-  "pop-305": {
+  "ru-guo-zhe-jiu-shi-ai-qing": {
     names: {
       popular: [],
       officialZh: "如果这就是爱情",
@@ -730,7 +730,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "专辑《我相信》里的《如果这就是爱情》由张靓颖演唱，是2010年的一首大气慢歌。\n\n谱子开头右手在 D♭5、C5 与低处的 E♭4 之间来回，高低两个音区交替出现；左手以 A♭2+A♭3 的八度打底。全曲 88 小节，踏板标记比小节数少，不少地方要靠手指连贯。",
     practiceTips: ["右手 D♭5、C5 落回 E♭4 再升到 C5，这个六度来回要弹成一条线，先单手慢练。", "左手 A♭2+A♭3 的八度用手掌带动，弹完立刻抬手去准备下一个 F2+F3。"],
   },
-  "pop-306": {
+  "ru-guo-zhe-dou-bu-suan-ai": {
     names: {
       popular: [],
       officialZh: "如果这都不算爱",
@@ -744,7 +744,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《如果这都不算爱》收录于张学友2001年的专辑《学友热》，是一首带摇滚推进力的情歌。\n\n左手一开场就在 B2、F♯3、B3 上反复摆动，右手以 D4+F♯4+B4 的和弦起头，旋律在 B3 到 F♯4 之间低回。全曲 97 小节，约三分十秒。",
     practiceTips: ["左手 B2、F♯3、B3 来回摆动的低音型是全曲骨架，先单手弹到均匀有推力，再加右手。", "右手 D4+F♯4+B4 和弦之后旋律回到 B3、C♯4 的低位，和弦要轻，旋律音要突出。"],
   },
-  "pop-316": {
+  "ning-xia": {
     names: {
       popular: [],
       officialZh: "宁夏",
@@ -758,7 +758,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "梁静茹在2004年专辑《燕尾蝶》里唱的《宁夏》，是一首清新的民谣风流行歌。\n\n谱子开头右手从 D♭5 起，小步上行到 F5 又折回，再换到 G♭5、A♭5 重复同样的走向；左手 D♭3、A♭3、F3、A♭3 四个音循环成分解和弦，像一段轻轻摇晃的伴奏。",
     practiceTips: ["右手第二句抬到 G♭5、A♭5，要比第一句 D♭5、E♭5、F5 更亮一点，让两句有对比。", "左手四音循环先慢速只弹它自己；踏板标记有 102 处，比 68 小节还多，逐处练抬放。"],
   },
-  "pop-324": {
+  "ji-mo-de-ji-jie": {
     names: {
       popular: [],
       officialZh: "寂寞的季节",
@@ -772,7 +772,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "陶喆的《寂寞的季节》发行于2003年，是木吉他质感的 R&B 抒情歌。\n\n这份谱子相当疏朗，每拍平均三个多音。开头右手从 D♭4 沿 F4、G♭4、A♭4 爬到 D♭5，左手用 D♭3、E♭3、F3、A♭3 的上行低音与之呼应，两手都是向上走的。",
     practiceTips: ["右手 D♭4 到 D♭5 的上行线，让每个音比前一个稍亮，到 D♭5 再自然回落到 B♭4、A♭4。", "左手 D♭3、E♭3、F3、A♭3 的上行低音别抢拍，单手慢弹，听清它与右手同向上行的关系。"],
   },
-  "pop-330": {
+  "xiao-xing-yun": {
     names: {
       popular: [],
       officialZh: "小幸运",
@@ -786,7 +786,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "电影《我的少女时代》的原声歌曲《小幸运》，由田馥甄演唱，2015年问世。\n\n谱子开头右手以 A4、E4、D4、F4 的跳进音型起头，左手 F3、C4、G3 在和弦音之间移动。最高音只到 G5，音域不宽，可以把力气花在歌唱性上。",
     practiceTips: ["右手开头 A4、E4、D4、F4 是四度与三度的起伏，先把四个音唱准再弹，音与音之间不要断。", "最高音只到 G5，高潮靠力度而不靠音区；对照谱上 p 到 ff 的标记，给 86 小节安排力度台阶。"],
   },
-  "pop-339": {
+  "shang-hao-de-qing-chun": {
     names: {
       popular: [],
       officialZh: "尚好的青春",
@@ -800,7 +800,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《尚好的青春》收录于孙燕姿2014年的专辑《克卜勒》，是一首温柔怀旧的慢歌。\n\n谱子写得疏朗，每拍平均三个多音。右手开头在 F♯4、G♯4 一带小幅起伏，左手 E3、B3 的五度来回摆动，是相对容易上手的一首。",
     practiceTips: ["右手开头 F♯4、G♯4 之后落到低音区，再回到 G♯4+B4 的双音，先慢速确认手形转换。", "左手 E3、B3 的五度来回要均匀，先单手弹到不看键盘，再加右手旋律。"],
   },
-  "pop-341": {
+  "shan-shui-zhi-jian": {
     names: {
       popular: [],
       officialZh: "山水之间",
@@ -814,7 +814,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "高音区开场的《山水之间》，是许嵩2014年专辑《不如吃茶去》里的东方古风抒情歌。\n\n右手一上来就在 B♭5、D♭6、E♭6 一带盘旋，左手用 E♭ 与 D♭ 上的低音和八度托住。全曲 91 小节，最高音到 G♭6，最低到 E♭2，力度从 mp 用到 ff。",
     practiceTips: ["右手开头在 B♭5 到 E♭6 的高音区盘旋，先降低八度熟悉走向，再回原位，保持轻而亮的触键。", "左手 E♭3 到 D♭3 的低音要稳，D♭3 的几次重复不要越弹越重，让右手旋律浮在上面。"],
   },
-  "pop-348": {
+  "huan-ting": {
     names: {
       popular: [],
       officialZh: "幻听",
@@ -828,7 +828,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《幻听》是许嵩2012年专辑《梦游计》里的一首都市抒情慢歌。\n\n这份谱对慢歌来说偏密，每拍平均五个音。右手开头先落在 F4、B♭3，再沿 D♭5、C5、D♭5、E♭5、F5 逐步上行；左手 F3、C3 在低音区来回，到 G3、A3 又慢慢爬升。",
     practiceTips: ["右手从 F4 回到 B♭3 再跃上 D♭5，两次向上的大跳要提前看好落点，单手慢练这一句。", "左手 F3 与 C3 的交替用手腕摆动，不靠手指抬高；每拍近五个音，先拆成每小节慢练。"],
   },
-  "pop-350": {
+  "lu-zhou-yue": {
     names: {
       popular: [],
       officialZh: "庐州月",
@@ -842,7 +842,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2010年，许嵩在专辑《寻雾启示》中推出《庐州月》，风格是中国风抒情。\n\n谱子开头很有特点：右手 E4、G4、A4、C5、D5、E5、G5、A5，左手从 C2 起，两手同时沿五声音阶式的音型一路上行，从低音区铺到高音区，古风色彩从开头就出来了。全曲 64 小节。",
     practiceTips: ["开头两手同向五声音阶上行，右手 E4 到 A5，左手 C2 到 C4，练到渐强同步，不要一手抢先。", "每拍平均近六个音，密度不低；把 64 小节按乐句分段，每段慢弹熟了再连接。"],
   },
-  "pop-354": {
+  "kai-shi-dong-le": {
     names: {
       popular: [],
       officialZh: "开始懂了",
@@ -856,7 +856,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "专辑《我要的幸福》里的《开始懂了》由孙燕姿演唱，2000年面世，是首钢琴抒情经典。\n\n谱子开头右手在 F♯4+B4 的双音上连续敲了六次，左手则在 G♯ 与 F♯ 之间一上一下地走低音。全曲 66 小节，最低音到 F♯1，踏板标记有一百多处。",
     practiceTips: ["右手 F♯4+B4 的双音连敲六下，力度由弱到略强，用手指贴键弹，别让双音发硬。", "左手 G♯2、G♯3 到 F♯2、F♯3 的八度下行，先单手找准低音落点，再依 102 处踏板标记分段配踏板。"],
   },
-  "pop-356": {
+  "yi-xiang-ren": {
     names: {
       popular: [],
       officialZh: "异乡人",
@@ -870,7 +870,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "李健的《异乡人》出自2007年专辑《想念你》，是一首带人文气息的民谣慢歌。\n\n谱子开头右手从 F5 一下落回 F4，再沿 E♭5、D♭5、A♭4 往下走；左手 D♭2、D♭3、A♭3、D♭4 向上叠成分解和弦，一个往下，一个向上，音区在两手之间被拉开。",
     practiceTips: ["右手开头 F5 到 F4 要落一个八度，单独弹 F5、F4、E♭5、D♭5、A♭4，把下行的方向弹顺。", "左手 D♭2 起的分解和弦从最低音往上叠，每个音都让它响足，再随右手进入。"],
   },
-  "pop-363": {
+  "dang-ai-zai-kao-jin": {
     names: {
       popular: [],
       officialZh: "当爱在靠近",
@@ -884,7 +884,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "温暖路线的抒情歌《当爱在靠近》，由刘若英演唱，收录于2001年专辑《收获》。\n\n谱子开头右手在 C4+A♭4 与 D♭4+B♭4 两个六度双音之间来回交替，推动力很平稳；左手 A♭3、A♭2、E♭3 先立住和声，再向 G2、F2 下行。力度只用到 mp、mf、p、f，没有 ff。",
     practiceTips: ["右手 C4+A♭4、D♭4+B♭4 的六度双音交替，先按住不放练手形移动，再弹成连贯的一条线。", "力度只到 f，没有 ff，所以高潮处 f 就是最大声，前面要留足余地。"],
   },
-  "pop-364": {
+  "hen-ai-hen-ai-ni": {
     names: {
       popular: ["長い間"],
       officialZh: "很爱很爱你",
@@ -898,7 +898,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《很爱很爱你》是刘若英1998年同名专辑中的歌，华语版源于日语歌曲《長い間》。\n\n谱子开头右手从 F5 起，接 C5、G5，随后在 D5+A5 的五度双音上连续重复三次；左手 B♭2、F3、B♭3、D4 向上展开，再接 C3、G3、E4、C4。全曲 71 小节，音域从 C2 一直到 C7。",
     practiceTips: ["右手 D5+A5 的五度双音连续出现三次，第一次作铺垫，第二、三次依次加强，手指不要僵。", "踏板标记多达 152 处，远多于 71 小节，先不踩踏板把手指连贯练好，再按谱加踏板。"],
   },
-  "pop-366": {
+  "wei-feng-xi-yu": {
     names: {
       popular: [],
       officialZh: "微风细雨",
@@ -912,7 +912,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "邓丽君1979年演唱的《微风细雨》，是一首清新的校园民歌风华语歌曲。\n\n它的谱面不密，每拍平均三个多音，却有 103 小节。开头右手先在 G5+C6+E♭6 的高位和弦上起音，转到 E♭4、D4 的低位小音型，又跳回 F5+A♭5+C6 和 G5+B5+D6 的高位和弦。",
     practiceTips: ["开头右手在高位三音和弦与 E♭4、D4 低位音之间来回跳，单手慢练这两个位置的切换，找准落点。", "左手开头 C3、G3、D4、G3 的摆动型要练到不用看，右手才有余地处理旋律。"],
   },
-  "pop-368": {
+  "xin-ru-dao-ge": {
     names: {
       popular: [],
       officialZh: "心如刀割",
@@ -926,7 +926,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "开头只用寥寥几个音的《心如刀割》，是张学友1999年专辑《走过1999》里的悲情慢歌。\n\n右手开头只在 F4、E4 和低处的 G3 三个音上反复绕圈，极为简省；左手 C2、G2、C3、E3 稳稳铺成分解和弦。全曲 101 小节，将近五分钟。",
     practiceTips: ["右手开头只有 F4、E4 和低处的 G3，音少，所以每个音的音色和长短都要想清楚，先唱再弹。", "按谱上的力度记号把 101 小节分成几段，先定哪里最弱、哪里最强，再回头处理细节。"],
   },
-  "pop-373": {
+  "xin-suan": {
     names: {
       popular: [],
       officialZh: "心酸",
@@ -940,7 +940,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2009年，林宥嘉在专辑《感官/世界》里唱出《心酸》，是一首怀旧的青春慢歌。\n\n这份谱音符稀疏，每拍平均不到三个音。开头右手 G♭5、F5、D♭5 与 G♭4 的四音小句连弹两遍，左手以 B3、E♭3、B♭3 点到为止地支撑。音域却很宽，最高到 E♭7。",
     practiceTips: ["右手 G♭5、F5、D♭5 的开头句出现两遍，第二遍末尾不再落到 G♭4 而留在高处，对比着弹出变化。", "音符稀疏，每个音都听得见；用手指控制长短，踏板不要把 E♭3、B♭3 之间的空隙全部填满。"],
   },
-  "pop-375": {
+  "wang-qing-shui": {
     names: {
       popular: [],
       officialZh: "忘情水",
@@ -954,7 +954,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "国民级情歌《忘情水》，由刘德华演唱，收录于1994年的同名专辑。\n\n开头右手在高音区 D6、C6 与 A5、G5 两对音上来回重复，左手从 F2 沿 C3、F3、A3、C4 上行铺成大跨度的分解和弦。音域从 C2 到 C7，跨度达五个八度。",
     practiceTips: ["右手开头 D6、C6 与 A5、G5 的成对音型在高音区，先降八度练好句尾，再回高位，保持音色干净。", "左手 F2 起的分解和弦跨度大，C3 到 C4 之间手要提前张开，慢练到不看键盘也能落准。"],
   },
-  "pop-386": {
+  "lian-ai-ing": {
     names: {
       popular: [],
       officialZh: "恋爱ing",
@@ -968,7 +968,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "五月天的《恋爱ing》诞生于2005年，是一首节奏轻快的青春摇滚。\n\n谱子开头左手连续敲 C2+C3 的八度，右手用 G3 与 C4+E4 的和弦交替，形成一问一答的律动。全曲 136 小节，约四分半钟，篇幅不小。",
     practiceTips: ["左手 C2+C3 的八度要连敲好几下，用手腕带动，每下力度均匀，不要越敲越重。", "右手 G3 与 C4+E4 的交替是律动的核心，先数拍单练，让低音 G3 落在和弦之前。"],
   },
-  "pop-388": {
+  "wu": {
     names: {
       popular: [],
       officialZh: "悟",
@@ -982,7 +982,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "电影《新少林寺》的原声歌曲《悟》，由刘德华演唱，2011年发行。\n\n谱子开头右手在 B4、G♯4、F♯4 间缓缓下降，又落到 B3 再爬回；左手 C♯2 之后用 A、B、C♯ 的八度循环反复推进，低音线条简洁而固定。音域最高只到 G♯5。",
     practiceTips: ["左手 C♯2、A2+A3、B2+B3 的低音循环是全曲底盘，先单手弹出清晰的八度，再叠上右手下行旋律。", "右手 B4、G♯4、F♯4 下行后落到 B3，在这个大落点前稍作停顿，看准低位再落指。"],
   },
-  "pop-391": {
+  "qing-ge": {
     names: {
       popular: [],
       officialZh: "情歌",
@@ -996,7 +996,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "这首《情歌》来自梁静茹2009年的专辑《静茹&情歌 别再为他流泪》，是以钢琴见长的慢歌。\n\n谱子开头右手一直停在 B♭5、A♭5、G♭5 的高音区，然后跃上 D♭6；左手并不从低音起步，而是先在 B3、B♭3、A♭3 的中音区逐级下行。最高音到 D♭7。",
     practiceTips: ["右手开头 B♭5、A♭5、G♭5 下行再跃上 D♭6，先轻声唱出这句，再决定 D♭6 用多强的音。", "左手开头在 B3 到 A♭3 的中音区下行，位置较高，别弹重，免得盖住右手的高音旋律。"],
   },
-  "pop-399": {
+  "xiang-ni-ling-dian-ling-yi-fen": {
     names: {
       popular: [],
       officialZh: "想你零点零一分",
@@ -1010,7 +1010,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《想你零点零一分》来自张靓颖2007年的专辑《Update》，是一首钢琴慢歌。\n\n右手开头在 A4、D5、G♯5 之间大幅跳动，又落到 F♯4、C♯5，音区忽高忽低；左手低音每两个音换一个根音：D3、C♯3、B2、A2、F♯2，是一条逐步下沉的线。",
     practiceTips: ["右手开头 A4、D5、G♯5 的跳进跨度大，先把三个音当成和弦按一遍，找到手形再连成旋律。", "左手根音 D3、C♯3、B2、A2、F♯2 逐步下沉，单练这条低音线，听清它每一步的走向。"],
   },
-  "pop-400": {
+  "xiang-he-ni-qu-chui-chui-feng": {
     names: {
       popular: [],
       officialZh: "想和你去吹吹风",
@@ -1024,7 +1024,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《想和你去吹吹风》收录于张学友1997年的同名专辑，是一首都市抒情歌。\n\n开头的右手很有画面感：G4、A4、B4、D5 先上行一遍，随即在高八度 G5、A5、B5、D6 原样重现；左手同时从 G2 向上铺出 G3、D4、B4，两手一起把音区一步步推高。",
     practiceTips: ["右手 G4 到 D6 的两遍同型上行，第二遍提高八度，音色更亮但不能更重。", "每拍平均近六个音，密度很高；先用一半速度弹左手 G2 起的上行，再逐步加快。"],
   },
-  "pop-405": {
+  "xiang-zi-you": {
     names: {
       popular: [],
       officialZh: "想自由",
@@ -1038,7 +1038,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "内敛的爵士味抒情歌《想自由》，由林宥嘉演唱，收录于2011年专辑《美妙生活》。\n\n谱子开头右手从 F♯4 起步，在 C♯5、B4 之间摇摆，忽然跳到 E6 并重复两次，音区突变很明显；左手从 D3、G♯3 起头，之后才落到 C♯3、F♯2 等根音。最高音到 E7。",
     practiceTips: ["右手 C♯5、B4 摇摆之后突然跳到 E6 并连弹两次，单练这个跳进，把落点位置记在手上。", "音域很宽，最高到 E7；跟着谱上 mp、mf、p、f 的力度记号，把内敛的部分弹得轻而不虚。"],
   },
-  "pop-411": {
+  "cheng-quan": {
     names: {
       popular: [],
       officialZh: "成全",
@@ -1052,7 +1052,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "专辑《我等你》里的《成全》由刘若英演唱，2000年发行，是一首克制的疗伤情歌。\n\n开头右手以 B4+D♯5 的双音起头，在 F♯4 和双音之间往返，随后出现四个音叠置的和弦；左手 B3、A♯3、G♯3 逐级下行。全曲 94 小节，踏板标记多达 155 处。",
     practiceTips: ["右手 B4+D♯5 双音与低处 F♯4 交替，每次回到双音要重新摆好手形，先慢练位置转换。", "左手 B3、A♯3、G♯3 的下行低音是开头的线索，按每个低音换踏板，别混成一团。"],
   },
-  "pop-413": {
+  "wo": {
     names: {
       popular: [],
       officialZh: "我",
@@ -1066,7 +1066,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "这首《我》来自蔡依林2012年的专辑《Muse》，是以钢琴为主的慢板独白。\n\n谱子开头右手用 D♭5+F5、E♭5+G♭5、F5+A♭5 的三度双音一级一级上行，左手低音 B♭2、A♭2、G♭2 则一级一级下行，两手方向相反。全曲 65 小节，约四分半钟。",
     practiceTips: ["右手三度双音 D♭5+F5 到 F5+A♭5 的上行，两个音要同时按下、同样重，先慢练手指换位。", "左手 B♭2、A♭2、G♭2 的下行低音与右手方向相反，每个低音听足再换踏板。"],
   },
-  "pop-417": {
+  "wo-bu-yuan-rang-ni-yi-ge-ren": {
     names: {
       popular: [],
       officialZh: "我不愿让你一个人",
@@ -1080,7 +1080,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2011年，五月天推出专辑《第二人生》，《我不愿让你一个人》是其中恢弘的摇滚抒情歌。\n\n谱子开头右手用八度叠音唱旋律：B3+B4、C4+C5、E4+E5、D4+D5、F♯4+F♯5 依次推进，最后一个单音 G5 收在高处；左手 G2+G3 也以八度起头，再向上分解。",
     practiceTips: ["右手 C4+C5、E4+E5、D4+D5 的八度旋律，用手掌带动，保持两个音同响，不要用指尖抠音。", "踏板标记多达 164 处，约每小节两次；先在左手 G2、D3、A2 的根音上练踏板换位。"],
   },
-  "pop-422": {
+  "wo-men-de-ge": {
     names: {
       popular: [],
       officialZh: "我们的歌",
@@ -1094,7 +1094,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "王力宏在 2007 年专辑《改变自己》中带来轻快浪漫的《我们的歌》，由他亲自作曲并演唱。\n\n全曲 70 小节却密布 138 次踏板标记，开篇右手从 D♭5 上跳 A♭5 后经 F5-E♭5-D♭5 级进下行至 D♭4，左手则以 D♭3+A♭3+D♭4 柱式和弦配合 G♭2+G♭3 八度推动。",
     practiceTips: ["前奏右手由 A♭5 下行经过 F5、E♭5、D♭5 至 D♭4 时跨度近两个八度，提前转指保持流畅。", "全曲每拍音符较密且有 138 次踏板，左手跨入 G♭2+G♭3 八度后注意及时踩放踏板。"],
   },
-  "pop-424": {
+  "wo-men-shuo-hao-de": {
     names: {
       popular: [],
       officialZh: "我们说好的",
@@ -1108,7 +1108,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2007 年出自张靓颖专辑《Update》的《我们说好的》，也是一首兼具怀旧张力的电影主题抒情曲。\n\n全曲 84 小节、高音延展至 D7，开篇右手先奏出 D5-B♭5-A5-G5 再降八度重复，左手同步以 G2-D3-A3-G3-B♭3 的流动低音大跨度烘托。",
     practiceTips: ["前奏右手从 G5 下落八度回 D4 再重起 D5-B♭5，落向 D4 时收轻指力衔接下一句。", "左手 G2-D3-A3 与 F2-D3-B♭3 的宽距分解音型保持均匀连贯，让 114 次踏板自然衔接和声。"],
   },
-  "pop-427": {
+  "wo-zui-qin-ai-de": {
     names: {
       popular: [],
       officialZh: "我最亲爱的",
@@ -1122,7 +1122,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2011 年由张惠妹献唱于专辑《你在看我吗》的《我最亲爱的》，是一首温暖舒缓的抒情慢歌。\n\n乐曲共 83 小节，前奏右手以 E4+G♯4+E5 六度柱式和弦切入，夹杂 B3 轻声回落后再引出 E4+G♯4+D♯5 与 C♯4+E4+C♯5，左手则由 E2 与 A2、B3 交替托底。",
     practiceTips: ["右手前奏在 E4+G♯4+E5、D♯5、C♯5 之间下行时，务必让小指将 E5-D♯5-C♯5 连成一线。", "左手由低音 E2 跳回高处 B3 再下沉 A2，提前规划腕部弧度避免重砸 B3。"],
   },
-  "pop-428": {
+  "wo-zhi-zai-hu-ni": {
     names: {
       popular: ["時の流れに身をまかせ"],
       officialZh: "我只在乎你",
@@ -1136,7 +1136,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "1987 年由邓丽君灌录于同名专辑的《我只在乎你》，改编自日语金曲，至今仍是华语时代情歌代表。\n\n全曲 73 小节、踏板多达 150 次；前奏右手以 G4+C5 双音落入 E4-C4 再翻起八度，沿 F5-G5-A5 优美推升，左手则以 C3-C2 八度与 C3+G3+C4 沉稳展开。",
     practiceTips: ["前奏右手经过 C4 后展开 C4+E4+C5 八度与 F5-G5-A5 上行，注意八度与单音之间的流畅衔接。", "全曲踏板密集（150 次），在左手 C3+G3+C4 转向 F2-C3-A3+C4 时务必清净换踏板。"],
   },
-  "pop-432": {
+  "wo-hai-pa": {
     names: {
       popular: [],
       officialZh: "我害怕",
@@ -1150,7 +1150,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《我害怕》收录于薛之谦 2017 年专辑《渡》，由他本人词曲创作并演绎。\n\n乐曲共 64 小节，风格内敛，前奏右手以 C5-G5-C5 五度起伏配合 E4+G4 双音和 B4 折返，左手则在 C3-G3-E4-C4 之间以素净的分解和弦陪伴。",
     practiceTips: ["前奏右手反复往返于 C5 与 G5 之间，中间夹入 E4+G4 双音时收轻大指力度。", "左手在 C3-G3-E4-C4 的十度分解音域内移动，用均匀的旋转动作带动不要紧绷。"],
   },
-  "pop-434": {
+  "wo-zong-shi-yi-ge-ren-zai-lian-xi-yi-ge-ren": {
     names: {
       popular: [],
       officialZh: "我总是一个人在练习一个人",
@@ -1164,7 +1164,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "以极简清冷的钢琴语汇著称的《我总是一个人在练习一个人》，出自林宥嘉 2008 年首张专辑《神秘嘉宾》。\n\n全曲仅 57 小节却有 106 次踏板，开篇右手先由 E♭5-F5 轻跳至低一八度的 G♭4 再翻回 G♭5，随后缓缓落往 D♭5-B4，左手则以 G♭2 跨入 B♭3 呼应。",
     practiceTips: ["前奏右手由 F5 下落至 G♭4 再跳回 G♭5，两度大跨度折返需控制手腕不要生硬敲击。", "左手在低音 G♭2 与中音区 B♭3、D♭4 之间跨行，借助 106 次密集踏板把底音留住。"],
   },
-  "pop-435": {
+  "wo-xiang-wo-bu-hui-ai-ni": {
     names: {
       popular: [],
       officialZh: "我想我不会爱你",
@@ -1178,7 +1178,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "选自田馥甄 2010 年个人首专《To Hebe》的《我想我不会爱你》，是一首气氛克制的慢板流行曲。\n\n乐曲共 91 小节，前奏高冷极具辨识度：右手在高音区 B♭6 与 G♭6 之间反复摇曳，左手在低音区 G♭2 与 G♭3 八度间轻轻交替。",
     practiceTips: ["开篇右手高居 B♭6 与 G♭6 一带，肩肘保持放松，靠指尖轻柔点出晶莹高音。", "左手在 G♭2 与 G♭3 之间交替并融入 G♭3+B3 双音，注意控制低音共鸣以免淹没高音。"],
   },
-  "pop-437": {
+  "wo-yuan-yi": {
     names: {
       popular: [],
       officialZh: "我愿意",
@@ -1192,7 +1192,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "诞生于 1994 年的《我愿意》由王菲演唱并收录于专辑《迷》，以空灵纯澈的钢琴织体备受青睐。\n\n全曲 89 小节，前奏右手以 A4+A5 八度启奏后经 F♯4-A4-D5 上行，再转为 F♯5+B5 四度与 G♯4+G♯5 八度呼应；左手由 D3-A3-D4 转 E2-E3-G♯3-B3 流动伴随。",
     practiceTips: ["前奏右手在 A4+A5 八度、F♯5+B5 四度与 G♯4+G♯5 八度间衔接时，着重唱出上声部线条。", "左手由 D3 上行至 D4 后落向低音 E2 与 D2，低音落键需轻稳以免打断空灵氛围。"],
   },
-  "pop-455": {
+  "wo-zhen-de-shou-shang-le": {
     names: {
       popular: [],
       officialZh: "我真的受伤了",
@@ -1206,7 +1206,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张学友于 2004 年《活出生命 Live》演绎的《我真的受伤了》，在极简中透出深沉叹息。\n\n全曲 63 小节却设 116 次踏板且动态包含 ff 爆发；前奏双方皆从低中音区素净启程，右手以 B3-A3-G3 缓步回旋，左手则由 E3-G3-E3-D3-F♯3 悄然托扶。",
     practiceTips: ["开头双手同挤在 E3 至 C4 一带的中低音区，左手 E3-G3-F♯3 务必压低音量让出右手线条。", "后段乐曲会从极弱推向 ff 强奏并上探 G6，提前安排好强弱对比的渐进空间。"],
   },
-  "pop-456": {
+  "wo-zhi-dao-ni-hen-nan-guo": {
     names: {
       popular: [],
       officialZh: "我知道你很难过",
@@ -1220,7 +1220,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "作为蔡依林 1999 年出道专辑《Jolin 1019》的代表作，《我知道你很难过》承载着典型的九十年代末抒情曲风。\n\n全曲 67 小节、音符密度较高，前奏右手以 B♭4-B4-B♭4-A♭4-G♭4 下行落入 E♭4+E♭5 八度，左手在 E2-B2-E3-A♭3+B3 宽音域往返。",
     practiceTips: ["前奏右手由 G♭4 落至 E♭4+E♭5 八度再转四度，用小指连出 E♭5-A♭4-D♭5。", "全曲每拍超过六个音且含 ff 段落，左手大跨度 E2 到 A♭3+B3 需配合踏板柔化换位。"],
   },
-  "pop-457": {
+  "wo-deng-dao-hua-er-ye-xie-le": {
     names: {
       popular: [],
       officialZh: "我等到花儿也谢了",
@@ -1234,7 +1234,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张学友 1994 年专辑《偷心》中的《我等到花儿也谢了》，在隐忍诉说与高潮起伏间有着鲜明反差。\n\n全曲 80 小节、动态涵盖 p 至 ff；开篇右手仅用 E4、G4、A4 的同音重复轻声起唱，左手以稳健的 E2-B2-E3 五八度琶音奠定深沉呼吸。",
     practiceTips: ["前奏右手连续三次重复 E4 与四次重复 G4，试着用渐微的力度变化模拟人声叹息。", "全曲设 143 次踏板标记，在副歌 ff 高潮段配合左手 E2-B2-E3 扎实托住和声共鸣。"],
   },
-  "pop-462": {
+  "wo-zou-yi-hou": {
     names: {
       popular: [],
       officialZh: "我走以后",
@@ -1248,7 +1248,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《我走以后》是张靓颖于 2010 年代推出的华语抒情单曲，以高音区清澈铺叙见长。\n\n全曲 108 小节、音域跨度高达 B1 至 D7；开篇右手在 E6-F♯6-E6-B5 与低回的 F♯4 之间大幅折返，左手则展开 G2-D3-G3-B3-D4 的宽广十度琶音。",
     practiceTips: ["前奏右手自 B5 下落至 F♯4 再瞬间跳回 F♯6，两个八度的大跨跳需先做分段慢练。", "左手 G2-D3-G3-B3-D4 横跨两个八度以上，利用手腕圆弧画圈带动手指滑过键面。"],
   },
-  "pop-465": {
+  "jie-yan": {
     names: {
       popular: [],
       officialZh: "戒烟",
@@ -1262,7 +1262,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2017 年收录于李荣浩专辑《嗯》的《戒烟》，以松弛的都市慢歌律动包裹克制的情绪。\n\n全曲 73 小节，开篇右手在中音区反复轻点 B3+D4 与 G3+B3+D4 三和弦作为律动底色，左手低音则从 G2+G3 缓缓半音滑向 F♯2 与 F2。",
     practiceTips: ["开头右手连续重复 G3+B3+D4 柱式小和弦，保持指尖贴键弹性，避免越弹越重。", "左手低音由 G2 半音下行至 F♯2 再到 F2，借助 122 次踏板把下行根音线条听清。"],
   },
-  "pop-490": {
+  "xuan-mu": {
     names: {
       popular: ["旋转木马"],
       officialZh: "旋木",
@@ -1276,7 +1276,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "借旋转木马作喻的《旋木》，收录在王菲 2003 年发行的专辑《将爱》中。\n\n全曲 61 小节、密度达每拍六音以上，开篇右手以 G5-D5-F♯4-G5-F♯5 如八音盒般盘旋起落，左手则从 G2-D3-G3-A3 经 A♯3 半音滑向 E4-D4。",
     practiceTips: ["前奏右手在 G5-D5-F♯4-G5-F♯5 之间跳动时，用轻脆均匀的触键营造八音盒质感。", "左手经过 A♯3 接 E4-D4 的上行过渡音需弹得细腻轻巧，再随 106 次踏板自然收净。"],
   },
-  "pop-495": {
+  "ri-bu-luo": {
     names: {
       popular: [],
       officialZh: "日不落",
@@ -1290,7 +1290,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "收录在蔡依林 2007 年专辑《特务J》里的《日不落》，以明快阳光的欧陆复古节奏闻名。\n\n全曲 114 小节，开篇右手先自 B♭3 大跳上行 F5 后在 F5-B♭4-G♭4 之间明快摆动，左手则在 G♭3-G♭2 八度跳跃后接 D♭3+D♭4 与 B♭2+B♭3 双音推进。",
     practiceTips: ["前奏右手由 B♭3 跨跃一个半八度至 F5 后接连续三音折返，注意节拍切分颗粒感。", "左手 G♭3 跳下 G♭2 再回 D♭4，低音八度转换干脆利落才能撑起欢快的舞曲律动。"],
   },
-  "pop-498": {
+  "ming-tian-guo-hou": {
     names: {
       popular: [],
       officialZh: "明天过后",
@@ -1304,7 +1304,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张杰 2008 年同名专辑主打《明天过后》，以舒展深沉的抒情长句成为他极具辨识度的代表作。\n\n乐曲仅 59 小节却包含 119 次踏板与每拍逾六音的丰富伴奏；开篇右手由 A4-B♭4-C5 级进上行接 C4+F4 与 F4+F5 八度，左手则从 F2+F3 缓缓转入 A♭2-E♭3-A♭3。",
     practiceTips: ["前奏右手由 C4+F4 展开为 F4+F5 八度时保持柔和，紧接的 C4-D5-C5 大跳莫忘留力。", "左手由 F2+F3 切入 A♭2-E♭3-A♭3 的借用和弦色泽鲜明，配合密集踏板清晰换气。"],
   },
-  "pop-503": {
+  "xing-zuo-shu-shang": {
     names: {
       popular: [],
       officialZh: "星座书上",
@@ -1318,7 +1318,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "许嵩在 2009 年独立专辑《自定义》中创作并演唱了《星座书上》，勾勒出青涩校园气息。\n\n全曲 63 小节、每拍约六音，开篇右手高悬于 F5-F6 再顺着 E♭6、D6、D♭6 半音阶轻盈下行，左手则以 B♭2-F3-B♭3-D4 的温暖分解大三和弦平稳铺展。",
     practiceTips: ["前奏右手由 F5 翻上 F6 后接连续三个 E♭6 再半音下行至 D♭6，注意指法变换均匀。", "左手 B♭2-F3-B♭3-D4 跨度较大但规律性强，保持手腕轻柔转圈即可稳稳承托高音。"],
   },
-  "pop-518": {
+  "nuan-nuan": {
     names: {
       popular: [],
       officialZh: "暖暖",
@@ -1332,7 +1332,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "梁静茹于 2006 年专辑《亲亲》献唱的《暖暖》，以轻盈跳脱的民谣流行律动广受欢迎。\n\n全曲 101 小节、踏板变换达 158 次；前奏右手在高音区成对弹出 B5、D♯6、F♯6 后折回 B5，左手则紧贴中音区反复奏出 B3-F♯4-D♯4-F♯4 的轻快伴奏。",
     practiceTips: ["前奏右手成对出现的 B5、D♯6、F♯6 双连音需弹性跳跃，第二音稍收轻更具俏皮感。", "左手反复在 B3-F♯4-D♯4-F♯4 上晃动，控制掌心力度莫让内声部盖过清亮高音。"],
   },
-  "pop-519": {
+  "qu-zhong-ren-san": {
     names: {
       popular: [],
       officialZh: "曲终人散",
@@ -1346,7 +1346,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "1998 年收录于张宇专辑《月亮·太阳》的《曲终人散》，用舒缓叙事铺出散场后的深长回味。\n\n全曲 99 小节，开篇双手共处低沉厚实的中低音区：右手围绕 G3、B3+E4、F♯4 缓缓倾诉，左手由 E3 落向 E2 后经 B2-E3-F♯3-G3 逐级上爬。",
     practiceTips: ["前奏双手都在 E2 至 G4 的中低音区交错，注意区分右手的 F♯4-G4 旋律与左手 G3。", "后半程乐曲音区会一路拔高至 A6 与 F♯5，渐强推高时留足气息不要急躁抢拍。"],
   },
-  "pop-527": {
+  "yue-liang-re-de-huo": {
     names: {
       popular: [],
       officialZh: "月亮惹的祸",
@@ -1360,7 +1360,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "同出于张宇 1998 年专辑《月亮·太阳》的《月亮惹的祸》，以摇滚情歌的强劲节拍驱动全曲。\n\n全曲 65 小节、每拍音符近八个之多；开篇右手先在 G5-D4-G3 两个八度间大跳下行，再经 F5-D4-C4+C5 错落衔接，左手则以 G2+G3 稳稳敲出低音轮廓。",
     practiceTips: ["前奏右手连续出现 G5 跳 D4 再跳 G3 的跨八度折返，保持小臂引导而非僵硬伸指。", "全曲音符密度达每拍 7.7 音且设 121 次踏板，左手在 G2 与 B♭3 间跳转需手眼配合。"],
   },
-  "pop-533": {
+  "you-he-bu-ke": {
     names: {
       popular: [],
       officialZh: "有何不可",
@@ -1374,7 +1374,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《有何不可》出自许嵩 2009 年独立专辑《自定义》，以明快活泼的校园流行节奏广为传唱。\n\n全曲 101 小节，前奏右手以连续八个轻脆的 D♭5+G♭5 纯四度双音建立起雀跃律动，左手则从低音 G♭2 一路上行琶音越过 B♭3 至 G♭4 呼应。",
     practiceTips: ["开头右手连弹八次 D♭5+G♭5 四度双音，腕部保持小幅度轻跳，不要越敲越僵硬。", "左手由 G♭2 爬上 G♭4 后转为 B♭3+D♭4 与 D♭3+A♭3 交替，顺着踏板连贯切换把位。"],
   },
-  "pop-544": {
+  "ning-meng-cao-de-wei-dao": {
     names: {
       popular: [],
       officialZh: "柠檬草的味道",
@@ -1388,7 +1388,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2004 年发行的《柠檬草的味道》收录于蔡依林专辑《城堡》，以柔和笔触传递释怀感。\n\n全曲 76 小节、踏板变换达 128 次；前奏右手以三次轻柔的 G4+B4 三度重复引出 D4-G4-C5-B4-A4 级进线条，左手则在 G2-D3-G3+B3 与 C3-G3+C4 间流动。",
     practiceTips: ["前奏右手三遍 G4+B4 双音需轻柔起伏，随后下行至 D4 再上行 C5-B4-A4 时保持连奏。", "左手 G2-D3-G3+B3 伴奏需比右手再轻一层，并在 C3 根音出现时及时更换踏板。"],
   },
-  "pop-557": {
+  "can-ku-yue-guang": {
     names: {
       popular: [],
       officialZh: "残酷月光",
@@ -1402,7 +1402,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "冷冽清透的《残酷月光》由林宥嘉演唱，最初面世于 2008 年专辑《神秘嘉宾》。\n\n全曲 71 小节、踏板多达 138 次；开篇右手从 E4-C♯5 折返 E4 再以 C♯4+B4 七度推上 E5-A4-B3，左手则用 A2-E3-B3 延展至 F♯2-C♯3 呼应。",
     practiceTips: ["前奏右手由 E4-C♯5 落回 E4 后接 C♯4+B4 七度双音再上 E5，注意七度抓音时莫碰响邻键。", "全曲踏板频密且左手跨越 A2-B3 与 F♯2-C♯3，留意低音落点清晰再自然转往下一小节。"],
   },
-  "pop-571": {
+  "liu-nian": {
     names: {
       popular: [],
       officialZh: "流年",
@@ -1416,7 +1416,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "回望时光流转的《流年》，是王菲于 2000 年在专辑《寓言》中演绎的都市抒情曲。\n\n乐曲共 61 小节，开篇右手先沿 F4-B♭4-C5-D♭5-E♭5-F5-A♭5 一路悠然攀升并回落 F5，左手则用稳定的 G♭2-D♭3-G♭3 反复伴奏最后上探 B♭3-F4。",
     practiceTips: ["前奏右手从 F4 连续攀升至 A♭5 横跨一个多八度，提前用大指穿指完成上行连奏。", "全曲约每小节一换踏板，左手重复 G♭2-D♭3-G♭3 后向 B♭3-F4 攀升时保持手腕松软。"],
   },
-  "pop-577": {
+  "lang-fei": {
     names: {
       popular: [],
       officialZh: "浪费",
@@ -1430,7 +1430,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "在 2012 年专辑《大小说家》中，林宥嘉以《浪费》铺陈出层层推进的叙事张力。\n\n全曲 89 小节、音域横跨 F♯1 至 D♯7；前奏右手从 F♯5 起步经 B5-C♯6-D♯6 盘旋上行，左手同步以 B2-F♯3-B3-D♯4-F♯4 宽广琶音如浪潮般托起。",
     practiceTips: ["前奏右手在 F♯5 至 D♯6 高把位折返演唱，指尖集中发力让每颗高音透亮清楚。", "左手 B2 上行至 F♯4 再折返 D♯3-A♯3-F♯4 跨度较大，注意手腕平顺带过不要突兀。"],
   },
-  "pop-580": {
+  "xiao-chou": {
     names: {
       popular: [],
       officialZh: "消愁",
@@ -1444,7 +1444,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "毛不易 2018 年创作并演唱的代表作《消愁》，收录于专辑《平凡的一天》，以极简咏叹打动听众。\n\n全曲 81 小节、织体疏朗平实，前奏右手以 F4-A♭3-C4-A♭3 与 C4+G4 交替勾出淡雅动机，左手稳定循环 F2-C3-F3 的开放五八度。",
     practiceTips: ["前奏右手在 F4-A♭3-C4-A♭3 与 C4+G4 间轻盈晃动，切忌过重破坏清淡叙事感。", "左手持续反复简单的 F2-C3-F3 分解音型，保持沉稳统一的音色即可托出歌唱性。"],
   },
-  "pop-582": {
+  "qing-ming-yu-shang": {
     names: {
       popular: [],
       officialZh: "清明雨上",
@@ -1458,7 +1458,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《清明雨上》由许嵩在 2009 年专辑《自定义》中推出，是一首带有鲜明中国风意境的抒情佳作。\n\n全曲 65 小节却设 122 次踏板，开篇右手以五声音阶 A♭4-B♭4-D♭5-F5-E♭5-D♭5 优美起落，最后落入 E♭4 与 C4+B♭4，左手以 G♭2 与 A♭2 琶音承托。",
     practiceTips: ["前奏右手五声音阶弧线自 F5 下行至 E♭4 再停在 C4+B♭4 七度，注意收尾渐轻。", "左手 G♭2-D♭3-G♭3-B♭3 转往 A♭2-E♭3-A♭3 时，跟随频繁的踏板标记清净换气。"],
   },
-  "pop-596": {
+  "ai-jiu-jian-ren-xin": {
     names: {
       popular: [],
       officialZh: "爱久见人心",
@@ -1472,7 +1472,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "带着平和与笃定情意的《爱久见人心》，由梁静茹于 2012 年发表于同名专辑。\n\n全曲 115 小节、踏板多达 165 次；前奏右手从高音 A5 一路沿 D5-A4-D5-F♯4-D4 逐层下行并折返 D5，左手则由 D3-A3-D4-A3 滑向 C♯3-C♯4。",
     practiceTips: ["前奏右手由 A5 跨越近一个半八度落至 D4 再回 D5，手指顺势延展保持平稳连奏。", "全曲踏板高达 165 次，左手 D3 根音下行至 C♯3 时及时换净踏板避免混响叠加。"],
   },
-  "pop-600": {
+  "ai-ni-mei-cuo": {
     names: {
       popular: [],
       officialZh: "爱你没错",
@@ -1486,7 +1486,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "曾作影视插曲的《爱你没错》，由张信哲收录在 2015 年专辑《还爱》中。\n\n全曲 69 小节、踏板多达 130 次；前奏右手高悬 B♭5 与 C6+D6 双音上探 F6 再平稳回落，左手则以 B♭2+D3+F3+B♭3 四音和弦起手后沿半音阶向 G♭2 下沉。",
     practiceTips: ["前奏左手在 B♭2 四音和弦后连走 D♭4-C4-B♭3 与 A♭2-G2-G♭2 半音下行，注意听清低音。", "右手高音从 B♭5 跨 C6+D6 双音摸到 F6 时收住手腕，避免高音突兀刺耳。"],
   },
-  "pop-606": {
+  "ai-ru-chao-shui": {
     names: {
       popular: [],
       officialZh: "爱如潮水",
@@ -1500,7 +1500,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张信哲 1993 年专辑《心事》中的代表作《爱如潮水》，以潮涌般推进的抒情旋律广为熟知。\n\n全曲 76 小节、踏板达 148 次且包含 ff 高潮；前奏右手以 C♯5-B4-G♯4 轻柔下行，再借 E4+E5 八度与 D♯5-E5 回旋至 D♯4+G♯4，左手则由 E2-B2-E3 顺畅推进。",
     practiceTips: ["前奏右手由 G♯4 跳入 E4+E5 八度时保持八度框架稳定，让 D♯5-E5 自然落入 D♯4+G♯4。", "全曲踏板密集（148 次）且动态从 p 跨至 ff，注意在左手低音 E2、G♯2、A2 转换时及时踩净。"],
   },
-  "pop-608": {
+  "ai-jiu-yi-ge-zi": {
     names: {
       popular: [],
       officialZh: "爱就一个字",
@@ -1514,7 +1514,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《爱就一个字》是张信哲演唱的电影歌曲，出自1999年动画片《宝莲灯》的原声。\n\n钢琴版右手从 E5 起步，很快跳上 G5、F5 的高位；左手从 C2 的低音出发，经 C3、G3 走到 F2。",
     practiceTips: ["先单独弹右手开头 E5、G4、F5、G5 的跳进，听准音程再加左手。", "右手最高到 D6，先把这些高位乐句单独练顺，再合上左手。"],
   },
-  "pop-613": {
+  "ai-wo-hai-shi-ta": {
     names: {
       popular: [],
       officialZh: "爱我还是他",
@@ -1528,7 +1528,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "陶喆的《爱我还是他》出自2005年的专辑《太平盛世》，是一首戏剧感很强的 R&B 慢歌。\n\n钢琴版右手从 F♯5 起，逐级下行到 D♯5，再在 D♯4 与 D♯5 之间反复敲击；左手以 D♯ 为根音，在高低八度间摆动。",
     practiceTips: ["右手开头 F♯5、E5、D♯5 三个下行音要唱出来，再接 D♯ 的重复和弦。", "音域从 A♯1 到 D♯7，极高音只在少数乐句出现，先在谱上标出这些位置再练。"],
   },
-  "pop-623": {
+  "fu-qin-xie-de-san-wen-shi": {
     names: {
       popular: [],
       officialZh: "父亲写的散文诗",
@@ -1542,7 +1542,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "李健在2017年的《歌手》舞台上翻唱了《父亲写的散文诗》，原唱是许飞。\n\n钢琴版右手开头用 D4+G4 的两音和弦连续敲击，左手从 C3 起，沿 A2、F2 一路下沉。",
     practiceTips: ["开头八个右手音都是 D4+G4，要靠力度的细微起伏弹出呼吸感。", "左手 C3、A2、F2 的下行低音是骨架，先单练几遍，再叠上右手。"],
   },
-  "pop-630": {
+  "hu-li": {
     names: {
       popular: [],
       officialZh: "狐狸",
@@ -1556,7 +1556,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "薛之谦的专辑《渡》收录了《狐狸》，歌曲发行于2017年。\n\n钢琴版右手以 A♭3+C4+F4 的和弦开场，随后逐级上行到 A♭4，再跃至 G5；左手在 F 与 E♭ 的八度之间交替。",
     practiceTips: ["右手开头 G4、A♭4 之后跳到 G5，要先慢速唱准这个八度以上的大跳。", "全曲 63 小节而音符密集，左手 F、E♭ 的八度跳进要单独练到不用看键盘。"],
   },
-  "pop-636": {
+  "mei-gui-hua-de-zang-li": {
     names: {
       popular: [],
       officialZh: "玫瑰花的葬礼",
@@ -1570,7 +1570,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "许嵩2006年创作并演唱的《玫瑰花的葬礼》，是他早期在网络上走红的作品。\n\n钢琴版右手从 C♯4 与 C♯5 的八度间起步，再落到 B4、E5；左手以 F♯2+F♯3 的八度开始，向 E2、B2 的和声低音移动。",
     practiceTips: ["右手开头 C♯、B、E、B 的小范围起伏，先放慢到每拍一个音，再加踏板。", "全曲踏板变化多达 165 次，要跟着左手和声低音更换，避免音浑。"],
   },
-  "pop-640": {
+  "tian-mi-mi": {
     names: {
       popular: ["Dayung Sampan"],
       officialZh: "甜蜜蜜",
@@ -1584,7 +1584,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《甜蜜蜜》的旋律取自印度尼西亚民谣《Dayung Sampan》，由庄奴填词，邓丽君在1979年演唱。\n\n钢琴版右手从 A4 起，五个音逐级上行到 E5；左手从 D2、D3 的低音出发，再接 A3、D4。",
     practiceTips: ["开头 A4 到 E5 是五个音的级进上行，先练成一口气的连奏。", "全曲 111 小节，先分段记住左手 D2、D3、A3 的出发音型，再合右手。"],
   },
-  "pop-644": {
+  "yong-xin-liang-ku": {
     names: {
       popular: [],
       officialZh: "用心良苦",
@@ -1598,7 +1598,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "1993年，张宇推出专辑《用心良苦》，同名歌曲由他演唱，是一首苦情路线的抒情歌。\n\n钢琴版右手从 B3+D4+B4 的三音和弦开始，再经 B4、D5 上到 G5；左手以 G2+G3 的八度起步。",
     practiceTips: ["开头 B3+D4+B4 的和弦只需轻按，重点听 B4、D5、G5 这条上行线。", "左手 G2+G3 八度要沉而不重，之后 A2+F3+A3 的和弦转换要提前看好。"],
   },
-  "pop-646": {
+  "nan-ren-de-hao": {
     names: {
       popular: [],
       officialZh: "男人的好",
@@ -1612,7 +1612,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张宇的《男人的好》发行于2003年，是一首温情的流行慢歌。\n\n钢琴版右手以 G♯4 的重复音开场，随后升到 A♯4、B4、D♯5、E5；左手从 G♯2+G♯3 起，在 D♯3、E2 等根音间走动。",
     practiceTips: ["开头 G♯4 连敲几次，要用力度变化区分，再进入 A♯4、B4 的上行。", "左手 G♯2、E2 的低音与 B3 上方的和弦交替，先单练前八个音的走向。"],
   },
-  "pop-657": {
+  "sheng-xia": {
     names: {
       popular: [],
       officialZh: "盛夏",
@@ -1626,7 +1626,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "毛不易的《盛夏》收录在专辑《平凡的一天》里，是一首怀旧的毕业民谣。\n\n钢琴版右手一开始就用 C5+G5、B5、D6 的高位音，左手则在 C4、B3 附近的中音区缓步展开。",
     practiceTips: ["右手开头直接上到 D6，起拍前先想好 C5+G5、B5、D6 的手位。", "左手 C4、B3、G4、A4 都在中音区，音量要压低，把右手高音旋律托出来。"],
   },
-  "pop-665": {
+  "kan-yue-liang-pa-shang-lai": {
     names: {
       popular: [],
       officialZh: "看月亮爬上来",
@@ -1640,7 +1640,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张杰演唱的《看月亮爬上来》收录于专辑《穿越三部曲》，风格轻快而浪漫。\n\n钢琴版右手从 G♭4 起步，音型简单，逐步爬到 E♭5；左手在 G♭、D♭、A♭、B♭ 之间铺成上行的分解和弦。",
     practiceTips: ["开头 G♭4、G♭4、A♭4、B♭4 到 E♭5 的爬升，要一步比一步更亮一点。", "全曲几乎都落在黑键上，左手 G♭2 到 D♭4 的分解和弦先慢练，让手型贴近黑键。"],
   },
-  "pop-668": {
+  "zhao-mo": {
     names: {
       popular: [],
       officialZh: "着魔",
@@ -1654,7 +1654,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张杰2010年的《着魔》出自专辑《这，就是爱》，是一首节奏感强的流行歌。\n\n钢琴版右手以 B♭3、E♭4、G♭4 组成的和弦反复敲击，左手用 E♭2 的低音和连续的 B♭3 撑起律动。",
     practiceTips: ["开头右手 E♭4+G♭4 连续重复，要弹出轻重拍的差别，不能一路平。", "左手 E♭2 后接多个 B♭3，先只练这个低音加重复音的节奏，再合手。"],
   },
-  "pop-669": {
+  "zhi-dao-bu-zhi-dao": {
     names: {
       popular: [],
       officialZh: "知道不知道",
@@ -1668,7 +1668,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "邓丽君演唱的《知道不知道》诞生于上世纪七十年代，旋律带有民谣色彩。\n\n钢琴版右手从 B♭4、C5 起，经 E♭5、G5 上到 B♭5；左手以 B♭3、E♭3、C3 的低音铺底。",
     practiceTips: ["开头 B♭4、C5 之后接 E♭5、G5、B♭5，是一条上行线，先单手唱谱。", "全曲 66 小节，高音可到 B♭6，到达最高处前先用 mf 收住，别提前用尽力度。"],
   },
-  "pop-684": {
+  "tu-ran-hao-xiang-ni": {
     names: {
       popular: [],
       officialZh: "突然好想你",
@@ -1682,7 +1682,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《突然好想你》是五月天2008年专辑《后青春期的诗》里的抒情摇滚歌曲。\n\n钢琴版右手从 F♯5 开始，落到 E4、F♯4 后再冲上 A5；左手以 D3、A3、D4 的分解和弦反复推进。",
     practiceTips: ["右手开头 F♯5 之后立即跳到 E4，大跳要靠手臂带过去，先慢练这一处。", "左手 D3、A3、D4 的三音循环要稳，到 C♯3 处换和声时再轻轻加重。"],
   },
-  "pop-685": {
+  "tu-ran-xiang-qi-ni": {
     names: {
       popular: [],
       officialZh: "突然想起你",
@@ -1696,7 +1696,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "林宥嘉演唱的《突然想起你》，是一首动感的抒情流行歌。\n\n钢琴版右手以 C5+G5 的两音和弦连续敲击开场，再用 C4、B3+D4 转入下一句；左手在 A2+A3 与 G3、C4 之间推进，音域从 D2 一直到 C7。",
     practiceTips: ["开头四次 C5+G5 要由弱渐强，别一开始就用满力。", "全曲 113 小节，音域高到 C7，先在谱上圈出高音区的位置，提前准备手位。"],
   },
-  "pop-689": {
+  "xiao-wang-shu": {
     names: {
       popular: [],
       officialZh: "笑忘书",
@@ -1710,7 +1710,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《笑忘书》最早由王菲演唱，李荣浩后来翻唱了这首歌。\n\n钢琴版右手从 A4、C5 起，在 D5 上反复，再带入 F4+A4+D5 的和弦；左手以 D3、A3、D4 开始，接着变成 C3、A3、C4，最后落到 B♭2。",
     practiceTips: ["右手开头 A4、C5、D5、D5 靠近说话的语气，先轻声弹，音与音之间不要断。", "左手 D3-A3-D4 与 C3-A3-C4 两组音型相似，要练到换组时手形不乱。"],
   },
-  "pop-700": {
+  "deng-wo-hui-jia": {
     names: {
       popular: [],
       officialZh: "等我回家",
@@ -1724,7 +1724,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "2013年专辑《意外》里，薛之谦唱了一首叙事感很强的慢歌《等我回家》。\n\n钢琴版右手以 D♭4+D♭5 的八度开头，再在 A♭4 与 D♭5 之间往复；左手从 D♭3+A♭3 展开，之后转到 B♭2+B♭3、G♭2+G♭3。",
     practiceTips: ["右手 A♭4 与 D♭5 往复的开头要弹得均匀，旋律音 C5 稍突出。", "全曲 111 小节，左手 B♭2、G♭2 的低音换位要提前看谱，别在换位时断气。"],
   },
-  "pop-707": {
+  "fen-hong-se-de-hui-yi": {
     names: {
       popular: [],
       officialZh: "粉红色的回忆",
@@ -1738,7 +1738,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《粉红色的回忆》是邓丽君演唱的八十年代复古流行曲，节奏轻快。\n\n钢琴版右手一上来就用 B3、D♯4、F♯4、B4 一类的三四音和弦，左手从 B1 的极低音起步，在 F♯2、G♯2 之间走动。",
     practiceTips: ["右手开头连续多个三、四音和弦，先把和弦分解成单音记住顺序，再整体弹。", "左手从 B1 的超低音起步，要把这个低音按准，再接 F♯2、G♯2 的走动。"],
   },
-  "pop-712": {
+  "hong-mei-gui-diamond-zhang": {
     names: {
       popular: ["白玫瑰（粤语同曲）"],
       officialZh: "红玫瑰",
@@ -1752,7 +1752,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张碧晨翻唱的《红玫瑰》，原唱是陈奕迅，粤语同曲叫《白玫瑰》。\n\n钢琴版右手以 B3+E4 起，经 F♯4 到 G4 的和弦；左手 E2、B2、D2、A2 的低音交替出现，带出戏剧感。",
     practiceTips: ["右手 B3+E4 与 F♯4 交替的开头要弹成呼吸般的起伏，先慢速哼唱。", "音符密度很高，左手 E2、B2、D2、A2 是低音走向，要先单练。"],
   },
-  "pop-714": {
+  "hong-dou": {
     names: {
       popular: ["偿还（粤语同曲）"],
       officialZh: "红豆",
@@ -1766,7 +1766,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "王菲的《红豆》收录于1998年的专辑《唱游》，粤语同曲叫《偿还》。\n\n钢琴版右手一开始就落在 C6+E6 的高位，随后 B5+D6、G6、D6 逐级下来；左手以 C4、G2、A2+A3 的低音型铺底。",
     practiceTips: ["右手开头在 C6 以上，先确认高位手位，再弹 G6、D6、C6、A5 的下行线。", "全曲 117 小节，音符稀疏，左手 A2+A3 的八度要连着弹，让低音撑起每个小节。"],
   },
-  "pop-718": {
+  "lian-xi": {
     names: {
       popular: [],
       officialZh: "练习",
@@ -1780,7 +1780,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "刘德华2002年专辑《美丽的一天》中有一首钢琴慢歌《练习》。\n\n钢琴版右手开头在 E♭6 上连敲四下，再换到 C6 连敲四下；左手从 A♭2 出发，经 E♭3、B♭3 向上。",
     practiceTips: ["右手 E♭6 四连音与 C6 四连音的形状相同，要弹出下行一步的变化。", "全曲 121 小节，左手 A♭2 到 E♭4 的分解和弦要弹得每拍一样均匀。"],
   },
-  "pop-719": {
+  "shen-shi": {
     names: {
       popular: [],
       officialZh: "绅士",
@@ -1794,7 +1794,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《绅士》是薛之谦2015年发行的慢板抒情歌。\n\n钢琴版右手从 D♭4 出发，小幅在 B♭3、C4、E♭4 之间回旋；左手从 F2 起，在 F2 与 B♭2 的低音上交替。",
     practiceTips: ["右手开头 D♭4、B♭3、C4、E♭4 的回旋要用一口气弹完，不要拆成两拍。", "全曲约 290 秒，是慢板，左手 F2、B♭2 的低音要踩住踏板到和声换位才放开。"],
   },
-  "pop-721": {
+  "gei-wei-lai-de-zi-ji": {
     names: {
       popular: [],
       officialZh: "给未来的自己",
@@ -1808,7 +1808,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "梁静茹的《给未来的自己》收录于专辑《今天情人节》，旋律带有励志气质。\n\n钢琴版右手从 A4+C♯5+A5 的三音和弦开始，再回到 E4；左手 A2、E3、A3、E3 的分解和弦在底下流动。",
     practiceTips: ["右手开头 A4+C♯5+A5 的三音和弦要整齐落下，顶音 A5 稍突出。", "左手 A2、E3、A3、E3 来回的分解和弦，先慢练，保证每拍都在。"],
   },
-  "pop-723": {
+  "lu-dao-xiao-ye-qu": {
     names: {
       popular: [],
       officialZh: "绿岛小夜曲",
@@ -1822,7 +1822,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "周蓝萍作曲的《绿岛小夜曲》是华语小夜曲，邓丽君演唱过这首歌。\n\n钢琴版右手从 F5、G5 起，随后落到 G4、E♭4+B♭4；左手以 E♭2、B♭2、E♭3、B♭3 的分解音型缓缓铺开。",
     practiceTips: ["开头 F5、G5 两个高音之后马上落到 G4，音区转换要提前准备。", "左手 E♭2-B♭2-E♭3-B♭3 一路向上，像摇动的节拍，先单手练成一个整体。"],
   },
-  "pop-730": {
+  "mei-jiu-jia-ka-fei": {
     names: {
       popular: [],
       officialZh: "美酒加咖啡",
@@ -1836,7 +1836,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "1972年，邓丽君演唱了带复古爵士味的《美酒加咖啡》。\n\n钢琴版右手从 C4、D4 起步，用 A3+C4、G4 小幅跳动；左手 F2、C3 之后转到 D2、A2。",
     practiceTips: ["开头 C4、D4、C4 往下又上到 G4，音域窄，要弹出歌声般的连贯感，先哼再弹。", "左手 F2-C3 接 D2-A2，是两组五度的交替，先练左手再合。"],
   },
-  "pop-744": {
+  "zhi-qing-chun": {
     names: {
       popular: [],
       officialZh: "致青春",
@@ -1850,7 +1850,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《致青春》是王菲为2013年电影《致我们终将逝去的青春》演唱的主题曲。\n\n钢琴版右手开头在 C4+E♭4 的两音和弦上连敲四次，左手以 C3、G3、G2 来回，起头十分稀疏。",
     practiceTips: ["开头 C4+E♭4 连敲四次，之后 E♭4、D4 小步下行，每个音都要唱出来。", "全曲 99 小节，音符密度低，左手 C3、G3、G2、G3 的循环要保持一致的力度。"],
   },
-  "pop-769": {
+  "ren-cuo": {
     names: {
       popular: [],
       officialZh: "认错",
@@ -1864,7 +1864,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "许嵩在2009年的专辑《自定义》里写下《认错》，一首抒情慢歌。\n\n钢琴版右手从 F♯5 起，沿 E5、D5、B4 一路下行，再降到 F♯4、D4，然后跳回 F♯5；左手从 B2 开始。",
     practiceTips: ["右手开头 F♯5 一路下行到 D4，再跳回 F♯5，是最难的一处，单独循环。", "音域高到 D7，是 95 小节里的最高点，先找出高音位置再练。"],
   },
-  "pop-782": {
+  "shuo-huang": {
     names: {
       popular: [],
       officialZh: "说谎",
@@ -1878,7 +1878,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《说谎》收录于林宥嘉2009年的专辑《感官/世界》，是一首钢琴抒情歌。\n\n钢琴版左手以 B♭2+F3+B♭3 与 E♭2+E♭3 两个和弦交替开场，右手从 D4+B♭4 轻轻进入。",
     practiceTips: ["开头左手 B♭ 和弦与 E♭ 八度的交替重复数次，要用力度变化区分。", "右手 D4+B♭4、F4、B♭4 的开头靠近说话，先单练，再加左手。"],
   },
-  "pop-788": {
+  "xie-xie-ni-de-ai": {
     names: {
       popular: [],
       officialZh: "谢谢你的爱",
@@ -1892,7 +1892,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "刘德华1992年演唱的《谢谢你的爱》，是一首九十年代初的情歌。\n\n钢琴版右手以 G3、B3+E4 的低位和弦缓缓上行，经 D4、E4、F♯4 到 G4；左手从 E3、E2、B2 的低音开始。",
     practiceTips: ["右手开头 G3 往 G4 的级进上行，要用连奏把每个音连起来。", "音符密度很高，左手 E3、E2、B2 之后出现 E4+G4+B4 和弦，要单独练。"],
   },
-  "pop-791": {
+  "bei-jia-er-hu-pan": {
     names: {
       popular: [],
       officialZh: "贝加尔湖畔",
@@ -1906,7 +1906,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《贝加尔湖畔》是李健2011年专辑《依然》里的民谣，带有古典气质。\n\n钢琴版右手从 F5、D5 起，在 D5 上反复；左手在 D4 附近盘旋，再沉到 D3，音域从 G1 到 E7。",
     practiceTips: ["左手开头 D4、D♭4 的半音错动很小，先单练，把这个微小差别听清楚。", "全曲最高到 E7，要用最轻的力度弹出，避免高音刺耳。"],
   },
-  "pop-794": {
+  "chen-zao": {
     names: {
       popular: [],
       officialZh: "趁早",
@@ -1920,7 +1920,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "《趁早》是张宇创作并演唱的抒情歌曲。\n\n钢琴版右手以 A4、B♭3+G4、C4+E♭4+A4 开场，旋律在 B♭4、G4 间摇摆；左手 G2、G3 之后向 B♭3、E♭2 展开，全曲长达 140 小节。",
     practiceTips: ["全曲 140 小节、音符稀疏，要在中段加入力度对比，避免变得单调。", "右手开头 A4、G4、E♭4 的小步级进，先唱出来再弹。"],
   },
-  "pop-797": {
+  "lu-bian-de-ye-hua-bu-yao-cai": {
     names: {
       popular: [],
       officialZh: "路边的野花不要采",
@@ -1934,7 +1934,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "邓丽君1973年演唱的《路边的野花不要采》收录于专辑《少年爱姑娘》，节奏轻快俏皮。\n\n钢琴版左手在 C3 上连续敲击八次，右手以 C4+F4+A4+C5 的和弦与 A4、C5、D5 的短句相互呼应。",
     practiceTips: ["左手开头八个 C3 重复音要均匀，避免越弹越快。", "右手 A4、C5、D5 的三音短句反复出现，每次接 C4+F4+A4+C5 和弦前要提前落手。"],
   },
-  "pop-803": {
+  "guo-huo": {
     names: {
       popular: [],
       officialZh: "过火",
@@ -1948,7 +1948,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张信哲1995年的专辑《宽容》收录了《过火》，是一首苦情慢歌。\n\n钢琴版右手从 F4、B♭4 起，经 C5、D♭5 一路上行到 A♭5；左手从 E♭2 的低音开始，用 B♭2、E♭3 做分解和弦。",
     practiceTips: ["右手开头 F4、B♭4、C5、D♭5、F5、A♭5 是一条长的上行线，要逐步加力度。", "全曲高音可到 G6，只出现在高潮处，之前要留出力度空间。"],
   },
-  "pop-814": {
+  "ni-zhan": {
     names: {
       popular: [],
       officialZh: "逆战",
@@ -1962,7 +1962,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张杰演唱的《逆战》是同名网络游戏的主题曲，2012年发行。\n\n钢琴版右手在 B♭3+E♭4 与 E♭4 上连敲，左手在 E♭2+E♭3 八度后接连敲 B♭3，形成一股向前推的节奏。",
     practiceTips: ["右手开头一连串 E♭4 重复音，要靠力度推动，别弹成一条直线。", "左手 E♭2+E♭3 之后连敲 B♭3，是稳定的节奏型，先用节拍器练左手。"],
   },
-  "pop-826": {
+  "dou-guai-wo": {
     names: {
       popular: [],
       officialZh: "都怪我",
@@ -1976,7 +1976,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "刘德华1997年的专辑《爱如此神奇》收录了《都怪我》，是一首深情的抒情慢歌。\n\n钢琴版右手从 D4 的重复音开始，再降到 B3、A3；左手以 B2+A3、B3、F♯3 的分解音型铺开。",
     practiceTips: ["右手 D4 反复数次后下行到 B3、A3，要在重复音上做出细微的强弱。", "全曲音符密度高，高潮处右手升到 A6，要提前抬高手位。"],
   },
-  "pop-854": {
+  "yu-yi-zhi-xia": {
     names: {
       popular: [],
       officialZh: "雨一直下",
@@ -1990,7 +1990,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张宇1999年的专辑《雨一直下》里有同名歌曲《雨一直下》，戏剧感很强。\n\n钢琴版音符密度很高，每拍平均约 7.5 个音；右手从 E5、G4 起，经 D5、B4 下行，左手以 E2、B2、E3 的低音型在底部循环。",
     practiceTips: ["右手开头 E5、G4、E5、D5 的跳进后接 D5、B4、G4 的下行，先单手慢练。", "左手 E2、B2、E3 之后接 E3+B3 的和弦循环，要与右手错开重音。"],
   },
-  "pop-858": {
+  "xu-yao-ren-pei": {
     names: {
       popular: [],
       officialZh: "需要人陪",
@@ -2004,7 +2004,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "王力宏2010年的专辑《十八般武艺》收录了《需要人陪》，是一首以钢琴为主的独白式歌曲。\n\n钢琴版右手从 C4、G3 起，进入 F4 并逐步上行到 C5；左手从 F2、C3 的低音开始，音符较疏。",
     practiceTips: ["开头 C4、G3、F4、F4、G4 的级进上行要连奏，每个音都要唱出来。", "全曲 82 小节，音符稀疏，左手 F2、C3 的低音要弹足时值，让和声有空间。"],
   },
-  "pop-867": {
+  "feng-chui-mai-lang": {
     names: {
       popular: [],
       officialZh: "风吹麦浪",
@@ -2018,7 +2018,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "李健2007年的专辑《想念你》收录了《风吹麦浪》，是一首田园气质的民谣。\n\n钢琴版右手开头直接从 A6、G♯6、E6 的高音区往下落，再回到 E4、A4；左手以 A2+A3、E3 的分解和弦铺底。",
     practiceTips: ["开头 A6、G♯6、E6 的下行要轻，之后跳到 E4 时手位要提前。", "左手 A2、E3、A3 的循环反复出现，换和声时低音要提前一拍到位。"],
   },
-  "pop-883": {
+  "mo-gui-zhong-de-tian-shi": {
     names: {
       popular: [],
       officialZh: "魔鬼中的天使",
@@ -2032,7 +2032,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "田馥甄的专辑《My Love》（2011年）里有一首暗色调的抒情歌《魔鬼中的天使》。\n\n钢琴版右手在 F6、B♭5、E♭6 之间反复回旋，音域极高；左手从 E♭3、B♭3、E♭4 起，向 D♭3、A♭3 下行。",
     practiceTips: ["右手开头 F6、B♭5、E♭6 的回旋出现两次，先单手慢练，让第二次与第一次略有变化。", "左手 E♭3、B♭3、E♭4 与 D♭3、A♭3、D♭4 两组上行音型相似，注意手位平移。"],
   },
-  "pop-893": {
+  "dan-yuan-ren-chang-jiu": {
     names: {
       popular: ["水调歌头"],
       officialZh: "但愿人长久",
@@ -2046,7 +2046,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "王菲演唱的《但愿人长久》取词于苏轼的《水调歌头》，收录于1995年的专辑《菲靡靡之音》。\n\n钢琴版右手以 E4 与 F♯4+B4 交替起头；左手 E2+E3 八度之后，B2、E3、B3 的分解音型相随。",
     practiceTips: ["右手开头 E4 与 F♯4+B4 交替多次，要把顶音 B4 弹得比 E4 更亮。", "左手 E2+E3 八度到 B2、E3、B3，是歌声下的稳定底座，要单独练成匀速。"],
   },
-  "pop-898": {
+  "zai-shui-yi-fang": {
     names: {
       popular: [],
       officialZh: "在水一方",
@@ -2060,7 +2060,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "邓丽君演唱的《在水一方》由琼瑶作词，词意取自《诗经》中的《蒹葭》。\n\n钢琴版右手从 G4 起，按 A4、B4、C5、D5、E5 逐级上行，像一段音阶；左手在 F2+F3 与 C3 之间摆动。",
     practiceTips: ["开头 G4 到 E5 六个音是一条平滑的音阶上行，要连奏并逐渐增强。", "音域最高到 C7，高音出现时力度要压低，避免尖锐。"],
   },
-  "pop-899": {
+  "da-nu-ren": {
     names: {
       popular: [],
       officialZh: "大女人",
@@ -2074,7 +2074,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "张宇演唱的《大女人》发行于2005年，是一首节奏较快的叙事流行歌。\n\n钢琴版右手开头用 E4+B4 的五度和弦连敲八次，左手则在 E2 与 E3+B3 之间交替。",
     practiceTips: ["右手八次 E4+B4 要弹出重音轻重，之后再进入变化。", "全曲踏板变化 235 次，平均每小节约两次，要跟着和声换。"],
   },
-  "pop-900": {
+  "tian-kong": {
     names: {
       popular: [],
       officialZh: "天空",
@@ -2088,7 +2088,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "蔡依林的专辑《J-Game》（2005年）里的《天空》，是一首恢弘的抒情慢歌。\n\n钢琴版右手在 C6 上连续敲击后落到 B♭5、A5；左手 F2 的低音三连击后转到 B♭3、A3。",
     practiceTips: ["右手开头 C6 连敲多次再下行到 B♭5、A5，要让重复音有强弱起伏。", "全曲力度从 p 到 ff，渐强的起点要预留，不要太早用满。"],
   },
-  "pop-905": {
+  "xiao-cheng-gu-shi": {
     names: {
       popular: [],
       officialZh: "小城故事",

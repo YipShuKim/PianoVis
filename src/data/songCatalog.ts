@@ -282,7 +282,7 @@ export function resolveSongDetails(
 
 /**
  * Resolves a full playable `SongDefinition` strictly by readable URL slug.
- * Old internal IDs (e.g. `pop-516`) are intentionally NOT supported.
+ * Non-slug internal IDs (e.g. `pop-famous-jay-qinghuaci`) are intentionally NOT supported.
  * Lazy catalog entries fetch their compact JSON score once and cache it;
  * built-in songs resolve synchronously into the cache.
  */

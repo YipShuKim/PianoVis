@@ -152,22 +152,22 @@
 
 ---
 
-## 六、华语与欧美流行钢琴乐谱（`pop-*.json`，327 首）
+## 六、华语与欧美流行钢琴乐谱（327 首）
 
 ### 1. `POP909-Dataset`（195 首）
 
 - **来源数据集**：[`music-x-lab/POP909-Dataset`](https://github.com/music-x-lab/POP909-Dataset)（Wang et al., *POP909: A Pop-song Dataset for Music Arrangement Generation*, ISMIR 2020）
-- **目录与文件**：`public/scores/pop-*.json`、`src/data/catalog/popCatalog.ts`、`src/data/catalog/popExtraCatalog.ts`、`src/data/songDetails.ts`、`src/data/songDetailsPopExtra.ts`
+- **目录与文件**：`public/scores/<slug>.json`、`src/data/catalog/popCatalog.ts`、`src/data/catalog/popExtraCatalog.ts`、`src/data/songDetails.ts`、`src/data/songDetailsPopExtra.ts`
 - **收录范围（共 195 首，309,174 个音符）**：
-  - **基础曲目（45 首）**：周杰伦（23 首）、林俊杰（16 首）、陈奕迅（6 首：`pop-067` 不要说话、`pop-220` 十年、`pop-494` 无条件、`pop-609` 爱情转移、`pop-844` 阴天快乐、`pop-896` 可以了）。
-  - **扩展曲目（150 首）**：覆盖 23 位华语歌手共 149 首（邓丽君 15、许嵩 10、王菲 9、梁静茹 8、薛之谦 8、林宥嘉 8、刘德华 8、张宇 8、蔡依林 7、张杰 7、张学友 6、张惠妹 6、李健 6、刘若英 6、张靓颖 6、田馥甄 5、张信哲 5、李荣浩 4、五月天 4、王力宏 4、毛不易 4、孙燕姿 3、陶喆 2），以及 `pop-712`《红玫瑰》（张碧晨翻唱版本，档案已明确标注原唱陈奕迅）。
+  - **基础曲目（45 首）**：周杰伦（23 首）、林俊杰（16 首）、陈奕迅（6 首：`bu-yao-shuo-hua` 不要说话、`shi-nian` 十年、`wu-tiao-jian` 无条件、`ai-qing-zhuan-yi` 爱情转移、`yin-tian-kuai-le` 阴天快乐、`ke-yi-le` 可以了）。
+  - **扩展曲目（150 首）**：覆盖 23 位华语歌手共 149 首（邓丽君 15、许嵩 10、王菲 9、梁静茹 8、薛之谦 8、林宥嘉 8、刘德华 8、张宇 8、蔡依林 7、张杰 7、张学友 6、张惠妹 6、李健 6、刘若英 6、张靓颖 6、田馥甄 5、张信哲 5、李荣浩 4、五月天 4、王力宏 4、毛不易 4、孙燕姿 3、陶喆 2），以及 `hong-mei-gui-diamond-zhang`《红玫瑰》（张碧晨翻唱版本，档案已明确标注原唱陈奕迅）。
 
 ### 2. 陈奕迅专题扩展（`pop-eason-*.json`，24 首）
 
 - **来源数据库与解析工具**：[`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（源自 EveryonePiano 社区分享 `.eop` 谱库，无单独 LICENSE 文件），通过公开规范 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 的纯 Python 移植脚本无损解码为标准 MIDI 后转换为 PianoVis 乐谱（零自造音符）。
 - **目录与文件**：`public/scores/pop-eason-*.json`、`src/data/catalog/popExtraCatalog.ts`、`src/data/songDetailsPopExtra.ts`
 - **收录明细（共 24 首，31,194 个音符；陈奕迅名下合计 30 首）**：
-  - `pop-eason-fushishanxia`《富士山下》（2,634 音符，独立华彩独奏编配，区别于 `pop-609`《爱情转移》1,608 音符）、`pop-eason-k-song-king`《K歌之王》、《浮夸》（`fukua`）、《孤勇者》（`guyongzhe`）、《好久不见》（`long-time-no-see`）、《淘汰》（`elimination`）、《最佳损友》（`best-friend`）、《你的背包》（`your-backpack`）、《稳稳的幸福》（`steady-happiness`）、《单车》（`bike`）、《红玫瑰（陈奕迅原版）》（`red-rose`）、《我们》（`us`）、《陪你度过漫长岁月》（`companion`）、《让我留在你身边》（`stay-with-me`）、《圣诞结》（`christmas`）、《人来人往》（`people-come-and-go`）、《一丝不挂》（`unattached`）、《苦瓜》（`bitter-melon`）、《倾城》（`qingcheng`）、《Lonely Christmas》（`lonely-christmas`，拍号修正为 `4/4`）、《兄妹》（`xiongmei`）、《你给我听好》（`nigeiwotinghao`）、《婚礼的祝福》（`hunlidezhufu`）、《岁月如歌》（`suiyueruge`）。
+  - `pop-eason-fushishanxia`《富士山下》（2,634 音符，独立华彩独奏编配，区别于 `ai-qing-zhuan-yi`《爱情转移》1,608 音符）、`pop-eason-k-song-king`《K歌之王》、《浮夸》（`fukua`）、《孤勇者》（`guyongzhe`）、《好久不见》（`long-time-no-see`）、《淘汰》（`elimination`）、《最佳损友》（`best-friend`）、《你的背包》（`your-backpack`）、《稳稳的幸福》（`steady-happiness`）、《单车》（`bike`）、《红玫瑰（陈奕迅原版）》（`red-rose`）、《我们》（`us`）、《陪你度过漫长岁月》（`companion`）、《让我留在你身边》（`stay-with-me`）、《圣诞结》（`christmas`）、《人来人往》（`people-come-and-go`）、《一丝不挂》（`unattached`）、《苦瓜》（`bitter-melon`）、《倾城》（`qingcheng`）、《Lonely Christmas》（`lonely-christmas`，拍号修正为 `4/4`）、《兄妹》（`xiongmei`）、《你给我听好》（`nigeiwotinghao`）、《婚礼的祝福》（`hunlidezhufu`）、《岁月如歌》（`suiyueruge`）。
 - **加工与校验**：全部 24 首满足 `firstBeat === 0.0`、`pickupBeats === 0`、0 左右手倒置/重叠交叉、单手并发 ≤ 5、跨度 ≤ 13 半音、MIDI `21..108`、力度 `0.15..1.0`、指法 `1..5`、`tempoMarking` 100% 对齐双语词表。
 
 ### 3. 其他点名流行曲目与华语/欧美金曲（108 首）
@@ -187,11 +187,11 @@
 
 1. **整小节前导空白与尾随静音裁剪（Leading/Trailing Silence Trim）**：
    - 针对原有 275 份乐谱执行整小节（`shiftMeasures * beatsPerMeasure`）偏移清洗，共裁剪 **37 首**（36 首前导空小节 + 1 首尾随长静音，完整保留弱起拍 `pickupBeats` 与小节强弱拍对齐，同步更新 `pedalEvents`、`dynamics`、`totalBeats` 与预览谱条 `previewNotes`）。
-   - 典型示例：`pop-434`《我总是一个人在练习一个人》（`-28.0` 拍 / 7 个空小节）、`pop-495`《日不落》（`-20.0` 拍 / 5 个空小节）、`pop-172` / `pop-209` / `pop-386`（各 `-12.0` 拍 / 3 个空小节）、`pop-896`《可以了》（`-8.0` 拍 / 2 个空小节）、`pop-844`《阴天快乐》（`-4.0` 拍 / 1 个空小节）、`swan-lake`《天鹅湖》（裁剪尾随静音，`totalBeats` `128 → 112`）。
+   - 典型示例：`wo-zong-shi-yi-ge-ren-zai-lian-xi-yi-ge-ren`《我总是一个人在练习一个人》（`-28.0` 拍 / 7 个空小节）、`ri-bu-luo`《日不落》（`-20.0` 拍 / 5 个空小节）、`ke-bu-le` / `jian-ai` / `lian-ai-ing`（各 `-12.0` 拍 / 3 个空小节）、`ke-yi-le`《可以了》（`-8.0` 拍 / 2 个空小节）、`yin-tian-kuai-le`《阴天快乐》（`-4.0` 拍 / 1 个空小节）、`swan-lake`《天鹅湖》（裁剪尾随静音，`totalBeats` `128 → 112`）。
    - 全部新增曲目均在生成阶段保证 **0 个前导空小节**；同时对原有 381 份谱面完成 `pickupBeats > 0 && firstBeat > 0` 与前导微抖动归零清洗（跳过 `mxl-beethoven-symphony-5`、`mxl-clair-de-lune`、`mxl-la-campanella` 3 首 MusicXML 刻意前休止曲目）。
 2. **音高有序的左右手分离**：在全量 195 首流行乐谱及 8 首 POP909 儿歌中实施动态音高排序分轨（保证同时及重叠时窗内满足 `max(left.midi) <= min(right.midi)`），彻底消除男声低音旋律与左手伴奏倒置引起的“手部重叠/打架”现象（校验结果：同时刻倒置为 `0`，延音重叠交叉为 `0`），单手并发上限 5 音，新增流行曲目单手跨度控制在 `14` 半音以内。
 3. **人体工学指法与边界约束**：分轨后统一重算舒适的 `1..5` 指法编号，音高严格限定在 `21..108`，力度归一化至 `0.15..1.0`，零 `NaN` / `inf` / 负时间戳。
-4. **倍速与调性校准**：对原数据集中出现半拍记谱（Half-time）的曲目（如 `pop-609`、`pop-296`、`pop-304`、`pop-386`、`pop-462`、`pop-580`）统一进行 2× 节拍缩放与 BPM 修正；核校与实际主和弦走向不符的相对大小调标签（如 `pop-067` `B` 大调、`pop-494` `C` 大调），并通过音高直方图与终结和弦核验修正 `beginnerExtraCatalog.ts` 中 9 首启蒙曲目的错标调号（包括 `beg-donkey`《小毛驴》`F 大调 → D♭ 大调 (5♭)`）。
+4. **倍速与调性校准**：对原数据集中出现半拍记谱（Half-time）的曲目（如 `ai-qing-zhuan-yi`、`hao-bu-rong-yi`、`ru-guo-ai-xia-qu`、`lian-ai-ing`、`wo-zou-yi-hou`、`xiao-chou`）统一进行 2× 节拍缩放与 BPM 修正；核校与实际主和弦走向不符的相对大小调标签（如 `bu-yao-shuo-hua` `B` 大调、`wu-tiao-jian` `C` 大调），并通过音高直方图与终结和弦核验修正 `beginnerExtraCatalog.ts` 中 9 首启蒙曲目的错标调号（包括 `beg-donkey`《小毛驴》`F 大调 → D♭ 大调 (5♭)`）。
 5. **速度术语与元数据清理**：全部 941 首曲目的 `tempoMarking` 均与 `src/utils/musicTheory.ts` 的双语词表一一对应；清理全部 `names.popular` 中的专辑标签与宣传词，仅保留真实别名（如《十年》→《明年今日（粤语原版）》），并逐条核验歌词引用、专辑名称与发行年份。
 6. **英皇 / 中国考级 1–10 级定级与纯英文元数据**：全库 941 首曲目完成 `1..10` 级难度校准（按考级锚点 + 谱面客观指标），并建立按需懒加载的纯英文零中文元数据分片（`songMetaEnCore.ts` 95 首、`songMetaEnClassical.ts` 427 首、`songMetaEnOst.ts` 211 首、`songMetaEnPopExtra.ts` 208 首，合计 **`941 / 941`，`CJK = 0`**）。
 

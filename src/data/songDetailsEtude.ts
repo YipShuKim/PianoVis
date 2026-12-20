@@ -954,6 +954,23 @@ export const ETUDE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "左手 E4+G4 双音单独练，再合手，数两拍。",
     ],
   },
+  "etude-czerny-599-28": {
+    names: {
+      popular: [],
+      officialZh: "车尔尼实用教程 Op. 599 No. 28",
+      officialEn: "Practical Method for Beginners, Op. 599, No. 28",
+      original: "Erster Wiener Lehrmeister im Pianofortespiel, Op. 599 Nr. 28",
+      originalLang: "德语",
+      catalogOpus: "Op. 599, No. 28",
+    },
+    year: "1840",
+    eraOrStyle: "古典 / 早期浪漫钢琴教程 · 车尔尼",
+    detailedIntro: "车尔尼《钢琴初步教程》Op.599 第 28 首共 12 小节，采用三段对称结构（第 1–4 小节、第 5–8 小节、第 9–12 小节完整再现）。\n\n右手开头以 G5 向上大跳六度至 E6，再经 C6 回落 G5；中段从 G5 沿 B5、D6 爬升至 F6 与 G6；左手贯穿连续的八分音符阿尔贝蒂低音（C4-G4-E4-G4、B3-G4-D4-G4、G3-F4-D4-F4）。音域从 G3 伸到 G6。",
+    practiceTips: [
+      "先单练左手阿尔贝蒂低音，保持低音与 G4 重复音轻重分明、时值均匀。",
+      "右手 G5 到 E6、F5 到 D6 等六度跳进提前移位看键，最后收在 E5+C6 双音。",
+    ],
+  },
   "etude-czerny-599-36": {
     names: {
       popular: [],

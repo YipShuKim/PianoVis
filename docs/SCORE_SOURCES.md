@@ -8,16 +8,16 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **956 首** 曲目（5 首内置启蒙乐曲 + 951 份独立 JSON 乐谱）：
+当前版本共收录 **957 首** 曲目（5 首内置启蒙乐曲 + 952 份独立 JSON 乐谱）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
-| 练习曲（Etude） | 219 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project（`HOAI-droid/Pianooo`）+ `piano-midi.de` + `hsdllcw/everyonepiano-music-database`（拜厄 101 共 80、哈农 1–31、车尔尼 599/821/840、布格缪勒 Op.100/109、克莱门蒂 Op.36/教程、库劳 Op.20、巴赫创意曲/小前奏曲/笔记本） |
+| 练习曲（Etude） | 220 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project（`HOAI-droid/Pianooo`）+ `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org`（拜厄 101 共 80、哈农 1–31、车尔尼 599/821/840、布格缪勒 Op.100/109、克莱门蒂 Op.36/教程、库劳 Op.20、巴赫创意曲/小前奏曲/笔记本） |
 | 古典音乐（Classical） | 192 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首（35 + 25 + 26 + 40 + 柴可夫斯基《四季》补齐 8）+ Mutopia Project 4 首（维瓦尔第《四季》II. Largo）+ `hsdllcw/everyonepiano-music-database` 13 首（8 + 5） |
 | 影视与纯音乐（OST） | 140 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首（8 + 51 + 48，覆盖电影、华语经典电视剧、游戏与动漫）+ 《爱乐之城》新增 3 首（`Mia & Sebastian's Theme`、`Another Day of Sun`、`Someone in the Crowd`） |
 | 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首（基础 45 + 扩展 150）+ `hsdllcw/everyonepiano-music-database` 132 首（陈奕迅专题 24 + 冯曦妤《A Little Love》1 + 华语/欧美流行金曲 107） |
-| **合计** | **956** | **内置 5 首 + `public/scores/*.json` 951 份** |
+| **合计** | **957** | **内置 5 首 + `public/scores/*.json` 952 份** |
 
 ---
 
@@ -41,7 +41,7 @@
 
 ---
 
-## 三、钢琴练习曲（`etude-*.json`，219 首）
+## 三、钢琴练习曲（`etude-*.json`，220 首）
 
 - **目录与文件**：`public/scores/etude-*.json`、`src/data/catalog/etudeCatalog.ts`、`src/data/songDetailsEtude.ts`
 - **来源汇总**：
@@ -50,10 +50,10 @@
   - **Mutopia Project** 公版 MIDI（经由 [`HOAI-droid/Pianooo`](https://github.com/HOAI-droid/Pianooo) 收录）
   - [`piano-midi.de`](http://www.piano-midi.de/)（镜像数据集仓库：[`cheriell/ClassicalPianoMIDI-dataset`](https://github.com/cheriell/ClassicalPianoMIDI-dataset)，SMF MIDI 格式）
   - [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（经公开规范 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，用于补充车尔尼 Op. 599、拜厄 Op. 101 与哈农 No. 11–31）
-- **教材与作曲家明细（共 219 首，全部校准为英皇 / 中国考级 1–7 级）**：
+- **教材与作曲家明细（共 220 首，全部校准为英皇 / 中国考级 1–7 级）**：
   - **拜厄（Ferdinand Beyer，80 首）**：Op. 101 No. 8–31、42–106 核心里程碑（`dacapo` 3 首、`Rexiano` 24 首、`everyonepiano-music-database` 53 首）。
   - **哈农（Charles-Louis Hanon，31 首，No. 1–31 齐套）**：No. 1–10 源自 Mutopia Project（`HOAI-droid/Pianooo`）；No. 11–31 源自 `everyonepiano-music-database`。
-  - **车尔尼（Carl Czerny，44 首）**：Op. 599 共 **24 首**（No. 11 `dacapo`；No. 1–10、12–22、36、100 `everyonepiano-music-database`），Op. 821 共 12 首（No. 1–10 Mutopia；No. 12/17 `Rexiano`），Op. 840 No. 1–8（8 首，Mutopia Project）。
+  - **车尔尼（Carl Czerny，45 首）**：Op. 599 共 **25 首**（No. 11 `dacapo`；No. 28 `pianoml.org` 公有领域 MusicXML；No. 1–10、12–22、36、100 `everyonepiano-music-database`），Op. 821 共 12 首（No. 1–10 Mutopia；No. 12/17 `Rexiano`），Op. 840 No. 1–8（8 首，Mutopia Project）。
   - **布格缪勒（Friedrich Burgmüller，26 首）**：Op. 100 共 17 首（No. 1/2 `dacapo`；No. 3–10/15/17 Mutopia；No. 11/12/13/16/18 `Rexiano`）及 Op. 109 共 9 首（`piano-midi.de`）。
   - **克莱门蒂（Muzio Clementi，18 首）**：Op. 36 小奏鸣曲精选 16 个乐章（`piano-midi.de`）+ 键盘教程第 1–2 课（`Pianooo`）。
   - **库劳（Friedrich Kuhlau，3 首）**：小奏鸣曲 Op. 20 No. 1 三个乐章（Mutopia Project）。

@@ -352,6 +352,7 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'etude-czerny-599-20': 85,
   'etude-czerny-599-21': 86,
   'etude-czerny-599-22': 86,
+  'etude-czerny-599-28': 86,
   'etude-czerny-599-36': 87,
   'etude-beyer-101-106': 88,
   'etude-beyer-101-100': 86,

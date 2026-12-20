@@ -308,7 +308,8 @@ const GitHubOctocatIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
   </svg>
 );
 
-const titleCollator = new Intl.Collator('zh-CN');
+const titleCollatorZh = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
+const titleCollatorEn = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 interface SongCardProps {
   entry: SongCatalogEntry;
@@ -613,7 +614,10 @@ export const HomePage: React.FC<HomePageProps> = ({
         label: lang === 'en' ? formatComposerForLang(info.sampleComposer, 'en') : name,
         count: info.count,
       }))
-      .sort((a, b) => b.count - a.count || titleCollator.compare(a.name, b.name));
+      .sort((a, b) => {
+        const collator = lang === 'en' ? titleCollatorEn : titleCollatorZh;
+        return b.count - a.count || collator.compare(lang === 'en' ? a.label : a.name, lang === 'en' ? b.label : b.name);
+      });
   }, [entryMetaMap, categoryFilter, showArtistBar, lang]);
 
   // Measure whether artist chips exceed 2 rows (28 + 7 + 28 = 63px) and auto-expand
@@ -644,6 +648,8 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const compareSongs = useCallback(
     (a: SongCatalogEntry, b: SongCatalogEntry): number => {
+      const titleCollator = lang === 'en' ? titleCollatorEn : titleCollatorZh;
+      const getTitle = (s: SongCatalogEntry) => (lang === 'en' ? s.titleEn || s.titleZh : s.titleZh);
       const ma = entryMetaMap.get(a.id);
       const mb = entryMetaMap.get(b.id);
       const basePopA = ma?.popularity ?? 0;
@@ -668,7 +674,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           primary = b.bpm - a.bpm;
           break;
         case 'title':
-          return titleCollator.compare(a.titleZh, b.titleZh) || popDiff;
+          return titleCollator.compare(getTitle(a), getTitle(b)) || popDiff;
         case 'popular':
         default: {
           const recA = playCounts?.[a.id];
@@ -684,13 +690,13 @@ export const HomePage: React.FC<HomePageProps> = ({
             countB - countA ||
             lastB - lastA ||
             a.difficulty - b.difficulty ||
-            titleCollator.compare(a.titleZh, b.titleZh)
+            titleCollator.compare(getTitle(a), getTitle(b))
           );
         }
       }
-      return primary || popDiff || titleCollator.compare(a.titleZh, b.titleZh);
+      return primary || popDiff || titleCollator.compare(getTitle(a), getTitle(b));
     },
-    [entryMetaMap, sortBy, playCounts],
+    [entryMetaMap, sortBy, playCounts, lang],
   );
 
   const { filteredSongs, isCrossCategoryFallback } = useMemo(() => {
@@ -784,12 +790,14 @@ export const HomePage: React.FC<HomePageProps> = ({
             maxPop,
           };
         })
-        .sort(
-          (a, b) =>
+        .sort((a, b) => {
+          const collator = lang === 'en' ? titleCollatorEn : titleCollatorZh;
+          return (
             b.items.length - a.items.length ||
             b.maxPop - a.maxPop ||
-            titleCollator.compare(a.title, b.title),
-        );
+            collator.compare(a.title, b.title)
+          );
+        });
     }
 
     const keyGroups: { key: 'natural' | 'sharp' | 'flat'; title: string; subtitle: string }[] =

@@ -398,6 +398,7 @@ export const SONG_SLUGS: Readonly<Record<string, string>> = {
   "etude-czerny-599-20": "czerny-practical-method-op-599-no-20",
   "etude-czerny-599-21": "czerny-practical-method-op-599-no-21",
   "etude-czerny-599-22": "czerny-practical-method-op-599-no-22",
+  "etude-czerny-599-28": "czerny-practical-method-op-599-no-28",
   "etude-czerny-599-3": "czerny-practical-method-op-599-no-3",
   "etude-czerny-599-36": "czerny-practical-method-op-599-no-36",
   "etude-czerny-599-4": "czerny-practical-method-op-599-no-4",

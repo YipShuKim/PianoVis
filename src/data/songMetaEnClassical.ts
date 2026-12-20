@@ -1591,6 +1591,18 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
       "Practise the left-hand E4+G4 doubles apart from the right hand, then join the hands and count two beats to the bar.",
     ],
   },
+  "etude-czerny-599-28": {
+    techniqueFocus: ["Sixth leaps in the right hand", "Even Alberti bass", "Balanced A-B-A phrasing"],
+    eraOrStyle: "Early Romantic Piano Study · Czerny Op. 599",
+    year: "c. 1840",
+    originalLang: "German",
+    catalogOpus: "Op. 599, No. 28",
+    detailedIntro: "Czerny's Op. 599, No. 28 is a concise 12-bar C major study in symmetrical A-B-A form (bars 1–4, 5–8, and an exact return in bars 9–12).\n\nThe right hand leaps a sixth from G5 up to E6 and returns through C6 to G5, then climbs G5 B5 D6 F6 up to G6 in the middle section. The left hand maintains a steady eighth-note Alberti bass (C4-G4-E4-G4, B3-G4-D4-G4, and G3-F4-D4-F4) across a three-octave range from G3 to G6.",
+    practiceTips: [
+      "Practise the left-hand Alberti bass alone first, keeping the repeated G4 notes lighter than the moving bass.",
+      "Prepare the hand position early for the sixth leaps G5–E6 and F5–D6 before landing the closing E5+C6 third.",
+    ],
+  },
   "etude-czerny-599-36": {
     techniqueFocus: ["Smooth thumb crossings", "Agile Classical phrasing", "Even rhythmic flow"],
     eraOrStyle: "Early Romantic Piano Study · Czerny Op. 599",

@@ -3,6 +3,7 @@ import { getUiText, useAppPreferences } from '../i18n';
 
 export interface PedalLyreWidgetProps {
   active: boolean;
+  pedalUpdaterRef?: React.MutableRefObject<((active: boolean) => void) | null>;
   onManualPedalChange?: (pressed: boolean) => void;
   variant?: 'floating' | 'dock';
 }
@@ -14,12 +15,37 @@ export interface PedalLyreWidgetProps {
  */
 const PedalLyreWidgetInner: React.FC<PedalLyreWidgetProps> = ({
   active,
+  pedalUpdaterRef,
   onManualPedalChange,
   variant = 'floating',
 }) => {
   const { lang } = useAppPreferences();
   const t = getUiText(lang);
   const pressedRef = useRef(false);
+  const dockRootRef = useRef<HTMLDivElement | null>(null);
+  const dockBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!pedalUpdaterRef || variant !== 'dock') return;
+    let lastActive: boolean | null = null;
+    const applyPedal = (nextActive: boolean) => {
+      if (nextActive === lastActive) return;
+      lastActive = nextActive;
+      dockRootRef.current?.classList.toggle('is-active', nextActive);
+      const btn = dockBtnRef.current;
+      if (btn) {
+        btn.classList.toggle('depressed', nextActive);
+        btn.setAttribute('aria-pressed', nextActive ? 'true' : 'false');
+      }
+    };
+    pedalUpdaterRef.current = applyPedal;
+    applyPedal(active);
+    return () => {
+      if (pedalUpdaterRef.current === applyPedal) {
+        pedalUpdaterRef.current = null;
+      }
+    };
+  }, [pedalUpdaterRef, variant, active]);
 
   const releaseManual = useCallback(() => {
     if (pressedRef.current) {
@@ -64,6 +90,7 @@ const PedalLyreWidgetInner: React.FC<PedalLyreWidgetProps> = ({
   if (variant === 'dock') {
     return (
       <div
+        ref={dockRootRef}
         className={`pedal-lyre-dock ${active ? 'is-active' : ''}`}
         aria-label={t.pedalWidget.ariaLabel}
       >
@@ -84,6 +111,7 @@ const PedalLyreWidgetInner: React.FC<PedalLyreWidgetProps> = ({
           <span className="pedal-dock-label">{t.pedalWidget.sostenutoTop}</span>
         </div>
         <button
+          ref={dockBtnRef}
           type="button"
           className={`pedal-dock-slot pedal-dock-btn ${active ? 'depressed' : ''}`}
           onPointerDown={(e) => {

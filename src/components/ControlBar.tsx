@@ -50,6 +50,7 @@ export interface ControlBarProps {
   onUpdateSettings: (patch: Partial<VisualizerSettings>) => void;
   showPedal?: boolean;
   pedalActive?: boolean;
+  pedalUpdaterRef?: React.MutableRefObject<((active: boolean) => void) | null>;
   onManualPedalChange?: (active: boolean) => void;
 }
 
@@ -66,6 +67,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   onUpdateSettings,
   showPedal = false,
   pedalActive = false,
+  pedalUpdaterRef,
   onManualPedalChange,
 }) => {
   const { lang } = useAppPreferences();
@@ -162,7 +164,9 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
         progressUpdaterRef.current = null;
       }
     };
-  }, [progressUpdaterRef, snapshotRef, snapshot]);
+    // Keep updater stable across unrelated re-renders; live frames flow via snapshotRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressUpdaterRef, snapshotRef]);
 
   const timelineSvgData = useMemo(() => {
     const total = Math.max(1, song.totalBeats);
@@ -627,6 +631,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
               <div className="control-sep" aria-hidden="true" />
               <PedalLyreWidget
                 active={Boolean(pedalActive)}
+                pedalUpdaterRef={pedalUpdaterRef}
                 onManualPedalChange={onManualPedalChange}
                 variant="dock"
               />

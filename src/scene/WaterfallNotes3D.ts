@@ -121,12 +121,50 @@ function createMergedHorizontalPlanes(rects: FlatPlaneRect[]): THREE.BufferGeome
   return geo;
 }
 
-function flushAttributeRange(attr: THREE.InstancedBufferAttribute, floatCount: number): void {
+function flushBufferRange(
+  attr: THREE.InstancedBufferAttribute | THREE.InstancedInterleavedBuffer,
+  floatCount: number,
+): void {
   if (floatCount <= 0) return;
   attr.clearUpdateRanges();
   attr.addUpdateRange(0, floatCount);
   attr.needsUpdate = true;
 }
+
+const GRID_LINE_POOL = MEASURE_LINE_POOL + BEAT_LINE_POOL;
+
+const GRID_VERTEX_SHADER = /* glsl */ `
+  attribute vec2 aLineData; // z, isMeasure (0 = beat, 1 = measure)
+
+  varying float vIsMeasure;
+
+  void main() {
+    float lineDepth = mix(0.014, 0.032, aLineData.y);
+    float yPos = mix(0.002, 0.004, aLineData.y);
+    vec3 localPos = vec3(position.x, yPos, position.z * lineDepth + aLineData.x);
+    vIsMeasure = aLineData.y;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(localPos, 1.0);
+  }
+`;
+
+const GRID_FRAGMENT_SHADER = /* glsl */ `
+  uniform vec3 uMeasureColor;
+  uniform float uMeasureOpacity;
+  uniform vec3 uBeatColor;
+  uniform float uBeatOpacity;
+  uniform float uVisibilityAlpha;
+
+  varying float vIsMeasure;
+
+  void main() {
+    vec3 col = mix(uBeatColor, uMeasureColor, vIsMeasure);
+    float alpha = mix(uBeatOpacity, uMeasureOpacity, vIsMeasure) * uVisibilityAlpha;
+    if (alpha < 0.005) discard;
+    gl_FragColor = vec4(col, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
 
 const BAR_VERTEX_SHADER = /* glsl */ `
   attribute vec4 aBarGeom;  // x, baseY, -distFromStrike, barWidth
@@ -366,27 +404,23 @@ export class WaterfallNotes3D {
   private backdropMat!: THREE.MeshBasicMaterial;
   private laneMat: THREE.MeshBasicMaterial | null = null;
   private octaveMat: THREE.MeshBasicMaterial | null = null;
-  private measureMat!: THREE.MeshBasicMaterial;
-  private beatMat!: THREE.MeshBasicMaterial;
+  private gridMat!: THREE.ShaderMaterial;
   private strikeRailMat!: THREE.MeshBasicMaterial;
   private strikeHaloMat!: THREE.MeshBasicMaterial;
 
-  // Instanced grid lines
-  private measureInstanced!: THREE.InstancedMesh;
-  private beatInstanced!: THREE.InstancedMesh;
+  // Merged instanced grid lines (measure + beat in 1 draw call, 1 upload)
+  private gridInstanced!: THREE.InstancedMesh;
+  private gridDataAttr!: THREE.InstancedBufferAttribute;
 
-  // Instanced note bars
+  // Instanced note bars (single interleaved buffer -> 1 upload/frame)
   private barInstanced!: THREE.InstancedMesh;
   private barMat!: THREE.ShaderMaterial;
-  private barGeomAttr!: THREE.InstancedBufferAttribute;
-  private barSizeAttr!: THREE.InstancedBufferAttribute;
-  private barStateAttr!: THREE.InstancedBufferAttribute;
+  private barInterleaved!: THREE.InstancedInterleavedBuffer;
 
-  // Instanced leading tips
+  // Instanced leading tips (single interleaved buffer -> 1 upload/frame)
   private tipInstanced!: THREE.InstancedMesh;
   private tipMat!: THREE.ShaderMaterial;
-  private tipGeomAttr!: THREE.InstancedBufferAttribute;
-  private tipDataAttr!: THREE.InstancedBufferAttribute;
+  private tipInterleaved!: THREE.InstancedInterleavedBuffer;
 
   // Instanced note badges with single dynamic CanvasTexture atlas
   private badgeAtlasCanvas!: HTMLCanvasElement;
@@ -409,15 +443,12 @@ export class WaterfallNotes3D {
   };
   private badgeInstanced!: THREE.InstancedMesh;
   private badgeMat!: THREE.ShaderMaterial;
-  private badgePosAlphaAttr!: THREE.InstancedBufferAttribute;
-  private badgeSizeAttr!: THREE.InstancedBufferAttribute;
-  private badgeUvRectAttr!: THREE.InstancedBufferAttribute;
+  private badgeInterleaved!: THREE.InstancedInterleavedBuffer;
 
-  // Instanced hit sparks
+  // Instanced hit sparks (single interleaved buffer -> 1 upload/frame)
   private sparkInstanced!: THREE.InstancedMesh;
   private sparkMat!: THREE.ShaderMaterial;
-  private sparkPosAlphaAttr!: THREE.InstancedBufferAttribute;
-  private sparkSizeHandAttr!: THREE.InstancedBufferAttribute;
+  private sparkInterleaved!: THREE.InstancedInterleavedBuffer;
   private sparkCount = 0;
   private readonly sparkMetaMidi = new Int16Array(SPARK_POOL_SIZE);
   private readonly sparkMetaVel = new Float32Array(SPARK_POOL_SIZE);
@@ -467,6 +498,13 @@ export class WaterfallNotes3D {
     this.buildBadgePool();
     this.buildGridLinePools();
     this.buildSparkPool();
+
+    // All transforms inside the waterfall subtree are static after setup (motion is driven by shaders)
+    this.group.updateMatrixWorld(true);
+    this.group.traverse((obj) => {
+      obj.matrixAutoUpdate = false;
+      obj.matrixWorldAutoUpdate = false;
+    });
   }
 
   private paintRunwayBackdrop(theme: 'dark' | 'light'): void {
@@ -507,10 +545,10 @@ export class WaterfallNotes3D {
       this.octaveMat.opacity = isLight ? 0.42 : 0.16;
     }
 
-    this.measureMat.color.setHex(isLight ? 0x94a3b8 : 0xfef3c7);
-    this.measureMat.opacity = isLight ? 0.58 : 0.28;
-    this.beatMat.color.setHex(isLight ? 0xcbd5e1 : 0x94a3b8);
-    this.beatMat.opacity = isLight ? 0.65 : 0.12;
+    (this.gridMat.uniforms.uMeasureColor.value as THREE.Color).setHex(isLight ? 0x94a3b8 : 0xfef3c7);
+    this.gridMat.uniforms.uMeasureOpacity.value = isLight ? 0.58 : 0.28;
+    (this.gridMat.uniforms.uBeatColor.value as THREE.Color).setHex(isLight ? 0xcbd5e1 : 0x94a3b8);
+    this.gridMat.uniforms.uBeatOpacity.value = isLight ? 0.65 : 0.12;
 
     const targetBlending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
     this.strikeRailMat.color.setHex(isLight ? 0xd97706 : 0xfde68a);
@@ -694,15 +732,14 @@ export class WaterfallNotes3D {
 
   private buildNotePool(): void {
     const unitGeo = this.createUnitBarGeometry();
-    this.barGeomAttr = new THREE.InstancedBufferAttribute(new Float32Array(NOTE_POOL_SIZE * 4), 4);
-    this.barSizeAttr = new THREE.InstancedBufferAttribute(new Float32Array(NOTE_POOL_SIZE * 4), 4);
-    this.barStateAttr = new THREE.InstancedBufferAttribute(new Float32Array(NOTE_POOL_SIZE * 2), 2);
-    this.barGeomAttr.setUsage(THREE.DynamicDrawUsage);
-    this.barSizeAttr.setUsage(THREE.DynamicDrawUsage);
-    this.barStateAttr.setUsage(THREE.DynamicDrawUsage);
-    unitGeo.setAttribute('aBarGeom', this.barGeomAttr);
-    unitGeo.setAttribute('aBarSize', this.barSizeAttr);
-    unitGeo.setAttribute('aBarState', this.barStateAttr);
+    this.barInterleaved = new THREE.InstancedInterleavedBuffer(
+      new Float32Array(NOTE_POOL_SIZE * 10),
+      10,
+    );
+    this.barInterleaved.setUsage(THREE.DynamicDrawUsage);
+    unitGeo.setAttribute('aBarGeom', new THREE.InterleavedBufferAttribute(this.barInterleaved, 4, 0));
+    unitGeo.setAttribute('aBarSize', new THREE.InterleavedBufferAttribute(this.barInterleaved, 4, 4));
+    unitGeo.setAttribute('aBarState', new THREE.InterleavedBufferAttribute(this.barInterleaved, 2, 8));
 
     this.barMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -723,6 +760,7 @@ export class WaterfallNotes3D {
 
     this.barInstanced = new THREE.InstancedMesh(unitGeo, this.barMat, NOTE_POOL_SIZE);
     this.barInstanced.count = 0;
+    this.barInstanced.visible = false;
     this.barInstanced.frustumCulled = false;
     this.barInstanced.renderOrder = 3;
     this.runwayGroup.add(this.barInstanced);
@@ -730,12 +768,13 @@ export class WaterfallNotes3D {
     // Pre-rotated unit tip plane so no instance rotation matrix math is needed
     const tipGeo = new THREE.PlaneGeometry(0.92, 0.14);
     tipGeo.rotateX(-Math.PI / 2);
-    this.tipGeomAttr = new THREE.InstancedBufferAttribute(new Float32Array(NOTE_POOL_SIZE * 4), 4);
-    this.tipDataAttr = new THREE.InstancedBufferAttribute(new Float32Array(NOTE_POOL_SIZE * 2), 2);
-    this.tipGeomAttr.setUsage(THREE.DynamicDrawUsage);
-    this.tipDataAttr.setUsage(THREE.DynamicDrawUsage);
-    tipGeo.setAttribute('aTipGeom', this.tipGeomAttr);
-    tipGeo.setAttribute('aTipData', this.tipDataAttr);
+    this.tipInterleaved = new THREE.InstancedInterleavedBuffer(
+      new Float32Array(NOTE_POOL_SIZE * 6),
+      6,
+    );
+    this.tipInterleaved.setUsage(THREE.DynamicDrawUsage);
+    tipGeo.setAttribute('aTipGeom', new THREE.InterleavedBufferAttribute(this.tipInterleaved, 4, 0));
+    tipGeo.setAttribute('aTipData', new THREE.InterleavedBufferAttribute(this.tipInterleaved, 2, 4));
 
     this.tipMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -753,6 +792,7 @@ export class WaterfallNotes3D {
 
     this.tipInstanced = new THREE.InstancedMesh(tipGeo, this.tipMat, NOTE_POOL_SIZE);
     this.tipInstanced.count = 0;
+    this.tipInstanced.visible = false;
     this.tipInstanced.frustumCulled = false;
     this.tipInstanced.renderOrder = 4;
     this.runwayGroup.add(this.tipInstanced);
@@ -860,15 +900,14 @@ export class WaterfallNotes3D {
     this.badgeAtlasTex.anisotropy = this.maxAnisotropy;
 
     const badgeGeo = new THREE.PlaneGeometry(1, 1);
-    this.badgePosAlphaAttr = new THREE.InstancedBufferAttribute(new Float32Array(BADGE_POOL_SIZE * 4), 4);
-    this.badgeSizeAttr = new THREE.InstancedBufferAttribute(new Float32Array(BADGE_POOL_SIZE * 2), 2);
-    this.badgeUvRectAttr = new THREE.InstancedBufferAttribute(new Float32Array(BADGE_POOL_SIZE * 4), 4);
-    this.badgePosAlphaAttr.setUsage(THREE.DynamicDrawUsage);
-    this.badgeSizeAttr.setUsage(THREE.DynamicDrawUsage);
-    this.badgeUvRectAttr.setUsage(THREE.DynamicDrawUsage);
-    badgeGeo.setAttribute('aPosAlpha', this.badgePosAlphaAttr);
-    badgeGeo.setAttribute('aSize', this.badgeSizeAttr);
-    badgeGeo.setAttribute('aUvRect', this.badgeUvRectAttr);
+    this.badgeInterleaved = new THREE.InstancedInterleavedBuffer(
+      new Float32Array(BADGE_POOL_SIZE * 10),
+      10,
+    );
+    this.badgeInterleaved.setUsage(THREE.DynamicDrawUsage);
+    badgeGeo.setAttribute('aPosAlpha', new THREE.InterleavedBufferAttribute(this.badgeInterleaved, 4, 0));
+    badgeGeo.setAttribute('aSize', new THREE.InterleavedBufferAttribute(this.badgeInterleaved, 2, 4));
+    badgeGeo.setAttribute('aUvRect', new THREE.InterleavedBufferAttribute(this.badgeInterleaved, 4, 6));
 
     this.badgeMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -884,6 +923,7 @@ export class WaterfallNotes3D {
 
     this.badgeInstanced = new THREE.InstancedMesh(badgeGeo, this.badgeMat, BADGE_POOL_SIZE);
     this.badgeInstanced.count = 0;
+    this.badgeInstanced.visible = false;
     this.badgeInstanced.frustumCulled = false;
     this.badgeInstanced.renderOrder = 6;
     this.runwayGroup.add(this.badgeInstanced);
@@ -892,65 +932,49 @@ export class WaterfallNotes3D {
   }
 
   private buildGridLinePools(): void {
-    const mGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.1, 0.032);
-    mGeo.rotateX(-Math.PI / 2);
-    mGeo.translate(0, 0.004, 0);
-    this.measureMat = new THREE.MeshBasicMaterial({
-      color: 0xfef3c7,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    });
-    this.measureInstanced = new THREE.InstancedMesh(mGeo, this.measureMat, MEASURE_LINE_POOL);
-    this.measureInstanced.count = 0;
-    this.measureInstanced.frustumCulled = false;
-    this.measureInstanced.renderOrder = 1;
-    this.measureInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const mArr = this.measureInstanced.instanceMatrix.array as Float32Array;
-    for (let i = 0; i < MEASURE_LINE_POOL; i++) {
-      const o = i * 16;
-      mArr[o] = 1;
-      mArr[o + 5] = 1;
-      mArr[o + 10] = 1;
-      mArr[o + 15] = 1;
-    }
-    this.runwayGroup.add(this.measureInstanced);
+    const gridGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.1, 1);
+    gridGeo.rotateX(-Math.PI / 2);
+    this.gridDataAttr = new THREE.InstancedBufferAttribute(
+      new Float32Array(GRID_LINE_POOL * 2),
+      2,
+    );
+    this.gridDataAttr.setUsage(THREE.DynamicDrawUsage);
+    gridGeo.setAttribute('aLineData', this.gridDataAttr);
 
-    const bGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.1, 0.014);
-    bGeo.rotateX(-Math.PI / 2);
-    bGeo.translate(0, 0.002, 0);
-    this.beatMat = new THREE.MeshBasicMaterial({
-      color: 0x94a3b8,
+    this.gridMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMeasureColor: { value: new THREE.Color(0xfef3c7) },
+        uMeasureOpacity: { value: 0.28 },
+        uBeatColor: { value: new THREE.Color(0x94a3b8) },
+        uBeatOpacity: { value: 0.12 },
+        uVisibilityAlpha: { value: 1.0 },
+      },
+      vertexShader: GRID_VERTEX_SHADER,
+      fragmentShader: GRID_FRAGMENT_SHADER,
       transparent: true,
-      opacity: 0.12,
       depthWrite: false,
+      depthTest: true,
     });
-    this.beatInstanced = new THREE.InstancedMesh(bGeo, this.beatMat, BEAT_LINE_POOL);
-    this.beatInstanced.count = 0;
-    this.beatInstanced.frustumCulled = false;
-    this.beatInstanced.renderOrder = 1;
-    this.beatInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const bArr = this.beatInstanced.instanceMatrix.array as Float32Array;
-    for (let i = 0; i < BEAT_LINE_POOL; i++) {
-      const o = i * 16;
-      bArr[o] = 1;
-      bArr[o + 5] = 1;
-      bArr[o + 10] = 1;
-      bArr[o + 15] = 1;
-    }
-    this.runwayGroup.add(this.beatInstanced);
 
-    this.disposables.push(mGeo, this.measureMat, this.measureInstanced, bGeo, this.beatMat, this.beatInstanced);
+    this.gridInstanced = new THREE.InstancedMesh(gridGeo, this.gridMat, GRID_LINE_POOL);
+    this.gridInstanced.count = 0;
+    this.gridInstanced.visible = false;
+    this.gridInstanced.frustumCulled = false;
+    this.gridInstanced.renderOrder = 1;
+    this.runwayGroup.add(this.gridInstanced);
+
+    this.disposables.push(gridGeo, this.gridMat, this.gridInstanced);
   }
 
   private buildSparkPool(): void {
     const sparkGeo = new THREE.PlaneGeometry(1, 1);
-    this.sparkPosAlphaAttr = new THREE.InstancedBufferAttribute(new Float32Array(SPARK_POOL_SIZE * 4), 4);
-    this.sparkSizeHandAttr = new THREE.InstancedBufferAttribute(new Float32Array(SPARK_POOL_SIZE * 3), 3);
-    this.sparkPosAlphaAttr.setUsage(THREE.DynamicDrawUsage);
-    this.sparkSizeHandAttr.setUsage(THREE.DynamicDrawUsage);
-    sparkGeo.setAttribute('aPosAlpha', this.sparkPosAlphaAttr);
-    sparkGeo.setAttribute('aSizeHand', this.sparkSizeHandAttr);
+    this.sparkInterleaved = new THREE.InstancedInterleavedBuffer(
+      new Float32Array(SPARK_POOL_SIZE * 7),
+      7,
+    );
+    this.sparkInterleaved.setUsage(THREE.DynamicDrawUsage);
+    sparkGeo.setAttribute('aPosAlpha', new THREE.InterleavedBufferAttribute(this.sparkInterleaved, 4, 0));
+    sparkGeo.setAttribute('aSizeHand', new THREE.InterleavedBufferAttribute(this.sparkInterleaved, 3, 4));
 
     this.sparkMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -969,6 +993,7 @@ export class WaterfallNotes3D {
 
     this.sparkInstanced = new THREE.InstancedMesh(sparkGeo, this.sparkMat, SPARK_POOL_SIZE);
     this.sparkInstanced.count = 0;
+    this.sparkInstanced.visible = false;
     this.sparkInstanced.frustumCulled = false;
     this.sparkInstanced.renderOrder = 7;
     this.runwayGroup.add(this.sparkInstanced);
@@ -1050,15 +1075,15 @@ export class WaterfallNotes3D {
   private updateSparkPulses(): void {
     const count = this.sparkCount;
     if (count <= 0) return;
-    const sizeHandArr = this.sparkSizeHandAttr.array as Float32Array;
+    const sparkArr = this.sparkInterleaved.array as Float32Array;
     for (let i = 0; i < count; i++) {
       const pulse = 0.88 + Math.sin(this.pulsePhase + this.sparkMetaMidi[i]) * 0.12;
       const size = (0.52 + this.sparkMetaVel[i] * 0.56) * pulse;
-      const sOff = i * 3;
-      sizeHandArr[sOff] = size;
-      sizeHandArr[sOff + 1] = size * 0.72;
+      const sOff = i * 7 + 4;
+      sparkArr[sOff] = size;
+      sparkArr[sOff + 1] = size * 0.72;
     }
-    flushAttributeRange(this.sparkSizeHandAttr, count * 3);
+    flushBufferRange(this.sparkInterleaved, count * 7);
   }
 
   private isNoteVisibleForHand(note: NoteEvent, handMode: VisualizerSettings['handMode']): boolean {
@@ -1106,6 +1131,7 @@ export class WaterfallNotes3D {
     snapshot: PlaybackSnapshot,
     song: SongDefinition,
     settings: VisualizerSettings,
+    preResolved?: { left: readonly NoteEvent[]; right: readonly NoteEvent[] },
   ): boolean {
     if (snapshot.isPlaying) {
       this.pulsePhase += dt * 7.5;
@@ -1131,6 +1157,7 @@ export class WaterfallNotes3D {
       this.tipMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.badgeMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.sparkMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
+      this.gridMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
     }
 
     const speedUnit = BASE_SPEED_UNIT * Math.max(0.4, settings.waterfallSpeed || 1.0);
@@ -1188,35 +1215,16 @@ export class WaterfallNotes3D {
 
     const maxLookaheadBeats = RUNWAY_LENGTH / speedUnit;
 
-    // 1. Update scrolling measure & beat grid lines (2 InstancedMesh draw calls total)
+    // 1. Update scrolling beat & measure grid lines in a single merged InstancedMesh
     const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
     const pickup = song.pickupBeats && song.pickupBeats > 0 ? song.pickupBeats : 0;
     const beatStep = song.timeSignature.denominator === 8 ? 0.5 : 1.0;
     const endBeat = Math.min(song.totalBeats + 1, currentBeat + maxLookaheadBeats);
 
-    let mIdx = 0;
-    const mArr = this.measureInstanced.instanceMatrix.array as Float32Array;
-    const firstMeasureIndex = Math.max(0, Math.floor((currentBeat - pickup) / beatsPerMeasure));
-    for (let m = firstMeasureIndex; m < firstMeasureIndex + MEASURE_LINE_POOL; m++) {
-      const mBeat = pickup + m * beatsPerMeasure;
-      if (mBeat < currentBeat - 0.01) continue;
-      if (mBeat > endBeat) break;
-      const dist = (mBeat - currentBeat) * speedUnit;
-      if (dist <= RUNWAY_LENGTH && mIdx < MEASURE_LINE_POOL) {
-        mArr[mIdx * 16 + 14] = -dist;
-        mIdx++;
-      }
-    }
-    this.measureInstanced.count = mIdx;
-    if (mIdx > 0) {
-      this.measureInstanced.instanceMatrix.clearUpdateRanges();
-      this.measureInstanced.instanceMatrix.addUpdateRange(0, mIdx * 16);
-      this.measureInstanced.instanceMatrix.needsUpdate = true;
-    }
-
-    let bIdx = 0;
-    const bArr = this.beatInstanced.instanceMatrix.array as Float32Array;
+    let gIdx = 0;
+    const gridArr = this.gridDataAttr.array as Float32Array;
     const firstStep = Math.ceil((currentBeat - pickup) / beatStep);
+    let bCount = 0;
     for (let s = firstStep; s < firstStep + BEAT_LINE_POOL; s++) {
       const sBeat = pickup + s * beatStep;
       if (sBeat < currentBeat - 0.01) continue;
@@ -1226,17 +1234,33 @@ export class WaterfallNotes3D {
         continue;
       }
       const dist = (sBeat - currentBeat) * speedUnit;
-      if (dist <= RUNWAY_LENGTH && bIdx < BEAT_LINE_POOL) {
-        bArr[bIdx * 16 + 14] = -dist;
-        bIdx++;
+      if (dist <= RUNWAY_LENGTH && bCount < BEAT_LINE_POOL && gIdx < GRID_LINE_POOL) {
+        const gOff = gIdx * 2;
+        gridArr[gOff] = -dist;
+        gridArr[gOff + 1] = 0;
+        gIdx++;
+        bCount++;
       }
     }
-    this.beatInstanced.count = bIdx;
-    if (bIdx > 0) {
-      this.beatInstanced.instanceMatrix.clearUpdateRanges();
-      this.beatInstanced.instanceMatrix.addUpdateRange(0, bIdx * 16);
-      this.beatInstanced.instanceMatrix.needsUpdate = true;
+
+    const firstMeasureIndex = Math.max(0, Math.floor((currentBeat - pickup) / beatsPerMeasure));
+    let mCount = 0;
+    for (let m = firstMeasureIndex; m < firstMeasureIndex + MEASURE_LINE_POOL; m++) {
+      const mBeat = pickup + m * beatsPerMeasure;
+      if (mBeat < currentBeat - 0.01) continue;
+      if (mBeat > endBeat) break;
+      const dist = (mBeat - currentBeat) * speedUnit;
+      if (dist <= RUNWAY_LENGTH && mCount < MEASURE_LINE_POOL && gIdx < GRID_LINE_POOL) {
+        const gOff = gIdx * 2;
+        gridArr[gOff] = -dist;
+        gridArr[gOff + 1] = 1;
+        gIdx++;
+        mCount++;
+      }
     }
+    this.gridInstanced.count = gIdx;
+    this.gridInstanced.visible = gIdx > 0;
+    flushBufferRange(this.gridDataAttr, gIdx * 2);
 
     // 2. Collect visible notes front-to-back from incremental cursor / binary search;
     //    populate priority-limited badges & sparks front-to-back so nearest notes always win.
@@ -1249,16 +1273,23 @@ export class WaterfallNotes3D {
     const showDynamics = settings.showDynamics;
     const showHands = settings.showHands;
 
-    const badgePosArr = this.badgePosAlphaAttr.array as Float32Array;
-    const badgeSizeArr = this.badgeSizeAttr.array as Float32Array;
-    const badgeUvArr = this.badgeUvRectAttr.array as Float32Array;
-
-    const sparkPosArr = this.sparkPosAlphaAttr.array as Float32Array;
-    const sparkSizeArr = this.sparkSizeHandAttr.array as Float32Array;
+    const badgeArr = this.badgeInterleaved.array as Float32Array;
+    const sparkArr = this.sparkInterleaved.array as Float32Array;
 
     // Resolve physically pressed notes once per frame (zero glowing sparks without a real finger)
     this.physicalActiveMask.fill(0);
-    if (snapshot.activeNotes.length > 0) {
+    if (preResolved) {
+      const leftNotes = preResolved.left;
+      const rightNotes = preResolved.right;
+      for (let i = 0; i < leftNotes.length; i++) {
+        const m = leftNotes[i].midi;
+        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 1;
+      }
+      for (let i = 0; i < rightNotes.length; i++) {
+        const m = rightNotes[i].midi;
+        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 2;
+      }
+    } else if (snapshot.activeNotes.length > 0) {
       resolvePhysicalTwoHandNotes(
         snapshot.activeNotes,
         this.resolvedLeftNotes,
@@ -1321,20 +1352,17 @@ export class WaterfallNotes3D {
           const badgeH = centerX !== undefined
             ? Math.max(MIN_CHORD_HEIGHT, Math.min(CHORD_BADGE_HEIGHT, this.chordGaps[i] * speedUnit * 0.75))
             : pinActiveOnWaterfall ? 0.195 : 0.165;
-          const bpOff = badgeCount * 4;
-          badgePosArr[bpOff] = centerX ?? spec.x;
-          badgePosArr[bpOff + 1] = baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115);
-          badgePosArr[bpOff + 2] = pinActiveOnWaterfall ? -0.18 : -(distFromStrike + 0.16);
-          badgePosArr[bpOff + 3] = pinActiveOnWaterfall ? 0.96 : horizonFade * 0.94;
-
-          const bsOff = badgeCount * 2;
-          badgeSizeArr[bsOff] = badgeH * entry.aspect;
-          badgeSizeArr[bsOff + 1] = badgeH;
-
-          badgeUvArr[bpOff] = entry.u0;
-          badgeUvArr[bpOff + 1] = entry.v0;
-          badgeUvArr[bpOff + 2] = entry.uW;
-          badgeUvArr[bpOff + 3] = entry.vH;
+          const bOff = badgeCount * 10;
+          badgeArr[bOff] = centerX ?? spec.x;
+          badgeArr[bOff + 1] = baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115);
+          badgeArr[bOff + 2] = pinActiveOnWaterfall ? -0.18 : -(distFromStrike + 0.16);
+          badgeArr[bOff + 3] = pinActiveOnWaterfall ? 0.96 : horizonFade * 0.94;
+          badgeArr[bOff + 4] = badgeH * entry.aspect;
+          badgeArr[bOff + 5] = badgeH;
+          badgeArr[bOff + 6] = entry.u0;
+          badgeArr[bOff + 7] = entry.v0;
+          badgeArr[bOff + 8] = entry.uW;
+          badgeArr[bOff + 9] = entry.vH;
           badgeCount++;
         }
       }
@@ -1343,16 +1371,14 @@ export class WaterfallNotes3D {
       if (needSpark) {
         const pulse = 0.88 + Math.sin(this.pulsePhase + note.midi) * 0.12;
         const size = (0.52 + v * 0.56) * pulse;
-        const spOff = sparkCount * 4;
-        sparkPosArr[spOff] = spec.x;
-        sparkPosArr[spOff + 1] = baseY + 0.08;
-        sparkPosArr[spOff + 2] = 0.02;
-        sparkPosArr[spOff + 3] = 0.52 + v * 0.42;
-
-        const ssOff = sparkCount * 3;
-        sparkSizeArr[ssOff] = size;
-        sparkSizeArr[ssOff + 1] = size * 0.72;
-        sparkSizeArr[ssOff + 2] = note.hand === 'right' ? 1 : 0;
+        const sOff = sparkCount * 7;
+        sparkArr[sOff] = spec.x;
+        sparkArr[sOff + 1] = baseY + 0.08;
+        sparkArr[sOff + 2] = 0.02;
+        sparkArr[sOff + 3] = 0.52 + v * 0.42;
+        sparkArr[sOff + 4] = size;
+        sparkArr[sOff + 5] = size * 0.72;
+        sparkArr[sOff + 6] = note.hand === 'right' ? 1 : 0;
 
         this.sparkMetaMidi[sparkCount] = note.midi;
         this.sparkMetaVel[sparkCount] = v;
@@ -1360,13 +1386,9 @@ export class WaterfallNotes3D {
       }
     }
 
-    // 3. Populate instanced bar & tip buffers back-to-front for accurate translucent layering
-    const barGeomArr = this.barGeomAttr.array as Float32Array;
-    const barSizeArr = this.barSizeAttr.array as Float32Array;
-    const barStateArr = this.barStateAttr.array as Float32Array;
-
-    const tipGeomArr = this.tipGeomAttr.array as Float32Array;
-    const tipDataArr = this.tipDataAttr.array as Float32Array;
+    // 3. Populate interleaved bar & tip buffers back-to-front for accurate translucent layering
+    const barArr = this.barInterleaved.array as Float32Array;
+    const tipArr = this.tipInterleaved.array as Float32Array;
 
     let barCount = 0;
     let tipCount = 0;
@@ -1399,55 +1421,48 @@ export class WaterfallNotes3D {
           ? Math.max(0, (RUNWAY_LENGTH - distFromStrike) / 2.2)
           : 1;
 
-      const gOff = barCount * 4;
-      barGeomArr[gOff] = spec.x;
-      barGeomArr[gOff + 1] = baseY;
-      barGeomArr[gOff + 2] = -distFromStrike;
-      barGeomArr[gOff + 3] = barWidth;
-
-      barSizeArr[gOff] = barHeight;
-      barSizeArr[gOff + 1] = barLength;
-      barSizeArr[gOff + 2] = isRight;
-      barSizeArr[gOff + 3] = v;
-
-      const stOff = barCount * 2;
-      barStateArr[stOff] = isActive ? 1 : 0;
-      barStateArr[stOff + 1] = isActive ? 0.96 : 0.72 + v * 0.22;
+      const bOff = barCount * 10;
+      barArr[bOff] = spec.x;
+      barArr[bOff + 1] = baseY;
+      barArr[bOff + 2] = -distFromStrike;
+      barArr[bOff + 3] = barWidth;
+      barArr[bOff + 4] = barHeight;
+      barArr[bOff + 5] = barLength;
+      barArr[bOff + 6] = isRight;
+      barArr[bOff + 7] = v;
+      barArr[bOff + 8] = isActive ? 1 : 0;
+      barArr[bOff + 9] = isActive ? 0.96 : 0.72 + v * 0.22;
       barCount++;
 
       // Glowing leading tip highlight
       if (horizonFade > 0.2) {
-        const tgOff = tipCount * 4;
-        tipGeomArr[tgOff] = spec.x;
-        tipGeomArr[tgOff + 1] = baseY + barHeight + 0.008;
-        tipGeomArr[tgOff + 2] = -distFromStrike - 0.06;
-        tipGeomArr[tgOff + 3] = barWidth * 0.96;
-
-        const tdOff = tipCount * 2;
-        tipDataArr[tdOff] = isRight;
-        tipDataArr[tdOff + 1] = (isActive ? 0.98 : 0.45 + v * 0.25) * horizonFade;
+        const tOff = tipCount * 6;
+        tipArr[tOff] = spec.x;
+        tipArr[tOff + 1] = baseY + barHeight + 0.008;
+        tipArr[tOff + 2] = -distFromStrike - 0.06;
+        tipArr[tOff + 3] = barWidth * 0.96;
+        tipArr[tOff + 4] = isRight;
+        tipArr[tOff + 5] = (isActive ? 0.98 : 0.45 + v * 0.25) * horizonFade;
         tipCount++;
       }
     }
 
     this.barInstanced.count = barCount;
-    flushAttributeRange(this.barGeomAttr, barCount * 4);
-    flushAttributeRange(this.barSizeAttr, barCount * 4);
-    flushAttributeRange(this.barStateAttr, barCount * 2);
+    this.barInstanced.visible = barCount > 0;
+    flushBufferRange(this.barInterleaved, barCount * 10);
 
     this.tipInstanced.count = tipCount;
-    flushAttributeRange(this.tipGeomAttr, tipCount * 4);
-    flushAttributeRange(this.tipDataAttr, tipCount * 2);
+    this.tipInstanced.visible = tipCount > 0;
+    flushBufferRange(this.tipInterleaved, tipCount * 6);
 
     this.badgeInstanced.count = badgeCount;
-    flushAttributeRange(this.badgePosAlphaAttr, badgeCount * 4);
-    flushAttributeRange(this.badgeSizeAttr, badgeCount * 2);
-    flushAttributeRange(this.badgeUvRectAttr, badgeCount * 4);
+    this.badgeInstanced.visible = badgeCount > 0;
+    flushBufferRange(this.badgeInterleaved, badgeCount * 10);
 
     this.sparkCount = sparkCount;
     this.sparkInstanced.count = sparkCount;
-    flushAttributeRange(this.sparkPosAlphaAttr, sparkCount * 4);
-    flushAttributeRange(this.sparkSizeHandAttr, sparkCount * 3);
+    this.sparkInstanced.visible = sparkCount > 0;
+    flushBufferRange(this.sparkInterleaved, sparkCount * 7);
 
     this.lastCurrentBeat = currentBeat;
     this.lastSpeedUnit = speedUnit;

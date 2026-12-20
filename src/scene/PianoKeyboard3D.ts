@@ -60,6 +60,12 @@ interface KeyEntry {
   currentGlow: number;
   targetGlow: number;
   lastAngle: number;
+  lastColorR: number;
+  lastColorG: number;
+  lastColorB: number;
+  lastEmR: number;
+  lastEmG: number;
+  lastEmB: number;
   activeColor: THREE.Color;
   targetColor: THREE.Color;
   maxDipAngle: number;
@@ -67,6 +73,55 @@ interface KeyEntry {
   lastScoreHand: Hand | null;
   wasPressed: boolean;
   needsReset: boolean; // true until resting visual state has been flushed once
+}
+
+function flushAttributeRange(
+  attr: THREE.BufferAttribute | THREE.InstancedBufferAttribute | THREE.InstancedInterleavedBuffer,
+  startElement: number,
+  endElement: number,
+  stride: number,
+): void {
+  if (endElement < startElement) return;
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(startElement * stride, (endElement - startElement + 1) * stride);
+  attr.needsUpdate = true;
+}
+
+function mergeStaticGeometries(
+  parts: Array<{ geo: THREE.BufferGeometry; x?: number; y?: number; z?: number }>,
+): THREE.BufferGeometry {
+  const expanded: THREE.BufferGeometry[] = [];
+  let totalVerts = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    const g = part.geo.index ? part.geo.toNonIndexed() : part.geo.clone();
+    if (part.x || part.y || part.z) {
+      g.translate(part.x ?? 0, part.y ?? 0, part.z ?? 0);
+    }
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    totalVerts += pos.count;
+    expanded.push(g);
+  }
+
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  let offset = 0;
+  for (let i = 0; i < expanded.length; i++) {
+    const g = expanded[i];
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const norm = g.attributes.normal as THREE.BufferAttribute;
+    positions.set(pos.array as Float32Array, offset);
+    if (norm) {
+      normals.set(norm.array as Float32Array, offset);
+    }
+    offset += pos.count * 3;
+    g.dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  return merged;
 }
 
 interface RippleSlot {
@@ -123,6 +178,82 @@ const BLACK_STRIP_SCALE_Z = 0.018;
 const BLACK_STRIP_LOCAL_Y = -0.012;
 const BLACK_STRIP_LOCAL_Z = BLACK_KEY_DEPTH - 0.08;
 
+const STRIP_VERTEX_SHADER = /* glsl */ `
+  attribute vec4 aStripGeom;  // x, pivotY, angle, isBlack
+  attribute vec3 aStripColor; // premultiplied r, g, b
+
+  varying vec3 vColor;
+
+  void main() {
+    float isBlack = aStripGeom.w;
+    vec3 scale = mix(
+      vec3(${WHITE_STRIP_SCALE_X}, ${WHITE_STRIP_SCALE_Y}, ${WHITE_STRIP_SCALE_Z}),
+      vec3(${BLACK_STRIP_SCALE_X}, ${BLACK_STRIP_SCALE_Y}, ${BLACK_STRIP_SCALE_Z}),
+      isBlack
+    );
+    vec2 localOffset = mix(
+      vec2(${WHITE_STRIP_LOCAL_Y}, ${WHITE_STRIP_LOCAL_Z}),
+      vec2(${BLACK_STRIP_LOCAL_Y}, ${BLACK_STRIP_LOCAL_Z}),
+      isBlack
+    );
+    vec3 scaled = position * scale;
+    float c = cos(aStripGeom.z);
+    float s = sin(aStripGeom.z);
+    float ly = scaled.y + localOffset.x;
+    float lz = scaled.z + localOffset.y;
+    vec3 worldPos = vec3(
+      aStripGeom.x + scaled.x,
+      aStripGeom.y + ly * c - lz * s,
+      ${KEY_BACK_Z} + ly * s + lz * c
+    );
+    vColor = aStripColor;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(worldPos, 1.0);
+  }
+`;
+
+const STRIP_FRAGMENT_SHADER = /* glsl */ `
+  varying vec3 vColor;
+
+  void main() {
+    gl_FragColor = vec4(vColor, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+const RIPPLE_VERTEX_SHADER = /* glsl */ `
+  attribute vec4 aRippleGeom;  // x, y, z, scale
+  attribute vec3 aRippleColor; // premultiplied r, g, b
+
+  varying vec2 vUv;
+  varying vec3 vColor;
+
+  void main() {
+    vec3 worldPos = vec3(
+      aRippleGeom.x + position.x * aRippleGeom.w,
+      aRippleGeom.y + position.y,
+      aRippleGeom.z + position.z * aRippleGeom.w
+    );
+    vUv = uv;
+    vColor = aRippleColor;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(worldPos, 1.0);
+  }
+`;
+
+const RIPPLE_FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uMap;
+
+  varying vec2 vUv;
+  varying vec3 vColor;
+
+  void main() {
+    vec4 tex = texture2D(uMap, vUv);
+    gl_FragColor = vec4(vColor * tex.rgb, tex.a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 export class PianoKeyboard3D {
   public readonly group = new THREE.Group();
 
@@ -137,6 +268,7 @@ export class PianoKeyboard3D {
   private blackEmissiveAttr!: THREE.InstancedBufferAttribute;
 
   private stripInstanced!: THREE.InstancedMesh;
+  private stripInterleaved!: THREE.InstancedInterleavedBuffer;
   private prevStripCount = 0;
 
   private labelMesh!: THREE.Mesh;
@@ -149,15 +281,18 @@ export class PianoKeyboard3D {
   private readonly rippleGeometry = new THREE.PlaneGeometry(1, 1);
   private readonly rippleTexture: THREE.CanvasTexture;
   private rippleInstanced!: THREE.InstancedMesh;
+  private rippleInterleaved!: THREE.InstancedInterleavedBuffer;
   private prevRippleCount = 0;
 
   private damperBarGroup!: THREE.Group;
+  private damperLipMesh!: THREE.Mesh;
   private damperBrassMat!: THREE.MeshPhongMaterial;
   private damperGlowMat!: THREE.MeshBasicMaterial;
   private floorMat!: THREE.MeshPhongMaterial;
   private damperLift = 0; // 0 = resting on felt, 1 = lifted
   private lastFlushedDamperLift = -1;
   private lastShowPedal = true;
+  private labelsNeedFullSync = false;
 
   private currentLabelMode: KeyLabelMode = 'note';
   private disposables: Array<{ dispose: () => void }> = [];
@@ -194,11 +329,16 @@ export class PianoKeyboard3D {
     this.buildKeys();
     this.buildRipplePool();
     this.setLabelMode('note');
+    this.freezeStatic(this.group, false);
   }
 
-  private freezeStatic(obj: THREE.Object3D): void {
+  private freezeStatic(obj: THREE.Object3D, freezeWorld = true): void {
     obj.matrixAutoUpdate = false;
     obj.updateMatrix();
+    if (freezeWorld) {
+      obj.updateMatrixWorld(true);
+      obj.matrixWorldAutoUpdate = false;
+    }
   }
 
   /** Creates a shared lightweight MeshPhongMaterial with per-instance emissive glow. */
@@ -449,31 +589,9 @@ export class PianoKeyboard3D {
     this.group.add(bed);
     this.disposables.push(bedGeo);
 
-    // 2. Lacquered lower chassis apron
+    // 2-5. Merge lacquered ebony chassis parts (apron, keyslip, both cheeks, fallboard) into 1 draw call
     const apronGeo = new THREE.BoxGeometry(fullBodyW + 0.08, 0.34, WHITE_KEY_DEPTH + 0.72);
-    const apron = new THREE.Mesh(apronGeo, ebonyMat);
-    apron.position.set(0, -0.42, 0.06);
-    this.freezeStatic(apron);
-    this.group.add(apron);
-    this.disposables.push(apronGeo);
-
-    // 3. Front keyslip rail
     const slipGeo = new THREE.BoxGeometry(totalW + 0.08, 0.22, 0.14);
-    const slip = new THREE.Mesh(slipGeo, ebonyMat);
-    slip.position.set(0, 0.005, KEY_FRONT_Z + 0.08);
-    this.freezeStatic(slip);
-    this.group.add(slip);
-    this.disposables.push(slipGeo);
-
-    // Hairline gold accent inlay along front keyslip rail
-    const frontGoldGeo = new THREE.BoxGeometry(totalW + 0.08, 0.016, 0.018);
-    const frontGold = new THREE.Mesh(frontGoldGeo, goldMat);
-    frontGold.position.set(0, 0.115, KEY_FRONT_Z + 0.145);
-    this.freezeStatic(frontGold);
-    this.group.add(frontGold);
-    this.disposables.push(frontGoldGeo);
-
-    // 4. Side cheekblocks (left & right carved lacquered ebony)
     const cheekShape = new THREE.Shape();
     const czBack = KEY_BACK_Z - 0.32;
     const czFront = KEY_FRONT_Z + 0.16;
@@ -496,34 +614,42 @@ export class PianoKeyboard3D {
     cheekGeo.translate(0, 0, -cheekW / 2);
     cheekGeo.rotateY(-Math.PI / 2);
     cheekGeo.computeVertexNormals();
-    this.disposables.push(cheekGeo);
 
-    const cheekOffsetX = totalW / 2 + cheekW / 2 + 0.04;
-    const leftCheek = new THREE.Mesh(cheekGeo, ebonyMat);
-    leftCheek.position.set(-cheekOffsetX, 0, 0);
-    this.freezeStatic(leftCheek);
-    this.group.add(leftCheek);
-
-    const rightCheek = new THREE.Mesh(cheekGeo, ebonyMat);
-    rightCheek.position.set(cheekOffsetX, 0, 0);
-    this.freezeStatic(rightCheek);
-    this.group.add(rightCheek);
-
-    // 5. Low-profile rear fallboard / nameboard directly behind KEY_BACK_Z
     const fallboardGeo = new THREE.BoxGeometry(totalW + 0.1, 0.22, 0.16);
-    const fallboard = new THREE.Mesh(fallboardGeo, ebonyMat);
-    fallboard.position.set(0, 0.31, KEY_BACK_Z - 0.1);
-    this.freezeStatic(fallboard);
-    this.group.add(fallboard);
-    this.disposables.push(fallboardGeo);
+    const cheekOffsetX = totalW / 2 + cheekW / 2 + 0.04;
+    const mergedEbonyGeo = mergeStaticGeometries([
+      { geo: apronGeo, x: 0, y: -0.42, z: 0.06 },
+      { geo: slipGeo, x: 0, y: 0.005, z: KEY_FRONT_Z + 0.08 },
+      { geo: cheekGeo, x: -cheekOffsetX, y: 0, z: 0 },
+      { geo: cheekGeo, x: cheekOffsetX, y: 0, z: 0 },
+      { geo: fallboardGeo, x: 0, y: 0.31, z: KEY_BACK_Z - 0.1 },
+    ]);
+    apronGeo.dispose();
+    slipGeo.dispose();
+    cheekGeo.dispose();
+    fallboardGeo.dispose();
 
-    // Gold pinstripe along the upper lip of the low-profile fallboard
+    const ebonyBody = new THREE.Mesh(mergedEbonyGeo, ebonyMat);
+    ebonyBody.name = 'PianoEbonyChassisMerged';
+    this.freezeStatic(ebonyBody);
+    this.group.add(ebonyBody);
+    this.disposables.push(mergedEbonyGeo);
+
+    // Merge front keyslip gold inlay + rear fallboard gold pinstripe into 1 draw call
+    const frontGoldGeo = new THREE.BoxGeometry(totalW + 0.08, 0.016, 0.018);
     const backGoldGeo = new THREE.BoxGeometry(totalW + 0.08, 0.012, 0.016);
-    const backGold = new THREE.Mesh(backGoldGeo, goldMat);
-    backGold.position.set(0, 0.414, KEY_BACK_Z - 0.016);
-    this.freezeStatic(backGold);
-    this.group.add(backGold);
-    this.disposables.push(backGoldGeo);
+    const mergedGoldGeo = mergeStaticGeometries([
+      { geo: frontGoldGeo, x: 0, y: 0.115, z: KEY_FRONT_Z + 0.145 },
+      { geo: backGoldGeo, x: 0, y: 0.414, z: KEY_BACK_Z - 0.016 },
+    ]);
+    frontGoldGeo.dispose();
+    backGoldGeo.dispose();
+
+    const goldTrim = new THREE.Mesh(mergedGoldGeo, goldMat);
+    goldTrim.name = 'PianoGoldTrimMerged';
+    this.freezeStatic(goldTrim);
+    this.group.add(goldTrim);
+    this.disposables.push(mergedGoldGeo);
 
     // Embossed gold PIANOVIS nameplate centered cleanly on the fallboard face
     const plateTex = this.createNameplateTexture();
@@ -566,44 +692,46 @@ export class PianoKeyboard3D {
       depthWrite: false,
     });
 
+    // Merge damper rail + 9 brass lift brackets into 1 static Mesh (1 draw call instead of 2)
     const damperRailGeo = new THREE.BoxGeometry(totalW + 0.04, 0.028, 0.024);
-    const damperRail = new THREE.Mesh(damperRailGeo, this.damperBrassMat);
-    damperRail.position.set(0, WHITE_KEY_TOP_Y + 0.046, KEY_BACK_Z - 0.01);
-    this.freezeStatic(damperRail);
-    this.damperBarGroup.add(damperRail);
+    const bracketGeo = new THREE.BoxGeometry(0.048, 0.05, 0.028);
+    const bracketCount = 9;
+    const damperParts: Array<{ geo: THREE.BufferGeometry; x?: number; y?: number; z?: number }> = [
+      { geo: damperRailGeo, x: 0, y: WHITE_KEY_TOP_Y + 0.046, z: KEY_BACK_Z - 0.01 },
+    ];
+    for (let i = 0; i < bracketCount; i++) {
+      const t = i / (bracketCount - 1) - 0.5;
+      damperParts.push({
+        geo: bracketGeo,
+        x: t * totalW * 0.94,
+        y: WHITE_KEY_TOP_Y + 0.044,
+        z: KEY_BACK_Z - 0.012,
+      });
+    }
+    const mergedDamperBrassGeo = mergeStaticGeometries(damperParts);
+    damperRailGeo.dispose();
+    bracketGeo.dispose();
 
-    // Slim specular lip along the front top edge of the damper rail
+    const damperBrass = new THREE.Mesh(mergedDamperBrassGeo, this.damperBrassMat);
+    this.freezeStatic(damperBrass, false);
+    this.damperBarGroup.add(damperBrass);
+
+    // Slim specular lip along the front top edge of the damper rail (hidden when pedal is up)
     const damperLipGeo = new THREE.BoxGeometry(totalW + 0.04, 0.01, 0.012);
     const damperLip = new THREE.Mesh(damperLipGeo, this.damperGlowMat);
     damperLip.position.set(0, WHITE_KEY_TOP_Y + 0.058, KEY_BACK_Z + 0.002);
-    this.freezeStatic(damperLip);
+    damperLip.visible = false;
+    this.freezeStatic(damperLip, false);
+    this.damperLipMesh = damperLip;
     this.damperBarGroup.add(damperLip);
 
-    // 9 brass lift brackets merged into 1 InstancedMesh (1 draw call instead of 9)
-    const bracketGeo = new THREE.BoxGeometry(0.048, 0.05, 0.028);
-    const bracketCount = 9;
-    const brackets = new THREE.InstancedMesh(bracketGeo, this.damperBrassMat, bracketCount);
-    for (let i = 0; i < bracketCount; i++) {
-      const t = i / (bracketCount - 1) - 0.5;
-      this.tmpMatrix.makeTranslation(
-        t * totalW * 0.94,
-        WHITE_KEY_TOP_Y + 0.044,
-        KEY_BACK_Z - 0.012,
-      );
-      brackets.setMatrixAt(i, this.tmpMatrix);
-    }
-    brackets.instanceMatrix.needsUpdate = true;
-    this.freezeStatic(brackets);
-    this.damperBarGroup.add(brackets);
-
+    this.freezeStatic(this.damperBarGroup, false);
     this.group.add(this.damperBarGroup);
     this.disposables.push(
       this.damperBrassMat,
       this.damperGlowMat,
-      damperRailGeo,
+      mergedDamperBrassGeo,
       damperLipGeo,
-      bracketGeo,
-      brackets,
     );
 
     // 7. Concert hall floor plane (Phong replaces expensive clearcoat PBR across full viewport)
@@ -680,26 +808,28 @@ export class PianoKeyboard3D {
     this.whiteKeyInstanced.userData = { instanceMidis: whiteMidis };
     this.blackKeyInstanced.userData = { instanceMidis: blackMidis };
 
-    // Shared instanced front-edge highlight strips (0 draw calls when no key pressed)
-    const stripMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
+    // Shared instanced front-edge highlight strips (single interleaved buffer, 0 draw calls when idle)
+    this.stripInterleaved = new THREE.InstancedInterleavedBuffer(
+      new Float32Array(TOTAL_KEYS * 7),
+      7,
+    );
+    this.stripInterleaved.setUsage(THREE.DynamicDrawUsage);
+    stripGeo.setAttribute('aStripGeom', new THREE.InterleavedBufferAttribute(this.stripInterleaved, 4, 0));
+    stripGeo.setAttribute('aStripColor', new THREE.InterleavedBufferAttribute(this.stripInterleaved, 3, 4));
+
+    const stripMat = new THREE.ShaderMaterial({
+      vertexShader: STRIP_VERTEX_SHADER,
+      fragmentShader: STRIP_FRAGMENT_SHADER,
       transparent: true,
-      opacity: 1,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     this.stripInstanced = new THREE.InstancedMesh(stripGeo, stripMat, TOTAL_KEYS);
     this.stripInstanced.name = 'KeyFrontStripsInstanced';
-    this.stripInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.stripInstanced.renderOrder = 2;
     this.stripInstanced.frustumCulled = false;
     this.stripInstanced.count = 0;
     this.stripInstanced.visible = false;
-    this.tmpColor.setHex(COLOR_RH_BRIGHT);
-    this.stripInstanced.setColorAt(0, this.tmpColor);
-    if (this.stripInstanced.instanceColor) {
-      this.stripInstanced.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    }
 
     // Build key entries & populate initial resting transforms/colors
     const noteLabels: string[] = [];
@@ -752,6 +882,12 @@ export class PianoKeyboard3D {
         currentGlow: 0,
         targetGlow: 0,
         lastAngle: 0,
+        lastColorR: baseColor.r,
+        lastColorG: baseColor.g,
+        lastColorB: baseColor.b,
+        lastEmR: 0,
+        lastEmG: 0,
+        lastEmB: 0,
         activeColor: new THREE.Color(COLOR_RH),
         targetColor: new THREE.Color(COLOR_RH),
         maxDipAngle: isBlack ? BLACK_KEY_DIP_ANGLE : WHITE_KEY_DIP_ANGLE,
@@ -907,15 +1043,30 @@ export class PianoKeyboard3D {
   }
 
   private buildRipplePool(): void {
-    const rippleMat = new THREE.MeshBasicMaterial({
-      map: this.rippleTexture,
-      color: 0xffffff,
+    this.rippleInterleaved = new THREE.InstancedInterleavedBuffer(
+      new Float32Array(RIPPLE_POOL_SIZE * 7),
+      7,
+    );
+    this.rippleInterleaved.setUsage(THREE.DynamicDrawUsage);
+    this.rippleGeometry.setAttribute(
+      'aRippleGeom',
+      new THREE.InterleavedBufferAttribute(this.rippleInterleaved, 4, 0),
+    );
+    this.rippleGeometry.setAttribute(
+      'aRippleColor',
+      new THREE.InterleavedBufferAttribute(this.rippleInterleaved, 3, 4),
+    );
+
+    const rippleMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: this.rippleTexture },
+      },
+      vertexShader: RIPPLE_VERTEX_SHADER,
+      fragmentShader: RIPPLE_FRAGMENT_SHADER,
       transparent: true,
-      opacity: 1,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
-      // A flat quad has no overlapping front/back surfaces to sort.
       forceSinglePass: true,
     });
     this.rippleInstanced = new THREE.InstancedMesh(
@@ -924,16 +1075,10 @@ export class PianoKeyboard3D {
       RIPPLE_POOL_SIZE,
     );
     this.rippleInstanced.name = 'KeyHitRipplesInstanced';
-    this.rippleInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.rippleInstanced.renderOrder = 1;
     this.rippleInstanced.frustumCulled = false;
     this.rippleInstanced.count = 0;
     this.rippleInstanced.visible = false;
-    this.tmpColor.setHex(COLOR_RH_BRIGHT);
-    this.rippleInstanced.setColorAt(0, this.tmpColor);
-    if (this.rippleInstanced.instanceColor) {
-      this.rippleInstanced.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    }
     this.freezeStatic(this.rippleInstanced);
     this.group.add(this.rippleInstanced);
     this.disposables.push(rippleMat, this.rippleInstanced);
@@ -999,6 +1144,24 @@ export class PianoKeyboard3D {
       return;
     }
     this.labelMesh.visible = true;
+    if (this.labelsNeedFullSync) {
+      this.labelsNeedFullSync = false;
+      const labelPosArr = this.labelPosAttr.array as Float32Array;
+      for (let i = 0; i < this.keyList.length; i++) {
+        const entry = this.keyList[i];
+        if (!entry.spec.isBlack) {
+          this.writeLabelQuadPositions(
+            labelPosArr,
+            entry.labelIndex,
+            entry.spec.x,
+            entry.pivotY,
+            entry.lastAngle,
+          );
+        }
+      }
+      this.labelPosAttr.clearUpdateRanges();
+      this.labelPosAttr.needsUpdate = true;
+    }
     const targetTex = mode === 'solfege' ? this.labelSolfegeAtlas : this.labelNoteAtlas;
     if (this.labelMat.map !== targetTex) {
       this.labelMat.map = targetTex;
@@ -1092,6 +1255,7 @@ export class PianoKeyboard3D {
     manualActiveNotes: number[],
     pedalActive: boolean,
     settings: VisualizerSettings,
+    preResolved?: { left: readonly NoteEvent[]; right: readonly NoteEvent[] },
   ): boolean {
     this.setLabelMode(settings.keyLabelMode);
 
@@ -1105,12 +1269,21 @@ export class PianoKeyboard3D {
     }
 
     // Apply physically resolved two-hand notes (matches TranslucentHands3D & WaterfallNotes3D 1:1)
-    resolvePhysicalTwoHandNotes(activeNotes, this.filteredLeftNotes, this.filteredRightNotes);
-    for (let i = 0; i < this.filteredLeftNotes.length; i++) {
-      this.applyFilteredScoreNote(this.filteredLeftNotes[i], settings, 'left');
+    let leftNotes: readonly NoteEvent[];
+    let rightNotes: readonly NoteEvent[];
+    if (preResolved) {
+      leftNotes = preResolved.left;
+      rightNotes = preResolved.right;
+    } else {
+      resolvePhysicalTwoHandNotes(activeNotes, this.filteredLeftNotes, this.filteredRightNotes);
+      leftNotes = this.filteredLeftNotes;
+      rightNotes = this.filteredRightNotes;
     }
-    for (let i = 0; i < this.filteredRightNotes.length; i++) {
-      this.applyFilteredScoreNote(this.filteredRightNotes[i], settings, 'right');
+    for (let i = 0; i < leftNotes.length; i++) {
+      this.applyFilteredScoreNote(leftNotes[i], settings, 'left');
+    }
+    for (let i = 0; i < rightNotes.length; i++) {
+      this.applyFilteredScoreNote(rightNotes[i], settings, 'right');
     }
 
     // Apply manual user free-play notes
@@ -1136,18 +1309,28 @@ export class PianoKeyboard3D {
     const releaseRate = 1 - Math.exp(-dt / 0.028);
     const colorRate = 1 - Math.exp(-dt / 0.04);
     const showPedal = settings.showPedal;
+    const labelsVisible = this.labelMesh.visible;
 
     const whiteEmArr = this.whiteEmissiveAttr.array as Float32Array;
     const blackEmArr = this.blackEmissiveAttr.array as Float32Array;
     const labelPosArr = this.labelPosAttr.array as Float32Array;
+    const stripArr = this.stripInterleaved.array as Float32Array;
 
-    let whiteMatDirty = false;
-    let whiteColorDirty = false;
-    let whiteEmDirty = false;
-    let blackMatDirty = false;
-    let blackColorDirty = false;
-    let blackEmDirty = false;
-    let labelPosDirty = false;
+    let whiteMatMin = 1000;
+    let whiteMatMax = -1;
+    let whiteColorMin = 1000;
+    let whiteColorMax = -1;
+    let whiteEmMin = 1000;
+    let whiteEmMax = -1;
+    let blackMatMin = 1000;
+    let blackMatMax = -1;
+    let blackColorMin = 1000;
+    let blackColorMax = -1;
+    let blackEmMin = 1000;
+    let blackEmMax = -1;
+    let labelMin = 1000;
+    let labelMax = -1;
+    let stripsDirty = false;
     let activeStripCount = 0;
     let isAnimating = false;
 
@@ -1165,6 +1348,7 @@ export class PianoKeyboard3D {
         continue;
       }
 
+      const prevPress = entry.currentPress;
       const isPressing = entry.targetPress > entry.currentPress;
       const rate = isPressing ? attackRate : releaseRate;
       entry.currentPress += (entry.targetPress - entry.currentPress) * rate;
@@ -1207,19 +1391,27 @@ export class PianoKeyboard3D {
         this.tmpMatrix.setPosition(entry.spec.x, entry.pivotY, KEY_BACK_Z);
         if (isBlack) {
           this.blackKeyInstanced.setMatrixAt(idx, this.tmpMatrix);
-          blackMatDirty = true;
+          if (idx < blackMatMin) blackMatMin = idx;
+          if (idx > blackMatMax) blackMatMax = idx;
         } else {
           this.whiteKeyInstanced.setMatrixAt(idx, this.tmpMatrix);
-          whiteMatDirty = true;
-          this.writeLabelQuadPositions(
-            labelPosArr,
-            entry.labelIndex,
-            entry.spec.x,
-            entry.pivotY,
-            angle,
-          );
-          labelPosDirty = true;
+          if (idx < whiteMatMin) whiteMatMin = idx;
+          if (idx > whiteMatMax) whiteMatMax = idx;
+          if (labelsVisible) {
+            this.writeLabelQuadPositions(
+              labelPosArr,
+              entry.labelIndex,
+              entry.spec.x,
+              entry.pivotY,
+              angle,
+            );
+            if (entry.labelIndex < labelMin) labelMin = entry.labelIndex;
+            if (entry.labelIndex > labelMax) labelMax = entry.labelIndex;
+          } else {
+            this.labelsNeedFullSync = true;
+          }
         }
+        stripsDirty = true;
       }
 
       // Key tint & emissive glow strictly reflect physical finger press (no lingering sustain glow)
@@ -1230,6 +1422,11 @@ export class PianoKeyboard3D {
         : Math.min(0.92, Math.max(entry.currentPress * 0.88, glow * 0.86));
 
       this.tmpColor.copy(entry.baseColor).lerp(entry.activeColor, tintAmt);
+      const colorChanged =
+        entry.needsReset ||
+        Math.abs(this.tmpColor.r - entry.lastColorR) > 2e-4 ||
+        Math.abs(this.tmpColor.g - entry.lastColorG) > 2e-4 ||
+        Math.abs(this.tmpColor.b - entry.lastColorB) > 2e-4;
 
       let er = 0;
       let eg = 0;
@@ -1240,63 +1437,65 @@ export class PianoKeyboard3D {
         eg = entry.activeColor.g * emIntensity;
         eb = entry.activeColor.b * emIntensity;
       }
+      const emChanged =
+        entry.needsReset ||
+        Math.abs(er - entry.lastEmR) > 2e-4 ||
+        Math.abs(eg - entry.lastEmG) > 2e-4 ||
+        Math.abs(eb - entry.lastEmB) > 2e-4;
 
-      const emOffset = idx * 3;
-      if (isBlack) {
-        this.blackKeyInstanced.setColorAt(idx, this.tmpColor);
-        blackColorDirty = true;
-        blackEmArr[emOffset] = er;
-        blackEmArr[emOffset + 1] = eg;
-        blackEmArr[emOffset + 2] = eb;
-        blackEmDirty = true;
-      } else {
-        this.whiteKeyInstanced.setColorAt(idx, this.tmpColor);
-        whiteColorDirty = true;
-        whiteEmArr[emOffset] = er;
-        whiteEmArr[emOffset + 1] = eg;
-        whiteEmArr[emOffset + 2] = eb;
-        whiteEmDirty = true;
+      if (colorChanged) {
+        entry.lastColorR = this.tmpColor.r;
+        entry.lastColorG = this.tmpColor.g;
+        entry.lastColorB = this.tmpColor.b;
+        stripsDirty = true;
+        if (isBlack) {
+          this.blackKeyInstanced.setColorAt(idx, this.tmpColor);
+          if (idx < blackColorMin) blackColorMin = idx;
+          if (idx > blackColorMax) blackColorMax = idx;
+        } else {
+          this.whiteKeyInstanced.setColorAt(idx, this.tmpColor);
+          if (idx < whiteColorMin) whiteColorMin = idx;
+          if (idx > whiteColorMax) whiteColorMax = idx;
+        }
       }
 
-      // Pack active luminous front-edge strip into single instanced draw call
+      if (emChanged) {
+        entry.lastEmR = er;
+        entry.lastEmG = eg;
+        entry.lastEmB = eb;
+        const emOffset = idx * 3;
+        if (isBlack) {
+          blackEmArr[emOffset] = er;
+          blackEmArr[emOffset + 1] = eg;
+          blackEmArr[emOffset + 2] = eb;
+          if (idx < blackEmMin) blackEmMin = idx;
+          if (idx > blackEmMax) blackEmMax = idx;
+        } else {
+          whiteEmArr[emOffset] = er;
+          whiteEmArr[emOffset + 1] = eg;
+          whiteEmArr[emOffset + 2] = eb;
+          if (idx < whiteEmMin) whiteEmMin = idx;
+          if (idx > whiteEmMax) whiteEmMax = idx;
+        }
+      }
+
+      // Pack active luminous front-edge strip into single interleaved buffer (1 upload)
       if (entry.currentPress > 0.004) {
-        const c = Math.cos(angle);
-        const s = Math.sin(angle);
-        const ly = isBlack ? BLACK_STRIP_LOCAL_Y : WHITE_STRIP_LOCAL_Y;
-        const lz = isBlack ? BLACK_STRIP_LOCAL_Z : WHITE_STRIP_LOCAL_Z;
-        const sx = isBlack ? BLACK_STRIP_SCALE_X : WHITE_STRIP_SCALE_X;
-        const sy = isBlack ? BLACK_STRIP_SCALE_Y : WHITE_STRIP_SCALE_Y;
-        const sz = isBlack ? BLACK_STRIP_SCALE_Z : WHITE_STRIP_SCALE_Z;
-
-        const wy = entry.pivotY + ly * c - lz * s;
-        const wz = KEY_BACK_Z + ly * s + lz * c;
-
-        // Direct column-major Rx(angle) * Scale(sx, sy, sz) + Translate(x, wy, wz)
-        const te = this.tmpMatrix.elements;
-        te[0] = sx;
-        te[1] = 0;
-        te[2] = 0;
-        te[3] = 0;
-        te[4] = 0;
-        te[5] = c * sy;
-        te[6] = s * sy;
-        te[7] = 0;
-        te[8] = 0;
-        te[9] = -s * sz;
-        te[10] = c * sz;
-        te[11] = 0;
-        te[12] = entry.spec.x;
-        te[13] = wy;
-        te[14] = wz;
-        te[15] = 1;
-
-        this.stripInstanced.setMatrixAt(activeStripCount, this.tmpMatrix);
+        if (Math.abs(entry.currentPress - prevPress) > 1e-4) {
+          stripsDirty = true;
+        }
         const stripAlpha = Math.min(
           0.95,
           entry.currentPress * (isBlack ? 0.88 : 0.94),
         );
-        this.tmpColor.copy(entry.activeColor).multiplyScalar(stripAlpha);
-        this.stripInstanced.setColorAt(activeStripCount, this.tmpColor);
+        const sOff = activeStripCount * 7;
+        stripArr[sOff] = entry.spec.x;
+        stripArr[sOff + 1] = entry.pivotY;
+        stripArr[sOff + 2] = angle;
+        stripArr[sOff + 3] = isBlack ? 1 : 0;
+        stripArr[sOff + 4] = entry.activeColor.r * stripAlpha;
+        stripArr[sOff + 5] = entry.activeColor.g * stripAlpha;
+        stripArr[sOff + 6] = entry.activeColor.b * stripAlpha;
         activeStripCount++;
       }
 
@@ -1308,35 +1507,32 @@ export class PianoKeyboard3D {
       }
     }
 
-    if (whiteMatDirty) this.whiteKeyInstanced.instanceMatrix.needsUpdate = true;
-    if (whiteColorDirty && this.whiteKeyInstanced.instanceColor) {
-      this.whiteKeyInstanced.instanceColor.needsUpdate = true;
+    flushAttributeRange(this.whiteKeyInstanced.instanceMatrix, whiteMatMin, whiteMatMax, 16);
+    if (this.whiteKeyInstanced.instanceColor) {
+      flushAttributeRange(this.whiteKeyInstanced.instanceColor, whiteColorMin, whiteColorMax, 3);
     }
-    if (whiteEmDirty) this.whiteEmissiveAttr.needsUpdate = true;
+    flushAttributeRange(this.whiteEmissiveAttr, whiteEmMin, whiteEmMax, 3);
 
-    if (blackMatDirty) this.blackKeyInstanced.instanceMatrix.needsUpdate = true;
-    if (blackColorDirty && this.blackKeyInstanced.instanceColor) {
-      this.blackKeyInstanced.instanceColor.needsUpdate = true;
+    flushAttributeRange(this.blackKeyInstanced.instanceMatrix, blackMatMin, blackMatMax, 16);
+    if (this.blackKeyInstanced.instanceColor) {
+      flushAttributeRange(this.blackKeyInstanced.instanceColor, blackColorMin, blackColorMax, 3);
     }
-    if (blackEmDirty) this.blackEmissiveAttr.needsUpdate = true;
+    flushAttributeRange(this.blackEmissiveAttr, blackEmMin, blackEmMax, 3);
 
-    if (labelPosDirty) this.labelPosAttr.needsUpdate = true;
+    flushAttributeRange(this.labelPosAttr, labelMin, labelMax, 12);
 
-    if (activeStripCount > 0 || this.prevStripCount > 0) {
+    if (activeStripCount !== this.prevStripCount || (activeStripCount > 0 && stripsDirty)) {
       this.stripInstanced.count = activeStripCount;
       this.stripInstanced.visible = activeStripCount > 0;
       if (activeStripCount > 0) {
-        this.stripInstanced.instanceMatrix.needsUpdate = true;
-        if (this.stripInstanced.instanceColor) {
-          this.stripInstanced.instanceColor.needsUpdate = true;
-        }
+        flushAttributeRange(this.stripInterleaved, 0, activeStripCount - 1, 7);
       }
       this.prevStripCount = activeStripCount;
     }
 
-    // Update instanced ripple pool (zero allocations, 0 draw calls when idle)
+    // Update instanced ripple pool (single interleaved buffer, zero allocations, 0 draw calls when idle)
     let activeRippleCount = 0;
-    const te = this.tmpMatrix.elements;
+    const rippleArr = this.rippleInterleaved.array as Float32Array;
     for (let i = 0; i < this.ripplePool.length; i++) {
       const slot = this.ripplePool[i];
       if (!slot.active) continue;
@@ -1355,26 +1551,14 @@ export class PianoKeyboard3D {
         dip +
         0.015;
 
-      te[0] = scale;
-      te[1] = 0;
-      te[2] = 0;
-      te[3] = 0;
-      te[4] = 0;
-      te[5] = 1;
-      te[6] = 0;
-      te[7] = 0;
-      te[8] = 0;
-      te[9] = 0;
-      te[10] = scale;
-      te[11] = 0;
-      te[12] = slot.x;
-      te[13] = baseY;
-      te[14] = slot.z;
-      te[15] = 1;
-
-      this.rippleInstanced.setMatrixAt(activeRippleCount, this.tmpMatrix);
-      this.tmpColor.copy(slot.color).multiplyScalar(alpha);
-      this.rippleInstanced.setColorAt(activeRippleCount, this.tmpColor);
+      const rOff = activeRippleCount * 7;
+      rippleArr[rOff] = slot.x;
+      rippleArr[rOff + 1] = baseY;
+      rippleArr[rOff + 2] = slot.z;
+      rippleArr[rOff + 3] = scale;
+      rippleArr[rOff + 4] = slot.color.r * alpha;
+      rippleArr[rOff + 5] = slot.color.g * alpha;
+      rippleArr[rOff + 6] = slot.color.b * alpha;
       activeRippleCount++;
     }
 
@@ -1382,10 +1566,7 @@ export class PianoKeyboard3D {
       this.rippleInstanced.count = activeRippleCount;
       this.rippleInstanced.visible = activeRippleCount > 0;
       if (activeRippleCount > 0) {
-        this.rippleInstanced.instanceMatrix.needsUpdate = true;
-        if (this.rippleInstanced.instanceColor) {
-          this.rippleInstanced.instanceColor.needsUpdate = true;
-        }
+        flushAttributeRange(this.rippleInterleaved, 0, activeRippleCount - 1, 7);
         isAnimating = true;
       }
       this.prevRippleCount = activeRippleCount;
@@ -1408,8 +1589,10 @@ export class PianoKeyboard3D {
     if (Math.abs(this.damperLift - this.lastFlushedDamperLift) > 1e-4) {
       this.lastFlushedDamperLift = this.damperLift;
       this.damperBarGroup.position.y = this.damperLift * 0.045;
+      this.damperBarGroup.updateMatrix();
       this.damperBrassMat.emissiveIntensity = 0.22 + this.damperLift * 0.68;
       this.damperGlowMat.opacity = this.damperLift * 0.85;
+      this.damperLipMesh.visible = this.damperLift > 0.002;
     }
 
     return isAnimating;

@@ -171,34 +171,6 @@ function buildSolfegePhrases(
   return phrases;
 }
 
-function findActiveLeadIndex(
-  leadMelody: readonly LeadMelodyNote[],
-  beat: number,
-): { activeIdx: number; anchorIdx: number } {
-  if (leadMelody.length === 0) return { activeIdx: -1, anchorIdx: 0 };
-  let lo = 0;
-  let hi = leadMelody.length - 1;
-  let lastStarted = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (leadMelody[mid].startBeat <= beat + 0.03) {
-      lastStarted = mid;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  if (lastStarted < 0) {
-    return { activeIdx: -1, anchorIdx: 0 };
-  }
-  const note = leadMelody[lastStarted];
-  const inWindow = beat <= note.startBeat + Math.max(0.18, note.durationBeats) + 0.12;
-  return {
-    activeIdx: inWindow ? lastStarted : -1,
-    anchorIdx: lastStarted,
-  };
-}
-
 function findPhraseIndexForNote(phrases: readonly SolfegePhrase[], noteIdx: number): number {
   if (phrases.length === 0) return -1;
   let lo = 0;
@@ -224,17 +196,14 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
   const { lang } = useAppPreferences();
   const text = getUiText(lang).lyricsBar;
 
-  const [leadState, setLeadState] = useState<{ activeIdx: number; anchorIdx: number }>({
+  const [phraseIdx, setPhraseIdx] = useState<number>(0);
+  const leadStateRef = useRef<{ activeIdx: number; anchorIdx: number }>({
     activeIdx: -1,
     anchorIdx: 0,
   });
   const lastBeatRef = useRef<number>(0);
   const chipsRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    lastBeatRef.current = 0;
-    setLeadState({ activeIdx: -1, anchorIdx: 0 });
-  }, [song.id]);
+  const isOverflowingRef = useRef<boolean>(false);
 
   const phrases = useMemo(
     () =>
@@ -246,23 +215,154 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
     [leadMelody, song.timeSignature, song.pickupBeats],
   );
 
+  const phrasesRef = useRef(phrases);
+  phrasesRef.current = phrases;
+  const phraseIdxRef = useRef(phraseIdx);
+  phraseIdxRef.current = phraseIdx;
   const leadRef = useRef(leadMelody);
   leadRef.current = leadMelody;
 
-  // Imperative updater: only triggers React state update when the lead note index changes
+  useEffect(() => {
+    lastBeatRef.current = 0;
+    leadStateRef.current.activeIdx = -1;
+    leadStateRef.current.anchorIdx = 0;
+    setPhraseIdx(0);
+  }, [song.id]);
+
+  // Apply .is-current / .is-past classes directly onto existing chip spans (zero React churn)
+  const syncChipClasses = (
+    phrase: SolfegePhrase | null,
+    activeIdx: number,
+    anchorIdx: number,
+  ) => {
+    const chipsEl = chipsRef.current;
+    if (!chipsEl || !phrase) return;
+    const children = chipsEl.children;
+    const len = Math.min(children.length, phrase.notes.length);
+    let activeChild: HTMLElement | null = null;
+    for (let offset = 0; offset < len; offset++) {
+      const el = children[offset] as HTMLElement;
+      const globalIndex = phrase.startIndex + offset;
+      const isCurrent = globalIndex === activeIdx;
+      const isPast =
+        activeIdx >= 0
+          ? globalIndex < activeIdx
+          : anchorIdx > 0 && globalIndex <= anchorIdx;
+      el.classList.toggle('is-current', isCurrent);
+      el.classList.toggle('is-past', isPast);
+      if (isCurrent) activeChild = el;
+    }
+    if (isOverflowingRef.current && activeChild) {
+      activeChild.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
+  };
+
+  const hasPhrase = phraseIdx >= 0 && phraseIdx < phrases.length;
+  const containerWidthRef = useRef<number>(9999);
+
+  // Track horizontal overflow passively via ResizeObserver without forcing synchronous layout on desktop/iPad
+  useEffect(() => {
+    const chipsEl = chipsRef.current;
+    if (!chipsEl || !hasPhrase) {
+      isOverflowingRef.current = false;
+      return;
+    }
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const w = entry.contentRect.width;
+        containerWidthRef.current = w;
+        if (w < 460) {
+          isOverflowingRef.current = chipsEl.scrollWidth > w + 1;
+        } else {
+          isOverflowingRef.current = false;
+        }
+      });
+      ro.observe(chipsEl);
+    }
+    return () => {
+      ro?.disconnect();
+    };
+  }, [hasPhrase]);
+
+  // Re-check overflow on phrase/system switch ONLY on narrow mobile containers
+  useEffect(() => {
+    if (containerWidthRef.current >= 460) {
+      isOverflowingRef.current = false;
+      return;
+    }
+    const rafId = requestAnimationFrame(() => {
+      const el = chipsRef.current;
+      if (el) {
+        isOverflowingRef.current = el.scrollWidth > containerWidthRef.current + 1;
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [phraseIdx, solfegeSystem, phrases]);
+
+  // Imperative updater: updates chip classes directly within a phrase and only re-renders on phrase switch
   useEffect(() => {
     let lastLeadActive = -2;
     let lastLeadAnchor = -2;
+    let cursorIdx = 0;
+    let lastCursorBeat = Number.NaN;
 
     const update = (beat: number, _timeSec: number) => {
       lastBeatRef.current = beat;
       const leads = leadRef.current;
-      if (leads.length === 0) return;
-      const nextLead = findActiveLeadIndex(leads, beat);
-      if (nextLead.activeIdx !== lastLeadActive || nextLead.anchorIdx !== lastLeadAnchor) {
-        lastLeadActive = nextLead.activeIdx;
-        lastLeadAnchor = nextLead.anchorIdx;
-        setLeadState(nextLead);
+      const n = leads.length;
+      if (n === 0) return;
+
+      const targetBeat = beat + 0.03;
+      let lastStarted = -1;
+      if (beat >= lastCursorBeat && beat - lastCursorBeat < 4) {
+        let idx = cursorIdx;
+        while (idx < n && leads[idx].startBeat <= targetBeat) {
+          idx++;
+        }
+        lastStarted = idx - 1;
+        cursorIdx = idx;
+      } else {
+        let lo = 0;
+        let hi = n - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (leads[mid].startBeat <= targetBeat) {
+            lastStarted = mid;
+            lo = mid + 1;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        cursorIdx = lastStarted + 1;
+      }
+      lastCursorBeat = beat;
+
+      let activeIdx = -1;
+      let anchorIdx = 0;
+      if (lastStarted >= 0) {
+        const note = leads[lastStarted];
+        const inWindow = beat <= note.startBeat + Math.max(0.18, note.durationBeats) + 0.12;
+        activeIdx = inWindow ? lastStarted : -1;
+        anchorIdx = lastStarted;
+      }
+
+      if (activeIdx !== lastLeadActive || anchorIdx !== lastLeadAnchor) {
+        lastLeadActive = activeIdx;
+        lastLeadAnchor = anchorIdx;
+        leadStateRef.current.activeIdx = activeIdx;
+        leadStateRef.current.anchorIdx = anchorIdx;
+
+        const curPhrases = phrasesRef.current;
+        const nextPhraseIdx = findPhraseIndexForNote(curPhrases, anchorIdx);
+        if (nextPhraseIdx !== phraseIdxRef.current) {
+          phraseIdxRef.current = nextPhraseIdx;
+          setPhraseIdx(nextPhraseIdx);
+        } else if (nextPhraseIdx >= 0) {
+          syncChipClasses(curPhrases[nextPhraseIdx], activeIdx, anchorIdx);
+        }
       }
     };
 
@@ -275,26 +375,19 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
     };
   }, [beatUpdaterRef, song.id, leadMelody]);
 
-  const currentPhraseIdx = useMemo(
-    () => findPhraseIndexForNote(phrases, leadState.anchorIdx),
-    [phrases, leadState.anchorIdx],
-  );
-  const currentPhrase = currentPhraseIdx >= 0 ? phrases[currentPhraseIdx] : null;
+  const currentPhrase = phraseIdx >= 0 && phraseIdx < phrases.length ? phrases[phraseIdx] : null;
 
-  // Scroll the active chip into view ONLY when the chip strip actually overflows horizontally
-  // (e.g. narrow phone portrait), keeping desktop/iPad layout 100% stationary (deltaX = 0px).
+  // Sync chip highlight classes right after a phrase switch commit
   useEffect(() => {
-    const chipsEl = chipsRef.current;
-    if (!chipsEl || chipsEl.scrollWidth <= chipsEl.clientWidth + 1) return;
-    const activeChipEl = chipsEl.querySelector<HTMLElement>('.solfege-chip.is-current');
-    if (activeChipEl) {
-      activeChipEl.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-    }
-  }, [leadState.activeIdx, currentPhraseIdx, solfegeSystem]);
+    syncChipClasses(currentPhrase, leadStateRef.current.activeIdx, leadStateRef.current.anchorIdx);
+  }, [currentPhrase, solfegeSystem]);
 
   if (!currentPhrase) {
     return null;
   }
+
+  const renderActiveIdx = leadStateRef.current.activeIdx;
+  const renderAnchorIdx = leadStateRef.current.anchorIdx;
 
   return (
     <div className="lyrics-solfege-bar is-compact" aria-label={text.ariaLabel}>
@@ -325,11 +418,11 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
         <div ref={chipsRef} className="solfege-chips" aria-label={text.leadSolfegeLabel}>
           {currentPhrase.notes.map((note, offset) => {
             const globalIndex = currentPhrase.startIndex + offset;
-            const isCurrent = globalIndex === leadState.activeIdx;
+            const isCurrent = globalIndex === renderActiveIdx;
             const isPast =
-              leadState.activeIdx >= 0
-                ? globalIndex < leadState.activeIdx
-                : leadState.anchorIdx > 0 && globalIndex <= leadState.anchorIdx;
+              renderActiveIdx >= 0
+                ? globalIndex < renderActiveIdx
+                : renderAnchorIdx > 0 && globalIndex <= renderAnchorIdx;
             const label =
               solfegeSystem === 'fixed' ? note.solfegeFixed : note.solfegeMovable;
             return (

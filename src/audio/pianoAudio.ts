@@ -106,6 +106,8 @@ const LATENCY_SMOOTH_TAU_SEC = 0.6;
 const LATENCY_OUTLIER_WINDOW_SEC = 0.02;
 const LATENCY_MAX_STEP_SEC = 0.0004;
 const LATENCY_MAX_CLAMP_SEC = 0.25;
+const LATENCY_PROBE_INTERVAL_MS = 50;
+const VOICE_CLEANUP_SWEEP_MS = 180;
 
 const DAMPER_RELEASE_SEC = 0.28;
 const STEAL_RELEASE_SEC = 0.022;
@@ -147,7 +149,7 @@ interface ActiveVoice {
   nodesToDisconnect: AudioNode[];
   isReleasing: boolean;
   isDisposed: boolean;
-  cleanupTimer: number | null;
+  cleanupDeadlineMs: number;
 }
 
 interface ScheduledPedalEvent {
@@ -378,6 +380,11 @@ export class PianoAudioEngine {
 
   private readonly sampleBuffers = new Map<number, AudioBuffer>();
   private readonly loadedSampleMidis: number[] = [];
+  private readonly nearestSampleMidi = new Int16Array(128).fill(-1);
+  private readonly sampleMatchScratch: { midi: number; buffer: AudioBuffer } = {
+    midi: 0,
+    buffer: null as unknown as AudioBuffer,
+  };
   private loadStarted = false;
   private loadAborted = false;
   private abortControllers = new Set<AbortController>();
@@ -391,6 +398,8 @@ export class PianoAudioEngine {
   private readonly activeVoices = new Map<string, ActiveVoice>();
   private readonly sustainedVoices = new Set<ActiveVoice>();
   private readonly allVoices = new Set<ActiveVoice>();
+  private readonly pendingCleanupVoices = new Set<ActiveVoice>();
+  private cleanupSweepTimer: number | null = null;
   private readonly statusListeners = new Set<StatusListener>();
   private readonly audioStateListeners = new Set<(state: AudioContextState) => void>();
   private readonly contextRecreatedListeners = new Set<(ctx: AudioContext) => void>();
@@ -408,6 +417,11 @@ export class PianoAudioEngine {
   private lastSmoothPerfMs = 0;
   private lastSmoothSource: 'timestamp' | 'props' | 'none' = 'none';
   private lastLatencyProbeMs = 0;
+  private lastLatencySampleMs = 0;
+  private readonly latencyProbeResult: {
+    latencySec: number;
+    source: 'timestamp' | 'props' | 'none';
+  } = { latencySec: 0, source: 'none' };
   private highLatencySinceMs = 0;
   private highLatencyPeakSec = 0;
   private lastHighLatencyReportMs = 0;
@@ -552,8 +566,11 @@ export class PianoAudioEngine {
     latencySec: number;
     source: 'timestamp' | 'props' | 'none';
   } {
+    const out = this.latencyProbeResult;
     if (!ctx || ctx.state === 'closed') {
-      return { latencySec: 0, source: 'none' };
+      out.latencySec = 0;
+      out.source = 'none';
+      return out;
     }
     // Prefer the live hardware output timestamp when valid so backends where
     // outputLatency already includes baseLatency are not counted twice.
@@ -575,7 +592,9 @@ export class PianoAudioEngine {
             const heardContextTime = contextTime + ageMs / 1000;
             const impliedLatency = ctx.currentTime - heardContextTime;
             if (Number.isFinite(impliedLatency) && impliedLatency >= 0 && impliedLatency <= 2.0) {
-              return { latencySec: impliedLatency, source: 'timestamp' };
+              out.latencySec = impliedLatency;
+              out.source = 'timestamp';
+              return out;
             }
           }
         }
@@ -587,9 +606,13 @@ export class PianoAudioEngine {
       (Number.isFinite(ctx.outputLatency) ? ctx.outputLatency : 0) +
       (Number.isFinite(ctx.baseLatency) ? ctx.baseLatency : 0);
     if (raw > 0) {
-      return { latencySec: raw, source: 'props' };
+      out.latencySec = raw;
+      out.source = 'props';
+      return out;
     }
-    return { latencySec: 0, source: 'none' };
+    out.latencySec = 0;
+    out.source = 'none';
+    return out;
   }
 
   private recordLatencyTelemetry(
@@ -699,6 +722,7 @@ export class PianoAudioEngine {
     this.smoothedLatencyInitialized = false;
     this.lastSmoothPerfMs = 0;
     this.lastSmoothSource = 'none';
+    this.lastLatencySampleMs = 0;
   }
 
   /** Returns smoothed hardware output latency in seconds, clamped to [0, 0.25]. */
@@ -708,8 +732,17 @@ export class PianoAudioEngine {
       this.resetSmoothedLatency();
       return 0;
     }
-    const probe = this.measureRawOutputLatency(ctx);
     const nowMs = performance.now();
+    // Smooth filter tau is 600ms; sampling at 20Hz avoids per-frame IPC allocations at 120-165Hz
+    if (
+      this.smoothedLatencyInitialized &&
+      nowMs - this.lastLatencySampleMs < LATENCY_PROBE_INTERVAL_MS
+    ) {
+      return clamp(this.smoothedLatencySec, 0, LATENCY_MAX_CLAMP_SEC);
+    }
+    this.lastLatencySampleMs = nowMs;
+
+    const probe = this.measureRawOutputLatency(ctx);
     if (nowMs - this.lastLatencyProbeMs >= 500) {
       this.recordLatencyTelemetry(probe.latencySec, probe.source, nowMs);
     }
@@ -893,6 +926,9 @@ export class PianoAudioEngine {
     this.loadStarted = false;
     this.sampleBuffers.clear();
     this.loadedSampleMidis.length = 0;
+    this.nearestSampleMidi.fill(-1);
+    this.clearCleanupSweepTimer();
+    this.pendingCleanupVoices.clear();
 
     if (this.ctx) {
       if (this.handleCtxStateChange) {
@@ -1136,6 +1172,7 @@ export class PianoAudioEngine {
       this.sampleBuffers.set(midi, decoded);
       this.loadedSampleMidis.push(midi);
       this.loadedSampleMidis.sort((a, b) => a - b);
+      this.rebuildNearestSampleTable();
 
       // Promote to 'salamander' as soon as core middle-register samples are ready
       if (this.engineMode === 'loading' && this.sampleBuffers.size >= CORE_READY_THRESHOLD) {
@@ -1150,27 +1187,37 @@ export class PianoAudioEngine {
     }
   }
 
-  /** Finds nearest loaded Salamander sample within an acceptable pitch-shift window. */
-  private findNearestSample(midi: number): { midi: number; buffer: AudioBuffer } | null {
+  private rebuildNearestSampleTable(): void {
     const midis = this.loadedSampleMidis;
-    if (midis.length === 0) return null;
-
-    let bestMidi = midis[0];
-    let bestDist = Math.abs(midi - bestMidi);
-
-    for (let i = 1; i < midis.length; i++) {
-      const candidate = midis[i];
-      const dist = Math.abs(midi - candidate);
-      // Slight tie-break to higher sample pitched gently down for warmer sustain
-      if (dist < bestDist || (dist === bestDist && candidate > bestMidi)) {
-        bestDist = dist;
-        bestMidi = candidate;
-      }
+    if (midis.length === 0) {
+      this.nearestSampleMidi.fill(-1);
+      return;
     }
+    for (let midi = 0; midi < 128; midi++) {
+      let bestMidi = midis[0];
+      let bestDist = Math.abs(midi - bestMidi);
+      for (let i = 1; i < midis.length; i++) {
+        const candidate = midis[i];
+        const dist = Math.abs(midi - candidate);
+        if (dist < bestDist || (dist === bestDist && candidate > bestMidi)) {
+          bestDist = dist;
+          bestMidi = candidate;
+        }
+      }
+      this.nearestSampleMidi[midi] =
+        bestDist <= MAX_SAMPLE_PITCH_SHIFT_SEMITONES ? bestMidi : -1;
+    }
+  }
 
-    if (bestDist > MAX_SAMPLE_PITCH_SHIFT_SEMITONES) return null;
+  /** Finds nearest loaded Salamander sample within an acceptable pitch-shift window in O(1). */
+  private findNearestSample(midi: number): { midi: number; buffer: AudioBuffer } | null {
+    const bestMidi = midi >= 0 && midi < 128 ? this.nearestSampleMidi[midi] : -1;
+    if (bestMidi < 0) return null;
     const buffer = this.sampleBuffers.get(bestMidi);
-    return buffer ? { midi: bestMidi, buffer } : null;
+    if (!buffer) return null;
+    this.sampleMatchScratch.midi = bestMidi;
+    this.sampleMatchScratch.buffer = buffer;
+    return this.sampleMatchScratch;
   }
 
   /** Triggers a piano note using Tier 1 Salamander sample or Tier 2 warm synth. */
@@ -1297,7 +1344,7 @@ export class PianoAudioEngine {
       nodesToDisconnect: [source, filter, outputGain, panner],
       isReleasing: false,
       isDisposed: false,
-      cleanupTimer: null,
+      cleanupDeadlineMs: 0,
     };
 
     source.onended = () => {
@@ -1467,7 +1514,7 @@ export class PianoAudioEngine {
       nodesToDisconnect,
       isReleasing: false,
       isDisposed: false,
-      cleanupTimer: null,
+      cleanupDeadlineMs: 0,
     };
 
     const primarySource = sources[0];
@@ -1756,12 +1803,15 @@ export class PianoAudioEngine {
 
     this.stopAll();
     this.clearReverbFlushTimer();
+    this.clearCleanupSweepTimer();
+    this.pendingCleanupVoices.clear();
     this.stopMuted = false;
     this.statusListeners.clear();
     this.audioStateListeners.clear();
     this.contextRecreatedListeners.clear();
     this.sampleBuffers.clear();
     this.loadedSampleMidis.length = 0;
+    this.nearestSampleMidi.fill(-1);
 
     if (this.ctx && this.handleCtxStateChange) {
       try {
@@ -1889,13 +1939,8 @@ export class PianoAudioEngine {
       }
     }
 
-    if (voice.cleanupTimer !== null) {
-      globalThis.clearTimeout(voice.cleanupTimer);
-    }
     const waitMs = Math.max(30, Math.ceil((stopTime - now + 0.08) * 1000));
-    voice.cleanupTimer = globalThis.setTimeout(() => {
-      this.cleanupVoice(voice);
-    }, waitMs);
+    this.scheduleVoiceCleanup(voice, performance.now() + waitMs);
   }
 
   private releaseVoiceImmediate(voice: ActiveVoice, fadeSec: number): void {
@@ -1923,21 +1968,43 @@ export class PianoAudioEngine {
       }
     }
 
-    if (voice.cleanupTimer !== null) {
-      globalThis.clearTimeout(voice.cleanupTimer);
+    this.scheduleVoiceCleanup(voice, performance.now() + Math.ceil((fadeSec + 0.08) * 1000));
+  }
+
+  private clearCleanupSweepTimer(): void {
+    if (this.cleanupSweepTimer !== null) {
+      globalThis.clearInterval(this.cleanupSweepTimer);
+      this.cleanupSweepTimer = null;
     }
-    voice.cleanupTimer = globalThis.setTimeout(() => {
-      this.cleanupVoice(voice);
-    }, Math.ceil((fadeSec + 0.08) * 1000));
+  }
+
+  private scheduleVoiceCleanup(voice: ActiveVoice, deadlineMs: number): void {
+    voice.cleanupDeadlineMs = deadlineMs;
+    this.pendingCleanupVoices.add(voice);
+    if (this.cleanupSweepTimer === null) {
+      this.cleanupSweepTimer = globalThis.setInterval(() => {
+        const nowMs = performance.now();
+        for (const v of this.pendingCleanupVoices) {
+          if (v.isDisposed) {
+            this.pendingCleanupVoices.delete(v);
+          } else if (nowMs >= v.cleanupDeadlineMs) {
+            this.cleanupVoice(v);
+          }
+        }
+        if (this.pendingCleanupVoices.size === 0) {
+          this.clearCleanupSweepTimer();
+        }
+      }, VOICE_CLEANUP_SWEEP_MS);
+    }
   }
 
   private cleanupVoice(voice: ActiveVoice): void {
     if (voice.isDisposed) return;
     voice.isDisposed = true;
-
-    if (voice.cleanupTimer !== null) {
-      globalThis.clearTimeout(voice.cleanupTimer);
-      voice.cleanupTimer = null;
+    voice.cleanupDeadlineMs = 0;
+    this.pendingCleanupVoices.delete(voice);
+    if (this.pendingCleanupVoices.size === 0 && this.cleanupSweepTimer !== null) {
+      this.clearCleanupSweepTimer();
     }
 
     this.allVoices.delete(voice);

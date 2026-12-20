@@ -103,9 +103,7 @@ function createInitialSnapshot(song: SongDefinition, settings: VisualizerSetting
 
 interface DiscreteUiState {
   isPlaying: boolean;
-  currentDynamic: DynamicMarking;
   effectiveBpm: number;
-  scorePedalActive: boolean;
   totalBeats: number;
   totalTimeSec: number;
 }
@@ -260,45 +258,56 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   );
   const snapshotRef = useRef<PlaybackSnapshot>(initialSnapshot);
 
-  // Truly discrete UI state (updates only on play/pause, tempo, dynamic, pedal flip).
+  // Truly discrete UI state (updates only on play/pause, tempo, song length change).
   const [uiState, setUiState] = useState<DiscreteUiState>(() => ({
     isPlaying: initialSnapshot.isPlaying,
-    currentDynamic: initialSnapshot.currentDynamic,
     effectiveBpm: Math.round(initialSnapshot.effectiveBpm),
-    scorePedalActive: initialSnapshot.pedalActive,
     totalBeats: initialSnapshot.totalBeats,
     totalTimeSec: initialSnapshot.totalTimeSec,
   }));
+  const lastUiStateRef = useRef<DiscreteUiState>(uiState);
 
   // Separate throttled snapshot state used ONLY when sheet music view is mounted.
   const [sheetSnapshot, setSheetSnapshot] = useState<PlaybackSnapshot>(initialSnapshot);
   const lastSheetEmitTsRef = useRef<number>(0);
   const lastSheetActiveKeyRef = useRef<string>('');
 
-  // Imperative DOM/child updaters to keep steady 60–120fps playback at near-zero React renders.
+  // Imperative DOM/child updaters to keep steady 60–165fps playback at zero React renders.
   const progressUpdaterRef = useRef<
     ((beat: number, timeSec: number, totalBeats: number) => void) | null
   >(null);
+  const pedalUpdaterRef = useRef<((active: boolean) => void) | null>(null);
   const leadBeatUpdaterRef = useRef<((beat: number, timeSec: number) => void) | null>(null);
   const sceneWakeRef = useRef<(() => void) | null>(null);
   const sheetWakeRef = useRef<(() => void) | null>(null);
   const measureBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const dynamicBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const pedalBadgeRef = useRef<HTMLSpanElement | null>(null);
   const velocityFillRef = useRef<HTMLDivElement | null>(null);
-  const lastMeasureTextRef = useRef<string>('');
+  const lastMeasureNumRef = useRef<number>(-1);
+  const lastBeatNumRef = useRef<number>(-1);
+  const lastMeasureLangRef = useRef<AppLanguage>(lang);
+  const lastDynamicRef = useRef<DynamicMarking | null>(null);
+  const lastDynamicLangRef = useRef<AppLanguage>(lang);
+  const lastPedalUiRef = useRef<boolean | null>(null);
   const lastVelocityPctRef = useRef<number>(-1);
 
-  const effectivePedalActive = uiState.scorePedalActive || manualPedal;
   const beatUnitFactor = song.timeSignature.denominator === 8 ? 2 : 1;
   const beatUnitFactorRef = useRef(beatUnitFactor);
   beatUnitFactorRef.current = beatUnitFactor;
 
-  // Ensure snapshotRef always reflects manual sustain pedal state immediately
+  // Ensure snapshotRef and imperative pedal UI always reflect manual sustain pedal immediately
   useEffect(() => {
     const cur = snapshotRef.current;
     const mergedPedal = cur.pedalActive || manualPedal;
     if (mergedPedal !== cur.pedalActive) {
       snapshotRef.current = { ...cur, pedalActive: mergedPedal };
       sceneWakeRef.current?.();
+    }
+    if (mergedPedal !== lastPedalUiRef.current) {
+      lastPedalUiRef.current = mergedPedal;
+      pedalBadgeRef.current?.classList.toggle('active', mergedPedal);
+      pedalUpdaterRef.current?.(mergedPedal);
     }
   }, [manualPedal]);
 
@@ -318,18 +327,45 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       next.totalBeats,
     );
 
+    const curLang = langRef.current;
     const measureEl = measureBadgeRef.current;
     if (measureEl) {
-      const text = formatMeasureBeat(
-        next.currentMeasure,
-        next.currentBeatInMeasure,
-        beatUnitFactorRef.current,
-        langRef.current,
-      );
-      if (text !== lastMeasureTextRef.current) {
-        lastMeasureTextRef.current = text;
-        measureEl.textContent = text;
+      const displayBeatNum = Math.floor(next.currentBeatInMeasure * beatUnitFactorRef.current) + 1;
+      if (
+        next.currentMeasure !== lastMeasureNumRef.current ||
+        displayBeatNum !== lastBeatNumRef.current ||
+        curLang !== lastMeasureLangRef.current
+      ) {
+        lastMeasureNumRef.current = next.currentMeasure;
+        lastBeatNumRef.current = displayBeatNum;
+        lastMeasureLangRef.current = curLang;
+        measureEl.textContent = formatMeasureBeat(
+          next.currentMeasure,
+          next.currentBeatInMeasure,
+          beatUnitFactorRef.current,
+          curLang,
+        );
       }
+    }
+
+    const dynEl = dynamicBadgeRef.current;
+    if (dynEl) {
+      const dyn = next.currentDynamic;
+      if (dyn !== lastDynamicRef.current || curLang !== lastDynamicLangRef.current) {
+        lastDynamicRef.current = dyn;
+        lastDynamicLangRef.current = curLang;
+        dynEl.className = `hud-badge hud-badge-dynamic dyn-${dyn}`;
+        const labelZh = dynamicToLabelZh(dyn);
+        dynEl.textContent = curLang === 'en' ? dyn : labelZh;
+        dynEl.title = `${MUSIC_TERM_LABELS.dynamic} · ${labelZh}`;
+      }
+    }
+
+    const effectivePedal = next.pedalActive || manualPedalRef.current;
+    if (effectivePedal !== lastPedalUiRef.current) {
+      lastPedalUiRef.current = effectivePedal;
+      pedalBadgeRef.current?.classList.toggle('active', effectivePedal);
+      pedalUpdaterRef.current?.(effectivePedal);
     }
 
     const velEl = velocityFillRef.current;
@@ -366,7 +402,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     solfegeVoiceAudio.setSongOctaveShift(loadedLeadMelody, song.timeSignature);
     setLeadMelody(loadedLeadMelody);
 
-    lastMeasureTextRef.current = '';
+    lastMeasureNumRef.current = -1;
+    lastBeatNumRef.current = -1;
+    lastDynamicRef.current = null;
+    lastPedalUiRef.current = null;
     lastVelocityPctRef.current = -1;
     lastSheetEmitTsRef.current = 0;
     lastSheetActiveKeyRef.current = '';
@@ -378,7 +417,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         engine.pause();
         return;
       }
-      const merged = manualPedalRef.current
+      const merged = manualPedalRef.current && !next.pedalActive
         ? { ...next, pedalActive: true }
         : next;
       snapshotRef.current = merged;
@@ -389,25 +428,24 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       sceneWakeRef.current?.();
       sheetWakeRef.current?.();
 
-      // Discrete HUD / ControlBar React state (changes rarely)
+      // Discrete HUD / ControlBar React state (guarded to avoid per-frame closure allocations)
       const roundedBpm = Math.round(next.effectiveBpm);
-      setUiState((prev) =>
-        prev.isPlaying === next.isPlaying &&
-        prev.currentDynamic === next.currentDynamic &&
-        prev.effectiveBpm === roundedBpm &&
-        prev.scorePedalActive === next.pedalActive &&
-        prev.totalBeats === next.totalBeats &&
-        prev.totalTimeSec === next.totalTimeSec
-          ? prev
-          : {
-              isPlaying: next.isPlaying,
-              currentDynamic: next.currentDynamic,
-              effectiveBpm: roundedBpm,
-              scorePedalActive: next.pedalActive,
-              totalBeats: next.totalBeats,
-              totalTimeSec: next.totalTimeSec,
-            },
-      );
+      const prevUi = lastUiStateRef.current;
+      if (
+        prevUi.isPlaying !== next.isPlaying ||
+        prevUi.effectiveBpm !== roundedBpm ||
+        prevUi.totalBeats !== next.totalBeats ||
+        prevUi.totalTimeSec !== next.totalTimeSec
+      ) {
+        const nextUi: DiscreteUiState = {
+          isPlaying: next.isPlaying,
+          effectiveBpm: roundedBpm,
+          totalBeats: next.totalBeats,
+          totalTimeSec: next.totalTimeSec,
+        };
+        lastUiStateRef.current = nextUi;
+        setUiState(nextUi);
+      }
 
       // Only push throttled snapshots to SheetMusicView when sheet mode is active
       if (settingsRef.current.mode === 'sheet') {
@@ -556,8 +594,13 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     }
     if (settings.mode === 'sheet') {
       setSheetSnapshot(snapshotRef.current);
-    } else if (settings.showDynamics) {
-      lastVelocityPctRef.current = -1;
+    } else {
+      if (settings.showDynamics) {
+        lastVelocityPctRef.current = -1;
+      }
+      if (settings.showPedal) {
+        lastPedalUiRef.current = null;
+      }
       syncDomFromSnapshot(snapshotRef.current);
     }
   }, [settings, syncDomFromSnapshot]);
@@ -860,10 +903,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       effectiveBpm: uiState.effectiveBpm,
       totalBeats: uiState.totalBeats,
       totalTimeSec: uiState.totalTimeSec,
-      pedalActive: effectivePedalActive,
-      currentDynamic: uiState.currentDynamic,
+      pedalActive: manualPedal,
     }),
-    [initialSnapshot, uiState, effectivePedalActive],
+    [initialSnapshot, uiState, manualPedal],
   );
 
   const initialMeasureText = formatMeasureBeat(
@@ -873,7 +915,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     lang,
   );
   useEffect(() => {
-    lastMeasureTextRef.current = '';
+    lastMeasureNumRef.current = -1;
+    lastDynamicRef.current = null;
     syncDomFromSnapshot(snapshotRef.current);
   }, [lang, syncDomFromSnapshot]);
   const tempoMarkingBilingual = useMemo(
@@ -951,8 +994,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const displaySongTitle = lang === 'en' ? song.titleEn || song.titleZh : song.titleZh;
   const displayComposer = formatComposerForLang(song.composer, lang);
   const keyBadgeText = lang === 'en' ? song.keySignature.labelEn : song.keySignature.labelZh;
+  const initialDynamic = initialSnapshot.currentDynamic;
   const dynamicBadgeText =
-    lang === 'en' ? uiState.currentDynamic : dynamicToLabelZh(uiState.currentDynamic);
+    lang === 'en' ? initialDynamic : dynamicToLabelZh(initialDynamic);
 
   return (
     <div className="visualizer-page">
@@ -1025,14 +1069,16 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             {initialMeasureText}
           </span>
           <span
-            className={`hud-badge hud-badge-dynamic dyn-${uiState.currentDynamic}`}
-            title={`${MUSIC_TERM_LABELS.dynamic} · ${dynamicToLabelZh(uiState.currentDynamic)}`}
+            ref={dynamicBadgeRef}
+            className={`hud-badge hud-badge-dynamic dyn-${initialDynamic}`}
+            title={`${MUSIC_TERM_LABELS.dynamic} · ${dynamicToLabelZh(initialDynamic)}`}
           >
             {dynamicBadgeText}
           </span>
           {settings.showPedal && (
             <span
-              className={`hud-badge hud-badge-pedal ${effectivePedalActive ? 'active' : ''}`}
+              ref={pedalBadgeRef}
+              className={`hud-badge hud-badge-pedal ${manualPedal ? 'active' : ''}`}
               title={
                 lang === 'en'
                   ? 'Sustain Pedal (hold Shift)'
@@ -1245,9 +1291,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         snapshot={controlBarSnapshot}
         snapshotRef={snapshotRef}
         progressUpdaterRef={progressUpdaterRef}
+        pedalUpdaterRef={pedalUpdaterRef}
         settings={settings}
         showPedal={settings.showPedal}
-        pedalActive={effectivePedalActive}
+        pedalActive={manualPedal}
         onManualPedalChange={setPointerPedal}
         onTogglePlay={handleTogglePlay}
         onRestart={handleRestart}

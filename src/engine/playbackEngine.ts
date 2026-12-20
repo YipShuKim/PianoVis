@@ -18,7 +18,7 @@ import {
   type LeadMelodyNote,
 } from '../utils/leadMelody';
 
-const LOOKAHEAD_BEATS = 12;
+const EMPTY_NOTES: NoteEvent[] = [];
 /** Hardware audio-clock lookahead window in seconds (immune to UI stalls). */
 const LOOKAHEAD_SEC = 0.18;
 /** Scheduler timer interval driven from an off-main-thread Web Worker. */
@@ -180,6 +180,36 @@ export class PlaybackEngine {
 
   private disposed = false;
 
+  // Pre-allocated scratch buffers & incremental cursors for zero-alloc steady playback
+  private readonly activeNotesScratch: NoteEvent[] = [];
+  private lastActiveNotes: NoteEvent[] = EMPTY_NOTES;
+  private readonly releaseScratch: NoteEvent[] = [];
+  private activeCursorIdx = 0;
+  private activeCursorBeat = Number.NaN;
+  private pedalCursorIdx = 0;
+  private pedalCursorBeat = Number.NaN;
+  private dynamicCursorIdx = 0;
+  private dynamicCursorBeat = Number.NaN;
+  private readonly clockReadResult: { clockTime: number; kind: 'audio' | 'perf' } = {
+    clockTime: 0,
+    kind: 'perf',
+  };
+  private readonly clockContResult: { clockTime: number; useAudio: boolean } = {
+    clockTime: 0,
+    useAudio: false,
+  };
+
+  private resetQueryCursors(): void {
+    this.activeCursorIdx = 0;
+    this.activeCursorBeat = Number.NaN;
+    this.pedalCursorIdx = 0;
+    this.pedalCursorBeat = Number.NaN;
+    this.dynamicCursorIdx = 0;
+    this.dynamicCursorBeat = Number.NaN;
+    this.activeNotesScratch.length = 0;
+    this.lastActiveNotes = EMPTY_NOTES;
+  }
+
   /**
    * Binds an external hardware clock (typically Web Audio `AudioContext.currentTime`
    * + `outputLatency`). Falls back seamlessly to `performance.now() / 1000` when
@@ -256,6 +286,7 @@ export class PlaybackEngine {
     this.currentBeat = 0;
     this.anchorBeat = 0;
     this.resetVisualClock();
+    this.resetQueryCursors();
     this.pedalActive = false;
     this.resetScheduleCursors(0);
     this.emitSnapshot();
@@ -315,6 +346,7 @@ export class PlaybackEngine {
     this.currentBeat = 0;
     this.anchorBeat = 0;
     this.resetVisualClock();
+    this.resetQueryCursors();
     this.resetScheduleCursors(0);
     this.releaseAllScheduledNotes();
     this.emitCancelScheduled();
@@ -329,6 +361,7 @@ export class PlaybackEngine {
     const clamped = Math.max(0, Math.min(this.song.totalBeats, beat));
     this.currentBeat = clamped;
     this.scheduleEpoch++;
+    this.resetQueryCursors();
     this.releaseAllScheduledNotes();
     this.emitCancelScheduled();
     this.resetScheduleCursors(clamped);
@@ -362,6 +395,9 @@ export class PlaybackEngine {
     }
 
     this.settings = { ...settings };
+    if (handChanged) {
+      this.resetQueryCursors();
+    }
 
     if (this.isPlaying && (tempoChanged || handChanged || metronomeChanged)) {
       this.scheduleEpoch++;
@@ -459,6 +495,8 @@ export class PlaybackEngine {
     this.leadMelodyIdSet.clear();
     this.scheduledNoteMap.clear();
     this.scheduledLeadNote = null;
+    this.resetQueryCursors();
+    this.releaseScratch.length = 0;
     this.clockSource = null;
     this.snapshotListeners.clear();
     this.noteOnListeners.clear();
@@ -479,6 +517,7 @@ export class PlaybackEngine {
   private readClock(): { clockTime: number; kind: 'audio' | 'perf' } {
     const perfNowMs = performance.now();
     const perfSec = perfNowMs / 1000;
+    const out = this.clockReadResult;
     if (this.clockSource) {
       const running = this.clockSource.isRunning
         ? this.clockSource.isRunning()
@@ -488,23 +527,33 @@ export class PlaybackEngine {
         if (!this.isPlaying || this.lastRawAudioTime < 0) {
           this.lastRawAudioTime = rawAudio;
           this.lastRawAdvancePerfMs = perfNowMs;
-          return { clockTime: rawAudio, kind: 'audio' };
+          out.clockTime = rawAudio;
+          out.kind = 'audio';
+          return out;
         }
         if (rawAudio > this.lastRawAudioTime + 1e-4) {
           this.lastRawAudioTime = rawAudio;
           this.lastRawAdvancePerfMs = perfNowMs;
-          return { clockTime: rawAudio, kind: 'audio' };
+          out.clockTime = rawAudio;
+          out.kind = 'audio';
+          return out;
         }
         // Detect frozen iOS/iPadOS WebKit hardware clock without thrashing mid-song
         // on transient GC/rotation frame drops (600ms at start vs 1500ms mid-song).
         const stallThresholdMs = rawAudio < 0.05 ? 600 : 1500;
         if (perfNowMs - this.lastRawAdvancePerfMs >= stallThresholdMs) {
-          return { clockTime: perfSec, kind: 'perf' };
+          out.clockTime = perfSec;
+          out.kind = 'perf';
+          return out;
         }
-        return { clockTime: rawAudio, kind: 'audio' };
+        out.clockTime = rawAudio;
+        out.kind = 'audio';
+        return out;
       }
     }
-    return { clockTime: perfSec, kind: 'perf' };
+    out.clockTime = perfSec;
+    out.kind = 'perf';
+    return out;
   }
 
   private reanchorClock(beat: number, applyPreroll: boolean): void {
@@ -520,6 +569,7 @@ export class PlaybackEngine {
 
   private ensureClockContinuity(): { clockTime: number; useAudio: boolean } {
     const { clockTime, kind } = this.readClock();
+    const out = this.clockContResult;
     if (kind !== this.activeClockKind) {
       // Seamless handoff between performance.now fallback and hardware AudioContext.
       const prevBeat = this.currentBeat;
@@ -553,7 +603,9 @@ export class PlaybackEngine {
         this.lastScheduledPedalState = pState;
         this.emitPedalChange(pState, handoffWhen);
       }
-      return { clockTime, useAudio: kind === 'audio' };
+      out.clockTime = clockTime;
+      out.useAudio = kind === 'audio';
+      return out;
     }
     if (clockTime < this.anchorClockTime - 0.5) {
       // Unexpected backwards clock jump — re-anchor safely.
@@ -561,7 +613,9 @@ export class PlaybackEngine {
       this.anchorClockTime = clockTime;
       this.resetVisualClock();
     }
-    return { clockTime, useAudio: kind === 'audio' };
+    out.clockTime = clockTime;
+    out.useAudio = kind === 'audio';
+    return out;
   }
 
   private computeVisualBeat(): number {
@@ -701,7 +755,8 @@ export class PlaybackEngine {
 
     // 2. Schedule noteOff for previously started notes ending within horizon
     if (this.scheduledNoteMap.size > 0) {
-      const toRelease: NoteEvent[] = [];
+      const toRelease = this.releaseScratch;
+      toRelease.length = 0;
       for (const note of this.scheduledNoteMap.values()) {
         const endBeat = note.startBeat + note.durationBeats;
         if (endBeat <= horizonBeat + BEAT_EPS) {
@@ -720,8 +775,12 @@ export class PlaybackEngine {
           note,
           this.beatToWhen(note.startBeat + note.durationBeats, useAudio),
         );
-        if (this.scheduleEpoch !== epoch) return;
+        if (this.scheduleEpoch !== epoch) {
+          toRelease.length = 0;
+          return;
+        }
       }
+      toRelease.length = 0;
     }
 
     // 3. Schedule noteOn (and noteOff if short note finishes inside horizon)
@@ -913,8 +972,8 @@ export class PlaybackEngine {
         totalTimeSec: 0,
         currentMeasure: 1,
         currentBeatInMeasure: 0,
-        activeNotes: [],
-        upcomingNotes: [],
+        activeNotes: EMPTY_NOTES,
+        upcomingNotes: EMPTY_NOTES,
         pedalActive: false,
         currentDynamic: 'mf',
         effectiveBpm: 0,
@@ -924,14 +983,23 @@ export class PlaybackEngine {
     const tempoScale = Math.max(0.1, this.settings.tempoScale || 1);
     const effectiveBpm = song.bpm * tempoScale;
     const secondsPerBeat = 60 / effectiveBpm;
-    const measureInfo = beatToMeasureInfo(
-      this.currentBeat,
-      song.timeSignature,
-      song.pickupBeats ?? 0,
-    );
+
+    // Inline measure computation (matches beatToMeasureInfo without object allocation)
+    const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
+    const pickup = song.pickupBeats && song.pickupBeats > 0 ? song.pickupBeats : 0;
+    const eps = 1e-9;
+    let currentMeasure: number;
+    let currentBeatInMeasure: number;
+    if (pickup > 0 && this.currentBeat + eps < pickup) {
+      currentMeasure = 0;
+      currentBeatInMeasure = Math.max(0, this.currentBeat);
+    } else {
+      const shifted = Math.max(0, this.currentBeat - pickup) + eps;
+      currentMeasure = Math.floor(shifted / beatsPerMeasure) + 1;
+      currentBeatInMeasure = Math.max(0, (shifted % beatsPerMeasure) - eps);
+    }
 
     const activeNotes = this.collectActiveNotes(this.currentBeat);
-    const upcomingNotes = this.collectUpcomingNotes(this.currentBeat);
     const currentDynamic = this.computeCurrentDynamic(this.currentBeat, activeNotes);
 
     return {
@@ -940,10 +1008,10 @@ export class PlaybackEngine {
       totalBeats: song.totalBeats,
       currentTimeSec: this.currentBeat * secondsPerBeat,
       totalTimeSec: song.totalBeats * secondsPerBeat,
-      currentMeasure: measureInfo.measure,
-      currentBeatInMeasure: measureInfo.beatInMeasure,
+      currentMeasure,
+      currentBeatInMeasure,
       activeNotes,
-      upcomingNotes,
+      upcomingNotes: EMPTY_NOTES,
       pedalActive: this.pedalActive,
       currentDynamic,
       effectiveBpm,
@@ -968,48 +1036,88 @@ export class PlaybackEngine {
   }
 
   private collectActiveNotes(beat: number): NoteEvent[] {
-    if (!this.song) return [];
+    if (!this.song) return EMPTY_NOTES;
     const notes = this.song.notes;
+    const n = notes.length;
+    if (n === 0) return EMPTY_NOTES;
+
     const minStart = beat - this.maxNoteDuration - BEAT_EPS;
-    const startIdx = this.lowerBoundStartBeat(notes, minStart);
-    const active: NoteEvent[] = [];
-    for (let i = startIdx; i < notes.length; i++) {
+    let startIdx: number;
+    if (
+      beat >= this.activeCursorBeat &&
+      beat - this.activeCursorBeat < 4
+    ) {
+      startIdx = this.activeCursorIdx;
+      while (startIdx < n && notes[startIdx].startBeat < minStart) {
+        startIdx++;
+      }
+    } else {
+      startIdx = this.lowerBoundStartBeat(notes, minStart);
+    }
+    this.activeCursorIdx = startIdx;
+    this.activeCursorBeat = beat;
+
+    const handMode = this.settings.handMode;
+    const scratch = this.activeNotesScratch;
+    scratch.length = 0;
+    for (let i = startIdx; i < n; i++) {
       const note = notes[i];
       if (note.startBeat > beat + BEAT_EPS) break;
       const endBeat = note.startBeat + note.durationBeats;
       if (
         beat + BEAT_EPS >= note.startBeat &&
         beat < endBeat - BEAT_EPS &&
-        matchesHandMode(note, this.settings.handMode)
+        (handMode === 'both' || note.hand === handMode)
       ) {
-        active.push(note);
+        scratch.push(note);
       }
     }
-    return active;
-  }
 
-  private collectUpcomingNotes(beat: number): NoteEvent[] {
-    if (!this.song) return [];
-    const notes = this.song.notes;
-    const horizon = beat + LOOKAHEAD_BEATS;
-    const startIdx = this.lowerBoundStartBeat(notes, beat - BEAT_EPS);
-    const upcoming: NoteEvent[] = [];
-    for (let i = startIdx; i < notes.length; i++) {
-      const note = notes[i];
-      if (note.startBeat > horizon + BEAT_EPS) break;
-      if (matchesHandMode(note, this.settings.handMode)) {
-        upcoming.push(note);
-      }
+    if (scratch.length === 0) {
+      this.lastActiveNotes = EMPTY_NOTES;
+      return EMPTY_NOTES;
     }
-    return upcoming;
+
+    const prev = this.lastActiveNotes;
+    if (prev.length === scratch.length) {
+      let same = true;
+      for (let i = 0; i < scratch.length; i++) {
+        if (prev[i] !== scratch[i]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return prev;
+    }
+
+    const next = scratch.slice();
+    this.lastActiveNotes = next;
+    return next;
   }
 
   private computePedalActiveAtBeat(beat: number): boolean {
     if (!this.song) return false;
     const pedalEvents = this.song.pedalEvents;
+    const n = pedalEvents.length;
+    if (n === 0) return false;
+
     const pMinStart = beat - this.maxPedalDuration - BEAT_EPS;
-    const pStartIdx = this.lowerBoundStartBeat(pedalEvents, pMinStart);
-    for (let i = pStartIdx; i < pedalEvents.length; i++) {
+    let pStartIdx: number;
+    if (
+      beat >= this.pedalCursorBeat &&
+      beat - this.pedalCursorBeat < 4
+    ) {
+      pStartIdx = this.pedalCursorIdx;
+      while (pStartIdx < n && pedalEvents[pStartIdx].startBeat < pMinStart) {
+        pStartIdx++;
+      }
+    } else {
+      pStartIdx = this.lowerBoundStartBeat(pedalEvents, pMinStart);
+    }
+    this.pedalCursorIdx = pStartIdx;
+    this.pedalCursorBeat = beat;
+
+    for (let i = pStartIdx; i < n; i++) {
       const ev = pedalEvents[i];
       if (ev.startBeat > beat + BEAT_EPS) break;
       if (beat < ev.endBeat - BEAT_EPS) {
@@ -1058,18 +1166,32 @@ export class PlaybackEngine {
     if (this.song && this.song.dynamics.length > 0) {
       const dynamics = this.song.dynamics;
       const target = beat + BEAT_EPS;
-      let lo = 0;
-      let hi = dynamics.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        if (dynamics[mid].beat <= target) {
-          lo = mid + 1;
-        } else {
-          hi = mid;
+      let idx: number;
+      if (
+        beat >= this.dynamicCursorBeat &&
+        beat - this.dynamicCursorBeat < 4
+      ) {
+        idx = this.dynamicCursorIdx;
+        while (idx < dynamics.length && dynamics[idx].beat <= target) {
+          idx++;
         }
+      } else {
+        let lo = 0;
+        let hi = dynamics.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          if (dynamics[mid].beat <= target) {
+            lo = mid + 1;
+          } else {
+            hi = mid;
+          }
+        }
+        idx = lo;
       }
-      if (lo > 0) {
-        return dynamics[lo - 1].marking;
+      this.dynamicCursorIdx = idx;
+      this.dynamicCursorBeat = beat;
+      if (idx > 0) {
+        return dynamics[idx - 1].marking;
       }
     }
 

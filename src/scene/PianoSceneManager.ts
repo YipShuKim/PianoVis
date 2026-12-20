@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type {
+  NoteEvent,
   PlaybackSnapshot,
   SongDefinition,
   VisualizerSettings,
 } from '../types/piano';
+import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
 import {
   KEY_BACK_Z,
   KEY_FRONT_Z,
@@ -118,6 +120,10 @@ export class PianoSceneManager {
 
   private readonly callbacks: PianoSceneCallbacks;
   private readonly activePointers = new Map<number, number>(); // pointerId -> midi
+  private readonly resolvedTwoHand: { left: NoteEvent[]; right: NoteEvent[] } = {
+    left: [],
+    right: [],
+  };
 
   private latestSnapshot: PlaybackSnapshot | null = null;
   private snapshotRef: { current: PlaybackSnapshot } | null = null;
@@ -243,17 +249,29 @@ export class PianoSceneManager {
 
     // Lean 3-light concert-hall rig (avoids expensive per-pixel PointLight + redundant fill light)
     this.hemiLight = new THREE.HemisphereLight(0xc2d4f0, 0x2d2418, 0.88);
+    this.hemiLight.matrixAutoUpdate = false;
+    this.hemiLight.updateMatrix();
+    this.hemiLight.updateMatrixWorld(true);
+    this.hemiLight.matrixWorldAutoUpdate = false;
     this.scene.add(this.hemiLight);
 
     // Warm overhead/front concert key light (also pulses subtly with active note density)
     this.keyLight = new THREE.DirectionalLight(0xfff1d4, this.keyLightBaseIntensity);
     this.keyLight.position.set(2.2, 8.8, 6.2);
     this.keyLight.castShadow = false;
+    this.keyLight.matrixAutoUpdate = false;
+    this.keyLight.updateMatrix();
+    this.keyLight.updateMatrixWorld(true);
+    this.keyLight.matrixWorldAutoUpdate = false;
     this.scene.add(this.keyLight);
 
     // Cool sapphire rim light from back-left carving out ebony & translucent glass contours
     this.rimLight = new THREE.DirectionalLight(0x60a5fa, 1.22);
     this.rimLight.position.set(-7.5, 4.8, -6.5);
+    this.rimLight.matrixAutoUpdate = false;
+    this.rimLight.updateMatrix();
+    this.rimLight.updateMatrixWorld(true);
+    this.rimLight.matrixWorldAutoUpdate = false;
     this.scene.add(this.rimLight);
 
     // 3D subsystems sharing exact musicTheory geometry constants
@@ -390,18 +408,16 @@ export class PianoSceneManager {
   public requestRender(): void {
     if (this.disposed || this.contextLost) return;
     this.needsRender = true;
+    if (this.rafId !== null) return;
     if (typeof document !== 'undefined' && document.hidden) {
-      this.cancelScheduledFrame();
       this.resetJankWindow();
       this.setRenderActivity(false);
       return;
     }
-    if (this.rafId === null) {
-      this.lastFrameTime = performance.now();
-      this.resetJankWindow();
-      this.setRenderActivity(true);
-      this.rafId = requestAnimationFrame(this.boundTick);
-    }
+    this.lastFrameTime = performance.now();
+    this.resetJankWindow();
+    this.setRenderActivity(true);
+    this.rafId = requestAnimationFrame(this.boundTick);
   }
 
   private areHandsStillAnimating(settings: VisualizerSettings): boolean {
@@ -420,11 +436,13 @@ export class PianoSceneManager {
         inputsChanged?: boolean;
       };
     };
-    for (const rig of [handsInternal.leftRig, handsInternal.rightRig]) {
-      if (!rig) continue;
-      // Do not spin while waiting on GLB download; onHandAdded wakes the loop on arrival.
-      if (!rig.loaded) continue;
-      if (rig.inputsChanged || !rig.lastSettled) return true;
+    const leftRig = handsInternal.leftRig;
+    if (leftRig && leftRig.loaded && (leftRig.inputsChanged || !leftRig.lastSettled)) {
+      return true;
+    }
+    const rightRig = handsInternal.rightRig;
+    if (rightRig && rightRig.loaded && (rightRig.inputsChanged || !rightRig.lastSettled)) {
+      return true;
     }
     return false;
   }
@@ -1074,6 +1092,8 @@ export class PianoSceneManager {
       this.songCenterX = bounds.centerX;
       this.songSpanWidth = bounds.width;
       this.keyLight.position.x = this.songCenterX + 2.2;
+      this.keyLight.updateMatrix();
+      this.keyLight.updateMatrixWorld(true);
       this.cameraTargetDirty = true;
       this.cameraSettled = false;
 
@@ -1162,6 +1182,13 @@ export class PianoSceneManager {
 
       const snap = this.hands.contactSnapshot(playback, song, settings);
 
+      // Resolve physical two-hand notes once per frame and share across keyboard & waterfall
+      resolvePhysicalTwoHandNotes(
+        snap.activeNotes,
+        this.resolvedTwoHand.left,
+        this.resolvedTwoHand.right,
+      );
+
       // 1. Update keyboard (key presses, glows, labels, ripples)
       const keyboardAnimating = this.keyboard.update(
         dt,
@@ -1169,10 +1196,17 @@ export class PianoSceneManager {
         this.latestManualNotes,
         snap.pedalActive,
         settings,
+        this.resolvedTwoHand,
       );
 
       // 2. Update 3D waterfall notes runway
-      const waterfallAnimating = this.waterfall.update(dt, snap, snap.displaySong, settings);
+      const waterfallAnimating = this.waterfall.update(
+        dt,
+        snap,
+        snap.displaySong,
+        settings,
+        this.resolvedTwoHand,
+      );
 
       // 3. Update articulated translucent hands (after keyboard so key dip syncs 1:1)
       this.hands.update(dt, snap, settings, this.keyboard, song.keySignature);
@@ -1350,6 +1384,8 @@ export class PianoSceneManager {
     this.latestSong = null;
     this.latestSettings = null;
     this.latestManualNotes = [];
+    this.resolvedTwoHand.left.length = 0;
+    this.resolvedTwoHand.right.length = 0;
 
     this.renderer.dispose();
     try {

@@ -191,6 +191,9 @@ function buildCatalog(): SongCatalogEntry[] {
   }
 
   for (const entry of PD_BURG_CZERNY_CATALOG) {
+    pushUnique(entry);
+  }
+
   for (const entry of PD_BEYER_HANON_CATALOG) {
     pushUnique(entry);
   }
@@ -208,6 +211,9 @@ function buildCatalog(): SongCatalogEntry[] {
   }
 
   for (const entry of PD_BACH_CATALOG) {
+    pushUnique(entry);
+  }
+
   for (const entry of PD_ROMANTIC_CATALOG) {
     pushUnique(entry);
   }

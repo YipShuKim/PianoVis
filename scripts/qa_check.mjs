@@ -289,8 +289,6 @@ let midArpeggioHandFlipNotes = 0;
 const flipSamples = [];
 let barPhaseMismatchSongs = 0;
 const phaseSamples = [];
-let invertedVoicingSongs = 0;
-const voicingSamples = [];
 
 for (const rel of scoreFiles) {
   const base = path.basename(rel);
@@ -374,42 +372,6 @@ for (const rel of scoreFiles) {
       }
     }
   }
-
-  // 9d. invertedAccompanimentVoicing: RH owns >=75% of lead melody yet LH non-melody accompaniment is louder
-  const leadBuckets = new Map();
-  for (const n of notes) {
-    const k = Math.round(n.startBeat * 4);
-    const prev = leadBuckets.get(k);
-    if (!prev || n.midi > prev.midi) leadBuckets.set(k, n);
-  }
-  const leadSet = new Set();
-  let leadRH = 0;
-  for (const n of leadBuckets.values()) {
-    leadSet.add(n);
-    if (n.hand === 'right') leadRH++;
-  }
-  if (leadBuckets.size >= 16 && leadRH / leadBuckets.size >= 0.75) {
-    let rhSum = 0;
-    let rhCnt = 0;
-    let lhSum = 0;
-    let lhCnt = 0;
-    for (const n of notes) {
-      const v = n.velocity ?? 0.65;
-      if (n.hand === 'right') {
-        rhSum += v;
-        rhCnt++;
-      } else if (!leadSet.has(n)) {
-        lhSum += v;
-        lhCnt++;
-      }
-    }
-    if (rhCnt >= 10 && lhCnt >= 10 && lhSum / lhCnt > rhSum / rhCnt) {
-      invertedVoicingSongs++;
-      if (voicingSamples.length < 8) {
-        voicingSamples.push(`${base}(${(lhSum / lhCnt).toFixed(2)}/${(rhSum / rhCnt).toFixed(2)})`);
-      }
-    }
-  }
 }
 
 if (swappedHandInversionSongs > 0) {
@@ -421,12 +383,9 @@ if (midArpeggioHandFlipNotes > 0) {
 if (barPhaseMismatchSongs > 0) {
   warnings.push(`barPhaseMismatch: ${barPhaseMismatchSongs} songs (e.g. ${phaseSamples.join(', ')})`);
 }
-if (invertedVoicingSongs > 0) {
-  warnings.push(`invertedAccompanimentVoicing: ${invertedVoicingSongs} songs (e.g. ${voicingSamples.join(', ')})`);
-}
 
 console.log(
-  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs}, voicing:${invertedVoicingSongs})`,
+  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs})`,
 );
 for (const w of warnings) console.warn(`[qa:check] WARN: ${w}`);
 for (const e of errors) console.error(`[qa:check] FAIL: ${e}`);

@@ -8,17 +8,17 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1210 首** 曲目（5 首内置启蒙乐曲 + 1205 份独立 JSON 乐谱）：
+当前版本共收录 **1250 首** 曲目（5 首内置启蒙乐曲 + 1245 份独立 JSON 乐谱）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
 | 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
-| 练习曲（Etude） | 380 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `inq-OS/pianor` + `wwelder/fur-elise` + `kimyir111/PPP` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` |
+| 练习曲（Etude） | 420 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `inq-OS/pianor` + `wwelder/fur-elise` + `kimyir111/PPP` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` |
 | 古典音乐（Classical） | 284 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首 + Mutopia Project 4 首 + `hsdllcw/everyonepiano-music-database` 13 首 + `humdrum-tools/bach-wtc` 92 乐章 |
 | 影视与纯音乐（OST） | 141 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首 + 《爱乐之城》3 首 + 《螺丝机器人工厂 2：十大世界音阶版》1 首 |
 | 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首 + `hsdllcw/everyonepiano-music-database` 132 首 |
-| **合计** | **1210** | **内置 5 首 + `public/scores/*.json` 1205 份** |
+| **合计** | **1250** | **内置 5 首 + `public/scores/*.json` 1245 份** |
 
 ---
 
@@ -43,6 +43,7 @@
 ---
 
 ## 三、钢琴练习曲（`etude-*.json`，338 首）
+## 三、钢琴练习曲（`etude-*.json`，335 首）
 
 - **目录与文件**：`public/scores/etude-*.json`、`src/data/catalog/etudeCatalog.ts`、`src/data/songDetailsEtude.ts`、`src/data/catalog/pdBurgCzernyCatalog.ts`、`src/data/songDetailsPdBurgCzerny.ts`、`src/data/songMetaEnPdBurgCzerny.ts`
 - **来源汇总**：
@@ -57,6 +58,10 @@
   - **拜厄（Ferdinand Beyer，80 首）**：Op. 101 No. 8–31、42–106 核心里程碑（`dacapo` 3 首、`Rexiano` 24 首、`everyonepiano-music-database` 53 首）。
   - **哈农（Charles-Louis Hanon，31 首，No. 1–31 齐套）**：No. 1–10 源自 Mutopia Project（`HOAI-droid/Pianooo`）；No. 11–31 源自 `everyonepiano-music-database`。
   - **车尔尼（Carl Czerny，158 首）**：Op. 599 共 **100 首（100/100 齐全）**：
+- **教材与作曲家明细（共 295 首，全部校准为英皇 / 中国考级 1–7 级）**：
+  - **拜厄（Ferdinand Beyer，108 首，Op. 101 No. 1–106 全集齐全）**：原 80 首 + 补齐 28 首（No. 32–41、46 取自 `inq-OS/pianor` / IMSLP #105466 公有领域 ABC；No. 84、97、99、103 取自 `inq-OS/pianor` / IMSLP #856415 CC0 `score.chart.json`；No. 1–7、83、87、89、93、94、105 取自 `hsdllcw/everyonepiano-music-database`）。
+  - **哈农（Charles-Louis Hanon，43 首：No. 1–31 与 No. 39–47、50、51、53）**：No. 1–10 源自 Mutopia Project（`HOAI-droid/Pianooo`）；No. 11–31 源自 `everyonepiano-music-database`；No. 39–47、50、51、53（12 首）源自 `ya-luotao/dacapo`（MIT License，据 IMSLP #91547 G. Schirmer 1900 公有领域版逐音符录入）。
+  - **车尔尼（Carl Czerny，120 首）**：Op. 599 共 **100 首（100/100 齐全）**：
     - No. 11（`ya-luotao/dacapo` MusicXML，1 首）
     - No. 28（`pianoml.org` 公有领域 MusicXML，1 首）
     - No. 1–10、12–22、36、100（`hsdllcw/everyonepiano-music-database`，23 首）

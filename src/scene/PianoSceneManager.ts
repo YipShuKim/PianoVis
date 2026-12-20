@@ -31,6 +31,15 @@ export interface PianoVisAuditFingertip {
 export interface PianoVisAuditState {
   litScoreKeys: Array<{ midi: number; hand: 'left' | 'right' }>;
   activeFingertips: PianoVisAuditFingertip[];
+  clearance?: {
+    idleTipWhiteClip: number;
+    idleTipBlackClip: number;
+    idleJointClip: number;
+    activeDeepClip: number;
+    palmUndersideClip: number;
+    minIdleTipClearance: number;
+    minPalmUndersideY: number;
+  };
 }
 
 export interface PianoSceneCallbacks {
@@ -1042,6 +1051,7 @@ export class PianoSceneManager {
     return {
       litScoreKeys: this.keyboard.getAuditLitScoreKeys(),
       activeFingertips: this.hands.getAuditFingertips(),
+      clearance: this.hands.getAuditClearance(),
     };
   }
 

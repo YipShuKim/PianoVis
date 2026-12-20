@@ -161,7 +161,7 @@ flowchart LR
 ### 3. 调号唱名制式与听感核查
 
 - **首调（Movable Do）与固定调（Fixed Do）一致性**：`formatSolfegeSyllable` 根据 `keySignature.sharps < 0` 自动决定采用降号或升号唱名拼写；小调曲目在首调模式下采用国际通用的拉调式首调（La-based Movable Do，以平行大调主音 `tonic + 3` 半音作为 `Do`）。核查主旋律输出的 `solfegeFixed`、`solfegeMovable` 与 `degreeNumber` 是否与乐曲调号吻合。
-- **人声唱名音域与乐句断句**：本地 SolfeSinger 真人采样覆盖 `C3..B5`，应抽听关键主歌与副歌段落，确认无极端高音或低音伴奏渗入引起的八度跳变刺耳现象，乐句起止呼吸自然。
+- **人声唱名音域与乐句断句**：本地谐波人声引擎基于 SolfeSinger 真人采样分析，演唱音域折叠到 `C3..D5`，应抽听关键主歌与副歌段落，确认无极端高音或低音伴奏渗入引起的八度跳变刺耳现象，乐句起止呼吸自然。
 
 ---
 

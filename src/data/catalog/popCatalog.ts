@@ -828,7 +828,7 @@ export const POP_CATALOG: SongCatalogEntry[] = [
       labelEn: 'D♭ Major (5♭)',
     },
     totalBeats: 272.0,
-    noteCount: 1285,
+    noteCount: 1375,
     description: '《爱笑的眼睛》由林俊杰作曲、瑞业作词，2005 年交由徐若瑄首唱后，于 2010 年由作者本人收录进《她说 概念自选辑》。',
     techniqueFocus: ['柔和连贯的旋律歌唱', '自然舒服的换指穿指', '明亮温暖的和声色彩'],
     accentColor: '#4ade80',

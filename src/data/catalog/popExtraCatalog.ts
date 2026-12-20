@@ -5052,7 +5052,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
     pickupBeats: 3,
     totalBeats: 352.0,
     noteCount: 1245,
-    description: "林俊杰 2010 年的《她说 概念自选辑》里，同名歌曲《她说》由孙燕姿作词。",
+    description: "林俊杰 2010 年《她说 概念自选辑》同名主打（孙燕姿作词）；当前收录为 C 大调社区钢琴独奏编曲（原曲为 A♭ 大调）。",
     techniqueFocus: ["白键歌唱性旋律线条", "右手主旋律清晰突出", "细腻干净的延音踏板衔接"],
     accentColor: "#7dd3fc",
     scoreUrl: '/scores/pop-famous-jj-tashuo.json',

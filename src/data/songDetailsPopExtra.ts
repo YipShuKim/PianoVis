@@ -2673,7 +2673,7 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "2010",
     eraOrStyle: "华语流行 · 深情叙事钢琴曲",
-    detailedIntro: "林俊杰 2010 年的《她说 概念自选辑》里，同名歌曲《她说》由孙燕姿作词。\n\n钢琴版右手开头 C6、C6、B5、B5 在高位成对出现，再落到 G5、C5、A5；左手 F2 连续四次，然后 E2、G2、C3 向上。",
+    detailedIntro: "林俊杰 2010 年的《她说 概念自选辑》里，同名歌曲《她说》由孙燕姿作词。当前谱面采用 C 大调社区钢琴独奏编曲（林俊杰原唱录音为 A♭ 大调）。\n\n钢琴版右手开头 C6、C6、B5、B5 在高位成对出现，再落到 G5、C5、A5；左手 F2 连续四次，然后 E2、G2、C3 向上。",
     practiceTips: ["右手 C6 与 B5 成对出现，要弹得整齐，再用 G5 到 C5 的下落做出句尾的收束。", "左手 F2 连敲四下后才换音，先单练这个重复低音，再让右手进入。"],
   },
   "pop-famous-jj-zuichibi": {

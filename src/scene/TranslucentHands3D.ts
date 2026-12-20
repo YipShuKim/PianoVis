@@ -22,7 +22,12 @@ import {
   WHITE_KEY_TOP_Y,
   WHITE_KEY_WIDTH,
 } from '../utils/musicTheory';
-import { detectChordSymbol } from '../utils/chordSymbol';
+import {
+  buildChordSymbolLookup,
+  detectChordSymbol,
+  findTrueBassMidiAtBeat,
+  type ChordSymbolLookup,
+} from '../utils/chordSymbol';
 import {
   resolvePhysicalTwoHandNotes,
   MAX_HAND_SPAN_SEMITONES,
@@ -561,6 +566,7 @@ interface HandRig {
   badgeHoldTimers: number[];
   chordBadge: BadgeTextureEntry | null;
   chordCenterX: number;
+  lastChordBassKey: number;
   /** Overlay & dirty-state caches */
   overlaysCleared: boolean;
   lastBadgeMidi: number[];
@@ -692,6 +698,7 @@ export class TranslucentHands3D {
   private plannedSong?: SongDefinition;
   private displaySong?: SongDefinition;
   private plannedMode?: VisualizerSettings['handMode'];
+  private chordLookup?: ChordSymbolLookup;
   private readonly contacts: NoteEvent[] = [];
 
   constructor() {
@@ -996,6 +1003,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       badgeHoldTimers: [0, 0, 0, 0, 0],
       chordBadge: null,
       chordCenterX: 0,
+      lastChordBassKey: -1,
       overlaysCleared: true,
       lastBadgeMidi: [-1, -1, -1, -1, -1],
       lastBadgeFinger: [-1, -1, -1, -1, -1],
@@ -1685,8 +1693,14 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
    * keeps its shape through partial releases. Never edit playback or score notes.
    */
   private planHands(song: SongDefinition, mode: VisualizerSettings['handMode']): void {
+    const songChanged = this.plannedSong !== song;
     this.plannedSong = song;
     this.plannedMode = mode;
+    if (songChanged) {
+      this.chordLookup = song.keySignature
+        ? buildChordSymbolLookup(song.notes, song.keySignature, song.pedalEvents)
+        : undefined;
+    }
     const left = this.leftRig;
     const right = this.rightRig;
     left.collisionX = right.collisionX = 0;
@@ -2409,23 +2423,86 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       }
     }
 
+    let twoHandBassMidi: number | undefined;
+    if (
+      settings.handMode === 'both' &&
+      badgeMode !== 'finger' &&
+      badgeMode !== 'none' &&
+      activeNotes.length >= 3
+    ) {
+      let activeLowest = Infinity;
+      for (let i = 0; i < this.resolvedLeftNotes.length; i++) {
+        if (this.resolvedLeftNotes[i].midi < activeLowest) activeLowest = this.resolvedLeftNotes[i].midi;
+      }
+      for (let i = 0; i < this.resolvedRightNotes.length; i++) {
+        if (this.resolvedRightNotes[i].midi < activeLowest) activeLowest = this.resolvedRightNotes[i].midi;
+      }
+      twoHandBassMidi = this.plannedSong
+        ? findTrueBassMidiAtBeat(
+            this.plannedSong.notes,
+            this.plannedSong.pedalEvents,
+            snapshot.currentBeat,
+            Number.isFinite(activeLowest) ? [activeLowest] : undefined,
+          )
+        : Number.isFinite(activeLowest)
+          ? activeLowest
+          : undefined;
+    }
+    const chordBassKey = twoHandBassMidi ?? -1;
+
     const inputsChanged =
       rig.lastBeat !== snapshot.currentBeat ||
       rig.lastIsPlaying !== snapshot.isPlaying ||
       rig.lastMuted !== isMutedByPractice ||
       rig.lastActiveSig !== activeSig ||
+      rig.lastChordBassKey !== chordBassKey ||
       rig.lastUpcomingSig !== upcomingSig ||
       rig.lastSettingsSig !== settingsSig ||
       rig.lastBadgeKeySig !== keySigStr;
 
     rig.inputsChanged = inputsChanged;
 
-    // Use the pitches actually held after reach resolution, including sustained keys.
-    if (rig.lastActiveSig !== activeSig || rig.lastBadgeMode !== badgeMode ||
-        rig.lastBadgeKeySig !== keySigStr || rig.lastMuted !== isMutedByPractice) {
+    // Use the pitches actually held after reach resolution, including sustained keys and
+    // two-hand / sustain-pedal true bass in both-hands mode.
+    if (
+      rig.lastActiveSig !== activeSig ||
+      rig.lastChordBassKey !== chordBassKey ||
+      rig.lastBadgeMode !== badgeMode ||
+      rig.lastBadgeKeySig !== keySigStr ||
+      rig.lastMuted !== isMutedByPractice
+    ) {
+      rig.lastChordBassKey = chordBassKey;
       rig.chordBadge = null;
       if (badgeMode !== 'finger' && badgeMode !== 'none' && activeNotes.length >= 3) {
-        const symbol = detectChordSymbol(activeNotes.map((n) => n.midi), keySignature);
+        let activeHandMin = Infinity;
+        for (let i = 0; i < activeNotes.length; i++) {
+          if (activeNotes[i].midi < activeHandMin) activeHandMin = activeNotes[i].midi;
+        }
+        const lookupMap =
+          settings.handMode === 'both'
+            ? this.chordLookup?.byNoteId
+            : this.chordLookup?.singleHandByNoteId;
+        let symbol: string | null = null;
+        if (lookupMap && (twoHandBassMidi === undefined || twoHandBassMidi >= activeHandMin)) {
+          const anchorGroup = lookupMap.get(activeNotes[0].id);
+          if (anchorGroup && activeNotes.every((n) => anchorGroup.memberIds.has(n.id))) {
+            symbol = anchorGroup.symbol;
+          }
+        }
+        if (!symbol) {
+          symbol = detectChordSymbol(
+            activeNotes.map((n) => n.midi),
+            keySignature,
+            twoHandBassMidi,
+          );
+        }
+        if (!symbol && settings.handMode === 'both') {
+          const bothMidis = [
+            ...this.resolvedLeftNotes.map((n) => n.midi),
+            ...this.resolvedRightNotes.map((n) => n.midi),
+          ];
+          symbol = detectChordSymbol(bothMidis, keySignature, twoHandBassMidi);
+        }
         if (symbol) {
           rig.chordBadge = this.getOrCreateBadgeTexture(rig.hand, symbol);
           rig.chordCenterX = getSongMidiBounds(activeNotes).centerX;
@@ -5564,6 +5641,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     }
     this.plannedSong = undefined;
     this.displaySong = undefined;
+    this.chordLookup = undefined;
     this.contacts.length = 0;
     this.resolvedLeftNotes.length = 0;
     this.resolvedRightNotes.length = 0;

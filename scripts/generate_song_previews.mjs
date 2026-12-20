@@ -249,8 +249,8 @@ function selectNotes(song, start, end) {
 }
 
 function makePreview(source) {
-  const { notes, keySignature, bpm } = source;
-  const { byNoteId, combined } = buildChordSymbolLookup(notes, keySignature);
+  const { notes, keySignature, bpm, pedalEvents } = source;
+  const { byNoteId, combined } = buildChordSymbolLookup(notes, keySignature, pedalEvents);
   const song = {
     ...source,
     pickupBeats: source.pickupBeats ?? 0,

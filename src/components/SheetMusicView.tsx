@@ -398,6 +398,31 @@ interface SheetSymbol {
   width: number;
 }
 
+interface ParsedChordSymbol {
+  root: string;
+  triad: string;
+  isSus: boolean;
+  bass: string;
+}
+
+function parseChordSymbol(symbol: string): ParsedChordSymbol {
+  const [base, slashBass] = symbol.split('/');
+  const match = base.match(/^([A-G][#b]?)(.*)$/);
+  const root = match ? match[1] : base;
+  const suffix = match ? match[2] : '';
+  const isSus = suffix.includes('sus');
+  const triad = isSus
+    ? 'sus'
+    : suffix.startsWith('dim')
+      ? 'dim'
+      : suffix.startsWith('aug')
+        ? 'aug'
+        : suffix.startsWith('m') && !suffix.startsWith('maj')
+          ? 'm'
+          : '';
+  return { root, triad, isSus, bass: slashBass ?? root };
+}
+
 // Keep harmony above the treble staff in a separate band, below measure numbers.
 // Measure long inversions before placing them so neighboring beats can share a row.
 function layoutSymbols(
@@ -408,13 +433,20 @@ function layoutSymbols(
   totalWidth: number,
   fontSize: number,
 ) {
-  const groups = handMode === 'both' ? [...lookup.combined] : [];
-  for (const [id, group] of lookup.byNoteId) {
+  const groups =
+    handMode === 'both'
+      ? [...lookup.combined]
+      : lookup.combined.filter((group) => group.hand === handMode);
+  const sourceByNote = handMode === 'both' ? lookup.byNoteId : lookup.singleHandByNoteId;
+  for (const [id, group] of sourceByNote) {
     if (id === group.anchorId && (handMode === 'both' || group.hand === handMode)) {
       groups.push(group);
     }
   }
-  groups.sort((a, b) => a.startBeat - b.startBeat);
+  groups.sort(
+    (a, b) =>
+      a.startBeat - b.startBeat || (a.hand === 'both' ? 1 : 0) - (b.hand === 'both' ? 1 : 0),
+  );
   const ctx = document.createElement('canvas').getContext('2d');
   if (ctx) ctx.font = `700 ${fontSize}px Arial, sans-serif`;
   const symbols: SheetSymbol[] = [];
@@ -422,14 +454,39 @@ function layoutSymbols(
   const rowEnds: number[] = [];
   const rowHeight = fontSize + 9;
   let lastMeasure = -1;
+  let lastSymbol = '';
+  let lastBeat = -Infinity;
+  let lastParsed: ParsedChordSymbol | null = null;
   for (const { startBeat, anchorId, hand, symbol } of groups) {
     const measure = measureAtBeat(startBeat);
     if (measure !== lastMeasure) {
       seen.clear();
       lastMeasure = measure;
+      lastSymbol = '';
+      lastBeat = -Infinity;
+      lastParsed = null;
     }
-    if (seen.has(symbol)) continue;
+    if (symbol === lastSymbol) continue;
+    if (seen.has(symbol) && !lastParsed?.isSus) continue;
+    if (startBeat - lastBeat < 0.25 - 1e-6) continue;
+    const parsed = parseChordSymbol(symbol);
+    // Avoid stacking redundant same-root/same-bass extension variants (e.g. Em -> Em7,
+    // F -> Fmaj7 -> Fmaj9) within the same half-measure while keeping sus4 -> triad resolutions.
+    if (
+      lastParsed &&
+      !lastParsed.isSus &&
+      !parsed.isSus &&
+      startBeat - lastBeat < 2 - 1e-6 &&
+      parsed.root === lastParsed.root &&
+      parsed.triad === lastParsed.triad &&
+      parsed.bass === lastParsed.bass
+    ) {
+      continue;
+    }
     seen.add(symbol);
+    lastSymbol = symbol;
+    lastBeat = startBeat;
+    lastParsed = parsed;
     const width = Math.ceil(ctx?.measureText(symbol).width ?? symbol.length * fontSize) + 14;
     const half = width / 2;
     const x = Math.max(half + 2, Math.min(totalWidth - half - 2, beatToX(startBeat)));
@@ -1217,9 +1274,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     return 98 + accCount * 12;
   }, [song.keySignature.sharps]);
 
-  const chordLookup = useMemo(() => buildChordSymbolLookup(song.notes, song.keySignature), [song]);
+  const chordLookup = useMemo(
+    () => buildChordSymbolLookup(song.notes, song.keySignature, song.pedalEvents),
+    [song],
+  );
   const showSymbols = settings.noteBadgeMode !== 'finger' && settings.noteBadgeMode !== 'none' &&
-    (chordLookup.byNoteId.size > 0 || chordLookup.combined.length > 0);
+    (chordLookup.byNoteId.size > 0 || chordLookup.singleHandByNoteId.size > 0 || chordLookup.combined.length > 0);
   // More horizontal room on short screens keeps inversions legible after scaling.
   const symbolFontSize = viewportHeight < 160 ? 32 : 19;
   const pxPerBeat = Math.max(
@@ -1588,7 +1648,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
         // Engraving still uses exact attacks for stems and ties. Suppress badges
         // across the whole onset window, even when it spans several stem groups.
-        if (chord.segments.some((s) => !s.isContinuation && chordLookup.byNoteId.has(s.note.id))) {
+        const activeChordMap =
+          settings.handMode === 'both' ? chordLookup.byNoteId : chordLookup.singleHandByNoteId;
+        if (chord.segments.some((s) => !s.isContinuation && activeChordMap.has(s.note.id))) {
           return [];
         }
         const uniquePcs = new Set(chord.segments.map((s) => s.note.midi % 12));

@@ -14,7 +14,7 @@ import {
   getBeatsPerMeasure,
   isBlackKey,
 } from '../utils/musicTheory';
-import { buildChordSymbolLookup, type ChordSymbolGroup } from '../utils/chordSymbol';
+import { buildChordSymbolLookup, type ChordSymbolGroup, type ChordSymbolLookup } from '../utils/chordSymbol';
 import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
 import {
   COLOR_LH,
@@ -394,6 +394,11 @@ export class WaterfallNotes3D {
   private badgeAtlasTex!: THREE.CanvasTexture;
   private badgeAtlasCursorX = 0;
   private badgeAtlasCursorY = 0;
+  private chordLookup: ChordSymbolLookup = {
+    byNoteId: new Map(),
+    singleHandByNoteId: new Map(),
+    combined: [],
+  };
   private chordsByNoteId: ReadonlyMap<string, ChordSymbolGroup> = new Map();
   private chordGaps = new Float32Array(0);
   private readonly chordCenters: (number | undefined)[] = [];
@@ -972,7 +977,12 @@ export class WaterfallNotes3D {
   }
 
   private prepareChords(song: SongDefinition): void {
-    this.chordsByNoteId = buildChordSymbolLookup(song.notes, song.keySignature).byNoteId;
+    this.chordLookup = buildChordSymbolLookup(song.notes, song.keySignature, song.pedalEvents);
+  }
+
+  private syncActiveChords(song: SongDefinition, handMode: VisualizerSettings['handMode']): void {
+    this.chordsByNoteId =
+      handMode === 'both' ? this.chordLookup.byNoteId : this.chordLookup.singleHandByNoteId;
     // Dense repeated chords share a column. Limit both capsules by the shorter
     // neighboring interval, keeping the beat gap independent of playback speed.
     const gaps = new Float32Array(song.notes.length).fill(Infinity);
@@ -1161,7 +1171,18 @@ export class WaterfallNotes3D {
       return alphaAnimating;
     }
 
-    if (songChanged || settings.noteBadgeMode !== this.lastBadgeMode || solfegeSystem !== this.lastSolfegeSystem) {
+    const chordHandContextChanged =
+      (settings.handMode === 'both') !== (this.lastHandMode === 'both');
+    if (songChanged || chordHandContextChanged) {
+      this.syncActiveChords(song, settings.handMode);
+    }
+
+    if (
+      songChanged ||
+      chordHandContextChanged ||
+      settings.noteBadgeMode !== this.lastBadgeMode ||
+      solfegeSystem !== this.lastSolfegeSystem
+    ) {
       this.prepareBadges(song, settings);
     }
 
@@ -1463,6 +1484,7 @@ export class WaterfallNotes3D {
     this.badgeAtlasCtx = null;
     this.backdropCtx = null;
     this.lastSong = null;
+    this.chordLookup = { byNoteId: new Map(), singleHandByNoteId: new Map(), combined: [] };
     this.chordsByNoteId = new Map();
     this.chordGaps = new Float32Array(0);
     this.clearBadgeEntries();

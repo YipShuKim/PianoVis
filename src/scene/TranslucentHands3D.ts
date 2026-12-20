@@ -1218,6 +1218,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       const xs = notes.map(n => getCachedKeySpec(n.midi).x);
       const activeSpanX = xs[xs.length - 1] - xs[0];
       const activeSpanKeys = activeSpanX / WHITE_KEY_PITCH;
+      const spanSemitones = notes.length > 1 ? notes[notes.length - 1].midi - notes[0].midi : 0;
       const wideT = Math.max(0, Math.min(1, (activeSpanKeys - 4.0) / 3.5));
       const targetPalmSpreadX = 1.0 + wideT * 0.42;
       pose.spread = targetPalmSpreadX;
@@ -1226,6 +1227,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       const connected = 1 - THREE.MathUtils.smoothstep(rest, 0.5, 1.5);
       for (const fingers of FINGERINGS[rig.hand][notes.length]) {
         if (activeSpanKeys >= 5.5 && !fingers.includes(1)) continue;
+        // Wide intervals (>= minor 6th / >= minor 7th & octave) must anchor on thumb + outer finger
+        // so legato DP never distorts an octave into 1-3 or twists a rolled 5-2-1 chord into 5-4-1.
+        if (spanSemitones >= 10 && (!fingers.includes(1) || !fingers.includes(5))) continue;
+        if (spanSemitones >= 8 && (!fingers.includes(1) || (!fingers.includes(4) && !fingers.includes(5)))) continue;
         let weightedPalmX = 0;
         for (let j = 0; j < notes.length; j++) {
           const offsetX = FINGER_SPREAD_X[fingers[j]] * rig.sign;

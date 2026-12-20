@@ -102,6 +102,11 @@ const HIGH_LATENCY_RESET_SEC = 0.25;
 const HIGH_LATENCY_HEAL_COOLDOWN_MS = 30_000;
 const MAX_HIGH_LATENCY_HEALS = 2;
 
+const LATENCY_SMOOTH_TAU_SEC = 0.6;
+const LATENCY_OUTLIER_WINDOW_SEC = 0.02;
+const LATENCY_MAX_STEP_SEC = 0.0004;
+const LATENCY_MAX_CLAMP_SEC = 0.25;
+
 const DAMPER_RELEASE_SEC = 0.28;
 const STEAL_RELEASE_SEC = 0.022;
 const STOP_ALL_RELEASE_SEC = 0.02;
@@ -398,6 +403,10 @@ export class PianoAudioEngine {
 
   private rawLatencySec = 0;
   private rawLatencySource: 'timestamp' | 'props' | 'none' = 'none';
+  private smoothedLatencySec = 0;
+  private smoothedLatencyInitialized = false;
+  private lastSmoothPerfMs = 0;
+  private lastSmoothSource: 'timestamp' | 'props' | 'none' = 'none';
   private lastLatencyProbeMs = 0;
   private highLatencySinceMs = 0;
   private highLatencyPeakSec = 0;
@@ -426,6 +435,7 @@ export class PianoAudioEngine {
       allVoices: this.allVoices.size,
       sustainedVoices: this.sustainedVoices.size,
       rawLatencyMs: rawMs,
+      smoothedLatencyMs: Number((this.smoothedLatencySec * 1000).toFixed(2)),
       latencySource: this.rawLatencySource,
       pendingLatencyHeal: this.pendingLatencyHeal,
       highLatencyHealCount: this.highLatencyHealCount,
@@ -438,10 +448,11 @@ export class PianoAudioEngine {
 
   private observeHardwareClock(ctx: AudioContext): void {
     if (ctx.state !== 'running') {
-      // Clear stall baseline while suspended/interrupted so resuming after >1s
-      // never looks like a frozen hardware clock.
+      // Clear stall baseline and latency filter while suspended/interrupted/closed
+      // so resuming after >1s never looks like a frozen hardware clock or jumps.
       this.lastObservedAudioTime = -1;
       this.lastObservedAdvanceMs = 0;
+      this.resetSmoothedLatency();
       return;
     }
     this.hiddenBeforeUnlock = false;
@@ -683,16 +694,63 @@ export class PianoAudioEngine {
     return true;
   }
 
-  /** Returns estimated hardware output latency in seconds, clamped to [0, 0.25]. */
+  private resetSmoothedLatency(): void {
+    this.smoothedLatencySec = 0;
+    this.smoothedLatencyInitialized = false;
+    this.lastSmoothPerfMs = 0;
+    this.lastSmoothSource = 'none';
+  }
+
+  /** Returns smoothed hardware output latency in seconds, clamped to [0, 0.25]. */
   getOutputLatencySec(): number {
     const ctx = this.ctx;
-    if (!ctx || ctx.state === 'closed') return 0;
+    if (!ctx || ctx.state !== 'running') {
+      this.resetSmoothedLatency();
+      return 0;
+    }
     const probe = this.measureRawOutputLatency(ctx);
     const nowMs = performance.now();
-    if (ctx.state === 'running' && nowMs - this.lastLatencyProbeMs >= 500) {
+    if (nowMs - this.lastLatencyProbeMs >= 500) {
       this.recordLatencyTelemetry(probe.latencySec, probe.source, nowMs);
     }
-    return clamp(probe.latencySec, 0, 0.25);
+
+    const sampleSec = clamp(probe.latencySec, 0, LATENCY_MAX_CLAMP_SEC);
+    if (probe.source !== 'none' && sampleSec > 0) {
+      if (!this.smoothedLatencyInitialized) {
+        this.smoothedLatencySec = sampleSec;
+        this.smoothedLatencyInitialized = true;
+        this.lastSmoothPerfMs = nowMs;
+        this.lastSmoothSource = probe.source;
+      } else if (probe.source !== this.lastSmoothSource) {
+        // Hold current estimate on the first frame of a source switch so brief
+        // timestamp dropouts do not pull the filtered latency value.
+        this.lastSmoothSource = probe.source;
+        this.lastSmoothPerfMs = nowMs;
+      } else {
+        const dtSec = clamp((nowMs - this.lastSmoothPerfMs) / 1000, 0, 0.1);
+        this.lastSmoothPerfMs = nowMs;
+        const boundedSample =
+          this.smoothedLatencySec +
+          clamp(
+            sampleSec - this.smoothedLatencySec,
+            -LATENCY_OUTLIER_WINDOW_SEC,
+            LATENCY_OUTLIER_WINDOW_SEC,
+          );
+        const alpha = 1 - Math.exp(-dtSec / LATENCY_SMOOTH_TAU_SEC);
+        const step = clamp(
+          (boundedSample - this.smoothedLatencySec) * alpha,
+          -LATENCY_MAX_STEP_SEC,
+          LATENCY_MAX_STEP_SEC,
+        );
+        this.smoothedLatencySec = clamp(
+          this.smoothedLatencySec + step,
+          0,
+          LATENCY_MAX_CLAMP_SEC,
+        );
+      }
+    }
+
+    return clamp(this.smoothedLatencySec, 0, LATENCY_MAX_CLAMP_SEC);
   }
 
   /** Load samples independently of the autoplay decision, reusing any home gesture. */
@@ -877,6 +935,7 @@ export class PianoAudioEngine {
     this.hiddenBeforeUnlock = false;
     this.rawLatencySec = 0;
     this.rawLatencySource = 'none';
+    this.resetSmoothedLatency();
     this.lastLatencyProbeMs = 0;
     this.highLatencySinceMs = 0;
     this.highLatencyPeakSec = 0;
@@ -1736,6 +1795,7 @@ export class PianoAudioEngine {
     this.masterGain = null;
     this.masterLimiter = null;
     this.hammerNoiseBuffer = null;
+    this.resetSmoothedLatency();
   }
 
   private enforceVoiceCap(now: number): void {

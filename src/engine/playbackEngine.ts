@@ -25,6 +25,12 @@ const LOOKAHEAD_SEC = 0.18;
 const SCHEDULER_INTERVAL_MS = 25;
 /** Tiny lead when starting/seeking so the first event lands cleanly in the future. */
 const START_PREROLL_SEC = 0.018;
+/** Soft phase-locked correction time constant for the visual clock (seconds). */
+const VISUAL_CLOCK_PLL_TAU_SEC = 0.18;
+/** Error threshold above which the visual clock hard-syncs to heard audio time. */
+const VISUAL_CLOCK_HARD_SYNC_SEC = 0.12;
+/** Maximum performance.now() step per visual tick (seconds). */
+const VISUAL_CLOCK_MAX_DT_SEC = 0.05;
 const BEAT_EPS = 1e-6;
 
 export interface AudioClockSource {
@@ -142,6 +148,9 @@ export class PlaybackEngine {
   private anchorBeat = 0;
   private lastRawAudioTime = -1;
   private lastRawAdvancePerfMs = 0;
+  // Phase-locked smooth visual clock (decoupled from 10ms audio clock steps)
+  private visualClockSec = 0;
+  private lastVisualPerfMs = -1;
 
   // Lookahead audio scheduler state
   private scheduleEpoch = 0;
@@ -192,6 +201,12 @@ export class PlaybackEngine {
       this.currentBeat = this.computeVisualBeat();
       this.reanchorClock(this.currentBeat, false);
     }
+    this.resetVisualClock();
+  }
+
+  private resetVisualClock(): void {
+    this.visualClockSec = 0;
+    this.lastVisualPerfMs = -1;
   }
 
   /** Registers a listener invoked on pause/stop/seek/tempo-change to cancel future voices. */
@@ -240,6 +255,7 @@ export class PlaybackEngine {
     this.leadMelodyIdSet = new Set(this.leadMelodyNotes.map((n) => n.id));
     this.currentBeat = 0;
     this.anchorBeat = 0;
+    this.resetVisualClock();
     this.pedalActive = false;
     this.resetScheduleCursors(0);
     this.emitSnapshot();
@@ -277,6 +293,7 @@ export class PlaybackEngine {
     if (!this.isPlaying) return;
     this.currentBeat = this.computeVisualBeat();
     this.isPlaying = false;
+    this.resetVisualClock();
     this.scheduleEpoch++;
     this.stopSchedulerTimer();
     this.cancelRaf();
@@ -297,6 +314,7 @@ export class PlaybackEngine {
     this.cancelRaf();
     this.currentBeat = 0;
     this.anchorBeat = 0;
+    this.resetVisualClock();
     this.resetScheduleCursors(0);
     this.releaseAllScheduledNotes();
     this.emitCancelScheduled();
@@ -322,6 +340,7 @@ export class PlaybackEngine {
       this.scheduleAhead();
     } else {
       this.anchorBeat = clamped;
+      this.resetVisualClock();
     }
 
     this.pedalActive = this.computePedalActiveAtBeat(clamped);
@@ -496,6 +515,7 @@ export class PlaybackEngine {
       applyPreroll && kind === 'audio'
         ? clockTime + START_PREROLL_SEC
         : clockTime;
+    this.resetVisualClock();
   }
 
   private ensureClockContinuity(): { clockTime: number; useAudio: boolean } {
@@ -507,6 +527,7 @@ export class PlaybackEngine {
       this.anchorBeat = prevBeat;
       this.anchorClockTime =
         kind === 'audio' ? clockTime + START_PREROLL_SEC : clockTime;
+      this.resetVisualClock();
       if (this.isPlaying && this.song) {
         this.releaseAllScheduledNotes();
         this.emitCancelScheduled();
@@ -538,6 +559,7 @@ export class PlaybackEngine {
       // Unexpected backwards clock jump — re-anchor safely.
       this.anchorBeat = this.currentBeat;
       this.anchorClockTime = clockTime;
+      this.resetVisualClock();
     }
     return { clockTime, useAudio: kind === 'audio' };
   }
@@ -549,11 +571,35 @@ export class PlaybackEngine {
     const latencySec = useAudio
       ? Math.max(0, Math.min(0.25, this.clockSource?.getOutputLatencySec?.() ?? 0))
       : 0;
-    const elapsedSec = Math.max(0, clockTime - latencySec - this.anchorClockTime);
-    return Math.min(
+    const targetHeardTime = useAudio ? clockTime - latencySec : clockTime;
+    const perfNowMs = performance.now();
+
+    if (this.lastVisualPerfMs < 0) {
+      this.visualClockSec = targetHeardTime;
+      this.lastVisualPerfMs = perfNowMs;
+    } else {
+      const dtPerf = Math.max(
+        0,
+        Math.min(VISUAL_CLOCK_MAX_DT_SEC, (perfNowMs - this.lastVisualPerfMs) / 1000),
+      );
+      this.lastVisualPerfMs = perfNowMs;
+      this.visualClockSec += dtPerf;
+
+      const err = targetHeardTime - this.visualClockSec;
+      if (Math.abs(err) > VISUAL_CLOCK_HARD_SYNC_SEC) {
+        this.visualClockSec = targetHeardTime;
+      } else {
+        const alpha = 1 - Math.exp(-dtPerf / VISUAL_CLOCK_PLL_TAU_SEC);
+        this.visualClockSec += err * alpha;
+      }
+    }
+
+    const elapsedSec = Math.max(0, this.visualClockSec - this.anchorClockTime);
+    const computedBeat = Math.min(
       this.song.totalBeats,
       this.anchorBeat + elapsedSec * this.getBeatsPerSec(),
     );
+    return Math.max(this.currentBeat, computedBeat);
   }
 
   private beatToWhen(beat: number, useAudio: boolean): number | undefined {
@@ -786,6 +832,7 @@ export class PlaybackEngine {
     if (nextBeat >= this.song.totalBeats - BEAT_EPS) {
       this.currentBeat = this.song.totalBeats;
       this.isPlaying = false;
+      this.resetVisualClock();
       this.scheduleEpoch++;
       this.stopSchedulerTimer();
       this.cancelRaf();

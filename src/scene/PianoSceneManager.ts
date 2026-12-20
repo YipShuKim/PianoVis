@@ -102,6 +102,8 @@ export class PianoSceneManager {
   private elapsedTime = 0;
   private disposed = false;
   private contextLost = false;
+  private needsRender = true;
+  private lastRenderActivityEmit: boolean | null = null;
   private lastWidth = 0;
   private lastHeight = 0;
   private lastDpr = 0;
@@ -165,6 +167,7 @@ export class PianoSceneManager {
   private readonly boundDoubleClick: (e: MouseEvent) => void;
   private readonly boundContextMenu: (e: MouseEvent) => void;
   private readonly boundWindowBlur: () => void;
+  private readonly boundVisibilityChange: () => void;
   private readonly boundContextLost: (e: Event) => void;
   private readonly boundContextRestored: () => void;
   private readonly boundAuditFn: () => PianoVisAuditState;
@@ -266,9 +269,13 @@ export class PianoSceneManager {
       e.stopPropagation();
     };
     this.boundWindowBlur = () => this.cancelActiveInteractions();
+    this.boundVisibilityChange = () => this.handleVisibilityChange();
     this.boundContextLost = (e) => {
       e.preventDefault();
       this.contextLost = true;
+      this.cancelScheduledFrame();
+      this.setRenderActivity(false);
+      this.resetJankWindow();
       this.releaseWarmingHands();
       reportClientEvent('webgl_context_lost', {
         songId: this.lastSongId,
@@ -283,12 +290,15 @@ export class PianoSceneManager {
       this.lastFrameTime = performance.now();
       this.resetJankWindow();
       this.callbacks.onContextRestored?.();
+      this.requestRender();
     };
     this.boundAuditFn = () => this.getAuditState();
     (window as unknown as Record<string, unknown>).__PIANOVIS_AUDIT__ = this.boundAuditFn;
     this.unregisterDiag = registerDiagSnapshotProvider('webgl', () => ({
       contextLost: this.contextLost,
       disposed: this.disposed,
+      sleeping: this.rafId === null,
+      hidden: typeof document !== 'undefined' ? document.hidden : false,
       avgFrameMs: Number(this.lastAvgFrameMs.toFixed(1)),
       dpr: this.lastDpr,
       w: this.lastWidth,
@@ -311,10 +321,84 @@ export class PianoSceneManager {
     dom.addEventListener('webglcontextlost', this.boundContextLost);
     dom.addEventListener('webglcontextrestored', this.boundContextRestored);
     window.addEventListener('blur', this.boundWindowBlur);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.boundVisibilityChange);
+    }
 
-    // Start render loop
+    // Schedule initial demand-driven frame
+    this.requestRender();
+  }
+
+  private setRenderActivity(active: boolean): void {
+    if (this.lastRenderActivityEmit === active) return;
+    this.lastRenderActivityEmit = active;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('pianovis:render-activity', { detail: { active } }),
+      );
+    }
+  }
+
+  private cancelScheduledFrame(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private handleVisibilityChange(): void {
+    if (this.disposed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.cancelScheduledFrame();
+      this.resetJankWindow();
+      this.setRenderActivity(false);
+      return;
+    }
     this.lastFrameTime = performance.now();
-    this.tick(this.lastFrameTime);
+    this.resetJankWindow();
+    this.requestRender();
+  }
+
+  public requestRender(): void {
+    if (this.disposed || this.contextLost) return;
+    this.needsRender = true;
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.cancelScheduledFrame();
+      this.resetJankWindow();
+      this.setRenderActivity(false);
+      return;
+    }
+    if (this.rafId === null) {
+      this.lastFrameTime = performance.now();
+      this.resetJankWindow();
+      this.setRenderActivity(true);
+      this.rafId = requestAnimationFrame(this.boundTick);
+    }
+  }
+
+  private areHandsStillAnimating(settings: VisualizerSettings): boolean {
+    if (this.warmingHands.length > 0) return true;
+    const needsGroup = settings.showHands || settings.noteBadgeMode !== 'none';
+    if (!needsGroup) return false;
+    const handsInternal = this.hands as unknown as {
+      leftRig?: {
+        loaded?: boolean;
+        lastSettled?: boolean;
+        inputsChanged?: boolean;
+      };
+      rightRig?: {
+        loaded?: boolean;
+        lastSettled?: boolean;
+        inputsChanged?: boolean;
+      };
+    };
+    for (const rig of [handsInternal.leftRig, handsInternal.rightRig]) {
+      if (!rig) continue;
+      // Do not spin while waiting on GLB download; onHandAdded wakes the loop on arrival.
+      if (!rig.loaded) continue;
+      if (rig.inputsChanged || !rig.lastSettled) return true;
+    }
+    return false;
   }
 
   private readonly onHandAdded = ({ child }: { child: THREE.Object3D }): void => {
@@ -327,12 +411,19 @@ export class PianoSceneManager {
       const programs = this.renderer.info.programs;
       const previousCount = programs?.length ?? 0;
       this.renderer.compile(child, this.camera, this.scene);
-      if (!programs || !gl.getExtension('KHR_parallel_shader_compile')) return;
+      if (!programs || !gl.getExtension('KHR_parallel_shader_compile')) {
+        this.requestRender();
+        return;
+      }
       this.handPrograms.push(...programs.slice(previousCount));
-      if (!this.handPrograms.length) return;
+      if (!this.handPrograms.length) {
+        this.requestRender();
+        return;
+      }
       if (!this.warmingHands.length) this.handWarmupDeadline = performance.now() + 500;
       child.visible = false;
       this.warmingHands.push(child);
+      this.requestRender();
     });
   };
 
@@ -382,6 +473,7 @@ export class PianoSceneManager {
     this.renderer.setSize(width, height, false);
     this.cameraTargetDirty = true;
     this.cameraSettled = false;
+    this.requestRender();
   }
 
   private hitTestPointer(e: MouseEvent | PointerEvent): { midi: number; velocity: number } | null {
@@ -450,6 +542,7 @@ export class PianoSceneManager {
     this.cameraTargetDirty = true;
     this.cameraSettled = false;
     this.notifyCameraAdjusted();
+    this.requestRender();
   }
 
   public resetUserCamera(): void {
@@ -466,6 +559,7 @@ export class PianoSceneManager {
     this.cameraTargetDirty = true;
     this.cameraSettled = false;
     this.notifyCameraAdjusted();
+    this.requestRender();
   }
 
   public setTheme(theme: 'dark' | 'light'): void {
@@ -505,6 +599,7 @@ export class PianoSceneManager {
 
     this.keyboard.setTheme(theme);
     this.waterfall.setTheme(theme);
+    this.requestRender();
   }
 
   private getCurrentBaseYaw(): number {
@@ -559,6 +654,7 @@ export class PianoSceneManager {
       this.callbacks.onUserNoteOff?.(midi);
     });
     this.activePointers.clear();
+    this.requestRender();
   }
 
   private initPinchFromTouchPoints(): void {
@@ -647,6 +743,7 @@ export class PianoSceneManager {
       }
       this.activePointers.set(e.pointerId, hit.midi);
       this.callbacks.onUserNoteOn?.(hit.midi, hit.velocity);
+      this.requestRender();
       return;
     }
 
@@ -661,6 +758,7 @@ export class PianoSceneManager {
     } catch {
       // ignore
     }
+    this.requestRender();
   }
 
   private handlePointerMove(e: PointerEvent): void {
@@ -725,12 +823,14 @@ export class PianoSceneManager {
     if (!hit) {
       this.activePointers.delete(e.pointerId);
       this.callbacks.onUserNoteOff?.(prevMidi);
+      this.requestRender();
       return;
     }
     if (hit.midi !== prevMidi) {
       this.callbacks.onUserNoteOff?.(prevMidi);
       this.activePointers.set(e.pointerId, hit.midi);
       this.callbacks.onUserNoteOn?.(hit.midi, hit.velocity);
+      this.requestRender();
     }
   }
 
@@ -770,6 +870,7 @@ export class PianoSceneManager {
     if (prevMidi !== undefined) {
       this.activePointers.delete(e.pointerId);
       this.callbacks.onUserNoteOff?.(prevMidi);
+      this.requestRender();
     }
     try {
       if (this.renderer.domElement.hasPointerCapture(e.pointerId)) {
@@ -960,6 +1061,8 @@ export class PianoSceneManager {
         this.cameraInitialized = true;
       }
     }
+
+    this.requestRender();
   }
 
   private resetJankWindow(): void {
@@ -970,20 +1073,26 @@ export class PianoSceneManager {
   }
 
   private tick(now: number): void {
-    if (this.disposed) return;
-    this.rafId = requestAnimationFrame(this.boundTick);
+    this.rafId = null;
+    if (this.disposed) {
+      this.setRenderActivity(false);
+      return;
+    }
+    if (this.contextLost || (typeof document !== 'undefined' && document.hidden)) {
+      this.resetJankWindow();
+      this.setRenderActivity(false);
+      return;
+    }
 
     const rawFrameMs = now - this.lastFrameTime;
     const dt = Math.min(0.05, Math.max(0.001, rawFrameMs / 1000));
     this.lastFrameTime = now;
-    if (this.contextLost) {
-      this.resetJankWindow();
-      return;
-    }
-    this.elapsedTime += dt;
+    this.needsRender = false;
 
     const playback = this.snapshotRef?.current ?? this.latestSnapshot;
-    if (playback?.isPlaying && (typeof document === 'undefined' || !document.hidden)) {
+    const isPlaying = Boolean(playback?.isPlaying);
+    if (isPlaying) {
+      this.elapsedTime += dt;
       if (rawFrameMs > 0 && rawFrameMs < 2000) {
         if (this.jankWindowStartMs === 0) {
           this.jankWindowStartMs = now;
@@ -1017,6 +1126,8 @@ export class PianoSceneManager {
     } else if (this.jankFrameCount > 0) {
       this.resetJankWindow();
     }
+
+    let keepAlive = isPlaying || this.warmingHands.length > 0;
     if (playback && this.latestSong && this.latestSettings) {
       const song = this.latestSong;
       const settings = this.latestSettings;
@@ -1024,7 +1135,7 @@ export class PianoSceneManager {
       const snap = this.hands.contactSnapshot(playback, song, settings);
 
       // 1. Update keyboard (key presses, glows, labels, ripples)
-      this.keyboard.update(
+      const keyboardAnimating = this.keyboard.update(
         dt,
         snap.activeNotes,
         this.latestManualNotes,
@@ -1033,7 +1144,7 @@ export class PianoSceneManager {
       );
 
       // 2. Update 3D waterfall notes runway
-      this.waterfall.update(dt, snap, snap.displaySong, settings);
+      const waterfallAnimating = this.waterfall.update(dt, snap, snap.displaySong, settings);
 
       // 3. Update articulated translucent hands (after keyboard so key dip syncs 1:1)
       this.hands.update(dt, snap, settings, this.keyboard, song.keySignature);
@@ -1080,7 +1191,8 @@ export class PianoSceneManager {
       }
 
       const isCinematic = settings.mode !== 'sheet' && settings.cameraPreset === 'cinematic';
-      if (this.cameraTargetDirty || isCinematic) {
+      const cinematicDriftActive = isCinematic && isPlaying;
+      if (this.cameraTargetDirty || cinematicDriftActive) {
         this.updateCameraTargets(settings);
         this.cameraTargetDirty = false;
         this.cameraSettled = false;
@@ -1101,7 +1213,7 @@ export class PianoSceneManager {
         this.camera.position.copy(this.currentCamPos);
         this.camera.lookAt(this.currentLookAt);
         if (
-          !isCinematic &&
+          !cinematicDriftActive &&
           !userMoving &&
           this.currentCamPos.distanceToSquared(this.targetCamPos) < 1e-7 &&
           this.currentLookAt.distanceToSquared(this.targetLookAt) < 1e-7
@@ -1118,13 +1230,40 @@ export class PianoSceneManager {
       const targetIntensity =
         this.keyLightBaseIntensity - 0.16 + Math.min(0.46, playback.activeNotes.length * 0.08);
       const diff = targetIntensity - this.keyLight.intensity;
+      let keyLightAnimating = false;
       if (Math.abs(diff) > 0.001) {
         this.keyLight.intensity += diff * (1 - Math.exp(-dt / 0.14));
+        keyLightAnimating = true;
+      } else {
+        this.keyLight.intensity = targetIntensity;
       }
+
+      const handsAnimating = this.areHandsStillAnimating(settings);
+      keepAlive =
+        keepAlive ||
+        keyboardAnimating ||
+        waterfallAnimating ||
+        keyLightAnimating ||
+        handsAnimating ||
+        userMoving ||
+        this.cameraTargetDirty ||
+        !this.cameraSettled ||
+        this.cameraDragMode !== 'none' ||
+        this.twoFingerGestureActive ||
+        this.activePointers.size > 0 ||
+        this.latestManualNotes.length > 0;
     }
 
     if (this.warmingHands.length) this.finishHandWarmup();
     this.renderer.render(this.scene, this.camera);
+
+    if (keepAlive || this.needsRender) {
+      this.setRenderActivity(true);
+      this.rafId = requestAnimationFrame(this.boundTick);
+    } else {
+      this.resetJankWindow();
+      this.setRenderActivity(false);
+    }
   }
 
   /** Zero-overhead read-only alignment probe exposed on `window.__PIANOVIS_AUDIT__`. */
@@ -1145,10 +1284,8 @@ export class PianoSceneManager {
     this.disposed = true;
     this.contextLost = false;
     this.resetJankWindow();
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
+    this.cancelScheduledFrame();
+    this.setRenderActivity(false);
 
     this.resizeObserver.disconnect();
 
@@ -1165,6 +1302,9 @@ export class PianoSceneManager {
     dom.removeEventListener('webglcontextlost', this.boundContextLost);
     dom.removeEventListener('webglcontextrestored', this.boundContextRestored);
     window.removeEventListener('blur', this.boundWindowBlur);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.boundVisibilityChange);
+    }
 
     this.cancelActiveInteractions();
 

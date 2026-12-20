@@ -9,6 +9,7 @@ import { PianoSceneManager } from '../scene/PianoSceneManager';
 export interface PianoStage3DProps {
   snapshot: PlaybackSnapshot;
   snapshotRef?: React.MutableRefObject<PlaybackSnapshot>;
+  wakeRef?: React.MutableRefObject<(() => void) | null>;
   song: SongDefinition;
   settings: VisualizerSettings;
   manualActiveNotes: number[];
@@ -22,6 +23,7 @@ export interface PianoStage3DProps {
 const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
   snapshot,
   snapshotRef,
+  wakeRef,
   song,
   settings,
   manualActiveNotes,
@@ -58,6 +60,11 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
         onContextRestored: () => setContextLost(false),
       });
       managerRef.current = manager;
+      if (wakeRef) {
+        wakeRef.current = () => {
+          managerRef.current?.requestRender();
+        };
+      }
       manager.setTheme(theme);
       manager.updateState(snapshot, song, settings, manualActiveNotes, snapshotRef);
     } catch (err) {
@@ -67,6 +74,9 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
     }
 
     return () => {
+      if (wakeRef) {
+        wakeRef.current = null;
+      }
       if (manager) {
         manager.dispose();
         managerRef.current = null;

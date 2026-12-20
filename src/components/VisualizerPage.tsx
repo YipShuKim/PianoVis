@@ -275,6 +275,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     ((beat: number, timeSec: number, totalBeats: number) => void) | null
   >(null);
   const leadBeatUpdaterRef = useRef<((beat: number, timeSec: number) => void) | null>(null);
+  const sceneWakeRef = useRef<(() => void) | null>(null);
+  const sheetWakeRef = useRef<(() => void) | null>(null);
   const measureBadgeRef = useRef<HTMLSpanElement | null>(null);
   const velocityFillRef = useRef<HTMLDivElement | null>(null);
   const lastMeasureTextRef = useRef<string>('');
@@ -291,6 +293,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const mergedPedal = cur.pedalActive || manualPedal;
     if (mergedPedal !== cur.pedalActive) {
       snapshotRef.current = { ...cur, pedalActive: mergedPedal };
+      sceneWakeRef.current?.();
     }
   }, [manualPedal]);
 
@@ -378,6 +381,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       // Fast imperative DOM updates (zero React re-renders)
       syncDomFromSnapshot(next);
       leadBeatUpdaterRef.current?.(next.currentBeat, next.currentTimeSec);
+      sceneWakeRef.current?.();
+      sheetWakeRef.current?.();
 
       // Discrete HUD / ControlBar React state (changes rarely)
       const roundedBpm = Math.round(next.effectiveBpm);
@@ -480,6 +485,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       : initialSnap;
     setSheetSnapshot(initialSnap);
     syncDomFromSnapshot(initialSnap);
+    sceneWakeRef.current?.();
+    sheetWakeRef.current?.();
 
     clearAutoPlayTimer();
     pendingPlayRef.current = false;
@@ -1111,6 +1118,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
               song={song}
               snapshot={sheetSnapshot}
               snapshotRef={snapshotRef}
+              wakeRef={sheetWakeRef}
               settings={settings}
               onSeekBeat={handleSeekBeat}
             />
@@ -1212,6 +1220,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             <PianoStage3D
               snapshot={initialSnapshot}
               snapshotRef={snapshotRef}
+              wakeRef={sceneWakeRef}
               song={song}
               settings={settings}
               theme={theme}

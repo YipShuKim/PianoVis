@@ -1092,7 +1092,7 @@ export class PianoKeyboard3D {
     manualActiveNotes: number[],
     pedalActive: boolean,
     settings: VisualizerSettings,
-  ): void {
+  ): boolean {
     this.setLabelMode(settings.keyLabelMode);
 
     // Reset targets (flat array)
@@ -1149,6 +1149,7 @@ export class PianoKeyboard3D {
     let blackEmDirty = false;
     let labelPosDirty = false;
     let activeStripCount = 0;
+    let isAnimating = false;
 
     for (let i = 0; i < this.keyList.length; i++) {
       const entry = this.keyList[i];
@@ -1167,16 +1168,29 @@ export class PianoKeyboard3D {
       const isPressing = entry.targetPress > entry.currentPress;
       const rate = isPressing ? attackRate : releaseRate;
       entry.currentPress += (entry.targetPress - entry.currentPress) * rate;
-      if (entry.currentPress < 0.001 && !isTargetActive) {
-        entry.currentPress = 0;
+      if (Math.abs(entry.targetPress - entry.currentPress) <= 0.001) {
+        entry.currentPress = entry.targetPress;
+      } else {
+        isAnimating = true;
       }
 
       entry.currentGlow += (entry.targetGlow - entry.currentGlow) * rate;
-      if (entry.currentGlow < 0.001 && entry.targetGlow === 0) {
-        entry.currentGlow = 0;
+      if (Math.abs(entry.targetGlow - entry.currentGlow) <= 0.001) {
+        entry.currentGlow = entry.targetGlow;
+      } else {
+        isAnimating = true;
       }
 
       entry.activeColor.lerp(entry.targetColor, colorRate);
+      if (
+        Math.abs(entry.targetColor.r - entry.activeColor.r) <= 0.004 &&
+        Math.abs(entry.targetColor.g - entry.activeColor.g) <= 0.004 &&
+        Math.abs(entry.targetColor.b - entry.activeColor.b) <= 0.004
+      ) {
+        entry.activeColor.copy(entry.targetColor);
+      } else if (isTargetActive || entry.currentPress > 0 || entry.currentGlow > 0) {
+        isAnimating = true;
+      }
       entry.wasPressed = isTargetActive;
 
       const angle = entry.currentPress * entry.maxDipAngle;
@@ -1289,6 +1303,9 @@ export class PianoKeyboard3D {
       // Mark whether we still need one final resting flush once fully settled
       entry.needsReset =
         isTargetActive || entry.currentPress > 0 || entry.currentGlow > 0;
+      if (!isTargetActive && entry.needsReset) {
+        isAnimating = true;
+      }
     }
 
     if (whiteMatDirty) this.whiteKeyInstanced.instanceMatrix.needsUpdate = true;
@@ -1369,6 +1386,7 @@ export class PianoKeyboard3D {
         if (this.rippleInstanced.instanceColor) {
           this.rippleInstanced.instanceColor.needsUpdate = true;
         }
+        isAnimating = true;
       }
       this.prevRippleCount = activeRippleCount;
     }
@@ -1382,14 +1400,19 @@ export class PianoKeyboard3D {
     const targetLift = pedalShown ? 1 : 0;
     const liftTau = targetLift > this.damperLift ? 0.042 : 0.075;
     this.damperLift += (targetLift - this.damperLift) * (1 - Math.exp(-dt / liftTau));
-    if (this.damperLift < 0.001 && targetLift === 0) this.damperLift = 0;
-    if (this.damperLift > 0.999 && targetLift === 1) this.damperLift = 1;
+    if (Math.abs(targetLift - this.damperLift) <= 0.001) {
+      this.damperLift = targetLift;
+    } else {
+      isAnimating = true;
+    }
     if (Math.abs(this.damperLift - this.lastFlushedDamperLift) > 1e-4) {
       this.lastFlushedDamperLift = this.damperLift;
       this.damperBarGroup.position.y = this.damperLift * 0.045;
       this.damperBrassMat.emissiveIntensity = 0.22 + this.damperLift * 0.68;
       this.damperGlowMat.opacity = this.damperLift * 0.85;
     }
+
+    return isAnimating;
   }
 
   public dispose(): void {

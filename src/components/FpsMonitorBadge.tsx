@@ -38,8 +38,60 @@ const FpsMonitorBadgeInner: React.FC = () => {
     let lastFps = INITIAL_FPS;
     let lastTone = 'fps-good';
     let lastTooltip = '';
+    let renderActive = true;
+    let disposed = false;
+
+    const cancelFrame = () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+
+    const showIdleState = () => {
+      const badgeEl = badgeRef.current;
+      if (badgeEl) {
+        if (lastTone !== 'fps-good') {
+          lastTone = 'fps-good';
+          badgeEl.className = 'fps-badge fps-good';
+        }
+        const tooltip =
+          langRef.current === 'en'
+            ? 'Demand-driven render idle (0 FPS)'
+            : '按需渲染休眠中 (0 FPS)';
+        if (tooltip !== lastTooltip) {
+          lastTooltip = tooltip;
+          badgeEl.title = tooltip;
+        }
+        badgeEl.setAttribute(
+          'aria-label',
+          langRef.current === 'en' ? 'Renderer idle' : '渲染器休眠中',
+        );
+      }
+      if (valueRef.current) {
+        valueRef.current.textContent = langRef.current === 'en' ? 'IDLE' : '休眠';
+      }
+      lastFps = -1;
+    };
+
+    const startLoop = () => {
+      if (disposed || !renderActive) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (rafRef.current !== null) return;
+      sampleIdx = 0;
+      sampleCount = 0;
+      maxFrameMs = 0;
+      lastHitchTs = -Infinity;
+      lastTs = performance.now();
+      lastEmitTs = lastTs;
+      rafRef.current = window.requestAnimationFrame(tick);
+    };
 
     const tick = (now: number) => {
+      rafRef.current = null;
+      if (disposed || !renderActive) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+
       const dt = now - lastTs;
       lastTs = now;
 
@@ -107,11 +159,39 @@ const FpsMonitorBadgeInner: React.FC = () => {
       rafRef.current = window.requestAnimationFrame(tick);
     };
 
-    rafRef.current = window.requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
+    const handleRenderActivity = (event: Event) => {
+      const detail = (event as CustomEvent<{ active?: boolean }>).detail;
+      const nextActive = Boolean(detail?.active);
+      renderActive = nextActive;
+      if (!nextActive) {
+        cancelFrame();
+        showIdleState();
+      } else {
+        startLoop();
       }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        cancelFrame();
+      } else if (renderActive) {
+        startLoop();
+      }
+    };
+
+    window.addEventListener('pianovis:render-activity', handleRenderActivity);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    startLoop();
+    return () => {
+      disposed = true;
+      window.removeEventListener('pianovis:render-activity', handleRenderActivity);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      cancelFrame();
     };
   }, []);
 

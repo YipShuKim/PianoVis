@@ -25,6 +25,7 @@ export interface SheetMusicViewProps {
   song: SongDefinition;
   snapshot: PlaybackSnapshot;
   snapshotRef?: React.MutableRefObject<PlaybackSnapshot>;
+  wakeRef?: React.MutableRefObject<(() => void) | null>;
   settings: VisualizerSettings;
   onSeekBeat: (beat: number) => void;
 }
@@ -944,6 +945,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   song,
   snapshot,
   snapshotRef,
+  wakeRef,
   settings,
   onSeekBeat,
 }) => {
@@ -952,6 +954,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const playheadRef = useRef<HTMLDivElement | null>(null);
   const lastManualScrollRef = useRef<number>(0);
+  const scheduleLoopRef = useRef<(() => void) | null>(null);
   const snapshotLatestRef = useRef<PlaybackSnapshot>(snapshot);
   snapshotLatestRef.current = snapshot;
 
@@ -1535,10 +1538,47 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     }
   }, [song, syncWindow]);
 
-  // Direct DOM 60fps playhead & smooth auto-scroll reading snapshotRef without React re-renders
+  // Direct DOM 60fps playhead & smooth auto-scroll reading snapshotRef without React re-renders.
+  // Sleeps completely when paused and settled (or tab hidden), waking on playback/seek/scroll/resize.
   useEffect(() => {
     let rafId: number | null = null;
+    let cooldownTimerId: number | null = null;
+    let disposed = false;
+
+    const clearCooldownTimer = () => {
+      if (cooldownTimerId !== null) {
+        window.clearTimeout(cooldownTimerId);
+        cooldownTimerId = null;
+      }
+    };
+
+    const cancelFrame = () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const schedule = () => {
+      if (disposed) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        cancelFrame();
+        clearCooldownTimer();
+        return;
+      }
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(loop);
+      }
+    };
+
     const loop = () => {
+      rafId = null;
+      if (disposed) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        clearCooldownTimer();
+        return;
+      }
+
       const snap = snapshotRef?.current ?? snapshotLatestRef.current;
       const playheadEl = playheadRef.current;
       const vp = viewportRef.current;
@@ -1551,10 +1591,13 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         playheadEl.style.transform = `translate3d(${scaledPx}px, 0, 0)`;
       }
 
+      let keepAnimating = snap.isPlaying;
+
       if (vp) {
-        const allowScroll =
-          snap.isPlaying || Date.now() - lastManualScrollRef.current >= 1600;
+        const elapsedSinceManual = Date.now() - lastManualScrollRef.current;
+        const allowScroll = snap.isPlaying || elapsedSinceManual >= 1600;
         if (allowScroll) {
+          clearCooldownTimer();
           const curScaledHeader = Math.round(headerWidth * scale);
           const visibleWidth = Math.max(120, vp.clientWidth - curScaledHeader);
           const targetScrollLeft = scaledPx - visibleWidth * 0.28;
@@ -1567,20 +1610,63 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
               vp.scrollLeft += diff * 0.16;
             }
           } else if (Math.abs(clamped - vp.scrollLeft) > visibleWidth * 0.42) {
+            const prevScrollLeft = vp.scrollLeft;
             vp.scrollLeft += (clamped - vp.scrollLeft) * 0.2;
+            if (Math.abs(vp.scrollLeft - prevScrollLeft) > 0.25) {
+              keepAnimating = true;
+            }
           }
+        } else if (!snap.isPlaying) {
+          clearCooldownTimer();
+          const remainingMs = Math.max(16, 1600 - elapsedSinceManual + 16);
+          cooldownTimerId = window.setTimeout(() => {
+            cooldownTimerId = null;
+            schedule();
+          }, remainingMs);
         }
         syncWindow(vp);
       }
 
-      rafId = window.requestAnimationFrame(loop);
+      if (keepAnimating) {
+        schedule();
+      }
     };
 
-    rafId = window.requestAnimationFrame(loop);
-    return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        cancelFrame();
+        clearCooldownTimer();
+      } else {
+        schedule();
+      }
     };
-  }, [snapshotRef, song.totalBeats, pxPerBeat, headerWidth, syncWindow]);
+
+    scheduleLoopRef.current = schedule;
+    if (wakeRef) {
+      wakeRef.current = schedule;
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    schedule();
+    return () => {
+      disposed = true;
+      scheduleLoopRef.current = null;
+      if (wakeRef) {
+        wakeRef.current = null;
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      cancelFrame();
+      clearCooldownTimer();
+    };
+  }, [snapshotRef, wakeRef, song.totalBeats, pxPerBeat, headerWidth, syncWindow]);
+
+  useEffect(() => {
+    scheduleLoopRef.current?.();
+  }, [snapshot.isPlaying, snapshot.currentBeat, viewportHeight, song]);
 
   const winMinX = Math.max(0, windowState.bucket * WINDOW_BUCKET_PX - WINDOW_PAD_LEFT);
   const winMaxX = Math.min(
@@ -1641,9 +1727,11 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         className="sheet-scroll-viewport"
         onScroll={(e) => {
           syncWindow(e.currentTarget);
+          scheduleLoopRef.current?.();
         }}
         onWheel={() => {
           lastManualScrollRef.current = Date.now();
+          scheduleLoopRef.current?.();
         }}
       >
         {/* Sticky Clef + Key Sig + Time Sig Header */}

@@ -1096,14 +1096,23 @@ export class WaterfallNotes3D {
     snapshot: PlaybackSnapshot,
     song: SongDefinition,
     settings: VisualizerSettings,
-  ): void {
-    this.pulsePhase += dt * 7.5;
+  ): boolean {
+    if (snapshot.isPlaying) {
+      this.pulsePhase += dt * 7.5;
+    }
 
     // Smooth fade out in sheet mode
     const targetAlpha = settings.mode === 'waterfall' ? 1 : 0;
+    const prevVisible = this.group.visible;
+    let alphaAnimating = false;
     this.visibilityAlpha += (targetAlpha - this.visibilityAlpha) * (1 - Math.exp(-dt / 0.14));
+    if (Math.abs(targetAlpha - this.visibilityAlpha) <= 0.002) {
+      this.visibilityAlpha = targetAlpha;
+    } else {
+      alphaAnimating = true;
+    }
     this.group.visible = this.visibilityAlpha > 0.02;
-    if (!this.group.visible) return;
+    if (!this.group.visible) return alphaAnimating || prevVisible !== this.group.visible;
 
     // Push visibility uniform only when meaningfully changed
     if (Math.abs(this.visibilityAlpha - this.lastUniformAlpha) > 0.001) {
@@ -1145,9 +1154,11 @@ export class WaterfallNotes3D {
       solfegeSystem === this.lastSolfegeSystem;
 
     if (stateUnchanged) {
-      // Keep hit spark breathing glow alive even while paused
-      this.updateSparkPulses();
-      return;
+      // Breathe hit sparks only during active playback so paused mode sleeps cleanly at 0 FPS
+      if (snapshot.isPlaying) {
+        this.updateSparkPulses();
+      }
+      return alphaAnimating;
     }
 
     if (songChanged || settings.noteBadgeMode !== this.lastBadgeMode || solfegeSystem !== this.lastSolfegeSystem) {
@@ -1424,6 +1435,7 @@ export class WaterfallNotes3D {
     this.lastShowHands = showHands;
     this.lastBadgeMode = settings.noteBadgeMode;
     this.lastSolfegeSystem = solfegeSystem;
+    return alphaAnimating;
   }
 
   public dispose(): void {

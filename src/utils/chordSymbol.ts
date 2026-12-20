@@ -1,5 +1,6 @@
 import type { Hand, KeySignature, NoteEvent } from '../types/piano';
 import { HAND_ANCHOR_WINDOW_BEATS } from './handReach';
+import { groupSameHandRolledOnsets } from './leadMelody';
 import { getSongMidiBounds } from './musicTheory';
 
 const SHARP_PITCH_NAMES = [
@@ -141,8 +142,9 @@ function recognize(
   };
 }
 
-/** Anchor each hand independently so an earlier attack in the other hand can't
- * split a rolled chord. Merge the two timelines only for the harmony layer. */
+/** Anchor each hand independently and keep sustained rolled chords intact so
+ * short-interval arpeggios keep their unified chord symbol. Merge the two
+ * timelines only for the combined harmony layer. */
 export function buildChordSymbolLookup(
   notes: readonly NoteEvent[],
   keySignature: KeySignature,
@@ -150,26 +152,39 @@ export function buildChordSymbolLookup(
   const byNoteId = new Map<string, ChordSymbolGroup>();
   const combined: ChordSymbolGroup[] = [];
   const windowBeats = HAND_ANCHOR_WINDOW_BEATS + 1e-9;
-  const onsets: NoteEvent[][] = [];
-  const latest: Partial<Record<Hand, NoteEvent[]>> = {};
-  for (const note of [...notes].sort((a, b) => a.startBeat - b.startBeat)) {
-    const part = latest[note.hand];
-    if (part && note.startBeat <= part[0].startBeat + windowBeats) {
-      part.push(note);
-    } else {
-      const onset = [note];
-      latest[note.hand] = onset;
-      onsets.push(onset);
-    }
+  const sorted = [...notes].sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
+  const leftNotes: NoteEvent[] = [];
+  const rightNotes: NoteEvent[] = [];
+  for (const note of sorted) {
+    if (note.hand === 'left') leftNotes.push(note);
+    else rightNotes.push(note);
   }
+  const onsets = [
+    ...groupSameHandRolledOnsets(leftNotes),
+    ...groupSameHandRolledOnsets(rightNotes),
+  ]
+    .sort((a, b) => a.minStart - b.minStart || (a.hand === 'left' ? 0 : 1) - (b.hand === 'left' ? 0 : 1))
+    .map((cluster) => cluster.notes);
 
   let held: NoteEvent[] = [];
   for (let i = 0; i < onsets.length; i++) {
     const first = onsets[i];
     const anchor = first[0];
     const beat = anchor.startBeat;
+    const firstMaxStart = first[first.length - 1].startBeat;
     const next = onsets[i + 1];
-    const simultaneous = next && next[next.length - 1].startBeat <= beat + windowBeats;
+    const nextMaxStart = next ? next[next.length - 1].startBeat : Infinity;
+    const eitherRolled =
+      firstMaxStart > beat + windowBeats ||
+      (next !== undefined && nextMaxStart > next[0].startBeat + windowBeats);
+    const simultaneous = Boolean(
+      next &&
+        (nextMaxStart <= beat + windowBeats ||
+          (eitherRolled &&
+            next[0].hand !== anchor.hand &&
+            next[0].startBeat <= firstMaxStart + windowBeats &&
+            nextMaxStart <= beat + 0.32 + 1e-9)),
+    );
     const attacks = simultaneous ? [first, next] : [first];
     if (simultaneous) i++;
     held = held.filter((n) => n.startBeat + n.durationBeats > beat + 1e-9);

@@ -90,36 +90,213 @@ interface Onset {
   right: NoteEvent[];
 }
 
+export interface HandOnsetCluster {
+  hand: Hand;
+  notes: NoteEvent[];
+  minStart: number;
+  maxStart: number;
+}
+
 const ONSET_WINDOW = 0.06;
 const RELEASE_TOLERANCE = 0.04;
+const ROLLED_MAX_STEP = 0.14;
+const ROLLED_MAX_SPREAD = 0.32;
+const ROLLED_MAX_END_DIFF = 0.35;
+const ROLLED_MAX_SPAN = 14;
+const ROLLED_WIDE_MAX_SPAN = 24;
+const ROLLED_MIN_SHARED = 0.12;
+const ROLLED_TWO_NOTE_MIN_SHARED = 0.18;
+const BEAT_EPS = 1e-6;
 
 function endBeat(note: NoteEvent): number {
   return note.startBeat + note.durationBeats;
 }
 
-/** Keep the top voice unless another voice has a clear accent. */
-function collectOnsets(sorted: NoteEvent[], leftSolo: boolean): Onset[] {
-  const onsets: Onset[] = [];
-  for (let i = 0; i < sorted.length;) {
-    const start = sorted[i].startBeat;
-    const right: NoteEvent[] = [];
-    let left: NoteEvent | undefined;
-    let leftCount = 0;
-    while (i < sorted.length && sorted[i].startBeat - start <= ONSET_WINDOW) {
-      const note = sorted[i++];
-      if (note.hand === 'right') right.push(note);
-      else {
-        if (!left || note.midi > left.midi) left = note;
-        leftCount++;
+/**
+ * Groups sorted single-hand notes into simultaneous `<= 0.06`-beat buckets, then
+ * merges consecutive buckets belonging to a sustained rolled (arpeggiated) chord
+ * (`step <= 0.14`, `spread <= 0.32`, overlapping chord sustain + matching release
+ * `<= 0.35`, distinct pitches, `span <= 14` or `<= 24` for 3+ note tightly released
+ * wide arpeggios). Protects fast single-line runs, trills, and stepwise slurs.
+ */
+export function groupSameHandRolledOnsets(
+  sortedHandNotes: readonly NoteEvent[],
+): HandOnsetCluster[] {
+  if (sortedHandNotes.length === 0) return [];
+
+  const buckets: NoteEvent[][] = [];
+  for (let i = 0; i < sortedHandNotes.length;) {
+    const start = sortedHandNotes[i].startBeat;
+    const bucket: NoteEvent[] = [];
+    while (
+      i < sortedHandNotes.length &&
+      sortedHandNotes[i].startBeat - start <= ONSET_WINDOW + BEAT_EPS
+    ) {
+      bucket.push(sortedHandNotes[i++]);
+    }
+    buckets.push(bucket);
+  }
+
+  const clusters: HandOnsetCluster[] = [];
+  for (let i = 0; i < buckets.length;) {
+    const first = buckets[i];
+    let notes = first.slice();
+    const minStart = first[0].startBeat;
+    let maxStart = first[first.length - 1].startBeat;
+    let minMidi = Infinity;
+    let maxMidi = -Infinity;
+    let minEnd = Infinity;
+    let maxEnd = -Infinity;
+    for (const n of first) {
+      if (n.midi < minMidi) minMidi = n.midi;
+      if (n.midi > maxMidi) maxMidi = n.midi;
+      const e = endBeat(n);
+      if (e < minEnd) minEnd = e;
+      if (e > maxEnd) maxEnd = e;
+    }
+
+    let j = i + 1;
+    let usedInnerVoice = false;
+    while (j < buckets.length) {
+      const b = buckets[j];
+      const bMinStart = b[0].startBeat;
+      const bMaxStart = b[b.length - 1].startBeat;
+      const step = bMinStart - maxStart;
+      const spread = bMaxStart - minStart;
+      if (step > ROLLED_MAX_STEP + BEAT_EPS || spread > ROLLED_MAX_SPREAD + BEAT_EPS) break;
+
+      // Never merge a pitch re-articulation into a rolled chord.
+      let repeatedPitch = false;
+      for (const bn of b) {
+        if (notes.some((gn) => gn.midi === bn.midi)) {
+          repeatedPitch = true;
+          break;
+        }
+      }
+      if (repeatedPitch) break;
+
+      let bMinMidi = Infinity;
+      let bMaxMidi = -Infinity;
+      let bMinEnd = Infinity;
+      let bMaxEnd = -Infinity;
+      for (const n of b) {
+        if (n.midi < bMinMidi) bMinMidi = n.midi;
+        if (n.midi > bMaxMidi) bMaxMidi = n.midi;
+        const e = endBeat(n);
+        if (e < bMinEnd) bMinEnd = e;
+        if (e > bMaxEnd) bMaxEnd = e;
+      }
+
+      const nextMinMidi = Math.min(minMidi, bMinMidi);
+      const nextMaxMidi = Math.max(maxMidi, bMaxMidi);
+      const nextSpan = nextMaxMidi - nextMinMidi;
+      const nextMinEnd = Math.min(minEnd, bMinEnd);
+      const nextMaxEnd = Math.max(maxEnd, bMaxEnd);
+      const nextCount = notes.length + b.length;
+      const shared = nextMinEnd - bMaxStart;
+      const endDiff = nextMaxEnd - nextMinEnd;
+
+      const wholeSpanOk =
+        nextSpan <= ROLLED_MAX_SPAN ||
+        (nextCount >= 3 &&
+          nextSpan <= ROLLED_WIDE_MAX_SPAN &&
+          endDiff <= 0.12 + BEAT_EPS &&
+          shared >= 0.2 - BEAT_EPS);
+      const wholeOk =
+        !usedInnerVoice &&
+        wholeSpanOk &&
+        shared >= ROLLED_MIN_SHARED - BEAT_EPS &&
+        endDiff <= ROLLED_MAX_END_DIFF + BEAT_EPS &&
+        endDiff <= shared * 0.65 + BEAT_EPS;
+
+      // Also catch rolled inner accompaniment tones chaining off a lower sustained
+      // voice beneath an already-struck shorter top melody note.
+      let innerOk = false;
+      if (!wholeOk && notes.length >= 2 && bMaxMidi < maxMidi) {
+        const lowerAnchor = notes.filter(
+          (gn) => gn.midi < maxMidi && Math.abs(endBeat(gn) - bMaxEnd) <= 0.15 + BEAT_EPS,
+        );
+        if (lowerAnchor.length > 0) {
+          let lMinMidi = bMinMidi;
+          let lMaxMidi = bMaxMidi;
+          let lMinEnd = bMinEnd;
+          let lMaxEnd = bMaxEnd;
+          for (const ln of lowerAnchor) {
+            if (ln.midi < lMinMidi) lMinMidi = ln.midi;
+            if (ln.midi > lMaxMidi) lMaxMidi = ln.midi;
+            const e = endBeat(ln);
+            if (e < lMinEnd) lMinEnd = e;
+            if (e > lMaxEnd) lMaxEnd = e;
+          }
+          const lShared = lMinEnd - bMaxStart;
+          const lEndDiff = lMaxEnd - lMinEnd;
+          if (
+            lMaxMidi - lMinMidi <= ROLLED_MAX_SPAN &&
+            lShared >= ROLLED_TWO_NOTE_MIN_SHARED - BEAT_EPS &&
+            lEndDiff <= 0.15 + BEAT_EPS &&
+            lEndDiff <= lShared * 0.65 + BEAT_EPS
+          ) {
+            innerOk = true;
+            usedInnerVoice = true;
+          }
+        }
+      }
+
+      if (!wholeOk && !innerOk) break;
+
+      notes = notes.concat(b);
+      maxStart = bMaxStart;
+      minMidi = nextMinMidi;
+      maxMidi = nextMaxMidi;
+      minEnd = nextMinEnd;
+      maxEnd = nextMaxEnd;
+      j++;
+    }
+
+    const hand = first[0].hand;
+    if (j > i + 1 && notes.length === 2) {
+      const spread = maxStart - minStart;
+      const shared = minEnd - maxStart;
+      const span = maxMidi - minMidi;
+      // Protect 2-note 16th-note pairs and stepwise RH slurs/grace notes.
+      if (
+        shared < ROLLED_TWO_NOTE_MIN_SHARED - BEAT_EPS ||
+        shared < 1.5 * spread - BEAT_EPS ||
+        (hand === 'right' && span < 3)
+      ) {
+        clusters.push({
+          hand,
+          notes: first,
+          minStart: first[0].startBeat,
+          maxStart: first[first.length - 1].startBeat,
+        });
+        i++;
+        continue;
       }
     }
 
-    if (!right.length) {
-      if (left && (leftSolo || (leftCount === 1 && left.midi >= 48))) {
-        onsets.push({ note: left, right });
-      }
-      continue;
-    }
+    clusters.push({ hand, notes, minStart, maxStart });
+    i = j;
+  }
+
+  return clusters;
+}
+
+/** Keep the top voice unless another voice has a clear accent. */
+function collectOnsets(sorted: NoteEvent[], leftSolo: boolean): Onset[] {
+  const rightNotes: NoteEvent[] = [];
+  const leftNotes: NoteEvent[] = [];
+  for (const n of sorted) {
+    if (n.hand === 'right') rightNotes.push(n);
+    else leftNotes.push(n);
+  }
+
+  const rightClusters = groupSameHandRolledOnsets(rightNotes);
+  const leftClusters = groupSameHandRolledOnsets(leftNotes);
+  const onsets: Onset[] = [];
+
+  for (const rc of rightClusters) {
+    const right = rc.notes;
     const top = right.reduce((a, b) =>
       b.midi > a.midi || (b.midi === a.midi && b.velocity > a.velocity) ? b : a,
     );
@@ -130,6 +307,43 @@ function collectOnsets(sorted: NoteEvent[], leftSolo: boolean): Onset[] {
     const note = loudest.midi >= 55 && loudest.velocity >= top.velocity + 0.12 ? loudest : top;
     onsets.push({ note, right });
   }
+
+  let rIdx = 0;
+  for (const lc of leftClusters) {
+    const leftGroup = lc.notes;
+    if (leftSolo) {
+      const topLeft = leftGroup.reduce((a, b) =>
+        b.midi > a.midi || (b.midi === a.midi && b.velocity > a.velocity) ? b : a,
+      );
+      onsets.push({ note: topLeft, right: [] });
+      continue;
+    }
+    // Simultaneous or rolled LH multi-note accompaniment chords never carry the lead melody.
+    if (leftGroup.length !== 1) continue;
+    const left = leftGroup[0];
+    if (left.midi < 48) continue;
+
+    while (
+      rIdx < rightClusters.length &&
+      rightClusters[rIdx].maxStart < left.startBeat - ONSET_WINDOW - BEAT_EPS
+    ) {
+      rIdx++;
+    }
+    if (
+      rIdx < rightClusters.length &&
+      rightClusters[rIdx].minStart <= left.startBeat + ONSET_WINDOW + BEAT_EPS
+    ) {
+      continue;
+    }
+    onsets.push({ note: left, right: [] });
+  }
+
+  onsets.sort(
+    (a, b) =>
+      a.note.startBeat - b.note.startBeat ||
+      (a.right.length ? 0 : 1) - (b.right.length ? 0 : 1) ||
+      a.note.midi - b.note.midi,
+  );
   return onsets;
 }
 

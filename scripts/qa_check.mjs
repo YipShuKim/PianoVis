@@ -208,8 +208,82 @@ try {
   warnings.push(`git unavailable; skipped the tracked ${packRel} check`);
 }
 
+// 8. Same-key conflict guard across all external score JSON files.
+const SIMUL_BEAT_EPS = 0.05;
+const OVERLAP_BEAT_EPS = 1e-6;
+let dupSameHandSameKey = 0;
+let simulCrossHandSameKey = 0;
+let overlapCrossHandSameKey = 0;
+const conflictSamples = [];
+
+for (const rel of scoreFiles) {
+  let scoreData;
+  try {
+    scoreData = JSON.parse(readText(rel));
+  } catch {
+    continue;
+  }
+  const byMidi = new Map();
+  for (const n of scoreData.notes || []) {
+    let arr = byMidi.get(n.midi);
+    if (!arr) {
+      arr = [];
+      byMidi.set(n.midi, arr);
+    }
+    arr.push(n);
+  }
+  let fileDup = 0;
+  let fileSimul = 0;
+  let fileOverlap = 0;
+  for (const [midi, list] of byMidi.entries()) {
+    list.sort((a, b) => a.startBeat - b.startBeat || (a.hand < b.hand ? -1 : a.hand > b.hand ? 1 : 0));
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        const ds = b.startBeat - a.startBeat;
+        if (a.hand === b.hand) {
+          if (ds < SIMUL_BEAT_EPS) {
+            fileDup++;
+            if (conflictSamples.length < 10) {
+              conflictSamples.push(`${rel} dup(${a.hand}) midi=${midi} b=${a.startBeat}/${b.startBeat}`);
+            }
+          } else if (ds > 20) {
+            break;
+          }
+        } else if (ds < SIMUL_BEAT_EPS) {
+          fileSimul++;
+          if (conflictSamples.length < 10) {
+            conflictSamples.push(`${rel} simul(${a.hand}/${b.hand}) midi=${midi} b=${a.startBeat}/${b.startBeat}`);
+          }
+        } else if (a.startBeat + a.durationBeats > b.startBeat + OVERLAP_BEAT_EPS) {
+          fileOverlap++;
+          if (conflictSamples.length < 10) {
+            conflictSamples.push(
+              `${rel} overlap(${a.hand}->${b.hand}) midi=${midi} ${a.startBeat}+${a.durationBeats}>${b.startBeat}`,
+            );
+          }
+        } else if (ds > 20) {
+          break;
+        }
+      }
+    }
+  }
+  dupSameHandSameKey += fileDup;
+  simulCrossHandSameKey += fileSimul;
+  overlapCrossHandSameKey += fileOverlap;
+}
+
+if (dupSameHandSameKey > 0 || simulCrossHandSameKey > 0 || overlapCrossHandSameKey > 0) {
+  errors.push(
+    `Score same-key conflicts detected: dupSameHandSameKey=${dupSameHandSameKey}, ` +
+      `simulCrossHandSameKey=${simulCrossHandSameKey}, overlapCrossHandSameKey=${overlapCrossHandSameKey}` +
+      (conflictSamples.length ? ` | samples: ${conflictSamples.join('; ')}` : ''),
+  );
+}
+
 console.log(
-  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack)`,
+  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey})`,
 );
 for (const w of warnings) console.warn(`[qa:check] WARN: ${w}`);
 for (const e of errors) console.error(`[qa:check] FAIL: ${e}`);

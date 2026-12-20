@@ -394,6 +394,7 @@ class SolfegeVoiceAudioEngine {
     velocity = 0.8,
     when?: number,
     noteId?: string,
+    detuneCents?: number,
   ): void {
     if (this.volume <= 0.005) return;
     const ctx = this.ctx;
@@ -414,10 +415,13 @@ class SolfegeVoiceAudioEngine {
       }
     }
     const startAt = when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
+    const foldedMidi = foldMidiToVocalRange(midi, this.songOctaveShift);
+    const tunedMidi =
+      detuneCents && Number.isFinite(detuneCents) ? foldedMidi + detuneCents / 100 : foldedMidi;
     post({
       type: 'note',
       time: startAt,
-      midi: foldMidiToVocalRange(midi, this.songOctaveShift),
+      midi: tunedMidi,
       syl: syllable,
       dur: clamp(durationSec, 0.06, 12),
       vel: clamp(velocity, 0.15, 1),

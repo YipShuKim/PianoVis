@@ -85,6 +85,8 @@ export interface NoteEvent {
   finger: FingerNumber;
   accidental?: 'sharp' | 'flat' | 'natural';
   isCrossover?: boolean;
+  /** Optional microtonal pitch offset in cents (e.g. -50 for a quarter-flat). */
+  detuneCents?: number;
 }
 
 export interface PedalEvent {

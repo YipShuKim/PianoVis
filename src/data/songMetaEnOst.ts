@@ -1866,4 +1866,18 @@ export const SONG_META_EN_OST: SongEnglishSourceMap = {
       "From bar 54, count the eighth rests on beats one and two before letting the tempo follow the phrase. On beat four of bar 62, sustain the right-hand chord while the left hand strikes again.",
     ],
   },
+  "ost-screwbot-factory-world-scales": {
+    techniqueFocus: ["Sixteenth-note mechanical bounce", "Microtonal ear comparison", "Rapid ten-scale switching"],
+    eraOrStyle: "Game soundtrack · World scales and microtonal piano variation",
+    year: "2011",
+    originalLang: "Japanese",
+    catalogOpus: "Rhythm Heaven Fever Theme · 10 × 8-Bar Microtonal Suite",
+    detailedIntro: "Built on the iconic Screwbot Factory 2 motif from Rhythm Heaven Fever (2011) at 110 BPM in 4/4, this 80-bar variation suite (320 beats, ~2:55, 1,796 notes) stays anchored on tonic C across ten distinct world scales. Sections 2, 3, and 7 include 138 notes with explicit cent offsets (detuneCents), mirrored synchronously by both the piano audio and vocal solfege synthesizer.\n\nTen sections and tuning map:\n1. Bars 1–8 | Maqam Hijaz (original baseline): C, D♭, E, F, G, A♭, B♭ (0¢) with the mechanical bass pulse.\n2. Bars 9–16 | Maqam Rast: C, D, E(-50¢), F, G, A, B(-50¢), featuring true quarter-tone neutral third and seventh.\n3. Bars 17–24 | Maqam Bayati: C, D(-50¢), E♭, F, G, A♭, B♭, highlighting the neutral second over a Maqsum-inspired bass.\n4. Bars 25–32 | Maqam Hijaz Kar: C, D♭, E, F, G, A♭, B, pairing double augmented seconds with tight factory fifth stomps.\n5. Bars 33–40 | Chinese Gong Pentatonic: C, D, E, G, A, bright semitone-free leaps over open bell fifths.\n6. Bars 41–48 | Japanese Miyako-bushi: C, D♭, F, G, A♭, crisp minor-second tension with sparse koto-style fifths.\n7. Bars 49–56 | Indonesian Pelog (Degung): C, D♭(+15¢), E♭, G, A♭(-15¢), shimmering gamelan intonation over interlocking chime pulses.\n8. Bars 57–64 | Hungarian Minor: C, D, E♭, F♯, G, A♭, B, double augmented seconds with fiery staccato bass octaves.\n9. Bars 65–72 | Celtic Dorian: C, D, E♭, F, G, A, B♭, lifted by the bright major sixth A and a rolling reel bass.\n10. Bars 73–80 | Blues Minor: C, E♭, F, F♯, G, B♭, gritty F♯ blue notes over a walking bass ending on a resonant C power chord.",
+    practiceTips: [
+      "Keep the right-hand wrist supple on the repeating C5 sixteenth-note bounces (C5–D♭5–C5–E5–C5–F5); start at 0.75× speed to lock the accents.",
+      "During bars 9–24 (Rast and Bayati), enable vocal solfege and keep the pedal light so the quarter-tone neutral intervals E(-50¢), B(-50¢), and D(-50¢) stand out clearly.",
+      "In bars 49–56 (Pelog), both hands apply matching +15¢ on D♭ and -15¢ on A♭ so octaves remain cleanly in tune while preserving the gamelan shimmer.",
+      "In bars 73–80 (Blues Minor), shape the walking bass through C–E♭–F–F♯–G–B♭ and land firmly on the closing C fifth-octave chord on beat three of bar 80.",
+    ],
+  },
 };

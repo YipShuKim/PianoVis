@@ -339,6 +339,11 @@ function getAudioContextConstructor(): typeof AudioContext | null {
   return win.AudioContext ?? win.webkitAudioContext ?? null;
 }
 
+/** Converts a microtonal offset in cents to a frequency/playback-rate multiplier. */
+export function centsToFreqRatio(detuneCents = 0): number {
+  return detuneCents && Number.isFinite(detuneCents) ? Math.pow(2, detuneCents / 1200) : 1;
+}
+
 /**
  * Dual-tier concert grand piano Web Audio engine:
  * - Tier 1: Real Salamander Grand Piano MP3 multi-samples (progressively loaded,
@@ -1110,7 +1115,13 @@ export class PianoAudioEngine {
   }
 
   /** Triggers a piano note using Tier 1 Salamander sample or Tier 2 warm synth. */
-  noteOn(midi: number, velocity = 0.72, id?: string, when?: number): void {
+  noteOn(
+    midi: number,
+    velocity = 0.72,
+    id?: string,
+    when?: number,
+    detuneCents = 0,
+  ): void {
     if (this.disposed || !Number.isFinite(midi)) return;
 
     const ctx = this.ctx;
@@ -1146,6 +1157,7 @@ export class PianoAudioEngine {
     // Enforce polyphony ceiling safely
     this.enforceVoiceCap(now);
 
+    const safeDetune = detuneCents && Number.isFinite(detuneCents) ? detuneCents : 0;
     const sampleMatch = this.findNearestSample(clampedMidi);
     const voice = sampleMatch
       ? this.spawnSampleVoice(
@@ -1156,8 +1168,9 @@ export class PianoAudioEngine {
           sampleMatch.midi,
           sampleMatch.buffer,
           startAt,
+          safeDetune,
         )
-      : this.spawnSynthVoice(ctx, key, clampedMidi, vel, startAt);
+      : this.spawnSynthVoice(ctx, key, clampedMidi, vel, startAt, safeDetune);
 
     this.activeVoices.set(key, voice);
     this.allVoices.add(voice);
@@ -1173,9 +1186,11 @@ export class PianoAudioEngine {
     sampleMidi: number,
     buffer: AudioBuffer,
     startAt: number,
+    detuneCents = 0,
   ): ActiveVoice {
     const pan = midiToPan(midi);
-    const pitchRatio = Math.pow(2, (midi - sampleMidi) / 12);
+    const detuneRatio = detuneCents ? Math.pow(2, detuneCents / 1200) : 1;
+    const pitchRatio = Math.pow(2, (midi - sampleMidi) / 12) * detuneRatio;
 
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -1184,7 +1199,7 @@ export class PianoAudioEngine {
     // Velocity-sensitive tone filter so pp stays velvety and ff gleams
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    const noteFreq = midiToFreq(midi);
+    const noteFreq = midiToFreq(midi) * detuneRatio;
     const brightCutoff = clamp(noteFreq * 2.2 + 950 + Math.pow(velocity, 1.3) * 10500, 700, 18000);
     filter.frequency.setValueAtTime(brightCutoff, startAt);
     filter.Q.setValueAtTime(0.65, startAt);
@@ -1240,8 +1255,10 @@ export class PianoAudioEngine {
     midi: number,
     velocity: number,
     startAt: number,
+    detuneCents = 0,
   ): ActiveVoice {
-    const baseFreq = midiToFreq(midi);
+    const detuneRatio = detuneCents ? Math.pow(2, detuneCents / 1200) : 1;
+    const baseFreq = midiToFreq(midi) * detuneRatio;
     const pan = midiToPan(midi);
     const decaySec = midiToDecaySeconds(midi);
     const inharmB = midiToInharmonicity(midi);

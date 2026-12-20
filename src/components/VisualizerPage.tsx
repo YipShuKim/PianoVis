@@ -422,7 +422,11 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
     const unsubSnapshot = engine.subscribe(handleSnapshot);
     const unsubNoteOn = engine.onNoteOn((note, when) => {
-      pianoAudio.noteOn(note.midi, note.velocity, note.id, when);
+      if (note.detuneCents) {
+        pianoAudio.noteOn(note.midi, note.velocity, note.id, when, note.detuneCents);
+      } else {
+        pianoAudio.noteOn(note.midi, note.velocity, note.id, when);
+      }
     });
     const unsubNoteOff = engine.onNoteOff((note, when) => {
       pianoAudio.noteOff(note.midi, note.id, when);
@@ -440,14 +444,26 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       const durationSec = (Math.max(0.08, lead.durationBeats) / effectiveBpm) * 60;
       const sys = settingsRef.current.solfegeSystem;
       const syllable = sys === 'fixed' ? lead.syllableFixed : lead.syllableMovable;
-      solfegeVoiceAudio.singNote(
-        lead.midi,
-        syllable,
-        durationSec,
-        lead.velocity,
-        when,
-        lead.id,
-      );
+      if (lead.detuneCents) {
+        solfegeVoiceAudio.singNote(
+          lead.midi,
+          syllable,
+          durationSec,
+          lead.velocity,
+          when,
+          lead.id,
+          lead.detuneCents,
+        );
+      } else {
+        solfegeVoiceAudio.singNote(
+          lead.midi,
+          syllable,
+          durationSec,
+          lead.velocity,
+          when,
+          lead.id,
+        );
+      }
     });
     const unsubLeadOff = engine.onLeadNoteOff((lead, when) => {
       solfegeVoiceAudio.stopNote(lead.id, when);

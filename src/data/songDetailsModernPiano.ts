@@ -2384,4 +2384,23 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "第 54 小节起，先数准前两拍各自的八分休止，再随乐句调整快慢。第 62 小节第四拍，右手保持和弦，左手重新触键。",
     ],
   },
+  "ost-screwbot-factory-world-scales": {
+    names: {
+      popular: ["螺丝机器人工厂 2", "Screwbot Factory 2", "节奏天国 Fever", "世界音阶变奏"],
+      officialZh: "螺丝机器人工厂 2：十大世界音阶版",
+      officialEn: "Screwbot Factory 2: 10 World Scales",
+      original: "Screwbot Factory 2 (10 World Scales Variation)",
+      originalLang: "日语",
+      catalogOpus: "《节奏天国 Fever》主题 · 10 段 × 8 小节微分音变奏套曲",
+    },
+    year: "2011",
+    eraOrStyle: "游戏配乐 · 世界音阶与微分音钢琴变奏",
+    detailedIntro: "以《节奏天国 Fever》（2011）中经典的「螺丝机器人工厂 2」（110 BPM、4/4 拍）为核心动机，全曲固定以 C 为主音，由 10 段 × 8 小节组成共 80 小节（320 拍，约 2 分 55 秒，1796 个音符）。第 2、3、7 段共含 138 个带音分微调（detuneCents）的真实微分音，钢琴与人声唱音同步还原微音程音高。\n\n十段音阶与微调明细：\n1. 第 1–8 小节｜阿拉伯希贾兹（Maqam Hijaz，原曲基准）：C, D♭, E, F, G, A♭, B♭（0¢），配原曲机械低音脉冲。\n2. 第 9–16 小节｜阿拉伯拉斯特玛卡姆（Maqam Rast）：C, D, E(-50¢), F, G, A, B(-50¢)，呈现标志性中立三度与中立七度。\n3. 第 17–24 小节｜阿拉伯巴亚提玛卡姆（Maqam Bayati）：C, D(-50¢), E♭, F, G, A♭, B♭，突出中立二度与马格苏姆切分低音。\n4. 第 25–32 小节｜阿拉伯希贾兹卡尔（Maqam Hijaz Kar）：C, D♭, E, F, G, A♭, B，双重增二度与紧凑机械双音踏步。\n5. 第 33–40 小节｜中国五声宫调式（Chinese Gong Pentatonic）：C, D, E, G, A，无半音明朗跳跃与五度钟鼓低音。\n6. 第 41–48 小节｜日本都节音阶（Japanese Miyako-bushi）：C, D♭, F, G, A♭，冷峻小二度与筝式稀疏五度持续音。\n7. 第 49–56 小节｜印尼巽他培洛格（Indonesian Pelog / Degung）：C, D♭(+15¢), E♭, G, A♭(-15¢)，带有甘美兰微音程泛音色彩与钟琴轮奏低音。\n8. 第 57–64 小节｜匈牙利小调（Hungarian Minor）：C, D, E♭, F♯, G, A♭, B，双重增二度配跳音强力八度。\n9. 第 65–72 小节｜凯尔特多利亚（Celtic Dorian）：C, D, E♭, F, G, A, B♭，大六度 A 带来轻快风笛舞曲感。\n10. 第 73–80 小节｜美式小调蓝调（Blues Minor）：C, E♭, F, F♯, G, B♭，蓝调音 F♯ 配步行低音，末小节收束于强力 C 八度五度和弦。",
+    practiceTips: [
+      "第 1 段起右手围绕 C5 做十六分音符往返弹跳（C5–D♭5–C5–E5–C5–F5），先以 0.75 倍速练稳手腕弹性与重音位置。",
+      "第 9–24 小节进入拉斯特与巴亚提四分之一音段落，建议开启人声唱音并适当收浅踏板，清楚分辨中立三度 E(-50¢) 与中立二度 D(-50¢) 的色彩变化。",
+      "第 49–56 小节印尼培洛格的 D♭(+15¢) 与 A♭(-15¢) 偏移细腻，双手同时奏出同音名时已同步施加相同音分微调，演奏时保持轻盈均匀的触键。",
+      "第 73–80 小节美式小调蓝调的左手步行低音依次经过 C–E♭–F–F♯–G–B♭，第 80 小节第三拍双手同时稳落在饱满的 C 强力五度八度上收音。",
+    ],
+  },
 };

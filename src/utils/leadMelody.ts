@@ -14,6 +14,7 @@ export interface LeadMelodyNote {
   syllableFixed: SolfegeSyllable;
   syllableMovable: SolfegeSyllable;
   degreeNumber: number;
+  detuneCents?: number;
 }
 
 const SOLFEGE_SHARP_LABELS: readonly string[] = [
@@ -714,7 +715,7 @@ function toLeadNotes(filtered: NoteEvent[], ks: KeySignature): LeadMelodyNote[] 
     const fixed = formatSolfegeSyllable(cur.midi, ks, 'fixed');
     const movable = formatSolfegeSyllable(cur.midi, ks, 'movable');
 
-    result.push({
+    const lead: LeadMelodyNote = {
       id: cur.id,
       midi: cur.midi,
       startBeat: cur.startBeat,
@@ -726,7 +727,11 @@ function toLeadNotes(filtered: NoteEvent[], ks: KeySignature): LeadMelodyNote[] 
       syllableFixed: fixed.syllable,
       syllableMovable: movable.syllable,
       degreeNumber: movable.degreeNumber,
-    });
+    };
+    if (cur.detuneCents && Number.isFinite(cur.detuneCents)) {
+      lead.detuneCents = cur.detuneCents;
+    }
+    result.push(lead);
   }
 
   return result;

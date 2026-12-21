@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -223,8 +224,76 @@ const buildVersionState: BuildVersionState = {
   manifestHash: '',
 };
 
+function resolveAppVersion(): string {
+  const envVersion = process.env.PIANOVIS_VERSION?.trim();
+  if (envVersion) {
+    return /^\d/.test(envVersion) ? `v${envVersion}` : envVersion;
+  }
+  try {
+    const exact = execFileSync(
+      'git',
+      ['describe', '--tags', '--exact-match', '--match', 'v[0-9]*', 'HEAD'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+    if (exact) return exact;
+  } catch {
+    // HEAD is not exactly on a release tag
+  }
+  try {
+    const described = execFileSync(
+      'git',
+      ['describe', '--tags', '--match', 'v[0-9]*', '--abbrev=7', 'HEAD'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+    if (described) return described;
+  } catch {
+    // No reachable release tag yet
+  }
+  try {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8'),
+    ) as { version?: string };
+    if (pkg.version?.trim()) {
+      return pkg.version.trim().startsWith('v')
+        ? pkg.version.trim()
+        : `v${pkg.version.trim()}`;
+    }
+  } catch {
+    // Fallback below
+  }
+  return 'dev';
+}
+
+function appVersionMeta(appVersion: string): Plugin {
+  const escaped = appVersion
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return {
+    name: 'pianovis-app-version-meta',
+    transformIndexHtml(html) {
+      if (html.includes('name="pianovis-version"')) return html;
+      return html.replace(
+        '</head>',
+        `    <meta name="pianovis-version" content="${escaped}" />\n  </head>`,
+      );
+    },
+  };
+}
+
+const appVersion = resolveAppVersion();
+
 export default defineConfig({
-  plugins: [react(), songPreviewPack(buildVersionState), serviceWorkerVersion(buildVersionState)],
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+  },
+  plugins: [
+    react(),
+    appVersionMeta(appVersion),
+    songPreviewPack(buildVersionState),
+    serviceWorkerVersion(buildVersionState),
+  ],
   server: {
     port: 5173,
     open: false,

@@ -195,6 +195,8 @@ export const CATEGORY_BADGES_BY_LANG: Readonly<
 export interface UiTextBundle {
   common: {
     github: string;
+    versionLabel: string;
+    versionTitle: (version: string) => string;
     langSwitchLabel: string;
     langToggleTitle: string;
     themeToLight: string;
@@ -413,6 +415,8 @@ export interface UiTextBundle {
 const UI_TEXT_ZH: UiTextBundle = {
   common: {
     github: 'GitHub',
+    versionLabel: '版本',
+    versionTitle: (version: string) => `当前版本 ${version}`,
     langSwitchLabel: 'EN',
     langToggleTitle: '切换为英文界面 / Switch to English',
     themeToLight: '切换至日间模式',
@@ -651,6 +655,8 @@ const UI_TEXT_ZH: UiTextBundle = {
 const UI_TEXT_EN: UiTextBundle = {
   common: {
     github: 'GitHub',
+    versionLabel: 'Version',
+    versionTitle: (version: string) => `Current version ${version}`,
     langSwitchLabel: '中文',
     langToggleTitle: 'Switch to Chinese / 切换为中文界面',
     themeToLight: 'Switch to Light Mode',

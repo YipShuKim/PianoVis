@@ -1376,6 +1376,44 @@ input:focus-visible {
   align-items: center;
 }
 
+.home-footer-sep {
+  opacity: 0.45;
+  user-select: none;
+}
+
+.app-version-tag {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--slate);
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.42);
+  text-decoration: none;
+  transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.app-version-tag:hover {
+  color: #fde68a;
+  border-color: rgba(245, 200, 91, 0.56);
+  background: rgba(212, 175, 55, 0.14);
+}
+
+.drawer-version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 4px 2px;
+  margin-top: 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  font-size: 0.74rem;
+  color: var(--slate-dim);
+}
+
 /* Catalog Pagination Bar */
 .catalog-pagination {
   margin-top: 12px;
@@ -5093,4 +5131,17 @@ input:focus-visible {
   background: linear-gradient(135deg, rgba(217, 119, 6, 0.18), rgba(180, 125, 18, 0.12));
   border-color: rgba(180, 125, 18, 0.58);
   box-shadow: 0 0 10px rgba(217, 119, 6, 0.18);
+}
+[data-theme="light"] .app-version-tag {
+  color: #475569;
+  border-color: rgba(15, 23, 42, 0.16);
+  background: rgba(15, 23, 42, 0.04);
+}
+[data-theme="light"] .app-version-tag:hover {
+  color: #7c4d00;
+  border-color: rgba(180, 125, 18, 0.56);
+  background: rgba(217, 119, 6, 0.12);
+}
+[data-theme="light"] .drawer-version-row {
+  border-top-color: rgba(15, 23, 42, 0.1);
 }

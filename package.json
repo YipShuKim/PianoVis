@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --test scripts/fingering_benchmark.test.mjs scripts/hand_planner.test.mjs scripts/chord_symbol.test.mjs scripts/module_preload.test.mjs scripts/sustain_pedal.test.mjs scripts/visualizer_settings.test.mjs",
+    "test": "node --test scripts/fingering_benchmark.test.mjs scripts/hand_planner.test.mjs scripts/chord_symbol.test.mjs scripts/module_preload.test.mjs scripts/sustain_pedal.test.mjs scripts/visualizer_settings.test.mjs scripts/app_version.test.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",

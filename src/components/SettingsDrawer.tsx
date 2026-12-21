@@ -4,6 +4,7 @@ import { AudioEngineMode, VisualizerSettings } from '../types/piano';
 import { pianoAudio, SALAMANDER_SAMPLE_NOTES } from '../audio/pianoAudio';
 import { getUiText, useAppPreferences } from '../i18n';
 import { getPedalLabel } from '../utils/musicTheory';
+import { APP_VERSION, getVersionTagUrl } from '../utils/appVersion';
 import {
   getDrawerResetPatch,
   isDrawerSettingsModified,
@@ -206,7 +207,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onUpdateSettings,
 }) => {
   const { lang } = useAppPreferences();
-  const text = getUiText(lang).settingsDrawer;
+  const uiText = getUiText(lang);
+  const text = uiText.settingsDrawer;
   const [keyboardGuideOpen, setKeyboardGuideOpen] = useState(false);
   const [engineStatus, setEngineStatus] = useState<EngineStatus>(() => ({
     mode: pianoAudio.getEngineMode(),
@@ -559,6 +561,19 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               )}
             </div>
           </section>
+
+          <div className="drawer-version-row">
+            <span>{uiText.common.versionLabel}</span>
+            <a
+              className="app-version-tag"
+              href={getVersionTagUrl(APP_VERSION)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={uiText.common.versionTitle(APP_VERSION)}
+            >
+              {APP_VERSION}
+            </a>
+          </div>
         </div>
       </aside>
     </>

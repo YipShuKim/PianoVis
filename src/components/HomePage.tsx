@@ -36,6 +36,7 @@ import { SONG_CATALOG, resolveSongDetails } from '../data/songCatalog';
 import { getSongSlug } from '../data/songSlugs';
 import { extractDisplayArtist, getSongPopularity } from '../data/songPopularity';
 import { computeClickBoost, PlayCountsMap } from '../utils/playHistory';
+import { APP_VERSION, getVersionTagUrl } from '../utils/appVersion';
 import type { SongEnglishMeta } from '../data/songMetaEnTypes';
 import {
   formatComposerForLang,
@@ -1459,6 +1460,16 @@ export const HomePage: React.FC<HomePageProps> = ({
           <span>{t.home.footerPrefix}</span>
           <span className="kbd">A</span>–<span className="kbd">L</span>
           <span>{t.home.footerSuffix}</span>
+          <span className="home-footer-sep" aria-hidden="true">·</span>
+          <a
+            className="app-version-tag"
+            href={getVersionTagUrl(APP_VERSION, GITHUB_REPO_URL)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={t.common.versionTitle(APP_VERSION)}
+          >
+            {APP_VERSION}
+          </a>
         </footer>
       </div>
     </div>

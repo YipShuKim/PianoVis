@@ -4,11 +4,13 @@ const SW_VERSION = '__PIANOVIS_SW_VERSION__';
 const CACHE_PREFIX = 'pianovis-';
 const STATIC_CACHE = `${CACHE_PREFIX}static-${SW_VERSION}`;
 const PREVIEW_CACHE = `${CACHE_PREFIX}previews-v1`;
+const AUDIO_CACHE = `${CACHE_PREFIX}audio-v1`;
 const SCORE_CACHE = `${CACHE_PREFIX}scores-v1`;
-const ACTIVE_CACHES = new Set([STATIC_CACHE, PREVIEW_CACHE, SCORE_CACHE]);
+const ACTIVE_CACHES = new Set([STATIC_CACHE, PREVIEW_CACHE, AUDIO_CACHE, SCORE_CACHE]);
 
 const PREVIEW_PATH = '/previews/song-previews.v1.bin';
 const PREVIEW_META_URL = '/__pianovis_preview_meta__';
+const AUDIO_META_URL = '/__pianovis_audio_meta__';
 const MANIFEST_PATH = '/scores-manifest.json';
 const MANIFEST_META_URL = '/__pianovis_scores_manifest_meta__';
 const SCORE_LRU_META_URL = '/__pianovis_score_lru_meta__';
@@ -46,6 +48,10 @@ function isHashedStaticAsset(pathname) {
 
 function isScoreJsonPath(pathname) {
   return /^\/scores\/[^/]+\.json$/.test(pathname);
+}
+
+function isAudioAssetPath(pathname) {
+  return /^\/audio\/(?:salamander\/[^/]+\.mp3|solfege\/[^/]+)$/.test(pathname);
 }
 
 function scoreIdFromPathname(pathname) {
@@ -96,6 +102,9 @@ function isCacheableResponse(pathname, response) {
   }
   if (pathname.endsWith('.bin')) {
     return !ct.includes('text/html') && ct.includes('octet-stream');
+  }
+  if (/\.(?:mp3|wav|ogg|m4a|flac)$/i.test(pathname)) {
+    return !ct.includes('text/html') && (ct.includes('audio/') || ct.includes('octet-stream'));
   }
   return ct.includes('text/html');
 }
@@ -273,6 +282,37 @@ async function writeStoredPreviewHash(cache, hash) {
   );
 }
 
+async function readStoredAudioHash(cache) {
+  try {
+    const target = cache || (await caches.open(AUDIO_CACHE));
+    const res = await target.match(AUDIO_META_URL);
+    if (!res) return null;
+    const parsed = await res.json();
+    return parsed && typeof parsed.hash === 'string' ? parsed.hash : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeStoredAudioHash(cache, hash) {
+  if (!hash) return;
+  await cache.put(
+    AUDIO_META_URL,
+    new Response(JSON.stringify({ hash, ts: Date.now() }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+}
+
+async function clearAudioCache(nextAudioHash) {
+  await caches.delete(AUDIO_CACHE);
+  if (nextAudioHash) {
+    const audioCache = await caches.open(AUDIO_CACHE);
+    await writeStoredAudioHash(audioCache, nextAudioHash);
+  }
+}
+
 function runSerializedScoreLru(task) {
   scoreLruQueue = scoreLruQueue.then(task, task);
   return scoreLruQueue;
@@ -395,12 +435,16 @@ async function applyManifestDiff(nextManifest, options) {
 
   let invalidatedUrls = [];
   let prevPreviewsHash = null;
+  let prevAudioHash = null;
 
   await runSerializedScoreLru(async () => {
     const cache = await caches.open(SCORE_CACHE);
     const prevManifest = await readStoredManifest(cache);
     prevPreviewsHash = prevManifest && typeof prevManifest.previewsHash === 'string'
       ? prevManifest.previewsHash
+      : null;
+    prevAudioHash = prevManifest && typeof prevManifest.audioHash === 'string'
+      ? prevManifest.audioHash
       : null;
 
     const lruEntries = await readScoreLruMeta(cache);
@@ -457,6 +501,38 @@ async function applyManifestDiff(nextManifest, options) {
     }
   }
 
+  // Clear persistent audio cache immediately if audioHash changed.
+  const nextAudioHash =
+    typeof nextManifest.audioHash === 'string' ? nextManifest.audioHash : null;
+  let audioHashChanged = false;
+  if (nextAudioHash) {
+    const audioCache = await caches.open(AUDIO_CACHE);
+    const storedAudioHash = prevAudioHash || (await readStoredAudioHash(audioCache));
+    if (storedAudioHash && storedAudioHash !== nextAudioHash) {
+      await clearAudioCache(nextAudioHash);
+      audioHashChanged = true;
+      if (
+        typeof self !== 'undefined' &&
+        self.clients &&
+        typeof self.clients.matchAll === 'function'
+      ) {
+        try {
+          const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+          for (const client of clients) {
+            client.postMessage({
+              type: 'PIANOVIS_AUDIO_INVALIDATED',
+              hash: nextAudioHash,
+            });
+          }
+        } catch {
+          // Ignore client broadcast errors
+        }
+      }
+    } else if (!storedAudioHash) {
+      await writeStoredAudioHash(audioCache, nextAudioHash);
+    }
+  }
+
   // Re-fetch affected scores that are currently visible on the active page.
   const refetchUrls = invalidatedUrls.filter((url) => {
     if (!currentPageSet.has(url)) return false;
@@ -484,7 +560,12 @@ async function applyManifestDiff(nextManifest, options) {
     );
   }
 
-  return { invalidatedUrls, refetchedUrls: refetchUrls, previewsHashChanged: Boolean(nextPreviewsHash && prevPreviewsHash && nextPreviewsHash !== prevPreviewsHash) };
+  return {
+    invalidatedUrls,
+    refetchedUrls: refetchUrls,
+    previewsHashChanged: Boolean(nextPreviewsHash && prevPreviewsHash && nextPreviewsHash !== prevPreviewsHash),
+    audioHashChanged,
+  };
 }
 
 async function syncScoresManifest(options) {
@@ -579,6 +660,25 @@ async function handleCacheFirstStatic(request, pathname) {
   const response = await fetch(request);
   if (isCacheableResponse(pathname, response)) {
     await putStaticBounded(cache, request, response.clone());
+  }
+  return response;
+}
+
+async function handleAudioAsset(request, pathname) {
+  const cache = await caches.open(AUDIO_CACHE);
+  const cached = await cache.match(pathname);
+  if (cached) return cached;
+
+  const response = await fetch(request, { credentials: 'same-origin' });
+  if (isCacheableResponse(pathname, response)) {
+    await cache.put(pathname, response.clone());
+    const storedHash = await readStoredAudioHash(cache);
+    if (!storedHash) {
+      const manifest = await readStoredManifest();
+      if (manifest && typeof manifest.audioHash === 'string' && manifest.audioHash) {
+        await writeStoredAudioHash(cache, manifest.audioHash);
+      }
+    }
   }
   return response;
 }
@@ -697,8 +797,7 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
     if (
       pathname === '/sw.js' ||
       pathname === MANIFEST_PATH ||
-      pathname.startsWith('/api/') ||
-      pathname.startsWith('/audio/')
+      pathname.startsWith('/api/')
     ) {
       return;
     }
@@ -710,6 +809,11 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
 
     if (isHashedStaticAsset(pathname)) {
       event.respondWith(handleCacheFirstStatic(request, pathname));
+      return;
+    }
+
+    if (isAudioAssetPath(pathname)) {
+      event.respondWith(handleAudioAsset(request, pathname));
       return;
     }
 

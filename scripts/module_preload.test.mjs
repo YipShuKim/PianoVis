@@ -31,8 +31,11 @@ const { outputFiles } = buildSync({
         scheduleIdlePlayerPreload,
         installModulePreloadErrorHandler,
         prefetchPageScores,
+        prefetchSalamanderAudio,
         onScoresInvalidated,
         SCORE_CACHE_NAME,
+        AUDIO_CACHE_NAME,
+        SALAMANDER_AUDIO_URLS,
         SCORE_LRU_META_URL,
         SCORES_MANIFEST_URL,
         PAGE_SCORE_PREFETCH_CONCURRENCY,
@@ -421,12 +424,16 @@ function loadSwSandbox(options = {}) {
       readStoredManifest,
       writeStoredManifest,
       readStoredPreviewHash,
+      readStoredAudioHash,
+      clearAudioCache,
       applyManifestDiff,
       syncScoresManifest,
       handleScoreJson,
       handlePreviewPack,
+      handleAudioAsset,
       STATIC_CACHE,
       PREVIEW_CACHE,
+      AUDIO_CACHE,
       SCORE_CACHE,
       PREVIEW_PATH,
       MANIFEST_PATH,
@@ -437,6 +444,7 @@ function loadSwSandbox(options = {}) {
       MAX_SCORE_BYTES,
       isHashedStaticAsset,
       isScoreJsonPath,
+      isAudioAssetPath,
     };`,
     sandbox,
   );
@@ -940,4 +948,169 @@ test('invalidateLoadedScoreCache evicts targeted songs from LOADED_SONG_CACHE an
     globalThis.fetch = originalFetch;
     mod.invalidateLoadedScoreCache();
   }
+});
+
+test('public/sw.js caches /audio/ in persistent pianovis-audio-v1 and clears it immediately when audioHash changes', async () => {
+  const fetched = [];
+  const { sw, caches, postedMessages } = loadSwSandbox({
+    fetch: async (input) => {
+      const url = typeof input === 'string' ? input : input.url;
+      const pathname = new URL(url, 'https://piano.ypw.io').pathname;
+      fetched.push(pathname);
+      if (pathname === '/audio/salamander/C4.mp3') {
+        return new Response(new Uint8Array([0x49, 0x44, 0x33, 0x03]), {
+          status: 200,
+          headers: { 'content-type': 'audio/mpeg' },
+        });
+      }
+      if (pathname === '/audio/solfege/singer-processor.js') {
+        return new Response('registerProcessor("s", class {});', {
+          status: 200,
+          headers: { 'content-type': 'application/javascript' },
+        });
+      }
+      if (pathname === '/audio/solfege/voice-bank.json') {
+        return new Response('{"voices":{}}', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (pathname === '/scores-manifest.json') {
+        return new Response(
+          JSON.stringify({
+            version: 'v2',
+            previewsHash: 'prev1111',
+            audioHash: 'audio222',
+            scores: {},
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    },
+  });
+
+  assert.equal(sw.AUDIO_CACHE, 'pianovis-audio-v1');
+  assert.equal(sw.isAudioAssetPath('/audio/salamander/C4.mp3'), true);
+  assert.equal(sw.isAudioAssetPath('/audio/solfege/singer-processor.js'), true);
+  assert.equal(sw.isAudioAssetPath('/audio/solfege/voice-bank.json'), true);
+  assert.equal(sw.isAudioAssetPath('/api/audio'), false);
+
+  // Strict MIME validation rejects text/html fallback for MP3
+  assert.equal(
+    sw.isCacheableResponse(
+      '/audio/salamander/C4.mp3',
+      new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+    ),
+    false,
+  );
+  assert.equal(
+    sw.isCacheableResponse(
+      '/audio/salamander/C4.mp3',
+      new Response(new Uint8Array([1, 2]), { status: 200, headers: { 'content-type': 'audio/mpeg' } }),
+    ),
+    true,
+  );
+
+  // Seed manifest with audio111
+  const scoreCache = await caches.open(sw.SCORE_CACHE);
+  await sw.writeStoredManifest(scoreCache, {
+    version: 'v1',
+    previewsHash: 'prev1111',
+    audioHash: 'audio111',
+    scores: {},
+  });
+
+  // First call fetches and caches; second call returns from cache with zero network fetches
+  const mp3Req = new Request('https://piano.ypw.io/audio/salamander/C4.mp3');
+  const firstRes = await sw.handleAudioAsset(mp3Req, '/audio/salamander/C4.mp3');
+  assert.equal(firstRes.status, 200);
+  const secondRes = await sw.handleAudioAsset(mp3Req, '/audio/salamander/C4.mp3');
+  assert.equal(secondRes.status, 200);
+  assert.equal(fetched.filter((p) => p === '/audio/salamander/C4.mp3').length, 1);
+
+  // Solfege processor & voice bank also cached
+  await sw.handleAudioAsset(
+    new Request('https://piano.ypw.io/audio/solfege/singer-processor.js'),
+    '/audio/solfege/singer-processor.js',
+  );
+  await sw.handleAudioAsset(
+    new Request('https://piano.ypw.io/audio/solfege/voice-bank.json'),
+    '/audio/solfege/voice-bank.json',
+  );
+  const audioCacheBefore = await caches.open(sw.AUDIO_CACHE);
+  assert.ok(await audioCacheBefore.match('/audio/salamander/C4.mp3'));
+  assert.ok(await audioCacheBefore.match('/audio/solfege/singer-processor.js'));
+  assert.ok(await audioCacheBefore.match('/audio/solfege/voice-bank.json'));
+
+  // Manifest sync with updated audioHash clears pianovis-audio-v1 and notifies clients
+  const syncRes = await sw.syncScoresManifest({ force: true });
+  assert.equal(syncRes.ok, true);
+  assert.equal(syncRes.audioHashChanged, true);
+  const audioCacheAfter = await caches.open(sw.AUDIO_CACHE);
+  assert.equal(await audioCacheAfter.match('/audio/salamander/C4.mp3'), undefined);
+  assert.equal(await sw.readStoredAudioHash(audioCacheAfter), 'audio222');
+  assert.equal(postedMessages.some((m) => m.type === 'PIANOVIS_AUDIO_INVALIDATED' && m.hash === 'audio222'), true);
+});
+
+test('prefetchSalamanderAudio caches all 30 MP3s with concurrency <= 4, skips cached entries, and respects saveData', async () => {
+  assert.equal(mod.AUDIO_CACHE_NAME, 'pianovis-audio-v1');
+  assert.equal(mod.SALAMANDER_AUDIO_URLS.length, 30);
+
+  const { caches } = createMemoryCacheStorage();
+  const audioCache = await caches.open(mod.AUDIO_CACHE_NAME);
+  await audioCache.put(
+    '/audio/salamander/C4.mp3',
+    new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'content-type': 'audio/mpeg' } }),
+  );
+
+  // saveData skips all fetches
+  const saveDataSummary = await mod.prefetchSalamanderAudio({
+    saveData: true,
+    cachesApi: caches,
+    fetchFn: async () => {
+      throw new Error('should not fetch when saveData=true');
+    },
+  });
+  assert.equal(saveDataSummary.fetched, 0);
+
+  // Prefetch remaining 29 MP3s with concurrency <= 4
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const fetchedUrls = [];
+  const summary = await mod.prefetchSalamanderAudio({
+    saveData: false,
+    cachesApi: caches,
+    concurrency: 4,
+    fetchFn: async (url) => {
+      fetchedUrls.push(url);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight -= 1;
+      return new Response(new Uint8Array([0x49, 0x44, 0x33]), {
+        status: 200,
+        headers: { 'content-type': 'audio/mpeg' },
+      });
+    },
+  });
+  assert.equal(summary.total, 30);
+  assert.equal(summary.skipped, 1);
+  assert.equal(summary.fetched, 29);
+  assert.equal(summary.failed, 0);
+  assert.equal(fetchedUrls.includes('/audio/salamander/C4.mp3'), false);
+  assert.ok(maxInFlight <= 4 && maxInFlight >= 2, `expected concurrency <= 4, got ${maxInFlight}`);
+
+  // Re-run skips all 30 with ZERO network fetches
+  let secondFetches = 0;
+  const summary2 = await mod.prefetchSalamanderAudio({
+    saveData: false,
+    cachesApi: caches,
+    fetchFn: async () => {
+      secondFetches += 1;
+      return new Response(new Uint8Array([1]), { status: 200, headers: { 'content-type': 'audio/mpeg' } });
+    },
+  });
+  assert.equal(secondFetches, 0);
+  assert.equal(summary2.skipped, 30);
 });

@@ -17,15 +17,51 @@ export const SW_UPDATE_THROTTLE_MS = 60_000;
 export const MANIFEST_SYNC_THROTTLE_MS = 15_000;
 
 export const SCORE_CACHE_NAME = 'pianovis-scores-v1';
+export const AUDIO_CACHE_NAME = 'pianovis-audio-v1';
 export const SCORE_LRU_META_URL = '/__pianovis_score_lru_meta__';
 export const SCORES_MANIFEST_URL = '/scores-manifest.json';
 export const PAGE_SCORE_PREFETCH_CONCURRENCY = 4;
+export const AUDIO_PREFETCH_CONCURRENCY = 4;
 export const MAX_SCORE_CACHE_ENTRIES = 300;
 export const MAX_SCORE_CACHE_BYTES = 45_000_000;
+
+export const SALAMANDER_AUDIO_URLS = [
+  '/audio/salamander/C4.mp3',
+  '/audio/salamander/Fs4.mp3',
+  '/audio/salamander/Ds4.mp3',
+  '/audio/salamander/A4.mp3',
+  '/audio/salamander/C5.mp3',
+  '/audio/salamander/Fs5.mp3',
+  '/audio/salamander/Ds5.mp3',
+  '/audio/salamander/A5.mp3',
+  '/audio/salamander/C3.mp3',
+  '/audio/salamander/Fs3.mp3',
+  '/audio/salamander/Ds3.mp3',
+  '/audio/salamander/A3.mp3',
+  '/audio/salamander/C6.mp3',
+  '/audio/salamander/C2.mp3',
+  '/audio/salamander/Fs2.mp3',
+  '/audio/salamander/Ds2.mp3',
+  '/audio/salamander/A2.mp3',
+  '/audio/salamander/Ds6.mp3',
+  '/audio/salamander/Fs6.mp3',
+  '/audio/salamander/A6.mp3',
+  '/audio/salamander/C7.mp3',
+  '/audio/salamander/A1.mp3',
+  '/audio/salamander/Fs1.mp3',
+  '/audio/salamander/Ds1.mp3',
+  '/audio/salamander/C1.mp3',
+  '/audio/salamander/A0.mp3',
+  '/audio/salamander/Ds7.mp3',
+  '/audio/salamander/Fs7.mp3',
+  '/audio/salamander/A7.mp3',
+  '/audio/salamander/C8.mp3',
+] as const;
 
 export interface ScoresManifest {
   version?: string;
   previewsHash?: string;
+  audioHash?: string;
   scores: Record<string, string>;
 }
 
@@ -368,9 +404,102 @@ export async function preloadHandModels(
   return allOk;
 }
 
+export async function prefetchSalamanderAudio(options?: {
+  concurrency?: number;
+  saveData?: boolean;
+  fetchFn?: typeof fetch;
+  cachesApi?: CacheStorage | null;
+  signal?: AbortSignal;
+}): Promise<{ total: number; skipped: number; fetched: number; failed: number }> {
+  const saveData = options?.saveData ?? isSaveDataEnabled();
+  if (saveData) {
+    return { total: SALAMANDER_AUDIO_URLS.length, skipped: SALAMANDER_AUDIO_URLS.length, fetched: 0, failed: 0 };
+  }
+
+  const fetchFn = options?.fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
+  if (!fetchFn) {
+    return { total: SALAMANDER_AUDIO_URLS.length, skipped: 0, fetched: 0, failed: 0 };
+  }
+
+  const cachesApi =
+    options?.cachesApi !== undefined
+      ? options.cachesApi
+      : typeof caches !== 'undefined'
+        ? caches
+        : null;
+  const cache = cachesApi ? await cachesApi.open(AUDIO_CACHE_NAME).catch(() => null) : null;
+
+  const missingUrls: string[] = [];
+  let skipped = 0;
+  for (const url of SALAMANDER_AUDIO_URLS) {
+    if (options?.signal?.aborted) break;
+    if (cache) {
+      const existing = await cache.match(url);
+      if (existing) {
+        skipped += 1;
+        continue;
+      }
+    }
+    missingUrls.push(url);
+  }
+
+  if (missingUrls.length === 0 || options?.signal?.aborted) {
+    return { total: SALAMANDER_AUDIO_URLS.length, skipped, fetched: 0, failed: 0 };
+  }
+
+  const hasSwController =
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    Boolean(navigator.serviceWorker.controller);
+
+  const concurrency = Math.max(1, options?.concurrency ?? AUDIO_PREFETCH_CONCURRENCY);
+  let nextIndex = 0;
+  let fetched = 0;
+  let failed = 0;
+
+  const worker = async (): Promise<void> => {
+    while (nextIndex < missingUrls.length) {
+      if (options?.signal?.aborted) return;
+      const idx = nextIndex;
+      nextIndex += 1;
+      const url = missingUrls[idx];
+      try {
+        const res = await fetchFn(url, {
+          credentials: 'same-origin',
+          ...(options?.signal ? { signal: options.signal } : {}),
+        });
+        if (!res.ok) {
+          failed += 1;
+          continue;
+        }
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('text/html') || (!ct.includes('audio/') && !ct.includes('octet-stream'))) {
+          failed += 1;
+          continue;
+        }
+        if (!hasSwController && cache) {
+          await cache.put(url, res.clone());
+        }
+        await res.arrayBuffer();
+        fetched += 1;
+      } catch (err) {
+        if (options?.signal?.aborted || isAbortError(err)) return;
+        failed += 1;
+      }
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, missingUrls.length) }, () => worker()),
+  );
+
+  return { total: SALAMANDER_AUDIO_URLS.length, skipped, fetched, failed };
+}
+
 export async function preloadPlayerAssets(options?: {
   loader?: () => Promise<VisualizerPageModule>;
   fetchFn?: typeof fetch;
+  preloadAudio?: boolean;
 }): Promise<boolean> {
   const loader = options?.loader ?? defaultPlayerLoader;
   silentPreloadingCount += 1;
@@ -390,6 +519,11 @@ export async function preloadPlayerAssets(options?: {
       moduleTask,
       preloadHandModels(options?.fetchFn),
     ]);
+    const shouldPreloadAudio =
+      options?.preloadAudio ?? (typeof window !== 'undefined' && !isSaveDataEnabled());
+    if (shouldPreloadAudio) {
+      void prefetchSalamanderAudio({ fetchFn: options?.fetchFn });
+    }
     return modResult.status === 'fulfilled' && handResult.status === 'fulfilled' && handResult.value;
   } catch {
     return false;

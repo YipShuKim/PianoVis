@@ -88,8 +88,9 @@ const LOAD_PRIORITY_NOTES: readonly string[] = [
 const CORE_READY_THRESHOLD = 10;
 const MAX_SAMPLE_PITCH_SHIFT_SEMITONES = 9;
 const MAX_VOICES = 48;
-const FETCH_CONCURRENCY = 2;
-const FETCH_IDLE_PACE_MS = 80;
+const FETCH_CONCURRENCY = 6;
+const FETCH_IDLE_PACE_MS = 16;
+const FAST_CACHE_FETCH_MS = 25;
 const FETCH_TIMEOUT_MS = 12000;
 
 const DRY_MIX = 0.78;
@@ -1114,8 +1115,13 @@ export class PianoAudioEngine {
         const idx = nextIndex++;
         if (idx >= queue.length) return;
         const noteName = queue[idx];
-        await this.fetchAndDecodeSample(noteName);
-        if (!this.loadAborted && !this.disposed && idx + workerCount < queue.length) {
+        const fetchElapsedMs = await this.fetchAndDecodeSample(noteName);
+        if (
+          !this.loadAborted &&
+          !this.disposed &&
+          idx + workerCount < queue.length &&
+          fetchElapsedMs >= FAST_CACHE_FETCH_MS
+        ) {
           await new Promise<void>((resolve) => {
             globalThis.setTimeout(resolve, FETCH_IDLE_PACE_MS);
           });
@@ -1139,13 +1145,13 @@ export class PianoAudioEngine {
     });
   }
 
-  private async fetchAndDecodeSample(noteName: string): Promise<void> {
+  private async fetchAndDecodeSample(noteName: string): Promise<number> {
     if (this.disposed || this.loadAborted || !this.ctx || this.ctx.state === 'closed') {
-      return;
+      return 0;
     }
 
     const midi = sampleNameToMidi(noteName);
-    if (this.sampleBuffers.has(midi)) return;
+    if (this.sampleBuffers.has(midi)) return 0;
 
     const controller = new AbortController();
     this.abortControllers.add(controller);
@@ -1153,21 +1159,33 @@ export class PianoAudioEngine {
       controller.abort();
     }, FETCH_TIMEOUT_MS);
 
+    const fetchStartMs =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now();
+    let fetchElapsedMs = 0;
+
     try {
       const url = `${SALAMANDER_BASE_URL}${noteName}.mp3`;
       const response = await fetch(url, {
         signal: controller.signal,
       });
-      if (!response.ok) return;
+      if (!response.ok) return 0;
 
       const arrayBuffer = await response.arrayBuffer();
+      const fetchEndMs =
+        typeof performance !== 'undefined' && typeof performance.now === 'function'
+          ? performance.now()
+          : Date.now();
+      fetchElapsedMs = Math.max(0, fetchEndMs - fetchStartMs);
+
       const ctx = this.ctx;
       if (this.disposed || this.loadAborted || !ctx || ctx.state === 'closed') {
-        return;
+        return fetchElapsedMs;
       }
 
       const decoded = await ctx.decodeAudioData(arrayBuffer);
-      if (this.disposed || this.loadAborted || this.ctx !== ctx) return;
+      if (this.disposed || this.loadAborted || this.ctx !== ctx) return fetchElapsedMs;
 
       this.sampleBuffers.set(midi, decoded);
       this.loadedSampleMidis.push(midi);
@@ -1179,8 +1197,10 @@ export class PianoAudioEngine {
         this.engineMode = 'salamander';
       }
       this.emitStatus();
+      return fetchElapsedMs;
     } catch {
       // Gracefully ignore CORS, offline, abort, or decode errors to stay silent.
+      return 0;
     } finally {
       globalThis.clearTimeout(timeoutId);
       this.abortControllers.delete(controller);

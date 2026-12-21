@@ -11,15 +11,18 @@ import {
 } from './scripts/pack_song_previews.mjs';
 
 const SCORES_MANIFEST_ASSET = 'scores-manifest.json';
+const AUDIO_DIR = path.resolve(SCORES_DIR, '..', 'audio');
 
 interface BuildVersionState {
   previewsHash: string;
+  audioHash: string;
   manifestHash: string;
 }
 
 interface ScoresManifestPayload {
   version: string;
   previewsHash: string;
+  audioHash: string;
   scores: Record<string, string>;
 }
 
@@ -27,9 +30,36 @@ function sha256Short(input: string | Uint8Array, length = 8): string {
   return crypto.createHash('sha256').update(input).digest('hex').slice(0, length);
 }
 
+function collectFilesRecursive(dir: string, baseDir: string, out: string[]): void {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectFilesRecursive(full, baseDir, out);
+    } else if (entry.isFile()) {
+      out.push(path.relative(baseDir, full).replace(/\\/g, '/'));
+    }
+  }
+}
+
+function computeAudioHash(): string {
+  const hash = crypto.createHash('sha256');
+  const relFiles: string[] = [];
+  collectFilesRecursive(AUDIO_DIR, AUDIO_DIR, relFiles);
+  relFiles.sort();
+  for (const rel of relFiles) {
+    hash.update(rel);
+    hash.update('\n');
+    hash.update(fs.readFileSync(path.join(AUDIO_DIR, rel)));
+    hash.update('\n');
+  }
+  return hash.digest('hex').slice(0, 8);
+}
+
 function buildScoresManifest(previewsHash: string): {
   manifest: ScoresManifestPayload;
   json: string;
+  audioHash: string;
   manifestHash: string;
 } {
   const scores: Record<string, string> = {};
@@ -44,15 +74,21 @@ function buildScoresManifest(previewsHash: string): {
       scores[id] = sha256Short(buf, 8);
     }
   }
-  const manifestHash = sha256Short(`${previewsHash}\n${JSON.stringify(scores)}`, 12);
+  const audioHash = computeAudioHash();
+  const manifestHash = sha256Short(
+    `${previewsHash}\n${audioHash}\n${JSON.stringify(scores)}`,
+    12,
+  );
   const manifest: ScoresManifestPayload = {
     version: manifestHash,
     previewsHash,
+    audioHash,
     scores,
   };
   return {
     manifest,
     json: JSON.stringify(manifest),
+    audioHash,
     manifestHash,
   };
 }
@@ -85,9 +121,10 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
     const pack = ensureDevPack(warn);
     if (!cachedManifestJson) {
       const previewsHash = versionState.previewsHash || sha256Short(pack, 8);
-      const { json, manifestHash } = buildScoresManifest(previewsHash);
+      const { json, audioHash, manifestHash } = buildScoresManifest(previewsHash);
       cachedManifestJson = json;
       versionState.previewsHash = previewsHash;
+      versionState.audioHash = audioHash;
       versionState.manifestHash = manifestHash;
     }
     return cachedManifestJson;
@@ -97,9 +134,12 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
     name: 'pianovis-song-preview-pack',
     configureServer(server) {
       const sources = /[\\/]public[\\/]scores[\\/][^\\/]+\.json$|[\\/]builtinSongPreviews\.json$/;
+      const audioSources = /[\\/]public[\\/]audio[\\/]/;
       server.watcher.on('all', (_event, file) => {
         if (sources.test(file)) {
           cached = undefined;
+          cachedManifestJson = undefined;
+        } else if (audioSources.test(file)) {
           cachedManifestJson = undefined;
         }
       });
@@ -132,8 +172,9 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
       // A build fails on a missing or invalid preview instead of shipping blank covers.
       const source: Uint8Array = packSongPreviews(collectSongPreviews().entries);
       const previewsHash = sha256Short(source, 8);
-      const { json, manifestHash } = buildScoresManifest(previewsHash);
+      const { json, audioHash, manifestHash } = buildScoresManifest(previewsHash);
       versionState.previewsHash = previewsHash;
+      versionState.audioHash = audioHash;
       versionState.manifestHash = manifestHash;
       this.emitFile({ type: 'asset', fileName: PREVIEW_ASSET, source });
       this.emitFile({ type: 'asset', fileName: SCORES_MANIFEST_ASSET, source: json });
@@ -164,6 +205,8 @@ function serviceWorkerVersion(versionState: BuildVersionState): Plugin {
         .update('\n')
         .update(versionState.previewsHash)
         .update('\n')
+        .update(versionState.audioHash)
+        .update('\n')
         .update(versionState.manifestHash)
         .update('\n')
         .update(source)
@@ -176,6 +219,7 @@ function serviceWorkerVersion(versionState: BuildVersionState): Plugin {
 
 const buildVersionState: BuildVersionState = {
   previewsHash: '',
+  audioHash: '',
   manifestHash: '',
 };
 

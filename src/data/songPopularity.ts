@@ -21,8 +21,8 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'fur-elise': 100,
   'canon-george-winston': 100,
   'canon-in-d': 99,
-  'mariage-damour-george-davidson': 99,
-  'mariage-damour': 98,
+  'mariage-damour': 99,
+  'mariage-damour-george-davidson': 98,
   'turkish-march': 97,
   'moonlight-sonata': 96,
   'chopin-nocturne': 96,
@@ -1027,7 +1027,9 @@ const POPULARITY_BY_TITLE: Readonly<Record<string, number>> = {
   aqua: 94,
   致爱丽丝: 100,
   d大调卡农: 99,
-  梦中的婚礼: 98,
+  梦中的婚礼理查德克莱德曼版: 99,
+  梦中的婚礼: 99,
+  梦中的婚礼乔治戴维森版: 98,
   土耳其进行曲: 97,
   月光奏鸣曲第一乐章: 96,
   降e大调夜曲op9no2: 96,
@@ -1182,10 +1184,12 @@ export function extractDisplayArtist(composer: string): string {
   const trimmed = composer.trim();
   if (!trimmed) return '未知';
   const cjkMatch = trimmed.match(/^([\u4e00-\u9fff][\u4e00-\u9fff·/\s-]*?)\s+[A-Za-zÀ-ÿ]/);
-  if (cjkMatch && cjkMatch[1]) {
-    return cjkMatch[1].trim();
+  const display = cjkMatch && cjkMatch[1] ? cjkMatch[1].trim() : trimmed;
+  if (display.includes('/')) {
+    const primary = display.split('/')[0].trim();
+    if (primary) return primary;
   }
-  return trimmed;
+  return display;
 }
 
 /**

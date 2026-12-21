@@ -188,9 +188,9 @@ export const MUSETRAINER_CATALOG: SongCatalogEntry[] = [
   },
   {
     id: 'mariage-damour',
-    titleZh: '梦中的婚礼',
-    titleEn: 'Mariage d\'Amour',
-    composer: '保罗·德·塞内维尔 Paul de Senneville',
+    titleZh: '梦中的婚礼（理查德·克莱德曼版）',
+    titleEn: "Mariage d'Amour (Richard Clayderman)",
+    composer: '保罗·德·塞内维尔 / 理查德·克莱德曼',
     category: 'classical',
     difficulty: 5,
     difficultyLabel: '5 级',

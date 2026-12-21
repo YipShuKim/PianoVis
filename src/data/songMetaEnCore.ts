@@ -169,11 +169,11 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
   'mariage-damour': {
     techniqueFocus: ['Expressive rubato', 'Wide arpeggios', 'G-minor flats', 'Clean pedal'],
     eraOrStyle: 'Modern New Age · French Romantic Light Piano',
-    year: '1978',
+    year: '1979',
     originalLang: 'French',
-    catalogOpus: 'Paul de Senneville (1978)',
+    catalogOpus: 'Paul de Senneville (1978) / Richard Clayderman (1979)',
     detailedIntro:
-      'Composed by Paul de Senneville in 1978 and popularized by Richard Clayderman—not Chopin—"Mariage d\'Amour" radiates French lyricism.\n\nThis complete 83-measure score spans the delicate intro, swaying chorus, modulation bridge, and reflective coda.',
+      'Composed by Paul de Senneville in 1978 and premiered and recorded by Richard Clayderman in 1979—not Chopin—"Mariage d\'Amour" radiates French lyricism.\n\nThis classic 1979 Richard Clayderman edition in G minor (1,084 notes, 72 BPM, approx. 02:53) preserves 31 mixed-meter transitions across 4/4, 3/4, 7/8, 6/8, 12/8, and 9/8 bars, spanning the delicate intro, swaying chorus, modulation bridge, and reflective coda.',
     practiceTips: [
       'Keep the swaying left-hand arpeggios fluid and understated beneath the singing right-hand melody.',
       'Breathe naturally through the modulation bridge and clear the pedal cleanly on each chord change.',

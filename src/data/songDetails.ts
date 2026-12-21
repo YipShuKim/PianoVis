@@ -242,17 +242,17 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
   },
   'mariage-damour': {
     names: {
-      popular: ['爱的婚礼'],
-      officialZh: '梦中的婚礼',
-      officialEn: "Mariage d'Amour",
+      popular: ['爱的婚礼', '理查德·克莱德曼 梦中的婚礼'],
+      officialZh: '梦中的婚礼（理查德·克莱德曼版）',
+      officialEn: "Mariage d'Amour (Richard Clayderman)",
       original: "Mariage d'Amour",
       originalLang: '法语',
-      catalogOpus: '保罗·德·塞内维尔 1978 年钢琴名作',
+      catalogOpus: '保罗·德·塞内维尔 1978 / 理查德·克莱德曼 1979 年首演录制',
     },
-    year: '1978',
+    year: '1979',
     eraOrStyle: '现代新世纪 · 法式浪漫轻音乐',
     detailedIntro:
-      '《梦中的婚礼》由法国作曲家保罗·德·塞内维尔创作于 1978 年，1979 年经理查德·克莱德曼演绎成为经典钢琴名曲（并非肖邦所作）。\n\n当前谱面采用理查德·克莱德曼 1979 年经典原调（g 小调）版本，包含轻柔的 1 小节前奏、标志性摇曳主旋律、细腻转调桥段与清澈的高音收束；原谱在乐句过渡处含 4/4、3/4、7/8、6/8、12/8 与 9/8 混合拍号变化。',
+      '《梦中的婚礼》由法国作曲家保罗·德·塞内维尔（Paul de Senneville）创作于 1978 年，1979 年由理查德·克莱德曼（Richard Clayderman）首演录制并风靡全球（并非肖邦作品）。\n\n当前谱面为理查德·克莱德曼 1979 年经典原版（g 小调，1,084 音符，72 BPM，时长约 02:53），包含轻柔前奏、标志性摇曳主旋律、细腻转调桥段与清澈的高音收束；原谱在乐句过渡处保留 31 处 4/4、3/4、7/8、6/8、12/8 与 9/8 混合拍号变化。',
     practiceTips: [
       '左手摇曳琶音伴奏保持柔软流动性，让出声音空间给右手如歌的主旋律。',
       '转调衔接段与前后尾声避免急躁赶拍，依据和声变换及时换干净踏板。',

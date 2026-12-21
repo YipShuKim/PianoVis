@@ -2703,7 +2703,24 @@ function refineActiveWhiteKeyAlleyAudit(state, f, keySpecs, physKey, C, allowApr
       if (cur.worstPen > 5.0) break;
     }
   }
-  if (cur.worstPen > bestPen + 1e-5) {
+  // A clamped joint may not follow the wall normal. Search the remaining
+  // white-key width at the candidate depths before accepting a collision.
+  if (bestPen > 0.0114) {
+    for (const z of candZs) {
+      for (const fraction of [0, 0.5, -0.5, 1, -1]) {
+        const x = spec.x + fraction * maxShiftX;
+        solveAt(x, z);
+        cur = measureAll();
+        if (cur.worstPen < bestPen) {
+          bestPen = cur.worstPen;
+          bestX = x;
+          bestZ = z;
+          if (bestPen <= 0.0114) return;
+        }
+      }
+    }
+  }
+  if (bestPen > 5 || cur.worstPen > bestPen + 1e-5) {
     solveAt(bestX, bestZ);
   }
 }
@@ -4717,7 +4734,8 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
     // Run production fingering and transfers on the independently swept poses.
     for (const rig of [planner.leftRig, planner.rightRig]) {
       rig.poses = handPoses[rig.hand];
-      planner.planFingers(rig, { bpm, pedalEvents: data.pedalEvents || [] });
+      planner.planFingers(rig, { id: songId, bpm, pedalEvents: data.pedalEvents || [] },
+        handPoses[rig.hand === 'left' ? 'right' : 'left']);
     }
 
     // Check 5: Unnatural adjacent fingering & pose-level finger integrity on actual DP-planned poses

@@ -1,6 +1,94 @@
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHandPlanner, hands } from './hand_planner.mjs';
+
+function campanella() {
+  const url = new URL('../public/scores/mxl-la-campanella.json', import.meta.url);
+  return { ...JSON.parse(readFileSync(url, 'utf8')), id: 'la-campanella', bpm: 96 };
+}
+
+test('La Campanella keeps fast leaps, chords and trills playable in the score and display', () => {
+  const song = campanella();
+  const { displaySong } = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+  for (const { notes } of [song, displaySong]) {
+    for (const hand of ['left', 'right']) {
+      const part = notes.filter(n => n.hand === hand);
+      let run = 1, held = [part[0]];
+      for (let i = 1; i < part.length; i++) {
+        const a = part[i - 1], b = part[i];
+        const delta = b.startBeat - a.startBeat;
+        held = held.filter(n => n.startBeat + n.durationBeats > b.startBeat + 1e-6);
+        const sign = hand === 'left' ? -1 : 1;
+        for (const n of held) assert.ok(sign * (b.midi - n.midi) * (b.finger - n.finger) > 0);
+        held.push(b);
+        if (sign === 1 && delta < 1.5 && (b.midi - a.midi) * (b.finger - a.finger) < 0)
+          assert.ok(a.finger === 1 || b.finger === 1, 'unexpected reversal at ' + b.startBeat);
+        if (delta <= 0.6 && a.midi !== b.midi && a.finger === b.finger) {
+          assert.ok(Math.abs(a.midi - b.midi) < 5 && ++run < 3, hand + ' at ' + b.startBeat);
+        } else run = 1;
+      }
+    }
+  }
+});
+
+test('La Campanella clears the incoming wrist while retaining genuine crossed holds', () => {
+  const song = campanella(), original = structuredClone(song);
+  const planner = createHandPlanner();
+  const at = currentBeat => planner.contactSnapshot({ currentBeat }, song, { handMode: 'both', showHands: true });
+  const fingers = (beat, hand) => at(beat).activeNotes.filter(n => n.hand === hand).map(n => n.finger);
+  assert.deepEqual([12.5, 12.75, 15, 15.25].map(b => fingers(b, 'right')), [[1], [5], [2], [5]]);
+  assert.deepEqual([35, 35.25, 35.5, 35.75].map(b => fingers(b, 'left')), [[5], [3], [2], [1]]);
+  assert.deepEqual([14.02, 47.02, 47.06, 213.06].map(b => fingers(b, 'left')), [[5], [5], [1], [2]]);
+  assert.deepEqual(fingers(207.625, 'right'), [2, 5]);
+  assert.deepEqual(at(161.6667).activeNotes.filter(n => n.hand === 'left').map(n => n.midi), [58, 67]);
+  at(93.48);
+  assert.ok(planner.leftRig.motion > 0.9);
+  at(344.48);
+  assert.ok(planner.rightRig.motion > 0.9);
+  assert.deepEqual(song, original);
+});
+
+function planLine(pitches, fingers = '', bpm = 156, hand = 'right', step = 0.25) {
+  const notes = pitches.map((midi, i) => ({
+    id: String(i), midi, hand, velocity: 0.6, startBeat: i * step,
+    durationBeats: 0.24, finger: Number(fingers[i]) || undefined,
+  }));
+  const song = { id: 'study', bpm, notes, pedalEvents: [] };
+  const result = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+  return result.displaySong.notes.map(n => n.finger).join('');
+}
+
+test('released scales allow thumb passage in both directions', () => {
+  const scale = [60,62,64,65,67,69,71,72];
+  assert.equal(planLine(scale), '12312345');
+  assert.equal(planLine(scale, '', 156, 'left'), '54321321');
+  assert.equal(planLine(scale.reverse(), '54321321'), '54321321');
+});
+
+test('rotate fingers at speed, keep slow repetitions stable', () => {
+  assert.equal(planLine([68,68,68], '333'), '321');
+  assert.equal(planLine([68,68,68,68], '3333'), '4321');
+  assert.equal(planLine([68,68,68], '', 120, 'right', 1/3), '321');
+  assert.equal(planLine([68,68,68,68], '', 180, 'right', 0.5), '4321');
+  assert.equal(new Set(planLine([68,68,68,68], '2345', 60)).size, 1);
+});
+
+test('a held inner voice keeps its finger during four repeated upper attacks', () => {
+  const notes = [60,65,65,65,65].map((midi, i) => ({
+    id: String(i), midi, hand: 'right', velocity: 0.6, startBeat: i * 0.25, durationBeats: i ? 0.2 : 1.5,
+  }));
+  const { rightPoses } = hands.TranslucentHands3D.computePlannedHands({ bpm: 144, notes, pedalEvents: [] }, 'both');
+  assert.deepEqual(rightPoses.map(p => p.notes[0].finger), [1,1,1,1,1]);
+  assert.deepEqual(rightPoses.slice(1).map(p => p.notes[1].finger), [4,3,2,4]);
+});
+
+test('black-key anchors and compatible arpeggio markings survive travel costs', () => {
+  assert.equal(planLine([51,75,51,75], '5555'), '1515');
+  assert.equal(planLine([56,63,71,80], '5421', 156, 'left'), '5421');
+  assert.equal(planLine([56,63,71,80], '5555', 156, 'left'), '5321');
+  assert.equal(planLine([60,63,67,72], '1245'), '1245');
+});
 
 function roll(pitches, hand = 'left') {
   return pitches.map((midi, i) => {

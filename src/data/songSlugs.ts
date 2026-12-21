@@ -770,6 +770,7 @@ export const SONG_SLUGS: Readonly<Record<string, string>> = {
   "liebestraum-no-3": "liebestraum-no-3-s-541",
   "maple-leaf-rag": "maple-leaf-rag",
   "mariage-damour": "mariage-damour",
+  "mariage-damour-george-davidson": "mariage-damour-george-davidson",
   "minuet-in-g": "minuet-in-g",
   "moonlight-sonata": "moonlight-sonata-1st",
   "moonlight-sonata-3rd": "moonlight-sonata-3rd",

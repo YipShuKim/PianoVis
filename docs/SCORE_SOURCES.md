@@ -8,7 +8,7 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1334 首** 曲目（5 首内置启蒙乐曲 + 1329 份独立 JSON 乐谱）：
+当前版本共收录 **1335 首** 曲目（5 首内置启蒙乐曲 + 1330 份独立 JSON 乐谱）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
@@ -18,7 +18,7 @@
 | 古典音乐（Classical） | 368 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首 + Mutopia Project 4 首 + `hsdllcw/everyonepiano-music-database` 13 首 + `humdrum-tools/bach-wtc` 92 乐章 |
 | 影视与纯音乐（OST） | 141 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首 + 《爱乐之城》3 首 + 《螺丝机器人工厂 2：十大世界音阶版》1 首 |
 | 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首 + `hsdllcw/everyonepiano-music-database` 132 首 |
-| **合计** | **1334** | **内置 5 首 + `public/scores/*.json` 1329 份** |
+| **合计** | **1335** | **内置 5 首 + `public/scores/*.json` 1330 份** |
 
 ---
 

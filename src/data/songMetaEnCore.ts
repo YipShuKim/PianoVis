@@ -165,6 +165,19 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Breathe naturally through the modulation bridge and clear the pedal cleanly on each chord change.',
     ],
   },
+  'mariage-damour-george-davidson': {
+    techniqueFocus: ['Expressive turns', 'Wide arpeggios', '5/4 transitions', 'Clean pedal'],
+    eraOrStyle: 'Modern New Age · Romantic Extended Piano Arrangement',
+    year: '1978',
+    originalLang: 'French',
+    catalogOpus: 'Paul de Senneville / George Davidson',
+    detailedIntro:
+      'Originally composed by Paul de Senneville in 1978 and premiered by Richard Clayderman in 1979, "Mariage d\'Amour" is frequently misattributed online as Chopin\'s "Spring Waltz." One of the most widely shared piano recordings is the lyrical extended arrangement performed by George Davidson.\n\nCompared with Clayderman\'s concise 1979 original, this George Davidson edition expands the piece to 83 measures and 1,623 notes at 100 BPM. It adds expressive ornamental turns, sweeping high-register arpeggios, an elongated coda, and flowing 5/4, 3/4, and 7/8 bar transitions while staying in G minor.',
+    practiceTips: [
+      'Let the 5/4 phrase extensions breathe naturally into the next C3 bass arrival rather than rushing the barline.',
+      'Keep the wrist supple on ornamental turns and high-register arpeggios, refreshing the sustain pedal cleanly on each bass root change.',
+    ],
+  },
   'fur-elise': {
     techniqueFocus: ['Rondo contrast', '3/8 pulse', 'Rapid arpeggios', 'Pedal clarity'],
     eraOrStyle: 'Classical · Piano Bagatelle (Rondo)',

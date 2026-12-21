@@ -239,6 +239,24 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
       '转调衔接段与前后尾声避免急躁赶拍，依据和声变换及时换干净踏板。',
     ],
   },
+  'mariage-damour-george-davidson': {
+    names: {
+      popular: ['梦中的婚礼扩展版', '春日圆舞曲（误标）', '爱的婚礼（乔治·戴维森版）'],
+      officialZh: '梦中的婚礼（乔治·戴维森版）',
+      officialEn: "Mariage d'Amour (George Davidson)",
+      original: "Mariage d'Amour",
+      originalLang: '法语',
+      catalogOpus: '保罗·德·塞内维尔 1978 / 乔治·戴维森改编',
+    },
+    year: '1978',
+    eraOrStyle: '现代新世纪 · 浪漫抒情钢琴改编',
+    detailedIntro:
+      '《梦中的婚礼》原作由法国作曲家保罗·德·塞内维尔写于 1978 年，1979 年经理查德·克莱德曼首演走红。互联网上曾长期将其误标为“肖邦《春日圆舞曲》”，但实际上它并非肖邦作品，流传最广的加长抒情钢琴视频大多源自钢琴家乔治·戴维森（George Davidson）的演奏改编版。\n\n与理查德·克莱德曼 1979 年经典原版相比，乔治·戴维森版将全曲扩展至 83 小节、1623 个音符（速度 100 BPM），在保留 g 小调标志性摇曳低音与副歌主题的同时，加入了更丰富的装饰转音、高音区华彩分解琶音与延展尾声，并在前奏及乐句转折处自然融入 5/4、3/4 与 7/8 过渡拍号。',
+    practiceTips: [
+      '前奏第 3 小节及主题回归前的 5/4 延展小节顺着呼吸推至下一个低音 C3，不要硬抢拍。',
+      '装饰转音与高音区快速分解琶音保持手腕放松、触键轻盈，踏板随低音根音每小节清晰更换。',
+    ],
+  },
   'fur-elise': {
     names: {
       popular: ['献给爱丽丝', '给爱丽丝', 'a 小调巴加泰勒', 'Für Elise'],

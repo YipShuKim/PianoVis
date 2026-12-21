@@ -16,6 +16,14 @@ import { getCatalogEntryBySlug, loadSongBySlug } from './data/songCatalog';
 import { getPlayCounts, PlayCountsMap, recordSongPlay } from './utils/playHistory';
 import { reportClientEvent, setDiagSongId } from './utils/clientErrorLogger';
 import {
+  detectUiLanguage,
+  formatPlayerLoadError,
+  getCachedPlayerModule,
+  isPlayerModuleReloadingError,
+  loadPlayerModule,
+  scheduleIdlePlayerPreload,
+} from './utils/modulePreload';
+import {
   CategoryFilter,
   DEFAULT_HOME_FILTERS,
   DifficultyFilter,
@@ -178,10 +186,17 @@ function parseSongSlugFromPathname(pathname: string): string | null {
 }
 
 export const App: React.FC = () => {
-  const [player, setPlayer] = useState<typeof import('./components/VisualizerPage') | null>(null);
+  const [player, setPlayer] = useState<typeof import('./components/VisualizerPage') | null>(() =>
+    getCachedPlayerModule(),
+  );
   const [selectedSong, setSelectedSong] = useState<SongDefinition | null>(null);
   const [loadingSongId, setLoadingSongId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryTarget, setRetryTarget] = useState<{
+    slug: string;
+    label?: string;
+    uiId?: string;
+  } | null>(null);
   const loadRequestRef = useRef(0);
   const loadAbortRef = useRef<AbortController | null>(null);
   const [settings, setSettings] = useState<VisualizerSettings>(loadInitialSettings);
@@ -215,6 +230,13 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  // Silently preload the 3D player bundle and hand GLBs during homepage idle time.
+  useEffect(() => {
+    if (selectedSong !== null) return;
+    if (parseSongSlugFromPathname(window.location.pathname) !== null) return;
+    return scheduleIdlePlayerPreload();
+  }, [selectedSong]);
+
   const loadSongBySlugInternal = useCallback(async (songSlug: string, label?: string, uiId?: string) => {
     if (loadAbortRef.current) {
       loadAbortRef.current.abort();
@@ -223,18 +245,22 @@ export const App: React.FC = () => {
     const controller = new AbortController();
     loadAbortRef.current = controller;
     const reqId = ++loadRequestRef.current;
+    let timedOut = false;
+    let reloading = false;
     setLoadError(null);
+    setRetryTarget(null);
     setLoadingSongId(uiId ?? getCatalogEntryBySlug(songSlug)?.id ?? null);
 
     // Observe import failures even if the score fails first. A dynamic import can't be
     // cancelled, but navigation or the score timeout must also stop waiting for it.
     const playerRequest = Promise.race([
-      Promise.allSettled([import('./components/VisualizerPage')]),
+      Promise.allSettled([loadPlayerModule({ signal: controller.signal })]),
       new Promise<null>((resolve) => {
         controller.signal.addEventListener('abort', () => resolve(null), { once: true });
       }),
     ]);
     const timeoutId = window.setTimeout(() => {
+      timedOut = true;
       controller.abort();
     }, 15000);
 
@@ -243,33 +269,57 @@ export const App: React.FC = () => {
       if (loadRequestRef.current !== reqId) return;
       const playerResult = (await playerRequest)?.[0];
       if (loadRequestRef.current !== reqId) return;
-      if (!playerResult || controller.signal.aborted) throw new Error('播放器加载超时，请重试。');
+      if (!playerResult || controller.signal.aborted) {
+        throw new Error(
+          detectUiLanguage() === 'en'
+            ? 'Player loading timed out. Please tap Retry.'
+            : '播放器加载超时，请点击“重试”。',
+        );
+      }
       if (playerResult.status === 'rejected') throw playerResult.reason;
       setPlayer(playerResult.value);
       setSelectedSong(fullSong);
+      setRetryTarget(null);
       setPlayCounts(recordSongPlay(fullSong.id));
     } catch (err) {
       if (loadRequestRef.current !== reqId) return;
-      if (err instanceof DOMException && err.name === 'AbortError') {
+      if (isPlayerModuleReloadingError(err)) {
+        reloading = true;
         return;
       }
-      if (err instanceof Error && err.name === 'AbortError') {
+      const isAbort =
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        (err instanceof Error && err.name === 'AbortError');
+      if (isAbort && !timedOut) {
         return;
       }
-      const message =
-        err instanceof Error ? err.message : `乐谱加载失败：${label ?? songSlug}`;
+      const effectiveError = isAbort && timedOut
+        ? new Error(
+            detectUiLanguage() === 'en'
+              ? 'Player loading timed out. Please tap Retry.'
+              : '播放器加载超时，请点击“重试”。',
+          )
+        : err;
+      const rawMessage =
+        effectiveError instanceof Error
+          ? effectiveError.message
+          : `乐谱加载失败：${label ?? songSlug}`;
+      const friendlyMessage = formatPlayerLoadError(effectiveError, {
+        songLabel: label ?? songSlug,
+      });
       reportClientEvent('score_load_fail', {
         songId: uiId ?? getCatalogEntryBySlug(songSlug)?.id ?? songSlug,
-        message,
+        message: rawMessage,
       });
-      setLoadError(message);
+      setLoadError(friendlyMessage);
+      setRetryTarget({ slug: songSlug, label, uiId });
       setSelectedSong(null);
     } finally {
       window.clearTimeout(timeoutId);
       if (loadAbortRef.current === controller) {
         loadAbortRef.current = null;
       }
-      if (loadRequestRef.current === reqId) {
+      if (loadRequestRef.current === reqId && !reloading) {
         setLoadingSongId(null);
       }
     }
@@ -479,10 +529,62 @@ export const App: React.FC = () => {
             restoreScrollY={restoreScrollY}
             onScrollChange={handleHomeScrollChange}
             loadingSongId={loadingSongId}
-            loadError={loadError}
+            loadError={retryTarget ? null : loadError}
             playCounts={playCounts}
             onSelectSong={handleSelectSong}
           />
+        )}
+        {!selectedSong && loadError && retryTarget && (
+          <div
+            className="catalog-error-banner"
+            role="alert"
+            style={{
+              position: 'fixed',
+              bottom: 24,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 1000,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              maxWidth: 'min(92vw, 640px)',
+              padding: '10px 14px',
+              backdropFilter: 'blur(12px)',
+              boxShadow: '0 10px 28px rgba(0, 0, 0, 0.35)',
+            }}
+          >
+            <span style={{ flex: 1, lineHeight: 1.45 }}>{loadError}</span>
+            <button
+              type="button"
+              className="play-cta"
+              onClick={() => {
+                void loadSongBySlugInternal(retryTarget.slug, retryTarget.label, retryTarget.uiId);
+              }}
+              style={{ flexShrink: 0, padding: '6px 12px', cursor: 'pointer' }}
+            >
+              {detectUiLanguage() === 'en' ? 'Retry' : '重试'}
+            </button>
+            <button
+              type="button"
+              aria-label={detectUiLanguage() === 'en' ? 'Dismiss' : '关闭'}
+              onClick={() => {
+                setLoadError(null);
+                setRetryTarget(null);
+              }}
+              style={{
+                flexShrink: 0,
+                background: 'transparent',
+                border: 'none',
+                color: 'inherit',
+                fontSize: '1rem',
+                lineHeight: 1,
+                cursor: 'pointer',
+                padding: '4px 6px',
+              }}
+            >
+              ×
+            </button>
+          </div>
         )}
       </div>
     </AppPreferencesProvider>

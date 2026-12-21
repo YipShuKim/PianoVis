@@ -1,3 +1,6 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import {
@@ -49,8 +52,37 @@ function songPreviewPack(): Plugin {
   };
 }
 
+function serviceWorkerVersion(): Plugin {
+  let outDir = 'dist';
+  let bundleSignature = 'dev';
+
+  return {
+    name: 'pianovis-sw-version',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    generateBundle(_options, bundle) {
+      bundleSignature = Object.keys(bundle).sort().join('|');
+    },
+    closeBundle() {
+      const swPath = path.join(outDir, 'sw.js');
+      if (!fs.existsSync(swPath)) return;
+      const source = fs.readFileSync(swPath, 'utf8');
+      if (!source.includes('__PIANOVIS_SW_VERSION__')) return;
+      const hash = crypto
+        .createHash('sha256')
+        .update(bundleSignature)
+        .update('\n')
+        .update(source)
+        .digest('hex')
+        .slice(0, 12);
+      fs.writeFileSync(swPath, source.replace(/__PIANOVIS_SW_VERSION__/g, `v1-${hash}`), 'utf8');
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), songPreviewPack()],
+  plugins: [react(), songPreviewPack(), serviceWorkerVersion()],
   server: {
     port: 5173,
     open: false,

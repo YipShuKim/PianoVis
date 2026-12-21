@@ -157,14 +157,16 @@ export const CATEGORY_LABELS_BY_LANG: Readonly<
     beginner: '启蒙音乐',
     etude: '练习曲',
     classical: '古典音乐',
-    ost: '影视与纯音乐',
+    modern: '现代钢琴',
+    ost: '影视原声',
     pop: '流行音乐',
   },
   en: {
     beginner: 'Beginner',
     etude: 'Etudes',
     classical: 'Classical',
-    ost: 'Film & OST',
+    modern: 'Modern Piano',
+    ost: 'Soundtracks',
     pop: 'Pop',
   },
 };
@@ -176,13 +178,15 @@ export const CATEGORY_BADGES_BY_LANG: Readonly<
     beginner: '启蒙',
     etude: '练习曲',
     classical: '古典',
-    ost: '纯音乐',
+    modern: '现代',
+    ost: '影视',
     pop: '流行',
   },
   en: {
     beginner: 'Beginner',
     etude: 'Etude',
     classical: 'Classical',
+    modern: 'Modern',
     ost: 'OST',
     pop: 'Pop',
   },
@@ -230,6 +234,7 @@ export interface UiTextBundle {
     footerSuffix: string;
     artistFilterPop: string;
     artistFilterEtude: string;
+    artistFilterModern: string;
     artistFilterOst: string;
     artistFilterClassical: string;
     expandAllArtists: (count: number) => string;
@@ -437,7 +442,8 @@ const UI_TEXT_ZH: UiTextBundle = {
     footerSuffix: '即兴弹奏，或进曲目页直接点击 / 滑动 3D 琴键',
     artistFilterPop: '歌手筛选',
     artistFilterEtude: '作曲家 / 教材筛选',
-    artistFilterOst: '作曲家筛选',
+    artistFilterModern: '现代钢琴作曲家筛选',
+    artistFilterOst: '影视原声作曲家筛选',
     artistFilterClassical: '古典作曲家筛选',
     expandAllArtists: (count) => `展开全部 (${count})`,
     collapseArtists: '收起',
@@ -663,7 +669,8 @@ const UI_TEXT_EN: UiTextBundle = {
     footerSuffix: 'or open a piece and click / slide on the 3D keys',
     artistFilterPop: 'Artist Filter',
     artistFilterEtude: 'Composer / Method',
-    artistFilterOst: 'Composer Filter',
+    artistFilterModern: 'Modern Piano Composers',
+    artistFilterOst: 'Soundtrack Composers',
     artistFilterClassical: 'Classical Composers',
     expandAllArtists: (count) => `Show all (${count})`,
     collapseArtists: 'Collapse',

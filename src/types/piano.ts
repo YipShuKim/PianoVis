@@ -8,7 +8,7 @@ export type KeyLabelMode = 'none' | 'note' | 'solfege';
 export type NoteBadgeMode = 'finger' | 'solfege' | 'note' | 'jianpu' | 'none';
 export type AudioEngineMode = 'synth' | 'loading' | 'salamander';
 export type VocalSolfegeMode = 'off' | 'fixed' | 'movable';
-export type SongCategory = 'beginner' | 'etude' | 'classical' | 'ost' | 'pop';
+export type SongCategory = 'beginner' | 'etude' | 'classical' | 'modern' | 'ost' | 'pop';
 export type DifficultyGrade = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type DifficultyTier = 'beginner' | 'intermediate' | 'advanced' | 'virtuoso';
 

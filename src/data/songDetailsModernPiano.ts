@@ -1,6 +1,6 @@
 import type { SongDetailedMeta } from '../types/piano';
 
-// 影视与纯音乐（现代钢琴 / 吉卜力 / 动漫 OST）曲目档案（137 首）。
+// 现代钢琴与影视原声（当代独奏钢琴 / 吉卜力 / 电影 / 动漫 / 游戏 OST）曲目档案（137 首）。
 export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "ost-melody-of-the-night-5": {
     names: {

@@ -14,8 +14,9 @@
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
 | 练习曲（Etude） | 420 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `inq-OS/pianor` + `wwelder/fur-elise` + `kimyir111/PPP` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` |
-| 古典音乐（Classical） | 370 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首 + Mutopia Project 4 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 |
-| 影视与纯音乐（OST） | 141 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首 + 《爱乐之城》3 首 + 《螺丝机器人工厂 2：十大世界音阶版》1 首 |
+| 古典音乐（Classical） | 366 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首 + Mutopia Project 4 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 |
+| 现代钢琴（Modern Piano） | 46 | `musetrainer/library` 4 首（《梦中的婚礼》两版、《匈牙利奏鸣曲》、乔治·温斯顿版《卡农变奏曲》）+ 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、DJ Okawari、班得瑞、坂本龙一独奏曲等 42 首 |
+| 影视原声（OST） | 99 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database` + 《爱乐之城》3 首 + 《螺丝机器人工厂 2：十大世界音阶版》1 首（电影、剧集、动漫与游戏原声） |
 | 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首 + `hsdllcw/everyonepiano-music-database` 132 首 |
 | **合计** | **1336** | **内置 5 首 + `public/scores/*.json` 1331 份** |
 
@@ -131,7 +132,7 @@
 
 ---
 
-## 五、影视与纯音乐钢琴乐谱（`ost-*.json`，137 首）
+## 五、现代钢琴与影视原声钢琴乐谱（`ost-*.json`，137 首）
 
 - **目录与文件**：`public/scores/ost-*.json`、`src/data/catalog/modernPianoCatalog.ts`、`src/data/songDetailsModernPiano.ts`
 - **真实来源汇总（共 38 首，全部源自公开开源乐谱，零自造旋律）**：

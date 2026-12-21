@@ -146,7 +146,8 @@ const CATEGORY_SECTION_SUB_EN: Record<SongCategory, string> = {
   beginner: 'Simple melodies for learning keys and basic coordination',
   etude: 'Classic Beyer, Czerny, Burgmüller, Hanon & Clementi exercises',
   classical: 'Baroque, Classical, Romantic & Impressionist piano pieces',
-  ost: 'Film scores, anime OSTs & modern solo piano favorites',
+  modern: 'Contemporary solo piano, new age & instrumental favorites',
+  ost: 'Film, TV, anime & game soundtracks',
   pop: 'Curated Mandarin & international pop piano songs',
 };
 
@@ -155,7 +156,8 @@ const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
   { value: 'beginner', label: '启蒙音乐' },
   { value: 'etude', label: '练习曲' },
   { value: 'classical', label: '古典音乐' },
-  { value: 'ost', label: '影视与纯音乐' },
+  { value: 'modern', label: '现代钢琴' },
+  { value: 'ost', label: '影视原声' },
   { value: 'pop', label: '流行音乐' },
 ];
 
@@ -194,7 +196,8 @@ const CATEGORY_SECTION_META: Record<SongCategory, { title: string; subtitle: str
   beginner: { title: '启蒙音乐', subtitle: '旋律简单好听，适合入门认键与双手配合' },
   etude: { title: '练习曲', subtitle: '拜厄、车尔尼、布格缪勒、哈农与克莱门蒂经典练习' },
   classical: { title: '古典音乐', subtitle: '巴洛克、古典、浪漫与印象派经典钢琴曲' },
-  ost: { title: '影视与纯音乐', subtitle: '电影配乐、动漫原声与现代纯音乐精选' },
+  modern: { title: '现代钢琴', subtitle: '当代独奏钢琴、新世纪与轻音乐精选' },
+  ost: { title: '影视原声', subtitle: '电影、剧集、动漫与游戏原声精选' },
   pop: { title: '流行音乐', subtitle: '精选华语与欧美流行钢琴曲' },
 };
 
@@ -511,6 +514,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         (patch.category !== undefined && patch.category !== activeFilters.category && patch.artist === undefined) ||
         (next.category !== 'pop' &&
           next.category !== 'etude' &&
+          next.category !== 'modern' &&
           next.category !== 'ost' &&
           next.category !== 'classical')
       ) {
@@ -578,6 +582,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       beginner: 0,
       etude: 0,
       classical: 0,
+      modern: 0,
       ost: 0,
       pop: 0,
     };
@@ -590,6 +595,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const showArtistBar =
     categoryFilter === 'pop' ||
     categoryFilter === 'etude' ||
+    categoryFilter === 'modern' ||
     categoryFilter === 'ost' ||
     categoryFilter === 'classical';
 
@@ -747,7 +753,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const allSections = useMemo<SongSection[]>(() => {
     if (groupBy === 'category') {
-      const order: SongCategory[] = ['beginner', 'etude', 'classical', 'ost', 'pop'];
+      const order: SongCategory[] = ['beginner', 'etude', 'classical', 'modern', 'ost', 'pop'];
       return order
         .map((cat) => ({
           key: `cat-${cat}`,
@@ -1155,26 +1161,30 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* Pop Artist / Etude Method / OST & Classical Composer Chip Bar */}
+          {/* Pop Artist / Etude Method / Modern, OST & Classical Composer Chip Bar */}
           {showArtistBar && artistChipItems.length > 0 && (
             <div
               className={`artist-filter-panel ${
                 categoryFilter === 'etude'
                   ? 'is-etude'
-                  : categoryFilter === 'ost'
-                    ? 'is-ost'
-                    : categoryFilter === 'classical'
-                      ? 'is-classical'
-                      : ''
+                  : categoryFilter === 'modern'
+                    ? 'is-modern'
+                    : categoryFilter === 'ost'
+                      ? 'is-ost'
+                      : categoryFilter === 'classical'
+                        ? 'is-classical'
+                        : ''
               }`}
               aria-label={
                 categoryFilter === 'etude'
                   ? t.home.artistFilterEtude
-                  : categoryFilter === 'ost'
-                    ? t.home.artistFilterOst
-                    : categoryFilter === 'classical'
-                      ? t.home.artistFilterClassical
-                      : t.home.artistFilterPop
+                  : categoryFilter === 'modern'
+                    ? t.home.artistFilterModern
+                    : categoryFilter === 'ost'
+                      ? t.home.artistFilterOst
+                      : categoryFilter === 'classical'
+                        ? t.home.artistFilterClassical
+                        : t.home.artistFilterPop
               }
             >
               <div className="artist-filter-head">
@@ -1182,11 +1192,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <Users size={13} aria-hidden="true" />
                   {categoryFilter === 'etude'
                     ? t.home.artistFilterEtude
-                    : categoryFilter === 'ost'
-                      ? t.home.artistFilterOst
-                      : categoryFilter === 'classical'
-                        ? t.home.artistFilterClassical
-                        : t.home.artistFilterPop}
+                    : categoryFilter === 'modern'
+                      ? t.home.artistFilterModern
+                      : categoryFilter === 'ost'
+                        ? t.home.artistFilterOst
+                        : categoryFilter === 'classical'
+                          ? t.home.artistFilterClassical
+                          : t.home.artistFilterPop}
                   <span className="artist-filter-meta">
                     {lang === 'en'
                       ? `${artistChipItems.length}`
@@ -1221,11 +1233,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                 aria-label={
                   categoryFilter === 'etude'
                     ? t.home.artistFilterEtude
-                    : categoryFilter === 'ost'
-                      ? t.home.artistFilterOst
-                      : categoryFilter === 'classical'
-                        ? t.home.artistFilterClassical
-                        : t.home.artistFilterPop
+                    : categoryFilter === 'modern'
+                      ? t.home.artistFilterModern
+                      : categoryFilter === 'ost'
+                        ? t.home.artistFilterOst
+                        : categoryFilter === 'classical'
+                          ? t.home.artistFilterClassical
+                          : t.home.artistFilterPop
                 }
               >
                 <button
@@ -1237,7 +1251,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <span>
                     {categoryFilter === 'etude'
                       ? t.home.allEtudes
-                      : categoryFilter === 'ost' || categoryFilter === 'classical'
+                      : categoryFilter === 'modern' ||
+                          categoryFilter === 'ost' ||
+                          categoryFilter === 'classical'
                         ? t.home.allComposers
                         : t.home.allArtists}
                   </span>

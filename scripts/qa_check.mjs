@@ -75,6 +75,12 @@ if (scoreIdToCategory.size !== scoreFiles.length) {
   errors.push(`Catalog category map (${scoreIdToCategory.size}) != public/scores/*.json (${scoreFiles.length})`);
 }
 
+const VALID_CATEGORIES = new Set(['beginner', 'etude', 'classical', 'modern', 'ost', 'pop']);
+const invalidCategories = [...scoreIdToCategory.entries()].filter(([, cat]) => !VALID_CATEGORIES.has(cat));
+if (invalidCategories.length > 0) {
+  errors.push(`Invalid categories: ${invalidCategories.slice(0, 10).map(([id, cat]) => `${id}=${cat}`).join(', ')}`);
+}
+
 // 2. SONG_SLUGS uniqueness & completeness
 const slugSrc = readText('src/data/songSlugs.ts');
 const slugEntries = [...slugSrc.matchAll(/['"]([^'"]+)['"]\s*:\s*['"]([^'"]+)['"]/g)];
@@ -294,7 +300,7 @@ if (dupSameHandSameKey > 0 || simulCrossHandSameKey > 0 || overlapCrossHandSameK
   );
 }
 
-// 9. Permanent hand-split & phrasing blind-spot scans on pop/ost/beg scores (non-blocking WARN summary).
+// 9. Permanent hand-split & phrasing blind-spot scans on pop/modern/ost/beg scores (non-blocking WARN summary).
 let swappedHandInversionSongs = 0;
 const swappedSamples = [];
 let midArpeggioHandFlipNotes = 0;
@@ -317,7 +323,7 @@ for (const rel of scoreFiles) {
   const base = path.basename(rel);
   const scoreId = path.basename(rel, '.json');
   const category = scoreIdToCategory.get(scoreId);
-  if (!(category === 'pop' || category === 'ost' || base.startsWith('beg-'))) continue;
+  if (!(category === 'pop' || category === 'modern' || category === 'ost' || base.startsWith('beg-'))) continue;
   let scoreData;
   try {
     scoreData = JSON.parse(readText(rel));

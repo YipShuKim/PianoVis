@@ -17,7 +17,7 @@
 | 古典音乐（Classical） | 366 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首 + Mutopia Project 4 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 |
 | 现代钢琴（Modern Piano） | 46 | `musetrainer/library` 4 首（《梦中的婚礼》两版、《匈牙利奏鸣曲》、乔治·温斯顿版《卡农变奏曲》）+ 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、DJ Okawari、班得瑞、坂本龙一独奏曲等 42 首 |
 | 影视原声（OST） | 99 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database` + 《爱乐之城》3 首 + 《螺丝机器人工厂 2：十大世界音阶版》1 首（电影、剧集、动漫与游戏原声） |
-| 华语与欧美流行（Pop） | 346 | `music-x-lab/POP909-Dataset` 206 首 + `hsdllcw/everyonepiano-music-database` 134 首 + `quangvu16/Piano-Led` 6 首 |
+| 华语与欧美流行（Pop） | 346 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 135 首 + `quangvu16/Piano-Led` 6 首 |
 | **合计** | **1355** | **内置 5 首 + `public/scores/*.json` 1350 份** |
 
 ---
@@ -160,13 +160,49 @@
 
 ## 六、华语与欧美流行钢琴乐谱（346 首）
 
-### 1. `POP909-Dataset`（206 首）
+### 1. `POP909-Dataset`（205 首）
 
 - **来源数据集**：[`music-x-lab/POP909-Dataset`](https://github.com/music-x-lab/POP909-Dataset)（Wang et al., *POP909: A Pop-song Dataset for Music Arrangement Generation*, ISMIR 2020）
 - **目录与文件**：`public/scores/<slug>.json`、`src/data/catalog/popCatalog.ts`、`src/data/catalog/popExtraCatalog.ts`、`src/data/songDetails.ts`、`src/data/songDetailsPopExtra.ts`
-- **收录范围（共 195 首，309,174 个音符）**：
+- **收录范围（共 194 首，307,753 个音符）**：
   - **基础曲目（45 首）**：周杰伦（23 首）、林俊杰（16 首）、陈奕迅（6 首：`bu-yao-shuo-hua` 不要说话、`shi-nian` 十年、`wu-tiao-jian` 无条件、`ai-qing-zhuan-yi` 爱情转移、`yin-tian-kuai-le` 阴天快乐、`ke-yi-le` 可以了）。
-  - **扩展曲目（150 首）**：覆盖 23 位华语歌手共 149 首（邓丽君 15、许嵩 10、王菲 9、梁静茹 8、薛之谦 8、林宥嘉 8、刘德华 8、张宇 8、蔡依林 7、张杰 7、张学友 6、张惠妹 6、李健 6、刘若英 6、张靓颖 6、田馥甄 5、张信哲 5、李荣浩 4、五月天 4、王力宏 4、毛不易 4、孙燕姿 3、陶喆 2），以及 `hong-mei-gui-diamond-zhang`《红玫瑰》（张碧晨翻唱版本，档案已明确标注原唱陈奕迅）。
+  - **扩展曲目（149 首）**：覆盖 23 位华语歌手共 148 首（邓丽君 15、许嵩 10、王菲 9、梁静茹 8、薛之谦 8、林宥嘉 8、刘德华 8、张宇 8、蔡依林 7、张杰 7、张学友 6、张惠妹 6、李健 6、刘若英 6、张靓颖 6、田馥甄 5、张信哲 5、李荣浩 4、五月天 4、王力宏 4、毛不易 4、孙燕姿 3、陶喆 2），以及 `hong-mei-gui-diamond-zhang`《红玫瑰》（张碧晨翻唱版本，档案已明确标注原唱陈奕迅）。
+
+### 《传奇》钢琴独奏（`chuan-qi`，1 首）
+
+- **谱源**　采用[人人钢琴第 5746 号《传奇》](https://www.everyonepiano.cn/Music-5746.html)，[公开谱库中的原文件](https://github.com/hsdllcw/everyonepiano-music-database/tree/688a6e3b4f274e74dec471a3956d20eaf20e46e2/流行/传奇-王菲)署名 EOPer，按王菲演唱版记谱。核对[首页](https://www.everyonepiano.cn/Stave-5746-1.html)与[转调页](https://www.everyonepiano.cn/Stave-5746-3.html)，原谱为 E 大调，四四拍，每分钟 72 拍，第 34 至 41 小节转到 G 大调。
+- **原唱与移调**　李健 2003 年《似水流年》[录音资料](https://songdata.io/track/2qb3FHsSBAHZXGfM2JtLir/-by-Li-Jian)标为 B 大调、每分钟 128 拍，按[弹唱谱](https://www.guitarworld.com.cn/pu/q69586)的慢拍记为 64 拍。[第 114 首的和弦标注](https://github.com/music-x-lab/POP909-Dataset/blob/master/POP909/114/chord_audio.txt)在约 128 秒处转为 D、G、A、D，随后经 F♯7 回到 B。自动调性标注将该段识别为关系小调 B 小调。独奏谱整体下移纯四度，保留间奏升高小三度的写法，第 42 小节回到 B 大调。
+- **转换与核验**　直接读取双手音符与两次调性切换，去除开头两秒等待。共 76 小节、953 次起音，逐音力度除以 127，保留五位小数。第 6、22、38、138、170 拍（从 0 计）遇到左手与右手长音同键，由右手按原力度复按并延续到原长音结束。源文件没有独立踏板事件，按小节换踏板，旋律较密时在第三拍再换一次。指法由曲库计算。所有起音落在十六分音符网格上，无同键重叠、双手交叉或三维碰撞。
+- **许可**　[谱库许可](https://github.com/hsdllcw/everyonepiano-music-database/blob/688a6e3b4f274e74dec471a3956d20eaf20e46e2/LICENSE)为 MIT。[维护者的说明](https://github.com/hsdllcw/everyonepiano-music-database/blob/688a6e3b4f274e74dec471a3956d20eaf20e46e2/README.md)附有同意分享 EOP 文件的记录，未见本曲词曲和独奏改编的单独授权。以下为谱库许可原文。
+
+<details>
+<summary>MIT License · hsdllcw</summary>
+
+```text
+MIT License
+
+Copyright (c) 2020 hsdllcw
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+</details>
 
 ### 2. 陈奕迅专题扩展（`pop-eason-*.json`，24 首）
 
@@ -205,7 +241,7 @@
    - 针对原有 275 份乐谱执行整小节（`shiftMeasures * beatsPerMeasure`）偏移清洗，共裁剪 **37 首**（36 首前导空小节 + 1 首尾随长静音，完整保留弱起拍 `pickupBeats` 与小节强弱拍位置，同步更新 `pedalEvents`、`dynamics`、`totalBeats` 与预览谱条 `previewNotes`）。
    - 典型示例：`wo-zong-shi-yi-ge-ren-zai-lian-xi-yi-ge-ren`《我总是一个人在练习一个人》（`-28.0` 拍 / 7 个空小节）、`ri-bu-luo`《日不落》（`-20.0` 拍 / 5 个空小节）、`ke-bu-le` / `jian-ai` / `lian-ai-ing`（各 `-12.0` 拍 / 3 个空小节）、`ke-yi-le`《可以了》（`-8.0` 拍 / 2 个空小节）、`yin-tian-kuai-le`《阴天快乐》（`-4.0` 拍 / 1 个空小节）、`swan-lake`《天鹅湖》（裁剪尾随静音，`totalBeats` `128 → 112`）。
    - 全部新增曲目均在生成阶段保证 **0 个前导空小节**；同时对原有 381 份谱面完成 `pickupBeats > 0 && firstBeat > 0` 与前导微抖动归零清洗（跳过 `mxl-beethoven-symphony-5`、`mxl-clair-de-lune`、`mxl-la-campanella` 3 首 MusicXML 刻意前休止曲目）。
-2. **音高有序的左右手分离**：在全量 195 首流行乐谱及 8 首 POP909 儿歌中实施动态音高排序分轨（保证同时及重叠时窗内满足 `max(left.midi) <= min(right.midi)`），彻底消除男声低音旋律与左手伴奏倒置引起的“手部重叠/打架”现象（校验结果：同时刻倒置为 `0`，延音重叠交叉为 `0`），单手并发上限 5 音，新增流行曲目单手跨度控制在 `14` 半音以内。
+2. **音高有序的左右手分离**：在全量 194 首流行乐谱及 8 首 POP909 儿歌中实施动态音高排序分轨（保证同时及重叠时窗内满足 `max(left.midi) <= min(right.midi)`），彻底消除男声低音旋律与左手伴奏倒置引起的“手部重叠/打架”现象（校验结果：同时刻倒置为 `0`，延音重叠交叉为 `0`），单手并发上限 5 音，新增流行曲目单手跨度控制在 `14` 半音以内。
 3. **人体工学指法与边界约束**：分轨后统一重算舒适的 `1..5` 指法编号，音高严格限定在 `21..108`，力度归一化至 `0.15..1.0`，零 `NaN` / `inf` / 负时间戳。
 4. **倍速与调性校准**：对原数据集中出现半拍记谱（Half-time）的曲目（如 `ai-qing-zhuan-yi`、`hao-bu-rong-yi`、`ru-guo-ai-xia-qu`、`lian-ai-ing`、`wo-zou-yi-hou`、`xiao-chou`）统一进行 2× 节拍缩放与 BPM 修正；核校与实际主和弦走向不符的相对大小调标签（如 `bu-yao-shuo-hua` `B` 大调、`wu-tiao-jian` `C` 大调），并通过音高直方图与终结和弦核验修正 `beginnerExtraCatalog.ts` 中 9 首启蒙曲目的错标调号（包括 `beg-donkey`《小毛驴》`F 大调 → D♭ 大调 (5♭)`）。
 5. **速度术语与元数据清理**：全部 941 首曲目的 `tempoMarking` 均与 `src/utils/musicTheory.ts` 的双语词表一一对应；清理全部 `names.popular` 中的专辑标签与宣传词，仅保留真实别名（如《十年》→《明年今日（粤语原版）》），并逐条核验歌词引用、专辑名称与发行年份。

@@ -312,33 +312,43 @@ export interface UiTextBundle {
   settingsDrawer: {
     title: string;
     closeAria: string;
-    sectionVisual: string;
+    sectionPresets: string;
+    resetDefaultsBtn: string;
+    presetChoices: Readonly<{ value: 'practice' | 'sightRead' | 'concert'; label: string }[]>;
+    sectionStage: string;
+    waterfallOnlyBadge: string;
+    cameraLabel: string;
+    cameraResetBtn: string;
+    cameraResetHint: string;
     handsLabel: string;
     handsDesc: string;
+    fallRate: string;
+    sectionNotation: string;
+    sectionKeyLabels: string;
+    sectionBadge: string;
+    badgeHint: string;
     dynamicsLabel: string;
     dynamicsDesc: string;
-    pedalLabel: string;
     pedalDesc: string;
-    metronomeLabel: string;
-    metronomeDesc: string;
+    showLyricsBarLabel: string;
+    showLyricsBarDesc: string;
     sectionVocalLyrics: string;
     solfegeSystemLabel: string;
     fixedDoOption: string;
     movableDoOption: string;
-    vocalSingToggle: string;
     vocalModeLabel: string;
-    vocalModeHint: string;
-    vocalChoices: Readonly<{ value: 'off' | 'movable' | 'fixed'; label: string }[]>;
+    vocalModeDesc: (system: 'fixed' | 'movable') => string;
     vocalVolumeLabel: string;
-    showLyricsBarLabel: string;
-    showLyricsBarDesc: string;
-    sectionBadge: string;
-    badgeHint: string;
-    sectionKeyLabels: string;
-    sectionWaterfallSpeed: string;
-    fallRate: string;
-    sectionCamera: string;
+    sectionAudio: string;
+    masterVolumeLabel: string;
+    metronomeLabel: string;
+    metronomeDesc: string;
+    engineModeLabel: string;
+    engineSalamander: string;
+    engineLoading: (loaded: number, total: number) => string;
+    engineSynth: string;
     sectionKeyboardGuide: string;
+    keyboardGuideSummary: string;
     keyboardGuideAria: string;
     keyboardGuideNote: string;
     shortcutPlayPause: string;
@@ -519,39 +529,50 @@ const UI_TEXT_ZH: UiTextBundle = {
     vocalSolfegeOff: '开启人声唱音 Vocal',
   },
   settingsDrawer: {
-    title: '演奏与视觉设置',
+    title: '演奏与显示设置',
     closeAria: '关闭设置',
-    sectionVisual: '视觉与演奏辅助',
-    handsLabel: '半透明双手',
-    handsDesc: '显示 3D 双手按压琴键与跨手避让动作',
-    dynamicsLabel: '力度与波纹 Dynamics',
-    dynamicsDesc: '随触键轻重（pp–ff）显示按键发光与波纹',
-    pedalLabel: '延音踏板 Sustain',
-    pedalDesc: '显示踏板标记、三踏板联动与实时状态',
-    metronomeLabel: '节拍器 Metronome',
-    metronomeDesc: '播放时提示每小节强弱拍',
-    sectionVocalLyrics: '人声唱音',
-    solfegeSystemLabel: '唱名制式',
-    fixedDoOption: '固定调',
-    movableDoOption: '首调',
-    vocalSingToggle: '人声跟唱',
-    vocalModeLabel: '主旋律唱音发音',
-    vocalModeHint: '仅跟唱主旋律单音，不叠唱和弦',
-    vocalChoices: [
-      { value: 'off', label: '关' },
-      { value: 'movable', label: '首调唱音' },
-      { value: 'fixed', label: '固定调唱音' },
+    sectionPresets: '场景预设',
+    resetDefaultsBtn: '恢复默认',
+    presetChoices: [
+      { value: 'practice', label: '练琴' },
+      { value: 'sightRead', label: '视奏' },
+      { value: 'concert', label: '欣赏' },
     ],
-    vocalVolumeLabel: '人声唱音音量',
-    showLyricsBarLabel: '显示主旋律唱音栏',
-    showLyricsBarDesc: '在瀑布流上方显示静止乐句唱音行，可随时收起',
+    sectionStage: '3D 舞台与视角',
+    waterfallOnlyBadge: '瀑布流视图生效',
+    cameraLabel: '镜头视角',
+    cameraResetBtn: '恢复默认视角',
+    cameraResetHint: '点击当前已选视角或右侧按钮可立即重置相机角度',
+    handsLabel: '半透明演奏手模',
+    handsDesc: '显示 3D 双手按压琴键与跨手避让动作',
+    fallRate: '瀑布流下落速度',
+    sectionNotation: '琴键与谱面标注',
+    sectionKeyLabels: '琴键标签',
     sectionBadge: '音符提示显示',
     badgeHint: '同步切换瀑布流、指尖与五线谱上的音符标注',
-    sectionKeyLabels: '琴键标注',
-    sectionWaterfallSpeed: '瀑布流下落速度',
-    fallRate: '下落速率',
-    sectionCamera: '演奏视角',
+    dynamicsLabel: '力度记号 (pp–ff)',
+    dynamicsDesc: '随触键轻重（pp–ff）显示按键发光与波纹',
+    pedalDesc: '自动触发并显示踏板与止音器联动',
+    showLyricsBarLabel: '唱名歌词条',
+    showLyricsBarDesc: '显示分句高亮的主旋律唱名跟唱条（瀑布流视图）',
+    sectionVocalLyrics: '唱名与人声跟唱',
+    solfegeSystemLabel: '唱名体系',
+    fixedDoOption: '固定调',
+    movableDoOption: '首调',
+    vocalModeLabel: '人声唱名领唱',
+    vocalModeDesc: (system) =>
+      `跟随当前${system === 'fixed' ? '固定调' : '首调'}主旋律领唱，不叠唱和弦`,
+    vocalVolumeLabel: '人声音量',
+    sectionAudio: '音频引擎',
+    masterVolumeLabel: '主音量',
+    metronomeLabel: '节拍器',
+    metronomeDesc: '播放时提示每小节强弱拍',
+    engineModeLabel: '当前音色引擎',
+    engineSalamander: 'Salamander 真实采样',
+    engineLoading: (loaded, total) => `采样加载中 (${loaded}/${total})`,
+    engineSynth: '物理谐波合成',
     sectionKeyboardGuide: '键盘自由弹奏',
+    keyboardGuideSummary: 'A–L · Space · R · Shift · Esc',
     keyboardGuideAria: '电脑键盘对应琴键示意图',
     keyboardGuideNote: '用电脑键盘 A–L / ;（白键）与 W E T Y U O P（黑键）弹奏，或直接点击 / 滑动下方 3D 琴键。',
     shortcutPlayPause: '播放 / 暂停',
@@ -566,14 +587,14 @@ const UI_TEXT_ZH: UiTextBundle = {
       { value: 'none', label: '关闭 Off' },
     ],
     keyLabelChoices: [
-      { value: 'none', label: '关闭 Off' },
-      { value: 'note', label: '音名 Pitch' },
-      { value: 'solfege', label: '唱名 Solfège' },
+      { value: 'none', label: '隐藏' },
+      { value: 'note', label: '音名 (C4)' },
+      { value: 'solfege', label: '唱名 (Do)' },
     ],
     cameraChoices: [
-      { value: 'classic', label: '经典视角' },
-      { value: 'performer', label: '演奏者视角' },
-      { value: 'cinematic', label: '电影视角' },
+      { value: 'classic', label: '经典' },
+      { value: 'performer', label: '演奏者' },
+      { value: 'cinematic', label: '电影' },
     ],
   },
   songInfoDrawer: {
@@ -746,39 +767,50 @@ const UI_TEXT_EN: UiTextBundle = {
     vocalSolfegeOff: 'Enable Vocal Solfege',
   },
   settingsDrawer: {
-    title: 'Playback & Visual Settings',
+    title: 'Playback Settings',
     closeAria: 'Close settings',
-    sectionVisual: 'Visuals & Practice',
-    handsLabel: 'Translucent Hands',
-    handsDesc: 'Show 3D hands pressing keys with crossover lifts',
-    dynamicsLabel: 'Dynamics & Ripples',
-    dynamicsDesc: 'Key glow and ripples respond to touch velocity (pp–ff)',
-    pedalLabel: 'Sustain Pedal',
-    pedalDesc: 'Show pedal marks, linked pedals, and live state',
-    metronomeLabel: 'Metronome',
-    metronomeDesc: 'Click cue marking each bar downbeat',
-    sectionVocalLyrics: 'Vocal Solfège',
-    solfegeSystemLabel: 'Solfège System',
-    fixedDoOption: 'Fixed Do',
-    movableDoOption: 'Movable Do',
-    vocalSingToggle: 'Vocal Singing',
-    vocalModeLabel: 'Lead Solfège Voice',
-    vocalModeHint: 'Sings the lead melody line only, without chord stacking',
-    vocalChoices: [
-      { value: 'off', label: 'Off' },
-      { value: 'movable', label: 'Movable Do' },
-      { value: 'fixed', label: 'Fixed Do' },
+    sectionPresets: 'Quick Presets',
+    resetDefaultsBtn: 'Reset',
+    presetChoices: [
+      { value: 'practice', label: 'Practice' },
+      { value: 'sightRead', label: 'Sight-Read' },
+      { value: 'concert', label: 'Concert' },
     ],
-    vocalVolumeLabel: 'Vocal Volume',
-    showLyricsBarLabel: 'Show lead solfège bar',
-    showLyricsBarDesc: 'Show a steady phrase solfège bar above the waterfall',
+    sectionStage: '3D Stage & Camera',
+    waterfallOnlyBadge: 'Waterfall view',
+    cameraLabel: 'Camera Preset',
+    cameraResetBtn: 'Reset View',
+    cameraResetHint: 'Click the active preset or Reset View to restore camera angle',
+    handsLabel: 'Translucent Hands',
+    handsDesc: 'Articulated 3D hands following fingering & crossovers',
+    fallRate: 'Waterfall Speed',
+    sectionNotation: 'Keyboard & Notation',
+    sectionKeyLabels: 'Key Labels',
     sectionBadge: 'Note Hint Overlay',
     badgeHint: 'Sync labels across waterfall notes, fingertips, and sheet music',
-    sectionKeyLabels: 'Key Labels',
-    sectionWaterfallSpeed: 'Waterfall Fall Speed',
-    fallRate: 'Fall Rate',
-    sectionCamera: 'Camera Preset',
+    dynamicsLabel: 'Dynamic Markings',
+    dynamicsDesc: 'Key glow and ripples respond to touch velocity (pp–ff)',
+    pedalDesc: 'Apply and visualize damper pedal events',
+    showLyricsBarLabel: 'Solfège Ribbon',
+    showLyricsBarDesc: 'Show phrase-grouped melody solfège bar (waterfall view)',
+    sectionVocalLyrics: 'Solfege & Vocal Guide',
+    solfegeSystemLabel: 'Solfege System',
+    fixedDoOption: 'Fixed-Do',
+    movableDoOption: 'Movable-Do',
+    vocalModeLabel: 'Vocal Solfege Guide',
+    vocalModeDesc: (system) =>
+      `Sings the lead melody in ${system === 'fixed' ? 'Fixed-Do' : 'Movable-Do'} without chords`,
+    vocalVolumeLabel: 'Vocal Volume',
+    sectionAudio: 'Audio Engine',
+    masterVolumeLabel: 'Master Volume',
+    metronomeLabel: 'Metronome',
+    metronomeDesc: 'Click cue marking each bar downbeat',
+    engineModeLabel: 'Engine Mode',
+    engineSalamander: 'Salamander Grand',
+    engineLoading: (loaded, total) => `Loading (${loaded}/${total})`,
+    engineSynth: 'Harmonic Synth',
     sectionKeyboardGuide: 'Keyboard Free Play',
+    keyboardGuideSummary: 'A–L · Space · R · Shift · Esc',
     keyboardGuideAria: 'Computer keyboard to piano key mapping',
     keyboardGuideNote: 'Play with A–L / ; (white) and W E T Y U O P (black), or click / slide on the 3D keys.',
     shortcutPlayPause: 'Play / Pause',
@@ -794,8 +826,8 @@ const UI_TEXT_EN: UiTextBundle = {
     ],
     keyLabelChoices: [
       { value: 'none', label: 'Off' },
-      { value: 'note', label: 'Pitch (C4)' },
-      { value: 'solfege', label: 'Solfège (Do)' },
+      { value: 'note', label: 'Note (C4)' },
+      { value: 'solfege', label: 'Solfège' },
     ],
     cameraChoices: [
       { value: 'classic', label: 'Classic' },

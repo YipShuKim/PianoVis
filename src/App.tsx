@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  DEFAULT_SETTINGS,
   DifficultyGrade,
   DifficultyTier,
-  NoteBadgeMode,
   SongCatalogEntry,
   SongDefinition,
   VisualizerSettings,
-  VocalSolfegeMode,
 } from './types/piano';
+import {
+  applyVisualizerSettingsPatch,
+  loadVisualizerSettings,
+  saveVisualizerSettings,
+} from './utils/visualizerSettings';
 import { pianoAudio } from './audio/pianoAudio';
 import { metronomeAudio } from './audio/metronomeAudio';
 import { solfegeVoiceAudio } from './audio/solfegeVoiceAudio';
@@ -40,16 +42,6 @@ import {
 } from './components/HomePage';
 import { AppPreferencesProvider } from './i18n';
 
-const SETTINGS_STORAGE_KEY = 'pianovis.settings.v1';
-
-const VALID_NOTE_BADGE_MODES = new Set<NoteBadgeMode>([
-  'finger',
-  'solfege',
-  'note',
-  'jianpu',
-  'none',
-]);
-
 const VALID_CATEGORIES = new Set<CategoryFilter>(['all', 'beginner', 'etude', 'classical', 'modern', 'ost', 'pop']);
 const VALID_GROUPS = new Set<GroupByMode>(['category', 'difficulty', 'key', 'artist']);
 const VALID_KEYS = new Set<KeyFilter>(['all', 'natural', 'sharp', 'flat']);
@@ -62,52 +54,6 @@ const VALID_SORTS = new Set<SortByMode>([
   'bpm-desc',
   'title',
 ]);
-
-const VALID_VOCAL_MODES = new Set<VocalSolfegeMode>(['off', 'fixed', 'movable']);
-
-function loadInitialSettings(): VisualizerSettings {
-  try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<VisualizerSettings>;
-    const migratedNoteBadgeMode: NoteBadgeMode =
-      parsed.noteBadgeMode && VALID_NOTE_BADGE_MODES.has(parsed.noteBadgeMode)
-        ? parsed.noteBadgeMode
-        : parsed.showFingering === false
-          ? 'none'
-          : 'finger';
-    const migratedVocalMode: VocalSolfegeMode =
-      parsed.vocalSolfegeMode && VALID_VOCAL_MODES.has(parsed.vocalSolfegeMode)
-        ? parsed.vocalSolfegeMode
-        : DEFAULT_SETTINGS.vocalSolfegeMode;
-    const migratedSolfegeSystem: 'fixed' | 'movable' =
-      parsed.solfegeSystem === 'fixed' || parsed.solfegeSystem === 'movable'
-        ? parsed.solfegeSystem
-        : migratedVocalMode === 'movable'
-          ? 'movable'
-          : 'fixed';
-    const migratedVocalVolume =
-      typeof parsed.vocalSolfegeVolume === 'number' && Number.isFinite(parsed.vocalSolfegeVolume)
-        ? Math.max(0, Math.min(1, parsed.vocalSolfegeVolume))
-        : DEFAULT_SETTINGS.vocalSolfegeVolume;
-    const migratedShowLyricsBar =
-      typeof parsed.showLyricsBar === 'boolean'
-        ? parsed.showLyricsBar
-        : DEFAULT_SETTINGS.showLyricsBar;
-    return {
-      ...DEFAULT_SETTINGS,
-      ...parsed,
-      noteBadgeMode: migratedNoteBadgeMode,
-      showFingering: migratedNoteBadgeMode !== 'none',
-      solfegeSystem: migratedSolfegeSystem,
-      vocalSolfegeMode: migratedVocalMode,
-      vocalSolfegeVolume: migratedVocalVolume,
-      showLyricsBar: migratedShowLyricsBar,
-    };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
 
 const VALID_TIERS = new Set<DifficultyTier>(['beginner', 'intermediate', 'advanced', 'virtuoso']);
 
@@ -204,7 +150,7 @@ export const App: React.FC = () => {
   } | null>(null);
   const loadRequestRef = useRef(0);
   const loadAbortRef = useRef<AbortController | null>(null);
-  const [settings, setSettings] = useState<VisualizerSettings>(loadInitialSettings);
+  const [settings, setSettings] = useState<VisualizerSettings>(loadVisualizerSettings);
   const [playCounts, setPlayCounts] = useState<PlayCountsMap>(() => getPlayCounts());
 
   const [homeFilters, setHomeFilters] = useState<HomeFilterState>(() =>
@@ -344,11 +290,7 @@ export const App: React.FC = () => {
 
   // Persist user visualizer settings
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-    } catch {
-      // Ignore storage quota errors in restricted browsing modes.
-    }
+    saveVisualizerSettings(settings);
   }, [settings]);
 
   // Initial route check: support direct page load / refresh on /song/<slug>
@@ -506,20 +448,7 @@ export const App: React.FC = () => {
 
   const handleUpdateSettings = useCallback(
     (patch: Partial<VisualizerSettings>) => {
-      setSettings((prev) => {
-        const next: VisualizerSettings = { ...prev, ...patch };
-        if (patch.solfegeSystem !== undefined && patch.vocalSolfegeMode === undefined) {
-          if (prev.vocalSolfegeMode !== 'off') {
-            next.vocalSolfegeMode = patch.solfegeSystem;
-          }
-        } else if (
-          (patch.vocalSolfegeMode === 'fixed' || patch.vocalSolfegeMode === 'movable') &&
-          patch.solfegeSystem === undefined
-        ) {
-          next.solfegeSystem = patch.vocalSolfegeMode;
-        }
-        return next;
-      });
+      setSettings((prev) => applyVisualizerSettingsPatch(prev, patch));
     },
     [],
   );

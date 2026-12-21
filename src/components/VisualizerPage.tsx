@@ -1318,7 +1318,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       <SettingsDrawer
         open={drawerOpen}
         settings={settings}
+        cameraAdjusted={cameraAdjusted}
         onClose={handleCloseDrawer}
+        onResetCamera={handleResetCamera}
         onUpdateSettings={handleUiUpdateSettings}
       />
     </div>

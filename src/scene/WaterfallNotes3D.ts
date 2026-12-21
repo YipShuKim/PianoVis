@@ -87,7 +87,6 @@ const GRID_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     vec3 col = mix(uBeatColor, uMeasureColor, vIsMeasure);
     float alpha = mix(uBeatOpacity, uMeasureOpacity, vIsMeasure) * uVisibilityAlpha;
-    if (alpha < 0.005) discard;
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -136,6 +135,7 @@ const BAR_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uRhBright;
   uniform vec3 uLhColor;
   uniform vec3 uLhBright;
+  uniform vec3 uHorizonColor;
   uniform float uRunwayLength;
   uniform float uFadeLength;
   uniform float uVisibilityAlpha;
@@ -153,8 +153,6 @@ const BAR_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     float dist = max(0.0, -vRunwayZ);
     float horizonFade = clamp((uRunwayLength - dist) / uFadeLength, 0.0, 1.0);
-    float alpha = vBaseAlpha * horizonFade * uVisibilityAlpha;
-    if (alpha < 0.01) discard;
 
     vec3 baseCol = mix(uLhColor, uRhColor, vIsRight);
     vec3 brightCol = mix(uLhBright, uRhBright, vIsRight);
@@ -190,7 +188,10 @@ const BAR_FRAGMENT_SHADER = /* glsl */ `
     lit += emisCol * (emisInt * 0.58 + leadGlow);
     lit += mix(brightCol, vec3(1.0), 0.55) * (spec + fresnel * 0.22);
 
-    gl_FragColor = vec4(lit, alpha);
+    // Smooth horizon & velocity depth dissolve without alpha-blending overdraw or discard
+    lit = mix(uHorizonColor, lit, vBaseAlpha * horizonFade);
+
+    gl_FragColor = vec4(lit, uVisibilityAlpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -224,7 +225,6 @@ const TIP_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     float alpha = vOpacity * uVisibilityAlpha;
-    if (alpha < 0.01) discard;
     float softX = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
     float softY = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.65, vUv.y);
     vec3 col = mix(uLhBright, uRhBright, vIsRight);
@@ -307,7 +307,6 @@ const SPARK_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     float fade = vAlpha * uVisibilityAlpha;
-    if (fade < 0.01) discard;
     vec4 tex = texture2D(uSparkTex, vUv);
     vec3 col = mix(uLhBright, uRhBright, vIsRight);
     gl_FragColor = vec4(col * tex.rgb, tex.a * fade);
@@ -445,21 +444,20 @@ export class WaterfallNotes3D {
     const w = this.backdropCanvas.width;
     const h = this.backdropCanvas.height;
     const isLight = theme === 'light';
-    const bgOpacity = isLight ? 0.95 : 0.92;
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Base horizon-faded runway backdrop (pre-scaled by base opacity so lanes/octaves composite identically)
+    // 1. Opaque horizon-blended runway backdrop (eliminates full-runway transparent overdraw & enables Early-Z for floor)
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     if (isLight) {
-      grad.addColorStop(0.0, 'rgba(230, 234, 242, 0.0)');
-      grad.addColorStop(0.22, `rgba(230, 234, 242, ${(0.62 * bgOpacity).toFixed(4)})`);
-      grad.addColorStop(0.85, `rgba(221, 227, 238, ${(0.90 * bgOpacity).toFixed(4)})`);
-      grad.addColorStop(1.0, `rgba(216, 223, 235, ${(0.96 * bgOpacity).toFixed(4)})`);
+      grad.addColorStop(0.0, '#e6eaf2');
+      grad.addColorStop(0.22, '#e2e7f0');
+      grad.addColorStop(0.85, '#dde3ee');
+      grad.addColorStop(1.0, '#d8dfeb');
     } else {
-      grad.addColorStop(0.0, 'rgba(8, 10, 16, 0.0)');
-      grad.addColorStop(0.22, `rgba(10, 13, 22, ${(0.55 * bgOpacity).toFixed(4)})`);
-      grad.addColorStop(0.85, `rgba(9, 11, 18, ${(0.88 * bgOpacity).toFixed(4)})`);
-      grad.addColorStop(1.0, `rgba(6, 8, 14, ${(0.94 * bgOpacity).toFixed(4)})`);
+      grad.addColorStop(0.0, '#090c14');
+      grad.addColorStop(0.22, '#0a0d16');
+      grad.addColorStop(0.85, '#090b12');
+      grad.addColorStop(1.0, '#06080e');
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
@@ -499,7 +497,8 @@ export class WaterfallNotes3D {
     const isLight = theme === 'light';
 
     this.paintRunwayBackdrop(theme);
-    this.backdropMat.opacity = 1.0;
+    this.backdropMat.opacity = this.visibilityAlpha;
+    (this.barMat.uniforms.uHorizonColor.value as THREE.Color).setHex(isLight ? 0xe2e7f0 : 0x090c14);
 
     (this.gridMat.uniforms.uMeasureColor.value as THREE.Color).setHex(isLight ? 0x94a3b8 : 0xfef3c7);
     this.gridMat.uniforms.uMeasureOpacity.value = isLight ? 0.58 : 0.28;
@@ -538,8 +537,8 @@ export class WaterfallNotes3D {
         size / 2,
       );
       grad.addColorStop(0.0, 'rgba(255,255,255,1.0)');
-      grad.addColorStop(0.25, 'rgba(255,255,255,0.72)');
-      grad.addColorStop(0.55, 'rgba(255,255,255,0.2)');
+      grad.addColorStop(0.32, 'rgba(255,255,255,0.74)');
+      grad.addColorStop(0.68, 'rgba(255,255,255,0.20)');
       grad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
@@ -590,12 +589,11 @@ export class WaterfallNotes3D {
 
     this.backdropMat = new THREE.MeshBasicMaterial({
       map: this.backdropTex,
-      transparent: true,
+      transparent: false,
       opacity: 1.0,
-      depthWrite: false,
+      depthWrite: true,
+      depthTest: true,
       side: THREE.DoubleSide,
-      // A flat quad has no overlapping front/back surfaces to sort.
-      forceSinglePass: true,
     });
     const bgGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.3, RUNWAY_LENGTH);
     const bgMesh = new THREE.Mesh(bgGeo, this.backdropMat);
@@ -620,7 +618,7 @@ export class WaterfallNotes3D {
     rail.renderOrder = 2;
     this.runwayGroup.add(rail);
 
-    const haloGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.25, 0.34);
+    const haloGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.25, 0.24);
     this.strikeHaloMat = new THREE.MeshBasicMaterial({
       map: this.sparkTex,
       color: 0xf59e0b,
@@ -655,13 +653,14 @@ export class WaterfallNotes3D {
         uRhBright: { value: this.rhBright },
         uLhColor: { value: this.lhColor },
         uLhBright: { value: this.lhBright },
+        uHorizonColor: { value: new THREE.Color(0x090c14) },
         uRunwayLength: { value: RUNWAY_LENGTH },
         uFadeLength: { value: 2.2 },
         uVisibilityAlpha: { value: 1.0 },
       },
       vertexShader: BAR_VERTEX_SHADER,
       fragmentShader: BAR_FRAGMENT_SHADER,
-      transparent: true,
+      transparent: false,
       depthWrite: true,
       depthTest: true,
     });
@@ -670,11 +669,11 @@ export class WaterfallNotes3D {
     this.barInstanced.count = 0;
     this.barInstanced.visible = false;
     this.barInstanced.frustumCulled = false;
-    this.barInstanced.renderOrder = 3;
+    this.barInstanced.renderOrder = 0;
     this.runwayGroup.add(this.barInstanced);
 
-    // Pre-rotated unit tip plane so no instance rotation matrix math is needed
-    const tipGeo = new THREE.PlaneGeometry(0.92, 0.14);
+    // Pre-rotated unit tip plane tightly fitted to leading edge (no instance rotation math)
+    const tipGeo = new THREE.PlaneGeometry(0.88, 0.11);
     tipGeo.rotateX(-Math.PI / 2);
     this.tipInterleaved = new THREE.InstancedInterleavedBuffer(
       new Float32Array(NOTE_POOL_SIZE * 6),
@@ -738,7 +737,7 @@ export class WaterfallNotes3D {
         : '800 48px Inter, -apple-system, sans-serif';
     ctx.font = font;
     const textW = ctx.measureText(label).width;
-    const w = Math.max(h, Math.min(ATLAS_MAX_WIDTH, Math.ceil(textW + 60)));
+    const w = Math.max(h, Math.min(ATLAS_MAX_WIDTH, Math.ceil(textW + 48)));
 
     const tileW = Math.ceil(w * scale);
     const tileH = Math.ceil(h * scale);
@@ -754,7 +753,7 @@ export class WaterfallNotes3D {
     this.badgeAtlasCursorY = py;
 
     const isRight = hand === 'right';
-    const pad = 14;
+    const pad = 8;
     const pillW = w - pad * 2;
     const pillH = h - pad * 2;
     const r = pillH / 2;
@@ -780,7 +779,7 @@ export class WaterfallNotes3D {
     ctx.font = font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, w / 2, h / 2 + 2, w - 56);
+    ctx.fillText(label, w / 2, h / 2 + 2, w - 42);
     ctx.restore();
 
     const entry: BadgeAtlasEntry = {
@@ -980,13 +979,19 @@ export class WaterfallNotes3D {
     this.noteBadges.length = 0;
   }
 
+  public initTextures(renderer: THREE.WebGLRenderer): void {
+    renderer.initTexture(this.backdropTex);
+    renderer.initTexture(this.sparkTex);
+    renderer.initTexture(this.badgeAtlasTex);
+  }
+
   private updateSparkPulses(): void {
     const count = this.sparkCount;
     if (count <= 0) return;
     const sparkArr = this.sparkInterleaved.array as Float32Array;
     for (let i = 0; i < count; i++) {
       const pulse = 0.88 + Math.sin(this.pulsePhase + this.sparkMetaMidi[i]) * 0.12;
-      const size = (0.52 + this.sparkMetaVel[i] * 0.56) * pulse;
+      const size = (0.42 + this.sparkMetaVel[i] * 0.44) * pulse;
       const sOff = i * 7 + 4;
       sparkArr[sOff] = size;
       sparkArr[sOff + 1] = size * 0.72;
@@ -1058,9 +1063,19 @@ export class WaterfallNotes3D {
     this.group.visible = this.visibilityAlpha > 0.02;
     if (!this.group.visible) return alphaAnimating || prevVisible !== this.group.visible;
 
-    // Push visibility uniform only when meaningfully changed
+    // Push visibility uniform only when meaningfully changed; keep bars & backdrop opaque when alpha === 1
     if (Math.abs(this.visibilityAlpha - this.lastUniformAlpha) > 0.001) {
       this.lastUniformAlpha = this.visibilityAlpha;
+      const fading = this.visibilityAlpha < 0.995;
+      if (this.barMat.transparent !== fading) {
+        this.barMat.transparent = fading;
+        this.barInstanced.renderOrder = fading ? 3 : 0;
+      }
+      if (this.backdropMat.transparent !== fading) {
+        this.backdropMat.transparent = fading;
+        this.backdropMat.depthWrite = !fading;
+      }
+      this.backdropMat.opacity = this.visibilityAlpha;
       this.barMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.tipMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.badgeMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
@@ -1257,28 +1272,31 @@ export class WaterfallNotes3D {
           horizonFade > 0.35 &&
           (pinActiveOnWaterfall || distFromStrike >= 0.08)
         ) {
-          const badgeH = centerX !== undefined
+          const badgeH = (centerX !== undefined
             ? Math.max(MIN_CHORD_HEIGHT, Math.min(CHORD_BADGE_HEIGHT, this.chordGaps[i] * speedUnit * 0.75))
-            : pinActiveOnWaterfall ? 0.195 : 0.165;
-          const bOff = badgeCount * 10;
-          badgeArr[bOff] = centerX ?? spec.x;
-          badgeArr[bOff + 1] = baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115);
-          badgeArr[bOff + 2] = pinActiveOnWaterfall ? -0.18 : -(distFromStrike + 0.16);
-          badgeArr[bOff + 3] = pinActiveOnWaterfall ? 0.96 : horizonFade * 0.94;
-          badgeArr[bOff + 4] = badgeH * entry.aspect;
-          badgeArr[bOff + 5] = badgeH;
-          badgeArr[bOff + 6] = entry.u0;
-          badgeArr[bOff + 7] = entry.v0;
-          badgeArr[bOff + 8] = entry.uW;
-          badgeArr[bOff + 9] = entry.vH;
-          badgeCount++;
+            : pinActiveOnWaterfall ? 0.195 : 0.165) * 0.91;
+          const bAlpha = pinActiveOnWaterfall ? 0.96 : horizonFade * 0.94;
+          if (bAlpha > 0.02) {
+            const bOff = badgeCount * 10;
+            badgeArr[bOff] = centerX ?? spec.x;
+            badgeArr[bOff + 1] = baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115);
+            badgeArr[bOff + 2] = pinActiveOnWaterfall ? -0.18 : -(distFromStrike + 0.16);
+            badgeArr[bOff + 3] = bAlpha;
+            badgeArr[bOff + 4] = badgeH * entry.aspect;
+            badgeArr[bOff + 5] = badgeH;
+            badgeArr[bOff + 6] = entry.u0;
+            badgeArr[bOff + 7] = entry.v0;
+            badgeArr[bOff + 8] = entry.uW;
+            badgeArr[bOff + 9] = entry.vH;
+            badgeCount++;
+          }
         }
       }
 
       // Luminous impact spark at the exact strike line (z = 0)
       if (needSpark) {
         const pulse = 0.88 + Math.sin(this.pulsePhase + note.midi) * 0.12;
-        const size = (0.52 + v * 0.56) * pulse;
+        const size = (0.42 + v * 0.44) * pulse;
         const sOff = sparkCount * 7;
         sparkArr[sOff] = spec.x;
         sparkArr[sOff + 1] = baseY + 0.08;
@@ -1294,14 +1312,14 @@ export class WaterfallNotes3D {
       }
     }
 
-    // 3. Populate interleaved bar & tip buffers back-to-front for accurate translucent layering
+    // 3. Populate interleaved bar & tip buffers front-to-back to maximize hardware Early-Z rejection
     const barArr = this.barInterleaved.array as Float32Array;
     const tipArr = this.tipInterleaved.array as Float32Array;
 
     let barCount = 0;
     let tipCount = 0;
 
-    for (let k = visibleCount - 1; k >= 0; k--) {
+    for (let k = 0; k < visibleCount; k++) {
       const note = notes[this.visibleNoteIndices[k]];
       const spec = getCachedKeySpec(note.midi);
       const isRight = note.hand === 'right' ? 1 : 0;
@@ -1342,16 +1360,19 @@ export class WaterfallNotes3D {
       barArr[bOff + 9] = isActive ? 0.96 : 0.72 + v * 0.22;
       barCount++;
 
-      // Glowing leading tip highlight
-      if (horizonFade > 0.2) {
-        const tOff = tipCount * 6;
-        tipArr[tOff] = spec.x;
-        tipArr[tOff + 1] = baseY + barHeight + 0.008;
-        tipArr[tOff + 2] = -distFromStrike - 0.06;
-        tipArr[tOff + 3] = barWidth * 0.96;
-        tipArr[tOff + 4] = isRight;
-        tipArr[tOff + 5] = (isActive ? 0.98 : 0.45 + v * 0.25) * horizonFade;
-        tipCount++;
+      // Glowing leading tip highlight (cull low-visibility distant tips on CPU)
+      if (horizonFade > 0.22) {
+        const tipOpacity = (isActive ? 0.98 : 0.45 + v * 0.25) * horizonFade;
+        if (tipOpacity > 0.025) {
+          const tOff = tipCount * 6;
+          tipArr[tOff] = spec.x;
+          tipArr[tOff + 1] = baseY + barHeight + 0.008;
+          tipArr[tOff + 2] = -distFromStrike - 0.06;
+          tipArr[tOff + 3] = barWidth * 0.94;
+          tipArr[tOff + 4] = isRight;
+          tipArr[tOff + 5] = tipOpacity;
+          tipCount++;
+        }
       }
     }
 

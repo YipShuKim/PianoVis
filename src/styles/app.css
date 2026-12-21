@@ -173,9 +173,7 @@ input:focus-visible {
   height: 34px;
   padding: 0 11px;
   border-radius: 999px;
-  background: rgba(15, 19, 28, 0.78);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(15, 19, 28, 0.88);
   border: 1px solid var(--border-hairline);
   color: var(--ivory-muted);
   font-size: 0.74rem;
@@ -216,9 +214,7 @@ input:focus-visible {
   height: 34px;
   padding: 0 13px;
   border-radius: 999px;
-  background: rgba(15, 19, 28, 0.78);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(15, 19, 28, 0.88);
   border: 1px solid rgba(212, 175, 55, 0.34);
   color: #f3dfa2;
   font-size: 0.78rem;
@@ -2119,9 +2115,7 @@ input:focus-visible {
   height: 28px;
   padding: 0 11px;
   border-radius: 999px;
-  background: rgba(12, 16, 24, 0.86);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(12, 16, 24, 0.90);
   border: 1px solid rgba(212, 175, 55, 0.42);
   color: #f3dfa2;
   font-size: 0.72rem;

@@ -138,10 +138,11 @@ interface RippleSlot {
 }
 
 const WHITE_KEY_BASE_HEX = 0xf7f4ec;
-const BLACK_KEY_BASE_HEX = 0x151821;
-const EBONY_BODY_HEX = 0x0d0f14;
-const CRIMSON_FELT_HEX = 0x6f1018;
-const GOLD_TRIM_HEX = 0xc8a24a;
+const BLACK_KEY_BASE_HEX = 0x1a1f2b;
+const EBONY_BODY_HEX = 0x283142;
+const MATTE_INNER_HEX = 0x161d2b;
+const CRIMSON_FELT_HEX = 0x8f1824;
+const GOLD_TRIM_HEX = 0xe5c168;
 
 const WHITE_KEY_DIP_ANGLE = 0.082; // ~4.7 deg
 const BLACK_KEY_DIP_ANGLE = 0.076; // ~4.35 deg
@@ -326,6 +327,8 @@ export class PianoKeyboard3D {
   private damperLipMesh!: THREE.Mesh;
   private damperBrassMat!: THREE.MeshPhongMaterial;
   private damperGlowMat!: THREE.MeshBasicMaterial;
+  private ebonyMat!: THREE.MeshPhongMaterial;
+  private matteInnerMat!: THREE.MeshLambertMaterial;
   private floorMat!: THREE.ShaderMaterial;
   private damperLift = 0; // 0 = resting on felt, 1 = lifted
   private lastFlushedDamperLift = -1;
@@ -425,12 +428,12 @@ export class PianoKeyboard3D {
       const cy = size / 2;
       ctx.clearRect(0, 0, size, size);
 
-      // Soft, delicate feathered halo ripple (avoids harsh rings over white keys)
-      const grad = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.5);
-      grad.addColorStop(0.0, 'rgba(255,255,255,0.16)');
-      grad.addColorStop(0.38, 'rgba(255,255,255,0.08)');
-      grad.addColorStop(0.62, 'rgba(255,255,255,0.42)');
-      grad.addColorStop(0.78, 'rgba(255,255,255,0.16)');
+      // Soft, tightly bounded feathered halo ripple (avoids wasted transparent margin over keys)
+      const grad = ctx.createRadialGradient(cx, cy, size * 0.06, cx, cy, size * 0.48);
+      grad.addColorStop(0.0, 'rgba(255,255,255,0.18)');
+      grad.addColorStop(0.42, 'rgba(255,255,255,0.09)');
+      grad.addColorStop(0.70, 'rgba(255,255,255,0.44)');
+      grad.addColorStop(0.86, 'rgba(255,255,255,0.14)');
       grad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
@@ -588,29 +591,33 @@ export class PianoKeyboard3D {
   }
 
   private buildPianoBody(): void {
-    // Glossy lacquered ebony (Phong replaces heavy clearcoat PBR shader)
+    // Satin lacquered charcoal-ebony chassis so cheeks, keyslip & fallboard stay sculptural in both themes
     const ebonyMat = new THREE.MeshPhongMaterial({
       color: EBONY_BODY_HEX,
-      specular: 0x3f4a5e,
-      shininess: 96,
+      specular: 0x8899b8,
+      shininess: 46,
+      emissive: 0x111726,
+      emissiveIntensity: 0.42,
     });
+    this.ebonyMat = ebonyMat;
 
     const matteInnerMat = new THREE.MeshLambertMaterial({
-      color: 0x07080c,
+      color: MATTE_INNER_HEX,
     });
+    this.matteInnerMat = matteInnerMat;
 
     const feltMat = new THREE.MeshLambertMaterial({
       color: CRIMSON_FELT_HEX,
-      emissive: 0x260408,
-      emissiveIntensity: 0.45,
+      emissive: 0x3b080e,
+      emissiveIntensity: 0.50,
     });
 
     const goldMat = new THREE.MeshPhongMaterial({
       color: GOLD_TRIM_HEX,
-      specular: 0xfde68a,
-      shininess: 115,
-      emissive: 0x3a2b0d,
-      emissiveIntensity: 0.35,
+      specular: 0xfff5cc,
+      shininess: 112,
+      emissive: 0x5c4212,
+      emissiveIntensity: 0.46,
     });
 
     this.disposables.push(ebonyMat, matteInnerMat, feltMat, goldMat);
@@ -776,11 +783,11 @@ export class PianoKeyboard3D {
     const floorGeo = new THREE.PlaneGeometry(60, 40);
     this.floorMat = new THREE.ShaderMaterial({
       uniforms: {
-        uBaseColor: { value: new THREE.Color(0x06080d).multiplyScalar(1.35) },
-        uSpecColor: { value: new THREE.Color(0x1e2636) },
-        uShininess: { value: 46.0 },
-        uFogColor: { value: new THREE.Color(0x080a0f) },
-        uFogDensity: { value: 0.02 },
+        uBaseColor: { value: new THREE.Color(0x070a12).multiplyScalar(1.35) },
+        uSpecColor: { value: new THREE.Color(0x243045) },
+        uShininess: { value: 44.0 },
+        uFogColor: { value: new THREE.Color(0x090c14) },
+        uFogDensity: { value: 0.017 },
       },
       vertexShader: FLOOR_VERTEX_SHADER,
       fragmentShader: FLOOR_FRAGMENT_SHADER,
@@ -800,17 +807,29 @@ export class PianoKeyboard3D {
   public setTheme(theme: 'dark' | 'light'): void {
     const u = this.floorMat.uniforms;
     if (theme === 'light') {
+      this.ebonyMat.color.setHex(0x2a3345);
+      this.ebonyMat.specular.setHex(0xa8b8d0);
+      this.ebonyMat.shininess = 40;
+      this.ebonyMat.emissive.setHex(0x121826);
+      this.ebonyMat.emissiveIntensity = 0.30;
+      this.matteInnerMat.color.setHex(0x1c2434);
       (u.uBaseColor.value as THREE.Color).setHex(0xdce2ec).multiplyScalar(1.12);
       (u.uSpecColor.value as THREE.Color).setHex(0xf8fafc);
       u.uShininess.value = 26.0;
       (u.uFogColor.value as THREE.Color).setHex(0xe6eaf2);
-      u.uFogDensity.value = 0.014;
+      u.uFogDensity.value = 0.013;
     } else {
-      (u.uBaseColor.value as THREE.Color).setHex(0x06080d).multiplyScalar(1.35);
-      (u.uSpecColor.value as THREE.Color).setHex(0x1e2636);
-      u.uShininess.value = 46.0;
-      (u.uFogColor.value as THREE.Color).setHex(0x080a0f);
-      u.uFogDensity.value = 0.02;
+      this.ebonyMat.color.setHex(EBONY_BODY_HEX);
+      this.ebonyMat.specular.setHex(0x8899b8);
+      this.ebonyMat.shininess = 46;
+      this.ebonyMat.emissive.setHex(0x111726);
+      this.ebonyMat.emissiveIntensity = 0.42;
+      this.matteInnerMat.color.setHex(MATTE_INNER_HEX);
+      (u.uBaseColor.value as THREE.Color).setHex(0x070a12).multiplyScalar(1.35);
+      (u.uSpecColor.value as THREE.Color).setHex(0x243045);
+      u.uShininess.value = 44.0;
+      (u.uFogColor.value as THREE.Color).setHex(0x090c14);
+      u.uFogDensity.value = 0.017;
     }
   }
 
@@ -844,7 +863,7 @@ export class PianoKeyboard3D {
     blackGeo.setAttribute('aInstanceEmissive', this.blackEmissiveAttr);
 
     const whiteMat = this.createInstancedKeyMaterial(0x55524a, 92);
-    const blackMat = this.createInstancedKeyMaterial(0x4b5568, 68);
+    const blackMat = this.createInstancedKeyMaterial(0x64748b, 58);
 
     this.whiteKeyInstanced = new THREE.InstancedMesh(whiteGeo, whiteMat, whiteSpecs.length);
     this.whiteKeyInstanced.name = 'WhiteKeysInstanced';
@@ -1119,8 +1138,7 @@ export class PianoKeyboard3D {
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide,
-      forceSinglePass: true,
+      side: THREE.FrontSide,
     });
     this.rippleInstanced = new THREE.InstancedMesh(
       this.rippleGeometry,
@@ -1183,7 +1201,7 @@ export class PianoKeyboard3D {
     slot.z = spec.isBlack ? BLACK_KEY_CENTER_Z + 0.16 : KEY_FRONT_Z - 0.34;
     slot.isBlack = spec.isBlack;
     slot.duration = 0.34 + v * 0.22;
-    slot.maxScale = (spec.isBlack ? 0.38 : 0.48) + v * 0.34;
+    slot.maxScale = (spec.isBlack ? 0.32 : 0.40) + v * 0.28;
     slot.baseOpacity = 0.14 + v * 0.26;
     slot.color.setHex(colorHex);
   }
@@ -1532,8 +1550,8 @@ export class PianoKeyboard3D {
         }
       }
 
-      // Pack active luminous front-edge strip into single interleaved buffer (1 upload)
-      if (entry.currentPress > 0.004) {
+      // Pack active luminous front-edge strip into single interleaved buffer (cull near-zero strips)
+      if (entry.currentPress > 0.015) {
         if (Math.abs(entry.currentPress - prevPress) > 1e-4) {
           stripsDirty = true;
         }
@@ -1595,9 +1613,13 @@ export class PianoKeyboard3D {
         continue;
       }
       const p = slot.age / slot.duration;
+      const alpha = slot.baseOpacity * Math.pow(1 - p, 1.8);
+      if (alpha < 0.015) {
+        slot.active = false;
+        continue;
+      }
       const eased = 1 - Math.pow(1 - p, 2.4);
       const scale = 0.12 + eased * slot.maxScale;
-      const alpha = slot.baseOpacity * Math.pow(1 - p, 1.8);
       const dip = this.keyDipCache[slot.midi];
       const baseY =
         (slot.isBlack ? WHITE_KEY_TOP_Y + BLACK_KEY_HEIGHT : WHITE_KEY_TOP_Y) -

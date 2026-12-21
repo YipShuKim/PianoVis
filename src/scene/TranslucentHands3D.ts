@@ -525,10 +525,6 @@ interface FingerChain {
   lastSolvedPhi: number;
   lastSolvedMaxSplay: number | undefined;
   /** Visual state */
-  aura: THREE.Mesh;
-  auraMat: THREE.MeshBasicMaterial;
-  badge: THREE.Sprite;
-  badgeMat: THREE.SpriteMaterial;
   currentGlow: number;
   targetGlow: number;
   isActive: boolean;
@@ -605,11 +601,21 @@ interface HandRig {
   glassMat: THREE.MeshPhongMaterial | null;
   uniforms: GlassUniforms | null;
   chains: FingerChain[];
-  /** Visual overlays created immediately even before GLB resolves */
-  auras: THREE.Mesh[];
-  auraMats: THREE.MeshBasicMaterial[];
-  badges: THREE.Sprite[];
-  badgeMats: THREE.SpriteMaterial[];
+  /** Lightweight per-finger overlay state flushed into shared instanced pools */
+  auraVisible: Uint8Array;
+  auraX: Float32Array;
+  auraY: Float32Array;
+  auraZ: Float32Array;
+  auraScale: Float32Array;
+  auraOpacity: Float32Array;
+  badgeVisible: Uint8Array;
+  badgeOpacity: Float32Array;
+  badgeX: Float32Array;
+  badgeY: Float32Array;
+  badgeZ: Float32Array;
+  badgeW: Float32Array;
+  badgeH: Float32Array;
+  badgeEntry: Array<BadgeTextureEntry | null>;
   badgeHoldTimers: number[];
   chordBadge: BadgeTextureEntry | null;
   chordCenterX: number;
@@ -689,8 +695,88 @@ interface HandRig {
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
+const HAND_BADGE_ATLAS_SIZE = 2048;
+const HAND_BADGE_ROW_H = 104;
+const HAND_BADGE_MAX_W = 280;
+const HAND_BADGE_PAD = 6;
+const HAND_OVERLAY_POOL_SIZE = 10;
+
+const CORE_HAND_BADGE_LABELS: readonly string[] = [
+  '1', '2', '3', '4', '5',
+  'Do', 'Do♯', 'Re♭', 'Re', 'Re♯', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol♭', 'Sol', 'Sol♯', 'La♭', 'La', 'La♯', 'Si♭', 'Si',
+];
+
+const HAND_AURA_VERTEX_SHADER = /* glsl */ `
+  attribute vec4 aAuraGeom;  // x, y, z, scale
+  attribute vec3 aAuraColor; // premultiplied r, g, b
+
+  varying vec2 vUv;
+  varying vec3 vColor;
+
+  void main() {
+    vec3 worldPos = vec3(
+      aAuraGeom.x + position.x * aAuraGeom.w,
+      aAuraGeom.y + position.y,
+      aAuraGeom.z + position.z * aAuraGeom.w
+    );
+    vUv = uv;
+    vColor = aAuraColor;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(worldPos, 1.0);
+  }
+`;
+
+const HAND_AURA_FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uMap;
+
+  varying vec2 vUv;
+  varying vec3 vColor;
+
+  void main() {
+    vec4 tex = texture2D(uMap, vUv);
+    gl_FragColor = vec4(vColor * tex.rgb, tex.a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+const HAND_BADGE_VERTEX_SHADER = /* glsl */ `
+  attribute vec4 aPosAlpha; // x, y, z, opacity
+  attribute vec2 aSize;     // width, height
+  attribute vec4 aUvRect;   // u0, v0, uW, vH
+
+  varying vec2 vUv;
+  varying float vAlpha;
+
+  void main() {
+    vec4 mvCenter = modelViewMatrix * vec4(aPosAlpha.xyz, 1.0);
+    mvCenter.xy += position.xy * aSize;
+    vUv = aUvRect.xy + uv * aUvRect.zw;
+    vAlpha = aPosAlpha.w;
+    gl_Position = projectionMatrix * mvCenter;
+  }
+`;
+
+const HAND_BADGE_FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uAtlas;
+
+  varying vec2 vUv;
+  varying float vAlpha;
+
+  void main() {
+    vec4 tex = texture2D(uAtlas, vUv);
+    float a = tex.a * vAlpha;
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(tex.rgb, a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 interface BadgeTextureEntry {
-  tex: THREE.CanvasTexture;
+  u0: number;
+  v0: number;
+  uW: number;
+  vH: number;
   aspect: number;
 }
 
@@ -700,12 +786,30 @@ export class TranslucentHands3D {
   private readonly leftRig: HandRig;
   private readonly rightRig: HandRig;
   private readonly disposables: Array<{ dispose: () => void }> = [];
-  private readonly badgeTextures = new Map<string, BadgeTextureEntry>();
+  private readonly maxAnisotropy: number;
+  private readonly badgeAtlasCanvas: HTMLCanvasElement;
+  private badgeAtlasCtx: CanvasRenderingContext2D | null;
+  private readonly badgeAtlasTex: THREE.CanvasTexture;
+  private readonly badgeAtlasEntries = {
+    left: new Map<string, BadgeTextureEntry>(),
+    right: new Map<string, BadgeTextureEntry>(),
+  };
+  private badgeAtlasScale = 1.0;
+  private badgeAtlasCursorX = 0;
+  private badgeAtlasCursorY = 0;
+  private warmedSong?: SongDefinition;
+  private cachedRenderer?: THREE.WebGLRenderer;
   private readonly auraTexture: THREE.CanvasTexture;
   private readonly auraGeo: THREE.PlaneGeometry;
+  private readonly auraInterleaved: THREE.InstancedInterleavedBuffer;
+  private readonly auraInstanced: THREE.InstancedMesh;
+  private readonly badgeInterleaved: THREE.InstancedInterleavedBuffer;
+  private readonly badgeInstanced: THREE.InstancedMesh;
   private readonly sharedPrepassMat: THREE.MeshBasicMaterial;
-  private readonly measureCanvas: HTMLCanvasElement;
-  private measureCtx: CanvasRenderingContext2D | null;
+  private readonly lhBrightColor = new THREE.Color(COLOR_LH_BRIGHT);
+  private readonly rhBrightColor = new THREE.Color(COLOR_RH_BRIGHT);
+  private prevAuraCount = 0;
+  private prevBadgeCount = 0;
   private disposed = false;
 
   // Reusable scratch objects (zero per-frame heap allocations)
@@ -772,10 +876,95 @@ export class TranslucentHands3D {
   private chordLookup?: ChordSymbolLookup;
   private readonly contacts: NoteEvent[] = [];
 
-  constructor() {
+  constructor(maxAnisotropy = 16) {
+    this.maxAnisotropy = Math.max(1, maxAnisotropy);
     this.group.name = 'TranslucentHands3D';
     this.auraTexture = this.createAuraTexture();
     this.auraGeo = new THREE.PlaneGeometry(1, 1);
+    this.auraGeo.rotateX(-Math.PI / 2);
+
+    // Single instanced pool for all 10 fingertip auras (0 draw calls when idle, 1 when active)
+    this.auraInterleaved = new THREE.InstancedInterleavedBuffer(
+      new Float32Array(HAND_OVERLAY_POOL_SIZE * 7),
+      7,
+    );
+    this.auraInterleaved.setUsage(THREE.DynamicDrawUsage);
+    this.auraGeo.setAttribute(
+      'aAuraGeom',
+      new THREE.InterleavedBufferAttribute(this.auraInterleaved, 4, 0),
+    );
+    this.auraGeo.setAttribute(
+      'aAuraColor',
+      new THREE.InterleavedBufferAttribute(this.auraInterleaved, 3, 4),
+    );
+    const auraMat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: this.auraTexture } },
+      vertexShader: HAND_AURA_VERTEX_SHADER,
+      fragmentShader: HAND_AURA_FRAGMENT_SHADER,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.FrontSide,
+    });
+    this.auraInstanced = new THREE.InstancedMesh(this.auraGeo, auraMat, HAND_OVERLAY_POOL_SIZE);
+    this.auraInstanced.name = 'HandFingertipAurasInstanced';
+    this.auraInstanced.renderOrder = 5;
+    this.auraInstanced.frustumCulled = false;
+    this.auraInstanced.count = 0;
+    this.auraInstanced.visible = false;
+    this.auraInstanced.matrixAutoUpdate = false;
+    this.auraInstanced.updateMatrix();
+    this.group.add(this.auraInstanced);
+
+    // Single pre-warmed 2048x2048 badge texture atlas + instanced pool (zero mid-playback canvas/tex uploads)
+    this.badgeAtlasCanvas = document.createElement('canvas');
+    this.badgeAtlasCanvas.width = HAND_BADGE_ATLAS_SIZE;
+    this.badgeAtlasCanvas.height = HAND_BADGE_ATLAS_SIZE;
+    this.badgeAtlasCtx = this.badgeAtlasCanvas.getContext('2d');
+    this.badgeAtlasTex = new THREE.CanvasTexture(this.badgeAtlasCanvas);
+    this.badgeAtlasTex.colorSpace = THREE.SRGBColorSpace;
+    this.badgeAtlasTex.generateMipmaps = true;
+    this.badgeAtlasTex.minFilter = THREE.LinearMipmapLinearFilter;
+    this.badgeAtlasTex.magFilter = THREE.LinearFilter;
+    this.badgeAtlasTex.anisotropy = this.maxAnisotropy;
+
+    const badgeGeo = new THREE.PlaneGeometry(1, 1);
+    this.badgeInterleaved = new THREE.InstancedInterleavedBuffer(
+      new Float32Array(HAND_OVERLAY_POOL_SIZE * 10),
+      10,
+    );
+    this.badgeInterleaved.setUsage(THREE.DynamicDrawUsage);
+    badgeGeo.setAttribute(
+      'aPosAlpha',
+      new THREE.InterleavedBufferAttribute(this.badgeInterleaved, 4, 0),
+    );
+    badgeGeo.setAttribute(
+      'aSize',
+      new THREE.InterleavedBufferAttribute(this.badgeInterleaved, 2, 4),
+    );
+    badgeGeo.setAttribute(
+      'aUvRect',
+      new THREE.InterleavedBufferAttribute(this.badgeInterleaved, 4, 6),
+    );
+    const badgeMat = new THREE.ShaderMaterial({
+      uniforms: { uAtlas: { value: this.badgeAtlasTex } },
+      vertexShader: HAND_BADGE_VERTEX_SHADER,
+      fragmentShader: HAND_BADGE_FRAGMENT_SHADER,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.badgeInstanced = new THREE.InstancedMesh(badgeGeo, badgeMat, HAND_OVERLAY_POOL_SIZE);
+    this.badgeInstanced.name = 'HandBadgesInstanced';
+    this.badgeInstanced.renderOrder = 20;
+    this.badgeInstanced.frustumCulled = false;
+    this.badgeInstanced.count = 0;
+    this.badgeInstanced.visible = false;
+    this.badgeInstanced.matrixAutoUpdate = false;
+    this.badgeInstanced.updateMatrix();
+    this.group.add(this.badgeInstanced);
+
     // Shared depth-prepass material bound across both hands to prevent self-occlusion overlap.
     // `transparent: true` runs Pass 1 in the transparent queue AFTER opaque keys, key labels (2),
     // waterfall (3-4), and fingertip auras (5) so key labels behind the hands remain visible.
@@ -790,17 +979,20 @@ export class TranslucentHands3D {
       fog: false,
       toneMapped: false,
     });
-    this.measureCanvas = document.createElement('canvas');
-    this.measureCtx = this.measureCanvas.getContext('2d');
-    this.disposables.push(this.auraTexture, this.auraGeo, this.sharedPrepassMat);
+    this.disposables.push(
+      this.auraTexture,
+      this.auraGeo,
+      auraMat,
+      this.auraInstanced,
+      this.badgeAtlasTex,
+      badgeGeo,
+      badgeMat,
+      this.badgeInstanced,
+      this.sharedPrepassMat,
+    );
 
-    // Pre-warm common finger (1..5) and solfege (Do..Si) textures to avoid mid-frame canvas bursts
-    const warmLabels = ['1', '2', '3', '4', '5', 'Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
-    for (const hand of ['left', 'right'] as Hand[]) {
-      for (const lbl of warmLabels) {
-        this.getOrCreateBadgeTexture(hand, lbl);
-      }
-    }
+    // Pre-warm core finger (1..5) and solfege labels immediately into the single atlas
+    this.prewarmCoreBadges();
 
     this.leftRig = this.createHandRig('left');
     this.rightRig = this.createHandRig('right');
@@ -808,6 +1000,12 @@ export class TranslucentHands3D {
 
     this.loadHandGLB(this.leftRig, '/models/hands/left.glb');
     this.loadHandGLB(this.rightRig, '/models/hands/right.glb');
+  }
+
+  public initTextures(renderer: THREE.WebGLRenderer): void {
+    this.cachedRenderer = renderer;
+    renderer.initTexture(this.auraTexture);
+    renderer.initTexture(this.badgeAtlasTex);
   }
 
   private createAuraTexture(): THREE.CanvasTexture {
@@ -823,11 +1021,11 @@ export class TranslucentHands3D {
         2,
         size / 2,
         size / 2,
-        size / 2,
+        size * 0.48,
       );
-      grad.addColorStop(0.0, 'rgba(255,255,255,0.95)');
-      grad.addColorStop(0.35, 'rgba(255,255,255,0.48)');
-      grad.addColorStop(0.7, 'rgba(255,255,255,0.12)');
+      grad.addColorStop(0.0, 'rgba(255,255,255,0.96)');
+      grad.addColorStop(0.42, 'rgba(255,255,255,0.52)');
+      grad.addColorStop(0.76, 'rgba(255,255,255,0.14)');
       grad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
@@ -838,46 +1036,72 @@ export class TranslucentHands3D {
     return tex;
   }
 
-  private getOrCreateBadgeTexture(
+  private resetBadgeAtlas(scale = 1.0): void {
+    if (!this.badgeAtlasEntries) return;
+    if (this.badgeAtlasCtx) {
+      this.badgeAtlasCtx.clearRect(0, 0, HAND_BADGE_ATLAS_SIZE, HAND_BADGE_ATLAS_SIZE);
+    }
+    this.badgeAtlasScale = scale;
+    this.badgeAtlasCursorX = 0;
+    this.badgeAtlasCursorY = 0;
+    this.badgeAtlasEntries.left.clear();
+    this.badgeAtlasEntries.right.clear();
+  }
+
+  private paintBadgeIntoAtlas(
     hand: Hand,
     label: string,
-  ): BadgeTextureEntry {
-    const key = `${hand}|${label}`;
-    const existing = this.badgeTextures.get(key);
+    scale: number,
+    markUpload: boolean,
+  ): BadgeTextureEntry | null {
+    const map = this.badgeAtlasEntries[hand];
+    const existing = map.get(label);
     if (existing) return existing;
 
-    const h = 128;
-    const mctx = this.measureCtx;
+    const ctx = this.badgeAtlasCtx;
+    if (!ctx) return null;
+
+    const h = HAND_BADGE_ROW_H;
     const font = label.length <= 1
-      ? '800 56px Inter, -apple-system, sans-serif'
+      ? '800 48px Inter, -apple-system, sans-serif'
       : label.length <= 2
-        ? '800 48px Inter, -apple-system, sans-serif'
-        : '800 42px Inter, -apple-system, sans-serif';
-    let textW = 42;
-    if (mctx) {
-      mctx.font = font;
-      textW = mctx.measureText(label).width;
+        ? '800 41px Inter, -apple-system, sans-serif'
+        : '800 35px Inter, -apple-system, sans-serif';
+    ctx.font = font;
+    const textW = ctx.measureText(label).width;
+    const w = Math.max(h, Math.min(HAND_BADGE_MAX_W, Math.ceil(textW + 50)));
+
+    const tileW = Math.ceil(w * scale);
+    const tileH = Math.ceil(h * scale);
+    let px = this.badgeAtlasCursorX;
+    let py = this.badgeAtlasCursorY;
+    if (px + tileW + HAND_BADGE_PAD > HAND_BADGE_ATLAS_SIZE) {
+      px = 0;
+      py += tileH + HAND_BADGE_PAD;
+    }
+    if (py + tileH > HAND_BADGE_ATLAS_SIZE) {
+      return null;
     }
 
-    const w = Math.max(h, Math.min(320, Math.ceil(textW + 66)));
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.clearRect(0, 0, w, h);
+    this.badgeAtlasCursorX = px + tileW + HAND_BADGE_PAD;
+    this.badgeAtlasCursorY = py;
+
+    if (typeof ctx.save === 'function') {
       const isRight = hand === 'right';
       const fill = isRight ? 'rgba(245, 158, 11, 0.95)' : 'rgba(56, 189, 248, 0.95)';
       const border = isRight ? 'rgba(253, 230, 138, 0.98)' : 'rgba(186, 230, 253, 0.98)';
       const text = isRight ? '#1f1202' : '#061a26';
 
-      const pad = 20;
+      const pad = 12;
       const pillW = w - pad * 2;
       const pillH = h - pad * 2;
       const r = pillH / 2;
 
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(scale, scale);
       ctx.shadowColor = isRight ? '#f59e0b' : '#38bdf8';
-      ctx.shadowBlur = 16;
+      ctx.shadowBlur = 10;
 
       ctx.beginPath();
       ctx.moveTo(pad + r, pad);
@@ -890,7 +1114,7 @@ export class TranslucentHands3D {
       ctx.fill();
 
       ctx.shadowBlur = 0;
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4;
       ctx.strokeStyle = border;
       ctx.stroke();
 
@@ -898,16 +1122,212 @@ export class TranslucentHands3D {
       ctx.font = font;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, w / 2, h / 2 + 2, w - 60);
+      ctx.fillText(label, w / 2, h / 2 + 1.5, w - 44);
+      ctx.restore();
     }
 
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    const entry: BadgeTextureEntry = { tex, aspect: w / h };
-    this.badgeTextures.set(key, entry);
-    this.disposables.push(tex);
+    const entry: BadgeTextureEntry = {
+      u0: px / HAND_BADGE_ATLAS_SIZE,
+      v0: 1.0 - (py + tileH) / HAND_BADGE_ATLAS_SIZE, // flipY = true
+      uW: tileW / HAND_BADGE_ATLAS_SIZE,
+      vH: tileH / HAND_BADGE_ATLAS_SIZE,
+      aspect: w / h,
+    };
+    map.set(label, entry);
+    if (markUpload) {
+      this.badgeAtlasTex.needsUpdate = true;
+    }
     return entry;
+  }
+
+  private prewarmCoreBadges(): void {
+    this.resetBadgeAtlas(1.0);
+    for (const hand of ['left', 'right'] as Hand[]) {
+      for (let i = 0; i < CORE_HAND_BADGE_LABELS.length; i++) {
+        this.paintBadgeIntoAtlas(hand, CORE_HAND_BADGE_LABELS[i], 1.0, false);
+      }
+    }
+    this.badgeAtlasTex.needsUpdate = true;
+  }
+
+  /**
+   * Pre-warms every finger, solfege, note name, jianpu, and chord label for `song`
+   * into the single shared atlas and uploads it upfront so active playback has
+   * zero canvas allocations and zero WebGL texture uploads.
+   */
+  public setSong(song: SongDefinition, renderer?: THREE.WebGLRenderer): void {
+    if (renderer) this.cachedRenderer = renderer;
+    if (!this.badgeAtlasCtx || !this.badgeAtlasEntries) return;
+    if (this.warmedSong === song) {
+      if (this.cachedRenderer && this.badgeAtlasTex.needsUpdate) {
+        this.cachedRenderer.initTexture(this.badgeAtlasTex);
+      }
+      return;
+    }
+    this.warmedSong = song;
+
+    const leftLabels = new Set<string>(CORE_HAND_BADGE_LABELS);
+    const rightLabels = new Set<string>(CORE_HAND_BADGE_LABELS);
+    const keySig = song.keySignature;
+
+    const uniqueMidis = new Set<number>();
+    const notes = song.notes;
+    for (let i = 0; i < notes.length; i++) {
+      uniqueMidis.add(notes[i].midi);
+    }
+
+    uniqueMidis.forEach((midi) => {
+      const noteLbl = formatNoteBadgeText(midi, 1, 'note', keySig, 'fixed');
+      const jFixed = formatNoteBadgeText(midi, 1, 'jianpu', keySig, 'fixed');
+      const jMov = formatNoteBadgeText(midi, 1, 'jianpu', keySig, 'movable');
+      const sFixed = formatNoteBadgeText(midi, 1, 'solfege', keySig, 'fixed');
+      const sMov = formatNoteBadgeText(midi, 1, 'solfege', keySig, 'movable');
+      for (const lbl of [noteLbl, jFixed, jMov, sFixed, sMov]) {
+        if (!lbl) continue;
+        leftLabels.add(lbl);
+        rightLabels.add(lbl);
+      }
+    });
+
+    const lookup =
+      this.plannedSong === song && this.chordLookup
+        ? this.chordLookup
+        : keySig
+          ? buildChordSymbolLookup(notes, keySig, song.pedalEvents)
+          : undefined;
+    if (lookup) {
+      lookup.byNoteId.forEach((g) => {
+        if (g.symbol) {
+          leftLabels.add(g.symbol);
+          rightLabels.add(g.symbol);
+        }
+      });
+      lookup.singleHandByNoteId.forEach((g) => {
+        if (g.symbol) {
+          leftLabels.add(g.symbol);
+          rightLabels.add(g.symbol);
+        }
+      });
+      for (let i = 0; i < lookup.combined.length; i++) {
+        const sym = lookup.combined[i].symbol;
+        if (sym) {
+          leftLabels.add(sym);
+          rightLabels.add(sym);
+        }
+      }
+    }
+
+    // Also pre-warm fallback dynamic chords from simultaneous active slices so detectChordSymbol never misses
+    const activeSlice: NoteEvent[] = [];
+    const leftSlice: number[] = [];
+    const rightSlice: number[] = [];
+    const bothSlice: number[] = [];
+    let noteIdx = 0;
+    while (noteIdx < notes.length) {
+      const beat = notes[noteIdx].startBeat;
+      // Remove notes ended by this beat
+      for (let k = activeSlice.length - 1; k >= 0; k--) {
+        if (activeSlice[k].startBeat + activeSlice[k].durationBeats <= beat + 1e-5) {
+          activeSlice.splice(k, 1);
+        }
+      }
+      while (noteIdx < notes.length && notes[noteIdx].startBeat <= beat + 0.025) {
+        activeSlice.push(notes[noteIdx]);
+        noteIdx++;
+      }
+      if (activeSlice.length >= 3) {
+        leftSlice.length = 0;
+        rightSlice.length = 0;
+        bothSlice.length = 0;
+        let minAll = Infinity;
+        for (let k = 0; k < activeSlice.length; k++) {
+          const n = activeSlice[k];
+          bothSlice.push(n.midi);
+          if (n.midi < minAll) minAll = n.midi;
+          if (n.hand === 'left') leftSlice.push(n.midi);
+          else rightSlice.push(n.midi);
+        }
+        const pedalBass = findTrueBassMidiAtBeat(
+          notes,
+          song.pedalEvents,
+          beat,
+          Number.isFinite(minAll) ? [minAll] : undefined,
+        );
+        const bassCandidates = pedalBass !== undefined && pedalBass !== minAll
+          ? [undefined, minAll, pedalBass]
+          : [undefined, minAll];
+        if (leftSlice.length >= 3) {
+          for (let b = 0; b < bassCandidates.length; b++) {
+            const sym = detectChordSymbol(leftSlice, keySig, bassCandidates[b]);
+            if (sym) leftLabels.add(sym);
+          }
+        }
+        if (rightSlice.length >= 3) {
+          for (let b = 0; b < bassCandidates.length; b++) {
+            const sym = detectChordSymbol(rightSlice, keySig, bassCandidates[b]);
+            if (sym) rightLabels.add(sym);
+          }
+        }
+        if (leftSlice.length >= 3 || rightSlice.length >= 3) {
+          for (let b = 0; b < bassCandidates.length; b++) {
+            const sym = detectChordSymbol(bothSlice, keySig, bassCandidates[b]);
+            if (sym) {
+              if (leftSlice.length >= 3) leftLabels.add(sym);
+              if (rightSlice.length >= 3) rightLabels.add(sym);
+            }
+          }
+        }
+      }
+    }
+
+    const leftArr = Array.from(leftLabels);
+    const rightArr = Array.from(rightLabels);
+
+    for (const scale of [1.0, 0.85, 0.72, 0.58, 0.45]) {
+      this.resetBadgeAtlas(scale);
+      let overflow = false;
+      for (let i = 0; i < leftArr.length; i++) {
+        if (!this.paintBadgeIntoAtlas('left', leftArr[i], scale, false)) {
+          overflow = true;
+          break;
+        }
+      }
+      if (!overflow) {
+        for (let i = 0; i < rightArr.length; i++) {
+          if (!this.paintBadgeIntoAtlas('right', rightArr[i], scale, false)) {
+            overflow = true;
+            break;
+          }
+        }
+      }
+      if (!overflow) break;
+    }
+
+    // Clear stale badge references on both rigs before uploading the repacked atlas
+    for (const rig of [this.leftRig, this.rightRig]) {
+      rig.chordBadge = null;
+      rig.lastChordBassKey = -1;
+      for (let i = 0; i < 5; i++) {
+        rig.badgeEntry[i] = null;
+        rig.lastBadgeMidi[i] = -1;
+        rig.lastBadgeFinger[i] = -1;
+        rig.lastBadgeLabel[i] = '';
+      }
+    }
+
+    this.badgeAtlasTex.needsUpdate = true;
+    if (this.cachedRenderer) {
+      this.cachedRenderer.initTexture(this.badgeAtlasTex);
+    }
+  }
+
+  private getOrCreateBadgeTexture(
+    hand: Hand,
+    label: string,
+  ): BadgeTextureEntry | null {
+    const existing = this.badgeAtlasEntries[hand].get(label);
+    if (existing) return existing;
+    return this.paintBadgeIntoAtlas(hand, label, this.badgeAtlasScale, true);
   }
 
   private createCrystalGlassMaterial(
@@ -933,13 +1353,14 @@ export class TranslucentHands3D {
       opacity: 1.0,
       depthWrite: false,
       depthTest: true,
+      fog: false,
       side: THREE.FrontSide,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
 
-    material.customProgramCacheKey = () => 'pianovis-crystal-fresnel-v3';
+    material.customProgramCacheKey = () => 'pianovis-crystal-fresnel-v4';
 
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uOpacity = uniforms.uOpacity;
@@ -976,14 +1397,15 @@ varying float vPalmDist;`,
         .replace(
           '#include <opaque_fragment>',
           `float pvNdv = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
-float pvFresnel = pow(1.0 - pvNdv, 1.75);
+float pvOm = 1.0 - pvNdv;
+float pvSqrt = sqrt(pvOm);
+float pvFresnel = pvOm * pvSqrt * sqrt(pvSqrt);
 float pvWristFade = smoothstep(-0.032, 0.012, vPalmDist);
-float pvInteriorAlpha = 0.42;
-float pvRimAlpha = 0.96;
-float pvGlassAlpha = mix(pvInteriorAlpha, pvRimAlpha, pvFresnel) * uOpacity * pvWristFade;
+float pvGlassAlpha = mix(0.42, 0.96, pvFresnel) * uOpacity * pvWristFade;
 vec3 pvRimGlow = uRimColor * (1.28 + uRimBoost * 0.68);
 outgoingLight = mix(outgoingLight * 0.88, pvRimGlow, pvFresnel * 0.88);
-outgoingLight += uRimColor * (pvFresnel * pvFresnel * pvFresnel) * (0.38 + uRimBoost * 0.45);
+float pvF3 = pvFresnel * pvFresnel * pvFresnel;
+outgoingLight += uRimColor * pvF3 * (0.38 + uRimBoost * 0.45);
 diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 #include <opaque_fragment>`,
         );
@@ -1006,51 +1428,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     palmGroup.name = `HandPalm_${hand}`;
     root.add(palmGroup);
 
-    const auras: THREE.Mesh[] = [];
-    const auraMats: THREE.MeshBasicMaterial[] = [];
-    const badges: THREE.Sprite[] = [];
-    const badgeMats: THREE.SpriteMaterial[] = [];
-
-    for (const f of [1, 2, 3, 4, 5] as FingerNumber[]) {
-      const auraMat = new THREE.MeshBasicMaterial({
-        map: this.auraTexture,
-        color: brightColor,
-        transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        // A flat quad has no overlapping front/back surfaces to sort.
-        forceSinglePass: true,
-      });
-      const aura = new THREE.Mesh(this.auraGeo, auraMat);
-      aura.rotation.x = -Math.PI / 2;
-      aura.scale.setScalar(0.36);
-      aura.renderOrder = 5; // Render below hand glass so aura glows warmly through fingertip
-      aura.visible = false;
-      root.add(aura);
-      auras.push(aura);
-      auraMats.push(auraMat);
-      this.disposables.push(auraMat);
-
-      const badgeEntry = this.getOrCreateBadgeTexture(hand, String(f));
-      const badgeMat = new THREE.SpriteMaterial({
-        map: badgeEntry.tex,
-        transparent: true,
-        opacity: 0,
-        depthTest: false,
-        depthWrite: false,
-      });
-      const badge = new THREE.Sprite(badgeMat);
-      badge.scale.set(0.265, 0.265, 1);
-      badge.renderOrder = 20;
-      badge.visible = false;
-      root.add(badge);
-      badges.push(badge);
-      badgeMats.push(badgeMat);
-      this.disposables.push(badgeMat);
-    }
-
     const startX = isRight ? 0.55 : -1.4;
     const palmCenter = new THREE.Vector3(startX, WHITE_KEY_TOP_Y + 0.62, KEY_FRONT_Z + 0.9);
 
@@ -1070,10 +1447,20 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       glassMat: null,
       uniforms: null,
       chains: [],
-      auras,
-      auraMats,
-      badges,
-      badgeMats,
+      auraVisible: new Uint8Array(5),
+      auraX: new Float32Array(5),
+      auraY: new Float32Array(5),
+      auraZ: new Float32Array(5),
+      auraScale: new Float32Array(5),
+      auraOpacity: new Float32Array(5),
+      badgeVisible: new Uint8Array(5),
+      badgeOpacity: new Float32Array(5),
+      badgeX: new Float32Array(5),
+      badgeY: new Float32Array(5),
+      badgeZ: new Float32Array(5),
+      badgeW: new Float32Array(5),
+      badgeH: new Float32Array(5),
+      badgeEntry: [null, null, null, null, null],
       badgeHoldTimers: [0, 0, 0, 0, 0],
       chordBadge: null,
       chordCenterX: 0,
@@ -1377,10 +1764,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         isReattacking: false,
         lastSolvedPhi: restCurve.phiDeg,
         lastSolvedMaxSplay: undefined,
-        aura: rig.auras[f - 1],
-        auraMat: rig.auraMats[f - 1],
-        badge: rig.badges[f - 1],
-        badgeMat: rig.badgeMats[f - 1],
         currentGlow: 0,
         targetGlow: 0,
         isActive: false,
@@ -1682,15 +2065,82 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
   private clearRigOverlays(rig: HandRig): void {
     if (rig.overlaysCleared) return;
     for (let i = 0; i < 5; i++) {
-      rig.auras[i].visible = false;
-      rig.badges[i].visible = false;
-      rig.badgeMats[i].opacity = 0;
+      rig.auraVisible[i] = 0;
+      rig.auraOpacity[i] = 0;
+      rig.badgeVisible[i] = 0;
+      rig.badgeOpacity[i] = 0;
       rig.badgeHoldTimers[i] = 0;
       rig.lastBadgeMidi[i] = -1;
       rig.lastBadgeFinger[i] = -1;
       rig.lastBadgeLabel[i] = '';
     }
     rig.overlaysCleared = true;
+  }
+
+  private flushHandOverlays(): void {
+    const auraArr = this.auraInterleaved.array as Float32Array;
+    const badgeArr = this.badgeInterleaved.array as Float32Array;
+    let auraCount = 0;
+    let badgeCount = 0;
+
+    for (let r = 0; r < 2; r++) {
+      const rig = r === 0 ? this.leftRig : this.rightRig;
+      if (!rig.root.visible) continue;
+      const col = r === 0 ? this.lhBrightColor : this.rhBrightColor;
+      for (let i = 0; i < 5; i++) {
+        if (rig.auraVisible[i] && rig.auraOpacity[i] > 0.015) {
+          const aOp = rig.auraOpacity[i];
+          const aOff = auraCount * 7;
+          auraArr[aOff] = rig.auraX[i];
+          auraArr[aOff + 1] = rig.auraY[i];
+          auraArr[aOff + 2] = rig.auraZ[i];
+          auraArr[aOff + 3] = rig.auraScale[i];
+          auraArr[aOff + 4] = col.r * aOp;
+          auraArr[aOff + 5] = col.g * aOp;
+          auraArr[aOff + 6] = col.b * aOp;
+          auraCount++;
+        }
+        if (rig.badgeVisible[i] && rig.badgeOpacity[i] > 0.015) {
+          const entry = rig.badgeEntry[i];
+          if (entry) {
+            const bOff = badgeCount * 10;
+            badgeArr[bOff] = rig.badgeX[i];
+            badgeArr[bOff + 1] = rig.badgeY[i];
+            badgeArr[bOff + 2] = rig.badgeZ[i];
+            badgeArr[bOff + 3] = rig.badgeOpacity[i];
+            badgeArr[bOff + 4] = rig.badgeW[i];
+            badgeArr[bOff + 5] = rig.badgeH[i];
+            badgeArr[bOff + 6] = entry.u0;
+            badgeArr[bOff + 7] = entry.v0;
+            badgeArr[bOff + 8] = entry.uW;
+            badgeArr[bOff + 9] = entry.vH;
+            badgeCount++;
+          }
+        }
+      }
+    }
+
+    if (auraCount > 0 || this.prevAuraCount > 0) {
+      this.auraInstanced.count = auraCount;
+      this.auraInstanced.visible = auraCount > 0;
+      if (auraCount > 0) {
+        this.auraInterleaved.clearUpdateRanges();
+        this.auraInterleaved.addUpdateRange(0, auraCount * 7);
+        this.auraInterleaved.needsUpdate = true;
+      }
+      this.prevAuraCount = auraCount;
+    }
+
+    if (badgeCount > 0 || this.prevBadgeCount > 0) {
+      this.badgeInstanced.count = badgeCount;
+      this.badgeInstanced.visible = badgeCount > 0;
+      if (badgeCount > 0) {
+        this.badgeInterleaved.clearUpdateRanges();
+        this.badgeInterleaved.addUpdateRange(0, badgeCount * 10);
+        this.badgeInterleaved.needsUpdate = true;
+      }
+      this.prevBadgeCount = badgeCount;
+    }
   }
 
   private static readonly planCache = new WeakMap<
@@ -1877,6 +2327,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       this.chordLookup = song.keySignature
         ? buildChordSymbolLookup(song.notes, song.keySignature, song.pedalEvents)
         : undefined;
+      if (this.badgeAtlasCtx && this.warmedSong !== song) {
+        this.setSong(song, this.cachedRenderer);
+      }
     }
     const left = this.leftRig;
     const right = this.rightRig;
@@ -2432,8 +2885,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
   private updateFingerBadge(
     rig: HandRig,
     idx: number,
-    badge: THREE.Sprite,
-    badgeMat: THREE.SpriteMaterial,
     activeNote: NoteEvent | null,
     effectiveFinger: FingerNumber,
     badgeMode: VisualizerSettings['noteBadgeMode'],
@@ -2445,19 +2896,24 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     keySignature: KeySignature | undefined,
     keySigStr: string,
   ): boolean {
-    // Reuse a single sprite in all three paths (mesh, loading, badges only).
+    // Reuse a single slot in all three paths (mesh, loading, badges only).
     // Never carry the previous chord into a new fingering through the fade timer.
     if (rig.chordBadge) {
       rig.badgeHoldTimers[idx] = 0;
-      badge.visible = idx === 0;
+      rig.badgeVisible[idx] = idx === 0 ? 1 : 0;
       if (idx === 0) {
         const entry = rig.chordBadge;
-        badgeMat.map = entry.tex;
-        badgeMat.opacity = 0.98;
-        const height = 0.4;
-        badge.scale.set(height * entry.aspect, height, 1);
-        badge.position.set(rig.chordCenterX, WHITE_KEY_TOP_Y + 0.62, KEY_FRONT_Z - 0.55);
+        rig.badgeEntry[idx] = entry;
+        rig.badgeOpacity[idx] = 0.98;
+        const height = 0.36;
+        rig.badgeW[idx] = height * entry.aspect;
+        rig.badgeH[idx] = height;
+        rig.badgeX[idx] = rig.chordCenterX;
+        rig.badgeY[idx] = WHITE_KEY_TOP_Y + 0.62;
+        rig.badgeZ[idx] = KEY_FRONT_Z - 0.55;
         rig.overlaysCleared = false;
+      } else {
+        rig.badgeOpacity[idx] = 0;
       }
       return false;
     }
@@ -2488,39 +2944,44 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
       if (label) {
         const entry = this.getOrCreateBadgeTexture(rig.hand, label);
-        if (badgeMat.map !== entry.tex) {
-          badgeMat.map = entry.tex;
+        if (entry) {
+          rig.badgeEntry[idx] = entry;
+          const badgeH = 0.24;
+          rig.badgeW[idx] = badgeH * entry.aspect;
+          rig.badgeH[idx] = badgeH;
+          rig.badgeX[idx] = posX;
+          rig.badgeY[idx] = posY;
+          rig.badgeZ[idx] = posZ;
+          rig.badgeVisible[idx] = 1;
+          if (isPlaying) {
+            rig.badgeOpacity[idx] += (0.98 - rig.badgeOpacity[idx]) * (1 - Math.exp(-dt / 0.025));
+          } else {
+            rig.badgeOpacity[idx] = 0.98;
+          }
+          rig.badgeHoldTimers[idx] = holdDuration;
+          rig.overlaysCleared = false;
+          return false;
         }
-        const badgeH = 0.265;
-        badge.scale.set(badgeH * entry.aspect, badgeH, 1);
-        badge.position.set(posX, posY, posZ);
-        badge.visible = true;
-        if (isPlaying) {
-          badgeMat.opacity += (0.98 - badgeMat.opacity) * (1 - Math.exp(-dt / 0.025));
-        } else {
-          badgeMat.opacity = 0.98;
-        }
-        rig.badgeHoldTimers[idx] = holdDuration;
-        rig.overlaysCleared = false;
-        return false;
       }
     }
 
     if (badgeMode !== 'none' && holdDuration > 0 && rig.badgeHoldTimers[idx] > 0) {
       rig.badgeHoldTimers[idx] = Math.max(0, rig.badgeHoldTimers[idx] - dt);
       const t = rig.badgeHoldTimers[idx] / holdDuration;
-      badgeMat.opacity = Math.min(badgeMat.opacity, 0.98 * THREE.MathUtils.smoothstep(t, 0, 1));
+      rig.badgeOpacity[idx] = Math.min(rig.badgeOpacity[idx], 0.98 * THREE.MathUtils.smoothstep(t, 0, 1));
       if (badgeMode === 'finger' && rig.loaded && rig.palmGroup.visible) {
-        badge.position.set(posX, posY, posZ);
+        rig.badgeX[idx] = posX;
+        rig.badgeY[idx] = posY;
+        rig.badgeZ[idx] = posZ;
       }
-      badge.visible = t > 0.03;
+      rig.badgeVisible[idx] = t > 0.04 ? 1 : 0;
       rig.overlaysCleared = false;
       return true; // still animating fade-out
     }
 
-    if (badge.visible || badgeMat.opacity !== 0 || rig.badgeHoldTimers[idx] !== 0) {
-      badge.visible = false;
-      badgeMat.opacity = 0;
+    if (rig.badgeVisible[idx] || rig.badgeOpacity[idx] !== 0 || rig.badgeHoldTimers[idx] !== 0) {
+      rig.badgeVisible[idx] = 0;
+      rig.badgeOpacity[idx] = 0;
       rig.badgeHoldTimers[idx] = 0;
       rig.lastBadgeMidi[idx] = -1;
       rig.lastBadgeFinger[idx] = -1;
@@ -2752,7 +3213,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       let anyAnimating = false;
       for (let f = 1 as FingerNumber; f <= 5; f = (f + 1) as FingerNumber) {
         const idx = f - 1;
-        if (rig.auras[idx].visible) rig.auras[idx].visible = false;
+        rig.auraVisible[idx] = 0;
+        rig.auraOpacity[idx] = 0;
         const activeNote = rig.activeByFinger[f];
         let bx = 0;
         let by = 0;
@@ -2768,8 +3230,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           this.updateFingerBadge(
             rig,
             idx,
-            rig.badges[idx],
-            rig.badgeMats[idx],
             activeNote,
             f,
             badgeMode,
@@ -4313,7 +4773,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     if (!showHandMesh || !rig.loaded) {
       for (let f = 1 as FingerNumber; f <= 5; f = (f + 1) as FingerNumber) {
         const idx = f - 1;
-        if (rig.auras[idx].visible) rig.auras[idx].visible = false;
+        rig.auraVisible[idx] = 0;
+        rig.auraOpacity[idx] = 0;
         const activeNote = rig.activeByFinger[f];
         let bx = 0;
         let by = 0;
@@ -4329,8 +4790,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           this.updateFingerBadge(
             rig,
             idx,
-            rig.badges[idx],
-            rig.badgeMats[idx],
             activeNote,
             f,
             badgeMode,
@@ -4694,29 +5153,30 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     for (let i = 0; i < rig.chains.length; i++) {
       const chain = rig.chains[i];
       const f = chain.finger;
+      const idx = f - 1;
       const activeNote = rig.activeByFinger[f];
 
-      const auraVisible = chain.currentGlow > 0.02;
-      chain.aura.visible = auraVisible;
+      const auraVisible = chain.currentGlow > 0.025;
+      rig.auraVisible[idx] = auraVisible ? 1 : 0;
       if (auraVisible) {
         const auraY = activeNote
           ? Math.max(WHITE_KEY_TOP_Y + 0.008, chain.lastTipWorld.y - 0.032)
           : Math.max(WHITE_KEY_TOP_Y + 0.008, chain.lastTipWorld.y - 0.05);
-        chain.aura.position.set(chain.lastTipWorld.x, auraY, chain.lastTipWorld.z);
-        const auraScale = 0.24 + chain.currentGlow * 0.4;
-        chain.aura.scale.setScalar(auraScale);
-        chain.auraMat.opacity = Math.min(0.86, chain.currentGlow * 0.72);
+        rig.auraX[idx] = chain.lastTipWorld.x;
+        rig.auraY[idx] = auraY;
+        rig.auraZ[idx] = chain.lastTipWorld.z;
+        rig.auraScale[idx] = 0.20 + chain.currentGlow * 0.30;
+        rig.auraOpacity[idx] = Math.min(0.86, chain.currentGlow * 0.72);
         rig.overlaysCleared = false;
+      } else {
+        rig.auraOpacity[idx] = 0;
       }
 
-      const idx = f - 1;
       const badgeNote = chain.isActive ? activeNote : null;
       if (
         this.updateFingerBadge(
           rig,
           idx,
-          chain.badge,
-          chain.badgeMat,
           badgeNote,
           f,
           badgeMode,
@@ -4878,26 +5338,28 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     for (let i = 0; i < rig.chains.length; i++) {
       const ch = rig.chains[i];
       const f = ch.finger;
+      const idx = f - 1;
       const activeNote = rig.activeByFinger[f];
       ch.currentGlow += (ch.targetGlow - ch.currentGlow) * glowRate;
-      const auraVisible = ch.currentGlow > 0.02;
-      ch.aura.visible = auraVisible;
+      const auraVisible = ch.currentGlow > 0.025;
+      rig.auraVisible[idx] = auraVisible ? 1 : 0;
       if (auraVisible) {
         const auraY = activeNote
           ? Math.max(WHITE_KEY_TOP_Y + 0.008, ch.lastTipWorld.y - 0.032)
           : Math.max(WHITE_KEY_TOP_Y + 0.008, ch.lastTipWorld.y - 0.05);
-        ch.aura.position.set(ch.lastTipWorld.x, auraY, ch.lastTipWorld.z);
-        ch.aura.scale.setScalar(0.24 + ch.currentGlow * 0.4);
-        ch.auraMat.opacity = Math.min(0.86, ch.currentGlow * 0.72);
+        rig.auraX[idx] = ch.lastTipWorld.x;
+        rig.auraY[idx] = auraY;
+        rig.auraZ[idx] = ch.lastTipWorld.z;
+        rig.auraScale[idx] = 0.20 + ch.currentGlow * 0.30;
+        rig.auraOpacity[idx] = Math.min(0.86, ch.currentGlow * 0.72);
         rig.overlaysCleared = false;
+      } else {
+        rig.auraOpacity[idx] = 0;
       }
       if (badgeMode !== 'none') {
-        const idx = f - 1;
         this.updateFingerBadge(
           rig,
           idx,
-          ch.badge,
-          ch.badgeMat,
           ch.isActive ? activeNote : null,
           f,
           badgeMode,
@@ -4966,6 +5428,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           if (!muteRight && this.rightRig.loaded && this.rightRig.palmGroup.visible) {
             this.stepHighFreqHandRender(this.rightRig, dt, snapshot, keySignature);
           }
+          this.flushHandOverlays();
           return;
         }
       }
@@ -4996,7 +5459,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       keySignature,
     );
 
-    if (!runLeft && !runRight) return;
+    if (!runLeft && !runRight) {
+      this.flushHandOverlays();
+      return;
+    }
 
     // Skip Pass 2 & Pass 3 completely when paused and both hands have already converged
     if (
@@ -5006,6 +5472,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       (!runLeft || this.leftRig.lastSettled) &&
       (!runRight || this.rightRig.lastSettled)
     ) {
+      this.flushHandOverlays();
       return;
     }
 
@@ -5067,6 +5534,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       this.applyContinuousFingerMotion(this.rightRig, dt, snapshot, false);
       this.commitRigBones(this.rightRig);
     }
+
+    this.flushHandOverlays();
   }
 
   /**
@@ -5619,18 +6088,19 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     this.enforceInterFingerSeparation(rig, otherRig, scaleX, invScaleX, margins, phis);
     for (let i = 0; i < 5; i++) {
       const ch = rig.chains[i];
-      if (ch.aura.visible) {
+      const idx = ch.finger - 1;
+      if (rig.auraVisible[idx]) {
         const auraY = ch.isActive
           ? Math.max(WHITE_KEY_TOP_Y + 0.008, ch.lastTipWorld.y - 0.032)
           : Math.max(WHITE_KEY_TOP_Y + 0.008, ch.lastTipWorld.y - 0.05);
-        ch.aura.position.set(ch.lastTipWorld.x, auraY, ch.lastTipWorld.z);
+        rig.auraX[idx] = ch.lastTipWorld.x;
+        rig.auraY[idx] = auraY;
+        rig.auraZ[idx] = ch.lastTipWorld.z;
       }
-      if (ch.badge.visible && ch.isActive) {
-        ch.badge.position.set(
-          ch.lastTipWorld.x,
-          Math.max(ch.lastTipWorld.y + 0.34, ch.lastJ1World.y + 0.2),
-          ch.lastTipWorld.z - 0.02,
-        );
+      if (rig.badgeVisible[idx] && ch.isActive && !rig.chordBadge) {
+        rig.badgeX[idx] = ch.lastTipWorld.x;
+        rig.badgeY[idx] = Math.max(ch.lastTipWorld.y + 0.34, ch.lastJ1World.y + 0.2);
+        rig.badgeZ[idx] = ch.lastTipWorld.z - 0.02;
       }
     }
   }
@@ -6314,10 +6784,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       }
     }
     this.disposables.length = 0;
-    this.badgeTextures.clear();
-    this.measureCanvas.width = 0;
-    this.measureCanvas.height = 0;
-    this.measureCtx = null;
+    this.badgeAtlasEntries.left.clear();
+    this.badgeAtlasEntries.right.clear();
+    this.badgeAtlasCanvas.width = 0;
+    this.badgeAtlasCanvas.height = 0;
+    this.badgeAtlasCtx = null;
+    this.warmedSong = undefined;
+    this.cachedRenderer = undefined;
 
     for (const rig of [this.leftRig, this.rightRig]) {
       rig.poses = [];

@@ -80,6 +80,7 @@ export const SONG_SLUGS: Readonly<Record<string, string>> = {
   "beg-work-glory": "lao-dong-zui-guang-rong",
   "beg-youth-dance": "qing-chun-wu-qu",
   "bella-ciao": "bella-ciao",
+  "canon-george-winston": "canon-george-winston",
   "canon-in-d": "canon-in-d",
   "carol-of-the-bells": "carol-of-the-bells",
   "chopin-ballade-1": "ballade-no-1-in-g-minor-op-23",

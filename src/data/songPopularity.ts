@@ -19,6 +19,7 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
 
   // Classical iconic masterpieces
   'fur-elise': 100,
+  'canon-george-winston': 100,
   'canon-in-d': 99,
   'mariage-damour-george-davidson': 99,
   'mariage-damour': 98,

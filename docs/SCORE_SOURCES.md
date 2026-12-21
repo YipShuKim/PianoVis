@@ -8,17 +8,16 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1335 首** 曲目（5 首内置启蒙乐曲 + 1330 份独立 JSON 乐谱）：
+当前版本共收录 **1336 首** 曲目（5 首内置启蒙乐曲 + 1331 份独立 JSON 乐谱）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
-| 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
 | 练习曲（Etude） | 420 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `inq-OS/pianor` + `wwelder/fur-elise` + `kimyir111/PPP` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` |
-| 古典音乐（Classical） | 368 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首 + Mutopia Project 4 首 + `hsdllcw/everyonepiano-music-database` 13 首 + `humdrum-tools/bach-wtc` 92 乐章 |
+| 古典音乐（Classical） | 370 | `musetrainer/library` 41 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首 + Mutopia Project 4 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 |
 | 影视与纯音乐（OST） | 141 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` 30 首 + `hsdllcw/everyonepiano-music-database` 107 首 + 《爱乐之城》3 首 + 《螺丝机器人工厂 2：十大世界音阶版》1 首 |
 | 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首 + `hsdllcw/everyonepiano-music-database` 132 首 |
-| **合计** | **1335** | **内置 5 首 + `public/scores/*.json` 1330 份** |
+| **合计** | **1336** | **内置 5 首 + `public/scores/*.json` 1331 份** |
 
 ---
 
@@ -81,7 +80,7 @@
 
 ## 四、扩展古典钢琴乐谱（`cls-*.json`，139 首）
 
-- **来源数据库**：[`piano-midi.de`](http://www.piano-midi.de/)（镜像数据集仓库：[`cheriell/ClassicalPianoMIDI-dataset`](https://github.com/cheriell/ClassicalPianoMIDI-dataset)，SMF MIDI 格式，**126 首**）+ [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，**13 首**）
+- **来源数据库**：[`piano-midi.de`](http://www.piano-midi.de/)（镜像数据集仓库：[`cheriell/ClassicalPianoMIDI-dataset`](https://github.com/cheriell/ClassicalPianoMIDI-dataset)，SMF MIDI 格式，**126 首**）+ [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，**14 首**）
 - **目录与文件**：`public/scores/cls-*.json`、`src/data/catalog/classicalExtraCatalog.ts`、`src/data/songDetailsClassicalExtra.ts`、`src/data/catalog/classicalMoreCatalog.ts`、`src/data/songDetailsClassicalMore.ts`
 - **首轮扩展（35 首，94,377 个音符）**：
   - **肖邦（Frédéric Chopin，9 首）**：《幻想即兴曲》（`cls-chpn-op66`）、《革命练习曲》（`cls-chpn-op10-e12`）、《黑键练习曲》（`cls-chpn-op10-e05`）、《冬风练习曲》（`cls-chpn-op25-e11`）、《英雄波兰舞曲》（`cls-chpn-op53`）、《华丽大圆舞曲》（`cls-chp-op18`）、《雨滴前奏曲 Op. 28 No. 15》（`cls-chpn-p15`）、《降 D 大调夜曲 Op. 27 No. 2》（`cls-chpn-op27-2`）、《葬礼进行曲 Op. 35 No. 3》（`cls-chpn-op35-3`）。
@@ -108,6 +107,7 @@
 - **第四批扩充（第 6 波，45 首：`piano-midi.de` 40 首 + `everyonepiano-music-database` 5 首）**：
   - **`piano-midi.de`（40 首）**：贝多芬（Op.10 No.1 III、《告别 III》、Op.90 I、Op.22 I）、莫扎特（K.330 III、K.333 I、K.570 I）、海顿（Hob.XVI:33 I、Hob.XVI:35 I）、肖邦（Op.35 I/II/IV、Op.28 No.1/3/16/22、Op.25 No.4、Op.7 No.1）、李斯特（《帕格尼尼大练习曲》No.1/2/4/5/6、匈牙利狂想曲第十号）、勃拉姆斯（Op.118 No.2、Op.117 No.2）、拉赫玛尼诺夫（Op.23 No.7、Op.32 No.13）、阿尔贝尼兹（《格拉纳达》《加泰罗尼亚》《阿斯图里亚斯》）、舒伯特（D.960 I、Op.142 No.2）、舒曼（Op.15 No.4/12、Op.68 No.12）、德彪西（《洋娃娃的小夜曲》）、门德尔松（《猎歌》《晨歌》）、拉威尔（《夜蛾》）。
   - **`everyonepiano-music-database`（5 首）**：门德尔松《婚礼进行曲》、瓦格纳《婚礼合唱》、门德尔松《春之歌 Op.62 No.6》、舒伯特《鳟鱼 D.550》、奥芬巴赫《船歌（霍夫曼的故事）》。
+- **乔治·温斯顿 C 大调《卡农变奏曲》（`canon-george-winston.json`，1 首）**：源自 [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（`经典/帕赫贝尔的卡农变奏曲-我的野蛮女友`，`musicNo: 0001863`，经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，保留原谱逐音力度、完整 93 小节 C 大调变奏与左右手分轨，并与既有帕赫贝尔 D 大调原版 `mxl-canon-in-d.json` 独立并存）。
 - **数据转换与整理说明**：
   - 使用 Python 标准库解析原 SMF MIDI 中的速度变化、拍号、调号、CC64 延音踏板事件与力度曲线。
   - 优先保留原曲双音轨左右手分轨，多声部与踏板低音轨（如 `mendel_op19_1`、`grieg_spring`、`rac_op3_2`、`rav_eau`）单独归并校验，同时保留作曲家原意的双手交叉演奏段落。

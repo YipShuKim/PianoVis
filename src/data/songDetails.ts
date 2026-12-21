@@ -203,6 +203,25 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
       '尽量少用或不用踏板，靠手指干净的连断对照展现三拍子宫廷舞步感。',
     ],
   },
+  'canon-george-winston': {
+    names: {
+      popular: ['C大调卡农', '乔治·温斯顿卡农', '我的野蛮女友卡农', '白胡子老爷爷卡农'],
+      officialZh: '卡农变奏曲（乔治·温斯顿版）',
+      officialEn: 'Variations on the Kanon by Pachelbel',
+      original: 'Variations on the Kanon by Pachelbel',
+      originalLang: '英语',
+      catalogOpus: '收录于乔治·温斯顿 1982 年专辑《December》',
+    },
+    year: '1982',
+    eraOrStyle: '现代新世纪钢琴 · C 大调固定低音变奏',
+    detailedIntro:
+      '美国新世纪钢琴家乔治·温斯顿（George Winston）将这首改编作品收录于 1982 年冬季独奏专辑《December》，并在 2001 年电影《我的野蛮女友》中随银幕传遍亚洲。\n\n与帕赫贝尔约 1680 年的 D 大调三声部巴洛克卡农原版相比，温斯顿将其移至无升降号的 C 大调（C–G–Am–Em–F–C–F–G），舍弃严格三声部模仿对位，改以开放五度与十度抒情和弦静谧起首，继而通过八度厚重织体、十六分音符奔涌、第 49 小节骤然沉入极低音区的静谧间奏、高音区华彩攀升，直至第 85 小节标志性的右手十六分同音反复尾声，在 93 小节内完成极具画面感的钢琴变奏长卷。',
+    practiceTips: [
+      '开篇前 8 小节左手开放五度与右手旋律音保持宽广呼吸，踏板随每两拍和弦根音切换，避免浑浊。',
+      '第 49 小节沉入深低音区（G1–A1–E1–F1）时突然收轻音量，为后段高潮爬升留足动态余量。',
+      '第 85 至 92 小节右手连续十六分同音反复（E5–D5–C5–B4 等）手腕保持放松轻弹，突出左手上行分解低音线。',
+    ],
+  },
   'canon-in-d': {
     names: {
       popular: ['卡农', '帕赫贝尔卡农'],

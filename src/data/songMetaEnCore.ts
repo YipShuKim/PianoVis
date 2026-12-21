@@ -139,6 +139,20 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
       'Use minimal or no pedal, letting crisp finger articulation shape the graceful triple-time dance.',
     ],
   },
+  'canon-george-winston': {
+    techniqueFocus: ['Open-tenth voicings', 'Progressive C-major variations', 'Deep-bass contrast', 'Repeated-note coda'],
+    eraOrStyle: 'Modern New Age · Solo Piano Variations',
+    year: '1982',
+    originalLang: 'English',
+    catalogOpus: 'From George Winston\'s album "December" (1982)',
+    detailedIntro:
+      'Recorded by American New Age pianist George Winston on his 1982 album "December"—and later popularized across Asia by the 2001 film "My Sassy Girl"—this 93-measure solo piano arrangement reimagines Pachelbel\'s Baroque classic.\n\nUnlike Pachelbel\'s D-major three-voice contrapuntal original, Winston sets the piece in natural C major (C–G–Am–Em–F–C–F–G), trading strict canonic imitation for open-fifth and tenth chordal openings, lush octave voicings, flowing sixteenth-note arpeggios, a hushed deep-bass breakdown at measure 49, and the signature shimmering sixteenth-note repeated-pitch coda.',
+    practiceTips: [
+      'Let the opening eight bars breathe across wide open-tenth voicings, changing the damper pedal cleanly every two beats.',
+      'Drop suddenly to piano at measure 49 when the bass plunges into the low octave so the subsequent climb regains headroom.',
+      'Keep the right wrist loose during the repeated-note sixteenth-note coda (measures 85–92) so the rising left-hand arpeggios stay clear.',
+    ],
+  },
   'canon-in-d': {
     techniqueFocus: ['Ground-bass stability', 'Subdivision shifts', 'Voicing', 'Pedaling'],
     eraOrStyle: 'Baroque · Ground Bass & Canon',

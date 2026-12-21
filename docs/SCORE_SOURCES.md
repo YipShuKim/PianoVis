@@ -8,7 +8,7 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1336 首** 曲目（5 首内置启蒙乐曲 + 1331 份独立 JSON 乐谱）：
+当前版本共收录 **1355 首** 曲目（5 首内置启蒙乐曲 + 1350 份独立 JSON 乐谱）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
@@ -17,8 +17,8 @@
 | 古典音乐（Classical） | 366 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首 + Mutopia Project 4 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 |
 | 现代钢琴（Modern Piano） | 46 | `musetrainer/library` 4 首（《梦中的婚礼》两版、《匈牙利奏鸣曲》、乔治·温斯顿版《卡农变奏曲》）+ 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、DJ Okawari、班得瑞、坂本龙一独奏曲等 42 首 |
 | 影视原声（OST） | 99 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database` + 《爱乐之城》3 首 + 《螺丝机器人工厂 2：十大世界音阶版》1 首（电影、剧集、动漫与游戏原声） |
-| 华语与欧美流行（Pop） | 327 | `music-x-lab/POP909-Dataset` 195 首 + `hsdllcw/everyonepiano-music-database` 132 首 |
-| **合计** | **1336** | **内置 5 首 + `public/scores/*.json` 1331 份** |
+| 华语与欧美流行（Pop） | 346 | `music-x-lab/POP909-Dataset` 206 首 + `hsdllcw/everyonepiano-music-database` 134 首 + `quangvu16/Piano-Led` 6 首 |
+| **合计** | **1355** | **内置 5 首 + `public/scores/*.json` 1350 份** |
 
 ---
 
@@ -153,9 +153,9 @@
 
 ---
 
-## 六、华语与欧美流行钢琴乐谱（327 首）
+## 六、华语与欧美流行钢琴乐谱（346 首）
 
-### 1. `POP909-Dataset`（195 首）
+### 1. `POP909-Dataset`（206 首）
 
 - **来源数据集**：[`music-x-lab/POP909-Dataset`](https://github.com/music-x-lab/POP909-Dataset)（Wang et al., *POP909: A Pop-song Dataset for Music Arrangement Generation*, ISMIR 2020）
 - **目录与文件**：`public/scores/<slug>.json`、`src/data/catalog/popCatalog.ts`、`src/data/catalog/popExtraCatalog.ts`、`src/data/songDetails.ts`、`src/data/songDetailsPopExtra.ts`
@@ -179,6 +179,14 @@
 - **第 6 波华语精选与欧美流行经典（`pop-famous-*.json`，54 首，69,591 个音符；`pop-famous-*` 合计 107 首 / 129,128 音符）**：
   - **华语精选（35 首）**：张学友 4 首（《吻别》《一千个伤心的理由》《她来听我的演唱会》《祝福》）、周杰伦 7 首（《星晴》《说好不哭》《退后》《轨迹》《借口》《给我一首歌的时间》《等你下课》）、其他华语经典 24 首（《冰雨》《我怀念的》《分手快乐》《慢冷》《寂寞寂寞就好》《刚刚好》《李白》《模特》《断桥残雪》《烟火里的尘埃》《以后别做朋友》《你，好不好？》《爱人错过》《欧若拉》《小半》《奇妙能力歌》《安和桥》《盛夏的果实》《这世界那么多人》《红色高跟鞋》《爱很简单》《普通朋友》《大城小爱》《来自天堂的魔鬼》）。
   - **欧美经典（19 首）**：`Someone Like You`、`Rolling in the Deep`、`Viva La Vida`、`Fix You`、`Hey Jude`、`Bohemian Rhapsody`、`Perfect`、`Shape of You`、`All of Me`、`Love Story`、`When I Was Your Man`、`You Raise Me Up`、`Right Here Waiting`、`Yesterday Once More`、`Imagine`、`Faded`、`Shallow`、`A Thousand Years`、`Just the Way You Are`。（跳过音符不足 350 的 `beatles-yesterday`。）
+
+### 4. 1990–2020 经典钢琴流行精选（19 首）
+
+- **来源与筛选**：仅收录发行于 1990–2020 年、原调准确、时长 >= 3 分钟、音符数 >= 800、节拍网格漂移率 `offGridRatio < 2%`、`rhStealsLhAccomp === 0`、保留原始力度且通过全量三维手键对齐审计的精编独奏谱：
+  - **华语经典（11 首，源自 [`music-x-lab/POP909-Dataset`](https://github.com/music-x-lab/POP909-Dataset)，原调原速与真实踏板事件）**：辛晓琪《味道》（`wei-dao`）、周华健《朋友》（`peng-you`）、莫文蔚《忽然之间》（`hu-ran-zhi-jian`）、周传雄《黄昏》（`huang-hun`）、飞儿乐团《我们的爱》（`wo-men-de-ai`）、周传雄《寂寞沙洲冷》（`ji-mo-sha-zhou-leng`）、南拳妈妈《下雨天》（`xia-yu-tian`）、杨宗纬《洋葱》（`yang-cong`）、范玮琪《最重要的决定》（`zui-zhong-yao-de-jue-ding`）、苏打绿《我好想你》（`wo-hao-xiang-ni`）、那英《默》（`mo-na-ying`）。
+  - **欧美经典（6 首，源自 [`quangvu16/Piano-Led`](https://github.com/quangvu16/Piano-Led) 原调双轨 MIDI）**：Whitney Houston《I Will Always Love You》（`whitney-i-will-always-love-you`）、OneRepublic《Apologize》（`onerepublic-apologize`）、Adele《Hello》（`adele-hello`）、Adele《All I Ask》（`adele-all-i-ask`）、Sia《Unstoppable》（`sia-unstoppable`）、Lady Gaga《Always Remember Us This Way》（`lady-gaga-always-remember-us-this-way`）。
+  - **欧美经典（2 首，源自 [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database) 经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，0.00% 网格漂移原调）**：Oasis《Don't Look Back in Anger》（`oasis-dont-look-back-in-anger`）、Rihanna ft. Mikky Ekko《Stay》（`rihanna-stay`）。
+  - **严格淘汰项**：网格漂移 >= 2% 的《爱》（2.97%）、《我的歌声里》（2.58%）、《独家记忆》（2.00%），以及左手响度高于右手的《In the End》等均已剔除。
 
 ---
 

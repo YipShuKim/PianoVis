@@ -1341,6 +1341,27 @@ export const SONG_SLUGS: Readonly<Record<string, string>> = {
   'etude-hanon-50': 'hanon-no50',
   'etude-hanon-51': 'hanon-no51',
   'etude-hanon-53': 'hanon-no53',
+
+  // 1990-2020 piano-core pop classics (11 Mandarin + 8 Western)
+  "wei-dao": "wei-dao",
+  "peng-you": "peng-you",
+  "hu-ran-zhi-jian": "hu-ran-zhi-jian",
+  "huang-hun": "huang-hun",
+  "wo-men-de-ai": "wo-men-de-ai",
+  "ji-mo-sha-zhou-leng": "ji-mo-sha-zhou-leng",
+  "xia-yu-tian": "xia-yu-tian",
+  "yang-cong": "yang-cong",
+  "zui-zhong-yao-de-jue-ding": "zui-zhong-yao-de-jue-ding",
+  "wo-hao-xiang-ni": "wo-hao-xiang-ni",
+  "mo-na-ying": "mo-na-ying",
+  "whitney-i-will-always-love-you": "whitney-i-will-always-love-you",
+  "oasis-dont-look-back-in-anger": "oasis-dont-look-back-in-anger",
+  "onerepublic-apologize": "onerepublic-apologize",
+  "rihanna-stay": "rihanna-stay",
+  "adele-hello": "adele-hello",
+  "adele-all-i-ask": "adele-all-i-ask",
+  "sia-unstoppable": "sia-unstoppable",
+  "lady-gaga-always-remember-us-this-way": "lady-gaga-always-remember-us-this-way",
 };
 
 /** Returns the canonical readable URL slug for a catalog entry ID. */

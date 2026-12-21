@@ -428,11 +428,41 @@ function masksLeft(held: NoteEvent | undefined, note: NoteEvent): boolean {
   return note.midi <= held.midi || note.velocity < held.velocity + 0.06;
 }
 
+/** A regular weak beat can sit 0.16 below the accent. Ignore sparse extra
+ * dynamics, but don't treat a separate, much softer voice as a beat level. */
+function metricWeakBeat(
+  counts: Map<number, number>, total: number, onsets: Onset[],
+): number | undefined {
+  const levels = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  let covered = 0;
+  let low = Infinity;
+  let high = -Infinity;
+  for (const [level, count] of levels) {
+    covered += count;
+    low = Math.min(low, level);
+    high = Math.max(high, level);
+    const weakCount = counts.get(low)!;
+    const frequent = weakCount >= total * 0.1 && counts.get(high)! >= total * 0.1;
+    const metricRange = high - low >= 14 && low >= high * 0.75;
+    if (covered < total * 0.85 || !frequent || !metricRange) continue;
+
+    // A level mostly played underneath louder attacks belongs to an inner voice.
+    let inner = 0;
+    for (const { note, right } of onsets) {
+      if (note.velocity < low / 100 + 0.12) continue;
+      for (const n of right) if (Math.round(n.velocity * 100) === low) inner++;
+    }
+    if (inner * 2 < weakCount) return low / 100;
+  }
+}
+
 /**
  * Compare each attack with the same unfiltered phrase. A run of quiet chords
  * must not become its own reference just because the lead rests for a beat.
  */
-function selectByDynamics(onsets: Onset[], register: number, songAccent: number): NoteEvent[] {
+function selectByDynamics(
+  onsets: Onset[], register: number, songAccent: number, weakBeat?: number,
+): NoteEvent[] {
   const selected: NoteEvent[] = [];
   let start = 0;
   let end = 0;
@@ -480,7 +510,9 @@ function selectByDynamics(onsets: Onset[], register: number, songAccent: number)
       if (Math.min(note.durationBeats, gap) <= 1 && drop >= 10 && deficit >= 0.06) continue;
     }
 
-    if (right.length > 1 && note.durationBeats >= 0.75 && deficit >= 0.14) {
+    const softPad = weakBeat === undefined || note.velocity <= weakBeat - 0.06 ||
+      (drop >= 5 && note.velocity < weakBeat - 0.01);
+    if (right.length > 1 && note.durationBeats >= 0.75 && deficit >= 0.14 && softPad) {
       // A soft sustained pad can hide a quieter rearticulation of the melody.
       // Recover that voice only if its pitch continues on both sides.
       const continuation = right.find(n => n.durationBeats < 0.75 &&
@@ -519,19 +551,22 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
   const hasContrast = right.length >= 8 &&
     velocities[Math.floor(right.length * 0.9)] - velocities[Math.floor(right.length * 0.25)] >= 0.12;
   const songAccent = velocities[Math.floor(right.length * 0.80)];
+  const velocityCounts = new Map<number, number>();
+  for (const velocity of velocities) {
+    const level = Math.round(velocity * 100);
+    velocityCounts.set(level, (velocityCounts.get(level) ?? 0) + 1);
+  }
+  const weakBeat = hasContrast ? metricWeakBeat(velocityCounts, right.length, onsets) : undefined;
+  const register = hasContrast ? percentile(right.map(n => n.midi), 0.5) : 0;
   const voices = hasContrast
-    ? selectByDynamics(onsets, percentile(right.map(n => n.midi), 0.5), songAccent)
+    ? selectByDynamics(onsets, register, songAccent, weakBeat)
     : onsets.map(entry => entry.note);
 
   // Drop contiguous quiet RH instrumental interlude runs (>=2 notes, >=1.5 beats)
   // sandwiched between clearly louder RH vocal phrases on both sides.
   // Skips metric-accented scores with very few distinct velocity levels.
-  const distinctRhVels = new Set<number>();
-  for (let k = 0; k < right.length; k++) {
-    distinctRhVels.add(Math.round(right[k].velocity * 100));
-  }
   const voicesAfterInterludes: NoteEvent[] = [];
-  if (hasContrast && distinctRhVels.size >= 5) {
+  if (hasContrast && velocityCounts.size >= 5) {
     const softThreshold = songAccent - 0.14;
     let idx = 0;
     while (idx < voices.length) {
@@ -605,10 +640,21 @@ export function extractLeadMelody(song: SongDefinition): LeadMelodyNote[] {
           return Math.abs(step) <= 2 && step * (nextRh.midi - prevRh.midi) >= 0 &&
             n.startBeat - endBeat(line[i - 1]) <= 0.5;
         });
-      if (!sandwichedByAccents || connectsAccents) {
-        for (let k = idx; k < endIdx; k++) {
-          voicesAfterInterludes.push(voices[k]);
+      const interlude = sandwichedByAccents && !connectsAccents;
+      for (let k = idx; k < endIdx; k++) {
+        const note = voices[k];
+        if (interlude) {
+          if (weakBeat === undefined) continue;
+          // A run can mix ordinary weak beats with actual low accompaniment.
+          const lowInPhrase = note.midi <= register || note.midi <= surroundingMaxMidi - 5;
+          if (lowInPhrase && note.velocity <= weakBeat - 0.03) continue;
+
+          // Check isolated bass doublings separately from the run's dynamics.
+          const isolatedBass = note.durationBeats <= 1 && note.midi <= register - 7 &&
+            Math.min(voices[k - 1].midi, voices[k + 1].midi) - note.midi >= 12;
+          if (isolatedBass) continue;
         }
+        voicesAfterInterludes.push(note);
       }
       idx = endIdx;
     }

@@ -1,0 +1,362 @@
+import SwiftUI
+
+struct SettingsSheet: View {
+    @Environment(\.pianoTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
+
+    @ObservedObject var appVM: AppViewModel
+    @ObservedObject var audioEngine: PianoAudioEngine
+    var onResetCamera: (() -> Void)? = nil
+
+    private var isEnglish: Bool { appVM.isEnglish }
+    private var settings: VisualizerSettings { appVM.settings }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    stageSection
+                    displaySection
+                    solfegeSection
+                    audioSection
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+            }
+            .background(theme.background.ignoresSafeArea())
+            .navigationTitle(isEnglish ? "Playback Settings" : "演奏与显示设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isEnglish ? "Done" : "完成") {
+                        dismiss()
+                    }
+                    .foregroundColor(theme.gold)
+                }
+            }
+        }
+        .preferredColorScheme(theme.colorScheme)
+    }
+
+    private var stageSection: some View {
+        sectionCard(title: isEnglish ? "3D Stage & Camera" : "3D 舞台与视角") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(isEnglish ? "Camera Preset" : "镜头视角")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(theme.textPrimary)
+
+                HStack(spacing: 4) {
+                    ForEach(CameraPreset.allCases, id: \.self) { preset in
+                        let selected = settings.cameraPreset == preset
+                        Button {
+                            HapticsManager.selection()
+                            appVM.updateSettings { $0.cameraPreset = preset }
+                            onResetCamera?()
+                        } label: {
+                            Text(cameraLabel(preset))
+                                .font(.system(size: 13, weight: selected ? .bold : .medium))
+                                .foregroundColor(selected ? Color(hex: 0x0A0C12) : theme.textSecondary)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 32)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(selected ? theme.goldBright : Color.clear)
+                                )
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(3)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(theme.isDark ? Color.black.opacity(0.36) : Color.black.opacity(0.06))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(theme.borderHairline, lineWidth: 0.8)
+                )
+
+                if let onResetCamera {
+                    Button {
+                        HapticsManager.selection()
+                        onResetCamera()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.system(size: 11.5, weight: .semibold))
+                            Text(isEnglish ? "Reset Default View" : "恢复默认视角")
+                                .font(.system(size: 12, weight: .semibold))
+                        }
+                        .foregroundColor(theme.gold)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 30)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(theme.goldSoft.opacity(0.75))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(theme.borderGold.opacity(0.7), lineWidth: 0.8)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Divider().overlay(theme.borderSubtle)
+
+            toggleRow(
+                title: isEnglish ? "Translucent Hands" : "半透明演奏手模",
+                subtitle: isEnglish ? "Display translucent crystal hands for fingering" : "显示半透明水晶手部指法演示",
+                isOn: Binding(
+                    get: { settings.showHands },
+                    set: { v in appVM.updateSettings { $0.showHands = v } }
+                )
+            )
+
+            Divider().overlay(theme.borderSubtle)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(isEnglish ? "Waterfall Speed" : "瀑布流下落速度")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(theme.textPrimary)
+                    Spacer()
+                    Text(String(format: "%.1fx", settings.waterfallSpeed))
+                        .font(PianoFont.mono(12, weight: .semibold))
+                        .foregroundColor(theme.gold)
+                }
+                Slider(
+                    value: Binding(
+                        get: { settings.waterfallSpeed },
+                        set: { v in appVM.updateSettings { $0.waterfallSpeed = v } }
+                    ),
+                    in: 0.5...2.0,
+                    step: 0.1
+                )
+                .tint(theme.gold)
+            }
+        }
+    }
+
+    private var displaySection: some View {
+        sectionCard(title: isEnglish ? "Keyboard & Notation" : "琴键与谱面标注") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(isEnglish ? "Key Labels" : "琴键标签")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(theme.textPrimary)
+
+                Picker("", selection: Binding(
+                    get: { settings.keyLabelMode },
+                    set: { next in
+                        HapticsManager.selection()
+                        appVM.updateSettings { $0.keyLabelMode = next }
+                    }
+                )) {
+                    Text(isEnglish ? "Off" : "隐藏").tag(KeyLabelMode.none)
+                    Text(isEnglish ? "Note (C4)" : "音名 (C4)").tag(KeyLabelMode.note)
+                    Text(isEnglish ? "Solfege" : "唱名 (Do)").tag(KeyLabelMode.solfege)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Divider().overlay(theme.borderSubtle)
+
+            toggleRow(
+                title: isEnglish ? "Dynamic Markings" : "力度记号 (pp–ff)",
+                subtitle: isEnglish ? "Display expression markings during playback" : "在谱面与舞台中显示强弱力度记号",
+                isOn: Binding(
+                    get: { settings.showDynamics },
+                    set: { v in appVM.updateSettings { $0.showDynamics = v } }
+                )
+            )
+
+            Divider().overlay(theme.borderSubtle)
+
+            toggleRow(
+                title: isEnglish ? "Sustain Pedal" : "延音踏板",
+                subtitle: isEnglish ? "Apply and visualize damper pedal events" : "自动触发并显示踏板与止音器联动",
+                isOn: Binding(
+                    get: { settings.showPedal },
+                    set: { v in appVM.updateSettings { $0.showPedal = v } }
+                )
+            )
+
+            Divider().overlay(theme.borderSubtle)
+
+            toggleRow(
+                title: isEnglish ? "Solfege Ribbon" : "唱名歌词条",
+                subtitle: isEnglish ? "Show phrase-grouped melody solfege bar" : "显示分句高亮的主旋律唱名跟唱条",
+                isOn: Binding(
+                    get: { settings.showLyricsBar },
+                    set: { v in appVM.updateSettings { $0.showLyricsBar = v } }
+                )
+            )
+        }
+    }
+
+    private var solfegeSection: some View {
+        sectionCard(title: isEnglish ? "Solfege & Vocal Guide" : "唱名与人声跟唱") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(isEnglish ? "Solfege System" : "唱名体系")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(theme.textPrimary)
+
+                Picker("", selection: Binding(
+                    get: { settings.solfegeSystem },
+                    set: { next in
+                        HapticsManager.selection()
+                        appVM.updateSettings { $0.solfegeSystem = next }
+                    }
+                )) {
+                    Text(isEnglish ? "Fixed-Do" : "固定调").tag(SolfegeSystem.fixed)
+                    Text(isEnglish ? "Movable-Do" : "首调").tag(SolfegeSystem.movable)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Divider().overlay(theme.borderSubtle)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(isEnglish ? "Vocal Solfege" : "人声唱名领唱")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(theme.textPrimary)
+
+                Picker("", selection: Binding(
+                    get: { settings.vocalSolfegeMode },
+                    set: { next in
+                        HapticsManager.selection()
+                        appVM.updateSettings { $0.vocalSolfegeMode = next }
+                    }
+                )) {
+                    Text(isEnglish ? "Off" : "关闭").tag(VocalSolfegeMode.off)
+                    Text(isEnglish ? "Fixed" : "固定调").tag(VocalSolfegeMode.fixed)
+                    Text(isEnglish ? "Movable" : "首调").tag(VocalSolfegeMode.movable)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            if settings.vocalSolfegeMode != .off {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(isEnglish ? "Vocal Volume" : "人声音量")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(theme.textSecondary)
+                        Spacer()
+                        Text("\(Int((settings.vocalSolfegeVolume * 100).rounded()))%")
+                            .font(PianoFont.mono(12))
+                            .foregroundColor(theme.gold)
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { settings.vocalSolfegeVolume },
+                            set: { v in appVM.updateSettings { $0.vocalSolfegeVolume = v } }
+                        ),
+                        in: 0...1,
+                        step: 0.02
+                    )
+                    .tint(theme.gold)
+                }
+            }
+        }
+    }
+
+    private var audioSection: some View {
+        sectionCard(title: isEnglish ? "Audio Engine" : "音频引擎") {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(isEnglish ? "Master Volume" : "主音量")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(theme.textPrimary)
+                    Spacer()
+                    Text("\(Int((settings.volume * 100).rounded()))%")
+                        .font(PianoFont.mono(12, weight: .semibold))
+                        .foregroundColor(theme.gold)
+                }
+                Slider(
+                    value: Binding(
+                        get: { settings.volume },
+                        set: { v in appVM.updateSettings { $0.volume = v } }
+                    ),
+                    in: 0...1,
+                    step: 0.02
+                )
+                .tint(theme.gold)
+            }
+
+            Divider().overlay(theme.borderSubtle)
+
+            HStack {
+                Text(isEnglish ? "Engine Mode" : "当前音色引擎")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(theme.textSecondary)
+                Spacer()
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(engineBadgeColor)
+                        .frame(width: 7, height: 7)
+                    Text(engineBadgeText)
+                        .font(PianoFont.mono(11.5, weight: .semibold))
+                        .foregroundColor(theme.textPrimary)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(theme.surfaceHover))
+            }
+        }
+    }
+
+    private var engineBadgeColor: Color {
+        switch audioEngine.engineMode {
+        case "salamander": return theme.emerald
+        case "loading": return theme.goldBright
+        default: return theme.leftHand
+        }
+    }
+
+    private var engineBadgeText: String {
+        switch audioEngine.engineMode {
+        case "salamander": return isEnglish ? "Salamander Grand (AVAudioEngine)" : "Salamander 真实采样"
+        case "loading": return isEnglish ? "Loading Samples…" : "采样加载中…"
+        default: return isEnglish ? "Harmonic Synth" : "物理谐波合成"
+        }
+    }
+
+    private func cameraLabel(_ preset: CameraPreset) -> String {
+        switch preset {
+        case .classic: return isEnglish ? "Classic" : "经典"
+        case .performer: return isEnglish ? "Performer" : "演奏者"
+        case .cinematic: return isEnglish ? "Cinematic" : "电影"
+        }
+    }
+
+    private func sectionCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title.uppercased())
+                .font(.system(size: 11, weight: .bold))
+                .tracking(0.8)
+                .foregroundColor(theme.gold)
+            VStack(alignment: .leading, spacing: 12) {
+                content()
+            }
+            .padding(14)
+            .glassCard(theme: theme, cornerRadius: 16)
+        }
+    }
+
+    private func toggleRow(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundColor(theme.textPrimary)
+                Text(subtitle)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(theme.textMuted)
+            }
+        }
+        .tint(theme.gold)
+    }
+}

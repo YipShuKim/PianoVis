@@ -1,0 +1,673 @@
+import SwiftUI
+
+struct HomeView: View {
+    @Environment(\.pianoTheme) private var theme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @ObservedObject var appVM: AppViewModel
+
+    private var isEnglish: Bool { appVM.isEnglish }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let metrics = AdaptiveLayoutMetrics(
+                size: geometry.size,
+                safeAreaInsets: geometry.safeAreaInsets,
+                horizontalSizeClass: horizontalSizeClass,
+                verticalSizeClass: verticalSizeClass
+            )
+            let columns = Array(
+                repeating: GridItem(.flexible(), spacing: metrics.homeGridSpacing),
+                count: metrics.homeColumnCount
+            )
+
+            ZStack {
+                theme.pageGradient.ignoresSafeArea()
+                ambientGlows.ignoresSafeArea()
+
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
+                        headerSection(metrics: metrics)
+                        searchBar
+                        categoryPills
+                        filterControlsBar
+
+                        if let error = appVM.loadError {
+                            errorBanner(error)
+                        }
+
+                        if appVM.groupedSections.isEmpty {
+                            emptyState
+                        } else {
+                            ForEach(appVM.groupedSections) { section in
+                                sectionView(section, columns: columns, metrics: metrics)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
+                    .padding(.leading, metrics.homeLeadingPadding)
+                    .padding(.trailing, metrics.homeTrailingPadding)
+                    .padding(.top, metrics.homeTopPadding)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: .infinity)
+                }
+                .scrollDismissesKeyboard(.interactively)
+            }
+        }
+    }
+
+    private var ambientGlows: some View {
+        ZStack {
+            RadialGradient(
+                colors: [theme.gold.opacity(theme.isDark ? 0.14 : 0.08), .clear],
+                center: .top,
+                startRadius: 10,
+                endRadius: 420
+            )
+            RadialGradient(
+                colors: [theme.leftHand.opacity(theme.isDark ? 0.07 : 0.05), .clear],
+                center: UnitPoint(x: 0.9, y: 0.22),
+                startRadius: 0,
+                endRadius: 320
+            )
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func headerSection(metrics: AdaptiveLayoutMetrics) -> some View {
+        let logoSize: CGFloat = metrics.isCompactHeight ? 28 : 30
+        let showSubtitle = !metrics.isCompactHeight || metrics.size.height >= 420
+
+        return HStack(alignment: .center, spacing: 10) {
+            HStack(spacing: 9) {
+                Image("LaunchLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: logoSize, height: logoSize)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .shadow(color: theme.gold.opacity(0.26), radius: 6, y: 1.5)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("PianoVis")
+                        .font(PianoFont.display(metrics.isCompactHeight ? 19 : 20.5, weight: .bold))
+                        .foregroundColor(theme.gold)
+                    if showSubtitle {
+                        Text(isEnglish
+                             ? "3D Piano Visualizer & Fingering Practice"
+                             : "3D 钢琴可视化演奏与指法练习")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundColor(theme.textMuted)
+                            .lineLimit(1)
+                    }
+                }
+            }
+
+            Spacer(minLength: 6)
+
+            HStack(spacing: 6) {
+                Button {
+                    appVM.toggleLanguage()
+                } label: {
+                    Text(isEnglish ? "中文" : "EN")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundColor(theme.textSecondary)
+                        .padding(.horizontal, 10)
+                        .frame(height: 30)
+                        .glassCapsule(theme: theme)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isEnglish ? "Switch to Chinese" : "切换为英文")
+
+                Button {
+                    appVM.toggleTheme()
+                } label: {
+                    Image(systemName: appVM.isDarkTheme ? "sun.max.fill" : "moon.stars.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(theme.goldBright)
+                        .frame(width: 30, height: 30)
+                        .glassCapsule(theme: theme)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isEnglish ? "Toggle Theme" : "切换深浅主题")
+            }
+        }
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(theme.gold)
+
+            TextField(
+                isEnglish ? "Search title, composer, opus, key…" : "搜索曲名、作曲家、编号、调号…",
+                text: $appVM.searchQuery
+            )
+            .font(.system(size: 13.5))
+            .foregroundColor(theme.textPrimary)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+
+            if !appVM.searchQuery.isEmpty {
+                Button {
+                    appVM.searchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 14))
+                        .foregroundColor(theme.textMuted)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 7)
+        .glassCard(theme: theme, cornerRadius: 11)
+    }
+
+    private var categoryPills: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                categoryPill(
+                    title: isEnglish ? "All" : "全部",
+                    count: appVM.categoryCount(nil),
+                    selected: appVM.selectedCategory == nil
+                ) {
+                    HapticsManager.selection()
+                    appVM.selectedCategory = nil
+                }
+
+                ForEach(SongCategory.allCases, id: \.self) { category in
+                    categoryPill(
+                        title: shortCategoryLabel(category),
+                        count: appVM.categoryCount(category),
+                        selected: appVM.selectedCategory == category
+                    ) {
+                        HapticsManager.selection()
+                        appVM.selectedCategory = category
+                    }
+                }
+            }
+            .padding(.vertical, 1)
+        }
+    }
+
+    private func categoryPill(title: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.system(size: 12, weight: selected ? .bold : .medium))
+                Text("\(count)")
+                    .font(PianoFont.mono(10.5, weight: .semibold))
+                    .opacity(selected ? 0.92 : 0.65)
+            }
+            .foregroundColor(selected ? Color(hex: 0x0A0C12) : theme.textSecondary)
+            .padding(.horizontal, 10.5)
+            .padding(.vertical, 5.5)
+            .background(
+                Capsule()
+                    .fill(
+                        selected
+                            ? AnyShapeStyle(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            : AnyShapeStyle(theme.surface)
+                    )
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(selected ? Color.clear : theme.borderHairline, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var selectedGradeLabel: String {
+        if let grade = appVM.selectedDifficulty {
+            return isEnglish ? "Lv.\(grade)" : "\(grade)级"
+        }
+        return isEnglish ? "All Grades" : "全等级"
+    }
+
+    private var filterControlsBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 5.5) {
+                Menu {
+                    ForEach(HomeGroupBy.allCases) { mode in
+                        Button {
+                            HapticsManager.selection()
+                            appVM.groupBy = mode
+                        } label: {
+                            if appVM.groupBy == mode {
+                                Label(mode.label(isEnglish: isEnglish), systemImage: "checkmark")
+                            } else {
+                                Text(mode.label(isEnglish: isEnglish))
+                            }
+                        }
+                    }
+                } label: {
+                    filterMenuChip(
+                        icon: "rectangle.grid.2x2",
+                        text: appVM.groupBy.label(isEnglish: isEnglish),
+                        active: appVM.groupBy != .category
+                    )
+                }
+
+                Menu {
+                    ForEach(HomeSortBy.allCases) { mode in
+                        Button {
+                            HapticsManager.selection()
+                            appVM.sortBy = mode
+                        } label: {
+                            if appVM.sortBy == mode {
+                                Label(mode.label(isEnglish: isEnglish), systemImage: "checkmark")
+                            } else {
+                                Text(mode.label(isEnglish: isEnglish))
+                            }
+                        }
+                    }
+                } label: {
+                    filterMenuChip(
+                        icon: "arrow.up.arrow.down",
+                        text: appVM.sortBy.label(isEnglish: isEnglish),
+                        active: appVM.sortBy != .popular
+                    )
+                }
+
+                Menu {
+                    ForEach(HomeKeyFilter.allCases) { kf in
+                        Button {
+                            HapticsManager.selection()
+                            appVM.keyFilter = kf
+                        } label: {
+                            if appVM.keyFilter == kf {
+                                Label(kf.label(isEnglish: isEnglish), systemImage: "checkmark")
+                            } else {
+                                Text(kf.label(isEnglish: isEnglish))
+                            }
+                        }
+                    }
+                } label: {
+                    filterMenuChip(
+                        icon: "music.note",
+                        text: appVM.keyFilter.label(isEnglish: isEnglish),
+                        active: appVM.keyFilter != .all
+                    )
+                }
+
+                Menu {
+                    Button {
+                        HapticsManager.selection()
+                        appVM.selectedDifficulty = nil
+                    } label: {
+                        if appVM.selectedDifficulty == nil {
+                            Label(isEnglish ? "All Grades" : "全等级", systemImage: "checkmark")
+                        } else {
+                            Text(isEnglish ? "All Grades" : "全等级")
+                        }
+                    }
+
+                    ForEach(1...10, id: \.self) { grade in
+                        Button {
+                            HapticsManager.selection()
+                            appVM.selectedDifficulty = grade
+                        } label: {
+                            let label = isEnglish ? "Grade \(grade)" : "\(grade) 级"
+                            if appVM.selectedDifficulty == grade {
+                                Label(label, systemImage: "checkmark")
+                            } else {
+                                Text(label)
+                            }
+                        }
+                    }
+                } label: {
+                    filterMenuChip(
+                        icon: "chart.bar.fill",
+                        text: selectedGradeLabel,
+                        active: appVM.selectedDifficulty != nil
+                    )
+                }
+
+                if appVM.hasActiveFilters {
+                    Button {
+                        appVM.resetFilters()
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(theme.goldBright)
+                            .frame(width: 26, height: 26)
+                            .background(Circle().fill(theme.goldSoft))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isEnglish ? "Reset filters" : "重置筛选")
+                }
+            }
+            .padding(.vertical, 1)
+            .padding(.trailing, 10)
+        }
+        .mask(
+            HStack(spacing: 0) {
+                Color.black
+                LinearGradient(
+                    colors: [Color.black, Color.black.opacity(0.0)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 12)
+            }
+        )
+    }
+
+    private func filterMenuChip(icon: String, text: String, active: Bool = false) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundColor(active ? theme.goldBright : theme.gold)
+            Text(text)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundColor(active ? theme.goldBright : theme.textPrimary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 8.5, weight: .semibold))
+                .foregroundColor(active ? theme.gold : theme.textMuted)
+        }
+        .padding(.horizontal, 8.5)
+        .padding(.vertical, 5)
+        .background(
+            Capsule()
+                .fill(active ? theme.goldSoft : theme.surface)
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(active ? theme.borderGold : theme.borderHairline, lineWidth: 0.9)
+        )
+    }
+
+    private func sectionView(
+        _ section: HomeSectionGroup,
+        columns: [GridItem],
+        metrics: AdaptiveLayoutMetrics
+    ) -> some View {
+        VStack(alignment: .leading, spacing: metrics.isCompactGridCard ? 8 : 9) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Text(section.title)
+                    .font(PianoFont.display(metrics.isCompactGridCard ? 16.5 : 17.5, weight: .bold))
+                    .foregroundColor(theme.textPrimary)
+                    .lineLimit(1)
+                Text("\(section.entries.count)")
+                    .font(PianoFont.mono(11, weight: .semibold))
+                    .foregroundColor(theme.gold)
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 1.5)
+                    .background(Capsule().fill(theme.goldSoft))
+                Spacer(minLength: 6)
+                if let subtitle = section.subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 11))
+                        .foregroundColor(theme.textMuted)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            .padding(.top, 2)
+
+            LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
+                ForEach(section.entries) { entry in
+                    if metrics.isCompactGridCard {
+                        CompactSongCardView(
+                            entry: entry,
+                            isEnglish: isEnglish,
+                            isLoading: appVM.loadingSongId == entry.id,
+                            playCount: appVM.playCount(for: entry.id),
+                            coverHeight: metrics.homeCoverHeight
+                        ) {
+                            appVM.selectSong(entry)
+                        }
+                    } else {
+                        SongCardView(
+                            entry: entry,
+                            isEnglish: isEnglish,
+                            isLoading: appVM.loadingSongId == entry.id,
+                            playCount: appVM.playCount(for: entry.id),
+                            coverHeight: metrics.homeCoverHeight
+                        ) {
+                            appVM.selectSong(entry)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func errorBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundColor(theme.rose)
+            Text(message)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(theme.textPrimary)
+            Spacer()
+            Button {
+                appVM.loadError = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(theme.textMuted)
+            }
+        }
+        .padding(12)
+        .glassCard(theme: theme, cornerRadius: 12)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "music.note.list")
+                .font(.system(size: 36))
+                .foregroundColor(theme.textMuted)
+            Text(isEnglish ? "No matching scores found" : "未找到匹配的曲目")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(theme.textPrimary)
+            Button {
+                appVM.resetFilters()
+            } label: {
+                Text(isEnglish ? "Clear Filters" : "清空筛选条件")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(theme.goldBright)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(theme.goldSoft))
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 60)
+    }
+
+    private func shortCategoryLabel(_ category: SongCategory) -> String {
+        switch category {
+        case .beginner: return isEnglish ? "Beginner" : "启蒙"
+        case .etude: return isEnglish ? "Etude" : "练习曲"
+        case .classical: return isEnglish ? "Classical" : "古典"
+        case .modern: return isEnglish ? "Modern" : "现代"
+        case .ost: return isEnglish ? "OST" : "影视"
+        case .pop: return isEnglish ? "Pop" : "流行"
+        }
+    }
+}
+
+private struct CompactSongCardView: View {
+    @Environment(\.pianoTheme) private var theme
+
+    let entry: SongCatalogEntry
+    let isEnglish: Bool
+    let isLoading: Bool
+    let playCount: Int
+    let coverHeight: CGFloat
+    let onTap: () -> Void
+
+    var body: some View {
+        Button {
+            HapticsManager.light()
+            onTap()
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                compactCoverSection
+                compactInfoSection
+            }
+            .background(theme.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(theme.borderHairline, lineWidth: 0.9)
+            )
+            .shadow(color: Color.black.opacity(theme.isDark ? 0.30 : 0.07), radius: 8, x: 0, y: 3)
+            .overlay {
+                if isLoading {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.black.opacity(0.45))
+                    ProgressView()
+                        .tint(theme.goldBright)
+                }
+            }
+        }
+        .buttonStyle(CompactCardPressStyle())
+    }
+
+    private var compactCoverSection: some View {
+        ZStack(alignment: .topLeading) {
+            PianoRollPreviewCanvas(
+                entry: entry,
+                preview: CatalogStore.shared.preview(for: entry.id),
+                isEnglish: isEnglish
+            )
+            .frame(height: coverHeight)
+            .frame(maxWidth: .infinity)
+
+            HStack(spacing: 4) {
+                gradePill
+                Spacer(minLength: 2)
+                if playCount > 0 {
+                    HStack(spacing: 2) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 7))
+                        Text("\(playCount)")
+                            .font(PianoFont.mono(8.5, weight: .semibold))
+                    }
+                    .foregroundColor(Color(hex: 0xFCD34D))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.black.opacity(0.55)))
+                }
+                Text(categoryShortLabel(entry.category))
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundColor(Color(hex: 0xE6ECF7))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 5.5)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.black.opacity(0.52)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            }
+            .padding(coverHeight <= 66 ? 4 : 5)
+        }
+        .clipped()
+    }
+
+    private var gradePill: some View {
+        let color = gradeColor(entry.difficulty)
+        return Text(isEnglish ? "Lv.\(entry.difficulty)" : "\(entry.difficulty)级")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundColor(color)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 5.5)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Color.black.opacity(0.58)))
+            .overlay(Capsule().strokeBorder(color.opacity(0.52), lineWidth: 0.6))
+    }
+
+    private var compactInfoSection: some View {
+        let isUltraCompact = coverHeight <= 66
+        return VStack(alignment: .leading, spacing: isUltraCompact ? 3 : 4) {
+            Text(entry.displayTitle(isEnglish: isEnglish))
+                .font(.system(size: isUltraCompact ? 12.5 : 13, weight: .bold))
+                .foregroundColor(theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            Text(entry.displayComposer(isEnglish: isEnglish))
+                .font(.system(size: isUltraCompact ? 10 : 10.5, weight: .medium))
+                .foregroundColor(theme.gold)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            HStack(spacing: isUltraCompact ? 3.5 : 4) {
+                HStack(spacing: 2) {
+                    Image(systemName: "tuningfork")
+                        .font(.system(size: 8.5))
+                        .foregroundColor(theme.textMuted)
+                    Text(isEnglish ? entry.keySignature.labelEn : entry.keySignature.labelZh)
+                        .font(.system(size: isUltraCompact ? 9.5 : 10, weight: .medium))
+                        .foregroundColor(theme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .minimumScaleFactor(0.82)
+                }
+
+                HStack(spacing: 2) {
+                    Image(systemName: "metronome")
+                        .font(.system(size: 8.5))
+                        .foregroundColor(theme.textMuted)
+                    Text("\(Int(entry.bpm.rounded()))")
+                        .font(.system(size: isUltraCompact ? 9.5 : 10, weight: .medium))
+                        .foregroundColor(theme.textSecondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+
+                Spacer(minLength: 2)
+
+                Text(formatDuration(entry.displayDurationSec))
+                    .font(PianoFont.mono(isUltraCompact ? 9 : 9.5, weight: .medium))
+                    .foregroundColor(theme.textMuted)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .padding(.top, 1)
+        }
+        .padding(.horizontal, isUltraCompact ? 7.5 : 8.5)
+        .padding(.vertical, isUltraCompact ? 6 : 7)
+    }
+
+    private func gradeColor(_ grade: Int) -> Color {
+        switch grade {
+        case 1...2: return Color(hex: 0x34D399)
+        case 3...5: return Color(hex: 0x38BDF8)
+        case 6...8: return Color(hex: 0xFBBF24)
+        default: return Color(hex: 0xFB7185)
+        }
+    }
+
+    private func categoryShortLabel(_ category: SongCategory) -> String {
+        switch category {
+        case .beginner: return isEnglish ? "Beginner" : "启蒙"
+        case .etude: return isEnglish ? "Etude" : "练习曲"
+        case .classical: return isEnglish ? "Classical" : "古典"
+        case .modern: return isEnglish ? "Modern" : "现代"
+        case .ost: return isEnglish ? "OST" : "影视"
+        case .pop: return isEnglish ? "Pop" : "流行"
+        }
+    }
+
+    private func formatDuration(_ sec: Double) -> String {
+        let clamped = max(0, Int(sec.rounded()))
+        return String(format: "%d:%02d", clamped / 60, clamped % 60)
+    }
+}
+
+private struct CompactCardPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.975 : 1.0)
+            .opacity(configuration.isPressed ? 0.92 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+}

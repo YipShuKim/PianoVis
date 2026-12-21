@@ -1,0 +1,451 @@
+import SwiftUI
+
+enum ViewportLayoutClass: String, Equatable, Sendable {
+    case compactPortrait
+    case compactLandscape
+    case squareExpanded
+    case tabletRegular
+}
+
+struct AdaptiveLayoutMetrics: Equatable {
+    let size: CGSize
+    let safeAreaInsets: EdgeInsets
+    let horizontalSizeClass: UserInterfaceSizeClass?
+    let verticalSizeClass: UserInterfaceSizeClass?
+    let layoutClass: ViewportLayoutClass
+
+    init(
+        size: CGSize,
+        safeAreaInsets: EdgeInsets = EdgeInsets(),
+        horizontalSizeClass: UserInterfaceSizeClass? = nil,
+        verticalSizeClass: UserInterfaceSizeClass? = nil
+    ) {
+        self.size = size
+        self.safeAreaInsets = safeAreaInsets
+        self.horizontalSizeClass = horizontalSizeClass
+        self.verticalSizeClass = verticalSizeClass
+        self.layoutClass = Self.classify(size: size)
+    }
+
+    static func classify(size: CGSize) -> ViewportLayoutClass {
+        let width = max(1, size.width)
+        let height = max(1, size.height)
+        let shortSide = min(width, height)
+        let longSide = max(width, height)
+
+        if height < 520 && width > height {
+            return .compactLandscape
+        }
+        if width < 560 && height >= width {
+            return .compactPortrait
+        }
+        if shortSide >= 560 && longSide >= 1050 {
+            return .tabletRegular
+        }
+        if shortSide >= 520 {
+            return .squareExpanded
+        }
+        return width > height ? .compactLandscape : .compactPortrait
+    }
+
+    var fullBoundsWidth: CGFloat {
+        size.width + safeAreaInsets.leading + safeAreaInsets.trailing
+    }
+
+    var fullBoundsHeight: CGFloat {
+        size.height + safeAreaInsets.top + safeAreaInsets.bottom
+    }
+
+    var isCompactHeight: Bool {
+        layoutClass == .compactLandscape || size.height < 520
+    }
+
+    var isCompactWidth: Bool {
+        layoutClass == .compactPortrait || size.width < 560
+    }
+
+    var isWide: Bool {
+        layoutClass == .tabletRegular && size.width >= 1020
+    }
+
+    var isWideSingleRowConsole: Bool {
+        isWide || (layoutClass == .squareExpanded && size.width >= 880)
+    }
+
+    var isExpandedTwoRowConsole: Bool {
+        if isWideSingleRowConsole {
+            return false
+        }
+        switch layoutClass {
+        case .squareExpanded:
+            return true
+        case .tabletRegular:
+            return size.width < 1020
+        case .compactPortrait, .compactLandscape:
+            return false
+        }
+    }
+
+    var needsTopBreathingSpace: Bool {
+        safeAreaInsets.top < 28
+    }
+
+    /// Explicit top breathing padding so HUD & Home headers NEVER hug the top bezel at 0pt
+    /// on displays with minimal/zero top safe area (e.g. foldable inner/outer displays or landscape).
+    var topHudExtraPadding: CGFloat {
+        if safeAreaInsets.top < 12 {
+            return layoutClass == .compactLandscape ? 12 : 16
+        }
+        if safeAreaInsets.top < 28 {
+            return layoutClass == .compactLandscape ? 10 : 12
+        }
+        return 0
+    }
+
+    // MARK: - Split-Screen Sheet Pane Metrics
+
+    var sheetPaneFraction: CGFloat {
+        switch layoutClass {
+        case .compactPortrait:
+            return 0.43
+        case .compactLandscape:
+            return 0.44
+        case .squareExpanded:
+            return 0.45
+        case .tabletRegular:
+            return size.width >= 1020 ? 0.46 : 0.45
+        }
+    }
+
+    var sheetPaneMinHeight: CGFloat {
+        switch layoutClass {
+        case .compactPortrait:
+            return 210
+        case .compactLandscape:
+            return 150
+        case .squareExpanded:
+            return 220
+        case .tabletRegular:
+            return size.width >= 1020 ? 250 : 220
+        }
+    }
+
+    var sheetPaneMaxHeight: CGFloat {
+        switch layoutClass {
+        case .compactPortrait:
+            return 350
+        case .compactLandscape:
+            return 220
+        case .squareExpanded:
+            return 370
+        case .tabletRegular:
+            return size.width >= 1020 ? 396 : 370
+        }
+    }
+
+    func sheetPaneHeight(forStageHeight stageHeight: CGFloat) -> CGFloat {
+        let safeStage = max(120, stageHeight)
+        let preferred = safeStage * sheetPaneFraction
+        let dynamicMax = min(sheetPaneMaxHeight, safeStage * 0.50)
+        let dynamicMin = min(sheetPaneMinHeight, dynamicMax)
+        return min(max(preferred, dynamicMin), dynamicMax)
+    }
+
+    // MARK: - Home Catalog Grid Metrics
+
+    var homeColumnCount: Int {
+        if size.width > size.height {
+            if size.width >= 600 || fullBoundsWidth >= 640 {
+                return 3
+            }
+            return 2
+        }
+        if size.width >= 980 {
+            return 3
+        }
+        let aspect = size.width / max(1, size.height)
+        let fullWidth = fullBoundsWidth
+        let fullAspect = fullWidth / max(1, fullBoundsHeight)
+        if fullWidth >= 450
+            || size.width >= 450
+            || (fullWidth >= 420 && fullAspect >= 0.58)
+            || (size.width >= 420 && aspect >= 0.58) {
+            return 2
+        }
+        return 1
+    }
+
+    var isCompactTwoColumn: Bool {
+        homeColumnCount == 2 && size.width < 600
+    }
+
+    var isCompactGridCard: Bool {
+        (homeColumnCount == 2 && size.width < 600) || (homeColumnCount >= 3 && size.width < 920)
+    }
+
+    var homeHorizontalPadding: CGFloat {
+        if homeColumnCount >= 3 && size.width < 760 {
+            return 9
+        }
+        if homeColumnCount >= 3 && size.width < 980 {
+            return 13
+        }
+        if isCompactTwoColumn {
+            return size.width < 420 ? 12 : 14
+        }
+        switch layoutClass {
+        case .compactPortrait:
+            return 14
+        case .compactLandscape:
+            return 16
+        case .squareExpanded:
+            return 18
+        case .tabletRegular:
+            return size.width >= 980 ? 26 : 20
+        }
+    }
+
+    var homeLeadingPadding: CGFloat {
+        let base = homeHorizontalPadding
+        guard needsTopBreathingSpace else { return base }
+        let cornerTarget: CGFloat
+        if homeColumnCount >= 3 && size.width < 760 {
+            cornerTarget = 11
+        } else if isCompactGridCard || (homeColumnCount >= 3 && size.width < 980) {
+            cornerTarget = 14
+        } else {
+            cornerTarget = 20
+        }
+        return max(base, cornerTarget - safeAreaInsets.leading)
+    }
+
+    var homeTrailingPadding: CGFloat {
+        let base = homeHorizontalPadding
+        guard needsTopBreathingSpace else { return base }
+        let cornerTarget: CGFloat
+        if homeColumnCount >= 3 && size.width < 760 {
+            cornerTarget = 11
+        } else if isCompactGridCard || (homeColumnCount >= 3 && size.width < 980) {
+            cornerTarget = 14
+        } else {
+            cornerTarget = 20
+        }
+        return max(base, cornerTarget - safeAreaInsets.trailing)
+    }
+
+    var homeTopPadding: CGFloat {
+        (isCompactHeight ? 4 : 6) + topHudExtraPadding
+    }
+
+    var homeGridSpacing: CGFloat {
+        if homeColumnCount >= 3 && size.width < 760 {
+            return 8
+        }
+        if homeColumnCount >= 3 && size.width < 980 {
+            return 12
+        }
+        if isCompactTwoColumn {
+            return 10
+        }
+        switch layoutClass {
+        case .compactPortrait:
+            return 12
+        case .compactLandscape:
+            return 12
+        case .squareExpanded:
+            return 14
+        case .tabletRegular:
+            return size.width >= 980 ? 16 : 14
+        }
+    }
+
+    var homeCoverHeight: CGFloat {
+        if homeColumnCount >= 3 {
+            if size.width < 760 {
+                return 62
+            }
+            if size.width < 980 {
+                return 76
+            }
+            return 116
+        }
+        if isCompactTwoColumn {
+            return size.width < 420 ? 72 : 76
+        }
+        switch layoutClass {
+        case .compactPortrait:
+            return 104
+        case .compactLandscape:
+            return 96
+        case .squareExpanded:
+            return 108
+        case .tabletRegular:
+            return size.width >= 980 ? 116 : 108
+        }
+    }
+
+    var homeMaxContentWidth: CGFloat? {
+        isWide ? 1320 : nil
+    }
+
+    // MARK: - Concert HUD & ControlBar Metrics
+
+    var isHudSingleRow: Bool {
+        switch layoutClass {
+        case .compactPortrait:
+            return false
+        case .compactLandscape:
+            return size.width >= 560
+        case .squareExpanded:
+            return size.width >= 620
+        case .tabletRegular:
+            return true
+        }
+    }
+
+    var isTightSingleRowHud: Bool {
+        isHudSingleRow && size.width < 920
+    }
+
+    var showBackButtonLabel: Bool {
+        layoutClass == .tabletRegular && size.width >= 1150
+    }
+
+    var showInfoButtonLabel: Bool {
+        layoutClass == .tabletRegular && size.width >= 1220
+    }
+
+    var hudHorizontalPadding: CGFloat {
+        switch layoutClass {
+        case .compactPortrait:
+            return 12
+        case .compactLandscape:
+            return size.width < 700 ? 10 : 12
+        case .squareExpanded:
+            return size.width < 720 ? 12 : 16
+        case .tabletRegular:
+            return size.width >= 1020 ? 18 : 16
+        }
+    }
+
+    var hudLeadingPadding: CGFloat {
+        let base = hudHorizontalPadding
+        guard needsTopBreathingSpace else { return base }
+        let cornerTarget: CGFloat
+        if layoutClass == .compactLandscape {
+            cornerTarget = size.width < 700 ? 14 : 20
+        } else if size.width < 720 {
+            cornerTarget = 16
+        } else {
+            cornerTarget = 22
+        }
+        return max(base, cornerTarget - safeAreaInsets.leading)
+    }
+
+    var hudTrailingPadding: CGFloat {
+        let base = hudHorizontalPadding
+        guard needsTopBreathingSpace else { return base }
+        let cornerTarget: CGFloat
+        if layoutClass == .compactLandscape {
+            cornerTarget = size.width < 700 ? 14 : 20
+        } else if size.width < 720 {
+            cornerTarget = 16
+        } else {
+            cornerTarget = 22
+        }
+        return max(base, cornerTarget - safeAreaInsets.trailing)
+    }
+
+    var hudVerticalPadding: CGFloat {
+        switch layoutClass {
+        case .compactPortrait:
+            return 4.5
+        case .compactLandscape:
+            return 4
+        case .squareExpanded:
+            return 5.5
+        case .tabletRegular:
+            return size.width >= 980 ? 7 : 5.5
+        }
+    }
+
+    var hudTopPadding: CGFloat {
+        hudVerticalPadding + topHudExtraPadding
+    }
+
+    var showDockPedalInline: Bool {
+        switch layoutClass {
+        case .squareExpanded, .tabletRegular:
+            return true
+        case .compactPortrait, .compactLandscape:
+            return false
+        }
+    }
+
+    var controlBarHorizontalPadding: CGFloat {
+        switch layoutClass {
+        case .compactPortrait:
+            return 10
+        case .compactLandscape:
+            return 8
+        case .squareExpanded:
+            return size.width >= 880 ? 10 : 14
+        case .tabletRegular:
+            return size.width >= 1020 ? 18 : 14
+        }
+    }
+
+    var controlBarLeadingPadding: CGFloat {
+        let base = controlBarHorizontalPadding
+        let edgeTarget: CGFloat = (layoutClass == .squareExpanded && size.width >= 880) ? 12 : 16
+        if safeAreaInsets.bottom <= 1 && safeAreaInsets.leading < edgeTarget {
+            return max(base, edgeTarget - safeAreaInsets.leading)
+        }
+        return base
+    }
+
+    var controlBarTrailingPadding: CGFloat {
+        let base = controlBarHorizontalPadding
+        let edgeTarget: CGFloat = (layoutClass == .squareExpanded && size.width >= 880) ? 12 : 16
+        if safeAreaInsets.bottom <= 1 && safeAreaInsets.trailing < edgeTarget {
+            return max(base, edgeTarget - safeAreaInsets.trailing)
+        }
+        return base
+    }
+
+    var controlBarTopPadding: CGFloat {
+        switch layoutClass {
+        case .compactPortrait:
+            return 6
+        case .compactLandscape:
+            return 4.5
+        case .squareExpanded:
+            return 7
+        case .tabletRegular:
+            return size.width >= 980 ? 8 : 7
+        }
+    }
+
+    /// Avoids double-padding above the home indicator while maintaining clean breathing space when bottom inset is 0.
+    var controlBarBottomPadding: CGFloat {
+        if safeAreaInsets.bottom <= 1 {
+            return layoutClass == .compactLandscape ? 6 : 8
+        }
+        return layoutClass == .compactLandscape ? 2 : 3
+    }
+
+    var waveformHeight: CGFloat {
+        switch layoutClass {
+        case .compactLandscape:
+            return size.width < 760 ? 22 : 25
+        case .compactPortrait:
+            return 29
+        case .squareExpanded, .tabletRegular:
+            return 31
+        }
+    }
+
+    var stageOverlayUsesSeparateRows: Bool {
+        size.width < 680
+    }
+}

@@ -1,0 +1,494 @@
+import SwiftUI
+import Combine
+
+enum HomeGroupBy: String, CaseIterable, Identifiable {
+    case category
+    case difficulty
+    case key
+    case artist
+
+    var id: String { rawValue }
+
+    func label(isEnglish: Bool) -> String {
+        switch self {
+        case .category: return isEnglish ? "Category" : "类型"
+        case .difficulty: return isEnglish ? "Difficulty" : "难度"
+        case .key: return isEnglish ? "Key" : "调号"
+        case .artist: return isEnglish ? "Composer" : "作曲家"
+        }
+    }
+}
+
+enum HomeKeyFilter: String, CaseIterable, Identifiable {
+    case all
+    case natural
+    case sharp
+    case flat
+
+    var id: String { rawValue }
+
+    func label(isEnglish: Bool) -> String {
+        switch self {
+        case .all: return isEnglish ? "All Keys" : "全部调号"
+        case .natural: return "C / a"
+        case .sharp: return isEnglish ? "Sharps ♯" : "升号 ♯"
+        case .flat: return isEnglish ? "Flats ♭" : "降号 ♭"
+        }
+    }
+}
+
+enum HomeSortBy: String, CaseIterable, Identifiable {
+    case popular
+    case difficultyAsc
+    case difficultyDesc
+    case durationAsc
+    case durationDesc
+    case bpmDesc
+    case title
+
+    var id: String { rawValue }
+
+    func label(isEnglish: Bool) -> String {
+        switch self {
+        case .popular: return isEnglish ? "Popular" : "热度优先"
+        case .difficultyAsc: return isEnglish ? "Easy → Hard" : "难度从易到难"
+        case .difficultyDesc: return isEnglish ? "Hard → Easy" : "难度从难到易"
+        case .durationAsc: return isEnglish ? "Short → Long" : "时长从短到长"
+        case .durationDesc: return isEnglish ? "Long → Short" : "时长从长到短"
+        case .bpmDesc: return isEnglish ? "Fast → Slow" : "速度从快到慢"
+        case .title: return isEnglish ? "Title A–Z" : "曲名排序"
+        }
+    }
+}
+
+struct HomeSectionGroup: Identifiable {
+    let id: String
+    let title: String
+    let subtitle: String?
+    let entries: [SongCatalogEntry]
+}
+
+@MainActor
+final class AppViewModel: ObservableObject {
+    private static let settingsStorageKey = "pianovis.settings.v1"
+    private static let langStorageKey = "pianovis.lang.v1"
+    private static let themeStorageKey = "pianovis.theme.v1"
+    private static let playCountsStorageKey = "pianovis.playCounts.v1"
+
+    @Published var settings: VisualizerSettings
+    @Published var isEnglish: Bool
+    @Published var isDarkTheme: Bool
+    @Published private(set) var playCounts: [String: Int]
+
+    @Published private(set) var catalogEntries: [SongCatalogEntry] = []
+    @Published private(set) var isCatalogLoaded = false
+    @Published var selectedSong: SongDefinition?
+    @Published var loadingSongId: String?
+    @Published var loadError: String?
+    @Published var pendingSeekBeat: Double?
+
+    // Home filters
+    @Published var selectedCategory: SongCategory? = nil
+    @Published var groupBy: HomeGroupBy = .category
+    @Published var selectedDifficulty: Int? = nil
+    @Published var keyFilter: HomeKeyFilter = .all
+    @Published var sortBy: HomeSortBy = .popular
+    @Published var searchQuery: String = ""
+
+    private var didHandleLaunchArgs = false
+
+    var theme: PianoTheme {
+        PianoTheme.forDarkMode(isDarkTheme)
+    }
+
+    init() {
+        let defaults = UserDefaults.standard
+
+        if let data = defaults.data(forKey: Self.settingsStorageKey),
+           let decoded = try? JSONDecoder().decode(VisualizerSettings.self, from: data) {
+            self.settings = decoded
+        } else {
+            self.settings = VisualizerSettings.defaultSettings
+        }
+
+        if let storedLang = defaults.string(forKey: Self.langStorageKey) {
+            self.isEnglish = (storedLang == "en")
+        } else {
+            let preferred = Locale.preferredLanguages.first ?? "zh"
+            self.isEnglish = !preferred.hasPrefix("zh")
+        }
+
+        if let storedTheme = defaults.string(forKey: Self.themeStorageKey) {
+            self.isDarkTheme = (storedTheme != "light")
+        } else {
+            self.isDarkTheme = true
+        }
+
+        if let data = defaults.data(forKey: Self.playCountsStorageKey),
+           let decoded = try? JSONDecoder().decode([String: Int].self, from: data) {
+            self.playCounts = decoded
+        } else {
+            self.playCounts = [:]
+        }
+
+        loadCatalog()
+    }
+
+    func loadCatalog() {
+        guard !isCatalogLoaded else { return }
+        catalogEntries = CatalogStore.shared.entries
+        isCatalogLoaded = true
+    }
+
+    func updateSettings(_ transform: (inout VisualizerSettings) -> Void) {
+        var next = settings
+        transform(&next)
+        guard next != settings else { return }
+        settings = next
+        persistSettings()
+    }
+
+    func toggleLanguage() {
+        HapticsManager.selection()
+        isEnglish.toggle()
+        UserDefaults.standard.set(isEnglish ? "en" : "zh", forKey: Self.langStorageKey)
+    }
+
+    func toggleTheme() {
+        HapticsManager.selection()
+        isDarkTheme.toggle()
+        UserDefaults.standard.set(isDarkTheme ? "dark" : "light", forKey: Self.themeStorageKey)
+    }
+
+    func playCount(for songId: String) -> Int {
+        playCounts[songId] ?? 0
+    }
+
+    func resetFilters() {
+        HapticsManager.selection()
+        selectedCategory = nil
+        selectedDifficulty = nil
+        keyFilter = .all
+        sortBy = .popular
+        searchQuery = ""
+    }
+
+    var hasActiveFilters: Bool {
+        selectedCategory != nil ||
+        selectedDifficulty != nil ||
+        keyFilter != .all ||
+        !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func categoryCount(_ category: SongCategory?) -> Int {
+        guard let category else { return catalogEntries.count }
+        return catalogEntries.reduce(0) { $0 + ($1.category == category ? 1 : 0) }
+    }
+
+    var filteredEntries: [SongCatalogEntry] {
+        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        let filtered = catalogEntries.filter { entry in
+            if let category = selectedCategory, entry.category != category {
+                return false
+            }
+            if let difficulty = selectedDifficulty, entry.difficulty != difficulty {
+                return false
+            }
+            switch keyFilter {
+            case .all:
+                break
+            case .natural:
+                if entry.keySignature.sharps != 0 { return false }
+            case .sharp:
+                if entry.keySignature.sharps <= 0 { return false }
+            case .flat:
+                if entry.keySignature.sharps >= 0 { return false }
+            }
+            if !query.isEmpty {
+                let haystack = [
+                    entry.titleZh,
+                    entry.titleEn,
+                    entry.composer,
+                    entry.composerEn ?? "",
+                    entry.names?.original ?? "",
+                    entry.names?.catalogOpus ?? "",
+                    (entry.names?.popular ?? []).joined(separator: " "),
+                    entry.keySignature.labelZh,
+                    entry.keySignature.labelEn,
+                ].joined(separator: " ").lowercased()
+                if !haystack.contains(query) {
+                    return false
+                }
+            }
+            return true
+        }
+
+        return sortEntries(filtered)
+    }
+
+    var groupedSections: [HomeSectionGroup] {
+        let items = filteredEntries
+        guard !items.isEmpty else { return [] }
+
+        switch groupBy {
+        case .category:
+            var map: [SongCategory: [SongCatalogEntry]] = [:]
+            for item in items {
+                map[item.category, default: []].append(item)
+            }
+            return SongCategory.allCases.compactMap { category in
+                guard let entries = map[category], !entries.isEmpty else { return nil }
+                return HomeSectionGroup(
+                    id: "cat-\(category.rawValue)",
+                    title: categoryTitle(category),
+                    subtitle: categorySubtitle(category),
+                    entries: entries
+                )
+            }
+
+        case .difficulty:
+            var map: [Int: [SongCatalogEntry]] = [:]
+            for item in items {
+                map[item.difficulty, default: []].append(item)
+            }
+            return map.keys.sorted().compactMap { grade in
+                guard let entries = map[grade], !entries.isEmpty else { return nil }
+                return HomeSectionGroup(
+                    id: "diff-\(grade)",
+                    title: isEnglish ? "Grade \(grade)" : "\(grade) 级",
+                    subtitle: difficultySubtitle(grade),
+                    entries: entries
+                )
+            }
+
+        case .key:
+            var map: [String: (sharps: Int, label: String, entries: [SongCatalogEntry])] = [:]
+            for item in items {
+                let label = isEnglish ? item.keySignature.labelEn : item.keySignature.labelZh
+                let groupKey = "\(item.keySignature.sharps)-\(label)"
+                if map[groupKey] == nil {
+                    map[groupKey] = (item.keySignature.sharps, label, [item])
+                } else {
+                    map[groupKey]?.entries.append(item)
+                }
+            }
+            return map.values
+                .sorted { lhs, rhs in
+                    if lhs.sharps != rhs.sharps { return abs(lhs.sharps) < abs(rhs.sharps) }
+                    return lhs.label < rhs.label
+                }
+                .map { bucket in
+                    HomeSectionGroup(
+                        id: "key-\(bucket.sharps)-\(bucket.label)",
+                        title: bucket.label,
+                        subtitle: bucket.sharps == 0
+                            ? (isEnglish ? "No sharps or flats" : "无升降号")
+                            : (bucket.sharps > 0
+                                ? (isEnglish ? "\(bucket.sharps) sharp(s)" : "\(bucket.sharps) 个升号")
+                                : (isEnglish ? "\(-bucket.sharps) flat(s)" : "\(-bucket.sharps) 个降号")),
+                        entries: bucket.entries
+                    )
+                }
+
+        case .artist:
+            var map: [String: [SongCatalogEntry]] = [:]
+            for item in items {
+                let name = item.displayComposer(isEnglish: isEnglish)
+                map[name, default: []].append(item)
+            }
+            return map.keys
+                .sorted { lhs, rhs in
+                    let lc = map[lhs]?.count ?? 0
+                    let rc = map[rhs]?.count ?? 0
+                    if lc != rc { return lc > rc }
+                    return lhs.localizedCompare(rhs) == .orderedAscending
+                }
+                .map { name in
+                    HomeSectionGroup(
+                        id: "artist-\(name)",
+                        title: name,
+                        subtitle: nil,
+                        entries: map[name] ?? []
+                    )
+                }
+        }
+    }
+
+    func selectSong(_ entry: SongCatalogEntry, seekBeat: Double? = nil) {
+        guard loadingSongId == nil else { return }
+        loadingSongId = entry.id
+        loadError = nil
+        pendingSeekBeat = seekBeat
+
+        Task {
+            do {
+                let score = try await ScoreLoader.shared.loadScore(for: entry)
+                let definition = SongDefinition(meta: entry, score: score)
+                incrementPlayCount(for: entry.id)
+                self.selectedSong = definition
+                self.loadingSongId = nil
+            } catch {
+                self.loadingSongId = nil
+                self.pendingSeekBeat = nil
+                self.loadError = isEnglish
+                    ? "Failed to load score: \(entry.titleEn)"
+                    : "加载曲谱失败：\(entry.titleZh)"
+            }
+        }
+    }
+
+    func closeVisualizer() {
+        selectedSong = nil
+        pendingSeekBeat = nil
+    }
+
+    func handleLaunchArguments() {
+        guard !didHandleLaunchArgs else { return }
+        didHandleLaunchArgs = true
+
+        let args = ProcessInfo.processInfo.arguments
+        var demoSongId: String?
+        var demoMode: VisualMode?
+        var demoSeekBeat: Double?
+        var demoOrientation: OrientationMode?
+
+        var idx = 0
+        while idx < args.count {
+            let arg = args[idx]
+            if arg == "-demoSong", idx + 1 < args.count {
+                demoSongId = args[idx + 1]
+                idx += 2
+                continue
+            }
+            if arg == "-demoMode", idx + 1 < args.count {
+                let raw = args[idx + 1].lowercased()
+                if raw == "waterfall" { demoMode = .waterfall }
+                else if raw == "sheet" { demoMode = .sheet }
+                idx += 2
+                continue
+            }
+            if arg == "-demoSeekBeat", idx + 1 < args.count {
+                demoSeekBeat = Double(args[idx + 1])
+                idx += 2
+                continue
+            }
+            if arg == "-demoOrientation", idx + 1 < args.count {
+                let raw = args[idx + 1].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if raw == "landscape" { demoOrientation = .landscape }
+                else if raw == "portrait" { demoOrientation = .portrait }
+                else if raw == "auto" { demoOrientation = .auto }
+                idx += 2
+                continue
+            }
+            idx += 1
+        }
+
+        if let demoOrientation {
+            OrientationManager.shared.applyDemoOrientation(demoOrientation)
+        }
+
+        if let demoMode {
+            updateSettings { $0.mode = demoMode }
+        }
+
+        if let demoSongId {
+            let matched = catalogEntries.first(where: { $0.id == demoSongId })
+                ?? catalogEntries.first(where: { $0.id.contains(demoSongId) })
+                ?? catalogEntries.first(where: { ($0.slug ?? "") == demoSongId })
+            if let entry = matched {
+                selectSong(entry, seekBeat: demoSeekBeat)
+            }
+        }
+    }
+
+    private func sortEntries(_ list: [SongCatalogEntry]) -> [SongCatalogEntry] {
+        switch sortBy {
+        case .popular:
+            return list.sorted { lhs, rhs in
+                let lp = lhs.popularityRank
+                let rp = rhs.popularityRank
+                let lBoost = playCounts[lhs.id] ?? 0
+                let rBoost = playCounts[rhs.id] ?? 0
+                let lScore = Double(lp) - Double(min(lBoost, 20)) * 6.0
+                let rScore = Double(rp) - Double(min(rBoost, 20)) * 6.0
+                if abs(lScore - rScore) > 0.01 { return lScore < rScore }
+                return lhs.displayTitle(isEnglish: isEnglish) < rhs.displayTitle(isEnglish: isEnglish)
+            }
+        case .difficultyAsc:
+            return list.sorted {
+                if $0.difficulty != $1.difficulty { return $0.difficulty < $1.difficulty }
+                return $0.popularityRank < $1.popularityRank
+            }
+        case .difficultyDesc:
+            return list.sorted {
+                if $0.difficulty != $1.difficulty { return $0.difficulty > $1.difficulty }
+                return $0.popularityRank < $1.popularityRank
+            }
+        case .durationAsc:
+            return list.sorted { $0.displayDurationSec < $1.displayDurationSec }
+        case .durationDesc:
+            return list.sorted { $0.displayDurationSec > $1.displayDurationSec }
+        case .bpmDesc:
+            return list.sorted { $0.bpm > $1.bpm }
+        case .title:
+            return list.sorted {
+                $0.displayTitle(isEnglish: isEnglish)
+                    .localizedCompare($1.displayTitle(isEnglish: isEnglish)) == .orderedAscending
+            }
+        }
+    }
+
+    private func incrementPlayCount(for songId: String) {
+        playCounts[songId, default: 0] += 1
+        if let encoded = try? JSONEncoder().encode(playCounts) {
+            UserDefaults.standard.set(encoded, forKey: Self.playCountsStorageKey)
+        }
+    }
+
+    private func persistSettings() {
+        if let encoded = try? JSONEncoder().encode(settings) {
+            UserDefaults.standard.set(encoded, forKey: Self.settingsStorageKey)
+        }
+    }
+
+    private func categoryTitle(_ category: SongCategory) -> String {
+        switch category {
+        case .beginner: return isEnglish ? "Beginner" : "启蒙音乐"
+        case .etude: return isEnglish ? "Etudes" : "练习曲"
+        case .classical: return isEnglish ? "Classical" : "古典音乐"
+        case .modern: return isEnglish ? "Modern Piano" : "现代钢琴"
+        case .ost: return isEnglish ? "Soundtracks" : "影视原声"
+        case .pop: return isEnglish ? "Pop" : "流行音乐"
+        }
+    }
+
+    private func categorySubtitle(_ category: SongCategory) -> String {
+        switch category {
+        case .beginner: return isEnglish ? "Simple melodies for learning keys and basic coordination" : "旋律简单好听，适合入门认键与双手配合"
+        case .etude: return isEnglish ? "Beyer, Czerny, Burgmüller, Hanon & Clementi exercises" : "拜厄、车尔尼、布格缪勒、哈农与克莱门蒂经典练习"
+        case .classical: return isEnglish ? "Baroque, Classical, Romantic & Impressionist repertoire" : "巴洛克、古典、浪漫与印象派经典钢琴曲"
+        case .modern: return isEnglish ? "Contemporary solo piano, new age & instrumental favorites" : "当代独奏钢琴、新世纪与轻音乐精选"
+        case .ost: return isEnglish ? "Film, TV, anime & game soundtracks" : "电影、电视剧、动漫与游戏配乐"
+        case .pop: return isEnglish ? "Curated Mandarin & international pop piano songs" : "精选华语与国际流行钢琴改编"
+        }
+    }
+
+    private func difficultySubtitle(_ grade: Int) -> String {
+        if isEnglish {
+            switch grade {
+            case 1...2: return "Starter · Hand position & simple rhythm"
+            case 3...5: return "Early Intermediate · Coordination & phrasing"
+            case 6...8: return "Upper Intermediate · Expressive repertoire"
+            default: return "Concert Level · Virtuoso technique"
+            }
+        } else {
+            switch grade {
+            case 1...2: return "启蒙阶段 · 基础手型与节奏"
+            case 3...5: return "初中级 · 双手配合与分句"
+            case 6...8: return "中高级 · 表现力与完整曲式"
+            default: return "演奏级 · 高难度音乐会技巧"
+            }
+        }
+    }
+}

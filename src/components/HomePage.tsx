@@ -55,6 +55,7 @@ import {
   formatTime,
 } from '../utils/musicTheory';
 import { SongCoverPreview } from './SongCoverPreview';
+import { prefetchPageScores } from '../utils/modulePreload';
 
 export type CategoryFilter = 'all' | SongCategory;
 export type GroupByMode = 'category' | 'difficulty' | 'key' | 'artist';
@@ -857,6 +858,26 @@ export const HomePage: React.FC<HomePageProps> = ({
       }))
       .filter((sec) => sec.items.length > 0);
   }, [allSections, orderedCount, pageStartIdx, pageEndIdx]);
+
+  const pageScoreUrls = useMemo<string[]>(() => {
+    const seen = new Set<string>();
+    const urls: string[] = [];
+    for (const sec of sections) {
+      for (const item of sec.items) {
+        if (!item.scoreUrl || seen.has(item.scoreUrl)) continue;
+        seen.add(item.scoreUrl);
+        urls.push(item.scoreUrl);
+        if (urls.length >= PAGE_SIZE) return urls;
+      }
+    }
+    return urls;
+  }, [sections]);
+
+  const pageScoreUrlsKey = pageScoreUrls.join('|');
+  useEffect(() => {
+    if (!pageScoreUrlsKey) return;
+    return prefetchPageScores(pageScoreUrlsKey.split('|'));
+  }, [pageScoreUrlsKey]);
 
   const pageNumbers = useMemo<(number | 'ellipsis-start' | 'ellipsis-end')[]>(() => {
     if (totalPages <= 7) {

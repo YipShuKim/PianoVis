@@ -12,7 +12,11 @@ import {
 import { pianoAudio } from './audio/pianoAudio';
 import { metronomeAudio } from './audio/metronomeAudio';
 import { solfegeVoiceAudio } from './audio/solfegeVoiceAudio';
-import { getCatalogEntryBySlug, loadSongBySlug } from './data/songCatalog';
+import {
+  getCatalogEntryBySlug,
+  invalidateLoadedScoreCache,
+  loadSongBySlug,
+} from './data/songCatalog';
 import { getPlayCounts, PlayCountsMap, recordSongPlay } from './utils/playHistory';
 import { reportClientEvent, setDiagSongId } from './utils/clientErrorLogger';
 import {
@@ -21,6 +25,7 @@ import {
   getCachedPlayerModule,
   isPlayerModuleReloadingError,
   loadPlayerModule,
+  onScoresInvalidated,
   scheduleIdlePlayerPreload,
 } from './utils/modulePreload';
 import {
@@ -236,6 +241,13 @@ export const App: React.FC = () => {
     if (parseSongSlugFromPathname(window.location.pathname) !== null) return;
     return scheduleIdlePlayerPreload();
   }, [selectedSong]);
+
+  // Drop in-memory cached scores immediately when the Service Worker reports server-side updates.
+  useEffect(() => {
+    return onScoresInvalidated((urls) => {
+      invalidateLoadedScoreCache(urls);
+    });
+  }, []);
 
   const loadSongBySlugInternal = useCallback(async (songSlug: string, label?: string, uiId?: string) => {
     if (loadAbortRef.current) {

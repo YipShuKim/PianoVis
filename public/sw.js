@@ -1,24 +1,41 @@
-/* PianoVis lightweight Service Worker (strictly bounded < 5 MB cache budget) */
+/* PianoVis Service Worker: persistent page score cache + manifest-driven freshness */
 const SW_VERSION = '__PIANOVIS_SW_VERSION__';
 
 const CACHE_PREFIX = 'pianovis-';
 const STATIC_CACHE = `${CACHE_PREFIX}static-${SW_VERSION}`;
-const PREVIEW_CACHE = `${CACHE_PREFIX}previews-${SW_VERSION}`;
-const SCORE_CACHE = `${CACHE_PREFIX}scores-${SW_VERSION}`;
+const PREVIEW_CACHE = `${CACHE_PREFIX}previews-v1`;
+const SCORE_CACHE = `${CACHE_PREFIX}scores-v1`;
 const ACTIVE_CACHES = new Set([STATIC_CACHE, PREVIEW_CACHE, SCORE_CACHE]);
 
 const PREVIEW_PATH = '/previews/song-previews.v1.bin';
+const PREVIEW_META_URL = '/__pianovis_preview_meta__';
+const MANIFEST_PATH = '/scores-manifest.json';
+const MANIFEST_META_URL = '/__pianovis_scores_manifest_meta__';
 const SCORE_LRU_META_URL = '/__pianovis_score_lru_meta__';
 
 const NAV_TIMEOUT_MS = 3500;
-const SCORE_TIMEOUT_MS = 4000;
+const SCORE_TIMEOUT_MS = 2500;
+const MANIFEST_TIMEOUT_MS = 4000;
+const MANIFEST_SYNC_THROTTLE_MS = 10_000;
+
 const MAX_STATIC_ENTRIES = 32;
 const MAX_STATIC_ASSET_BYTES = 900_000;
 const MAX_STATIC_TOTAL_BYTES = 2_000_000;
-const MAX_SCORE_ENTRIES = 25;
-const MAX_SCORE_BYTES = 1_500_000;
+const MAX_SCORE_ENTRIES = 300;
+const MAX_SCORE_BYTES = 45_000_000;
 
 let scoreLruQueue = Promise.resolve();
+let latestManifest = null;
+let manifestSyncPromise = null;
+let lastManifestSyncAt = 0;
+let lastPageScoreUrls = [];
+
+function getBaseOrigin() {
+  if (typeof self !== 'undefined' && self.location && self.location.origin) {
+    return self.location.origin;
+  }
+  return 'https://piano.ypw.io';
+}
 
 function isHashedStaticAsset(pathname) {
   return (
@@ -29,6 +46,24 @@ function isHashedStaticAsset(pathname) {
 
 function isScoreJsonPath(pathname) {
   return /^\/scores\/[^/]+\.json$/.test(pathname);
+}
+
+function scoreIdFromPathname(pathname) {
+  const match = /^\/scores\/([^/]+)\.json$/.exec(pathname);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+function normalizeScorePathname(rawUrl) {
+  try {
+    return new URL(rawUrl, getBaseOrigin()).pathname;
+  } catch {
+    return String(rawUrl || '').split(/[?#]/, 1)[0];
+  }
 }
 
 function isNavigationPath(request, pathname) {
@@ -178,12 +213,81 @@ async function writeScoreLruMeta(cache, entries) {
   );
 }
 
+function isValidManifest(parsed) {
+  return Boolean(
+    parsed &&
+      typeof parsed === 'object' &&
+      parsed.scores &&
+      typeof parsed.scores === 'object' &&
+      !Array.isArray(parsed.scores),
+  );
+}
+
+async function readStoredManifest(cache) {
+  if (latestManifest && isValidManifest(latestManifest)) {
+    return latestManifest;
+  }
+  try {
+    const target = cache || (await caches.open(SCORE_CACHE));
+    const res = await target.match(MANIFEST_META_URL);
+    if (!res) return null;
+    const parsed = await res.json();
+    if (!isValidManifest(parsed)) return null;
+    latestManifest = parsed;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function writeStoredManifest(cache, manifest) {
+  latestManifest = manifest;
+  await cache.put(
+    MANIFEST_META_URL,
+    new Response(JSON.stringify(manifest), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+}
+
+async function readStoredPreviewHash(cache) {
+  try {
+    const res = await cache.match(PREVIEW_META_URL);
+    if (!res) return null;
+    const parsed = await res.json();
+    return parsed && typeof parsed.hash === 'string' ? parsed.hash : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeStoredPreviewHash(cache, hash) {
+  if (!hash) return;
+  await cache.put(
+    PREVIEW_META_URL,
+    new Response(JSON.stringify({ hash, ts: Date.now() }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+}
+
 function runSerializedScoreLru(task) {
   scoreLruQueue = scoreLruQueue.then(task, task);
   return scoreLruQueue;
 }
 
-async function putScoreWithLru(request, response) {
+function getManifestHashForPathname(pathname, manifest) {
+  const activeManifest = manifest !== undefined ? manifest : latestManifest;
+  if (!activeManifest || !activeManifest.scores) return undefined;
+  const id = scoreIdFromPathname(pathname);
+  if (!id) return undefined;
+  const hash = activeManifest.scores[id];
+  return typeof hash === 'string' && hash ? hash : undefined;
+}
+
+async function putScoreWithLru(request, response, hash) {
   return runSerializedScoreLru(async () => {
     const buf = await response.clone().arrayBuffer();
     const bytes = buf.byteLength;
@@ -192,12 +296,23 @@ async function putScoreWithLru(request, response) {
     }
 
     const cache = await caches.open(SCORE_CACHE);
-    const keyUrl = new URL(request.url).pathname;
+    const keyUrl =
+      typeof request === 'string'
+        ? normalizeScorePathname(request)
+        : new URL(request.url).pathname;
     const now = Date.now();
     const entries = (await readScoreLruMeta(cache)).filter((item) => item.url !== keyUrl);
 
     await cache.put(keyUrl, response);
-    entries.push({ url: keyUrl, bytes, ts: now });
+    const record = { url: keyUrl, bytes, ts: now };
+    const resolvedHash =
+      typeof hash === 'string' && hash
+        ? hash
+        : getManifestHashForPathname(keyUrl);
+    if (resolvedHash) {
+      record.hash = resolvedHash;
+    }
+    entries.push(record);
 
     let totalBytes = entries.reduce((sum, item) => sum + item.bytes, 0);
     while (entries.length > MAX_SCORE_ENTRIES || totalBytes > MAX_SCORE_BYTES) {
@@ -214,7 +329,10 @@ async function putScoreWithLru(request, response) {
 async function touchScoreLru(request) {
   return runSerializedScoreLru(async () => {
     const cache = await caches.open(SCORE_CACHE);
-    const keyUrl = new URL(request.url).pathname;
+    const keyUrl =
+      typeof request === 'string'
+        ? normalizeScorePathname(request)
+        : new URL(request.url).pathname;
     const entries = await readScoreLruMeta(cache);
     const idx = entries.findIndex((item) => item.url === keyUrl);
     if (idx === -1) return;
@@ -223,6 +341,213 @@ async function touchScoreLru(request) {
     entries.push(entry);
     await writeScoreLruMeta(cache, entries);
   });
+}
+
+function diffInvalidatedScoreUrls(prevManifest, nextManifest, lruEntries, cachedPathnames) {
+  const invalidated = new Set();
+  const prevScores = prevManifest && prevManifest.scores ? prevManifest.scores : {};
+  const nextScores = nextManifest && nextManifest.scores ? nextManifest.scores : {};
+
+  // 1. Compare previous manifest hashes against incoming manifest hashes.
+  for (const id of Object.keys(prevScores)) {
+    const nextHash = nextScores[id];
+    if (typeof nextHash !== 'string' || nextHash !== prevScores[id]) {
+      invalidated.add(`/scores/${id}.json`);
+    }
+  }
+
+  // 2. Inspect actual cached score entries (covers entries written before a manifest existed or with drifted hash).
+  if (Array.isArray(lruEntries)) {
+    for (const item of lruEntries) {
+      const id = scoreIdFromPathname(item.url);
+      if (!id) continue;
+      const nextHash = nextScores[id];
+      if (typeof nextHash !== 'string') {
+        invalidated.add(item.url);
+      } else if (item.hash && item.hash !== nextHash) {
+        invalidated.add(item.url);
+      }
+    }
+  }
+
+  if (Array.isArray(cachedPathnames)) {
+    for (const pathname of cachedPathnames) {
+      if (!isScoreJsonPath(pathname)) continue;
+      const id = scoreIdFromPathname(pathname);
+      if (!id) continue;
+      const nextHash = nextScores[id];
+      if (typeof nextHash !== 'string') {
+        invalidated.add(pathname);
+      }
+    }
+  }
+
+  return [...invalidated];
+}
+
+async function applyManifestDiff(nextManifest, options) {
+  const opts = options || {};
+  const currentPageSet = new Set(
+    Array.isArray(opts.currentPageUrls)
+      ? opts.currentPageUrls.map((u) => normalizeScorePathname(u))
+      : [],
+  );
+
+  let invalidatedUrls = [];
+  let prevPreviewsHash = null;
+
+  await runSerializedScoreLru(async () => {
+    const cache = await caches.open(SCORE_CACHE);
+    const prevManifest = await readStoredManifest(cache);
+    prevPreviewsHash = prevManifest && typeof prevManifest.previewsHash === 'string'
+      ? prevManifest.previewsHash
+      : null;
+
+    const lruEntries = await readScoreLruMeta(cache);
+    const cacheKeys = await cache.keys();
+    const cachedPathnames = cacheKeys.map((req) => new URL(req.url).pathname);
+
+    invalidatedUrls = diffInvalidatedScoreUrls(
+      prevManifest,
+      nextManifest,
+      lruEntries,
+      cachedPathnames,
+    );
+
+    if (invalidatedUrls.length > 0) {
+      const invalidatedSet = new Set(invalidatedUrls);
+      const remainingEntries = lruEntries.filter((item) => !invalidatedSet.has(item.url));
+      await Promise.all(invalidatedUrls.map((url) => cache.delete(url)));
+      if (remainingEntries.length !== lruEntries.length) {
+        await writeScoreLruMeta(cache, remainingEntries);
+      }
+    }
+
+    await writeStoredManifest(cache, nextManifest);
+  });
+
+  // Notify all clients so in-memory song caches drop invalidated scores immediately.
+  if (
+    invalidatedUrls.length > 0 &&
+    typeof self !== 'undefined' &&
+    self.clients &&
+    typeof self.clients.matchAll === 'function'
+  ) {
+    try {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clients) {
+        client.postMessage({
+          type: 'PIANOVIS_SCORES_INVALIDATED',
+          urls: invalidatedUrls,
+        });
+      }
+    } catch {
+      // Ignore client broadcast errors
+    }
+  }
+
+  // Refresh preview pack immediately if previewsHash changed.
+  const nextPreviewsHash =
+    typeof nextManifest.previewsHash === 'string' ? nextManifest.previewsHash : null;
+  if (nextPreviewsHash && prevPreviewsHash && nextPreviewsHash !== prevPreviewsHash) {
+    try {
+      await refreshPreviewPackFromNetwork(nextPreviewsHash);
+    } catch {
+      // Ignore transient refresh failure; handlePreviewPack will retry on next request
+    }
+  }
+
+  // Re-fetch affected scores that are currently visible on the active page.
+  const refetchUrls = invalidatedUrls.filter((url) => {
+    if (!currentPageSet.has(url)) return false;
+    const id = scoreIdFromPathname(url);
+    return Boolean(id && nextManifest.scores && typeof nextManifest.scores[id] === 'string');
+  });
+
+  if (refetchUrls.length > 0 && typeof fetch === 'function') {
+    await Promise.allSettled(
+      refetchUrls.map(async (url) => {
+        try {
+          const res = await fetchWithTimeout(
+            url,
+            { cache: 'no-cache', credentials: 'same-origin' },
+            SCORE_TIMEOUT_MS,
+          );
+          if (isCacheableResponse(url, res)) {
+            const nextHash = getManifestHashForPathname(url, nextManifest);
+            await putScoreWithLru(url, res, nextHash);
+          }
+        } catch {
+          // Will be fetched lazily on next user action or prefetch pass
+        }
+      }),
+    );
+  }
+
+  return { invalidatedUrls, refetchedUrls: refetchUrls, previewsHashChanged: Boolean(nextPreviewsHash && prevPreviewsHash && nextPreviewsHash !== prevPreviewsHash) };
+}
+
+async function syncScoresManifest(options) {
+  const opts = options || {};
+  if (Array.isArray(opts.currentPageUrls) && opts.currentPageUrls.length > 0) {
+    lastPageScoreUrls = opts.currentPageUrls.map((u) => normalizeScorePathname(u));
+  }
+  const now = Date.now();
+  if (!opts.force && now - lastManifestSyncAt < MANIFEST_SYNC_THROTTLE_MS && latestManifest) {
+    return { skipped: true, invalidatedUrls: [] };
+  }
+  if (manifestSyncPromise) {
+    return manifestSyncPromise;
+  }
+
+  manifestSyncPromise = (async () => {
+    try {
+      const response = await fetchWithTimeout(
+        MANIFEST_PATH,
+        { cache: 'no-cache', credentials: 'same-origin' },
+        MANIFEST_TIMEOUT_MS,
+      );
+      if (!isCacheableResponse(MANIFEST_PATH, response)) {
+        return { ok: false, invalidatedUrls: [] };
+      }
+      const parsed = await response.json();
+      if (!isValidManifest(parsed)) {
+        return { ok: false, invalidatedUrls: [] };
+      }
+      lastManifestSyncAt = Date.now();
+      const result = await applyManifestDiff(parsed, {
+        currentPageUrls:
+          Array.isArray(opts.currentPageUrls) && opts.currentPageUrls.length > 0
+            ? opts.currentPageUrls
+            : lastPageScoreUrls,
+      });
+      return { ok: true, ...result };
+    } catch {
+      return { ok: false, invalidatedUrls: [] };
+    } finally {
+      manifestSyncPromise = null;
+    }
+  })();
+
+  return manifestSyncPromise;
+}
+
+async function refreshPreviewPackFromNetwork(knownHash) {
+  const cache = await caches.open(PREVIEW_CACHE);
+  const response = await fetch(PREVIEW_PATH, {
+    cache: 'no-cache',
+    credentials: 'same-origin',
+  });
+  if (isCacheableResponse(PREVIEW_PATH, response)) {
+    await cache.put(PREVIEW_PATH, response.clone());
+    const manifest = await readStoredManifest();
+    const resolvedHash =
+      knownHash || (manifest && typeof manifest.previewsHash === 'string' ? manifest.previewsHash : null);
+    if (resolvedHash) {
+      await writeStoredPreviewHash(cache, resolvedHash);
+    }
+  }
+  return response;
 }
 
 async function handleNavigation(request) {
@@ -260,24 +585,25 @@ async function handleCacheFirstStatic(request, pathname) {
 
 async function handlePreviewPack(event) {
   const cache = await caches.open(PREVIEW_CACHE);
-  const cached = await cache.match(PREVIEW_PATH);
+  const [cached, storedHash, manifest] = await Promise.all([
+    cache.match(PREVIEW_PATH),
+    readStoredPreviewHash(cache),
+    readStoredManifest(),
+  ]);
+  const manifestHash =
+    manifest && typeof manifest.previewsHash === 'string' ? manifest.previewsHash : null;
+  const hashMismatch = Boolean(cached && manifestHash && storedHash && storedHash !== manifestHash);
 
-  const networkPromise = fetch(event.request)
-    .then(async (response) => {
-      if (isCacheableResponse(PREVIEW_PATH, response)) {
-        await cache.put(PREVIEW_PATH, response.clone());
-      }
-      return response;
-    })
-    .catch(() => null);
+  const networkPromise = refreshPreviewPackFromNetwork(manifestHash).catch(() => null);
 
-  if (cached) {
+  if (cached && !hashMismatch) {
     event.waitUntil(networkPromise);
     return cached;
   }
 
   const networkResponse = await networkPromise;
   if (networkResponse) return networkResponse;
+  if (cached) return cached;
   return Response.error();
 }
 
@@ -286,11 +612,20 @@ async function handleScoreJson(event, pathname) {
   try {
     const response = await fetchWithTimeout(
       event.request,
-      { credentials: 'same-origin' },
+      { cache: 'no-cache', credentials: 'same-origin' },
       SCORE_TIMEOUT_MS,
     );
+    if (response.status === 304) {
+      const cached = await cache.match(pathname);
+      if (cached) {
+        event.waitUntil(touchScoreLru(event.request));
+        return cached;
+      }
+    }
     if (isCacheableResponse(pathname, response)) {
-      event.waitUntil(putScoreWithLru(event.request, response.clone()));
+      const manifest = await readStoredManifest(cache);
+      const hash = getManifestHashForPathname(pathname, manifest);
+      event.waitUntil(putScoreWithLru(event.request, response.clone(), hash));
       return response;
     }
     const cached = await cache.match(pathname);
@@ -329,8 +664,26 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
               .map((key) => caches.delete(key)),
           ),
         )
-        .then(() => self.clients.claim()),
+        .then(() => self.clients.claim())
+        .then(() => syncScoresManifest({ force: true }).catch(() => undefined)),
     );
+  });
+
+  self.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
+
+    if (data.type === 'PIANOVIS_SYNC_MANIFEST') {
+      const syncPromise = syncScoresManifest({
+        force: Boolean(data.force),
+        currentPageUrls: Array.isArray(data.currentPageUrls) ? data.currentPageUrls : undefined,
+      }).then((result) => {
+        if (event.ports && event.ports[0]) {
+          event.ports[0].postMessage(result);
+        }
+      });
+      event.waitUntil(syncPromise);
+    }
   });
 
   self.addEventListener('fetch', (event) => {
@@ -343,6 +696,7 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
     const { pathname } = url;
     if (
       pathname === '/sw.js' ||
+      pathname === MANIFEST_PATH ||
       pathname.startsWith('/api/') ||
       pathname.startsWith('/audio/')
     ) {

@@ -13,6 +13,50 @@ export const PLAYER_MODULE_RETRY_DELAY_MS = 450;
 export const IDLE_PRELOAD_FALLBACK_DELAY_MS = 800;
 export const IDLE_PRELOAD_TIMEOUT_MS = 2500;
 export const SW_READY_WAIT_MS = 1200;
+export const SW_UPDATE_THROTTLE_MS = 60_000;
+export const MANIFEST_SYNC_THROTTLE_MS = 15_000;
+
+export const SCORE_CACHE_NAME = 'pianovis-scores-v1';
+export const SCORE_LRU_META_URL = '/__pianovis_score_lru_meta__';
+export const SCORES_MANIFEST_URL = '/scores-manifest.json';
+export const PAGE_SCORE_PREFETCH_CONCURRENCY = 4;
+export const MAX_SCORE_CACHE_ENTRIES = 300;
+export const MAX_SCORE_CACHE_BYTES = 45_000_000;
+
+export interface ScoresManifest {
+  version?: string;
+  previewsHash?: string;
+  scores: Record<string, string>;
+}
+
+export interface ScoreLruEntry {
+  url: string;
+  bytes: number;
+  ts: number;
+  hash?: string;
+}
+
+export interface PrefetchPageScoresSummary {
+  total: number;
+  skipped: number;
+  fetched: number;
+  failed: number;
+  aborted: boolean;
+}
+
+export interface PrefetchPageScoresOptions {
+  concurrency?: number;
+  saveData?: boolean;
+  idleTimeoutMs?: number;
+  fallbackDelayMs?: number;
+  scheduleIdle?: boolean;
+  waitForServiceWorker?: boolean;
+  fetchFn?: typeof fetch;
+  cachesApi?: CacheStorage | null;
+  manifest?: ScoresManifest | null;
+  signal?: AbortSignal;
+  onComplete?: (summary: PrefetchPageScoresSummary) => void;
+}
 
 const DYNAMIC_IMPORT_ERROR_PATTERNS: readonly RegExp[] = [
   /importing a module script failed/i,
@@ -244,6 +288,12 @@ let silentPreloadingCount = 0;
 let activeManagedLoads = 0;
 let preloadErrorHandlerInstalled = false;
 let swRegistrationRequested = false;
+let swMessageHandlerInstalled = false;
+let lastSwUpdateCheckAt = 0;
+let lastManifestSyncAt = 0;
+let lastTrackedPageScoreUrls: string[] = [];
+let activePagePrefetchController: AbortController | null = null;
+const scoresInvalidatedListeners = new Set<(urls: string[]) => void>();
 
 const defaultPlayerLoader = (): Promise<VisualizerPageModule> =>
   import('../components/VisualizerPage');
@@ -258,6 +308,11 @@ export function resetPlayerModuleCacheForTest(): void {
   handModelsWarmed = false;
   silentPreloadingCount = 0;
   activeManagedLoads = 0;
+  if (activePagePrefetchController) {
+    activePagePrefetchController.abort();
+    activePagePrefetchController = null;
+  }
+  lastTrackedPageScoreUrls = [];
 }
 
 function delayAbortable(ms: number, signal?: AbortSignal): Promise<void> {
@@ -421,19 +476,433 @@ export async function loadPlayerModule(
   }
 }
 
+function normalizeScorePathname(rawUrl: string): string {
+  try {
+    const base = typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://piano.ypw.io';
+    return new URL(rawUrl, base).pathname;
+  } catch {
+    return rawUrl.split(/[?#]/, 1)[0];
+  }
+}
+
+function extractScoreIdFromUrl(pathname: string): string | null {
+  const match = /^\/scores\/([^/]+)\.json$/.exec(pathname);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+function isValidScoresManifest(value: unknown): value is ScoresManifest {
+  if (!value || typeof value !== 'object') return false;
+  const record = value as Record<string, unknown>;
+  return Boolean(record.scores && typeof record.scores === 'object' && !Array.isArray(record.scores));
+}
+
+async function readLocalScoreLruMeta(cache: Cache): Promise<ScoreLruEntry[]> {
+  try {
+    const res = await cache.match(SCORE_LRU_META_URL);
+    if (!res) return [];
+    const parsed = await res.json();
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is ScoreLruEntry =>
+        Boolean(item) &&
+        typeof item.url === 'string' &&
+        typeof item.bytes === 'number' &&
+        Number.isFinite(item.bytes) &&
+        item.bytes >= 0,
+    );
+  } catch {
+    return [];
+  }
+}
+
+async function writeLocalScoreWithLru(
+  cache: Cache,
+  pathname: string,
+  response: Response,
+  hash?: string,
+): Promise<void> {
+  try {
+    const buf = await response.clone().arrayBuffer();
+    const bytes = buf.byteLength;
+    if (bytes <= 0 || bytes > MAX_SCORE_CACHE_BYTES) return;
+    const entries = (await readLocalScoreLruMeta(cache)).filter((item) => item.url !== pathname);
+    await cache.put(pathname, response);
+    entries.push({
+      url: pathname,
+      bytes,
+      ts: Date.now(),
+      ...(hash ? { hash } : {}),
+    });
+    let totalBytes = entries.reduce((sum, item) => sum + item.bytes, 0);
+    while (entries.length > MAX_SCORE_CACHE_ENTRIES || totalBytes > MAX_SCORE_CACHE_BYTES) {
+      const oldest = entries.shift();
+      if (!oldest) break;
+      totalBytes -= oldest.bytes;
+      await cache.delete(oldest.url);
+    }
+    await cache.put(
+      SCORE_LRU_META_URL,
+      new Response(JSON.stringify(entries), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+  } catch {
+    // Ignore CacheStorage quota or permission errors
+  }
+}
+
+async function fetchScoresManifest(
+  fetchFn: typeof fetch,
+  signal?: AbortSignal,
+): Promise<ScoresManifest | null> {
+  try {
+    const res = await fetchFn(SCORES_MANIFEST_URL, {
+      cache: 'no-cache',
+      credentials: 'same-origin',
+      ...(signal ? { signal } : {}),
+    });
+    if (!res.ok) return null;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('json') || ct.includes('text/html')) return null;
+    const parsed = await res.json();
+    return isValidScoresManifest(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 async function waitBrieflyForServiceWorkerReady(maxWaitMs: number): Promise<void> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   if (navigator.serviceWorker.controller) return;
   try {
-    await Promise.race([
-      navigator.serviceWorker.ready,
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, maxWaitMs);
-      }),
-    ]);
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timerId);
+        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+        resolve();
+      };
+      const onControllerChange = () => done();
+      const timerId = window.setTimeout(done, maxWaitMs);
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange, { once: true });
+      navigator.serviceWorker.ready
+        .then(() => {
+          if (navigator.serviceWorker.controller) done();
+        })
+        .catch(() => done());
+    });
   } catch {
     // Ignore SW readiness errors
   }
+}
+
+export function onScoresInvalidated(listener: (urls: string[]) => void): () => void {
+  scoresInvalidatedListeners.add(listener);
+  return () => {
+    scoresInvalidatedListeners.delete(listener);
+  };
+}
+
+function notifyScoresInvalidated(urls: string[]): void {
+  if (urls.length === 0) return;
+  for (const listener of scoresInvalidatedListeners) {
+    try {
+      listener(urls);
+    } catch {
+      // Ignore individual listener errors
+    }
+  }
+}
+
+export async function requestManifestSync(options?: {
+  force?: boolean;
+  currentPageUrls?: string[];
+  timeoutMs?: number;
+}): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
+  const worker = navigator.serviceWorker.controller;
+  if (!worker) return false;
+  const timeoutMs = options?.timeoutMs ?? 1500;
+  const currentPageUrls = options?.currentPageUrls ?? lastTrackedPageScoreUrls;
+
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timerId);
+      resolve(ok);
+    };
+    const timerId = setTimeout(() => finish(false), timeoutMs);
+    try {
+      if (typeof MessageChannel === 'function') {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => {
+          channel.port1.close();
+          finish(true);
+        };
+        worker.postMessage(
+          {
+            type: 'PIANOVIS_SYNC_MANIFEST',
+            force: Boolean(options?.force),
+            currentPageUrls,
+          },
+          [channel.port2],
+        );
+      } else {
+        worker.postMessage({
+          type: 'PIANOVIS_SYNC_MANIFEST',
+          force: Boolean(options?.force),
+          currentPageUrls,
+        });
+        finish(true);
+      }
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+function dedupeScoreUrls(scoreUrls: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const raw of scoreUrls) {
+    if (!raw || typeof raw !== 'string') continue;
+    const pathname = normalizeScorePathname(raw);
+    if (!/^\/scores\/[^/]+\.json$/.test(pathname)) continue;
+    if (seen.has(pathname)) continue;
+    seen.add(pathname);
+    unique.push(pathname);
+  }
+  return unique;
+}
+
+/**
+ * Background-caches the current page's external scores (up to 100 songs) into `pianovis-scores-v1`
+ * during idle time with low concurrency (4). Skips songs already cached with the latest manifest hash,
+ * cancels any previous page queue via AbortController, and respects navigator.connection.saveData.
+ */
+export function prefetchPageScores(
+  scoreUrls: readonly string[],
+  options: PrefetchPageScoresOptions = {},
+): () => void {
+  const saveData = options.saveData ?? isSaveDataEnabled();
+  if (saveData) return () => {};
+
+  const uniqueUrls = dedupeScoreUrls(scoreUrls);
+  if (uniqueUrls.length === 0) return () => {};
+
+  lastTrackedPageScoreUrls = uniqueUrls;
+
+  if (activePagePrefetchController) {
+    activePagePrefetchController.abort();
+    activePagePrefetchController = null;
+  }
+
+  const controller = new AbortController();
+  activePagePrefetchController = controller;
+
+  let externalAbortHandler: (() => void) | null = null;
+  if (options.signal) {
+    if (options.signal.aborted) {
+      controller.abort();
+    } else {
+      externalAbortHandler = () => controller.abort();
+      options.signal.addEventListener('abort', externalAbortHandler, { once: true });
+    }
+  }
+
+  const fetchFn = options.fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
+  const cachesApi =
+    options.cachesApi !== undefined
+      ? options.cachesApi
+      : typeof caches !== 'undefined'
+        ? caches
+        : null;
+  const concurrency = Math.max(1, options.concurrency ?? PAGE_SCORE_PREFETCH_CONCURRENCY);
+  const shouldScheduleIdle = options.scheduleIdle ?? true;
+  const idleTimeoutMs = options.idleTimeoutMs ?? IDLE_PRELOAD_TIMEOUT_MS;
+  const fallbackDelayMs = options.fallbackDelayMs ?? IDLE_PRELOAD_FALLBACK_DELAY_MS;
+  const shouldWaitForSw =
+    options.waitForServiceWorker ??
+    (typeof import.meta !== 'undefined' &&
+      Boolean((import.meta as { env?: { PROD?: boolean } }).env?.PROD) &&
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator);
+
+  let cancelled = false;
+  let idleId: number | null = null;
+  let timerId: number | null = null;
+
+  const cleanupListeners = () => {
+    if (externalAbortHandler && options.signal) {
+      options.signal.removeEventListener('abort', externalAbortHandler);
+      externalAbortHandler = null;
+    }
+    if (activePagePrefetchController === controller) {
+      activePagePrefetchController = null;
+    }
+  };
+
+  const run = async () => {
+    let skipped = 0;
+    let fetched = 0;
+    let failed = 0;
+
+    try {
+      if (cancelled || controller.signal.aborted || !fetchFn) return;
+
+      if (shouldWaitForSw) {
+        await waitBrieflyForServiceWorkerReady(SW_READY_WAIT_MS);
+        if (cancelled || controller.signal.aborted) return;
+        await requestManifestSync({ force: false, currentPageUrls: uniqueUrls });
+        if (cancelled || controller.signal.aborted) return;
+      }
+
+      const manifest =
+        options.manifest !== undefined
+          ? options.manifest
+          : await fetchScoresManifest(fetchFn, controller.signal);
+      if (cancelled || controller.signal.aborted) return;
+
+      const cache = cachesApi ? await cachesApi.open(SCORE_CACHE_NAME).catch(() => null) : null;
+      const metaEntries = cache ? await readLocalScoreLruMeta(cache) : [];
+      const hashByUrl = new Map<string, string>();
+      for (const entry of metaEntries) {
+        if (entry.hash) hashByUrl.set(entry.url, entry.hash);
+      }
+
+      const urlsToFetch: string[] = [];
+      for (const pathname of uniqueUrls) {
+        if (cancelled || controller.signal.aborted) return;
+        if (cache) {
+          const cached = await cache.match(pathname);
+          if (cached) {
+            const id = extractScoreIdFromUrl(pathname);
+            const expectedHash = id && manifest?.scores ? manifest.scores[id] : undefined;
+            if (!manifest) {
+              // Offline / manifest unavailable: keep cached entry with zero network requests.
+              skipped += 1;
+              continue;
+            }
+            if (!expectedHash || hashByUrl.get(pathname) === expectedHash) {
+              // Cached and matches the latest manifest hash: skip with zero network requests.
+              skipped += 1;
+              continue;
+            }
+          }
+        }
+        urlsToFetch.push(pathname);
+      }
+
+      if (cancelled || controller.signal.aborted) return;
+
+      const hasSwController =
+        typeof navigator !== 'undefined' &&
+        'serviceWorker' in navigator &&
+        Boolean(navigator.serviceWorker.controller);
+
+      let nextIndex = 0;
+      const workerCount = Math.min(concurrency, urlsToFetch.length);
+
+      const worker = async () => {
+        while (nextIndex < urlsToFetch.length) {
+          if (cancelled || controller.signal.aborted) return;
+          const idx = nextIndex;
+          nextIndex += 1;
+          const pathname = urlsToFetch[idx];
+          const id = extractScoreIdFromUrl(pathname);
+          const expectedHash = id && manifest?.scores ? manifest.scores[id] : undefined;
+          try {
+            const response = await fetchFn(pathname, {
+              cache: 'no-cache',
+              credentials: 'same-origin',
+              signal: controller.signal,
+            });
+            if (cancelled || controller.signal.aborted) return;
+            if (!response.ok) {
+              failed += 1;
+              continue;
+            }
+            const ct = (response.headers.get('content-type') || '').toLowerCase();
+            if (!ct.includes('json') || ct.includes('text/html')) {
+              failed += 1;
+              continue;
+            }
+            if (!hasSwController && cache) {
+              await writeLocalScoreWithLru(cache, pathname, response.clone(), expectedHash);
+            }
+            // Drain body so fetch and SW response clone complete cleanly.
+            await response.arrayBuffer();
+            fetched += 1;
+          } catch (err) {
+            if (cancelled || controller.signal.aborted || isAbortError(err)) return;
+            failed += 1;
+          }
+        }
+      };
+
+      await Promise.all(Array.from({ length: workerCount }, () => worker()));
+    } finally {
+      const aborted = cancelled || controller.signal.aborted;
+      cleanupListeners();
+      options.onComplete?.({
+        total: uniqueUrls.length,
+        skipped,
+        fetched,
+        failed,
+        aborted,
+      });
+    }
+  };
+
+  if (!shouldScheduleIdle || typeof window === 'undefined') {
+    void run();
+  } else {
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof winWithIdle.requestIdleCallback === 'function') {
+      idleId = winWithIdle.requestIdleCallback(
+        () => {
+          idleId = null;
+          void run();
+        },
+        { timeout: idleTimeoutMs },
+      );
+    } else {
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        void run();
+      }, fallbackDelayMs);
+    }
+  }
+
+  return () => {
+    cancelled = true;
+    controller.abort();
+    if (idleId !== null && typeof window !== 'undefined') {
+      const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
+      winWithIdle.cancelIdleCallback?.(idleId);
+      idleId = null;
+    }
+    if (timerId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+    cleanupListeners();
+  };
 }
 
 export function scheduleIdlePlayerPreload(options: IdlePreloadOptions = {}): () => void {
@@ -561,9 +1030,47 @@ export function registerServiceWorker(options?: { prod?: boolean }): void {
   if (swRegistrationRequested) return;
   swRegistrationRequested = true;
 
+  if (!swMessageHandlerInstalled) {
+    swMessageHandlerInstalled = true;
+    navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
+      const data = event.data as { type?: unknown; urls?: unknown } | null;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'PIANOVIS_SCORES_INVALIDATED' && Array.isArray(data.urls)) {
+        const urls = data.urls.filter((u): u is string => typeof u === 'string' && u.length > 0);
+        notifyScoresInvalidated(urls);
+      }
+    });
+  }
+
+  let activeRegistration: ServiceWorkerRegistration | null = null;
+
+  const onVisibilityChange = () => {
+    if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+    const now = Date.now();
+    if (activeRegistration && now - lastSwUpdateCheckAt >= SW_UPDATE_THROTTLE_MS) {
+      lastSwUpdateCheckAt = now;
+      activeRegistration.update().catch(() => {
+        // Ignore transient update check failures
+      });
+    }
+    if (now - lastManifestSyncAt >= MANIFEST_SYNC_THROTTLE_MS) {
+      lastManifestSyncAt = now;
+      void requestManifestSync({ force: false, currentPageUrls: lastTrackedPageScoreUrls });
+    }
+  };
+
   const doRegister = () => {
+    lastSwUpdateCheckAt = Date.now();
+    lastManifestSyncAt = Date.now();
+    document.addEventListener('visibilitychange', onVisibilityChange);
     navigator.serviceWorker
       .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then((registration) => {
+        activeRegistration = registration;
+        void waitBrieflyForServiceWorkerReady(SW_READY_WAIT_MS).then(() =>
+          requestManifestSync({ force: true, currentPageUrls: lastTrackedPageScoreUrls }),
+        );
+      })
       .catch(() => {
         // Silent failure in restricted browsing contexts
       });

@@ -249,6 +249,66 @@ const CATALOG_BY_SLUG = new Map<string, SongCatalogEntry>(
 
 const LOADED_SONG_CACHE = new Map<string, SongDefinition>();
 
+function normalizeScoreCacheUrl(rawUrl: string): string {
+  try {
+    if (/^https?:\/\//i.test(rawUrl)) {
+      return new URL(rawUrl).pathname;
+    }
+  } catch {
+    // Fall through to simple query/hash strip
+  }
+  return rawUrl.split(/[?#]/, 1)[0];
+}
+
+const CATALOG_ID_BY_SCORE_URL = new Map<string, string>();
+for (const entry of SONG_CATALOG) {
+  if (!entry.scoreUrl) continue;
+  const pathname = normalizeScoreCacheUrl(entry.scoreUrl);
+  CATALOG_ID_BY_SCORE_URL.set(pathname, entry.id);
+  try {
+    const decoded = decodeURIComponent(pathname);
+    if (decoded !== pathname) {
+      CATALOG_ID_BY_SCORE_URL.set(decoded, entry.id);
+    }
+  } catch {
+    // Ignore malformed URI sequence
+  }
+}
+
+/**
+ * Drops invalidated score entries from the in-memory cache so the next open fetches fresh data.
+ * Passing an empty/undefined list clears all cached scores.
+ */
+export function invalidateLoadedScoreCache(urls?: readonly string[]): number {
+  if (!urls || urls.length === 0) {
+    const count = LOADED_SONG_CACHE.size;
+    LOADED_SONG_CACHE.clear();
+    return count;
+  }
+  let removed = 0;
+  for (const rawUrl of urls) {
+    if (!rawUrl) continue;
+    const pathname = normalizeScoreCacheUrl(rawUrl);
+    const candidates = [pathname];
+    try {
+      const decoded = decodeURIComponent(pathname);
+      if (decoded !== pathname) candidates.push(decoded);
+    } catch {
+      // Ignore malformed URI sequence
+    }
+    for (const candidate of candidates) {
+      const songId = CATALOG_ID_BY_SCORE_URL.get(candidate);
+      if (songId && LOADED_SONG_CACHE.delete(songId)) {
+        removed += 1;
+      }
+      if (LOADED_SONG_CACHE.delete(candidate)) {
+        removed += 1;
+      }
+    }
+  }
+  return removed;
+}
+
 /**
  * Looks up a catalog entry strictly by its readable URL slug (no internal ID fallback).
  */
@@ -299,7 +359,10 @@ export async function loadSongBySlug(
   if (cached) return cached;
 
   if (entry.scoreUrl) {
-    const response = await fetch(entry.scoreUrl, signal ? { signal } : undefined);
+    const response = await fetch(entry.scoreUrl, {
+      cache: 'no-cache',
+      ...(signal ? { signal } : {}),
+    });
     if (!response.ok) {
       throw new Error(`乐谱加载失败 (${response.status})：${entry.titleZh}`);
     }

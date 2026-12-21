@@ -5,40 +5,124 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import {
   PREVIEW_ASSET,
+  SCORES_DIR,
   collectSongPreviews,
   packSongPreviews,
 } from './scripts/pack_song_previews.mjs';
 
+const SCORES_MANIFEST_ASSET = 'scores-manifest.json';
+
+interface BuildVersionState {
+  previewsHash: string;
+  manifestHash: string;
+}
+
+interface ScoresManifestPayload {
+  version: string;
+  previewsHash: string;
+  scores: Record<string, string>;
+}
+
+function sha256Short(input: string | Uint8Array, length = 8): string {
+  return crypto.createHash('sha256').update(input).digest('hex').slice(0, length);
+}
+
+function buildScoresManifest(previewsHash: string): {
+  manifest: ScoresManifestPayload;
+  json: string;
+  manifestHash: string;
+} {
+  const scores: Record<string, string> = {};
+  if (fs.existsSync(SCORES_DIR)) {
+    const files = fs
+      .readdirSync(SCORES_DIR)
+      .filter((name) => name.endsWith('.json'))
+      .sort();
+    for (const file of files) {
+      const id = file.slice(0, -5);
+      const buf = fs.readFileSync(path.join(SCORES_DIR, file));
+      scores[id] = sha256Short(buf, 8);
+    }
+  }
+  const manifestHash = sha256Short(`${previewsHash}\n${JSON.stringify(scores)}`, 12);
+  const manifest: ScoresManifestPayload = {
+    version: manifestHash,
+    previewsHash,
+    scores,
+  };
+  return {
+    manifest,
+    json: JSON.stringify(manifest),
+    manifestHash,
+  };
+}
+
 /**
  * Builds /previews/song-previews.v1.bin from the preview field of every score, so the
  * homepage still loads all covers with one request while Git only stores per-song data.
+ * Also emits /scores-manifest.json with per-score SHA-256 short hashes and preview pack hash.
  */
-function songPreviewPack(): Plugin {
+function songPreviewPack(versionState: BuildVersionState): Plugin {
   let cached: Uint8Array | undefined;
+  let cachedManifestJson: string | undefined;
+
+  const ensureDevPack = (warn: (msg: string) => void): Uint8Array => {
+    if (!cached) {
+      const { entries, missing } = collectSongPreviews({ allowMissing: true });
+      if (missing.length) {
+        warn(
+          `[song previews] ${missing.length} score(s) have no preview: ${missing.slice(0, 5).join(', ')}. ` +
+            'Run: npm run generate:previews -- --song <id>',
+        );
+      }
+      cached = packSongPreviews(entries) as Uint8Array;
+      versionState.previewsHash = sha256Short(cached, 8);
+    }
+    return cached;
+  };
+
+  const ensureDevManifest = (warn: (msg: string) => void): string => {
+    const pack = ensureDevPack(warn);
+    if (!cachedManifestJson) {
+      const previewsHash = versionState.previewsHash || sha256Short(pack, 8);
+      const { json, manifestHash } = buildScoresManifest(previewsHash);
+      cachedManifestJson = json;
+      versionState.previewsHash = previewsHash;
+      versionState.manifestHash = manifestHash;
+    }
+    return cachedManifestJson;
+  };
+
   return {
     name: 'pianovis-song-preview-pack',
     configureServer(server) {
       const sources = /[\\/]public[\\/]scores[\\/][^\\/]+\.json$|[\\/]builtinSongPreviews\.json$/;
       server.watcher.on('all', (_event, file) => {
-        if (sources.test(file)) cached = undefined;
+        if (sources.test(file)) {
+          cached = undefined;
+          cachedManifestJson = undefined;
+        }
       });
       server.middlewares.use(`/${PREVIEW_ASSET}`, (_req, res) => {
         try {
-          if (!cached) {
-            const { entries, missing } = collectSongPreviews({ allowMissing: true });
-            if (missing.length) {
-              server.config.logger.warn(
-                `[song previews] ${missing.length} score(s) have no preview: ${missing.slice(0, 5).join(', ')}. ` +
-                  'Run: npm run generate:previews -- --song <id>',
-              );
-            }
-            cached = packSongPreviews(entries) as Uint8Array;
-          }
+          const data = ensureDevPack((msg) => server.config.logger.warn(msg));
           res.setHeader('Content-Type', 'application/octet-stream');
           res.setHeader('Cache-Control', 'no-cache');
-          res.end(cached);
+          res.end(data);
         } catch (error) {
           server.config.logger.error(`[song previews] ${(error as Error).message}`);
+          res.statusCode = 500;
+          res.end();
+        }
+      });
+      server.middlewares.use(`/${SCORES_MANIFEST_ASSET}`, (_req, res) => {
+        try {
+          const json = ensureDevManifest((msg) => server.config.logger.warn(msg));
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.end(json);
+        } catch (error) {
+          server.config.logger.error(`[scores manifest] ${(error as Error).message}`);
           res.statusCode = 500;
           res.end();
         }
@@ -47,12 +131,17 @@ function songPreviewPack(): Plugin {
     generateBundle() {
       // A build fails on a missing or invalid preview instead of shipping blank covers.
       const source: Uint8Array = packSongPreviews(collectSongPreviews().entries);
+      const previewsHash = sha256Short(source, 8);
+      const { json, manifestHash } = buildScoresManifest(previewsHash);
+      versionState.previewsHash = previewsHash;
+      versionState.manifestHash = manifestHash;
       this.emitFile({ type: 'asset', fileName: PREVIEW_ASSET, source });
+      this.emitFile({ type: 'asset', fileName: SCORES_MANIFEST_ASSET, source: json });
     },
   };
 }
 
-function serviceWorkerVersion(): Plugin {
+function serviceWorkerVersion(versionState: BuildVersionState): Plugin {
   let outDir = 'dist';
   let bundleSignature = 'dev';
 
@@ -73,6 +162,10 @@ function serviceWorkerVersion(): Plugin {
         .createHash('sha256')
         .update(bundleSignature)
         .update('\n')
+        .update(versionState.previewsHash)
+        .update('\n')
+        .update(versionState.manifestHash)
+        .update('\n')
         .update(source)
         .digest('hex')
         .slice(0, 12);
@@ -81,8 +174,13 @@ function serviceWorkerVersion(): Plugin {
   };
 }
 
+const buildVersionState: BuildVersionState = {
+  previewsHash: '',
+  manifestHash: '',
+};
+
 export default defineConfig({
-  plugins: [react(), songPreviewPack(), serviceWorkerVersion()],
+  plugins: [react(), songPreviewPack(buildVersionState), serviceWorkerVersion(buildVersionState)],
   server: {
     port: 5173,
     open: false,

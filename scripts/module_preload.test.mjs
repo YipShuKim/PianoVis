@@ -30,7 +30,20 @@ const { outputFiles } = buildSync({
         loadPlayerModule,
         scheduleIdlePlayerPreload,
         installModulePreloadErrorHandler,
+        prefetchPageScores,
+        onScoresInvalidated,
+        SCORE_CACHE_NAME,
+        SCORE_LRU_META_URL,
+        SCORES_MANIFEST_URL,
+        PAGE_SCORE_PREFETCH_CONCURRENCY,
+        MAX_SCORE_CACHE_ENTRIES,
+        MAX_SCORE_CACHE_BYTES,
       } from './utils/modulePreload';
+      export {
+        SONG_CATALOG,
+        loadSongBySlug,
+        invalidateLoadedScoreCache,
+      } from './data/songCatalog';
     `,
   },
   bundle: true,
@@ -325,27 +338,23 @@ test('isSaveDataEnabled respects navigator.connection.saveData and preloadHandMo
   assert.equal(validGlbOk, true);
 });
 
-test('public/sw.js validates MIME strictly, rejects HTML fallback for JS/JSON, and enforces 25-song / 1.5MB score LRU', async () => {
-  const swSource = fs.readFileSync(`${ROOT_DIR}/public/sw.js`, 'utf8');
-  assert.ok(swSource.includes('__PIANOVIS_SW_VERSION__'), 'sw.js must keep version placeholder');
-
-  // Create lightweight in-memory CacheStorage to exercise sw.js helpers directly
+function createMemoryCacheStorage() {
   const stores = new Map();
   function openStore(name) {
     if (!stores.has(name)) stores.set(name, new Map());
     const bucket = stores.get(name);
     return {
       async match(req) {
-        const key = typeof req === 'string' ? req : new URL(req.url).pathname;
+        const key = typeof req === 'string' ? new URL(req, 'https://piano.ypw.io').pathname : new URL(req.url).pathname;
         const val = bucket.get(key);
         return val ? val.clone() : undefined;
       },
       async put(req, res) {
-        const key = typeof req === 'string' ? req : new URL(req.url).pathname;
+        const key = typeof req === 'string' ? new URL(req, 'https://piano.ypw.io').pathname : new URL(req.url).pathname;
         bucket.set(key, res.clone());
       },
       async delete(req) {
-        const key = typeof req === 'string' ? req : new URL(req.url).pathname;
+        const key = typeof req === 'string' ? new URL(req, 'https://piano.ypw.io').pathname : new URL(req.url).pathname;
         return bucket.delete(key);
       },
       async keys() {
@@ -353,6 +362,21 @@ test('public/sw.js validates MIME strictly, rejects HTML fallback for JS/JSON, a
       },
     };
   }
+  return {
+    stores,
+    caches: {
+      open: async (name) => openStore(name),
+      keys: async () => [...stores.keys()],
+      delete: async (name) => stores.delete(name),
+    },
+  };
+}
+
+function loadSwSandbox(options = {}) {
+  const swSource = fs.readFileSync(`${ROOT_DIR}/public/sw.js`, 'utf8');
+  assert.ok(swSource.includes('__PIANOVIS_SW_VERSION__'), 'sw.js must keep version placeholder');
+  const { stores, caches } = options.cacheStorage ?? createMemoryCacheStorage();
+  const postedMessages = [];
 
   const sandbox = {
     URL,
@@ -365,21 +389,68 @@ test('public/sw.js validates MIME strictly, rejects HTML fallback for JS/JSON, a
     Date,
     Promise,
     Set,
+    Map,
     Array,
+    Object,
     JSON,
     Number,
-    caches: {
-      open: async (name) => openStore(name),
-      keys: async () => [...stores.keys()],
-      delete: async (name) => stores.delete(name),
+    Boolean,
+    String,
+    caches,
+    fetch: options.fetch,
+    self: {
+      location: { origin: 'https://piano.ypw.io' },
+      clients: {
+        matchAll: async () => [
+          {
+            postMessage(msg) {
+              postedMessages.push(msg);
+            },
+          },
+        ],
+      },
     },
   };
   vm.createContext(sandbox);
   vm.runInContext(
-    `${swSource}\nglobalThis.__swTest = { isCacheableResponse, putStaticBounded, putScoreWithLru, readScoreLruMeta, STATIC_CACHE, SCORE_CACHE, MAX_STATIC_ASSET_BYTES, MAX_STATIC_TOTAL_BYTES, MAX_SCORE_ENTRIES, MAX_SCORE_BYTES, isHashedStaticAsset, isScoreJsonPath };`,
+    `${swSource}\nglobalThis.__swTest = {
+      isCacheableResponse,
+      putStaticBounded,
+      putScoreWithLru,
+      readScoreLruMeta,
+      readStoredManifest,
+      writeStoredManifest,
+      readStoredPreviewHash,
+      applyManifestDiff,
+      syncScoresManifest,
+      handleScoreJson,
+      handlePreviewPack,
+      STATIC_CACHE,
+      PREVIEW_CACHE,
+      SCORE_CACHE,
+      PREVIEW_PATH,
+      MANIFEST_PATH,
+      SCORE_TIMEOUT_MS,
+      MAX_STATIC_ASSET_BYTES,
+      MAX_STATIC_TOTAL_BYTES,
+      MAX_SCORE_ENTRIES,
+      MAX_SCORE_BYTES,
+      isHashedStaticAsset,
+      isScoreJsonPath,
+    };`,
     sandbox,
   );
-  const sw = sandbox.__swTest;
+  return { sw: sandbox.__swTest, caches, stores, postedMessages };
+}
+
+test('public/sw.js validates MIME strictly, uses stable pianovis-scores-v1 bucket, and enforces 300-song / 45MB LRU', async () => {
+  const { sw, caches } = loadSwSandbox();
+
+  // Stable persistent cache bucket & expanded budget
+  assert.equal(sw.SCORE_CACHE, 'pianovis-scores-v1');
+  assert.equal(sw.MAX_SCORE_ENTRIES, 300);
+  assert.equal(sw.MAX_SCORE_BYTES, 45_000_000);
+  assert.equal(sw.SCORE_TIMEOUT_MS, 2500);
 
   // 1. Strict MIME checks: never cache text/html SPA fallback for .js/.css/.json/.glb/.bin
   const htmlResp = new Response('<!doctype html>', {
@@ -423,44 +494,45 @@ test('public/sw.js validates MIME strictly, rejects HTML fallback for JS/JSON, a
     true,
   );
 
-  // 2. Score LRU count cap (<= 25 entries)
-  assert.equal(sw.MAX_SCORE_ENTRIES, 25);
-  assert.equal(sw.MAX_SCORE_BYTES, 1_500_000);
-  for (let i = 1; i <= 30; i += 1) {
+  // 2. Score LRU count cap (<= 300 entries)
+  for (let i = 1; i <= 305; i += 1) {
     const req = new Request(`https://piano.ypw.io/scores/song-${i}.json`);
-    const res = new Response('{"notes":[]}'.padEnd(1000, ' '), {
+    const res = new Response('{"notes":[]}'.padEnd(200, ' '), {
       status: 200,
       headers: { 'content-type': 'application/json' },
     });
-    await sw.putScoreWithLru(req, res);
+    await sw.putScoreWithLru(req, res, `h${i}`);
   }
-  const scoreCache = await sandbox.caches.open(sw.SCORE_CACHE);
+  const scoreCache = await caches.open(sw.SCORE_CACHE);
   const metaAfterCount = await sw.readScoreLruMeta(scoreCache);
-  assert.equal(metaAfterCount.length, 25);
+  assert.equal(metaAfterCount.length, 300);
   assert.equal(await scoreCache.match('/scores/song-1.json'), undefined, 'oldest song-1 should be evicted');
   assert.equal(await scoreCache.match('/scores/song-5.json'), undefined, 'oldest song-5 should be evicted');
   assert.ok(await scoreCache.match('/scores/song-6.json'), 'song-6 should remain');
-  assert.ok(await scoreCache.match('/scores/song-30.json'), 'newest song-30 should remain');
+  assert.ok(await scoreCache.match('/scores/song-305.json'), 'newest song-305 should remain');
 
-  // 3. Score LRU byte cap (<= 1.5 MB total)
-  for (let i = 1; i <= 10; i += 1) {
+  // 3. Score LRU byte cap (<= 45 MB total)
+  const byteSandbox = loadSwSandbox();
+  const byteCache = await byteSandbox.caches.open(byteSandbox.sw.SCORE_CACHE);
+  const chunk = 'x'.repeat(10_000_000); // 10 MB each -> 4 fit in 45 MB
+  for (let i = 1; i <= 6; i += 1) {
     const req = new Request(`https://piano.ypw.io/scores/large-${i}.json`);
-    const payload = 'x'.repeat(250_000); // 250 KB each -> 6 fit in 1.5 MB
-    const res = new Response(payload, {
+    const res = new Response(chunk, {
       status: 200,
       headers: { 'content-type': 'application/json' },
     });
-    await sw.putScoreWithLru(req, res);
+    await byteSandbox.sw.putScoreWithLru(req, res, `lb${i}`);
   }
-  const metaAfterBytes = await sw.readScoreLruMeta(scoreCache);
+  const metaAfterBytes = await byteSandbox.sw.readScoreLruMeta(byteCache);
   const totalBytes = metaAfterBytes.reduce((sum, item) => sum + item.bytes, 0);
-  assert.ok(totalBytes <= sw.MAX_SCORE_BYTES, `expected totalBytes <= 1.5MB, got ${totalBytes}`);
-  assert.ok(metaAfterBytes.length <= 6, `expected <= 6 large scores, got ${metaAfterBytes.length}`);
-  assert.equal(await scoreCache.match('/scores/large-1.json'), undefined);
-  assert.ok(await scoreCache.match('/scores/large-10.json'));
+  assert.ok(totalBytes <= byteSandbox.sw.MAX_SCORE_BYTES, `expected totalBytes <= 45MB, got ${totalBytes}`);
+  assert.equal(metaAfterBytes.length, 4);
+  assert.equal(await byteCache.match('/scores/large-1.json'), undefined);
+  assert.equal(await byteCache.match('/scores/large-2.json'), undefined);
+  assert.ok(await byteCache.match('/scores/large-6.json'));
 
-  // 4. Static cache rejects oversized bundles (> 900 KB like catalog-data) so total SW budget stays < 5 MB
-  const staticCache = await sandbox.caches.open(sw.STATIC_CACHE);
+  // 4. Static cache rejects oversized bundles (> 900 KB like catalog-data)
+  const staticCache = await caches.open(sw.STATIC_CACHE);
   const oversizedRes = new Response('a'.repeat(1_100_000), {
     status: 200,
     headers: { 'content-type': 'text/javascript' },
@@ -484,4 +556,388 @@ test('public/sw.js validates MIME strictly, rejects HTML fallback for JS/JSON, a
   );
   assert.equal(storedPlayer, true);
   assert.ok(await staticCache.match('/assets/VisualizerPage-abc.js'));
+});
+
+test('public/sw.js manifest sync invalidates only changed/removed scores, notifies clients, refreshes current page and previews', async () => {
+  const fetchedCalls = [];
+  const { sw, caches, postedMessages } = loadSwSandbox({
+    fetch: async (input, init) => {
+      const url = typeof input === 'string' ? input : input.url;
+      const pathname = new URL(url, 'https://piano.ypw.io').pathname;
+      fetchedCalls.push({ pathname, cache: init?.cache });
+      if (pathname === '/scores/song-a.json') {
+        return new Response('{"notes":[{"midi":72}],"v":2}', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (pathname === '/previews/song-previews.v1.bin') {
+        return new Response(new Uint8Array([1, 2, 3, 4]), {
+          status: 200,
+          headers: { 'content-type': 'application/octet-stream' },
+        });
+      }
+      if (pathname === '/scores-manifest.json') {
+        return new Response(
+          JSON.stringify({
+            version: 'v2',
+            previewsHash: 'prev2222',
+            scores: {
+              'song-a': 'hashA222',
+              'song-b': 'hashB111',
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    },
+  });
+
+  const scoreCache = await caches.open(sw.SCORE_CACHE);
+  await sw.writeStoredManifest(scoreCache, {
+    version: 'v1',
+    previewsHash: 'prev1111',
+    scores: {
+      'song-a': 'hashA111',
+      'song-b': 'hashB111',
+      'song-removed': 'hashR111',
+    },
+  });
+
+  for (const [id, hash] of [
+    ['song-a', 'hashA111'],
+    ['song-b', 'hashB111'],
+    ['song-removed', 'hashR111'],
+  ]) {
+    await sw.putScoreWithLru(
+      new Request(`https://piano.ypw.io/scores/${id}.json`),
+      new Response(`{"id":"${id}","v":1}`, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+      hash,
+    );
+  }
+
+  const syncResult = await sw.syncScoresManifest({
+    force: true,
+    currentPageUrls: ['/scores/song-a.json', '/scores/song-b.json'],
+  });
+
+  assert.equal(syncResult.ok, true);
+  assert.deepEqual(new Set(syncResult.invalidatedUrls), new Set(['/scores/song-a.json', '/scores/song-removed.json']));
+  assert.equal(syncResult.previewsHashChanged, true);
+
+  // Unchanged song-b stays untouched (no refetch)
+  const songB = await (await scoreCache.match('/scores/song-b.json')).json();
+  assert.equal(songB.v, 1);
+  assert.equal(fetchedCalls.some((c) => c.pathname === '/scores/song-b.json'), false);
+
+  // Removed song is deleted
+  assert.equal(await scoreCache.match('/scores/song-removed.json'), undefined);
+
+  // Updated current-page song-a is immediately re-fetched with cache: 'no-cache' and new hash recorded
+  const songA = await (await scoreCache.match('/scores/song-a.json')).json();
+  assert.equal(songA.v, 2);
+  const songAFetch = fetchedCalls.find((c) => c.pathname === '/scores/song-a.json');
+  assert.equal(songAFetch?.cache, 'no-cache');
+  const lruAfter = await sw.readScoreLruMeta(scoreCache);
+  assert.equal(lruAfter.find((e) => e.url === '/scores/song-a.json')?.hash, 'hashA222');
+
+  // Manifest fetch used cache: 'no-cache'
+  assert.equal(fetchedCalls.find((c) => c.pathname === '/scores-manifest.json')?.cache, 'no-cache');
+
+  // Preview pack refreshed immediately when previewsHash changed
+  const previewCache = await caches.open(sw.PREVIEW_CACHE);
+  assert.equal(await sw.readStoredPreviewHash(previewCache), 'prev2222');
+  const previewBytes = new Uint8Array(await (await previewCache.match(sw.PREVIEW_PATH)).arrayBuffer());
+  assert.deepEqual([...previewBytes], [1, 2, 3, 4]);
+
+  // Clients notified with PIANOVIS_SCORES_INVALIDATED
+  assert.equal(postedMessages.length, 1);
+  assert.equal(postedMessages[0].type, 'PIANOVIS_SCORES_INVALIDATED');
+  assert.deepEqual(new Set(postedMessages[0].urls), new Set(['/scores/song-a.json', '/scores/song-removed.json']));
+});
+
+test('public/sw.js handleScoreJson uses no-cache revalidation and falls back to cache offline', async () => {
+  let online = true;
+  let serverVersion = 1;
+  const fetchModes = [];
+  const { sw } = loadSwSandbox({
+    fetch: async (_input, init) => {
+      fetchModes.push({ cache: init?.cache, credentials: init?.credentials });
+      if (!online) throw new TypeError('Failed to fetch');
+      return new Response(JSON.stringify({ v: serverVersion }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+
+  const makeEvent = (url) => {
+    const waitPromises = [];
+    return {
+      request: new Request(url),
+      waitUntil: (p) => waitPromises.push(p),
+      flush: () => Promise.all(waitPromises),
+    };
+  };
+
+  // Initial fetch populates cache
+  const ev1 = makeEvent('https://piano.ypw.io/scores/demo.json');
+  const res1 = await sw.handleScoreJson(ev1, '/scores/demo.json');
+  await ev1.flush();
+  assert.deepEqual(await res1.json(), { v: 1 });
+  assert.deepEqual(fetchModes[0], { cache: 'no-cache', credentials: 'same-origin' });
+
+  // Server updates -> immediate 200 replaces cache
+  serverVersion = 2;
+  const ev2 = makeEvent('https://piano.ypw.io/scores/demo.json');
+  const res2 = await sw.handleScoreJson(ev2, '/scores/demo.json');
+  await ev2.flush();
+  assert.deepEqual(await res2.json(), { v: 2 });
+
+  // Offline -> falls back seamlessly to cached v2
+  online = false;
+  const ev3 = makeEvent('https://piano.ypw.io/scores/demo.json');
+  const res3 = await sw.handleScoreJson(ev3, '/scores/demo.json');
+  await ev3.flush();
+  assert.deepEqual(await res3.json(), { v: 2 });
+});
+
+test('prefetchPageScores skips matching cached hashes, limits concurrency to 4, respects saveData, and aborts stale page queue', async () => {
+  const { caches } = createMemoryCacheStorage();
+  const scoreCache = await caches.open(mod.SCORE_CACHE_NAME);
+
+  // Pre-seed song-1 with matching hash and song-2 with stale hash
+  await scoreCache.put(
+    '/scores/song-1.json',
+    new Response('{"v":1}', { status: 200, headers: { 'content-type': 'application/json' } }),
+  );
+  await scoreCache.put(
+    '/scores/song-2.json',
+    new Response('{"v":1}', { status: 200, headers: { 'content-type': 'application/json' } }),
+  );
+  await scoreCache.put(
+    mod.SCORE_LRU_META_URL,
+    new Response(
+      JSON.stringify([
+        { url: '/scores/song-1.json', bytes: 7, ts: 1, hash: 'h1' },
+        { url: '/scores/song-2.json', bytes: 7, ts: 2, hash: 'h2-old' },
+      ]),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    ),
+  );
+
+  const manifest = {
+    version: 'm1',
+    previewsHash: 'p1',
+    scores: {
+      'song-1': 'h1',
+      'song-2': 'h2-new',
+      'song-3': 'h3',
+      'song-4': 'h4',
+      'song-5': 'h5',
+      'song-6': 'h6',
+      'song-7': 'h7',
+      'song-8': 'h8',
+    },
+  };
+
+  // 1. saveData=true skips all fetches
+  let saveDataFetches = 0;
+  await new Promise((resolve) => {
+    const cancel = mod.prefetchPageScores(['/scores/song-3.json'], {
+      saveData: true,
+      scheduleIdle: false,
+      waitForServiceWorker: false,
+      cachesApi: caches,
+      manifest,
+      fetchFn: async () => {
+        saveDataFetches += 1;
+        return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+      },
+    });
+    assert.equal(typeof cancel, 'function');
+    setTimeout(resolve, 20);
+  });
+  assert.equal(saveDataFetches, 0);
+
+  // 2. Skips song-1 (matching hash), fetches song-2 (stale hash) + song-3..8 with concurrency <= 4
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const requested = [];
+  const summary = await new Promise((resolve) => {
+    mod.prefetchPageScores(
+      [
+        '/scores/song-1.json',
+        '/scores/song-1.json', // duplicate should be deduped
+        '/scores/song-2.json',
+        '/scores/song-3.json',
+        '/scores/song-4.json',
+        '/scores/song-5.json',
+        '/scores/song-6.json',
+        '/scores/song-7.json',
+        '/scores/song-8.json',
+      ],
+      {
+        saveData: false,
+        scheduleIdle: false,
+        waitForServiceWorker: false,
+        cachesApi: caches,
+        manifest,
+        concurrency: 4,
+        onComplete: resolve,
+        fetchFn: async (url) => {
+          requested.push(url);
+          inFlight += 1;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+          await new Promise((r) => setTimeout(r, 15));
+          inFlight -= 1;
+          return new Response(JSON.stringify({ url, fresh: true }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        },
+      },
+    );
+  });
+
+  assert.equal(summary.total, 8);
+  assert.equal(summary.skipped, 1);
+  assert.equal(summary.fetched, 7);
+  assert.equal(summary.aborted, false);
+  assert.equal(requested.includes('/scores/song-1.json'), false, 'matching cached song must skip network');
+  assert.equal(requested.includes('/scores/song-2.json'), true, 'stale hash song must refetch');
+  assert.ok(maxInFlight <= 4 && maxInFlight >= 2, `expected bounded concurrency <= 4, got ${maxInFlight}`);
+
+  // 3. Re-running same page now skips all 8 with ZERO network requests
+  let secondRunFetches = 0;
+  const summary2 = await new Promise((resolve) => {
+    mod.prefetchPageScores(
+      [
+        '/scores/song-1.json',
+        '/scores/song-2.json',
+        '/scores/song-3.json',
+        '/scores/song-4.json',
+        '/scores/song-5.json',
+        '/scores/song-6.json',
+        '/scores/song-7.json',
+        '/scores/song-8.json',
+      ],
+      {
+        saveData: false,
+        scheduleIdle: false,
+        waitForServiceWorker: false,
+        cachesApi: caches,
+        manifest,
+        onComplete: resolve,
+        fetchFn: async () => {
+          secondRunFetches += 1;
+          return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+        },
+      },
+    );
+  });
+  assert.equal(secondRunFetches, 0);
+  assert.equal(summary2.skipped, 8);
+  assert.equal(summary2.fetched, 0);
+
+  // 4. Calling cleanup cancels pending queue via AbortController
+  const page2Requested = [];
+  let abortedFlag = false;
+  const page2Done = new Promise((resolve) => {
+    const cancel = mod.prefetchPageScores(
+      ['/scores/p2-1.json', '/scores/p2-2.json', '/scores/p2-3.json', '/scores/p2-4.json', '/scores/p2-5.json', '/scores/p2-6.json'],
+      {
+        saveData: false,
+        scheduleIdle: false,
+        waitForServiceWorker: false,
+        cachesApi: caches,
+        manifest: { scores: {} },
+        concurrency: 2,
+        onComplete: resolve,
+        fetchFn: async (url, init) => {
+          page2Requested.push(url);
+          await new Promise((resolveDelay, rejectDelay) => {
+            const t = setTimeout(resolveDelay, 50);
+            init?.signal?.addEventListener('abort', () => {
+              abortedFlag = true;
+              clearTimeout(t);
+              rejectDelay(new DOMException('Aborted', 'AbortError'));
+            }, { once: true });
+          });
+          return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+        },
+      },
+    );
+    setTimeout(cancel, 10);
+  });
+  const page2Summary = await page2Done;
+  assert.equal(page2Summary.aborted, true);
+  assert.equal(abortedFlag, true);
+  assert.ok(page2Requested.length < 6, `expected aborted queue to skip remaining URLs, fetched ${page2Requested.length}`);
+});
+
+test('invalidateLoadedScoreCache evicts targeted songs from LOADED_SONG_CACHE and forces fresh fetch', async () => {
+  const sampleEntry = mod.SONG_CATALOG.find((entry) => Boolean(entry.scoreUrl && entry.slug));
+  assert.ok(sampleEntry, 'expected at least one external score entry');
+
+  const originalFetch = globalThis.fetch;
+  let fetchCount = 0;
+  globalThis.fetch = async (url, init) => {
+    fetchCount += 1;
+    assert.equal(init?.cache, 'no-cache');
+    return new Response(
+      JSON.stringify({
+        notes: [
+          {
+            id: `n-${fetchCount}`,
+            midi: 60 + fetchCount,
+            startBeat: 0,
+            durationBeats: 1,
+            velocity: 80,
+            hand: 'right',
+            finger: 1,
+          },
+        ],
+        pedalEvents: [],
+        dynamics: [],
+        totalBeats: 4,
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  };
+
+  try {
+    mod.invalidateLoadedScoreCache();
+    const first = await mod.loadSongBySlug(sampleEntry.slug);
+    assert.equal(fetchCount, 1);
+    assert.equal(first.notes[0].midi, 61);
+
+    // Subsequent call uses in-memory cache (no new fetch)
+    const cached = await mod.loadSongBySlug(sampleEntry.slug);
+    assert.equal(fetchCount, 1);
+    assert.equal(cached.notes[0].midi, 61);
+
+    // Invalidate a different song: target remains cached
+    const removedOther = mod.invalidateLoadedScoreCache(['/scores/non-existent-song.json']);
+    assert.equal(removedOther, 0);
+    await mod.loadSongBySlug(sampleEntry.slug);
+    assert.equal(fetchCount, 1);
+
+    // Invalidate target URL: evicted from memory, next load fetches fresh v2
+    const removed = mod.invalidateLoadedScoreCache([sampleEntry.scoreUrl]);
+    assert.equal(removed, 1);
+    const refreshed = await mod.loadSongBySlug(sampleEntry.slug);
+    assert.equal(fetchCount, 2);
+    assert.equal(refreshed.notes[0].midi, 62);
+  } finally {
+    globalThis.fetch = originalFetch;
+    mod.invalidateLoadedScoreCache();
+  }
 });

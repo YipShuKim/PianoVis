@@ -1,0 +1,146 @@
+import type {
+  DifficultyGrade,
+  KeySignature,
+  PreviewNote,
+  SongDefinition,
+  SongNames,
+  TimeSignature,
+  TimeSignatureChange,
+} from './piano';
+
+/** Open violin strings ordered lowest to highest: G3(55), D4(62), A4(69), E5(76). */
+export type ViolinStringIndex = 0 | 1 | 2 | 3;
+export type ViolinStringName = 'G' | 'D' | 'A' | 'E';
+/** Left-hand finger: 0 = open string, 1 = index, 2 = middle, 3 = ring, 4 = pinky. */
+export type ViolinFinger = 0 | 1 | 2 | 3 | 4;
+export type BowDirection = 'down' | 'up';
+export type ViolinArticulation =
+  | 'legato'
+  | 'detache'
+  | 'staccato'
+  | 'spiccato'
+  | 'pizzicato'
+  | 'marcato'
+  | 'tremolo';
+export type ViolinCameraPreset =
+  | 'third-person'
+  | 'first-person'
+  | 'fingerboard'
+  | 'bowing';
+export type ViolinVisualMode = 'stage' | 'sheet';
+export type ViolinCategory =
+  | 'beginner'
+  | 'etude'
+  | 'baroque'
+  | 'classical'
+  | 'romantic'
+  | 'virtuoso';
+
+export interface ViolinNotePlan {
+  noteId: string;
+  midi: number;
+  startBeat: number;
+  durationBeats: number;
+  velocity: number;
+  stringIndex: ViolinStringIndex;
+  stringName: ViolinStringName;
+  finger: ViolinFinger;
+  /** Hand position along the fingerboard (1..7). */
+  position: number;
+  /** Semitones above the open string pitch (>= 0). */
+  semitoneOffset: number;
+  bowDirection: BowDirection;
+  slurGroupId?: number;
+  articulation: ViolinArticulation;
+  /** Normalized expressive vibrato depth [0..1]. */
+  vibratoDepth: number;
+  isDoubleStop?: boolean;
+}
+
+export interface ViolinSongCatalogEntry {
+  id: string;
+  slug: string;
+  instrument: 'violin';
+  titleZh: string;
+  titleEn: string;
+  composer: string;
+  category: ViolinCategory;
+  difficulty: DifficultyGrade;
+  difficultyLabel: string;
+  bpm: number;
+  tempoMarking: string;
+  timeSignature: TimeSignature;
+  timeSignatureChanges?: TimeSignatureChange[];
+  keySignature: KeySignature;
+  pickupBeats?: number;
+  totalBeats: number;
+  noteCount: number;
+  description: string;
+  techniqueFocus: string[];
+  accentColor: string;
+  previewNotes: PreviewNote[];
+  names?: SongNames;
+  year?: string;
+  eraOrStyle?: string;
+  detailedIntro: string;
+  detailedIntroEn: string;
+  practiceTips: string[];
+  practiceTipsEn: string[];
+}
+
+export interface ViolinSongDefinition extends SongDefinition {
+  instrument: 'violin';
+  violinCategory: ViolinCategory;
+  detailedIntroEn?: string;
+  practiceTipsEn?: string[];
+  violinPlans?: ViolinNotePlan[];
+}
+
+export interface ViolinVisualizerSettings {
+  mode: ViolinVisualMode;
+  tempoScale: number;
+  showBow: boolean;
+  showFingerMarkers: boolean;
+  showNoteHighway: boolean;
+  showStringLabels: boolean;
+  showPositionGuide: boolean;
+  showBowingMarks: boolean;
+  showDynamics: boolean;
+  metronomeEnabled: boolean;
+  solfegeSystem: 'fixed' | 'movable';
+  cameraPreset: ViolinCameraPreset;
+  highwaySpeed: number;
+  volume: number;
+  reverbMix: number;
+}
+
+export const DEFAULT_VIOLIN_SETTINGS: ViolinVisualizerSettings = {
+  mode: 'stage',
+  tempoScale: 1,
+  showBow: true,
+  showFingerMarkers: true,
+  showNoteHighway: true,
+  showStringLabels: true,
+  showPositionGuide: true,
+  showBowingMarks: true,
+  showDynamics: true,
+  metronomeEnabled: false,
+  solfegeSystem: 'fixed',
+  cameraPreset: 'third-person',
+  highwaySpeed: 1.0,
+  volume: 0.85,
+  reverbMix: 0.28,
+};
+
+export interface ManualViolinNote {
+  midi: number;
+  stringIndex: ViolinStringIndex;
+}
+
+export interface ViolinSceneCallbacks {
+  onUserNoteOn?: (midi: number, stringIndex: ViolinStringIndex, velocity: number) => void;
+  onUserNoteOff?: (midi: number) => void;
+  onCameraAdjusted?: (adjusted: boolean) => void;
+  onContextLost?: () => void;
+  onContextRestored?: () => void;
+}

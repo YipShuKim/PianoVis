@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import type { SongCategory } from '../types/piano';
+import type { ViolinCameraPreset, ViolinCategory } from '../types/violin';
 
 export type AppLanguage = 'zh' | 'en';
 export type AppTheme = 'dark' | 'light';
@@ -189,6 +190,48 @@ export const CATEGORY_BADGES_BY_LANG: Readonly<
     modern: 'Modern',
     ost: 'OST',
     pop: 'Pop',
+  },
+};
+
+export const VIOLIN_CATEGORY_LABELS_BY_LANG: Readonly<
+  Record<AppLanguage, Readonly<Record<ViolinCategory, string>>>
+> = {
+  zh: {
+    beginner: '启蒙入门',
+    etude: '练习曲',
+    baroque: '巴洛克',
+    classical: '古典时期',
+    romantic: '浪漫派',
+    virtuoso: '炫技名曲',
+  },
+  en: {
+    beginner: 'Beginner',
+    etude: 'Etudes',
+    baroque: 'Baroque',
+    classical: 'Classical',
+    romantic: 'Romantic',
+    virtuoso: 'Virtuoso',
+  },
+};
+
+export const VIOLIN_CATEGORY_BADGES_BY_LANG: Readonly<
+  Record<AppLanguage, Readonly<Record<ViolinCategory, string>>>
+> = {
+  zh: {
+    beginner: '启蒙',
+    etude: '练习曲',
+    baroque: '巴洛克',
+    classical: '古典',
+    romantic: '浪漫',
+    virtuoso: '炫技',
+  },
+  en: {
+    beginner: 'Beginner',
+    etude: 'Etude',
+    baroque: 'Baroque',
+    classical: 'Classical',
+    romantic: 'Romantic',
+    virtuoso: 'Virtuoso',
   },
 };
 
@@ -415,6 +458,49 @@ export interface UiTextBundle {
     fixedDoBadge: string;
     hideBarTitle: string;
     showBarBtn: string;
+  };
+  violin: {
+    instrumentPiano: string;
+    instrumentViolin: string;
+    instrumentSwitcherAria: string;
+    subtitle: string;
+    pillStrings: string;
+    pillBowing: string;
+    pillModes: string;
+    searchPlaceholder: string;
+    repertoireHeading: string;
+    modeStage: string;
+    modeSheet: string;
+    backToViolinLibrary: string;
+    cameraChoices: Readonly<{ value: ViolinCameraPreset; label: string; title: string }[]>;
+    stringLabel: string;
+    fingerLabel: string;
+    openString: string;
+    positionLabel: (pos: number) => string;
+    downBow: string;
+    upBow: string;
+    loopSetA: string;
+    loopSetB: string;
+    loopClear: string;
+    loopLabel: string;
+    settingsTitle: string;
+    showBow: string;
+    showBowDesc: string;
+    showFingerMarkers: string;
+    showFingerMarkersDesc: string;
+    showNoteHighway: string;
+    showNoteHighwayDesc: string;
+    showStringLabels: string;
+    showStringLabelsDesc: string;
+    showPositionGuide: string;
+    showPositionGuideDesc: string;
+    showBowingMarks: string;
+    showBowingMarksDesc: string;
+    showDynamics: string;
+    showDynamicsDesc: string;
+    highwaySpeed: string;
+    reverbMix: string;
+    footerHint: string;
   };
 }
 
@@ -662,6 +748,54 @@ const UI_TEXT_ZH: UiTextBundle = {
     hideBarTitle: '隐藏主旋律唱音栏',
     showBarBtn: '唱音栏',
   },
+  violin: {
+    instrumentPiano: '钢琴',
+    instrumentViolin: '小提琴',
+    instrumentSwitcherAria: '乐器切换',
+    subtitle: '3D 小提琴可视化演奏、把位指法与弓法练习',
+    pillStrings: '四弦把位指板',
+    pillBowing: '实时弓法演示',
+    pillModes: '3D 舞台 / 五线谱',
+    searchPlaceholder: '搜索曲名、作曲家、巴赫、维瓦尔第、帕格尼尼或调号…',
+    repertoireHeading: '小提琴曲库',
+    modeStage: '3D 舞台',
+    modeSheet: '五线谱',
+    backToViolinLibrary: '小提琴曲库',
+    cameraChoices: [
+      { value: 'third-person', label: '第三视角', title: '第三视角 · 观演全景 (1)' },
+      { value: 'first-person', label: '第一视角', title: '第一视角 · 演奏者视点 (2)' },
+      { value: 'fingerboard', label: '指板特写', title: '左手把位指板特写 (3)' },
+      { value: 'bowing', label: '运弓特写', title: '右手运弓与琴码特写 (4)' },
+    ],
+    stringLabel: '弦',
+    fingerLabel: '指',
+    openString: '空弦',
+    positionLabel: (pos: number) => `${pos} 把位`,
+    downBow: '下弓',
+    upBow: '上弓',
+    loopSetA: '设为 A 点',
+    loopSetB: '设为 B 点并循环',
+    loopClear: '取消 A-B 循环',
+    loopLabel: 'A-B 循环',
+    settingsTitle: '小提琴演奏设置',
+    showBow: '显示琴弓',
+    showBowDesc: '实时演示上下弓运行与贴弦触点',
+    showFingerMarkers: '按弦指位标记',
+    showFingerMarkersDesc: '在指板上高亮左手按弦手指与音准位置',
+    showNoteHighway: '音符引导带',
+    showNoteHighwayDesc: '在舞台底部显示四弦视奏引导带，并在指板表面呈现预判圆环',
+    showStringLabels: '琴弦标签',
+    showStringLabelsDesc: '在琴弦末端显示 G / D / A / E 弦标识',
+    showPositionGuide: '把位参考线',
+    showPositionGuideDesc: '标示 1–7 把位分区与换把提示',
+    showBowingMarks: '弓法与指法标记',
+    showBowingMarksDesc: '在五线谱上显示 ⊓/∨ 弓向与 0–4 指法',
+    showDynamics: '力度动态响应',
+    showDynamicsDesc: '音符亮度与弓速随强弱记号变化',
+    highwaySpeed: '轨道流速',
+    reverbMix: '音乐厅混响',
+    footerHint: '打开曲目即可体验 3D 指板按弦与运弓演示，支持点击指板试音与 1–4 视角切换',
+  },
 };
 
 const UI_TEXT_EN: UiTextBundle = {
@@ -907,6 +1041,54 @@ const UI_TEXT_EN: UiTextBundle = {
     fixedDoBadge: 'Fixed Do',
     hideBarTitle: 'Hide lead solfège bar',
     showBarBtn: 'Solfège Bar',
+  },
+  violin: {
+    instrumentPiano: 'Piano',
+    instrumentViolin: 'Violin',
+    instrumentSwitcherAria: 'Switch instrument',
+    subtitle: '3D violin visualizer, fingerboard positions & bowing guide',
+    pillStrings: 'G–D–A–E Fingerboard',
+    pillBowing: 'Live Bowing Motion',
+    pillModes: '3D Stage / Sheet',
+    searchPlaceholder: 'Search titles, composers, Bach, Vivaldi, Paganini, or key…',
+    repertoireHeading: 'Violin Repertoire',
+    modeStage: '3D Stage',
+    modeSheet: 'Sheet',
+    backToViolinLibrary: 'Violin Library',
+    cameraChoices: [
+      { value: 'third-person', label: '3rd Person', title: 'Third-Person Concert View (1)' },
+      { value: 'first-person', label: '1st Person', title: 'First-Person Player POV (2)' },
+      { value: 'fingerboard', label: 'Fingerboard', title: 'Left-Hand Fingerboard Close-Up (3)' },
+      { value: 'bowing', label: 'Bowing', title: 'Bridge & Bowing Angle (4)' },
+    ],
+    stringLabel: 'Str',
+    fingerLabel: 'Fing',
+    openString: 'Open',
+    positionLabel: (pos: number) => `Pos ${pos}`,
+    downBow: 'Down',
+    upBow: 'Up',
+    loopSetA: 'Set Loop A',
+    loopSetB: 'Set Loop B',
+    loopClear: 'Clear A-B Loop',
+    loopLabel: 'A-B Loop',
+    settingsTitle: 'Violin Playback Settings',
+    showBow: 'Show Bow',
+    showBowDesc: 'Animate down-bow / up-bow strokes and string contact',
+    showFingerMarkers: 'Finger Markers',
+    showFingerMarkersDesc: 'Highlight left-hand finger stops on the fingerboard',
+    showNoteHighway: 'Note Guide Ribbon',
+    showNoteHighwayDesc: 'Show 4-string sight-reading ribbon and on-fingerboard anticipation rings',
+    showStringLabels: 'String Labels',
+    showStringLabelsDesc: 'Display G / D / A / E string indicators',
+    showPositionGuide: 'Position Guide',
+    showPositionGuideDesc: 'Show hand position zones (1st–7th) along the neck',
+    showBowingMarks: 'Bowing & Finger Marks',
+    showBowingMarksDesc: 'Show ⊓/∨ bow direction and 0–4 fingering on sheet music',
+    showDynamics: 'Dynamic Response',
+    showDynamicsDesc: 'Scale glow and bow velocity with musical dynamics',
+    highwaySpeed: 'Highway Speed',
+    reverbMix: 'Hall Reverb',
+    footerHint: 'Open a piece for 3D fingerboard & bowing playback, click strings to audition, or press 1–4 for cameras',
   },
 };
 

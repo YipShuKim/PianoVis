@@ -5909,3 +5909,370 @@ input:focus-visible {
 [data-theme="light"] .drawer-version-row {
   border-top-color: rgba(15, 23, 42, 0.1);
 }
+
+/* ==========================================================================
+   Piano / Violin Instrument Switcher & Violin Visualizer UI
+   ========================================================================== */
+
+.instrument-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(15, 19, 28, 0.88);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  flex-shrink: 0;
+}
+
+.instrument-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--slate);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition: background 0.2s var(--ease-out), color 0.2s var(--ease-out),
+    box-shadow 0.2s var(--ease-out);
+}
+
+.instrument-switch-btn:hover {
+  color: var(--ivory);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.instrument-switch-btn.active {
+  color: #161005;
+  background: linear-gradient(135deg, #fde68a 0%, #f5c85b 55%, #d4af37 100%);
+  box-shadow: 0 2px 10px rgba(212, 175, 55, 0.34);
+}
+
+[data-theme="light"] .instrument-switcher {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .instrument-switch-btn {
+  color: #475569;
+}
+
+[data-theme="light"] .instrument-switch-btn:hover {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .instrument-switch-btn.active {
+  color: #161005;
+  background: linear-gradient(135deg, #fde68a 0%, #f5b942 60%, #d4961a 100%);
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.28);
+}
+
+/* Violin category pill colors */
+.cat-pill.cat-violin-beginner {
+  background: rgba(52, 211, 153, 0.14);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.34);
+}
+.cat-pill.cat-violin-etude {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.34);
+}
+.cat-pill.cat-violin-baroque {
+  background: rgba(212, 175, 55, 0.16);
+  color: #fcd34d;
+  border-color: rgba(212, 175, 55, 0.38);
+}
+.cat-pill.cat-violin-classical {
+  background: rgba(167, 139, 250, 0.15);
+  color: #c4b5fd;
+  border-color: rgba(167, 139, 250, 0.36);
+}
+.cat-pill.cat-violin-romantic {
+  background: rgba(251, 113, 133, 0.15);
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.36);
+}
+.cat-pill.cat-violin-virtuoso {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+[data-theme="light"] .cat-pill.cat-violin-beginner {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.34);
+}
+[data-theme="light"] .cat-pill.cat-violin-etude {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.34);
+}
+[data-theme="light"] .cat-pill.cat-violin-baroque {
+  background: rgba(180, 125, 18, 0.13);
+  color: #854d0e;
+  border-color: rgba(180, 125, 18, 0.36);
+}
+[data-theme="light"] .cat-pill.cat-violin-classical {
+  background: rgba(124, 58, 237, 0.11);
+  color: #6d28d9;
+  border-color: rgba(124, 58, 237, 0.32);
+}
+[data-theme="light"] .cat-pill.cat-violin-romantic {
+  background: rgba(225, 29, 72, 0.11);
+  color: #be123c;
+  border-color: rgba(225, 29, 72, 0.32);
+}
+[data-theme="light"] .cat-pill.cat-violin-virtuoso {
+  background: rgba(217, 119, 6, 0.13);
+  color: #b45309;
+  border-color: rgba(217, 119, 6, 0.38);
+}
+
+/* Live Violin Stage HUD Pill */
+.violin-live-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(11, 14, 22, 0.78);
+  border: 1px solid var(--border-hairline);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  font-size: 0.75rem;
+  color: var(--ivory-muted);
+  pointer-events: none;
+}
+
+.violin-hud-note {
+  font-weight: 700;
+  color: var(--gold-bright);
+  min-width: 28px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.violin-hud-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--border-hairline);
+}
+
+.violin-hud-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ivory);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.violin-hud-bow {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.violin-hud-bow.is-down {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.38);
+}
+
+.violin-hud-bow.is-up {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+}
+
+.violin-hud-measure {
+  color: var(--slate);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .violin-live-hud-pill {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
+  color: #334155;
+}
+
+[data-theme="light"] .violin-hud-note {
+  color: #b45309;
+}
+
+[data-theme="light"] .violin-hud-chip {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+}
+
+[data-theme="light"] .violin-hud-bow.is-down {
+  background: rgba(217, 119, 6, 0.14);
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.38);
+}
+
+[data-theme="light"] .violin-hud-bow.is-up {
+  background: rgba(2, 132, 199, 0.14);
+  color: #075985;
+  border-color: rgba(2, 132, 199, 0.38);
+}
+
+[data-theme="light"] .violin-hud-measure {
+  color: #475569;
+}
+
+/* A-B Loop Region Overlay on Timeline */
+.violin-loop-region {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(212, 175, 55, 0.22);
+  border-left: 2px solid var(--gold-bright);
+  border-right: 2px solid var(--gold-bright);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Subtle Top-Right POV Quick Switcher (3rd Person / 1st Person) */
+.violin-pov-switcher {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 14;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(11, 14, 22, 0.76);
+  border: 1px solid var(--border-hairline);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+.violin-pov-btn {
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--slate);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.18s var(--ease-out), color 0.18s var(--ease-out),
+    box-shadow 0.18s var(--ease-out);
+}
+
+.violin-pov-btn:hover {
+  color: var(--ivory);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.violin-pov-btn.active {
+  color: #161005;
+  background: linear-gradient(135deg, #fde68a 0%, #f5c85b 55%, #d4af37 100%);
+  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.32);
+}
+
+[data-theme="light"] .violin-pov-switcher {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="light"] .violin-pov-btn {
+  color: #475569;
+}
+
+[data-theme="light"] .violin-pov-btn:hover {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .violin-pov-btn.active {
+  color: #161005;
+  background: linear-gradient(135deg, #fde68a 0%, #f5b942 60%, #d4961a 100%);
+}
+
+/* Horizontal 4-String Sight-Reading Ribbon */
+.violin-sight-ribbon {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  height: 92px;
+  z-index: 12;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(10, 13, 21, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.violin-sight-ribbon-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+[data-theme="light"] .violin-sight-ribbon {
+  background: rgba(252, 249, 243, 0.86);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+@media (max-width: 760px) {
+  .violin-pov-switcher {
+    display: none;
+  }
+  .violin-sight-ribbon {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    height: 82px;
+    border-radius: 11px;
+  }
+}
+
+@media (max-width: 640px) {
+  .violin-live-hud-pill {
+    padding: 4px 9px;
+    gap: 5px;
+    font-size: 0.68rem;
+  }
+  .violin-hud-measure {
+    display: none;
+  }
+  .instrument-switch-btn {
+    padding: 0 9px;
+    font-size: 0.7rem;
+  }
+}

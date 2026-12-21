@@ -147,11 +147,11 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const heldKeysRef = useRef<Map<string, number>>(new Map());
   const autoPlayRef = useRef<{ startup: Promise<void>; timer?: number } | null>(null);
   const [manualActiveNotes, setManualActiveNotes] = useState<number[]>([]);
-  const [shiftPedal, setShiftPedal] = useState(false);
-  const [pointerPedal, setPointerPedal] = useState(false);
-  const manualPedal = shiftPedal || pointerPedal;
-  const manualPedalRef = useRef(manualPedal);
-  manualPedalRef.current = manualPedal;
+  const [manualPedal, setManualPedal] = useState(false);
+  const manualPedalRef = useRef(false);
+  const scorePedalRef = useRef<boolean>(false);
+  const heldShiftCodesRef = useRef(new Set<string>());
+  const pointerPedalRef = useRef(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -289,27 +289,46 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const lastMeasureLangRef = useRef<AppLanguage>(lang);
   const lastDynamicRef = useRef<DynamicMarking | null>(null);
   const lastDynamicLangRef = useRef<AppLanguage>(lang);
-  const lastPedalUiRef = useRef<boolean | null>(null);
   const lastVelocityPctRef = useRef<number>(-1);
 
   const beatUnitFactor = song.timeSignature.denominator === 8 ? 2 : 1;
   const beatUnitFactorRef = useRef(beatUnitFactor);
   beatUnitFactorRef.current = beatUnitFactor;
 
-  // Ensure snapshotRef and imperative pedal UI always reflect manual sustain pedal immediately
-  useEffect(() => {
-    const cur = snapshotRef.current;
-    const mergedPedal = cur.pedalActive || manualPedal;
-    if (mergedPedal !== cur.pedalActive) {
-      snapshotRef.current = { ...cur, pedalActive: mergedPedal };
+  const syncEffectivePedal = useCallback((next?: PlaybackSnapshot) => {
+    const effective = scorePedalRef.current || manualPedalRef.current;
+    const snapshot = next ?? snapshotRef.current;
+    if (next || snapshot.pedalActive !== effective) {
+      snapshotRef.current = snapshot.pedalActive === effective
+        ? snapshot
+        : { ...snapshot, pedalActive: effective };
       sceneWakeRef.current?.();
     }
-    if (mergedPedal !== lastPedalUiRef.current) {
-      lastPedalUiRef.current = mergedPedal;
-      pedalBadgeRef.current?.classList.toggle('active', mergedPedal);
-      pedalUpdaterRef.current?.(mergedPedal);
-    }
-  }, [manualPedal]);
+    pedalBadgeRef.current?.classList.toggle('active', effective);
+    pedalUpdaterRef.current?.(effective);
+  }, []);
+
+  useEffect(() => {
+    syncEffectivePedal();
+  }, [manualPedal, settings.showPedal, syncEffectivePedal]);
+
+  const updateManualPedal = useCallback((nextShift: boolean, nextPointer: boolean) => {
+    pointerPedalRef.current = nextPointer;
+    const nextManual = nextShift || nextPointer;
+    manualPedalRef.current = nextManual;
+    pianoAudio.setManualPedal(nextManual);
+    syncEffectivePedal();
+    setManualPedal(nextManual);
+  }, [syncEffectivePedal]);
+
+  const handlePointerPedal = useCallback((pressed: boolean) => {
+    updateManualPedal(heldShiftCodesRef.current.size > 0, pressed);
+  }, [updateManualPedal]);
+
+  const clearManualPedal = useCallback(() => {
+    heldShiftCodesRef.current.clear();
+    updateManualPedal(false, false);
+  }, [updateManualPedal]);
 
   const clearAutoPlayTimer = useCallback(() => {
     window.clearTimeout(autoPlayRef.current?.timer);
@@ -361,13 +380,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       }
     }
 
-    const effectivePedal = next.pedalActive || manualPedalRef.current;
-    if (effectivePedal !== lastPedalUiRef.current) {
-      lastPedalUiRef.current = effectivePedal;
-      pedalBadgeRef.current?.classList.toggle('active', effectivePedal);
-      pedalUpdaterRef.current?.(effectivePedal);
-    }
-
     const velEl = velocityFillRef.current;
     if (velEl) {
       let peak = 0;
@@ -405,7 +417,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     lastMeasureNumRef.current = -1;
     lastBeatNumRef.current = -1;
     lastDynamicRef.current = null;
-    lastPedalUiRef.current = null;
+    scorePedalRef.current = false;
     lastVelocityPctRef.current = -1;
     lastSheetEmitTsRef.current = 0;
     lastSheetActiveKeyRef.current = '';
@@ -417,15 +429,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         engine.pause();
         return;
       }
-      const merged = manualPedalRef.current && !next.pedalActive
-        ? { ...next, pedalActive: true }
-        : next;
-      snapshotRef.current = merged;
+      scorePedalRef.current = next.pedalActive;
+      syncEffectivePedal(next);
 
       // Fast imperative DOM updates (zero React re-renders)
       syncDomFromSnapshot(next);
       leadBeatUpdaterRef.current?.(next.currentBeat, next.currentTimeSec);
-      sceneWakeRef.current?.();
       sheetWakeRef.current?.();
 
       // Discrete HUD / ControlBar React state (guarded to avoid per-frame closure allocations)
@@ -480,7 +489,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       pianoAudio.noteOff(note.midi, note.id, when);
     });
     const unsubPedal = engine.onPedalChange((active, when) => {
-      pianoAudio.setPedal(active || manualPedalRef.current, when);
+      pianoAudio.setScorePedal(active, when);
     });
     const unsubMetro = engine.onMetronomeBeat((isAccent, _beatNumber, when) => {
       metronomeAudio.playBeat(isAccent, Math.min(1, settingsRef.current.volume * 0.72), when);
@@ -523,12 +532,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     });
 
     const initialSnap = engine.getSnapshot();
-    snapshotRef.current = manualPedalRef.current
-      ? { ...initialSnap, pedalActive: true }
-      : initialSnap;
+    scorePedalRef.current = initialSnap.pedalActive;
+    syncEffectivePedal(initialSnap);
     setSheetSnapshot(initialSnap);
     syncDomFromSnapshot(initialSnap);
-    sceneWakeRef.current?.();
     sheetWakeRef.current?.();
 
     clearAutoPlayTimer();
@@ -551,13 +558,15 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       engine.setClockSource(null);
       engine.dispose();
       engineRef.current = null;
+      scorePedalRef.current = false;
+      clearManualPedal();
       pianoAudio.stopAll();
       metronomeAudio.stopAll();
       solfegeVoiceAudio.stopAll();
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
     };
-  }, [song, clearAutoPlayTimer, cancelPlayLagMeasure, syncDomFromSnapshot]);
+  }, [song, clearAutoPlayTimer, cancelPlayLagMeasure, syncDomFromSnapshot, syncEffectivePedal, clearManualPedal]);
 
   // Preserve the original 500 ms for samples and hands to settle after WebGL
   // initialization. A manual transport action can cancel this even before mount.
@@ -598,21 +607,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       if (settings.showDynamics) {
         lastVelocityPctRef.current = -1;
       }
-      if (settings.showPedal) {
-        lastPedalUiRef.current = null;
-      }
       syncDomFromSnapshot(snapshotRef.current);
     }
   }, [settings, syncDomFromSnapshot]);
-
-  // Forward manual sustain pedal changes immediately without clobbering
-  // lookahead score pedal transitions scheduled by PlaybackEngine.
-  const prevManualPedalRef = useRef<boolean>(manualPedal);
-  useEffect(() => {
-    if (prevManualPedalRef.current === manualPedal) return;
-    prevManualPedalRef.current = manualPedal;
-    pianoAudio.setPedal(manualPedal || snapshotRef.current.pedalActive);
-  }, [manualPedal]);
 
   const unlockAudioFromGesture = useCallback(() => {
     const engine = engineRef.current;
@@ -694,6 +691,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       );
     };
 
+    const isShift = (e: KeyboardEvent) =>
+      e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight';
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
@@ -707,9 +707,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
       if (isEditableTarget(e.target)) return;
 
-      if (e.key === 'Shift') {
+      if (isShift(e)) {
         if (!e.repeat) {
-          setShiftPedal(true);
+          heldShiftCodesRef.current.add(e.code || e.key);
+          updateManualPedal(true, pointerPedalRef.current);
         }
         return;
       }
@@ -736,9 +737,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Shift') {
-        setShiftPedal(false);
-        return;
+      const held = heldShiftCodesRef.current;
+      if (isShift(e) || (!e.shiftKey && held.size > 0)) {
+        held.delete(e.code || e.key);
+        if (!e.shiftKey) held.clear();
+        updateManualPedal(held.size > 0, pointerPedalRef.current);
+        if (isShift(e)) return;
       }
       const key = e.key.toLowerCase();
       const midi = heldKeysRef.current.get(key);
@@ -755,8 +759,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       });
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
-      setShiftPedal(false);
-      setPointerPedal(false);
+      clearManualPedal();
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -767,7 +770,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [drawerOpen, infoOpen, handleRestart, handleTogglePlay, syncManualSet]);
+  }, [drawerOpen, infoOpen, handleRestart, handleTogglePlay, syncManualSet, updateManualPedal, clearManualPedal]);
 
   // State changes can arrive either side of the resume promise on WebKit.
   useEffect(() => {
@@ -800,6 +803,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const handleHide = () => {
       if (hidden) return;
       hidden = true;
+      clearManualPedal();
       hiddenAtRef.current = performance.now();
       wasRunningBeforeHide = pianoAudio.isAudioRunning();
       cancelPlayLagMeasure();
@@ -871,7 +875,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       window.removeEventListener('pagehide', handleHide);
       window.removeEventListener('popstate', onPopState);
     };
-  }, [clearAutoPlayTimer, cancelPlayLagMeasure, requestPlayback, startPlaybackIfReady]);
+  }, [clearAutoPlayTimer, cancelPlayLagMeasure, requestPlayback, startPlaybackIfReady, clearManualPedal]);
 
   useEffect(() => {
     const onGesture = (e: Event) => {
@@ -1078,7 +1082,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
           {settings.showPedal && (
             <span
               ref={pedalBadgeRef}
-              className={`hud-badge hud-badge-pedal ${manualPedal ? 'active' : ''}`}
+              className="hud-badge hud-badge-pedal"
               title={
                 lang === 'en'
                   ? 'Sustain Pedal (hold Shift)'
@@ -1295,7 +1299,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         settings={settings}
         showPedal={settings.showPedal}
         pedalActive={manualPedal}
-        onManualPedalChange={setPointerPedal}
+        onManualPedalChange={handlePointerPedal}
         onTogglePlay={handleTogglePlay}
         onRestart={handleRestart}
         onSeekBeat={handleSeekBeat}

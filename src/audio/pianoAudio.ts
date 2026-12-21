@@ -140,6 +140,7 @@ interface ActiveVoice {
   midi: number;
   kind: 'sample' | 'synth';
   startedAt: number;
+  naturalEndAt: number;
   peakAmp: number;
   heldByPedalAt: number | null;
   scheduledReleaseAt: number | null;
@@ -392,8 +393,9 @@ export class PianoAudioEngine {
 
   private engineMode: AudioEngineMode = 'synth';
   private volume = 0.85;
-  private pedalDown = false;
-  private pedalTimeline: ScheduledPedalEvent[] = [];
+  private manualPedalDown = false;
+  private scorePedalDown = false;
+  private scorePedalTimeline: ScheduledPedalEvent[] = [];
   private disposed = false;
 
   private readonly activeVoices = new Map<string, ActiveVoice>();
@@ -440,6 +442,7 @@ export class PianoAudioEngine {
 
   getDiagSnapshot(): Record<string, unknown> {
     const ctx = this.ctx;
+    if (ctx) this.pruneScorePedalTimeline(ctx.currentTime);
     const rawMs = Math.round(this.rawLatencySec * 1000);
     return {
       state: ctx ? ctx.state : 'none',
@@ -455,7 +458,10 @@ export class PianoAudioEngine {
       pendingLatencyHeal: this.pendingLatencyHeal,
       highLatencyHealCount: this.highLatencyHealCount,
       recreateCount: this.recreateCount,
-      pedalTimelineLen: this.pedalTimeline.length,
+      scorePedalDown: this.scorePedalDown,
+      manualPedalDown: this.manualPedalDown,
+      pedalDown: this.manualPedalDown || this.scorePedalDown,
+      pedalTimelineLen: this.scorePedalTimeline.length,
       stopMuted: this.stopMuted,
       busDirty: this.busDirtySinceFlush,
     };
@@ -1354,6 +1360,7 @@ export class PianoAudioEngine {
       midi,
       kind: 'sample',
       startedAt: startAt,
+      naturalEndAt: 0,
       peakAmp: amp,
       heldByPedalAt: null,
       scheduledReleaseAt: null,
@@ -1524,6 +1531,7 @@ export class PianoAudioEngine {
       midi,
       kind: 'synth',
       startedAt: startAt,
+      naturalEndAt: startAt + decaySec + 0.15,
       peakAmp: velGain,
       heldByPedalAt: null,
       scheduledReleaseAt: null,
@@ -1547,23 +1555,23 @@ export class PianoAudioEngine {
     return voice;
   }
 
-  private prunePedalTimeline(now: number): void {
+  private pruneScorePedalTimeline(now: number): void {
     let writeIdx = 0;
-    for (let i = 0; i < this.pedalTimeline.length; i++) {
-      const ev = this.pedalTimeline[i];
+    for (let i = 0; i < this.scorePedalTimeline.length; i++) {
+      const ev = this.scorePedalTimeline[i];
       if (ev.time <= now + 1e-6) {
-        this.pedalDown = ev.active;
+        this.scorePedalDown = ev.active;
       } else {
-        this.pedalTimeline[writeIdx++] = ev;
+        this.scorePedalTimeline[writeIdx++] = ev;
       }
     }
-    this.pedalTimeline.length = writeIdx;
+    this.scorePedalTimeline.length = writeIdx;
   }
 
-  private getPedalStateAt(targetTime: number): boolean {
-    let state = this.pedalDown;
-    for (let i = 0; i < this.pedalTimeline.length; i++) {
-      const ev = this.pedalTimeline[i];
+  private getScorePedalStateAt(targetTime: number): boolean {
+    let state = this.scorePedalDown;
+    for (let i = 0; i < this.scorePedalTimeline.length; i++) {
+      const ev = this.scorePedalTimeline[i];
       if (ev.time <= targetTime + 1e-6) {
         state = ev.active;
       } else {
@@ -1573,9 +1581,14 @@ export class PianoAudioEngine {
     return state;
   }
 
-  private findNextPedalUpAfter(targetTime: number): number | null {
-    for (let i = 0; i < this.pedalTimeline.length; i++) {
-      const ev = this.pedalTimeline[i];
+  private getEffectivePedalStateAt(targetTime: number): boolean {
+    return this.manualPedalDown || this.getScorePedalStateAt(targetTime);
+  }
+
+  private findNextEffectivePedalUpAfter(targetTime: number): number | null {
+    if (this.manualPedalDown) return null;
+    for (let i = 0; i < this.scorePedalTimeline.length; i++) {
+      const ev = this.scorePedalTimeline[i];
       if (ev.time > targetTime + 1e-6 && !ev.active) {
         return ev.time;
       }
@@ -1600,11 +1613,11 @@ export class PianoAudioEngine {
     const now = ctx.currentTime;
     const offAt =
       when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
-    this.prunePedalTimeline(now);
+    this.pruneScorePedalTimeline(now);
 
-    if (this.getPedalStateAt(offAt)) {
+    if (this.getEffectivePedalStateAt(offAt)) {
       voice.heldByPedalAt = offAt;
-      const nextPedalUp = this.findNextPedalUpAfter(offAt);
+      const nextPedalUp = this.findNextEffectivePedalUpAfter(offAt);
       if (nextPedalUp !== null) {
         this.releaseVoiceAt(voice, nextPedalUp, DAMPER_RELEASE_SEC);
       } else {
@@ -1618,53 +1631,100 @@ export class PianoAudioEngine {
 
   /** Engages or lifts the concert sustain (damper) pedal, optionally scheduled at `when`. */
   setPedal(active: boolean, when?: number): void {
+    this.setScorePedal(active, when);
+  }
+
+  setScorePedal(active: boolean, when?: number): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') {
-      this.pedalDown = active;
-      this.pedalTimeline.length = 0;
+      this.scorePedalDown = active;
+      this.scorePedalTimeline.length = 0;
       return;
     }
 
     const now = ctx.currentTime;
-    this.prunePedalTimeline(now);
+    this.pruneScorePedalTimeline(now);
     const pedalAt =
       when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
 
     if (pedalAt <= now + 1e-4) {
-      this.pedalDown = active;
+      this.scorePedalDown = active;
       // Drop any scheduled event at the exact same immediate instant
-      this.pedalTimeline = this.pedalTimeline.filter((ev) => ev.time > pedalAt + 1e-4);
+      this.scorePedalTimeline = this.scorePedalTimeline.filter((ev) => ev.time > pedalAt + 1e-4);
     } else {
       let inserted = false;
-      for (let i = 0; i < this.pedalTimeline.length; i++) {
-        const ev = this.pedalTimeline[i];
+      for (let i = 0; i < this.scorePedalTimeline.length; i++) {
+        const ev = this.scorePedalTimeline[i];
         if (Math.abs(ev.time - pedalAt) <= 1e-4) {
           ev.active = active;
           inserted = true;
           break;
         }
         if (ev.time > pedalAt) {
-          this.pedalTimeline.splice(i, 0, { time: pedalAt, active });
+          this.scorePedalTimeline.splice(i, 0, { time: pedalAt, active });
           inserted = true;
           break;
         }
       }
       if (!inserted) {
-        this.pedalTimeline.push({ time: pedalAt, active });
+        this.scorePedalTimeline.push({ time: pedalAt, active });
       }
     }
 
-    if (!active && this.sustainedVoices.size > 0) {
-      const toRelease: ActiveVoice[] = [];
-      for (const voice of this.sustainedVoices) {
-        if (voice.heldByPedalAt === null || voice.heldByPedalAt <= pedalAt + 1e-6) {
-          toRelease.push(voice);
+    if (!active) this.releaseSustainedVoices(pedalAt);
+  }
+
+  setManualPedal(active: boolean): void {
+    if (this.manualPedalDown === active) return;
+    this.manualPedalDown = active;
+    if (!this.ctx || this.ctx.state === 'closed') return;
+    const now = this.ctx.currentTime;
+    this.pruneScorePedalTimeline(now);
+    if (!active) {
+      this.releaseSustainedVoices(now);
+      return;
+    }
+
+    // A key release inside the lookahead window can still be caught by the pedal.
+    for (const voice of this.allVoices) {
+      const releaseAt = voice.scheduledReleaseAt;
+      if (voice.isDisposed || !voice.isReleasing || releaseAt === null || releaseAt <= now + 1e-4) {
+        continue;
+      }
+      const gain = voice.outputGain.gain;
+      const current = gain.value;
+      gain.cancelScheduledValues(now);
+      if (voice.kind === 'sample') {
+        gain.setValueAtTime(voice.peakAmp, now);
+      } else if (voice.naturalEndAt > now) {
+        const attackEnd = voice.startedAt + 0.0035;
+        if (now < attackEnd) {
+          gain.setValueAtTime(now <= voice.startedAt ? 0.0001 : current, Math.max(now, voice.startedAt));
+          gain.linearRampToValueAtTime(voice.peakAmp, attackEnd);
+        } else {
+          gain.setValueAtTime(Math.max(0.0001, current), now);
         }
+        gain.exponentialRampToValueAtTime(0.0006, voice.naturalEndAt);
       }
-      for (const voice of toRelease) {
-        this.sustainedVoices.delete(voice);
-        this.releaseVoiceAt(voice, pedalAt, DAMPER_RELEASE_SEC);
-      }
+      this.pendingCleanupVoices.delete(voice);
+      voice.cleanupDeadlineMs = 0;
+      voice.isReleasing = false;
+      voice.heldByPedalAt = releaseAt;
+      voice.scheduledReleaseAt = null;
+      this.sustainedVoices.add(voice);
+    }
+  }
+
+  private releaseSustainedVoices(pedalAt: number): void {
+    for (const voice of this.sustainedVoices) {
+      const holdAt = voice.heldByPedalAt ?? pedalAt;
+      const releaseAt = Math.max(pedalAt, holdAt);
+      const dampAt = this.getEffectivePedalStateAt(releaseAt)
+        ? this.findNextEffectivePedalUpAfter(releaseAt)
+        : releaseAt;
+      if (dampAt === null) continue;
+      this.sustainedVoices.delete(voice);
+      this.releaseVoiceAt(voice, dampAt, DAMPER_RELEASE_SEC);
     }
   }
 
@@ -1741,8 +1801,8 @@ export class PianoAudioEngine {
   stopAll(): void {
     this.activeVoices.clear();
     this.sustainedVoices.clear();
-    this.pedalTimeline.length = 0;
-    this.pedalDown = false;
+    this.scorePedalTimeline.length = 0;
+    this.scorePedalDown = false;
 
     const ctx = this.ctx;
     const runningOrOpen = Boolean(ctx && ctx.state !== 'closed');
@@ -1769,8 +1829,7 @@ export class PianoAudioEngine {
     const live = Array.from(this.allVoices);
     for (const voice of live) {
       if (runningOrOpen && voice.startedAt > now) {
-        // Disconnect first so future-scheduled sources never leak audio even if
-        // WebKit ignores source.stop(now) for now < startedAt.
+        // Silence future starts even when the browser ignores an early stop.
         try {
           voice.outputGain.gain.cancelScheduledValues(now);
           voice.outputGain.gain.setValueAtTime(0, now);
@@ -1778,13 +1837,6 @@ export class PianoAudioEngine {
           // ignore
         }
         this.cleanupVoice(voice);
-        for (const source of voice.sources) {
-          try {
-            source.stop(now);
-          } catch {
-            // Already stopped or not yet started.
-          }
-        }
       } else {
         try {
           this.releaseVoiceImmediate(voice, STOP_ALL_RELEASE_SEC);
@@ -1950,16 +2002,8 @@ export class PianoAudioEngine {
       // Node may already be finalized; fall through to stop/cleanup.
     }
 
-    const stopTime = releaseEnd + 0.04;
-    for (const source of voice.sources) {
-      try {
-        source.stop(stopTime);
-      } catch {
-        // Already stopped or ended.
-      }
-    }
-
-    const waitMs = Math.max(30, Math.ceil((stopTime - now + 0.08) * 1000));
+    // Keep the source live until cleanup so manual sustain can cancel the fade.
+    const waitMs = Math.max(30, Math.ceil((releaseEnd - now + 0.12) * 1000));
     this.scheduleVoiceCleanup(voice, performance.now() + waitMs);
   }
 
@@ -1970,6 +2014,7 @@ export class PianoAudioEngine {
     }
 
     voice.isReleasing = true;
+    voice.scheduledReleaseAt = null;
     const now = this.ctx.currentTime;
     const gainParam = voice.outputGain.gain;
 
@@ -2033,6 +2078,13 @@ export class PianoAudioEngine {
       this.activeVoices.delete(voice.key);
     }
 
+    for (const source of voice.sources) {
+      try {
+        source.stop();
+      } catch {
+        // Already stopped or ended.
+      }
+    }
     for (const node of voice.nodesToDisconnect) {
       try {
         node.disconnect();

@@ -39,13 +39,12 @@ const PedalLyreWidgetInner: React.FC<PedalLyreWidgetProps> = ({
       }
     };
     pedalUpdaterRef.current = applyPedal;
-    applyPedal(active);
     return () => {
       if (pedalUpdaterRef.current === applyPedal) {
         pedalUpdaterRef.current = null;
       }
     };
-  }, [pedalUpdaterRef, variant, active]);
+  }, [pedalUpdaterRef, variant]);
 
   const releaseManual = useCallback(() => {
     if (pressedRef.current) {
@@ -88,10 +87,11 @@ const PedalLyreWidgetInner: React.FC<PedalLyreWidgetProps> = ({
   };
 
   if (variant === 'dock') {
+    const dockActive = !pedalUpdaterRef && active;
     return (
       <div
         ref={dockRootRef}
-        className={`pedal-lyre-dock ${active ? 'is-active' : ''}`}
+        className={`pedal-lyre-dock ${dockActive ? 'is-active' : ''}`}
         aria-label={t.pedalWidget.ariaLabel}
       >
         <div
@@ -113,7 +113,7 @@ const PedalLyreWidgetInner: React.FC<PedalLyreWidgetProps> = ({
         <button
           ref={dockBtnRef}
           type="button"
-          className={`pedal-dock-slot pedal-dock-btn ${active ? 'depressed' : ''}`}
+          className={`pedal-dock-slot pedal-dock-btn ${dockActive ? 'depressed' : ''}`}
           onPointerDown={(e) => {
             e.stopPropagation();
             try {
@@ -137,7 +137,7 @@ const PedalLyreWidgetInner: React.FC<PedalLyreWidgetProps> = ({
           }}
           onPointerCancel={releaseManual}
           onPointerLeave={releaseManual}
-          aria-pressed={active}
+          aria-pressed={dockActive}
           aria-label={t.pedalWidget.sustainTitle}
           title={t.pedalWidget.sustainTitle}
         >

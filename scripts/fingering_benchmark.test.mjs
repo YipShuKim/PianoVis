@@ -8,7 +8,7 @@ import { build } from 'esbuild';
 import { hands } from './hand_planner.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const base = '1e1c847';
+const base = 'b4bfa9d';
 function git(...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
 }
@@ -75,6 +75,103 @@ const passages = [
       add(hand, 0, notes.filter(n => n.hand === hand).map(n => n.midi),
         hand === 'right' ? digits : Array.from(digits, f => String(6 - Number(f))));
   }],
+  // Sources below give IMSLP file numbers and PDF pages. The opening of
+  // Op.10/1 assigns the first treble C to the left hand in this transcription.
+  // Paderewski #843322 p.2, Cortot #626204 p.6. Same position each octave.
+  ['cls-chpn-op10-e01', 173, add => {
+    add('right', 0.5, [55,60,64], '245');
+    for (const i of [0,1,2]) {
+      add('right', 1.25+i, [60,67,72,76].map(m => m+12*i), '1245');
+      add('right', 4.25+i, [96,91,84,88].map(m => m-12*i), '4215');
+    }
+    add('right', 7.25, [60,55], '42');
+    add('right', 8.25, [48,57,60,65], '1235');
+  }],
+  // Paderewski #843322 p.8, mm.1–2. Include the inner parts where numbered.
+  ['cls-chpn-op10-e02', 144, add => {
+    add('right', 0, [60,64,69,70,71,72,64,69,73,74,75,76], '124345123434');
+    add('right', 2, [69,74,77,78,79,80,74,77,81,82,83,84], '125343..4345');
+    add('right', 4, [76,81,85,86,87,88,81,84,89,88,87,86], '..3434..5434');
+    add('right', 6, [76,81,85,84,83,82,72,76,81,80,83,81], '..3543..4354');
+  }],
+  // Cortot #626204 p.25. Rising sequences followed by returning turns.
+  ['cls-chpn-op10-e04', 152, add => {
+    add('right', 0, [68,80,78,76,75,73,85], '.5432.5');
+    add('right', 1.25, [72,73,75,76,73,75,76,78,75,76,78,80,76,78,80], '3123412341...1.');
+    add('right', 5, [81,80,85,78,80,78,85,76,78,76,85,75,76,75,85], '42513251325121.');
+  }],
+  // Paderewski #843322 p.22, mm.1–3. Two alternatives over the opening pair.
+  ['cls-chpn-op10-e05', 115, add => {
+    add('right', 0, [90,94,85,90,87,90,85,90,82,85,78,82], ['23','45', ...'1424152314']);
+    add('right', 2, [78,82,73,78,75,78,73,78,70,73,66,70], '2.........13');
+    add('right', 4, [61,73,68,73,68,80,68,80,75,80], ['1','.','2','45', ...'151524']);
+  }],
+  // Paderewski #843322 p.53 and Cortot #626204 p.80, opening left-hand descent.
+  ['cls-chpn-op10-e12', 147, add => {
+    for (const beat of [0.482,8.496])
+      add('left', beat, [68,67,65,62,63,62,59,55,56,55,53,50,51,50,47,43,44], '21243124312.....2');
+    add('left', 5.74, [38,36,31,36,31,36,31,36,31,35], '1251525153');
+    add('right', 16.496, [92,91,89,86,87,86], '432143');
+  }],
+  // Cortot #626205 pp.7–8, exercise 8 and final text. The return uses 3, not 4.
+  ['cls-chpn-op25-e1', 99, add => {
+    add('right', 0, [75], '4');
+    for (const beat of [1,2,3,4]) add('right', beat, [75,68,72,63,68,72], '524123');
+    add('left', 1.167, [51,56,60,56,51,44,51,56,60,56,51], '42123.32123');
+  }],
+  // Cortot #368036 p.12. His marked basses include both 3 and 5.
+  ['mxl-chopin-nocturne', 56, add => {
+    add('left', 0.5, [39,55,63,58,63,67,51,56,62], '3524.1352');
+    add('left', 3.5, [39,55,63,58,63,67,38], '3.....3');
+    add('left', 6.5, [36,55,64,58,64,67,48,55,64,60,64,70,41], '5.....5.....3');
+    add('right', 0, [70,79,77,79,77,75,70,79,72,84,79,82,80,79], '25354325.52433');
+  }],
+  // Mikuli #74964 p.1, opening triplets and upper voice of the answer.
+  ['cls-chp-op31', 168, add => {
+    add('right', 0, [58,57,58,61,65], '2...5');
+    add('left', 0, [46,45,46,49,53], '343.1');
+    add('right', 10.498, [75,84,87,77,84,89,78,84,90,77,85,89], '..4..5..4..5');
+  }],
+  // Gutheil #105592 p.20 has no opening digits. Alston #627504 pp.3–4
+  // numbers the lower voice of the repeated thirds and the accented arrivals.
+  ['cls-rac-op23-5', 109, add => {
+    for (const beat of [0.5,2.5]) add('right', beat, [58,62], '2.');
+    add('right', 9.5, [62,65,67], '2.1');
+    add('right', 11.5, [58,62,65], '2.1');
+    add('right', 14, [63], '1');
+    add('right', 16, [62], '1');
+    add('right', 48, [70], '1');
+    add('right', 50, [69], '1');
+  }],
+  // Gutheil #105592 p.6 m.4, supplemented by Alston #646932 p.3.
+  ['cls-rac-op23-2', 104, add => {
+    add('left', 0.167, [41,46,50,52,53,58,62,55,53,50], '5..5.....1');
+    add('left', 2.5, [50], '1');
+    add('left', 12.667, [52,53,58,62,55,53,50,46,41], '5.....423');
+  }],
+  // Peters #30364 p.1, Grave. Top digits on the dotted chord progression.
+  ['cls-pathetique-1', 138, add => {
+    add('right', 0, [51,55,60,55,60,55,59,62,55,60,63,57,60,63,59,62], '135.3..4..5..413');
+    add('right', 8, [59,62,65,59,62,65,59,62,67,59,62,68,59,62,68], '123..4..5..4..5');
+    add('left', 3.75, [48,54], '52');
+  }],
+  // Peters #30364 p.12, Rondo including the grace notes.
+  ['cls-pathetique-3', 180, add => {
+    add('right', 0, [67,72,74,75,77,74,75,72,74,72,71,72,74,77,75,74,75,77,79,79,79],
+      '1343.2.14..1.4.12.434');
+    add('left', 1.5, [48,51,55,60,48,53,55,59,48,51,55,60,63,67,63], '.4...3.....1212');
+  }],
+  // Philipp #600067 p.2, anacrusis and first two arpeggio replies.
+  ['mxl-fur-elise', 60, add => {
+    add('right', 0, [76,75,76,75,76,71,74,72,69,60,64,69], '434..1321124');
+    add('right', 4.25, [64,68,71,72,64,76,75,76], '124..534');
+    add('left', 3.75, [52,56], '42');
+  }],
+  // Sauer, Peters #156881 p.30, Feux follets, first two groups of turns.
+  ['cls-liz-et-trans5', 96, add => {
+    add('right', 0, [65,66,65,67,68,69,68,70,71,72,71,73], '231231231213');
+    add('right', 1.5, [74,75,74,76,77,78,77,79,80,81,80,82,83,84,83,86], '1212131231231213');
+  }],
 ];
 
 function anomalies(notes) {
@@ -123,6 +220,7 @@ function measure(module, raw, bpm, locate, blind) {
     assert.equal(part.length, expected.length);
     for (const [i,n] of part.entries()) {
       if (expected[i] === '.') continue;
+      assert.match(expected[i], /^[1-5]+$/, 'reference digit');
       size++;
       if (expected[i].includes(String(n.finger))) hits++;
     }
@@ -133,14 +231,29 @@ function measure(module, raw, bpm, locate, blind) {
 // Minimum matching attacks and full-score ceilings, including when the
 // historical Git object is absent. Keep the two modes independently gated.
 const limits = {
-  'mxl-la-campanella': [[50,0,1,6], [50,0,1,2]],
-  'mxl-moonlight-sonata-3rd': [[66,0,0,3], [66,0,0,3]],
-  'cls-chpn-op25-e12': [[31,3,2,19], [31,3,2,19]],
-  'cls-chpn-op25-e11': [[39,0,3,0], [39,0,2,0]],
+  'mxl-la-campanella': [[50,0,0,2], [50,0,1,2]],
+  'mxl-moonlight-sonata-3rd': [[66,0,0,0], [66,0,0,0]],
+  'cls-chpn-op25-e12': [[31,3,0,14], [31,3,0,14]],
+  'cls-chpn-op25-e11': [[44,0,2,0], [44,0,2,0]],
   'cls-liz-rhap02': [[16,0,0,12], [16,0,0,12]],
   'etude-hanon-1': [[466,0,0,0], [466,0,0,0]],
+  'cls-chpn-op10-e01': [[33,0,0,0], [33,0,0,0]],
+  'cls-chpn-op10-e02': [[31,0,0,0], [31,0,0,0]],
+  'cls-chpn-op10-e04': [[25,0,0,8], [25,0,0,8]],
+  'cls-chpn-op10-e05': [[18,0,0,0], [20,0,0,0]],
+  'cls-chpn-op10-e12': [[31,0,1,10], [35,0,1,10]],
+  'cls-chpn-op25-e1': [[34,0,0,58], [34,0,0,58]],
+  'mxl-chopin-nocturne': [[11,0,0,0], [21,0,0,0]],
+  'cls-chp-op31': [[5,5,0,6], [8,5,0,6]],
+  'cls-rac-op23-5': [[9,3,1,26], [9,3,1,26]],
+  'cls-rac-op23-2': [[4,5,1,29], [4,5,1,29]],
+  'cls-pathetique-1': [[12,0,0,0], [13,0,0,0]],
+  'cls-pathetique-3': [[12,0,0,0], [14,0,0,0]],
+  'mxl-fur-elise': [[11,0,0,6], [15,0,0,6]],
+  'cls-liz-et-trans5': [[21,0,1,0], [25,0,1,0]],
 };
 
+assert.deepEqual(passages.map(([id]) => id), Object.keys(limits));
 const historical = await historicalPlanner();
 for (const [id, bpm, locate] of passages) {
   test(id + ' independent passages and full-score transitions', () => {

@@ -486,6 +486,10 @@ function tryRescueEdgeNotes(
       ? candidate.midi - dstMax
       : dstMin - candidate.midi;
     if (nearestGap > MAX_RESCUE_GAP_SEMITONES) break;
+    // Do not tether a passing sixteenth to a distant, longer chord tone.
+    // A sixth or wider would pull the moving hand back across its run.
+    if (nearestGap >= 8 && dst.length === 1 && dst[0].durationBeats <= 0.25 &&
+        candidate.durationBeats >= 2 * dst[0].durationBeats) break;
 
     const isSimultaneousWithDst =
       Math.abs(candidate.startBeat - dstLatestBeat) <= HAND_ANCHOR_WINDOW_BEATS;

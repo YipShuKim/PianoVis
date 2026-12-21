@@ -593,11 +593,16 @@ interface HandPose {
 
 // Use new attacks, not held keys, to locate musical groups. A suggestion is
 // scored once at onset. Held fingers and anatomical reach still take priority.
+function attackIntervals(attacks: Contact[]) {
+  const pitch = (i: number) => attacks[i]?.midi ?? NaN;
+  const step = (i: number) => pitch(i+1) - pitch(i);
+  return { pitch, step };
+}
+
 function phraseFingers(poses: HandPose[], attackIndex: number[], sign: number, bpm: number): Map<string, FingerNumber> {
   const hints = new Map<string, FingerNumber>();
   const attacks = poses.map((p, i) => p.notes[attackIndex[i]]);
-  const pitch = (i: number) => attacks[i]?.midi ?? NaN;
-  const step = (i: number) => pitch(i + 1) - pitch(i);
+  const { pitch, step } = attackIntervals(attacks);
   const rapid = (i: number) => i + 1 < poses.length && (poses[i + 1].beat - poses[i].beat) * 60 <= 0.18 * bpm;
   const fast = (i: number) => rapid(i) && poses[i + 1].beat - poses[i].beat <= 0.28;
   const suggest = (i: number, digits: FingerNumber[]) => {
@@ -684,7 +689,167 @@ function phraseFingers(poses: HandPose[], attackIndex: number[], sign: number, b
       i += 7;
     }
   }
+  if (sign === 1) markChromaticVoice(poses, fast, hints);
+  markPositionChanges(poses, attacks, sign, fast, suggest, hints);
   return hints;
+}
+
+function markChromaticVoice(poses: HandPose[], fast: (i: number) => boolean, hints: Map<string, FingerNumber>) {
+  // Follow the highest moving voice through staccato inner chords. In a
+  // chromatic scale over two lower voices, reserve 1 and 2 for those voices,
+  // play black keys with 3 and alternate 4/5 across adjacent white keys.
+  const tops = poses.map(p => p.notes[p.notes.length - 1]);
+  const connects = (i: number) => fast(i) && tops[i+1].startBeat === poses[i+1].beat &&
+    Math.abs(tops[i+1].midi - tops[i].midi) === 1;
+  for (let i = 0; i < poses.length; i++) {
+    if (tops[i].startBeat !== poses[i].beat || !connects(i)) continue;
+    let end = i, chords = poses[i].notes.length === 3 ? 1 : 0;
+    while (connects(end)) {
+      end++;
+      if (poses[end].notes.length === 3) chords++;
+    }
+    if (end - i >= 6 && chords >= 2) {
+      for (let k = i; k <= end; k++) {
+        const top = tops[k];
+        const black = getCachedKeySpec(top.midi).isBlack;
+        const lowerWhite = top.midi > KEY_RANGE.MIN_MIDI && !getCachedKeySpec(top.midi - 1).isBlack;
+        hints.set(top.id, black ? 3 : lowerWhite ? 5 : 4);
+        if (poses[k].notes.length === 3) {
+          hints.set(poses[k].notes[0].id, 1);
+          hints.set(poses[k].notes[1].id, 2);
+        }
+      }
+    }
+    i = end;
+  }
+}
+
+function markPositionChanges(
+  poses: HandPose[], attacks: Contact[], sign: number, fast: (i: number) => boolean,
+  suggest: (i: number, digits: FingerNumber[]) => void, hints: Map<string, FingerNumber>,
+) {
+  const { pitch, step } = attackIntervals(attacks);
+  // Oriented intervals make the same broken-chord positions usable by
+  // either hand. Work across position changes, including an incomplete pickup.
+  const delta = (i: number) => sign * step(i);
+  const rapidGroup = (i: number, count: number) => {
+    for (let j = i; j < i+count-1; j++) if (!fast(j) || !attacks[j+1]) return false;
+    return true;
+  };
+  for (let i = 0; i < poses.length; i++) {
+    const n = attacks[i];
+    const next = poses[i+1];
+    const current = poses[i].notes;
+    if (sign < 0 && next && next.beat - poses[i].beat <= 1 && current.length === 2 &&
+        current[1].midi - current[0].midi === 12 && next.notes.length === 2 &&
+        next.notes[0].midi - current[1].midi >= 5 && next.notes[1].midi - next.notes[0].midi === 5) {
+      // Close from a bass octave to a fourth in the middle register.
+      hints.set(next.notes[0].id, 3);
+      hints.set(next.notes[1].id, 1);
+    }
+    if (!n) continue;
+    // A detached bass leaves the hand free to close over the next chord.
+    if (sign < 0 && next && next.beat - poses[i].beat <= 1 &&
+        next.notes.length >= 2 && next.notes[0].midi - n.midi >= 7 &&
+        next.notes.every(m => m.startBeat === next.beat)) {
+      const compact = next.notes[next.notes.length - 1].midi - next.notes[0].midi <= 7;
+      hints.set(n.id, !compact && n.finger === 3 ? 3 : 5);
+      if (compact && next.notes.length === 3)
+        next.notes.forEach((m, j) => hints.set(m.id, ([3,2,1] as const)[j]));
+    }
+    // A short upper-neighbour trill before a drop to the thumb.
+    if (delta(i) === -1 && delta(i+1) === 1 && delta(i+2) === -1 &&
+        delta(i+3) === 1 && delta(i+4) <= -5 && poses[i+5].beat - poses[i].beat <= 1.3) {
+      suggest(i, [4,3,4,3,4,1]);
+      i += 5;
+      continue;
+    }
+    if (sign > 0 && delta(i) >= 2 && delta(i) <= 4 && delta(i+1) > 0 && delta(i+1) <= 5 &&
+        fast(i) && fast(i+1) && poses[i+3]?.notes.length >= 2 && attacks[i+2].durationBeats > 0.4 &&
+        poses[i+3].beat - poses[i+2].beat <= 0.5) {
+      // Two short upbeats and an accented arrival below the next chord.
+      suggest(i, [2,3,1]);
+      i += 2;
+      continue;
+    }
+    if (!rapidGroup(i, 4)) continue;
+    const a = delta(i), b = delta(i+1), c = delta(i+2);
+    // Reposition after the first three notes of a wide left-hand
+    // arpeggio when a rising chromatic pair leads to the treble chord.
+    if (a === -5 && b <= -3 && b >= -4 && c === -2 && delta(i+3) === -1 &&
+        rapidGroup(i, 5) && poses[i+5]?.notes.length === 2) {
+      suggest(i, [5,2,1,5,4]);
+      i += 4;
+      continue;
+    }
+    if (a > 0 && a <= 2 && a === -b && c >= 5 && delta(i+3) <= -5 &&
+        delta(i+4) > 0 && delta(i+4) === -delta(i+5) && pitch(i+7) === pitch(i+3) &&
+        rapidGroup(i, 8)) {
+      suggest(i, [1,3,2,5]);
+      i += 3;
+      continue;
+    }
+    if (sign < 0 && rapidGroup(i, 6) && a <= -7 && b <= -3 && c <= -3 &&
+        delta(i+3) === -c && delta(i+4) === -b) {
+      suggest(i, [5,a < -12 ? 4 : 3,2,1,2,3]);
+      i += 5;
+      continue;
+    }
+    // A broken tenth resets to the thumb on the third note of the
+    // previous group. Look for the shared key before changing inversions.
+    if (a >= 6 && a <= 9 && a+b === 12 && c >= 3 && c <= 5 &&
+        (!fast(i+3) || step(i+3) === -step(i+2))) {
+      const octaveFinger = c <= 4 ? 4 : 3;
+      suggest(i, [1,2,octaveFinger,5]);
+      if (i >= 3 && rapidGroup(i-3, 4) && pitch(i-2) === pitch(i) &&
+          delta(i-3) === b && delta(i-2) === c) suggest(i-3, [2,octaveFinger,5]);
+      i += 3;
+      continue;
+    }
+    if (i > 0 && a <= -3 && a >= -5 && a+b === -12 && c >= 3 && c <= 5 &&
+        step(i-1) === -step(i+2) && fast(i-1)) {
+      suggest(i, [c <= 4 ? 4 : 3,2,1,5]);
+      if (rapidGroup(i+3, 3) && pitch(i+4) === pitch(i+2) && delta(i+4) === a)
+        suggest(i+4, [c <= 4 ? 4 : 3,2]);
+      i += 3;
+      continue;
+    }
+    if (rapidGroup(i, 6) && pitch(i+1) === pitch(i+4) && pitch(i+2) === pitch(i+5) &&
+        a <= -5 && b >= 2 && b <= 5 && a+b < 0 && c <= -6 && delta(i+3) > 0) {
+      // Hold the soprano, freeing 4 on the return to lead into the next 5.
+      suggest(i, [5,2,4,1,2,3]);
+      i += 5;
+      continue;
+    }
+    if (rapidGroup(i, 7) && a > 0 && a <= 2 && b > 0 && b <= 2 && c > 0 && c <= 2 &&
+        pitch(i+4) === pitch(i+1) && pitch(i+5) === pitch(i+2) && pitch(i+6) === pitch(i+3)) {
+      // Sequential four-note scales move one degree between thumb passages.
+      suggest(i, [delta(i-1) < 0 ? 4 : 3,1,2,3]);
+      i += 3;
+      continue;
+    }
+    if (a === 1 && b === -1 && c === 2 && rapidGroup(i, 7) &&
+        delta(i+3) === 1 && delta(i+4) === 1 && delta(i+5) === -1) {
+      // Chromatic turns: pass under after a black neighbour, earlier
+      // when the turn itself starts on a black key.
+      suggest(i, getCachedKeySpec(n.midi).isBlack ? [3,1,2,3] :
+        getCachedKeySpec(pitch(i+1)).isBlack ? [2,3,1,2] : [1,2,1,3]);
+      i += 3;
+      continue;
+    }
+    if (a === -1 && b <= -2 && b >= -4 && c <= -3 && c >= -4 &&
+        rapidGroup(i, 6) && delta(i+3) === 1 && delta(i+4) === -1) {
+      suggest(i, [4,3,2,1,4,3]);
+      i += 5;
+      continue;
+    }
+    if (a === 1 && b >= 2 && b <= 4 && c >= 3 && c <= 4 &&
+        rapidGroup(i, 6) && delta(i+3) === -1 && delta(i+4) === 1) {
+      // Outward runs with a semitone neighbour before each thumb crossing.
+      suggest(i, [delta(i-1) === -1 ? 3 : 2,1,2,4]);
+      i += 3;
+    }
+  }
 }
 
 
@@ -2537,6 +2702,22 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       }
     }
 
+    // Performance transcriptions often overlap successive sixteenths by
+    // a few milliseconds. Release only that trailing contact at the next
+    // attack, preserving held voices, rolled chords and audio durations.
+    for (let i = 1; i < poses.length; i++) {
+      const p = poses[i], prior = poses[i-1];
+      if (p.notes.length !== 2 || p.beat - prior.beat < 0.12 || p.beat - prior.beat > 0.3) continue;
+      const held = p.notes.findIndex(n => n.startBeat === prior.beat && n.durationBeats <= 0.33 &&
+        n.release - p.beat <= 0.055 && (n.release - p.beat) * 60 <= song.bpm * 0.025);
+      if (held < 0 || p.notes[1-held].startBeat !== p.beat || p.notes[1-held].durationBeats > 0.33) continue;
+      const contact = prior.notes.find(n => n.id === p.notes[held].id);
+      if (contact && !poses[i+1]?.notes.some(n => n.id === contact.id)) {
+        contact.release = p.beat;
+        p.notes.splice(held, 1);
+      }
+    }
+
     // Detect poses participating in short-interval rolled-chord build-ups or held-note bridges
     // so intermediate roll steps never hard-prune the final rolled chord's finger assignment.
     const isRollBuildup = new Uint8Array(poses.length);
@@ -2565,6 +2746,20 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       return p.notes.some((n,j) => j !== index && Math.abs(n.startBeat - p.beat) < 1e-6) ? -1 : index;
     });
     const hints = phraseFingers(poses, attackIndex, rig.sign, song.bpm);
+    // A thumb passage is useful between positions, but costly inside
+    // a broken octave. Score every link, even across overlapping groups.
+    const octaveLink = new Uint8Array(poses.length);
+    for (let i = 0; i < poses.length; i++) {
+      if (attackIndex[i] < 0) continue;
+      let span = 0;
+      for (let k = i+1; k < poses.length && k <= i+3; k++) {
+        if (attackIndex[k] < 0 || poses[k].beat - poses[k-1].beat > 0.3) break;
+        const gap = poses[k].notes[attackIndex[k]].midi - poses[k-1].notes[attackIndex[k-1]].midi;
+        if (gap * span < 0 || Math.abs(gap) < 3 || Math.abs(gap) > 9) break;
+        span += gap;
+        if (Math.abs(span) === 12) octaveLink.fill(1, i+1, k+1);
+      }
+    }
     let otherCursor = 0;
     for (let pi = 0; pi < poses.length; pi++) {
       const pose = poses[pi];
@@ -2575,8 +2770,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       let otherHandMinMidi = Infinity;
       let hasOtherHandNear = false;
       let crossedHold = false;
+      let across = false;
+      let insideFinger = 0;
+      let adjacentToCrossing = false;
       if (otherPoses && otherPoses.length > 0) {
-        while (otherCursor < otherPoses.length && otherPoses[otherCursor].beat + 4 < pose.beat) {
+        while (otherCursor < otherPoses.length && otherPoses[otherCursor].beat + 4 < pose.beat &&
+            otherPoses[otherCursor].notes.every(n => n.release < pose.beat)) {
           otherCursor++;
         }
         for (let oi = otherCursor; oi < otherPoses.length; oi++) {
@@ -2589,7 +2788,21 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
             if (crossedHold) break;
             continue;
           }
+          // Both chord edges must still be sounding to constrain the
+          // passing finger. Allow the neighbouring positions to open too.
+          const low = op.notes[0], high = op.notes[op.notes.length-1];
+          if (notes.length === 1 && low !== high && low.release > pose.beat && high.release > pose.beat) {
+            const inside = (p?: HandPose) => p?.notes.length === 1 &&
+              low.midi < p.notes[0].midi && p.notes[0].midi < high.midi;
+            if (inside(poses[pi-1]) || inside(poses[pi+1])) adjacentToCrossing = true;
+            if (inside(pose)) {
+              const edgeGap = Math.min(notes[0].midi - low.midi, high.midi - notes[0].midi);
+              insideFinger = op.notes.length < 4 && edgeGap < 5 ? 4 : 3;
+            }
+          }
           for (const on of op.notes) {
+            if (on.release > pose.beat && notes.length === 1 && (on.midi - notes[0].midi) * rig.sign >= 2)
+              across = true;
             if (phrase ? on.release > pose.beat : on.release >= pose.beat - 0.15) {
               if (on.midi > otherHandMaxMidi) otherHandMaxMidi = on.midi;
               if (on.midi < otherHandMinMidi) otherHandMinMidi = on.midi;
@@ -2604,7 +2817,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       const spanSemitones = notes.length > 1 ? notes[notes.length - 1].midi - notes[0].midi : 0;
       const wideT = Math.max(0, Math.min(1, (activeSpanKeys - 4.0) / 3.5));
       const targetPalmSpreadX = 1.0 + wideT * 0.22;
-      pose.spread = targetPalmSpreadX;
+      pose.spread = insideFinger ? 1.12 : targetPalmSpreadX;
       const next: Choice[] = [];
       const rest = prev ? pose.beat - Math.max(...prev.notes.map(n => n.release)) : Infinity;
       const connected = 1 - THREE.MathUtils.smoothstep(rest, 0.5, 1.5);
@@ -2630,6 +2843,24 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         Math.abs(poses[pi+1].notes[0].midi - notes[0].midi) >= 7);
       for (const fingers of FINGERINGS[rig.hand][notes.length]) {
         let spanSoftPenalty = crossedHold && fingers[0] === 1 ? 38 : 0;
+        // In a compact black-key cluster, keep the thumb clear of
+        // the index knuckle when three longer fingers will fit.
+        if (notes.length >= 3 && spanSemitones <= 4 && notes.some((n,k) =>
+            fingers[k] === 1 && getCachedKeySpec(n.midi).isBlack)) spanSoftPenalty += 550;
+        // Crossing over a held chord needs a long finger to reach
+        // past its edge, with extra clearance for black-key attacks.
+        if ((across || insideFinger) && notes[0].startBeat === pose.beat && !concertFingering) {
+          const finger = fingers[0];
+          if (getCachedKeySpec(notes[0].midi).isBlack) {
+            if (across && finger === 1 && jump !== 0) spanSoftPenalty += 470;
+            if (insideFinger && jump === 0 && finger === 2) spanSoftPenalty += 70;
+          } else if (insideFinger) {
+            if (finger !== insideFinger) spanSoftPenalty += 265;
+          } else if (finger < (notes[0].durationBeats <= 0.15 ? 4 : 3)) spanSoftPenalty += 65;
+        }
+        if (notes.length === 3 && spanSemitones >= 7 && spanSemitones <= 9 &&
+            notes.every(n => n.durationBeats >= 1 && n.startBeat === pose.beat) && fingers[1] !== 3)
+          spanSoftPenalty += 35;
         if (rolledTriad) {
           // A complete fifth outweighs the cost of repositioning from the previous phrase.
           spanSoftPenalty += 20 * (4 - Math.abs(fingers[2] - fingers[0]));
@@ -2720,7 +2951,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
             const prox = Math.max(0, (10 - gapSemi) / 10);
             const innerIdle = innerFinger - 1;
             if (innerIdle >= 2) {
-              spanSoftPenalty += prox * prox * (innerIdle - 0.5) * 240;
+              spanSoftPenalty += prox * prox * (innerIdle - 0.5) * (adjacentToCrossing ? 4 : 240);
             } else if (innerIdle === 1 && !getCachedKeySpec(innerNote.midi).isBlack) {
               spanSoftPenalty += prox * 26;
             }
@@ -2788,7 +3019,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           if (marked && fingers[j] !== marked) {
             const supported = hint[j] === marked || (!phrase && leap && (marked === 1 || marked === 5));
             // Edited phrases outrank travel, below reach and octave constraints.
-            shape += concertFingering ? 480 : supported ? 16 : 0.65;
+            const deliberate = !phrase && !leap && !across && (to < 0 || jump !== 0) &&
+              song.bpm <= 120 && notes.length <= 3 && (notes.length === 1 || notes[j].durationBeats > 0.15 || spanSemitones >= 7);
+            shape += concertFingering ? 480 : supported ? 16 : deliberate ? 10 : 0.65;
           }
         }
         const option: Choice = { fingers, x, cost: prev ? Infinity : shape };
@@ -2818,10 +3051,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
               }
             }
             if (!legato) penalty += 8;
-            if (Math.abs(jump) >= 5 && pose.beat - prev.beat <= 0.6) {
+            if (octaveLink[pi] || (Math.abs(jump) >= 5 && pose.beat - prev.beat <= 0.600001)) {
               const inner = jump > 0 ? old.fingers[from] : fingers[to];
               const outer = jump > 0 ? fingers[to] : old.fingers[from];
-              if (inner >= outer) penalty += 165;
+              if (inner >= outer) penalty += Math.abs(jump) >= 5 ? 380 : 85;
               if (Math.abs(jump) >= 7) {
                 penalty += 4 * (Math.max(0, inner - 2) + Math.max(0, 4 - outer));
                 if (Math.abs(jump) >= 12) penalty += (inner - 1 + 5 - outer) * 6;
@@ -2898,6 +3131,43 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     }
 
     TranslucentHands3D.planTransfers(poses, rig.sign, song);
+    if (otherPoses && !concertFingering)
+      TranslucentHands3D.clearInterleavedChords(poses, otherPoses, rig.sign);
+  }
+
+  private static clearInterleavedChords(poses: HandPose[], other: HandPose[], sign: number): void {
+    let cursor = 0;
+    for (const [i, p] of poses.entries()) {
+      while (cursor < other.length && other[cursor].beat < p.beat) cursor++;
+      if (p.notes.length === 1) {
+        // Align the index knuckle over the white key to avoid grazing
+        // a black key when the other hand forces a deeper contact.
+        const n = p.notes[0], spec = getCachedKeySpec(n.midi);
+        if (n.finger !== 2 || spec.isBlack) continue;
+        for (let j = Math.max(0, cursor-1); j <= cursor && j < other.length; j++) {
+          if (other[j].beat <= p.beat && other[j].notes.some(m => m.release > p.beat && Math.abs(m.midi - n.midi) <= 2))
+            p.x = spec.x + sign * WHITE_KEY_PITCH * 0.28;
+        }
+        continue;
+      }
+      // A contact carried into another pose must not be lifted and
+      // struck again without a new attack.
+      if (poses[i+1]?.notes.some(m => p.notes.some(n => n.id === m.id))) continue;
+      // Articulate short interlocking chords and give a moving octave
+      // room to pass before the next attack. Audio note-offs are unchanged.
+      const end = Math.max(...p.notes.map(n => n.release));
+      for (let j = cursor; j < other.length && other[j].beat < end; j++) {
+        const q = other[j];
+        const low = q.notes[0].midi, high = q.notes[q.notes.length-1].midi;
+        if (!p.notes.some(n => n.midi > low && n.midi < high)) continue;
+        if (q.beat === p.beat && p.notes.every(n => n.durationBeats <= 0.15)) {
+          for (const n of p.notes) n.release = Math.min(n.release, p.beat + n.durationBeats * 0.70);
+        } else if (q.beat >= p.beat + 0.12 && end <= q.beat + 0.25 && high - low >= 10) {
+          for (const n of p.notes) n.release = Math.min(n.release, q.beat - 0.02);
+          break;
+        }
+      }
+    }
   }
 
   // When one hand takes over the other's register, waiting for the written

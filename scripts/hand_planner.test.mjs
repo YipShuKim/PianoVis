@@ -66,6 +66,73 @@ test('released scales allow thumb passage in both directions', () => {
   assert.equal(planLine(scale.reverse(), '54321321'), '54321321');
 });
 
+test('broken tenths change position on the octave, mirrored in either hand', () => {
+  for (const [hand, sign] of [['left', -1], ['right', 1]]) {
+    const pitches = [0,7,12,16,12,19,24,28].map(n => 62 + sign * n);
+    assert.equal(planLine(pitches, '', 152, hand), '12451245');
+    assert.equal(planLine(pitches, '33333333', 152, hand), '12451245');
+  }
+});
+
+test('a detached bass closes onto a compact triad without modifying the score', () => {
+  const notes = [38,55,58,62].map((midi, i) => ({
+    id: String(i), midi, hand: 'left', velocity: 0.6, startBeat: i ? 0.5 : 0, durationBeats: 0.4,
+  }));
+  const song = { bpm: 88, notes, pedalEvents: [] }, original = structuredClone(song);
+  const { leftPoses } = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+  assert.deepEqual(leftPoses.map(p => p.notes.map(n => n.finger)), [[5], [3,2,1]]);
+  assert.deepEqual(song, original);
+});
+
+test('release a short articulation overlap but preserve a genuinely held voice', () => {
+  for (const duration of [0.275, 1]) {
+    const notes = [61,63,64].map((midi, i) => ({
+      id: String(i), midi, hand: 'right', velocity: 0.6, startBeat: i * 0.25, durationBeats: i ? 0.275 : duration,
+    }));
+    const { rightPoses } = hands.TranslucentHands3D.computePlannedHands({ bpm: 150, notes, pedalEvents: [] }, 'both');
+    assert.equal(rightPoses[1].notes.some(n => n.id === '0'), duration === 1);
+    assert.equal(notes[0].durationBeats, duration);
+  }
+});
+
+test('a distant sustained chord edge cannot pull a passing sixteenth off its line', () => {
+  const notes = [48,55,63,72].map((midi, i) => ({
+    id: String(i), midi, hand: i === 3 ? 'right' : 'left', velocity: 0.6,
+    startBeat: 1, durationBeats: i === 3 ? 0.25 : 0.5,
+  }));
+  const left = [], right = [];
+  hands.resolvePhysicalTwoHandNotes(notes, left, right);
+  assert.deepEqual(right.map(n => n.midi), [72]);
+  notes[3].durationBeats = 0.5;
+  hands.resolvePhysicalTwoHandNotes(notes, left, right);
+  assert.deepEqual(right.map(n => n.midi), [63,72]);
+});
+
+test('an interleaved octave cannot lift a continuing chord and strike it again', () => {
+  for (const [arrival, duration, next] of [[0.25,0.45,0.4], [0,0.15,0.125]]) {
+    const notes = [48,51,43,55,53].map((midi, i) => ({
+      id: String(i), midi, hand: i === 2 || i === 3 ? 'right' : 'left', velocity: 0.6,
+      startBeat: i < 2 ? 0 : i === 4 ? next : arrival, durationBeats: i < 2 ? duration : 0.125,
+    }));
+    const { leftPoses } = hands.TranslucentHands3D.computePlannedHands({ bpm: 90, notes, pedalEvents: [] }, 'both');
+    for (const n of leftPoses[0].notes) {
+      assert.ok(n.release >= next);
+      assert.ok(leftPoses[1].notes.some(m => m.id === n.id && m.finger === n.finger));
+    }
+  }
+});
+
+test('a third attack inside a short overlap preserves the original contact', () => {
+  const notes = [[48,0,0.29],[51,0.25,0.25],[53,0.275,0.125]].map(([midi,startBeat,durationBeats], i) => ({
+    id: String(i), midi, hand: 'left', velocity: 0.6, startBeat, durationBeats,
+  }));
+  const planner = createHandPlanner(), song = { bpm: 120, notes, pedalEvents: [] };
+  for (const currentBeat of [0.26,0.275]) {
+    const snap = planner.contactSnapshot({ currentBeat }, song, { handMode: 'both', showHands: true });
+    assert.ok(snap.activeNotes.some(n => n.id === '0'));
+  }
+});
+
 test('rotate fingers at speed, keep slow repetitions stable', () => {
   assert.equal(planLine([68,68,68], '333'), '321');
   assert.equal(planLine([68,68,68,68], '3333'), '4321');

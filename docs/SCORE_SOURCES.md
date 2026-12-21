@@ -139,6 +139,9 @@
   1. **[`Lynri-Watts/midi-model-fork`](https://github.com/Lynri-Watts/midi-model-fork) 与 [`quangvu16/Piano-Led`](https://github.com/quangvu16/Piano-Led) 双轨 MIDI（30 首，41,820 个音符）**：
      - **DJ Okawari（1 首）**：《Flower Dance》（`ost-flower-dance`，2,332 个音符）。
      - **坂本龙一（Ryuichi Sakamoto，1 首）**：《Merry Christmas Mr. Lawrence》（`ost-merry-christmas-mr-lawrence`，2,032 个音符）。
+       - **版本核对**　[雅马哈《PIANO WORKS selected from「/04」&「/05」》第 3 曲](https://www.ymm.co.jp/p/detail.php?code=GTP01080153&dm=sl&dso=3)为钢琴独奏，公开目录未提供全谱。[Faber 独奏版样页](https://www.fabermusic.com/shop/merry-christmas-mr-lawrence-d37210)同为五个降号，开头高音动机相符，但采用 6/8 拍、附点四分音符每分钟 69 拍，左手和弦配置也有区别。以下分段以[现有双轨谱源](https://github.com/Lynri-Watts/midi-model-fork/blob/56f7c58f31510fd1d667f87e540ad47ba811ab78/my_dataset/data/Merry_Christmas%2C_Mr_Lawrence_-_Ryuichi_Sakamoto.mid)为准，未认定与出版社全谱逐音一致。
+       - **结构与速度**　保留降 D 大调、4/4 拍、104 小节。第 1–16 小节为高音三连音，第 17–32 小节引入主题，第 33–64 小节加厚和声，第 65–96 小节有八分音符和弦反复，第 97–103 小节为低音八度震音，第 104 小节收束。原文件共 2,033 次起音，第 94 拍有一处同键重复。原谱分段变速，曲库按约 4 分 10 秒的播放目标取固定四分音符每分钟 100 拍（Moderato），不作为出版谱的统一速度标记。
+       - **尾声**　从第 384 拍起，左手每小节 32 音，末音均提前 0.031 拍。按每音间隔 0.125 拍规整，保留右手滚奏、装饰音及所有原始力度。统计节拍偏差时应单列连续三十二分音符。
      - **石进（Shi Jin，2 首）**：《夜的钢琴曲（经典选段）》（`ost-melody-of-the-night`，诚实节选自 `quangvu16/Piano-Led` 中 `en-Melody-of-the-Night-Full.mid` 第 794–1110 拍，因原套曲 MIDI 未附分首编号）、《花的微笑》（`ost-shi-jin-smile`，源自 `quangvu16/Piano-Led`）。
      - **吉卜力 / 久石让 & 木村弓（8 首）**：《永远同在 Always With Me》（`ost-always-with-me`）、《Summer》（`ost-summer`）、《那个夏天》（`ost-one-summers-day`）、《人生的旋转木马》（`ost-merry-go-round`）、《看得见海的街道》（`ost-ocean-view`）、《龙猫》（`ost-totoro`）、《阿席达卡传奇》（`ost-ashitaka`）、《生命之名》（`ost-name-of-life`）。
      - **李闰珉（Yiruma，3 首）**：《River Flows in You》、《Kiss the Rain》、《Maybe》。
@@ -148,6 +151,8 @@
   2. **[`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database) 经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码（107 首）**：
      - **首轮补齐（8 首，6,805 个音符）**：石进《夜的钢琴曲五/六/四/二》（4 首）、DJ Okawari《Luv Letter（情书）》、久石让《天空之城》、坂本龙一《Energy Flow》《Aqua》。
      - **二轮扩充（51 首）**：石进《夜的钢琴曲》其他独立编号（1/3/7/8/9/10/11/12/13/14/15/31，共 12 首）、吉卜力/久石让（6 首：《风之谷》《幽灵公主》《旅路（起风了）》《向日葵之家的圆舞曲》《世界的约定》《Mother》）、坂本龙一（4 首：`Forbidden Colours`/`Opus`/`andata`/`Solitude`）、克莱德曼（3 首：《星空》《罗密欧与朱丽叶》《乒乓之恋》）、马克西姆（2 首：《克罗地亚狂想曲》《出埃及记》）、新世纪纯音乐（4 首：《风居住的街道》《神秘园之歌》《安妮的仙境》《初雪》）、经典电影原声（6 首：《我心永恒》《星光之城》《加勒比海盗》《天堂电影院》《辛德勒的名单》《月亮河》）、动漫与 Vocaloid（14 首：《千本樱》《鸟之诗》《青鸟》《穿越时空的思念》《打上花火》《Lemon》《Secret Base》《名侦探柯南主题曲》《直到世界的尽头》《残酷天使的行动纲领》《潮鸣》《团子大家族》《红莲华》《亡灵序曲》）。
+       - **《Lemon》（`ost-lemon`）**　以[《Unnatural》主题曲版（0008917）](https://www.everyonepiano.com/Music-8917.html)的[独奏谱文件](https://github.com/hsdllcw/everyonepiano-music-database/tree/688a6e3b4f274e74dec471a3956d20eaf20e46e2/影视/Lemon-Unnatural主题曲)替换[完美演奏版（0010208）](https://www.everyonepiano.com/Music-10208.html)。原谱由 C 大调整体降半音至 B 大调（五个升号），每分钟 174 拍按两拍合一折算为 87 拍。去掉开头空白，保留半拍弱起和 90 个 4/4 小节，共 360.5 拍。全部 1,772 个音符沿用原始力度。
+       - **声部与节奏**　参照[原调双轨谱](https://github.com/Lynri-Watts/midi-model-fork/blob/56f7c58f31510fd1d667f87e540ad47ba811ab78/my_dataset/data/Lemon_-_Yonezu_Kenshi.mid)核对主歌与首段副歌。三段副歌的低音在第 114.5、218.5、334.5 拍落到升 G，左手八度支撑右手升 G 小三和弦。按和声换踏板，调整内声、同键交接与持音。切分节奏按十六分音符规整，保留三处装饰音与尾声上行琶音。按起音距最近十六分音符超过 0.02 拍统计，偏离比例从 83.19% 降至 0.90%（16 音）。
      - **第 6 波影视 / 电视剧 / 游戏扩充（48 首）**：华语电视剧/电影 17 首（《雨蝶》《六月的雨》《一直很安静》《逍遥叹》《三寸天堂》《凉凉》《无羁 / 忘羡》《红颜劫》《凤凰于飞》《情非得已》《千年等一回》《云宫迅音》《敢问路在何方》《铁血丹心》《倩女幽魂》《美丽的神话》《路小雨》）、《你的名字。》/ RADWIMPS 3 首（《没什么大不了》《前前前世》《梦灯笼》）、欧美影视原声 16 首（《七神之光》《海德薇变奏曲》《霍比特人的故乡》《May It Be》《教父圆舞曲》《温柔的倾诉》《贝拉的摇篮曲》《随它吧》《请记住我》《试飞》《侏罗纪公园主题曲》《阿甘正传》《飞屋环游记》《Now We Are Free》《戴维·琼斯》《地平线彼端》）、游戏原声 12 首（《扎纳尔坎德》《迷失森林》《塞尔达传说主题曲》《超级马里奥主题曲》《水下关卡》《草地关卡》《俄罗斯方块》《Megalovania》《Sweden》《Dearly Beloved》《去往遥远的时代》《Bad Apple!!》）。
 - **收录边界说明**：坂本龙一《Rain》未在公开开源仓库命中独立可靠的完整钢琴谱；`ost-mia-sebastian`、`ost-film-star-wars-force`、`ost-film-inception-time` 音符数偏少未达完整版阈值；`ost-film-por-una-cabeza`（半音簇 34.3%）、`ost-game-un-owen`（半音簇 57.8%）被质量门禁拦截剔除。
 
@@ -167,9 +172,11 @@
 
 - **来源数据库与解析工具**：[`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（源自 EveryonePiano 社区分享 `.eop` 谱库，无单独 LICENSE 文件），通过公开规范 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 的纯 Python 移植脚本无损解码为标准 MIDI 后转换为 PianoVis 乐谱（零自造音符）。
 - **目录与文件**：`public/scores/pop-eason-*.json`、`src/data/catalog/popExtraCatalog.ts`、`src/data/songDetailsPopExtra.ts`
-- **收录明细（共 24 首，31,194 个音符；陈奕迅名下合计 30 首）**：
-  - `pop-eason-fushishanxia`《富士山下》（2,634 音符，独立华彩独奏编配，区别于 `ai-qing-zhuan-yi`《爱情转移》1,608 音符）、`pop-eason-k-song-king`《K歌之王》、《浮夸》（`fukua`）、《孤勇者》（`guyongzhe`）、《好久不见》（`long-time-no-see`）、《淘汰》（`elimination`）、《最佳损友》（`best-friend`）、《你的背包》（`your-backpack`）、《稳稳的幸福》（`steady-happiness`）、《单车》（`bike`）、《红玫瑰（陈奕迅原版）》（`red-rose`）、《我们》（`us`）、《陪你度过漫长岁月》（`companion`）、《让我留在你身边》（`stay-with-me`）、《圣诞结》（`christmas`）、《人来人往》（`people-come-and-go`）、《一丝不挂》（`unattached`）、《苦瓜》（`bitter-melon`）、《倾城》（`qingcheng`）、《Lonely Christmas》（`lonely-christmas`，拍号修正为 `4/4`）、《兄妹》（`xiongmei`）、《你给我听好》（`nigeiwotinghao`）、《婚礼的祝福》（`hunlidezhufu`）、《岁月如歌》（`suiyueruge`）。
-- **加工与校验**：全部 24 首满足 `firstBeat === 0.0`、`pickupBeats === 0`、0 左右手倒置/重叠交叉、单手并发 ≤ 5、跨度 ≤ 13 半音、MIDI `21..108`、力度 `0.15..1.0`、指法 `1..5`、`tempoMarking` 100% 对齐双语词表。
+- **收录明细（共 24 首，29,658 个音符；陈奕迅名下合计 30 首）**：
+  - `pop-eason-fushishanxia`《富士山下》（2,634 音符，独立华彩独奏编配，区别于 `ai-qing-zhuan-yi`《爱情转移》1,608 音符）、`pop-eason-k-song-king`《K歌之王》、《浮夸》（`fukua`）、《孤勇者》（`guyongzhe`）、《好久不见》（`long-time-no-see`）、《淘汰》（`elimination`）、《最佳损友》（`best-friend`）、《你的背包》（`your-backpack`）、《稳稳的幸福》（`steady-happiness`）、《单车》（`bike`）、《红玫瑰（陈奕迅原版）》（`red-rose`）、《我们》（`us`）、《陪你度过漫长岁月》（`companion`）、《让我留在你身边》（`stay-with-me`）、《圣诞结》（`christmas`）、《人来人往》（`people-come-and-go`）、《一丝不挂》（`unattached`）、《苦瓜》（`bitter-melon`）、《倾城》（`qingcheng`）、《Lonely Christmas》（`lonely-christmas`）、《兄妹》（`xiongmei`）、《你给我听好》（`nigeiwotinghao`）、《婚礼的祝福》（`hunlidezhufu`）、《岁月如歌》（`suiyueruge`）。
+- **《圣诞结》**　改用[人人钢琴第 14779 号《圣诞结》C 调简单版](https://www.everyonepiano.com/Music-14779.html)，替换第 8562 号编配。源文件标为 6/8 拍，四分音符每分钟 100 拍。每小节占 3 个四分音符，共 146 小节。第 41、74 小节起的副歌以八分音符为单位，保留九处滚奏。原始 1,287 次起音中，第 85、184 拍双手同弹中央 C，各保留旋律音，另在同键重奏前释放长音。按原力度除以 127 保留两位小数，共 1,285 音。指法、分段力度记号及踏板为曲库演奏标注。
+- **《Lonely Christmas》**　沿用[人人钢琴第 1528 号谱](https://github.com/hsdllcw/everyonepiano-music-database/tree/688a6e3b4f274e74dec471a3956d20eaf20e46e2/流行/lonely%20christmas-陈奕迅-圣诞歌曲)。原文件标为 1/4，曲库曾按 4/4 分小节。开头两个八分音符弱起后，左手 524 音中的 508 音落在间隔 1.5 个四分音符的重拍上，与[同曲 6/8 拍编配](https://www.guitarworld.com.cn/pu/q51180)吻合。保留每分钟 104 个四分音符及全部音符事件，从第 1 拍起每 3 拍一小节，共 128 个完整小节。踏板随小节及尾声换和声，保留结尾放缓的时值。
+- **加工与校验**：全部 24 首满足 `firstBeat === 0.0`、0 左右手倒置/重叠交叉、单手并发 ≤ 5、跨度 ≤ 13 半音、MIDI `21..108`、力度 `0.15..1.0`、指法 `1..5`、`tempoMarking` 与双语词表完全一致。
 
 ### 3. 其他点名流行曲目与华语/欧美金曲（108 首）
 
@@ -182,7 +189,7 @@
 
 ### 4. 1990–2020 经典钢琴流行精选（19 首）
 
-- **来源与筛选**：仅收录发行于 1990–2020 年、原调准确、时长 >= 3 分钟、音符数 >= 800、节拍网格漂移率 `offGridRatio < 2%`、`rhStealsLhAccomp === 0`、保留原始力度且通过全量三维手键对齐审计的精编独奏谱：
+- **来源与筛选**：仅收录发行于 1990–2020 年、原调准确、时长 >= 3 分钟、音符数 >= 800、节拍网格漂移率 `offGridRatio < 2%`、`rhStealsLhAccomp === 0`、保留原始力度且通过全量三维手键审计的精编独奏谱：
   - **华语经典（11 首，源自 [`music-x-lab/POP909-Dataset`](https://github.com/music-x-lab/POP909-Dataset)，原调原速与真实踏板事件）**：辛晓琪《味道》（`wei-dao`）、周华健《朋友》（`peng-you`）、莫文蔚《忽然之间》（`hu-ran-zhi-jian`）、周传雄《黄昏》（`huang-hun`）、飞儿乐团《我们的爱》（`wo-men-de-ai`）、周传雄《寂寞沙洲冷》（`ji-mo-sha-zhou-leng`）、南拳妈妈《下雨天》（`xia-yu-tian`）、杨宗纬《洋葱》（`yang-cong`）、范玮琪《最重要的决定》（`zui-zhong-yao-de-jue-ding`）、苏打绿《我好想你》（`wo-hao-xiang-ni`）、那英《默》（`mo-na-ying`）。
   - **欧美经典（6 首，源自 [`quangvu16/Piano-Led`](https://github.com/quangvu16/Piano-Led) 原调双轨 MIDI）**：Whitney Houston《I Will Always Love You》（`whitney-i-will-always-love-you`）、OneRepublic《Apologize》（`onerepublic-apologize`）、Adele《Hello》（`adele-hello`）、Adele《All I Ask》（`adele-all-i-ask`）、Sia《Unstoppable》（`sia-unstoppable`）、Lady Gaga《Always Remember Us This Way》（`lady-gaga-always-remember-us-this-way`）。
   - **欧美经典（2 首，源自 [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database) 经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，0.00% 网格漂移原调）**：Oasis《Don't Look Back in Anger》（`oasis-dont-look-back-in-anger`）、Rihanna ft. Mikky Ekko《Stay》（`rihanna-stay`）。
@@ -195,7 +202,7 @@
 对全部乐谱（合计 **936 份** 独立 JSON 乐谱 + 5 首内置编配 = **941 首**）统一执行了以下清洗与校验流程：
 
 1. **整小节前导空白与尾随静音裁剪（Leading/Trailing Silence Trim）**：
-   - 针对原有 275 份乐谱执行整小节（`shiftMeasures * beatsPerMeasure`）偏移清洗，共裁剪 **37 首**（36 首前导空小节 + 1 首尾随长静音，完整保留弱起拍 `pickupBeats` 与小节强弱拍对齐，同步更新 `pedalEvents`、`dynamics`、`totalBeats` 与预览谱条 `previewNotes`）。
+   - 针对原有 275 份乐谱执行整小节（`shiftMeasures * beatsPerMeasure`）偏移清洗，共裁剪 **37 首**（36 首前导空小节 + 1 首尾随长静音，完整保留弱起拍 `pickupBeats` 与小节强弱拍位置，同步更新 `pedalEvents`、`dynamics`、`totalBeats` 与预览谱条 `previewNotes`）。
    - 典型示例：`wo-zong-shi-yi-ge-ren-zai-lian-xi-yi-ge-ren`《我总是一个人在练习一个人》（`-28.0` 拍 / 7 个空小节）、`ri-bu-luo`《日不落》（`-20.0` 拍 / 5 个空小节）、`ke-bu-le` / `jian-ai` / `lian-ai-ing`（各 `-12.0` 拍 / 3 个空小节）、`ke-yi-le`《可以了》（`-8.0` 拍 / 2 个空小节）、`yin-tian-kuai-le`《阴天快乐》（`-4.0` 拍 / 1 个空小节）、`swan-lake`《天鹅湖》（裁剪尾随静音，`totalBeats` `128 → 112`）。
    - 全部新增曲目均在生成阶段保证 **0 个前导空小节**；同时对原有 381 份谱面完成 `pickupBeats > 0 && firstBeat > 0` 与前导微抖动归零清洗（跳过 `mxl-beethoven-symphony-5`、`mxl-clair-de-lune`、`mxl-la-campanella` 3 首 MusicXML 刻意前休止曲目）。
 2. **音高有序的左右手分离**：在全量 195 首流行乐谱及 8 首 POP909 儿歌中实施动态音高排序分轨（保证同时及重叠时窗内满足 `max(left.midi) <= min(right.midi)`），彻底消除男声低音旋律与左手伴奏倒置引起的“手部重叠/打架”现象（校验结果：同时刻倒置为 `0`，延音重叠交叉为 `0`），单手并发上限 5 音，新增流行曲目单手跨度控制在 `14` 半音以内。

@@ -13,6 +13,7 @@ import {
   Play,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Users,
@@ -36,7 +37,6 @@ import { SONG_CATALOG, resolveSongDetails } from '../data/songCatalog';
 import { getSongSlug } from '../data/songSlugs';
 import { extractDisplayArtist, getSongPopularity } from '../data/songPopularity';
 import { computeClickBoost, PlayCountsMap } from '../utils/playHistory';
-import { APP_VERSION, getVersionTagUrl } from '../utils/appVersion';
 import type { SongEnglishMeta } from '../data/songMetaEnTypes';
 import {
   formatComposerForLang,
@@ -57,6 +57,7 @@ import {
 } from '../utils/musicTheory';
 import { SongCoverPreview } from './SongCoverPreview';
 import { prefetchPageScores } from '../utils/modulePreload';
+import { APP_VERSION, getVersionTagUrl } from '../utils/appVersion';
 
 export type CategoryFilter = 'all' | SongCategory;
 export type GroupByMode = 'category' | 'difficulty' | 'key' | 'artist';
@@ -484,6 +485,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [localFilters, setLocalFilters] = useState<HomeFilterState>(DEFAULT_HOME_FILTERS);
   const [artistBarExpanded, setArtistBarExpanded] = useState<boolean>(false);
   const [hasArtistOverflow, setHasArtistOverflow] = useState<boolean>(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
   const artistChipListRef = useRef<HTMLDivElement | null>(null);
   const activeFilters = filters ?? localFilters;
   const {
@@ -628,8 +630,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       });
   }, [entryMetaMap, categoryFilter, showArtistBar, lang]);
 
-  // Measure whether artist chips exceed 2 rows (28 + 7 + 28 = 63px) and auto-expand
-  // if the currently selected chip sits below the 2-row fold.
+  // Measure whether artist chips exceed 2 rows (compact 24 + 6 + 24 = 54px) or
+  // overflow horizontally on compact mobile collapsed row, and keep active chip visible.
   useLayoutEffect(() => {
     const el = artistChipListRef.current;
     if (!showArtistBar || !el) {
@@ -638,11 +640,21 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
 
     const measure = () => {
-      setHasArtistOverflow(el.scrollHeight > 70);
+      const style = window.getComputedStyle(el);
+      const isHorizontalCollapsed = style.flexWrap === 'nowrap';
+      setHasArtistOverflow(
+        isHorizontalCollapsed
+          ? el.scrollWidth > el.clientWidth + 4
+          : el.scrollHeight > 58,
+      );
       if (artistFilter !== 'all') {
         const activeChip = el.querySelector<HTMLElement>('.artist-chip.active');
-        if (activeChip && activeChip.offsetTop >= 60) {
-          setArtistBarExpanded(true);
+        if (activeChip) {
+          if (isHorizontalCollapsed) {
+            activeChip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          } else if (activeChip.offsetTop >= 52) {
+            setArtistBarExpanded(true);
+          }
         }
       }
     };
@@ -918,6 +930,12 @@ export const HomePage: React.FC<HomePageProps> = ({
     sortBy !== 'popular' ||
     query.trim().length > 0;
 
+  const drawerActiveCount =
+    (difficultyFilter !== 'all' ? 1 : 0) +
+    (keyFilter !== 'all' ? 1 : 0) +
+    (sortBy !== 'popular' ? 1 : 0) +
+    (groupBy !== 'category' ? 1 : 0);
+
   const handleResetFilters = useCallback(() => {
     if (onFiltersChange) onFiltersChange(DEFAULT_HOME_FILTERS);
     else setLocalFilters(DEFAULT_HOME_FILTERS);
@@ -933,85 +951,96 @@ export const HomePage: React.FC<HomePageProps> = ({
     >
       <div className="home-ambient-grid" aria-hidden="true" />
       <div className="home-inner">
-        <div className="home-top-actions">
-          <button
-            type="button"
-            className="pref-btn"
-            onClick={toggleLang}
-            title={t.common.langToggleTitle}
-            aria-label={t.common.langToggleTitle}
-          >
-            {t.common.langSwitchLabel}
-          </button>
-
-          <button
-            type="button"
-            className="pref-btn pref-btn-icon"
-            onClick={toggleTheme}
-            title={theme === 'dark' ? t.common.themeToLight : t.common.themeToDark}
-            aria-label={theme === 'dark' ? t.common.themeToLight : t.common.themeToDark}
-          >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-
-          <a
-            className="github-pill-link"
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={t.common.github}
-            title={t.common.github}
-          >
-            <GitHubOctocatIcon size={15} />
-            <span>{t.common.github}</span>
-          </a>
-        </div>
-
-        <header className="home-hero">
-          <div className="brand-mark">
-            <div className="brand-icon" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
-                <rect
-                  x="2"
-                  y="4"
-                  width="22"
-                  height="18"
-                  rx="3"
-                  stroke="#f5c85b"
-                  strokeWidth="1.6"
-                  fill="rgba(246, 242, 233, 0.08)"
-                />
-                <line x1="7.5" y1="4" x2="7.5" y2="22" stroke="#d4af37" strokeWidth="1" opacity="0.55" />
-                <line x1="13" y1="4" x2="13" y2="22" stroke="#d4af37" strokeWidth="1" opacity="0.55" />
-                <line x1="18.5" y1="4" x2="18.5" y2="22" stroke="#d4af37" strokeWidth="1" opacity="0.55" />
-                <rect x="5.6" y="4" width="3.8" height="11" rx="1" fill="#f5c85b" />
-                <rect x="11.1" y="4" width="3.8" height="11" rx="1" fill="#0d0f14" stroke="#f5c85b" strokeWidth="0.8" />
-                <rect x="16.6" y="4" width="3.8" height="11" rx="1" fill="#f5c85b" />
-              </svg>
+        <div className="home-chrome">
+          <header className="home-brand-row">
+            <div className="brand-mark">
+              <div className="brand-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 26 26" fill="none">
+                  <rect
+                    x="2"
+                    y="4"
+                    width="22"
+                    height="18"
+                    rx="3"
+                    stroke="#f5c85b"
+                    strokeWidth="1.7"
+                    fill="rgba(246, 242, 233, 0.08)"
+                  />
+                  <line x1="7.5" y1="4" x2="7.5" y2="22" stroke="#d4af37" strokeWidth="1" opacity="0.55" />
+                  <line x1="13" y1="4" x2="13" y2="22" stroke="#d4af37" strokeWidth="1" opacity="0.55" />
+                  <line x1="18.5" y1="4" x2="18.5" y2="22" stroke="#d4af37" strokeWidth="1" opacity="0.55" />
+                  <rect x="5.6" y="4" width="3.8" height="11" rx="1" fill="#f5c85b" />
+                  <rect x="11.1" y="4" width="3.8" height="11" rx="1" fill="#0d0f14" stroke="#f5c85b" strokeWidth="0.8" />
+                  <rect x="16.6" y="4" width="3.8" height="11" rx="1" fill="#f5c85b" />
+                </svg>
+              </div>
+              <h1 className="brand-title">PianoVis</h1>
+              <a
+                className="brand-version-badge"
+                href={getVersionTagUrl(APP_VERSION, GITHUB_REPO_URL)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t.common.versionTitle(APP_VERSION)}
+                aria-label={t.common.versionTitle(APP_VERSION)}
+              >
+                {APP_VERSION}
+              </a>
             </div>
-            <h1 className="brand-title">PianoVis</h1>
+
+            <span className="home-brand-divider" aria-hidden="true" />
+            <p className="home-subtitle">{t.home.subtitle}</p>
+
+            <div className="feature-pills" role="list">
+              <span className="feature-pill" role="listitem">
+                <Sparkles size={11} />
+                {t.home.pill3dKeys}
+              </span>
+              <span className="feature-pill" role="listitem">
+                <Hand size={11} />
+                {t.home.pillHands}
+              </span>
+              <span className="feature-pill" role="listitem">
+                <Music size={11} />
+                {t.home.pillModes}
+              </span>
+            </div>
+          </header>
+
+          <div className="home-top-actions">
+            <button
+              type="button"
+              className="pref-btn"
+              onClick={toggleLang}
+              title={t.common.langToggleTitle}
+              aria-label={t.common.langToggleTitle}
+            >
+              {t.common.langSwitchLabel}
+            </button>
+
+            <button
+              type="button"
+              className="pref-btn pref-btn-icon"
+              onClick={toggleTheme}
+              title={theme === 'dark' ? t.common.themeToLight : t.common.themeToDark}
+              aria-label={theme === 'dark' ? t.common.themeToLight : t.common.themeToDark}
+            >
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            </button>
+
+            <a
+              className="github-pill-link"
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t.common.github}
+              title={t.common.github}
+            >
+              <GitHubOctocatIcon size={14} />
+              <span>{t.common.github}</span>
+            </a>
           </div>
 
-          <p className="home-subtitle">{t.home.subtitle}</p>
-
-          <div className="feature-pills" role="list">
-            <span className="feature-pill" role="listitem">
-              <Sparkles size={13} />
-              {t.home.pill3dKeys}
-            </span>
-            <span className="feature-pill" role="listitem">
-              <Hand size={13} />
-              {t.home.pillHands}
-            </span>
-            <span className="feature-pill" role="listitem">
-              <Music size={13} />
-              {t.home.pillModes}
-            </span>
-          </div>
-        </header>
-
-        <section className="repertoire-section" aria-label={t.home.repertoireHeading}>
-          {/* Primary Category Tabs + Grouping Mode Switcher */}
+          {/* Primary Category Tabs + Desktop Grouping Mode Switcher */}
           <div className="catalog-toolbar">
             <div className="category-tabs" role="tablist" aria-label={lang === 'en' ? 'Categories' : '曲库类型分区'}>
               {CATEGORY_TABS.map((tab) => {
@@ -1051,10 +1080,10 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* Search + Multi-Dimensional Filter Chips + Sort */}
-          <div className="filter-panel">
+          {/* Search Bar + Desktop Sort/Reset + Mobile Filter Toggle */}
+          <div className="home-search-row">
             <div className="search-field">
-              <Search size={15} className="search-icon" aria-hidden="true" />
+              <Search size={14} className="search-icon" aria-hidden="true" />
               <input
                 type="text"
                 className="search-input"
@@ -1070,13 +1099,82 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onClick={() => updateFilters({ searchQuery: '' })}
                   aria-label={t.home.clearSearch}
                 >
-                  <X size={14} />
+                  <X size={13} />
                 </button>
               )}
             </div>
 
+            <div className="filter-controls-right">
+              <label className="sort-select-wrap" aria-label={lang === 'en' ? 'Sort order' : '曲目排序方式'}>
+                <ArrowUpDown size={11} className="sort-select-icon" aria-hidden="true" />
+                <select
+                  className="sort-select"
+                  value={sortBy}
+                  onChange={(e) => updateFilters({ sortBy: e.target.value as SortByMode })}
+                  aria-label={lang === 'en' ? 'Sort' : '排序方式'}
+                >
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {SORT_LABELS_BY_LANG[lang][opt.value]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  className="filter-reset-btn"
+                  onClick={handleResetFilters}
+                >
+                  <RotateCcw size={11} />
+                  {t.home.resetFilters}
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className={`mobile-filter-toggle-btn${mobileFiltersOpen ? ' is-open' : ''}${drawerActiveCount > 0 ? ' has-active' : ''}`}
+              onClick={() => setMobileFiltersOpen((prev) => !prev)}
+              aria-expanded={mobileFiltersOpen}
+              aria-controls="home-filter-drawer"
+              aria-label={t.home.filterToggleAria}
+            >
+              <SlidersHorizontal size={13} aria-hidden="true" />
+              <span>{t.home.filterToggle}</span>
+              {drawerActiveCount > 0 && (
+                <span className="filter-badge-count">{drawerActiveCount}</span>
+              )}
+              <ChevronDown size={13} className="filter-toggle-chevron" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Multi-Dimensional Filter Chips (always visible on desktop, collapsible on mobile/landscape) */}
+          <div
+            id="home-filter-drawer"
+            className={`filter-chips-drawer${mobileFiltersOpen ? ' is-open' : ''}`}
+          >
+            <div className="mobile-only-filter-row">
+              <span className="drawer-row-label">{t.home.groupByLabel}</span>
+              <div className="segmented group-mode-segmented" role="group" aria-label={lang === 'en' ? 'Grouping' : '分区方式'}>
+                {GROUP_MODE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`segmented-btn ${groupBy === opt.value ? 'active-gold' : ''}`}
+                    onClick={() => updateFilters({ groupBy: opt.value })}
+                    aria-pressed={groupBy === opt.value}
+                  >
+                    {GROUP_MODE_LABELS_BY_LANG[lang][opt.value]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="filter-chips-row">
               <div className="chip-group" role="group" aria-label={lang === 'en' ? 'Difficulty' : '难度筛选'}>
+                <span className="drawer-row-label mobile-only-label">{t.home.difficultyLabel}</span>
                 <button
                   type="button"
                   className={`filter-chip ${difficultyFilter === 'all' ? 'active' : ''}`}
@@ -1131,6 +1229,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="filter-divider" aria-hidden="true" />
 
               <div className="chip-group" role="group" aria-label={lang === 'en' ? 'Key signature' : '调号筛选'}>
+                <span className="drawer-row-label mobile-only-label">{t.home.keyLabel}</span>
                 {KEY_CHIPS.map((chip) => (
                   <button
                     key={chip.value}
@@ -1151,10 +1250,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </button>
                 ))}
               </div>
+            </div>
 
-              <div className="filter-controls-right">
+            <div className="mobile-only-filter-row mobile-sort-reset-row">
+              <span className="drawer-row-label">{t.home.sortByLabel}</span>
+              <div className="mobile-sort-reset-controls">
                 <label className="sort-select-wrap" aria-label={lang === 'en' ? 'Sort order' : '曲目排序方式'}>
-                  <ArrowUpDown size={12} className="sort-select-icon" aria-hidden="true" />
+                  <ArrowUpDown size={11} className="sort-select-icon" aria-hidden="true" />
                   <select
                     className="sort-select"
                     value={sortBy}
@@ -1175,13 +1277,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                     className="filter-reset-btn"
                     onClick={handleResetFilters}
                   >
-                    <RotateCcw size={12} />
+                    <RotateCcw size={11} />
                     {t.home.resetFilters}
                   </button>
                 )}
               </div>
             </div>
           </div>
+        </div>
+
+        <section className="repertoire-section" aria-label={t.home.repertoireHeading}>
 
           {/* Pop Artist / Etude Method / Modern, OST & Classical Composer Chip Bar */}
           {showArtistBar && artistChipItems.length > 0 && (

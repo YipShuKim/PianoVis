@@ -253,6 +253,12 @@ export interface UiTextBundle {
     prevPage: string;
     nextPage: string;
     paginationSummary: (total: number, page: number, totalPages: number, start: number, end: number) => string;
+    filterToggle: string;
+    filterToggleAria: string;
+    groupByLabel: string;
+    difficultyLabel: string;
+    keyLabel: string;
+    sortByLabel: string;
   };
   visualizer: {
     backToLibrary: string;
@@ -474,6 +480,12 @@ const UI_TEXT_ZH: UiTextBundle = {
     nextPage: '下一页',
     paginationSummary: (total, page, totalPages, start, end) =>
       `共 ${total} 首 · 第 ${page} / ${totalPages} 页（显示 ${start}–${end} 首）`,
+    filterToggle: '筛选',
+    filterToggleAria: '展开或收起筛选条件',
+    groupByLabel: '分区',
+    difficultyLabel: '难度',
+    keyLabel: '调号',
+    sortByLabel: '排序',
   },
   visualizer: {
     backToLibrary: '返回曲库',
@@ -714,6 +726,12 @@ const UI_TEXT_EN: UiTextBundle = {
     nextPage: 'Next',
     paginationSummary: (total, page, totalPages, start, end) =>
       `${total} songs · Page ${page} / ${totalPages} (${start}–${end})`,
+    filterToggle: 'Filter',
+    filterToggleAria: 'Toggle filters',
+    groupByLabel: 'Group',
+    difficultyLabel: 'Grade',
+    keyLabel: 'Key',
+    sortByLabel: 'Sort',
   },
   visualizer: {
     backToLibrary: 'Library',

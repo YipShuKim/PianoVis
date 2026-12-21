@@ -137,7 +137,7 @@ function drawCover(
 ) {
   const top = 34, bottom = height - (preview ? 24 : 6);
   const left = 9, span = width - left - 6;
-  const notes: SongPreviewNote[] = preview?.notes ?? entry.previewNotes.map(n => ({
+  const notes: SongPreviewNote[] = preview?.notes ?? (entry.previewNotes ?? []).map(n => ({
     x: n.s, w: n.d, midi: n.m, hand: n.h, isLead: false, velTier: 2,
   }));
   const pitches = preview ? [] : notes.map(n => n.midi);

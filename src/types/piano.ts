@@ -60,7 +60,7 @@ export interface SongCatalogEntry {
   description: string;
   techniqueFocus: string[];
   accentColor: string;
-  previewNotes: PreviewNote[];
+  previewNotes?: PreviewNote[];
   scoreUrl?: string;
   names?: SongNames;
   year?: string;

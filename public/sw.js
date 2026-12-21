@@ -21,8 +21,8 @@ const MANIFEST_TIMEOUT_MS = 4000;
 const MANIFEST_SYNC_THROTTLE_MS = 10_000;
 
 const MAX_STATIC_ENTRIES = 32;
-const MAX_STATIC_ASSET_BYTES = 900_000;
-const MAX_STATIC_TOTAL_BYTES = 2_000_000;
+const MAX_STATIC_ASSET_BYTES = 3_000_000;
+const MAX_STATIC_TOTAL_BYTES = 8_000_000;
 const MAX_SCORE_ENTRIES = 300;
 const MAX_SCORE_BYTES = 45_000_000;
 
@@ -163,7 +163,7 @@ function extractShellAssetUrls(htmlText) {
   let match = attrRegex.exec(htmlText);
   while (match) {
     const assetUrl = match[1];
-    if (!/^\/assets\/(?:catalog-data|songMetaEn)-/.test(assetUrl)) {
+    if (!/^\/assets\/songMetaEn-/.test(assetUrl)) {
       urls.add(assetUrl);
     }
     match = attrRegex.exec(htmlText);

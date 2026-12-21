@@ -420,6 +420,7 @@ function loadSwSandbox(options = {}) {
   vm.runInContext(
     `${swSource}\nglobalThis.__swTest = {
       isCacheableResponse,
+      extractShellAssetUrls,
       putStaticBounded,
       putScoreWithLru,
       readScoreLruMeta,
@@ -541,19 +542,59 @@ test('public/sw.js validates MIME strictly, uses stable pianovis-scores-v1 bucke
   assert.equal(await byteCache.match('/scores/large-2.json'), undefined);
   assert.ok(await byteCache.match('/scores/large-6.json'));
 
-  // 4. Static cache rejects oversized bundles (> 900 KB like catalog-data)
+  // 4. Static cache stores catalog-data & songMetaEn bundles and rejects truly oversized files (> 3 MB)
+  assert.equal(sw.MAX_STATIC_ASSET_BYTES, 3_000_000);
+  assert.equal(sw.MAX_STATIC_TOTAL_BYTES, 8_000_000);
+
+  const shellUrls = sw.extractShellAssetUrls(
+    '<script type="module" src="/assets/index-111.js"></script>' +
+    '<link rel="modulepreload" href="/assets/catalog-data-abc.js">' +
+    '<link rel="modulepreload" href="/assets/songMetaEn-xyz.js">' +
+    '<link rel="stylesheet" href="/assets/index-222.css">',
+  );
+  assert.ok(shellUrls.includes('/assets/catalog-data-abc.js'), 'catalog-data should be warmed with app shell');
+  assert.ok(!shellUrls.includes('/assets/songMetaEn-xyz.js'), 'songMetaEn should stay lazy until EN mode');
+
   const staticCache = await caches.open(sw.STATIC_CACHE);
-  const oversizedRes = new Response('a'.repeat(1_100_000), {
+  const oversizedRes = new Response('a'.repeat(3_500_000), {
     status: 200,
     headers: { 'content-type': 'text/javascript' },
   });
   const storedOversized = await sw.putStaticBounded(
     staticCache,
-    new Request('https://piano.ypw.io/assets/catalog-data-huge.js'),
+    new Request('https://piano.ypw.io/assets/too-huge.js'),
     oversizedRes,
   );
   assert.equal(storedOversized, false);
-  assert.equal(await staticCache.match('/assets/catalog-data-huge.js'), undefined);
+  assert.equal(await staticCache.match('/assets/too-huge.js'), undefined);
+
+  const catalogChunkRes = new Response('c'.repeat(1_500_000), {
+    status: 200,
+    headers: { 'content-type': 'text/javascript' },
+  });
+  assert.equal(
+    await sw.putStaticBounded(
+      staticCache,
+      new Request('https://piano.ypw.io/assets/catalog-data-abc.js'),
+      catalogChunkRes,
+    ),
+    true,
+  );
+  assert.ok(await staticCache.match('/assets/catalog-data-abc.js'));
+
+  const enMetaChunkRes = new Response('e'.repeat(1_200_000), {
+    status: 200,
+    headers: { 'content-type': 'text/javascript' },
+  });
+  assert.equal(
+    await sw.putStaticBounded(
+      staticCache,
+      new Request('https://piano.ypw.io/assets/songMetaEn-xyz.js'),
+      enMetaChunkRes,
+    ),
+    true,
+  );
+  assert.ok(await staticCache.match('/assets/songMetaEn-xyz.js'));
 
   const playerChunkRes = new Response('b'.repeat(350_000), {
     status: 200,

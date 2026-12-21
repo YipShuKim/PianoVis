@@ -479,8 +479,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           <div className="speed-control" title={cb.speedTitle}>
             <button
               type="button"
-              className="segmented-btn"
-              style={{ width: 22, padding: 0, height: 22 }}
+              className="segmented-btn speed-step-btn speed-step-down"
               onClick={() => stepTempo(-0.1)}
               aria-label={cb.speedDown}
             >
@@ -488,7 +487,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             </button>
             <input
               type="range"
-              className="pv-slider compact"
+              className="pv-slider compact speed-slider"
               min={0.25}
               max={1.5}
               step={0.05}
@@ -498,8 +497,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             />
             <button
               type="button"
-              className="segmented-btn"
-              style={{ width: 22, padding: 0, height: 22 }}
+              className="segmented-btn speed-step-btn speed-step-up"
               onClick={() => stepTempo(0.1)}
               aria-label={cb.speedUp}
             >

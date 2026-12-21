@@ -56,7 +56,7 @@ import {
   formatTime,
 } from '../utils/musicTheory';
 import { SongCoverPreview } from './SongCoverPreview';
-import { prefetchPageScores } from '../utils/modulePreload';
+import { prefetchPageScores, prefetchSingleScore } from '../utils/modulePreload';
 import { APP_VERSION, getVersionTagUrl } from '../utils/appVersion';
 
 export type CategoryFilter = 'all' | SongCategory;
@@ -363,6 +363,12 @@ const SongCard: React.FC<SongCardProps> = React.memo(
         className={`song-card ${isLoading ? 'is-loading' : ''}`}
         style={{ '--card-accent': entry.accentColor } as React.CSSProperties}
         disabled={disabled}
+        onPointerEnter={() => {
+          if (entry.scoreUrl) prefetchSingleScore(entry.scoreUrl);
+        }}
+        onFocus={() => {
+          if (entry.scoreUrl) prefetchSingleScore(entry.scoreUrl);
+        }}
         onClick={() => onSelectSong(entry)}
       >
         <div className="song-preview-wrap">
@@ -887,10 +893,28 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, [sections]);
 
   const pageScoreUrlsKey = pageScoreUrls.join('|');
+  const isSearchActive = query.trim().length > 0;
   useEffect(() => {
     if (!pageScoreUrlsKey) return;
-    return prefetchPageScores(pageScoreUrlsKey.split('|'));
-  }, [pageScoreUrlsKey]);
+    const urls = pageScoreUrlsKey.split('|');
+    if (isSearchActive) {
+      let cancelPrefetch: (() => void) | null = null;
+      const timerId = window.setTimeout(() => {
+        cancelPrefetch = prefetchPageScores(urls, {
+          scheduleIdle: false,
+          waitForServiceWorker: false,
+        });
+      }, 150);
+      return () => {
+        window.clearTimeout(timerId);
+        cancelPrefetch?.();
+      };
+    }
+    return prefetchPageScores(urls, {
+      fallbackDelayMs: 250,
+      idleTimeoutMs: 800,
+    });
+  }, [pageScoreUrlsKey, isSearchActive]);
 
   const pageNumbers = useMemo<(number | 'ellipsis-start' | 'ellipsis-end')[]>(() => {
     if (totalPages <= 7) {

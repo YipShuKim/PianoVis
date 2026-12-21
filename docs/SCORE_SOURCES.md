@@ -8,17 +8,17 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1355 首** 曲目（5 首内置启蒙乐曲 + 1350 份独立 JSON 乐谱）：
+当前版本共收录 **1579 首** 曲目（5 首内置启蒙乐曲 + 1574 份独立 JSON 乐谱）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
-| 启蒙音乐（Beginner） | 78 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 8 首 + `hsdllcw/everyonepiano-music-database` 53 首 |
-| 练习曲（Etude） | 420 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `inq-OS/pianor` + `wwelder/fur-elise` + `kimyir111/PPP` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` |
-| 古典音乐（Classical） | 366 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 134 首 + Mutopia Project 4 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 |
-| 现代钢琴（Modern Piano） | 46 | `musetrainer/library` 4 首（《梦中的婚礼》两版、《匈牙利奏鸣曲》、乔治·温斯顿版《卡农变奏曲》）+ 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、DJ Okawari、班得瑞、坂本龙一独奏曲等 42 首 |
-| 影视原声（OST） | 99 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database` + 《爱乐之城》3 首 + 《螺丝机器人工厂 2：十大世界音阶版》1 首（电影、剧集、动漫与游戏原声） |
-| 华语与欧美流行（Pop） | 346 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 135 首 + `quangvu16/Piano-Led` 6 首 |
-| **合计** | **1355** | **内置 5 首 + `public/scores/*.json` 1350 份** |
+| 启蒙音乐（Beginner） | 115 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 13 首 + `hsdllcw/everyonepiano-music-database` 53 首 + `EndeavorYen/Rexiano` 13 首 + `HOAI-droid/Pianooo` 10 首 + Mutopia Project 9 首 |
+| 练习曲（Etude） | 482 | `ya-luotao/dacapo` + `EndeavorYen/Rexiano` + Mutopia Project + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `inq-OS/pianor` + `wwelder/fur-elise` + `kimyir111/PPP` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` + `timburgess/Kuhlau_Op88` + `craigsapp/scarlatti-keyboard-sonatas` |
+| 古典音乐（Classical） | 447 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 178 首 + Mutopia Project 17 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 + `pl-wnifc/humdrum-chopin-first-editions` + `craigsapp` Humdrum `**kern` 24 首 |
+| 现代钢琴（Modern Piano） | 56 | `musetrainer/library` 4 首 + 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、劳尔·迪·布拉西奥、林海、神秘园、喜多郎、DJ Okawari、班得瑞、坂本龙一独奏曲等 52 首（`everyonepiano-music-database` + `lucasnfe/adl-piano-midi` + `Lynri-Watts/midi-model-fork`） |
+| 影视原声（OST） | 108 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database`（含《不能说的秘密》《海上钢琴师》《你的名字。》《言叶之庭》《爱乐之城》等原生钢琴影视动漫配乐） |
+| 华语与欧美流行（Pop） | 371 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 154 首 + `quangvu16/Piano-Led` 6 首 + `lucasnfe/adl-piano-midi` 6 首 |
+| **合计** | **1579** | **内置 5 首 + `public/scores/*.json` 1574 份** |
 
 ---
 
@@ -39,6 +39,15 @@
 - **公版经典小品与民谣（8 首）**：源自 [`ya-luotao/dacapo`](https://github.com/ya-luotao/dacapo)（MIT License，MusicXML 格式）：
   - 《奇异恩典》、《友谊地久天长》、《哦，苏珊娜》、《划船歌》、《g 小调小步舞曲 BWV Anh. 115》、《D 大调穆塞特舞曲 BWV Anh. 126》、舒曼《旋律 Op. 68 No. 1》、舒曼《士兵进行曲 Op. 68 No. 2》。
 - **中外启蒙经典扩充（53 首，+17,902 音符）**：源自 [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database) 经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，涵盖 1 级（16 首：《伦敦桥》《数鸭子》《虫儿飞》《雪绒花》《世上只有妈妈好》《小蜜蜂》《鲁冰花》《让我们荡起双桨》《上学歌》《歌声与微笑》《平安夜》《布谷鸟》《小星星》《小白船》《小草》《十个小印第安人》）、2 级（22 首：《我是一个粉刷匠》《送别》《茉莉花》《康定情歌》《哆来咪》《洋娃娃和小熊跳舞》《舒伯特摇篮曲》《勃拉姆斯摇篮曲》《拔萝卜》《种太阳》《兰花草》《小螺号》《外婆的澎湖湾》《丢手绢》《一分钱》《幸福拍手歌》《三只小熊》《捉泥鳅》《踏浪》《大风车》《小红花》《半个月亮爬上来》）、3 级（15 首：《找朋友》《卖报歌》《蜗牛与黄鹂鸟》《小红帽》《采蘑菇的小姑娘》《娃哈哈》《春天在哪里》《勇敢的骑士 Op. 68 No. 8》《泥娃娃》《劳动最光荣》《小青蛙》《乡间的小路》《小鸭子》《数蛤蟆》《青春舞曲》）。
+
+### 3. 世界民谣、童谣与古典启蒙公版扩充（`beg-world-*.json`，共 37 首）
+
+- **目录与文件**：`public/scores/beg-world-*.json`、`src/data/catalog/pdBeginnerWorldCatalog.ts`、`src/data/songDetailsPdBeginnerWorld.ts`、`src/data/songMetaEnPdBeginnerWorld.ts`
+- **公版来源与核验明细（共 37 首，剔除与既有曲库同曲重复的 4 首）**：
+  - [`ya-luotao/dacapo`](https://github.com/ya-luotao/dacapo)（MIT License，MusicXML，6 首）：蒂尔克《钢琴初学小曲 60 首》5 首（《万事开头难》《无忧无虑的汉斯》《快乐的小男孩》《在摇篮旁》《疲惫与倦意》）及传统美国灵歌《摇啊摇，甜蜜的战车》。
+  - [`EndeavorYen/Rexiano`](https://github.com/EndeavorYen/Rexiano)（GPL-3.0，MusicXML，13 首）：欧美经典民谣与童谣《云雀》《告诉罗迪阿姨》《玛丽有只小羊羔》《很久以前》《薰衣草之蓝》《老麦克唐纳的农场》《这个老头》《当圣徒行进时》《扬基歌》《筷子圆舞曲》《斯卡布罗集市》，以及莫扎特《F 大调小步舞曲 K. 2》与贝多芬《D 大调德国舞曲 WoO 13 No. 1》。
+  - [`HOAI-droid/Pianooo`](https://github.com/HOAI-droid/Pianooo)（收录 Mutopia Project 公有领域曲目，10 首）：克莱门蒂键盘教程选曲（亨德尔 4 首、莫扎特 1 首、科雷利 1 首、海顿 1 首、普莱耶尔 1 首，以及英法传统古典歌谣《法拉拉歌谣》《忧郁的理由》2 首）。
+  - [Mutopia Project](https://www.mutopiaproject.org/)（公有领域，8 首）：福斯特《故乡的亲人》、贝多芬《降 E 大调小步舞曲 WoO 82》、《第一个圣诞夜》《好国王温塞斯拉斯》《泰恩河之水》、瑞典传统民谣《更安稳的怀抱》、日本传统民谣《樱花》《江户日本桥》。
 
 ---
 
@@ -76,6 +85,12 @@
   - **库劳（Friedrich Kuhlau，3 首）**：小奏鸣曲 Op. 20 No. 1 三个乐章（Mutopia Project）。
   - **巴赫与亨德尔（59 首）**：二部创意曲 BWV 772–786（15/15 全套）、三部创意曲 BWV 787–801（15/15 全套）、小前奏曲 BWV 924/924a/926/928/933–943/999（16 首）、指法练习 BWV 994、进行曲 BWV Anh.127、波洛涅兹 BWV Anh.128、《安娜·玛格达莲娜笔记本》BWV Anh.113/116/117a/117b/118/119/120/121/131，及亨德尔 HWV 585（`humdrum-tools/inventions` / Mutopia Project / `Rexiano` / `Pianooo`）。
   - **巴赫《平均律键盘曲集》补全（新增 92 乐章）**：来源仓库 [`humdrum-tools/bach-wtc`](https://github.com/humdrum-tools/bach-wtc)（Humdrum `**kern` 公版乐谱，经 `src/data/catalog/pdBachCatalog.ts` 接入）。第一册（BWV 846–869）保留既有 `bach-prelude-1`（BWV 846 前奏曲）、`bach-prelude-2`（BWV 847 前奏曲）与 `cls-bach-850`（BWV 850 前奏曲与赋格），补齐其余 44 个乐章（**24/24 全套齐全**）；第二册（BWV 870–893）补齐全部 48 个乐章（**24/24 全套齐全**）。
+  - **公版练习曲、小奏鸣曲与键盘练习扩充（`etude-pd-*.json` / `pdEtudeExpandCatalog.ts`，新增 62 首）**：
+    - [`kimyir111/PPP`](https://github.com/kimyir111/PPP)（CC0 PDMX MusicXML，8 首）：库劳小奏鸣曲 Op. 55 No. 1（I–II）与 No. 3（I–II）、贝多芬小奏鸣曲 Anh. 5 No. 1（I–II）与 No. 2（I–II）。
+    - [`timburgess/Kuhlau_Op88`](https://github.com/timburgess/Kuhlau_Op88)（GPL-3.0 LilyPond，1 首）：库劳 a 小调小奏鸣曲 Op. 88 No. 3（《诙谐快板》）。
+    - **Mutopia Project**（公有领域 / CC，14 首）：车尔尼 Op. 821 No. 11、13–16、18–19（7 首），车尔尼 Op. 840 No. 9–10（2 首），万哈尔回旋曲 Op. 42 No. 1，斯特里鲍格《金色星辰》第 1 首圆舞曲，普莱耶尔 C 大调小步舞曲，米勒《a 小调西西里舞曲》，C. P. E. 巴赫《降 E 大调回旋曲 H. 288》。
+    - [`cheriell/ClassicalPianoMIDI-dataset`](https://github.com/cheriell/ClassicalPianoMIDI-dataset)（`piano-midi.de`，1 首）：莫什科夫斯基《火花》Op. 36 No. 6。
+    - [`craigsapp/scarlatti-keyboard-sonatas`](https://github.com/craigsapp/scarlatti-keyboard-sonatas)（Humdrum `**kern` Ricordi 1906–1913 公版，38 首）：多梅尼科·斯卡拉蒂键盘练习奏鸣曲（K. 52、55、75、84、85、93、114、139、148、160、165、166、170、205、220、225、235、238、244、258、281、296、305、307、320、336、360、406、408、425、434、450、461、476、478、492、498、512）。
 
 ---
 
@@ -129,6 +144,14 @@
   - **《少年钢琴曲集》Op. 68（新增 15 首，20/43）**：No. 3–7、9、11、13、14、16、18、25、26、32、36，源自 [Mutopia Project](https://www.mutopiaproject.org/) 公有领域 MIDI。
 - **柴可夫斯基（Pyotr Ilyich Tchaikovsky，新增 3 首）**：
   - **《儿童钢琴曲集》Op. 39（新增 3 首，3/24）**：No. 1《晨祷》、No. 5《木偶兵进行曲》、No. 16《古法国歌曲》，源自 [Mutopia Project](https://www.mutopiaproject.org/) 公有领域 MIDI（与 `EndeavorYen/Rexiano` 收录版本同源）。
+
+### 巴洛克至印象派古典巨匠名作扩充（`pdClassicalMastersCatalog.ts`，新增 81 首）
+
+- **独立分片文件**：`public/scores/cls-pd-*.json`、`src/data/catalog/pdClassicalMastersCatalog.ts`、`src/data/songDetailsPdClassicalMasters.ts`、`src/data/songMetaEnPdClassicalMasters.ts`
+- **公版来源与作曲家明细（共 81 首非巴赫、非肖邦名家代表作，剔除与既有曲库重复的 7 首）**：
+  - [`craigsapp/mozart-piano-sonatas`](https://github.com/craigsapp/mozart-piano-sonatas)、[`beethoven-piano-sonatas`](https://github.com/craigsapp/beethoven-piano-sonatas)、[`scarlatti-keyboard-sonatas`](https://github.com/craigsapp/scarlatti-keyboard-sonatas)、[`joplin`](https://github.com/craigsapp/joplin)（Humdrum `**kern` 权威公版，24 首）：莫扎特奏鸣曲 K. 310 I–III、K. 330 II、K. 331 II、K. 332 II–III、K. 333 II–III（9 首）；贝多芬《田园》Op. 28 I、《暴风雨》Op. 31 No. 2 I–III、Op. 79 I（5 首）；斯卡拉蒂键盘奏鸣曲 K. 1、K. 25、K. 60、K. 113、K. 491、K. 502（6 首）；乔普林拉格泰姆与圆舞曲《轻松赢家》《菠萝拉格》《贝瑟娜》《慰藉》（4 首）。
+  - **Mutopia Project**（经 `HOAI-droid/Pianooo` 收录公有领域版本，13 首）：莫扎特《d 小调幻想曲 K. 397》、K. 457 I；贝多芬奏鸣曲 Op. 49 No. 1 & 2 全套；李斯特《安慰曲第三首》；勃拉姆斯《降 A 大调圆舞曲 Op. 39 No. 15》；门德尔松《威尼斯船歌 Op. 30 No. 6》；格里格《在山魔王的宫殿里》《奥丝之死》《册页 Op. 12 No. 7》；亨德尔《欢庆》HWV 351；拉莫《铃鼓舞曲》。
+  - [`cheriell/ClassicalPianoMIDI-dataset`](https://github.com/cheriell/ClassicalPianoMIDI-dataset)（`piano-midi.de`，44 首）：贝多芬（Op. 10 No. 1 II、Op. 22 II–IV、Op. 53 II、Op. 81a II、Op. 90 II）、舒伯特（即兴曲 Op. 142 No. 1/4 齐套、《音乐瞬间》Op. 94 No. 1/2/4/5/6 齐套、奏鸣曲 D. 960 II–IV、D. 784 I–II）、李斯特《匈牙利狂想曲第九号》、德彪西《儿童乐园》No. 2/4/5（6/6 齐套）、拉赫玛尼诺夫（Op. 32 No. 1、《音画练习曲》Op. 33 No. 5/6/8）、海顿奏鸣曲（Hob. XVI:33 II–III、35 II–III、40 I、43 I）、勃拉姆斯 Op. 116 No. 5–6、门德尔松《无词歌》5 首、格里格抒情小品 2 首、拉威尔《夜之幽灵：绞刑架》。
 
 ---
 
@@ -230,6 +253,14 @@ SOFTWARE.
   - **欧美经典（6 首，源自 [`quangvu16/Piano-Led`](https://github.com/quangvu16/Piano-Led) 原调双轨 MIDI）**：Whitney Houston《I Will Always Love You》（`whitney-i-will-always-love-you`）、OneRepublic《Apologize》（`onerepublic-apologize`）、Adele《Hello》（`adele-hello`）、Adele《All I Ask》（`adele-all-i-ask`）、Sia《Unstoppable》（`sia-unstoppable`）、Lady Gaga《Always Remember Us This Way》（`lady-gaga-always-remember-us-this-way`）。
   - **欧美经典（2 首，源自 [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database) 经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，0.00% 网格漂移原调）**：Oasis《Don't Look Back in Anger》（`oasis-dont-look-back-in-anger`）、Rihanna ft. Mikky Ekko《Stay》（`rihanna-stay`）。
   - **严格淘汰项**：网格漂移 >= 2% 的《爱》（2.97%）、《我的歌声里》（2.58%）、《独家记忆》（2.00%），以及左手响度高于右手的《In the End》等均已剔除。
+
+### 5. 现代独奏钢琴、原生钢琴影视原声与钢琴流行扩充（44 首）
+
+- **目录与文件**：`public/scores/{mod-ext,ost-piano,pop-ext}-*.json`、`src/data/catalog/modernPopExpandCatalog.ts`、`src/data/songDetailsModernPopExpand.ts`、`src/data/songMetaEnModernPopExpand.ts`
+- **来源仓库与分类明细（共 44 首：现代钢琴 10 首 + 原生钢琴影视原声 9 首 + 钢琴流行 25 首）**：
+  - [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（MIT License，经 `emizuki/eop2midi` 规范解码，33 首）：包括艾奥迪《清晨》、克莱德曼《杜兰的微笑》《乡愁》、劳尔·迪·布拉西奥《童心》、林海《欢沁》、神秘园《诺言》，电影《海上钢琴师》《不能说的秘密》（5 首原生钢琴曲）、《你的名字。》《三叶的主题》与《言叶之庭》原生钢琴配乐，以及《Piano Man》《The Scientist》《Clocks》《If I Ain't Got You》《The Sound of Silence》《Easy on Me》《以父之名》《下一站天后》《漠河舞厅》等中外钢琴流行代表作（严格剔除非原生钢琴配乐《脚踏车》）。
+  - [`lucasnfe/adl-piano-midi`](https://github.com/lucasnfe/adl-piano-midi)（精编双轨钢琴库，9 首）：艾奥迪《另一段人生》《美丽之夜》、喜多郎《喜悦》，披头士《Let It Be》《Yesterday》《Blackbird》、埃尔顿·约翰《Can You Feel the Love Tonight》《Circle of Life》、比利·乔尔《Honesty》。
+  - [`Lynri-Watts/midi-model-fork`](https://github.com/Lynri-Watts/midi-model-fork)（Apache-2.0 License，双轨钢琴独奏谱，2 首）：李闰珉《Reason》、《你的名字。》插曲《黄昏之时》。
 
 ---
 

@@ -31,6 +31,8 @@ const { outputFiles } = buildSync({
         scheduleIdlePlayerPreload,
         installModulePreloadErrorHandler,
         prefetchPageScores,
+        fetchScoreJsonCached,
+        prefetchSingleScore,
         prefetchSalamanderAudio,
         onScoresInvalidated,
         SCORE_CACHE_NAME,
@@ -671,14 +673,25 @@ test('public/sw.js manifest sync invalidates only changed/removed scores, notifi
   assert.deepEqual(new Set(postedMessages[0].urls), new Set(['/scores/song-a.json', '/scores/song-removed.json']));
 });
 
-test('public/sw.js handleScoreJson uses no-cache revalidation and falls back to cache offline', async () => {
+test('public/sw.js handleScoreJson uses cache-first with manifest freshness and falls back to cache offline', async () => {
   let online = true;
   let serverVersion = 1;
-  const fetchModes = [];
-  const { sw } = loadSwSandbox({
-    fetch: async (_input, init) => {
-      fetchModes.push({ cache: init?.cache, credentials: init?.credentials });
+  const fetchCalls = [];
+  const { sw, caches } = loadSwSandbox({
+    fetch: async (input, init) => {
+      const url = typeof input === 'string' ? input : input.url;
+      const pathname = new URL(url, 'https://piano.ypw.io').pathname;
+      fetchCalls.push({ pathname, cache: init?.cache, credentials: init?.credentials });
       if (!online) throw new TypeError('Failed to fetch');
+      if (pathname === '/scores-manifest.json') {
+        return new Response(
+          JSON.stringify({
+            version: `v${serverVersion}`,
+            scores: { demo: `hash-${serverVersion}` },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
       return new Response(JSON.stringify({ v: serverVersion }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -695,26 +708,43 @@ test('public/sw.js handleScoreJson uses no-cache revalidation and falls back to 
     };
   };
 
-  // Initial fetch populates cache
+  // Seed manifest v1
+  const scoreCache = await caches.open(sw.SCORE_CACHE);
+  await sw.writeStoredManifest(scoreCache, {
+    version: 'v1',
+    scores: { demo: 'hash-1' },
+  });
+
+  // Initial miss fetches from network (no-cache) and populates cache with hash-1
   const ev1 = makeEvent('https://piano.ypw.io/scores/demo.json');
   const res1 = await sw.handleScoreJson(ev1, '/scores/demo.json');
   await ev1.flush();
   assert.deepEqual(await res1.json(), { v: 1 });
-  assert.deepEqual(fetchModes[0], { cache: 'no-cache', credentials: 'same-origin' });
+  assert.deepEqual(fetchCalls[0], { pathname: '/scores/demo.json', cache: 'no-cache', credentials: 'same-origin' });
 
-  // Server updates -> immediate 200 replaces cache
+  // Subsequent request while online hits cache with ZERO additional network fetches
   serverVersion = 2;
   const ev2 = makeEvent('https://piano.ypw.io/scores/demo.json');
   const res2 = await sw.handleScoreJson(ev2, '/scores/demo.json');
   await ev2.flush();
-  assert.deepEqual(await res2.json(), { v: 2 });
+  assert.deepEqual(await res2.json(), { v: 1 });
+  assert.equal(fetchCalls.filter((c) => c.pathname === '/scores/demo.json').length, 1);
 
-  // Offline -> falls back seamlessly to cached v2
-  online = false;
+  // Manifest sync reports new hash -> stale entry invalidated and fresh v2 fetched
+  await sw.syncScoresManifest({ force: true, currentPageUrls: ['/scores/demo.json'] });
+  const scoreFetchesAfterSync = fetchCalls.filter((c) => c.pathname === '/scores/demo.json').length;
   const ev3 = makeEvent('https://piano.ypw.io/scores/demo.json');
   const res3 = await sw.handleScoreJson(ev3, '/scores/demo.json');
   await ev3.flush();
   assert.deepEqual(await res3.json(), { v: 2 });
+  assert.equal(fetchCalls.filter((c) => c.pathname === '/scores/demo.json').length, scoreFetchesAfterSync);
+
+  // Offline -> falls back seamlessly to cached v2
+  online = false;
+  const ev4 = makeEvent('https://piano.ypw.io/scores/demo.json');
+  const res4 = await sw.handleScoreJson(ev4, '/scores/demo.json');
+  await ev4.flush();
+  assert.deepEqual(await res4.json(), { v: 2 });
 });
 
 test('prefetchPageScores skips matching cached hashes, limits concurrency to 4, respects saveData, and aborts stale page queue', async () => {
@@ -1113,4 +1143,138 @@ test('prefetchSalamanderAudio caches all 30 MP3s with concurrency <= 4, skips ca
   });
   assert.equal(secondFetches, 0);
   assert.equal(summary2.skipped, 30);
+});
+
+test('prefetchPageScores -> loadSongBySlug serves from CacheStorage with zero second fetch (no SW)', async () => {
+  mod.resetPlayerModuleCacheForTest();
+  mod.invalidateLoadedScoreCache();
+
+  const sampleEntry = mod.SONG_CATALOG.find((entry) => Boolean(entry.scoreUrl && entry.slug));
+  assert.ok(sampleEntry, 'expected at least one external score entry');
+
+  const { caches } = createMemoryCacheStorage();
+  const originalCaches = globalThis.caches;
+  const originalFetch = globalThis.fetch;
+  let scoreFetchCount = 0;
+  let manifestFetchCount = 0;
+
+  globalThis.caches = caches;
+  globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input.url;
+    const pathname = new URL(url, 'https://piano.ypw.io').pathname;
+    if (pathname === mod.SCORES_MANIFEST_URL) {
+      manifestFetchCount += 1;
+      return new Response(
+        JSON.stringify({
+          version: 'm1',
+          scores: { [sampleEntry.id]: 'hash-1' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    if (pathname === sampleEntry.scoreUrl) {
+      scoreFetchCount += 1;
+      return new Response(
+        JSON.stringify({
+          notes: [{ id: 'n1', midi: 64, startBeat: 0, durationBeats: 1, velocity: 0.7, hand: 'right', finger: 1 }],
+          pedalEvents: [],
+          dynamics: [],
+          totalBeats: 4,
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    return new Response('not found', { status: 404 });
+  };
+
+  try {
+    const summary = await new Promise((resolve) => {
+      mod.prefetchPageScores([sampleEntry.scoreUrl], {
+        saveData: false,
+        scheduleIdle: false,
+        waitForServiceWorker: false,
+        onComplete: resolve,
+      });
+    });
+    assert.equal(summary.fetched, 1);
+    assert.equal(scoreFetchCount, 1);
+    assert.equal(manifestFetchCount, 1);
+
+    // Click song after prefetch: must hit CacheStorage with ZERO additional network fetches
+    const loaded = await mod.loadSongBySlug(sampleEntry.slug);
+    assert.equal(loaded.notes[0].midi, 64);
+    assert.equal(scoreFetchCount, 1, 'loadSongBySlug must NOT re-fetch a prefetched score');
+  } finally {
+    globalThis.caches = originalCaches;
+    globalThis.fetch = originalFetch;
+    mod.invalidateLoadedScoreCache();
+    mod.resetPlayerModuleCacheForTest();
+  }
+});
+
+test('fetchScoreJsonCached deduplicates in-flight prefetch and reuses memoized manifest on rapid switches', async () => {
+  mod.resetPlayerModuleCacheForTest();
+  const { caches } = createMemoryCacheStorage();
+
+  let scoreFetches = 0;
+  let manifestFetches = 0;
+  const mockFetch = async (input) => {
+    const url = typeof input === 'string' ? input : input.url;
+    const pathname = new URL(url, 'https://piano.ypw.io').pathname;
+    if (pathname === mod.SCORES_MANIFEST_URL) {
+      manifestFetches += 1;
+      return new Response(
+        JSON.stringify({ version: 'm1', scores: { 'inflight-song': 'h1', 'other-song': 'h2' } }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    scoreFetches += 1;
+    await new Promise((r) => setTimeout(r, 25));
+    return new Response(JSON.stringify({ ok: true, id: pathname }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+
+  let prefetchDone;
+  const prefetchPromise = new Promise((resolve) => {
+    prefetchDone = resolve;
+  });
+  mod.prefetchPageScores(['/scores/inflight-song.json'], {
+    saveData: false,
+    scheduleIdle: false,
+    waitForServiceWorker: false,
+    cachesApi: caches,
+    fetchFn: mockFetch,
+    onComplete: prefetchDone,
+  });
+
+  // Give prefetch a tick to start the request
+  await new Promise((r) => setTimeout(r, 5));
+
+  // Foreground click joins the exact same in-flight fetch (1 total fetch, not 2)
+  const foregroundRes = await mod.fetchScoreJsonCached('/scores/inflight-song.json', {
+    cachesApi: caches,
+    fetchFn: mockFetch,
+  });
+  assert.equal(foregroundRes.ok, true);
+  assert.deepEqual(await foregroundRes.json(), { ok: true, id: '/scores/inflight-song.json' });
+  await prefetchPromise;
+
+  assert.equal(scoreFetches, 1, 'foreground load must share in-flight prefetch request');
+  assert.equal(manifestFetches, 1);
+
+  // Rapid search/page switch within throttle window reuses memoized manifest (still 1 manifest fetch)
+  await new Promise((resolve) => {
+    mod.prefetchPageScores(['/scores/other-song.json'], {
+      saveData: false,
+      scheduleIdle: false,
+      waitForServiceWorker: false,
+      cachesApi: caches,
+      fetchFn: mockFetch,
+      onComplete: resolve,
+    });
+  });
+  assert.equal(manifestFetches, 1, 'rapid search/page switch must reuse memoized manifest');
+  mod.resetPlayerModuleCacheForTest();
 });

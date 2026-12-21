@@ -709,33 +709,45 @@ async function handlePreviewPack(event) {
 
 async function handleScoreJson(event, pathname) {
   const cache = await caches.open(SCORE_CACHE);
+  const cached = await cache.match(pathname);
+  const manifest = await readStoredManifest(cache);
+  const expectedHash = getManifestHashForPathname(pathname, manifest);
+
+  let isStale = false;
+  if (cached && expectedHash) {
+    const lruEntries = await readScoreLruMeta(cache);
+    const meta = lruEntries.find((item) => item.url === pathname);
+    if (meta && meta.hash && meta.hash !== expectedHash) {
+      isStale = true;
+    }
+  }
+
+  // Cache-first for scores: manifest sync handles hash-based invalidation proactively.
+  if (cached && !isStale) {
+    event.waitUntil(touchScoreLru(event.request));
+    return cached;
+  }
+
   try {
     const response = await fetchWithTimeout(
       event.request,
       { cache: 'no-cache', credentials: 'same-origin' },
       SCORE_TIMEOUT_MS,
     );
-    if (response.status === 304) {
-      const cached = await cache.match(pathname);
-      if (cached) {
-        event.waitUntil(touchScoreLru(event.request));
-        return cached;
-      }
+    if (response.status === 304 && cached) {
+      event.waitUntil(touchScoreLru(event.request));
+      return cached;
     }
     if (isCacheableResponse(pathname, response)) {
-      const manifest = await readStoredManifest(cache);
-      const hash = getManifestHashForPathname(pathname, manifest);
-      event.waitUntil(putScoreWithLru(event.request, response.clone(), hash));
+      event.waitUntil(putScoreWithLru(event.request, response.clone(), expectedHash));
       return response;
     }
-    const cached = await cache.match(pathname);
     if (cached) {
       event.waitUntil(touchScoreLru(event.request));
       return cached;
     }
     return response;
   } catch {
-    const cached = await cache.match(pathname);
     if (cached) {
       event.waitUntil(touchScoreLru(event.request));
       return cached;

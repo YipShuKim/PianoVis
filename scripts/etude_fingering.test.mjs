@@ -282,7 +282,7 @@ function git(args, input) {
 test('Changed score bytes differ only at existing finger digits', t => {
   try { git(['rev-parse', '--verify', 'origin/master^{commit}']); }
   catch { return t.skip('origin/master is unavailable'); }
-  const files = git(['diff', '--no-renames', '--name-only', '-z', 'origin/master', '--', 'public/scores/*.json'])
+  const files = git(['diff', '--no-renames', '--diff-filter=M', '--name-only', '-z', 'origin/master', '--', 'public/scores/*.json'])
     .split('\0').filter(Boolean);
   if (!files.length) return;
 

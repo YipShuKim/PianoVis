@@ -13,28 +13,37 @@ import { SONGS } from './songs';
 import { assignRolledVoices } from '../utils/handReach';
 import { MUSETRAINER_CATALOG } from './catalog/musetrainerCatalog';
 import { BEGINNER_EXTRA_CATALOG } from './catalog/beginnerExtraCatalog';
+import { PD_BEGINNER_WORLD_CATALOG } from './catalog/pdBeginnerWorldCatalog';
 import { ETUDE_CATALOG } from './catalog/etudeCatalog';
 import { PD_BURG_CZERNY_CATALOG } from './catalog/pdBurgCzernyCatalog';
 import { PD_BEYER_HANON_CATALOG } from './catalog/pdBeyerHanonCatalog';
+import { PD_ETUDE_EXPAND_CATALOG } from './catalog/pdEtudeExpandCatalog';
 import { POP_CATALOG } from './catalog/popCatalog';
 import { POP_EXTRA_CATALOG } from './catalog/popExtraCatalog';
+import { MODERN_POP_EXPAND_CATALOG } from './catalog/modernPopExpandCatalog';
 import { CLASSICAL_EXTRA_CATALOG } from './catalog/classicalExtraCatalog';
 import { CLASSICAL_MORE_CATALOG } from './catalog/classicalMoreCatalog';
 import { MODERN_PIANO_CATALOG } from './catalog/modernPianoCatalog';
 import { PD_BACH_CATALOG } from './catalog/pdBachCatalog';
 import { PD_ROMANTIC_CATALOG } from './catalog/pdRomanticCatalog';
+import { PD_CLASSICAL_MASTERS_CATALOG } from './catalog/pdClassicalMastersCatalog';
 import { getSongDetails } from './songDetails';
 import { BEGINNER_EXTRA_SONG_DETAILS } from './songDetailsBeginnerExtra';
+import { PD_BEGINNER_WORLD_SONG_DETAILS } from './songDetailsPdBeginnerWorld';
 import { ETUDE_SONG_DETAILS } from './songDetailsEtude';
 import { PD_BURG_CZERNY_SONG_DETAILS } from './songDetailsPdBurgCzerny';
 import { PD_BEYER_HANON_SONG_DETAILS } from './songDetailsPdBeyerHanon';
+import { PD_ETUDE_EXPAND_SONG_DETAILS } from './songDetailsPdEtudeExpand';
 import { POP_EXTRA_SONG_DETAILS } from './songDetailsPopExtra';
+import { MODERN_POP_EXPAND_SONG_DETAILS } from './songDetailsModernPopExpand';
 import { CLASSICAL_EXTRA_SONG_DETAILS } from './songDetailsClassicalExtra';
 import { CLASSICAL_MORE_SONG_DETAILS } from './songDetailsClassicalMore';
 import { MODERN_PIANO_SONG_DETAILS } from './songDetailsModernPiano';
 import { PD_BACH_SONG_DETAILS } from './songDetailsPdBach';
 import { PD_ROMANTIC_SONG_DETAILS } from './songDetailsPdRomantic';
+import { PD_CLASSICAL_MASTERS_SONG_DETAILS } from './songDetailsPdClassicalMasters';
 import { SONG_SLUGS } from './songSlugs';
+import { fetchScoreJsonCached } from '../utils/modulePreload';
 
 interface LazyScorePayload {
   notes: NoteEvent[];
@@ -70,15 +79,19 @@ const BUILTIN_MAP = new Map<string, SongDefinition>(
 
 const EXTRA_DETAILS_MAP: Record<string, SongDetailedMeta> = {
   ...BEGINNER_EXTRA_SONG_DETAILS,
+  ...PD_BEGINNER_WORLD_SONG_DETAILS,
   ...ETUDE_SONG_DETAILS,
   ...PD_BURG_CZERNY_SONG_DETAILS,
   ...PD_BEYER_HANON_SONG_DETAILS,
+  ...PD_ETUDE_EXPAND_SONG_DETAILS,
   ...CLASSICAL_EXTRA_SONG_DETAILS,
   ...CLASSICAL_MORE_SONG_DETAILS,
   ...PD_ROMANTIC_SONG_DETAILS,
+  ...PD_CLASSICAL_MASTERS_SONG_DETAILS,
   ...MODERN_PIANO_SONG_DETAILS,
   ...PD_BACH_SONG_DETAILS,
   ...POP_EXTRA_SONG_DETAILS,
+  ...MODERN_POP_EXPAND_SONG_DETAILS,
 };
 
 const MAX_PREVIEW_NOTES = 72;
@@ -189,6 +202,10 @@ function buildCatalog(): SongCatalogEntry[] {
     pushUnique(entry);
   }
 
+  for (const entry of PD_BEGINNER_WORLD_CATALOG) {
+    pushUnique(entry);
+  }
+
   for (const entry of ETUDE_CATALOG) {
     pushUnique(entry);
   }
@@ -198,6 +215,10 @@ function buildCatalog(): SongCatalogEntry[] {
   }
 
   for (const entry of PD_BEYER_HANON_CATALOG) {
+    pushUnique(entry);
+  }
+
+  for (const entry of PD_ETUDE_EXPAND_CATALOG) {
     pushUnique(entry);
   }
 
@@ -221,6 +242,10 @@ function buildCatalog(): SongCatalogEntry[] {
     pushUnique(entry);
   }
 
+  for (const entry of PD_CLASSICAL_MASTERS_CATALOG) {
+    pushUnique(entry);
+  }
+
   for (const entry of MODERN_PIANO_CATALOG) {
     pushUnique(entry);
   }
@@ -230,6 +255,10 @@ function buildCatalog(): SongCatalogEntry[] {
   }
 
   for (const entry of POP_EXTRA_CATALOG) {
+    pushUnique(entry);
+  }
+
+  for (const entry of MODERN_POP_EXPAND_CATALOG) {
     pushUnique(entry);
   }
 
@@ -359,10 +388,7 @@ export async function loadSongBySlug(
   if (cached) return cached;
 
   if (entry.scoreUrl) {
-    const response = await fetch(entry.scoreUrl, {
-      cache: 'no-cache',
-      ...(signal ? { signal } : {}),
-    });
+    const response = await fetchScoreJsonCached(entry.scoreUrl, { signal });
     if (!response.ok) {
       throw new Error(`乐谱加载失败 (${response.status})：${entry.titleZh}`);
     }

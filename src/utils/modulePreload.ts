@@ -87,11 +87,19 @@ export interface PrefetchPageScoresOptions {
   fallbackDelayMs?: number;
   scheduleIdle?: boolean;
   waitForServiceWorker?: boolean;
+  forceManifestRefresh?: boolean;
   fetchFn?: typeof fetch;
   cachesApi?: CacheStorage | null;
   manifest?: ScoresManifest | null;
   signal?: AbortSignal;
   onComplete?: (summary: PrefetchPageScoresSummary) => void;
+}
+
+export interface FetchScoreJsonOptions {
+  signal?: AbortSignal;
+  fetchFn?: typeof fetch;
+  cachesApi?: CacheStorage | null;
+  manifest?: ScoresManifest | null;
 }
 
 const DYNAMIC_IMPORT_ERROR_PATTERNS: readonly RegExp[] = [
@@ -317,6 +325,14 @@ export function trySelfHealReload(options: SelfHealReloadOptions = {}): boolean 
   return true;
 }
 
+interface SharedScoreResponseData {
+  ok: boolean;
+  status: number;
+  statusText: string;
+  contentType: string;
+  body: ArrayBuffer;
+}
+
 let cachedPlayerModule: VisualizerPageModule | null = null;
 let inFlightPlayerPromise: Promise<VisualizerPageModule> | null = null;
 let handModelsWarmed = false;
@@ -327,8 +343,12 @@ let swRegistrationRequested = false;
 let swMessageHandlerInstalled = false;
 let lastSwUpdateCheckAt = 0;
 let lastManifestSyncAt = 0;
+let hasRunInitialSwSync = false;
+let cachedScoresManifest: ScoresManifest | null = null;
+let cachedScoresManifestAt = 0;
 let lastTrackedPageScoreUrls: string[] = [];
 let activePagePrefetchController: AbortController | null = null;
+const inFlightScoreFetches = new Map<string, Promise<SharedScoreResponseData>>();
 const scoresInvalidatedListeners = new Set<(urls: string[]) => void>();
 
 const defaultPlayerLoader = (): Promise<VisualizerPageModule> =>
@@ -344,6 +364,11 @@ export function resetPlayerModuleCacheForTest(): void {
   handModelsWarmed = false;
   silentPreloadingCount = 0;
   activeManagedLoads = 0;
+  hasRunInitialSwSync = false;
+  cachedScoresManifest = null;
+  cachedScoresManifestAt = 0;
+  lastManifestSyncAt = 0;
+  inFlightScoreFetches.clear();
   if (activePagePrefetchController) {
     activePagePrefetchController.abort();
     activePagePrefetchController = null;
@@ -656,47 +681,70 @@ async function readLocalScoreLruMeta(cache: Cache): Promise<ScoreLruEntry[]> {
   }
 }
 
+const localLruWriteQueues = new WeakMap<Cache, Promise<void>>();
+
 async function writeLocalScoreWithLru(
   cache: Cache,
   pathname: string,
   response: Response,
   hash?: string,
 ): Promise<void> {
+  let bytes = 0;
   try {
     const buf = await response.clone().arrayBuffer();
-    const bytes = buf.byteLength;
-    if (bytes <= 0 || bytes > MAX_SCORE_CACHE_BYTES) return;
-    const entries = (await readLocalScoreLruMeta(cache)).filter((item) => item.url !== pathname);
-    await cache.put(pathname, response);
-    entries.push({
-      url: pathname,
-      bytes,
-      ts: Date.now(),
-      ...(hash ? { hash } : {}),
-    });
-    let totalBytes = entries.reduce((sum, item) => sum + item.bytes, 0);
-    while (entries.length > MAX_SCORE_CACHE_ENTRIES || totalBytes > MAX_SCORE_CACHE_BYTES) {
-      const oldest = entries.shift();
-      if (!oldest) break;
-      totalBytes -= oldest.bytes;
-      await cache.delete(oldest.url);
-    }
-    await cache.put(
-      SCORE_LRU_META_URL,
-      new Response(JSON.stringify(entries), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
+    bytes = buf.byteLength;
   } catch {
-    // Ignore CacheStorage quota or permission errors
+    return;
   }
+  if (bytes <= 0 || bytes > MAX_SCORE_CACHE_BYTES) return;
+
+  const prev = localLruWriteQueues.get(cache) ?? Promise.resolve();
+  const next = prev
+    .catch(() => {})
+    .then(async () => {
+      try {
+        const entries = (await readLocalScoreLruMeta(cache)).filter((item) => item.url !== pathname);
+        await cache.put(pathname, response);
+        entries.push({
+          url: pathname,
+          bytes,
+          ts: Date.now(),
+          ...(hash ? { hash } : {}),
+        });
+        let totalBytes = entries.reduce((sum, item) => sum + item.bytes, 0);
+        while (entries.length > MAX_SCORE_CACHE_ENTRIES || totalBytes > MAX_SCORE_CACHE_BYTES) {
+          const oldest = entries.shift();
+          if (!oldest) break;
+          totalBytes -= oldest.bytes;
+          await cache.delete(oldest.url);
+        }
+        await cache.put(
+          SCORE_LRU_META_URL,
+          new Response(JSON.stringify(entries), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      } catch {
+        // Ignore CacheStorage quota or permission errors
+      }
+    });
+  localLruWriteQueues.set(cache, next);
+  await next;
 }
 
 async function fetchScoresManifest(
   fetchFn: typeof fetch,
   signal?: AbortSignal,
+  force = false,
 ): Promise<ScoresManifest | null> {
+  if (
+    !force &&
+    cachedScoresManifest &&
+    Date.now() - cachedScoresManifestAt < MANIFEST_SYNC_THROTTLE_MS
+  ) {
+    return cachedScoresManifest;
+  }
   try {
     const res = await fetchFn(SCORES_MANIFEST_URL, {
       cache: 'no-cache',
@@ -707,10 +755,244 @@ async function fetchScoresManifest(
     const ct = (res.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('json') || ct.includes('text/html')) return null;
     const parsed = await res.json();
-    return isValidScoresManifest(parsed) ? parsed : null;
+    if (!isValidScoresManifest(parsed)) return null;
+    cachedScoresManifest = parsed;
+    cachedScoresManifestAt = Date.now();
+    return parsed;
   } catch {
     return null;
   }
+}
+
+function rebuildScoreResponse(data: SharedScoreResponseData): Response {
+  const headers: Record<string, string> = {};
+  if (data.contentType) {
+    headers['Content-Type'] = data.contentType;
+  }
+  return new Response(data.body.slice(0), {
+    status: data.status,
+    statusText: data.statusText,
+    headers,
+  });
+}
+
+function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
+function hasActiveServiceWorkerController(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    Boolean(navigator.serviceWorker.controller)
+  );
+}
+
+async function readFreshCachedScore(
+  cache: Cache,
+  pathname: string,
+  manifest?: ScoresManifest | null,
+): Promise<Response | null> {
+  const cached = await cache.match(pathname);
+  if (!cached) return null;
+
+  const activeManifest = manifest !== undefined ? manifest : cachedScoresManifest;
+  const id = extractScoreIdFromUrl(pathname);
+  const expectedHash = id && activeManifest?.scores ? activeManifest.scores[id] : undefined;
+  if (expectedHash) {
+    const metaEntries = await readLocalScoreLruMeta(cache);
+    const meta = metaEntries.find((entry) => entry.url === pathname);
+    if (meta && meta.hash && meta.hash !== expectedHash) {
+      await cache.delete(pathname).catch(() => {});
+      return null;
+    }
+  }
+  return cached;
+}
+
+function startSharedScoreFetch(
+  pathname: string,
+  fetchFn: typeof fetch,
+  cache: Cache | null,
+  expectedHash: string | undefined,
+  signal?: AbortSignal,
+): Promise<SharedScoreResponseData> {
+  const existing = inFlightScoreFetches.get(pathname);
+  if (existing) {
+    return existing;
+  }
+
+  const task = (async (): Promise<SharedScoreResponseData> => {
+    const response = await fetchFn(pathname, {
+      cache: 'no-cache',
+      credentials: 'same-origin',
+      ...(signal ? { signal } : {}),
+    });
+    const contentType = response.headers.get('content-type') || '';
+    const ctLower = contentType.toLowerCase();
+    const isJson = ctLower.includes('json') && !ctLower.includes('text/html');
+    const body = await response.arrayBuffer();
+
+    if (response.ok && isJson && !hasActiveServiceWorkerController() && cache) {
+      const cacheRes = new Response(body.slice(0), {
+        status: response.status,
+        statusText: response.statusText,
+        headers: { 'Content-Type': contentType || 'application/json' },
+      });
+      await writeLocalScoreWithLru(cache, pathname, cacheRes, expectedHash);
+    }
+
+    return {
+      ok: response.ok,
+      status: response.status,
+      statusText: response.statusText,
+      contentType,
+      body,
+    };
+  })();
+
+  inFlightScoreFetches.set(pathname, task);
+  const cleanup = () => {
+    if (inFlightScoreFetches.get(pathname) === task) {
+      inFlightScoreFetches.delete(pathname);
+    }
+  };
+  task.then(cleanup, cleanup);
+  return task;
+}
+
+/**
+ * Fetches a score JSON using cache-first (`pianovis-scores-v1`) with manifest hash freshness
+ * and in-flight prefetch deduplication so clicking a prefetched song triggers zero duplicate fetches.
+ */
+export async function fetchScoreJsonCached(
+  scoreUrl: string,
+  options: FetchScoreJsonOptions = {},
+): Promise<Response> {
+  const pathname = normalizeScorePathname(scoreUrl);
+  const fetchFn = options.fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
+  const cachesApi =
+    options.cachesApi !== undefined
+      ? options.cachesApi
+      : typeof caches !== 'undefined'
+        ? caches
+        : null;
+  const cache = cachesApi ? await cachesApi.open(SCORE_CACHE_NAME).catch(() => null) : null;
+
+  if (cache) {
+    const cached = await readFreshCachedScore(cache, pathname, options.manifest);
+    if (cached) {
+      return cached;
+    }
+  }
+
+  if (options.signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+
+  const inFlight = inFlightScoreFetches.get(pathname);
+  if (inFlight) {
+    try {
+      const data = await raceWithAbort(inFlight, options.signal);
+      if (data.ok) {
+        return rebuildScoreResponse(data);
+      }
+    } catch (err) {
+      if (options.signal?.aborted) {
+        throw err;
+      }
+      // Background prefetch may have been aborted or failed; fall through to a fresh fetch.
+    }
+  }
+
+  if (!fetchFn) {
+    throw new Error(`Fetch unavailable for score: ${pathname}`);
+  }
+
+  const response = await fetchFn(scoreUrl, {
+    cache: 'no-cache',
+    credentials: 'same-origin',
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
+
+  if (response.ok && !hasActiveServiceWorkerController() && cache) {
+    const ct = (response.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('json') && !ct.includes('text/html')) {
+      const activeManifest = options.manifest !== undefined ? options.manifest : cachedScoresManifest;
+      const id = extractScoreIdFromUrl(pathname);
+      const expectedHash = id && activeManifest?.scores ? activeManifest.scores[id] : undefined;
+      await writeLocalScoreWithLru(cache, pathname, response.clone(), expectedHash);
+    }
+  }
+
+  return response;
+}
+
+/**
+ * Warms a single score into `pianovis-scores-v1` on card hover/focus without cancelling
+ * the background page prefetch queue.
+ */
+export function prefetchSingleScore(
+  scoreUrl: string,
+  options?: {
+    saveData?: boolean;
+    fetchFn?: typeof fetch;
+    cachesApi?: CacheStorage | null;
+    manifest?: ScoresManifest | null;
+  },
+): void {
+  const saveData = options?.saveData ?? isSaveDataEnabled();
+  if (saveData) return;
+
+  const pathname = normalizeScorePathname(scoreUrl);
+  if (!/^\/scores\/[^/]+\.json$/.test(pathname)) return;
+  if (inFlightScoreFetches.has(pathname)) return;
+
+  const fetchFn = options?.fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
+  if (!fetchFn) return;
+
+  const cachesApi =
+    options?.cachesApi !== undefined
+      ? options.cachesApi
+      : typeof caches !== 'undefined'
+        ? caches
+        : null;
+
+  void (async () => {
+    try {
+      const cache = cachesApi ? await cachesApi.open(SCORE_CACHE_NAME).catch(() => null) : null;
+      if (cache) {
+        const cached = await readFreshCachedScore(cache, pathname, options?.manifest);
+        if (cached) return;
+      }
+      if (inFlightScoreFetches.has(pathname)) return;
+      const activeManifest = options?.manifest !== undefined ? options.manifest : cachedScoresManifest;
+      const id = extractScoreIdFromUrl(pathname);
+      const expectedHash = id && activeManifest?.scores ? activeManifest.scores[id] : undefined;
+      await startSharedScoreFetch(pathname, fetchFn, cache, expectedHash);
+    } catch {
+      // Ignore silent warmup errors
+    }
+  })();
 }
 
 async function waitBrieflyForServiceWorkerReady(maxWaitMs: number): Promise<void> {
@@ -897,16 +1179,21 @@ export function prefetchPageScores(
       if (cancelled || controller.signal.aborted || !fetchFn) return;
 
       if (shouldWaitForSw) {
-        await waitBrieflyForServiceWorkerReady(SW_READY_WAIT_MS);
-        if (cancelled || controller.signal.aborted) return;
-        await requestManifestSync({ force: false, currentPageUrls: uniqueUrls });
-        if (cancelled || controller.signal.aborted) return;
+        const now = Date.now();
+        if (!hasRunInitialSwSync || now - lastManifestSyncAt >= MANIFEST_SYNC_THROTTLE_MS) {
+          hasRunInitialSwSync = true;
+          lastManifestSyncAt = now;
+          await waitBrieflyForServiceWorkerReady(SW_READY_WAIT_MS);
+          if (cancelled || controller.signal.aborted) return;
+          await requestManifestSync({ force: false, currentPageUrls: uniqueUrls });
+          if (cancelled || controller.signal.aborted) return;
+        }
       }
 
       const manifest =
         options.manifest !== undefined
           ? options.manifest
-          : await fetchScoresManifest(fetchFn, controller.signal);
+          : await fetchScoresManifest(fetchFn, controller.signal, Boolean(options.forceManifestRefresh));
       if (cancelled || controller.signal.aborted) return;
 
       const cache = cachesApi ? await cachesApi.open(SCORE_CACHE_NAME).catch(() => null) : null;
@@ -934,17 +1221,14 @@ export function prefetchPageScores(
               skipped += 1;
               continue;
             }
+            // Stale entry: delete so cache-first SW / local fetch refreshes cleanly.
+            await cache.delete(pathname).catch(() => {});
           }
         }
         urlsToFetch.push(pathname);
       }
 
       if (cancelled || controller.signal.aborted) return;
-
-      const hasSwController =
-        typeof navigator !== 'undefined' &&
-        'serviceWorker' in navigator &&
-        Boolean(navigator.serviceWorker.controller);
 
       let nextIndex = 0;
       const workerCount = Math.min(concurrency, urlsToFetch.length);
@@ -958,26 +1242,20 @@ export function prefetchPageScores(
           const id = extractScoreIdFromUrl(pathname);
           const expectedHash = id && manifest?.scores ? manifest.scores[id] : undefined;
           try {
-            const response = await fetchFn(pathname, {
-              cache: 'no-cache',
-              credentials: 'same-origin',
-              signal: controller.signal,
-            });
+            const sharedPromise = startSharedScoreFetch(
+              pathname,
+              fetchFn,
+              cache,
+              expectedHash,
+              controller.signal,
+            );
+            const data = await sharedPromise;
             if (cancelled || controller.signal.aborted) return;
-            if (!response.ok) {
+            const ct = data.contentType.toLowerCase();
+            if (!data.ok || !ct.includes('json') || ct.includes('text/html')) {
               failed += 1;
               continue;
             }
-            const ct = (response.headers.get('content-type') || '').toLowerCase();
-            if (!ct.includes('json') || ct.includes('text/html')) {
-              failed += 1;
-              continue;
-            }
-            if (!hasSwController && cache) {
-              await writeLocalScoreWithLru(cache, pathname, response.clone(), expectedHash);
-            }
-            // Drain body so fetch and SW response clone complete cleanly.
-            await response.arrayBuffer();
             fetched += 1;
           } catch (err) {
             if (cancelled || controller.signal.aborted || isAbortError(err)) return;

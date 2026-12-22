@@ -10,6 +10,7 @@ import React, {
 import type { SongCategory } from '../types/piano';
 import type { ViolinCameraPreset, ViolinCategory } from '../types/violin';
 import type { GuitarCameraPreset, GuitarCategory, GuitarSheetMode } from '../types/guitar';
+import type { DrumCameraPreset, DrumCategory } from '../types/drums';
 
 export type AppLanguage = 'zh' | 'en';
 export type AppTheme = 'dark' | 'light';
@@ -275,6 +276,48 @@ export const GUITAR_CATEGORY_BADGES_BY_LANG: Readonly<
     modern: 'Fingerstyle',
     ost: 'OST',
     pop: 'Pop',
+  },
+};
+
+export const DRUM_CATEGORY_LABELS_BY_LANG: Readonly<
+  Record<AppLanguage, Readonly<Record<DrumCategory, string>>>
+> = {
+  zh: {
+    beginner: '启蒙入门',
+    etude: '基本功练习',
+    classical: '古典跨界',
+    modern: '爵士与现代律动',
+    ost: '影视动漫游戏',
+    pop: '流行摇滚',
+  },
+  en: {
+    beginner: 'Beginner',
+    etude: 'Rudiments',
+    classical: 'Classical',
+    modern: 'Jazz & Grooves',
+    ost: 'OST & Games',
+    pop: 'Pop & Rock',
+  },
+};
+
+export const DRUM_CATEGORY_BADGES_BY_LANG: Readonly<
+  Record<AppLanguage, Readonly<Record<DrumCategory, string>>>
+> = {
+  zh: {
+    beginner: '启蒙',
+    etude: '基本功',
+    classical: '古典',
+    modern: '律动',
+    ost: '影视',
+    pop: '流行摇滚',
+  },
+  en: {
+    beginner: 'Beginner',
+    etude: 'Rudiment',
+    classical: 'Classical',
+    modern: 'Groove',
+    ost: 'OST',
+    pop: 'Pop/Rock',
   },
 };
 
@@ -599,6 +642,52 @@ export interface UiTextBundle {
     polyChordBadge: (maxPoly: number) => string;
     barreCue: string;
     notationSectionTitle: string;
+  };
+  drums: {
+    instrumentDrums: string;
+    subtitle: string;
+    pillKit: string;
+    pillNotation: string;
+    pillBacking: string;
+    searchPlaceholder: string;
+    repertoireHeading: string;
+    modeStage: string;
+    modeSheet: string;
+    backToDrumLibrary: string;
+    cameraChoices: Readonly<{ value: DrumCameraPreset; label: string; title: string }[]>;
+    backingTrackBadge: string;
+    pureDrumBadge: string;
+    backingEnabled: string;
+    backingEnabledDesc: string;
+    backingVolume: string;
+    pureDrumHint: string;
+    loopSetA: string;
+    loopSetB: string;
+    loopClear: string;
+    loopLabel: string;
+    settingsTitle: string;
+    showHands: string;
+    showHandsDesc: string;
+    showFeet: string;
+    showFeetDesc: string;
+    showSticks: string;
+    showSticksDesc: string;
+    showNoteHighway: string;
+    showNoteHighwayDesc: string;
+    showPieceLabels: string;
+    showPieceLabelsDesc: string;
+    showSticking: string;
+    showStickingDesc: string;
+    showDynamics: string;
+    showDynamicsDesc: string;
+    highwaySpeed: string;
+    drumVolume: string;
+    reverbMix: string;
+    metronome: string;
+    footerHint: string;
+    notationSectionTitle: string;
+    legendTitle: string;
+    keyboardHint: string;
   };
 }
 
@@ -958,6 +1047,57 @@ const UI_TEXT_ZH: UiTextBundle = {
     barreCue: '大横按',
     notationSectionTitle: '谱面与奏法标注',
   },
+  drums: {
+    instrumentDrums: '架子鼓',
+    subtitle: '3D 架子鼓与伴奏',
+    pillKit: '9 件套鼓组',
+    pillNotation: '标准 PAS 鼓谱',
+    pillBacking: '钢琴伴奏合奏',
+    searchPlaceholder: '搜索曲名、海阔天空、卡农、Swing、Paradiddle 或律动风格…',
+    repertoireHeading: '架子鼓曲库',
+    modeStage: '3D 舞台',
+    modeSheet: '鼓谱',
+    backToDrumLibrary: '架子鼓曲库',
+    cameraChoices: [
+      { value: 'third-person', label: '第三视角', title: '第三视角 · 全套鼓组舞台 (1)' },
+      { value: 'first-person', label: '鼓手视角', title: '鼓手视角 · 第一人称俯视 (2)' },
+      { value: 'overhead', label: '俯拍全景', title: '垂直俯拍 · 鼓面布局全景 (3)' },
+      { value: 'pedals', label: '双脚踏板', title: '底鼓踩槌与踩镲踏板特写 (4)' },
+    ],
+    backingTrackBadge: '钢琴伴奏',
+    pureDrumBadge: '纯鼓曲目',
+    backingEnabled: '同步钢琴伴奏',
+    backingEnabledDesc: '与鼓声共享前瞻时钟实时合奏原曲钢琴声部',
+    backingVolume: '伴奏音量',
+    pureDrumHint: '当前为纯鼓独奏/练习曲目，无附带钢琴伴奏',
+    loopSetA: '设为 A 点',
+    loopSetB: '设为 B 点并循环',
+    loopClear: '取消 A-B 循环',
+    loopLabel: 'A-B 循环',
+    settingsTitle: '架子鼓演奏设置',
+    showHands: '显示双手',
+    showHandsDesc: '在鼓棒支点上显示半透明对称握棒双手',
+    showFeet: '显示双脚',
+    showFeetDesc: '显示右脚底鼓踏板与左脚踩镲联动动作',
+    showSticks: '显示鼓棒',
+    showSticksDesc: '显示 5A 胡桃木鼓棒的预备抬棒与回弹轨迹',
+    showNoteHighway: '视奏引导带',
+    showNoteHighwayDesc: '在舞台底部显示四行肢体滚动击打提示带',
+    showPieceLabels: '鼓件标签',
+    showPieceLabelsDesc: '在鼓面与镲片上方显示简称标签',
+    showSticking: '棒法标注 (R/L)',
+    showStickingDesc: '在谱面与引导带显示 R/L/RF/LF 肢体分配',
+    showDynamics: '力度与鬼音',
+    showDynamicsDesc: '以重音记号与括号鬼音呈现强弱动态变化',
+    highwaySpeed: '引导流速',
+    drumVolume: '架子鼓音量',
+    reverbMix: '混响空间',
+    metronome: '节拍器',
+    footerHint: '打开曲目即可体验 3D 鼓棒、双手与双脚踏板联动，支持点击鼓面或按键试打及 1–4 机位切换',
+    notationSectionTitle: '谱面与视奏显示',
+    legendTitle: '鼓谱图例',
+    keyboardHint: '键盘试打：B/V 底鼓 · F/J 军鼓 · H 鼓边 · D/K 闭镲 · E 开镲 · C 踩镲踏板 · R/T/G 通鼓 · Q/U 吊镲 · I/O 叮叮镲',
+  },
 };
 
 const UI_TEXT_EN: UiTextBundle = {
@@ -1315,6 +1455,57 @@ const UI_TEXT_EN: UiTextBundle = {
     polyChordBadge: (maxPoly: number) => (maxPoly >= 5 ? `${maxPoly}-String Chords` : maxPoly >= 3 ? `${maxPoly}-Note Chords` : 'Polyphonic'),
     barreCue: 'Barre',
     notationSectionTitle: 'Notation & Technique',
+  },
+  drums: {
+    instrumentDrums: 'Drums',
+    subtitle: '3D acoustic drum kit visualizer, matched-grip hands & dual-pedal mechanics',
+    pillKit: '9-Piece Acoustic Kit',
+    pillNotation: 'PAS Drum Notation',
+    pillBacking: 'Piano Backing Sync',
+    searchPlaceholder: 'Search titles, Canon, Bohemian Rhapsody, Swing, Paradiddle, or groove…',
+    repertoireHeading: 'Drum Repertoire',
+    modeStage: '3D Stage',
+    modeSheet: 'Sheet',
+    backToDrumLibrary: 'Drum Library',
+    cameraChoices: [
+      { value: 'third-person', label: '3rd Person', title: 'Third-Person Stage Overview (1)' },
+      { value: 'first-person', label: 'Drummer POV', title: 'First-Person Drummer View (2)' },
+      { value: 'overhead', label: 'Overhead', title: 'Top-Down Kit Overview (3)' },
+      { value: 'pedals', label: 'Pedals', title: 'Kick Beater & Hi-Hat Pedal Close-Up (4)' },
+    ],
+    backingTrackBadge: 'Piano Backing',
+    pureDrumBadge: 'Solo Drums',
+    backingEnabled: 'Sync Piano Backing',
+    backingEnabledDesc: 'Play the matching piano part in lockstep on the shared audio clock',
+    backingVolume: 'Backing Volume',
+    pureDrumHint: 'Solo drum piece / exercise without a piano backing track',
+    loopSetA: 'Set Loop A',
+    loopSetB: 'Set Loop B',
+    loopClear: 'Clear A-B Loop',
+    loopLabel: 'A-B Loop',
+    settingsTitle: 'Drum Playback Settings',
+    showHands: 'Show Hands',
+    showHandsDesc: 'Render translucent matched-grip hands following both sticks',
+    showFeet: 'Show Feet',
+    showFeetDesc: 'Render right kick-pedal and left hi-hat pedal footwork',
+    showSticks: 'Show Sticks',
+    showSticksDesc: 'Animate 5A hickory drumsticks with anticipation and rebound',
+    showNoteHighway: 'Sight-Read Ribbon',
+    showNoteHighwayDesc: 'Show the 4-lane limb sight-reading ribbon along the bottom',
+    showPieceLabels: 'Piece Labels',
+    showPieceLabelsDesc: 'Display short kit piece labels above drums and cymbals',
+    showSticking: 'Sticking (R/L)',
+    showStickingDesc: 'Show R/L/RF/LF sticking cues on notation and ribbon',
+    showDynamics: 'Dynamics & Ghosts',
+    showDynamicsDesc: 'Display accent marks and parenthesized snare ghost notes',
+    highwaySpeed: 'Ribbon Speed',
+    drumVolume: 'Drum Volume',
+    reverbMix: 'Hall Reverb',
+    metronome: 'Metronome',
+    footerHint: 'Open a chart for 3D sticks, hands & pedals playback, click drums or use keyboard to play, and press 1–4 for cameras',
+    notationSectionTitle: 'Notation & Sight-Reading',
+    legendTitle: 'Drum Key',
+    keyboardHint: 'Keys: B/V Kick · F/J Snare · H Rim · D/K Closed HH · E Open HH · C Pedal HH · R/T/G Toms · Q/U Crash · I/O Ride',
   },
 };
 

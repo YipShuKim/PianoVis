@@ -50,7 +50,7 @@ export interface ControlBarProps {
     ((beat: number, timeSec: number, totalBeats: number) => void) | null
   >;
   settings: VisualizerSettings;
-  instrument?: 'piano' | 'violin' | 'guitar';
+  instrument?: 'piano' | 'violin' | 'guitar' | 'drums';
   customCameraOptions?: readonly ControlBarCameraOption[];
   activeCameraValue?: string;
   onSelectCamera?: (value: string) => void;
@@ -95,7 +95,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   pedalUpdaterRef,
   onManualPedalChange,
 }) => {
-  const isNonPiano = instrument === 'violin' || instrument === 'guitar';
+  const isNonPiano = instrument === 'violin' || instrument === 'guitar' || instrument === 'drums';
   const { lang } = useAppPreferences();
   const text = getUiText(lang);
   const cb = text.controlBar;

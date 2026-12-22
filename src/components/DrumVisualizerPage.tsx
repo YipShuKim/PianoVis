@@ -1,0 +1,1562 @@
+import React, {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Layers,
+  Moon,
+  Music,
+  Music2,
+  RotateCcw,
+  Settings,
+  Sun,
+  Volume2,
+} from 'lucide-react';
+import {
+  DEFAULT_SETTINGS,
+  type DynamicMarking,
+  type PlaybackSnapshot,
+  type SongDefinition,
+  type VisualizerSettings,
+} from '../types/piano';
+import type {
+  DrumCameraPreset,
+  DrumLimb,
+  DrumNotePlan,
+  DrumPieceId,
+  DrumSongDefinition,
+  DrumVisualizerSettings,
+  ManualDrumHit,
+} from '../types/drums';
+import { PlaybackEngine } from '../engine/playbackEngine';
+import { drumAudio } from '../audio/drumAudio';
+import { pianoAudio } from '../audio/pianoAudio';
+import { metronomeAudio } from '../audio/metronomeAudio';
+import {
+  DRUM_PIECE_META,
+  midiToDrumPiece,
+  planDrumPerformance,
+} from '../utils/drumSticking';
+import {
+  type AppLanguage,
+  getUiText,
+  useAppPreferences,
+} from '../i18n';
+import { formatComposerForLang } from '../data/songMetaEnLoader';
+import { useDrumMetaEn } from '../data/drums/drumMetaEnLoader';
+import {
+  dynamicToLabelZh,
+  formatTempoMarkingBilingual,
+  MUSIC_TERM_LABELS,
+} from '../utils/musicTheory';
+import { DrumStage3D, type DrumStage3DHandle } from './DrumStage3D';
+import { DrumSheetMusicView } from './DrumSheetMusicView';
+import { DrumSightReadRibbon } from './DrumSightReadRibbon';
+import { DrumSettingsDrawer } from './DrumSettingsDrawer';
+import { ControlBar } from './ControlBar';
+import { SongInfoDrawer } from './SongInfoDrawer';
+import { FpsMonitorBadge } from './FpsMonitorBadge';
+
+export interface DrumVisualizerPageProps {
+  song: DrumSongDefinition;
+  settings: DrumVisualizerSettings;
+  onBackHome: () => void;
+  onUpdateSettings: (patch: Partial<DrumVisualizerSettings>) => void;
+}
+
+// Physical keyboard free-play kit map (using e.code for CJK IME safety)
+const DRUM_KEYCODE_MAP: Readonly<Record<string, { midi: number; limb: DrumLimb }>> = {
+  KeyB: { midi: 36, limb: 'RF' }, // Kick
+  KeyV: { midi: 36, limb: 'RF' }, // Kick
+  KeyF: { midi: 38, limb: 'LH' }, // Snare
+  KeyJ: { midi: 38, limb: 'RH' }, // Snare
+  KeyH: { midi: 37, limb: 'LH' }, // Cross-stick / rimshot
+  KeyD: { midi: 42, limb: 'LH' }, // Closed hi-hat
+  KeyK: { midi: 42, limb: 'RH' }, // Closed hi-hat
+  KeyE: { midi: 46, limb: 'RH' }, // Open hi-hat
+  KeyC: { midi: 44, limb: 'LF' }, // Pedal hi-hat
+  KeyR: { midi: 48, limb: 'RH' }, // High tom
+  KeyT: { midi: 45, limb: 'RH' }, // Mid tom
+  KeyG: { midi: 43, limb: 'RH' }, // Floor tom
+  KeyQ: { midi: 49, limb: 'LH' }, // Left crash
+  KeyU: { midi: 57, limb: 'RH' }, // Right crash
+  KeyI: { midi: 51, limb: 'RH' }, // Ride bow
+  KeyO: { midi: 53, limb: 'RH' }, // Ride bell
+};
+
+const CAMERA_PRESET_KEYS: readonly DrumCameraPreset[] = [
+  'third-person',
+  'first-person',
+  'overhead',
+  'pedals',
+];
+
+const BACKING_SCORE_CACHE = new Map<string, SongDefinition>();
+
+function normalizeBackingScore(
+  raw: unknown,
+  fallbackSong: DrumSongDefinition,
+): SongDefinition | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Partial<SongDefinition>;
+  if (!Array.isArray(obj.notes) || obj.notes.length === 0) return null;
+  return {
+    id: obj.id ?? `${fallbackSong.id}-backing`,
+    titleZh: obj.titleZh ?? fallbackSong.titleZh,
+    titleEn: obj.titleEn ?? fallbackSong.titleEn,
+    composer: obj.composer ?? fallbackSong.composer,
+    category: obj.category ?? fallbackSong.category,
+    difficulty: obj.difficulty ?? fallbackSong.difficulty,
+    difficultyLabel: obj.difficultyLabel ?? fallbackSong.difficultyLabel,
+    bpm:
+      typeof obj.bpm === 'number' && Number.isFinite(obj.bpm) && obj.bpm > 0
+        ? obj.bpm
+        : fallbackSong.bpm,
+    tempoMarking: obj.tempoMarking ?? fallbackSong.tempoMarking,
+    timeSignature: obj.timeSignature ?? fallbackSong.timeSignature,
+    timeSignatureChanges: obj.timeSignatureChanges ?? fallbackSong.timeSignatureChanges,
+    keySignature: obj.keySignature ?? fallbackSong.keySignature,
+    pickupBeats: obj.pickupBeats ?? fallbackSong.pickupBeats,
+    totalBeats:
+      typeof obj.totalBeats === 'number' && obj.totalBeats > 0
+        ? obj.totalBeats
+        : fallbackSong.totalBeats,
+    description: obj.description ?? '',
+    techniqueFocus: obj.techniqueFocus ?? [],
+    accentColor: obj.accentColor ?? fallbackSong.accentColor,
+    notes: obj.notes,
+    pedalEvents: Array.isArray(obj.pedalEvents) ? obj.pedalEvents : [],
+    dynamics: Array.isArray(obj.dynamics) ? obj.dynamics : [],
+  };
+}
+
+function toEngineSettings(d: DrumVisualizerSettings): VisualizerSettings {
+  return {
+    ...DEFAULT_SETTINGS,
+    mode: d.mode === 'sheet' ? 'sheet' : 'waterfall',
+    tempoScale: d.tempoScale,
+    handMode: 'both',
+    showDynamics: d.showDynamics,
+    metronomeEnabled: d.metronomeEnabled,
+    volume: d.volume,
+  };
+}
+
+function createInitialSnapshot(
+  song: DrumSongDefinition,
+  settings: DrumVisualizerSettings,
+): PlaybackSnapshot {
+  const effectiveBpm = Math.round(song.bpm * settings.tempoScale);
+  return {
+    isPlaying: false,
+    currentBeat: 0,
+    totalBeats: song.totalBeats,
+    currentTimeSec: 0,
+    totalTimeSec: (song.totalBeats / Math.max(1, effectiveBpm)) * 60,
+    currentMeasure: (song.pickupBeats ?? 0) > 0 ? 0 : 1,
+    currentBeatInMeasure: 0,
+    activeNotes: [],
+    upcomingNotes: [],
+    pedalActive: false,
+    currentDynamic: song.dynamics[0]?.marking ?? 'mf',
+    effectiveBpm,
+  };
+}
+
+function formatMeasureBeat(
+  measure: number,
+  beatInMeasure: number,
+  beatUnitFactor: number,
+  lang: AppLanguage,
+): string {
+  const displayBeatNum = Math.floor(beatInMeasure * beatUnitFactor) + 1;
+  if (lang === 'en') {
+    return measure === 0
+      ? `Pickup · Beat ${displayBeatNum}`
+      : `Bar ${measure} · Beat ${displayBeatNum}`;
+  }
+  const measureDisplay = measure === 0 ? '弱起' : `第 ${measure} 小节`;
+  return `${measureDisplay} · ${displayBeatNum} 拍`;
+}
+
+interface DiscreteUiState {
+  isPlaying: boolean;
+  effectiveBpm: number;
+  totalBeats: number;
+  totalTimeSec: number;
+}
+
+interface ActiveDrumHudInfo {
+  piecesText: string;
+  stickingText: string;
+  badgeText: string;
+  isAccent: boolean;
+  isGhost: boolean;
+}
+
+export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
+  song,
+  settings,
+  onBackHome,
+  onUpdateSettings,
+}) => {
+  const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
+  const drumMetaEn = useDrumMetaEn(lang);
+  const t = getUiText(lang);
+  const isEn = lang === 'en';
+  const langRef = useRef<AppLanguage>(lang);
+  langRef.current = lang;
+
+  const engineRef = useRef<PlaybackEngine | null>(null);
+  const backingEngineRef = useRef<PlaybackEngine | null>(null);
+  const stageRef = useRef<DrumStage3DHandle | null>(null);
+  const settingsRef = useRef<DrumVisualizerSettings>(settings);
+  settingsRef.current = settings;
+
+  const hasBackingTrack = Boolean(song.backingPianoScoreUrl && song.hasBackingTrack !== false);
+
+  const plans = useMemo<DrumNotePlan[]>(
+    () =>
+      song.drumPlans && song.drumPlans.length > 0
+        ? song.drumPlans
+        : planDrumPerformance(song),
+    [song],
+  );
+
+  const planByNoteId = useMemo(() => {
+    const map = new Map<string, DrumNotePlan>();
+    for (let i = 0; i < plans.length; i++) {
+      map.set(plans[i].noteId, plans[i]);
+    }
+    return map;
+  }, [plans]);
+  const planByNoteIdRef = useRef(planByNoteId);
+  planByNoteIdRef.current = planByNoteId;
+
+  const initialSnapshot = useMemo(
+    () => createInitialSnapshot(song, settings),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [song],
+  );
+  const snapshotRef = useRef<PlaybackSnapshot>(initialSnapshot);
+  const sceneWakeRef = useRef<(() => void) | null>(null);
+  const ribbonWakeRef = useRef<(() => void) | null>(null);
+
+  const [uiState, setUiState] = useState<DiscreteUiState>(() => ({
+    isPlaying: false,
+    effectiveBpm: initialSnapshot.effectiveBpm,
+    totalBeats: initialSnapshot.totalBeats,
+    totalTimeSec: initialSnapshot.totalTimeSec,
+  }));
+  const [sheetSnapshot, setSheetSnapshot] =
+    useState<PlaybackSnapshot>(initialSnapshot);
+  const [activeHud, setActiveHud] = useState<ActiveDrumHudInfo | null>(null);
+  const lastHudKeyRef = useRef('');
+
+  const [manualActiveHits, setManualActiveHits] = useState<ManualDrumHit[]>([]);
+  const manualHitTimersRef = useRef<number[]>([]);
+
+  const [backingStatus, setBackingStatus] = useState<'none' | 'loading' | 'ready' | 'error'>(
+    hasBackingTrack ? 'loading' : 'none',
+  );
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [cameraResetNonce, setCameraResetNonce] = useState(0);
+  const [cameraAdjusted, setCameraAdjusted] = useState(false);
+  const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false);
+  const [mountStage, setMountStage] = useState(false);
+  const pendingPlayRef = useRef(false);
+  const autoPlayTimerRef = useRef<number | null>(null);
+  const autoPlayCancelledRef = useRef(false);
+
+  // A-B loop state
+  const [loopA, setLoopA] = useState<number | null>(null);
+  const [loopB, setLoopB] = useState<number | null>(null);
+  const loopARef = useRef<number | null>(null);
+  const loopBRef = useRef<number | null>(null);
+  loopARef.current = loopA;
+  loopBRef.current = loopB;
+
+  const progressUpdaterRef = useRef<
+    ((beat: number, timeSec: number, totalBeats: number) => void) | null
+  >(null);
+  const measureBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const hudMeasureRef = useRef<HTMLSpanElement | null>(null);
+  const dynamicBadgeRef = useRef<HTMLSpanElement | null>(null);
+
+  const beatUnitFactor = useMemo(
+    () => song.timeSignature.denominator / 4,
+    [song.timeSignature.denominator],
+  );
+  const beatUnitFactorRef = useRef(beatUnitFactor);
+  beatUnitFactorRef.current = beatUnitFactor;
+
+  const clearAutoPlayTimer = useCallback(() => {
+    if (autoPlayTimerRef.current !== null) {
+      window.clearTimeout(autoPlayTimerRef.current);
+      autoPlayTimerRef.current = null;
+    }
+  }, []);
+
+  const stopBackingAudio = useCallback(() => {
+    backingEngineRef.current?.pause();
+    try {
+      pianoAudio.stopAll();
+    } catch {
+      // Ignore cleanup errors
+    }
+  }, []);
+
+  // Defer 3D stage mount by 1 frame for instant HUD paint
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setMountStage(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // Audio volume / reverb sync
+  useEffect(() => {
+    drumAudio.setVolume(settings.volume);
+  }, [settings.volume]);
+
+  useEffect(() => {
+    drumAudio.setReverbMix(settings.reverbMix);
+  }, [settings.reverbMix]);
+
+  useEffect(() => {
+    if (hasBackingTrack) {
+      pianoAudio.setVolume(settings.backingVolume);
+    }
+  }, [hasBackingTrack, settings.backingVolume]);
+
+  // Synchronized Piano Backing Track loader + phase-locked secondary PlaybackEngine
+  useEffect(() => {
+    const scoreUrl = song.backingPianoScoreUrl;
+    if (!scoreUrl || song.hasBackingTrack === false || !settings.backingEnabled) {
+      backingEngineRef.current?.dispose();
+      backingEngineRef.current = null;
+      try {
+        pianoAudio.stopAll();
+      } catch {
+        // ignore
+      }
+      setBackingStatus('none');
+      return;
+    }
+
+    let cancelled = false;
+    const ac = new AbortController();
+
+    const attachBackingEngine = (backingSong: SongDefinition) => {
+      if (cancelled) return;
+      backingEngineRef.current?.dispose();
+
+      const bgEngine = new PlaybackEngine();
+      bgEngine.setSettings({
+        ...DEFAULT_SETTINGS,
+        mode: 'waterfall',
+        tempoScale: settingsRef.current.tempoScale,
+        handMode: 'both',
+        showDynamics: true,
+        metronomeEnabled: false,
+        volume: settingsRef.current.backingVolume,
+      });
+      bgEngine.setClockSource({
+        getCurrentTime: () => drumAudio.getCurrentTime(),
+        getOutputLatencySec: () => drumAudio.getOutputLatencySec(),
+        isRunning: () => drumAudio.isRunning(),
+      });
+      bgEngine.loadSong(backingSong);
+
+      const unsubOn = bgEngine.onNoteOn((note, when) => {
+        if (!settingsRef.current.backingEnabled) return;
+        const pCtx = pianoAudio.getAudioContext();
+        if (!pCtx || pCtx.state !== 'running') return;
+        const dNow = drumAudio.getCurrentTime();
+        const offset =
+          when !== undefined && Number.isFinite(when) ? Math.max(0, when - dNow) : 0;
+        pianoAudio.noteOn(
+          note.midi,
+          note.velocity,
+          `drum-bg:${note.id}`,
+          pCtx.currentTime + offset,
+        );
+      });
+
+      const unsubOff = bgEngine.onNoteOff((note, when) => {
+        const pCtx = pianoAudio.getAudioContext();
+        if (!pCtx || pCtx.state !== 'running') return;
+        const dNow = drumAudio.getCurrentTime();
+        const offset =
+          when !== undefined && Number.isFinite(when) ? Math.max(0, when - dNow) : 0;
+        pianoAudio.noteOff(note.midi, `drum-bg:${note.id}`, pCtx.currentTime + offset);
+      });
+
+      const unsubPedal = bgEngine.onPedalChange((active, when) => {
+        const pCtx = pianoAudio.getAudioContext();
+        if (!pCtx || pCtx.state !== 'running') return;
+        const dNow = drumAudio.getCurrentTime();
+        const offset =
+          when !== undefined && Number.isFinite(when) ? Math.max(0, when - dNow) : 0;
+        pianoAudio.setScorePedal(active, pCtx.currentTime + offset);
+      });
+
+      const unsubCancel = bgEngine.onCancelScheduled(() => {
+        try {
+          pianoAudio.stopAll();
+        } catch {
+          // ignore
+        }
+      });
+
+      backingEngineRef.current = bgEngine;
+      setBackingStatus('ready');
+
+      // If drum engine is already playing when backing finishes loading, sync seamlessly
+      const mainSnap = engineRef.current?.getSnapshot();
+      if (mainSnap?.isPlaying && settingsRef.current.backingEnabled) {
+        pianoAudio.setVolume(settingsRef.current.backingVolume);
+        void pianoAudio.recoverAfterBackground({ fromGesture: false }).then(() => {
+          if (cancelled || backingEngineRef.current !== bgEngine) return;
+          const liveSnap = engineRef.current?.getSnapshot();
+          if (liveSnap?.isPlaying && settingsRef.current.backingEnabled) {
+            bgEngine.seekBeat(liveSnap.currentBeat);
+            bgEngine.play();
+          }
+        });
+      }
+
+      // Attach cleanup onto instance via closure returned below
+      return () => {
+        unsubOn();
+        unsubOff();
+        unsubPedal();
+        unsubCancel();
+        bgEngine.dispose();
+        if (backingEngineRef.current === bgEngine) {
+          backingEngineRef.current = null;
+        }
+      };
+    };
+
+    let cleanupEngine: (() => void) | undefined;
+    const cached = BACKING_SCORE_CACHE.get(scoreUrl);
+    if (cached) {
+      cleanupEngine = attachBackingEngine(cached);
+    } else {
+      setBackingStatus('loading');
+      fetch(scoreUrl, { signal: ac.signal })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then((json) => {
+          if (cancelled) return;
+          const normalized = normalizeBackingScore(json, song);
+          if (!normalized) {
+            setBackingStatus('error');
+            return;
+          }
+          BACKING_SCORE_CACHE.set(scoreUrl, normalized);
+          cleanupEngine = attachBackingEngine(normalized);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setBackingStatus('error');
+          }
+        });
+    }
+
+    return () => {
+      cancelled = true;
+      ac.abort();
+      cleanupEngine?.();
+      backingEngineRef.current?.dispose();
+      backingEngineRef.current = null;
+      try {
+        pianoAudio.stopAll();
+      } catch {
+        // ignore
+      }
+    };
+  }, [song, settings.backingEnabled]);
+
+  const syncDomFromSnapshot = useCallback((snap: PlaybackSnapshot) => {
+    progressUpdaterRef.current?.(
+      snap.currentBeat,
+      snap.currentTimeSec,
+      snap.totalBeats,
+    );
+    const measureText = formatMeasureBeat(
+      snap.currentMeasure,
+      snap.currentBeatInMeasure,
+      beatUnitFactorRef.current,
+      langRef.current,
+    );
+    if (measureBadgeRef.current) {
+      measureBadgeRef.current.textContent = measureText;
+    }
+    if (hudMeasureRef.current) {
+      hudMeasureRef.current.textContent = measureText;
+    }
+    if (dynamicBadgeRef.current) {
+      const dyn: DynamicMarking = snap.currentDynamic;
+      dynamicBadgeRef.current.textContent =
+        langRef.current === 'en' ? dyn : dynamicToLabelZh(dyn);
+      dynamicBadgeRef.current.className = `hud-badge hud-badge-dynamic dyn-${dyn}`;
+    }
+
+    if (snap.activeNotes.length === 0) {
+      if (lastHudKeyRef.current !== '') {
+        lastHudKeyRef.current = '';
+        setActiveHud(null);
+      }
+      return;
+    }
+
+    const key = snap.activeNotes.map((n) => n.id).join(',');
+    if (key === lastHudKeyRef.current) return;
+    lastHudKeyRef.current = key;
+
+    const isEnNow = langRef.current === 'en';
+    const activePlans = snap.activeNotes
+      .map((n) => planByNoteIdRef.current.get(n.id))
+      .filter((p): p is DrumNotePlan => Boolean(p));
+
+    if (activePlans.length === 0) {
+      const labels = snap.activeNotes
+        .slice(0, 3)
+        .map((n) => {
+          const meta = DRUM_PIECE_META[midiToDrumPiece(n.midi)];
+          return isEnNow ? meta.shortLabel : meta.labelZh;
+        })
+        .join(' + ');
+      setActiveHud({
+        piecesText: labels,
+        stickingText: '—',
+        badgeText: '',
+        isAccent: false,
+        isGhost: false,
+      });
+      return;
+    }
+
+    const uniquePieces = Array.from(new Set(activePlans.map((p) => p.piece)));
+    const piecesText = uniquePieces
+      .slice(0, 3)
+      .map((piece) => {
+        const meta = DRUM_PIECE_META[piece];
+        return isEnNow ? meta.shortLabel : meta.labelZh;
+      })
+      .join(' + ');
+    const suffix = uniquePieces.length > 3 ? ` +${uniquePieces.length - 3}` : '';
+    const stickingText = Array.from(new Set(activePlans.map((p) => p.limb))).join('·');
+    const isAccent = activePlans.some((p) => p.isAccent || p.articulation === 'accent');
+    const isGhost = activePlans.every((p) => p.isGhost || p.articulation === 'ghost');
+    const hasOpenHat = activePlans.some((p) => p.piece === 'hihat-open');
+    const badgeText = isAccent
+      ? isEnNow
+        ? 'Accent >'
+        : '重音 >'
+      : isGhost
+        ? isEnNow
+          ? 'Ghost'
+          : '鬼音'
+        : hasOpenHat
+          ? isEnNow
+            ? 'Open o'
+            : '开镲 o'
+          : '';
+
+    setActiveHud({
+      piecesText: `${piecesText}${suffix}`,
+      stickingText,
+      badgeText,
+      isAccent,
+      isGhost,
+    });
+  }, []);
+
+  // Main Drum PlaybackEngine lifecycle
+  useEffect(() => {
+    const engine = new PlaybackEngine();
+    engineRef.current = engine;
+    engine.setSettings(toEngineSettings(settingsRef.current));
+    engine.setClockSource({
+      getCurrentTime: () => drumAudio.getCurrentTime(),
+      getOutputLatencySec: () => drumAudio.getOutputLatencySec(),
+      isRunning: () => drumAudio.isRunning(),
+    });
+    engine.loadSong(song);
+
+    clearAutoPlayTimer();
+    autoPlayCancelledRef.current = false;
+    setNeedsAudioUnlock(false);
+    setLoopA(null);
+    setLoopB(null);
+    lastHudKeyRef.current = '';
+    setActiveHud(null);
+
+    void drumAudio.ensureReady();
+
+    let lastSheetUpdateMs = 0;
+
+    const unsubSnap = engine.subscribe((snap) => {
+      snapshotRef.current = snap;
+      sceneWakeRef.current?.();
+      ribbonWakeRef.current?.();
+      syncDomFromSnapshot(snap);
+
+      const a = loopARef.current;
+      const b = loopBRef.current;
+      if (snap.isPlaying && a !== null && b !== null && b > a + 0.1) {
+        if (snap.currentBeat >= b - 0.02) {
+          engine.seekBeat(a);
+          backingEngineRef.current?.seekBeat(a);
+          return;
+        }
+      }
+
+      // Stop backing engine cleanly when drum song finishes
+      if (!snap.isPlaying && backingEngineRef.current?.getSnapshot().isPlaying) {
+        backingEngineRef.current.pause();
+        try {
+          pianoAudio.stopAll();
+        } catch {
+          // ignore
+        }
+      }
+
+      setUiState((prev) => {
+        if (
+          prev.isPlaying === snap.isPlaying &&
+          prev.effectiveBpm === snap.effectiveBpm &&
+          prev.totalBeats === snap.totalBeats &&
+          Math.abs(prev.totalTimeSec - snap.totalTimeSec) < 0.05
+        ) {
+          return prev;
+        }
+        return {
+          isPlaying: snap.isPlaying,
+          effectiveBpm: snap.effectiveBpm,
+          totalBeats: snap.totalBeats,
+          totalTimeSec: snap.totalTimeSec,
+        };
+      });
+
+      if (settingsRef.current.mode === 'sheet') {
+        const now = performance.now();
+        if (!snap.isPlaying || now - lastSheetUpdateMs >= 33) {
+          lastSheetUpdateMs = now;
+          setSheetSnapshot(snap);
+        }
+      }
+    });
+
+    const unsubNoteOn = engine.onNoteOn((note, when) => {
+      const plan = planByNoteIdRef.current.get(note.id);
+      const piece = plan?.piece ?? midiToDrumPiece(note.midi);
+      drumAudio.noteOn(note.midi, note.velocity, note.id, when, {
+        piece,
+        limb: plan?.limb,
+        articulation: plan?.articulation,
+        hihatOpenness: plan?.hihatOpenness,
+      });
+    });
+
+    const unsubNoteOff = engine.onNoteOff((note, when) => {
+      drumAudio.noteOff(note.midi, note.id, when);
+    });
+
+    const unsubCancel = engine.onCancelScheduled(() => {
+      drumAudio.stopAll();
+      metronomeAudio.stopAll();
+      try {
+        pianoAudio.stopAll();
+      } catch {
+        // ignore
+      }
+    });
+
+    const unsubMetro = engine.onMetronomeBeat((isAccent, _beatNum, when) => {
+      if (!settingsRef.current.metronomeEnabled) return;
+      metronomeAudio.playBeat(
+        isAccent,
+        Math.max(0.2, settingsRef.current.volume * 0.72),
+        when,
+      );
+    });
+
+    return () => {
+      clearAutoPlayTimer();
+      pendingPlayRef.current = false;
+      for (const id of manualHitTimersRef.current) window.clearTimeout(id);
+      manualHitTimersRef.current = [];
+      unsubSnap();
+      unsubNoteOn();
+      unsubNoteOff();
+      unsubCancel();
+      unsubMetro();
+      engine.dispose();
+      engineRef.current = null;
+      backingEngineRef.current?.dispose();
+      backingEngineRef.current = null;
+      try {
+        drumAudio.stopAll();
+      } catch {
+        // ignore
+      }
+      try {
+        pianoAudio.stopAll();
+      } catch {
+        // ignore
+      }
+      try {
+        metronomeAudio.stopAll();
+      } catch {
+        // ignore
+      }
+    };
+  }, [song, syncDomFromSnapshot, clearAutoPlayTimer]);
+
+  // Sync settings to both main and backing engines
+  useEffect(() => {
+    const engSettings = toEngineSettings(settings);
+    engineRef.current?.setSettings(engSettings);
+    backingEngineRef.current?.setSettings({
+      ...engSettings,
+      metronomeEnabled: false,
+      volume: settings.backingVolume,
+    });
+    if (settings.mode === 'sheet') {
+      setSheetSnapshot(snapshotRef.current);
+    }
+  }, [settings]);
+
+  useEffect(() => {
+    syncDomFromSnapshot(snapshotRef.current);
+  }, [lang, syncDomFromSnapshot]);
+
+  // Foreground / background visibility recovery
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden) {
+        const eng = engineRef.current;
+        if (eng && eng.getSnapshot().isPlaying) {
+          eng.pause();
+        }
+        stopBackingAudio();
+        try {
+          drumAudio.stopAll();
+        } catch {
+          // ignore
+        }
+      } else {
+        void drumAudio.ensureReady().then(() => {
+          engineRef.current?.resetClockTracker();
+          backingEngineRef.current?.resetClockTracker();
+        });
+        if (hasBackingTrack && settingsRef.current.backingEnabled) {
+          void pianoAudio.recoverAfterBackground({ fromGesture: false });
+        }
+      }
+    };
+    const handlePageShow = () => {
+      void drumAudio.ensureReady().then(() => {
+        engineRef.current?.resetClockTracker();
+        backingEngineRef.current?.resetClockTracker();
+      });
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [hasBackingTrack, stopBackingAudio]);
+
+  const ensureAudioAndPlay = useCallback(
+    async (opts?: { isAutoPlay?: boolean }) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      pendingPlayRef.current = true;
+      try {
+        await drumAudio.ensureReady();
+        await drumAudio.awaitSamplesReady(700);
+        const sharedCtx = drumAudio.getAudioContext();
+        const sharedDest = drumAudio.getMasterDestination();
+        if (sharedCtx) {
+          metronomeAudio.ensureStarted(sharedCtx, sharedDest ?? null);
+        } else {
+          metronomeAudio.ensureStarted();
+        }
+        if (hasBackingTrack && settingsRef.current.backingEnabled) {
+          pianoAudio.setVolume(settingsRef.current.backingVolume);
+          void pianoAudio.recoverAfterBackground({ fromGesture: !opts?.isAutoPlay });
+        }
+      } catch {
+        // ignore
+      }
+      if (!pendingPlayRef.current || engineRef.current !== engine) return;
+      pendingPlayRef.current = false;
+      if (!drumAudio.isRunning()) {
+        setNeedsAudioUnlock(true);
+        if (opts?.isAutoPlay) {
+          return;
+        }
+      } else {
+        setNeedsAudioUnlock(false);
+      }
+      engine.resetClockTracker();
+      const snap = engine.getSnapshot();
+      const targetBeat = snap.currentBeat >= snap.totalBeats - 0.05 ? 0 : snap.currentBeat;
+      if (targetBeat === 0 && snap.currentBeat > 0) {
+        engine.seekBeat(0);
+      }
+      engine.play();
+
+      const bg = backingEngineRef.current;
+      if (bg && settingsRef.current.backingEnabled) {
+        bg.resetClockTracker();
+        bg.seekBeat(targetBeat);
+        bg.play();
+      }
+    },
+    [hasBackingTrack],
+  );
+
+  // Auto-play 500ms after stage mounts
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!mountStage || !engine || autoPlayCancelledRef.current) return;
+    clearAutoPlayTimer();
+    autoPlayTimerRef.current = window.setTimeout(() => {
+      autoPlayTimerRef.current = null;
+      if (
+        document.hidden ||
+        autoPlayCancelledRef.current ||
+        engineRef.current !== engine
+      ) {
+        return;
+      }
+      if (engine.getSnapshot().isPlaying) return;
+      void ensureAudioAndPlay({ isAutoPlay: true });
+    }, 500);
+    return clearAutoPlayTimer;
+  }, [mountStage, song, ensureAudioAndPlay, clearAutoPlayTimer]);
+
+  const handleTogglePlay = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayCancelledRef.current = true;
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (engine.getSnapshot().isPlaying) {
+      pendingPlayRef.current = false;
+      engine.pause();
+      stopBackingAudio();
+      drumAudio.stopAll();
+      metronomeAudio.stopAll();
+    } else {
+      void ensureAudioAndPlay();
+    }
+  }, [clearAutoPlayTimer, ensureAudioAndPlay, stopBackingAudio]);
+
+  const handleRestart = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayCancelledRef.current = true;
+    const engine = engineRef.current;
+    if (!engine) return;
+    const wasPlaying = engine.getSnapshot().isPlaying;
+    const targetBeat =
+      loopARef.current !== null && loopBRef.current !== null ? loopARef.current : 0;
+    engine.seekBeat(targetBeat);
+    backingEngineRef.current?.seekBeat(targetBeat);
+    if (!wasPlaying) {
+      void ensureAudioAndPlay();
+    }
+  }, [clearAutoPlayTimer, ensureAudioAndPlay]);
+
+  const handleSeekBeat = useCallback(
+    (beat: number) => {
+      clearAutoPlayTimer();
+      autoPlayCancelledRef.current = true;
+      engineRef.current?.seekBeat(beat);
+      backingEngineRef.current?.seekBeat(beat);
+      if (settingsRef.current.mode === 'sheet') {
+        setSheetSnapshot(snapshotRef.current);
+      }
+    },
+    [clearAutoPlayTimer],
+  );
+
+  const handleResetCamera = useCallback(() => {
+    setCameraResetNonce((n) => n + 1);
+  }, []);
+
+  const handleToggleLoop = useCallback(() => {
+    const curBeat = snapshotRef.current.currentBeat;
+    if (loopA === null) {
+      setLoopA(curBeat);
+      setLoopB(null);
+    } else if (loopB === null) {
+      const endBeat = curBeat > loopA + 0.25 ? curBeat : Math.min(song.totalBeats, loopA + 8);
+      setLoopB(endBeat);
+      engineRef.current?.seekBeat(loopA);
+      backingEngineRef.current?.seekBeat(loopA);
+    } else {
+      setLoopA(null);
+      setLoopB(null);
+    }
+  }, [loopA, loopB, song.totalBeats]);
+
+  const handleBack = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayCancelledRef.current = true;
+    pendingPlayRef.current = false;
+    engineRef.current?.pause();
+    stopBackingAudio();
+    try {
+      drumAudio.stopAll();
+      metronomeAudio.stopAll();
+    } catch {
+      // ignore
+    }
+    onBackHome();
+  }, [clearAutoPlayTimer, onBackHome, stopBackingAudio]);
+
+  const triggerManualHit = useCallback(
+    (midi: number, piece: DrumPieceId, velocity: number, limb?: DrumLimb) => {
+      const resolvedLimb = limb ?? DRUM_PIECE_META[piece]?.defaultLimb ?? 'RH';
+      void drumAudio.ensureReady();
+      drumAudio.noteOn(midi, velocity, `manual-${piece}-${Date.now()}`, undefined, {
+        piece,
+        limb: resolvedLimb,
+      });
+      stageRef.current?.triggerHit(piece, velocity, resolvedLimb);
+
+      const hit: ManualDrumHit = {
+        midi,
+        piece,
+        limb: resolvedLimb,
+        velocity,
+        triggeredAtMs: performance.now(),
+      };
+      setManualActiveHits((prev) => [...prev.slice(-7), hit]);
+      const timerId = window.setTimeout(() => {
+        setManualActiveHits((prev) => prev.filter((item) => item !== hit));
+      }, 240);
+      manualHitTimersRef.current.push(timerId);
+    },
+    [],
+  );
+
+  const handleUserDrumHit = useCallback(
+    (midi: number, piece: DrumPieceId, velocity: number) => {
+      triggerManualHit(midi, piece, velocity);
+    },
+    [triggerManualHit],
+  );
+
+  // Keyboard shortcuts (e.code for CJK IME compatibility)
+  useEffect(() => {
+    const isInputFocused = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target.isContentEditable
+      );
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.keyCode === 229) return;
+      if (isInputFocused(e.target)) return;
+
+      if (e.key === 'Escape') {
+        if (drawerOpen) setDrawerOpen(false);
+        if (infoOpen) setInfoOpen(false);
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        handleTogglePlay();
+        return;
+      }
+
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const step = e.shiftKey ? 4 : 2;
+        const delta = e.key === 'ArrowRight' ? step : -step;
+        handleSeekBeat(
+          Math.max(0, Math.min(song.totalBeats, snapshotRef.current.currentBeat + delta)),
+        );
+        return;
+      }
+
+      if (e.key >= '1' && e.key <= '4' && !e.shiftKey) {
+        const preset = CAMERA_PRESET_KEYS[Number(e.key) - 1];
+        if (preset) {
+          e.preventDefault();
+          onUpdateSettings({ cameraPreset: preset });
+          handleResetCamera();
+        }
+        return;
+      }
+
+      const mapped = DRUM_KEYCODE_MAP[e.code];
+      if (mapped && !e.repeat) {
+        const piece = midiToDrumPiece(mapped.midi);
+        const velocity = e.shiftKey ? 0.96 : 0.82;
+        triggerManualHit(mapped.midi, piece, velocity, mapped.limb);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [
+    drawerOpen,
+    infoOpen,
+    song.totalBeats,
+    handleTogglePlay,
+    handleSeekBeat,
+    handleResetCamera,
+    onUpdateSettings,
+    triggerManualHit,
+  ]);
+
+  const handleToggleInfo = useCallback(() => {
+    startTransition(() => {
+      setInfoOpen((v) => {
+        const next = !v;
+        if (next) setDrawerOpen(false);
+        return next;
+      });
+    });
+  }, []);
+
+  const handleToggleDrawer = useCallback(() => {
+    startTransition(() => {
+      setDrawerOpen((v) => {
+        const next = !v;
+        if (next) setInfoOpen(false);
+        return next;
+      });
+    });
+  }, []);
+
+  const handleCloseInfo = useCallback(() => {
+    startTransition(() => setInfoOpen(false));
+  }, []);
+
+  const handleCloseDrawer = useCallback(() => {
+    startTransition(() => setDrawerOpen(false));
+  }, []);
+
+  const enMetaOverride = useMemo(() => {
+    const entry = drumMetaEn?.[song.id];
+    if (!entry) return undefined;
+    return {
+      detailedIntro: entry.detailedIntroEn,
+      practiceTips: entry.practiceTipsEn,
+    };
+  }, [drumMetaEn, song.id]);
+
+  const handleControlBarUpdateSettings = useCallback(
+    (patch: Partial<VisualizerSettings>) => {
+      const drumPatch: Partial<DrumVisualizerSettings> = {};
+      if (patch.tempoScale !== undefined) drumPatch.tempoScale = patch.tempoScale;
+      if (patch.metronomeEnabled !== undefined) {
+        drumPatch.metronomeEnabled = patch.metronomeEnabled;
+      }
+      if (patch.volume !== undefined) drumPatch.volume = patch.volume;
+      if (Object.keys(drumPatch).length > 0) {
+        onUpdateSettings(drumPatch);
+      }
+    },
+    [onUpdateSettings],
+  );
+
+  const handleSelectCamera = useCallback(
+    (value: string) => {
+      onUpdateSettings({ cameraPreset: value as DrumCameraPreset });
+    },
+    [onUpdateSettings],
+  );
+
+  const cameraOptions = useMemo(
+    () =>
+      isEn
+        ? [
+            { value: 'third-person', label: 'Stage', title: 'Third-person full kit stage view' },
+            { value: 'first-person', label: 'POV', title: 'Drummer first-person seated view' },
+            { value: 'overhead', label: 'Top', title: 'Overhead top-down kit view' },
+            { value: 'pedals', label: 'Pedals', title: 'Close-up kick & hi-hat pedal view' },
+          ]
+        : [
+            { value: 'third-person', label: '第三视角', title: '全局舞台第三视角' },
+            { value: 'first-person', label: '鼓手视角', title: '鼓手坐姿第一视角' },
+            { value: 'overhead', label: '俯拍全景', title: '正上方俯拍全景' },
+            { value: 'pedals', label: '双脚踏板', title: '底鼓与踩镲双脚踏板特写' },
+          ],
+    [isEn],
+  );
+
+  const controlBarSettings = useMemo(() => toEngineSettings(settings), [settings]);
+  const controlBarSnapshot = useMemo<PlaybackSnapshot>(
+    () => ({
+      ...initialSnapshot,
+      isPlaying: uiState.isPlaying,
+      effectiveBpm: uiState.effectiveBpm,
+      totalBeats: uiState.totalBeats,
+      totalTimeSec: uiState.totalTimeSec,
+    }),
+    [initialSnapshot, uiState],
+  );
+
+  const pitchRangeFormatter = useCallback(
+    (midi: number) => {
+      const meta = DRUM_PIECE_META[midiToDrumPiece(midi)];
+      return isEn ? meta.shortLabel : meta.labelZh;
+    },
+    [isEn],
+  );
+
+  const backingBadgeText = useMemo(() => {
+    if (!hasBackingTrack) return undefined;
+    if (backingStatus === 'loading') {
+      return isEn ? 'Backing Loading…' : '伴奏加载中…';
+    }
+    return settings.backingEnabled
+      ? isEn
+        ? 'Piano Backing On'
+        : '含钢琴伴奏'
+      : isEn
+        ? 'Backing Off'
+        : '伴奏已关';
+  }, [hasBackingTrack, backingStatus, settings.backingEnabled, isEn]);
+
+  const displaySongTitle = isEn ? song.titleEn || song.titleZh : song.titleZh;
+  const displayComposer = formatComposerForLang(song.composer, lang);
+  const tempoMarkingBilingual = useMemo(
+    () => formatTempoMarkingBilingual(song.tempoMarking),
+    [song.tempoMarking],
+  );
+  const initialMeasureText = formatMeasureBeat(
+    initialSnapshot.currentMeasure,
+    initialSnapshot.currentBeatInMeasure,
+    beatUnitFactor,
+    lang,
+  );
+  const initialDynamic = initialSnapshot.currentDynamic;
+
+  return (
+    <div className="visualizer-page drum-visualizer-page">
+      {/* Top Concert HUD Bar */}
+      <header className="hud-bar">
+        <div className="hud-left">
+          <button
+            type="button"
+            className="btn-back"
+            onClick={handleBack}
+            title={isEn ? 'Back to Drum Library' : '返回鼓曲库'}
+          >
+            <ArrowLeft size={16} />
+            <span>{isEn ? 'Drum Library' : '返回鼓曲库'}</span>
+          </button>
+
+          <div className="hud-title-block">
+            <span className="hud-song-title" title={displaySongTitle}>
+              {displaySongTitle}
+            </span>
+            <span className="hud-song-composer" title={displayComposer}>
+              {displayComposer}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className={`btn-hud-info ${infoOpen ? 'active' : ''}`}
+            onClick={handleToggleInfo}
+            title={t.visualizer.songInfo}
+            aria-label={t.visualizer.songInfo}
+            aria-pressed={infoOpen}
+          >
+            <BookOpen size={15} />
+            <span>{t.visualizer.songInfo}</span>
+          </button>
+        </div>
+
+        <div
+          className="hud-badges"
+          aria-label={isEn ? 'Rhythm & playback status' : '节奏与演奏状态'}
+        >
+          <span
+            className="hud-badge hud-badge-key"
+            title={isEn ? 'Unpitched percussion staff' : '打击乐中性谱号（无调号）'}
+          >
+            {isEn ? 'Clef' : '调号'} <strong>{isEn ? 'Percussion' : '打击乐'}</strong>
+          </span>
+          <span
+            className="hud-badge hud-badge-time"
+            title={MUSIC_TERM_LABELS.timeSignature}
+          >
+            {isEn ? 'Time' : '拍号'}{' '}
+            <strong>
+              {song.timeSignature.numerator}/{song.timeSignature.denominator}
+            </strong>
+          </span>
+          <span
+            className="hud-badge hud-badge-tempo"
+            title={`${MUSIC_TERM_LABELS.tempo} · ${tempoMarkingBilingual}`}
+          >
+            <strong>{uiState.effectiveBpm}</strong> BPM
+            <span className="hud-tempo-marking">
+              {' '}
+              · {isEn ? song.tempoMarking : tempoMarkingBilingual}
+            </span>
+          </span>
+          <span
+            ref={measureBadgeRef}
+            className="hud-badge hud-badge-measure"
+            title={`${MUSIC_TERM_LABELS.measure} · ${MUSIC_TERM_LABELS.beat}`}
+          >
+            {initialMeasureText}
+          </span>
+          <span
+            ref={dynamicBadgeRef}
+            className={`hud-badge hud-badge-dynamic dyn-${initialDynamic}`}
+            title={`${MUSIC_TERM_LABELS.dynamic} · ${dynamicToLabelZh(initialDynamic)}`}
+          >
+            {isEn ? initialDynamic : dynamicToLabelZh(initialDynamic)}
+          </span>
+          {hasBackingTrack && (
+            <button
+              type="button"
+              onClick={() => {
+                const nextEnabled = !settings.backingEnabled;
+                if (nextEnabled) {
+                  void pianoAudio.recoverAfterBackground({ fromGesture: true });
+                }
+                onUpdateSettings({ backingEnabled: nextEnabled });
+              }}
+              className="hud-badge"
+              title={
+                settings.backingEnabled
+                  ? isEn
+                    ? 'Click to mute piano backing'
+                    : '点击关闭同步钢琴伴奏'
+                  : isEn
+                    ? 'Click to enable piano backing'
+                    : '点击开启同步钢琴伴奏'
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                cursor: 'pointer',
+                border: settings.backingEnabled
+                  ? '1px solid rgba(245, 158, 11, 0.48)'
+                  : '1px solid rgba(148, 163, 184, 0.25)',
+                background: settings.backingEnabled
+                  ? 'rgba(245, 158, 11, 0.16)'
+                  : 'rgba(148, 163, 184, 0.08)',
+                color: settings.backingEnabled ? '#f59e0b' : 'inherit',
+                fontWeight: 700,
+              }}
+            >
+              <Music2 size={11} />
+              <span>
+                {settings.backingEnabled
+                  ? isEn
+                    ? 'Piano'
+                    : '钢琴伴奏'
+                  : isEn
+                    ? 'Drums Only'
+                    : '纯鼓'}
+              </span>
+            </button>
+          )}
+        </div>
+
+        <div className="hud-right">
+          <div
+            className="mode-toggle"
+            role="tablist"
+            aria-label={isEn ? 'View mode' : '可视化模式切换'}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settings.mode === 'stage'}
+              className={`mode-btn ${settings.mode === 'stage' ? 'active' : ''}`}
+              onClick={() =>
+                startTransition(() => onUpdateSettings({ mode: 'stage' }))
+              }
+            >
+              <Layers size={14} />
+              <span>{isEn ? '3D Stage' : '3D 舞台'}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settings.mode === 'sheet'}
+              className={`mode-btn ${settings.mode === 'sheet' ? 'active' : ''}`}
+              onClick={() =>
+                startTransition(() => onUpdateSettings({ mode: 'sheet' }))
+              }
+            >
+              <Music size={14} />
+              <span>{isEn ? 'Drum Sheet' : '架子鼓谱'}</span>
+            </button>
+          </div>
+
+          <FpsMonitorBadge />
+
+          <button
+            type="button"
+            className="btn-icon hud-pref-btn"
+            onClick={toggleLang}
+            title={t.common.langToggleTitle}
+            aria-label={t.common.langToggleTitle}
+          >
+            {t.common.langSwitchLabel}
+          </button>
+
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? t.common.themeToLight : t.common.themeToDark}
+            aria-label={theme === 'dark' ? t.common.themeToLight : t.common.themeToDark}
+          >
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+
+          <button
+            type="button"
+            className={`btn-icon ${drawerOpen ? 'active' : ''}`}
+            onClick={handleToggleDrawer}
+            title={t.visualizer.settings}
+            aria-label={t.visualizer.settings}
+          >
+            <Settings size={18} />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Stage Workspace */}
+      <main className="stage-workspace">
+        {settings.mode === 'sheet' && (
+          <section
+            className="stage-sheet-pane"
+            style={{ height: '58%', minHeight: 280, maxHeight: '68vh', padding: '8px 14px 6px' }}
+            aria-label={isEn ? 'PAS Drum Sheet Music' : 'PAS 五线架子鼓谱'}
+          >
+            <DrumSheetMusicView
+              song={song}
+              plans={plans}
+              snapshot={sheetSnapshot}
+              settings={settings}
+              theme={theme}
+              language={lang}
+              onSeekBeat={handleSeekBeat}
+            />
+          </section>
+        )}
+
+        <section
+          className="stage-3d-pane"
+          aria-label={isEn ? '3D Drum Kit Stage' : '3D 架子鼓舞台'}
+        >
+          {needsAudioUnlock && (
+            <div className="stage-top-center-stack">
+              <button
+                type="button"
+                className="audio-unlock-banner"
+                onClick={() => void ensureAudioAndPlay()}
+              >
+                <Volume2 size={14} />
+                <span>{t.visualizer.audioUnlockHint}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Live Drum HUD Pill */}
+          <div className="stage-top-left-stack">
+            {settings.mode === 'stage' && (
+              <div
+                className="guitar-live-hud-pill drum-live-hud-pill"
+                aria-live="polite"
+                aria-label={isEn ? 'Live drum status' : '实时打击状态'}
+              >
+                <span className="guitar-hud-note">
+                  {activeHud ? activeHud.piecesText : '—'}
+                </span>
+                {activeHud && activeHud.badgeText && (
+                  <span
+                    className={`guitar-hud-rh ${activeHud.isAccent ? 'is-strum' : ''}`}
+                    style={
+                      activeHud.isGhost ? { opacity: 0.78 } : undefined
+                    }
+                  >
+                    {activeHud.badgeText}
+                  </span>
+                )}
+                <span className="guitar-hud-sep" aria-hidden="true" />
+                <span className="guitar-hud-chip">
+                  <strong>{activeHud ? activeHud.stickingText : 'R/L/RF/LF'}</strong>
+                </span>
+                <span className="guitar-hud-sep" aria-hidden="true" />
+                <span ref={hudMeasureRef} className="guitar-hud-measure">
+                  {initialMeasureText}
+                </span>
+              </div>
+            )}
+
+            {cameraAdjusted && (
+              <button
+                type="button"
+                className="btn-reset-camera"
+                onClick={handleResetCamera}
+                aria-label={t.common.resetView}
+              >
+                <RotateCcw size={12} />
+                <span>{t.common.resetView}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Top-Right POV Quick Switcher */}
+          {settings.mode === 'stage' && (
+            <div
+              className="violin-pov-switcher"
+              role="group"
+              aria-label={isEn ? 'Camera perspective' : '观演与鼓手视角切换'}
+            >
+              <button
+                type="button"
+                className={`violin-pov-btn ${settings.cameraPreset === 'third-person' ? 'active' : ''}`}
+                aria-pressed={settings.cameraPreset === 'third-person'}
+                onClick={() => {
+                  onUpdateSettings({ cameraPreset: 'third-person' });
+                  handleResetCamera();
+                }}
+              >
+                {isEn ? '3rd Person' : '第三视角'}
+              </button>
+              <button
+                type="button"
+                className={`violin-pov-btn ${settings.cameraPreset === 'first-person' ? 'active' : ''}`}
+                aria-pressed={settings.cameraPreset === 'first-person'}
+                onClick={() => {
+                  onUpdateSettings({ cameraPreset: 'first-person' });
+                  handleResetCamera();
+                }}
+              >
+                {isEn ? 'Drummer POV' : '鼓手视角'}
+              </button>
+            </div>
+          )}
+
+          {mountStage && (
+            <DrumStage3D
+              ref={stageRef}
+              snapshot={initialSnapshot}
+              snapshotRef={snapshotRef}
+              wakeRef={sceneWakeRef}
+              song={song}
+              plans={plans}
+              settings={settings}
+              manualActiveHits={manualActiveHits}
+              theme={theme}
+              cameraResetNonce={cameraResetNonce}
+              onCameraAdjusted={setCameraAdjusted}
+              onUserDrumHit={handleUserDrumHit}
+            />
+          )}
+
+          {settings.mode === 'stage' && settings.showNoteHighway && (
+            <DrumSightReadRibbon
+              song={song}
+              plans={plans}
+              snapshotRef={snapshotRef}
+              wakeRef={ribbonWakeRef}
+              settings={settings}
+              theme={theme}
+              lang={lang}
+              onSeekBeat={handleSeekBeat}
+            />
+          )}
+        </section>
+      </main>
+
+      {/* Shared Bottom Transport Control Bar */}
+      <ControlBar
+        song={song}
+        snapshot={controlBarSnapshot}
+        snapshotRef={snapshotRef}
+        progressUpdaterRef={progressUpdaterRef}
+        settings={controlBarSettings}
+        instrument="drums"
+        customCameraOptions={cameraOptions}
+        activeCameraValue={settings.cameraPreset}
+        onSelectCamera={handleSelectCamera}
+        loopA={loopA}
+        loopB={loopB}
+        onToggleLoop={handleToggleLoop}
+        loopTitle={
+          loopA === null
+            ? isEn
+              ? 'Set loop start (A)'
+              : '设置循环起点 (A)'
+            : loopB === null
+              ? isEn
+                ? 'Set loop end (B)'
+                : '设置循环终点 (B)'
+              : isEn
+                ? 'Clear A-B loop'
+                : '清除 A-B 循环'
+        }
+        loopAriaLabel={isEn ? 'A-B Loop' : 'A-B 循环'}
+        onTogglePlay={handleTogglePlay}
+        onRestart={handleRestart}
+        onSeekBeat={handleSeekBeat}
+        onResetCamera={handleResetCamera}
+        onUpdateSettings={handleControlBarUpdateSettings}
+      />
+
+      {/* Shared Song Info Drawer */}
+      <SongInfoDrawer
+        open={infoOpen}
+        song={song}
+        onClose={handleCloseInfo}
+        pitchRangeFormatter={pitchRangeFormatter}
+        extraBadge={backingBadgeText}
+        enMetaOverride={enMetaOverride}
+      />
+
+      {/* Drum Settings Drawer */}
+      <DrumSettingsDrawer
+        open={drawerOpen}
+        settings={settings}
+        hasBackingTrack={hasBackingTrack}
+        cameraAdjusted={cameraAdjusted}
+        onClose={handleCloseDrawer}
+        onResetCamera={handleResetCamera}
+        onUpdateSettings={onUpdateSettings}
+      />
+    </div>
+  );
+};
+
+export default DrumVisualizerPage;

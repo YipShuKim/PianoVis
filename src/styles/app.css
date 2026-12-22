@@ -6764,3 +6764,234 @@ input:focus-visible {
     height: 24px;
   }
 }
+
+/* ==========================================================================
+   Drums Edition Styles (Amber/Copper Switcher Pill, Category Pills, Backing
+   Badge, Live HUD Pill, 4-Lane Sight-Read Ribbon & PAS Drum Sheet View)
+   ========================================================================== */
+
+.instrument-switch-btn.is-drums.active {
+  color: #1f0e02;
+  background: linear-gradient(135deg, #fdba74 0%, #f59e0b 55%, #c2410c 100%);
+  box-shadow: 0 2px 10px rgba(234, 88, 12, 0.36);
+}
+
+[data-theme="light"] .instrument-switch-btn.is-drums.active {
+  color: #1f0e02;
+  background: linear-gradient(135deg, #fed7aa 0%, #f59e0b 58%, #d97706 100%);
+  box-shadow: 0 2px 8px rgba(194, 65, 12, 0.28);
+}
+
+.cat-pill.cat-drums-beginner {
+  background: rgba(52, 211, 153, 0.14);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.34);
+}
+.cat-pill.cat-drums-etude {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.34);
+}
+.cat-pill.cat-drums-classical {
+  background: rgba(212, 175, 55, 0.16);
+  color: #fcd34d;
+  border-color: rgba(212, 175, 55, 0.38);
+}
+.cat-pill.cat-drums-modern {
+  background: rgba(251, 146, 60, 0.16);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.38);
+}
+.cat-pill.cat-drums-ost {
+  background: rgba(192, 132, 252, 0.15);
+  color: #d8b4fe;
+  border-color: rgba(192, 132, 252, 0.36);
+}
+.cat-pill.cat-drums-pop {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.38);
+}
+
+[data-theme="light"] .cat-pill.cat-drums-beginner {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.34);
+}
+[data-theme="light"] .cat-pill.cat-drums-etude {
+  background: rgba(2, 132, 199, 0.11);
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.32);
+}
+[data-theme="light"] .cat-pill.cat-drums-classical {
+  background: rgba(180, 125, 18, 0.13);
+  color: #854d0e;
+  border-color: rgba(180, 125, 18, 0.36);
+}
+[data-theme="light"] .cat-pill.cat-drums-modern {
+  background: rgba(234, 88, 12, 0.12);
+  color: #c2410c;
+  border-color: rgba(234, 88, 12, 0.36);
+}
+[data-theme="light"] .cat-pill.cat-drums-ost {
+  background: rgba(147, 51, 234, 0.11);
+  color: #6b21a8;
+  border-color: rgba(147, 51, 234, 0.32);
+}
+[data-theme="light"] .cat-pill.cat-drums-pop {
+  background: rgba(225, 29, 72, 0.11);
+  color: #be123c;
+  border-color: rgba(225, 29, 72, 0.32);
+}
+
+/* Piano Backing & Groove Style Badges */
+.drum-backing-badge,
+.drum-groove-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.drum-backing-badge {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border: 1px solid rgba(251, 191, 36, 0.42);
+}
+
+.drum-groove-badge {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+  border: 1px solid rgba(251, 146, 60, 0.34);
+}
+
+[data-theme="light"] .drum-backing-badge {
+  background: rgba(217, 119, 6, 0.13);
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.38);
+}
+
+[data-theme="light"] .drum-groove-badge {
+  background: rgba(234, 88, 12, 0.11);
+  color: #c2410c;
+  border-color: rgba(234, 88, 12, 0.32);
+}
+
+/* Drum Sight-Reading Ribbon */
+.drum-sight-ribbon {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  height: 112px;
+  z-index: 12;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(12, 11, 16, 0.82);
+  border: 1px solid rgba(251, 146, 60, 0.22);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="light"] .drum-sight-ribbon {
+  background: rgba(252, 249, 243, 0.90);
+  border-color: rgba(194, 65, 12, 0.20);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+/* PAS 5-Line Drum Sheet View Card */
+.drum-sheet-card {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid rgba(251, 146, 60, 0.30);
+  overflow: hidden;
+}
+
+.drum-sheet-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 14px;
+  min-height: 36px;
+  border-bottom: 1px solid rgba(251, 146, 60, 0.18);
+  font-size: 0.74rem;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.drum-sheet-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.68rem;
+}
+
+.drum-sheet-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  outline: none;
+}
+
+.drum-sheet-system {
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.stage-sheet-pane:has(.drum-sheet-card) {
+  height: 54%;
+  min-height: 320px;
+  max-height: 448px;
+  padding: 8px 14px 6px;
+}
+
+/* Drum Settings Drawer Key Hint Card */
+.drum-kbd-hint-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(251, 146, 60, 0.08);
+  border: 1px solid rgba(251, 146, 60, 0.24);
+  font-size: 0.73rem;
+  line-height: 1.5;
+  color: var(--ivory-muted);
+}
+
+[data-theme="light"] .drum-kbd-hint-card {
+  background: rgba(234, 88, 12, 0.07);
+  border-color: rgba(234, 88, 12, 0.22);
+  color: #431407;
+}
+
+@media (max-width: 760px) {
+  .drum-sight-ribbon {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    height: 98px;
+    border-radius: 11px;
+  }
+  .drum-sheet-legend {
+    display: none;
+  }
+  .drum-sheet-scroll {
+    padding: 8px 8px 16px;
+  }
+}

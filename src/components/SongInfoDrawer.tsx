@@ -3,9 +3,11 @@ import { BookOpen, Sparkles, X } from 'lucide-react';
 import { SongCategory, SongDefinition } from '../types/piano';
 import type { ViolinSongDefinition } from '../types/violin';
 import type { GuitarSongDefinition } from '../types/guitar';
+import type { DrumSongDefinition } from '../types/drums';
 import { plainSongIntro, resolveSongDetails } from '../data/songCatalog';
 import {
   CATEGORY_LABELS_BY_LANG,
+  DRUM_CATEGORY_LABELS_BY_LANG,
   GUITAR_CATEGORY_LABELS_BY_LANG,
   VIOLIN_CATEGORY_LABELS_BY_LANG,
   getUiText,
@@ -58,17 +60,21 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   const isEn = lang === 'en';
   const violinSong = song as Partial<ViolinSongDefinition>;
   const guitarSong = song as Partial<GuitarSongDefinition>;
+  const drumSong = song as Partial<DrumSongDefinition>;
   const isViolin = violinSong.instrument === 'violin';
   const isGuitar = guitarSong.instrument === 'guitar';
-  const isAltInstrument = isViolin || isGuitar;
+  const isDrums = drumSong.instrument === 'drums';
+  const isAltInstrument = isViolin || isGuitar || isDrums;
   const enMetaMap = useEnglishSongMeta(isAltInstrument ? 'zh' : lang);
   const enMeta = isEn && !isAltInstrument ? enMetaMap?.[song.id] : undefined;
   const text = getUiText(lang).songInfoDrawer;
-  const catLabels = isGuitar
-    ? GUITAR_CATEGORY_LABELS_BY_LANG[lang]
-    : isViolin
-      ? VIOLIN_CATEGORY_LABELS_BY_LANG[lang]
-      : CATEGORY_LABELS_BY_LANG[lang];
+  const catLabels = isDrums
+    ? DRUM_CATEGORY_LABELS_BY_LANG[lang]
+    : isGuitar
+      ? GUITAR_CATEGORY_LABELS_BY_LANG[lang]
+      : isViolin
+        ? VIOLIN_CATEGORY_LABELS_BY_LANG[lang]
+        : CATEGORY_LABELS_BY_LANG[lang];
 
   const details = useMemo(() => resolveSongDetails({
     id: song.id,
@@ -104,6 +110,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   const introSource = isEn
     ? enMeta?.detailedIntro ??
       enMetaOverride?.detailedIntro ??
+      drumSong.detailedIntroEn ??
       guitarSong.detailedIntroEn ??
       violinSong.detailedIntroEn ??
       enMeta?.description ??
@@ -120,7 +127,11 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
 
   const { names } = details;
   const category: SongCategory =
-    song.category ?? guitarSong.guitarCategory ?? violinSong.violinCategory ?? 'classical';
+    song.category ??
+    drumSong.drumCategory ??
+    guitarSong.guitarCategory ??
+    violinSong.violinCategory ??
+    'classical';
   const displayComposer = formatComposerForLang(song.composer, lang);
   const rawEnEra = enMeta?.eraOrStyle ?? (isAltInstrument ? song.eraOrStyle : undefined);
   const displayEra = isEn
@@ -146,6 +157,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   const displayTips = isEn
     ? (enMeta?.practiceTips ??
       enMetaOverride?.practiceTips ??
+      drumSong.practiceTipsEn ??
       guitarSong.practiceTipsEn ??
       violinSong.practiceTipsEn ??
       [])
@@ -186,17 +198,27 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
             <div className="info-hero-badges">
               <span
                 className={`cat-pill ${
-                  isGuitar
-                    ? `cat-guitar-${category}`
-                    : isViolin
-                      ? `cat-violin-${category}`
-                      : `cat-${category}`
+                  isDrums
+                    ? `cat-drums-${category}`
+                    : isGuitar
+                      ? `cat-guitar-${category}`
+                      : isViolin
+                        ? `cat-violin-${category}`
+                        : `cat-${category}`
                 }`}
               >
                 {catLabels[category]}
               </span>
               {extraBadge && (
-                <span className={isGuitar ? 'guitar-poly-badge' : 'violin-poly-badge'}>
+                <span
+                  className={
+                    isDrums
+                      ? 'drum-backing-badge'
+                      : isGuitar
+                        ? 'guitar-poly-badge'
+                        : 'violin-poly-badge'
+                  }
+                >
                   {extraBadge}
                 </span>
               )}

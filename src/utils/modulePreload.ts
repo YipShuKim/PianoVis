@@ -1,6 +1,7 @@
 import { reportClientEvent } from './clientErrorLogger';
 import { loadViolinCatalogModule } from '../data/violin/violinCatalogLoader';
 import { loadGuitarCatalogModule } from '../data/guitar/guitarCatalogLoader';
+import { loadDrumCatalogModule } from '../data/drums/drumCatalogLoader';
 import {
   areViolinModelsCached,
   clearViolinRuntimeCachesForTest,
@@ -14,12 +15,17 @@ import {
   invalidateGuitarScoreCache,
   preloadGuitarModels,
 } from './guitarModelCache';
+import {
+  invalidateDrumScoreCache,
+  preloadDrumModels,
+} from './drumModelCache';
 
 export { MODEL_CACHE_NAME };
 
 export type VisualizerPageModule = typeof import('../components/VisualizerPage');
 export type ViolinVisualizerPageModule = typeof import('../components/ViolinVisualizerPage');
 export type GuitarVisualizerPageModule = typeof import('../components/GuitarVisualizerPage');
+export type DrumVisualizerPageModule = typeof import('../components/DrumVisualizerPage');
 
 export const HAND_MODEL_URLS = [
   '/models/hands/left.glb',
@@ -116,16 +122,41 @@ export const GUITAR_AUDIO_URLS = [
   '/audio/guitar/As5.mp3',
 ] as const;
 
+export const DRUM_AUDIO_URLS = [
+  '/audio/drums/kick.mp3',
+  '/audio/drums/snare.mp3',
+  '/audio/drums/hihat-closed.mp3',
+  '/audio/drums/hihat-open.mp3',
+  '/audio/drums/hihat-pedal.mp3',
+  '/audio/drums/snare-mp.mp3',
+  '/audio/drums/snare-ghost.mp3',
+  '/audio/drums/kick-soft.mp3',
+  '/audio/drums/hihat-closed-soft.mp3',
+  '/audio/drums/ride.mp3',
+  '/audio/drums/crash-left.mp3',
+  '/audio/drums/tom-high.mp3',
+  '/audio/drums/tom-mid.mp3',
+  '/audio/drums/tom-floor.mp3',
+  '/audio/drums/crash-right.mp3',
+  '/audio/drums/ride-bell.mp3',
+  '/audio/drums/rimshot.mp3',
+  '/audio/drums/hihat-open-soft.mp3',
+  '/audio/drums/ride-soft.mp3',
+  '/audio/drums/crash-left-soft.mp3',
+] as const;
+
 export interface ScoresManifest {
   version?: string;
   previewsHash?: string;
   violinPreviewsHash?: string;
   guitarPreviewsHash?: string;
+  drumPreviewsHash?: string;
   audioHash?: string;
   modelsHash?: string;
   scores: Record<string, string>;
   violinScores?: Record<string, string>;
   guitarScores?: Record<string, string>;
+  drumScores?: Record<string, string>;
 }
 
 export interface ScoreLruEntry {
@@ -227,6 +258,15 @@ export interface LoadGuitarPlayerModuleOptions {
   online?: boolean;
 }
 
+export interface LoadDrumPlayerModuleOptions {
+  signal?: AbortSignal;
+  loader?: () => Promise<DrumVisualizerPageModule>;
+  retryDelayMs?: number;
+  allowSelfHealReload?: boolean;
+  selfHealOptions?: SelfHealReloadOptions;
+  online?: boolean;
+}
+
 export interface PreloadViolinAssetsOptions {
   loader?: () => Promise<ViolinVisualizerPageModule>;
   preloadModels?: () => Promise<unknown>;
@@ -238,6 +278,15 @@ export interface PreloadViolinAssetsOptions {
 
 export interface PreloadGuitarAssetsOptions {
   loader?: () => Promise<GuitarVisualizerPageModule>;
+  preloadModels?: () => Promise<unknown>;
+  preloadCatalog?: () => Promise<unknown>;
+  fetchFn?: typeof fetch;
+  preloadAudio?: boolean;
+  saveData?: boolean;
+}
+
+export interface PreloadDrumAssetsOptions {
+  loader?: () => Promise<DrumVisualizerPageModule>;
   preloadModels?: () => Promise<unknown>;
   preloadCatalog?: () => Promise<unknown>;
   fetchFn?: typeof fetch;
@@ -439,9 +488,13 @@ let cachedViolinPlayerModule: ViolinVisualizerPageModule | null = null;
 let inFlightViolinPlayerPromise: Promise<ViolinVisualizerPageModule> | null = null;
 let cachedGuitarPlayerModule: GuitarVisualizerPageModule | null = null;
 let inFlightGuitarPlayerPromise: Promise<GuitarVisualizerPageModule> | null = null;
+let cachedDrumPlayerModule: DrumVisualizerPageModule | null = null;
+let inFlightDrumPlayerPromise: Promise<DrumVisualizerPageModule> | null = null;
 let handModelsWarmed = false;
+let drumModelsWarmed = false;
 let violinAudioWarmed = false;
 let guitarAudioWarmed = false;
+let drumAudioWarmed = false;
 let silentPreloadingCount = 0;
 let activeManagedLoads = 0;
 let preloadErrorHandlerInstalled = false;
@@ -472,6 +525,12 @@ const defaultGuitarPlayerLoader = (): Promise<GuitarVisualizerPageModule> =>
 const defaultGuitarCatalogLoader = (): Promise<unknown> =>
   loadGuitarCatalogModule();
 
+const defaultDrumPlayerLoader = (): Promise<DrumVisualizerPageModule> =>
+  import('../components/DrumVisualizerPage');
+
+const defaultDrumCatalogLoader = (): Promise<unknown> =>
+  loadDrumCatalogModule();
+
 export function getCachedPlayerModule(): VisualizerPageModule | null {
   return cachedPlayerModule;
 }
@@ -484,6 +543,10 @@ export function getCachedGuitarPlayerModule(): GuitarVisualizerPageModule | null
   return cachedGuitarPlayerModule;
 }
 
+export function getCachedDrumPlayerModule(): DrumVisualizerPageModule | null {
+  return cachedDrumPlayerModule;
+}
+
 export function resetPlayerModuleCacheForTest(): void {
   cachedPlayerModule = null;
   inFlightPlayerPromise = null;
@@ -491,11 +554,15 @@ export function resetPlayerModuleCacheForTest(): void {
   inFlightViolinPlayerPromise = null;
   cachedGuitarPlayerModule = null;
   inFlightGuitarPlayerPromise = null;
+  cachedDrumPlayerModule = null;
+  inFlightDrumPlayerPromise = null;
   clearViolinRuntimeCachesForTest();
   clearGuitarRuntimeCachesForTest();
   handModelsWarmed = false;
+  drumModelsWarmed = false;
   violinAudioWarmed = false;
   guitarAudioWarmed = false;
+  drumAudioWarmed = false;
   silentPreloadingCount = 0;
   activeManagedLoads = 0;
   hasRunInitialSwSync = false;
@@ -863,6 +930,106 @@ export async function prefetchGuitarAudio(options?: {
   return { total: GUITAR_AUDIO_URLS.length, skipped, fetched, failed };
 }
 
+export async function prefetchDrumAudio(options?: {
+  concurrency?: number;
+  saveData?: boolean;
+  fetchFn?: typeof fetch;
+  cachesApi?: CacheStorage | null;
+  signal?: AbortSignal;
+}): Promise<{ total: number; skipped: number; fetched: number; failed: number }> {
+  const saveData = options?.saveData ?? isSaveDataEnabled();
+  if (saveData) {
+    return {
+      total: DRUM_AUDIO_URLS.length,
+      skipped: DRUM_AUDIO_URLS.length,
+      fetched: 0,
+      failed: 0,
+    };
+  }
+
+  const fetchFn = options?.fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
+  if (!fetchFn) {
+    return { total: DRUM_AUDIO_URLS.length, skipped: 0, fetched: 0, failed: 0 };
+  }
+
+  const cachesApi =
+    options?.cachesApi !== undefined
+      ? options.cachesApi
+      : typeof caches !== 'undefined'
+        ? caches
+        : null;
+  const cache = cachesApi ? await cachesApi.open(AUDIO_CACHE_NAME).catch(() => null) : null;
+
+  const missingUrls: string[] = [];
+  let skipped = 0;
+  for (const url of DRUM_AUDIO_URLS) {
+    if (options?.signal?.aborted) break;
+    if (cache) {
+      const existing = await cache.match(url);
+      if (existing) {
+        skipped += 1;
+        continue;
+      }
+    }
+    missingUrls.push(url);
+  }
+
+  if (missingUrls.length === 0 || options?.signal?.aborted) {
+    if (skipped === DRUM_AUDIO_URLS.length && !options?.signal?.aborted) {
+      drumAudioWarmed = true;
+    }
+    return { total: DRUM_AUDIO_URLS.length, skipped, fetched: 0, failed: 0 };
+  }
+
+  const concurrency = Math.max(1, Math.min(8, options?.concurrency ?? 4));
+  let cursor = 0;
+  let fetched = 0;
+  let failed = 0;
+
+  const worker = async () => {
+    while (cursor < missingUrls.length) {
+      if (options?.signal?.aborted) return;
+      const idx = cursor;
+      cursor += 1;
+      const url = missingUrls[idx];
+      try {
+        const res = await fetchFn(url, {
+          cache: 'default',
+          credentials: 'same-origin',
+          signal: options?.signal,
+        });
+        if (!res.ok) {
+          failed += 1;
+          continue;
+        }
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('text/html')) {
+          failed += 1;
+          continue;
+        }
+        if (cache) {
+          await cache.put(url, res.clone());
+        }
+        await res.arrayBuffer();
+        fetched += 1;
+      } catch (err) {
+        if (options?.signal?.aborted || isAbortError(err)) return;
+        failed += 1;
+      }
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, missingUrls.length) }, () => worker()),
+  );
+
+  if (failed === 0 && skipped + fetched === DRUM_AUDIO_URLS.length && !options?.signal?.aborted) {
+    drumAudioWarmed = true;
+  }
+
+  return { total: DRUM_AUDIO_URLS.length, skipped, fetched, failed };
+}
+
 export async function preloadPlayerAssets(options?: {
   loader?: () => Promise<VisualizerPageModule>;
   fetchFn?: typeof fetch;
@@ -1226,6 +1393,135 @@ export async function loadGuitarPlayerModule(
   }
 }
 
+export async function preloadDrumAssets(
+  options?: PreloadDrumAssetsOptions,
+): Promise<boolean> {
+  const saveData = options?.saveData ?? isSaveDataEnabled();
+  if (saveData) {
+    return false;
+  }
+
+  const loader = options?.loader ?? defaultDrumPlayerLoader;
+  const runPreloadModels = options?.preloadModels ?? (() => preloadDrumModels());
+  const runPreloadCatalog =
+    options?.preloadCatalog ??
+    (typeof window !== 'undefined' ? defaultDrumCatalogLoader : undefined);
+
+  silentPreloadingCount += 1;
+  try {
+    const moduleTask = cachedDrumPlayerModule
+      ? Promise.resolve(cachedDrumPlayerModule)
+      : (inFlightDrumPlayerPromise ??= loader()
+          .then((mod) => {
+            cachedDrumPlayerModule = mod;
+            return mod;
+          })
+          .finally(() => {
+            inFlightDrumPlayerPromise = null;
+          }));
+
+    const [modResult, modelResult] = await Promise.allSettled([
+      moduleTask,
+      runPreloadModels(),
+      ...(runPreloadCatalog ? [runPreloadCatalog()] : []),
+      ...(typeof window !== 'undefined' && !saveData && (!options?.preloadModels || options?.fetchFn)
+        ? [preloadHandModels(options?.fetchFn)]
+        : []),
+    ]);
+    if (modelResult.status === 'fulfilled') {
+      drumModelsWarmed = true;
+    }
+    const shouldPreloadAudio =
+      options?.preloadAudio ?? (typeof window !== 'undefined' && !saveData);
+    if (shouldPreloadAudio) {
+      void prefetchDrumAudio({ fetchFn: options?.fetchFn, saveData: false });
+    }
+    return modResult.status === 'fulfilled' && modelResult.status === 'fulfilled';
+  } catch {
+    return false;
+  } finally {
+    silentPreloadingCount = Math.max(0, silentPreloadingCount - 1);
+  }
+}
+
+export async function loadDrumPlayerModule(
+  options: LoadDrumPlayerModuleOptions = {},
+): Promise<DrumVisualizerPageModule> {
+  if (cachedDrumPlayerModule) {
+    return cachedDrumPlayerModule;
+  }
+
+  const loader = options.loader ?? defaultDrumPlayerLoader;
+  const retryDelayMs = options.retryDelayMs ?? PLAYER_MODULE_RETRY_DELAY_MS;
+  const allowSelfHealReload = options.allowSelfHealReload !== false;
+  const online = options.online ?? isBrowserOnline();
+
+  activeManagedLoads += 1;
+  try {
+    const runOnce = async (reuseInFlight: boolean): Promise<DrumVisualizerPageModule> => {
+      if (cachedDrumPlayerModule) return cachedDrumPlayerModule;
+      if (reuseInFlight && inFlightDrumPlayerPromise) {
+        return inFlightDrumPlayerPromise;
+      }
+      const promise = loader()
+        .then((mod) => {
+          cachedDrumPlayerModule = mod;
+          return mod;
+        })
+        .finally(() => {
+          if (inFlightDrumPlayerPromise === promise) {
+            inFlightDrumPlayerPromise = null;
+          }
+        });
+      inFlightDrumPlayerPromise = promise;
+      return promise;
+    };
+
+    try {
+      return await runOnce(true);
+    } catch (firstErr) {
+      if (options.signal?.aborted || isAbortError(firstErr)) {
+        throw firstErr;
+      }
+
+      const retryable = isDynamicImportError(firstErr) || isNetworkLoadError(firstErr);
+      let finalErr: unknown = firstErr;
+
+      if (retryable && online) {
+        try {
+          await delayAbortable(retryDelayMs, options.signal);
+          return await runOnce(false);
+        } catch (secondErr) {
+          if (options.signal?.aborted || isAbortError(secondErr)) {
+            throw secondErr;
+          }
+          finalErr = secondErr;
+        }
+      }
+
+      if (allowSelfHealReload && isDynamicImportError(finalErr) && online) {
+        const reloaded = trySelfHealReload({
+          ...options.selfHealOptions,
+          online,
+        });
+        if (reloaded) {
+          reportClientEvent('module_preload_reload', {
+            message: extractErrorMessages(finalErr)[0] || 'drum_dynamic_import_reload',
+            meta: {
+              path: normalizePathname(options.selfHealOptions?.pathname),
+            },
+          });
+          throw new PlayerModuleReloadingError();
+        }
+      }
+
+      throw finalErr;
+    }
+  } finally {
+    activeManagedLoads = Math.max(0, activeManagedLoads - 1);
+  }
+}
+
 function normalizeScorePathname(rawUrl: string): string {
   try {
     const base = typeof window !== 'undefined' && window.location?.origin
@@ -1238,7 +1534,7 @@ function normalizeScorePathname(rawUrl: string): string {
 }
 
 function isScorePathname(pathname: string): boolean {
-  return /^\/(?:scores|violin-scores|guitar-scores)\/[^/]+\.json$/.test(pathname);
+  return /^\/(?:scores|violin-scores|guitar-scores|drum-scores)\/[^/]+\.json$/.test(pathname);
 }
 
 function extractExpectedScoreHash(
@@ -1246,7 +1542,7 @@ function extractExpectedScoreHash(
   manifest?: ScoresManifest | null,
 ): string | undefined {
   if (!manifest) return undefined;
-  const match = /^\/(scores|violin-scores|guitar-scores)\/([^/]+)\.json$/.exec(pathname);
+  const match = /^\/(scores|violin-scores|guitar-scores|drum-scores)\/([^/]+)\.json$/.exec(pathname);
   if (!match) return undefined;
   let id = match[2];
   try {
@@ -1259,6 +1555,9 @@ function extractExpectedScoreHash(
   }
   if (match[1] === 'guitar-scores') {
     return manifest.guitarScores?.[id] ?? manifest.scores?.[id];
+  }
+  if (match[1] === 'drum-scores') {
+    return manifest.drumScores?.[id] ?? manifest.scores?.[id];
   }
   return manifest.scores?.[id];
 }
@@ -1637,6 +1936,7 @@ function notifyScoresInvalidated(urls: string[]): void {
   if (urls.length === 0) return;
   invalidateViolinScoreCache(urls);
   invalidateGuitarScoreCache(urls);
+  invalidateDrumScoreCache(urls);
   for (const listener of scoresInvalidatedListeners) {
     try {
       listener(urls);
@@ -2225,6 +2525,98 @@ export function scheduleIdleGuitarPreload(options: IdlePreloadOptions = {}): () 
   };
 }
 
+export function scheduleIdleDrumPreload(options: IdlePreloadOptions = {}): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const activePathname = normalizePathname(options.pathname ?? window.location?.pathname ?? '');
+  if (activePathname !== '/drums') return () => {};
+  if (
+    cachedDrumPlayerModule &&
+    drumModelsWarmed &&
+    handModelsWarmed &&
+    drumAudioWarmed &&
+    !options.onLoad
+  ) {
+    return () => {};
+  }
+
+  const saveData = options.saveData ?? isSaveDataEnabled();
+  if (saveData) return () => {};
+
+  let cancelled = false;
+  let idleId: number | null = null;
+  let timerId: number | null = null;
+  let loadListener: (() => void) | null = null;
+
+  const fallbackDelayMs = options.fallbackDelayMs ?? IDLE_PRELOAD_FALLBACK_DELAY_MS;
+  const idleTimeoutMs = options.idleTimeoutMs ?? IDLE_PRELOAD_TIMEOUT_MS;
+  const runPreload = options.onLoad ?? (() => preloadDrumAssets({ saveData: false }));
+  const shouldWaitForSw =
+    options.waitForServiceWorker ??
+    (typeof import.meta !== 'undefined' && Boolean((import.meta as { env?: { PROD?: boolean } }).env?.PROD));
+
+  const trigger = () => {
+    if (cancelled) return;
+    const execute = async () => {
+      if (cancelled) return;
+      if (shouldWaitForSw) {
+        await waitBrieflyForServiceWorkerReady(SW_READY_WAIT_MS);
+      }
+      if (cancelled) return;
+      await runPreload();
+    };
+    void execute();
+  };
+
+  const scheduleWhenIdle = () => {
+    if (cancelled) return;
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof winWithIdle.requestIdleCallback === 'function') {
+      idleId = winWithIdle.requestIdleCallback(
+        () => {
+          idleId = null;
+          trigger();
+        },
+        { timeout: idleTimeoutMs },
+      );
+    } else {
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        trigger();
+      }, fallbackDelayMs);
+    }
+  };
+
+  if (typeof document !== 'undefined' && document.readyState !== 'complete') {
+    loadListener = () => {
+      loadListener = null;
+      scheduleWhenIdle();
+    };
+    window.addEventListener('load', loadListener, { once: true });
+  } else {
+    scheduleWhenIdle();
+  }
+
+  return () => {
+    cancelled = true;
+    if (loadListener) {
+      window.removeEventListener('load', loadListener);
+      loadListener = null;
+    }
+    if (idleId !== null) {
+      const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
+      winWithIdle.cancelIdleCallback?.(idleId);
+      idleId = null;
+    }
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+  };
+}
+
 export function installModulePreloadErrorHandler(
   options?: { selfHealOptions?: SelfHealReloadOptions },
 ): () => void {
@@ -2279,6 +2671,7 @@ export function registerServiceWorker(options?: { prod?: boolean }): void {
       } else if (data.type === 'PIANOVIS_AUDIO_INVALIDATED') {
         violinAudioWarmed = false;
         guitarAudioWarmed = false;
+        drumAudioWarmed = false;
       }
     });
   }

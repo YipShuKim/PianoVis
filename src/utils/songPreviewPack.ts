@@ -116,9 +116,11 @@ export function parseSongPreviewPack(buffer: ArrayBuffer): Map<string, SongPrevi
 let request: Promise<Map<string, SongPreviewExcerpt>> | undefined;
 let violinRequest: Promise<Map<string, PreviewNote[]>> | undefined;
 let guitarRequest: Promise<Map<string, PreviewNote[]>> | undefined;
+let drumRequest: Promise<Map<string, PreviewNote[]>> | undefined;
 
 export const VIOLIN_PREVIEW_PACK_URL = '/previews/violin-previews.v1.bin';
 export const GUITAR_PREVIEW_PACK_URL = '/previews/guitar-previews.v1.bin';
+export const DRUM_PREVIEW_PACK_URL = '/previews/drum-previews.v1.bin';
 
 export function loadSongPreviewPack(): Promise<Map<string, SongPreviewExcerpt>> {
   return request ??= (async () => {
@@ -196,4 +198,20 @@ export function loadGuitarPreviewPack(
 
 export function resetGuitarPreviewPackForTest(): void {
   guitarRequest = undefined;
+}
+
+export function loadDrumPreviewPack(
+  fetchFn?: typeof fetch,
+): Promise<Map<string, PreviewNote[]>> {
+  if (fetchFn) {
+    return fetchPreviewNotesPack(DRUM_PREVIEW_PACK_URL, fetchFn);
+  }
+  return (drumRequest ??=
+    typeof fetch === 'function'
+      ? fetchPreviewNotesPack(DRUM_PREVIEW_PACK_URL, fetch)
+      : Promise.resolve(new Map<string, PreviewNote[]>()));
+}
+
+export function resetDrumPreviewPackForTest(): void {
+  drumRequest = undefined;
 }

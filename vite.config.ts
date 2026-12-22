@@ -5,10 +5,12 @@ import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import {
+  DRUM_PREVIEW_ASSET,
   GUITAR_PREVIEW_ASSET,
   PREVIEW_ASSET,
   SCORES_DIR,
   VIOLIN_PREVIEW_ASSET,
+  collectDrumPreviews,
   collectGuitarPreviews,
   collectSongPreviews,
   collectViolinPreviews,
@@ -20,11 +22,13 @@ const AUDIO_DIR = path.resolve(SCORES_DIR, '..', 'audio');
 const MODELS_DIR = path.resolve(SCORES_DIR, '..', 'models');
 const VIOLIN_SCORES_DIR = path.resolve(SCORES_DIR, '..', 'violin-scores');
 const GUITAR_SCORES_DIR = path.resolve(SCORES_DIR, '..', 'guitar-scores');
+const DRUM_SCORES_DIR = path.resolve(SCORES_DIR, '..', 'drum-scores');
 
 interface BuildVersionState {
   previewsHash: string;
   violinPreviewsHash: string;
   guitarPreviewsHash: string;
+  drumPreviewsHash: string;
   audioHash: string;
   modelsHash: string;
   manifestHash: string;
@@ -35,11 +39,13 @@ interface ScoresManifestPayload {
   previewsHash: string;
   violinPreviewsHash?: string;
   guitarPreviewsHash?: string;
+  drumPreviewsHash?: string;
   audioHash: string;
   modelsHash?: string;
   scores: Record<string, string>;
   violinScores?: Record<string, string>;
   guitarScores?: Record<string, string>;
+  drumScores?: Record<string, string>;
 }
 
 function sha256Short(input: string | Uint8Array, length = 8): string {
@@ -90,6 +96,7 @@ function buildScoresManifest(
   previewsHash: string,
   violinPreviewsHash = '',
   guitarPreviewsHash = '',
+  drumPreviewsHash = '',
 ): {
   manifest: ScoresManifestPayload;
   json: string;
@@ -137,10 +144,24 @@ function buildScoresManifest(
       hasGuitarScores = true;
     }
   }
+  const drumScores: Record<string, string> = {};
+  let hasDrumScores = false;
+  if (fs.existsSync(DRUM_SCORES_DIR)) {
+    const files = fs
+      .readdirSync(DRUM_SCORES_DIR)
+      .filter((name) => name.endsWith('.json'))
+      .sort();
+    for (const file of files) {
+      const id = file.slice(0, -5);
+      const buf = fs.readFileSync(path.join(DRUM_SCORES_DIR, file));
+      drumScores[id] = sha256Short(buf, 8);
+      hasDrumScores = true;
+    }
+  }
   const audioHash = computeAudioHash();
   const modelsHash = computeModelsHash();
   const manifestHash = sha256Short(
-    `${previewsHash}\n${violinPreviewsHash}\n${guitarPreviewsHash}\n${audioHash}\n${modelsHash}\n${JSON.stringify(scores)}\n${JSON.stringify(violinScores)}\n${JSON.stringify(guitarScores)}`,
+    `${previewsHash}\n${violinPreviewsHash}\n${guitarPreviewsHash}\n${drumPreviewsHash}\n${audioHash}\n${modelsHash}\n${JSON.stringify(scores)}\n${JSON.stringify(violinScores)}\n${JSON.stringify(guitarScores)}\n${JSON.stringify(drumScores)}`,
     12,
   );
   const manifest: ScoresManifestPayload = {
@@ -148,11 +169,13 @@ function buildScoresManifest(
     previewsHash,
     ...(violinPreviewsHash ? { violinPreviewsHash } : {}),
     ...(guitarPreviewsHash ? { guitarPreviewsHash } : {}),
+    ...(drumPreviewsHash ? { drumPreviewsHash } : {}),
     audioHash,
     modelsHash,
     scores,
     ...(hasViolinScores ? { violinScores } : {}),
     ...(hasGuitarScores ? { guitarScores } : {}),
+    ...(hasDrumScores ? { drumScores } : {}),
   };
   return {
     manifest,
@@ -172,6 +195,7 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
   let cached: Uint8Array | undefined;
   let cachedViolin: Uint8Array | undefined;
   let cachedGuitar: Uint8Array | undefined;
+  let cachedDrum: Uint8Array | undefined;
   let cachedManifestJson: string | undefined;
 
   const ensureDevPack = (warn: (msg: string) => void): Uint8Array => {
@@ -217,25 +241,44 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
     return cachedGuitar;
   };
 
+  const ensureDevDrumPack = (warn: (msg: string) => void): Uint8Array => {
+    if (!cachedDrum) {
+      const { entries, missing } = collectDrumPreviews({ allowMissing: true });
+      if (missing.length) {
+        warn(
+          `[drum previews] ${missing.length} drum score(s) have no preview: ${missing.slice(0, 5).join(', ')}.`,
+        );
+      }
+      cachedDrum = packSongPreviews(entries) as Uint8Array;
+      versionState.drumPreviewsHash = sha256Short(cachedDrum, 8);
+    }
+    return cachedDrum;
+  };
+
   const ensureDevManifest = (warn: (msg: string) => void): string => {
     const pack = ensureDevPack(warn);
     const violinPack = ensureDevViolinPack(warn);
     const guitarPack = ensureDevGuitarPack(warn);
+    const drumPack = ensureDevDrumPack(warn);
     if (!cachedManifestJson) {
       const previewsHash = versionState.previewsHash || sha256Short(pack, 8);
       const violinPreviewsHash =
         versionState.violinPreviewsHash || sha256Short(violinPack, 8);
       const guitarPreviewsHash =
         versionState.guitarPreviewsHash || sha256Short(guitarPack, 8);
+      const drumPreviewsHash =
+        versionState.drumPreviewsHash || sha256Short(drumPack, 8);
       const { json, audioHash, modelsHash, manifestHash } = buildScoresManifest(
         previewsHash,
         violinPreviewsHash,
         guitarPreviewsHash,
+        drumPreviewsHash,
       );
       cachedManifestJson = json;
       versionState.previewsHash = previewsHash;
       versionState.violinPreviewsHash = violinPreviewsHash;
       versionState.guitarPreviewsHash = guitarPreviewsHash;
+      versionState.drumPreviewsHash = drumPreviewsHash;
       versionState.audioHash = audioHash;
       versionState.modelsHash = modelsHash;
       versionState.manifestHash = manifestHash;
@@ -251,6 +294,7 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
       const modelSources = /[\\/]public[\\/]models[\\/]/;
       const violinScoreSources = /[\\/]public[\\/]violin-scores[\\/][^\\/]+\.json$/;
       const guitarScoreSources = /[\\/]public[\\/]guitar-scores[\\/][^\\/]+\.json$/;
+      const drumScoreSources = /[\\/]public[\\/]drum-scores[\\/][^\\/]+\.json$/;
       server.watcher.on('all', (_event, file) => {
         if (sources.test(file)) {
           cached = undefined;
@@ -260,6 +304,9 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
           cachedManifestJson = undefined;
         } else if (guitarScoreSources.test(file)) {
           cachedGuitar = undefined;
+          cachedManifestJson = undefined;
+        } else if (drumScoreSources.test(file)) {
+          cachedDrum = undefined;
           cachedManifestJson = undefined;
         } else if (audioSources.test(file) || modelSources.test(file)) {
           cachedManifestJson = undefined;
@@ -301,6 +348,18 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
           res.end();
         }
       });
+      server.middlewares.use(`/${DRUM_PREVIEW_ASSET}`, (_req, res) => {
+        try {
+          const data = ensureDevDrumPack((msg) => server.config.logger.warn(msg));
+          res.setHeader('Content-Type', 'application/octet-stream');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.end(data);
+        } catch (error) {
+          server.config.logger.error(`[drum previews] ${(error as Error).message}`);
+          res.statusCode = 500;
+          res.end();
+        }
+      });
       server.middlewares.use(`/${SCORES_MANIFEST_ASSET}`, (_req, res) => {
         try {
           const json = ensureDevManifest((msg) => server.config.logger.warn(msg));
@@ -319,23 +378,28 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
       const source: Uint8Array = packSongPreviews(collectSongPreviews().entries);
       const violinSource: Uint8Array = packSongPreviews(collectViolinPreviews().entries);
       const guitarSource: Uint8Array = packSongPreviews(collectGuitarPreviews().entries);
+      const drumSource: Uint8Array = packSongPreviews(collectDrumPreviews().entries);
       const previewsHash = sha256Short(source, 8);
       const violinPreviewsHash = sha256Short(violinSource, 8);
       const guitarPreviewsHash = sha256Short(guitarSource, 8);
+      const drumPreviewsHash = sha256Short(drumSource, 8);
       const { json, audioHash, modelsHash, manifestHash } = buildScoresManifest(
         previewsHash,
         violinPreviewsHash,
         guitarPreviewsHash,
+        drumPreviewsHash,
       );
       versionState.previewsHash = previewsHash;
       versionState.violinPreviewsHash = violinPreviewsHash;
       versionState.guitarPreviewsHash = guitarPreviewsHash;
+      versionState.drumPreviewsHash = drumPreviewsHash;
       versionState.audioHash = audioHash;
       versionState.modelsHash = modelsHash;
       versionState.manifestHash = manifestHash;
       this.emitFile({ type: 'asset', fileName: PREVIEW_ASSET, source });
       this.emitFile({ type: 'asset', fileName: VIOLIN_PREVIEW_ASSET, source: violinSource });
       this.emitFile({ type: 'asset', fileName: GUITAR_PREVIEW_ASSET, source: guitarSource });
+      this.emitFile({ type: 'asset', fileName: DRUM_PREVIEW_ASSET, source: drumSource });
       this.emitFile({ type: 'asset', fileName: SCORES_MANIFEST_ASSET, source: json });
     },
   };
@@ -368,6 +432,8 @@ function serviceWorkerVersion(versionState: BuildVersionState): Plugin {
         .update('\n')
         .update(versionState.guitarPreviewsHash)
         .update('\n')
+        .update(versionState.drumPreviewsHash)
+        .update('\n')
         .update(versionState.audioHash)
         .update('\n')
         .update(versionState.modelsHash)
@@ -386,6 +452,7 @@ const buildVersionState: BuildVersionState = {
   previewsHash: '',
   violinPreviewsHash: '',
   guitarPreviewsHash: '',
+  drumPreviewsHash: '',
   audioHash: '',
   modelsHash: '',
   manifestHash: '',
@@ -505,6 +572,18 @@ export default defineConfig({
             id.includes('\\src\\data\\guitar\\catalog\\')
           ) {
             return 'guitar-catalog-data';
+          }
+          if (
+            id.includes('/src/data/drums/drumMetaEn.ts') ||
+            id.includes('\\src\\data\\drums\\drumMetaEn.ts')
+          ) {
+            return 'drum-meta-en';
+          }
+          if (
+            id.includes('/src/data/drums/catalog/') ||
+            id.includes('\\src\\data\\drums\\catalog\\')
+          ) {
+            return 'drum-catalog-data';
           }
           if (
             id.includes('/src/data/catalog/') ||

@@ -31,10 +31,12 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const SCORES_DIR = path.join(ROOT, 'public', 'scores');
 export const VIOLIN_SCORES_DIR = path.join(ROOT, 'public', 'violin-scores');
 export const GUITAR_SCORES_DIR = path.join(ROOT, 'public', 'guitar-scores');
+export const DRUM_SCORES_DIR = path.join(ROOT, 'public', 'drum-scores');
 export const BUILTIN_PREVIEWS_FILE = path.join(ROOT, 'src', 'data', 'builtinSongPreviews.json');
 export const PREVIEW_ASSET = 'previews/song-previews.v1.bin';
 export const VIOLIN_PREVIEW_ASSET = 'previews/violin-previews.v1.bin';
 export const GUITAR_PREVIEW_ASSET = 'previews/guitar-previews.v1.bin';
+export const DRUM_PREVIEW_ASSET = 'previews/drum-previews.v1.bin';
 
 /** Same values as PREVIEW_PACK in src/utils/songPreviewPack.ts; the generator asserts this. */
 export const PACK_FORMAT = { magic: 0x50535650, version: 1, headerSize: 12, recordSize: 36, xMax: 4095 };
@@ -312,6 +314,11 @@ export function normalizeGuitarPreviewField(data, fallbackId) {
   return normalizeInstrumentPreviewField(data, fallbackId, 64);
 }
 
+/** Converts a drum score JSON's preview/previewNotes array (or PVSP preview object) into a PVSP v1 field. */
+export function normalizeDrumPreviewField(data, fallbackId) {
+  return normalizeInstrumentPreviewField(data, fallbackId, 38);
+}
+
 /** Collects and converts preview fields from public/violin-scores/*.json in name order. */
 export function collectViolinPreviews({
   allowMissing = false,
@@ -355,6 +362,30 @@ export function collectGuitarPreviews({
   if (missing.length && !allowMissing) {
     throw new Error(
       `Missing preview in ${missing.length} guitar score(s): ${missing.slice(0, 5).join(', ')}`,
+    );
+  }
+  return { entries, missing };
+}
+
+/** Collects and converts preview fields from public/drum-scores/*.json in name order. */
+export function collectDrumPreviews({
+  allowMissing = false,
+  scoresDir = DRUM_SCORES_DIR,
+} = {}) {
+  if (!existsSync(scoresDir)) {
+    return { entries: [], missing: [] };
+  }
+  const entries = [];
+  const missing = [];
+  for (const name of readdirSync(scoresDir).filter((f) => f.endsWith('.json')).sort()) {
+    const raw = JSON.parse(readFileSync(path.join(scoresDir, name), 'utf8'));
+    const preview = normalizeDrumPreviewField(raw, name.slice(0, -5));
+    if (preview) entries.push(preview);
+    else missing.push(name);
+  }
+  if (missing.length && !allowMissing) {
+    throw new Error(
+      `Missing preview in ${missing.length} drum score(s): ${missing.slice(0, 5).join(', ')}`,
     );
   }
   return { entries, missing };

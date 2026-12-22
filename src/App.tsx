@@ -16,6 +16,11 @@ import type {
   GuitarSongDefinition,
   GuitarVisualizerSettings,
 } from './types/guitar';
+import type {
+  DrumSongCatalogEntry,
+  DrumSongDefinition,
+  DrumVisualizerSettings,
+} from './types/drums';
 import {
   applyVisualizerSettingsPatch,
   loadVisualizerSettings,
@@ -32,6 +37,11 @@ import {
   saveGuitarSettings,
 } from './utils/guitarSettings';
 import {
+  applyDrumSettingsPatch,
+  loadDrumSettings,
+  saveDrumSettings,
+} from './utils/drumSettings';
+import {
   getCachedViolinCatalogModule,
   loadViolinCatalogModule,
 } from './data/violin/violinCatalogLoader';
@@ -39,9 +49,14 @@ import {
   getCachedGuitarCatalogModule,
   loadGuitarCatalogModule,
 } from './data/guitar/guitarCatalogLoader';
+import {
+  getCachedDrumCatalogModule,
+  loadDrumCatalogModule,
+} from './data/drums/drumCatalogLoader';
 import { pianoAudio } from './audio/pianoAudio';
 import { violinAudio } from './audio/violinAudio';
 import { guitarAudio } from './audio/guitarAudio';
+import { drumAudio } from './audio/drumAudio';
 import { metronomeAudio } from './audio/metronomeAudio';
 import { solfegeVoiceAudio } from './audio/solfegeVoiceAudio';
 import {
@@ -54,14 +69,17 @@ import { reportClientEvent, setDiagSongId } from './utils/clientErrorLogger';
 import {
   detectUiLanguage,
   formatPlayerLoadError,
+  getCachedDrumPlayerModule,
   getCachedGuitarPlayerModule,
   getCachedPlayerModule,
   getCachedViolinPlayerModule,
   isPlayerModuleReloadingError,
+  loadDrumPlayerModule,
   loadGuitarPlayerModule,
   loadPlayerModule,
   loadViolinPlayerModule,
   onScoresInvalidated,
+  scheduleIdleDrumPreload,
   scheduleIdleGuitarPreload,
   scheduleIdlePlayerPreload,
   scheduleIdleViolinPreload,
@@ -157,7 +175,9 @@ function buildHomeUrl(
       ? '/violin'
       : instrument === 'guitar'
         ? '/guitar'
-        : '/';
+        : instrument === 'drums'
+          ? '/drums'
+          : '/';
   const params = new URLSearchParams();
   if (filters.category !== 'all') params.set('cat', filters.category);
   if (filters.groupBy !== 'category') params.set('group', filters.groupBy);
@@ -190,9 +210,14 @@ function isGuitarPathname(pathname: string): boolean {
   return /^\/guitar\/?$/.test(pathname);
 }
 
+function isDrumsPathname(pathname: string): boolean {
+  return /^\/drums\/?$/.test(pathname);
+}
+
 function instrumentFromPathname(pathname: string): InstrumentMode {
   if (isViolinPathname(pathname)) return 'violin';
   if (isGuitarPathname(pathname)) return 'guitar';
+  if (isDrumsPathname(pathname)) return 'drums';
   return 'piano';
 }
 
@@ -209,11 +234,16 @@ export const App: React.FC = () => {
   const [guitarPlayer, setGuitarPlayer] = useState<
     typeof import('./components/GuitarVisualizerPage') | null
   >(() => getCachedGuitarPlayerModule());
+  const [drumPlayer, setDrumPlayer] = useState<
+    typeof import('./components/DrumVisualizerPage') | null
+  >(() => getCachedDrumPlayerModule());
   const [selectedSong, setSelectedSong] = useState<SongDefinition | null>(null);
   const [selectedViolinSong, setSelectedViolinSong] =
     useState<ViolinSongDefinition | null>(null);
   const [selectedGuitarSong, setSelectedGuitarSong] =
     useState<GuitarSongDefinition | null>(null);
+  const [selectedDrumSong, setSelectedDrumSong] =
+    useState<DrumSongDefinition | null>(null);
   const [loadingSongId, setLoadingSongId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryTarget, setRetryTarget] = useState<{
@@ -228,6 +258,8 @@ export const App: React.FC = () => {
     useState<ViolinVisualizerSettings>(loadViolinSettings);
   const [guitarSettings, setGuitarSettings] =
     useState<GuitarVisualizerSettings>(loadGuitarSettings);
+  const [drumSettings, setDrumSettings] =
+    useState<DrumVisualizerSettings>(loadDrumSettings);
   const [playCounts, setPlayCounts] = useState<PlayCountsMap>(() => getPlayCounts());
 
   const [homeFilters, setHomeFilters] = useState<HomeFilterState>(() =>
@@ -239,6 +271,7 @@ export const App: React.FC = () => {
     piano: instrumentFromPathname(window.location.pathname) === 'piano' ? homeFilters : DEFAULT_HOME_FILTERS,
     violin: instrumentFromPathname(window.location.pathname) === 'violin' ? homeFilters : DEFAULT_HOME_FILTERS,
     guitar: instrumentFromPathname(window.location.pathname) === 'guitar' ? homeFilters : DEFAULT_HOME_FILTERS,
+    drums: instrumentFromPathname(window.location.pathname) === 'drums' ? homeFilters : DEFAULT_HOME_FILTERS,
   });
 
   const savedHomeScrollRef = useRef<number>(0);
@@ -262,6 +295,11 @@ export const App: React.FC = () => {
       // Ignore guitar audio shutdown errors on mobile Safari
     }
     try {
+      drumAudio.stopAll();
+    } catch {
+      // Ignore drum audio shutdown errors on mobile Safari
+    }
+    try {
       metronomeAudio.stopAll();
     } catch {
       // Ignore metronome shutdown errors on mobile Safari
@@ -275,8 +313,18 @@ export const App: React.FC = () => {
 
   // Silently preload the active instrument's 3D player bundle and models during idle time.
   useEffect(() => {
-    if (selectedSong !== null || selectedViolinSong !== null || selectedGuitarSong !== null) return;
+    if (
+      selectedSong !== null ||
+      selectedViolinSong !== null ||
+      selectedGuitarSong !== null ||
+      selectedDrumSong !== null
+    ) {
+      return;
+    }
     if (parseSongSlugFromPathname(window.location.pathname) !== null) return;
+    if (instrument === 'drums') {
+      return scheduleIdleDrumPreload();
+    }
     if (instrument === 'guitar') {
       return scheduleIdleGuitarPreload();
     }
@@ -284,7 +332,7 @@ export const App: React.FC = () => {
       return scheduleIdleViolinPreload();
     }
     return scheduleIdlePlayerPreload();
-  }, [selectedSong, selectedViolinSong, selectedGuitarSong, instrument]);
+  }, [selectedSong, selectedViolinSong, selectedGuitarSong, selectedDrumSong, instrument]);
 
   // Drop in-memory cached scores immediately when the Service Worker reports server-side updates.
   useEffect(() => {
@@ -306,8 +354,8 @@ export const App: React.FC = () => {
     setLoadError(null);
     setRetryTarget(null);
 
-    // Lazy lookup order: Piano -> Violin -> Guitar so `/` downloads 0 B of Violin/Guitar
-    // and `/violin` downloads 0 B of Guitar.
+    // Lazy lookup order: Piano -> Violin -> Guitar -> Drums so `/` downloads 0 B of
+    // Violin/Guitar/Drums, `/violin` downloads 0 B of Guitar/Drums, and `/guitar` downloads 0 B of Drums.
     const pianoEntry = getCatalogEntryBySlug(songSlug);
     const cachedViolinCat = getCachedViolinCatalogModule();
     let violinCatMod = cachedViolinCat;
@@ -363,6 +411,7 @@ export const App: React.FC = () => {
           setGuitarPlayer(guitarMod);
           setSelectedSong(null);
           setSelectedViolinSong(null);
+          setSelectedDrumSong(null);
           setSelectedGuitarSong(fullGuitarSong);
           setRetryTarget(null);
           setPlayCounts(recordSongPlay(fullGuitarSong.id));
@@ -375,6 +424,71 @@ export const App: React.FC = () => {
           setLoadError(msg);
           setRetryTarget({ slug: songSlug, label, uiId });
           setSelectedGuitarSong(null);
+        } finally {
+          window.clearTimeout(timeoutId);
+          if (loadAbortRef.current === controller) {
+            loadAbortRef.current = null;
+          }
+          if (loadRequestRef.current === reqId) {
+            setLoadingSongId(null);
+          }
+        }
+        return;
+      }
+
+      const cachedDrumCat = getCachedDrumCatalogModule();
+      let drumCatMod = cachedDrumCat;
+      let drumEntry = cachedDrumCat?.getDrumCatalogEntryBySlug(songSlug);
+      if (!drumEntry) {
+        try {
+          drumCatMod = await loadDrumCatalogModule();
+          if (loadRequestRef.current !== reqId) return;
+          drumEntry = drumCatMod.getDrumCatalogEntryBySlug(songSlug);
+        } catch {
+          // Fall through to standard error handling if drum catalog chunk fails
+        }
+      }
+      if (drumEntry && drumCatMod) {
+        const cachedDrumMod = getCachedDrumPlayerModule();
+        if (!cachedDrumMod) {
+          setLoadingSongId(uiId ?? drumEntry.id);
+        }
+        const timeoutId = window.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, 15000);
+        try {
+          const [fullDrumSong, drumMod] = await Promise.all([
+            drumCatMod.loadDrumSongBySlug(songSlug, controller.signal),
+            cachedDrumMod
+              ? Promise.resolve(cachedDrumMod)
+              : loadDrumPlayerModule({ signal: controller.signal }),
+          ]);
+          if (loadRequestRef.current !== reqId) return;
+          if (!fullDrumSong) {
+            throw new Error(
+              detectUiLanguage() === 'en'
+                ? `Drum chart not found: ${label ?? songSlug}`
+                : `架子鼓乐谱未找到：${label ?? songSlug}`,
+            );
+          }
+          setInstrument('drums');
+          setDrumPlayer(drumMod);
+          setSelectedSong(null);
+          setSelectedViolinSong(null);
+          setSelectedGuitarSong(null);
+          setSelectedDrumSong(fullDrumSong);
+          setRetryTarget(null);
+          setPlayCounts(recordSongPlay(fullDrumSong.id));
+        } catch (err) {
+          if (loadRequestRef.current !== reqId) return;
+          const msg =
+            err instanceof Error
+              ? err.message
+              : `架子鼓乐谱加载失败：${label ?? songSlug}`;
+          setLoadError(msg);
+          setRetryTarget({ slug: songSlug, label, uiId });
+          setSelectedDrumSong(null);
         } finally {
           window.clearTimeout(timeoutId);
           if (loadAbortRef.current === controller) {
@@ -416,6 +530,7 @@ export const App: React.FC = () => {
         setViolinPlayer(violinMod);
         setSelectedSong(null);
         setSelectedGuitarSong(null);
+        setSelectedDrumSong(null);
         setSelectedViolinSong(fullViolinSong);
         setRetryTarget(null);
         setPlayCounts(recordSongPlay(fullViolinSong.id));
@@ -471,6 +586,7 @@ export const App: React.FC = () => {
       setPlayer(playerResult.value);
       setSelectedViolinSong(null);
       setSelectedGuitarSong(null);
+      setSelectedDrumSong(null);
       setSelectedSong(fullSong);
       setRetryTarget(null);
       setPlayCounts(recordSongPlay(fullSong.id));
@@ -520,8 +636,14 @@ export const App: React.FC = () => {
 
   // Keep current song ID synced for client diagnostic telemetry
   useEffect(() => {
-    setDiagSongId(selectedSong?.id ?? selectedViolinSong?.id ?? selectedGuitarSong?.id ?? '');
-  }, [selectedSong, selectedViolinSong, selectedGuitarSong]);
+    setDiagSongId(
+      selectedSong?.id ??
+        selectedViolinSong?.id ??
+        selectedGuitarSong?.id ??
+        selectedDrumSong?.id ??
+        '',
+    );
+  }, [selectedSong, selectedViolinSong, selectedGuitarSong, selectedDrumSong]);
 
   // Persist user visualizer settings
   useEffect(() => {
@@ -536,6 +658,10 @@ export const App: React.FC = () => {
     saveGuitarSettings(guitarSettings);
   }, [guitarSettings]);
 
+  useEffect(() => {
+    saveDrumSettings(drumSettings);
+  }, [drumSettings]);
+
   // Initial route check: support direct page load / refresh on /song/<slug>
   useEffect(() => {
     const initialSongSlug = parseSongSlugFromPathname(window.location.pathname);
@@ -545,9 +671,16 @@ export const App: React.FC = () => {
     }
   }, [loadSongBySlugInternal]);
 
-  // Keep URL query params synced with Home filters for Piano (/), Violin (/violin) and Guitar (/guitar)
+  // Keep URL query params synced with Home filters for Piano (/), Violin (/violin), Guitar (/guitar) and Drums (/drums)
   useEffect(() => {
-    if (selectedSong !== null || selectedViolinSong !== null || selectedGuitarSong !== null) return;
+    if (
+      selectedSong !== null ||
+      selectedViolinSong !== null ||
+      selectedGuitarSong !== null ||
+      selectedDrumSong !== null
+    ) {
+      return;
+    }
     if (parseSongSlugFromPathname(window.location.pathname) !== null) return;
     const nextUrl = buildHomeUrl(homeFilters, instrument);
     const currentUrl = `${window.location.pathname}${window.location.search}`;
@@ -558,7 +691,7 @@ export const App: React.FC = () => {
         nextUrl,
       );
     }
-  }, [homeFilters, selectedSong, selectedViolinSong, selectedGuitarSong, instrument]);
+  }, [homeFilters, selectedSong, selectedViolinSong, selectedGuitarSong, selectedDrumSong, instrument]);
 
   // Handle browser Back / Forward navigation & iOS Safari bfcache restore
   useEffect(() => {
@@ -578,6 +711,7 @@ export const App: React.FC = () => {
         setSelectedSong(null);
         setSelectedViolinSong(null);
         setSelectedGuitarSong(null);
+        setSelectedDrumSong(null);
         const nextInstrument: InstrumentMode = instrumentFromPathname(window.location.pathname);
         setInstrument(nextInstrument);
         setHomeFilters(parseFiltersFromSearch(window.location.search));
@@ -600,6 +734,7 @@ export const App: React.FC = () => {
         setSelectedSong(null);
         setSelectedViolinSong(null);
         setSelectedGuitarSong(null);
+        setSelectedDrumSong(null);
         const nextInstrument: InstrumentMode = instrumentFromPathname(window.location.pathname);
         setInstrument(nextInstrument);
         setHomeFilters(parseFiltersFromSearch(window.location.search));
@@ -608,6 +743,7 @@ export const App: React.FC = () => {
         setSelectedSong((cur) => (cur?.slug === songSlug ? cur : null));
         setSelectedViolinSong((cur) => (cur?.slug === songSlug ? cur : null));
         setSelectedGuitarSong((cur) => (cur?.slug === songSlug ? cur : null));
+        setSelectedDrumSong((cur) => (cur?.slug === songSlug ? cur : null));
         void loadSongBySlugInternal(songSlug);
       }
     };
@@ -635,6 +771,7 @@ export const App: React.FC = () => {
       selectedSong ||
       selectedViolinSong ||
       selectedGuitarSong ||
+      selectedDrumSong ||
       parseSongSlugFromPathname(window.location.pathname)
     ) {
       return;
@@ -645,7 +782,9 @@ export const App: React.FC = () => {
     };
     const prime = () => {
       cleanup();
-      if (instrument === 'guitar') {
+      if (instrument === 'drums') {
+        void drumAudio.ensureReady();
+      } else if (instrument === 'guitar') {
         void guitarAudio.ensureReady();
       } else if (instrument === 'violin') {
         void violinAudio.ensureReady();
@@ -657,7 +796,7 @@ export const App: React.FC = () => {
       window.addEventListener(event, prime, { capture: true, passive: true });
     }
     return cleanup;
-  }, [selectedSong, selectedViolinSong, selectedGuitarSong, instrument]);
+  }, [selectedSong, selectedViolinSong, selectedGuitarSong, selectedDrumSong, instrument]);
 
   const handleSelectSong = useCallback(
     async (entry: SongCatalogEntry) => {
@@ -737,6 +876,13 @@ export const App: React.FC = () => {
     [],
   );
 
+  const handleUpdateDrumSettings = useCallback(
+    (patch: Partial<DrumVisualizerSettings>) => {
+      setDrumSettings((prev) => applyDrumSettingsPatch(prev, patch));
+    },
+    [],
+  );
+
   const handleSwitchInstrument = useCallback(
     (next: InstrumentMode) => {
       if (next === instrument) return;
@@ -746,6 +892,7 @@ export const App: React.FC = () => {
       setSelectedSong(null);
       setSelectedViolinSong(null);
       setSelectedGuitarSong(null);
+      setSelectedDrumSong(null);
       savedFiltersByInstrumentRef.current[instrument] = homeFiltersRef.current;
       const nextFilters =
         savedFiltersByInstrumentRef.current[next] ?? DEFAULT_HOME_FILTERS;
@@ -849,12 +996,68 @@ export const App: React.FC = () => {
     );
   }, [stopAudioSafely]);
 
-  const isPlayingSong = Boolean(selectedSong || selectedViolinSong || selectedGuitarSong);
+  const handleSelectDrumSong = useCallback(
+    async (entry: DrumSongCatalogEntry) => {
+      // Unlock Web Audio synchronously within the click gesture before async score fetch.
+      void drumAudio.ensureReady();
+      if (entry.hasBackingTrack) {
+        void pianoAudio.recoverAfterBackground({ fromGesture: true });
+      }
+      const homeEl = document.querySelector('.home-page') as HTMLElement | null;
+      savedHomeScrollRef.current = homeEl ? homeEl.scrollTop : 0;
+      enteredFromHomeRef.current = true;
+      window.history.pushState(
+        { view: 'song', songSlug: entry.slug, fromHome: true, instrument: 'drums' },
+        '',
+        `/song/${encodeURIComponent(entry.slug)}`,
+      );
+      await loadSongBySlugInternal(entry.slug, entry.titleZh, entry.id);
+    },
+    [loadSongBySlugInternal],
+  );
+
+  const handleBackFromDrums = useCallback(() => {
+    if (loadAbortRef.current) {
+      loadAbortRef.current.abort();
+      loadAbortRef.current = null;
+    }
+    loadRequestRef.current += 1;
+    stopAudioSafely();
+    setLoadingSongId(null);
+    setLoadError(null);
+    setSelectedDrumSong(null);
+    setInstrument('drums');
+    setRestoreScrollY(savedHomeScrollRef.current);
+
+    if (enteredFromHomeRef.current && window.history.state?.fromHome) {
+      enteredFromHomeRef.current = false;
+      window.history.back();
+      return;
+    }
+
+    enteredFromHomeRef.current = false;
+    window.history.replaceState(
+      { view: 'drums' },
+      '',
+      buildHomeUrl(homeFiltersRef.current, 'drums'),
+    );
+  }, [stopAudioSafely]);
+
+  const isPlayingSong = Boolean(
+    selectedSong || selectedViolinSong || selectedGuitarSong || selectedDrumSong,
+  );
 
   return (
     <AppPreferencesProvider>
       <div className="app-shell">
-        {selectedGuitarSong && guitarPlayer ? (
+        {selectedDrumSong && drumPlayer ? (
+          <drumPlayer.DrumVisualizerPage
+            song={selectedDrumSong}
+            settings={drumSettings}
+            onBackHome={handleBackFromDrums}
+            onUpdateSettings={handleUpdateDrumSettings}
+          />
+        ) : selectedGuitarSong && guitarPlayer ? (
           <guitarPlayer.GuitarVisualizerPage
             song={selectedGuitarSong}
             settings={guitarSettings}
@@ -889,6 +1092,7 @@ export const App: React.FC = () => {
             onSelectSong={handleSelectSong}
             onSelectViolinSong={handleSelectViolinSong}
             onSelectGuitarSong={handleSelectGuitarSong}
+            onSelectDrumSong={handleSelectDrumSong}
           />
         )}
         {!isPlayingSong && loadError && retryTarget && (

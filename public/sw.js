@@ -21,6 +21,8 @@ const VIOLIN_PREVIEW_PATH = '/previews/violin-previews.v1.bin';
 const VIOLIN_PREVIEW_META_URL = '/__pianovis_violin_preview_meta__';
 const GUITAR_PREVIEW_PATH = '/previews/guitar-previews.v1.bin';
 const GUITAR_PREVIEW_META_URL = '/__pianovis_guitar_preview_meta__';
+const DRUM_PREVIEW_PATH = '/previews/drum-previews.v1.bin';
+const DRUM_PREVIEW_META_URL = '/__pianovis_drum_preview_meta__';
 const AUDIO_META_URL = '/__pianovis_audio_meta__';
 const MODEL_META_URL = '/__pianovis_model_meta__';
 const MANIFEST_PATH = '/scores-manifest.json';
@@ -58,19 +60,19 @@ function isHashedStaticAsset(pathname) {
 }
 
 function isModelAssetPath(pathname) {
-  return /^\/models\/(?:violin|guitar|hands)\/[^/]+\.glb$/.test(pathname);
+  return /^\/models\/(?:violin|guitar|drums|hands)\/[^/]+\.glb$/.test(pathname);
 }
 
 function isScoreJsonPath(pathname) {
-  return /^\/(?:scores|violin-scores|guitar-scores)\/[^/]+\.json$/.test(pathname);
+  return /^\/(?:scores|violin-scores|guitar-scores|drum-scores)\/[^/]+\.json$/.test(pathname);
 }
 
 function isAudioAssetPath(pathname) {
-  return /^\/audio\/(?:salamander\/[^/]+\.mp3|violin\/[^/]+\.mp3|guitar\/[^/]+\.mp3|solfege\/[^/]+)$/.test(pathname);
+  return /^\/audio\/(?:salamander\/[^/]+\.mp3|violin\/[^/]+\.mp3|guitar\/[^/]+\.mp3|drums\/[^/]+\.mp3|solfege\/[^/]+)$/.test(pathname);
 }
 
 function parseScorePathname(pathname) {
-  const match = /^\/(scores|violin-scores|guitar-scores)\/([^/]+)\.json$/.exec(pathname);
+  const match = /^\/(scores|violin-scores|guitar-scores|drum-scores)\/([^/]+)\.json$/.exec(pathname);
   if (!match) return null;
   let id = match[2];
   try {
@@ -83,7 +85,9 @@ function parseScorePathname(pathname) {
       ? 'violinScores'
       : match[1] === 'guitar-scores'
         ? 'guitarScores'
-        : 'scores';
+        : match[1] === 'drum-scores'
+          ? 'drumScores'
+          : 'scores';
   return {
     bucket,
     prefix: `/${match[1]}/`,
@@ -330,6 +334,14 @@ async function writeStoredGuitarPreviewHash(cache, hash) {
   return writeStoredPreviewHash(cache, hash, GUITAR_PREVIEW_META_URL);
 }
 
+async function readStoredDrumPreviewHash(cache) {
+  return readStoredPreviewHash(cache, DRUM_PREVIEW_META_URL);
+}
+
+async function writeStoredDrumPreviewHash(cache, hash) {
+  return writeStoredPreviewHash(cache, hash, DRUM_PREVIEW_META_URL);
+}
+
 async function readStoredAudioHash(cache) {
   try {
     const target = cache || (await caches.open(AUDIO_CACHE));
@@ -463,6 +475,18 @@ function getManifestHashForPathname(pathname, manifest) {
         : undefined;
     return typeof hash === 'string' && hash ? hash : undefined;
   }
+  if (parsed.bucket === 'drumScores') {
+    const dMap =
+      activeManifest.drumScores && typeof activeManifest.drumScores === 'object'
+        ? activeManifest.drumScores
+        : null;
+    const hash = dMap && typeof dMap[parsed.id] === 'string'
+      ? dMap[parsed.id]
+      : activeManifest.scores && typeof activeManifest.scores[parsed.id] === 'string'
+        ? activeManifest.scores[parsed.id]
+        : undefined;
+    return typeof hash === 'string' && hash ? hash : undefined;
+  }
   if (!activeManifest.scores) return undefined;
   const hash = activeManifest.scores[parsed.id];
   return typeof hash === 'string' && hash ? hash : undefined;
@@ -556,6 +580,20 @@ function diffInvalidatedScoreUrls(prevManifest, nextManifest, lruEntries, cached
   );
   const prevGuitarScores = hasPrevGuitar ? prevManifest.guitarScores : {};
   const nextGuitarScores = hasNextGuitar ? nextManifest.guitarScores : {};
+  const hasPrevDrum = Boolean(
+    prevManifest &&
+      prevManifest.drumScores &&
+      typeof prevManifest.drumScores === 'object' &&
+      !Array.isArray(prevManifest.drumScores),
+  );
+  const hasNextDrum = Boolean(
+    nextManifest &&
+      nextManifest.drumScores &&
+      typeof nextManifest.drumScores === 'object' &&
+      !Array.isArray(nextManifest.drumScores),
+  );
+  const prevDrumScores = hasPrevDrum ? prevManifest.drumScores : {};
+  const nextDrumScores = hasNextDrum ? nextManifest.drumScores : {};
 
   // 1. Compare previous manifest hashes against incoming manifest hashes.
   for (const id of Object.keys(prevScores)) {
@@ -576,6 +614,12 @@ function diffInvalidatedScoreUrls(prevManifest, nextManifest, lruEntries, cached
       invalidated.add(`/guitar-scores/${id}.json`);
     }
   }
+  for (const id of Object.keys(prevDrumScores)) {
+    const nextHash = nextDrumScores[id];
+    if (typeof nextHash !== 'string' || nextHash !== prevDrumScores[id]) {
+      invalidated.add(`/drum-scores/${id}.json`);
+    }
+  }
 
   // 2. Inspect actual cached score entries (covers entries written before a manifest existed or with drifted hash).
   if (Array.isArray(lruEntries)) {
@@ -594,6 +638,15 @@ function diffInvalidatedScoreUrls(prevManifest, nextManifest, lruEntries, cached
       if (parsed.bucket === 'guitarScores') {
         const nextHash = hasNextGuitar ? nextGuitarScores[parsed.id] : nextScores[parsed.id];
         if (hasNextGuitar && typeof nextHash !== 'string') {
+          invalidated.add(item.url);
+        } else if (typeof nextHash === 'string' && item.hash && item.hash !== nextHash) {
+          invalidated.add(item.url);
+        }
+        continue;
+      }
+      if (parsed.bucket === 'drumScores') {
+        const nextHash = hasNextDrum ? nextDrumScores[parsed.id] : nextScores[parsed.id];
+        if (hasNextDrum && typeof nextHash !== 'string') {
           invalidated.add(item.url);
         } else if (typeof nextHash === 'string' && item.hash && item.hash !== nextHash) {
           invalidated.add(item.url);
@@ -626,6 +679,12 @@ function diffInvalidatedScoreUrls(prevManifest, nextManifest, lruEntries, cached
         }
         continue;
       }
+      if (parsed.bucket === 'drumScores') {
+        if (hasNextDrum && typeof nextDrumScores[parsed.id] !== 'string') {
+          invalidated.add(pathname);
+        }
+        continue;
+      }
       const nextHash = nextScores[parsed.id];
       if (typeof nextHash !== 'string') {
         invalidated.add(pathname);
@@ -648,6 +707,7 @@ async function applyManifestDiff(nextManifest, options) {
   let prevPreviewsHash = null;
   let prevViolinPreviewsHash = null;
   let prevGuitarPreviewsHash = null;
+  let prevDrumPreviewsHash = null;
   let prevAudioHash = null;
   let prevModelsHash = null;
 
@@ -662,6 +722,9 @@ async function applyManifestDiff(nextManifest, options) {
       : null;
     prevGuitarPreviewsHash = prevManifest && typeof prevManifest.guitarPreviewsHash === 'string'
       ? prevManifest.guitarPreviewsHash
+      : null;
+    prevDrumPreviewsHash = prevManifest && typeof prevManifest.drumPreviewsHash === 'string'
+      ? prevManifest.drumPreviewsHash
       : null;
     prevAudioHash = prevManifest && typeof prevManifest.audioHash === 'string'
       ? prevManifest.audioHash
@@ -751,6 +814,21 @@ async function applyManifestDiff(nextManifest, options) {
       await refreshGuitarPreviewPackFromNetwork(nextGuitarPreviewsHash);
     } catch {
       // Ignore transient refresh failure; handleGuitarPreviewPack will retry on next request
+    }
+  }
+
+  // Refresh drum preview pack immediately if drumPreviewsHash changed.
+  const nextDrumPreviewsHash =
+    typeof nextManifest.drumPreviewsHash === 'string' ? nextManifest.drumPreviewsHash : null;
+  if (
+    nextDrumPreviewsHash &&
+    prevDrumPreviewsHash &&
+    nextDrumPreviewsHash !== prevDrumPreviewsHash
+  ) {
+    try {
+      await refreshDrumPreviewPackFromNetwork(nextDrumPreviewsHash);
+    } catch {
+      // Ignore transient refresh failure; handleDrumPreviewPack will retry on next request
     }
   }
 
@@ -858,6 +936,11 @@ async function applyManifestDiff(nextManifest, options) {
         prevGuitarPreviewsHash &&
         nextGuitarPreviewsHash !== prevGuitarPreviewsHash,
     ),
+    drumPreviewsHashChanged: Boolean(
+      nextDrumPreviewsHash &&
+        prevDrumPreviewsHash &&
+        nextDrumPreviewsHash !== prevDrumPreviewsHash,
+    ),
     audioHashChanged,
     modelsHashChanged,
   };
@@ -963,6 +1046,27 @@ async function refreshGuitarPreviewPackFromNetwork(knownHash) {
         : null);
     if (resolvedHash) {
       await writeStoredGuitarPreviewHash(cache, resolvedHash);
+    }
+  }
+  return response;
+}
+
+async function refreshDrumPreviewPackFromNetwork(knownHash) {
+  const cache = await caches.open(PREVIEW_CACHE);
+  const response = await fetch(DRUM_PREVIEW_PATH, {
+    cache: 'no-cache',
+    credentials: 'same-origin',
+  });
+  if (isCacheableResponse(DRUM_PREVIEW_PATH, response)) {
+    await cache.put(DRUM_PREVIEW_PATH, response.clone());
+    const manifest = await readStoredManifest();
+    const resolvedHash =
+      knownHash ||
+      (manifest && typeof manifest.drumPreviewsHash === 'string'
+        ? manifest.drumPreviewsHash
+        : null);
+    if (resolvedHash) {
+      await writeStoredDrumPreviewHash(cache, resolvedHash);
     }
   }
   return response;
@@ -1117,6 +1221,32 @@ async function handleGuitarPreviewPack(event) {
   return Response.error();
 }
 
+async function handleDrumPreviewPack(event) {
+  const cache = await caches.open(PREVIEW_CACHE);
+  const [cached, storedHash, manifest] = await Promise.all([
+    cache.match(DRUM_PREVIEW_PATH),
+    readStoredDrumPreviewHash(cache),
+    readStoredManifest(),
+  ]);
+  const manifestHash =
+    manifest && typeof manifest.drumPreviewsHash === 'string'
+      ? manifest.drumPreviewsHash
+      : null;
+  const hashMismatch = Boolean(cached && manifestHash && storedHash && storedHash !== manifestHash);
+
+  const networkPromise = refreshDrumPreviewPackFromNetwork(manifestHash).catch(() => null);
+
+  if (cached && !hashMismatch) {
+    event.waitUntil(networkPromise);
+    return cached;
+  }
+
+  const networkResponse = await networkPromise;
+  if (networkResponse) return networkResponse;
+  if (cached) return cached;
+  return Response.error();
+}
+
 async function handleScoreJson(event, pathname) {
   const cache = await caches.open(SCORE_CACHE);
   const cached = await cache.match(pathname);
@@ -1256,6 +1386,11 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
 
     if (pathname === GUITAR_PREVIEW_PATH) {
       event.respondWith(handleGuitarPreviewPack(event));
+      return;
+    }
+
+    if (pathname === DRUM_PREVIEW_PATH) {
+      event.respondWith(handleDrumPreviewPack(event));
       return;
     }
 

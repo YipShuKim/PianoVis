@@ -68,6 +68,24 @@ export const SALAMANDER_AUDIO_URLS = [
   '/audio/salamander/C8.mp3',
 ] as const;
 
+export const VIOLIN_AUDIO_URLS = [
+  '/audio/violin/A4.mp3',
+  '/audio/violin/E5.mp3',
+  '/audio/violin/C5.mp3',
+  '/audio/violin/G4.mp3',
+  '/audio/violin/E4.mp3',
+  '/audio/violin/C4.mp3',
+  '/audio/violin/A3.mp3',
+  '/audio/violin/G3.mp3',
+  '/audio/violin/G5.mp3',
+  '/audio/violin/A5.mp3',
+  '/audio/violin/C6.mp3',
+  '/audio/violin/E6.mp3',
+  '/audio/violin/G6.mp3',
+  '/audio/violin/A6.mp3',
+  '/audio/violin/C7.mp3',
+] as const;
+
 export interface ScoresManifest {
   version?: string;
   previewsHash?: string;
@@ -170,6 +188,8 @@ export interface LoadViolinPlayerModuleOptions {
 export interface PreloadViolinAssetsOptions {
   loader?: () => Promise<ViolinVisualizerPageModule>;
   preloadModels?: () => Promise<unknown>;
+  fetchFn?: typeof fetch;
+  preloadAudio?: boolean;
   saveData?: boolean;
 }
 
@@ -365,6 +385,7 @@ let inFlightPlayerPromise: Promise<VisualizerPageModule> | null = null;
 let cachedViolinPlayerModule: ViolinVisualizerPageModule | null = null;
 let inFlightViolinPlayerPromise: Promise<ViolinVisualizerPageModule> | null = null;
 let handModelsWarmed = false;
+let violinAudioWarmed = false;
 let silentPreloadingCount = 0;
 let activeManagedLoads = 0;
 let preloadErrorHandlerInstalled = false;
@@ -401,6 +422,7 @@ export function resetPlayerModuleCacheForTest(): void {
   inFlightViolinPlayerPromise = null;
   clearViolinRuntimeCachesForTest();
   handModelsWarmed = false;
+  violinAudioWarmed = false;
   silentPreloadingCount = 0;
   activeManagedLoads = 0;
   hasRunInitialSwSync = false;
@@ -560,6 +582,110 @@ export async function prefetchSalamanderAudio(options?: {
   return { total: SALAMANDER_AUDIO_URLS.length, skipped, fetched, failed };
 }
 
+export async function prefetchViolinAudio(options?: {
+  concurrency?: number;
+  saveData?: boolean;
+  fetchFn?: typeof fetch;
+  cachesApi?: CacheStorage | null;
+  signal?: AbortSignal;
+}): Promise<{ total: number; skipped: number; fetched: number; failed: number }> {
+  const saveData = options?.saveData ?? isSaveDataEnabled();
+  if (saveData) {
+    return {
+      total: VIOLIN_AUDIO_URLS.length,
+      skipped: VIOLIN_AUDIO_URLS.length,
+      fetched: 0,
+      failed: 0,
+    };
+  }
+
+  const fetchFn = options?.fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
+  if (!fetchFn) {
+    return { total: VIOLIN_AUDIO_URLS.length, skipped: 0, fetched: 0, failed: 0 };
+  }
+
+  const cachesApi =
+    options?.cachesApi !== undefined
+      ? options.cachesApi
+      : typeof caches !== 'undefined'
+        ? caches
+        : null;
+  const cache = cachesApi ? await cachesApi.open(AUDIO_CACHE_NAME).catch(() => null) : null;
+
+  const missingUrls: string[] = [];
+  let skipped = 0;
+  for (const url of VIOLIN_AUDIO_URLS) {
+    if (options?.signal?.aborted) break;
+    if (cache) {
+      const existing = await cache.match(url);
+      if (existing) {
+        skipped += 1;
+        continue;
+      }
+    }
+    missingUrls.push(url);
+  }
+
+  if (missingUrls.length === 0 || options?.signal?.aborted) {
+    if (skipped === VIOLIN_AUDIO_URLS.length && !options?.signal?.aborted) {
+      violinAudioWarmed = true;
+    }
+    return { total: VIOLIN_AUDIO_URLS.length, skipped, fetched: 0, failed: 0 };
+  }
+
+  const hasSwController =
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    Boolean(navigator.serviceWorker.controller);
+
+  const concurrency = Math.max(1, options?.concurrency ?? AUDIO_PREFETCH_CONCURRENCY);
+  let nextIndex = 0;
+  let fetched = 0;
+  let failed = 0;
+
+  const worker = async (): Promise<void> => {
+    while (nextIndex < missingUrls.length) {
+      if (options?.signal?.aborted) return;
+      const idx = nextIndex;
+      nextIndex += 1;
+      const url = missingUrls[idx];
+      try {
+        const res = await fetchFn(url, {
+          credentials: 'same-origin',
+          ...(options?.signal ? { signal: options.signal } : {}),
+        });
+        if (!res.ok) {
+          failed += 1;
+          continue;
+        }
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('text/html') || (!ct.includes('audio/') && !ct.includes('octet-stream'))) {
+          failed += 1;
+          continue;
+        }
+        if (!hasSwController && cache) {
+          await cache.put(url, res.clone());
+        }
+        await res.arrayBuffer();
+        fetched += 1;
+      } catch (err) {
+        if (options?.signal?.aborted || isAbortError(err)) return;
+        failed += 1;
+      }
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, missingUrls.length) }, () => worker()),
+  );
+
+  if (failed === 0 && skipped + fetched === VIOLIN_AUDIO_URLS.length && !options?.signal?.aborted) {
+    violinAudioWarmed = true;
+  }
+
+  return { total: VIOLIN_AUDIO_URLS.length, skipped, fetched, failed };
+}
+
 export async function preloadPlayerAssets(options?: {
   loader?: () => Promise<VisualizerPageModule>;
   fetchFn?: typeof fetch;
@@ -702,6 +828,11 @@ export async function preloadViolinAssets(
       moduleTask,
       runPreloadModels(),
     ]);
+    const shouldPreloadAudio =
+      options?.preloadAudio ?? (typeof window !== 'undefined' && !saveData);
+    if (shouldPreloadAudio) {
+      void prefetchViolinAudio({ fetchFn: options?.fetchFn, saveData: false });
+    }
     return modResult.status === 'fulfilled' && modelResult.status === 'fulfilled';
   } catch {
     return false;
@@ -1604,7 +1735,12 @@ export function scheduleIdlePlayerPreload(options: IdlePreloadOptions = {}): () 
 
 export function scheduleIdleViolinPreload(options: IdlePreloadOptions = {}): () => void {
   if (typeof window === 'undefined') return () => {};
-  if (cachedViolinPlayerModule && areViolinModelsCached() && !options.onLoad) {
+  if (
+    cachedViolinPlayerModule &&
+    areViolinModelsCached() &&
+    violinAudioWarmed &&
+    !options.onLoad
+  ) {
     return () => {};
   }
 
@@ -1737,6 +1873,8 @@ export function registerServiceWorker(options?: { prod?: boolean }): void {
       if (data.type === 'PIANOVIS_SCORES_INVALIDATED' && Array.isArray(data.urls)) {
         const urls = data.urls.filter((u): u is string => typeof u === 'string' && u.length > 0);
         notifyScoresInvalidated(urls);
+      } else if (data.type === 'PIANOVIS_AUDIO_INVALIDATED') {
+        violinAudioWarmed = false;
       }
     });
   }

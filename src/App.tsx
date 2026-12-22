@@ -26,6 +26,7 @@ import {
   loadViolinSongBySlug,
 } from './data/violin/violinCatalog';
 import { pianoAudio } from './audio/pianoAudio';
+import { violinAudio } from './audio/violinAudio';
 import { metronomeAudio } from './audio/metronomeAudio';
 import { solfegeVoiceAudio } from './audio/solfegeVoiceAudio';
 import {
@@ -129,7 +130,11 @@ function parseFiltersFromSearch(search: string): HomeFilterState {
   };
 }
 
-function buildHomeUrl(filters: HomeFilterState): string {
+function buildHomeUrl(
+  filters: HomeFilterState,
+  instrument: InstrumentMode = 'piano',
+): string {
+  const basePath = instrument === 'violin' ? '/violin' : '/';
   const params = new URLSearchParams();
   if (filters.category !== 'all') params.set('cat', filters.category);
   if (filters.groupBy !== 'category') params.set('group', filters.groupBy);
@@ -141,7 +146,7 @@ function buildHomeUrl(filters: HomeFilterState): string {
   const trimmedQ = filters.searchQuery.trim();
   if (trimmedQ) params.set('q', trimmedQ);
   const qs = params.toString();
-  return qs ? `/?${qs}` : '/';
+  return qs ? `${basePath}?${qs}` : basePath;
 }
 
 function parseSongSlugFromPathname(pathname: string): string | null {
@@ -190,6 +195,10 @@ export const App: React.FC = () => {
   );
   const homeFiltersRef = useRef<HomeFilterState>(homeFilters);
   homeFiltersRef.current = homeFilters;
+  const savedFiltersByInstrumentRef = useRef<Record<InstrumentMode, HomeFilterState>>({
+    piano: isViolinPathname(window.location.pathname) ? DEFAULT_HOME_FILTERS : homeFilters,
+    violin: isViolinPathname(window.location.pathname) ? homeFilters : DEFAULT_HOME_FILTERS,
+  });
 
   const savedHomeScrollRef = useRef<number>(0);
   const [restoreScrollY, setRestoreScrollY] = useState<number>(0);
@@ -200,6 +209,11 @@ export const App: React.FC = () => {
       pianoAudio.stopAll();
     } catch {
       // Ignore audio shutdown errors on mobile Safari
+    }
+    try {
+      violinAudio.stopAll();
+    } catch {
+      // Ignore violin audio shutdown errors on mobile Safari
     }
     try {
       metronomeAudio.stopAll();
@@ -396,15 +410,18 @@ export const App: React.FC = () => {
     }
   }, [loadSongBySlugInternal]);
 
-  // Keep URL query params synced with Home filters while on Piano Home view
+  // Keep URL query params synced with Home filters for both Piano (/) and Violin (/violin)
   useEffect(() => {
     if (selectedSong !== null || selectedViolinSong !== null) return;
-    if (instrument === 'violin' || isViolinPathname(window.location.pathname)) return;
     if (parseSongSlugFromPathname(window.location.pathname) !== null) return;
-    const nextUrl = buildHomeUrl(homeFilters);
+    const nextUrl = buildHomeUrl(homeFilters, instrument);
     const currentUrl = `${window.location.pathname}${window.location.search}`;
     if (currentUrl !== nextUrl) {
-      window.history.replaceState({ view: 'home' }, '', nextUrl);
+      window.history.replaceState(
+        { view: instrument === 'violin' ? 'violin' : 'home' },
+        '',
+        nextUrl,
+      );
     }
   }, [homeFilters, selectedSong, selectedViolinSong, instrument]);
 
@@ -425,12 +442,11 @@ export const App: React.FC = () => {
         stopAudioSafely();
         setSelectedSong(null);
         setSelectedViolinSong(null);
-        if (isViolinPathname(window.location.pathname)) {
-          setInstrument('violin');
-        } else {
-          setInstrument('piano');
-          setHomeFilters(parseFiltersFromSearch(window.location.search));
-        }
+        const nextInstrument: InstrumentMode = isViolinPathname(window.location.pathname)
+          ? 'violin'
+          : 'piano';
+        setInstrument(nextInstrument);
+        setHomeFilters(parseFiltersFromSearch(window.location.search));
         setRestoreScrollY(savedHomeScrollRef.current);
       }
     };
@@ -449,12 +465,11 @@ export const App: React.FC = () => {
         stopAudioSafely();
         setSelectedSong(null);
         setSelectedViolinSong(null);
-        if (isViolinPathname(window.location.pathname)) {
-          setInstrument('violin');
-        } else {
-          setInstrument('piano');
-          setHomeFilters(parseFiltersFromSearch(window.location.search));
-        }
+        const nextInstrument: InstrumentMode = isViolinPathname(window.location.pathname)
+          ? 'violin'
+          : 'piano';
+        setInstrument(nextInstrument);
+        setHomeFilters(parseFiltersFromSearch(window.location.search));
         setRestoreScrollY(savedHomeScrollRef.current);
       } else {
         setSelectedSong((cur) => (cur?.slug === songSlug ? cur : null));
@@ -482,20 +497,26 @@ export const App: React.FC = () => {
 
   // Prime only on the catalog. A direct song load must respect autoplay policy.
   useEffect(() => {
-    if (selectedSong || parseSongSlugFromPathname(window.location.pathname)) return;
+    if (selectedSong || selectedViolinSong || parseSongSlugFromPathname(window.location.pathname)) {
+      return;
+    }
     const events = ['pointerdown', 'touchstart', 'click'];
     const cleanup = () => {
       for (const event of events) window.removeEventListener(event, prime, true);
     };
     const prime = () => {
       cleanup();
-      void pianoAudio.recoverAfterBackground({ fromGesture: true });
+      if (instrument === 'violin') {
+        void violinAudio.ensureReady();
+      } else {
+        void pianoAudio.recoverAfterBackground({ fromGesture: true });
+      }
     };
     for (const event of events) {
       window.addEventListener(event, prime, { capture: true, passive: true });
     }
     return cleanup;
-  }, [selectedSong]);
+  }, [selectedSong, selectedViolinSong, instrument]);
 
   const handleSelectSong = useCallback(
     async (entry: SongCatalogEntry) => {
@@ -576,9 +597,12 @@ export const App: React.FC = () => {
       setRetryTarget(null);
       setSelectedSong(null);
       setSelectedViolinSong(null);
+      savedFiltersByInstrumentRef.current[instrument] = homeFiltersRef.current;
+      const nextFilters =
+        savedFiltersByInstrumentRef.current[next] ?? DEFAULT_HOME_FILTERS;
+      setHomeFilters(nextFilters);
       setInstrument(next);
-      const targetUrl =
-        next === 'violin' ? '/violin' : buildHomeUrl(homeFiltersRef.current);
+      const targetUrl = buildHomeUrl(nextFilters, next);
       window.history.pushState(
         { view: next === 'violin' ? 'violin' : 'home' },
         '',
@@ -590,6 +614,8 @@ export const App: React.FC = () => {
 
   const handleSelectViolinSong = useCallback(
     async (entry: ViolinSongCatalogEntry) => {
+      // Unlock Web Audio synchronously within the user click gesture before async score fetch.
+      void violinAudio.ensureReady();
       const homeEl = document.querySelector('.home-page') as HTMLElement | null;
       savedHomeScrollRef.current = homeEl ? homeEl.scrollTop : 0;
       enteredFromHomeRef.current = true;
@@ -623,7 +649,11 @@ export const App: React.FC = () => {
     }
 
     enteredFromHomeRef.current = false;
-    window.history.replaceState({ view: 'violin' }, '', '/violin');
+    window.history.replaceState(
+      { view: 'violin' },
+      '',
+      buildHomeUrl(homeFiltersRef.current, 'violin'),
+    );
   }, [stopAudioSafely]);
 
   const isPlayingSong = Boolean(selectedSong || selectedViolinSong);

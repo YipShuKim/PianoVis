@@ -8150,7 +8150,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 100,
+    "bpm": 84,
     "tempoMarking": "Larghetto scherzoso",
     "timeSignature": {
       "numerator": 2,
@@ -10678,7 +10678,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 4,
     "difficultyLabel": "4 级",
-    "bpm": 76,
+    "bpm": 52,
     "tempoMarking": "Poco lento e grazioso",
     "timeSignature": {
       "numerator": 2,
@@ -15115,7 +15115,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 2,
     "difficultyLabel": "2 级",
-    "bpm": 84,
+    "bpm": 48,
     "tempoMarking": "Andantino grazioso",
     "timeSignature": {
       "numerator": 2,
@@ -16784,7 +16784,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 116,
+    "bpm": 162,
     "tempoMarking": "Allegro vivace (Jig)",
     "timeSignature": {
       "numerator": 6,
@@ -17205,7 +17205,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 114,
+    "bpm": 159,
     "tempoMarking": "Allegro leggiero (Jig)",
     "timeSignature": {
       "numerator": 6,
@@ -17626,7 +17626,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 2,
     "difficultyLabel": "2 级",
-    "bpm": 112,
+    "bpm": 156,
     "tempoMarking": "Allegro giocoso (Jig)",
     "timeSignature": {
       "numerator": 6,
@@ -18889,7 +18889,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 4,
     "difficultyLabel": "4 级",
-    "bpm": 112,
+    "bpm": 176,
     "tempoMarking": "Allegro vivace (Reel)",
     "timeSignature": {
       "numerator": 4,
@@ -19310,7 +19310,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 110,
+    "bpm": 180,
     "tempoMarking": "Allegro energico (Reel)",
     "timeSignature": {
       "numerator": 2,
@@ -19730,7 +19730,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 2,
     "difficultyLabel": "2 级",
-    "bpm": 108,
+    "bpm": 144,
     "tempoMarking": "Allegro giocoso",
     "timeSignature": {
       "numerator": 4,
@@ -20151,7 +20151,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 104,
+    "bpm": 148,
     "tempoMarking": "Allegro marziale (Hornpipe)",
     "timeSignature": {
       "numerator": 2,
@@ -20572,7 +20572,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 104,
+    "bpm": 78,
     "tempoMarking": "Allegro grazioso",
     "timeSignature": {
       "numerator": 2,
@@ -22255,7 +22255,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 2,
     "difficultyLabel": "2 级",
-    "bpm": 112,
+    "bpm": 156,
     "tempoMarking": "Allegro festivo (Jig)",
     "timeSignature": {
       "numerator": 6,
@@ -23097,7 +23097,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 102,
+    "bpm": 144,
     "tempoMarking": "Allegro moderato (Hornpipe)",
     "timeSignature": {
       "numerator": 2,
@@ -23518,7 +23518,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 108,
+    "bpm": 172,
     "tempoMarking": "Allegro grazioso (Reel)",
     "timeSignature": {
       "numerator": 2,

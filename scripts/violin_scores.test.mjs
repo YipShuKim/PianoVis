@@ -561,6 +561,54 @@ test('every violin score loads via loadViolinSongBySlug and passes pitch range, 
   );
 });
 
+test('all 296 violin scores obey authentic concert/studio tempos with zero double-time lyrical/tango anomalies', async () => {
+  const porUnaCabeza = getViolinCatalogEntryById('vmp-por-una-cabeza');
+  assert.ok(porUnaCabeza, 'vmp-por-una-cabeza must exist in VIOLIN_CATALOG');
+  assert.ok(
+    porUnaCabeza.bpm >= 52 && porUnaCabeza.bpm <= 64,
+    `Por una Cabeza in 2/4 16th-note pulse must play at authentic Tempo di Tango (52..64 BPM), got ${porUnaCabeza.bpm}`,
+  );
+  const tangoDurSec = (porUnaCabeza.totalBeats * 60) / porUnaCabeza.bpm;
+  assert.ok(
+    tangoDurSec >= 125 && tangoDurSec <= 155,
+    `Por una Cabeza duration must be ~2:15 (125..155s), got ${tangoDurSec.toFixed(1)}s`,
+  );
+
+  for (const entry of VIOLIN_CATALOG) {
+    assert.ok(
+      Number.isFinite(entry.bpm) && entry.bpm >= 30 && entry.bpm <= 240,
+      `${entry.slug}: invalid bpm=${entry.bpm}`,
+    );
+    const song = await loadViolinSongBySlug(entry.slug);
+    const onsetSet = new Set(song.notes.map((n) => Math.round(n.startBeat * 32) / 32));
+    const onsets = [...onsetSet].sort((a, b) => a - b);
+    const winBeats = (4 * entry.bpm) / 60;
+    const winRates = [];
+    for (let wb = 0; wb < song.totalBeats - winBeats * 0.5; wb += Math.max(1, winBeats * 0.5)) {
+      const cnt = onsets.filter((o) => o >= wb && o < wb + winBeats).length;
+      if (cnt >= 2) winRates.push(cnt / 4);
+    }
+    winRates.sort((a, b) => a - b);
+    const p80Ops = winRates.length > 0 ? winRates[Math.floor((winRates.length - 1) * 0.8)] : 0;
+    const marking = String(entry.tempoMarking ?? '');
+    const isPureLyricalOrTango =
+      /\b(?:adagio|largo|lento|grave|tango|andante|andantino|sarabanda?|siciliana?|lullaby|notturno|dolce|poco lento)\b/i.test(
+        marking,
+      ) && !/[-–—]|presto|allegro|vivace/i.test(marking);
+
+    if (isPureLyricalOrTango) {
+      assert.ok(
+        p80Ops <= 5.5,
+        `${entry.slug}: lyrical/tango piece '${marking}' runs at double speed (${p80Ops.toFixed(2)} onsets/s at ${entry.bpm} BPM)`,
+      );
+    }
+    assert.ok(
+      p80Ops <= 12.5,
+      `${entry.slug}: extreme onset rate ${p80Ops.toFixed(2)} onsets/s at ${entry.bpm} BPM`,
+    );
+  }
+});
+
 test('ViolinSheetMusicView exports component and handles pickup measures cleanly', () => {
   assert.ok(ViolinSheetMusicView, 'ViolinSheetMusicView named export must exist');
   assert.equal(

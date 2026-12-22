@@ -64,3 +64,16 @@
 2. **节奏网格精度**：全库 296 首曲目全部满足 `offGrid < 2%`（十六分/三十二分音符与三连音/六连音合法音乐时值网格），保留原谱弱起小节（`pickupBeats`）、拍号变换（`timeSignatureChanges`）与表情力度标记（`dynamics`）。
 3. **100% 真实多声部与双音保留**：解析器对同时发声的 2、3、4 音和弦不做单音化削减，指法规划引擎（`planViolinPerformance`）保证同一时刻和弦各音严格分配在不同琴弦（G/D/A/E 零同弦冲突），3/4 音和弦按低弦至高弦弧形过弦时序（`chordRollOffsetMs`）驱动三维运弓与单行高音谱表多音排版（`ViolinSheetMusicView`）。
 4. **双语曲目导览与练习提示**：296 首曲目均配备针对小提琴把位、换弦平面、双音音准与弓法控制的原创中英文 `detailedIntro` / `detailedIntroEn` 与 `practiceTips` / `practiceTipsEn`，零模板套话。
+
+---
+
+## 四、自托管真实独奏小提琴录音采样与赫姆霍兹运弓物理引擎
+
+为真实还原不同弓速、弓段配重与过弦接触点下的小提琴声学响应，小提琴专区采用 **真实独奏小提琴多采样录音 + 赫姆霍兹（Helmholtz）运弓物理包络引擎** 全自托管架构（零外部 CDN 请求）：
+
+1. **真实独奏小提琴录音多采样库（`public/audio/violin/*.mp3`）**：
+   - **采样音位（15 音覆盖 G3–C7）**：`G3`、`A3`、`C4`、`E4`、`G4`、`A4`、`C5`、`E5`、`G5`、`A5`、`C6`、`E6`、`G6`、`A6`、`C7`（按小三度/大三度密集分布，任意音高最大变调幅度不超过 `±2` 半音，避免共振峰偏移失真）。
+   - **来源与开源许可**：源自开源乐器录音采样集 [`nbrosowsky/tonejs-instruments`](https://github.com/nbrosowsky/tonejs-instruments)（`samples/violin/`），遵循 **Creative Commons Attribution 3.0 Unported（CC BY 3.0）** 许可，署名说明详见 `public/audio/violin/ATTRIBUTION.md`。
+   - **本地声学预处理**：裁剪前端无效静音并保留约 10 ms 自然松香擦弦起音，确保低延迟准拍发声；全音域 15 音按 RMS 响度均衡对齐，消除跨弦与跨八度音量跳变。
+2. **弓速—响度—音色耦合模型（`src/utils/violinBowPhysics.ts` & `src/audio/violinAudio.ts`）**：
+   - 音频引擎与三维弓杆渲染（`ViolinBow3D`）共享同一物理计算函数 `computeViolinBowPhysics`：单弓可用弓毛行程受限于物理弓长上限（`<= 0.88`），长时值慢弓因弓速下降自然衰减弦振动能量与高频泛音亮度（`speedLoudnessFactor` / `speedBrightnessFactor`），下弓（弓根至弓尖）呈现自然臂重渐弱而上弓（弓尖至弓根）自然渐强，并随力度与弓速动态调节近琴码（`sul ponticello`）与近指板（`sul tasto`）触弦位置。

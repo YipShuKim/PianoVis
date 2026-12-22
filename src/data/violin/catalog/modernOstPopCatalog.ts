@@ -865,7 +865,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "modern",
     "difficulty": 6,
     "difficultyLabel": "6 级",
-    "bpm": 120,
+    "bpm": 56,
     "tempoMarking": "Allegro rustico",
     "timeSignature": {
       "numerator": 4,
@@ -5185,7 +5185,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "modern",
     "difficulty": 4,
     "difficultyLabel": "4 级",
-    "bpm": 112,
+    "bpm": 196,
     "tempoMarking": "Allegretto giocoso",
     "timeSignature": {
       "numerator": 4,
@@ -5606,7 +5606,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "modern",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 138,
+    "bpm": 180,
     "tempoMarking": "Tempo di Valse",
     "timeSignature": {
       "numerator": 3,
@@ -6027,7 +6027,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "modern",
     "difficulty": 4,
     "difficultyLabel": "4 级",
-    "bpm": 116,
+    "bpm": 96,
     "tempoMarking": "Valse musette",
     "timeSignature": {
       "numerator": 3,
@@ -6869,7 +6869,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "modern",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 108,
+    "bpm": 136,
     "tempoMarking": "Moderato swing",
     "timeSignature": {
       "numerator": 4,
@@ -7681,7 +7681,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 7,
     "difficultyLabel": "7 级",
-    "bpm": 108,
+    "bpm": 57,
     "tempoMarking": "Tempo di Tango",
     "timeSignature": {
       "numerator": 2,
@@ -8102,7 +8102,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 7,
     "difficultyLabel": "7 级",
-    "bpm": 120,
+    "bpm": 152,
     "tempoMarking": "Allegretto grazioso (Tempo di Valse)",
     "timeSignature": {
       "numerator": 3,
@@ -8523,7 +8523,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 6,
     "difficultyLabel": "6 级",
-    "bpm": 60,
+    "bpm": 80,
     "tempoMarking": "Andante nostalgico",
     "timeSignature": {
       "numerator": 4,
@@ -8956,7 +8956,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 6,
     "difficultyLabel": "6 级",
-    "bpm": 116,
+    "bpm": 148,
     "tempoMarking": "Allegretto grazioso",
     "timeSignature": {
       "numerator": 3,
@@ -10682,7 +10682,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 6,
     "difficultyLabel": "6 级",
-    "bpm": 90,
+    "bpm": 84,
     "tempoMarking": "Allegro maestoso",
     "timeSignature": {
       "numerator": 6,
@@ -11945,7 +11945,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 5,
     "difficultyLabel": "5 级",
-    "bpm": 100,
+    "bpm": 80,
     "tempoMarking": "Moderato implacabile",
     "timeSignature": {
       "numerator": 4,
@@ -12366,8 +12366,8 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 6,
     "difficultyLabel": "6 级",
-    "bpm": 120,
-    "tempoMarking": "Andante misterioso",
+    "bpm": 104,
+    "tempoMarking": "Moderato misterioso",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -14506,7 +14506,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 5,
     "difficultyLabel": "5 级",
-    "bpm": 120,
+    "bpm": 158,
     "tempoMarking": "Allegro brillante",
     "timeSignature": {
       "numerator": 4,
@@ -14927,7 +14927,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 5,
     "difficultyLabel": "5 级",
-    "bpm": 120,
+    "bpm": 135,
     "tempoMarking": "Allegro drammatico",
     "timeSignature": {
       "numerator": 4,
@@ -15769,7 +15769,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 3,
     "difficultyLabel": "3 级",
-    "bpm": 85,
+    "bpm": 74,
     "tempoMarking": "Andante mesto",
     "timeSignature": {
       "numerator": 2,
@@ -16190,7 +16190,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 6,
     "difficultyLabel": "6 级",
-    "bpm": 120,
+    "bpm": 132,
     "tempoMarking": "Allegro eroico",
     "timeSignature": {
       "numerator": 4,
@@ -18295,7 +18295,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "pop",
     "difficulty": 4,
     "difficultyLabel": "4 级",
-    "bpm": 69,
+    "bpm": 139,
     "tempoMarking": "Andante teneramente",
     "timeSignature": {
       "numerator": 12,
@@ -18716,7 +18716,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "pop",
     "difficulty": 6,
     "difficultyLabel": "6 级",
-    "bpm": 120,
+    "bpm": 138,
     "tempoMarking": "Allegro marcato",
     "timeSignature": {
       "numerator": 4,
@@ -19979,7 +19979,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "pop",
     "difficulty": 4,
     "difficultyLabel": "4 级",
-    "bpm": 120,
+    "bpm": 126,
     "tempoMarking": "Andante soulfully",
     "timeSignature": {
       "numerator": 2,
@@ -20400,7 +20400,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "pop",
     "difficulty": 2,
     "difficultyLabel": "2 级",
-    "bpm": 120,
+    "bpm": 100,
     "tempoMarking": "Andante dolce",
     "timeSignature": {
       "numerator": 3,
@@ -21627,7 +21627,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "pop",
     "difficulty": 5,
     "difficultyLabel": "5 级",
-    "bpm": 104,
+    "bpm": 158,
     "tempoMarking": "Moderato grazioso",
     "timeSignature": {
       "numerator": 6,
@@ -22927,7 +22927,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "pop",
     "difficulty": 5,
     "difficultyLabel": "5 级",
-    "bpm": 120,
+    "bpm": 89,
     "tempoMarking": "Moderato reggaeton",
     "timeSignature": {
       "numerator": 4,
@@ -23348,7 +23348,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "pop",
     "difficulty": 4,
     "difficultyLabel": "4 级",
-    "bpm": 120,
+    "bpm": 125,
     "tempoMarking": "Allegro risoluto",
     "timeSignature": {
       "numerator": 4,
@@ -27239,7 +27239,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "pop",
     "difficulty": 4,
     "difficultyLabel": "4 级",
-    "bpm": 106,
+    "bpm": 74,
     "tempoMarking": "Moderato cantabile",
     "timeSignature": {
       "numerator": 4,

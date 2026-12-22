@@ -18,6 +18,11 @@ import {
   getStringBowTiltAngle,
   getStringPointAtZ,
 } from './ViolinGeometry3D';
+import {
+  REFERENCE_BOW_SPEED,
+  computeViolinBowPhysics,
+  sampleBowWeightProfile,
+} from '../../utils/violinBowPhysics';
 
 /**
  * Exact measured hair bounds for `/models/violin/bow.glb` scaled by 0.092 (~7.14 world units = 71.4 cm):
@@ -83,6 +88,7 @@ export class ViolinBow3D {
 
   // Smooth kinematic state
   private currentU = 0.38; // 0 = frog, 1 = tip
+  private smoothedBowSpeed = 0; // instantaneous bow-lengths / sec
   private currentStringFloat = 1.5;
   private currentTilt = 0;
   private currentLiftY = 0.09;
@@ -306,7 +312,7 @@ export class ViolinBow3D {
     let animating = false;
     const hasPlans = activePlans.length > 0;
     const hasManual = manualNotes.length > 0;
-    const isBowing = hasPlans || hasManual;
+    const isActivelyBowing = (hasPlans && isPlaying) || hasManual;
 
     let targetStringFloat = this.currentStringFloat;
     let targetU = this.currentU;
@@ -363,16 +369,29 @@ export class ViolinBow3D {
       activeColorHex = VIOLIN_STRING_COLORS[Math.round(clamp(targetStringFloat, 0, 3)) as ViolinStringIndex];
       isPizzicato = primary.articulation === 'pizzicato';
 
+      const durationSec = (primary.durationBeats / Math.max(20, effectiveBpm || 100)) * 60;
+      const physics = computeViolinBowPhysics({
+        durationSec,
+        velocity: primary.velocity,
+        articulation: primary.articulation,
+        bowDirection: bowDir,
+        stringIndex: primary.stringIndex,
+      });
+
       if (primary.noteId !== this.lastNoteId) {
         this.lastNoteId = primary.noteId;
         this.lastBowDir = bowDir;
-        const strokeSpan = clamp(0.24 + primary.durationBeats * 0.22, 0.24, 0.76);
+        const strokeSpan = physics.strokeFraction;
         if (bowDir === 'down') {
-          this.strokeStartU = clamp(this.currentU, 0.08, 0.42);
-          this.strokeEndU = clamp(this.strokeStartU + strokeSpan, 0.48, 0.92);
+          // Draw frog -> tip without teleporting; longer strokes start closer to frog
+          const maxStart = Math.max(0.06, 0.94 - strokeSpan);
+          this.strokeStartU = clamp(this.currentU, 0.06, Math.min(0.46, maxStart));
+          this.strokeEndU = clamp(this.strokeStartU + strokeSpan, 0.14, 0.94);
         } else {
-          this.strokeStartU = clamp(this.currentU, 0.58, 0.92);
-          this.strokeEndU = clamp(this.strokeStartU - strokeSpan, 0.08, 0.52);
+          // Draw tip -> frog without teleporting; longer strokes start closer to tip
+          const minStart = Math.min(0.94, 0.06 + strokeSpan);
+          this.strokeStartU = clamp(this.currentU, Math.max(0.54, minStart), 0.94);
+          this.strokeEndU = clamp(this.strokeStartU - strokeSpan, 0.06, 0.86);
         }
       }
 
@@ -389,25 +408,32 @@ export class ViolinBow3D {
             : progress;
 
       if (primary.articulation === 'tremolo') {
-        targetU = 0.68 + Math.sin(elapsedTime * 34) * 0.11;
+        targetU = 0.68 + Math.sin(elapsedTime * 34) * (0.08 + physics.strokeFraction * 0.12);
       } else {
         targetU = this.strokeStartU + (this.strokeEndU - this.strokeStartU) * eased;
       }
 
+      const bowWeight = sampleBowWeightProfile(progress, physics);
+      const baseDynamicDrive = clamp(0.28 + primary.velocity * 0.72, 0.25, 1.0) * bowWeight;
+
       if (isPizzicato) {
         targetLiftY = 0.22;
+        targetGlow = 0;
+      } else if (!isPlaying) {
+        targetLiftY = 0.008;
         targetGlow = 0;
       } else if (primary.articulation === 'spiccato') {
         const bounce = Math.sin(progress * Math.PI);
         targetLiftY = 0.008 + (1 - bounce) * 0.09;
-        targetGlow = bounce * 0.78;
+        targetGlow = bounce * baseDynamicDrive * physics.speedLoudnessFactor;
       } else {
         targetLiftY = 0.006;
-        targetGlow = clamp(0.42 + primary.velocity * 0.48, 0.36, 0.92);
+        targetGlow = clamp(baseDynamicDrive * physics.speedLoudnessFactor, 0.16, 1.0);
       }
 
-      targetContactZ = BOW_CONTACT_Z + (primary.velocity - 0.65) * 0.12;
-      animating = true;
+      // Expressive sounding point: sul ponticello (+Z) on fast/loud strokes, sul tasto (-Z) on slow/soft
+      targetContactZ = BOW_CONTACT_Z + physics.contactZOffset;
+      if (isPlaying) animating = true;
     } else if (hasManual) {
       let sumString = 0;
       for (const m of manualNotes) sumString += m.stringIndex;
@@ -436,27 +462,42 @@ export class ViolinBow3D {
       animating = true;
     }
 
+    const prevU = this.currentU;
     this.currentU += (targetU - this.currentU) * uRate;
+    const instantBowSpeed = Math.abs(this.currentU - prevU) / Math.max(dt, 0.001);
+    this.smoothedBowSpeed +=
+      (instantBowSpeed - this.smoothedBowSpeed) * (1 - Math.exp(-dt / 0.055));
+
+    // Couple rosin glow & sparks to real instantaneous bow speed so slow bows & frog/tip turns gently subside
+    const instantSpeedDrive = isActivelyBowing
+      ? clamp(Math.pow(this.smoothedBowSpeed / REFERENCE_BOW_SPEED, 0.52), 0.22, 1.2)
+      : 0;
+    const coupledTargetGlow = targetGlow * instantSpeedDrive;
+
     this.currentStringFloat += (targetStringFloat - this.currentStringFloat) * posRate;
     const targetTilt = getStringBowTiltAngle(this.currentStringFloat);
     this.currentTilt += (targetTilt - this.currentTilt) * posRate;
     this.currentLiftY += (targetLiftY - this.currentLiftY) * posRate;
     this.currentContactZ += (targetContactZ - this.currentContactZ) * posRate;
     this.currentGlowOpacity +=
-      (targetGlow - this.currentGlowOpacity) * (1 - Math.exp(-dt / 0.06));
+      (coupledTargetGlow - this.currentGlowOpacity) * (1 - Math.exp(-dt / 0.06));
+    if (this.currentGlowOpacity < 0.002 && coupledTargetGlow === 0) {
+      this.currentGlowOpacity = 0;
+    }
 
     this.applyBowTransform();
 
     // Update subtle contact rosin shimmer
     this.contactGlowMat.color.setHex(activeColorHex);
     this.contactGlowMat.opacity = this.currentGlowOpacity * 0.72;
-    const glowScale = 0.18 + this.currentGlowOpacity * 0.14 + Math.sin(elapsedTime * 18) * 0.015;
+    const glowScale = 0.16 + this.currentGlowOpacity * 0.15 + Math.sin(elapsedTime * 18) * 0.014;
     this.contactGlowSprite.scale.set(glowScale, glowScale, 1);
 
-    // Update delicate rosin sparks
+    // Update delicate rosin sparks scaled by real instantaneous bow speed & friction drive
     let anyParticleAlive = false;
-    if (isBowing && !isPizzicato && this.currentGlowOpacity > 0.2) {
-      this.rosinSpawnAccum += dt * (16 + this.currentGlowOpacity * 16);
+    if (isActivelyBowing && !isPizzicato && this.currentGlowOpacity > 0.16) {
+      const sparkRate = (8 + this.currentGlowOpacity * 22) * instantSpeedDrive;
+      this.rosinSpawnAccum += dt * sparkRate;
       while (this.rosinSpawnAccum >= 1) {
         this.rosinSpawnAccum -= 1;
         const p = this.rosinParticles.find((item) => item.life <= 0);

@@ -901,6 +901,7 @@ export class ViolinSceneManager {
       this.elapsedTime,
       currentBeat,
       effectiveBpm,
+      isPlaying,
       activePlans,
       this.latestManualNotes,
       settings,

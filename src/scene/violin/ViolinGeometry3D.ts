@@ -11,6 +11,10 @@ import {
   getCachedViolinModelTemplate,
   isSharedViolinResource,
 } from '../../utils/violinModelCache';
+import {
+  computeViolinBowPhysics,
+  sampleBowWeightProfile,
+} from '../../utils/violinBowPhysics';
 
 /** Open violin string MIDI pitches: G3, D4, A4, E5. */
 export const VIOLIN_OPEN_MIDI: readonly [number, number, number, number] = [55, 62, 69, 76];
@@ -43,24 +47,24 @@ export const VIOLIN_STRING_HEX: readonly [string, string, string, string] = [
  * strings G -> D -> A -> E run left (-X) to right (+X); top plate faces +Y.
  */
 export const VIOLIN_TARGET_LENGTH = 6.0;
-export const NUT_Z = -1.96;
-export const BRIDGE_Z = 1.345;
-export const SCALE_LENGTH = BRIDGE_Z - NUT_Z; // 3.305 units (33.05 cm)
+export const NUT_Z = -1.9604;
+export const BRIDGE_Z = 1.3440;
+export const SCALE_LENGTH = BRIDGE_Z - NUT_Z; // 3.3044 units
 export const FINGERBOARD_END_Z = 0.74;
 export const BOW_CONTACT_Z = 1.05; // sweet spot between fingerboard end & bridge
 
 export const STRING_NUT_X: readonly [number, number, number, number] = [
-  -0.096, -0.032, 0.032, 0.096,
+  -0.0834, -0.0265, 0.0374, 0.0853,
 ];
 export const STRING_NUT_Y: readonly [number, number, number, number] = [
-  0.064, 0.070, 0.070, 0.064,
+  0.0509, 0.0599, 0.0601, 0.0507,
 ];
 
 export const STRING_BRIDGE_X: readonly [number, number, number, number] = [
-  -0.165, -0.055, 0.055, 0.165,
+  -0.1850, -0.0653, 0.0658, 0.1861,
 ];
 export const STRING_BRIDGE_Y: readonly [number, number, number, number] = [
-  0.470, 0.506, 0.506, 0.470,
+  0.4581, 0.4952, 0.4954, 0.4574,
 ];
 
 /** String plane tilt angles (radians around Z) matching the arched bridge tangents for G, D, A, E. */
@@ -146,11 +150,11 @@ export function getPositionSemitoneRange(position: number): [number, number] {
 /** Fingerboard top surface Y at normalized fingerboard coordinate u in [0..1] (0=nut, 1=fb end). */
 export function getFingerboardSurfaceY(z: number): number {
   const u = clamp((z - NUT_Z) / (FINGERBOARD_END_Z - NUT_Z), 0, 1);
-  return 0.056 + u * 0.324;
+  return 0.044 + u * 0.340;
 }
 
 /** Fingerboard slope pitch angle (radians around X). */
-export const FINGERBOARD_SLOPE_ANGLE = -Math.atan2(0.324, FINGERBOARD_END_Z - NUT_Z);
+export const FINGERBOARD_SLOPE_ANGLE = -Math.atan2(0.340, FINGERBOARD_END_Z - NUT_Z);
 
 /** Create crisp circular badge CanvasTexture for finger numbers 0..4 and string labels G/D/A/E. */
 function createBadgeTexture(
@@ -241,7 +245,11 @@ interface StringVisual {
   stringIndex: ViolinStringIndex;
   vibratingMesh: THREE.Mesh;
   vibratingGeom: THREE.BufferGeometry;
-  basePositions: Float32Array;
+  vertexU: Float32Array;
+  vertexRadialX: Float32Array;
+  vertexRadialY: Float32Array;
+  tangentX: number;
+  tangentY: number;
   material: THREE.MeshBasicMaterial;
   energy: number;
   stopT: number;
@@ -432,37 +440,39 @@ export class ViolinGeometry3D {
   }
 
   private buildStringOverlays(): void {
-    const radii: readonly [number, number, number, number] = [0.0085, 0.0074, 0.0063, 0.0054];
+    const radii: readonly [number, number, number, number] = [0.0056, 0.0048, 0.0041, 0.0035];
 
     for (let i = 0; i < 4; i++) {
       const si = i as ViolinStringIndex;
       const radius = radii[i];
       const p0 = getStringPointAtT(si, 0);
       const p1 = getStringPointAtT(si, 1);
+      const tilt = getStringBowTiltAngle(si);
+      const tangentX = Math.cos(tilt);
+      const tangentY = Math.sin(tilt);
 
       const cylGeo = this.trackGeo(
         new THREE.CylinderGeometry(radius, radius, 1, STRING_RADIAL_SEGS, STRING_SEGMENTS, false),
       );
       const pos = cylGeo.attributes.position;
-      const basePositions = new Float32Array(pos.count * 3);
+      const vertexU = new Float32Array(pos.count);
+      const vertexRadialX = new Float32Array(pos.count);
+      const vertexRadialY = new Float32Array(pos.count);
       for (let v = 0; v < pos.count; v++) {
-        const t = pos.getY(v) + 0.5;
-        const cx = p0.x + (p1.x - p0.x) * t;
-        const cy = p0.y + (p1.y - p0.y) * t + 0.003;
-        const cz = p0.z + (p1.z - p0.z) * t;
-        const lx = pos.getX(v);
-        const lz = pos.getZ(v);
-        const wx = cx + lx;
-        const wy = cy + lz;
-        pos.setXYZ(v, wx, wy, cz);
-        basePositions[v * 3] = wx;
-        basePositions[v * 3 + 1] = wy;
-        basePositions[v * 3 + 2] = cz;
+        const u = clamp(pos.getY(v) + 0.5, 0, 1);
+        const rx = pos.getX(v);
+        const ry = pos.getZ(v);
+        vertexU[v] = u;
+        vertexRadialX[v] = rx;
+        vertexRadialY[v] = ry;
+        const cx = p0.x + (p1.x - p0.x) * u;
+        const cy = p0.y + (p1.y - p0.y) * u;
+        const cz = p0.z + (p1.z - p0.z) * u;
+        pos.setXYZ(v, cx + rx, cy + ry, cz);
       }
       cylGeo.computeVertexNormals();
 
-      // Subtle luminous overlay: nearly transparent at rest so real GLB strings shine,
-      // illuminating cleanly along the active vibrating sounding length when bowed.
+      // Concentric glowing overlay pinned strictly to [stopT..1.0] along the exact GLB string
       const mat = this.trackMat(
         new THREE.MeshBasicMaterial({
           color: VIOLIN_STRING_COLORS[i],
@@ -481,7 +491,11 @@ export class ViolinGeometry3D {
         stringIndex: si,
         vibratingMesh,
         vibratingGeom: cylGeo,
-        basePositions,
+        vertexU,
+        vertexRadialX,
+        vertexRadialY,
+        tangentX,
+        tangentY,
         material: mat,
         energy: 0,
         stopT: 0,
@@ -670,11 +684,13 @@ export class ViolinGeometry3D {
     elapsedTime: number,
     currentBeat: number,
     effectiveBpm: number,
+    isPlaying: boolean,
     activePlans: ViolinNotePlan[],
     manualNotes: ManualViolinNote[],
     settings: ViolinVisualizerSettings,
   ): boolean {
     let animating = false;
+    const isSounding = isPlaying || manualNotes.length > 0;
 
     this.stringLabelGroup.visible = settings.showStringLabels;
     this.fingerMarkersGroup.visible = settings.showFingerMarkers;
@@ -684,16 +700,37 @@ export class ViolinGeometry3D {
     const stringTargetEnergy = [0, 0, 0, 0];
     const msPerBeat = 60000 / Math.max(30, effectiveBpm || 100);
 
-    for (const plan of activePlans) {
-      const si = plan.stringIndex;
-      const elapsedMs = Math.max(0, (currentBeat - plan.startBeat) * msPerBeat);
-      const rollMs = plan.chordRollOffsetMs ?? 0;
-      const t = 1 - Math.pow(2, -Math.max(0, plan.semitoneOffset) / 12);
-      stringStopT[si] = Math.max(stringStopT[si], t);
-      // On rolled 3/4-note chords, ignite each string as the bow hair catches it low -> high
-      if (rollMs <= 5 || elapsedMs >= rollMs - 8) {
-        stringActive[si] = true;
-        stringTargetEnergy[si] = Math.max(stringTargetEnergy[si], clamp(plan.velocity, 0.35, 1.0));
+    if (isPlaying) {
+      for (const plan of activePlans) {
+        const si = plan.stringIndex;
+        const elapsedMs = Math.max(0, (currentBeat - plan.startBeat) * msPerBeat);
+        const rollMs = plan.chordRollOffsetMs ?? 0;
+        const t = 1 - Math.pow(2, -Math.max(0, plan.semitoneOffset) / 12);
+        stringStopT[si] = Math.max(stringStopT[si], t);
+        // On rolled 3/4-note chords, ignite each string as the bow hair catches it low -> high
+        if (rollMs <= 5 || elapsedMs >= rollMs - 8) {
+          stringActive[si] = true;
+          const durationSec = (plan.durationBeats / Math.max(20, effectiveBpm || 100)) * 60;
+          const physics = computeViolinBowPhysics({
+            durationSec,
+            velocity: plan.velocity,
+            articulation: plan.articulation,
+            bowDirection: plan.bowDirection,
+            stringIndex: si,
+          });
+          const progress = clamp(
+            (currentBeat - plan.startBeat) / Math.max(0.05, plan.durationBeats),
+            0,
+            1,
+          );
+          const weight = sampleBowWeightProfile(progress, physics);
+          const coupledEnergy = clamp(
+            clamp(plan.velocity, 0.32, 1.0) * physics.speedLoudnessFactor * weight,
+            0.22,
+            1.05,
+          );
+          stringTargetEnergy[si] = Math.max(stringTargetEnergy[si], coupledEnergy);
+        }
       }
     }
 
@@ -706,51 +743,58 @@ export class ViolinGeometry3D {
       stringTargetEnergy[si] = Math.max(stringTargetEnergy[si], 0.85);
     }
 
-    // 1. Animate vibrating sounding-length string overlays
+    // 1. Animate vibrating sounding-length string overlays pinned strictly to [stopT..1.0]
     const attackRate = 1 - Math.exp(-dt / 0.04);
-    const decayRate = 1 - Math.exp(-dt / 0.20);
+    const decayRate = 1 - Math.exp(-dt / (isSounding ? 0.18 : 0.06));
 
     for (let i = 0; i < 4; i++) {
       const sv = this.strings[i];
-      const targetE = stringTargetEnergy[i];
+      const targetE = isSounding ? stringTargetEnergy[i] : 0;
       sv.energy += (targetE - sv.energy) * (targetE > sv.energy ? attackRate : decayRate);
       if (sv.energy < 0.005 && targetE === 0) sv.energy = 0;
       if (stringActive[i]) sv.stopT = stringStopT[i];
 
-      sv.material.opacity = sv.energy * 0.86;
+      sv.material.opacity = sv.energy * 0.84;
       sv.vibratingMesh.visible = sv.energy > 0.005;
 
       if (sv.energy > 0.005) {
         animating = true;
         const freq = 34 + i * 11;
-        sv.vibPhase += dt * freq;
-        const amp = (0.015 - i * 0.002) * sv.energy;
+        if (isSounding) sv.vibPhase += dt * freq;
+        // Tight realistic physical amplitude (G=0.0052 -> E=0.0028), purely along bow-hair tangent
+        const amp = isSounding ? (0.0052 - i * 0.0008) * sv.energy : 0;
         const pos = sv.vibratingGeom.attributes.position as THREE.BufferAttribute;
-        const base = sv.basePositions;
-        const stopT = sv.stopT;
-        const span = Math.max(0.08, 1 - stopT);
+        const stopT = clamp(sv.stopT, 0, 0.92);
+        const spanT = 1.0 - stopT;
         const waveVal = Math.sin(sv.vibPhase);
-        const overtoneVal = Math.sin(sv.vibPhase * 2.07) * 0.26;
+        const overtoneVal = Math.sin(sv.vibPhase * 2.07) * 0.24;
+
+        const nx = STRING_NUT_X[i];
+        const ny = STRING_NUT_Y[i];
+        const dx = STRING_BRIDGE_X[i] - nx;
+        const dy = STRING_BRIDGE_Y[i] - ny;
+        const tanX = sv.tangentX;
+        const tanY = sv.tangentY;
+        const uArr = sv.vertexU;
+        const rxArr = sv.vertexRadialX;
+        const ryArr = sv.vertexRadialY;
 
         for (let v = 0; v < pos.count; v++) {
-          const wz = base[v * 3 + 2];
-          const t = (wz - NUT_Z) / SCALE_LENGTH;
-          if (t >= stopT && t <= 1.0) {
-            const localU = (t - stopT) / span;
-            const env = Math.sin(Math.PI * localU);
-            const env2 = Math.sin(2 * Math.PI * localU);
-            const disp = amp * (env * waveVal + env2 * overtoneVal);
-            pos.setXYZ(v, base[v * 3] + disp, base[v * 3 + 1] + disp * 0.3, wz);
-          } else {
-            // Collapse stopped-behind-finger section slightly below surface so only active sounding length glows
-            pos.setXYZ(v, base[v * 3], base[v * 3 + 1] - 0.04, wz);
-          }
+          const localU = uArr[v]; // [0..1] mapped strictly onto [stopT..1.0]
+          const t = stopT + localU * spanT;
+          const cx = nx + dx * t;
+          const cy = ny + dy * t;
+          const cz = NUT_Z + SCALE_LENGTH * t;
+          const env = Math.sin(Math.PI * localU);
+          const env2 = Math.sin(2 * Math.PI * localU);
+          const disp = amp * (env * waveVal + env2 * overtoneVal);
+          pos.setXYZ(v, cx + rxArr[v] + disp * tanX, cy + ryArr[v] + disp * tanY, cz);
         }
         pos.needsUpdate = true;
       }
     }
 
-    // 2. Update active fingertip domes & open-string nut rings
+    // 2. Update active fingertip domes & open-string nut rings (static when paused so player can inspect)
     for (let i = 0; i < 4; i++) {
       this.openNutRings[i].visible = false;
     }
@@ -766,9 +810,9 @@ export class ViolinGeometry3D {
       if (finger === 0 || semitoneOffset <= 0) {
         const ring = this.openNutRings[stringIndex];
         ring.visible = true;
-        const pulse = 1 + Math.sin(elapsedTime * 7.5) * 0.1;
+        const pulse = isSounding ? 1 + Math.sin(elapsedTime * 7.5) * 0.1 : 1;
         ring.scale.set(pulse, pulse, pulse);
-        animating = true;
+        if (isSounding) animating = true;
         return;
       }
       if (slotIdx >= FINGER_POOL_SIZE) return;
@@ -776,7 +820,7 @@ export class ViolinGeometry3D {
       slot.group.visible = true;
 
       const vibOsc =
-        vibratoDepth > 0.02
+        isSounding && vibratoDepth > 0.02
           ? Math.sin(elapsedTime * 36 + stringIndex * 1.3) * 0.022 * vibratoDepth
           : 0;
       const pt = getStringPointAtSemitone(stringIndex, semitoneOffset);
@@ -784,9 +828,9 @@ export class ViolinGeometry3D {
 
       const colorHex = VIOLIN_STRING_COLORS[stringIndex];
       slot.padMat.emissive.setHex(colorHex);
-      slot.padMat.emissiveIntensity = 0.8 + Math.sin(elapsedTime * 9) * 0.14;
+      slot.padMat.emissiveIntensity = isSounding ? 0.8 + Math.sin(elapsedTime * 9) * 0.14 : 0.78;
       slot.ringMat.color.setHex(colorHex);
-      const ringScale = 1 + Math.sin(elapsedTime * 8) * 0.12;
+      const ringScale = isSounding ? 1 + Math.sin(elapsedTime * 8) * 0.12 : 1;
       slot.ringMesh.scale.set(ringScale, ringScale, 1);
 
       const badgeKey = `${finger}:${stringIndex}`;
@@ -795,7 +839,7 @@ export class ViolinGeometry3D {
         slot.badgeMat.needsUpdate = true;
         slot.lastBadgeKey = badgeKey;
       }
-      if (vibratoDepth > 0.02) animating = true;
+      if (isSounding && vibratoDepth > 0.02) animating = true;
     };
 
     for (const plan of activePlans) {

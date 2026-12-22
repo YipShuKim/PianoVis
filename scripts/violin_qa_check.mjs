@@ -307,6 +307,46 @@ try {
       }
     }
 
+    // Tempo & rhythmic onset-density sanity audit (catches double-time / half-time BPM errors)
+    const bpmVal = Number(entry.bpm);
+    if (!Number.isFinite(bpmVal) || bpmVal < 30 || bpmVal > 240) {
+      errors.push(`${label}: invalid bpm=${entry.bpm} (expected 30..240)`);
+    } else {
+      const onsetBeats = [...onsetCounts.keys()]
+        .map((bk) => bk / 32)
+        .sort((a, b) => a - b);
+      const totalBeatsVal = Number(scoreJson.totalBeats ?? entry.totalBeats ?? 0);
+      const winBeats = (4 * bpmVal) / 60;
+      const winRates = [];
+      for (
+        let wb = 0;
+        wb < totalBeatsVal - winBeats * 0.5;
+        wb += Math.max(1, winBeats * 0.5)
+      ) {
+        const cnt = onsetBeats.filter((o) => o >= wb && o < wb + winBeats).length;
+        if (cnt >= 2) winRates.push(cnt / 4);
+      }
+      winRates.sort((a, b) => a - b);
+      const p80Idx = winRates.length > 0 ? Math.floor((winRates.length - 1) * 0.8) : 0;
+      const p80OnsetsPerSec = winRates.length > 0 ? winRates[p80Idx] : 0;
+
+      const markingText = String(entry.tempoMarking ?? '');
+      const isPureLyricalOrTango =
+        /\b(?:adagio|largo|lento|grave|tango|andante|andantino|sarabanda?|siciliana?|lullaby|notturno|dolce|poco lento)\b/i.test(
+          markingText,
+        ) && !/[-–—]|presto|allegro|vivace/i.test(markingText);
+
+      if (isPureLyricalOrTango && p80OnsetsPerSec > 5.5) {
+        errors.push(
+          `${label}: double-time tempo anomaly on '${markingText}' (bpm=${bpmVal}, p80OnsetsPerSec=${p80OnsetsPerSec.toFixed(2)} > 5.5)`,
+        );
+      } else if (p80OnsetsPerSec > 12.5) {
+        errors.push(
+          `${label}: extreme playback rate anomaly (bpm=${bpmVal}, p80OnsetsPerSec=${p80OnsetsPerSec.toFixed(2)} > 12.5)`,
+        );
+      }
+    }
+
     // Accumulate polyphony metrics
     const sizes = [...onsetCounts.values()];
     const dsCount = sizes.filter((c) => c === 2).length;

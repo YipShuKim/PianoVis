@@ -62,7 +62,7 @@ function isScoreJsonPath(pathname) {
 }
 
 function isAudioAssetPath(pathname) {
-  return /^\/audio\/(?:salamander\/[^/]+\.mp3|solfege\/[^/]+)$/.test(pathname);
+  return /^\/audio\/(?:salamander\/[^/]+\.mp3|violin\/[^/]+\.mp3|solfege\/[^/]+)$/.test(pathname);
 }
 
 function parseScorePathname(pathname) {

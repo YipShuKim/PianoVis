@@ -722,6 +722,15 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false);
   const [mountStage, setMountStage] = useState(false);
   const pendingPlayRef = useRef(false);
+  const autoPlayTimerRef = useRef<number | null>(null);
+  const autoPlayCancelledRef = useRef(false);
+
+  const clearAutoPlayTimer = useCallback(() => {
+    if (autoPlayTimerRef.current !== null) {
+      window.clearTimeout(autoPlayTimerRef.current);
+      autoPlayTimerRef.current = null;
+    }
+  }, []);
 
   // A-B Loop state
   const [loopA, setLoopA] = useState<number | null>(null);
@@ -894,11 +903,17 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     });
     engine.loadSong(song);
 
-    // Reset A-B loop when switching songs
+    // Reset A-B loop & auto-play state when switching songs
+    clearAutoPlayTimer();
+    autoPlayCancelledRef.current = false;
+    setNeedsAudioUnlock(false);
     setLoopA(null);
     setLoopB(null);
     lastHudKeyRef.current = '';
     setActiveHud(null);
+
+    // Warm violin samples & audio context during the 500 ms settle window
+    void violinAudio.ensureReady();
 
     let lastSheetUpdateMs = 0;
 
@@ -964,6 +979,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         bowDirection: plan?.bowDirection,
         stringIndex: plan?.stringIndex,
         durationSec,
+        chordSize: plan?.chordSize,
       });
     });
 
@@ -986,6 +1002,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     });
 
     return () => {
+      clearAutoPlayTimer();
       pendingPlayRef.current = false;
       unsubSnap();
       unsubNoteOn();
@@ -1005,7 +1022,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         // Ignore cleanup errors
       }
     };
-  }, [song, syncDomFromSnapshot]);
+  }, [song, syncDomFromSnapshot, clearAutoPlayTimer]);
 
   // Propagate settings changes to PlaybackEngine
   useEffect(() => {
@@ -1054,38 +1071,69 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     };
   }, []);
 
-  const ensureAudioAndPlay = useCallback(async () => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    pendingPlayRef.current = true;
-    try {
-      await violinAudio.ensureReady();
-      const sharedCtx = violinAudio.getAudioContext?.();
-      const sharedLimiter = violinAudio.getMasterLimiterInput?.();
-      if (sharedCtx) {
-        metronomeAudio.ensureStarted(sharedCtx, sharedLimiter ?? null);
-      } else {
-        metronomeAudio.ensureStarted();
+  const ensureAudioAndPlay = useCallback(
+    async (opts?: { isAutoPlay?: boolean }) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      pendingPlayRef.current = true;
+      try {
+        await violinAudio.ensureReady();
+        await violinAudio.awaitSamplesReady(700);
+        const sharedCtx = violinAudio.getAudioContext?.();
+        const sharedLimiter = violinAudio.getMasterLimiterInput?.();
+        if (sharedCtx) {
+          metronomeAudio.ensureStarted(sharedCtx, sharedLimiter ?? null);
+        } else {
+          metronomeAudio.ensureStarted();
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
-    if (!pendingPlayRef.current || engineRef.current !== engine) return;
-    pendingPlayRef.current = false;
-    if (!violinAudio.isRunning()) {
-      setNeedsAudioUnlock(true);
-    } else {
-      setNeedsAudioUnlock(false);
-    }
-    engine.resetClockTracker();
-    const snap = engine.getSnapshot();
-    if (snap.currentBeat >= snap.totalBeats - 0.05) {
-      engine.seekBeat(0);
-    }
-    engine.play();
-  }, []);
+      if (!pendingPlayRef.current || engineRef.current !== engine) return;
+      pendingPlayRef.current = false;
+      if (!violinAudio.isRunning()) {
+        setNeedsAudioUnlock(true);
+        if (opts?.isAutoPlay) {
+          // Respect browser autoplay policy on cold direct URL loads:
+          // never silently advance the playhead while audio is suspended.
+          return;
+        }
+      } else {
+        setNeedsAudioUnlock(false);
+      }
+      engine.resetClockTracker();
+      const snap = engine.getSnapshot();
+      if (snap.currentBeat >= snap.totalBeats - 0.05) {
+        engine.seekBeat(0);
+      }
+      engine.play();
+    },
+    [],
+  );
+
+  // Auto-play 500 ms after stage mounts (matching PianoVis VisualizerPage)
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!mountStage || !engine || autoPlayCancelledRef.current) return;
+    clearAutoPlayTimer();
+    autoPlayTimerRef.current = window.setTimeout(() => {
+      autoPlayTimerRef.current = null;
+      if (
+        document.hidden ||
+        autoPlayCancelledRef.current ||
+        engineRef.current !== engine
+      ) {
+        return;
+      }
+      if (engine.getSnapshot().isPlaying) return;
+      void ensureAudioAndPlay({ isAutoPlay: true });
+    }, 500);
+    return clearAutoPlayTimer;
+  }, [mountStage, song, ensureAudioAndPlay, clearAutoPlayTimer]);
 
   const handleTogglePlay = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayCancelledRef.current = true;
     const engine = engineRef.current;
     if (!engine) return;
     if (engine.getSnapshot().isPlaying) {
@@ -1096,9 +1144,11 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     } else {
       void ensureAudioAndPlay();
     }
-  }, [ensureAudioAndPlay]);
+  }, [clearAutoPlayTimer, ensureAudioAndPlay]);
 
   const handleRestart = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayCancelledRef.current = true;
     const engine = engineRef.current;
     if (!engine) return;
     const wasPlaying = engine.getSnapshot().isPlaying;
@@ -1110,14 +1160,19 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     if (!wasPlaying) {
       void ensureAudioAndPlay();
     }
-  }, [ensureAudioAndPlay]);
+  }, [clearAutoPlayTimer, ensureAudioAndPlay]);
 
-  const handleSeekBeat = useCallback((beat: number) => {
-    engineRef.current?.seekBeat(beat);
-    if (settingsRef.current.mode === 'sheet') {
-      setSheetSnapshot(snapshotRef.current);
-    }
-  }, []);
+  const handleSeekBeat = useCallback(
+    (beat: number) => {
+      clearAutoPlayTimer();
+      autoPlayCancelledRef.current = true;
+      engineRef.current?.seekBeat(beat);
+      if (settingsRef.current.mode === 'sheet') {
+        setSheetSnapshot(snapshotRef.current);
+      }
+    },
+    [clearAutoPlayTimer],
+  );
 
   const handleResetCamera = useCallback(() => {
     setCameraResetNonce((n) => n + 1);
@@ -1144,6 +1199,8 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   }, [loopA, loopB, song.totalBeats]);
 
   const handleBack = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayCancelledRef.current = true;
     pendingPlayRef.current = false;
     engineRef.current?.pause();
     try {
@@ -1153,7 +1210,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       // ignore
     }
     onBackHome();
-  }, [onBackHome]);
+  }, [clearAutoPlayTimer, onBackHome]);
 
   // Interactive fingerboard play
   const handleUserNoteOn = useCallback(

@@ -43,8 +43,11 @@ const { outputFiles } = buildSync({
         clearViolinRuntimeCachesForTest,
       } from './utils/violinModelCache';
       export {
+        AUDIO_CACHE_NAME,
+        VIOLIN_AUDIO_URLS,
         getCachedViolinPlayerModule,
         loadViolinPlayerModule,
+        prefetchViolinAudio,
         preloadViolinAssets,
         scheduleIdleViolinPreload,
         scheduleIdlePlayerPreload,
@@ -179,10 +182,13 @@ function loadSwSandbox(options = {}) {
       isHashedStaticAsset,
       isModelAssetPath,
       isScoreJsonPath,
+      isAudioAssetPath,
       isCacheableResponse,
       handleModelAsset,
+      handleAudioAsset,
       handleScoreJson,
       readStoredModelsHash,
+      readStoredAudioHash,
       writeStoredManifest,
       syncScoresManifest,
     };`,
@@ -751,6 +757,154 @@ test('loadViolinPlayerModule and scheduleIdleViolinPreload cache ViolinVisualize
     globalThis.window = origWindow;
     globalThis.document = origDocument;
   }
+
+  mod.resetPlayerModuleCacheForTest();
+});
+
+test('public/sw.js caches /audio/violin/*.mp3 in persistent pianovis-audio-v1 with zero second fetch', async () => {
+  const fetched = [];
+  let currentAudioHash = 'violin-audio-h1';
+  const { sw, caches } = loadSwSandbox({
+    fetch: async (input) => {
+      const url = typeof input === 'string' ? input : input.url;
+      const pathname = new URL(url, 'https://piano.ypw.io').pathname;
+      fetched.push(pathname);
+      if (/^\/audio\/violin\/[^/]+\.mp3$/.test(pathname)) {
+        return new Response(new Uint8Array([0x49, 0x44, 0x33, 0x04, 0x00, 0x00]), {
+          status: 200,
+          headers: { 'content-type': 'audio/mpeg' },
+        });
+      }
+      if (pathname === '/scores-manifest.json') {
+        return new Response(
+          JSON.stringify({
+            version: `v-${currentAudioHash}`,
+            audioHash: currentAudioHash,
+            scores: {},
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    },
+  });
+
+  assert.equal(sw.AUDIO_CACHE, 'pianovis-audio-v1');
+  assert.equal(mod.VIOLIN_AUDIO_URLS.length, 15);
+  for (const url of mod.VIOLIN_AUDIO_URLS) {
+    assert.equal(sw.isAudioAssetPath(url), true, `expected SW to match violin sample ${url}`);
+  }
+  assert.equal(sw.isAudioAssetPath('/audio/violin/ATTRIBUTION.md'), false);
+
+  const scoreCache = await caches.open(sw.SCORE_CACHE);
+  await sw.writeStoredManifest(scoreCache, {
+    version: 'v1',
+    audioHash: currentAudioHash,
+    scores: {},
+  });
+
+  // 1st request to /audio/violin/A4.mp3 fetches from network and stores into pianovis-audio-v1
+  const reqA4 = new Request('https://piano.ypw.io/audio/violin/A4.mp3');
+  const res1 = await sw.handleAudioAsset(reqA4, '/audio/violin/A4.mp3');
+  assert.equal(res1.status, 200);
+  assert.equal(fetched.filter((p) => p === '/audio/violin/A4.mp3').length, 1);
+
+  // 2nd request serves directly from pianovis-audio-v1 with ZERO network fetches
+  const res2 = await sw.handleAudioAsset(reqA4, '/audio/violin/A4.mp3');
+  assert.equal(res2.status, 200);
+  assert.equal(
+    fetched.filter((p) => p === '/audio/violin/A4.mp3').length,
+    1,
+    'cached violin MP3 sample must not trigger a second network fetch',
+  );
+
+  const audioCache = await caches.open('pianovis-audio-v1');
+  assert.ok(await audioCache.match('/audio/violin/A4.mp3'));
+  assert.equal(await sw.readStoredAudioHash(audioCache), 'violin-audio-h1');
+
+  // Manifest audioHash update purges stale violin MP3s from pianovis-audio-v1
+  currentAudioHash = 'violin-audio-h2';
+  const syncRes = await sw.syncScoresManifest({ force: true });
+  assert.equal(syncRes.ok, true);
+  assert.equal(syncRes.audioHashChanged, true);
+  const audioCacheAfter = await caches.open('pianovis-audio-v1');
+  assert.equal(await audioCacheAfter.match('/audio/violin/A4.mp3'), undefined);
+});
+
+test('prefetchViolinAudio warms all 15 violin MP3s into pianovis-audio-v1 with concurrency <= 4, skips cached entries, and respects saveData', async () => {
+  mod.resetPlayerModuleCacheForTest();
+  assert.equal(mod.AUDIO_CACHE_NAME, 'pianovis-audio-v1');
+  assert.equal(mod.VIOLIN_AUDIO_URLS.length, 15);
+
+  const { caches } = createMemoryCacheStorage();
+  const audioCache = await caches.open(mod.AUDIO_CACHE_NAME);
+  await audioCache.put(
+    '/audio/violin/A4.mp3',
+    new Response(new Uint8Array([0x49, 0x44, 0x33]), {
+      status: 200,
+      headers: { 'content-type': 'audio/mpeg' },
+    }),
+  );
+
+  // 1. saveData=true skips all network fetches
+  const saveDataSummary = await mod.prefetchViolinAudio({
+    saveData: true,
+    cachesApi: caches,
+    fetchFn: async () => {
+      throw new Error('must not fetch violin audio when saveData=true');
+    },
+  });
+  assert.equal(saveDataSummary.total, 15);
+  assert.equal(saveDataSummary.fetched, 0);
+  assert.equal(saveDataSummary.skipped, 15);
+
+  // 2. Prefetches remaining 14 violin MP3s with concurrency <= 4 and skips pre-cached A4.mp3
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const fetchedUrls = [];
+  const summary = await mod.prefetchViolinAudio({
+    saveData: false,
+    cachesApi: caches,
+    concurrency: 4,
+    fetchFn: async (url) => {
+      fetchedUrls.push(url);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 6));
+      inFlight -= 1;
+      return new Response(new Uint8Array([0x49, 0x44, 0x33, 0x04]), {
+        status: 200,
+        headers: { 'content-type': 'audio/mpeg' },
+      });
+    },
+  });
+
+  assert.equal(summary.total, 15);
+  assert.equal(summary.skipped, 1);
+  assert.equal(summary.fetched, 14);
+  assert.equal(summary.failed, 0);
+  assert.equal(fetchedUrls.includes('/audio/violin/A4.mp3'), false);
+  assert.ok(
+    maxInFlight <= 4 && maxInFlight >= 2,
+    `expected bounded concurrency <= 4, got ${maxInFlight}`,
+  );
+
+  // 3. Re-running skips all 15 with ZERO network fetches
+  let repeatFetches = 0;
+  const summary2 = await mod.prefetchViolinAudio({
+    saveData: false,
+    cachesApi: caches,
+    fetchFn: async () => {
+      repeatFetches += 1;
+      return new Response(new Uint8Array([1]), {
+        status: 200,
+        headers: { 'content-type': 'audio/mpeg' },
+      });
+    },
+  });
+  assert.equal(repeatFetches, 0);
+  assert.equal(summary2.skipped, 15);
+  assert.equal(summary2.fetched, 0);
 
   mod.resetPlayerModuleCacheForTest();
 });

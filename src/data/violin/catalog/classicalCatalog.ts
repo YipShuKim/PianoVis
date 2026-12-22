@@ -7503,7 +7503,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 10,
     "difficultyLabel": "10 级",
-    "bpm": 82,
+    "bpm": 136,
     "tempoMarking": "Alla breve (Fuga)",
     "timeSignature": {
       "numerator": 2,
@@ -12483,7 +12483,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 8,
     "difficultyLabel": "8 级",
-    "bpm": 118,
+    "bpm": 162,
     "tempoMarking": "Allegro assai",
     "timeSignature": {
       "numerator": 9,
@@ -13728,7 +13728,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 8,
     "difficultyLabel": "8 级",
-    "bpm": 120,
+    "bpm": 92,
     "tempoMarking": "Allegro assai",
     "timeSignature": {
       "numerator": 3,
@@ -16633,7 +16633,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 8,
     "difficultyLabel": "8 级",
-    "bpm": 124,
+    "bpm": 192,
     "tempoMarking": "Presto",
     "timeSignature": {
       "numerator": 4,
@@ -19555,7 +19555,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 8,
     "difficultyLabel": "8 级",
-    "bpm": 126,
+    "bpm": 176,
     "tempoMarking": "Presto",
     "timeSignature": {
       "numerator": 4,
@@ -21215,7 +21215,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 6,
     "difficultyLabel": "6 级",
-    "bpm": 120,
+    "bpm": 176,
     "tempoMarking": "Allegro",
     "timeSignature": {
       "numerator": 4,
@@ -23811,7 +23811,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 8,
     "difficultyLabel": "8 级",
-    "bpm": 112,
+    "bpm": 126,
     "tempoMarking": "Allegro (Danza pastorale)",
     "timeSignature": {
       "numerator": 12,
@@ -24226,7 +24226,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 9,
     "difficultyLabel": "9 级",
-    "bpm": 96,
+    "bpm": 66,
     "tempoMarking": "Allegro non molto – Allegro",
     "timeSignature": {
       "numerator": 3,
@@ -25760,7 +25760,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 9,
     "difficultyLabel": "9 级",
-    "bpm": 112,
+    "bpm": 78,
     "tempoMarking": "Allegro (La caccia)",
     "timeSignature": {
       "numerator": 3,
@@ -26175,7 +26175,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 9,
     "difficultyLabel": "9 级",
-    "bpm": 108,
+    "bpm": 74,
     "tempoMarking": "Allegro non molto",
     "timeSignature": {
       "numerator": 4,
@@ -27005,7 +27005,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 9,
     "difficultyLabel": "9 级",
-    "bpm": 120,
+    "bpm": 74,
     "tempoMarking": "Allegro",
     "timeSignature": {
       "numerator": 3,
@@ -32815,7 +32815,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 10,
     "difficultyLabel": "10 级",
-    "bpm": 144,
+    "bpm": 220,
     "tempoMarking": "Adagio sostenuto – Presto",
     "timeSignature": {
       "numerator": 3,
@@ -33237,7 +33237,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 10,
     "difficultyLabel": "10 级",
-    "bpm": 138,
+    "bpm": 208,
     "tempoMarking": "Finale: Presto",
     "timeSignature": {
       "numerator": 6,
@@ -35789,7 +35789,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 10,
     "difficultyLabel": "10 级",
-    "bpm": 132,
+    "bpm": 164,
     "tempoMarking": "Allegro molto appassionato",
     "timeSignature": {
       "numerator": 2,
@@ -38328,7 +38328,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 7,
     "difficultyLabel": "7 级",
-    "bpm": 108,
+    "bpm": 138,
     "tempoMarking": "Tempo di Valse (con moto)",
     "timeSignature": {
       "numerator": 3,
@@ -39754,7 +39754,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "classical",
     "difficulty": 8,
     "difficultyLabel": "8 级",
-    "bpm": 120,
+    "bpm": 162,
     "tempoMarking": "Allegro vivace assai",
     "timeSignature": {
       "numerator": 6,

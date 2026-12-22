@@ -202,8 +202,31 @@ try {
       leftSpecs, lhPose.palmPos, lhPose.palmQuat, lhStates, lhPose.targetWorld,
     );
 
-    // Biomechanical under-neck cradle assertions on low-position active stopping frames (Pos 1–2)
+    // Biomechanical forearm & hand-frame assertions across ALL positions (Pos 1–7)
     const stoppedPlans = activePlans.filter((p) => p.finger > 0 && p.semitoneOffset > 0);
+    if (stoppedPlans.length > 0) {
+      const zAxisAll = solver.rotateVecByQuat({ x: 0, y: 0, z: 1 }, lhPose.palmQuat);
+      const yAxisAll = solver.rotateVecByQuat({ x: 0, y: 1, z: 0 }, lhPose.palmQuat);
+      if (zAxisAll.x > 0.42 || zAxisAll.y > -0.24 || zAxisAll.z < 0.40) {
+        gripViolations++;
+        if (violationSamples.length < 15) {
+          violationSamples.push(`[GRIP-HIGH-FOREARM] ${label} zAxis=[${zAxisAll.x.toFixed(3)},${zAxisAll.y.toFixed(3)},${zAxisAll.z.toFixed(3)}]`);
+        }
+      }
+      if (yAxisAll.x < 0.42) {
+        gripViolations++;
+        if (violationSamples.length < 15) {
+          violationSamples.push(`[GRIP-HIGH-DORSUM] ${label} yAxis.x=${yAxisAll.x.toFixed(3)} < 0.42`);
+        }
+      }
+      if (lhPose.palmPos.z > solver.VIOLIN_BODY_Z_MIN && lhStates[0].tipWorld.y > lhStates[0].j0World.y + 0.15) {
+        gripViolations++;
+        if (violationSamples.length < 15) {
+          violationSamples.push(`[GRIP-HIGH-THUMB] ${label} tipY=${lhStates[0].tipWorld.y.toFixed(3)} > j0Y+0.15=${(lhStates[0].j0World.y + 0.15).toFixed(3)}`);
+        }
+      }
+    }
+    // Biomechanical under-neck cradle assertions on low-position active stopping frames (Pos 1–2)
     if (stoppedPlans.length > 0 && stoppedPlans.every((p) => p.position <= 2 && p.semitoneOffset <= 4)) {
       const fbTopAtPalm = solver.getViolinFingerboardTopY(
         solver.clamp(lhPose.palmPos.z, solver.NUT_Z, solver.FINGERBOARD_END_Z),

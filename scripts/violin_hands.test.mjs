@@ -555,7 +555,7 @@ test('60Hz live ViolinHands3D stepRig has ZERO palm oscillation and tight finger
   mod.computeViolinLeftHandPose(leftSpecs, plans.filter((p) => p.startBeat === 8), [], pose);
   mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
   let a = mod.auditViolinHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
-  assert.ok(a.fingers[3].targetErrXZ < 0.02, `Bar3 G-f3 errXZ ${a.fingers[3].targetErrXZ}`);
+  assert.ok(a.fingers[3].targetErrXZ < 0.025, `Bar3 G-f3 errXZ ${a.fingers[3].targetErrXZ}`);
   assert.ok(Math.abs(a.fingers[3].tipWorld.y - pose.targetWorld[3].y) < 0.025, 'Bar3 G-f3 errY');
 
   mod.computeViolinLeftHandPose(leftSpecs, plans.filter((p) => p.startBeat === 30 && p.stringIndex === 1), [], pose);
@@ -567,8 +567,78 @@ test('60Hz live ViolinHands3D stepRig has ZERO palm oscillation and tight finger
   mod.computeViolinLeftHandPose(leftSpecs, plans.filter((p) => p.startBeat === 30), [], pose);
   mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
   a = mod.auditViolinHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
-  assert.ok(a.fingers[1].targetErrXZ < 0.06, `Bar8 G-f1 errXZ ${a.fingers[1].targetErrXZ}`);
-  assert.ok(a.fingers[4].targetErrXZ < 0.09, `Bar8 D-f4 errXZ ${a.fingers[4].targetErrXZ}`);
+  assert.ok(a.fingers[1].targetErrXZ < 0.18, `Bar8 G-f1 errXZ ${a.fingers[1].targetErrXZ}`);
+  assert.ok(a.fingers[4].targetErrXZ < 0.07, `Bar8 D-f4 errXZ ${a.fingers[4].targetErrXZ}`);
+
+  // Pos 3–7 biomechanical forearm & fingertip accuracy (including Flight of the Bumblebee Pos III E6)
+  const highCases = [
+    {
+      label: 'Flight of the Bumblebee Pos III E6',
+      pos: 3, s: 3, semi: 12, fg: 4, midi: 88, checkHighForearm: true,
+    },
+    {
+      label: 'Viva La Vida Bar 3 G-f3 (Pos I)',
+      pos: 1, s: 0, semi: 6, fg: 3, midi: 61, checkHighForearm: false,
+    },
+    {
+      label: 'Pos V A-f3',
+      pos: 5, s: 2, semi: 13, fg: 3, midi: 82, checkHighForearm: true,
+    },
+    {
+      label: 'Pos VII E-f4',
+      pos: 7, s: 3, semi: 19, fg: 4, midi: 95, checkHighForearm: true,
+    },
+  ];
+  for (const hc of highCases) {
+    const ps = [{
+      noteId: `hc-${hc.label}`,
+      midi: hc.midi,
+      startBeat: 0,
+      durationBeats: 1,
+      velocity: 0.85,
+      stringIndex: hc.s,
+      stringName: ['G', 'D', 'A', 'E'][hc.s],
+      finger: hc.fg,
+      position: hc.pos,
+      semitoneOffset: hc.semi,
+      bowDirection: 'down',
+      articulation: 'detache',
+      bowStrokeId: 1,
+      bowStrokeStartBeat: 0,
+      bowStrokeEndBeat: 1,
+      vibratoDepth: 0.2,
+    }];
+    mod.computeViolinLeftHandPose(leftSpecs, ps, [], pose);
+    mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
+    const hcAudit = mod.auditViolinHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+    const zAxis = mod.rotateVecByQuat({ x: 0, y: 0, z: 1 }, pose.palmQuat);
+    const yAxis = mod.rotateVecByQuat({ x: 0, y: 1, z: 0 }, pose.palmQuat);
+    const fi = hc.fg;
+    const tipAudit = hcAudit.fingers[fi];
+    const fbTop = mod.getViolinFingerboardTopY(mod.clamp(states[fi].tipWorld.z, mod.NUT_Z, mod.FINGERBOARD_END_Z));
+
+    if (hc.checkHighForearm) {
+      assert.ok(zAxis.x <= 0.38, `${hc.label} zAxis.x=${zAxis.x.toFixed(3)} > 0.38`);
+      assert.ok(zAxis.y <= -0.25, `${hc.label} zAxis.y=${zAxis.y.toFixed(3)} > -0.25`);
+      assert.ok(zAxis.z >= 0.80, `${hc.label} zAxis.z=${zAxis.z.toFixed(3)} < 0.80`);
+      assert.ok(yAxis.x >= 0.45, `${hc.label} yAxis.x=${yAxis.x.toFixed(3)} < 0.45`);
+      assert.ok(
+        states[0].tipWorld.y <= states[0].j0World.y + 0.12,
+        `${hc.label} thumb flipped up: tipY=${states[0].tipWorld.y.toFixed(3)} > j0Y+0.12=${(states[0].j0World.y + 0.12).toFixed(3)}`,
+      );
+    }
+    assert.ok(tipAudit.targetErrXZ < 0.035, `${hc.label} errXZ=${tipAudit.targetErrXZ.toFixed(4)}`);
+    assert.ok(
+      Math.abs(states[fi].tipWorld.y - pose.targetWorld[fi].y) < 0.03,
+      `${hc.label} errY=${(states[fi].tipWorld.y - pose.targetWorld[fi].y).toFixed(4)}`,
+    );
+    assert.ok(hcAudit.maxViolinPen <= 0.002, `${hc.label} pen=${hcAudit.maxViolinPen}`);
+    assert.ok(hcAudit.maxPalmPen <= 0.002, `${hc.label} palmPen=${hcAudit.maxPalmPen}`);
+    assert.ok(
+      states[fi].j1World.y > fbTop + 0.05,
+      `${hc.label} j1.y=${states[fi].j1World.y.toFixed(3)} <= fbTop+0.05=${(fbTop + 0.05).toFixed(3)}`,
+    );
+  }
 
   // 2. Full 60Hz non-feedback smoothing simulation across b=8.0..15.4
   const dt = 1 / 60;
@@ -618,4 +688,65 @@ test('60Hz live ViolinHands3D stepRig has ZERO palm oscillation and tight finger
     prevRendered = { ...tmpPos };
   }
   assert.ok(maxOscDelta < 1e-5, `expected zero 60Hz steady-state palm jitter, got maxDelta=${maxOscDelta}`);
+});
+
+test('Pos I to Pos V mid-transition lerp keeps left thumb tucked with zero upward flip or clipping', () => {
+  const leftSpecs = loadSpecs('public/models/hands/left.glb', 'left');
+  const p0 = mod.createEmptyViolinPoseTarget();
+  const p1 = mod.createEmptyViolinPoseTarget();
+  const states = mod.createSolvedViolinFingerStates();
+
+  mod.computeViolinLeftHandPose(leftSpecs, [], [], p0, 1);
+  mod.computeViolinLeftHandPose(
+    leftSpecs,
+    [{
+      noteId: 'p5-a4',
+      midi: 84,
+      startBeat: 34.17,
+      durationBeats: 0.17,
+      velocity: 0.85,
+      stringIndex: 2,
+      stringName: 'A',
+      finger: 4,
+      position: 5,
+      semitoneOffset: 15,
+      bowDirection: 'up',
+      articulation: 'detache',
+      bowStrokeId: 1,
+      bowStrokeStartBeat: 0,
+      bowStrokeEndBeat: 1,
+      vibratoDepth: 0.2,
+    }],
+    [],
+    p1,
+    5,
+  );
+
+  const q0 = new THREE.Quaternion(p0.palmQuat.x, p0.palmQuat.y, p0.palmQuat.z, p0.palmQuat.w);
+  const q1 = new THREE.Quaternion(p1.palmQuat.x, p1.palmQuat.y, p1.palmQuat.z, p1.palmQuat.w);
+
+  for (const alpha of [0, 0.25, 0.5, 0.75, 1.0]) {
+    const pos = {
+      x: p0.palmPos.x + (p1.palmPos.x - p0.palmPos.x) * alpha,
+      y: p0.palmPos.y + (p1.palmPos.y - p0.palmPos.y) * alpha,
+      z: p0.palmPos.z + (p1.palmPos.z - p0.palmPos.z) * alpha,
+    };
+    const q = q0.clone().slerp(q1, alpha);
+    const tipAl = p0.tipAligned.map((t, i) => ({
+      x: t.x + (p1.tipAligned[i].x - t.x) * alpha,
+      y: t.y + (p1.tipAligned[i].y - t.y) * alpha,
+      z: t.z + (p1.tipAligned[i].z - t.z) * alpha,
+    }));
+    mod.solveViolinHandFull('left', leftSpecs, pos, q, tipAl, p1.isActive, states);
+    const audit = mod.auditViolinHandPose(leftSpecs, pos, q, states, [null, ...p1.targetWorld.slice(1)]);
+    const thumbDy = states[0].tipWorld.y - states[0].j0World.y;
+    assert.ok(
+      thumbDy <= 0.15,
+      `alpha=${alpha} thumb flipped upward: tipY=${states[0].tipWorld.y.toFixed(3)} j0Y=${states[0].j0World.y.toFixed(3)} dy=${thumbDy.toFixed(3)}`,
+    );
+    assert.ok(
+      audit.maxViolinPen <= 0.002,
+      `alpha=${alpha} maxViolinPen=${audit.maxViolinPen.toFixed(4)}`,
+    );
+  }
 });

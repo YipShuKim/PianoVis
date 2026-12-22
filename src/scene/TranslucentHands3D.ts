@@ -1295,6 +1295,7 @@ export class TranslucentHands3D {
   private contactSnapshotOut?: PlaybackSnapshot & { displaySong: SongDefinition };
   private static readonly SOLVER_STEP_SEC = 1 / 60;
   private solverAccumSec = 0;
+  private lastPass4UpperHand: Hand | null = null;
 
   // Reusable zero-allocation scratch buffers for ergonomic hand-shape solver
   private readonly resolvedLeftNotes: NoteEvent[] = [];
@@ -2766,6 +2767,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     this.plannedSong = song;
     this.plannedMode = mode;
     if (songChanged) {
+      this.lastPass4UpperHand = null;
       this.chordLookup = song.keySignature
         ? buildChordSymbolLookup(song.notes, song.keySignature, song.pedalEvents)
         : undefined;
@@ -5184,7 +5186,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     let oppBoundX = sign === -1 ? Infinity : -Infinity;
     if (otherRig && !otherRig.lastMuted && !isTrueCrossing) {
       const palmEdge = otherRig.smoothPalmCenter.x + sign * 0.76 * otherRig.smoothPalmSpreadX;
-      const midBound = 0.5 * (rig.smoothPalmCenter.x + otherRig.smoothPalmCenter.x) + sign * 0.08;
+      const midBound = 0.5 * (rig.smoothPalmCenter.x + otherRig.smoothPalmCenter.x) + sign * 0.12;
       const baseBound = sign === -1 ? Math.min(palmEdge, midBound) : Math.max(palmEdge, midBound);
       if (otherRig.hasActive) {
         let extX = sign === -1 ? Infinity : -Infinity;
@@ -5216,7 +5218,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       for (let k = idx + 1; k < 5; k++) {
         if (rig.chains[k].isActive) {
           if (chain.finger === 1 && rig.hasCrossover) break;
-          const bx = rig.chains[k].lastTipWorld.x - sign * 0.05;
+          const thumbTight =
+            chain.finger === 1 &&
+            !chain.isActive &&
+            Number.isFinite(oppBoundX) &&
+            (rig.chains[k].lastTipWorld.x - oppBoundX) * sign < MIN_ADJ_TIP_GAP_X + 0.02;
+          const bx = rig.chains[k].lastTipWorld.x - sign * (thumbTight ? 0.02 : 0.05);
           if (sign === 1) hiBound = Math.min(hiBound, bx);
           else loBound = Math.max(loBound, bx);
           break;
@@ -5291,17 +5298,30 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
             const ramp = THREE.MathUtils.smoothstep(over, 0, 0.04);
             this.tmpVecB.copy(ch.lastTipWorld);
             const outerNeighbor = i < 4 ? rig.chains[i + 1] : null;
+            const oppAvail = outerNeighbor ? (outerNeighbor.lastTipWorld.x - oppBoundX) * sign : Infinity;
+            const thumbSqueezed = ch.isThumb && outerNeighbor !== null && oppAvail < MIN_ADJ_TIP_GAP_X + 0.02;
+            const adjMargin = thumbSqueezed
+              ? Math.max(0.025, oppAvail)
+              : MIN_ADJ_TIP_GAP_X + 0.02;
             const maxOutX = outerNeighbor
-              ? outerNeighbor.lastTipWorld.x - sign * (MIN_ADJ_TIP_GAP_X + 0.02)
+              ? outerNeighbor.lastTipWorld.x - sign * adjMargin
               : sign * 1e6;
             const wantX = this.tmpVecB.x + sign * (over + 0.04 * ramp);
             const clampedX = sign === 1 ? Math.min(wantX, maxOutX) : Math.max(wantX, maxOutX);
             const blocked = Math.abs(wantX - clampedX) > 1e-3;
             this.tmpVecB.x = clampedX;
-            this.tmpVecB.z += Math.min(0.14, over * 0.45 + (blocked ? 0.06 * ramp : 0));
-            this.tmpVecB.y +=
-              Math.min(0.24, over * 0.65 + (blocked ? 0.14 * ramp : 0)) +
-              (iter === 0 && ch.isThumb && otherRig?.hasActive ? 0.08 * ramp : 0);
+            if (thumbSqueezed && outerNeighbor) {
+              this.tmpVecB.z = Math.max(
+                this.tmpVecB.z + Math.min(0.22, over * 0.55 + 0.10 * ramp),
+                outerNeighbor.lastTipWorld.z + 0.44 * ramp,
+              );
+              this.tmpVecB.y += Math.min(0.18, over * 0.35 + (blocked ? 0.08 * ramp : 0));
+            } else {
+              this.tmpVecB.z += Math.min(0.14, over * 0.45 + (blocked ? 0.06 * ramp : 0));
+              this.tmpVecB.y +=
+                Math.min(0.24, over * 0.65 + (blocked ? 0.14 * ramp : 0)) +
+                (iter === 0 && ch.isThumb && otherRig?.hasActive ? 0.08 * ramp : 0);
+            }
             resolveIdleToWorld(ch, this.tmpVecB, ACTIVE_MAX_SPLAY_RAD[ch.finger] - 0.02);
           }
         }
@@ -5433,10 +5453,15 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           const ck = rig.chains[k];
           const tGap = (ck.lastTipWorld.x - c1.lastTipWorld.x) * sign;
           const j2Gap = (ck.lastJ2World.x - c1.lastJ2World.x) * sign;
-          const need1k = k === 1
+          const baseNeed1k = k === 1
             ? Math.max(MIN_ADJ_TIP_GAP_X, PHALANX_CAPSULE_R[1][2] + PHALANX_CAPSULE_R[2][2] + 0.024)
             : 0.08;
-          const def1k = Math.max(need1k - tGap, (k === 1 ? 0.20 : 0.06) - j2Gap);
+          const oppAvail1k = !c1.isActive && k === 1 && Number.isFinite(oppBoundX)
+            ? (ck.lastTipWorld.x - oppBoundX) * sign
+            : Infinity;
+          const need1k = oppAvail1k < baseNeed1k ? Math.max(0.025, oppAvail1k) : baseNeed1k;
+          const j2Need1k = k === 1 ? (oppAvail1k < 0.20 ? Math.max(0.025, oppAvail1k) : 0.20) : 0.06;
+          const def1k = Math.max(need1k - tGap, j2Need1k - j2Gap);
           if (def1k <= 1e-4) continue;
           const ramp1k = THREE.MathUtils.smoothstep(def1k, 0, 0.03);
           if (!c1.isActive) {
@@ -5521,8 +5546,16 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           const liftY = Math.max(pen > 0 ? pen + 0.08 * penRamp : 0, crowdT * Math.max(0, 0.26 - tipDy + 0.02));
           if (cA.finger === 1 && !cA.isActive && pen > 0) {
             this.tmpVecB.copy(cA.lastTipWorld);
-            this.tmpVecB.x -= sign * (pen + 0.045 * penRamp);
-            this.tmpVecB.z += 0.04 * penRamp;
+            const candX = this.tmpVecB.x - sign * (pen + 0.045 * penRamp);
+            const crossesOpp = Number.isFinite(oppBoundX) && (candX - oppBoundX) * (-sign) > 0;
+            if (crossesOpp) {
+              this.tmpVecB.x = sign === -1 ? Math.min(this.tmpVecB.x, oppBoundX) : Math.max(this.tmpVecB.x, oppBoundX);
+              this.tmpVecB.z += pen + 0.16 * penRamp;
+              this.tmpVecB.y += pen + 0.14 * penRamp;
+            } else {
+              this.tmpVecB.x = candX;
+              this.tmpVecB.z += 0.04 * penRamp;
+            }
             resolveIdleToWorld(cA, this.tmpVecB, ACTIVE_MAX_SPLAY_RAD[1] - 0.04);
           } else if (!cA.isActive && !cB.isActive) {
             // Preserve existing Z/Y separation polarity (push further apart laterally & vertically without tucking tip into neighbor's s0)
@@ -6496,6 +6529,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           if (!muteRight && this.rightRig.loaded && this.rightRig.palmGroup.visible) {
             this.stepHighFreqHandRender(this.rightRig, dt, snapshot, keySignature);
           }
+          if (!muteLeft && !muteRight && this.resolvePostPass5TwoHandOverlap(this.leftRig, this.rightRig, snapshot.isPlaying)) {
+            this.commitRigBones(this.leftRig);
+            this.commitRigBones(this.rightRig);
+          }
           this.flushHandOverlays();
           return;
         }
@@ -6614,14 +6651,15 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     if (runRight && !muteRight) this.snapshotSolvedTargets(this.rightRig);
 
     // Pass 5: continuous critically-damped physical fingertip motion during playback (zero teleport, zero overshoot)
-    if (runLeft && !muteLeft && this.leftRig.loaded && this.leftRig.palmGroup.visible) {
-      this.applyContinuousFingerMotion(this.leftRig, dt, snapshot, false);
-      this.commitRigBones(this.leftRig);
+    const runPass5L = runLeft && !muteLeft && this.leftRig.loaded && this.leftRig.palmGroup.visible;
+    const runPass5R = runRight && !muteRight && this.rightRig.loaded && this.rightRig.palmGroup.visible;
+    if (runPass5L) this.applyContinuousFingerMotion(this.leftRig, dt, snapshot, false);
+    if (runPass5R) this.applyContinuousFingerMotion(this.rightRig, dt, snapshot, false);
+    if (runPass5L && runPass5R) {
+      this.resolvePostPass5TwoHandOverlap(this.leftRig, this.rightRig, snapshot.isPlaying);
     }
-    if (runRight && !muteRight && this.rightRig.loaded && this.rightRig.palmGroup.visible) {
-      this.applyContinuousFingerMotion(this.rightRig, dt, snapshot, false);
-      this.commitRigBones(this.rightRig);
-    }
+    if (runPass5L) this.commitRigBones(this.leftRig);
+    if (runPass5R) this.commitRigBones(this.rightRig);
 
     this.flushHandOverlays();
   }
@@ -6717,9 +6755,23 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       );
       rig.displayPalmY = Math.max(WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET, this.tmpDampPos);
       rig.displayPalmVelY = this.tmpDampVel;
-      // Bound vertical lag when the hands pass over one another.
-      if (concertFingering && rig.hasActive) {
-        rig.displayPalmY = THREE.MathUtils.clamp(rig.displayPalmY, targetPalmY - 0.18, targetPalmY + 0.18);
+      // Bound vertical lag when the hands pass over or close to one another.
+      const otherHandRig = rig.hand === 'left' ? this.rightRig : this.leftRig;
+      const handsNear =
+        otherHandRig.loaded &&
+        !otherHandRig.lastMuted &&
+        otherHandRig.palmGroup.visible &&
+        ((rig.hasActive &&
+          otherHandRig.hasActive &&
+          (rig.hand === 'left'
+            ? rig.activeMeanX > otherHandRig.activeMeanX + CROSSING_TRIGGER_GAP_X
+            : otherHandRig.activeMeanX > rig.activeMeanX + CROSSING_TRIGGER_GAP_X)) ||
+          (rig.hand === 'left'
+            ? otherHandRig.palmCenter.x - rig.palmCenter.x < 3.1
+            : rig.palmCenter.x - otherHandRig.palmCenter.x < 3.1));
+      if (handsNear || (concertFingering && rig.hasActive)) {
+        const maxLagY = handsNear ? 0.10 : 0.18;
+        rig.displayPalmY = THREE.MathUtils.clamp(rig.displayPalmY, targetPalmY - maxLagY, targetPalmY + maxLagY);
       }
       rig.palmCenter.y = rig.displayPalmY;
       rig.palmGroup.position.y = rig.displayPalmY;
@@ -6859,6 +6911,211 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         this.cacheChainWorldJoints(rig, ch, scaleX);
       }
     }
+  }
+
+  /**
+   * Shared zero-allocation 3D two-hand capsule & palm-sphere overlap probe used by
+   * Pass 4 (`enforceTwoHand3DClearance`) and post-Pass-5 convergence.
+   */
+  private findWorstTwoHandCollision(
+    left: HandRig,
+    right: HandRig,
+  ): { worstPen: number; kind: 'ff' | 'pf' | 'fp' | 'pp'; fL: number; fR: number } {
+    const fillPalmSpheres = (rig: HandRig, out: [THREE.Vector3, THREE.Vector3, THREE.Vector3], qOut: THREE.Quaternion) => {
+      this.tmpEuler.set(rig.currentPitch, rig.currentYaw, rig.currentRoll, 'YXZ');
+      qOut.setFromEuler(this.tmpEuler);
+      for (let i = 0; i < PALM_COLLISION_SPHERES.length; i++) {
+        const s = PALM_COLLISION_SPHERES[i];
+        out[i]
+          .set(s.x * rig.sign * rig.currentPalmSpreadX, s.y, s.z)
+          .applyQuaternion(qOut)
+          .add(rig.palmCenter);
+      }
+    };
+
+    fillPalmSpheres(left, this.tmpLeftPalmSpheres, this.tmpQuatL);
+    fillPalmSpheres(right, this.tmpRightPalmSpheres, this.tmpQuatR);
+    let worstPen = 0;
+    let kind: 'ff' | 'pf' | 'fp' | 'pp' = 'ff';
+    let fL = -1;
+    let fR = -1;
+
+    for (let i = 0; i < 5; i++) {
+      const cL = left.chains[i];
+      const rL = PHALANX_CAPSULE_R[cL.finger];
+      for (let j = 0; j < 5; j++) {
+        const cR = right.chains[j];
+        const rR = PHALANX_CAPSULE_R[cR.finger];
+        if (Math.abs(cL.lastTipWorld.x - cR.lastTipWorld.x) > 1.35 && Math.abs(cL.lastJ0World.x - cR.lastJ0World.x) > 1.35) {
+          continue;
+        }
+        for (let sL = 0; sL < 3; sL++) {
+          const a0 = sL === 0 ? cL.lastJ0World : sL === 1 ? cL.lastJ1World : cL.lastJ2World;
+          const a1 = sL === 0 ? cL.lastJ1World : sL === 1 ? cL.lastJ2World : cL.lastTipWorld;
+          for (let sR = 0; sR < 3; sR++) {
+            const b0 = sR === 0 ? cR.lastJ0World : sR === 1 ? cR.lastJ1World : cR.lastJ2World;
+            const b1 = sR === 0 ? cR.lastJ1World : sR === 1 ? cR.lastJ2World : cR.lastTipWorld;
+            const pen = rL[sL] + rR[sR] - segSegDist3D(a0, a1, b0, b1);
+            if (pen > worstPen) {
+              worstPen = pen;
+              kind = 'ff';
+              fL = i;
+              fR = j;
+            }
+          }
+        }
+      }
+    }
+
+    for (let p = 0; p < PALM_COLLISION_SPHERES.length; p++) {
+      const spL = this.tmpLeftPalmSpheres[p];
+      const radL = PALM_COLLISION_SPHERES[p].r;
+      const spR = this.tmpRightPalmSpheres[p];
+      const radR = PALM_COLLISION_SPHERES[p].r;
+      for (let j = 0; j < 5; j++) {
+        const cR = right.chains[j];
+        const rR = PHALANX_CAPSULE_R[cR.finger];
+        for (let sR = 0; sR < 3; sR++) {
+          const b0 = sR === 0 ? cR.lastJ0World : sR === 1 ? cR.lastJ1World : cR.lastJ2World;
+          const b1 = sR === 0 ? cR.lastJ1World : sR === 1 ? cR.lastJ2World : cR.lastTipWorld;
+          const pen = radL + rR[sR] - pointSegDist3D(spL, b0, b1);
+          if (pen > worstPen) { worstPen = pen; kind = 'pf'; fL = -1; fR = j; }
+        }
+        const cL = left.chains[j];
+        const rL = PHALANX_CAPSULE_R[cL.finger];
+        for (let sL = 0; sL < 3; sL++) {
+          const a0 = sL === 0 ? cL.lastJ0World : sL === 1 ? cL.lastJ1World : cL.lastJ2World;
+          const a1 = sL === 0 ? cL.lastJ1World : sL === 1 ? cL.lastJ2World : cL.lastTipWorld;
+          const pen = radR + rL[sL] - pointSegDist3D(spR, a0, a1);
+          if (pen > worstPen) { worstPen = pen; kind = 'fp'; fL = j; fR = -1; }
+        }
+      }
+      for (let q = 0; q < PALM_COLLISION_SPHERES.length; q++) {
+        const pen = radL + PALM_COLLISION_SPHERES[q].r - spL.distanceTo(this.tmpRightPalmSpheres[q]);
+        if (pen > worstPen) { worstPen = pen; kind = 'pp'; fL = -1; fR = -1; }
+      }
+    }
+    return { worstPen, kind, fL, fR };
+  }
+
+  /**
+   * Post-Pass-5 non-penetration convergence: if critically-damped display smoothing lags into a
+   * 3D two-hand overlap after Pass 4 already solved a clear pose, advance only the colliding
+   * idle finger(s) or palm height along the path toward their post-Pass-4 targets until clear.
+   */
+  private resolvePostPass5TwoHandOverlap(left: HandRig, right: HandRig, isPlaying: boolean): boolean {
+    if (!isPlaying || !left.loaded || !right.loaded || !left.palmGroup.visible || !right.palmGroup.visible) {
+      return false;
+    }
+    const isTrueCrossing =
+      left.hasActive && right.hasActive && left.activeMeanX > right.activeMeanX + CROSSING_TRIGGER_GAP_X;
+    if (!isTrueCrossing && right.palmCenter.x - left.palmCenter.x > 3.1) return false;
+
+    const advanceChain = (rig: HandRig, idx: number, alpha: number) => {
+      const ch = rig.chains[idx];
+      const scaleX = HAND_SCALE * rig.currentPalmSpreadX;
+      const invScaleX = 1 / scaleX;
+      this.tmpEuler.set(rig.currentPitch, rig.currentYaw, rig.currentRoll, 'YXZ');
+      this.tmpPalmQuat.setFromEuler(this.tmpEuler);
+      this.tmpInvPalmQuat.copy(this.tmpPalmQuat).invert();
+      if (!ch.isActive) {
+        this.tmpSolvedTipLocal.copy(ch.solvedTargetTipLocal);
+      } else {
+        this.tmpSolvedTipLocal
+          .copy(ch.solvedTargetTipWorld)
+          .sub(rig.palmCenter)
+          .applyQuaternion(this.tmpInvPalmQuat);
+        this.tmpSolvedTipLocal.x *= invScaleX;
+        this.tmpSolvedTipLocal.y *= INV_HAND_SCALE;
+        this.tmpSolvedTipLocal.z *= INV_HAND_SCALE;
+      }
+      ch.displayTipLocal.lerp(this.tmpSolvedTipLocal, alpha);
+      ch.displayTipVelLocal.multiplyScalar(1 - alpha);
+      this.solveFingerChain(rig, ch, ch.displayTipLocal, ch.lastSolvedPhi, ch.lastSolvedMaxSplay);
+      this.cacheChainWorldJoints(rig, ch, scaleX);
+    };
+
+    const advancePalmY = (rig: HandRig, alpha: number) => {
+      const prevY = rig.displayPalmY;
+      const targetY = rig.solvedTargetPalmPos.y;
+      if (Math.abs(targetY - prevY) < 1e-4) return false;
+      rig.displayPalmY = THREE.MathUtils.lerp(prevY, targetY, alpha);
+      rig.displayPalmVelY *= 1 - alpha;
+      rig.palmCenter.y = rig.displayPalmY;
+      rig.palmGroup.position.y = rig.displayPalmY;
+      const dy = rig.displayPalmY - prevY;
+      const scaleX = HAND_SCALE * rig.currentPalmSpreadX;
+      const invScaleX = 1 / scaleX;
+      this.tmpEuler.set(rig.currentPitch, rig.currentYaw, rig.currentRoll, 'YXZ');
+      this.tmpPalmQuat.setFromEuler(this.tmpEuler);
+      this.tmpInvPalmQuat.copy(this.tmpPalmQuat).invert();
+      for (let i = 0; i < 5; i++) {
+        const ch = rig.chains[i];
+        if (ch.isActive) {
+          this.tmpSolvedTipLocal
+            .copy(ch.solvedTargetTipWorld)
+            .sub(rig.palmCenter)
+            .applyQuaternion(this.tmpInvPalmQuat);
+          this.tmpSolvedTipLocal.x *= invScaleX;
+          this.tmpSolvedTipLocal.y *= INV_HAND_SCALE;
+          this.tmpSolvedTipLocal.z *= INV_HAND_SCALE;
+          ch.displayTipLocal.lerp(this.tmpSolvedTipLocal, alpha);
+        } else {
+          ch.displayTipLocal.y -= dy * INV_HAND_SCALE;
+          ch.displayTipLocal.lerp(ch.solvedTargetTipLocal, alpha);
+        }
+        ch.displayTipVelLocal.multiplyScalar(1 - alpha);
+        this.solveFingerChain(rig, ch, ch.displayTipLocal, ch.lastSolvedPhi, ch.lastSolvedMaxSplay);
+        this.cacheChainWorldJoints(rig, ch, scaleX);
+      }
+      return true;
+    };
+
+    const leftHold = left.holdDurationSec ?? 0;
+    const rightHold = right.holdDurationSec ?? 0;
+    const leftPlanted = left.hasActive && leftHold > 0.08 && leftHold > rightHold + 0.06;
+    const rightPlanted = right.hasActive && rightHold > 0.08 && rightHold > leftHold + 0.06;
+
+    let modified = false;
+    for (let iter = 0; iter < 6; iter++) {
+      const hit = this.findWorstTwoHandCollision(left, right);
+      if (hit.worstPen <= 0.012) break;
+      const alpha = Math.min(1, 0.45 + iter * 0.22);
+      const lIdle = hit.fL >= 0 && !left.chains[hit.fL].isActive;
+      const rIdle = hit.fR >= 0 && !right.chains[hit.fR].isActive;
+      let stepped = false;
+      if (lIdle || rIdle) {
+        if (leftPlanted && rIdle) {
+          advanceChain(right, hit.fR, alpha);
+          stepped = true;
+          if (lIdle && this.findWorstTwoHandCollision(left, right).worstPen > 0.012) {
+            advanceChain(left, hit.fL, alpha);
+          }
+        } else if (rightPlanted && lIdle) {
+          advanceChain(left, hit.fL, alpha);
+          stepped = true;
+          if (rIdle && this.findWorstTwoHandCollision(left, right).worstPen > 0.012) {
+            advanceChain(right, hit.fR, alpha);
+          }
+        } else {
+          if (lIdle) { advanceChain(left, hit.fL, alpha); stepped = true; }
+          if (rIdle) { advanceChain(right, hit.fR, alpha); stepped = true; }
+        }
+      }
+      if (!stepped || this.findWorstTwoHandCollision(left, right).worstPen > 0.012) {
+        const movedL = !leftPlanted ? advancePalmY(left, alpha) : false;
+        const movedR = !rightPlanted ? advancePalmY(right, alpha) : false;
+        if (!movedL && !movedR) {
+          if (leftPlanted) advancePalmY(left, alpha);
+          if (rightPlanted) advancePalmY(right, alpha);
+        }
+        if (hit.fL >= 0 && left.chains[hit.fL].isActive) advanceChain(left, hit.fL, alpha);
+        if (hit.fR >= 0 && right.chains[hit.fR].isActive) advanceChain(right, hit.fR, alpha);
+        stepped = true;
+      }
+      if (stepped) modified = true;
+    }
+    return modified;
   }
 
   /**
@@ -7218,88 +7475,16 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
   private enforceTwoHand3DClearance(left: HandRig, right: HandRig, isPlaying = false): void {
     const isTrueCrossing =
       left.hasActive && right.hasActive && left.activeMeanX > right.activeMeanX + CROSSING_TRIGGER_GAP_X;
-    if (!isTrueCrossing && right.palmCenter.x - left.palmCenter.x > 3.1) return;
-    const leftPlanted = isPlaying && left.hasActive && (left.holdDurationSec ?? 0) > 0.08 && (right.holdDurationSec ?? 0) <= 0.08;
-    const rightPlanted = isPlaying && right.hasActive && (right.holdDurationSec ?? 0) > 0.08 && (left.holdDurationSec ?? 0) <= 0.08;
+    if (!isTrueCrossing && right.palmCenter.x - left.palmCenter.x > 3.1) {
+      this.lastPass4UpperHand = null;
+      return;
+    }
+    const leftHold = left.holdDurationSec ?? 0;
+    const rightHold = right.holdDurationSec ?? 0;
+    const leftPlanted = isPlaying && left.hasActive && leftHold > 0.08 && leftHold > rightHold + 0.06;
+    const rightPlanted = isPlaying && right.hasActive && rightHold > 0.08 && rightHold > leftHold + 0.06;
 
-    const fillPalmSpheres = (rig: HandRig, out: [THREE.Vector3, THREE.Vector3, THREE.Vector3], qOut: THREE.Quaternion) => {
-      this.tmpEuler.set(rig.currentPitch, rig.currentYaw, rig.currentRoll, 'YXZ');
-      qOut.setFromEuler(this.tmpEuler);
-      for (let i = 0; i < PALM_COLLISION_SPHERES.length; i++) {
-        const s = PALM_COLLISION_SPHERES[i];
-        out[i]
-          .set(s.x * rig.sign * rig.currentPalmSpreadX, s.y, s.z)
-          .applyQuaternion(qOut)
-          .add(rig.palmCenter);
-      }
-    };
-
-    const findWorstCollision = () => {
-      fillPalmSpheres(left, this.tmpLeftPalmSpheres, this.tmpQuatL);
-      fillPalmSpheres(right, this.tmpRightPalmSpheres, this.tmpQuatR);
-      let worstPen = 0;
-      let kind: 'ff' | 'pf' | 'fp' | 'pp' = 'ff';
-      let fL = -1;
-      let fR = -1;
-
-      for (let i = 0; i < 5; i++) {
-        const cL = left.chains[i];
-        const rL = PHALANX_CAPSULE_R[cL.finger];
-        for (let j = 0; j < 5; j++) {
-          const cR = right.chains[j];
-          const rR = PHALANX_CAPSULE_R[cR.finger];
-          if (Math.abs(cL.lastTipWorld.x - cR.lastTipWorld.x) > 1.35 && Math.abs(cL.lastJ0World.x - cR.lastJ0World.x) > 1.35) {
-            continue;
-          }
-          for (let sL = 0; sL < 3; sL++) {
-            const a0 = sL === 0 ? cL.lastJ0World : sL === 1 ? cL.lastJ1World : cL.lastJ2World;
-            const a1 = sL === 0 ? cL.lastJ1World : sL === 1 ? cL.lastJ2World : cL.lastTipWorld;
-            for (let sR = 0; sR < 3; sR++) {
-              const b0 = sR === 0 ? cR.lastJ0World : sR === 1 ? cR.lastJ1World : cR.lastJ2World;
-              const b1 = sR === 0 ? cR.lastJ1World : sR === 1 ? cR.lastJ2World : cR.lastTipWorld;
-              const dist = segSegDist3D(a0, a1, b0, b1);
-              const pen = rL[sL] + rR[sR] - dist;
-              if (pen > worstPen) {
-                worstPen = pen;
-                kind = 'ff';
-                fL = i;
-                fR = j;
-              }
-            }
-          }
-        }
-      }
-
-      for (let p = 0; p < PALM_COLLISION_SPHERES.length; p++) {
-        const spL = this.tmpLeftPalmSpheres[p];
-        const radL = PALM_COLLISION_SPHERES[p].r;
-        const spR = this.tmpRightPalmSpheres[p];
-        const radR = PALM_COLLISION_SPHERES[p].r;
-        for (let j = 0; j < 5; j++) {
-          const cR = right.chains[j];
-          const rR = PHALANX_CAPSULE_R[cR.finger];
-          for (let sR = 0; sR < 3; sR++) {
-            const b0 = sR === 0 ? cR.lastJ0World : sR === 1 ? cR.lastJ1World : cR.lastJ2World;
-            const b1 = sR === 0 ? cR.lastJ1World : sR === 1 ? cR.lastJ2World : cR.lastTipWorld;
-            const pen = radL + rR[sR] - pointSegDist3D(spL, b0, b1);
-            if (pen > worstPen) { worstPen = pen; kind = 'pf'; fL = -1; fR = j; }
-          }
-          const cL = left.chains[j];
-          const rL = PHALANX_CAPSULE_R[cL.finger];
-          for (let sL = 0; sL < 3; sL++) {
-            const a0 = sL === 0 ? cL.lastJ0World : sL === 1 ? cL.lastJ1World : cL.lastJ2World;
-            const a1 = sL === 0 ? cL.lastJ1World : sL === 1 ? cL.lastJ2World : cL.lastTipWorld;
-            const pen = radR + rL[sL] - pointSegDist3D(spR, a0, a1);
-            if (pen > worstPen) { worstPen = pen; kind = 'fp'; fL = j; fR = -1; }
-          }
-        }
-        for (let q = 0; q < PALM_COLLISION_SPHERES.length; q++) {
-          const pen = radL + PALM_COLLISION_SPHERES[q].r - spL.distanceTo(this.tmpRightPalmSpheres[q]);
-          if (pen > worstPen) { worstPen = pen; kind = 'pp'; fL = -1; fR = -1; }
-        }
-      }
-      return { worstPen, kind, fL, fR };
-    };
+    const findWorstCollision = () => this.findWorstTwoHandCollision(left, right);
 
     const tuckIdleFinger = (rig: HandRig, otherRig: HandRig, idx: number, pen: number) => {
       const ch = rig.chains[idx];
@@ -7328,8 +7513,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         : idx > 0
           ? rig.chains[idx - 1]
           : null;
+      const thumbTuckBehind = ch.isThumb && sameAsSign && guardNeighbor !== null;
+      const guardMargin = thumbTuckBehind ? 0.025 : MIN_ADJ_TIP_GAP_X + 0.02;
       const maxOutX = guardNeighbor
-        ? guardNeighbor.lastTipWorld.x - awayDir * (MIN_ADJ_TIP_GAP_X + 0.02)
+        ? guardNeighbor.lastTipWorld.x - awayDir * guardMargin
         : awayDir * 1e6;
       const wantX = this.tmpVecB.x + awayDir * (pen + 0.08 * THREE.MathUtils.smoothstep(pen, 0.004, 0.025));
       const clampedX = awayDir === 1 ? Math.min(wantX, maxOutX) : Math.max(wantX, maxOutX);
@@ -7339,8 +7526,15 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       const blocked = Math.abs(wantX - finalX) > 1e-3;
       const penRamp = THREE.MathUtils.smoothstep(pen, 0.004, 0.025);
       this.tmpVecB.x = finalX;
-      this.tmpVecB.y += pen + (blocked ? 0.28 : 0.18) * penRamp;
-      this.tmpVecB.z += (blocked ? 0.18 : 0.12) * penRamp;
+      this.tmpVecB.y += pen + (blocked ? 0.26 : 0.14) * penRamp;
+      if (thumbTuckBehind && guardNeighbor) {
+        this.tmpVecB.z = Math.max(
+          this.tmpVecB.z + (blocked ? 0.22 : 0.16) * penRamp,
+          guardNeighbor.lastTipWorld.z + 0.44 * penRamp,
+        );
+      } else {
+        this.tmpVecB.z += (blocked ? 0.18 : 0.12) * penRamp;
+      }
       this.tmpSolvedTipLocal.copy(this.tmpVecB).sub(rig.palmCenter).applyQuaternion(this.tmpInvPalmQuat);
       this.tmpSolvedTipLocal.x *= invScaleX;
       this.tmpSolvedTipLocal.y *= INV_HAND_SCALE;
@@ -7374,13 +7568,15 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
                 ? right
                 : rightPlanted
                   ? left
-                  : computeHeadroom(left) > computeHeadroom(right) + 0.04
-                    ? left
-                    : computeHeadroom(right) > computeHeadroom(left) + 0.04
-                      ? right
-                      : left.palmCenter.z < right.palmCenter.z - 0.03
-                        ? left
-                        : right;
+                  : (() => {
+                      const hL = computeHeadroom(left) + (this.lastPass4UpperHand === 'left' ? 0.10 : 0);
+                      const hR = computeHeadroom(right) + (this.lastPass4UpperHand === 'right' ? 0.10 : 0);
+                      if (hL > hR + 0.04) return left;
+                      if (hR > hL + 0.04) return right;
+                      if (this.lastPass4UpperHand === 'left') return left;
+                      if (this.lastPass4UpperHand === 'right') return right;
+                      return left.palmCenter.z < right.palmCenter.z - 0.03 ? left : right;
+                    })();
 
     // Check whether active keys of the two hands are actually close/interlocking (otherwise keep white keys on front apron)
     let activeKeysClose = isTrueCrossing;
@@ -7514,6 +7710,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const initRx = right.palmCenter.x, initRy = right.palmCenter.y, initRz = right.palmCenter.z, initRyaw = right.currentYaw;
 
     const primaryLower = primaryUpper === left ? right : left;
+    let chosenUpper: HandRig = primaryUpper;
     const pen1 = runPass4Role(primaryUpper, primaryLower, 10);
     if (pen1 > 0.006 && left.hasActive && right.hasActive) {
       // Primary over-under saturated: cleanly try the opposite over-under from the initial poses and keep the better one
@@ -7530,7 +7727,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       this.reSolveRigForPalm(right, left, 0);
 
       const pen2 = runPass4Role(primaryLower, primaryUpper, 10);
-      if (pen1 < pen2) {
+      if (pen2 < pen1 - 0.005) {
+        chosenUpper = primaryLower;
+      } else {
         left.palmCenter.set(res1Lx, res1Ly, res1Lz);
         left.currentYaw = res1Lyaw;
         right.palmCenter.set(res1Rx, res1Ry, res1Rz);
@@ -7540,6 +7739,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       }
     }
 
+    this.lastPass4UpperHand = chosenUpper.hand;
     // Final idle-finger tuck pass if any idle finger still grazes the opposite palm or fingers
     for (let t = 0; t < 6; t++) {
       const hit = findWorstCollision();

@@ -5984,6 +5984,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
       `export { getCachedKeySpec } from '${rootPosix}/src/scene/PianoKeyboard3D.ts';`,
       `export { WHITE_KEY_PITCH, WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z } from '${rootPosix}/src/utils/musicTheory.ts';`,
       `export { SONGS } from '${rootPosix}/src/data/songs/index.ts';`,
+      `export { assignRolledVoices } from '${rootPosix}/src/utils/handReach.ts';`,
     ].join('\n'),
   );
 
@@ -6016,6 +6017,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     BLACK_KEY_DEPTH,
     KEY_FRONT_Z,
     SONGS,
+    assignRolledVoices,
   } = mod;
   TranslucentHands3D.prototype.loadHandGLB = () => {};
 
@@ -6075,7 +6077,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
   for (const s of SONGS) {
     if (!s?.notes?.length) continue;
     if (FILTER_SONG && s.id !== FILTER_SONG) continue;
-    songs.push(s);
+    songs.push({ ...s, notes: assignRolledVoices(s.notes) });
     seen.add(s.id);
   }
   const scoresDir = path.join(ROOT, 'public/scores');
@@ -6089,7 +6091,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
       id,
       bpm: raw.bpm || 100,
       totalBeats: raw.totalBeats || (raw.notes[raw.notes.length - 1].startBeat + 4),
-      notes: raw.notes,
+      notes: assignRolledVoices(raw.notes),
       pedalEvents: raw.pedalEvents || [],
       dynamics: [],
       keySignature: { tonic: 'C', mode: 'major', sharps: 0, labelZh: 'C', labelEn: 'C' },
@@ -6165,10 +6167,15 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     if (song.id === 'beg-rabbit') add(54.68);
     if (song.id === 'beg-white-dragon') add(9.1);
     if (song.id === 'etude-hanon-1') add(14.55);
+    if (song.id === 'pop-famous-jj-jiangnan') { add(62.55); add(63.15); add(194.55); add(195.55); }
+    if (song.id === 'ost-merry-christmas-mr-lawrence') add(16.1);
+    if (song.id === 'ost-kiss-the-rain') add(13.85);
+    if (song.id === 'pop-famous-guangliang-tonghua') add(139.55);
+    if (song.id === 'ost-luv-letter') add(28.5);
     add(bestCloseBeat);
     add(bestChordBeat);
     add(bestIdleBeat);
-    return chosen.slice(0, 4);
+    return { chosen: chosen.slice(0, 7), bestCloseBeat };
   };
 
   let totalProbes = 0;
@@ -6193,6 +6200,83 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
   let hanonLeftThumbX = null;
   let hanonRightThumbX = null;
   let hanonPassed = true;
+  let liveTwoHand3DCollisions = 0;
+  let liveTwoHandThumbCross = 0;
+  let maxLivePen = 0;
+  const liveCollisionSamples = [];
+  const tmpEulerLive = new T3.Euler();
+  const tmpQuatLLive = new T3.Quaternion();
+  const tmpQuatRLive = new T3.Quaternion();
+  const tmpSphL = [new T3.Vector3(), new T3.Vector3(), new T3.Vector3()];
+  const tmpSphR = [new T3.Vector3(), new T3.Vector3(), new T3.Vector3()];
+  const measureLiveTwoHandCollision = () => {
+    const L = hands.leftRig, R = hands.rightRig;
+    if (!L.loaded || !R.loaded || !L.palmGroup.visible || !R.palmGroup.visible) return null;
+    const isCross = L.hasActive && R.hasActive && L.activeMeanX > R.activeMeanX + 0.12;
+    if (!isCross && R.palmCenter.x - L.palmCenter.x > 3.1) return null;
+    let worstPen = 0;
+    let desc = '';
+    for (let i = 0; i < 5; i++) {
+      const cL = L.chains[i];
+      const rL = PHALANX_CAPSULE_R[cL.finger];
+      for (let j = 0; j < 5; j++) {
+        const cR = R.chains[j];
+        const rR = PHALANX_CAPSULE_R[cR.finger];
+        if (Math.abs(cL.lastTipWorld.x - cR.lastTipWorld.x) > 1.35 && Math.abs(cL.lastJ0World.x - cR.lastJ0World.x) > 1.35) {
+          continue;
+        }
+        for (let sL = 0; sL < 3; sL++) {
+          const a0 = sL === 0 ? cL.lastJ0World : sL === 1 ? cL.lastJ1World : cL.lastJ2World;
+          const a1 = sL === 0 ? cL.lastJ1World : sL === 1 ? cL.lastJ2World : cL.lastTipWorld;
+          for (let sR = 0; sR < 3; sR++) {
+            const b0 = sR === 0 ? cR.lastJ0World : sR === 1 ? cR.lastJ1World : cR.lastJ2World;
+            const b1 = sR === 0 ? cR.lastJ1World : sR === 1 ? cR.lastJ2World : cR.lastTipWorld;
+            const pen = rL[sL] + rR[sR] - segSegDist3D(a0, a1, b0, b1);
+            if (pen > worstPen) {
+              worstPen = pen;
+              desc = `Lf${cL.finger}(${cL.isActive ? 'A' : 'I'})-Rf${cR.finger}(${cR.isActive ? 'A' : 'I'})`;
+            }
+          }
+        }
+      }
+    }
+    tmpEulerLive.set(L.currentPitch, L.currentYaw, L.currentRoll, 'YXZ');
+    tmpQuatLLive.setFromEuler(tmpEulerLive);
+    tmpEulerLive.set(R.currentPitch, R.currentYaw, R.currentRoll, 'YXZ');
+    tmpQuatRLive.setFromEuler(tmpEulerLive);
+    for (let i = 0; i < PALM_COLLISION_SPHERES.length; i++) {
+      const s = PALM_COLLISION_SPHERES[i];
+      tmpSphL[i].set(s.x * L.sign * L.currentPalmSpreadX, s.y, s.z).applyQuaternion(tmpQuatLLive).add(L.palmCenter);
+      tmpSphR[i].set(s.x * R.sign * R.currentPalmSpreadX, s.y, s.z).applyQuaternion(tmpQuatRLive).add(R.palmCenter);
+    }
+    for (let p = 0; p < PALM_COLLISION_SPHERES.length; p++) {
+      const radL = PALM_COLLISION_SPHERES[p].r;
+      const radR = PALM_COLLISION_SPHERES[p].r;
+      for (let j = 0; j < 5; j++) {
+        const cR = R.chains[j];
+        const rR = PHALANX_CAPSULE_R[cR.finger];
+        for (let sR = 0; sR < 3; sR++) {
+          const b0 = sR === 0 ? cR.lastJ0World : sR === 1 ? cR.lastJ1World : cR.lastJ2World;
+          const b1 = sR === 0 ? cR.lastJ1World : sR === 1 ? cR.lastJ2World : cR.lastTipWorld;
+          const pen = radL + rR[sR] - pointSegDist3D(tmpSphL[p], b0, b1);
+          if (pen > worstPen) { worstPen = pen; desc = `Lpalm-Rf${cR.finger}`; }
+        }
+        const cL = L.chains[j];
+        const rL = PHALANX_CAPSULE_R[cL.finger];
+        for (let sL = 0; sL < 3; sL++) {
+          const a0 = sL === 0 ? cL.lastJ0World : sL === 1 ? cL.lastJ1World : cL.lastJ2World;
+          const a1 = sL === 0 ? cL.lastJ1World : sL === 1 ? cL.lastJ2World : cL.lastTipWorld;
+          const pen = radR + rL[sL] - pointSegDist3D(tmpSphR[p], a0, a1);
+          if (pen > worstPen) { worstPen = pen; desc = `Rpalm-Lf${cL.finger}`; }
+        }
+      }
+      for (let q = 0; q < PALM_COLLISION_SPHERES.length; q++) {
+        const pen = radL + PALM_COLLISION_SPHERES[q].r - tmpSphL[p].distanceTo(tmpSphR[q]);
+        if (pen > worstPen) { worstPen = pen; desc = 'Lpalm-Rpalm'; }
+      }
+    }
+    return { worstPen, desc, isCross };
+  };
 
   const prev = new Float64Array(36);
   const cur = new Float64Array(36);
@@ -6268,7 +6352,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     }
 
     // Multi-frame 60Hz & 165Hz jitter, convergence, idle-yield, thumb-cross & idle-stretch probes
-    const beats = pickDangerBeats(song);
+    const { chosen: beats, bestCloseBeat } = pickDangerBeats(song);
     for (const beat of beats) {
       const activeNotes = getActiveAt(song.notes, beat);
       const baseSnap = {
@@ -6381,6 +6465,63 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
         }
       }
     }
+
+    // Live playback (isPlaying: true) 3D two-hand capsule penetration & coplanar thumb-cross audit
+    const liveTargets = [];
+    const addLiveTarget = (b) => {
+      if (b !== null && !liveTargets.some((x) => Math.abs(x - b) < 0.25)) liveTargets.push(b);
+    };
+    addLiveTarget(bestCloseBeat);
+    if (song.id === 'pop-famous-jj-jiangnan') { addLiveTarget(62.55); addLiveTarget(63.15); addLiveTarget(194.55); addLiveTarget(195.55); }
+    if (song.id === 'ost-merry-christmas-mr-lawrence') addLiveTarget(16.1);
+    if (song.id === 'ost-kiss-the-rain') addLiveTarget(13.85);
+    if (song.id === 'pop-famous-guangliang-tonghua') addLiveTarget(139.55);
+    if (song.id === 'ost-luv-letter') addLiveTarget(28.5);
+    const liveDt = 1 / 30;
+    const totalBeatsSafe = Math.max(1, song.totalBeats);
+    for (const targetBeat of liveTargets) {
+      const targetSec = (targetBeat * 60) / bpm;
+      const startSec = Math.max(0, targetSec - 0.30);
+      for (let step = 0; step < 12; step++) {
+        const curSec = startSec + step * liveDt;
+        const curBeat = (curSec * bpm) / 60;
+        const liveSnap = hands.contactSnapshot(
+          {
+            isPlaying: true,
+            currentBeat: curBeat,
+            currentSec: curSec,
+            effectiveBpm: bpm,
+            activeNotes: getActiveAt(song.notes, curBeat),
+            pedalActive: false,
+            progress: curBeat / totalBeatsSafe,
+          },
+          song,
+          settings,
+        );
+        hands.update(liveDt, liveSnap, settings, kb, song.keySignature);
+        const hit = measureLiveTwoHandCollision();
+        if (!hit) continue;
+        if (hit.worstPen > maxLivePen) maxLivePen = hit.worstPen;
+        if (hit.worstPen > 0.025) {
+          liveTwoHand3DCollisions++;
+          if (liveCollisionSamples.length < 10) {
+            liveCollisionSamples.push({
+              songId: song.id,
+              beat: +curBeat.toFixed(2),
+              pen: +hit.worstPen.toFixed(3),
+              desc: hit.desc,
+            });
+          }
+        }
+        if (!hit.isCross) {
+          const lT = hands.leftRig.chains[0].lastTipWorld;
+          const rT = hands.rightRig.chains[0].lastTipWorld;
+          if (lT.x - rT.x > 0.02 && Math.abs(lT.y - rT.y) < 0.22) {
+            liveTwoHandThumbCross++;
+          }
+        }
+      }
+    }
   }
 
   if (prevDoc === undefined) delete globalThis.document;
@@ -6410,6 +6551,10 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     hanonLeftThumbX,
     hanonRightThumbX,
     hanonPassed,
+    liveTwoHand3DCollisions,
+    liveTwoHandThumbCross,
+    maxLivePen: +maxLivePen.toFixed(3),
+    liveCollisionSamples,
     passed:
       palmJitterReversals === 0 &&
       fingerJitterReversals === 0 &&
@@ -6424,6 +6569,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
       badFingeringWeak34OnThird <= 50 &&
       badFingeringIdleSqueeze <= 5 &&
       sheetVsHandFingeringMismatch === 0 &&
+      liveTwoHand3DCollisions === 0 &&
       hanonPassed,
   };
 }
@@ -6438,6 +6584,7 @@ const LIVE_TARGETS = [
   { id: 'beg-rabbit', label: 'beg-rabbit 00:43 (小兔子乖乖 idle thumb stretch)', beat: 54.68, fallbackTotalBeats: 110.954, extraBeats: [], checkJitter: true },
   { id: 'beg-white-dragon', label: 'beg-white-dragon 00:05 (白龙马 C#4+E4 2-4 fingering)', beat: 9.1, fallbackTotalBeats: 203.533, extraBeats: [], checkJitter: true },
   { id: 'etude-hanon-1', label: 'etude-hanon-1 00:09 (哈农第1首 five-finger thumb gap)', beat: 14.55, fallbackTotalBeats: 61.0, extraBeats: [], checkJitter: true },
+  { id: 'pop-famous-jj-jiangnan', label: 'pop-famous-jj-jiangnan 00:33 (江南 m16/m49 two-hand thumb clearance)', beat: 63.15, fallbackTotalBeats: 432.0, extraBeats: [62.55, 194.55, 195.55] },
   { id: 'beg-donkey', label: 'beg-donkey 00:05 (M2B3, orig Gb2 ghost)', beat: 8.1, fallbackTotalBeats: 254.848, extraBeats: [8.848, 9.5] },
   { id: 'qing-ming-yu-shang', label: 'qing-ming-yu-shang M9 (清明雨上)', beat: 33.0, fallbackTotalBeats: 261.0, extraBeats: [34.0, 35.0] },
   { id: 'cong-cong-na-nian', label: 'cong-cong-na-nian M9 (匆匆那年)', beat: 32.0, fallbackTotalBeats: 536.0, extraBeats: [33.0, 34.0] },
@@ -7109,6 +7256,14 @@ async function main() {
       console.log(`badFingeringThumbOnBlack       : ${multiframe.badFingeringThumbOnBlack}`);
       console.log(`badFingeringIdleSqueeze        : ${multiframe.badFingeringIdleSqueeze}`);
       console.log(`sheetVsHandFingeringMismatch   : ${multiframe.sheetVsHandFingeringMismatch}`);
+      console.log(`liveTwoHand3DCollisions        : ${multiframe.liveTwoHand3DCollisions} (maxPen=${multiframe.maxLivePen})`);
+      console.log(`liveTwoHandThumbCross          : ${multiframe.liveTwoHandThumbCross}`);
+      if (multiframe.liveCollisionSamples && multiframe.liveCollisionSamples.length > 0) {
+        console.log('Live Two-Hand 3D Collision Samples:');
+        for (const s of multiframe.liveCollisionSamples) {
+          console.log(`  ${s.songId} @ b=${s.beat} pen=${s.pen} ${s.desc}`);
+        }
+      }
       if (multiframe.hanonThumbGapKeys !== null) {
         console.log(`Hanon No.1 F3-F4 thumb gap     : ${multiframe.hanonThumbGapKeys}k (L=${multiframe.hanonLeftThumbX}, R=${multiframe.hanonRightThumbX}, pass=${multiframe.hanonPassed})`);
       }

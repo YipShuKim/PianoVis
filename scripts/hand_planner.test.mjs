@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { createHandPlanner, hands } from './hand_planner.mjs';
 
 function campanella() {
@@ -863,6 +864,187 @@ test('Jiangnan m8b4 keeps LH C4+E4 on 3-1 without thumb over-stretch and keeps R
       }
     }
     assert.ok(checkedM2 && checkedM4 && checkedM8a && checkedM8b, 'expected all target beats to be visited');
+  } finally {
+    harness.dispose();
+  }
+});
+
+test('Live playback maintains zero 3D two-hand collisions and no mid-chord role flip across flagship songs', async () => {
+  const PHALANX_R = {
+    1: [0.095, 0.088, 0.0915],
+    2: [0.078, 0.072, 0.068],
+    3: [0.080, 0.074, 0.070],
+    4: [0.075, 0.070, 0.066],
+    5: [0.068, 0.063, 0.059],
+  };
+  const PALM_SPH = [
+    { x: 0.0, y: -0.02, z: 0.36, r: 0.26 },
+    { x: -0.24, y: -0.03, z: 0.28, r: 0.23 },
+    { x: 0.24, y: -0.03, z: 0.28, r: 0.23 },
+  ];
+  const segSegDist3D = (a0, a1, b0, b1) => {
+    const ux = a1.x - a0.x, uy = a1.y - a0.y, uz = a1.z - a0.z;
+    const vx = b1.x - b0.x, vy = b1.y - b0.y, vz = b1.z - b0.z;
+    const wx = a0.x - b0.x, wy = a0.y - b0.y, wz = a0.z - b0.z;
+    const a = ux * ux + uy * uy + uz * uz;
+    const b = ux * vx + uy * vy + uz * vz;
+    const c = vx * vx + vy * vy + vz * vz;
+    const d = ux * wx + uy * wy + uz * wz;
+    const e = vx * wx + vy * wy + vz * wz;
+    const D = a * c - b * b;
+    let sN, sD = D, tN, tD = D;
+    if (D < 1e-8) { sN = 0; sD = 1; tN = e; tD = c; }
+    else {
+      sN = b * e - c * d; tN = a * e - b * d;
+      if (sN < 0) { sN = 0; tN = e; tD = c; }
+      else if (sN > sD) { sN = sD; tN = e + b; tD = c; }
+    }
+    if (tN < 0) {
+      tN = 0;
+      if (-d < 0) sN = 0; else if (-d > a) sN = sD; else { sN = -d; sD = a; }
+    } else if (tN > tD) {
+      tN = tD;
+      if (-d + b < 0) sN = 0; else if (-d + b > a) sN = sD; else { sN = -d + b; sD = a; }
+    }
+    const sc = Math.abs(sN) < 1e-8 ? 0 : sN / sD;
+    const tc = Math.abs(tN) < 1e-8 ? 0 : tN / tD;
+    return Math.hypot(wx + sc * ux - tc * vx, wy + sc * uy - tc * vy, wz + sc * uz - tc * vz);
+  };
+  const pointSegDist3D = (p, a, b) => {
+    const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z;
+    const len2 = abx * abx + aby * aby + abz * abz;
+    let t = len2 > 1e-8 ? ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t), p.z - (a.z + abz * t));
+  };
+
+  const cases = [
+    { id: 'pop-famous-jj-jiangnan', bpm: 112, checkThumbCross: true },
+    { id: 'ost-merry-christmas-mr-lawrence', bpm: 100, checkThumbCross: true },
+    { id: 'ost-kiss-the-rain', bpm: 58, checkThumbCross: false },
+    { id: 'pop-famous-guangliang-tonghua', bpm: 70, checkThumbCross: true },
+    { id: 'ost-luv-letter', bpm: 90, checkThumbCross: true },
+    { id: 'wo-yuan-yi', bpm: 82, checkThumbCross: true },
+  ];
+
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, inst, kb } = harness;
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'none', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+    const dt = 1 / 30;
+    for (const tc of cases) {
+      const score = JSON.parse(readFileSync(new URL(`../public/scores/${tc.id}.json`, import.meta.url), 'utf8'));
+      const song = { ...score, id: tc.id, bpm: tc.bpm, notes: mod.assignRolledVoices(score.notes) };
+      inst.setSong(song);
+      const totalSec = (song.totalBeats * 60) / tc.bpm;
+      const qL = new THREE.Quaternion();
+      const qR = new THREE.Quaternion();
+      const eul = new THREE.Euler();
+      const sphL = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      const sphR = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      let penHits = 0;
+      let maxPen = 0;
+      let thumbCrossHits = 0;
+      let self12Hits = 0;
+      const m16RightY = [];
+      let m16ThumbOrdered = true;
+
+      for (let t = 0; t <= totalSec; t += dt) {
+        const beat = (t * tc.bpm) / 60;
+        const activeNotes = song.notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
+        const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: beat, effectiveBpm: tc.bpm, activeNotes }, song, settings);
+        const rl = [], rr = [];
+        mod.resolvePhysicalTwoHandNotes(snap.activeNotes, rl, rr);
+        inst.update(dt, snap, settings, kb, song.keySignature, { left: rl, right: rr });
+        const L = inst.leftRig;
+        const R = inst.rightRig;
+        if (!L.loaded || !R.loaded || !L.palmGroup.visible || !R.palmGroup.visible) continue;
+        const isCross = L.hasActive && R.hasActive && L.activeMeanX > R.activeMeanX + 0.12;
+        if (isCross || R.palmCenter.x - L.palmCenter.x <= 3.1) {
+          let wp = 0;
+          for (let i = 0; i < 5; i++) {
+            const cL = L.chains[i], rL = PHALANX_R[cL.finger];
+            for (let j = 0; j < 5; j++) {
+              const cR = R.chains[j], rR = PHALANX_R[cR.finger];
+              if (Math.abs(cL.lastTipWorld.x - cR.lastTipWorld.x) > 1.35 && Math.abs(cL.lastJ0World.x - cR.lastJ0World.x) > 1.35) continue;
+              for (let sL = 0; sL < 3; sL++) {
+                const a0 = sL === 0 ? cL.lastJ0World : sL === 1 ? cL.lastJ1World : cL.lastJ2World;
+                const a1 = sL === 0 ? cL.lastJ1World : sL === 1 ? cL.lastJ2World : cL.lastTipWorld;
+                for (let sR = 0; sR < 3; sR++) {
+                  const b0 = sR === 0 ? cR.lastJ0World : sR === 1 ? cR.lastJ1World : cR.lastJ2World;
+                  const b1 = sR === 0 ? cR.lastJ1World : sR === 1 ? cR.lastJ2World : cR.lastTipWorld;
+                  const p = rL[sL] + rR[sR] - segSegDist3D(a0, a1, b0, b1);
+                  if (p > wp) wp = p;
+                }
+              }
+            }
+          }
+          eul.set(L.currentPitch, L.currentYaw, L.currentRoll, 'YXZ');
+          qL.setFromEuler(eul);
+          eul.set(R.currentPitch, R.currentYaw, R.currentRoll, 'YXZ');
+          qR.setFromEuler(eul);
+          for (let i = 0; i < PALM_SPH.length; i++) {
+            const s = PALM_SPH[i];
+            sphL[i].set(s.x * L.sign * L.currentPalmSpreadX, s.y, s.z).applyQuaternion(qL).add(L.palmCenter);
+            sphR[i].set(s.x * R.sign * R.currentPalmSpreadX, s.y, s.z).applyQuaternion(qR).add(R.palmCenter);
+          }
+          for (let p = 0; p < PALM_SPH.length; p++) {
+            for (let j = 0; j < 5; j++) {
+              const cR = R.chains[j], rR = PHALANX_R[cR.finger];
+              for (let sR = 0; sR < 3; sR++) {
+                const b0 = sR === 0 ? cR.lastJ0World : sR === 1 ? cR.lastJ1World : cR.lastJ2World;
+                const b1 = sR === 0 ? cR.lastJ1World : sR === 1 ? cR.lastJ2World : cR.lastTipWorld;
+                const pen = PALM_SPH[p].r + rR[sR] - pointSegDist3D(sphL[p], b0, b1);
+                if (pen > wp) wp = pen;
+              }
+              const cL = L.chains[j], rL = PHALANX_R[cL.finger];
+              for (let sL = 0; sL < 3; sL++) {
+                const a0 = sL === 0 ? cL.lastJ0World : sL === 1 ? cL.lastJ1World : cL.lastJ2World;
+                const a1 = sL === 0 ? cL.lastJ1World : sL === 1 ? cL.lastJ2World : cL.lastTipWorld;
+                const pen = PALM_SPH[p].r + rL[sL] - pointSegDist3D(sphR[p], a0, a1);
+                if (pen > wp) wp = pen;
+              }
+            }
+            for (let q = 0; q < PALM_SPH.length; q++) {
+              const pen = PALM_SPH[p].r + PALM_SPH[q].r - sphL[p].distanceTo(sphR[q]);
+              if (pen > wp) wp = pen;
+            }
+          }
+          if (wp > maxPen) maxPen = wp;
+          if (wp > 0.025) penHits++;
+          if (!isCross) {
+            const lT = L.chains[0].lastTipWorld;
+            const rT = R.chains[0].lastTipWorld;
+            if (lT.x - rT.x > 0.02 && Math.abs(lT.y - rT.y) < 0.22) thumbCrossHits++;
+          }
+        }
+        for (const rig of [L, R]) {
+          if (rig.hasCrossover) continue;
+          const s = rig.sign;
+          const c1 = rig.chains[0];
+          for (let f = 1; f < 5; f++) {
+            const cf = rig.chains[f];
+            if ((cf.lastTipWorld.x - c1.lastTipWorld.x) * s < -0.02 || (cf.lastJ2World.x - c1.lastJ2World.x) * s < -0.02) {
+              if (cf.lastJ2World.y - c1.lastTipWorld.y < 0.04) self12Hits++;
+            }
+          }
+        }
+        if (tc.id === 'pop-famous-jj-jiangnan' && beat >= 63.0 && beat <= 63.4) {
+          if (L.chains[0].lastTipWorld.x >= R.chains[0].lastTipWorld.x) m16ThumbOrdered = false;
+          m16RightY.push(R.palmCenter.y);
+        }
+      }
+      assert.equal(penHits, 0, `expected 0 live 3D two-hand collisions on ${tc.id}, got ${penHits} (maxPen=${maxPen.toFixed(3)})`);
+      if (tc.checkThumbCross) {
+        assert.equal(thumbCrossHits, 0, `expected 0 coplanar two-hand thumb crossings on ${tc.id}, got ${thumbCrossHits}`);
+      }
+      assert.equal(self12Hits, 0, `expected 0 same-hand [1.2] thumb crossings on ${tc.id}, got ${self12Hits}`);
+      if (tc.id === 'pop-famous-jj-jiangnan') {
+        assert.equal(m16ThumbOrdered, true, 'expected Lf1.x < Rf1.x across Jiangnan m16b4.0');
+        assert.ok(m16RightY.length > 0, 'expected Jiangnan m16b4.0 frames visited');
+        assert.ok(Math.max(...m16RightY) - Math.min(...m16RightY) < 0.03, `expected RH palmY span < 0.03 at Jiangnan m16b4.0, got ${(Math.max(...m16RightY) - Math.min(...m16RightY)).toFixed(3)}`);
+      }
+    }
   } finally {
     harness.dispose();
   }

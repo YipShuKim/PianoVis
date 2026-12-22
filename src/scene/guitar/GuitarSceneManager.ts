@@ -54,8 +54,8 @@ export class GuitarSceneManager {
   private readonly hands: GuitarHands3D;
 
   private readonly stageMesh: THREE.Mesh;
-  private readonly stageGeo: THREE.CircleGeometry;
-  private readonly stageMat: THREE.MeshStandardMaterial;
+  private readonly stageGeo: THREE.PlaneGeometry;
+  private readonly stageMat: THREE.ShadowMaterial;
 
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly keyLight: THREE.DirectionalLight;
@@ -218,18 +218,18 @@ export class GuitarSceneManager {
     this.fillLight.position.set(3.4, 2.8, 4.0);
     this.scene.add(this.fillLight);
 
-    // Matte concert stage floor large enough to melt seamlessly into fog across all camera rolls
-    this.stageGeo = new THREE.CircleGeometry(100.0, 64);
+    // Transparent shadow-only catcher so the guitar floats cleanly against the concert backdrop
+    this.stageGeo = new THREE.PlaneGeometry(36, 36);
     this.stageGeo.rotateX(-Math.PI / 2);
-    this.stageMat = new THREE.MeshStandardMaterial({
-      color: 0x0e1320,
-      roughness: 0.88,
-      metalness: 0.05,
-      envMapIntensity: 0.42,
+    this.stageMat = new THREE.ShadowMaterial({
+      color: 0x000000,
+      opacity: 0.14,
+      depthWrite: false,
     });
     this.stageMesh = new THREE.Mesh(this.stageGeo, this.stageMat);
-    this.stageMesh.position.set(0, -0.02, 0.12);
+    this.stageMesh.position.set(0, -2.4, 0.12);
     this.stageMesh.receiveShadow = true;
+    this.stageMesh.renderOrder = -1;
     this.scene.add(this.stageMesh);
 
     const maxAnisotropy = Math.min(
@@ -395,8 +395,7 @@ export class GuitarSceneManager {
       bg.setHex(0xe9edf5);
       fog.color.setHex(0xe9edf5);
       fog.density = 0.020;
-      this.stageMat.color.setHex(0xe4eaf3);
-      this.stageMat.roughness = 0.90;
+      this.stageMat.opacity = 0.08;
       this.hemiLight.color.setHex(0xffffff);
       this.hemiLight.groundColor.setHex(0xcbd5e1);
       this.hemiLight.intensity = 1.15;
@@ -411,8 +410,7 @@ export class GuitarSceneManager {
       bg.setHex(0x0a0d16);
       fog.color.setHex(0x0a0d16);
       fog.density = 0.026;
-      this.stageMat.color.setHex(0x0d121f);
-      this.stageMat.roughness = 0.88;
+      this.stageMat.opacity = 0.14;
       this.hemiLight.color.setHex(0xe6efff);
       this.hemiLight.groundColor.setHex(0x3b2a1c);
       this.hemiLight.intensity = 0.88;
@@ -622,18 +620,18 @@ export class GuitarSceneManager {
     const ribbonVisible = settings.mode === 'stage' && settings.showNoteHighway;
 
     if (settings.cameraPreset === 'first-person') {
-      // Intimate seated right-handed guitarist POV peering down over the bass upper bout:
-      // headstock/nut extends obliquely upper-left (~9:30-10:00), soundhole & bridge sit on
-      // the right, and high e1 (+X) projects higher on screen than low E6 (-X) matching both
-      // the player's natural lap view and the bottom 6-string TAB ribbon (1e top -> 6E bottom).
-      this.targetFov = 48;
-      this.targetCamUp.set(0.42, 0.88, -0.20).normalize();
+      // Intimate seated right-handed guitarist POV from above the bass upper bout / neck heel:
+      // headstock and frets 1–12 extend naturally left/center, low E6 (-X) sits closest to the
+      // chest/bottom edge, high e1 (+X) sits along the upper edge, the left hand grips the neck
+      // from underneath, and the soundhole & right plucking hand enter from the lower-right.
+      this.targetFov = 46;
+      this.targetCamUp.set(0.20, 0.97, -0.10).normalize();
       this.baseCamPos.set(
-        -2.95 * narrowScale,
-        2.20 * narrowScale,
-        1.35 * narrowScale,
+        -2.12 * narrowScale,
+        2.12 * narrowScale,
+        1.02 * narrowScale,
       );
-      this.baseLookAt.set(0.05, ribbonVisible ? 0.08 : 0.32, 0.02);
+      this.baseLookAt.set(0.02, ribbonVisible ? 0.16 : 0.32, 0.00);
     } else if (settings.cameraPreset === 'fretboard') {
       // Close-up along frets 0..12 showcasing fret wires, stop rings, barre pill & position guide
       this.targetFov = 36;

@@ -9,7 +9,7 @@ import {
   getCachedGuitarHandTemplate,
   isSharedGuitarResource,
 } from '../../utils/guitarModelCache';
-import { FRET_TOP_Y, SOUNDBOARD_Y, SOUNDHOLE_Z, getFretCenterZ } from './GuitarGeometry3D';
+import { SOUNDBOARD_Y, SOUNDHOLE_Z, getFretCenterZ } from './GuitarGeometry3D';
 import {
   GUITAR_FINGER_BONE_NAMES,
   GUITAR_HAND_SCALE,
@@ -17,6 +17,7 @@ import {
   GUITAR_REST_CURVE_RH,
   auditGuitarHandPose,
   buildGuitarReachLut,
+  buildLeftHandGripBasis,
   computeLeftHandPose,
   computeRightHandPose,
   createEmptyPoseTarget,
@@ -172,12 +173,17 @@ export class GuitarHands3D {
     const rimColorHex = isLeft ? 0x7dd3fc : 0xfbbf24;
 
     const initPos = isLeft
-      ? new THREE.Vector3(0.84, FRET_TOP_Y + 0.24, getFretCenterZ(2) + 0.04)
-      : new THREE.Vector3(-0.72, SOUNDBOARD_Y + 0.45, SOUNDHOLE_Z + 0.34);
-    const initEuler = isLeft
-      ? new THREE.Euler(0.02, Math.PI * 0.5, 0.03, 'YXZ')
-      : new THREE.Euler(-0.06, -1.36, -0.04, 'YXZ');
-    const initQuat = new THREE.Quaternion().setFromEuler(initEuler);
+      ? new THREE.Vector3(0.44, -0.04, getFretCenterZ(2) + 0.14)
+      : new THREE.Vector3(-0.68, SOUNDBOARD_Y + 0.44, SOUNDHOLE_Z + 0.36);
+    let initQuat: THREE.Quaternion;
+    if (isLeft) {
+      const { quat } = buildLeftHandGripBasis(0, false, 0);
+      initQuat = new THREE.Quaternion(quat.x, quat.y, quat.z, quat.w);
+    } else {
+      initQuat = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(-0.22, -1.20, 0.16, 'YXZ'),
+      );
+    }
 
     palmGroup.position.copy(initPos);
     palmGroup.quaternion.copy(initQuat);
@@ -274,7 +280,7 @@ varying float vPalmDist;`,
 float pvOm = 1.0 - pvNdv;
 float pvSqrt = sqrt(pvOm);
 float pvFresnel = pvOm * pvSqrt * sqrt(pvSqrt);
-float pvWristFade = smoothstep(-0.030, 0.014, vPalmDist);
+float pvWristFade = smoothstep(-0.018, 0.032, vPalmDist);
 float pvGlassAlpha = mix(0.46, 0.92, pvFresnel) * uOpacity * pvWristFade;
 vec3 pvRimGlow = uRimColor * (1.18 + uRimBoost * 0.58);
 outgoingLight = mix(outgoingLight * 0.82, pvRimGlow, pvFresnel * 0.82);
@@ -657,15 +663,15 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
     this.theme = theme;
     const isLight = theme === 'light';
     this.leftRig.baseOpacity = isLight ? 0.84 : 0.80;
-    this.rightRig.baseOpacity = isLight ? 0.88 : 0.86;
+    this.rightRig.baseOpacity = isLight ? 0.90 : 0.90;
 
     const leftBody = isLight ? 0x0284c7 : 0x38bdf8;
     const leftBase = isLight ? 0x0369a1 : 0x0284c7;
     const leftRim = isLight ? 0x38bdf8 : 0xbae6fd;
 
-    const rightBody = isLight ? 0x9a3412 : 0xb45309;
-    const rightBase = isLight ? 0x7c2d12 : 0x92400e;
-    const rightRim = isLight ? 0xd97706 : 0xfbbf24;
+    const rightBody = isLight ? 0x7c2d12 : 0x9a3412;
+    const rightBase = isLight ? 0x451a03 : 0x451a03;
+    const rightRim = isLight ? 0xd97706 : 0xf59e0b;
 
     if (this.leftRig.glassMat && this.leftRig.uniforms) {
       this.leftRig.glassMat.color.setHex(leftBody);
@@ -677,7 +683,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
     if (this.rightRig.glassMat && this.rightRig.uniforms) {
       this.rightRig.glassMat.color.setHex(rightBody);
       this.rightRig.glassMat.emissive.setHex(rightBase);
-      this.rightRig.glassMat.emissiveIntensity = isLight ? 0.26 : 0.30;
+      this.rightRig.glassMat.emissiveIntensity = isLight ? 0.34 : 0.40;
       this.rightRig.uniforms.uRimColor.value.setHex(rightRim);
       this.rightRig.uniforms.uOpacity.value = this.rightRig.baseOpacity;
     }

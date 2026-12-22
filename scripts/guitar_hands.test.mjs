@@ -1,0 +1,260 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import * as THREE from 'three';
+import { buildSync } from 'esbuild';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+const FINGER_BONE_NAMES = {
+  1: ['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'],
+  2: [
+    'index-finger-phalanx-proximal',
+    'index-finger-phalanx-intermediate',
+    'index-finger-phalanx-distal',
+    'index-finger-tip',
+  ],
+  3: [
+    'middle-finger-phalanx-proximal',
+    'middle-finger-phalanx-intermediate',
+    'middle-finger-phalanx-distal',
+    'middle-finger-tip',
+  ],
+  4: [
+    'ring-finger-phalanx-proximal',
+    'ring-finger-phalanx-intermediate',
+    'ring-finger-phalanx-distal',
+    'ring-finger-tip',
+  ],
+  5: [
+    'pinky-finger-phalanx-proximal',
+    'pinky-finger-phalanx-intermediate',
+    'pinky-finger-phalanx-distal',
+    'pinky-finger-tip',
+  ],
+};
+
+function loadSolver() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pv-guitar-hands-test-'));
+  const solverOut = path.join(tmpDir, 'solver.mjs');
+  const geoOut = path.join(tmpDir, 'geo.mjs');
+  buildSync({
+    entryPoints: [path.join(ROOT, 'src/scene/guitar/guitarHandSolver.ts')],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    outfile: solverOut,
+  });
+  buildSync({
+    entryPoints: [path.join(ROOT, 'src/scene/guitar/GuitarGeometry3D.ts')],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    outfile: geoOut,
+  });
+  return { tmpDir, solverOut, geoOut };
+}
+
+function parseHandSpecsFromGLB(relPath, side, solver) {
+  const buf = fs.readFileSync(path.join(ROOT, relPath));
+  const jsonLen = buf.readUInt32LE(12);
+  const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'));
+  const nodes = gltf.nodes || [];
+  const parentOf = new Int32Array(nodes.length).fill(-1);
+  nodes.forEach((n, i) => (n.children || []).forEach((c) => { parentOf[c] = i; }));
+  const nodeByName = new Map();
+  nodes.forEach((n, i) => { if (n.name) nodeByName.set(n.name, i); });
+  const armIdx = nodeByName.get('Armature');
+
+  const nodeMat = (i) => {
+    const n = nodes[i];
+    return new THREE.Matrix4().compose(
+      new THREE.Vector3(...(n.translation ?? [0, 0, 0])),
+      new THREE.Quaternion(...(n.rotation ?? [0, 0, 0, 1])),
+      new THREE.Vector3(...(n.scale ?? [1, 1, 1])),
+    );
+  };
+  const getArm = (name) => {
+    const idx = nodeByName.get(name);
+    const ch = [];
+    for (let c = idx; c !== -1 && c !== armIdx; c = parentOf[c]) ch.push(c);
+    const w = new THREE.Matrix4();
+    for (let k = ch.length - 1; k >= 0; k--) w.multiply(nodeMat(ch[k]));
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scl = new THREE.Vector3();
+    w.decompose(pos, quat, scl);
+    return { pos, quat };
+  };
+
+  const wrist = getArm('wrist');
+  const alignQ = wrist.quat.clone().invert();
+  const toAligned = (p) => p.clone().sub(wrist.pos).applyQuaternion(alignQ);
+
+  return [1, 2, 3, 4, 5].map((f) => {
+    const pts = FINGER_BONE_NAMES[f].map((nm) => toAligned(getArm(nm).pos));
+    const l0 = Math.max(0.001, pts[0].distanceTo(pts[1]));
+    const l1 = Math.max(0.001, pts[1].distanceTo(pts[2]));
+    const l2 = Math.max(0.001, pts[2].distanceTo(pts[3]));
+    const tipSpan = pts[3].clone().sub(pts[0]);
+    const restYaw = Math.atan2(tipSpan.x, -tipSpan.z);
+    const gamma = solver.getGuitarFingerGamma(f, side);
+    const uMax = solver.getGuitarFingerUMax(f, side);
+    const reachLut = solver.buildGuitarReachLut([l0, l1, l2], gamma, uMax);
+    return {
+      finger: f,
+      isThumb: f === 1,
+      j0Aligned: { x: pts[0].x, y: pts[0].y, z: pts[0].z },
+      lengths: [l0, l1, l2],
+      gamma,
+      uMax,
+      minReachable: reachLut[64],
+      reachLut,
+      restYaw,
+    };
+  });
+}
+
+function makePlan(notes) {
+  return notes.map((n, i) => ({
+    noteId: `t-${i}`,
+    startBeat: 0,
+    durationBeats: 1,
+    midi: 40 + n.s * 5 + n.f,
+    stringIndex: n.s,
+    fret: n.f,
+    finger: n.fg,
+    position: n.pos || Math.max(1, n.f),
+    barreFret: n.barre || 0,
+    rightHandFinger: n.rh || 'i',
+    strumDirection: n.strum,
+    chordSize: notes.length,
+    velocity: 0.85,
+  }));
+}
+
+const { tmpDir, solverOut, geoOut } = loadSolver();
+const solver = await import(pathToFileURL(solverOut).href);
+const geo = await import(pathToFileURL(geoOut).href);
+const leftSpecs = parseHandSpecsFromGLB('public/models/hands/left.glb', 'left', solver);
+const rightSpecs = parseHandSpecsFromGLB('public/models/hands/right.glb', 'right', solver);
+
+test.after(() => {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('basisToQuat matches THREE.Quaternion.setFromRotationMatrix', () => {
+  for (const cross of [-1, 0, 1]) {
+    for (const barre of [false, true]) {
+      for (const heel of [0, 0.5, 1]) {
+        const b = solver.buildLeftHandGripBasis(cross, barre, heel);
+        const m = new THREE.Matrix4().makeBasis(
+          new THREE.Vector3(b.xAxis.x, b.xAxis.y, b.xAxis.z),
+          new THREE.Vector3(b.yAxis.x, b.yAxis.y, b.yAxis.z),
+          new THREE.Vector3(b.zAxis.x, b.zAxis.y, b.zAxis.z),
+        );
+        const expected = new THREE.Quaternion().setFromRotationMatrix(m);
+        const dot = Math.abs(
+          b.quat.x * expected.x + b.quat.y * expected.y + b.quat.z * expected.z + b.quat.w * expected.w,
+        );
+        assert.ok(dot > 0.999999, `basisToQuat mismatch for cross=${cross} barre=${barre} heel=${heel}: dot=${dot}`);
+      }
+    }
+  }
+});
+
+test('left hand uses authentic under-neck grip on open chords and barre chords', () => {
+  const cases = [
+    { name: 'open-C', plans: makePlan([{ s: 0, f: 3, fg: 3 }, { s: 1, f: 2, fg: 2 }, { s: 4, f: 1, fg: 1 }]) },
+    { name: 'fret1-E6', plans: makePlan([{ s: 0, f: 1, fg: 1 }]) },
+    { name: 'fret1-e1', plans: makePlan([{ s: 5, f: 1, fg: 1 }]) },
+    {
+      name: 'barre7',
+      plans: makePlan([
+        { s: 0, f: 7, fg: 1, barre: 7 },
+        { s: 1, f: 9, fg: 3, barre: 7 },
+        { s: 2, f: 9, fg: 4, barre: 7 },
+        { s: 3, f: 8, fg: 2, barre: 7 },
+        { s: 4, f: 7, fg: 1, barre: 7 },
+        { s: 5, f: 7, fg: 1, barre: 7 },
+      ]),
+    },
+  ];
+  const pose = solver.createEmptyPoseTarget();
+  const states = solver.createSolvedFingerStates();
+  for (const c of cases) {
+    solver.computeLeftHandPose(leftSpecs, c.plans, [], pose);
+    solver.solveGuitarHandFull(
+      'left', leftSpecs, pose.palmPos, pose.palmQuat,
+      pose.tipAligned, pose.isActive, pose.barreBlend, states,
+    );
+    const audit = solver.auditGuitarHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+    const zAxis = solver.rotateVecByQuat({ x: 0, y: 0, z: 1 }, pose.palmQuat);
+    const thumbTip = audit.fingers[0].tipWorld;
+    const neckMinY = solver.getGuitarNeckMinY(thumbTip.z);
+
+    assert.ok(pose.palmPos.y < geo.FRET_TOP_Y, `${c.name}: LH wrist must stay below fretboard (got ${pose.palmPos.y})`);
+    assert.ok(zAxis.y < -0.5, `${c.name}: LH forearm +Z must exit downward (got ${zAxis.y})`);
+    assert.ok(thumbTip.y < neckMinY, `${c.name}: LH thumb must sit behind neck underside (${thumbTip.y} >= ${neckMinY})`);
+    assert.ok(audit.maxGuitarPen <= 0.002, `${c.name}: guitar penetration ${audit.maxGuitarPen}`);
+    assert.ok(audit.maxPalmPen <= 0.002, `${c.name}: palm penetration ${audit.maxPalmPen}`);
+    for (let i = 1; i < 5; i++) {
+      if (!audit.fingers[i].isActive) continue;
+      assert.ok(
+        audit.fingers[i].j1World.y > geo.FRET_TOP_Y + 0.05,
+        `${c.name} f${i + 1}: active fretting finger must arch high (j1.y=${audit.fingers[i].j1World.y})`,
+      );
+    }
+  }
+});
+
+test('left hand transitions smoothly above upper bout at fret 15 with zero clipping', () => {
+  const pose = solver.createEmptyPoseTarget();
+  const states = solver.createSolvedFingerStates();
+  const plans = makePlan([{ s: 0, f: 15, fg: 2, pos: 14 }, { s: 5, f: 17, fg: 4, pos: 14 }]);
+  solver.computeLeftHandPose(leftSpecs, plans, [], pose);
+  solver.solveGuitarHandFull(
+    'left', leftSpecs, pose.palmPos, pose.palmQuat,
+    pose.tipAligned, pose.isActive, pose.barreBlend, states,
+  );
+  const audit = solver.auditGuitarHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+  assert.ok(pose.palmPos.y > geo.SOUNDBOARD_Y, `fret 15 palm must clear soundboard (got ${pose.palmPos.y})`);
+  assert.ok(audit.maxGuitarPen <= 0.002, `fret 15 guitar penetration ${audit.maxGuitarPen}`);
+  assert.ok(audit.maxPalmPen <= 0.002, `fret 15 palm penetration ${audit.maxPalmPen}`);
+});
+
+test('left-hand palm clearance pushes downward/outward under neck, never +Y through neck wood', () => {
+  const { quat } = solver.buildLeftHandGripBasis(0, false, 0);
+  const palmPos = { x: 0.22, y: 0.14, z: -1.35 };
+  const startY = palmPos.y;
+  solver.enforceGuitarPalmUndersideClearance(palmPos, quat, solver.GUITAR_PALM_CLEARANCE_MARGIN, 'left');
+  assert.ok(palmPos.y <= startY + 1e-6, `under-neck LH palm must never be pushed +Y (start=${startY}, end=${palmPos.y})`);
+});
+
+test('right plucking hand adopts arched fingerstyle posture over soundhole with zero clipping', () => {
+  const pose = solver.createEmptyPoseTarget();
+  const states = solver.createSolvedFingerStates();
+  const plans = makePlan([
+    { s: 0, f: 0, fg: 0, rh: 'p' },
+    { s: 3, f: 2, fg: 2, rh: 'i' },
+    { s: 4, f: 1, fg: 1, rh: 'm' },
+  ]);
+  solver.computeRightHandPose(rightSpecs, 0.04, 100, true, plans, [], pose);
+  solver.solveGuitarHandFull(
+    'right', rightSpecs, pose.palmPos, pose.palmQuat,
+    pose.tipAligned, pose.isActive, pose.barreBlend, states,
+  );
+  const audit = solver.auditGuitarHandPose(rightSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+  const thumbWorld = audit.fingers[0].tipWorld;
+  const indexWorld = audit.fingers[1].tipWorld;
+
+  assert.ok(pose.palmPos.y >= geo.SOUNDBOARD_Y + 0.40 && pose.palmPos.y <= geo.SOUNDBOARD_Y + 0.48);
+  assert.ok(thumbWorld.z < indexWorld.z, 'RH thumb p should sit forward (-Z) of finger i');
+  assert.ok(audit.maxGuitarPen <= 0.002, `RH guitar penetration ${audit.maxGuitarPen}`);
+  assert.ok(audit.maxPalmPen <= 0.002, `RH palm penetration ${audit.maxPalmPen}`);
+});

@@ -56,8 +56,8 @@ export class ViolinSceneManager {
   private readonly tmpBowFrogFrame: ViolinBowFrogFrame = createDefaultBowFrogFrame();
 
   private readonly stageMesh: THREE.Mesh;
-  private readonly stageGeo: THREE.CircleGeometry;
-  private readonly stageMat: THREE.MeshStandardMaterial;
+  private readonly stageGeo: THREE.PlaneGeometry;
+  private readonly stageMat: THREE.ShadowMaterial;
 
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly keyLight: THREE.DirectionalLight;
@@ -202,11 +202,11 @@ export class ViolinSceneManager {
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(1024, 1024);
     this.keyLight.shadow.camera.near = 1.0;
-    this.keyLight.shadow.camera.far = 22;
-    this.keyLight.shadow.camera.left = -5.5;
-    this.keyLight.shadow.camera.right = 5.5;
-    this.keyLight.shadow.camera.top = 5.5;
-    this.keyLight.shadow.camera.bottom = -5.5;
+    this.keyLight.shadow.camera.far = 26;
+    this.keyLight.shadow.camera.left = -7.5;
+    this.keyLight.shadow.camera.right = 7.5;
+    this.keyLight.shadow.camera.top = 7.5;
+    this.keyLight.shadow.camera.bottom = -7.5;
     this.keyLight.shadow.bias = -0.0005;
     this.scene.add(this.keyLight);
 
@@ -218,18 +218,18 @@ export class ViolinSceneManager {
     this.fillLight.position.set(-3.4, 2.8, 4.0);
     this.scene.add(this.fillLight);
 
-    // Refined matte concert stage floor catching soft shadows
-    this.stageGeo = new THREE.CircleGeometry(9.0, 64);
+    // Transparent shadow-only catcher well below the instrument & hands (zero opaque floor rim)
+    this.stageGeo = new THREE.PlaneGeometry(28, 28);
     this.stageGeo.rotateX(-Math.PI / 2);
-    this.stageMat = new THREE.MeshStandardMaterial({
-      color: 0x0e1320,
-      roughness: 0.86,
-      metalness: 0.06,
-      envMapIntensity: 0.45,
+    this.stageMat = new THREE.ShadowMaterial({
+      color: 0x000000,
+      opacity: 0.16,
+      depthWrite: false,
     });
     this.stageMesh = new THREE.Mesh(this.stageGeo, this.stageMat);
-    this.stageMesh.position.set(0, -0.35, 0.1);
+    this.stageMesh.position.set(0, -3.4, 0.1);
     this.stageMesh.receiveShadow = true;
+    this.stageMesh.renderOrder = -1;
     this.scene.add(this.stageMesh);
 
     const maxAnisotropy = Math.min(
@@ -386,8 +386,7 @@ export class ViolinSceneManager {
       bg.setHex(0xe9edf5);
       fog.color.setHex(0xe9edf5);
       fog.density = 0.018;
-      this.stageMat.color.setHex(0xdde4f0);
-      this.stageMat.roughness = 0.9;
+      this.stageMat.opacity = 0.08;
       this.hemiLight.color.setHex(0xffffff);
       this.hemiLight.groundColor.setHex(0xcbd5e1);
       this.hemiLight.intensity = 1.15;
@@ -402,8 +401,7 @@ export class ViolinSceneManager {
       bg.setHex(0x0a0d16);
       fog.color.setHex(0x0a0d16);
       fog.density = 0.026;
-      this.stageMat.color.setHex(0x0e1320);
-      this.stageMat.roughness = 0.86;
+      this.stageMat.opacity = 0.16;
       this.hemiLight.color.setHex(0xe2ecff);
       this.hemiLight.groundColor.setHex(0x38281c);
       this.hemiLight.intensity = 0.85;

@@ -187,6 +187,7 @@ try {
   let bowPenViolations = 0;
   let palmViolations = 0;
   let interViolations = 0;
+  let gripViolations = 0;
   const activeTipErrorsXZ = [];
   const violationSamples = [];
 
@@ -200,6 +201,45 @@ try {
     const lhAudit = solver.auditViolinHandPose(
       leftSpecs, lhPose.palmPos, lhPose.palmQuat, lhStates, lhPose.targetWorld,
     );
+
+    // Biomechanical under-neck cradle assertions on low-position active stopping frames (Pos 1–2)
+    const stoppedPlans = activePlans.filter((p) => p.finger > 0 && p.semitoneOffset > 0);
+    if (stoppedPlans.length > 0 && stoppedPlans.every((p) => p.position <= 2 && p.semitoneOffset <= 4)) {
+      const fbTopAtPalm = solver.getViolinFingerboardTopY(
+        solver.clamp(lhPose.palmPos.z, solver.NUT_Z, solver.FINGERBOARD_END_Z),
+      );
+      const zAxis = solver.rotateVecByQuat({ x: 0, y: 0, z: 1 }, lhPose.palmQuat);
+      if (lhPose.palmPos.y >= fbTopAtPalm) {
+        gripViolations++;
+        if (violationSamples.length < 15) {
+          violationSamples.push(`[GRIP-WRIST] ${label} palmY=${lhPose.palmPos.y.toFixed(3)} >= fbTop=${fbTopAtPalm.toFixed(3)}`);
+        }
+      }
+      if (zAxis.y >= -0.5) {
+        gripViolations++;
+        if (violationSamples.length < 15) {
+          violationSamples.push(`[GRIP-FOREARM] ${label} zAxis.y=${zAxis.y.toFixed(3)} >= -0.5`);
+        }
+      }
+      if (lhPose.palmPos.z <= solver.VIOLIN_BODY_Z_MIN - 0.14 && lhStates[0].tipWorld.x >= 0) {
+        gripViolations++;
+        if (violationSamples.length < 15) {
+          violationSamples.push(`[GRIP-THUMB] ${label} thumbX=${lhStates[0].tipWorld.x.toFixed(3)} >= 0`);
+        }
+      }
+      for (let i = 1; i < 5; i++) {
+        if (!lhStates[i].isActive) continue;
+        const fbTopAtTip = solver.getViolinFingerboardTopY(
+          solver.clamp(lhStates[i].tipWorld.z, solver.NUT_Z, solver.FINGERBOARD_END_Z),
+        );
+        if (lhStates[i].j1World.y <= fbTopAtTip + 0.05) {
+          gripViolations++;
+          if (violationSamples.length < 15) {
+            violationSamples.push(`[GRIP-ARCH] ${label} f${i + 1} j1.y=${lhStates[i].j1World.y.toFixed(3)} <= fbTop+0.05=${(fbTopAtTip + 0.05).toFixed(3)}`);
+          }
+        }
+      }
+    }
 
     const avgStr = activePlans.length > 0
       ? activePlans.reduce((s, p) => s + p.stringIndex, 0) / activePlans.length
@@ -401,7 +441,7 @@ try {
     `tipErrXZ(med=${medianTipErrXZ.toFixed(4)}, p95=${p95TipErrXZ.toFixed(4)}, max=${worstTipErrXZ.toFixed(4)} @ ${worstTipCase})`,
   );
   console.log(
-    `[violin-hands:audit] violations: pen=${penViolations}, bow=${bowPenViolations}, palm=${palmViolations}, inter=${interViolations}`,
+    `[violin-hands:audit] violations: pen=${penViolations}, bow=${bowPenViolations}, palm=${palmViolations}, inter=${interViolations}, grip=${gripViolations}`,
   );
   if (violationSamples.length > 0) {
     console.log('Sample violations:');
@@ -413,6 +453,7 @@ try {
     bowPenViolations > 0 ||
     palmViolations > 0 ||
     interViolations > 0 ||
+    gripViolations > 0 ||
     worstBoneErr > MAX_BONE_LEN_ERR
   ) {
     process.exitCode = 1;

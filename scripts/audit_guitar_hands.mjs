@@ -184,6 +184,7 @@ try {
   let palmViolations = 0;
   let interViolations = 0;
   let tipErrViolations = 0;
+  let gripViolations = 0;
   const violationSamples = [];
 
   function checkFrame(label, activePlans, beat, bpm) {
@@ -201,6 +202,45 @@ try {
       rhPose.tipAligned, rhPose.isActive, rhPose.barreBlend, rhStates,
     );
     const rhAudit = solver.auditGuitarHandPose(rightSpecs, rhPose.palmPos, rhPose.palmQuat, rhStates, rhPose.targetWorld);
+
+    // Verify authentic under-neck classical/acoustic grip on pure neck-zone frames (all active frets 1–10)
+    const frettedPlans = activePlans.filter((p) => p.fret > 0 && p.finger > 0);
+    const isPureNeckFrame =
+      frettedPlans.length > 0 && frettedPlans.every((p) => p.fret >= 1 && p.fret <= 10);
+    if (isPureNeckFrame && !label.startsWith('synth:idle')) {
+      const zAxis = solver.rotateVecByQuat({ x: 0, y: 0, z: 1 }, lhPose.palmQuat);
+      const fretTopY = 0.2892;
+      const thumbTip = lhAudit.fingers[0].tipWorld;
+      const neckMinY = solver.getGuitarNeckMinY(thumbTip.z);
+      if (lhPose.palmPos.y >= fretTopY) {
+        gripViolations++;
+        if (violationSamples.length < 15) {
+          violationSamples.push(`[GRIP-WRIST-Y ${lhPose.palmPos.y.toFixed(3)}] ${label}`);
+        }
+      }
+      if (zAxis.y >= -0.5) {
+        gripViolations++;
+        if (violationSamples.length < 15) {
+          violationSamples.push(`[GRIP-FOREARM-Z ${zAxis.y.toFixed(3)}] ${label}`);
+        }
+      }
+      if (thumbTip.y >= neckMinY) {
+        gripViolations++;
+        if (violationSamples.length < 15) {
+          violationSamples.push(`[GRIP-THUMB-Y ${thumbTip.y.toFixed(3)}>=${neckMinY.toFixed(3)}] ${label}`);
+        }
+      }
+      for (let i = 1; i < 5; i++) {
+        const fi = lhAudit.fingers[i];
+        if (!fi.isActive) continue;
+        if (fi.j1World.y <= fretTopY + 0.05) {
+          gripViolations++;
+          if (violationSamples.length < 15) {
+            violationSamples.push(`[GRIP-ARCH f${fi.finger} j1.y=${fi.j1World.y.toFixed(3)}] ${label}`);
+          }
+        }
+      }
+    }
 
     for (const [side, specs, states, audit] of [
       ['LH', leftSpecs, lhStates, lhAudit],
@@ -317,17 +357,23 @@ try {
     `worstTipErrXZ=${worstTipErrXZ.toFixed(4)} (${worstTipCase})`,
   );
   console.log(
-    `[guitar-hands:audit] violations: pen=${penViolations}, palm=${palmViolations}, inter=${interViolations}, tipErr=${tipErrViolations}`,
+    `[guitar-hands:audit] violations: pen=${penViolations}, palm=${palmViolations}, inter=${interViolations}, grip=${gripViolations}, tipErr=${tipErrViolations}`,
   );
   if (violationSamples.length > 0) {
     console.log('Sample violations:');
     for (const s of violationSamples) console.log('  ' + s);
   }
 
-  if (penViolations > 0 || palmViolations > 0 || interViolations > 0 || worstBoneErr > MAX_BONE_LEN_ERR) {
+  if (
+    penViolations > 0 ||
+    palmViolations > 0 ||
+    interViolations > 0 ||
+    gripViolations > 0 ||
+    worstBoneErr > MAX_BONE_LEN_ERR
+  ) {
     process.exitCode = 1;
   } else {
-    console.log('[guitar-hands:audit] PASS (0 clipping violations across all 290 guitar scores)');
+    console.log('[guitar-hands:audit] PASS (0 clipping or grip violations across all 290 guitar scores)');
   }
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

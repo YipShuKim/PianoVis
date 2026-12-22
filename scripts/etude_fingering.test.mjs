@@ -294,7 +294,7 @@ test('Changed score bytes differ only at existing finger digits', t => {
   assert.equal(originals.shift(), '');
   assert.equal(originals.length, files.length);
   for (const [i,f] of files.entries()) {
-    assert.match(f, /^public\/scores\/(?:etude-(?:hanon|czerny|burg|beyer)|cls-bach)-[^/]+\.json$/);
+    assert.match(f, /^public\/scores\/(?:etude-(?:hanon|czerny|burg|beyer)|cls-bach|beg-|mxl-|ost-)[^/]+\.json$/);
     assert.notEqual(f, 'public/scores/etude-hanon-1.json');
     const current = readFileSync(root + f, 'latin1');
     const original = originals[i].slice(0,-1);

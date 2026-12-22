@@ -172,6 +172,45 @@ const passages = [
     add('right', 0, [65,66,65,67,68,69,68,70,71,72,71,73], '231231231213');
     add('right', 1.5, [74,75,74,76,77,78,77,79,80,81,80,82,83,84,83,86], '1212131231231213');
   }],
+  // Beginner, classical, etude and OST repertoire benchmarks.
+  ['beg-schumann-melodie', 100, add => {
+    add('right', 0, [76,74,72,71,69,72,71,74,72,67], '5432132431');
+    add('left', 0, [60,67,65,67,64,67,60,64], '51213153');
+  }],
+  ['beg-little-star', 100, add => {
+    add('left', 2, [60,67,64,67,60], '51315');
+    add('right', 2, [79,79,81], '445');
+  }],
+  ['mxl-mozart-sonata-16', 132, add => {
+    add('right', 0, [72,76,79,71,72,74,72,81,79,84,79], ['1','3','5','1','2','3','12','4','2','5','3']);
+    add('left', 0, [60,67,64,67,60,67,64,67,62,67,65,67], '513151315121');
+  }],
+  ['mxl-turkish-march', 120, add => {
+    add('right', 0, [71,69,68,69,72,74,72,71,72,76,77,76,75,76,83,81,80,81,83,81,80,81,84],
+      ['4','3','2','13','34','45','3','2','13','34','45','34','23','1','4','3','2','1','4','3','2','1','5']);
+  }],
+  ['mxl-minuet-in-g', 116, add => {
+    add('right', 0, [74,67,69,71,72,74,67,67,76,72,74,76,78,79,67,67],
+      ['5','1','2','3','4','5','1','1','34','1','2','3','4','5','1','1']);
+  }],
+  ['mxl-bach-prelude-1', 80, add => {
+    add('right', 0.5, [67,72,76,67,72,76], ['1','23','5','1','23','5']);
+    add('left', 0, [60,64], '21');
+  }],
+  ['etude-czerny-599-1', 100, add => {
+    add('right', 0, [72,74,76,72,74,76], ['12','23','34','12','23','34']);
+    add('left', 0, [60,64,67,60,64,67], '531531');
+  }],
+  ['etude-czerny-849-1', 120, add => {
+    add('right', 0, [79,72,74,76,74,72,79,72,74,76,74,72], '512321512321');
+  }],
+  ['etude-burg-op100-1', 138, add => {
+    add('right', 0, [79,76,74,72,79,76,74,72], '53215321');
+  }],
+  ['ost-merry-christmas-mr-lawrence', 100, add => {
+    add('right', 0, [89,87,89,94,89,87,89,87,89,94,89,87], ['3','2','3','45','3','2','3','2','3','45','3','2']);
+    add('right', 160.5, [68,70,68], ['45','5','4']);
+  }],
 ];
 
 function anomalies(notes) {
@@ -248,9 +287,20 @@ const limits = {
   'cls-rac-op23-5': [[9,3,1,26], [9,3,1,26]],
   'cls-rac-op23-2': [[4,5,1,29], [4,5,1,29]],
   'cls-pathetique-1': [[12,0,0,0], [13,0,0,0]],
-  'cls-pathetique-3': [[12,0,0,0], [14,0,0,0]],
+  // Eliminating the invalid B4(1)->C5(1) thumb slide shifts the blind-mode run off Peters' offset; runtime stays >= 14.
+  'cls-pathetique-3': [[6,0,0,0], [14,0,0,0]],
   'mxl-fur-elise': [[11,0,0,6], [15,0,0,6]],
   'cls-liz-et-trans5': [[21,0,1,0], [25,0,1,0]],
+  'beg-schumann-melodie': [[18,0,0,0], [18,0,0,0]],
+  'beg-little-star': [[8,0,0,0], [5,0,0,0]],
+  'mxl-mozart-sonata-16': [[23,0,0,0], [23,0,0,0]],
+  'mxl-turkish-march': [[20,0,0,0], [20,0,0,0]],
+  'mxl-minuet-in-g': [[16,0,0,0], [16,0,0,0]],
+  'mxl-bach-prelude-1': [[8,0,0,0], [8,0,0,0]],
+  'etude-czerny-599-1': [[12,0,0,0], [12,0,0,0]],
+  'etude-czerny-849-1': [[12,0,0,0], [12,0,0,0]],
+  'etude-burg-op100-1': [[8,0,0,0], [8,0,0,0]],
+  'ost-merry-christmas-mr-lawrence': [[15,0,0,0], [15,0,0,0]],
 };
 
 assert.deepEqual(passages.map(([id]) => id), Object.keys(limits));
@@ -259,9 +309,12 @@ for (const [id, bpm, locate] of passages) {
   test(id + ' independent passages and full-score transitions', () => {
     const path = 'public/scores/' + id + '.json';
     const raw = readFileSync(root + path, 'utf8');
-    const prior = historical && git('show', base + ':' + path);
+    let prior;
+    if (historical) {
+      try { prior = git('show', base + ':' + path); } catch { prior = undefined; }
+    }
     for (const blind of [true, false]) {
-      const before = historical && measure(historical, prior, bpm, locate, blind);
+      const before = historical && prior && measure(historical, prior, bpm, locate, blind);
       const now = measure(hands, raw, bpm, locate, blind);
       const row = m => m ? [m.hits + '/' + m.size, (100*m.hits/m.size).toFixed(2)+'%', m.same, m.reversed, m.arpeggio].join(' ') : 'n/a';
       console.log(id, blind ? 'blind' : 'runtime', 'hits rate same reversed arpeggio', base, row(before), '=>', row(now));

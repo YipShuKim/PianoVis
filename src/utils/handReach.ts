@@ -90,7 +90,359 @@ export function assignRolledVoices(notes: NoteEvent[]): NoteEvent[] {
       if (notes[k].hand === 'right') result[k] = { ...notes[k], hand: 'left' };
     }
   }
-  return result;
+
+  // Pass 2: Restore quiet accompaniment dyads / continuous 8th-note arpeggios
+  // split across C4 by a pitch cutoff while the right hand holds a louder,
+  // higher melody note. Keeps LH/RH practice views and 3D hands consistent.
+  let out = result;
+  const setLeft = (idx: number) => {
+    if (out === notes) out = notes.slice();
+    if (out[idx].hand !== 'left') out[idx] = { ...out[idx], hand: 'left' };
+  };
+
+  interface BeatGroup {
+    beat: number;
+    indices: number[];
+  }
+  const groups: BeatGroup[] = [];
+  for (let i = 0; i < out.length; i++) {
+    const b = out[i].startBeat;
+    const last = groups[groups.length - 1];
+    if (last && Math.abs(b - last.beat) <= HAND_ANCHOR_WINDOW_BEATS) {
+      last.indices.push(i);
+    } else {
+      groups.push({ beat: b, indices: [i] });
+    }
+  }
+
+  const activeRight: NoteEvent[] = [];
+  const activeLeft: NoteEvent[] = [];
+  let prevLeftBeat = -Infinity;
+  let prevLeftMaxEnd = -Infinity;
+  let prevLeftMaxMidi = -Infinity;
+  let prevLeftVel = 0;
+
+  for (let g = 0; g < groups.length; g++) {
+    const { beat, indices } = groups[g];
+    for (let i = activeRight.length - 1; i >= 0; i--) {
+      if (end(activeRight[i]) <= beat + BEAT_EPS) activeRight.splice(i, 1);
+    }
+    for (let i = activeLeft.length - 1; i >= 0; i--) {
+      if (end(activeLeft[i]) <= beat + BEAT_EPS) activeLeft.splice(i, 1);
+    }
+
+    const leftIdx: number[] = [];
+    const rightIdx: number[] = [];
+    for (const idx of indices) {
+      if (out[idx].hand === 'left') leftIdx.push(idx);
+      else rightIdx.push(idx);
+    }
+
+    // Held higher, louder melody notes started strictly before this bucket.
+    let topHeldMidi = -Infinity;
+    let topHeldVel = -Infinity;
+    for (const h of activeRight) {
+      if (h.startBeat < beat - BEAT_EPS && end(h) > beat + BEAT_EPS) {
+        if (h.midi > topHeldMidi) topHeldMidi = h.midi;
+        if (h.velocity > topHeldVel) topHeldVel = h.velocity;
+      }
+    }
+
+    const movedToLeft: number[] = [];
+
+    if (leftIdx.length > 0 && rightIdx.length > 0 && topHeldMidi > -Infinity) {
+      // Sub-rule 2a: simultaneous split accompaniment dyad (e.g. L:C4 + R:E4) under held RH melody.
+      let lMin = Infinity;
+      let lMax = -Infinity;
+      let curMinVel = Infinity;
+      let curMaxVel = -Infinity;
+      const usedMidis = new Set<number>();
+      for (const n of activeLeft) {
+        if (n.midi < lMin) lMin = n.midi;
+        if (n.midi > lMax) lMax = n.midi;
+        usedMidis.add(n.midi);
+      }
+      let freshLMin = Infinity;
+      for (const idx of leftIdx) {
+        const n = out[idx];
+        if (n.midi < freshLMin) freshLMin = n.midi;
+        if (n.midi < lMin) lMin = n.midi;
+        if (n.midi > lMax) lMax = n.midi;
+        if (n.velocity < curMinVel) curMinVel = n.velocity;
+        if (n.velocity > curMaxVel) curMaxVel = n.velocity;
+        usedMidis.add(n.midi);
+      }
+      const sortedRight = rightIdx.slice().sort((a, b) => out[a].midi - out[b].midi);
+
+      let countFresh = leftIdx.length;
+      let countTotal = activeLeft.length + leftIdx.length;
+      let curMin = lMin;
+      let curMax = lMax;
+      for (const idx of sortedRight) {
+        const n = out[idx];
+        const nextMinVel = Math.min(curMinVel, n.velocity);
+        const nextMaxVel = Math.max(curMaxVel, n.velocity);
+        const eligible =
+          !n.isCrossover &&
+          n.midi <= 69 &&
+          n.midi > freshLMin &&
+          n.midi - freshLMin <= 9 &&
+          !usedMidis.has(n.midi) &&
+          nextMaxVel - nextMinVel <= 0.08 &&
+          activeRight.some(
+            h =>
+              h.startBeat < beat - BEAT_EPS &&
+              end(h) > beat + BEAT_EPS &&
+              h.midi >= n.midi + 2 &&
+              h.velocity >= n.velocity + 0.08,
+          );
+        if (!eligible) break;
+        const nextMin = Math.min(curMin, n.midi);
+        const nextMax = Math.max(curMax, n.midi);
+        if (
+          countFresh + 1 <= 4 &&
+          countTotal + 1 <= MAX_HAND_POLYPHONY &&
+          nextMax - nextMin <= MAX_CROSS_BEAT_SPAN_SEMITONES &&
+          nextMax - freshLMin <= MAX_CROSS_BEAT_SPAN_SEMITONES
+        ) {
+          movedToLeft.push(idx);
+          countFresh++;
+          countTotal++;
+          curMin = nextMin;
+          curMax = nextMax;
+          curMinVel = nextMinVel;
+          curMaxVel = nextMaxVel;
+          usedMidis.add(n.midi);
+        } else {
+          break;
+        }
+      }
+    } else if (
+      leftIdx.length === 0 &&
+      rightIdx.length >= 1 &&
+      rightIdx.length <= 2 &&
+      activeLeft.length === 0 &&
+      prevLeftMaxEnd <= beat + 0.08 &&
+      beat - prevLeftBeat > ROLLED_CHORD_MAX_STEP_BEATS + BEAT_EPS &&
+      beat - prevLeftBeat <= 0.60 &&
+      topHeldMidi > -Infinity
+    ) {
+      // Sub-rule 2b: quiet LH arpeggio / descending thirds continuing above C4 under held RH melody.
+      const rNotes = rightIdx.map(idx => out[idx]);
+      let rMin = Infinity;
+      let rMax = -Infinity;
+      let rMaxVel = -Infinity;
+      let valid = true;
+      for (const n of rNotes) {
+        if (
+          n.isCrossover ||
+          n.midi > 69 ||
+          n.durationBeats < 0.15 ||
+          Math.abs(n.velocity - prevLeftVel) > 0.07
+        ) {
+          valid = false;
+          break;
+        }
+        if (n.midi < rMin) rMin = n.midi;
+        if (n.midi > rMax) rMax = n.midi;
+        if (n.velocity > rMaxVel) rMaxVel = n.velocity;
+      }
+      if (
+        valid &&
+        rMax - rMin <= 5 &&
+        rMin - prevLeftMaxMidi >= -5 &&
+        rMin - prevLeftMaxMidi <= 7 &&
+        topHeldMidi >= rMax + 2 &&
+        topHeldVel >= rMaxVel + 0.08
+      ) {
+        for (const idx of rightIdx) movedToLeft.push(idx);
+      }
+    }
+
+    if (movedToLeft.length > 0) {
+      for (const idx of movedToLeft) setLeft(idx);
+    }
+
+    const finalLeft = indices.filter(idx => out[idx].hand === 'left');
+    const finalRight = indices.filter(idx => out[idx].hand === 'right');
+    if (finalLeft.length > 0) {
+      let maxEnd = -Infinity;
+      let maxMidi = -Infinity;
+      let velSum = 0;
+      for (const idx of finalLeft) {
+        const n = out[idx];
+        activeLeft.push(n);
+        if (end(n) > maxEnd) maxEnd = end(n);
+        if (n.midi > maxMidi) maxMidi = n.midi;
+        velSum += n.velocity;
+      }
+      prevLeftBeat = beat;
+      prevLeftMaxEnd = maxEnd;
+      prevLeftMaxMidi = maxMidi;
+      prevLeftVel = velSum / finalLeft.length;
+    }
+    for (const idx of finalRight) {
+      activeRight.push(out[idx]);
+    }
+  }
+
+  // Pass 3: Restore sustained LH open-octave/power-chord tops (rolled or simultaneous)
+  // split across a pitch cutoff while RH moves far above (>= 11 semitones, or >= 10 with
+  // a simultaneous octave+ upper voice) so RH physically cannot hold the note.
+  const activeLhIdx: number[] = [];
+  for (let idx = 0; idx < out.length; idx++) {
+    const r = out[idx];
+    const rStart = r.startBeat;
+    const rEnd = end(r);
+    for (let k = activeLhIdx.length - 1; k >= 0; k--) {
+      if (end(out[activeLhIdx[k]]) <= rStart + BEAT_EPS) activeLhIdx.splice(k, 1);
+    }
+    if (r.hand === 'left') {
+      activeLhIdx.push(idx);
+      continue;
+    }
+    if (r.isCrossover || r.midi > MAX_LEFT_RESCUE_MIDI || r.durationBeats < 0.75) continue;
+
+    // Protect genuine RH chords: abort if another simultaneous RH note sits within 9 semitones.
+    let nearRhChord = false;
+    for (let j = idx - 1; j >= 0 && out[j].startBeat >= rStart - HAND_ANCHOR_WINDOW_BEATS - BEAT_EPS; j--) {
+      const m = out[j];
+      if (m.hand === 'right' && Math.abs(m.midi - r.midi) <= 9) {
+        nearRhChord = true;
+        break;
+      }
+    }
+    if (!nearRhChord) {
+      for (let j = idx + 1; j < out.length && out[j].startBeat <= rStart + HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS; j++) {
+        const m = out[j];
+        if (m.hand === 'right' && Math.abs(m.midi - r.midi) <= 9) {
+          nearRhChord = true;
+          break;
+        }
+      }
+    }
+    if (nearRhChord) continue;
+
+    // Collect matching LH chord tones sharing the same release time and similar velocity.
+    const lh: NoteEvent[] = [];
+    const lhIdxSet = new Set<number>();
+    let lMinMidi = Infinity;
+    let lMaxMidi = -Infinity;
+    let lMinStart = Infinity;
+    let lMaxStart = -Infinity;
+    let dupMidi = false;
+    const scanStartBeat = rStart - ROLLED_CHORD_MAX_SPREAD_BEATS - BEAT_EPS;
+    const scanEndBeat = rStart + HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS;
+    let firstScan = idx;
+    while (firstScan > 0 && out[firstScan - 1].startBeat >= scanStartBeat) firstScan--;
+    for (let j = firstScan; j < out.length && out[j].startBeat <= scanEndBeat; j++) {
+      if (j === idx) continue;
+      const m = out[j];
+      if (m.hand !== 'left' || m.isCrossover) continue;
+      if (m.midi === r.midi) {
+        dupMidi = true;
+        break;
+      }
+      if (
+        m.midi < r.midi &&
+        m.durationBeats >= 0.75 &&
+        Math.abs(end(m) - rEnd) <= ROLLED_CHORD_MAX_END_DIFF_BEATS + BEAT_EPS &&
+        Math.abs(m.velocity - r.velocity) <= 0.10
+      ) {
+        lh.push(m);
+        lhIdxSet.add(j);
+        if (m.midi < lMinMidi) lMinMidi = m.midi;
+        if (m.midi > lMaxMidi) lMaxMidi = m.midi;
+        if (m.startBeat < lMinStart) lMinStart = m.startBeat;
+        if (m.startBeat > lMaxStart) lMaxStart = m.startBeat;
+      }
+    }
+    if (
+      dupMidi ||
+      lh.length < 1 ||
+      lh.length > 3 ||
+      r.midi - lMinMidi > OTHER_HAND_RESCUE_MAX_SPAN
+    ) {
+      continue;
+    }
+
+    // Rolled-chord geometry guard when `r` starts after the LH chord tones.
+    if (rStart > lMaxStart + HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS) {
+      if (r.midi <= lMaxMidi || rStart - lMinStart > ROLLED_CHORD_MAX_SPREAD_BEATS + BEAT_EPS) {
+        continue;
+      }
+      const combinedStarts = lh.map(m => m.startBeat);
+      combinedStarts.push(rStart);
+      combinedStarts.sort((a, b) => a - b);
+      let rollStepOk = true;
+      for (let k = 1; k < combinedStarts.length; k++) {
+        if (combinedStarts[k] - combinedStarts[k - 1] > ROLLED_CHORD_MAX_STEP_BEATS + BEAT_EPS) {
+          rollStepOk = false;
+          break;
+        }
+      }
+      if (!rollStepOk) continue;
+    }
+
+    // LH availability guard: no new LH attack before release, and earlier sustains stay within span/polyphony.
+    let lhBusy = false;
+    const busyEnd = rEnd - ROLLED_CHORD_MAX_END_DIFF_BEATS - BEAT_EPS;
+    for (let j = idx + 1; j < out.length && out[j].startBeat < busyEnd; j++) {
+      if (out[j].hand === 'left' && out[j].startBeat > rStart + HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS) {
+        lhBusy = true;
+        break;
+      }
+    }
+    if (lhBusy) continue;
+
+    let earlierCount = 0;
+    let combinedMin = lMinMidi;
+    let combinedMax = r.midi;
+    for (let k = 0; k < activeLhIdx.length; k++) {
+      const aj = activeLhIdx[k];
+      if (lhIdxSet.has(aj)) continue;
+      const m = out[aj];
+      if (m.startBeat < lMinStart - HAND_ANCHOR_WINDOW_BEATS - BEAT_EPS && end(m) > rStart + BEAT_EPS) {
+        earlierCount++;
+        if (m.midi < combinedMin) combinedMin = m.midi;
+        if (m.midi > combinedMax) combinedMax = m.midi;
+      }
+    }
+    if (
+      earlierCount + lh.length + 1 > 4 ||
+      combinedMax - combinedMin > OTHER_HAND_RESCUE_MAX_SPAN
+    ) {
+      continue;
+    }
+
+    // RH physical impossibility guard: while `r` sustains, RH plays strictly later notes too high to keep holding `r`.
+    let hasSimHigh = false;
+    for (let j = firstScan; j < out.length && out[j].startBeat <= scanEndBeat; j++) {
+      if (j === idx) continue;
+      const m = out[j];
+      if (m.hand === 'right' && !m.isCrossover && m.midi >= r.midi + 12) {
+        hasSimHigh = true;
+        break;
+      }
+    }
+    let impossibleForRh = false;
+    const sustainCheckStart = rStart + HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS;
+    const sustainCheckEnd = rEnd - 0.10;
+    for (let j = idx + 1; j < out.length && out[j].startBeat < sustainCheckEnd; j++) {
+      const h = out[j];
+      if (h.hand !== 'right' || h.isCrossover || h.startBeat <= sustainCheckStart) continue;
+      if (h.midi >= r.midi + 11 || (hasSimHigh && h.midi >= r.midi + 10)) {
+        impossibleForRh = true;
+        break;
+      }
+    }
+    if (!impossibleForRh) continue;
+
+    setLeft(idx);
+    activeLhIdx.push(idx);
+  }
+
+  return out;
 }
 
 interface OnsetBucket {

@@ -475,3 +475,211 @@ test('reassigning a sustained voice never interrupts the key with hands shown or
     }
   }
 });
+
+test('assignRolledVoices rescues split accompaniment dyads and 8th-note arpeggios under a held melody', () => {
+  // Sub-rule 2a: simultaneous split C4(L) + E4(R) under held louder A4(R)
+  const splitDyad = [
+    { id: 'mel', midi: 69, startBeat: 0, durationBeats: 3, hand: 'right', velocity: 0.78 },
+    { id: 'l1', midi: 60, startBeat: 1, durationBeats: 0.4, hand: 'left', velocity: 0.63 },
+    { id: 'r1', midi: 64, startBeat: 1, durationBeats: 0.4, hand: 'right', velocity: 0.63 },
+    { id: 'l2', midi: 60, startBeat: 1.5, durationBeats: 0.4, hand: 'left', velocity: 0.63 },
+    { id: 'r2', midi: 64, startBeat: 1.5, durationBeats: 0.4, hand: 'right', velocity: 0.63 },
+  ];
+  const fixedDyad = hands.assignRolledVoices(splitDyad);
+  assert.deepEqual(fixedDyad.map(n => n.hand), ['right', 'left', 'left', 'left', 'left']);
+  assert.deepEqual(hands.assignRolledVoices(fixedDyad), fixedDyad);
+
+  // Sub-rule 2b: continuous quiet ascending arpeggio F3-C4-F4-G4 under held louder A4(R)
+  const splitArp = [
+    { id: 'l0', midi: 53, startBeat: 0, durationBeats: 0.38, hand: 'left', velocity: 0.69 },
+    { id: 'mel', midi: 69, startBeat: 0, durationBeats: 1.98, hand: 'right', velocity: 0.83 },
+    { id: 'l1', midi: 60, startBeat: 0.5, durationBeats: 0.38, hand: 'left', velocity: 0.69 },
+    { id: 'r1', midi: 65, startBeat: 1.0, durationBeats: 0.38, hand: 'right', velocity: 0.63 },
+    { id: 'r2', midi: 67, startBeat: 1.5, durationBeats: 0.38, hand: 'right', velocity: 0.63 },
+    { id: 'r3', midi: 69, startBeat: 2.0, durationBeats: 1.0, hand: 'right', velocity: 0.66 },
+  ];
+  const fixedArp = hands.assignRolledVoices(splitArp);
+  assert.deepEqual(fixedArp.map(n => n.hand), ['left', 'right', 'left', 'left', 'left', 'right']);
+  assert.deepEqual(hands.assignRolledVoices(fixedArp), fixedArp);
+
+  // Sub-rule 2b: descending thirds chain E4+G4 -> D4+F#4 -> C4+E4 under held louder A4(R)
+  const splitThirds = [
+    { id: 'mel', midi: 69, startBeat: 0.5, durationBeats: 3.38, hand: 'right', velocity: 0.83 },
+    { id: 'l0', midi: 60, startBeat: 2.0, durationBeats: 0.38, hand: 'left', velocity: 0.66 },
+    { id: 'e4', midi: 64, startBeat: 2.5, durationBeats: 0.38, hand: 'right', velocity: 0.66 },
+    { id: 'g4', midi: 67, startBeat: 2.5, durationBeats: 0.38, hand: 'right', velocity: 0.66 },
+    { id: 'd4', midi: 62, startBeat: 3.0, durationBeats: 0.38, hand: 'right', velocity: 0.63 },
+    { id: 'fs4', midi: 66, startBeat: 3.0, durationBeats: 0.38, hand: 'right', velocity: 0.63 },
+    { id: 'c4', midi: 60, startBeat: 3.5, durationBeats: 0.38, hand: 'left', velocity: 0.63 },
+    { id: 'e4b', midi: 64, startBeat: 3.5, durationBeats: 0.38, hand: 'right', velocity: 0.63 },
+  ];
+  const fixedThirds = hands.assignRolledVoices(splitThirds);
+  assert.deepEqual(fixedThirds.map(n => n.hand), ['right', 'left', 'left', 'left', 'left', 'left', 'left', 'left']);
+
+  // Negative cases: equal velocity or missing held melody stay untouched
+  const equalVel = splitDyad.map(n => ({ ...n, velocity: 0.7 }));
+  assert.deepEqual(hands.assignRolledVoices(equalVel), equalVel);
+  const noHeld = splitArp.filter(n => n.id !== 'mel');
+  assert.deepEqual(hands.assignRolledVoices(noHeld), noHeld);
+
+  // Pass 2a non-crossing: LH cannot steal E4 over a lower rejected C4 in RH
+  const noSkipOver = [
+    { id: 'mel', midi: 72, startBeat: 0, durationBeats: 3, hand: 'right', velocity: 0.85 },
+    { id: 'l1', midi: 55, startBeat: 1, durationBeats: 0.4, hand: 'left', velocity: 0.60 },
+    { id: 'r1', midi: 60, startBeat: 1, durationBeats: 0.4, hand: 'right', velocity: 0.72 },
+    { id: 'r2', midi: 64, startBeat: 1, durationBeats: 0.4, hand: 'right', velocity: 0.60 },
+  ];
+  assert.deepEqual(hands.assignRolledVoices(noSkipOver).map(n => n.hand), ['right', 'left', 'right', 'right']);
+});
+
+test('assignRolledVoices Pass 3 rescues split sustained LH open-octave chords without stealing genuine RH chords', () => {
+  // Rolled open-octave G3-D4-G4 under active RH A5-B5-D5 (Let It Go m7)
+  const rolledOct = [
+    { id: 'g3', midi: 55, startBeat: 24.0, durationBeats: 3.88, hand: 'left', velocity: 0.72 },
+    { id: 'a5', midi: 81, startBeat: 24.0, durationBeats: 0.38, hand: 'right', velocity: 0.72 },
+    { id: 'd4', midi: 62, startBeat: 24.12, durationBeats: 3.77, hand: 'left', velocity: 0.72 },
+    { id: 'g4', midi: 67, startBeat: 24.23, durationBeats: 3.65, hand: 'right', velocity: 0.72 },
+    { id: 'b5', midi: 83, startBeat: 24.5, durationBeats: 0.38, hand: 'right', velocity: 0.72 },
+    { id: 'd5', midi: 74, startBeat: 25.0, durationBeats: 0.38, hand: 'right', velocity: 0.72 },
+  ];
+  const fixedRolled = hands.assignRolledVoices(rolledOct);
+  assert.deepEqual(fixedRolled.map(n => n.hand), ['left', 'right', 'left', 'left', 'right', 'right']);
+  assert.deepEqual(hands.assignRolledVoices(fixedRolled), fixedRolled);
+
+  // Simultaneous F3-A3-C4-F4 under active RH E5
+  const simOct = [
+    { id: 'f3', midi: 53, startBeat: 0, durationBeats: 1.5, hand: 'left', velocity: 0.72 },
+    { id: 'a3', midi: 57, startBeat: 0, durationBeats: 1.5, hand: 'left', velocity: 0.72 },
+    { id: 'c4', midi: 60, startBeat: 0, durationBeats: 1.5, hand: 'left', velocity: 0.72 },
+    { id: 'f4', midi: 65, startBeat: 0, durationBeats: 1.5, hand: 'right', velocity: 0.72 },
+    { id: 'e5', midi: 76, startBeat: 0.5, durationBeats: 0.5, hand: 'right', velocity: 0.72 },
+  ];
+  const fixedSim = hands.assignRolledVoices(simOct);
+  assert.deepEqual(fixedSim.map(n => n.hand), ['left', 'left', 'left', 'left', 'right']);
+  assert.deepEqual(hands.assignRolledVoices(fixedSim), fixedSim);
+
+  // Negative case: genuine RH triad C4-E4-G4 under high C5 stays intact
+  const rhTriad = [
+    { id: 'c3', midi: 48, startBeat: 0, durationBeats: 2, hand: 'left', velocity: 0.72 },
+    { id: 'c4', midi: 60, startBeat: 0, durationBeats: 2, hand: 'right', velocity: 0.72 },
+    { id: 'e4', midi: 64, startBeat: 0, durationBeats: 2, hand: 'right', velocity: 0.72 },
+    { id: 'g4', midi: 67, startBeat: 0, durationBeats: 2, hand: 'right', velocity: 0.72 },
+    { id: 'c5', midi: 72, startBeat: 0.5, durationBeats: 0.5, hand: 'right', velocity: 0.72 },
+    { id: 'c6', midi: 84, startBeat: 1.0, durationBeats: 0.5, hand: 'right', velocity: 0.72 },
+  ];
+  assert.deepEqual(hands.assignRolledVoices(rhTriad), rhTriad);
+});
+
+test('Merry Christmas Mr. Lawrence m1-m12 sustained LH chords stay stable at 60Hz', async () => {
+  const T3 = await import('three');
+  const noop = () => {};
+  const grad = () => ({ addColorStop: noop });
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElement: () => ({
+      width: 0,
+      height: 0,
+      getContext: () => new Proxy({}, {
+        get: (_, k) => k === 'measureText' ? () => ({ width: 10 })
+          : (k === 'createLinearGradient' || k === 'createRadialGradient') ? grad : noop,
+      }),
+    }),
+  };
+  try {
+    const { buildSync } = await import('esbuild');
+    const { fileURLToPath } = await import('node:url');
+    const { outputFiles } = buildSync({
+      stdin: {
+        resolveDir: fileURLToPath(new URL('../src/', import.meta.url)),
+        contents: `export { TranslucentHands3D } from './scene/TranslucentHands3D';
+                   export { getCachedKeySpec } from './scene/PianoKeyboard3D';
+                   export { WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z } from './utils/musicTheory';`,
+      },
+      bundle: true, write: false, format: 'esm', platform: 'node',
+    });
+    const mod = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
+    const origLoad = mod.TranslucentHands3D.prototype.loadHandGLB;
+    mod.TranslucentHands3D.prototype.loadHandGLB = noop;
+    const loadNodes = (rel) => {
+      const buf = readFileSync(new URL('../' + rel, import.meta.url));
+      return JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8')).nodes || [];
+    };
+    const buildRigScene = (nodes) => {
+      const root = new T3.Group();
+      const bones = [];
+      for (const n of nodes) {
+        if (!n.name || n.name === 'Armature' || n.name.includes('Mesh') || n.name.includes('Hand')) continue;
+        const b = new T3.Bone();
+        b.name = n.name;
+        if (n.translation) b.position.set(...n.translation);
+        if (n.rotation) b.quaternion.set(...n.rotation);
+        bones.push(b);
+        root.add(b);
+      }
+      const sm = new T3.SkinnedMesh(new T3.BufferGeometry(), new T3.MeshBasicMaterial());
+      sm.skeleton = new T3.Skeleton(bones);
+      root.add(sm);
+      return root;
+    };
+    const kb = {
+      getKeyStrikePoint(midi, out) {
+        const spec = mod.getCachedKeySpec(midi);
+        const yBase = spec.isBlack ? mod.WHITE_KEY_TOP_Y + mod.BLACK_KEY_HEIGHT : mod.WHITE_KEY_TOP_Y;
+        const z = spec.isBlack ? mod.KEY_BACK_Z + mod.BLACK_KEY_DEPTH * 0.56 : mod.KEY_FRONT_Z - 0.34;
+        out.set(spec.x, yBase - 0.085, z);
+        return out;
+      },
+    };
+    const score = JSON.parse(readFileSync(new URL('../public/scores/ost-merry-christmas-mr-lawrence.json', import.meta.url), 'utf8'));
+    const song = { ...score, id: 'ost-merry-christmas-mr-lawrence', bpm: 100 };
+    const inst = new mod.TranslucentHands3D();
+    inst.setupRigFromGLTF(inst.leftRig, buildRigScene(loadNodes('public/models/hands/left.glb')));
+    inst.setupRigFromGLTF(inst.rightRig, buildRigScene(loadNodes('public/models/hands/right.glb')));
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'finger', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+    const dt = 1 / 60;
+    const totalSec = (48 / 100) * 60;
+    const segments = [];
+    let curSeg = null;
+    for (let t = 0; t <= totalSec; t += dt) {
+      const beat = (t * 100) / 60;
+      const activeNotes = score.notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
+      inst.update(dt, { isPlaying: true, currentBeat: beat, activeNotes }, song, kb, settings);
+      const rig = inst.leftRig;
+      const key = rig.activeNotes.map(n => n.id).sort().join(',');
+      if (rig.hasActive && rig.activeNotes.length >= 2 && key) {
+        if (!curSeg || curSeg.key !== key) {
+          if (curSeg && curSeg.frames.length >= 45) segments.push(curSeg);
+          curSeg = { key, frames: [] };
+        }
+        curSeg.frames.push({ x: rig.palmGroup.position.x, z: rig.palmGroup.position.z });
+      } else {
+        if (curSeg && curSeg.frames.length >= 45) segments.push(curSeg);
+        curSeg = null;
+      }
+    }
+    if (curSeg && curSeg.frames.length >= 45) segments.push(curSeg);
+    assert.ok(segments.length >= 10, `expected >= 10 sustained LH segments, got ${segments.length}`);
+    const revs = vals => {
+      let r = 0, lastDir = 0;
+      for (let i = 1; i < vals.length; i++) {
+        const d = vals[i] - vals[i - 1];
+        if (Math.abs(d) < 0.002) continue;
+        const dir = Math.sign(d);
+        if (lastDir && dir !== lastDir) r++;
+        lastDir = dir;
+      }
+      return r;
+    };
+    for (const seg of segments) {
+      const inner = seg.frames.slice(15, Math.max(16, seg.frames.length - 6));
+      const xs = inner.map(f => f.x), zs = inner.map(f => f.z);
+      assert.ok(Math.max(...xs) - Math.min(...xs) < 0.04, `LH X jitter on ${seg.key}`);
+      assert.ok(Math.max(...zs) - Math.min(...zs) < 0.04, `LH Z jitter on ${seg.key}`);
+      assert.ok(revs(xs) <= 2, `LH X reversals on ${seg.key}`);
+      assert.ok(revs(zs) <= 2, `LH Z reversals on ${seg.key}`);
+    }
+    mod.TranslucentHands3D.prototype.loadHandGLB = origLoad;
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});

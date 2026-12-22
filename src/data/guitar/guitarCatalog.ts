@@ -17,12 +17,14 @@ import { GUITAR_BEGINNER_CATALOG } from './catalog/beginnerCatalog';
 import { GUITAR_CLASSICAL_CATALOG } from './catalog/classicalCatalog';
 import { GUITAR_ETUDE_CATALOG } from './catalog/etudeCatalog';
 import { GUITAR_MODERN_OST_POP_CATALOG } from './catalog/modernOstPopCatalog';
+import { GUITAR_POP_EXTRA_CATALOG } from './catalog/popExtraCatalog';
 
 export {
   GUITAR_BEGINNER_CATALOG,
   GUITAR_CLASSICAL_CATALOG,
   GUITAR_ETUDE_CATALOG,
   GUITAR_MODERN_OST_POP_CATALOG,
+  GUITAR_POP_EXTRA_CATALOG,
 };
 
 export interface GuitarScoreJsonPayload {
@@ -54,6 +56,7 @@ export const GUITAR_CATALOG: GuitarSongCatalogEntry[] = [
   ...GUITAR_ETUDE_CATALOG,
   ...GUITAR_BEGINNER_CATALOG,
   ...GUITAR_MODERN_OST_POP_CATALOG,
+  ...GUITAR_POP_EXTRA_CATALOG,
 ];
 
 const CATALOG_BY_SLUG = new Map<string, GuitarSongCatalogEntry>(

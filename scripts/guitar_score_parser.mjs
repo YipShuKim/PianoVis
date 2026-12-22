@@ -1650,6 +1650,357 @@ export function capGuitarChordVoices(chordGroup, maxVoices = GUITAR_MAX_POLYPHON
   return [...picked].sort((a, b) => a - b).map((idx) => sorted[idx]);
 }
 
+/**
+ * Parse AlphaTab / Guitar Pro exported JSON (e.g., jitashe.org v2 GTP JSON) into solo guitar notes.
+ *
+ * AlphaTab conventions verified against live scores:
+ *   - `masterbars` (lowercase keys), 960 ticks per quarter-note beat
+ *   - `staff.stringtuning.tunings` ordered high-to-low (standard: [64, 59, 55, 50, 45, 40])
+ *   - `note.string` is 1-based from lowest string (1 = E2 = 40, 6 = E4 = 64)
+ *   - `midi = tuning[tuning.length - note.string] + note.fret + capo`
+ *   - `alternateendings` is a bitmask (1 = 1st ending, 2 = 2nd, 4 = 3rd, 8 = 4th)
+ */
+export function parseAlphaTabJsonToGuitarNotes(jsonOrPath, options = {}) {
+  let data;
+  if (typeof jsonOrPath === 'string') {
+    const trimmed = jsonOrPath.trim();
+    if (trimmed.startsWith('{')) {
+      data = JSON.parse(trimmed);
+    } else {
+      data = JSON.parse(fs.readFileSync(jsonOrPath, 'utf8'));
+    }
+  } else if (Buffer.isBuffer(jsonOrPath) || jsonOrPath instanceof Uint8Array) {
+    data = JSON.parse(Buffer.from(jsonOrPath).toString('utf8'));
+  } else if (jsonOrPath && typeof jsonOrPath === 'object') {
+    data = jsonOrPath;
+  } else {
+    throw new Error('Expected AlphaTab JSON object, string, Buffer, or file path');
+  }
+
+  const mbs = Array.isArray(data.masterbars)
+    ? data.masterbars
+    : Array.isArray(data.masterBars)
+      ? data.masterBars
+      : [];
+  const tracks = Array.isArray(data.tracks) ? data.tracks : [];
+  if (tracks.length === 0 || mbs.length === 0) {
+    throw new Error('Invalid AlphaTab JSON: missing tracks or masterbars');
+  }
+
+  // Pick best solo guitar track (or honor explicit options.trackIndex)
+  let trackIdx =
+    Number.isInteger(options.trackIndex) && options.trackIndex >= 0 && options.trackIndex < tracks.length
+      ? options.trackIndex
+      : -1;
+  if (trackIdx < 0) {
+    let bestScore = -Infinity;
+    for (let ti = 0; ti < tracks.length; ti++) {
+      const t = tracks[ti];
+      const st = t?.staves?.[0];
+      if (!st || st.ispercussion || st.isPercussion) continue;
+      const tuning =
+        st.stringtuning?.tunings ?? st.stringTuning?.tunings ?? st.tuning ?? [];
+      const bars = Array.isArray(st.bars) ? st.bars : [];
+      let noteCount = 0;
+      for (const b of bars) {
+        for (const v of b?.voices ?? []) {
+          for (const bt of v?.beats ?? []) {
+            if (bt?.isempty || bt?.isEmpty) continue;
+            noteCount += (bt?.notes ?? []).length;
+          }
+        }
+      }
+      if (noteCount === 0) continue;
+      const prog = Number(t?.playbackinfo?.program ?? t?.playbackInfo?.program ?? -1);
+      let score = noteCount;
+      if (Array.isArray(tuning) && tuning.length === 6) score += 2000;
+      if (prog >= 24 && prog <= 31) score += 500;
+      if (score > bestScore) {
+        bestScore = score;
+        trackIdx = ti;
+      }
+    }
+    if (trackIdx < 0) trackIdx = 0;
+  }
+
+  const track = tracks[trackIdx];
+  const staff = track?.staves?.[0];
+  if (!staff || !Array.isArray(staff.bars)) {
+    throw new Error(`AlphaTab track ${trackIdx} has no playable staff bars`);
+  }
+
+  const rawTuning =
+    staff.stringtuning?.tunings ?? staff.stringTuning?.tunings ?? staff.tuning;
+  const tuning =
+    Array.isArray(rawTuning) && rawTuning.length > 0
+      ? rawTuning.map((v) => Number(v))
+      : [64, 59, 55, 50, 45, 40];
+  const capo = Number(staff.capo ?? 0) || 0;
+  const TICKS_PER_QUARTER = 960;
+
+  // AlphaTab DynamicValue enum: 0=PPP,1=PP,2=P,3=MP,4=MF,5=F,6=FF,7=FFF
+  const DYN_VEL = [0.32, 0.38, 0.48, 0.60, 0.72, 0.82, 0.90, 0.95];
+  const DYN_MARK = ['pp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'ff'];
+
+  // Expand repeats & alternate endings into playback order
+  const expandedOrder = [];
+  if (options.expandRepeats === false) {
+    for (let i = 0; i < mbs.length; i++) expandedOrder.push(i);
+  } else {
+    let i = 0;
+    let repeatStart = 0;
+    let pass = 1; // 1-based pass count inside current repeat section
+    const visitedCounts = new Map();
+    const maxSteps = Math.max(64, mbs.length * 4);
+    let steps = 0;
+
+    while (i < mbs.length && steps < maxSteps) {
+      const mb = mbs[i] || {};
+      const alt = Number(mb.alternateendings ?? mb.alternateEndings ?? 0) || 0;
+      const isRepStart = Boolean(mb.isrepeatstart ?? mb.isRepeatStart);
+      const repCount = Number(mb.repeatcount ?? mb.repeatCount ?? 0) || 0;
+
+      if (isRepStart && (pass === 1 || i !== repeatStart)) {
+        if (i !== repeatStart) {
+          repeatStart = i;
+          pass = 1;
+        }
+      }
+
+      if (alt > 0) {
+        const bit = 1 << (pass - 1);
+        if ((alt & bit) === 0) {
+          i++;
+          continue;
+        }
+      }
+
+      expandedOrder.push(i);
+      steps++;
+
+      if (repCount >= 2) {
+        const key = `${repeatStart}:${i}`;
+        const seen = (visitedCounts.get(key) ?? 0) + 1;
+        visitedCounts.set(key, seen);
+        if (seen < repCount) {
+          pass = seen + 1;
+          i = repeatStart;
+          continue;
+        }
+        // Finished this repeat block
+        visitedCounts.delete(key);
+        pass = 1;
+        repeatStart = i + 1;
+      }
+      i++;
+    }
+  }
+
+  let curNum = 4;
+  let curDen = 4;
+  let initialTimeSig = null;
+  let initialBpm = Number(data.tempo ?? 0) || 0;
+  let initialKeyFifths = null;
+  const timeSignatureChanges = [];
+  const dynamics = [];
+  const notes = [];
+  const openByOriginId = new Map();
+  const openByVoiceString = new Map();
+
+  let beatCursor = 0;
+  let lastDynMark = null;
+
+  for (let ei = 0; ei < expandedOrder.length; ei++) {
+    const barIdx = expandedOrder[ei];
+    const mb = mbs[barIdx] || {};
+    const nextMb = mbs[barIdx + 1];
+
+    const nNum = Number(mb.timesignaturenumerator ?? mb.timeSignatureNumerator ?? 0);
+    const nDen = Number(mb.timesignaturedenominator ?? mb.timeSignatureDenominator ?? 0);
+    if (nNum > 0 && nDen > 0) {
+      if (!initialTimeSig) {
+        initialTimeSig = { numerator: nNum, denominator: nDen };
+      } else if (nNum !== curNum || nDen !== curDen) {
+        timeSignatureChanges.push({
+          beat: Number(beatCursor.toFixed(4)),
+          numerator: nNum,
+          denominator: nDen,
+        });
+      }
+      curNum = nNum;
+      curDen = nDen;
+    } else if (!initialTimeSig) {
+      initialTimeSig = { numerator: curNum, denominator: curDen };
+    }
+
+    const ks = mb.keysignature ?? mb.keySignature;
+    if (initialKeyFifths === null && Number.isFinite(Number(ks))) {
+      initialKeyFifths = Number(ks);
+    }
+
+    const mbTempos = mb.tempoautomations ?? mb.tempoAutomations ?? [];
+    if (initialBpm <= 0 && Array.isArray(mbTempos)) {
+      for (const ta of mbTempos) {
+        const val = Number(ta?.value ?? 0);
+        if (val > 20 && val < 300) {
+          initialBpm = Math.round(val);
+          break;
+        }
+      }
+    }
+
+    const barBeats = (curNum * 4) / curDen;
+    const bar = staff.bars[barIdx];
+    let maxVoiceBeats = 0;
+
+    if (bar && Array.isArray(bar.voices)) {
+      for (let vi = 0; vi < bar.voices.length; vi++) {
+        const voice = bar.voices[vi];
+        const beats = Array.isArray(voice?.beats) ? voice.beats : [];
+        let vCursor = 0;
+
+        for (const bt of beats) {
+          if (!bt || bt.isempty || bt.isEmpty) continue;
+
+          // Fallback tempo detection from beat automations
+          if (initialBpm <= 0 && Array.isArray(bt.automations)) {
+            for (const a of bt.automations) {
+              if (Number(a?.type) === 0 && Number(a?.value) > 20 && Number(a?.value) < 300) {
+                initialBpm = Math.round(Number(a.value));
+                break;
+              }
+            }
+          }
+
+          let durBeats = 0;
+          const rawDisp = Number(bt.displayduration ?? bt.displayDuration ?? bt.playbackduration ?? bt.playbackDuration ?? 0);
+          if (rawDisp > 0) {
+            durBeats = rawDisp / TICKS_PER_QUARTER;
+          } else {
+            const denom = Number(bt.duration ?? 4) || 4;
+            durBeats = 4 / denom;
+            const dots = Number(bt.dots ?? 0) || 0;
+            if (dots === 1) durBeats *= 1.5;
+            else if (dots >= 2) durBeats *= 1.75;
+            const tNum = Number(bt.tupletnumerator ?? bt.tupletNumerator ?? 0);
+            const tDen = Number(bt.tupletdenominator ?? bt.tupletDenominator ?? 0);
+            if (tNum > 0 && tDen > 0) durBeats *= tDen / tNum;
+          }
+          if (!(durBeats > 0)) continue;
+
+          const startBeat = beatCursor + vCursor;
+          const rawNotes = Array.isArray(bt.notes) ? bt.notes : [];
+          const isRest = Boolean(bt.isrest ?? bt.isRest) || rawNotes.length === 0;
+
+          if (!isRest) {
+            const dynRaw = bt.dynamics;
+            const dynIdx =
+              Number.isInteger(dynRaw) && dynRaw >= 0 && dynRaw < DYN_VEL.length ? dynRaw : 4;
+            const mark = DYN_MARK[dynIdx];
+            if (mark !== lastDynMark && ei >= 0) {
+              dynamics.push({ beat: Number(startBeat.toFixed(4)), marking: mark });
+              lastDynMark = mark;
+            }
+            const beatVel = DYN_VEL[dynIdx];
+
+            for (const n of rawNotes) {
+              if (!n || n.isdead || n.isDead) continue;
+              const str = Number(n.string ?? 0);
+              const fret = Number(n.fret ?? -1);
+              if (!(str >= 1 && str <= tuning.length) || fret < 0) continue;
+
+              const isTieDst = Boolean(n.istiedestination ?? n.isTieDestination);
+              if (isTieDst) {
+                const originId = n.tieoriginnoteid ?? n.tieOriginNoteId;
+                const vsKey = `${vi}:${str}`;
+                const target =
+                  (originId !== undefined ? openByOriginId.get(originId) : undefined) ??
+                  openByVoiceString.get(vsKey);
+                if (target) {
+                  const newEnd = startBeat + durBeats;
+                  if (newEnd > target.startBeat + target.durationBeats) {
+                    target.durationBeats = newEnd - target.startBeat;
+                  }
+                  if (n.id !== undefined) openByOriginId.set(n.id, target);
+                  openByVoiceString.set(vsKey, target);
+                  continue;
+                }
+              }
+
+              const openMidi = tuning[tuning.length - str];
+              let midi = openMidi + fret + capo;
+              const harmType = Number(n.harmonictype ?? n.harmonicType ?? 0);
+              if (harmType === 1) {
+                // Natural harmonic pitch offset relative to open string (+ capo)
+                if (fret === 12) midi = openMidi + capo + 12;
+                else if (fret === 7 || fret === 19) midi = openMidi + capo + 19;
+                else if (fret === 5 || fret === 24) midi = openMidi + capo + 24;
+                else if (fret === 4 || fret === 9 || fret === 16) midi = openMidi + capo + 28;
+              }
+
+              const noteDynRaw = n.dynamics;
+              const vel =
+                Number.isInteger(noteDynRaw) && noteDynRaw >= 0 && noteDynRaw < DYN_VEL.length
+                  ? DYN_VEL[noteDynRaw]
+                  : beatVel;
+              const noteObj = {
+                midi,
+                startBeat,
+                durationBeats: durBeats,
+                velocity: Number(
+                  Math.max(0.25, Math.min(0.98, vel + (n.isaccentuated ? 0.08 : 0))).toFixed(3),
+                ),
+              };
+              notes.push(noteObj);
+              if (n.id !== undefined) openByOriginId.set(n.id, noteObj);
+              openByVoiceString.set(`${vi}:${str}`, noteObj);
+            }
+          }
+
+          vCursor += durBeats;
+        }
+        if (vCursor > maxVoiceBeats) maxVoiceBeats = vCursor;
+      }
+    }
+
+    // Use bar nominal length from masterbar start diff if available, else meter length
+    let advance = barBeats;
+    if (
+      nextMb &&
+      Number.isFinite(Number(mb.start ?? 0)) &&
+      Number.isFinite(Number(nextMb.start))
+    ) {
+      const mbSpan = (Number(nextMb.start) - Number(mb.start ?? 0)) / TICKS_PER_QUARTER;
+      if (mbSpan > 0.25 && mbSpan <= barBeats * 1.5) advance = mbSpan;
+    } else if (barIdx === 0 && maxVoiceBeats > 0.24 && maxVoiceBeats < barBeats - 0.1) {
+      advance = maxVoiceBeats;
+    }
+    beatCursor += advance;
+  }
+
+  const bpm = initialBpm > 0 ? initialBpm : 80;
+  const timeSignature = initialTimeSig ?? { numerator: 4, denominator: 4 };
+  const keySignature =
+    initialKeyFifths !== null
+      ? buildKeySignatureFromFifths(initialKeyFifths, 'major')
+      : buildKeySignatureFromFifths(0, 'major');
+
+  return {
+    notes,
+    bpm,
+    timeSignature,
+    timeSignatureChanges,
+    keySignature,
+    dynamics: dynamics.length > 0 ? dynamics : [{ beat: 0, marking: 'mf' }],
+    totalBeats: Number(Math.max(1, beatCursor).toFixed(4)),
+    title: typeof data.title === 'string' ? data.title.trim() : '',
+    artist: typeof data.artist === 'string' ? data.artist.trim() : '',
+    capo,
+    trackIndex: trackIdx,
+    expandedBars: expandedOrder.length,
+  };
+}
+
 export function normalizeAndAuditGuitarScore(input, opts = {}) {
   const issues = [];
   const rawNotes = Array.isArray(input?.notes) ? input.notes : [];

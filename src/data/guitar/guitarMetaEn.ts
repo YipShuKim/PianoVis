@@ -2323,5 +2323,573 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
       "Roll lush chords gently from bass to treble for unhurried, late-evening swing poise.",
       "Leave spacious silence around the vocal melody so the humid midsummer serenity breathes freely."
     ]
+  },
+  "gpop-lao-nan-hai": {
+    "detailedIntroEn": "Old Boys gained widespread affection in 2010 as the closing theme of the Chopstick Brothers short film, combining Wang Taili’s reflective lyrics with a tender Japanese ballad melody by Takuya Ohashi. This standard-tuning solo fingerstyle arrangement weaves the recognizable arpeggiated intro, restrained verse storytelling, and soaring chorus swell into a cohesive six-string narrative.",
+    "practiceTipsEn": [
+      "Curve the left-hand fingertips throughout the intro arpeggios so open bass strings ring cleanly beneath the upper melody.",
+      "Widen your right-hand dynamic projection gently at the chorus arrival while moving slightly toward the soundhole for warmer weight.",
+      "Pace the final repeated ending with an unhurried decrescendo so the closing chord decays naturally."
+    ]
+  },
+  "gpop-na-xie-nian": {
+    "detailedIntroEn": "Those Bygone Years captured a generation of nostalgia as the 2011 theme to You Are the Apple of My Eye, pairing Giddens Ko’s lyrics and Mitsutoshi Kimura’s soaring ballad melody with Hu Xia’s clear vocal line. Voiced in bright F major with a capo at the fifth fret, this full solo arrangement spans the sparkling introduction, conversational verses, and sweeping refrains across 109 expressive bars.",
+    "practiceTipsEn": [
+      "With frets narrowed above the fifth-fret capo, lighten left-hand fretting pressure so open and stopped strings stay strictly in tune.",
+      "Keep bass roots grounded while projecting top-string melody notes cleanly through the rising chorus arc.",
+      "Vary right-hand plucking position subtly between repeated choruses to sustain color across the full five-and-a-half-minute form."
+    ]
+  },
+  "gpop-cheng-du": {
+    "detailedIntroEn": "Released in 2016, Zhao Lei’s folk anthem Chengdu sketches rainy streets and quiet urban memories with disarming simplicity. Arranged in warm E-flat major with a third-fret capo, this solo fingerstyle chart preserves the gentle walking bass and lyrical vocal line of the original recording.",
+    "practiceTipsEn": [
+      "Keep the thumb steady and relaxed on alternating bass notes so the folk groove flows without heaviness.",
+      "Release non-guide fingers before shifting into upper melody frets to avoid unnecessary string squeaks.",
+      "Warm the timbre near the fretboard during the closing vocalise section and linger softly on final cadence tones."
+    ]
+  },
+  "gpop-nan-fang-gu-niang": {
+    "detailedIntroEn": "From Zhao Lei’s 2011 debut album, Southern Girl frames themes of distance and longing in understated acoustic guitar colors. Across a full five-minute solo arrangement, flowing arpeggiated verses open gently into full strummed refrains while keeping the vocal contour clear on top.",
+    "practiceTipsEn": [
+      "Anchor shared left-hand guide fingers across chord transitions to maintain calm stamina over the full five-minute arc.",
+      "Brush multi-string chords lightly instead of snapping them sharply to preserve the song’s gentle acoustic sway.",
+      "Taper two beats softly just before each refrain so the returning melody opens naturally."
+    ]
+  },
+  "gpop-na-xie-hua-er": {
+    "detailedIntroEn": "Featured on Pu Shu’s landmark 1999 debut album, Those Flowers distills fleeting youth into a hushed acoustic ballad. Its unhurried 58 BPM tempo invites full-bodied sustain and transparent inner harmonies across the fingerboard.",
+    "practiceTipsEn": [
+      "Feel an inner eighth-note pulse beneath the slow tempo so phrases glide forward without dragging.",
+      "Hold bass roots right up to each harmonic change to avoid abrupt dry gaps between bars.",
+      "Shade successive verses with subtle right-hand tonal shifts to honor the song’s bittersweet narrative."
+    ]
+  },
+  "gpop-bai-hua-lin": {
+    "detailedIntroEn": "Pu Shu’s 1999 ballad Birch Forest evokes Eastern European folk storytelling through a swaying 6/8 pulse in A minor. This concise solo guitar setting preserves the unmistakable melancholy theme over a gently rocking bass.",
+    "practiceTipsEn": [
+      "Group the 6/8 measure into two broad dotted-quarter swings rather than accenting every eighth note.",
+      "Color sustained high A-minor notes with narrow horizontal vibrato for expressive warmth.",
+      "Draw the closing cadence gently downward so the final tonic fades into silence."
+    ]
+  },
+  "gpop-ban-ma-ban-ma": {
+    "detailedIntroEn": "Drawn from Song Dongye’s 2013 album Anhe Bridge North, Zebra, Zebra pairs brooding E minor harmony with understated poetic phrasing. This sparse solo guitar chart foregrounds resonant open-string basses and intimate melodic breathing room.",
+    "practiceTipsEn": [
+      "Harness the natural warmth of the open low E string while damping cleanly at chord changes to prevent muddy bleed.",
+      "Because the texture is uncluttered, focus on even fingertip weight and rounded tone on every exposed melody note.",
+      "Keep dynamics restrained through early phrases so emotional tension builds subtly."
+    ]
+  },
+  "gpop-dong-xiao-jie": {
+    "detailedIntroEn": "One of the defining Chinese folk songs of the 2010s, Song Dongye’s Miss Dong builds a hypnotic narrative over familiar C major progressions. Spanning 94 unhurried bars, this complete solo arrangement captures both the conversational verses and expressive instrumental turnarounds.",
+    "practiceTipsEn": [
+      "Rehearse the verse, turnaround, and refrain separately before linking the full six-minute narrative without losing pulse.",
+      "Tuck the left elbow comfortably underneath multi-string grips so inner strings remain clear of adjacent finger pads.",
+      "Bring out passing single-note interlude lines with slightly brighter right-hand articulation for contrast."
+    ]
+  },
+  "gpop-nan-shan-nan": {
+    "detailedIntroEn": "Ma Di’s 2014 indie folk hit South of the South Mountain pairs poetic lyrics with a memorable G major chorus contour. In standard tuning, this solo guitar chart supports the singing upper line with crystalline open-position arpeggios.",
+    "practiceTipsEn": [
+      "Use shared anchor fingers across open-position G major chord shifts to keep transitions smooth and quiet.",
+      "Let verse syncopations breathe naturally rather than clipping or rushing short pickup notes.",
+      "Add controlled right-hand weight on upper-register chorus peaks so the melody projects with warmth."
+    ]
+  },
+  "gpop-kokyo-no-genfukei": {
+    "detailedIntroEn": "Sojiro’s 1991 instrumental classic The Original Scenery of Hometown became famous across East Asia for its serene pastoral melody and television soundtrack appearances. Set in radiant D major with a fifth-fret capo, this solo guitar version captures the airy stillness of the original ocarina lead.",
+    "practiceTipsEn": [
+      "Pluck slightly closer to the fretboard to evoke the warm, breathy roundness of the original ocarina tone.",
+      "Use a light fretting touch above the fifth-fret capo to keep upper intervals pure and centered.",
+      "Let phrase-ending tones taper organically instead of cutting off the pastoral resonance abruptly."
+    ]
+  },
+  "gpop-tong-zhuo-de-ni": {
+    "detailedIntroEn": "Written by Gao Xiaosong and immortalized by Lao Lang in 1994, You Who Sat Next to Me endures as China’s quintessential campus folk ballad. This bright capo-two solo arrangement conveys the effortless charm and bittersweet simplicity of the original tune.",
+    "practiceTipsEn": [
+      "Keep right-hand articulation nimble and light to bring out the breezy campus nostalgia.",
+      "Place gentle pickup notes softly ahead of each downbeat so phrases land naturally.",
+      "Balance sustained basses with clean damping to keep the nostalgic melody uncluttered."
+    ]
+  },
+  "gpop-yi-sheng-you-ni": {
+    "detailedIntroEn": "Shuimunianhua’s 2001 hit A Lifetime with You pairs heartfelt lyrics with an arching G major ballad progression. This full solo guitar arrangement blends supportive five-string chords with a singing top melody across 93 rewarding bars.",
+    "practiceTipsEn": [
+      "Check dense five-string shapes slowly first so both bass roots and treble melodies speak clearly.",
+      "Hold back volume gently in the verses to give the soaring chorus full dynamic headroom.",
+      "Connect section transitions smoothly through deliberate bass leading tones."
+    ]
+  },
+  "gpop-ye-kong-zui-liang-xing": {
+    "detailedIntroEn": "Escape Plan’s 2011 anthem The Brightest Star in the Night Sky marries quiet introspection with an uplifting rock chorus. Across 100 complete bars, this solo fingerstyle chart moves gracefully from delicate arpeggios to radiant six-string chord peaks.",
+    "practiceTipsEn": [
+      "Voice opening verses with gentle flesh tone so the full six-string choruses arrive with genuine lift.",
+      "Guide strums carefully toward the melody string to keep the main tune shining above accompaniment.",
+      "Draw the closing section back to a hushed glow to mirror the song’s reflective outro."
+    ]
+  },
+  "gpop-nuo-wei-de-sen-lin": {
+    "detailedIntroEn": "Wu Bai’s 1996 rock ballad Norwegian Forest blends raw emotional sincerity with an unforgettable G major hook. This tight solo guitar arrangement distills the verse interplay and surging chorus into a vivid acoustic miniature.",
+    "practiceTipsEn": [
+      "Let strong-beat chords bloom fully during the chorus rather than cutting them off prematurely.",
+      "Protect held melody notes across chord shifts so the vocal line remains uninterrupted.",
+      "Add subtle expressive vibrato on sustained peaks to capture the ballad’s bittersweet warmth."
+    ]
+  },
+  "gpop-tu-ran-de-zi-wo": {
+    "detailedIntroEn": "Written by Wu Bai in 2004, Sudden Self became an enduring singalong rock classic across the Chinese-speaking world. Framed in open G major, this solo chart pairs driving bass momentum with resonant six-string chord bursts.",
+    "practiceTipsEn": [
+      "Keep the right wrist loose and elastic so the steady four-beat rock pulse feels buoyant.",
+      "Roll full six-string chords slightly rather than attacking stiffly for fuller resonance.",
+      "Carve a bold dynamic contrast between laid-back verses and open-hearted refrains."
+    ]
+  },
+  "gpop-just-one-last-dance": {
+    "detailedIntroEn": "Sarah Connor’s 2004 ballad Just One Last Dance pairs lush A major harmony with an immediately recognizable vocal hook. This concise solo guitar setting balances luminous sustained melody lines against poised, spacious accompaniment.",
+    "practiceTipsEn": [
+      "Breathe calmly inside the unhurried 60 BPM tempo so sustained melody tones blossom fully.",
+      "Prepare left-hand anchor fingers ahead of shifts to keep phrases dancing smoothly together.",
+      "Keep inner chord voices soft so the singing treble line always leads the texture."
+    ]
+  },
+  "gpop-hai-kuo-tian-kong": {
+    "detailedIntroEn": "Composed by Wong Ka Kui in 1993, Beyond’s Boundless Oceans, Vast Skies stands as one of the most iconic anthems in Cantopop history. This full solo arrangement translates the song’s gleaming piano introduction, intimate verses, and triumphant chorus onto six strings.",
+    "practiceTipsEn": [
+      "Imitate continuous piano sustain through the intro by keeping left-hand fingertips tall and steady.",
+      "Prepare barre pivots ahead of wide chorus voicings so both low roots and singing treble peaks hold firm.",
+      "Relax the neck and shoulders in the soaring upper-register outro for singing vibrato control."
+    ]
+  },
+  "gpop-zhen-de-ai-ni": {
+    "detailedIntroEn": "Created by Beyond in 1989 as a heartfelt tribute to mothers, Really Love You radiates warmth and gratitude. This lively solo arrangement captures the classic sparkling chord progression and buoyant singalong chorus.",
+    "practiceTipsEn": [
+      "Keep right-hand shifts seamless between arpeggiated openings and bright strummed sections.",
+      "Ensure bass roots clear cleanly on chord changes so lingering open strings never blur the harmony.",
+      "Project the refrain warmly and evenly to highlight its sincere, uplifting spirit."
+    ]
+  },
+  "gpop-guang-hui-sui-yue": {
+    "detailedIntroEn": "Written by Wong Ka Kui in 1990, Beyond’s Glorious Years celebrates perseverance and dignity with unforgettable melodic sweep. Packing 2,570 notes and 713 rich chords, this full solo chart captures the dramatic pulse and anthemic weight of the classic band recording.",
+    "practiceTipsEn": [
+      "Work up dense chord shifts and six-string barres at reduced tempo first to lock in rhythmic poise.",
+      "Generate power from relaxed right-wrist weight rather than stiff forearm tension.",
+      "Lean slightly into the uppermost string during choruses so the anthem stays clear atop rich harmony."
+    ]
+  },
+  "gpop-xi-huan-ni": {
+    "detailedIntroEn": "Penned by Wong Ka Kui for Beyond’s 1988 album, Like You remains one of Cantopop’s most cherished love songs. This fluid C major fingerstyle setting highlights the tender verse phrasing and instantly recognizable chorus turn.",
+    "practiceTipsEn": [
+      "Balance steady thumb bass strokes with delicate upper-finger accompaniment so the melody sings effortlessly.",
+      "Respect tied notes across barlines to preserve the song’s continuous lyrical contour.",
+      "Avoid rushing the bright moderato pulse so the romantic ease stays intact."
+    ]
+  },
+  "gpop-hou-lai": {
+    "detailedIntroEn": "Sung by Rene Liu in 1999 to the melody of Kiroro’s Mirai e, Later stands among Mandarin pop’s most poignant reflections on youth and memory. Set in warm E-flat major with a third-fret capo, this complete solo chart pairs delicate verses with a glowing, unhurried refrain.",
+    "practiceTipsEn": [
+      "Keep inner voices hushed beneath verses so the top melody carries natural vocal intimacy.",
+      "Take a poised micro-breath before each chorus entrance to deepen the emotional turn.",
+      "Ease gently into the final phrase and let the closing harmony ring into quiet stillness."
+    ]
+  },
+  "gpop-qing-fei-de-yi": {
+    "detailedIntroEn": "Harlem Yu’s upbeat 2001 theme to Meteor Garden instantly recalls early-2000s pop charm with its buoyant groove and sparkling G major hooks. This lively solo chart highlights crisp syncopations and full six-string chord energy.",
+    "practiceTipsEn": [
+      "Keep the right wrist bouncy on offbeat accents so the groove stays light and playful.",
+      "Use subtle left-hand damping across dense chord runs to maintain crisp rhythmic clarity.",
+      "Pluck with a slightly brighter angle in the chorus to mirror the song’s sunny vitality."
+    ]
+  },
+  "gpop-yue-liang-dai-biao": {
+    "detailedIntroEn": "Immortalized by Teresa Teng in 1977, The Moon Represents My Heart endures worldwide as the quintessential Mandarin love ballad. This gentle solo fingerstyle chart in C major balances warm nylon-friendly timbre against lush six-string voicings.",
+    "practiceTipsEn": [
+      "Blend soft fingertip flesh into each stroke so high melody notes glow warmly without harshness.",
+      "Roll rich six-string chords unhurriedly from bass to treble for liquid legato poise.",
+      "Taper each phrase ending tenderly to create calm breathing space between lines."
+    ]
+  },
+  "gpop-tong-nian": {
+    "detailedIntroEn": "Penned by Lo Ta-yu in 1979, Childhood captures the carefree rhythm of schoolyards and summer afternoons. Set brightly in A major, this spirited solo chart mixes playful six-string strums with crisp melodic figures.",
+    "practiceTipsEn": [
+      "Maintain a buoyant 110 BPM lilt with light, relaxed right-hand wrist motion.",
+      "Release excess finger pressure swiftly between open chords and barres to keep transitions nimble.",
+      "Playfully shade repeated verses with subtle dynamic accents to sustain the song’s lively storytelling."
+    ]
+  },
+  "gpop-wai-mian-de-shi-jie": {
+    "detailedIntroEn": "Composed and sung by Chyi Chin in 1987, The World Outside has remained a staple of Mandarin acoustic guitar repertoire for decades. Across 1,328 notes, this complete chart reproduces its flowing arpeggio framework and wistful chorus arc.",
+    "practiceTipsEn": [
+      "Keep every eighth note in the verse arpeggio evenly spaced to preserve the song’s quiet serenity.",
+      "Contrast intimate, softly plucked verses against brighter, fuller refrains.",
+      "Sustain top melody pitches cleanly across barlines so each phrase flows in a single breath."
+    ]
+  },
+  "gpop-qing-tian": {
+    "detailedIntroEn": "From Jay Chou’s 2003 album Yeh Hui-Mei, Sunny Day stands as arguably the single most beloved guitar intro in Mandarin pop. This full G major fingerstyle chart preserves the iconic arpeggiated opening, breezy verse groove, and heartfelt chorus.",
+    "practiceTipsEn": [
+      "Keep the opening G major figure crisp and evenly voiced so open treble strings sparkle above warm bass notes.",
+      "Lock into a steady inner pulse entering the rhythmic middle section instead of rushing ahead.",
+      "Broaden right-hand stroke warmth at the chorus to bring out the song’s sunlit nostalgia."
+    ]
+  },
+  "gpop-qi-li-xiang": {
+    "detailedIntroEn": "Released in 2004, Jay Chou’s Common Jasmine Orange blends poetic imagery with lush late-summer harmony. Played in warm E-flat major with a third-fret capo, this solo arrangement balances delicate verse motion against a sweeping, romantic chorus.",
+    "practiceTipsEn": [
+      "Place fretting fingertips neatly beside each fret above the third-fret capo to maintain pure intonation.",
+      "Keep right-hand touches light and precise through flowing verse eighth notes.",
+      "Let soaring chorus notes bloom fully to evoke the song’s warm twilight atmosphere."
+    ]
+  },
+  "gpop-qing-hua-ci": {
+    "detailedIntroEn": "Jay Chou and Vincent Fang’s 2007 classic Blue and White Porcelain translates pentatonic elegance and ink-wash poetry into modern pop. This capo-two D major solo guitar version captures the crystalline plucked delicacy reminiscent of guzheng and pipa.",
+    "practiceTipsEn": [
+      "Pluck gently over the upper edge of the soundhole to evoke a silky, zither-like pentatonic sheen.",
+      "Protect continuous upper-string melody curves so bass notes never interrupt the lyrical line.",
+      "Take full patience at 60 BPM to polish every string crossing and subtle melodic turn."
+    ]
+  },
+  "gpop-dao-xiang": {
+    "detailedIntroEn": "Jay Chou’s comforting 2008 hit Rice Field opens with one of Mandopop’s sunniest acoustic guitar riffs. In standard C major tuning, this full arrangement carries the crisp intro groove through nimble verses and a jubilant singalong chorus.",
+    "practiceTipsEn": [
+      "Keep fretting fingers close to the strings across the intro for breezy, crisp clarity.",
+      "Stay compact and bouncy in the right hand through the tightly rhythmic verse passages.",
+      "Open up full chord resonance at the chorus to express the song’s joyful homecoming spirit."
+    ]
+  },
+  "gpop-gao-bai-qi-qiu": {
+    "detailedIntroEn": "From Jay Chou’s 2016 album, Love Confession radiates breezy Parisian romance with an effortless R&B-pop bounce. Played in sparkling B major with a second-fret capo, this playful fingerstyle chart keeps melody and swing cleanly intertwined.",
+    "practiceTipsEn": [
+      "Keep right-hand attacks light and buoyant so the four-beat accompaniment swings gently.",
+      "Lift fretting fingertips cleanly on shifts to maintain crisp, squeak-free studio polish.",
+      "Contrast playful, crisp verse phrasing against warmer, sustained chorus tones."
+    ]
+  },
+  "gpop-cai-hong": {
+    "detailedIntroEn": "Featured as a 2007 film theme, Jay Chou’s Rainbow channels heartfelt longing through poised C major harmony. Across 81 lyrical bars, this complete solo arrangement moves gracefully from quiet whispered verses into arching, radiant choruses.",
+    "practiceTipsEn": [
+      "Open the verse softly so the swelling chorus commands clear emotional headroom.",
+      "Hold common chord tones across transitions so harmonies blend smoothly like shifting colors.",
+      "Fade gently into the closing bars, letting final chord resonances linger naturally."
+    ]
+  },
+  "gpop-yue-ban-xiao-ye-qu": {
+    "detailedIntroEn": "Originally composed by Naoko Kawai and immortalized in Cantonese by Hacken Lee in 1987, Half-Moon Serenade glows with nocturnal romance. Set in poignant B minor with a second-fret capo, this solo chart weaves expressive cantabile lines over graceful accompanying motion.",
+    "practiceTipsEn": [
+      "Use supple, singing strokes on upper melody notes to recall warm cello-and-voice intimacy.",
+      "Allow subtle rubato poise at phrase turns rather than playing rigidly on the grid.",
+      "Keep inner accompaniment delicate so the nocturnal texture remains translucent."
+    ]
+  },
+  "gpop-jian-dan-ai": {
+    "detailedIntroEn": "From Jay Chou’s landmark 2001 album Fantasy, Simple Love captures breezy young romance in pure C major sunshine. This upbeat fingerstyle chart balances light rhythmic bounce with crisp, joyful melodic phrasing.",
+    "practiceTipsEn": [
+      "Lock steadily into the relaxed 100 BPM stroll without rushing bright verse pickups.",
+      "Keep fretting fingers hovering close to the board across quick C major shifts for clean agility.",
+      "Open up slightly brighter warmth at the chorus to shine through the youthful hook."
+    ]
+  },
+  "gpop-pu-gong-ying-yue-ding": {
+    "detailedIntroEn": "Featured on Jay Chou’s 2007 album On the Run, Dandelion’s Promise evokes childhood schoolyards through luminous, tender harmony. In open C major, this clean solo arrangement lets delicate treble melodies float above calm arpeggios.",
+    "practiceTipsEn": [
+      "Keep lower arpeggio notes gentle so the delicate melody glimmers cleanly on top.",
+      "Prepare left-hand angle ahead of high treble reaches up to G5 for pure, rounded tone.",
+      "Ease softly into the final two bars like drifting dandelion seeds settling down."
+    ]
+  },
+  "gpop-yan-hua-yi-leng": {
+    "detailedIntroEn": "Composed by Jay Chou with classical imagery by Vincent Fang, Fireworks Cool Easily radiates timeless melancholy. Set in dignified B minor with a second-fret capo, this solo guitar chart pairs poetic space with sweeping modal melody lines.",
+    "practiceTipsEn": [
+      "Lean calmly into the sorrowful tempo and shade held melody peaks with restrained vibrato.",
+      "Shift right-hand plucking color subtly between warm fretboard tones and clearer central focus.",
+      "Keep chord accompaniment translucent so the antique minor atmosphere stays refined."
+    ]
+  },
+  "gpop-tu-ran-hao-xiang-ni": {
+    "detailedIntroEn": "From Mayday’s 2008 album Poetry of the Day After, Suddenly Missing You So Bad builds from whispered solitude to a cathartic rock climax. Played in resonant D major with a second-fret capo, this solo chart moves seamlessly between intimate plucking and sweeping six-string chords.",
+    "practiceTipsEn": [
+      "Whisper opening verses near the fretboard to establish quiet late-night intimacy.",
+      "Open full six-string resonance decisively at the chorus arrival for genuine emotional lift.",
+      "Taper cleanly back into reflection after the peak so the narrative completes its full arc."
+    ]
+  },
+  "gpop-zhi-zu": {
+    "detailedIntroEn": "Mayday’s 2005 ballad Contentment uplifts listeners with straightforward warmth and luminous G major harmony. Enriched with crystalline harmonics and 307 multi-string chords, this solo arrangement sounds radiant and spacious across all 89 bars.",
+    "practiceTipsEn": [
+      "Touch natural harmonics lightly directly above the fretwire and lift immediately upon plucking for bell-like clarity.",
+      "Keep left-hand knuckles nicely arched across dense chords so neighboring open strings ring freely.",
+      "Maintain an unhurried, peaceful pulse throughout the gentle refrain."
+    ]
+  },
+  "gpop-hao-jiu-bu-jian": {
+    "detailedIntroEn": "Sung by Eason Chan in 2007 to a poignant melody by Chen Hsiao-hsia, Long Time No See captures the quiet ache of urban memory. Set in grounded C major, this solo guitar chart pairs deep sustained bass roots with conversational melodic lines.",
+    "practiceTipsEn": [
+      "Hold a calm, unhurried pulse as if speaking softly to an old friend across a quiet street.",
+      "Relax the left wrist so steady bass foundations stay distinct from warm upper chord tones.",
+      "Skip theatrical swells and let subtle phrasing speak inside each understated cadence."
+    ]
+  },
+  "gpop-ai-qing-zhuan-yi": {
+    "detailedIntroEn": "With music by Christopher Chak and lyrics by Lin Xi, Eason Chan’s Love Transfer (and its Cantonese counterpart Under Mount Fuji) stands as a modern classic of poetic songwriting. This fluent G major solo chart supports its sweeping vocal phrases with lush six-string voicings.",
+    "practiceTipsEn": [
+      "Plan left-hand shifts ahead of long arching chorus lines to keep the melody unbroken.",
+      "Give full six-string chords a subtle graceful roll to emulate grand piano resonance.",
+      "Save dynamic breadth for the chorus while telling the verse story gently and clearly."
+    ]
+  },
+  "gpop-xiao-xing-yun": {
+    "detailedIntroEn": "Composed by JerryC and performed by Hebe Tien, A Little Happiness became the breakout anthem of the 2015 film Our Times. Combining faithful verse arpeggios with expressive fingerstyle chorus voicing, this complete C major chart glows with nostalgic warmth.",
+    "practiceTipsEn": [
+      "Keep verse arpeggios crisp and unhurried to establish youthful lightness.",
+      "Aim fingerstyle chorus strokes cleanly so the singing melody remains bright atop supportive chords.",
+      "Steady your rhythmic anchor as the final third expands toward its heartfelt peak."
+    ]
+  },
+  "gpop-qi-feng-le": {
+    "detailedIntroEn": "Adapted from Yu Takahashi’s Yakimochi, The Wind Rises swept across Mandarin pop with its breathless emotional sweep. This expansive solo chart delivers 2,009 notes and 383 chords in expressive F-sharp minor (capo two), uniting intimate verses, soaring solo breaks, and thunderous refrains.",
+    "practiceTipsEn": [
+      "Break down the dense verse arpeggios, middle solo, and chorus chords slowly before assembling full tempo.",
+      "Keep the right wrist relaxed and buoyant to sustain energy smoothly across 2,009 notes.",
+      "Brighten plucking focus during the instrumental solo for dramatic sweeping lift."
+    ]
+  },
+  "gpop-yu-jian": {
+    "detailedIntroEn": "Written by Chet Lam for the 2003 film Turn Left, Turn Right and sung by Stefanie Sun, Encounter glows with crystalline urban wistfulness. Framed in warm A-flat major with a first-fret capo, this solo chart lets bright chord tones sparkle around a poised melody.",
+    "practiceTipsEn": [
+      "Shift the left-hand thumb subtly behind the first-fret capo to keep wider stretches comfortable.",
+      "Maintain even, light right-hand momentum through the crystalline opening verse.",
+      "Warm and broaden melody projection in the refrain to convey quiet anticipation."
+    ]
+  },
+  "gpop-hong-dou": {
+    "detailedIntroEn": "Faye Wong’s 1998 ballad Red Bean—music by Jim Lau, lyrics by Lin Xi—weaves tender regret through classic C major harmonies. This intimate solo guitar setting invites unhurried listening across full six-string voicings and delicate singing peaks.",
+    "practiceTipsEn": [
+      "Take advantage of the gentle 65 BPM pace to sculpt warm, rounded tone on every melody peak.",
+      "Sustain ringing bass and treble voices together smoothly before moving to the next chord.",
+      "Keep dynamics restrained and intimate, letting quiet pauses carry emotional weight."
+    ]
+  },
+  "gpop-cong-cong-na-nian": {
+    "detailedIntroEn": "Composed by Kubert Leung with lyrics by Lin Xi for the 2014 film Fleet of Time, Faye Wong’s theme flows with bittersweet elegance. In brooding B-flat minor (capo one), this complete 113-bar solo chart balances nimble motion against aching melodic peaks.",
+    "practiceTipsEn": [
+      "Keep a clear sense of barline flow through the brisk 124 BPM tempo without rushing inner notes.",
+      "Apply even fretting pressure above the first-fret capo so darker minor voicings speak cleanly.",
+      "Open the dynamic arc thoughtfully at each refrain to echo the song’s sense of passing time."
+    ]
+  },
+  "gpop-yan-yuan": {
+    "detailedIntroEn": "Joker Xue’s 2015 smash ballad Actor contrasts understated conversational verses with a deeply dramatic B major chorus. This refined solo fingerstyle chart captures every poised melodic turn and restrained emotional swell.",
+    "practiceTipsEn": [
+      "Begin the verses with quiet, close-mic intimacy by brushing gently near the upper soundhole edge.",
+      "Shape syncopated vocal phrases with subtle rubato instead of uniform rigid accents.",
+      "Build chorus intensity gradually to mirror the song’s restrained theatrical tension."
+    ]
+  },
+  "gpop-zhui-guang-zhe": {
+    "detailedIntroEn": "Sung by Yoyo Sham for the 2017 drama Rush to the Dead Summer, Chasing Light shines with quiet devotion. Distilling piano and guitar accompaniment into radiant F-sharp major harmony, this sparse solo chart rewards pure, unhurried tone.",
+    "practiceTipsEn": [
+      "With spacious texture and gentle density, focus on spotless noise-free clarity on every exposed tone.",
+      "Roll slow multi-string chords tenderly to evoke soft piano-pedal sustain.",
+      "Keep phrasing calm and luminous so the quiet sincerity shines through every pause."
+    ]
+  },
+  "gpop-ti-mian": {
+    "detailedIntroEn": "Written and performed by Kelly Yu for the 2017 film The Ex-File 3, Decent strikes a bittersweet balance between restraint and resolve. Arranged in poignant D minor with a third-fret capo, this crisp solo chart moves cleanly from quiet reflection to a resolute chorus.",
+    "practiceTipsEn": [
+      "Anchor the opening bass lines cleanly to establish composed, modern ballad poise.",
+      "Project the refrain melody firmly while keeping accompanying voices tidy and controlled.",
+      "Let the closing cadence ring clearly and resolve without unnecessary drag."
+    ]
+  },
+  "gpop-xiao-chou": {
+    "detailedIntroEn": "Mao Buyi’s breakthrough 2017 ballad Drowning Sorrows pairs incisive lyrics with resonant E minor folk harmony. Across 88 complete bars, this solo fingerstyle chart blends grounded bass storytelling with sweeping six-string choruses.",
+    "practiceTipsEn": [
+      "Pluck verse basses with warm, unhurried thumb depth to match the song’s reflective midnight mood.",
+      "Stabilize barre shapes ahead of full five- and six-string chorus voicings so low roots ring true.",
+      "Return calmly to delicate single tones in the outro to preserve the lingering stillness."
+    ]
+  },
+  "gpop-jiang-nan": {
+    "detailedIntroEn": "JJ Lin’s breakout 2004 hit River South fuses Chinese pentatonic imagery with glossy pop-R&B lyricism. Set in unhurried C major at 63 BPM, this richly detailed solo chart drapes the singing melody over misty, flowing arpeggios.",
+    "practiceTipsEn": [
+      "Keep an internal sixteenth-note pulse so cascading slow arpeggios shimmer evenly like gentle rain.",
+      "Guide the right hand delicately to bring out the silken eastern melodic curve.",
+      "Lift non-guide fingers cleanly on chord shifts to keep the transparent watercolor texture pristine."
+    ]
+  },
+  "gpop-pao-mo": {
+    "detailedIntroEn": "G.E.M.’s 2012 signature ballad Bubble builds from fragile, shimmering E major stillness to a powerhouse vocal release. Spanning E2 through B5 with a second-fret capo, this expressive solo chart faithfully mirrors the song’s dramatic dynamic curve.",
+    "practiceTipsEn": [
+      "Touch opening phrases lightly to evoke delicate, sunlit iridescence.",
+      "Relax shoulder and wrist before ascending into high upper-neck melody registers so tone stays warm.",
+      "Draw back smoothly from the soaring peak into hushed stillness at the close."
+    ]
+  },
+  "gpop-bei-jia-er-hu-pan": {
+    "detailedIntroEn": "Li Jian’s poetic 2011 ballad Lake Baikal channels Russian folk nostalgia through serene C minor harmony. Played with a third-fret capo, this delicate solo arrangement pairs crystalline upper-neck notes with a calm, reflective acoustic pulse.",
+    "practiceTipsEn": [
+      "Open gently so treble melody tones float like light across calm northern water.",
+      "Practice upper-register shifts up to C6 slowly so high notes stay singing and pure.",
+      "Taper the closing bars calmly to leave a lingering sense of quiet horizon."
+    ]
+  },
+  "gpop-scarborough-fair": {
+    "detailedIntroEn": "Rooted in centuries-old English balladry and immortalized by Simon & Garfunkel in 1966, Scarborough Fair weaves Dorian modal mystery through a gentle 6/8 sway. This expansive solo guitar setting lets intertwining inner voices bloom cleanly beneath the timeless vocal tune.",
+    "practiceTipsEn": [
+      "Swing each 6/8 measure in two gentle arcs so the melody flows with bardic ease.",
+      "Savor the characteristic raised sixth of the Dorian inflection for authentic folk color.",
+      "Ease gracefully into the closing bars so the final open resonance lingers peacefully."
+    ]
+  },
+  "gpop-landslide": {
+    "detailedIntroEn": "Written by Stevie Nicks for Fleetwood Mac’s 1975 self-titled album, Landslide stands as an acoustic fingerpicking touchstone. This faithful solo chart preserves the relentless, sparkling Travis-style arpeggio beneath a wistful B-flat major melody.",
+    "practiceTipsEn": [
+      "Cultivate steady, effortless alternating thumb motion like a calm acoustic heartbeat.",
+      "Isolate melody accents subtly inside the stream of eighth notes so the vocal line glows clearly.",
+      "Slide guide fingers lightly between chord forms to keep the flowing pattern unbroken."
+    ]
+  },
+  "gpop-we-are-the-champions": {
+    "detailedIntroEn": "Written by Freddie Mercury in 1977, Queen’s We Are the Champions stands among rock’s greatest anthems. Edgar Cruz’s solo guitar arrangement packs monumental piano harmony and soaring vocal drama into vibrant 6/8 E major voicings.",
+    "practiceTipsEn": [
+      "Keep the opening verses poised and deliberate to build dramatic anticipation.",
+      "Release full six-string chord weight on the iconic chorus arrival for arena-sized warmth.",
+      "Prioritize steady rhythmic grip through dense climactic transitions instead of rushing."
+    ]
+  },
+  "gpop-crazy-little-thing": {
+    "detailedIntroEn": "Queen’s 1979 throwback hit Crazy Little Thing Called Love bursts with brisk rockabilly swagger. Edgar Cruz’s agile solo guitar transcription weaves 342 punchy chords, walking bass lines, and playful breaks into a dazzling D major workout.",
+    "practiceTipsEn": [
+      "Lock tightly into offbeat accents and crisp damping to capture authentic rockabilly bounce.",
+      "Keep the fretting hand nimble across brisk harmonic shifts into flat-side rock chords.",
+      "Pluck slightly brighter during the middle break for lively stage sparkle."
+    ]
+  },
+  "gpop-dream-on": {
+    "detailedIntroEn": "Aerosmith’s 1973 power-ballad cornerstone Dream On climbs relentlessly from haunting E minor figures to soaring rock catharsis. Across 1,529 notes, Edgar Cruz’s complete solo arrangement translates the song’s slow-burn tension and explosive finale onto six strings.",
+    "practiceTipsEn": [
+      "Drill the iconic opening arpeggiated figure slowly until the fast 161 BPM flow feels effortless.",
+      "Pace your dynamic rise patiently across the middle verses so the closing climax hits with full power.",
+      "Keep treble melody strings clean and bright as the harmony climbs higher."
+    ]
+  },
+  "gpop-mad-world": {
+    "detailedIntroEn": "Originally recorded by Tears for Fears in 1982 and later celebrated in stripped-back film arrangements, Mad World pairs understated melancholy with hypnotic harmonic cycles. Ulli Boegershausen’s poised solo chart highlights crystalline treble phrasing over steady, calm support.",
+    "practiceTipsEn": [
+      "Keep the 75 BPM pulse poised and hypnotic rather than adding oversized tempo swings.",
+      "Project the quiet melody cleanly atop calm inner voices to preserve its poetic detachment.",
+      "Vary right-hand warmth delicately between repeated sections to keep the sparse texture alive."
+    ]
+  },
+  "gpop-angie": {
+    "detailedIntroEn": "The Rolling Stones’ 1973 acoustic classic Angie radiates weary tenderness in lyrical 3/4 time. Ulli Boegershausen’s richly textured B minor solo arrangement weaves 337 expressive chords beneath a deeply singing melody line.",
+    "practiceTipsEn": [
+      "Shape each 3/4 bar with fluid poise—grounded bass downbeat followed by lighter upper answers.",
+      "Prepare left-hand shapes early across dense chord voicings so transitions stay legato.",
+      "Color long melody tones with tender vibrato to honor the ballad’s bittersweet grace."
+    ]
+  },
+  "gpop-time-after-time": {
+    "detailedIntroEn": "Cyndi Lauper’s beloved 1984 ballad Time After Time glows with quiet reassurance and timeless melody. Across 1,380 notes and 279 chords, Ulli Boegershausen’s complete solo arrangement pairs a calm rhythmic pulse with glowing G major lyricism.",
+    "practiceTipsEn": [
+      "Keep verse accompaniment light and even so the reassuring melody remains effortless on top.",
+      "Move the right hand slightly closer to the soundhole at the chorus for radiant warmth.",
+      "Check left-thumb relaxation regularly across the full four-minute performance."
+    ]
+  },
+  "gpop-right-here-waiting": {
+    "detailedIntroEn": "Richard Marx’s 1989 anthem Right Here Waiting remains a perennial acoustic favorite for its heartfelt C major harmony and sweeping vocal line. Ulli Boegershausen’s graceful fingerstyle chart delivers transparent arpeggios beneath tender, sustained melodic peaks.",
+    "practiceTipsEn": [
+      "Keep verse arpeggios liquid and calm while sustaining bass roots right up to each chord change.",
+      "Balance right-hand power at chorus climaxes so upper melody strings stay sweet and round.",
+      "Taper the closing refrain gently to preserve the song’s quiet devotion."
+    ]
+  },
+  "gpop-kiss-from-a-rose": {
+    "detailedIntroEn": "Seal’s Grammy-winning 1994 masterpiece Kiss from a Rose weaves ornate baroque-tinged harmonies through an alluring 6/8 pulse. Ulli Boegershausen’s lush A minor arrangement packs 1,235 notes and 265 chords into an evocative solo showcase.",
+    "practiceTipsEn": [
+      "Anchor the lilting 6/8 groove in broad dotted-quarter waves rather than rigid eighth-note ticks.",
+      "Practice complex inner-voice inversions slowly so every color tone rings cleanly.",
+      "Brighten upper registers thoughtfully at the chorus to recall the original song’s soaring vocal harmonies."
+    ]
+  },
+  "gpop-annies-song": {
+    "detailedIntroEn": "John Denver penned Annie’s Song in 1974 as a joyous declaration of love shaped by mountain air and waltzing simplicity. Set brightly in G major 3/4 time, this concise solo arrangement flows effortlessly with warm folk radiance.",
+    "practiceTipsEn": [
+      "Feel the lively 140 BPM waltz in broad one-to-a-bar sweeps so it glides effortlessly.",
+      "Pluck warmly over the soundhole to capture rustic acoustic sweetness.",
+      "Let brief phrase endings clear cleanly before opening the next buoyant line."
+    ]
+  },
+  "gpop-my-way": {
+    "detailedIntroEn": "Immortalized by Frank Sinatra in 1969, My Way unfolds from quiet reflection into a proud, sweeping life anthem. This poised C major solo guitar chart translates its classic pop-jazz chord progressions and stately vocal line with timeless dignity.",
+    "practiceTipsEn": [
+      "Begin softly and deliberately, anchoring each storytelling phrase on firm bass roots.",
+      "Check inner chord extensions carefully so rich harmony colors support rather than crowd the melody.",
+      "Build dynamic breadth patiently toward the triumphant closing cadence."
+    ]
+  },
+  "gpop-besame-mucho": {
+    "detailedIntroEn": "Composed by Consuelo Velázquez in 1940, Bésame Mucho stands as one of the world’s most enduring Latin bolero standards. This expressive A minor solo guitar setting balances seductive syncopated chords with deeply romantic melodic phrasing.",
+    "practiceTipsEn": [
+      "Lean subtly into the bolero’s characteristic syncopated accents for genuine Latin sway.",
+      "Warm sustained treble tones with expressive vibrato to capture the song’s ardent lyricism.",
+      "Keep bass leading lines smooth across shifts so harmonic tension flows unbroken."
+    ]
+  },
+  "gpop-i-believe-i-can-fly": {
+    "detailedIntroEn": "Celebrated for its uplifting gospel-pop arc, I Believe I Can Fly shines in Ulli Boegershausen’s full D major fingerstyle setting. Blending gentle verse reflection with 201 lush chords—up to radiant six-string peaks—it delivers genuine dynamic lift.",
+    "practiceTipsEn": [
+      "Hold opening phrases softly so the soaring refrain opens like a wide horizon.",
+      "Let full six-string chorus chords ring freely without stiff left-hand tension.",
+      "Broaden gently into the closing cadence so the final tonic settles gracefully."
+    ]
+  },
+  "gpop-never-going-back": {
+    "detailedIntroEn": "Lindsey Buckingham’s acoustic tour de force from Fleetwood Mac’s 1977 album Rumours remains a benchmark of fingerpicking independence. This 984-note chart faithfully preserves its interlocking alternating bass and snappy syncopated treble figures in sparkling F-sharp major.",
+    "practiceTipsEn": [
+      "Start at half tempo to lock in tireless, rock-solid alternating thumb motion first.",
+      "Layer syncopated upper melody notes carefully so bass and treble remain rhythmically independent.",
+      "Keep right-hand fingers compact and close to the strings for effortless high-speed clarity."
+    ]
+  },
+  "gpop-let-it-go": {
+    "detailedIntroEn": "From Disney’s 2013 hit Frozen, Let It Go springs to dazzling acoustic life in Samurai Guitarist’s celebrated solo arrangement. Packing 1,607 notes and 407 vivid chords in A-flat major, this complete chart sweeps from sparkling icy arpeggios to full-throttle triumphant refrains.",
+    "practiceTipsEn": [
+      "Keep the icy intro crisp and crystalline so every upper-string sparkle stands clear.",
+      "Practice rapid multi-string chorus transitions slowly first to lock down smooth shifting pathways.",
+      "Maintain steady pulse as full six-string voicings burst open across the heroic climax."
+    ]
+  },
+  "gpop-secret-base": {
+    "detailedIntroEn": "Originally released by ZONE in 2001 and forever tied to the 2011 anime Anohana, Secret Base evokes unforgettable summer friendship. Across 1,264 notes and 313 chords in bright F-sharp major, this full solo chart captures every nostalgic verse and heartfelt swell.",
+    "practiceTipsEn": [
+      "Anchor the brisk 135 BPM drive steadily so early verses leave room for the energetic chorus.",
+      "Plan barre pivots and guide fingers carefully through bright F-sharp major chord shapes.",
+      "Ease tenderly into the final reflective refrain to capture the song’s bittersweet farewell."
+    ]
+  },
+  "gpop-sekai-ga-owaru-made": {
+    "detailedIntroEn": "Performed by WANDS as the unforgettable 1994 ending theme for Slam Dunk, Until the End of the World pulses with nostalgic rock fire. This energetic G major solo arrangement packs 182 punchy chords and full six-string drive into a thrilling acoustic sprint.",
+    "practiceTipsEn": [
+      "Drive the steady four-beat rock pulse with confident, crisp right-hand articulation.",
+      "Angle multi-string attacks cleanly so the heroic melody cuts above lower chord resonance.",
+      "Keep wrist tension low to sustain crisp energy straight through the final refrain."
+    ]
+  },
+  "gpop-eyes-on-me": {
+    "detailedIntroEn": "Composed by Nobuo Uematsu for Final Fantasy VIII and sung by Faye Wong in 1999, Eyes on Me stands as a landmark crossover ballad. This complete D major solo guitar chart translates its graceful melody and cinematic harmony with tender clarity.",
+    "practiceTipsEn": [
+      "Let the calm 78 BPM pulse breathe gently so every lyrical phrase unfolds like a movie cue.",
+      "Keep accompanying arpeggios delicate and even beneath the luminous upper melody.",
+      "Add subtle warmth through the central peak before settling peacefully into the closing bars."
+    ]
+  },
+  "gpop-himawari-no-yakusoku": {
+    "detailedIntroEn": "Written and performed by Motohiro Hata for the 2014 film Stand by Me Doraemon, Himawari no Yakusoku radiates tender warmth and gratitude. This heartfelt F major solo chart wraps the clean, comforting melody in clear, supportive acoustic harmony.",
+    "practiceTipsEn": [
+      "Brush strings with gentle fingertip flesh to evoke sunlit warmth across the open F major voicing.",
+      "Check barre clarity on B-flat chord shapes so every inner string rings clearly.",
+      "Ease smoothly into the final cadence to leave a lingering sense of affectionate farewell."
+    ]
   }
 };

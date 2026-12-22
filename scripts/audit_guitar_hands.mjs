@@ -7,7 +7,7 @@
  *   - `src/scene/guitar/guitarHandSolver.ts`
  *   - `src/utils/guitarFingering.ts`
  *   - `src/utils/guitarPluckPhysics.ts`
- * and scans ALL 290 guitar scores (`public/guitar-scores/*.json`) plus
+ * and scans ALL guitar scores (`public/guitar-scores/*.json`) plus
  * synthetic torture cases (Pos II narrow chord, Pos VII barre, Pos XII-XIX high frets,
  * 4-fret stretch, tremolo, strums, idle).
  *
@@ -322,7 +322,7 @@ try {
   ];
   for (const tc of torture) checkFrame(tc.name, tc.plans, 0.04, 112);
 
-  // 2. Full 290-song scan (every unique chord/finger signature per song!)
+  // 2. Full-catalog scan (every unique chord/finger signature per song!)
   const scoreDir = path.join(ROOT, 'public/guitar-scores');
   const files = fs.readdirSync(scoreDir).filter((f) => f.endsWith('.json')).sort();
   for (const f of files) {
@@ -373,7 +373,7 @@ try {
   ) {
     process.exitCode = 1;
   } else {
-    console.log('[guitar-hands:audit] PASS (0 clipping or grip violations across all 290 guitar scores)');
+    console.log(`[guitar-hands:audit] PASS (0 clipping or grip violations across all ${files.length} guitar scores)`);
   }
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

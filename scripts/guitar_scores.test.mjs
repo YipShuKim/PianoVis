@@ -18,6 +18,7 @@ import {
   parseMxlToGuitarNotes,
   parseKernToGuitarNotes,
   parseAbcToGuitarNotes,
+  parseAlphaTabJsonToGuitarNotes,
   normalizeAndAuditGuitarScore,
 } from './guitar_score_parser.mjs';
 
@@ -364,6 +365,117 @@ test('guitar_score_parser parses MusicXML (with treble-8vb transpose & TAB skip)
   ]);
   const parsedMidi = parseMidiToGuitarNotes(midiBytes, { preferGuitarProgram: true });
   assert.equal(parsedMidi.notes.length, 6);
+
+  // 7. AlphaTab JSON (jitashe.org GTP v2 schema): verify string numbering, capo, repeat + 1st/2nd ending, tie merge, dead-note skip
+  const alphaTabSample = {
+    title: 'AlphaTab Test',
+    artist: 'Test Artist',
+    masterbars: [
+      {
+        start: 0,
+        timesignaturenumerator: 4,
+        timesignaturedenominator: 4,
+        keysignature: 0,
+        tempoautomations: [{ type: 0, value: 80 }],
+      },
+      { start: 3840, isrepeatstart: true },
+      { start: 7680, alternateendings: 1, repeatcount: 2 },
+      { start: 11520, alternateendings: 2 },
+    ],
+    tracks: [
+      {
+        name: 'Steel Guitar',
+        playbackinfo: { program: 25 },
+        staves: [
+          {
+            capo: 0,
+            stringtuning: { tunings: [64, 59, 55, 50, 45, 40] },
+            bars: [
+              {
+                voices: [
+                  {
+                    beats: [
+                      {
+                        duration: 4,
+                        displayduration: 960,
+                        dynamics: 4,
+                        notes: [
+                          { id: 1, string: 6, fret: 0 }, // E4 = 64
+                          { id: 2, string: 5, fret: 1 }, // C4 = 60
+                          { id: 3, string: 4, fret: 0 }, // G3 = 55
+                          { id: 4, string: 2, fret: 3 }, // C3 = 48
+                          { id: 5, string: 1, fret: 0, isdead: true }, // dead note skipped
+                        ],
+                      },
+                      {
+                        duration: 4,
+                        displayduration: 960,
+                        dynamics: 4,
+                        notes: [
+                          { id: 6, string: 6, fret: 0, istiedestination: true, tieoriginnoteid: 1 },
+                        ],
+                      },
+                      { duration: 2, displayduration: 1920, notes: [] },
+                    ],
+                  },
+                ],
+              },
+              {
+                voices: [
+                  {
+                    beats: [
+                      { duration: 1, displayduration: 3840, notes: [{ id: 10, string: 1, fret: 3 }] }, // G2 = 43 (played twice)
+                    ],
+                  },
+                ],
+              },
+              {
+                voices: [
+                  {
+                    beats: [
+                      { duration: 1, displayduration: 3840, notes: [{ id: 20, string: 1, fret: 1 }] }, // F2 = 41 (1st ending only)
+                    ],
+                  },
+                ],
+              },
+              {
+                voices: [
+                  {
+                    beats: [
+                      { duration: 1, displayduration: 3840, notes: [{ id: 30, string: 1, fret: 0 }] }, // E2 = 40 (2nd ending only)
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const parsedAt = parseAlphaTabJsonToGuitarNotes(alphaTabSample);
+  assert.equal(parsedAt.expandedBars, 5, 'Should expand to [0, 1, 2, 1, 3]');
+  const bar0Midis = parsedAt.notes
+    .filter((n) => Math.abs(n.startBeat) < 1e-6)
+    .map((n) => n.midi)
+    .sort((a, b) => a - b);
+  assert.deepEqual(bar0Midis, [48, 55, 60, 64], 'AlphaTab string 1..6 must map low-to-high -> C major chord');
+  const tiedE4 = parsedAt.notes.find((n) => n.midi === 64 && Math.abs(n.startBeat) < 1e-6);
+  assert.equal(tiedE4?.durationBeats, 2, 'Tied E4 should merge across two quarter beats');
+  assert.deepEqual(
+    parsedAt.notes.filter((n) => n.startBeat >= 4).map((n) => n.midi),
+    [43, 41, 43, 40],
+    'Repeats and 1st/2nd alternate endings must unfold accurately',
+  );
+  // Also verify capo transposition (+2 semitones)
+  const capoSample = structuredClone(alphaTabSample);
+  capoSample.tracks[0].staves[0].capo = 2;
+  const parsedCapo = parseAlphaTabJsonToGuitarNotes(capoSample);
+  assert.deepEqual(
+    parsedCapo.notes.filter((n) => Math.abs(n.startBeat) < 1e-6).map((n) => n.midi).sort((a, b) => a - b),
+    [50, 57, 62, 66],
+    'Capo 2 must transpose C major chord up to D major',
+  );
 });
 
 test('GUITAR_CATALOG has 200+ verified works across all 6 unified categories, zero Piano/Violin collisions, and split lazy metadata', () => {

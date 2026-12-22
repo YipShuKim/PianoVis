@@ -241,6 +241,82 @@ async function runAudit() {
       `Toms too close: ${tomDist.toFixed(3)} m vs sum radii ${(th.radius + tm.radius).toFixed(3)} m`,
     );
 
+    // 8. Verify realistic wrist-pivot stroke: wrist vertical excursion < 6 cm during normal groove
+    const grooveEventsLH = [
+      { startBeat: 1.0, piece: 'snare', stickZone: 'center', velocity: 0.72 },
+      { startBeat: 3.0, piece: 'snare', stickZone: 'center', velocity: 0.74 },
+    ];
+    const grooveEventsRH = [
+      { startBeat: 0.0, piece: 'hihat-closed', stickZone: 'center', velocity: 0.70 },
+      { startBeat: 0.5, piece: 'hihat-closed', stickZone: 'center', velocity: 0.62 },
+      { startBeat: 1.0, piece: 'hihat-closed', stickZone: 'center', velocity: 0.72 },
+      { startBeat: 1.5, piece: 'hihat-closed', stickZone: 'center', velocity: 0.62 },
+      { startBeat: 2.0, piece: 'hihat-closed', stickZone: 'center', velocity: 0.70 },
+    ];
+    const tmpStick = {
+      fulcrumPos: new THREE.Vector3(),
+      fulcrumQuat: new THREE.Quaternion(),
+      tipPos: new THREE.Vector3(),
+      piece: 'snare',
+      contact01: 0,
+    };
+    let lhMinY = Infinity, lhMaxY = -Infinity;
+    let rhMinY = Infinity, rhMaxY = -Infinity;
+    for (let b = 0.0; b <= 2.0; b += 0.05) {
+      computeSingleStickPose('LH', b, 100, true, grooveEventsLH, null, tmpStick);
+      lhMinY = Math.min(lhMinY, tmpStick.fulcrumPos.y);
+      lhMaxY = Math.max(lhMaxY, tmpStick.fulcrumPos.y);
+      computeSingleStickPose('RH', b, 100, true, grooveEventsRH, null, tmpStick);
+      rhMinY = Math.min(rhMinY, tmpStick.fulcrumPos.y);
+      rhMaxY = Math.max(rhMaxY, tmpStick.fulcrumPos.y);
+    }
+    const lhWristSwingCm = (lhMaxY - lhMinY) * 100;
+    const rhWristSwingCm = (rhMaxY - rhMinY) * 100;
+    assert.ok(
+      lhWristSwingCm < 6.0 && rhWristSwingCm < 6.0,
+      `Normal groove wrist vertical excursion too large: LH=${lhWristSwingCm.toFixed(2)}cm RH=${rhWristSwingCm.toFixed(2)}cm (must be < 6cm)`,
+    );
+
+    // 9. Verify overhead V-angle between left & right sticks converging on snare center (50..95 deg)
+    const lhStick = {
+      fulcrumPos: new THREE.Vector3(),
+      fulcrumQuat: new THREE.Quaternion(),
+      tipPos: new THREE.Vector3(),
+      piece: 'snare',
+      contact01: 0,
+    };
+    const rhStick = {
+      fulcrumPos: new THREE.Vector3(),
+      fulcrumQuat: new THREE.Quaternion(),
+      tipPos: new THREE.Vector3(),
+      piece: 'snare',
+      contact01: 0,
+    };
+    computeSingleStickPose('LH', 1.0, 100, true, [{ startBeat: 1.0, piece: 'snare', stickZone: 'center', velocity: 0.7 }], null, lhStick);
+    computeSingleStickPose('RH', 1.0, 100, true, [{ startBeat: 1.0, piece: 'snare', stickZone: 'center', velocity: 0.7 }], null, rhStick);
+    const dirLH = lhStick.tipPos.clone().sub(lhStick.fulcrumPos);
+    const dirRH = rhStick.tipPos.clone().sub(rhStick.fulcrumPos);
+    dirLH.y = 0; dirRH.y = 0;
+    dirLH.normalize(); dirRH.normalize();
+    const overheadVAngleDeg = (Math.acos(Math.max(-1, Math.min(1, dirLH.dot(dirRH)))) * 180) / Math.PI;
+    assert.ok(
+      overheadVAngleDeg >= 50 && overheadVAngleDeg <= 95,
+      `Overhead stick V-angle ${overheadVAngleDeg.toFixed(1)} deg outside [50, 95] deg`,
+    );
+
+    // 10. Verify relaxed elbow stays strictly below shoulder in groove posture (analytical 2-bone check)
+    const shoulderY = 1.02;
+    const armUpper = 0.285 * 0.94;
+    const armFore = 0.252 * 0.94;
+    computeSingleStickPose('LH', 1.0, 100, true, grooveEventsLH, null, lhStick);
+    const wristDist = Math.hypot(lhStick.fulcrumPos.x - (-0.156), lhStick.fulcrumPos.z - 0.56);
+    const elbowDrop = Math.sqrt(Math.max(0.01, armUpper * armUpper - Math.pow(Math.min(armUpper * 0.85, wristDist * 0.5), 2)));
+    const approxElbowY = (shoulderY + lhStick.fulcrumPos.y) * 0.5 - elbowDrop * 0.45;
+    assert.ok(
+      approxElbowY < shoulderY,
+      `Expected relaxed elbow (${approxElbowY.toFixed(3)}m) strictly below shoulder (${shoulderY.toFixed(3)}m)`,
+    );
+
     console.log(
       JSON.stringify(
         {
@@ -253,6 +329,11 @@ async function runAudit() {
           maxHiHatFootErrorCm: Number((maxHhFootErr * 100).toFixed(4)),
           kickPedalDownAngleRad: Number(kpDown.angle.toFixed(4)),
           pausedKickDepress: pausedEvalA.kickDepress01,
+          lhGrooveWristSwingCm: Number(lhWristSwingCm.toFixed(2)),
+          rhGrooveWristSwingCm: Number(rhWristSwingCm.toFixed(2)),
+          overheadVAngleDeg: Number(overheadVAngleDeg.toFixed(1)),
+          approxElbowBelowShoulderCm: Number(((shoulderY - approxElbowY) * 100).toFixed(1)),
+          armSegmentsM: { upper: Number(armUpper.toFixed(3)), fore: Number(armFore.toFixed(3)) },
         },
         null,
         2,

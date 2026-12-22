@@ -128,7 +128,7 @@ flowchart TB
 | 构建产物（`dist/`） | 加载时机与跨乐器按需隔离策略 | 实测体积（Vite / gzip） | 说明 |
 | --- | --- | --- | --- |
 | `index.html` | 首屏文档入口 | `2.29 kB` / **gzip `1.01 kB`** | 仅预加载 `index`、`react-vendor`、`catalog-data` 与 `index.css`，**不夹带小提琴、吉他与架子鼓分包** |
-| `assets/index-*.js` | 首屏主入口 | `488.73 kB` / **gzip `146.82 kB`** | 四乐器路由壳层、公共首页与按需加载调度 |
+| `assets/index-*.js` | 首屏主入口 | `491.64 kB` / **gzip `147.51 kB`** | 四乐器路由壳层、公共首页与按需加载调度 |
 | `assets/catalog-data-*.js` | 钢琴曲库目录分包（`/` 预加载） | `1,851.81 kB` / **gzip `547.70 kB`** | `1,579` 首钢琴曲目录与中文详情 |
 | `assets/songMetaEn-*.js` | 仅钢琴视图且 `lang === 'en'` 时加载 | `1,151.30 kB` / **gzip `253.20 kB`** | 中文会话与非钢琴视图下载 `0 B` |
 | `assets/violinCatalog-*.js` + `violin-catalog-data-*.js` | **仅 `/violin`、悬停切换或直达小提琴曲目时加载** | `476.93 kB` / **gzip `247.46 kB`** | `340` 首小提琴目录（`/`、`/guitar`、`/drums` 下载 `0 B`） |
@@ -140,7 +140,7 @@ flowchart TB
 | `assets/VisualizerPage-*.js` | 进入钢琴曲目或 `/` 空闲预热 | `305.89 kB` / **gzip `95.41 kB`** | 3D 钢琴舞台与大谱表视图 |
 | `assets/ViolinVisualizerPage-*.js` | 进入小提琴曲目或 `/violin` 空闲预热 | `147.05 kB` / **gzip `48.17 kB`** | 3D 小提琴舞台、半透明双手、单行高音谱表与专属抽屉 |
 | `assets/GuitarVisualizerPage-*.js` | 进入吉他曲目或 `/guitar` 空闲预热 | `150.47 kB` / **gzip `49.33 kB`** | 3D 吉他舞台、高音 `8vb` + 六线 TAB 视图与专属抽屉 |
-| `assets/DrumVisualizerPage-*.js` | 进入架子鼓曲目或 `/drums` 空闲预热 | `134.44 kB` / **gzip `43.56 kB`** | 3D 9 件套声学架子鼓舞台、完整坐姿鼓手 IK、PAS 五线鼓谱与同步伴奏引擎 |
+| `assets/DrumVisualizerPage-*.js` | 进入架子鼓曲目或 `/drums` 空闲预热 | `138.77 kB` / **gzip `45.13 kB`** | 3D 9 件套声学架子鼓舞台、写实坐姿鼓手与手腕支点运动学、PAS 五线鼓谱与同步伴奏引擎 |
 | `assets/three-*.js` | 3D 舞台按需/空闲加载 | `627.22 kB` / **gzip `160.86 kB`** | 四乐器 3D 舞台共用同一份 Three.js 分包 |
 | `assets/react-vendor-*.js` | 首屏框架运行时 | `141.83 kB` / **gzip `45.41 kB`** | 框架层长期稳定缓存 |
 | `previews/song-previews.v1.bin` | `/` 首页单次二进制请求 | `1,543.85 kB`（`1,543,851 B`） / **gzip `589.08 kB`** | `1,579` 首钢琴封面预览 |

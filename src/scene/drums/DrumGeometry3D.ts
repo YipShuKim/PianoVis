@@ -43,7 +43,7 @@ export interface DrumPieceLayout {
  *  - Center: 22" Kick, 10" High Tom, 12" Mid Tom
  *  - Right side (+X): Floor Tom, 20" Ride, Crash Right
  */
-export const KICK_CENTER_X = 0.0;
+export const KICK_CENTER_X = 0.10;
 export const KICK_RADIUS = 0.2794; // 22" diameter
 export const KICK_DEPTH = 0.457; // 18" depth
 export const KICK_CENTER_Y = RUG_TOP_Y + KICK_RADIUS + 0.028; // 0.3154 m (hoop clears rug cleanly)
@@ -51,8 +51,8 @@ export const KICK_CENTER_Z = -0.34;
 export const KICK_BATTER_Z = KICK_CENTER_Z + KICK_DEPTH * 0.5; // -0.1115 m
 export const KICK_RESO_Z = KICK_CENTER_Z - KICK_DEPTH * 0.5; // -0.5685 m
 
-// Kick pedal mechanical pivot coordinates (world meters)
-export const KICK_PEDAL_X = 0.0;
+// Kick pedal mechanical pivot coordinates (world meters, slightly right of center for V-stance)
+export const KICK_PEDAL_X = KICK_CENTER_X;
 export const KICK_PEDAL_HINGE_POS = new THREE.Vector3(KICK_PEDAL_X, RUG_TOP_Y + 0.014, 0.195);
 export const KICK_PEDAL_LENGTH = 0.25;
 export const KICK_PEDAL_REST_ANGLE = 0.31; // tilted up ~17.8 deg toward drummer
@@ -68,25 +68,25 @@ export const KICK_BEATER_LENGTH = Math.hypot(KICK_BEATER_DX, KICK_BEATER_DY);
 export const KICK_BEATER_IMPACT_ANGLE = Math.atan2(KICK_BEATER_DX, KICK_BEATER_DY);
 export const KICK_BEATER_REST_ANGLE = KICK_BEATER_IMPACT_ANGLE + 0.62;
 
-// Hi-hat stand & left pedal mechanical coordinates
-export const HIHAT_POS_X = -0.54;
-export const HIHAT_POS_Y = 0.90;
+// Hi-hat stand & left pedal mechanical coordinates (lower chest height, 17 cm above snare)
+export const HIHAT_POS_X = -0.44;
+export const HIHAT_POS_Y = 0.84;
 export const HIHAT_POS_Z = 0.04;
 export const HIHAT_OPEN_MAX_GAP = 0.044;
-export const HIHAT_PEDAL_YAW = 0.44; // rotates -Z pedal toward hi-hat column from drummer's left leg
+export const HIHAT_PEDAL_YAW = 0.36; // rotates -Z pedal toward hi-hat column from drummer's left leg
 export const HIHAT_PEDAL_HINGE_POS = new THREE.Vector3(
-  HIHAT_POS_X + Math.sin(HIHAT_PEDAL_YAW) * 0.265,
+  HIHAT_POS_X + Math.sin(HIHAT_PEDAL_YAW) * 0.255,
   RUG_TOP_Y + 0.014,
-  HIHAT_POS_Z + Math.cos(HIHAT_PEDAL_YAW) * 0.265,
+  HIHAT_POS_Z + Math.cos(HIHAT_PEDAL_YAW) * 0.255,
 );
 export const HIHAT_PEDAL_LENGTH = 0.24;
 export const HIHAT_PEDAL_OPEN_ANGLE = 0.30; // pedal up when hi-hat is open
 export const HIHAT_PEDAL_CLOSED_ANGLE = 0.085; // pedal down when hi-hat is closed
 
-// Drum throne seat (positioned slightly back for comfortable adult drummer knee clearance)
+// Drum throne seat (ergonomic hip slightly above knees, ~5-10 deg downward thigh slope)
 export const THRONE_POS_X = 0.0;
-export const THRONE_POS_Z = 0.67;
-export const THRONE_TOP_Y = 0.52;
+export const THRONE_POS_Z = 0.62;
+export const THRONE_TOP_Y = 0.50;
 export const THRONE_RADIUS = 0.175;
 
 // Shared cymbal thickness & ride bell lift
@@ -112,21 +112,21 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 38,
     label: 'Snare 14"',
     colorHex: 0x38bdf8,
-    position: { x: -0.23, y: 0.63, z: 0.22 },
-    rotation: { x: 0.08, y: 0, z: -0.02 },
+    position: { x: -0.08, y: 0.67, z: 0.16 },
+    rotation: { x: 0.06, y: 0, z: -0.01 },
     radius: 0.1778,
     depth: 0.14,
     isCymbal: false,
     isFoot: false,
-    strikeLocalOffset: { x: 0.015, y: 0.0, z: 0.02 },
+    strikeLocalOffset: { x: 0.01, y: 0.0, z: 0.015 },
   },
   rimshot: {
     id: 'rimshot',
     midi: 37,
     label: 'Rimshot',
     colorHex: 0x7dd3fc,
-    position: { x: -0.23, y: 0.63, z: 0.22 },
-    rotation: { x: 0.08, y: 0, z: -0.02 },
+    position: { x: -0.08, y: 0.67, z: 0.16 },
+    rotation: { x: 0.06, y: 0, z: -0.01 },
     radius: 0.1778,
     depth: 0.14,
     isCymbal: false,
@@ -177,8 +177,8 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 48,
     label: 'Tom 10"',
     colorHex: 0x34d399,
-    position: { x: -0.16, y: 0.89, z: -0.25 },
-    rotation: { x: 0.30, y: 0, z: -0.05 },
+    position: { x: -0.13, y: 0.88, z: -0.24 },
+    rotation: { x: 0.34, y: 0, z: -0.04 },
     radius: 0.127,
     depth: 0.178,
     isCymbal: false,
@@ -190,8 +190,8 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 45,
     label: 'Tom 12"',
     colorHex: 0x10b981,
-    position: { x: 0.16, y: 0.89, z: -0.24 },
-    rotation: { x: 0.30, y: 0, z: 0.05 },
+    position: { x: 0.18, y: 0.86, z: -0.24 },
+    rotation: { x: 0.34, y: 0, z: 0.04 },
     radius: 0.1524,
     depth: 0.203,
     isCymbal: false,
@@ -203,8 +203,8 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 43,
     label: 'Floor 16"',
     colorHex: 0x14b8a6,
-    position: { x: 0.49, y: 0.62, z: 0.20 },
-    rotation: { x: 0.06, y: 0, z: 0.04 },
+    position: { x: 0.44, y: 0.65, z: 0.14 },
+    rotation: { x: 0.06, y: 0, z: 0.03 },
     radius: 0.2032,
     depth: 0.38,
     isCymbal: false,
@@ -216,8 +216,8 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 49,
     label: 'Crash 16"',
     colorHex: 0xfbbf24,
-    position: { x: -0.56, y: 1.15, z: -0.34 },
-    rotation: { x: 0.27, y: 0, z: -0.08 },
+    position: { x: -0.52, y: 1.12, z: -0.32 },
+    rotation: { x: 0.26, y: 0, z: -0.08 },
     radius: 0.2032,
     depth: 0,
     isCymbal: true,
@@ -229,8 +229,8 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 57,
     label: 'Crash 18"',
     colorHex: 0xf59e0b,
-    position: { x: 0.52, y: 1.21, z: -0.50 },
-    rotation: { x: 0.26, y: 0, z: 0.10 },
+    position: { x: 0.48, y: 1.16, z: -0.44 },
+    rotation: { x: 0.26, y: 0, z: 0.09 },
     radius: 0.2286,
     depth: 0,
     isCymbal: true,
@@ -242,7 +242,7 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 51,
     label: 'Ride 20"',
     colorHex: 0xfcd34d,
-    position: { x: 0.59, y: 0.97, z: -0.17 },
+    position: { x: 0.52, y: 0.96, z: -0.18 },
     rotation: { x: 0.23, y: 0, z: 0.08 },
     radius: 0.254,
     depth: 0,
@@ -256,7 +256,7 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 53,
     label: 'Ride Bell',
     colorHex: 0xfef08a,
-    position: { x: 0.59, y: 0.97, z: -0.17 },
+    position: { x: 0.52, y: 0.96, z: -0.18 },
     rotation: { x: 0.23, y: 0, z: 0.08 },
     radius: 0.254,
     depth: 0,

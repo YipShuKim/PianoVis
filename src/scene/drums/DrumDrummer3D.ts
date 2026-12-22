@@ -27,67 +27,189 @@ import type { DrumStickKinematics } from './DrumSticks3D';
 
 export { evaluatePedalKinematics, type DrumFeetState };
 
-const DRUMMER_MODEL_SCALE = 0.97; // ~1.72 m adult drummer
-// Seat hip center so glutes/thighs rest squarely on the throne cushion top (0.52 m)
-const DRUMMER_HIP_OFFSET_Y = 0.115;
-// Mixamo foot-to-sole vertical offset at scale 0.97 (measured from Xbot.glb)
-const ANKLE_ABOVE_SOLE_M = 0.084 * DRUMMER_MODEL_SCALE;
-// Distance from ankle joint to ball of foot (ToeBase) along foot forward axis
-const ANKLE_TO_BALL_M = 0.107 * DRUMMER_MODEL_SCALE;
-// Distance from wrist joint to thumb-index matched-grip pinch point
-const WRIST_TO_FULCRUM_M = 0.104 * DRUMMER_MODEL_SCALE;
+// Ready Player Me adult height is ~1.83 m; scale 0.94 -> ~1.72 m
+const DRUMMER_MODEL_SCALE = 0.94;
+// Hips sit slightly above throne cushion so thighs slope downward ~5-10 deg naturally
+const DRUMMER_HIP_OFFSET_Y = 0.105;
 
-// Measured rest-pose segment lengths (meters at DRUMMER_MODEL_SCALE)
-const ARM_LEN_UPPER = 0.2784 * DRUMMER_MODEL_SCALE;
-const ARM_LEN_FORE = 0.2833 * DRUMMER_MODEL_SCALE;
-const LEG_LEN_THIGH = 0.4437 * DRUMMER_MODEL_SCALE;
-const LEG_LEN_SHIN = 0.4453 * DRUMMER_MODEL_SCALE;
+// Exact footwear & segment dimensions measured from readyplayer.me.glb at scale 0.94
+const ANKLE_ABOVE_SOLE_M = (0.1264 + 0.0008) * DRUMMER_MODEL_SCALE; // 0.1196 m
+const ANKLE_TO_BALL_M = (0.0808 + 0.0418) * DRUMMER_MODEL_SCALE; // 0.1152 m
+const WRIST_TO_FULCRUM_M = 0.095 * DRUMMER_MODEL_SCALE;
 
-const _basisX = new THREE.Vector3();
-const _basisY = new THREE.Vector3();
-const _basisZ = new THREE.Vector3();
+// Head/face mesh names hidden in first-person drummer POV
+const HEAD_MESH_NAMES = new Set([
+  'EyeLeft',
+  'EyeRight',
+  'Wolf3D_Head',
+  'Wolf3D_Teeth',
+  'Wolf3D_Beard',
+  'Wolf3D_Headwear',
+]);
+
+interface BindAlignedJoint {
+  node: THREE.Object3D;
+  /** Transforms a desired world orthonormal basis (targetDir, targetHint) into the joint's world quaternion. */
+  bindCorrection: THREE.Quaternion;
+  /** Original bind-pose local quaternion (for subtle spine/shoulder/head offsets). */
+  bindLocalQuat: THREE.Quaternion;
+}
+
+interface FingerJoint {
+  node: THREE.Object3D;
+  bindLocalQuat: THREE.Quaternion;
+  curlRad: number;
+  thumb?: boolean;
+}
+
+interface DrummerRig {
+  hips: THREE.Object3D;
+  spine: BindAlignedJoint;
+  spine1: BindAlignedJoint;
+  spine2: BindAlignedJoint;
+  neck: BindAlignedJoint;
+  head: BindAlignedJoint;
+  leftShoulder: BindAlignedJoint;
+  rightShoulder: BindAlignedJoint;
+
+  leftArm: BindAlignedJoint;
+  leftForeArm: BindAlignedJoint;
+  leftHand: BindAlignedJoint;
+  rightArm: BindAlignedJoint;
+  rightForeArm: BindAlignedJoint;
+  rightHand: BindAlignedJoint;
+
+  leftUpLeg: BindAlignedJoint;
+  leftLeg: BindAlignedJoint;
+  leftFoot: BindAlignedJoint;
+  rightUpLeg: BindAlignedJoint;
+  rightLeg: BindAlignedJoint;
+  rightFoot: BindAlignedJoint;
+
+  armLenUpper: number;
+  armLenFore: number;
+  legLenThigh: number;
+  legLenShin: number;
+
+  leftFingers: FingerJoint[];
+  rightFingers: FingerJoint[];
+  headMeshes: THREE.Object3D[];
+}
+
+export interface DrummerPostureMetrics {
+  leftShoulderY: number;
+  rightShoulderY: number;
+  leftElbowY: number;
+  rightElbowY: number;
+  leftWristY: number;
+  rightWristY: number;
+  rightHeelLiftM: number;
+  leftHeelLiftM: number;
+}
+
+const _e1 = new THREE.Vector3();
+const _e2 = new THREE.Vector3();
+const _e3 = new THREE.Vector3();
 const _basisMat = new THREE.Matrix4();
-const _parentWorldQuat = new THREE.Quaternion();
-const _desiredWorldQuat = new THREE.Quaternion();
+const _qBasis = new THREE.Quaternion();
+const _qWorld = new THREE.Quaternion();
+const _qParentWorld = new THREE.Quaternion();
+const _qDelta = new THREE.Quaternion();
 const _tmpA = new THREE.Vector3();
 const _tmpB = new THREE.Vector3();
 const _tmpC = new THREE.Vector3();
 const _tmpDir = new THREE.Vector3();
 const _polePerp = new THREE.Vector3();
 const _midTarget = new THREE.Vector3();
+const _clampedTarget = new THREE.Vector3();
 const _d1 = new THREE.Vector3();
 const _d2 = new THREE.Vector3();
-const _upVec = new THREE.Vector3(0, 1, 0);
 const _stickFwd = new THREE.Vector3();
 const _stickUp = new THREE.Vector3();
 const _stickRight = new THREE.Vector3();
 const _pedalFwd = new THREE.Vector3();
 const _pedalNormal = new THREE.Vector3();
-const _pedalPos = new THREE.Vector3();
 const _pedalQuat = new THREE.Quaternion();
 const _euler = new THREE.Euler();
+const _worldUp = new THREE.Vector3(0, 1, 0);
 
-function setWorldRotationFromBasis(
-  node: THREE.Object3D,
-  eX: THREE.Vector3,
-  eY: THREE.Vector3,
-  eZ: THREE.Vector3,
-): void {
-  _basisMat.makeBasis(eX, eY, eZ);
-  _desiredWorldQuat.setFromRotationMatrix(_basisMat);
-  if (node.parent) {
-    node.parent.getWorldQuaternion(_parentWorldQuat);
-    node.quaternion.copy(_parentWorldQuat).invert().multiply(_desiredWorldQuat);
-  } else {
-    node.quaternion.copy(_desiredWorldQuat);
+function buildOrthonormalQuat(dir: THREE.Vector3, hint: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion {
+  _e1.copy(dir).normalize();
+  _e2.copy(hint).addScaledVector(_e1, -hint.dot(_e1));
+  if (_e2.lengthSq() < 1e-6) {
+    _e2.set(0, 1, 0).addScaledVector(_e1, -_e1.y);
+    if (_e2.lengthSq() < 1e-6) _e2.set(1, 0, 0);
   }
-  node.updateMatrixWorld(true);
+  _e2.normalize();
+  _e3.crossVectors(_e1, _e2).normalize();
+  _e2.crossVectors(_e3, _e1).normalize();
+  _basisMat.makeBasis(_e1, _e2, _e3);
+  return out.setFromRotationMatrix(_basisMat);
 }
 
 /**
- * Pure analytical two-bone IK solver returning the world-space mid-joint (elbow or knee)
- * position and the exact clamped target.
+ * Captures bind-pose orthonormal alignment correction `R_rest^-1 * bindWorldQuat`
+ * so any A-pose or T-pose rig aligns deterministically without twisting or flipping.
  */
+function captureBindJoint(
+  node: THREE.Object3D,
+  child: THREE.Object3D | null,
+  bindHintWorld: THREE.Vector3,
+  explicitBindDirWorld?: THREE.Vector3,
+): BindAlignedJoint {
+  const bindWorldQuat = new THREE.Quaternion();
+  node.getWorldQuaternion(bindWorldQuat);
+
+  const dir = new THREE.Vector3(0, 1, 0);
+  if (explicitBindDirWorld) {
+    dir.copy(explicitBindDirWorld).normalize();
+  } else if (child) {
+    const pA = new THREE.Vector3();
+    const pB = new THREE.Vector3();
+    node.getWorldPosition(pA);
+    child.getWorldPosition(pB);
+    if (pB.distanceToSquared(pA) > 1e-6) {
+      dir.subVectors(pB, pA).normalize();
+    }
+  }
+
+  const qRest = new THREE.Quaternion();
+  buildOrthonormalQuat(dir, bindHintWorld, qRest);
+  const bindCorrection = qRest.clone().invert().multiply(bindWorldQuat);
+
+  return {
+    node,
+    bindCorrection,
+    bindLocalQuat: node.quaternion.clone(),
+  };
+}
+
+function applyAlignedDirection(
+  joint: BindAlignedJoint,
+  targetDirWorld: THREE.Vector3,
+  targetHintWorld: THREE.Vector3,
+): void {
+  buildOrthonormalQuat(targetDirWorld, targetHintWorld, _qBasis);
+  _qWorld.copy(_qBasis).multiply(joint.bindCorrection);
+  if (joint.node.parent) {
+    joint.node.parent.getWorldQuaternion(_qParentWorld);
+    joint.node.quaternion.copy(_qParentWorld).invert().multiply(_qWorld);
+  } else {
+    joint.node.quaternion.copy(_qWorld);
+  }
+  joint.node.updateMatrixWorld(true);
+}
+
+function applyWorldDeltaFromBind(
+  joint: BindAlignedJoint,
+  eulerWorld: THREE.Euler,
+): void {
+  // Apply small natural anatomical rotation relative to the joint's rest local orientation
+  _qDelta.setFromEuler(eulerWorld);
+  joint.node.quaternion.copy(joint.bindLocalQuat).premultiply(_qDelta);
+  joint.node.updateMatrixWorld(true);
+}
+
 function computeTwoBoneMidPos(
   rootPos: THREE.Vector3,
   targetPos: THREE.Vector3,
@@ -95,7 +217,7 @@ function computeTwoBoneMidPos(
   len2: number,
   poleHint: THREE.Vector3,
   outMid: THREE.Vector3,
-  outClampedTarget: THREE.Vector3,
+  outClamped: THREE.Vector3,
 ): void {
   _tmpDir.subVectors(targetPos, rootPos);
   const rawDist = _tmpDir.length();
@@ -107,18 +229,15 @@ function computeTwoBoneMidPos(
     _tmpDir.divideScalar(rawDist);
   }
   const d = THREE.MathUtils.clamp(rawDist, minDist, maxDist);
-  outClampedTarget.copy(rootPos).addScaledVector(_tmpDir, d);
+  outClamped.copy(rootPos).addScaledVector(_tmpDir, d);
 
   const cosA = THREE.MathUtils.clamp((len1 * len1 + d * d - len2 * len2) / (2 * len1 * d), -1, 1);
   const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
 
-  // Project pole vector perpendicular to root->target ray
   _polePerp.copy(poleHint).addScaledVector(_tmpDir, -poleHint.dot(_tmpDir));
   if (_polePerp.lengthSq() < 1e-6) {
-    _polePerp.set(0, 1, 0).addScaledVector(_tmpDir, -_tmpDir.y);
-    if (_polePerp.lengthSq() < 1e-6) {
-      _polePerp.set(1, 0, 0);
-    }
+    _polePerp.set(0, -1, 0).addScaledVector(_tmpDir, _tmpDir.y);
+    if (_polePerp.lengthSq() < 1e-6) _polePerp.set(1, 0, 0);
   }
   _polePerp.normalize();
 
@@ -129,98 +248,25 @@ function computeTwoBoneMidPos(
 }
 
 /**
- * Orthonormal arm orientation: Mixamo Left arm uses +X along the segment; Right uses -X.
- * Both have +Y pointing upward (back of hand) and +Z forward (thumb side).
- */
-function orientArmBone(
-  bone: THREE.Object3D,
-  dir: THREE.Vector3,
-  upHint: THREE.Vector3,
-  isLeft: boolean,
-): void {
-  if (isLeft) _basisX.copy(dir);
-  else _basisX.copy(dir).negate();
-  _basisX.normalize();
-
-  _basisY.copy(upHint).addScaledVector(_basisX, -upHint.dot(_basisX));
-  if (_basisY.lengthSq() < 1e-6) {
-    _basisY.set(0, 1, 0).addScaledVector(_basisX, -_basisX.y);
-  }
-  _basisY.normalize();
-
-  _basisZ.crossVectors(_basisX, _basisY).normalize();
-  _basisY.crossVectors(_basisZ, _basisX).normalize();
-  setWorldRotationFromBasis(bone, _basisX, _basisY, _basisZ);
-}
-
-/**
- * Orthonormal leg orientation: Mixamo legs point -Y downward along segment, +Z forward (toes/knee).
- */
-function orientLegBone(
-  bone: THREE.Object3D,
-  dir: THREE.Vector3,
-  fwdHint: THREE.Vector3,
-): void {
-  _basisY.copy(dir).negate().normalize();
-  _basisZ.copy(fwdHint).addScaledVector(_basisY, -fwdHint.dot(_basisY));
-  if (_basisZ.lengthSq() < 1e-6) {
-    _basisZ.set(0, 0, -1).addScaledVector(_basisY, _basisY.z);
-  }
-  _basisZ.normalize();
-
-  _basisX.crossVectors(_basisY, _basisZ).normalize();
-  _basisZ.crossVectors(_basisX, _basisY).normalize();
-  setWorldRotationFromBasis(bone, _basisX, _basisY, _basisZ);
-}
-
-interface DrummerBones {
-  hips: THREE.Object3D;
-  spine: THREE.Object3D;
-  spine1: THREE.Object3D;
-  spine2: THREE.Object3D;
-  neck: THREE.Object3D;
-  head: THREE.Object3D;
-  leftShoulder: THREE.Object3D;
-  leftArm: THREE.Object3D;
-  leftForeArm: THREE.Object3D;
-  leftHand: THREE.Object3D;
-  rightShoulder: THREE.Object3D;
-  rightArm: THREE.Object3D;
-  rightForeArm: THREE.Object3D;
-  rightHand: THREE.Object3D;
-  leftUpLeg: THREE.Object3D;
-  leftLeg: THREE.Object3D;
-  leftFoot: THREE.Object3D;
-  leftToeBase: THREE.Object3D;
-  rightUpLeg: THREE.Object3D;
-  rightLeg: THREE.Object3D;
-  rightFoot: THREE.Object3D;
-  rightToeBase: THREE.Object3D;
-  leftFingers: Array<{ node: THREE.Object3D; curlRad: number; thumb?: boolean }>;
-  rightFingers: Array<{ node: THREE.Object3D; curlRad: number; thumb?: boolean }>;
-}
-
-/**
- * Full seated 3D adult drummer driven by Mixamo humanoid rig (`/models/drums/drummer.glb`).
- * Performs analytical two-bone IK for both arms (matched drumstick grip with curled fingers)
- * and both legs (feet planted squarely on the kick and hi-hat pedal footboards), with subtle
- * groove sway while playing and zero motion when paused.
+ * Full seated realistic 3D drummer powered by `readyplayer.me.glb` (MIT license, Three.js examples).
+ * Uses bind-pose orthonormal basis alignment so every limb rotates cleanly from its true A-pose
+ * bind orientation with low relaxed elbows, matched drumstick grip, Heel-Up kick foot technique,
+ * and Heel-Down hi-hat foot control.
  */
 export class DrumDrummer3D {
   public readonly group = new THREE.Group();
 
   private readonly modelRoot = new THREE.Group();
-  private bones: DrummerBones | null = null;
-  private suitMat: THREE.MeshStandardMaterial | null = null;
-  private jointsMat: THREE.MeshStandardMaterial | null = null;
+  private rig: DrummerRig | null = null;
+  private topMat: THREE.MeshStandardMaterial | null = null;
   private readonly disposables: Array<{ dispose: () => void }> = [];
   private readonly onLoaded?: () => void;
-  private theme: 'dark' | 'light' = 'dark';
   private disposed = false;
   private loaded = false;
   private hideHeadForPov = false;
 
   private kickBeats: number[] = [];
+  private kickVels: number[] = [];
   private hihatEvents: Array<{ startBeat: number; openness: number; isPedalHit: boolean }> = [];
   private lastPlansRef: DrumNotePlan[] | null = null;
   private manualKickAgeSec: number | null = null;
@@ -240,6 +286,17 @@ export class DrumDrummer3D {
   public readonly rightHandQuat = new THREE.Quaternion();
   public readonly leftHandQuat = new THREE.Quaternion();
 
+  public readonly posture: DrummerPostureMetrics = {
+    leftShoulderY: 0,
+    rightShoulderY: 0,
+    leftElbowY: 0,
+    rightElbowY: 0,
+    leftWristY: 0,
+    rightWristY: 0,
+    rightHeelLiftM: 0,
+    leftHeelLiftM: 0,
+  };
+
   private readonly hipWorldBase = new THREE.Vector3(
     THRONE_POS_X,
     THRONE_TOP_Y + DRUMMER_HIP_OFFSET_Y,
@@ -249,7 +306,7 @@ export class DrumDrummer3D {
   constructor(onLoaded?: () => void) {
     this.onLoaded = onLoaded;
     this.group.name = 'DrumDrummer3D';
-    // Rotate 180 deg around Y so Mixamo +Z front faces the drum kit along -Z
+    // Rotate 180 deg around Y so model +Z front faces drum kit along -Z
     this.modelRoot.rotation.set(0, Math.PI, 0);
     this.modelRoot.scale.setScalar(DRUMMER_MODEL_SCALE);
     this.group.add(this.modelRoot);
@@ -264,6 +321,8 @@ export class DrumDrummer3D {
 
       const instance = cloneSkinnedModelSharingResources(tpl);
       const boneMap = new Map<string, THREE.Object3D>();
+      const headMeshes: THREE.Object3D[] = [];
+
       instance.traverse((node) => {
         if (node.name) boneMap.set(node.name, node);
         const mesh = node as THREE.Mesh;
@@ -272,100 +331,254 @@ export class DrumDrummer3D {
           mesh.receiveShadow = true;
           mesh.frustumCulled = false;
 
-          const matName = Array.isArray(mesh.material)
-            ? mesh.material.map((m) => m.name).join(',')
-            : mesh.material?.name ?? '';
-          const isJoints = mesh.name.includes('Joints') || matName.includes('Joints');
-          if (isJoints) {
-            const jMat = new THREE.MeshStandardMaterial({
-              color: this.theme === 'light' ? 0x4b5565 : 0x434c5c,
-              metalness: 0.62,
-              roughness: 0.42,
-            });
-            mesh.material = jMat;
-            this.jointsMat = jMat;
-            this.disposables.push(jMat);
-          } else {
-            const sMat = new THREE.MeshStandardMaterial({
-              color: this.theme === 'light' ? 0x2e3542 : 0x252b36,
-              metalness: 0.16,
-              roughness: 0.68,
-            });
-            mesh.material = sMat;
-            this.suitMat = sMat;
-            this.disposables.push(sMat);
+          if (HEAD_MESH_NAMES.has(node.name)) {
+            headMeshes.push(node);
+          }
+
+          // Restyle outfit to modern studio musician attire while keeping original normal/roughness maps for realistic wrinkles
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const m of mats) {
+            if (m && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+              const sm = m as THREE.MeshStandardMaterial;
+              if (sm.name === 'Wolf3D_Skin' || sm.name === 'Wolf3D_Body') {
+                sm.roughness = Math.max(sm.roughness, 0.58);
+              } else if (sm.name === 'Wolf3D_Outfit_Top') {
+                sm.map = null;
+                sm.color.setHex(0x2c3545);
+                sm.roughness = 0.80;
+                sm.metalness = 0.04;
+                sm.needsUpdate = true;
+                this.topMat = sm;
+              } else if (sm.name === 'Wolf3D_Outfit_Bottom') {
+                sm.map = null;
+                sm.color.setHex(0x1b2230);
+                sm.roughness = 0.88;
+                sm.metalness = 0.02;
+                sm.needsUpdate = true;
+              } else if (sm.name === 'Wolf3D_Outfit_Footwear') {
+                sm.map = null;
+                sm.color.setHex(0x1e232c);
+                sm.roughness = 0.62;
+                sm.metalness = 0.08;
+                sm.needsUpdate = true;
+              } else if (sm.name === 'Wolf3D_Headwear') {
+                sm.map = null;
+                sm.color.setHex(0x1f242c);
+                sm.roughness = 0.86;
+                sm.metalness = 0.04;
+                sm.needsUpdate = true;
+              }
+            }
           }
         }
       });
 
-      const lookupBone = (name: string): THREE.Object3D | undefined =>
-        boneMap.get(`mixamorig${name}`) ?? boneMap.get(`mixamorig:${name}`);
-
+      const lookup = (name: string): THREE.Object3D | undefined =>
+        boneMap.get(name) ?? boneMap.get(`mixamorig${name}`) ?? boneMap.get(`mixamorig:${name}`);
       const get = (name: string): THREE.Object3D => {
-        const b = lookupBone(name);
-        if (!b) throw new Error(`Missing drummer joint: mixamorig${name}`);
+        const b = lookup(name);
+        if (!b) throw new Error(`Missing drummer joint: ${name}`);
         return b;
       };
 
-      const collectFingers = (side: 'Left' | 'Right') => {
+      // Attach to scene root BEFORE measuring bind-pose world matrices so rotation.y=PI & scale are baked in!
+      this.modelRoot.add(instance);
+      this.group.position.copy(this.hipWorldBase);
+      const hips = get('Hips');
+      const hipsBindPos = hips.position.clone();
+      hips.position.set(0, 0, 0);
+      this.group.updateMatrixWorld(true);
+
+      // Measure real bind-pose world segment lengths
+      const distBetween = (a: THREE.Object3D, b: THREE.Object3D): number => {
+        const pA = new THREE.Vector3();
+        const pB = new THREE.Vector3();
+        a.getWorldPosition(pA);
+        b.getWorldPosition(pB);
+        return pA.distanceTo(pB);
+      };
+
+      const leftArmNode = get('LeftArm');
+      const leftForeNode = get('LeftForeArm');
+      const leftHandNode = get('LeftHand');
+      const leftMid1Node = get('LeftHandMiddle1');
+      const leftIdx1Node = get('LeftHandIndex1');
+      const leftPnk1Node = get('LeftHandPinky1');
+
+      const rightArmNode = get('RightArm');
+      const rightForeNode = get('RightForeArm');
+      const rightHandNode = get('RightHand');
+      const rightMid1Node = get('RightHandMiddle1');
+      const rightIdx1Node = get('RightHandIndex1');
+      const rightPnk1Node = get('RightHandPinky1');
+
+      const leftUpLegNode = get('LeftUpLeg');
+      const leftLegNode = get('LeftLeg');
+      const leftFootNode = get('LeftFoot');
+      const leftToeNode = get('LeftToeBase');
+
+      const rightUpLegNode = get('RightUpLeg');
+      const rightLegNode = get('RightLeg');
+      const rightFootNode = get('RightFoot');
+      const rightToeNode = get('RightToeBase');
+
+      // Compute exact bind-pose palm-normal hints (pointing OUT of back of hand)
+      const computeHandBackHint = (
+        hand: THREE.Object3D,
+        idx: THREE.Object3D,
+        pnk: THREE.Object3D,
+        isLeft: boolean,
+      ): THREE.Vector3 => {
+        const pH = new THREE.Vector3();
+        const pI = new THREE.Vector3();
+        const pP = new THREE.Vector3();
+        hand.getWorldPosition(pH);
+        idx.getWorldPosition(pI);
+        pnk.getWorldPosition(pP);
+        const vI = pI.sub(pH).normalize();
+        const vP = pP.sub(pH).normalize();
+        const n = isLeft ? vI.cross(vP) : vP.cross(vI);
+        return n.lengthSq() > 1e-6 ? n.normalize() : new THREE.Vector3(0, 1, 0);
+      };
+
+      const leftBackHint = computeHandBackHint(leftHandNode, leftIdx1Node, leftPnk1Node, true);
+      const rightBackHint = computeHandBackHint(rightHandNode, rightIdx1Node, rightPnk1Node, false);
+
+      // Compute exact foot sole horizontal forward vectors in world space (model rotated PI -> -Z forward!)
+      const footBindFwd = new THREE.Vector3(0, 0, -1);
+      const fwdUp = new THREE.Vector3(0, 1, 0);
+      const legBindHint = new THREE.Vector3(0, 0, -1);
+      const armBindHint = new THREE.Vector3(0, 0, -1);
+
+      // Capture finger joints relative to bind pose
+      const collectFingers = (side: 'Left' | 'Right'): FingerJoint[] => {
         const defs: Array<{ key: string; curlRad: number; thumb?: boolean }> = [
-          { key: `${side}HandThumb1`, curlRad: 0.36, thumb: true },
+          { key: `${side}HandThumb1`, curlRad: 0.34, thumb: true },
           { key: `${side}HandThumb2`, curlRad: 0.42, thumb: true },
-          { key: `${side}HandIndex1`, curlRad: 1.05 },
-          { key: `${side}HandIndex2`, curlRad: 1.15 },
-          { key: `${side}HandIndex3`, curlRad: 0.70 },
-          { key: `${side}HandMiddle1`, curlRad: 1.18 },
-          { key: `${side}HandMiddle2`, curlRad: 1.25 },
-          { key: `${side}HandMiddle3`, curlRad: 0.75 },
-          { key: `${side}HandRing1`, curlRad: 1.22 },
-          { key: `${side}HandRing2`, curlRad: 1.28 },
-          { key: `${side}HandRing3`, curlRad: 0.78 },
-          { key: `${side}HandPinky1`, curlRad: 1.24 },
-          { key: `${side}HandPinky2`, curlRad: 1.30 },
-          { key: `${side}HandPinky3`, curlRad: 0.80 },
+          { key: `${side}HandIndex1`, curlRad: 1.02 },
+          { key: `${side}HandIndex2`, curlRad: 1.12 },
+          { key: `${side}HandIndex3`, curlRad: 0.65 },
+          { key: `${side}HandMiddle1`, curlRad: 1.16 },
+          { key: `${side}HandMiddle2`, curlRad: 1.24 },
+          { key: `${side}HandMiddle3`, curlRad: 0.72 },
+          { key: `${side}HandRing1`, curlRad: 1.20 },
+          { key: `${side}HandRing2`, curlRad: 1.26 },
+          { key: `${side}HandRing3`, curlRad: 0.75 },
+          { key: `${side}HandPinky1`, curlRad: 1.22 },
+          { key: `${side}HandPinky2`, curlRad: 1.28 },
+          { key: `${side}HandPinky3`, curlRad: 0.78 },
         ];
-        const out: Array<{ node: THREE.Object3D; curlRad: number; thumb?: boolean }> = [];
+        const out: FingerJoint[] = [];
         for (const d of defs) {
-          const node = lookupBone(d.key);
-          if (node) out.push({ node, curlRad: d.curlRad, thumb: d.thumb });
+          const node = lookup(d.key);
+          if (node) {
+            out.push({
+              node,
+              bindLocalQuat: node.quaternion.clone(),
+              curlRad: d.curlRad,
+              thumb: d.thumb,
+            });
+          }
         }
         return out;
       };
 
-      this.bones = {
-        hips: get('Hips'),
-        spine: get('Spine'),
-        spine1: get('Spine1'),
-        spine2: get('Spine2'),
-        neck: get('Neck'),
-        head: get('Head'),
-        leftShoulder: get('LeftShoulder'),
-        leftArm: get('LeftArm'),
-        leftForeArm: get('LeftForeArm'),
-        leftHand: get('LeftHand'),
-        rightShoulder: get('RightShoulder'),
-        rightArm: get('RightArm'),
-        rightForeArm: get('RightForeArm'),
-        rightHand: get('RightHand'),
-        leftUpLeg: get('LeftUpLeg'),
-        leftLeg: get('LeftLeg'),
-        leftFoot: get('LeftFoot'),
-        leftToeBase: get('LeftToeBase'),
-        rightUpLeg: get('RightUpLeg'),
-        rightLeg: get('RightLeg'),
-        rightFoot: get('RightFoot'),
-        rightToeBase: get('RightToeBase'),
-        leftFingers: collectFingers('Left'),
-        rightFingers: collectFingers('Right'),
+      const leftFingers = collectFingers('Left');
+      const rightFingers = collectFingers('Right');
+
+      // Curl fingers cleanly INTO the palm (opposite of back-of-hand normal) using bind-pose world delta!
+      const curlHandTowardPalm = (
+        handNode: THREE.Object3D,
+        midNode: THREE.Object3D,
+        backNormal: THREE.Vector3,
+        fingers: FingerJoint[],
+        isLeft: boolean,
+      ): void => {
+        const pH = new THREE.Vector3();
+        const pM = new THREE.Vector3();
+        handNode.getWorldPosition(pH);
+        midNode.getWorldPosition(pM);
+        const fingerDir = pM.sub(pH).normalize();
+        // Curl axis: cross(fingerDir, -palmNormal) bends finger tip straight into palm
+        const curlAxisWorld = new THREE.Vector3()
+          .crossVectors(fingerDir, backNormal.clone().negate())
+          .normalize();
+        for (const f of fingers) {
+          if (!f.node.parent) continue;
+          const qW = new THREE.Quaternion();
+          const qPW = new THREE.Quaternion();
+          f.node.getWorldQuaternion(qW);
+          f.node.parent.getWorldQuaternion(qPW);
+          const qCurl = new THREE.Quaternion().setFromAxisAngle(
+            curlAxisWorld,
+            f.thumb ? (isLeft ? 0.36 : -0.36) : f.curlRad,
+          );
+          qW.premultiply(qCurl);
+          f.node.quaternion.copy(qPW.invert().multiply(qW));
+          f.node.updateMatrixWorld(true);
+        }
       };
 
-      // Apply matched-grip finger curls once (constant natural closed stick grip)
-      if (this.bones) {
-        this.applyFingerCurls(this.bones.leftFingers, true);
-        this.applyFingerCurls(this.bones.rightFingers, false);
+      this.rig = {
+        hips,
+        spine: captureBindJoint(get('Spine'), get('Spine1'), legBindHint),
+        spine1: captureBindJoint(get('Spine1'), get('Spine2'), legBindHint),
+        spine2: captureBindJoint(get('Spine2'), get('Neck'), legBindHint),
+        neck: captureBindJoint(get('Neck'), get('Head'), legBindHint),
+        head: captureBindJoint(get('Head'), lookup('HeadTop_End') ?? null, legBindHint),
+        leftShoulder: captureBindJoint(get('LeftShoulder'), leftArmNode, fwdUp),
+        rightShoulder: captureBindJoint(get('RightShoulder'), rightArmNode, fwdUp),
+
+        leftArm: captureBindJoint(leftArmNode, leftForeNode, armBindHint),
+        leftForeArm: captureBindJoint(leftForeNode, leftHandNode, armBindHint),
+        leftHand: captureBindJoint(leftHandNode, leftMid1Node, leftBackHint),
+
+        rightArm: captureBindJoint(rightArmNode, rightForeNode, armBindHint),
+        rightForeArm: captureBindJoint(rightForeNode, rightHandNode, armBindHint),
+        rightHand: captureBindJoint(rightHandNode, rightMid1Node, rightBackHint),
+
+        leftUpLeg: captureBindJoint(leftUpLegNode, leftLegNode, legBindHint),
+        leftLeg: captureBindJoint(leftLegNode, leftFootNode, legBindHint),
+        leftFoot: captureBindJoint(leftFootNode, leftToeNode, fwdUp, footBindFwd),
+
+        rightUpLeg: captureBindJoint(rightUpLegNode, rightLegNode, legBindHint),
+        rightLeg: captureBindJoint(rightLegNode, rightFootNode, legBindHint),
+        rightFoot: captureBindJoint(rightFootNode, rightToeNode, fwdUp, footBindFwd),
+
+        armLenUpper: distBetween(leftArmNode, leftForeNode),
+        armLenFore: distBetween(leftForeNode, leftHandNode),
+        legLenThigh: distBetween(leftUpLegNode, leftLegNode),
+        legLenShin: distBetween(leftLegNode, leftFootNode),
+
+        leftFingers,
+        rightFingers,
+        headMeshes,
+      };
+
+      // Suppress unused warning on hipsBindPos (kept clear that hips are re-anchored on throne)
+      void hipsBindPos;
+
+      // Apply closed matched-grip finger curls around the drumstick shaft
+      curlHandTowardPalm(leftHandNode, leftMid1Node, leftBackHint, leftFingers, true);
+      curlHandTowardPalm(rightHandNode, rightMid1Node, rightBackHint, rightFingers, false);
+
+      // Attach dark matte ankle sock sleeves so no skin triangle peeks between trouser cuffs and sneakers
+      const sockGeo = new THREE.CylinderGeometry(0.046, 0.050, 0.095, 16);
+      const sockMat = new THREE.MeshStandardMaterial({
+        color: 0x151922,
+        roughness: 0.90,
+        metalness: 0.02,
+      });
+      this.disposables.push(sockGeo, sockMat);
+      for (const footBone of [leftFootNode, rightFootNode]) {
+        const sockMesh = new THREE.Mesh(sockGeo, sockMat);
+        sockMesh.position.set(0, 0.012, 0.0);
+        sockMesh.castShadow = true;
+        sockMesh.receiveShadow = true;
+        footBone.add(sockMesh);
       }
 
-      this.modelRoot.add(instance);
+      this.setHeadVisibility(!this.hideHeadForPov);
       this.loaded = true;
       this.group.updateMatrixWorld(true);
       this.onLoaded?.();
@@ -376,21 +589,12 @@ export class DrumDrummer3D {
     }
   }
 
-  private applyFingerCurls(
-    fingers: Array<{ node: THREE.Object3D; curlRad: number; thumb?: boolean }>,
-    isLeft: boolean,
-  ): void {
-    const sign = isLeft ? -1 : 1;
-    for (const f of fingers) {
-      if (f.thumb) {
-        // Thumb wraps inward toward index finger to lock the fulcrum pinch
-        _euler.set(0.28, isLeft ? -0.35 : 0.35, sign * f.curlRad * 0.65, 'XYZ');
-      } else {
-        // Fingers curl smoothly downward into palm (-Y) around local +Z
-        _euler.set(0, 0, sign * f.curlRad, 'XYZ');
-      }
-      f.node.quaternion.setFromEuler(_euler);
+  private setHeadVisibility(visible: boolean): void {
+    if (!this.rig) return;
+    for (const m of this.rig.headMeshes) {
+      m.visible = visible;
     }
+    this.rig.head.node.scale.setScalar(visible ? 1.0 : 0.0001);
   }
 
   public isLoaded(): boolean {
@@ -401,12 +605,14 @@ export class DrumDrummer3D {
     if (plans === this.lastPlansRef) return;
     this.lastPlansRef = plans;
     this.kickBeats = [];
+    this.kickVels = [];
     this.hihatEvents = [];
 
+    const kicks: Array<{ b: number; v: number }> = [];
     for (let i = 0; i < plans.length; i++) {
       const p = plans[i];
       if (p.piece === 'kick') {
-        this.kickBeats.push(p.startBeat);
+        kicks.push({ b: p.startBeat, v: p.velocity ?? 0.78 });
       } else if (
         p.piece === 'hihat-closed' ||
         p.piece === 'hihat-open' ||
@@ -424,7 +630,11 @@ export class DrumDrummer3D {
         });
       }
     }
-    this.kickBeats.sort((a, b) => a - b);
+    kicks.sort((a, b) => a.b - b.b);
+    for (const k of kicks) {
+      this.kickBeats.push(k.b);
+      this.kickVels.push(k.v);
+    }
     this.hihatEvents.sort((a, b) => a.startBeat - b.startBeat);
   }
 
@@ -437,22 +647,29 @@ export class DrumDrummer3D {
   }
 
   public setTheme(theme: 'dark' | 'light'): void {
-    this.theme = theme;
-    if (this.suitMat) {
-      this.suitMat.color.setHex(theme === 'light' ? 0x2e3542 : 0x252b36);
-      this.suitMat.roughness = theme === 'light' ? 0.64 : 0.68;
-    }
-    if (this.jointsMat) {
-      this.jointsMat.color.setHex(theme === 'light' ? 0x4b5565 : 0x434c5c);
+    if (this.topMat) {
+      this.topMat.color.setHex(theme === 'light' ? 0x344052 : 0x2c3545);
     }
   }
 
   public setCameraPreset(preset: DrumCameraPreset): void {
     this.hideHeadForPov = preset === 'first-person';
-    if (this.bones) {
-      const s = this.hideHeadForPov ? 0.0001 : 1.0;
-      this.bones.head.scale.setScalar(s);
+    this.setHeadVisibility(!this.hideHeadForPov);
+  }
+
+  private getCurrentKickVelocity(currentBeat: number): number {
+    if (this.kickVels.length === 0) return 0.78;
+    let bestVel = 0.78;
+    let bestDist = Infinity;
+    for (let i = 0; i < this.kickBeats.length; i++) {
+      const d = Math.abs(this.kickBeats[i] - currentBeat);
+      if (d < bestDist) {
+        bestDist = d;
+        bestVel = this.kickVels[i];
+      }
+      if (this.kickBeats[i] > currentBeat + 2) break;
     }
+    return bestVel;
   }
 
   public update(
@@ -517,7 +734,7 @@ export class DrumDrummer3D {
     kit.hihatChainMesh.scale.y = 1.0 - (1 - kin.hihatOpenness01) * 0.12;
     kit.root.updateMatrixWorld(true);
 
-    // 2. Compute exact pedal footboard surface coordinates & orientations
+    // 2. Exact pedal footboard surface coordinates
     const kickBallDist = KICK_PEDAL_LENGTH * 0.68;
     const kickBallY = KICK_PEDAL_HINGE_POS.y + Math.sin(kickPedalAngle) * kickBallDist;
     const kickBallZ = KICK_PEDAL_HINGE_POS.z - Math.cos(kickPedalAngle) * kickBallDist;
@@ -533,137 +750,169 @@ export class DrumDrummer3D {
     this.state.hihatPedalSurfaceWorld.set(hhBallX, hhBallY + 0.008, hhBallZ);
     this.state.leftFootWorld.copy(this.state.hihatPedalSurfaceWorld);
 
-    // Always keep hand snapshots aligned with stick fulcrums even before GLB finishes loading
+    // Always keep hand snapshots aligned with stick fulcrums even before GLB loads
     this.leftHandWorld.copy(sticks.left.fulcrumPos);
     this.rightHandWorld.copy(sticks.right.fulcrumPos);
     this.leftHandQuat.copy(sticks.left.fulcrumQuat);
     this.rightHandQuat.copy(sticks.right.fulcrumQuat);
 
-    if (!this.bones) return animating;
-    const b = this.bones;
+    if (!this.rig) return animating;
+    const r = this.rig;
 
-    // 3. Position pelvis steadily on drum throne; subtle musical sway only when playing
+    // 3. Natural seated drummer torso posture (zero sway when paused!)
     const swayPhase = isPlaying ? currentBeat * Math.PI : 0;
-    const bobY = isPlaying ? Math.sin(swayPhase * 2) * 0.006 : 0;
-    const swayX = isPlaying ? Math.sin(swayPhase * 0.5) * 0.012 : 0;
+    const bobY = isPlaying ? Math.sin(swayPhase * 2) * 0.005 : 0;
+    const swayX = isPlaying ? Math.sin(swayPhase * 0.5) * 0.010 : 0;
+    // Rotate torso subtly toward floor tom / ride during fills
     const reachBiasX = (sticks.left.fulcrumPos.x + sticks.right.fulcrumPos.x) * 0.5;
-    const torsoTwist = THREE.MathUtils.clamp(-reachBiasX * 0.42, -0.18, 0.18);
-    // Notice forward lean rotates around local +X positive in Mixamo space (upright posture keeps shoulders naturally above hi-hat)
-    const leanRad = isPlaying ? 0.13 + Math.sin(swayPhase) * 0.02 : 0.12;
+    const torsoTwist = THREE.MathUtils.clamp(-reachBiasX * 0.55, -0.22, 0.22);
+    const leanRad = isPlaying ? 0.14 + Math.sin(swayPhase) * 0.018 : 0.12;
 
     this.group.position.set(this.hipWorldBase.x + swayX, this.hipWorldBase.y + bobY, this.hipWorldBase.z);
-    b.hips.position.set(0, 0, 0);
-    b.hips.quaternion.identity();
+    r.hips.position.set(0, 0, 0);
+    r.hips.quaternion.identity();
 
-    // Distribute natural athletic forward lean & subtle twist across spine segments
-    _euler.set(leanRad * 0.42, torsoTwist * 0.35, swayX * 0.6, 'YXZ');
-    b.spine.quaternion.setFromEuler(_euler);
-    _euler.set(leanRad * 0.34, torsoTwist * 0.35, 0, 'YXZ');
-    b.spine1.quaternion.setFromEuler(_euler);
-    _euler.set(leanRad * 0.24, torsoTwist * 0.30, 0, 'YXZ');
-    b.spine2.quaternion.setFromEuler(_euler);
+    applyWorldDeltaFromBind(r.spine, _euler.set(leanRad * 0.42, torsoTwist * 0.35, 0, 'YXZ'));
+    applyWorldDeltaFromBind(r.spine1, _euler.set(leanRad * 0.34, torsoTwist * 0.35, 0, 'YXZ'));
+    applyWorldDeltaFromBind(r.spine2, _euler.set(leanRad * 0.24, torsoTwist * 0.30, 0, 'YXZ'));
+    applyWorldDeltaFromBind(r.neck, _euler.set(-leanRad * 0.55, -torsoTwist * 0.45, 0, 'YXZ'));
+    applyWorldDeltaFromBind(r.head, _euler.set(-leanRad * 0.15, -torsoTwist * 0.2, 0, 'YXZ'));
+    this.setHeadVisibility(!this.hideHeadForPov);
 
-    // Keep head counter-pitched to look naturally over snare & toms toward the kit
-    _euler.set(-leanRad * 0.68, -torsoTwist * 0.55, 0, 'YXZ');
-    b.neck.quaternion.setFromEuler(_euler);
-    b.head.scale.setScalar(this.hideHeadForPov ? 0.0001 : 1.0);
-    b.head.quaternion.identity();
-
-    // Slight forward shoulder protraction for comfortable cross-hat reach
-    _euler.set(0, -0.10, 0, 'YXZ');
-    b.leftShoulder.quaternion.setFromEuler(_euler);
-    _euler.set(0, 0.10, 0, 'YXZ');
-    b.rightShoulder.quaternion.setFromEuler(_euler);
+    // Slight forward shoulder relaxation keeps elbows low & close to ribs
+    applyWorldDeltaFromBind(r.leftShoulder, _euler.set(0.04, -0.06, 0, 'YXZ'));
+    applyWorldDeltaFromBind(r.rightShoulder, _euler.set(0.04, 0.06, 0, 'YXZ'));
 
     this.group.updateMatrixWorld(true);
 
-    // 4. Solve right & left legs via analytical 2-bone IK + pedal-aligned foot soles
+    // 4. Solve legs:
+    //    - Right foot (Kick): authentic Heel-Up technique for medium/strong hits (3.8-4.5 cm heel lift)
+    //    - Left foot (Hi-Hat): authentic Heel-Down technique (foot stays flat on footboard)
+    const kickVel = this.getCurrentKickVelocity(currentBeat);
+    const heelUpFactor = THREE.MathUtils.clamp((kickVel - 0.30) / 0.35, 0, 1);
+    const rightHeelLiftM = heelUpFactor * (0.040 + kin.kickDepress01 * 0.005);
+    this.posture.rightHeelLiftM = rightHeelLiftM;
+    this.posture.leftHeelLiftM = 0;
+
     this.solveLeg(
-      b.rightUpLeg,
-      b.rightLeg,
-      b.rightFoot,
+      r.rightUpLeg,
+      r.rightLeg,
+      r.rightFoot,
+      r.legLenThigh,
+      r.legLenShin,
       this.state.kickPedalSurfaceWorld,
-      0, // kick pedal yaw = 0 (faces straight -Z)
+      0,
       kickPedalAngle,
+      rightHeelLiftM,
       false,
     );
     this.solveLeg(
-      b.leftUpLeg,
-      b.leftLeg,
-      b.leftFoot,
+      r.leftUpLeg,
+      r.leftLeg,
+      r.leftFoot,
+      r.legLenThigh,
+      r.legLenShin,
       this.state.hihatPedalSurfaceWorld,
       HIHAT_PEDAL_YAW,
       hihatPedalAngle,
+      0,
       true,
     );
 
-    // 5. Solve left & right arms via analytical 2-bone IK + matched-grip hands locked to sticks
+    // 5. Solve arms: low relaxed elbows beside ribcage, wrist-pivot grip anchored to sticks
     this.solveArm(
-      b.leftArm,
-      b.leftForeArm,
-      b.leftHand,
+      r.leftArm,
+      r.leftForeArm,
+      r.leftHand,
+      r.armLenUpper,
+      r.armLenFore,
       sticks.left.fulcrumPos,
       sticks.left.fulcrumQuat,
       true,
     );
     this.solveArm(
-      b.rightArm,
-      b.rightForeArm,
-      b.rightHand,
+      r.rightArm,
+      r.rightForeArm,
+      r.rightHand,
+      r.armLenUpper,
+      r.armLenFore,
       sticks.right.fulcrumPos,
       sticks.right.fulcrumQuat,
       false,
     );
+
+    // Record live posture metrics for verification
+    r.leftArm.node.getWorldPosition(_tmpA);
+    this.posture.leftShoulderY = _tmpA.y;
+    r.rightArm.node.getWorldPosition(_tmpA);
+    this.posture.rightShoulderY = _tmpA.y;
+    r.leftForeArm.node.getWorldPosition(_tmpA);
+    this.posture.leftElbowY = _tmpA.y;
+    r.rightForeArm.node.getWorldPosition(_tmpA);
+    this.posture.rightElbowY = _tmpA.y;
+    r.leftHand.node.getWorldPosition(_tmpA);
+    this.posture.leftWristY = _tmpA.y;
+    r.rightHand.node.getWorldPosition(_tmpA);
+    this.posture.rightWristY = _tmpA.y;
 
     this.group.updateMatrixWorld(true);
     return animating;
   }
 
   private solveLeg(
-    upLeg: THREE.Object3D,
-    knee: THREE.Object3D,
-    foot: THREE.Object3D,
+    upLeg: BindAlignedJoint,
+    knee: BindAlignedJoint,
+    foot: BindAlignedJoint,
+    lenThigh: number,
+    lenShin: number,
     ballSurfaceWorld: THREE.Vector3,
     pedalYaw: number,
     pedalPitch: number,
+    heelLiftM: number,
     isLeft: boolean,
   ): void {
-    // Foot forward axis points along pedal (-Z rotated by pedalYaw, pitched UP by pedalPitch)
+    // Footboard direction (-Z rotated by yaw & pitch)
     _euler.set(pedalPitch, pedalYaw, 0, 'YXZ');
     _pedalQuat.setFromEuler(_euler);
     _pedalFwd.set(0, 0, -1).applyQuaternion(_pedalQuat).normalize();
     _pedalNormal.set(0, 1, 0).applyQuaternion(_pedalQuat).normalize();
 
-    // Place ankle so the sole sits flush on the pedal pad right under the ball of foot
+    // Heel-Up lifts the rear of the shoe around the ball-of-foot contact pad!
+    const heelPitchDelta = heelLiftM > 0 ? Math.asin(THREE.MathUtils.clamp(heelLiftM / 0.145, 0, 0.35)) : 0;
+    const shoePitch = pedalPitch - heelPitchDelta;
+    _euler.set(shoePitch, pedalYaw, 0, 'YXZ');
+    const shoeQuat = new THREE.Quaternion().setFromEuler(_euler);
+    const shoeFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(shoeQuat).normalize();
+    const shoeNormal = new THREE.Vector3(0, 1, 0).applyQuaternion(shoeQuat).normalize();
+
+    // Keep ball-of-foot pinned flush on the pedal footboard regardless of heel lift!
     _tmpA
       .copy(ballSurfaceWorld)
-      .addScaledVector(_pedalNormal, ANKLE_ABOVE_SOLE_M)
-      .addScaledVector(_pedalFwd, -ANKLE_TO_BALL_M);
+      .addScaledVector(shoeNormal, ANKLE_ABOVE_SOLE_M)
+      .addScaledVector(shoeFwd, -ANKLE_TO_BALL_M);
 
-    upLeg.getWorldPosition(_tmpB);
-    // Natural outward knee spread flanks the snare drum cleanly without clipping
-    _tmpC.set(isLeft ? -0.42 : 0.34, 0.25, -0.90).normalize();
-    computeTwoBoneMidPos(_tmpB, _tmpA, LEG_LEN_THIGH, LEG_LEN_SHIN, _tmpC, _midTarget, _pedalPos);
+    upLeg.node.getWorldPosition(_tmpB);
+    // Natural V-spread flanks the snare drum cleanly without touching thighs
+    _tmpC.set(isLeft ? -0.46 : 0.36, 0.22, -0.88).normalize();
+    computeTwoBoneMidPos(_tmpB, _tmpA, lenThigh, lenShin, _tmpC, _midTarget, _clampedTarget);
 
     _d1.subVectors(_midTarget, _tmpB).normalize();
-    orientLegBone(upLeg, _d1, _tmpC);
+    applyAlignedDirection(upLeg, _d1, _tmpC);
 
-    knee.getWorldPosition(_tmpB);
+    knee.node.getWorldPosition(_tmpB);
     _d2.subVectors(_tmpA, _tmpB).normalize();
-    orientLegBone(knee, _d2, _tmpC);
+    applyAlignedDirection(knee, _d2, _tmpC);
 
-    // Lock foot orientation flat on the footboard plane (local +Z = pedalFwd, +Y = pedalNormal)
-    _basisZ.copy(_pedalFwd);
-    _basisY.copy(_pedalNormal);
-    _basisX.crossVectors(_basisY, _basisZ).normalize();
-    _basisZ.crossVectors(_basisX, _basisY).normalize();
-    setWorldRotationFromBasis(foot, _basisX, _basisY, _basisZ);
+    // Orient foot shoe plane to match pedal footboard (flat for Heel-Down, angled forward for Heel-Up)
+    applyAlignedDirection(foot, shoeFwd, shoeNormal);
   }
 
   private solveArm(
-    arm: THREE.Object3D,
-    foreArm: THREE.Object3D,
-    hand: THREE.Object3D,
+    arm: BindAlignedJoint,
+    foreArm: BindAlignedJoint,
+    hand: BindAlignedJoint,
+    lenUpper: number,
+    lenFore: number,
     fulcrumPos: THREE.Vector3,
     fulcrumQuat: THREE.Quaternion,
     isLeft: boolean,
@@ -673,45 +922,38 @@ export class DrumDrummer3D {
     _stickUp.set(0, 1, 0).applyQuaternion(fulcrumQuat).normalize();
     _stickRight.set(1, 0, 0).applyQuaternion(fulcrumQuat).normalize();
 
-    // Hand points along stick direction angled slightly inward for natural matched grip
+    // Subtle ~12-15 deg ulnar deviation matched grip (palm angled naturally down-inward)
     const inwardSign = isLeft ? 1 : -1;
     _tmpC
       .copy(_stickFwd)
-      .multiplyScalar(0.84)
-      .addScaledVector(_stickRight, inwardSign * 0.54)
+      .multiplyScalar(0.96)
+      .addScaledVector(_stickRight, inwardSign * 0.26)
       .normalize();
 
-    // Wrist target pulled back behind fulcrum along hand axis so curled fingers lock around stick pivot
+    // Pull wrist slightly behind fulcrum so curled fingers wrap dead-center around stick grip band
     _tmpA
       .copy(fulcrumPos)
       .addScaledVector(_tmpC, -WRIST_TO_FULCRUM_M)
-      .addScaledVector(_stickUp, 0.004);
+      .addScaledVector(_stickUp, 0.008);
 
-    arm.getWorldPosition(_tmpB);
-    // Natural relaxed drummer elbow hang: tucked down beside torso with gentle outward flare
-    const elbowPole = _d1.set(isLeft ? -0.38 : 0.42, -0.92, 0.14).normalize();
-    computeTwoBoneMidPos(_tmpB, _tmpA, ARM_LEN_UPPER, ARM_LEN_FORE, elbowPole, _midTarget, _pedalPos);
+    arm.node.getWorldPosition(_tmpB);
+    // Low relaxed drummer elbow: hangs below shoulder beside ribcage with gentle 12-18 deg flare
+    const elbowPole = _d1.set(isLeft ? -0.32 : 0.34, -0.93, 0.14).normalize();
+    computeTwoBoneMidPos(_tmpB, _tmpA, lenUpper, lenFore, elbowPole, _midTarget, _clampedTarget);
 
     _d2.subVectors(_midTarget, _tmpB).normalize();
-    orientArmBone(arm, _d2, _upVec, isLeft);
+    applyAlignedDirection(arm, _d2, _worldUp);
 
-    foreArm.getWorldPosition(_tmpB);
+    foreArm.node.getWorldPosition(_tmpB);
     _d2.subVectors(_tmpA, _tmpB).normalize();
-    orientArmBone(foreArm, _d2, _stickUp, isLeft);
+    applyAlignedDirection(foreArm, _d2, _stickUp);
 
-    // Orient hand to wrap comfortably around the stick fulcrum (palms angled down/inward)
-    if (isLeft) _basisX.copy(_tmpC);
-    else _basisX.copy(_tmpC).negate();
-    _basisX.normalize();
-
-    _basisY
+    // Orient hand back normal upward with slight inward matched-grip angle
+    const handBackHint = _d2
       .copy(_stickUp)
-      .addScaledVector(_stickRight, -inwardSign * 0.28)
+      .addScaledVector(_stickRight, -inwardSign * 0.22)
       .normalize();
-    _basisY.addScaledVector(_basisX, -_basisY.dot(_basisX)).normalize();
-    _basisZ.crossVectors(_basisX, _basisY).normalize();
-    _basisY.crossVectors(_basisZ, _basisX).normalize();
-    setWorldRotationFromBasis(hand, _basisX, _basisY, _basisZ);
+    applyAlignedDirection(hand, _tmpC, handBackHint);
   }
 
   public dispose(): void {
@@ -720,6 +962,6 @@ export class DrumDrummer3D {
       d.dispose();
     }
     this.disposables.length = 0;
-    this.bones = null;
+    this.rig = null;
   }
 }

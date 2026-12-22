@@ -1,5 +1,6 @@
 import { reportClientEvent } from './clientErrorLogger';
 import { loadViolinCatalogModule } from '../data/violin/violinCatalogLoader';
+import { loadGuitarCatalogModule } from '../data/guitar/guitarCatalogLoader';
 import {
   areViolinModelsCached,
   clearViolinRuntimeCachesForTest,
@@ -7,11 +8,18 @@ import {
   MODEL_CACHE_NAME,
   preloadViolinModels,
 } from './violinModelCache';
+import {
+  areGuitarModelsCached,
+  clearGuitarRuntimeCachesForTest,
+  invalidateGuitarScoreCache,
+  preloadGuitarModels,
+} from './guitarModelCache';
 
 export { MODEL_CACHE_NAME };
 
 export type VisualizerPageModule = typeof import('../components/VisualizerPage');
 export type ViolinVisualizerPageModule = typeof import('../components/ViolinVisualizerPage');
+export type GuitarVisualizerPageModule = typeof import('../components/GuitarVisualizerPage');
 
 export const HAND_MODEL_URLS = [
   '/models/hands/left.glb',
@@ -87,13 +95,37 @@ export const VIOLIN_AUDIO_URLS = [
   '/audio/violin/C7.mp3',
 ] as const;
 
+export const GUITAR_AUDIO_URLS = [
+  '/audio/guitar/E4.mp3',
+  '/audio/guitar/B3.mp3',
+  '/audio/guitar/G3.mp3',
+  '/audio/guitar/D3.mp3',
+  '/audio/guitar/A2.mp3',
+  '/audio/guitar/E2.mp3',
+  '/audio/guitar/A3.mp3',
+  '/audio/guitar/Fs4.mp3',
+  '/audio/guitar/A4.mp3',
+  '/audio/guitar/B4.mp3',
+  '/audio/guitar/Cs4.mp3',
+  '/audio/guitar/E3.mp3',
+  '/audio/guitar/B2.mp3',
+  '/audio/guitar/Fs2.mp3',
+  '/audio/guitar/Cs5.mp3',
+  '/audio/guitar/E5.mp3',
+  '/audio/guitar/G5.mp3',
+  '/audio/guitar/As5.mp3',
+] as const;
+
 export interface ScoresManifest {
   version?: string;
   previewsHash?: string;
+  violinPreviewsHash?: string;
+  guitarPreviewsHash?: string;
   audioHash?: string;
   modelsHash?: string;
   scores: Record<string, string>;
   violinScores?: Record<string, string>;
+  guitarScores?: Record<string, string>;
 }
 
 export interface ScoreLruEntry {
@@ -186,8 +218,26 @@ export interface LoadViolinPlayerModuleOptions {
   online?: boolean;
 }
 
+export interface LoadGuitarPlayerModuleOptions {
+  signal?: AbortSignal;
+  loader?: () => Promise<GuitarVisualizerPageModule>;
+  retryDelayMs?: number;
+  allowSelfHealReload?: boolean;
+  selfHealOptions?: SelfHealReloadOptions;
+  online?: boolean;
+}
+
 export interface PreloadViolinAssetsOptions {
   loader?: () => Promise<ViolinVisualizerPageModule>;
+  preloadModels?: () => Promise<unknown>;
+  preloadCatalog?: () => Promise<unknown>;
+  fetchFn?: typeof fetch;
+  preloadAudio?: boolean;
+  saveData?: boolean;
+}
+
+export interface PreloadGuitarAssetsOptions {
+  loader?: () => Promise<GuitarVisualizerPageModule>;
   preloadModels?: () => Promise<unknown>;
   preloadCatalog?: () => Promise<unknown>;
   fetchFn?: typeof fetch;
@@ -201,6 +251,7 @@ export interface IdlePreloadOptions {
   idleTimeoutMs?: number;
   saveData?: boolean;
   waitForServiceWorker?: boolean;
+  pathname?: string;
 }
 
 export class PlayerModuleReloadingError extends Error {
@@ -386,8 +437,11 @@ let cachedPlayerModule: VisualizerPageModule | null = null;
 let inFlightPlayerPromise: Promise<VisualizerPageModule> | null = null;
 let cachedViolinPlayerModule: ViolinVisualizerPageModule | null = null;
 let inFlightViolinPlayerPromise: Promise<ViolinVisualizerPageModule> | null = null;
+let cachedGuitarPlayerModule: GuitarVisualizerPageModule | null = null;
+let inFlightGuitarPlayerPromise: Promise<GuitarVisualizerPageModule> | null = null;
 let handModelsWarmed = false;
 let violinAudioWarmed = false;
+let guitarAudioWarmed = false;
 let silentPreloadingCount = 0;
 let activeManagedLoads = 0;
 let preloadErrorHandlerInstalled = false;
@@ -412,6 +466,12 @@ const defaultViolinPlayerLoader = (): Promise<ViolinVisualizerPageModule> =>
 const defaultViolinCatalogLoader = (): Promise<unknown> =>
   loadViolinCatalogModule();
 
+const defaultGuitarPlayerLoader = (): Promise<GuitarVisualizerPageModule> =>
+  import('../components/GuitarVisualizerPage');
+
+const defaultGuitarCatalogLoader = (): Promise<unknown> =>
+  loadGuitarCatalogModule();
+
 export function getCachedPlayerModule(): VisualizerPageModule | null {
   return cachedPlayerModule;
 }
@@ -420,14 +480,22 @@ export function getCachedViolinPlayerModule(): ViolinVisualizerPageModule | null
   return cachedViolinPlayerModule;
 }
 
+export function getCachedGuitarPlayerModule(): GuitarVisualizerPageModule | null {
+  return cachedGuitarPlayerModule;
+}
+
 export function resetPlayerModuleCacheForTest(): void {
   cachedPlayerModule = null;
   inFlightPlayerPromise = null;
   cachedViolinPlayerModule = null;
   inFlightViolinPlayerPromise = null;
+  cachedGuitarPlayerModule = null;
+  inFlightGuitarPlayerPromise = null;
   clearViolinRuntimeCachesForTest();
+  clearGuitarRuntimeCachesForTest();
   handModelsWarmed = false;
   violinAudioWarmed = false;
+  guitarAudioWarmed = false;
   silentPreloadingCount = 0;
   activeManagedLoads = 0;
   hasRunInitialSwSync = false;
@@ -691,6 +759,110 @@ export async function prefetchViolinAudio(options?: {
   return { total: VIOLIN_AUDIO_URLS.length, skipped, fetched, failed };
 }
 
+export async function prefetchGuitarAudio(options?: {
+  concurrency?: number;
+  saveData?: boolean;
+  fetchFn?: typeof fetch;
+  cachesApi?: CacheStorage | null;
+  signal?: AbortSignal;
+}): Promise<{ total: number; skipped: number; fetched: number; failed: number }> {
+  const saveData = options?.saveData ?? isSaveDataEnabled();
+  if (saveData) {
+    return {
+      total: GUITAR_AUDIO_URLS.length,
+      skipped: GUITAR_AUDIO_URLS.length,
+      fetched: 0,
+      failed: 0,
+    };
+  }
+
+  const fetchFn = options?.fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
+  if (!fetchFn) {
+    return { total: GUITAR_AUDIO_URLS.length, skipped: 0, fetched: 0, failed: 0 };
+  }
+
+  const cachesApi =
+    options?.cachesApi !== undefined
+      ? options.cachesApi
+      : typeof caches !== 'undefined'
+        ? caches
+        : null;
+  const cache = cachesApi ? await cachesApi.open(AUDIO_CACHE_NAME).catch(() => null) : null;
+
+  const missingUrls: string[] = [];
+  let skipped = 0;
+  for (const url of GUITAR_AUDIO_URLS) {
+    if (options?.signal?.aborted) break;
+    if (cache) {
+      const existing = await cache.match(url);
+      if (existing) {
+        skipped += 1;
+        continue;
+      }
+    }
+    missingUrls.push(url);
+  }
+
+  if (missingUrls.length === 0 || options?.signal?.aborted) {
+    if (skipped === GUITAR_AUDIO_URLS.length && !options?.signal?.aborted) {
+      guitarAudioWarmed = true;
+    }
+    return { total: GUITAR_AUDIO_URLS.length, skipped, fetched: 0, failed: 0 };
+  }
+
+  const hasSwController =
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    Boolean(navigator.serviceWorker.controller);
+
+  const concurrency = Math.max(1, options?.concurrency ?? AUDIO_PREFETCH_CONCURRENCY);
+  let nextIndex = 0;
+  let fetched = 0;
+  let failed = 0;
+
+  const worker = async (): Promise<void> => {
+    while (nextIndex < missingUrls.length) {
+      if (options?.signal?.aborted) return;
+      const idx = nextIndex;
+      nextIndex += 1;
+      const url = missingUrls[idx];
+      try {
+        const res = await fetchFn(url, {
+          credentials: 'same-origin',
+          ...(options?.signal ? { signal: options.signal } : {}),
+        });
+        if (!res.ok) {
+          failed += 1;
+          continue;
+        }
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('text/html') || (!ct.includes('audio/') && !ct.includes('octet-stream'))) {
+          failed += 1;
+          continue;
+        }
+        if (!hasSwController && cache) {
+          await cache.put(url, res.clone());
+        }
+        await res.arrayBuffer();
+        fetched += 1;
+      } catch (err) {
+        if (options?.signal?.aborted || isAbortError(err)) return;
+        failed += 1;
+      }
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, missingUrls.length) }, () => worker()),
+  );
+
+  if (failed === 0 && skipped + fetched === GUITAR_AUDIO_URLS.length && !options?.signal?.aborted) {
+    guitarAudioWarmed = true;
+  }
+
+  return { total: GUITAR_AUDIO_URLS.length, skipped, fetched, failed };
+}
+
 export async function preloadPlayerAssets(options?: {
   loader?: () => Promise<VisualizerPageModule>;
   fetchFn?: typeof fetch;
@@ -928,6 +1100,129 @@ export async function loadViolinPlayerModule(
   }
 }
 
+export async function preloadGuitarAssets(
+  options?: PreloadGuitarAssetsOptions,
+): Promise<boolean> {
+  const saveData = options?.saveData ?? isSaveDataEnabled();
+  if (saveData) {
+    return false;
+  }
+
+  const loader = options?.loader ?? defaultGuitarPlayerLoader;
+  const runPreloadModels = options?.preloadModels ?? (() => preloadGuitarModels({ saveData: false }));
+  const runPreloadCatalog =
+    options?.preloadCatalog ??
+    (typeof window !== 'undefined' ? defaultGuitarCatalogLoader : undefined);
+
+  silentPreloadingCount += 1;
+  try {
+    const moduleTask = cachedGuitarPlayerModule
+      ? Promise.resolve(cachedGuitarPlayerModule)
+      : (inFlightGuitarPlayerPromise ??= loader()
+          .then((mod) => {
+            cachedGuitarPlayerModule = mod;
+            return mod;
+          })
+          .finally(() => {
+            inFlightGuitarPlayerPromise = null;
+          }));
+
+    const [modResult, modelResult] = await Promise.allSettled([
+      moduleTask,
+      runPreloadModels(),
+      ...(runPreloadCatalog ? [runPreloadCatalog()] : []),
+    ]);
+    const shouldPreloadAudio =
+      options?.preloadAudio ?? (typeof window !== 'undefined' && !saveData);
+    if (shouldPreloadAudio) {
+      void prefetchGuitarAudio({ fetchFn: options?.fetchFn, saveData: false });
+    }
+    return modResult.status === 'fulfilled' && modelResult.status === 'fulfilled';
+  } catch {
+    return false;
+  } finally {
+    silentPreloadingCount = Math.max(0, silentPreloadingCount - 1);
+  }
+}
+
+export async function loadGuitarPlayerModule(
+  options: LoadGuitarPlayerModuleOptions = {},
+): Promise<GuitarVisualizerPageModule> {
+  if (cachedGuitarPlayerModule) {
+    return cachedGuitarPlayerModule;
+  }
+
+  const loader = options.loader ?? defaultGuitarPlayerLoader;
+  const retryDelayMs = options.retryDelayMs ?? PLAYER_MODULE_RETRY_DELAY_MS;
+  const allowSelfHealReload = options.allowSelfHealReload !== false;
+  const online = options.online ?? isBrowserOnline();
+
+  activeManagedLoads += 1;
+  try {
+    const runOnce = async (reuseInFlight: boolean): Promise<GuitarVisualizerPageModule> => {
+      if (cachedGuitarPlayerModule) return cachedGuitarPlayerModule;
+      if (reuseInFlight && inFlightGuitarPlayerPromise) {
+        return inFlightGuitarPlayerPromise;
+      }
+      const promise = loader()
+        .then((mod) => {
+          cachedGuitarPlayerModule = mod;
+          return mod;
+        })
+        .finally(() => {
+          if (inFlightGuitarPlayerPromise === promise) {
+            inFlightGuitarPlayerPromise = null;
+          }
+        });
+      inFlightGuitarPlayerPromise = promise;
+      return promise;
+    };
+
+    try {
+      return await runOnce(true);
+    } catch (firstErr) {
+      if (options.signal?.aborted || isAbortError(firstErr)) {
+        throw firstErr;
+      }
+
+      const retryable = isDynamicImportError(firstErr) || isNetworkLoadError(firstErr);
+      let finalErr: unknown = firstErr;
+
+      if (retryable && online) {
+        try {
+          await delayAbortable(retryDelayMs, options.signal);
+          return await runOnce(false);
+        } catch (secondErr) {
+          if (options.signal?.aborted || isAbortError(secondErr)) {
+            throw secondErr;
+          }
+          finalErr = secondErr;
+        }
+      }
+
+      if (allowSelfHealReload && isDynamicImportError(finalErr) && online) {
+        const reloaded = trySelfHealReload({
+          ...options.selfHealOptions,
+          online,
+        });
+        if (reloaded) {
+          reportClientEvent('module_preload_reload', {
+            message: extractErrorMessages(finalErr)[0] || 'guitar_dynamic_import_reload',
+            meta: {
+              path: normalizePathname(options.selfHealOptions?.pathname),
+            },
+          });
+          throw new PlayerModuleReloadingError();
+        }
+      }
+
+      throw finalErr;
+    }
+  } finally {
+    activeManagedLoads = Math.max(0, activeManagedLoads - 1);
+  }
+}
+
 function normalizeScorePathname(rawUrl: string): string {
   try {
     const base = typeof window !== 'undefined' && window.location?.origin
@@ -940,7 +1235,7 @@ function normalizeScorePathname(rawUrl: string): string {
 }
 
 function isScorePathname(pathname: string): boolean {
-  return /^\/(?:scores|violin-scores)\/[^/]+\.json$/.test(pathname);
+  return /^\/(?:scores|violin-scores|guitar-scores)\/[^/]+\.json$/.test(pathname);
 }
 
 function extractExpectedScoreHash(
@@ -948,7 +1243,7 @@ function extractExpectedScoreHash(
   manifest?: ScoresManifest | null,
 ): string | undefined {
   if (!manifest) return undefined;
-  const match = /^\/(scores|violin-scores)\/([^/]+)\.json$/.exec(pathname);
+  const match = /^\/(scores|violin-scores|guitar-scores)\/([^/]+)\.json$/.exec(pathname);
   if (!match) return undefined;
   let id = match[2];
   try {
@@ -958,6 +1253,9 @@ function extractExpectedScoreHash(
   }
   if (match[1] === 'violin-scores') {
     return manifest.violinScores?.[id] ?? manifest.scores?.[id];
+  }
+  if (match[1] === 'guitar-scores') {
+    return manifest.guitarScores?.[id] ?? manifest.scores?.[id];
   }
   return manifest.scores?.[id];
 }
@@ -1335,6 +1633,7 @@ export function onScoresInvalidated(listener: (urls: string[]) => void): () => v
 function notifyScoresInvalidated(urls: string[]): void {
   if (urls.length === 0) return;
   invalidateViolinScoreCache(urls);
+  invalidateGuitarScoreCache(urls);
   for (const listener of scoresInvalidatedListeners) {
     try {
       listener(urls);
@@ -1831,6 +2130,97 @@ export function scheduleIdleViolinPreload(options: IdlePreloadOptions = {}): () 
   };
 }
 
+export function scheduleIdleGuitarPreload(options: IdlePreloadOptions = {}): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const activePathname = normalizePathname(options.pathname ?? window.location?.pathname ?? '');
+  if (activePathname !== '/guitar') return () => {};
+  if (
+    cachedGuitarPlayerModule &&
+    areGuitarModelsCached() &&
+    guitarAudioWarmed &&
+    !options.onLoad
+  ) {
+    return () => {};
+  }
+
+  const saveData = options.saveData ?? isSaveDataEnabled();
+  if (saveData) return () => {};
+
+  let cancelled = false;
+  let idleId: number | null = null;
+  let timerId: number | null = null;
+  let loadListener: (() => void) | null = null;
+
+  const fallbackDelayMs = options.fallbackDelayMs ?? IDLE_PRELOAD_FALLBACK_DELAY_MS;
+  const idleTimeoutMs = options.idleTimeoutMs ?? IDLE_PRELOAD_TIMEOUT_MS;
+  const runPreload = options.onLoad ?? (() => preloadGuitarAssets({ saveData: false }));
+  const shouldWaitForSw =
+    options.waitForServiceWorker ??
+    (typeof import.meta !== 'undefined' && Boolean((import.meta as { env?: { PROD?: boolean } }).env?.PROD));
+
+  const trigger = () => {
+    if (cancelled) return;
+    const execute = async () => {
+      if (cancelled) return;
+      if (shouldWaitForSw) {
+        await waitBrieflyForServiceWorkerReady(SW_READY_WAIT_MS);
+      }
+      if (cancelled) return;
+      await runPreload();
+    };
+    void execute();
+  };
+
+  const scheduleWhenIdle = () => {
+    if (cancelled) return;
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof winWithIdle.requestIdleCallback === 'function') {
+      idleId = winWithIdle.requestIdleCallback(
+        () => {
+          idleId = null;
+          trigger();
+        },
+        { timeout: idleTimeoutMs },
+      );
+    } else {
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        trigger();
+      }, fallbackDelayMs);
+    }
+  };
+
+  if (typeof document !== 'undefined' && document.readyState !== 'complete') {
+    loadListener = () => {
+      loadListener = null;
+      scheduleWhenIdle();
+    };
+    window.addEventListener('load', loadListener, { once: true });
+  } else {
+    scheduleWhenIdle();
+  }
+
+  return () => {
+    cancelled = true;
+    if (loadListener) {
+      window.removeEventListener('load', loadListener);
+      loadListener = null;
+    }
+    if (idleId !== null) {
+      const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
+      winWithIdle.cancelIdleCallback?.(idleId);
+      idleId = null;
+    }
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+  };
+}
+
 export function installModulePreloadErrorHandler(
   options?: { selfHealOptions?: SelfHealReloadOptions },
 ): () => void {
@@ -1884,6 +2274,7 @@ export function registerServiceWorker(options?: { prod?: boolean }): void {
         notifyScoresInvalidated(urls);
       } else if (data.type === 'PIANOVIS_AUDIO_INVALIDATED') {
         violinAudioWarmed = false;
+        guitarAudioWarmed = false;
       }
     });
   }

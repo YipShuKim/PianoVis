@@ -2,9 +2,11 @@ import React, { useMemo } from 'react';
 import { BookOpen, Sparkles, X } from 'lucide-react';
 import { SongCategory, SongDefinition } from '../types/piano';
 import type { ViolinSongDefinition } from '../types/violin';
+import type { GuitarSongDefinition } from '../types/guitar';
 import { plainSongIntro, resolveSongDetails } from '../data/songCatalog';
 import {
   CATEGORY_LABELS_BY_LANG,
+  GUITAR_CATEGORY_LABELS_BY_LANG,
   VIOLIN_CATEGORY_LABELS_BY_LANG,
   getUiText,
   useAppPreferences,
@@ -55,13 +57,18 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   const { lang } = useAppPreferences();
   const isEn = lang === 'en';
   const violinSong = song as Partial<ViolinSongDefinition>;
+  const guitarSong = song as Partial<GuitarSongDefinition>;
   const isViolin = violinSong.instrument === 'violin';
-  const enMetaMap = useEnglishSongMeta(isViolin ? 'zh' : lang);
-  const enMeta = isEn && !isViolin ? enMetaMap?.[song.id] : undefined;
+  const isGuitar = guitarSong.instrument === 'guitar';
+  const isAltInstrument = isViolin || isGuitar;
+  const enMetaMap = useEnglishSongMeta(isAltInstrument ? 'zh' : lang);
+  const enMeta = isEn && !isAltInstrument ? enMetaMap?.[song.id] : undefined;
   const text = getUiText(lang).songInfoDrawer;
-  const catLabels = isViolin
-    ? VIOLIN_CATEGORY_LABELS_BY_LANG[lang]
-    : CATEGORY_LABELS_BY_LANG[lang];
+  const catLabels = isGuitar
+    ? GUITAR_CATEGORY_LABELS_BY_LANG[lang]
+    : isViolin
+      ? VIOLIN_CATEGORY_LABELS_BY_LANG[lang]
+      : CATEGORY_LABELS_BY_LANG[lang];
 
   const details = useMemo(() => resolveSongDetails({
     id: song.id,
@@ -90,13 +97,14 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
     return { low: fmt(low), high: fmt(high), span: high - low };
   }, [song.notes, song.keySignature.sharps, pitchRangeFormatter]);
   const focus = isEn
-    ? (enMeta?.techniqueFocus ?? (isViolin ? song.techniqueFocus : [])).filter(
+    ? (enMeta?.techniqueFocus ?? (isAltInstrument ? song.techniqueFocus : [])).filter(
         (tag) => !CJK_RE.test(tag),
       )
     : song.techniqueFocus;
   const introSource = isEn
     ? enMeta?.detailedIntro ??
       enMetaOverride?.detailedIntro ??
+      guitarSong.detailedIntroEn ??
       violinSong.detailedIntroEn ??
       enMeta?.description ??
       (!CJK_RE.test(song.description) ? song.description : song.titleEn)
@@ -111,9 +119,10 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   );
 
   const { names } = details;
-  const category: SongCategory = song.category ?? violinSong.violinCategory ?? 'classical';
+  const category: SongCategory =
+    song.category ?? guitarSong.guitarCategory ?? violinSong.violinCategory ?? 'classical';
   const displayComposer = formatComposerForLang(song.composer, lang);
-  const rawEnEra = enMeta?.eraOrStyle ?? (isViolin ? song.eraOrStyle : undefined);
+  const rawEnEra = enMeta?.eraOrStyle ?? (isAltInstrument ? song.eraOrStyle : undefined);
   const displayEra = isEn
     ? rawEnEra
         ?.split(' · ')
@@ -135,7 +144,11 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
     ? enMeta?.catalogOpus ?? (names.catalogOpus && !CJK_RE.test(names.catalogOpus) ? names.catalogOpus : undefined)
     : names.catalogOpus;
   const displayTips = isEn
-    ? (enMeta?.practiceTips ?? enMetaOverride?.practiceTips ?? violinSong.practiceTipsEn ?? [])
+    ? (enMeta?.practiceTips ??
+      enMetaOverride?.practiceTips ??
+      guitarSong.practiceTipsEn ??
+      violinSong.practiceTipsEn ??
+      [])
     : (song.practiceTips && song.practiceTips.length > 0 ? song.practiceTips : details.practiceTips);
   const englishTitles = [...new Set([song.titleEn, names.officialEn].filter(Boolean))];
 
@@ -171,11 +184,21 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
           {/* Hero Summary */}
           <div className="info-hero">
             <div className="info-hero-badges">
-              <span className={`cat-pill ${isViolin ? `cat-violin-${category}` : `cat-${category}`}`}>
+              <span
+                className={`cat-pill ${
+                  isGuitar
+                    ? `cat-guitar-${category}`
+                    : isViolin
+                      ? `cat-violin-${category}`
+                      : `cat-${category}`
+                }`}
+              >
                 {catLabels[category]}
               </span>
               {extraBadge && (
-                <span className="violin-poly-badge">{extraBadge}</span>
+                <span className={isGuitar ? 'guitar-poly-badge' : 'violin-poly-badge'}>
+                  {extraBadge}
+                </span>
               )}
               {displayEra && (
                 <span className="info-era-tag">{displayEra}</span>

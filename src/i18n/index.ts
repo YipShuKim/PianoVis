@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import type { SongCategory } from '../types/piano';
 import type { ViolinCameraPreset, ViolinCategory } from '../types/violin';
+import type { GuitarCameraPreset, GuitarCategory, GuitarSheetMode } from '../types/guitar';
 
 export type AppLanguage = 'zh' | 'en';
 export type AppTheme = 'dark' | 'light';
@@ -230,6 +231,48 @@ export const VIOLIN_CATEGORY_BADGES_BY_LANG: Readonly<
     etude: 'Etude',
     classical: 'Classical',
     modern: 'Modern',
+    ost: 'OST',
+    pop: 'Pop',
+  },
+};
+
+export const GUITAR_CATEGORY_LABELS_BY_LANG: Readonly<
+  Record<AppLanguage, Readonly<Record<GuitarCategory, string>>>
+> = {
+  zh: {
+    beginner: '启蒙入门',
+    etude: '练习曲',
+    classical: '古典吉他',
+    modern: '现代指弹',
+    ost: '影视原声',
+    pop: '流行弹唱',
+  },
+  en: {
+    beginner: 'Beginner',
+    etude: 'Etudes',
+    classical: 'Classical',
+    modern: 'Modern Fingerstyle',
+    ost: 'Soundtracks',
+    pop: 'Pop',
+  },
+};
+
+export const GUITAR_CATEGORY_BADGES_BY_LANG: Readonly<
+  Record<AppLanguage, Readonly<Record<GuitarCategory, string>>>
+> = {
+  zh: {
+    beginner: '启蒙',
+    etude: '练习曲',
+    classical: '古典',
+    modern: '指弹',
+    ost: '影视',
+    pop: '流行',
+  },
+  en: {
+    beginner: 'Beginner',
+    etude: 'Etude',
+    classical: 'Classical',
+    modern: 'Fingerstyle',
     ost: 'OST',
     pop: 'Pop',
   },
@@ -505,6 +548,55 @@ export interface UiTextBundle {
     tripleStop: string;
     quadrupleStop: string;
     polyChordBadge: (maxPoly: number) => string;
+  };
+  guitar: {
+    instrumentGuitar: string;
+    subtitle: string;
+    pillStrings: string;
+    pillTab: string;
+    pillModes: string;
+    searchPlaceholder: string;
+    repertoireHeading: string;
+    modeStage: string;
+    modeSheet: string;
+    backToGuitarLibrary: string;
+    cameraChoices: Readonly<{ value: GuitarCameraPreset; label: string; title: string }[]>;
+    sheetModeLabel: string;
+    sheetModeChoices: Readonly<{ value: GuitarSheetMode; label: string }[]>;
+    stringLabel: string;
+    fretLabel: (fret: number) => string;
+    fingerLabel: string;
+    openString: string;
+    positionLabel: (pos: number) => string;
+    barreLabel: (romanFret: string) => string;
+    strumDown: string;
+    strumUp: string;
+    loopSetA: string;
+    loopSetB: string;
+    loopClear: string;
+    loopLabel: string;
+    settingsTitle: string;
+    showPluckIndicator: string;
+    showPluckIndicatorDesc: string;
+    showFingerMarkers: string;
+    showFingerMarkersDesc: string;
+    showNoteHighway: string;
+    showNoteHighwayDesc: string;
+    showStringLabels: string;
+    showStringLabelsDesc: string;
+    showFretGuide: string;
+    showFretGuideDesc: string;
+    showRightHandMarks: string;
+    showRightHandMarksDesc: string;
+    showDynamics: string;
+    showDynamicsDesc: string;
+    highwaySpeed: string;
+    reverbMix: string;
+    footerHint: string;
+    chordBadgeCount: (count: number) => string;
+    polyChordBadge: (maxPoly: number) => string;
+    barreCue: string;
+    notationSectionTitle: string;
   };
 }
 
@@ -804,6 +896,64 @@ const UI_TEXT_ZH: UiTextBundle = {
     quadrupleStop: '四音和弦',
     polyChordBadge: (maxPoly: number) => (maxPoly >= 3 ? `${maxPoly}音和弦` : '双音 / 和弦'),
   },
+  guitar: {
+    instrumentGuitar: '吉他',
+    subtitle: '3D 吉他可视化演奏、六线谱指法与拨弦演示',
+    pillStrings: '六弦品位指板',
+    pillTab: '五线谱 / 六线谱',
+    pillModes: '3D 舞台 / 双谱视图',
+    searchPlaceholder: '搜索曲名、塔雷加、阿尔贝尼斯、巴赫、索尔、卡鲁利或调号…',
+    repertoireHeading: '吉他曲库',
+    modeStage: '3D 舞台',
+    modeSheet: '乐谱',
+    backToGuitarLibrary: '吉他曲库',
+    cameraChoices: [
+      { value: 'third-person', label: '第三视角', title: '第三视角 · 观演全景 (1)' },
+      { value: 'first-person', label: '第一视角', title: '第一视角 · 演奏者视点 (2)' },
+      { value: 'fretboard', label: '指板特写', title: '左手品位与大横按特写 (3)' },
+      { value: 'picking', label: '拨弦特写', title: '音孔与右手拨弦特写 (4)' },
+    ],
+    sheetModeLabel: '谱面显示模式',
+    sheetModeChoices: [
+      { value: 'both', label: '五线谱+六线谱' },
+      { value: 'tab', label: '仅六线谱' },
+      { value: 'staff', label: '仅五线谱' },
+    ],
+    stringLabel: '弦',
+    fretLabel: (fret: number) => (fret === 0 ? '空弦' : `${fret} 品`),
+    fingerLabel: '指',
+    openString: '空弦',
+    positionLabel: (pos: number) => `${pos} 把位`,
+    barreLabel: (romanFret: string) => `大横按 ${romanFret}`,
+    strumDown: '下扫',
+    strumUp: '上扫',
+    loopSetA: '设为 A 点',
+    loopSetB: '设为 B 点并循环',
+    loopClear: '取消 A-B 循环',
+    loopLabel: 'A-B 循环',
+    settingsTitle: '吉他演奏设置',
+    showPluckIndicator: '拨弦光环与扫弦提示',
+    showPluckIndicatorDesc: '在音孔与琴弦上方显示右手 p/i/m/a 拨弦与扫弦脉冲',
+    showFingerMarkers: '品位按弦标记',
+    showFingerMarkersDesc: '在指板上高亮左手按弦指号与大横按条',
+    showNoteHighway: '六线视奏引导带',
+    showNoteHighwayDesc: '在舞台底部显示 1e–6E 横向六线谱滚动视奏带',
+    showStringLabels: '琴弦标签',
+    showStringLabelsDesc: '在琴弦与品格旁显示 E6–e1 弦名标识',
+    showFretGuide: '品位与把位参考',
+    showFretGuideDesc: '标示把位区间与大横按辅助线',
+    showRightHandMarks: '右手 p/i/m/a 标记',
+    showRightHandMarksDesc: '在谱面与视奏带显示右手拨弦指法与扫弦箭头',
+    showDynamics: '力度动态响应',
+    showDynamicsDesc: '弦振幅度、音色亮度与光环随强弱记号变化',
+    highwaySpeed: '引导带流速',
+    reverbMix: '音乐厅混响',
+    footerHint: '打开曲目即可体验 3D 指板按弦与扫弦演示，支持点按琴弦试音、A–; 弹奏与 1–4 视角切换',
+    chordBadgeCount: (count: number) => `${count} 处和弦`,
+    polyChordBadge: (maxPoly: number) => (maxPoly >= 5 ? `${maxPoly}弦和弦` : maxPoly >= 3 ? `${maxPoly}音和弦` : '双音 / 复音'),
+    barreCue: '大横按',
+    notationSectionTitle: '谱面与奏法标注',
+  },
 };
 
 const UI_TEXT_EN: UiTextBundle = {
@@ -1101,6 +1251,64 @@ const UI_TEXT_EN: UiTextBundle = {
     tripleStop: 'Triple Stop',
     quadrupleStop: 'Quadruple Stop',
     polyChordBadge: (maxPoly: number) => (maxPoly >= 3 ? `${maxPoly}-Note Chords` : 'Double Stops'),
+  },
+  guitar: {
+    instrumentGuitar: 'Guitar',
+    subtitle: '3D guitar visualizer, TAB fingering & right-hand pluck guide',
+    pillStrings: '6-String Fretboard',
+    pillTab: 'Treble-8vb + TAB',
+    pillModes: '3D Stage / Sheet',
+    searchPlaceholder: 'Search titles, Tarrega, Albeniz, Bach, Sor, Carulli, or key…',
+    repertoireHeading: 'Guitar Repertoire',
+    modeStage: '3D Stage',
+    modeSheet: 'Sheet',
+    backToGuitarLibrary: 'Guitar Library',
+    cameraChoices: [
+      { value: 'third-person', label: '3rd Person', title: 'Third-Person Concert View (1)' },
+      { value: 'first-person', label: '1st Person', title: 'First-Person Player POV (2)' },
+      { value: 'fretboard', label: 'Fretboard', title: 'Left-Hand Frets & Barre Close-Up (3)' },
+      { value: 'picking', label: 'Picking', title: 'Soundhole & Right-Hand Plucking (4)' },
+    ],
+    sheetModeLabel: 'Sheet Display',
+    sheetModeChoices: [
+      { value: 'both', label: 'Staff + TAB' },
+      { value: 'tab', label: 'TAB Only' },
+      { value: 'staff', label: 'Staff Only' },
+    ],
+    stringLabel: 'Str',
+    fretLabel: (fret: number) => (fret === 0 ? 'Open' : `Fret ${fret}`),
+    fingerLabel: 'Fing',
+    openString: 'Open',
+    positionLabel: (pos: number) => `Pos ${pos}`,
+    barreLabel: (romanFret: string) => `Barre ${romanFret}`,
+    strumDown: 'Down',
+    strumUp: 'Up',
+    loopSetA: 'Set Loop A',
+    loopSetB: 'Set Loop B',
+    loopClear: 'Clear A-B Loop',
+    loopLabel: 'A-B Loop',
+    settingsTitle: 'Guitar Playback Settings',
+    showPluckIndicator: 'Pluck & Strum Pulse',
+    showPluckIndicatorDesc: 'Show p/i/m/a pluck rings and strum sweep pulses over the soundhole',
+    showFingerMarkers: 'Fret Finger Markers',
+    showFingerMarkersDesc: 'Highlight left-hand finger stops and barre bars on the fretboard',
+    showNoteHighway: '6-String TAB Ribbon',
+    showNoteHighwayDesc: 'Show the horizontal 1e–6E sight-reading TAB ribbon at the bottom',
+    showStringLabels: 'String Labels',
+    showStringLabelsDesc: 'Display E6–e1 string indicators along the fretboard',
+    showFretGuide: 'Fret & Position Guide',
+    showFretGuideDesc: 'Highlight hand position spans and barre fret cues',
+    showRightHandMarks: 'Right-Hand p/i/m/a',
+    showRightHandMarksDesc: 'Show p/i/m/a fingering and strum arrows on sheet music and ribbon',
+    showDynamics: 'Dynamic Response',
+    showDynamicsDesc: 'Scale string vibration, brightness, and glow with dynamics',
+    highwaySpeed: 'Ribbon Speed',
+    reverbMix: 'Hall Reverb',
+    footerHint: 'Open a piece for 3D fretboard & plucking playback, click strings to audition, use A–; to play, or press 1–4 for cameras',
+    chordBadgeCount: (count: number) => `${count} Chords`,
+    polyChordBadge: (maxPoly: number) => (maxPoly >= 5 ? `${maxPoly}-String Chords` : maxPoly >= 3 ? `${maxPoly}-Note Chords` : 'Polyphonic'),
+    barreCue: 'Barre',
+    notationSectionTitle: 'Notation & Technique',
   },
 };
 

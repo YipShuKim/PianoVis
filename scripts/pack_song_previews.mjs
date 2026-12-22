@@ -30,9 +30,11 @@ import { gzipSync } from 'node:zlib';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const SCORES_DIR = path.join(ROOT, 'public', 'scores');
 export const VIOLIN_SCORES_DIR = path.join(ROOT, 'public', 'violin-scores');
+export const GUITAR_SCORES_DIR = path.join(ROOT, 'public', 'guitar-scores');
 export const BUILTIN_PREVIEWS_FILE = path.join(ROOT, 'src', 'data', 'builtinSongPreviews.json');
 export const PREVIEW_ASSET = 'previews/song-previews.v1.bin';
 export const VIOLIN_PREVIEW_ASSET = 'previews/violin-previews.v1.bin';
+export const GUITAR_PREVIEW_ASSET = 'previews/guitar-previews.v1.bin';
 
 /** Same values as PREVIEW_PACK in src/utils/songPreviewPack.ts; the generator asserts this. */
 export const PACK_FORMAT = { magic: 0x50535650, version: 1, headerSize: 12, recordSize: 36, xMax: 4095 };
@@ -204,8 +206,8 @@ export function writeBuiltinPreviews(previews) {
   return true;
 }
 
-/** Converts a violin score JSON's preview/previewNotes array (or PVSP preview object) into a PVSP v1 field. */
-export function normalizeViolinPreviewField(data, fallbackId) {
+/** Converts an instrument score JSON's preview/previewNotes array (or PVSP preview object) into a PVSP v1 field. */
+function normalizeInstrumentPreviewField(data, fallbackId, defaultMidi = 69) {
   if (!data || typeof data !== 'object') return null;
   const id = (typeof data.id === 'string' && data.id.trim()) || fallbackId;
   if (!id) return null;
@@ -231,7 +233,7 @@ export function normalizeViolinPreviewField(data, fallbackId) {
     .map((item, idx) => {
       const x = Math.max(0, Math.min(1, Number(item.s) || 0));
       const w = Math.max(1e-4, Math.min(1, Number(item.d) || 0.01));
-      const midi = Math.max(0, Math.min(127, Math.round(Number(item.m) || 69)));
+      const midi = Math.max(0, Math.min(127, Math.round(Number(item.m) || defaultMidi)));
       const hand = item.h === 0 ? 0 : 1;
       return {
         qx: Math.round(x * PACK_FORMAT.xMax),
@@ -300,6 +302,16 @@ export function normalizeViolinPreviewField(data, fallbackId) {
   });
 }
 
+/** Converts a violin score JSON's preview/previewNotes array (or PVSP preview object) into a PVSP v1 field. */
+export function normalizeViolinPreviewField(data, fallbackId) {
+  return normalizeInstrumentPreviewField(data, fallbackId, 69);
+}
+
+/** Converts a guitar score JSON's preview/previewNotes array (or PVSP preview object) into a PVSP v1 field. */
+export function normalizeGuitarPreviewField(data, fallbackId) {
+  return normalizeInstrumentPreviewField(data, fallbackId, 64);
+}
+
 /** Collects and converts preview fields from public/violin-scores/*.json in name order. */
 export function collectViolinPreviews({
   allowMissing = false,
@@ -319,6 +331,30 @@ export function collectViolinPreviews({
   if (missing.length && !allowMissing) {
     throw new Error(
       `Missing preview in ${missing.length} violin score(s): ${missing.slice(0, 5).join(', ')}`,
+    );
+  }
+  return { entries, missing };
+}
+
+/** Collects and converts preview fields from public/guitar-scores/*.json in name order. */
+export function collectGuitarPreviews({
+  allowMissing = false,
+  scoresDir = GUITAR_SCORES_DIR,
+} = {}) {
+  if (!existsSync(scoresDir)) {
+    return { entries: [], missing: [] };
+  }
+  const entries = [];
+  const missing = [];
+  for (const name of readdirSync(scoresDir).filter((f) => f.endsWith('.json')).sort()) {
+    const raw = JSON.parse(readFileSync(path.join(scoresDir, name), 'utf8'));
+    const preview = normalizeGuitarPreviewField(raw, name.slice(0, -5));
+    if (preview) entries.push(preview);
+    else missing.push(name);
+  }
+  if (missing.length && !allowMissing) {
+    throw new Error(
+      `Missing preview in ${missing.length} guitar score(s): ${missing.slice(0, 5).join(', ')}`,
     );
   }
   return { entries, missing };

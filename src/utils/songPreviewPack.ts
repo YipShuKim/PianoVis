@@ -115,8 +115,10 @@ export function parseSongPreviewPack(buffer: ArrayBuffer): Map<string, SongPrevi
 
 let request: Promise<Map<string, SongPreviewExcerpt>> | undefined;
 let violinRequest: Promise<Map<string, PreviewNote[]>> | undefined;
+let guitarRequest: Promise<Map<string, PreviewNote[]>> | undefined;
 
 export const VIOLIN_PREVIEW_PACK_URL = '/previews/violin-previews.v1.bin';
+export const GUITAR_PREVIEW_PACK_URL = '/previews/guitar-previews.v1.bin';
 
 export function loadSongPreviewPack(): Promise<Map<string, SongPreviewExcerpt>> {
   return request ??= (async () => {
@@ -148,31 +150,50 @@ function excerptMapToPreviewNotes(
   return mapped;
 }
 
+async function fetchPreviewNotesPack(
+  url: string,
+  fn: typeof fetch,
+): Promise<Map<string, PreviewNote[]>> {
+  try {
+    const response = await fn(url);
+    if (response.ok) {
+      const excerpts = parseSongPreviewPack(await response.arrayBuffer());
+      return excerptMapToPreviewNotes(excerpts);
+    }
+  } catch {
+    // Older deployments, interrupted downloads and offline visits fall back cleanly.
+  }
+  return new Map<string, PreviewNote[]>();
+}
+
 export function loadViolinPreviewPack(
   fetchFn?: typeof fetch,
 ): Promise<Map<string, PreviewNote[]>> {
-  const runFetch = async (fn: typeof fetch): Promise<Map<string, PreviewNote[]>> => {
-    try {
-      const response = await fn(VIOLIN_PREVIEW_PACK_URL);
-      if (response.ok) {
-        const excerpts = parseSongPreviewPack(await response.arrayBuffer());
-        return excerptMapToPreviewNotes(excerpts);
-      }
-    } catch {
-      // Older deployments, interrupted downloads and offline visits fall back cleanly.
-    }
-    return new Map<string, PreviewNote[]>();
-  };
-
   if (fetchFn) {
-    return runFetch(fetchFn);
+    return fetchPreviewNotesPack(VIOLIN_PREVIEW_PACK_URL, fetchFn);
   }
   return (violinRequest ??=
     typeof fetch === 'function'
-      ? runFetch(fetch)
+      ? fetchPreviewNotesPack(VIOLIN_PREVIEW_PACK_URL, fetch)
       : Promise.resolve(new Map<string, PreviewNote[]>()));
 }
 
 export function resetViolinPreviewPackForTest(): void {
   violinRequest = undefined;
+}
+
+export function loadGuitarPreviewPack(
+  fetchFn?: typeof fetch,
+): Promise<Map<string, PreviewNote[]>> {
+  if (fetchFn) {
+    return fetchPreviewNotesPack(GUITAR_PREVIEW_PACK_URL, fetchFn);
+  }
+  return (guitarRequest ??=
+    typeof fetch === 'function'
+      ? fetchPreviewNotesPack(GUITAR_PREVIEW_PACK_URL, fetch)
+      : Promise.resolve(new Map<string, PreviewNote[]>()));
+}
+
+export function resetGuitarPreviewPackForTest(): void {
+  guitarRequest = undefined;
 }

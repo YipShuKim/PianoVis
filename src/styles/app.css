@@ -6316,3 +6316,437 @@ input:focus-visible {
     font-size: 0.7rem;
   }
 }
+
+/* ==========================================================================
+   Guitar Edition Styles (Category Pills, Poly/Barre Badges, 6-String TAB Ribbon,
+   Treble-8vb + TAB Sheet View & Responsive Mobile Fit)
+   ========================================================================== */
+
+.cat-pill.cat-guitar-beginner {
+  background: rgba(52, 211, 153, 0.14);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.34);
+}
+.cat-pill.cat-guitar-etude {
+  background: rgba(45, 212, 191, 0.14);
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.34);
+}
+.cat-pill.cat-guitar-classical {
+  background: rgba(212, 175, 55, 0.16);
+  color: #fcd34d;
+  border-color: rgba(212, 175, 55, 0.38);
+}
+.cat-pill.cat-guitar-modern {
+  background: rgba(56, 189, 248, 0.15);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.36);
+}
+.cat-pill.cat-guitar-ost {
+  background: rgba(192, 132, 252, 0.15);
+  color: #d8b4fe;
+  border-color: rgba(192, 132, 252, 0.36);
+}
+.cat-pill.cat-guitar-pop {
+  background: rgba(251, 146, 60, 0.18);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.42);
+}
+
+[data-theme="light"] .cat-pill.cat-guitar-beginner {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.34);
+}
+[data-theme="light"] .cat-pill.cat-guitar-etude {
+  background: rgba(13, 148, 136, 0.12);
+  color: #0f766e;
+  border-color: rgba(13, 148, 136, 0.34);
+}
+[data-theme="light"] .cat-pill.cat-guitar-classical {
+  background: rgba(180, 125, 18, 0.13);
+  color: #854d0e;
+  border-color: rgba(180, 125, 18, 0.36);
+}
+[data-theme="light"] .cat-pill.cat-guitar-modern {
+  background: rgba(2, 132, 199, 0.11);
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.32);
+}
+[data-theme="light"] .cat-pill.cat-guitar-ost {
+  background: rgba(147, 51, 234, 0.11);
+  color: #6b21a8;
+  border-color: rgba(147, 51, 234, 0.32);
+}
+[data-theme="light"] .cat-pill.cat-guitar-pop {
+  background: rgba(234, 88, 12, 0.12);
+  color: #c2410c;
+  border-color: rgba(234, 88, 12, 0.36);
+}
+
+/* Guitar Chord & Barre Badges */
+.guitar-poly-badge,
+.guitar-barre-badge,
+.guitar-hud-chord-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.guitar-poly-badge {
+  background: rgba(45, 212, 191, 0.15);
+  color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, 0.38);
+}
+
+.guitar-poly-badge.is-chord-span {
+  background: rgba(192, 132, 252, 0.16);
+  color: #e9d5ff;
+  border-color: rgba(192, 132, 252, 0.38);
+}
+
+.guitar-barre-badge,
+.guitar-hud-chord-badge {
+  background: rgba(245, 158, 11, 0.20);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.44);
+}
+
+[data-theme="light"] .guitar-poly-badge {
+  background: rgba(13, 148, 136, 0.10);
+  color: #0f766e;
+  border-color: rgba(13, 148, 136, 0.32);
+}
+
+[data-theme="light"] .guitar-poly-badge.is-chord-span {
+  background: rgba(147, 51, 234, 0.10);
+  color: #6b21a8;
+  border-color: rgba(147, 51, 234, 0.32);
+}
+
+[data-theme="light"] .guitar-barre-badge,
+[data-theme="light"] .guitar-hud-chord-badge {
+  background: rgba(217, 119, 6, 0.13);
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.38);
+}
+
+/* Live Guitar Stage HUD Pill */
+.guitar-live-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(11, 14, 22, 0.78);
+  border: 1px solid var(--border-hairline);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  font-size: 0.75rem;
+  color: var(--ivory-muted);
+  pointer-events: none;
+}
+
+.guitar-hud-note {
+  font-weight: 700;
+  color: var(--gold-bright);
+  min-width: 28px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.guitar-hud-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--border-hairline);
+}
+
+.guitar-hud-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ivory);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.guitar-hud-rh {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(45, 212, 191, 0.16);
+  color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, 0.38);
+}
+
+.guitar-hud-rh.is-strum {
+  background: rgba(245, 158, 11, 0.20);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.44);
+}
+
+.guitar-hud-measure {
+  color: var(--slate);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .guitar-live-hud-pill {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
+  color: #334155;
+}
+
+[data-theme="light"] .guitar-hud-note {
+  color: #b45309;
+}
+
+[data-theme="light"] .guitar-hud-chip {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+}
+
+[data-theme="light"] .guitar-hud-rh {
+  background: rgba(13, 148, 136, 0.12);
+  color: #0f766e;
+  border-color: rgba(13, 148, 136, 0.34);
+}
+
+[data-theme="light"] .guitar-hud-rh.is-strum {
+  background: rgba(217, 119, 6, 0.14);
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.38);
+}
+
+[data-theme="light"] .guitar-hud-measure {
+  color: #475569;
+}
+
+/* Horizontal 6-String TAB Sight-Reading Ribbon */
+.guitar-sight-ribbon {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  height: 118px;
+  z-index: 12;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(10, 13, 21, 0.80);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.guitar-sight-ribbon-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+[data-theme="light"] .guitar-sight-ribbon {
+  background: rgba(252, 249, 243, 0.88);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+/* Treble-8vb + 6-Line TAB Sheet Music Card */
+.guitar-sheet-card {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid rgba(212, 175, 55, 0.30);
+  overflow: hidden;
+}
+
+.guitar-sheet-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 14px;
+  min-height: 36px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.18);
+  font-size: 0.74rem;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.guitar-sheet-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.guitar-sheet-title {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.guitar-sheet-hint {
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.guitar-sheet-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.guitar-sheet-mode-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.guitar-sheet-mode-btn {
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.69rem;
+  font-weight: 600;
+  padding: 2px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s var(--ease-out), color 0.16s var(--ease-out);
+}
+
+.guitar-sheet-mode-btn.active {
+  background: linear-gradient(135deg, #fde68a 0%, #f5c85b 60%, #d4af37 100%);
+  color: #161005;
+}
+
+[data-theme="light"] .guitar-sheet-mode-pills {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+.guitar-sheet-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.66rem;
+}
+
+.guitar-sheet-str-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  line-height: 1.3;
+}
+
+.guitar-sheet-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  outline: none;
+}
+
+/* Give dual-staff Treble-8vb + 6-line TAB enough vertical room to display unclipped */
+.stage-sheet-pane:has(.guitar-sheet-card) {
+  height: 56%;
+  min-height: 332px;
+  max-height: 452px;
+  padding: 8px 14px 6px;
+}
+
+.guitar-sheet-system {
+  width: 100%;
+  flex-shrink: 0;
+}
+
+/* 3-column drawer segmented control (e.g. Staff+TAB / TAB Only / Staff Only) */
+.drawer-segmented.drawer-segmented-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 760px) {
+  .guitar-sight-ribbon {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    height: 102px;
+    border-radius: 11px;
+  }
+  .guitar-sheet-hint {
+    display: none;
+  }
+  .guitar-sheet-legend {
+    display: none;
+  }
+  .guitar-sheet-scroll {
+    padding: 8px 8px 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .guitar-live-hud-pill {
+    padding: 4px 9px;
+    gap: 5px;
+    font-size: 0.68rem;
+  }
+  .guitar-hud-measure {
+    display: none;
+  }
+  .instrument-switcher {
+    max-width: 100%;
+  }
+  .instrument-switch-btn {
+    padding: 0 8px;
+    font-size: 0.69rem;
+  }
+}
+
+@media (max-width: 440px) {
+  .instrument-switch-btn {
+    padding: 0 7px;
+    font-size: 0.66rem;
+    height: 24px;
+  }
+}

@@ -27,12 +27,18 @@ import {
   SongCategory,
 } from '../types/piano';
 import type { ViolinSongCatalogEntry } from '../types/violin';
+import type { GuitarSongCatalogEntry } from '../types/guitar';
 import {
   getCachedViolinCatalogModule,
   loadViolinCatalogModule,
 } from '../data/violin/violinCatalogLoader';
+import {
+  getCachedGuitarCatalogModule,
+  loadGuitarCatalogModule,
+} from '../data/guitar/guitarCatalogLoader';
 import { useViolinMetaEn } from '../data/violin/violinMetaEnLoader';
-import { loadViolinPreviewPack } from '../utils/songPreviewPack';
+import { useGuitarMetaEn } from '../data/guitar/guitarMetaEnLoader';
+import { loadGuitarPreviewPack, loadViolinPreviewPack } from '../utils/songPreviewPack';
 import {
   ALL_DIFFICULTY_GRADES,
   DIFFICULTY_TIERS,
@@ -54,6 +60,8 @@ import {
   AppLanguage,
   CATEGORY_BADGES_BY_LANG,
   CATEGORY_LABELS_BY_LANG,
+  GUITAR_CATEGORY_BADGES_BY_LANG,
+  GUITAR_CATEGORY_LABELS_BY_LANG,
   VIOLIN_CATEGORY_BADGES_BY_LANG,
   VIOLIN_CATEGORY_LABELS_BY_LANG,
   getUiText,
@@ -106,7 +114,7 @@ export const DEFAULT_HOME_FILTERS: HomeFilterState = {
 
 const PAGE_SIZE = 100;
 
-export type InstrumentMode = 'piano' | 'violin';
+export type InstrumentMode = 'piano' | 'violin' | 'guitar';
 
 export interface HomePageProps {
   instrument?: InstrumentMode;
@@ -120,6 +128,7 @@ export interface HomePageProps {
   playCounts?: PlayCountsMap;
   onSelectSong: (entry: SongCatalogEntry) => void;
   onSelectViolinSong?: (entry: ViolinSongCatalogEntry) => void;
+  onSelectGuitarSong?: (entry: GuitarSongCatalogEntry) => void;
 }
 
 const GITHUB_REPO_URL = 'https://github.com/ypwhs/PianoVis';
@@ -633,6 +642,169 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
 
 ViolinSongCard.displayName = 'ViolinSongCard';
 
+interface GuitarSongCardProps {
+  entry: GuitarSongCatalogEntry;
+  previewNotes?: PreviewNote[];
+  detailedIntroEn?: string;
+  lang: AppLanguage;
+  playCount: number;
+  isLoading: boolean;
+  onSelect: (entry: GuitarSongCatalogEntry) => void;
+}
+
+const GuitarSongCard: React.FC<GuitarSongCardProps> = React.memo(
+  ({ entry, previewNotes, detailedIntroEn, lang, playCount, isLoading, onSelect }) => {
+    const t = getUiText(lang);
+    const estSeconds = (entry.totalBeats / Math.max(1, entry.bpm)) * 60;
+    const keyLabel =
+      lang === 'en'
+        ? entry.keySignature.labelEn
+        : formatKeySignatureBilingual(entry.keySignature);
+    const tempoLabel =
+      lang === 'en'
+        ? entry.tempoMarking
+        : formatTempoMarkingBilingual(entry.tempoMarking);
+    const badgeLabel = GUITAR_CATEGORY_BADGES_BY_LANG[lang][entry.category];
+    const diffLabel = formatGradeLabel(entry.difficulty, lang, 'short');
+    const tierColor = TIER_COLOR_BY_ID[getDifficultyTier(entry.difficulty)];
+    const primaryTitle = lang === 'en' ? entry.titleEn || entry.titleZh : entry.titleZh;
+    const secondaryTitle = lang === 'en' ? '' : entry.titleEn;
+    const displayComposer = formatComposerForLang(entry.composer, lang);
+    const enIntro = detailedIntroEn ?? entry.detailedIntroEn ?? '';
+    const displayDesc =
+      lang === 'en'
+        ? enIntro.split('\n')[0] || (!CJK_RE.test(entry.description) ? entry.description : '')
+        : entry.description;
+    const displayTags =
+      lang === 'en'
+        ? entry.techniqueFocus.filter((tag) => !CJK_RE.test(tag))
+        : entry.techniqueFocus;
+    const hasBarreCue =
+      entry.techniqueFocus.some((tag) => /横按|barre/i.test(tag)) ||
+      (entry.maxPolyphony ?? 1) >= 5;
+
+    const previewAdapter = useMemo(
+      () =>
+        ({
+          ...entry,
+          previewNotes: previewNotes ?? entry.previewNotes,
+        }) as unknown as SongCatalogEntry,
+      [entry, previewNotes],
+    );
+
+    return (
+      <button
+        type="button"
+        className={`song-card ${isLoading ? 'is-loading' : ''}`}
+        style={{ '--card-accent': entry.accentColor } as React.CSSProperties}
+        onClick={() => onSelect(entry)}
+      >
+        <div className="song-preview-wrap">
+          <SongCoverPreview entry={previewAdapter} lang={lang} />
+          <div className="song-card-top">
+            <span className={`difficulty-badge tier-${tierColor}`}>
+              <span className="tier-dot" aria-hidden="true" />
+              {diffLabel}
+            </span>
+            <span className="duration-badge">{formatTime(estSeconds)}</span>
+          </div>
+        </div>
+
+        <div className="song-title-row">
+          <h4 className="song-title-zh">{primaryTitle}</h4>
+          <span className={`cat-pill cat-guitar-${entry.category}`}>{badgeLabel}</span>
+        </div>
+        {secondaryTitle && <div className="song-title-en">{secondaryTitle}</div>}
+        <div className="song-composer">{displayComposer}</div>
+
+        <div className="song-meta-chips">
+          <span className="meta-chip" title={keyLabel}>
+            {keyLabel}
+          </span>
+          <span className="meta-chip" title={MUSIC_TERM_LABELS.timeSignature}>
+            {entry.timeSignature.numerator}/{entry.timeSignature.denominator}
+          </span>
+          <span
+            className="meta-chip"
+            style={{ whiteSpace: 'normal', lineHeight: 1.25 }}
+            title={`${entry.bpm} ${MUSIC_TERM_LABELS.bpm} · ${tempoLabel}`}
+          >
+            <Activity size={11} opacity={0.8} style={{ flexShrink: 0 }} />
+            {entry.bpm} BPM · {tempoLabel}
+          </span>
+        </div>
+
+        <p className="song-desc">{displayDesc}</p>
+
+        <div className="song-focus-row">
+          {(entry.chordCount ?? 0) > 0 && (
+            <span
+              className="guitar-poly-badge"
+              title={
+                lang === 'en'
+                  ? `${entry.chordCount} chord onsets, up to ${entry.maxPolyphony ?? 2} simultaneous strings`
+                  : `${entry.chordCount} 处和弦，最高 ${entry.maxPolyphony ?? 2} 弦齐奏`
+              }
+            >
+              {t.guitar.chordBadgeCount(entry.chordCount ?? 0)}
+            </span>
+          )}
+          {(entry.maxPolyphony ?? 1) >= 5 && (
+            <span className="guitar-poly-badge is-chord-span">
+              {t.guitar.polyChordBadge(entry.maxPolyphony ?? 6)}
+            </span>
+          )}
+          {hasBarreCue &&
+            !displayTags.some((tag) => /横按|barre/i.test(tag)) && (
+              <span className="guitar-barre-badge">{t.guitar.barreCue}</span>
+            )}
+          {displayTags.map((tag) => (
+            <span key={tag} className="focus-tag">
+              {tag}
+            </span>
+          ))}
+        </div>
+
+        <div className="song-card-footer">
+          <span className="song-note-count">
+            {t.home.noteEvents(entry.noteCount)}
+            {playCount > 0 && (
+              <span
+                className="song-play-count"
+                style={{
+                  marginLeft: 8,
+                  paddingLeft: 8,
+                  borderLeft: '1px solid var(--border-subtle)',
+                  color: 'var(--gold-bright)',
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                ▶ {playCount}
+              </span>
+            )}
+          </span>
+          <span className="play-cta">
+            {isLoading ? (
+              <>
+                <Loader2 size={13} className="spin-icon" />
+                {t.home.loading}
+              </>
+            ) : (
+              <>
+                <Play size={13} fill="currentColor" />
+                {t.home.playCta}
+              </>
+            )}
+          </span>
+        </div>
+      </button>
+    );
+  },
+);
+
+GuitarSongCard.displayName = 'GuitarSongCard';
+
 interface SongSection {
   key: string;
   title: string;
@@ -652,8 +824,12 @@ export const HomePage: React.FC<HomePageProps> = ({
   playCounts,
   onSelectSong,
   onSelectViolinSong,
+  onSelectGuitarSong,
 }) => {
   const isViolin = instrument === 'violin';
+  const isGuitar = instrument === 'guitar';
+  const isAltInstrument = isViolin || isGuitar;
+
   const [violinCatalog, setViolinCatalog] = useState<ViolinSongCatalogEntry[] | null>(
     () => getCachedViolinCatalogModule()?.VIOLIN_CATALOG ?? null,
   );
@@ -679,9 +855,37 @@ export const HomePage: React.FC<HomePageProps> = ({
       cancelled = true;
     };
   }, [isViolin, violinPreviewMap]);
+
+  const [guitarCatalog, setGuitarCatalog] = useState<GuitarSongCatalogEntry[] | null>(
+    () => getCachedGuitarCatalogModule()?.GUITAR_CATALOG ?? null,
+  );
+  useEffect(() => {
+    if (!isGuitar || guitarCatalog !== null) return;
+    let cancelled = false;
+    void loadGuitarCatalogModule().then((mod) => {
+      if (!cancelled) setGuitarCatalog(mod.GUITAR_CATALOG);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isGuitar, guitarCatalog]);
+
+  const [guitarPreviewMap, setGuitarPreviewMap] = useState<Map<string, PreviewNote[]> | null>(null);
+  useEffect(() => {
+    if (!isGuitar || guitarPreviewMap !== null) return;
+    let cancelled = false;
+    void loadGuitarPreviewPack().then((map) => {
+      if (!cancelled) setGuitarPreviewMap(map);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isGuitar, guitarPreviewMap]);
+
   const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
-  const englishMetaMap = useEnglishSongMeta(isViolin ? 'zh' : lang);
+  const englishMetaMap = useEnglishSongMeta(isAltInstrument ? 'zh' : lang);
   const violinMetaEn = useViolinMetaEn(isViolin ? lang : 'zh');
+  const guitarMetaEn = useGuitarMetaEn(isGuitar ? lang : 'zh');
   const t = getUiText(lang);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
@@ -1132,11 +1336,16 @@ export const HomePage: React.FC<HomePageProps> = ({
     else setLocalFilters(DEFAULT_HOME_FILTERS);
   }, [onFiltersChange]);
 
-  // Violin catalog filtering, composer pills & popularity ranking — driven by shared HomeFilterState
-  const violinCatalogList = violinCatalog ?? [];
-  const violinCategoryCounts = useMemo(() => {
+  // Unified string-instrument catalog filtering (Violin & Guitar share HomeFilterState)
+  const altCatalogList: (ViolinSongCatalogEntry | GuitarSongCatalogEntry)[] = isViolin
+    ? (violinCatalog ?? [])
+    : isGuitar
+      ? (guitarCatalog ?? [])
+      : [];
+
+  const altCategoryCounts = useMemo(() => {
     const counts: Record<CategoryFilter, number> = {
-      all: violinCatalogList.length,
+      all: altCatalogList.length,
       beginner: 0,
       etude: 0,
       classical: 0,
@@ -1144,16 +1353,16 @@ export const HomePage: React.FC<HomePageProps> = ({
       ost: 0,
       pop: 0,
     };
-    for (const item of violinCatalogList) {
+    for (const item of altCatalogList) {
       counts[item.category] = (counts[item.category] ?? 0) + 1;
     }
     return counts;
-  }, [violinCatalogList]);
+  }, [altCatalogList]);
 
-  const violinArtistChips = useMemo(() => {
-    if (!isViolin || !showArtistBar) return [];
+  const altArtistChips = useMemo(() => {
+    if (!isAltInstrument || !showArtistBar) return [];
     const map = new Map<string, { name: string; label: string; count: number }>();
-    for (const entry of violinCatalogList) {
+    for (const entry of altCatalogList) {
       if (entry.category !== categoryFilter) continue;
       const key = extractDisplayArtist(entry.composer);
       if (!key) continue;
@@ -1171,12 +1380,12 @@ export const HomePage: React.FC<HomePageProps> = ({
     return Array.from(map.values()).sort(
       (a, b) => b.count - a.count || a.label.localeCompare(b.label),
     );
-  }, [isViolin, showArtistBar, violinCatalogList, categoryFilter, lang]);
+  }, [isAltInstrument, showArtistBar, altCatalogList, categoryFilter, lang]);
 
-  const filteredViolinSongs = useMemo(() => {
-    if (!isViolin) return [];
+  const filteredAltSongs = useMemo(() => {
+    if (!isAltInstrument) return [];
     const variants = buildSearchVariants(query);
-    const filtered = violinCatalogList.filter((entry) => {
+    const filtered = altCatalogList.filter((entry) => {
       if (categoryFilter !== 'all' && entry.category !== categoryFilter) return false;
       if (showArtistBar && artistFilter !== 'all') {
         if (extractDisplayArtist(entry.composer) !== artistFilter) return false;
@@ -1227,8 +1436,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       return 0;
     });
   }, [
-    isViolin,
-    violinCatalogList,
+    isAltInstrument,
+    altCatalogList,
     categoryFilter,
     showArtistBar,
     artistFilter,
@@ -1240,20 +1449,20 @@ export const HomePage: React.FC<HomePageProps> = ({
     playCounts,
   ]);
 
-  // Unified counts, artist bar, and pagination shared by Piano and Violin
-  const activeCategoryCounts = isViolin ? violinCategoryCounts : categoryCounts;
-  const activeArtistChips = isViolin ? violinArtistChips : artistChipItems;
-  const activePageSize = isViolin ? VIOLIN_PAGE_SIZE : PAGE_SIZE;
-  const activeOrderedCount = isViolin ? filteredViolinSongs.length : orderedCount;
-  const activeTotalCatalog = isViolin ? violinCatalogList.length : SONG_CATALOG.length;
+  // Unified counts, artist bar, and pagination shared by Piano, Violin, and Guitar
+  const activeCategoryCounts = isAltInstrument ? altCategoryCounts : categoryCounts;
+  const activeArtistChips = isAltInstrument ? altArtistChips : artistChipItems;
+  const activePageSize = isAltInstrument ? VIOLIN_PAGE_SIZE : PAGE_SIZE;
+  const activeOrderedCount = isAltInstrument ? filteredAltSongs.length : orderedCount;
+  const activeTotalCatalog = isAltInstrument ? altCatalogList.length : SONG_CATALOG.length;
   const activeTotalPages = Math.max(1, Math.ceil(activeOrderedCount / activePageSize));
   const activeSafePage = Math.max(1, Math.min(requestedPage, activeTotalPages));
   const activePageStartIdx = (activeSafePage - 1) * activePageSize;
   const activePageEndIdx = Math.min(activeOrderedCount, activePageStartIdx + activePageSize);
 
-  const pagedViolinSongs = useMemo(
-    () => (isViolin ? filteredViolinSongs.slice(activePageStartIdx, activePageEndIdx) : []),
-    [isViolin, filteredViolinSongs, activePageStartIdx, activePageEndIdx],
+  const pagedAltSongs = useMemo(
+    () => (isAltInstrument ? filteredAltSongs.slice(activePageStartIdx, activePageEndIdx) : []),
+    [isAltInstrument, filteredAltSongs, activePageStartIdx, activePageEndIdx],
   );
 
   const activePageNumbers = useMemo<(number | 'ellipsis-start' | 'ellipsis-end')[]>(() => {
@@ -1341,8 +1550,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={!isViolin}
-                  className={`instrument-switch-btn ${!isViolin ? 'active' : ''}`}
+                  aria-selected={instrument === 'piano'}
+                  className={`instrument-switch-btn ${instrument === 'piano' ? 'active' : ''}`}
                   onClick={() => onSwitchInstrument('piano')}
                 >
                   {t.violin.instrumentPiano}
@@ -1352,32 +1561,55 @@ export const HomePage: React.FC<HomePageProps> = ({
                   role="tab"
                   aria-selected={isViolin}
                   className={`instrument-switch-btn ${isViolin ? 'active' : ''}`}
-                  onMouseEnter={() => void loadViolinCatalogModule()}
-                  onFocus={() => void loadViolinCatalogModule()}
+                  onMouseEnter={() => {
+                    void loadViolinCatalogModule();
+                    void loadViolinPreviewPack();
+                  }}
+                  onFocus={() => {
+                    void loadViolinCatalogModule();
+                    void loadViolinPreviewPack();
+                  }}
                   onClick={() => onSwitchInstrument('violin')}
                 >
                   {t.violin.instrumentViolin}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isGuitar}
+                  className={`instrument-switch-btn ${isGuitar ? 'active' : ''}`}
+                  onMouseEnter={() => {
+                    void loadGuitarCatalogModule();
+                    void loadGuitarPreviewPack();
+                  }}
+                  onFocus={() => {
+                    void loadGuitarCatalogModule();
+                    void loadGuitarPreviewPack();
+                  }}
+                  onClick={() => onSwitchInstrument('guitar')}
+                >
+                  {t.guitar.instrumentGuitar}
                 </button>
               </div>
             )}
 
             <span className="home-brand-divider" aria-hidden="true" />
             <p className="home-subtitle">
-              {isViolin ? t.violin.subtitle : t.home.subtitle}
+              {isGuitar ? t.guitar.subtitle : isViolin ? t.violin.subtitle : t.home.subtitle}
             </p>
 
             <div className="feature-pills" role="list">
               <span className="feature-pill" role="listitem">
                 <Sparkles size={11} />
-                {isViolin ? t.violin.pillStrings : t.home.pill3dKeys}
+                {isGuitar ? t.guitar.pillStrings : isViolin ? t.violin.pillStrings : t.home.pill3dKeys}
               </span>
               <span className="feature-pill" role="listitem">
                 <Hand size={11} />
-                {isViolin ? t.violin.pillBowing : t.home.pillHands}
+                {isGuitar ? t.guitar.pillTab : isViolin ? t.violin.pillBowing : t.home.pillHands}
               </span>
               <span className="feature-pill" role="listitem">
                 <Music size={11} />
-                {isViolin ? t.violin.pillModes : t.home.pillModes}
+                {isGuitar ? t.guitar.pillModes : isViolin ? t.violin.pillModes : t.home.pillModes}
               </span>
             </div>
           </header>
@@ -1424,9 +1656,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                 const tabLabel =
                   tab.value === 'all'
                     ? t.home.all
-                    : isViolin
-                      ? VIOLIN_CATEGORY_LABELS_BY_LANG[lang][tab.value]
-                      : CATEGORY_LABELS_BY_LANG[lang][tab.value];
+                    : isGuitar
+                      ? GUITAR_CATEGORY_LABELS_BY_LANG[lang][tab.value]
+                      : isViolin
+                        ? VIOLIN_CATEGORY_LABELS_BY_LANG[lang][tab.value]
+                        : CATEGORY_LABELS_BY_LANG[lang][tab.value];
                 return (
                   <button
                     key={tab.value}
@@ -1443,7 +1677,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               })}
             </div>
 
-            {!isViolin && (
+            {!isAltInstrument && (
             <div className="catalog-toolbar-right">
               <div className="segmented group-mode-segmented" role="group" aria-label={lang === 'en' ? 'Grouping' : '分区方式'}>
                 {GROUP_MODE_OPTIONS.map((opt) => (
@@ -1471,7 +1705,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="search-input"
                 value={query}
                 onChange={(e) => updateFilters({ searchQuery: e.target.value })}
-                placeholder={isViolin ? t.violin.searchPlaceholder : t.home.searchPlaceholder}
+                placeholder={
+                  isGuitar
+                    ? t.guitar.searchPlaceholder
+                    : isViolin
+                      ? t.violin.searchPlaceholder
+                      : t.home.searchPlaceholder
+                }
                 aria-label={t.home.searchAria}
               />
               {query && (
@@ -1670,7 +1910,13 @@ export const HomePage: React.FC<HomePageProps> = ({
 
         <section
           className="repertoire-section"
-          aria-label={isViolin ? t.violin.repertoireHeading : t.home.repertoireHeading}
+          aria-label={
+            isGuitar
+              ? t.guitar.repertoireHeading
+              : isViolin
+                ? t.violin.repertoireHeading
+                : t.home.repertoireHeading
+          }
         >
 
           {/* Pop Artist / Etude Method / Modern, OST & Classical Composer Chip Bar */}
@@ -1795,7 +2041,11 @@ export const HomePage: React.FC<HomePageProps> = ({
           {/* Summary Row */}
           <div ref={resultsTopRef} className="section-header">
             <h2 className="section-title">
-              {isViolin ? t.violin.repertoireHeading : t.home.repertoireHeading}
+              {isGuitar
+                ? t.guitar.repertoireHeading
+                : isViolin
+                  ? t.violin.repertoireHeading
+                  : t.home.repertoireHeading}
               <span className="section-count-pill">
                 {activeOrderedCount > activePageSize
                   ? lang === 'en'
@@ -1804,7 +2054,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   : t.home.showingCount(activeOrderedCount, activeTotalCatalog)}
               </span>
             </h2>
-            {!isViolin && (
+            {!isAltInstrument && (
             <div className="section-meta">
               <div className="hand-dot-legend">
                 <span className="legend-item">
@@ -1820,7 +2070,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             )}
           </div>
 
-          {!isViolin && isCrossCategoryFallback && (
+          {!isAltInstrument && isCrossCategoryFallback && (
             <div className="fallback-search-banner" role="status">
               <span>
                 {lang === 'en'
@@ -1844,12 +2094,12 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           )}
 
-          {isViolin && violinCatalog === null ? (
+          {(isViolin && violinCatalog === null) || (isGuitar && guitarCatalog === null) ? (
             <div className="empty-catalog-state">
               <Loader2 size={20} className="spin-icon" aria-hidden="true" />
               <p>{t.home.loading}</p>
             </div>
-          ) : (isViolin ? pagedViolinSongs.length === 0 : sections.length === 0) ? (
+          ) : (isAltInstrument ? pagedAltSongs.length === 0 : sections.length === 0) ? (
             <div className="empty-catalog-state">
               <p>{t.home.noMatches}</p>
               <button type="button" className="play-cta" onClick={handleResetFilters}>
@@ -1859,7 +2109,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           ) : isViolin ? (
             <div className="song-grid">
-              {pagedViolinSongs.map((entry) => (
+              {(pagedAltSongs as ViolinSongCatalogEntry[]).map((entry) => (
                 <ViolinSongCard
                   key={entry.id}
                   entry={entry}
@@ -1869,6 +2119,21 @@ export const HomePage: React.FC<HomePageProps> = ({
                   playCount={playCounts?.[entry.id]?.count ?? 0}
                   isLoading={loadingSongId === entry.id}
                   onSelect={(item) => onSelectViolinSong?.(item)}
+                />
+              ))}
+            </div>
+          ) : isGuitar ? (
+            <div className="song-grid">
+              {(pagedAltSongs as GuitarSongCatalogEntry[]).map((entry) => (
+                <GuitarSongCard
+                  key={entry.id}
+                  entry={entry}
+                  previewNotes={guitarPreviewMap?.get(entry.id)}
+                  detailedIntroEn={guitarMetaEn?.[entry.id]?.detailedIntroEn}
+                  lang={lang}
+                  playCount={playCounts?.[entry.id]?.count ?? 0}
+                  isLoading={loadingSongId === entry.id}
+                  onSelect={(item) => onSelectGuitarSong?.(item)}
                 />
               ))}
             </div>
@@ -1969,7 +2234,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         </section>
 
         <footer className="home-footer">
-          {isViolin ? (
+          {isGuitar ? (
+            <span>{t.guitar.footerHint}</span>
+          ) : isViolin ? (
             <span>{t.violin.footerHint}</span>
           ) : (
             <>

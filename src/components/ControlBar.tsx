@@ -50,7 +50,7 @@ export interface ControlBarProps {
     ((beat: number, timeSec: number, totalBeats: number) => void) | null
   >;
   settings: VisualizerSettings;
-  instrument?: 'piano' | 'violin';
+  instrument?: 'piano' | 'violin' | 'guitar';
   customCameraOptions?: readonly ControlBarCameraOption[];
   activeCameraValue?: string;
   onSelectCamera?: (value: string) => void;
@@ -95,7 +95,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   pedalUpdaterRef,
   onManualPedalChange,
 }) => {
-  const isViolin = instrument === 'violin';
+  const isNonPiano = instrument === 'violin' || instrument === 'guitar';
   const { lang } = useAppPreferences();
   const text = getUiText(lang);
   const cb = text.controlBar;
@@ -584,7 +584,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
         <div className="controls-secondary-scroll">
           {/* Practice Hand + Note Badge Mode + Metronome + Camera */}
           <div className="controls-group controls-group-center">
-          {!isViolin && (
+          {!isNonPiano && (
             <>
               <div className="segmented" role="group" aria-label={cb.handsAria}>
                 {handOptions.map((opt) => (
@@ -639,7 +639,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             <Timer size={16} />
           </button>
 
-          {!isViolin && (
+          {!isNonPiano && (
             <button
               type="button"
               className={`btn-vocal-toggle ${settings.vocalSolfegeMode !== 'off' ? 'active' : ''}`}

@@ -1,25 +1,39 @@
 import Foundation
+import Metal
 import SceneKit
 import UIKit
 import simd
 
-/// Pre-allocated, zero-churn 3D waterfall cascade aligned 1:1 with the 88 piano keys.
-/// Renders chamfered glass ribbon note bars with custom Metal lighting (`bodyShade`,
-/// `leadGlow`, Fresnel rim, and horizon dissolve), glowing leading-edge `tip` strips,
-/// scrolling measure/beat grid lines, luminous strike rail with additive impact `spark`
-/// blooms, chord-symbol & single-note pill badges, and full dark/light theme sync.
+/// Pre-allocated, batched, zero-churn 3D waterfall cascade aligned 1:1 with the 88 piano keys.
+/// Collapses all visible chamfered note bars, leading `tip` strips, scrolling measure/beat
+/// grid lines, impact `spark` blooms, and common finger badges (`L|1..5`, `R|1..5`) into
+/// single dynamic batched `SCNNode`s backed by 3-slot shared `MTLBuffer` rings and shared
+/// materials, preserving 1:1 hand colors, velocity shading, `leadGlow`, Fresnel rim,
+/// horizon dissolve, dark/light themes, and a small <= 12-node recycled pool for dynamic
+/// chord-symbol pills.
 final class WaterfallNotes3DNode: SCNNode {
     static let runwayLength: Float = 13.5
     static let runwayTiltX: Float = 0.14
     static let baseSpeedUnit: Float = 1.18
 
+    private static let ringSlotCount: Int = 3
     private static let barPoolSize: Int = 180
-    private static let badgePoolSize: Int = 64
+    private static let fingerBadgePoolSize: Int = 64
+    private static let chordBadgePoolSize: Int = 12
     private static let measureLinePoolSize: Int = 24
     private static let beatLinePoolSize: Int = 64
+    private static let gridPoolSize: Int = measureLinePoolSize + beatLinePoolSize
     private static let sparkPoolSize: Int = 32
+
+    private static let barFloatsPerVertex: Int = 12      // pos3 + norm3 + uv2 + attr4
+    private static let quadFloatsPerVertex: Int = 9      // pos3 + uv2 + color4
+    private static let billboardFloatsPerVertex: Int = 12 // center3 + cornerOffset3 + uv2 + color4
+
     private static let chordBadgeHeight: Float = 0.33
     private static let minChordHeight: Float = 0.21
+    private static let atlasCols: Int = 5
+    private static let atlasRows: Int = 2
+    private static let atlasCellPx: CGFloat = 128
 
     // Linear-space hand colors matching PianoKeyboard3D.ts (COLOR_RH / COLOR_LH)
     private static let rhBaseLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.961, 0.620, 0.043))   // #f59e0b
@@ -29,31 +43,62 @@ final class WaterfallNotes3DNode: SCNNode {
     private static let darkHorizonLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.035, 0.047, 0.078))  // #090c14
     private static let lightHorizonLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.886, 0.906, 0.941)) // #e2e7f0
 
+    private static let darkMeasureLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.996, 0.953, 0.780))  // #fef3c7
+    private static let darkBeatLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.580, 0.639, 0.722))     // #94a3b8
+    private static let lightMeasureLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.580, 0.639, 0.722)) // #94a3b8
+    private static let lightBeatLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.796, 0.835, 0.882))    // #cbd5e1
+
+    // MARK: - Metal Shader Modifiers
+
+    private static let barGeometryModifier = """
+    #pragma arguments
+    float3 pvRhBaseCol;
+    float3 pvRhBrightCol;
+    float3 pvLhBaseCol;
+    float3 pvLhBrightCol;
+    #pragma varyings
+    float4 pvDiffAndAct;
+    float4 pvEmisData;
+    float3 pvSpecTint;
+    float4 pvBarMeta;
+    float3 pvKeyDirView;
+    float3 pvRimDirView;
+    #pragma body
+    float pvHand = _geometry.color.x;
+    float pvVel = _geometry.color.y;
+    float pvAct = _geometry.color.z;
+    float pvHorizonNorm = _geometry.color.w;
+    float3 pvBaseCol = mix(pvLhBaseCol, pvRhBaseCol, pvHand);
+    float3 pvBrightCol = mix(pvLhBrightCol, pvRhBrightCol, pvHand);
+    float3 pvDiffuseCol = mix(pvBaseCol, pvBrightCol, mix(0.12 + pvVel * 0.30, 0.62, pvAct));
+    float3 pvEmisCol = mix(pvBaseCol, pvBrightCol, pvAct);
+    float pvEmisInt = mix(0.25 + pvVel * 0.45, 0.95 + pvVel * 0.55, pvAct);
+    float pvBaseAlpha = mix(0.72 + pvVel * 0.22, 0.96, pvAct);
+    out.pvDiffAndAct = float4(pvDiffuseCol, pvAct);
+    out.pvEmisData = float4(pvEmisCol, pvEmisInt * 0.58);
+    out.pvSpecTint = mix(pvBrightCol, float3(1.0), 0.55);
+    out.pvBarMeta = float4(clamp(_geometry.texcoords[0].x, 0.0, 1.0), clamp(_geometry.texcoords[0].y, 0.0, 1.0), pvHorizonNorm, pvBaseAlpha);
+    out.pvKeyDirView = (scn_frame.viewTransform * float4(0.24077, 0.90289, 0.36116, 0.0)).xyz;
+    out.pvRimDirView = (scn_frame.viewTransform * float4(-0.68204, 0.44132, -0.58174, 0.0)).xyz;
+    """
+
     private static let barFragmentModifier = """
     #pragma arguments
-    float4 pvBarParams;
-    float4 pvAlphaParams;
-    float3 pvBaseCol;
-    float3 pvBrightCol;
     float3 pvHorizonCol;
+    float pvVisAlpha;
+    float pvExposure;
     #pragma transparent
     #pragma body
-    float pvHeightFrac = clamp(_surface.diffuseTexcoord.x, 0.0, 1.0);
-    float pvZFrac = clamp(_surface.diffuseTexcoord.y, 0.0, 1.0);
-    float pvDist = max(0.0, pvBarParams.x + pvZFrac * pvBarParams.y);
-    float pvHorizonFade = clamp((13.5 - pvDist) / 2.2, 0.0, 1.0);
-    float pvVel = pvBarParams.z;
-    float pvIsActive = pvBarParams.w;
-
-    float3 pvDiffuseCol = mix(pvBaseCol, pvBrightCol, mix(0.12 + pvVel * 0.30, 0.62, pvIsActive));
-    float3 pvEmisCol = mix(pvBaseCol, pvBrightCol, pvIsActive);
-    float pvEmisInt = mix(0.25 + pvVel * 0.45, 0.95 + pvVel * 0.55, pvIsActive);
+    float pvHeightFrac = in.pvBarMeta.x;
+    float pvZFrac = in.pvBarMeta.y;
+    float pvHorizonFade = clamp(in.pvBarMeta.z, 0.0, 1.0);
+    float pvBaseAlpha = in.pvBarMeta.w;
+    float pvAct = in.pvDiffAndAct.w;
 
     float3 pvN = normalize(_surface.normal);
     float3 pvViewDir = normalize(_surface.view);
-
-    float3 pvKeyDir = normalize((scn_frame.viewTransform * float4(0.24077, 0.90289, 0.36116, 0.0)).xyz);
-    float3 pvRimDir = normalize((scn_frame.viewTransform * float4(-0.68204, 0.44132, -0.58174, 0.0)).xyz);
+    float3 pvKeyDir = normalize(in.pvKeyDirView);
+    float3 pvRimDir = normalize(in.pvRimDirView);
 
     float pvKeyDiff = max(dot(pvN, pvKeyDir), 0.0);
     float pvRimDiff = max(dot(pvN, pvRimDir), 0.0);
@@ -62,92 +107,390 @@ final class WaterfallNotes3DNode: SCNNode {
     float pvNh = max(dot(pvN, pvHalfKey), 0.0001);
     float pvNh2 = pvNh * pvNh;
     float pvNh4 = pvNh2 * pvNh2;
-    float pvNh7 = pvNh4 * pvNh2 * pvNh;
-    float pvNh14 = pvNh7 * pvNh7;
-    float pvSpec = (pvNh14 * pvNh14) * 0.58;
+    float pvNh8 = pvNh4 * pvNh4;
+    float pvNh16 = pvNh8 * pvNh8;
+    float pvSpec = (pvNh16 * pvNh8 * pvNh4) * 0.58;
 
-    float pvNv = max(1.0 - max(dot(pvN, pvViewDir), 0.0), 0.0001);
-    float pvFresnel = pvNv * pvNv * sqrt(pvNv);
+    float pvNv = max(1.0 - max(dot(pvN, pvViewDir), 0.0), 0.0);
+    float pvFresnel = pvNv * pvNv * (0.5 + 0.5 * pvNv);
 
     float pvBodyShade = 0.72 + pvHeightFrac * 0.28;
-    float pvLeadGlow = smoothstep(-0.22, 0.0, -pvZFrac) * mix(0.18, 0.42, pvIsActive);
+    float pvLeadGlow = (1.0 - smoothstep(0.0, 0.22, pvZFrac)) * mix(0.18, 0.42, pvAct);
 
-    float3 pvLit = pvDiffuseCol * pvBodyShade * (0.36 + pvKeyDiff * 0.78 + pvRimDiff * 0.24);
-    pvLit += pvEmisCol * (pvEmisInt * 0.58 + pvLeadGlow);
-    pvLit += mix(pvBrightCol, float3(1.0), 0.55) * (pvSpec + pvFresnel * 0.22);
+    float3 pvLit = in.pvDiffAndAct.xyz * pvBodyShade * (0.36 + pvKeyDiff * 0.78 + pvRimDiff * 0.24);
+    pvLit += in.pvEmisData.xyz * (in.pvEmisData.w + pvLeadGlow);
+    pvLit += in.pvSpecTint * (pvSpec + pvFresnel * 0.22);
 
-    float pvBaseAlpha = pvAlphaParams.x;
-    float pvVisAlpha = pvAlphaParams.y;
-    float pvExposure = pvAlphaParams.z;
-
-    float3 pvC = max(pvLit, float3(0.0)) * (pvExposure / 0.6);
-    float3 pvV = float3(
-        dot(float3(0.59719, 0.35458, 0.04823), pvC),
-        dot(float3(0.07600, 0.90834, 0.01566), pvC),
-        dot(float3(0.02840, 0.13383, 0.83777), pvC)
-    );
-    float3 pvA = pvV * (pvV + 0.0245786) - 0.000090537;
-    float3 pvB = pvV * (0.983729 * pvV + 0.4329510) + 0.238081;
-    float3 pvR = pvA / pvB;
-    float3 pvMapped = clamp(float3(
-        dot(float3( 1.60475, -0.53108, -0.07367), pvR),
-        dot(float3(-0.10208,  1.10813, -0.00605), pvR),
-        dot(float3(-0.00327, -0.07276,  1.07602), pvR)
-    ), 0.0, 1.0);
+    float3 pvC = max(pvLit, float3(0.0)) * pvExposure;
+    float3 pvMapped = clamp((pvC * (2.51 * pvC + 0.03)) / (pvC * (2.43 * pvC + 0.59) + 0.14), 0.0, 1.0);
 
     float3 pvDissolved = mix(pvHorizonCol, pvMapped, pvBaseAlpha * pvHorizonFade);
     _output.color = float4(pvDissolved * pvVisAlpha, pvVisAlpha);
     """
+
+    private static let quadColorGeometryModifier = """
+    #pragma varyings
+    float4 pvQuadColor;
+    #pragma body
+    out.pvQuadColor = _geometry.color;
+    """
+
+    private static let gridFragmentModifier = """
+    #pragma transparent
+    #pragma body
+    float pvAlpha = in.pvQuadColor.a;
+    _output.color = float4(in.pvQuadColor.rgb * pvAlpha, pvAlpha);
+    """
+
+    private static let maskTintFragmentModifier = """
+    #pragma transparent
+    #pragma body
+    float pvAlpha = _surface.diffuse.a * in.pvQuadColor.a;
+    _output.color = float4(in.pvQuadColor.rgb * pvAlpha, pvAlpha);
+    """
+
+    private static let billboardGeometryModifier = """
+    #pragma varyings
+    float4 pvQuadColor;
+    #pragma body
+    float4 pvViewCenter = scn_node.modelViewTransform * float4(_geometry.position.xyz, 1.0);
+    pvViewCenter.xy += _geometry.normal.xy;
+    _geometry.position = scn_node.inverseModelViewTransform * pvViewCenter;
+    out.pvQuadColor = _geometry.color;
+    """
+
+    private static let atlasBadgeFragmentModifier = """
+    #pragma transparent
+    #pragma body
+    float4 pvTex = _surface.diffuse;
+    _output.color = pvTex * in.pvQuadColor.a;
+    """
+
+    // MARK: - Precomputed Unit Chamfered Bar Template
+
+    private struct UnitBarTemplate {
+        let positions: [SIMD3<Float>]
+        let normals: [SIMD3<Float>]
+        let uvs: [SIMD2<Float>]
+        let indices: [UInt16]
+        let vertexCount: Int
+        let triangleCount: Int
+    }
+
+    // MARK: - 3-Slot Shared Metal Buffer Ring for Zero-Churn Dynamic Batching
+
+    private final class DynamicMeshRing {
+        private enum VertexLayout {
+            case bar       // 12 floats: pos3 + norm3 + uv2 + color4
+            case quad      // 9 floats:  pos3 + uv2 + color4
+            case billboard // 12 floats: center3 + offset3 + uv2 + color4
+        }
+
+        private let layout: VertexLayout
+        private let material: SCNMaterial
+        private let maxVertices: Int
+        private let floatStride: Int
+        private let trisPerItem: Int
+        private let indexData: Data
+        private let maxTriangles: Int
+        private let boundsMin: SCNVector3
+        private let boundsMax: SCNVector3
+
+        private var metalBuffers: [MTLBuffer] = []
+        private var geometries: [SCNGeometry] = []
+        private var elements: [SCNGeometryElement] = []
+        private var fallbackDatas: [Data] = []
+        private var slotIndex: Int = 0
+        private let usesMetalRing: Bool
+
+        init(
+            device: MTLDevice?,
+            material: SCNMaterial,
+            maxItems: Int,
+            vertsPerItem: Int,
+            trisPerItem: Int,
+            indices: [UInt16],
+            floatStride: Int,
+            hasNormal: Bool,
+            boundsMin: SCNVector3,
+            boundsMax: SCNVector3
+        ) {
+            self.material = material
+            self.maxVertices = maxItems * vertsPerItem
+            self.floatStride = floatStride
+            self.trisPerItem = trisPerItem
+            self.maxTriangles = maxItems * trisPerItem
+            self.indexData = indices.withUnsafeBufferPointer { Data(buffer: $0) }
+            self.boundsMin = boundsMin
+            self.boundsMax = boundsMax
+            if hasNormal {
+                self.layout = floatStride == 12 ? .bar : .billboard
+            } else {
+                self.layout = .quad
+            }
+
+            let byteStride = floatStride * MemoryLayout<Float>.size
+            let byteCount = maxVertices * byteStride
+
+            if let mtlDevice = device {
+                var allAllocated = true
+                var bufs: [MTLBuffer] = []
+                bufs.reserveCapacity(WaterfallNotes3DNode.ringSlotCount)
+                for _ in 0..<WaterfallNotes3DNode.ringSlotCount {
+                    guard let buf = mtlDevice.makeBuffer(length: byteCount, options: .storageModeShared) else {
+                        allAllocated = false
+                        break
+                    }
+                    bufs.append(buf)
+                }
+                if allAllocated {
+                    self.metalBuffers = bufs
+                    self.usesMetalRing = true
+                    self.geometries.reserveCapacity(WaterfallNotes3DNode.ringSlotCount)
+                    self.elements.reserveCapacity(WaterfallNotes3DNode.ringSlotCount)
+                    for slot in 0..<WaterfallNotes3DNode.ringSlotCount {
+                        let buf = bufs[slot]
+                        let sources = Self.makeBufferSources(
+                            buffer: buf,
+                            vertexCount: maxVertices,
+                            byteStride: byteStride,
+                            hasNormal: hasNormal
+                        )
+                        let elem = SCNGeometryElement(
+                            data: indexData,
+                            primitiveType: .triangles,
+                            primitiveCount: maxTriangles,
+                            bytesPerIndex: MemoryLayout<UInt16>.size
+                        )
+                        let geom = SCNGeometry(sources: sources, elements: [elem])
+                        geom.materials = [material]
+                        geom.boundingBox = (min: boundsMin, max: boundsMax)
+                        self.elements.append(elem)
+                        self.geometries.append(geom)
+                    }
+                    return
+                }
+            }
+
+            self.usesMetalRing = false
+            self.fallbackDatas = (0..<WaterfallNotes3DNode.ringSlotCount).map { _ in
+                Data(count: byteCount)
+            }
+        }
+
+        func writeAndCommit(
+            node: SCNNode,
+            itemCount: Int,
+            writer: (UnsafeMutablePointer<Float>) -> Void
+        ) {
+            guard itemCount > 0 else {
+                if !node.isHidden {
+                    node.isHidden = true
+                }
+                return
+            }
+
+            slotIndex = (slotIndex + 1) % WaterfallNotes3DNode.ringSlotCount
+            let primCount = itemCount * trisPerItem
+            let totalFloats = maxVertices * floatStride
+
+            if usesMetalRing {
+                let floatPtr = metalBuffers[slotIndex].contents().bindMemory(to: Float.self, capacity: totalFloats)
+                writer(floatPtr)
+                elements[slotIndex].primitiveRange = NSRange(location: 0, length: primCount)
+                if node.geometry !== geometries[slotIndex] {
+                    node.geometry = geometries[slotIndex]
+                }
+            } else {
+                let hasNormal = layout != .quad
+                let byteStride = floatStride * MemoryLayout<Float>.size
+                fallbackDatas[slotIndex].withUnsafeMutableBytes { rawBuf in
+                    if let base = rawBuf.baseAddress {
+                        writer(base.bindMemory(to: Float.self, capacity: totalFloats))
+                    }
+                }
+                let dataCopy = fallbackDatas[slotIndex]
+                let sources = Self.makeDataSources(
+                    data: dataCopy,
+                    vertexCount: maxVertices,
+                    byteStride: byteStride,
+                    hasNormal: hasNormal
+                )
+                let elem = SCNGeometryElement(
+                    data: indexData,
+                    primitiveType: .triangles,
+                    primitiveCount: maxTriangles,
+                    bytesPerIndex: MemoryLayout<UInt16>.size
+                )
+                elem.primitiveRange = NSRange(location: 0, length: primCount)
+                let geom = SCNGeometry(sources: sources, elements: [elem])
+                geom.materials = [material]
+                geom.boundingBox = (min: boundsMin, max: boundsMax)
+                node.geometry = geom
+            }
+
+            if node.isHidden {
+                node.isHidden = false
+            }
+        }
+
+        private static func makeBufferSources(
+            buffer: MTLBuffer,
+            vertexCount: Int,
+            byteStride: Int,
+            hasNormal: Bool
+        ) -> [SCNGeometrySource] {
+            if hasNormal {
+                return [
+                    SCNGeometrySource(buffer: buffer, vertexFormat: .float3, semantic: .vertex, vertexCount: vertexCount, dataOffset: 0, dataStride: byteStride),
+                    SCNGeometrySource(buffer: buffer, vertexFormat: .float3, semantic: .normal, vertexCount: vertexCount, dataOffset: 12, dataStride: byteStride),
+                    SCNGeometrySource(buffer: buffer, vertexFormat: .float2, semantic: .texcoord, vertexCount: vertexCount, dataOffset: 24, dataStride: byteStride),
+                    SCNGeometrySource(buffer: buffer, vertexFormat: .float4, semantic: .color, vertexCount: vertexCount, dataOffset: 32, dataStride: byteStride),
+                ]
+            } else {
+                return [
+                    SCNGeometrySource(buffer: buffer, vertexFormat: .float3, semantic: .vertex, vertexCount: vertexCount, dataOffset: 0, dataStride: byteStride),
+                    SCNGeometrySource(buffer: buffer, vertexFormat: .float2, semantic: .texcoord, vertexCount: vertexCount, dataOffset: 12, dataStride: byteStride),
+                    SCNGeometrySource(buffer: buffer, vertexFormat: .float4, semantic: .color, vertexCount: vertexCount, dataOffset: 20, dataStride: byteStride),
+                ]
+            }
+        }
+
+        private static func makeDataSources(
+            data: Data,
+            vertexCount: Int,
+            byteStride: Int,
+            hasNormal: Bool
+        ) -> [SCNGeometrySource] {
+            let floatSize = MemoryLayout<Float>.size
+            if hasNormal {
+                return [
+                    SCNGeometrySource(data: data, semantic: .vertex, vectorCount: vertexCount, usesFloatComponents: true, componentsPerVector: 3, bytesPerComponent: floatSize, dataOffset: 0, dataStride: byteStride),
+                    SCNGeometrySource(data: data, semantic: .normal, vectorCount: vertexCount, usesFloatComponents: true, componentsPerVector: 3, bytesPerComponent: floatSize, dataOffset: 12, dataStride: byteStride),
+                    SCNGeometrySource(data: data, semantic: .texcoord, vectorCount: vertexCount, usesFloatComponents: true, componentsPerVector: 2, bytesPerComponent: floatSize, dataOffset: 24, dataStride: byteStride),
+                    SCNGeometrySource(data: data, semantic: .color, vectorCount: vertexCount, usesFloatComponents: true, componentsPerVector: 4, bytesPerComponent: floatSize, dataOffset: 32, dataStride: byteStride),
+                ]
+            } else {
+                return [
+                    SCNGeometrySource(data: data, semantic: .vertex, vectorCount: vertexCount, usesFloatComponents: true, componentsPerVector: 3, bytesPerComponent: floatSize, dataOffset: 0, dataStride: byteStride),
+                    SCNGeometrySource(data: data, semantic: .texcoord, vectorCount: vertexCount, usesFloatComponents: true, componentsPerVector: 2, bytesPerComponent: floatSize, dataOffset: 12, dataStride: byteStride),
+                    SCNGeometrySource(data: data, semantic: .color, vectorCount: vertexCount, usesFloatComponents: true, componentsPerVector: 4, bytesPerComponent: floatSize, dataOffset: 20, dataStride: byteStride),
+                ]
+            }
+        }
+    }
+
+    // MARK: - Scene Hierarchy & Shared Materials
 
     private let runwayNode = SCNNode()
 
     private let backdropMaterial = SCNMaterial()
     private let darkBackdropImage: UIImage
     private let lightBackdropImage: UIImage
-    private let measureMaterial = SCNMaterial()
-    private let beatMaterial = SCNMaterial()
     private let strikeRailMaterial = SCNMaterial()
     private let strikeHaloMaterial = SCNMaterial()
     private let sparkImage: UIImage
     private let tipImage: UIImage
     private let whitePixelImage: UIImage
+    private let fingerBadgeAtlasImage: UIImage
 
-    // Pre-allocated node & material pools
-    private var barNodes: [SCNNode] = []
-    private var barMaterials: [SCNMaterial] = []
-    private var barHandAssigned: [Int] = [] // -1 unset, 0 left, 1 right
-    private var barLastAlphaParams: [SIMD3<Float>] = []
+    private let barMaterial = SCNMaterial()
+    private let tipMaterial = SCNMaterial()
+    private let gridMaterial = SCNMaterial()
+    private let sparkMaterial = SCNMaterial()
+    private let fingerBadgeMaterial = SCNMaterial()
 
-    private var tipNodes: [SCNNode] = []
-    private var tipMaterials: [SCNMaterial] = []
-    private var tipHandAssigned: [Int] = []
-    private var tipLastOpacity: [Float] = []
+    private let batchedBarsNode = SCNNode()
+    private let batchedTipsNode = SCNNode()
+    private let batchedGridNode = SCNNode()
+    private let batchedSparksNode = SCNNode()
+    private let batchedFingerBadgesNode = SCNNode()
 
-    private var badgeNodes: [SCNNode] = []
-    private var badgeMaterials: [SCNMaterial] = []
-    private var badgeAssignedKeys: [String] = []
-    private var badgeLastOpacity: [Float] = []
+    private let unitBarTemplate: UnitBarTemplate
+    private let barRing: DynamicMeshRing
+    private let tipRing: DynamicMeshRing
+    private let gridRing: DynamicMeshRing
+    private let sparkRing: DynamicMeshRing
+    private let fingerBadgeRing: DynamicMeshRing
 
-    private var measureLineNodes: [SCNNode] = []
-    private var measureLastOpacity: [Float] = []
-    private var beatLineNodes: [SCNNode] = []
-    private var beatLastOpacity: [Float] = []
+    // Small recycled pool (<= 12 nodes) strictly for dynamic chord-symbol & non-finger pills
+    private var chordBadgeNodes: [SCNNode] = []
+    private var chordBadgeMaterials: [SCNMaterial] = []
+    private var chordBadgeAssignedKeys: [String] = []
+    private var chordBadgeLastOpacity: [Float] = []
 
-    private var sparkNodes: [SCNNode] = []
-    private var sparkMaterials: [SCNMaterial] = []
-    private var sparkHandAssigned: [Int] = []
-    private var sparkLastOpacity: [Float] = []
+    // Scratch arrays reused across frames with zero steady-state allocations
+    private struct PendingQuad {
+        var cx: Float
+        var cy: Float
+        var cz: Float
+        var halfW: Float
+        var halfH: Float
+        var u0: Float
+        var u1: Float
+        var v0: Float
+        var v1: Float
+        var alpha: Float
+    }
 
-    private static let rhSparkColor = UIColor(red: 0.988, green: 0.827, blue: 0.302, alpha: 1.0)
-    private static let lhSparkColor = UIColor(red: 0.490, green: 0.827, blue: 0.988, alpha: 1.0)
-    private static let leftFingerKeys: [String] = ["L|1", "L|2", "L|3", "L|4", "L|5"]
-    private static let rightFingerKeys: [String] = ["R|1", "R|2", "R|3", "R|4", "R|5"]
+    private struct PendingBar {
+        var x: Float
+        var baseY: Float
+        var distFromStrike: Float
+        var barWidth: Float
+        var barHeight: Float
+        var barLength: Float
+        var handF: Float
+        var vel: Float
+        var isActiveF: Float
+    }
+
+    private struct PendingTip {
+        var x: Float
+        var y: Float
+        var z: Float
+        var halfW: Float
+        var halfD: Float
+        var r: Float
+        var g: Float
+        var b: Float
+        var a: Float
+    }
+
+    private struct PendingGridLine {
+        var y: Float
+        var z: Float
+        var halfD: Float
+        var r: Float
+        var g: Float
+        var b: Float
+        var a: Float
+    }
+
+    private struct PendingSpark {
+        var x: Float
+        var y: Float
+        var z: Float
+        var halfW: Float
+        var halfH: Float
+        var r: Float
+        var g: Float
+        var b: Float
+        var a: Float
+    }
+
+    private var pendingBars: [PendingBar] = []
+    private var pendingTips: [PendingTip] = []
+    private var pendingGridLines: [PendingGridLine] = []
+    private var pendingSparks: [PendingSpark] = []
+    private var pendingFingerBadges: [PendingQuad] = []
 
     private var lastRailPulse: Float = -1
     private var lastHaloAlpha: Float = -1
+    private var lastBarVisAlpha: Float = -1
     private(set) var isAnimatingFade: Bool = false
 
-    // Dynamic pill badge texture cache keyed by "L|text" / "R|text"
+    // Dynamic pill badge texture cache keyed by "L|text" / "R|text" (only for non-finger modes)
     private var badgeTextureCache: [String: (image: UIImage, aspect: Float)] = [:]
     private let maxCachedBadges: Int = 280
 
@@ -161,16 +504,117 @@ final class WaterfallNotes3DNode: SCNNode {
     private var pulsePhase: Float = 0
     private var currentOpacity: Float = 1.0
     private var isDarkTheme: Bool = true
-    private var horizonColorVector = SCNVector3(darkHorizonLin.x, darkHorizonLin.y, darkHorizonLin.z)
+    private var measureColorLin: SIMD3<Float> = darkMeasureLin
+    private var beatColorLin: SIMD3<Float> = darkBeatLin
 
     override init() {
-        self.sparkImage = Self.createSparkImage()
-        self.tipImage = Self.createTipImage()
-        self.whitePixelImage = Self.createWhitePixelImage()
-        self.darkBackdropImage = Self.createBackdropImage(isDark: true)
-        self.lightBackdropImage = Self.createBackdropImage(isDark: false)
+        let sparkImg = Self.createSparkImage()
+        let tipImg = Self.createTipImage()
+        let whiteImg = Self.createWhitePixelImage()
+        let atlasImg = Self.createFingerBadgeAtlasImage()
+        let darkBg = Self.createBackdropImage(isDark: true)
+        let lightBg = Self.createBackdropImage(isDark: false)
+        let template = Self.createUnitRibbonBarTemplate()
+
+        self.sparkImage = sparkImg
+        self.tipImage = tipImg
+        self.whitePixelImage = whiteImg
+        self.fingerBadgeAtlasImage = atlasImg
+        self.darkBackdropImage = darkBg
+        self.lightBackdropImage = lightBg
+        self.unitBarTemplate = template
+
+        let halfW = PianoStageMetrics.keyboardTotalWidth * 0.5 + 1.5
+        let boundsMin = SCNVector3(-halfW, -0.5, -Self.runwayLength - 1.5)
+        let boundsMax = SCNVector3(halfW, 2.5, 1.5)
+        let device = MTLCreateSystemDefaultDevice()
+
+        // Configure shared batched materials
+        Self.configureBarMaterial(barMaterial, whitePixelImage: whiteImg)
+        Self.configureTipMaterial(tipMaterial, tipImage: tipImg)
+        Self.configureGridMaterial(gridMaterial)
+        Self.configureSparkMaterial(sparkMaterial, sparkImage: sparkImg)
+        Self.configureFingerBadgeMaterial(fingerBadgeMaterial, atlasImage: atlasImg)
+
+        let barIndices = Self.buildRepeatedIndices(
+            baseIndices: template.indices,
+            vertexCountPerItem: template.vertexCount,
+            maxItems: Self.barPoolSize
+        )
+        let tipIndices = Self.buildQuadIndices(maxQuads: Self.barPoolSize)
+        let gridIndices = Self.buildQuadIndices(maxQuads: Self.gridPoolSize)
+        let sparkIndices = Self.buildQuadIndices(maxQuads: Self.sparkPoolSize)
+        let fingerIndices = Self.buildQuadIndices(maxQuads: Self.fingerBadgePoolSize)
+
+        self.barRing = DynamicMeshRing(
+            device: device,
+            material: barMaterial,
+            maxItems: Self.barPoolSize,
+            vertsPerItem: template.vertexCount,
+            trisPerItem: template.triangleCount,
+            indices: barIndices,
+            floatStride: Self.barFloatsPerVertex,
+            hasNormal: true,
+            boundsMin: boundsMin,
+            boundsMax: boundsMax
+        )
+        self.tipRing = DynamicMeshRing(
+            device: device,
+            material: tipMaterial,
+            maxItems: Self.barPoolSize,
+            vertsPerItem: 4,
+            trisPerItem: 2,
+            indices: tipIndices,
+            floatStride: Self.quadFloatsPerVertex,
+            hasNormal: false,
+            boundsMin: boundsMin,
+            boundsMax: boundsMax
+        )
+        self.gridRing = DynamicMeshRing(
+            device: device,
+            material: gridMaterial,
+            maxItems: Self.gridPoolSize,
+            vertsPerItem: 4,
+            trisPerItem: 2,
+            indices: gridIndices,
+            floatStride: Self.quadFloatsPerVertex,
+            hasNormal: false,
+            boundsMin: boundsMin,
+            boundsMax: boundsMax
+        )
+        self.sparkRing = DynamicMeshRing(
+            device: device,
+            material: sparkMaterial,
+            maxItems: Self.sparkPoolSize,
+            vertsPerItem: 4,
+            trisPerItem: 2,
+            indices: sparkIndices,
+            floatStride: Self.billboardFloatsPerVertex,
+            hasNormal: true,
+            boundsMin: boundsMin,
+            boundsMax: boundsMax
+        )
+        self.fingerBadgeRing = DynamicMeshRing(
+            device: device,
+            material: fingerBadgeMaterial,
+            maxItems: Self.fingerBadgePoolSize,
+            vertsPerItem: 4,
+            trisPerItem: 2,
+            indices: fingerIndices,
+            floatStride: Self.billboardFloatsPerVertex,
+            hasNormal: true,
+            boundsMin: boundsMin,
+            boundsMax: boundsMax
+        )
+
         super.init()
         name = "WaterfallNotes3D"
+
+        pendingBars.reserveCapacity(Self.barPoolSize)
+        pendingTips.reserveCapacity(Self.barPoolSize)
+        pendingGridLines.reserveCapacity(Self.gridPoolSize)
+        pendingSparks.reserveCapacity(Self.sparkPoolSize)
+        pendingFingerBadges.reserveCapacity(Self.fingerBadgePoolSize)
 
         runwayNode.name = "WaterfallRunway"
         runwayNode.simdPosition = SIMD3<Float>(0, 0.43, PianoStageMetrics.keyBackZ - 0.03)
@@ -178,13 +622,10 @@ final class WaterfallNotes3DNode: SCNNode {
         addChildNode(runwayNode)
 
         buildBackdrop()
+        buildBatchedNodes(boundsMin: boundsMin, boundsMax: boundsMax)
         buildStrikeLine()
-        buildBarAndTipPools()
-        buildBadgePool()
-        buildGridLinePools()
-        buildSparkPool()
+        buildChordBadgePool()
         setTheme(isDark: true)
-        prewarmFingerBadges()
     }
 
     required init?(coder: NSCoder) {
@@ -198,41 +639,32 @@ final class WaterfallNotes3DNode: SCNNode {
         backdropMaterial.diffuse.contents = isDark ? darkBackdropImage : lightBackdropImage
 
         let horizonLin = isDark ? Self.darkHorizonLin : Self.lightHorizonLin
-        horizonColorVector = SCNVector3(horizonLin.x, horizonLin.y, horizonLin.z)
-        let horizonValue = NSValue(scnVector3: horizonColorVector)
-        for mat in barMaterials {
-            mat.setValue(horizonValue, forKey: "pvHorizonCol")
-        }
+        barMaterial.setValue(
+            NSValue(scnVector3: SCNVector3(horizonLin.x, horizonLin.y, horizonLin.z)),
+            forKey: "pvHorizonCol"
+        )
+        barMaterial.setValue(
+            NSNumber(value: Float(isDark ? 1.15 : 1.08)),
+            forKey: "pvExposure"
+        )
 
         if isDark {
-            measureMaterial.diffuse.contents = UIColor(red: 0.996, green: 0.953, blue: 0.780, alpha: 1.0) // #fef3c7
-            beatMaterial.diffuse.contents = UIColor(red: 0.580, green: 0.639, blue: 0.722, alpha: 1.0)    // #94a3b8
+            measureColorLin = Self.darkMeasureLin
+            beatColorLin = Self.darkBeatLin
             strikeRailMaterial.diffuse.contents = UIColor(red: 0.992, green: 0.902, blue: 0.541, alpha: 1.0) // #fde68a
             strikeRailMaterial.blendMode = .add
             strikeHaloMaterial.blendMode = .add
         } else {
-            measureMaterial.diffuse.contents = UIColor(red: 0.580, green: 0.639, blue: 0.722, alpha: 1.0) // #94a3b8
-            beatMaterial.diffuse.contents = UIColor(red: 0.796, green: 0.835, blue: 0.882, alpha: 1.0)    // #cbd5e1
+            measureColorLin = Self.lightMeasureLin
+            beatColorLin = Self.lightBeatLin
             strikeRailMaterial.diffuse.contents = UIColor(red: 0.851, green: 0.467, blue: 0.024, alpha: 1.0) // #d97706
             strikeRailMaterial.blendMode = .alpha
             strikeHaloMaterial.blendMode = .alpha
         }
 
-        let tipBlend: SCNBlendMode = isDark ? .add : .alpha
-        for mat in tipMaterials {
-            mat.blendMode = tipBlend
-        }
-        for mat in sparkMaterials {
-            mat.blendMode = tipBlend
-        }
-    }
-
-    private func prewarmFingerBadges() {
-        for finger in 1...5 {
-            let label = "\(finger)"
-            _ = badgeTexture(for: "L|\(label)", hand: .left, text: label)
-            _ = badgeTexture(for: "R|\(label)", hand: .right, text: label)
-        }
+        let effectBlend: SCNBlendMode = isDark ? .add : .alpha
+        tipMaterial.blendMode = effectBlend
+        sparkMaterial.blendMode = effectBlend
     }
 
     // MARK: - Frame Update (Zero Allocations on Steady-State Playback)
@@ -255,12 +687,36 @@ final class WaterfallNotes3DNode: SCNNode {
         }
         isAnimatingFade = abs(targetOpacity - currentOpacity) > 0.002
         if currentOpacity < 0.015 && !targetVisible {
-            isHidden = true
+            if !isHidden {
+                isHidden = true
+            }
+            if !batchedBarsNode.isHidden {
+                batchedBarsNode.isHidden = true
+            }
+            if !batchedTipsNode.isHidden {
+                batchedTipsNode.isHidden = true
+            }
+            if !batchedGridNode.isHidden {
+                batchedGridNode.isHidden = true
+            }
+            if !batchedSparksNode.isHidden {
+                batchedSparksNode.isHidden = true
+            }
+            if !batchedFingerBadgesNode.isHidden {
+                batchedFingerBadgesNode.isHidden = true
+            }
             isAnimatingFade = false
             return
         }
-        isHidden = false
+        if isHidden {
+            isHidden = false
+        }
         opacity = CGFloat(currentOpacity)
+
+        if abs(currentOpacity - lastBarVisAlpha) > 0.002 {
+            lastBarVisAlpha = currentOpacity
+            barMaterial.setValue(NSNumber(value: currentOpacity), forKey: "pvVisAlpha")
+        }
 
         if isPlaying {
             pulsePhase += dt * 7.5
@@ -301,17 +757,20 @@ final class WaterfallNotes3DNode: SCNNode {
             strikeHaloMaterial.transparency = CGFloat(haloAlpha)
         }
 
-        // 2. Update scrolling measure & beat horizontal guide lines
+        // 2. Gather and batch scrolling measure & beat horizontal guide lines
         updateGridLines(currentBeat: currentBeat, speedUnit: speedUnit, songMeta: song.meta)
 
         // 3. O(log N) binary search for first potentially visible note
         let lookbehindBeats = 12.0
         let firstIdx = firstIndexWhereStartAtLeast(notes: notes, targetBeat: currentBeat - lookbehindBeats)
 
-        var usedBars = 0
-        var usedTips = 0
-        var usedBadges = 0
+        pendingBars.removeAll(keepingCapacity: true)
+        pendingTips.removeAll(keepingCapacity: true)
+        pendingFingerBadges.removeAll(keepingCapacity: true)
+
+        var usedChordBadges = 0
         let showBadges = settings.noteBadgeMode != .none
+        let isFingerBadgeMode = settings.noteBadgeMode == .finger
         let preferFlats = song.meta.keySignature.sharps < 0
         let movableRoot = settings.solfegeSystem == .movable
             ? PianoStageMetrics.movableRootPc(for: song.meta.keySignature)
@@ -319,7 +778,7 @@ final class WaterfallNotes3DNode: SCNNode {
 
         let count = notes.count
         var idx = firstIdx
-        while idx < count && usedBars < Self.barPoolSize {
+        while idx < count && pendingBars.count < Self.barPoolSize {
             let note = notes[idx]
             idx += 1
 
@@ -355,155 +814,223 @@ final class WaterfallNotes3DNode: SCNNode {
             let horizonFade = distFromStrike > (Self.runwayLength - 2.2)
                 ? max(0.0, (Self.runwayLength - distFromStrike) / 2.2)
                 : 1.0
-            let baseAlpha: Float = isActive ? 0.96 : (0.72 + vel * 0.22)
+            let isRight = note.hand == .right
+            let handF: Float = isRight ? 1.0 : 0.0
 
-            // Position & shade chamfered glass ribbon bar (geometry spans Z in [-1, 0], strike at Z = 0)
-            let barNode = barNodes[usedBars]
-            barNode.isHidden = false
-            barNode.simdPosition = SIMD3<Float>(spec.x, baseY, -distFromStrike)
-            barNode.simdScale = SIMD3<Float>(barWidth, barHeight, barLength)
-
-            let mat = barMaterials[usedBars]
-            let handTag = note.hand == .right ? 1 : 0
-            if barHandAssigned[usedBars] != handTag {
-                let baseLin = handTag == 1 ? Self.rhBaseLin : Self.lhBaseLin
-                let brightLin = handTag == 1 ? Self.rhBrightLin : Self.lhBrightLin
-                mat.setValue(NSValue(scnVector3: SCNVector3(baseLin.x, baseLin.y, baseLin.z)), forKey: "pvBaseCol")
-                mat.setValue(NSValue(scnVector3: SCNVector3(brightLin.x, brightLin.y, brightLin.z)), forKey: "pvBrightCol")
-                barHandAssigned[usedBars] = handTag
-            }
-            mat.setValue(
-                NSValue(scnVector4: SCNVector4(distFromStrike, barLength, vel, isActive ? 1.0 : 0.0)),
-                forKey: "pvBarParams"
-            )
-            let barExposure: Float = isDarkTheme ? 1.15 : 1.08
-            let alphaVec = SIMD3<Float>(baseAlpha, currentOpacity, barExposure)
-            let prevAlpha = barLastAlphaParams[usedBars]
-            if abs(alphaVec.x - prevAlpha.x) > 0.004
-                || abs(alphaVec.y - prevAlpha.y) > 0.004
-                || abs(alphaVec.z - prevAlpha.z) > 0.004
-            {
-                barLastAlphaParams[usedBars] = alphaVec
-                mat.setValue(
-                    NSValue(scnVector4: SCNVector4(baseAlpha, currentOpacity, barExposure, 0.0)),
-                    forKey: "pvAlphaParams"
-                )
-            }
+            pendingBars.append(PendingBar(
+                x: spec.x,
+                baseY: baseY,
+                distFromStrike: distFromStrike,
+                barWidth: barWidth,
+                barHeight: barHeight,
+                barLength: barLength,
+                handF: handF,
+                vel: vel,
+                isActiveF: isActive ? 1.0 : 0.0
+            ))
 
             // Independent glowing leading-edge tip strip (culled beyond horizonFade <= 0.22)
-            if horizonFade > 0.22 && usedTips < Self.barPoolSize {
+            if horizonFade > 0.22 && pendingTips.count < Self.barPoolSize {
                 let tipOpacity = (isActive ? 0.98 : (0.45 + vel * 0.25)) * horizonFade
                 if tipOpacity > 0.025 {
                     let tipLength = min(0.11, barLength * 0.92)
                     let tipCenterZ = -distFromStrike - min(0.06, barLength * 0.5)
-                    let tipNode = tipNodes[usedTips]
-                    tipNode.isHidden = false
-                    tipNode.simdPosition = SIMD3<Float>(spec.x, baseY + barHeight + 0.008, tipCenterZ)
-                    tipNode.simdScale = SIMD3<Float>(barWidth * 0.827, tipLength, 1.0)
-                    let tipMat = tipMaterials[usedTips]
-                    if tipHandAssigned[usedTips] != handTag {
-                        tipMat.multiply.contents = handTag == 1 ? Self.rhSparkColor : Self.lhSparkColor
-                        tipHandAssigned[usedTips] = handTag
-                    }
-                    if abs(tipOpacity - tipLastOpacity[usedTips]) > 0.006 {
-                        tipLastOpacity[usedTips] = tipOpacity
-                        tipMat.transparency = CGFloat(tipOpacity)
-                    }
-                    usedTips += 1
+                    let tipColor = isRight ? Self.rhBrightLin : Self.lhBrightLin
+                    pendingTips.append(PendingTip(
+                        x: spec.x,
+                        y: baseY + barHeight + 0.008,
+                        z: tipCenterZ,
+                        halfW: barWidth * 0.827 * 0.5,
+                        halfD: tipLength * 0.5,
+                        r: tipColor.x,
+                        g: tipColor.y,
+                        b: tipColor.z,
+                        a: tipOpacity
+                    ))
                 }
             }
 
-            // Crisp pill badges: chord capsules (in pitch/solfege/jianpu) or single-note pills
-            if showBadges && usedBadges < Self.badgePoolSize {
-                let chord = settings.noteBadgeMode == .finger ? nil : activeChordsByNoteId[note.id]
-                let badgeText: String
-                let cacheKey: String
-                if let chordGroup = chord {
-                    if note.id == chordGroup.anchorId {
-                        badgeText = chordGroup.symbol
-                        cacheKey = (note.hand == .right ? "R|" : "L|") + badgeText
-                    } else {
-                        badgeText = ""
-                        cacheKey = ""
-                    }
-                } else if settings.noteBadgeMode == .finger {
-                    let fingerIdx = max(0, min(4, note.finger - 1))
-                    cacheKey = note.hand == .right ? Self.rightFingerKeys[fingerIdx] : Self.leftFingerKeys[fingerIdx]
-                    badgeText = String(fingerIdx + 1)
-                } else {
-                    badgeText = formatBadgeText(
-                        note: note,
-                        mode: settings.noteBadgeMode,
-                        preferFlats: preferFlats,
-                        rootPc: movableRoot
-                    )
-                    cacheKey = badgeText.isEmpty ? "" : ((note.hand == .right ? "R|" : "L|") + badgeText)
-                }
-
-                if !badgeText.isEmpty {
-                    let pinActiveOnWaterfall = isActive && !settings.showHands && chord == nil
-                    if distFromStrike < Self.runwayLength - 1.5
+            // Finger badges use the single batched texture-atlas node; chord/dynamic pills use the <=12 pool
+            if showBadges {
+                let pinActiveOnWaterfall = isActive && !settings.showHands
+                if isFingerBadgeMode {
+                    if pendingFingerBadges.count < Self.fingerBadgePoolSize
+                        && distFromStrike < Self.runwayLength - 1.5
                         && horizonFade > 0.35
-                        && (pinActiveOnWaterfall || distFromStrike >= 0.08) {
-                        let badgeEntry = badgeTexture(for: cacheKey, hand: note.hand, text: badgeText)
-                        let badgeH: Float
-                        if chord != nil {
-                            let gapBeats = chordGapsByNoteId[note.id] ?? Double.infinity
-                            let maxByGap = gapBeats.isFinite ? Float(gapBeats) * speedUnit * 0.75 : Self.chordBadgeHeight
-                            badgeH = max(Self.minChordHeight, min(Self.chordBadgeHeight, maxByGap)) * 0.91
-                        } else {
-                            badgeH = (pinActiveOnWaterfall ? 0.195 : 0.165) * 0.91
-                        }
+                        && (pinActiveOnWaterfall || distFromStrike >= 0.08)
+                    {
                         let badgeAlpha = pinActiveOnWaterfall ? 0.96 : (horizonFade * 0.94)
                         if badgeAlpha > 0.02 {
-                            let badgeNode = badgeNodes[usedBadges]
-                            badgeNode.isHidden = false
-                            badgeNode.simdScale = SIMD3<Float>(badgeH * badgeEntry.aspect, badgeH, 1.0)
-                            badgeNode.simdPosition = SIMD3<Float>(
-                                chord?.centerX ?? spec.x,
-                                baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115),
-                                pinActiveOnWaterfall ? -0.18 : -(distFromStrike + 0.16)
-                            )
-                            if abs(badgeAlpha - badgeLastOpacity[usedBadges]) > 0.006 {
-                                badgeLastOpacity[usedBadges] = badgeAlpha
-                                badgeNode.opacity = CGFloat(badgeAlpha)
+                            let fingerIdx = max(0, min(4, note.finger - 1))
+                            let row = isRight ? 1 : 0
+                            let u0 = Float(fingerIdx) / Float(Self.atlasCols)
+                            let u1 = Float(fingerIdx + 1) / Float(Self.atlasCols)
+                            let v0 = Float(row) / Float(Self.atlasRows)
+                            let v1 = Float(row + 1) / Float(Self.atlasRows)
+                            let badgeH: Float = (pinActiveOnWaterfall ? 0.195 : 0.165) * 0.91
+                            let halfSize: Float = badgeH * 0.5
+                            pendingFingerBadges.append(PendingQuad(
+                                cx: spec.x,
+                                cy: baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115),
+                                cz: pinActiveOnWaterfall ? -0.18 : -(distFromStrike + 0.16),
+                                halfW: halfSize,
+                                halfH: halfSize,
+                                u0: u0,
+                                u1: u1,
+                                v0: v0,
+                                v1: v1,
+                                alpha: badgeAlpha
+                            ))
+                        }
+                    }
+                } else if usedChordBadges < Self.chordBadgePoolSize {
+                    let chord = activeChordsByNoteId[note.id]
+                    let badgeText: String
+                    let cacheKey: String
+                    if let chordGroup = chord {
+                        if note.id == chordGroup.anchorId {
+                            badgeText = chordGroup.symbol
+                            cacheKey = (isRight ? "R|" : "L|") + badgeText
+                        } else {
+                            badgeText = ""
+                            cacheKey = ""
+                        }
+                    } else {
+                        badgeText = formatBadgeText(
+                            note: note,
+                            mode: settings.noteBadgeMode,
+                            preferFlats: preferFlats,
+                            rootPc: movableRoot
+                        )
+                        cacheKey = badgeText.isEmpty ? "" : ((isRight ? "R|" : "L|") + badgeText)
+                    }
+
+                    if !badgeText.isEmpty {
+                        let pinDynamic = isActive && !settings.showHands && chord == nil
+                        if distFromStrike < Self.runwayLength - 1.5
+                            && horizonFade > 0.35
+                            && (pinDynamic || distFromStrike >= 0.08)
+                        {
+                            let badgeEntry = badgeTexture(for: cacheKey, hand: note.hand, text: badgeText)
+                            let badgeH: Float
+                            if chord != nil {
+                                let gapBeats = chordGapsByNoteId[note.id] ?? Double.infinity
+                                let maxByGap = gapBeats.isFinite ? Float(gapBeats) * speedUnit * 0.75 : Self.chordBadgeHeight
+                                badgeH = max(Self.minChordHeight, min(Self.chordBadgeHeight, maxByGap)) * 0.91
+                            } else {
+                                badgeH = (pinDynamic ? 0.195 : 0.165) * 0.91
                             }
-                            if badgeAssignedKeys[usedBadges] != cacheKey {
-                                badgeMaterials[usedBadges].diffuse.contents = badgeEntry.image
-                                badgeAssignedKeys[usedBadges] = cacheKey
+                            let badgeAlpha = pinDynamic ? 0.96 : (horizonFade * 0.94)
+                            if badgeAlpha > 0.02 {
+                                let badgeNode = chordBadgeNodes[usedChordBadges]
+                                if badgeNode.isHidden {
+                                    badgeNode.isHidden = false
+                                }
+                                badgeNode.simdScale = SIMD3<Float>(badgeH * badgeEntry.aspect, badgeH, 1.0)
+                                badgeNode.simdPosition = SIMD3<Float>(
+                                    chord?.centerX ?? spec.x,
+                                    baseY + barHeight + (pinDynamic ? 0.14 : 0.115),
+                                    pinDynamic ? -0.18 : -(distFromStrike + 0.16)
+                                )
+                                if abs(badgeAlpha - chordBadgeLastOpacity[usedChordBadges]) > 0.006 {
+                                    chordBadgeLastOpacity[usedChordBadges] = badgeAlpha
+                                    badgeNode.opacity = CGFloat(badgeAlpha)
+                                }
+                                if chordBadgeAssignedKeys[usedChordBadges] != cacheKey {
+                                    chordBadgeMaterials[usedChordBadges].diffuse.contents = badgeEntry.image
+                                    chordBadgeAssignedKeys[usedChordBadges] = cacheKey
+                                }
+                                usedChordBadges += 1
                             }
-                            usedBadges += 1
                         }
                     }
                 }
             }
-
-            usedBars += 1
         }
 
-        while usedBars < Self.barPoolSize {
-            if !barNodes[usedBars].isHidden {
-                barNodes[usedBars].isHidden = true
+        // Hide unused chord/dynamic pill nodes
+        while usedChordBadges < Self.chordBadgePoolSize {
+            if !chordBadgeNodes[usedChordBadges].isHidden {
+                chordBadgeNodes[usedChordBadges].isHidden = true
             }
-            usedBars += 1
-        }
-        while usedTips < Self.barPoolSize {
-            if !tipNodes[usedTips].isHidden {
-                tipNodes[usedTips].isHidden = true
-            }
-            usedTips += 1
-        }
-        while usedBadges < Self.badgePoolSize {
-            if !badgeNodes[usedBadges].isHidden {
-                badgeNodes[usedBadges].isHidden = true
-            }
-            usedBadges += 1
+            usedChordBadges += 1
         }
 
-        // 4. Update luminous additive impact sparks at the exact strike rail (z = 0.02)
-        var usedSparks = 0
+        // Commit batched note bars (1 draw call)
+        let templatePos = unitBarTemplate.positions
+        let templateNorm = unitBarTemplate.normals
+        let templateUV = unitBarTemplate.uvs
+        let vPerBar = unitBarTemplate.vertexCount
+        let runwayLen = Self.runwayLength
+        barRing.writeAndCommit(node: batchedBarsNode, itemCount: pendingBars.count) { outPtr in
+            var ptr = outPtr
+            for bar in pendingBars {
+                let invW = 1.0 / max(1e-5, bar.barWidth)
+                let invH = 1.0 / max(1e-5, bar.barHeight)
+                let invL = 1.0 / max(1e-5, bar.barLength)
+                let hFront = (runwayLen - bar.distFromStrike) / 2.2
+                let hBack = (runwayLen - (bar.distFromStrike + bar.barLength)) / 2.2
+                for vi in 0..<vPerBar {
+                    let p = templatePos[vi]
+                    let n = templateNorm[vi]
+                    let uv = templateUV[vi]
+                    ptr[0] = bar.x + p.x * bar.barWidth
+                    ptr[1] = bar.baseY + p.y * bar.barHeight
+                    ptr[2] = -bar.distFromStrike + p.z * bar.barLength
+                    var nx = n.x * invW
+                    var ny = n.y * invH
+                    var nz = n.z * invL
+                    let lenSq = nx * nx + ny * ny + nz * nz
+                    if lenSq > 1e-12 {
+                        let invLen = 1.0 / lenSq.squareRoot()
+                        nx *= invLen
+                        ny *= invLen
+                        nz *= invLen
+                    }
+                    ptr[3] = nx
+                    ptr[4] = ny
+                    ptr[5] = nz
+                    ptr[6] = uv.x
+                    ptr[7] = uv.y
+                    ptr[8] = bar.handF
+                    ptr[9] = bar.vel
+                    ptr[10] = bar.isActiveF
+                    ptr[11] = uv.y == 0.0 ? hFront : hBack
+                    ptr += 12
+                }
+            }
+        }
+
+        // Commit batched leading tip strips (1 draw call)
+        tipRing.writeAndCommit(node: batchedTipsNode, itemCount: pendingTips.count) { outPtr in
+            var ptr = outPtr
+            for tip in pendingTips {
+                let x0 = tip.x - tip.halfW
+                let x1 = tip.x + tip.halfW
+                let zFront = tip.z + tip.halfD
+                let zBack = tip.z - tip.halfD
+                ptr = Self.writeXZQuad(ptr, x0: x0, x1: x1, y: tip.y, zFront: zFront, zBack: zBack, r: tip.r, g: tip.g, b: tip.b, a: tip.a)
+            }
+        }
+
+        // Commit batched finger badges from shared atlas (1 draw call)
+        fingerBadgeRing.writeAndCommit(node: batchedFingerBadgesNode, itemCount: pendingFingerBadges.count) { outPtr in
+            var ptr = outPtr
+            for q in pendingFingerBadges {
+                ptr = Self.writeBillboardQuad(
+                    ptr,
+                    cx: q.cx, cy: q.cy, cz: q.cz,
+                    halfW: q.halfW, halfH: q.halfH,
+                    u0: q.u0, u1: q.u1, v0: q.v0, v1: q.v1,
+                    r: 1.0, g: 1.0, b: 1.0, a: q.alpha
+                )
+            }
+        }
+
+        // 4. Gather & batch luminous impact sparks at the exact strike rail (z = 0.02)
+        pendingSparks.removeAll(keepingCapacity: true)
         for note in activeNotes {
-            guard usedSparks < Self.sparkPoolSize else { break }
+            guard pendingSparks.count < Self.sparkPoolSize else { break }
             if settings.handMode == .left && note.hand != .left { continue }
             if settings.handMode == .right && note.hand != .right { continue }
             guard note.midi >= PianoStageMetrics.minMidi, note.midi <= PianoStageMetrics.maxMidi else { continue }
@@ -513,30 +1040,31 @@ final class WaterfallNotes3DNode: SCNNode {
             let baseY: Float = spec.isBlack ? 0.05 : 0.015
             let pulse = 0.88 + sin(pulsePhase + Float(note.midi)) * 0.12
             let size = (0.42 + vel * 0.44) * pulse
-
-            let sparkNode = sparkNodes[usedSparks]
-            sparkNode.isHidden = false
-            sparkNode.simdPosition = SIMD3<Float>(spec.x, baseY + 0.08, 0.02)
-            sparkNode.simdScale = SIMD3<Float>(size, size * 0.72, 1.0)
-
-            let mat = sparkMaterials[usedSparks]
-            let sparkHandTag = note.hand == .right ? 1 : 0
-            if sparkHandAssigned[usedSparks] != sparkHandTag {
-                sparkHandAssigned[usedSparks] = sparkHandTag
-                mat.multiply.contents = sparkHandTag == 1 ? Self.rhSparkColor : Self.lhSparkColor
-            }
-            let sparkAlpha = 0.52 + vel * 0.42
-            if abs(sparkAlpha - sparkLastOpacity[usedSparks]) > 0.006 {
-                sparkLastOpacity[usedSparks] = sparkAlpha
-                mat.transparency = CGFloat(sparkAlpha)
-            }
-            usedSparks += 1
+            let sparkColor = note.hand == .right ? Self.rhBrightLin : Self.lhBrightLin
+            pendingSparks.append(PendingSpark(
+                x: spec.x,
+                y: baseY + 0.08,
+                z: 0.02,
+                halfW: size * 0.5,
+                halfH: size * 0.36,
+                r: sparkColor.x,
+                g: sparkColor.y,
+                b: sparkColor.z,
+                a: 0.52 + vel * 0.42
+            ))
         }
-        while usedSparks < Self.sparkPoolSize {
-            if !sparkNodes[usedSparks].isHidden {
-                sparkNodes[usedSparks].isHidden = true
+
+        sparkRing.writeAndCommit(node: batchedSparksNode, itemCount: pendingSparks.count) { outPtr in
+            var ptr = outPtr
+            for s in pendingSparks {
+                ptr = Self.writeBillboardQuad(
+                    ptr,
+                    cx: s.x, cy: s.y, cz: s.z,
+                    halfW: s.halfW, halfH: s.halfH,
+                    u0: 0.0, u1: 1.0, v0: 0.0, v1: 1.0,
+                    r: s.r, g: s.g, b: s.b, a: s.a
+                )
             }
-            usedSparks += 1
         }
     }
 
@@ -567,7 +1095,7 @@ final class WaterfallNotes3DNode: SCNNode {
         chordGapsByNoteId = gaps
     }
 
-    // MARK: - Grid Lines
+    // MARK: - Batched Grid Lines
 
     private func updateGridLines(currentBeat: Double, speedUnit: Float, songMeta: SongCatalogEntry) {
         let beatsPerMeasure = max(
@@ -581,6 +1109,8 @@ final class WaterfallNotes3DNode: SCNNode {
 
         let measureAlphaBase: Float = isDarkTheme ? 0.28 : 0.58
         let beatAlphaBase: Float = isDarkTheme ? 0.12 : 0.65
+
+        pendingGridLines.removeAll(keepingCapacity: true)
 
         var usedBeats = 0
         let firstStep = Int(ceil((currentBeat - pickup) / beatStep))
@@ -596,14 +1126,18 @@ final class WaterfallNotes3DNode: SCNNode {
             if dist <= Self.runwayLength && usedBeats < Self.beatLinePoolSize {
                 let fade = min(1.0, max(0.0, (Self.runwayLength - dist) / 2.2))
                 let lineAlpha = beatAlphaBase * fade
-                let line = beatLineNodes[usedBeats]
-                line.isHidden = false
-                line.simdPosition = SIMD3<Float>(0, 0.002, -dist)
-                if abs(lineAlpha - beatLastOpacity[usedBeats]) > 0.006 {
-                    beatLastOpacity[usedBeats] = lineAlpha
-                    line.opacity = CGFloat(lineAlpha)
+                if lineAlpha > 0.005 {
+                    pendingGridLines.append(PendingGridLine(
+                        y: 0.002,
+                        z: -dist,
+                        halfD: 0.007,
+                        r: beatColorLin.x,
+                        g: beatColorLin.y,
+                        b: beatColorLin.z,
+                        a: lineAlpha
+                    ))
+                    usedBeats += 1
                 }
-                usedBeats += 1
             }
         }
 
@@ -617,29 +1151,86 @@ final class WaterfallNotes3DNode: SCNNode {
             if dist <= Self.runwayLength && usedMeasures < Self.measureLinePoolSize {
                 let fade = min(1.0, max(0.0, (Self.runwayLength - dist) / 2.2))
                 let lineAlpha = measureAlphaBase * fade
-                let line = measureLineNodes[usedMeasures]
-                line.isHidden = false
-                line.simdPosition = SIMD3<Float>(0, 0.004, -dist)
-                if abs(lineAlpha - measureLastOpacity[usedMeasures]) > 0.006 {
-                    measureLastOpacity[usedMeasures] = lineAlpha
-                    line.opacity = CGFloat(lineAlpha)
+                if lineAlpha > 0.005 {
+                    pendingGridLines.append(PendingGridLine(
+                        y: 0.004,
+                        z: -dist,
+                        halfD: 0.016,
+                        r: measureColorLin.x,
+                        g: measureColorLin.y,
+                        b: measureColorLin.z,
+                        a: lineAlpha
+                    ))
+                    usedMeasures += 1
                 }
-                usedMeasures += 1
             }
         }
 
-        while usedMeasures < Self.measureLinePoolSize {
-            if !measureLineNodes[usedMeasures].isHidden {
-                measureLineNodes[usedMeasures].isHidden = true
+        let halfLineW = (PianoStageMetrics.keyboardTotalWidth + 0.10) * 0.5
+        gridRing.writeAndCommit(node: batchedGridNode, itemCount: pendingGridLines.count) { outPtr in
+            var ptr = outPtr
+            for line in pendingGridLines {
+                ptr = Self.writeXZQuad(
+                    ptr,
+                    x0: -halfLineW,
+                    x1: halfLineW,
+                    y: line.y,
+                    zFront: line.z + line.halfD,
+                    zBack: line.z - line.halfD,
+                    r: line.r,
+                    g: line.g,
+                    b: line.b,
+                    a: line.a
+                )
             }
-            usedMeasures += 1
         }
-        while usedBeats < Self.beatLinePoolSize {
-            if !beatLineNodes[usedBeats].isHidden {
-                beatLineNodes[usedBeats].isHidden = true
-            }
-            usedBeats += 1
-        }
+    }
+
+    // MARK: - Vertex Writers
+
+    private static func writeXZQuad(
+        _ ptr: UnsafeMutablePointer<Float>,
+        x0: Float,
+        x1: Float,
+        y: Float,
+        zFront: Float,
+        zBack: Float,
+        r: Float,
+        g: Float,
+        b: Float,
+        a: Float
+    ) -> UnsafeMutablePointer<Float> {
+        // CCW looking down from +Y: v0(BL) -> v1(BR) -> v2(TR) -> v3(TL)
+        ptr[0] = x0; ptr[1] = y; ptr[2] = zFront; ptr[3] = 0.0; ptr[4] = 0.0; ptr[5] = r; ptr[6] = g; ptr[7] = b; ptr[8] = a
+        ptr[9] = x1; ptr[10] = y; ptr[11] = zFront; ptr[12] = 1.0; ptr[13] = 0.0; ptr[14] = r; ptr[15] = g; ptr[16] = b; ptr[17] = a
+        ptr[18] = x1; ptr[19] = y; ptr[20] = zBack; ptr[21] = 1.0; ptr[22] = 1.0; ptr[23] = r; ptr[24] = g; ptr[25] = b; ptr[26] = a
+        ptr[27] = x0; ptr[28] = y; ptr[29] = zBack; ptr[30] = 0.0; ptr[31] = 1.0; ptr[32] = r; ptr[33] = g; ptr[34] = b; ptr[35] = a
+        return ptr + 36
+    }
+
+    private static func writeBillboardQuad(
+        _ ptr: UnsafeMutablePointer<Float>,
+        cx: Float,
+        cy: Float,
+        cz: Float,
+        halfW: Float,
+        halfH: Float,
+        u0: Float,
+        u1: Float,
+        v0: Float,
+        v1: Float,
+        r: Float,
+        g: Float,
+        b: Float,
+        a: Float
+    ) -> UnsafeMutablePointer<Float> {
+        // CCW facing viewer (+Z in view space): BL -> BR -> TR -> TL
+        // Note: UIKit/Metal image origin is top-left (v0 = top, v1 = bottom).
+        ptr[0] = cx; ptr[1] = cy; ptr[2] = cz; ptr[3] = -halfW; ptr[4] = -halfH; ptr[5] = 0.0; ptr[6] = u0; ptr[7] = v1; ptr[8] = r; ptr[9] = g; ptr[10] = b; ptr[11] = a
+        ptr[12] = cx; ptr[13] = cy; ptr[14] = cz; ptr[15] = halfW; ptr[16] = -halfH; ptr[17] = 0.0; ptr[18] = u1; ptr[19] = v1; ptr[20] = r; ptr[21] = g; ptr[22] = b; ptr[23] = a
+        ptr[24] = cx; ptr[25] = cy; ptr[26] = cz; ptr[27] = halfW; ptr[28] = halfH; ptr[29] = 0.0; ptr[30] = u1; ptr[31] = v0; ptr[32] = r; ptr[33] = g; ptr[34] = b; ptr[35] = a
+        ptr[36] = cx; ptr[37] = cy; ptr[38] = cz; ptr[39] = -halfW; ptr[40] = halfH; ptr[41] = 0.0; ptr[42] = u0; ptr[43] = v0; ptr[44] = r; ptr[45] = g; ptr[46] = b; ptr[47] = a
+        return ptr + 48
     }
 
     // MARK: - Binary Search & Badge Formatting
@@ -679,7 +1270,79 @@ final class WaterfallNotes3DNode: SCNNode {
         }
     }
 
-    // MARK: - Geometry & Pool Construction
+    // MARK: - Material Configuration
+
+    private static func configureBarMaterial(_ mat: SCNMaterial, whitePixelImage: UIImage) {
+        mat.lightingModel = .constant
+        mat.diffuse.contents = whitePixelImage
+        mat.writesToDepthBuffer = true
+        mat.readsFromDepthBuffer = true
+        mat.blendMode = .alpha
+        mat.shaderModifiers = [
+            .geometry: barGeometryModifier,
+            .fragment: barFragmentModifier,
+        ]
+        mat.setValue(NSValue(scnVector3: SCNVector3(rhBaseLin.x, rhBaseLin.y, rhBaseLin.z)), forKey: "pvRhBaseCol")
+        mat.setValue(NSValue(scnVector3: SCNVector3(rhBrightLin.x, rhBrightLin.y, rhBrightLin.z)), forKey: "pvRhBrightCol")
+        mat.setValue(NSValue(scnVector3: SCNVector3(lhBaseLin.x, lhBaseLin.y, lhBaseLin.z)), forKey: "pvLhBaseCol")
+        mat.setValue(NSValue(scnVector3: SCNVector3(lhBrightLin.x, lhBrightLin.y, lhBrightLin.z)), forKey: "pvLhBrightCol")
+        mat.setValue(NSValue(scnVector3: SCNVector3(darkHorizonLin.x, darkHorizonLin.y, darkHorizonLin.z)), forKey: "pvHorizonCol")
+        mat.setValue(NSNumber(value: Float(1.0)), forKey: "pvVisAlpha")
+        mat.setValue(NSNumber(value: Float(1.15)), forKey: "pvExposure")
+    }
+
+    private static func configureTipMaterial(_ mat: SCNMaterial, tipImage: UIImage) {
+        mat.lightingModel = .constant
+        mat.diffuse.contents = tipImage
+        mat.blendMode = .add
+        mat.writesToDepthBuffer = false
+        mat.readsFromDepthBuffer = true
+        mat.isDoubleSided = false
+        mat.shaderModifiers = [
+            .geometry: quadColorGeometryModifier,
+            .fragment: maskTintFragmentModifier,
+        ]
+    }
+
+    private static func configureGridMaterial(_ mat: SCNMaterial) {
+        mat.lightingModel = .constant
+        mat.diffuse.contents = UIColor.white
+        mat.blendMode = .alpha
+        mat.writesToDepthBuffer = false
+        mat.readsFromDepthBuffer = true
+        mat.isDoubleSided = false
+        mat.shaderModifiers = [
+            .geometry: quadColorGeometryModifier,
+            .fragment: gridFragmentModifier,
+        ]
+    }
+
+    private static func configureSparkMaterial(_ mat: SCNMaterial, sparkImage: UIImage) {
+        mat.lightingModel = .constant
+        mat.diffuse.contents = sparkImage
+        mat.blendMode = .add
+        mat.writesToDepthBuffer = false
+        mat.isDoubleSided = false
+        mat.shaderModifiers = [
+            .geometry: billboardGeometryModifier,
+            .fragment: maskTintFragmentModifier,
+        ]
+    }
+
+    private static func configureFingerBadgeMaterial(_ mat: SCNMaterial, atlasImage: UIImage) {
+        mat.lightingModel = .constant
+        mat.diffuse.contents = atlasImage
+        mat.blendMode = .alpha
+        mat.writesToDepthBuffer = false
+        mat.readsFromDepthBuffer = true
+        mat.isDoubleSided = false
+        mat.shaderModifiers = [
+            .geometry: billboardGeometryModifier,
+            .fragment: atlasBadgeFragmentModifier,
+        ]
+    }
+
+    // MARK: - Scene Hierarchy Construction
 
     private func buildBackdrop() {
         let runwayW = CGFloat(PianoStageMetrics.keyboardTotalWidth + 0.30)
@@ -695,6 +1358,43 @@ final class WaterfallNotes3DNode: SCNNode {
         node.simdPosition = SIMD3<Float>(0, -0.02, -Self.runwayLength * 0.5)
         node.renderingOrder = 0
         runwayNode.addChildNode(node)
+    }
+
+    private func buildBatchedNodes(boundsMin: SCNVector3, boundsMax: SCNVector3) {
+        batchedGridNode.name = "WaterfallGridBatch"
+        batchedGridNode.isHidden = true
+        batchedGridNode.castsShadow = false
+        batchedGridNode.renderingOrder = 1
+        batchedGridNode.boundingBox = (min: boundsMin, max: boundsMax)
+        runwayNode.addChildNode(batchedGridNode)
+
+        batchedBarsNode.name = "WaterfallBarsBatch"
+        batchedBarsNode.isHidden = true
+        batchedBarsNode.castsShadow = false
+        batchedBarsNode.renderingOrder = 1
+        batchedBarsNode.boundingBox = (min: boundsMin, max: boundsMax)
+        runwayNode.addChildNode(batchedBarsNode)
+
+        batchedTipsNode.name = "WaterfallTipsBatch"
+        batchedTipsNode.isHidden = true
+        batchedTipsNode.castsShadow = false
+        batchedTipsNode.renderingOrder = 4
+        batchedTipsNode.boundingBox = (min: boundsMin, max: boundsMax)
+        runwayNode.addChildNode(batchedTipsNode)
+
+        batchedFingerBadgesNode.name = "WaterfallFingerBadgesBatch"
+        batchedFingerBadgesNode.isHidden = true
+        batchedFingerBadgesNode.castsShadow = false
+        batchedFingerBadgesNode.renderingOrder = 6
+        batchedFingerBadgesNode.boundingBox = (min: boundsMin, max: boundsMax)
+        runwayNode.addChildNode(batchedFingerBadgesNode)
+
+        batchedSparksNode.name = "WaterfallSparksBatch"
+        batchedSparksNode.isHidden = true
+        batchedSparksNode.castsShadow = false
+        batchedSparksNode.renderingOrder = 7
+        batchedSparksNode.boundingBox = (min: boundsMin, max: boundsMax)
+        runwayNode.addChildNode(batchedSparksNode)
     }
 
     private func buildStrikeLine() {
@@ -728,15 +1428,43 @@ final class WaterfallNotes3DNode: SCNNode {
         runwayNode.addChildNode(haloNode)
     }
 
-    /// Creates a chamfered glass-ribbon unit bar matching `WaterfallNotes3D.ts`'s `createUnitBarGeometry()`:
-    /// X in [-0.5, 0.5], Y in [0, 1], Z in [-1, 0] (0 = strike end, -1 = far end),
-    /// with UV.x = heightFrac (0..1) and UV.y = zFrac (0 at strike end .. 1 at far end).
-    private static func createUnitRibbonBarGeometry() -> SCNGeometry {
+    private func buildChordBadgePool() {
+        let templatePlane = SCNPlane(width: 1.0, height: 1.0)
+        let billboardConstraint = SCNBillboardConstraint()
+        billboardConstraint.freeAxes = [.X, .Y]
+
+        chordBadgeNodes.reserveCapacity(Self.chordBadgePoolSize)
+        chordBadgeMaterials.reserveCapacity(Self.chordBadgePoolSize)
+        chordBadgeAssignedKeys = Array(repeating: "", count: Self.chordBadgePoolSize)
+        chordBadgeLastOpacity = Array(repeating: -1, count: Self.chordBadgePoolSize)
+
+        for idx in 0..<Self.chordBadgePoolSize {
+            let plane = templatePlane.copy() as! SCNPlane
+            let mat = SCNMaterial()
+            mat.lightingModel = .constant
+            mat.writesToDepthBuffer = false
+            mat.readsFromDepthBuffer = true
+            plane.materials = [mat]
+
+            let node = SCNNode(geometry: plane)
+            node.name = "WaterfallChordBadge_\(idx)"
+            node.constraints = [billboardConstraint]
+            node.isHidden = true
+            node.renderingOrder = 6
+            runwayNode.addChildNode(node)
+
+            chordBadgeNodes.append(node)
+            chordBadgeMaterials.append(mat)
+        }
+    }
+
+    // MARK: - Unit Bar Template & Index Buffers
+
+    private static func createUnitRibbonBarTemplate() -> UnitBarTemplate {
         let hw: Float = 0.5
         let b: Float = 0.12
         let shoulderY: Float = 1.0 - b * 1.4
 
-        // Build CCW 2D cross-section profile around perimeter (bottom -> right -> top-right curve -> top -> top-left curve -> left)
         var profile: [SIMD2<Float>] = []
         profile.append(SIMD2<Float>(-hw, 0.0))
         profile.append(SIMD2<Float>(hw, 0.0))
@@ -759,7 +1487,6 @@ final class WaterfallNotes3DNode: SCNNode {
             profile.append(SIMD2<Float>(px, py))
         }
 
-        // Compute outward 2D normals for each perimeter vertex (smooth on rounded shoulders, crisp on flat edges)
         let nPts = profile.count
         var positions: [SIMD3<Float>] = []
         var normals: [SIMD3<Float>] = []
@@ -779,7 +1506,6 @@ final class WaterfallNotes3DNode: SCNNode {
             indices.append(contentsOf: [base, base + 1, base + 2, base, base + 2, base + 3])
         }
 
-        // Compute edge normals for smooth shoulder interpolation
         var edgeNormals: [SIMD2<Float>] = []
         edgeNormals.reserveCapacity(nPts)
         for i in 0..<nPts {
@@ -787,11 +1513,9 @@ final class WaterfallNotes3DNode: SCNNode {
             let c = profile[(i + 1) % nPts]
             let edge = c - a
             let len = max(1e-6, simd_length(edge))
-            // Outward right-hand normal for CCW profile
             edgeNormals.append(SIMD2<Float>(edge.y / len, -edge.x / len))
         }
 
-        // Side & rounded-top extruded faces along Z in [0 (front/strike), -1 (back/far)]
         for i in 0..<nPts {
             let j = (i + 1) % nPts
             let a = profile[i]
@@ -810,8 +1534,7 @@ final class WaterfallNotes3DNode: SCNNode {
             let na = SIMD3<Float>(smoothA.x, smoothA.y, 0.0)
             let nc = SIMD3<Float>(smoothC.x, smoothC.y, 0.0)
 
-            // Front z = 0 (zFrac = 0), Back z = -1 (zFrac = 1).
-            // Wind CCW from exterior (a_front -> a_back -> c_back -> c_front) so geometric normal points outward.
+            // Front z = 0 (zFrac = 0), Back z = -1 (zFrac = 1), CCW outward winding
             appendQuad(
                 p0: SIMD3<Float>(a.x, a.y, 0.0), n0: na, uv0: SIMD2<Float>(a.y, 0.0),
                 p1: SIMD3<Float>(a.x, a.y, -1.0), n1: na, uv1: SIMD2<Float>(a.y, 1.0),
@@ -852,184 +1575,95 @@ final class WaterfallNotes3DNode: SCNNode {
             indices.append(contentsOf: [backCenterIdx, backRingStart + UInt16(next), backRingStart + UInt16(i)])
         }
 
-        let posSource = makeFloat3Source(positions, semantic: .vertex)
-        let normSource = makeFloat3Source(normals, semantic: .normal)
-        let uvSource = makeFloat2Source(uvs, semantic: .texcoord)
-        let indexData = indices.withUnsafeBufferPointer { Data(buffer: $0) }
-        let element = SCNGeometryElement(
-            data: indexData,
-            primitiveType: .triangles,
-            primitiveCount: indices.count / 3,
-            bytesPerIndex: MemoryLayout<UInt16>.size
+        return UnitBarTemplate(
+            positions: positions,
+            normals: normals,
+            uvs: uvs,
+            indices: indices,
+            vertexCount: positions.count,
+            triangleCount: indices.count / 3
         )
-        return SCNGeometry(sources: [posSource, normSource, uvSource], elements: [element])
     }
 
-    private func buildBarAndTipPools() {
-        let unitBarTemplate = Self.createUnitRibbonBarGeometry()
-        let tipPlaneTemplate = SCNPlane(width: 1.0, height: 1.0)
-
-        barNodes.reserveCapacity(Self.barPoolSize)
-        barMaterials.reserveCapacity(Self.barPoolSize)
-        barHandAssigned = Array(repeating: -1, count: Self.barPoolSize)
-        barLastAlphaParams = Array(repeating: SIMD3<Float>(repeating: -1), count: Self.barPoolSize)
-
-        tipNodes.reserveCapacity(Self.barPoolSize)
-        tipMaterials.reserveCapacity(Self.barPoolSize)
-        tipHandAssigned = Array(repeating: -1, count: Self.barPoolSize)
-        tipLastOpacity = Array(repeating: -1, count: Self.barPoolSize)
-
-        let horizonVal = NSValue(scnVector3: horizonColorVector)
-        let defaultBase = NSValue(scnVector3: SCNVector3(Self.lhBaseLin.x, Self.lhBaseLin.y, Self.lhBaseLin.z))
-        let defaultBright = NSValue(scnVector3: SCNVector3(Self.lhBrightLin.x, Self.lhBrightLin.y, Self.lhBrightLin.z))
-
-        for idx in 0..<Self.barPoolSize {
-            let geom = unitBarTemplate.copy() as! SCNGeometry
-            let mat = SCNMaterial()
-            mat.lightingModel = .constant
-            mat.diffuse.contents = whitePixelImage
-            mat.writesToDepthBuffer = true
-            mat.readsFromDepthBuffer = true
-            mat.blendMode = .alpha
-            mat.shaderModifiers = [.fragment: Self.barFragmentModifier]
-            mat.setValue(NSValue(scnVector4: SCNVector4(0, 1, 0.72, 0)), forKey: "pvBarParams")
-            mat.setValue(NSValue(scnVector4: SCNVector4(0.9, 1.0, 1.15, 0)), forKey: "pvAlphaParams")
-            mat.setValue(defaultBase, forKey: "pvBaseCol")
-            mat.setValue(defaultBright, forKey: "pvBrightCol")
-            mat.setValue(horizonVal, forKey: "pvHorizonCol")
-            geom.materials = [mat]
-
-            let barNode = SCNNode(geometry: geom)
-            barNode.name = "WaterfallBar_\(idx)"
-            barNode.isHidden = true
-            barNode.castsShadow = false
-            barNode.renderingOrder = 1
-            runwayNode.addChildNode(barNode)
-            barNodes.append(barNode)
-            barMaterials.append(mat)
-
-            // Independent glowing leading-edge tip strip
-            let tipGeo = tipPlaneTemplate.copy() as! SCNPlane
-            let tipMat = SCNMaterial()
-            tipMat.lightingModel = .constant
-            tipMat.diffuse.contents = tipImage
-            tipMat.blendMode = .add
-            tipMat.writesToDepthBuffer = false
-            tipMat.readsFromDepthBuffer = true
-            tipGeo.materials = [tipMat]
-
-            let tipNode = SCNNode(geometry: tipGeo)
-            tipNode.name = "WaterfallTip_\(idx)"
-            tipNode.eulerAngles = SCNVector3(-Float.pi * 0.5, 0, 0)
-            tipNode.isHidden = true
-            tipNode.castsShadow = false
-            tipNode.renderingOrder = 4
-            runwayNode.addChildNode(tipNode)
-            tipNodes.append(tipNode)
-            tipMaterials.append(tipMat)
+    private static func buildRepeatedIndices(
+        baseIndices: [UInt16],
+        vertexCountPerItem: Int,
+        maxItems: Int
+    ) -> [UInt16] {
+        var result: [UInt16] = []
+        result.reserveCapacity(baseIndices.count * maxItems)
+        for i in 0..<maxItems {
+            let base = UInt16(i * vertexCountPerItem)
+            for idx in baseIndices {
+                result.append(base + idx)
+            }
         }
+        return result
     }
 
-    private func buildBadgePool() {
-        let templatePlane = SCNPlane(width: 1.0, height: 1.0)
-        let billboardConstraint = SCNBillboardConstraint()
-        billboardConstraint.freeAxes = [.X, .Y]
-
-        badgeNodes.reserveCapacity(Self.badgePoolSize)
-        badgeMaterials.reserveCapacity(Self.badgePoolSize)
-        badgeAssignedKeys = Array(repeating: "", count: Self.badgePoolSize)
-        badgeLastOpacity = Array(repeating: -1, count: Self.badgePoolSize)
-
-        for idx in 0..<Self.badgePoolSize {
-            let plane = templatePlane.copy() as! SCNPlane
-            let mat = SCNMaterial()
-            mat.lightingModel = .constant
-            mat.writesToDepthBuffer = false
-            mat.readsFromDepthBuffer = true
-            plane.materials = [mat]
-
-            let node = SCNNode(geometry: plane)
-            node.name = "WaterfallBadge_\(idx)"
-            node.constraints = [billboardConstraint]
-            node.isHidden = true
-            node.renderingOrder = 6
-            runwayNode.addChildNode(node)
-
-            badgeNodes.append(node)
-            badgeMaterials.append(mat)
+    private static func buildQuadIndices(maxQuads: Int) -> [UInt16] {
+        var result: [UInt16] = []
+        result.reserveCapacity(maxQuads * 6)
+        for i in 0..<maxQuads {
+            let base = UInt16(i * 4)
+            result.append(contentsOf: [base, base + 1, base + 2, base, base + 2, base + 3])
         }
+        return result
     }
 
-    private func buildGridLinePools() {
-        let totalW = CGFloat(PianoStageMetrics.keyboardTotalWidth + 0.10)
+    // MARK: - Procedural Textures & Finger Badge Atlas
 
-        measureMaterial.lightingModel = .constant
-        measureMaterial.writesToDepthBuffer = false
+    private static func createFingerBadgeAtlasImage() -> UIImage {
+        let cell = atlasCellPx
+        let size = CGSize(width: cell * CGFloat(atlasCols), height: cell * CGFloat(atlasRows))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        return renderer.image { ctx in
+            let cg = ctx.cgContext
+            cg.clear(CGRect(origin: .zero, size: size))
 
-        beatMaterial.lightingModel = .constant
-        beatMaterial.writesToDepthBuffer = false
+            let font = UIFont.systemFont(ofSize: 68, weight: .heavy)
+            for row in 0..<atlasRows {
+                let isRight = row == 1
+                let fillColor = isRight
+                    ? UIColor(red: 28.0 / 255.0, green: 17.0 / 255.0, blue: 3.0 / 255.0, alpha: 0.88)
+                    : UIColor(red: 4.0 / 255.0, green: 22.0 / 255.0, blue: 34.0 / 255.0, alpha: 0.88)
+                let strokeColor = isRight
+                    ? UIColor(red: 253.0 / 255.0, green: 224.0 / 255.0, blue: 71.0 / 255.0, alpha: 0.94)
+                    : UIColor(red: 125.0 / 255.0, green: 211.0 / 255.0, blue: 252.0 / 255.0, alpha: 0.94)
+                let textColor = isRight
+                    ? UIColor(red: 0.996, green: 0.953, blue: 0.780, alpha: 1.0) // #fef3c7
+                    : UIColor(red: 0.878, green: 0.949, blue: 0.996, alpha: 1.0) // #e0f2fe
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: font,
+                    .foregroundColor: textColor,
+                ]
 
-        let measureGeo = SCNPlane(width: totalW, height: 0.032)
-        measureGeo.materials = [measureMaterial]
+                for col in 0..<atlasCols {
+                    let origin = CGPoint(x: CGFloat(col) * cell, y: CGFloat(row) * cell)
+                    let cellRect = CGRect(origin: origin, size: CGSize(width: cell, height: cell))
+                    let insetRect = cellRect.insetBy(dx: 8, dy: 8)
+                    let pillPath = UIBezierPath(roundedRect: insetRect, cornerRadius: insetRect.height * 0.5)
+                    fillColor.setFill()
+                    pillPath.fill()
+                    strokeColor.setStroke()
+                    pillPath.lineWidth = 6.0
+                    pillPath.stroke()
 
-        let beatGeo = SCNPlane(width: totalW, height: 0.014)
-        beatGeo.materials = [beatMaterial]
-
-        measureLineNodes.reserveCapacity(Self.measureLinePoolSize)
-        measureLastOpacity = Array(repeating: -1, count: Self.measureLinePoolSize)
-        for _ in 0..<Self.measureLinePoolSize {
-            let node = SCNNode(geometry: measureGeo)
-            node.eulerAngles = SCNVector3(-Float.pi * 0.5, 0, 0)
-            node.isHidden = true
-            node.renderingOrder = 1
-            runwayNode.addChildNode(node)
-            measureLineNodes.append(node)
-        }
-
-        beatLineNodes.reserveCapacity(Self.beatLinePoolSize)
-        beatLastOpacity = Array(repeating: -1, count: Self.beatLinePoolSize)
-        for _ in 0..<Self.beatLinePoolSize {
-            let node = SCNNode(geometry: beatGeo)
-            node.eulerAngles = SCNVector3(-Float.pi * 0.5, 0, 0)
-            node.isHidden = true
-            node.renderingOrder = 1
-            runwayNode.addChildNode(node)
-            beatLineNodes.append(node)
-        }
-    }
-
-    private func buildSparkPool() {
-        let planeTemplate = SCNPlane(width: 1.0, height: 1.0)
-        let billboard = SCNBillboardConstraint()
-        billboard.freeAxes = [.X, .Y]
-
-        sparkNodes.reserveCapacity(Self.sparkPoolSize)
-        sparkMaterials.reserveCapacity(Self.sparkPoolSize)
-        sparkHandAssigned = Array(repeating: -1, count: Self.sparkPoolSize)
-        sparkLastOpacity = Array(repeating: -1, count: Self.sparkPoolSize)
-
-        for idx in 0..<Self.sparkPoolSize {
-            let plane = planeTemplate.copy() as! SCNPlane
-            let mat = SCNMaterial()
-            mat.lightingModel = .constant
-            mat.diffuse.contents = sparkImage
-            mat.blendMode = .add
-            mat.writesToDepthBuffer = false
-            plane.materials = [mat]
-
-            let node = SCNNode(geometry: plane)
-            node.name = "WaterfallSpark_\(idx)"
-            node.constraints = [billboard]
-            node.isHidden = true
-            node.renderingOrder = 7
-            runwayNode.addChildNode(node)
-
-            sparkNodes.append(node)
-            sparkMaterials.append(mat)
+                    let text = "\(col + 1)"
+                    let textSize = (text as NSString).size(withAttributes: attrs)
+                    let textRect = CGRect(
+                        x: cellRect.minX + (cell - textSize.width) * 0.5,
+                        y: cellRect.minY + (cell - textSize.height) * 0.5 + 1.0,
+                        width: textSize.width,
+                        height: textSize.height
+                    )
+                    (text as NSString).draw(in: textRect, withAttributes: attrs)
+                }
+            }
         }
     }
-
-    // MARK: - Procedural Textures
 
     private static func createBackdropImage(isDark: Bool) -> UIImage {
         let size = CGSize(width: 2048, height: 256)
@@ -1221,48 +1855,5 @@ final class WaterfallNotes3DNode: SCNNode {
         let entry = (image: image, aspect: Float(widthPx / heightPx))
         badgeTextureCache[cacheKey] = entry
         return entry
-    }
-
-    // MARK: - Packed Geometry Source Helpers
-
-    private static func makeFloat2Source(_ vectors: [SIMD2<Float>], semantic: SCNGeometrySource.Semantic) -> SCNGeometrySource {
-        var packed: [Float] = []
-        packed.reserveCapacity(vectors.count * 2)
-        for v in vectors {
-            packed.append(v.x)
-            packed.append(v.y)
-        }
-        let data = packed.withUnsafeBufferPointer { Data(buffer: $0) }
-        return SCNGeometrySource(
-            data: data,
-            semantic: semantic,
-            vectorCount: vectors.count,
-            usesFloatComponents: true,
-            componentsPerVector: 2,
-            bytesPerComponent: MemoryLayout<Float>.size,
-            dataOffset: 0,
-            dataStride: MemoryLayout<Float>.size * 2
-        )
-    }
-
-    private static func makeFloat3Source(_ vectors: [SIMD3<Float>], semantic: SCNGeometrySource.Semantic) -> SCNGeometrySource {
-        var packed: [Float] = []
-        packed.reserveCapacity(vectors.count * 3)
-        for v in vectors {
-            packed.append(v.x)
-            packed.append(v.y)
-            packed.append(v.z)
-        }
-        let data = packed.withUnsafeBufferPointer { Data(buffer: $0) }
-        return SCNGeometrySource(
-            data: data,
-            semantic: semantic,
-            vectorCount: vectors.count,
-            usesFloatComponents: true,
-            componentsPerVector: 3,
-            bytesPerComponent: MemoryLayout<Float>.size,
-            dataOffset: 0,
-            dataStride: MemoryLayout<Float>.size * 3
-        )
     }
 }

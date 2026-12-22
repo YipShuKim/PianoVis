@@ -231,12 +231,10 @@ final class PianoKeyboard3DNode: SCNNode {
         let spec: PianoStageMetrics.KeyGeometrySpec
         let pivotNode: SCNNode
         let meshNode: SCNNode
-        let material: SCNMaterial
         let accentStripNode: SCNNode
-        let accentMaterial: SCNMaterial
-        let labelNode: SCNNode?
-        let noteLabelImage: UIImage?
-        let solfegeLabelImage: UIImage?
+        var activeMaterial: SCNMaterial?
+        var accentMaterial: SCNMaterial?
+        var isUsingActiveMaterial: Bool = false
         let maxDipAngle: Float
         let leverArm: Float
 
@@ -260,23 +258,13 @@ final class PianoKeyboard3DNode: SCNNode {
             spec: PianoStageMetrics.KeyGeometrySpec,
             pivotNode: SCNNode,
             meshNode: SCNNode,
-            material: SCNMaterial,
-            accentStripNode: SCNNode,
-            accentMaterial: SCNMaterial,
-            labelNode: SCNNode?,
-            noteLabelImage: UIImage?,
-            solfegeLabelImage: UIImage?
+            accentStripNode: SCNNode
         ) {
             self.midi = midi
             self.spec = spec
             self.pivotNode = pivotNode
             self.meshNode = meshNode
-            self.material = material
             self.accentStripNode = accentStripNode
-            self.accentMaterial = accentMaterial
-            self.labelNode = labelNode
-            self.noteLabelImage = noteLabelImage
-            self.solfegeLabelImage = solfegeLabelImage
             self.maxDipAngle = spec.isBlack ? 0.076 : 0.082
             self.leverArm = spec.isBlack
                 ? (PianoStageMetrics.blackKeyCenterZ + 0.24 - PianoStageMetrics.keyBackZ)
@@ -324,6 +312,9 @@ final class PianoKeyboard3DNode: SCNNode {
     private static let manualWhiteActive = SIMD3<Float>(0.063, 0.725, 0.506) // #10b981
 
     private static let ripplePoolSize: Int = 36
+    private static let labelAtlasGridSize: Int = 8
+    private static let labelAtlasCellPixels: Int = 128
+    private static let labelAtlasPixels: Int = labelAtlasGridSize * labelAtlasCellPixels // 1024
 
     private static let floorFragmentModifier = """
     #pragma arguments
@@ -353,9 +344,25 @@ final class PianoKeyboard3DNode: SCNNode {
     private var rippleSlots: [RippleSlot] = []
     private let rippleImage: UIImage
 
+    private let idleWhiteKeyMaterial = SCNMaterial()
+    private let idleBlackKeyMaterial = SCNMaterial()
+
     private let ebonyMat = SCNMaterial()
     private let matteInnerMat = SCNMaterial()
     private let floorMat = SCNMaterial()
+
+    private let labelAtlasNode = SCNNode()
+    private let labelAtlasMaterial = SCNMaterial()
+    private let noteLabelAtlasImage: UIImage
+    private let solfegeLabelAtlasImage: UIImage
+    private var labelPositions: [Float] = []
+    private var labelTexCoordSource: SCNGeometrySource?
+    private var labelIndexElement: SCNGeometryElement?
+    private var labelGeometryBounds: (min: SCNVector3, max: SCNVector3) = (
+        SCNVector3(-7.0, -0.3, -1.0),
+        SCNVector3(7.0, 0.7, 1.0)
+    )
+    private var labelGeometryDirty: Bool = false
 
     private let damperBarNode = SCNNode()
     private let damperBrassMaterial = SCNMaterial()
@@ -369,10 +376,14 @@ final class PianoKeyboard3DNode: SCNNode {
 
     override init() {
         self.rippleImage = Self.createRippleImage()
+        self.noteLabelAtlasImage = Self.createKeyLabelAtlasImage(mode: .note)
+        self.solfegeLabelAtlasImage = Self.createKeyLabelAtlasImage(mode: .solfege)
         super.init()
         name = "PianoKeyboard3D"
+        configureSharedKeyMaterials()
         buildPianoBody()
         buildKeys()
+        buildWhiteKeyLabelAtlasNode()
         buildRipplePool()
         applyKeyLabelMode(.note)
         setTheme(isDark: true)
@@ -430,7 +441,7 @@ final class PianoKeyboard3DNode: SCNNode {
 
         let targetBlend: SCNBlendMode = isDark ? .add : .alpha
         for entry in keyEntries {
-            entry.accentMaterial.blendMode = targetBlend
+            entry.accentMaterial?.blendMode = targetBlend
         }
         for slot in rippleSlots {
             slot.material.blendMode = targetBlend
@@ -547,10 +558,16 @@ final class PianoKeyboard3DNode: SCNNode {
         let neutralReleaseRate = 1.0 - exp(-dt / 0.028)
         let colorRate = 1.0 - exp(-dt / 0.040)
         let showDynamics = settings.showDynamics
+        var anyWhiteLabelMoved = false
 
         for entry in keyEntries {
             let isTargetActive = entry.targetPress > 0
-            if !isTargetActive && entry.currentPress == 0 && entry.currentGlow == 0 && entry.lastAppliedGlow == 0 {
+            if !isTargetActive
+                && entry.currentPress == 0
+                && entry.currentGlow == 0
+                && entry.lastAppliedGlow == 0
+                && !entry.isUsingActiveMaterial
+                && entry.accentStripNode.isHidden {
                 entry.wasPressed = false
                 continue
             }
@@ -589,17 +606,34 @@ final class PianoKeyboard3DNode: SCNNode {
                 entry.pivotNode.eulerAngles.x = angle
                 entry.lastAppliedAngle = angle
                 keyDipByMidi[entry.midi] = -sin(angle) * entry.leverArm
+                if !entry.spec.isBlack {
+                    updateWhiteKeyLabelQuad(spec: entry.spec, angle: angle)
+                    anyWhiteLabelMoved = true
+                }
             }
 
             // Update key diffuse/emission & front LED lip strip when changed meaningfully
             let glowDelta = abs(entry.currentGlow - entry.lastAppliedGlow)
             let pressDelta = abs(entry.currentPress - entry.lastAppliedPress)
             let ownerChanged = entry.activeOwner != entry.lastAppliedOwner
-            if glowDelta > 0.006 || pressDelta > 0.006 || ownerChanged || (entry.currentGlow == 0 && entry.lastAppliedGlow != 0) {
+            let shouldBeActive = (entry.currentPress > 0.001 || entry.currentGlow > 0.001 || entry.targetOwner != .none)
+                && entry.activeOwner != .none
+            if glowDelta > 0.006
+                || pressDelta > 0.006
+                || ownerChanged
+                || (entry.currentGlow == 0 && entry.lastAppliedGlow != 0)
+                || (shouldBeActive != entry.isUsingActiveMaterial) {
                 applyKeyLighting(entry: entry)
                 entry.lastAppliedGlow = entry.currentGlow
                 entry.lastAppliedPress = entry.currentPress
                 entry.lastAppliedOwner = entry.activeOwner
+            }
+        }
+
+        if anyWhiteLabelMoved {
+            labelGeometryDirty = true
+            if appliedLabelMode != .none {
+                rebuildWhiteKeyLabelGeometry()
             }
         }
 
@@ -626,17 +660,74 @@ final class PianoKeyboard3DNode: SCNNode {
         }
     }
 
+    private func configureSharedKeyMaterials() {
+        idleWhiteKeyMaterial.lightingModel = .phong
+        idleWhiteKeyMaterial.diffuse.contents = colorFromSIMD(Self.whiteKeyBase)
+        idleWhiteKeyMaterial.specular.contents = UIColor(red: 0.333, green: 0.322, blue: 0.290, alpha: 1.0) // #55524a
+        idleWhiteKeyMaterial.shininess = 92.0
+        idleWhiteKeyMaterial.emission.contents = UIColor.black
+
+        idleBlackKeyMaterial.lightingModel = .phong
+        idleBlackKeyMaterial.diffuse.contents = colorFromSIMD(Self.blackKeyBase)
+        idleBlackKeyMaterial.specular.contents = UIColor(red: 0.392, green: 0.455, blue: 0.545, alpha: 1.0) // #64748b
+        idleBlackKeyMaterial.shininess = 58.0
+        idleBlackKeyMaterial.emission.contents = UIColor.black
+    }
+
+    private func ensureActiveKeyMaterial(for entry: KeyEntry) -> SCNMaterial {
+        if let existing = entry.activeMaterial {
+            return existing
+        }
+        let mat = SCNMaterial()
+        mat.lightingModel = .phong
+        if entry.spec.isBlack {
+            mat.diffuse.contents = colorFromSIMD(Self.blackKeyBase)
+            mat.specular.contents = UIColor(red: 0.392, green: 0.455, blue: 0.545, alpha: 1.0) // #64748b
+            mat.shininess = 58.0
+        } else {
+            mat.diffuse.contents = colorFromSIMD(Self.whiteKeyBase)
+            mat.specular.contents = UIColor(red: 0.333, green: 0.322, blue: 0.290, alpha: 1.0) // #55524a
+            mat.shininess = 92.0
+        }
+        mat.emission.contents = UIColor.black
+        entry.activeMaterial = mat
+        return mat
+    }
+
+    private func ensureAccentMaterial(for entry: KeyEntry) -> SCNMaterial {
+        if let existing = entry.accentMaterial {
+            return existing
+        }
+        let stripMat = SCNMaterial()
+        stripMat.lightingModel = .constant
+        stripMat.blendMode = isDarkTheme ? .add : .alpha
+        stripMat.writesToDepthBuffer = false
+        entry.accentStripNode.geometry?.firstMaterial = stripMat
+        entry.accentMaterial = stripMat
+        return stripMat
+    }
+
     private func applyKeyLighting(entry: KeyEntry) {
         let glow = entry.currentGlow
         let press = entry.currentPress
         let isBlack = entry.spec.isBlack
         let baseRgb = isBlack ? Self.blackKeyBase : Self.whiteKeyBase
 
-        if (glow <= 0.003 && press <= 0.005) || entry.activeOwner == .none {
-            entry.material.diffuse.contents = colorFromSIMD(baseRgb)
-            entry.material.emission.contents = UIColor.black
+        let isActive = (press > 0.001 || glow > 0.001 || entry.targetOwner != .none)
+            && entry.activeOwner != .none
+        if !isActive {
+            if entry.isUsingActiveMaterial {
+                entry.meshNode.geometry?.firstMaterial = isBlack ? idleBlackKeyMaterial : idleWhiteKeyMaterial
+                entry.isUsingActiveMaterial = false
+            }
             entry.accentStripNode.isHidden = true
             return
+        }
+
+        let activeMat = ensureActiveKeyMaterial(for: entry)
+        if !entry.isUsingActiveMaterial {
+            entry.meshNode.geometry?.firstMaterial = activeMat
+            entry.isUsingActiveMaterial = true
         }
 
         // Exact web tintAmt & restrained white-key emission (0.08) so HDR tone mapping keeps rich saturated hues
@@ -644,23 +735,24 @@ final class PianoKeyboard3DNode: SCNNode {
             ? min(0.70, glow * 0.64)
             : min(0.92, max(press * 0.88, glow * 0.86))
         let diffused = simd_mix(baseRgb, entry.activeColor, SIMD3<Float>(repeating: tintAmt))
-        entry.material.diffuse.contents = colorFromSIMD(diffused)
+        activeMat.diffuse.contents = colorFromSIMD(diffused)
 
         if glow > 0.005 {
             let emIntensity: Float = isBlack ? (glow * 0.72) : (glow * 0.08)
             let emitted = entry.activeColor * emIntensity
-            entry.material.emission.contents = colorFromSIMD(emitted)
+            activeMat.emission.contents = colorFromSIMD(emitted)
         } else {
-            entry.material.emission.contents = UIColor.black
+            activeMat.emission.contents = UIColor.black
         }
 
         // Luminous front key-lip LED strip synchronized with key dip
-        if press > 0.015 {
+        if press > 0.015 && glow > 0.004 {
             let stripAlpha = min(0.95, press * (isBlack ? 0.88 : 0.94))
             let stripTint = simd_mix(entry.activeColor, brightColor(for: entry.activeOwner), SIMD3<Float>(repeating: 0.45))
+            let stripMat = ensureAccentMaterial(for: entry)
+            stripMat.diffuse.contents = colorFromSIMD(stripTint)
+            stripMat.transparency = CGFloat(stripAlpha)
             entry.accentStripNode.isHidden = false
-            entry.accentMaterial.diffuse.contents = colorFromSIMD(stripTint)
-            entry.accentMaterial.transparency = CGFloat(stripAlpha)
         } else {
             entry.accentStripNode.isHidden = true
         }
@@ -734,18 +826,21 @@ final class PianoKeyboard3DNode: SCNNode {
 
     private func applyKeyLabelMode(_ mode: KeyLabelMode) {
         appliedLabelMode = mode
-        for entry in keyEntries {
-            guard let labelNode = entry.labelNode else { continue }
-            switch mode {
-            case .none:
-                labelNode.isHidden = true
-            case .note:
-                labelNode.isHidden = false
-                labelNode.geometry?.firstMaterial?.diffuse.contents = entry.noteLabelImage
-            case .solfege:
-                labelNode.isHidden = false
-                labelNode.geometry?.firstMaterial?.diffuse.contents = entry.solfegeLabelImage
+        switch mode {
+        case .none:
+            labelAtlasNode.isHidden = true
+        case .note:
+            labelAtlasMaterial.diffuse.contents = noteLabelAtlasImage
+            if labelGeometryDirty {
+                rebuildWhiteKeyLabelGeometry()
             }
+            labelAtlasNode.isHidden = false
+        case .solfege:
+            labelAtlasMaterial.diffuse.contents = solfegeLabelAtlasImage
+            if labelGeometryDirty {
+                rebuildWhiteKeyLabelGeometry()
+            }
+            labelAtlasNode.isHidden = false
         }
     }
 
@@ -778,38 +873,47 @@ final class PianoKeyboard3DNode: SCNNode {
         goldMat.emission.contents = UIColor(red: 0.361, green: 0.259, blue: 0.071, alpha: 1.0) // #5c4212
         goldMat.emission.intensity = 0.46
 
-        // 1. Keybed base underneath keys
-        let bedGeo = SCNBox(
-            width: fullBodyW,
+        // 1. Keybed base underneath keys (procedural single-element chamfered box)
+        let bedGeo = Self.makeChamferedBoxGeometry(
+            width: Float(fullBodyW),
             height: 0.26,
-            length: CGFloat(PianoStageMetrics.whiteKeyDepth) + 0.62,
-            chamferRadius: 0.01
+            length: PianoStageMetrics.whiteKeyDepth + 0.62,
+            chamferRadius: 0.01,
+            material: matteInnerMat
         )
-        bedGeo.materials = [matteInnerMat]
         let bedNode = SCNNode(geometry: bedGeo)
         bedNode.simdPosition = SIMD3<Float>(0, -0.14, 0.04)
         addChildNode(bedNode)
 
-        // 2. Ebony apron underneath keybed
-        let apronGeo = SCNBox(
-            width: fullBodyW + 0.08,
-            height: 0.34,
-            length: CGFloat(PianoStageMetrics.whiteKeyDepth) + 0.72,
-            chamferRadius: 0.02
-        )
-        apronGeo.materials = [ebonyMat]
-        let apronNode = SCNNode(geometry: apronGeo)
-        apronNode.simdPosition = SIMD3<Float>(0, -0.42, 0.06)
-        addChildNode(apronNode)
+        // 2-3 & 5. Batched static ebony box cabinet (apron + front keyslip + rear fallboard)
+        let ebonyBoxSpecs: [BoxMeshSpec] = [
+            BoxMeshSpec(
+                width: Float(fullBodyW + 0.08),
+                height: 0.34,
+                length: PianoStageMetrics.whiteKeyDepth + 0.72,
+                chamferRadius: 0.02,
+                transform: Self.translationMatrix(0, -0.42, 0.06)
+            ),
+            BoxMeshSpec(
+                width: Float(totalW + 0.08),
+                height: 0.22,
+                length: 0.14,
+                chamferRadius: 0.015,
+                transform: Self.translationMatrix(0, 0.005, keyFrontZ + 0.08)
+            ),
+            BoxMeshSpec(
+                width: Float(totalW + 0.10),
+                height: 0.22,
+                length: 0.16,
+                chamferRadius: 0.018,
+                transform: Self.translationMatrix(0, 0.31, keyBackZ - 0.10)
+            ),
+        ]
+        let ebonyNode = SCNNode(geometry: Self.makeMergedChamferedBoxes(ebonyBoxSpecs, material: ebonyMat))
+        ebonyNode.name = "PianoCabinetEbony"
+        addChildNode(ebonyNode)
 
-        // 3. Front keyslip rail
-        let slipGeo = SCNBox(width: totalW + 0.08, height: 0.22, length: 0.14, chamferRadius: 0.015)
-        slipGeo.materials = [ebonyMat]
-        let slipNode = SCNNode(geometry: slipGeo)
-        slipNode.simdPosition = SIMD3<Float>(0, 0.005, keyFrontZ + 0.08)
-        addChildNode(slipNode)
-
-        // 4. Sculpted curved grand-piano cheek blocks (left & right)
+        // 4. Sculpted curved grand-piano cheek blocks (left & right, parametric SCNShape sharing ebonyMat)
         let cheekGeo = buildCheekBlockGeometry(cheekWidth: cheekW, material: ebonyMat)
         let cheekOffsetX = Float(totalW * 0.5 + cheekW * 0.5 + 0.04)
         let leftCheek = SCNNode(geometry: cheekGeo)
@@ -822,25 +926,26 @@ final class PianoKeyboard3DNode: SCNNode {
         rightCheek.eulerAngles = SCNVector3(0, -Float.pi * 0.5, 0)
         addChildNode(rightCheek)
 
-        // 5. Rear lacquered fallboard
-        let fallboardGeo = SCNBox(width: totalW + 0.10, height: 0.22, length: 0.16, chamferRadius: 0.018)
-        fallboardGeo.materials = [ebonyMat]
-        let fallboardNode = SCNNode(geometry: fallboardGeo)
-        fallboardNode.simdPosition = SIMD3<Float>(0, 0.31, keyBackZ - 0.10)
-        addChildNode(fallboardNode)
-
-        // 6. Champagne-gold front & rear trim inlays
-        let frontGoldGeo = SCNBox(width: totalW + 0.08, height: 0.016, length: 0.018, chamferRadius: 0.003)
-        frontGoldGeo.materials = [goldMat]
-        let frontGoldNode = SCNNode(geometry: frontGoldGeo)
-        frontGoldNode.simdPosition = SIMD3<Float>(0, 0.115, keyFrontZ + 0.145)
-        addChildNode(frontGoldNode)
-
-        let backGoldGeo = SCNBox(width: totalW + 0.08, height: 0.012, length: 0.016, chamferRadius: 0.003)
-        backGoldGeo.materials = [goldMat]
-        let backGoldNode = SCNNode(geometry: backGoldGeo)
-        backGoldNode.simdPosition = SIMD3<Float>(0, 0.414, keyBackZ - 0.016)
-        addChildNode(backGoldNode)
+        // 6. Batched champagne-gold front & rear trim inlays
+        let goldBoxSpecs: [BoxMeshSpec] = [
+            BoxMeshSpec(
+                width: Float(totalW + 0.08),
+                height: 0.016,
+                length: 0.018,
+                chamferRadius: 0.003,
+                transform: Self.translationMatrix(0, 0.115, keyFrontZ + 0.145)
+            ),
+            BoxMeshSpec(
+                width: Float(totalW + 0.08),
+                height: 0.012,
+                length: 0.016,
+                chamferRadius: 0.003,
+                transform: Self.translationMatrix(0, 0.414, keyBackZ - 0.016)
+            ),
+        ]
+        let goldNode = SCNNode(geometry: Self.makeMergedChamferedBoxes(goldBoxSpecs, material: goldMat))
+        goldNode.name = "PianoCabinetGold"
+        addChildNode(goldNode)
 
         // 7. Embossed champagne-gold PIANOVIS nameplate centered on fallboard
         let plateMat = SCNMaterial()
@@ -855,13 +960,18 @@ final class PianoKeyboard3DNode: SCNNode {
         addChildNode(plateNode)
 
         // 8. Deep crimson velvet felt strip right along keyBackZ
-        let feltGeo = SCNBox(width: totalW + 0.04, height: 0.056, length: 0.068, chamferRadius: 0.010)
-        feltGeo.materials = [feltMat]
+        let feltGeo = Self.makeChamferedBoxGeometry(
+            width: Float(totalW + 0.04),
+            height: 0.056,
+            length: 0.068,
+            chamferRadius: 0.010,
+            material: feltMat
+        )
         let feltNode = SCNNode(geometry: feltGeo)
         feltNode.simdPosition = SIMD3<Float>(0, PianoStageMetrics.whiteKeyTopY + 0.026, keyBackZ - 0.012)
         addChildNode(feltNode)
 
-        // 9. Animated polished brass sustain damper rail + 9 lift brackets
+        // 9. Animated polished brass sustain damper rail + 9 lift brackets (merged into 1 node)
         damperBarNode.name = "SustainDamperBar"
         damperBrassMaterial.lightingModel = .phong
         damperBrassMaterial.diffuse.contents = UIColor(red: 0.902, green: 0.745, blue: 0.388, alpha: 1.0) // #e6be63
@@ -870,25 +980,34 @@ final class PianoKeyboard3DNode: SCNNode {
         damperBrassMaterial.emission.contents = UIColor(red: 0.706, green: 0.482, blue: 0.094, alpha: 1.0)
         damperBrassMaterial.emission.intensity = 0.22
 
-        let damperRailGeo = SCNBox(width: totalW + 0.04, height: 0.028, length: 0.024, chamferRadius: 0.005)
-        damperRailGeo.materials = [damperBrassMaterial]
-        let damperRailNode = SCNNode(geometry: damperRailGeo)
-        damperRailNode.simdPosition = SIMD3<Float>(0, PianoStageMetrics.whiteKeyTopY + 0.046, keyBackZ - 0.010)
-        damperBarNode.addChildNode(damperRailNode)
-
-        let bracketGeo = SCNBox(width: 0.048, height: 0.050, length: 0.028, chamferRadius: 0.005)
-        bracketGeo.materials = [damperBrassMaterial]
         let bracketCount = 9
+        var damperBoxSpecs: [BoxMeshSpec] = [
+            BoxMeshSpec(
+                width: Float(totalW + 0.04),
+                height: 0.028,
+                length: 0.024,
+                chamferRadius: 0.005,
+                transform: Self.translationMatrix(0, PianoStageMetrics.whiteKeyTopY + 0.046, keyBackZ - 0.010)
+            ),
+        ]
+        damperBoxSpecs.reserveCapacity(bracketCount + 1)
         for i in 0..<bracketCount {
             let t = Float(i) / Float(bracketCount - 1) - 0.5
-            let bracket = SCNNode(geometry: bracketGeo)
-            bracket.simdPosition = SIMD3<Float>(
-                t * PianoStageMetrics.keyboardTotalWidth * 0.94,
-                PianoStageMetrics.whiteKeyTopY + 0.044,
-                keyBackZ - 0.012
-            )
-            damperBarNode.addChildNode(bracket)
+            damperBoxSpecs.append(BoxMeshSpec(
+                width: 0.048,
+                height: 0.050,
+                length: 0.028,
+                chamferRadius: 0.005,
+                transform: Self.translationMatrix(
+                    t * PianoStageMetrics.keyboardTotalWidth * 0.94,
+                    PianoStageMetrics.whiteKeyTopY + 0.044,
+                    keyBackZ - 0.012
+                )
+            ))
         }
+        let damperMeshNode = SCNNode(geometry: Self.makeMergedChamferedBoxes(damperBoxSpecs, material: damperBrassMaterial))
+        damperMeshNode.name = "SustainDamperBrass"
+        damperBarNode.addChildNode(damperMeshNode)
 
         damperGlowMaterial.lightingModel = .constant
         damperGlowMaterial.diffuse.contents = UIColor(red: 0.992, green: 0.902, blue: 0.541, alpha: 1.0)
@@ -896,8 +1015,13 @@ final class PianoKeyboard3DNode: SCNNode {
         damperGlowMaterial.writesToDepthBuffer = false
         damperGlowMaterial.transparency = 0.0
 
-        let damperLipGeo = SCNBox(width: totalW + 0.04, height: 0.010, length: 0.012, chamferRadius: 0.003)
-        damperLipGeo.materials = [damperGlowMaterial]
+        let damperLipGeo = Self.makeChamferedBoxGeometry(
+            width: Float(totalW + 0.04),
+            height: 0.010,
+            length: 0.012,
+            chamferRadius: 0.003,
+            material: damperGlowMaterial
+        )
         damperGlowNode.geometry = damperLipGeo
         damperGlowNode.simdPosition = SIMD3<Float>(0, PianoStageMetrics.whiteKeyTopY + 0.058, keyBackZ + 0.002)
         damperGlowNode.isHidden = true
@@ -933,39 +1057,40 @@ final class PianoKeyboard3DNode: SCNNode {
         return shape
     }
 
-    // MARK: - 88 Keys & Ripple Pool Construction
+    // MARK: - 88 Keys, Batched Label Atlas & Ripple Pool Construction
 
     private func buildKeys() {
-        let whiteBoxTemplate = SCNBox(
-            width: CGFloat(PianoStageMetrics.whiteKeyWidth),
-            height: CGFloat(PianoStageMetrics.whiteKeyHeight),
-            length: CGFloat(PianoStageMetrics.whiteKeyDepth),
-            chamferRadius: 0.011
+        // Pure-Swift single-element chamfered box templates (never read unscaled SCNBox buffers).
+        // Share GPU buffers across all keys while constructing unique SCNGeometry wrappers so
+        // swapping firstMaterial never affects other keys.
+        let whiteKeyTemplate = Self.makeChamferedBoxGeometry(
+            width: PianoStageMetrics.whiteKeyWidth,
+            height: PianoStageMetrics.whiteKeyHeight,
+            length: PianoStageMetrics.whiteKeyDepth,
+            chamferRadius: 0.011,
+            material: idleWhiteKeyMaterial
         )
-
-        let blackBoxTemplate = SCNBox(
-            width: CGFloat(PianoStageMetrics.blackKeyWidth),
-            height: CGFloat(PianoStageMetrics.blackKeyHeight + 0.04),
-            length: CGFloat(PianoStageMetrics.blackKeyDepth),
-            chamferRadius: 0.013
+        let blackKeyTemplate = Self.makeChamferedBoxGeometry(
+            width: PianoStageMetrics.blackKeyWidth,
+            height: PianoStageMetrics.blackKeyHeight + 0.04,
+            length: PianoStageMetrics.blackKeyDepth,
+            chamferRadius: 0.013,
+            material: idleBlackKeyMaterial
         )
-
-        let whiteStripGeoTemplate = SCNBox(
-            width: CGFloat(PianoStageMetrics.whiteKeyWidth - 0.026),
+        let whiteStripTemplate = Self.makeChamferedBoxGeometry(
+            width: PianoStageMetrics.whiteKeyWidth - 0.026,
             height: 0.026,
             length: 0.018,
-            chamferRadius: 0.004
+            chamferRadius: 0.004,
+            material: idleWhiteKeyMaterial
         )
-
-        let blackStripGeoTemplate = SCNBox(
-            width: CGFloat(PianoStageMetrics.blackKeyWidth - 0.032),
+        let blackStripTemplate = Self.makeChamferedBoxGeometry(
+            width: PianoStageMetrics.blackKeyWidth - 0.032,
             height: 0.018,
             length: 0.018,
-            chamferRadius: 0.004
+            chamferRadius: 0.004,
+            material: idleBlackKeyMaterial
         )
-
-        let labelSize = CGFloat(PianoStageMetrics.whiteKeyWidth * 0.86)
-        let labelPlaneTemplate = SCNPlane(width: labelSize, height: labelSize)
 
         keyEntries.reserveCapacity(PianoStageMetrics.totalKeys)
 
@@ -977,20 +1102,9 @@ final class PianoKeyboard3DNode: SCNNode {
                 : PianoStageMetrics.whiteKeyTopY
             pivotNode.simdPosition = SIMD3<Float>(spec.x, pivotY, PianoStageMetrics.keyBackZ)
 
-            let keyGeo = (spec.isBlack ? blackBoxTemplate.copy() : whiteBoxTemplate.copy()) as! SCNBox
-            let mat = SCNMaterial()
-            mat.lightingModel = .phong
-            if spec.isBlack {
-                mat.diffuse.contents = colorFromSIMD(Self.blackKeyBase)
-                mat.specular.contents = UIColor(red: 0.392, green: 0.455, blue: 0.545, alpha: 1.0) // #64748b
-                mat.shininess = 58.0
-            } else {
-                mat.diffuse.contents = colorFromSIMD(Self.whiteKeyBase)
-                mat.specular.contents = UIColor(red: 0.333, green: 0.322, blue: 0.290, alpha: 1.0) // #55524a
-                mat.shininess = 92.0
-            }
-            mat.emission.contents = UIColor.black
-            keyGeo.materials = [mat]
+            let keyTemplate = spec.isBlack ? blackKeyTemplate : whiteKeyTemplate
+            let keyGeo = SCNGeometry(sources: keyTemplate.sources, elements: keyTemplate.elements)
+            keyGeo.materials = [spec.isBlack ? idleBlackKeyMaterial : idleWhiteKeyMaterial]
 
             let meshNode = SCNNode(geometry: keyGeo)
             meshNode.name = "key_\(spec.midi)"
@@ -1010,13 +1124,10 @@ final class PianoKeyboard3DNode: SCNNode {
             }
             pivotNode.addChildNode(meshNode)
 
-            // Front glowing LED key-lip strip synchronized with pivot rotation
-            let stripGeo = (spec.isBlack ? blackStripGeoTemplate.copy() : whiteStripGeoTemplate.copy()) as! SCNBox
-            let stripMat = SCNMaterial()
-            stripMat.lightingModel = .constant
-            stripMat.blendMode = .add
-            stripMat.writesToDepthBuffer = false
-            stripGeo.materials = [stripMat]
+            // Front glowing LED key-lip strip synchronized with pivot rotation (hidden & material-free until active)
+            let stripTemplate = spec.isBlack ? blackStripTemplate : whiteStripTemplate
+            let stripGeo = SCNGeometry(sources: stripTemplate.sources, elements: stripTemplate.elements)
+            stripGeo.materials = [spec.isBlack ? idleBlackKeyMaterial : idleWhiteKeyMaterial]
             let stripNode = SCNNode(geometry: stripGeo)
             if spec.isBlack {
                 stripNode.simdPosition = SIMD3<Float>(0, -0.012, PianoStageMetrics.blackKeyDepth - 0.08)
@@ -1027,50 +1138,172 @@ final class PianoKeyboard3DNode: SCNNode {
             stripNode.isHidden = true
             pivotNode.addChildNode(stripNode)
 
-            // Crisp key label plane on white keys (moves with key press!)
-            var labelNode: SCNNode?
-            var noteImage: UIImage?
-            var solfegeImage: UIImage?
-            if !spec.isBlack {
-                let plane = labelPlaneTemplate.copy() as! SCNPlane
-                let labelMat = SCNMaterial()
-                labelMat.lightingModel = .constant
-                labelMat.writesToDepthBuffer = false
-                plane.materials = [labelMat]
-
-                let node = SCNNode(geometry: plane)
-                node.eulerAngles = SCNVector3(-Float.pi * 0.5, 0, 0)
-                node.simdPosition = SIMD3<Float>(0, 0.005, PianoStageMetrics.whiteKeyDepth - 0.175)
-                node.renderingOrder = 2
-                pivotNode.addChildNode(node)
-                labelNode = node
-
-                noteImage = createKeyLabelImage(
-                    text: PianoStageMetrics.noteLabel(spec.midi),
-                    isMiddleC: spec.midi == 60
-                )
-                solfegeImage = createKeyLabelImage(
-                    text: PianoStageMetrics.solfegeLabel(spec.midi),
-                    isMiddleC: spec.midi == 60
-                )
-            }
-
             addChildNode(pivotNode)
             let entry = KeyEntry(
                 midi: spec.midi,
                 spec: spec,
                 pivotNode: pivotNode,
                 meshNode: meshNode,
-                material: mat,
-                accentStripNode: stripNode,
-                accentMaterial: stripMat,
-                labelNode: labelNode,
-                noteLabelImage: noteImage,
-                solfegeLabelImage: solfegeImage
+                accentStripNode: stripNode
             )
             keyEntries.append(entry)
             keyByMidi[spec.midi] = entry
         }
+    }
+
+    private func buildWhiteKeyLabelAtlasNode() {
+        let whiteCount = PianoStageMetrics.totalWhiteKeys
+        labelPositions = [Float](repeating: 0, count: whiteCount * 4 * 3)
+        var texCoords = [Float](repeating: 0, count: whiteCount * 4 * 2)
+        var indices = [UInt16](repeating: 0, count: whiteCount * 6)
+
+        let grid = Self.labelAtlasGridSize
+        let invGrid = Float(1.0) / Float(grid)
+        let uvInset = Float(1.0) / Float(Self.labelAtlasPixels)
+
+        for spec in PianoStageMetrics.allKeySpecs where !spec.isBlack {
+            let q = spec.whiteIndex
+            updateWhiteKeyLabelQuad(spec: spec, angle: 0)
+
+            let col = q % grid
+            let row = q / grid
+            let u0 = Float(col) * invGrid + uvInset
+            let u1 = Float(col + 1) * invGrid - uvInset
+            let v0 = Float(row) * invGrid + uvInset
+            let v1 = Float(row + 1) * invGrid - uvInset
+
+            let uvBase = q * 8
+            // Vertex 0: back-left (top-left of tile)
+            texCoords[uvBase + 0] = u0
+            texCoords[uvBase + 1] = v0
+            // Vertex 1: back-right (top-right of tile)
+            texCoords[uvBase + 2] = u1
+            texCoords[uvBase + 3] = v0
+            // Vertex 2: front-left (bottom-left of tile)
+            texCoords[uvBase + 4] = u0
+            texCoords[uvBase + 5] = v1
+            // Vertex 3: front-right (bottom-right of tile)
+            texCoords[uvBase + 6] = u1
+            texCoords[uvBase + 7] = v1
+
+            let vBase = UInt16(q * 4)
+            let iBase = q * 6
+            indices[iBase + 0] = vBase + 0
+            indices[iBase + 1] = vBase + 2
+            indices[iBase + 2] = vBase + 1
+            indices[iBase + 3] = vBase + 1
+            indices[iBase + 4] = vBase + 2
+            indices[iBase + 5] = vBase + 3
+        }
+
+        let uvData = texCoords.withUnsafeBufferPointer { Data(buffer: $0) }
+        labelTexCoordSource = SCNGeometrySource(
+            data: uvData,
+            semantic: .texcoord,
+            vectorCount: whiteCount * 4,
+            usesFloatComponents: true,
+            componentsPerVector: 2,
+            bytesPerComponent: 4,
+            dataOffset: 0,
+            dataStride: 8
+        )
+
+        let idxData = indices.withUnsafeBufferPointer { Data(buffer: $0) }
+        labelIndexElement = SCNGeometryElement(
+            data: idxData,
+            primitiveType: .triangles,
+            primitiveCount: whiteCount * 2,
+            bytesPerIndex: MemoryLayout<UInt16>.size
+        )
+
+        labelAtlasMaterial.lightingModel = .constant
+        labelAtlasMaterial.diffuse.contents = noteLabelAtlasImage
+        labelAtlasMaterial.diffuse.wrapS = .clamp
+        labelAtlasMaterial.diffuse.wrapT = .clamp
+        labelAtlasMaterial.diffuse.minificationFilter = .linear
+        labelAtlasMaterial.diffuse.magnificationFilter = .linear
+        labelAtlasMaterial.diffuse.mipFilter = .linear
+        labelAtlasMaterial.writesToDepthBuffer = false
+        labelAtlasMaterial.readsFromDepthBuffer = true
+
+        labelGeometryBounds = (
+            min: SCNVector3(
+                PianoStageMetrics.keyMinX - 0.5,
+                PianoStageMetrics.whiteKeyTopY - 0.5,
+                PianoStageMetrics.keyBackZ - 0.2
+            ),
+            max: SCNVector3(
+                PianoStageMetrics.keyMaxX + 0.5,
+                PianoStageMetrics.whiteKeyTopY + 0.5,
+                PianoStageMetrics.keyFrontZ + 0.2
+            )
+        )
+
+        labelAtlasNode.name = "WhiteKeyLabelsAtlas"
+        labelAtlasNode.renderingOrder = 2
+        labelAtlasNode.boundingBox = labelGeometryBounds
+        rebuildWhiteKeyLabelGeometry()
+        addChildNode(labelAtlasNode)
+    }
+
+    private func updateWhiteKeyLabelQuad(spec: PianoStageMetrics.KeyGeometrySpec, angle: Float) {
+        let halfSize = PianoStageMetrics.whiteKeyWidth * 0.86 * 0.5
+        let localY: Float = 0.005
+        let zCenter = PianoStageMetrics.whiteKeyDepth - 0.175
+        let zBack = zCenter - halfSize
+        let zFront = zCenter + halfSize
+
+        let cosA = cos(angle)
+        let sinA = sin(angle)
+        let pivotY = PianoStageMetrics.whiteKeyTopY
+        let keyBackZ = PianoStageMetrics.keyBackZ
+
+        let yBack = pivotY + localY * cosA - zBack * sinA
+        let zWorldBack = keyBackZ + localY * sinA + zBack * cosA
+        let yFront = pivotY + localY * cosA - zFront * sinA
+        let zWorldFront = keyBackZ + localY * sinA + zFront * cosA
+
+        let xLeft = spec.x - halfSize
+        let xRight = spec.x + halfSize
+
+        let base = spec.whiteIndex * 12
+        // Vertex 0: back-left
+        labelPositions[base + 0] = xLeft
+        labelPositions[base + 1] = yBack
+        labelPositions[base + 2] = zWorldBack
+        // Vertex 1: back-right
+        labelPositions[base + 3] = xRight
+        labelPositions[base + 4] = yBack
+        labelPositions[base + 5] = zWorldBack
+        // Vertex 2: front-left
+        labelPositions[base + 6] = xLeft
+        labelPositions[base + 7] = yFront
+        labelPositions[base + 8] = zWorldFront
+        // Vertex 3: front-right
+        labelPositions[base + 9] = xRight
+        labelPositions[base + 10] = yFront
+        labelPositions[base + 11] = zWorldFront
+    }
+
+    private func rebuildWhiteKeyLabelGeometry() {
+        guard let uvSource = labelTexCoordSource, let indexElement = labelIndexElement else { return }
+        let posData = labelPositions.withUnsafeBufferPointer { Data(buffer: $0) }
+        let posSource = SCNGeometrySource(
+            data: posData,
+            semantic: .vertex,
+            vectorCount: PianoStageMetrics.totalWhiteKeys * 4,
+            usesFloatComponents: true,
+            componentsPerVector: 3,
+            bytesPerComponent: 4,
+            dataOffset: 0,
+            dataStride: 12
+        )
+        let geo = SCNGeometry(sources: [posSource, uvSource], elements: [indexElement])
+        geo.materials = [labelAtlasMaterial]
+        geo.boundingBox = labelGeometryBounds
+        labelAtlasNode.geometry = geo
+        labelAtlasNode.boundingBox = labelGeometryBounds
+        labelGeometryDirty = false
     }
 
     private func buildRipplePool() {
@@ -1093,6 +1326,293 @@ final class PianoKeyboard3DNode: SCNNode {
             node.isHidden = true
             addChildNode(node)
             rippleSlots.append(RippleSlot(node: node, material: mat))
+        }
+    }
+
+    // MARK: - Procedural Single-Element Chamfered Box Batching
+
+    private struct BoxMeshSpec {
+        let width: Float
+        let height: Float
+        let length: Float
+        let chamferRadius: Float
+        let transform: simd_float4x4
+    }
+
+    private static func translationMatrix(_ x: Float, _ y: Float, _ z: Float) -> simd_float4x4 {
+        var m = matrix_identity_float4x4
+        m.columns.3 = SIMD4<Float>(x, y, z, 1.0)
+        return m
+    }
+
+    private static func makeChamferedBoxGeometry(
+        width: Float,
+        height: Float,
+        length: Float,
+        chamferRadius: Float,
+        material: SCNMaterial
+    ) -> SCNGeometry {
+        makeMergedChamferedBoxes(
+            [BoxMeshSpec(
+                width: width,
+                height: height,
+                length: length,
+                chamferRadius: chamferRadius,
+                transform: matrix_identity_float4x4
+            )],
+            material: material
+        )
+    }
+
+    private static func makeMergedChamferedBoxes(
+        _ specs: [BoxMeshSpec],
+        material: SCNMaterial
+    ) -> SCNGeometry {
+        var positions: [Float] = []
+        var normals: [Float] = []
+        var indices: [UInt32] = []
+        positions.reserveCapacity(specs.count * 276 * 3)
+        normals.reserveCapacity(specs.count * 276 * 3)
+        indices.reserveCapacity(specs.count * 92 * 3)
+
+        for spec in specs {
+            appendChamferedBox(
+                spec: spec,
+                positions: &positions,
+                normals: &normals,
+                indices: &indices
+            )
+        }
+
+        let vertexCount = positions.count / 3
+        let posData = positions.withUnsafeBufferPointer { Data(buffer: $0) }
+        let posSource = SCNGeometrySource(
+            data: posData,
+            semantic: .vertex,
+            vectorCount: vertexCount,
+            usesFloatComponents: true,
+            componentsPerVector: 3,
+            bytesPerComponent: 4,
+            dataOffset: 0,
+            dataStride: 12
+        )
+
+        let normData = normals.withUnsafeBufferPointer { Data(buffer: $0) }
+        let normSource = SCNGeometrySource(
+            data: normData,
+            semantic: .normal,
+            vectorCount: vertexCount,
+            usesFloatComponents: true,
+            componentsPerVector: 3,
+            bytesPerComponent: 4,
+            dataOffset: 0,
+            dataStride: 12
+        )
+
+        let triangleCount = indices.count / 3
+        let indexElement: SCNGeometryElement
+        if vertexCount <= Int(UInt16.max) {
+            let shortIndices = indices.map { UInt16($0) }
+            let idxData = shortIndices.withUnsafeBufferPointer { Data(buffer: $0) }
+            indexElement = SCNGeometryElement(
+                data: idxData,
+                primitiveType: .triangles,
+                primitiveCount: triangleCount,
+                bytesPerIndex: MemoryLayout<UInt16>.size
+            )
+        } else {
+            let idxData = indices.withUnsafeBufferPointer { Data(buffer: $0) }
+            indexElement = SCNGeometryElement(
+                data: idxData,
+                primitiveType: .triangles,
+                primitiveCount: triangleCount,
+                bytesPerIndex: MemoryLayout<UInt32>.size
+            )
+        }
+
+        let geometry = SCNGeometry(sources: [posSource, normSource], elements: [indexElement])
+        geometry.materials = [material]
+        return geometry
+    }
+
+    private static func appendChamferedBox(
+        spec: BoxMeshSpec,
+        positions: inout [Float],
+        normals: inout [Float],
+        indices: inout [UInt32]
+    ) {
+        let hx = spec.width * 0.5
+        let hy = spec.height * 0.5
+        let hz = spec.length * 0.5
+        let outer = SIMD3<Float>(hx, hy, hz)
+        let r = max(0, min(spec.chamferRadius, min(hx, min(hy, hz)) * 0.45))
+        let inner = SIMD3<Float>(max(0, hx - r), max(0, hy - r), max(0, hz - r))
+
+        let transform = spec.transform
+        let upper = simd_float3x3(
+            SIMD3<Float>(transform.columns.0.x, transform.columns.0.y, transform.columns.0.z),
+            SIMD3<Float>(transform.columns.1.x, transform.columns.1.y, transform.columns.1.z),
+            SIMD3<Float>(transform.columns.2.x, transform.columns.2.y, transform.columns.2.z)
+        )
+        let normalMatrix = simd_transpose(simd_inverse(upper))
+
+        func emitVertex(_ localP: SIMD3<Float>, _ localN: SIMD3<Float>) -> UInt32 {
+            let index = UInt32(positions.count / 3)
+            let wp = simd_mul(transform, SIMD4<Float>(localP.x, localP.y, localP.z, 1.0))
+            positions.append(wp.x)
+            positions.append(wp.y)
+            positions.append(wp.z)
+
+            let wnRaw = simd_mul(normalMatrix, localN)
+            let len = simd_length(wnRaw)
+            let wn = len > 1e-6 ? (wnRaw / len) : SIMD3<Float>(0, 1, 0)
+            normals.append(wn.x)
+            normals.append(wn.y)
+            normals.append(wn.z)
+            return index
+        }
+
+        func emitOutwardTri(
+            _ p0: SIMD3<Float>, _ n0: SIMD3<Float>,
+            _ p1: SIMD3<Float>, _ n1: SIMD3<Float>,
+            _ p2: SIMD3<Float>, _ n2: SIMD3<Float>
+        ) {
+            let cross = simd_cross(p1 - p0, p2 - p0)
+            if simd_length_squared(cross) < 1e-16 { return }
+            let outward = n0 + n1 + n2
+            let v0 = emitVertex(p0, n0)
+            let v1 = emitVertex(p1, n1)
+            let v2 = emitVertex(p2, n2)
+            if simd_dot(cross, outward) < 0 {
+                indices.append(v0)
+                indices.append(v2)
+                indices.append(v1)
+            } else {
+                indices.append(v0)
+                indices.append(v1)
+                indices.append(v2)
+            }
+        }
+
+        func emitOutwardQuad(
+            _ p0: SIMD3<Float>, _ n0: SIMD3<Float>,
+            _ p1: SIMD3<Float>, _ n1: SIMD3<Float>,
+            _ p2: SIMD3<Float>, _ n2: SIMD3<Float>,
+            _ p3: SIMD3<Float>, _ n3: SIMD3<Float>
+        ) {
+            emitOutwardTri(p0, n0, p1, n1, p2, n2)
+            emitOutwardTri(p0, n0, p2, n2, p3, n3)
+        }
+
+        func setAxis(_ v: inout SIMD3<Float>, _ axis: Int, _ value: Float) {
+            if axis == 0 { v.x = value }
+            else if axis == 1 { v.y = value }
+            else { v.z = value }
+        }
+
+        func getAxis(_ v: SIMD3<Float>, _ axis: Int) -> Float {
+            if axis == 0 { return v.x }
+            if axis == 1 { return v.y }
+            return v.z
+        }
+
+        let signs: [Float] = [-1.0, 1.0]
+
+        // 1. Six flat faces with crisp axis-aligned normals
+        for axis in 0..<3 {
+            let uAxis = (axis + 1) % 3
+            let vAxis = (axis + 2) % 3
+            let iu = getAxis(inner, uAxis)
+            let iv = getAxis(inner, vAxis)
+            let oFace = getAxis(outer, axis)
+            for s in signs {
+                var n = SIMD3<Float>(0, 0, 0)
+                setAxis(&n, axis, s)
+
+                var p0 = SIMD3<Float>(0, 0, 0)
+                var p1 = SIMD3<Float>(0, 0, 0)
+                var p2 = SIMD3<Float>(0, 0, 0)
+                var p3 = SIMD3<Float>(0, 0, 0)
+                setAxis(&p0, axis, s * oFace); setAxis(&p0, uAxis, -iu); setAxis(&p0, vAxis, -iv)
+                setAxis(&p1, axis, s * oFace); setAxis(&p1, uAxis, iu);  setAxis(&p1, vAxis, -iv)
+                setAxis(&p2, axis, s * oFace); setAxis(&p2, uAxis, iu);  setAxis(&p2, vAxis, iv)
+                setAxis(&p3, axis, s * oFace); setAxis(&p3, uAxis, -iu); setAxis(&p3, vAxis, iv)
+                emitOutwardQuad(p0, n, p1, n, p2, n, p3, n)
+            }
+        }
+
+        if r <= 0.0005 { return }
+
+        // 2. Twelve smooth rounded edge fillets (2 segments per 90-degree arc)
+        let edgeSegs = 2
+        for eAxis in 0..<3 {
+            let aAxis = (eAxis + 1) % 3
+            let bAxis = (eAxis + 2) % 3
+            let ie = getAxis(inner, eAxis)
+            let ia = getAxis(inner, aAxis)
+            let ib = getAxis(inner, bAxis)
+            for sa in signs {
+                for sb in signs {
+                    var endNeg = SIMD3<Float>(0, 0, 0)
+                    var endPos = SIMD3<Float>(0, 0, 0)
+                    setAxis(&endNeg, eAxis, -ie); setAxis(&endNeg, aAxis, sa * ia); setAxis(&endNeg, bAxis, sb * ib)
+                    setAxis(&endPos, eAxis, ie);  setAxis(&endPos, aAxis, sa * ia); setAxis(&endPos, bAxis, sb * ib)
+                    for step in 0..<edgeSegs {
+                        let t0 = (Float(step) / Float(edgeSegs)) * (Float.pi * 0.5)
+                        let t1 = (Float(step + 1) / Float(edgeSegs)) * (Float.pi * 0.5)
+                        var n0 = SIMD3<Float>(0, 0, 0)
+                        var n1 = SIMD3<Float>(0, 0, 0)
+                        setAxis(&n0, aAxis, sa * cos(t0))
+                        setAxis(&n0, bAxis, sb * sin(t0))
+                        setAxis(&n1, aAxis, sa * cos(t1))
+                        setAxis(&n1, bAxis, sb * sin(t1))
+                        emitOutwardQuad(
+                            endNeg + r * n0, n0,
+                            endPos + r * n0, n0,
+                            endPos + r * n1, n1,
+                            endNeg + r * n1, n1
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Eight seamless spherical octant corner patches matching edgeSegs = 2 midpoints
+        for sx in signs {
+            for sy in signs {
+                for sz in signs {
+                    let center = SIMD3<Float>(sx * inner.x, sy * inner.y, sz * inner.z)
+                    func cornerN(_ i: Int, _ j: Int) -> SIMD3<Float> {
+                        let k = edgeSegs - i - j
+                        let v = SIMD3<Float>(Float(i) * sx, Float(j) * sy, Float(k) * sz)
+                        return simd_normalize(v)
+                    }
+                    for i in 0..<edgeSegs {
+                        for j in 0..<(edgeSegs - i) {
+                            let na = cornerN(i, j)
+                            let nb = cornerN(i + 1, j)
+                            let nc = cornerN(i, j + 1)
+                            emitOutwardTri(
+                                center + r * na, na,
+                                center + r * nb, nb,
+                                center + r * nc, nc
+                            )
+                        }
+                    }
+                    for i in 0..<(edgeSegs - 1) {
+                        for j in 0..<(edgeSegs - 1 - i) {
+                            let na = cornerN(i + 1, j)
+                            let nb = cornerN(i + 1, j + 1)
+                            let nc = cornerN(i, j + 1)
+                            emitOutwardTri(
+                                center + r * na, na,
+                                center + r * nb, nb,
+                                center + r * nc, nc
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1157,35 +1677,56 @@ final class PianoKeyboard3DNode: SCNNode {
         }
     }
 
-    private func createKeyLabelImage(text: String, isMiddleC: Bool) -> UIImage {
-        let size = CGSize(width: 128, height: 128)
-        let renderer = UIGraphicsImageRenderer(size: size)
+    private static func createKeyLabelAtlasImage(mode: KeyLabelMode) -> UIImage {
+        let grid = labelAtlasGridSize
+        let cell = labelAtlasCellPixels
+        let total = labelAtlasPixels
+        let size = CGSize(width: total, height: total)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        format.opaque = false
+        format.preferredRange = .standard
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+
         return renderer.image { ctx in
             let cg = ctx.cgContext
             cg.clear(CGRect(origin: .zero, size: size))
 
-            if isMiddleC {
-                cg.setFillColor(UIColor(red: 0.784, green: 0.592, blue: 0.196, alpha: 1.0).cgColor)
-                cg.fillEllipse(in: CGRect(x: 54, y: 18, width: 20, height: 20))
+            for spec in PianoStageMetrics.allKeySpecs where !spec.isBlack {
+                let q = spec.whiteIndex
+                let col = q % grid
+                let row = q / grid
+                let originX = CGFloat(col * cell)
+                let originY = CGFloat(row * cell)
+                let isMiddleC = spec.midi == 60
+                let text = mode == .solfege
+                    ? PianoStageMetrics.solfegeLabel(spec.midi)
+                    : PianoStageMetrics.noteLabel(spec.midi)
+
+                if isMiddleC {
+                    cg.setFillColor(UIColor(red: 0.784, green: 0.592, blue: 0.196, alpha: 1.0).cgColor)
+                    cg.fillEllipse(in: CGRect(x: originX + 54, y: originY + 18, width: 20, height: 20))
+                }
+
+                let fontSize: CGFloat = text.count > 2 ? 44 : 54
+                let font = UIFont.systemFont(ofSize: fontSize, weight: .heavy)
+                let color = isMiddleC
+                    ? UIColor(red: 0.431, green: 0.271, blue: 0.024, alpha: 1.0) // #6e4506
+                    : UIColor(red: 0.078, green: 0.094, blue: 0.133, alpha: 0.94) // #141822
+
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: font,
+                    .foregroundColor: color,
+                    .paragraphStyle: paragraph,
+                ]
+                let attrStr = NSAttributedString(string: text, attributes: attrs)
+                let strSize = attrStr.size()
+                let yOffset: CGFloat = isMiddleC ? 54 : (CGFloat(cell) - strSize.height) * 0.5
+                attrStr.draw(in: CGRect(x: originX, y: originY + yOffset, width: CGFloat(cell), height: strSize.height))
             }
-
-            let fontSize: CGFloat = text.count > 2 ? 44 : 54
-            let font = UIFont.systemFont(ofSize: fontSize, weight: .heavy)
-            let color = isMiddleC
-                ? UIColor(red: 0.431, green: 0.271, blue: 0.024, alpha: 1.0) // #6e4506
-                : UIColor(red: 0.078, green: 0.094, blue: 0.133, alpha: 0.94) // #141822
-
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.alignment = .center
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: font,
-                .foregroundColor: color,
-                .paragraphStyle: paragraph,
-            ]
-            let attrStr = NSAttributedString(string: text, attributes: attrs)
-            let strSize = attrStr.size()
-            let yOffset: CGFloat = isMiddleC ? 54 : (size.height - strSize.height) * 0.5
-            attrStr.draw(in: CGRect(x: 0, y: yOffset, width: size.width, height: strSize.height))
         }
     }
 

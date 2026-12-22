@@ -148,10 +148,11 @@ enum GLBHandLoader {
             : UIColor(red: 0.729, green: 0.902, blue: 0.992, alpha: 1.0)
 
         let material = SCNMaterial()
-        material.lightingModel = .phong
-        // Binding a tiny solid texture guarantees `_surface.diffuseTexcoord` is always
-        // generated in SceneKit's Metal pipeline so we can read baked wristFade from UV.x.
-        material.diffuse.contents = solidTintImage(color: brightColor)
+        // Blinn-Phong matches Web MeshPhongMaterial shading while avoiding per-light reflect() math.
+        material.lightingModel = .blinn
+        // Binding a tiny solid texture when wristFade is baked guarantees `_surface.diffuseTexcoord`
+        // is generated in SceneKit's Metal pipeline so we can read UV.x without wasting a bind on fallback.
+        material.diffuse.contents = useBakedWristFade ? solidTintImage(color: brightColor) : brightColor
         material.emission.contents = baseColor
         material.emission.intensity = 0.22
         material.specular.contents = specularColor
@@ -186,20 +187,8 @@ enum GLBHandLoader {
         float3 pvBaseLit = mix(_output.color.rgb * 0.88, pvRimGlow, pvFresnel * 0.88);
         float pvF3 = pvFresnel * pvFresnel * pvFresnel;
         float3 pvFinalRgb = pvBaseLit + pvRimColor * pvF3 * (0.38 + pvRimBoost * 0.45);
-        float3 pvC = max(pvFinalRgb, float3(0.0)) * (pvExposure / 0.6);
-        float3 pvV = float3(
-            dot(float3(0.59719, 0.35458, 0.04823), pvC),
-            dot(float3(0.07600, 0.90834, 0.01566), pvC),
-            dot(float3(0.02840, 0.13383, 0.83777), pvC)
-        );
-        float3 pvA = pvV * (pvV + 0.0245786) - 0.000090537;
-        float3 pvB = pvV * (0.983729 * pvV + 0.4329510) + 0.238081;
-        float3 pvR = pvA / pvB;
-        float3 pvMapped = clamp(float3(
-            dot(float3( 1.60475, -0.53108, -0.07367), pvR),
-            dot(float3(-0.10208,  1.10813, -0.00605), pvR),
-            dot(float3(-0.00327, -0.07276,  1.07602), pvR)
-        ), 0.0, 1.0);
+        float3 pvC = max(pvFinalRgb, float3(0.0)) * (pvExposure * 0.82);
+        float3 pvMapped = clamp((pvC * (2.51 * pvC + 0.03)) / (pvC * (2.43 * pvC + 0.59) + 0.14), 0.0, 1.0);
         float pvFinalAlpha = clamp(pvGlassAlpha, 0.0, 0.97);
         _output.color = float4(pvMapped * pvFinalAlpha, pvFinalAlpha);
         """
@@ -213,7 +202,7 @@ enum GLBHandLoader {
         return material
     }
 
-    private static func createDepthPrepassMaterial() -> SCNMaterial {
+    private static let sharedDepthPrepassMaterial: SCNMaterial = {
         let material = SCNMaterial()
         material.lightingModel = .constant
         material.diffuse.contents = UIColor.black
@@ -222,7 +211,7 @@ enum GLBHandLoader {
         material.readsFromDepthBuffer = true
         material.isDoubleSided = false
         return material
-    }
+    }()
 
     private static func solidTintImage(color: UIColor) -> UIImage {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4))
@@ -450,8 +439,10 @@ enum GLBHandLoader {
         let glassMaterial = createCrystalGlassMaterial(hand: hand, useBakedWristFade: true)
         glassGeometry.materials = [glassMaterial]
 
-        let prepassGeometry = SCNGeometry(sources: [posSource, normSource], elements: [element])
-        prepassGeometry.materials = [createDepthPrepassMaterial()]
+        // Depth-only prepass omits vertex normals so skinning only transforms positions,
+        // and shares one constant material across both hands to prevent self-occlusion overlap.
+        let prepassGeometry = SCNGeometry(sources: [posSource], elements: [element])
+        prepassGeometry.materials = [sharedDepthPrepassMaterial]
 
         let weightsSource = makeFloat4Source(normalizedWeights, semantic: .boneWeights)
         let indicesSource = makeUInt16x4Source(jointIndices, semantic: .boneIndices)

@@ -47,6 +47,8 @@ struct PianoStage3DView: UIViewRepresentable {
             ? UIColor(red: 9.0 / 255.0, green: 12.0 / 255.0, blue: 20.0 / 255.0, alpha: 1.0)
             : UIColor(red: 230.0 / 255.0, green: 234.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
         view.antialiasingMode = .multisampling2X
+        view.isJitteringEnabled = false
+        view.isTemporalAntialiasingEnabled = false
         view.isMultipleTouchEnabled = true
         view.autoenablesDefaultLighting = false
         view.allowsCameraControl = false
@@ -533,6 +535,9 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private var lastRenderedBeat: Double = -1
     private var lastHandledWakeGeneration: UInt64 = 0
     private var lastAppliedLightIntensity: CGFloat = -1
+    private var currentLightIntensity: CGFloat = 780.0
+    private var lastBaseYawHint: Float = .nan
+    private var lastBasePitchHint: Float = .nan
     private var lastAppliedCamPos = SIMD3<Float>(repeating: .nan)
     private var lastAppliedLookAt = SIMD3<Float>(repeating: .nan)
     private var elapsedPlayTime: Float = 0
@@ -650,7 +655,17 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
 
     private func applyThermalFrameRate(to view: InteractivePianoSCNView) {
         let state = ProcessInfo.processInfo.thermalState
-        let targetFps: Int = (state == .serious || state == .critical) ? 60 : 120
+        let targetFps: Int
+        switch state {
+        case .critical:
+            targetFps = 45
+        case .serious:
+            targetFps = 60
+        case .nominal, .fair:
+            targetFps = 120
+        @unknown default:
+            targetFps = 120
+        }
         if view.preferredFramesPerSecond != targetFps {
             view.preferredFramesPerSecond = targetFps
         }
@@ -866,6 +881,9 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     // MARK: - Scene & Studio Lighting Rig
 
     private func setupSceneAndLighting(isDark: Bool) {
+        // Freeze SceneKit's unused physics simulation subsystem to avoid per-frame step overhead.
+        scene.physicsWorld.speed = 0
+
         let camera = SCNCamera()
         camera.projectionDirection = .vertical
         camera.fieldOfView = CGFloat(Self.unifiedVerticalFovDeg)
@@ -973,6 +991,8 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         keyboardNode.setTheme(isDark: isDark)
         waterfallNode.setTheme(isDark: isDark)
         handsNode.setTheme(isDark: isDark)
+        currentLightIntensity = keyLightBaseIntensity
+        lastAppliedLightIntensity = keyLightBaseIntensity
     }
 
     private func applySongBounds(song: SongDefinition, settings: VisualizerSettings, snapCamera: Bool) {
@@ -1111,9 +1131,13 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         }
 
         let base = computeBaseCameraTarget(settings: settings, sync: sync)
-        stateLock.withLock { box in
-            box.baseYawHint = base.baseYaw
-            box.basePitchHint = base.basePitch
+        if abs(base.baseYaw - lastBaseYawHint) > 1e-5 || abs(base.basePitch - lastBasePitchHint) > 1e-5 {
+            lastBaseYawHint = base.baseYaw
+            lastBasePitchHint = base.basePitch
+            stateLock.withLock { box in
+                box.baseYawHint = base.baseYaw
+                box.basePitchHint = base.basePitch
+            }
         }
 
         let viewportChanged = lastAppliedViewportCount != sync.viewportChangedCount
@@ -1151,7 +1175,6 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             || simd_distance_squared(lastAppliedLookAt, currentLookAt) > 1e-6
             || lastAppliedCamPos.x.isNaN
         if cameraMoved {
-            cameraNode.camera?.fieldOfView = CGFloat(Self.unifiedVerticalFovDeg)
             cameraNode.simdPosition = currentCamPos
             Self.orientNode(cameraNode, toward: currentLookAt)
             lastAppliedCamPos = currentCamPos
@@ -1161,10 +1184,19 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         // Subtle dynamic key-light warmth pulse with active note density
         if let light = keyLightNode.light {
             let targetIntensity = keyLightBaseIntensity - 55.0 + min(160.0, CGFloat(activeNotes.count) * 28.0)
-            let nextIntensity = light.intensity + (targetIntensity - light.intensity) * CGFloat(1.0 - exp(-dt / 0.14))
-            if abs(nextIntensity - lastAppliedLightIntensity) > 0.25 {
-                light.intensity = nextIntensity
-                lastAppliedLightIntensity = nextIntensity
+            let delta = targetIntensity - currentLightIntensity
+            if abs(delta) > 0.05 {
+                if abs(delta) <= 1.0 {
+                    currentLightIntensity = targetIntensity
+                } else {
+                    currentLightIntensity += delta * CGFloat(1.0 - exp(-dt / 0.14))
+                }
+                if abs(currentLightIntensity - lastAppliedLightIntensity) > 1.0
+                    || (currentLightIntensity == targetIntensity && lastAppliedLightIntensity != targetIntensity)
+                {
+                    light.intensity = currentLightIntensity
+                    lastAppliedLightIntensity = currentLightIntensity
+                }
             }
         }
 

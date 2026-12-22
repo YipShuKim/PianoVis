@@ -657,7 +657,7 @@ async function createNodeHandsHarness() {
       contents: `export { TranslucentHands3D } from './scene/TranslucentHands3D';
                  export { assignRolledVoices, resolvePhysicalTwoHandNotes } from './utils/handReach';
                  export { getCachedKeySpec } from './scene/PianoKeyboard3D';
-                 export { WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z } from './utils/musicTheory';`,
+                 export { WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z, WHITE_KEY_PITCH } from './utils/musicTheory';`,
     },
     bundle: true, write: false, format: 'esm', platform: 'node',
   });
@@ -808,6 +808,61 @@ test('Jiangnan 00:04.5-00:10.5 keeps idle LH steady and assigns m4 A4 to LH', as
     const m5Settled = m5.filter(p => p.t >= 9.10 && p.t <= 10.40).map(p => p.x);
     assert.ok(Math.max(...m3Settled) - Math.min(...m3Settled) < 0.025, 'expected settled m3 LH span < 0.025');
     assert.ok(Math.max(...m5Settled) - Math.min(...m5Settled) < 0.025, 'expected settled m5 LH span < 0.025');
+  } finally {
+    harness.dispose();
+  }
+});
+
+test('Jiangnan m8b4 keeps LH C4+E4 on 3-1 without thumb over-stretch and keeps RH idle thumb relaxed', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, inst, kb } = harness;
+    const score = JSON.parse(readFileSync(new URL('../public/scores/pop-famous-jj-jiangnan.json', import.meta.url), 'utf8'));
+    const bpm = 112;
+    const song = { ...score, id: 'pop-famous-jj-jiangnan', bpm, notes: mod.assignRolledVoices(score.notes) };
+    inst.setSong(song);
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'note', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+    const dt = 1 / 60;
+    const P = mod.WHITE_KEY_PITCH;
+    let checkedM2 = false;
+    let checkedM4 = false;
+    let checkedM8a = false;
+    let checkedM8b = false;
+    for (let t = 0; t <= 17.0; t += dt) {
+      const beat = (t * bpm) / 60;
+      const activeNotes = song.notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
+      const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: beat, effectiveBpm: bpm, activeNotes }, song, settings);
+      const rl = [], rr = [];
+      mod.resolvePhysicalTwoHandNotes(snap.activeNotes, rl, rr);
+      inst.update(dt, snap, settings, kb, song.keySignature, { left: rl, right: rr });
+      const L = inst.leftRig;
+      const R = inst.rightRig;
+      const lThumbDx = Math.abs(L.chains[0].lastTipWorld.x - L.palmCenter.x) / P;
+      const rThumbDx = Math.abs(R.chains[0].lastTipWorld.x - R.palmCenter.x) / P;
+      if (!checkedM2 && beat >= 5.60) {
+        checkedM2 = true;
+        assert.ok(lThumbDx <= 2.85, `expected m2 LH active thumb <= 2.85k, got ${lThumbDx.toFixed(2)}k`);
+        assert.ok(rThumbDx <= 2.85, `expected m2 RH active thumb <= 2.85k, got ${rThumbDx.toFixed(2)}k`);
+      }
+      if (!checkedM4 && beat >= 13.69) {
+        checkedM4 = true;
+        assert.ok(lThumbDx <= 2.85, `expected m4 LH active thumb <= 2.85k, got ${lThumbDx.toFixed(2)}k`);
+        assert.ok(rThumbDx <= 2.85, `expected m4 RH active thumb <= 2.85k, got ${rThumbDx.toFixed(2)}k`);
+      }
+      if ((!checkedM8a && beat >= 31.14) || (!checkedM8b && beat >= 31.64)) {
+        if (!checkedM8a && beat >= 31.14) checkedM8a = true;
+        else checkedM8b = true;
+        const c4 = L.activeNotes.find(n => n.midi === 60);
+        const e4 = L.activeNotes.find(n => n.midi === 64);
+        assert.equal(c4?.finger, 3, `expected LH C4 on finger 3 at beat ${beat.toFixed(2)}`);
+        assert.equal(e4?.finger, 1, `expected LH E4 on finger 1 at beat ${beat.toFixed(2)}`);
+        assert.ok(lThumbDx <= 2.75, `expected m8 LH active thumb <= 2.75k, got ${lThumbDx.toFixed(2)}k`);
+        assert.ok(L.palmCenter.z >= 1.92, `expected m8 LH palmZ >= 1.92, got ${L.palmCenter.z.toFixed(3)}`);
+        assert.ok(R.chains[0].lastTipWorld.y <= 0.39, `expected m8 RH idle thumb tipY <= 0.39, got ${R.chains[0].lastTipWorld.y.toFixed(3)}`);
+        assert.ok(R.chains[0].lastTheta0Deg <= 22, `expected m8 RH idle thumb theta0 <= 22°, got ${R.chains[0].lastTheta0Deg.toFixed(1)}°`);
+      }
+    }
+    assert.ok(checkedM2 && checkedM4 && checkedM8a && checkedM8b, 'expected all target beats to be visited');
   } finally {
     harness.dispose();
   }

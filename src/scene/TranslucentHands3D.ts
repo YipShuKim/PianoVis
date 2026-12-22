@@ -271,7 +271,7 @@ function getKeySurfaceHeightAt(
 
 /** Relaxed MCP abduction/splay limits when fingers are hovering/gliding (keeps hand solid, no jelly). */
 const IDLE_MAX_SPLAY_RAD: Readonly<Record<FingerNumber, number>> = {
-  1: THREE.MathUtils.degToRad(24),
+  1: THREE.MathUtils.degToRad(32),
   2: THREE.MathUtils.degToRad(14),
   3: THREE.MathUtils.degToRad(12),
   4: THREE.MathUtils.degToRad(14),
@@ -553,6 +553,36 @@ interface FingerChain {
 // Calibrated directly against GLB j0X and ACTIVE_MAX_SPLAY_RAD so planned chords stay within errKeys <= 0.30.
 const REACH_MIN = [0, -3.55, -1.55, -0.65, 0.35, 1.35];
 const REACH_MAX = [0, -0.85, 0.15, 1.05, 2.15, 3.15];
+
+function getThumbMinReachForNotes(notes: readonly NoteEvent[]): number {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (let i = 0; i < notes.length; i++) {
+    const x = getCachedKeySpec(notes[i].midi).x;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+  }
+  const spanKeys = notes.length >= 2 ? (maxX - minX) / WHITE_KEY_PITCH : 0;
+  return THREE.MathUtils.lerp(-2.65, REACH_MIN[1], THREE.MathUtils.smoothstep(spanKeys, 3.5, 5.5));
+}
+
+function getMaxOutwardPushForRig(rig: HandRig, rawX: number): number {
+  if (!rig.hasActive || rig.activeNotes.length === 0) return MAX_PUSH_REACH_OFFSET_X;
+  const unit = rig.targetPalmSpreadX * WHITE_KEY_PITCH;
+  const thumbMin = getThumbMinReachForNotes(rig.activeNotes);
+  let maxPush = MAX_PUSH_REACH_OFFSET_X;
+  for (let i = 0; i < rig.activeNotes.length; i++) {
+    const n = rig.activeNotes[i];
+    const f = n.finger;
+    const spec = getCachedKeySpec(n.midi);
+    const minReach =
+      f === 1 ? (spec.isBlack ? Math.max(-2.65, thumbMin) : thumbMin) : REACH_MIN[f];
+    const hiSigned = rig.sign * spec.x - minReach * unit;
+    const allow = Math.max(0, hiSigned - rig.sign * rawX);
+    if (allow < maxPush) maxPush = allow;
+  }
+  return maxPush;
+}
 
 // Monotone subsets are the only conflict-free fingerings for sorted keys.
 function fingeringsByCount(hand: Hand): FingerNumber[][][] {
@@ -3181,6 +3211,18 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
             // Thirds/fourths prefer strong pairs (1-3, 2-4, 2-3) over cramped weak 3-4 or 4-5
             spanSoftPenalty += allowFlexibleBridge ? 36 : 115;
           }
+          if (
+            !concertFingering &&
+            spanSemitones === 4 &&
+            loF === 1 &&
+            hiF === 2 &&
+            Math.abs(notes[0].startBeat - notes[1].startBeat) <= 0.05 &&
+            !getCachedKeySpec(notes[0].midi).isBlack &&
+            !getCachedKeySpec(notes[1].midi).isBlack
+          ) {
+            // Simultaneous white-key major thirds (e.g. C-E, F-A, G-B) span 2 white keys; prefer natural 1-3 / 2-4 over stretched 1-2
+            spanSoftPenalty += allowFlexibleBridge ? 8 : 22;
+          }
         }
         if (notes.length === 1 || (notes.length === 2 && spanSemitones <= 5)) {
           for (let j = 0; j < notes.length; j++) {
@@ -3219,7 +3261,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
             const isSingle = notes.length === 1;
             if (innerIdle >= 2 && gapSemi <= (innerIdle >= 3 ? 6 : isSingle ? 4 : 5)) {
               spanSoftPenalty += prox * prox * (innerIdle - 0.5) * (adjacentToCrossing ? 4 : 240);
-            } else if (innerIdle === 1 && gapSemi <= (isSingle ? 3 : 4) && !getCachedKeySpec(innerNote.midi).isBlack) {
+            } else if (innerIdle === 1 && gapSemi <= (isSingle ? 3 : 5) && !getCachedKeySpec(innerNote.midi).isBlack) {
               spanSoftPenalty += prox * 26;
             }
           }
@@ -4224,7 +4266,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       for (const n of activeNotes) {
         const spec = getCachedKeySpec(n.midi);
         const finger = n.finger;
-        const minReach = spec.isBlack && finger === 1 ? Math.max(-3.0, REACH_MIN[1]) : REACH_MIN[finger];
+        const thumbMin = finger === 1 ? getThumbMinReachForNotes(activeNotes) : REACH_MIN[finger];
+        const minReach =
+          finger === 1 ? (spec.isBlack ? Math.max(-2.65, thumbMin) : thumbMin) : REACH_MIN[finger];
         const kx = rig.sign * spec.x;
         const loN = kx - REACH_MAX[finger] * unit;
         const hiN = kx - minReach * unit;
@@ -4440,16 +4484,22 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const rightPlanted = isPlaying && rightHold > 0.08 && leftHold <= 0.08;
     let pushL = 0;
     let pushR = 0;
+    const maxPushL = getMaxOutwardPushForRig(left, rawLeft);
+    const maxPushR = getMaxOutwardPushForRig(right, rawRight);
     if (leftPlanted) {
-      pushR = Math.min(deficit, MAX_PUSH_REACH_OFFSET_X);
-      pushL = Math.min(Math.max(0, deficit - pushR), MAX_PUSH_REACH_OFFSET_X);
+      pushR = Math.min(deficit, maxPushR);
+      pushL = Math.min(Math.max(0, deficit - pushR), maxPushL);
     } else if (rightPlanted) {
-      pushL = Math.min(deficit, MAX_PUSH_REACH_OFFSET_X);
-      pushR = Math.min(Math.max(0, deficit - pushL), MAX_PUSH_REACH_OFFSET_X);
+      pushL = Math.min(deficit, maxPushL);
+      pushR = Math.min(Math.max(0, deficit - pushL), maxPushR);
     } else {
-      const push = Math.min(deficit * 0.5, MAX_PUSH_REACH_OFFSET_X);
-      pushL = push;
-      pushR = push;
+      pushL = Math.min(deficit * 0.5, maxPushL);
+      pushR = Math.min(deficit * 0.5, maxPushR);
+      if (pushL + pushR < deficit) {
+        const rem = deficit - pushL - pushR;
+        if (pushL < maxPushL) pushL = Math.min(maxPushL, pushL + rem);
+        else if (pushR < maxPushR) pushR = Math.min(maxPushR, pushR + rem);
+      }
     }
     left.targetPalmX -= pushL;
     right.targetPalmX += pushR;
@@ -5620,7 +5670,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       for (const n of rig.activeNotes) {
         const spec = getCachedKeySpec(n.midi);
         const finger = n.finger;
-        const minReach = spec.isBlack && finger === 1 ? Math.max(-3.0, REACH_MIN[1]) : REACH_MIN[finger];
+        const thumbMin = finger === 1 ? getThumbMinReachForNotes(rig.activeNotes) : REACH_MIN[finger];
+        const minReach =
+          finger === 1 ? (spec.isBlack ? Math.max(-2.65, thumbMin) : thumbMin) : REACH_MIN[finger];
         const kx = rig.sign * spec.x;
         const loN = kx - REACH_MAX[finger] * unit;
         const hiN = kx - minReach * unit;

@@ -47,6 +47,17 @@ export function normalizeVelocity(v: number): number {
     : Math.max(0.05, Math.min(1, v));
 }
 
+/**
+ * Maps raw or normalized MIDI velocity to a gentle S-curve dynamic intensity in [0, 1].
+ * Keeps classical pp hushed, keeps compressed mp-mf pieces out of ff, and widens the crowded mid-high band.
+ */
+export function mapDynamicIntensity(velocity: number): number {
+  const v = normalizeVelocity(velocity);
+  const x = Math.max(0, Math.min(1, (v - 0.15) / 0.85));
+  const s = x * x * (3 - 2 * x);
+  return 0.35 * x + 0.65 * s;
+}
+
 interface KeyEntry {
   midi: number;
   spec: KeyGeometrySpec;
@@ -57,6 +68,7 @@ interface KeyEntry {
   baseColor: THREE.Color;
   currentPress: number; // 0 = up, 1 = full press
   targetPress: number;
+  targetVelocity: number;
   currentGlow: number;
   targetGlow: number;
   lastAngle: number;
@@ -951,6 +963,7 @@ export class PianoKeyboard3D {
         baseColor,
         currentPress: 0,
         targetPress: 0,
+        targetVelocity: 0.72,
         currentGlow: 0,
         targetGlow: 0,
         lastAngle: 0,
@@ -1289,31 +1302,33 @@ export class PianoKeyboard3D {
   ): void {
     const entry = note.midi >= 0 && note.midi < 128 ? this.keyByMidi[note.midi] : null;
     if (!entry) return;
-    const v = settings.showDynamics ? normalizeVelocity(note.velocity) : 0.78;
-    const pressStrength = 0.68 + v * 0.32;
+    const v = settings.showDynamics ? normalizeVelocity(note.velocity) : 0.72;
+    const pressV = settings.showDynamics ? v : 0.78;
+    const pressStrength = 0.68 + pressV * 0.32;
     if (pressStrength > entry.targetPress) {
       entry.targetPress = pressStrength;
-      entry.targetGlow = 0.45 + v * 0.75;
+      entry.targetVelocity = v;
+      entry.targetGlow = 0.45 + pressV * 0.75;
       entry.lastActiveHand = effectiveHand;
       entry.lastScoreHand = effectiveHand;
       if (entry.spec.isBlack) {
         entry.targetColor
           .copy(effectiveHand === 'right' ? this.rhColor : this.lhColor)
-          .lerp(effectiveHand === 'right' ? this.rhBright : this.lhBright, v * 0.42);
+          .lerp(effectiveHand === 'right' ? this.rhBright : this.lhBright, pressV * 0.42);
       } else {
         // Deeper saturated yellow/amber (RH) and cobalt-sky blue (LH) on bright ivory white keys
         entry.targetColor
           .copy(effectiveHand === 'right' ? this.whiteRhColor : this.whiteLhColor)
           .lerp(
             effectiveHand === 'right' ? this.whiteRhActive : this.whiteLhActive,
-            v * 0.45,
+            pressV * 0.45,
           );
       }
       if (!entry.wasPressed) {
         this.spawnRipple(
           note.midi,
           effectiveHand === 'right' ? COLOR_RH_BRIGHT : COLOR_LH_BRIGHT,
-          v,
+          pressV,
           settings.showDynamics,
         );
       }
@@ -1363,6 +1378,7 @@ export class PianoKeyboard3D {
       const entry = midi >= 0 && midi < 128 ? this.keyByMidi[midi] : null;
       if (!entry) continue;
       entry.targetPress = 0.96;
+      entry.targetVelocity = 0.85;
       entry.targetGlow = 0.95;
       entry.lastActiveHand = 'user';
       if (entry.spec.isBlack) {
@@ -1375,10 +1391,11 @@ export class PianoKeyboard3D {
       }
     }
 
-    // Precompute frame exponential smoothing rates once
-    const attackRate = 1 - Math.exp(-dt / 0.012);
-    const releaseRate = 1 - Math.exp(-dt / 0.028);
+    // Precompute neutral smoothing rates once; per-key velocity scales attack/release when showDynamics is enabled
+    const neutralAttackRate = 1 - Math.exp(-dt / 0.012);
+    const neutralReleaseRate = 1 - Math.exp(-dt / 0.028);
     const colorRate = 1 - Math.exp(-dt / 0.04);
+    const showDynamics = settings.showDynamics;
     const showPedal = settings.showPedal;
     const labelsVisible = this.labelMesh.visible;
 
@@ -1421,7 +1438,14 @@ export class PianoKeyboard3D {
 
       const prevPress = entry.currentPress;
       const isPressing = entry.targetPress > entry.currentPress;
-      const rate = isPressing ? attackRate : releaseRate;
+      let rate: number;
+      if (showDynamics) {
+        const d = mapDynamicIntensity(entry.targetVelocity);
+        const tau = isPressing ? 0.034 - 0.026 * d : 0.034 - 0.012 * d;
+        rate = 1 - Math.exp(-dt / tau);
+      } else {
+        rate = isPressing ? neutralAttackRate : neutralReleaseRate;
+      }
       entry.currentPress += (entry.targetPress - entry.currentPress) * rate;
       if (Math.abs(entry.targetPress - entry.currentPress) <= 0.001) {
         entry.currentPress = entry.targetPress;

@@ -41,6 +41,7 @@ import {
   COLOR_RH,
   COLOR_RH_BRIGHT,
   getCachedKeySpec,
+  mapDynamicIntensity,
   normalizeVelocity,
   type PianoKeyboard3D,
 } from './PianoKeyboard3D';
@@ -1103,6 +1104,20 @@ interface HandRig {
   crossoverArc: number;
   restFactor: number;
   weightImpulse: number;
+  showDynamics: boolean;
+  activeDyn: number;
+  upcomingDyn: number;
+  activeDynForMotion: number;
+  prevActiveIds: string[];
+  onsetDipAge: number;
+  onsetDipTau: number;
+  onsetDipAmpY: number;
+  onsetDipAmpPitch: number;
+  onsetPulseCarryY: number;
+  onsetPulseCarryPitch: number;
+  onsetPulseY: number;
+  onsetPulsePitch: number;
+  reattackPalmLiftY: number;
   currentOpacity: number;
   collisionX: number;
   plannedX: number;
@@ -1948,6 +1963,20 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       crossoverArc: 0,
       restFactor: 0.8,
       weightImpulse: 0,
+      showDynamics: true,
+      activeDyn: 0,
+      upcomingDyn: 0,
+      activeDynForMotion: 0,
+      prevActiveIds: [],
+      onsetDipAge: -1,
+      onsetDipTau: 0.032,
+      onsetDipAmpY: 0,
+      onsetDipAmpPitch: 0,
+      onsetPulseCarryY: 0,
+      onsetPulseCarryPitch: 0,
+      onsetPulseY: 0,
+      onsetPulsePitch: 0,
+      reattackPalmLiftY: 0,
       currentOpacity: 0.78,
       collisionX: 0,
       plannedX: startX,
@@ -4172,6 +4201,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       rig.lastBadgeKeySig = keySigStr;
     }
 
+    const prevBeat = rig.lastBeat;
+    const songChanged = rig.prevDisplaySong !== this.plannedSong;
+    const beatJump =
+      !Number.isFinite(prevBeat) ||
+      Math.abs(snapshot.currentBeat - prevBeat) > 1.25 ||
+      snapshot.currentBeat < prevBeat - 0.05;
+
     rig.lastBeat = snapshot.currentBeat;
     rig.lastIsPlaying = snapshot.isPlaying;
     rig.lastMuted = isMutedByPractice;
@@ -4204,13 +4240,79 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     }
     rig.hasCrossover = activeNotes.some(n => n.isCrossover);
     let maxVel = 0;
+    let maxOnsetVel = -1;
     let activeXSum = 0;
     for (const n of activeNotes) {
       activeXSum += getCachedKeySpec(n.midi).x;
-      maxVel = Math.max(maxVel, settings.showDynamics ? normalizeVelocity(n.velocity) : 0.72);
+      const nv = settings.showDynamics ? normalizeVelocity(n.velocity) : 0.72;
+      maxVel = Math.max(maxVel, nv);
+      if (!rig.prevActiveIds.includes(n.id) && nv > maxOnsetVel) {
+        maxOnsetVel = nv;
+      }
+    }
+    rig.prevActiveIds.length = 0;
+    for (let i = 0; i < activeNotes.length; i++) {
+      rig.prevActiveIds.push(activeNotes[i].id);
     }
     rig.activeMeanX = hasActive ? activeXSum / activeNotes.length : rig.smoothPalmCenter.x;
     rig.targetWeight = maxVel;
+    rig.showDynamics = settings.showDynamics;
+    rig.activeDyn = hasActive ? (settings.showDynamics ? mapDynamicIntensity(maxVel) : 0.72) : 0;
+
+    let upcomingMaxVel = 0;
+    if (next && next !== pose && next.notes.length > 0) {
+      for (let i = 0; i < next.notes.length; i++) {
+        const nv = normalizeVelocity(next.notes[i].velocity);
+        if (nv > upcomingMaxVel) upcomingMaxVel = nv;
+      }
+    }
+    rig.upcomingDyn =
+      settings.showDynamics && upcomingMaxVel > 0
+        ? mapDynamicIntensity(upcomingMaxVel)
+        : 0;
+    rig.activeDynForMotion = hasActive ? rig.activeDyn : rig.upcomingDyn;
+
+    // Unidirectional onset-triggered wrist shock-absorption pulse (zero oscillation, zero re-trigger on holds)
+    const resetDynamics = !snapshot.isPlaying || songChanged || beatJump || isMutedByPractice || !settings.showDynamics;
+    if (resetDynamics) {
+      rig.onsetDipAge = -1;
+      rig.onsetDipTau = 0.032;
+      rig.onsetDipAmpY = 0;
+      rig.onsetDipAmpPitch = 0;
+      rig.onsetPulseCarryY = 0;
+      rig.onsetPulseCarryPitch = 0;
+      rig.onsetPulseY = 0;
+      rig.onsetPulsePitch = 0;
+    } else {
+      if (maxOnsetVel >= 0) {
+        const dOnset = mapDynamicIntensity(maxOnsetVel);
+        rig.onsetPulseCarryY = rig.onsetPulseY;
+        rig.onsetPulseCarryPitch = rig.onsetPulsePitch;
+        rig.onsetDipAge = 0;
+        rig.onsetDipTau = THREE.MathUtils.lerp(0.055, 0.018, dOnset);
+        rig.onsetDipAmpY = THREE.MathUtils.lerp(0.004, 0.052, dOnset);
+        rig.onsetDipAmpPitch = THREE.MathUtils.lerp(0.005, 0.048, dOnset);
+      }
+      if (rig.onsetDipAge >= 0) {
+        const stepDt = Math.max(0, dt);
+        rig.onsetDipAge += stepDt;
+        const decayCarry = Math.exp(-stepDt / (rig.onsetDipTau * 1.4));
+        rig.onsetPulseCarryY *= decayCarry;
+        rig.onsetPulseCarryPitch *= decayCarry;
+        const u = rig.onsetDipAge / rig.onsetDipTau;
+        if (u > 10 && rig.onsetPulseCarryY < 1e-4 && rig.onsetPulseCarryPitch < 1e-4) {
+          rig.onsetDipAge = -1;
+          rig.onsetPulseCarryY = 0;
+          rig.onsetPulseCarryPitch = 0;
+          rig.onsetPulseY = 0;
+          rig.onsetPulsePitch = 0;
+        } else {
+          const env = u * Math.exp(1 - u);
+          rig.onsetPulseY = Math.min(0.052, Math.max(rig.onsetPulseCarryY, rig.onsetDipAmpY * env));
+          rig.onsetPulsePitch = Math.min(0.048, Math.max(rig.onsetPulseCarryPitch, rig.onsetDipAmpPitch * env));
+        }
+      }
+    }
 
     let moveT = rig.motion;
     if (!hasActive && pose && next && next !== pose && snapshot.currentBeat < next.beat) {
@@ -4236,22 +4338,31 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const wideArchDropY = wideT * 0.04;
     const blackLiftY = Math.min(1, Math.max(0, -blackShiftZ - 0.04) / 0.14) * BLACK_KEY_HEIGHT * 0.72;
     const restLiftY = rig.restFactor * 0.10;
-    const weightDropY = settings.showDynamics ? rig.weightImpulse * 0.028 : 0.014;
+    const archBiasY =
+      settings.showDynamics && hasActive
+        ? THREE.MathUtils.lerp(-0.014, 0.036, rig.activeDyn)
+        : 0;
+    const weightDropY = settings.showDynamics ? rig.onsetPulseY : 0.014;
     const crossoverLiftY = rig.crossoverArc * 0.12;
     let reattackPalmLiftY = 0;
     if (!hasActive && pose && next && next !== pose && snapshot.currentBeat < next.beat) {
       for (const pn of pose.notes) {
         if (pn.release >= next.beat - 1e-6 || snapshot.currentBeat < pn.release - 1e-6) continue;
-        if (next.notes.some(mn => mn.midi === pn.midi && mn.id !== pn.id)) {
+        const match = next.notes.find(mn => mn.midi === pn.midi && mn.id !== pn.id);
+        if (match) {
           const span = Math.max(1e-4, next.beat - pn.release);
           const phase = THREE.MathUtils.clamp((snapshot.currentBeat - pn.release) / span, 0, 1);
-          reattackPalmLiftY = Math.max(reattackPalmLiftY, 0.05 * Math.sin(Math.PI * phase));
+          const reattackPalmAmp = settings.showDynamics
+            ? THREE.MathUtils.lerp(0.015, 0.075, mapDynamicIntensity(match.velocity))
+            : 0.05;
+          reattackPalmLiftY = Math.max(reattackPalmLiftY, reattackPalmAmp * Math.sin(Math.PI * phase));
         }
       }
     }
+    rig.reattackPalmLiftY = reattackPalmLiftY;
     rig.targetPalmY = Math.max(
       WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET,
-      WHITE_KEY_TOP_Y + 0.40 - wideArchDropY + blackLiftY + restLiftY + crossoverLiftY + reattackPalmLiftY - weightDropY,
+      WHITE_KEY_TOP_Y + 0.40 + archBiasY - wideArchDropY + blackLiftY + restLiftY + crossoverLiftY + reattackPalmLiftY - weightDropY,
     );
     rig.targetPalmZ = KEY_FRONT_Z + 1.20 - wideT * 0.10 + blackShiftZ;
 
@@ -5661,12 +5772,64 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const weightRate = 1 - Math.exp(-dt / (isPaused ? 0.035 : hasActive ? 0.035 : 0.18));
     rig.weightImpulse += (targetWeight - rig.weightImpulse) * weightRate;
 
-    // Subtle, steady anatomical pronation / roll & level wrist pitch (computed strictly from Stage A smooth state)
+    const secondsToAttack = upcoming
+      ? Math.max(0, upcoming.beat - snapshot.currentBeat) * 60 / snapshot.effectiveBpm
+      : Infinity;
+
+    // Fade dynamic pitch, pre-strike lift, and arch Z smoothly to 0 near the opposite hand or crossings
+    let nearHandDamper = 1;
+    if (otherRig && otherRig.loaded && !otherRig.lastMuted && otherRig.palmGroup.visible) {
+      const isCrossing =
+        rig.hasActive &&
+        otherRig.hasActive &&
+        (rig.sign === -1
+          ? rig.activeMeanX > otherRig.activeMeanX + CROSSING_TRIGGER_GAP_X
+          : otherRig.activeMeanX > rig.activeMeanX + CROSSING_TRIGGER_GAP_X);
+      if (isCrossing || rig.hasCrossover || otherRig.hasCrossover) {
+        nearHandDamper = 0;
+      } else {
+        const gapX = (rig.targetPalmX - otherRig.targetPalmX) * rig.sign;
+        nearHandDamper = THREE.MathUtils.smoothstep(
+          gapX,
+          MIN_PALM_SEPARATION_X,
+          MIN_PALM_SEPARATION_X + WHITE_KEY_PITCH * 4.0,
+        );
+      }
+    }
+
+    let preLiftY = 0;
+    let preLiftPitch = 0;
+    if (
+      !isPaused &&
+      !rig.hasActive &&
+      rig.idleYieldParkX === null &&
+      upcoming &&
+      upcoming !== rig.poses[rig.poseIndex] &&
+      secondsToAttack > 0 &&
+      secondsToAttack <= 0.28
+    ) {
+      const preEnv = Math.sin(Math.PI * (secondsToAttack / 0.28));
+      const preAmpY = settings.showDynamics
+        ? THREE.MathUtils.lerp(0.008, 0.090, rig.upcomingDyn)
+        : 0.025;
+      preLiftY = preAmpY * preEnv * nearHandDamper;
+      if (settings.showDynamics) {
+        preLiftPitch = THREE.MathUtils.lerp(0.0, 0.034, rig.upcomingDyn) * preEnv * nearHandDamper;
+      }
+    }
+    const extraPreLiftY = Math.max(0, preLiftY - rig.reattackPalmLiftY);
+    if (extraPreLiftY > 0) {
+      rig.targetPalmY += extraPreLiftY;
+    }
+
+    // Subtle, steady anatomical pronation / roll & dynamic wrist pitch (computed strictly from Stage A smooth state)
     rig.targetRoll =
       -rig.sign * (0.008 + rig.crossoverArc * 0.05) +
       Math.max(-0.06, Math.min(0.06, (rig.targetPalmX - rig.smoothPalmCenter.x) * 0.04));
-    rig.targetPitch =
-      0.010 + rig.restFactor * 0.02 + (settings.showDynamics ? -rig.weightImpulse * 0.010 : 0);
+    const dynPitch = settings.showDynamics
+      ? (rig.onsetPulsePitch - preLiftPitch) * nearHandDamper
+      : -0.007;
+    rig.targetPitch = 0.010 + rig.restFactor * 0.02 + dynPitch;
 
     // Stage A (feedforward smooth state): strictly monotonic exponential damping with zero post-solve feedback.
     // While playing a steady held chord, expand avoidance fast to prevent clipping but relax slowly to stop jitter.
@@ -5748,7 +5911,41 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       } else if (thumbWhite) {
         rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.20);
       }
+      if (settings.showDynamics && !anyBlack) {
+        const rawArchZ = THREE.MathUtils.lerp(0.040, -0.045, rig.activeDyn) * nearHandDamper;
+        // Skip negative arch Z when thumb-white or tight inner-semitone guards are active
+        const safeArchZ = (thumbWhite || hasInnerSemitonePair) ? Math.max(0, rawArchZ) : rawArchZ;
+        if (Math.abs(safeArchZ) > 1e-4) {
+          rig.targetPalmZ = THREE.MathUtils.clamp(
+            rig.targetPalmZ + safeArchZ,
+            KEY_BACK_Z + 0.90,
+            KEY_FRONT_Z + 1.24,
+          );
+        }
+      }
     }
+
+    // Clamp active target height against reach ceiling using strictly Stage A inputs
+    // (never read previous-frame Pass 4 currentYaw/currentPalmSpreadX/palmCenter, which creates feedback cycles)
+    if (rig.hasActive && rig.loaded) {
+      const prevPx = rig.palmCenter.x;
+      const prevPz = rig.palmCenter.z;
+      const prevYaw = rig.currentYaw;
+      const prevSpread = rig.currentPalmSpreadX;
+      rig.palmCenter.x = clampedActiveX;
+      rig.palmCenter.z = rig.targetPalmZ;
+      rig.currentYaw = rig.smoothYaw;
+      rig.currentPalmSpreadX = rig.targetPalmSpreadX;
+      const maxSafeY = this.computeMaxSafePalmY(rig, 0);
+      rig.palmCenter.x = prevPx;
+      rig.palmCenter.z = prevPz;
+      rig.currentYaw = prevYaw;
+      rig.currentPalmSpreadX = prevSpread;
+      if (rig.targetPalmY > maxSafeY) {
+        rig.targetPalmY = maxSafeY;
+      }
+    }
+    rig.targetPalmY = Math.max(WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET, rig.targetPalmY);
 
     // Keep target palm height high enough that the ulnar/palm underside never dips below white keys
     this.tmpTargetEuler.set(rig.targetPitch, rig.targetYaw, rig.targetRoll, 'YXZ');
@@ -5767,6 +5964,12 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     const posRate = 1 - Math.exp(-dt / (isPaused ? 0.04 : 0.045));
     const rotRate = 1 - Math.exp(-dt / (isPaused ? 0.045 : 0.12));
+    const pitchTau = isPaused
+      ? 0.045
+      : settings.showDynamics && rig.onsetPulsePitch > 0.004
+        ? 0.040
+        : 0.085;
+    const pitchRate = 1 - Math.exp(-dt / pitchTau);
     const yawTau = isPaused ? 0.045 : (isPlantedHold && Math.abs(rig.targetYaw) < Math.abs(rig.smoothYaw) ? 0.38 : 0.095);
     const yawRate = 1 - Math.exp(-dt / yawTau);
     rig.smoothPalmCenter.y += (rig.targetPalmY - rig.smoothPalmCenter.y) * posRate;
@@ -5774,7 +5977,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     rig.smoothPalmSpreadX = rig.targetPalmSpreadX;
     rig.currentRoll += (rig.targetRoll - rig.currentRoll) * rotRate;
     rig.smoothYaw += (rig.targetYaw - rig.smoothYaw) * yawRate;
-    rig.currentPitch += (rig.targetPitch - rig.currentPitch) * rotRate;
+    rig.currentPitch += (rig.targetPitch - rig.currentPitch) * pitchRate;
 
     // Stage B (stateless deterministic projection): project smooth state onto rendered pose without feeding back
     rig.palmCenter.set(clampedActiveX, rig.smoothPalmCenter.y, rig.smoothPalmCenter.z);
@@ -5900,9 +6103,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     }
 
     // Solve all 5 anatomical finger chains on the flat 25-bone GLB skeleton
-    const secondsToAttack = upcoming
-      ? Math.max(0, upcoming.beat - snapshot.currentBeat) * 60 / snapshot.effectiveBpm
-      : Infinity;
     const tipRateIdle = 1 - Math.exp(-dt / (isPaused ? 0.04 : 0.048));
     const glowRate = 1 - Math.exp(-dt / (isPaused ? 0.04 : 0.06));
 
@@ -5933,9 +6133,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         chain.targetTipLocal.z += tuck * 0.009;
         desiredPhi += tuck * 8;
       }
+      const prepIdleCeiling =
+        !activeNote && upcomingNote && settings.showDynamics && secondsToAttack <= 0.28
+          ? THREE.MathUtils.lerp(0.025, IDLE_HOVER_MARGIN, mapDynamicIntensity(upcomingNote.velocity))
+          : IDLE_HOVER_MARGIN;
       const idleHoverMargin =
         !activeNote && upcomingNote
-          ? THREE.MathUtils.lerp(0.005, IDLE_HOVER_MARGIN, THREE.MathUtils.smoothstep(secondsToAttack, 0.0, 0.12))
+          ? THREE.MathUtils.lerp(0.005, prepIdleCeiling, THREE.MathUtils.smoothstep(secondsToAttack, 0.0, 0.12))
           : IDLE_HOVER_MARGIN;
       this.tmpIdleMargins[i] = idleHoverMargin;
       chain.isReattacking = false;
@@ -6081,7 +6285,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           keyboard.getKeyStrikePoint(upcomingNote.midi, this.tmpVecB);
           const spec = getCachedKeySpec(upcomingNote.midi);
           if (!spec.isBlack) this.tmpVecB.z = KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
-          this.tmpVecB.y += ACTIVE_TIP_Y_PAD[f] + 0.15 * arc;
+          const reattackFingerAmp = settings.showDynamics
+            ? THREE.MathUtils.lerp(0.06, 0.22, mapDynamicIntensity(upcomingNote.velocity))
+            : 0.15;
+          this.tmpVecB.y += ACTIVE_TIP_Y_PAD[f] + reattackFingerAmp * arc;
           chain.targetTipLocal
             .copy(this.tmpVecB)
             .sub(rig.palmCenter)
@@ -6139,7 +6346,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
               }
             }
             this.tmpVecB.x = prepWorldX - rig.palmCenter.x;
-            this.tmpVecB.y += FINGER_TIP_SKIN_RADIUS[f] + 0.006 + Math.min(0.11, secondsToAttack * 0.85) - rig.palmCenter.y;
+            const hoverCap = settings.showDynamics
+              ? THREE.MathUtils.lerp(0.032, 0.165, mapDynamicIntensity(upcomingNote.velocity))
+              : 0.110;
+            const prepHoverY = settings.showDynamics
+              ? hoverCap * Math.min(1, secondsToAttack / 0.075)
+              : Math.min(0.11, secondsToAttack * 0.85);
+            this.tmpVecB.y += FINGER_TIP_SKIN_RADIUS[f] + 0.006 + prepHoverY - rig.palmCenter.y;
             this.tmpVecB.z -= rig.palmCenter.z;
             this.tmpVecB.applyQuaternion(this.tmpInvPalmQuat).multiplyScalar(INV_HAND_SCALE);
             this.tmpVecB.x /= spreadX;
@@ -6745,12 +6958,26 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       rig.displayPalmInit = true;
     } else {
       const palmMovingDown = targetPalmY < rig.displayPalmY - 1e-4;
+      const palmTau = rig.showDynamics
+        ? palmMovingDown
+          ? THREE.MathUtils.lerp(0.042, 0.016, rig.activeDynForMotion)
+          : THREE.MathUtils.lerp(0.046, 0.028, rig.activeDynForMotion)
+        : palmMovingDown
+          ? 0.026
+          : 0.036;
+      const palmMaxSpeed = rig.showDynamics
+        ? palmMovingDown
+          ? THREE.MathUtils.lerp(2.0, 4.4, rig.activeDynForMotion)
+          : 2.8
+        : palmMovingDown
+          ? 3.2
+          : 2.8;
       this.stepCriticallyDampedAxis(
         rig.displayPalmY,
         targetPalmY,
         rig.displayPalmVelY,
-        palmMovingDown ? 0.026 : 0.036,
-        palmMovingDown ? 3.2 : 2.8,
+        palmTau,
+        palmMaxSpeed,
         dt,
       );
       rig.displayPalmY = Math.max(WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET, this.tmpDampPos);
@@ -6815,12 +7042,21 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
       if (ch.isActive) {
         if (movingDown) {
-          // Crisp physical downstroke synchronized with keybed depression (zero beat lag, zero snap)
-          tauX = 0.014;
-          tauY = 0.018;
-          tauZ = 0.016;
-          maxSpeedYWorld = 5.2;
-          maxSpeedXZWorld = 10.0;
+          // Velocity-scaled downstroke synchronized with keybed depression (gentle sink for pp, crisp drop for ff)
+          if (rig.showDynamics) {
+            const d = mapDynamicIntensity(ch.targetVelocity);
+            tauX = THREE.MathUtils.lerp(0.024, 0.010, d);
+            tauY = THREE.MathUtils.lerp(0.036, 0.009, d);
+            tauZ = THREE.MathUtils.lerp(0.028, 0.012, d);
+            maxSpeedYWorld = THREE.MathUtils.lerp(2.2, 7.4, d);
+            maxSpeedXZWorld = 10.0;
+          } else {
+            tauX = 0.014;
+            tauY = 0.018;
+            tauZ = 0.016;
+            maxSpeedYWorld = 5.2;
+            maxSpeedXZWorld = 10.0;
+          }
         } else {
           // Steady active hold tracking live keybed
           tauX = 0.016;

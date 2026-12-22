@@ -657,7 +657,7 @@ async function createNodeHandsHarness() {
       resolveDir: fileURLToPath(new URL('../src/', import.meta.url)),
       contents: `export { TranslucentHands3D } from './scene/TranslucentHands3D';
                  export { assignRolledVoices, resolvePhysicalTwoHandNotes } from './utils/handReach';
-                 export { getCachedKeySpec } from './scene/PianoKeyboard3D';
+                 export { PianoKeyboard3D, getCachedKeySpec, mapDynamicIntensity, normalizeVelocity } from './scene/PianoKeyboard3D';
                  export { WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z, WHITE_KEY_PITCH } from './utils/musicTheory';`,
     },
     bundle: true, write: false, format: 'esm', platform: 'node',
@@ -1048,4 +1048,218 @@ test('Live playback maintains zero 3D two-hand collisions and no mid-chord role 
   } finally {
     harness.dispose();
   }
+});
+
+test('mapDynamicIntensity follows a monotonic S-curve calibrated to real catalog regimes', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mapDynamicIntensity, normalizeVelocity } = harness.mod;
+    assert.equal(mapDynamicIntensity(0.15), 0);
+    assert.equal(mapDynamicIntensity(1.0), 1);
+    assert.equal(mapDynamicIntensity(127), 1);
+    // Classical pp (0.26) stays hushed; compressed MCML (0.50-0.63) stays mp-mf without hitting ff
+    const dPp = mapDynamicIntensity(0.26);
+    const dMcmlLo = mapDynamicIntensity(0.50);
+    const dMcmlHi = mapDynamicIntensity(0.63);
+    const dF = mapDynamicIntensity(0.80);
+    const dFf = mapDynamicIntensity(0.95);
+    assert.ok(dPp > 0.04 && dPp < 0.12, `expected classical pp around 0.08, got ${dPp.toFixed(3)}`);
+    assert.ok(dMcmlLo > 0.35 && dMcmlLo < 0.43, `expected MCML low around 0.39, got ${dMcmlLo.toFixed(3)}`);
+    assert.ok(dMcmlHi > 0.54 && dMcmlHi < 0.63, `expected MCML high around 0.59, got ${dMcmlHi.toFixed(3)}`);
+    assert.ok(dF > 0.78 && dF < 0.87, `expected f around 0.83, got ${dF.toFixed(3)}`);
+    assert.ok(dFf > 0.94 && dFf <= 1.0, `expected ff near 0.97, got ${dFf.toFixed(3)}`);
+    assert.ok(Math.abs(mapDynamicIntensity(102) - mapDynamicIntensity(102 / 127)) < 1e-6);
+    let prev = -1;
+    for (let v = 0.05; v <= 1.0001; v += 0.05) {
+      const cur = mapDynamicIntensity(Math.min(1, v));
+      assert.ok(cur >= prev, `expected monotonic curve at v=${v.toFixed(2)}`);
+      prev = cur;
+    }
+    assert.ok(normalizeVelocity(0.01) === 0.05);
+  } finally {
+    harness.dispose();
+  }
+});
+
+test('PianoKeyboard3D scales key attackTau and targetPress with velocity and honors showDynamics', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { PianoKeyboard3D } = harness.mod;
+    const baseSettings = {
+      showHands: true,
+      showDynamics: true,
+      handMode: 'both',
+      noteBadgeMode: 'none',
+      solfegeSystem: 'fixed',
+      keyLabelMode: 'note',
+      showPedal: false,
+      playbackSpeed: 1.0,
+    };
+    const runStrike = (velocity, showDynamics, steps = 3, dt = 1 / 120) => {
+      const kb = new PianoKeyboard3D(1);
+      try {
+        const note = { id: 'n1', midi: 60, hand: 'right', startBeat: 0, durationBeats: 2, velocity };
+        const s = { ...baseSettings, showDynamics };
+        const trace = [];
+        for (let i = 0; i < steps; i++) {
+          kb.update(dt, [note], [], false, s, { left: [], right: [note] });
+          trace.push(kb.getKeyDipOffset(60));
+        }
+        // Release phase check
+        for (let i = 0; i < 6; i++) {
+          kb.update(dt, [], [], false, s, { left: [], right: [] });
+        }
+        const afterRelease = kb.getKeyDipOffset(60);
+        // Settled target check
+        for (let i = 0; i < 40; i++) {
+          kb.update(dt, [note], [], false, s, { left: [], right: [note] });
+        }
+        const settled = kb.getKeyDipOffset(60);
+        return { earlyDip: trace[steps - 1], afterRelease, settled };
+      } finally {
+        kb.dispose();
+      }
+    };
+
+    const pp = runStrike(0.20, true);
+    const ff = runStrike(1.00, true);
+    assert.ok(ff.earlyDip > pp.earlyDip * 2.0, `expected ff early dip > 2x pp (ff=${ff.earlyDip.toFixed(4)}, pp=${pp.earlyDip.toFixed(4)})`);
+    assert.ok(ff.settled > pp.settled * 1.2, `expected ff full dip > 1.2x pp (ff=${ff.settled.toFixed(4)}, pp=${pp.settled.toFixed(4)})`);
+    assert.ok(ff.afterRelease / ff.settled < pp.afterRelease / pp.settled, 'expected ff key release recoil fraction faster than pp');
+
+    const offPp = runStrike(0.20, false);
+    const offFf = runStrike(1.00, false);
+    assert.ok(Math.abs(offPp.earlyDip - offFf.earlyDip) < 1e-6, 'expected neutral attackTau when showDynamics=false');
+    assert.ok(Math.abs(offPp.settled - offFf.settled) < 1e-6, 'expected neutral targetPress when showDynamics=false');
+  } finally {
+    harness.dispose();
+  }
+});
+
+test('Expressive hand kinematics contrast ff vs pp, honor showDynamics=false, and snap on pause', async () => {
+  const simulate = async (velocity, showDynamics, { finger = 3, m1 = 72, m2 = 76, bpm = 120 } = {}) => {
+    const harness = await createNodeHandsHarness();
+    try {
+      const { mod, inst, kb } = harness;
+      const notes = [
+        { id: 'prep', midi: m1, hand: 'right', startBeat: 0.0, durationBeats: 0.4, velocity: 0.5, finger },
+        { id: 'target', midi: m2, hand: 'right', startBeat: 2.0, durationBeats: 2.0, velocity, finger },
+      ];
+      const song = { id: 'dyn-test', bpm, totalBeats: 4.5, pedalEvents: [], notes };
+      inst.setSong(song);
+      const settings = {
+        showHands: true,
+        showDynamics,
+        handMode: 'both',
+        noteBadgeMode: 'none',
+        solfegeSystem: 'fixed',
+        playbackSpeed: 1.0,
+      };
+      const dt = 1 / 60;
+      let maxPrePalmY = -Infinity;
+      let maxPreTipY = -Infinity;
+      let minPrePitch = Infinity;
+      let maxOnsetDip = 0;
+      let maxOnsetPitch = -Infinity;
+      let downstrokeTipDrop = 0;
+      let prevTipY = null;
+      let settledPalmY = 0;
+      let holdDipEnd = 0;
+      for (let i = 0; i <= 140; i++) {
+        const t = i * dt;
+        const beat = (t * bpm) / 60;
+        const activeNotes = notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
+        const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: beat, effectiveBpm: bpm, activeNotes }, song, settings);
+        const rl = [], rr = [];
+        mod.resolvePhysicalTwoHandNotes(snap.activeNotes, rl, rr);
+        // Simulate real PianoKeyboard3D.getKeyStrikePoint (unpressed keys stay at surface; active keys dip 0.085)
+        const liveKb = {
+          getKeyStrikePoint(midi, out) {
+            const spec = mod.getCachedKeySpec(midi);
+            const yBase = spec.isBlack ? mod.WHITE_KEY_TOP_Y + mod.BLACK_KEY_HEIGHT : mod.WHITE_KEY_TOP_Y;
+            const z = spec.isBlack ? mod.KEY_BACK_Z + mod.BLACK_KEY_DEPTH * 0.56 : mod.KEY_FRONT_Z - 0.34;
+            const isPressed = activeNotes.some(n => n.midi === midi);
+            out.set(spec.x, isPressed ? yBase - 0.085 : yBase, z);
+            return out;
+          },
+        };
+        inst.update(dt, snap, settings, liveKb, undefined, { left: rl, right: rr });
+        const R = inst.rightRig;
+        const tipY = R.chains[finger - 1].lastTipWorld.y;
+        const secToAttack = (2.0 - beat) * 60 / bpm;
+        if (secToAttack > 0.04 && secToAttack <= 0.16) {
+          if (R.palmCenter.y > maxPrePalmY) maxPrePalmY = R.palmCenter.y;
+          if (tipY > maxPreTipY) maxPreTipY = tipY;
+          if (R.currentPitch < minPrePitch) minPrePitch = R.currentPitch;
+        }
+        if (beat >= 2.0 && beat <= 2.35) {
+          if (R.onsetPulseY > maxOnsetDip) maxOnsetDip = R.onsetPulseY;
+          if (R.onsetPulsePitch > maxOnsetPitch) maxOnsetPitch = R.onsetPulsePitch;
+          if (prevTipY !== null && beat <= 2.12) {
+            const drop = prevTipY - tipY;
+            if (drop > downstrokeTipDrop) downstrokeTipDrop = drop;
+          }
+        }
+        if (beat >= 3.2 && beat <= 3.5) {
+          settledPalmY = R.palmCenter.y;
+          holdDipEnd = R.onsetPulseY;
+        }
+        prevTipY = tipY;
+      }
+
+      // Pause snapping check: onset transients immediately reset and paused rig converges cleanly
+      const pauseBeat = 2.05;
+      const pauseActive = notes.filter(n => n.startBeat <= pauseBeat && n.startBeat + n.durationBeats > pauseBeat);
+      let settled = false;
+      for (let i = 0; i < 20; i++) {
+        const snap = inst.contactSnapshot({ isPlaying: false, currentBeat: pauseBeat, effectiveBpm: bpm, activeNotes: pauseActive }, song, settings);
+        const rl = [], rr = [];
+        mod.resolvePhysicalTwoHandNotes(snap.activeNotes, rl, rr);
+        inst.update(dt, snap, settings, kb, undefined, { left: rl, right: rr });
+        assert.equal(inst.rightRig.onsetPulseY, 0, 'expected onsetPulseY reset on pause');
+        assert.equal(inst.rightRig.onsetPulsePitch, 0, 'expected onsetPulsePitch reset on pause');
+        if (inst.rightRig.lastSettled) settled = true;
+      }
+      assert.equal(settled, true, 'expected paused hand rig to converge cleanly');
+
+      return {
+        maxPrePalmY,
+        maxPreTipY,
+        minPrePitch,
+        maxOnsetDip,
+        maxOnsetPitch,
+        downstrokeTipDrop,
+        settledPalmY,
+        holdDipEnd,
+        palmZ: inst.rightRig.palmCenter.z,
+        pausedPitch: inst.rightRig.currentPitch,
+      };
+    } finally {
+      harness.dispose();
+    }
+  };
+
+  const pp = await simulate(0.20, true);
+  const ff = await simulate(1.00, true);
+  assert.ok(ff.maxPrePalmY > pp.maxPrePalmY + 0.04, `expected ff pre-strike wrist lift > pp (ff=${ff.maxPrePalmY.toFixed(4)}, pp=${pp.maxPrePalmY.toFixed(4)})`);
+  assert.ok(ff.minPrePitch < pp.minPrePitch - 0.01, `expected ff pre-strike -pitch lift > pp (ff=${ff.minPrePitch.toFixed(4)}, pp=${pp.minPrePitch.toFixed(4)})`);
+  assert.ok(ff.maxOnsetDip > pp.maxOnsetDip * 4.0, `expected ff onset wrist dip > 4x pp (ff=${ff.maxOnsetDip.toFixed(4)}, pp=${pp.maxOnsetDip.toFixed(4)})`);
+  assert.ok(ff.maxOnsetPitch > pp.maxOnsetPitch * 4.0, `expected ff onset dip pitch > 4x pp (ff=${ff.maxOnsetPitch.toFixed(4)}, pp=${pp.maxOnsetPitch.toFixed(4)})`);
+  assert.ok(ff.downstrokeTipDrop > pp.downstrokeTipDrop * 1.4, `expected ff downstroke speed > pp (ff=${ff.downstrokeTipDrop.toFixed(4)}, pp=${pp.downstrokeTipDrop.toFixed(4)})`);
+  assert.ok(ff.settledPalmY > pp.settledPalmY + 0.025, `expected ff arched steady palmY > pp (ff=${ff.settledPalmY.toFixed(4)}, pp=${pp.settledPalmY.toFixed(4)})`);
+  assert.ok(ff.holdDipEnd < 0.002, `expected ff onset dip settled during hold, got ${ff.holdDipEnd.toFixed(5)}`);
+
+  // On the front white apron (clear of raised black keys), ff fingertip hover lifts noticeably above pp
+  const thumbPp = await simulate(0.20, true, { finger: 1, m1: 72, m2: 74 });
+  const thumbFf = await simulate(1.00, true, { finger: 1, m1: 72, m2: 74 });
+  assert.ok(thumbFf.maxPreTipY > thumbPp.maxPreTipY + 0.015, `expected ff front-apron hover > pp (ff=${thumbFf.maxPreTipY.toFixed(4)}, pp=${thumbPp.maxPreTipY.toFixed(4)})`);
+
+  const offPp = await simulate(0.20, false);
+  const offFf = await simulate(1.00, false);
+  assert.ok(Math.abs(offPp.maxPrePalmY - offFf.maxPrePalmY) < 1e-6, 'expected neutral pre-strike lift when showDynamics=false');
+  assert.ok(Math.abs(offPp.maxPreTipY - offFf.maxPreTipY) < 1e-6, 'expected neutral hover cap when showDynamics=false');
+  assert.ok(Math.abs(offPp.settledPalmY - offFf.settledPalmY) < 1e-6, 'expected neutral palmY when showDynamics=false');
+  assert.ok(Math.abs(offPp.palmZ - offFf.palmZ) < 1e-6, 'expected neutral palmZ when showDynamics=false');
+  assert.ok(Math.abs(offPp.pausedPitch - offFf.pausedPitch) < 1e-6, 'expected neutral pitch when showDynamics=false');
+  assert.equal(offFf.maxOnsetDip, 0, 'expected zero onset pulse when showDynamics=false');
 });

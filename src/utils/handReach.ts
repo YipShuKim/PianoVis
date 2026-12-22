@@ -442,6 +442,113 @@ export function assignRolledVoices(notes: NoteEvent[]): NoteEvent[] {
     activeLhIdx.push(idx);
   }
 
+  // Pass 4: Restore sustained mid-register arpeggio top notes split onto RH when they
+  // immediately continue a preceding LH 8th-note arpeggio, LH stays idle throughout the
+  // sustain, and RH plays >= 2 moving strictly-higher onset groups reaching far above.
+  for (let idx = 0; idx < out.length; idx++) {
+    const r = out[idx];
+    if (r.hand !== 'right' || r.isCrossover || r.midi > MAX_LEFT_RESCUE_MIDI || r.durationBeats < 1.0) {
+      continue;
+    }
+    const rStart = r.startBeat;
+    const rEnd = end(r);
+
+    // 1. Onset exclusivity: no simultaneous RH note within <= 9 semitones, no simultaneous LH note.
+    let onsetConflict = false;
+    for (let j = idx - 1; j >= 0 && out[j].startBeat >= rStart - HAND_ANCHOR_WINDOW_BEATS - BEAT_EPS; j--) {
+      const m = out[j];
+      if (m.hand === 'left' || (m.hand === 'right' && Math.abs(m.midi - r.midi) <= 9)) {
+        onsetConflict = true;
+        break;
+      }
+    }
+    if (!onsetConflict) {
+      for (let j = idx + 1; j < out.length && out[j].startBeat <= rStart + HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS; j++) {
+        const m = out[j];
+        if (m.hand === 'left' || (m.hand === 'right' && Math.abs(m.midi - r.midi) <= 9)) {
+          onsetConflict = true;
+          break;
+        }
+      }
+    }
+    if (onsetConflict) continue;
+
+    // 2. Preceding LH arpeggio continuation.
+    let prevLhIdx = -1;
+    for (let j = idx - 1; j >= 0 && out[j].startBeat >= rStart - 0.60 - BEAT_EPS; j--) {
+      if (out[j].hand === 'left' && out[j].startBeat < rStart - HAND_ANCHOR_WINDOW_BEATS - BEAT_EPS) {
+        prevLhIdx = j;
+        break;
+      }
+    }
+    if (prevLhIdx < 0) continue;
+    const prevLh = out[prevLhIdx];
+    const stepBeat = rStart - prevLh.startBeat;
+    const pitchStep = r.midi - prevLh.midi;
+    if (
+      prevLh.isCrossover ||
+      stepBeat <= ROLLED_CHORD_MAX_STEP_BEATS + BEAT_EPS ||
+      stepBeat > 0.60 + BEAT_EPS ||
+      end(prevLh) > rStart + 0.08 + BEAT_EPS ||
+      pitchStep < 3 ||
+      pitchStep > 8 ||
+      Math.abs(r.velocity - prevLh.velocity) > 0.08 + BEAT_EPS
+    ) {
+      continue;
+    }
+
+    // 3. LH idle during sustain: no earlier LH note sustains into r, and no new LH attack before r ends.
+    let lhBusy = false;
+    for (let j = idx - 1; j >= 0 && out[j].startBeat >= rStart - 16 - BEAT_EPS; j--) {
+      const m = out[j];
+      if (m.hand === 'left' && end(m) > rStart + 0.08 + BEAT_EPS) {
+        lhBusy = true;
+        break;
+      }
+    }
+    if (!lhBusy) {
+      const busyEnd = rEnd - ROLLED_CHORD_MAX_END_DIFF_BEATS - BEAT_EPS;
+      for (let j = idx + 1; j < out.length && out[j].startBeat < busyEnd; j++) {
+        if (out[j].hand === 'left' && out[j].startBeat > rStart + HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS) {
+          lhBusy = true;
+          break;
+        }
+      }
+    }
+    if (lhBusy) continue;
+
+    // 4. Unplayable moving higher RH voice during sustain.
+    const scanStart = rStart + HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS;
+    const scanEnd = rEnd - 0.10;
+    let upperGroupCount = 0;
+    let lastGroupBeat = -Infinity;
+    let lastGroupCount = 0;
+    let hasUpperChord = false;
+    let maxRhMidi = -Infinity;
+    let lowerRhConflict = false;
+    for (let j = idx + 1; j < out.length && out[j].startBeat < scanEnd; j++) {
+      const h = out[j];
+      if (h.hand !== 'right' || h.isCrossover || h.startBeat <= scanStart) continue;
+      if (h.midi <= r.midi) {
+        lowerRhConflict = true;
+        break;
+      }
+      if (h.midi > maxRhMidi) maxRhMidi = h.midi;
+      if (h.startBeat - lastGroupBeat > HAND_ANCHOR_WINDOW_BEATS) {
+        upperGroupCount++;
+        lastGroupBeat = h.startBeat;
+        lastGroupCount = 1;
+      } else {
+        lastGroupCount++;
+        if (lastGroupCount >= 2) hasUpperChord = true;
+      }
+    }
+    if (lowerRhConflict || upperGroupCount < 2) continue;
+    if (maxRhMidi < r.midi + 10 && !(hasUpperChord && maxRhMidi >= r.midi + 9)) continue;
+
+    setLeft(idx);
+  }
+
   return out;
 }
 

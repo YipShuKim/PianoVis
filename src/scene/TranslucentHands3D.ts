@@ -1051,6 +1051,7 @@ interface HandRig {
   badgeMode: VisualizerSettings['noteBadgeMode'];
   targetRest: number;
   idleYield: number;
+  nextBeatDist: number;
   idleYieldParkX: number | null;
   targetWeight: number;
   /** Kinematic state (feedforward smooth state vs constraint-projected render pose) */
@@ -1895,6 +1896,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       badgeMode: 'finger',
       targetRest: 0.8,
       idleYield: 1,
+      nextBeatDist: Infinity,
       idleYieldParkX: null,
       targetWeight: 0,
       smoothPalmCenter: palmCenter.clone(),
@@ -4138,6 +4140,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const hasActive = activeNotes.length > 0;
     rig.hasActive = hasActive;
     const nextBeatDist = rig.poses[rig.poseIndex + 1] ? next.beat - snapshot.currentBeat : Infinity;
+    rig.nextBeatDist = nextBeatDist;
     rig.targetRest = isMutedByPractice ? 1 : hasActive ? 0 : THREE.MathUtils.smoothstep(nextBeatDist, 0.55, 2.6);
     rig.idleYield = isMutedByPractice
       ? 1
@@ -4146,7 +4149,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         : !snapshot.isPlaying
           ? 1
           : THREE.MathUtils.smoothstep(nextBeatDist, 0.12, 0.45);
-    if (hasActive || rig.idleYield < 0.2 || snapshot.currentBeat < rig.lastBeat || snapshot.currentBeat - rig.lastBeat > 0.5) {
+    if (
+      hasActive ||
+      !snapshot.isPlaying ||
+      rig.idleYield <= 0.01 ||
+      snapshot.currentBeat < rig.lastBeat ||
+      snapshot.currentBeat - rig.lastBeat > 0.5
+    ) {
       rig.idleYieldParkX = null;
     }
     rig.hasCrossover = activeNotes.some(n => n.isCrossover);
@@ -4294,10 +4303,19 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     }
 
     const gap = rawRight - rawLeft;
-    const singleIdle = left.hasActive !== right.hasActive;
-    const bothIdle = !left.hasActive && !right.hasActive;
+    const leftPhrasing = left.hasActive || (isPlaying && left.idleYield < 0.25);
+    const rightPhrasing = right.hasActive || (isPlaying && right.idleYield < 0.25);
+    const rightYields =
+      (left.hasActive && !right.hasActive) ||
+      (!right.hasActive && right.idleYield >= 0.25 && leftPhrasing);
+    const leftYields =
+      !rightYields &&
+      ((right.hasActive && !left.hasActive) ||
+        (!left.hasActive && left.idleYield >= 0.25 && rightPhrasing));
+    const singleIdle = leftYields || rightYields;
+    const bothIdle = !left.hasActive && !right.hasActive && !singleIdle;
     const yieldWeight = singleIdle
-      ? (left.hasActive ? right.idleYield : left.idleYield)
+      ? (rightYields ? right.idleYield : left.idleYield)
       : bothIdle
         ? Math.min(left.idleYield, right.idleYield)
         : 0;
@@ -4316,51 +4334,103 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const innerOverlap = leftInnerX - rightInnerX + innerPad;
     const deficit = Math.max(minSepX - gap, innerOverlap);
 
-    if (left.hasActive && !right.hasActive) {
-      right.idleYieldParkX = null;
-      const rightNext = right.poses?.[right.poseIndex + 1];
-      const rightBriefGap = isPlaying && !!rightNext && rightNext.beat - currentBeat < 0.35;
-      if (rightBriefGap && (left.holdDurationSec ?? 0) > 0.08) {
-        left.targetPalmX = left.plannedX + (left.collisionX ?? 0);
-        left.targetYaw = left.smoothYaw ?? 0;
+    const computeParkBlend = (rig: HandRig, rawX: number, parkX: number) => {
+      const releaseBeats = Math.min(1.2, 0.45 + Math.abs(rawX - parkX) * 0.35);
+      return THREE.MathUtils.smoothstep(rig.nextBeatDist, 0.12, releaseBeats);
+    };
+
+    if (rightYields) {
+      if (left.hasActive) {
+        const rightNext = right.poses?.[right.poseIndex + 1];
+        const rightBriefGap = isPlaying && !!rightNext && rightNext.beat - currentBeat < 0.35;
+        if (rightBriefGap && (left.holdDurationSec ?? 0) > 0.08) {
+          left.targetPalmX = left.plannedX + (left.collisionX ?? 0);
+          left.targetYaw = left.smoothYaw ?? 0;
+        }
       }
-      if (deficit <= 0) {
-        right.targetYaw = 0;
-        return;
+      const pushedR = deficit > 0 ? rawRight + deficit : rawRight;
+      if (isPlaying && right.idleYield > 0.25) {
+        if (deficit > 0) {
+          right.idleYieldParkX =
+            right.idleYieldParkX === null ? pushedR : Math.max(right.idleYieldParkX, pushedR);
+        } else if (right.idleYieldParkX !== null && rawRight > right.idleYieldParkX) {
+          right.idleYieldParkX = rawRight;
+        }
       }
-      right.targetPalmX = rawRight + deficit;
+      if (isPlaying && right.idleYieldParkX !== null) {
+        const parkBlend = computeParkBlend(right, rawRight, right.idleYieldParkX);
+        const parkedR = Math.max(pushedR, right.idleYieldParkX);
+        right.targetPalmX = THREE.MathUtils.lerp(pushedR, parkedR, parkBlend);
+      } else {
+        right.targetPalmX = pushedR;
+      }
+      const pushR = Math.max(0, right.targetPalmX - rawRight);
       right.targetYaw =
-        deficit > 0.08 ? Math.min(0.10, ((deficit - 0.08) / (WHITE_KEY_PITCH * 2.8)) * 0.10) : 0;
+        pushR > 0.08 ? Math.min(0.10, ((pushR - 0.08) / (WHITE_KEY_PITCH * 2.8)) * 0.10) : 0;
       return;
     }
 
-    if (right.hasActive && !left.hasActive) {
-      left.idleYieldParkX = null;
-      const leftNext = left.poses?.[left.poseIndex + 1];
-      const leftBriefGap = isPlaying && !!leftNext && leftNext.beat - currentBeat < 0.35;
-      if (leftBriefGap && (right.holdDurationSec ?? 0) > 0.08) {
-        right.targetPalmX = right.plannedX + (right.collisionX ?? 0);
-        right.targetYaw = right.smoothYaw ?? 0;
+    if (leftYields) {
+      if (right.hasActive) {
+        const leftNext = left.poses?.[left.poseIndex + 1];
+        const leftBriefGap = isPlaying && !!leftNext && leftNext.beat - currentBeat < 0.35;
+        if (leftBriefGap && (right.holdDurationSec ?? 0) > 0.08) {
+          right.targetPalmX = right.plannedX + (right.collisionX ?? 0);
+          right.targetYaw = right.smoothYaw ?? 0;
+        }
       }
-      if (deficit <= 0) {
-        left.targetYaw = 0;
-        return;
+      const pushedL = deficit > 0 ? rawLeft - deficit : rawLeft;
+      if (isPlaying && left.idleYield > 0.25) {
+        if (deficit > 0) {
+          left.idleYieldParkX =
+            left.idleYieldParkX === null ? pushedL : Math.min(left.idleYieldParkX, pushedL);
+        } else if (left.idleYieldParkX !== null && rawLeft < left.idleYieldParkX) {
+          left.idleYieldParkX = rawLeft;
+        }
       }
-      left.targetPalmX = rawLeft - deficit;
+      if (isPlaying && left.idleYieldParkX !== null) {
+        const parkBlend = computeParkBlend(left, rawLeft, left.idleYieldParkX);
+        const parkedL = Math.min(pushedL, left.idleYieldParkX);
+        left.targetPalmX = THREE.MathUtils.lerp(pushedL, parkedL, parkBlend);
+      } else {
+        left.targetPalmX = pushedL;
+      }
+      const pushL = Math.max(0, rawLeft - left.targetPalmX);
       left.targetYaw =
-        deficit > 0.08 ? -Math.min(0.10, ((deficit - 0.08) / (WHITE_KEY_PITCH * 2.8)) * 0.10) : 0;
+        pushL > 0.08 ? -Math.min(0.10, ((pushL - 0.08) / (WHITE_KEY_PITCH * 2.8)) * 0.10) : 0;
+      return;
+    }
+
+    if (bothIdle) {
+      let targetL = rawLeft;
+      let targetR = rawRight;
+      if (isPlaying && left.idleYieldParkX !== null) {
+        const bL = computeParkBlend(left, rawLeft, left.idleYieldParkX);
+        targetL = THREE.MathUtils.lerp(rawLeft, Math.min(rawLeft, left.idleYieldParkX), bL);
+      }
+      if (isPlaying && right.idleYieldParkX !== null) {
+        const bR = computeParkBlend(right, rawRight, right.idleYieldParkX);
+        targetR = THREE.MathUtils.lerp(rawRight, Math.max(rawRight, right.idleYieldParkX), bR);
+      }
+      const gap2 = targetR - targetL;
+      const innerOverlap2 = leftInnerX + (targetL - rawLeft) - (rightInnerX + (targetR - rawRight)) + innerPad;
+      const bothDeficit = Math.max(minSepX - gap2, innerOverlap2);
+      if (bothDeficit > 0) {
+        targetL -= bothDeficit * 0.5;
+        targetR += bothDeficit * 0.5;
+      }
+      left.targetPalmX = targetL;
+      right.targetPalmX = targetR;
+      const pushL = Math.max(0, rawLeft - targetL);
+      const pushR = Math.max(0, targetR - rawRight);
+      left.targetYaw =
+        pushL > 0.08 ? -Math.min(0.10, ((pushL - 0.08) / (WHITE_KEY_PITCH * 2.8)) * 0.10) : 0;
+      right.targetYaw =
+        pushR > 0.08 ? Math.min(0.10, ((pushR - 0.08) / (WHITE_KEY_PITCH * 2.8)) * 0.10) : 0;
       return;
     }
 
     if (gap >= minSepX && innerOverlap <= 0) return;
-
-    if (!left.hasActive && !right.hasActive) {
-      left.idleYieldParkX = null;
-      right.idleYieldParkX = null;
-      left.targetPalmX = rawLeft - deficit * 0.5;
-      right.targetPalmX = rawRight + deficit * 0.5;
-      return;
-    }
 
     // Both hands active and close: when one hand holds a steady chord while the other moves,
     // let the moving hand absorb the push first so the planted chord never shakes back and forth.
@@ -5519,10 +5589,20 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     // While playing a steady held chord, expand avoidance fast to prevent clipping but relax slowly to stop jitter.
     const plannedX = rig.plannedX;
     const isPlantedHold = !isPaused && rig.hasActive && (rig.holdDurationSec ?? 0) > 0.08;
-    const targetColX = rig.targetPalmX - plannedX;
-    const colTau = isPaused ? 0.04 : (isPlantedHold && Math.abs(targetColX) < Math.abs(rig.collisionX) ? 0.38 : 0.05);
-    rig.collisionX += (targetColX - rig.collisionX) * (1 - Math.exp(-dt / colTau));
-    rig.smoothPalmCenter.x = plannedX + rig.collisionX;
+    const isIdleParked =
+      !isPaused && !rig.hasActive && rig.idleYield > 0.25 && rig.idleYieldParkX !== null;
+    if (isIdleParked) {
+      const movingAway = rig.sign * (rig.targetPalmX - rig.smoothPalmCenter.x) > 0;
+      const idleTau = movingAway ? 0.07 : 0.11;
+      rig.smoothPalmCenter.x +=
+        (rig.targetPalmX - rig.smoothPalmCenter.x) * (1 - Math.exp(-dt / idleTau));
+      rig.collisionX = rig.smoothPalmCenter.x - plannedX;
+    } else {
+      const targetColX = rig.targetPalmX - plannedX;
+      const colTau = isPaused ? 0.04 : (isPlantedHold && Math.abs(targetColX) < Math.abs(rig.collisionX) ? 0.38 : 0.05);
+      rig.collisionX += (targetColX - rig.collisionX) * (1 - Math.exp(-dt / colTau));
+      rig.smoothPalmCenter.x = plannedX + rig.collisionX;
+    }
 
     // Compute Stage A target Z adjustments & underside floor before damping smoothPalmCenter.y/z
     let clampedActiveX = rig.smoothPalmCenter.x;

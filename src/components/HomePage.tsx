@@ -395,6 +395,7 @@ const SongCard: React.FC<SongCardProps> = React.memo(
         }}
         onClick={() => onSelectSong(entry)}
       >
+        <div className="song-card-surface">
         <div className="song-preview-wrap">
           <SongCoverPreview entry={entry} lang={lang} />
           <div className="song-card-top">
@@ -483,6 +484,7 @@ const SongCard: React.FC<SongCardProps> = React.memo(
             )}
           </span>
         </div>
+        </div>
       </button>
     );
   },
@@ -542,6 +544,7 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
         style={{ '--card-accent': entry.accentColor } as React.CSSProperties}
         onClick={() => onSelect(entry)}
       >
+        <div className="song-card-surface">
         <div className="song-preview-wrap">
           <SongCoverPreview entry={previewAdapter} lang={lang} />
           <div className="song-card-top">
@@ -635,6 +638,7 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
             )}
           </span>
         </div>
+        </div>
       </button>
     );
   },
@@ -699,6 +703,7 @@ const GuitarSongCard: React.FC<GuitarSongCardProps> = React.memo(
         style={{ '--card-accent': entry.accentColor } as React.CSSProperties}
         onClick={() => onSelect(entry)}
       >
+        <div className="song-card-surface">
         <div className="song-preview-wrap">
           <SongCoverPreview entry={previewAdapter} lang={lang} />
           <div className="song-card-top">
@@ -797,6 +802,7 @@ const GuitarSongCard: React.FC<GuitarSongCardProps> = React.memo(
               </>
             )}
           </span>
+        </div>
         </div>
       </button>
     );

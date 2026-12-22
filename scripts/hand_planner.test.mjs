@@ -1350,3 +1350,34 @@ test('Beethoven Symphony No. 5 m7/m8/m11 repeated notes stay free of lateral pal
   await runAtHz(60);
   await runAtHz(165);
 });
+
+test('ye-qu measure 52-53 LH uses natural 3-1 fourth and keeps m53 b2.75 comfortable', () => {
+  const url = new URL('../public/scores/ye-qu.json', import.meta.url);
+  const song = { ...JSON.parse(readFileSync(url, 'utf8')), id: 'ye-qu', bpm: 87 };
+  const { leftPoses } = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+  for (const beat of [205.5, 206.25, 207.5]) {
+    const pose = leftPoses.find(p => Math.abs(p.beat - beat) < 1e-4);
+    assert.ok(pose, `missing left pose at beat ${beat}`);
+    const byMidi = Object.fromEntries(pose.notes.map(n => [n.midi, n.finger]));
+    assert.deepEqual(byMidi, { 48: 3, 53: 1 }, `expected natural 3-1 C3+F3 at beat ${beat}, got ${JSON.stringify(byMidi)}`);
+  }
+  const m53Pose = leftPoses.find(p => Math.abs(p.beat - 209.75) < 1e-4);
+  assert.ok(m53Pose, 'missing left pose at beat 209.75');
+  assert.deepEqual(
+    Object.fromEntries(m53Pose.notes.map(n => [n.midi, n.finger])),
+    m53Pose.notes.map(n => n.finger).includes(2) ? { 48: 2, 53: 1 } : { 48: 3, 53: 1 },
+  );
+  // Ensure even if 2-1 is held across from F2:f5+C3:f2, index finger is not pushed excessively left.
+  const c3X = -2.299;
+  const f3X = -1.573;
+  const whitePitch = 0.242;
+  const c3Note = m53Pose.notes.find(n => n.midi === 48);
+  const f3Note = m53Pose.notes.find(n => n.midi === 53);
+  if (c3Note.finger === 2 && f3Note.finger === 1) {
+    const idxRestX = m53Pose.x + 0.95 * whitePitch;
+    const dxIdxKeys = (c3X - idxRestX) / whitePitch;
+    assert.ok(dxIdxKeys >= -0.95, `index finger pulled too far left at m53 b2.75: dxKeys=${dxIdxKeys.toFixed(3)}`);
+    const thumbRestX = m53Pose.x + 2.55 * whitePitch;
+    assert.ok((f3X - thumbRestX) / whitePitch <= 1.15, 'thumb reach exceeded');
+  }
+});

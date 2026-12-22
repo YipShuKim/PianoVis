@@ -558,13 +558,25 @@ const REACH_MAX = [0, -0.85, 0.15, 1.05, 2.15, 3.15];
 function getThumbMinReachForNotes(notes: readonly NoteEvent[]): number {
   let minX = Infinity;
   let maxX = -Infinity;
+  let thumbX: number | null = null;
+  let indexX: number | null = null;
   for (let i = 0; i < notes.length; i++) {
-    const x = getCachedKeySpec(notes[i].midi).x;
+    const n = notes[i];
+    const x = getCachedKeySpec(n.midi).x;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
+    if (n.finger === 1) thumbX = x;
+    else if (n.finger === 2) indexX = x;
   }
   const spanKeys = notes.length >= 2 ? (maxX - minX) / WHITE_KEY_PITCH : 0;
-  return THREE.MathUtils.lerp(-2.65, REACH_MIN[1], THREE.MathUtils.smoothstep(spanKeys, 3.5, 5.5));
+  let thumbMin = THREE.MathUtils.lerp(-2.65, REACH_MIN[1], THREE.MathUtils.smoothstep(spanKeys, 3.5, 5.5));
+  if (thumbX !== null && indexX !== null) {
+    const d12Keys = Math.abs(indexX - thumbX) / WHITE_KEY_PITCH;
+    if (d12Keys > 2.25) {
+      thumbMin = Math.max(REACH_MIN[1], Math.min(thumbMin, -0.45 - d12Keys));
+    }
+  }
+  return thumbMin;
 }
 
 function getMaxOutwardPushForNotes(
@@ -3005,6 +3017,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           const hiF = ns[0].finger > ns[1].finger ? ns[0].finger : ns[1].finger;
           if (span >= 2 && span <= 5 && loF === 1 && hiF === 5) return false;
           if (span >= 3 && span <= 5 && ((loF === 3 && hiF === 4) || (loF === 4 && hiF === 5))) return false;
+          if (span >= 5 && loF === 1 && hiF === 2) return false;
         }
         // Check single-note <-> chord transitions for inverted edge fingers (e.g. LH A3f3 -> C4f5+E4f3).
         const edgeIdx = rig.sign === 1 ? ns.length - 1 : 0;
@@ -3293,6 +3306,18 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
           ) {
             // Simultaneous white-key major thirds (e.g. C-E, F-A, G-B) span 2 white keys; prefer natural 1-3 / 2-4 over stretched 1-2
             spanSoftPenalty += allowFlexibleBridge ? 8 : 22;
+          }
+          if (
+            !concertFingering &&
+            !phrase &&
+            spanSemitones >= 5 &&
+            loF === 1 &&
+            hiF === 2 &&
+            activeSpanKeys >= 2.35
+          ) {
+            // Fourths/tritones/fifths (>= 5 semitones, >= 2.35 white keys) as a 2-note dyad
+            // should prefer natural 1-3 / 1-4 / 1-5 over stretched thumb-index 1-2.
+            spanSoftPenalty += allowFlexibleBridge ? 14 : 34;
           }
         }
         if (notes.length === 1 || (notes.length === 2 && spanSemitones <= 5)) {

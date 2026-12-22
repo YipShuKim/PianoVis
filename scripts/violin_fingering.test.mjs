@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 
@@ -67,7 +68,6 @@ test('midiToViolinCandidates covers full G3..E7 range with valid positions and f
     }
   }
 
-  // Open strings include finger 0 and upper three open strings also include stopped lower-string alternatives
   for (const [idx, openMidi] of VIOLIN_OPEN_STRINGS.entries()) {
     const cands = midiToViolinCandidates(openMidi);
     const openCand = cands.find((c) => c.stringIndex === idx && c.finger === 0);
@@ -79,7 +79,6 @@ test('midiToViolinCandidates covers full G3..E7 range with valid positions and f
     }
   }
 
-  // Out-of-range pitches clamp cleanly without throwing
   const lowClamped = midiToViolinCandidates(48);
   assert.ok(lowClamped.length >= 1);
   assert.equal(lowClamped[0].stringIndex, 0);
@@ -92,7 +91,6 @@ test('midiToViolinCandidates covers full G3..E7 range with valid positions and f
 });
 
 test('DP keeps beginner D-major scale in 1st position and avoids erratic string crossings on neighbor turns', () => {
-  // D4 E4 F#4 G4 A4 B4 C#5 D5
   const dMajorPitches = [62, 64, 66, 67, 69, 71, 73, 74];
   const scaleNotes = dMajorPitches.map((m, i) => makeNote(`s-${i}`, m, i * 0.5, 0.5));
   const scalePlans = planViolinPerformance(scaleNotes, {
@@ -104,14 +102,15 @@ test('DP keeps beginner D-major scale in 1st position and avoids erratic string 
   assert.equal(scalePlans.length, scaleNotes.length);
   for (const p of scalePlans) {
     assert.equal(p.position, 1, `Beginner D-major scale should stay in 1st position (got ${p.position} on MIDI ${p.midi})`);
+    assert.equal(p.chordSize, 1);
+    assert.equal(p.isDoubleStop, false);
+    assert.equal(p.chordRollOffsetMs, 0);
   }
-  // Open D4 and open A4 used naturally in beginner 1st position
   assert.equal(scalePlans[0].finger, 0);
   assert.equal(scalePlans[0].stringName, 'D');
   assert.equal(scalePlans[4].finger, 0);
   assert.equal(scalePlans[4].stringName, 'A');
 
-  // Fast neighbor figure D5-E5-D5-E5-D5 should stay on A string with 4th finger rather than crossing A-E-A-E-A
   const turnPitches = [74, 76, 74, 76, 74];
   const turnNotes = turnPitches.map((m, i) => makeNote(`t-${i}`, m, i * 0.25, 0.25));
   const turnPlans = planViolinPerformance(turnNotes, {
@@ -124,10 +123,10 @@ test('DP keeps beginner D-major scale in 1st position and avoids erratic string 
   assert.equal(turnPlans[1].finger, 4);
 });
 
-test('high virtuoso passage climbs smoothly across positions up to E7 (100)', () => {
+test('high virtuoso classical passage climbs smoothly across positions up to E7 (100)', () => {
   const climbPitches = [76, 78, 80, 81, 83, 85, 87, 88, 90, 92, 93, 95, 97, 99, 100];
   const notes = climbPitches.map((m, i) => makeNote(`v-${i}`, m, i * 0.25, 0.25, 0.84));
-  const plans = planViolinPerformance(notes, { tempoBpm: 120, category: 'virtuoso' });
+  const plans = planViolinPerformance(notes, { tempoBpm: 120, category: 'classical' });
 
   assert.equal(plans.length, climbPitches.length);
   assert.equal(plans.at(-1).midi, 100);
@@ -135,7 +134,6 @@ test('high virtuoso passage climbs smoothly across positions up to E7 (100)', ()
   assert.equal(plans.at(-1).position, 7);
   assert.ok(plans.at(-1).finger >= 1 && plans.at(-1).finger <= 4);
 
-  // Positions should ascend monotonically without wild oscillation
   for (let i = 1; i < plans.length; i++) {
     assert.ok(
       plans[i].position >= plans[i - 1].position - 1,
@@ -144,70 +142,137 @@ test('high virtuoso passage climbs smoothly across positions up to E7 (100)', ()
   }
 });
 
-test('simultaneous double, triple, and quadruple stops have zero same-string collisions', () => {
+test('Bach 3/4-note chords and octave/sixth double stops get exact chordSize, roll timings, and distinct strings', () => {
   const chords = [
-    [55, 62],             // Open G + Open D
-    [60, 67],             // C4 + G4 fifth/octave double stop
-    [69, 69],             // Unison A4 across D and A strings
-    [91, 96],             // High double stop G6 + C7 across A and E strings
-    [57, 64, 73],         // A-major triple stop
-    [55, 62, 69, 76],     // 4-open-string chord
-    [56, 64, 71, 76],     // Bach E-major 4-voice chord (G#3, E4, B4, E5)
-    [55, 62, 70, 79],     // Bach G-minor 4-voice chord (G3, D4, Bb4, G5)
+    // Double stops (sixths, octaves, unisons, high stops) -> chordSize=2, roll=[0, 0]
+    { pitches: [64, 73], expectedSize: 2, expectedRoll: [0, 0] }, // E4 + C#5 sixth
+    { pitches: [66, 74], expectedSize: 2, expectedRoll: [0, 0] }, // F#4 + D5 sixth
+    { pitches: [55, 67], expectedSize: 2, expectedRoll: [0, 0] }, // G3 + G4 octave
+    { pitches: [62, 74], expectedSize: 2, expectedRoll: [0, 0] }, // D4 + D5 octave
+    { pitches: [69, 69], expectedSize: 2, expectedRoll: [0, 0] }, // Unison A4
+    { pitches: [91, 96], expectedSize: 2, expectedRoll: [0, 0] }, // High G6 + C7
+    // 3-note Bach Chaconne chords -> chordSize=3, roll=[0, 28, 56] low-string -> high-string
+    { pitches: [62, 69, 77], expectedSize: 3, expectedRoll: [0, 28, 56] }, // D minor (D4, A4, F5)
+    { pitches: [57, 64, 73], expectedSize: 3, expectedRoll: [0, 28, 56] }, // A major (A3, E4, C#5)
+    // 4-note Bach Sonatas/Partitas chords -> chordSize=4, roll=[0, 26, 54, 82] low-string -> high-string
+    { pitches: [55, 62, 70, 79], expectedSize: 4, expectedRoll: [0, 26, 54, 82] }, // G minor (G3, D4, Bb4, G5)
+    { pitches: [56, 64, 71, 76], expectedSize: 4, expectedRoll: [0, 26, 54, 82] }, // E major (G#3, E4, B4, E5)
+    { pitches: [55, 62, 69, 76], expectedSize: 4, expectedRoll: [0, 26, 54, 82] }, // Open G-D-A-E
   ];
 
   const notes = [];
-  chords.forEach((pitches, chordIdx) => {
+  chords.forEach((entry, chordIdx) => {
     const beat = chordIdx * 2;
-    pitches.forEach((midi, voiceIdx) => {
+    entry.pitches.forEach((midi, voiceIdx) => {
       notes.push(makeNote(`c-${chordIdx}-${voiceIdx}`, midi, beat, 1.5, 0.86));
     });
   });
 
-  const plans = planViolinPerformance(notes, { tempoBpm: 84, category: 'baroque' });
+  const plans = planViolinPerformance(notes, { tempoBpm: 72, category: 'classical' });
   assert.equal(plans.length, notes.length);
 
   for (let chordIdx = 0; chordIdx < chords.length; chordIdx++) {
     const beat = chordIdx * 2;
-    const slicePlans = plans.filter((p) => Math.abs(p.startBeat - beat) < 1e-4);
-    assert.equal(slicePlans.length, chords[chordIdx].length);
+    const spec = chords[chordIdx];
+    const slicePlans = plans
+      .filter((p) => Math.abs(p.startBeat - beat) < 1e-4)
+      .sort((a, b) => a.stringIndex - b.stringIndex);
+
+    assert.equal(slicePlans.length, spec.expectedSize);
 
     const distinctStrings = new Set(slicePlans.map((p) => p.stringIndex));
     assert.equal(
       distinctStrings.size,
-      slicePlans.length,
-      `Same-string collision in chord ${JSON.stringify(chords[chordIdx])}: ${JSON.stringify(slicePlans.map((p) => p.stringName))}`,
+      spec.expectedSize,
+      `Same-string collision in chord ${JSON.stringify(spec.pitches)}`,
     );
 
     const bowDirs = new Set(slicePlans.map((p) => p.bowDirection));
     assert.equal(bowDirs.size, 1, 'Simultaneous chord voices must share a unified bow direction');
+
     for (const p of slicePlans) {
       assert.equal(p.isDoubleStop, true);
+      assert.equal(p.chordSize, spec.expectedSize);
     }
+
+    assert.deepEqual(
+      slicePlans.map((p) => p.chordRollOffsetMs),
+      spec.expectedRoll,
+      `Roll mismatch on chord ${JSON.stringify(spec.pitches)}`,
+    );
+  }
+
+  // Verify graceful clamping on very fast 16th-note 4-note chords (0.125 beats at 160 BPM = 46.8ms duration)
+  const fastChordNotes = [
+    makeNote('fc-0', 55, 0, 0.125, 0.85),
+    makeNote('fc-1', 62, 0, 0.125, 0.85),
+    makeNote('fc-2', 69, 0, 0.125, 0.85),
+    makeNote('fc-3', 76, 0, 0.125, 0.85),
+    makeNote('fc-next', 74, 0.125, 0.25, 0.8),
+  ];
+  const fastPlans = planViolinPerformance(fastChordNotes, { tempoBpm: 160, category: 'classical' });
+  const fastRolls = fastPlans
+    .slice(0, 4)
+    .sort((a, b) => a.stringIndex - b.stringIndex)
+    .map((p) => p.chordRollOffsetMs);
+  assert.equal(fastRolls[0], 0);
+  assert.ok(fastRolls[3] < 82 && fastRolls[3] <= 32, `Expected clamped fast roll, got ${fastRolls}`);
+  assert.ok(fastRolls[0] < fastRolls[1] && fastRolls[1] < fastRolls[2] && fastRolls[2] < fastRolls[3]);
+});
+
+test('sustained drone/pedal voices under and over moving lines have zero same-string collisions', () => {
+  // Scenario A: Held A4 (69) drone for 4 beats while B4-C#5-D5-C#5-B4-C#5-D5-E5 moves right above it!
+  // Since B4..D5 (< 76) need the A string (or lower), A4 drone + upper voice must never share a string.
+  const lowerDronePassage = [
+    makeNote('drone-a4', 69, 0.0, 4.0, 0.78),
+    ...[71, 73, 74, 73, 71, 73, 74, 76].map((m, i) =>
+      makeNote(`upper-${i}`, m, i * 0.5, 0.5, 0.8),
+    ),
+  ];
+  const plansA = planViolinPerformance(lowerDronePassage, { tempoBpm: 88, category: 'classical' });
+  const dronePlanA = plansA.find((p) => p.noteId === 'drone-a4');
+  for (const p of plansA) {
+    if (p.noteId === 'drone-a4') continue;
+    assert.notEqual(
+      p.stringIndex,
+      dronePlanA.stringIndex,
+      `Upper voice ${p.noteId} (MIDI ${p.midi}) collided with held A4 drone on ${dronePlanA.stringName} string`,
+    );
+  }
+
+  // Scenario B: Held open E5 (76) upper pedal for 4 beats while A-string melody moves underneath
+  const upperPedalPassage = [
+    makeNote('pedal-e5', 76, 0.0, 4.0, 0.76),
+    ...[69, 71, 73, 74, 73, 71, 69, 68].map((m, i) =>
+      makeNote(`lower-${i}`, m, i * 0.5, 0.5, 0.78),
+    ),
+  ];
+  const plansB = planViolinPerformance(upperPedalPassage, { tempoBpm: 92, category: 'classical' });
+  const pedalPlanB = plansB.find((p) => p.noteId === 'pedal-e5');
+  for (const p of plansB) {
+    if (p.noteId === 'pedal-e5') continue;
+    assert.notEqual(
+      p.stringIndex,
+      pedalPlanB.stringIndex,
+      `Lower melody ${p.noteId} (MIDI ${p.midi}) collided with held E5 pedal on ${pedalPlanB.stringName} string`,
+    );
   }
 });
 
-test('bow direction favors up-bow on pickups, alternates on detached runs, and groups legato slurs', () => {
-  // Pickup upbeat on beat 3.5 leading into downbeat 4.0 followed by staccato eighths
+test('bow direction, slurs, vibrato, and unified V2 categories behave musically', () => {
   const staccatoPhrase = [
-    makeNote('p0', 69, 3.5, 0.5, 0.7),   // pickup -> up-bow
-    makeNote('p1', 74, 4.0, 0.25, 0.8),  // downbeat staccato -> down-bow
-    makeNote('p2', 76, 4.5, 0.25, 0.75), // staccato -> up-bow
-    makeNote('p3', 74, 5.0, 0.25, 0.75), // staccato -> down-bow
-    makeNote('p4', 71, 5.5, 0.25, 0.75), // staccato -> up-bow
+    makeNote('p0', 69, 3.5, 0.5, 0.7),
+    makeNote('p1', 74, 4.0, 0.25, 0.8),
+    makeNote('p2', 76, 4.5, 0.25, 0.75),
+    makeNote('p3', 74, 5.0, 0.25, 0.75),
+    makeNote('p4', 71, 5.5, 0.25, 0.75),
   ];
   const stacPlans = planViolinPerformance(staccatoPhrase, { tempoBpm: 108, category: 'classical' });
-  assert.equal(stacPlans[0].bowDirection, 'up');
-  assert.equal(stacPlans[1].bowDirection, 'down');
-  assert.equal(stacPlans[2].bowDirection, 'up');
-  assert.equal(stacPlans[3].bowDirection, 'down');
-  assert.equal(stacPlans[4].bowDirection, 'up');
-  for (let i = 1; i < stacPlans.length; i++) {
-    assert.ok(stacPlans[i].articulation === 'staccato' || stacPlans[i].articulation === 'spiccato');
-    assert.equal(stacPlans[i].slurGroupId, undefined);
-  }
+  assert.deepEqual(
+    stacPlans.map((p) => p.bowDirection),
+    ['up', 'down', 'up', 'down', 'up'],
+  );
 
-  // Stepwise lyrical legato phrase groups notes under slurGroupIds with shared bow direction per slur
   const lyricalNotes = [
     makeNote('l0', 66, 0.0, 0.5, 0.74),
     makeNote('l1', 67, 0.5, 0.5, 0.75),
@@ -217,45 +282,113 @@ test('bow direction favors up-bow on pickups, alternates on detached runs, and g
     makeNote('l5', 74, 2.5, 0.5, 0.79),
     makeNote('l6', 76, 3.0, 1.0, 0.82),
   ];
-  const lyricalPlans = planViolinPerformance(lyricalNotes, { tempoBpm: 72, category: 'romantic' });
-  const slurred = lyricalPlans.filter((p) => p.slurGroupId !== undefined);
-  assert.ok(slurred.length >= 4, 'Connected romantic stepwise line should form slur groups');
+  const ostPlans = planViolinPerformance(lyricalNotes, { tempoBpm: 72, category: 'ost' });
+  const slurred = ostPlans.filter((p) => p.slurGroupId !== undefined);
+  assert.ok(slurred.length >= 4, 'Connected OST cantabile line should form slur groups');
 
-  const bySlur = new Map();
-  for (const p of slurred) {
-    const arr = bySlur.get(p.slurGroupId) ?? [];
-    arr.push(p);
-    bySlur.set(p.slurGroupId, arr);
+  // Verify vibrato across all 6 unified categories: beginner, etude, classical, modern, ost, pop
+  const vibProbeNotes = [
+    makeNote('open-g', 55, 0, 2.0, 0.8),
+    makeNote('short-stop', 71, 2.0, 0.15, 0.8),
+    makeNote('long-stop', 74, 3.0, 2.5, 0.85),
+  ];
+  for (const cat of ['beginner', 'etude', 'classical', 'modern', 'ost', 'pop']) {
+    const p = planViolinPerformance(vibProbeNotes, { tempoBpm: 76, category: cat });
+    assert.equal(p[0].vibratoDepth, 0);
+    assert.equal(p[1].vibratoDepth, 0);
+    assert.ok(p[2].vibratoDepth > 0.25 && p[2].vibratoDepth <= 1);
   }
-  for (const [slurId, group] of bySlur.entries()) {
-    assert.ok(group.length >= 2, `Slur group ${slurId} must contain at least 2 notes`);
-    const dirs = new Set(group.map((g) => g.bowDirection));
-    assert.equal(dirs.size, 1, `Notes inside slur ${slurId} must share one bow stroke`);
-  }
+  const ostVib = planViolinPerformance(vibProbeNotes, { tempoBpm: 76, category: 'ost' })[2].vibratoDepth;
+  const begVib = planViolinPerformance(vibProbeNotes, { tempoBpm: 76, category: 'beginner' })[2].vibratoDepth;
+  assert.ok(ostVib > begVib);
 });
 
-test('vibratoDepth is strictly 0 on open strings and short notes, and warm on sustained stopped notes', () => {
-  const notes = [
-    makeNote('open-g', 55, 0, 2.0, 0.8),       // Open G3 sustained -> vibrato MUST be 0
-    makeNote('short-stop', 71, 2.0, 0.15, 0.8), // Very short B4 -> vibrato MUST be 0
-    makeNote('long-stop', 74, 3.0, 2.5, 0.85),  // Long stopped D5 -> expressive vibrato > 0.4
+test('3,000-note polyphonic Bach Chaconne benchmark completes well under 80 ms with zero collisions', () => {
+  // Construct a realistic 3,000-note polyphonic Chaconne score mixing 4-note chords,
+  // 3-note chords, double-stop sixths, held bass pedals, and 16th-note bariolage runs.
+  const notes = [];
+  let beat = 0;
+  let idCounter = 0;
+
+  const fourVoiceChords = [
+    [55, 62, 70, 79],
+    [57, 65, 74, 81],
+    [57, 64, 73, 81],
+    [62, 69, 77, 86],
   ];
+  const threeVoiceChords = [
+    [62, 69, 77],
+    [60, 67, 76],
+    [58, 67, 74],
+    [57, 64, 73],
+  ];
+  const doubleStops = [
+    [65, 74],
+    [64, 73],
+    [62, 70],
+    [61, 69],
+  ];
+  const bariolageRun = [62, 69, 77, 69, 64, 69, 76, 69, 65, 69, 74, 69, 67, 69, 73, 69];
 
-  const romanticPlans = planViolinPerformance(notes, { tempoBpm: 76, category: 'romantic' });
-  assert.equal(romanticPlans[0].finger, 0);
-  assert.equal(romanticPlans[0].vibratoDepth, 0);
-  assert.equal(romanticPlans[1].vibratoDepth, 0);
-  assert.ok(romanticPlans[2].finger > 0);
+  while (notes.length < 3000) {
+    const cycle = Math.floor(notes.length / 40) % 4;
+    if (cycle === 0) {
+      for (const ch of fourVoiceChords) {
+        for (const m of ch) {
+          if (notes.length < 3000) notes.push(makeNote(`ch-${idCounter++}`, m, beat, 1.0, 0.86));
+        }
+        beat += 1.0;
+      }
+    } else if (cycle === 1) {
+      for (const ch of threeVoiceChords) {
+        for (const m of ch) {
+          if (notes.length < 3000) notes.push(makeNote(`tr-${idCounter++}`, m, beat, 0.75, 0.82));
+        }
+        beat += 0.75;
+      }
+    } else if (cycle === 2) {
+      for (const ds of doubleStops) {
+        for (const m of ds) {
+          if (notes.length < 3000) notes.push(makeNote(`ds-${idCounter++}`, m, beat, 0.5, 0.78));
+        }
+        beat += 0.5;
+      }
+    } else {
+      for (const m of bariolageRun) {
+        if (notes.length < 3000) notes.push(makeNote(`br-${idCounter++}`, m, beat, 0.25, 0.75));
+        beat += 0.25;
+      }
+    }
+  }
+
+  assert.equal(notes.length, 3000);
+
+  // Warmup + timed benchmark
+  planViolinPerformance(notes.slice(0, 120), { tempoBpm: 66, category: 'classical' });
+  const t0 = performance.now();
+  const plans = planViolinPerformance(notes, { tempoBpm: 66, category: 'classical' });
+  const elapsedMs = performance.now() - t0;
+
+  assert.equal(plans.length, 3000);
   assert.ok(
-    romanticPlans[2].vibratoDepth > 0.45 && romanticPlans[2].vibratoDepth <= 1,
-    `Expected warm romantic vibrato, got ${romanticPlans[2].vibratoDepth}`,
+    elapsedMs < 80,
+    `3,000-note Chaconne planning took ${elapsedMs.toFixed(2)} ms (must be < 80 ms)`,
   );
 
-  const beginnerPlans = planViolinPerformance(notes, { tempoBpm: 76, category: 'beginner' });
-  assert.ok(
-    romanticPlans[2].vibratoDepth > beginnerPlans[2].vibratoDepth,
-    'Romantic sustained note should have warmer vibrato than beginner style',
-  );
+  // Verify zero same-string collisions across every multi-note onset in all 3,000 notes
+  const byBeat = new Map();
+  for (const p of plans) {
+    const key = Math.round(p.startBeat * 1000);
+    const list = byBeat.get(key) ?? [];
+    list.push(p);
+    byBeat.set(key, list);
+  }
+  for (const [, group] of byBeat) {
+    if (group.length > 1) {
+      const strings = new Set(group.map((g) => g.stringIndex));
+      assert.equal(strings.size, group.length);
+    }
+  }
 });
 
 test('planViolinPerformance preserves input note order and is strictly deterministic', () => {

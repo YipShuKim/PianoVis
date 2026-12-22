@@ -11,7 +11,7 @@ const { outputFiles } = buildSync({
   format: 'esm',
 });
 
-const { ViolinAudioEngine, violinAudio } = await import(
+const { ViolinAudioEngine, violinAudio, VIOLIN_MAX_VOICES } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 );
 
@@ -418,13 +418,14 @@ test('lookahead repeated notes, cancelScheduled, stopAll, and polyphony voice ca
   assert.equal(engine.allVoices.size, 1, 'Future voice should be cancelled and disposed immediately');
   assert.equal([...engine.allVoices][0].midi, 62);
 
-  // 3. Polyphony cap & voice stealing bounds total active voices to <= 20
-  for (let i = 0; i < 28; i++) {
+  // 3. Polyphony cap & voice stealing bounds total active voices to <= VIOLIN_MAX_VOICES (24)
+  assert.equal(VIOLIN_MAX_VOICES, 24);
+  for (let i = 0; i < 34; i++) {
     ctx.currentTime = 30.0 + i * 0.01;
     engine.noteOn(55 + (i % 25), 0.7, ctx.currentTime, { articulation: 'legato' });
   }
   assert.ok(
-    engine.allVoices.size <= 20,
+    engine.allVoices.size <= 24,
     `Polyphony cap exceeded: ${engine.allVoices.size} voices active`,
   );
 
@@ -438,4 +439,61 @@ test('lookahead repeated notes, cancelScheduled, stopAll, and polyphony voice ca
   coldEngine.noteOn(69, 0.8);
   assert.equal(suspendedCtx.resumeCalls, 1);
   assert.equal(coldEngine.allVoices.size, 1);
+});
+
+test('polyphonic 3/4-note rolled chords dynamically scale bus headroom and prevent clipping', (t) => {
+  const ctx = new MockAudioContext();
+  ctx.state = 'running';
+  ctx.currentTime = 5.0;
+  const engine = new ViolinAudioEngine(ctx);
+  t.after(() => engine.dispose());
+
+  // Solo voice -> full 1.0 polyHeadroomGain
+  engine.noteOn(62, 0.85, 5.0, { articulation: 'marcato', stringIndex: 1, durationSec: 1.0 });
+  const soloHeadroom = engine.polyHeadroomGain.gain.value;
+  const soloVoicePeak = [...engine.allVoices][0].peakAmp;
+  assert.equal(soloHeadroom, 1);
+  engine.stopAll();
+
+  // Rolled 4-voice Bach D-minor chord across G/D/A/E at [0, 26, 54, 82] ms
+  ctx.currentTime = 6.0;
+  const chordVoices = [
+    { midi: 55, stringIndex: 0, rollSec: 0 },
+    { midi: 62, stringIndex: 1, rollSec: 0.026 },
+    { midi: 70, stringIndex: 2, rollSec: 0.054 },
+    { midi: 79, stringIndex: 3, rollSec: 0.082 },
+  ];
+  for (const v of chordVoices) {
+    engine.noteOn(v.midi, 0.85, 6.0 + v.rollSec, {
+      articulation: 'marcato',
+      stringIndex: v.stringIndex,
+      durationSec: 1.2,
+    });
+  }
+
+  assert.equal(engine.allVoices.size, 4);
+  const quadHeadroom = engine.polyHeadroomGain.gain.value;
+  assert.ok(
+    quadHeadroom < 0.7 && quadHeadroom > 0.55,
+    `Expected warm 4-voice headroom attenuation (~0.62), got ${quadHeadroom}`,
+  );
+
+  // Summed linear crest entering the Stradivarius body bus stays below 1.0 (zero harsh digital clipping)
+  const voices = [...engine.allVoices];
+  assert.ok(voices[3].peakAmp < soloVoicePeak, '4th stacked chord voice should apply gentle crest trim');
+  const summedPreBodyCrest =
+    voices.reduce((sum, v) => sum + v.peakAmp, 0) * quadHeadroom;
+  assert.ok(
+    summedPreBodyCrest < 0.95,
+    `Expected clean polyphonic chord headroom (< 0.95), got ${summedPreBodyCrest}`,
+  );
+
+  // Releasing 3 voices restores headroom smoothly toward solo level
+  engine.noteOff(55, 7.2);
+  engine.noteOff(62, 7.2);
+  engine.noteOff(70, 7.2);
+  assert.ok(
+    engine.polyHeadroomGain.gain.value > quadHeadroom,
+    'Headroom should recover smoothly when chord releases back to a solo voice',
+  );
 });

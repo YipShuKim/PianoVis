@@ -1,0 +1,7954 @@
+{
+  "id": "vbg-greensleeves",
+  "slug": "greensleeves-division-violin",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "MutopiaProject",
+  "sourceFile": "ftp/Anonymous/division-violin-two-27/division-violin-two-27.mid",
+  "notes": [
+    {
+      "id": "vbg-greensleeves-0",
+      "midi": 70,
+      "startBeat": 0,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-1",
+      "midi": 72,
+      "startBeat": 2,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-2",
+      "midi": 74,
+      "startBeat": 3,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-3",
+      "midi": 74,
+      "startBeat": 5,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-4",
+      "midi": 72,
+      "startBeat": 6,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-5",
+      "midi": 69,
+      "startBeat": 8,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-6",
+      "midi": 65,
+      "startBeat": 9,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-7",
+      "midi": 67,
+      "startBeat": 12,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-8",
+      "midi": 69,
+      "startBeat": 13.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-9",
+      "midi": 70,
+      "startBeat": 14,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-10",
+      "midi": 72,
+      "startBeat": 15,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-11",
+      "midi": 74,
+      "startBeat": 16,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-12",
+      "midi": 70,
+      "startBeat": 17,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-13",
+      "midi": 69,
+      "startBeat": 18,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-14",
+      "midi": 66,
+      "startBeat": 20,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-15",
+      "midi": 62,
+      "startBeat": 21,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-16",
+      "midi": 70,
+      "startBeat": 24,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-17",
+      "midi": 72,
+      "startBeat": 26,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-18",
+      "midi": 74,
+      "startBeat": 27,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-19",
+      "midi": 72,
+      "startBeat": 28.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-20",
+      "midi": 70,
+      "startBeat": 29,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-21",
+      "midi": 72,
+      "startBeat": 30,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-22",
+      "midi": 69,
+      "startBeat": 32,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-23",
+      "midi": 65,
+      "startBeat": 33,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-24",
+      "midi": 67,
+      "startBeat": 34.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-25",
+      "midi": 69,
+      "startBeat": 35,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-26",
+      "midi": 70,
+      "startBeat": 36,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-27",
+      "midi": 69,
+      "startBeat": 37.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-28",
+      "midi": 67,
+      "startBeat": 38,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-29",
+      "midi": 69,
+      "startBeat": 39,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-30",
+      "midi": 67,
+      "startBeat": 40.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-31",
+      "midi": 66,
+      "startBeat": 41,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-32",
+      "midi": 67,
+      "startBeat": 42,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-33",
+      "midi": 67,
+      "startBeat": 45,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-34",
+      "midi": 70,
+      "startBeat": 48,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-35",
+      "midi": 72,
+      "startBeat": 49.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-36",
+      "midi": 74,
+      "startBeat": 50,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-37",
+      "midi": 74,
+      "startBeat": 51,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-38",
+      "midi": 75,
+      "startBeat": 52.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-39",
+      "midi": 74,
+      "startBeat": 53,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-40",
+      "midi": 72,
+      "startBeat": 54,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-41",
+      "midi": 74,
+      "startBeat": 55.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-42",
+      "midi": 72,
+      "startBeat": 56,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-43",
+      "midi": 69,
+      "startBeat": 57,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-44",
+      "midi": 70,
+      "startBeat": 58.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-45",
+      "midi": 72,
+      "startBeat": 59,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-46",
+      "midi": 70,
+      "startBeat": 60,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-47",
+      "midi": 69,
+      "startBeat": 61.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-48",
+      "midi": 70,
+      "startBeat": 62,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-49",
+      "midi": 67,
+      "startBeat": 63,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-50",
+      "midi": 69,
+      "startBeat": 64.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-51",
+      "midi": 70,
+      "startBeat": 65,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-52",
+      "midi": 69,
+      "startBeat": 66,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-53",
+      "midi": 70,
+      "startBeat": 67.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-54",
+      "midi": 69,
+      "startBeat": 68,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-55",
+      "midi": 66,
+      "startBeat": 69,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-56",
+      "midi": 67,
+      "startBeat": 70.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-57",
+      "midi": 69,
+      "startBeat": 71,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-58",
+      "midi": 70,
+      "startBeat": 72,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-59",
+      "midi": 72,
+      "startBeat": 73.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-60",
+      "midi": 74,
+      "startBeat": 74,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-61",
+      "midi": 74,
+      "startBeat": 75,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-62",
+      "midi": 75,
+      "startBeat": 76.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-63",
+      "midi": 77,
+      "startBeat": 77,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-64",
+      "midi": 72,
+      "startBeat": 78,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-65",
+      "midi": 74,
+      "startBeat": 79.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-66",
+      "midi": 72,
+      "startBeat": 80,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-67",
+      "midi": 69,
+      "startBeat": 81,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-68",
+      "midi": 70,
+      "startBeat": 82.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-69",
+      "midi": 72,
+      "startBeat": 83,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-70",
+      "midi": 70,
+      "startBeat": 84,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-71",
+      "midi": 69,
+      "startBeat": 85,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-72",
+      "midi": 67,
+      "startBeat": 86,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-73",
+      "midi": 66,
+      "startBeat": 87,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-74",
+      "midi": 64,
+      "startBeat": 88.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-75",
+      "midi": 66,
+      "startBeat": 89,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-76",
+      "midi": 67,
+      "startBeat": 90,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-77",
+      "midi": 67,
+      "startBeat": 93,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-78",
+      "midi": 77,
+      "startBeat": 96,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-79",
+      "midi": 77,
+      "startBeat": 98,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-80",
+      "midi": 77,
+      "startBeat": 99,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-81",
+      "midi": 75,
+      "startBeat": 100,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-82",
+      "midi": 74,
+      "startBeat": 101,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-83",
+      "midi": 72,
+      "startBeat": 102,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-84",
+      "midi": 72,
+      "startBeat": 104,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-85",
+      "midi": 69,
+      "startBeat": 105,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-86",
+      "midi": 70,
+      "startBeat": 106,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-87",
+      "midi": 72,
+      "startBeat": 107,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-88",
+      "midi": 70,
+      "startBeat": 108,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-89",
+      "midi": 67,
+      "startBeat": 110,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-90",
+      "midi": 67,
+      "startBeat": 111,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-91",
+      "midi": 69,
+      "startBeat": 112,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-92",
+      "midi": 70,
+      "startBeat": 113,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-93",
+      "midi": 69,
+      "startBeat": 114,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-94",
+      "midi": 69,
+      "startBeat": 116,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-95",
+      "midi": 66,
+      "startBeat": 117,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-96",
+      "midi": 67,
+      "startBeat": 118,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-97",
+      "midi": 69,
+      "startBeat": 119,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-98",
+      "midi": 77,
+      "startBeat": 120,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-99",
+      "midi": 77,
+      "startBeat": 122,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-100",
+      "midi": 77,
+      "startBeat": 123,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-101",
+      "midi": 75,
+      "startBeat": 124,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-102",
+      "midi": 74,
+      "startBeat": 125,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-103",
+      "midi": 72,
+      "startBeat": 126,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-104",
+      "midi": 72,
+      "startBeat": 128,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-105",
+      "midi": 69,
+      "startBeat": 129,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-106",
+      "midi": 70,
+      "startBeat": 130,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-107",
+      "midi": 72,
+      "startBeat": 131,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-108",
+      "midi": 74,
+      "startBeat": 132,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-109",
+      "midi": 72,
+      "startBeat": 133,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-110",
+      "midi": 70,
+      "startBeat": 134,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-111",
+      "midi": 72,
+      "startBeat": 135,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-112",
+      "midi": 69,
+      "startBeat": 136,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-113",
+      "midi": 67,
+      "startBeat": 138,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-114",
+      "midi": 67,
+      "startBeat": 141,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-115",
+      "midi": 74,
+      "startBeat": 144,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-116",
+      "midi": 70,
+      "startBeat": 145,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-117",
+      "midi": 67,
+      "startBeat": 146,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-118",
+      "midi": 74,
+      "startBeat": 147,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-119",
+      "midi": 70,
+      "startBeat": 148,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-120",
+      "midi": 67,
+      "startBeat": 149,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-121",
+      "midi": 72,
+      "startBeat": 150,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-122",
+      "midi": 69,
+      "startBeat": 151,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-123",
+      "midi": 65,
+      "startBeat": 152,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-124",
+      "midi": 72,
+      "startBeat": 153,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-125",
+      "midi": 69,
+      "startBeat": 154,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-126",
+      "midi": 65,
+      "startBeat": 155,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-127",
+      "midi": 74,
+      "startBeat": 156,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-128",
+      "midi": 70,
+      "startBeat": 157,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-129",
+      "midi": 67,
+      "startBeat": 158,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-130",
+      "midi": 74,
+      "startBeat": 159,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-131",
+      "midi": 70,
+      "startBeat": 160,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-132",
+      "midi": 67,
+      "startBeat": 161,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-133",
+      "midi": 69,
+      "startBeat": 162,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-134",
+      "midi": 66,
+      "startBeat": 163,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-135",
+      "midi": 62,
+      "startBeat": 164,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-136",
+      "midi": 69,
+      "startBeat": 165,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-137",
+      "midi": 66,
+      "startBeat": 166,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-138",
+      "midi": 62,
+      "startBeat": 167,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-139",
+      "midi": 77,
+      "startBeat": 168,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-140",
+      "midi": 74,
+      "startBeat": 169,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-141",
+      "midi": 70,
+      "startBeat": 170,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-142",
+      "midi": 77,
+      "startBeat": 171,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-143",
+      "midi": 74,
+      "startBeat": 172,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-144",
+      "midi": 70,
+      "startBeat": 173,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-145",
+      "midi": 72,
+      "startBeat": 174,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-146",
+      "midi": 69,
+      "startBeat": 175,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-147",
+      "midi": 65,
+      "startBeat": 176,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-148",
+      "midi": 72,
+      "startBeat": 177,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-149",
+      "midi": 69,
+      "startBeat": 178,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-150",
+      "midi": 65,
+      "startBeat": 179,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-151",
+      "midi": 74,
+      "startBeat": 180,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-152",
+      "midi": 70,
+      "startBeat": 181,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-153",
+      "midi": 67,
+      "startBeat": 182,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-154",
+      "midi": 69,
+      "startBeat": 183,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-155",
+      "midi": 66,
+      "startBeat": 184,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-156",
+      "midi": 62,
+      "startBeat": 185,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-157",
+      "midi": 67,
+      "startBeat": 186,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-158",
+      "midi": 67,
+      "startBeat": 189,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-159",
+      "midi": 77,
+      "startBeat": 192,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-160",
+      "midi": 70,
+      "startBeat": 195,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-161",
+      "midi": 79,
+      "startBeat": 198,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-162",
+      "midi": 77,
+      "startBeat": 201,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-163",
+      "midi": 75,
+      "startBeat": 202.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-164",
+      "midi": 74,
+      "startBeat": 203,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-165",
+      "midi": 72,
+      "startBeat": 204,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-166",
+      "midi": 69,
+      "startBeat": 205,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-167",
+      "midi": 65,
+      "startBeat": 206,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-168",
+      "midi": 72,
+      "startBeat": 207,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-169",
+      "midi": 60,
+      "startBeat": 208,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-170",
+      "midi": 75,
+      "startBeat": 209,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-171",
+      "midi": 77,
+      "startBeat": 209.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-172",
+      "midi": 79,
+      "startBeat": 210,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-173",
+      "midi": 67,
+      "startBeat": 211,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-174",
+      "midi": 81,
+      "startBeat": 212,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-175",
+      "midi": 82,
+      "startBeat": 213,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-176",
+      "midi": 81,
+      "startBeat": 214,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-177",
+      "midi": 79,
+      "startBeat": 215,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-178",
+      "midi": 78,
+      "startBeat": 216,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-179",
+      "midi": 74,
+      "startBeat": 217,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-180",
+      "midi": 69,
+      "startBeat": 218,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-181",
+      "midi": 74,
+      "startBeat": 219,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-182",
+      "midi": 74,
+      "startBeat": 220,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-183",
+      "midi": 75,
+      "startBeat": 221.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-184",
+      "midi": 77,
+      "startBeat": 222,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-185",
+      "midi": 70,
+      "startBeat": 223,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-186",
+      "midi": 79,
+      "startBeat": 224,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-187",
+      "midi": 77,
+      "startBeat": 225,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-188",
+      "midi": 75,
+      "startBeat": 226.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-189",
+      "midi": 74,
+      "startBeat": 227,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-190",
+      "midi": 72,
+      "startBeat": 228,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-191",
+      "midi": 69,
+      "startBeat": 229,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-192",
+      "midi": 65,
+      "startBeat": 230,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-193",
+      "midi": 72,
+      "startBeat": 231,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-194",
+      "midi": 60,
+      "startBeat": 232,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-195",
+      "midi": 74,
+      "startBeat": 233,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-196",
+      "midi": 72,
+      "startBeat": 233.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-197",
+      "midi": 70,
+      "startBeat": 234,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-198",
+      "midi": 69,
+      "startBeat": 235,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-199",
+      "midi": 67,
+      "startBeat": 236,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-200",
+      "midi": 69,
+      "startBeat": 237,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-201",
+      "midi": 66,
+      "startBeat": 238,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-202",
+      "midi": 62,
+      "startBeat": 239,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-203",
+      "midi": 67,
+      "startBeat": 240,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-204",
+      "midi": 67,
+      "startBeat": 243,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-205",
+      "midi": 67,
+      "startBeat": 246,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-206",
+      "midi": 70,
+      "startBeat": 247,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-207",
+      "midi": 67,
+      "startBeat": 248,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-208",
+      "midi": 74,
+      "startBeat": 249,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-209",
+      "midi": 72,
+      "startBeat": 249.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-210",
+      "midi": 70,
+      "startBeat": 250,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-211",
+      "midi": 69,
+      "startBeat": 250.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-212",
+      "midi": 67,
+      "startBeat": 251,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-213",
+      "midi": 65,
+      "startBeat": 252,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-214",
+      "midi": 69,
+      "startBeat": 253,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-215",
+      "midi": 65,
+      "startBeat": 254,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-216",
+      "midi": 72,
+      "startBeat": 255,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-217",
+      "midi": 70,
+      "startBeat": 255.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-218",
+      "midi": 69,
+      "startBeat": 256,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-219",
+      "midi": 67,
+      "startBeat": 256.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-220",
+      "midi": 65,
+      "startBeat": 257,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-221",
+      "midi": 67,
+      "startBeat": 258,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-222",
+      "midi": 70,
+      "startBeat": 259,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-223",
+      "midi": 67,
+      "startBeat": 260,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-224",
+      "midi": 74,
+      "startBeat": 261,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-225",
+      "midi": 72,
+      "startBeat": 261.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-226",
+      "midi": 70,
+      "startBeat": 262,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-227",
+      "midi": 69,
+      "startBeat": 262.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-228",
+      "midi": 67,
+      "startBeat": 263,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-229",
+      "midi": 62,
+      "startBeat": 264,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-230",
+      "midi": 66,
+      "startBeat": 265,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-231",
+      "midi": 62,
+      "startBeat": 266,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-232",
+      "midi": 69,
+      "startBeat": 267,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-233",
+      "midi": 67,
+      "startBeat": 267.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-234",
+      "midi": 66,
+      "startBeat": 268,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-235",
+      "midi": 64,
+      "startBeat": 268.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-236",
+      "midi": 62,
+      "startBeat": 269,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-237",
+      "midi": 70,
+      "startBeat": 270,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-238",
+      "midi": 74,
+      "startBeat": 271,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-239",
+      "midi": 70,
+      "startBeat": 272,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-240",
+      "midi": 77,
+      "startBeat": 273,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-241",
+      "midi": 75,
+      "startBeat": 273.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-242",
+      "midi": 74,
+      "startBeat": 274,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-243",
+      "midi": 72,
+      "startBeat": 274.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-244",
+      "midi": 70,
+      "startBeat": 275,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-245",
+      "midi": 65,
+      "startBeat": 276,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-246",
+      "midi": 69,
+      "startBeat": 277,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-247",
+      "midi": 65,
+      "startBeat": 278,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-248",
+      "midi": 72,
+      "startBeat": 279,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-249",
+      "midi": 70,
+      "startBeat": 279.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-250",
+      "midi": 69,
+      "startBeat": 280,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-251",
+      "midi": 67,
+      "startBeat": 280.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-252",
+      "midi": 65,
+      "startBeat": 281,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-253",
+      "midi": 74,
+      "startBeat": 282,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-254",
+      "midi": 72,
+      "startBeat": 282.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-255",
+      "midi": 70,
+      "startBeat": 283,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-256",
+      "midi": 69,
+      "startBeat": 283.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-257",
+      "midi": 67,
+      "startBeat": 284,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-258",
+      "midi": 69,
+      "startBeat": 285,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-259",
+      "midi": 67,
+      "startBeat": 285.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-260",
+      "midi": 66,
+      "startBeat": 286,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-261",
+      "midi": 64,
+      "startBeat": 286.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-262",
+      "midi": 62,
+      "startBeat": 287,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-263",
+      "midi": 67,
+      "startBeat": 288,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-264",
+      "midi": 67,
+      "startBeat": 291,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-265",
+      "midi": 70,
+      "startBeat": 294,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-266",
+      "midi": 67,
+      "startBeat": 295,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-267",
+      "midi": 69,
+      "startBeat": 296,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-268",
+      "midi": 70,
+      "startBeat": 297,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-269",
+      "midi": 72,
+      "startBeat": 298,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-270",
+      "midi": 74,
+      "startBeat": 299,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-271",
+      "midi": 69,
+      "startBeat": 300,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-272",
+      "midi": 65,
+      "startBeat": 301,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-273",
+      "midi": 67,
+      "startBeat": 302,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-274",
+      "midi": 69,
+      "startBeat": 303,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-275",
+      "midi": 70,
+      "startBeat": 304,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-276",
+      "midi": 72,
+      "startBeat": 305,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-277",
+      "midi": 70,
+      "startBeat": 306,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-278",
+      "midi": 67,
+      "startBeat": 307,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-279",
+      "midi": 69,
+      "startBeat": 308,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-280",
+      "midi": 70,
+      "startBeat": 309,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-281",
+      "midi": 72,
+      "startBeat": 310,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-282",
+      "midi": 74,
+      "startBeat": 311,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-283",
+      "midi": 69,
+      "startBeat": 312,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-284",
+      "midi": 66,
+      "startBeat": 314,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-285",
+      "midi": 62,
+      "startBeat": 315,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-286",
+      "midi": 74,
+      "startBeat": 318,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-287",
+      "midi": 70,
+      "startBeat": 319,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-288",
+      "midi": 72,
+      "startBeat": 320,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-289",
+      "midi": 74,
+      "startBeat": 321,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-290",
+      "midi": 75,
+      "startBeat": 322,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-291",
+      "midi": 77,
+      "startBeat": 323,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-292",
+      "midi": 69,
+      "startBeat": 324,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-293",
+      "midi": 65,
+      "startBeat": 325,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-294",
+      "midi": 67,
+      "startBeat": 326,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-295",
+      "midi": 69,
+      "startBeat": 327,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-296",
+      "midi": 70,
+      "startBeat": 328,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-297",
+      "midi": 72,
+      "startBeat": 329,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-298",
+      "midi": 70,
+      "startBeat": 330,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-299",
+      "midi": 67,
+      "startBeat": 331,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-300",
+      "midi": 70,
+      "startBeat": 332,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-301",
+      "midi": 69,
+      "startBeat": 333,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-302",
+      "midi": 66,
+      "startBeat": 334,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-303",
+      "midi": 62,
+      "startBeat": 335,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-304",
+      "midi": 67,
+      "startBeat": 336,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-305",
+      "midi": 67,
+      "startBeat": 339,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-306",
+      "midi": 67,
+      "startBeat": 342,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-307",
+      "midi": 69,
+      "startBeat": 342.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-308",
+      "midi": 70,
+      "startBeat": 343,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-309",
+      "midi": 72,
+      "startBeat": 343.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-310",
+      "midi": 74,
+      "startBeat": 344,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-311",
+      "midi": 67,
+      "startBeat": 344.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-312",
+      "midi": 79,
+      "startBeat": 345,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-313",
+      "midi": 78,
+      "startBeat": 345.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-314",
+      "midi": 79,
+      "startBeat": 346,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-315",
+      "midi": 81,
+      "startBeat": 346.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-316",
+      "midi": 82,
+      "startBeat": 347,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-317",
+      "midi": 79,
+      "startBeat": 347.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-318",
+      "midi": 79,
+      "startBeat": 348,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-319",
+      "midi": 77,
+      "startBeat": 350,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-320",
+      "midi": 77,
+      "startBeat": 351,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-321",
+      "midi": 67,
+      "startBeat": 354,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-322",
+      "midi": 69,
+      "startBeat": 354.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-323",
+      "midi": 70,
+      "startBeat": 355,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-324",
+      "midi": 72,
+      "startBeat": 355.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-325",
+      "midi": 74,
+      "startBeat": 356,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-326",
+      "midi": 67,
+      "startBeat": 356.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-327",
+      "midi": 79,
+      "startBeat": 357,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-328",
+      "midi": 78,
+      "startBeat": 357.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-329",
+      "midi": 79,
+      "startBeat": 358,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-330",
+      "midi": 81,
+      "startBeat": 358.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-331",
+      "midi": 82,
+      "startBeat": 359,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-332",
+      "midi": 79,
+      "startBeat": 359.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-333",
+      "midi": 78,
+      "startBeat": 360,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-334",
+      "midi": 74,
+      "startBeat": 362,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-335",
+      "midi": 74,
+      "startBeat": 363,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-336",
+      "midi": 70,
+      "startBeat": 366,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-337",
+      "midi": 69,
+      "startBeat": 366.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-338",
+      "midi": 70,
+      "startBeat": 367,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-339",
+      "midi": 72,
+      "startBeat": 367.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-340",
+      "midi": 74,
+      "startBeat": 368,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-341",
+      "midi": 75,
+      "startBeat": 368.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-342",
+      "midi": 77,
+      "startBeat": 369,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-343",
+      "midi": 79,
+      "startBeat": 369.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-344",
+      "midi": 81,
+      "startBeat": 370,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-345",
+      "midi": 77,
+      "startBeat": 370.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-346",
+      "midi": 79,
+      "startBeat": 371,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-347",
+      "midi": 81,
+      "startBeat": 371.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-348",
+      "midi": 77,
+      "startBeat": 372,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-349",
+      "midi": 72,
+      "startBeat": 373,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-350",
+      "midi": 72,
+      "startBeat": 374,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-351",
+      "midi": 72,
+      "startBeat": 375,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-352",
+      "midi": 74,
+      "startBeat": 376.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-353",
+      "midi": 75,
+      "startBeat": 377,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-354",
+      "midi": 70,
+      "startBeat": 378,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-355",
+      "midi": 69,
+      "startBeat": 379,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-356",
+      "midi": 67,
+      "startBeat": 380,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-357",
+      "midi": 66,
+      "startBeat": 381,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-358",
+      "midi": 64,
+      "startBeat": 382.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-359",
+      "midi": 66,
+      "startBeat": 383,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-360",
+      "midi": 67,
+      "startBeat": 384,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-361",
+      "midi": 67,
+      "startBeat": 387,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-362",
+      "midi": 70,
+      "startBeat": 390,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-363",
+      "midi": 69,
+      "startBeat": 390.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-364",
+      "midi": 70,
+      "startBeat": 391,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-365",
+      "midi": 72,
+      "startBeat": 391.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-366",
+      "midi": 74,
+      "startBeat": 392,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-367",
+      "midi": 72,
+      "startBeat": 392.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-368",
+      "midi": 70,
+      "startBeat": 393,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-369",
+      "midi": 69,
+      "startBeat": 393.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-370",
+      "midi": 70,
+      "startBeat": 394,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-371",
+      "midi": 72,
+      "startBeat": 394.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-372",
+      "midi": 74,
+      "startBeat": 395,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-373",
+      "midi": 72,
+      "startBeat": 395.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-374",
+      "midi": 69,
+      "startBeat": 396,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-375",
+      "midi": 67,
+      "startBeat": 396.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-376",
+      "midi": 69,
+      "startBeat": 397,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-377",
+      "midi": 70,
+      "startBeat": 397.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-378",
+      "midi": 72,
+      "startBeat": 398,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-379",
+      "midi": 70,
+      "startBeat": 398.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-380",
+      "midi": 69,
+      "startBeat": 399,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-381",
+      "midi": 67,
+      "startBeat": 399.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-382",
+      "midi": 69,
+      "startBeat": 400,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-383",
+      "midi": 70,
+      "startBeat": 400.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-384",
+      "midi": 72,
+      "startBeat": 401,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-385",
+      "midi": 70,
+      "startBeat": 401.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-386",
+      "midi": 70,
+      "startBeat": 402,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-387",
+      "midi": 69,
+      "startBeat": 402.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-388",
+      "midi": 70,
+      "startBeat": 403,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-389",
+      "midi": 72,
+      "startBeat": 403.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-390",
+      "midi": 70,
+      "startBeat": 404,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-391",
+      "midi": 69,
+      "startBeat": 404.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-392",
+      "midi": 67,
+      "startBeat": 405,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-393",
+      "midi": 65,
+      "startBeat": 405.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-394",
+      "midi": 67,
+      "startBeat": 406,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-395",
+      "midi": 69,
+      "startBeat": 406.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-396",
+      "midi": 70,
+      "startBeat": 407,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-397",
+      "midi": 67,
+      "startBeat": 407.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-398",
+      "midi": 69,
+      "startBeat": 408,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-399",
+      "midi": 67,
+      "startBeat": 408.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-400",
+      "midi": 69,
+      "startBeat": 409,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-401",
+      "midi": 67,
+      "startBeat": 409.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-402",
+      "midi": 66,
+      "startBeat": 410,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-403",
+      "midi": 64,
+      "startBeat": 410.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-404",
+      "midi": 62,
+      "startBeat": 411,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-405",
+      "midi": 64,
+      "startBeat": 411.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-406",
+      "midi": 66,
+      "startBeat": 412,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-407",
+      "midi": 67,
+      "startBeat": 412.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-408",
+      "midi": 66,
+      "startBeat": 413,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-409",
+      "midi": 62,
+      "startBeat": 413.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-410",
+      "midi": 70,
+      "startBeat": 414,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-411",
+      "midi": 69,
+      "startBeat": 414.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-412",
+      "midi": 70,
+      "startBeat": 415,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-413",
+      "midi": 72,
+      "startBeat": 415.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-414",
+      "midi": 74,
+      "startBeat": 416,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-415",
+      "midi": 72,
+      "startBeat": 416.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-416",
+      "midi": 70,
+      "startBeat": 417,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-417",
+      "midi": 69,
+      "startBeat": 417.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-418",
+      "midi": 70,
+      "startBeat": 418,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-419",
+      "midi": 72,
+      "startBeat": 418.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-420",
+      "midi": 74,
+      "startBeat": 419,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-421",
+      "midi": 72,
+      "startBeat": 419.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-422",
+      "midi": 72,
+      "startBeat": 420,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-423",
+      "midi": 70,
+      "startBeat": 420.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-424",
+      "midi": 72,
+      "startBeat": 421,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-425",
+      "midi": 74,
+      "startBeat": 421.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-426",
+      "midi": 72,
+      "startBeat": 422,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-427",
+      "midi": 70,
+      "startBeat": 422.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-428",
+      "midi": 69,
+      "startBeat": 423,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-429",
+      "midi": 67,
+      "startBeat": 423.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-430",
+      "midi": 69,
+      "startBeat": 424,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-431",
+      "midi": 70,
+      "startBeat": 424.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-432",
+      "midi": 72,
+      "startBeat": 425,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-433",
+      "midi": 69,
+      "startBeat": 425.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-434",
+      "midi": 70,
+      "startBeat": 426,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-435",
+      "midi": 69,
+      "startBeat": 426.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-436",
+      "midi": 70,
+      "startBeat": 427,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-437",
+      "midi": 72,
+      "startBeat": 427.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-438",
+      "midi": 74,
+      "startBeat": 428,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-439",
+      "midi": 72,
+      "startBeat": 428.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-440",
+      "midi": 72,
+      "startBeat": 429,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-441",
+      "midi": 70,
+      "startBeat": 429.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-442",
+      "midi": 69,
+      "startBeat": 430,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-443",
+      "midi": 67,
+      "startBeat": 430.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-444",
+      "midi": 69,
+      "startBeat": 431,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-445",
+      "midi": 66,
+      "startBeat": 431.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-446",
+      "midi": 67,
+      "startBeat": 432,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-447",
+      "midi": 67,
+      "startBeat": 435,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-448",
+      "midi": 67,
+      "startBeat": 438,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-449",
+      "midi": 69,
+      "startBeat": 438.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-450",
+      "midi": 70,
+      "startBeat": 439,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-451",
+      "midi": 67,
+      "startBeat": 440,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-452",
+      "midi": 70,
+      "startBeat": 441,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-453",
+      "midi": 72,
+      "startBeat": 441.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-454",
+      "midi": 74,
+      "startBeat": 442,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-455",
+      "midi": 67,
+      "startBeat": 443,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-456",
+      "midi": 65,
+      "startBeat": 444,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-457",
+      "midi": 67,
+      "startBeat": 444.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-458",
+      "midi": 69,
+      "startBeat": 445,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-459",
+      "midi": 65,
+      "startBeat": 446,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-460",
+      "midi": 69,
+      "startBeat": 447,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-461",
+      "midi": 70,
+      "startBeat": 447.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-462",
+      "midi": 72,
+      "startBeat": 448,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-463",
+      "midi": 65,
+      "startBeat": 449,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-464",
+      "midi": 67,
+      "startBeat": 450,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-465",
+      "midi": 69,
+      "startBeat": 450.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-466",
+      "midi": 70,
+      "startBeat": 451,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-467",
+      "midi": 67,
+      "startBeat": 452,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-468",
+      "midi": 70,
+      "startBeat": 453,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-469",
+      "midi": 72,
+      "startBeat": 453.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-470",
+      "midi": 74,
+      "startBeat": 454,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-471",
+      "midi": 67,
+      "startBeat": 455,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-472",
+      "midi": 62,
+      "startBeat": 456,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-473",
+      "midi": 64,
+      "startBeat": 456.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-474",
+      "midi": 66,
+      "startBeat": 457,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-475",
+      "midi": 62,
+      "startBeat": 458,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-476",
+      "midi": 66,
+      "startBeat": 459,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-477",
+      "midi": 67,
+      "startBeat": 459.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-478",
+      "midi": 69,
+      "startBeat": 460,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-479",
+      "midi": 62,
+      "startBeat": 461,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-480",
+      "midi": 70,
+      "startBeat": 462,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-481",
+      "midi": 72,
+      "startBeat": 462.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-482",
+      "midi": 74,
+      "startBeat": 463,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-483",
+      "midi": 70,
+      "startBeat": 464,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-484",
+      "midi": 74,
+      "startBeat": 465,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-485",
+      "midi": 75,
+      "startBeat": 465.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-486",
+      "midi": 77,
+      "startBeat": 466,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-487",
+      "midi": 70,
+      "startBeat": 467,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-488",
+      "midi": 65,
+      "startBeat": 468,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-489",
+      "midi": 67,
+      "startBeat": 468.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-490",
+      "midi": 69,
+      "startBeat": 469,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-491",
+      "midi": 65,
+      "startBeat": 470,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-492",
+      "midi": 69,
+      "startBeat": 471,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-493",
+      "midi": 70,
+      "startBeat": 471.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-494",
+      "midi": 72,
+      "startBeat": 472,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-495",
+      "midi": 65,
+      "startBeat": 473,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-496",
+      "midi": 79,
+      "startBeat": 474,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-497",
+      "midi": 81,
+      "startBeat": 474.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-498",
+      "midi": 82,
+      "startBeat": 475,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-499",
+      "midi": 79,
+      "startBeat": 476,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-500",
+      "midi": 78,
+      "startBeat": 477,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-501",
+      "midi": 79,
+      "startBeat": 477.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-502",
+      "midi": 81,
+      "startBeat": 478,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-503",
+      "midi": 78,
+      "startBeat": 479,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-504",
+      "midi": 79,
+      "startBeat": 480,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-505",
+      "midi": 79,
+      "startBeat": 483,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-506",
+      "midi": 82,
+      "startBeat": 486,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-507",
+      "midi": 82,
+      "startBeat": 487,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-508",
+      "midi": 82,
+      "startBeat": 488,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-509",
+      "midi": 70,
+      "startBeat": 489,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-510",
+      "midi": 70,
+      "startBeat": 490,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-511",
+      "midi": 70,
+      "startBeat": 491,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-512",
+      "midi": 77,
+      "startBeat": 492,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-513",
+      "midi": 77,
+      "startBeat": 493,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-514",
+      "midi": 77,
+      "startBeat": 494,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-515",
+      "midi": 65,
+      "startBeat": 495,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-516",
+      "midi": 67,
+      "startBeat": 496.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-517",
+      "midi": 69,
+      "startBeat": 497,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-518",
+      "midi": 79,
+      "startBeat": 498,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-519",
+      "midi": 79,
+      "startBeat": 499,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-520",
+      "midi": 79,
+      "startBeat": 500,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-521",
+      "midi": 67,
+      "startBeat": 501,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-522",
+      "midi": 69,
+      "startBeat": 502.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-523",
+      "midi": 70,
+      "startBeat": 503,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-524",
+      "midi": 72,
+      "startBeat": 503.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-525",
+      "midi": 74,
+      "startBeat": 504,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-526",
+      "midi": 74,
+      "startBeat": 505,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-527",
+      "midi": 74,
+      "startBeat": 506,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-528",
+      "midi": 66,
+      "startBeat": 507,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-529",
+      "midi": 62,
+      "startBeat": 508,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-530",
+      "midi": 62,
+      "startBeat": 509,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-531",
+      "midi": 82,
+      "startBeat": 510,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-532",
+      "midi": 82,
+      "startBeat": 511,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-533",
+      "midi": 82,
+      "startBeat": 512,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-534",
+      "midi": 70,
+      "startBeat": 513,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-535",
+      "midi": 72,
+      "startBeat": 514.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-536",
+      "midi": 74,
+      "startBeat": 515,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-537",
+      "midi": 75,
+      "startBeat": 515.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-538",
+      "midi": 77,
+      "startBeat": 516,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-539",
+      "midi": 77,
+      "startBeat": 517,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-540",
+      "midi": 79,
+      "startBeat": 518,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-541",
+      "midi": 81,
+      "startBeat": 519,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-542",
+      "midi": 79,
+      "startBeat": 520.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-543",
+      "midi": 77,
+      "startBeat": 521,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-544",
+      "midi": 82,
+      "startBeat": 522,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-545",
+      "midi": 81,
+      "startBeat": 523,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-546",
+      "midi": 79,
+      "startBeat": 524,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-547",
+      "midi": 78,
+      "startBeat": 525,
+      "durationBeats": 1.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-548",
+      "midi": 76,
+      "startBeat": 526.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-549",
+      "midi": 78,
+      "startBeat": 527,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-550",
+      "midi": 79,
+      "startBeat": 528,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-551",
+      "midi": 79,
+      "startBeat": 531,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-552",
+      "midi": 70,
+      "startBeat": 534,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-553",
+      "midi": 74,
+      "startBeat": 534.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-554",
+      "midi": 74,
+      "startBeat": 535,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-555",
+      "midi": 74,
+      "startBeat": 535.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-556",
+      "midi": 74,
+      "startBeat": 536,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-557",
+      "midi": 74,
+      "startBeat": 536.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-558",
+      "midi": 70,
+      "startBeat": 537,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-559",
+      "midi": 74,
+      "startBeat": 537.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-560",
+      "midi": 74,
+      "startBeat": 538,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-561",
+      "midi": 74,
+      "startBeat": 538.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-562",
+      "midi": 74,
+      "startBeat": 539,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-563",
+      "midi": 74,
+      "startBeat": 539.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-564",
+      "midi": 69,
+      "startBeat": 540,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-565",
+      "midi": 72,
+      "startBeat": 540.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-566",
+      "midi": 72,
+      "startBeat": 541,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-567",
+      "midi": 72,
+      "startBeat": 541.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-568",
+      "midi": 72,
+      "startBeat": 542,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-569",
+      "midi": 72,
+      "startBeat": 542.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-570",
+      "midi": 69,
+      "startBeat": 543,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-571",
+      "midi": 72,
+      "startBeat": 543.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-572",
+      "midi": 72,
+      "startBeat": 544,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-573",
+      "midi": 72,
+      "startBeat": 544.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-574",
+      "midi": 72,
+      "startBeat": 545,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-575",
+      "midi": 72,
+      "startBeat": 545.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-576",
+      "midi": 67,
+      "startBeat": 546,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-577",
+      "midi": 70,
+      "startBeat": 546.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-578",
+      "midi": 70,
+      "startBeat": 547,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-579",
+      "midi": 70,
+      "startBeat": 547.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-580",
+      "midi": 70,
+      "startBeat": 548,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-581",
+      "midi": 70,
+      "startBeat": 548.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-582",
+      "midi": 67,
+      "startBeat": 549,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-583",
+      "midi": 70,
+      "startBeat": 549.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-584",
+      "midi": 70,
+      "startBeat": 550,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-585",
+      "midi": 70,
+      "startBeat": 550.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-586",
+      "midi": 70,
+      "startBeat": 551,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-587",
+      "midi": 70,
+      "startBeat": 551.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-588",
+      "midi": 65,
+      "startBeat": 552,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-589",
+      "midi": 69,
+      "startBeat": 552.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-590",
+      "midi": 69,
+      "startBeat": 553,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-591",
+      "midi": 69,
+      "startBeat": 553.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-592",
+      "midi": 69,
+      "startBeat": 554,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-593",
+      "midi": 69,
+      "startBeat": 554.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-594",
+      "midi": 62,
+      "startBeat": 555,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-595",
+      "midi": 69,
+      "startBeat": 555.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-596",
+      "midi": 69,
+      "startBeat": 556,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-597",
+      "midi": 69,
+      "startBeat": 556.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-598",
+      "midi": 69,
+      "startBeat": 557,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-599",
+      "midi": 69,
+      "startBeat": 557.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-600",
+      "midi": 74,
+      "startBeat": 558,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-601",
+      "midi": 77,
+      "startBeat": 558.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-602",
+      "midi": 77,
+      "startBeat": 559,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-603",
+      "midi": 77,
+      "startBeat": 559.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-604",
+      "midi": 77,
+      "startBeat": 560,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-605",
+      "midi": 77,
+      "startBeat": 560.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-606",
+      "midi": 70,
+      "startBeat": 561,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-607",
+      "midi": 77,
+      "startBeat": 561.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-608",
+      "midi": 77,
+      "startBeat": 562,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-609",
+      "midi": 77,
+      "startBeat": 562.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-610",
+      "midi": 77,
+      "startBeat": 563,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-611",
+      "midi": 77,
+      "startBeat": 563.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-612",
+      "midi": 69,
+      "startBeat": 564,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-613",
+      "midi": 72,
+      "startBeat": 564.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-614",
+      "midi": 72,
+      "startBeat": 565,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-615",
+      "midi": 72,
+      "startBeat": 565.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-616",
+      "midi": 72,
+      "startBeat": 566,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-617",
+      "midi": 72,
+      "startBeat": 566.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-618",
+      "midi": 65,
+      "startBeat": 567,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-619",
+      "midi": 72,
+      "startBeat": 567.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-620",
+      "midi": 72,
+      "startBeat": 568,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-621",
+      "midi": 72,
+      "startBeat": 568.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-622",
+      "midi": 72,
+      "startBeat": 569,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-623",
+      "midi": 72,
+      "startBeat": 569.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-624",
+      "midi": 67,
+      "startBeat": 570,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-625",
+      "midi": 70,
+      "startBeat": 570.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-626",
+      "midi": 70,
+      "startBeat": 571,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-627",
+      "midi": 70,
+      "startBeat": 571.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-628",
+      "midi": 70,
+      "startBeat": 572,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-629",
+      "midi": 70,
+      "startBeat": 572.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-630",
+      "midi": 62,
+      "startBeat": 573,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-631",
+      "midi": 69,
+      "startBeat": 573.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-632",
+      "midi": 69,
+      "startBeat": 574,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-633",
+      "midi": 69,
+      "startBeat": 574.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-634",
+      "midi": 69,
+      "startBeat": 575,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-635",
+      "midi": 69,
+      "startBeat": 575.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-636",
+      "midi": 67,
+      "startBeat": 576,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-637",
+      "midi": 67,
+      "startBeat": 579,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-638",
+      "midi": 79,
+      "startBeat": 582,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-639",
+      "midi": 77,
+      "startBeat": 583,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-640",
+      "midi": 75,
+      "startBeat": 583.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-641",
+      "midi": 74,
+      "startBeat": 584,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-642",
+      "midi": 72,
+      "startBeat": 584.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-643",
+      "midi": 70,
+      "startBeat": 585,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-644",
+      "midi": 67,
+      "startBeat": 587,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-645",
+      "midi": 77,
+      "startBeat": 588,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-646",
+      "midi": 75,
+      "startBeat": 589,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-647",
+      "midi": 74,
+      "startBeat": 589.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-648",
+      "midi": 72,
+      "startBeat": 590,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-649",
+      "midi": 70,
+      "startBeat": 590.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-650",
+      "midi": 69,
+      "startBeat": 591,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-651",
+      "midi": 65,
+      "startBeat": 593,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-652",
+      "midi": 79,
+      "startBeat": 594,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-653",
+      "midi": 77,
+      "startBeat": 595,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-654",
+      "midi": 75,
+      "startBeat": 595.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-655",
+      "midi": 74,
+      "startBeat": 596,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-656",
+      "midi": 72,
+      "startBeat": 596.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-657",
+      "midi": 70,
+      "startBeat": 597,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-658",
+      "midi": 67,
+      "startBeat": 599,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-659",
+      "midi": 74,
+      "startBeat": 600,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-660",
+      "midi": 72,
+      "startBeat": 601,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-661",
+      "midi": 70,
+      "startBeat": 601.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-662",
+      "midi": 69,
+      "startBeat": 602,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-663",
+      "midi": 67,
+      "startBeat": 602.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-664",
+      "midi": 66,
+      "startBeat": 603,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-665",
+      "midi": 62,
+      "startBeat": 605,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-666",
+      "midi": 82,
+      "startBeat": 606,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-667",
+      "midi": 81,
+      "startBeat": 607,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-668",
+      "midi": 79,
+      "startBeat": 607.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-669",
+      "midi": 77,
+      "startBeat": 608,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-670",
+      "midi": 75,
+      "startBeat": 608.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-671",
+      "midi": 74,
+      "startBeat": 609,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-672",
+      "midi": 70,
+      "startBeat": 611,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-673",
+      "midi": 77,
+      "startBeat": 612,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-674",
+      "midi": 75,
+      "startBeat": 613,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-675",
+      "midi": 74,
+      "startBeat": 613.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-676",
+      "midi": 72,
+      "startBeat": 614,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-677",
+      "midi": 70,
+      "startBeat": 614.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-678",
+      "midi": 69,
+      "startBeat": 615,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-679",
+      "midi": 65,
+      "startBeat": 617,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-680",
+      "midi": 70,
+      "startBeat": 618,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-681",
+      "midi": 72,
+      "startBeat": 618.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-682",
+      "midi": 74,
+      "startBeat": 619,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-683",
+      "midi": 76,
+      "startBeat": 619.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-684",
+      "midi": 78,
+      "startBeat": 620,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-685",
+      "midi": 79,
+      "startBeat": 620.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-686",
+      "midi": 81,
+      "startBeat": 621,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-687",
+      "midi": 79,
+      "startBeat": 621.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-688",
+      "midi": 78,
+      "startBeat": 622,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-689",
+      "midi": 74,
+      "startBeat": 622.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-690",
+      "midi": 76,
+      "startBeat": 623,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-691",
+      "midi": 78,
+      "startBeat": 623.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-692",
+      "midi": 79,
+      "startBeat": 624,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-693",
+      "midi": 79,
+      "startBeat": 627,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-694",
+      "midi": 70,
+      "startBeat": 630,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-695",
+      "midi": 67,
+      "startBeat": 631,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-696",
+      "midi": 74,
+      "startBeat": 632,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-697",
+      "midi": 72,
+      "startBeat": 632.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-698",
+      "midi": 70,
+      "startBeat": 633,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-699",
+      "midi": 67,
+      "startBeat": 634,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-700",
+      "midi": 72,
+      "startBeat": 635,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-701",
+      "midi": 70,
+      "startBeat": 635.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-702",
+      "midi": 69,
+      "startBeat": 636,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-703",
+      "midi": 65,
+      "startBeat": 637,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-704",
+      "midi": 72,
+      "startBeat": 638,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-705",
+      "midi": 70,
+      "startBeat": 638.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-706",
+      "midi": 69,
+      "startBeat": 639,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-707",
+      "midi": 65,
+      "startBeat": 640,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-708",
+      "midi": 74,
+      "startBeat": 641,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-709",
+      "midi": 72,
+      "startBeat": 641.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-710",
+      "midi": 70,
+      "startBeat": 642,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-711",
+      "midi": 67,
+      "startBeat": 643,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-712",
+      "midi": 74,
+      "startBeat": 644,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-713",
+      "midi": 72,
+      "startBeat": 644.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-714",
+      "midi": 70,
+      "startBeat": 645,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-715",
+      "midi": 67,
+      "startBeat": 646,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-716",
+      "midi": 69,
+      "startBeat": 647,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-717",
+      "midi": 67,
+      "startBeat": 647.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-718",
+      "midi": 66,
+      "startBeat": 648,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-719",
+      "midi": 62,
+      "startBeat": 649,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-720",
+      "midi": 69,
+      "startBeat": 650,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-721",
+      "midi": 67,
+      "startBeat": 650.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-722",
+      "midi": 66,
+      "startBeat": 651,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-723",
+      "midi": 62,
+      "startBeat": 652,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-724",
+      "midi": 77,
+      "startBeat": 653,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-725",
+      "midi": 75,
+      "startBeat": 653.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-726",
+      "midi": 74,
+      "startBeat": 654,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-727",
+      "midi": 70,
+      "startBeat": 655,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-728",
+      "midi": 77,
+      "startBeat": 656,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-729",
+      "midi": 75,
+      "startBeat": 656.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-730",
+      "midi": 74,
+      "startBeat": 657,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-731",
+      "midi": 70,
+      "startBeat": 658,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-732",
+      "midi": 72,
+      "startBeat": 659,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-733",
+      "midi": 70,
+      "startBeat": 659.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-734",
+      "midi": 69,
+      "startBeat": 660,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-735",
+      "midi": 65,
+      "startBeat": 661,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-736",
+      "midi": 72,
+      "startBeat": 662,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-737",
+      "midi": 70,
+      "startBeat": 662.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-738",
+      "midi": 69,
+      "startBeat": 663,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-739",
+      "midi": 65,
+      "startBeat": 664,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-740",
+      "midi": 74,
+      "startBeat": 665,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-741",
+      "midi": 75,
+      "startBeat": 665.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-742",
+      "midi": 77,
+      "startBeat": 666,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-743",
+      "midi": 74,
+      "startBeat": 667,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-744",
+      "midi": 79,
+      "startBeat": 668,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-745",
+      "midi": 78,
+      "startBeat": 669,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-746",
+      "midi": 76,
+      "startBeat": 671,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-747",
+      "midi": 78,
+      "startBeat": 671.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-748",
+      "midi": 79,
+      "startBeat": 672,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-749",
+      "midi": 79,
+      "startBeat": 675,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-750",
+      "midi": 70,
+      "startBeat": 678,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-751",
+      "midi": 77,
+      "startBeat": 679,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-752",
+      "midi": 75,
+      "startBeat": 680,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-753",
+      "midi": 74,
+      "startBeat": 681,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-754",
+      "midi": 72,
+      "startBeat": 682,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-755",
+      "midi": 70,
+      "startBeat": 683,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-756",
+      "midi": 65,
+      "startBeat": 684,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-757",
+      "midi": 72,
+      "startBeat": 685,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-758",
+      "midi": 70,
+      "startBeat": 686,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-759",
+      "midi": 69,
+      "startBeat": 687,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-760",
+      "midi": 67,
+      "startBeat": 688,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-761",
+      "midi": 65,
+      "startBeat": 689,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-762",
+      "midi": 67,
+      "startBeat": 690,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-763",
+      "midi": 74,
+      "startBeat": 691,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-764",
+      "midi": 72,
+      "startBeat": 692,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-765",
+      "midi": 70,
+      "startBeat": 693,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-766",
+      "midi": 69,
+      "startBeat": 694,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-767",
+      "midi": 67,
+      "startBeat": 695,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-768",
+      "midi": 74,
+      "startBeat": 696,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-769",
+      "midi": 81,
+      "startBeat": 697,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-770",
+      "midi": 79,
+      "startBeat": 698,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-771",
+      "midi": 78,
+      "startBeat": 699,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-772",
+      "midi": 76,
+      "startBeat": 700,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-773",
+      "midi": 74,
+      "startBeat": 701,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-774",
+      "midi": 70,
+      "startBeat": 702,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-775",
+      "midi": 77,
+      "startBeat": 703,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-776",
+      "midi": 75,
+      "startBeat": 704,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-777",
+      "midi": 74,
+      "startBeat": 705,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-778",
+      "midi": 72,
+      "startBeat": 706,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-779",
+      "midi": 70,
+      "startBeat": 707,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-780",
+      "midi": 65,
+      "startBeat": 708,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-781",
+      "midi": 72,
+      "startBeat": 709,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-782",
+      "midi": 70,
+      "startBeat": 710,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-783",
+      "midi": 69,
+      "startBeat": 711,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-784",
+      "midi": 67,
+      "startBeat": 712,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-785",
+      "midi": 65,
+      "startBeat": 713,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-786",
+      "midi": 67,
+      "startBeat": 714,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-787",
+      "midi": 74,
+      "startBeat": 715,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-788",
+      "midi": 72,
+      "startBeat": 716,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-789",
+      "midi": 70,
+      "startBeat": 716.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-790",
+      "midi": 69,
+      "startBeat": 717,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-791",
+      "midi": 67,
+      "startBeat": 717.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-792",
+      "midi": 66,
+      "startBeat": 718,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-793",
+      "midi": 64,
+      "startBeat": 718.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-794",
+      "midi": 66,
+      "startBeat": 719,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-greensleeves-795",
+      "midi": 62,
+      "startBeat": 719.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-greensleeves-796",
+      "midi": 67,
+      "startBeat": 720,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-greensleeves-797",
+      "midi": 67,
+      "startBeat": 723,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 360,
+      "marking": "f"
+    },
+    {
+      "beat": 544,
+      "marking": "mf"
+    }
+  ],
+  "totalBeats": 726,
+  "preview": [
+    {
+      "s": 0,
+      "d": 0.039,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.039,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0519,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.0649,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0779,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.0909,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.1039,
+      "d": 0.008,
+      "m": 82,
+      "h": 1
+    },
+    {
+      "s": 0.1169,
+      "d": 0.026,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.1558,
+      "d": 0.039,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.2013,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2143,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.2273,
+      "d": 0.008,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.2403,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.2532,
+      "d": 0.008,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.2662,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.2857,
+      "d": 0.013,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.3117,
+      "d": 0.0195,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.3377,
+      "d": 0.013,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.3636,
+      "d": 0.013,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3896,
+      "d": 0.0195,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.4156,
+      "d": 0.013,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.4675,
+      "d": 0.039,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.513,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.526,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.539,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.5519,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.5649,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.5779,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.5909,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.6039,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.6169,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.6234,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6364,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6494,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.6623,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.6753,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.6883,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.7013,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.7143,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.7273,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.7403,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7532,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7662,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.7792,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.7922,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.8052,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.8182,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.8312,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.8442,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8571,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.8701,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.8831,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8961,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9091,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9221,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9351,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9481,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.961,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.974,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.987,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0,
+      "d": 0.039,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.039,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0519,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.0649,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0779,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.0909,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.1039,
+      "d": 0.008,
+      "m": 82,
+      "h": 1
+    },
+    {
+      "s": 0.1169,
+      "d": 0.026,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.1558,
+      "d": 0.039,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.2013,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2143,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.2273,
+      "d": 0.008,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.2403,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.2532,
+      "d": 0.008,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.2662,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.2857,
+      "d": 0.013,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.3117,
+      "d": 0.0195,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.3377,
+      "d": 0.013,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.3636,
+      "d": 0.013,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3896,
+      "d": 0.0195,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.4156,
+      "d": 0.013,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.4675,
+      "d": 0.039,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.513,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.526,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.539,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.5519,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.5649,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.5779,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.5909,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.6039,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.6169,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.6234,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6364,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6494,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.6623,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.6753,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.6883,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.7013,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.7143,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.7273,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.7403,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7532,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7662,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.7792,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.7922,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.8052,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.8182,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.8312,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.8442,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8571,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.8701,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.8831,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8961,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9091,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9221,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9351,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9481,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.961,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.974,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.987,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 798,
+    "chordCount": 0,
+    "maxPolyphony": 1,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 60,
+    "maxMidi": 82,
+    "durationSec": 453.75,
+    "bpm": 96,
+    "timeSignature": {
+      "numerator": 3,
+      "denominator": 2
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "minor",
+      "sharps": -1,
+      "labelZh": "d 小调 (1♭)",
+      "labelEn": "D Minor (1♭)"
+    }
+  }
+}

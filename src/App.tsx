@@ -39,10 +39,13 @@ import {
   detectUiLanguage,
   formatPlayerLoadError,
   getCachedPlayerModule,
+  getCachedViolinPlayerModule,
   isPlayerModuleReloadingError,
   loadPlayerModule,
+  loadViolinPlayerModule,
   onScoresInvalidated,
   scheduleIdlePlayerPreload,
+  scheduleIdleViolinPreload,
 } from './utils/modulePreload';
 import {
   CategoryFilter,
@@ -164,7 +167,7 @@ export const App: React.FC = () => {
   );
   const [violinPlayer, setViolinPlayer] = useState<
     typeof import('./components/ViolinVisualizerPage') | null
-  >(null);
+  >(() => getCachedViolinPlayerModule());
   const [selectedSong, setSelectedSong] = useState<SongDefinition | null>(null);
   const [selectedViolinSong, setSelectedViolinSong] =
     useState<ViolinSongDefinition | null>(null);
@@ -210,11 +213,13 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Silently preload the 3D player bundle and hand GLBs during homepage idle time.
+  // Silently preload the 3D player bundle and GLB models during homepage idle time.
   useEffect(() => {
     if (selectedSong !== null || selectedViolinSong !== null) return;
-    if (instrument === 'violin') return;
     if (parseSongSlugFromPathname(window.location.pathname) !== null) return;
+    if (instrument === 'violin') {
+      return scheduleIdleViolinPreload();
+    }
     return scheduleIdlePlayerPreload();
   }, [selectedSong, selectedViolinSong, instrument]);
 
@@ -241,7 +246,10 @@ export const App: React.FC = () => {
     // Check Violin repertoire first so Violin songs load their own code-split player
     const violinEntry = getViolinCatalogEntryBySlug(songSlug);
     if (violinEntry) {
-      setLoadingSongId(uiId ?? violinEntry.id);
+      const cachedViolinMod = getCachedViolinPlayerModule();
+      if (!cachedViolinMod) {
+        setLoadingSongId(uiId ?? violinEntry.id);
+      }
       const timeoutId = window.setTimeout(() => {
         timedOut = true;
         controller.abort();
@@ -249,7 +257,9 @@ export const App: React.FC = () => {
       try {
         const [fullViolinSong, violinMod] = await Promise.all([
           loadViolinSongBySlug(songSlug),
-          import('./components/ViolinVisualizerPage'),
+          cachedViolinMod
+            ? Promise.resolve(cachedViolinMod)
+            : loadViolinPlayerModule({ signal: controller.signal }),
         ]);
         if (loadRequestRef.current !== reqId) return;
         if (!fullViolinSong) {

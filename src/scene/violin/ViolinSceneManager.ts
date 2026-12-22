@@ -90,12 +90,14 @@ export class ViolinSceneManager {
   private cameraTargetDirty = true;
   private cameraSettled = false;
   private cameraInitialized = false;
-  private baseCamPos = new THREE.Vector3(3.35, 3.45, 4.35);
-  private baseLookAt = new THREE.Vector3(0.0, 0.52, -0.05);
-  private currentCamPos = new THREE.Vector3(3.35, 3.45, 4.35);
-  private currentLookAt = new THREE.Vector3(0.0, 0.52, -0.05);
-  private targetCamPos = new THREE.Vector3(3.35, 3.45, 4.35);
-  private targetLookAt = new THREE.Vector3(0.0, 0.52, -0.05);
+  private baseCamPos = new THREE.Vector3(3.72, 3.88, 4.92);
+  private baseLookAt = new THREE.Vector3(0.0, 0.14, 0.14);
+  private currentCamPos = new THREE.Vector3(3.72, 3.88, 4.92);
+  private currentLookAt = new THREE.Vector3(0.0, 0.14, 0.14);
+  private targetCamPos = new THREE.Vector3(3.72, 3.88, 4.92);
+  private targetLookAt = new THREE.Vector3(0.0, 0.14, 0.14);
+  private currentCamUp = new THREE.Vector3(0, 1, 0);
+  private targetCamUp = new THREE.Vector3(0, 1, 0);
 
   // User orbit/pan/zoom offsets
   private targetUserZoom = 1.0;
@@ -243,6 +245,8 @@ export class ViolinSceneManager {
     this.updateCameraTargets(DEFAULT_VIOLIN_SETTINGS);
     this.currentCamPos.copy(this.targetCamPos);
     this.currentLookAt.copy(this.targetLookAt);
+    this.currentCamUp.copy(this.targetCamUp);
+    this.camera.up.copy(this.currentCamUp);
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
     this.cameraTargetDirty = false;
@@ -454,6 +458,8 @@ export class ViolinSceneManager {
         this.updateCameraTargets(settings);
         this.currentCamPos.copy(this.targetCamPos);
         this.currentLookAt.copy(this.targetLookAt);
+        this.currentCamUp.copy(this.targetCamUp);
+        this.camera.up.copy(this.currentCamUp);
         this.camera.position.copy(this.currentCamPos);
         this.camera.lookAt(this.currentLookAt);
         this.cameraTargetDirty = false;
@@ -597,20 +603,28 @@ export class ViolinSceneManager {
     const ribbonVisible = settings.mode === 'stage' && settings.showNoteHighway;
 
     if (settings.cameraPreset === 'first-person') {
-      // Authentic standing violinist's-eye POV ~22 cm above chinrest: unobstructed view down the
-      // entire fingerboard, G/D/A/E labels, anticipation rings & scroll with bow gliding below
-      this.baseCamPos.set(-0.30 * narrowScale, 2.88 * narrowScale, 3.22 * narrowScale);
-      this.baseLookAt.set(0.02, ribbonVisible ? 0.24 : 0.36, -0.58);
+      // Authentic right-handed violinist first-person POV:
+      // Eyes sit just above/right of the left-chin chinrest while chest/gaze faces slightly right
+      // (+X) of the violin axis so the fingerboard & scroll recede diagonally forward-left (~10:30),
+      // the bow frog enters from the lower-right bow arm (~4:30), and a subtle clockwise roll
+      // (+sin on camera.up.x) places the G-string higher on upper-left and E-string lower-right.
+      const headRollRad = 0.22;
+      this.targetCamUp.set(Math.sin(headRollRad), Math.cos(headRollRad), 0).normalize();
+      this.baseCamPos.set(-0.08 * narrowScale, 2.44 * narrowScale, 3.02 * narrowScale);
+      this.baseLookAt.set(0.54, ribbonVisible ? 0.22 : 0.36, -0.62);
     } else if (settings.cameraPreset === 'fingerboard') {
       // Close-up ergonomic view of positions 1–7 and string crossings
+      this.targetCamUp.set(0, 1, 0);
       this.baseCamPos.set(1.65 * narrowScale, 2.28 * narrowScale, 1.35 * narrowScale);
-      this.baseLookAt.set(0.0, ribbonVisible ? 0.42 : 0.56, -0.78);
+      this.baseLookAt.set(0.0, ribbonVisible ? 0.38 : 0.56, -0.78);
     } else if (settings.cameraPreset === 'bowing') {
       // Close-up side-front view of bridge, sounding point, bow plane tilt & frog-to-tip stroke
+      this.targetCamUp.set(0, 1, 0);
       this.baseCamPos.set(2.15 * narrowScale, 1.98 * narrowScale, 2.95 * narrowScale);
-      this.baseLookAt.set(0.0, ribbonVisible ? 0.64 : 0.78, 1.05);
+      this.baseLookAt.set(0.0, ribbonVisible ? 0.58 : 0.78, 1.05);
     } else {
       // 'third-person' (default): cinematic 3/4 concert audience view clearing bottom ribbon
+      this.targetCamUp.set(0, 1, 0);
       this.baseCamPos.set(
         (ribbonVisible ? 3.72 : 3.45) * narrowScale,
         (ribbonVisible ? 3.88 : 3.55) * narrowScale,
@@ -885,6 +899,8 @@ export class ViolinSceneManager {
     const violinAnimating = this.violin.update(
       dt,
       this.elapsedTime,
+      currentBeat,
+      effectiveBpm,
       activePlans,
       this.latestManualNotes,
       settings,
@@ -894,6 +910,7 @@ export class ViolinSceneManager {
       dt,
       this.elapsedTime,
       currentBeat,
+      effectiveBpm,
       isPlaying,
       activePlans,
       this.latestManualNotes,
@@ -962,15 +979,20 @@ export class ViolinSceneManager {
       const camRate = 1 - Math.exp(-dt / tau);
       this.currentCamPos.lerp(this.targetCamPos, camRate);
       this.currentLookAt.lerp(this.targetLookAt, camRate);
+      this.currentCamUp.lerp(this.targetCamUp, camRate).normalize();
+      this.camera.up.copy(this.currentCamUp);
       this.camera.position.copy(this.currentCamPos);
       this.camera.lookAt(this.currentLookAt);
       if (
         !userMoving &&
         this.currentCamPos.distanceToSquared(this.targetCamPos) < 1e-7 &&
-        this.currentLookAt.distanceToSquared(this.targetLookAt) < 1e-7
+        this.currentLookAt.distanceToSquared(this.targetLookAt) < 1e-7 &&
+        this.currentCamUp.distanceToSquared(this.targetCamUp) < 1e-7
       ) {
         this.currentCamPos.copy(this.targetCamPos);
         this.currentLookAt.copy(this.targetLookAt);
+        this.currentCamUp.copy(this.targetCamUp);
+        this.camera.up.copy(this.currentCamUp);
         this.camera.position.copy(this.currentCamPos);
         this.camera.lookAt(this.currentLookAt);
         this.cameraSettled = true;

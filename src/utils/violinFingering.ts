@@ -18,6 +18,10 @@ export const VIOLIN_STRING_NAMES = ['G', 'D', 'A', 'E'] as const;
 export const VIOLIN_MIN_MIDI = 55;
 export const VIOLIN_MAX_MIDI = 100;
 
+/** Natural curved-bridge roll timings (ms, low-string -> high-string) for 3- and 4-note violin chords. */
+const CHORD_ROLL_3_MS: readonly number[] = [0, 28, 56];
+const CHORD_ROLL_4_MS: readonly number[] = [0, 26, 54, 82];
+
 export interface ViolinPitchCandidate {
   stringIndex: ViolinStringIndex;
   stringName: ViolinStringName;
@@ -99,6 +103,7 @@ const POSITION_SPANS: readonly PositionSpanSpec[] = [
 const MAX_STOPPED_OFFSET_BY_STRING: readonly number[] = [19, 19, 19, 24];
 const CHORD_MAX_OFFSET_BY_STRING: readonly number[] = [24, 24, 24, 24];
 const ONSET_CLUSTER_EPS_BEATS = 1e-3;
+const OCCUPIED_STRING_PENALTY = 240;
 
 function clamp(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -116,11 +121,10 @@ export function getViolinStringName(index: ViolinStringIndex): ViolinStringName 
   return VIOLIN_STRING_NAMES[index];
 }
 
-function buildCandidatesForMidi(midi: number, allowExtendedLowerStrings: boolean): ViolinPitchCandidate[] {
-  const safeMidi = Number.isFinite(midi)
-    ? clamp(Math.round(midi), VIOLIN_MIN_MIDI, VIOLIN_MAX_MIDI)
-    : 69;
-
+function computeUncachedCandidates(
+  safeMidi: number,
+  allowExtendedLowerStrings: boolean,
+): ViolinPitchCandidate[] {
   const maxOffsets = allowExtendedLowerStrings
     ? CHORD_MAX_OFFSET_BY_STRING
     : MAX_STOPPED_OFFSET_BY_STRING;
@@ -152,8 +156,6 @@ function buildCandidatesForMidi(midi: number, allowExtendedLowerStrings: boolean
       if (semitoneOffset < span.minOffset || semitoneOffset > span.maxOffset) {
         continue;
       }
-      // On lower strings (G/D/A), reserve offset 8 in 1st position for E-string or chord fallback
-      // unless needed, keeping 1st-position candidates clean and idiomatic.
       if (
         !allowExtendedLowerStrings &&
         span.position === 1 &&
@@ -182,12 +184,52 @@ function buildCandidatesForMidi(midi: number, allowExtendedLowerStrings: boolean
   return candidates;
 }
 
+// Precomputed lookup tables across G3(55)..E7(100) for zero-allocation O(1) candidate lookup in DP.
+const STANDARD_CANDIDATE_TABLE: readonly (readonly ViolinPitchCandidate[])[] = Array.from(
+  { length: VIOLIN_MAX_MIDI - VIOLIN_MIN_MIDI + 1 },
+  (_, idx) => computeUncachedCandidates(VIOLIN_MIN_MIDI + idx, false),
+);
+
+const EXTENDED_CANDIDATE_TABLE: readonly (readonly ViolinPitchCandidate[])[] = Array.from(
+  { length: VIOLIN_MAX_MIDI - VIOLIN_MIN_MIDI + 1 },
+  (_, idx) => computeUncachedCandidates(VIOLIN_MIN_MIDI + idx, true),
+);
+
+// Precomputed open-string hover candidates (string 0..3 x position 1..4).
+const OPEN_HOVER_TABLE: readonly (readonly ViolinPitchCandidate[])[] = Array.from(
+  { length: 4 },
+  (_, s) => {
+    const stringIndex = s as ViolinStringIndex;
+    const stringName = VIOLIN_STRING_NAMES[stringIndex];
+    return [1, 2, 3, 4].map((pos) => ({
+      stringIndex,
+      stringName,
+      semitoneOffset: 0,
+      finger: 0 as ViolinFinger,
+      position: pos,
+    }));
+  },
+);
+
+function getCachedCandidates(
+  midi: number,
+  allowExtendedLowerStrings: boolean,
+): readonly ViolinPitchCandidate[] {
+  const safeMidi = Number.isFinite(midi)
+    ? clamp(Math.round(midi), VIOLIN_MIN_MIDI, VIOLIN_MAX_MIDI)
+    : 69;
+  const idx = safeMidi - VIOLIN_MIN_MIDI;
+  return allowExtendedLowerStrings
+    ? EXTENDED_CANDIDATE_TABLE[idx]
+    : STANDARD_CANDIDATE_TABLE[idx];
+}
+
 /**
  * Generates all playable `(string, position, finger)` candidates for a MIDI pitch
  * in the violin range G3 (55) to E7 (100). Out-of-range inputs are clamped cleanly.
  */
 export function midiToViolinCandidates(midi: number): ViolinPitchCandidate[] {
-  return buildCandidatesForMidi(midi, false);
+  return getCachedCandidates(midi, false).slice();
 }
 
 interface IndexedNote {
@@ -195,6 +237,8 @@ interface IndexedNote {
   originalIndex: number;
   clampedMidi: number;
   velNorm: number;
+  /** -1 = prefers lower string (moving upper voice overlaps), +1 = prefers higher string, 0 = neutral. */
+  droneStringBias: -1 | 0 | 1;
 }
 
 interface TimeSlice {
@@ -207,6 +251,7 @@ interface TimeSlice {
 
 interface SliceDPState {
   assignments: ViolinPitchCandidate[];
+  usedStringMask: number;
   lowString: ViolinStringIndex;
   highString: ViolinStringIndex;
   avgString: number;
@@ -217,16 +262,21 @@ interface SliceDPState {
   unaryCost: number;
 }
 
+function isLyricalCantabileCategory(category: ViolinCategory | undefined): boolean {
+  return category === 'modern' || category === 'ost' || category === 'pop';
+}
+
 function getPositionPenaltyWeight(
   category: ViolinCategory | undefined,
   preferLowerPosition: boolean | undefined,
 ): number {
-  let weight = 1.25;
+  let weight = 1.15;
   if (category === 'beginner') weight = 3.8;
-  else if (category === 'etude' || category === 'baroque') weight = 1.45;
-  else if (category === 'classical') weight = 1.2;
-  else if (category === 'romantic') weight = 0.85;
-  else if (category === 'virtuoso') weight = 0.78;
+  else if (category === 'etude') weight = 1.45;
+  else if (category === 'classical') weight = 0.96;
+  else if (category === 'modern') weight = 1.05;
+  else if (category === 'ost') weight = 1.0;
+  else if (category === 'pop') weight = 1.15;
 
   if (preferLowerPosition === true) {
     weight *= 1.85;
@@ -242,37 +292,52 @@ function computeSingleCandidateUnaryCost(
   category: ViolinCategory | undefined,
   posWeight: number,
   occupiedStringMask: number,
+  droneStringBias: -1 | 0 | 1,
 ): number {
   let cost = 0;
 
-  // Avoid colliding with an earlier sustained drone/pedal note still ringing on this string.
+  // Hard penalty against colliding with an earlier sustained drone/pedal note still ringing on this string.
   if ((occupiedStringMask & (1 << cand.stringIndex)) !== 0) {
-    cost += 48;
+    cost += OCCUPIED_STRING_PENALTY;
+  }
+
+  // When this note itself is a held drone overlapped by future moving voices, steer it away from their register.
+  if (droneStringBias < 0) {
+    // Upper voice moves right above this drone: favor lower string for the drone
+    cost += cand.stringIndex * 1.4;
+  } else if (droneStringBias > 0) {
+    // Lower voice moves underneath this drone: favor higher string for the drone
+    cost += (3 - cand.stringIndex) * 1.4;
   }
 
   // Position height preference
   cost += (cand.position - 1) * posWeight;
 
-  // High semitone offset damping on thicker lower strings (unless warm romantic cantabile)
+  // High semitone offset damping on thicker lower strings (unless warm cantabile phrase)
   if (cand.stringIndex < 3 && cand.semitoneOffset > 9) {
     const excess = cand.semitoneOffset - 9;
-    const stringThicknessFactor = cand.stringIndex === 0 ? 0.55 : cand.stringIndex === 1 ? 0.45 : 0.35;
+    const stringThicknessFactor =
+      cand.stringIndex === 0 ? 0.55 : cand.stringIndex === 1 ? 0.45 : 0.35;
     const lyricalDiscount =
-      durSec >= 0.55 && (category === 'romantic' || category === 'baroque') ? 0.55 : 1.0;
+      durSec >= 0.55 && (category === 'classical' || isLyricalCantabileCategory(category))
+        ? 0.58
+        : 1.0;
     cost += excess * stringThicknessFactor * lyricalDiscount;
   }
 
   if (cand.finger === 0) {
     // Open strings shine in fast scale/arpeggio crossings and beginner repertoire,
-    // while rapid back-and-forth neighbor oscillations and lyrical notes prefer stopped fingers.
+    // while rapid back-and-forth neighbor oscillations and lyrical sustained notes prefer stopped fingers.
     if (durSec <= 0.24) {
       cost -= category === 'beginner' ? 1.85 : 0.82;
     } else if (category === 'beginner') {
       cost -= 1.5;
-    } else if (durSec >= 0.62 && (category === 'romantic' || category === 'classical')) {
-      cost += cand.stringIndex === 3 ? 3.2 : 2.0;
-    } else if (durSec >= 0.75 && category === 'baroque' && cand.stringIndex === 3) {
-      cost += 1.8;
+    } else if (
+      durSec >= 0.62 &&
+      (category === 'classical' || isLyricalCantabileCategory(category)) &&
+      droneStringBias === 0
+    ) {
+      cost += cand.stringIndex === 3 ? 3.1 : 1.9;
     } else {
       cost -= 0.35;
     }
@@ -294,7 +359,7 @@ function computeSingleCandidateUnaryCost(
       cand.stringIndex <= 2 &&
       cand.position >= 2 &&
       cand.position <= 4 &&
-      (category === 'romantic' || category === 'classical' || category === 'baroque')
+      (category === 'classical' || isLyricalCantabileCategory(category))
     ) {
       cost -= 0.55;
     }
@@ -303,33 +368,67 @@ function computeSingleCandidateUnaryCost(
   return cost;
 }
 
+const ALT_FINGERS_UP: readonly ViolinFinger[] = [2, 3, 4, 1];
+const ALT_FINGERS_DOWN: readonly ViolinFinger[] = [1, 2, 3, 4];
+
 /**
  * Adjusts chord finger assignments when two stopped notes in the same hand position
  * land in the same finger bucket at slightly different semitone offsets (e.g. G#3 + E4
- * in 1st position -> fingers 1 and 2).
+ * in 1st position -> fingers 1 and 2). Fast path avoids heap churn when no collision exists.
  */
-function refineChordFingers(cands: ViolinPitchCandidate[]): ViolinPitchCandidate[] {
-  if (cands.length <= 1) return cands;
-  const out = cands.map((c) => ({ ...c }));
-  const usedStoppedFingers = new Map<ViolinFinger, number>();
+function refineChordFingers(cands: readonly ViolinPitchCandidate[]): ViolinPitchCandidate[] {
+  const len = cands.length;
+  if (len <= 1) return cands.slice();
 
-  for (let i = 0; i < out.length; i++) {
-    const c = out[i];
-    if (c.finger === 0) continue;
-    const prevOffset = usedStoppedFingers.get(c.finger);
-    if (prevOffset === undefined) {
-      usedStoppedFingers.set(c.finger, c.semitoneOffset);
-    } else if (prevOffset !== c.semitoneOffset) {
-      // A natural fifth barre shares the exact same semitone offset; otherwise step to an adjacent free finger.
-      const candidatesOrder: ViolinFinger[] =
-        c.semitoneOffset > prevOffset ? [2, 3, 4, 1] : [1, 2, 3, 4];
-      for (const altFinger of candidatesOrder) {
-        if (!usedStoppedFingers.has(altFinger) && Math.abs(altFinger - c.finger) <= 2) {
-          c.finger = altFinger;
+  // Fast allocation-free check for stopped-finger conflict
+  let seenMask = 0;
+  let needsRefine = false;
+  const firstOffsetByFinger = [-1, -1, -1, -1, -1];
+
+  for (let i = 0; i < len; i++) {
+    const f = cands[i].finger;
+    if (f === 0) continue;
+    const bit = 1 << f;
+    if ((seenMask & bit) === 0) {
+      seenMask |= bit;
+      firstOffsetByFinger[f] = cands[i].semitoneOffset;
+    } else if (firstOffsetByFinger[f] !== cands[i].semitoneOffset) {
+      needsRefine = true;
+      break;
+    }
+  }
+
+  if (!needsRefine) {
+    return cands.slice();
+  }
+
+  const out: ViolinPitchCandidate[] = new Array(len);
+  const usedOffset = [-1, -1, -1, -1, -1];
+
+  for (let i = 0; i < len; i++) {
+    const src = cands[i];
+    if (src.finger === 0) {
+      out[i] = src;
+      continue;
+    }
+    const prevOffset = usedOffset[src.finger];
+    if (prevOffset < 0) {
+      usedOffset[src.finger] = src.semitoneOffset;
+      out[i] = src;
+    } else if (prevOffset === src.semitoneOffset) {
+      out[i] = src;
+    } else {
+      const order = src.semitoneOffset > prevOffset ? ALT_FINGERS_UP : ALT_FINGERS_DOWN;
+      let chosenFinger: ViolinFinger = src.finger;
+      for (let k = 0; k < order.length; k++) {
+        const alt = order[k];
+        if (usedOffset[alt] < 0 && Math.abs(alt - src.finger) <= 2) {
+          chosenFinger = alt;
           break;
         }
       }
-      usedStoppedFingers.set(c.finger, c.semitoneOffset);
+      usedOffset[chosenFinger] = src.semitoneOffset;
+      out[i] = chosenFinger === src.finger ? src : { ...src, finger: chosenFinger };
     }
   }
   return out;
@@ -345,23 +444,43 @@ function buildChordStates(
   const items = slice.items;
   const count = items.length;
 
-  // Try standard candidates first; if no collision-free assignment exists, allow extended offsets up to 24.
-  for (const allowExtended of [false, true]) {
-    const perNoteCands = items.map((item) =>
-      buildCandidatesForMidi(item.clampedMidi, allowExtended),
-    );
+  let bestFallbackStates: SliceDPState[] | null = null;
 
-    const rawCombos: { cands: ViolinPitchCandidate[]; cost: number; handPos: number }[] = [];
+  // Try standard candidates first; if no drone-collision-free assignment exists, try extended offsets up to 24.
+  for (const allowExtended of [false, true]) {
+    const perNoteCands = items.map((item) => {
+      const all = getCachedCandidates(item.clampedMidi, allowExtended);
+      if (count < 3 || all.length <= 10) return all;
+      // Keep up to 3 lowest-position candidates per string so 3/4-note chords search instantaneously
+      const perStrCount = [0, 0, 0, 0];
+      const pruned: ViolinPitchCandidate[] = [];
+      for (let i = 0; i < all.length; i++) {
+        const c = all[i];
+        if (perStrCount[c.stringIndex] < 3) {
+          perStrCount[c.stringIndex]++;
+          pruned.push(c);
+        }
+      }
+      return pruned;
+    });
+
+    const rawCombos: {
+      cands: ViolinPitchCandidate[];
+      usedMask: number;
+      cost: number;
+      handPos: number;
+    }[] = [];
+
+    const chosenScratch: ViolinPitchCandidate[] = [];
 
     const search = (
       idx: number,
       usedMask: number,
-      chosen: ViolinPitchCandidate[],
       minStoppedPos: number,
       maxStoppedPos: number,
     ): void => {
       if (idx === count) {
-        const refined = refineChordFingers(chosen);
+        const refined = refineChordFingers(chosenScratch);
         let cost = 0;
         let stoppedCount = 0;
         let posSum = 0;
@@ -376,6 +495,7 @@ function buildChordStates(
             category,
             posWeight,
             occupiedStringMask,
+            items[i].droneStringBias,
           );
           if (c.finger > 0) {
             stoppedCount++;
@@ -407,7 +527,12 @@ function buildChordStates(
         }
 
         const handPos = stoppedCount > 0 ? Math.round(posSum / stoppedCount) : 1;
-        rawCombos.push({ cands: refined, cost, handPos: clamp(handPos, 1, 7) });
+        rawCombos.push({
+          cands: refined,
+          usedMask,
+          cost,
+          handPos: clamp(handPos, 1, 7),
+        });
         return;
       }
 
@@ -426,23 +551,24 @@ function buildChordStates(
         if (nextMaxPos - nextMinPos > 2) {
           continue;
         }
-        chosen.push(cand);
-        search(idx + 1, usedMask | bit, chosen, nextMinPos, nextMaxPos);
-        chosen.pop();
+        chosenScratch.push(cand);
+        search(idx + 1, usedMask | bit, nextMinPos, nextMaxPos);
+        chosenScratch.pop();
       }
     };
 
-    search(0, 0, [], 99, -99);
+    search(0, 0, 99, -99);
 
     if (rawCombos.length > 0) {
       rawCombos.sort((a, b) => a.cost - b.cost);
-      const top = rawCombos.slice(0, 14);
-      return top.map((combo) => {
+      const top = rawCombos.slice(0, 12);
+      const mapped: SliceDPState[] = top.map((combo) => {
         let lowStr = 3 as ViolinStringIndex;
         let highStr = 0 as ViolinStringIndex;
         let strSum = 0;
         let allOpen = true;
-        for (const c of combo.cands) {
+        for (let i = 0; i < combo.cands.length; i++) {
+          const c = combo.cands[i];
           if (c.stringIndex < lowStr) lowStr = c.stringIndex;
           if (c.stringIndex > highStr) highStr = c.stringIndex;
           strSum += c.stringIndex;
@@ -450,6 +576,7 @@ function buildChordStates(
         }
         return {
           assignments: combo.cands,
+          usedStringMask: combo.usedMask,
           lowString: lowStr,
           highString: highStr,
           avgString: strSum / combo.cands.length,
@@ -458,18 +585,35 @@ function buildChordStates(
           unaryCost: combo.cost,
         };
       });
+
+      const hasDroneFreeCombo =
+        occupiedStringMask === 0 ||
+        rawCombos.some((c) => (c.usedMask & occupiedStringMask) === 0);
+
+      if (hasDroneFreeCombo) {
+        return mapped;
+      }
+      bestFallbackStates = mapped;
     }
+  }
+
+  if (bestFallbackStates) {
+    return bestFallbackStates;
   }
 
   // Fallback for impossible synthetic inputs (e.g. two simultaneous notes both < D4=62
   // where only the G string has non-negative semitone offset): greedy distinct-first assignment.
-  const usedStrings = new Set<ViolinStringIndex>();
+  let usedMask = 0;
   const fallbackAssignments: ViolinPitchCandidate[] = [];
   for (let i = 0; i < count; i++) {
-    const cands = buildCandidatesForMidi(items[i].clampedMidi, true);
-    const distinct = cands.find((c) => !usedStrings.has(c.stringIndex)) ?? cands[0];
-    usedStrings.add(distinct.stringIndex);
-    fallbackAssignments.push(distinct);
+    const cands = getCachedCandidates(items[i].clampedMidi, true);
+    const freeFromBoth = cands.find(
+      (c) => ((usedMask | occupiedStringMask) & (1 << c.stringIndex)) === 0,
+    );
+    const freeFromChord =
+      freeFromBoth ?? cands.find((c) => (usedMask & (1 << c.stringIndex)) === 0) ?? cands[0];
+    usedMask |= 1 << freeFromChord.stringIndex;
+    fallbackAssignments.push(freeFromChord);
   }
   const refined = refineChordFingers(fallbackAssignments);
   let lowStr = 3 as ViolinStringIndex;
@@ -477,7 +621,8 @@ function buildChordStates(
   let strSum = 0;
   let allOpen = true;
   let handPos = 1;
-  for (const c of refined) {
+  for (let i = 0; i < refined.length; i++) {
+    const c = refined[i];
     if (c.stringIndex < lowStr) lowStr = c.stringIndex;
     if (c.stringIndex > highStr) highStr = c.stringIndex;
     strSum += c.stringIndex;
@@ -489,6 +634,7 @@ function buildChordStates(
   return [
     {
       assignments: refined,
+      usedStringMask: usedMask,
       lowString: lowStr,
       highString: highStr,
       avgString: strSum / refined.length,
@@ -506,29 +652,39 @@ function buildSingleNoteStates(
   posWeight: number,
   occupiedStringMask: number,
 ): SliceDPState[] {
-  const cands = midiToViolinCandidates(slice.items[0].clampedMidi);
+  const item = slice.items[0];
+  let cands = getCachedCandidates(item.clampedMidi, false);
+
+  // If every standard candidate collides with a held drone string, unlock extended offsets up to 24.
+  if (
+    occupiedStringMask !== 0 &&
+    cands.every((c) => (occupiedStringMask & (1 << c.stringIndex)) !== 0)
+  ) {
+    cands = getCachedCandidates(item.clampedMidi, true);
+  }
+
   const states: SliceDPState[] = [];
 
   for (let i = 0; i < cands.length; i++) {
     const cand = cands[i];
+    const bit = 1 << cand.stringIndex;
     const unaryCost = computeSingleCandidateUnaryCost(
       cand,
       durSec,
       category,
       posWeight,
       occupiedStringMask,
+      item.droneStringBias,
     );
 
     if (cand.finger === 0) {
-      // Allow an open string to either stay in 1st position or let the left hand hover
-      // quietly in positions 2..4 so a fleeting open string inside a 3rd-position phrase
-      // neither incurs double shift penalties nor jitters the position guide.
-      for (const hoverPos of [1, 2, 3, 4]) {
-        const hoverPenalty = hoverPos === 1 ? 0 : 0.12 * (hoverPos - 1);
-        const placed: ViolinPitchCandidate =
-          hoverPos === 1 ? cand : { ...cand, position: hoverPos };
+      const hoverRow = OPEN_HOVER_TABLE[cand.stringIndex];
+      for (let h = 0; h < 4; h++) {
+        const hoverPos = h + 1;
+        const hoverPenalty = h === 0 ? 0 : 0.12 * h;
         states.push({
-          assignments: [placed],
+          assignments: [hoverRow[h]],
+          usedStringMask: bit,
           lowString: cand.stringIndex,
           highString: cand.stringIndex,
           avgString: cand.stringIndex,
@@ -540,6 +696,7 @@ function buildSingleNoteStates(
     } else {
       states.push({
         assignments: [cand],
+        usedStringMask: bit,
         lowString: cand.stringIndex,
         highString: cand.stringIndex,
         avgString: cand.stringIndex,
@@ -564,7 +721,6 @@ function computeTransitionCost(
   // 1. Hand position shift cost
   const posDiff = Math.abs(curr.handPosition - prev.handPosition);
   if (posDiff > 0) {
-    // Shifting during or out of an open string is much easier than a stopped-to-stopped shift.
     const openBridgeDiscount = prev.allOpen || curr.allOpen ? 0.45 : 1.0;
     const speedFactor =
       gapBeats >= 0.35
@@ -578,7 +734,6 @@ function computeTransitionCost(
               : 1.0;
     cost += (1.65 + 1.15 * posDiff) * openBridgeDiscount * speedFactor;
 
-    // Discourage audible single-finger fast slides unless separated by a breath
     if (
       !prev.allOpen &&
       !curr.allOpen &&
@@ -596,7 +751,6 @@ function computeTransitionCost(
     prev.assignments.length === 1 &&
     curr.assignments.length === 1
   ) {
-    // Same position: avoid awkward same-finger hops across different semitone offsets
     const pCand = prev.assignments[0];
     const cCand = curr.assignments[0];
     if (pCand.finger === cCand.finger && pCand.semitoneOffset !== cCand.semitoneOffset) {
@@ -622,7 +776,6 @@ function computeTransitionCost(
       const fastCrossingWeight = dtSec < 0.16 && gapBeats < 0.05 ? 0.92 : 0.52;
       cost += strGap * fastCrossingWeight;
     } else {
-      // Jumping over one or more unplayed middle strings
       const restRelief = gapBeats >= 0.5 ? 0.55 : 1.0;
       cost += (3.6 + (strGap - 1.5) * 2.8) * restRelief;
     }
@@ -655,17 +808,17 @@ function classifySliceArticulation(
     curr.items.length === 1 &&
     durSec <= 0.135 &&
     durBeats <= 0.26 &&
-    ((prevTopMidi === currTopMidi &&
-      prev !== null &&
-      curr.startBeat - (prev.startBeat + prev.maxDurationBeats) <= 0.04 &&
-      prev.maxDurationBeats * secPerBeat <= 0.135) &&
-      ((nextTopMidi === currTopMidi &&
-        next !== null &&
-        gapAfterBeats <= 0.04 &&
-        next.maxDurationBeats * secPerBeat <= 0.135) ||
-        (index >= 2 &&
-          slices[index - 2].items[slices[index - 2].items.length - 1].clampedMidi === currTopMidi &&
-          slices[index - 2].maxDurationBeats * secPerBeat <= 0.135)))
+    prevTopMidi === currTopMidi &&
+    prev !== null &&
+    curr.startBeat - (prev.startBeat + prev.maxDurationBeats) <= 0.04 &&
+    prev.maxDurationBeats * secPerBeat <= 0.135 &&
+    ((nextTopMidi === currTopMidi &&
+      next !== null &&
+      gapAfterBeats <= 0.04 &&
+      next.maxDurationBeats * secPerBeat <= 0.135) ||
+      (index >= 2 &&
+        slices[index - 2].items[slices[index - 2].items.length - 1].clampedMidi === currTopMidi &&
+        slices[index - 2].maxDurationBeats * secPerBeat <= 0.135))
   ) {
     return 'tremolo';
   }
@@ -688,7 +841,7 @@ function classifySliceArticulation(
     if (
       durSec <= 0.19 &&
       curr.avgVelNorm < 0.8 &&
-      (category === 'virtuoso' || category === 'classical' || category === 'baroque' || category === 'etude')
+      (category === 'classical' || category === 'etude')
     ) {
       return 'spiccato';
     }
@@ -706,7 +859,7 @@ function classifySliceArticulation(
           : curr.avgVelNorm;
 
   if (
-    (curr.items.length >= 3 && curr.avgVelNorm >= 0.72) ||
+    (curr.items.length >= 3 && curr.avgVelNorm >= 0.7) ||
     (curr.avgVelNorm >= 0.88 && durBeats >= 0.45) ||
     (curr.avgVelNorm - neighborVel >= 0.17 && curr.avgVelNorm >= 0.78 && durBeats >= 0.35)
   ) {
@@ -722,18 +875,17 @@ function classifySliceArticulation(
     const intervalFromPrev = prevTopMidi !== null ? Math.abs(currTopMidi - prevTopMidi) : 99;
     const intervalToNext = nextTopMidi !== null ? Math.abs(nextTopMidi - currTopMidi) : 99;
 
-    // Fast moto-perpetuo 16ths with wide arpeggio leaps or repeated pitches use crisp detache
     if (
       durSec <= 0.22 &&
       (intervalFromPrev === 0 ||
         intervalToNext === 0 ||
         (intervalFromPrev >= 5 && intervalToNext >= 5) ||
-        category === 'baroque' ||
         category === 'etude')
     ) {
-      // Allow short stepwise 2-note figures in romantic/classical to remain legato
       if (
-        (category === 'romantic' || category === 'classical') &&
+        (category === 'classical' || isLyricalCantabileCategory(category)) &&
+        intervalFromPrev !== 0 &&
+        intervalToNext !== 0 &&
         ((intervalFromPrev >= 1 && intervalFromPrev <= 2) ||
           (intervalToNext >= 1 && intervalToNext <= 2))
       ) {
@@ -742,10 +894,9 @@ function classifySliceArticulation(
       return 'detache';
     }
 
-    // Sustained singing notes or smooth melodic intervals -> legato
     if (
       durSec >= 0.42 ||
-      category === 'romantic' ||
+      isLyricalCantabileCategory(category) ||
       (intervalFromPrev >= 1 && intervalFromPrev <= 4) ||
       (intervalToNext >= 1 && intervalToNext <= 4)
     ) {
@@ -753,7 +904,10 @@ function classifySliceArticulation(
     }
   }
 
-  if (durSec >= 0.55 && (category === 'romantic' || category === 'classical' || category === 'baroque')) {
+  if (
+    durSec >= 0.55 &&
+    (category === 'classical' || isLyricalCantabileCategory(category))
+  ) {
     return 'legato';
   }
 
@@ -771,7 +925,7 @@ function planBowingAndSlurs(
   const bowDirections: BowDirection[] = new Array(n);
   if (n === 0) return { bowDirections, slurGroupIds };
 
-  const maxSlurBeats = category === 'romantic' ? 2.5 : 2.0;
+  const maxSlurBeats = isLyricalCantabileCategory(category) ? 2.5 : 2.0;
   const maxSlurNotes = 4;
 
   // Pass 1: Identify natural legato slur groups (connected stepwise/lyrical single-note lines)
@@ -814,7 +968,7 @@ function planBowingAndSlurs(
     const prevMidi = prevSlice.items[0].clampedMidi;
     const currMidi = slice.items[0].clampedMidi;
     const interval = Math.abs(currMidi - prevMidi);
-    const maxInterval = category === 'romantic' ? 5 : 4;
+    const maxInterval = isLyricalCantabileCategory(category) ? 5 : 4;
     const crossesHalfBarGrid =
       Math.floor((prevSlice.startBeat + 1e-4) / 2) !== Math.floor((slice.startBeat + 1e-4) / 2);
     const stringJump = Math.abs(
@@ -851,8 +1005,6 @@ function planBowingAndSlurs(
     const isStrongBeat = beatInBar4 < 0.08 || Math.abs(beatInBar4 - 2) < 0.08;
 
     if (i === 0) {
-      // Upbeats / fractional pickup notes begin up-bow so the downbeat arrives down-bow;
-      // strong beats and chords begin down-bow.
       if (slice.items.length >= 2) {
         bowDirections[i] = 'down';
       } else if (isOffbeatPickup || (slice.startBeat > 0.45 && !isStrongBeat)) {
@@ -863,7 +1015,6 @@ function planBowingAndSlurs(
       continue;
     }
 
-    // Notes under the same slur share one continuous bow stroke.
     if (slurGroupIds[i] !== undefined && slurGroupIds[i] === slurGroupIds[i - 1]) {
       bowDirections[i] = bowDirections[i - 1];
       continue;
@@ -872,17 +1023,15 @@ function planBowingAndSlurs(
     const prevSlice = slices[i - 1];
     const gap = slice.startBeat - (prevSlice.startBeat + prevSlice.maxDurationBeats);
 
-    // Bow retake to down-bow after a substantial rest landing on a strong beat,
-    // or for emphatic 3-4 string chords with breathing room.
+    // 3/4-note rolled chords and post-rest downbeats naturally retake to down-bow
     if (
       (gap >= 0.75 && isStrongBeat) ||
-      (slice.items.length >= 3 && gap >= 0.15 && isStrongBeat)
+      (slice.items.length >= 3 && (gap >= 0.12 || isStrongBeat))
     ) {
       bowDirections[i] = 'down';
       continue;
     }
 
-    // Clean alternation across detache, staccato, spiccato, marcato, and slur boundaries.
     bowDirections[i] = bowDirections[i - 1] === 'down' ? 'up' : 'down';
   }
 
@@ -910,26 +1059,264 @@ function computeVibratoDepth(
   const durationBloom = clamp((durSec - 0.2) / 0.9, 0, 1);
   const dynamicWarmth = 0.72 + 0.28 * velNorm;
   const styleScale =
-    category === 'romantic'
-      ? 0.96
-      : category === 'virtuoso' || category === 'classical'
-        ? 0.78
-        : category === 'etude'
-          ? 0.56
-          : category === 'baroque'
-            ? 0.46
-            : category === 'beginner'
-              ? 0.36
-              : 0.72;
+    category === 'ost'
+      ? 0.95
+      : category === 'modern'
+        ? 0.92
+        : category === 'pop'
+          ? 0.86
+          : category === 'classical'
+            ? 0.82
+            : category === 'etude'
+              ? 0.56
+              : category === 'beginner'
+                ? 0.36
+                : 0.76;
   const cantabilePosBonus = cand.position >= 2 && cand.position <= 5 ? 0.06 : 0;
 
-  const raw = clamp(durationBloom * dynamicWarmth * styleScale + cantabilePosBonus * durationBloom, 0, 1);
+  const raw = clamp(
+    durationBloom * dynamicWarmth * styleScale + cantabilePosBonus * durationBloom,
+    0,
+    1,
+  );
   return Math.round(raw * 1000) / 1000;
 }
 
 /**
+ * Computes low-string -> high-string curved-bridge roll timings (`chordRollOffsetMs`)
+ * for every voice in a time-slice:
+ * - Single notes & 2-note double stops: `0` ms
+ * - 3-note chords: `[0, 28, 56]` ms low-string -> high-string
+ * - 4-note chords: `[0, 26, 54, 82]` ms low-string -> high-string
+ * Scaled down proportionally on ultra-fast passages so the roll never outlasts the chord.
+ */
+function computeSliceChordRollOffsetsMs(
+  slice: TimeSlice,
+  assignments: readonly ViolinPitchCandidate[],
+  nextSliceStartBeat: number | null,
+  secPerBeat: number,
+): number[] {
+  const count = slice.items.length;
+  const offsets = new Array<number>(count).fill(0);
+  if (count <= 2) {
+    return offsets;
+  }
+
+  const baseTable = count === 3 ? CHORD_ROLL_3_MS : CHORD_ROLL_4_MS;
+  const maxBaseMs =
+    count <= 4
+      ? baseTable[count - 1]
+      : CHORD_ROLL_4_MS[3] + (count - 4) * 26;
+
+  const sliceDurMs = slice.minDurationBeats * secPerBeat * 1000;
+  const ioiMs =
+    nextSliceStartBeat !== null
+      ? Math.max(1, (nextSliceStartBeat - slice.startBeat) * secPerBeat * 1000)
+      : Number.POSITIVE_INFINITY;
+  const maxAllowedMs = Math.max(12, Math.min(sliceDurMs * 0.62, ioiMs * 0.58));
+  const scale = maxAllowedMs < maxBaseMs ? maxAllowedMs / maxBaseMs : 1;
+
+  // Rank voices strictly from lowest violin string (G=0) to highest string (E=3)
+  const order = Array.from({ length: count }, (_, idx) => idx);
+  order.sort(
+    (a, b) =>
+      assignments[a].stringIndex - assignments[b].stringIndex ||
+      slice.items[a].clampedMidi - slice.items[b].clampedMidi,
+  );
+
+  for (let rank = 0; rank < count; rank++) {
+    const voiceIdx = order[rank];
+    const baseMs =
+      rank < baseTable.length
+        ? baseTable[rank]
+        : CHORD_ROLL_4_MS[3] + (rank - 3) * 26;
+    offsets[voiceIdx] = Math.round(baseMs * scale);
+  }
+
+  return offsets;
+}
+
+/**
+ * Annotates sustained drone notes before DP so a held pedal tone naturally vacates
+ * the string register needed by overlapping moving voices.
+ */
+function annotateSustainedDroneBiases(slices: TimeSlice[]): void {
+  const numSlices = slices.length;
+  for (let t = 0; t < numSlices - 1; t++) {
+    const slice = slices[t];
+    const nextStart = slices[t + 1].startBeat;
+    for (let i = 0; i < slice.items.length; i++) {
+      const item = slice.items[i];
+      const noteEnd = item.note.startBeat + item.note.durationBeats;
+      if (noteEnd <= nextStart + 0.04) continue;
+
+      let upperCloseCount = 0;
+      let lowerCount = 0;
+      for (let u = t + 1; u < numSlices; u++) {
+        const future = slices[u];
+        if (future.startBeat >= noteEnd - 0.04) break;
+        for (let j = 0; j < future.items.length; j++) {
+          const fMidi = future.items[j].clampedMidi;
+          if (fMidi > item.clampedMidi) {
+            upperCloseCount++;
+          } else if (fMidi < item.clampedMidi) {
+            lowerCount++;
+          }
+        }
+      }
+
+      if (upperCloseCount > 0 && lowerCount === 0) {
+        item.droneStringBias = -1;
+      } else if (lowerCount > 0 && upperCloseCount === 0) {
+        item.droneStringBias = 1;
+      }
+    }
+  }
+}
+
+/**
+ * Post-backtrack verification pass guaranteeing zero same-string overlap between
+ * held drone/pedal notes and subsequent moving notes whenever a free playable string exists.
+ */
+function resolveResidualSustainCollisions(
+  slices: readonly TimeSlice[],
+  chosenStates: SliceDPState[],
+): void {
+  // Active string occupancy: endBeat and originating (sliceIndex, itemIndex)
+  const stringEndBeats = [-1, -1, -1, -1];
+  const stringOwnerSlice = [-1, -1, -1, -1];
+  const stringOwnerItem = [-1, -1, -1, -1];
+
+  for (let t = 0; t < slices.length; t++) {
+    const slice = slices[t];
+    const state = chosenStates[t];
+    let heldMask = 0;
+    for (let s = 0; s < 4; s++) {
+      if (stringEndBeats[s] > slice.startBeat + 0.03) {
+        heldMask |= 1 << s;
+      }
+    }
+
+    if (heldMask !== 0 && (state.usedStringMask & heldMask) !== 0) {
+      let siblingMask = 0;
+      for (let i = 0; i < state.assignments.length; i++) {
+        siblingMask |= 1 << state.assignments[i].stringIndex;
+      }
+
+      const updatedAssignments = state.assignments.slice();
+      let changed = false;
+
+      for (let i = 0; i < updatedAssignments.length; i++) {
+        const curCand = updatedAssignments[i];
+        const curBit = 1 << curCand.stringIndex;
+        if ((heldMask & curBit) === 0) continue;
+
+        const forbidden = (heldMask | siblingMask) & ~curBit;
+        // 1. Try moving the incoming note to an unoccupied string close to current hand position
+        const allCands = getCachedCandidates(slice.items[i].clampedMidi, true);
+        let bestAlt: ViolinPitchCandidate | null = null;
+        let bestDist = Number.POSITIVE_INFINITY;
+        for (let k = 0; k < allCands.length; k++) {
+          const alt = allCands[k];
+          if (((heldMask | (siblingMask & ~curBit)) & (1 << alt.stringIndex)) !== 0) {
+            continue;
+          }
+          const dist = Math.abs(alt.position - state.handPosition) + alt.semitoneOffset * 0.15;
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestAlt = alt;
+          }
+        }
+
+        if (bestAlt) {
+          siblingMask = (siblingMask & ~curBit) | (1 << bestAlt.stringIndex);
+          updatedAssignments[i] = bestAlt;
+          changed = true;
+          continue;
+        }
+
+        // 2. Otherwise check if the earlier held drone note itself can move to a free string
+        const ownerT = stringOwnerSlice[curCand.stringIndex];
+        const ownerI = stringOwnerItem[curCand.stringIndex];
+        if (ownerT >= 0 && ownerI >= 0) {
+          const ownerSlice = slices[ownerT];
+          const ownerState = chosenStates[ownerT];
+          const ownerEnd = stringEndBeats[curCand.stringIndex];
+          let windowUsedMask = ownerState.usedStringMask | siblingMask | forbidden;
+          for (let w = ownerT + 1; w <= t; w++) {
+            if (slices[w].startBeat < ownerEnd - 0.03) {
+              windowUsedMask |= chosenStates[w].usedStringMask;
+            }
+          }
+          const ownerCands = getCachedCandidates(ownerSlice.items[ownerI].clampedMidi, true);
+          const altDrone = ownerCands.find(
+            (c) => (windowUsedMask & (1 << c.stringIndex)) === 0,
+          );
+          if (altDrone) {
+            const nextOwnerAssigns = ownerState.assignments.slice();
+            nextOwnerAssigns[ownerI] = altDrone;
+            let nextOwnerMask = 0;
+            for (let m = 0; m < nextOwnerAssigns.length; m++) {
+              nextOwnerMask |= 1 << nextOwnerAssigns[m].stringIndex;
+            }
+            chosenStates[ownerT] = {
+              ...ownerState,
+              assignments: nextOwnerAssigns,
+              usedStringMask: nextOwnerMask,
+            };
+            stringEndBeats[altDrone.stringIndex] = ownerEnd;
+            stringOwnerSlice[altDrone.stringIndex] = ownerT;
+            stringOwnerItem[altDrone.stringIndex] = ownerI;
+            stringEndBeats[curCand.stringIndex] = -1;
+            heldMask = (heldMask & ~curBit) | (1 << altDrone.stringIndex);
+          }
+        }
+      }
+
+      if (changed) {
+        const refined = refineChordFingers(updatedAssignments);
+        let newMask = 0;
+        let lowStr = 3 as ViolinStringIndex;
+        let highStr = 0 as ViolinStringIndex;
+        let strSum = 0;
+        let allOpen = true;
+        for (let i = 0; i < refined.length; i++) {
+          const c = refined[i];
+          newMask |= 1 << c.stringIndex;
+          if (c.stringIndex < lowStr) lowStr = c.stringIndex;
+          if (c.stringIndex > highStr) highStr = c.stringIndex;
+          strSum += c.stringIndex;
+          if (c.finger !== 0) allOpen = false;
+        }
+        chosenStates[t] = {
+          ...state,
+          assignments: refined,
+          usedStringMask: newMask,
+          lowString: lowStr,
+          highString: highStr,
+          avgString: strSum / refined.length,
+          allOpen,
+        };
+      }
+    }
+
+    const finalState = chosenStates[t];
+    for (let i = 0; i < slice.items.length; i++) {
+      const s = finalState.assignments[i].stringIndex;
+      const endBeat = slice.items[i].note.startBeat + slice.items[i].note.durationBeats;
+      if (endBeat >= stringEndBeats[s]) {
+        stringEndBeats[s] = endBeat;
+        stringOwnerSlice[s] = t;
+        stringOwnerItem[s] = i;
+      }
+    }
+  }
+}
+
+/**
  * Computes an idiomatic, deterministic violin fingering, hand-position, bowing,
- * slur, articulation, and vibrato plan across G/D/A/E strings and positions 1..7.
+ * slur, articulation, vibrato, and curved-bridge chord-roll plan across G/D/A/E
+ * strings and positions 1..7.
  *
  * Returns one `ViolinNotePlan` per input `NoteEvent` in matching order (`noteId === note.id`).
  */
@@ -937,7 +1324,8 @@ export function planViolinPerformance(
   notes: NoteEvent[],
   options?: ViolinPerformanceOptions,
 ): ViolinNotePlan[] {
-  if (notes.length === 0) return [];
+  const totalNotes = notes.length;
+  if (totalNotes === 0) return [];
 
   const tempoBpm =
     options?.tempoBpm !== undefined && Number.isFinite(options.tempoBpm) && options.tempoBpm > 0
@@ -948,14 +1336,19 @@ export function planViolinPerformance(
   const posWeight = getPositionPenaltyWeight(category, options?.preferLowerPosition);
 
   // Sort chronologically while tracking original indices so output matches input 1:1.
-  const indexed: IndexedNote[] = notes.map((note, originalIndex) => ({
-    note,
-    originalIndex,
-    clampedMidi: Number.isFinite(note.midi)
-      ? clamp(Math.round(note.midi), VIOLIN_MIN_MIDI, VIOLIN_MAX_MIDI)
-      : 69,
-    velNorm: normalizeVelocity01(note.velocity),
-  }));
+  const indexed: IndexedNote[] = new Array(totalNotes);
+  for (let i = 0; i < totalNotes; i++) {
+    const note = notes[i];
+    indexed[i] = {
+      note,
+      originalIndex: i,
+      clampedMidi: Number.isFinite(note.midi)
+        ? clamp(Math.round(note.midi), VIOLIN_MIN_MIDI, VIOLIN_MAX_MIDI)
+        : 69,
+      velNorm: normalizeVelocity01(note.velocity),
+      droneStringBias: 0,
+    };
+  }
 
   indexed.sort(
     (a, b) =>
@@ -966,9 +1359,12 @@ export function planViolinPerformance(
 
   // Cluster simultaneous onsets into time-slices (chords / double stops / single notes).
   const slices: TimeSlice[] = [];
-  for (let i = 0; i < indexed.length; i++) {
+  for (let i = 0; i < totalNotes; i++) {
     const item = indexed[i];
-    const dur = Math.max(0.01, Number.isFinite(item.note.durationBeats) ? item.note.durationBeats : 0.25);
+    const dur = Math.max(
+      0.01,
+      Number.isFinite(item.note.durationBeats) ? item.note.durationBeats : 0.25,
+    );
     const last = slices[slices.length - 1];
     if (last && Math.abs(item.note.startBeat - last.startBeat) <= ONSET_CLUSTER_EPS_BEATS) {
       last.items.push(item);
@@ -987,11 +1383,15 @@ export function planViolinPerformance(
     }
   }
 
-  // Forward Viterbi dynamic programming over time-slices.
+  annotateSustainedDroneBiases(slices);
+
+  // Forward Viterbi dynamic programming over time-slices using pooled cost buffers.
   const numSlices = slices.length;
   const sliceStates: SliceDPState[][] = new Array(numSlices);
   const backpointers: Int32Array[] = new Array(numSlices);
-  let prevCosts = new Float64Array(0);
+  let prevCosts = new Float64Array(64);
+  let currCosts = new Float64Array(64);
+  let prevStateCount = 0;
 
   // Track active sustained notes from earlier slices to prevent drone string collisions.
   const activeSustains: { endBeat: number; stringIndex: ViolinStringIndex }[] = [];
@@ -1000,10 +1400,9 @@ export function planViolinPerformance(
     const slice = slices[t];
     const durSec = slice.maxDurationBeats * secPerBeat;
 
-    // Estimate strings occupied by earlier notes that overlap past this slice's onset
     let occupiedMask = 0;
     for (let k = activeSustains.length - 1; k >= 0; k--) {
-      if (activeSustains[k].endBeat <= slice.startBeat + 0.02) {
+      if (activeSustains[k].endBeat <= slice.startBeat + 0.03) {
         activeSustains.splice(k, 1);
       } else {
         occupiedMask |= 1 << activeSustains[k].stringIndex;
@@ -1016,12 +1415,14 @@ export function planViolinPerformance(
         : buildChordStates(slice, durSec, category, posWeight, occupiedMask);
 
     sliceStates[t] = states;
-    const currCosts = new Float64Array(states.length);
-    const ptrs = new Int32Array(states.length);
+    const stateCount = states.length;
+    if (stateCount > currCosts.length) {
+      currCosts = new Float64Array(stateCount * 2);
+    }
+    const ptrs = new Int32Array(stateCount);
 
     if (t === 0) {
-      for (let s = 0; s < states.length; s++) {
-        // Gentle nudge toward starting a piece in a settled low position when otherwise equal
+      for (let s = 0; s < stateCount; s++) {
         const openingBias = (states[s].handPosition - 1) * 0.35;
         currCosts[s] = states[s].unaryCost + openingBias;
         ptrs[s] = -1;
@@ -1032,12 +1433,12 @@ export function planViolinPerformance(
       const dtSec = Math.max(0.01, (slice.startBeat - prevSlice.startBeat) * secPerBeat);
       const gapBeats = slice.startBeat - (prevSlice.startBeat + prevSlice.maxDurationBeats);
 
-      for (let s = 0; s < states.length; s++) {
+      for (let s = 0; s < stateCount; s++) {
         const currState = states[s];
         let bestCost = Number.POSITIVE_INFINITY;
         let bestPrev = 0;
 
-        for (let p = 0; p < prevStates.length; p++) {
+        for (let p = 0; p < prevStateCount; p++) {
           const candCost =
             prevCosts[p] + computeTransitionCost(prevStates[p], currState, dtSec, gapBeats);
           if (candCost < bestCost) {
@@ -1051,15 +1452,15 @@ export function planViolinPerformance(
       }
     }
 
-    // Record best provisional state's long notes for overlap awareness on subsequent slices
     let minIdx = 0;
-    for (let s = 1; s < states.length; s++) {
+    for (let s = 1; s < stateCount; s++) {
       if (currCosts[s] < currCosts[minIdx]) minIdx = s;
     }
     const bestProvisional = states[minIdx];
+    const nextSliceStart = t + 1 < numSlices ? slices[t + 1].startBeat : Number.POSITIVE_INFINITY;
     for (let i = 0; i < slice.items.length; i++) {
       const noteEnd = slice.items[i].note.startBeat + slice.items[i].note.durationBeats;
-      if (t + 1 < numSlices && noteEnd > slices[t + 1].startBeat + 0.04) {
+      if (noteEnd > nextSliceStart + 0.04) {
         activeSustains.push({
           endBeat: noteEnd,
           stringIndex: bestProvisional.assignments[i].stringIndex,
@@ -1068,13 +1469,16 @@ export function planViolinPerformance(
     }
 
     backpointers[t] = ptrs;
+    const swap = prevCosts;
     prevCosts = currCosts;
+    currCosts = swap;
+    prevStateCount = stateCount;
   }
 
   // Backtrack optimal state sequence
   const chosenStates: SliceDPState[] = new Array(numSlices);
   let bestFinalIdx = 0;
-  for (let s = 1; s < prevCosts.length; s++) {
+  for (let s = 1; s < prevStateCount; s++) {
     if (prevCosts[s] < prevCosts[bestFinalIdx]) {
       bestFinalIdx = s;
     }
@@ -1084,6 +1488,8 @@ export function planViolinPerformance(
     chosenStates[t] = sliceStates[t][cursor];
     cursor = backpointers[t][cursor];
   }
+
+  resolveResidualSustainCollisions(slices, chosenStates);
 
   // Classify articulations, slurs, and bow directions across the planned trajectory
   const articulations: ViolinArticulation[] = new Array(numSlices);
@@ -1099,7 +1505,7 @@ export function planViolinPerformance(
   );
 
   // Assemble per-note ViolinNotePlan output aligned 1:1 with input notes
-  const result: ViolinNotePlan[] = new Array(notes.length);
+  const result: ViolinNotePlan[] = new Array(totalNotes);
 
   for (let t = 0; t < numSlices; t++) {
     const slice = slices[t];
@@ -1107,9 +1513,17 @@ export function planViolinPerformance(
     const articulation = articulations[t];
     const bowDirection = bowDirections[t];
     const slurGroupId = slurGroupIds[t];
-    const isDoubleStop = slice.items.length > 1;
+    const chordSize = slice.items.length;
+    const isDoubleStop = chordSize >= 2;
+    const nextStartBeat = t + 1 < numSlices ? slices[t + 1].startBeat : null;
+    const rollOffsetsMs = computeSliceChordRollOffsetsMs(
+      slice,
+      state.assignments,
+      nextStartBeat,
+      secPerBeat,
+    );
 
-    for (let i = 0; i < slice.items.length; i++) {
+    for (let i = 0; i < chordSize; i++) {
       const item = slice.items[i];
       const cand = state.assignments[i];
       const durBeats = item.note.durationBeats;
@@ -1137,6 +1551,8 @@ export function planViolinPerformance(
         articulation,
         vibratoDepth,
         isDoubleStop,
+        chordSize,
+        chordRollOffsetMs: rollOffsetsMs[i],
       };
       if (slurGroupId !== undefined) {
         plan.slurGroupId = slurGroupId;

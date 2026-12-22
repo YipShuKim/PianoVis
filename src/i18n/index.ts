@@ -199,18 +199,18 @@ export const VIOLIN_CATEGORY_LABELS_BY_LANG: Readonly<
   zh: {
     beginner: '启蒙入门',
     etude: '练习曲',
-    baroque: '巴洛克',
-    classical: '古典时期',
-    romantic: '浪漫派',
-    virtuoso: '炫技名曲',
+    classical: '古典名曲',
+    modern: '现代器乐',
+    ost: '影视原声',
+    pop: '流行音乐',
   },
   en: {
     beginner: 'Beginner',
     etude: 'Etudes',
-    baroque: 'Baroque',
     classical: 'Classical',
-    romantic: 'Romantic',
-    virtuoso: 'Virtuoso',
+    modern: 'Modern',
+    ost: 'Soundtracks',
+    pop: 'Pop',
   },
 };
 
@@ -220,18 +220,18 @@ export const VIOLIN_CATEGORY_BADGES_BY_LANG: Readonly<
   zh: {
     beginner: '启蒙',
     etude: '练习曲',
-    baroque: '巴洛克',
     classical: '古典',
-    romantic: '浪漫',
-    virtuoso: '炫技',
+    modern: '现代',
+    ost: '影视',
+    pop: '流行',
   },
   en: {
     beginner: 'Beginner',
     etude: 'Etude',
-    baroque: 'Baroque',
     classical: 'Classical',
-    romantic: 'Romantic',
-    virtuoso: 'Virtuoso',
+    modern: 'Modern',
+    ost: 'OST',
+    pop: 'Pop',
   },
 };
 
@@ -501,6 +501,10 @@ export interface UiTextBundle {
     highwaySpeed: string;
     reverbMix: string;
     footerHint: string;
+    doubleStop: string;
+    tripleStop: string;
+    quadrupleStop: string;
+    polyChordBadge: (maxPoly: number) => string;
   };
 }
 
@@ -795,6 +799,10 @@ const UI_TEXT_ZH: UiTextBundle = {
     highwaySpeed: '轨道流速',
     reverbMix: '音乐厅混响',
     footerHint: '打开曲目即可体验 3D 指板按弦与运弓演示，支持点击指板试音与 1–4 视角切换',
+    doubleStop: '双音',
+    tripleStop: '三音和弦',
+    quadrupleStop: '四音和弦',
+    polyChordBadge: (maxPoly: number) => (maxPoly >= 3 ? `${maxPoly}音和弦` : '双音 / 和弦'),
   },
 };
 
@@ -1089,6 +1097,10 @@ const UI_TEXT_EN: UiTextBundle = {
     highwaySpeed: 'Highway Speed',
     reverbMix: 'Hall Reverb',
     footerHint: 'Open a piece for 3D fingerboard & bowing playback, click strings to audition, or press 1–4 for cameras',
+    doubleStop: 'Double Stop',
+    tripleStop: 'Triple Stop',
+    quadrupleStop: 'Quadruple Stop',
+    polyChordBadge: (maxPoly: number) => (maxPoly >= 3 ? `${maxPoly}-Note Chords` : 'Double Stops'),
   },
 };
 

@@ -4,14 +4,15 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --test scripts/fingering_benchmark.test.mjs scripts/hand_planner.test.mjs scripts/chord_symbol.test.mjs scripts/module_preload.test.mjs scripts/sustain_pedal.test.mjs scripts/visualizer_settings.test.mjs scripts/app_version.test.mjs scripts/violin_fingering.test.mjs scripts/violin_audio.test.mjs scripts/violin_scores.test.mjs",
+    "test": "node --test scripts/fingering_benchmark.test.mjs scripts/hand_planner.test.mjs scripts/chord_symbol.test.mjs scripts/module_preload.test.mjs scripts/sustain_pedal.test.mjs scripts/visualizer_settings.test.mjs scripts/app_version.test.mjs scripts/violin_fingering.test.mjs scripts/violin_audio.test.mjs scripts/violin_scores.test.mjs scripts/violin_cache.test.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "generate:previews": "node scripts/generate_song_previews.mjs",
     "pack:previews": "node scripts/pack_song_previews.mjs",
     "check:hands": "node scripts/audit_hand_key_alignment.mjs",
-    "qa:check": "node scripts/qa_check.mjs"
+    "qa:check": "node scripts/qa_check.mjs",
+    "qa:violin": "node scripts/violin_qa_check.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",

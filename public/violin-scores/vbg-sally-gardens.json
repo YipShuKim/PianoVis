@@ -1,0 +1,1916 @@
+{
+  "id": "vbg-sally-gardens",
+  "slug": "down-by-the-salley-gardens-violin",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "jukedeck/nottingham-dataset",
+  "sourceFile": "ABC_cleaned/reelsr-t.abc",
+  "notes": [
+    {
+      "id": "vbg-sally-gardens-0",
+      "midi": 62,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-1",
+      "midi": 66,
+      "startBeat": 0.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-2",
+      "midi": 67,
+      "startBeat": 1,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-3",
+      "midi": 62,
+      "startBeat": 2,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-4",
+      "midi": 67,
+      "startBeat": 2.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-5",
+      "midi": 71,
+      "startBeat": 3,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-6",
+      "midi": 67,
+      "startBeat": 4,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-7",
+      "midi": 71,
+      "startBeat": 4.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-8",
+      "midi": 74,
+      "startBeat": 5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-9",
+      "midi": 71,
+      "startBeat": 5.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-10",
+      "midi": 76,
+      "startBeat": 6,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-11",
+      "midi": 71,
+      "startBeat": 6.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-12",
+      "midi": 74,
+      "startBeat": 7,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-13",
+      "midi": 71,
+      "startBeat": 7.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-14",
+      "midi": 69,
+      "startBeat": 8,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-15",
+      "midi": 71,
+      "startBeat": 8.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-16",
+      "midi": 74,
+      "startBeat": 9,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-17",
+      "midi": 71,
+      "startBeat": 10,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-18",
+      "midi": 74,
+      "startBeat": 10.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-19",
+      "midi": 76,
+      "startBeat": 11,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-20",
+      "midi": 78,
+      "startBeat": 11.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-21",
+      "midi": 79,
+      "startBeat": 12,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-22",
+      "midi": 76,
+      "startBeat": 12.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-23",
+      "midi": 74,
+      "startBeat": 13,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-24",
+      "midi": 71,
+      "startBeat": 13.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-25",
+      "midi": 69,
+      "startBeat": 14,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-26",
+      "midi": 71,
+      "startBeat": 14.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-27",
+      "midi": 67,
+      "startBeat": 15,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-28",
+      "midi": 64,
+      "startBeat": 15.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-29",
+      "midi": 62,
+      "startBeat": 16,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-30",
+      "midi": 64,
+      "startBeat": 16.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-31",
+      "midi": 67,
+      "startBeat": 17,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-32",
+      "midi": 62,
+      "startBeat": 18,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-33",
+      "midi": 67,
+      "startBeat": 18.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-34",
+      "midi": 71,
+      "startBeat": 19,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-35",
+      "midi": 67,
+      "startBeat": 20,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-36",
+      "midi": 71,
+      "startBeat": 20.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-37",
+      "midi": 74,
+      "startBeat": 21,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-38",
+      "midi": 71,
+      "startBeat": 21.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-39",
+      "midi": 76,
+      "startBeat": 22,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-40",
+      "midi": 71,
+      "startBeat": 22.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-41",
+      "midi": 74,
+      "startBeat": 23,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-42",
+      "midi": 71,
+      "startBeat": 23.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-43",
+      "midi": 69,
+      "startBeat": 24,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-44",
+      "midi": 71,
+      "startBeat": 24.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-45",
+      "midi": 74,
+      "startBeat": 25,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-46",
+      "midi": 71,
+      "startBeat": 26,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-47",
+      "midi": 74,
+      "startBeat": 26.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-48",
+      "midi": 76,
+      "startBeat": 27,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-49",
+      "midi": 78,
+      "startBeat": 27.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-50",
+      "midi": 79,
+      "startBeat": 28,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-51",
+      "midi": 76,
+      "startBeat": 28.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-52",
+      "midi": 74,
+      "startBeat": 29,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-53",
+      "midi": 71,
+      "startBeat": 29.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-54",
+      "midi": 69,
+      "startBeat": 30,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-55",
+      "midi": 71,
+      "startBeat": 30.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-56",
+      "midi": 67,
+      "startBeat": 31,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-57",
+      "midi": 62,
+      "startBeat": 32,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-58",
+      "midi": 66,
+      "startBeat": 32.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-59",
+      "midi": 74,
+      "startBeat": 33,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-60",
+      "midi": 71,
+      "startBeat": 33.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-61",
+      "midi": 69,
+      "startBeat": 34,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-62",
+      "midi": 71,
+      "startBeat": 34.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-63",
+      "midi": 67,
+      "startBeat": 35,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-64",
+      "midi": 71,
+      "startBeat": 36,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-65",
+      "midi": 72,
+      "startBeat": 36.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-66",
+      "midi": 74,
+      "startBeat": 37,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-67",
+      "midi": 79,
+      "startBeat": 37.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-68",
+      "midi": 79,
+      "startBeat": 38,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-69",
+      "midi": 78,
+      "startBeat": 38.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-70",
+      "midi": 79,
+      "startBeat": 39,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-71",
+      "midi": 74,
+      "startBeat": 40,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-72",
+      "midi": 79,
+      "startBeat": 40.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-73",
+      "midi": 79,
+      "startBeat": 41,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-74",
+      "midi": 83,
+      "startBeat": 42,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-sally-gardens-75",
+      "midi": 79,
+      "startBeat": 42.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-76",
+      "midi": 81,
+      "startBeat": 43,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-77",
+      "midi": 79,
+      "startBeat": 43.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-78",
+      "midi": 76,
+      "startBeat": 44,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-79",
+      "midi": 74,
+      "startBeat": 44.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-80",
+      "midi": 76,
+      "startBeat": 45,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-81",
+      "midi": 81,
+      "startBeat": 45.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-82",
+      "midi": 81,
+      "startBeat": 46,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-83",
+      "midi": 79,
+      "startBeat": 46.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-84",
+      "midi": 81,
+      "startBeat": 47,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-85",
+      "midi": 76,
+      "startBeat": 48,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-86",
+      "midi": 79,
+      "startBeat": 48.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-87",
+      "midi": 81,
+      "startBeat": 49,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-88",
+      "midi": 83,
+      "startBeat": 50,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-sally-gardens-89",
+      "midi": 79,
+      "startBeat": 50.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-90",
+      "midi": 81,
+      "startBeat": 51,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-91",
+      "midi": 79,
+      "startBeat": 51.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-92",
+      "midi": 76,
+      "startBeat": 52,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-93",
+      "midi": 79,
+      "startBeat": 52.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-94",
+      "midi": 74,
+      "startBeat": 53,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-95",
+      "midi": 79,
+      "startBeat": 53.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-96",
+      "midi": 79,
+      "startBeat": 54,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-97",
+      "midi": 78,
+      "startBeat": 54.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-98",
+      "midi": 79,
+      "startBeat": 55,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-99",
+      "midi": 74,
+      "startBeat": 56,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-100",
+      "midi": 79,
+      "startBeat": 56.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-101",
+      "midi": 79,
+      "startBeat": 57,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-102",
+      "midi": 83,
+      "startBeat": 58,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-sally-gardens-103",
+      "midi": 79,
+      "startBeat": 58.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-104",
+      "midi": 81,
+      "startBeat": 59,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-105",
+      "midi": 79,
+      "startBeat": 59.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-106",
+      "midi": 76,
+      "startBeat": 60,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-107",
+      "midi": 74,
+      "startBeat": 60.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-108",
+      "midi": 74,
+      "startBeat": 61,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-109",
+      "midi": 71,
+      "startBeat": 62,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-110",
+      "midi": 74,
+      "startBeat": 62.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-111",
+      "midi": 76,
+      "startBeat": 63,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-112",
+      "midi": 78,
+      "startBeat": 63.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-113",
+      "midi": 79,
+      "startBeat": 64,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-114",
+      "midi": 76,
+      "startBeat": 64.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-115",
+      "midi": 74,
+      "startBeat": 65,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-116",
+      "midi": 71,
+      "startBeat": 65.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-117",
+      "midi": 72,
+      "startBeat": 66,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-118",
+      "midi": 69,
+      "startBeat": 66.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-119",
+      "midi": 67,
+      "startBeat": 67,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-120",
+      "midi": 71,
+      "startBeat": 68,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-121",
+      "midi": 72,
+      "startBeat": 68.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-122",
+      "midi": 74,
+      "startBeat": 69,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sally-gardens-123",
+      "midi": 71,
+      "startBeat": 69.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-124",
+      "midi": 72,
+      "startBeat": 70,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sally-gardens-125",
+      "midi": 69,
+      "startBeat": 70.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sally-gardens-126",
+      "midi": 67,
+      "startBeat": 71,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 36,
+      "marking": "mp"
+    },
+    {
+      "beat": 52,
+      "marking": "mf"
+    }
+  ],
+  "totalBeats": 72,
+  "pickupBeats": 1,
+  "preview": [
+    {
+      "s": 0,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.0075,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.0299,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.0448,
+      "d": 0.0149,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0672,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0821,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.097,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1119,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1269,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1493,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1642,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1791,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.194,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.209,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2239,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2388,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.2537,
+      "d": 0.0149,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2761,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2985,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.3134,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3284,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.3433,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3582,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3731,
+      "d": 0.0149,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3955,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4104,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4254,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4403,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.4552,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.4776,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.4925,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.5075,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.5224,
+      "d": 0.0149,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.5448,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.5597,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5746,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.597,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6119,
+      "d": 0.0149,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6343,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6493,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6642,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6791,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.694,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7164,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7313,
+      "d": 0.0149,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.7537,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7687,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7836,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7985,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8134,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.8358,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8507,
+      "d": 0.0149,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8731,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8881,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.903,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.9254,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.9403,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9552,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.9701,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.9851,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.0075,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.0299,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.0448,
+      "d": 0.0149,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0672,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0821,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.097,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1119,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1269,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1493,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1642,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1791,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.194,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.209,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2239,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2388,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.2537,
+      "d": 0.0149,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2761,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2985,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.3134,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3284,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.3433,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3582,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3731,
+      "d": 0.0149,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3955,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4104,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4254,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4403,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.4552,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.4776,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.4925,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.5075,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.5224,
+      "d": 0.0149,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.5448,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.5597,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5746,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.597,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6119,
+      "d": 0.0149,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6343,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6493,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6642,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6791,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.694,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7164,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7313,
+      "d": 0.0149,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.7537,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7687,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7836,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7985,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8134,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.8358,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8507,
+      "d": 0.0149,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8731,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8881,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.903,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.9254,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.9403,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9552,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.9701,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.9851,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 127,
+    "chordCount": 0,
+    "maxPolyphony": 1,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 62,
+    "maxMidi": 83,
+    "durationSec": 51.43,
+    "bpm": 84,
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "G",
+      "mode": "major",
+      "sharps": 1,
+      "labelZh": "G 大调 (1♯)",
+      "labelEn": "G Major (1♯)"
+    }
+  }
+}

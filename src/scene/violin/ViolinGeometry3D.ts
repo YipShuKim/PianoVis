@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type {
   ManualViolinNote,
   ViolinNotePlan,
@@ -7,6 +6,11 @@ import type {
   ViolinStringName,
   ViolinVisualizerSettings,
 } from '../../types/violin';
+import {
+  cloneModelSharingResources,
+  getCachedViolinModelTemplate,
+  isSharedViolinResource,
+} from '../../utils/violinModelCache';
 
 /** Open violin string MIDI pitches: G3, D4, A4, E5. */
 export const VIOLIN_OPEN_MIDI: readonly [number, number, number, number] = [55, 62, 69, 76];
@@ -344,15 +348,10 @@ export class ViolinGeometry3D {
   }
 
   private loadViolinGLB(maxAnisotropy: number, onLoaded?: () => void): void {
-    const loader = new GLTFLoader();
-    loader.load(
-      '/models/violin/violin.glb',
-      (gltf) => {
-        if (this.disposed) {
-          this.disposeObjectTree(gltf.scene);
-          return;
-        }
-        const model = gltf.scene;
+    void getCachedViolinModelTemplate()
+      .then((template) => {
+        if (this.disposed) return;
+        const model = cloneModelSharingResources(template);
         model.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(model);
         const size = new THREE.Vector3();
@@ -373,12 +372,16 @@ export class ViolinGeometry3D {
           for (const mat of mats) {
             if (mat instanceof THREE.MeshStandardMaterial) {
               mat.envMapIntensity = 1.15;
-              if (mat.map) {
+              if (mat.map && mat.map.anisotropy < maxAnisotropy) {
                 mat.map.anisotropy = maxAnisotropy;
                 mat.map.needsUpdate = true;
               }
-              if (mat.normalMap) mat.normalMap.anisotropy = maxAnisotropy;
-              if (mat.roughnessMap) mat.roughnessMap.anisotropy = maxAnisotropy;
+              if (mat.normalMap && mat.normalMap.anisotropy < maxAnisotropy) {
+                mat.normalMap.anisotropy = maxAnisotropy;
+              }
+              if (mat.roughnessMap && mat.roughnessMap.anisotropy < maxAnisotropy) {
+                mat.roughnessMap.anisotropy = maxAnisotropy;
+              }
               mat.needsUpdate = true;
               this.glbMaterials.push(mat);
             }
@@ -387,14 +390,12 @@ export class ViolinGeometry3D {
 
         this.glbRoot.add(model);
         onLoaded?.();
-      },
-      undefined,
-      () => {
+      })
+      .catch(() => {
         if (this.disposed) return;
         this.buildFallbackSilhouette();
         onLoaded?.();
-      },
-    );
+      });
   }
 
   private buildFallbackSilhouette(): void {
@@ -667,6 +668,8 @@ export class ViolinGeometry3D {
   public update(
     dt: number,
     elapsedTime: number,
+    currentBeat: number,
+    effectiveBpm: number,
     activePlans: ViolinNotePlan[],
     manualNotes: ManualViolinNote[],
     settings: ViolinVisualizerSettings,
@@ -679,13 +682,19 @@ export class ViolinGeometry3D {
     const stringActive = [false, false, false, false];
     const stringStopT = [0, 0, 0, 0];
     const stringTargetEnergy = [0, 0, 0, 0];
+    const msPerBeat = 60000 / Math.max(30, effectiveBpm || 100);
 
     for (const plan of activePlans) {
       const si = plan.stringIndex;
-      stringActive[si] = true;
+      const elapsedMs = Math.max(0, (currentBeat - plan.startBeat) * msPerBeat);
+      const rollMs = plan.chordRollOffsetMs ?? 0;
       const t = 1 - Math.pow(2, -Math.max(0, plan.semitoneOffset) / 12);
       stringStopT[si] = Math.max(stringStopT[si], t);
-      stringTargetEnergy[si] = Math.max(stringTargetEnergy[si], clamp(plan.velocity, 0.35, 1.0));
+      // On rolled 3/4-note chords, ignite each string as the bow hair catches it low -> high
+      if (rollMs <= 5 || elapsedMs >= rollMs - 8) {
+        stringActive[si] = true;
+        stringTargetEnergy[si] = Math.max(stringTargetEnergy[si], clamp(plan.velocity, 0.35, 1.0));
+      }
     }
 
     for (const mn of manualNotes) {
@@ -853,12 +862,17 @@ export class ViolinGeometry3D {
   private disposeObjectTree(root: THREE.Object3D): void {
     root.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
-      node.geometry?.dispose();
+      // Never dispose shared cached GLB BufferGeometry or Texture resources
+      if (node.geometry && !isSharedViolinResource(node.geometry)) {
+        node.geometry.dispose();
+      }
       const mats = Array.isArray(node.material) ? node.material : [node.material];
       for (const mat of mats) {
-        if (!mat) continue;
+        if (!mat || isSharedViolinResource(mat)) continue;
         for (const val of Object.values(mat)) {
-          if (val instanceof THREE.Texture) val.dispose();
+          if (val instanceof THREE.Texture && !isSharedViolinResource(val)) {
+            val.dispose();
+          }
         }
         mat.dispose();
       }

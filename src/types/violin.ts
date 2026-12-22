@@ -2,6 +2,7 @@ import type {
   DifficultyGrade,
   KeySignature,
   PreviewNote,
+  SongCategory,
   SongDefinition,
   SongNames,
   TimeSignature,
@@ -28,13 +29,7 @@ export type ViolinCameraPreset =
   | 'fingerboard'
   | 'bowing';
 export type ViolinVisualMode = 'stage' | 'sheet';
-export type ViolinCategory =
-  | 'beginner'
-  | 'etude'
-  | 'baroque'
-  | 'classical'
-  | 'romantic'
-  | 'virtuoso';
+export type ViolinCategory = SongCategory;
 
 export interface ViolinNotePlan {
   noteId: string;
@@ -55,6 +50,10 @@ export interface ViolinNotePlan {
   /** Normalized expressive vibrato depth [0..1]. */
   vibratoDepth: number;
   isDoubleStop?: boolean;
+  /** Number of simultaneous notes in this chord onset (1 = single, 2 = double stop, 3/4 = chord). */
+  chordSize?: number;
+  /** Subtle low-to-high roll delay (ms) for 3/4-note violin chords across the curved bridge. */
+  chordRollOffsetMs?: number;
 }
 
 export interface ViolinSongCatalogEntry {
@@ -79,6 +78,11 @@ export interface ViolinSongCatalogEntry {
   techniqueFocus: string[];
   accentColor: string;
   previewNotes: PreviewNote[];
+  scoreUrl?: string;
+  maxPolyphony?: number;
+  chordCount?: number;
+  sourceRepo?: string;
+  popularityScore?: number;
   names?: SongNames;
   year?: string;
   eraOrStyle?: string;

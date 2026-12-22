@@ -13,10 +13,13 @@ import {
 
 const SCORES_MANIFEST_ASSET = 'scores-manifest.json';
 const AUDIO_DIR = path.resolve(SCORES_DIR, '..', 'audio');
+const MODELS_DIR = path.resolve(SCORES_DIR, '..', 'models');
+const VIOLIN_SCORES_DIR = path.resolve(SCORES_DIR, '..', 'violin-scores');
 
 interface BuildVersionState {
   previewsHash: string;
   audioHash: string;
+  modelsHash: string;
   manifestHash: string;
 }
 
@@ -24,7 +27,9 @@ interface ScoresManifestPayload {
   version: string;
   previewsHash: string;
   audioHash: string;
+  modelsHash?: string;
   scores: Record<string, string>;
+  violinScores?: Record<string, string>;
 }
 
 function sha256Short(input: string | Uint8Array, length = 8): string {
@@ -57,10 +62,25 @@ function computeAudioHash(): string {
   return hash.digest('hex').slice(0, 8);
 }
 
+export function computeModelsHash(modelsDir: string = MODELS_DIR): string {
+  const hash = crypto.createHash('sha256');
+  const relFiles: string[] = [];
+  collectFilesRecursive(modelsDir, modelsDir, relFiles);
+  const glbFiles = relFiles.filter((rel) => rel.toLowerCase().endsWith('.glb')).sort();
+  for (const rel of glbFiles) {
+    hash.update(rel);
+    hash.update('\n');
+    hash.update(fs.readFileSync(path.join(modelsDir, rel)));
+    hash.update('\n');
+  }
+  return hash.digest('hex').slice(0, 8);
+}
+
 function buildScoresManifest(previewsHash: string): {
   manifest: ScoresManifestPayload;
   json: string;
   audioHash: string;
+  modelsHash: string;
   manifestHash: string;
 } {
   const scores: Record<string, string> = {};
@@ -75,21 +95,39 @@ function buildScoresManifest(previewsHash: string): {
       scores[id] = sha256Short(buf, 8);
     }
   }
+  const violinScores: Record<string, string> = {};
+  let hasViolinScores = false;
+  if (fs.existsSync(VIOLIN_SCORES_DIR)) {
+    const files = fs
+      .readdirSync(VIOLIN_SCORES_DIR)
+      .filter((name) => name.endsWith('.json'))
+      .sort();
+    for (const file of files) {
+      const id = file.slice(0, -5);
+      const buf = fs.readFileSync(path.join(VIOLIN_SCORES_DIR, file));
+      violinScores[id] = sha256Short(buf, 8);
+      hasViolinScores = true;
+    }
+  }
   const audioHash = computeAudioHash();
+  const modelsHash = computeModelsHash();
   const manifestHash = sha256Short(
-    `${previewsHash}\n${audioHash}\n${JSON.stringify(scores)}`,
+    `${previewsHash}\n${audioHash}\n${modelsHash}\n${JSON.stringify(scores)}\n${JSON.stringify(violinScores)}`,
     12,
   );
   const manifest: ScoresManifestPayload = {
     version: manifestHash,
     previewsHash,
     audioHash,
+    modelsHash,
     scores,
+    ...(hasViolinScores ? { violinScores } : {}),
   };
   return {
     manifest,
     json: JSON.stringify(manifest),
     audioHash,
+    modelsHash,
     manifestHash,
   };
 }
@@ -122,10 +160,11 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
     const pack = ensureDevPack(warn);
     if (!cachedManifestJson) {
       const previewsHash = versionState.previewsHash || sha256Short(pack, 8);
-      const { json, audioHash, manifestHash } = buildScoresManifest(previewsHash);
+      const { json, audioHash, modelsHash, manifestHash } = buildScoresManifest(previewsHash);
       cachedManifestJson = json;
       versionState.previewsHash = previewsHash;
       versionState.audioHash = audioHash;
+      versionState.modelsHash = modelsHash;
       versionState.manifestHash = manifestHash;
     }
     return cachedManifestJson;
@@ -136,11 +175,13 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
     configureServer(server) {
       const sources = /[\\/]public[\\/]scores[\\/][^\\/]+\.json$|[\\/]builtinSongPreviews\.json$/;
       const audioSources = /[\\/]public[\\/]audio[\\/]/;
+      const modelSources = /[\\/]public[\\/]models[\\/]/;
+      const violinScoreSources = /[\\/]public[\\/]violin-scores[\\/][^\\/]+\.json$/;
       server.watcher.on('all', (_event, file) => {
         if (sources.test(file)) {
           cached = undefined;
           cachedManifestJson = undefined;
-        } else if (audioSources.test(file)) {
+        } else if (audioSources.test(file) || modelSources.test(file) || violinScoreSources.test(file)) {
           cachedManifestJson = undefined;
         }
       });
@@ -173,9 +214,10 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
       // A build fails on a missing or invalid preview instead of shipping blank covers.
       const source: Uint8Array = packSongPreviews(collectSongPreviews().entries);
       const previewsHash = sha256Short(source, 8);
-      const { json, audioHash, manifestHash } = buildScoresManifest(previewsHash);
+      const { json, audioHash, modelsHash, manifestHash } = buildScoresManifest(previewsHash);
       versionState.previewsHash = previewsHash;
       versionState.audioHash = audioHash;
+      versionState.modelsHash = modelsHash;
       versionState.manifestHash = manifestHash;
       this.emitFile({ type: 'asset', fileName: PREVIEW_ASSET, source });
       this.emitFile({ type: 'asset', fileName: SCORES_MANIFEST_ASSET, source: json });
@@ -208,6 +250,8 @@ function serviceWorkerVersion(versionState: BuildVersionState): Plugin {
         .update('\n')
         .update(versionState.audioHash)
         .update('\n')
+        .update(versionState.modelsHash)
+        .update('\n')
         .update(versionState.manifestHash)
         .update('\n')
         .update(source)
@@ -221,6 +265,7 @@ function serviceWorkerVersion(versionState: BuildVersionState): Plugin {
 const buildVersionState: BuildVersionState = {
   previewsHash: '',
   audioHash: '',
+  modelsHash: '',
   manifestHash: '',
 };
 

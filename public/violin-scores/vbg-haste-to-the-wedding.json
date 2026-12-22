@@ -1,0 +1,1592 @@
+{
+  "id": "vbg-haste-to-the-wedding",
+  "slug": "haste-to-the-wedding-fiddle-jig",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "cuthbertLab/music21",
+  "sourceFile": "music21/corpus/ryansMammoth/HasteToTheWeddingJig.abc",
+  "notes": [
+    {
+      "id": "vbg-haste-to-the-wedding-0",
+      "midi": 69,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-1",
+      "midi": 69,
+      "startBeat": 0.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-2",
+      "midi": 66,
+      "startBeat": 1,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-3",
+      "midi": 67,
+      "startBeat": 1.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-4",
+      "midi": 69,
+      "startBeat": 2,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-5",
+      "midi": 79,
+      "startBeat": 2.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-6",
+      "midi": 78,
+      "startBeat": 3,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-7",
+      "midi": 76,
+      "startBeat": 3.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-8",
+      "midi": 74,
+      "startBeat": 4,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-9",
+      "midi": 76,
+      "startBeat": 4.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-10",
+      "midi": 78,
+      "startBeat": 5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-11",
+      "midi": 74,
+      "startBeat": 5.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-12",
+      "midi": 71,
+      "startBeat": 6,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-13",
+      "midi": 69,
+      "startBeat": 6.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-14",
+      "midi": 66,
+      "startBeat": 7,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-15",
+      "midi": 69,
+      "startBeat": 7.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-16",
+      "midi": 69,
+      "startBeat": 8,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-17",
+      "midi": 74,
+      "startBeat": 8.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-18",
+      "midi": 66,
+      "startBeat": 9,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-19",
+      "midi": 64,
+      "startBeat": 9.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-20",
+      "midi": 66,
+      "startBeat": 10,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-21",
+      "midi": 64,
+      "startBeat": 10.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-22",
+      "midi": 64,
+      "startBeat": 11,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-23",
+      "midi": 66,
+      "startBeat": 12,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-24",
+      "midi": 67,
+      "startBeat": 12.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-25",
+      "midi": 69,
+      "startBeat": 12.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-26",
+      "midi": 66,
+      "startBeat": 13,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-27",
+      "midi": 67,
+      "startBeat": 13.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-28",
+      "midi": 69,
+      "startBeat": 14,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-29",
+      "midi": 81,
+      "startBeat": 14.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-30",
+      "midi": 78,
+      "startBeat": 15,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-31",
+      "midi": 76,
+      "startBeat": 15.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-32",
+      "midi": 74,
+      "startBeat": 16,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-33",
+      "midi": 76,
+      "startBeat": 16.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-34",
+      "midi": 78,
+      "startBeat": 17,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-35",
+      "midi": 74,
+      "startBeat": 17.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-36",
+      "midi": 71,
+      "startBeat": 18,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-37",
+      "midi": 69,
+      "startBeat": 18.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-38",
+      "midi": 66,
+      "startBeat": 19,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-39",
+      "midi": 69,
+      "startBeat": 19.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-40",
+      "midi": 78,
+      "startBeat": 20,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-41",
+      "midi": 81,
+      "startBeat": 20.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-42",
+      "midi": 78,
+      "startBeat": 21,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-43",
+      "midi": 74,
+      "startBeat": 21.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-44",
+      "midi": 74,
+      "startBeat": 22,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-45",
+      "midi": 74,
+      "startBeat": 22.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-46",
+      "midi": 74,
+      "startBeat": 23,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-47",
+      "midi": 78,
+      "startBeat": 24,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-48",
+      "midi": 79,
+      "startBeat": 24.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-49",
+      "midi": 81,
+      "startBeat": 24.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-50",
+      "midi": 78,
+      "startBeat": 25,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-51",
+      "midi": 81,
+      "startBeat": 25.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-52",
+      "midi": 81,
+      "startBeat": 26,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-53",
+      "midi": 78,
+      "startBeat": 26.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-54",
+      "midi": 81,
+      "startBeat": 27,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-55",
+      "midi": 83,
+      "startBeat": 27.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-56",
+      "midi": 79,
+      "startBeat": 28,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-57",
+      "midi": 83,
+      "startBeat": 28.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-58",
+      "midi": 83,
+      "startBeat": 29,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-59",
+      "midi": 81,
+      "startBeat": 29.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-60",
+      "midi": 79,
+      "startBeat": 30,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-61",
+      "midi": 78,
+      "startBeat": 30.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-62",
+      "midi": 79,
+      "startBeat": 31,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-63",
+      "midi": 81,
+      "startBeat": 31.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-64",
+      "midi": 81,
+      "startBeat": 32,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-65",
+      "midi": 79,
+      "startBeat": 32.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-66",
+      "midi": 78,
+      "startBeat": 33,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-67",
+      "midi": 76,
+      "startBeat": 33.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-68",
+      "midi": 78,
+      "startBeat": 34,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-69",
+      "midi": 76,
+      "startBeat": 34.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-70",
+      "midi": 76,
+      "startBeat": 35,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-71",
+      "midi": 78,
+      "startBeat": 35.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-72",
+      "midi": 79,
+      "startBeat": 36,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-73",
+      "midi": 81,
+      "startBeat": 36.5,
+      "durationBeats": 1.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-74",
+      "midi": 78,
+      "startBeat": 38,
+      "durationBeats": 1.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-75",
+      "midi": 76,
+      "startBeat": 39.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-76",
+      "midi": 74,
+      "startBeat": 40,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-77",
+      "midi": 76,
+      "startBeat": 40.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-78",
+      "midi": 78,
+      "startBeat": 41,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-79",
+      "midi": 74,
+      "startBeat": 41.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-80",
+      "midi": 71,
+      "startBeat": 42,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-81",
+      "midi": 69,
+      "startBeat": 42.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-82",
+      "midi": 66,
+      "startBeat": 43,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-83",
+      "midi": 69,
+      "startBeat": 43.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-84",
+      "midi": 78,
+      "startBeat": 44,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-85",
+      "midi": 81,
+      "startBeat": 44.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-86",
+      "midi": 78,
+      "startBeat": 45,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-87",
+      "midi": 74,
+      "startBeat": 45.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-88",
+      "midi": 74,
+      "startBeat": 46,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-89",
+      "midi": 74,
+      "startBeat": 46.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-haste-to-the-wedding-90",
+      "midi": 74,
+      "startBeat": 47,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 24,
+      "marking": "mp"
+    },
+    {
+      "beat": 36,
+      "marking": "mf"
+    }
+  ],
+  "totalBeats": 48,
+  "pickupBeats": 0.5,
+  "preview": [
+    {
+      "s": 0,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0104,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0313,
+      "d": 0.0104,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0417,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0625,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.0729,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.0938,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1042,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.125,
+      "d": 0.0104,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1354,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1563,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1667,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1875,
+      "d": 0.0104,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.1979,
+      "d": 0.0104,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2188,
+      "d": 0.0104,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2292,
+      "d": 0.0208,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2552,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2604,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2813,
+      "d": 0.0104,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2917,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3125,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3229,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.3438,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.3542,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.375,
+      "d": 0.0104,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3854,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4063,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4167,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4375,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4479,
+      "d": 0.0104,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4688,
+      "d": 0.0104,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.5,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5052,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5208,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5313,
+      "d": 0.0104,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5521,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5625,
+      "d": 0.0104,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5833,
+      "d": 0.0104,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5938,
+      "d": 0.0104,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.6146,
+      "d": 0.0104,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.625,
+      "d": 0.0104,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6458,
+      "d": 0.0104,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6563,
+      "d": 0.0104,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.6771,
+      "d": 0.0104,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6875,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.7083,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.7188,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7396,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.75,
+      "d": 0.0104,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7917,
+      "d": 0.0313,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.8229,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8438,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8542,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.875,
+      "d": 0.0104,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.8854,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9063,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9167,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9375,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9479,
+      "d": 0.0104,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.9688,
+      "d": 0.0104,
+      "m": 74,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0104,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0313,
+      "d": 0.0104,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0417,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0625,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.0729,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.0938,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1042,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.125,
+      "d": 0.0104,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1354,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1563,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1667,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1875,
+      "d": 0.0104,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.1979,
+      "d": 0.0104,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2188,
+      "d": 0.0104,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2292,
+      "d": 0.0208,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2552,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2604,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2813,
+      "d": 0.0104,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2917,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3125,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3229,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.3438,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.3542,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.375,
+      "d": 0.0104,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3854,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4063,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4167,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4375,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4479,
+      "d": 0.0104,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4688,
+      "d": 0.0104,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.5,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5052,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5208,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5313,
+      "d": 0.0104,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5521,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5625,
+      "d": 0.0104,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5833,
+      "d": 0.0104,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5938,
+      "d": 0.0104,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.6146,
+      "d": 0.0104,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.625,
+      "d": 0.0104,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6458,
+      "d": 0.0104,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6563,
+      "d": 0.0104,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.6771,
+      "d": 0.0104,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6875,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.7083,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.7188,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7396,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.75,
+      "d": 0.0104,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7917,
+      "d": 0.0313,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.8229,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8438,
+      "d": 0.0104,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8542,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.875,
+      "d": 0.0104,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.8854,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9063,
+      "d": 0.0104,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9167,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9375,
+      "d": 0.0104,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9479,
+      "d": 0.0104,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.9688,
+      "d": 0.0104,
+      "m": 74,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 91,
+    "chordCount": 0,
+    "maxPolyphony": 1,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 64,
+    "maxMidi": 83,
+    "durationSec": 25.71,
+    "bpm": 112,
+    "timeSignature": {
+      "numerator": 6,
+      "denominator": 8
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "major",
+      "sharps": 2,
+      "labelZh": "D 大调 (2♯)",
+      "labelEn": "D Major (2♯)"
+    }
+  }
+}

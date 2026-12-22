@@ -5976,7 +5976,7 @@ input:focus-visible {
   box-shadow: 0 2px 8px rgba(217, 119, 6, 0.28);
 }
 
-/* Violin category pill colors */
+/* Violin category pill colors (unified 6 categories) */
 .cat-pill.cat-violin-beginner {
   background: rgba(52, 211, 153, 0.14);
   color: #6ee7b7;
@@ -5987,22 +5987,22 @@ input:focus-visible {
   color: #7dd3fc;
   border-color: rgba(56, 189, 248, 0.34);
 }
-.cat-pill.cat-violin-baroque {
+.cat-pill.cat-violin-classical {
   background: rgba(212, 175, 55, 0.16);
   color: #fcd34d;
   border-color: rgba(212, 175, 55, 0.38);
 }
-.cat-pill.cat-violin-classical {
+.cat-pill.cat-violin-modern {
   background: rgba(167, 139, 250, 0.15);
   color: #c4b5fd;
   border-color: rgba(167, 139, 250, 0.36);
 }
-.cat-pill.cat-violin-romantic {
+.cat-pill.cat-violin-ost {
   background: rgba(251, 113, 133, 0.15);
   color: #fda4af;
   border-color: rgba(251, 113, 133, 0.36);
 }
-.cat-pill.cat-violin-virtuoso {
+.cat-pill.cat-violin-pop {
   background: rgba(245, 158, 11, 0.18);
   color: #fbbf24;
   border-color: rgba(245, 158, 11, 0.42);
@@ -6018,25 +6018,65 @@ input:focus-visible {
   color: #0369a1;
   border-color: rgba(2, 132, 199, 0.34);
 }
-[data-theme="light"] .cat-pill.cat-violin-baroque {
+[data-theme="light"] .cat-pill.cat-violin-classical {
   background: rgba(180, 125, 18, 0.13);
   color: #854d0e;
   border-color: rgba(180, 125, 18, 0.36);
 }
-[data-theme="light"] .cat-pill.cat-violin-classical {
+[data-theme="light"] .cat-pill.cat-violin-modern {
   background: rgba(124, 58, 237, 0.11);
   color: #6d28d9;
   border-color: rgba(124, 58, 237, 0.32);
 }
-[data-theme="light"] .cat-pill.cat-violin-romantic {
+[data-theme="light"] .cat-pill.cat-violin-ost {
   background: rgba(225, 29, 72, 0.11);
   color: #be123c;
   border-color: rgba(225, 29, 72, 0.32);
 }
-[data-theme="light"] .cat-pill.cat-violin-virtuoso {
+[data-theme="light"] .cat-pill.cat-violin-pop {
   background: rgba(217, 119, 6, 0.13);
   color: #b45309;
   border-color: rgba(217, 119, 6, 0.38);
+}
+
+/* Subtle Double-Stop / Chord Badge on Violin Cards & Stage HUD */
+.violin-poly-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: rgba(192, 132, 252, 0.16);
+  color: #e9d5ff;
+  border: 1px solid rgba(192, 132, 252, 0.38);
+  white-space: nowrap;
+}
+
+[data-theme="light"] .violin-poly-badge {
+  background: rgba(147, 51, 234, 0.1);
+  color: #6b21a8;
+  border-color: rgba(147, 51, 234, 0.32);
+}
+
+.violin-hud-chord-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(192, 132, 252, 0.22);
+  color: #f3e8ff;
+  border: 1px solid rgba(192, 132, 252, 0.48);
+  white-space: nowrap;
+}
+
+[data-theme="light"] .violin-hud-chord-badge {
+  background: rgba(147, 51, 234, 0.13);
+  color: #6b21a8;
+  border-color: rgba(147, 51, 234, 0.36);
 }
 
 /* Live Violin Stage HUD Pill */

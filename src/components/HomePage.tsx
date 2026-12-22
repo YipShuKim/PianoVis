@@ -477,14 +477,16 @@ SongCard.displayName = 'SongCard';
 
 type ViolinCategoryFilter = 'all' | ViolinCategory;
 
+const VIOLIN_PAGE_SIZE = 48;
+
 const VIOLIN_CATEGORY_TABS: readonly ViolinCategoryFilter[] = [
   'all',
   'beginner',
   'etude',
-  'baroque',
   'classical',
-  'romantic',
-  'virtuoso',
+  'modern',
+  'ost',
+  'pop',
 ];
 
 interface ViolinSongCardProps {
@@ -568,6 +570,18 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
         <p className="song-desc">{displayDesc}</p>
 
         <div className="song-focus-row">
+          {((entry.chordCount ?? 0) > 0 || (entry.maxPolyphony ?? 1) >= 2) && (
+            <span
+              className="violin-poly-badge"
+              title={
+                lang === 'en'
+                  ? `Includes polyphonic stops (${entry.chordCount ?? 0} chord onsets, up to ${entry.maxPolyphony ?? 2} notes)`
+                  : `含双音/多音和弦（${entry.chordCount ?? 0} 处和弦，最高 ${entry.maxPolyphony ?? 2} 音）`
+              }
+            >
+              {t.violin.polyChordBadge(entry.maxPolyphony ?? 2)}
+            </span>
+          )}
           {entry.techniqueFocus.map((tag) => (
             <span key={tag} className="focus-tag">
               {tag}
@@ -638,8 +652,12 @@ export const HomePage: React.FC<HomePageProps> = ({
   const isViolin = instrument === 'violin';
   const [violinCategory, setViolinCategory] = useState<ViolinCategoryFilter>('all');
   const [violinDifficulty, setViolinDifficulty] = useState<DifficultyFilter>('all');
+  const [violinKeyFilter, setViolinKeyFilter] = useState<KeyFilter>('all');
+  const [violinArtist, setViolinArtist] = useState<string>('all');
+  const [violinArtistExpanded, setViolinArtistExpanded] = useState<boolean>(false);
   const [violinSort, setViolinSort] = useState<SortByMode>('popular');
   const [violinQuery, setViolinQuery] = useState<string>('');
+  const [violinPage, setViolinPage] = useState<number>(1);
   const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
   const englishMetaMap = useEnglishSongMeta(lang);
   const t = getUiText(lang);
@@ -1122,16 +1140,16 @@ export const HomePage: React.FC<HomePageProps> = ({
     else setLocalFilters(DEFAULT_HOME_FILTERS);
   }, [onFiltersChange]);
 
-  // Violin catalog filtering & sorting
+  // Violin catalog filtering, composer pills, popularity ranking & pagination
   const violinCategoryCounts = useMemo(() => {
     const counts: Record<ViolinCategoryFilter, number> = {
       all: VIOLIN_CATALOG.length,
       beginner: 0,
       etude: 0,
-      baroque: 0,
       classical: 0,
-      romantic: 0,
-      virtuoso: 0,
+      modern: 0,
+      ost: 0,
+      pop: 0,
     };
     for (const item of VIOLIN_CATALOG) {
       counts[item.category] = (counts[item.category] ?? 0) + 1;
@@ -1139,16 +1157,52 @@ export const HomePage: React.FC<HomePageProps> = ({
     return counts;
   }, []);
 
+  const showViolinArtistBar =
+    violinCategory === 'classical' ||
+    violinCategory === 'etude' ||
+    violinCategory === 'modern' ||
+    violinCategory === 'ost' ||
+    violinCategory === 'pop';
+
+  const violinArtistChips = useMemo(() => {
+    if (!showViolinArtistBar) return [];
+    const map = new Map<string, { name: string; label: string; count: number }>();
+    for (const entry of VIOLIN_CATALOG) {
+      if (entry.category !== violinCategory) continue;
+      const key = extractDisplayArtist(entry.composer);
+      if (!key) continue;
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(key, {
+          name: key,
+          label: formatComposerForLang(key, lang),
+          count: 1,
+        });
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => b.count - a.count || a.label.localeCompare(b.label),
+    );
+  }, [showViolinArtistBar, violinCategory, lang]);
+
   const filteredViolinSongs = useMemo(() => {
     const variants = buildSearchVariants(violinQuery);
     const filtered = VIOLIN_CATALOG.filter((entry) => {
       if (violinCategory !== 'all' && entry.category !== violinCategory) return false;
+      if (showViolinArtistBar && violinArtist !== 'all') {
+        if (extractDisplayArtist(entry.composer) !== violinArtist) return false;
+      }
       if (violinDifficulty !== 'all') {
         if (typeof violinDifficulty === 'number') {
           if (entry.difficulty !== violinDifficulty) return false;
         } else if (!matchesDifficultyTier(entry.difficulty, violinDifficulty)) {
           return false;
         }
+      }
+      if (violinKeyFilter !== 'all') {
+        if (getKeyGroup(entry.keySignature.sharps) !== violinKeyFilter) return false;
       }
       if (variants.length > 0) {
         const hay = normalizeSearchText(
@@ -1164,10 +1218,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       if (violinSort === 'difficulty-asc') return a.difficulty - b.difficulty;
       if (violinSort === 'difficulty-desc') return b.difficulty - a.difficulty;
       if (violinSort === 'duration-asc') {
-        return a.totalBeats / a.bpm - b.totalBeats / b.bpm;
+        return a.totalBeats / Math.max(1, a.bpm) - b.totalBeats / Math.max(1, b.bpm);
       }
       if (violinSort === 'duration-desc') {
-        return b.totalBeats / b.bpm - a.totalBeats / a.bpm;
+        return b.totalBeats / Math.max(1, b.bpm) - a.totalBeats / Math.max(1, a.bpm);
       }
       if (violinSort === 'bpm-desc') return b.bpm - a.bpm;
       if (violinSort === 'title') {
@@ -1176,25 +1230,90 @@ export const HomePage: React.FC<HomePageProps> = ({
           lang === 'en' ? b.titleEn : b.titleZh,
         );
       }
-      // Popular: local play count boost, then natural catalog order
-      const pa = playCounts?.[a.id]?.count ?? 0;
-      const pb = playCounts?.[b.id]?.count ?? 0;
-      if (pa !== pb) return pb - pa;
+      // Popular: popularityScore + local browser play-count boost
+      const scoreA =
+        (a.popularityScore ?? 50) +
+        computeClickBoost(playCounts?.[a.id]?.count ?? 0);
+      const scoreB =
+        (b.popularityScore ?? 50) +
+        computeClickBoost(playCounts?.[b.id]?.count ?? 0);
+      if (scoreA !== scoreB) return scoreB - scoreA;
       return 0;
     });
-  }, [violinCategory, violinDifficulty, violinQuery, violinSort, lang, playCounts]);
+  }, [
+    violinCategory,
+    showViolinArtistBar,
+    violinArtist,
+    violinDifficulty,
+    violinKeyFilter,
+    violinQuery,
+    violinSort,
+    lang,
+    playCounts,
+  ]);
+
+  const violinTotalPages = Math.max(
+    1,
+    Math.ceil(filteredViolinSongs.length / VIOLIN_PAGE_SIZE),
+  );
+  const violinSafePage = Math.max(1, Math.min(violinPage, violinTotalPages));
+  const violinPageStart = (violinSafePage - 1) * VIOLIN_PAGE_SIZE;
+  const violinPageEnd = Math.min(
+    filteredViolinSongs.length,
+    violinPageStart + VIOLIN_PAGE_SIZE,
+  );
+  const pagedViolinSongs = useMemo(
+    () => filteredViolinSongs.slice(violinPageStart, violinPageEnd),
+    [filteredViolinSongs, violinPageStart, violinPageEnd],
+  );
+  const violinPageNumbers = useMemo<
+    (number | 'ellipsis-start' | 'ellipsis-end')[]
+  >(() => {
+    if (violinTotalPages <= 7) {
+      return Array.from({ length: violinTotalPages }, (_, i) => i + 1);
+    }
+    const pages: (number | 'ellipsis-start' | 'ellipsis-end')[] = [1];
+    const windowStart = Math.max(2, violinSafePage - 1);
+    const windowEnd = Math.min(violinTotalPages - 1, violinSafePage + 1);
+    if (windowStart > 2) pages.push('ellipsis-start');
+    for (let p = windowStart; p <= windowEnd; p++) pages.push(p);
+    if (windowEnd < violinTotalPages - 1) pages.push('ellipsis-end');
+    pages.push(violinTotalPages);
+    return pages;
+  }, [violinSafePage, violinTotalPages]);
+
+  const handleViolinPageChange = useCallback(
+    (nextPage: number) => {
+      const clamped = Math.max(1, Math.min(violinTotalPages, nextPage));
+      if (clamped === violinSafePage) return;
+      setViolinPage(clamped);
+      window.requestAnimationFrame(() => {
+        if (resultsTopRef.current) {
+          resultsTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (pageRef.current) {
+          pageRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    },
+    [violinSafePage, violinTotalPages],
+  );
 
   const hasActiveViolinFilters =
     violinCategory !== 'all' ||
+    violinArtist !== 'all' ||
     violinDifficulty !== 'all' ||
+    violinKeyFilter !== 'all' ||
     violinSort !== 'popular' ||
     violinQuery.trim().length > 0;
 
   const handleResetViolinFilters = useCallback(() => {
     setViolinCategory('all');
+    setViolinArtist('all');
     setViolinDifficulty('all');
+    setViolinKeyFilter('all');
     setViolinSort('popular');
     setViolinQuery('');
+    setViolinPage(1);
   }, []);
 
   return (
@@ -1347,7 +1466,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                         role="tab"
                         aria-selected={isActive}
                         className={`category-tab ${isActive ? 'active' : ''}`}
-                        onClick={() => setViolinCategory(cat)}
+                        onClick={() => {
+                          setViolinCategory(cat);
+                          setViolinArtist('all');
+                          setViolinArtistExpanded(false);
+                          setViolinPage(1);
+                        }}
                       >
                         <span>{tabLabel}</span>
                         <span className="tab-count">{violinCategoryCounts[cat]}</span>
@@ -1364,7 +1488,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                     type="text"
                     className="search-input"
                     value={violinQuery}
-                    onChange={(e) => setViolinQuery(e.target.value)}
+                    onChange={(e) => {
+                      setViolinQuery(e.target.value);
+                      setViolinPage(1);
+                    }}
                     placeholder={t.violin.searchPlaceholder}
                     aria-label={t.home.searchAria}
                   />
@@ -1389,7 +1516,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <select
                       className="sort-select"
                       value={violinSort}
-                      onChange={(e) => setViolinSort(e.target.value as SortByMode)}
+                      onChange={(e) => {
+                        setViolinSort(e.target.value as SortByMode);
+                        setViolinPage(1);
+                      }}
                       aria-label={lang === 'en' ? 'Sort' : '排序方式'}
                     >
                       {SORT_OPTIONS.map((opt) => (
@@ -1423,7 +1553,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <button
                       type="button"
                       className={`filter-chip ${violinDifficulty === 'all' ? 'active' : ''}`}
-                      onClick={() => setViolinDifficulty('all')}
+                      onClick={() => {
+                        setViolinDifficulty('all');
+                        setViolinPage(1);
+                      }}
                       aria-pressed={violinDifficulty === 'all'}
                     >
                       {lang === 'en' ? 'All Grades' : '全部'}
@@ -1435,9 +1568,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                           key={tier.id}
                           type="button"
                           className={`filter-chip tier-chip-${tier.colorToken} ${isActive ? 'active' : ''}`}
-                          onClick={() =>
-                            setViolinDifficulty(isActive ? 'all' : tier.id)
-                          }
+                          onClick={() => {
+                            setViolinDifficulty(isActive ? 'all' : tier.id);
+                            setViolinPage(1);
+                          }}
                           aria-pressed={isActive}
                         >
                           {lang === 'en' ? tier.labelEn : tier.labelZh}
@@ -1460,6 +1594,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           setViolinDifficulty(
                             val ? (Number(val) as DifficultyGrade) : 'all',
                           );
+                          setViolinPage(1);
                         }}
                         aria-label={lang === 'en' ? 'Select grade' : '选择级数'}
                       >
@@ -1473,6 +1608,37 @@ export const HomePage: React.FC<HomePageProps> = ({
                         ))}
                       </select>
                     </label>
+                  </div>
+
+                  <div className="filter-divider" aria-hidden="true" />
+
+                  <div
+                    className="chip-group"
+                    role="group"
+                    aria-label={lang === 'en' ? 'Key signature' : '调号筛选'}
+                  >
+                    {KEY_CHIPS.map((chip) => (
+                      <button
+                        key={chip.value}
+                        type="button"
+                        className={`filter-chip ${violinKeyFilter === chip.value ? 'active' : ''}`}
+                        onClick={() => {
+                          setViolinKeyFilter(chip.value);
+                          setViolinPage(1);
+                        }}
+                        aria-pressed={violinKeyFilter === chip.value}
+                      >
+                        {lang === 'en'
+                          ? chip.value === 'all'
+                            ? 'All Keys'
+                            : chip.value === 'natural'
+                              ? 'C / a'
+                              : chip.value === 'sharp'
+                                ? 'Sharps (♯)'
+                                : 'Flats (♭)'
+                          : chip.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -1731,14 +1897,117 @@ export const HomePage: React.FC<HomePageProps> = ({
             className="repertoire-section"
             aria-label={t.violin.repertoireHeading}
           >
+            {showViolinArtistBar && violinArtistChips.length > 0 && (
+              <div
+                className={`artist-filter-panel ${
+                  violinCategory === 'etude'
+                    ? 'is-etude'
+                    : violinCategory === 'modern'
+                      ? 'is-modern'
+                      : violinCategory === 'ost'
+                        ? 'is-ost'
+                        : violinCategory === 'classical'
+                          ? 'is-classical'
+                          : ''
+                }`}
+              >
+                <div className="artist-filter-head">
+                  <span className="artist-filter-title">
+                    <Users size={13} aria-hidden="true" />
+                    {violinCategory === 'etude'
+                      ? t.home.artistFilterEtude
+                      : violinCategory === 'modern'
+                        ? t.home.artistFilterModern
+                        : violinCategory === 'ost'
+                          ? t.home.artistFilterOst
+                          : violinCategory === 'classical'
+                            ? t.home.artistFilterClassical
+                            : t.home.artistFilterPop}
+                    <span className="artist-filter-meta">
+                      {lang === 'en'
+                        ? `${violinArtistChips.length}`
+                        : `共 ${violinArtistChips.length} 位`}
+                    </span>
+                  </span>
+                  {violinArtistChips.length > 10 && (
+                    <button
+                      type="button"
+                      className="artist-toggle-btn"
+                      onClick={() => setViolinArtistExpanded((prev) => !prev)}
+                      aria-expanded={violinArtistExpanded}
+                    >
+                      {violinArtistExpanded ? (
+                        <>
+                          {t.home.collapseArtists}
+                          <ChevronUp size={13} />
+                        </>
+                      ) : (
+                        <>
+                          {t.home.expandAllArtists(violinArtistChips.length)}
+                          <ChevronDown size={13} />
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+                <div className="artist-chip-list" role="group">
+                  <button
+                    type="button"
+                    className={`artist-chip ${violinArtist === 'all' ? 'active' : ''}`}
+                    onClick={() => {
+                      setViolinArtist('all');
+                      setViolinPage(1);
+                    }}
+                    aria-pressed={violinArtist === 'all'}
+                  >
+                    <span>
+                      {violinCategory === 'pop'
+                        ? t.home.allArtists
+                        : violinCategory === 'etude'
+                          ? t.home.allEtudes
+                          : t.home.allComposers}
+                    </span>
+                    <span className="artist-chip-count">
+                      {violinCategoryCounts[violinCategory]}
+                    </span>
+                  </button>
+                  {(violinArtistExpanded
+                    ? violinArtistChips
+                    : violinArtistChips.slice(0, 12)
+                  ).map((a) => {
+                    const isActive = violinArtist === a.name;
+                    return (
+                      <button
+                        key={a.name}
+                        type="button"
+                        className={`artist-chip ${isActive ? 'active' : ''}`}
+                        onClick={() => {
+                          setViolinArtist(isActive ? 'all' : a.name);
+                          setViolinPage(1);
+                        }}
+                        aria-pressed={isActive}
+                      >
+                        <span>{a.label}</span>
+                        <span className="artist-chip-count">{a.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div ref={resultsTopRef} className="section-header">
               <h2 className="section-title">
                 {t.violin.repertoireHeading}
                 <span className="section-count-pill">
-                  {t.home.showingCount(
-                    filteredViolinSongs.length,
-                    VIOLIN_CATALOG.length,
-                  )}
+                  {filteredViolinSongs.length > VIOLIN_PAGE_SIZE
+                    ? lang === 'en'
+                      ? `Showing ${violinPageStart + 1}–${violinPageEnd} of ${filteredViolinSongs.length}`
+                      : `显示 ${violinPageStart + 1}–${violinPageEnd} / 共 ${filteredViolinSongs.length} 首`
+                    : t.home.showingCount(
+                        filteredViolinSongs.length,
+                        VIOLIN_CATALOG.length,
+                      )}
                 </span>
               </h2>
             </div>
@@ -1763,7 +2032,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
             ) : (
               <div className="song-grid">
-                {filteredViolinSongs.map((entry) => (
+                {pagedViolinSongs.map((entry) => (
                   <ViolinSongCard
                     key={entry.id}
                     entry={entry}
@@ -1774,6 +2043,68 @@ export const HomePage: React.FC<HomePageProps> = ({
                   />
                 ))}
               </div>
+            )}
+
+            {filteredViolinSongs.length > VIOLIN_PAGE_SIZE && (
+              <nav
+                className="catalog-pagination"
+                aria-label={lang === 'en' ? 'Violin Pagination' : '小提琴曲库分页导航'}
+              >
+                <div className="pagination-info">
+                  {t.home.paginationSummary(
+                    filteredViolinSongs.length,
+                    violinSafePage,
+                    violinTotalPages,
+                    violinPageStart + 1,
+                    violinPageEnd,
+                  )}
+                </div>
+                <div className="pagination-controls">
+                  <button
+                    type="button"
+                    className="pagination-btn pagination-nav-btn"
+                    disabled={violinSafePage <= 1}
+                    onClick={() => handleViolinPageChange(violinSafePage - 1)}
+                    aria-label={t.home.prevPage}
+                  >
+                    <ChevronLeft size={14} />
+                    <span>{t.home.prevPage}</span>
+                  </button>
+
+                  {violinPageNumbers.map((token) =>
+                    typeof token === 'number' ? (
+                      <button
+                        key={token}
+                        type="button"
+                        className={`pagination-btn pagination-page-btn ${token === violinSafePage ? 'active' : ''}`}
+                        onClick={() => handleViolinPageChange(token)}
+                        aria-current={token === violinSafePage ? 'page' : undefined}
+                      >
+                        {token}
+                      </button>
+                    ) : (
+                      <span
+                        key={token}
+                        className="pagination-ellipsis"
+                        aria-hidden="true"
+                      >
+                        …
+                      </span>
+                    ),
+                  )}
+
+                  <button
+                    type="button"
+                    className="pagination-btn pagination-nav-btn"
+                    disabled={violinSafePage >= violinTotalPages}
+                    onClick={() => handleViolinPageChange(violinSafePage + 1)}
+                    aria-label={t.home.nextPage}
+                  >
+                    <span>{t.home.nextPage}</span>
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </nav>
             )}
           </section>
         ) : (

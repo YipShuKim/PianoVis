@@ -1,0 +1,2431 @@
+{
+  "id": "vbg-weber-hunters-chorus",
+  "slug": "weber-hunters-chorus-violin",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "baobach/abc_search",
+  "sourceFile": "database/abc/QmRSeB7i4oDDDroFo3t9mVSg5BCfVdgeifdjMWaaUdhAo4.abc",
+  "notes": [
+    {
+      "id": "vbg-weber-hunters-chorus-0",
+      "midi": 57,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-1",
+      "midi": 62,
+      "startBeat": 0.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-2",
+      "midi": 62,
+      "startBeat": 1.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-3",
+      "midi": 64,
+      "startBeat": 1.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-4",
+      "midi": 66,
+      "startBeat": 2,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-5",
+      "midi": 67,
+      "startBeat": 2.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-6",
+      "midi": 69,
+      "startBeat": 2.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-7",
+      "midi": 66,
+      "startBeat": 3.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-8",
+      "midi": 66,
+      "startBeat": 4,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-9",
+      "midi": 64,
+      "startBeat": 4.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-10",
+      "midi": 69,
+      "startBeat": 5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-11",
+      "midi": 64,
+      "startBeat": 5.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-12",
+      "midi": 69,
+      "startBeat": 6,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-13",
+      "midi": 66,
+      "startBeat": 6.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-14",
+      "midi": 67,
+      "startBeat": 6.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-15",
+      "midi": 66,
+      "startBeat": 7,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-16",
+      "midi": 64,
+      "startBeat": 7.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-17",
+      "midi": 62,
+      "startBeat": 7.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-18",
+      "midi": 57,
+      "startBeat": 8,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-19",
+      "midi": 62,
+      "startBeat": 8.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-20",
+      "midi": 62,
+      "startBeat": 9.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-21",
+      "midi": 64,
+      "startBeat": 9.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-22",
+      "midi": 66,
+      "startBeat": 10,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-23",
+      "midi": 67,
+      "startBeat": 10.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-24",
+      "midi": 69,
+      "startBeat": 10.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-25",
+      "midi": 66,
+      "startBeat": 11.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-26",
+      "midi": 66,
+      "startBeat": 12,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-27",
+      "midi": 64,
+      "startBeat": 12.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-28",
+      "midi": 69,
+      "startBeat": 13,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-29",
+      "midi": 64,
+      "startBeat": 13.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-30",
+      "midi": 69,
+      "startBeat": 14,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-31",
+      "midi": 62,
+      "startBeat": 14.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-32",
+      "midi": 66,
+      "startBeat": 15,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-33",
+      "midi": 69,
+      "startBeat": 15.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-34",
+      "midi": 74,
+      "startBeat": 15.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-35",
+      "midi": 69,
+      "startBeat": 16,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-36",
+      "midi": 69,
+      "startBeat": 16.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-37",
+      "midi": 69,
+      "startBeat": 16.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-38",
+      "midi": 66,
+      "startBeat": 17,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-39",
+      "midi": 66,
+      "startBeat": 17.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-40",
+      "midi": 66,
+      "startBeat": 17.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-41",
+      "midi": 74,
+      "startBeat": 18,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-42",
+      "midi": 74,
+      "startBeat": 18.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-43",
+      "midi": 74,
+      "startBeat": 18.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-44",
+      "midi": 69,
+      "startBeat": 19,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-45",
+      "midi": 69,
+      "startBeat": 19.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-46",
+      "midi": 69,
+      "startBeat": 19.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-47",
+      "midi": 78,
+      "startBeat": 20,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-48",
+      "midi": 78,
+      "startBeat": 20.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-49",
+      "midi": 78,
+      "startBeat": 20.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-50",
+      "midi": 76,
+      "startBeat": 21.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-51",
+      "midi": 74,
+      "startBeat": 21.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-52",
+      "midi": 73,
+      "startBeat": 22,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-53",
+      "midi": 71,
+      "startBeat": 22.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-54",
+      "midi": 69,
+      "startBeat": 22.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-55",
+      "midi": 66,
+      "startBeat": 23.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-56",
+      "midi": 69,
+      "startBeat": 24,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-57",
+      "midi": 69,
+      "startBeat": 24.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-58",
+      "midi": 69,
+      "startBeat": 24.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-59",
+      "midi": 66,
+      "startBeat": 25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-60",
+      "midi": 66,
+      "startBeat": 25.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-61",
+      "midi": 66,
+      "startBeat": 25.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-62",
+      "midi": 74,
+      "startBeat": 26,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-63",
+      "midi": 74,
+      "startBeat": 26.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-64",
+      "midi": 74,
+      "startBeat": 26.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-65",
+      "midi": 69,
+      "startBeat": 27,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-66",
+      "midi": 69,
+      "startBeat": 27.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-67",
+      "midi": 69,
+      "startBeat": 27.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-68",
+      "midi": 74,
+      "startBeat": 28,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-69",
+      "midi": 76,
+      "startBeat": 28.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-70",
+      "midi": 78,
+      "startBeat": 28.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-71",
+      "midi": 78,
+      "startBeat": 29,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-72",
+      "midi": 76,
+      "startBeat": 29.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-73",
+      "midi": 74,
+      "startBeat": 29.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-74",
+      "midi": 76,
+      "startBeat": 30,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-75",
+      "midi": 78,
+      "startBeat": 30.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-76",
+      "midi": 74,
+      "startBeat": 30.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-77",
+      "midi": 78,
+      "startBeat": 31,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-78",
+      "midi": 74,
+      "startBeat": 31.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-79",
+      "midi": 69,
+      "startBeat": 32,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-80",
+      "midi": 74,
+      "startBeat": 32.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-81",
+      "midi": 74,
+      "startBeat": 33.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-82",
+      "midi": 76,
+      "startBeat": 33.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-83",
+      "midi": 78,
+      "startBeat": 34,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-84",
+      "midi": 79,
+      "startBeat": 34.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-85",
+      "midi": 81,
+      "startBeat": 34.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-86",
+      "midi": 78,
+      "startBeat": 35.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-87",
+      "midi": 78,
+      "startBeat": 36,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-88",
+      "midi": 76,
+      "startBeat": 36.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-89",
+      "midi": 81,
+      "startBeat": 37,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-90",
+      "midi": 76,
+      "startBeat": 37.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-91",
+      "midi": 81,
+      "startBeat": 38,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-92",
+      "midi": 78,
+      "startBeat": 38.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-93",
+      "midi": 79,
+      "startBeat": 38.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-94",
+      "midi": 76,
+      "startBeat": 39,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-95",
+      "midi": 78,
+      "startBeat": 39.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-96",
+      "midi": 74,
+      "startBeat": 39.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-97",
+      "midi": 69,
+      "startBeat": 40,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-98",
+      "midi": 74,
+      "startBeat": 40.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-99",
+      "midi": 74,
+      "startBeat": 41.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-100",
+      "midi": 76,
+      "startBeat": 41.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-101",
+      "midi": 78,
+      "startBeat": 42,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-102",
+      "midi": 79,
+      "startBeat": 42.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-103",
+      "midi": 81,
+      "startBeat": 42.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-104",
+      "midi": 78,
+      "startBeat": 43.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-105",
+      "midi": 78,
+      "startBeat": 44,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-106",
+      "midi": 76,
+      "startBeat": 44.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-107",
+      "midi": 81,
+      "startBeat": 45,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-108",
+      "midi": 85,
+      "startBeat": 45.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-109",
+      "midi": 83,
+      "startBeat": 46,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-110",
+      "midi": 81,
+      "startBeat": 46.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-111",
+      "midi": 69,
+      "startBeat": 47,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-112",
+      "midi": 69,
+      "startBeat": 47.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-113",
+      "midi": 69,
+      "startBeat": 47.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-114",
+      "midi": 76,
+      "startBeat": 48,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-115",
+      "midi": 78,
+      "startBeat": 48.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-116",
+      "midi": 78,
+      "startBeat": 49,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-117",
+      "midi": 78,
+      "startBeat": 49.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-118",
+      "midi": 78,
+      "startBeat": 49.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-119",
+      "midi": 76,
+      "startBeat": 50,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-120",
+      "midi": 74,
+      "startBeat": 50.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-121",
+      "midi": 76,
+      "startBeat": 50.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-122",
+      "midi": 73,
+      "startBeat": 51,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-123",
+      "midi": 74,
+      "startBeat": 51.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-124",
+      "midi": 71,
+      "startBeat": 51.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-125",
+      "midi": 71,
+      "startBeat": 52,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-126",
+      "midi": 79,
+      "startBeat": 52.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-127",
+      "midi": 79,
+      "startBeat": 53,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-128",
+      "midi": 79,
+      "startBeat": 53.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-129",
+      "midi": 79,
+      "startBeat": 53.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-130",
+      "midi": 78,
+      "startBeat": 54,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-131",
+      "midi": 76,
+      "startBeat": 54.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-132",
+      "midi": 78,
+      "startBeat": 54.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-133",
+      "midi": 74,
+      "startBeat": 55,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-134",
+      "midi": 76,
+      "startBeat": 55.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-135",
+      "midi": 73,
+      "startBeat": 55.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-136",
+      "midi": 69,
+      "startBeat": 56,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-137",
+      "midi": 74,
+      "startBeat": 56.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-138",
+      "midi": 74,
+      "startBeat": 57.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-139",
+      "midi": 76,
+      "startBeat": 57.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-140",
+      "midi": 78,
+      "startBeat": 58,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-141",
+      "midi": 79,
+      "startBeat": 58.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-142",
+      "midi": 81,
+      "startBeat": 58.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-143",
+      "midi": 78,
+      "startBeat": 59.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-144",
+      "midi": 78,
+      "startBeat": 60,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-145",
+      "midi": 76,
+      "startBeat": 60.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-146",
+      "midi": 81,
+      "startBeat": 61,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-147",
+      "midi": 76,
+      "startBeat": 61.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-148",
+      "midi": 81,
+      "startBeat": 62,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-149",
+      "midi": 74,
+      "startBeat": 62.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-150",
+      "midi": 74,
+      "startBeat": 63.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-151",
+      "midi": 86,
+      "startBeat": 63.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-152",
+      "midi": 74,
+      "startBeat": 64.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-153",
+      "midi": 69,
+      "startBeat": 65.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-154",
+      "midi": 78,
+      "startBeat": 66,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-155",
+      "midi": 74,
+      "startBeat": 66.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-156",
+      "midi": 69,
+      "startBeat": 67.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-157",
+      "midi": 78,
+      "startBeat": 68,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-158",
+      "midi": 79,
+      "startBeat": 68.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-159",
+      "midi": 76,
+      "startBeat": 69,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-160",
+      "midi": 79,
+      "startBeat": 69.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-161",
+      "midi": 76,
+      "startBeat": 70,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-162",
+      "midi": 79,
+      "startBeat": 70.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-163",
+      "midi": 76,
+      "startBeat": 71,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-164",
+      "midi": 79,
+      "startBeat": 71.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-165",
+      "midi": 76,
+      "startBeat": 72,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-166",
+      "midi": 74,
+      "startBeat": 72.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-167",
+      "midi": 69,
+      "startBeat": 73.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-168",
+      "midi": 78,
+      "startBeat": 74,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-169",
+      "midi": 74,
+      "startBeat": 74.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-170",
+      "midi": 69,
+      "startBeat": 75.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-171",
+      "midi": 78,
+      "startBeat": 76,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-172",
+      "midi": 79,
+      "startBeat": 76.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-173",
+      "midi": 76,
+      "startBeat": 77,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-174",
+      "midi": 79,
+      "startBeat": 77.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-175",
+      "midi": 76,
+      "startBeat": 78,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-176",
+      "midi": 74,
+      "startBeat": 78.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-177",
+      "midi": 69,
+      "startBeat": 78.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-178",
+      "midi": 68,
+      "startBeat": 79,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-179",
+      "midi": 69,
+      "startBeat": 79.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-180",
+      "midi": 56,
+      "startBeat": 79.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1,
+      "accidental": "sharp"
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-181",
+      "midi": 57,
+      "startBeat": 79.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-182",
+      "midi": 59,
+      "startBeat": 80,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-weber-hunters-chorus-183",
+      "midi": 61,
+      "startBeat": 80.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 40,
+      "marking": "f"
+    },
+    {
+      "beat": 60,
+      "marking": "mf"
+    }
+  ],
+  "totalBeats": 80.5,
+  "pickupBeats": 0.5,
+  "preview": [
+    {
+      "s": 0,
+      "d": 0.008,
+      "m": 57,
+      "h": 1
+    },
+    {
+      "s": 0.0217,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.0311,
+      "d": 0.0124,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0559,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.0745,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.087,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.0994,
+      "d": 0.008,
+      "m": 57,
+      "h": 1
+    },
+    {
+      "s": 0.1211,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.1304,
+      "d": 0.0124,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1553,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.1739,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1894,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2019,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2143,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.2267,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.2422,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2547,
+      "d": 0.0124,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.2733,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2919,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.3043,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3168,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.3292,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3416,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.354,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3696,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3789,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3975,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4193,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4286,
+      "d": 0.0124,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.4534,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4783,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4876,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5031,
+      "d": 0.0124,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.5217,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5404,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.559,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5776,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5901,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6087,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6211,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.6335,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.646,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6615,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.677,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.6863,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7143,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7236,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7453,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.764,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7888,
+      "d": 0.0124,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8137,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.8385,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.8571,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8758,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8944,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9193,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9441,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9627,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.9783,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9876,
+      "d": 0.008,
+      "m": 56,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0,
+      "d": 0.008,
+      "m": 57,
+      "h": 1
+    },
+    {
+      "s": 0.0217,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.0311,
+      "d": 0.0124,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0559,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.0745,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.087,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.0994,
+      "d": 0.008,
+      "m": 57,
+      "h": 1
+    },
+    {
+      "s": 0.1211,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.1304,
+      "d": 0.0124,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1553,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.1739,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1894,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2019,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2143,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.2267,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.2422,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2547,
+      "d": 0.0124,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.2733,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2919,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.3043,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3168,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.3292,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3416,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.354,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3696,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3789,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3975,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4193,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4286,
+      "d": 0.0124,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.4534,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4783,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4876,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5031,
+      "d": 0.0124,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.5217,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5404,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.559,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5776,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5901,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6087,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6211,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.6335,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.646,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6615,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.677,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.6863,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7143,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7236,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7453,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.764,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7888,
+      "d": 0.0124,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8137,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.8385,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.8571,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8758,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8944,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9193,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9441,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9627,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.9783,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9876,
+      "d": 0.008,
+      "m": 56,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 184,
+    "chordCount": 1,
+    "maxPolyphony": 2,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 56,
+    "maxMidi": 86,
+    "durationSec": 41.64,
+    "bpm": 116,
+    "timeSignature": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "major",
+      "sharps": 2,
+      "labelZh": "D 大调 (2♯)",
+      "labelEn": "D Major (2♯)"
+    }
+  }
+}

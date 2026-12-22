@@ -6,11 +6,19 @@ const STATIC_CACHE = `${CACHE_PREFIX}static-${SW_VERSION}`;
 const PREVIEW_CACHE = `${CACHE_PREFIX}previews-v1`;
 const AUDIO_CACHE = `${CACHE_PREFIX}audio-v1`;
 const SCORE_CACHE = `${CACHE_PREFIX}scores-v1`;
-const ACTIVE_CACHES = new Set([STATIC_CACHE, PREVIEW_CACHE, AUDIO_CACHE, SCORE_CACHE]);
+const MODEL_CACHE = `${CACHE_PREFIX}models-v1`;
+const ACTIVE_CACHES = new Set([
+  STATIC_CACHE,
+  PREVIEW_CACHE,
+  AUDIO_CACHE,
+  SCORE_CACHE,
+  MODEL_CACHE,
+]);
 
 const PREVIEW_PATH = '/previews/song-previews.v1.bin';
 const PREVIEW_META_URL = '/__pianovis_preview_meta__';
 const AUDIO_META_URL = '/__pianovis_audio_meta__';
+const MODEL_META_URL = '/__pianovis_model_meta__';
 const MANIFEST_PATH = '/scores-manifest.json';
 const MANIFEST_META_URL = '/__pianovis_scores_manifest_meta__';
 const SCORE_LRU_META_URL = '/__pianovis_score_lru_meta__';
@@ -23,6 +31,8 @@ const MANIFEST_SYNC_THROTTLE_MS = 10_000;
 const MAX_STATIC_ENTRIES = 32;
 const MAX_STATIC_ASSET_BYTES = 3_000_000;
 const MAX_STATIC_TOTAL_BYTES = 8_000_000;
+const MAX_MODEL_ASSET_BYTES = 15_000_000;
+const MAX_MODEL_TOTAL_BYTES = 30_000_000;
 const MAX_SCORE_ENTRIES = 300;
 const MAX_SCORE_BYTES = 45_000_000;
 
@@ -40,28 +50,40 @@ function getBaseOrigin() {
 }
 
 function isHashedStaticAsset(pathname) {
-  return (
-    /^\/assets\/[^/]+\.(?:js|css)$/.test(pathname) ||
-    /^\/models\/hands\/[^/]+\.glb$/.test(pathname)
-  );
+  return /^\/assets\/[^/]+\.(?:js|css)$/.test(pathname);
+}
+
+function isModelAssetPath(pathname) {
+  return /^\/models\/(?:violin|hands)\/[^/]+\.glb$/.test(pathname);
 }
 
 function isScoreJsonPath(pathname) {
-  return /^\/scores\/[^/]+\.json$/.test(pathname);
+  return /^\/(?:scores|violin-scores)\/[^/]+\.json$/.test(pathname);
 }
 
 function isAudioAssetPath(pathname) {
   return /^\/audio\/(?:salamander\/[^/]+\.mp3|solfege\/[^/]+)$/.test(pathname);
 }
 
-function scoreIdFromPathname(pathname) {
-  const match = /^\/scores\/([^/]+)\.json$/.exec(pathname);
+function parseScorePathname(pathname) {
+  const match = /^\/(scores|violin-scores)\/([^/]+)\.json$/.exec(pathname);
   if (!match) return null;
+  let id = match[2];
   try {
-    return decodeURIComponent(match[1]);
+    id = decodeURIComponent(id);
   } catch {
-    return match[1];
+    // Keep raw segment
   }
+  return {
+    bucket: match[1] === 'violin-scores' ? 'violinScores' : 'scores',
+    prefix: `/${match[1]}/`,
+    id,
+  };
+}
+
+function scoreIdFromPathname(pathname) {
+  const parsed = parseScorePathname(pathname);
+  return parsed ? parsed.id : null;
 }
 
 function normalizeScorePathname(rawUrl) {
@@ -313,6 +335,74 @@ async function clearAudioCache(nextAudioHash) {
   }
 }
 
+async function readStoredModelsHash(cache) {
+  try {
+    const target = cache || (await caches.open(MODEL_CACHE));
+    const res = await target.match(MODEL_META_URL);
+    if (!res) return null;
+    const parsed = await res.json();
+    return parsed && typeof parsed.hash === 'string' ? parsed.hash : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeStoredModelsHash(cache, hash) {
+  if (!hash) return;
+  await cache.put(
+    MODEL_META_URL,
+    new Response(JSON.stringify({ hash, ts: Date.now() }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+}
+
+async function clearModelCache(nextModelsHash) {
+  await caches.delete(MODEL_CACHE);
+  if (nextModelsHash) {
+    const modelCache = await caches.open(MODEL_CACHE);
+    await writeStoredModelsHash(modelCache, nextModelsHash);
+  }
+}
+
+function isCacheableModelSize(bytes) {
+  return bytes > 0 && bytes <= MAX_MODEL_ASSET_BYTES;
+}
+
+async function putModelBounded(cache, pathname, response) {
+  const buf = await response.clone().arrayBuffer();
+  const bytes = buf.byteLength;
+  if (!isCacheableModelSize(bytes)) {
+    return false;
+  }
+
+  let existingBytes = 0;
+  const keys = await cache.keys();
+  const sizes = [];
+  for (const req of keys) {
+    const reqPathname = new URL(req.url).pathname;
+    if (reqPathname === MODEL_META_URL || reqPathname === pathname) continue;
+    const res = await cache.match(req);
+    const len = res ? (await res.arrayBuffer()).byteLength : 0;
+    existingBytes += len;
+    sizes.push({ req, len, pathname: reqPathname });
+  }
+
+  let projected = existingBytes + bytes;
+  for (const item of sizes) {
+    if (projected <= MAX_MODEL_TOTAL_BYTES) break;
+    await cache.delete(item.req);
+    projected -= item.len;
+  }
+
+  if (projected > MAX_MODEL_TOTAL_BYTES) {
+    return false;
+  }
+  await cache.put(pathname, response);
+  return true;
+}
+
 function runSerializedScoreLru(task) {
   scoreLruQueue = scoreLruQueue.then(task, task);
   return scoreLruQueue;
@@ -320,10 +410,23 @@ function runSerializedScoreLru(task) {
 
 function getManifestHashForPathname(pathname, manifest) {
   const activeManifest = manifest !== undefined ? manifest : latestManifest;
-  if (!activeManifest || !activeManifest.scores) return undefined;
-  const id = scoreIdFromPathname(pathname);
-  if (!id) return undefined;
-  const hash = activeManifest.scores[id];
+  if (!activeManifest) return undefined;
+  const parsed = parseScorePathname(pathname);
+  if (!parsed) return undefined;
+  if (parsed.bucket === 'violinScores') {
+    const vMap =
+      activeManifest.violinScores && typeof activeManifest.violinScores === 'object'
+        ? activeManifest.violinScores
+        : null;
+    const hash = vMap && typeof vMap[parsed.id] === 'string'
+      ? vMap[parsed.id]
+      : activeManifest.scores && typeof activeManifest.scores[parsed.id] === 'string'
+        ? activeManifest.scores[parsed.id]
+        : undefined;
+    return typeof hash === 'string' && hash ? hash : undefined;
+  }
+  if (!activeManifest.scores) return undefined;
+  const hash = activeManifest.scores[parsed.id];
   return typeof hash === 'string' && hash ? hash : undefined;
 }
 
@@ -387,6 +490,20 @@ function diffInvalidatedScoreUrls(prevManifest, nextManifest, lruEntries, cached
   const invalidated = new Set();
   const prevScores = prevManifest && prevManifest.scores ? prevManifest.scores : {};
   const nextScores = nextManifest && nextManifest.scores ? nextManifest.scores : {};
+  const hasPrevViolin = Boolean(
+    prevManifest &&
+      prevManifest.violinScores &&
+      typeof prevManifest.violinScores === 'object' &&
+      !Array.isArray(prevManifest.violinScores),
+  );
+  const hasNextViolin = Boolean(
+    nextManifest &&
+      nextManifest.violinScores &&
+      typeof nextManifest.violinScores === 'object' &&
+      !Array.isArray(nextManifest.violinScores),
+  );
+  const prevViolinScores = hasPrevViolin ? prevManifest.violinScores : {};
+  const nextViolinScores = hasNextViolin ? nextManifest.violinScores : {};
 
   // 1. Compare previous manifest hashes against incoming manifest hashes.
   for (const id of Object.keys(prevScores)) {
@@ -395,13 +512,28 @@ function diffInvalidatedScoreUrls(prevManifest, nextManifest, lruEntries, cached
       invalidated.add(`/scores/${id}.json`);
     }
   }
+  for (const id of Object.keys(prevViolinScores)) {
+    const nextHash = nextViolinScores[id];
+    if (typeof nextHash !== 'string' || nextHash !== prevViolinScores[id]) {
+      invalidated.add(`/violin-scores/${id}.json`);
+    }
+  }
 
   // 2. Inspect actual cached score entries (covers entries written before a manifest existed or with drifted hash).
   if (Array.isArray(lruEntries)) {
     for (const item of lruEntries) {
-      const id = scoreIdFromPathname(item.url);
-      if (!id) continue;
-      const nextHash = nextScores[id];
+      const parsed = parseScorePathname(item.url);
+      if (!parsed) continue;
+      if (parsed.bucket === 'violinScores') {
+        const nextHash = hasNextViolin ? nextViolinScores[parsed.id] : nextScores[parsed.id];
+        if (hasNextViolin && typeof nextHash !== 'string') {
+          invalidated.add(item.url);
+        } else if (typeof nextHash === 'string' && item.hash && item.hash !== nextHash) {
+          invalidated.add(item.url);
+        }
+        continue;
+      }
+      const nextHash = nextScores[parsed.id];
       if (typeof nextHash !== 'string') {
         invalidated.add(item.url);
       } else if (item.hash && item.hash !== nextHash) {
@@ -413,9 +545,15 @@ function diffInvalidatedScoreUrls(prevManifest, nextManifest, lruEntries, cached
   if (Array.isArray(cachedPathnames)) {
     for (const pathname of cachedPathnames) {
       if (!isScoreJsonPath(pathname)) continue;
-      const id = scoreIdFromPathname(pathname);
-      if (!id) continue;
-      const nextHash = nextScores[id];
+      const parsed = parseScorePathname(pathname);
+      if (!parsed) continue;
+      if (parsed.bucket === 'violinScores') {
+        if (hasNextViolin && typeof nextViolinScores[parsed.id] !== 'string') {
+          invalidated.add(pathname);
+        }
+        continue;
+      }
+      const nextHash = nextScores[parsed.id];
       if (typeof nextHash !== 'string') {
         invalidated.add(pathname);
       }
@@ -436,6 +574,7 @@ async function applyManifestDiff(nextManifest, options) {
   let invalidatedUrls = [];
   let prevPreviewsHash = null;
   let prevAudioHash = null;
+  let prevModelsHash = null;
 
   await runSerializedScoreLru(async () => {
     const cache = await caches.open(SCORE_CACHE);
@@ -445,6 +584,9 @@ async function applyManifestDiff(nextManifest, options) {
       : null;
     prevAudioHash = prevManifest && typeof prevManifest.audioHash === 'string'
       ? prevManifest.audioHash
+      : null;
+    prevModelsHash = prevManifest && typeof prevManifest.modelsHash === 'string'
+      ? prevManifest.modelsHash
       : null;
 
     const lruEntries = await readScoreLruMeta(cache);
@@ -533,11 +675,42 @@ async function applyManifestDiff(nextManifest, options) {
     }
   }
 
+  // Clear persistent 3D GLB model cache immediately if modelsHash changed.
+  const nextModelsHash =
+    typeof nextManifest.modelsHash === 'string' ? nextManifest.modelsHash : null;
+  let modelsHashChanged = false;
+  if (nextModelsHash) {
+    const modelCache = await caches.open(MODEL_CACHE);
+    const storedModelsHash = prevModelsHash || (await readStoredModelsHash(modelCache));
+    if (storedModelsHash && storedModelsHash !== nextModelsHash) {
+      await clearModelCache(nextModelsHash);
+      modelsHashChanged = true;
+      if (
+        typeof self !== 'undefined' &&
+        self.clients &&
+        typeof self.clients.matchAll === 'function'
+      ) {
+        try {
+          const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+          for (const client of clients) {
+            client.postMessage({
+              type: 'PIANOVIS_MODELS_INVALIDATED',
+              hash: nextModelsHash,
+            });
+          }
+        } catch {
+          // Ignore client broadcast errors
+        }
+      }
+    } else if (!storedModelsHash) {
+      await writeStoredModelsHash(modelCache, nextModelsHash);
+    }
+  }
+
   // Re-fetch affected scores that are currently visible on the active page.
   const refetchUrls = invalidatedUrls.filter((url) => {
     if (!currentPageSet.has(url)) return false;
-    const id = scoreIdFromPathname(url);
-    return Boolean(id && nextManifest.scores && typeof nextManifest.scores[id] === 'string');
+    return Boolean(getManifestHashForPathname(url, nextManifest));
   });
 
   if (refetchUrls.length > 0 && typeof fetch === 'function') {
@@ -565,6 +738,7 @@ async function applyManifestDiff(nextManifest, options) {
     refetchedUrls: refetchUrls,
     previewsHashChanged: Boolean(nextPreviewsHash && prevPreviewsHash && nextPreviewsHash !== prevPreviewsHash),
     audioHashChanged,
+    modelsHashChanged,
   };
 }
 
@@ -660,6 +834,27 @@ async function handleCacheFirstStatic(request, pathname) {
   const response = await fetch(request);
   if (isCacheableResponse(pathname, response)) {
     await putStaticBounded(cache, request, response.clone());
+  }
+  return response;
+}
+
+async function handleModelAsset(request, pathname) {
+  const cache = await caches.open(MODEL_CACHE);
+  const cached = await cache.match(pathname);
+  if (cached) return cached;
+
+  const response = await fetch(request, { credentials: 'same-origin' });
+  if (isCacheableResponse(pathname, response)) {
+    const stored = await putModelBounded(cache, pathname, response.clone());
+    if (stored) {
+      const storedHash = await readStoredModelsHash(cache);
+      if (!storedHash) {
+        const manifest = await readStoredManifest();
+        if (manifest && typeof manifest.modelsHash === 'string' && manifest.modelsHash) {
+          await writeStoredModelsHash(cache, manifest.modelsHash);
+        }
+      }
+    }
   }
   return response;
 }
@@ -821,6 +1016,11 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
 
     if (isHashedStaticAsset(pathname)) {
       event.respondWith(handleCacheFirstStatic(request, pathname));
+      return;
+    }
+
+    if (isModelAssetPath(pathname)) {
+      event.respondWith(handleModelAsset(request, pathname));
       return;
     }
 

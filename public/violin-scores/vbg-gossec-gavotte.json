@@ -1,0 +1,3310 @@
+{
+  "id": "vbg-gossec-gavotte",
+  "slug": "gossec-gavotte-violin",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "baobach/abc_search",
+  "sourceFile": "database/abc/QmPRynGaBAwTWL3TSvKHrsKfai2N34Bg3uppFbNjoahZru.abc",
+  "notes": [
+    {
+      "id": "vbg-gossec-gavotte-0",
+      "midi": 81,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-1",
+      "midi": 83,
+      "startBeat": 0.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-2",
+      "midi": 81,
+      "startBeat": 1,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-3",
+      "midi": 78,
+      "startBeat": 1.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-4",
+      "midi": 79,
+      "startBeat": 2,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-5",
+      "midi": 81,
+      "startBeat": 2.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-6",
+      "midi": 79,
+      "startBeat": 3,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-7",
+      "midi": 76,
+      "startBeat": 3.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-8",
+      "midi": 74,
+      "startBeat": 4,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-9",
+      "midi": 86,
+      "startBeat": 5,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-10",
+      "midi": 74,
+      "startBeat": 6,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-11",
+      "midi": 79,
+      "startBeat": 8,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-12",
+      "midi": 81,
+      "startBeat": 8.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-13",
+      "midi": 79,
+      "startBeat": 9,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-14",
+      "midi": 76,
+      "startBeat": 9.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-15",
+      "midi": 78,
+      "startBeat": 10,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-16",
+      "midi": 79,
+      "startBeat": 10.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-17",
+      "midi": 78,
+      "startBeat": 11,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-18",
+      "midi": 74,
+      "startBeat": 11.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-19",
+      "midi": 76,
+      "startBeat": 12,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-20",
+      "midi": 81,
+      "startBeat": 13,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-21",
+      "midi": 69,
+      "startBeat": 14,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-22",
+      "midi": 81,
+      "startBeat": 16,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-23",
+      "midi": 83,
+      "startBeat": 16.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-24",
+      "midi": 81,
+      "startBeat": 17,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-25",
+      "midi": 78,
+      "startBeat": 17.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-26",
+      "midi": 79,
+      "startBeat": 18,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-27",
+      "midi": 81,
+      "startBeat": 18.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-28",
+      "midi": 79,
+      "startBeat": 19,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-29",
+      "midi": 76,
+      "startBeat": 19.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-30",
+      "midi": 74,
+      "startBeat": 20,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-31",
+      "midi": 86,
+      "startBeat": 21,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-32",
+      "midi": 74,
+      "startBeat": 22,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-33",
+      "midi": 78,
+      "startBeat": 24,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-34",
+      "midi": 74,
+      "startBeat": 25,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-35",
+      "midi": 71,
+      "startBeat": 25.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-36",
+      "midi": 74,
+      "startBeat": 26,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-37",
+      "midi": 71,
+      "startBeat": 27,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-38",
+      "midi": 68,
+      "startBeat": 27.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "vbg-gossec-gavotte-39",
+      "midi": 69,
+      "startBeat": 28,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-40",
+      "midi": 81,
+      "startBeat": 29,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-41",
+      "midi": 69,
+      "startBeat": 30,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-42",
+      "midi": 76,
+      "startBeat": 32,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-43",
+      "midi": 79,
+      "startBeat": 32.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-44",
+      "midi": 78,
+      "startBeat": 33,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-45",
+      "midi": 81,
+      "startBeat": 33.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-46",
+      "midi": 79,
+      "startBeat": 34,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-47",
+      "midi": 78,
+      "startBeat": 34.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-48",
+      "midi": 76,
+      "startBeat": 35,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-49",
+      "midi": 74,
+      "startBeat": 35.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-50",
+      "midi": 73,
+      "startBeat": 36,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-51",
+      "midi": 76,
+      "startBeat": 37,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-52",
+      "midi": 79,
+      "startBeat": 38,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-53",
+      "midi": 78,
+      "startBeat": 40,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-54",
+      "midi": 81,
+      "startBeat": 40.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-55",
+      "midi": 79,
+      "startBeat": 41,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-56",
+      "midi": 83,
+      "startBeat": 41.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-57",
+      "midi": 81,
+      "startBeat": 42,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-58",
+      "midi": 79,
+      "startBeat": 42.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-59",
+      "midi": 78,
+      "startBeat": 43,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-60",
+      "midi": 76,
+      "startBeat": 43.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-61",
+      "midi": 74,
+      "startBeat": 44,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-62",
+      "midi": 78,
+      "startBeat": 45,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-63",
+      "midi": 81,
+      "startBeat": 46,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-64",
+      "midi": 83,
+      "startBeat": 48,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-65",
+      "midi": 81,
+      "startBeat": 48.5,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-66",
+      "midi": 81,
+      "startBeat": 49,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-67",
+      "midi": 79,
+      "startBeat": 49.5,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-68",
+      "midi": 79,
+      "startBeat": 50,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-69",
+      "midi": 78,
+      "startBeat": 50.5,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-70",
+      "midi": 78,
+      "startBeat": 51,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-71",
+      "midi": 76,
+      "startBeat": 51.5,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-72",
+      "midi": 76,
+      "startBeat": 52,
+      "durationBeats": 1,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-73",
+      "midi": 79,
+      "startBeat": 53,
+      "durationBeats": 1,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-74",
+      "midi": 83,
+      "startBeat": 54,
+      "durationBeats": 1,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-75",
+      "midi": 81,
+      "startBeat": 56,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-76",
+      "midi": 78,
+      "startBeat": 56.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-77",
+      "midi": 73,
+      "startBeat": 57,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-78",
+      "midi": 74,
+      "startBeat": 57.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-79",
+      "midi": 79,
+      "startBeat": 58,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-80",
+      "midi": 76,
+      "startBeat": 58.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-81",
+      "midi": 71,
+      "startBeat": 59,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-82",
+      "midi": 73,
+      "startBeat": 59.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-83",
+      "midi": 74,
+      "startBeat": 60,
+      "durationBeats": 1,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-84",
+      "midi": 86,
+      "startBeat": 61,
+      "durationBeats": 1,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-85",
+      "midi": 74,
+      "startBeat": 62,
+      "durationBeats": 1,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-86",
+      "midi": 69,
+      "startBeat": 64,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-87",
+      "midi": 78,
+      "startBeat": 64,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-88",
+      "midi": 69,
+      "startBeat": 65,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-89",
+      "midi": 78,
+      "startBeat": 65,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-90",
+      "midi": 69,
+      "startBeat": 66,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-91",
+      "midi": 79,
+      "startBeat": 66,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-92",
+      "midi": 69,
+      "startBeat": 67,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-93",
+      "midi": 79,
+      "startBeat": 67,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-94",
+      "midi": 74,
+      "startBeat": 68,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-95",
+      "midi": 81,
+      "startBeat": 68,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-96",
+      "midi": 86,
+      "startBeat": 68.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-97",
+      "midi": 83,
+      "startBeat": 69,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-98",
+      "midi": 86,
+      "startBeat": 69.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-99",
+      "midi": 81,
+      "startBeat": 70,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-100",
+      "midi": 66,
+      "startBeat": 72,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-101",
+      "midi": 69,
+      "startBeat": 72,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-102",
+      "midi": 74,
+      "startBeat": 72,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-103",
+      "midi": 66,
+      "startBeat": 73,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-104",
+      "midi": 69,
+      "startBeat": 73,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-105",
+      "midi": 74,
+      "startBeat": 73,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-106",
+      "midi": 69,
+      "startBeat": 74,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-107",
+      "midi": 73,
+      "startBeat": 74,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-108",
+      "midi": 76,
+      "startBeat": 74,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-109",
+      "midi": 69,
+      "startBeat": 75,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-110",
+      "midi": 73,
+      "startBeat": 75,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-111",
+      "midi": 76,
+      "startBeat": 75,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-112",
+      "midi": 74,
+      "startBeat": 76,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-113",
+      "midi": 78,
+      "startBeat": 76,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-114",
+      "midi": 81,
+      "startBeat": 76.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-115",
+      "midi": 80,
+      "startBeat": 76.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "vbg-gossec-gavotte-116",
+      "midi": 81,
+      "startBeat": 76.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-117",
+      "midi": 83,
+      "startBeat": 77,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-118",
+      "midi": 81,
+      "startBeat": 77.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-119",
+      "midi": 79,
+      "startBeat": 77.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "natural"
+    },
+    {
+      "id": "vbg-gossec-gavotte-120",
+      "midi": 78,
+      "startBeat": 77.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-121",
+      "midi": 76,
+      "startBeat": 78,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-122",
+      "midi": 69,
+      "startBeat": 78.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-123",
+      "midi": 73,
+      "startBeat": 79,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-124",
+      "midi": 69,
+      "startBeat": 79.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-125",
+      "midi": 71,
+      "startBeat": 80,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-126",
+      "midi": 74,
+      "startBeat": 81,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-127",
+      "midi": 71,
+      "startBeat": 81.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-128",
+      "midi": 83,
+      "startBeat": 82,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-129",
+      "midi": 71,
+      "startBeat": 83,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-130",
+      "midi": 69,
+      "startBeat": 84,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-131",
+      "midi": 74,
+      "startBeat": 85,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-132",
+      "midi": 69,
+      "startBeat": 85.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-133",
+      "midi": 81,
+      "startBeat": 86,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-134",
+      "midi": 69,
+      "startBeat": 87,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-135",
+      "midi": 76,
+      "startBeat": 88,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-136",
+      "midi": 79,
+      "startBeat": 88,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-137",
+      "midi": 69,
+      "startBeat": 89,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-138",
+      "midi": 74,
+      "startBeat": 90,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-139",
+      "midi": 78,
+      "startBeat": 90,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-140",
+      "midi": 69,
+      "startBeat": 91,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-141",
+      "midi": 76,
+      "startBeat": 92,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-142",
+      "midi": 76,
+      "startBeat": 93,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-143",
+      "midi": 78,
+      "startBeat": 93.25,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-144",
+      "midi": 79,
+      "startBeat": 93.5,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-145",
+      "midi": 78,
+      "startBeat": 93.75,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-146",
+      "midi": 76,
+      "startBeat": 94,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-147",
+      "midi": 79,
+      "startBeat": 96,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-148",
+      "midi": 79,
+      "startBeat": 97,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-149",
+      "midi": 78,
+      "startBeat": 97.25,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-150",
+      "midi": 76,
+      "startBeat": 97.5,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-151",
+      "midi": 74,
+      "startBeat": 97.75,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-152",
+      "midi": 73,
+      "startBeat": 98,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-153",
+      "midi": 85,
+      "startBeat": 99,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-154",
+      "midi": 86,
+      "startBeat": 100,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-155",
+      "midi": 69,
+      "startBeat": 101,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-156",
+      "midi": 74,
+      "startBeat": 102,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-157",
+      "midi": 79,
+      "startBeat": 104,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-158",
+      "midi": 79,
+      "startBeat": 105,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-159",
+      "midi": 78,
+      "startBeat": 105.25,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-160",
+      "midi": 76,
+      "startBeat": 105.5,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-161",
+      "midi": 74,
+      "startBeat": 105.75,
+      "durationBeats": 0.25,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-162",
+      "midi": 73,
+      "startBeat": 106,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-163",
+      "midi": 85,
+      "startBeat": 107,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-164",
+      "midi": 86,
+      "startBeat": 108,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-165",
+      "midi": 74,
+      "startBeat": 109,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-166",
+      "midi": 78,
+      "startBeat": 110,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-167",
+      "midi": 71,
+      "startBeat": 112,
+      "durationBeats": 1,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-168",
+      "midi": 74,
+      "startBeat": 113,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-169",
+      "midi": 73,
+      "startBeat": 113.25,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-170",
+      "midi": 71,
+      "startBeat": 113.5,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-171",
+      "midi": 69,
+      "startBeat": 113.75,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-172",
+      "midi": 67,
+      "startBeat": 114,
+      "durationBeats": 0.5,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-173",
+      "midi": 83,
+      "startBeat": 115,
+      "durationBeats": 0.5,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-174",
+      "midi": 69,
+      "startBeat": 116,
+      "durationBeats": 1,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-175",
+      "midi": 69,
+      "startBeat": 117,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-176",
+      "midi": 71,
+      "startBeat": 117.25,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-177",
+      "midi": 69,
+      "startBeat": 117.5,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-178",
+      "midi": 67,
+      "startBeat": 117.75,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-179",
+      "midi": 66,
+      "startBeat": 118,
+      "durationBeats": 0.5,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-180",
+      "midi": 81,
+      "startBeat": 119,
+      "durationBeats": 0.5,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-181",
+      "midi": 79,
+      "startBeat": 120,
+      "durationBeats": 1,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-182",
+      "midi": 83,
+      "startBeat": 121,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-183",
+      "midi": 81,
+      "startBeat": 121.25,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-184",
+      "midi": 79,
+      "startBeat": 121.5,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-185",
+      "midi": 78,
+      "startBeat": 121.75,
+      "durationBeats": 0.25,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-186",
+      "midi": 76,
+      "startBeat": 122,
+      "durationBeats": 0.5,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-187",
+      "midi": 85,
+      "startBeat": 123,
+      "durationBeats": 0.5,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-188",
+      "midi": 86,
+      "startBeat": 124,
+      "durationBeats": 1,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-189",
+      "midi": 74,
+      "startBeat": 125,
+      "durationBeats": 1,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-190",
+      "midi": 62,
+      "startBeat": 126,
+      "durationBeats": 1,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-191",
+      "midi": 81,
+      "startBeat": 128,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-192",
+      "midi": 83,
+      "startBeat": 128.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-193",
+      "midi": 81,
+      "startBeat": 129,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-194",
+      "midi": 78,
+      "startBeat": 129.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-195",
+      "midi": 79,
+      "startBeat": 130,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-196",
+      "midi": 81,
+      "startBeat": 130.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-197",
+      "midi": 79,
+      "startBeat": 131,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-198",
+      "midi": 76,
+      "startBeat": 131.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-199",
+      "midi": 74,
+      "startBeat": 132,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-200",
+      "midi": 86,
+      "startBeat": 133,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-201",
+      "midi": 74,
+      "startBeat": 134,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-202",
+      "midi": 79,
+      "startBeat": 136,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-203",
+      "midi": 81,
+      "startBeat": 136.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-204",
+      "midi": 79,
+      "startBeat": 137,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-205",
+      "midi": 76,
+      "startBeat": 137.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-206",
+      "midi": 78,
+      "startBeat": 138,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-207",
+      "midi": 79,
+      "startBeat": 138.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-208",
+      "midi": 78,
+      "startBeat": 139,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-209",
+      "midi": 74,
+      "startBeat": 139.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-210",
+      "midi": 76,
+      "startBeat": 140,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-211",
+      "midi": 81,
+      "startBeat": 141,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-212",
+      "midi": 69,
+      "startBeat": 142,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-213",
+      "midi": 81,
+      "startBeat": 144,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-214",
+      "midi": 83,
+      "startBeat": 144.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-215",
+      "midi": 81,
+      "startBeat": 145,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-216",
+      "midi": 78,
+      "startBeat": 145.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-217",
+      "midi": 79,
+      "startBeat": 146,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-218",
+      "midi": 81,
+      "startBeat": 146.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-219",
+      "midi": 79,
+      "startBeat": 147,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-220",
+      "midi": 76,
+      "startBeat": 147.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-221",
+      "midi": 74,
+      "startBeat": 148,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-222",
+      "midi": 86,
+      "startBeat": 149,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-223",
+      "midi": 74,
+      "startBeat": 150,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-224",
+      "midi": 78,
+      "startBeat": 152,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-225",
+      "midi": 74,
+      "startBeat": 153,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-226",
+      "midi": 71,
+      "startBeat": 153.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-227",
+      "midi": 74,
+      "startBeat": 154,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-228",
+      "midi": 71,
+      "startBeat": 155,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-229",
+      "midi": 68,
+      "startBeat": 155.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "vbg-gossec-gavotte-230",
+      "midi": 69,
+      "startBeat": 156,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-231",
+      "midi": 81,
+      "startBeat": 157,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-232",
+      "midi": 69,
+      "startBeat": 158,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-233",
+      "midi": 76,
+      "startBeat": 160,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-234",
+      "midi": 79,
+      "startBeat": 160.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-235",
+      "midi": 78,
+      "startBeat": 161,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-236",
+      "midi": 81,
+      "startBeat": 161.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-237",
+      "midi": 79,
+      "startBeat": 162,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-238",
+      "midi": 78,
+      "startBeat": 162.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-239",
+      "midi": 76,
+      "startBeat": 163,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-240",
+      "midi": 74,
+      "startBeat": 163.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-241",
+      "midi": 73,
+      "startBeat": 164,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-242",
+      "midi": 76,
+      "startBeat": 165,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-243",
+      "midi": 79,
+      "startBeat": 166,
+      "durationBeats": 1,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-244",
+      "midi": 78,
+      "startBeat": 168,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-245",
+      "midi": 81,
+      "startBeat": 168.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-246",
+      "midi": 79,
+      "startBeat": 169,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-247",
+      "midi": 83,
+      "startBeat": 169.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-248",
+      "midi": 81,
+      "startBeat": 170,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-249",
+      "midi": 79,
+      "startBeat": 170.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-250",
+      "midi": 78,
+      "startBeat": 171,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-251",
+      "midi": 76,
+      "startBeat": 171.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-252",
+      "midi": 74,
+      "startBeat": 172,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-253",
+      "midi": 78,
+      "startBeat": 173,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-254",
+      "midi": 81,
+      "startBeat": 174,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-255",
+      "midi": 83,
+      "startBeat": 176,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-256",
+      "midi": 81,
+      "startBeat": 176.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-257",
+      "midi": 81,
+      "startBeat": 177,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-258",
+      "midi": 79,
+      "startBeat": 177.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-259",
+      "midi": 79,
+      "startBeat": 178,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-260",
+      "midi": 78,
+      "startBeat": 178.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-261",
+      "midi": 78,
+      "startBeat": 179,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-262",
+      "midi": 76,
+      "startBeat": 179.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-263",
+      "midi": 76,
+      "startBeat": 180,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-264",
+      "midi": 79,
+      "startBeat": 181,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-265",
+      "midi": 83,
+      "startBeat": 182,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-266",
+      "midi": 81,
+      "startBeat": 184,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-267",
+      "midi": 78,
+      "startBeat": 184.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-268",
+      "midi": 73,
+      "startBeat": 185,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-269",
+      "midi": 74,
+      "startBeat": 185.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-270",
+      "midi": 79,
+      "startBeat": 186,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-271",
+      "midi": 76,
+      "startBeat": 186.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-272",
+      "midi": 71,
+      "startBeat": 187,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-gossec-gavotte-273",
+      "midi": 73,
+      "startBeat": 187.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-274",
+      "midi": 74,
+      "startBeat": 188,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-gossec-gavotte-275",
+      "midi": 86,
+      "startBeat": 189,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-gossec-gavotte-276",
+      "midi": 66,
+      "startBeat": 190,
+      "durationBeats": 2,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-gossec-gavotte-277",
+      "midi": 74,
+      "startBeat": 190,
+      "durationBeats": 2,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "p"
+    },
+    {
+      "beat": 40,
+      "marking": "mf"
+    },
+    {
+      "beat": 48,
+      "marking": "f"
+    },
+    {
+      "beat": 56,
+      "marking": "p"
+    },
+    {
+      "beat": 60,
+      "marking": "f"
+    },
+    {
+      "beat": 64,
+      "marking": "mf"
+    },
+    {
+      "beat": 80,
+      "marking": "p"
+    },
+    {
+      "beat": 112,
+      "marking": "pp"
+    },
+    {
+      "beat": 124,
+      "marking": "f"
+    },
+    {
+      "beat": 128,
+      "marking": "p"
+    },
+    {
+      "beat": 168,
+      "marking": "mf"
+    }
+  ],
+  "totalBeats": 192,
+  "preview": [
+    {
+      "s": 0.0108,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.0215,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.0323,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.0484,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.0645,
+      "d": 0.0108,
+      "m": 86,
+      "h": 1
+    },
+    {
+      "s": 0.0968,
+      "d": 0.0108,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.1075,
+      "d": 0.0108,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.129,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1398,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1452,
+      "d": 0.008,
+      "m": 86,
+      "h": 1
+    },
+    {
+      "s": 0.1613,
+      "d": 0.0108,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.1828,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1935,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2043,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2151,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2151,
+      "d": 0.0108,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2258,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.2339,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.2392,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.2473,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2581,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2796,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.2903,
+      "d": 0.0108,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.3118,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3333,
+      "d": 0.0108,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.3548,
+      "d": 0.0108,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.3763,
+      "d": 0.0108,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3871,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4113,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4167,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4516,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.457,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4624,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.4946,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.5269,
+      "d": 0.0108,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.543,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.5484,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5806,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6129,
+      "d": 0.0108,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6263,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6344,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.6559,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.672,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6774,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.7097,
+      "d": 0.008,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.7151,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7204,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7527,
+      "d": 0.0108,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7849,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.8011,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.8118,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.828,
+      "d": 0.0108,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8495,
+      "d": 0.0108,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8763,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.8925,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9032,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9247,
+      "d": 0.0108,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.957,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.9731,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9839,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0.0108,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.0215,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.0323,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.0484,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.0645,
+      "d": 0.0108,
+      "m": 86,
+      "h": 1
+    },
+    {
+      "s": 0.0968,
+      "d": 0.0108,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.1075,
+      "d": 0.0108,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.129,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1398,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1452,
+      "d": 0.008,
+      "m": 86,
+      "h": 1
+    },
+    {
+      "s": 0.1613,
+      "d": 0.0108,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.1828,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1935,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2043,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2151,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2151,
+      "d": 0.0108,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2258,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.2339,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.2392,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.2473,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2581,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2796,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.2903,
+      "d": 0.0108,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.3118,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3333,
+      "d": 0.0108,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.3548,
+      "d": 0.0108,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.3763,
+      "d": 0.0108,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3871,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4113,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4167,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4516,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.457,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4624,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.4946,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.5269,
+      "d": 0.0108,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.543,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.5484,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5806,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6129,
+      "d": 0.0108,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6263,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6344,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.6559,
+      "d": 0.0108,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.672,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6774,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.7097,
+      "d": 0.008,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.7151,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7204,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7527,
+      "d": 0.0108,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7849,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.8011,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.8118,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.828,
+      "d": 0.0108,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8495,
+      "d": 0.0108,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8763,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.8925,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9032,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9247,
+      "d": 0.0108,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.957,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.9731,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9839,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 278,
+    "chordCount": 13,
+    "maxPolyphony": 3,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 62,
+    "maxMidi": 86,
+    "durationSec": 99.31,
+    "bpm": 116,
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "major",
+      "sharps": 2,
+      "labelZh": "D 大调 (2♯)",
+      "labelEn": "D Major (2♯)"
+    }
+  }
+}

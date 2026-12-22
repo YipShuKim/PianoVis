@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type {
   BowDirection,
   ManualViolinNote,
@@ -7,6 +6,11 @@ import type {
   ViolinStringIndex,
   ViolinVisualizerSettings,
 } from '../../types/violin';
+import {
+  cloneModelSharingResources,
+  getCachedBowModelTemplate,
+  isSharedViolinResource,
+} from '../../utils/violinModelCache';
 import {
   BOW_CONTACT_Z,
   VIOLIN_STRING_COLORS,
@@ -171,21 +175,16 @@ export class ViolinBow3D {
   }
 
   private loadBowGLB(onLoaded?: () => void): void {
-    const loader = new GLTFLoader();
-    loader.load(
-      '/models/violin/bow.glb',
-      (gltf) => {
-        if (this.disposed) {
-          this.disposeObjectTree(gltf.scene);
-          return;
-        }
-        const model = gltf.scene;
+    void getCachedBowModelTemplate()
+      .then((template) => {
+        if (this.disposed) return;
+        const model = cloneModelSharingResources(template);
         // Align bow along X-axis (frog at +X, tip at -X) with horsehair ribbon on Y = 0
         model.scale.setScalar(BOW_GLB_SCALE);
         model.rotation.y = Math.PI / 2;
         model.position.set(0, -BOW_HAIR_RAW_Y * BOW_GLB_SCALE, 0);
 
-        // Upgrade GLB materials to authentic Pernambuco / Ebony / Silver / Horsehair PBR finish
+        // Upgrade per-instance cloned materials to authentic Pernambuco / Ebony / Silver / Horsehair PBR finish
         model.traverse((node) => {
           if (!(node instanceof THREE.Mesh)) return;
           node.castShadow = true;
@@ -193,39 +192,35 @@ export class ViolinBow3D {
           const name = node.name || '';
           const pbr = new THREE.MeshPhysicalMaterial({ envMapIntensity: 1.1 });
           if (name.includes('Object_5')) {
-            // Cambered Pernambuco wood stick
             pbr.color.setHex(0x6e2110);
             pbr.roughness = 0.24;
             pbr.metalness = 0.04;
             pbr.clearcoat = 0.85;
             pbr.clearcoatRoughness = 0.16;
           } else if (name.includes('Object_6')) {
-            // Stretched white horsehair ribbon
             pbr.color.setHex(0xf8f4e8);
             pbr.emissive.setHex(0xfff6e0);
             pbr.emissiveIntensity = 0.08;
             pbr.roughness = 0.52;
             pbr.metalness = 0.02;
           } else if (name.includes('Object_3')) {
-            // Silver-wound grip & tension screw
             pbr.color.setHex(0xdbe2ea);
             pbr.roughness = 0.22;
             pbr.metalness = 0.92;
           } else if (name.includes('Object_4')) {
-            // Leather thumb wrap
             pbr.color.setHex(0x1f1916);
             pbr.roughness = 0.66;
             pbr.metalness = 0.06;
           } else {
-            // Ebony frog
             pbr.color.setHex(0x15161b);
             pbr.roughness = 0.30;
             pbr.metalness = 0.10;
             pbr.clearcoat = 0.45;
           }
-          // Dispose original basic material(s) before replacing
           const oldMats = Array.isArray(node.material) ? node.material : [node.material];
-          for (const om of oldMats) om?.dispose();
+          for (const om of oldMats) {
+            if (om && !isSharedViolinResource(om)) om.dispose();
+          }
           node.material = pbr;
           this.glbMaterials.push(pbr);
           this.materials.push(pbr);
@@ -233,14 +228,12 @@ export class ViolinBow3D {
 
         this.bowAssembly.add(model);
         onLoaded?.();
-      },
-      undefined,
-      () => {
+      })
+      .catch(() => {
         if (this.disposed) return;
         this.buildFallbackBow();
         onLoaded?.();
-      },
-    );
+      });
   }
 
   private buildFallbackBow(): void {
@@ -301,6 +294,7 @@ export class ViolinBow3D {
     dt: number,
     elapsedTime: number,
     currentBeat: number,
+    effectiveBpm: number,
     isPlaying: boolean,
     activePlans: ViolinNotePlan[],
     manualNotes: ManualViolinNote[],
@@ -322,15 +316,51 @@ export class ViolinBow3D {
     let activeColorHex = 0xfbbf24;
     let bowDir: BowDirection = this.lastBowDir;
     let isPizzicato = false;
+    let isRollingChord = false;
 
     if (hasPlans) {
-      let sumString = 0;
-      for (const p of activePlans) sumString += p.stringIndex;
-      targetStringFloat = sumString / activePlans.length;
+      // Determine string plane angle:
+      // - 1 note: exact string index
+      // - 2-note double stop: exact midpoint plane between both strings
+      // - 3/4-note chord: smooth low-to-high bridge roll over ~115-130ms, sustaining on upper pair
+      const msPerBeat = 60000 / Math.max(30, effectiveBpm || 100);
+      let minStr = 3;
+      let maxStr = 0;
+      let sumStr = 0;
+      let maxRollMs = 0;
+      let earliestStartBeat = Infinity;
+      const chordStrings: number[] = [];
+
+      for (let i = 0; i < activePlans.length; i++) {
+        const p = activePlans[i];
+        const si = p.stringIndex;
+        sumStr += si;
+        if (si < minStr) minStr = si;
+        if (si > maxStr) maxStr = si;
+        if (!chordStrings.includes(si)) chordStrings.push(si);
+        if ((p.chordRollOffsetMs ?? 0) > maxRollMs) maxRollMs = p.chordRollOffsetMs ?? 0;
+        if (p.startBeat < earliestStartBeat) earliestStartBeat = p.startBeat;
+      }
+
+      const isMultiChord = chordStrings.length >= 3 || maxRollMs > 5;
+      if (isMultiChord && chordStrings.length >= 2) {
+        chordStrings.sort((a, b) => a - b);
+        const lowPairMid = (chordStrings[0] + chordStrings[1]) * 0.5;
+        const highPairMid =
+          (chordStrings[chordStrings.length - 2] + chordStrings[chordStrings.length - 1]) * 0.5;
+        const elapsedMs = Math.max(0, (currentBeat - earliestStartBeat) * msPerBeat);
+        const rollDurationMs = clamp(Math.max(115, maxRollMs + 38), 105, 140);
+        const rollT = clamp(elapsedMs / rollDurationMs, 0, 1);
+        const smoothRollT = rollT * rollT * (3 - 2 * rollT);
+        targetStringFloat = lowPairMid + (highPairMid - lowPairMid) * smoothRollT;
+        isRollingChord = rollT < 1;
+      } else {
+        targetStringFloat = sumStr / activePlans.length;
+      }
 
       const primary = activePlans[0];
       bowDir = primary.bowDirection;
-      activeColorHex = VIOLIN_STRING_COLORS[primary.stringIndex];
+      activeColorHex = VIOLIN_STRING_COLORS[Math.round(clamp(targetStringFloat, 0, 3)) as ViolinStringIndex];
       isPizzicato = primary.articulation === 'pizzicato';
 
       if (primary.noteId !== this.lastNoteId) {
@@ -394,7 +424,7 @@ export class ViolinBow3D {
       targetGlow = 0;
     }
 
-    const posRate = 1 - Math.exp(-dt / 0.075);
+    const posRate = 1 - Math.exp(-dt / (isRollingChord ? 0.036 : 0.075));
     const uRate = hasPlans ? 1 - Math.exp(-dt / 0.032) : 1 - Math.exp(-dt / 0.14);
 
     if (
@@ -471,7 +501,10 @@ export class ViolinBow3D {
   private disposeObjectTree(root: THREE.Object3D): void {
     root.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
-      node.geometry?.dispose();
+      // Never dispose shared cached GLB BufferGeometry resources
+      if (node.geometry && !isSharedViolinResource(node.geometry)) {
+        node.geometry.dispose();
+      }
     });
   }
 

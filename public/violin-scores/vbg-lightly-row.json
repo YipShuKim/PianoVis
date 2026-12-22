@@ -1,0 +1,1249 @@
+{
+  "id": "vbg-lightly-row",
+  "slug": "lightly-row-suzuki-violin",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "crescendoacademyec/inicio",
+  "sourceFile": "Transcripciones/Violin School/Volumen_01/02_Lightly_Row.musicxml",
+  "notes": [
+    {
+      "id": "vbg-lightly-row-0",
+      "midi": 76,
+      "startBeat": 0,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-1",
+      "midi": 73,
+      "startBeat": 1,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-2",
+      "midi": 73,
+      "startBeat": 2,
+      "durationBeats": 2,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-3",
+      "midi": 74,
+      "startBeat": 4,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-lightly-row-4",
+      "midi": 71,
+      "startBeat": 5,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-5",
+      "midi": 71,
+      "startBeat": 6,
+      "durationBeats": 2,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-6",
+      "midi": 69,
+      "startBeat": 8,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-7",
+      "midi": 71,
+      "startBeat": 9,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-8",
+      "midi": 73,
+      "startBeat": 10,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-9",
+      "midi": 74,
+      "startBeat": 11,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-lightly-row-10",
+      "midi": 76,
+      "startBeat": 12,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-11",
+      "midi": 76,
+      "startBeat": 13,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-12",
+      "midi": 76,
+      "startBeat": 14,
+      "durationBeats": 2,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-13",
+      "midi": 76,
+      "startBeat": 16,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-14",
+      "midi": 73,
+      "startBeat": 17,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-15",
+      "midi": 73,
+      "startBeat": 18,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-16",
+      "midi": 73,
+      "startBeat": 19,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-17",
+      "midi": 74,
+      "startBeat": 20,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-lightly-row-18",
+      "midi": 71,
+      "startBeat": 21,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-19",
+      "midi": 71,
+      "startBeat": 22,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-20",
+      "midi": 71,
+      "startBeat": 23,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-21",
+      "midi": 69,
+      "startBeat": 24,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-22",
+      "midi": 73,
+      "startBeat": 25,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-23",
+      "midi": 76,
+      "startBeat": 26,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-24",
+      "midi": 76,
+      "startBeat": 27,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-25",
+      "midi": 73,
+      "startBeat": 28,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-26",
+      "midi": 73,
+      "startBeat": 29,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-27",
+      "midi": 73,
+      "startBeat": 30,
+      "durationBeats": 2,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-28",
+      "midi": 71,
+      "startBeat": 32,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-29",
+      "midi": 71,
+      "startBeat": 33,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-30",
+      "midi": 71,
+      "startBeat": 34,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-31",
+      "midi": 71,
+      "startBeat": 35,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-32",
+      "midi": 71,
+      "startBeat": 36,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-33",
+      "midi": 73,
+      "startBeat": 37,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-34",
+      "midi": 74,
+      "startBeat": 38,
+      "durationBeats": 2,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-lightly-row-35",
+      "midi": 73,
+      "startBeat": 40,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-36",
+      "midi": 73,
+      "startBeat": 41,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-37",
+      "midi": 73,
+      "startBeat": 42,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-38",
+      "midi": 73,
+      "startBeat": 43,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-39",
+      "midi": 73,
+      "startBeat": 44,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-40",
+      "midi": 74,
+      "startBeat": 45,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-lightly-row-41",
+      "midi": 76,
+      "startBeat": 46,
+      "durationBeats": 2,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-42",
+      "midi": 76,
+      "startBeat": 48,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-43",
+      "midi": 73,
+      "startBeat": 49,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-44",
+      "midi": 73,
+      "startBeat": 50,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-45",
+      "midi": 73,
+      "startBeat": 51,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-46",
+      "midi": 74,
+      "startBeat": 52,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-lightly-row-47",
+      "midi": 71,
+      "startBeat": 53,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-48",
+      "midi": 71,
+      "startBeat": 54,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-49",
+      "midi": 71,
+      "startBeat": 55,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-50",
+      "midi": 69,
+      "startBeat": 56,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-51",
+      "midi": 73,
+      "startBeat": 57,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-52",
+      "midi": 76,
+      "startBeat": 58,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-53",
+      "midi": 76,
+      "startBeat": 59,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-lightly-row-54",
+      "midi": 73,
+      "startBeat": 60,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-55",
+      "midi": 73,
+      "startBeat": 61,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-lightly-row-56",
+      "midi": 73,
+      "startBeat": 62,
+      "durationBeats": 2,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 32,
+      "marking": "mp"
+    },
+    {
+      "beat": 48,
+      "marking": "mf"
+    }
+  ],
+  "totalBeats": 64,
+  "preview": [
+    {
+      "s": 0,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.0156,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.0313,
+      "d": 0.0313,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.0625,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0781,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0938,
+      "d": 0.0313,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.125,
+      "d": 0.0156,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1406,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1563,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.1719,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1875,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2031,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2188,
+      "d": 0.0313,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.25,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2656,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2813,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2969,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.3125,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3281,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3438,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3594,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.375,
+      "d": 0.0156,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3906,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.4063,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4219,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4375,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.4531,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.4688,
+      "d": 0.0313,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5156,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5313,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5469,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5625,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5781,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5938,
+      "d": 0.0313,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.625,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6406,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6563,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6719,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6875,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.7031,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7188,
+      "d": 0.0313,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.75,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7656,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.7813,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.7969,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.8125,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8281,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.8438,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.8594,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.875,
+      "d": 0.0156,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.8906,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.9063,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9219,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9375,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.9531,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.9688,
+      "d": 0.0312,
+      "m": 73,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.0156,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.0313,
+      "d": 0.0313,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.0625,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0781,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0938,
+      "d": 0.0313,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.125,
+      "d": 0.0156,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1406,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1563,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.1719,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1875,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2031,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2188,
+      "d": 0.0313,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.25,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2656,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2813,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2969,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.3125,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3281,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3438,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3594,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.375,
+      "d": 0.0156,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3906,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.4063,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4219,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4375,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.4531,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.4688,
+      "d": 0.0313,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5156,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5313,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5469,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5625,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5781,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5938,
+      "d": 0.0313,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.625,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6406,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6563,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6719,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6875,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.7031,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7188,
+      "d": 0.0313,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.75,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7656,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.7813,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.7969,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.8125,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8281,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.8438,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.8594,
+      "d": 0.0156,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.875,
+      "d": 0.0156,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.8906,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.9063,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9219,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9375,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.9531,
+      "d": 0.0156,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.9688,
+      "d": 0.0312,
+      "m": 73,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 57,
+    "chordCount": 0,
+    "maxPolyphony": 1,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 69,
+    "maxMidi": 76,
+    "durationSec": 40,
+    "bpm": 96,
+    "timeSignature": {
+      "numerator": 2,
+      "denominator": 2
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "major",
+      "sharps": 3,
+      "labelZh": "A 大调 (3♯)",
+      "labelEn": "A Major (3♯)"
+    }
+  }
+}

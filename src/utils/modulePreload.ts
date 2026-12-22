@@ -1,6 +1,16 @@
 import { reportClientEvent } from './clientErrorLogger';
+import {
+  areViolinModelsCached,
+  clearViolinRuntimeCachesForTest,
+  invalidateViolinScoreCache,
+  MODEL_CACHE_NAME,
+  preloadViolinModels,
+} from './violinModelCache';
+
+export { MODEL_CACHE_NAME };
 
 export type VisualizerPageModule = typeof import('../components/VisualizerPage');
+export type ViolinVisualizerPageModule = typeof import('../components/ViolinVisualizerPage');
 
 export const HAND_MODEL_URLS = [
   '/models/hands/left.glb',
@@ -62,7 +72,9 @@ export interface ScoresManifest {
   version?: string;
   previewsHash?: string;
   audioHash?: string;
+  modelsHash?: string;
   scores: Record<string, string>;
+  violinScores?: Record<string, string>;
 }
 
 export interface ScoreLruEntry {
@@ -144,6 +156,21 @@ export interface LoadPlayerModuleOptions {
   allowSelfHealReload?: boolean;
   selfHealOptions?: SelfHealReloadOptions;
   online?: boolean;
+}
+
+export interface LoadViolinPlayerModuleOptions {
+  signal?: AbortSignal;
+  loader?: () => Promise<ViolinVisualizerPageModule>;
+  retryDelayMs?: number;
+  allowSelfHealReload?: boolean;
+  selfHealOptions?: SelfHealReloadOptions;
+  online?: boolean;
+}
+
+export interface PreloadViolinAssetsOptions {
+  loader?: () => Promise<ViolinVisualizerPageModule>;
+  preloadModels?: () => Promise<unknown>;
+  saveData?: boolean;
 }
 
 export interface IdlePreloadOptions {
@@ -335,6 +362,8 @@ interface SharedScoreResponseData {
 
 let cachedPlayerModule: VisualizerPageModule | null = null;
 let inFlightPlayerPromise: Promise<VisualizerPageModule> | null = null;
+let cachedViolinPlayerModule: ViolinVisualizerPageModule | null = null;
+let inFlightViolinPlayerPromise: Promise<ViolinVisualizerPageModule> | null = null;
 let handModelsWarmed = false;
 let silentPreloadingCount = 0;
 let activeManagedLoads = 0;
@@ -354,13 +383,23 @@ const scoresInvalidatedListeners = new Set<(urls: string[]) => void>();
 const defaultPlayerLoader = (): Promise<VisualizerPageModule> =>
   import('../components/VisualizerPage');
 
+const defaultViolinPlayerLoader = (): Promise<ViolinVisualizerPageModule> =>
+  import('../components/ViolinVisualizerPage');
+
 export function getCachedPlayerModule(): VisualizerPageModule | null {
   return cachedPlayerModule;
+}
+
+export function getCachedViolinPlayerModule(): ViolinVisualizerPageModule | null {
+  return cachedViolinPlayerModule;
 }
 
 export function resetPlayerModuleCacheForTest(): void {
   cachedPlayerModule = null;
   inFlightPlayerPromise = null;
+  cachedViolinPlayerModule = null;
+  inFlightViolinPlayerPromise = null;
+  clearViolinRuntimeCachesForTest();
   handModelsWarmed = false;
   silentPreloadingCount = 0;
   activeManagedLoads = 0;
@@ -635,6 +674,120 @@ export async function loadPlayerModule(
   }
 }
 
+export async function preloadViolinAssets(
+  options?: PreloadViolinAssetsOptions,
+): Promise<boolean> {
+  const saveData = options?.saveData ?? isSaveDataEnabled();
+  if (saveData) {
+    return false;
+  }
+
+  const loader = options?.loader ?? defaultViolinPlayerLoader;
+  const runPreloadModels = options?.preloadModels ?? (() => preloadViolinModels({ saveData: false }));
+
+  silentPreloadingCount += 1;
+  try {
+    const moduleTask = cachedViolinPlayerModule
+      ? Promise.resolve(cachedViolinPlayerModule)
+      : (inFlightViolinPlayerPromise ??= loader()
+          .then((mod) => {
+            cachedViolinPlayerModule = mod;
+            return mod;
+          })
+          .finally(() => {
+            inFlightViolinPlayerPromise = null;
+          }));
+
+    const [modResult, modelResult] = await Promise.allSettled([
+      moduleTask,
+      runPreloadModels(),
+    ]);
+    return modResult.status === 'fulfilled' && modelResult.status === 'fulfilled';
+  } catch {
+    return false;
+  } finally {
+    silentPreloadingCount = Math.max(0, silentPreloadingCount - 1);
+  }
+}
+
+export async function loadViolinPlayerModule(
+  options: LoadViolinPlayerModuleOptions = {},
+): Promise<ViolinVisualizerPageModule> {
+  if (cachedViolinPlayerModule) {
+    return cachedViolinPlayerModule;
+  }
+
+  const loader = options.loader ?? defaultViolinPlayerLoader;
+  const retryDelayMs = options.retryDelayMs ?? PLAYER_MODULE_RETRY_DELAY_MS;
+  const allowSelfHealReload = options.allowSelfHealReload !== false;
+  const online = options.online ?? isBrowserOnline();
+
+  activeManagedLoads += 1;
+  try {
+    const runOnce = async (reuseInFlight: boolean): Promise<ViolinVisualizerPageModule> => {
+      if (cachedViolinPlayerModule) return cachedViolinPlayerModule;
+      if (reuseInFlight && inFlightViolinPlayerPromise) {
+        return inFlightViolinPlayerPromise;
+      }
+      const promise = loader()
+        .then((mod) => {
+          cachedViolinPlayerModule = mod;
+          return mod;
+        })
+        .finally(() => {
+          if (inFlightViolinPlayerPromise === promise) {
+            inFlightViolinPlayerPromise = null;
+          }
+        });
+      inFlightViolinPlayerPromise = promise;
+      return promise;
+    };
+
+    try {
+      return await runOnce(true);
+    } catch (firstErr) {
+      if (options.signal?.aborted || isAbortError(firstErr)) {
+        throw firstErr;
+      }
+
+      const retryable = isDynamicImportError(firstErr) || isNetworkLoadError(firstErr);
+      let finalErr: unknown = firstErr;
+
+      if (retryable && online) {
+        try {
+          await delayAbortable(retryDelayMs, options.signal);
+          return await runOnce(false);
+        } catch (secondErr) {
+          if (options.signal?.aborted || isAbortError(secondErr)) {
+            throw secondErr;
+          }
+          finalErr = secondErr;
+        }
+      }
+
+      if (allowSelfHealReload && isDynamicImportError(finalErr) && online) {
+        const reloaded = trySelfHealReload({
+          ...options.selfHealOptions,
+          online,
+        });
+        if (reloaded) {
+          reportClientEvent('module_preload_reload', {
+            message: extractErrorMessages(finalErr)[0] || 'violin_dynamic_import_reload',
+            meta: {
+              path: normalizePathname(options.selfHealOptions?.pathname),
+            },
+          });
+          throw new PlayerModuleReloadingError();
+        }
+      }
+
+      throw finalErr;
+    }
+  } finally {
+    activeManagedLoads = Math.max(0, activeManagedLoads - 1);
+  }
+}
+
 function normalizeScorePathname(rawUrl: string): string {
   try {
     const base = typeof window !== 'undefined' && window.location?.origin
@@ -646,14 +799,27 @@ function normalizeScorePathname(rawUrl: string): string {
   }
 }
 
-function extractScoreIdFromUrl(pathname: string): string | null {
-  const match = /^\/scores\/([^/]+)\.json$/.exec(pathname);
-  if (!match) return null;
+function isScorePathname(pathname: string): boolean {
+  return /^\/(?:scores|violin-scores)\/[^/]+\.json$/.test(pathname);
+}
+
+function extractExpectedScoreHash(
+  pathname: string,
+  manifest?: ScoresManifest | null,
+): string | undefined {
+  if (!manifest) return undefined;
+  const match = /^\/(scores|violin-scores)\/([^/]+)\.json$/.exec(pathname);
+  if (!match) return undefined;
+  let id = match[2];
   try {
-    return decodeURIComponent(match[1]);
+    id = decodeURIComponent(id);
   } catch {
-    return match[1];
+    // Keep raw segment
   }
+  if (match[1] === 'violin-scores') {
+    return manifest.violinScores?.[id] ?? manifest.scores?.[id];
+  }
+  return manifest.scores?.[id];
 }
 
 function isValidScoresManifest(value: unknown): value is ScoresManifest {
@@ -816,8 +982,7 @@ async function readFreshCachedScore(
   if (!cached) return null;
 
   const activeManifest = manifest !== undefined ? manifest : cachedScoresManifest;
-  const id = extractScoreIdFromUrl(pathname);
-  const expectedHash = id && activeManifest?.scores ? activeManifest.scores[id] : undefined;
+  const expectedHash = extractExpectedScoreHash(pathname, activeManifest);
   if (expectedHash) {
     const metaEntries = await readLocalScoreLruMeta(cache);
     const meta = metaEntries.find((entry) => entry.url === pathname);
@@ -938,8 +1103,7 @@ export async function fetchScoreJsonCached(
     const ct = (response.headers.get('content-type') || '').toLowerCase();
     if (ct.includes('json') && !ct.includes('text/html')) {
       const activeManifest = options.manifest !== undefined ? options.manifest : cachedScoresManifest;
-      const id = extractScoreIdFromUrl(pathname);
-      const expectedHash = id && activeManifest?.scores ? activeManifest.scores[id] : undefined;
+      const expectedHash = extractExpectedScoreHash(pathname, activeManifest);
       await writeLocalScoreWithLru(cache, pathname, response.clone(), expectedHash);
     }
   }
@@ -964,7 +1128,7 @@ export function prefetchSingleScore(
   if (saveData) return;
 
   const pathname = normalizeScorePathname(scoreUrl);
-  if (!/^\/scores\/[^/]+\.json$/.test(pathname)) return;
+  if (!isScorePathname(pathname)) return;
   if (inFlightScoreFetches.has(pathname)) return;
 
   const fetchFn = options?.fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
@@ -986,8 +1150,7 @@ export function prefetchSingleScore(
       }
       if (inFlightScoreFetches.has(pathname)) return;
       const activeManifest = options?.manifest !== undefined ? options.manifest : cachedScoresManifest;
-      const id = extractScoreIdFromUrl(pathname);
-      const expectedHash = id && activeManifest?.scores ? activeManifest.scores[id] : undefined;
+      const expectedHash = extractExpectedScoreHash(pathname, activeManifest);
       await startSharedScoreFetch(pathname, fetchFn, cache, expectedHash);
     } catch {
       // Ignore silent warmup errors
@@ -1031,6 +1194,7 @@ export function onScoresInvalidated(listener: (urls: string[]) => void): () => v
 
 function notifyScoresInvalidated(urls: string[]): void {
   if (urls.length === 0) return;
+  invalidateViolinScoreCache(urls);
   for (const listener of scoresInvalidatedListeners) {
     try {
       listener(urls);
@@ -1095,7 +1259,7 @@ function dedupeScoreUrls(scoreUrls: readonly string[]): string[] {
   for (const raw of scoreUrls) {
     if (!raw || typeof raw !== 'string') continue;
     const pathname = normalizeScorePathname(raw);
-    if (!/^\/scores\/[^/]+\.json$/.test(pathname)) continue;
+    if (!isScorePathname(pathname)) continue;
     if (seen.has(pathname)) continue;
     seen.add(pathname);
     unique.push(pathname);
@@ -1209,8 +1373,7 @@ export function prefetchPageScores(
         if (cache) {
           const cached = await cache.match(pathname);
           if (cached) {
-            const id = extractScoreIdFromUrl(pathname);
-            const expectedHash = id && manifest?.scores ? manifest.scores[id] : undefined;
+            const expectedHash = extractExpectedScoreHash(pathname, manifest);
             if (!manifest) {
               // Offline / manifest unavailable: keep cached entry with zero network requests.
               skipped += 1;
@@ -1239,8 +1402,7 @@ export function prefetchPageScores(
           const idx = nextIndex;
           nextIndex += 1;
           const pathname = urlsToFetch[idx];
-          const id = extractScoreIdFromUrl(pathname);
-          const expectedHash = id && manifest?.scores ? manifest.scores[id] : undefined;
+          const expectedHash = extractExpectedScoreHash(pathname, manifest);
           try {
             const sharedPromise = startSharedScoreFetch(
               pathname,
@@ -1319,7 +1481,132 @@ export function prefetchPageScores(
 
 export function scheduleIdlePlayerPreload(options: IdlePreloadOptions = {}): () => void {
   if (typeof window === 'undefined') return () => {};
-  if (cachedPlayerModule && handModelsWarmed) return () => {};
+  if (cachedPlayerModule && handModelsWarmed && areViolinModelsCached()) return () => {};
+
+  const saveData = options.saveData ?? isSaveDataEnabled();
+  if (saveData) return () => {};
+
+  let cancelled = false;
+  let idleId: number | null = null;
+  let timerId: number | null = null;
+  let secondaryIdleId: number | null = null;
+  let secondaryTimerId: number | null = null;
+  let loadListener: (() => void) | null = null;
+
+  const fallbackDelayMs = options.fallbackDelayMs ?? IDLE_PRELOAD_FALLBACK_DELAY_MS;
+  const idleTimeoutMs = options.idleTimeoutMs ?? IDLE_PRELOAD_TIMEOUT_MS;
+  const runPreload = options.onLoad ?? (() => preloadPlayerAssets());
+  const shouldChainViolinModels = !options.onLoad;
+  const shouldWaitForSw =
+    options.waitForServiceWorker ??
+    (typeof import.meta !== 'undefined' && Boolean((import.meta as { env?: { PROD?: boolean } }).env?.PROD));
+
+  const scheduleLowPriorityViolinWarmup = () => {
+    if (cancelled || !shouldChainViolinModels) return;
+    if (isSaveDataEnabled() || areViolinModelsCached()) return;
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+    };
+    const runViolinWarmup = () => {
+      if (cancelled || isSaveDataEnabled() || areViolinModelsCached()) return;
+      void preloadViolinModels();
+    };
+    if (typeof winWithIdle.requestIdleCallback === 'function') {
+      secondaryIdleId = winWithIdle.requestIdleCallback(
+        () => {
+          secondaryIdleId = null;
+          runViolinWarmup();
+        },
+        { timeout: 5000 },
+      );
+    } else {
+      secondaryTimerId = window.setTimeout(() => {
+        secondaryTimerId = null;
+        runViolinWarmup();
+      }, 1500);
+    }
+  };
+
+  const trigger = () => {
+    if (cancelled) return;
+    const execute = async () => {
+      if (cancelled) return;
+      if (shouldWaitForSw) {
+        await waitBrieflyForServiceWorkerReady(SW_READY_WAIT_MS);
+      }
+      if (cancelled) return;
+      if (!cachedPlayerModule || !handModelsWarmed || options.onLoad) {
+        await runPreload();
+      }
+      scheduleLowPriorityViolinWarmup();
+    };
+    void execute();
+  };
+
+  const scheduleWhenIdle = () => {
+    if (cancelled) return;
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof winWithIdle.requestIdleCallback === 'function') {
+      idleId = winWithIdle.requestIdleCallback(
+        () => {
+          idleId = null;
+          trigger();
+        },
+        { timeout: idleTimeoutMs },
+      );
+    } else {
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        trigger();
+      }, fallbackDelayMs);
+    }
+  };
+
+  if (typeof document !== 'undefined' && document.readyState !== 'complete') {
+    loadListener = () => {
+      loadListener = null;
+      scheduleWhenIdle();
+    };
+    window.addEventListener('load', loadListener, { once: true });
+  } else {
+    scheduleWhenIdle();
+  }
+
+  return () => {
+    cancelled = true;
+    if (loadListener) {
+      window.removeEventListener('load', loadListener);
+      loadListener = null;
+    }
+    if (idleId !== null) {
+      const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
+      winWithIdle.cancelIdleCallback?.(idleId);
+      idleId = null;
+    }
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+    if (secondaryIdleId !== null) {
+      const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
+      winWithIdle.cancelIdleCallback?.(secondaryIdleId);
+      secondaryIdleId = null;
+    }
+    if (secondaryTimerId !== null) {
+      window.clearTimeout(secondaryTimerId);
+      secondaryTimerId = null;
+    }
+  };
+}
+
+export function scheduleIdleViolinPreload(options: IdlePreloadOptions = {}): () => void {
+  if (typeof window === 'undefined') return () => {};
+  if (cachedViolinPlayerModule && areViolinModelsCached() && !options.onLoad) {
+    return () => {};
+  }
 
   const saveData = options.saveData ?? isSaveDataEnabled();
   if (saveData) return () => {};
@@ -1331,7 +1618,7 @@ export function scheduleIdlePlayerPreload(options: IdlePreloadOptions = {}): () 
 
   const fallbackDelayMs = options.fallbackDelayMs ?? IDLE_PRELOAD_FALLBACK_DELAY_MS;
   const idleTimeoutMs = options.idleTimeoutMs ?? IDLE_PRELOAD_TIMEOUT_MS;
-  const runPreload = options.onLoad ?? (() => preloadPlayerAssets());
+  const runPreload = options.onLoad ?? (() => preloadViolinAssets({ saveData: false }));
   const shouldWaitForSw =
     options.waitForServiceWorker ??
     (typeof import.meta !== 'undefined' && Boolean((import.meta as { env?: { PROD?: boolean } }).env?.PROD));

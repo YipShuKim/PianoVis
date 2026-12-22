@@ -1,0 +1,1014 @@
+{
+  "id": "vbg-song-of-the-wind",
+  "slug": "song-of-the-wind-suzuki-violin",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "crescendoacademyec/inicio",
+  "sourceFile": "Transcripciones/Violin School/Volumen_01/03_Song_of_the_Wind.musicxml",
+  "notes": [
+    {
+      "id": "vbg-song-of-the-wind-0",
+      "midi": 69,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-1",
+      "midi": 71,
+      "startBeat": 0.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-2",
+      "midi": 73,
+      "startBeat": 1,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-song-of-the-wind-3",
+      "midi": 74,
+      "startBeat": 1.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-4",
+      "midi": 76,
+      "startBeat": 2,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-5",
+      "midi": 76,
+      "startBeat": 2.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-6",
+      "midi": 76,
+      "startBeat": 3,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-7",
+      "midi": 76,
+      "startBeat": 3.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-8",
+      "midi": 78,
+      "startBeat": 4,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-9",
+      "midi": 74,
+      "startBeat": 4.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-10",
+      "midi": 81,
+      "startBeat": 5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-11",
+      "midi": 78,
+      "startBeat": 5.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-12",
+      "midi": 76,
+      "startBeat": 6,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-13",
+      "midi": 78,
+      "startBeat": 8,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-14",
+      "midi": 74,
+      "startBeat": 8.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-15",
+      "midi": 81,
+      "startBeat": 9,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-16",
+      "midi": 78,
+      "startBeat": 9.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-17",
+      "midi": 76,
+      "startBeat": 10,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-18",
+      "midi": 76,
+      "startBeat": 12,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-19",
+      "midi": 74,
+      "startBeat": 12.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-20",
+      "midi": 74,
+      "startBeat": 13,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-21",
+      "midi": 74,
+      "startBeat": 13.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-22",
+      "midi": 74,
+      "startBeat": 14,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-23",
+      "midi": 73,
+      "startBeat": 14.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-song-of-the-wind-24",
+      "midi": 73,
+      "startBeat": 15,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-song-of-the-wind-25",
+      "midi": 73,
+      "startBeat": 15.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-song-of-the-wind-26",
+      "midi": 73,
+      "startBeat": 16,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-song-of-the-wind-27",
+      "midi": 71,
+      "startBeat": 16.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-28",
+      "midi": 71,
+      "startBeat": 17,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-29",
+      "midi": 71,
+      "startBeat": 17.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-30",
+      "midi": 69,
+      "startBeat": 18,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-31",
+      "midi": 73,
+      "startBeat": 18.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-song-of-the-wind-32",
+      "midi": 76,
+      "startBeat": 19,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-33",
+      "midi": 76,
+      "startBeat": 20,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-34",
+      "midi": 74,
+      "startBeat": 20.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-35",
+      "midi": 74,
+      "startBeat": 21,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-36",
+      "midi": 74,
+      "startBeat": 21.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-37",
+      "midi": 74,
+      "startBeat": 22,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-song-of-the-wind-38",
+      "midi": 73,
+      "startBeat": 22.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-song-of-the-wind-39",
+      "midi": 73,
+      "startBeat": 23,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-song-of-the-wind-40",
+      "midi": 73,
+      "startBeat": 23.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-song-of-the-wind-41",
+      "midi": 73,
+      "startBeat": 24,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-song-of-the-wind-42",
+      "midi": 71,
+      "startBeat": 24.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-43",
+      "midi": 71,
+      "startBeat": 25,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-44",
+      "midi": 71,
+      "startBeat": 25.5,
+      "durationBeats": 0.5,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-song-of-the-wind-45",
+      "midi": 69,
+      "startBeat": 26,
+      "durationBeats": 1,
+      "velocity": 0.75,
+      "hand": "right",
+      "finger": 1
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 12,
+      "marking": "mp"
+    }
+  ],
+  "totalBeats": 27,
+  "preview": [
+    {
+      "s": 0,
+      "d": 0.0185,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0185,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.037,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.0556,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0741,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.0926,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1111,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1296,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1481,
+      "d": 0.0185,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.1667,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1852,
+      "d": 0.0185,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.2037,
+      "d": 0.0185,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.2222,
+      "d": 0.037,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2963,
+      "d": 0.0185,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3148,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3333,
+      "d": 0.0185,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.3519,
+      "d": 0.0185,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3704,
+      "d": 0.037,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4444,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.463,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4815,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.5,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.5185,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.537,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5556,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5741,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5926,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6111,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6296,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6481,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6667,
+      "d": 0.0185,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6852,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.7037,
+      "d": 0.037,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7407,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7593,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7778,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7963,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8148,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8333,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.8519,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.8704,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.8889,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.9074,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.9259,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.9444,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.963,
+      "d": 0.037,
+      "m": 69,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0,
+      "d": 0.0185,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0185,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.037,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.0556,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0741,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.0926,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1111,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1296,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1481,
+      "d": 0.0185,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.1667,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1852,
+      "d": 0.0185,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.2037,
+      "d": 0.0185,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.2222,
+      "d": 0.037,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2963,
+      "d": 0.0185,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3148,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3333,
+      "d": 0.0185,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.3519,
+      "d": 0.0185,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3704,
+      "d": 0.037,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4444,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.463,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4815,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.5,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.5185,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.537,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5556,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5741,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.5926,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.6111,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6296,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6481,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6667,
+      "d": 0.0185,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6852,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.7037,
+      "d": 0.037,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7407,
+      "d": 0.0185,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7593,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7778,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7963,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8148,
+      "d": 0.0185,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8333,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.8519,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.8704,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.8889,
+      "d": 0.0185,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.9074,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.9259,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.9444,
+      "d": 0.0185,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.963,
+      "d": 0.037,
+      "m": 69,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 46,
+    "chordCount": 0,
+    "maxPolyphony": 1,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 69,
+    "maxMidi": 81,
+    "durationSec": 16.2,
+    "bpm": 100,
+    "timeSignature": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "major",
+      "sharps": 3,
+      "labelZh": "A 大调 (3♯)",
+      "labelEn": "A Major (3♯)"
+    }
+  }
+}

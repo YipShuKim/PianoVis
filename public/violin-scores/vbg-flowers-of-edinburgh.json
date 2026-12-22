@@ -1,0 +1,1781 @@
+{
+  "id": "vbg-flowers-of-edinburgh",
+  "slug": "flowers-of-edinburgh-fiddle-reel",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "cuthbertLab/music21",
+  "sourceFile": "music21/corpus/ryansMammoth/FlowersOfEdinburgReel.abc",
+  "notes": [
+    {
+      "id": "vbg-flowers-of-edinburgh-0",
+      "midi": 67,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-1",
+      "midi": 64,
+      "startBeat": 0.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-2",
+      "midi": 62,
+      "startBeat": 1,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-3",
+      "midi": 62,
+      "startBeat": 2,
+      "durationBeats": 0.3333,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-4",
+      "midi": 64,
+      "startBeat": 2.3333,
+      "durationBeats": 0.3333,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-5",
+      "midi": 66,
+      "startBeat": 2.6667,
+      "durationBeats": 0.3333,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-6",
+      "midi": 67,
+      "startBeat": 3,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-7",
+      "midi": 67,
+      "startBeat": 4,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-8",
+      "midi": 69,
+      "startBeat": 4.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-9",
+      "midi": 71,
+      "startBeat": 5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-10",
+      "midi": 67,
+      "startBeat": 5.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-11",
+      "midi": 71,
+      "startBeat": 6,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-12",
+      "midi": 74,
+      "startBeat": 6.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-13",
+      "midi": 72,
+      "startBeat": 7,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-14",
+      "midi": 71,
+      "startBeat": 7.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-15",
+      "midi": 69,
+      "startBeat": 8,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-16",
+      "midi": 67,
+      "startBeat": 8.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-17",
+      "midi": 67,
+      "startBeat": 9,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-18",
+      "midi": 66,
+      "startBeat": 9.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-19",
+      "midi": 64,
+      "startBeat": 10,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-20",
+      "midi": 62,
+      "startBeat": 10.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-21",
+      "midi": 62,
+      "startBeat": 11,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-22",
+      "midi": 64,
+      "startBeat": 11.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-23",
+      "midi": 66,
+      "startBeat": 12,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-24",
+      "midi": 67,
+      "startBeat": 12.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-25",
+      "midi": 69,
+      "startBeat": 13,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-26",
+      "midi": 66,
+      "startBeat": 13.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-27",
+      "midi": 71,
+      "startBeat": 14,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-28",
+      "midi": 67,
+      "startBeat": 14.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-29",
+      "midi": 64,
+      "startBeat": 15,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-30",
+      "midi": 67,
+      "startBeat": 16,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-31",
+      "midi": 64,
+      "startBeat": 16.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-32",
+      "midi": 62,
+      "startBeat": 17,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-33",
+      "midi": 62,
+      "startBeat": 18,
+      "durationBeats": 0.3333,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-34",
+      "midi": 64,
+      "startBeat": 18.3333,
+      "durationBeats": 0.3333,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-35",
+      "midi": 66,
+      "startBeat": 18.6667,
+      "durationBeats": 0.3333,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-36",
+      "midi": 67,
+      "startBeat": 19,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-37",
+      "midi": 69,
+      "startBeat": 20,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-38",
+      "midi": 72,
+      "startBeat": 20.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-39",
+      "midi": 71,
+      "startBeat": 21,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-40",
+      "midi": 67,
+      "startBeat": 21.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-41",
+      "midi": 71,
+      "startBeat": 22,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-42",
+      "midi": 74,
+      "startBeat": 22.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-43",
+      "midi": 76,
+      "startBeat": 23,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-44",
+      "midi": 78,
+      "startBeat": 23.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-45",
+      "midi": 79,
+      "startBeat": 24,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-46",
+      "midi": 76,
+      "startBeat": 24.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-47",
+      "midi": 74,
+      "startBeat": 25,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-48",
+      "midi": 72,
+      "startBeat": 25.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-49",
+      "midi": 71,
+      "startBeat": 26,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-50",
+      "midi": 69,
+      "startBeat": 26.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-51",
+      "midi": 67,
+      "startBeat": 27,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-52",
+      "midi": 66,
+      "startBeat": 27.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-53",
+      "midi": 67,
+      "startBeat": 28,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-54",
+      "midi": 69,
+      "startBeat": 28.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-55",
+      "midi": 71,
+      "startBeat": 29,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-56",
+      "midi": 67,
+      "startBeat": 30,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-57",
+      "midi": 67,
+      "startBeat": 31,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-58",
+      "midi": 74,
+      "startBeat": 32,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-59",
+      "midi": 79,
+      "startBeat": 33,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-60",
+      "midi": 79,
+      "startBeat": 34,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-61",
+      "midi": 79,
+      "startBeat": 35,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-62",
+      "midi": 83,
+      "startBeat": 35.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-63",
+      "midi": 81,
+      "startBeat": 36,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-64",
+      "midi": 79,
+      "startBeat": 36.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-65",
+      "midi": 78,
+      "startBeat": 37,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-66",
+      "midi": 76,
+      "startBeat": 37.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-67",
+      "midi": 78,
+      "startBeat": 38,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-68",
+      "midi": 79,
+      "startBeat": 38.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-69",
+      "midi": 78,
+      "startBeat": 39,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-70",
+      "midi": 81,
+      "startBeat": 39.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-71",
+      "midi": 79,
+      "startBeat": 40,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-72",
+      "midi": 78,
+      "startBeat": 40.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-73",
+      "midi": 76,
+      "startBeat": 41,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-74",
+      "midi": 74,
+      "startBeat": 41.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-75",
+      "midi": 76,
+      "startBeat": 42,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-76",
+      "midi": 78,
+      "startBeat": 42.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-77",
+      "midi": 79,
+      "startBeat": 43,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-78",
+      "midi": 78,
+      "startBeat": 43.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-79",
+      "midi": 76,
+      "startBeat": 44,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-80",
+      "midi": 74,
+      "startBeat": 44.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-81",
+      "midi": 71,
+      "startBeat": 45,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-82",
+      "midi": 76,
+      "startBeat": 46,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-83",
+      "midi": 76,
+      "startBeat": 47,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-84",
+      "midi": 78,
+      "startBeat": 47.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-85",
+      "midi": 79,
+      "startBeat": 48,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-86",
+      "midi": 76,
+      "startBeat": 48.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-87",
+      "midi": 74,
+      "startBeat": 49,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-88",
+      "midi": 71,
+      "startBeat": 49.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-89",
+      "midi": 67,
+      "startBeat": 50,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-90",
+      "midi": 71,
+      "startBeat": 50.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-91",
+      "midi": 74,
+      "startBeat": 51,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-92",
+      "midi": 71,
+      "startBeat": 52,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-93",
+      "midi": 74,
+      "startBeat": 52.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-94",
+      "midi": 76,
+      "startBeat": 53,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-95",
+      "midi": 74,
+      "startBeat": 53.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-96",
+      "midi": 76,
+      "startBeat": 54,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-97",
+      "midi": 78,
+      "startBeat": 54.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-98",
+      "midi": 79,
+      "startBeat": 55,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-99",
+      "midi": 78,
+      "startBeat": 56,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-100",
+      "midi": 76,
+      "startBeat": 56.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-101",
+      "midi": 74,
+      "startBeat": 57,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-102",
+      "midi": 72,
+      "startBeat": 57.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-103",
+      "midi": 71,
+      "startBeat": 58,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-104",
+      "midi": 69,
+      "startBeat": 58.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-105",
+      "midi": 67,
+      "startBeat": 59,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-106",
+      "midi": 66,
+      "startBeat": 59.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-107",
+      "midi": 67,
+      "startBeat": 60,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-108",
+      "midi": 69,
+      "startBeat": 60.5,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-109",
+      "midi": 71,
+      "startBeat": 61,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-110",
+      "midi": 67,
+      "startBeat": 62,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-flowers-of-edinburgh-111",
+      "midi": 67,
+      "startBeat": 63,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 32,
+      "marking": "f"
+    },
+    {
+      "beat": 48,
+      "marking": "mf"
+    }
+  ],
+  "totalBeats": 64,
+  "pickupBeats": 1,
+  "preview": [
+    {
+      "s": 0,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0078,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.0313,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.0417,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.0625,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0781,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0938,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1094,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.1172,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1328,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.1484,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.1641,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.1797,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.1953,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2109,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.2266,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2344,
+      "d": 0.0156,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2578,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2813,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.2917,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.3125,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3281,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3438,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3516,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3672,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3828,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.3984,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.4141,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4297,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.4453,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4688,
+      "d": 0.0156,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.4844,
+      "d": 0.0156,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.5156,
+      "d": 0.0156,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5469,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5625,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5781,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5938,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6094,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6172,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.6328,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6484,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6641,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6797,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6953,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7188,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7422,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.75,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7656,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7813,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.7969,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8203,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8359,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8516,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.8594,
+      "d": 0.0156,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8828,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8984,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9141,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9297,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.9453,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9688,
+      "d": 0.0156,
+      "m": 67,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0078,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.0313,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.0417,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.0625,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0781,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0938,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1094,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.1172,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1328,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.1484,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.1641,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.1797,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.1953,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2109,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.2266,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2344,
+      "d": 0.0156,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2578,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2813,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.2917,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.3125,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3281,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3438,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3516,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3672,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3828,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.3984,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.4141,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4297,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.4453,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4688,
+      "d": 0.0156,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.4844,
+      "d": 0.0156,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.5156,
+      "d": 0.0156,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5469,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5625,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5781,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5938,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6094,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6172,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.6328,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6484,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6641,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6797,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6953,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7188,
+      "d": 0.0156,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.7422,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.75,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7656,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7813,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.7969,
+      "d": 0.0156,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8203,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8359,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8516,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.8594,
+      "d": 0.0156,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8828,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8984,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9141,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9297,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.9453,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9688,
+      "d": 0.0156,
+      "m": 67,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 112,
+    "chordCount": 0,
+    "maxPolyphony": 1,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 62,
+    "maxMidi": 83,
+    "durationSec": 35.56,
+    "bpm": 108,
+    "timeSignature": {
+      "numerator": 2,
+      "denominator": 2
+    },
+    "keySignature": {
+      "tonic": "G",
+      "mode": "major",
+      "sharps": 1,
+      "labelZh": "G 大调 (1♯)",
+      "labelEn": "G Major (1♯)"
+    }
+  }
+}

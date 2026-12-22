@@ -30,6 +30,7 @@ import {
 import {
   DEFAULT_SETTINGS,
   type DynamicMarking,
+  type KeySignature,
   type PlaybackSnapshot,
   type VisualizerSettings,
 } from '../types/piano';
@@ -326,6 +327,37 @@ const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React.memo(
           }
         }
 
+        // Subtle chord vertical connector linking simultaneous multi-string notes
+        ctx.strokeStyle = isLight
+          ? 'rgba(126, 34, 206, 0.45)'
+          : 'rgba(216, 180, 254, 0.52)';
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < visible.length; ) {
+          let j = i + 1;
+          while (
+            j < visible.length &&
+            Math.abs(visible[j].plan.startBeat - visible[i].plan.startBeat) < 0.025
+          ) {
+            j++;
+          }
+          if (j - i >= 2) {
+            let minCy = Infinity;
+            let maxCy = -Infinity;
+            for (let k = i; k < j; k++) {
+              if (visible[k].cy < minCy) minCy = visible[k].cy;
+              if (visible[k].cy > maxCy) maxCy = visible[k].cy;
+            }
+            if (maxCy > minCy + 4) {
+              const cx = visible[i].x0 + 3;
+              ctx.beginPath();
+              ctx.moveTo(cx, minCy);
+              ctx.lineTo(cx, maxCy);
+              ctx.stroke();
+            }
+          }
+          i = j;
+        }
+
         // Draw note duration pills + finger & bow labels
         const barH = Math.min(14, Math.max(11, laneH - 4));
         for (let i = 0; i < visible.length; i++) {
@@ -589,6 +621,19 @@ function formatViolinGrade(difficulty: number, lang: AppLanguage): string {
     : `${difficulty} 级 · ${tierZh}`;
 }
 
+function formatViolinPitchForKey(midi: number, keySig: KeySignature): string {
+  let preferFlats = keySig.sharps < 0;
+  if (preferFlats && keySig.mode === 'minor') {
+    const tonicPc = (((keySig.sharps * 7 + 9) % 12) + 12) % 12;
+    const relPc = (((midi % 12) - tonicPc) % 12 + 12) % 12;
+    // Spell raised leading tone (7th) and raised 4th with sharps in minor keys (e.g. C#, G# in D minor)
+    if (relPc === 11 || relPc === 6) {
+      preferFlats = false;
+    }
+  }
+  return midiToNoteName(midi, preferFlats);
+}
+
 interface DiscreteUiState {
   isPlaying: boolean;
   effectiveBpm: number;
@@ -598,11 +643,12 @@ interface DiscreteUiState {
 
 interface ActiveNoteHudInfo {
   notesText: string;
-  stringName: string;
-  finger: number;
+  stringText: string;
+  fingerText: string;
   position: number;
   bowDirection: 'down' | 'up';
   articulation: string;
+  chordCount: number;
 }
 
 export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
@@ -706,9 +752,8 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   const beatUnitFactorRef = useRef(beatUnitFactor);
   beatUnitFactorRef.current = beatUnitFactor;
 
-  const useFlats = song.keySignature.sharps < 0;
-  const useFlatsRef = useRef(useFlats);
-  useFlatsRef.current = useFlats;
+  const keySigRef = useRef<KeySignature>(song.keySignature);
+  keySigRef.current = song.keySignature;
 
   // Defer 3D stage mount by 1 animation frame so HUD paints immediately
   useEffect(() => {
@@ -781,29 +826,54 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         const key = snap.activeNotes.map((n) => n.id).join(',');
         if (key !== lastHudKeyRef.current) {
           lastHudKeyRef.current = key;
-          const primaryNote = snap.activeNotes[snap.activeNotes.length - 1];
-          const primaryPlan = planByNoteIdRef.current.get(primaryNote.id);
-          const names = snap.activeNotes
-            .slice(0, 3)
-            .map((n) => midiToNoteName(n.midi, useFlatsRef.current))
+          const sortedNotes = snap.activeNotes
+            .slice()
+            .sort((a, b) => a.midi - b.midi);
+          const activePlans = sortedNotes
+            .map((n) => planByNoteIdRef.current.get(n.id))
+            .filter((p): p is ViolinNotePlan => Boolean(p));
+          const primaryPlan = activePlans[activePlans.length - 1];
+          const names = sortedNotes
+            .slice(0, 4)
+            .map((n) => formatViolinPitchForKey(n.midi, keySigRef.current))
             .join(' + ');
+          const uniqueStrings = Array.from(
+            new Set(activePlans.map((p) => p.stringName)),
+          );
+          const chordCount = Math.max(
+            sortedNotes.length,
+            primaryPlan?.chordSize ?? 1,
+          );
           if (primaryPlan) {
+            const isChord = activePlans.length >= 2;
+            const stringText = isChord
+              ? uniqueStrings.join('·')
+              : `${primaryPlan.stringName} ${langRef.current === 'en' ? 'Str' : '弦'}`;
+            const fingerText = isChord
+              ? activePlans.map((p) => String(p.finger)).join('/')
+              : primaryPlan.finger === 0
+                ? langRef.current === 'en'
+                  ? 'Open'
+                  : '空弦'
+                : `${primaryPlan.finger} ${langRef.current === 'en' ? 'Fing' : '指'}`;
             setActiveHud({
               notesText: names,
-              stringName: primaryPlan.stringName,
-              finger: primaryPlan.finger,
+              stringText,
+              fingerText,
               position: primaryPlan.position,
               bowDirection: primaryPlan.bowDirection,
               articulation: primaryPlan.articulation,
+              chordCount,
             });
           } else {
             setActiveHud({
               notesText: names,
-              stringName: 'A',
-              finger: 0,
+              stringText: langRef.current === 'en' ? 'A Str' : 'A 弦',
+              fingerText: langRef.current === 'en' ? 'Open' : '空弦',
               position: 1,
               bowDirection: 'down',
               articulation: 'detache',
+              chordCount: sortedNotes.length,
             });
           }
         }
@@ -881,7 +951,14 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         song.bpm * (settingsRef.current.tempoScale || 1),
       );
       const durationSec = (note.durationBeats / effectiveBpm) * 60;
-      violinAudio.noteOn(note.midi, note.velocity, when, {
+      const rollOffsetSec = Math.max(0, (plan?.chordRollOffsetMs ?? 0) / 1000);
+      const scheduledWhen =
+        when !== undefined
+          ? when + rollOffsetSec
+          : rollOffsetSec > 0
+            ? violinAudio.getCurrentTime() + rollOffsetSec
+            : undefined;
+      violinAudio.noteOn(note.midi, note.velocity, scheduledWhen, {
         articulation: plan?.articulation,
         vibratoDepth: plan?.vibratoDepth,
         bowDirection: plan?.bowDirection,
@@ -1401,11 +1478,11 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       if (n.midi > high) high = n.midi;
     }
     return {
-      low: midiToNoteName(low, useFlats),
-      high: midiToNoteName(high, useFlats),
+      low: formatViolinPitchForKey(low, song.keySignature),
+      high: formatViolinPitchForKey(high, song.keySignature),
       span: high - low,
     };
-  }, [song.notes, useFlats]);
+  }, [song.notes, song.keySignature]);
 
   const introParagraphs = useMemo(() => {
     const raw = isEn
@@ -1629,19 +1706,23 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
                 <span className="violin-hud-note">
                   {activeHud ? activeHud.notesText : '—'}
                 </span>
+                {activeHud && activeHud.chordCount >= 2 && (
+                  <span className="violin-hud-chord-badge">
+                    {activeHud.chordCount >= 4
+                      ? vt.quadrupleStop
+                      : activeHud.chordCount === 3
+                        ? vt.tripleStop
+                        : vt.doubleStop}
+                  </span>
+                )}
                 <span className="violin-hud-sep" aria-hidden="true" />
                 <span className="violin-hud-chip">
                   <strong>
-                    {activeHud ? `${activeHud.stringName}` : 'G·D·A·E'}
+                    {activeHud ? activeHud.stringText : 'G·D·A·E'}
                   </strong>
-                  {activeHud ? ` ${vt.stringLabel}` : ''}
                 </span>
                 <span className="violin-hud-chip">
-                  {activeHud
-                    ? activeHud.finger === 0
-                      ? vt.openString
-                      : `${activeHud.finger} ${vt.fingerLabel}`
-                    : '—'}
+                  {activeHud ? activeHud.fingerText : '—'}
                 </span>
                 <span className="violin-hud-chip">
                   {activeHud ? vt.positionLabel(activeHud.position) : vt.positionLabel(1)}

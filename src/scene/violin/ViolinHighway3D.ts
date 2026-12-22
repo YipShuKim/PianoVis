@@ -7,7 +7,7 @@ import {
   getStringPointAtSemitone,
 } from './ViolinGeometry3D';
 
-const ANTICIPATION_POOL_SIZE = 16;
+const ANTICIPATION_POOL_SIZE = 24;
 const BASE_LOOKAHEAD_BEATS = 1.8;
 
 interface AnticipationSlot {

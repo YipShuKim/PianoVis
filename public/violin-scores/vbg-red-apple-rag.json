@@ -1,0 +1,2941 @@
+{
+  "id": "vbg-red-apple-rag",
+  "slug": "red-apple-rag-fiddle",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "MutopiaProject",
+  "sourceFile": "ftp/Traditional/RedAppleRag/RedAppleRag.mid",
+  "notes": [
+    {
+      "id": "vbg-red-apple-rag-0",
+      "midi": 59,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-1",
+      "midi": 57,
+      "startBeat": 0.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-2",
+      "midi": 55,
+      "startBeat": 1,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-3",
+      "midi": 57,
+      "startBeat": 1.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-4",
+      "midi": 59,
+      "startBeat": 2,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-5",
+      "midi": 60,
+      "startBeat": 2.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-6",
+      "midi": 62,
+      "startBeat": 3,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-7",
+      "midi": 66,
+      "startBeat": 3.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-8",
+      "midi": 67,
+      "startBeat": 4,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-9",
+      "midi": 69,
+      "startBeat": 4.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-10",
+      "midi": 71,
+      "startBeat": 5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-11",
+      "midi": 74,
+      "startBeat": 5.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-12",
+      "midi": 71,
+      "startBeat": 6,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-13",
+      "midi": 69,
+      "startBeat": 6.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-14",
+      "midi": 67,
+      "startBeat": 7,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-15",
+      "midi": 64,
+      "startBeat": 7.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-16",
+      "midi": 62,
+      "startBeat": 8,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-17",
+      "midi": 59,
+      "startBeat": 8.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-18",
+      "midi": 60,
+      "startBeat": 9,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-19",
+      "midi": 59,
+      "startBeat": 9.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-20",
+      "midi": 60,
+      "startBeat": 10,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-21",
+      "midi": 62,
+      "startBeat": 10.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-22",
+      "midi": 64,
+      "startBeat": 11,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-23",
+      "midi": 67,
+      "startBeat": 11.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-24",
+      "midi": 72,
+      "startBeat": 12,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-25",
+      "midi": 74,
+      "startBeat": 12.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-26",
+      "midi": 76,
+      "startBeat": 13,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-27",
+      "midi": 79,
+      "startBeat": 13.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-28",
+      "midi": 76,
+      "startBeat": 14,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-29",
+      "midi": 74,
+      "startBeat": 14.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-30",
+      "midi": 72,
+      "startBeat": 15,
+      "durationBeats": 2,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-31",
+      "midi": 62,
+      "startBeat": 17,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-32",
+      "midi": 64,
+      "startBeat": 17.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-33",
+      "midi": 66,
+      "startBeat": 18,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-34",
+      "midi": 67,
+      "startBeat": 18.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-35",
+      "midi": 69,
+      "startBeat": 19,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-36",
+      "midi": 73,
+      "startBeat": 19.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-37",
+      "midi": 74,
+      "startBeat": 20,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-38",
+      "midi": 76,
+      "startBeat": 20.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-39",
+      "midi": 78,
+      "startBeat": 21,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-40",
+      "midi": 81,
+      "startBeat": 21.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-41",
+      "midi": 78,
+      "startBeat": 22,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-42",
+      "midi": 76,
+      "startBeat": 22.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-43",
+      "midi": 74,
+      "startBeat": 23,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-44",
+      "midi": 78,
+      "startBeat": 23.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-45",
+      "midi": 76,
+      "startBeat": 24,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-46",
+      "midi": 74,
+      "startBeat": 24.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-47",
+      "midi": 79,
+      "startBeat": 25,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-48",
+      "midi": 83,
+      "startBeat": 25.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-red-apple-rag-49",
+      "midi": 79,
+      "startBeat": 26,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-50",
+      "midi": 76,
+      "startBeat": 26.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-51",
+      "midi": 74,
+      "startBeat": 27,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-52",
+      "midi": 71,
+      "startBeat": 27.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-53",
+      "midi": 69,
+      "startBeat": 28,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-54",
+      "midi": 66,
+      "startBeat": 28.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-55",
+      "midi": 67,
+      "startBeat": 29,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-56",
+      "midi": 66,
+      "startBeat": 29.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-57",
+      "midi": 69,
+      "startBeat": 30,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-58",
+      "midi": 66,
+      "startBeat": 30.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-59",
+      "midi": 67,
+      "startBeat": 31,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-60",
+      "midi": 64,
+      "startBeat": 31.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-61",
+      "midi": 62,
+      "startBeat": 32,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-62",
+      "midi": 59,
+      "startBeat": 32.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-63",
+      "midi": 55,
+      "startBeat": 33,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-64",
+      "midi": 57,
+      "startBeat": 33.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-65",
+      "midi": 59,
+      "startBeat": 34,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-66",
+      "midi": 60,
+      "startBeat": 34.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-67",
+      "midi": 62,
+      "startBeat": 35,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-68",
+      "midi": 66,
+      "startBeat": 35.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-69",
+      "midi": 67,
+      "startBeat": 36,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-70",
+      "midi": 69,
+      "startBeat": 36.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-71",
+      "midi": 71,
+      "startBeat": 37,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-72",
+      "midi": 74,
+      "startBeat": 37.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-73",
+      "midi": 71,
+      "startBeat": 38,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-74",
+      "midi": 69,
+      "startBeat": 38.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-75",
+      "midi": 67,
+      "startBeat": 39,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-76",
+      "midi": 64,
+      "startBeat": 39.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-77",
+      "midi": 62,
+      "startBeat": 40,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-78",
+      "midi": 59,
+      "startBeat": 40.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-79",
+      "midi": 60,
+      "startBeat": 41,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-80",
+      "midi": 59,
+      "startBeat": 41.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-81",
+      "midi": 60,
+      "startBeat": 42,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-82",
+      "midi": 62,
+      "startBeat": 42.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-83",
+      "midi": 64,
+      "startBeat": 43,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-84",
+      "midi": 67,
+      "startBeat": 43.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-85",
+      "midi": 72,
+      "startBeat": 44,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-86",
+      "midi": 74,
+      "startBeat": 44.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-87",
+      "midi": 76,
+      "startBeat": 45,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-88",
+      "midi": 79,
+      "startBeat": 45.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-89",
+      "midi": 76,
+      "startBeat": 46,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-90",
+      "midi": 74,
+      "startBeat": 46.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-91",
+      "midi": 72,
+      "startBeat": 47,
+      "durationBeats": 2,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-92",
+      "midi": 62,
+      "startBeat": 49,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-93",
+      "midi": 64,
+      "startBeat": 49.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-94",
+      "midi": 66,
+      "startBeat": 50,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-95",
+      "midi": 67,
+      "startBeat": 50.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-96",
+      "midi": 69,
+      "startBeat": 51,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-97",
+      "midi": 73,
+      "startBeat": 51.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-98",
+      "midi": 74,
+      "startBeat": 52,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-99",
+      "midi": 76,
+      "startBeat": 52.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-100",
+      "midi": 78,
+      "startBeat": 53,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-101",
+      "midi": 81,
+      "startBeat": 53.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-102",
+      "midi": 78,
+      "startBeat": 54,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-103",
+      "midi": 76,
+      "startBeat": 54.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-104",
+      "midi": 74,
+      "startBeat": 55,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-105",
+      "midi": 78,
+      "startBeat": 55.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-106",
+      "midi": 76,
+      "startBeat": 56,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-107",
+      "midi": 74,
+      "startBeat": 56.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-108",
+      "midi": 79,
+      "startBeat": 57,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-109",
+      "midi": 83,
+      "startBeat": 57.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-red-apple-rag-110",
+      "midi": 79,
+      "startBeat": 58,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-111",
+      "midi": 76,
+      "startBeat": 58.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-112",
+      "midi": 74,
+      "startBeat": 59,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-113",
+      "midi": 71,
+      "startBeat": 59.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-114",
+      "midi": 69,
+      "startBeat": 60,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-115",
+      "midi": 66,
+      "startBeat": 60.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-116",
+      "midi": 67,
+      "startBeat": 61,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-117",
+      "midi": 66,
+      "startBeat": 61.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-118",
+      "midi": 69,
+      "startBeat": 62,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-119",
+      "midi": 66,
+      "startBeat": 62.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-120",
+      "midi": 67,
+      "startBeat": 63,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-121",
+      "midi": 69,
+      "startBeat": 63.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-122",
+      "midi": 71,
+      "startBeat": 64,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-123",
+      "midi": 72,
+      "startBeat": 64.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-124",
+      "midi": 74,
+      "startBeat": 65,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-125",
+      "midi": 79,
+      "startBeat": 65.5,
+      "durationBeats": 1,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-126",
+      "midi": 74,
+      "startBeat": 66.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-127",
+      "midi": 79,
+      "startBeat": 67,
+      "durationBeats": 2,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-128",
+      "midi": 83,
+      "startBeat": 69,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-red-apple-rag-129",
+      "midi": 81,
+      "startBeat": 69.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-130",
+      "midi": 79,
+      "startBeat": 70,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-131",
+      "midi": 83,
+      "startBeat": 70.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-red-apple-rag-132",
+      "midi": 81,
+      "startBeat": 71,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-133",
+      "midi": 79,
+      "startBeat": 71.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-134",
+      "midi": 76,
+      "startBeat": 72,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-135",
+      "midi": 74,
+      "startBeat": 72.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-136",
+      "midi": 72,
+      "startBeat": 73,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-137",
+      "midi": 74,
+      "startBeat": 73.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-138",
+      "midi": 72,
+      "startBeat": 74,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-139",
+      "midi": 74,
+      "startBeat": 74.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-140",
+      "midi": 76,
+      "startBeat": 75,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-141",
+      "midi": 72,
+      "startBeat": 75.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-142",
+      "midi": 76,
+      "startBeat": 76,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-143",
+      "midi": 78,
+      "startBeat": 76.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-144",
+      "midi": 79,
+      "startBeat": 77,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-145",
+      "midi": 76,
+      "startBeat": 77.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-146",
+      "midi": 78,
+      "startBeat": 78,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-147",
+      "midi": 79,
+      "startBeat": 78.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-148",
+      "midi": 81,
+      "startBeat": 79,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-149",
+      "midi": 79,
+      "startBeat": 79.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-150",
+      "midi": 76,
+      "startBeat": 80,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-151",
+      "midi": 72,
+      "startBeat": 80.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-152",
+      "midi": 74,
+      "startBeat": 81,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-153",
+      "midi": 72,
+      "startBeat": 81.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-154",
+      "midi": 74,
+      "startBeat": 82,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-155",
+      "midi": 76,
+      "startBeat": 82.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-156",
+      "midi": 78,
+      "startBeat": 83,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-157",
+      "midi": 74,
+      "startBeat": 83.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-158",
+      "midi": 78,
+      "startBeat": 84,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-159",
+      "midi": 79,
+      "startBeat": 84.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-160",
+      "midi": 81,
+      "startBeat": 85,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-161",
+      "midi": 83,
+      "startBeat": 85.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-red-apple-rag-162",
+      "midi": 81,
+      "startBeat": 86,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-163",
+      "midi": 79,
+      "startBeat": 86.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-164",
+      "midi": 78,
+      "startBeat": 87,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-165",
+      "midi": 74,
+      "startBeat": 87.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-166",
+      "midi": 76,
+      "startBeat": 88,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-167",
+      "midi": 78,
+      "startBeat": 88.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-168",
+      "midi": 79,
+      "startBeat": 89,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-169",
+      "midi": 83,
+      "startBeat": 89.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-red-apple-rag-170",
+      "midi": 79,
+      "startBeat": 90,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-171",
+      "midi": 76,
+      "startBeat": 90.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-172",
+      "midi": 74,
+      "startBeat": 91,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-173",
+      "midi": 71,
+      "startBeat": 91.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-174",
+      "midi": 69,
+      "startBeat": 92,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-175",
+      "midi": 66,
+      "startBeat": 92.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-176",
+      "midi": 67,
+      "startBeat": 93,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-177",
+      "midi": 66,
+      "startBeat": 93.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-178",
+      "midi": 69,
+      "startBeat": 94,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-179",
+      "midi": 66,
+      "startBeat": 94.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-180",
+      "midi": 67,
+      "startBeat": 95,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-181",
+      "midi": 69,
+      "startBeat": 95.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-182",
+      "midi": 71,
+      "startBeat": 96,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-183",
+      "midi": 72,
+      "startBeat": 96.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-184",
+      "midi": 74,
+      "startBeat": 97,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-185",
+      "midi": 79,
+      "startBeat": 97.5,
+      "durationBeats": 1,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-186",
+      "midi": 74,
+      "startBeat": 98.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-187",
+      "midi": 79,
+      "startBeat": 99,
+      "durationBeats": 2,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-188",
+      "midi": 83,
+      "startBeat": 101,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-red-apple-rag-189",
+      "midi": 81,
+      "startBeat": 101.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-190",
+      "midi": 79,
+      "startBeat": 102,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-191",
+      "midi": 83,
+      "startBeat": 102.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-red-apple-rag-192",
+      "midi": 81,
+      "startBeat": 103,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-193",
+      "midi": 79,
+      "startBeat": 103.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-194",
+      "midi": 76,
+      "startBeat": 104,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-195",
+      "midi": 74,
+      "startBeat": 104.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-196",
+      "midi": 72,
+      "startBeat": 105,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-197",
+      "midi": 74,
+      "startBeat": 105.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-198",
+      "midi": 72,
+      "startBeat": 106,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-199",
+      "midi": 74,
+      "startBeat": 106.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-200",
+      "midi": 76,
+      "startBeat": 107,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-201",
+      "midi": 72,
+      "startBeat": 107.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-202",
+      "midi": 76,
+      "startBeat": 108,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-203",
+      "midi": 78,
+      "startBeat": 108.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-204",
+      "midi": 79,
+      "startBeat": 109,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-205",
+      "midi": 76,
+      "startBeat": 109.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-206",
+      "midi": 78,
+      "startBeat": 110,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-207",
+      "midi": 79,
+      "startBeat": 110.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-208",
+      "midi": 81,
+      "startBeat": 111,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-209",
+      "midi": 79,
+      "startBeat": 111.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-210",
+      "midi": 76,
+      "startBeat": 112,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-211",
+      "midi": 72,
+      "startBeat": 112.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-212",
+      "midi": 74,
+      "startBeat": 113,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-213",
+      "midi": 72,
+      "startBeat": 113.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-214",
+      "midi": 74,
+      "startBeat": 114,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-215",
+      "midi": 76,
+      "startBeat": 114.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-216",
+      "midi": 78,
+      "startBeat": 115,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-217",
+      "midi": 74,
+      "startBeat": 115.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-218",
+      "midi": 78,
+      "startBeat": 116,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-219",
+      "midi": 79,
+      "startBeat": 116.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-220",
+      "midi": 81,
+      "startBeat": 117,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-221",
+      "midi": 83,
+      "startBeat": 117.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-red-apple-rag-222",
+      "midi": 81,
+      "startBeat": 118,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-223",
+      "midi": 79,
+      "startBeat": 118.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-224",
+      "midi": 78,
+      "startBeat": 119,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-225",
+      "midi": 74,
+      "startBeat": 119.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-226",
+      "midi": 76,
+      "startBeat": 120,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-227",
+      "midi": 78,
+      "startBeat": 120.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-228",
+      "midi": 79,
+      "startBeat": 121,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-229",
+      "midi": 83,
+      "startBeat": 121.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-red-apple-rag-230",
+      "midi": 79,
+      "startBeat": 122,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-231",
+      "midi": 76,
+      "startBeat": 122.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-232",
+      "midi": 74,
+      "startBeat": 123,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-233",
+      "midi": 71,
+      "startBeat": 123.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-234",
+      "midi": 69,
+      "startBeat": 124,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-235",
+      "midi": 66,
+      "startBeat": 124.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-236",
+      "midi": 67,
+      "startBeat": 125,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-red-apple-rag-237",
+      "midi": 66,
+      "startBeat": 125.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-238",
+      "midi": 69,
+      "startBeat": 126,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-red-apple-rag-239",
+      "midi": 66,
+      "startBeat": 126.5,
+      "durationBeats": 0.5,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-red-apple-rag-240",
+      "midi": 67,
+      "startBeat": 127,
+      "durationBeats": 2,
+      "velocity": 0.709,
+      "hand": "right",
+      "finger": 3
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 64,
+      "marking": "f"
+    },
+    {
+      "beat": 96,
+      "marking": "mf"
+    }
+  ],
+  "totalBeats": 129,
+  "preview": [
+    {
+      "s": 0,
+      "d": 0.008,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.0111,
+      "d": 0.008,
+      "m": 55,
+      "h": 1
+    },
+    {
+      "s": 0.0278,
+      "d": 0.008,
+      "m": 60,
+      "h": 1
+    },
+    {
+      "s": 0.0444,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0611,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0778,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0944,
+      "d": 0.008,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.1056,
+      "d": 0.008,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.1222,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.1389,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1556,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1889,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.2056,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2167,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2333,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.25,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2667,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2833,
+      "d": 0.008,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.3,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3111,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3278,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.3444,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.3611,
+      "d": 0.008,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.3778,
+      "d": 0.008,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.3944,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.4056,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4222,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.4389,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.4556,
+      "d": 0.008,
+      "m": 60,
+      "h": 1
+    },
+    {
+      "s": 0.4722,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.4889,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.5,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.5167,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.55,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.5667,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.5833,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.6,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6111,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6278,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6444,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6611,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6778,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.6944,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.7056,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7222,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7444,
+      "d": 0.0222,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7778,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7944,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8111,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.8222,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.8389,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.8556,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8722,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8889,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9056,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9167,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9333,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.95,
+      "d": 0.008,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.9667,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9833,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0,
+      "d": 0.008,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.0111,
+      "d": 0.008,
+      "m": 55,
+      "h": 1
+    },
+    {
+      "s": 0.0278,
+      "d": 0.008,
+      "m": 60,
+      "h": 1
+    },
+    {
+      "s": 0.0444,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0611,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0778,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.0944,
+      "d": 0.008,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.1056,
+      "d": 0.008,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.1222,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.1389,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1556,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1889,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.2056,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2167,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2333,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.25,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2667,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.2833,
+      "d": 0.008,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.3,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3111,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3278,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.3444,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.3611,
+      "d": 0.008,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.3778,
+      "d": 0.008,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.3944,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.4056,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4222,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.4389,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.4556,
+      "d": 0.008,
+      "m": 60,
+      "h": 1
+    },
+    {
+      "s": 0.4722,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.4889,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.5,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.5167,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.55,
+      "d": 0.008,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.5667,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.5833,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.6,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6111,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6278,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6444,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.6611,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.6778,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.6944,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.7056,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7222,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7444,
+      "d": 0.0222,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7778,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7944,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8111,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.8222,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.8389,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.8556,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8722,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8889,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9056,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9167,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9333,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.95,
+      "d": 0.008,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.9667,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9833,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 241,
+    "chordCount": 0,
+    "maxPolyphony": 1,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 55,
+    "maxMidi": 83,
+    "durationSec": 69.11,
+    "bpm": 112,
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "G",
+      "mode": "major",
+      "sharps": 1,
+      "labelZh": "G 大调 (1♯)",
+      "labelEn": "G Major (1♯)"
+    }
+  }
+}

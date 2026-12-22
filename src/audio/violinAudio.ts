@@ -8,7 +8,8 @@ import {
 import { midiToFreq } from '../utils/musicTheory';
 import { VIOLIN_MAX_MIDI, VIOLIN_MIN_MIDI, VIOLIN_OPEN_STRINGS } from '../utils/violinFingering';
 
-const MAX_VOICES = 20;
+export const VIOLIN_MAX_VOICES = 24;
+const MAX_VOICES = VIOLIN_MAX_VOICES;
 const HALL_IR_SECONDS = 2.05;
 const BOW_NOISE_SECONDS = 1.25;
 const STEAL_RELEASE_SEC = 0.018;
@@ -18,27 +19,29 @@ const LATENCY_PROBE_INTERVAL_MS = 50;
 const LATENCY_SMOOTH_TAU_SEC = 0.6;
 const VOICE_CLEANUP_SWEEP_MS = 160;
 const MAX_SUSTAIN_SAFETY_SEC = 14.0;
+const CHORD_CONCURRENCY_WINDOW_SEC = 0.115;
 
 /**
- * Stradivarius body formant resonance bank:
- * - A0 (~280 Hz): Helmholtz f-hole air cavity mode
+ * Stradivarius body formant resonance bank tuned for both lyrical solo tone
+ * and warm, non-harsh polyphonic 2/3/4-note double stops & Baroque chords:
+ * - A0 (~280 Hz): Helmholtz f-hole air cavity chest foundation
  * - B1- (~465 Hz) & B1+ (~545 Hz): lower and upper main spruce/maple corpus modes
- * - Corpus fullness (~980 Hz) & nasal scoop (~1460 Hz) removing raw sawtooth honk
- * - Cremonese "Bridge Hill" (~2480 Hz): projecting singer's resonance
- * - Brilliance sheen (~4200 Hz)
+ * - Corpus fullness (~965 Hz) & deeper anti-nasal scoop (~1480 Hz) removing stacked saw honk
+ * - Smooth Cremonese "Bridge Hill" (~2460 Hz): projecting warmth without narrow chord ringing
+ * - Silky brilliance sheen (~4150 Hz)
  */
 const STRAD_BODY_FORMANTS: readonly {
   freq: number;
   Q: number;
   gainDb: number;
 }[] = [
-  { freq: 280, Q: 4.1, gainDb: 5.4 },
-  { freq: 465, Q: 4.5, gainDb: 4.6 },
-  { freq: 545, Q: 4.7, gainDb: 5.1 },
-  { freq: 980, Q: 2.6, gainDb: 2.8 },
-  { freq: 1460, Q: 2.2, gainDb: -3.0 },
-  { freq: 2480, Q: 1.85, gainDb: 5.6 },
-  { freq: 4200, Q: 2.3, gainDb: 2.3 },
+  { freq: 280, Q: 3.85, gainDb: 5.4 },
+  { freq: 465, Q: 4.15, gainDb: 4.5 },
+  { freq: 545, Q: 4.3, gainDb: 4.9 },
+  { freq: 965, Q: 2.4, gainDb: 2.6 },
+  { freq: 1480, Q: 2.1, gainDb: -3.4 },
+  { freq: 2460, Q: 1.65, gainDb: 4.8 },
+  { freq: 4150, Q: 2.2, gainDb: 1.9 },
 ];
 
 const STRING_PAN_BY_INDEX: readonly number[] = [-0.18, -0.06, 0.06, 0.18];
@@ -50,6 +53,7 @@ export interface ViolinNoteOnOptions {
   durationSec?: number;
   bowDirection?: BowDirection;
   stringIndex?: ViolinStringIndex;
+  chordSize?: number;
 }
 
 interface ActiveViolinVoice {
@@ -59,6 +63,7 @@ interface ActiveViolinVoice {
   startedAt: number;
   peakAmp: number;
   scheduledReleaseAt: number | null;
+  releaseEndAudioTime: number | null;
   autoReleaseOnly: boolean;
   outputGain: GainNode;
   sources: AudioScheduledSourceNode[];
@@ -338,6 +343,7 @@ function getReleaseTimeForArticulation(articulation: ViolinArticulation): number
  */
 export class ViolinAudioEngine implements AudioClockSource {
   private ctx: AudioContext | null = null;
+  private polyHeadroomGain: GainNode | null = null;
   private bodyInputNode: AudioNode | null = null;
   private dryGainNode: GainNode | null = null;
   private wetGainNode: GainNode | null = null;
@@ -596,7 +602,16 @@ export class ViolinAudioEngine implements AudioClockSource {
       }
     }
 
+    this.sweepCompletedReleases(now);
     this.enforceVoiceCap(now);
+
+    const concurrentCount = this.countOverlappingVoicesAt(startAt);
+    const effectiveChordDensity = clamp(
+      Math.max(options?.chordSize ?? 1, concurrentCount + 1),
+      1,
+      6,
+    );
+    this.schedulePolyphonicHeadroom(effectiveChordDensity, startAt);
 
     const voice = this.spawnViolinVoice(
       ctx,
@@ -608,6 +623,7 @@ export class ViolinAudioEngine implements AudioClockSource {
       stringIndex,
       rawVibrato,
       durationSec,
+      effectiveChordDensity,
     );
 
     let list = this.voicesByMidi.get(clampedMidi);
@@ -652,6 +668,8 @@ export class ViolinAudioEngine implements AudioClockSource {
     voice.autoReleaseOnly = false;
     const fadeSec = getReleaseTimeForArticulation(voice.articulation);
     this.releaseVoiceAt(voice, releaseAt, fadeSec);
+    const remainingAfterRelease = Math.max(1, this.countOverlappingVoicesAt(releaseAt + fadeSec));
+    this.schedulePolyphonicHeadroom(remainingAfterRelease, releaseAt + fadeSec * 0.5);
   }
 
   /**
@@ -836,6 +854,7 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
 
     this.ctx = null;
+    this.polyHeadroomGain = null;
     this.bodyInputNode = null;
     this.dryGainNode = null;
     this.wetGainNode = null;
@@ -919,28 +938,31 @@ export class ViolinAudioEngine implements AudioClockSource {
 
     const bridgeLowpass = ctx.createBiquadFilter();
     bridgeLowpass.type = 'lowpass';
-    setAudioParamValue(bridgeLowpass.frequency, 7600);
-    setAudioParamValue(bridgeLowpass.Q, 0.65);
+    setAudioParamValue(bridgeLowpass.frequency, 7200);
+    setAudioParamValue(bridgeLowpass.Q, 0.62);
     chainTail.connect(bridgeLowpass);
     chainTail = bridgeLowpass;
     busNodes.push(bridgeLowpass);
 
-    // Parallel direct string clarity blend (18%) + resonant Stradivarius wood body (82%)
+    // Dynamic polyphonic chord headroom stage feeding parallel direct string (16%) + Strad wood body (86%)
+    const polyHeadroomGain = ctx.createGain();
+    setAudioParamValue(polyHeadroomGain.gain, 1.0);
     const bodyEntryGain = ctx.createGain();
     setAudioParamValue(bodyEntryGain.gain, 1.0);
     const directStringBlend = ctx.createGain();
-    setAudioParamValue(directStringBlend.gain, 0.18);
+    setAudioParamValue(directStringBlend.gain, 0.16);
     const resonantBodyBlend = ctx.createGain();
-    setAudioParamValue(resonantBodyBlend.gain, 0.84);
+    setAudioParamValue(resonantBodyBlend.gain, 0.86);
     const postBodySum = ctx.createGain();
     setAudioParamValue(postBodySum.gain, 1.0);
 
+    polyHeadroomGain.connect(bodyEntryGain);
     bodyEntryGain.connect(bodyHighpass);
     chainTail.connect(resonantBodyBlend);
     resonantBodyBlend.connect(postBodySum);
     bodyEntryGain.connect(directStringBlend);
     directStringBlend.connect(postBodySum);
-    busNodes.push(bodyEntryGain, directStringBlend, resonantBodyBlend, postBodySum);
+    busNodes.push(polyHeadroomGain, bodyEntryGain, directStringBlend, resonantBodyBlend, postBodySum);
 
     // 2. Dry + Procedural Stereo Concert-Hall Convolution Reverb split
     const dryGain = ctx.createGain();
@@ -1012,7 +1034,8 @@ export class ViolinAudioEngine implements AudioClockSource {
       masterGain.connect(ctx.destination);
     }
 
-    this.bodyInputNode = bodyEntryGain;
+    this.polyHeadroomGain = polyHeadroomGain;
+    this.bodyInputNode = polyHeadroomGain;
     this.dryGainNode = dryGain;
     this.wetGainNode = wetGain;
     this.stopFadeGain = stopFadeGain;
@@ -1046,6 +1069,41 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
   }
 
+  private countOverlappingVoicesAt(atTime: number): number {
+    let count = 0;
+    for (const v of this.allVoices) {
+      if (v.isDisposed) continue;
+      if (v.startedAt > atTime + CHORD_CONCURRENCY_WINDOW_SEC) continue;
+      const stillSounding =
+        !v.isReleasing ||
+        v.autoReleaseOnly ||
+        (v.scheduledReleaseAt !== null && v.scheduledReleaseAt > atTime + 0.03);
+      if (stillSounding) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  /**
+   * Smoothly scales shared body-bus input headroom as polyphony increases from solo (1.0)
+   * to double/triple/quadruple stops (`1 / N^0.34`), preserving warm acoustic fullness
+   * while preventing stacked formant peaks or rolled chords from clipping.
+   */
+  private schedulePolyphonicHeadroom(activeDensity: number, atTime: number): void {
+    const headroomNode = this.polyHeadroomGain;
+    const ctx = this.ctx;
+    if (!headroomNode || !ctx || ctx.state === 'closed') return;
+    const clampedDensity = clamp(activeDensity, 1, 6);
+    const targetGain = 1 / Math.pow(clampedDensity, 0.34);
+    const when = Math.max(ctx.currentTime, atTime);
+    if (typeof headroomNode.gain.setTargetAtTime === 'function') {
+      headroomNode.gain.setTargetAtTime(targetGain, when, 0.018);
+    } else {
+      headroomNode.gain.value = targetGain;
+    }
+  }
+
   private spawnViolinVoice(
     ctx: AudioContext,
     midi: number,
@@ -1056,6 +1114,7 @@ export class ViolinAudioEngine implements AudioClockSource {
     stringIndex: ViolinStringIndex,
     vibratoDepth: number,
     durationSec?: number,
+    chordDensity = 1,
   ): ActiveViolinVoice {
     const freq = midiToFreq(midi);
     const sources: AudioScheduledSourceNode[] = [];
@@ -1066,9 +1125,10 @@ export class ViolinAudioEngine implements AudioClockSource {
       0,
       1,
     );
-    // Tame extreme E-string upper register slightly so high notes soar cleanly without piercing
+    // Tame extreme E-string upper register slightly and soften per-voice crest gently on multi-stops
     const registerTrim = 1.08 - registerNorm * 0.24;
-    const peakAmp = Math.pow(velocity, 1.18) * 0.36 * registerTrim;
+    const chordVoiceTrim = chordDensity > 1 ? 1 / Math.pow(chordDensity, 0.14) : 1.0;
+    const peakAmp = Math.pow(velocity, 1.18) * 0.35 * registerTrim * chordVoiceTrim;
 
     // 1. Primary bowed/plucked string oscillator + soft bow-attack pitch drift
     const mainOsc = ctx.createOscillator();
@@ -1117,10 +1177,11 @@ export class ViolinAudioEngine implements AudioClockSource {
     const voiceFilter = ctx.createBiquadFilter();
     voiceFilter.type = 'lowpass';
     const stringBright = STRING_BRIGHTNESS_BY_INDEX[stringIndex] ?? 6.0;
+    const chordWarmthFactor = chordDensity > 1 ? Math.max(0.78, 1 - 0.055 * (chordDensity - 1)) : 1.0;
     const targetCutoff = clamp(
-      freq * stringBright * (0.52 + 0.72 * velocity),
-      640,
-      7400,
+      freq * stringBright * (0.52 + 0.72 * velocity) * chordWarmthFactor,
+      620,
+      7100,
     );
     if (isPizz) {
       const pluckPeakCutoff = clamp(freq * 7.2 * (0.6 + 0.6 * velocity), 900, 6200);
@@ -1168,11 +1229,12 @@ export class ViolinAudioEngine implements AudioClockSource {
             : articulation === 'legato'
               ? 0.65
               : 1.0;
-      const chiffPeak = 0.015 * velocity * biteMult;
+      const polyRosinScale = chordDensity > 1 ? 1 / Math.sqrt(chordDensity) : 1.0;
+      const chiffPeak = 0.015 * velocity * biteMult * polyRosinScale;
       const airSustain =
-        articulation === 'spiccato' || articulation === 'staccato'
+        (articulation === 'spiccato' || articulation === 'staccato'
           ? 0.0004 * velocity
-          : 0.0022 * velocity;
+          : 0.0022 * velocity) * polyRosinScale;
 
       setAudioParamValue(noiseGain.gain, 0.0001, startAt);
       noiseGain.gain.linearRampToValueAtTime?.(chiffPeak, startAt + 0.007);
@@ -1338,6 +1400,7 @@ export class ViolinAudioEngine implements AudioClockSource {
       startedAt: startAt,
       peakAmp,
       scheduledReleaseAt: null,
+      releaseEndAudioTime: null,
       autoReleaseOnly: false,
       outputGain,
       sources,
@@ -1363,6 +1426,7 @@ export class ViolinAudioEngine implements AudioClockSource {
       voice.isReleasing = true;
       voice.autoReleaseOnly = true;
       voice.scheduledReleaseAt = stopTime;
+      voice.releaseEndAudioTime = stopTime;
       const waitMs = Math.max(40, Math.ceil((stopTime - ctx.currentTime + 0.08) * 1000));
       this.scheduleVoiceCleanup(voice, nowPerfMs() + waitMs);
     } else {
@@ -1444,8 +1508,10 @@ export class ViolinAudioEngine implements AudioClockSource {
     voice.autoReleaseOnly = false;
     voice.scheduledReleaseAt = releaseTime;
 
-    const effectiveRelease = Math.max(releaseTime, voice.startedAt + 0.006);
+    // Ensure rolled 3/4-note chord voices whose attack was offset by ~28–82ms still speak cleanly
+    const effectiveRelease = Math.max(releaseTime, voice.startedAt + 0.036);
     const stopAt = effectiveRelease + fadeSec + 0.02;
+    voice.releaseEndAudioTime = stopAt;
     const gainParam = voice.outputGain.gain;
 
     try {
@@ -1489,6 +1555,7 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
 
     const stopAt = now + fadeSec + 0.01;
+    voice.releaseEndAudioTime = stopAt;
     for (const src of voice.sources) {
       try {
         src.stop(stopAt);
@@ -1498,6 +1565,19 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
 
     this.scheduleVoiceCleanup(voice, nowPerfMs() + Math.ceil((fadeSec + 0.07) * 1000));
+  }
+
+  private sweepCompletedReleases(nowAudioTime: number): void {
+    for (const v of Array.from(this.allVoices)) {
+      if (
+        !v.isDisposed &&
+        v.isReleasing &&
+        v.releaseEndAudioTime !== null &&
+        v.releaseEndAudioTime <= nowAudioTime
+      ) {
+        this.cleanupVoice(v);
+      }
+    }
   }
 
   private scheduleVoiceCleanup(voice: ActiveViolinVoice, deadlineMs: number): void {

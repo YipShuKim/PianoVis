@@ -330,7 +330,7 @@ interface SplitViolinSegment {
   baseY: number;
 }
 
-interface ViolinChordItem {
+export interface ViolinChordItem {
   key: string;
   measureIndex: number;
   startBeat: number;
@@ -345,6 +345,7 @@ interface ViolinChordItem {
   isHollow: boolean;
   hasDot: boolean;
   flags: 0 | 1 | 2;
+  maxLeftAccReach: number;
   segments: (SplitViolinSegment & { headOffsetX: number; accidentalOffsetX: number })[];
   primaryPlan: {
     stringName: ViolinStringName;
@@ -353,6 +354,12 @@ interface ViolinChordItem {
     bowDirection: BowDirection;
     slurGroupId?: number;
   };
+  fingerLines: string[];
+  fingerLineGap: number;
+  fingerHalfWidth: number;
+  fingerTopY: number;
+  stringLabel: string;
+  stringPillWidth: number;
   showBowMark: boolean;
   showFinger: boolean;
   showStringBadge: boolean;
@@ -611,14 +618,20 @@ export function engraveViolinSystems(
 
   const measureWeights = measures.map((m, mIdx) => {
     const segs = segmentsByMeasure[mIdx];
-    const onsetBeats = new Set(segs.map((s) => Math.round(s.startBeat * 100)));
-    const accCount = segs.filter((s) => s.accidentalSymbol !== null).length;
+    const onsetMap = new Map<number, number>();
+    let accCount = 0;
+    for (const s of segs) {
+      const bk = Math.round(s.startBeat * 100);
+      onsetMap.set(bk, (onsetMap.get(bk) ?? 0) + 1);
+      if (s.accidentalSymbol !== null) accCount++;
+    }
+    const multiStopCount = [...onsetMap.values()].filter((c) => c >= 2).length;
     const durBeats = Math.max(0.5, m.endBeat - m.beat);
     const tsExtra = m.timeSignatureChange ? 32 : 0;
     const digitExtra = m.measureNumber >= 100 ? 10 : m.measureNumber >= 10 ? 5 : 0;
     return Math.max(
-      durBeats * 46 + 40 + tsExtra + digitExtra,
-      onsetBeats.size * 22.5 + accCount * 8 + 48 + tsExtra + digitExtra,
+      durBeats * 46 + 40 + tsExtra + digitExtra + multiStopCount * 8,
+      onsetMap.size * 22.5 + accCount * 9.5 + multiStopCount * 9 + 48 + tsExtra + digitExtra,
     );
   });
 
@@ -680,11 +693,15 @@ export function engraveViolinSystems(
       const barEndX = xCursor + barW;
       const tsExtra = spec.timeSignatureChange ? 28 : 0;
       const segs = segmentsByMeasure[mIdx];
-      const firstSegHasAcc = segs.some(
-        (s) => Math.abs(s.startBeat - spec.beat) < 0.01 && s.accidentalSymbol !== null,
+      const firstBeatSegs = segs.filter((s) => Math.abs(s.startBeat - spec.beat) < 0.01);
+      const firstBeatAccCount = firstBeatSegs.filter((s) => s.accidentalSymbol !== null).length;
+      const firstBeatHasSecond = firstBeatSegs.some((s, idx) =>
+        idx > 0 && Math.abs(s.diatonicStep - firstBeatSegs[idx - 1].diatonicStep) === 1,
       );
       const mDigits = spec.measureNumber >= 100 ? 3 : spec.measureNumber >= 10 ? 2 : 1;
-      const padLeft = 24 + (mDigits - 1) * 5 + tsExtra + (firstSegHasAcc ? 9 : 0);
+      const accPad = firstBeatAccCount > 0 ? 9 + Math.min(2, firstBeatAccCount - 1) * 8.5 : 0;
+      const secondPad = firstBeatHasSecond ? 6 : 0;
+      const padLeft = 24 + (mDigits - 1) * 5 + tsExtra + accPad + secondPad;
       const padRight = isFinalSystem && mIdx === mIndices[mIndices.length - 1] ? 20 : 14;
       const noteStartX = Math.min(barEndX - 10, barStartX + padLeft);
       const noteEndX = Math.max(noteStartX + 8, barEndX - padRight);
@@ -776,21 +793,51 @@ export function engraveViolinSystems(
           headOffsetX: 0,
           accidentalOffsetX: -12.5,
         }));
-        for (let i = 1; i < arranged.length; i++) {
-          if (
-            Math.abs(arranged[i].diatonicStep - arranged[i - 1].diatonicStep) === 1 &&
-            arranged[i - 1].headOffsetX === 0
-          ) {
-            arranged[i].headOffsetX = stemDir === -1 ? 9.4 : -9.4;
+        if (stemDir === -1) {
+          // Up-stem on right of main noteheads: displace upper note of 2nd interval to right (+9.6)
+          for (let i = 1; i < arranged.length; i++) {
+            if (
+              Math.abs(arranged[i].diatonicStep - arranged[i - 1].diatonicStep) === 1 &&
+              arranged[i - 1].headOffsetX === 0
+            ) {
+              arranged[i].headOffsetX = 9.6;
+            }
+          }
+        } else {
+          // Down-stem on left of main noteheads: walk top-down and displace lower note of 2nd to left (-9.6)
+          for (let i = arranged.length - 2; i >= 0; i--) {
+            if (
+              Math.abs(arranged[i + 1].diatonicStep - arranged[i].diatonicStep) === 1 &&
+              arranged[i + 1].headOffsetX === 0
+            ) {
+              arranged[i].headOffsetX = -9.6;
+            }
           }
         }
-        let accLane = 0;
+
+        // Greedy multi-column 2D vertical interval packing for chord accidentals (top-to-bottom)
+        const minHeadX = Math.min(0, ...arranged.map((a) => a.headOffsetX));
+        const accColumns: [number, number][][] = [];
+        let maxLeftAccReach = minHeadX < 0 ? -minHeadX + 6 : 6;
         for (let i = arranged.length - 1; i >= 0; i--) {
-          if (arranged[i].accidentalSymbol) {
-            const base = arranged[i].headOffsetX < 0 ? -21 : -12.5;
-            arranged[i].accidentalOffsetX = base - (accLane % 2) * 9;
-            accLane++;
+          if (!arranged[i].accidentalSymbol) continue;
+          const yCenter = arranged[i].baseY;
+          const yTop = yCenter - 7.8;
+          const yBot = yCenter + 7.8;
+          let chosenCol = 0;
+          while (chosenCol < accColumns.length) {
+            const overlaps = accColumns[chosenCol].some(
+              ([ot, ob]) => Math.min(yBot, ob) - Math.max(yTop, ot) > 0,
+            );
+            if (!overlaps) break;
+            chosenCol++;
           }
+          if (!accColumns[chosenCol]) accColumns[chosenCol] = [];
+          accColumns[chosenCol].push([yTop, yBot]);
+          const targetRelChordX = minHeadX - 12.5 - chosenCol * 9.2;
+          // Render uses `nx + seg.accidentalOffsetX` where `nx = chord.x + seg.headOffsetX`
+          arranged[i].accidentalOffsetX = targetRelChordX - arranged[i].headOffsetX;
+          maxLeftAccReach = Math.max(maxLeftAccReach, -targetRelChordX + 5);
         }
 
         const ys = arranged.map((s) => s.baseY);
@@ -808,18 +855,47 @@ export function engraveViolinSystems(
         const beatBucket = Math.floor((relBeat + 1e-6) / beamUnit);
         const beamGroupKey = flags > 0 ? `${mIdx}:${beatBucket}` : null;
 
-        const topSeg = arranged[arranged.length - 1];
-        const p = topSeg.plan;
-        const fallback = inferFallbackStringAndFinger(topSeg.note);
-        const primaryPlan = p
-          ? {
-              stringName: p.stringName,
-              finger: p.finger,
-              position: p.position,
-              bowDirection: p.bowDirection,
-              slurGroupId: p.slurGroupId,
-            }
-          : fallback;
+        // Collect per-voice plans from highest pitch down to lowest pitch for polyphonic chords
+        const voicePlansDesc = [...arranged].reverse().map((s) => {
+          if (s.plan) {
+            return {
+              stringName: s.plan.stringName,
+              finger: s.plan.finger,
+              position: s.plan.position,
+              bowDirection: s.plan.bowDirection,
+              slurGroupId: s.plan.slurGroupId,
+            };
+          }
+          return inferFallbackStringAndFinger(s.note);
+        });
+        const primaryPlan = voicePlansDesc[0];
+
+        // Format compact polyphonic finger stack (1..2 lines max so vertical height stays tidy)
+        const fingersDesc = voicePlansDesc.map((vp) => String(vp.finger));
+        let fingerLines: string[];
+        if (fingersDesc.length <= 2) {
+          fingerLines = fingersDesc;
+        } else if (fingersDesc.length === 3) {
+          fingerLines = [`${fingersDesc[0]}/${fingersDesc[1]}`, fingersDesc[2]];
+        } else {
+          fingerLines = [
+            `${fingersDesc[0]}/${fingersDesc[1]}`,
+            `${fingersDesc[2]}/${fingersDesc[3]}`,
+          ];
+        }
+        const fingerLineGap = fingerLines.length >= 2 ? 9.4 : 10.0;
+        const fingerHalfWidth = fingerLines.some((l) => l.includes('/')) ? 9.5 : 4.2;
+
+        // Format polyphonic string pill label (e.g. "A", "E/A", "E/A/D", "E/A/D/G")
+        const distinctStrings: ViolinStringName[] = [];
+        for (const vp of voicePlansDesc) {
+          if (!distinctStrings.includes(vp.stringName)) {
+            distinctStrings.push(vp.stringName);
+          }
+        }
+        const stringLabel = distinctStrings.join('/');
+        const stringPillWidth =
+          distinctStrings.length <= 1 ? 15 : 10 + stringLabel.length * 4.9;
 
         chords.push({
           key: `${mIdx}:${bk}`,
@@ -836,8 +912,15 @@ export function engraveViolinSystems(
           isHollow,
           hasDot,
           flags,
+          maxLeftAccReach,
           segments: arranged,
           primaryPlan,
+          fingerLines,
+          fingerLineGap,
+          fingerHalfWidth,
+          fingerTopY: BASE_STAFF_TOP_Y - 19,
+          stringLabel,
+          stringPillWidth,
           showBowMark: false,
           showFinger: false,
           showStringBadge: false,
@@ -1023,15 +1106,15 @@ export function engraveViolinSystems(
         const maxGroupBot = Math.max(...group.map(chordInkBot));
 
         let y1 = slurAbove
-          ? Math.min(chordInkTop(first) - 2.5, minGroupTop + 14)
-          : Math.max(chordInkBot(first) + 2.5, maxGroupBot - 14);
+          ? Math.min(chordInkTop(first) - 5.0, minGroupTop + 14)
+          : Math.max(chordInkBot(first) + 5.0, maxGroupBot - 14);
         let y2 = slurAbove
-          ? Math.min(chordInkTop(last) - 2.5, minGroupTop + 14)
-          : Math.max(chordInkBot(last) + 2.5, maxGroupBot - 14);
+          ? Math.min(chordInkTop(last) - 5.0, minGroupTop + 14)
+          : Math.max(chordInkBot(last) + 5.0, maxGroupBot - 14);
         const liftMag = Math.min(19, 9 + spanX * 0.045);
         let ctrlY = slurAbove
-          ? Math.min(minGroupTop - 8, (y1 + y2) / 2 - liftMag)
-          : Math.max(maxGroupBot + 8, (y1 + y2) / 2 + liftMag);
+          ? Math.min(minGroupTop - 8.5, (y1 + y2) / 2 - liftMag)
+          : Math.max(maxGroupBot + 8.5, (y1 + y2) / 2 + liftMag);
 
         const arc: ViolinSlurArc = {
           id: `slur-${sysIdx}-${gid}-${sIdx}`,
@@ -1046,22 +1129,31 @@ export function engraveViolinSystems(
           y2,
         };
 
-        // Enforce strict clearance against every chord's full note+stem bounding box in the group
-        for (let pass = 0; pass < 2; pass++) {
-          for (const g of group) {
+        // Enforce strict clearance against every chord in or adjacent to the slur span [x1 - 5 .. x2 + 5]
+        const spanObstacles = chords.filter((c) => c.x >= arc.x1 - 5 && c.x <= arc.x2 + 5);
+        for (let pass = 0; pass < 3; pass++) {
+          for (const g of spanObstacles) {
             const t = Math.max(0, Math.min(1, (g.x - arc.x1) / Math.max(1, arc.x2 - arc.x1)));
             const curY = evalSlurBezierY(arc, g.x);
             if (slurAbove) {
-              const targetMaxY = chordInkTop(g) - 4.0;
+              const targetMaxY = chordInkTop(g) - 4.8;
               if (curY > targetMaxY) {
-                const deficit = curY - targetMaxY;
+                const deficit = curY - targetMaxY + 0.4;
                 const weightMid = 3 * t * (1 - t);
-                if (weightMid >= 0.28) {
+                if (weightMid >= 0.36) {
                   ctrlY -= deficit / weightMid;
                 } else {
-                  if (t < 0.5) y1 -= deficit * 0.85;
-                  else y2 -= deficit * 0.85;
-                  ctrlY -= deficit * 0.9;
+                  if (t <= 0.5) {
+                    const wLeft = Math.max(0.5, (1 - t) ** 3 + weightMid);
+                    const shift = deficit / wLeft;
+                    y1 -= shift;
+                    ctrlY -= shift;
+                  } else {
+                    const wRight = Math.max(0.5, t ** 3 + weightMid);
+                    const shift = deficit / wRight;
+                    y2 -= shift;
+                    ctrlY -= shift;
+                  }
                 }
                 arc.y1 = y1;
                 arc.y2 = y2;
@@ -1069,16 +1161,24 @@ export function engraveViolinSystems(
                 arc.cy2 = ctrlY;
               }
             } else {
-              const targetMinY = chordInkBot(g) + 4.0;
+              const targetMinY = chordInkBot(g) + 4.8;
               if (curY < targetMinY) {
-                const deficit = targetMinY - curY;
+                const deficit = targetMinY - curY + 0.4;
                 const weightMid = 3 * t * (1 - t);
-                if (weightMid >= 0.28) {
+                if (weightMid >= 0.36) {
                   ctrlY += deficit / weightMid;
                 } else {
-                  if (t < 0.5) y1 += deficit * 0.85;
-                  else y2 += deficit * 0.85;
-                  ctrlY += deficit * 0.9;
+                  if (t <= 0.5) {
+                    const wLeft = Math.max(0.5, (1 - t) ** 3 + weightMid);
+                    const shift = deficit / wLeft;
+                    y1 += shift;
+                    ctrlY += shift;
+                  } else {
+                    const wRight = Math.max(0.5, t ** 3 + weightMid);
+                    const shift = deficit / wRight;
+                    y2 += shift;
+                    ctrlY += shift;
+                  }
                 }
                 arc.y1 = y1;
                 arc.y2 = y2;
@@ -1104,11 +1204,11 @@ export function engraveViolinSystems(
     }
 
     let lastBowX = -999;
-    let lastFingerX = -999;
-    let lastStringX = -999;
+    let lastFingerRightX = -999;
+    let lastStringRightX = -999;
     let lastPosX = -999;
     let prevSlurId: number | undefined;
-    let prevString: ViolinStringName | null = null;
+    let prevStringLabel: string | null = null;
 
     for (let i = 0; i < chords.length; i++) {
       const c = chords[i];
@@ -1121,18 +1221,19 @@ export function engraveViolinSystems(
 
       if (isCont) continue;
 
-      const { slurGroupId, stringName, position } = c.primaryPlan;
+      const { slurGroupId, position } = c.primaryPlan;
       const isSlurContinuation =
         slurGroupId !== undefined && slurGroupId === prevSlurId;
       prevSlurId = slurGroupId;
 
+      const reachX = Math.max(5, c.fingerHalfWidth);
       let slurTopClearY = Infinity;
       let slurBotClearY = -Infinity;
       for (const sl of slurs) {
-        if (c.x >= sl.x1 - 8 && c.x <= sl.x2 + 8) {
-          const sy0 = evalSlurBezierY(sl, c.x - 5);
+        if (c.x >= sl.x1 - (reachX + 3) && c.x <= sl.x2 + (reachX + 3)) {
+          const sy0 = evalSlurBezierY(sl, c.x - reachX);
           const sy1 = evalSlurBezierY(sl, c.x);
-          const sy2 = evalSlurBezierY(sl, c.x + 5);
+          const sy2 = evalSlurBezierY(sl, c.x + reachX);
           if (sl.above) {
             slurTopClearY = Math.min(slurTopClearY, Math.min(sy0, sy1, sy2) - 6.5);
           } else {
@@ -1152,20 +1253,23 @@ export function engraveViolinSystems(
 
       let upperCursorY = Math.min(BASE_STAFF_TOP_Y - 8, chordTopY - 5.5, slurTopClearY);
 
-      // Finger marker (0..4): baseline at fingerY, visual height ~8.5px above baseline
-      if (settings.showFingerMarkers && c.x - lastFingerX >= 12.5) {
+      // Finger marker (single digit or stacked polyphonic chord fingers):
+      // c.fingerY is the BOTTOM line baseline; c.fingerTopY is the visual top of the entire stack.
+      if (settings.showFingerMarkers && c.x - c.fingerHalfWidth - lastFingerRightX >= 3.5) {
         c.showFinger = true;
         c.fingerY = upperCursorY;
-        upperCursorY -= 13.5;
-        lastFingerX = c.x;
-        minTopY = Math.min(minTopY, c.fingerY - 10);
+        const extraStackH = (c.fingerLines.length - 1) * c.fingerLineGap;
+        c.fingerTopY = c.fingerY - extraStackH - 8.5;
+        upperCursorY = c.fingerTopY - 4.5;
+        lastFingerRightX = c.x + c.fingerHalfWidth;
+        minTopY = Math.min(minTopY, c.fingerTopY - 2);
       }
 
       // Bowing mark (⊓ / ∨): center at bowY, visual box [bowY - 4.4 .. bowY + 3.8]
       if (
         settings.showBowingMarks &&
         !isSlurContinuation &&
-        (c.x - lastBowX >= 14.5 || i === 0 || c.durationBeats >= 0.5)
+        (c.x - lastBowX >= 14.5 || i === 0 || c.durationBeats >= 0.5 || c.segments.length >= 2)
       ) {
         if (c.x - lastBowX >= 11) {
           c.showBowMark = true;
@@ -1192,19 +1296,20 @@ export function engraveViolinSystems(
         runningPosition = position;
       }
 
-      // String label (G / D / A / E pill below staff at system start & string crossings)
+      // String label (G / D / A / E or polyphonic E/A, E/A/D, E/A/D/G pill below staff)
+      const pillHalfW = c.stringPillWidth / 2;
       if (
         settings.showStringLabels &&
-        (prevString === null || stringName !== prevString) &&
-        c.x - lastStringX >= 16
+        (prevStringLabel === null || c.stringLabel !== prevStringLabel) &&
+        c.x - pillHalfW - lastStringRightX >= 4
       ) {
         c.showStringBadge = true;
         c.stringY = Math.max(BASE_STAFF_TOP_Y + 55, chordBotY + 12.5, slurBotClearY);
-        prevString = stringName;
-        lastStringX = c.x;
+        prevStringLabel = c.stringLabel;
+        lastStringRightX = c.x + pillHalfW;
         maxBotY = Math.max(maxBotY, c.stringY + 9);
       } else {
-        prevString = stringName;
+        prevStringLabel = c.stringLabel;
       }
     }
 
@@ -1218,10 +1323,13 @@ export function engraveViolinSystems(
 
       let localTopObstacle = BASE_STAFF_TOP_Y - 9;
       for (const c of chords) {
-        if (c.x < numLeft - 14 || c.x > numRight + 14) continue;
+        if (c.x < numLeft - 16 || c.x > numRight + 16) continue;
         localTopObstacle = Math.min(localTopObstacle, chordInkTop(c) - 4);
-        if (c.showFinger && Math.abs(c.x - (numLeft + numRight) / 2) < numW / 2 + 9) {
-          localTopObstacle = Math.min(localTopObstacle, c.fingerY - 11.5);
+        if (
+          c.showFinger &&
+          Math.abs(c.x - (numLeft + numRight) / 2) < numW / 2 + c.fingerHalfWidth + 5
+        ) {
+          localTopObstacle = Math.min(localTopObstacle, c.fingerTopY - 3);
         }
         if (c.showBowMark && Math.abs(c.x - (numLeft + numRight) / 2) < numW / 2 + 10) {
           localTopObstacle = Math.min(localTopObstacle, c.bowY - 7.5);
@@ -1293,6 +1401,581 @@ export function engraveViolinSystems(
   return outSystems;
 }
 
+const VIRTUALIZE_MIN_SYSTEMS = 18;
+const SCROLL_BUCKET_PX = 180;
+const WINDOW_OVERSCAN_PX = 950;
+
+interface ViolinSystemSvgProps {
+  sys: EngravedViolinSystem;
+  isCurrentSystem: boolean;
+  activeBeat: number;
+  playheadX: number | null;
+  activeNoteIdsKey: string;
+  palette: ThemePalette;
+  sigCount: number;
+  sigSymbol: '♯' | '♭';
+  trebleSigSteps: readonly number[];
+  lang: 'zh' | 'en';
+  canSeek: boolean;
+  onSystemClick: (e: React.MouseEvent<SVGSVGElement>, sys: EngravedViolinSystem) => void;
+}
+
+const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
+  sys,
+  isCurrentSystem,
+  activeBeat,
+  playheadX,
+  activeNoteIdsKey,
+  palette,
+  sigCount,
+  sigSymbol,
+  trebleSigSteps,
+  lang,
+  canSeek,
+  onSystemClick,
+}: ViolinSystemSvgProps) {
+  const activeNoteIds = useMemo(
+    () => (activeNoteIdsKey ? new Set(activeNoteIdsKey.split(',')) : new Set<string>()),
+    [activeNoteIdsKey],
+  );
+  const staffTop = BASE_STAFF_TOP_Y + sys.topShift;
+  const staffBottom = staffTop + 40;
+
+  return (
+    <svg
+      viewBox={`0 0 ${sys.logicalWidth} ${sys.svgHeight}`}
+      width="100%"
+      style={{
+        display: 'block',
+        width: '100%',
+        height: 'auto',
+        cursor: canSeek ? 'pointer' : 'default',
+        userSelect: 'none',
+        overflow: 'visible',
+      }}
+      onClick={(e) => onSystemClick(e, sys)}
+    >
+      <defs>
+        <filter
+          id={`vln-glow-${sys.systemIndex}`}
+          x="-60%"
+          y="-60%"
+          width="220%"
+          height="220%"
+        >
+          <feGaussianBlur stdDeviation="2.5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      {/* Active Measure Subtle Highlight */}
+      {isCurrentSystem &&
+        sys.measures.map((ml) => {
+          const activeBar =
+            activeBeat >= ml.spec.beat - 1e-6 &&
+            (activeBeat < ml.spec.endBeat - 1e-6 ||
+              (sys.isFinalSystem &&
+                ml === sys.measures[sys.measures.length - 1] &&
+                activeBeat <= ml.spec.endBeat + 1e-6));
+          if (!activeBar) return null;
+          return (
+            <rect
+              key={`hl-${ml.spec.measureIndex}`}
+              x={ml.barStartX}
+              y={Math.max(4, staffTop - 22)}
+              width={Math.max(4, ml.barEndX - ml.barStartX)}
+              height={Math.min(sys.svgHeight - 8, 84)}
+              rx="6"
+              fill={palette.activeMeasureFill}
+            />
+          );
+        })}
+
+      {/* Five Treble Staff Lines */}
+      {[0, 1, 2, 3, 4].map((lineIdx) => (
+        <line
+          key={lineIdx}
+          x1={10}
+          x2={sys.measures[sys.measures.length - 1].barEndX}
+          y1={staffTop + lineIdx * 10}
+          y2={staffTop + lineIdx * 10}
+          stroke={palette.staffLine}
+          strokeWidth="1.05"
+        />
+      ))}
+
+      {/* Left System Opening Barline, Treble Clef, Key Signature & Opening Time Signature */}
+      <line
+        x1={10}
+        x2={10}
+        y1={staffTop}
+        y2={staffBottom}
+        stroke={palette.ink}
+        strokeWidth="1.5"
+      />
+      <TrebleClefGlyph x={13} topY={staffTop} color={palette.ink} />
+
+      {Array.from({ length: sigCount }).map((_, idx) => {
+        const ax = 52 + idx * 11.2;
+        const ay = stepToBaseY(trebleSigSteps[idx]) + sys.topShift + 6.2;
+        return (
+          <text
+            key={`ks-${idx}`}
+            x={ax}
+            y={ay}
+            fontSize="17.5"
+            fontWeight="700"
+            fill={palette.ink}
+            textAnchor="middle"
+          >
+            {sigSymbol}
+          </text>
+        );
+      })}
+
+      {sys.systemIndex === 0 && (
+        <g
+          fill={palette.ink}
+          fontFamily="var(--font-serif, Georgia, serif)"
+          fontWeight="700"
+          fontSize="22"
+          textAnchor="middle"
+        >
+          <text x={69 + sigCount * 11.2} y={staffTop + 17.5}>
+            {sys.measures[0].spec.timeSignature.numerator}
+          </text>
+          <text x={69 + sigCount * 11.2} y={staffTop + 37.5}>
+            {sys.measures[0].spec.timeSignature.denominator}
+          </text>
+        </g>
+      )}
+
+      {/* Barlines, Measure Numbers & Inline Time Signature Changes */}
+      {sys.measures.map((ml, idx) => {
+        const isLastInSys = idx === sys.measures.length - 1;
+        const showFinalDouble = sys.isFinalSystem && isLastInSys;
+        const isBarActive =
+          isCurrentSystem &&
+          activeBeat >= ml.spec.beat - 1e-6 &&
+          activeBeat < ml.spec.endBeat - 1e-6;
+        const ts = ml.spec.timeSignatureChange;
+
+        return (
+          <g key={`bar-${ml.spec.measureIndex}`}>
+            {idx > 0 && (
+              <line
+                x1={ml.barStartX}
+                x2={ml.barStartX}
+                y1={staffTop}
+                y2={staffBottom}
+                stroke={palette.barLine}
+                strokeWidth="1.2"
+              />
+            )}
+
+            {ml.spec.measureNumber > 0 && (
+              <text
+                x={ml.numX}
+                y={ml.numBaseY + sys.topShift}
+                fontSize="9.8"
+                fontFamily="var(--font-serif, Georgia, serif)"
+                fontStyle="italic"
+                fontWeight={isBarActive ? '700' : '600'}
+                fill={isBarActive ? palette.measureNumActive : palette.measureNum}
+                textAnchor={ml.numAnchor}
+              >
+                {ml.spec.measureNumber}
+              </text>
+            )}
+
+            {ts && ml.sigX !== undefined && (
+              <g
+                fill={palette.ink}
+                fontFamily="var(--font-serif, Georgia, serif)"
+                fontWeight="700"
+                fontSize="21"
+                textAnchor="middle"
+              >
+                <text x={ml.sigX} y={staffTop + 17.5}>
+                  {ts.numerator}
+                </text>
+                <text x={ml.sigX} y={staffTop + 37.5}>
+                  {ts.denominator}
+                </text>
+              </g>
+            )}
+
+            {isLastInSys && !showFinalDouble && (
+              <line
+                x1={ml.barEndX}
+                x2={ml.barEndX}
+                y1={staffTop}
+                y2={staffBottom}
+                stroke={palette.barLine}
+                strokeWidth="1.25"
+              />
+            )}
+
+            {showFinalDouble && (
+              <g>
+                <line
+                  x1={ml.barEndX - 5}
+                  x2={ml.barEndX - 5}
+                  y1={staffTop}
+                  y2={staffBottom}
+                  stroke={palette.ink}
+                  strokeWidth="1.2"
+                />
+                <line
+                  x1={ml.barEndX - 1.2}
+                  x2={ml.barEndX - 1.2}
+                  y1={staffTop}
+                  y2={staffBottom}
+                  stroke={palette.ink}
+                  strokeWidth="3.4"
+                />
+              </g>
+            )}
+          </g>
+        );
+      })}
+
+      {/* Engraved Note Layer (shifted by sys.topShift) */}
+      <g transform={`translate(0, ${sys.topShift})`}>
+        {/* Slurs / Phrase Arcs */}
+        {sys.slurs.map((sl) => (
+          <path
+            key={sl.id}
+            d={`M ${sl.x1} ${sl.y1} C ${sl.cx1} ${sl.cy1}, ${sl.cx2} ${sl.cy2}, ${sl.x2} ${sl.y2}`}
+            fill="none"
+            stroke={palette.slurStroke}
+            strokeWidth="1.45"
+            strokeLinecap="round"
+          />
+        ))}
+
+        {/* Cross-Barline Ties */}
+        {sys.ties.map((tie) => {
+          const midX = (tie.x1 + tie.x2) / 2;
+          const arcY = (tie.y1 + tie.y2) / 2 + tie.dir * 10;
+          return (
+            <path
+              key={tie.id}
+              d={`M ${tie.x1} ${tie.y1 + tie.dir * 3.5} Q ${midX} ${arcY} ${tie.x2} ${tie.y2 + tie.dir * 3.5}`}
+              fill="none"
+              stroke={palette.slurStroke}
+              strokeWidth="1.35"
+              strokeLinecap="round"
+            />
+          );
+        })}
+
+        {/* Eighth & Sixteenth Beams */}
+        {sys.beams.map((beam) => (
+          <g key={beam.key}>
+            <line
+              x1={beam.primary.x1}
+              y1={beam.primary.y1}
+              x2={beam.primary.x2}
+              y2={beam.primary.y2}
+              stroke={palette.ink}
+              strokeWidth="3.7"
+              strokeLinecap="butt"
+            />
+            {beam.secondary.map((sec, sIdx) => (
+              <line
+                key={sIdx}
+                x1={sec.x1}
+                y1={sec.y1}
+                x2={sec.x2}
+                y2={sec.y2}
+                stroke={palette.ink}
+                strokeWidth="2.9"
+                strokeLinecap="butt"
+              />
+            ))}
+          </g>
+        ))}
+
+        {/* Chords: Stems, Flags, Ledger Lines, Accidentals, Noteheads, Violin Annotations */}
+        {sys.chords.map((chord) => {
+          const isChordActive =
+            isCurrentSystem &&
+            chord.segments.some((s) => activeNoteIds.has(s.note.id));
+          const strokeColor = isChordActive ? palette.activeInk : palette.ink;
+          const isBeamed = sys.beamedKeys.has(chord.key);
+          const strStyle = palette.strings[chord.primaryPlan.stringName];
+
+          return (
+            <g key={chord.key}>
+              {chord.hasStem && (
+                <line
+                  x1={chord.stemX}
+                  x2={chord.stemX}
+                  y1={chord.stemBaseY}
+                  y2={chord.stemTipY}
+                  stroke={strokeColor}
+                  strokeWidth={isChordActive ? 1.85 : 1.3}
+                />
+              )}
+
+              {!isBeamed && chord.flags >= 1 && (
+                <path
+                  d={
+                    chord.stemDir === -1
+                      ? `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY + 5}, ${chord.stemX + 9.5} ${chord.stemTipY + 13.5}, ${chord.stemX + 3.8} ${chord.stemTipY + 20}`
+                      : `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY - 5}, ${chord.stemX + 9.5} ${chord.stemTipY - 13.5}, ${chord.stemX + 3.8} ${chord.stemTipY - 20}`
+                  }
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth="1.85"
+                  strokeLinecap="round"
+                />
+              )}
+
+              {!isBeamed && chord.flags >= 2 && (
+                <path
+                  d={
+                    chord.stemDir === -1
+                      ? `M ${chord.stemX} ${chord.stemTipY + 6} C ${chord.stemX + 8} ${chord.stemTipY + 11}, ${chord.stemX + 9.5} ${chord.stemTipY + 18.5}, ${chord.stemX + 3.8} ${chord.stemTipY + 25}`
+                      : `M ${chord.stemX} ${chord.stemTipY - 6} C ${chord.stemX + 8} ${chord.stemTipY - 11}, ${chord.stemX + 9.5} ${chord.stemTipY - 18.5}, ${chord.stemX + 3.8} ${chord.stemTipY - 25}`
+                  }
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+              )}
+
+              {chord.segments.map((seg) => {
+                const segActive = isCurrentSystem && activeNoteIds.has(seg.note.id);
+                const nx = chord.x + seg.headOffsetX;
+                const ny = seg.baseY;
+                const ledgers = getTrebleLedgerSteps(seg.diatonicStep);
+
+                return (
+                  <g
+                    key={seg.segId}
+                    filter={segActive ? `url(#vln-glow-${sys.systemIndex})` : undefined}
+                  >
+                    {ledgers.map((ls) => {
+                      const ly = stepToBaseY(ls);
+                      return (
+                        <line
+                          key={ls}
+                          x1={nx - 9.2}
+                          x2={nx + 9.2}
+                          y1={ly}
+                          y2={ly}
+                          stroke={palette.barLine}
+                          strokeWidth="1.15"
+                        />
+                      );
+                    })}
+
+                    {segActive && (
+                      <ellipse
+                        cx={nx}
+                        cy={ny}
+                        rx={8.6}
+                        ry={6.3}
+                        transform={`rotate(-18 ${nx} ${ny})`}
+                        fill={palette.activeHalo}
+                        opacity="0.34"
+                      />
+                    )}
+
+                    {seg.accidentalSymbol && (
+                      <text
+                        x={nx + seg.accidentalOffsetX}
+                        y={ny + 4.7}
+                        fontSize="14.2"
+                        fontWeight="700"
+                        fill={segActive ? palette.activeInk : palette.ink}
+                        textAnchor="middle"
+                      >
+                        {seg.accidentalSymbol}
+                      </text>
+                    )}
+
+                    <ellipse
+                      cx={nx}
+                      cy={ny}
+                      rx={5.5}
+                      ry={4.0}
+                      transform={`rotate(-18 ${nx} ${ny})`}
+                      fill={
+                        chord.isHollow
+                          ? palette.hollowFill
+                          : segActive
+                            ? palette.activeInk
+                            : palette.ink
+                      }
+                      stroke={segActive ? palette.activeInk : palette.ink}
+                      strokeWidth={chord.isHollow ? 1.85 : 1}
+                    />
+
+                    {chord.hasDot && (
+                      <circle
+                        cx={nx + 9.4}
+                        cy={seg.diatonicStep % 2 === 0 ? ny - 2.8 : ny}
+                        r="1.85"
+                        fill={segActive ? palette.activeInk : palette.ink}
+                      />
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Finger Number(s) (0..4, stacked high-to-low on polyphonic chords) */}
+              {chord.showFinger && (
+                <text
+                  x={chord.x}
+                  y={chord.fingerY - (chord.fingerLines.length - 1) * chord.fingerLineGap}
+                  fontSize={chord.fingerLines.length >= 2 ? '9.3' : '10.2'}
+                  fontFamily="var(--font-serif, Georgia, serif)"
+                  fontWeight="700"
+                  fill={isChordActive ? palette.activeInk : palette.fingerInk}
+                  textAnchor="middle"
+                >
+                  {chord.fingerLines.map((line, lIdx) => (
+                    <tspan
+                      key={lIdx}
+                      x={chord.x}
+                      dy={lIdx === 0 ? 0 : chord.fingerLineGap}
+                    >
+                      {line}
+                    </tspan>
+                  ))}
+                </text>
+              )}
+
+              {/* Down-Bow (⊓) / Up-Bow (∨) Mark */}
+              {chord.showBowMark &&
+                (chord.primaryPlan.bowDirection === 'down' ? (
+                  <DownBowGlyph
+                    x={chord.x}
+                    y={chord.bowY}
+                    color={isChordActive ? palette.activeInk : palette.bowInk}
+                  />
+                ) : (
+                  <UpBowGlyph
+                    x={chord.x}
+                    y={chord.bowY}
+                    color={isChordActive ? palette.activeInk : palette.bowInk}
+                  />
+                ))}
+
+              {/* Hand Position Roman Numeral Badge (I..VII) */}
+              {chord.showPositionBadge && (
+                <g transform={`translate(${chord.x}, ${chord.positionY})`}>
+                  <rect
+                    x="-10"
+                    y="-9"
+                    width="20"
+                    height="12.5"
+                    rx="4"
+                    fill={palette.positionBg}
+                    stroke={palette.positionBorder}
+                    strokeWidth="0.85"
+                  />
+                  <text
+                    x="0"
+                    y="0.5"
+                    fontSize="8.6"
+                    fontFamily="var(--font-serif, Georgia, serif)"
+                    fontWeight="700"
+                    fill={palette.positionInk}
+                    textAnchor="middle"
+                  >
+                    {ROMAN_POSITIONS[chord.primaryPlan.position] ??
+                      `${chord.primaryPlan.position} pos`}
+                  </text>
+                </g>
+              )}
+
+              {/* String Pill (G / D / A / E or polyphonic E/A, E/A/D, E/A/D/G) */}
+              {chord.showStringBadge && (
+                <g transform={`translate(${chord.x}, ${chord.stringY})`}>
+                  <rect
+                    x={-chord.stringPillWidth / 2}
+                    y="-7.5"
+                    width={chord.stringPillWidth}
+                    height="13"
+                    rx="6.5"
+                    fill={strStyle.bg}
+                    stroke={strStyle.border}
+                    strokeWidth="0.9"
+                  />
+                  <text
+                    x="0"
+                    y="2.1"
+                    fontSize={chord.stringLabel.length > 1 ? '8.1' : '8.8'}
+                    fontWeight="700"
+                    fill={strStyle.text}
+                    textAnchor="middle"
+                  >
+                    {chord.stringLabel}
+                  </text>
+                </g>
+              )}
+            </g>
+          );
+        })}
+
+        {/* Dynamic Markings (pp..ff) */}
+        {sys.dynamics.map((d, dIdx) => {
+          const isCurrentDyn =
+            isCurrentSystem && activeBeat >= d.beat - 1e-6 && activeBeat < d.nextBeat - 1e-6;
+          return (
+            <text
+              key={`dyn-${d.beat}-${dIdx}`}
+              x={d.x}
+              y={d.y}
+              fontFamily="var(--font-serif, Georgia, serif)"
+              fontStyle="italic"
+              fontWeight="700"
+              fontSize={isCurrentDyn ? '15.2' : '13.4'}
+              fill={isCurrentDyn ? palette.dynamicActiveInk : palette.dynamicInk}
+              textAnchor="middle"
+            >
+              <title>{dynamicToLabel(d.marking, lang)}</title>
+              {d.marking}
+            </text>
+          );
+        })}
+      </g>
+
+      {/* Live Playhead Cursor */}
+      {playheadX !== null && (
+        <g pointerEvents="none">
+          <line
+            x1={playheadX}
+            x2={playheadX}
+            y1={Math.max(4, staffTop - 20)}
+            y2={Math.min(sys.svgHeight - 4, staffBottom + 24)}
+            stroke={palette.playheadColor}
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            opacity="0.92"
+          />
+          <circle
+            cx={playheadX}
+            cy={Math.max(6, staffTop - 20)}
+            r="4.2"
+            fill={palette.playheadColor}
+            stroke={palette.hollowFill}
+            strokeWidth="1.4"
+          />
+        </g>
+      )}
+    </svg>
+  );
+});
+
 const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
   song,
   plans,
@@ -1311,14 +1994,24 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
   const systemRefs = useRef<(HTMLDivElement | null)[]>([]);
   const lastManualScrollRef = useRef<number>(0);
   const [containerWidth, setContainerWidth] = useState<number>(1020);
+  const [scrollWindow, setScrollWindow] = useState<{ bucket: number; vpHeight: number }>({
+    bucket: 0,
+    vpHeight: 820,
+  });
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const measure = () => {
       const w = el.clientWidth;
+      const h = el.clientHeight;
       if (w > 120) {
         setContainerWidth((prev) => (Math.abs(prev - w) >= 6 ? w : prev));
+      }
+      if (h > 60) {
+        setScrollWindow((prev) =>
+          Math.abs(prev.vpHeight - h) >= 24 ? { ...prev, vpHeight: h } : prev,
+        );
       }
     };
     measure();
@@ -1326,6 +2019,17 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
+  }, []);
+
+  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const bucket = Math.floor(Math.max(0, el.scrollTop) / SCROLL_BUCKET_PX);
+    const vpHeight = el.clientHeight || 820;
+    setScrollWindow((prev) =>
+      prev.bucket !== bucket || Math.abs(prev.vpHeight - vpHeight) >= 32
+        ? { bucket, vpHeight }
+        : prev,
+    );
   }, []);
 
   const planByNoteId = useMemo(() => {
@@ -1350,6 +2054,21 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
     ],
   );
 
+  // Precompute vertical offsets & heights for 60 FPS virtualization on 1,500-3,500+ note scores
+  const systemGeometry = useMemo(() => {
+    const drawWidth = Math.max(280, containerWidth - 28);
+    const tops: number[] = [];
+    const heights: number[] = [];
+    let y = 10;
+    for (const sys of systems) {
+      const h = Math.max(72, (drawWidth / Math.max(1, sys.logicalWidth)) * sys.svgHeight);
+      tops.push(y);
+      heights.push(h);
+      y += h + 6;
+    }
+    return { tops, heights };
+  }, [systems, containerWidth]);
+
   const clampedBeat = Math.max(0, Math.min(song.totalBeats, snapshot.currentBeat));
 
   const activeSystemIndex = useMemo(() => {
@@ -1361,40 +2080,43 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
     return 0;
   }, [systems, clampedBeat]);
 
-  const activeNoteIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const n of snapshot.activeNotes) {
-      set.add(n.id);
-    }
-    return set;
+  const activeNoteIdsKey = useMemo(() => {
+    if (snapshot.activeNotes.length === 0) return '';
+    return snapshot.activeNotes
+      .map((n) => n.id)
+      .sort()
+      .join(',');
   }, [snapshot.activeNotes]);
 
   // Smooth auto-scroll keeping the active system row comfortably visible
   useEffect(() => {
     const vp = scrollRef.current;
-    const rowEl = systemRefs.current[activeSystemIndex];
-    if (!vp || !rowEl) return;
+    if (!vp) return;
     if (Date.now() - lastManualScrollRef.current < 1800) return;
 
-    const vpRect = vp.getBoundingClientRect();
-    const rowRect = rowEl.getBoundingClientRect();
-    const rowTopInVp = rowRect.top - vpRect.top + vp.scrollTop;
-    const targetTop = Math.max(
-      0,
-      rowTopInVp - Math.max(16, (vp.clientHeight - rowRect.height) * 0.34),
-    );
+    const rowEl = systemRefs.current[activeSystemIndex];
+    let rowTopInVp = systemGeometry.tops[activeSystemIndex] ?? 0;
+    let rowH = systemGeometry.heights[activeSystemIndex] ?? 140;
+    if (rowEl) {
+      const vpRect = vp.getBoundingClientRect();
+      const rowRect = rowEl.getBoundingClientRect();
+      rowTopInVp = rowRect.top - vpRect.top + vp.scrollTop;
+      rowH = rowRect.height;
+    }
+    const targetTop = Math.max(0, rowTopInVp - Math.max(16, (vp.clientHeight - rowH) * 0.34));
     if (Math.abs(vp.scrollTop - targetTop) > 18) {
       vp.scrollTo({
         top: targetTop,
         behavior: snapshot.isPlaying ? 'smooth' : 'auto',
       });
     }
-  }, [activeSystemIndex, snapshot.isPlaying, song.id]);
+  }, [activeSystemIndex, snapshot.isPlaying, song.id, systemGeometry]);
 
   // Reset scroll to top when switching songs
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = 0;
+      setScrollWindow((prev) => ({ ...prev, bucket: 0 }));
     }
   }, [song.id]);
 
@@ -1411,12 +2133,17 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
   );
 
   const sharpsCount = song.keySignature.sharps;
-  const sigSymbol = sharpsCount >= 0 ? '♯' : '♭';
+  const sigSymbol: '♯' | '♭' = sharpsCount >= 0 ? '♯' : '♭';
   const sigCount = Math.abs(sharpsCount);
   const trebleSigSteps = sharpsCount >= 0 ? TREBLE_SHARP_STEPS : TREBLE_FLAT_STEPS;
 
   const seekHint =
     lang === 'en' ? 'Click any measure to seek' : '点击任意小节或音符即可跳转播放';
+
+  const shouldVirtualize = systems.length > VIRTUALIZE_MIN_SYSTEMS;
+  const winMinY = scrollWindow.bucket * SCROLL_BUCKET_PX - WINDOW_OVERSCAN_PX;
+  const winMaxY =
+    scrollWindow.bucket * SCROLL_BUCKET_PX + scrollWindow.vpHeight + WINDOW_OVERSCAN_PX;
 
   return (
     <div
@@ -1536,6 +2263,7 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
             ? `${song.titleEn} violin treble staff sheet music`
             : `${song.titleZh} 小提琴高音谱表五线谱`
         }
+        onScroll={handleScroll}
         onWheel={() => {
           lastManualScrollRef.current = Date.now();
         }}
@@ -1565,11 +2293,14 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
           outline: 'none',
         }}
       >
-        {systems.map((sys) => {
+        {systems.map((sys, idx) => {
           const isCurrentSystem = sys.systemIndex === activeSystemIndex;
-          const playheadX = isCurrentSystem ? sys.beatToX(clampedBeat) : null;
-          const staffTop = BASE_STAFF_TOP_Y + sys.topShift;
-          const staffBottom = staffTop + 40;
+          const sysTop = systemGeometry.tops[idx] ?? 0;
+          const sysHeight = systemGeometry.heights[idx] ?? 140;
+          const isMounted =
+            !shouldVirtualize ||
+            Math.abs(idx - activeSystemIndex) <= 2 ||
+            (sysTop + sysHeight >= winMinY && sysTop <= winMaxY);
 
           return (
             <div
@@ -1578,533 +2309,33 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
                 systemRefs.current[sys.systemIndex] = el;
               }}
               className="violin-sheet-system"
-              style={{ width: '100%', flexShrink: 0 }}
+              style={{
+                width: '100%',
+                flexShrink: 0,
+                minHeight: isMounted ? undefined : `${Math.round(sysHeight)}px`,
+              }}
+              onClick={
+                !isMounted && onSeekBeat
+                  ? () => onSeekBeat(Math.max(0, Math.min(song.totalBeats, sys.startBeat)))
+                  : undefined
+              }
             >
-              <svg
-                viewBox={`0 0 ${sys.logicalWidth} ${sys.svgHeight}`}
-                width="100%"
-                style={{
-                  display: 'block',
-                  width: '100%',
-                  height: 'auto',
-                  cursor: onSeekBeat ? 'pointer' : 'default',
-                  userSelect: 'none',
-                  overflow: 'visible',
-                }}
-                onClick={(e) => handleSystemClick(e, sys)}
-              >
-                <defs>
-                  <filter
-                    id={`vln-glow-${sys.systemIndex}`}
-                    x="-60%"
-                    y="-60%"
-                    width="220%"
-                    height="220%"
-                  >
-                    <feGaussianBlur stdDeviation="2.5" result="blur" />
-                    <feMerge>
-                      <feMergeNode in="blur" />
-                      <feMergeNode in="SourceGraphic" />
-                    </feMerge>
-                  </filter>
-                </defs>
-
-                {/* Active Measure Subtle Highlight */}
-                {isCurrentSystem &&
-                  sys.measures.map((ml) => {
-                    const activeBar =
-                      clampedBeat >= ml.spec.beat - 1e-6 &&
-                      (clampedBeat < ml.spec.endBeat - 1e-6 ||
-                        (sys.isFinalSystem &&
-                          ml === sys.measures[sys.measures.length - 1] &&
-                          clampedBeat <= ml.spec.endBeat + 1e-6));
-                    if (!activeBar) return null;
-                    return (
-                      <rect
-                        key={`hl-${ml.spec.measureIndex}`}
-                        x={ml.barStartX}
-                        y={Math.max(4, staffTop - 22)}
-                        width={Math.max(4, ml.barEndX - ml.barStartX)}
-                        height={Math.min(sys.svgHeight - 8, 84)}
-                        rx="6"
-                        fill={palette.activeMeasureFill}
-                      />
-                    );
-                  })}
-
-                {/* Five Treble Staff Lines */}
-                {[0, 1, 2, 3, 4].map((lineIdx) => (
-                  <line
-                    key={lineIdx}
-                    x1={10}
-                    x2={sys.measures[sys.measures.length - 1].barEndX}
-                    y1={staffTop + lineIdx * 10}
-                    y2={staffTop + lineIdx * 10}
-                    stroke={palette.staffLine}
-                    strokeWidth="1.05"
-                  />
-                ))}
-
-                {/* Left System Opening Barline, Treble Clef, Key Signature & Opening Time Signature */}
-                <line
-                  x1={10}
-                  x2={10}
-                  y1={staffTop}
-                  y2={staffBottom}
-                  stroke={palette.ink}
-                  strokeWidth="1.5"
+              {isMounted && (
+                <ViolinSystemSvg
+                  sys={sys}
+                  isCurrentSystem={isCurrentSystem}
+                  activeBeat={isCurrentSystem ? clampedBeat : -1}
+                  playheadX={isCurrentSystem ? sys.beatToX(clampedBeat) : null}
+                  activeNoteIdsKey={isCurrentSystem ? activeNoteIdsKey : ''}
+                  palette={palette}
+                  sigCount={sigCount}
+                  sigSymbol={sigSymbol}
+                  trebleSigSteps={trebleSigSteps}
+                  lang={lang}
+                  canSeek={Boolean(onSeekBeat)}
+                  onSystemClick={handleSystemClick}
                 />
-                <TrebleClefGlyph x={13} topY={staffTop} color={palette.ink} />
-
-                {Array.from({ length: sigCount }).map((_, idx) => {
-                  const ax = 52 + idx * 11.2;
-                  const ay = stepToBaseY(trebleSigSteps[idx]) + sys.topShift + 6.2;
-                  return (
-                    <text
-                      key={`ks-${idx}`}
-                      x={ax}
-                      y={ay}
-                      fontSize="17.5"
-                      fontWeight="700"
-                      fill={palette.ink}
-                      textAnchor="middle"
-                    >
-                      {sigSymbol}
-                    </text>
-                  );
-                })}
-
-                {sys.systemIndex === 0 && (
-                  <g
-                    fill={palette.ink}
-                    fontFamily="var(--font-serif, Georgia, serif)"
-                    fontWeight="700"
-                    fontSize="22"
-                    textAnchor="middle"
-                  >
-                    <text x={69 + sigCount * 11.2} y={staffTop + 17.5}>
-                      {sys.measures[0].spec.timeSignature.numerator}
-                    </text>
-                    <text x={69 + sigCount * 11.2} y={staffTop + 37.5}>
-                      {sys.measures[0].spec.timeSignature.denominator}
-                    </text>
-                  </g>
-                )}
-
-                {/* Barlines, Measure Numbers & Inline Time Signature Changes */}
-                {sys.measures.map((ml, idx) => {
-                  const isLastInSys = idx === sys.measures.length - 1;
-                  const showFinalDouble = sys.isFinalSystem && isLastInSys;
-                  const isBarActive =
-                    isCurrentSystem &&
-                    clampedBeat >= ml.spec.beat - 1e-6 &&
-                    clampedBeat < ml.spec.endBeat - 1e-6;
-                  const ts = ml.spec.timeSignatureChange;
-
-                  return (
-                    <g key={`bar-${ml.spec.measureIndex}`}>
-                      {idx > 0 && (
-                        <line
-                          x1={ml.barStartX}
-                          x2={ml.barStartX}
-                          y1={staffTop}
-                          y2={staffBottom}
-                          stroke={palette.barLine}
-                          strokeWidth="1.2"
-                        />
-                      )}
-
-                      {ml.spec.measureNumber > 0 && (
-                        <text
-                          x={ml.numX}
-                          y={ml.numBaseY + sys.topShift}
-                          fontSize="9.8"
-                          fontFamily="var(--font-serif, Georgia, serif)"
-                          fontStyle="italic"
-                          fontWeight={isBarActive ? '700' : '600'}
-                          fill={isBarActive ? palette.measureNumActive : palette.measureNum}
-                          textAnchor={ml.numAnchor}
-                        >
-                          {ml.spec.measureNumber}
-                        </text>
-                      )}
-
-                      {ts && ml.sigX !== undefined && (
-                        <g
-                          fill={palette.ink}
-                          fontFamily="var(--font-serif, Georgia, serif)"
-                          fontWeight="700"
-                          fontSize="21"
-                          textAnchor="middle"
-                        >
-                          <text x={ml.sigX} y={staffTop + 17.5}>
-                            {ts.numerator}
-                          </text>
-                          <text x={ml.sigX} y={staffTop + 37.5}>
-                            {ts.denominator}
-                          </text>
-                        </g>
-                      )}
-
-                      {isLastInSys && !showFinalDouble && (
-                        <line
-                          x1={ml.barEndX}
-                          x2={ml.barEndX}
-                          y1={staffTop}
-                          y2={staffBottom}
-                          stroke={palette.barLine}
-                          strokeWidth="1.25"
-                        />
-                      )}
-
-                      {showFinalDouble && (
-                        <g>
-                          <line
-                            x1={ml.barEndX - 5}
-                            x2={ml.barEndX - 5}
-                            y1={staffTop}
-                            y2={staffBottom}
-                            stroke={palette.ink}
-                            strokeWidth="1.2"
-                          />
-                          <line
-                            x1={ml.barEndX - 1.2}
-                            x2={ml.barEndX - 1.2}
-                            y1={staffTop}
-                            y2={staffBottom}
-                            stroke={palette.ink}
-                            strokeWidth="3.4"
-                          />
-                        </g>
-                      )}
-                    </g>
-                  );
-                })}
-
-                {/* Engraved Note Layer (shifted by sys.topShift) */}
-                <g transform={`translate(0, ${sys.topShift})`}>
-                  {/* Slurs / Phrase Arcs */}
-                  {sys.slurs.map((sl) => (
-                    <path
-                      key={sl.id}
-                      d={`M ${sl.x1} ${sl.y1} C ${sl.cx1} ${sl.cy1}, ${sl.cx2} ${sl.cy2}, ${sl.x2} ${sl.y2}`}
-                      fill="none"
-                      stroke={palette.slurStroke}
-                      strokeWidth="1.45"
-                      strokeLinecap="round"
-                    />
-                  ))}
-
-                  {/* Cross-Barline Ties */}
-                  {sys.ties.map((tie) => {
-                    const midX = (tie.x1 + tie.x2) / 2;
-                    const arcY = (tie.y1 + tie.y2) / 2 + tie.dir * 10;
-                    return (
-                      <path
-                        key={tie.id}
-                        d={`M ${tie.x1} ${tie.y1 + tie.dir * 3.5} Q ${midX} ${arcY} ${tie.x2} ${tie.y2 + tie.dir * 3.5}`}
-                        fill="none"
-                        stroke={palette.slurStroke}
-                        strokeWidth="1.35"
-                        strokeLinecap="round"
-                      />
-                    );
-                  })}
-
-                  {/* Eighth & Sixteenth Beams */}
-                  {sys.beams.map((beam) => (
-                    <g key={beam.key}>
-                      <line
-                        x1={beam.primary.x1}
-                        y1={beam.primary.y1}
-                        x2={beam.primary.x2}
-                        y2={beam.primary.y2}
-                        stroke={palette.ink}
-                        strokeWidth="3.7"
-                        strokeLinecap="butt"
-                      />
-                      {beam.secondary.map((sec, sIdx) => (
-                        <line
-                          key={sIdx}
-                          x1={sec.x1}
-                          y1={sec.y1}
-                          x2={sec.x2}
-                          y2={sec.y2}
-                          stroke={palette.ink}
-                          strokeWidth="2.9"
-                          strokeLinecap="butt"
-                        />
-                      ))}
-                    </g>
-                  ))}
-
-                  {/* Chords: Stems, Flags, Ledger Lines, Accidentals, Noteheads, Violin Annotations */}
-                  {sys.chords.map((chord) => {
-                    const isChordActive = chord.segments.some((s) =>
-                      activeNoteIds.has(s.note.id),
-                    );
-                    const strokeColor = isChordActive ? palette.activeInk : palette.ink;
-                    const isBeamed = sys.beamedKeys.has(chord.key);
-                    const strStyle = palette.strings[chord.primaryPlan.stringName];
-
-                    return (
-                      <g key={chord.key}>
-                        {chord.hasStem && (
-                          <line
-                            x1={chord.stemX}
-                            x2={chord.stemX}
-                            y1={chord.stemBaseY}
-                            y2={chord.stemTipY}
-                            stroke={strokeColor}
-                            strokeWidth={isChordActive ? 1.85 : 1.3}
-                          />
-                        )}
-
-                        {!isBeamed && chord.flags >= 1 && (
-                          <path
-                            d={
-                              chord.stemDir === -1
-                                ? `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY + 5}, ${chord.stemX + 9.5} ${chord.stemTipY + 13.5}, ${chord.stemX + 3.8} ${chord.stemTipY + 20}`
-                                : `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY - 5}, ${chord.stemX + 9.5} ${chord.stemTipY - 13.5}, ${chord.stemX + 3.8} ${chord.stemTipY - 20}`
-                            }
-                            fill="none"
-                            stroke={strokeColor}
-                            strokeWidth="1.85"
-                            strokeLinecap="round"
-                          />
-                        )}
-
-                        {!isBeamed && chord.flags >= 2 && (
-                          <path
-                            d={
-                              chord.stemDir === -1
-                                ? `M ${chord.stemX} ${chord.stemTipY + 6} C ${chord.stemX + 8} ${chord.stemTipY + 11}, ${chord.stemX + 9.5} ${chord.stemTipY + 18.5}, ${chord.stemX + 3.8} ${chord.stemTipY + 25}`
-                                : `M ${chord.stemX} ${chord.stemTipY - 6} C ${chord.stemX + 8} ${chord.stemTipY - 11}, ${chord.stemX + 9.5} ${chord.stemTipY - 18.5}, ${chord.stemX + 3.8} ${chord.stemTipY - 25}`
-                            }
-                            fill="none"
-                            stroke={strokeColor}
-                            strokeWidth="1.75"
-                            strokeLinecap="round"
-                          />
-                        )}
-
-                        {chord.segments.map((seg) => {
-                          const segActive = activeNoteIds.has(seg.note.id);
-                          const nx = chord.x + seg.headOffsetX;
-                          const ny = seg.baseY;
-                          const ledgers = getTrebleLedgerSteps(seg.diatonicStep);
-
-                          return (
-                            <g
-                              key={seg.segId}
-                              filter={
-                                segActive ? `url(#vln-glow-${sys.systemIndex})` : undefined
-                              }
-                            >
-                              {ledgers.map((ls) => {
-                                const ly = stepToBaseY(ls);
-                                return (
-                                  <line
-                                    key={ls}
-                                    x1={nx - 9.2}
-                                    x2={nx + 9.2}
-                                    y1={ly}
-                                    y2={ly}
-                                    stroke={palette.barLine}
-                                    strokeWidth="1.15"
-                                  />
-                                );
-                              })}
-
-                              {segActive && (
-                                <ellipse
-                                  cx={nx}
-                                  cy={ny}
-                                  rx={8.6}
-                                  ry={6.3}
-                                  transform={`rotate(-18 ${nx} ${ny})`}
-                                  fill={palette.activeHalo}
-                                  opacity="0.34"
-                                />
-                              )}
-
-                              {seg.accidentalSymbol && (
-                                <text
-                                  x={nx + seg.accidentalOffsetX}
-                                  y={ny + 4.7}
-                                  fontSize="14.2"
-                                  fontWeight="700"
-                                  fill={segActive ? palette.activeInk : palette.ink}
-                                  textAnchor="middle"
-                                >
-                                  {seg.accidentalSymbol}
-                                </text>
-                              )}
-
-                              <ellipse
-                                cx={nx}
-                                cy={ny}
-                                rx={5.5}
-                                ry={4.0}
-                                transform={`rotate(-18 ${nx} ${ny})`}
-                                fill={
-                                  chord.isHollow
-                                    ? palette.hollowFill
-                                    : segActive
-                                      ? palette.activeInk
-                                      : palette.ink
-                                }
-                                stroke={segActive ? palette.activeInk : palette.ink}
-                                strokeWidth={chord.isHollow ? 1.85 : 1}
-                              />
-
-                              {chord.hasDot && (
-                                <circle
-                                  cx={nx + 9.4}
-                                  cy={seg.diatonicStep % 2 === 0 ? ny - 2.8 : ny}
-                                  r="1.85"
-                                  fill={segActive ? palette.activeInk : palette.ink}
-                                />
-                              )}
-                            </g>
-                          );
-                        })}
-
-                        {/* Finger Number (0..4) */}
-                        {chord.showFinger && (
-                          <text
-                            x={chord.x}
-                            y={chord.fingerY}
-                            fontSize="10.2"
-                            fontFamily="var(--font-serif, Georgia, serif)"
-                            fontWeight="700"
-                            fill={isChordActive ? palette.activeInk : palette.fingerInk}
-                            textAnchor="middle"
-                          >
-                            {chord.primaryPlan.finger}
-                          </text>
-                        )}
-
-                        {/* Down-Bow (⊓) / Up-Bow (∨) Mark */}
-                        {chord.showBowMark &&
-                          (chord.primaryPlan.bowDirection === 'down' ? (
-                            <DownBowGlyph
-                              x={chord.x}
-                              y={chord.bowY}
-                              color={isChordActive ? palette.activeInk : palette.bowInk}
-                            />
-                          ) : (
-                            <UpBowGlyph
-                              x={chord.x}
-                              y={chord.bowY}
-                              color={isChordActive ? palette.activeInk : palette.bowInk}
-                            />
-                          ))}
-
-                        {/* Hand Position Roman Numeral Badge (I..VII) */}
-                        {chord.showPositionBadge && (
-                          <g transform={`translate(${chord.x}, ${chord.positionY})`}>
-                            <rect
-                              x="-10"
-                              y="-9"
-                              width="20"
-                              height="12.5"
-                              rx="4"
-                              fill={palette.positionBg}
-                              stroke={palette.positionBorder}
-                              strokeWidth="0.85"
-                            />
-                            <text
-                              x="0"
-                              y="0.5"
-                              fontSize="8.6"
-                              fontFamily="var(--font-serif, Georgia, serif)"
-                              fontWeight="700"
-                              fill={palette.positionInk}
-                              textAnchor="middle"
-                            >
-                              {ROMAN_POSITIONS[chord.primaryPlan.position] ??
-                                `${chord.primaryPlan.position} pos`}
-                            </text>
-                          </g>
-                        )}
-
-                        {/* String Pill (G / D / A / E) */}
-                        {chord.showStringBadge && (
-                          <g transform={`translate(${chord.x}, ${chord.stringY})`}>
-                            <rect
-                              x="-7.5"
-                              y="-7.5"
-                              width="15"
-                              height="13"
-                              rx="6.5"
-                              fill={strStyle.bg}
-                              stroke={strStyle.border}
-                              strokeWidth="0.9"
-                            />
-                            <text
-                              x="0"
-                              y="2.1"
-                              fontSize="8.8"
-                              fontWeight="700"
-                              fill={strStyle.text}
-                              textAnchor="middle"
-                            >
-                              {chord.primaryPlan.stringName}
-                            </text>
-                          </g>
-                        )}
-                      </g>
-                    );
-                  })}
-
-                  {/* Dynamic Markings (pp..ff) */}
-                  {sys.dynamics.map((d, dIdx) => {
-                    const isCurrentDyn =
-                      clampedBeat >= d.beat - 1e-6 && clampedBeat < d.nextBeat - 1e-6;
-                    return (
-                      <text
-                        key={`dyn-${d.beat}-${dIdx}`}
-                        x={d.x}
-                        y={d.y}
-                        fontFamily="var(--font-serif, Georgia, serif)"
-                        fontStyle="italic"
-                        fontWeight="700"
-                        fontSize={isCurrentDyn ? '15.2' : '13.4'}
-                        fill={isCurrentDyn ? palette.dynamicActiveInk : palette.dynamicInk}
-                        textAnchor="middle"
-                      >
-                        <title>{dynamicToLabel(d.marking, lang)}</title>
-                        {d.marking}
-                      </text>
-                    );
-                  })}
-                </g>
-
-                {/* Live Playhead Cursor */}
-                {playheadX !== null && (
-                  <g pointerEvents="none">
-                    <line
-                      x1={playheadX}
-                      x2={playheadX}
-                      y1={Math.max(4, staffTop - 20)}
-                      y2={Math.min(sys.svgHeight - 4, staffBottom + 24)}
-                      stroke={palette.playheadColor}
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                      opacity="0.92"
-                    />
-                    <circle
-                      cx={playheadX}
-                      cy={Math.max(6, staffTop - 20)}
-                      r="4.2"
-                      fill={palette.playheadColor}
-                      stroke={palette.hollowFill}
-                      strokeWidth="1.4"
-                    />
-                  </g>
-                )}
-              </svg>
+              )}
             </div>
           );
         })}

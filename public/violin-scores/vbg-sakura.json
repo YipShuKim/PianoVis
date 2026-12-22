@@ -1,0 +1,2059 @@
+{
+  "id": "vbg-sakura",
+  "slug": "sakura-japanese-folk-violin",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "MutopiaProject",
+  "sourceFile": "ftp/Traditional/JPM037-Sakura-Miyotote/JPM037-Sakura-Miyotote.mid",
+  "notes": [
+    {
+      "id": "vbg-sakura-0",
+      "midi": 72,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-1",
+      "midi": 59,
+      "startBeat": 0.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-2",
+      "midi": 71,
+      "startBeat": 0.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-3",
+      "midi": 69,
+      "startBeat": 1.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-4",
+      "midi": 59,
+      "startBeat": 2.5,
+      "durationBeats": 1.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-5",
+      "midi": 71,
+      "startBeat": 2.5,
+      "durationBeats": 1.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-6",
+      "midi": 69,
+      "startBeat": 4,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-7",
+      "midi": 71,
+      "startBeat": 4.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-8",
+      "midi": 71,
+      "startBeat": 5.5,
+      "durationBeats": 2,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-9",
+      "midi": 69,
+      "startBeat": 7.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-10",
+      "midi": 71,
+      "startBeat": 8,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-11",
+      "midi": 59,
+      "startBeat": 8.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-12",
+      "midi": 72,
+      "startBeat": 9.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-13",
+      "midi": 69,
+      "startBeat": 10.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-14",
+      "midi": 65,
+      "startBeat": 11.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-15",
+      "midi": 65,
+      "startBeat": 12.5,
+      "durationBeats": 2,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-16",
+      "midi": 64,
+      "startBeat": 14.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-17",
+      "midi": 72,
+      "startBeat": 15.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-18",
+      "midi": 71,
+      "startBeat": 16.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-19",
+      "midi": 69,
+      "startBeat": 17.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-20",
+      "midi": 71,
+      "startBeat": 18,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-21",
+      "midi": 59,
+      "startBeat": 18.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-22",
+      "midi": 65,
+      "startBeat": 19.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-23",
+      "midi": 64,
+      "startBeat": 20.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-24",
+      "midi": 69,
+      "startBeat": 21.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-25",
+      "midi": 69,
+      "startBeat": 22,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-26",
+      "midi": 71,
+      "startBeat": 22.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-27",
+      "midi": 60,
+      "startBeat": 23.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sakura-28",
+      "midi": 60,
+      "startBeat": 24,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sakura-29",
+      "midi": 59,
+      "startBeat": 24.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-30",
+      "midi": 69,
+      "startBeat": 25.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-31",
+      "midi": 69,
+      "startBeat": 26,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-32",
+      "midi": 71,
+      "startBeat": 26.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-33",
+      "midi": 76,
+      "startBeat": 28.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-34",
+      "midi": 71,
+      "startBeat": 29.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-35",
+      "midi": 71,
+      "startBeat": 30.5,
+      "durationBeats": 0.75,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-36",
+      "midi": 69,
+      "startBeat": 31.25,
+      "durationBeats": 0.25,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-37",
+      "midi": 65,
+      "startBeat": 31.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-38",
+      "midi": 64,
+      "startBeat": 32.5,
+      "durationBeats": 2,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-39",
+      "midi": 69,
+      "startBeat": 34.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-40",
+      "midi": 65,
+      "startBeat": 35.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-41",
+      "midi": 69,
+      "startBeat": 36.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-42",
+      "midi": 64,
+      "startBeat": 37.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-43",
+      "midi": 62,
+      "startBeat": 38.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-44",
+      "midi": 64,
+      "startBeat": 39.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-45",
+      "midi": 62,
+      "startBeat": 40,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-46",
+      "midi": 64,
+      "startBeat": 40.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-47",
+      "midi": 65,
+      "startBeat": 41.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-48",
+      "midi": 69,
+      "startBeat": 42.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-49",
+      "midi": 69,
+      "startBeat": 43,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-50",
+      "midi": 64,
+      "startBeat": 43.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-51",
+      "midi": 69,
+      "startBeat": 44,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-52",
+      "midi": 71,
+      "startBeat": 44.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-53",
+      "midi": 69,
+      "startBeat": 45.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-54",
+      "midi": 71,
+      "startBeat": 46.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-55",
+      "midi": 71,
+      "startBeat": 47.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-56",
+      "midi": 64,
+      "startBeat": 48,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-57",
+      "midi": 74,
+      "startBeat": 48.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sakura-58",
+      "midi": 76,
+      "startBeat": 49.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-59",
+      "midi": 64,
+      "startBeat": 50.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-60",
+      "midi": 77,
+      "startBeat": 51.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-61",
+      "midi": 76,
+      "startBeat": 52.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-62",
+      "midi": 76,
+      "startBeat": 53,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-63",
+      "midi": 72,
+      "startBeat": 54,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-64",
+      "midi": 71,
+      "startBeat": 54.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-65",
+      "midi": 71,
+      "startBeat": 55.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-66",
+      "midi": 72,
+      "startBeat": 56,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-67",
+      "midi": 76,
+      "startBeat": 56.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-68",
+      "midi": 72,
+      "startBeat": 57.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-69",
+      "midi": 71,
+      "startBeat": 58.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-70",
+      "midi": 69,
+      "startBeat": 59.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-71",
+      "midi": 59,
+      "startBeat": 60.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-72",
+      "midi": 65,
+      "startBeat": 61.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-73",
+      "midi": 64,
+      "startBeat": 62.5,
+      "durationBeats": 1.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-74",
+      "midi": 62,
+      "startBeat": 64,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-75",
+      "midi": 64,
+      "startBeat": 64.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-76",
+      "midi": 59,
+      "startBeat": 65.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-77",
+      "midi": 62,
+      "startBeat": 66.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-78",
+      "midi": 64,
+      "startBeat": 67.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-79",
+      "midi": 65,
+      "startBeat": 68.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-80",
+      "midi": 64,
+      "startBeat": 69,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-81",
+      "midi": 59,
+      "startBeat": 69.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-82",
+      "midi": 62,
+      "startBeat": 70,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-83",
+      "midi": 64,
+      "startBeat": 70.5,
+      "durationBeats": 2,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-84",
+      "midi": 77,
+      "startBeat": 72.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-85",
+      "midi": 76,
+      "startBeat": 74.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-86",
+      "midi": 72,
+      "startBeat": 76.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-87",
+      "midi": 71,
+      "startBeat": 77.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-88",
+      "midi": 72,
+      "startBeat": 78.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-89",
+      "midi": 76,
+      "startBeat": 79.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-90",
+      "midi": 72,
+      "startBeat": 80.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-91",
+      "midi": 71,
+      "startBeat": 81.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-92",
+      "midi": 69,
+      "startBeat": 82.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-93",
+      "midi": 71,
+      "startBeat": 83.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-94",
+      "midi": 72,
+      "startBeat": 84.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-95",
+      "midi": 64,
+      "startBeat": 85.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-96",
+      "midi": 60,
+      "startBeat": 86.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sakura-97",
+      "midi": 59,
+      "startBeat": 87.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-98",
+      "midi": 72,
+      "startBeat": 88,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-99",
+      "midi": 69,
+      "startBeat": 88.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-100",
+      "midi": 65,
+      "startBeat": 89.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-101",
+      "midi": 64,
+      "startBeat": 90.5,
+      "durationBeats": 2,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-102",
+      "midi": 59,
+      "startBeat": 92.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-103",
+      "midi": 59,
+      "startBeat": 93,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-104",
+      "midi": 69,
+      "startBeat": 94,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-105",
+      "midi": 71,
+      "startBeat": 94.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-106",
+      "midi": 71,
+      "startBeat": 95.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-107",
+      "midi": 71,
+      "startBeat": 96,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-108",
+      "midi": 60,
+      "startBeat": 96.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sakura-109",
+      "midi": 60,
+      "startBeat": 97,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sakura-110",
+      "midi": 64,
+      "startBeat": 97.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-111",
+      "midi": 60,
+      "startBeat": 98,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-sakura-112",
+      "midi": 59,
+      "startBeat": 98.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-113",
+      "midi": 72,
+      "startBeat": 99.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-114",
+      "midi": 71,
+      "startBeat": 100,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-115",
+      "midi": 64,
+      "startBeat": 100.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-116",
+      "midi": 69,
+      "startBeat": 101,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-117",
+      "midi": 69,
+      "startBeat": 101.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-118",
+      "midi": 69,
+      "startBeat": 102,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-119",
+      "midi": 71,
+      "startBeat": 102.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-120",
+      "midi": 72,
+      "startBeat": 103.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-121",
+      "midi": 72,
+      "startBeat": 104,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-122",
+      "midi": 76,
+      "startBeat": 105,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-123",
+      "midi": 72,
+      "startBeat": 105.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-124",
+      "midi": 72,
+      "startBeat": 106,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-125",
+      "midi": 71,
+      "startBeat": 106.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-126",
+      "midi": 72,
+      "startBeat": 107,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-127",
+      "midi": 69,
+      "startBeat": 107.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-128",
+      "midi": 65,
+      "startBeat": 108,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-129",
+      "midi": 69,
+      "startBeat": 108.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-130",
+      "midi": 71,
+      "startBeat": 109.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-131",
+      "midi": 72,
+      "startBeat": 110.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-132",
+      "midi": 71,
+      "startBeat": 111,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-133",
+      "midi": 64,
+      "startBeat": 111.5,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-134",
+      "midi": 69,
+      "startBeat": 112,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-135",
+      "midi": 71,
+      "startBeat": 112.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-136",
+      "midi": 71,
+      "startBeat": 113.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-137",
+      "midi": 71,
+      "startBeat": 114.5,
+      "durationBeats": 1.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-138",
+      "midi": 72,
+      "startBeat": 116,
+      "durationBeats": 0.5,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-139",
+      "midi": 71,
+      "startBeat": 116.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-140",
+      "midi": 64,
+      "startBeat": 117.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-sakura-141",
+      "midi": 59,
+      "startBeat": 118.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-sakura-142",
+      "midi": 71,
+      "startBeat": 118.5,
+      "durationBeats": 1,
+      "velocity": 0.748,
+      "hand": "right",
+      "finger": 1
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 56,
+      "marking": "mp"
+    },
+    {
+      "beat": 88,
+      "marking": "mf"
+    }
+  ],
+  "totalBeats": 119.5,
+  "preview": [
+    {
+      "s": 0,
+      "d": 0.0082,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.0082,
+      "d": 0.0164,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.0082,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0246,
+      "d": 0.0164,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.041,
+      "d": 0.0246,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.0656,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0738,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0902,
+      "d": 0.0328,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.123,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1311,
+      "d": 0.0082,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1557,
+      "d": 0.0164,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.1721,
+      "d": 0.0164,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1885,
+      "d": 0.0164,
+      "m": 65,
+      "h": 1
+    },
+    {
+      "s": 0.2049,
+      "d": 0.0328,
+      "m": 65,
+      "h": 1
+    },
+    {
+      "s": 0.2377,
+      "d": 0.0164,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2705,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.2869,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2951,
+      "d": 0.0082,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3033,
+      "d": 0.0164,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.3197,
+      "d": 0.0164,
+      "m": 65,
+      "h": 1
+    },
+    {
+      "s": 0.3525,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3607,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3689,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3852,
+      "d": 0.0082,
+      "m": 60,
+      "h": 1
+    },
+    {
+      "s": 0.3934,
+      "d": 0.0082,
+      "m": 60,
+      "h": 1
+    },
+    {
+      "s": 0.418,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4262,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4344,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.4672,
+      "d": 0.0164,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4836,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5123,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.5164,
+      "d": 0.0164,
+      "m": 65,
+      "h": 1
+    },
+    {
+      "s": 0.5328,
+      "d": 0.0328,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.5656,
+      "d": 0.0164,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.582,
+      "d": 0.0164,
+      "m": 65,
+      "h": 1
+    },
+    {
+      "s": 0.6148,
+      "d": 0.0164,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.6311,
+      "d": 0.0164,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.6475,
+      "d": 0.0082,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.6557,
+      "d": 0.0082,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.6639,
+      "d": 0.0164,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.6967,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7049,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7131,
+      "d": 0.0082,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.7213,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7295,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.7623,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.7787,
+      "d": 0.0082,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.7869,
+      "d": 0.0082,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.7951,
+      "d": 0.0164,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8115,
+      "d": 0.0164,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8443,
+      "d": 0.0164,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.8607,
+      "d": 0.0082,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8689,
+      "d": 0.0164,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8852,
+      "d": 0.0082,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.8934,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.918,
+      "d": 0.0082,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9262,
+      "d": 0.0164,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9426,
+      "d": 0.0164,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.959,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.9754,
+      "d": 0.0164,
+      "m": 69,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0,
+      "d": 0.0082,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.0082,
+      "d": 0.0164,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.0082,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0246,
+      "d": 0.0164,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.041,
+      "d": 0.0246,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.0656,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.0738,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.0902,
+      "d": 0.0328,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.123,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1311,
+      "d": 0.0082,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.1557,
+      "d": 0.0164,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.1721,
+      "d": 0.0164,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1885,
+      "d": 0.0164,
+      "m": 65,
+      "h": 1
+    },
+    {
+      "s": 0.2049,
+      "d": 0.0328,
+      "m": 65,
+      "h": 1
+    },
+    {
+      "s": 0.2377,
+      "d": 0.0164,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.2705,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.2869,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2951,
+      "d": 0.0082,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3033,
+      "d": 0.0164,
+      "m": 59,
+      "h": 1
+    },
+    {
+      "s": 0.3197,
+      "d": 0.0164,
+      "m": 65,
+      "h": 1
+    },
+    {
+      "s": 0.3525,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3607,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.3689,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.3852,
+      "d": 0.0082,
+      "m": 60,
+      "h": 1
+    },
+    {
+      "s": 0.3934,
+      "d": 0.0082,
+      "m": 60,
+      "h": 1
+    },
+    {
+      "s": 0.418,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4262,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.4344,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.4672,
+      "d": 0.0164,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4836,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.5123,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.5164,
+      "d": 0.0164,
+      "m": 65,
+      "h": 1
+    },
+    {
+      "s": 0.5328,
+      "d": 0.0328,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.5656,
+      "d": 0.0164,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.582,
+      "d": 0.0164,
+      "m": 65,
+      "h": 1
+    },
+    {
+      "s": 0.6148,
+      "d": 0.0164,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.6311,
+      "d": 0.0164,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.6475,
+      "d": 0.0082,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.6557,
+      "d": 0.0082,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.6639,
+      "d": 0.0164,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.6967,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7049,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7131,
+      "d": 0.0082,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.7213,
+      "d": 0.0082,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.7295,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.7623,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.7787,
+      "d": 0.0082,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.7869,
+      "d": 0.0082,
+      "m": 64,
+      "h": 1
+    },
+    {
+      "s": 0.7951,
+      "d": 0.0164,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8115,
+      "d": 0.0164,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8443,
+      "d": 0.0164,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.8607,
+      "d": 0.0082,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8689,
+      "d": 0.0164,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.8852,
+      "d": 0.0082,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.8934,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.918,
+      "d": 0.0082,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9262,
+      "d": 0.0164,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9426,
+      "d": 0.0164,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.959,
+      "d": 0.0164,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.9754,
+      "d": 0.0164,
+      "m": 69,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 143,
+    "chordCount": 3,
+    "maxPolyphony": 2,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 59,
+    "maxMidi": 77,
+    "durationSec": 94.34,
+    "bpm": 76,
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "minor",
+      "sharps": 0,
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
+    }
+  }
+}

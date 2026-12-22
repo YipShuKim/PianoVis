@@ -1,0 +1,1740 @@
+{
+  "id": "vbg-fairy-dance",
+  "slug": "fairy-dance-fiddle-reel",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "Bill-Gray/abc",
+  "sourceFile": "contra3.abc",
+  "notes": [
+    {
+      "id": "vbg-fairy-dance-0",
+      "midi": 78,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-1",
+      "midi": 78,
+      "startBeat": 0.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-2",
+      "midi": 74,
+      "startBeat": 0.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-3",
+      "midi": 78,
+      "startBeat": 1,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-4",
+      "midi": 78,
+      "startBeat": 1.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-5",
+      "midi": 74,
+      "startBeat": 1.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-6",
+      "midi": 78,
+      "startBeat": 2,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-7",
+      "midi": 78,
+      "startBeat": 2.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-8",
+      "midi": 74,
+      "startBeat": 2.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-9",
+      "midi": 73,
+      "startBeat": 3,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-10",
+      "midi": 74,
+      "startBeat": 3.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-11",
+      "midi": 76,
+      "startBeat": 3.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-12",
+      "midi": 78,
+      "startBeat": 3.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-13",
+      "midi": 78,
+      "startBeat": 4,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-14",
+      "midi": 78,
+      "startBeat": 4.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-15",
+      "midi": 74,
+      "startBeat": 4.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-16",
+      "midi": 79,
+      "startBeat": 5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-17",
+      "midi": 78,
+      "startBeat": 5.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-18",
+      "midi": 76,
+      "startBeat": 5.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-19",
+      "midi": 74,
+      "startBeat": 5.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-20",
+      "midi": 73,
+      "startBeat": 6,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-21",
+      "midi": 69,
+      "startBeat": 6.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-22",
+      "midi": 71,
+      "startBeat": 6.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-23",
+      "midi": 73,
+      "startBeat": 6.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-24",
+      "midi": 74,
+      "startBeat": 7,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-25",
+      "midi": 73,
+      "startBeat": 7.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-26",
+      "midi": 74,
+      "startBeat": 7.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-27",
+      "midi": 76,
+      "startBeat": 7.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-28",
+      "midi": 78,
+      "startBeat": 8,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-29",
+      "midi": 78,
+      "startBeat": 8.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-30",
+      "midi": 74,
+      "startBeat": 8.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-31",
+      "midi": 78,
+      "startBeat": 9,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-32",
+      "midi": 78,
+      "startBeat": 9.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-33",
+      "midi": 74,
+      "startBeat": 9.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-34",
+      "midi": 78,
+      "startBeat": 10,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-35",
+      "midi": 78,
+      "startBeat": 10.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-36",
+      "midi": 74,
+      "startBeat": 10.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-37",
+      "midi": 73,
+      "startBeat": 11,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-38",
+      "midi": 74,
+      "startBeat": 11.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-39",
+      "midi": 76,
+      "startBeat": 11.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-40",
+      "midi": 78,
+      "startBeat": 11.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-41",
+      "midi": 78,
+      "startBeat": 12,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-42",
+      "midi": 78,
+      "startBeat": 12.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-43",
+      "midi": 74,
+      "startBeat": 12.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-44",
+      "midi": 79,
+      "startBeat": 13,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-45",
+      "midi": 78,
+      "startBeat": 13.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-46",
+      "midi": 76,
+      "startBeat": 13.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-47",
+      "midi": 74,
+      "startBeat": 13.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-48",
+      "midi": 73,
+      "startBeat": 14,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-49",
+      "midi": 69,
+      "startBeat": 14.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-50",
+      "midi": 71,
+      "startBeat": 14.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-51",
+      "midi": 73,
+      "startBeat": 14.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-52",
+      "midi": 74,
+      "startBeat": 15,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-53",
+      "midi": 76,
+      "startBeat": 15.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-54",
+      "midi": 78,
+      "startBeat": 15.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-55",
+      "midi": 79,
+      "startBeat": 15.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-56",
+      "midi": 81,
+      "startBeat": 16,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-57",
+      "midi": 81,
+      "startBeat": 16.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-58",
+      "midi": 78,
+      "startBeat": 16.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-59",
+      "midi": 83,
+      "startBeat": 17,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-fairy-dance-60",
+      "midi": 83,
+      "startBeat": 17.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-fairy-dance-61",
+      "midi": 81,
+      "startBeat": 17.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-62",
+      "midi": 79,
+      "startBeat": 18,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-63",
+      "midi": 79,
+      "startBeat": 18.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-64",
+      "midi": 76,
+      "startBeat": 18.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-65",
+      "midi": 81,
+      "startBeat": 19,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-66",
+      "midi": 81,
+      "startBeat": 19.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-67",
+      "midi": 79,
+      "startBeat": 19.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-68",
+      "midi": 78,
+      "startBeat": 20,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-69",
+      "midi": 78,
+      "startBeat": 20.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-70",
+      "midi": 74,
+      "startBeat": 20.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-71",
+      "midi": 79,
+      "startBeat": 21,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-72",
+      "midi": 78,
+      "startBeat": 21.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-73",
+      "midi": 76,
+      "startBeat": 21.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-74",
+      "midi": 74,
+      "startBeat": 21.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-75",
+      "midi": 73,
+      "startBeat": 22,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-76",
+      "midi": 69,
+      "startBeat": 22.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-77",
+      "midi": 71,
+      "startBeat": 22.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-78",
+      "midi": 73,
+      "startBeat": 22.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-79",
+      "midi": 74,
+      "startBeat": 23,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-80",
+      "midi": 76,
+      "startBeat": 23.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-81",
+      "midi": 78,
+      "startBeat": 23.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-82",
+      "midi": 79,
+      "startBeat": 23.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-83",
+      "midi": 81,
+      "startBeat": 24,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-84",
+      "midi": 81,
+      "startBeat": 24.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-85",
+      "midi": 78,
+      "startBeat": 24.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-86",
+      "midi": 83,
+      "startBeat": 25,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-fairy-dance-87",
+      "midi": 83,
+      "startBeat": 25.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "vbg-fairy-dance-88",
+      "midi": 81,
+      "startBeat": 25.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-89",
+      "midi": 79,
+      "startBeat": 26,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-90",
+      "midi": 79,
+      "startBeat": 26.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-91",
+      "midi": 76,
+      "startBeat": 26.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-92",
+      "midi": 81,
+      "startBeat": 27,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-93",
+      "midi": 81,
+      "startBeat": 27.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-94",
+      "midi": 79,
+      "startBeat": 27.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-95",
+      "midi": 78,
+      "startBeat": 28,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-96",
+      "midi": 78,
+      "startBeat": 28.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-97",
+      "midi": 74,
+      "startBeat": 28.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-98",
+      "midi": 79,
+      "startBeat": 29,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-99",
+      "midi": 78,
+      "startBeat": 29.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-100",
+      "midi": 76,
+      "startBeat": 29.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-101",
+      "midi": 74,
+      "startBeat": 29.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-fairy-dance-102",
+      "midi": 73,
+      "startBeat": 30,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-103",
+      "midi": 69,
+      "startBeat": 30.25,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-104",
+      "midi": 71,
+      "startBeat": 30.5,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-105",
+      "midi": 73,
+      "startBeat": 30.75,
+      "durationBeats": 0.25,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-fairy-dance-106",
+      "midi": 62,
+      "startBeat": 31,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-fairy-dance-107",
+      "midi": 74,
+      "startBeat": 31,
+      "durationBeats": 0.5,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 3
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 12,
+      "marking": "f"
+    }
+  ],
+  "totalBeats": 31.5,
+  "preview": [
+    {
+      "s": 0,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.0159,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.0317,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.0556,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0794,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.0952,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.1032,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.119,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.1429,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.1587,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.1746,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1825,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1984,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2143,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2302,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.246,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.254,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.2778,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3016,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3175,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3413,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3492,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.3651,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.381,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4048,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4206,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4286,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4444,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.4603,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.4762,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4921,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5238,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5397,
+      "d": 0.0159,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.5635,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5873,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5952,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.619,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.6349,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6587,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6746,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6825,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.6984,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.7143,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.7302,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.746,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.754,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7778,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.7937,
+      "d": 0.0159,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.8175,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.8413,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8492,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.873,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.8889,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9127,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.9286,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9365,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9524,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.9683,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.9841,
+      "d": 0.0159,
+      "m": 62,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.0159,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.0317,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.0556,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0794,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.0952,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.1032,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.119,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.1429,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.1587,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.1746,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.1825,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1984,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.2143,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.2302,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.246,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.254,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.2778,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3016,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3175,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.3413,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3492,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.3651,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.381,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4048,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4206,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.4286,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.4444,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.4603,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.4762,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4921,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.5,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5238,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5397,
+      "d": 0.0159,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.5635,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5873,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5952,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.619,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.6349,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6587,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.6746,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.6825,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.6984,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.7143,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.7302,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.746,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.754,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.7778,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.7937,
+      "d": 0.0159,
+      "m": 83,
+      "h": 1
+    },
+    {
+      "s": 0.8175,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.8413,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.8492,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.873,
+      "d": 0.008,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.8889,
+      "d": 0.0159,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9127,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.9286,
+      "d": 0.008,
+      "m": 78,
+      "h": 1
+    },
+    {
+      "s": 0.9365,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.9524,
+      "d": 0.008,
+      "m": 73,
+      "h": 1
+    },
+    {
+      "s": 0.9683,
+      "d": 0.008,
+      "m": 71,
+      "h": 1
+    },
+    {
+      "s": 0.9841,
+      "d": 0.0159,
+      "m": 62,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 108,
+    "chordCount": 1,
+    "maxPolyphony": 2,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 62,
+    "maxMidi": 83,
+    "durationSec": 16.88,
+    "bpm": 112,
+    "timeSignature": {
+      "numerator": 2,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "major",
+      "sharps": 2,
+      "labelZh": "D 大调 (2♯)",
+      "labelEn": "D Major (2♯)"
+    }
+  }
+}

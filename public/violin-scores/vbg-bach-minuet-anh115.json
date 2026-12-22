@@ -1,0 +1,1816 @@
+{
+  "id": "vbg-bach-minuet-anh115",
+  "slug": "bach-minuet-bwv-anh-115-violin",
+  "instrument": "violin",
+  "category": "beginner",
+  "sourceRepo": "MutopiaProject",
+  "sourceFile": "ftp/BachJS/BWVAnh114/anna-magdalena-114-115-116/anna-magdalena-114-115-116_alto-1.mid",
+  "notes": [
+    {
+      "id": "vbg-bach-minuet-anh115-0",
+      "midi": 82,
+      "startBeat": 0,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-1",
+      "midi": 81,
+      "startBeat": 1,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-2",
+      "midi": 79,
+      "startBeat": 2,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-3",
+      "midi": 81,
+      "startBeat": 3,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-4",
+      "midi": 74,
+      "startBeat": 4,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-5",
+      "midi": 74,
+      "startBeat": 5,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-6",
+      "midi": 79,
+      "startBeat": 6,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-7",
+      "midi": 67,
+      "startBeat": 7,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-8",
+      "midi": 69,
+      "startBeat": 7.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-9",
+      "midi": 70,
+      "startBeat": 8,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-10",
+      "midi": 72,
+      "startBeat": 8.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-11",
+      "midi": 74,
+      "startBeat": 9,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-12",
+      "midi": 75,
+      "startBeat": 12,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-13",
+      "midi": 77,
+      "startBeat": 13,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-14",
+      "midi": 75,
+      "startBeat": 13.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-15",
+      "midi": 74,
+      "startBeat": 14,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-16",
+      "midi": 72,
+      "startBeat": 14.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-17",
+      "midi": 74,
+      "startBeat": 15,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-18",
+      "midi": 75,
+      "startBeat": 16,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-19",
+      "midi": 74,
+      "startBeat": 16.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-20",
+      "midi": 72,
+      "startBeat": 17,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-21",
+      "midi": 70,
+      "startBeat": 17.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-22",
+      "midi": 72,
+      "startBeat": 18,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-23",
+      "midi": 74,
+      "startBeat": 19,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-24",
+      "midi": 72,
+      "startBeat": 19.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-25",
+      "midi": 70,
+      "startBeat": 20,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-26",
+      "midi": 72,
+      "startBeat": 20.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-27",
+      "midi": 69,
+      "startBeat": 21,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-28",
+      "midi": 82,
+      "startBeat": 24,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-29",
+      "midi": 81,
+      "startBeat": 25,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-30",
+      "midi": 79,
+      "startBeat": 26,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-31",
+      "midi": 81,
+      "startBeat": 27,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-32",
+      "midi": 74,
+      "startBeat": 28,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-33",
+      "midi": 74,
+      "startBeat": 29,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-34",
+      "midi": 79,
+      "startBeat": 30,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-35",
+      "midi": 67,
+      "startBeat": 31,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-36",
+      "midi": 69,
+      "startBeat": 31.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-37",
+      "midi": 70,
+      "startBeat": 32,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-38",
+      "midi": 72,
+      "startBeat": 32.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-39",
+      "midi": 74,
+      "startBeat": 33,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-40",
+      "midi": 77,
+      "startBeat": 36,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-41",
+      "midi": 79,
+      "startBeat": 37,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-42",
+      "midi": 77,
+      "startBeat": 37.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-43",
+      "midi": 75,
+      "startBeat": 38,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-44",
+      "midi": 74,
+      "startBeat": 38.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-45",
+      "midi": 75,
+      "startBeat": 39,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-46",
+      "midi": 77,
+      "startBeat": 40,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-47",
+      "midi": 75,
+      "startBeat": 40.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-48",
+      "midi": 74,
+      "startBeat": 41,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-49",
+      "midi": 72,
+      "startBeat": 41.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-50",
+      "midi": 74,
+      "startBeat": 42,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-51",
+      "midi": 79,
+      "startBeat": 43,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-52",
+      "midi": 72,
+      "startBeat": 44,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-53",
+      "midi": 70,
+      "startBeat": 45,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-54",
+      "midi": 74,
+      "startBeat": 45,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-55",
+      "midi": 74,
+      "startBeat": 48,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-56",
+      "midi": 70,
+      "startBeat": 49,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-57",
+      "midi": 72,
+      "startBeat": 49.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-58",
+      "midi": 74,
+      "startBeat": 50,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-59",
+      "midi": 76,
+      "startBeat": 50.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-60",
+      "midi": 77,
+      "startBeat": 51,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-61",
+      "midi": 79,
+      "startBeat": 52,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-62",
+      "midi": 81,
+      "startBeat": 53,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-63",
+      "midi": 82,
+      "startBeat": 54,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-64",
+      "midi": 79,
+      "startBeat": 55,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-65",
+      "midi": 81,
+      "startBeat": 55.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-66",
+      "midi": 82,
+      "startBeat": 56,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-67",
+      "midi": 79,
+      "startBeat": 56.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-68",
+      "midi": 81,
+      "startBeat": 57,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-69",
+      "midi": 79,
+      "startBeat": 58,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-70",
+      "midi": 81,
+      "startBeat": 58.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-71",
+      "midi": 77,
+      "startBeat": 59,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-72",
+      "midi": 65,
+      "startBeat": 60,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-73",
+      "midi": 67,
+      "startBeat": 60.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-74",
+      "midi": 69,
+      "startBeat": 61,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-75",
+      "midi": 70,
+      "startBeat": 61.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-76",
+      "midi": 72,
+      "startBeat": 62,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-77",
+      "midi": 74,
+      "startBeat": 62.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-78",
+      "midi": 75,
+      "startBeat": 63,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-79",
+      "midi": 74,
+      "startBeat": 64,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-80",
+      "midi": 72,
+      "startBeat": 65,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-81",
+      "midi": 77,
+      "startBeat": 66,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-82",
+      "midi": 70,
+      "startBeat": 67,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-83",
+      "midi": 69,
+      "startBeat": 68,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-84",
+      "midi": 70,
+      "startBeat": 69,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-85",
+      "midi": 67,
+      "startBeat": 72,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-86",
+      "midi": 74,
+      "startBeat": 73,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-87",
+      "midi": 72,
+      "startBeat": 73.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-88",
+      "midi": 74,
+      "startBeat": 74,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-89",
+      "midi": 67,
+      "startBeat": 75,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-90",
+      "midi": 75,
+      "startBeat": 76,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-91",
+      "midi": 74,
+      "startBeat": 76.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-92",
+      "midi": 75,
+      "startBeat": 77,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-93",
+      "midi": 67,
+      "startBeat": 78,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-94",
+      "midi": 74,
+      "startBeat": 78.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-95",
+      "midi": 66,
+      "startBeat": 79,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-96",
+      "midi": 72,
+      "startBeat": 79.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-97",
+      "midi": 67,
+      "startBeat": 80,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-98",
+      "midi": 70,
+      "startBeat": 80.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-99",
+      "midi": 69,
+      "startBeat": 81,
+      "durationBeats": 2,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-100",
+      "midi": 62,
+      "startBeat": 84,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-101",
+      "midi": 64,
+      "startBeat": 84.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-102",
+      "midi": 66,
+      "startBeat": 85,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-103",
+      "midi": 67,
+      "startBeat": 85.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-104",
+      "midi": 69,
+      "startBeat": 86,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-105",
+      "midi": 70,
+      "startBeat": 86.5,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-106",
+      "midi": 72,
+      "startBeat": 87,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-107",
+      "midi": 70,
+      "startBeat": 88,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-108",
+      "midi": 69,
+      "startBeat": 89,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-109",
+      "midi": 70,
+      "startBeat": 90,
+      "durationBeats": 0.5,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-110",
+      "midi": 72,
+      "startBeat": 90.5,
+      "durationBeats": 0.25,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-111",
+      "midi": 74,
+      "startBeat": 90.75,
+      "durationBeats": 0.25,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-112",
+      "midi": 67,
+      "startBeat": 91,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-113",
+      "midi": 66,
+      "startBeat": 92,
+      "durationBeats": 1,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-114",
+      "midi": 62,
+      "startBeat": 93,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "vbg-bach-minuet-anh115-115",
+      "midi": 67,
+      "startBeat": 93,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 3
+    }
+  ],
+  "pedalEvents": [],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 48,
+      "marking": "mp"
+    },
+    {
+      "beat": 72,
+      "marking": "mf"
+    }
+  ],
+  "totalBeats": 96,
+  "preview": [
+    {
+      "s": 0.0241,
+      "d": 0.012,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.0361,
+      "d": 0.008,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.0482,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0602,
+      "d": 0.012,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0723,
+      "d": 0.008,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.0843,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.0964,
+      "d": 0.012,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.1084,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1205,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.1325,
+      "d": 0.0361,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1807,
+      "d": 0.012,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.1928,
+      "d": 0.012,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.2169,
+      "d": 0.012,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.241,
+      "d": 0.012,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.253,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2651,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.2771,
+      "d": 0.0361,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3133,
+      "d": 0.012,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.3313,
+      "d": 0.008,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.3434,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3614,
+      "d": 0.008,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.3675,
+      "d": 0.008,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.3795,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.3976,
+      "d": 0.012,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.4096,
+      "d": 0.012,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.4217,
+      "d": 0.0361,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4699,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.4759,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.488,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.506,
+      "d": 0.012,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5301,
+      "d": 0.012,
+      "m": 82,
+      "h": 1
+    },
+    {
+      "s": 0.5422,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5542,
+      "d": 0.008,
+      "m": 82,
+      "h": 1
+    },
+    {
+      "s": 0.5663,
+      "d": 0.012,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5783,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5904,
+      "d": 0.012,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.6084,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.6145,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6265,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.6386,
+      "d": 0.012,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.6627,
+      "d": 0.012,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.6747,
+      "d": 0.012,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.6988,
+      "d": 0.012,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.747,
+      "d": 0.012,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.759,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7711,
+      "d": 0.012,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7952,
+      "d": 0.008,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.8012,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8193,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.8313,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.8434,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.8494,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.8916,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.9036,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.9096,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.9217,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.9398,
+      "d": 0.012,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.9518,
+      "d": 0.012,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9699,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9759,
+      "d": 0.012,
+      "m": 67,
+      "h": 1
+    }
+  ],
+  "previewNotes": [
+    {
+      "s": 0.0241,
+      "d": 0.012,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.0361,
+      "d": 0.008,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.0482,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0602,
+      "d": 0.012,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.0723,
+      "d": 0.008,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.0843,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.0964,
+      "d": 0.012,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.1084,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.1205,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.1325,
+      "d": 0.0361,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.1807,
+      "d": 0.012,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.1928,
+      "d": 0.012,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.2169,
+      "d": 0.012,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.241,
+      "d": 0.012,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.253,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.2651,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.2771,
+      "d": 0.0361,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3133,
+      "d": 0.012,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.3313,
+      "d": 0.008,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.3434,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.3614,
+      "d": 0.008,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.3675,
+      "d": 0.008,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.3795,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.3976,
+      "d": 0.012,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.4096,
+      "d": 0.012,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.4217,
+      "d": 0.0361,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.4699,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.4759,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.488,
+      "d": 0.008,
+      "m": 76,
+      "h": 1
+    },
+    {
+      "s": 0.506,
+      "d": 0.012,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5301,
+      "d": 0.012,
+      "m": 82,
+      "h": 1
+    },
+    {
+      "s": 0.5422,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5542,
+      "d": 0.008,
+      "m": 82,
+      "h": 1
+    },
+    {
+      "s": 0.5663,
+      "d": 0.012,
+      "m": 81,
+      "h": 1
+    },
+    {
+      "s": 0.5783,
+      "d": 0.008,
+      "m": 79,
+      "h": 1
+    },
+    {
+      "s": 0.5904,
+      "d": 0.012,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.6084,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.6145,
+      "d": 0.008,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.6265,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.6386,
+      "d": 0.012,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.6627,
+      "d": 0.012,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.6747,
+      "d": 0.012,
+      "m": 77,
+      "h": 1
+    },
+    {
+      "s": 0.6988,
+      "d": 0.012,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.747,
+      "d": 0.012,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.759,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7711,
+      "d": 0.012,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.7952,
+      "d": 0.008,
+      "m": 75,
+      "h": 1
+    },
+    {
+      "s": 0.8012,
+      "d": 0.008,
+      "m": 74,
+      "h": 1
+    },
+    {
+      "s": 0.8193,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.8313,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.8434,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.8494,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.8916,
+      "d": 0.008,
+      "m": 62,
+      "h": 1
+    },
+    {
+      "s": 0.9036,
+      "d": 0.008,
+      "m": 66,
+      "h": 1
+    },
+    {
+      "s": 0.9096,
+      "d": 0.008,
+      "m": 67,
+      "h": 1
+    },
+    {
+      "s": 0.9217,
+      "d": 0.008,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.9398,
+      "d": 0.012,
+      "m": 70,
+      "h": 1
+    },
+    {
+      "s": 0.9518,
+      "d": 0.012,
+      "m": 69,
+      "h": 1
+    },
+    {
+      "s": 0.9699,
+      "d": 0.008,
+      "m": 72,
+      "h": 1
+    },
+    {
+      "s": 0.9759,
+      "d": 0.012,
+      "m": 67,
+      "h": 1
+    }
+  ],
+  "stats": {
+    "noteCount": 116,
+    "chordCount": 2,
+    "maxPolyphony": 2,
+    "offGridRatio": 0,
+    "outOfRangeRatio": 0,
+    "minMidi": 62,
+    "maxMidi": 82,
+    "durationSec": 55.38,
+    "bpm": 104,
+    "timeSignature": {
+      "numerator": 3,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "G",
+      "mode": "minor",
+      "sharps": -2,
+      "labelZh": "g 小调 (2♭)",
+      "labelEn": "G Minor (2♭)"
+    }
+  }
+}

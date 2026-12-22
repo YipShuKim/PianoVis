@@ -877,6 +877,7 @@ export class ViolinSceneManager {
     isPlaying: boolean,
     activePlans: ViolinNotePlan[],
     manualNotes: ManualViolinNote[],
+    currentBeat: number,
   ): ViolinBowFrogFrame | null {
     const bowPivot = this.bow.group.children.find(
       (c): c is THREE.Group => (c as THREE.Group).isGroup === true,
@@ -900,10 +901,50 @@ export class ViolinSceneManager {
     frame.assemblyQuat.z = this.tmpBowQuat.z;
     frame.assemblyQuat.w = this.tmpBowQuat.w;
     const primary = activePlans[0];
+    let bridgedStaccato = false;
+    let bridgedVelocity = 0.65;
+    if (!primary && isPlaying && this.latestPlans.length > 0) {
+      let lo = 0;
+      let hi = this.latestPlans.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (this.latestPlans[mid].startBeat <= currentBeat) lo = mid + 1;
+        else hi = mid;
+      }
+      const next = lo < this.latestPlans.length ? this.latestPlans[lo] : null;
+      let prev: ViolinNotePlan | null = null;
+      let prevEnd = -Infinity;
+      for (let i = lo - 1; i >= 0; i--) {
+        const p = this.latestPlans[i];
+        const e = p.startBeat + p.durationBeats;
+        if (e > prevEnd) {
+          prevEnd = e;
+          prev = p;
+        }
+        if (p.startBeat < currentBeat - 4) break;
+      }
+      if (
+        prev &&
+        next &&
+        prev.articulation !== 'pizzicato' &&
+        next.articulation !== 'pizzicato' &&
+        next.startBeat - prevEnd <= 0.75
+      ) {
+        bridgedStaccato = true;
+        bridgedVelocity = (prev.velocity + next.velocity) * 0.5;
+      }
+    }
     frame.isPizzicato = Boolean(primary && primary.articulation === 'pizzicato');
     frame.isBowing =
-      ((isPlaying && activePlans.length > 0) || manualNotes.length > 0) && !frame.isPizzicato;
-    frame.velocity = primary ? primary.velocity : manualNotes.length > 0 ? 0.78 : 0.4;
+      ((isPlaying && (activePlans.length > 0 || bridgedStaccato)) || manualNotes.length > 0) &&
+      !frame.isPizzicato;
+    frame.velocity = primary
+      ? primary.velocity
+      : bridgedStaccato
+        ? bridgedVelocity
+        : manualNotes.length > 0
+          ? 0.78
+          : 0.4;
     return frame;
   }
 
@@ -969,6 +1010,7 @@ export class ViolinSceneManager {
       isPlaying,
       activePlans,
       this.latestManualNotes,
+      currentBeat,
     );
     const handsAnimating = this.hands.update(
       dt,
@@ -977,6 +1019,9 @@ export class ViolinSceneManager {
       this.latestManualNotes,
       settings,
       bowFrogFrame,
+      currentBeat,
+      effectiveBpm,
+      this.latestPlans,
     );
 
     const highwayAnimating = this.highway.update(

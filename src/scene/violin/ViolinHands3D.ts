@@ -25,6 +25,7 @@ import {
   getViolinFingerUMax,
   getViolinFingerboardTopY,
   getViolinSemitoneZ,
+  resolveEffectiveViolinLeftHandPlans,
   solveViolinHandFull,
   type SolvedViolinFingerState,
   type ViolinBowFrogFrame,
@@ -114,6 +115,8 @@ export class ViolinHands3D {
   private readonly disposables: Array<{ dispose: () => void }> = [];
   private readonly sharedPrepassMat: THREE.MeshBasicMaterial;
   private readonly onLoaded?: () => void;
+  private readonly effectiveLeftPlansBuffer: ViolinNotePlan[] = [];
+  private lastHandPosition = 1;
   private readonly fallbackBowFrame: ViolinBowFrogFrame = createDefaultBowFrogFrame();
   private lastBowFrame: ViolinBowFrogFrame = this.fallbackBowFrame;
   private theme: 'dark' | 'light' = 'dark';
@@ -687,6 +690,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
     manualNotes: ManualViolinNote[],
     settings: ViolinVisualizerSettings,
     bowFrogFrame?: ViolinBowFrogFrame | null,
+    currentBeat?: number,
+    effectiveBpm?: number,
+    allPlans?: readonly ViolinNotePlan[],
   ): boolean {
     const visible = settings.showHands;
     this.group.visible = visible;
@@ -694,11 +700,40 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
 
     this.lastBowFrame = bowFrogFrame ?? this.fallbackBowFrame;
     if (this.leftRig.loaded) {
+      const effectivePlans =
+        currentBeat !== undefined && allPlans
+          ? resolveEffectiveViolinLeftHandPlans(
+              currentBeat,
+              effectiveBpm ?? 100,
+              activePlans,
+              allPlans,
+              this.effectiveLeftPlansBuffer,
+            )
+          : activePlans;
+
+      for (let i = 0; i < effectivePlans.length; i++) {
+        const p = effectivePlans[i];
+        if (p.position >= 1) {
+          this.lastHandPosition = p.position;
+          break;
+        }
+      }
+      if (effectivePlans.length === 0) {
+        for (let i = 0; i < activePlans.length; i++) {
+          const p = activePlans[i];
+          if (p.position >= 1) {
+            this.lastHandPosition = p.position;
+            break;
+          }
+        }
+      }
+
       computeViolinLeftHandPose(
         this.leftRig.specs,
-        activePlans,
+        effectivePlans,
         manualNotes,
         this.leftRig.poseTarget,
+        this.lastHandPosition,
       );
     }
     if (this.rightRig.loaded) {

@@ -926,6 +926,25 @@ function computeTransitionCost(
     }
   }
 
+  // 1b. Avoid oscillating strings or fingers on consecutive identical pitches
+  if (
+    prev.assignments.length === 1 &&
+    curr.assignments.length === 1 &&
+    gapBeats < 1.5
+  ) {
+    const pCand = prev.assignments[0];
+    const cCand = curr.assignments[0];
+    const prevMidi = VIOLIN_OPEN_STRINGS[pCand.stringIndex] + pCand.semitoneOffset;
+    const currMidi = VIOLIN_OPEN_STRINGS[cCand.stringIndex] + cCand.semitoneOffset;
+    if (prevMidi === currMidi) {
+      if (pCand.stringIndex !== cCand.stringIndex) {
+        cost += 3.2;
+      } else if (pCand.finger !== cCand.finger) {
+        cost += 2.2;
+      }
+    }
+  }
+
   // 2. Bow string-crossing cost
   const strGap =
     curr.lowString > prev.highString

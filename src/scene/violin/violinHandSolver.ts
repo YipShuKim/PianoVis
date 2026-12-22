@@ -1384,11 +1384,209 @@ const _lhAxisZ: Vec3Like = { x: 0, y: 0, z: 0 };
  * Wrist sits underneath the maple neck; knuckles align beside the E-string edge; thumb cradles
  * the G-string neck flank (tucking below the neck heel in high positions).
  */
+/**
+ * Resolves the effective left-hand stopped note plans for the current beat so:
+ *  - Repeated identical stopped notes separated by short staccato/articulation rests
+ *    (or overlapping polyphonic voices) keep the finger planted calmly on the string
+ *    instead of lifting and slamming back down every beat.
+ *  - Brief rests/open strings prepare smoothly for an immediately upcoming stopped note
+ *    or hold the preceding stopped frame instead of snapping back to idle Pos 1.
+ *  - Never retains a stopped finger if an open string or lower semitone sounds on the
+ *    same string during the gap or at currentBeat.
+ */
+export function resolveEffectiveViolinLeftHandPlans(
+  currentBeat: number,
+  effectiveBpm: number,
+  activePlans: readonly ViolinNotePlan[],
+  allPlans: readonly ViolinNotePlan[] | undefined,
+  outBuffer: ViolinNotePlan[],
+): ViolinNotePlan[] {
+  outBuffer.length = 0;
+  let activeFingerMask = 0;
+  const activeStringMinSemi: [number, number, number, number] = [
+    Infinity,
+    Infinity,
+    Infinity,
+    Infinity,
+  ];
+
+  for (let i = 0; i < activePlans.length; i++) {
+    const p = activePlans[i];
+    const si = clamp(Math.round(p.stringIndex), 0, 3);
+    const semi = Math.max(0, p.semitoneOffset);
+    if (p.finger <= 0 || semi <= 0) {
+      activeStringMinSemi[si] = 0;
+    } else {
+      const f = clamp(Math.round(p.finger), 1, 4);
+      const bit = 1 << f;
+      if ((activeFingerMask & bit) === 0) {
+        outBuffer.push(p);
+        activeFingerMask |= bit;
+      }
+      if (semi < activeStringMinSemi[si]) activeStringMinSemi[si] = semi;
+    }
+  }
+
+  if (!allPlans || allPlans.length === 0) {
+    return outBuffer;
+  }
+
+  const beatsPerSec = Math.max(30, effectiveBpm || 100) / 60;
+  const holdWindowBeats = clamp(beatsPerSec * 1.15, 0.75, 2.5);
+  const maxSpanBeats = holdWindowBeats * 1.35;
+  const searchBackStart = currentBeat - holdWindowBeats - 4.0;
+
+  // Binary search first plan whose startBeat >= searchBackStart
+  let lo = 0;
+  let hi = allPlans.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (allPlans[mid].startBeat < searchBackStart) lo = mid + 1;
+    else hi = mid;
+  }
+  const backStartIdx = lo;
+
+  // Locate first plan whose startBeat > currentBeat
+  let fwdStartIdx = lo;
+  hi = allPlans.length;
+  while (fwdStartIdx < hi) {
+    const mid = (fwdStartIdx + hi) >> 1;
+    if (allPlans[mid].startBeat <= currentBeat) fwdStartIdx = mid + 1;
+    else hi = mid;
+  }
+
+  // Rule A: Repeated-note & cross-gap finger retention per finger f in 1..4
+  for (let f = 1; f <= 4; f++) {
+    if ((activeFingerMask & (1 << f)) !== 0) continue;
+
+    let prevPlan: ViolinNotePlan | null = null;
+    let prevEnd = -Infinity;
+    for (let i = fwdStartIdx - 1; i >= backStartIdx; i--) {
+      const p = allPlans[i];
+      if (p.finger !== f || p.semitoneOffset <= 0) continue;
+      const pEnd = p.startBeat + p.durationBeats;
+      if (pEnd >= currentBeat - 1e-4) continue;
+      const gap = currentBeat - pEnd;
+      if (gap > holdWindowBeats) continue;
+      if (pEnd > prevEnd) {
+        prevEnd = pEnd;
+        prevPlan = p;
+      }
+      if (p.startBeat < currentBeat - holdWindowBeats - 2.0) break;
+    }
+    if (!prevPlan) continue;
+
+    let nextPlan: ViolinNotePlan | null = null;
+    let nextStart = Infinity;
+    for (let i = fwdStartIdx; i < allPlans.length; i++) {
+      const p = allPlans[i];
+      if (p.startBeat - currentBeat > holdWindowBeats) break;
+      if (p.finger !== f || p.semitoneOffset <= 0) continue;
+      if (p.startBeat < nextStart) {
+        nextStart = p.startBeat;
+        nextPlan = p;
+        break;
+      }
+    }
+    if (!nextPlan) continue;
+
+    if (
+      prevPlan.stringIndex === nextPlan.stringIndex &&
+      prevPlan.semitoneOffset === nextPlan.semitoneOffset &&
+      nextStart - prevEnd <= maxSpanBeats
+    ) {
+      const si = clamp(Math.round(prevPlan.stringIndex), 0, 3);
+      if (activeStringMinSemi[si] < prevPlan.semitoneOffset) continue;
+
+      let interrupted = false;
+      for (let i = fwdStartIdx - 1; i >= backStartIdx; i--) {
+        const p = allPlans[i];
+        const pEnd = p.startBeat + p.durationBeats;
+        if (pEnd <= prevEnd + 1e-4) continue;
+        if (p.startBeat > currentBeat + 1e-4) continue;
+        if (p.stringIndex !== prevPlan.stringIndex) continue;
+        const semi = Math.max(0, p.semitoneOffset);
+        if (p.finger <= 0 || semi < prevPlan.semitoneOffset) {
+          interrupted = true;
+          break;
+        }
+      }
+      if (!interrupted) {
+        outBuffer.push(prevPlan);
+        activeFingerMask |= 1 << f;
+      }
+    }
+  }
+
+  // Rule B: Short-rest / open-string early preparation & frame hold
+  if (outBuffer.length === 0) {
+    const prepareWindow = Math.min(0.45, beatsPerSec * 0.24);
+    let nextStop: ViolinNotePlan | null = null;
+    for (let i = fwdStartIdx; i < allPlans.length; i++) {
+      const p = allPlans[i];
+      if (p.startBeat - currentBeat > prepareWindow) break;
+      if (p.finger <= 0 || p.semitoneOffset <= 0) continue;
+      const si = clamp(Math.round(p.stringIndex), 0, 3);
+      if (activeStringMinSemi[si] <= p.semitoneOffset) continue;
+      // Don't prepare a note that was interrupted by a lower pitch or open string on the same string yet
+      nextStop = p;
+      break;
+    }
+
+    if (nextStop) {
+      let blockedByLower = false;
+      for (let i = fwdStartIdx - 1; i >= backStartIdx; i--) {
+        const p = allPlans[i];
+        const pEnd = p.startBeat + p.durationBeats;
+        if (currentBeat - pEnd > 0.6) continue;
+        if (p.stringIndex === nextStop.stringIndex && (p.finger <= 0 || p.semitoneOffset < nextStop.semitoneOffset)) {
+          blockedByLower = true;
+          break;
+        }
+      }
+      if (!blockedByLower) {
+        const anchorBeat = nextStop.startBeat;
+        for (let i = fwdStartIdx; i < allPlans.length; i++) {
+          const p = allPlans[i];
+          if (p.startBeat - anchorBeat > 0.02) break;
+          if (p.finger <= 0 || p.semitoneOffset <= 0) continue;
+          const si = clamp(Math.round(p.stringIndex), 0, 3);
+          if (activeStringMinSemi[si] <= p.semitoneOffset) continue;
+          outBuffer.push(p);
+        }
+      }
+    } else {
+      const carryWindow = Math.min(0.85, beatsPerSec * 0.45);
+      let prevStop: ViolinNotePlan | null = null;
+      let prevStopEnd = -Infinity;
+      for (let i = fwdStartIdx - 1; i >= backStartIdx; i--) {
+        const p = allPlans[i];
+        if (p.finger <= 0 || p.semitoneOffset <= 0) continue;
+        const pEnd = p.startBeat + p.durationBeats;
+        if (pEnd >= currentBeat) continue;
+        if (currentBeat - pEnd > carryWindow) continue;
+        const si = clamp(Math.round(p.stringIndex), 0, 3);
+        if (activeStringMinSemi[si] <= p.semitoneOffset) continue;
+        if (pEnd > prevStopEnd) {
+          prevStopEnd = pEnd;
+          prevStop = p;
+        }
+      }
+      if (prevStop) {
+        outBuffer.push(prevStop);
+      }
+    }
+  }
+
+  return outBuffer;
+}
+
 export function computeViolinLeftHandPose(
   specs: readonly ViolinFingerSpec[],
   activePlans: readonly ViolinNotePlan[],
   manualNotes: readonly ManualViolinNote[],
   out: ViolinHandPoseTarget = createEmptyViolinPoseTarget(),
+  fallbackPosition?: number,
 ): ViolinHandPoseTarget {
   for (let i = 0; i < 5; i++) {
     _lhCountByFinger[i] = 0;
@@ -1488,7 +1686,8 @@ export function computeViolinLeftHandPose(
     estStopZ = sumStopZ / stopCount;
   } else {
     const primaryPlan = activePlans[0];
-    const posIdx = primaryPlan ? clamp(Math.round(primaryPlan.position || 1) - 1, 0, 6) : 0;
+    const rawPos = primaryPlan?.position || fallbackPosition || 1;
+    const posIdx = clamp(Math.round(rawPos) - 1, 0, 6);
     estStopZ = getViolinSemitoneZ(POSITION_BASE_SEMITONES[posIdx] + 2);
   }
   const avgStrX = strCount > 0 ? sumStrX / strCount : 0.0;
@@ -1539,7 +1738,8 @@ export function computeViolinLeftHandPose(
     palmZ = clamp(sumAlignedZ / Math.max(1, activeCount), NUT_Z + 0.24, FINGERBOARD_END_Z + 0.48);
   } else {
     const primaryPlan = activePlans[0];
-    const posIdx = primaryPlan ? clamp(Math.round(primaryPlan.position || 1) - 1, 0, 6) : 0;
+    const rawPos = primaryPlan?.position || fallbackPosition || 1;
+    const posIdx = clamp(Math.round(rawPos) - 1, 0, 6);
     const baseSemi = POSITION_BASE_SEMITONES[posIdx];
     const idleZ = getViolinSemitoneZ(baseSemi + 2);
     _scratchA.x = specs[2].j0Aligned.x * VIOLIN_HAND_SCALE;

@@ -41,6 +41,7 @@ const { outputFiles } = buildSync({
         isSharedViolinResource,
         clearViolinRuntimeCachesForTest,
       } from './utils/violinModelCache';
+      export { planViolinPerformance } from './utils/violinFingering';
       export {
         NUT_Z as GEOM_NUT_Z,
         BRIDGE_Z as GEOM_BRIDGE_Z,
@@ -376,4 +377,144 @@ test('violinModelCache caches left/right hand GLB templates and clones independe
   });
   assert.equal(foundSkinned, true);
   mod.clearViolinRuntimeCachesForTest();
+});
+
+test('resolveEffectiveViolinLeftHandPlans keeps finger & palm rock-solid across repeated staccato notes in Viva La Vida', () => {
+  const leftSpecs = loadSpecs('public/models/hands/left.glb', 'left');
+  const score = JSON.parse(
+    fs.readFileSync(path.join(ROOT_DIR, 'public/violin-scores/vmp-coldplay-viva-la-vida.json'), 'utf8'),
+  );
+  const plans = mod.planViolinPerformance(score.notes, {
+    tempoBpm: 138,
+    category: 'modern',
+  });
+
+  const pose = mod.createEmptyViolinPoseTarget();
+  const states = mod.createSolvedViolinFingerStates();
+  const buf = [];
+
+  // b=8.0..15.5: 9 consecutive identical staccato C#4 notes (G-string f=3)
+  let prevPalm = null;
+  let prevRingTip = null;
+  let totalPalmTravel = 0;
+  let totalRingTipTravel = 0;
+  let lastPos = 1;
+  for (let b = 8.0; b <= 15.5; b += 0.1) {
+    const active = plans.filter((p) => p.startBeat <= b + 0.02 && p.startBeat + p.durationBeats >= b - 0.02);
+    const effective = mod.resolveEffectiveViolinLeftHandPlans(b, 138, active, plans, buf);
+    if (effective[0]?.position >= 1) lastPos = effective[0].position;
+    mod.computeViolinLeftHandPose(leftSpecs, effective, [], pose, lastPos);
+    mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
+    if (prevPalm) {
+      totalPalmTravel += Math.hypot(
+        pose.palmPos.x - prevPalm.x,
+        pose.palmPos.y - prevPalm.y,
+        pose.palmPos.z - prevPalm.z,
+      );
+      totalRingTipTravel += Math.hypot(
+        states[3].tipWorld.x - prevRingTip.x,
+        states[3].tipWorld.y - prevRingTip.y,
+        states[3].tipWorld.z - prevRingTip.z,
+      );
+    }
+    prevPalm = { ...pose.palmPos };
+    prevRingTip = { ...states[3].tipWorld };
+  }
+
+  assert.ok(totalPalmTravel < 1e-6, `expected zero palm thrash across repeated C#4, got ${totalPalmTravel}`);
+  assert.ok(totalRingTipTravel < 1e-6, `expected zero ring-finger thrash across repeated C#4, got ${totalRingTipTravel}`);
+
+  // b=30.0..31.5: polyphonic partial release (G f=1 repeating under sustained D f=4)
+  // Note: at b=30.0..31.4, D f=4 is held continuously across b=30.0..32.0, while G f=1 repeats
+  // at 30.0..30.5 and 31.0..31.5. Check that G f=1 stays retained during b=30.55..30.95 AND
+  // that both fingers stay locked in place with 0 jump across b=30.0..31.4.
+  let prevPolyPalm = null;
+  let polyPalmTravel = 0;
+  let prevF1Tip = null;
+  let polyF1Travel = 0;
+  for (let b = 30.05; b <= 31.4; b += 0.05) {
+    const active = plans.filter((p) => p.startBeat <= b + 0.02 && p.startBeat + p.durationBeats >= b - 0.02);
+    const effective = mod.resolveEffectiveViolinLeftHandPlans(b, 138, active, plans, buf);
+    if (b >= 30.55 && b <= 30.95) {
+      assert.ok(
+        effective.some((p) => p.stringIndex === 0 && p.finger === 1 && p.semitoneOffset === 6),
+        `expected G f=1 retained during polyphonic gap at b=${b.toFixed(2)}`,
+      );
+    }
+    if (effective[0]?.position >= 1) lastPos = effective[0].position;
+    mod.computeViolinLeftHandPose(leftSpecs, effective, [], pose, lastPos);
+    mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
+    if (prevPolyPalm) {
+      const dp = Math.hypot(
+        pose.palmPos.x - prevPolyPalm.x,
+        pose.palmPos.y - prevPolyPalm.y,
+        pose.palmPos.z - prevPolyPalm.z,
+      );
+      if (dp > 1e-6) {
+        assert.fail(
+          `unexpected palm jump ${dp} at b=${b.toFixed(2)} eff=[${effective.map((p) => `${p.stringName}f${p.finger}s${p.semitoneOffset}`).join(',')}]`,
+        );
+      }
+      polyPalmTravel += dp;
+      polyF1Travel += Math.hypot(
+        states[1].tipWorld.x - prevF1Tip.x,
+        states[1].tipWorld.y - prevF1Tip.y,
+        states[1].tipWorld.z - prevF1Tip.z,
+      );
+    }
+    prevPolyPalm = { ...pose.palmPos };
+    prevF1Tip = { ...states[1].tipWorld };
+  }
+  assert.ok(polyPalmTravel < 1e-6, `expected zero palm jump in polyphonic b=30.05..31.4, got ${polyPalmTravel}`);
+  assert.ok(polyF1Travel < 1e-6, `expected zero index-finger jump in polyphonic b=30.05..31.4, got ${polyF1Travel}`);
+});
+
+test('resolveEffectiveViolinLeftHandPlans releases higher stopped finger when open string or lower pitch interrupts', () => {
+  const mk = (id, beat, dur, str, semi, finger) => ({
+    noteId: id,
+    midi: 55 + str * 7 + semi,
+    startBeat: beat,
+    durationBeats: dur,
+    velocity: 0.8,
+    stringIndex: str,
+    stringName: ['G', 'D', 'A', 'E'][str],
+    finger,
+    position: 1,
+    semitoneOffset: semi,
+    bowDirection: 'down',
+    articulation: 'staccato',
+    bowStrokeId: beat,
+    bowStrokeStartBeat: beat,
+    bowStrokeEndBeat: beat + dur,
+    vibratoDepth: 0.2,
+  });
+
+  // Open G (semi=0, finger=0) sounds actively during gap -> G f=3 MUST be released
+  const openInterrupt = [mk('n1', 0, 0.5, 0, 6, 3), mk('open', 0.6, 0.3, 0, 0, 0), mk('n2', 1.0, 0.5, 0, 6, 3)];
+  const out = [];
+  mod.resolveEffectiveViolinLeftHandPlans(0.7, 120, [openInterrupt[1]], openInterrupt, out);
+  assert.equal(out.length, 0, 'open string on same string must release previously stopped finger');
+
+  // Lower stopped note (semi=2, finger=1) between prev and currentBeat -> G f=3 MUST be released
+  const lowerInterrupt = [mk('n1', 0, 0.4, 0, 6, 3), mk('low', 0.45, 0.2, 0, 2, 1), mk('n2', 1.0, 0.5, 0, 6, 3)];
+  mod.resolveEffectiveViolinLeftHandPlans(0.8, 120, [], lowerInterrupt, out);
+  assert.ok(!out.some((p) => p.finger === 3), 'lower pitch on same string must release higher stopped finger');
+});
+
+test('planViolinPerformance keeps consistent string and finger on repeated identical pitches', () => {
+  const mkNote = (id, beat, midi) => ({
+    id,
+    midi,
+    startBeat: beat,
+    durationBeats: 0.5,
+    velocity: 0.75,
+    hand: 'RH',
+  });
+  const notes = [mkNote('a1', 0, 69), mkNote('a2', 0.6, 69), mkNote('a3', 1.2, 69)];
+  const plans = mod.planViolinPerformance(notes, { tempoBpm: 120, category: 'modern' });
+  assert.equal(plans.length, 3);
+  assert.equal(plans[1].stringIndex, plans[0].stringIndex);
+  assert.equal(plans[1].finger, plans[0].finger);
+  assert.equal(plans[2].stringIndex, plans[0].stringIndex);
+  assert.equal(plans[2].finger, plans[0].finger);
 });

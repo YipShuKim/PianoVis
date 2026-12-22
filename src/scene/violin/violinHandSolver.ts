@@ -180,35 +180,44 @@ export const VIOLIN_PALM_UNDERSIDE_POINTS: ReadonlyArray<{
 ];
 
 /**
- * Additional dorsum, radial, and ulnar palm envelope sample points for the under-neck
- * left-hand cradle pose (measured from `left.glb` at `VIOLIN_HAND_SCALE = 6.4`).
+ * Dedicated left-hand palm/knuckle envelope sample points derived strictly from the visible
+ * `left.glb` vertices at `VIOLIN_HAND_SCALE = 6.4` (excluding the invisible faded wrist cuff
+ * `z > +0.06` that previously caused phantom upper-bout collisions in low positions).
  */
-export const VIOLIN_LH_PALM_EXTRA_POINTS: ReadonlyArray<{
+export const VIOLIN_LH_PALM_GUARD_POINTS: ReadonlyArray<{
   readonly x: number;
   readonly y: number;
   readonly z: number;
 }> = [
-  // Dorsum crest (+Y_local)
-  { x: 0.0, y: 0.10, z: -0.25 },
-  { x: 0.10, y: 0.11, z: -0.45 },
-  { x: -0.10, y: 0.09, z: -0.42 },
-  // Radial / thumb-side ridge (+X_local)
-  { x: 0.28, y: -0.05, z: -0.22 },
-  { x: 0.20, y: -0.02, z: -0.48 },
-  // Ulnar / pinky-side ridge (-X_local)
-  { x: -0.22, y: -0.04, z: -0.22 },
-  { x: -0.24, y: -0.04, z: -0.42 },
+  // Wrist / lower palm (visible base)
+  { x: 0.0, y: -0.14, z: -0.02 },
+  { x: 0.14, y: -0.13, z: -0.04 },
+  { x: -0.14, y: -0.13, z: -0.04 },
+  { x: 0.0, y: 0.08, z: -0.04 },
   // Mid-palm face (-Y_local)
   { x: 0.02, y: -0.26, z: -0.26 },
-  { x: 0.06, y: -0.22, z: -0.48 },
-  { x: -0.10, y: -0.22, z: -0.48 },
+  { x: 0.08, y: -0.24, z: -0.44 },
+  { x: -0.10, y: -0.24, z: -0.44 },
+  // Dorsum crest (+Y_local)
+  { x: 0.0, y: 0.10, z: -0.25 },
+  { x: 0.10, y: 0.10, z: -0.45 },
+  { x: -0.10, y: 0.09, z: -0.42 },
+  // Radial / thumb-side ridge (+X_local)
+  { x: 0.26, y: -0.06, z: -0.22 },
+  { x: 0.22, y: -0.04, z: -0.44 },
+  // Ulnar / pinky-side ridge (-X_local)
+  { x: -0.22, y: -0.05, z: -0.22 },
+  { x: -0.24, y: -0.05, z: -0.42 },
   // Knuckle line guards (j0 for thumb..pinky so no seg0 root clips fingerboard/upper-bout)
   { x: 0.18, y: -0.12, z: -0.23 },
-  { x: 0.15, y: -0.05, z: -0.58 },
-  { x: 0.01, y: -0.02, z: -0.58 },
-  { x: -0.11, y: -0.04, z: -0.54 },
-  { x: -0.22, y: -0.09, z: -0.47 },
+  { x: 0.15, y: -0.05, z: -0.52 },
+  { x: 0.01, y: -0.02, z: -0.52 },
+  { x: -0.11, y: -0.04, z: -0.50 },
+  { x: -0.22, y: -0.08, z: -0.45 },
 ];
+
+/** Backward-compatible alias for tests/scripts referencing `VIOLIN_LH_PALM_EXTRA_POINTS`. */
+export const VIOLIN_LH_PALM_EXTRA_POINTS = VIOLIN_LH_PALM_GUARD_POINTS;
 
 export const VIOLIN_IDLE_HOVER_MARGIN = 0.032;
 export const VIOLIN_IDLE_JOINT_MARGIN = 0.018;
@@ -992,8 +1001,8 @@ export function getViolinFingerGamma(finger: ViolinXrFinger, side: ViolinHandSid
 
 export function getViolinFingerUMax(finger: ViolinXrFinger, side: ViolinHandSide): number {
   const gamma = getViolinFingerGamma(finger, side);
-  const targetDeg = finger === 1 ? 62 : side === 'left' ? 94 : 84;
-  return Math.min(targetDeg * DEG_TO_RAD, (Math.PI / (1 + gamma)) * 0.94);
+  const targetDeg = finger === 1 ? 62 : side === 'left' ? 104 : 84;
+  return Math.min(targetDeg * DEG_TO_RAD, (Math.PI / (1 + gamma)) * 0.96);
 }
 
 export interface ViolinFingerSpec {
@@ -1186,52 +1195,67 @@ export function enforceViolinPalmUndersideClearance(
   side: ViolinHandSide = 'right',
 ): number {
   if (side === 'left') {
-    let maxMove = 0;
-    const pts = VIOLIN_PALM_UNDERSIDE_POINTS;
-    const extra = VIOLIN_LH_PALM_EXTRA_POINTS;
-    const totalPts = pts.length + extra.length;
-    for (let pass = 0; pass < 6; pass++) {
+    let totalMoveX = 0;
+    let totalMoveY = 0;
+    let totalMoveZ = 0;
+    const pts = VIOLIN_LH_PALM_GUARD_POINTS;
+    for (let pass = 0; pass < 24; pass++) {
       let pushX = 0;
-      let pushY = 0;
-      for (let i = 0; i < totalPts; i++) {
-        const pt = i < pts.length ? pts[i] : extra[i - pts.length];
+      let pushY = 0; // positive moves DOWNWARD (-Y); negative moves UPWARD (+Y)
+      let pushZ = 0; // negative moves scrollward (-Z)
+      let maxPen = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const pt = pts[i];
         rotateVecByQuat(pt, palmQuat, _scratchB);
         const wx = palmPos.x + _scratchB.x;
         const wy = palmPos.y + _scratchB.y;
         const wz = palmPos.z + _scratchB.z;
-        const pen = measurePointPenetrationIntoViolin(wx, wy, wz, 0.026);
+        const pen = measurePointPenetrationIntoViolin(wx, wy, wz, 0.024);
         if (pen <= 0) continue;
+        if (pen > maxPen) maxPen = pen;
         const req = pen + margin;
         if (wz < VIOLIN_BODY_Z_MIN) {
-          // Neck / pegbox zone: NEVER push upward into the neck!
+          // Neck / pegbox zone: NEVER push upward into the maple neck!
           // Push outward (+X) from the E-string side; only drop (-Y) when well below neck edge.
           const neckMinY = getViolinNeckMinY(clamp(wz, NUT_Z - 0.06, VIOLIN_BODY_Z_MIN));
           const fbHalfW = wz < VIOLIN_SCROLL_Z_MAX
             ? getViolinScrollHalfWidth(wz)
             : getViolinFingerboardHalfWidth(clamp(wz, NUT_Z, FINGERBOARD_END_Z));
           if (wy < neckMinY - 0.02 && wx < fbHalfW + 0.02) {
-            pushY = Math.max(pushY, req * 0.6);
-            pushX = Math.max(pushX, req * 0.8);
+            pushY = Math.max(pushY, req * 0.65);
+            pushX = Math.max(pushX, req * 0.75);
           } else {
             pushX = Math.max(pushX, req);
           }
         } else {
-          // Upper-bout / body zone: push outward (+X) around the rib first;
-          // lift (+Y) when the palm is already near/above the spruce top plate.
+          // Upper-bout / body zone: prefer lifting UPWARD (+Y) above the spruce top plate
+          // so the hand stays close to the fingerboard for Pos 3–7 reach instead of drifting
+          // sideways past x > 0.90 where G/D strings become unreachable!
           const bodyTop = getViolinBodyTopY(clamp(wz, VIOLIN_BODY_Z_MIN, VIOLIN_BODY_Z_MAX));
-          if (wy >= bodyTop - 0.08) {
-            pushY = Math.min(pushY, -req); // upward (+Y)
+          const palmNearBody = palmPos.z >= VIOLIN_BODY_Z_MIN - 0.35;
+          if (palmNearBody || wy >= bodyTop - 0.22) {
+            // Compute exact lift to clear the top plate cleanly
+            const liftReq = Math.max(req, bodyTop + 0.024 + margin - wy);
+            pushY = Math.min(pushY, -Math.min(liftReq, 0.14));
+          } else if (wz < VIOLIN_BODY_Z_MIN + 0.22 && palmPos.z < VIOLIN_BODY_Z_MIN - 0.12) {
+            // Low position wrist brushing front edge of upper bout: ease slightly scrollward (-Z) & outward (+X)
+            pushZ = Math.min(pushZ, -req * 0.75);
+            pushX = Math.max(pushX, req * 0.45);
           } else {
             pushX = Math.max(pushX, req);
           }
         }
       }
-      if (pushX <= 0.0005 && Math.abs(pushY) <= 0.0005) break;
+      if (maxPen <= 0.0002) break;
+      if (pushX <= 0.0004 && Math.abs(pushY) <= 0.0004 && Math.abs(pushZ) <= 0.0004) break;
       palmPos.x += pushX;
-      palmPos.y -= pushY; // positive pushY moves DOWNWARD (-Y); negative moves UPWARD (+Y)
-      maxMove = Math.max(maxMove, Math.hypot(pushX, pushY));
+      palmPos.y -= pushY;
+      palmPos.z += pushZ;
+      totalMoveX += pushX;
+      totalMoveY -= pushY;
+      totalMoveZ += pushZ;
     }
-    return maxMove;
+    return Math.hypot(totalMoveX, totalMoveY, totalMoveZ);
   }
 
   let maxDeficit = 0;
@@ -1695,20 +1719,20 @@ export function computeViolinLeftHandPose(
   const strNorm = clamp(avgStrX / 0.12, -1, 1);
   // Smooth ramp as hand approaches the neck heel & upper bout shoulder (Positions 3–7).
   // In Pos 1–2 (`highShift = 0`): authentic vertical under-neck cradle.
-  // In Pos 3–7 (`highShift -> 1`): forearm rotates smoothly outward & slightly up around
-  // the upper-bout rib so knuckles stay right beside the E-string edge without pushing away!
-  const highShift = clamp((estStopZ - (VIOLIN_BODY_Z_MIN - 0.50)) / 1.25, 0, 1);
+  // In Pos 3–7 (`highShift -> 1`): forearm rotates smoothly outward & lifts above
+  // the upper-bout spruce shoulder so knuckles stay right beside the E-string edge!
+  const highShift = clamp((estStopZ - (VIOLIN_BODY_Z_MIN - 0.45)) / 0.85, 0, 1);
 
   // Under-neck cradle orthonormal basis (zero Euler ambiguity):
   // +Z_local (forearm exit): DOWNWARD (-Y) and BODYWARD (+Z), gently outward (+X)
-  _lhAxisZ.x = 0.22 + strNorm * 0.05 + highShift * 0.58;
-  _lhAxisZ.y = -0.85 + strNorm * 0.03 + highShift * 0.56;
+  _lhAxisZ.x = 0.22 + strNorm * 0.05 + highShift * 0.56;
+  _lhAxisZ.y = -0.85 + strNorm * 0.03 + highShift * 0.58;
   _lhAxisZ.z = 0.48 + strNorm * 0.02 - 0.08 * Math.sin(highShift * Math.PI) + highShift * 0.06;
 
   // +Y_local (dorsum / knuckle arch crest): OUTWARD (+X) and UPWARD (+Y)
   // Ensures 3-link convex finger arch ALWAYS bulges high above the fingerboard.
-  _lhAxisY.x = 0.90 - strNorm * 0.04 - highShift * 0.50;
-  _lhAxisY.y = 0.40 + strNorm * 0.05 + highShift * 0.50;
+  _lhAxisY.x = 0.90 - strNorm * 0.04 - highShift * 0.52;
+  _lhAxisY.y = 0.40 + strNorm * 0.05 + highShift * 0.52;
   _lhAxisY.z = 0.02 - highShift * 0.10;
 
   // +X_local = Y x Z points scrollward (-Z_world)
@@ -1762,12 +1786,12 @@ export function computeViolinLeftHandPose(
   const knuckleOffsetX = -_scratchB.x; // wrist sits +X outside the knuckle line
   const knuckleOffsetY = -_scratchB.y; // wrist sits -Y below the knuckle line
 
-  const desiredKnuckleY = fbTopAtStop + 0.032 + highShift * 0.020;
+  const desiredKnuckleY = fbTopAtStop + 0.062 + highShift * 0.038;
   const basePalmY = desiredKnuckleY + knuckleOffsetY - strNorm * 0.015;
 
-  const desiredKnuckleMargin = 0.085 + strNorm * 0.025;
-  const minPalmX = fbHalfWAtStop + 0.068 + knuckleOffsetX;
-  const maxPalmX = fbHalfWAtStop + 0.28 + knuckleOffsetX;
+  const desiredKnuckleMargin = 0.145 + strNorm * 0.085;
+  const minPalmX = fbHalfWAtStop + 0.075 + knuckleOffsetX;
+  const maxPalmX = fbHalfWAtStop + 0.36 + knuckleOffsetX;
   let palmX = clamp(fbHalfWAtStop + desiredKnuckleMargin + knuckleOffsetX, minPalmX, maxPalmX);
 
   // Pull knuckles slightly closer for G/D string reach while keeping palm clear of neck/fingerboard
@@ -2041,7 +2065,7 @@ export function applyViolinFingerClearance(
     : VIOLIN_J1_SKIN_R[f] + VIOLIN_IDLE_JOINT_MARGIN;
   const caps = VIOLIN_PHALANX_R[f];
 
-  for (let pass = 0; pass < 10; pass++) {
+  for (let pass = 0; pass < 16; pass++) {
     solveViolinFingerIK(spec, state.tipAligned, state.isActive, state.ik, isLeftThumb);
     updateWorldJoints(spec, palmPos, palmQuat, state);
 
@@ -2051,42 +2075,86 @@ export function applyViolinFingerClearance(
       const p2 = measureSegmentPenetrationIntoViolin(state.j2World, state.tipWorld, caps[2], 7);
       const pen = Math.max(p0, p1, p2);
       if (pen <= 0.0004) break;
-      if (state.tipWorld.z >= VIOLIN_BODY_Z_MIN || state.j0World.z >= VIOLIN_BODY_Z_MIN) {
+      const midY = 0.5 * (state.j1World.y + state.j2World.y);
+      const midZ = 0.5 * (state.j1World.z + state.j2World.z);
+      const segAboveBody =
+        state.tipWorld.z >= VIOLIN_BODY_Z_MIN ||
+        state.j0World.z >= VIOLIN_BODY_Z_MIN ||
+        midZ >= VIOLIN_BODY_Z_MIN ||
+        (midY > getViolinBodyTopY(clamp(midZ, VIOLIN_BODY_Z_MIN, VIOLIN_BODY_Z_MAX)) - 0.14 &&
+          palmPos.y > -0.10) ||
+        (p1 > 0.0005 && state.j1World.y > getViolinNeckMinY(clamp(state.j1World.z, NUT_Z, VIOLIN_BODY_Z_MIN)) + 0.02);
+      const neckZone = state.j0World.z < VIOLIN_BODY_Z_MIN && state.tipWorld.z < VIOLIN_BODY_Z_MIN;
+      if (!neckZone || segAboveBody) {
         // Upper-bout shoulder zone: push cleanly ABOVE spruce plate (+Y) and slightly outward (+X)
-        _worldFix.x = state.tipWorld.x + pen * 0.4 + 0.008;
-        _worldFix.y = state.tipWorld.y + pen + 0.016;
+        const refX = 0.5 * (state.j1World.x + state.tipWorld.x);
+        const refZ = clamp(0.5 * (state.j1World.z + state.tipWorld.z), VIOLIN_BODY_Z_MIN, VIOLIN_BODY_Z_MAX);
+        const bodyW = getViolinBodyHalfWidth(refZ);
+        const pushOut = refX < bodyW + 0.04 ? pen * 0.65 + 0.014 : pen * 0.35 + 0.008;
+        _worldFix.x = state.tipWorld.x + pushOut;
+        _worldFix.y = state.tipWorld.y + pen + 0.024;
         _worldFix.z = state.tipWorld.z;
       } else {
-        // Neck zone: push BELOW neckMinY (-Y) and/or OUTSIDE G-string flank (-X), NEVER +Y through neck wood!
+        // Neck zone: if palm is high (e.g. Pos 3-4 transition with thumb tucked on neck flank),
+        // push outward (+X) and down (-Y) around the maple neck without slamming into the underside!
         const tipZ = clamp(state.tipWorld.z, NUT_Z - 0.06, VIOLIN_BODY_Z_MIN);
         const neckMinY = getViolinNeckMinY(tipZ);
         const fbW = getViolinFingerboardHalfWidth(clamp(tipZ, NUT_Z, FINGERBOARD_END_Z));
         const onGFlank = state.tipWorld.x < -fbW * 0.4;
         const underNeck = state.tipWorld.y <= neckMinY + 0.02;
-        _worldFix.x = state.tipWorld.x - (onGFlank ? pen * 0.95 + 0.008 : pen * 0.35);
-        _worldFix.y = state.tipWorld.y - (underNeck ? pen + 0.008 : pen * 0.85 + 0.008);
-        _worldFix.z = state.tipWorld.z + (state.tipWorld.z < NUT_Z + 0.08 ? 0.020 : 0);
+        if (palmPos.y > -0.10) {
+          _worldFix.x = state.tipWorld.x + pen * 0.65 + 0.012;
+          _worldFix.y = state.tipWorld.y - (pen + 0.020);
+          _worldFix.z = state.tipWorld.z + 0.012;
+        } else if (p1 > 0.0005 && p1 >= p2 && p1 >= p0 && state.j1World.x > 0 && state.j2World.y < neckMinY + 0.08) {
+          _worldFix.x = state.tipWorld.x + pen * 0.35;
+          _worldFix.y = state.tipWorld.y - (pen + 0.014);
+          _worldFix.z = state.tipWorld.z;
+        } else {
+          _worldFix.x = state.tipWorld.x - (onGFlank ? pen * 0.95 + 0.008 : pen * 0.35);
+          _worldFix.y = state.tipWorld.y - (underNeck ? pen + 0.008 : pen * 0.85 + 0.008);
+          _worldFix.z = state.tipWorld.z + (state.tipWorld.z < NUT_Z + 0.08 ? 0.020 : 0);
+        }
       }
       worldToAligned(_worldFix, palmPos, invPalmQuat, state.tipAligned);
       continue;
     }
 
-    const sT = getViolinSurfaceHeightAt(state.tipWorld.x, state.tipWorld.z, rX, rZ);
-    const s2 = getViolinSurfaceHeightAt(state.j2World.x, state.j2World.z, rX, rZ * 0.8);
-    const s1 = getViolinSurfaceHeightAt(state.j1World.x, state.j1World.z, rX, rZ * 0.8);
-
+    const isActiveLH = side === 'left' && state.isActive;
     let lift = 0;
-    if (sT > -Infinity) lift = Math.max(lift, sT + tipClearMin - state.tipWorld.y);
-    if (s2 > -Infinity) lift = Math.max(lift, (s2 + j2ClearMin - state.j2World.y) * 1.25);
-    if (s1 > -Infinity) lift = Math.max(lift, (s1 + j1ClearMin - state.j1World.y) * 1.5);
+    if (isActiveLH) {
+      // Active stopped left-hand fingertips press directly on the string pad; guard against
+      // plunging below the fingerboard surface or clipping phalanges into real 3D solids
+      // WITHOUT the blunt 2D heightfield multiplier that previously lifted fingertips into mid-air!
+      const sT = getViolinSurfaceHeightAt(state.tipWorld.x, state.tipWorld.z, rX, rZ);
+      if (sT > -Infinity) {
+        lift = Math.max(lift, sT + (tipPadActive - 0.002) - state.tipWorld.y);
+      }
+      const segPen = Math.max(
+        measureSegmentPenetrationIntoViolin(state.j0World, state.j1World, caps[0], 6),
+        measureSegmentPenetrationIntoViolin(state.j1World, state.j2World, caps[1], 6),
+        measureSegmentPenetrationIntoViolin(state.j2World, state.tipWorld, caps[2], 6),
+      );
+      if (segPen > 0.0005) {
+        lift = Math.max(lift, segPen + 0.004);
+      }
+    } else {
+      const sT = getViolinSurfaceHeightAt(state.tipWorld.x, state.tipWorld.z, rX, rZ);
+      const s2 = getViolinSurfaceHeightAt(state.j2World.x, state.j2World.z, rX, rZ * 0.8);
+      const s1 = getViolinSurfaceHeightAt(state.j1World.x, state.j1World.z, rX, rZ * 0.8);
 
-    const segPen = Math.max(
-      measureSegmentPenetrationIntoViolin(state.j0World, state.j1World, caps[0], 5),
-      measureSegmentPenetrationIntoViolin(state.j1World, state.j2World, caps[1], 5),
-      measureSegmentPenetrationIntoViolin(state.j2World, state.tipWorld, caps[2], 5),
-    );
-    if (segPen > 0.0005) {
-      lift = Math.max(lift, segPen + 0.008);
+      if (sT > -Infinity) lift = Math.max(lift, sT + tipClearMin - state.tipWorld.y);
+      if (s2 > -Infinity) lift = Math.max(lift, (s2 + j2ClearMin - state.j2World.y) * 1.25);
+      if (s1 > -Infinity) lift = Math.max(lift, (s1 + j1ClearMin - state.j1World.y) * 1.5);
+
+      const segPen = Math.max(
+        measureSegmentPenetrationIntoViolin(state.j0World, state.j1World, caps[0], 5),
+        measureSegmentPenetrationIntoViolin(state.j1World, state.j2World, caps[1], 5),
+        measureSegmentPenetrationIntoViolin(state.j2World, state.tipWorld, caps[2], 5),
+      );
+      if (segPen > 0.0005) {
+        lift = Math.max(lift, segPen + 0.008);
+      }
     }
 
     let bowPen = 0;
@@ -2190,6 +2258,7 @@ export function solveViolinHandFull(
     SolvedViolinFingerState,
   ],
   bowFrame?: ViolinBowFrogFrame | null,
+  palmMargin = 0.002,
 ): void {
   const invPalmQuat = invertUnitQuat(palmQuat, _scratchInvQ);
   const rhBow = side === 'right' ? bowFrame : null;
@@ -2203,11 +2272,11 @@ export function solveViolinHandFull(
   }
   enforceViolinInterFingerSeparation(side, specs, palmPos, palmQuat, invPalmQuat, states);
 
-  // Final palm-underside safety guard against violin & bow stick
+  // Final palm-underside safety guard against violin & bow stick (zero nudge at converged steady state)
   const lift = enforceViolinPalmUndersideClearance(
     palmPos,
     palmQuat,
-    VIOLIN_PALM_CLEARANCE_MARGIN,
+    palmMargin,
     rhBow,
     side,
   );
@@ -2259,8 +2328,9 @@ export function auditViolinHandPose(
   let maxInterFingerPen = 0;
 
   const wp: Vec3Like = { x: 0, y: 0, z: 0 };
-  for (let i = 0; i < VIOLIN_PALM_UNDERSIDE_POINTS.length; i++) {
-    const pt = VIOLIN_PALM_UNDERSIDE_POINTS[i];
+  const palmPts = bowFrame ? VIOLIN_PALM_UNDERSIDE_POINTS : VIOLIN_LH_PALM_GUARD_POINTS;
+  for (let i = 0; i < palmPts.length; i++) {
+    const pt = palmPts[i];
     rotateVecByQuat(pt, palmQuat, wp);
     wp.x += palmPos.x;
     wp.y += palmPos.y;

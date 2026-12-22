@@ -81,6 +81,7 @@ interface HandRig {
     SolvedGuitarFingerState,
   ];
   currentPos: THREE.Vector3;
+  renderedPos: THREE.Vector3;
   targetPos: THREE.Vector3;
   currentQuat: THREE.Quaternion;
   targetQuat: THREE.Quaternion;
@@ -204,6 +205,7 @@ export class GuitarHands3D {
       poseTarget: createEmptyPoseTarget(),
       solvedStates: createSolvedFingerStates(),
       currentPos: initPos.clone(),
+      renderedPos: initPos.clone(),
       targetPos: initPos.clone(),
       currentQuat: initQuat.clone(),
       targetQuat: initQuat.clone(),
@@ -646,9 +648,9 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
       rig.solvedStates,
     );
 
-    // Apply any final palm-underside safety lift returned by `solveGuitarHandFull`
-    rig.currentPos.set(this.tmpPalmPos.x, this.tmpPalmPos.y, this.tmpPalmPos.z);
-    rig.palmGroup.position.copy(rig.currentPos);
+    // Never feed transient clearance nudges back into `rig.currentPos` (prevents 60Hz sawtooth jitter)
+    rig.renderedPos.set(this.tmpPalmPos.x, this.tmpPalmPos.y, this.tmpPalmPos.z);
+    rig.palmGroup.position.copy(rig.renderedPos);
     rig.palmGroup.quaternion.copy(rig.currentQuat);
 
     for (let i = 0; i < 5; i++) {
@@ -725,7 +727,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
   /** Returns live world-space collision & alignment metrics for automated WebGL auditing. */
   public getAuditSnapshot(): GuitarHandsAuditSnapshot {
     const snap = (rig: HandRig) => {
-      const palmPos = { x: rig.currentPos.x, y: rig.currentPos.y, z: rig.currentPos.z };
+      const palmPos = { x: rig.renderedPos.x, y: rig.renderedPos.y, z: rig.renderedPos.z };
       const palmQuat = {
         x: rig.currentQuat.x,
         y: rig.currentQuat.y,

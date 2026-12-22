@@ -518,3 +518,104 @@ test('planViolinPerformance keeps consistent string and finger on repeated ident
   assert.equal(plans[2].stringIndex, plans[0].stringIndex);
   assert.equal(plans[2].finger, plans[0].finger);
 });
+
+test('60Hz live ViolinHands3D stepRig has ZERO palm oscillation and tight fingertip contact on Viva La Vida', () => {
+  const leftSpecs = loadSpecs('public/models/hands/left.glb', 'left');
+  const score = JSON.parse(
+    fs.readFileSync(path.join(ROOT_DIR, 'public/violin-scores/vmp-coldplay-viva-la-vida.json'), 'utf8'),
+  );
+  const plans = mod.planViolinPerformance(score.notes, {
+    tempoBpm: 138,
+    category: 'modern',
+  });
+
+  const pose = mod.createEmptyViolinPoseTarget();
+  const states = mod.createSolvedViolinFingerStates();
+  const effBuf = [];
+
+  // 1. Steady-state solveViolinHandFull palm jump must be strictly 0.0000 across key positions
+  const steadyCases = [
+    ['Bar3 G-f3 (C#4)', plans.filter((p) => p.startBeat === 8)],
+    ['Bar8 G-f1+D-f4 (Pos3)', plans.filter((p) => p.startBeat === 30)],
+    ['Bar8 D-f4 solo (Pos3)', plans.filter((p) => p.startBeat === 30 && p.stringIndex === 1)],
+    ['Bar15 G-f2+D-f4', plans.filter((p) => p.startBeat === 56)],
+  ];
+  for (const [label, ps] of steadyCases) {
+    mod.computeViolinLeftHandPose(leftSpecs, ps, [], pose);
+    const p2 = { ...pose.palmPos };
+    mod.solveViolinHandFull('left', leftSpecs, p2, pose.palmQuat, pose.tipAligned, pose.isActive, states);
+    const jump = Math.hypot(p2.x - pose.palmPos.x, p2.y - pose.palmPos.y, p2.z - pose.palmPos.z);
+    assert.ok(jump < 1e-4, `${label} unexpected palm clearance jump ${jump}`);
+    const audit = mod.auditViolinHandPose(leftSpecs, p2, pose.palmQuat, states, pose.targetWorld);
+    assert.ok(audit.maxViolinPen <= 0.002, `${label} pen ${audit.maxViolinPen}`);
+    assert.ok(audit.maxPalmPen <= 0.002, `${label} palmPen ${audit.maxPalmPen}`);
+  }
+
+  // Tight contact checks on single stops & Bar 8 double-stop
+  mod.computeViolinLeftHandPose(leftSpecs, plans.filter((p) => p.startBeat === 8), [], pose);
+  mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
+  let a = mod.auditViolinHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+  assert.ok(a.fingers[3].targetErrXZ < 0.02, `Bar3 G-f3 errXZ ${a.fingers[3].targetErrXZ}`);
+  assert.ok(Math.abs(a.fingers[3].tipWorld.y - pose.targetWorld[3].y) < 0.025, 'Bar3 G-f3 errY');
+
+  mod.computeViolinLeftHandPose(leftSpecs, plans.filter((p) => p.startBeat === 30 && p.stringIndex === 1), [], pose);
+  mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
+  a = mod.auditViolinHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+  assert.ok(a.fingers[4].targetErrXZ < 0.02, `Bar8 D-f4 solo errXZ ${a.fingers[4].targetErrXZ}`);
+  assert.ok(Math.abs(a.fingers[4].tipWorld.y - pose.targetWorld[4].y) < 0.025, 'Bar8 D-f4 solo errY');
+
+  mod.computeViolinLeftHandPose(leftSpecs, plans.filter((p) => p.startBeat === 30), [], pose);
+  mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
+  a = mod.auditViolinHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+  assert.ok(a.fingers[1].targetErrXZ < 0.06, `Bar8 G-f1 errXZ ${a.fingers[1].targetErrXZ}`);
+  assert.ok(a.fingers[4].targetErrXZ < 0.09, `Bar8 D-f4 errXZ ${a.fingers[4].targetErrXZ}`);
+
+  // 2. Full 60Hz non-feedback smoothing simulation across b=8.0..15.4
+  const dt = 1 / 60;
+  const beatsPerSec = 138 / 60;
+  const curPos = new THREE.Vector3();
+  const curQuat = new THREE.Quaternion();
+  const curTips = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
+  let init = false;
+  let lastPos = 1;
+  let prevRendered = null;
+  let maxOscDelta = 0;
+
+  for (let frame = 0; frame < 60 * 4; frame++) {
+    const b = 8.0 + frame * dt * beatsPerSec;
+    const active = plans.filter((p) => p.startBeat <= b + 0.02 && p.startBeat + p.durationBeats >= b - 0.02);
+    const eff = mod.resolveEffectiveViolinLeftHandPlans(b, 138, active, plans, effBuf);
+    if (eff[0]?.position >= 1) lastPos = eff[0].position;
+    mod.computeViolinLeftHandPose(leftSpecs, eff, [], pose, lastPos);
+
+    const tPos = new THREE.Vector3(pose.palmPos.x, pose.palmPos.y, pose.palmPos.z);
+    const tQuat = new THREE.Quaternion(pose.palmQuat.x, pose.palmQuat.y, pose.palmQuat.z, pose.palmQuat.w);
+    const posRate = init ? 1 - Math.exp(-dt / 0.055) : 1.0;
+    const tipRate = init ? 1 - Math.exp(-dt / 0.025) : 1.0;
+    if (!init) {
+      curPos.copy(tPos);
+      curQuat.copy(tQuat);
+      for (let i = 0; i < 5; i++) curTips[i].set(pose.tipAligned[i].x, pose.tipAligned[i].y, pose.tipAligned[i].z);
+    } else {
+      curPos.lerp(tPos, posRate);
+      curQuat.slerp(tQuat, posRate);
+      for (let i = 0; i < 5; i++) {
+        curTips[i].x += (pose.tipAligned[i].x - curTips[i].x) * tipRate;
+        curTips[i].y += (pose.tipAligned[i].y - curTips[i].y) * tipRate;
+        curTips[i].z += (pose.tipAligned[i].z - curTips[i].z) * tipRate;
+      }
+    }
+    const tmpPos = { x: curPos.x, y: curPos.y, z: curPos.z };
+    const tmpQuat = { x: curQuat.x, y: curQuat.y, z: curQuat.z, w: curQuat.w };
+    const tmpTips = curTips.map((v) => ({ x: v.x, y: v.y, z: v.z }));
+    mod.solveViolinHandFull('left', leftSpecs, tmpPos, tmpQuat, tmpTips, pose.isActive, states, null);
+    init = true;
+
+    if (prevRendered && b >= 8.5 && b <= 15.2) {
+      const dp = Math.hypot(tmpPos.x - prevRendered.x, tmpPos.y - prevRendered.y, tmpPos.z - prevRendered.z);
+      if (dp > maxOscDelta) maxOscDelta = dp;
+    }
+    prevRendered = { ...tmpPos };
+  }
+  assert.ok(maxOscDelta < 1e-5, `expected zero 60Hz steady-state palm jitter, got maxDelta=${maxOscDelta}`);
+});

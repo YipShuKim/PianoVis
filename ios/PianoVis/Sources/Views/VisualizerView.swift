@@ -62,10 +62,11 @@ struct VisualizerView: View {
                     horizontalSizeClass: horizontalSizeClass,
                     verticalSizeClass: verticalSizeClass
                 )
+                let topHudOcclusion = activeTopHudOcclusion(in: geometry)
 
                 VStack(spacing: 0) {
                     // 1. Top Concert HUD Bar
-                    topConcertHUD(metrics: metrics)
+                    topConcertHUD(metrics: metrics, topHudOcclusion: topHudOcclusion)
 
                     // 2. Main Concert Stage (.stage-workspace)
                     GeometryReader { stageGeo in
@@ -153,10 +154,10 @@ struct VisualizerView: View {
                 .background(stageWorkspaceBackdrop.ignoresSafeArea())
                 #if DEBUG
                 .onAppear {
-                    logLayoutMetricsIfNeeded(metrics)
+                    logLayoutMetricsIfNeeded(metrics, geometry: geometry)
                 }
                 .onChange(of: metrics) { next in
-                    logLayoutMetricsIfNeeded(next)
+                    logLayoutMetricsIfNeeded(next, geometry: geometry)
                 }
                 #endif
             }
@@ -252,20 +253,51 @@ struct VisualizerView: View {
 
     // MARK: - Top Concert HUD Bar
 
-    private func topConcertHUD(metrics: AdaptiveLayoutMetrics) -> some View {
-        VStack(spacing: metrics.isHudSingleRow ? 0 : 4.5) {
+    private func activeTopHudOcclusion(in geometry: GeometryProxy, maxHudY: CGFloat = 72) -> CGRect? {
+        if #available(iOS 27.1, *) {
+            let regions = geometry.reservedRegions(kind: .occlusion).filter { region in
+                region.isActive
+                    && region.frame.width > 4
+                    && region.frame.height > 4
+                    && region.frame.minY < maxHudY
+                    && region.frame.maxY > 0
+                    && region.frame.maxX > 2
+                    && region.frame.minX < geometry.size.width - 2
+            }
+            guard let first = regions.first else { return nil }
+            return regions.dropFirst().reduce(first.frame) { $0.union($1.frame) }
+        }
+        return nil
+    }
+
+    private func topConcertHUD(metrics: AdaptiveLayoutMetrics, topHudOcclusion: CGRect? = nil) -> some View {
+        let moveModeToggleToLeft: Bool = {
+            guard metrics.isHudSingleRow else { return false }
+            if let occ = topHudOcclusion {
+                return occ.midX >= metrics.size.width * 0.45
+            }
+            return metrics.isDuoInnerLandscape
+        }()
+        let localOccMinX = topHudOcclusion.map { $0.minX - metrics.hudLeadingPadding - 6 }
+        let localOccMaxX = topHudOcclusion.map { $0.maxX - metrics.hudLeadingPadding + 6 }
+
+        return VStack(spacing: metrics.isHudSingleRow ? 0 : 4.5) {
             if metrics.isHudSingleRow {
                 let rowSpacing: CGFloat = metrics.isTightSingleRowHud
                     ? (metrics.size.width < 680 ? 5 : 6)
                     : 9
-                HStack(spacing: rowSpacing) {
-                    hudLeftCluster(metrics: metrics)
+                TopHudCameraAvoidanceLayout(
+                    spacing: rowSpacing,
+                    occlusionMinX: localOccMinX,
+                    occlusionMaxX: localOccMaxX
+                ) {
+                    hudLeftCluster(metrics: metrics, includeModeToggle: moveModeToggleToLeft)
                     hudBadgesScrollStrip(
                         metrics: metrics,
                         compact: metrics.isCompactHeight || metrics.size.width < 680
                     )
                     .frame(maxWidth: .infinity)
-                    hudRightClusterFull(metrics: metrics)
+                    hudRightClusterFull(metrics: metrics, includeModeToggle: !moveModeToggleToLeft)
                 }
             } else {
                 let row1IconSize: CGFloat = metrics.isDuoInnerExpanded ? 34 : 28
@@ -315,8 +347,9 @@ struct VisualizerView: View {
         .ignoresSafeArea(edges: .top)
     }
 
-    private func hudLeftCluster(metrics: AdaptiveLayoutMetrics) -> some View {
+    private func hudLeftCluster(metrics: AdaptiveLayoutMetrics, includeModeToggle: Bool = false) -> some View {
         let ultraTight = metrics.isHudSingleRow && metrics.size.width < 680
+        let tight = metrics.isCompactHeight || metrics.isTightSingleRowHud
         let iconSize: CGFloat = metrics.isCompactHeight
             ? 27
             : (metrics.isDuoInnerExpanded ? 34 : (metrics.isTightSingleRowHud ? 28 : 31))
@@ -439,6 +472,10 @@ struct VisualizerView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(isEnglish ? "Song Info" : "曲目详情")
+
+            if includeModeToggle {
+                modeToggleSegmented(compact: tight, tall: metrics.isDuoInnerExpanded)
+            }
         }
     }
 
@@ -642,7 +679,7 @@ struct VisualizerView: View {
         }
     }
 
-    private func hudRightClusterFull(metrics: AdaptiveLayoutMetrics) -> some View {
+    private func hudRightClusterFull(metrics: AdaptiveLayoutMetrics, includeModeToggle: Bool = true) -> some View {
         let ultraTight = metrics.isHudSingleRow && metrics.size.width < 680
         let tight = metrics.isCompactHeight || metrics.isTightSingleRowHud
         let iconSize: CGFloat = metrics.isCompactHeight
@@ -650,7 +687,9 @@ struct VisualizerView: View {
             : (metrics.isDuoInnerExpanded ? 34 : (metrics.isTightSingleRowHud ? 28 : 31))
 
         return HStack(spacing: ultraTight ? 3.5 : (tight ? 4 : 6)) {
-            modeToggleSegmented(compact: tight, tall: metrics.isDuoInnerExpanded)
+            if includeModeToggle {
+                modeToggleSegmented(compact: tight, tall: metrics.isDuoInnerExpanded)
+            }
             #if DEBUG
             fpsBadge(compact: tight)
             #endif
@@ -747,15 +786,58 @@ struct VisualizerView: View {
             )
     }
 
-    private func logLayoutMetricsIfNeeded(_ metrics: AdaptiveLayoutMetrics) {
+    private func logLayoutMetricsIfNeeded(_ metrics: AdaptiveLayoutMetrics, geometry: GeometryProxy) {
         let hClass = metrics.horizontalSizeClass == .regular
             ? "regular"
             : (metrics.horizontalSizeClass == .compact ? "compact" : "nil")
         let vClass = metrics.verticalSizeClass == .regular
             ? "regular"
             : (metrics.verticalSizeClass == .compact ? "compact" : "nil")
+        var occSummary = "none"
+        var divSummary = "none"
+        var winOccSummary = "none"
+        if #available(iOS 27.1, *) {
+            let occs = geometry.reservedRegions(kind: .occlusion, options: [.includeInactive])
+            if !occs.isEmpty {
+                occSummary = occs.map { r in
+                    String(
+                        format: "[active=%@ f=(%.2f,%.2f,%.2f,%.2f) m=(t=%.2f,l=%.2f,b=%.2f,r=%.2f)]",
+                        r.isActive ? "Y" : "N",
+                        r.frame.origin.x, r.frame.origin.y, r.frame.size.width, r.frame.size.height,
+                        r.margins.top, r.margins.leading, r.margins.bottom, r.margins.trailing
+                    )
+                }.joined(separator: ",")
+            }
+            let divs = geometry.reservedRegions(kind: .division, options: [.includeInactive])
+            if !divs.isEmpty {
+                divSummary = divs.map { r in
+                    String(
+                        format: "[active=%@ f=(%.2f,%.2f,%.2f,%.2f) m=(t=%.2f,l=%.2f,b=%.2f,r=%.2f)]",
+                        r.isActive ? "Y" : "N",
+                        r.frame.origin.x, r.frame.origin.y, r.frame.size.width, r.frame.size.height,
+                        r.margins.top, r.margins.leading, r.margins.bottom, r.margins.trailing
+                    )
+                }.joined(separator: ",")
+            }
+            if let window = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .flatMap({ $0.windows })
+                .first(where: { $0.isKeyWindow }) {
+                let wOccs = window.reservedRegions(kind: .occlusion, options: [.includeInactive])
+                if !wOccs.isEmpty {
+                    winOccSummary = wOccs.map { r in
+                        String(
+                            format: "[active=%@ f=(%.2f,%.2f,%.2f,%.2f) m=(t=%.2f,l=%.2f,b=%.2f,r=%.2f)]",
+                            r.isActive ? "Y" : "N",
+                            r.frame.origin.x, r.frame.origin.y, r.frame.size.width, r.frame.size.height,
+                            r.margins.top, r.margins.left, r.margins.bottom, r.margins.right
+                        )
+                    }.joined(separator: ",")
+                }
+            }
+        }
         let key = String(
-            format: "%.1fx%.1f|%.1f,%.1f,%.1f,%.1f|%@|%@",
+            format: "%.1fx%.1f|%.1f,%.1f,%.1f,%.1f|%@|%@|%@",
             metrics.size.width,
             metrics.size.height,
             metrics.safeAreaInsets.top,
@@ -763,7 +845,8 @@ struct VisualizerView: View {
             metrics.safeAreaInsets.bottom,
             metrics.safeAreaInsets.trailing,
             hClass,
-            vClass
+            vClass,
+            occSummary
         )
         guard key != lastLoggedLayoutKey else { return }
         lastLoggedLayoutKey = key
@@ -790,6 +873,18 @@ struct VisualizerView: View {
             metrics.controlBarBottomPadding,
             metrics.controlBarLeadingPadding,
             metrics.controlBarTrailingPadding
+        )
+        NSLog(
+            "PIANOVIS_RESERVED occ=%@ div=%@ winOcc=%@ geoSize=%.1fx%.1f geoSafe=(t=%.1f,l=%.1f,b=%.1f,r=%.1f)",
+            occSummary,
+            divSummary,
+            winOccSummary,
+            geometry.size.width,
+            geometry.size.height,
+            geometry.safeAreaInsets.top,
+            geometry.safeAreaInsets.leading,
+            geometry.safeAreaInsets.bottom,
+            geometry.safeAreaInsets.trailing
         )
     }
     #else
@@ -1175,6 +1270,99 @@ struct VisualizerView: View {
             manualPedal = false
             engine.setManualPedal(false)
         }
+    }
+}
+
+private struct TopHudCameraAvoidanceLayout: Layout {
+    let spacing: CGFloat
+    let occlusionMinX: CGFloat?
+    let occlusionMaxX: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 3 else {
+            return .zero
+        }
+        let leftSize = subviews[0].sizeThatFits(.unspecified)
+        let badgesSize = subviews[1].sizeThatFits(
+            ProposedViewSize(width: nil, height: proposal.height)
+        )
+        let rightSize = subviews[2].sizeThatFits(.unspecified)
+        let height = max(leftSize.height, badgesSize.height, rightSize.height)
+        let width = proposal.width ?? (leftSize.width + rightSize.width + spacing * 2)
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let leftView = subviews[0]
+        let badgesView = subviews[1]
+        let rightView = subviews[2]
+
+        let leftSize = leftView.sizeThatFits(.unspecified)
+        let rightSize = rightView.sizeThatFits(.unspecified)
+        let badgesIdealHeight = badgesView.sizeThatFits(
+            ProposedViewSize(width: nil, height: bounds.height)
+        ).height
+
+        func centerY(for height: CGFloat) -> CGFloat {
+            bounds.minY + (bounds.height - height) * 0.5
+        }
+
+        let leftX: CGFloat
+        let rightX: CGFloat
+        let badgesStart: CGFloat
+        let badgesEnd: CGFloat
+
+        if let rawMin = occlusionMinX, let rawMax = occlusionMaxX {
+            let occMin = max(0, min(bounds.width, rawMin))
+            let occMax = max(occMin, min(bounds.width, rawMax))
+            let occMid = (occMin + occMax) * 0.5
+
+            if occMid >= bounds.width * 0.45 {
+                leftX = 0
+                if occMax <= bounds.width - rightSize.width {
+                    rightX = bounds.width - rightSize.width
+                    badgesEnd = min(occMin, rightX) - spacing
+                } else {
+                    rightX = max(leftSize.width + spacing, occMin - rightSize.width)
+                    badgesEnd = rightX - spacing
+                }
+                badgesStart = leftSize.width + spacing
+            } else {
+                rightX = bounds.width - rightSize.width
+                if leftSize.width <= occMin {
+                    leftX = 0
+                    badgesStart = occMax + spacing
+                } else {
+                    leftX = occMax
+                    badgesStart = occMax + leftSize.width + spacing
+                }
+                badgesEnd = rightX - spacing
+            }
+        } else {
+            leftX = 0
+            rightX = max(0, bounds.width - rightSize.width)
+            badgesStart = leftSize.width + spacing
+            badgesEnd = rightX - spacing
+        }
+
+        let badgesWidth = max(0, badgesEnd - badgesStart)
+
+        leftView.place(
+            at: CGPoint(x: bounds.minX + leftX, y: centerY(for: leftSize.height)),
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: leftSize.width, height: leftSize.height)
+        )
+        badgesView.place(
+            at: CGPoint(x: bounds.minX + badgesStart, y: centerY(for: badgesIdealHeight)),
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: badgesWidth, height: badgesIdealHeight)
+        )
+        rightView.place(
+            at: CGPoint(x: bounds.minX + rightX, y: centerY(for: rightSize.height)),
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: rightSize.width, height: rightSize.height)
+        )
     }
 }
 

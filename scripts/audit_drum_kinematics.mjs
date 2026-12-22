@@ -185,17 +185,45 @@ async function runAudit() {
       `Kick beater vertical offset ${(beaterGapY * 100).toFixed(2)} cm exceeds 0.5 cm`,
     );
 
-    // 3. Verify right foot stays flush on kick pedal across full travel [0..1]
+    // 3. Verify right foot stays flush on kick pedal across full travel [0..1] (52% ball contact, +13mm grip strip top)
     let maxKickFootErr = 0;
     for (const d of [0, 0.25, 0.5, 0.75, 1.0]) {
       const kp = getKickPedalWorldPose(d);
-      const footBallWorld = new THREE.Vector3(0, 0.012, -KICK_PEDAL_LENGTH * 0.72)
+      const footBallWorld = new THREE.Vector3(0, 0.013, -KICK_PEDAL_LENGTH * 0.52)
         .applyEuler(new THREE.Euler(kp.angle, 0, 0, 'XYZ'))
         .add(kp.hingePos);
       const err = footBallWorld.distanceTo(kp.ballPos);
       maxKickFootErr = Math.max(maxKickFootErr, err);
       assert.ok(err < 0.008, `Kick foot contact error ${(err * 100).toFixed(2)} cm exceeds 0.8 cm`);
     }
+
+    // 3b. Verify right toe tip stays strictly above pedal top (>= 0 mm) and clear behind axle/chain/batter head
+    const toeLenM = 0.099 * 0.94;
+    const kpRest = getKickPedalWorldPose(0);
+    const kickToeTip = new THREE.Vector3(0, 0, -toeLenM)
+      .applyEuler(new THREE.Euler(kpRest.angle, 0, 0, 'XYZ'))
+      .add(kpRest.ballPos);
+    const pedalSurfaceAtToeY =
+      kpRest.hingePos.y + Math.sin(kpRest.angle) * (KICK_PEDAL_LENGTH * 0.52 + toeLenM) + 0.012;
+    assert.ok(
+      kickToeTip.y >= pedalSurfaceAtToeY,
+      `Right shoe toe penetrates pedal: toeY=${kickToeTip.y.toFixed(4)} < surfaceY=${pedalSurfaceAtToeY.toFixed(4)}`,
+    );
+    const toeToAxleGapCm = (kickToeTip.z - KICK_AXLE_POS.z) * 100;
+    assert.ok(
+      toeToAxleGapCm >= 1.0,
+      `Right shoe toe too close to kick axle/chain: gap=${toeToAxleGapCm.toFixed(2)} cm (must be >= 1 cm)`,
+    );
+    const toeToBatterGapCm = (kickToeTip.z - KICK_BATTER_Z) * 100;
+    assert.ok(
+      toeToBatterGapCm >= 5.0,
+      `Right shoe toe too close to kick batter head: gap=${toeToBatterGapCm.toFixed(2)} cm`,
+    );
+    assert.equal(
+      DRUM_PIECES_LAYOUT.kick.position.x,
+      KICK_AXLE_POS.x,
+      'Kick drum center X and pedal axle X must match',
+    );
 
     // 4. Verify left foot stays flush on hi-hat pedal & top cymbal lifts linearly with openness
     let maxHhFootErr = 0;
@@ -206,13 +234,115 @@ async function runAudit() {
         'Hi-hat upper cymbal lift mismatch',
       );
       const footEuler = new THREE.Euler(hp.angle, hp.yaw, 0, 'YXZ');
-      const footBallWorld = new THREE.Vector3(0, 0.012, -HIHAT_PEDAL_LENGTH * 0.72)
+      const footBallWorld = new THREE.Vector3(0, 0.013, -HIHAT_PEDAL_LENGTH * 0.54)
         .applyEuler(footEuler)
         .add(hp.hingePos);
       const err = footBallWorld.distanceTo(hp.ballPos);
       maxHhFootErr = Math.max(maxHhFootErr, err);
       assert.ok(err < 0.008, `Hi-hat foot contact error ${(err * 100).toFixed(2)} cm exceeds 0.8 cm`);
     }
+
+    // 4b. Verify snare tripod legs clear both right & left shoe bounding boxes (>= 3 cm 3D distance)
+    const snarePos = DRUM_PIECES_LAYOUT.snare.position;
+    const snareSpread = 0.175;
+    const snareYaw = 0.960;
+    const kickShoeBox = {
+      x0: KICK_AXLE_POS.x - 0.055,
+      x1: KICK_AXLE_POS.x + 0.055,
+      y0: RUG_TOP_Y + 0.01,
+      y1: RUG_TOP_Y + 0.16,
+      z0: kickToeTip.z,
+      z1: kpRest.hingePos.z + 0.06,
+    };
+    const hpRest = getHiHatPedalWorldPose(0);
+    const leftShoeBox = {
+      x0: Math.min(hpRest.hingePos.x, DRUM_PIECES_LAYOUT['hihat-closed'].position.x) - 0.055,
+      x1: Math.max(hpRest.hingePos.x, DRUM_PIECES_LAYOUT['hihat-closed'].position.x) + 0.055,
+      y0: RUG_TOP_Y + 0.01,
+      y1: RUG_TOP_Y + 0.16,
+      z0: DRUM_PIECES_LAYOUT['hihat-closed'].position.z + 0.02,
+      z1: hpRest.hingePos.z + 0.06,
+    };
+    const segToBox3D = (a, b, box) => {
+      let min = Infinity;
+      for (let s = 0; s <= 24; s++) {
+        const t = s / 24;
+        const x = a.x + (b.x - a.x) * t;
+        const y = a.y + (b.y - a.y) * t;
+        const z = a.z + (b.z - a.z) * t;
+        const dx = Math.max(box.x0 - x, 0, x - box.x1);
+        const dy = Math.max(box.y0 - y, 0, y - box.y1);
+        const dz = Math.max(box.z0 - z, 0, z - box.z1);
+        min = Math.min(min, Math.hypot(dx, dy, dz));
+      }
+      return min;
+    };
+    let minSnareLegClearCm = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const ang = (i * Math.PI * 2) / 3 + snareYaw;
+      const hip = new THREE.Vector3(snarePos.x, RUG_TOP_Y + 0.18, snarePos.z);
+      const foot = new THREE.Vector3(
+        snarePos.x + Math.cos(ang) * snareSpread,
+        RUG_TOP_Y + 0.012,
+        snarePos.z + Math.sin(ang) * snareSpread,
+      );
+      minSnareLegClearCm = Math.min(
+        minSnareLegClearCm,
+        segToBox3D(hip, foot, kickShoeBox) * 100,
+        segToBox3D(hip, foot, leftShoeBox) * 100,
+      );
+    }
+    assert.ok(
+      minSnareLegClearCm >= 3.0,
+      `Snare tripod leg too close to shoe: ${minSnareLegClearCm.toFixed(2)} cm (must be >= 3 cm)`,
+    );
+
+    const hihatPos = DRUM_PIECES_LAYOUT['hihat-closed'].position;
+    const hihatSpread = 0.21;
+    const hihatYaw = 4.35;
+    // Check splayed leg segments in 3D against oriented left shoe footprint (heel -> toe, y <= 0.11m)
+    const hhPedalFwd = new THREE.Vector3(-Math.sin(hpRest.yaw), 0, -Math.cos(hpRest.yaw));
+    const hhHeel = hpRest.hingePos.clone().addScaledVector(hhPedalFwd, -0.02);
+    const hhToe = hpRest.hingePos.clone().addScaledVector(hhPedalFwd, HIHAT_PEDAL_LENGTH * 0.85);
+    const segToShoeCapsule3D = (a, b, q1, q2, halfW, yTop) => {
+      let min = Infinity;
+      for (let s = 0; s <= 24; s++) {
+        const t = s / 24;
+        const px = a.x + (b.x - a.x) * t;
+        const py = a.y + (b.y - a.y) * t;
+        const pz = a.z + (b.z - a.z) * t;
+        const dy = Math.max(RUG_TOP_Y + 0.01 - py, 0, py - yTop);
+        let dXZ = Infinity;
+        for (let u = 0; u <= 24; u++) {
+          const v = u / 24;
+          const qx = q1.x + (q2.x - q1.x) * v;
+          const qz = q1.z + (q2.z - q1.z) * v;
+          dXZ = Math.min(dXZ, Math.max(0, Math.hypot(px - qx, pz - qz) - halfW));
+        }
+        min = Math.min(min, Math.hypot(dXZ, dy));
+      }
+      return min;
+    };
+    let minHiHatLegClearCm = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const ang = (i * Math.PI * 2) / 3 + hihatYaw;
+      const legStart = new THREE.Vector3(hihatPos.x, RUG_TOP_Y + 0.28, hihatPos.z);
+      const legFoot = new THREE.Vector3(
+        hihatPos.x + Math.cos(ang) * hihatSpread,
+        RUG_TOP_Y + 0.012,
+        hihatPos.z + Math.sin(ang) * hihatSpread,
+      );
+      const legRadiusM = 0.008;
+      minHiHatLegClearCm = Math.min(
+        minHiHatLegClearCm,
+        (segToShoeCapsule3D(legStart, legFoot, hhHeel, hhToe, 0.055, RUG_TOP_Y + 0.11) - legRadiusM) * 100,
+        (segToBox3D(legStart, legFoot, kickShoeBox) - legRadiusM) * 100,
+      );
+    }
+    assert.ok(
+      minHiHatLegClearCm >= 3.0,
+      `Hi-hat tripod leg too close to shoe: ${minHiHatLegClearCm.toFixed(2)} cm (must be >= 3 cm)`,
+    );
 
     // 5. Verify paused/stopped state produces strictly zero vibration / pedal oscillation
     const pausedEvalA = evaluatePedalKinematics(2.0, 120, false, [2.0], [], null, null);
@@ -333,6 +463,10 @@ async function runAudit() {
           rhGrooveWristSwingCm: Number(rhWristSwingCm.toFixed(2)),
           overheadVAngleDeg: Number(overheadVAngleDeg.toFixed(1)),
           approxElbowBelowShoulderCm: Number(((shoulderY - approxElbowY) * 100).toFixed(1)),
+          toeToAxleGapCm: Number(toeToAxleGapCm.toFixed(2)),
+          toeToBatterGapCm: Number(toeToBatterGapCm.toFixed(2)),
+          minSnareLegClearCm: Number(minSnareLegClearCm.toFixed(2)),
+          minHiHatLegClearCm: Number(minHiHatLegClearCm.toFixed(2)),
           armSegmentsM: { upper: Number(armUpper.toFixed(3)), fore: Number(armFore.toFixed(3)) },
         },
         null,

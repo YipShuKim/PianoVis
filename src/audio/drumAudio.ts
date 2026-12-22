@@ -22,7 +22,12 @@ const LATENCY_SMOOTH_TAU_SEC = 0.6;
 const VOICE_CLEANUP_SWEEP_MS = 180;
 const SAMPLE_FETCH_CONCURRENCY = 6;
 const CORE_SAMPLE_READY_COUNT = 6;
-const AUDIO_CACHE_NAME = 'pianovis-audio-v1';
+import {
+  AUDIO_META_URL,
+  getExpectedAudioHash,
+  isCacheHashFresh,
+  writeStoredCacheHash,
+} from '../utils/assetCacheMeta';
 
 const ENV_BASE_URL =
   typeof import.meta !== 'undefined' &&
@@ -520,17 +525,25 @@ export class DrumAudioEngine implements AudioClockSource {
       try {
         let response: Response | undefined;
         let cache: Cache | null = null;
+        const expectedAudioHash = getExpectedAudioHash();
         if (typeof caches !== 'undefined' && typeof caches.open === 'function') {
           try {
-            cache = await caches.open(AUDIO_CACHE_NAME);
-            response = (await cache.match(url)) ?? undefined;
+            cache = await caches.open('pianovis-audio-v1');
+            const fresh = await isCacheHashFresh(cache, AUDIO_META_URL, expectedAudioHash);
+            if (fresh) {
+              response = (await cache.match(url)) ?? undefined;
+            }
           } catch {
             cache = null;
           }
         }
         if (!response) {
-          response = await fetch(url);
+          response = await fetch(url, { cache: 'no-cache', credentials: 'same-origin' });
           if (!response.ok) return null;
+          if (cache && expectedAudioHash) {
+            await cache.put(url, response.clone()).catch(() => {});
+            await writeStoredCacheHash(cache, AUDIO_META_URL, expectedAudioHash);
+          }
           if (cache) {
             try {
               const ct = response.headers.get('content-type') || '';

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { build, buildSync } from 'esbuild';
+import { buildSync } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 
 const SRC_DIR = fileURLToPath(new URL('../src/', import.meta.url));
@@ -70,7 +70,7 @@ const missingModuleStubPlugin = {
   },
 };
 
-const { outputFiles } = await build({
+const { outputFiles } = buildSync({
   stdin: {
     resolveDir: SRC_DIR,
     contents: `
@@ -96,7 +96,6 @@ const { outputFiles } = await build({
   write: false,
   format: 'esm',
   platform: 'node',
-  plugins: [missingModuleStubPlugin],
   external: [
     '../components/VisualizerPage',
     './components/VisualizerPage',
@@ -829,5 +828,341 @@ test('dist/index.html (when built) leaks zero drum, guitar, or violin chunks', (
       false,
       `dist/index.html must not reference lazy chunk "${forbidden}"`,
     );
+  }
+});
+
+test('public/sw.js and drumModelCache bypass stale model/audio caches on hash mismatch and use cache:no-cache', async () => {
+  const fetchInitLog = [];
+  const { sw, caches } = loadSwSandbox({
+    fetch: async (input, init) => {
+      const url = typeof input === 'string' ? input : input.url;
+      const pathname = new URL(url, 'https://piano.ypw.io').pathname;
+      fetchInitLog.push({ pathname, cache: init?.cache ?? 'default' });
+      if (pathname === '/models/drums/drummer.glb') {
+        return new Response(new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 2]), {
+          status: 200,
+          headers: { 'content-type': 'model/gltf-binary' },
+        });
+      }
+      if (pathname === '/audio/drums/kick.mp3') {
+        return new Response(new Uint8Array([0x49, 0x44, 0x33, 0x09]), {
+          status: 200,
+          headers: { 'content-type': 'audio/mpeg' },
+        });
+      }
+      return new Response('not found', { status: 404 });
+    },
+  });
+
+  // Seed stale model & audio caches with old hashes while manifest carries newer hashes
+  const scoreCache = await caches.open(sw.SCORE_CACHE);
+  await sw.writeStoredManifest(scoreCache, {
+    version: 'v-fresh',
+    modelsHash: 'mdl-new',
+    audioHash: 'aud-new',
+    scores: {},
+  });
+  const modelCache = await caches.open(sw.MODEL_CACHE);
+  await modelCache.put(
+    '/models/drums/drummer.glb',
+    new Response(new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 1]), {
+      status: 200,
+      headers: { 'content-type': 'model/gltf-binary' },
+    }),
+  );
+  await modelCache.put(
+    '/__pianovis_model_meta__',
+    new Response(JSON.stringify({ hash: 'mdl-old' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
+  const audioCache = await caches.open(sw.AUDIO_CACHE);
+  await audioCache.put(
+    '/audio/drums/kick.mp3',
+    new Response(new Uint8Array([0x49, 0x44, 0x33, 0x01]), {
+      status: 200,
+      headers: { 'content-type': 'audio/mpeg' },
+    }),
+  );
+  await audioCache.put(
+    '/__pianovis_audio_meta__',
+    new Response(JSON.stringify({ hash: 'aud-old' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
+
+  const freshModelRes = await sw.handleModelAsset(
+    new Request('https://piano.ypw.io/models/drums/drummer.glb'),
+    '/models/drums/drummer.glb',
+  );
+  assert.equal(new Uint8Array(await freshModelRes.arrayBuffer())[7], 2);
+  assert.equal(await sw.readStoredModelsHash(await caches.open(sw.MODEL_CACHE)), 'mdl-new');
+
+  const freshAudioRes = await sw.handleAudioAsset(
+    new Request('https://piano.ypw.io/audio/drums/kick.mp3'),
+    '/audio/drums/kick.mp3',
+  );
+  assert.equal(new Uint8Array(await freshAudioRes.arrayBuffer())[3], 9);
+  assert.equal(await sw.readStoredAudioHash(await caches.open(sw.AUDIO_CACHE)), 'aud-new');
+
+  assert.deepEqual(fetchInitLog, [
+    { pathname: '/models/drums/drummer.glb', cache: 'no-cache' },
+    { pathname: '/audio/drums/kick.mp3', cache: 'no-cache' },
+  ]);
+
+  // Client loader check with build-time __MODELS_HASH__ injected
+  const built = buildSync({
+    stdin: {
+      resolveDir: SRC_DIR,
+      contents: `
+        export {
+          DRUM_DRUMMER_MODEL_URL,
+          DRUM_MODEL_CACHE_NAME,
+          getCachedDrummerTemplate,
+          clearDrumRuntimeCachesForTest,
+        } from './utils/drumModelCache';
+      `,
+    },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    define: { __MODELS_HASH__: JSON.stringify('build-mdl-v2') },
+  });
+  const drumCacheMod = await import(
+    `data:text/javascript;base64,${Buffer.from(built.outputFiles[0].contents).toString('base64')}`
+  );
+  drumCacheMod.clearDrumRuntimeCachesForTest();
+  const clientStore = createMemoryCacheStorage();
+  const clientModelCache = await clientStore.caches.open(drumCacheMod.DRUM_MODEL_CACHE_NAME);
+  await clientModelCache.put(
+    drumCacheMod.DRUM_DRUMMER_MODEL_URL,
+    new Response(new Uint8Array([1, 2, 3, 4]), {
+      status: 200,
+      headers: { 'content-type': 'model/gltf-binary' },
+    }),
+  );
+  await clientModelCache.put(
+    '/__pianovis_model_meta__',
+    new Response(JSON.stringify({ hash: 'build-mdl-v1' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
+
+  let seenCacheMode = null;
+  let seenBytes = null;
+  await drumCacheMod.getCachedDrummerTemplate({
+    cachesApi: clientStore.caches,
+    fetchFn: async (_url, init) => {
+      seenCacheMode = init?.cache ?? 'default';
+      return new Response(new Uint8Array([9, 8, 7, 6]), {
+        status: 200,
+        headers: { 'content-type': 'model/gltf-binary' },
+      });
+    },
+    parseGlb: async (buf) => {
+      seenBytes = new Uint8Array(buf);
+      return { userData: {}, traverse() {} };
+    },
+  });
+  assert.equal(seenCacheMode, 'no-cache');
+  assert.deepEqual([...seenBytes], [9, 8, 7, 6]);
+  const storedMeta = await (
+    await (await clientStore.caches.open(drumCacheMod.DRUM_MODEL_CACHE_NAME)).match(
+      '/__pianovis_model_meta__',
+    )
+  ).json();
+  assert.equal(storedMeta.hash, 'build-mdl-v2');
+  drumCacheMod.clearDrumRuntimeCachesForTest();
+});
+
+test('auto-update reload guards prevent first-install reloads, same-key loops, and cooldown storms', async () => {
+  const createMemoryStorage = () => {
+    const map = new Map();
+    return {
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, String(v)),
+      removeItem: (k) => map.delete(k),
+    };
+  };
+
+  // 1. SW broadcasts PIANOVIS_VERSION_UPDATED only on version transition (not initial install)
+  let serverVersion = 'v-initial';
+  const { sw, postedMessages } = loadSwSandbox({
+    fetch: async (input) => {
+      const url = typeof input === 'string' ? input : input.url;
+      const pathname = new URL(url, 'https://piano.ypw.io').pathname;
+      if (pathname === '/scores-manifest.json') {
+        return new Response(JSON.stringify({ version: serverVersion, scores: {} }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response('not found', { status: 404 });
+    },
+  });
+  await sw.syncScoresManifest({ force: true });
+  assert.equal(
+    postedMessages.some((m) => m.type === 'PIANOVIS_VERSION_UPDATED'),
+    false,
+    'initial manifest fetch must not emit PIANOVIS_VERSION_UPDATED',
+  );
+  serverVersion = 'v-next';
+  const transRes = await sw.syncScoresManifest({ force: true });
+  assert.equal(transRes.versionChanged, true);
+  assert.equal(
+    postedMessages.some((m) => m.type === 'PIANOVIS_VERSION_UPDATED' && m.version === 'v-next'),
+    true,
+  );
+
+  // 2. Build modulePreload with __MODELS_HASH__ injected to verify guard helpers + registerServiceWorker
+  let bundleNonce = 0;
+  const makeBundle = async (modelsHash) => {
+    bundleNonce += 1;
+    const built = buildSync({
+      stdin: {
+        resolveDir: SRC_DIR,
+        contents: `
+          export const __TEST_NONCE__ = ${bundleNonce};
+          export {
+            AUTO_UPDATE_RELOAD_COOLDOWN_MS,
+            AUTO_UPDATE_RELOAD_STORAGE_KEY,
+            shouldAutoReloadForUpdate,
+            tryAutoReloadForUpdate,
+            registerServiceWorker,
+          } from './utils/modulePreload';
+        `,
+      },
+      bundle: true,
+      write: false,
+      format: 'esm',
+      platform: 'node',
+      define: { __MODELS_HASH__: JSON.stringify(modelsHash) },
+      external: [
+        '../components/VisualizerPage',
+        './components/VisualizerPage',
+        '../components/ViolinVisualizerPage',
+        './components/ViolinVisualizerPage',
+        '../components/GuitarVisualizerPage',
+        './components/GuitarVisualizerPage',
+        '../components/DrumVisualizerPage',
+        './components/DrumVisualizerPage',
+        '../data/guitar/guitarCatalog',
+        './guitarCatalog',
+        '../data/violin/violinCatalog',
+        './violinCatalog',
+        '../data/drums/drumCatalog',
+        './drumCatalog',
+      ],
+    });
+    return import(
+      `data:text/javascript;base64,${Buffer.from(built.outputFiles[0].contents).toString('base64')}`
+    );
+  };
+
+  const mp = await makeBundle('mdl-current');
+  const storage = createMemoryStorage();
+  let reloads = 0;
+  const t0 = 1_000_000;
+
+  assert.equal(mp.AUTO_UPDATE_RELOAD_COOLDOWN_MS, 15_000);
+  assert.equal(mp.tryAutoReloadForUpdate('version:v-2', { storage, now: t0, reloadFn: () => { reloads += 1; } }), true);
+  assert.equal(reloads, 1);
+
+  // Same key blocked even after cooldown expires
+  assert.equal(mp.tryAutoReloadForUpdate('version:v-2', { storage, now: t0 + 60_000, reloadFn: () => { reloads += 1; } }), false);
+  assert.equal(reloads, 1);
+
+  // Different key blocked inside 15s cooldown window
+  assert.equal(mp.tryAutoReloadForUpdate('sw-controller', { storage, now: t0 + 5_000, reloadFn: () => { reloads += 1; } }), false);
+  assert.equal(reloads, 1);
+
+  // Different key allowed after 15s cooldown window
+  assert.equal(mp.tryAutoReloadForUpdate('sw-controller', { storage, now: t0 + 15_001, reloadFn: () => { reloads += 1; } }), true);
+  assert.equal(reloads, 2);
+
+  // 3. registerServiceWorker: first-install (no controller) never reloads on controllerchange
+  const origWindow = globalThis.window;
+  const origDocument = globalThis.document;
+  const origNavigator = globalThis.navigator;
+  const runSwRegistrationScenario = async (initialController) => {
+    const scenarioMod = await makeBundle('mdl-current');
+    const listeners = new Map();
+    const scenarioStorage = createMemoryStorage();
+    let scenarioReloads = 0;
+    globalThis.document = {
+      readyState: 'complete',
+      visibilityState: 'visible',
+      addEventListener() {},
+    };
+    globalThis.window = {
+      sessionStorage: scenarioStorage,
+      location: { reload: () => { scenarioReloads += 1; }, pathname: '/' },
+      addEventListener() {},
+      setTimeout,
+      clearTimeout,
+    };
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        serviceWorker: {
+          controller: initialController,
+          ready: Promise.resolve(),
+          addEventListener: (type, fn) => {
+            if (!listeners.has(type)) listeners.set(type, []);
+            listeners.get(type).push(fn);
+          },
+          removeEventListener() {},
+          register: async () => ({ update: async () => {} }),
+        },
+      },
+    });
+    scenarioMod.registerServiceWorker({ prod: true });
+    return {
+      emit: (type, ev) => {
+        for (const fn of listeners.get(type) ?? []) fn(ev);
+      },
+      getReloads: () => scenarioReloads,
+    };
+  };
+
+  try {
+    const makeMockController = () => ({
+      postMessage(_msg, ports) {
+        if (Array.isArray(ports) && ports[0]) {
+          ports[0].postMessage?.({ ok: true });
+          ports[0].close?.();
+        }
+      },
+    });
+    // First-ever SW install: no reload
+    const firstInstall = await runSwRegistrationScenario(null);
+    firstInstall.emit('controllerchange', {});
+    firstInstall.emit('message', { data: { type: 'PIANOVIS_MODELS_INVALIDATED', hash: 'mdl-new' } });
+    firstInstall.emit('message', { data: { type: 'PIANOVIS_VERSION_UPDATED', version: 'v-99' } });
+    assert.equal(firstInstall.getReloads(), 0, 'first install must never auto-reload');
+
+    // Upgrade with existing controller: controllerchange reloads once
+    const upgradeCtrl = await runSwRegistrationScenario(makeMockController());
+    upgradeCtrl.emit('controllerchange', {});
+    upgradeCtrl.emit('controllerchange', {});
+    assert.equal(upgradeCtrl.getReloads(), 1, 'controllerchange must reload once');
+
+    // Models hash mismatch reloads once; matching hash does not reload
+    const sameHash = await runSwRegistrationScenario(makeMockController());
+    sameHash.emit('message', { data: { type: 'PIANOVIS_MODELS_INVALIDATED', hash: 'mdl-current' } });
+    assert.equal(sameHash.getReloads(), 0, 'matching modelsHash must not reload');
+
+    const diffHash = await runSwRegistrationScenario(makeMockController());
+    diffHash.emit('message', { data: { type: 'PIANOVIS_MODELS_INVALIDATED', hash: 'mdl-new' } });
+    diffHash.emit('message', { data: { type: 'PIANOVIS_MODELS_INVALIDATED', hash: 'mdl-new' } });
+    assert.equal(diffHash.getReloads(), 1, 'mismatched modelsHash must reload once');
+  } finally {
+    globalThis.window = origWindow;
+    globalThis.document = origDocument;
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNavigator });
   }
 });

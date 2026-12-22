@@ -1,4 +1,10 @@
 import type * as THREE from 'three';
+import {
+  MODEL_META_URL,
+  getExpectedModelsHash,
+  isCacheHashFresh,
+  writeStoredCacheHash,
+} from './assetCacheMeta';
 
 export const VIOLIN_MODEL_URL = '/models/violin/violin.glb';
 export const BOW_MODEL_URL = '/models/violin/bow.glb';
@@ -245,18 +251,25 @@ async function fetchModelBytesCached(
 
   const task = (async (): Promise<ArrayBuffer> => {
     const cachesApi = getSafeCachesApi(options?.cachesApi);
-    const cache = cachesApi
+    const expectedModelsHash = getExpectedModelsHash();
+    let cache = cachesApi
       ? await cachesApi.open(MODEL_CACHE_NAME).catch(() => null)
       : null;
 
     if (cache) {
-      const cachedRes =
-        (await cache.match(pathname).catch(() => undefined)) ??
-        (pathname !== url ? await cache.match(url).catch(() => undefined) : undefined);
-      if (cachedRes && isValidBinaryGlbResponse(cachedRes)) {
-        const cachedBuf = await cachedRes.arrayBuffer();
-        if (cachedBuf.byteLength > 0 && !looksLikeHtmlPayload(cachedBuf)) {
-          return cachedBuf;
+      const fresh = await isCacheHashFresh(cache, MODEL_META_URL, expectedModelsHash);
+      if (!fresh && cachesApi) {
+        await cachesApi.delete(MODEL_CACHE_NAME).catch(() => {});
+        cache = await cachesApi.open(MODEL_CACHE_NAME).catch(() => null);
+      } else {
+        const cachedRes =
+          (await cache.match(pathname).catch(() => undefined)) ??
+          (pathname !== url ? await cache.match(url).catch(() => undefined) : undefined);
+        if (cachedRes && isValidBinaryGlbResponse(cachedRes)) {
+          const cachedBuf = await cachedRes.arrayBuffer();
+          if (cachedBuf.byteLength > 0 && !looksLikeHtmlPayload(cachedBuf)) {
+            return cachedBuf;
+          }
         }
       }
     }
@@ -266,7 +279,7 @@ async function fetchModelBytesCached(
       throw new Error(`Fetch unavailable for 3D model: ${pathname}`);
     }
 
-    const response = await fetchFn(url, { credentials: 'same-origin' });
+    const response = await fetchFn(url, { cache: 'no-cache', credentials: 'same-origin' });
     if (!isValidBinaryGlbResponse(response)) {
       throw new Error(`Failed to fetch 3D model ${pathname} (HTTP ${response?.status ?? 0})`);
     }
@@ -278,20 +291,18 @@ async function fetchModelBytesCached(
     }
 
     if (cache && !hasActiveServiceWorkerController()) {
-      const alreadyCached = await cache.match(pathname).catch(() => undefined);
-      if (!alreadyCached) {
-        await cache
-          .put(
-            pathname,
-            new Response(buffer.slice(0), {
-              status: 200,
-              headers: { 'Content-Type': contentType },
-            }),
-          )
-          .catch(() => {
-            // Ignore CacheStorage quota or private-browsing write errors
-          });
-      }
+      await cache
+        .put(
+          pathname,
+          new Response(buffer.slice(0), {
+            status: 200,
+            headers: { 'Content-Type': contentType },
+          }),
+        )
+        .catch(() => {
+          // Ignore CacheStorage quota or private-browsing write errors
+        });
+      await writeStoredCacheHash(cache, MODEL_META_URL, expectedModelsHash);
     }
 
     return buffer;
@@ -722,6 +733,7 @@ export async function loadViolinScoreJsonCached<T = unknown>(
       }
 
       const response = await fetchFn(scoreUrl, {
+        cache: 'no-cache',
         credentials: 'same-origin',
         signal: controller.signal,
       });

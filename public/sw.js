@@ -39,6 +39,7 @@ const MAX_STATIC_ASSET_BYTES = 3_000_000;
 const MAX_STATIC_TOTAL_BYTES = 8_000_000;
 const MAX_MODEL_ASSET_BYTES = 15_000_000;
 const MAX_MODEL_TOTAL_BYTES = 30_000_000;
+let forceModelNetworkReload = false;
 const MAX_SCORE_ENTRIES = 300;
 const MAX_SCORE_BYTES = 45_000_000;
 
@@ -704,6 +705,7 @@ async function applyManifestDiff(nextManifest, options) {
   );
 
   let invalidatedUrls = [];
+  let prevVersion = null;
   let prevPreviewsHash = null;
   let prevViolinPreviewsHash = null;
   let prevGuitarPreviewsHash = null;
@@ -714,6 +716,9 @@ async function applyManifestDiff(nextManifest, options) {
   await runSerializedScoreLru(async () => {
     const cache = await caches.open(SCORE_CACHE);
     const prevManifest = await readStoredManifest(cache);
+    prevVersion = prevManifest && typeof prevManifest.version === 'string' && prevManifest.version
+      ? prevManifest.version
+      : null;
     prevPreviewsHash = prevManifest && typeof prevManifest.previewsHash === 'string'
       ? prevManifest.previewsHash
       : null;
@@ -874,6 +879,7 @@ async function applyManifestDiff(nextManifest, options) {
     if (storedModelsHash && storedModelsHash !== nextModelsHash) {
       await clearModelCache(nextModelsHash);
       modelsHashChanged = true;
+      forceModelNetworkReload = true;
       if (
         typeof self !== 'undefined' &&
         self.clients &&
@@ -922,9 +928,35 @@ async function applyManifestDiff(nextManifest, options) {
     );
   }
 
+  // Notify clients when the manifest version transitions so stale tabs reload cleanly.
+  const nextVersion =
+    typeof nextManifest.version === 'string' && nextManifest.version
+      ? nextManifest.version
+      : null;
+  const versionChanged = Boolean(prevVersion && nextVersion && prevVersion !== nextVersion);
+  if (
+    versionChanged &&
+    typeof self !== 'undefined' &&
+    self.clients &&
+    typeof self.clients.matchAll === 'function'
+  ) {
+    try {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clients) {
+        client.postMessage({
+          type: 'PIANOVIS_VERSION_UPDATED',
+          version: nextVersion,
+        });
+      }
+    } catch {
+      // Ignore client broadcast errors
+    }
+  }
+
   return {
     invalidatedUrls,
     refetchedUrls: refetchUrls,
+    versionChanged,
     previewsHashChanged: Boolean(nextPreviewsHash && prevPreviewsHash && nextPreviewsHash !== prevPreviewsHash),
     violinPreviewsHashChanged: Boolean(
       nextViolinPreviewsHash &&
@@ -1106,20 +1138,37 @@ async function handleCacheFirstStatic(request, pathname) {
 }
 
 async function handleModelAsset(request, pathname) {
-  const cache = await caches.open(MODEL_CACHE);
-  const cached = await cache.match(pathname);
-  if (cached) return cached;
+  let cache = await caches.open(MODEL_CACHE);
+  const [cached, storedHash, manifest] = await Promise.all([
+    cache.match(pathname),
+    readStoredModelsHash(cache),
+    readStoredManifest(),
+  ]);
+  const manifestHash =
+    manifest && typeof manifest.modelsHash === 'string' && manifest.modelsHash
+      ? manifest.modelsHash
+      : null;
+  const hashMismatch = Boolean(manifestHash && storedHash && storedHash !== manifestHash);
 
-  const response = await fetch(request, { credentials: 'same-origin' });
+  if (hashMismatch) {
+    await clearModelCache(manifestHash);
+    forceModelNetworkReload = true;
+    cache = await caches.open(MODEL_CACHE);
+  } else if (cached && !forceModelNetworkReload) {
+    return cached;
+  }
+
+  const response = await fetch(request, {
+    cache: 'no-cache',
+    credentials: 'same-origin',
+  });
   if (isCacheableResponse(pathname, response)) {
     const stored = await putModelBounded(cache, pathname, response.clone());
     if (stored) {
-      const storedHash = await readStoredModelsHash(cache);
-      if (!storedHash) {
-        const manifest = await readStoredManifest();
-        if (manifest && typeof manifest.modelsHash === 'string' && manifest.modelsHash) {
-          await writeStoredModelsHash(cache, manifest.modelsHash);
-        }
+      forceModelNetworkReload = false;
+      const hashToStore = manifestHash || storedHash;
+      if (hashToStore) {
+        await writeStoredModelsHash(cache, hashToStore);
       }
     }
   }
@@ -1127,19 +1176,34 @@ async function handleModelAsset(request, pathname) {
 }
 
 async function handleAudioAsset(request, pathname) {
-  const cache = await caches.open(AUDIO_CACHE);
-  const cached = await cache.match(pathname);
-  if (cached) return cached;
+  let cache = await caches.open(AUDIO_CACHE);
+  const [cached, storedHash, manifest] = await Promise.all([
+    cache.match(pathname),
+    readStoredAudioHash(cache),
+    readStoredManifest(),
+  ]);
+  const manifestHash =
+    manifest && typeof manifest.audioHash === 'string' && manifest.audioHash
+      ? manifest.audioHash
+      : null;
+  const hashMismatch = Boolean(manifestHash && storedHash && storedHash !== manifestHash);
 
-  const response = await fetch(request, { credentials: 'same-origin' });
+  if (hashMismatch) {
+    await clearAudioCache(manifestHash);
+    cache = await caches.open(AUDIO_CACHE);
+  } else if (cached) {
+    return cached;
+  }
+
+  const response = await fetch(request, {
+    cache: 'no-cache',
+    credentials: 'same-origin',
+  });
   if (isCacheableResponse(pathname, response)) {
     await cache.put(pathname, response.clone());
-    const storedHash = await readStoredAudioHash(cache);
-    if (!storedHash) {
-      const manifest = await readStoredManifest();
-      if (manifest && typeof manifest.audioHash === 'string' && manifest.audioHash) {
-        await writeStoredAudioHash(cache, manifest.audioHash);
-      }
+    const hashToStore = manifestHash || storedHash;
+    if (hashToStore) {
+      await writeStoredAudioHash(cache, hashToStore);
     }
   }
   return response;

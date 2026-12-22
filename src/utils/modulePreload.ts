@@ -19,6 +19,7 @@ import {
   invalidateDrumScoreCache,
   preloadDrumModels,
 } from './drumModelCache';
+import { getExpectedModelsHash } from './assetCacheMeta';
 
 export { MODEL_CACHE_NAME };
 
@@ -611,7 +612,7 @@ export async function preloadHandModels(
 
   const results = await Promise.allSettled(
     HAND_MODEL_URLS.map(async (url) => {
-      const response = await fetchFn(url, { credentials: 'same-origin' });
+      const response = await fetchFn(url, { cache: 'no-cache', credentials: 'same-origin' });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status} for ${url}`);
       }
@@ -691,6 +692,7 @@ export async function prefetchSalamanderAudio(options?: {
       const url = missingUrls[idx];
       try {
         const res = await fetchFn(url, {
+          cache: 'no-cache',
           credentials: 'same-origin',
           ...(options?.signal ? { signal: options.signal } : {}),
         });
@@ -791,6 +793,7 @@ export async function prefetchViolinAudio(options?: {
       const url = missingUrls[idx];
       try {
         const res = await fetchFn(url, {
+          cache: 'no-cache',
           credentials: 'same-origin',
           ...(options?.signal ? { signal: options.signal } : {}),
         });
@@ -895,6 +898,7 @@ export async function prefetchGuitarAudio(options?: {
       const url = missingUrls[idx];
       try {
         const res = await fetchFn(url, {
+          cache: 'no-cache',
           credentials: 'same-origin',
           ...(options?.signal ? { signal: options.signal } : {}),
         });
@@ -994,7 +998,7 @@ export async function prefetchDrumAudio(options?: {
       const url = missingUrls[idx];
       try {
         const res = await fetchFn(url, {
-          cache: 'default',
+          cache: 'no-cache',
           credentials: 'same-origin',
           signal: options?.signal,
         });
@@ -1962,18 +1966,24 @@ export async function requestManifestSync(options?: {
 
   return new Promise<boolean>((resolve) => {
     let settled = false;
+    let channel: MessageChannel | null = null;
     const finish = (ok: boolean) => {
       if (settled) return;
       settled = true;
       clearTimeout(timerId);
+      try {
+        channel?.port1.close();
+        channel?.port2.close();
+      } catch {
+        // Ignore already-closed MessagePort errors
+      }
       resolve(ok);
     };
     const timerId = setTimeout(() => finish(false), timeoutMs);
     try {
       if (typeof MessageChannel === 'function') {
-        const channel = new MessageChannel();
+        channel = new MessageChannel();
         channel.port1.onmessage = () => {
-          channel.port1.close();
           finish(true);
         };
         worker.postMessage(
@@ -2615,6 +2625,119 @@ export function installModulePreloadErrorHandler(
   };
 }
 
+export const AUTO_UPDATE_RELOAD_STORAGE_KEY = 'pianovis.autoUpdateReload.v1';
+export const AUTO_UPDATE_RELOAD_COOLDOWN_MS = 15_000;
+
+interface AutoUpdateReloadRecord {
+  key: string;
+  at: number;
+}
+
+function readAutoUpdateReloadRecord(
+  storage: Storage | null | undefined,
+): AutoUpdateReloadRecord | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(AUTO_UPDATE_RELOAD_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { key?: unknown; at?: unknown } | null;
+    if (
+      parsed &&
+      typeof parsed.key === 'string' &&
+      parsed.key &&
+      typeof parsed.at === 'number' &&
+      Number.isFinite(parsed.at)
+    ) {
+      return { key: parsed.key, at: parsed.at };
+    }
+  } catch {
+    // Ignore restricted sessionStorage errors
+  }
+  return null;
+}
+
+export interface AutoUpdateReloadOptions {
+  storage?: Storage | null;
+  now?: number;
+  cooldownMs?: number;
+  reloadFn?: () => void;
+}
+
+/**
+ * Guards automatic version-update reloads against infinite loops by skipping:
+ * - repeated reloads for the exact same update key in the same tab session
+ * - any reload within the cooldown window (default 15 seconds)
+ */
+export function shouldAutoReloadForUpdate(
+  updateKey: string,
+  options?: Pick<AutoUpdateReloadOptions, 'storage' | 'now' | 'cooldownMs'>,
+): boolean {
+  const normalizedKey = String(updateKey || '').trim();
+  if (!normalizedKey) return false;
+  const storage =
+    options?.storage !== undefined
+      ? options.storage
+      : typeof window !== 'undefined'
+        ? (() => {
+            try {
+              return window.sessionStorage;
+            } catch {
+              return null;
+            }
+          })()
+        : null;
+  const now = options?.now ?? Date.now();
+  const cooldownMs = options?.cooldownMs ?? AUTO_UPDATE_RELOAD_COOLDOWN_MS;
+  const prev = readAutoUpdateReloadRecord(storage);
+  if (prev) {
+    if (prev.key === normalizedKey) return false;
+    if (now >= prev.at && now - prev.at < cooldownMs) return false;
+  }
+  return true;
+}
+
+export function tryAutoReloadForUpdate(
+  updateKey: string,
+  options?: AutoUpdateReloadOptions,
+): boolean {
+  const normalizedKey = String(updateKey || '').trim();
+  if (!normalizedKey) return false;
+  const storage =
+    options?.storage !== undefined
+      ? options.storage
+      : typeof window !== 'undefined'
+        ? (() => {
+            try {
+              return window.sessionStorage;
+            } catch {
+              return null;
+            }
+          })()
+        : null;
+  const now = options?.now ?? Date.now();
+  if (!shouldAutoReloadForUpdate(normalizedKey, { storage, now, cooldownMs: options?.cooldownMs })) {
+    return false;
+  }
+  try {
+    storage?.setItem(
+      AUTO_UPDATE_RELOAD_STORAGE_KEY,
+      JSON.stringify({ key: normalizedKey, at: now } satisfies AutoUpdateReloadRecord),
+    );
+  } catch {
+    // Ignore storage quota or private-browsing errors
+  }
+  const reload =
+    options?.reloadFn ??
+    (typeof window !== 'undefined' && typeof window.location?.reload === 'function'
+      ? () => window.location.reload()
+      : undefined);
+  if (!reload) return false;
+  reload();
+  return true;
+}
+
+let swControllerReloadListenerInstalled = false;
+
 export function registerServiceWorker(options?: { prod?: boolean }): void {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
   const isProd =
@@ -2625,10 +2748,26 @@ export function registerServiceWorker(options?: { prod?: boolean }): void {
   if (swRegistrationRequested) return;
   swRegistrationRequested = true;
 
+  const hadInitialController = Boolean(navigator.serviceWorker.controller);
+
+  if (!swControllerReloadListenerInstalled) {
+    swControllerReloadListenerInstalled = true;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // Never reload on first-ever SW install; only reload when upgrading an existing controller.
+      if (!hadInitialController) return;
+      tryAutoReloadForUpdate('sw-controller');
+    });
+  }
+
   if (!swMessageHandlerInstalled) {
     swMessageHandlerInstalled = true;
     navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
-      const data = event.data as { type?: unknown; urls?: unknown } | null;
+      const data = event.data as {
+        type?: unknown;
+        urls?: unknown;
+        hash?: unknown;
+        version?: unknown;
+      } | null;
       if (!data || typeof data !== 'object') return;
       if (data.type === 'PIANOVIS_SCORES_INVALIDATED' && Array.isArray(data.urls)) {
         const urls = data.urls.filter((u): u is string => typeof u === 'string' && u.length > 0);
@@ -2637,6 +2776,17 @@ export function registerServiceWorker(options?: { prod?: boolean }): void {
         violinAudioWarmed = false;
         guitarAudioWarmed = false;
         drumAudioWarmed = false;
+      } else if (data.type === 'PIANOVIS_MODELS_INVALIDATED') {
+        const nextHash = typeof data.hash === 'string' ? data.hash : '';
+        const currentModelsHash = getExpectedModelsHash();
+        if (hadInitialController && nextHash && currentModelsHash && nextHash !== currentModelsHash) {
+          tryAutoReloadForUpdate(`models:${nextHash}`);
+        }
+      } else if (data.type === 'PIANOVIS_VERSION_UPDATED') {
+        const nextVersion = typeof data.version === 'string' ? data.version : '';
+        if (hadInitialController && nextVersion) {
+          tryAutoReloadForUpdate(`version:${nextVersion}`);
+        }
       }
     });
   }

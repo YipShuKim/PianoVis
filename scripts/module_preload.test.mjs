@@ -708,10 +708,13 @@ test('public/sw.js manifest sync invalidates only changed/removed scores, notifi
   const previewBytes = new Uint8Array(await (await previewCache.match(sw.PREVIEW_PATH)).arrayBuffer());
   assert.deepEqual([...previewBytes], [1, 2, 3, 4]);
 
-  // Clients notified with PIANOVIS_SCORES_INVALIDATED
-  assert.equal(postedMessages.length, 1);
-  assert.equal(postedMessages[0].type, 'PIANOVIS_SCORES_INVALIDATED');
-  assert.deepEqual(new Set(postedMessages[0].urls), new Set(['/scores/song-a.json', '/scores/song-removed.json']));
+  // Clients notified with PIANOVIS_SCORES_INVALIDATED and PIANOVIS_VERSION_UPDATED
+  const scoreMsg = postedMessages.find((m) => m.type === 'PIANOVIS_SCORES_INVALIDATED');
+  assert.ok(scoreMsg, 'expected PIANOVIS_SCORES_INVALIDATED broadcast');
+  assert.deepEqual(new Set(scoreMsg.urls), new Set(['/scores/song-a.json', '/scores/song-removed.json']));
+  const versionMsg = postedMessages.find((m) => m.type === 'PIANOVIS_VERSION_UPDATED');
+  assert.ok(versionMsg, 'expected PIANOVIS_VERSION_UPDATED broadcast on manifest version change');
+  assert.equal(postedMessages.length, 2);
 });
 
 test('public/sw.js handleScoreJson uses cache-first with manifest freshness and falls back to cache offline', async () => {

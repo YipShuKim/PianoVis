@@ -1174,6 +1174,8 @@ export class PianoAudioEngine {
     try {
       const url = `${SALAMANDER_BASE_URL}${noteName}.mp3`;
       const response = await fetch(url, {
+        cache: 'no-cache',
+        credentials: 'same-origin',
         signal: controller.signal,
       });
       if (!response.ok) return 0;

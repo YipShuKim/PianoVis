@@ -36,7 +36,12 @@ const CHORD_CONCURRENCY_WINDOW_SEC = 0.115;
 const SAMPLE_FETCH_CONCURRENCY = 6;
 const CORE_SAMPLE_READY_COUNT = 8;
 const MAX_SAMPLE_PITCH_SHIFT_SEMITONES = 5;
-const AUDIO_CACHE_NAME = 'pianovis-audio-v1';
+import {
+  AUDIO_META_URL,
+  getExpectedAudioHash,
+  isCacheHashFresh,
+  writeStoredCacheHash,
+} from '../utils/assetCacheMeta';
 
 const ENV_BASE_URL =
   typeof import.meta !== 'undefined' &&
@@ -721,17 +726,30 @@ export class ViolinAudioEngine implements AudioClockSource {
 
     try {
       let response: Response | undefined;
+      let audioCache: Cache | null = null;
+      const expectedAudioHash = getExpectedAudioHash();
       if (typeof globalThis.caches !== 'undefined') {
         try {
-          const cache = await globalThis.caches.open(AUDIO_CACHE_NAME);
-          response = (await cache.match(url)) ?? undefined;
+          audioCache = await globalThis.caches.open('pianovis-audio-v1');
+          const fresh = await isCacheHashFresh(audioCache, AUDIO_META_URL, expectedAudioHash);
+          if (fresh) {
+            response = (await audioCache.match(url)) ?? undefined;
+          }
         } catch {
-          // Fall back to direct network fetch
+          audioCache = null;
         }
       }
 
       if (!response) {
-        response = await globalThis.fetch(url, { signal: controller.signal });
+        response = await globalThis.fetch(url, {
+          cache: 'no-cache',
+          credentials: 'same-origin',
+          signal: controller.signal,
+        });
+        if (response?.ok && audioCache && expectedAudioHash) {
+          await audioCache.put(url, response.clone()).catch(() => {});
+          await writeStoredCacheHash(audioCache, AUDIO_META_URL, expectedAudioHash);
+        }
       }
       if (!response || !response.ok) return;
 

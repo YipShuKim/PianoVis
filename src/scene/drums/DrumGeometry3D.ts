@@ -372,11 +372,11 @@ export function getKickPedalWorldPose(depress01: number): {
   const angle = KICK_PEDAL_REST_ANGLE + (KICK_PEDAL_DOWN_ANGLE - KICK_PEDAL_REST_ANGLE) * t;
   const beaterAngle =
     KICK_BEATER_REST_ANGLE + (KICK_BEATER_IMPACT_ANGLE - KICK_BEATER_REST_ANGLE) * t;
-  // Foot ball contacts pedal at 72% forward from heel hinge
-  const d = KICK_PEDAL_LENGTH * 0.72;
+  // Foot ball contacts pedal at 52% forward from heel hinge (keeps toe behind chain/batter head)
+  const d = KICK_PEDAL_LENGTH * 0.52;
   const ballPos = new THREE.Vector3(
     KICK_PEDAL_HINGE_POS.x,
-    KICK_PEDAL_HINGE_POS.y + Math.sin(angle) * d + 0.012,
+    KICK_PEDAL_HINGE_POS.y + Math.sin(angle) * d + 0.013,
     KICK_PEDAL_HINGE_POS.z - Math.cos(angle) * d,
   );
   return { hingePos: KICK_PEDAL_HINGE_POS.clone(), angle, ballPos, beaterAngle };
@@ -395,9 +395,10 @@ export function getHiHatPedalWorldPose(openness01: number): {
   const open = Math.max(0, Math.min(1, openness01));
   const closed01 = 1 - open;
   const angle = HIHAT_PEDAL_OPEN_ANGLE + (HIHAT_PEDAL_CLOSED_ANGLE - HIHAT_PEDAL_OPEN_ANGLE) * closed01;
-  const d = HIHAT_PEDAL_LENGTH * 0.72;
+  // Foot ball contacts pedal at 54% forward from heel hinge (keeps shoe clean of column & chain)
+  const d = HIHAT_PEDAL_LENGTH * 0.54;
   const localZ = -Math.cos(angle) * d;
-  const localY = Math.sin(angle) * d + 0.012;
+  const localY = Math.sin(angle) * d + 0.013;
   const ballPos = new THREE.Vector3(
     HIHAT_PEDAL_HINGE_POS.x + Math.sin(HIHAT_PEDAL_YAW) * localZ,
     HIHAT_PEDAL_HINGE_POS.y + localY,
@@ -788,6 +789,7 @@ function createTripodStand(
   rubberMat: THREE.Material,
   poleRadius = 0.011,
   collarHeight = 0.24,
+  yawOffset = Math.PI / 6,
 ): THREE.Group {
   const g = new THREE.Group();
   const baseY = RUG_TOP_Y;
@@ -820,7 +822,7 @@ function createTripodStand(
 
   // Three legs landing precisely on RUG_TOP_Y
   for (let i = 0; i < 3; i++) {
-    const ang = (i * Math.PI * 2) / 3 + Math.PI / 6;
+    const ang = (i * Math.PI * 2) / 3 + yawOffset;
     const footPos = new THREE.Vector3(
       baseX + Math.cos(ang) * spreadRadius,
       baseY + 0.012,
@@ -1269,17 +1271,25 @@ export function buildDrumKitMesh(
 
   root.add(kickGroup);
 
-  // Kick telescopic spurs firmly planted on rug
+  // Kick telescopic spurs firmly planted on rug (aligned to KICK_CENTER_X)
   for (const side of [-1, 1]) {
-    const mount = new THREE.Vector3(side * (KICK_RADIUS + 0.01), KICK_CENTER_Y - 0.06, KICK_CENTER_Z - 0.14);
-    const foot = new THREE.Vector3(side * (KICK_RADIUS + 0.14), RUG_TOP_Y + 0.012, KICK_CENTER_Z - 0.24);
+    const mount = new THREE.Vector3(
+      KICK_CENTER_X + side * (KICK_RADIUS + 0.01),
+      KICK_CENTER_Y - 0.06,
+      KICK_CENTER_Z - 0.14,
+    );
+    const foot = new THREE.Vector3(
+      KICK_CENTER_X + side * (KICK_RADIUS + 0.14),
+      RUG_TOP_Y + 0.012,
+      KICK_CENTER_Z - 0.24,
+    );
     root.add(createTubeBetween(mount, foot, 0.009, chromeMat, 10));
     const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.024, 10), rubberMat);
     tip.position.set(foot.x, RUG_TOP_Y + 0.012, foot.z);
     root.add(tip);
   }
 
-  // --- 4. Dual-Post Kick Pedal Assembly ---
+  // --- 4. Dual-Post Kick Pedal Assembly (aligned to KICK_PEDAL_X) ---
   const kickPedalGroup = new THREE.Group();
   kickPedalGroup.name = 'KickPedalAssembly';
   const kpBase = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.012, 0.305), darkMetalMat);
@@ -1292,8 +1302,8 @@ export function buildDrumKitMesh(
   for (const px of [-0.056, 0.056]) {
     kickPedalGroup.add(
       createTubeBetween(
-        new THREE.Vector3(px, RUG_TOP_Y + 0.012, -0.042),
-        new THREE.Vector3(px, KICK_AXLE_POS.y, -0.042),
+        new THREE.Vector3(KICK_PEDAL_X + px, RUG_TOP_Y + 0.012, -0.042),
+        new THREE.Vector3(KICK_PEDAL_X + px, KICK_AXLE_POS.y, -0.042),
         0.009,
         chromeMat,
         10,
@@ -1302,8 +1312,8 @@ export function buildDrumKitMesh(
   }
   // Horizontal drive shaft & cam wheel
   const axle = createTubeBetween(
-    new THREE.Vector3(-0.062, KICK_AXLE_POS.y, KICK_AXLE_POS.z),
-    new THREE.Vector3(0.062, KICK_AXLE_POS.y, KICK_AXLE_POS.z),
+    new THREE.Vector3(KICK_PEDAL_X - 0.062, KICK_AXLE_POS.y, KICK_AXLE_POS.z),
+    new THREE.Vector3(KICK_PEDAL_X + 0.062, KICK_AXLE_POS.y, KICK_AXLE_POS.z),
     0.006,
     chromeMat,
     10,
@@ -1312,8 +1322,8 @@ export function buildDrumKitMesh(
 
   // Return spring on right post
   const springMesh = createTubeBetween(
-    new THREE.Vector3(0.064, RUG_TOP_Y + 0.035, -0.042),
-    new THREE.Vector3(0.064, KICK_AXLE_POS.y - 0.012, -0.042),
+    new THREE.Vector3(KICK_PEDAL_X + 0.064, RUG_TOP_Y + 0.035, -0.042),
+    new THREE.Vector3(KICK_PEDAL_X + 0.064, KICK_AXLE_POS.y - 0.012, -0.042),
     0.0065,
     chromeMat,
     10,
@@ -1337,9 +1347,13 @@ export function buildDrumKitMesh(
   kickPedalPivot.rotation.x = KICK_PEDAL_REST_ANGLE;
   kickPedalGroup.add(kickPedalPivot);
 
-  // Drive chain linking footboard toe to axle cam
+  // Drive chain linking footboard toe to axle cam (aligned to KICK_PEDAL_X)
   const kickChainMesh = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.085, 0.005), darkMetalMat);
-  kickChainMesh.position.set(0, (KICK_AXLE_POS.y + KICK_PEDAL_HINGE_POS.y + 0.06) * 0.5, -0.042);
+  kickChainMesh.position.set(
+    KICK_PEDAL_X,
+    (KICK_AXLE_POS.y + KICK_PEDAL_HINGE_POS.y + 0.06) * 0.5,
+    -0.042,
+  );
   kickPedalGroup.add(kickChainMesh);
 
   // Rotating beater hub & white felt beater head
@@ -1387,11 +1401,12 @@ export function buildDrumKitMesh(
       snareLayout.position.x,
       snareLayout.position.z,
       snareLayout.position.y - snareLayout.depth - 0.015,
-      0.22,
+      0.175,
       chromeMat,
       rubberMat,
       0.012,
       0.18,
+      0.960, // 55° oriented to clear both kick and hi-hat pedals & shoes (>= 4 cm)
     ),
   );
   // Basket arms cradling snare bottom hoop
@@ -1419,9 +1434,9 @@ export function buildDrumKitMesh(
   root.add(
     createDrumShellUnit(tomMidLayout, woodMat, chromeMat, rubberMat, tomHeadMat, 'tom-mid', hitMeshes, rippleByPiece, 6),
   );
-  // Chrome twin-tom mount anchored cleanly to top of bass drum
-  const tomPostBase = new THREE.Vector3(0, KICK_CENTER_Y + KICK_RADIUS - 0.01, KICK_CENTER_Z + 0.04);
-  const tomPostTop = new THREE.Vector3(0, 0.80, KICK_CENTER_Z + 0.04);
+  // Chrome twin-tom mount anchored cleanly to top of bass drum (aligned to KICK_CENTER_X)
+  const tomPostBase = new THREE.Vector3(KICK_CENTER_X, KICK_CENTER_Y + KICK_RADIUS - 0.01, KICK_CENTER_Z + 0.04);
+  const tomPostTop = new THREE.Vector3(KICK_CENTER_X, 0.80, KICK_CENTER_Z + 0.04);
   root.add(createTubeBetween(tomPostBase, tomPostTop, 0.013, chromeMat, 12));
   const postBasePlate = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.07), chromeMat);
   postBasePlate.position.copy(tomPostBase).add(new THREE.Vector3(0, 0.01, 0));
@@ -1469,9 +1484,19 @@ export function buildDrumKitMesh(
     root.add(rubberFoot);
   }
 
-  // --- 8. 14" Hi-Hat (Linked Upper/Lower Cymbals + Left Pedal) ---
+  // --- 8. 14" Hi-Hat (Linked Upper/Lower Cymbals + Left Pedal, swivel legs clear footboard) ---
   root.add(
-    createTripodStand(HIHAT_POS_X, HIHAT_POS_Z, HIHAT_POS_Y - 0.008, 0.24, chromeMat, rubberMat, 0.012, 0.22),
+    createTripodStand(
+      HIHAT_POS_X,
+      HIHAT_POS_Z,
+      HIHAT_POS_Y - 0.008,
+      0.21,
+      chromeMat,
+      rubberMat,
+      0.012,
+      0.28,
+      4.35, // symmetric 120° swivel gap facing hi-hat pedal & left shoe
+    ),
   );
   const hihatPullRod = new THREE.Mesh(
     new THREE.CylinderGeometry(0.0038, 0.0038, 0.24, 10),

@@ -82,9 +82,11 @@ interface DrummerRig {
   leftUpLeg: BindAlignedJoint;
   leftLeg: BindAlignedJoint;
   leftFoot: BindAlignedJoint;
+  leftToeBase: BindAlignedJoint;
   rightUpLeg: BindAlignedJoint;
   rightLeg: BindAlignedJoint;
   rightFoot: BindAlignedJoint;
+  rightToeBase: BindAlignedJoint;
 
   armLenUpper: number;
   armLenFore: number;
@@ -540,10 +542,12 @@ export class DrumDrummer3D {
         leftUpLeg: captureBindJoint(leftUpLegNode, leftLegNode, legBindHint),
         leftLeg: captureBindJoint(leftLegNode, leftFootNode, legBindHint),
         leftFoot: captureBindJoint(leftFootNode, leftToeNode, fwdUp, footBindFwd),
+        leftToeBase: captureBindJoint(leftToeNode, lookup('LeftToe_End') ?? null, fwdUp, footBindFwd),
 
         rightUpLeg: captureBindJoint(rightUpLegNode, rightLegNode, legBindHint),
         rightLeg: captureBindJoint(rightLegNode, rightFootNode, legBindHint),
         rightFoot: captureBindJoint(rightFootNode, rightToeNode, fwdUp, footBindFwd),
+        rightToeBase: captureBindJoint(rightToeNode, lookup('RightToe_End') ?? null, fwdUp, footBindFwd),
 
         armLenUpper: distBetween(leftArmNode, leftForeNode),
         armLenFore: distBetween(leftForeNode, leftHandNode),
@@ -562,21 +566,52 @@ export class DrumDrummer3D {
       curlHandTowardPalm(leftHandNode, leftMid1Node, leftBackHint, leftFingers, true);
       curlHandTowardPalm(rightHandNode, rightMid1Node, rightBackHint, rightFingers, false);
 
-      // Attach dark matte ankle sock sleeves so no skin triangle peeks between trouser cuffs and sneakers
-      const sockGeo = new THREE.CylinderGeometry(0.046, 0.050, 0.095, 16);
+      // Convert ONLY the ankle/lower-leg region (bind y < 0.35 m; hands/neck/chest are all >= 0.80 m
+      // with zero crossing triangles) of Wolf3D_Body into dark matte sock material so no skin sliver
+      // ever peeks through the shoe collar from any angle or Heel-Up tilt — with zero extra geometry
+      // poking out of the trouser cuffs.
       const sockMat = new THREE.MeshStandardMaterial({
-        color: 0x151922,
-        roughness: 0.90,
+        color: 0x131720,
+        roughness: 0.92,
         metalness: 0.02,
       });
-      this.disposables.push(sockGeo, sockMat);
-      for (const footBone of [leftFootNode, rightFootNode]) {
-        const sockMesh = new THREE.Mesh(sockGeo, sockMat);
-        sockMesh.position.set(0, 0.012, 0.0);
-        sockMesh.castShadow = true;
-        sockMesh.receiveShadow = true;
-        footBone.add(sockMesh);
-      }
+      this.disposables.push(sockMat);
+      this.modelRoot.traverse((obj: THREE.Object3D) => {
+        if (!(obj as THREE.SkinnedMesh).isSkinnedMesh) return;
+        const sm = obj as THREE.SkinnedMesh;
+        const origMat = Array.isArray(sm.material) ? sm.material[0] : sm.material;
+        if (sm.name !== 'Wolf3D_Body' && origMat?.name !== 'Wolf3D_Body') return;
+        const baseGeo = sm.geometry;
+        const posAttr = baseGeo.getAttribute('position');
+        const idxAttr = baseGeo.getIndex();
+        if (!posAttr || !idxAttr) return;
+
+        const skinIndices: number[] = [];
+        const sockIndices: number[] = [];
+        for (let i = 0; i < idxAttr.count; i += 3) {
+          const a = idxAttr.getX(i);
+          const b = idxAttr.getX(i + 1);
+          const c = idxAttr.getX(i + 2);
+          const maxY = Math.max(posAttr.getY(a), posAttr.getY(b), posAttr.getY(c));
+          if (maxY < 0.35) {
+            sockIndices.push(a, b, c);
+          } else {
+            skinIndices.push(a, b, c);
+          }
+        }
+        if (sockIndices.length === 0) return;
+
+        const splitGeo = baseGeo.clone();
+        const combined = [...skinIndices, ...sockIndices];
+        const IndexCtor = posAttr.count > 65535 ? Uint32Array : Uint16Array;
+        splitGeo.setIndex(new THREE.BufferAttribute(new IndexCtor(combined), 1));
+        splitGeo.clearGroups();
+        splitGeo.addGroup(0, skinIndices.length, 0);
+        splitGeo.addGroup(skinIndices.length, sockIndices.length, 1);
+        sm.geometry = splitGeo;
+        sm.material = [origMat, sockMat];
+        this.disposables.push(splitGeo);
+      });
 
       this.setHeadVisibility(!this.hideHeadForPov);
       this.loaded = true;
@@ -734,20 +769,27 @@ export class DrumDrummer3D {
     kit.hihatChainMesh.scale.y = 1.0 - (1 - kin.hihatOpenness01) * 0.12;
     kit.root.updateMatrixWorld(true);
 
-    // 2. Exact pedal footboard surface coordinates
-    const kickBallDist = KICK_PEDAL_LENGTH * 0.68;
-    const kickBallY = KICK_PEDAL_HINGE_POS.y + Math.sin(kickPedalAngle) * kickBallDist;
-    const kickBallZ = KICK_PEDAL_HINGE_POS.z - Math.cos(kickPedalAngle) * kickBallDist;
-    this.state.kickPedalSurfaceWorld.set(KICK_PEDAL_HINGE_POS.x, kickBallY + 0.008, kickBallZ);
+    // 2. Exact pedal footboard surface coordinates (52%/54% along footboard, 1 mm above rubber grip strip top = +0.013 m)
+    const kickBallDist = KICK_PEDAL_LENGTH * 0.52;
+    const kickNormalY = Math.cos(kickPedalAngle);
+    const kickNormalZ = Math.sin(kickPedalAngle);
+    this.state.kickPedalSurfaceWorld.set(
+      KICK_PEDAL_HINGE_POS.x,
+      KICK_PEDAL_HINGE_POS.y + Math.sin(kickPedalAngle) * kickBallDist + kickNormalY * 0.013,
+      KICK_PEDAL_HINGE_POS.z - Math.cos(kickPedalAngle) * kickBallDist + kickNormalZ * 0.013,
+    );
     this.state.rightFootWorld.copy(this.state.kickPedalSurfaceWorld);
 
-    const hhBallDist = HIHAT_PEDAL_LENGTH * 0.68;
-    const hhBallY = HIHAT_PEDAL_HINGE_POS.y + Math.sin(hihatPedalAngle) * hhBallDist;
+    const hhBallDist = HIHAT_PEDAL_LENGTH * 0.54;
     const hhFwdX = -Math.sin(HIHAT_PEDAL_YAW);
     const hhFwdZ = -Math.cos(HIHAT_PEDAL_YAW);
-    const hhBallX = HIHAT_PEDAL_HINGE_POS.x + hhFwdX * Math.cos(hihatPedalAngle) * hhBallDist;
-    const hhBallZ = HIHAT_PEDAL_HINGE_POS.z + hhFwdZ * Math.cos(hihatPedalAngle) * hhBallDist;
-    this.state.hihatPedalSurfaceWorld.set(hhBallX, hhBallY + 0.008, hhBallZ);
+    const hhNormalY = Math.cos(hihatPedalAngle);
+    const hhNormalH = Math.sin(hihatPedalAngle);
+    this.state.hihatPedalSurfaceWorld.set(
+      HIHAT_PEDAL_HINGE_POS.x + hhFwdX * (Math.cos(hihatPedalAngle) * hhBallDist - hhNormalH * 0.013),
+      HIHAT_PEDAL_HINGE_POS.y + Math.sin(hihatPedalAngle) * hhBallDist + hhNormalY * 0.013,
+      HIHAT_PEDAL_HINGE_POS.z + hhFwdZ * (Math.cos(hihatPedalAngle) * hhBallDist - hhNormalH * 0.013),
+    );
     this.state.leftFootWorld.copy(this.state.hihatPedalSurfaceWorld);
 
     // Always keep hand snapshots aligned with stick fulcrums even before GLB loads
@@ -786,11 +828,11 @@ export class DrumDrummer3D {
     this.group.updateMatrixWorld(true);
 
     // 4. Solve legs:
-    //    - Right foot (Kick): authentic Heel-Up technique for medium/strong hits (3.8-4.5 cm heel lift)
-    //    - Left foot (Hi-Hat): authentic Heel-Down technique (foot stays flat on footboard)
+    //    - Right foot (Kick): authentic Heel-Up (heel raised 2.4-2.8 cm) with toe joint counter-bent flat on pedal
+    //    - Left foot (Hi-Hat): authentic Heel-Down technique (foot lies flat on footboard)
     const kickVel = this.getCurrentKickVelocity(currentBeat);
     const heelUpFactor = THREE.MathUtils.clamp((kickVel - 0.30) / 0.35, 0, 1);
-    const rightHeelLiftM = heelUpFactor * (0.040 + kin.kickDepress01 * 0.005);
+    const rightHeelLiftM = heelUpFactor * (0.024 + kin.kickDepress01 * 0.004);
     this.posture.rightHeelLiftM = rightHeelLiftM;
     this.posture.leftHeelLiftM = 0;
 
@@ -798,6 +840,7 @@ export class DrumDrummer3D {
       r.rightUpLeg,
       r.rightLeg,
       r.rightFoot,
+      r.rightToeBase,
       r.legLenThigh,
       r.legLenShin,
       this.state.kickPedalSurfaceWorld,
@@ -810,6 +853,7 @@ export class DrumDrummer3D {
       r.leftUpLeg,
       r.leftLeg,
       r.leftFoot,
+      r.leftToeBase,
       r.legLenThigh,
       r.legLenShin,
       this.state.hihatPedalSurfaceWorld,
@@ -863,6 +907,7 @@ export class DrumDrummer3D {
     upLeg: BindAlignedJoint,
     knee: BindAlignedJoint,
     foot: BindAlignedJoint,
+    toeBase: BindAlignedJoint,
     lenThigh: number,
     lenShin: number,
     ballSurfaceWorld: THREE.Vector3,
@@ -877,15 +922,15 @@ export class DrumDrummer3D {
     _pedalFwd.set(0, 0, -1).applyQuaternion(_pedalQuat).normalize();
     _pedalNormal.set(0, 1, 0).applyQuaternion(_pedalQuat).normalize();
 
-    // Heel-Up lifts the rear of the shoe around the ball-of-foot contact pad!
-    const heelPitchDelta = heelLiftM > 0 ? Math.asin(THREE.MathUtils.clamp(heelLiftM / 0.145, 0, 0.35)) : 0;
+    // Heel-Up lifts the rear heel cleanly around the ball-of-foot pad; RightToeBase bends flat onto pedal
+    const heelPitchDelta = heelLiftM > 0 ? Math.asin(THREE.MathUtils.clamp(heelLiftM / 0.145, 0, 0.24)) : 0;
     const shoePitch = pedalPitch - heelPitchDelta;
     _euler.set(shoePitch, pedalYaw, 0, 'YXZ');
     const shoeQuat = new THREE.Quaternion().setFromEuler(_euler);
     const shoeFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(shoeQuat).normalize();
     const shoeNormal = new THREE.Vector3(0, 1, 0).applyQuaternion(shoeQuat).normalize();
 
-    // Keep ball-of-foot pinned flush on the pedal footboard regardless of heel lift!
+    // Place ankle so ball-of-foot sole stays strictly flush at ballSurfaceWorld (+0.013 m above pedal centerline, 1 mm above grip strip)
     _tmpA
       .copy(ballSurfaceWorld)
       .addScaledVector(shoeNormal, ANKLE_ABOVE_SOLE_M)
@@ -903,8 +948,9 @@ export class DrumDrummer3D {
     _d2.subVectors(_tmpA, _tmpB).normalize();
     applyAlignedDirection(knee, _d2, _tmpC);
 
-    // Orient foot shoe plane to match pedal footboard (flat for Heel-Down, angled forward for Heel-Up)
+    // Rear shoe angles up cleanly for Heel-Up; toe box counter-rotates flat onto footboard (zero penetration!)
     applyAlignedDirection(foot, shoeFwd, shoeNormal);
+    applyAlignedDirection(toeBase, _pedalFwd, _pedalNormal);
   }
 
   private solveArm(

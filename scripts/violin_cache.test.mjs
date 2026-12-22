@@ -1094,3 +1094,68 @@ test('collectViolinPreviews packs all 340 violin scores into PVSP v1 binary and 
   );
   assert.equal(refreshedBytes[refreshedBytes.length - 1], 2);
 });
+
+test('violinModelCache sends cache:no-cache and clears stale MODEL_CACHE on hash mismatch', async () => {
+  const built = buildSync({
+    stdin: {
+      resolveDir: SRC_DIR,
+      contents: `
+        export {
+          VIOLIN_MODEL_URL,
+          MODEL_CACHE_NAME,
+          getCachedViolinModelTemplate,
+          clearViolinRuntimeCachesForTest,
+        } from './utils/violinModelCache';
+      `,
+    },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    define: { __MODELS_HASH__: JSON.stringify('violin-mdl-v2') },
+  });
+  const violinCacheMod = await import(
+    `data:text/javascript;base64,${Buffer.from(built.outputFiles[0].contents).toString('base64')}`
+  );
+  violinCacheMod.clearViolinRuntimeCachesForTest();
+  const { caches } = createMemoryCacheStorage();
+  const modelCache = await caches.open(violinCacheMod.MODEL_CACHE_NAME);
+  await modelCache.put(
+    violinCacheMod.VIOLIN_MODEL_URL,
+    new Response(new Uint8Array([1, 2, 3, 4]), {
+      status: 200,
+      headers: { 'content-type': 'model/gltf-binary' },
+    }),
+  );
+  await modelCache.put(
+    '/__pianovis_model_meta__',
+    new Response(JSON.stringify({ hash: 'violin-mdl-v1' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
+
+  let seenCacheMode = null;
+  let seenFirstByte = null;
+  await violinCacheMod.getCachedViolinModelTemplate({
+    cachesApi: caches,
+    fetchFn: async (_url, init) => {
+      seenCacheMode = init?.cache ?? 'default';
+      return new Response(new Uint8Array([42, 2, 3, 4]), {
+        status: 200,
+        headers: { 'content-type': 'model/gltf-binary' },
+      });
+    },
+    parseGlb: async (buf) => {
+      seenFirstByte = new Uint8Array(buf)[0];
+      return { userData: {}, traverse() {} };
+    },
+  });
+  assert.equal(seenCacheMode, 'no-cache');
+  assert.equal(seenFirstByte, 42);
+  const meta = await (
+    await (await caches.open(violinCacheMod.MODEL_CACHE_NAME)).match('/__pianovis_model_meta__')
+  ).json();
+  assert.equal(meta.hash, 'violin-mdl-v2');
+  violinCacheMod.clearViolinRuntimeCachesForTest();
+});

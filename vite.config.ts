@@ -517,10 +517,14 @@ function appVersionMeta(appVersion: string): Plugin {
 }
 
 const appVersion = resolveAppVersion();
+const modelsHash = computeModelsHash();
+const audioHash = computeAudioHash();
 
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
+    __MODELS_HASH__: JSON.stringify(modelsHash),
+    __AUDIO_HASH__: JSON.stringify(audioHash),
   },
   plugins: [
     react(),

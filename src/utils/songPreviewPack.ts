@@ -125,7 +125,10 @@ export const DRUM_PREVIEW_PACK_URL = '/previews/drum-previews.v1.bin';
 export function loadSongPreviewPack(): Promise<Map<string, SongPreviewExcerpt>> {
   return request ??= (async () => {
     try {
-      const response = await fetch('/previews/song-previews.v1.bin');
+      const response = await fetch('/previews/song-previews.v1.bin', {
+        cache: 'no-cache',
+        credentials: 'same-origin',
+      });
       if (response.ok) return parseSongPreviewPack(await response.arrayBuffer());
     } catch {
       // Older deployments, interrupted downloads and offline visits use the catalog preview.
@@ -157,7 +160,10 @@ async function fetchPreviewNotesPack(
   fn: typeof fetch,
 ): Promise<Map<string, PreviewNote[]>> {
   try {
-    const response = await fn(url);
+    const response = await fn(url, {
+      cache: 'no-cache',
+      credentials: 'same-origin',
+    });
     if (response.ok) {
       const excerpts = parseSongPreviewPack(await response.arrayBuffer());
       return excerptMapToPreviewNotes(excerpts);

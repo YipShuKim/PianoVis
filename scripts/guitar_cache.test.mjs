@@ -769,3 +769,68 @@ test('dist/index.html (when built) leaks zero guitar or violin chunks', () => {
     );
   }
 });
+
+test('guitarModelCache sends cache:no-cache and clears stale MODEL_CACHE on hash mismatch', async () => {
+  const built = buildSync({
+    stdin: {
+      resolveDir: SRC_DIR,
+      contents: `
+        export {
+          GUITAR_MODEL_URL,
+          MODEL_CACHE_NAME,
+          getCachedGuitarModelTemplate,
+          clearGuitarRuntimeCachesForTest,
+        } from './utils/guitarModelCache';
+      `,
+    },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    define: { __MODELS_HASH__: JSON.stringify('guitar-mdl-v2') },
+  });
+  const guitarCacheMod = await import(
+    `data:text/javascript;base64,${Buffer.from(built.outputFiles[0].contents).toString('base64')}`
+  );
+  guitarCacheMod.clearGuitarRuntimeCachesForTest();
+  const { caches } = createMemoryCacheStorage();
+  const modelCache = await caches.open(guitarCacheMod.MODEL_CACHE_NAME);
+  await modelCache.put(
+    guitarCacheMod.GUITAR_MODEL_URL,
+    new Response(new Uint8Array([1, 2, 3, 4]), {
+      status: 200,
+      headers: { 'content-type': 'model/gltf-binary' },
+    }),
+  );
+  await modelCache.put(
+    '/__pianovis_model_meta__',
+    new Response(JSON.stringify({ hash: 'guitar-mdl-v1' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
+
+  let seenCacheMode = null;
+  let seenFirstByte = null;
+  await guitarCacheMod.getCachedGuitarModelTemplate({
+    cachesApi: caches,
+    fetchFn: async (_url, init) => {
+      seenCacheMode = init?.cache ?? 'default';
+      return new Response(new Uint8Array([77, 2, 3, 4]), {
+        status: 200,
+        headers: { 'content-type': 'model/gltf-binary' },
+      });
+    },
+    parseGlb: async (buf) => {
+      seenFirstByte = new Uint8Array(buf)[0];
+      return { userData: {}, traverse() {} };
+    },
+  });
+  assert.equal(seenCacheMode, 'no-cache');
+  assert.equal(seenFirstByte, 77);
+  const meta = await (
+    await (await caches.open(guitarCacheMod.MODEL_CACHE_NAME)).match('/__pianovis_model_meta__')
+  ).json();
+  assert.equal(meta.hash, 'guitar-mdl-v2');
+  guitarCacheMod.clearGuitarRuntimeCachesForTest();
+});

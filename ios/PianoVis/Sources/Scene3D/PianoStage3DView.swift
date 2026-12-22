@@ -469,6 +469,18 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private static let cameraDistMin: Float = 2.6
     private static let cameraDistMax: Float = 26.0
     private static let unifiedVerticalFovDeg: Float = 38.0
+    private static let worldUp = SCNVector3(0, 1, 0)
+
+    /// Aligns a node toward `target` with fixed world Y-up `(0, 1, 0)` instead of
+    /// SceneKit's 1-argument `look(at:)` (which reuses the node's tilted `self.worldUp`
+    /// and accumulates permanent horizon roll during horizontal 360° orbits).
+    private static func orientNode(_ node: SCNNode, toward target: SIMD3<Float>) {
+        node.look(
+            at: SCNVector3(target.x, target.y, target.z),
+            up: Self.worldUp,
+            localFront: SCNNode.localFront
+        )
+    }
 
     let scene = SCNScene()
     let cameraNode = SCNNode()
@@ -883,7 +895,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         keyLightNode.name = "ConcertKeyLight"
         keyLightNode.light = keyLight
         keyLightNode.simdPosition = SIMD3<Float>(1.8, 9.2, 6.8)
-        keyLightNode.look(at: SCNVector3(0, 0.22, 0))
+        Self.orientNode(keyLightNode, toward: SIMD3<Float>(0, 0.22, 0))
         scene.rootNode.addChildNode(keyLightNode)
 
         // 3. Crisp silver-sapphire back-left rim light carving cheeks & crystal hands
@@ -893,7 +905,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         rimLightNode.name = "ConcertRimLight"
         rimLightNode.light = rimLight
         rimLightNode.simdPosition = SIMD3<Float>(-5.0, 5.6, -7.0)
-        rimLightNode.look(at: SCNVector3(0, 0.22, 0))
+        Self.orientNode(rimLightNode, toward: SIMD3<Float>(0, 0.22, 0))
         scene.rootNode.addChildNode(rimLightNode)
 
         // Stage subtrees
@@ -969,7 +981,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         songSpanWidth = bounds.width
         lastSongId = song.id
         keyLightNode.simdPosition = SIMD3<Float>(songCenterX + 1.8, 9.2, 6.8)
-        keyLightNode.look(at: SCNVector3(songCenterX, 0.22, 0))
+        Self.orientNode(keyLightNode, toward: SIMD3<Float>(songCenterX, 0.22, 0))
         handsNode.alignToSong(song)
 
         if snapCamera {
@@ -982,7 +994,9 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             currentLookAt = finalCam.lookAt
             cameraNode.camera?.fieldOfView = CGFloat(Self.unifiedVerticalFovDeg)
             cameraNode.simdPosition = currentCamPos
-            cameraNode.look(at: SCNVector3(currentLookAt.x, currentLookAt.y, currentLookAt.z))
+            Self.orientNode(cameraNode, toward: currentLookAt)
+            lastAppliedCamPos = currentCamPos
+            lastAppliedLookAt = currentLookAt
             cameraInitialized = true
         }
     }
@@ -1065,6 +1079,8 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             lastHandledResetGeneration = sync.resetGeneration
             // Normalize yaw to shortest arc so double-tap / preset button reset never unwinds multiple turns
             currentUserYawDelta = atan2(sin(currentUserYawDelta), cos(currentUserYawDelta))
+            // Force upright world-up re-orientation even if camera position matches last applied coordinates
+            lastAppliedCamPos = SIMD3<Float>(repeating: .nan)
         }
 
         let userRate = 1.0 - exp(-dt / 0.08)
@@ -1137,7 +1153,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         if cameraMoved {
             cameraNode.camera?.fieldOfView = CGFloat(Self.unifiedVerticalFovDeg)
             cameraNode.simdPosition = currentCamPos
-            cameraNode.look(at: SCNVector3(currentLookAt.x, currentLookAt.y, currentLookAt.z))
+            Self.orientNode(cameraNode, toward: currentLookAt)
             lastAppliedCamPos = currentCamPos
             lastAppliedLookAt = currentLookAt
         }

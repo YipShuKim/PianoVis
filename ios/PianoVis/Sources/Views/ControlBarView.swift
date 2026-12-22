@@ -93,18 +93,26 @@ struct ControlBarView: View {
     }
 
     var body: some View {
-        VStack(spacing: metrics.isCompactHeight ? (metrics.size.width < 760 ? 3 : 4) : 6) {
-            waveformTimelineRow
+        let rowSpacing: CGFloat = metrics.isCompactHeight
+            ? (metrics.size.width < 760 ? 3 : 4)
+            : (metrics.isDuoInnerLandscape ? 5 : 6)
 
-            if metrics.isWideSingleRowConsole {
-                tabletWideControlsRow
-            } else if metrics.isExpandedTwoRowConsole {
-                expandedTwoRowControls
-            } else if metrics.layoutClass == .compactLandscape {
-                compactLandscapeControlsRow
-            } else {
-                compactPortraitControlsRows
+        VStack(spacing: rowSpacing) {
+            Group {
+                if metrics.isWideSingleRowConsole {
+                    tabletWideControlsRow
+                } else if metrics.isExpandedTwoRowConsole {
+                    expandedTwoRowControls
+                } else if metrics.layoutClass == .compactLandscape {
+                    compactLandscapeControlsRow
+                } else {
+                    compactPortraitControlsRows
+                }
             }
+            .zIndex(1)
+
+            waveformTimelineRow
+                .zIndex(20)
         }
         .padding(.leading, metrics.controlBarLeadingPadding)
         .padding(.trailing, metrics.controlBarTrailingPadding)
@@ -278,7 +286,7 @@ struct ControlBarView: View {
                     .strokeBorder(Color(hex: 0xD4AF5A, opacity: 0.52), lineWidth: 1)
             )
             .shadow(color: Color.black.opacity(0.45), radius: 8, y: 3)
-            .position(x: clampedX, y: -15)
+            .position(x: clampedX, y: -18)
             .allowsHitTesting(false)
     }
 
@@ -380,12 +388,13 @@ struct ControlBarView: View {
     }
 
     private func timePill(_ text: String, highlighted: Bool) -> some View {
-        Text(text)
-            .font(PianoFont.mono(10.5, weight: .semibold))
+        let sleek = metrics.isCompactHeight || metrics.isDuoInnerLandscape
+        return Text(text)
+            .font(PianoFont.mono(sleek ? 10 : 10.5, weight: .semibold))
             .foregroundColor(highlighted ? theme.goldBright : theme.textMuted)
-            .frame(minWidth: 42)
-            .padding(.horizontal, 7)
-            .frame(height: 22)
+            .frame(minWidth: sleek ? 40 : 42)
+            .padding(.horizontal, sleek ? 6 : 7)
+            .frame(height: sleek ? 20 : 22)
             .background(
                 Capsule()
                     .fill(highlighted ? theme.goldSoft : theme.surfaceHover.opacity(0.65))
@@ -400,35 +409,44 @@ struct ControlBarView: View {
 
     private var tabletWideControlsRow: some View {
         let isMediumWide = metrics.size.width < 1020
-        let density: ControlDensity = isMediumWide ? .portraitMedium : .regular
+        let isTightWide = metrics.size.width < 900
+        let isUltraTightWide = metrics.size.width < 820
+        let density: ControlDensity = isTightWide ? .compact : (isMediumWide ? .portraitMedium : .regular)
+        let outerSpacing: CGFloat = isUltraTightWide ? 4 : (isTightWide ? 5 : (isMediumWide ? 6 : 10))
+        let middleSpacing: CGFloat = isUltraTightWide ? 3 : (isTightWide ? 3.5 : (isMediumWide ? 5 : 8))
+        let speedSliderWidth: CGFloat = isUltraTightWide ? 26 : (isTightWide ? 32 : (isMediumWide ? 42 : 66))
+        let volumeSliderWidth: CGFloat = isUltraTightWide ? 32 : (isTightWide ? 38 : (isMediumWide ? 46 : 62))
+        let showSeparators = !isMediumWide
 
-        return HStack(spacing: isMediumWide ? 6 : 10) {
+        return HStack(spacing: outerSpacing) {
             transportAndSpeedGroup(
                 compact: isMediumWide,
                 showSlider: true,
                 showBpmPill: !isMediumWide,
-                sliderWidth: isMediumWide ? 38 : 66
+                sliderWidth: speedSliderWidth,
+                playSize: isTightWide ? 30 : nil,
+                restartSize: isTightWide ? 25 : nil,
+                showSeparator: !isTightWide
             )
 
             if !isMediumWide {
                 Spacer(minLength: 4)
             }
 
-            trailingFadeScroll(fadeWidth: isMediumWide ? 10 : 12) {
-                HStack(spacing: isMediumWide ? 4.5 : 8) {
-                    handModeSegmented(density: density)
-                    if !isMediumWide {
-                        verticalSeparator
-                    }
-                    noteBadgeSegmented(density: density)
-                    if !isMediumWide {
-                        verticalSeparator
-                    }
-                    metronomeButton(density: density)
-                    vocalSolfegeButton(density: density)
-                    cameraPresetSegmented(density: density)
+            ViewThatFits(in: .horizontal) {
+                wideMiddleControlsCluster(
+                    density: density,
+                    spacing: middleSpacing,
+                    showSeparators: showSeparators
+                )
+                trailingFadeScroll(fadeWidth: isMediumWide ? 10 : 12) {
+                    wideMiddleControlsCluster(
+                        density: density,
+                        spacing: middleSpacing,
+                        showSeparators: showSeparators
+                    )
+                    .padding(.trailing, isMediumWide ? 10 : 12)
                 }
-                .padding(.vertical, 1)
             }
             .frame(maxWidth: .infinity)
 
@@ -436,9 +454,9 @@ struct ControlBarView: View {
                 Spacer(minLength: 4)
             }
 
-            HStack(spacing: isMediumWide ? 6 : 8) {
+            HStack(spacing: isTightWide ? 4 : (isMediumWide ? 6 : 8)) {
                 if settings.showPedal {
-                    if !isMediumWide {
+                    if showSeparators {
                         verticalSeparator
                     }
                     PedalLyreView(
@@ -448,10 +466,33 @@ struct ControlBarView: View {
                         onManualPedalChange: onManualPedalChange
                     )
                 }
-                verticalSeparator
-                volumeControl(sliderWidth: isMediumWide ? 44 : 62, compact: isMediumWide)
+                if !isTightWide {
+                    verticalSeparator
+                }
+                volumeControl(sliderWidth: volumeSliderWidth, compact: isMediumWide)
             }
         }
+    }
+
+    private func wideMiddleControlsCluster(
+        density: ControlDensity,
+        spacing: CGFloat,
+        showSeparators: Bool
+    ) -> some View {
+        HStack(spacing: spacing) {
+            handModeSegmented(density: density)
+            if showSeparators {
+                verticalSeparator
+            }
+            noteBadgeSegmented(density: density)
+            if showSeparators {
+                verticalSeparator
+            }
+            metronomeButton(density: density)
+            vocalSolfegeButton(density: density)
+            cameraPresetSegmented(density: density)
+        }
+        .padding(.vertical, 1)
     }
 
     private var expandedTwoRowControls: some View {
@@ -604,15 +645,20 @@ struct ControlBarView: View {
         compact: Bool,
         showSlider: Bool,
         showBpmPill: Bool,
-        sliderWidth: CGFloat? = nil
+        sliderWidth: CGFloat? = nil,
+        playSize: CGFloat? = nil,
+        restartSize: CGFloat? = nil,
+        showSeparator: Bool = true
     ) -> some View {
-        HStack(spacing: compact ? 5 : 7) {
+        HStack(spacing: showSeparator ? (compact ? 5 : 7) : 4) {
             transportButtons(
-                playSize: compact ? 31 : 38,
-                restartSize: compact ? 26 : 32,
-                spacing: compact ? 4 : 5
+                playSize: playSize ?? (compact ? 31 : 38),
+                restartSize: restartSize ?? (compact ? 26 : 32),
+                spacing: showSeparator ? (compact ? 4 : 5) : 3.5
             )
-            verticalSeparator
+            if showSeparator {
+                verticalSeparator
+            }
             speedControlPill(
                 compact: compact,
                 showSlider: showSlider,

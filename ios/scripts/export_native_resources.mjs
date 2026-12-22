@@ -65,7 +65,7 @@ async function loadTypeScriptDataModules() {
     write: false,
     plugins: [
       {
-        name: 'stub-react',
+        name: 'stub-web-runtime',
         setup(build) {
           build.onResolve({ filter: /^react$/ }, () => ({
             path: 'react',
@@ -73,7 +73,16 @@ async function loadTypeScriptDataModules() {
           }));
           build.onLoad({ filter: /.*/, namespace: 'stub-react' }, () => ({
             contents:
-              'export function useEffect() {} export function useState(v) { return [v, () => {}]; }',
+              'const React = {}; export default React; export function useEffect() {} export function useState(v) { return [v, () => {}]; } export function useMemo(fn) { return fn(); } export function useRef(v) { return { current: v }; } export function useCallback(fn) { return fn; }',
+            loader: 'js',
+          }));
+          build.onResolve({ filter: /(?:^|\/)modulePreload(?:\.ts)?$/ }, () => ({
+            path: 'modulePreload',
+            namespace: 'stub-module-preload',
+          }));
+          build.onLoad({ filter: /.*/, namespace: 'stub-module-preload' }, () => ({
+            contents:
+              'export async function fetchScoreJsonCached() { return null; }',
             loader: 'js',
           }));
         },

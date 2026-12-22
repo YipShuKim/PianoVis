@@ -274,14 +274,37 @@ struct PianoRollPreviewCanvas: View {
                 let timeText = Text(timeTag)
                     .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                     .foregroundColor(Color(hex: 0xC8D6ED))
-                ctx.draw(timeText, at: CGPoint(x: width - 8, y: height - 10), anchor: .trailing)
+                let resolvedTime = ctx.resolve(timeText)
+                let timeWidth = resolvedTime.measure(in: CGSize(width: width, height: 20)).width
+                ctx.draw(resolvedTime, at: CGPoint(x: width - 8, y: height - 10), anchor: .trailing)
 
                 if !preview.chords.isEmpty {
-                    let displayChords = preview.chords.prefix(4).map { $0.1 }.joined(separator: " · ")
-                    let chordText = Text(displayChords)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(Color(hex: 0xFFE6A7))
-                    ctx.draw(chordText, at: CGPoint(x: 8, y: height - 10), anchor: .leading)
+                    let maxChordWidth = max(0, width - 8 - 8 - timeWidth - 8)
+                    let candidates = preview.chords.prefix(4).map { $0.1 }
+                    var chosen: [String] = []
+                    for chord in candidates {
+                        let next = (chosen + [chord]).joined(separator: " · ")
+                        let nextText = Text(next)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(Color(hex: 0xFFE6A7))
+                        let nextWidth = ctx.resolve(nextText).measure(in: CGSize(width: width, height: 20)).width
+                        if chosen.isEmpty || nextWidth <= maxChordWidth {
+                            chosen.append(chord)
+                        } else {
+                            break
+                        }
+                    }
+                    if !chosen.isEmpty && maxChordWidth > 16 {
+                        let displayChords = chosen.joined(separator: " · ")
+                        let chordText = Text(displayChords)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(Color(hex: 0xFFE6A7))
+                        let resolvedChord = ctx.resolve(chordText)
+                        ctx.drawLayer { layer in
+                            layer.clip(to: Path(CGRect(x: 8, y: height - 20, width: maxChordWidth, height: 20)))
+                            layer.draw(resolvedChord, at: CGPoint(x: 8, y: height - 10), anchor: .leading)
+                        }
+                    }
                 }
             }
         }

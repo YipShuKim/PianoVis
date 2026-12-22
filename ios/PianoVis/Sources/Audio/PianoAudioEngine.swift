@@ -175,6 +175,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
 
     private var isEngineRunning: Bool = false
     private var isEngineStarting: Bool = false
+    private var isSuspendedForBackground: Bool = false
     private var sampleLoadingStarted: Bool = false
 
     // MARK: - Init / Deinit
@@ -210,7 +211,10 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         startSampleLoadingIfNeeded()
         solfege.loadVoiceBankIfNeeded()
 
-        let alreadyActive = renderLock.withLock { isEngineRunning || isEngineStarting }
+        let alreadyActive = renderLock.withLock { () -> Bool in
+            isSuspendedForBackground = false
+            return isEngineRunning || isEngineStarting
+        }
         if alreadyActive {
             return
         }
@@ -225,6 +229,34 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
                 guard let self else { return }
                 self.startEngineOnQueue(hardwareSampleRate: sampleRate, sessionActivated: activated)
             }
+        }
+    }
+
+    func suspendForBackground() {
+        renderLock.withLock {
+            isSuspendedForBackground = true
+            isEngineRunning = false
+            isEngineStarting = false
+            scorePedalDown = false
+            manualPedalDown = false
+            for idx in 0..<PianoAudioEngine.maxVoices {
+                if voices[idx].isActive {
+                    voices[idx].isActive = false
+                    voices[idx].heldByPedal = false
+                    voices[idx].hasAutoRelease = false
+                    voices[idx].isReleasing = false
+                }
+            }
+        }
+        metronome.stopAll()
+        solfege.stop()
+
+        engineQueue.async { [weak self] in
+            guard let self else { return }
+            let shouldSuspend = self.renderLock.withLock { self.isSuspendedForBackground }
+            guard shouldSuspend else { return }
+            self.pauseEngineOnQueue()
+            AudioSessionManager.shared.deactivate()
         }
     }
 
@@ -495,6 +527,15 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
     }
 
     private func startEngineOnQueue(hardwareSampleRate: Double, sessionActivated: Bool) {
+        let suspended = renderLock.withLock { isSuspendedForBackground }
+        if suspended {
+            renderLock.withLock {
+                isEngineRunning = false
+                isEngineStarting = false
+            }
+            return
+        }
+
         guard sessionActivated else {
             renderLock.withLock {
                 isEngineStarting = false

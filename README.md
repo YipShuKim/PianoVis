@@ -7,6 +7,7 @@
 
 - **3D 钢琴专区（`/`）**：**1579 首**经人体工学跨度、左右手分离、前导空白清理与指法校验的完整独奏曲目；
 - **3D 小提琴专区（`/violin`）**：**296 首**开源原谱多声部小提琴作品（保留完整双音与三、四音和弦，详请查阅 [小提琴使用文档与截图画廊](docs/VIOLIN.md)）。
+- **iOS 应用**：适配 iPhone、iPhone Duo（折叠与展开双形态）及 iPad 的 SwiftUI + SceneKit / Metal 独立应用（详见 [iOS 应用图文介绍与构建文档](docs/IOS_APP.md)）。
 
 ## 界面预览
 
@@ -91,6 +92,7 @@ npm run qa:violin    # 小提琴曲库溯源、音域、网格精度、速度与
 
 - 本项目基于 [MIT License](LICENSE) 开源（Copyright © 2026 ypwhs）。仓库地址：<https://github.com/ypwhs/PianoVis>
 - 小提琴专区使用文档与多视角截图画廊：[docs/VIOLIN.md](docs/VIOLIN.md)
+- iOS 应用图文介绍与构建说明：[docs/IOS_APP.md](docs/IOS_APP.md)
 - 小提琴曲目来源、复调指标与实录采样署名：[docs/VIOLIN_SCORE_SOURCES.md](docs/VIOLIN_SCORE_SOURCES.md)
 - 多乐器代码复用、共用架构与工程规范：[docs/MULTI_INSTRUMENT_ARCHITECTURE.md](docs/MULTI_INSTRUMENT_ARCHITECTURE.md)
 - 钢琴曲目与开源资源来源说明：[docs/SCORE_SOURCES.md](docs/SCORE_SOURCES.md)

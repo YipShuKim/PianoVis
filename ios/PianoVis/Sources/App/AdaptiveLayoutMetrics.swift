@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum ViewportLayoutClass: String, Equatable, Sendable {
     case compactPortrait
@@ -64,12 +65,29 @@ struct AdaptiveLayoutMetrics: Equatable {
         layoutClass == .compactPortrait || size.width < 560
     }
 
+    var isLandscape: Bool {
+        size.width > size.height
+    }
+
+    var isDuoInnerExpanded: Bool {
+        if layoutClass == .squareExpanded {
+            return true
+        }
+        return UIDevice.current.userInterfaceIdiom == .phone
+            && horizontalSizeClass == .regular
+            && verticalSizeClass == .regular
+    }
+
+    var isDuoInnerLandscape: Bool {
+        isDuoInnerExpanded && isLandscape
+    }
+
     var isWide: Bool {
         layoutClass == .tabletRegular && size.width >= 1020
     }
 
     var isWideSingleRowConsole: Bool {
-        isWide || (layoutClass == .squareExpanded && size.width >= 880)
+        isWide || (isDuoInnerExpanded && isLandscape && size.width >= 720)
     }
 
     var isExpandedTwoRowConsole: Bool {
@@ -94,10 +112,16 @@ struct AdaptiveLayoutMetrics: Equatable {
     /// on displays with minimal/zero top safe area (e.g. foldable inner/outer displays or landscape).
     var topHudExtraPadding: CGFloat {
         if safeAreaInsets.top < 12 {
-            return layoutClass == .compactLandscape ? 12 : 16
+            if isDuoInnerLandscape {
+                return 10
+            }
+            if layoutClass == .compactLandscape {
+                return 12
+            }
+            return 15
         }
         if safeAreaInsets.top < 28 {
-            return layoutClass == .compactLandscape ? 10 : 12
+            return (layoutClass == .compactLandscape || isDuoInnerLandscape) ? 8 : 12
         }
         return 0
     }
@@ -207,6 +231,9 @@ struct AdaptiveLayoutMetrics: Equatable {
 
     var homeLeadingPadding: CGFloat {
         let base = homeHorizontalPadding
+        if safeAreaInsets.leading >= 24 {
+            return min(base, 12)
+        }
         guard needsTopBreathingSpace else { return base }
         let cornerTarget: CGFloat
         if homeColumnCount >= 3 && size.width < 760 {
@@ -221,6 +248,9 @@ struct AdaptiveLayoutMetrics: Equatable {
 
     var homeTrailingPadding: CGFloat {
         let base = homeHorizontalPadding
+        if safeAreaInsets.trailing >= 24 {
+            return min(base, 12)
+        }
         guard needsTopBreathingSpace else { return base }
         let cornerTarget: CGFloat
         if homeColumnCount >= 3 && size.width < 760 {
@@ -330,10 +360,15 @@ struct AdaptiveLayoutMetrics: Equatable {
 
     var hudLeadingPadding: CGFloat {
         let base = hudHorizontalPadding
+        if safeAreaInsets.leading >= 24 {
+            return min(base, 10)
+        }
         guard needsTopBreathingSpace else { return base }
         let cornerTarget: CGFloat
         if layoutClass == .compactLandscape {
             cornerTarget = size.width < 700 ? 14 : 20
+        } else if isDuoInnerLandscape {
+            cornerTarget = 18
         } else if size.width < 720 {
             cornerTarget = 16
         } else {
@@ -344,10 +379,15 @@ struct AdaptiveLayoutMetrics: Equatable {
 
     var hudTrailingPadding: CGFloat {
         let base = hudHorizontalPadding
+        if safeAreaInsets.trailing >= 24 {
+            return min(base, 10)
+        }
         guard needsTopBreathingSpace else { return base }
         let cornerTarget: CGFloat
         if layoutClass == .compactLandscape {
             cornerTarget = size.width < 700 ? 14 : 20
+        } else if isDuoInnerLandscape {
+            cornerTarget = 18
         } else if size.width < 720 {
             cornerTarget = 16
         } else {
@@ -363,7 +403,7 @@ struct AdaptiveLayoutMetrics: Equatable {
         case .compactLandscape:
             return 4
         case .squareExpanded:
-            return 5.5
+            return isDuoInnerLandscape ? 5 : 5.5
         case .tabletRegular:
             return size.width >= 980 ? 7 : 5.5
         }
@@ -389,15 +429,21 @@ struct AdaptiveLayoutMetrics: Equatable {
         case .compactLandscape:
             return 8
         case .squareExpanded:
-            return size.width >= 880 ? 10 : 14
+            return isWideSingleRowConsole ? 8 : 14
         case .tabletRegular:
             return size.width >= 1020 ? 18 : 14
         }
     }
 
     var controlBarLeadingPadding: CGFloat {
+        if isDuoInnerLandscape {
+            return safeAreaInsets.leading >= 24 ? 8 : 16
+        }
         let base = controlBarHorizontalPadding
-        let edgeTarget: CGFloat = (layoutClass == .squareExpanded && size.width >= 880) ? 12 : 16
+        if safeAreaInsets.leading >= 24 {
+            return min(base, 8)
+        }
+        let edgeTarget: CGFloat = isWideSingleRowConsole && layoutClass == .squareExpanded ? 14 : 16
         if safeAreaInsets.bottom <= 1 && safeAreaInsets.leading < edgeTarget {
             return max(base, edgeTarget - safeAreaInsets.leading)
         }
@@ -405,8 +451,14 @@ struct AdaptiveLayoutMetrics: Equatable {
     }
 
     var controlBarTrailingPadding: CGFloat {
+        if isDuoInnerLandscape {
+            return safeAreaInsets.trailing >= 24 ? 8 : 16
+        }
         let base = controlBarHorizontalPadding
-        let edgeTarget: CGFloat = (layoutClass == .squareExpanded && size.width >= 880) ? 12 : 16
+        if safeAreaInsets.trailing >= 24 {
+            return min(base, 8)
+        }
+        let edgeTarget: CGFloat = isWideSingleRowConsole && layoutClass == .squareExpanded ? 14 : 16
         if safeAreaInsets.bottom <= 1 && safeAreaInsets.trailing < edgeTarget {
             return max(base, edgeTarget - safeAreaInsets.trailing)
         }
@@ -414,34 +466,57 @@ struct AdaptiveLayoutMetrics: Equatable {
     }
 
     var controlBarTopPadding: CGFloat {
+        if isDuoInnerLandscape {
+            return 6
+        }
         switch layoutClass {
         case .compactPortrait:
             return 6
         case .compactLandscape:
             return 4.5
         case .squareExpanded:
-            return 7
+            return isWideSingleRowConsole ? 6 : 7
         case .tabletRegular:
             return size.width >= 980 ? 8 : 7
         }
     }
 
-    /// Avoids double-padding above the home indicator while maintaining clean breathing space when bottom inset is 0.
+    /// Physical bottom margin from the bottom of the controls to the physical bottom edge of the screen.
     var controlBarBottomPadding: CGFloat {
-        if safeAreaInsets.bottom <= 1 {
-            return layoutClass == .compactLandscape ? 6 : 8
+        if isDuoInnerLandscape {
+            return safeAreaInsets.bottom >= 20 ? 18 : 8
         }
-        return layoutClass == .compactLandscape ? 2 : 3
+        if isDuoInnerExpanded && !isLandscape {
+            return safeAreaInsets.bottom >= 24 ? 20 : 10
+        }
+        if layoutClass == .compactLandscape {
+            return safeAreaInsets.bottom > 1 ? 18 : 6
+        }
+        if layoutClass == .tabletRegular {
+            return safeAreaInsets.bottom > 1 ? 18 : 8
+        }
+        if layoutClass == .compactPortrait {
+            return safeAreaInsets.bottom >= 24 ? 22 : max(8, safeAreaInsets.bottom + 4)
+        }
+        return safeAreaInsets.bottom > 1 ? 18 : 8
     }
 
     var waveformHeight: CGFloat {
+        if isDuoInnerLandscape {
+            return 22
+        }
+        if isDuoInnerExpanded && !isLandscape {
+            return 24
+        }
         switch layoutClass {
         case .compactLandscape:
-            return size.width < 760 ? 22 : 25
+            return 20
         case .compactPortrait:
-            return 29
-        case .squareExpanded, .tabletRegular:
-            return 31
+            return 24
+        case .squareExpanded:
+            return 24
+        case .tabletRegular:
+            return 24
         }
     }
 

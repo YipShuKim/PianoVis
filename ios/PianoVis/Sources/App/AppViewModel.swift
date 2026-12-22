@@ -355,6 +355,8 @@ final class AppViewModel: ObservableObject {
         #if DEBUG
         var auditCatalog = false
         var auditOutPath: String?
+        var demoBadgeMode: NoteBadgeMode?
+        var demoWaterfallSpeed: Double?
         #endif
 
         var idx = 0
@@ -368,6 +370,18 @@ final class AppViewModel: ObservableObject {
             }
             if arg == "-auditOut", idx + 1 < args.count {
                 auditOutPath = args[idx + 1]
+                idx += 2
+                continue
+            }
+            if arg == "-demoBadge", idx + 1 < args.count {
+                if let parsed = NoteBadgeMode(rawValue: args[idx + 1].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) {
+                    demoBadgeMode = parsed
+                }
+                idx += 2
+                continue
+            }
+            if arg == "-demoWaterfallSpeed", idx + 1 < args.count {
+                demoWaterfallSpeed = Double(args[idx + 1])
                 idx += 2
                 continue
             }
@@ -464,6 +478,15 @@ final class AppViewModel: ObservableObject {
         if let demoMode {
             updateSettings { $0.mode = demoMode }
         }
+
+        #if DEBUG
+        if let demoBadgeMode {
+            updateSettings { $0.noteBadgeMode = demoBadgeMode }
+        }
+        if let demoWaterfallSpeed {
+            updateSettings { $0.waterfallSpeed = max(0.4, min(3.0, demoWaterfallSpeed)) }
+        }
+        #endif
 
         if let demoSongId {
             let matched = catalogEntries.first(where: { $0.id == demoSongId })

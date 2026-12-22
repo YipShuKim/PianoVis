@@ -440,7 +440,7 @@ final class PianoKeyboard3DNode: SCNNode {
 
     private static let keyRingSlots: Int = 3
     private static let keyFloatsPerVertex: Int = 10 // pos3 + norm3 + color4
-    private static let maxActiveLedStrips: Int = 24
+    private static let maxActiveLedStrips: Int = 88
     private static let stripVertsPerItem: Int = 24 // 6 flat faces × 4 verts
     private static let stripTrisPerItem: Int = 12
     private static let stripFloatsPerVertex: Int = 7 // pos3 + color4
@@ -1320,24 +1320,15 @@ final class PianoKeyboard3DNode: SCNNode {
         outGeometries.removeAll(keepingCapacity: true)
         guard let device else { return }
 
-        let elem: SCNGeometryElement
+        let indexData: Data
+        let bytesPerIndex: Int
         if vertCountPerSlot <= Int(UInt16.max) {
             let u16 = baseIndices.map { UInt16($0) }
-            let data = u16.withUnsafeBufferPointer { Data(buffer: $0) }
-            elem = SCNGeometryElement(
-                data: data,
-                primitiveType: .triangles,
-                primitiveCount: triCountPerSlot,
-                bytesPerIndex: MemoryLayout<UInt16>.size
-            )
+            indexData = u16.withUnsafeBufferPointer { Data(buffer: $0) }
+            bytesPerIndex = MemoryLayout<UInt16>.size
         } else {
-            let data = baseIndices.withUnsafeBufferPointer { Data(buffer: $0) }
-            elem = SCNGeometryElement(
-                data: data,
-                primitiveType: .triangles,
-                primitiveCount: triCountPerSlot,
-                bytesPerIndex: MemoryLayout<UInt32>.size
-            )
+            indexData = baseIndices.withUnsafeBufferPointer { Data(buffer: $0) }
+            bytesPerIndex = MemoryLayout<UInt32>.size
         }
 
         for _ in 0..<slots {
@@ -1351,6 +1342,12 @@ final class PianoKeyboard3DNode: SCNNode {
                     memcpy(buf.contents(), src, rawBuf.count)
                 }
             }
+            let elem = SCNGeometryElement(
+                data: indexData,
+                primitiveType: .triangles,
+                primitiveCount: triCountPerSlot,
+                bytesPerIndex: bytesPerIndex
+            )
             let sources = [
                 SCNGeometrySource(buffer: buf, vertexFormat: .float3, semantic: .vertex, vertexCount: vertCountPerSlot, dataOffset: 0, dataStride: byteStride),
                 SCNGeometrySource(buffer: buf, vertexFormat: .float3, semantic: .normal, vertexCount: vertCountPerSlot, dataOffset: 12, dataStride: byteStride),

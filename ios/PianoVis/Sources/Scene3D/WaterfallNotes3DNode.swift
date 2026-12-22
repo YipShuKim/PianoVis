@@ -116,20 +116,36 @@ final class WaterfallNotes3DNode: SCNNode {
     private var barNodes: [SCNNode] = []
     private var barMaterials: [SCNMaterial] = []
     private var barHandAssigned: [Int] = [] // -1 unset, 0 left, 1 right
+    private var barLastAlphaParams: [SIMD3<Float>] = []
 
     private var tipNodes: [SCNNode] = []
     private var tipMaterials: [SCNMaterial] = []
     private var tipHandAssigned: [Int] = []
+    private var tipLastOpacity: [Float] = []
 
     private var badgeNodes: [SCNNode] = []
     private var badgeMaterials: [SCNMaterial] = []
     private var badgeAssignedKeys: [String] = []
+    private var badgeLastOpacity: [Float] = []
 
     private var measureLineNodes: [SCNNode] = []
+    private var measureLastOpacity: [Float] = []
     private var beatLineNodes: [SCNNode] = []
+    private var beatLastOpacity: [Float] = []
 
     private var sparkNodes: [SCNNode] = []
     private var sparkMaterials: [SCNMaterial] = []
+    private var sparkHandAssigned: [Int] = []
+    private var sparkLastOpacity: [Float] = []
+
+    private static let rhSparkColor = UIColor(red: 0.988, green: 0.827, blue: 0.302, alpha: 1.0)
+    private static let lhSparkColor = UIColor(red: 0.490, green: 0.827, blue: 0.988, alpha: 1.0)
+    private static let leftFingerKeys: [String] = ["L|1", "L|2", "L|3", "L|4", "L|5"]
+    private static let rightFingerKeys: [String] = ["R|1", "R|2", "R|3", "R|4", "R|5"]
+
+    private var lastRailPulse: Float = -1
+    private var lastHaloAlpha: Float = -1
+    private(set) var isAnimatingFade: Bool = false
 
     // Dynamic pill badge texture cache keyed by "L|text" / "R|text"
     private var badgeTextureCache: [String: (image: UIImage, aspect: Float)] = [:]
@@ -231,13 +247,16 @@ final class WaterfallNotes3DNode: SCNNode {
         settings: VisualizerSettings
     ) {
         let targetVisible = settings.mode == .waterfall
+        let targetOpacity: Float = targetVisible ? 1.0 : 0.0
         let fadeRate = 1.0 - exp(-dt / 0.14)
-        currentOpacity += ((targetVisible ? 1.0 : 0.0) - currentOpacity) * fadeRate
-        if abs((targetVisible ? 1.0 : 0.0) - currentOpacity) <= 0.002 {
-            currentOpacity = targetVisible ? 1.0 : 0.0
+        currentOpacity += (targetOpacity - currentOpacity) * fadeRate
+        if abs(targetOpacity - currentOpacity) <= 0.002 {
+            currentOpacity = targetOpacity
         }
+        isAnimatingFade = abs(targetOpacity - currentOpacity) > 0.002
         if currentOpacity < 0.015 && !targetVisible {
             isHidden = true
+            isAnimatingFade = false
             return
         }
         isHidden = false
@@ -268,12 +287,19 @@ final class WaterfallNotes3DNode: SCNNode {
         let maxLookaheadBeats = Double(Self.runwayLength / speedUnit)
         let lookaheadEnd = currentBeat + maxLookaheadBeats
 
-        // 1. Dynamic strike rail pulse
+        // 1. Dynamic strike rail pulse (halo boosted slightly on dark stage to match bloom removal)
         let activeCount = Float(min(10, activeNotes.count))
-        let railBase: Float = isDarkTheme ? 0.72 : 0.82
-        let railPulse = railBase + 0.06 * sin(pulsePhase * 0.5) + min(0.20, activeCount * 0.03)
-        strikeRailMaterial.transparency = CGFloat(min(1.0, railPulse))
-        strikeHaloMaterial.transparency = CGFloat(min(0.50, (isDarkTheme ? 0.24 : 0.22) + activeCount * 0.035))
+        let railBase: Float = isDarkTheme ? 0.74 : 0.82
+        let railPulse = min(1.0, railBase + 0.06 * sin(pulsePhase * 0.5) + min(0.20, activeCount * 0.03))
+        if abs(railPulse - lastRailPulse) > 0.006 {
+            lastRailPulse = railPulse
+            strikeRailMaterial.transparency = CGFloat(railPulse)
+        }
+        let haloAlpha = min(0.54, (isDarkTheme ? 0.28 : 0.22) + activeCount * 0.036)
+        if abs(haloAlpha - lastHaloAlpha) > 0.006 {
+            lastHaloAlpha = haloAlpha
+            strikeHaloMaterial.transparency = CGFloat(haloAlpha)
+        }
 
         // 2. Update scrolling measure & beat horizontal guide lines
         updateGridLines(currentBeat: currentBeat, speedUnit: speedUnit, songMeta: song.meta)
@@ -351,10 +377,18 @@ final class WaterfallNotes3DNode: SCNNode {
                 forKey: "pvBarParams"
             )
             let barExposure: Float = isDarkTheme ? 1.15 : 1.08
-            mat.setValue(
-                NSValue(scnVector4: SCNVector4(baseAlpha, currentOpacity, barExposure, 0.0)),
-                forKey: "pvAlphaParams"
-            )
+            let alphaVec = SIMD3<Float>(baseAlpha, currentOpacity, barExposure)
+            let prevAlpha = barLastAlphaParams[usedBars]
+            if abs(alphaVec.x - prevAlpha.x) > 0.004
+                || abs(alphaVec.y - prevAlpha.y) > 0.004
+                || abs(alphaVec.z - prevAlpha.z) > 0.004
+            {
+                barLastAlphaParams[usedBars] = alphaVec
+                mat.setValue(
+                    NSValue(scnVector4: SCNVector4(baseAlpha, currentOpacity, barExposure, 0.0)),
+                    forKey: "pvAlphaParams"
+                )
+            }
 
             // Independent glowing leading-edge tip strip (culled beyond horizonFade <= 0.22)
             if horizonFade > 0.22 && usedTips < Self.barPoolSize {
@@ -368,12 +402,13 @@ final class WaterfallNotes3DNode: SCNNode {
                     tipNode.simdScale = SIMD3<Float>(barWidth * 0.827, tipLength, 1.0)
                     let tipMat = tipMaterials[usedTips]
                     if tipHandAssigned[usedTips] != handTag {
-                        tipMat.multiply.contents = handTag == 1
-                            ? UIColor(red: 0.988, green: 0.827, blue: 0.302, alpha: 1.0)
-                            : UIColor(red: 0.490, green: 0.827, blue: 0.988, alpha: 1.0)
+                        tipMat.multiply.contents = handTag == 1 ? Self.rhSparkColor : Self.lhSparkColor
                         tipHandAssigned[usedTips] = handTag
                     }
-                    tipMat.transparency = CGFloat(tipOpacity)
+                    if abs(tipOpacity - tipLastOpacity[usedTips]) > 0.006 {
+                        tipLastOpacity[usedTips] = tipOpacity
+                        tipMat.transparency = CGFloat(tipOpacity)
+                    }
                     usedTips += 1
                 }
             }
@@ -382,8 +417,19 @@ final class WaterfallNotes3DNode: SCNNode {
             if showBadges && usedBadges < Self.badgePoolSize {
                 let chord = settings.noteBadgeMode == .finger ? nil : activeChordsByNoteId[note.id]
                 let badgeText: String
+                let cacheKey: String
                 if let chordGroup = chord {
-                    badgeText = note.id == chordGroup.anchorId ? chordGroup.symbol : ""
+                    if note.id == chordGroup.anchorId {
+                        badgeText = chordGroup.symbol
+                        cacheKey = (note.hand == .right ? "R|" : "L|") + badgeText
+                    } else {
+                        badgeText = ""
+                        cacheKey = ""
+                    }
+                } else if settings.noteBadgeMode == .finger {
+                    let fingerIdx = max(0, min(4, note.finger - 1))
+                    cacheKey = note.hand == .right ? Self.rightFingerKeys[fingerIdx] : Self.leftFingerKeys[fingerIdx]
+                    badgeText = String(fingerIdx + 1)
                 } else {
                     badgeText = formatBadgeText(
                         note: note,
@@ -391,6 +437,7 @@ final class WaterfallNotes3DNode: SCNNode {
                         preferFlats: preferFlats,
                         rootPc: movableRoot
                     )
+                    cacheKey = badgeText.isEmpty ? "" : ((note.hand == .right ? "R|" : "L|") + badgeText)
                 }
 
                 if !badgeText.isEmpty {
@@ -398,7 +445,6 @@ final class WaterfallNotes3DNode: SCNNode {
                     if distFromStrike < Self.runwayLength - 1.5
                         && horizonFade > 0.35
                         && (pinActiveOnWaterfall || distFromStrike >= 0.08) {
-                        let cacheKey = (note.hand == .right ? "R|" : "L|") + badgeText
                         let badgeEntry = badgeTexture(for: cacheKey, hand: note.hand, text: badgeText)
                         let badgeH: Float
                         if chord != nil {
@@ -418,7 +464,10 @@ final class WaterfallNotes3DNode: SCNNode {
                                 baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115),
                                 pinActiveOnWaterfall ? -0.18 : -(distFromStrike + 0.16)
                             )
-                            badgeNode.opacity = CGFloat(badgeAlpha)
+                            if abs(badgeAlpha - badgeLastOpacity[usedBadges]) > 0.006 {
+                                badgeLastOpacity[usedBadges] = badgeAlpha
+                                badgeNode.opacity = CGFloat(badgeAlpha)
+                            }
                             if badgeAssignedKeys[usedBadges] != cacheKey {
                                 badgeMaterials[usedBadges].diffuse.contents = badgeEntry.image
                                 badgeAssignedKeys[usedBadges] = cacheKey
@@ -471,10 +520,16 @@ final class WaterfallNotes3DNode: SCNNode {
             sparkNode.simdScale = SIMD3<Float>(size, size * 0.72, 1.0)
 
             let mat = sparkMaterials[usedSparks]
-            mat.multiply.contents = note.hand == .right
-                ? UIColor(red: 0.988, green: 0.827, blue: 0.302, alpha: 1.0)
-                : UIColor(red: 0.490, green: 0.827, blue: 0.988, alpha: 1.0)
-            mat.transparency = CGFloat(0.52 + vel * 0.42)
+            let sparkHandTag = note.hand == .right ? 1 : 0
+            if sparkHandAssigned[usedSparks] != sparkHandTag {
+                sparkHandAssigned[usedSparks] = sparkHandTag
+                mat.multiply.contents = sparkHandTag == 1 ? Self.rhSparkColor : Self.lhSparkColor
+            }
+            let sparkAlpha = 0.52 + vel * 0.42
+            if abs(sparkAlpha - sparkLastOpacity[usedSparks]) > 0.006 {
+                sparkLastOpacity[usedSparks] = sparkAlpha
+                mat.transparency = CGFloat(sparkAlpha)
+            }
             usedSparks += 1
         }
         while usedSparks < Self.sparkPoolSize {
@@ -540,10 +595,14 @@ final class WaterfallNotes3DNode: SCNNode {
             let dist = Float((sBeat - currentBeat) * Double(speedUnit))
             if dist <= Self.runwayLength && usedBeats < Self.beatLinePoolSize {
                 let fade = min(1.0, max(0.0, (Self.runwayLength - dist) / 2.2))
+                let lineAlpha = beatAlphaBase * fade
                 let line = beatLineNodes[usedBeats]
                 line.isHidden = false
                 line.simdPosition = SIMD3<Float>(0, 0.002, -dist)
-                line.opacity = CGFloat(beatAlphaBase * fade)
+                if abs(lineAlpha - beatLastOpacity[usedBeats]) > 0.006 {
+                    beatLastOpacity[usedBeats] = lineAlpha
+                    line.opacity = CGFloat(lineAlpha)
+                }
                 usedBeats += 1
             }
         }
@@ -557,10 +616,14 @@ final class WaterfallNotes3DNode: SCNNode {
             let dist = Float((mBeat - currentBeat) * Double(speedUnit))
             if dist <= Self.runwayLength && usedMeasures < Self.measureLinePoolSize {
                 let fade = min(1.0, max(0.0, (Self.runwayLength - dist) / 2.2))
+                let lineAlpha = measureAlphaBase * fade
                 let line = measureLineNodes[usedMeasures]
                 line.isHidden = false
                 line.simdPosition = SIMD3<Float>(0, 0.004, -dist)
-                line.opacity = CGFloat(measureAlphaBase * fade)
+                if abs(lineAlpha - measureLastOpacity[usedMeasures]) > 0.006 {
+                    measureLastOpacity[usedMeasures] = lineAlpha
+                    line.opacity = CGFloat(lineAlpha)
+                }
                 usedMeasures += 1
             }
         }
@@ -809,10 +872,12 @@ final class WaterfallNotes3DNode: SCNNode {
         barNodes.reserveCapacity(Self.barPoolSize)
         barMaterials.reserveCapacity(Self.barPoolSize)
         barHandAssigned = Array(repeating: -1, count: Self.barPoolSize)
+        barLastAlphaParams = Array(repeating: SIMD3<Float>(repeating: -1), count: Self.barPoolSize)
 
         tipNodes.reserveCapacity(Self.barPoolSize)
         tipMaterials.reserveCapacity(Self.barPoolSize)
         tipHandAssigned = Array(repeating: -1, count: Self.barPoolSize)
+        tipLastOpacity = Array(repeating: -1, count: Self.barPoolSize)
 
         let horizonVal = NSValue(scnVector3: horizonColorVector)
         let defaultBase = NSValue(scnVector3: SCNVector3(Self.lhBaseLin.x, Self.lhBaseLin.y, Self.lhBaseLin.z))
@@ -873,6 +938,7 @@ final class WaterfallNotes3DNode: SCNNode {
         badgeNodes.reserveCapacity(Self.badgePoolSize)
         badgeMaterials.reserveCapacity(Self.badgePoolSize)
         badgeAssignedKeys = Array(repeating: "", count: Self.badgePoolSize)
+        badgeLastOpacity = Array(repeating: -1, count: Self.badgePoolSize)
 
         for idx in 0..<Self.badgePoolSize {
             let plane = templatePlane.copy() as! SCNPlane
@@ -910,6 +976,7 @@ final class WaterfallNotes3DNode: SCNNode {
         beatGeo.materials = [beatMaterial]
 
         measureLineNodes.reserveCapacity(Self.measureLinePoolSize)
+        measureLastOpacity = Array(repeating: -1, count: Self.measureLinePoolSize)
         for _ in 0..<Self.measureLinePoolSize {
             let node = SCNNode(geometry: measureGeo)
             node.eulerAngles = SCNVector3(-Float.pi * 0.5, 0, 0)
@@ -920,6 +987,7 @@ final class WaterfallNotes3DNode: SCNNode {
         }
 
         beatLineNodes.reserveCapacity(Self.beatLinePoolSize)
+        beatLastOpacity = Array(repeating: -1, count: Self.beatLinePoolSize)
         for _ in 0..<Self.beatLinePoolSize {
             let node = SCNNode(geometry: beatGeo)
             node.eulerAngles = SCNVector3(-Float.pi * 0.5, 0, 0)
@@ -937,6 +1005,8 @@ final class WaterfallNotes3DNode: SCNNode {
 
         sparkNodes.reserveCapacity(Self.sparkPoolSize)
         sparkMaterials.reserveCapacity(Self.sparkPoolSize)
+        sparkHandAssigned = Array(repeating: -1, count: Self.sparkPoolSize)
+        sparkLastOpacity = Array(repeating: -1, count: Self.sparkPoolSize)
 
         for idx in 0..<Self.sparkPoolSize {
             let plane = planeTemplate.copy() as! SCNPlane

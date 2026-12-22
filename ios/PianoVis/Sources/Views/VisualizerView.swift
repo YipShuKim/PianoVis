@@ -1116,7 +1116,7 @@ struct VisualizerView: View {
     }
 
     private func liveVelocityMeter(compact: Bool) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: false)) { _ in
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !engine.snapshot.isPlaying && manualActiveNotes.isEmpty)) { _ in
             let maxVel = engine.liveState.activeNotes.reduce(0.0) { max($0, $1.velocity) }
             let clamped = CGFloat(min(1.0, max(0.0, maxVel)))
 
@@ -1184,6 +1184,7 @@ struct VisualizerView: View {
             engine: engine,
             leadMelodyNotes: engine.leadMelodyNotes,
             solfegeSystem: settings.solfegeSystem,
+            isPlaying: engine.snapshot.isPlaying,
             isEnglish: isEnglish,
             compact: compact,
             onChangeSolfegeSystem: { system in

@@ -1548,7 +1548,10 @@ private final class SheetMusicHostView: UIView {
         } else if tileConfig == nil && bounds.width > 1 && bounds.height > 1 {
             rebuildRenderConfiguration(rebuildStaticSizeLayers: true, rebuildHeader: true)
             renderLiveFrame(force: true)
+        } else if !engine.liveState.isPlaying {
+            renderLiveFrame(force: false)
         }
+        syncDisplayLinkPauseState()
     }
 
     override func didMoveToWindow() {
@@ -1774,8 +1777,16 @@ private final class SheetMusicHostView: UIView {
         let proxy = SheetDisplayLinkProxy(owner: self)
         let link = CADisplayLink(target: proxy, selector: #selector(SheetDisplayLinkProxy.handleFrame(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        link.isPaused = !(engine?.liveState.isPlaying ?? false)
         link.add(to: .main, forMode: .common)
         displayLink = link
+    }
+
+    private func syncDisplayLinkPauseState() {
+        let shouldPlay = engine?.liveState.isPlaying ?? false
+        if displayLink?.isPaused == shouldPlay {
+            displayLink?.isPaused = !shouldPlay
+        }
     }
 
     private func stopDisplayLink() {
@@ -1785,6 +1796,9 @@ private final class SheetMusicHostView: UIView {
 
     fileprivate func handleDisplayLinkTick() {
         renderLiveFrame(force: false)
+        if !(engine?.liveState.isPlaying ?? false) {
+            displayLink?.isPaused = true
+        }
     }
 
     private func renderLiveFrame(force: Bool) {

@@ -15,6 +15,8 @@ final class LoadedHandRig {
     let wristRestOrientation: simd_quatf
     let restAlignOrientation: simd_quatf
     let isProceduralFallback: Bool
+    private var lastAppliedOpacity: Float = -1
+    private var lastAppliedRimBoost: Float = -1
 
     init(
         hand: Hand,
@@ -40,8 +42,14 @@ final class LoadedHandRig {
     }
 
     func updateGlassUniforms(opacity: Float, rimBoost: Float) {
-        glassMaterial.setValue(NSNumber(value: opacity), forKey: "pvOpacity")
-        glassMaterial.setValue(NSNumber(value: rimBoost), forKey: "pvRimBoost")
+        if abs(opacity - lastAppliedOpacity) > 0.004 {
+            lastAppliedOpacity = opacity
+            glassMaterial.setValue(NSNumber(value: opacity), forKey: "pvOpacity")
+        }
+        if abs(rimBoost - lastAppliedRimBoost) > 0.004 {
+            lastAppliedRimBoost = rimBoost
+            glassMaterial.setValue(NSNumber(value: rimBoost), forKey: "pvRimBoost")
+        }
     }
 
     func applyTheme(isDark: Bool) {

@@ -2667,7 +2667,7 @@ final class TranslucentHands3DNode: SCNNode {
         var lastBeat: Double = -.infinity
         var lastIsPlaying: Bool = false
         var lastSongId: String = ""
-        var holdKey: String = ""
+        var holdFingerprint: UInt64 = 0
         var holdDurationSec: Float = 0.0
         var showDynamics: Bool = true
         var activeDyn: Float = 0.0
@@ -2851,7 +2851,7 @@ final class TranslucentHands3DNode: SCNNode {
             rig.collisionX = 0
             rig.smoothYaw = 0
             rig.idleYieldParkX = nil
-            rig.holdKey = ""
+            rig.holdFingerprint = 0
             rig.holdDurationSec = 0
             rig.prevActiveIds.removeAll(keepingCapacity: true)
             rig.onsetDipAge = -1
@@ -2975,20 +2975,8 @@ final class TranslucentHands3DNode: SCNNode {
         )
 
         // Track steady planted chords during playback so moving hands yield before shaking a held chord.
-        for rig in [leftRig, rightRig] {
-            if isPlaying && rig.hasActive && !rig.activeContacts.isEmpty {
-                let key = rig.activeContacts.map(\.id).joined(separator: ",")
-                if key == rig.holdKey {
-                    rig.holdDurationSec += dt
-                } else {
-                    rig.holdKey = key
-                    rig.holdDurationSec = 0
-                }
-            } else {
-                rig.holdKey = ""
-                rig.holdDurationSec = 0
-            }
-        }
+        updateHoldDuration(rig: leftRig, isPlaying: isPlaying, dt: dt)
+        updateHoldDuration(rig: rightRig, isPlaying: isPlaying, dt: dt)
 
         if leftVisible && rightVisible {
             applyTwoHandCollisionAvoidance(
@@ -3028,6 +3016,37 @@ final class TranslucentHands3DNode: SCNNode {
         if leftVisible && rightVisible {
             enforceTwoHand3DClearance(left: leftRig, right: rightRig, isPlaying: isPlaying)
         }
+    }
+
+    private func updateHoldDuration(rig: HandRigState, isPlaying: Bool, dt: Float) {
+        if isPlaying && rig.hasActive && !rig.activeContacts.isEmpty {
+            let fingerprint = Self.computeHoldFingerprint(rig.activeContacts)
+            if fingerprint == rig.holdFingerprint {
+                rig.holdDurationSec += dt
+            } else {
+                rig.holdFingerprint = fingerprint
+                rig.holdDurationSec = 0
+            }
+        } else {
+            rig.holdFingerprint = 0
+            rig.holdDurationSec = 0
+        }
+    }
+
+    private static func computeHoldFingerprint(_ contacts: [PlannedContact]) -> UInt64 {
+        var hash: UInt64 = 14695981039346656037
+        let prime: UInt64 = 1099511628211
+        hash ^= UInt64(contacts.count)
+        hash &*= prime
+        for contact in contacts {
+            for byte in contact.id.utf8 {
+                hash ^= UInt64(byte)
+                hash &*= prime
+            }
+            hash ^= 0x2C
+            hash &*= prime
+        }
+        return hash
     }
 
     private func resolveRigContacts(

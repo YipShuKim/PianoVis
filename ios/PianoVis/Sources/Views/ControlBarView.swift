@@ -52,7 +52,7 @@ struct ControlBarView: View {
         self.onSeekBeat = onSeekBeat
         self.onResetCamera = onResetCamera
         self.onUpdateSettings = onUpdateSettings
-        self.waveformProfile = WaveformProfile.build(for: song)
+        self.waveformProfile = WaveformProfile.cached(for: song)
     }
 
     private var safeTotalBeats: Double {
@@ -142,7 +142,7 @@ struct ControlBarView: View {
     // MARK: - 120-Bar Hand-Colored Waveform Timeline Scrubber
 
     private var waveformTimelineRow: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { _ in
+        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: !snapshot.isPlaying && !isScrubbing)) { _ in
             let liveBeat = isScrubbing ? scrubBeat : engine.liveState.currentBeat
             let ratio = CGFloat(min(1.0, max(0.0, liveBeat / safeTotalBeats)))
             let liveTimeSec = (snapshot.totalTimeSec > 0)
@@ -156,6 +156,13 @@ struct ControlBarView: View {
                     let trackWidth = max(1, geo.size.width)
                     let trackHeight = geo.size.height
                     let playheadX = trackWidth * ratio
+                    let pair = WaveformImageCache.images(
+                        songId: song.id,
+                        profile: waveformProfile,
+                        size: CGSize(width: trackWidth, height: trackHeight),
+                        isDark: theme.isDark,
+                        showPedal: settings.showPedal
+                    )
 
                     ZStack(alignment: .leading) {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -169,14 +176,25 @@ struct ControlBarView: View {
                                 )
                             )
 
-                        Canvas { ctx, size in
-                            drawWaveform(
-                                ctx: &ctx,
-                                size: size,
-                                progressX: size.width * ratio
-                            )
+                        if let pair {
+                            Image(uiImage: pair.unplayed)
+                                .resizable()
+                                .interpolation(.none)
+                                .frame(width: trackWidth, height: trackHeight)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                            if playheadX > 0.5 {
+                                Image(uiImage: pair.played)
+                                    .resizable()
+                                    .interpolation(.none)
+                                    .frame(width: trackWidth, height: trackHeight)
+                                    .mask(alignment: .leading) {
+                                        Rectangle()
+                                            .frame(width: playheadX, height: trackHeight)
+                                    }
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                         Rectangle()
                             .fill(
@@ -187,7 +205,6 @@ struct ControlBarView: View {
                                 )
                             )
                             .frame(width: 2, height: trackHeight)
-                            .shadow(color: Color(hex: 0xF59E0B, opacity: 0.72), radius: 4)
                             .offset(x: max(0, min(trackWidth - 2, playheadX - 1)))
 
                         Circle()
@@ -196,10 +213,6 @@ struct ControlBarView: View {
                             .overlay(
                                 Circle()
                                     .strokeBorder(Color(hex: 0xD97706), lineWidth: 2)
-                            )
-                            .shadow(
-                                color: Color(hex: 0xF59E0B, opacity: isScrubbing ? 0.95 : 0.72),
-                                radius: isScrubbing ? 7 : 4
                             )
                             .position(
                                 x: max(6, min(trackWidth - 6, playheadX)),
@@ -288,103 +301,6 @@ struct ControlBarView: View {
             .shadow(color: Color.black.opacity(0.45), radius: 8, y: 3)
             .position(x: clampedX, y: -18)
             .allowsHitTesting(false)
-    }
-
-    private func drawWaveform(ctx: inout GraphicsContext, size: CGSize, progressX: CGFloat) {
-        let width = size.width
-        let height = size.height
-        let bars = waveformProfile.bars
-        let count = bars.count
-        guard count > 0, width > 4, height > 4 else { return }
-
-        let pitch = width / CGFloat(count)
-        let barW = max(1.4, pitch * 0.64)
-        let usableH = max(4, height - 6)
-
-        let lhMuted = theme.isDark ? Color(hex: 0x38BDF8, opacity: 0.36) : Color(hex: 0x0284C7, opacity: 0.34)
-        let rhMuted = theme.isDark ? Color(hex: 0xF5BD58, opacity: 0.36) : Color(hex: 0xD97706, opacity: 0.34)
-        let neutralMuted = theme.isDark ? Color(hex: 0x94A3B8, opacity: 0.40) : Color(hex: 0x64748B, opacity: 0.34)
-
-        var lhPath = Path()
-        var rhPath = Path()
-        var neutralPath = Path()
-        var allBarsPath = Path()
-
-        for idx in 0..<count {
-            let bar = bars[idx]
-            let barH = max(2.0, bar.heightRatio * usableH)
-            let x = CGFloat(idx) * pitch + (pitch - barW) * 0.5
-            let y = (height - 3 - barH) * 0.5 + 1.0
-            let rect = CGRect(x: x, y: y, width: barW, height: barH)
-            let corner = CGSize(width: min(1.8, barW * 0.45), height: min(1.8, barW * 0.45))
-            allBarsPath.addRoundedRect(in: rect, cornerSize: corner)
-            if bar.bias < -0.25 {
-                lhPath.addRoundedRect(in: rect, cornerSize: corner)
-            } else if bar.bias > 0.25 {
-                rhPath.addRoundedRect(in: rect, cornerSize: corner)
-            } else {
-                neutralPath.addRoundedRect(in: rect, cornerSize: corner)
-            }
-        }
-
-        ctx.fill(neutralPath, with: .color(neutralMuted))
-        ctx.fill(lhPath, with: .color(lhMuted))
-        ctx.fill(rhPath, with: .color(rhMuted))
-
-        var minorTicks = Path()
-        var majorTicks = Path()
-        for tick in waveformProfile.ticks {
-            let tx = tick.xNorm * width
-            let topY = tick.isMajor ? height - 9.0 : height - 6.0
-            if tick.isMajor {
-                majorTicks.move(to: CGPoint(x: tx, y: topY))
-                majorTicks.addLine(to: CGPoint(x: tx, y: height - 2.0))
-            } else {
-                minorTicks.move(to: CGPoint(x: tx, y: topY))
-                minorTicks.addLine(to: CGPoint(x: tx, y: height - 2.0))
-            }
-        }
-        ctx.stroke(
-            minorTicks,
-            with: .color(theme.isDark ? Color.white.opacity(0.15) : Color.black.opacity(0.14)),
-            lineWidth: 0.9
-        )
-        ctx.stroke(
-            majorTicks,
-            with: .color(Color(hex: 0xF5C85B, opacity: theme.isDark ? 0.40 : 0.58)),
-            lineWidth: 1.2
-        )
-
-        if settings.showPedal && !waveformProfile.pedals.isEmpty {
-            var pedalPath = Path()
-            for p in waveformProfile.pedals {
-                let px = p.startNorm * width
-                let pw = max(2.5, (p.endNorm - p.startNorm) * width)
-                pedalPath.addRoundedRect(
-                    in: CGRect(x: px, y: height - 2.4, width: pw, height: 2.0),
-                    cornerSize: CGSize(width: 1, height: 1)
-                )
-            }
-            ctx.fill(pedalPath, with: .color(Color(hex: 0xD4AF5A, opacity: 0.56)))
-        }
-
-        if progressX > 0.5 {
-            ctx.drawLayer { playedCtx in
-                playedCtx.clip(to: Path(CGRect(x: 0, y: 0, width: progressX, height: height)))
-                playedCtx.fill(
-                    allBarsPath,
-                    with: .linearGradient(
-                        Gradient(colors: [
-                            Color(hex: 0xFDE68A),
-                            Color(hex: 0xF59E0B),
-                            Color(hex: 0xB45309),
-                        ]),
-                        startPoint: CGPoint(x: 0, y: 0),
-                        endPoint: CGPoint(x: 0, y: height)
-                    )
-                )
-            }
-        }
     }
 
     private func timePill(_ text: String, highlighted: Bool) -> some View {
@@ -1190,9 +1106,187 @@ private struct SlimGoldSlider: View {
     }
 }
 
-// MARK: - 120-Bar Waveform Profile Cache
+// MARK: - 120-Bar Waveform Profile & Pre-Rendered Image Cache
+
+private final class WaveformProfileBox {
+    let profile: WaveformProfile
+
+    init(profile: WaveformProfile) {
+        self.profile = profile
+    }
+}
+
+private final class RenderedWaveformPair {
+    let unplayed: UIImage
+    let played: UIImage
+
+    init(unplayed: UIImage, played: UIImage) {
+        self.unplayed = unplayed
+        self.played = played
+    }
+}
+
+private enum WaveformImageCache {
+    private static let cache: NSCache<NSString, RenderedWaveformPair> = {
+        let c = NSCache<NSString, RenderedWaveformPair>()
+        c.countLimit = 8
+        return c
+    }()
+
+    static func images(
+        songId: String,
+        profile: WaveformProfile,
+        size: CGSize,
+        isDark: Bool,
+        showPedal: Bool
+    ) -> RenderedWaveformPair? {
+        guard size.width > 4, size.height > 4 else { return nil }
+        let widthBucket = Int(round(size.width))
+        let heightBucket = Int(round(size.height))
+        let key = "\(songId)|\(widthBucket)x\(heightBucket)|\(isDark ? 1 : 0)|\(showPedal ? 1 : 0)" as NSString
+        if let existing = cache.object(forKey: key) {
+            return existing
+        }
+
+        let targetSize = CGSize(width: CGFloat(widthBucket), height: CGFloat(heightBucket))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2.0
+        format.opaque = false
+
+        let bars = profile.bars
+        let count = bars.count
+        guard count > 0 else { return nil }
+
+        let pitch = targetSize.width / CGFloat(count)
+        let barW = max(1.4, pitch * 0.64)
+        let usableH = max(4, targetSize.height - 6)
+
+        let unplayedImg = UIGraphicsImageRenderer(size: targetSize, format: format).image { ctx in
+            let cg = ctx.cgContext
+            let lhMuted = (isDark
+                ? UIColor(red: 0x38 / 255.0, green: 0xBD / 255.0, blue: 0xF8 / 255.0, alpha: 0.36)
+                : UIColor(red: 0x02 / 255.0, green: 0x84 / 255.0, blue: 0xC7 / 255.0, alpha: 0.34)).cgColor
+            let rhMuted = (isDark
+                ? UIColor(red: 0xF5 / 255.0, green: 0xBD / 255.0, blue: 0x58 / 255.0, alpha: 0.36)
+                : UIColor(red: 0xD9 / 255.0, green: 0x77 / 255.0, blue: 0x06 / 255.0, alpha: 0.34)).cgColor
+            let neutralMuted = (isDark
+                ? UIColor(red: 0x94 / 255.0, green: 0xA3 / 255.0, blue: 0xB8 / 255.0, alpha: 0.40)
+                : UIColor(red: 0x64 / 255.0, green: 0x74 / 255.0, blue: 0x8B / 255.0, alpha: 0.34)).cgColor
+
+            let lhPath = CGMutablePath()
+            let rhPath = CGMutablePath()
+            let neutralPath = CGMutablePath()
+
+            for idx in 0..<count {
+                let bar = bars[idx]
+                let barH = max(2.0, bar.heightRatio * usableH)
+                let x = CGFloat(idx) * pitch + (pitch - barW) * 0.5
+                let y = (targetSize.height - 3 - barH) * 0.5 + 1.0
+                let rect = CGRect(x: x, y: y, width: barW, height: barH)
+                let corner = min(1.8, barW * 0.45)
+                if bar.bias < -0.25 {
+                    lhPath.addRoundedRect(in: rect, cornerWidth: corner, cornerHeight: corner)
+                } else if bar.bias > 0.25 {
+                    rhPath.addRoundedRect(in: rect, cornerWidth: corner, cornerHeight: corner)
+                } else {
+                    neutralPath.addRoundedRect(in: rect, cornerWidth: corner, cornerHeight: corner)
+                }
+            }
+
+            cg.setFillColor(neutralMuted)
+            cg.addPath(neutralPath)
+            cg.fillPath()
+            cg.setFillColor(lhMuted)
+            cg.addPath(lhPath)
+            cg.fillPath()
+            cg.setFillColor(rhMuted)
+            cg.addPath(rhPath)
+            cg.fillPath()
+
+            let minorTicks = CGMutablePath()
+            let majorTicks = CGMutablePath()
+            for tick in profile.ticks {
+                let tx = tick.xNorm * targetSize.width
+                let topY = tick.isMajor ? targetSize.height - 9.0 : targetSize.height - 6.0
+                if tick.isMajor {
+                    majorTicks.move(to: CGPoint(x: tx, y: topY))
+                    majorTicks.addLine(to: CGPoint(x: tx, y: targetSize.height - 2.0))
+                } else {
+                    minorTicks.move(to: CGPoint(x: tx, y: topY))
+                    minorTicks.addLine(to: CGPoint(x: tx, y: targetSize.height - 2.0))
+                }
+            }
+            cg.setStrokeColor(isDark ? UIColor.white.withAlphaComponent(0.15).cgColor : UIColor.black.withAlphaComponent(0.14).cgColor)
+            cg.setLineWidth(0.9)
+            cg.addPath(minorTicks)
+            cg.strokePath()
+
+            cg.setStrokeColor(UIColor(red: 0xF5 / 255.0, green: 0xC8 / 255.0, blue: 0x5B / 255.0, alpha: isDark ? 0.40 : 0.58).cgColor)
+            cg.setLineWidth(1.2)
+            cg.addPath(majorTicks)
+            cg.strokePath()
+
+            if showPedal && !profile.pedals.isEmpty {
+                let pedalPath = CGMutablePath()
+                for p in profile.pedals {
+                    let px = p.startNorm * targetSize.width
+                    let pw = max(2.5, (p.endNorm - p.startNorm) * targetSize.width)
+                    pedalPath.addRoundedRect(
+                        in: CGRect(x: px, y: targetSize.height - 2.4, width: pw, height: 2.0),
+                        cornerWidth: 1.0,
+                        cornerHeight: 1.0
+                    )
+                }
+                cg.setFillColor(UIColor(red: 0xD4 / 255.0, green: 0xAF / 255.0, blue: 0x5A / 255.0, alpha: 0.56).cgColor)
+                cg.addPath(pedalPath)
+                cg.fillPath()
+            }
+        }
+
+        let playedImg = UIGraphicsImageRenderer(size: targetSize, format: format).image { ctx in
+            let cg = ctx.cgContext
+            let allBarsPath = CGMutablePath()
+            for idx in 0..<count {
+                let bar = bars[idx]
+                let barH = max(2.0, bar.heightRatio * usableH)
+                let x = CGFloat(idx) * pitch + (pitch - barW) * 0.5
+                let y = (targetSize.height - 3 - barH) * 0.5 + 1.0
+                let rect = CGRect(x: x, y: y, width: barW, height: barH)
+                let corner = min(1.8, barW * 0.45)
+                allBarsPath.addRoundedRect(in: rect, cornerWidth: corner, cornerHeight: corner)
+            }
+            cg.addPath(allBarsPath)
+            cg.clip()
+
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            let colors = [
+                UIColor(red: 0xFD / 255.0, green: 0xE6 / 255.0, blue: 0x8A / 255.0, alpha: 1.0).cgColor,
+                UIColor(red: 0xF5 / 255.0, green: 0x9E / 255.0, blue: 0x0B / 255.0, alpha: 1.0).cgColor,
+                UIColor(red: 0xB4 / 255.0, green: 0x53 / 255.0, blue: 0x09 / 255.0, alpha: 1.0).cgColor,
+            ] as CFArray
+            if let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0.0, 0.5, 1.0]) {
+                cg.drawLinearGradient(
+                    gradient,
+                    start: CGPoint(x: 0, y: 0),
+                    end: CGPoint(x: 0, y: targetSize.height),
+                    options: []
+                )
+            }
+        }
+
+        let pair = RenderedWaveformPair(unplayed: unplayedImg, played: playedImg)
+        cache.setObject(pair, forKey: key)
+        return pair
+    }
+}
 
 private struct WaveformProfile {
+    private static let profileCache: NSCache<NSString, WaveformProfileBox> = {
+        let c = NSCache<NSString, WaveformProfileBox>()
+        c.countLimit = 16
+        return c
+    }()
+
     struct Bar {
         let heightRatio: CGFloat
         let bias: Double
@@ -1213,6 +1307,16 @@ private struct WaveformProfile {
     let pedals: [PedalSpan]
 
     static let barCount = 120
+
+    static func cached(for song: SongDefinition) -> WaveformProfile {
+        let key = "\(song.id)#\(song.notes.count)#\(song.pedalEvents.count)" as NSString
+        if let existing = profileCache.object(forKey: key) {
+            return existing.profile
+        }
+        let built = build(for: song)
+        profileCache.setObject(WaveformProfileBox(profile: built), forKey: key)
+        return built
+    }
 
     static func build(for song: SongDefinition) -> WaveformProfile {
         let total = max(1.0, song.totalBeats)

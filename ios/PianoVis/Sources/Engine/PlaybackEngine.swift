@@ -1,6 +1,19 @@
 import Combine
 import Foundation
 import QuartzCore
+import os
+
+public struct LiveRenderSnapshot {
+    public var currentBeat: Double = 0
+    public var isPlaying: Bool = false
+    public var activeNotes: [NoteEvent] = []
+    public var pedalActive: Bool = false
+    public var notes: [NoteEvent] = []
+    public var songId: String = ""
+    public var mutationVersion: UInt64 = 0
+
+    public init() {}
+}
 
 /// Main-thread frame state updated at display refresh rate (60/120Hz) so 3D SceneKit
 /// and Canvas renderers read live animation state without forcing 60Hz SwiftUI view rebuilds.
@@ -19,7 +32,46 @@ public final class LiveFrameState {
     public var manualPedal: Bool = false
     public var songId: String = ""
 
+    /// Optional main-thread wake callback triggered on discrete playback/seek/pedal mutations.
+    public var onStateMutation: (() -> Void)? = nil
+
+    private let renderLock = OSAllocatedUnfairLock(initialState: LiveRenderSnapshot())
+
     public init() {}
+
+    func publishRenderSnapshot(
+        currentBeat: Double,
+        isPlaying: Bool,
+        activeNotes: [NoteEvent],
+        pedalActive: Bool,
+        notes: [NoteEvent]? = nil,
+        songId: String? = nil,
+        bumpMutation: Bool = false
+    ) {
+        renderLock.withLock { box in
+            box.currentBeat = currentBeat
+            box.isPlaying = isPlaying
+            box.activeNotes = activeNotes
+            box.pedalActive = pedalActive
+            if let notes {
+                box.notes = notes
+            }
+            if let songId {
+                box.songId = songId
+            }
+            if bumpMutation {
+                box.mutationVersion &+= 1
+            }
+        }
+    }
+
+    public func readRenderSnapshot() -> LiveRenderSnapshot {
+        renderLock.withLock { $0 }
+    }
+
+    func notifyStateMutation() {
+        onStateMutation?()
+    }
 }
 
 private struct PedalTransition {
@@ -72,7 +124,22 @@ public final class PlaybackEngine: ObservableObject {
 
     private var displayLink: CADisplayLink? = nil
     private let beatEps: Double = 1e-6
-    private let snapshotIntervalSec: CFTimeInterval = 1.0 / 15.0
+    private let snapshotIntervalSec: CFTimeInterval = 1.0 / 10.0
+
+    private var activeNotesBuffer: [NoteEvent] = []
+    private var lastActiveNoteIds: [String] = []
+    private var lastActiveSongId: String = ""
+    private var lastPublishedHudSignature: HudPublishSignature? = nil
+
+    private struct HudPublishSignature: Equatable {
+        let isPlaying: Bool
+        let measure: Int
+        let beatInt: Int
+        let secInt: Int
+        let dynamic: DynamicMarking
+        let pedalActive: Bool
+        let bpmInt: Int
+    }
 
     public init() {}
 
@@ -132,8 +199,13 @@ public final class PlaybackEngine: ObservableObject {
         liveState.leadMelodyNotes = extractedLeads
         liveState.manualPedal = manualPedalActive
 
-        updateLiveFrameState(atBeat: 0)
+        lastActiveNoteIds.removeAll(keepingCapacity: true)
+        lastActiveSongId = normalizedSong.id
+        lastPublishedHudSignature = nil
+
+        updateLiveFrameState(atBeat: 0, notesOverride: sortedNotes, songIdOverride: normalizedSong.id, bumpMutation: true)
         publishSnapshot(force: true)
+        liveState.notifyStateMutation()
     }
 
     public func applySettings(_ newSettings: VisualizerSettings) {
@@ -184,8 +256,9 @@ public final class PlaybackEngine: ObservableObject {
             }
         }
 
-        updateLiveFrameState(atBeat: currentBeat)
+        updateLiveFrameState(atBeat: currentBeat, bumpMutation: true)
         publishSnapshot(force: true)
+        liveState.notifyStateMutation()
     }
 
     public func play() {
@@ -208,9 +281,10 @@ public final class PlaybackEngine: ObservableObject {
         syncPedalToAudio(atBeat: currentBeat, force: true)
         triggerEventsOnStart(atBeat: currentBeat)
 
-        updateLiveFrameState(atBeat: currentBeat)
+        updateLiveFrameState(atBeat: currentBeat, bumpMutation: true)
         publishSnapshot(force: true)
         startDisplayLink()
+        liveState.notifyStateMutation()
     }
 
     public func pause() {
@@ -224,8 +298,9 @@ public final class PlaybackEngine: ObservableObject {
         scorePedalActive = false
         dispatchPedalIfNeeded(force: true)
 
-        updateLiveFrameState(atBeat: currentBeat)
+        updateLiveFrameState(atBeat: currentBeat, bumpMutation: true)
         publishSnapshot(force: true)
+        liveState.notifyStateMutation()
     }
 
     public func togglePlay() {
@@ -263,8 +338,9 @@ public final class PlaybackEngine: ObservableObject {
             dispatchPedalIfNeeded(force: true)
         }
 
-        updateLiveFrameState(atBeat: clamped)
+        updateLiveFrameState(atBeat: clamped, bumpMutation: true)
         publishSnapshot(force: true)
+        liveState.notifyStateMutation()
     }
 
     public func setManualPedal(_ active: Bool) {
@@ -273,8 +349,9 @@ public final class PlaybackEngine: ObservableObject {
         liveState.manualPedal = active
         lastDispatchedManualPedal = active
         PianoAudioEngine.shared.setManualPedal(active)
-        updateLiveFrameState(atBeat: currentBeat)
+        updateLiveFrameState(atBeat: currentBeat, bumpMutation: true)
         publishSnapshot(force: true)
+        liveState.notifyStateMutation()
     }
 
     public func stop() {
@@ -289,8 +366,9 @@ public final class PlaybackEngine: ObservableObject {
         PianoAudioEngine.shared.stopSolfege()
         dispatchPedalIfNeeded(force: true)
 
-        updateLiveFrameState(atBeat: 0)
+        updateLiveFrameState(atBeat: 0, bumpMutation: true)
         publishSnapshot(force: true)
+        liveState.notifyStateMutation()
     }
 
     // MARK: - CADisplayLink Loop
@@ -536,17 +614,34 @@ public final class PlaybackEngine: ObservableObject {
 
     // MARK: - Live State & Snapshot
 
-    private func updateLiveFrameState(atBeat beat: Double) {
-        let active = queryActiveNotes(atBeat: beat)
+    private func updateLiveFrameState(
+        atBeat beat: Double,
+        notesOverride: [NoteEvent]? = nil,
+        songIdOverride: String? = nil,
+        bumpMutation: Bool = false
+    ) {
+        let activeChanged = fillActiveNotesBuffer(atBeat: beat)
         let effectivePedal = (settings.showPedal && scorePedalActive) || manualPedalActive
         let lead = queryActiveLeadNote(atBeat: beat)
 
         liveState.currentBeat = beat
         liveState.isPlaying = isPlaying
-        liveState.activeNotes = active
+        if activeChanged || bumpMutation {
+            liveState.activeNotes = activeNotesBuffer
+        }
         liveState.pedalActive = effectivePedal
         liveState.effectiveBpm = effectiveBpm
         liveState.activeLeadNote = lead
+
+        liveState.publishRenderSnapshot(
+            currentBeat: beat,
+            isPlaying: isPlaying,
+            activeNotes: liveState.activeNotes,
+            pedalActive: effectivePedal,
+            notes: notesOverride,
+            songId: songIdOverride,
+            bumpMutation: bumpMutation
+        )
 
         if activeLeadNote?.id != lead?.id {
             activeLeadNote = lead
@@ -561,30 +656,44 @@ public final class PlaybackEngine: ObservableObject {
         lastSnapshotPublishTime = now
 
         guard let song else {
+            lastPublishedHudSignature = nil
             snapshot = .empty
             return
         }
 
         let bps = max(0.01, beatsPerSecond)
+        let currentTimeSec = currentBeat / bps
         let measureInfo = MusicTheory.beatToMeasureInfo(
             beat: currentBeat,
             timeSignature: song.meta.timeSignature,
             pickupBeats: song.pickupBeats,
             timeSignatureChanges: song.timeSignatureChanges
         )
-        let upcoming = queryUpcomingNotes(afterBeat: currentBeat, windowBeats: 8.0)
         let currentDynamic = queryCurrentDynamic(atBeat: currentBeat)
+        let signature = HudPublishSignature(
+            isPlaying: isPlaying,
+            measure: measureInfo.measure,
+            beatInt: Int(floor(measureInfo.beatInMeasure)),
+            secInt: Int(floor(currentTimeSec)),
+            dynamic: currentDynamic,
+            pedalActive: liveState.pedalActive,
+            bpmInt: Int(effectiveBpm.rounded())
+        )
+        if !force && signature == lastPublishedHudSignature {
+            return
+        }
+        lastPublishedHudSignature = signature
 
         snapshot = PlaybackSnapshot(
             isPlaying: isPlaying,
             currentBeat: currentBeat,
             totalBeats: song.totalBeats,
-            currentTimeSec: currentBeat / bps,
+            currentTimeSec: currentTimeSec,
             totalTimeSec: song.totalBeats / bps,
             currentMeasure: measureInfo.measure,
             currentBeatInMeasure: measureInfo.beatInMeasure,
             activeNotes: liveState.activeNotes,
-            upcomingNotes: upcoming,
+            upcomingNotes: [],
             pedalActive: liveState.pedalActive,
             currentDynamic: currentDynamic,
             effectiveBpm: effectiveBpm
@@ -601,42 +710,42 @@ public final class PlaybackEngine: ObservableObject {
         }
     }
 
-    private func queryActiveNotes(atBeat beat: Double) -> [NoteEvent] {
-        guard let song else { return [] }
+    private func fillActiveNotesBuffer(atBeat beat: Double) -> Bool {
+        activeNotesBuffer.removeAll(keepingCapacity: true)
+        guard let song else {
+            let changed = !lastActiveNoteIds.isEmpty
+            lastActiveNoteIds.removeAll(keepingCapacity: true)
+            return changed
+        }
         let notes = song.notes
-        guard !notes.isEmpty else { return [] }
+        if !notes.isEmpty {
+            let minStart = beat - maxNoteDuration - beatEps
+            let startIdx = lowerBoundNotes(notes, beat: minStart)
 
-        let minStart = beat - maxNoteDuration - beatEps
-        let startIdx = lowerBoundNotes(notes, beat: minStart)
-        var active: [NoteEvent] = []
-
-        for idx in startIdx..<notes.count {
-            let note = notes[idx]
-            if note.startBeat > beat + beatEps { break }
-            if note.endBeat > beat + beatEps && matchesHandMode(note.hand) {
-                active.append(note)
+            for idx in startIdx..<notes.count {
+                let note = notes[idx]
+                if note.startBeat > beat + beatEps { break }
+                if note.endBeat > beat + beatEps && matchesHandMode(note.hand) {
+                    activeNotesBuffer.append(note)
+                }
             }
         }
-        return active
-    }
 
-    private func queryUpcomingNotes(afterBeat beat: Double, windowBeats: Double) -> [NoteEvent] {
-        guard let song else { return [] }
-        let notes = song.notes
-        guard !notes.isEmpty else { return [] }
-
-        let startIdx = lowerBoundNotes(notes, beat: beat + beatEps)
-        let maxBeat = beat + windowBeats
-        var upcoming: [NoteEvent] = []
-
-        for idx in startIdx..<notes.count {
-            let note = notes[idx]
-            if note.startBeat > maxBeat { break }
-            if matchesHandMode(note.hand) {
-                upcoming.append(note)
+        var changed = (song.id != lastActiveSongId) || (activeNotesBuffer.count != lastActiveNoteIds.count)
+        if !changed {
+            for idx in 0..<activeNotesBuffer.count where activeNotesBuffer[idx].id != lastActiveNoteIds[idx] {
+                changed = true
+                break
             }
         }
-        return upcoming
+        if changed {
+            lastActiveSongId = song.id
+            lastActiveNoteIds.removeAll(keepingCapacity: true)
+            for note in activeNotesBuffer {
+                lastActiveNoteIds.append(note.id)
+            }
+        }
+        return changed
     }
 
     private func queryActiveLeadNote(atBeat beat: Double) -> LeadMelodyNote? {

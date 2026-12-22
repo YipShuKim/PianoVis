@@ -210,6 +210,7 @@ struct SolfegeRibbonView: View {
     let engine: PlaybackEngine
     let leadMelodyNotes: [LeadMelodyNote]
     let solfegeSystem: SolfegeSystem
+    let isPlaying: Bool
     let isEnglish: Bool
     let compact: Bool
     let onChangeSolfegeSystem: (SolfegeSystem) -> Void
@@ -225,7 +226,7 @@ struct SolfegeRibbonView: View {
             HStack(alignment: .center, spacing: compact ? 5.5 : 7.5) {
                 solfegeSystemSwitch
 
-                TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: false)) { _ in
+                TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !isPlaying)) { _ in
                     syllableChipsRow(phrases: phrases, beat: engine.liveState.currentBeat)
                 }
                 .allowsHitTesting(false)

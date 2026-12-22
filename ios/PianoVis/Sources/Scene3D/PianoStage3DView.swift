@@ -78,6 +78,9 @@ struct PianoStage3DView: UIViewRepresentable {
         view.onViewportSizeChanged = { size in
             context.coordinator.updateViewportSize(size)
         }
+        view.onInteractionWake = {
+            context.coordinator.wakeRenderLoop()
+        }
 
         context.coordinator.attachView(view)
         return view
@@ -117,7 +120,9 @@ final class InteractivePianoSCNView: SCNView {
     var onCameraGestureActiveChanged: ((Bool) -> Void)?
     var onCameraReset: (() -> Void)?
     var onViewportSizeChanged: ((CGSize) -> Void)?
+    var onInteractionWake: (() -> Void)?
 
+    private static let maxBackingPixels: CGFloat = 3_400_000
     private var lastReportedBoundsSize: CGSize = .zero
     private var allTouches: [ObjectIdentifier: CGPoint] = [:]
     private var touchOrder: [ObjectIdentifier] = []
@@ -135,8 +140,14 @@ final class InteractivePianoSCNView: SCNView {
     private var lastEmptyTapPoint: CGPoint = .zero
     private var cameraGestureActiveReported: Bool = false
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateContentScaleIfNeeded()
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
+        updateContentScaleIfNeeded()
         let size = bounds.size
         if size.width > 10 && size.height > 10 && size != lastReportedBoundsSize {
             let hadPrevious = lastReportedBoundsSize.width > 10 && lastReportedBoundsSize.height > 10
@@ -149,6 +160,17 @@ final class InteractivePianoSCNView: SCNView {
                 cancelActiveCameraGestures()
             }
             onViewportSizeChanged?(size)
+        }
+    }
+
+    private func updateContentScaleIfNeeded() {
+        guard bounds.width > 10, bounds.height > 10 else { return }
+        let nativeScale = window?.screen.scale ?? UIScreen.main.scale
+        let area = max(1.0, bounds.width * bounds.height)
+        let idealScale = min(nativeScale, max(2.0, sqrt(Self.maxBackingPixels / area)))
+        let quantized = (idealScale * 20.0).rounded() / 20.0
+        if abs(contentScaleFactor - quantized) > 0.04 {
+            contentScaleFactor = quantized
         }
     }
 
@@ -169,6 +191,7 @@ final class InteractivePianoSCNView: SCNView {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        onInteractionWake?()
         // Track ALL touches uniformly so a 2nd finger landing anywhere (even if finger 1
         // started on a piano key) immediately promotes to 2-finger pinch + pan (PianoSceneManager.ts L735-761).
         var newlyAdded: [(ObjectIdentifier, CGPoint)] = []
@@ -459,7 +482,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
 
     private weak var scnView: InteractivePianoSCNView?
     private weak var engine: PlaybackEngine?
-    private var syncDisplayLink: CADisplayLink?
+    private var thermalObserverToken: NSObjectProtocol?
 
     private let stateLock = OSAllocatedUnfairLock(initialState: StageSyncState())
 
@@ -482,12 +505,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         var basePitchHint: Float = 0.85
         var resetRequested: Bool = false
         var resetGeneration: Int = 0
-        // Live playback snapshot mirrored from engine.liveState on main thread
-        var currentBeat: Double = 0
-        var isPlaying: Bool = false
-        var activeNotes: [NoteEvent] = []
-        var allNotes: [NoteEvent] = []
-        var pedalActive: Bool = false
+        var wakeGeneration: UInt64 = 1
     }
 
     private var onManualNoteOn: (Int, Double) -> Void
@@ -499,6 +517,12 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
 
     // Render-thread state
     private var lastRenderTime: TimeInterval = 0
+    private var lastRenderActivityTime: TimeInterval = 0
+    private var lastRenderedBeat: Double = -1
+    private var lastHandledWakeGeneration: UInt64 = 0
+    private var lastAppliedLightIntensity: CGFloat = -1
+    private var lastAppliedCamPos = SIMD3<Float>(repeating: .nan)
+    private var lastAppliedLookAt = SIMD3<Float>(repeating: .nan)
     private var elapsedPlayTime: Float = 0
     private var lastSongId: String = ""
     private var lastMode: VisualMode?
@@ -554,15 +578,19 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             box.manualActiveNotes = manualActiveNotes
             box.manualPedal = manualPedal
             box.isDarkTheme = isDarkTheme
-            box.currentBeat = engine.liveState.currentBeat
-            box.isPlaying = engine.liveState.isPlaying
-            box.activeNotes = engine.liveState.activeNotes
-            box.allNotes = engine.liveState.notes.isEmpty ? song.score.notes : engine.liveState.notes
-            box.pedalActive = engine.liveState.pedalActive
         }
 
         setupSceneAndLighting(isDark: isDarkTheme)
         applySongBounds(song: song, settings: settings, snapCamera: true)
+        engine.liveState.onStateMutation = { [weak self] in
+            self?.wakeRenderLoop()
+        }
+    }
+
+    deinit {
+        if let token = thermalObserverToken {
+            NotificationCenter.default.removeObserver(token)
+        }
     }
 
     func attachView(_ view: InteractivePianoSCNView) {
@@ -574,12 +602,26 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
                 box.viewportChangedCount += 1
             }
         }
-        startLiveStateSyncLink()
+        applyThermalFrameRate(to: view)
+        if thermalObserverToken == nil {
+            thermalObserverToken = NotificationCenter.default.addObserver(
+                forName: ProcessInfo.thermalStateDidChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self, let view = self.scnView else { return }
+                self.applyThermalFrameRate(to: view)
+            }
+        }
+        wakeRenderLoop()
     }
 
     func detachView() {
-        syncDisplayLink?.invalidate()
-        syncDisplayLink = nil
+        if let token = thermalObserverToken {
+            NotificationCenter.default.removeObserver(token)
+            thermalObserverToken = nil
+        }
+        engine?.liveState.onStateMutation = nil
         scnView = nil
     }
 
@@ -588,28 +630,54 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             if box.viewportSize != size {
                 box.viewportSize = size
                 box.viewportChangedCount += 1
+                box.wakeGeneration &+= 1
             }
+        }
+        wakeRenderLoop()
+    }
+
+    private func applyThermalFrameRate(to view: InteractivePianoSCNView) {
+        let state = ProcessInfo.processInfo.thermalState
+        let targetFps: Int = (state == .serious || state == .critical) ? 60 : 120
+        if view.preferredFramesPerSecond != targetFps {
+            view.preferredFramesPerSecond = targetFps
         }
     }
 
-    private func startLiveStateSyncLink() {
-        syncDisplayLink?.invalidate()
-        let link = CADisplayLink(target: self, selector: #selector(handleLiveStateSyncTick))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
-        link.add(to: .main, forMode: .common)
-        syncDisplayLink = link
+    func wakeRenderLoop() {
+        stateLock.withLock { box in
+            box.wakeGeneration &+= 1
+        }
+        let applyWake: () -> Void = { [weak self] in
+            guard let self, let view = self.scnView else { return }
+            self.applyThermalFrameRate(to: view)
+            if !view.rendersContinuously {
+                view.rendersContinuously = true
+            }
+            if !view.isPlaying {
+                view.isPlaying = true
+            }
+        }
+        if Thread.isMainThread {
+            applyWake()
+        } else {
+            DispatchQueue.main.async(execute: applyWake)
+        }
     }
 
-    @objc private func handleLiveStateSyncTick() {
-        guard let live = engine?.liveState else { return }
-        stateLock.withLock { box in
-            box.currentBeat = live.currentBeat
-            box.isPlaying = live.isPlaying
-            box.activeNotes = live.activeNotes
-            if !live.notes.isEmpty {
-                box.allNotes = live.notes
+    private func pauseRenderLoopIfIdle(expectedWakeGeneration: UInt64) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let view = self.scnView else { return }
+            let canSleep = self.stateLock.withLock { box in
+                box.wakeGeneration == expectedWakeGeneration
+                    && box.manualActiveNotes.isEmpty
+                    && !box.userGestureActive
             }
-            box.pedalActive = live.pedalActive
+            guard canSleep else { return }
+            let livePlaying = self.engine?.liveState.isPlaying ?? false
+            guard !livePlaying else { return }
+            view.rendersContinuously = false
+            view.isPlaying = false
         }
     }
 
@@ -627,6 +695,9 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         onCameraAdjusted: ((Bool) -> Void)?
     ) {
         self.engine = engine
+        engine.liveState.onStateMutation = { [weak self] in
+            self?.wakeRenderLoop()
+        }
         self.onManualNoteOn = onManualNoteOn
         self.onManualNoteOff = onManualNoteOff
         self.onFpsUpdate = onFpsUpdate
@@ -644,11 +715,13 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         let triggerReset = cameraResetNonce != lastCameraResetNonce
         lastCameraResetNonce = cameraResetNonce
 
-        let live = engine.liveState
         let currentSize = scnView?.bounds.size ?? .zero
-        let (presetChanged, themeChanged): (Bool, Bool) = stateLock.withLock { box in
+        let (presetChanged, themeChanged, needsWake): (Bool, Bool, Bool) = stateLock.withLock { box in
+            let didChangeSong = box.song?.id != song.id
+            let didChangeSettings = box.settings != settings
             let didChangePreset = box.settings != nil && box.settings?.cameraPreset != settings.cameraPreset
             let didChangeTheme = box.appliedThemeDark != isDarkTheme
+            let didChangeManual = box.manualActiveNotes != manualActiveNotes || box.manualPedal != manualPedal
             box.song = song
             box.settings = settings
             box.manualActiveNotes = manualActiveNotes
@@ -657,16 +730,11 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             if didChangeTheme {
                 box.appliedThemeDark = isDarkTheme
             }
-            box.currentBeat = live.currentBeat
-            box.isPlaying = live.isPlaying
-            box.activeNotes = live.activeNotes
-            box.allNotes = live.notes.isEmpty ? song.score.notes : live.notes
-            box.pedalActive = live.pedalActive
             if currentSize.width > 10 && currentSize.height > 10 && box.viewportSize != currentSize {
                 box.viewportSize = currentSize
                 box.viewportChangedCount += 1
             }
-            return (didChangePreset, didChangeTheme)
+            return (didChangePreset, didChangeTheme, didChangeSong || didChangeSettings || didChangeTheme || didChangeManual || triggerReset)
         }
 
         if themeChanged {
@@ -679,6 +747,8 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         if triggerReset || presetChanged {
             scnView?.cancelActiveCameraGestures()
             resetUserCamera()
+        } else if needsWake {
+            wakeRenderLoop()
         }
     }
 
@@ -691,7 +761,15 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     }
 
     func setUserCameraGestureActive(_ active: Bool) {
-        stateLock.withLock { $0.userGestureActive = active }
+        stateLock.withLock { box in
+            box.userGestureActive = active
+            if active {
+                box.wakeGeneration &+= 1
+            }
+        }
+        if active {
+            wakeRenderLoop()
+        }
     }
 
     func applyUserOrbitDelta(dx: CGFloat, dy: CGFloat) {
@@ -701,8 +779,10 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             let minDelta = Self.cameraPitchMin - box.basePitchHint
             let maxDelta = Self.cameraPitchMax - box.basePitchHint
             box.targetUserPitchDelta = max(minDelta, min(maxDelta, box.targetUserPitchDelta + Float(dy) * 0.0034))
+            box.wakeGeneration &+= 1
             return Self.isCameraAdjusted(box)
         }
+        wakeRenderLoop()
         notifyCameraAdjustedIfNeeded(adjusted)
     }
 
@@ -719,8 +799,10 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             let deltaZ = (dx * sinY - dy * cosY) * panScale
             box.targetUserPanX = max(-Self.userPanXLimit, min(Self.userPanXLimit, box.targetUserPanX + deltaX))
             box.targetUserPanZ = max(-Self.userPanZLimit, min(Self.userPanZLimit, box.targetUserPanZ + deltaZ))
+            box.wakeGeneration &+= 1
             return Self.isCameraAdjusted(box)
         }
+        wakeRenderLoop()
         notifyCameraAdjustedIfNeeded(adjusted)
     }
 
@@ -741,7 +823,9 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             box.targetUserPitchDelta = 0.0
             box.resetRequested = true
             box.resetGeneration &+= 1
+            box.wakeGeneration &+= 1
         }
+        wakeRenderLoop()
         notifyCameraAdjustedIfNeeded(false, force: true)
     }
 
@@ -775,10 +859,12 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         camera.fieldOfView = CGFloat(Self.unifiedVerticalFovDeg)
         camera.zNear = 0.1
         camera.zFar = 100.0
-        camera.wantsHDR = true
+        camera.wantsHDR = false
         camera.wantsExposureAdaptation = false
         camera.whitePoint = 1.0
         camera.exposureOffset = 0.0
+        camera.bloomIntensity = 0.0
+        camera.bloomBlurRadius = 0.0
         cameraNode.name = "StageCamera"
         cameraNode.camera = camera
         scene.rootNode.addChildNode(cameraNode)
@@ -843,9 +929,9 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             cameraNode.camera?.wantsExposureAdaptation = false
             cameraNode.camera?.whitePoint = 1.0
             cameraNode.camera?.exposureOffset = 0.0
-            cameraNode.camera?.bloomIntensity = 0.14
-            cameraNode.camera?.bloomThreshold = 1.05
-            cameraNode.camera?.bloomBlurRadius = 4.0
+            cameraNode.camera?.bloomIntensity = 0.0
+            cameraNode.camera?.bloomThreshold = 1.25
+            cameraNode.camera?.bloomBlurRadius = 0.0
         } else {
             let lightBg = UIColor(red: 230.0 / 255.0, green: 234.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0) // #e6eaf2
             scene.background.contents = lightBg
@@ -905,7 +991,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
         let rawDt: Double
-        if lastRenderTime == 0 {
+        if lastRenderTime == 0 || (time - lastRenderTime) > 0.25 {
             rawDt = 1.0 / 60.0
         } else {
             rawDt = time - lastRenderTime
@@ -931,11 +1017,12 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             applySongBounds(song: song, settings: settings, snapCamera: !cameraInitialized)
         }
 
-        let currentBeat = sync.currentBeat
-        let isPlaying = sync.isPlaying
-        let activeNotes = sync.activeNotes
-        let allNotes = sync.allNotes.isEmpty ? song.score.notes : sync.allNotes
-        let pedalActive = sync.pedalActive || sync.manualPedal
+        let liveSnap = engine?.liveState.readRenderSnapshot()
+        let currentBeat = liveSnap?.currentBeat ?? 0
+        let isPlaying = liveSnap?.isPlaying ?? false
+        let activeNotes = liveSnap?.activeNotes ?? []
+        let allNotes = (liveSnap?.notes.isEmpty == false ? liveSnap!.notes : song.score.notes)
+        let pedalActive = (liveSnap?.pedalActive ?? false) || sync.manualPedal
 
         if isPlaying {
             elapsedPlayTime += dt
@@ -1044,14 +1131,45 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         currentCamPos = target.pos
         currentLookAt = target.lookAt
 
-        cameraNode.camera?.fieldOfView = CGFloat(Self.unifiedVerticalFovDeg)
-        cameraNode.simdPosition = currentCamPos
-        cameraNode.look(at: SCNVector3(currentLookAt.x, currentLookAt.y, currentLookAt.z))
+        let cameraMoved = simd_distance_squared(lastAppliedCamPos, currentCamPos) > 1e-6
+            || simd_distance_squared(lastAppliedLookAt, currentLookAt) > 1e-6
+            || lastAppliedCamPos.x.isNaN
+        if cameraMoved {
+            cameraNode.camera?.fieldOfView = CGFloat(Self.unifiedVerticalFovDeg)
+            cameraNode.simdPosition = currentCamPos
+            cameraNode.look(at: SCNVector3(currentLookAt.x, currentLookAt.y, currentLookAt.z))
+            lastAppliedCamPos = currentCamPos
+            lastAppliedLookAt = currentLookAt
+        }
 
         // Subtle dynamic key-light warmth pulse with active note density
         if let light = keyLightNode.light {
             let targetIntensity = keyLightBaseIntensity - 55.0 + min(160.0, CGFloat(activeNotes.count) * 28.0)
-            light.intensity += (targetIntensity - light.intensity) * CGFloat(1.0 - exp(-dt / 0.14))
+            let nextIntensity = light.intensity + (targetIntensity - light.intensity) * CGFloat(1.0 - exp(-dt / 0.14))
+            if abs(nextIntensity - lastAppliedLightIntensity) > 0.25 {
+                light.intensity = nextIntensity
+                lastAppliedLightIntensity = nextIntensity
+            }
+        }
+
+        // Adaptive idle GPU sleep when paused and settled
+        let beatChanged = abs(currentBeat - lastRenderedBeat) > 1e-6
+        let wokeUp = sync.wakeGeneration != lastHandledWakeGeneration
+        lastRenderedBeat = currentBeat
+        lastHandledWakeGeneration = sync.wakeGeneration
+
+        if isPlaying
+            || !sync.manualActiveNotes.isEmpty
+            || sync.userGestureActive
+            || beatChanged
+            || wokeUp
+            || cameraMoved
+            || waterfallNode.isAnimatingFade
+        {
+            lastRenderActivityTime = time
+        } else if lastRenderActivityTime > 0 && (time - lastRenderActivityTime) >= 0.75 {
+            lastRenderActivityTime = 0
+            pauseRenderLoopIfIdle(expectedWakeGeneration: sync.wakeGeneration)
         }
 
         // 5. Throttled FPS callback (~2Hz, no-op when nil in Release builds)

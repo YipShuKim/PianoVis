@@ -6,6 +6,7 @@ import type {
   TimeSignatureChange,
 } from '../../types/piano';
 import type {
+  ViolinScoreBowingTrust,
   ViolinSongCatalogEntry,
   ViolinSongDefinition,
 } from '../../types/violin';
@@ -38,6 +39,7 @@ export interface ViolinScoreJsonPayload {
   previewNotes?: PreviewNote[];
   sourceRepo?: string;
   sourceFile?: string;
+  bowingSource?: ViolinScoreBowingTrust;
 }
 
 export const VIOLIN_CATALOG: ViolinSongCatalogEntry[] = [
@@ -99,6 +101,9 @@ export async function loadViolinSongBySlug(
     ? payload.pedalEvents
     : [];
 
+  const sourceRepo = payload.sourceRepo ?? entry.sourceRepo;
+  const bowingSource = payload.bowingSource ?? entry.bowingSource;
+
   return {
     id: entry.id,
     slug: entry.slug,
@@ -125,6 +130,8 @@ export async function loadViolinSongBySlug(
     notes: payload.notes,
     pedalEvents,
     dynamics,
+    ...(sourceRepo ? { sourceRepo } : {}),
+    ...(bowingSource ? { bowingSource } : {}),
     ...(entry.names ? { names: entry.names } : {}),
     ...(entry.year ? { year: entry.year } : {}),
     ...(entry.eraOrStyle ? { eraOrStyle: entry.eraOrStyle } : {}),

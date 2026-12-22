@@ -200,6 +200,11 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         : planViolinPerformance(song.notes, {
             tempoBpm: song.bpm,
             category: song.violinCategory,
+            timeSignature: song.timeSignature,
+            timeSignatureChanges: song.timeSignatureChanges,
+            pickupBeats: song.pickupBeats,
+            sourceRepo: song.sourceRepo,
+            bowingSource: song.bowingSource,
           }),
     [song],
   );

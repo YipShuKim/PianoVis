@@ -1,13 +1,17 @@
-import type { NoteEvent } from '../types/piano';
+import type { NoteEvent, TimeSignature, TimeSignatureChange } from '../types/piano';
 import type {
   BowDirection,
+  BowStrokeType,
   ViolinArticulation,
+  ViolinBowingSource,
   ViolinCategory,
   ViolinFinger,
   ViolinNotePlan,
+  ViolinScoreBowingTrust,
   ViolinStringIndex,
   ViolinStringName,
 } from '../types/violin';
+import { beatToMeasureInfo, getBeatsPerMeasure } from './musicTheory';
 
 /** Open violin strings ordered lowest to highest: G3(55), D4(62), A4(69), E5(76). */
 export const VIOLIN_OPEN_STRINGS = [55, 62, 69, 76] as const;
@@ -34,6 +38,165 @@ export interface ViolinPerformanceOptions {
   tempoBpm?: number;
   category?: ViolinCategory;
   preferLowerPosition?: boolean;
+  timeSignature?: TimeSignature;
+  timeSignatureChanges?: TimeSignatureChange[];
+  pickupBeats?: number;
+  sourceRepo?: string;
+  bowingSource?: ViolinScoreBowingTrust;
+}
+
+const AUTHORITATIVE_BOWING_REPOS: ReadonlySet<string> = new Set([
+  'salu133445/bach-violin-dataset',
+  'OpenScore/StringQuartets',
+  'presto.fuzzylogic.co.za/etudes',
+  'crescendoacademyec/inicio',
+  'lemonzi/caprice-studio',
+  'bel28kent/telemann',
+  'craigsapp/vivaldi-op6',
+  'rajeshprasanth/Violin-Etudes',
+  'tedmuller.us/Piano/Meditation',
+]);
+
+interface MeterInfoAtBeat {
+  measure: number;
+  beatInMeasure: number;
+  isPickup: boolean;
+  ts: TimeSignature;
+  beatsPerMeasure: number;
+  isDownbeat: boolean;
+  isStrongBeat: boolean;
+  beatGroupKey: string;
+}
+
+function getMeterInfoAtBeat(
+  beat: number,
+  baseTs: TimeSignature,
+  changes: readonly TimeSignatureChange[] | undefined,
+  pickupBeats: number,
+): MeterInfoAtBeat {
+  let activeTs = baseTs;
+  let segmentStart = pickupBeats > 0 ? pickupBeats : 0;
+  let measureOffset = 0;
+
+  if (pickupBeats > 0 && beat + 1e-6 < pickupBeats) {
+    const bpm = Math.max(0.5, getBeatsPerMeasure(baseTs));
+    return {
+      measure: 0,
+      beatInMeasure: Math.max(0, beat),
+      isPickup: true,
+      ts: baseTs,
+      beatsPerMeasure: bpm,
+      isDownbeat: false,
+      isStrongBeat: false,
+      beatGroupKey: 'p:0',
+    };
+  }
+
+  if (changes && changes.length > 0) {
+    for (let i = 0; i < changes.length; i++) {
+      const ch = changes[i];
+      if (ch.beat <= segmentStart + 1e-4) {
+        activeTs = { numerator: ch.numerator, denominator: ch.denominator };
+        continue;
+      }
+      if (ch.beat > beat + 1e-6) break;
+      const segBeats = Math.max(0.5, getBeatsPerMeasure(activeTs));
+      measureOffset += Math.round((ch.beat - segmentStart) / segBeats);
+      segmentStart = ch.beat;
+      activeTs = { numerator: ch.numerator, denominator: ch.denominator };
+    }
+  }
+
+  const beatsPerMeasure = Math.max(0.5, getBeatsPerMeasure(activeTs));
+  const localInfo = beatToMeasureInfo(beat, activeTs, segmentStart);
+  const measure = measureOffset + localInfo.measure;
+  const beatInMeasure = localInfo.beatInMeasure;
+  const isDownbeat =
+    !localInfo.isPickup &&
+    (beatInMeasure < 0.08 || beatsPerMeasure - beatInMeasure < 0.08);
+
+  let isStrongBeat = isDownbeat;
+  let groupUnit = beatsPerMeasure;
+  if (activeTs.denominator === 8 && activeTs.numerator % 3 === 0 && activeTs.numerator >= 6) {
+    // Compound meter (6/8, 9/8, 12/8): dotted-quarter pulses (1.5 quarter-note beats)
+    groupUnit = 1.5;
+    const sub = beatInMeasure % 1.5;
+    if (sub < 0.08 || 1.5 - sub < 0.08) {
+      isStrongBeat = true;
+    }
+  } else if (
+    (activeTs.numerator === 4 && activeTs.denominator === 4) ||
+    (activeTs.numerator === 2 && activeTs.denominator === 2)
+  ) {
+    groupUnit = 2;
+    if (Math.abs(beatInMeasure - 2) < 0.08) {
+      isStrongBeat = true;
+    }
+  } else if (activeTs.numerator === 2 && activeTs.denominator === 4) {
+    groupUnit = 2;
+  } else if (activeTs.numerator === 3 && activeTs.denominator === 4) {
+    // Triple meter: only beat 1 is strong (NOT beat 3)
+    groupUnit = 3;
+  }
+
+  const subGroup = Math.floor((beatInMeasure + 1e-4) / groupUnit);
+  return {
+    measure,
+    beatInMeasure,
+    isPickup: localInfo.isPickup,
+    ts: activeTs,
+    beatsPerMeasure,
+    isDownbeat,
+    isStrongBeat,
+    beatGroupKey: `${measure}:${subGroup}`,
+  };
+}
+
+function getSliceScoreBowDirection(slice: TimeSlice): BowDirection | undefined {
+  for (let i = 0; i < slice.items.length; i++) {
+    const bd = slice.items[i].note.bowDirection;
+    if (bd === 'down' || bd === 'up') return bd;
+  }
+  return undefined;
+}
+
+function getSliceScoreSlurId(slice: TimeSlice): number | undefined {
+  for (let i = 0; i < slice.items.length; i++) {
+    const sg = slice.items[i].note.slurGroupId;
+    if (sg !== undefined && Number.isFinite(sg)) return sg;
+  }
+  return undefined;
+}
+
+function getSliceScoreArticulation(slice: TimeSlice): string | undefined {
+  for (let i = 0; i < slice.items.length; i++) {
+    const art = slice.items[i].note.articulation;
+    if (art) return art.toLowerCase();
+  }
+  return undefined;
+}
+
+function mapScoreArticulation(raw: string): ViolinArticulation | null {
+  switch (raw) {
+    case 'staccato':
+    case 'staccatissimo':
+      return 'staccato';
+    case 'spiccato':
+      return 'spiccato';
+    case 'accent':
+    case 'marcato':
+    case 'strong-accent':
+      return 'marcato';
+    case 'tenuto':
+      return 'legato';
+    case 'pizzicato':
+    case 'pizz':
+      return 'pizzicato';
+    case 'tremolo':
+      return 'tremolo';
+    default:
+      return null;
+  }
 }
 
 interface PositionSpanSpec {
@@ -789,8 +952,16 @@ function classifySliceArticulation(
   index: number,
   secPerBeat: number,
   category: ViolinCategory | undefined,
+  trustScoreMarkings: boolean,
 ): ViolinArticulation {
   const curr = slices[index];
+  if (trustScoreMarkings) {
+    const scoreArt = getSliceScoreArticulation(curr);
+    if (scoreArt) {
+      const mapped = mapScoreArticulation(scoreArt);
+      if (mapped) return mapped;
+    }
+  }
   const prev = index > 0 ? slices[index - 1] : null;
   const next = index + 1 < slices.length ? slices[index + 1] : null;
 
@@ -914,21 +1085,273 @@ function classifySliceArticulation(
   return 'detache';
 }
 
+interface BowingPlanOutput {
+  bowDirections: BowDirection[];
+  slurGroupIds: (number | undefined)[];
+  bowStrokeIds: number[];
+  bowStrokeStartBeats: number[];
+  bowStrokeEndBeats: number[];
+  bowStrokeTypes: BowStrokeType[];
+  bowRetakeBefore: boolean[];
+  bowingSources: ViolinBowingSource[];
+}
+
+function finalizeStrokeMetadata(
+  slices: readonly TimeSlice[],
+  bowDirections: BowDirection[],
+  slurGroupIds: (number | undefined)[],
+  rawArticulations: readonly (string | undefined)[],
+  bowingSources: ViolinBowingSource[],
+): BowingPlanOutput {
+  const n = slices.length;
+  const bowStrokeIds: number[] = new Array(n);
+  const bowStrokeStartBeats: number[] = new Array(n);
+  const bowStrokeEndBeats: number[] = new Array(n);
+  const bowStrokeTypes: BowStrokeType[] = new Array(n);
+  const bowRetakeBefore: boolean[] = new Array(n).fill(false);
+
+  if (n === 0) {
+    return {
+      bowDirections,
+      slurGroupIds,
+      bowStrokeIds,
+      bowStrokeStartBeats,
+      bowStrokeEndBeats,
+      bowStrokeTypes,
+      bowRetakeBefore,
+      bowingSources,
+    };
+  }
+
+  // Group consecutive slices belonging to the same continuous stroke
+  let strokeId = 0;
+  let i = 0;
+  let prevDir: BowDirection | null = null;
+
+  while (i < n) {
+    strokeId++;
+    const dir = bowDirections[i];
+    const slurId = slurGroupIds[i];
+    let j = i + 1;
+    if (slurId !== undefined) {
+      while (j < n && slurGroupIds[j] === slurId && bowDirections[j] === dir) {
+        j++;
+      }
+    }
+
+    const strokeStart = slices[i].startBeat;
+    let strokeEnd = slices[i].startBeat + slices[i].maxDurationBeats;
+    let hasHookedArt = false;
+    for (let k = i; k < j; k++) {
+      const endK = slices[k].startBeat + slices[k].maxDurationBeats;
+      if (endK > strokeEnd) strokeEnd = endK;
+      const ra = rawArticulations[k];
+      if (ra === 'staccato' || ra === 'spiccato' || ra === 'tenuto') {
+        hasHookedArt = true;
+      }
+    }
+
+    const retakeBefore = prevDir !== null && prevDir === dir;
+    let strokeType: BowStrokeType = 'normal';
+    if (j - i >= 2) {
+      strokeType = hasHookedArt ? 'hooked' : 'slur';
+    } else if (retakeBefore) {
+      strokeType = 'retake';
+    }
+
+    for (let k = i; k < j; k++) {
+      bowStrokeIds[k] = strokeId;
+      bowStrokeStartBeats[k] = strokeStart;
+      bowStrokeEndBeats[k] = strokeEnd;
+      bowStrokeTypes[k] = strokeType;
+      bowRetakeBefore[k] = k === i ? retakeBefore : false;
+    }
+
+    prevDir = dir;
+    i = j;
+  }
+
+  return {
+    bowDirections,
+    slurGroupIds,
+    bowStrokeIds,
+    bowStrokeStartBeats,
+    bowStrokeEndBeats,
+    bowStrokeTypes,
+    bowRetakeBefore,
+    bowingSources,
+  };
+}
+
 function planBowingAndSlurs(
   slices: readonly TimeSlice[],
   chosenStates: readonly SliceDPState[],
   articulations: readonly ViolinArticulation[],
   category: ViolinCategory | undefined,
-): { bowDirections: BowDirection[]; slurGroupIds: (number | undefined)[] } {
+  secPerBeat: number,
+  options: {
+    baseTs: TimeSignature;
+    timeSignatureChanges?: TimeSignatureChange[];
+    pickupBeats: number;
+    tier: ViolinBowingSource; // 'score' | 'repaired' | 'algorithm'
+  },
+): BowingPlanOutput {
   const n = slices.length;
   const slurGroupIds: (number | undefined)[] = new Array(n).fill(undefined);
   const bowDirections: BowDirection[] = new Array(n);
-  if (n === 0) return { bowDirections, slurGroupIds };
+  const bowingSources: ViolinBowingSource[] = new Array(n).fill(options.tier);
+  const rawArticulations = slices.map((s) => getSliceScoreArticulation(s));
+  if (n === 0) {
+    return finalizeStrokeMetadata(slices, bowDirections, slurGroupIds, rawArticulations, bowingSources);
+  }
 
+  const meterInfos = slices.map((s) =>
+    getMeterInfoAtBeat(s.startBeat, options.baseTs, options.timeSignatureChanges, options.pickupBeats),
+  );
+
+  // Rule-of-the-Down-Bow helper for initial bow direction
+  const pickOpeningBow = (idx: number): BowDirection => {
+    const slice = slices[idx];
+    const mi = meterInfos[idx];
+    if (slice.items.length >= 2) return 'down';
+    if (mi.isPickup) return 'up';
+    const beatFrac = ((mi.beatInMeasure % 1) + 1) % 1;
+    const isOffbeat = beatFrac >= 0.24 && beatFrac <= 0.88;
+    if (isOffbeat || (slice.startBeat > 0.45 && !mi.isStrongBeat)) return 'up';
+    return 'down';
+  };
+
+  if (options.tier === 'score' || options.tier === 'repaired') {
+    const isAuthoritative = options.tier === 'score';
+    // 1. Validate & import score slurs
+    let nextSlurId = 1;
+    let i = 0;
+    while (i < n) {
+      const rawId = getSliceScoreSlurId(slices[i]);
+      if (rawId === undefined) {
+        i++;
+        continue;
+      }
+      let j = i + 1;
+      while (j < n && getSliceScoreSlurId(slices[j]) === rawId) {
+        j++;
+      }
+
+      // Guard against corrupted/unclosed slurs:
+      // - Tier 1 (authoritative): only split malformed >16-beat or >24-note slurs
+      // - Tier 2 (unverified): split on rests >0.15 beats, >4.5s, or >8 beats
+      let segStart = i;
+      for (let k = i; k < j; k++) {
+        let shouldSplitBefore = false;
+        if (k > segStart) {
+          const prevSlice = slices[k - 1];
+          const currSlice = slices[k];
+          const gapBeats = currSlice.startBeat - (prevSlice.startBeat + prevSlice.maxDurationBeats);
+          const spanBeats = currSlice.startBeat + currSlice.maxDurationBeats - slices[segStart].startBeat;
+          const spanSec = spanBeats * secPerBeat;
+          const spanCount = k - segStart + 1;
+
+          if (isAuthoritative) {
+            if (spanBeats > 16.05 || spanCount > 24) {
+              shouldSplitBefore = true;
+            }
+          } else {
+            if (gapBeats > 0.15 || spanSec > 4.5 || spanBeats > 8.05) {
+              shouldSplitBefore = true;
+            }
+          }
+        }
+        if (shouldSplitBefore) {
+          if (k - segStart >= 2) {
+            const gid = nextSlurId++;
+            for (let m = segStart; m < k; m++) slurGroupIds[m] = gid;
+          }
+          segStart = k;
+        }
+      }
+      if (j - segStart >= 2) {
+        const gid = nextSlurId++;
+        for (let m = segStart; m < j; m++) slurGroupIds[m] = gid;
+      }
+      i = j;
+    }
+
+    // 2. Import explicit score bowDirections with Tier-2 playability validation
+    const explicitDirs: (BowDirection | undefined)[] = slices.map((s) =>
+      getSliceScoreBowDirection(s),
+    );
+    const firstExplicitIdx = explicitDirs.findIndex((d) => d !== undefined);
+
+    if (firstExplicitIdx >= 0 && firstExplicitIdx <= 8 && explicitDirs[firstExplicitIdx]) {
+      // Anchor opening unmarked notes backward from the first explicit marking
+      bowDirections[firstExplicitIdx] = explicitDirs[firstExplicitIdx]!;
+      for (let k = firstExplicitIdx - 1; k >= 0; k--) {
+        if (slurGroupIds[k] !== undefined && slurGroupIds[k] === slurGroupIds[k + 1]) {
+          bowDirections[k] = bowDirections[k + 1];
+        } else {
+          bowDirections[k] = bowDirections[k + 1] === 'down' ? 'up' : 'down';
+        }
+      }
+    }
+
+    for (let k = 0; k < n; k++) {
+      if (bowDirections[k] !== undefined) continue;
+      const explicit = explicitDirs[k];
+
+      if (k === 0) {
+        bowDirections[k] = explicit ?? pickOpeningBow(0);
+        continue;
+      }
+
+      if (slurGroupIds[k] !== undefined && slurGroupIds[k] === slurGroupIds[k - 1]) {
+        bowDirections[k] = bowDirections[k - 1];
+        continue;
+      }
+
+      const prevSlice = slices[k - 1];
+      const gapBeats = slices[k].startBeat - (prevSlice.startBeat + prevSlice.maxDurationBeats);
+      const gapSec = gapBeats * secPerBeat;
+
+      if (explicit !== undefined) {
+        if (!isAuthoritative && explicit === bowDirections[k - 1] && gapSec < 0.14) {
+          // Tier 2 repair: reject impossible rapid unslurred same-direction mark
+          bowDirections[k] = bowDirections[k - 1] === 'down' ? 'up' : 'down';
+          bowingSources[k] = 'repaired';
+        } else {
+          bowDirections[k] = explicit;
+          bowingSources[k] = isAuthoritative ? 'score' : 'repaired';
+        }
+        continue;
+      }
+
+      // Unmarked continuation: retake only after real rest gap >= 0.18s onto strong beat or 3/4-note chord
+      if (
+        gapSec >= 0.18 &&
+        (meterInfos[k].isStrongBeat || slices[k].items.length >= 3)
+      ) {
+        bowDirections[k] = 'down';
+        continue;
+      }
+
+      bowDirections[k] = bowDirections[k - 1] === 'down' ? 'up' : 'down';
+    }
+
+    return finalizeStrokeMetadata(
+      slices,
+      bowDirections,
+      slurGroupIds,
+      rawArticulations,
+      bowingSources,
+    );
+  }
+
+  // Tier 3: Principled meter-aware algorithm for unmarked MIDI / CSV scores
   const maxSlurBeats = isLyricalCantabileCategory(category) ? 2.5 : 2.0;
+  const maxSlurSec = 1.6;
   const maxSlurNotes = 4;
 
-  // Pass 1: Identify natural legato slur groups (connected stepwise/lyrical single-note lines)
+  // Pass 1: Identify natural legato slur groups strictly on short connected subdivisions
+  // (Never auto-slur slow/medium détaché notes >= 0.75 beats or >= 0.45s like Pachelbel's Canon Bar 1!)
   let nextSlurId = 1;
   let groupStart = -1;
   let groupBeats = 0;
@@ -949,7 +1372,9 @@ function planBowingAndSlurs(
   for (let i = 0; i < n; i++) {
     const slice = slices[i];
     const art = articulations[i];
-    const canParticipate = art === 'legato' && slice.items.length === 1;
+    const durSec = slice.maxDurationBeats * secPerBeat;
+    const isShortConnected = slice.maxDurationBeats < 0.75 && durSec < 0.45;
+    const canParticipate = art === 'legato' && slice.items.length === 1 && isShortConnected;
 
     if (!canParticipate) {
       closeCurrentGroup(i);
@@ -969,23 +1394,26 @@ function planBowingAndSlurs(
     const currMidi = slice.items[0].clampedMidi;
     const interval = Math.abs(currMidi - prevMidi);
     const maxInterval = isLyricalCantabileCategory(category) ? 5 : 4;
-    const crossesHalfBarGrid =
-      Math.floor((prevSlice.startBeat + 1e-4) / 2) !== Math.floor((slice.startBeat + 1e-4) / 2);
+    const crossesBarOrGroup =
+      meterInfos[i - 1].measure !== meterInfos[i].measure ||
+      meterInfos[i - 1].beatGroupKey !== meterInfos[i].beatGroupKey;
     const stringJump = Math.abs(
       chosenStates[i].assignments[0].stringIndex - chosenStates[i - 1].assignments[0].stringIndex,
     );
+    const nextGroupBeats = groupBeats + slice.maxDurationBeats;
 
     const canExtend =
       gap <= 0.035 &&
       interval >= 1 &&
       interval <= maxInterval &&
       stringJump <= 1 &&
-      !crossesHalfBarGrid &&
+      !crossesBarOrGroup &&
       groupCount + 1 <= maxSlurNotes &&
-      groupBeats + slice.maxDurationBeats <= maxSlurBeats + 1e-4;
+      nextGroupBeats <= maxSlurBeats + 1e-4 &&
+      nextGroupBeats * secPerBeat <= maxSlurSec + 1e-4;
 
     if (canExtend) {
-      groupBeats += slice.maxDurationBeats;
+      groupBeats = nextGroupBeats;
       groupCount += 1;
     } else {
       closeCurrentGroup(i);
@@ -996,22 +1424,10 @@ function planBowingAndSlurs(
   }
   closeCurrentGroup(n);
 
-  // Pass 2: Assign musical bow directions (down / up)
+  // Pass 2: Assign musical bow directions (Rule of the Down-Bow + zero impossible rapid retakes)
   for (let i = 0; i < n; i++) {
-    const slice = slices[i];
-    const beatFrac = ((slice.startBeat % 1) + 1) % 1;
-    const isOffbeatPickup = beatFrac >= 0.24 && beatFrac <= 0.88;
-    const beatInBar4 = ((slice.startBeat % 4) + 4) % 4;
-    const isStrongBeat = beatInBar4 < 0.08 || Math.abs(beatInBar4 - 2) < 0.08;
-
     if (i === 0) {
-      if (slice.items.length >= 2) {
-        bowDirections[i] = 'down';
-      } else if (isOffbeatPickup || (slice.startBeat > 0.45 && !isStrongBeat)) {
-        bowDirections[i] = 'up';
-      } else {
-        bowDirections[i] = 'down';
-      }
+      bowDirections[i] = pickOpeningBow(0);
       continue;
     }
 
@@ -1020,14 +1436,13 @@ function planBowingAndSlurs(
       continue;
     }
 
+    const slice = slices[i];
     const prevSlice = slices[i - 1];
-    const gap = slice.startBeat - (prevSlice.startBeat + prevSlice.maxDurationBeats);
+    const gapBeats = slice.startBeat - (prevSlice.startBeat + prevSlice.maxDurationBeats);
+    const gapSec = gapBeats * secPerBeat;
 
-    // 3/4-note rolled chords and post-rest downbeats naturally retake to down-bow
-    if (
-      (gap >= 0.75 && isStrongBeat) ||
-      (slice.items.length >= 3 && (gap >= 0.12 || isStrongBeat))
-    ) {
+    // Only emit a non-slurred retake when a genuine breath/rest (>= 0.18s) fits an airborne circular lift
+    if (gapSec >= 0.18 && (meterInfos[i].isStrongBeat || slice.items.length >= 3)) {
       bowDirections[i] = 'down';
       continue;
     }
@@ -1035,7 +1450,13 @@ function planBowingAndSlurs(
     bowDirections[i] = bowDirections[i - 1] === 'down' ? 'up' : 'down';
   }
 
-  return { bowDirections, slurGroupIds };
+  return finalizeStrokeMetadata(
+    slices,
+    bowDirections,
+    slurGroupIds,
+    rawArticulations,
+    bowingSources,
+  );
 }
 
 function computeVibratoDepth(
@@ -1492,17 +1913,42 @@ export function planViolinPerformance(
   resolveResidualSustainCollisions(slices, chosenStates);
 
   // Classify articulations, slurs, and bow directions across the planned trajectory
+  const hasScoreMarkings = slices.some(
+    (s) =>
+      getSliceScoreBowDirection(s) !== undefined ||
+      getSliceScoreSlurId(s) !== undefined ||
+      getSliceScoreArticulation(s) !== undefined,
+  );
+  const explicitSource = options?.bowingSource;
+  const isAuthoritativeRepo = Boolean(
+    options?.sourceRepo && AUTHORITATIVE_BOWING_REPOS.has(options.sourceRepo),
+  );
+  const bowingTier: ViolinBowingSource = !hasScoreMarkings
+    ? 'algorithm'
+    : explicitSource === 'authoritative' || (explicitSource === undefined && isAuthoritativeRepo)
+      ? 'score'
+      : 'repaired';
+
+  const baseTs: TimeSignature = options?.timeSignature ?? { numerator: 4, denominator: 4 };
+  const pickupBeats = options?.pickupBeats && options.pickupBeats > 0 ? options.pickupBeats : 0;
+
   const articulations: ViolinArticulation[] = new Array(numSlices);
   for (let t = 0; t < numSlices; t++) {
-    articulations[t] = classifySliceArticulation(slices, t, secPerBeat, category);
+    articulations[t] = classifySliceArticulation(
+      slices,
+      t,
+      secPerBeat,
+      category,
+      hasScoreMarkings,
+    );
   }
 
-  const { bowDirections, slurGroupIds } = planBowingAndSlurs(
-    slices,
-    chosenStates,
-    articulations,
-    category,
-  );
+  const bowingPlan = planBowingAndSlurs(slices, chosenStates, articulations, category, secPerBeat, {
+    baseTs,
+    timeSignatureChanges: options?.timeSignatureChanges,
+    pickupBeats,
+    tier: bowingTier,
+  });
 
   // Assemble per-note ViolinNotePlan output aligned 1:1 with input notes
   const result: ViolinNotePlan[] = new Array(totalNotes);
@@ -1511,8 +1957,14 @@ export function planViolinPerformance(
     const slice = slices[t];
     const state = chosenStates[t];
     const articulation = articulations[t];
-    const bowDirection = bowDirections[t];
-    const slurGroupId = slurGroupIds[t];
+    const bowDirection = bowingPlan.bowDirections[t];
+    const slurGroupId = bowingPlan.slurGroupIds[t];
+    const bowStrokeId = bowingPlan.bowStrokeIds[t];
+    const bowStrokeStartBeat = bowingPlan.bowStrokeStartBeats[t];
+    const bowStrokeEndBeat = bowingPlan.bowStrokeEndBeats[t];
+    const bowStrokeType = bowingPlan.bowStrokeTypes[t];
+    const bowRetakeBefore = bowingPlan.bowRetakeBefore[t];
+    const bowingSource = bowingPlan.bowingSources[t];
     const chordSize = slice.items.length;
     const isDoubleStop = chordSize >= 2;
     const nextStartBeat = t + 1 < numSlices ? slices[t + 1].startBeat : null;
@@ -1549,6 +2001,12 @@ export function planViolinPerformance(
         semitoneOffset: cand.semitoneOffset,
         bowDirection,
         articulation,
+        bowStrokeId,
+        bowStrokeStartBeat,
+        bowStrokeEndBeat,
+        bowStrokeType,
+        bowRetakeBefore,
+        bowingSource,
         vibratoDepth,
         isDoubleStop,
         chordSize,

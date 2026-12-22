@@ -314,3 +314,394 @@ export function buildBowGainCurve(
 
   return curve;
 }
+
+export interface BowStrokeLike {
+  bowStrokeId: number;
+  bowStrokeStartBeat: number;
+  bowStrokeEndBeat: number;
+  bowDirection: BowDirection;
+  bowStrokeType?: 'normal' | 'slur' | 'hooked' | 'retake';
+  bowRetakeBefore?: boolean;
+  articulation: ViolinArticulation;
+  velocity: number;
+  stringIndex: ViolinStringIndex;
+}
+
+export interface BowKinematicState {
+  currentU: number;
+  currentLiftY: number;
+  strokeId: number;
+  strokeStartU: number;
+  strokeEndU: number;
+  lastBowDir: BowDirection;
+  lastBeat: number;
+  inRetake: boolean;
+  retakeReleaseU: number;
+  retakeLandingU: number;
+  retakeSourceStrokeId: number;
+}
+
+export function createInitialBowKinematicState(): BowKinematicState {
+  return {
+    currentU: 0.16,
+    currentLiftY: 0.09,
+    strokeId: -1,
+    strokeStartU: 0.14,
+    strokeEndU: 0.86,
+    lastBowDir: 'down',
+    lastBeat: -1,
+    inRetake: false,
+    retakeReleaseU: 0.86,
+    retakeLandingU: 0.14,
+    retakeSourceStrokeId: -1,
+  };
+}
+
+export interface StepBowKinematicsInput {
+  dt: number;
+  currentBeat: number;
+  effectiveBpm: number;
+  isPlaying: boolean;
+  primaryStroke: BowStrokeLike | null;
+  nextStroke: BowStrokeLike | null;
+  prevStrokeEndBeat: number | null;
+  strokeSubNoteBoundaries?: readonly number[]; // sorted startBeats inside hooked stroke
+}
+
+export interface StepBowKinematicsOutput {
+  targetU: number;
+  targetLiftY: number;
+  u: number;
+  liftY: number;
+  bowDirection: BowDirection;
+  physics: ViolinBowPhysics | null;
+  inRetakeArc: boolean;
+  strokeProgress: number;
+  suppressFriction: boolean;
+}
+
+/**
+ * Pure, deterministic kinematic stepper for the 3D violin bow.
+ *
+ * Guarantees:
+ * - Stroke bounds `[strokeStartU -> strokeEndU]` are keyed strictly off `bowStrokeId`
+ *   so slurred and hooked strokes travel continuously with ZERO backward jump.
+ * - Normal alternating strokes start seamlessly from `currentU` without on-string snap.
+ * - Consecutive same-direction retakes (`bowRetakeBefore === true`) execute an airborne
+ *   parabolic circular arc (`liftY` up to `0.21`) during the gap or a brief release tail
+ *   (100-160 ms) at the end of the preceding stroke.
+ * - Hard invariant: while hair is on string (`liftY < 0.03`), `u` never moves opposite `bowDirection`.
+ */
+export function stepBowKinematics(
+  state: BowKinematicState,
+  input: StepBowKinematicsInput,
+): StepBowKinematicsOutput {
+  const safeBpm = Math.max(20, input.effectiveBpm || 100);
+  const secPerBeat = 60 / safeBpm;
+  const dt = clamp(input.dt, 0.001, 0.05);
+  const { currentBeat, isPlaying, primaryStroke, nextStroke, prevStrokeEndBeat } = input;
+
+  const beatJump = state.lastBeat >= 0 ? currentBeat - state.lastBeat : 0;
+  const didSeek = state.lastBeat >= 0 && (beatJump < -0.15 || beatJump > 1.5);
+  state.lastBeat = currentBeat;
+
+  if (didSeek) {
+    state.strokeId = -1;
+    state.inRetake = false;
+    state.retakeSourceStrokeId = -1;
+  }
+
+  const getRetakeLandingU = (nextDir: BowDirection, span: number): number => {
+    if (nextDir === 'down') {
+      return clamp(Math.min(0.16, 0.94 - span), 0.06, 0.24);
+    }
+    return clamp(Math.max(0.84, 0.06 + span), 0.76, 0.94);
+  };
+
+  // Case 1: Between strokes (rest gap)
+  if (!primaryStroke) {
+    let targetU = state.currentU;
+    let targetLiftY = isPlaying ? 0.08 : 0.12;
+    let inRetakeArc = false;
+    let nextPhysics: ViolinBowPhysics | null = null;
+
+    if (nextStroke && nextStroke.bowRetakeBefore && prevStrokeEndBeat !== null) {
+      const gapStart = prevStrokeEndBeat;
+      const gapEnd = nextStroke.bowStrokeStartBeat;
+      const gapBeats = gapEnd - gapStart;
+      if (gapBeats > 0.01 && currentBeat >= gapStart - 0.02 && currentBeat <= gapEnd + 0.02) {
+        const nextDurSec =
+          Math.max(0.05, nextStroke.bowStrokeEndBeat - nextStroke.bowStrokeStartBeat) * secPerBeat;
+        nextPhysics = computeViolinBowPhysics({
+          durationSec: nextDurSec,
+          velocity: nextStroke.velocity,
+          articulation: nextStroke.articulation,
+          bowDirection: nextStroke.bowDirection,
+          stringIndex: nextStroke.stringIndex,
+        });
+        if (!state.inRetake || state.retakeSourceStrokeId !== nextStroke.bowStrokeId) {
+          state.inRetake = true;
+          state.retakeSourceStrokeId = nextStroke.bowStrokeId;
+          state.retakeReleaseU = state.currentU;
+          state.retakeLandingU = getRetakeLandingU(
+            nextStroke.bowDirection,
+            nextPhysics.strokeFraction,
+          );
+        }
+        const t = clamp((currentBeat - gapStart) / gapBeats, 0, 1);
+        targetLiftY = 0.032 + Math.sin(t * Math.PI) * 0.185;
+        // Hold u until bow clears string (>= 0.035), sweep while airborne [0.12..0.88], settle at landing
+        const sweepT = clamp((t - 0.12) / 0.76, 0, 1);
+        const smoothT = sweepT * sweepT * (3 - 2 * sweepT);
+        targetU = state.retakeReleaseU + (state.retakeLandingU - state.retakeReleaseU) * smoothT;
+        inRetakeArc = true;
+      }
+    }
+
+    const liftRate = 1 - Math.exp(-dt / (inRetakeArc ? 0.016 : 0.065));
+    state.currentLiftY += (targetLiftY - state.currentLiftY) * liftRate;
+
+    if (inRetakeArc) {
+      // Only move u opposite bowDirection while clearly airborne
+      if (state.currentLiftY >= 0.032) {
+        const uRate = 1 - Math.exp(-dt / 0.024);
+        state.currentU += (targetU - state.currentU) * uRate;
+      }
+    } else {
+      const uRate = 1 - Math.exp(-dt / 0.12);
+      state.currentU += (targetU - state.currentU) * uRate;
+    }
+
+    return {
+      targetU,
+      targetLiftY,
+      u: state.currentU,
+      liftY: state.currentLiftY,
+      bowDirection: nextStroke?.bowDirection ?? state.lastBowDir,
+      physics: nextPhysics,
+      inRetakeArc,
+      strokeProgress: 0,
+      suppressFriction: true,
+    };
+  }
+
+  // Case 2: Inside an active bow stroke
+  const bowDir = primaryStroke.bowDirection;
+  const strokeBeats = Math.max(0.05, primaryStroke.bowStrokeEndBeat - primaryStroke.bowStrokeStartBeat);
+  const strokeDurSec = strokeBeats * secPerBeat;
+  const physics = computeViolinBowPhysics({
+    durationSec: strokeDurSec,
+    velocity: primaryStroke.velocity,
+    articulation: primaryStroke.articulation,
+    bowDirection: bowDir,
+    stringIndex: primaryStroke.stringIndex,
+  });
+
+  // Check if a tight-gap retake follows this stroke and requires a release tail lift-off
+  const gapToNextBeats = nextStroke
+    ? nextStroke.bowStrokeStartBeat - primaryStroke.bowStrokeEndBeat
+    : Number.POSITIVE_INFINITY;
+  const gapToNextSec = gapToNextBeats * secPerBeat;
+  const needsTailRetake = Boolean(
+    isPlaying &&
+      nextStroke &&
+      nextStroke.bowRetakeBefore &&
+      nextStroke.bowStrokeId !== primaryStroke.bowStrokeId &&
+      gapToNextSec < 0.14 &&
+      strokeDurSec >= 0.14,
+  );
+  const releaseTailSec = needsTailRetake ? clamp(strokeDurSec * 0.28, 0.1, 0.16) : 0;
+  const releaseTailBeats = releaseTailSec / secPerBeat;
+  const tailStartBeat = primaryStroke.bowStrokeEndBeat - releaseTailBeats;
+
+  // Initialize stroke bounds strictly when bowStrokeId changes
+  if (primaryStroke.bowStrokeId !== state.strokeId) {
+    const wasSeekOrFirst = state.strokeId < 0 || didSeek;
+    const strokeSpan = physics.strokeFraction;
+    const landedFromRetake =
+      Boolean(primaryStroke.bowRetakeBefore) ||
+      (state.inRetake && state.retakeSourceStrokeId === primaryStroke.bowStrokeId);
+
+    state.strokeId = primaryStroke.bowStrokeId;
+    state.lastBowDir = bowDir;
+
+    if (wasSeekOrFirst) {
+      if (bowDir === 'down') {
+        state.strokeStartU = clamp(Math.min(0.16, 0.94 - strokeSpan), 0.06, 0.44);
+        state.strokeEndU = clamp(state.strokeStartU + strokeSpan, 0.14, 0.94);
+      } else {
+        state.strokeStartU = clamp(Math.max(0.84, 0.06 + strokeSpan), 0.56, 0.94);
+        state.strokeEndU = clamp(state.strokeStartU - strokeSpan, 0.06, 0.86);
+      }
+      const p0 = clamp((currentBeat - primaryStroke.bowStrokeStartBeat) / strokeBeats, 0, 1);
+      state.currentU = state.strokeStartU + (state.strokeEndU - state.strokeStartU) * p0;
+      state.currentLiftY = primaryStroke.articulation === 'pizzicato' ? 0.22 : 0.006;
+    } else if (landedFromRetake) {
+      const landingU = getRetakeLandingU(bowDir, strokeSpan);
+      // Guarantee airborne reposition if somehow still near the wrong end
+      if (bowDir === 'down') {
+        state.strokeStartU = state.currentU <= 0.46 ? state.currentU : landingU;
+        if (state.strokeStartU < state.currentU - 0.02) {
+          state.currentLiftY = Math.max(state.currentLiftY, 0.05);
+          state.currentU = state.strokeStartU;
+        }
+        state.strokeEndU = clamp(state.strokeStartU + strokeSpan, 0.14, 0.94);
+      } else {
+        state.strokeStartU = state.currentU >= 0.54 ? state.currentU : landingU;
+        if (state.strokeStartU > state.currentU + 0.02) {
+          state.currentLiftY = Math.max(state.currentLiftY, 0.05);
+          state.currentU = state.strokeStartU;
+        }
+        state.strokeEndU = clamp(state.strokeStartU - strokeSpan, 0.06, 0.86);
+      }
+    } else {
+      // Normal continuous direction change: start EXACTLY at currentU with ZERO on-string jump
+      state.strokeStartU = clamp(state.currentU, 0.06, 0.94);
+      if (bowDir === 'down') {
+        state.strokeEndU = clamp(
+          Math.max(state.strokeStartU + 0.08, state.strokeStartU + strokeSpan),
+          0.14,
+          0.94,
+        );
+      } else {
+        state.strokeEndU = clamp(
+          Math.min(state.strokeStartU - 0.08, state.strokeStartU - strokeSpan),
+          0.06,
+          0.86,
+        );
+      }
+    }
+    state.inRetake = false;
+    state.retakeSourceStrokeId = -1;
+  }
+
+  // Handle tight-gap airborne circular retake during final release tail of current stroke
+  if (needsTailRetake && nextStroke && currentBeat >= tailStartBeat) {
+    const nextDurSec =
+      Math.max(0.05, nextStroke.bowStrokeEndBeat - nextStroke.bowStrokeStartBeat) * secPerBeat;
+    const nextPhysics = computeViolinBowPhysics({
+      durationSec: nextDurSec,
+      velocity: nextStroke.velocity,
+      articulation: nextStroke.articulation,
+      bowDirection: nextStroke.bowDirection,
+      stringIndex: nextStroke.stringIndex,
+    });
+    if (!state.inRetake || state.retakeSourceStrokeId !== nextStroke.bowStrokeId) {
+      state.inRetake = true;
+      state.retakeSourceStrokeId = nextStroke.bowStrokeId;
+      state.retakeReleaseU = state.currentU;
+      state.retakeLandingU = getRetakeLandingU(nextStroke.bowDirection, nextPhysics.strokeFraction);
+    }
+    const tailSpanBeats = Math.max(0.02, nextStroke.bowStrokeStartBeat - tailStartBeat);
+    const t = clamp((currentBeat - tailStartBeat) / tailSpanBeats, 0, 1);
+    const targetLiftY = 0.036 + Math.sin(t * Math.PI) * 0.175;
+    const sweepT = clamp((t - 0.12) / 0.76, 0, 1);
+    const smoothT = sweepT * sweepT * (3 - 2 * sweepT);
+    const targetU = state.retakeReleaseU + (state.retakeLandingU - state.retakeReleaseU) * smoothT;
+
+    // Lift immediately so hair clears string before any backward sweep
+    state.currentLiftY = Math.max(state.currentLiftY, Math.min(0.045, targetLiftY));
+    state.currentLiftY += (targetLiftY - state.currentLiftY) * (1 - Math.exp(-dt / 0.015));
+    if (state.currentLiftY >= 0.032) {
+      state.currentU += (targetU - state.currentU) * (1 - Math.exp(-dt / 0.02));
+      if (t > 0.85) {
+        // Ensure bow arrives cleanly before next stroke lands
+        state.currentU = state.currentU + (state.retakeLandingU - state.currentU) * 0.65;
+      }
+    }
+
+    return {
+      targetU,
+      targetLiftY,
+      u: state.currentU,
+      liftY: state.currentLiftY,
+      bowDirection: bowDir,
+      physics,
+      inRetakeArc: true,
+      strokeProgress: clamp((currentBeat - primaryStroke.bowStrokeStartBeat) / strokeBeats, 0, 1),
+      suppressFriction: true,
+    };
+  }
+
+  // Normal, slurred, or hooked forward motion
+  const effectiveEndBeat = needsTailRetake ? tailStartBeat : primaryStroke.bowStrokeEndBeat;
+  const effectiveSpanBeats = Math.max(0.05, effectiveEndBeat - primaryStroke.bowStrokeStartBeat);
+  const progress = clamp((currentBeat - primaryStroke.bowStrokeStartBeat) / effectiveSpanBeats, 0, 1);
+
+  let eased: number;
+  if (
+    primaryStroke.bowStrokeType === 'hooked' &&
+    input.strokeSubNoteBoundaries &&
+    input.strokeSubNoteBoundaries.length >= 2
+  ) {
+    // Strictly monotonic hooked progression: draw smoothly inside each sub-note, crisp pause notch between
+    const bounds = input.strokeSubNoteBoundaries;
+    const count = bounds.length;
+    let segIdx = count - 1;
+    for (let i = 0; i < count; i++) {
+      if (currentBeat < (bounds[i + 1] ?? effectiveEndBeat)) {
+        segIdx = i;
+        break;
+      }
+    }
+    const segStart = bounds[segIdx];
+    const segEnd = iEnd(bounds, segIdx, effectiveEndBeat);
+    const localP = clamp((currentBeat - segStart) / Math.max(0.01, segEnd - segStart), 0, 1);
+    const drawP = clamp(localP / 0.82, 0, 1);
+    const localEase = drawP * drawP * (3 - 2 * drawP);
+    const baseStart = (segStart - primaryStroke.bowStrokeStartBeat) / effectiveSpanBeats;
+    const baseEnd = (segEnd - primaryStroke.bowStrokeStartBeat) / effectiveSpanBeats;
+    eased = clamp(baseStart + (baseEnd - baseStart) * localEase, 0, 1);
+  } else {
+    eased =
+      progress < 0.08
+        ? (progress / 0.08) * (progress / 0.08) * 0.08
+        : progress > 0.92
+          ? 1 - ((1 - progress) / 0.08) * ((1 - progress) / 0.08) * 0.08
+          : progress;
+  }
+
+  let targetU = state.strokeStartU + (state.strokeEndU - state.strokeStartU) * eased;
+  const targetLiftY =
+    primaryStroke.articulation === 'pizzicato'
+      ? 0.22
+      : !isPlaying
+        ? 0.008
+        : primaryStroke.articulation === 'spiccato'
+          ? 0.008 + (1 - Math.sin(progress * Math.PI)) * 0.09
+          : 0.006;
+
+  // Enforce hard on-string monotonicity invariant: never move opposite bowDirection while hair is on string
+  const uRate = 1 - Math.exp(-dt / 0.032);
+  let nextU = state.currentU + (targetU - state.currentU) * uRate;
+  if (primaryStroke.articulation !== 'tremolo' && state.currentLiftY < 0.035) {
+    if (bowDir === 'down' && nextU < state.currentU) {
+      nextU = state.currentU;
+      targetU = Math.max(targetU, state.currentU);
+    } else if (bowDir === 'up' && nextU > state.currentU) {
+      nextU = state.currentU;
+      targetU = Math.min(targetU, state.currentU);
+    }
+  }
+  state.currentU = nextU;
+
+  const liftRate = 1 - Math.exp(-dt / 0.055);
+  state.currentLiftY += (targetLiftY - state.currentLiftY) * liftRate;
+
+  return {
+    targetU,
+    targetLiftY,
+    u: state.currentU,
+    liftY: state.currentLiftY,
+    bowDirection: bowDir,
+    physics,
+    inRetakeArc: false,
+    strokeProgress: progress,
+    suppressFriction: primaryStroke.articulation === 'pizzicato' || !isPlaying,
+  };
+}
+
+function iEnd(bounds: readonly number[], segIdx: number, fallbackEnd: number): number {
+  const next = bounds[segIdx + 1];
+  return next !== undefined && next > bounds[segIdx] ? next : fallbackEnd;
+}

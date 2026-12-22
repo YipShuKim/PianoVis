@@ -1,11 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 
 const { outputFiles } = buildSync({
   entryPoints: [fileURLToPath(new URL('../src/utils/violinFingering.ts', import.meta.url))],
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'esm',
+});
+
+const { outputFiles: bowPhysicsOut } = buildSync({
+  entryPoints: [fileURLToPath(new URL('../src/utils/violinBowPhysics.ts', import.meta.url))],
   bundle: true,
   write: false,
   platform: 'node',
@@ -21,6 +31,15 @@ const {
 } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 );
+
+const {
+  createInitialBowKinematicState,
+  stepBowKinematics,
+} = await import(
+  `data:text/javascript;base64,${Buffer.from(bowPhysicsOut[0].contents).toString('base64')}`
+);
+
+const SCORES_DIR = fileURLToPath(new URL('../public/violin-scores', import.meta.url));
 
 function makeNote(id, midi, startBeat, durationBeats = 0.5, velocity = 0.78) {
   return {
@@ -406,4 +425,304 @@ test('planViolinPerformance preserves input note order and is strictly determini
     runA.map((p) => p.noteId),
     ['n-late', 'n-early', 'n-mid'],
   );
+});
+
+function simulateBowOverPlans(plans, bpm, maxBeats = Infinity) {
+  const sorted = [...plans].sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
+  const state = createInitialBowKinematicState();
+  const dt = 1 / 60;
+  const beatStep = (bpm / 60) * dt;
+  const endBeat = Math.min(
+    maxBeats,
+    Math.max(...sorted.map((p) => p.startBeat + p.durationBeats)) + 0.25,
+  );
+
+  let onStringBackwardJumps = 0;
+  let onStringTeleports = 0;
+  const firstViolationSamples = [];
+  const retakePeakLiftByStrokeId = new Map();
+  let prevU = null;
+  let prevStrokeId = -1;
+  let prevDir = null;
+  let maxLiftDuringTransition = 0;
+  let activeRetakeTarget = -1;
+
+  for (let beat = 0; beat <= endBeat; beat += beatStep) {
+    let primary = null;
+    for (let i = 0; i < sorted.length; i++) {
+      const p = sorted[i];
+      if (p.startBeat > beat + 0.01) break;
+      if (p.startBeat + p.durationBeats >= beat - 0.01) {
+        primary = p;
+        break;
+      }
+    }
+
+    let nextStroke = null;
+    let prevStrokeEndBeat = null;
+    const subBounds = [];
+    if (primary) {
+      let lastBound = -1;
+      for (let i = 0; i < sorted.length; i++) {
+        const p = sorted[i];
+        if (p.bowStrokeId === primary.bowStrokeId) {
+          if (primary.bowStrokeType === 'hooked' && Math.abs(p.startBeat - lastBound) > 1e-3) {
+            subBounds.push(p.startBeat);
+            lastBound = p.startBeat;
+          }
+          continue;
+        }
+        if (p.bowStrokeStartBeat >= primary.bowStrokeEndBeat - 0.05) {
+          nextStroke = p;
+          break;
+        }
+      }
+    } else {
+      for (let i = 0; i < sorted.length; i++) {
+        const p = sorted[i];
+        if (p.startBeat > beat) {
+          nextStroke = p;
+          break;
+        }
+        const eb = p.bowStrokeEndBeat;
+        if (prevStrokeEndBeat === null || eb > prevStrokeEndBeat) prevStrokeEndBeat = eb;
+      }
+    }
+
+    const out = stepBowKinematics(state, {
+      dt,
+      currentBeat: beat,
+      effectiveBpm: bpm,
+      isPlaying: true,
+      primaryStroke: primary,
+      nextStroke,
+      prevStrokeEndBeat,
+      strokeSubNoteBoundaries: subBounds.length >= 2 ? subBounds : undefined,
+    });
+
+    if (out.inRetakeArc && nextStroke?.bowRetakeBefore) {
+      activeRetakeTarget = nextStroke.bowStrokeId;
+      if (out.liftY > maxLiftDuringTransition) maxLiftDuringTransition = out.liftY;
+    }
+
+    if (primary) {
+      if (primary.bowStrokeId !== prevStrokeId) {
+        if (primary.bowRetakeBefore && activeRetakeTarget === primary.bowStrokeId) {
+          retakePeakLiftByStrokeId.set(primary.bowStrokeId, maxLiftDuringTransition);
+        }
+        maxLiftDuringTransition = 0;
+        activeRetakeTarget = -1;
+        prevStrokeId = primary.bowStrokeId;
+        prevDir = primary.bowDirection;
+      }
+
+      if (
+        prevU !== null &&
+        !out.inRetakeArc &&
+        out.liftY < 0.03 &&
+        primary.articulation !== 'tremolo' &&
+        primary.articulation !== 'pizzicato' &&
+        prevDir === primary.bowDirection
+      ) {
+        const du = out.u - prevU;
+        if (Math.abs(du) > 0.15) {
+          onStringTeleports++;
+          if (firstViolationSamples.length < 5) {
+            firstViolationSamples.push({ beat, du, u: out.u, prevU, liftY: out.liftY, dir: primary.bowDirection });
+          }
+        }
+        if ((primary.bowDirection === 'down' && du < -0.002) || (primary.bowDirection === 'up' && du > 0.002)) {
+          onStringBackwardJumps++;
+          if (firstViolationSamples.length < 5) {
+            firstViolationSamples.push({ beat, du, u: out.u, prevU, liftY: out.liftY, dir: primary.bowDirection });
+          }
+        }
+      }
+    }
+
+    prevU = out.u;
+  }
+
+  return { onStringBackwardJumps, onStringTeleports, firstViolationSamples, retakePeakLiftByStrokeId };
+}
+
+test('pachelbel-canon-violin Bar 1 alternates down/up cleanly and all 593 notes have zero on-string jumps', () => {
+  const canon = JSON.parse(fs.readFileSync(path.join(SCORES_DIR, 'vcl-pachelbel-canon.json'), 'utf8'));
+  assert.equal(canon.notes.length, 593);
+
+  const plans = planViolinPerformance(canon.notes, {
+    tempoBpm: 60,
+    category: 'classical',
+    timeSignature: { numerator: 4, denominator: 4 },
+    sourceRepo: canon.sourceRepo,
+    bowingSource: canon.bowingSource,
+  });
+
+  // Bar 1: F#5 -> E5 -> D5 -> C#5 must alternate down/up/down/up with NO auto-slur
+  assert.deepEqual(
+    plans.slice(0, 4).map((p) => p.bowDirection),
+    ['down', 'up', 'down', 'up'],
+  );
+  assert.deepEqual(
+    plans.slice(0, 4).map((p) => p.slurGroupId),
+    [undefined, undefined, undefined, undefined],
+  );
+  assert.equal(plans[0].bowingSource, 'algorithm');
+  assert.deepEqual(
+    plans.slice(0, 4).map((p) => p.bowStrokeId),
+    [1, 2, 3, 4],
+  );
+
+  // Full 593-note kinematic simulation: ZERO backward jumps & ZERO teleports on string
+  const sim = simulateBowOverPlans(plans, 60);
+  assert.equal(
+    sim.onStringBackwardJumps,
+    0,
+    `Unexpected on-string backward jumps: ${JSON.stringify(sim.firstViolationSamples)}`,
+  );
+  assert.equal(
+    sim.onStringTeleports,
+    0,
+    `Unexpected on-string teleports: ${JSON.stringify(sim.firstViolationSamples)}`,
+  );
+});
+
+test('3-tier bowing priority: Tier 1 authoritative score, Tier 2 unverified repair, Tier 3 meter-aware algorithm', () => {
+  // Tier 1: Authoritative score slurs, explicit consecutive down-bows, hooked bowing, pizzicato
+  const tier1Notes = [
+    { ...makeNote('a0', 62, 0.0, 0.5, 0.8), bowDirection: 'down', slurGroupId: 1, articulation: 'tenuto' },
+    { ...makeNote('a1', 64, 0.5, 0.5, 0.8), slurGroupId: 1, articulation: 'tenuto' },
+    { ...makeNote('a2', 66, 1.0, 1.0, 0.85), bowDirection: 'down' },
+    { ...makeNote('a3', 67, 2.0, 1.0, 0.85), bowDirection: 'down' }, // explicit authoritative consecutive down-bow retake
+    { ...makeNote('a4', 69, 3.0, 1.0, 0.72), articulation: 'pizzicato' },
+  ];
+  const t1Plans = planViolinPerformance(tier1Notes, {
+    tempoBpm: 84,
+    category: 'classical',
+    timeSignature: { numerator: 4, denominator: 4 },
+    bowingSource: 'authoritative',
+  });
+  assert.equal(t1Plans[0].bowingSource, 'score');
+  assert.equal(t1Plans[0].bowStrokeType, 'hooked');
+  assert.equal(t1Plans[0].bowStrokeId, t1Plans[1].bowStrokeId);
+  assert.equal(t1Plans[0].bowDirection, 'down');
+  assert.equal(t1Plans[1].bowDirection, 'down');
+  assert.equal(t1Plans[2].bowDirection, 'down');
+  assert.equal(t1Plans[3].bowDirection, 'down');
+  assert.equal(t1Plans[3].bowRetakeBefore, true);
+  assert.equal(t1Plans[3].bowStrokeType, 'retake');
+  assert.equal(t1Plans[4].articulation, 'pizzicato');
+
+  // Verify airborne circular lift on authoritative consecutive down-bow retake (a2 -> a3)
+  const simT1 = simulateBowOverPlans(t1Plans, 84);
+  assert.equal(simT1.onStringBackwardJumps, 0);
+  const peakLift = simT1.retakePeakLiftByStrokeId.get(t1Plans[3].bowStrokeId) ?? 0;
+  assert.ok(peakLift >= 0.15, `Expected airborne retake lift >= 0.15, got ${peakLift}`);
+
+  // Tier 2: Unverified web XML with corrupted rest-spanning slur & rapid impossible down-bows
+  const tier2Notes = [
+    { ...makeNote('u0', 69, 0.0, 0.5, 0.75), bowDirection: 'down', slurGroupId: 9 },
+    { ...makeNote('u1', 71, 1.0, 0.5, 0.75), bowDirection: 'down', slurGroupId: 9 }, // 0.5-beat rest inside slur!
+    { ...makeNote('u2', 73, 1.5, 0.25, 0.75), bowDirection: 'down' },
+    { ...makeNote('u3', 74, 1.75, 0.25, 0.75), bowDirection: 'down' }, // 0ms gap forced down->down!
+  ];
+  const t2Plans = planViolinPerformance(tier2Notes, {
+    tempoBpm: 120,
+    category: 'pop',
+    timeSignature: { numerator: 4, denominator: 4 },
+    bowingSource: 'unverified',
+  });
+  assert.equal(t2Plans[0].bowingSource, 'repaired');
+  assert.equal(t2Plans[0].slurGroupId, undefined, 'Slur spanning >0.15-beat rest must be split');
+  assert.notEqual(
+    t2Plans[2].bowDirection,
+    t2Plans[3].bowDirection,
+    'Impossible rapid unslurred same-direction mark must be repaired to alternate',
+  );
+
+  // Tier 3: Meter-aware 3/4 with pickup & 6/8 compound meter
+  const waltzPickup = [
+    makeNote('w0', 69, 0.0, 1.0, 0.72), // pickup beat -> up-bow
+    makeNote('w1', 74, 1.0, 1.0, 0.8),  // Bar 1 beat 1 -> down-bow
+    makeNote('w2', 73, 2.0, 1.0, 0.74), // Bar 1 beat 2 -> up-bow
+    makeNote('w3', 71, 3.0, 1.0, 0.74), // Bar 1 beat 3 -> down-bow (NOT strong beat retake)
+  ];
+  const waltzPlans = planViolinPerformance(waltzPickup, {
+    tempoBpm: 112,
+    category: 'classical',
+    timeSignature: { numerator: 3, denominator: 4 },
+    pickupBeats: 1,
+    bowingSource: 'none',
+  });
+  assert.deepEqual(
+    waltzPlans.map((p) => p.bowDirection),
+    ['up', 'down', 'up', 'down'],
+  );
+
+  const jig68 = [
+    makeNote('j0', 69, 0.0, 0.5, 0.72), // pickup eighth -> up-bow
+    makeNote('j1', 74, 0.5, 0.5, 0.8),  // Bar 1 beat 1 -> down-bow
+    makeNote('j2', 76, 1.0, 0.5, 0.74),
+    makeNote('j3', 78, 1.5, 0.5, 0.74),
+    makeNote('j4', 79, 2.0, 0.5, 0.76), // second dotted-quarter pulse (beat 4 of 6/8)
+    makeNote('j5', 78, 2.5, 0.5, 0.74),
+  ];
+  const jigPlans = planViolinPerformance(jig68, {
+    tempoBpm: 120,
+    category: 'beginner',
+    timeSignature: { numerator: 6, denominator: 8 },
+    pickupBeats: 0.5,
+    bowingSource: 'none',
+  });
+  assert.equal(jigPlans[0].bowDirection, 'up');
+  assert.equal(jigPlans[1].bowDirection, 'down');
+  assert.equal(
+    jigPlans[3].slurGroupId === undefined || jigPlans[3].slurGroupId !== jigPlans[4].slurGroupId,
+    true,
+    '6/8 auto-slur must not bridge across dotted-quarter pulse boundary',
+  );
+
+  // Instant pause damping check
+  const pauseState = createInitialBowKinematicState();
+  const pausedOut = stepBowKinematics(pauseState, {
+    dt: 1 / 60,
+    currentBeat: 0.25,
+    effectiveBpm: 84,
+    isPlaying: false,
+    primaryStroke: t1Plans[0],
+    nextStroke: t1Plans[2],
+    prevStrokeEndBeat: null,
+  });
+  assert.equal(pausedOut.suppressFriction, true);
+});
+
+test('real-score bow kinematic simulation has zero on-string teleports across Bach Chaconne, Vivaldi Spring, and Kreutzer No. 2', () => {
+  const cases = [
+    { file: 'vcl-bach-bwv1004-5-chaconne.json', bpm: 60, cat: 'classical', ts: { numerator: 3, denominator: 4 }, maxBeats: 64 },
+    { file: 'vcl-vivaldi-spring-1.json', bpm: 108, cat: 'classical', ts: { numerator: 4, denominator: 4 }, maxBeats: 64 },
+    { file: 'vet-kreutzer-02.json', bpm: 112, cat: 'etude', ts: { numerator: 4, denominator: 4 }, maxBeats: 64 },
+  ];
+
+  for (const c of cases) {
+    const score = JSON.parse(fs.readFileSync(path.join(SCORES_DIR, c.file), 'utf8'));
+    const plans = planViolinPerformance(score.notes, {
+      tempoBpm: c.bpm,
+      category: c.cat,
+      timeSignature: c.ts,
+      pickupBeats: score.pickupBeats,
+      sourceRepo: score.sourceRepo,
+      bowingSource: score.bowingSource,
+    });
+    const sim = simulateBowOverPlans(plans, c.bpm, c.maxBeats);
+    assert.equal(
+      sim.onStringBackwardJumps,
+      0,
+      `${c.file}: unexpected on-string backward jumps: ${JSON.stringify(sim.firstViolationSamples)}`,
+    );
+    assert.equal(
+      sim.onStringTeleports,
+      0,
+      `${c.file}: unexpected on-string teleports: ${JSON.stringify(sim.firstViolationSamples)}`,
+    );
+  }
 });

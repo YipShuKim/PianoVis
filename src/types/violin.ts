@@ -15,6 +15,9 @@ export type ViolinStringName = 'G' | 'D' | 'A' | 'E';
 /** Left-hand finger: 0 = open string, 1 = index, 2 = middle, 3 = ring, 4 = pinky. */
 export type ViolinFinger = 0 | 1 | 2 | 3 | 4;
 export type BowDirection = 'down' | 'up';
+export type BowStrokeType = 'normal' | 'slur' | 'hooked' | 'retake';
+export type ViolinBowingSource = 'score' | 'repaired' | 'algorithm';
+export type ViolinScoreBowingTrust = 'authoritative' | 'unverified' | 'none';
 export type ViolinArticulation =
   | 'legato'
   | 'detache'
@@ -47,6 +50,18 @@ export interface ViolinNotePlan {
   bowDirection: BowDirection;
   slurGroupId?: number;
   articulation: ViolinArticulation;
+  /** Deterministic sequential bow-stroke ID shared across all notes in a continuous stroke/slur/chord. */
+  bowStrokeId: number;
+  /** Beat where this bow stroke begins. */
+  bowStrokeStartBeat: number;
+  /** Beat where this bow stroke ends. */
+  bowStrokeEndBeat: number;
+  /** Kind of bow stroke: normal alternating, continuous slur, hooked bow, or post-retake stroke. */
+  bowStrokeType?: BowStrokeType;
+  /** True when the bow must lift off the string and circular-retake before this stroke begins. */
+  bowRetakeBefore?: boolean;
+  /** Origin of bowing decisions for this note. */
+  bowingSource?: ViolinBowingSource;
   /** Normalized expressive vibrato depth [0..1]. */
   vibratoDepth: number;
   isDoubleStop?: boolean;
@@ -82,6 +97,7 @@ export interface ViolinSongCatalogEntry {
   maxPolyphony?: number;
   chordCount?: number;
   sourceRepo?: string;
+  bowingSource?: ViolinScoreBowingTrust;
   popularityScore?: number;
   names?: SongNames;
   year?: string;
@@ -97,6 +113,8 @@ export interface ViolinSongDefinition extends SongDefinition {
   violinCategory: ViolinCategory;
   detailedIntroEn?: string;
   practiceTipsEn?: string[];
+  sourceRepo?: string;
+  bowingSource?: ViolinScoreBowingTrust;
   violinPlans?: ViolinNotePlan[];
 }
 

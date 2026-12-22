@@ -15,6 +15,7 @@ import {
   parseMxlToViolinNotes,
   parseKernToViolinNotes,
   parseAbcToViolinNotes,
+  parseCapriceExcerptMarkings,
   normalizeAndAuditViolinScore,
 } from './violin_score_parser.mjs';
 
@@ -836,6 +837,11 @@ test('ViolinSheetMusicView engraves polyphonic 2/3/4-note chords without collisi
     const plans = planViolinPerformance(song.notes, {
       tempoBpm: song.bpm,
       category: song.violinCategory,
+      timeSignature: song.timeSignature,
+      timeSignatureChanges: song.timeSignatureChanges,
+      pickupBeats: song.pickupBeats,
+      sourceRepo: song.sourceRepo,
+      bowingSource: song.bowingSource,
     });
     assert.equal(plans.length, song.notes.length, `${slug}: 1:1 plan count`);
 
@@ -1027,4 +1033,77 @@ test('ViolinSheetMusicView engraves polyphonic 2/3/4-note chords without collisi
     true,
     'Test suite must verify viewport windowing on a >24-system violin masterpiece',
   );
+});
+
+test('violin_score_parser extracts bow directions, slurs, articulations, and pizzicato across XML, kern, ABC, and caprice JSON', () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+  <score-partwise version="3.1">
+    <part-list><score-part id="P1"><part-name>Violin</part-name></score-part></part-list>
+    <part id="P1">
+      <measure number="1">
+        <attributes><divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+        <note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration>
+          <notations><technical><down-bow/></technical><slur type="start" number="1"/></notations>
+        </note>
+        <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration>
+          <notations><articulations><tenuto/></articulations><slur type="stop" number="1"/></notations>
+        </note>
+        <note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration>
+          <notations><technical><up-bow/></technical><articulations><staccato/></articulations></notations>
+        </note>
+        <direction><direction-type><words>pizz.</words></direction-type></direction>
+        <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration></note>
+      </measure>
+    </part>
+  </score-partwise>`;
+  const px = parseMusicXmlToViolinNotes(xml);
+  assert.equal(px.notes[0].bowDirection, 'down');
+  assert.equal(px.notes[0].slurGroupId, 1);
+  assert.equal(px.notes[1].slurGroupId, 1);
+  assert.equal(px.notes[1].articulation, 'tenuto');
+  assert.equal(px.notes[2].bowDirection, 'up');
+  assert.equal(px.notes[2].articulation, 'staccato');
+  assert.equal(px.notes[3].articulation, 'pizzicato');
+
+  const krn = [
+    '**kern',
+    '*M4/4',
+    '=1',
+    '(8a\'',
+    '8b~)',
+    '4cc^',
+    '*-',
+  ].join('\n');
+  const pk = parseKernToViolinNotes(krn);
+  assert.equal(pk.notes[0].slurGroupId, 1);
+  assert.equal(pk.notes[0].articulation, 'staccato');
+  assert.equal(pk.notes[1].slurGroupId, 1);
+  assert.equal(pk.notes[1].articulation, 'tenuto');
+  assert.equal(pk.notes[2].articulation, 'accent');
+
+  const abc = [
+    'X:1',
+    'T:Bow Test',
+    'M:4/4',
+    'L:1/8',
+    'K:D',
+    'u(de) v.f !tenuto!g |',
+  ].join('\n');
+  const pa = parseAbcToViolinNotes(abc);
+  assert.equal(pa.notes[0].bowDirection, 'down');
+  assert.equal(pa.notes[0].slurGroupId, 1);
+  assert.equal(pa.notes[1].slurGroupId, 1);
+  assert.equal(pa.notes[2].bowDirection, 'up');
+  assert.equal(pa.notes[2].articulation, 'staccato');
+  assert.equal(pa.notes[3].articulation, 'tenuto');
+
+  const cap = parseCapriceExcerptMarkings({
+    timeSignature: { beats: 3, beatValue: 4 },
+    bars: ['eb/4:1 f/4:1 eb/4:1 d/4:1'],
+    slurs: [[0, 0, 0, 2]],
+  });
+  assert.equal(cap.notes[0].slurGroupId, 1);
+  assert.equal(cap.notes[1].slurGroupId, 1);
+  assert.equal(cap.notes[2].slurGroupId, 1);
+  assert.equal(cap.notes[3].slurGroupId, undefined);
 });

@@ -916,6 +916,7 @@ export class ViolinSceneManager {
       activePlans,
       this.latestManualNotes,
       settings,
+      this.latestPlans,
     );
 
     const highwayAnimating = this.highway.update(

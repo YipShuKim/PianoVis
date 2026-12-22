@@ -483,6 +483,66 @@ function getTagText(xml, tag) {
   return m ? decodeXmlEntities(m[1].trim()) : '';
 }
 
+function extractXmlNoteMarkings(inner, pizzActive) {
+  let bowDirection;
+  if (/<down-bow\b/i.test(inner)) bowDirection = 'down';
+  else if (/<up-bow\b/i.test(inner)) bowDirection = 'up';
+
+  let articulation;
+  if (/<tremolo\b/i.test(inner)) articulation = 'tremolo';
+  else if (/<spiccato\b/i.test(inner)) articulation = 'spiccato';
+  else if (/<staccatissimo\b/i.test(inner) || /<staccato\b/i.test(inner)) articulation = 'staccato';
+  else if (/<strong-accent\b/i.test(inner)) articulation = 'marcato';
+  else if (/<accent\b/i.test(inner)) articulation = 'accent';
+  else if (/<tenuto\b/i.test(inner)) articulation = 'tenuto';
+  else if (pizzActive) articulation = 'pizzicato';
+
+  const slurs = [];
+  const slurRe = /<slur\b([^>]*)\/?\s*>/gi;
+  let sm;
+  while ((sm = slurRe.exec(inner)) !== null) {
+    const attrs = sm[1] || '';
+    const typeMatch = /\btype\s*=\s*["'](start|stop|continue)["']/i.exec(attrs);
+    if (!typeMatch) continue;
+    const numMatch = /\bnumber\s*=\s*["']([^"']+)["']/i.exec(attrs);
+    slurs.push({
+      type: typeMatch[1].toLowerCase(),
+      number: numMatch ? numMatch[1] : '1',
+    });
+  }
+
+  return { bowDirection, articulation, slurs };
+}
+
+function finalizeSlurGroups(notes) {
+  const counts = new Map();
+  for (const n of notes) {
+    if (n.slurGroupId !== undefined) {
+      const onsetKey = Math.round(n.startBeat * 64);
+      let set = counts.get(n.slurGroupId);
+      if (!set) {
+        set = new Set();
+        counts.set(n.slurGroupId, set);
+      }
+      set.add(onsetKey);
+    }
+  }
+  const remap = new Map();
+  let nextId = 1;
+  for (const n of notes) {
+    if (n.slurGroupId === undefined) continue;
+    const onsetSet = counts.get(n.slurGroupId);
+    if (!onsetSet || onsetSet.size < 2) {
+      delete n.slurGroupId;
+      continue;
+    }
+    if (!remap.has(n.slurGroupId)) {
+      remap.set(n.slurGroupId, nextId++);
+    }
+    n.slurGroupId = remap.get(n.slurGroupId);
+  }
+}
+
 export function parseMusicXmlToViolinNotes(xmlInput, opts = {}) {
   const xml = toText(xmlInput);
   const transposeSemis = (opts.transposeOctaves ?? 0) * 12 + (opts.transposeSemitones ?? 0);
@@ -544,6 +604,11 @@ export function parseMusicXmlToViolinNotes(xmlInput, opts = {}) {
   const dynamics = [];
   const notes = [];
   const openTies = new Map(); // `${voice}:${midi}` -> noteObj
+  let nextRawSlurId = 1;
+  const openSlurs = new Map(); // `${voice}:${slurNum}` -> rawSlurId
+  const activeSlurStackByVoice = new Map(); // voice -> rawSlurId[]
+  const lastChordMarkByVoice = new Map(); // voice -> { bowDirection, slurGroupId, articulation }
+  let pizzActive = false;
 
   const measureRe = /<measure\b([^>]*)>([\s\S]*?)<\/measure>/gi;
   let mm;
@@ -643,6 +708,13 @@ export function parseMusicXmlToViolinNotes(xmlInput, opts = {}) {
             });
           }
         }
+        const wordsRe = /<words\b[^>]*>([\s\S]*?)<\/words>/gi;
+        let wm;
+        while ((wm = wordsRe.exec(inner)) !== null) {
+          const txt = decodeXmlEntities(wm[1] || '').toLowerCase();
+          if (/\bpizz(?:\.|icato)?\b/.test(txt)) pizzActive = true;
+          else if (/\barco\b/.test(txt)) pizzActive = false;
+        }
       } else if (tag === 'backup') {
         const dur = Number(getTagText(inner, 'duration') || '0');
         cursorDivs = Math.max(0, cursorDivs - dur);
@@ -696,6 +768,69 @@ export function parseMusicXmlToViolinNotes(xmlInput, opts = {}) {
         const tieStop = /<(?:tie|tied)\b[^>]*\btype\s*=\s*["']stop["']/i.test(inner);
         const tieKey = `${voice}:${midi}`;
 
+        const mark = extractXmlNoteMarkings(inner, pizzActive);
+        let noteBowDirection = mark.bowDirection;
+        let noteArticulation = mark.articulation;
+        let noteSlurGroupId;
+
+        if (!isChord) {
+          let stack = activeSlurStackByVoice.get(voice);
+          if (!stack) {
+            stack = [];
+            activeSlurStackByVoice.set(voice, stack);
+          }
+
+          // Process stops against previously open slurs before overwriting same slur number on start
+          const stopsThisNote = [];
+          const startsThisNote = [];
+          for (const sl of mark.slurs) {
+            const key = `${voice}:${sl.number}`;
+            if (sl.type === 'stop') {
+              const prevId = openSlurs.get(key);
+              if (prevId !== undefined) stopsThisNote.push({ key, id: prevId });
+            } else if (sl.type === 'start') {
+              startsThisNote.push(key);
+            }
+          }
+
+          if (stopsThisNote.length > 0 && startsThisNote.length === 0) {
+            // Note closes an active slur: keep it inside the closing slur, then pop
+            noteSlurGroupId = stack.length > 0 ? stack[stack.length - 1] : stopsThisNote[0].id;
+            for (const st of stopsThisNote) {
+              openSlurs.delete(st.key);
+              const idx = stack.indexOf(st.id);
+              if (idx >= 0) stack.splice(idx, 1);
+            }
+          } else {
+            for (const st of stopsThisNote) {
+              openSlurs.delete(st.key);
+              const idx = stack.indexOf(st.id);
+              if (idx >= 0) stack.splice(idx, 1);
+            }
+            for (const key of startsThisNote) {
+              const id = nextRawSlurId++;
+              openSlurs.set(key, id);
+              stack.push(id);
+            }
+            if (stack.length > 0) {
+              noteSlurGroupId = stack[stack.length - 1];
+            }
+          }
+
+          lastChordMarkByVoice.set(voice, {
+            bowDirection: noteBowDirection,
+            slurGroupId: noteSlurGroupId,
+            articulation: noteArticulation,
+          });
+        } else {
+          const anchorMark = lastChordMarkByVoice.get(voice);
+          if (anchorMark) {
+            if (!noteBowDirection) noteBowDirection = anchorMark.bowDirection;
+            if (noteSlurGroupId === undefined) noteSlurGroupId = anchorMark.slurGroupId;
+            if (!noteArticulation) noteArticulation = anchorMark.articulation;
+          }
+        }
+
         if (tieStop && openTies.has(tieKey)) {
           const prevNote = openTies.get(tieKey);
           prevNote.durationBeats = startBeat + durationBeats - prevNote.startBeat;
@@ -711,6 +846,9 @@ export function parseMusicXmlToViolinNotes(xmlInput, opts = {}) {
             durationBeats,
             velocity: velMap[activeDyn] ?? 0.76,
             ...(accidental ? { accidental } : {}),
+            ...(noteBowDirection ? { bowDirection: noteBowDirection } : {}),
+            ...(noteSlurGroupId !== undefined ? { slurGroupId: noteSlurGroupId } : {}),
+            ...(noteArticulation ? { articulation: noteArticulation } : {}),
           };
           notes.push(noteObj);
           if (tieStart) {
@@ -733,6 +871,8 @@ export function parseMusicXmlToViolinNotes(xmlInput, opts = {}) {
     measureStartBeat += actualBeats > 0.001 ? actualBeats : expectedBeats;
     measureIdx++;
   }
+
+  finalizeSlurGroups(notes);
 
   return {
     title: getTagText(xml, 'work-title') || getTagText(xml, 'movement-title') || '',
@@ -908,6 +1048,8 @@ export function parseKernToViolinNotes(krnInput, opts = {}) {
 
   const notes = [];
   const dynamics = [];
+  let nextRawSlurId = 1;
+  const slurStackBySpine = new Map(); // colIndex -> rawSlurId[]
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -1066,6 +1208,26 @@ export function parseKernToViolinNotes(krnInput, opts = {}) {
         const tieStop = sub.includes(']') || tieCont;
         const tieKey = `${i}:${midi}`;
 
+        let stack = slurStackBySpine.get(i);
+        if (!stack) {
+          stack = [];
+          slurStackBySpine.set(i, stack);
+        }
+        const openParens = (sub.match(/\(/g) || []).length;
+        const closeParens = (sub.match(/\)/g) || []).length;
+        for (let k = 0; k < openParens; k++) {
+          stack.push(nextRawSlurId++);
+        }
+        const noteSlurGroupId = stack.length > 0 ? stack[stack.length - 1] : undefined;
+        for (let k = 0; k < closeParens; k++) {
+          if (stack.length > 0) stack.pop();
+        }
+
+        let noteArticulation;
+        if (sub.includes("'")) noteArticulation = 'staccato';
+        else if (sub.includes('~')) noteArticulation = 'tenuto';
+        else if (sub.includes('^')) noteArticulation = 'accent';
+
         if (tieStop && openTies.has(tieKey)) {
           const prevNote = openTies.get(tieKey);
           prevNote.durationBeats = startBeat + dur - prevNote.startBeat;
@@ -1081,6 +1243,8 @@ export function parseKernToViolinNotes(krnInput, opts = {}) {
             durationBeats: dur,
             velocity: velMap[activeDyn] ?? 0.76,
             ...(pitch.accidental ? { accidental: pitch.accidental } : {}),
+            ...(noteSlurGroupId !== undefined ? { slurGroupId: noteSlurGroupId } : {}),
+            ...(noteArticulation ? { articulation: noteArticulation } : {}),
           };
           notes.push(noteObj);
           if (tieStart || tieCont) {
@@ -1092,6 +1256,8 @@ export function parseKernToViolinNotes(krnInput, opts = {}) {
       cursors[i] = startBeat + stepDur;
     }
   }
+
+  finalizeSlurGroups(notes);
 
   return {
     title,
@@ -1243,6 +1409,11 @@ export function parseAbcToViolinNotes(abcInput, opts = {}) {
   let tupletRemaining = 0;
   let tupletScale = 1;
   let nextBrokenScale = 1;
+  let nextRawSlurId = 1;
+  const slurStack = [];
+  let pendingArticulation;
+  let pendingBowDirection;
+  let pizzActive = false;
 
   let i = 0;
   const n = body.length;
@@ -1331,10 +1502,48 @@ export function parseAbcToViolinNotes(abcInput, opts = {}) {
       let dec = '';
       while (i < n && body[i] !== delim) dec += body[i++];
       i++;
-      const norm = normalizeDynamicToken(dec);
+      const decLow = dec.trim().toLowerCase();
+      const norm = normalizeDynamicToken(decLow);
       if (norm) {
         dynamics.push({ beat: Number(cursor.toFixed(4)), marking: norm });
+      } else if (decLow === 'downbow') {
+        pendingBowDirection = 'down';
+      } else if (decLow === 'upbow') {
+        pendingBowDirection = 'up';
+      } else if (decLow === 'staccato' || decLow === 'wedge') {
+        pendingArticulation = 'staccato';
+      } else if (decLow === 'tenuto') {
+        pendingArticulation = 'tenuto';
+      } else if (decLow === 'accent' || decLow === '>' || decLow === 'emphasis') {
+        pendingArticulation = 'accent';
+      } else if (decLow === 'marcato') {
+        pendingArticulation = 'marcato';
+      } else if (decLow === 'pizz' || decLow === 'pizz.') {
+        pizzActive = true;
+      } else if (decLow === 'arco') {
+        pizzActive = false;
       }
+      continue;
+    }
+
+    // ABC staccato dot '.' before note
+    if (ch === '.') {
+      pendingArticulation = 'staccato';
+      i++;
+      continue;
+    }
+
+    // ABC bowing shorthand 'u' (down-bow) / 'v' (up-bow) before note
+    if (ch === 'u' || ch === 'v') {
+      pendingBowDirection = ch === 'u' ? 'down' : 'up';
+      i++;
+      continue;
+    }
+
+    // Closing slur ')'
+    if (ch === ')') {
+      if (slurStack.length > 0) slurStack.pop();
+      i++;
       continue;
     }
 
@@ -1397,6 +1606,11 @@ export function parseAbcToViolinNotes(abcInput, opts = {}) {
 
         const activeDyn = dynamics.length > 0 ? dynamics[dynamics.length - 1].marking : 'mf';
         const velMap = { pp: 0.34, p: 0.48, mp: 0.62, mf: 0.76, f: 0.86, ff: 0.94 };
+        const activeSlurId = slurStack.length > 0 ? slurStack[slurStack.length - 1] : undefined;
+        const noteArt = pendingArticulation ?? (pizzActive ? 'pizzicato' : undefined);
+        const noteBow = pendingBowDirection;
+        pendingArticulation = undefined;
+        pendingBowDirection = undefined;
         for (const cp of chordPitches) {
           if (openTies.has(cp.midi)) {
             const prev = openTies.get(cp.midi);
@@ -1409,6 +1623,9 @@ export function parseAbcToViolinNotes(abcInput, opts = {}) {
               durationBeats: dur,
               velocity: velMap[activeDyn] ?? 0.76,
               ...(cp.accidental ? { accidental: cp.accidental } : {}),
+              ...(noteBow ? { bowDirection: noteBow } : {}),
+              ...(activeSlurId !== undefined ? { slurGroupId: activeSlurId } : {}),
+              ...(noteArt ? { articulation: noteArt } : {}),
             };
             notes.push(noteObj);
             if (cp.tie || chordTie) openTies.set(cp.midi, noteObj);
@@ -1419,12 +1636,17 @@ export function parseAbcToViolinNotes(abcInput, opts = {}) {
       continue;
     }
 
-    // Tuplet (3
-    if (ch === '(' && i + 1 < n && /[2-9]/.test(body[i + 1])) {
-      const p = Number(body[i + 1]);
-      i += 2;
-      tupletRemaining = p;
-      tupletScale = p === 3 ? 2 / 3 : p === 2 ? 3 / 2 : 2 / p;
+    // Tuplet (3 or Slur start (
+    if (ch === '(') {
+      if (i + 1 < n && /[2-9]/.test(body[i + 1])) {
+        const p = Number(body[i + 1]);
+        i += 2;
+        tupletRemaining = p;
+        tupletScale = p === 3 ? 2 / 3 : p === 2 ? 3 / 2 : 2 / p;
+      } else {
+        slurStack.push(nextRawSlurId++);
+        i++;
+      }
       continue;
     }
 
@@ -1488,6 +1710,12 @@ export function parseAbcToViolinNotes(abcInput, opts = {}) {
         }
       }
 
+      const activeSlurId = slurStack.length > 0 ? slurStack[slurStack.length - 1] : undefined;
+      const noteArt = pendingArticulation ?? (pizzActive ? 'pizzicato' : undefined);
+      const noteBow = pendingBowDirection;
+      pendingArticulation = undefined;
+      pendingBowDirection = undefined;
+
       if (openTies.has(nt.midi)) {
         const prev = openTies.get(nt.midi);
         prev.durationBeats = cursor + dur - prev.startBeat;
@@ -1501,6 +1729,9 @@ export function parseAbcToViolinNotes(abcInput, opts = {}) {
           durationBeats: dur,
           velocity: velMap[activeDyn] ?? 0.76,
           ...(nt.accidental ? { accidental: nt.accidental } : {}),
+          ...(noteBow ? { bowDirection: noteBow } : {}),
+          ...(activeSlurId !== undefined ? { slurGroupId: activeSlurId } : {}),
+          ...(noteArt ? { articulation: noteArt } : {}),
         };
         notes.push(noteObj);
         if (nt.tie) openTies.set(nt.midi, noteObj);
@@ -1512,6 +1743,8 @@ export function parseAbcToViolinNotes(abcInput, opts = {}) {
     i++;
   }
 
+  finalizeSlurGroups(notes);
+
   return {
     title,
     composer,
@@ -1522,6 +1755,102 @@ export function parseAbcToViolinNotes(abcInput, opts = {}) {
     notes,
     dynamics,
   };
+}
+
+/**
+ * Extracts score-authored note markings (slurs, bow directions, articulations)
+ * from a Schirmer/Ricordi JSON excerpt (e.g. caprice-studio books).
+ */
+export function parseCapriceExcerptMarkings(excerpt) {
+  const bars = Array.isArray(excerpt?.bars) ? excerpt.bars : [];
+  const rawSlurs = Array.isArray(excerpt?.slurs) ? excerpt.slurs : [];
+  const rawTs = excerpt?.timeSignature;
+  let tsNum = 4;
+  let tsDen = 4;
+  if (rawTs && typeof rawTs === 'object') {
+    tsNum = Number(rawTs.beats ?? rawTs.numerator ?? 4);
+    tsDen = Number(rawTs.beatValue ?? rawTs.denominator ?? 4);
+  } else {
+    const parts = String(rawTs || '4/4').split('/').map(Number);
+    if (parts[0] > 0) tsNum = parts[0];
+    if (parts[1] > 0) tsDen = parts[1];
+  }
+  const beatsPerMeasure = (tsNum > 0 ? tsNum : 4) * (4 / (tsDen > 0 ? tsDen : 4));
+
+  const noteTokensByBar = [];
+  let maxBarDurUnits = 0;
+
+  for (let b = 0; b < bars.length; b++) {
+    const tokens = String(bars[b] || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    let barUnits = 0;
+    const barEntries = [];
+    for (let t = 0; t < tokens.length; t++) {
+      const tok = tokens[t];
+      const mDur = /:([0-9.]+)/.exec(tok);
+      const units = mDur ? Number(mDur[1]) : 1;
+      barEntries.push({ tok, units, offsetUnits: barUnits, tokIndex: t });
+      barUnits += units;
+    }
+    if (barUnits > maxBarDurUnits) maxBarDurUnits = barUnits;
+    noteTokensByBar.push({ barUnits, entries: barEntries });
+  }
+
+  const unitBeats = maxBarDurUnits > 0 ? beatsPerMeasure / maxBarDurUnits : 0.25;
+  const slurByBarTok = new Map();
+  let nextSlurId = 1;
+  for (const s of rawSlurs) {
+    if (!Array.isArray(s) || s.length < 4) continue;
+    const [sb, st, eb, et] = s.map(Number);
+    if (!Number.isFinite(sb) || !Number.isFinite(eb)) continue;
+    const sid = nextSlurId++;
+    for (let b = Math.max(0, sb); b <= Math.min(bars.length - 1, eb); b++) {
+      const barInfo = noteTokensByBar[b];
+      if (!barInfo) continue;
+      const fromT = b === sb ? Math.max(0, st) : 0;
+      const toT = b === eb ? Math.min(barInfo.entries.length - 1, et) : barInfo.entries.length - 1;
+      for (let t = fromT; t <= toT; t++) {
+        slurByBarTok.set(`${b}:${t}`, sid);
+      }
+    }
+  }
+
+  const notes = [];
+  let cursorBeat = 0;
+  for (let b = 0; b < noteTokensByBar.length; b++) {
+    const barInfo = noteTokensByBar[b];
+    for (const ent of barInfo.entries) {
+      const startBeat = cursorBeat + ent.offsetUnits * unitBeats;
+      const durBeats = ent.units * unitBeats;
+      if (/^R:/i.test(ent.tok)) continue;
+      const mainPart = ent.tok.split(':')[0].split('@')[0];
+      const pitchToks = mainPart.split('+').filter(Boolean);
+      const slurId = slurByBarTok.get(`${b}:${ent.tokIndex}`);
+      const bowDirection = /down/i.test(ent.tok)
+        ? 'down'
+        : /up/i.test(ent.tok)
+          ? 'up'
+          : undefined;
+      for (const pt of pitchToks) {
+        const pm = /^([a-gA-G])([#b]?)\/(-?\d+)$/.exec(pt.trim());
+        if (!pm) continue;
+        const step = pm[1].toUpperCase();
+        const alter = pm[2] === '#' ? 1 : pm[2] === 'b' ? -1 : 0;
+        const octave = Number(pm[3]);
+        const midi = (octave + 1) * 12 + STEP_TO_PC[step] + alter;
+        const item = { midi, startBeat, durationBeats: durBeats };
+        if (slurId !== undefined) item.slurGroupId = slurId;
+        if (bowDirection) item.bowDirection = bowDirection;
+        notes.push(item);
+      }
+    }
+    cursorBeat += barInfo.barUnits * unitBeats;
+  }
+
+  finalizeSlurGroups(notes);
+  return { notes };
 }
 
 /* ==========================================================================
@@ -1705,6 +2034,9 @@ export function normalizeAndAuditViolinScore(input, opts = {}) {
       durationBeats,
       velocity: Number(vel.toFixed(3)),
       accidental: n.accidental,
+      bowDirection: n.bowDirection,
+      slurGroupId: n.slurGroupId,
+      articulation: n.articulation,
     });
   }
 
@@ -1783,8 +2115,13 @@ export function normalizeAndAuditViolinScore(input, opts = {}) {
       finger: inferFallbackFinger(n.midi),
     };
     if (n.accidental) ev.accidental = n.accidental;
+    if (n.bowDirection === 'down' || n.bowDirection === 'up') ev.bowDirection = n.bowDirection;
+    if (n.slurGroupId !== undefined) ev.slurGroupId = n.slurGroupId;
+    if (n.articulation) ev.articulation = n.articulation;
     return ev;
   });
+
+  finalizeSlurGroups(finalNotes);
 
   if (finalNotes.length < 16) {
     issues.push(`Too few playable notes (${finalNotes.length} < 16)`);
@@ -1875,6 +2212,7 @@ export function normalizeAndAuditViolinScore(input, opts = {}) {
     totalBeats,
     ...(pickupBeats !== undefined ? { pickupBeats } : {}),
     ...(timeSignatureChanges ? { timeSignatureChanges } : {}),
+    ...(input.bowingSource ? { bowingSource: input.bowingSource } : {}),
     preview: previewNotes,
     previewNotes,
   };

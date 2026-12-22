@@ -88,6 +88,12 @@ export interface NoteEvent {
   isCrossover?: boolean;
   /** Optional microtonal pitch offset in cents (e.g. -50 for a quarter-flat). */
   detuneCents?: number;
+  /** Optional score-authored violin bow direction (`down` = frog->tip, `up` = tip->frog). */
+  bowDirection?: 'down' | 'up';
+  /** Optional score-authored slur group identifier shared across notes in the same slur. */
+  slurGroupId?: number;
+  /** Optional score-authored articulation marking (e.g. staccato, spiccato, tenuto, accent, marcato, pizzicato, tremolo). */
+  articulation?: string;
 }
 
 export interface PedalEvent {

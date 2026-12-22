@@ -879,7 +879,6 @@ enum HandPlanner {
             attacks: attacks,
             sign: sign,
             fast: fast,
-            suggest: suggest,
             hints: &hints
         )
         return hints
@@ -891,17 +890,20 @@ enum HandPlanner {
         hints: inout [String: Int]
     ) {
         guard !poses.isEmpty else { return }
-        let tops = poses.map { $0.notes[$0.notes.count - 1] }
+        let tops: [PlannedContact?] = poses.map { $0.notes.last }
         func connects(_ idx: Int) -> Bool {
             fast(idx)
                 && idx + 1 < poses.count
-                && tops[idx + 1].startBeat == poses[idx + 1].beat
-                && abs(tops[idx + 1].midi - tops[idx].midi) == 1
+                && {
+                    guard let cur = tops[idx], let next = tops[idx + 1] else { return false }
+                    return next.startBeat == poses[idx + 1].beat
+                        && abs(next.midi - cur.midi) == 1
+                }()
         }
         var i = 0
         while i < poses.count {
             defer { i += 1 }
-            if tops[i].startBeat != poses[i].beat || !connects(i) { continue }
+            guard let firstTop = tops[i], firstTop.startBeat == poses[i].beat, connects(i) else { continue }
             var end = i
             var chords = poses[i].notes.count == 3 ? 1 : 0
             while connects(end) {
@@ -910,7 +912,7 @@ enum HandPlanner {
             }
             if end - i >= 6 && chords >= 2 {
                 for k in i...end {
-                    let top = tops[k]
+                    guard let top = tops[k] else { continue }
                     let black = PianoStageMetrics.keySpec(for: top.midi).isBlack
                     let lowerWhite = top.midi > PianoStageMetrics.minMidi
                         && !PianoStageMetrics.keySpec(for: top.midi - 1).isBlack
@@ -930,9 +932,16 @@ enum HandPlanner {
         attacks: [PlannedContact?],
         sign: Int,
         fast: (Int) -> Bool,
-        suggest: (Int, [Int]) -> Void,
         hints: inout [String: Int]
     ) {
+        func suggest(_ start: Int, _ digits: [Int]) {
+            for (j, finger) in digits.enumerated() {
+                let target = start + j
+                if target >= 0 && target < attacks.count, let attack = attacks[target] {
+                    hints[attack.id] = finger
+                }
+            }
+        }
         func pitch(_ idx: Int) -> Double {
             guard idx >= 0 && idx < attacks.count, let attack = attacks[idx] else { return .nan }
             return Double(attack.midi)
@@ -2697,6 +2706,9 @@ final class TranslucentHands3DNode: SCNNode {
         let badgeMaterials: [SCNMaterial]
         var badgeAssignedKeys: [String] = ["", "", "", "", ""]
         var badgeOpacities: [Float] = [0, 0, 0, 0, 0]
+        var badgeLastAppliedOpacities: [Float] = [-1, -1, -1, -1, -1]
+        var badgeLastAppliedPositions: [SIMD3<Float>] = Array(repeating: SIMD3<Float>(repeating: .nan), count: 5)
+        var badgeLastAppliedScales: [SIMD3<Float>] = Array(repeating: SIMD3<Float>(repeating: .nan), count: 5)
         var badgeHoldTimers: [Float] = [0, 0, 0, 0, 0]
 
         init(hand: Hand, loaded: LoadedHandRig, auraImage: UIImage) {
@@ -2730,7 +2742,7 @@ final class TranslucentHands3DNode: SCNNode {
             var builtBadgeNodes: [SCNNode] = []
             var builtBadgeMats: [SCNMaterial] = []
             for idx in 0..<5 {
-                let aPlane = auraPlaneTemplate.copy() as! SCNPlane
+                let aPlane = (auraPlaneTemplate.copy() as? SCNPlane) ?? SCNPlane(width: 1.0, height: 1.0)
                 let aMat = SCNMaterial()
                 aMat.lightingModel = .constant
                 aMat.diffuse.contents = auraImage
@@ -2747,7 +2759,7 @@ final class TranslucentHands3DNode: SCNNode {
                 builtAuraNodes.append(aNode)
                 builtAuraMats.append(aMat)
 
-                let bPlane = badgePlaneTemplate.copy() as! SCNPlane
+                let bPlane = (badgePlaneTemplate.copy() as? SCNPlane) ?? SCNPlane(width: 1.0, height: 1.0)
                 let bMat = SCNMaterial()
                 bMat.lightingModel = .constant
                 bMat.writesToDepthBuffer = false
@@ -2783,7 +2795,8 @@ final class TranslucentHands3DNode: SCNNode {
     private let leftRig: HandRigState
     private let rightRig: HandRigState
     private let auraImage: UIImage
-    private var badgeTextureCache: [String: (image: UIImage, aspect: Float)] = [:]
+    private let badgeMetalDevice: MTLDevice? = MTLCreateSystemDefaultDevice()
+    private var badgeTextureCache: [String: (texture: Any, aspect: Float)] = [:]
     private let maxCachedBadges: Int = 180
     private var idleBreathPhase: Float = 0
     private var plannedSong: SongDefinition?
@@ -4172,21 +4185,38 @@ final class TranslucentHands3DNode: SCNNode {
                 let cacheKey = (rig.hand == .right ? "R|" : "L|") + label
                 let entry = handBadgeTexture(for: cacheKey, hand: rig.hand, text: label)
                 let badgeH: Float = 0.24
-                badgeNode.isHidden = false
-                badgeNode.simdScale = SIMD3<Float>(badgeH * entry.aspect, badgeH, 1.0)
-                badgeNode.simdPosition = SIMD3<Float>(
+                let targetScale = SIMD3<Float>(badgeH * entry.aspect, badgeH, 1.0)
+                let targetPos = SIMD3<Float>(
                     tipWorld.x,
                     max(tipWorld.y + 0.34, j1World.y + 0.20),
                     tipWorld.z - 0.02
                 )
+                if badgeNode.isHidden {
+                    badgeNode.isHidden = false
+                }
+                if rig.badgeLastAppliedScales[idx].x.isNaN
+                    || simd_distance_squared(rig.badgeLastAppliedScales[idx], targetScale) > 1e-6
+                {
+                    badgeNode.simdScale = targetScale
+                    rig.badgeLastAppliedScales[idx] = targetScale
+                }
+                if rig.badgeLastAppliedPositions[idx].x.isNaN
+                    || simd_distance_squared(rig.badgeLastAppliedPositions[idx], targetPos) > 1e-6
+                {
+                    badgeNode.simdPosition = targetPos
+                    rig.badgeLastAppliedPositions[idx] = targetPos
+                }
                 if isPlaying {
                     rig.badgeOpacities[idx] += (0.98 - rig.badgeOpacities[idx]) * (1.0 - exp(-dt / 0.025))
                 } else {
                     rig.badgeOpacities[idx] = 0.98
                 }
-                badgeNode.opacity = CGFloat(rig.badgeOpacities[idx])
+                if abs(rig.badgeOpacities[idx] - rig.badgeLastAppliedOpacities[idx]) > 0.004 {
+                    badgeNode.opacity = CGFloat(rig.badgeOpacities[idx])
+                    rig.badgeLastAppliedOpacities[idx] = rig.badgeOpacities[idx]
+                }
                 if rig.badgeAssignedKeys[idx] != cacheKey {
-                    rig.badgeMaterials[idx].diffuse.contents = entry.image
+                    rig.badgeMaterials[idx].diffuse.contents = entry.texture
                     rig.badgeAssignedKeys[idx] = cacheKey
                 }
                 rig.badgeHoldTimers[idx] = holdDuration
@@ -4199,8 +4229,11 @@ final class TranslucentHands3DNode: SCNNode {
             let frac = rig.badgeHoldTimers[idx] / holdDuration
             rig.badgeOpacities[idx] = 0.98 * frac * frac
             if rig.badgeOpacities[idx] > 0.02 {
-                badgeNode.isHidden = false
-                badgeNode.opacity = CGFloat(rig.badgeOpacities[idx])
+                if badgeNode.isHidden { badgeNode.isHidden = false }
+                if abs(rig.badgeOpacities[idx] - rig.badgeLastAppliedOpacities[idx]) > 0.004 {
+                    badgeNode.opacity = CGFloat(rig.badgeOpacities[idx])
+                    rig.badgeLastAppliedOpacities[idx] = rig.badgeOpacities[idx]
+                }
                 return
             }
         }
@@ -4219,7 +4252,7 @@ final class TranslucentHands3DNode: SCNNode {
         }
     }
 
-    private func handBadgeTexture(for cacheKey: String, hand: Hand, text: String) -> (image: UIImage, aspect: Float) {
+    private func handBadgeTexture(for cacheKey: String, hand: Hand, text: String) -> (texture: Any, aspect: Float) {
         if let existing = badgeTextureCache[cacheKey] {
             return existing
         }
@@ -4242,7 +4275,10 @@ final class TranslucentHands3DNode: SCNNode {
         let widthPx = max(heightPx, min(320, ceil(textSize.width + 52)))
         let size = CGSize(width: widthPx, height: heightPx)
 
-        let renderer = UIGraphicsImageRenderer(size: size)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
         let image = renderer.image { ctx in
             let cg = ctx.cgContext
             cg.clear(CGRect(origin: .zero, size: size))
@@ -4278,7 +4314,8 @@ final class TranslucentHands3DNode: SCNNode {
             (text as NSString).draw(in: textRect, withAttributes: attrs)
         }
 
-        let entry = (image: image, aspect: Float(widthPx / heightPx))
+        let uploaded = PianoStageMetrics.makeMetalTexture(from: image, device: badgeMetalDevice)
+        let entry = (texture: uploaded, aspect: Float(widthPx / heightPx))
         badgeTextureCache[cacheKey] = entry
         return entry
     }

@@ -122,13 +122,25 @@ private final class DisplayLinkProxy: NSObject {
     }
 }
 
+/// Lightweight HUD-only observable state updated at ~5Hz so active playback ticks
+/// never trigger full `VisualizerView` / `ControlBarView` / `PianoStage3DView` rebuilds.
+public final class PlaybackHudState: ObservableObject {
+    @Published public var currentMeasure: Int = 1
+    @Published public var currentBeatInMeasure: Double = 0
+    @Published public var currentDynamic: DynamicMarking = .mf
+    @Published public var pedalActive: Bool = false
+
+    public init() {}
+}
+
 /// High-precision CADisplayLink playback engine driving `PianoAudioEngine.shared`,
-/// `LiveFrameState` (60/120fps), and throttled SwiftUI `PlaybackSnapshot` (~15Hz).
+/// `LiveFrameState` (60/120fps), and throttled SwiftUI `PlaybackHudState` (~5Hz).
 public final class PlaybackEngine: ObservableObject {
     @Published public private(set) var snapshot: PlaybackSnapshot = .empty
     @Published public private(set) var leadMelodyNotes: [LeadMelodyNote] = []
-    @Published public private(set) var activeLeadNote: LeadMelodyNote? = nil
+    public private(set) var activeLeadNote: LeadMelodyNote? = nil
 
+    public let hudState = PlaybackHudState()
     public let liveState = LiveFrameState()
 
     private var song: SongDefinition? = nil
@@ -155,7 +167,7 @@ public final class PlaybackEngine: ObservableObject {
 
     private var displayLink: CADisplayLink? = nil
     private let beatEps: Double = 1e-6
-    private let snapshotIntervalSec: CFTimeInterval = 1.0 / 10.0
+    private let snapshotIntervalSec: CFTimeInterval = 1.0 / 5.0
 
     private var activeNotesBuffer: [NoteEvent] = []
     private var lastActiveNoteIds: [String] = []
@@ -701,11 +713,16 @@ public final class PlaybackEngine: ObservableObject {
         guard let song else {
             lastPublishedHudSignature = nil
             snapshot = .empty
+            if hudState.currentMeasure != 1 { hudState.currentMeasure = 1 }
+            if hudState.currentBeatInMeasure != 0 { hudState.currentBeatInMeasure = 0 }
+            if hudState.currentDynamic != .mf { hudState.currentDynamic = .mf }
+            if hudState.pedalActive != false { hudState.pedalActive = false }
             return
         }
 
         let bps = max(0.01, beatsPerSecond)
         let currentTimeSec = currentBeat / bps
+        let totalTimeSec = song.totalBeats / bps
         let measureInfo = MusicTheory.beatToMeasureInfo(
             beat: currentBeat,
             timeSignature: song.meta.timeSignature,
@@ -727,20 +744,43 @@ public final class PlaybackEngine: ObservableObject {
         }
         lastPublishedHudSignature = signature
 
-        snapshot = PlaybackSnapshot(
-            isPlaying: isPlaying,
-            currentBeat: currentBeat,
-            totalBeats: song.totalBeats,
-            currentTimeSec: currentTimeSec,
-            totalTimeSec: song.totalBeats / bps,
-            currentMeasure: measureInfo.measure,
-            currentBeatInMeasure: measureInfo.beatInMeasure,
-            activeNotes: liveState.activeNotes,
-            upcomingNotes: [],
-            pedalActive: liveState.pedalActive,
-            currentDynamic: currentDynamic,
-            effectiveBpm: effectiveBpm
-        )
+        // Only update coarse PlaybackSnapshot on play/pause/song/tempo transitions or explicit force;
+        // regular playback ticks update ONLY the tiny leaf PlaybackHudState properties!
+        let coarseChanged = force
+            || snapshot.isPlaying != isPlaying
+            || abs(snapshot.totalBeats - song.totalBeats) > 1e-6
+            || abs(snapshot.totalTimeSec - totalTimeSec) > 0.05
+            || abs(snapshot.effectiveBpm - effectiveBpm) > 0.05
+
+        if hudState.currentMeasure != measureInfo.measure {
+            hudState.currentMeasure = measureInfo.measure
+        }
+        if Int(floor(hudState.currentBeatInMeasure)) != Int(floor(measureInfo.beatInMeasure)) || force {
+            hudState.currentBeatInMeasure = measureInfo.beatInMeasure
+        }
+        if hudState.currentDynamic != currentDynamic {
+            hudState.currentDynamic = currentDynamic
+        }
+        if hudState.pedalActive != liveState.pedalActive {
+            hudState.pedalActive = liveState.pedalActive
+        }
+
+        if coarseChanged {
+            snapshot = PlaybackSnapshot(
+                isPlaying: isPlaying,
+                currentBeat: currentBeat,
+                totalBeats: song.totalBeats,
+                currentTimeSec: currentTimeSec,
+                totalTimeSec: totalTimeSec,
+                currentMeasure: measureInfo.measure,
+                currentBeatInMeasure: measureInfo.beatInMeasure,
+                activeNotes: liveState.activeNotes,
+                upcomingNotes: [],
+                pedalActive: liveState.pedalActive,
+                currentDynamic: currentDynamic,
+                effectiveBpm: effectiveBpm
+            )
+        }
     }
 
     // MARK: - Queries

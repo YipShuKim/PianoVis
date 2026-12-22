@@ -27,6 +27,12 @@ struct SheetMusicView: View {
         self.cachedLayout = CachedScoreLayout.layout(for: song)
     }
 
+    #if DEBUG
+    nonisolated static func auditBuildLayout(for song: SongDefinition) -> Int {
+        CachedScoreLayout.layout(for: song).notes.count
+    }
+    #endif
+
     var body: some View {
         SheetMusicRepresentable(
             song: song,
@@ -341,7 +347,8 @@ private enum SheetPalette {
         let r = CGFloat((hex >> 16) & 0xFF) / 255.0
         let g = CGFloat((hex >> 8) & 0xFF) / 255.0
         let b = CGFloat(hex & 0xFF) / 255.0
-        return CGColor(colorSpace: colorSpace, components: [r, g, b, alpha])!
+        return CGColor(colorSpace: colorSpace, components: [r, g, b, alpha])
+            ?? UIColor(red: r, green: g, blue: b, alpha: alpha).cgColor
     }
 
     static func uiColor(_ hex: UInt32, alpha: CGFloat = 1.0) -> UIColor {

@@ -120,11 +120,12 @@ struct VisualizerView: View {
                     ControlBarView(
                         song: song,
                         engine: engine,
+                        hudState: engine.hudState,
                         snapshot: engine.snapshot,
                         settings: settings,
                         metrics: metrics,
                         isEnglish: isEnglish,
-                        pedalActive: engine.snapshot.pedalActive || manualPedal,
+                        manualPedal: manualPedal,
                         onManualPedalChange: { pressed in
                             manualPedal = pressed
                             engine.setManualPedal(pressed)
@@ -510,22 +511,8 @@ struct VisualizerView: View {
         let tempoMarking = showTempoMarking
             ? MusicTheory.tempoMarkingLabel(song.meta.tempoMarking, isEnglish: isEnglish)
             : ""
-        let beatNum = Int(floor(measureInfo.beatInMeasure)) + 1
-        let beatDen = max(1, Int(ceil(measureInfo.beatsPerMeasure)))
         let tightSingleRow = metrics.isTightSingleRowHud && !compact
         let hidePrefixes = compact || tightSingleRow
-        let measureText: String
-        if measureInfo.isPickup {
-            measureText = isEnglish ? "Pickup \(beatNum)/\(beatDen)" : "弱起 \(beatNum)/\(beatDen)"
-        } else if hidePrefixes {
-            measureText = isEnglish ? "M\(measureInfo.measure)·\(beatNum)/\(beatDen)" : "\(measureInfo.measure)小节·\(beatNum)/\(beatDen)"
-        } else {
-            measureText = isEnglish ? "Bar \(measureInfo.measure) · \(beatNum)/\(beatDen)" : "第 \(measureInfo.measure) 小节 · 拍 \(beatNum)/\(beatDen)"
-        }
-        let dynamicText = (isEnglish || hidePrefixes)
-            ? snapshot.currentDynamic.rawValue
-            : MusicTheory.dynamicLabel(snapshot.currentDynamic, isEnglish: false)
-        let pedalOn = snapshot.pedalActive || manualPedal
         let badgeHeight: CGFloat = compact ? 23 : (tightSingleRow ? 24 : 26)
         let fontSize: CGFloat = compact ? 10 : (tightSingleRow ? 10.5 : 11.5)
         let badgeHorizontalPad: CGFloat = compact ? 5.5 : (tightSingleRow ? 6 : 8)
@@ -578,45 +565,20 @@ struct VisualizerView: View {
                     }
                 }
 
-                // 4. Measure / Beat
-                hudBadge(
-                    height: badgeHeight,
-                    horizontalPadding: badgeHorizontalPad,
-                    fill: Color(hex: 0xD4AF5A, opacity: theme.isDark ? 0.11 : 0.14),
-                    border: Color(hex: 0xD4AF5A, opacity: 0.28)
-                ) {
-                    Text(measureText)
-                        .font(PianoFont.mono(fontSize - 0.5, weight: .semibold))
-                        .foregroundColor(theme.isDark ? Color(hex: 0xF3DFA2) : Color(hex: 0x8C6615))
-                }
-
-                // 5. Dynamic marking (pp–ff)
-                let dynStyle = dynamicBadgeStyle(snapshot.currentDynamic)
-                hudBadge(height: badgeHeight, horizontalPadding: badgeHorizontalPad, fill: dynStyle.bg, border: dynStyle.border) {
-                    Text(dynamicText)
-                        .font(.system(size: fontSize, weight: .semibold, design: .serif))
-                        .italic()
-                        .foregroundColor(dynStyle.fg)
-                }
-
-                // 6. Sustain pedal indicator
-                if settings.showPedal {
-                    hudBadge(
-                        height: badgeHeight,
-                        horizontalPadding: badgeHorizontalPad,
-                        fill: pedalOn ? Color(hex: 0xD4AF5A, opacity: 0.22) : theme.surfaceHover.opacity(0.65),
-                        border: pedalOn ? Color(hex: 0xD4AF5A, opacity: 0.58) : theme.borderHairline
-                    ) {
-                        HStack(spacing: 3) {
-                            Image(systemName: "waveform.path.ecg")
-                                .font(.system(size: fontSize - 1, weight: .semibold))
-                            Text(isEnglish ? "Ped" : "延音")
-                                .font(.system(size: fontSize - 0.5, weight: pedalOn ? .bold : .medium))
-                        }
-                        .foregroundColor(pedalOn ? Color(hex: 0xFDE68A) : theme.textMuted)
-                    }
-                    .shadow(color: pedalOn ? Color(hex: 0xD4AF5A, opacity: 0.25) : .clear, radius: 6)
-                }
+                // 4–6. Live measure/beat, dynamic marking & sustain pedal indicator (isolated leaf view)
+                HudLiveMetricsBadgesView(
+                    hudState: engine.hudState,
+                    isPickup: measureInfo.isPickup,
+                    beatsPerMeasure: measureInfo.beatsPerMeasure,
+                    showPedal: settings.showPedal,
+                    manualPedal: manualPedal,
+                    isEnglish: isEnglish,
+                    hidePrefixes: hidePrefixes,
+                    badgeHeight: badgeHeight,
+                    fontSize: fontSize,
+                    badgeHorizontalPad: badgeHorizontalPad,
+                    spacing: compact ? 3.5 : (tightSingleRow ? 4 : 5)
+                )
             }
             .padding(.vertical, 1)
             .padding(.trailing, 14)
@@ -1116,7 +1078,7 @@ struct VisualizerView: View {
     }
 
     private func liveVelocityMeter(compact: Bool) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !engine.snapshot.isPlaying && manualActiveNotes.isEmpty)) { _ in
+        TimelineView(.animation(minimumInterval: 1.0 / 6.0, paused: !engine.snapshot.isPlaying && manualActiveNotes.isEmpty)) { _ in
             let maxVel = engine.liveState.activeNotes.reduce(0.0) { max($0, $1.velocity) }
             let clamped = CGFloat(min(1.0, max(0.0, maxVel)))
 
@@ -1140,7 +1102,6 @@ struct VisualizerView: View {
                                 )
                             )
                             .frame(width: max(0, geo.size.width * clamped))
-                            .animation(.linear(duration: 0.08), value: clamped)
                     }
                 }
                 .frame(width: compact ? 76 : 96, height: 5)
@@ -1364,6 +1325,116 @@ private struct TopHudCameraAvoidanceLayout: Layout {
             anchor: .topLeading,
             proposal: ProposedViewSize(width: rightSize.width, height: rightSize.height)
         )
+    }
+}
+
+private struct HudLiveMetricsBadgesView: View {
+    @Environment(\.pianoTheme) private var theme
+    @ObservedObject var hudState: PlaybackHudState
+
+    let isPickup: Bool
+    let beatsPerMeasure: Double
+    let showPedal: Bool
+    let manualPedal: Bool
+    let isEnglish: Bool
+    let hidePrefixes: Bool
+    let badgeHeight: CGFloat
+    let fontSize: CGFloat
+    let badgeHorizontalPad: CGFloat
+    let spacing: CGFloat
+
+    var body: some View {
+        let beatNum = Int(floor(hudState.currentBeatInMeasure)) + 1
+        let beatDen = max(1, Int(ceil(beatsPerMeasure)))
+        let measureText: String
+        if isPickup {
+            measureText = isEnglish ? "Pickup \(beatNum)/\(beatDen)" : "弱起 \(beatNum)/\(beatDen)"
+        } else if hidePrefixes {
+            measureText = isEnglish ? "M\(hudState.currentMeasure)·\(beatNum)/\(beatDen)" : "\(hudState.currentMeasure)小节·\(beatNum)/\(beatDen)"
+        } else {
+            measureText = isEnglish ? "Bar \(hudState.currentMeasure) · \(beatNum)/\(beatDen)" : "第 \(hudState.currentMeasure) 小节 · 拍 \(beatNum)/\(beatDen)"
+        }
+        let dynamicText = (isEnglish || hidePrefixes)
+            ? hudState.currentDynamic.rawValue
+            : MusicTheory.dynamicLabel(hudState.currentDynamic, isEnglish: false)
+        let pedalOn = hudState.pedalActive || manualPedal
+        let dynStyle = style(for: hudState.currentDynamic)
+
+        return HStack(spacing: spacing) {
+            badgePill(
+                fill: Color(hex: 0xD4AF5A, opacity: theme.isDark ? 0.11 : 0.14),
+                border: Color(hex: 0xD4AF5A, opacity: 0.28)
+            ) {
+                Text(measureText)
+                    .font(PianoFont.mono(fontSize - 0.5, weight: .semibold))
+                    .foregroundColor(theme.isDark ? Color(hex: 0xF3DFA2) : Color(hex: 0x8C6615))
+            }
+
+            badgePill(fill: dynStyle.bg, border: dynStyle.border) {
+                Text(dynamicText)
+                    .font(.system(size: fontSize, weight: .semibold, design: .serif))
+                    .italic()
+                    .foregroundColor(dynStyle.fg)
+            }
+
+            if showPedal {
+                badgePill(
+                    fill: pedalOn ? Color(hex: 0xD4AF5A, opacity: 0.22) : theme.surfaceHover.opacity(0.65),
+                    border: pedalOn ? Color(hex: 0xD4AF5A, opacity: 0.58) : theme.borderHairline
+                ) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "waveform.path.ecg")
+                            .font(.system(size: fontSize - 1, weight: .semibold))
+                        Text(isEnglish ? "Ped" : "延音")
+                            .font(.system(size: fontSize - 0.5, weight: pedalOn ? .bold : .medium))
+                    }
+                    .foregroundColor(pedalOn ? Color(hex: 0xFDE68A) : theme.textMuted)
+                }
+            }
+        }
+    }
+
+    private func badgePill<Content: View>(
+        fill: Color,
+        border: Color,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, badgeHorizontalPad)
+            .frame(height: badgeHeight)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(fill)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(border, lineWidth: 0.8)
+            )
+    }
+
+    private func style(for dynamic: DynamicMarking) -> (fg: Color, bg: Color, border: Color) {
+        switch dynamic {
+        case .pp, .p:
+            return (
+                theme.leftHandBright,
+                Color(hex: 0x38BDF8, opacity: theme.isDark ? 0.11 : 0.14),
+                Color(hex: 0x38BDF8, opacity: 0.30)
+            )
+        case .mp, .mf:
+            return (
+                theme.textPrimary,
+                theme.surfaceHover.opacity(0.75),
+                theme.borderHairline
+            )
+        case .f, .ff:
+            return (
+                theme.rightHandBright,
+                Color(hex: 0xF59E0B, opacity: theme.isDark ? 0.15 : 0.16),
+                Color(hex: 0xF59E0B, opacity: 0.38)
+            )
+        }
     }
 }
 

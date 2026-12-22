@@ -352,10 +352,26 @@ final class AppViewModel: ObservableObject {
         var demoMode: VisualMode?
         var demoSeekBeat: Double?
         var demoOrientation: OrientationMode?
+        #if DEBUG
+        var auditCatalog = false
+        var auditOutPath: String?
+        #endif
 
         var idx = 0
         while idx < args.count {
             let arg = args[idx]
+            #if DEBUG
+            if arg == "-auditCatalog" {
+                auditCatalog = true
+                idx += 1
+                continue
+            }
+            if arg == "-auditOut", idx + 1 < args.count {
+                auditOutPath = args[idx + 1]
+                idx += 2
+                continue
+            }
+            #endif
             if arg == "-demoSong", idx + 1 < args.count {
                 demoSongId = args[idx + 1]
                 idx += 2
@@ -383,6 +399,63 @@ final class AppViewModel: ObservableObject {
             }
             idx += 1
         }
+
+        #if DEBUG
+        if auditCatalog {
+            let entries = catalogEntries
+            let outPath = auditOutPath
+            Task.detached(priority: .userInitiated) {
+                let start = CFAbsoluteTimeGetCurrent()
+                var ok = 0
+                var failed = 0
+                var failures: [String] = []
+                for (index, entry) in entries.enumerated() {
+                    if index > 0 && index % 32 == 0 {
+                        await ScoreLoader.shared.clearCache()
+                    }
+                    do {
+                        let score = try await ScoreLoader.shared.loadScore(for: entry)
+                        let def = SongDefinition(meta: entry, score: score)
+                        _ = LeadMelodyExtractor.extract(from: def).count
+                        _ = SheetMusicView.auditBuildLayout(for: def)
+                        if entry.id == "twinkle-variations" || entry.id == "la-campanella" || index % 10 == 0 {
+                            _ = HandPlanner.computePlannedHands(
+                                songId: entry.id,
+                                bpm: entry.bpm,
+                                notes: score.notes,
+                                pedalEvents: score.pedalEvents,
+                                mode: .left
+                            )
+                            _ = HandPlanner.computePlannedHands(
+                                songId: entry.id,
+                                bpm: entry.bpm,
+                                notes: score.notes,
+                                pedalEvents: score.pedalEvents,
+                                mode: .right
+                            )
+                        }
+                        ok += 1
+                    } catch {
+                        failed += 1
+                        failures.append("\(entry.id): \(error.localizedDescription)")
+                    }
+                }
+                let elapsed = CFAbsoluteTimeGetCurrent() - start
+                var lines: [String] = [
+                    String(format: "[CATALOG_AUDIT] total=%d ok=%d failed=%d elapsed=%.2fs", entries.count, ok, failed, elapsed)
+                ]
+                lines.append(contentsOf: failures.prefix(40))
+                let report = lines.joined(separator: "\n") + "\n"
+                if let outPath {
+                    try? report.write(toFile: outPath, atomically: true, encoding: .utf8)
+                }
+                print(report, terminator: "")
+                fflush(stdout)
+                exit(failed == 0 ? 0 : 1)
+            }
+            return
+        }
+        #endif
 
         if let demoOrientation {
             OrientationManager.shared.applyDemoOrientation(demoOrientation)

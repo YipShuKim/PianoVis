@@ -253,14 +253,15 @@ final class WaterfallNotes3DNode: SCNNode {
                 self.layout = .quad
             }
 
+            let slots = WaterfallNotes3DNode.ringSlotCount
             let byteStride = floatStride * MemoryLayout<Float>.size
             let byteCount = maxVertices * byteStride
 
             if let mtlDevice = device {
                 var allAllocated = true
                 var bufs: [MTLBuffer] = []
-                bufs.reserveCapacity(WaterfallNotes3DNode.ringSlotCount)
-                for _ in 0..<WaterfallNotes3DNode.ringSlotCount {
+                bufs.reserveCapacity(slots)
+                for _ in 0..<slots {
                     guard let buf = mtlDevice.makeBuffer(length: byteCount, options: .storageModeShared) else {
                         allAllocated = false
                         break
@@ -270,12 +271,11 @@ final class WaterfallNotes3DNode: SCNNode {
                 if allAllocated {
                     self.metalBuffers = bufs
                     self.usesMetalRing = true
-                    self.geometries.reserveCapacity(WaterfallNotes3DNode.ringSlotCount)
-                    self.elements.reserveCapacity(WaterfallNotes3DNode.ringSlotCount)
-                    for slot in 0..<WaterfallNotes3DNode.ringSlotCount {
-                        let buf = bufs[slot]
+                    self.geometries.reserveCapacity(slots)
+                    self.elements.reserveCapacity(slots)
+                    for slot in 0..<slots {
                         let sources = Self.makeBufferSources(
-                            buffer: buf,
+                            buffer: bufs[slot],
                             vertexCount: maxVertices,
                             byteStride: byteStride,
                             hasNormal: hasNormal
@@ -297,7 +297,7 @@ final class WaterfallNotes3DNode: SCNNode {
             }
 
             self.usesMetalRing = false
-            self.fallbackDatas = (0..<WaterfallNotes3DNode.ringSlotCount).map { _ in
+            self.fallbackDatas = (0..<slots).map { _ in
                 Data(count: byteCount)
             }
         }
@@ -321,6 +321,7 @@ final class WaterfallNotes3DNode: SCNNode {
             if usesMetalRing {
                 let floatPtr = metalBuffers[slotIndex].contents().bindMemory(to: Float.self, capacity: totalFloats)
                 writer(floatPtr)
+                // Always keep primitiveRange.location == 0 (SceneKit Metal breaks on non-zero location).
                 elements[slotIndex].primitiveRange = NSRange(location: 0, length: primCount)
                 if node.geometry !== geometries[slotIndex] {
                     node.geometry = geometries[slotIndex]
@@ -516,7 +517,8 @@ final class WaterfallNotes3DNode: SCNNode {
     private(set) var isAnimatingFade: Bool = false
 
     // Dynamic pill badge texture cache keyed by "L|text" / "R|text" (only for non-finger modes)
-    private var badgeTextureCache: [String: (image: UIImage, aspect: Float)] = [:]
+    private let badgeMetalDevice: MTLDevice? = MTLCreateSystemDefaultDevice()
+    private var badgeTextureCache: [String: (texture: Any, aspect: Float)] = [:]
     private let maxCachedBadges: Int = 280
 
     // Chord symbol lookup cache (recomputed once per song / hand-mode change)
@@ -964,7 +966,7 @@ final class WaterfallNotes3DNode: SCNNode {
                                     badgeNode.opacity = CGFloat(badgeAlpha)
                                 }
                                 if chordBadgeAssignedKeys[usedChordBadges] != cacheKey {
-                                    chordBadgeMaterials[usedChordBadges].diffuse.contents = badgeEntry.image
+                                    chordBadgeMaterials[usedChordBadges].diffuse.contents = badgeEntry.texture
                                     chordBadgeAssignedKeys[usedChordBadges] = cacheKey
                                 }
                                 usedChordBadges += 1
@@ -1471,7 +1473,7 @@ final class WaterfallNotes3DNode: SCNNode {
         chordBadgeLastOpacity = Array(repeating: -1, count: Self.chordBadgePoolSize)
 
         for idx in 0..<Self.chordBadgePoolSize {
-            let plane = templatePlane.copy() as! SCNPlane
+            let plane = (templatePlane.copy() as? SCNPlane) ?? SCNPlane(width: templatePlane.width, height: templatePlane.height)
             let mat = SCNMaterial()
             mat.lightingModel = .constant
             mat.writesToDepthBuffer = false
@@ -1859,7 +1861,7 @@ final class WaterfallNotes3DNode: SCNNode {
         }
     }
 
-    private func badgeTexture(for cacheKey: String, hand: Hand, text: String) -> (image: UIImage, aspect: Float) {
+    private func badgeTexture(for cacheKey: String, hand: Hand, text: String) -> (texture: Any, aspect: Float) {
         if let existing = badgeTextureCache[cacheKey] {
             return existing
         }
@@ -1881,7 +1883,10 @@ final class WaterfallNotes3DNode: SCNNode {
         let widthPx = max(heightPx, min(360, ceil(textSize.width + 48)))
         let size = CGSize(width: widthPx, height: heightPx)
 
-        let renderer = UIGraphicsImageRenderer(size: size)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
         let image = renderer.image { ctx in
             let cg = ctx.cgContext
             cg.clear(CGRect(origin: .zero, size: size))
@@ -1911,7 +1916,8 @@ final class WaterfallNotes3DNode: SCNNode {
             (text as NSString).draw(in: textRect, withAttributes: attrs)
         }
 
-        let entry = (image: image, aspect: Float(widthPx / heightPx))
+        let uploaded = PianoStageMetrics.makeMetalTexture(from: image, device: badgeMetalDevice)
+        let entry = (texture: uploaded, aspect: Float(widthPx / heightPx))
         badgeTextureCache[cacheKey] = entry
         return entry
     }

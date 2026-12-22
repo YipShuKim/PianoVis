@@ -4,12 +4,13 @@ struct ControlBarView: View {
     @Environment(\.pianoTheme) private var theme
 
     let song: SongDefinition
-    @ObservedObject var engine: PlaybackEngine
+    let engine: PlaybackEngine
+    let hudState: PlaybackHudState
     let snapshot: PlaybackSnapshot
     let settings: VisualizerSettings
     let metrics: AdaptiveLayoutMetrics
     let isEnglish: Bool
-    let pedalActive: Bool
+    let manualPedal: Bool
     let onManualPedalChange: (Bool) -> Void
     let onTogglePlay: () -> Void
     let onRestart: () -> Void
@@ -27,11 +28,12 @@ struct ControlBarView: View {
     init(
         song: SongDefinition,
         engine: PlaybackEngine,
+        hudState: PlaybackHudState,
         snapshot: PlaybackSnapshot,
         settings: VisualizerSettings,
         metrics: AdaptiveLayoutMetrics,
         isEnglish: Bool,
-        pedalActive: Bool,
+        manualPedal: Bool,
         onManualPedalChange: @escaping (Bool) -> Void,
         onTogglePlay: @escaping () -> Void,
         onRestart: @escaping () -> Void,
@@ -41,11 +43,12 @@ struct ControlBarView: View {
     ) {
         self.song = song
         self.engine = engine
+        self.hudState = hudState
         self.snapshot = snapshot
         self.settings = settings
         self.metrics = metrics
         self.isEnglish = isEnglish
-        self.pedalActive = pedalActive
+        self.manualPedal = manualPedal
         self.onManualPedalChange = onManualPedalChange
         self.onTogglePlay = onTogglePlay
         self.onRestart = onRestart
@@ -124,7 +127,6 @@ struct ControlBarView: View {
                 .fill(Color(hex: 0xD4AF5A, opacity: theme.isDark ? 0.28 : 0.34))
                 .frame(height: 1)
         }
-        .shadow(color: Color.black.opacity(theme.isDark ? 0.48 : 0.10), radius: 14, x: 0, y: -4)
     }
 
     private var controlBarBackground: some View {
@@ -142,7 +144,7 @@ struct ControlBarView: View {
     // MARK: - 120-Bar Hand-Colored Waveform Timeline Scrubber
 
     private var waveformTimelineRow: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: !snapshot.isPlaying && !isScrubbing)) { _ in
+        TimelineView(.animation(minimumInterval: isScrubbing ? (1.0 / 30.0) : (1.0 / 4.0), paused: !snapshot.isPlaying && !isScrubbing)) { _ in
             let liveBeat = isScrubbing ? scrubBeat : engine.liveState.currentBeat
             let ratio = CGFloat(min(1.0, max(0.0, liveBeat / safeTotalBeats)))
             let liveTimeSec = (snapshot.totalTimeSec > 0)
@@ -188,10 +190,8 @@ struct ControlBarView: View {
                                     .resizable()
                                     .interpolation(.none)
                                     .frame(width: trackWidth, height: trackHeight)
-                                    .mask(alignment: .leading) {
-                                        Rectangle()
-                                            .frame(width: playheadX, height: trackHeight)
-                                    }
+                                    .frame(width: playheadX, height: trackHeight, alignment: .leading)
+                                    .clipped()
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             }
                         }
@@ -375,8 +375,9 @@ struct ControlBarView: View {
                     if showSeparators {
                         verticalSeparator
                     }
-                    PedalLyreView(
-                        pedalActive: pedalActive,
+                    PedalLyreObserverView(
+                        hudState: hudState,
+                        manualPedal: manualPedal,
                         isEnglish: isEnglish,
                         compact: isMediumWide,
                         onManualPedalChange: onManualPedalChange
@@ -424,8 +425,9 @@ struct ControlBarView: View {
                 )
                 Spacer(minLength: 6)
                 if settings.showPedal {
-                    PedalLyreView(
-                        pedalActive: pedalActive,
+                    PedalLyreObserverView(
+                        hudState: hudState,
+                        manualPedal: manualPedal,
                         isEnglish: isEnglish,
                         compact: compactRow1,
                         onManualPedalChange: onManualPedalChange
@@ -485,8 +487,9 @@ struct ControlBarView: View {
 
             // Keep docked frameless brass 3-pedal lyre pinned visibly on landscape!
             if settings.showPedal {
-                PedalLyreView(
-                    pedalActive: pedalActive,
+                PedalLyreObserverView(
+                    hudState: hudState,
+                    manualPedal: manualPedal,
                     isEnglish: isEnglish,
                     compact: true,
                     onManualPedalChange: onManualPedalChange
@@ -510,8 +513,9 @@ struct ControlBarView: View {
                 )
                 Spacer(minLength: 2)
                 if settings.showPedal {
-                    PedalLyreView(
-                        pedalActive: pedalActive,
+                    PedalLyreObserverView(
+                        hudState: hudState,
+                        manualPedal: manualPedal,
                         isEnglish: isEnglish,
                         compact: true,
                         onManualPedalChange: onManualPedalChange
@@ -1391,5 +1395,22 @@ private struct WaveformProfile {
         }
 
         return WaveformProfile(bars: bars, ticks: ticks, pedals: pedals)
+    }
+}
+
+private struct PedalLyreObserverView: View {
+    @ObservedObject var hudState: PlaybackHudState
+    let manualPedal: Bool
+    let isEnglish: Bool
+    let compact: Bool
+    let onManualPedalChange: (Bool) -> Void
+
+    var body: some View {
+        PedalLyreView(
+            pedalActive: hudState.pedalActive || manualPedal,
+            isEnglish: isEnglish,
+            compact: compact,
+            onManualPedalChange: onManualPedalChange
+        )
     }
 }

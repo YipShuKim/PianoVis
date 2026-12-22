@@ -15,6 +15,7 @@ final class LoadedHandRig {
     let wristRestOrientation: simd_quatf
     let restAlignOrientation: simd_quatf
     let isProceduralFallback: Bool
+    private let baseEmissionIntensity: CGFloat
     private var lastAppliedOpacity: Float = -1
     private var lastAppliedRimBoost: Float = -1
 
@@ -39,16 +40,19 @@ final class LoadedHandRig {
         self.wristRestOrientation = wristRestOrientation
         self.restAlignOrientation = wristRestOrientation.inverse
         self.isProceduralFallback = isProceduralFallback
+        self.baseEmissionIntensity = hand == .right ? 0.17 : 0.20
     }
 
     func updateGlassUniforms(opacity: Float, rimBoost: Float) {
+        // Never mutate `#pragma arguments` uniforms via setValue(_:forKey:) per frame — doing so
+        // forces SceneKit to tear down SCNMTLShadable and reallocate Metal sub-buffers every tick.
         if abs(opacity - lastAppliedOpacity) > 0.004 {
             lastAppliedOpacity = opacity
-            glassMaterial.setValue(NSNumber(value: opacity), forKey: "pvOpacity")
+            glassNode.opacity = CGFloat(opacity)
         }
-        if abs(rimBoost - lastAppliedRimBoost) > 0.004 {
+        if abs(rimBoost - lastAppliedRimBoost) > 0.015 {
             lastAppliedRimBoost = rimBoost
-            glassMaterial.setValue(NSNumber(value: rimBoost), forKey: "pvRimBoost")
+            glassMaterial.emission.intensity = baseEmissionIntensity + CGFloat(rimBoost) * 0.20
         }
     }
 
@@ -209,8 +213,8 @@ enum GLBHandLoader {
         """
 
         material.shaderModifiers = [.fragment: fragmentModifier]
-        material.setValue(NSNumber(value: Float(0.88)), forKey: "pvOpacity")
-        material.setValue(NSNumber(value: Float(0.0)), forKey: "pvRimBoost")
+        material.setValue(NSNumber(value: Float(1.0)), forKey: "pvOpacity")
+        material.setValue(NSNumber(value: Float(0.10)), forKey: "pvRimBoost")
         material.setValue(NSNumber(value: Float(0.36)), forKey: "pvInteriorAlpha")
         material.setValue(NSNumber(value: Float(1.15)), forKey: "pvExposure")
         material.setValue(NSValue(scnVector3: SCNVector3(rimLin.x, rimLin.y, rimLin.z)), forKey: "pvRimColor")

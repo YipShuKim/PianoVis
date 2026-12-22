@@ -226,7 +226,7 @@ struct SolfegeRibbonView: View {
             HStack(alignment: .center, spacing: compact ? 5.5 : 7.5) {
                 solfegeSystemSwitch
 
-                TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !isPlaying)) { _ in
+                TimelineView(.animation(minimumInterval: 1.0 / 8.0, paused: !isPlaying)) { _ in
                     syllableChipsRow(phrases: phrases, beat: engine.liveState.currentBeat)
                 }
                 .allowsHitTesting(false)
@@ -236,7 +236,6 @@ struct SolfegeRibbonView: View {
             .padding(.horizontal, compact ? 6 : 8)
             .padding(.vertical, compact ? 3.5 : 4.5)
             .glassCapsule(theme: theme)
-            .shadow(color: Color.black.opacity(theme.isDark ? 0.34 : 0.08), radius: 8, y: 3)
         }
     }
 

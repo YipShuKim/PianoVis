@@ -213,6 +213,58 @@ enum PianoStageMetrics {
         let tonicPc = map[trimmed] ?? 0
         return keySignature.mode.lowercased() == "minor" ? (tonicPc + 3) % 12 : tonicPc
     }
+
+    /// Uploads a `UIImage` once into a premultiplied `RGBA8` `MTLTexture` so SceneKit never
+    /// runs `C3DBitmapFixIncorrectPremultiply` on the CPU when assigning `diffuse.contents`.
+    static func makeMetalTexture(from image: UIImage, device: MTLDevice?) -> Any {
+        guard let device, let cgImage = image.cgImage else { return image }
+        let width = cgImage.width
+        let height = cgImage.height
+        guard width > 0, height > 0 else { return image }
+        let bytesPerRow = width * 4
+        var pixelBytes = [UInt8](repeating: 0, count: bytesPerRow * height)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        let drawn = pixelBytes.withUnsafeMutableBytes { rawBuf -> Bool in
+            guard let base = rawBuf.baseAddress,
+                  let ctx = CGContext(
+                      data: base,
+                      width: width,
+                      height: height,
+                      bitsPerComponent: 8,
+                      bytesPerRow: bytesPerRow,
+                      space: colorSpace,
+                      bitmapInfo: bitmapInfo
+                  )
+            else {
+                return false
+            }
+            ctx.clear(CGRect(x: 0, y: 0, width: width, height: height))
+            ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return image }
+        let desc = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba8Unorm,
+            width: width,
+            height: height,
+            mipmapped: false
+        )
+        desc.usage = .shaderRead
+        desc.storageMode = .shared
+        guard let texture = device.makeTexture(descriptor: desc) else { return image }
+        pixelBytes.withUnsafeBytes { rawBuf in
+            if let base = rawBuf.baseAddress {
+                texture.replace(
+                    region: MTLRegionMake2D(0, 0, width, height),
+                    mipmapLevel: 0,
+                    withBytes: base,
+                    bytesPerRow: bytesPerRow
+                )
+            }
+        }
+        return texture
+    }
 }
 
 /// High-craft 88-key 3D concert grand piano node with satin ebony chassis (`#283142`),
@@ -231,13 +283,9 @@ final class PianoKeyboard3DNode: SCNNode {
         let midi: Int
         let spec: PianoStageMetrics.KeyGeometrySpec
         let batchSlotIndex: Int
-        let pivotNode: SCNNode
-        let meshNode: SCNNode
-        let accentStripNode: SCNNode
-        var activeMaterial: SCNMaterial?
-        var accentMaterial: SCNMaterial?
-        var isUsingActiveMaterial: Bool = false
-        var isInRestingBatch: Bool = true
+        let vertexStart: Int
+        let vertexCount: Int
+        let pivotY: Float
         let maxDipAngle: Float
         let leverArm: Float
 
@@ -251,25 +299,30 @@ final class PianoKeyboard3DNode: SCNNode {
         var targetOwner: KeyVisualOwner = .none
         var activeOwner: KeyVisualOwner = .none
         var wasPressed: Bool = false
-        var lastAppliedAngle: Float = -1
-        var lastAppliedPress: Float = -1
-        var lastAppliedGlow: Float = -1
+        var lastAppliedAngle: Float = 0
+        var lastAppliedPress: Float = 0
+        var lastAppliedGlow: Float = 0
         var lastAppliedOwner: KeyVisualOwner = .none
+        var isLit: Bool = false
+        var stripVisible: Bool = false
+        var stripColor: SIMD3<Float> = SIMD3<Float>(0.988, 0.827, 0.302)
+        var stripAlpha: Float = 0
 
         init(
             midi: Int,
             spec: PianoStageMetrics.KeyGeometrySpec,
             batchSlotIndex: Int,
-            pivotNode: SCNNode,
-            meshNode: SCNNode,
-            accentStripNode: SCNNode
+            vertexStart: Int,
+            vertexCount: Int
         ) {
             self.midi = midi
             self.spec = spec
             self.batchSlotIndex = batchSlotIndex
-            self.pivotNode = pivotNode
-            self.meshNode = meshNode
-            self.accentStripNode = accentStripNode
+            self.vertexStart = vertexStart
+            self.vertexCount = vertexCount
+            self.pivotY = spec.isBlack
+                ? (PianoStageMetrics.whiteKeyTopY + PianoStageMetrics.blackKeyHeight)
+                : PianoStageMetrics.whiteKeyTopY
             self.maxDipAngle = spec.isBlack ? 0.076 : 0.082
             self.leverArm = spec.isBlack
                 ? (PianoStageMetrics.blackKeyCenterZ + 0.24 - PianoStageMetrics.keyBackZ)
@@ -358,15 +411,71 @@ final class PianoKeyboard3DNode: SCNNode {
     private let idleWhiteKeyMaterial = SCNMaterial()
     private let idleBlackKeyMaterial = SCNMaterial()
 
-    private let restingWhiteKeysBatchNode = SCNNode()
-    private let restingBlackKeysBatchNode = SCNNode()
+    private static let keyVertexColorGeometryModifier = """
+    #pragma varyings
+    float4 pvKeyColor;
+    #pragma body
+    out.pvKeyColor = _geometry.color;
+    """
+
+    private static let keyVertexColorSurfaceModifier = """
+    #pragma body
+    _surface.diffuse = float4(in.pvKeyColor.rgb, 1.0);
+    _surface.emission = float4(in.pvKeyColor.rgb * in.pvKeyColor.a, 1.0);
+    """
+
+    private static let stripColorGeometryModifier = """
+    #pragma varyings
+    float4 pvStripColor;
+    #pragma body
+    out.pvStripColor = _geometry.color;
+    """
+
+    private static let stripColorFragmentModifier = """
+    #pragma transparent
+    #pragma body
+    float pvA = in.pvStripColor.a;
+    _output.color = float4(in.pvStripColor.rgb * pvA, pvA);
+    """
+
+    private static let keyRingSlots: Int = 3
+    private static let keyFloatsPerVertex: Int = 10 // pos3 + norm3 + color4
+    private static let maxActiveLedStrips: Int = 24
+    private static let stripVertsPerItem: Int = 24 // 6 flat faces × 4 verts
+    private static let stripTrisPerItem: Int = 12
+    private static let stripFloatsPerVertex: Int = 7 // pos3 + color4
+
+    private static let whiteKeyBaseLin = PianoStageMetrics.srgbToLinear(whiteKeyBase)
+    private static let blackKeyBaseLin = PianoStageMetrics.srgbToLinear(blackKeyBase)
+
+    private let whiteKeysBatchNode = SCNNode()
+    private let blackKeysBatchNode = SCNNode()
+    private let ledStripsBatchNode = SCNNode()
+    private let ledStripsMaterial = SCNMaterial()
+
     private var whiteKeyRestSlices: [CachedKeyMeshSlice] = []
     private var blackKeyRestSlices: [CachedKeyMeshSlice] = []
-    private var activeWhiteMask: UInt64 = 0
-    private var activeBlackMask: UInt64 = 0
-    private var batchPositionsScratch: [Float] = []
-    private var batchNormalsScratch: [Float] = []
-    private var batchIndicesU16Scratch: [UInt16] = []
+    private var whiteKeyStaging: [Float] = []
+    private var blackKeyStaging: [Float] = []
+    private var whiteKeyVertCount: Int = 0
+    private var blackKeyVertCount: Int = 0
+    private var whiteKeyTriCount: Int = 0
+    private var blackKeyTriCount: Int = 0
+    private var whiteKeyMetalBuffers: [MTLBuffer] = []
+    private var whiteKeyGeometries: [SCNGeometry] = []
+    private var blackKeyMetalBuffers: [MTLBuffer] = []
+    private var blackKeyGeometries: [SCNGeometry] = []
+    private var whiteKeyRingSlot: Int = 0
+    private var blackKeyRingSlot: Int = 0
+
+    private var stripMetalBuffers: [MTLBuffer] = []
+    private var stripGeometries: [SCNGeometry] = []
+    private var stripElements: [SCNGeometryElement] = []
+    private var stripRingSlot: Int = 0
+    private var stripStaging: [Float] = []
+    private var activeStripCount: Int = 0
+    private var lastStripCount: Int = 0
+
     private var keyBatchBounds: (min: SCNVector3, max: SCNVector3) = (
         SCNVector3(PianoStageMetrics.keyMinX - 0.5, -0.5, PianoStageMetrics.keyBackZ - 0.5),
         SCNVector3(PianoStageMetrics.keyMaxX + 0.5, 1.0, PianoStageMetrics.keyFrontZ + 0.5)
@@ -468,9 +577,7 @@ final class PianoKeyboard3DNode: SCNNode {
         }
 
         let targetBlend: SCNBlendMode = isDark ? .add : .alpha
-        for entry in keyEntries {
-            entry.accentMaterial?.blendMode = targetBlend
-        }
+        ledStripsMaterial.blendMode = targetBlend
         for slot in rippleSlots {
             slot.material.blendMode = targetBlend
         }
@@ -587,8 +694,10 @@ final class PianoKeyboard3DNode: SCNNode {
         let colorRate = 1.0 - exp(-dt / 0.040)
         let showDynamics = settings.showDynamics
         var anyWhiteLabelMoved = false
-        var nextActiveWhiteMask: UInt64 = 0
-        var nextActiveBlackMask: UInt64 = 0
+        var anyWhiteDirty = false
+        var anyBlackDirty = false
+        var anyStripDirty = false
+        var nextStripCount = 0
 
         for entry in keyEntries {
             let isTargetActive = entry.targetPress > 0
@@ -596,13 +705,9 @@ final class PianoKeyboard3DNode: SCNNode {
                 && entry.currentPress == 0
                 && entry.currentGlow == 0
                 && entry.lastAppliedGlow == 0
-                && !entry.isUsingActiveMaterial
-                && entry.accentStripNode.isHidden {
+                && !entry.isLit
+                && !entry.stripVisible {
                 entry.wasPressed = false
-                if !entry.isInRestingBatch {
-                    entry.isInRestingBatch = true
-                    entry.pivotNode.isHidden = true
-                }
                 continue
             }
 
@@ -636,63 +741,59 @@ final class PianoKeyboard3DNode: SCNNode {
 
             // Pivot angle (positive X rotation depresses front lip toward -Y)
             let angle = entry.currentPress * entry.maxDipAngle
-            if abs(angle - entry.lastAppliedAngle) > 0.0002 {
-                entry.pivotNode.eulerAngles.x = angle
+            let angleChanged = abs(angle - entry.lastAppliedAngle) > 0.0002
+            if angleChanged {
                 entry.lastAppliedAngle = angle
                 keyDipByMidi[entry.midi] = -sin(angle) * entry.leverArm
                 if !entry.spec.isBlack {
                     updateWhiteKeyLabelQuad(spec: entry.spec, angle: angle)
                     anyWhiteLabelMoved = true
                 }
+                anyStripDirty = true
             }
 
-            // Update key diffuse/emission & front LED lip strip when changed meaningfully
             let glowDelta = abs(entry.currentGlow - entry.lastAppliedGlow)
             let pressDelta = abs(entry.currentPress - entry.lastAppliedPress)
             let ownerChanged = entry.activeOwner != entry.lastAppliedOwner
             let shouldBeActive = (entry.currentPress > 0.001 || entry.currentGlow > 0.001 || entry.targetOwner != .none)
                 && entry.activeOwner != .none
-            if glowDelta > 0.006
+            let lightChanged = glowDelta > 0.006
                 || pressDelta > 0.006
                 || ownerChanged
                 || (entry.currentGlow == 0 && entry.lastAppliedGlow != 0)
-                || (shouldBeActive != entry.isUsingActiveMaterial) {
-                applyKeyLighting(entry: entry)
+                || (shouldBeActive != entry.isLit)
+
+            if lightChanged {
+                applyKeyLightingState(entry: entry, isActive: shouldBeActive)
                 entry.lastAppliedGlow = entry.currentGlow
                 entry.lastAppliedPress = entry.currentPress
                 entry.lastAppliedOwner = entry.activeOwner
+                anyStripDirty = true
             }
 
-            let isStillMovingOrLit = shouldBeActive
-                || entry.currentPress > 0
-                || entry.currentGlow > 0
-                || abs(entry.lastAppliedAngle) > 0.0002
-                || entry.isUsingActiveMaterial
-                || !entry.accentStripNode.isHidden
-            if isStillMovingOrLit {
-                let bit: UInt64 = UInt64(1) << UInt64(entry.batchSlotIndex)
+            if angleChanged || lightChanged {
+                updateKeySliceInStaging(entry: entry)
                 if entry.spec.isBlack {
-                    nextActiveBlackMask |= bit
+                    anyBlackDirty = true
                 } else {
-                    nextActiveWhiteMask |= bit
+                    anyWhiteDirty = true
                 }
-                if entry.isInRestingBatch {
-                    entry.isInRestingBatch = false
-                    entry.pivotNode.isHidden = false
-                }
-            } else if !entry.isInRestingBatch {
-                entry.isInRestingBatch = true
-                entry.pivotNode.isHidden = true
+            }
+
+            if entry.stripVisible {
+                nextStripCount += 1
             }
         }
 
-        if nextActiveWhiteMask != activeWhiteMask {
-            activeWhiteMask = nextActiveWhiteMask
-            rebuildRestingBatch(isBlack: false)
+        if anyWhiteDirty {
+            commitKeyBatch(isBlack: false)
         }
-        if nextActiveBlackMask != activeBlackMask {
-            activeBlackMask = nextActiveBlackMask
-            rebuildRestingBatch(isBlack: true)
+        if anyBlackDirty {
+            commitKeyBatch(isBlack: true)
+        }
+        if anyStripDirty || nextStripCount != lastStripCount {
+            lastStripCount = nextStripCount
+            rebuildAndCommitLedStrips()
         }
 
         if anyWhiteLabelMoved {
@@ -727,99 +828,49 @@ final class PianoKeyboard3DNode: SCNNode {
 
     private func configureSharedKeyMaterials() {
         idleWhiteKeyMaterial.lightingModel = .phong
-        idleWhiteKeyMaterial.diffuse.contents = colorFromSIMD(Self.whiteKeyBase)
+        idleWhiteKeyMaterial.diffuse.contents = UIColor.white
         idleWhiteKeyMaterial.specular.contents = UIColor(red: 0.333, green: 0.322, blue: 0.290, alpha: 1.0) // #55524a
         idleWhiteKeyMaterial.shininess = 92.0
         idleWhiteKeyMaterial.emission.contents = UIColor.black
+        idleWhiteKeyMaterial.shaderModifiers = [
+            .geometry: Self.keyVertexColorGeometryModifier,
+            .surface: Self.keyVertexColorSurfaceModifier,
+        ]
 
         idleBlackKeyMaterial.lightingModel = .phong
-        idleBlackKeyMaterial.diffuse.contents = colorFromSIMD(Self.blackKeyBase)
+        idleBlackKeyMaterial.diffuse.contents = UIColor.white
         idleBlackKeyMaterial.specular.contents = UIColor(red: 0.561, green: 0.659, blue: 0.816, alpha: 1.0) // #8fa8d0 crisp sapphire sheen
         idleBlackKeyMaterial.shininess = 74.0
         idleBlackKeyMaterial.emission.contents = UIColor.black
+        idleBlackKeyMaterial.shaderModifiers = [
+            .geometry: Self.keyVertexColorGeometryModifier,
+            .surface: Self.keyVertexColorSurfaceModifier,
+        ]
+
+        ledStripsMaterial.lightingModel = .constant
+        ledStripsMaterial.blendMode = isDarkTheme ? .add : .alpha
+        ledStripsMaterial.writesToDepthBuffer = false
+        ledStripsMaterial.readsFromDepthBuffer = true
+        ledStripsMaterial.shaderModifiers = [
+            .geometry: Self.stripColorGeometryModifier,
+            .fragment: Self.stripColorFragmentModifier,
+        ]
     }
 
-    private func ensureActiveKeyMaterial(for entry: KeyEntry) -> SCNMaterial {
-        if let existing = entry.activeMaterial {
-            return existing
-        }
-        let mat = SCNMaterial()
-        mat.lightingModel = .phong
-        if entry.spec.isBlack {
-            mat.diffuse.contents = colorFromSIMD(Self.blackKeyBase)
-            mat.specular.contents = UIColor(red: 0.561, green: 0.659, blue: 0.816, alpha: 1.0) // #8fa8d0
-            mat.shininess = 74.0
-        } else {
-            mat.diffuse.contents = colorFromSIMD(Self.whiteKeyBase)
-            mat.specular.contents = UIColor(red: 0.333, green: 0.322, blue: 0.290, alpha: 1.0) // #55524a
-            mat.shininess = 92.0
-        }
-        mat.emission.contents = UIColor.black
-        entry.activeMaterial = mat
-        return mat
-    }
-
-    private func ensureAccentMaterial(for entry: KeyEntry) -> SCNMaterial {
-        if let existing = entry.accentMaterial {
-            return existing
-        }
-        let stripMat = SCNMaterial()
-        stripMat.lightingModel = .constant
-        stripMat.blendMode = isDarkTheme ? .add : .alpha
-        stripMat.writesToDepthBuffer = false
-        entry.accentStripNode.geometry?.firstMaterial = stripMat
-        entry.accentMaterial = stripMat
-        return stripMat
-    }
-
-    private func applyKeyLighting(entry: KeyEntry) {
-        let glow = entry.currentGlow
+    private func applyKeyLightingState(entry: KeyEntry, isActive: Bool) {
+        entry.isLit = isActive
         let press = entry.currentPress
+        let glow = entry.currentGlow
         let isBlack = entry.spec.isBlack
-        let baseRgb = isBlack ? Self.blackKeyBase : Self.whiteKeyBase
-
-        let isActive = (press > 0.001 || glow > 0.001 || entry.targetOwner != .none)
-            && entry.activeOwner != .none
-        if !isActive {
-            if entry.isUsingActiveMaterial {
-                entry.meshNode.geometry?.firstMaterial = isBlack ? idleBlackKeyMaterial : idleWhiteKeyMaterial
-                entry.isUsingActiveMaterial = false
-            }
-            entry.accentStripNode.isHidden = true
-            return
-        }
-
-        let activeMat = ensureActiveKeyMaterial(for: entry)
-        if !entry.isUsingActiveMaterial {
-            entry.meshNode.geometry?.firstMaterial = activeMat
-            entry.isUsingActiveMaterial = true
-        }
-
-        // Exact web tintAmt & restrained white-key emission (0.08) so HDR tone mapping keeps rich saturated hues
-        let tintAmt: Float = isBlack
-            ? min(0.70, glow * 0.64)
-            : min(0.92, max(press * 0.88, glow * 0.86))
-        let diffused = simd_mix(baseRgb, entry.activeColor, SIMD3<Float>(repeating: tintAmt))
-        activeMat.diffuse.contents = colorFromSIMD(diffused)
-
-        if glow > 0.005 {
-            let emIntensity: Float = isBlack ? (glow * 0.72) : (glow * 0.08)
-            let emitted = entry.activeColor * emIntensity
-            activeMat.emission.contents = colorFromSIMD(emitted)
-        } else {
-            activeMat.emission.contents = UIColor.black
-        }
-
-        // Luminous front key-lip LED strip synchronized with key dip
-        if press > 0.015 && glow > 0.004 {
+        if isActive && press > 0.015 && glow > 0.004 {
             let stripAlpha = min(0.95, press * (isBlack ? 0.88 : 0.94))
             let stripTint = simd_mix(entry.activeColor, brightColor(for: entry.activeOwner), SIMD3<Float>(repeating: 0.45))
-            let stripMat = ensureAccentMaterial(for: entry)
-            stripMat.diffuse.contents = colorFromSIMD(stripTint)
-            stripMat.transparency = CGFloat(stripAlpha)
-            entry.accentStripNode.isHidden = false
+            entry.stripColor = PianoStageMetrics.srgbToLinear(stripTint)
+            entry.stripAlpha = stripAlpha
+            entry.stripVisible = true
         } else {
-            entry.accentStripNode.isHidden = true
+            entry.stripVisible = false
+            entry.stripAlpha = 0
         }
     }
 
@@ -1125,96 +1176,31 @@ final class PianoKeyboard3DNode: SCNNode {
     // MARK: - 88 Keys, Batched Label Atlas & Ripple Pool Construction
 
     private func buildKeys() {
-        // Pure-Swift single-element chamfered box templates (never read unscaled SCNBox buffers).
-        // Share GPU buffers across all keys while constructing unique SCNGeometry wrappers so
-        // swapping firstMaterial never affects other keys.
-        let whiteKeyTemplate = Self.makeChamferedBoxGeometry(
-            width: PianoStageMetrics.whiteKeyWidth,
-            height: PianoStageMetrics.whiteKeyHeight,
-            length: PianoStageMetrics.whiteKeyDepth,
-            chamferRadius: 0.011,
-            material: idleWhiteKeyMaterial
-        )
-        let blackKeyTemplate = Self.makeChamferedBoxGeometry(
-            width: PianoStageMetrics.blackKeyWidth,
-            height: PianoStageMetrics.blackKeyHeight + 0.04,
-            length: PianoStageMetrics.blackKeyDepth,
-            chamferRadius: 0.013,
-            material: idleBlackKeyMaterial
-        )
-        let whiteStripTemplate = Self.makeChamferedBoxGeometry(
-            width: PianoStageMetrics.whiteKeyWidth - 0.026,
-            height: 0.026,
-            length: 0.018,
-            chamferRadius: 0.004,
-            material: idleWhiteKeyMaterial
-        )
-        let blackStripTemplate = Self.makeChamferedBoxGeometry(
-            width: PianoStageMetrics.blackKeyWidth - 0.032,
-            height: 0.018,
-            length: 0.018,
-            chamferRadius: 0.004,
-            material: idleBlackKeyMaterial
-        )
-
+        keyEntries.removeAll(keepingCapacity: true)
         keyEntries.reserveCapacity(PianoStageMetrics.totalKeys)
         whiteKeyRestSlices.removeAll(keepingCapacity: true)
         whiteKeyRestSlices.reserveCapacity(PianoStageMetrics.totalWhiteKeys)
         blackKeyRestSlices.removeAll(keepingCapacity: true)
         blackKeyRestSlices.reserveCapacity(PianoStageMetrics.totalKeys - PianoStageMetrics.totalWhiteKeys)
 
+        var whiteIndices: [UInt32] = []
+        var blackIndices: [UInt32] = []
+        whiteKeyVertCount = 0
+        blackKeyVertCount = 0
+
         var blackCursor = 0
         for spec in PianoStageMetrics.allKeySpecs {
-            let pivotNode = SCNNode()
-            pivotNode.name = "key_\(spec.midi)"
             let pivotY: Float = spec.isBlack
                 ? (PianoStageMetrics.whiteKeyTopY + PianoStageMetrics.blackKeyHeight)
                 : PianoStageMetrics.whiteKeyTopY
-            pivotNode.simdPosition = SIMD3<Float>(spec.x, pivotY, PianoStageMetrics.keyBackZ)
 
-            let keyTemplate = spec.isBlack ? blackKeyTemplate : whiteKeyTemplate
-            let keyGeo = SCNGeometry(sources: keyTemplate.sources, elements: keyTemplate.elements)
-            keyGeo.materials = [spec.isBlack ? idleBlackKeyMaterial : idleWhiteKeyMaterial]
-
-            let meshNode = SCNNode(geometry: keyGeo)
-            meshNode.name = "key_\(spec.midi)"
-            meshNode.categoryBitMask = PianoStageMetrics.keyHitCategoryBitMask
-            if spec.isBlack {
-                meshNode.simdPosition = SIMD3<Float>(
-                    0,
-                    -(PianoStageMetrics.blackKeyHeight + 0.04) * 0.5,
-                    PianoStageMetrics.blackKeyDepth * 0.5
-                )
-            } else {
-                meshNode.simdPosition = SIMD3<Float>(
-                    0,
-                    -PianoStageMetrics.whiteKeyHeight * 0.5,
-                    PianoStageMetrics.whiteKeyDepth * 0.5
-                )
-            }
-            pivotNode.addChildNode(meshNode)
-
-            // Front glowing LED key-lip strip synchronized with pivot rotation (hidden & material-free until active)
-            let stripTemplate = spec.isBlack ? blackStripTemplate : whiteStripTemplate
-            let stripGeo = SCNGeometry(sources: stripTemplate.sources, elements: stripTemplate.elements)
-            stripGeo.materials = [spec.isBlack ? idleBlackKeyMaterial : idleWhiteKeyMaterial]
-            let stripNode = SCNNode(geometry: stripGeo)
-            if spec.isBlack {
-                stripNode.simdPosition = SIMD3<Float>(0, -0.012, PianoStageMetrics.blackKeyDepth - 0.08)
-            } else {
-                stripNode.simdPosition = SIMD3<Float>(0, -0.014, PianoStageMetrics.whiteKeyDepth + 0.002)
-            }
-            stripNode.renderingOrder = 2
-            stripNode.isHidden = true
-            pivotNode.addChildNode(stripNode)
-
-            pivotNode.isHidden = true
-            addChildNode(pivotNode)
-
-            let batchSlot: Int
             var slicePos: [Float] = []
             var sliceNorm: [Float] = []
             var sliceIdx: [UInt32] = []
+            let batchSlot: Int
+            let vertStart: Int
+            let vertCount: Int
+
             if spec.isBlack {
                 batchSlot = blackCursor
                 blackCursor += 1
@@ -1230,6 +1216,12 @@ final class PianoKeyboard3DNode: SCNNode {
                     )
                 )
                 Self.appendChamferedBox(spec: boxSpec, positions: &slicePos, normals: &sliceNorm, indices: &sliceIdx)
+                vertStart = blackKeyVertCount
+                vertCount = slicePos.count / 3
+                for idx in sliceIdx {
+                    blackIndices.append(UInt32(vertStart) + idx)
+                }
+                blackKeyVertCount += vertCount
                 blackKeyRestSlices.append(CachedKeyMeshSlice(positions: slicePos, normals: sliceNorm, indices: sliceIdx))
             } else {
                 batchSlot = spec.whiteIndex
@@ -1245,6 +1237,12 @@ final class PianoKeyboard3DNode: SCNNode {
                     )
                 )
                 Self.appendChamferedBox(spec: boxSpec, positions: &slicePos, normals: &sliceNorm, indices: &sliceIdx)
+                vertStart = whiteKeyVertCount
+                vertCount = slicePos.count / 3
+                for idx in sliceIdx {
+                    whiteIndices.append(UInt32(vertStart) + idx)
+                }
+                whiteKeyVertCount += vertCount
                 whiteKeyRestSlices.append(CachedKeyMeshSlice(positions: slicePos, normals: sliceNorm, indices: sliceIdx))
             }
 
@@ -1252,93 +1250,386 @@ final class PianoKeyboard3DNode: SCNNode {
                 midi: spec.midi,
                 spec: spec,
                 batchSlotIndex: batchSlot,
-                pivotNode: pivotNode,
-                meshNode: meshNode,
-                accentStripNode: stripNode
+                vertexStart: vertStart,
+                vertexCount: vertCount
             )
             keyEntries.append(entry)
             keyByMidi[spec.midi] = entry
         }
 
-        restingWhiteKeysBatchNode.name = "RestingWhiteKeysBatch"
-        restingWhiteKeysBatchNode.boundingBox = keyBatchBounds
-        addChildNode(restingWhiteKeysBatchNode)
+        whiteKeyTriCount = whiteIndices.count / 3
+        blackKeyTriCount = blackIndices.count / 3
+        whiteKeyStaging = [Float](repeating: 0, count: whiteKeyVertCount * Self.keyFloatsPerVertex)
+        blackKeyStaging = [Float](repeating: 0, count: blackKeyVertCount * Self.keyFloatsPerVertex)
 
-        restingBlackKeysBatchNode.name = "RestingBlackKeysBatch"
-        restingBlackKeysBatchNode.boundingBox = keyBatchBounds
-        addChildNode(restingBlackKeysBatchNode)
-
-        activeWhiteMask = 0
-        activeBlackMask = 0
-        rebuildRestingBatch(isBlack: false)
-        rebuildRestingBatch(isBlack: true)
-    }
-
-    private func rebuildRestingBatch(isBlack: Bool) {
-        let slices = isBlack ? blackKeyRestSlices : whiteKeyRestSlices
-        let mask = isBlack ? activeBlackMask : activeWhiteMask
-        let targetNode = isBlack ? restingBlackKeysBatchNode : restingWhiteKeysBatchNode
-        let material = isBlack ? idleBlackKeyMaterial : idleWhiteKeyMaterial
-
-        batchPositionsScratch.removeAll(keepingCapacity: true)
-        batchNormalsScratch.removeAll(keepingCapacity: true)
-        batchIndicesU16Scratch.removeAll(keepingCapacity: true)
-
-        var vertexOffset = 0
-        for slot in 0..<slices.count {
-            if (mask & (UInt64(1) << UInt64(slot))) != 0 {
-                continue
-            }
-            let slice = slices[slot]
-            batchPositionsScratch.append(contentsOf: slice.positions)
-            batchNormalsScratch.append(contentsOf: slice.normals)
-            let base = vertexOffset
-            for idx in slice.indices {
-                batchIndicesU16Scratch.append(UInt16(base + Int(idx)))
-            }
-            vertexOffset += slice.positions.count / 3
+        for entry in keyEntries {
+            updateKeySliceInStaging(entry: entry)
         }
 
-        guard vertexOffset > 0, !batchIndicesU16Scratch.isEmpty else {
-            targetNode.isHidden = true
+        let device = MTLCreateSystemDefaultDevice()
+        buildRingKeyBatch(
+            node: whiteKeysBatchNode,
+            nodeName: "AllWhiteKeysBatch",
+            staging: whiteKeyStaging,
+            baseIndices: whiteIndices,
+            vertCountPerSlot: whiteKeyVertCount,
+            triCountPerSlot: whiteKeyTriCount,
+            material: idleWhiteKeyMaterial,
+            device: device,
+            outBuffers: &whiteKeyMetalBuffers,
+            outGeometries: &whiteKeyGeometries
+        )
+        addChildNode(whiteKeysBatchNode)
+
+        buildRingKeyBatch(
+            node: blackKeysBatchNode,
+            nodeName: "AllBlackKeysBatch",
+            staging: blackKeyStaging,
+            baseIndices: blackIndices,
+            vertCountPerSlot: blackKeyVertCount,
+            triCountPerSlot: blackKeyTriCount,
+            material: idleBlackKeyMaterial,
+            device: device,
+            outBuffers: &blackKeyMetalBuffers,
+            outGeometries: &blackKeyGeometries
+        )
+        addChildNode(blackKeysBatchNode)
+
+        buildSingleGeometryLedStripsBatch(device: device)
+        addChildNode(ledStripsBatchNode)
+    }
+
+    private func buildRingKeyBatch(
+        node: SCNNode,
+        nodeName: String,
+        staging: [Float],
+        baseIndices: [UInt32],
+        vertCountPerSlot: Int,
+        triCountPerSlot: Int,
+        material: SCNMaterial,
+        device: MTLDevice?,
+        outBuffers: inout [MTLBuffer],
+        outGeometries: inout [SCNGeometry]
+    ) {
+        let slots = Self.keyRingSlots
+        let floatStride = Self.keyFloatsPerVertex
+        let byteStride = floatStride * MemoryLayout<Float>.size
+        let slotBytes = vertCountPerSlot * byteStride
+
+        outBuffers.removeAll(keepingCapacity: true)
+        outGeometries.removeAll(keepingCapacity: true)
+        guard let device else { return }
+
+        let elem: SCNGeometryElement
+        if vertCountPerSlot <= Int(UInt16.max) {
+            let u16 = baseIndices.map { UInt16($0) }
+            let data = u16.withUnsafeBufferPointer { Data(buffer: $0) }
+            elem = SCNGeometryElement(
+                data: data,
+                primitiveType: .triangles,
+                primitiveCount: triCountPerSlot,
+                bytesPerIndex: MemoryLayout<UInt16>.size
+            )
+        } else {
+            let data = baseIndices.withUnsafeBufferPointer { Data(buffer: $0) }
+            elem = SCNGeometryElement(
+                data: data,
+                primitiveType: .triangles,
+                primitiveCount: triCountPerSlot,
+                bytesPerIndex: MemoryLayout<UInt32>.size
+            )
+        }
+
+        for _ in 0..<slots {
+            guard let buf = device.makeBuffer(length: slotBytes, options: .storageModeShared) else {
+                outBuffers.removeAll()
+                outGeometries.removeAll()
+                return
+            }
+            staging.withUnsafeBytes { rawBuf in
+                if let src = rawBuf.baseAddress {
+                    memcpy(buf.contents(), src, rawBuf.count)
+                }
+            }
+            let sources = [
+                SCNGeometrySource(buffer: buf, vertexFormat: .float3, semantic: .vertex, vertexCount: vertCountPerSlot, dataOffset: 0, dataStride: byteStride),
+                SCNGeometrySource(buffer: buf, vertexFormat: .float3, semantic: .normal, vertexCount: vertCountPerSlot, dataOffset: 12, dataStride: byteStride),
+                SCNGeometrySource(buffer: buf, vertexFormat: .float4, semantic: .color, vertexCount: vertCountPerSlot, dataOffset: 24, dataStride: byteStride),
+            ]
+            let geo = SCNGeometry(sources: sources, elements: [elem])
+            geo.materials = [material]
+            geo.boundingBox = keyBatchBounds
+            outBuffers.append(buf)
+            outGeometries.append(geo)
+        }
+        node.name = nodeName
+        node.geometry = outGeometries[0]
+        node.boundingBox = keyBatchBounds
+    }
+
+    private func updateKeySliceInStaging(entry: KeyEntry) {
+        let isBlack = entry.spec.isBlack
+        let slice = isBlack ? blackKeyRestSlices[entry.batchSlotIndex] : whiteKeyRestSlices[entry.batchSlotIndex]
+        let angle = entry.lastAppliedAngle
+        let cosA = cos(angle)
+        let sinA = sin(angle)
+        let pivotY = entry.pivotY
+        let keyBackZ = PianoStageMetrics.keyBackZ
+
+        let colorLin: SIMD3<Float>
+        let emScale: Float
+        if entry.isLit {
+            let baseRgb = isBlack ? Self.blackKeyBase : Self.whiteKeyBase
+            let tintAmt: Float = isBlack
+                ? min(0.70, entry.currentGlow * 0.64)
+                : min(0.92, max(entry.currentPress * 0.88, entry.currentGlow * 0.86))
+            let diffused = simd_mix(baseRgb, entry.activeColor, SIMD3<Float>(repeating: tintAmt))
+            colorLin = PianoStageMetrics.srgbToLinear(diffused)
+            emScale = entry.currentGlow > 0.005
+                ? (isBlack ? entry.currentGlow * 0.72 : entry.currentGlow * 0.08)
+                : 0.0
+        } else {
+            colorLin = isBlack ? Self.blackKeyBaseLin : Self.whiteKeyBaseLin
+            emScale = 0.0
+        }
+
+        let posArr = slice.positions
+        let normArr = slice.normals
+        let vCount = entry.vertexCount
+        let vStart = entry.vertexStart
+        let floatStride = Self.keyFloatsPerVertex
+        let rotated = abs(angle) > 0.0002
+
+        if isBlack {
+            for vi in 0..<vCount {
+                let pBase = vi * 3
+                let px = posArr[pBase]
+                let py = posArr[pBase + 1]
+                let pz = posArr[pBase + 2]
+                let nx = normArr[pBase]
+                let ny = normArr[pBase + 1]
+                let nz = normArr[pBase + 2]
+                let dst = (vStart + vi) * floatStride
+                if rotated {
+                    let dy = py - pivotY
+                    let dz = pz - keyBackZ
+                    blackKeyStaging[dst + 0] = px
+                    blackKeyStaging[dst + 1] = pivotY + dy * cosA - dz * sinA
+                    blackKeyStaging[dst + 2] = keyBackZ + dy * sinA + dz * cosA
+                    blackKeyStaging[dst + 3] = nx
+                    blackKeyStaging[dst + 4] = ny * cosA - nz * sinA
+                    blackKeyStaging[dst + 5] = ny * sinA + nz * cosA
+                } else {
+                    blackKeyStaging[dst + 0] = px
+                    blackKeyStaging[dst + 1] = py
+                    blackKeyStaging[dst + 2] = pz
+                    blackKeyStaging[dst + 3] = nx
+                    blackKeyStaging[dst + 4] = ny
+                    blackKeyStaging[dst + 5] = nz
+                }
+                blackKeyStaging[dst + 6] = colorLin.x
+                blackKeyStaging[dst + 7] = colorLin.y
+                blackKeyStaging[dst + 8] = colorLin.z
+                blackKeyStaging[dst + 9] = emScale
+            }
+        } else {
+            for vi in 0..<vCount {
+                let pBase = vi * 3
+                let px = posArr[pBase]
+                let py = posArr[pBase + 1]
+                let pz = posArr[pBase + 2]
+                let nx = normArr[pBase]
+                let ny = normArr[pBase + 1]
+                let nz = normArr[pBase + 2]
+                let dst = (vStart + vi) * floatStride
+                if rotated {
+                    let dy = py - pivotY
+                    let dz = pz - keyBackZ
+                    whiteKeyStaging[dst + 0] = px
+                    whiteKeyStaging[dst + 1] = pivotY + dy * cosA - dz * sinA
+                    whiteKeyStaging[dst + 2] = keyBackZ + dy * sinA + dz * cosA
+                    whiteKeyStaging[dst + 3] = nx
+                    whiteKeyStaging[dst + 4] = ny * cosA - nz * sinA
+                    whiteKeyStaging[dst + 5] = ny * sinA + nz * cosA
+                } else {
+                    whiteKeyStaging[dst + 0] = px
+                    whiteKeyStaging[dst + 1] = py
+                    whiteKeyStaging[dst + 2] = pz
+                    whiteKeyStaging[dst + 3] = nx
+                    whiteKeyStaging[dst + 4] = ny
+                    whiteKeyStaging[dst + 5] = nz
+                }
+                whiteKeyStaging[dst + 6] = colorLin.x
+                whiteKeyStaging[dst + 7] = colorLin.y
+                whiteKeyStaging[dst + 8] = colorLin.z
+                whiteKeyStaging[dst + 9] = emScale
+            }
+        }
+    }
+
+    private func commitKeyBatch(isBlack: Bool) {
+        if isBlack {
+            guard blackKeyMetalBuffers.count == Self.keyRingSlots else { return }
+            blackKeyRingSlot = (blackKeyRingSlot + 1) % Self.keyRingSlots
+            blackKeyStaging.withUnsafeBytes { rawBuf in
+                if let src = rawBuf.baseAddress {
+                    memcpy(blackKeyMetalBuffers[blackKeyRingSlot].contents(), src, rawBuf.count)
+                }
+            }
+            blackKeysBatchNode.geometry = blackKeyGeometries[blackKeyRingSlot]
+        } else {
+            guard whiteKeyMetalBuffers.count == Self.keyRingSlots else { return }
+            whiteKeyRingSlot = (whiteKeyRingSlot + 1) % Self.keyRingSlots
+            whiteKeyStaging.withUnsafeBytes { rawBuf in
+                if let src = rawBuf.baseAddress {
+                    memcpy(whiteKeyMetalBuffers[whiteKeyRingSlot].contents(), src, rawBuf.count)
+                }
+            }
+            whiteKeysBatchNode.geometry = whiteKeyGeometries[whiteKeyRingSlot]
+        }
+    }
+
+    private func buildSingleGeometryLedStripsBatch(device: MTLDevice?) {
+        let maxItems = Self.maxActiveLedStrips
+        let slots = Self.keyRingSlots
+        let vertsPerSlot = maxItems * Self.stripVertsPerItem
+        let trisPerSlot = maxItems * Self.stripTrisPerItem
+        let byteStride = Self.stripFloatsPerVertex * MemoryLayout<Float>.size
+        let slotBytes = vertsPerSlot * byteStride
+
+        stripStaging = [Float](repeating: 0, count: vertsPerSlot * Self.stripFloatsPerVertex)
+        stripMetalBuffers.removeAll(keepingCapacity: true)
+        stripGeometries.removeAll(keepingCapacity: true)
+        stripElements.removeAll(keepingCapacity: true)
+        guard let device else { return }
+
+        var baseIdx: [UInt16] = []
+        baseIdx.reserveCapacity(trisPerSlot * 3)
+        for item in 0..<maxItems {
+            let itemBase = item * Self.stripVertsPerItem
+            for face in 0..<6 {
+                let fb = UInt16(itemBase + face * 4)
+                baseIdx.append(contentsOf: [fb, fb + 1, fb + 2, fb, fb + 2, fb + 3])
+            }
+        }
+        let idxData = baseIdx.withUnsafeBufferPointer { Data(buffer: $0) }
+
+        for _ in 0..<slots {
+            guard let buf = device.makeBuffer(length: slotBytes, options: .storageModeShared) else {
+                stripMetalBuffers.removeAll()
+                stripGeometries.removeAll()
+                stripElements.removeAll()
+                return
+            }
+            let elem = SCNGeometryElement(
+                data: idxData,
+                primitiveType: .triangles,
+                primitiveCount: trisPerSlot,
+                bytesPerIndex: MemoryLayout<UInt16>.size
+            )
+            elem.primitiveRange = NSRange(location: 0, length: 0)
+            let sources = [
+                SCNGeometrySource(buffer: buf, vertexFormat: .float3, semantic: .vertex, vertexCount: vertsPerSlot, dataOffset: 0, dataStride: byteStride),
+                SCNGeometrySource(buffer: buf, vertexFormat: .float4, semantic: .color, vertexCount: vertsPerSlot, dataOffset: 12, dataStride: byteStride),
+            ]
+            let geo = SCNGeometry(sources: sources, elements: [elem])
+            geo.materials = [ledStripsMaterial]
+            geo.boundingBox = keyBatchBounds
+            stripMetalBuffers.append(buf)
+            stripElements.append(elem)
+            stripGeometries.append(geo)
+        }
+        ledStripsBatchNode.name = "KeyLedStripsBatch"
+        ledStripsBatchNode.geometry = stripGeometries[0]
+        ledStripsBatchNode.boundingBox = keyBatchBounds
+        ledStripsBatchNode.renderingOrder = 2
+        ledStripsBatchNode.isHidden = true
+    }
+
+    private func rebuildAndCommitLedStrips() {
+        guard stripMetalBuffers.count == Self.keyRingSlots else { return }
+        var count = 0
+        let stride = Self.stripFloatsPerVertex
+        let keyBackZ = PianoStageMetrics.keyBackZ
+
+        for entry in keyEntries where entry.stripVisible && count < Self.maxActiveLedStrips {
+            let isBlack = entry.spec.isBlack
+            let hw: Float = (isBlack ? (PianoStageMetrics.blackKeyWidth - 0.032) : (PianoStageMetrics.whiteKeyWidth - 0.026)) * 0.5
+            let hh: Float = (isBlack ? 0.018 : 0.026) * 0.5
+            let hd: Float = 0.009
+            let localY: Float = isBlack ? -0.012 : -0.014
+            let localZ: Float = isBlack ? (PianoStageMetrics.blackKeyDepth - 0.08) : (PianoStageMetrics.whiteKeyDepth + 0.002)
+            let cx = entry.spec.x
+            let pivotY = entry.pivotY
+            let cosA = cos(entry.lastAppliedAngle)
+            let sinA = sin(entry.lastAppliedAngle)
+            let cr = entry.stripColor.x
+            let cg = entry.stripColor.y
+            let cb = entry.stripColor.z
+            let ca = entry.stripAlpha
+
+            func xform(_ lx: Float, _ ly: Float, _ lz: Float) -> (Float, Float, Float) {
+                let py = localY + ly
+                let pz = localZ + lz
+                return (cx + lx, pivotY + py * cosA - pz * sinA, keyBackZ + py * sinA + pz * cosA)
+            }
+
+            let c0 = xform(-hw, -hh,  hd)
+            let c1 = xform( hw, -hh,  hd)
+            let c2 = xform( hw,  hh,  hd)
+            let c3 = xform(-hw,  hh,  hd)
+            let c4 = xform(-hw, -hh, -hd)
+            let c5 = xform( hw, -hh, -hd)
+            let c6 = xform( hw,  hh, -hd)
+            let c7 = xform(-hw,  hh, -hd)
+
+            let faces: [((Float, Float, Float), (Float, Float, Float), (Float, Float, Float), (Float, Float, Float))] = [
+                (c0, c1, c2, c3), // front
+                (c5, c4, c7, c6), // back
+                (c3, c2, c6, c7), // top
+                (c4, c5, c1, c0), // bottom
+                (c1, c5, c6, c2), // right
+                (c4, c0, c3, c7), // left
+            ]
+            var base = count * Self.stripVertsPerItem * stride
+            for f in faces {
+                let verts = [f.0, f.1, f.2, f.3]
+                for v in verts {
+                    stripStaging[base + 0] = v.0
+                    stripStaging[base + 1] = v.1
+                    stripStaging[base + 2] = v.2
+                    stripStaging[base + 3] = cr
+                    stripStaging[base + 4] = cg
+                    stripStaging[base + 5] = cb
+                    stripStaging[base + 6] = ca
+                    base += stride
+                }
+            }
+            count += 1
+        }
+
+        activeStripCount = count
+        guard count > 0 else {
+            if !ledStripsBatchNode.isHidden { ledStripsBatchNode.isHidden = true }
             return
         }
 
-        let posData = batchPositionsScratch.withUnsafeBufferPointer { Data(buffer: $0) }
-        let posSource = SCNGeometrySource(
-            data: posData,
-            semantic: .vertex,
-            vectorCount: vertexOffset,
-            usesFloatComponents: true,
-            componentsPerVector: 3,
-            bytesPerComponent: 4,
-            dataOffset: 0,
-            dataStride: 12
-        )
-        let normData = batchNormalsScratch.withUnsafeBufferPointer { Data(buffer: $0) }
-        let normSource = SCNGeometrySource(
-            data: normData,
-            semantic: .normal,
-            vectorCount: vertexOffset,
-            usesFloatComponents: true,
-            componentsPerVector: 3,
-            bytesPerComponent: 4,
-            dataOffset: 0,
-            dataStride: 12
-        )
-        let idxData = batchIndicesU16Scratch.withUnsafeBufferPointer { Data(buffer: $0) }
-        let idxElement = SCNGeometryElement(
-            data: idxData,
-            primitiveType: .triangles,
-            primitiveCount: batchIndicesU16Scratch.count / 3,
-            bytesPerIndex: MemoryLayout<UInt16>.size
-        )
-        let geo = SCNGeometry(sources: [posSource, normSource], elements: [idxElement])
-        geo.materials = [material]
-        geo.boundingBox = keyBatchBounds
-        targetNode.geometry = geo
-        targetNode.boundingBox = keyBatchBounds
-        targetNode.isHidden = false
+        stripRingSlot = (stripRingSlot + 1) % Self.keyRingSlots
+        let byteStride = stride * MemoryLayout<Float>.size
+        let copyBytes = count * Self.stripVertsPerItem * byteStride
+        stripStaging.withUnsafeBytes { rawBuf in
+            if let src = rawBuf.baseAddress {
+                memcpy(stripMetalBuffers[stripRingSlot].contents(), src, copyBytes)
+            }
+        }
+        // Always keep primitiveRange.location == 0 to avoid SceneKit Metal offset bug.
+        stripElements[stripRingSlot].primitiveRange = NSRange(location: 0, length: count * Self.stripTrisPerItem)
+        if ledStripsBatchNode.geometry !== stripGeometries[stripRingSlot] {
+            ledStripsBatchNode.geometry = stripGeometries[stripRingSlot]
+        }
+        if ledStripsBatchNode.isHidden {
+            ledStripsBatchNode.isHidden = false
+        }
     }
 
     private func buildWhiteKeyLabelAtlasNode() {
@@ -1433,17 +1724,18 @@ final class PianoKeyboard3DNode: SCNNode {
         labelAtlasNode.renderingOrder = 2
         labelAtlasNode.boundingBox = labelGeometryBounds
 
-        // Preallocate 3-slot MTLBuffer ring for zero-allocation 120Hz label updates
+        // 3 prebuilt MTLBuffers + 3 prebuilt SCNGeometries (primitiveRange.location == 0 always)
+        let slots = Self.keyRingSlots
         let vectorCount = PianoStageMetrics.totalWhiteKeys * 4
-        let byteCount = vectorCount * 3 * MemoryLayout<Float>.size
+        let slotPosBytes = vectorCount * 3 * MemoryLayout<Float>.size
         if let device = MTLCreateSystemDefaultDevice(),
            let uvSource = labelTexCoordSource,
            let indexElement = labelIndexElement
         {
             labelPosMetalBuffers.removeAll(keepingCapacity: true)
             labelGeometries.removeAll(keepingCapacity: true)
-            for _ in 0..<3 {
-                guard let buf = device.makeBuffer(length: byteCount, options: .storageModeShared) else {
+            for _ in 0..<slots {
+                guard let buf = device.makeBuffer(length: slotPosBytes, options: .storageModeShared) else {
                     labelPosMetalBuffers.removeAll()
                     labelGeometries.removeAll()
                     break
@@ -1508,12 +1800,11 @@ final class PianoKeyboard3DNode: SCNNode {
     }
 
     private func rebuildWhiteKeyLabelGeometry() {
-        if labelPosMetalBuffers.count == 3 && labelGeometries.count == 3 {
-            labelRingSlot = (labelRingSlot + 1) % 3
-            let dst = labelPosMetalBuffers[labelRingSlot].contents()
+        if labelPosMetalBuffers.count == Self.keyRingSlots && labelGeometries.count == Self.keyRingSlots {
+            labelRingSlot = (labelRingSlot + 1) % Self.keyRingSlots
             labelPositions.withUnsafeBytes { rawBuf in
                 if let src = rawBuf.baseAddress {
-                    memcpy(dst, src, rawBuf.count)
+                    memcpy(labelPosMetalBuffers[labelRingSlot].contents(), src, rawBuf.count)
                 }
             }
             if labelAtlasNode.geometry !== labelGeometries[labelRingSlot] {
@@ -1546,7 +1837,7 @@ final class PianoKeyboard3DNode: SCNNode {
         let templatePlane = SCNPlane(width: 1.0, height: 1.0)
         rippleSlots.reserveCapacity(Self.ripplePoolSize)
         for idx in 0..<Self.ripplePoolSize {
-            let plane = templatePlane.copy() as! SCNPlane
+            let plane = (templatePlane.copy() as? SCNPlane) ?? SCNPlane(width: templatePlane.width, height: templatePlane.height)
             let mat = SCNMaterial()
             mat.lightingModel = .constant
             mat.diffuse.contents = rippleImage

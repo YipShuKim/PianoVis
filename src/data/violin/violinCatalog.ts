@@ -2,6 +2,7 @@ import type {
   DynamicEvent,
   NoteEvent,
   PedalEvent,
+  PreviewNote,
   TimeSignatureChange,
 } from '../../types/piano';
 import type {
@@ -33,6 +34,8 @@ export interface ViolinScoreJsonPayload {
   totalBeats?: number;
   pickupBeats?: number;
   timeSignatureChanges?: TimeSignatureChange[];
+  preview?: PreviewNote[];
+  previewNotes?: PreviewNote[];
   sourceRepo?: string;
   sourceFile?: string;
 }

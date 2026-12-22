@@ -1,3 +1,5 @@
+import type { PreviewNote } from '../types/piano';
+
 /** Little-endian PVSP v1. The generator imports these constants too. */
 export const PREVIEW_PACK = {
   magic: 0x50535650,
@@ -112,6 +114,9 @@ export function parseSongPreviewPack(buffer: ArrayBuffer): Map<string, SongPrevi
 }
 
 let request: Promise<Map<string, SongPreviewExcerpt>> | undefined;
+let violinRequest: Promise<Map<string, PreviewNote[]>> | undefined;
+
+export const VIOLIN_PREVIEW_PACK_URL = '/previews/violin-previews.v1.bin';
 
 export function loadSongPreviewPack(): Promise<Map<string, SongPreviewExcerpt>> {
   return request ??= (async () => {
@@ -123,4 +128,51 @@ export function loadSongPreviewPack(): Promise<Map<string, SongPreviewExcerpt>> 
     }
     return new Map<string, SongPreviewExcerpt>();
   })();
+}
+
+function excerptMapToPreviewNotes(
+  excerpts: Map<string, SongPreviewExcerpt>,
+): Map<string, PreviewNote[]> {
+  const mapped = new Map<string, PreviewNote[]>();
+  for (const [id, excerpt] of excerpts) {
+    mapped.set(
+      id,
+      excerpt.notes.map((n) => ({
+        s: Math.round(n.x * 10000) / 10000,
+        d: Math.round(n.w * 10000) / 10000,
+        m: n.midi,
+        h: n.hand,
+      })),
+    );
+  }
+  return mapped;
+}
+
+export function loadViolinPreviewPack(
+  fetchFn?: typeof fetch,
+): Promise<Map<string, PreviewNote[]>> {
+  const runFetch = async (fn: typeof fetch): Promise<Map<string, PreviewNote[]>> => {
+    try {
+      const response = await fn(VIOLIN_PREVIEW_PACK_URL);
+      if (response.ok) {
+        const excerpts = parseSongPreviewPack(await response.arrayBuffer());
+        return excerptMapToPreviewNotes(excerpts);
+      }
+    } catch {
+      // Older deployments, interrupted downloads and offline visits fall back cleanly.
+    }
+    return new Map<string, PreviewNote[]>();
+  };
+
+  if (fetchFn) {
+    return runFetch(fetchFn);
+  }
+  return (violinRequest ??=
+    typeof fetch === 'function'
+      ? runFetch(fetch)
+      : Promise.resolve(new Map<string, PreviewNote[]>()));
+}
+
+export function resetViolinPreviewPackForTest(): void {
+  violinRequest = undefined;
 }

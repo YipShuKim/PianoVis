@@ -259,10 +259,17 @@ try {
       errors.push(`${label}: invalid totalBeats=${scoreJson.totalBeats}`);
     }
 
-    // Preview notes validation
-    const pNotes = entry.previewNotes;
+    // Preview notes validation (catalog entries keep stripped [] while score JSONs carry `preview`)
+    if (!Array.isArray(entry.previewNotes) || entry.previewNotes.length !== 0) {
+      errors.push(
+        `${label}: catalog previewNotes must be empty [] (hydrated via violin-previews.v1.bin), got length=${entry.previewNotes?.length}`,
+      );
+    }
+    const pNotes = scoreJson.preview ?? scoreJson.previewNotes;
     if (!Array.isArray(pNotes) || pNotes.length < 16 || pNotes.length > 80) {
-      errors.push(`${label}: previewNotes length (${pNotes?.length ?? 0}) must be in [16..80]`);
+      errors.push(
+        `${label}: JSON preview length (${pNotes?.length ?? 0}) in ${fileName} must be in [16..80]`,
+      );
     } else {
       for (const pn of pNotes) {
         if (
@@ -273,7 +280,7 @@ try {
           pn.m > VIOLIN_MAX_MIDI ||
           pn.h !== 1
         ) {
-          errors.push(`${label}: invalid previewNote ${JSON.stringify(pn)}`);
+          errors.push(`${label}: invalid JSON previewNote ${JSON.stringify(pn)}`);
           break;
         }
       }

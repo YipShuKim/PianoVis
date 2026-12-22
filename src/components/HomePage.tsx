@@ -22,11 +22,13 @@ import {
 import {
   DifficultyGrade,
   DifficultyTier,
+  PreviewNote,
   SongCatalogEntry,
   SongCategory,
 } from '../types/piano';
 import type { ViolinSongCatalogEntry } from '../types/violin';
 import { VIOLIN_CATALOG } from '../data/violin/violinCatalog';
+import { loadViolinPreviewPack } from '../utils/songPreviewPack';
 import {
   ALL_DIFFICULTY_GRADES,
   DIFFICULTY_TIERS,
@@ -479,6 +481,7 @@ const VIOLIN_PAGE_SIZE = 48;
 
 interface ViolinSongCardProps {
   entry: ViolinSongCatalogEntry;
+  previewNotes?: PreviewNote[];
   lang: AppLanguage;
   playCount: number;
   isLoading: boolean;
@@ -486,7 +489,7 @@ interface ViolinSongCardProps {
 }
 
 const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
-  ({ entry, lang, playCount, isLoading, onSelect }) => {
+  ({ entry, previewNotes, lang, playCount, isLoading, onSelect }) => {
     const t = getUiText(lang);
     const estSeconds = (entry.totalBeats / Math.max(1, entry.bpm)) * 60;
     const keyLabel =
@@ -509,8 +512,12 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
         : entry.description;
 
     const previewAdapter = useMemo(
-      () => entry as unknown as SongCatalogEntry,
-      [entry],
+      () =>
+        ({
+          ...entry,
+          previewNotes: previewNotes ?? entry.previewNotes,
+        }) as unknown as SongCatalogEntry,
+      [entry, previewNotes],
     );
 
     return (
@@ -638,6 +645,17 @@ export const HomePage: React.FC<HomePageProps> = ({
   onSelectViolinSong,
 }) => {
   const isViolin = instrument === 'violin';
+  const [violinPreviewMap, setViolinPreviewMap] = useState<Map<string, PreviewNote[]> | null>(null);
+  useEffect(() => {
+    if (!isViolin || violinPreviewMap !== null) return;
+    let cancelled = false;
+    void loadViolinPreviewPack().then((map) => {
+      if (!cancelled) setViolinPreviewMap(map);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isViolin, violinPreviewMap]);
   const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
   const englishMetaMap = useEnglishSongMeta(lang);
   const t = getUiText(lang);
@@ -1812,6 +1830,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <ViolinSongCard
                   key={entry.id}
                   entry={entry}
+                  previewNotes={violinPreviewMap?.get(entry.id)}
                   lang={lang}
                   playCount={playCounts?.[entry.id]?.count ?? 0}
                   isLoading={loadingSongId === entry.id}

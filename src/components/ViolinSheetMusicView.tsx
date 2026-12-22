@@ -19,8 +19,29 @@ import {
   formatKeySignature,
   formatTempoMarking,
   getBeatsPerMeasure,
-  midiToStaffPosition,
 } from '../utils/musicTheory';
+import {
+  ACCIDENTAL_GLYPHS,
+  STAFF_STEP_PX,
+  TREBLE_CLEF_PATHS,
+  TREBLE_FLAT_STEPS,
+  TREBLE_SHARP_STEPS,
+  buildSlurPath,
+  buildStemFlagPath,
+  buildTiePath,
+  classifyDurationBeats,
+  computeBeamGroupGeometry,
+  computeChordNoteheadOffsets,
+  computeLedgerLines,
+  evalCubicBezierY,
+  getMeasureBeamUnit,
+  midiToDiatonicStaffStep,
+  normalizeTimeSignatureChanges,
+  packChordAccidentals2D,
+  resolveMeasureAccidental,
+  staffStepToY,
+  type AccidentalSymbol,
+} from '../utils/sheetEngraving';
 
 export interface ViolinSheetMusicViewProps {
   song: ViolinSongDefinition;
@@ -32,13 +53,9 @@ export interface ViolinSheetMusicViewProps {
   onSeekBeat?: (beat: number) => void;
 }
 
-const STEP = 5; // 5px per diatonic step -> 10px between adjacent treble staff lines
+const STEP = STAFF_STEP_PX; // 5px per diatonic step -> 10px between adjacent treble staff lines
 const BASE_STAFF_TOP_Y = 58; // F5 (diatonicStep = 10)
 const STEM_LEN = 26;
-
-// Standard treble-clef key signature diatonic steps (C4 = 0)
-const TREBLE_SHARP_STEPS = [10, 7, 11, 8, 5, 9, 6] as const; // F5 C5 G5 D5 A4 E5 B4
-const TREBLE_FLAT_STEPS = [6, 9, 5, 8, 4, 7, 3] as const; // B4 E5 A4 D5 G4 C5 F4
 
 const ROMAN_POSITIONS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'] as const;
 
@@ -153,33 +170,11 @@ const LIGHT_PALETTE: ThemePalette = {
 };
 
 function stepToBaseY(diatonicStep: number): number {
-  return BASE_STAFF_TOP_Y + (10 - diatonicStep) * STEP;
+  return staffStepToY(diatonicStep, BASE_STAFF_TOP_Y, 'treble', STEP);
 }
 
 function getTrebleLedgerSteps(diatonicStep: number): number[] {
-  const lines: number[] = [];
-  if (diatonicStep <= 0) {
-    for (let s = 0; s >= diatonicStep; s -= 2) lines.push(s);
-  } else if (diatonicStep >= 12) {
-    for (let s = 12; s <= diatonicStep; s += 2) lines.push(s);
-  }
-  return lines;
-}
-
-function classifyDuration(d: number): {
-  isHollow: boolean;
-  hasStem: boolean;
-  hasDot: boolean;
-  flags: 0 | 1 | 2;
-} {
-  if (d >= 3.6) return { isHollow: true, hasStem: false, hasDot: false, flags: 0 };
-  if (d >= 2.6) return { isHollow: true, hasStem: true, hasDot: true, flags: 0 };
-  if (d >= 1.75) return { isHollow: true, hasStem: true, hasDot: false, flags: 0 };
-  if (d >= 1.3) return { isHollow: false, hasStem: true, hasDot: true, flags: 0 };
-  if (d >= 0.85) return { isHollow: false, hasStem: true, hasDot: false, flags: 0 };
-  if (d >= 0.68) return { isHollow: false, hasStem: true, hasDot: true, flags: 1 };
-  if (d >= 0.36) return { isHollow: false, hasStem: true, hasDot: false, flags: 1 };
-  return { isHollow: false, hasStem: true, hasDot: false, flags: 2 };
+  return computeLedgerLines(diatonicStep, 'treble');
 }
 
 function inferFallbackStringAndFinger(note: NoteEvent): {
@@ -212,47 +207,14 @@ export interface ViolinMeasureSpec {
   timeSignatureChange?: TimeSignature;
 }
 
-function sameTs(a: TimeSignature, b: TimeSignature): boolean {
-  return a.numerator === b.numerator && a.denominator === b.denominator;
-}
-
 export function buildViolinMeasures(
   baseTs: TimeSignature,
   changes: TimeSignatureChange[] | undefined,
   pickupBeats: number | undefined,
   totalBeats: number,
 ): ViolinMeasureSpec[] {
-  let startTs = baseTs;
-  const inline: TimeSignatureChange[] = [];
-  if (changes && changes.length > 0) {
-    const sorted = [...changes]
-      .filter(
-        (c) =>
-          Number.isFinite(c.beat) &&
-          c.beat >= -1e-6 &&
-          c.beat < totalBeats - 0.02 &&
-          c.numerator > 0 &&
-          c.denominator > 0,
-      )
-      .sort((a, b) => a.beat - b.beat);
-    let cur = baseTs;
-    for (const ch of sorted) {
-      const next: TimeSignature = { numerator: ch.numerator, denominator: ch.denominator };
-      if (ch.beat <= 1e-6) {
-        startTs = next;
-        cur = next;
-        continue;
-      }
-      if (inline.length > 0 && Math.abs(inline[inline.length - 1].beat - ch.beat) <= 1e-6) {
-        inline[inline.length - 1] = { beat: ch.beat, ...next };
-        cur = next;
-        continue;
-      }
-      if (sameTs(cur, next)) continue;
-      inline.push({ beat: ch.beat, ...next });
-      cur = next;
-    }
-  }
+  const { startTimeSignature: startTs, inlineChanges: inline } =
+    normalizeTimeSignatureChanges(baseTs, changes, totalBeats);
 
   const measures: ViolinMeasureSpec[] = [];
   let cursor = 0;
@@ -326,7 +288,7 @@ interface SplitViolinSegment {
   tieFromPrev: boolean;
   tieToSegId?: string;
   diatonicStep: number;
-  accidentalSymbol: '♯' | '♭' | '♮' | null;
+  accidentalSymbol: AccidentalSymbol;
   baseY: number;
 }
 
@@ -391,15 +353,7 @@ export interface ViolinSlurArc {
 }
 
 export function evalSlurBezierY(sl: ViolinSlurArc, x: number): number {
-  const span = Math.max(1, sl.x2 - sl.x1);
-  const t = Math.max(0, Math.min(1, (x - sl.x1) / span));
-  const mt = 1 - t;
-  return (
-    mt * mt * mt * sl.y1 +
-    3 * mt * mt * t * sl.cy1 +
-    3 * mt * t * t * sl.cy2 +
-    t * t * t * sl.y2
-  );
+  return evalCubicBezierY(sl, x);
 }
 
 interface ViolinTieArc {
@@ -452,25 +406,25 @@ const TrebleClefGlyph: React.FC<{ x: number; topY: number; color: string }> = ({
 }) => (
   <g transform={`translate(${x}, ${topY - 7}) scale(0.90)`} fill="none">
     <path
-      d="M21 56 C13 56 8 49 9 41 C10 32 19 25 27 25 C34 25 38 30 38 36 C38 43 32 48 25 48 C19 48 16 44 16 39 C16 35 19 32 23 32 C26 32 28 34 28 37"
+      d={TREBLE_CLEF_PATHS.spiral}
       stroke={color}
       strokeWidth="3.0"
       strokeLinecap="round"
     />
     <path
-      d="M25 63 C25 63 23 14 23 7 C23 -2 29 -7 33 -5 C37 -2 35 9 25 18 C16 26 9 33 9 43 C9 52 16 58 24 57 C32 56 38 48 38 39"
+      d={TREBLE_CLEF_PATHS.spine}
       stroke={color}
       strokeWidth="2.7"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
-      d="M25 57 L25 68 C25 73 21 76 16 75 C12 74 11 70 13 68"
+      d={TREBLE_CLEF_PATHS.tail}
       stroke={color}
       strokeWidth="2.5"
       strokeLinecap="round"
     />
-    <circle cx="13.5" cy="69" r="3.2" fill={color} />
+    <circle cx={TREBLE_CLEF_PATHS.dotCx} cy={TREBLE_CLEF_PATHS.dotCy} r="3.2" fill={color} />
   </g>
 );
 
@@ -542,7 +496,7 @@ export function engraveViolinSystems(
       const dur = segEnd - cursor;
       if (dur <= 0.005) break;
 
-      const baseStaffPos = midiToStaffPosition(
+      const baseStaffPos = midiToDiatonicStaffStep(
         note.midi,
         song.keySignature,
         note.accidental,
@@ -576,36 +530,19 @@ export function engraveViolinSystems(
   }
 
   for (let mIdx = 0; mIdx < segmentsByMeasure.length; mIdx++) {
-    const activeStepSymbol = new Map<number, '♯' | '♭' | '♮' | null>();
+    const activeStepSymbol = new Map<number, AccidentalSymbol>();
     const mSegs = segmentsByMeasure[mIdx].sort(
       (a, b) => a.startBeat - b.startBeat || a.diatonicStep - b.diatonicStep,
     );
     for (const seg of mSegs) {
-      if (seg.isContinuation) {
-        seg.accidentalSymbol = null;
-        continue;
-      }
-      const rawSym = seg.accidentalSymbol;
-      const prevState = activeStepSymbol.get(seg.diatonicStep);
-      if (prevState === undefined) {
-        if (rawSym !== null) {
-          activeStepSymbol.set(seg.diatonicStep, rawSym);
-        }
-      } else if (rawSym === prevState) {
-        seg.accidentalSymbol = null;
-      } else if (rawSym === null && (prevState === '♯' || prevState === '♭')) {
-        const keyDefault = midiToStaffPosition(seg.note.midi, song.keySignature);
-        const cancelSym: '♯' | '♭' | '♮' =
-          song.keySignature.sharps > 0 && keyDefault.accidentalSymbol === null
-            ? thisKeyAlterationGlyph(seg.diatonicStep, song.keySignature.sharps)
-            : song.keySignature.sharps < 0 && keyDefault.accidentalSymbol === null
-              ? thisKeyAlterationGlyph(seg.diatonicStep, song.keySignature.sharps)
-              : '♮';
-        seg.accidentalSymbol = cancelSym;
-        activeStepSymbol.set(seg.diatonicStep, null);
-      } else {
-        activeStepSymbol.set(seg.diatonicStep, rawSym);
-      }
+      seg.accidentalSymbol = resolveMeasureAccidental({
+        midi: seg.note.midi,
+        diatonicStep: seg.diatonicStep,
+        rawSymbol: seg.accidentalSymbol,
+        isContinuation: seg.isContinuation,
+        keySignature: song.keySignature,
+        measureMemory: activeStepSymbol,
+      });
     }
   }
 
@@ -772,73 +709,35 @@ export function engraveViolinSystems(
       }
 
       const ts = mLayout.spec.timeSignature;
-      const beamUnit =
-        ts.denominator === 8
-          ? ts.numerator % 3 === 0 && ts.numerator >= 6
-            ? 1.5
-            : getBeatsPerMeasure(ts)
-          : 1.0;
+      const beamUnit = getMeasureBeamUnit(ts, true);
 
       for (const [bk, segs] of [...byBeat.entries()].sort((a, b) => a[0] - b[0])) {
         segs.sort((a, b) => a.diatonicStep - b.diatonicStep);
         const startBeat = segs[0].startBeat;
         const minDur = Math.min(...segs.map((s) => s.durationBeats));
-        const { isHollow, hasStem, hasDot, flags } = classifyDuration(minDur);
+        const { isHollow, hasStem, hasDot, flags } = classifyDurationBeats(minDur);
         const avgStep = segs.reduce((acc, s) => acc + s.diatonicStep, 0) / segs.length;
         const stemDir: 1 | -1 = avgStep >= 6 ? 1 : -1;
         const x = noteBeatToX(startBeat, mLayout);
 
-        const arranged = segs.map((s) => ({
+        const headOffsets = computeChordNoteheadOffsets(
+          segs.map((s) => s.diatonicStep),
+          stemDir,
+          9.6,
+          true,
+        );
+        const { accidentalOffsets, maxLeftAccReach } = packChordAccidentals2D(
+          segs.map((s, idx) => ({
+            baseY: s.baseY,
+            headOffsetX: headOffsets[idx],
+            hasAccidental: Boolean(s.accidentalSymbol),
+          })),
+        );
+        const arranged = segs.map((s, idx) => ({
           ...s,
-          headOffsetX: 0,
-          accidentalOffsetX: -12.5,
+          headOffsetX: headOffsets[idx],
+          accidentalOffsetX: accidentalOffsets[idx],
         }));
-        if (stemDir === -1) {
-          // Up-stem on right of main noteheads: displace upper note of 2nd interval to right (+9.6)
-          for (let i = 1; i < arranged.length; i++) {
-            if (
-              Math.abs(arranged[i].diatonicStep - arranged[i - 1].diatonicStep) === 1 &&
-              arranged[i - 1].headOffsetX === 0
-            ) {
-              arranged[i].headOffsetX = 9.6;
-            }
-          }
-        } else {
-          // Down-stem on left of main noteheads: walk top-down and displace lower note of 2nd to left (-9.6)
-          for (let i = arranged.length - 2; i >= 0; i--) {
-            if (
-              Math.abs(arranged[i + 1].diatonicStep - arranged[i].diatonicStep) === 1 &&
-              arranged[i + 1].headOffsetX === 0
-            ) {
-              arranged[i].headOffsetX = -9.6;
-            }
-          }
-        }
-
-        // Greedy multi-column 2D vertical interval packing for chord accidentals (top-to-bottom)
-        const minHeadX = Math.min(0, ...arranged.map((a) => a.headOffsetX));
-        const accColumns: [number, number][][] = [];
-        let maxLeftAccReach = minHeadX < 0 ? -minHeadX + 6 : 6;
-        for (let i = arranged.length - 1; i >= 0; i--) {
-          if (!arranged[i].accidentalSymbol) continue;
-          const yCenter = arranged[i].baseY;
-          const yTop = yCenter - 7.8;
-          const yBot = yCenter + 7.8;
-          let chosenCol = 0;
-          while (chosenCol < accColumns.length) {
-            const overlaps = accColumns[chosenCol].some(
-              ([ot, ob]) => Math.min(yBot, ob) - Math.max(yTop, ot) > 0,
-            );
-            if (!overlaps) break;
-            chosenCol++;
-          }
-          if (!accColumns[chosenCol]) accColumns[chosenCol] = [];
-          accColumns[chosenCol].push([yTop, yBot]);
-          const targetRelChordX = minHeadX - 12.5 - chosenCol * 9.2;
-          // Render uses `nx + seg.accidentalOffsetX` where `nx = chord.x + seg.headOffsetX`
-          arranged[i].accidentalOffsetX = targetRelChordX - arranged[i].headOffsetX;
-          maxLeftAccReach = Math.max(maxLeftAccReach, -targetRelChordX + 5);
-        }
 
         const ys = arranged.map((s) => s.baseY);
         const topY = Math.min(...ys);
@@ -946,76 +845,37 @@ export function engraveViolinSystems(
     const beamedKeys = new Set<string>();
     for (const [bKey, group] of beamBuckets.entries()) {
       if (group.length < 2) continue;
-      const avgDir = group.reduce((acc, c) => acc + c.stemDir, 0);
-      const stemDir: 1 | -1 = avgDir > 0 ? 1 : -1;
-      const first = group[0];
-      const last = group[group.length - 1];
-      const rawTips = group.map((c) => {
-        const ys = c.segments.map((s) => s.baseY);
-        return stemDir === -1 ? Math.min(...ys) - STEM_LEN : Math.max(...ys) + STEM_LEN;
-      });
-      const rawSlope =
-        (rawTips[rawTips.length - 1] - rawTips[0]) / Math.max(1, last.x - first.x);
-      const slope = Math.max(-0.17, Math.min(0.17, rawSlope));
+      const geom = computeBeamGroupGeometry(
+        group.map((c) => ({
+          x: c.x,
+          stemDir: c.stemDir,
+          flags: c.flags,
+          noteYs: c.segments.map((s) => s.baseY),
+        })),
+        {
+          stemLength: STEM_LEN,
+          minStemLength: 21,
+          stemOffsetX: 5.1,
+          maxSlope: 0.17,
+          secondaryGap: 5.2,
+          stubLength: 9.5,
+        },
+      );
 
-      let baseAtFirst = rawTips[0];
       for (let i = 0; i < group.length; i++) {
         const c = group[i];
-        const expected = baseAtFirst + slope * (c.x - first.x);
-        const minTip =
-          stemDir === -1
-            ? Math.min(...c.segments.map((s) => s.baseY)) - 21
-            : Math.max(...c.segments.map((s) => s.baseY)) + 21;
-        if (stemDir === -1 && expected > minTip) {
-          baseAtFirst -= expected - minTip;
-        } else if (stemDir === 1 && expected < minTip) {
-          baseAtFirst += minTip - expected;
-        }
-      }
-
-      for (const c of group) {
-        c.stemDir = stemDir;
-        c.stemX = stemDir === -1 ? c.x + 5.1 : c.x - 5.1;
-        const ys = c.segments.map((s) => s.baseY);
-        c.stemBaseY = stemDir === -1 ? Math.max(...ys) : Math.min(...ys);
-        c.stemTipY = baseAtFirst + slope * (c.x - first.x);
+        c.stemDir = geom.stemDir;
+        c.stemX = geom.stemXs[i];
+        c.stemBaseY = geom.stemBaseYs[i];
+        c.stemTipY = geom.stemTipYs[i];
         beamedKeys.add(c.key);
-      }
-
-      const secondary: { x1: number; y1: number; x2: number; y2: number }[] = [];
-      const secOffset = stemDir === -1 ? 5.2 : -5.2;
-      for (let i = 0; i < group.length; i++) {
-        if (group[i].flags < 2) continue;
-        if (i + 1 < group.length && group[i + 1].flags >= 2) {
-          secondary.push({
-            x1: group[i].stemX,
-            y1: group[i].stemTipY + secOffset,
-            x2: group[i + 1].stemX,
-            y2: group[i + 1].stemTipY + secOffset,
-          });
-        } else if (i === 0 || group[i - 1].flags < 2) {
-          const dir = i + 1 < group.length ? 1 : -1;
-          const x1 = group[i].stemX;
-          const x2 = x1 + dir * 9.5;
-          secondary.push({
-            x1,
-            y1: group[i].stemTipY + secOffset,
-            x2,
-            y2: group[i].stemTipY + secOffset + slope * (x2 - x1),
-          });
-        }
       }
 
       beams.push({
         key: bKey,
-        stemDir,
-        primary: {
-          x1: first.stemX,
-          y1: first.stemTipY,
-          x2: last.stemX,
-          y2: last.stemTipY,
-        },
-        secondary,
+        stemDir: geom.stemDir,
+        primary: geom.primary,
+        secondary: geom.secondary,
       });
     }
 
@@ -1649,7 +1509,7 @@ const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
         {sys.slurs.map((sl) => (
           <path
             key={sl.id}
-            d={`M ${sl.x1} ${sl.y1} C ${sl.cx1} ${sl.cy1}, ${sl.cx2} ${sl.cy2}, ${sl.x2} ${sl.y2}`}
+            d={buildSlurPath(sl)}
             fill="none"
             stroke={palette.slurStroke}
             strokeWidth="1.45"
@@ -1658,20 +1518,16 @@ const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
         ))}
 
         {/* Cross-Barline Ties */}
-        {sys.ties.map((tie) => {
-          const midX = (tie.x1 + tie.x2) / 2;
-          const arcY = (tie.y1 + tie.y2) / 2 + tie.dir * 10;
-          return (
-            <path
-              key={tie.id}
-              d={`M ${tie.x1} ${tie.y1 + tie.dir * 3.5} Q ${midX} ${arcY} ${tie.x2} ${tie.y2 + tie.dir * 3.5}`}
-              fill="none"
-              stroke={palette.slurStroke}
-              strokeWidth="1.35"
-              strokeLinecap="round"
-            />
-          );
-        })}
+        {sys.ties.map((tie) => (
+          <path
+            key={tie.id}
+            d={buildTiePath(tie.x1, tie.y1, tie.x2, tie.y2, tie.dir, 3.5, 10)}
+            fill="none"
+            stroke={palette.slurStroke}
+            strokeWidth="1.35"
+            strokeLinecap="round"
+          />
+        ))}
 
         {/* Eighth & Sixteenth Beams */}
         {sys.beams.map((beam) => (
@@ -1724,11 +1580,7 @@ const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
 
               {!isBeamed && chord.flags >= 1 && (
                 <path
-                  d={
-                    chord.stemDir === -1
-                      ? `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY + 5}, ${chord.stemX + 9.5} ${chord.stemTipY + 13.5}, ${chord.stemX + 3.8} ${chord.stemTipY + 20}`
-                      : `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY - 5}, ${chord.stemX + 9.5} ${chord.stemTipY - 13.5}, ${chord.stemX + 3.8} ${chord.stemTipY - 20}`
-                  }
+                  d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)}
                   fill="none"
                   stroke={strokeColor}
                   strokeWidth="1.85"
@@ -1738,11 +1590,7 @@ const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
 
               {!isBeamed && chord.flags >= 2 && (
                 <path
-                  d={
-                    chord.stemDir === -1
-                      ? `M ${chord.stemX} ${chord.stemTipY + 6} C ${chord.stemX + 8} ${chord.stemTipY + 11}, ${chord.stemX + 9.5} ${chord.stemTipY + 18.5}, ${chord.stemX + 3.8} ${chord.stemTipY + 25}`
-                      : `M ${chord.stemX} ${chord.stemTipY - 6} C ${chord.stemX + 8} ${chord.stemTipY - 11}, ${chord.stemX + 9.5} ${chord.stemTipY - 18.5}, ${chord.stemX + 3.8} ${chord.stemTipY - 25}`
-                  }
+                  d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)}
                   fill="none"
                   stroke={strokeColor}
                   strokeWidth="1.75"
@@ -2133,7 +1981,7 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
   );
 
   const sharpsCount = song.keySignature.sharps;
-  const sigSymbol: '♯' | '♭' = sharpsCount >= 0 ? '♯' : '♭';
+  const sigSymbol: '♯' | '♭' = sharpsCount >= 0 ? ACCIDENTAL_GLYPHS.sharp : ACCIDENTAL_GLYPHS.flat;
   const sigCount = Math.abs(sharpsCount);
   const trebleSigSteps = sharpsCount >= 0 ? TREBLE_SHARP_STEPS : TREBLE_FLAT_STEPS;
 
@@ -2343,25 +2191,6 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
     </div>
   );
 };
-
-function thisKeyAlterationGlyph(
-  diatonicStep: number,
-  sharps: number,
-): '♯' | '♭' | '♮' {
-  const letterIndex = ((diatonicStep % 7) + 7) % 7; // 0=C,1=D,2=E,3=F,4=G,5=A,6=B
-  const sharpOrder = [3, 0, 4, 1, 5, 2, 6];
-  const flatOrder = [6, 2, 5, 1, 4, 0, 3];
-  if (sharps > 0) {
-    for (let i = 0; i < Math.min(7, sharps); i++) {
-      if (sharpOrder[i] === letterIndex) return '♯';
-    }
-  } else if (sharps < 0) {
-    for (let i = 0; i < Math.min(7, -sharps); i++) {
-      if (flatOrder[i] === letterIndex) return '♭';
-    }
-  }
-  return '♮';
-}
 
 export const ViolinSheetMusicView = React.memo(ViolinSheetMusicViewInner);
 export default ViolinSheetMusicView;

@@ -17,9 +17,32 @@ import {
   formatTempoMarking,
   getBeatsPerMeasure,
   getPedalLabel,
-  midiToStaffPosition,
 } from '../utils/musicTheory';
+import {
+  ACCIDENTAL_GLYPHS,
+  BASS_CLEF_PATH,
+  BASS_FLAT_STEPS,
+  BASS_SHARP_STEPS,
+  STAFF_STEP_PX,
+  TREBLE_CLEF_PATHS,
+  TREBLE_FLAT_STEPS,
+  TREBLE_SHARP_STEPS,
+  buildGrandBracePath,
+  buildStemFlagPath,
+  buildTiePath,
+  classifyDurationBeats,
+  computeBeamGroupGeometry,
+  computeChordNoteheadOffsets,
+  computeLedgerLines,
+  getMeasureBeamUnit,
+  midiToDiatonicStaffStep,
+  normalizeTimeSignatureChanges,
+  staffStepToY,
+  type AccidentalSymbol,
+} from '../utils/sheetEngraving';
 import { buildChordSymbolLookup, type ChordSymbolLookup } from '../utils/chordSymbol';
+
+export { normalizeTimeSignatureChanges };
 
 export interface SheetMusicViewProps {
   song: SongDefinition;
@@ -34,7 +57,7 @@ const WINDOW_BUCKET_PX = 320;
 const WINDOW_PAD_LEFT = 700;
 const WINDOW_PAD_RIGHT = 1200;
 
-const STEP = 5; // px per diatonic step (line spacing = 10px)
+const STEP = STAFF_STEP_PX; // px per diatonic step (line spacing = 10px)
 const TREBLE_TOP_Y = 62; // F5 (step 10)
 const BASS_TOP_Y = 154; // A3 (step -2)
 const BASS_BOTTOM_Y = BASS_TOP_Y + 40; // G2 (step -10) = 194
@@ -45,35 +68,14 @@ const STEM_LEN = 25;
 const TIME_SIG_GUTTER = 56;
 const TIME_SIG_OFFSET_X = 20;
 
-// Standard key signature diatonic steps (C4 = 0)
-const TREBLE_SHARP_STEPS = [10, 7, 11, 8, 5, 9, 6]; // F5 C5 G5 D5 A4 E5 B4
-const BASS_SHARP_STEPS = [-4, -7, -3, -6, -9, -5, -8]; // F3 C3 G3 D3 A2 E3 B2
-const TREBLE_FLAT_STEPS = [6, 9, 5, 8, 4, 7, 3]; // B4 E5 A4 D5 G4 C5 F4
-const BASS_FLAT_STEPS = [-8, -5, -9, -6, -10, -7, -11]; // B2 E3 A2 D3 G2 C3 F2
-
 function stepToY(diatonicStep: number, hand: Hand): number {
-  if (hand === 'right') {
-    return TREBLE_TOP_Y + (10 - diatonicStep) * STEP;
-  }
-  return BASS_TOP_Y + (-2 - diatonicStep) * STEP;
+  return hand === 'right'
+    ? staffStepToY(diatonicStep, TREBLE_TOP_Y, 'treble', STEP)
+    : staffStepToY(diatonicStep, BASS_TOP_Y, 'bass', STEP);
 }
 
 function getLedgerSteps(diatonicStep: number, hand: Hand): number[] {
-  const lines: number[] = [];
-  if (hand === 'right') {
-    if (diatonicStep <= 0) {
-      for (let s = 0; s >= diatonicStep; s -= 2) lines.push(s);
-    } else if (diatonicStep >= 12) {
-      for (let s = 12; s <= diatonicStep; s += 2) lines.push(s);
-    }
-  } else {
-    if (diatonicStep >= 0) {
-      for (let s = 0; s <= diatonicStep; s += 2) lines.push(s);
-    } else if (diatonicStep <= -12) {
-      for (let s = -12; s >= diatonicStep; s -= 2) lines.push(s);
-    }
-  }
-  return lines;
+  return computeLedgerLines(diatonicStep, hand === 'right' ? 'treble' : 'bass');
 }
 
 export interface MeasureBoundary {
@@ -97,7 +99,7 @@ interface SplitSegment {
   tieToNext: boolean;
   tieToSegId?: string;
   diatonicStep: number;
-  accidentalSymbol: '♯' | '♭' | '♮' | null;
+  accidentalSymbol: AccidentalSymbol;
   y: number;
 }
 
@@ -128,72 +130,6 @@ interface BeamSpan {
   primary: { x1: number; y1: number; x2: number; y2: number };
   secondary: { x1: number; y1: number; x2: number; y2: number }[];
   chordKeys: Set<string>;
-}
-
-function classifyDuration(d: number): {
-  isHollow: boolean;
-  hasStem: boolean;
-  hasDot: boolean;
-  flags: 0 | 1 | 2;
-} {
-  if (d >= 3.6) return { isHollow: true, hasStem: false, hasDot: false, flags: 0 };
-  if (d >= 2.6) return { isHollow: true, hasStem: true, hasDot: true, flags: 0 };
-  if (d >= 1.75) return { isHollow: true, hasStem: true, hasDot: false, flags: 0 };
-  if (d >= 1.3) return { isHollow: false, hasStem: true, hasDot: true, flags: 0 };
-  if (d >= 0.85) return { isHollow: false, hasStem: true, hasDot: false, flags: 0 };
-  if (d >= 0.68) return { isHollow: false, hasStem: true, hasDot: true, flags: 1 };
-  if (d >= 0.36) return { isHollow: false, hasStem: true, hasDot: false, flags: 1 };
-  return { isHollow: false, hasStem: true, hasDot: false, flags: 2 };
-}
-
-function sameTimeSignature(a: TimeSignature, b: TimeSignature): boolean {
-  return a.numerator === b.numerator && a.denominator === b.denominator;
-}
-
-export function normalizeTimeSignatureChanges(
-  base: TimeSignature,
-  changes: SongDefinition['timeSignatureChanges'],
-  totalBeats: number,
-): { startTimeSignature: TimeSignature; inlineChanges: { beat: number; numerator: number; denominator: number }[] } {
-  let startTimeSignature: TimeSignature = base;
-  const inlineChanges: { beat: number; numerator: number; denominator: number }[] = [];
-  if (!changes || changes.length === 0) {
-    return { startTimeSignature, inlineChanges };
-  }
-
-  const sorted = [...changes]
-    .filter(
-      (c) =>
-        Number.isFinite(c.beat) &&
-        c.beat >= -1e-6 &&
-        c.beat < totalBeats - 0.02 &&
-        c.numerator > 0 &&
-        c.denominator > 0,
-    )
-    .sort((a, b) => a.beat - b.beat);
-
-  let current: TimeSignature = base;
-  for (const ch of sorted) {
-    const nextTs: TimeSignature = { numerator: ch.numerator, denominator: ch.denominator };
-    if (ch.beat <= 1e-6) {
-      startTimeSignature = nextTs;
-      current = nextTs;
-      continue;
-    }
-    if (
-      inlineChanges.length > 0 &&
-      Math.abs(inlineChanges[inlineChanges.length - 1].beat - ch.beat) <= 1e-6
-    ) {
-      inlineChanges[inlineChanges.length - 1] = { beat: ch.beat, ...nextTs };
-      current = nextTs;
-      continue;
-    }
-    if (sameTimeSignature(current, nextTs)) continue;
-    inlineChanges.push({ beat: ch.beat, ...nextTs });
-    current = nextTs;
-  }
-
-  return { startTimeSignature, inlineChanges };
 }
 
 export function buildMeasureTimeline(
@@ -330,25 +266,25 @@ export function buildMeasureTimeline(
 const TrebleClefGlyph: React.FC<{ x: number; topY: number }> = ({ x, topY }) => (
   <g transform={`translate(${x}, ${topY - 7}) scale(0.92)`} fill="none">
     <path
-      d="M21 56 C13 56 8 49 9 41 C10 32 19 25 27 25 C34 25 38 30 38 36 C38 43 32 48 25 48 C19 48 16 44 16 39 C16 35 19 32 23 32 C26 32 28 34 28 37"
+      d={TREBLE_CLEF_PATHS.spiral}
       stroke="#1c1d22"
       strokeWidth="3.1"
       strokeLinecap="round"
     />
     <path
-      d="M25 63 C25 63 23 14 23 7 C23 -2 29 -7 33 -5 C37 -2 35 9 25 18 C16 26 9 33 9 43 C9 52 16 58 24 57 C32 56 38 48 38 39"
+      d={TREBLE_CLEF_PATHS.spine}
       stroke="#1c1d22"
       strokeWidth="2.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <path
-      d="M25 57 L25 68 C25 73 21 76 16 75 C12 74 11 70 13 68"
+      d={TREBLE_CLEF_PATHS.tail}
       stroke="#1c1d22"
       strokeWidth="2.6"
       strokeLinecap="round"
     />
-    <circle cx="13.5" cy="69" r="3.4" fill="#1c1d22" />
+    <circle cx={TREBLE_CLEF_PATHS.dotCx} cy={TREBLE_CLEF_PATHS.dotCy} r="3.4" fill="#1c1d22" />
   </g>
 );
 
@@ -356,7 +292,7 @@ const BassClefGlyph: React.FC<{ x: number; topY: number }> = ({ x, topY }) => (
   <g transform={`translate(${x}, ${topY - 1})`} fill="#1c1d22">
     <circle cx="10" cy="11" r="4.5" />
     <path
-      d="M9 9 C11 2 22 0 26 8 C30 16 24 29 10 35"
+      d={BASS_CLEF_PATH}
       fill="none"
       stroke="#1c1d22"
       strokeWidth="3.2"
@@ -371,23 +307,7 @@ const GrandBraceGlyph: React.FC<{ x: number; topY: number; bottomY: number }> = 
   x,
   topY,
   bottomY,
-}) => {
-  const mid = (topY + bottomY) / 2;
-  return (
-    <path
-      d={`M ${x + 12} ${topY}
-          C ${x + 2} ${topY + 4}, ${x + 2} ${topY + 26}, ${x + 6} ${mid - 18}
-          C ${x + 8} ${mid - 8}, ${x + 3} ${mid - 2}, ${x} ${mid}
-          C ${x + 3} ${mid + 2}, ${x + 8} ${mid + 8}, ${x + 6} ${mid + 18}
-          C ${x + 2} ${bottomY - 26}, ${x + 2} ${bottomY - 4}, ${x + 12} ${bottomY}
-          C ${x + 6} ${bottomY - 6}, ${x + 7} ${bottomY - 26}, ${x + 10} ${mid + 18}
-          C ${x + 12} ${mid + 6}, ${x + 7} ${mid + 1}, ${x + 3} ${mid}
-          C ${x + 7} ${mid - 1}, ${x + 12} ${mid - 6}, ${x + 10} ${mid - 18}
-          C ${x + 7} ${topY + 26}, ${x + 6} ${topY + 6}, ${x + 12} ${topY} Z`}
-      fill="#1c1d22"
-    />
-  );
-};
+}) => <path d={buildGrandBracePath(x, topY, bottomY)} fill="#1c1d22" />;
 
 interface SheetSymbol {
   anchorId: string;
@@ -933,12 +853,10 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
           {/* Tie Arcs across barlines */}
           {visibleTies.map((tie) => {
             const curveDir = tie.hand === 'right' ? 1 : -1;
-            const midX = (tie.x1 + tie.x2) / 2;
-            const arcY = (tie.y1 + tie.y2) / 2 + curveDir * 12;
             return (
               <path
                 key={tie.id}
-                d={`M ${tie.x1} ${tie.y1 + curveDir * 4} Q ${midX} ${arcY} ${tie.x2} ${tie.y2 + curveDir * 4}`}
+                d={buildTiePath(tie.x1, tie.y1, tie.x2, tie.y2, curveDir, 4, 12)}
                 fill="none"
                 stroke="#1c1d22"
                 strokeWidth="1.35"
@@ -1039,11 +957,7 @@ const SheetChord = React.memo(
 
         {!isBeamed && chord.flags >= 1 && (
           <path
-            d={
-              chord.stemDir === -1
-                ? `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY + 5}, ${chord.stemX + 10} ${chord.stemTipY + 14}, ${chord.stemX + 4} ${chord.stemTipY + 21}`
-                : `M ${chord.stemX} ${chord.stemTipY} C ${chord.stemX + 8} ${chord.stemTipY - 5}, ${chord.stemX + 10} ${chord.stemTipY - 14}, ${chord.stemX + 4} ${chord.stemTipY - 21}`
-            }
+            d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)}
             fill="none"
             stroke={inkColor}
             strokeWidth="1.9"
@@ -1052,11 +966,7 @@ const SheetChord = React.memo(
         )}
         {!isBeamed && chord.flags >= 2 && (
           <path
-            d={
-              chord.stemDir === -1
-                ? `M ${chord.stemX} ${chord.stemTipY + 6} C ${chord.stemX + 8} ${chord.stemTipY + 11}, ${chord.stemX + 10} ${chord.stemTipY + 19}, ${chord.stemX + 4} ${chord.stemTipY + 26}`
-                : `M ${chord.stemX} ${chord.stemTipY - 6} C ${chord.stemX + 8} ${chord.stemTipY - 11}, ${chord.stemX + 10} ${chord.stemTipY - 19}, ${chord.stemX + 4} ${chord.stemTipY - 26}`
-            }
+            d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)}
             fill="none"
             stroke={inkColor}
             strokeWidth="1.8"
@@ -1319,7 +1229,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         const dur = segEnd - cursor;
         if (dur <= 0.005) break;
 
-        const { diatonicStep, accidentalSymbol } = midiToStaffPosition(
+        const { diatonicStep, accidentalSymbol } = midiToDiatonicStaffStep(
           note.midi,
           song.keySignature,
           note.accidental,
@@ -1370,7 +1280,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const startBeat = segs[0].startBeat;
       const measureIndex = segs[0].measureIndex;
       const minDur = Math.min(...segs.map((s) => s.durationBeats));
-      const { isHollow, hasStem, hasDot, flags } = classifyDuration(minDur);
+      const { isHollow, hasStem, hasDot, flags } = classifyDurationBeats(minDur);
 
       const midStep = hand === 'right' ? 6 : -6; // B4 / D3
       const avgStep =
@@ -1380,19 +1290,17 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const x = beatToX(startBeat);
 
       // Second-interval horizontal offset
-      const arrangedSegs = segs.map((s) => ({
+      const headOffsets = computeChordNoteheadOffsets(
+        segs.map((s) => s.diatonicStep),
+        stemDir,
+        9.6,
+        false,
+      );
+      const arrangedSegs = segs.map((s, idx) => ({
         ...s,
-        headOffsetX: 0,
+        headOffsetX: headOffsets[idx],
         accidentalOffsetX: -12,
       }));
-      for (let i = 1; i < arrangedSegs.length; i++) {
-        if (
-          Math.abs(arrangedSegs[i].diatonicStep - arrangedSegs[i - 1].diatonicStep) === 1 &&
-          arrangedSegs[i - 1].headOffsetX === 0
-        ) {
-          arrangedSegs[i].headOffsetX = stemDir === -1 ? 9.6 : -9.6;
-        }
-      }
 
       // Stagger accidentals if multiple appear in the same chord
       let accLane = 0;
@@ -1415,14 +1323,10 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           : Math.max(bottomY + STEM_LEN, hand === 'right' ? TREBLE_TOP_Y + 20 : BASS_TOP_Y + 20);
 
       const measure = measures[measureIndex];
-      const beamUnit = (() => {
-        if (!hasMeterChanges || !measure) return defaultBeamUnit;
-        const ts = measure.timeSignature;
-        if (ts.denominator === 8) {
-          return ts.numerator % 3 === 0 && ts.numerator >= 6 ? 1.5 : getBeatsPerMeasure(ts);
-        }
-        return 1.0;
-      })();
+      const beamUnit =
+        !hasMeterChanges || !measure
+          ? defaultBeamUnit
+          : getMeasureBeamUnit(measure.timeSignature, true);
       const relBeat =
         hasMeterChanges && measure
           ? Math.max(0, startBeat - measure.beat)
@@ -1471,82 +1375,38 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     for (const [bKey, group] of beamBuckets.entries()) {
       if (group.length < 2) continue;
       const hand = group[0].hand;
-      const avgDirScore = group.reduce((acc, c) => acc + c.stemDir, 0);
-      const stemDir: 1 | -1 = avgDirScore > 0 ? 1 : -1;
+      const geom = computeBeamGroupGeometry(
+        group.map((c) => ({
+          x: c.x,
+          stemDir: c.stemDir,
+          flags: c.flags,
+          noteYs: c.segments.map((s) => s.y),
+        })),
+        {
+          stemLength: STEM_LEN,
+          minStemLength: 22,
+          stemOffsetX: 5.2,
+          maxSlope: 0.18,
+          secondaryGap: 5.2,
+          stubLength: 10,
+        },
+      );
 
-      // Align stems and compute gentle beam slope
-      const first = group[0];
-      const last = group[group.length - 1];
-      const rawTips = group.map((c) => {
-        const ys = c.segments.map((s) => s.y);
-        return stemDir === -1 ? Math.min(...ys) - STEM_LEN : Math.max(...ys) + STEM_LEN;
-      });
-
-      const rawSlope = (rawTips[rawTips.length - 1] - rawTips[0]) / Math.max(1, last.x - first.x);
-      const slope = Math.max(-0.18, Math.min(0.18, rawSlope));
-
-      let baseLineAtFirst = rawTips[0];
-      // Ensure every stem has at least 20px length
       for (let i = 0; i < group.length; i++) {
         const c = group[i];
-        const expectedY = baseLineAtFirst + slope * (c.x - first.x);
-        const minTip = stemDir === -1
-          ? Math.min(...c.segments.map((s) => s.y)) - 22
-          : Math.max(...c.segments.map((s) => s.y)) + 22;
-        if (stemDir === -1 && expectedY > minTip) {
-          baseLineAtFirst -= expectedY - minTip;
-        } else if (stemDir === 1 && expectedY < minTip) {
-          baseLineAtFirst += minTip - expectedY;
-        }
-      }
-
-      const tipAt = (chord: ChordGroup) =>
-        baseLineAtFirst + slope * (chord.x - first.x);
-
-      for (const c of group) {
-        c.stemDir = stemDir;
-        c.stemX = stemDir === -1 ? c.x + 5.2 : c.x - 5.2;
-        const ys = c.segments.map((s) => s.y);
-        c.stemBaseY = stemDir === -1 ? Math.max(...ys) : Math.min(...ys);
-        c.stemTipY = tipAt(c);
+        c.stemDir = geom.stemDir;
+        c.stemX = geom.stemXs[i];
+        c.stemBaseY = geom.stemBaseYs[i];
+        c.stemTipY = geom.stemTipYs[i];
         beamedChordKeys.add(c.key);
-      }
-
-      const secondary: { x1: number; y1: number; x2: number; y2: number }[] = [];
-      const offset = stemDir === -1 ? 5.2 : -5.2;
-      for (let i = 0; i < group.length; i++) {
-        if (group[i].flags < 2) continue;
-        if (i + 1 < group.length && group[i + 1].flags >= 2) {
-          secondary.push({
-            x1: group[i].stemX,
-            y1: group[i].stemTipY + offset,
-            x2: group[i + 1].stemX,
-            y2: group[i + 1].stemTipY + offset,
-          });
-        } else if (i === 0 || group[i - 1].flags < 2) {
-          const dir = i + 1 < group.length ? 1 : -1;
-          const x1 = group[i].stemX;
-          const x2 = x1 + dir * 10;
-          secondary.push({
-            x1,
-            y1: group[i].stemTipY + offset,
-            x2,
-            y2: group[i].stemTipY + offset + slope * (x2 - x1),
-          });
-        }
       }
 
       beams.push({
         key: bKey,
         hand,
-        stemDir,
-        primary: {
-          x1: first.stemX,
-          y1: first.stemTipY,
-          x2: last.stemX,
-          y2: last.stemTipY,
-        },
-        secondary,
+        stemDir: geom.stemDir,
+        primary: geom.primary,
+        secondary: geom.secondary,
         chordKeys: new Set(group.map((g) => g.key)),
       });
     }
@@ -1575,11 +1435,11 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const b = crossNotes[i + 1];
       if (a.hand !== b.hand && b.startBeat - a.startBeat <= 1.6) {
         const ya = stepToY(
-          midiToStaffPosition(a.midi, song.keySignature, a.accidental).diatonicStep,
+          midiToDiatonicStaffStep(a.midi, song.keySignature, a.accidental).diatonicStep,
           a.hand,
         );
         const yb = stepToY(
-          midiToStaffPosition(b.midi, song.keySignature, b.accidental).diatonicStep,
+          midiToDiatonicStaffStep(b.midi, song.keySignature, b.accidental).diatonicStep,
           b.hand,
         );
         crossovers.push({
@@ -1980,7 +1840,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const activeTimeSignature = engraved.timeSignatureAtBeat(currentBeatRounded);
 
   const sharpsCount = song.keySignature.sharps;
-  const sigSymbol = sharpsCount >= 0 ? '♯' : '♭';
+  const sigSymbol = sharpsCount >= 0 ? ACCIDENTAL_GLYPHS.sharp : ACCIDENTAL_GLYPHS.flat;
   const sigCount = Math.abs(sharpsCount);
   const trebleSigSteps = sharpsCount >= 0 ? TREBLE_SHARP_STEPS : TREBLE_FLAT_STEPS;
   const bassSigSteps = sharpsCount >= 0 ? BASS_SHARP_STEPS : BASS_FLAT_STEPS;

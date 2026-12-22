@@ -17,6 +17,8 @@ const ACTIVE_CACHES = new Set([
 
 const PREVIEW_PATH = '/previews/song-previews.v1.bin';
 const PREVIEW_META_URL = '/__pianovis_preview_meta__';
+const VIOLIN_PREVIEW_PATH = '/previews/violin-previews.v1.bin';
+const VIOLIN_PREVIEW_META_URL = '/__pianovis_violin_preview_meta__';
 const AUDIO_META_URL = '/__pianovis_audio_meta__';
 const MODEL_META_URL = '/__pianovis_model_meta__';
 const MANIFEST_PATH = '/scores-manifest.json';
@@ -282,9 +284,9 @@ async function writeStoredManifest(cache, manifest) {
   );
 }
 
-async function readStoredPreviewHash(cache) {
+async function readStoredPreviewHash(cache, metaUrl = PREVIEW_META_URL) {
   try {
-    const res = await cache.match(PREVIEW_META_URL);
+    const res = await cache.match(metaUrl);
     if (!res) return null;
     const parsed = await res.json();
     return parsed && typeof parsed.hash === 'string' ? parsed.hash : null;
@@ -293,15 +295,23 @@ async function readStoredPreviewHash(cache) {
   }
 }
 
-async function writeStoredPreviewHash(cache, hash) {
+async function writeStoredPreviewHash(cache, hash, metaUrl = PREVIEW_META_URL) {
   if (!hash) return;
   await cache.put(
-    PREVIEW_META_URL,
+    metaUrl,
     new Response(JSON.stringify({ hash, ts: Date.now() }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     }),
   );
+}
+
+async function readStoredViolinPreviewHash(cache) {
+  return readStoredPreviewHash(cache, VIOLIN_PREVIEW_META_URL);
+}
+
+async function writeStoredViolinPreviewHash(cache, hash) {
+  return writeStoredPreviewHash(cache, hash, VIOLIN_PREVIEW_META_URL);
 }
 
 async function readStoredAudioHash(cache) {
@@ -573,6 +583,7 @@ async function applyManifestDiff(nextManifest, options) {
 
   let invalidatedUrls = [];
   let prevPreviewsHash = null;
+  let prevViolinPreviewsHash = null;
   let prevAudioHash = null;
   let prevModelsHash = null;
 
@@ -581,6 +592,9 @@ async function applyManifestDiff(nextManifest, options) {
     const prevManifest = await readStoredManifest(cache);
     prevPreviewsHash = prevManifest && typeof prevManifest.previewsHash === 'string'
       ? prevManifest.previewsHash
+      : null;
+    prevViolinPreviewsHash = prevManifest && typeof prevManifest.violinPreviewsHash === 'string'
+      ? prevManifest.violinPreviewsHash
       : null;
     prevAudioHash = prevManifest && typeof prevManifest.audioHash === 'string'
       ? prevManifest.audioHash
@@ -640,6 +654,21 @@ async function applyManifestDiff(nextManifest, options) {
       await refreshPreviewPackFromNetwork(nextPreviewsHash);
     } catch {
       // Ignore transient refresh failure; handlePreviewPack will retry on next request
+    }
+  }
+
+  // Refresh violin preview pack immediately if violinPreviewsHash changed.
+  const nextViolinPreviewsHash =
+    typeof nextManifest.violinPreviewsHash === 'string' ? nextManifest.violinPreviewsHash : null;
+  if (
+    nextViolinPreviewsHash &&
+    prevViolinPreviewsHash &&
+    nextViolinPreviewsHash !== prevViolinPreviewsHash
+  ) {
+    try {
+      await refreshViolinPreviewPackFromNetwork(nextViolinPreviewsHash);
+    } catch {
+      // Ignore transient refresh failure; handleViolinPreviewPack will retry on next request
     }
   }
 
@@ -737,6 +766,11 @@ async function applyManifestDiff(nextManifest, options) {
     invalidatedUrls,
     refetchedUrls: refetchUrls,
     previewsHashChanged: Boolean(nextPreviewsHash && prevPreviewsHash && nextPreviewsHash !== prevPreviewsHash),
+    violinPreviewsHashChanged: Boolean(
+      nextViolinPreviewsHash &&
+        prevViolinPreviewsHash &&
+        nextViolinPreviewsHash !== prevViolinPreviewsHash,
+    ),
     audioHashChanged,
     modelsHashChanged,
   };
@@ -800,6 +834,27 @@ async function refreshPreviewPackFromNetwork(knownHash) {
       knownHash || (manifest && typeof manifest.previewsHash === 'string' ? manifest.previewsHash : null);
     if (resolvedHash) {
       await writeStoredPreviewHash(cache, resolvedHash);
+    }
+  }
+  return response;
+}
+
+async function refreshViolinPreviewPackFromNetwork(knownHash) {
+  const cache = await caches.open(PREVIEW_CACHE);
+  const response = await fetch(VIOLIN_PREVIEW_PATH, {
+    cache: 'no-cache',
+    credentials: 'same-origin',
+  });
+  if (isCacheableResponse(VIOLIN_PREVIEW_PATH, response)) {
+    await cache.put(VIOLIN_PREVIEW_PATH, response.clone());
+    const manifest = await readStoredManifest();
+    const resolvedHash =
+      knownHash ||
+      (manifest && typeof manifest.violinPreviewsHash === 'string'
+        ? manifest.violinPreviewsHash
+        : null);
+    if (resolvedHash) {
+      await writeStoredViolinPreviewHash(cache, resolvedHash);
     }
   }
   return response;
@@ -890,6 +945,32 @@ async function handlePreviewPack(event) {
   const hashMismatch = Boolean(cached && manifestHash && storedHash && storedHash !== manifestHash);
 
   const networkPromise = refreshPreviewPackFromNetwork(manifestHash).catch(() => null);
+
+  if (cached && !hashMismatch) {
+    event.waitUntil(networkPromise);
+    return cached;
+  }
+
+  const networkResponse = await networkPromise;
+  if (networkResponse) return networkResponse;
+  if (cached) return cached;
+  return Response.error();
+}
+
+async function handleViolinPreviewPack(event) {
+  const cache = await caches.open(PREVIEW_CACHE);
+  const [cached, storedHash, manifest] = await Promise.all([
+    cache.match(VIOLIN_PREVIEW_PATH),
+    readStoredViolinPreviewHash(cache),
+    readStoredManifest(),
+  ]);
+  const manifestHash =
+    manifest && typeof manifest.violinPreviewsHash === 'string'
+      ? manifest.violinPreviewsHash
+      : null;
+  const hashMismatch = Boolean(cached && manifestHash && storedHash && storedHash !== manifestHash);
+
+  const networkPromise = refreshViolinPreviewPackFromNetwork(manifestHash).catch(() => null);
 
   if (cached && !hashMismatch) {
     event.waitUntil(networkPromise);
@@ -1031,6 +1112,11 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
 
     if (pathname === PREVIEW_PATH) {
       event.respondWith(handlePreviewPack(event));
+      return;
+    }
+
+    if (pathname === VIOLIN_PREVIEW_PATH) {
+      event.respondWith(handleViolinPreviewPack(event));
       return;
     }
 

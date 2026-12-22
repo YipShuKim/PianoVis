@@ -54,6 +54,13 @@ const { outputFiles } = buildSync({
         resetPlayerModuleCacheForTest,
         isPlayerModuleReloadingError,
       } from './utils/modulePreload';
+      export {
+        VIOLIN_PREVIEW_PACK_URL,
+        parseSongPreviewPack,
+        loadSongPreviewPack,
+        loadViolinPreviewPack,
+        resetViolinPreviewPackForTest,
+      } from './utils/songPreviewPack';
     `,
   },
   bundle: true,
@@ -177,6 +184,8 @@ function loadSwSandbox(options = {}) {
       AUDIO_CACHE,
       SCORE_CACHE,
       MODEL_CACHE,
+      PREVIEW_PATH,
+      VIOLIN_PREVIEW_PATH,
       MAX_MODEL_ASSET_BYTES,
       MAX_MODEL_TOTAL_BYTES,
       isHashedStaticAsset,
@@ -187,8 +196,10 @@ function loadSwSandbox(options = {}) {
       handleModelAsset,
       handleAudioAsset,
       handleScoreJson,
+      handleViolinPreviewPack,
       readStoredModelsHash,
       readStoredAudioHash,
+      readStoredViolinPreviewHash,
       writeStoredManifest,
       syncScoresManifest,
     };`,
@@ -907,4 +918,133 @@ test('prefetchViolinAudio warms all 15 violin MP3s into pianovis-audio-v1 with c
   assert.equal(summary2.fetched, 0);
 
   mod.resetPlayerModuleCacheForTest();
+});
+
+test('collectViolinPreviews packs all 296 violin scores into PVSP v1 binary and round-trips through loadViolinPreviewPack & SW PREVIEW_CACHE', async () => {
+  const {
+    VIOLIN_PREVIEW_ASSET,
+    collectViolinPreviews,
+    packSongPreviews,
+  } = await import('./pack_song_previews.mjs');
+
+  assert.equal(VIOLIN_PREVIEW_ASSET, 'previews/violin-previews.v1.bin');
+  const { entries, missing } = collectViolinPreviews();
+  assert.equal(missing.length, 0, 'all violin scores must provide a valid preview');
+  assert.equal(entries.length, 296, `expected 296 violin previews, got ${entries.length}`);
+
+  const packed = packSongPreviews(entries);
+  assert.ok(packed.byteLength > 10_000 && packed.byteLength < 120_000, `unexpected pack size: ${packed.byteLength}`);
+
+  const arrayBuffer = packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength);
+  const decodedExcerpts = mod.parseSongPreviewPack(arrayBuffer);
+  assert.equal(decodedExcerpts.size, 296);
+
+  // Verify loadViolinPreviewPack memoization & PreviewNote[] decoding
+  mod.resetViolinPreviewPackForTest();
+  const origFetch = globalThis.fetch;
+  let packFetchCalls = 0;
+  globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input.url;
+    assert.equal(url, '/previews/violin-previews.v1.bin');
+    packFetchCalls += 1;
+    return new Response(packed, {
+      status: 200,
+      headers: { 'content-type': 'application/octet-stream' },
+    });
+  };
+  try {
+    const [map1, map2] = await Promise.all([
+      mod.loadViolinPreviewPack(),
+      mod.loadViolinPreviewPack(),
+    ]);
+    assert.equal(packFetchCalls, 1, 'loadViolinPreviewPack must memoize in-memory');
+    assert.equal(map1, map2);
+    assert.equal(map1.size, 296);
+
+    for (const [id, notes] of map1) {
+      assert.ok(id.length > 0);
+      assert.ok(Array.isArray(notes) && notes.length >= 16, `expected >= 16 notes for ${id}`);
+      for (const n of notes) {
+        assert.ok(n.s >= 0 && n.s <= 1);
+        assert.ok(n.d > 0 && n.d <= 1);
+        assert.ok(n.m >= 50 && n.m <= 105);
+        assert.ok(n.h === 0 || n.h === 1);
+      }
+    }
+  } finally {
+    globalThis.fetch = origFetch;
+    mod.resetViolinPreviewPackForTest();
+  }
+
+  // Verify Service Worker caches /previews/violin-previews.v1.bin in pianovis-previews-v1 and refreshes on violinPreviewsHash bump
+  let serverViolinPackHash = 'vprev-h1';
+  let serverPackByteTag = 1;
+  const swFetches = [];
+  const { sw, caches } = loadSwSandbox({
+    fetch: async (input) => {
+      const url = typeof input === 'string' ? input : input.url;
+      const pathname = new URL(url, 'https://piano.ypw.io').pathname;
+      swFetches.push(pathname);
+      if (pathname === '/previews/violin-previews.v1.bin') {
+        const tagged = new Uint8Array(packed.byteLength);
+        tagged.set(packed);
+        tagged[packed.byteLength - 1] = serverPackByteTag;
+        return new Response(tagged, {
+          status: 200,
+          headers: { 'content-type': 'application/octet-stream' },
+        });
+      }
+      if (pathname === '/scores-manifest.json') {
+        return new Response(
+          JSON.stringify({
+            version: `v-${serverViolinPackHash}`,
+            previewsHash: 'piano-p1',
+            violinPreviewsHash: serverViolinPackHash,
+            scores: {},
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    },
+  });
+
+  assert.equal(sw.VIOLIN_PREVIEW_PATH, '/previews/violin-previews.v1.bin');
+  const scoreCache = await caches.open(sw.SCORE_CACHE);
+  await sw.writeStoredManifest(scoreCache, {
+    version: 'v-vprev-h1',
+    previewsHash: 'piano-p1',
+    violinPreviewsHash: 'vprev-h1',
+    scores: {},
+  });
+
+  const makePreviewEvent = () => {
+    const waits = [];
+    return {
+      request: new Request('https://piano.ypw.io/previews/violin-previews.v1.bin'),
+      waitUntil: (p) => waits.push(p),
+      flush: () => Promise.all(waits),
+    };
+  };
+
+  const pev1 = makePreviewEvent();
+  const pres1 = await sw.handleViolinPreviewPack(pev1);
+  await pev1.flush();
+  assert.equal((await pres1.arrayBuffer()).byteLength, packed.byteLength);
+
+  const previewCache = await caches.open(sw.PREVIEW_CACHE);
+  assert.ok(await previewCache.match('/previews/violin-previews.v1.bin'));
+  assert.equal(await sw.readStoredViolinPreviewHash(previewCache), 'vprev-h1');
+
+  // Bump violinPreviewsHash -> manifest sync proactively refreshes violin-previews.v1.bin in PREVIEW_CACHE
+  serverViolinPackHash = 'vprev-h2';
+  serverPackByteTag = 2;
+  const syncRes = await sw.syncScoresManifest({ force: true });
+  assert.equal(syncRes.ok, true);
+  assert.equal(syncRes.violinPreviewsHashChanged, true);
+  assert.equal(await sw.readStoredViolinPreviewHash(previewCache), 'vprev-h2');
+  const refreshedBytes = new Uint8Array(
+    await (await previewCache.match('/previews/violin-previews.v1.bin')).arrayBuffer(),
+  );
+  assert.equal(refreshedBytes[refreshedBytes.length - 1], 2);
 });

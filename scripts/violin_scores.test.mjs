@@ -118,6 +118,10 @@ const violinTypesMod = await loadBundledModule(
   'src/types/violin.ts',
   'violinTypes.mjs',
 );
+const engravingMod = await loadBundledModule(
+  'src/utils/sheetEngraving.ts',
+  'sheetEngraving.mjs',
+);
 
 const {
   VIOLIN_CATALOG,
@@ -488,14 +492,19 @@ test('every violin score loads via loadViolinSongBySlug and passes pitch range, 
       `${entry.slug}: offGrid ratio ${(offGridRatio * 100).toFixed(2)}% >= 2%`,
     );
 
-    // Preview notes normalization & length
+    // Preview notes normalization & length (stripped to [] in catalog TS; stored in score JSON `preview`)
     assert.ok(
-      Array.isArray(entry.previewNotes) &&
-        entry.previewNotes.length >= 16 &&
-        entry.previewNotes.length <= 80,
-      `${entry.slug}: previewNotes length (${entry.previewNotes?.length}) must be in [16..80]`,
+      Array.isArray(entry.previewNotes) && entry.previewNotes.length === 0,
+      `${entry.slug}: catalog previewNotes must be stripped to [] for binary pack hydration (got ${entry.previewNotes?.length})`,
     );
-    for (const pn of entry.previewNotes) {
+    const rawJsonPath = path.join(ROOT, 'public', entry.scoreUrl);
+    const rawJson = JSON.parse(fs.readFileSync(rawJsonPath, 'utf8'));
+    const jsonPreview = rawJson.preview ?? rawJson.previewNotes;
+    assert.ok(
+      Array.isArray(jsonPreview) && jsonPreview.length >= 16 && jsonPreview.length <= 80,
+      `${entry.slug}: JSON preview length (${jsonPreview?.length}) must be in [16..80]`,
+    );
+    for (const pn of jsonPreview) {
       assert.ok(pn.s >= 0 && pn.s <= 1, `${entry.slug}: previewNote.s=${pn.s} out of [0..1]`);
       assert.ok(pn.d > 0 && pn.d <= 1, `${entry.slug}: previewNote.d=${pn.d} out of (0..1]`);
       assert.ok(
@@ -607,6 +616,98 @@ test('all 296 violin scores obey authentic concert/studio tempos with zero doubl
       `${entry.slug}: extreme onset rate ${p80Ops.toFixed(2)} onsets/s at ${entry.bpm} BPM`,
     );
   }
+});
+
+test('shared sheetEngraving core provides clef paths, key maps, accidental memory, chord offsets, ledger lines, and Bezier arcs', () => {
+  const {
+    TREBLE_CLEF_PATH,
+    BASS_CLEF_PATH,
+    SHARP_ORDER,
+    FLAT_ORDER,
+    TREBLE_SHARP_STEPS,
+    TREBLE_FLAT_STEPS,
+    getKeySignatureMap,
+    resolveMeasureAccidental,
+    classifyDurationBeats,
+    computeChordNoteheadOffsets,
+    packChordAccidentals2D,
+    computeLedgerLines,
+    buildSlurPath,
+    buildTiePath,
+  } = engravingMod;
+
+  assert.ok(TREBLE_CLEF_PATH.startsWith('M25 63'));
+  assert.ok(BASS_CLEF_PATH.startsWith('M9 9'));
+  assert.equal(SHARP_ORDER.length, 7);
+  assert.equal(FLAT_ORDER.length, 7);
+  assert.equal(TREBLE_SHARP_STEPS.length, 7);
+  assert.equal(TREBLE_FLAT_STEPS.length, 7);
+
+  const dMajorMap = getKeySignatureMap(2);
+  assert.equal(dMajorMap.get(3), '♯'); // F#
+  assert.equal(dMajorMap.get(0), '♯'); // C#
+  assert.equal(dMajorMap.has(4), false);
+
+  // Measure accidental memory: first C# emits ♯, repeated C# suppresses, reverting to C emits ♮
+  const mem = new Map();
+  const cMajorKey = { tonic: 'C', mode: 'major', sharps: 0 };
+  assert.equal(
+    resolveMeasureAccidental({
+      midi: 61,
+      diatonicStep: 0,
+      rawSymbol: '♯',
+      isContinuation: false,
+      keySignature: cMajorKey,
+      measureMemory: mem,
+    }),
+    '♯',
+  );
+  assert.equal(
+    resolveMeasureAccidental({
+      midi: 61,
+      diatonicStep: 0,
+      rawSymbol: '♯',
+      isContinuation: false,
+      keySignature: cMajorKey,
+      measureMemory: mem,
+    }),
+    null,
+  );
+  assert.equal(
+    resolveMeasureAccidental({
+      midi: 60,
+      diatonicStep: 0,
+      rawSymbol: null,
+      isContinuation: false,
+      keySignature: cMajorKey,
+      measureMemory: mem,
+    }),
+    '♮',
+  );
+
+  // Duration classification & second-interval chord offsets
+  assert.deepEqual(classifyDurationBeats(4), { isHollow: true, hasStem: false, hasDot: false, flags: 0 });
+  assert.deepEqual(classifyDurationBeats(0.25), { isHollow: false, hasStem: true, hasDot: false, flags: 2 });
+  assert.deepEqual(computeChordNoteheadOffsets([4, 5, 7], -1, 9.6, true), [0, 9.6, 0]);
+  assert.deepEqual(computeChordNoteheadOffsets([6, 7, 9], 1, 9.6, true), [-9.6, 0, 0]);
+
+  // 2D multi-column accidental packing avoids overlap on close intervals
+  const packed = packChordAccidentals2D([
+    { baseY: 83, headOffsetX: 0, hasAccidental: true },
+    { baseY: 78, headOffsetX: 9.6, hasAccidental: true },
+  ]);
+  assert.notEqual(packed.accidentalOffsets[0], packed.accidentalOffsets[1]);
+  assert.ok(packed.maxLeftAccReach > 20);
+
+  // Ledger lines & Bezier SVG paths
+  assert.deepEqual(computeLedgerLines(-2, 'treble'), [0, -2]);
+  assert.deepEqual(computeLedgerLines(14, 'treble'), [12, 14]);
+  assert.deepEqual(computeLedgerLines(2, 'bass'), [0, 2]);
+  assert.match(
+    buildSlurPath({ x1: 10, y1: 40, cx1: 20, cy1: 28, cx2: 40, cy2: 28, x2: 50, y2: 40 }),
+    /^M 10 40 C 20 28, 40 28, 50 40$/,
+  );
+  assert.match(buildTiePath(10, 50, 40, 50, 1), /^M 10 /);
 });
 
 test('ViolinSheetMusicView exports component and handles pickup measures cleanly', () => {

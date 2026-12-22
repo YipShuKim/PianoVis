@@ -6,6 +6,7 @@ import {
   Pause,
   Play,
   Plus,
+  Repeat,
   RotateCcw,
   Timer,
   Volume2,
@@ -35,6 +36,12 @@ const WAVEFORM_BAR_PITCH = WAVEFORM_SVG_W / WAVEFORM_BARS;
 const WAVEFORM_BAR_W = Math.max(3.6, WAVEFORM_BAR_PITCH * 0.56);
 const WAVEFORM_MAX_H = 22;
 
+export interface ControlBarCameraOption {
+  value: string;
+  label: string;
+  title: string;
+}
+
 export interface ControlBarProps {
   song: SongDefinition;
   snapshot: PlaybackSnapshot;
@@ -43,6 +50,15 @@ export interface ControlBarProps {
     ((beat: number, timeSec: number, totalBeats: number) => void) | null
   >;
   settings: VisualizerSettings;
+  instrument?: 'piano' | 'violin';
+  customCameraOptions?: readonly ControlBarCameraOption[];
+  activeCameraValue?: string;
+  onSelectCamera?: (value: string) => void;
+  loopA?: number | null;
+  loopB?: number | null;
+  onToggleLoop?: () => void;
+  loopTitle?: string;
+  loopAriaLabel?: string;
   onTogglePlay: () => void;
   onRestart: () => void;
   onSeekBeat: (beat: number) => void;
@@ -60,6 +76,15 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   snapshotRef,
   progressUpdaterRef,
   settings,
+  instrument = 'piano',
+  customCameraOptions,
+  activeCameraValue,
+  onSelectCamera,
+  loopA = null,
+  loopB = null,
+  onToggleLoop,
+  loopTitle,
+  loopAriaLabel,
   onTogglePlay,
   onRestart,
   onSeekBeat,
@@ -70,6 +95,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   pedalUpdaterRef,
   onManualPedalChange,
 }) => {
+  const isViolin = instrument === 'violin';
   const { lang } = useAppPreferences();
   const text = getUiText(lang);
   const cb = text.controlBar;
@@ -355,6 +381,21 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           <div ref={hoverTipRef} className="progress-hover-tip" aria-hidden="true" />
 
           <div className="timeline-rail">
+            {/* Optional A-B Loop Highlight Region */}
+            {loopA !== null && song.totalBeats > 0 && (
+              <div
+                className="violin-loop-region"
+                style={{
+                  left: `${((loopA / song.totalBeats) * 100).toFixed(2)}%`,
+                  width:
+                    loopB !== null
+                      ? `${Math.max(0.6, ((loopB - loopA) / song.totalBeats) * 100).toFixed(2)}%`
+                      : '3px',
+                }}
+                aria-hidden="true"
+              />
+            )}
+
             {/* Unplayed muted waveform + 4/8-bar ticks + pedal track */}
             <svg
               className="progress-waveform-svg is-base"
@@ -474,6 +515,26 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             <RotateCcw size={16} />
           </button>
 
+          {onToggleLoop && (
+            <button
+              type="button"
+              className={`btn-vocal-toggle ${loopA !== null ? 'active' : ''}`}
+              onClick={onToggleLoop}
+              title={loopTitle}
+              aria-label={loopAriaLabel ?? 'A-B Loop'}
+              aria-pressed={loopA !== null && loopB !== null}
+            >
+              <Repeat size={13} />
+              <span>
+                {loopA === null
+                  ? 'A–B'
+                  : loopB === null
+                    ? 'A → ?'
+                    : 'A–B ✓'}
+              </span>
+            </button>
+          )}
+
           <div className="control-sep" aria-hidden="true" />
 
           <div className="speed-control" title={cb.speedTitle}>
@@ -523,43 +584,47 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
         <div className="controls-secondary-scroll">
           {/* Practice Hand + Note Badge Mode + Metronome + Camera */}
           <div className="controls-group controls-group-center">
-          <div className="segmented" role="group" aria-label={cb.handsAria}>
-            {handOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                className={`segmented-btn ${settings.handMode === opt.value ? opt.activeClass : ''}`}
-                title={opt.title}
-                onClick={() => onUpdateSettings({ handMode: opt.value })}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          {!isViolin && (
+            <>
+              <div className="segmented" role="group" aria-label={cb.handsAria}>
+                {handOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`segmented-btn ${settings.handMode === opt.value ? opt.activeClass : ''}`}
+                    title={opt.title}
+                    onClick={() => onUpdateSettings({ handMode: opt.value })}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
 
-          <div className="control-sep" aria-hidden="true" />
+              <div className="control-sep" aria-hidden="true" />
 
-          <div className="segmented note-badge-segmented" role="group" aria-label={cb.badgeModeAria}>
-            {noteBadgeOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                className={`segmented-btn ${settings.noteBadgeMode === opt.value ? 'active-gold' : ''}`}
-                title={opt.title}
-                onClick={() =>
-                  onUpdateSettings({
-                    noteBadgeMode: opt.value,
-                    showFingering: opt.value !== 'none',
-                  })
-                }
-                aria-pressed={settings.noteBadgeMode === opt.value}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+              <div className="segmented note-badge-segmented" role="group" aria-label={cb.badgeModeAria}>
+                {noteBadgeOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`segmented-btn ${settings.noteBadgeMode === opt.value ? 'active-gold' : ''}`}
+                    title={opt.title}
+                    onClick={() =>
+                      onUpdateSettings({
+                        noteBadgeMode: opt.value,
+                        showFingering: opt.value !== 'none',
+                      })
+                    }
+                    aria-pressed={settings.noteBadgeMode === opt.value}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
 
-          <div className="control-sep" aria-hidden="true" />
+              <div className="control-sep" aria-hidden="true" />
+            </>
+          )}
 
           <button
             type="button"
@@ -574,24 +639,26 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             <Timer size={16} />
           </button>
 
-          <button
-            type="button"
-            className={`btn-vocal-toggle ${settings.vocalSolfegeMode !== 'off' ? 'active' : ''}`}
-            onClick={() =>
-              onUpdateSettings({
-                vocalSolfegeMode:
-                  settings.vocalSolfegeMode === 'off' ? settings.solfegeSystem : 'off',
-              })
-            }
-            title={
-              settings.vocalSolfegeMode !== 'off' ? cb.vocalSolfegeOn : cb.vocalSolfegeOff
-            }
-            aria-label={cb.vocalSolfege}
-            aria-pressed={settings.vocalSolfegeMode !== 'off'}
-          >
-            <Mic size={14} />
-            <span>{cb.vocalSolfege}</span>
-          </button>
+          {!isViolin && (
+            <button
+              type="button"
+              className={`btn-vocal-toggle ${settings.vocalSolfegeMode !== 'off' ? 'active' : ''}`}
+              onClick={() =>
+                onUpdateSettings({
+                  vocalSolfegeMode:
+                    settings.vocalSolfegeMode === 'off' ? settings.solfegeSystem : 'off',
+                })
+              }
+              title={
+                settings.vocalSolfegeMode !== 'off' ? cb.vocalSolfegeOn : cb.vocalSolfegeOff
+              }
+              aria-label={cb.vocalSolfege}
+              aria-pressed={settings.vocalSolfegeMode !== 'off'}
+            >
+              <Mic size={14} />
+              <span>{cb.vocalSolfege}</span>
+            </button>
+          )}
 
           <div
             className="segmented"
@@ -605,20 +672,35 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             >
               <Camera size={13} />
             </span>
-            {cameraOptions.map((cam) => (
-              <button
-                key={cam.value}
-                type="button"
-                className={`segmented-btn ${settings.cameraPreset === cam.value ? 'active-gold' : ''}`}
-                title={`${cam.title} — ${cb.cameraHint}`}
-                onClick={() => {
-                  onUpdateSettings({ cameraPreset: cam.value });
-                  onResetCamera?.();
-                }}
-              >
-                {cam.label}
-              </button>
-            ))}
+            {customCameraOptions && onSelectCamera
+              ? customCameraOptions.map((cam) => (
+                  <button
+                    key={cam.value}
+                    type="button"
+                    className={`segmented-btn ${activeCameraValue === cam.value ? 'active-gold' : ''}`}
+                    title={cam.title}
+                    onClick={() => {
+                      onSelectCamera(cam.value);
+                      onResetCamera?.();
+                    }}
+                  >
+                    {cam.label}
+                  </button>
+                ))
+              : cameraOptions.map((cam) => (
+                  <button
+                    key={cam.value}
+                    type="button"
+                    className={`segmented-btn ${settings.cameraPreset === cam.value ? 'active-gold' : ''}`}
+                    title={`${cam.title} — ${cb.cameraHint}`}
+                    onClick={() => {
+                      onUpdateSettings({ cameraPreset: cam.value });
+                      onResetCamera?.();
+                    }}
+                  >
+                    {cam.label}
+                  </button>
+                ))}
           </div>
         </div>
 

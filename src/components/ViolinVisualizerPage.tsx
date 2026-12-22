@@ -9,22 +9,13 @@ import React, {
 import {
   ArrowLeft,
   BookOpen,
-  Camera,
   Layers,
-  Minus,
   Moon,
   Music,
-  Pause,
-  Play,
-  Plus,
-  Repeat,
   RotateCcw,
   Settings,
-  Sparkles,
   Sun,
-  Timer,
   Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import {
@@ -55,25 +46,22 @@ import {
 } from '../utils/violinSettings';
 import {
   AppLanguage,
-  VIOLIN_CATEGORY_LABELS_BY_LANG,
   getUiText,
   useAppPreferences,
 } from '../i18n';
 import { formatComposerForLang } from '../data/songMetaEnLoader';
 import {
-  beatToMeasureInfo,
   dynamicToLabelZh,
-  formatKeySignature,
   formatKeySignatureBilingual,
-  formatTempoMarking,
   formatTempoMarkingBilingual,
-  formatTime,
   getBeatsPerMeasure,
   midiToNoteName,
   MUSIC_TERM_LABELS,
 } from '../utils/musicTheory';
 import { ViolinStage3D } from './ViolinStage3D';
 import { ViolinSheetMusicView } from './ViolinSheetMusicView';
+import { ControlBar } from './ControlBar';
+import { SongInfoDrawer } from './SongInfoDrawer';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
 
 export interface ViolinVisualizerPageProps {
@@ -542,13 +530,6 @@ const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React.memo(
 
 ViolinSightReadRibbon.displayName = 'ViolinSightReadRibbon';
 
-const WAVEFORM_BARS = 100;
-const WAVEFORM_SVG_W = 1000;
-const WAVEFORM_SVG_H = 30;
-const WAVEFORM_BAR_PITCH = WAVEFORM_SVG_W / WAVEFORM_BARS;
-const WAVEFORM_BAR_W = Math.max(4, WAVEFORM_BAR_PITCH * 0.56);
-const WAVEFORM_MAX_H = 22;
-
 function toEngineSettings(v: ViolinVisualizerSettings): VisualizerSettings {
   return {
     ...DEFAULT_SETTINGS,
@@ -599,28 +580,6 @@ function formatMeasureBeat(
   return `${measureDisplay} · ${displayBeatNum} 拍`;
 }
 
-function formatViolinGrade(difficulty: number, lang: AppLanguage): string {
-  const tierZh =
-    difficulty <= 2
-      ? '启蒙'
-      : difficulty <= 5
-        ? '初中级'
-        : difficulty <= 8
-          ? '中高级'
-          : '演奏级';
-  const tierEn =
-    difficulty <= 2
-      ? 'Starter'
-      : difficulty <= 5
-        ? 'Early-Int'
-        : difficulty <= 8
-          ? 'Upper-Int'
-          : 'Concert';
-  return lang === 'en'
-    ? `Grade ${difficulty} · ${tierEn}`
-    : `${difficulty} 级 · ${tierZh}`;
-}
-
 function formatViolinPitchForKey(midi: number, keySig: KeySignature): string {
   let preferFlats = keySig.sharps < 0;
   if (preferFlats && keySig.mode === 'minor') {
@@ -660,7 +619,6 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
   const t = getUiText(lang);
   const vt = t.violin;
-  const cb = t.controlBar;
   const isEn = lang === 'en';
   const langRef = useRef<AppLanguage>(lang);
   langRef.current = lang;
@@ -740,19 +698,13 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   loopARef.current = loopA;
   loopBRef.current = loopB;
 
-  // Scrubber DOM refs for zero-React-render 60fps progress updates
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const fillRef = useRef<HTMLDivElement | null>(null);
-  const thumbCarrierRef = useRef<HTMLDivElement | null>(null);
-  const hoverTipRef = useRef<HTMLDivElement | null>(null);
-  const currentTimeRef = useRef<HTMLSpanElement | null>(null);
+  // Live DOM refs for zero-React-render 60fps HUD & ControlBar progress updates
+  const progressUpdaterRef = useRef<
+    ((beat: number, timeSec: number, totalBeats: number) => void) | null
+  >(null);
   const measureBadgeRef = useRef<HTMLSpanElement | null>(null);
   const hudMeasureRef = useRef<HTMLSpanElement | null>(null);
   const dynamicBadgeRef = useRef<HTMLSpanElement | null>(null);
-  const lastVolumeRef = useRef<number>(
-    settings.volume > 0 ? settings.volume : 0.85,
-  );
-  const [dragging, setDragging] = useState(false);
 
   const beatUnitFactor = useMemo(
     () => song.timeSignature.denominator / 4,
@@ -779,33 +731,13 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     violinAudio.setReverbMix(settings.reverbMix);
   }, [settings.reverbMix]);
 
-  const applyProgressDom = useCallback(
-    (beat: number, timeSec: number, totalBeats: number) => {
-      const ratio =
-        totalBeats > 0 ? Math.max(0, Math.min(1, beat / totalBeats)) : 0;
-      const pct = ratio * 100;
-      if (fillRef.current) {
-        fillRef.current.style.clipPath = `inset(0 ${(100 - pct).toFixed(2)}% 0 0)`;
-      }
-      if (thumbCarrierRef.current) {
-        thumbCarrierRef.current.style.transform = `translate3d(${pct.toFixed(2)}%, 0, 0)`;
-      }
-      if (currentTimeRef.current) {
-        currentTimeRef.current.textContent = formatTime(timeSec);
-      }
-      if (trackRef.current) {
-        trackRef.current.setAttribute(
-          'aria-valuenow',
-          String(Math.round(beat * 10) / 10),
-        );
-      }
-    },
-    [],
-  );
-
   const syncDomFromSnapshot = useCallback(
     (snap: PlaybackSnapshot) => {
-      applyProgressDom(snap.currentBeat, snap.currentTimeSec, snap.totalBeats);
+      progressUpdaterRef.current?.(
+        snap.currentBeat,
+        snap.currentTimeSec,
+        snap.totalBeats,
+      );
       const measureText = formatMeasureBeat(
         snap.currentMeasure,
         snap.currentBeatInMeasure,
@@ -888,7 +820,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         }
       }
     },
-    [applyProgressDom],
+    [],
   );
 
   // Create & wire PlaybackEngine for this song
@@ -1343,140 +1275,6 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     handleUserNoteOff,
   ]);
 
-  // Timeline density waveform SVG data
-  const timelineSvgData = useMemo(() => {
-    const total = Math.max(1, song.totalBeats);
-    const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
-    const pickup = song.pickupBeats ?? 0;
-
-    const rawEnergy = new Float32Array(WAVEFORM_BARS);
-    for (let i = 0; i < song.notes.length; i++) {
-      const n = song.notes[i];
-      const start = Math.max(0, n.startBeat);
-      const end = Math.min(total, n.startBeat + Math.max(0.18, n.durationBeats));
-      const b0 = Math.max(
-        0,
-        Math.min(WAVEFORM_BARS - 1, Math.floor((start / total) * WAVEFORM_BARS)),
-      );
-      const b1 = Math.max(
-        b0,
-        Math.min(WAVEFORM_BARS - 1, Math.floor((end / total) * WAVEFORM_BARS)),
-      );
-      const vel = Math.max(0.25, Math.min(1, n.velocity));
-      const span = b1 - b0 + 1;
-      const contrib = vel / Math.pow(span, 0.45);
-      for (let b = b0; b <= b1; b++) {
-        rawEnergy[b] += contrib;
-      }
-    }
-
-    let maxVal = 0.001;
-    const smoothed = new Float32Array(WAVEFORM_BARS);
-    for (let i = 0; i < WAVEFORM_BARS; i++) {
-      const prev = i > 0 ? rawEnergy[i - 1] : rawEnergy[i];
-      const next = i < WAVEFORM_BARS - 1 ? rawEnergy[i + 1] : rawEnergy[i];
-      const val = prev * 0.2 + rawEnergy[i] * 0.6 + next * 0.2;
-      smoothed[i] = val;
-      if (val > maxVal) maxVal = val;
-    }
-
-    const bars: { x: number; y: number; w: number; h: number }[] = [];
-    for (let i = 0; i < WAVEFORM_BARS; i++) {
-      const norm = smoothed[i] <= 0 ? 0 : Math.pow(smoothed[i] / maxVal, 0.68);
-      const heightRatio = Math.max(0.15, Math.min(1, 0.15 + norm * 0.85));
-      const h = heightRatio * WAVEFORM_MAX_H;
-      const y = (WAVEFORM_SVG_H - 3 - h) * 0.5 + 1.5;
-      bars.push({
-        x: Number(
-          (i * WAVEFORM_BAR_PITCH + (WAVEFORM_BAR_PITCH - WAVEFORM_BAR_W) * 0.5).toFixed(2),
-        ),
-        y: Number(y.toFixed(2)),
-        w: Number(WAVEFORM_BAR_W.toFixed(2)),
-        h: Number(h.toFixed(2)),
-      });
-    }
-
-    const totalMeasures = Math.max(
-      1,
-      Math.ceil((total - pickup) / Math.max(0.5, beatsPerMeasure)),
-    );
-    const tickStride = totalMeasures > 64 ? 8 : 4;
-    const ticks: { x: number; major: boolean }[] = [];
-    let barIdx = 0;
-    for (let b = pickup; b < total; b += beatsPerMeasure) {
-      if (b > 0.01 && barIdx % tickStride === 0) {
-        ticks.push({
-          x: Number(((b / total) * WAVEFORM_SVG_W).toFixed(2)),
-          major: barIdx % (tickStride * 2) === 0,
-        });
-      }
-      barIdx++;
-    }
-
-    return { bars, ticks };
-  }, [song]);
-
-  // Scrubber pointer handlers
-  const updateHoverPreview = (clientX: number) => {
-    const el = trackRef.current;
-    const tip = hoverTipRef.current;
-    if (!el || !tip || song.totalBeats <= 0) return;
-    const rect = el.getBoundingClientRect();
-    const ratio = Math.max(
-      0,
-      Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)),
-    );
-    const beat = ratio * song.totalBeats;
-    const timeSec = ratio * Math.max(0, uiState.totalTimeSec);
-    const { measure, isPickup } = beatToMeasureInfo(
-      beat,
-      song.timeSignature,
-      song.pickupBeats ?? 0,
-    );
-    const barLabel = isPickup
-      ? isEn
-        ? 'Pickup'
-        : '弱起'
-      : isEn
-        ? `Bar ${measure}`
-        : `第 ${measure} 小节`;
-    tip.textContent = `${formatTime(timeSec)} · ${barLabel}`;
-    tip.style.left = `${Math.max(6, Math.min(94, ratio * 100)).toFixed(2)}%`;
-    tip.style.opacity = '1';
-  };
-
-  const hideHoverPreview = () => {
-    if (hoverTipRef.current) hoverTipRef.current.style.opacity = '0';
-  };
-
-  const seekFromClientX = (clientX: number) => {
-    const el = trackRef.current;
-    if (!el || song.totalBeats <= 0) return;
-    const rect = el.getBoundingClientRect();
-    const ratio = Math.max(
-      0,
-      Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)),
-    );
-    handleSeekBeat(ratio * song.totalBeats);
-  };
-
-  const stepTempo = (delta: number) => {
-    const next = Math.max(
-      0.25,
-      Math.min(1.5, Math.round((settings.tempoScale + delta) * 20) / 20),
-    );
-    onUpdateSettings({ tempoScale: next });
-  };
-
-  const handleToggleMute = () => {
-    if (settings.volume > 0.01) {
-      lastVolumeRef.current = settings.volume;
-      onUpdateSettings({ volume: 0 });
-    } else {
-      onUpdateSettings({ volume: lastVolumeRef.current || 0.85 });
-    }
-  };
-
   const handleToggleInfo = useCallback(() => {
     startTransition(() => {
       setInfoOpen((v) => {
@@ -1496,6 +1294,71 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       });
     });
   }, []);
+
+  const handleCloseInfo = useCallback(() => {
+    startTransition(() => setInfoOpen(false));
+  }, []);
+
+  const handleControlBarUpdateSettings = useCallback(
+    (patch: Partial<VisualizerSettings>) => {
+      const violinPatch: Partial<ViolinVisualizerSettings> = {};
+      if (patch.tempoScale !== undefined) violinPatch.tempoScale = patch.tempoScale;
+      if (patch.metronomeEnabled !== undefined) {
+        violinPatch.metronomeEnabled = patch.metronomeEnabled;
+      }
+      if (patch.volume !== undefined) violinPatch.volume = patch.volume;
+      if (Object.keys(violinPatch).length > 0) {
+        onUpdateSettings(violinPatch);
+      }
+    },
+    [onUpdateSettings],
+  );
+
+  const handleSelectCamera = useCallback(
+    (value: string) => {
+      onUpdateSettings({ cameraPreset: value as ViolinCameraPreset });
+    },
+    [onUpdateSettings],
+  );
+
+  const controlBarSettings = useMemo(
+    () => toEngineSettings(settings),
+    [settings],
+  );
+
+  const controlBarSnapshot = useMemo<PlaybackSnapshot>(
+    () => ({
+      ...initialSnapshot,
+      isPlaying: uiState.isPlaying,
+      effectiveBpm: uiState.effectiveBpm,
+      totalBeats: uiState.totalBeats,
+      totalTimeSec: uiState.totalTimeSec,
+    }),
+    [initialSnapshot, uiState],
+  );
+
+  const pitchRangeFormatter = useCallback(
+    (midi: number) => formatViolinPitchForKey(midi, song.keySignature),
+    [song.keySignature],
+  );
+
+  const chordCountBadge = useMemo(() => {
+    let chordOnsets = 0;
+    let lastBeat = -1;
+    let countAtBeat = 0;
+    for (let i = 0; i < plans.length; i++) {
+      const b = plans[i].startBeat;
+      if (Math.abs(b - lastBeat) < 0.025) {
+        countAtBeat++;
+        if (countAtBeat === 2) chordOnsets++;
+      } else {
+        lastBeat = b;
+        countAtBeat = 1;
+      }
+    }
+    if (chordOnsets <= 0) return undefined;
+    return isEn ? `${chordOnsets} Chords` : `${chordOnsets} 处和弦`;
+  }, [plans, isEn]);
 
   const displaySongTitle = isEn ? song.titleEn || song.titleZh : song.titleZh;
   const displayComposer = formatComposerForLang(song.composer, lang);
@@ -1517,52 +1380,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     lang,
   );
   const initialDynamic = initialSnapshot.currentDynamic;
-  const isDefaultTempo = Math.abs(settings.tempoScale - 1) < 0.005;
   const settingsModified = isViolinSettingsModified(settings);
-
-  // Song info drawer derived stats
-  const estSeconds = (song.totalBeats / Math.max(1, song.bpm)) * 60;
-  const pickup = song.pickupBeats ?? 0;
-  const measures = Math.ceil(
-    Math.max(0, song.totalBeats - pickup) / getBeatsPerMeasure(song.timeSignature),
-  );
-  const pitchRange = useMemo(() => {
-    if (!song.notes.length) return null;
-    let low = Infinity;
-    let high = -Infinity;
-    for (const n of song.notes) {
-      if (n.midi < low) low = n.midi;
-      if (n.midi > high) high = n.midi;
-    }
-    return {
-      low: formatViolinPitchForKey(low, song.keySignature),
-      high: formatViolinPitchForKey(high, song.keySignature),
-      span: high - low,
-    };
-  }, [song.notes, song.keySignature]);
-
-  const introParagraphs = useMemo(() => {
-    const raw = isEn
-      ? song.detailedIntroEn || song.description || song.titleEn
-      : song.detailedIntro || song.description;
-    return raw
-      .split(/\n{2,}|\n/)
-      .map((p) => p.trim())
-      .filter(Boolean);
-  }, [isEn, song]);
-
-  const displayTips = isEn
-    ? song.practiceTipsEn ?? song.practiceTips ?? []
-    : song.practiceTips ?? [];
-
-  const loopPctA =
-    loopA !== null && song.totalBeats > 0
-      ? (loopA / song.totalBeats) * 100
-      : null;
-  const loopPctB =
-    loopB !== null && song.totalBeats > 0
-      ? (loopB / song.totalBeats) * 100
-      : null;
 
   return (
     <div className="visualizer-page violin-visualizer-page">
@@ -1879,491 +1697,43 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         </section>
       </main>
 
-      {/* Bottom Transport Control Bar */}
-      <footer className="control-bar" aria-label={cb.ariaLabel}>
-        <div className="timeline-row">
-          <span ref={currentTimeRef} className="time-readout current time-pill">
-            {formatTime(0)}
-          </span>
-
-          <div
-            ref={trackRef}
-            className={`timeline-track progress-waveform-well${dragging ? ' is-dragging' : ''}`}
-            role="slider"
-            aria-label={cb.progressAria}
-            aria-valuemin={0}
-            aria-valuemax={Math.round(uiState.totalBeats)}
-            aria-valuenow={0}
-            tabIndex={0}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              setDragging(true);
-              updateHoverPreview(e.clientX);
-              seekFromClientX(e.clientX);
-            }}
-            onPointerMove={(e) => {
-              updateHoverPreview(e.clientX);
-              if (dragging) seekFromClientX(e.clientX);
-            }}
-            onPointerUp={(e) => {
-              if (dragging) {
-                setDragging(false);
-                e.currentTarget.releasePointerCapture(e.pointerId);
-              }
-            }}
-            onPointerCancel={(e) => {
-              if (dragging) {
-                setDragging(false);
-                e.currentTarget.releasePointerCapture(e.pointerId);
-              }
-            }}
-            onPointerLeave={() => {
-              if (!dragging) hideHoverPreview();
-            }}
-          >
-            <div ref={hoverTipRef} className="progress-hover-tip" aria-hidden="true" />
-
-            <div className="timeline-rail">
-              {/* A-B Loop Highlight Region */}
-              {loopPctA !== null && (
-                <div
-                  className="violin-loop-region"
-                  style={{
-                    left: `${loopPctA.toFixed(2)}%`,
-                    width:
-                      loopPctB !== null
-                        ? `${Math.max(0.6, loopPctB - loopPctA).toFixed(2)}%`
-                        : '3px',
-                  }}
-                  aria-hidden="true"
-                />
-              )}
-
-              <svg
-                className="progress-waveform-svg is-base"
-                viewBox={`0 0 ${WAVEFORM_SVG_W} ${WAVEFORM_SVG_H}`}
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                {timelineSvgData.bars.map((bar, idx) => (
-                  <rect
-                    key={idx}
-                    className="wf-bar wf-bar-rh"
-                    x={bar.x}
-                    y={bar.y}
-                    width={bar.w}
-                    height={bar.h}
-                    rx={1.8}
-                  />
-                ))}
-                {timelineSvgData.ticks.map((tk, idx) => (
-                  <line
-                    key={`t-${idx}`}
-                    className={tk.major ? 'wf-tick is-major' : 'wf-tick'}
-                    x1={tk.x}
-                    x2={tk.x}
-                    y1={tk.major ? 22 : 24}
-                    y2={WAVEFORM_SVG_H - 2}
-                    vectorEffect="non-scaling-stroke"
-                  />
-                ))}
-              </svg>
-
-              <div
-                ref={fillRef}
-                className="progress-waveform-played"
-                style={{ clipPath: 'inset(0 100% 0 0)' }}
-                aria-hidden="true"
-              >
-                <svg
-                  className="progress-waveform-svg is-played"
-                  viewBox={`0 0 ${WAVEFORM_SVG_W} ${WAVEFORM_SVG_H}`}
-                  preserveAspectRatio="none"
-                >
-                  <defs>
-                    <linearGradient id="vn-wf-gold" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#fde68a" />
-                      <stop offset="52%" stopColor="#f59e0b" />
-                      <stop offset="100%" stopColor="#b45309" />
-                    </linearGradient>
-                  </defs>
-                  {timelineSvgData.bars.map((bar, idx) => (
-                    <rect
-                      key={idx}
-                      className="wf-bar-played"
-                      x={bar.x}
-                      y={bar.y}
-                      width={bar.w}
-                      height={bar.h}
-                      rx={1.8}
-                      fill="url(#vn-wf-gold)"
-                    />
-                  ))}
-                </svg>
-              </div>
-
-              <div
-                ref={thumbCarrierRef}
-                className="timeline-thumb-carrier"
-                style={{ transform: 'translate3d(0%, 0, 0)' }}
-              >
-                <div className="progress-playhead-needle" />
-                <div className="timeline-thumb" />
-              </div>
-            </div>
-          </div>
-
-          <span className="time-readout time-pill">
-            {formatTime(uiState.totalTimeSec)}
-          </span>
-        </div>
-
-        <div className="controls-row">
-          <div className="controls-group controls-group-transport">
-            <button
-              type="button"
-              className="btn-play"
-              onClick={handleTogglePlay}
-              title={uiState.isPlaying ? cb.pauseTitle : cb.playTitle}
-              aria-label={uiState.isPlaying ? cb.pause : cb.play}
-            >
-              {uiState.isPlaying ? (
-                <Pause size={19} fill="currentColor" />
-              ) : (
-                <Play size={19} fill="currentColor" style={{ marginLeft: 2 }} />
-              )}
-            </button>
-
-            <button
-              type="button"
-              className="btn-icon"
-              onClick={handleRestart}
-              title={cb.restartTitle}
-              aria-label={cb.restart}
-            >
-              <RotateCcw size={16} />
-            </button>
-
-            <button
-              type="button"
-              className={`btn-vocal-toggle ${loopA !== null ? 'active' : ''}`}
-              onClick={handleToggleLoop}
-              title={
-                loopA === null
-                  ? vt.loopSetA
-                  : loopB === null
-                    ? vt.loopSetB
-                    : vt.loopClear
-              }
-              aria-label={vt.loopLabel}
-              aria-pressed={loopA !== null && loopB !== null}
-            >
-              <Repeat size={13} />
-              <span>
-                {loopA === null
-                  ? 'A–B'
-                  : loopB === null
-                    ? 'A → ?'
-                    : 'A–B ✓'}
-              </span>
-            </button>
-
-            <div className="control-sep" aria-hidden="true" />
-
-            <div className="speed-control" title={cb.speedTitle}>
-              <button
-                type="button"
-                className="segmented-btn speed-step-btn speed-step-down"
-                onClick={() => stepTempo(-0.1)}
-                aria-label={cb.speedDown}
-              >
-                <Minus size={13} />
-              </button>
-              <input
-                type="range"
-                className="pv-slider compact speed-slider"
-                min={0.25}
-                max={1.5}
-                step={0.05}
-                value={settings.tempoScale}
-                onChange={(e) =>
-                  onUpdateSettings({ tempoScale: Number(e.target.value) })
-                }
-                aria-label={cb.speedSlider}
-              />
-              <button
-                type="button"
-                className="segmented-btn speed-step-btn speed-step-up"
-                onClick={() => stepTempo(0.1)}
-                aria-label={cb.speedUp}
-              >
-                <Plus size={13} />
-              </button>
-              <span className="speed-label">
-                {settings.tempoScale.toFixed(2)}x
-              </span>
-              <button
-                type="button"
-                className={`speed-reset-btn ${isDefaultTempo ? 'is-default' : 'is-modified'}`}
-                onClick={() => onUpdateSettings({ tempoScale: 1.0 })}
-                disabled={isDefaultTempo}
-                title={cb.originalSpeedTitle}
-                aria-label={cb.originalSpeedTitle}
-              >
-                {cb.originalSpeed}
-              </button>
-              <span className="bpm-pill" title={MUSIC_TERM_LABELS.bpm}>
-                {uiState.effectiveBpm} BPM
-              </span>
-            </div>
-          </div>
-
-          <div className="controls-secondary-scroll">
-            <div className="controls-group controls-group-center">
-              <div
-                className="segmented"
-                role="group"
-                aria-label={cb.cameraAria}
-              >
-                <span className="segmented-icon" aria-hidden="true">
-                  <Camera size={13} />
-                </span>
-                {vt.cameraChoices.map((cam) => (
-                  <button
-                    key={cam.value}
-                    type="button"
-                    className={`segmented-btn ${settings.cameraPreset === cam.value ? 'active-gold' : ''}`}
-                    title={cam.title}
-                    onClick={() => {
-                      onUpdateSettings({ cameraPreset: cam.value });
-                      handleResetCamera();
-                    }}
-                  >
-                    {cam.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="control-sep" aria-hidden="true" />
-
-              <button
-                type="button"
-                className={`btn-icon btn-icon-compact ${settings.metronomeEnabled ? 'active' : ''}`}
-                onClick={() =>
-                  onUpdateSettings({
-                    metronomeEnabled: !settings.metronomeEnabled,
-                  })
-                }
-                title={
-                  settings.metronomeEnabled ? cb.metronomeOn : cb.metronomeOff
-                }
-                aria-label={cb.metronomeAria}
-                aria-pressed={settings.metronomeEnabled}
-              >
-                <Timer size={16} />
-              </button>
-            </div>
-
-            <div className="controls-group">
-              <div className="control-sep" aria-hidden="true" />
-              <div className="volume-control">
-                <button
-                  type="button"
-                  className="btn-icon btn-icon-compact"
-                  onClick={handleToggleMute}
-                  aria-label={settings.volume > 0 ? cb.mute : cb.unmute}
-                >
-                  {settings.volume > 0.01 ? (
-                    <Volume2 size={15} />
-                  ) : (
-                    <VolumeX size={15} />
-                  )}
-                </button>
-                <input
-                  type="range"
-                  className="pv-slider compact"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={settings.volume}
-                  onChange={(e) =>
-                    onUpdateSettings({ volume: Number(e.target.value) })
-                  }
-                  aria-label={cb.volumeAria}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </footer>
-
-      {/* Slide-Over Song Info Drawer */}
-      <div
-        className={`drawer-backdrop ${infoOpen ? 'open' : ''}`}
-        onClick={() => setInfoOpen(false)}
-        aria-hidden="true"
+      {/* Shared Bottom Transport Control Bar */}
+      <ControlBar
+        song={song}
+        snapshot={controlBarSnapshot}
+        snapshotRef={snapshotRef}
+        progressUpdaterRef={progressUpdaterRef}
+        settings={controlBarSettings}
+        instrument="violin"
+        customCameraOptions={vt.cameraChoices}
+        activeCameraValue={settings.cameraPreset}
+        onSelectCamera={handleSelectCamera}
+        loopA={loopA}
+        loopB={loopB}
+        onToggleLoop={handleToggleLoop}
+        loopTitle={
+          loopA === null
+            ? vt.loopSetA
+            : loopB === null
+              ? vt.loopSetB
+              : vt.loopClear
+        }
+        loopAriaLabel={vt.loopLabel}
+        onTogglePlay={handleTogglePlay}
+        onRestart={handleRestart}
+        onSeekBeat={handleSeekBeat}
+        onResetCamera={handleResetCamera}
+        onUpdateSettings={handleControlBarUpdateSettings}
       />
-      <aside
-        className={`settings-drawer song-info-drawer ${infoOpen ? 'open' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t.songInfoDrawer.title}
-      >
-        <div className="drawer-header">
-          <div className="info-drawer-title-wrap">
-            <BookOpen size={17} className="info-drawer-icon" aria-hidden="true" />
-            <h2 className="drawer-title">{t.songInfoDrawer.title}</h2>
-          </div>
-          <button
-            type="button"
-            className="btn-icon"
-            onClick={() => setInfoOpen(false)}
-            aria-label={t.songInfoDrawer.closeAria}
-          >
-            <X size={18} />
-          </button>
-        </div>
 
-        <div className="drawer-body" style={{ overflowWrap: 'anywhere' }}>
-          <div className="info-hero">
-            <div className="info-hero-badges">
-              <span className={`cat-pill cat-violin-${song.violinCategory}`}>
-                {VIOLIN_CATEGORY_LABELS_BY_LANG[lang][song.violinCategory]}
-              </span>
-              {song.eraOrStyle && (
-                <span className="info-era-tag">{song.eraOrStyle}</span>
-              )}
-              {song.year && <span className="info-year-tag">{song.year}</span>}
-            </div>
-            <h3 className="info-song-title">{displaySongTitle}</h3>
-            <p className="info-song-composer">{displayComposer}</p>
-          </div>
-
-          <section className="drawer-section">
-            <h3 className="drawer-section-title">
-              {t.songInfoDrawer.sectionIntro}
-            </h3>
-            <div className="info-card info-prose">
-              {introParagraphs.map((line, idx) => (
-                <p key={idx}>{line}</p>
-              ))}
-            </div>
-          </section>
-
-          {song.techniqueFocus.length > 0 && (
-            <section className="drawer-section">
-              <h3 className="drawer-section-title">
-                {isEn ? 'Technique Focus' : '练习重点'}
-              </h3>
-              <div className="info-alias-chips">
-                {song.techniqueFocus.map((tag) => (
-                  <span className="info-alias-chip" key={tag}>
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <section className="drawer-section">
-            <h3 className="drawer-section-title">
-              {t.songInfoDrawer.sectionTheory}
-            </h3>
-            <div className="info-stats-grid">
-              <div className="info-stat-box">
-                <span className="info-stat-label">
-                  {t.songInfoDrawer.keyLabel}
-                </span>
-                <span
-                  className="info-stat-value"
-                  title={formatKeySignature(song.keySignature, lang)}
-                >
-                  {keyBadgeText}
-                </span>
-              </div>
-              <div className="info-stat-box">
-                <span className="info-stat-label">
-                  {t.songInfoDrawer.timeLabel}
-                </span>
-                <span className="info-stat-value">
-                  {song.timeSignature.numerator}/{song.timeSignature.denominator}
-                </span>
-              </div>
-              <div className="info-stat-box">
-                <span className="info-stat-label">
-                  {t.songInfoDrawer.tempoLabel}
-                </span>
-                <span className="info-stat-value">{song.bpm} BPM</span>
-              </div>
-              <div className="info-stat-box">
-                <span className="info-stat-label">
-                  {t.songInfoDrawer.difficultyLabel}
-                </span>
-                <span className="info-stat-value">
-                  {formatViolinGrade(song.difficulty, lang)}
-                </span>
-              </div>
-              <div className="info-stat-box">
-                <span className="info-stat-label">
-                  {t.songInfoDrawer.notesLabel}
-                </span>
-                <span className="info-stat-value">{song.notes.length}</span>
-              </div>
-              <div className="info-stat-box">
-                <span className="info-stat-label">
-                  {t.songInfoDrawer.durationLabel}
-                </span>
-                <span className="info-stat-value">
-                  {formatTime(estSeconds)}
-                </span>
-              </div>
-              <div className="info-stat-box">
-                <span className="info-stat-label">
-                  {isEn ? 'Measures' : '小节数'}
-                </span>
-                <span className="info-stat-value">{measures}</span>
-              </div>
-              {pitchRange && (
-                <div className="info-stat-box">
-                  <span className="info-stat-label">
-                    {isEn ? 'Range' : '音域'}
-                  </span>
-                  <span className="info-stat-value">
-                    {pitchRange.low}–{pitchRange.high}
-                  </span>
-                </div>
-              )}
-              {song.tempoMarking && (
-                <div
-                  className="info-stat-box"
-                  style={{ gridColumn: '1 / -1' }}
-                >
-                  <span className="info-stat-label">
-                    {t.songInfoDrawer.tempoMarkingLabel}
-                  </span>
-                  <span className="info-stat-value">
-                    {formatTempoMarking(song.tempoMarking, lang)}
-                  </span>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {displayTips.length > 0 && (
-            <section className="drawer-section">
-              <h3 className="drawer-section-title info-tips-heading">
-                <Sparkles size={13} aria-hidden="true" />
-                {t.songInfoDrawer.sectionTips}
-              </h3>
-              <ul className="info-tips-list">
-                {displayTips.map((tip, idx) => (
-                  <li key={idx}>{tip}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-      </aside>
+      {/* Shared Slide-Over Song Info Drawer */}
+      <SongInfoDrawer
+        open={infoOpen}
+        song={song}
+        onClose={handleCloseInfo}
+        pitchRangeFormatter={pitchRangeFormatter}
+        extraBadge={chordCountBadge}
+      />
 
       {/* Slide-Over Violin Settings Drawer */}
       <div

@@ -22,15 +22,17 @@
  *   node scripts/pack_song_previews.mjs              # pack and print size
  *   node scripts/pack_song_previews.mjs --out <file> # also write the pack
  */
-import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const SCORES_DIR = path.join(ROOT, 'public', 'scores');
+export const VIOLIN_SCORES_DIR = path.join(ROOT, 'public', 'violin-scores');
 export const BUILTIN_PREVIEWS_FILE = path.join(ROOT, 'src', 'data', 'builtinSongPreviews.json');
 export const PREVIEW_ASSET = 'previews/song-previews.v1.bin';
+export const VIOLIN_PREVIEW_ASSET = 'previews/violin-previews.v1.bin';
 
 /** Same values as PREVIEW_PACK in src/utils/songPreviewPack.ts; the generator asserts this. */
 export const PACK_FORMAT = { magic: 0x50535650, version: 1, headerSize: 12, recordSize: 36, xMax: 4095 };
@@ -200,6 +202,126 @@ export function writeBuiltinPreviews(previews) {
   if (next === text) return false;
   writeFileSync(BUILTIN_PREVIEWS_FILE, next);
   return true;
+}
+
+/** Converts a violin score JSON's preview/previewNotes array (or PVSP preview object) into a PVSP v1 field. */
+export function normalizeViolinPreviewField(data, fallbackId) {
+  if (!data || typeof data !== 'object') return null;
+  const id = (typeof data.id === 'string' && data.id.trim()) || fallbackId;
+  if (!id) return null;
+
+  if (
+    data.preview &&
+    !Array.isArray(data.preview) &&
+    typeof data.preview === 'object' &&
+    typeof data.preview.notes === 'string'
+  ) {
+    return { id, ...data.preview, id: data.preview.id || id };
+  }
+
+  const rawList = Array.isArray(data.preview)
+    ? data.preview
+    : Array.isArray(data.previewNotes)
+      ? data.previewNotes
+      : null;
+  if (!rawList || rawList.length === 0) return null;
+
+  const normalizedNotes = rawList
+    .filter((item) => item && typeof item === 'object')
+    .map((item, idx) => {
+      const x = Math.max(0, Math.min(1, Number(item.s) || 0));
+      const w = Math.max(1e-4, Math.min(1, Number(item.d) || 0.01));
+      const midi = Math.max(0, Math.min(127, Math.round(Number(item.m) || 69)));
+      const hand = item.h === 0 ? 0 : 1;
+      return {
+        qx: Math.round(x * PACK_FORMAT.xMax),
+        idx,
+        x,
+        w,
+        midi,
+        hand,
+        isLead: false,
+        velTier: 2,
+      };
+    })
+    .sort((a, b) => a.qx - b.qx || a.idx - b.idx)
+    .slice(0, 4095);
+
+  if (normalizedNotes.length === 0) return null;
+
+  let minPitch = 127;
+  let maxPitch = 0;
+  for (const n of normalizedNotes) {
+    if (n.midi < minPitch) minPitch = n.midi;
+    if (n.midi > maxPitch) maxPitch = n.midi;
+  }
+  const minMidi = Math.max(0, Math.min(125, minPitch - 2));
+  const maxMidi = Math.min(127, Math.max(minMidi + 2, maxPitch + 2));
+
+  const ts = data.stats?.timeSignature || data.timeSignature;
+  const num = Number(ts?.numerator) > 0 ? Number(ts.numerator) : 4;
+  const den = Number(ts?.denominator) > 0 ? Number(ts.denominator) : 4;
+  const beatsPerMeasure = Math.max(0.5, num * (4 / den));
+
+  const rawPickup = Number(data.pickupBeats) || 0;
+  const pickupBeats = rawPickup >= 0 && rawPickup < beatsPerMeasure ? rawPickup : 0;
+
+  const rawTotalBeats =
+    Number(data.totalBeats) > 0 ? Number(data.totalBeats) : beatsPerMeasure * 16;
+  const startBeat = 0;
+  const endBeat = Math.min(
+    Math.max(beatsPerMeasure, rawTotalBeats),
+    beatsPerMeasure * 1000,
+  );
+
+  const bpm =
+    Number(data.stats?.bpm || data.bpm) > 0 ? Number(data.stats?.bpm || data.bpm) : 100;
+  const rawDurationSec =
+    Number(data.stats?.durationSec) > 0
+      ? Number(data.stats.durationSec)
+      : (rawTotalBeats * 60) / bpm;
+  const totalSec = Math.max(1, rawDurationSec);
+  const startSec = 0;
+  const endSec = totalSec <= 60 ? totalSec : 45;
+
+  return toPreviewField({
+    id,
+    startSec,
+    endSec,
+    totalSec,
+    beatsPerMeasure,
+    startBeat,
+    endBeat,
+    pickupBeats,
+    minMidi,
+    maxMidi,
+    notes: normalizedNotes,
+    chords: [],
+  });
+}
+
+/** Collects and converts preview fields from public/violin-scores/*.json in name order. */
+export function collectViolinPreviews({
+  allowMissing = false,
+  scoresDir = VIOLIN_SCORES_DIR,
+} = {}) {
+  if (!existsSync(scoresDir)) {
+    return { entries: [], missing: [] };
+  }
+  const entries = [];
+  const missing = [];
+  for (const name of readdirSync(scoresDir).filter((f) => f.endsWith('.json')).sort()) {
+    const raw = JSON.parse(readFileSync(path.join(scoresDir, name), 'utf8'));
+    const preview = normalizeViolinPreviewField(raw, name.slice(0, -5));
+    if (preview) entries.push(preview);
+    else missing.push(name);
+  }
+  if (missing.length && !allowMissing) {
+    throw new Error(
+      `Missing preview in ${missing.length} violin score(s): ${missing.slice(0, 5).join(', ')}`,
+    );
+  }
+  return { entries, missing };
 }
 
 /** Built-in songs first, then score files in name order. */

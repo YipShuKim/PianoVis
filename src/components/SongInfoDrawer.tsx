@@ -38,6 +38,10 @@ export interface SongInfoDrawerProps {
   onClose: () => void;
   pitchRangeFormatter?: (midi: number) => string;
   extraBadge?: string;
+  enMetaOverride?: {
+    detailedIntro?: string;
+    practiceTips?: string[];
+  };
 }
 
 export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
@@ -46,6 +50,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   onClose,
   pitchRangeFormatter,
   extraBadge,
+  enMetaOverride,
 }) => {
   const { lang } = useAppPreferences();
   const isEn = lang === 'en';
@@ -85,10 +90,13 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
     return { low: fmt(low), high: fmt(high), span: high - low };
   }, [song.notes, song.keySignature.sharps, pitchRangeFormatter]);
   const focus = isEn
-    ? enMeta?.techniqueFocus ?? (isViolin ? song.techniqueFocus : [])
+    ? (enMeta?.techniqueFocus ?? (isViolin ? song.techniqueFocus : [])).filter(
+        (tag) => !CJK_RE.test(tag),
+      )
     : song.techniqueFocus;
   const introSource = isEn
     ? enMeta?.detailedIntro ??
+      enMetaOverride?.detailedIntro ??
       violinSong.detailedIntroEn ??
       enMeta?.description ??
       (!CJK_RE.test(song.description) ? song.description : song.titleEn)
@@ -105,7 +113,14 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   const { names } = details;
   const category: SongCategory = song.category ?? violinSong.violinCategory ?? 'classical';
   const displayComposer = formatComposerForLang(song.composer, lang);
-  const displayEra = isEn ? enMeta?.eraOrStyle ?? (isViolin ? song.eraOrStyle : undefined) : song.eraOrStyle ?? details.eraOrStyle;
+  const rawEnEra = enMeta?.eraOrStyle ?? (isViolin ? song.eraOrStyle : undefined);
+  const displayEra = isEn
+    ? rawEnEra
+        ?.split(' · ')
+        .map((part) => part.trim())
+        .filter((part) => part && !CJK_RE.test(part))
+        .join(' · ') || undefined
+    : song.eraOrStyle ?? details.eraOrStyle;
   const displayYear = isEn ? enMeta?.year ?? ((song.year ?? details.year) && !CJK_RE.test(song.year ?? details.year ?? '') ? (song.year ?? details.year) : undefined) : song.year ?? details.year;
   const displayPopular = useMemo(() => {
     const listed = new Set([song.titleZh, song.titleEn, names.officialZh, names.officialEn, names.original]);
@@ -120,7 +135,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
     ? enMeta?.catalogOpus ?? (names.catalogOpus && !CJK_RE.test(names.catalogOpus) ? names.catalogOpus : undefined)
     : names.catalogOpus;
   const displayTips = isEn
-    ? (enMeta?.practiceTips ?? violinSong.practiceTipsEn ?? [])
+    ? (enMeta?.practiceTips ?? enMetaOverride?.practiceTips ?? violinSong.practiceTipsEn ?? [])
     : (song.practiceTips && song.practiceTips.length > 0 ? song.practiceTips : details.practiceTips);
   const englishTitles = [...new Set([song.titleEn, names.officialEn].filter(Boolean))];
 

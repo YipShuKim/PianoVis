@@ -61,16 +61,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2001",
     "eraOrStyle": "当代新世纪跨界 · Modern Crossover",
     "detailedIntro": "《你的心河》（River Flows in You）出自韩国作曲家李闰珉 2001 年发行的专辑《First Love》，凭借围绕 F♯m–D–A–E 循环展开的清澈旋律成为当代小提琴跨界独奏最受欢迎的曲目之一。本谱源自公开开源小提琴独奏声部，先在第一把位以轻盈的八分与十六分音符勾勒水波般的动机，随后推向 E 弦高音区的连绵副歌，要求弓毛如呼吸般平稳贴弦，让尾音在自然泛音共鸣中缓缓消散。",
-    "detailedIntroEn": "Composed by South Korean pianist-composer Yiruma for his 2001 album First Love, River Flows in You has become a cornerstone of modern solo violin crossover repertoire thanks to its crystalline F♯m–D–A–E harmonic cycle. This open-source solo violin part opens with intimate rhythmic ripples in first position on the A and E strings before blossoming into flowing sixteenth-note chorus arabesques that demand seamless wrist-led string crossings and luminous, unhurried bow distribution.",
     "practiceTips": [
       "开篇弱奏动机宜放在中弓偏上半弓起奏，减少弓根自重带来的压迫感，让音头如水面微澜般柔和浮现。",
       "进入副歌连续十六分音符涟漪音型时，右手大臂保持在 A/E 双弦平面之间，仅靠手腕与手指细微摆动完成无痕换弦。",
       "乐句收束的长音可先以纯净直音起拍，半拍后再渐入温暖的手腕揉弦，凸显新世纪抒情作品的呼吸感。"
-    ],
-    "practiceTipsEn": [
-      "Begin the opening motif in the upper-middle half of the bow with feather-light index-finger weight so attacks emerge softly without harshness.",
-      "During the flowing sixteenth-note chorus figures, hover the right elbow near the A/E double-stop plane and let supple wrist motion handle rapid string crossings.",
-      "On phrase-ending sustained notes, establish a pure tone first and bloom gradually into warm wrist vibrato to shape the lyrical decay."
     ]
   },
   {
@@ -121,16 +115,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2013",
     "eraOrStyle": "当代极简主义弦乐 · Neo-Classical Minimalism",
     "detailedIntro": "《Experience》收录于意大利作曲家卢多维科·艾奥迪 2013 年专辑《In a Time Lapse》，原曲即由小提琴独奏家丹尼尔·霍普（Daniel Hope）领衔录制，也是当代新古典主义最具感染力的小提琴代表作。乐曲围绕升 F 小调四和弦循环层层递进，小提琴从内敛的中低音区叹息式长音起步，随着律动加密逐步攀升至 E 弦明亮高音区，以极具张力的全弓歌唱展现生命旅途的跌宕与释怀。",
-    "detailedIntroEn": "Featured on Ludovico Einaudi’s 2013 album In a Time Lapse and premiered on record with violinist Daniel Hope, Experience is a defining anthem of twenty-first-century neo-classical violin writing. Built over a hypnotic F-sharp minor harmonic ostinato, the solo violin line evolves from hushed middle-register sighs into soaring high-E-string arches, requiring patient dynamic pacing and progressive bow-speed expansion toward the climax.",
     "practiceTips": [
       "前段弱奏长音将触弦点靠近指板一侧（sul tasto），以偏慢而稳定的弓速营造蒙眬而克制的叙事底色。",
       "随着乐曲逐层渐强，将弓毛接触点稳步移向琴码（sul ponticello 方向）并加大全弓幅度，避免过早耗尽音量储备。",
       "攀上 E 弦第三至第五把位高潮乐句时，左手拇指随手腕自然下沉跟进，确保高音 C♯ 与 F♯ 的清亮穿透力。"
-    ],
-    "practiceTipsEn": [
-      "Place early quiet long tones slightly closer to the fingerboard with calm, steady bow speed to establish an intimate atmospheric opening.",
-      "As the piece builds across successive cycles, migrate your sounding point gradually toward the bridge while widening bow strokes to save dynamic headroom for the peak.",
-      "When ascending into third and fifth positions on the E string, bring the left thumb smoothly around the neck heel so high C♯ and F♯ ring effortlessly."
     ]
   },
   {
@@ -181,16 +169,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2009",
     "eraOrStyle": "北欧哈丹格民俗跨界 · Nordic Folk-Pop Violin",
     "detailedIntro": "《Fairytale》由挪威小提琴家兼歌手亚历山大·雷巴克创作并亲自拉奏小提琴，在 2009 年欧洲歌唱大赛创下历史高分夺冠。全曲汲取挪威传统哈丹格小提琴（Hardanger Fiddle）舞曲语汇，在 d 小调上爆发出一连串粗犷豪迈的双音和弦与切分跳弓前奏。本谱完整保留原独奏小提琴轨中的 100 处双音起音，极具舞台炫技感与北欧民俗律动张力。",
-    "detailedIntroEn": "Written and performed by Norwegian violinist-singer Alexander Rybak, Fairytale swept the 2009 Eurovision Song Contest with its electrifying Hardanger-fiddle hook. Rooted in driving D-minor Nordic dance rhythms, this authentic solo violin score preserves 100 energetic double-stop onsets, pairing open-string drone resonance with biting frog-half marcato accents and crisp folk syncopations.",
     "practiceTips": [
       "开篇标志性双音前奏需要在弓根至中弓之间用食指果断咬住双弦，起弓瞬间释放手腕弹性，切忌死压弓杆导致声音发闷。",
       "连续双音进行中保持琴弓平面精确落在 D/A 或 A/E 两弦夹角中线，让低音共鸣弦与高音主旋律音量比例均衡。",
       "进入歌唱段单音旋律后迅速放松右手握弓张力，与前奏粗犷的北欧舞曲重音形成鲜明的音色对比。"
-    ],
-    "practiceTipsEn": [
-      "Attack the signature double-stop intro riff in the lower half of the bow with a crisp index-finger bite and immediate release so both strings ring freely.",
-      "Maintain an exact midpoint bow-plane angle across D/A and A/E double stops so the lower harmony never drowns or drops out beneath the melody.",
-      "Relax right-hand grip tension as soon as the solo lyrical verse enters to contrast warmly against the fiery folk-dance refrain."
     ]
   },
   {
@@ -241,16 +223,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1974",
     "eraOrStyle": "阿根廷新探戈跨界 · Nuevo Tango",
     "detailedIntro": "《自由探戈》（Libertango）由阿根廷作曲家阿斯托尔·皮亚佐拉于 1974 年在米兰创作录制，标题结合“自由”（Libertad）与“探戈”（Tango），标志着古典对位、爵士和声与传统探戈融合而成的“新探戈”（Nuevo Tango）正式诞生。本谱取自弦乐四重奏第一小提琴完整声部（710 音），不仅包含锋利干脆的 3+3+2 切分律动音型，更完整呈现横跨两个八度的忧郁长线条主旋律与高潮双音华彩。",
-    "detailedIntroEn": "Recorded in Milan in 1974, Astor Piazzolla’s Libertango—fusing Libertad and Tango—heralded the birth of Nuevo Tango by wedding classical counterpoint and jazz harmony to Argentine tango pulse. Drawn from the complete Violin I part of a string-quartet edition (710 notes), this score contrasts razor-sharp 3+3+2 rhythmic ostinatos with smoldering cantabile arches and incisive tango accents.",
     "practiceTips": [
       "在 3+3+2 八分音符切分段落中，第 1、4、7 个八分音符必须用弓毛迅速抓弦加速，其余弱位音符收束弓幅以突出探戈律动棱角。",
       "长音主题进入时改用饱满绵长的全弓连奏，配合略快而炙热的手臂-手腕混合揉弦展现探戈特有的沧桑张力。",
       "高潮段连续半音与跨弦模进时，左手手指提前保留指位框架，避免大幅抬指破坏高速切分的准确度。"
-    ],
-    "practiceTipsEn": [
-      "In 3+3+2 eighth-note ostinato bars, accent the 1st, 4th, and 7th subdivisions with a fast bow-speed surge while keeping intervening notes compact.",
-      "Switch to broad, clinging full-bow strokes and intense vibrato when the soaring cantabile melody takes over.",
-      "During chromatic sequences in the climax, keep left-hand fingers close to the string in a compact frame to preserve rhythmic precision."
     ]
   },
   {
@@ -301,16 +277,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2001",
     "eraOrStyle": "现代电小提琴跨界炫技 · Electric Violin Crossover",
     "detailedIntro": "《贝多芬病毒》（Beethoven Virus）由韩国音乐团队 BanYa 联合保加利亚小提琴家戴安娜·邦切娃（Diana Boncheva）改编自贝多芬《c 小调第八钢琴奏鸣曲“悲怆”》第三乐章回旋曲，是当代电小提琴与古典跨界舞台最具代表性的燃曲之一。全曲在高速律动下穿插密集的十六分音符模进、和声小调特征音程以及冲上 E 弦高把位的凌厉琶音，对右手手腕灵敏度与左手颗粒感极具锻炼价值。",
-    "detailedIntroEn": "Popularized worldwide by Bulgarian violinist Diana Boncheva and BanYa, Beethoven Virus transforms the Rondo finale of Beethoven’s Pathétique Sonata, Op. 13 into a high-octane electric-violin crossover showpiece. Driving C-minor sixteenth-note runs, augmented-second harmonic-minor turns (A♭–B♮), and brilliant E-string arpeggios challenge right-wrist agility and left-hand articulation.",
     "practiceTips": [
       "高速十六分音符跑动切忌用大臂僵硬拉锯，应将弓段锁定在中弓平衡点附近约 6–8 厘米区间，依靠手腕小幅弹性驱动。",
       "遇到 c 和声小调的 A♭ 与还原 B 增二度指距时，提前将 1 指后撤或 2/3 指舒展到位，防止快速经过句音准偏窄。",
       "先以原速 65% 的附点变奏节奏慢练跨弦琶音，确认左手按指比右手换弓早到一瞬间后再逐步提速。"
-    ],
-    "practiceTipsEn": [
-      "Confine rapid sixteenth-note passages to a compact 6–8 cm zone near the bow’s balance point, driven by a loose wrist rather than a stiff upper arm.",
-      "Prepare the wide A♭-to-B♮ augmented-second stretch of C harmonic minor early so fast scalar turns stay razor-in-tune.",
-      "Practice string-crossing arpeggios at 65% tempo with dotted rhythm variants to ensure left-hand fingers land slightly ahead of each bow change."
     ]
   },
   {
@@ -361,16 +331,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1986",
     "eraOrStyle": "日本新世纪室内弦乐 · Japanese Ambient Chamber",
     "detailedIntro": "《Reflections》出自日本新世纪音乐家日向敏文 1986 年发行的室内乐专辑《Sarah's Crime》，历经近四十年沉淀后再度在全球引发百万级小提琴翻奏热潮。这首精致的 3/4 拍小提琴小品摒弃一切繁复炫技，以朴素悠长的级进与四度跳进在怀旧的和声色彩间轻轻摇曳，最考验演奏者在一弓之内塑造明暗呼吸与丝绒般纯净音质的能力。",
-    "detailedIntroEn": "Originally released on Japanese composer Toshifumi Hinata’s 1986 chamber album Sarah’s Crime, Reflections experienced a global renaissance decades later as one of the most beloved nostalgic solo violin miniatures. Cast in a gentle 3/4 waltz lilt, its spare, haunting phrases test a violinist’s command of velvety tone production, unforced vibrato, and delicate phrase tapers.",
     "practiceTips": [
       "3/4 拍每小节第一拍用柔和的臂重沉入琴弦，第二、三拍自然释放弓压并略微收慢弓速，勾勒出摇篮曲般的呼吸韵律。",
       "优先选用 A 弦与 D 弦偏高把位替代冷峻的空弦长音，使怀旧的主题旋律带有温润包裹的木质共鸣。",
       "句尾长音收弓时让右手小指轻巧托住弓杆平衡，令尾音在空气中自然消融而不留生硬断痕。"
-    ],
-    "practiceTipsEn": [
-      "Lean gently into beat 1 of each 3/4 measure and lighten bow pressure across beats 2 and 3 to create a nostalgic waltz sway.",
-      "Favor warm stopped notes on the D and A strings over bright open strings on sustained pitches for a veiled, intimate timbre.",
-      "Engage the right pinky lightly at phrase endings to cushion the bow stick so final notes fade seamlessly into silence."
     ]
   },
   {
@@ -421,16 +385,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2003",
     "eraOrStyle": "现代抒情小提琴独奏 · Contemporary Lyric Violin",
     "detailedIntro": "《Sad Romance》（又译《悲伤恋歌》，源自韩国剧集《青青草》配乐专辑，池平权作曲）是当代最具辨识度的小提琴独奏抒情曲之一。乐曲以 a 小调缓慢盘旋的分解音程引入，主旋律在低回的 D/A 弦叙事与冲上 E 弦高把位的悲怆呼唤之间反复对话，凭借直击人心的旋律线条成为小提琴揉弦与歌唱性运弓训练的经典曲目。",
-    "detailedIntroEn": "Composed by South Korean film and television composer Ji Pyeongkeyon (originally featured on the Over the Green Fields soundtrack), Sad Romance is one of the most recognizable modern solo violin ballads worldwide. Unfolding in poignant A minor, its sighing motifs and dramatic sixth- and octave-leap climaxes provide an ideal study in expressive shifting, sustained bow control, and vocal vibrato shading.",
     "practiceTips": [
       "慢板长音切忌在起弓瞬间把弓段用完，前半拍应稳住较慢弓速，留足后半弓在乐句高点推向饱满共鸣。",
       "从 A 弦向 E 弦第三把位以上大跳时，左手先放松虎口夹持，借媒介指轻盈滑移到位后再施加揉弦重量。",
       "句尾下行二度“叹息音”在换指瞬间稍减弓压，模仿人声哽咽收尾的自然语气。"
-    ],
-    "practiceTipsEn": [
-      "Conserve bow length during the first half of slow sustained notes so you have ample bow remaining to swell into phrase peaks.",
-      "Release left-hand thumb pressure before ascending into third position and above on dramatic sixth and octave leaps.",
-      "Lighten bow weight slightly on falling two-note sigh figures at phrase endings to mirror vocal inflection."
     ]
   },
   {
@@ -503,16 +461,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1970",
     "eraOrStyle": "二十世纪新浪漫室内跨界 · 20th-Century Chamber Crossover",
     "detailedIntro": "《双小提琴与钢琴五首小品》由列昂尼德·阿托夫米扬根据肖斯塔科维奇电影、戏剧与芭蕾配乐（如《牛虻》《林姆匹得清流》）精选编配而成，是全球音乐会加演与现代室内乐舞台出镜率最高的小提琴名作之一。本谱完整收录第一小提琴全套五个乐章（共 1,266 音、32 处双音及三音和弦）：从深沉如歌的《前奏曲》、幽默轻巧的《加沃特舞曲》、婉转纯净的《悲歌》、优雅伤感的《圆舞曲》一路奔向妙趣横生的《波尔卡》。",
-    "detailedIntroEn": "Compiled by Levon Atovmyan from Dmitri Shostakovich’s theatre, ballet, and film scores (including The Gadfly and The Limpid Stream), Five Pieces for Two Violins and Piano is a beloved staple of modern chamber and crossover recitals. This complete Violin I edition (1,266 notes with 32 double- and triple-stop chords) spans all five contrasting movements: Prelude, Gavotte, Elegy, Waltz, and the sparkling finale Polka.",
     "practiceTips": [
       "《前奏曲》与《悲歌》需用深沉连贯的全弓拉出俄式弦乐浓郁的歌唱感，而《加沃特》与《波尔卡》则改用中弓弹性十足的短促跳弓。",
       "演奏乐章衔接处的三音和弦时，采用由低弦至高弦平滑过渡的弧形滚弓，使底音共鸣与高音旋律一气呵成。",
       "终曲《波尔卡》速度明快且伴随频繁跨把跳进，建议分段标定固定第一、第三把位锚点后再做整套连奏。"
-    ],
-    "practiceTipsEn": [
-      "Contrast broad, resonant full-bow cantabile in the Prelude and Elegy against crisp middle-bow spiccato in the Gavotte and Polka.",
-      "Roll three-note chords smoothly from lower to upper strings across the bridge so bass resonance supports the top melody note.",
-      "Map out clean first- and third-position anchor shifts in the vivacious Polka finale before linking all five movements continuously."
     ]
   },
   {
@@ -626,16 +578,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1936",
     "eraOrStyle": "二十世纪现代新浪漫弦乐 · Modern Neo-Romantic Strings",
     "detailedIntro": "美国作曲家塞缪尔·巴伯作于 1936 年的《弦乐柔板》（取自其《b 小调弦乐四重奏 Op. 11》第二乐章，1938 年由托斯卡尼尼指挥首演）被公认为二十世纪最动人心魄的现代弦乐杰作，亦频频出现在《野战排》《象人》等经典影像与纪念音乐会中。本谱取自原版弦乐四重奏第一小提琴声部，以绵延不绝的阶梯式拱形旋律考验极慢弓速控制、无痕换弓以及高把位极限强奏共鸣。",
-    "detailedIntroEn": "Composed in 1936 as the slow movement of his String Quartet, Op. 11 and premiered by Arturo Toscanini in 1938, Samuel Barber’s Adagio for Strings stands among the most moving string works of the twentieth century. Presenting the authentic Violin I part (243 notes with 8 double stops), this score challenges the player with ultra-slow bow control, imperceptible bow changes, and a shattering high-register fortissimo climax.",
     "practiceTips": [
       "极慢长音练琴时可将目光盯住弓毛与琴码之间的恒定平行距离，换弓前借手腕柔顺缓冲消除任何折返棱角。",
       "高潮前逐级模进上行时，每升高一个把位就把触弦点往琴码微移一毫米，配合更快更宽的揉弦烘托崇高张力。",
       "高潮休止符后的尾声重归寂静，立刻将弓压卸至羽量级，营造劫后余生般的澄澈空灵感。"
-    ],
-    "practiceTipsEn": [
-      "Keep the bow strictly parallel to the bridge during ultra-slow sustained notes and cushion every bow change with supple finger-wrist flexibility.",
-      "As the stepwise arch climbs into upper E-string positions, edge the bow closer to the bridge and widen vibrato to sustain fortissimo intensity.",
-      "After the dramatic grand pause following the climax, drop immediately to a whisper-light sul tasto stroke for the hushed coda."
     ]
   },
   {
@@ -686,16 +632,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2017",
     "eraOrStyle": "现代电子流行弦乐跨界 · Electronic Crossover Violin",
     "detailedIntro": "《My Ordinary Life》是独立电子乐团 The Living Tombstone 于 2017 年发行的现象级单曲，其棱角分明的切分合成器主旋律与紧凑和声进行极受当代跨界小提琴手青睐。本谱取自完整多轨编配中的独奏小提琴声部（366 音），在副歌与间奏段落密集写入多达 132 处双音切分，让传统木质提琴迸发出鲜活摩登的电子律动火花。",
-    "detailedIntroEn": "Released in 2017 by electronic music duo The Living Tombstone, My Ordinary Life became a viral crossover favorite for string players thanks to its angular syncopated synth hooks and driving harmonic pulse. Extracted directly from the dedicated Violin staff (366 notes with 132 double-stop onsets), this arrangement translates punchy electronic grooves into crisp percussive double stops and agile string crossings.",
     "practiceTips": [
       "副歌连续双音切分保持左手指尖成组同时落指，切忌一指先落一指后补导致双音起拍松散。",
       "利用中弓偏下半弓的自然弹性拉奏短促八分音符，使每个切分重音具备近似合成器脉冲的干脆包络。",
       "长时间双音演奏容易令左手拇指紧绷，每逢休止或单音过渡句注意主动松开虎口微调放松。"
-    ],
-    "practiceTipsEn": [
-      "Drop both left-hand fingers simultaneously as a unified chord frame during the 132 double-stop syncopations so attacks speak together cleanly.",
-      "Use the natural spring of the lower-middle bow to give short eighth notes a tight, synth-like percussive envelope.",
-      "Consciously release left-thumb tension during brief rests and single-note bridges so extended double-stop choruses stay fatigue-free."
     ]
   },
   {
@@ -746,16 +686,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1987",
     "eraOrStyle": "当代爵士融合器乐 · Contemporary Jazz Fusion",
     "detailedIntro": "《归乡末班车》（Last Train Home）出自美国爵士吉他与作曲大师帕特·梅思尼 1987 年格莱美获奖专辑《Still Life (Talking)》，后亦因作为动画《JOJO的奇妙冒险：星尘斗士》片尾曲而在年轻乐迷间广为传颂。在小提琴上，这条横跨降 B 大调中音区的悠远旋律与恰到好处的 9 处双音和声，宛如夕阳下疾驰列车窗外掠过的旷野长卷。",
-    "detailedIntroEn": "Originally recorded on Pat Metheny Group’s Grammy-winning 1987 album Still Life (Talking) and later beloved by anime fans as the ending theme to JoJo’s Bizarre Adventure: Stardust Crusaders, Last Train Home is a masterpiece of lyrical Americana jazz fusion. Set in warm B-flat major with 9 expressive double stops, its sweeping melodic arcs evoke twilight horizons passing outside a homeward train.",
     "practiceTips": [
       "降 B 大调在第一把位需频繁使用低 1 指（B♭、E♭），起奏前先确认左手手型略微向琴头后退半音位置，保证平调音准。",
       "长句连弓内包含跨拍延留音，右手保持恒定平稳的牵引力，避免在小节线处无意识耸肩产生突兀重音。",
       "9 处双音和声应追求柔和包融的室内乐音色，不求锋利，重在两弦协和泛音的自然交融。"
-    ],
-    "practiceTipsEn": [
-      "Anchor your left hand cleanly in low-first-finger B-flat major frame (B♭ on A string, E♭ on D string) before launching the opening phrase.",
-      "Draw smooth, unhurried bow strokes across tied syncopations without unintended accents on barlines.",
-      "Blend the 9 double-stop harmonies gently rather than forcing volume, letting resonant thirds and sixths glow warmly."
     ]
   },
   {
@@ -806,16 +740,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1960",
     "eraOrStyle": "巴西波萨诺瓦现代室内乐 · Bossa Nova Violin",
     "detailedIntro": "《冥想》（Meditação）由巴西“波萨诺瓦之父”安东尼奥·卡洛斯·若宾与牛顿·门东萨创作于 1960 年。乐曲结构精妙绝伦：每一乐句都以一个悬浮在爵士七和弦之上的冥想式长音起笔，紧接着顺势滑落一串轻巧灵动的切分下行音阶。改由小提琴演绎时，长音的微醺揉弦与短音的轻柔擦弦完美契合波萨诺瓦温暖闲适的海岸气息。",
-    "detailedIntroEn": "Composed in 1960 by Brazilian bossa nova pioneer Antônio Carlos Jobim with Newton Mendonça, Meditation (Meditação) pairs suspended long tones hovering over rich seventh harmonies with cascading syncopated descents. On the violin, this 141-note score invites silky sul tasto warmth on held notes followed by buoyant, conversational portato phrasing.",
     "practiceTips": [
       "开句长音只用前三分之二弓段舒缓拉奏，留出弓尖或上半弓空间从容承接紧随其后的切分八分音符串。",
       "波萨诺瓦切分节奏切忌拉成僵硬军乐，音与音之间保留微弱柔顺的呼吸感（Portato），重音轻点即止。",
       "半音经过音（如还原音与降号交替）需依靠同一手指干脆果断地前后滑半音或紧邻指贴靠，避免拖泥带水。"
-    ],
-    "practiceTipsEn": [
-      "Spend only two-thirds of the bow on each opening sustained tone so you have comfortable upper-half bow room for the cascading syncopations.",
-      "Articulate bossa nova syncopations with a soft, breathing portato touch rather than rigid classical martelé.",
-      "Keep chromatic passing alterations crisp and cleanly centered so the lush jazz harmony shines through."
     ]
   },
   {
@@ -866,16 +794,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1958",
     "eraOrStyle": "巴西波萨诺瓦开山名作 · Classic Bossa Nova",
     "detailedIntro": "《不再忧郁》（葡语原名 Chega de Saudade，意为“思念到此为止”）作于 1958 年，被音乐史公认为第一首真正意义上的波萨诺瓦里程碑作品。全曲前半部分在忧郁细腻的小调切分中娓娓诉说思念，后半部分豁然转入阳光灿烂的大调旋律。对小提琴演奏者而言，这种在同一主音上切换大小调指位与明暗色彩的写法，既是极佳的平调音准练习，也充满灵动的现代室内乐意趣。",
-    "detailedIntroEn": "Widely celebrated as the 1958 composition that launched the global bossa nova movement, Antônio Carlos Jobim’s Chega de Saudade (No More Blues) journeys from wistful minor-key syncopation into a radiant major-key affirmation. For violinists, navigating its flat-key modulations and tied across-the-barline rhythms develops both flat-key intonation mastery and supple rhythmic swing.",
     "practiceTips": [
       "前半段小调乐句可适度靠近指板运弓营造内敛思念感，转入后半段大调瞬间将触弦点移近琴码，让音色豁然开朗。",
       "面对频繁跨越小节线的切分延留音，心里默数稳定的四分音符底拍，防止提前抢进下一小节后半拍。",
       "多降号调性中特别留意第 4 指（小指）按弦时的伸展度，避免因手掌后缩导致高音偏低。"
-    ],
-    "practiceTipsEn": [
-      "Play the opening minor section with a warm, slightly veiled contact point, then brighten your tone closer to the bridge when the major section arrives.",
-      "Feel a steady internal quarter-note pulse underneath tied syncopations so off-beat entrances never rush.",
-      "Keep the left palm angled comfortably forward in flat keys so fourth-finger extensions never fall flat."
     ]
   },
   {
@@ -926,16 +848,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1948",
     "eraOrStyle": "现代轻音乐管弦小品 · Light Orchestral Pops",
     "detailedIntro": "《雪橇飞驰》（Sleigh Ride）由美国现代轻音乐大师勒罗伊·安德森构思于 1946 年盛夏、完成于 1948 年，并由波士顿通俗管弦乐团首演，是全球出镜率最高的现代管弦轻音乐经典之一。小提琴主旋律以俏皮的同音反复与跳跃级进描绘雪橇掠过雪原的轻盈姿态，中段融入妙趣横生的半音色彩转调，让传统小提琴也能奏出美式通俗交响的诙谐与神采。",
-    "detailedIntroEn": "Conceived during a summer heatwave in 1946 and completed in 1948 for the Boston Pops Orchestra, Leroy Anderson’s Sleigh Ride remains an irresistible classic of modern light-orchestral repertoire. Its buoyant syncopated violin melody, playful repeated-note bells, and witty chromatic middle-section modulations demand sparkling bow bounce and nimble left-hand accidentals.",
     "practiceTips": [
       "开篇跳跃的同音八分音符宜在中弓平衡点利用弓杆自身弹性轻轻点弦，奏出如银铃般清脆松弛的颗粒。",
       "中段（B 段）接连出现色彩性升降临时记号，练琴时放慢速度逐小节听辨半音倾向，稳固指距记忆。",
       "保持右肩自然下沉、手肘轻盈悬浮，避免在欢快进行曲速度下把轻音乐拉得过于沉重。"
-    ],
-    "practiceTipsEn": [
-      "Bounce repeated eighth-note motifs lightly near the bow’s balance point to evoke crisp sleigh bells without heavy arm pressure.",
-      "Isolate the witty middle section slowly to lock in its shifting chromatic accidentals before returning to brisk tempo.",
-      "Keep the right shoulder relaxed and buoyant so the march pulse feels effortless and sparkling."
     ]
   },
   {
@@ -986,16 +902,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1951",
     "eraOrStyle": "现代美式交响圆舞曲 · Modern Symphonic Waltz",
     "detailedIntro": "《舞会佳人》（Belle of the Ball）是勒罗伊·安德森 1951 年为管弦弦乐组量身打造的现代圆舞曲佳作。与传统维也纳圆舞曲相比，安德森赋予了第一小提琴声部一条一气呵成、上下翻飞的流线型长旋律，仿佛镜头追随舞会主角旋转滑过水晶灯下。在降 E 大调温润柔和的弦乐色彩中，非常适合锤炼单拍感圆舞曲的长弓优雅气度。",
-    "detailedIntroEn": "Composed in 1951 by American light-music master Leroy Anderson, Belle of the Ball was crafted specifically to showcase sweeping, airborne violin lines in an exuberant modern concert waltz. Cast in warm E-flat major, its swirling one-in-a-bar phrases glide across the strings like a dancer’s spinning gown, cultivating graceful bow flow and poise.",
     "practiceTips": [
       "按“一小节一大拍”的大线条律动组织运弓，一弓连贯涵括三拍级进，让旋律真正像旋转舞步般悬浮起来。",
       "降 E 大调包含 B♭、E♭、A♭ 三个降号，注意 A 弦低 1 指（B♭）与 E 弦低 1 指（F）之间的指距差异，切勿混淆。",
       "大跳登上句顶长音前可略作一丝优雅蓄势（微小的弹性呼吸），使旋律弧顶更具沙龙音乐会风采。"
-    ],
-    "practiceTipsEn": [
-      "Shape phrases in sweeping one-measure impulses rather than three heavy beats so the waltz melody floats effortlessly.",
-      "Differentiate carefully between low-first-finger B♭/E♭/A♭ placements and natural F on the E string in E-flat major.",
-      "Allow a subtle breath of rubato into the highest note of each waltz arch for authentic salon elegance."
     ]
   },
   {
@@ -1046,16 +956,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1951",
     "eraOrStyle": "法式香颂小提琴圆舞曲 · French Musette Waltz",
     "detailedIntro": "《巴黎天空下》（Sous le ciel de Paris）由法国作曲家休伯特·吉罗为 1951 年同名电影创作，经伊迪丝·琵雅芙与伊夫·蒙当传唱后成为法国音乐文化的象征符号，更是欧洲街头与沙龙小提琴家必拉的法式华尔兹名曲。全曲达 119 小节，完整呈现小调浪漫微醺的塞纳河漫步主题与豁然开朗的大调晴空段落，处处流淌着巴黎左岸独有的细腻浪漫。",
-    "detailedIntroEn": "Written by Hubert Giraud for the 1951 film of the same name and immortalized by Édith Piaf and Yves Montand, Sous le ciel de Paris is the quintessential French musette waltz for café and concert violinists alike. Spanning 119 measures, its bittersweet minor-to-major arches and graceful ornamental turns capture the timeless romance of the Seine.",
     "practiceTips": [
       "法式华尔兹重在“轻灵微醺”而非厚重，右手食指轻搭弓杆，用柔顺的偏快弓速拉出丝绸般光泽。",
       "乐句中的小回音与级进上扬句尾要指尖轻快敏捷，换指瞬间保持弓速不断裂。",
       "大调段落可适当加快揉弦频率并增加灿烂度，与开篇略带阴翳的小调旋律拉开戏剧对比。"
-    ],
-    "practiceTipsEn": [
-      "Cultivate a light,airy French musette bow stroke with brisk bow speed and gentle finger weight rather than heavy symphonic pressure.",
-      "Keep ornamental turns crisp in the left hand while maintaining an unbroken, singing bow stream.",
-      "Brighten your vibrato speed when the sunny major-key episode arrives to contrast against the wistful minor opening."
     ]
   },
   {
@@ -1106,16 +1010,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1966",
     "eraOrStyle": "现代浪漫弦乐慢摇 · Romantic Lounge Violin",
     "detailedIntro": "《夜色中的陌生人》（Strangers in the Night）由德国轻音乐管弦乐大师伯特·坎普费尔特原本作为 1966 年电影器乐配乐谱写，随后由弗兰克·辛纳屈演唱斩获格莱美年度制作大奖。旋律以极富辨识度的“长—短—短—长”附点级进动机层层模进上扬，在小提琴温润醇厚的 D 弦与 A 弦中音区拉奏时，自带复古胶片般的浪漫夜色光泽。",
-    "detailedIntroEn": "Originally composed by German orchestra leader Bert Kaempfert for the 1966 film score A Man Could Get Killed before becoming Frank Sinatra’s Grammy-winning signature hit, Strangers in the Night shines effortlessly as a romantic solo violin piece. Its ascending dotted-rhythm sequences sit squarely in the richest singing register of the D and A strings.",
     "practiceTips": [
       "标志性的附点节奏型中，附点四分音符后的八分音符不要猛然抽弓，应在同一弓向末端或轻柔换弓中平滑带出。",
       "连续模进句每向上推进二度，右手弓幅相应递增一分，水到渠成地烘托出副歌的情感高点。",
       "使用温暖连贯的手腕揉弦贯穿中音区长音，避免空弦直白干涩的音色破坏夜曲氛围。"
-    ],
-    "practiceTipsEn": [
-      "Avoid jerking the bow on the eighth note following each dotted quarter; glide smoothly into the next beat so the romantic line never hiccups.",
-      "Expand your bow stroke incrementally on each ascending sequential phrase to build naturally toward the chorus peak.",
-      "Sustain a warm, continuous wrist vibrato across stopped D- and A-string long tones for a lush nocturnal glow."
     ]
   },
   {
@@ -1166,16 +1064,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1946",
     "eraOrStyle": "法式爵士小提琴跨界 · French Jazz Violin Standard",
     "detailedIntro": "《La Mer》（英文版即《Beyond the Sea / 大海彼岸》）由法国音乐诗人查尔斯·特雷内创作于火车旅途之中、1946 年正式发行，不仅在《海底总动员》等无数电影中作为经典配乐登场，更是法国爵士小提琴宗师斯特凡·格拉佩利（Stéphane Grappelli）钟爱的标准曲目。旋律以开阔的四度上扬起笔，宛如阳光洒满蔚蓝海面，兼具舒展的弦乐歌唱性与洒脱的摇摆韵味。",
-    "detailedIntroEn": "Written on a train overlooking the Mediterranean by Charles Trenet and released in 1946, La Mer (Beyond the Sea) became both a beloved cinema standard and a favorite vehicle for jazz violin legend Stéphane Grappelli. Opening with a sunlit fourth leap and rolling phrase contours, this F-major score blends French chanson lyricism with buoyant swing.",
     "practiceTips": [
       "每个乐句开头的弱起四度上跳用舒展的上弓稳稳托起，落到强拍长音下弓时顺势展开宽广明亮的共鸣。",
       "中段短暂离调处出现升号色彩音，左手提前微调指距框架，让色彩转调显得优雅从容。",
       "伴随轻摇摆律动的八分音符可赋予轻微的“长—短”呼吸弹性，使演绎更添格拉佩利式的法式爵士神韵。"
-    ],
-    "practiceTipsEn": [
-      "Lift each pickup fourth leap with a poised up-bow that blossoms naturally into a resonant down-bow on the downbeat.",
-      "Anticipate the colourful middle-section modulation accidentals cleanly in the left hand so harmonic shifts sound effortless.",
-      "Inflect eighth-note lines with a gentle lilt to evoke Stéphane Grappelli’s classic French jazz-violin charm."
     ]
   },
   {
@@ -1226,16 +1118,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1993",
     "eraOrStyle": "奥斯卡最佳电影原声小提琴独奏 · Iconic Film Violin Solo",
     "detailedIntro": "《辛德勒的名单主题曲》由电影配乐巨匠约翰·威廉姆斯于 1993 年创作，并特邀小提琴大师伊扎克·帕尔曼（Itzhak Perlman）担纲原声独奏，斩获第 66 届奥斯卡最佳原创配乐奖，被公认为电影史上最伟大的小提琴独奏篇章。全曲根植于犹太音乐苍凉的 g 小调/d 小调语汇，以标志性的五度与小六度、八度大跳寄托深沉的人性悲悯，要求每一弓都具备仿佛能穿透银幕的灵魂张力。",
-    "detailedIntroEn": "Composed in 1993 by John Williams and immortalized on the Academy Award-winning soundtrack by violinist Itzhak Perlman, Theme from Schindler’s List stands as cinema history’s supreme solo violin elegy. Drawing on soulful Jewish cantorial intervals—sweeping fifths, minor sixths, and octave leaps from the dark G string up into luminous high positions—every phrase demands profound vocal intimacy and seamless shifting.",
     "practiceTips": [
       "开篇在中低音区陈述主题时，保持弓毛深沉贴弦但不过度施压，用微暖克制的揉弦传递隐忍的叙事感。",
       "标志性的向上大跳（如五度、六度与八度）可在换把末端保留一丝极克制、有品位的帕尔曼式连滑音（Portamento），切忌油腻拖沓。",
       "尾声攀上 E 弦极高音区渐弱收束时，右手小指稳稳平衡弓重，以极纯极细的丝线般音色飘向远方。"
-    ],
-    "practiceTipsEn": [
-      "Begin the opening low-register theme with a deep, centered contact point and restrained vibrato so grief speaks with quiet dignity.",
-      "On the signature wide ascending leaps, connect shifts with a subtle, tasteful hint of expressive portamento rather than abrupt jumps.",
-      "In the stratospheric high-E-string coda, balance bow weight carefully so the final pianissimo notes float away like a fragile thread of light."
     ]
   },
   {
@@ -1286,16 +1172,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1935",
     "eraOrStyle": "经典电影探戈弦乐名曲 · Cinema Tango Classic",
     "detailedIntro": "《一步之遥》（Por una Cabeza）由“探戈歌王”卡洛斯·加德尔作于 1935 年，因《闻香识女人》中阿尔·帕西诺盲舞探戈的经典一幕而风靡全球，帕尔曼与约翰·威廉姆斯亦录制过脍炙人口的炫技小提琴版。本谱源自完整弦乐编配（共 548 音），原汁原味保留多达 186 处饱满的双音和声对位，将优雅潇洒的回音装饰与浓烈奔放的探戈切分展现得淋漓尽致。",
-    "detailedIntroEn": "Written in 1935 by Argentine tango legend Carlos Gardel and unforgettable from Al Pacino’s tango scene in Scent of a Woman, Por una Cabeza is a crown jewel of film-music violin repertoire. This 548-note string score preserves 186 rich double-stop harmonies alongside stylish ornamental turns, crisp tango staccatos, and sweeping minor-to-major dramatic flourishes.",
     "practiceTips": [
       "开篇 G 大调回音装饰句手指要富有弹性地快速滚指，紧接着落到长音或双音时立刻稳住弓速拉出风度翩翩的气派。",
       "面对 186 处密集的三度、六度双音，先单独练准低声部伴奏音准，再合奏双弦检查差音共鸣。",
       "进入副歌激情重音段时，利用下半弓果断的顿弓（Martelé）与句尾骤然收束制造探戈舞步“急停回旋”的戏剧张力。"
-    ],
-    "practiceTipsEn": [
-      "Execute the opening G-major ornamental turns with snappy finger agility before settling into poised, singing bow strokes.",
-      "Across the 186 double-stop harmonies, tune the lower voice cleanly first so parallel thirds and sixths lock into resonant intonation.",
-      "Use biting lower-half martelé accents and sudden dramatic pauses in the chorus to mirror the sharp pivots of tango dance."
     ]
   },
   {
@@ -1346,16 +1226,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2004",
     "eraOrStyle": "吉卜力动画交响圆舞曲 · Studio Ghibli Symphonic Waltz",
     "detailedIntro": "《人生的旋转木马》是久石让为宫崎骏 2004 年动画杰作《哈尔的移动城堡》谱写的主题圆舞曲，堪称吉卜力配乐宇宙中最适合小提琴独奏炫技与抒情的巅峰代表。本谱直接取自弦乐重奏第一小提琴声部（417 音，保留 34 处真实双音及三、四音和弦）：从奇幻迷离的颤音序奏起步，在忧郁而华丽的 g 小调 3/4 拍圆舞曲中盘旋升空，完美重现空中漫步般的浪漫奇景。",
-    "detailedIntroEn": "Composed by Joe Hisaishi for Hayao Miyazaki’s 2004 masterpiece Howl’s Moving Castle, Merry-Go-Round of Life is the undisputed showpiece of Studio Ghibli violin repertoire. Taken straight from the authentic Violin I score (417 notes including 34 genuine double-, triple-, and quadruple-stop chords), it journeys from a whimsical rubato introduction into soaring G-minor waltz arabesques.",
     "practiceTips": [
       "序奏双音下行颤动动机需保持手腕轻巧灵动，进入正式圆舞曲主题瞬间稳住每小节第一拍的华尔兹重音弹性。",
       "遇到 3 音与 4 音柱式和弦时，借助琴码弧度从 G/D 低弦平滑滚向 A/E 高弦，并将弓毛稳稳留置在高音旋律弦上持续歌唱。",
       "副段三连音回旋与高把位八度攀升处，提前松开左拇指跟随把位上移，让高潮飞翔乐句轻盈不紧绷。"
-    ],
-    "practiceTipsEn": [
-      "Keep the whimsical opening double-stop figures supple, then establish a buoyant downbeat impulse once the main G-minor waltz launches.",
-      "Roll three- and four-note chords smoothly from low to high strings across the curved bridge, sustaining cleanly on the top melody note.",
-      "Prepare third- and fifth-position shifts early during the swirling triplet episodes so airborne waltz peaks stay effortless."
     ]
   },
   {
@@ -1418,16 +1292,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2001",
     "eraOrStyle": "吉卜力印象派动画原声 · Studio Ghibli Soundtrack",
     "detailedIntro": "《那个夏天》（あの夏へ / One Summer's Day）是久石让为宫崎骏奥斯卡获奖巨作《千与千寻》（2001）谱写的开篇主旋律，融合了德彪西式的印象派四五度和声与东方五声音阶的清澈哀愁。本谱保留弦乐编配中 88 处晶莹剔透的双音对位，低声部和声衬托着高声部质朴的记忆动机，在小提琴上奏出空谷回响般的透明画卷。",
-    "detailedIntroEn": "Opening Hayao Miyazaki’s Academy Award-winning Spirited Away (2001), Joe Hisaishi’s One Summer’s Day blends Debussy-inspired quartal harmonies with nostalgic pentatonic lyricism. Preserving 88 crystalline double-stop harmonies across 391 notes, this string arrangement pairs luminous inner-voice resonance with Chihiro’s tender, unforgettable melody.",
     "practiceTips": [
       "开篇空灵的四度、五度双音对音准极其敏感，左手按弦前先听清空弦共鸣基准，轻柔起弓避免压出粗糙噪点。",
       "主旋律长句切忌过度浓烈揉弦，宜采用清澈克制的窄幅揉弦，贴合吉卜力夏日微风般的透明质感。",
       "中段旋律推向明亮高音区时自然拉宽全弓幅度，尾声重归寂静双音时再次收至靠近指板的柔声。"
-    ],
-    "practiceTipsEn": [
-      "Tune open-fourth and fifth double stops with crystal purity and initiate strokes gently so transparent harmonies glow without grit.",
-      "Use a narrow, luminous vibrato in the opening theme rather than heavy romantic oscillation to preserve Hisaishi’s nostalgic clarity.",
-      "Open up to full-bow breadth during the central lyrical surge before retreating to hushed sul tasto stillness in the coda."
     ]
   },
   {
@@ -1478,16 +1346,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1989",
     "eraOrStyle": "吉卜力欧风幻想配乐 · Studio Ghibli Soundtrack",
     "detailedIntro": "《看得见海的街道》（海の見える街）出自宫崎骏 1989 年经典动画《魔女宅急便》，描绘小魔女琪琪骑着扫帚俯瞰蔚蓝海湾与欧风钟楼小镇的明媚瞬间。本谱直接取自小提琴与钢琴二重奏中的小提琴独奏轨（427 音），内含多达 122 处活泼俏皮的双音和弦，前半段如钟摆般轻盈雀跃，中段则展开乘风翱翔的宽广圆舞曲长线条。",
-    "detailedIntroEn": "From Hayao Miyazaki’s beloved 1989 film Kiki’s Delivery Service, Joe Hisaishi’s A Town with an Ocean View captures young witch Kiki soaring over a sunlit seaside port. Extracted directly from the dedicated Violin part of a violin-and-piano duet (427 notes with 122 sparkling double stops), it contrasts playful staccato-like bounce with sweeping mid-piece waltz lyricism.",
     "practiceTips": [
       "开篇轻巧跳动的八分音符与双音应放在中弓平衡点，借助手腕弹性点出俏皮感，避免弓毛滞留弦上显得笨重。",
       "转入中段乘风飞翔的宽广旋律时，立刻拉长连弓幅度并加入温暖揉弦，展现视野豁然开朗的画面感。",
       "122 处双音大多落在第一至第三把位的三度与六度指型上，保持左手手掌稳定框架可大幅提升换指效率。"
-    ],
-    "practiceTipsEn": [
-      "Keep the opening jaunty eighth notes and double stops buoyant near the middle of the bow so every step dances lightly.",
-      "Broaden immediately into sweeping legato strokes and warm vibrato when the soaring panoramic middle section unfolds.",
-      "Maintain a compact first-to-third-position left-hand frame to navigate the 122 thirds and sixths cleanly."
     ]
   },
   {
@@ -1580,16 +1442,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1988",
     "eraOrStyle": "意大利传世电影抒情弦乐 · Italian Film Score Classic",
     "detailedIntro": "《天堂电影院》（Nuovo Cinema Paradiso，1988）配乐由意大利电影音乐大师埃尼奥·莫里康内与其子安德烈·莫里康内联袂创作，小提琴大师伊扎克·帕尔曼在专辑《Cinema Serenade》中的演绎更使其成为小提琴独奏永恒的银幕经典。温暖的降 B 大调旋律从轻声追忆的级进起步，一次次借宽广的六度、七度跳进飞向高音区，将童年、友情与消逝时光化作荡气回肠的琴声。",
-    "detailedIntroEn": "Composed by Ennio and Andrea Morricone for Giuseppe Tornatore’s 1988 masterpiece Nuovo Cinema Paradiso—and cherished in recital recordings by Itzhak Perlman—this B-flat major nostalgia theme is pure vocal violin writing. Gentle stepwise recollections blossom repeatedly into soaring sixth and seventh leaps that demand seamless legato bow changes and glowing vibrato.",
     "practiceTips": [
       "主题开头的弱起与四分长音要用深沉柔和的中弓起奏，像老胶片缓缓转动般自然带出回忆温度。",
       "乐句中多次出现跨越两根弦的大六度、大七度跳进，右手手肘提前预备新弦平面，避免换弦时出现棱角杂音。",
       "高潮高音长音保持充沛而平稳的贴码弓速，让琴身木质泛音充分绽放后再温柔收束。"
-    ],
-    "practiceTipsEn": [
-      "Initiate the opening B-flat major phrase with a warm, unhurried middle-bow stroke that breathes nostalgic tenderness.",
-      "Anticipate wide sixth and seventh leaps across strings by pivoting the right elbow smoothly ahead of the bow crossing.",
-      "Sustain steady bow speed near the bridge on climactic high tones so the violin’s full overtone warmth rings out."
     ]
   },
   {
@@ -1640,16 +1496,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1972",
     "eraOrStyle": "西西里古典电影风情 · Classic Cinema Theme",
     "detailedIntro": "《温柔的倾诉》（Parla più piano / Speak Softly Love）是意大利配乐大师尼诺·罗塔为 1972 年影史经典《教父》谱写的爱情主题曲。旋律扎根于古老深沉的西西里民谣小调传统，以回环往复的半音邻音与六度跳进勾勒出家族宿命与柔情交织的戏剧暗流。由独奏小提琴演绎时，深邃的中低音弦共鸣与绵密揉弦能将这份复古悲剧张力发挥到极致。",
-    "detailedIntroEn": "Composed by Nino Rota for Francis Ford Coppola’s 1972 landmark The Godfather, Speak Softly Love (Parla più piano) channels centuries-old Sicilian minor-key lament tradition. Its circling chromatic neighbor tones, dramatic sixth leaps, and brooding D-minor cantabile lines fit the solo violin like an operatic aria.",
     "practiceTips": [
       "主题开头的四个八分音符回环动机宜用一弓连贯拉出，并给落点长音赋予深沉而略带沧桑感的连续揉弦。",
       "遇到 d 和声小调的 B♭ 与 C♯ 增二度特征音程时，精准拉开指距，凸显浓郁的南欧地中海色彩。",
       "中段转入相对明朗的副句时略微提亮运弓速度，重回主旋律时再度沉入厚重内敛的暗色调。"
-    ],
-    "practiceTipsEn": [
-      "Slur the opening four-note pickup figure smoothly into a dark, continuous vibrato on each downbeat long tone.",
-      "Intone the characteristic B♭-to-C♯ augmented second of D harmonic minor cleanly to capture its authentic Sicilian flavor.",
-      "Brighten bow speed subtly during the contrasting middle bridge before sinking back into brooding gravitas for the return."
     ]
   },
   {
@@ -1700,16 +1550,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1968",
     "eraOrStyle": "文艺复兴风电影浪漫弦乐 · Renaissance-Romantic Film Score",
     "detailedIntro": "尼诺·罗塔为弗兰科·泽菲雷里 1968 年电影《罗密欧与朱丽叶》谱写的《A Time for Us》兼具意大利文艺复兴古歌的典雅轮廓与浪漫主义的滚烫深情。本谱完整保留小提琴二重奏编配中的 180 处双音交织（共 426 音），两条弦乐声部在 3/4 拍中相依相随、彼此呼应，用一把小提琴的双弦共鸣即可重现恋人倾诉般的动人和声。",
-    "detailedIntroEn": "Written by Nino Rota for Franco Zeffirelli’s acclaimed 1968 film Romeo and Juliet, A Time for Us marries Renaissance ballade nobility with sweeping romantic ardor. Preserving 180 intertwined double-stop harmonies across 426 notes, this violin duet arrangement lets two singing voices converse in warm thirds and sixths across the fingerboard.",
     "practiceTips": [
       "180 处双音以慢速抒情连奏为主，右手腕需保持极佳柔韧度，让弓毛始终均匀贴合相邻双弦而不偏压单一声部。",
       "每逢小调转向关系大调的副歌长句（“A time for us...”段落），果断展开全弓并加宽揉弦，托起全曲情感高潮。",
       "练习双音换指时遵循“保留共同指或滑移引导指”原则，消除声部连接处的断层缝隙。"
-    ],
-    "practiceTipsEn": [
-      "Maintain a supple, level right-hand bow plane across the 180 lyrical double stops so upper melody and lower harmony sing as equals.",
-      "Expand to generous full-bow strokes and wider vibrato when the soaring relative-major chorus blossoms.",
-      "Keep guide fingers anchored on the string between double-stop changes to preserve seamless vocal legato."
     ]
   },
   {
@@ -1760,16 +1604,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2011",
     "eraOrStyle": "史诗奇幻影视交响弦乐 · Epic Fantasy Soundtrack",
     "detailedIntro": "拉明·贾瓦迪为 HBO 史诗剧集《权力的游戏》（2011）创作的片头主题曲是二十一世纪最具辨识度的影视弦乐作品之一。本谱直接提取自管弦总谱第一小提琴声部（198 音，含 36 处饱满的双音与三音和弦）：交替旋转的小三度/大三度十六分音符固定音型与苍劲的纯五度史诗号角主题层层叠加，用琴弓即可奏出维斯特洛大陆波澜壮阔的交响气势。",
-    "detailedIntroEn": "Ramin Djawadi’s iconic Main Title for HBO’s Game of Thrones (2011) stands among the most recognizable string anthems of modern television. Taken straight from the orchestral Violin I staff (198 notes featuring 36 bold double- and triple-stop chords), it combines relentless minor/major-third ostinato figures with commanding fifth leaps and heroic chordal punctuation.",
     "practiceTips": [
       "开篇循环三度音型要在中弓用紧凑有弹性的分弓咬清颗粒，严守节拍器律动，切忌越拉越赶。",
       "主旋律长音五度下跳与上扬乐句必须把弓重沉入弦底，拉出厚重如青铜钟鸣般的G/D/A弦共鸣。",
       "演奏 36 处双音与三音和弦时在下半弓迅速破弓加速，营造管弦弦乐群齐奏的恢弘冲击力。"
-    ],
-    "practiceTipsEn": [
-      "Lock the driving minor/major-third ostinato into an unwavering pulse in the middle bow without rushing.",
-      "Sink deep arm weight into the strings on the broad fifth-leap main theme for a dark, heroic orchestral core.",
-      "Attack the 36 double- and triple-stop chords decisively in the lower half of the bow for symphonic punch."
     ]
   },
   {
@@ -1820,16 +1658,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2003",
     "eraOrStyle": "好莱坞冒险交响炫技 · Swashbuckling Film Showpiece",
     "detailedIntro": "《He's a Pirate》由汉斯·季默与克劳斯·巴德尔特为 2003 年电影《加勒比海盗：黑珍珠号的诅咒》联合打造，大卫·加勒特（David Garrett）等跨界小提琴家的炫技演绎更令其成为小提琴舞台最具爆发力的保留名曲。本谱取自双小提琴炫技编配（414 音），保留多达 142 处铿锵澎湃的双音和弦，在 d 小调豪迈的航海吉格舞曲节奏中一往无前。",
-    "detailedIntroEn": "Crafted by Klaus Badelt and Hans Zimmer for Pirates of the Caribbean: The Curse of the Black Pearl (2003) and championed worldwide by crossover virtuosos like David Garrett, He’s a Pirate is an electrifying swashbuckling showpiece. Packed with 142 vigorous double-stop chords across 414 notes, its driving D-minor jig rhythms test bow bite, spiccato stamina, and rhythmic fire.",
     "practiceTips": [
       "全曲切分重音（尤其是小节弱位突强）必须在弓根至中弓果断抓弦，起音干脆如刀锋，绝不拖泥带水。",
       "142 处双音包含大量开放五度、四度与三度和声，善用 D 弦与 A 弦空弦共鸣可令音色更加洪亮辉煌。",
       "高速连续八分音符伴奏律动段保持右肩松沉，借小臂与手腕自然弹性维持全曲高燃耐力。"
-    ],
-    "practiceTipsEn": [
-      "Bite crisp syncopated accents cleanly in the lower-middle bow so off-beat pirate thrusts cut through with razor precision.",
-      "Exploit resonant open D and A strings alongside stopped fingers across the 142 double stops for maximum brilliance.",
-      "Keep the right shoulder dropped and loose so driving jig rhythms stay energetic without forearm fatigue."
     ]
   },
   {
@@ -1880,16 +1712,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1997",
     "eraOrStyle": "影史抒情经典配乐 · Epic Romantic Film Ballad",
     "detailedIntro": "《我心永恒》（My Heart Will Go On）由配乐大师詹姆斯·霍纳为 1997 年史诗巨制《泰坦尼克号》谱曲，包揽奥斯卡最佳原创歌曲与最佳原创配乐双料殊荣。其带有浓郁爱尔兰风笛气韵的大调级进与纯四、纯五度开阔跳进，天然契合小提琴绵延不绝的歌唱天性。本谱取自弦乐重奏小提琴主奏轨，旋律纯净舒展，初级至中级演奏者亦能拉出动人心魄的深情共鸣。",
-    "detailedIntroEn": "James Horner’s Academy Award-winning love theme for Titanic (1997), My Heart Will Go On draws its timeless emotional sweep from Celtic-inflected diatonic arches and open fourth/fifth leaps. Presented in an accessible, resonant F-major solo violin part, it offers an ideal study in long-line bow distribution, pure intonation, and vocal vibrato pacing.",
     "practiceTips": [
       "主歌起句近似爱尔兰锡哨的清纯音色，前半段揉弦宜克制轻柔，把最饱满宽广的揉弦留给副歌高音四度上扬处。",
       "遇到跨越三至四拍的句尾长音时，前半音稳住弓速蓄力，后半音渐强衔接下一句弱起，保持音乐气息不断流。",
       "F 大调需时刻留意 B♭ 低 1 指位置准确后撤，避免与自然 B 混淆影响大调纯净感。"
-    ],
-    "practiceTipsEn": [
-      "Open the verse with a pure, flute-like tone and restrained vibrato, reserving wide, ardent vibrato for the soaring chorus leap.",
-      "Pace bow speed carefully across three- and four-beat held notes so phrases connect in one unbroken vocal breath.",
-      "Keep first-finger B♭ securely back in F major so every fourth and fifth interval rings true."
     ]
   },
   {
@@ -1940,16 +1766,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2000",
     "eraOrStyle": "当代极简主义电影弦乐 · Minimalist Film String Anthem",
     "detailedIntro": "《永恒之光》（Lux Aeterna）由英国作曲家克林特·曼塞尔为达伦·阿罗诺夫斯基 2000 年电影《梦之安魂曲》创作，原声正是由传奇的克罗诺斯弦乐四重奏（Kronos Quartet）担纲演奏。乐曲以一个冷峻的下行小调动机周而复始，随着密集的十六分音符机械脉动不断叠加紧逼，在小提琴上营造出令人屏息的心理悬疑与悲剧宿命张力。",
-    "detailedIntroEn": "Written by Clint Mansell for Darren Aronofsky’s 2000 film Requiem for a Dream and famously recorded by the Kronos Quartet, Lux Aeterna is a landmark of minimalist film-score string writing. Its relentless minor-key ostinato and tightening sixteenth-note détaché cycles demand ironclad rhythmic steadiness and gripping dynamic intensification.",
     "practiceTips": [
       "循环动机切忌随情绪波动忽快忽慢——越是冷峻如钟表般精准的节拍，越能产生《梦之安魂曲》令人战栗的压迫感。",
       "密集的十六分音符分弓段落集中在弓中部小幅拉奏，右手腕灵活放松，将弓毛稳稳咬在弦上。",
       "全曲按段落阶梯式规划音量（p → mp → mf → f → ff），每进入新一轮循环再加深一分弓压与贴码度。"
-    ],
-    "practiceTipsEn": [
-      "Maintain implacable, clockwork tempo precision throughout—the hypnotic power of Lux Aeterna comes from unwavering pulse.",
-      "Execute the driving sixteenth-note bursts with compact middle-bow détaché strokes and a relaxed right wrist.",
-      "Terrace dynamics methodically across repeating cycles (p to ff), moving closer to the bridge at each escalation."
     ]
   },
   {
@@ -2000,16 +1820,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2014",
     "eraOrStyle": "英伦悬疑剧集小提琴原声 · British Mystery Violin Score",
     "detailedIntro": "作为文学与银幕史上最著名的“小提琴侦探”，夏洛克·福尔摩斯在 BBC 剧集《神探夏洛克》中多次于贝克街 221B 窗前独奏思考。大卫·阿诺德与迈克尔·普莱斯创作的这首《Who You Really Are》正是剧中最令人难忘的提琴独白篇章：本谱完整保留双声部弦乐编配的 127 处双音交织，在冷峻推理与罕见的温情流露之间游走自如。",
-    "detailedIntroEn": "Few fictional characters are as inseparable from the violin as Sherlock Holmes standing by the window of 221B Baker Street. Composed by David Arnold and Michael Price for BBC’s Sherlock, Who You Really Are weaves 127 brooding double-stop harmonies into a 471-note tapestry of deduction, solitude, and understated tenderness.",
     "practiceTips": [
       "前段低回思索的动机用偏轻而凝聚的弓速在 D/A 弦上拉奏，营造深夜独思的内敛悬疑感。",
       "127 处双音中包含不少小二度/大二度解决到三度、六度的挂留色彩，仔细倾听不协和音向协和音解决的张力释放。",
       "高潮段旋律攀上 E 弦高音区时果断放开揉弦宽度，展现冷峻外表下涌动的真挚情感。"
-    ],
-    "practiceTipsEn": [
-      "Draw a focused, introspective bow stroke in the middle register during the opening musings to evoke late-night Baker Street solitude.",
-      "Lean expressively into suspended double-stop intervals before letting them resolve cleanly into consonant thirds and sixths.",
-      "Widen vibrato and bow breadth when the melody ascends onto the E string for the emotional revelation."
     ]
   },
   {
@@ -2083,16 +1897,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1955",
     "eraOrStyle": "经典电影交响小提琴独奏 · Symphonic Film Violin Solo",
     "detailedIntro": "《牛虻浪漫曲》出自肖斯塔科维奇 1955 年为同名电影谱写的配乐组曲 Op. 97a，灵感致敬意大利歌剧大师贝利尼《诺尔玛》式的优美长线条，问世后迅速成为二十世纪最受欢迎的电影独奏小提琴名曲。全曲在温暖辉煌的 D 大调上舒展歌喉，并嵌入 27 处甘美醇厚的双音和声，把青年理想主义的纯真与深情化作光芒四射的琴音。",
-    "detailedIntroEn": "Composed in 1955 for the Soviet film adaptation of The Gadfly, Dmitri Shostakovich’s Romance (Op. 97a) pays homage to Vincenzo Bellini’s bel canto operatic lyricism and quickly became one of the most beloved solo violin film pieces ever written. Soaring across radiant D major with 27 rich double stops, it demands generous full-bow warmth and noble phrasing.",
     "practiceTips": [
       "起奏即需具备歌剧咏叹调般的宽阔气息：把大臂重量自然沉入弦中，用绵密温暖的连续揉弦托起每个长音。",
       "旋律大幅攀升至 E 弦高把位时，换把过程中保持弓速不衰减，使高潮乐句如阳光倾泻般辉煌通透。",
       "27 处双音过渡句注意保持两弦音量均衡，让内声部和声像天鹅绒衬垫一样托举高音旋律。"
-    ],
-    "practiceTipsEn": [
-      "Launch the opening theme with bel canto breadth—sink relaxed arm weight into the string and sustain a continuous, glowing vibrato.",
-      "Maintain full bow speed through ascending shifts onto the high E string so climactic arches ring with golden brilliance.",
-      "Balance the 27 double stops smoothly so the inner harmony cushions the soaring upper melody."
     ]
   },
   {
@@ -2143,16 +1951,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2010",
     "eraOrStyle": "好莱坞动画电影独奏小提琴 · Animated Film Violin Solo",
     "detailedIntro": "《浪漫飞行》（Romantic Flight）出自英国配乐家约翰·鲍威尔获奥斯卡提名的 2010 年动画电影《驯龙高手》原声带。影片中阿丝翠德与希卡普乘着夜煞“无牙仔”穿越云海极光时，正是以一把清澈高亢的独奏小提琴揭开序幕！旋律融合苏格兰高地五声音阶与宽广的五度、六度飞跃，在 3/4 拍舒展的流线里尽显御风飞翔的自由与浪漫。",
-    "detailedIntroEn": "A standout solo-violin highlight of John Powell’s Oscar-nominated score for How to Train Your Dragon (2010), Romantic Flight accompanies Hiccup and Astrid gliding through aurora-lit clouds atop Toothless. Its Scottish-inflected pentatonic leaps and wide soaring fifths in flowing 3/4 meter reward luminous upper-register tone and weightless bow changes.",
     "practiceTips": [
       "开篇独奏主题置身云端般轻盈澄澈，宜在靠近指板处以轻柔凝聚的弓速起奏，让高音E弦发出银色光泽。",
       "宽跨度五度与六度换弦跳进时，左手指尖提前按稳目标弦，右手腕柔顺划出圆弧过弦，杜绝生硬折角。",
       "后半段推向全曲高潮时逐步拉满全弓并加快揉弦，奏出翱翔天际的辽阔胸怀。"
-    ],
-    "practiceTipsEn": [
-      "Float the opening solo high on the A and E strings with a pure, silvery tone before gradually warming the vibrato.",
-      "Pre-place left-hand fingers across wide fifth and sixth string crossings while guiding the bow in smooth wrist arcs.",
-      "Open into sweeping full-bow strokes during the second-half crescendo to capture the exhilarating sensation of flight."
     ]
   },
   {
@@ -2203,16 +2005,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2013",
     "eraOrStyle": "迪士尼音乐剧电影主题曲 · Disney Musical Anthem",
     "detailedIntro": "《Let It Go》由克里斯汀·安德森-洛佩兹与罗伯特·洛佩兹为迪士尼 2013 年动画《冰雪奇缘》创作，斩获奥斯卡最佳原创歌曲与格莱美大奖。本谱为完整 464 音独奏小提琴编配：开篇在孤寂克制的小调中轻声铺陈，随后转入光芒四射的大调副歌，非常适合通过一把小提琴锤炼音乐剧式的戏剧叙事与动态爆发力。",
-    "detailedIntroEn": "Winner of the Academy Award for Best Original Song from Disney’s Frozen (2013), Kristen Anderson-Lopez and Robert Lopez’s Let It Go translates thrillingly to solo violin. Spanning 464 notes from hushed minor-key introspection to radiant major-key chorus leaps, it develops theatrical tone projection, crisp pop syncopation, and confident upper-register phrasing.",
     "practiceTips": [
       "主歌小调段落控制在中弓偏轻弓压，保留充足的动态余量，使进入“Let it go!”副歌时的全弓强奏更具爆发感。",
       "副歌包含多处跨拍切分起音，右手提前在休止或换弓瞬间做好触弦预备，保证重音果断利落。",
       "结尾高音长音在 E 弦上保持笔直贴码运弓，让尾音璀璨透亮、毫不发虚。"
-    ],
-    "practiceTipsEn": [
-      "Hold back bow weight during the hushed minor-key verse so the full-bow major-key chorus erupts with dramatic contrast.",
-      "Pre-set the bow hair cleanly on the string ahead of syncopated chorus attacks for crisp rhythmic authority.",
-      "Draw a straight, bridge-focused bow stroke on the triumphant final high note so it rings brightly to the very end."
     ]
   },
   {
@@ -2275,16 +2071,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1994",
     "eraOrStyle": "迪士尼奥斯卡金曲弦乐版 · Academy Award Film Ballad",
     "detailedIntro": "埃尔顿·约翰与蒂姆·莱斯为 1994 年动画巨制《狮子王》创作的《Can You Feel the Love Tonight》荣膺第 67 届奥斯卡最佳原创歌曲奖。本谱取自小提琴与钢琴二重奏的小提琴主奏轨（269 音），不仅拥有极其舒展顺畅的级进与六度歌唱曲线，更在后半程由 C 大调升调进入小提琴共鸣最辉煌的 D 大调，令琴声瞬间焕发金色光泽。",
-    "detailedIntroEn": "Elton John’s Academy Award-winning ballad for Disney’s The Lion King (1994) offers one of cinema’s warmest lyrical melodies for developing and intermediate violinists. Drawn from a dedicated violin-and-piano score (269 notes), the arrangement begins in gentle C major before modulating upward into resonant D major—unlocking the violin’s brightest natural sympathetic ring.",
     "practiceTips": [
       "前半段 C 大调没有升降号，注意 E 弦 1 指 F 与 A 弦 2 指 C 均为自然半音低位，贴紧指板螺母或前指。",
       "后半段升入 D 大调后，F♯ 与 C♯ 同步抬升半音，正好激活 D/A 空弦泛音共鸣，顺势放宽弓幅烘托辉煌感。",
       "副歌起句宽广的跨弦上行要用饱满平稳的弓速衔接，避免慢板长弓在中途发飘。"
-    ],
-    "practiceTipsEn": [
-      "Place low first-finger F natural and low second-finger C natural carefully during the warm C-major opening half.",
-      "When the score modulates up to D major, adjust F♯ and C♯ promptly and let sympathetic D- and A-string resonance bloom.",
-      "Maintain steady, cushioned bow weight across the slow ballad phrases so long notes never waver."
     ]
   },
   {
@@ -2335,16 +2125,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2014",
     "eraOrStyle": "青春古典音乐番剧主题曲 · Violin Anime Opening Theme",
     "detailedIntro": "《若能绽放光芒》（光るなら / Hikaru Nara）由日本音乐团体 Goose house 创作，是小提琴家宫园薰与钢琴家有马公生相遇的音乐番剧《四月是你的谎言》（2014）最具标志性的片头曲。本谱为专为独奏小提琴编写的 A 大调版本（276 音，含 27 处明快双音），樱花般绚烂跃动的切分节奏与高亢清亮的 E 弦副歌，完美复刻宫园薰自由无畏的舞台风采。",
-    "detailedIntroEn": "No modern anime celebrates the violin quite like Your Lie in April (2014), where violinist Kaori Miyazono reignites Kōsei Arima’s love of music. Arranged specifically for solo violin in brilliant A major (276 notes with 27 exuberant double stops), Goose house’s opening anthem Hikaru Nara bursts with sunny J-pop syncopations and soaring E-string chorus hooks.",
     "practiceTips": [
       "A 大调是小提琴最明亮辉煌的调性之一，充分激发 A 弦与 E 弦的清脆泛音，用轻快利落的弓速拉出青春朝气。",
       "副歌 27 处双音切分起奏要干脆果断，左手指尖同时扎实按弦，让和声如阳光般清透。",
       "J-Pop 旋律含有大量八分与十六分连线切分，练琴时可用脚尖轻点正拍，确保切分重音鲜活而不抢拍。"
-    ],
-    "practiceTipsEn": [
-      "Embrace A major’s bright sympathetic resonance on the A and E strings with brisk, energetic bow strokes.",
-      "Drop double-stop fingers cleanly together across the 27 chorus chords so harmonies ring with crisp exuberance.",
-      "Anchor a steady internal quarter-note pulse beneath the lively J-pop syncopations to keep off-beat accents buoyant."
     ]
   },
   {
@@ -2395,16 +2179,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2014",
     "eraOrStyle": "燃系动漫摇滚小提琴 · Anime Rock Violin",
     "detailedIntro": "北岛彻（TK from 凛として時雨）为 2014 年动画《东京食尸鬼》创作的片头曲《Unravel》凭借极致的静谧与狂暴反差风靡全球动漫与器乐翻奏圈。本谱取自专设的小提琴独奏轨（233 音）：从近乎屏息的脆弱单音轻语起笔，瞬间引爆高密度切分与冲向高把位的呐喊副歌，极其适合在小提琴上展现戏剧化的音色张力。",
-    "detailedIntroEn": "Composed by Toru Kitajima (TK from Ling tosite sigure) for Tokyo Ghoul (2014), Unravel is renowned across the instrumental cover world for its razor-sharp contrast between fragile opening whispers and explosive chorus anguish. Drawn from a dedicated solo violin track (233 notes), it challenges dynamic extremes, agile G-minor syncopation, and intense upper-register vibrato.",
     "practiceTips": [
       "引子句“教えてよ…”需用极轻的弓尖或上半弓贴近指板拉出透明脆弱的直音，屏住呼吸营造悬念。",
       "进入副歌爆发段瞬间切回中下半弓贴近琴码，配合急促紧凑的手腕揉弦释放撕裂般的情感能量。",
       "快速同音切分与四度、五度跳跃处保持右手手腕松活，避免因情绪激动而压死琴弦。"
-    ],
-    "practiceTipsEn": [
-      "Float the whispered opening phrase near the fingerboard with minimal vibrato to capture its haunting fragility.",
-      "Snap immediately closer to the bridge with fast, intense vibrato when the explosive G-minor chorus erupts.",
-      "Keep the right wrist supple during rapid syncopated bursts so high-energy accents project cleanly without choking the string."
     ]
   },
   {
@@ -2455,16 +2233,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2017",
     "eraOrStyle": "交响史诗动漫战歌 · Symphonic Anime Anthem",
     "detailedIntro": "《献出心脏！》（心臓を捧げよ！）由交响摇滚音乐家 Revo（Linked Horizon）为 2017 年《进击的巨人》第二季谱写，融合了瓦格纳式的英雄铜管弦乐动机与热血疾驰的进行曲节奏。本谱源自专门编配的小提琴独奏版（228 音），锐利的附点顿弓与气吞山河的副歌高音长线条，让单把小提琴也能迸发出千军万马般的壮烈气概。",
-    "detailedIntroEn": "Written by Revo (Linked Horizon) as the second-season anthem of Attack on Titan (2017), Shinzou wo Sasageyo! fuses symphonic choral grandeur with driving martial energy. This dedicated solo violin score (228 notes) channels heroic dotted-rhythm fanfares and soaring chorus lines into an exhilarating workout for crisp martelé attacks and bold tone projection.",
     "practiceTips": [
       "进行曲附点节奏（附点八分加十六分音符）中的十六分音符必须果断短促，切勿拖成懒散的三连音。",
       "副歌高亢号角主题采用开阔果敢的全弓拉奏，触弦点贴近琴码以获得金属般明亮辉煌的穿透力。",
       "面对 Revo 标志性的连续色彩转调，提前预判下一乐句主音指位，确保英雄气势一气呵成。"
-    ],
-    "practiceTipsEn": [
-      "Keep dotted-march rhythms razor-sharp with crisp martelé stops rather than letting them sag into triplets.",
-      "Draw bold, bridge-focused full bows across the heroic chorus anthem for maximum symphonic ring.",
-      "Look ahead through Linked Horizon’s dramatic key shifts so left-hand finger frames reset cleanly on every modulation."
     ]
   },
   {
@@ -2515,16 +2287,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2002",
     "eraOrStyle": "和风抒情动画弦乐原声 · Japanese Anime String Theme",
     "detailedIntro": "《哀与悲》（哀と悲）由日本作曲家增田俊郎为 2002 年动画《火影忍者》创作，原声配器在三味线与钢琴铺垫之后，正是以一把凄美高亢的独奏小提琴将全曲推向情感巅峰！这首 148 音的小提琴独奏谱完整还原了原曲纯正的 e 小调和风旋律线条，音符凝练却字字千钧，是初学至进阶演奏者体验东方弦乐叙事魅力的绝佳名曲。",
-    "detailedIntroEn": "In Toshiro Masuda’s unforgettable 2002 score for Naruto, Sadness and Sorrow reaches its emotional zenith when a lone solo violin rises above shamisen and piano arpeggios. Set in poignant E minor with pentatonic Japanese inflections, this 148-note solo violin edition rewards heartfelt tone shaping, smooth legato swells, and expressive vibrato.",
     "practiceTips": [
       "前半段叙事句保持平稳内敛的弓速，宛如低声诉说往事；第二遍高八度重现主题时果断放开全弓与揉弦幅度。",
       "和风五声音阶中的纯四度、小三度跳进讲究音准干净清冽，换指干脆利落不拖泥带水。",
       "每个长句收尾尝试做“弱起—中段渐满—句尾渐隐”的橄榄形动态雕塑，赋予旋律深邃的余韵。"
-    ],
-    "practiceTipsEn": [
-      "Play the opening low-register statement with quiet restraint, then bloom into full-bow intensity and wider vibrato for the higher octave repeat.",
-      "Keep pentatonic minor-third and perfect-fourth intervals crystal clear without unintended finger slides.",
-      "Shape long phrase endings with gentle dynamic swells and tapers for lingering emotional resonance."
     ]
   },
   {
@@ -2575,16 +2341,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1986",
     "eraOrStyle": "经典游戏交响小提琴组曲 · Video Game Violin Medley",
     "detailedIntro": "《塞尔达传说》配乐由游戏音乐泰斗近藤浩治自 1986 年起缔造，其恢弘大气的海拉鲁大地主题与空灵神秘的森林/摇篮曲旋律早已跻身世界交响音乐会常演曲目。本谱为专为独奏小提琴编配的完整主题组曲（318 音，音域横跨 G3 至 B6，含 23 处饱满双音），将冒险启程的号角三连音与抒情篇章一网打尽。",
-    "detailedIntroEn": "Spanning Koji Kondo’s legendary themes from Nintendo’s The Legend of Zelda franchise, this authentic 318-note solo violin medley unites heroic Hyrule Field fanfares with lyrical adventure motifs across a thrilling three-octave compass (G3 to B6), punctuated by 23 resonant double-stop chords.",
     "practiceTips": [
       "主旋律中交替出现的附点节奏与紧凑三连音号角必须严格区分时值比例，三连音在中弓用弹性分弓奏出昂扬斗志。",
       "23 处双音重音多处在乐句凯旋节点，利用下半弓扎实咬住双弦，奏出管弦乐团般的辉煌立体感。",
       "高潮段冲上 E 弦高把位（B6）时提前做好视线与手肘引导，指尖轻灵扎实以确保高音通透。"
-    ],
-    "practiceTipsEn": [
-      "Differentiate crisply between crisp dotted-march figures and exuberant triplet fanfares in the Hyrule main theme.",
-      "Give the 23 cadential double-stop chords confident lower-half bow weight for orchestral fullness.",
-      "Lead high E-string shifts up to B6 with a relaxed thumb and focused bow speed near the bridge."
     ]
   },
   {
@@ -2635,16 +2395,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2015",
     "eraOrStyle": "独立游戏高能炫技小提琴 · Indie Game Virtuoso Violin",
     "detailedIntro": "《MEGALOVANIA》由独立游戏制作人兼作曲家托比·福克斯（Toby Fox）为 2015 年神作《Undertale（传说之下）》终极战谱写，已成为当代游戏音乐史上流传最广的器乐炫技名曲之一。本谱为原汁原味的 522 音独奏小提琴编配：开篇即以极富攻击性的 d 布鲁斯小调八度飞跃与降五度（A♭）切分抓住耳朵，全程高能紧凑、酣畅淋漓。",
-    "detailedIntroEn": "Toby Fox’s iconic boss-battle anthem MEGALOVANIA from Undertale (2015) has become a modern touchstone for agile crossover violinists. Featuring 522 high-voltage notes in D minorblues inflection—complete with octave leaps, tritone hooks (A♭), and relentless sixteenth-note syncopations—this solo violin score delivers pure rhythmic adrenaline.",
     "practiceTips": [
       "开篇前四个音“D4—D4—高八度 D5—A4”横跨 D 弦与 E/A 弦，右手换弦要像弹簧一样干脆利落，重音锁定在高音 D5 与随后的降 A 上。",
       "布鲁斯音阶中的 A♭—G—F 半音连动在第一把位涉及指位快速紧缩，建议慢练理清 3 指或 4 指半音滑移路线。",
       "整曲长达 522 个高密度音符，切忌全身紧绷硬拼蛮力，依靠中弓平衡点的手腕巧劲才能稳稳冲过终点。"
-    ],
-    "practiceTipsEn": [
-      "Snap cleanly across strings on the iconic opening octave leap (D4–D5) and bite the blue-note A♭ syncopation with crisp bow grip.",
-      "Clarify fingerings early for the chromatic A♭–G–F blues turn in first position so fast repetitions stay rock-solid.",
-      "Rely on wrist-driven bounce near the balance point rather than brute arm force to sustain stamina across all 522 notes."
     ]
   },
   {
@@ -2695,16 +2449,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2007",
     "eraOrStyle": "游戏同人交响炫技独奏 · Virtuoso Game Violin Arrangement",
     "detailedIntro": "《Bad Apple!!》源自 ZUN《东方幻想乡》经典配乐（后经 Alstroemeria Records 改编风靡全球）。本谱收录日本知名小提琴家、乐团首席冈田铁平（Teppei Okada）令人叹为观止的独奏小提琴编配版（共 891 音、16 处双音和弦）：在六个降号的降 e 小调上以疾风骤雨般的连续跑动、高低八度瞬间穿梭与双音重音一人撑起整支乐队的声场，属高阶炫技佳作。",
-    "detailedIntroEn": "Based on ZUN’s legendary Touhou Project melody and modeled after concertmaster Teppei Okada’s acclaimed virtuoso violin cover, this 891-note solo violin arrangement of Bad Apple!! is a tour de force of modern crossover technique. Set in six flats (E-flat minor / G-flat major) with 16 incisive double stops and rapid register leaps, it packs full-band drive onto four strings.",
     "practiceTips": [
       "六降号调性下几乎所有音均为降号指位（半音整体后移），强烈建议先慢拉两遍降 e 自然小调双八度音阶校准左手坐标系。",
       "伴奏低音与主旋律在同一把琴上高速高低交替时，右手肘像枢轴一样平稳摆动，减少多余大动作消耗。",
       "高把位连续八分音符冲刺段保持弓毛紧贴琴弦中段，用短促凝聚的弓速确保每个音粒清晰可辨。"
-    ],
-    "practiceTipsEn": [
-      "Warm up with a two-octave E-flat minor scale first to calibrate your left hand cleanly into the six-flat fingerboard frame.",
-      "Use economical right-elbow pivots when leaping rapidly between low bass punctuation and upper-register melody lines.",
-      "Keep détaché strokes compact and well-centered in the middle bow so all 891 rapid notes articulate with crystal definition."
     ]
   },
   {
@@ -2755,16 +2503,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1970",
     "eraOrStyle": "奥斯卡最佳原创电影配乐 · Academy Award Romantic Score",
     "detailedIntro": "法国配乐大师弗朗西斯·莱伊为 1970 年经典爱情电影《Love Story》谱写的《Theme from Love Story》（填词版即《Where Do I Begin》）荣膺第 43 届奥斯卡最佳原创配乐奖，半个多世纪以来一直是小提琴独奏最经典的浪漫银幕曲目之一。旋律以一段极具辨识度的二度回旋接五度、六度跌宕展开，层层模进直至凄美高潮，字里行间皆是法式弦乐的深情与哀愁。",
-    "detailedIntroEn": "Winner of the 1970 Academy Award for Best Original Score, Francis Lai’s Theme from Love Story (Where Do I Begin) remains one of cinema’s quintessential solo violin ballads. Its signature circling eighth-note motif and passionately ascending G-minor sequential arches cultivate fluid legato string crossings and deeply expressive dynamic shaping.",
     "practiceTips": [
       "开篇每句起头的四个回旋八分音符应柔和连入一弓，落到随后的长音时自然加深揉弦，宛如深情追问“该从何说起”。",
       "乐曲通过严格的二度/三度模进一路推向高音区，每上移一级模进都要有意识拓宽一分弓幅，切勿平铺直叙。",
       "特别注意 g 和声小调中的高位 F♯（导音）与低位 E♭ 构成的增二度张力，指位清晰方能拉出地道的古典凄美感。"
-    ],
-    "practiceTipsEn": [
-      "Slur each four-eighth-note circling pickup smoothly into a warm, singing vibrato on the sustained downbeat.",
-      "Build bow breadth progressively across each ascending sequential repetition so the emotional climax arrives organically.",
-      "Mind the expressive E♭-to-F♯ augmented-second stretch of G harmonic minor for authentic poignant color."
     ]
   },
   {
@@ -2815,16 +2557,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1984",
     "eraOrStyle": "传世叙事民谣摇滚圣歌 · Iconic Folk-Pop Ballad",
     "detailedIntro": "加拿大音乐诗人莱昂纳德·科恩 1984 年发表的《Hallelujah》历经杰夫·巴克利、鲁弗斯·温赖特及《怪物史瑞克》原声演绎，已成为全球婚礼、音乐厅与小提琴独奏最挚爱的传世赞歌。本谱取自纯正小提琴重奏版本（306 音），保留 102 处丰润庄严的双音及三、四音和弦，让一把小提琴同时奏出赞美诗般的低音和声衬托与虔诚高洁的主旋律。",
-    "detailedIntroEn": "Leonard Cohen’s 1984 masterpiece Hallelujah has grown into one of the world’s most cherished violin recital and ceremony pieces. Preserving 102 rich double-, triple-, and quadruple-stop harmonies across 306 notes, this authentic violin arrangement pairs warm chorale-like inner chords with Cohen’s luminous, swaying melody.",
     "practiceTips": [
       "复拍子摇曳律动切忌生硬切拍，每小节第一拍柔和沉入弦中，后两拍自然托起，形成海潮般宁静的呼吸。",
       "面对 102 处和弦与双音，切勿用蛮力砸弦，应以温润圆滑的弧形过弦让双弦泛音如管风琴般交融。",
       "副歌连呼四遍“Hallelujah”时设计由柔入强再归于平静的动态拱线，让最后一句长音化作澄澈余晖。"
-    ],
-    "practiceTipsEn": [
-      "Let the compound triple pulse sway gently like a lullaby rather than accenting every subdivision rigidly.",
-      "Roll multi-stop chords warmly across the bridge without harsh attack so harmonies blend with organ-like resonance.",
-      "Shape the four repeated “Hallelujah” refrains in a grand dynamic arch that settles peacefully on the final cadence."
     ]
   },
   {
@@ -2875,16 +2611,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2011",
     "eraOrStyle": "当代浪漫婚礼流行经典 · Romantic Wedding Pop Violin",
     "detailedIntro": "克里斯蒂娜·佩里为 2011 年电影《暮光之城：破晓》创作的《A Thousand Years》是近十年全球小提琴手演奏频率最高的现代浪漫金曲之一。乐曲采用舒展摇曳的 12/8 拍与温暖柔和的降 B 大调写成，本谱完整收录独奏小提琴声部（319 音）：从轻柔如心跳的主歌级进一路铺展至高潮处深情款款的六度飞跃，声声入耳。",
-    "detailedIntroEn": "Written by Christina Perri for The Twilight Saga: Breaking Dawn (2011), A Thousand Years has become an essential modern standard for solo and wedding violinists worldwide. Set in warm B-flat major and flowing 12/8 meter across 319 notes, its tender stepwise verses and soaring sixth-leap choruses reward silky bow control and radiant vibrato.",
     "practiceTips": [
       "12/8 拍每小节包含四个附点四分音符大拍，练琴时以四大拍为单位舒展运弓，避免把三拍子细分拉得琐碎局促。",
       "副歌首句向上大跳进入高音长音时，右手同步加快一丝弓速并绽放手腕揉弦，瞬间点亮浪漫氛围。",
       "降 B 大调中多次经过 E♭（D 弦低 1 指与 A 弦 4 指/三把位），注意保持平调温润不刺耳的半音贴靠。"
-    ],
-    "practiceTipsEn": [
-      "Feel each 12/8 measure in four broad dotted-quarter beats so your bow glides smoothly across triplet subdivisions.",
-      "Give the iconic ascending chorus leap a gentle surge of bow speed and blossoming wrist vibrato at its summit.",
-      "Check E-flat placements carefully against open D resonance to keep B-flat major intonation lush and centered."
     ]
   },
   {
@@ -2935,16 +2665,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2008",
     "eraOrStyle": "巴洛克流行交响摇滚 · Baroque Pop String Anthem",
     "detailedIntro": "酷玩乐队（Coldplay）斩获 2009 年格莱美年度歌曲大奖的《Viva La Vida》直接以气势恢弘的弦乐四重奏/弦乐团切分动机作为全曲脊梁，并由大卫·加勒特等小提琴家改编为风靡世界的独奏名曲。本谱取自弦乐团第一、二小提琴交织声部（共 782 音），完整呈现多达 210 处铿锵澎湃的双音切分与宽广高亢的副歌旋律，拉起来热血沸腾！",
-    "detailedIntroEn": "Built around one of the most iconic string riffs in modern music history, Coldplay’s Grammy-winning Viva La Vida (2008) is the ultimate baroque-pop showcase for violinists. Combining the interlocked Violin I and II string-orchestra lines (782 notes with 210 driving double-stop syncopations), this score delivers unstoppable rhythmic momentum alongside sweeping chorus arches.",
     "practiceTips": [
       "开篇与贯穿全曲的切分双音律动（前三小节正拍起、后接连线跨拍切分）是灵魂所在：用中下半弓富有弹性的刷弦短弓咬准每一次切分重音！",
       "连续 210 处双音演奏时，切忌右臂僵死下压，每次咬弦发声后立刻微松弓压让琴身自由共鸣振动。",
       "副歌宽广长线条出现时顺势拉长弓段，与短促有力的切分弦乐背景形成鲜明立体感。"
-    ],
-    "practiceTipsEn": [
-      "Drive the signature syncopated double-stop ostinato with buoyant lower-middle bow bites, locking tightly into the off-beat tie.",
-      "Release excess bow pressure immediately after each of the 210 double-stop attacks so the violin body rings freely without fatigue.",
-      "Lengthen into sweeping singing strokes on the soaring chorus anthem to contrast against the percussive string riff."
     ]
   },
   {
@@ -2995,16 +2719,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2017",
     "eraOrStyle": "当代浪漫慢华尔兹情歌 · Modern Romantic Ballad",
     "detailedIntro": "英国创作歌手艾德·希兰 2017 年发行的《Perfect》（亦曾与安德烈·波切利合作交响版）是当代全球庆典与独奏舞台最受青睐的浪漫慢华尔兹。本谱专门为小提琴定调于极其顺手且泛音丰沛的 A 大调（共 420 音、含点睛双音收束），在 12/8 拍温柔摇曳的三拍子细分中，将深情告白化作丝滑流淌的琴音。",
-    "detailedIntroEn": "Ed Sheeran’s beloved 2017 romantic ballad Perfect—also famous in its orchestral duet version with Andrea Bocelli—sings effortlessly on the violin. Specially set in resonant A major (420 notes in swaying 12/8 meter with expressive double-stop touches), this solo edition highlights warm stopped tones, vocal phrasing, and graceful shifts.",
     "practiceTips": [
       "人声流行旋律包含许多同音轻吐词句，在小提琴上可用同一弓向内的柔顺连顿弓（Portato）替代生硬来回换弓。",
       "副歌“Baby, I'm dancing in the dark...”起句由低向高舒展爬升，提前规划好一至三把位换把节点，保持气息连绵不断。",
       "充分利用 A 大调空弦泛音校验每一句落点 A、E、D 的音准，使整首曲子笼罩在温暖明亮的光晕中。"
-    ],
-    "practiceTipsEn": [
-      "Use gentle portato pulses within a single bow direction on repeated-pitch vocal syllables to mimic natural singing diction.",
-      "Plan smooth first-to-third-position shifts ahead of the ascending chorus arch so the romantic line never breaks.",
-      "Let sympathetic open A, D, and E string overtones guide warm, resonant intonation throughout A major."
     ]
   },
   {
@@ -3055,16 +2773,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2017",
     "eraOrStyle": "爱尔兰民间提琴融合流行 · Celtic Fiddle Pop",
     "detailedIntro": "艾德·希兰 2017 年畅销单曲《Galway Girl》携手北爱尔兰凯尔特民谣乐团 Beoga 共同创作录制，原曲灵魂正是一段令人过耳不忘的爱尔兰小提琴（Irish Fiddle）欢快前奏与间奏！本谱完整呈现 295 音独奏小提琴声部，将传统凯尔特舞曲的五声跳跃与现代流行节拍熔于一炉，拉奏起来充满酒吧舞池般的爽朗律动。",
-    "detailedIntroEn": "Recorded in collaboration with Irish folk band Beoga, Ed Sheeran’s 2017 smash Galway Girl is propelled from its very first bar by an infectious Celtic fiddle hook. Spanning 295 lively notes in F-sharp minor / A major, this solo violin score blends traditional Irish reel articulation with modern pop bounce.",
     "practiceTips": [
       "开篇标志性爱尔兰提琴前奏宜放在中弓偏上半弓，手腕轻快摆动，把十六分音符拉出爽脆跳跃的民俗舞步感。",
       "尽量少用浓重古典揉弦，改以干净通透的直音与利落重音凸显地道凯尔特 Fiddle 风味。",
       "说唱式密集同音与邻音段落保持右手小幅紧凑弓段，严格咬住 4/4 拍律动重音。"
-    ],
-    "practiceTipsEn": [
-      "Play the signature Irish fiddle riff in the agile middle-upper bow with crisp wrist swing for authentic Celtic lift.",
-      "Keep vibrato minimal on fast folk-dance figures so the bright pentatonic intervals sparkle cleanly.",
-      "Use compact, rhythmic bow strokes during the rapid syllabic verse passages to lock tightly into the groove."
     ]
   },
   {
@@ -3115,16 +2827,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2013",
     "eraOrStyle": "当代灵魂乐抒情独奏 · Contemporary Soul Ballad",
     "detailedIntro": "美国灵魂乐歌手约翰·传奇 2013 年献给妻子的深情之作《All of Me》（林赛·斯特林 Lindsey Stirling 亦曾联袂推出著名小提琴合作版）是当代极受推崇的独奏小提琴情歌。本谱完整保留原调降 A 大调 / f 小调（464 音），音域恰好处在小提琴 G、D、A 三弦最醇厚温暖的中低音黄金区，尽显深情款款的磁性嗓音质感。",
-    "detailedIntroEn": "John Legend’s 2013 global #1 ballad All of Me—famously reimagined in a celebrated violin duet collaboration with Lindsey Stirling—sits gorgeously in the warm lower-middle register of the violin. Retaining its lush original key of F minor / A-flat major across 464 expressive notes, it cultivates velvety G- and D-string tone and soulful syncopation.",
     "practiceTips": [
       "原调四个降号（B♭、E♭、A♭、D♭）令空弦较少介入，反而成就了全按指温润统一的丝绒音色，起奏前先校准低 1 指与 4 指位置。",
       "前奏与主歌暗含 3+3+2 灵魂乐律动重音，右手随词句重音轻柔加压，切勿拉成呆板的等分拍。",
       "副歌“’Cause all of me loves all of you...”用宽厚沉稳的全弓拉满共鸣，展现灵魂乐滚烫的真挚情感。"
-    ],
-    "practiceTipsEn": [
-      "Embrace the four-flat key signature’s covered, fully stopped fingerings on the G, D, and A strings for a warm, unified velvet tone.",
-      "Lean gently into the underlying 3+3+2 soul-ballad pulse during verses rather than playing flat, mechanical beats.",
-      "Open into broad, deeply weighted full bows on the “‘Cause all of me…” chorus hook."
     ]
   },
   {
@@ -3175,16 +2881,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1961",
     "eraOrStyle": "传世浪漫古典流行慢歌 · Timeless Romantic Pop Standard",
     "detailedIntro": "猫王埃尔维斯·普雷斯利 1961 年演唱的不朽情歌《Can't Help Falling in Love》，其旋律渊源可追溯至 1784 年法国古典作曲家马尔蒂尼的艺术歌曲《爱的喜悦》（Plaisir d'amour），因此天生带有纯正的古典弦乐高贵血统！本谱定调于小提琴最温润辉煌的 D 大调（127 音），全程在第一把位即可从容演奏，是锻炼长弓音质与揉弦歌唱性的满分入门名曲。",
-    "detailedIntroEn": "Modeled after Jean-Paul-Égide Martini’s 1784 classical romance Plaisir d’amour, Elvis Presley’s 1961 standard Can’t Help Falling in Love possesses natural classical nobility on the violin. Set in resonant D major across 127 unhurried notes playable entirely in first position, it is a premier study in pure fifth leaps, seamless bow changes, and golden cantabile tone.",
     "practiceTips": [
       "首句“Wise men say”由 D4 跨弦五度升至 A4，换弦前先稳稳按好指位（或借空弦自然过渡），用缓慢饱满的全弓拉出庄重温柔感。",
       "慢速三拍子长音切忌弓速忽快忽慢，可在心里默数平稳的三拍细分，让声音如天鹅绒般绵延不断。",
       "中段 b 小调三连音/八分音符流动句（“Like a river flows...”）顺势加快弓速逐句渐强，稳稳推向回归主题的高潮。"
-    ],
-    "practiceTipsEn": [
-      "Connect the opening D4-to-A4 perfect-fifth leap with a slow, cushioned bow stroke and smooth elbow pivot.",
-      "Pace bow speed evenly across multi-beat sustained tones so every long note glows steadily without sagging.",
-      "Build momentum and bow breadth through the flowing B-minor bridge (“Like a river flows…”) into the tender return."
     ]
   },
   {
@@ -3235,16 +2935,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2018",
     "eraOrStyle": "当代英伦抒情流行金曲 · Modern Pop Ballad",
     "detailedIntro": "苏格兰唱作人刘易斯·卡帕尔迪 2018 年发行的《Someone You Loved》凭借朴素却极具爆发力的旋律横扫英美排行榜冠军。本谱为保留原曲降 D 大调醇厚色彩的 452 音独奏小提琴版本，自带 10 处细致入微的动态起伏标记：主歌在 D/A 弦上低声倾诉，副歌瞬间跃上 E 弦高音区倾泻情感，极富现场感染力。",
-    "detailedIntroEn": "Scottish singer-songwriter Lewis Capaldi’s chart-topping 2018 ballad Someone You Loved makes a deeply moving vehicle for solo violin. Preserving its warm original key of D-flat major across 452 notes and 10 expressive dynamic stages, the score builds from intimate middle-register confession into impassioned, full-throated E-string choruses.",
     "practiceTips": [
       "降 D 大调含五个降号，全部落音均为手指按弦而无突兀空弦，先慢速熟悉 D/A 弦半音贴靠位置以获得醇厚统一的暗金色音质。",
       "主歌柔和叙事段控制在中弓轻压，进入副歌“Now the day bleeds...”瞬间拉宽至全弓并靠近琴码发力。",
       "桥段高潮连续高音切分处保持左手指尖扎实、右肩下沉，让呐喊式高音饱满而不尖锐破音。"
-    ],
-    "practiceTipsEn": [
-      "Settle your left hand comfortably into the five-flat D-flat major frame—avoiding open strings yields a rich, covered vocal timbre.",
-      "Save full bow length and bridge proximity for the impassioned chorus eruption (“Now the day bleeds…”).",
-      "Keep the right shoulder relaxed during the high bridge climax so intense fortissimo strokes remain warm rather than shrill."
     ]
   },
   {
@@ -3295,16 +2989,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2018",
     "eraOrStyle": "当代暗黑极简弦乐流行 · Chamber-Pop Violin Ballad",
     "detailedIntro": "比莉·艾利什（Billie Eilish）、菲尼亚斯与哈立德于 2018 年联合创作的《lovely》，原录音室版本最深入人心的标志正是那把贯穿前奏、间奏与尾声的孤独独奏小提琴！本谱完整收录 333 音小提琴独奏编配及 10 处原谱动态表情：在幽暗澄澈的 e 小调中，将冰冷雨雾般的玻璃质感与深沉叹息完美复刻于四根琴弦之上。",
-    "detailedIntroEn": "Billie Eilish and Khalid’s multi-billion-stream 2018 ballad lovely features a haunting solo violin woven directly into its original studio production from the very first bar to its mournful outro solo. Set in atmospheric E minor across 333 notes with 10 dynamic markings, this authentic solo violin edition captures every misty sigh and soaring chamber-pop arch.",
     "practiceTips": [
       "前奏与尾声的原版小提琴独奏动机宜将触弦点微移向指板，使用轻盈偏快的弓速与延迟渐入的窄幅揉弦营造迷雾氛围。",
       "主歌平缓级进处注意控制换弓完全无声，模拟比莉标志性的气声吟唱质感。",
       "副歌高音长句“Isn't it lovely, all alone...”果断将弓毛移回琴码附近拉出清冽穿透力，随后在尾奏再度归于孤寂。"
-    ],
-    "practiceTipsEn": [
-      "Play the signature violin intro and outro motifs slightly toward the fingerboard with delayed, narrow vibrato for a misty atmosphere.",
-      "Make bow changes whisper-smooth across the intimate E-minor verse lines to mirror breathy vocal phrasing.",
-      "Draw a focused, luminous stroke closer to the bridge on the high chorus peaks before fading back into solitude."
     ]
   },
   {
@@ -3355,16 +3043,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2017",
     "eraOrStyle": "复古灵魂流行 6/8 慢摇 · Retro Soul-Pop Waltz",
     "detailedIntro": "希雅（Sia）2017 年发行的冬日单曲《Snowman》凭借复古甜美的 6/8 拍灵魂乐摇摆感，以及中后段那段挑战呼吸极限、连绵不断的流水般旋律桥段而风靡全球。本谱为完整的 769 音独奏小提琴版本：在小提琴上，原本令歌者屏息的“一口气流水桥段”恰好化作极其过瘾的连续十六分音符丝滑运弓炫技片段！",
-    "detailedIntroEn": "Sia’s beloved 2017 winter hit Snowman charms listeners with its vintage 6/8 Motown sway and its famous breathless, cascading bridge challenge. Across 769 expressive notes in warm D-flat major, this complete solo violin arrangement turns Sia’s rapid-fire melodic arabesques into a delightful showcase of fluid string crossings and nimble fingerwork.",
     "practiceTips": [
       "6/8 拍主歌保持每小节两大拍（1-2-3、4-5-6）的温柔钟摆感，手腕松弛带动琴弓轻轻摇曳。",
       "进入著名的连续十六分音符流水桥段时，将四个或六个音合理组合进平顺连弓与轻快分弓中，左手指尖紧凑贴弦不抬高。",
       "高音装饰滑音与跳进句尾保留温暖甜美的揉弦，传递冬日壁炉般的暖意。"
-    ],
-    "practiceTipsEn": [
-      "Establish a gentle two-beat pendulum lilt in 6/8 meter so the retro soul-pop verses sway effortlessly.",
-      "Keep left-hand fingers hovering close to the fingerboard during the famous cascading sixteenth-note bridge for silky fluidity.",
-      "Warm phrase endings with rounded wrist vibrato to bring out the song’s cozy winter charm."
     ]
   },
   {
@@ -3452,16 +3134,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2019",
     "eraOrStyle": "当代大气独立流行弦乐 · Indie Pop String Ballad",
     "detailedIntro": "荷兰唱作人邓肯·劳伦斯夺得 2019 年欧洲歌唱大赛总冠军并席卷全球榜单的代表作《Arcade》，以其辽阔深邃的空间感与直击灵魂的副歌高音闻名。本谱源自荷兰原谱小提琴声部（“Viool”，共 422 音），在单把小提琴上精妙编入 120 处丰满的双音和声衬底，使副歌“Loving you is a losing game”迸发出近似整支弦乐队的恢弘回响。",
-    "detailedIntroEn": "Winner of the 2019 Eurovision Song Contest and a global streaming phenomenon, Duncan Laurence’s Arcade translates with breathtaking grandeur to solo violin. Engraved specifically for Violin (“Viool”, 422 notes enriched with 120 resonant double stops), this arrangement underpins the soaring “Loving you is a losing game” chorus with lush two-string harmonic depth.",
     "practiceTips": [
       "本曲拥有多达 120 处双音，拉奏长时值双音时务必稳住右肘平面，依靠平稳弓速而非蛮力压弦来激发双弦共鸣。",
       "副歌攀上 E 弦高音叹息句时，让高音旋律弦比低音和声弦略多承受一分弓重，突出主旋律穿透力。",
       "句与句之间的休止换气处轻柔收弓，保留音乐厅般的残响空间感。"
-    ],
-    "practiceTipsEn": [
-      "Across the 120 sustained double stops, rely on steady bow speed and a stable elbow plane rather than downward force for resonant clarity.",
-      "Tilt slightly more bow weight toward the upper string during the high chorus hook so the melody projects effortlessly above its harmony.",
-      "Taper phrase endings gracefully into rests to preserve the song’s spacious, atmospheric echo."
     ]
   },
   {
@@ -3512,16 +3188,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2014",
     "eraOrStyle": "古典跨界电子舞曲流行 · Classical-Crossover Electro-Pop",
     "detailedIntro": "由剑桥大学弦乐四重奏成员组建的英国跨界天团 Clean Bandit 凭 2014 年神曲《Rather Be》斩获格莱美大奖，成为“真小提琴领衔现代电子流行”的教科书典范！全曲最令人惊艳的招牌正是开篇第一秒跃然而出的高音小提琴华丽独奏动机。本谱忠实还原原调升 g 小调独奏小提琴声部，让你亲手拉响这段风靡全球的摩登弦乐钩子。",
-    "detailedIntroEn": "Founded by classically trained string players at Cambridge, Clean Bandit won a Grammy Award with their 2014 smash Rather Be—powered from bar 1 by one of modern pop’s most iconic solo violin hooks. Faithful to the original G-sharp minor / B major studio violin part (167 notes), this score sparkles with buoyant staccato leaps and crisp house-beat agility.",
     "practiceTips": [
       "开篇招牌高音小提琴动机需要在 E 弦高把位以极清脆明亮的短促跳弓点出，指尖落指像敲击水晶般精准利落。",
       "五升号（B 大调 / 升 g 小调）指位偏高，先慢练确认 F♯、C♯、G♯、D♯、A♯ 各弦半音关系后再提至 120 BPM 舞曲原速。",
       "保持中弓手腕高度灵活，让每一个十六分音符切分都稳稳卡在电子舞曲鼓点网格上。"
-    ],
-    "practiceTipsEn": [
-      "Articulate the famous opening E-string violin hook with bright, jewel-like middle-bow bounce and razor-clean finger drops.",
-      "Map out the five-sharp B-major / G-sharp-minor finger spacing slowly first before locking into the 120 BPM dance groove.",
-      "Keep your right wrist springy and precise so sixteenth-note syncopations sit dead-center in the house pocket."
     ]
   },
   {
@@ -3572,16 +3242,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2017",
     "eraOrStyle": "拉丁雷鬼顿跨界小提琴 · Latin Pop Crossover Violin",
     "detailedIntro": "路易斯·冯西与洋基老爹 2017 年创下全球流媒体历史纪录的《Despacito》，在小提琴跨界圈同样掀起无数千万级播放翻奏热潮。b 小调（两升号）天然契合小提琴指板共鸣：本谱长达 468 音的独奏小提琴编配不仅包含开篇浓郁拉丁风情的前奏与“Des-pa-ci-to”戏剧停顿主题，更将高密度十六分音符切分段落转化成酣畅淋漓的右手分弓秀！",
-    "detailedIntroEn": "Luis Fonsi and Daddy Yankee’s record-shattering 2017 Latin anthem Despacito sits naturally in resonant B minor on the violin. Spanning 468 rhythmically charged notes, this solo violin arrangement captures the Spanish-flavored opening flourish, the dramatic pause before the “Des-pa-ci-to” chorus drop, and blazing sixteenth-note syncopations.",
     "practiceTips": [
       "副歌落入“Des-pa-ci-to”前后的戏剧留白与装饰滑音要收放自如，随后紧跟的密集十六分音符立刻收窄至中弓小幅快拉。",
       "拉丁雷鬼顿律动强调每拍后半拍与附点切分重音，右手食指在重音位适度给出一记清脆咬弦（Accent），瞬间点燃拉丁热力。",
       "b 小调高速同音反复与邻音交替处，左手指尖贴近琴弦保持极小抬指高度，确保颗粒清晰不糊。"
-    ],
-    "practiceTipsEn": [
-      "Savor the dramatic breath on the “Des-pa-ci-to” title hook before snapping immediately into compact middle-bow sixteenth-note runs.",
-      "Give Latin dembow off-beats crisp index-finger bow accents so the groove dances with authentic rhythmic fire.",
-      "Keep left-hand finger lift minimal during rapid syllabic passages in B minor for clean, percussive articulation."
     ]
   },
   {
@@ -3632,16 +3296,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2017",
     "eraOrStyle": "当代体育馆流行摇滚 · Arena Pop-Rock Violin",
     "detailedIntro": "美国摇滚天团梦龙乐队（Imagine Dragons）2017 年现象级单曲《Believer》凭借雷霆万钧的鼓点三连音律动与极具穿透力的副歌呐喊成为跨界小提琴手最钟爱的现代摇滚曲目之一。本谱 223 音独奏小提琴编配浓缩全曲精华，利用弓根至中弓果敢有力的重音抓弦，让木质提琴迸发出极具侵略性的摇滚力量。",
-    "detailedIntroEn": "Imagine Dragons’ thunderous 2017 anthem Believer channels arena-rock intensity straight onto the violin fingerboard. Across 223 punchy notes, its driving triplet-inflected minor riff and explosive high-register chorus cries (“Pain!”) provide a thrilling study in lower-half marcato bite and commanding bow projection.",
     "practiceTips": [
       "主歌紧凑的同音与级进短句要用中下半弓干脆利落地咬住琴弦，每个音尾留出一丝弹性间隙，切忌拉成黏糊连音。",
       "进入副歌第一个高音爆发词（“Pain!”）时，提前将琴弓收至接近弓根处，一弓果断贴码拉满，轰出震撼声压！",
       "力量型摇滚曲目尤需注意右肩与拇指不可僵硬锁死——靠自然臂重沉弦而非虎口死捏，声音才会浑厚不破。"
-    ],
-    "practiceTipsEn": [
-      "Articulate the driving verse figures with crisp, separated lower-middle bow strokes rather than smooth legato.",
-      "Retake or set near the frog right before the explosive high chorus downbeat (“Pain!”) for maximum rock impact.",
-      "Channel natural arm weight into the string while keeping your right thumb flexible so loud passages ring dark and powerful rather than scratchy."
     ]
   },
   {
@@ -3692,16 +3350,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2003",
     "eraOrStyle": "宝莱坞弦乐风流行舞曲 · Strings-Driven Dance Pop",
     "detailedIntro": "斩获格莱美最佳舞曲录制奖的布兰妮代表作《Toxic》（2003），之所以被《滚石》等权威媒体誉为二十一世纪最伟大的流行编曲之一，核心秘密正是那段脱胎自宝莱坞复古电影弦乐、如特工电影般惊艳的高把位小提琴冲刺动机！本谱收录完整 530 音小提琴声部，让你在 E 弦高音区亲手重现这段全人类耳熟能详的传奇弦乐 Riff！",
-    "detailedIntroEn": "Britney Spears’ Grammy-winning 2003 classic Toxic owes its unforgettable spy-thriller electricity to one of twenty-first-century pop’s most famous Bollywood-inspired high violin hooks. Spanning 530 dynamic notes in C minor, this solo violin edition lets you unleash that iconic stratospheric E-string riff alongside sleek syncopated verse and chorus lines.",
     "practiceTips": [
       "那段招牌高音弦乐间奏（“Toxic Riff”）必须用极快而贴码的弓速在 E 弦高把位果断拉出，配合紧致快频揉弦与一丝犀利滑音才最地道！",
       "主歌低中音区紧凑切分句收至中弓短促轻快地弹跳，与高音弦乐间奏形成鲜明的特工电影张力对比。",
       "c 和声小调的还原 B 导音与 A♭、E♭ 指距对比强烈，高速装饰回音处务必保持左手指尖清晰落点。"
-    ],
-    "practiceTipsEn": [
-      "Slash the iconic high E-string hook with laser-fast bow speed close to the bridge and a razor-sharp expressive slide.",
-      "Keep the low-register C-minor verse rhythms tight and percussive in the middle bow to contrast with the soaring string interlude.",
-      "Lock in the C-harmonic-minor B-natural leading tone against A♭ and E♭ so rapid ornamental turns sparkle."
     ]
   },
   {
@@ -3752,16 +3404,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1945",
     "eraOrStyle": "法式浪漫香颂小提琴经典 · Classic French Chanson",
     "detailedIntro": "《玫瑰人生》（La Vie en rose）由伊迪丝·琵雅芙作词、路易吉（Louiguy）谱曲于 1945 年，入选格莱美名人堂，是全世界小提琴手在烛光音乐会、浪漫庆典与电影场景中最挚爱的法式经典。本谱取自小提琴与钢琴编配的小提琴主奏轨（194 音），音域优雅从容，每一句悠长下行的级进与随后的深情跳进都宛如香颂歌者在耳畔低语。",
-    "detailedIntroEn": "Written in 1945 by Édith Piaf and composer Louiguy, Grammy Hall of Fame classic La Vie en Rose is the ultimate emblem of Parisian romance on the violin. Taken from a dedicated violin-and-piano arrangement (194 notes), its cascading stepwise sighs and ardent sixth leaps invite plush legato tone, warm wrist vibrato, and tasteful rubato.",
     "practiceTips": [
       "起句从高音缓缓逐级滑落时，一弓连贯托住气息，在落点长音上绽放温暖圆润的揉弦，切勿逐音生硬切分。",
       "法式香颂讲究自由从容的呼吸语感（Rubato），句尾长音可稍作深情延展，再轻巧跟进下一句弱起。",
       "中段色彩和声转折处适度贴近指板放柔音色，待重返主题最高音时再推满全弓光芒。"
-    ],
-    "practiceTipsEn": [
-      "Connect the famous descending opening motif in one silky legato bow stroke that blooms into warm vibrato on the sustained landing note.",
-      "Breathe with natural French chanson rubato at phrase cadences without losing the underlying pulse.",
-      "Veil your tone gently near the fingerboard in the intimate bridge before opening into golden full-bow resonance at the climax."
     ]
   },
   {
@@ -3812,16 +3458,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1940",
     "eraOrStyle": "拉丁波莱罗浪漫弦乐 · Classic Latin Bolero",
     "detailedIntro": "墨西哥钢琴家兼作曲家康苏埃洛·贝拉斯克斯 1940 年创作的《Bésame Mucho》是被翻译与录制次数最多的西班牙语传世名曲（披头士、波切利与无数小提琴名家皆曾演绎）。旋律建立在迷人的 d 小调波莱罗节奏之上，标志性的宽大四分音符三连音与和声小调增二度回旋，使小提琴每一弓都浸透着拉丁夜曲的炽热与深情。",
-    "detailedIntroEn": "Written in 1940 by Mexican composer Consuelo Velázquez, Bésame Mucho is the most widely recorded Spanish-language bolero in music history. Across 233 sultry D-minor notes, its signature quarter-note triplets, harmonic-minor inflections (B♭ against C♯), and smoldering melodic climbs showcase the violin’s darkest romantic colors.",
     "practiceTips": [
       "本曲灵魂在于开篇“Bé-sa-me...”与句中频繁出现的宽大四分音符三连音：务必在两拍内均匀舒展地嵌入三个等长音，切勿拉成附点节奏！",
       "D 弦与 G 弦中低音句多用饱满浓郁的手臂-手腕揉弦，凸显拉丁波莱罗醇厚如红酒般的暗色磁性。",
       "准确拉开 d 和声小调中 B♭ 与 C♯ 的一音半指距，让句尾解决到主音 D 时充满戏剧归属感。"
-    ],
-    "practiceTipsEn": [
-      "Pace the signature quarter-note bolero triplets evenly across two beats rather than compressing them into dotted rhythms.",
-      "Draw dark, velvety strokes on the D and G strings with rich vibrato to capture the song’s sultry Latin warmth.",
-      "Stretch cleanly between low B♭ and high C♯ in D harmonic minor for authentic bolero tension and resolution."
     ]
   },
   {
@@ -3974,16 +3614,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1977",
     "eraOrStyle": "美式叙事民谣圆舞曲 · Singer-Songwriter Waltz",
     "detailedIntro": "出自美国音乐大师比利·乔尔 1977 年传奇专辑《The Stranger》的《She's Always a Woman》，受戈登·莱特富特古典民谣吉他圆舞曲启发，拥有如清泉般流淌的 12/8 拍旋律曲线。本谱取自小提琴主奏轨（共 411 音），在温暖醇厚的降 E 大调上自然嵌入 44 处甘美双音，既有室内乐般的典雅对位，又不失现代叙事歌的温柔亲切。",
-    "detailedIntroEn": "From Billy Joel’s landmark 1977 album The Stranger, She’s Always a Woman unfolds as a graceful 12/8 ballad inspired by classical-folk waltz phrasing. Set in warm E-flat major across 411 notes and enriched with 44 lyrical double stops, this violin score blends chamber-music elegance with heartfelt singer-songwriter intimacy.",
     "practiceTips": [
       "降 E 大调（三降号）音色柔和圆润，演奏 44 处双音时保持手指轻盈弹性按弦，追求温暖协和的室内乐融合感。",
       "12/8 拍流动的八分音符分解音型用平顺连弓一气带过，右手腕如波浪般柔缓引导换弦。",
       "副歌转折句略微拓宽弓速与揉弦幅度，在尾声渐慢收束时重归温柔静谧。"
-    ],
-    "practiceTipsEn": [
-      "Keep left-hand pressure supple in three-flat E-flat major so the 44 double-stop thirds and sixths glow with chamber warmth.",
-      "Guide flowing 12/8 arpeggiated figures with gentle wave-like wrist motion across adjacent strings.",
-      "Broaden bow speed slightly through the central bridge before tapering tenderly at the final cadence."
     ]
   },
   {
@@ -4034,16 +3668,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2015",
     "eraOrStyle": "亚洲青春流行弦乐跨界 · K-Pop Violin Crossover",
     "detailedIntro": "收录于 2015 年《花样年华 pt.2》的代表作《Run》，以疾驰向前又略带青春感伤的升 F 小调旋律深受亚洲年轻弦乐爱好者喜爱。本谱源自弦乐重奏第一小提琴声部（572 音），不仅完整覆盖紧凑跃动的主歌律动与冲上 E 弦高音区的奔放副歌，更嵌入 31 处铿锵双音和弦，充满青春奔跑般的动态张力。",
-    "detailedIntroEn": "Featured on BTS’s 2015 album The Most Beautiful Moment in Life, Pt. 2, Run pairs bittersweet F-sharp-minor urgency with an anthemic soaring chorus. Drawn from the dedicated Violin I score (572 notes including 31 driving double stops), this arrangement balances nimble rhythmic articulation against sweeping E-string cantabile.",
     "practiceTips": [
       "主歌密集的快速同音与小二度切分保持在中弓小幅利落擦弦，确保节奏清晰不拖沓。",
       "进入副歌“Run, run, run...”高音长句与 31 处双音时，立刻拉宽弓幅并贴近琴码，奏出奔放开阔的声场。",
       "升 F 小调（三升号）与 A 大调共享指位体系，善用 A/E 空弦泛音保持高速跑动中的音准定力。"
-    ],
-    "practiceTipsEn": [
-      "Keep rapid syllabic verse syncopations compact and crisp in the middle bow so rhythmic drive never blurs.",
-      "Open immediately into wide, bridge-focused strokes on the soaring “Run…” chorus arches and 31 double stops.",
-      "Anchor F-sharp-minor intonation against resonant open A and E overtones during brisk position shifts."
     ]
   },
   {
@@ -4094,16 +3722,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2008",
     "eraOrStyle": "美式乡村流行小提琴 · Country-Pop Fiddle Crossover",
     "detailedIntro": "泰勒·斯威夫特 2008 年格莱美年度专辑《Fearless》中的青春代表作《You Belong With Me》，原本便植根于带有美式乡村提琴（Country Fiddle）基因的纳什维尔流行传统，后又因剧集《布里奇顿》（Bridgerton）弦乐四重奏改编版而在古典弦乐圈大放异彩！本谱完整收录原调 491 音小提琴谱，欢快灵动的切分跳跃令人嘴角上扬。",
-    "detailedIntroEn": "Rooted in Nashville country-pop tradition and famously reimagined for string quartet on Netflix’s Bridgerton, Taylor Swift’s 2008 hit You Belong With Me sparkles on the violin. Spanning 491 upbeat notes in its original G-flat major key, it builds flat-key fingerboard fluency alongside infectious rhythmic bounce.",
     "practiceTips": [
       "原调降 G 大调（六降号）让指板全程采用温润的全按指手型，先慢速走一遍降 G 大调一至三把位音阶即可迅速找准手位坐标。",
       "主歌轻快叙事句多用中弓富有弹性的分弓与轻点断音，拉出青春轻喜剧般的俏皮语气。",
       "副歌“Can't you see that I'm the one...”果断拉长连弓幅度，让高音旋律阳光灿烂地飞跃出来。"
-    ],
-    "practiceTipsEn": [
-      "Familiarize your left hand slowly with the six-flat G-flat major finger frame first—once anchored, its uniform stopped positions feel remarkably smooth.",
-      "Use bouncy, conversational middle-bow strokes through the narrative verses to capture the song’s playful spirit.",
-      "Broaden into bright, ringing legato strokes when the exuberant chorus hook launches."
     ]
   },
   {
@@ -4154,16 +3776,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1976",
     "eraOrStyle": "经典摇滚叙事小提琴跨界 · Classic Rock Violin",
     "detailedIntro": "老鹰乐队（Eagles）1976 年问世的不朽传奇《Hotel California》，其著名的 b 小调八和弦下行循环（Bm–F♯–A–E–G–D–Em–F♯）本质上与巴洛克恰空低音血脉相连，因此改由小提琴演绎时有着惊人的古典宿命契合感！本谱完整呈现 264 音小提琴旋律与点睛双音，带你用琴弓重走那条黄昏沙漠公路。",
-    "detailedIntroEn": "Built over an iconic B-minor descending harmonic progression closely akin to a Baroque lament bass, the Eagles’ 1976 Grammy-winning classic Hotel California sounds uncannily idiomatic on the violin. Spanning 264 expressive notes with double-stop touches, it rewards smoky middle-register tone, supple syncopation, and soaring chorus breadth.",
     "practiceTips": [
       "主歌在 D/A 弦叙事时可采用略带沙哑磁性的贴弦深度与适中揉弦，营造暮色沙漠公路的神秘沧桑感。",
       "b 和声小调频繁触及升 A（A♯ 导音紧贴 B），左手第 3 指或第 1 指务必顶到位，凸显标志性的弗里吉亚/拉丁宿命色彩。",
       "进入“Welcome to the Hotel California”副歌瞬间舒展全弓、提亮音色，与主歌压抑的神秘感拉开层次。"
-    ],
-    "practiceTipsEn": [
-      "Draw a smoky, centered tone on the D and A strings during the narrative verses to evoke twilight desert mystery.",
-      "Place the raised A♯ leading tone high and snug against B natural to bring out the progression’s Spanish-Baroque tension.",
-      "Open into bright, ringing full bows when the “Welcome to the Hotel California” chorus arrives."
     ]
   },
   {
@@ -4214,16 +3830,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "2000",
     "eraOrStyle": "硬摇滚跨界小提琴战歌 · Arena Rock Violin",
     "detailedIntro": "美国摇滚传奇乐队邦·乔维（Bon Jovi）2000 年发行的《It's My Life》（大卫·加勒特等摇滚小提琴家亦常在跨界音乐会演绎此类曲目）是新世纪最具号召力的励志摇滚名曲之一。本谱 321 音 c 小调小提琴版本内含 9 处铿锵有力的双音重音，从主歌蓄势待发的低回律动一举轰向气势如虹的副歌高音，尽显摇滚提琴的阳刚锐气！",
-    "detailedIntroEn": "Bon Jovi’s millennial rock anthem It’s My Life (2000) surges with defiant C-minor energy on the violin. Featuring 321 high-impact notes punctuated by 9 punchy double-stop power chords, this score builds driving lower-bow rhythmic bite and fearless full-bow chorus projection.",
     "practiceTips": [
       "开篇与副歌中的 9 处双音如同电吉他强力和弦（Power Chords），在弓根至中弓用食指干脆咬弦发力，切忌软绵犹豫。",
       "主歌短促切分句控制好音尾干净收住，为副歌前的蓄势推进留出紧凑空间。",
       "副歌最高音长音保持充沛贴码弓速与宽幅揉弦，奏出无所畏惧的摇滚宣言气势！"
-    ],
-    "practiceTipsEn": [
-      "Attack the 9 double-stop chords like electric-guitar power chords with decisive lower-half bow bite.",
-      "Keep verse syncopations crisp and tightly clipped to build coiled tension ahead of the chorus.",
-      "Drive fast, bridge-hugging full bows with wide vibrato across the anthemic “It’s my life!” peaks."
     ]
   },
   {
@@ -4274,16 +3884,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1977",
     "eraOrStyle": "北欧交响音乐剧流行 · Symphonic Pop Musical",
     "detailedIntro": "由瑞典传奇组合 ABBA 两位创作核心本尼·安德森与比约恩·奥瓦尔斯谱写于 1977 年的《Thank You for the Music》，兼具百老汇/西区音乐剧的戏剧优雅与北欧流行旋律的清澈隽永。本谱定调于光芒四射的 E 大调（267 音），从娓娓道来的俏皮叙事一路绽放为“Thank you for the music, the songs I'm singing...”的深情礼赞，作为整套流行小提琴曲集的收官之作再恰当不过！",
-    "detailedIntroEn": "Written in 1977 by Benny Andersson and Björn Ulvaeus of ABBA and beloved from Mamma Mia!, Thank You for the Music blends theatrical warmth with luminous Scandinavian melody. Set in radiant four-sharp E major across 267 notes, its conversational verses and soaring chorus arches form a joyful tribute to music-making itself.",
     "practiceTips": [
       "E 大调（F♯、C♯、G♯、D♯）在 A 弦与 E 弦上指距舒展明亮，特别留意 A 弦第 3 指 D♯ 紧贴第 4 指 E，拉出灿烂的大调导音倾向。",
       "主歌叙事句带着微笑般的轻巧弹性运弓，进入“Thank you for the music...”副歌第一拍下弓立刻铺满全弓宽度。",
       "句中宽阔的向上六度、七度跳进保持左手指位提前预备，让整首礼赞之歌流光溢彩、温暖收束。"
-    ],
-    "practiceTipsEn": [
-      "Place high third-finger D♯ snugly against fourth-finger E on the A string so E major sparkles with bright leading-tone brilliance.",
-      "Keep the narrative verses light and conversational before blossoming into generous full-bow strokes on the title chorus.",
-      "Prepare wide sixth and seventh leaps cleanly in the left hand so every celebratory phrase rings effortlessly."
     ]
   }
 ];

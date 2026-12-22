@@ -27,7 +27,11 @@ import {
   SongCategory,
 } from '../types/piano';
 import type { ViolinSongCatalogEntry } from '../types/violin';
-import { VIOLIN_CATALOG } from '../data/violin/violinCatalog';
+import {
+  getCachedViolinCatalogModule,
+  loadViolinCatalogModule,
+} from '../data/violin/violinCatalogLoader';
+import { useViolinMetaEn } from '../data/violin/violinMetaEnLoader';
 import { loadViolinPreviewPack } from '../utils/songPreviewPack';
 import {
   ALL_DIFFICULTY_GRADES,
@@ -482,6 +486,7 @@ const VIOLIN_PAGE_SIZE = 48;
 interface ViolinSongCardProps {
   entry: ViolinSongCatalogEntry;
   previewNotes?: PreviewNote[];
+  detailedIntroEn?: string;
   lang: AppLanguage;
   playCount: number;
   isLoading: boolean;
@@ -489,7 +494,7 @@ interface ViolinSongCardProps {
 }
 
 const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
-  ({ entry, previewNotes, lang, playCount, isLoading, onSelect }) => {
+  ({ entry, previewNotes, detailedIntroEn, lang, playCount, isLoading, onSelect }) => {
     const t = getUiText(lang);
     const estSeconds = (entry.totalBeats / Math.max(1, entry.bpm)) * 60;
     const keyLabel =
@@ -506,9 +511,10 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
     const primaryTitle = lang === 'en' ? entry.titleEn || entry.titleZh : entry.titleZh;
     const secondaryTitle = lang === 'en' ? '' : entry.titleEn;
     const displayComposer = formatComposerForLang(entry.composer, lang);
+    const enIntro = detailedIntroEn ?? entry.detailedIntroEn ?? '';
     const displayDesc =
       lang === 'en'
-        ? entry.detailedIntroEn.split('\n')[0] || entry.description
+        ? enIntro.split('\n')[0] || entry.description
         : entry.description;
 
     const previewAdapter = useMemo(
@@ -577,7 +583,10 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
               {t.violin.polyChordBadge(entry.maxPolyphony ?? 2)}
             </span>
           )}
-          {entry.techniqueFocus.map((tag) => (
+          {(lang === 'en'
+            ? entry.techniqueFocus.filter((tag) => !CJK_RE.test(tag))
+            : entry.techniqueFocus
+          ).map((tag) => (
             <span key={tag} className="focus-tag">
               {tag}
             </span>
@@ -645,6 +654,20 @@ export const HomePage: React.FC<HomePageProps> = ({
   onSelectViolinSong,
 }) => {
   const isViolin = instrument === 'violin';
+  const [violinCatalog, setViolinCatalog] = useState<ViolinSongCatalogEntry[] | null>(
+    () => getCachedViolinCatalogModule()?.VIOLIN_CATALOG ?? null,
+  );
+  useEffect(() => {
+    if (!isViolin || violinCatalog !== null) return;
+    let cancelled = false;
+    void loadViolinCatalogModule().then((mod) => {
+      if (!cancelled) setViolinCatalog(mod.VIOLIN_CATALOG);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isViolin, violinCatalog]);
+
   const [violinPreviewMap, setViolinPreviewMap] = useState<Map<string, PreviewNote[]> | null>(null);
   useEffect(() => {
     if (!isViolin || violinPreviewMap !== null) return;
@@ -657,7 +680,8 @@ export const HomePage: React.FC<HomePageProps> = ({
     };
   }, [isViolin, violinPreviewMap]);
   const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
-  const englishMetaMap = useEnglishSongMeta(lang);
+  const englishMetaMap = useEnglishSongMeta(isViolin ? 'zh' : lang);
+  const violinMetaEn = useViolinMetaEn(isViolin ? lang : 'zh');
   const t = getUiText(lang);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
@@ -1109,9 +1133,10 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, [onFiltersChange]);
 
   // Violin catalog filtering, composer pills & popularity ranking — driven by shared HomeFilterState
+  const violinCatalogList = violinCatalog ?? [];
   const violinCategoryCounts = useMemo(() => {
     const counts: Record<CategoryFilter, number> = {
-      all: VIOLIN_CATALOG.length,
+      all: violinCatalogList.length,
       beginner: 0,
       etude: 0,
       classical: 0,
@@ -1119,16 +1144,16 @@ export const HomePage: React.FC<HomePageProps> = ({
       ost: 0,
       pop: 0,
     };
-    for (const item of VIOLIN_CATALOG) {
+    for (const item of violinCatalogList) {
       counts[item.category] = (counts[item.category] ?? 0) + 1;
     }
     return counts;
-  }, []);
+  }, [violinCatalogList]);
 
   const violinArtistChips = useMemo(() => {
     if (!isViolin || !showArtistBar) return [];
     const map = new Map<string, { name: string; label: string; count: number }>();
-    for (const entry of VIOLIN_CATALOG) {
+    for (const entry of violinCatalogList) {
       if (entry.category !== categoryFilter) continue;
       const key = extractDisplayArtist(entry.composer);
       if (!key) continue;
@@ -1146,12 +1171,12 @@ export const HomePage: React.FC<HomePageProps> = ({
     return Array.from(map.values()).sort(
       (a, b) => b.count - a.count || a.label.localeCompare(b.label),
     );
-  }, [isViolin, showArtistBar, categoryFilter, lang]);
+  }, [isViolin, showArtistBar, violinCatalogList, categoryFilter, lang]);
 
   const filteredViolinSongs = useMemo(() => {
     if (!isViolin) return [];
     const variants = buildSearchVariants(query);
-    const filtered = VIOLIN_CATALOG.filter((entry) => {
+    const filtered = violinCatalogList.filter((entry) => {
       if (categoryFilter !== 'all' && entry.category !== categoryFilter) return false;
       if (showArtistBar && artistFilter !== 'all') {
         if (extractDisplayArtist(entry.composer) !== artistFilter) return false;
@@ -1203,6 +1228,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     });
   }, [
     isViolin,
+    violinCatalogList,
     categoryFilter,
     showArtistBar,
     artistFilter,
@@ -1219,7 +1245,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const activeArtistChips = isViolin ? violinArtistChips : artistChipItems;
   const activePageSize = isViolin ? VIOLIN_PAGE_SIZE : PAGE_SIZE;
   const activeOrderedCount = isViolin ? filteredViolinSongs.length : orderedCount;
-  const activeTotalCatalog = isViolin ? VIOLIN_CATALOG.length : SONG_CATALOG.length;
+  const activeTotalCatalog = isViolin ? violinCatalogList.length : SONG_CATALOG.length;
   const activeTotalPages = Math.max(1, Math.ceil(activeOrderedCount / activePageSize));
   const activeSafePage = Math.max(1, Math.min(requestedPage, activeTotalPages));
   const activePageStartIdx = (activeSafePage - 1) * activePageSize;
@@ -1326,6 +1352,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                   role="tab"
                   aria-selected={isViolin}
                   className={`instrument-switch-btn ${isViolin ? 'active' : ''}`}
+                  onMouseEnter={() => void loadViolinCatalogModule()}
+                  onFocus={() => void loadViolinCatalogModule()}
                   onClick={() => onSwitchInstrument('violin')}
                 >
                   {t.violin.instrumentViolin}
@@ -1816,7 +1844,12 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           )}
 
-          {(isViolin ? pagedViolinSongs.length === 0 : sections.length === 0) ? (
+          {isViolin && violinCatalog === null ? (
+            <div className="empty-catalog-state">
+              <Loader2 size={20} className="spin-icon" aria-hidden="true" />
+              <p>{t.home.loading}</p>
+            </div>
+          ) : (isViolin ? pagedViolinSongs.length === 0 : sections.length === 0) ? (
             <div className="empty-catalog-state">
               <p>{t.home.noMatches}</p>
               <button type="button" className="play-cta" onClick={handleResetFilters}>
@@ -1831,6 +1864,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   key={entry.id}
                   entry={entry}
                   previewNotes={violinPreviewMap?.get(entry.id)}
+                  detailedIntroEn={violinMetaEn?.[entry.id]?.detailedIntroEn}
                   lang={lang}
                   playCount={playCounts?.[entry.id]?.count ?? 0}
                   isLoading={loadingSongId === entry.id}

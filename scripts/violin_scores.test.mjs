@@ -105,6 +105,18 @@ const catalogMod = await loadBundledModule(
   'src/data/violin/violinCatalog.ts',
   'violinCatalog.mjs',
 );
+const metaEnMod = await loadBundledModule(
+  'src/data/violin/violinMetaEn.ts',
+  'violinMetaEn.mjs',
+);
+const catalogLoaderMod = await loadBundledModule(
+  'src/data/violin/violinCatalogLoader.ts',
+  'violinCatalogLoader.mjs',
+);
+const metaEnLoaderMod = await loadBundledModule(
+  'src/data/violin/violinMetaEnLoader.ts',
+  'violinMetaEnLoader.mjs',
+);
 const slugsMod = await loadBundledModule(
   'src/data/songSlugs.ts',
   'songSlugs.mjs',
@@ -129,6 +141,9 @@ const {
   getViolinCatalogEntryById,
   loadViolinSongBySlug,
 } = catalogMod;
+const { VIOLIN_META_EN } = metaEnMod;
+const { getCachedViolinCatalogModule, loadViolinCatalogModule } = catalogLoaderMod;
+const { getCachedViolinMetaEn, loadViolinMetaEn, useViolinMetaEn } = metaEnLoaderMod;
 const { SONG_SLUGS } = slugsMod;
 const {
   React,
@@ -518,30 +533,42 @@ test('every violin score loads via loadViolinSongBySlug and passes pitch range, 
       assert.equal(pn.h, 1, `${entry.slug}: previewNote.h must be 1`);
     }
 
-    // Bilingual editorial copy & practice tips (zero boilerplate)
+    // Bilingual editorial copy & practice tips (English prose split into violinMetaEn.ts, zero inline duplication)
+    assert.equal(
+      entry.detailedIntroEn,
+      undefined,
+      `${entry.slug}: detailedIntroEn must not be duplicated inline in catalog/*.ts`,
+    );
+    assert.equal(
+      entry.practiceTipsEn,
+      undefined,
+      `${entry.slug}: practiceTipsEn must not be duplicated inline in catalog/*.ts`,
+    );
+    const enMeta = VIOLIN_META_EN[entry.id];
+    assert.ok(enMeta, `${entry.slug}: missing English metadata in VIOLIN_META_EN[${entry.id}]`);
     assert.ok(
       typeof entry.detailedIntro === 'string' && entry.detailedIntro.trim().length >= 30,
       `${entry.slug}: detailedIntro must be substantial Chinese prose`,
     );
     assert.ok(
-      typeof entry.detailedIntroEn === 'string' && entry.detailedIntroEn.trim().length >= 45,
-      `${entry.slug}: detailedIntroEn must be substantial English prose`,
+      typeof enMeta.detailedIntroEn === 'string' && enMeta.detailedIntroEn.trim().length >= 45,
+      `${entry.slug}: VIOLIN_META_EN detailedIntroEn must be substantial English prose`,
     );
     assert.ok(
       Array.isArray(entry.practiceTips) && entry.practiceTips.length >= 2,
       `${entry.slug}: must provide >= 2 Chinese practiceTips`,
     );
     assert.ok(
-      Array.isArray(entry.practiceTipsEn) && entry.practiceTipsEn.length >= 2,
-      `${entry.slug}: must provide >= 2 English practiceTipsEn`,
+      Array.isArray(enMeta.practiceTipsEn) && enMeta.practiceTipsEn.length >= 2,
+      `${entry.slug}: VIOLIN_META_EN must provide >= 2 English practiceTipsEn`,
     );
 
     const combinedCopy = [
       entry.description,
       entry.detailedIntro,
-      entry.detailedIntroEn,
+      enMeta.detailedIntroEn,
       ...entry.practiceTips,
-      ...entry.practiceTipsEn,
+      ...enMeta.practiceTipsEn,
     ].join('\n');
 
     for (const banned of BANNED_BOILERPLATE) {
@@ -564,10 +591,56 @@ test('every violin score loads via loadViolinSongBySlug and passes pitch range, 
     assert.ok(Math.abs(measures[measures.length - 1].endBeat - song.totalBeats) < 1e-4);
   }
 
+  assert.equal(
+    Object.keys(VIOLIN_META_EN).length,
+    VIOLIN_CATALOG.length,
+    'VIOLIN_META_EN key count must match VIOLIN_CATALOG 1:1 with zero orphan entries',
+  );
+
   assert.ok(
     totalTripleOrQuadChords >= 500,
     `Expected substantial authentic 3/4-note violin chords across corpus, got ${totalTripleOrQuadChords}`,
   );
+});
+
+test('violinCatalogLoader and violinMetaEnLoader have zero static data imports and memoize lazy dynamic loads', async () => {
+  const catalogLoaderSrc = fs.readFileSync(
+    path.join(ROOT, 'src/data/violin/violinCatalogLoader.ts'),
+    'utf8',
+  );
+  const metaEnLoaderSrc = fs.readFileSync(
+    path.join(ROOT, 'src/data/violin/violinMetaEnLoader.ts'),
+    'utf8',
+  );
+
+  // Strip comments and type-only imports/exports, then assert zero static imports of heavy data modules
+  const stripTypeImports = (src) =>
+    src
+      .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+      .replace(/^\s*(?:import|export)\s+type\b.*$/gm, '');
+  assert.equal(
+    /\bfrom\s+['"]\.\/violinCatalog['"]/.test(stripTypeImports(catalogLoaderSrc)),
+    false,
+    'violinCatalogLoader.ts must have zero static value imports of ./violinCatalog',
+  );
+  assert.equal(
+    /\bfrom\s+['"]\.\/violinMetaEn['"]/.test(stripTypeImports(metaEnLoaderSrc)),
+    false,
+    'violinMetaEnLoader.ts must have zero static value imports of ./violinMetaEn',
+  );
+
+  assert.equal(getCachedViolinCatalogModule(), null);
+  const loadedCatalog = await loadViolinCatalogModule();
+  assert.equal(loadedCatalog.VIOLIN_CATALOG.length, VIOLIN_CATALOG.length);
+  assert.equal(getCachedViolinCatalogModule(), loadedCatalog);
+  assert.equal(await loadViolinCatalogModule(), loadedCatalog);
+
+  assert.equal(typeof useViolinMetaEn, 'function');
+  assert.equal(getCachedViolinMetaEn(), null);
+  const loadedMetaEn = await loadViolinMetaEn();
+  assert.equal(Object.keys(loadedMetaEn).length, VIOLIN_CATALOG.length);
+  assert.equal(getCachedViolinMetaEn(), loadedMetaEn);
+  assert.equal(await loadViolinMetaEn(), loadedMetaEn);
 });
 
 test('all 296 violin scores obey authentic concert/studio tempos with zero double-time lyrical/tango anomalies', async () => {

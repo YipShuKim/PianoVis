@@ -216,7 +216,7 @@ export function normalizeViolinPreviewField(data, fallbackId) {
     typeof data.preview === 'object' &&
     typeof data.preview.notes === 'string'
   ) {
-    return { id, ...data.preview, id: data.preview.id || id };
+    return { ...data.preview, id: data.preview.id || id };
   }
 
   const rawList = Array.isArray(data.preview)

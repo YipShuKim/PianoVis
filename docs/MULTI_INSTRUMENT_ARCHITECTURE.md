@@ -1,6 +1,6 @@
 # PianoVis 多乐器代码复用、共用架构与工程规范
 
-本文档总结 PianoVis 从单一钢琴应用拓展为多乐器（钢琴、小提琴及后续弦乐/拨弦乐器）3D 可视化演奏平台后的共用架构分层、核心工程原则、实测分包体积对照与新乐器标准接入清单。所有新增乐器与重构工作均须遵循“先复用再扩展”的设计准则，在保持 4K 渲染画质与微秒级音画同步的前提下消除重复代码与首屏体积膨胀。
+本文档总结 PianoVis 从单一钢琴应用拓展为多乐器（钢琴、小提琴及后续弦乐/拨弦乐器）3D 可视化演奏平台后的共用架构分层、核心工程原则、实测分包体积对照与新乐器标准接入清单。所有新增乐器与重构工作均须遵循“先复用再扩展”与“按需真懒加载”的设计准则，在保持 4K 渲染画质与微秒级音画同步的前提下消除重复代码，确保默认钢琴首页零字节下载非当前乐器数据。
 
 ---
 
@@ -8,9 +8,10 @@
 
 ```mermaid
 flowchart TB
-    subgraph Entry["路由、首页筛选与持久缓存层"]
+    subgraph Entry["路由、按需目录加载与持久缓存层"]
         SW["public/sw.js + /scores-manifest.json<br/>四层持久缓存与细粒度哈希控新"]
         PRE["src/utils/modulePreload.ts + violinModelCache.ts<br/>空闲预加载 · 单例 GLB 模板 · 二级曲谱缓存"]
+        LDR["violinCatalogLoader.ts + violinMetaEnLoader.ts<br/>按乐器真懒加载目录 · 按语言懒加载英文详情"]
         APP["src/App.tsx + HomePage.tsx<br/>HomeFilterState · buildHomeUrl · SongCoverPreview"]
     end
 
@@ -22,8 +23,8 @@ flowchart TB
     end
 
     subgraph Inst["乐器专属差异化表现层（按需懒加载）"]
-        PNO["钢琴演奏页 VisualizerPage.tsx<br/>SheetMusicView · PianoKeyboard3D · TranslucentHands3D · Salamander 采样"]
-        VLN["小提琴演奏页 ViolinVisualizerPage.tsx<br/>ViolinSheetMusicView · ViolinStage3D · violinBowPhysics · 15 实录独奏采样"]
+        PNO["钢琴演奏页 VisualizerPage.tsx (1,328 行)<br/>SheetMusicView · SettingsDrawer · PianoKeyboard3D · TranslucentHands3D"]
+        VLN["小提琴演奏页 ViolinVisualizerPage.tsx (1,330 行)<br/>ViolinSheetMusicView · ViolinSettingsDrawer · ViolinSightReadRibbon · ViolinStage3D"]
     end
 
     Entry --> Core
@@ -40,27 +41,32 @@ flowchart TB
 | `src/utils/musicTheory.ts` | 827 | `midiToNoteName`、`midiToFreq`、`midiToSolfegeDisplay`、`midiToJianpu`、`getMovableDoRootPc`、`formatNoteBadgeText`、`getBeatsPerMeasure`、`beatToMeasureInfo`、`midiToStaffPosition`、`velocityToDynamic`、`dynamicToLabel`、`formatKeySignature`、`formatTempoMarking`、`formatTime`：统一四分音符拍时间基准、调号升降号拼写、固定调/首调唱名与双语音乐术语词表。 |
 | `src/utils/difficulty.ts` | 144 | `ALL_DIFFICULTY_GRADES`、`DIFFICULTY_TIERS`、`getDifficultyTier`、`matchesDifficultyTier`、`formatGradeLabel`、`getGradeDescription`：全平台统一的 1–10 级难度与四档分级（1–2 级启蒙 `beginner`、3–5 级初中级 `intermediate`、6–8 级中高级 `advanced`、9–10 级演奏级 `virtuoso`）。 |
 
-### 2. 首页筛选、路由与历史层
+### 2. 首页筛选、路由、按需目录与历史层
 
 | 模块路径 | 行数 | 核心导出符号与跨乐器复用职责 |
 | --- | ---: | --- |
-| `src/App.tsx` | 750 | `buildHomeUrl(filters, instrument)`、`parseFiltersFromSearch(search)`：顶层路由与生命周期编排。钢琴首页对应 `/`，小提琴首页对应 `/violin`，共用同一套查询参数（`cat`、`group`、`diff`、`key`、`sort`、`artist`、`page`、`q`），并通过 `savedFiltersByInstrumentRef` 按乐器记忆筛选状态。播放页路由统一为 `/song/<slug>`，自动按短路径分流加载对应乐器谱面与懒加载播放器分包；应用内返回或浏览器后退时完整还原原乐器 URL 查询参数与列表滚动位置。 |
-| `src/components/HomePage.tsx` | 1,961 | `HomeFilterState`、`DEFAULT_HOME_FILTERS`、`InstrumentMode`、`HomePage`：双乐器共用曲库主页。分类标签、分组模式（按类型/难度/调号/作曲家或歌手）、难度与调号胶囊、歌手/作曲家筛选栏、排序选择器与跨分类搜索回退均由同一套状态与控件驱动，通过 `instrument` 参数切换数据源（`SONG_CATALOG` / `VIOLIN_CATALOG`）与封面二进制包。 |
+| `src/App.tsx` | 765 | `buildHomeUrl(filters, instrument)`、`parseFiltersFromSearch(search)`：顶层路由与按需加载编排。钢琴首页对应 `/`，小提琴首页对应 `/violin`，共用同一套查询参数（`cat`、`group`、`diff`、`key`、`sort`、`artist`、`page`、`q`），并通过 `savedFiltersByInstrumentRef` 按乐器记忆筛选状态。解析 `/song/<slug>` 时优先匹配钢琴目录 `getCatalogEntryBySlug`，仅在未命中钢琴曲目时才动态调用 `loadViolinCatalogModule()`，保证访问钢琴首页 `/` 与钢琴曲目时下载 **`0` 字节**小提琴目录或英文分包，同时完整支持直达 `/song/<violin-slug>` 与返回还原筛选及滚动位置。 |
+| `src/components/HomePage.tsx` | 1,992 | `HomeFilterState`、`DEFAULT_HOME_FILTERS`、`InstrumentMode`、`HomePage`：双乐器共用曲库主页。分类标签、分组模式、难度与调号胶囊、歌手/作曲家筛选栏、排序选择器与跨分类搜索回退均由同一套状态驱动；仅当 `instrument === 'violin'` 时动态加载 `violinCatalog` 与 `loadViolinPreviewPack()`（并在顶部“小提琴”切换按钮 `onMouseEnter` / `onFocus` 时提前预取，加载期展示平滑占位态），且仅在 `instrument === 'violin' && lang === 'en'` 时通过 `useViolinMetaEn(lang)` 懒加载英文简介分包。 |
+| `src/data/violin/violinCatalogLoader.ts` | 32 | `getCachedViolinCatalogModule`、`loadViolinCatalogModule`：零静态数据依赖的轻量动态加载器，记忆化 `import('./violinCatalog')`（`src/data/violin/violinCatalog.ts`，`136` 行），彻底切断主入口对小提琴曲库数据的静态引用。 |
+| `src/data/violin/violinMetaEnLoader.ts` | 68 | `getCachedViolinMetaEn`、`loadViolinMetaEn`、`useViolinMetaEn(lang)`：对标钢琴 `songMetaEnLoader.ts`，仅在 `lang === 'en'` 时按需动态加载 `src/data/violin/violinMetaEn.ts`（`2,375` 行，`296` 首曲目的 `detailedIntroEn` 与 `practiceTipsEn`），中文会话零流量开销。 |
 | `src/components/SongCoverPreview.tsx` | 231 | `SongCoverPreview`：基于 `IntersectionObserver` 与 `ResizeObserver` 按视口懒绘制的 Canvas 横轴纯瀑布流封面组件，展示音高标尺、小节线网格与分层音符条（无面积填充与跳线），供各乐器曲目卡片复用。 |
 | `src/utils/playHistory.ts` | 93 | `getPlayCounts`、`recordSongPlay`、`computeClickBoost`：基于 `localStorage`（`pianovis.playCounts.v1`，带 `3000 ms` 防重复计数窗口）的跨乐器本地播放历史与热度加权排序计算。 |
 | `src/components/FpsMonitorBadge.tsx` | 217 | `FpsMonitorBadge`：零 React 重渲染的实时帧率监控徽章。直接通过 DOM 引用每 `333 ms` 刷新帧率与帧耗时悬停提示，并监听 `pianovis:render-activity` 事件在舞台静止节能时自动停表。 |
 
-### 3. 播放页公共控件与音频唤醒机制
+### 3. 播放页公共控件、专属子组件与音频唤醒机制
 
 - **`src/components/ControlBar.tsx`（`748` 行）**：参数化播放底栏组件（`ControlBarProps`）。
   - **跨乐器共用区**：120 柱音符密度波形进度条（支持指针拖拽跳转、悬停显示目标小节/拍与时间戳，并由 `progressUpdaterRef` 在播放期零重渲染直写 DOM 裁切与游标位移）、播放/暂停、重播、可选 A-B 循环区间高亮与按钮（`loopA` / `loopB` / `onToggleLoop`）、速度倍率控制（`-` / 滑块 / `+` / `1.00x` 复位 / 实时有效 BPM）、机位预设切换（支持 `customCameraOptions` / `activeCameraValue` / `onSelectCamera`）、节拍器开关与音量静音滑块。
   - **按乐器自适应裁剪**：默认 `instrument="piano"` 显示左右手分练（左手/双手/右手）、音符标签模式、人声跟唱麦克风开关与三踏板架（`PedalLyreWidget`）；传入 `instrument="violin"` 时自动隐藏钢琴专属控件，切换渲染小提琴四机位按钮（`第三视角 / 第一视角 / 指板特写 / 运弓特写`）与 A-B 循环控制。
-- **`src/components/SongInfoDrawer.tsx`（`343` 行）**：跨乐器曲目详情抽屉（`SongInfoDrawerProps`）。
-  - 无缝兼容钢琴外置详情与英文懒加载分片（`resolveSongDetails` + `useEnglishSongMeta`）以及小提琴目录内联双语字段（`detailedIntro` / `detailedIntroEn`、`practiceTips` / `practiceTipsEn`、`names`、`year`、`eraOrStyle`）。
+- **`src/components/SongInfoDrawer.tsx`（`349` 行）**：跨乐器曲目详情抽屉（`SongInfoDrawerProps`）。
+  - 兼容钢琴外置详情与英文懒加载分片（`resolveSongDetails` + `useEnglishSongMeta`）以及小提琴中文目录字段与 `enMetaOverride`（由 `ViolinVisualizerPage.tsx` 调用 `useViolinMetaEn(lang)` 按需注入英文 `detailedIntro` 与 `practiceTips`）。
   - 支持可选 `pitchRangeFormatter`（如按小调和声音阶准确拼写升高导音与音域上下限）与 `extraBadge`（如多音和弦统计徽章 `458 处和弦` / `458 Chords`）。
+- **演奏页职责对齐与专属子组件模块化**：
+  - 钢琴演奏页 `src/components/VisualizerPage.tsx`（`1,328` 行）与小提琴演奏页 `src/components/ViolinVisualizerPage.tsx`（`1,330` 行）保持同等精简规模，专注负责引擎生命周期、快捷键与舞台编排；
+  - 小提琴专属四弦横向视奏引导带独立为 `src/components/ViolinSightReadRibbon.tsx`（`447` 行），专属舞台与混响设置抽屉独立为 `src/components/ViolinSettingsDrawer.tsx`（`309` 行），与钢琴 `SettingsDrawer.tsx` 形成清晰对称结构。
 - **0.5 秒自动播放与点击手势音频唤醒（冷启动拦截提示）**：
   1. **曲库点击手势预解锁**：用户在首页点击卡片时，在点击事件同步调用栈内立即唤醒音频上下文（钢琴调用 `pianoAudio.recoverAfterBackground({ fromGesture: true })`，小提琴调用 `violinAudio.ensureReady()`），绝不等待异步曲谱请求或播放器分包下载完成后才请求音频权限。
-  2. **首帧 UI 优先挂载与 `500 ms` 自动起播**：进入 `VisualizerPage.tsx`（`1,328` 行）或 `ViolinVisualizerPage.tsx`（`2,075` 行）后，先绘制顶部栏与底栏并在下一动画帧（`requestAnimationFrame`）挂载 WebGL 舞台（`mountStage = true`）；舞台挂载满 `500 ms` 后自动触发播放（小提琴在起播前执行 `await violinAudio.awaitSamplesReady(700)` 等待核心实录采样解码就绪，确保首音即为真实独奏录音；若用户在 `500 ms` 内主动操作播放或拖拽进度则立即取消定时器）。
+  2. **首帧 UI 优先挂载与 `500 ms` 自动起播**：进入 `VisualizerPage.tsx` 或 `ViolinVisualizerPage.tsx` 后，先绘制顶部栏与底栏并在下一动画帧（`requestAnimationFrame`）挂载 WebGL 舞台（`mountStage = true`）；舞台挂载满 `500 ms` 后自动触发播放（小提琴在起播前执行 `await violinAudio.awaitSamplesReady(700)` 等待核心实录采样解码就绪，确保首音即为真实独奏录音；若用户在 `500 ms` 内主动操作播放或拖拽进度则立即取消定时器）。
   3. **冷启动直接访问拦截提示**：当用户从外部链接直接打开 `/song/<slug>` 或刷新页面时，浏览器自动播放策略可能将 `AudioContext` 保持在挂起态。此时严禁在无声状态下回退到 `performance.now()` 偷跑视觉游标，而是保持暂停并设置 `needsAudioUnlock = true`，在舞台顶部居中展示 `audio-unlock-banner` 点击开启声音提示条，待用户点击一次完成手势解锁后再同步启动音画时钟。
 
 ### 4. 共享五线谱排版内核
@@ -84,14 +90,15 @@ flowchart TB
   - 小提琴曲谱存放于 `public/violin-scores/*.json`（`296` 首真实开源多声部曲谱）；
   - 首屏绝不打包完整音符数组，仅在进入 `/song/<slug>` 或首页当前分页空闲预取时按需加载单曲 JSON。
 - **PVSP v1 二进制封面包流水线**：
-  - **构建期打包（`scripts/pack_song_previews.mjs`，`392` 行）**：导出 `PREVIEW_ASSET`（`previews/song-previews.v1.bin`）、`VIOLIN_PREVIEW_ASSET`（`previews/violin-previews.v1.bin`）、`collectSongPreviews`、`collectViolinPreviews`、`normalizeViolinPreviewField` 与统一二进制编码器 `packSongPreviews`（小端序魔数 `0x50535650`，每个预览音符压缩为 `4` 字节列式差分结构）。
-  - **Vite 虚拟服务与产物输出（`vite.config.ts`，`439` 行）**：`songPreviewPack` 插件在 `vite dev` 期间从内存实时响应两个 `.bin` 文件与 `/scores-manifest.json`，在 `vite build` 期间通过 `this.emitFile` 直接输出至 `dist/`，不向 `public/previews/` 落盘任何生成物。
+  - **构建期打包（`scripts/pack_song_previews.mjs`，`392` 行）**：导出 `PREVIEW_ASSET`（`previews/song-previews.v1.bin`）、`VIOLIN_PREVIEW_ASSET`（`previews/violin-previews.v1.bin`）、`collectSongPreviews`、`collectViolinPreviews`、`normalizeViolinPreviewField` 与统一二进制编码器 `packSongPreviews`（小端序魔数 `0x50535650`，每个预览音符压缩为 `4` 字节列式差分结构，零 esbuild 告警）。
+  - **Vite 虚拟服务与产物输出（`vite.config.ts`，`445` 行）**：`songPreviewPack` 插件在 `vite dev` 期间从内存实时响应两个 `.bin` 文件与 `/scores-manifest.json`，在 `vite build` 期间通过 `this.emitFile` 直接输出至 `dist/`，不向 `public/previews/` 落盘任何生成物。
   - **运行时惰性解码（`src/utils/songPreviewPack.ts`，`178` 行）**：导出 `parseSongPreviewPack`、`loadSongPreviewPack()` 与 `loadViolinPreviewPack()`（Promise 内存单例记忆化）。`SongPreviewExcerpt` 仅预读 `36` 字节定长索引头，待卡片滚入视口时才展开对应曲目的四列音符字节，`HomePage.tsx` 仅需单次二进制请求即可水合全部封面。
-- **Vite 独立代码分包（`vite.config.ts` `manualChunks`）**：
+- **Vite 精细化按需代码分包（`vite.config.ts` `manualChunks`）**：
+  - **首屏 `dist/index.html` 预加载集合**：仅包含 `index-*.js`、`react-vendor-*.js`、`catalog-data-*.js` 与 `index-*.css`——钢琴首页 `/` 与钢琴演奏页下载 **`0` 字节**小提琴相关分包；
   - `three`：独立拆分 Three.js 三维引擎，仅在预热或进入 3D 演奏页时加载；
   - `react-vendor`：独立拆分 `react`、`react-dom` 与 `scheduler`；
-  - `catalog-data`：独立拆分钢琴曲库目录与中文详情（`src/data/catalog/*`、`src/data/songDetails*`、`src/data/songs/*`）；
-  - `violin-catalog-data`：独立拆分小提琴曲库目录与内联双语详情（`src/data/violin/catalog/*`）；
+  - `catalog-data` & `songMetaEn`：钢琴曲库目录与中文详情（`catalog-data`），以及仅在英文界面懒加载的钢琴英文元数据（`songMetaEn`）；
+  - `violinCatalog` + `violin-catalog-data` + `violin-meta-en`：仅匹配纯数据目录 `src/data/violin/catalog/*` 进入 `violin-catalog-data`（避免把引用共享工具的 `violinCatalog.ts` 强塞进 `manualChunks` 导致 Rollup 将公共辅助函数提升进该分包并污染 `index.html` 的 `modulepreload`），仅在访问 `/violin`、悬停切换按钮或直达小提琴曲目时按需加载；英文详情 `src/data/violin/violinMetaEn.ts` 独立拆为 `violin-meta-en`，仅在 `lang === 'en'` 时按需下载；
   - `VisualizerPage` 与 `ViolinVisualizerPage` 均通过动态 `import()` 拆为各自独立的演奏页分包。
 
 ### 6. 多层缓存与空闲预加载
@@ -109,32 +116,34 @@ flowchart TB
   - `getCachedViolinModelTemplate` 与 `getCachedBowModelTemplate` 优先从 `pianovis-models-v1` 读取字节并执行非 HTML 载荷检查，整个会话仅调用一次 `GLTFLoader.parse` 生成单例 `THREE.Group` 模板，遍历标记 `pianovisSharedResource: true`。
   - 每次挂载 3D 舞台时调用 `cloneModelSharingResources(template)` 克隆独立的节点变换与材质实例，同时按引用共享底层 GPU `BufferGeometry` 与 `Texture` 贴图；卸载舞台时通过 `isSharedViolinResource` 保护共享几何体与贴图不被 `.dispose()` 误销毁，并在收到 `PIANOVIS_MODELS_INVALIDATED` 时自动重置内存模板。
   - 同模块提供 `loadViolinScoreJsonCached`（`64` 首内存同步 LRU + `CacheStorage` 二级缓存 + 同路径在途请求合并）与 `invalidateViolinScoreCache`。
-- **主页空闲预加载与断网/发版自愈（`src/utils/modulePreload.ts`，`1,921` 行）**：
-  - 在曲库首页空闲时段（`requestIdleCallback` + 回退延时），按当前 `instrument` 自动调度 `scheduleIdlePlayerPreload()`（预热 `VisualizerPage`、双手 GLB 与 `SALAMANDER_AUDIO_URLS`）或 `scheduleIdleViolinPreload()`（预热 `ViolinVisualizerPage`、`preloadViolinModels` 与 `VIOLIN_AUDIO_URLS` 15 个实录采样），并由 `prefetchPageScores` 以并发度 `4` 静默预取当前分页曲谱。
+- **主页空闲预加载与断网/发版自愈（`src/utils/modulePreload.ts`，`1,930` 行）**：
+  - 在曲库首页空闲时段（`requestIdleCallback` + 回退延时），按当前 `instrument` 分流：在 `/` 调用 `scheduleIdlePlayerPreload()`（预热 `VisualizerPage`、双手 GLB 与 `SALAMANDER_AUDIO_URLS`）；仅在 `/violin` 调用 `scheduleIdleViolinPreload()`（静默预热 `loadViolinCatalogModule()`、`ViolinVisualizerPage`、`preloadViolinModels` 与 `VIOLIN_AUDIO_URLS` 15 个实录采样），并由 `prefetchPageScores` 以并发度 `4` 预取当前分页曲谱。
   - 自动遵循 `navigator.connection?.saveData` 省流设置；当新版本刚上线导致旧哈希动态分包加载失败时，由 `loadPlayerModule` / `loadViolinPlayerModule` 自动重试一次并在必要时通过 `trySelfHealReload`（基于 `sessionStorage` `15 s` 冷却锁）安全刷新自愈。
 
-### 7. 实际代码复用与包体积对照（重构后实测值）
+### 7. 实际代码复用与包体积对照（最终构建实测值）
 
-#### 代码行数精简与复用统计
+#### 代码行数精简、拆分与复用统计
 
-| 重构项 | 涉及模块 | 重构前行数 | 重构后行数 | 实测变化与说明 |
+| 重构项 | 涉及模块 | 重构前行数 | 最终行数 | 实测变化与说明 |
 | --- | --- | ---: | ---: | --- |
-| 小提琴四份曲库目录剥离内联预览 | `src/data/violin/catalog/{classical,modernOstPop,etude,beginner}Catalog.ts` | 122,972 | 17,994 | **净减 `104,978` 行（`-85.4%`）**；`296` 首封面全部改由 `violin-previews.v1.bin` 运行时水合 |
-| 播放页底栏与详情抽屉跨乐器复用 | `ViolinVisualizerPage.tsx` + `ControlBar.tsx` + `SongInfoDrawer.tsx` | 3,689 | 3,166 | `ViolinVisualizerPage.tsx` 从 `2,705` 降至 `2,075` 行（**`-630` 行**），两公共组件仅增 `107` 行参数化扩展，合计**净减 `523` 行** |
-| 五线谱 SVG 排版内核提取 | `src/utils/sheetEngraving.ts` + `SheetMusicView.tsx` + `ViolinSheetMusicView.tsx` | 4,553 | 4,745 | 新增 `503` 行共享纯函数排版内核，两份谱面视图合计删减 **`311` 行**重复谱号、调号、变音记忆与弧线代码 |
-| 首页筛选状态与 URL 路由统一 | `src/components/HomePage.tsx` + `src/App.tsx` | 3,181 | 2,711 | 移除小提琴平行筛选状态与重复筛选栏（**净减约 `470` 行**），双乐器完全共用 `HomeFilterState` 与 `buildHomeUrl` |
+| 小提琴四份目录剥离内联预览与英文长文 | `src/data/violin/catalog/{classical,modernOstPop,etude,beginner}Catalog.ts` | 122,972 | 16,218 | **净减 `106,754` 行（`-86.8%`）**；`104,978` 行内联预览改走 `violin-previews.v1.bin`，`1,776` 行英文详情抽入按需分包 `violinMetaEn.ts`（`2,375` 行） |
+| 播放页公共控件复用与专属子组件拆分 | `ViolinVisualizerPage.tsx`（`1,330`）+ `ViolinSightReadRibbon.tsx`（`447`）+ `ViolinSettingsDrawer.tsx`（`309`）+ `ControlBar.tsx`（`748`）+ `SongInfoDrawer.tsx`（`349`） | 3,689 | 3,183 | `ViolinVisualizerPage.tsx` 从 `2,705` 行精简至 **`1,330` 行**（与钢琴 `VisualizerPage.tsx` `1,328` 行完全对齐），消除全部重复底栏与详情弹窗，合计**净减 `506` 行** |
+| 五线谱 SVG 排版内核提取 | `src/utils/sheetEngraving.ts`（`503`）+ `SheetMusicView.tsx`（`2,046`）+ `ViolinSheetMusicView.tsx`（`2,196`） | 4,553 | 4,745 | 新增 `503` 行共享纯函数排版内核，两份谱面视图合计删减 **`311` 行**重复谱号、调号、变音记忆与弧线代码 |
+| 首页筛选状态统一与真懒加载接入 | `src/components/HomePage.tsx`（`1,992`）+ `src/App.tsx`（`765`）+ `violinCatalogLoader.ts`（`32`）+ `violinMetaEnLoader.ts`（`68`） | 3,181 | 2,857 | 移除小提琴平行筛选状态（约 `-470` 行），并实现小提琴目录与英文数据的 100% 按需懒加载与切换悬停预取 |
 
-#### 生产构建分包与二进制预览包体积实测（`npm run build`）
+#### 生产构建分包与二进制预览包体积实测（`npm run build`，零构建告警）
 
-| 构建产物（`dist/`） | 加载时机 | 重构前体积（Vite / gzip） | 重构后体积（Vite / 磁盘 UTF-8 / gzip） | 实测优化效果 |
+| 构建产物（`dist/`） | 加载时机（`/` 钢琴首页零小提琴字节） | 重构前体积（Vite / gzip） | 最终体积（Vite / 磁盘 UTF-8 / gzip） | 实测优化效果 |
 | --- | --- | --- | --- | --- |
-| `assets/index-*.js` | 首屏主入口 | `1,402.79 kB` / gzip `524.15 kB` | `363.05 kB` / `372.68 kB` / **gzip `117.07 kB`** | **主入口 gzip 体积缩减 `-77.7%`** |
-| `assets/violin-catalog-data-*.js` | 曲库目录独立分包 | 混入主入口（含内联预览） | `632.10 kB` / `890.32 kB` / **gzip `308.56 kB`** | 独立分包缓存，且剥离了约 `2 MB` 冗余内联预览 |
-| `assets/catalog-data-*.js` | 钢琴曲库目录独立分包 | 独立分包 | `2,331.49 kB` / `2,609.50 kB` / **gzip `547.70 kB`** | `1,579` 首钢琴曲目录与中文详情独立缓存 |
-| `assets/ViolinVisualizerPage-*.js` | 进入小提琴曲目或空闲预热 | `167.48 kB` / gzip `51.95 kB` | `112.38 kB` / `112.80 kB` / **gzip `35.25 kB`** | **小提琴演奏页分包 gzip 缩减 `-32.1%`** |
-| `assets/VisualizerPage-*.js` | 进入钢琴曲目或空闲预热 | `325.80 kB` / gzip `98.73 kB` | `287.91 kB` / `288.24 kB` / **gzip `89.80 kB`** | 抽出共享排版内核后钢琴演奏页同步减重 |
+| `assets/index-*.js` | 首屏主入口（`index.html` 预加载） | `1,402.79 kB` / gzip `524.15 kB` | `363.12 kB` / `372.75 kB` / **gzip `116.80 kB`** | **主入口 gzip 体积缩减 `-77.7%`** |
+| `assets/violinCatalog-*.js` + `violin-catalog-data-*.js` | **仅访问 `/violin`、悬停切换按钮或直达小提琴曲目时按需加载** | 混入主入口（`/` 强制下载） | `415.14 kB` / `671.39 kB` / **gzip `213.38 kB`**（`1.94 + 413.20 kB`） | **钢琴 `/` 首屏下载 `0 B`**；剥离英文后目录分包再减 `-31.1%` gzip |
+| `assets/violin-meta-en-*.js` | **仅在小提琴视图且 `lang === 'en'` 时按需加载** | 混入小提琴目录常驻下载 | `227.17 kB` / `229.14 kB` / **gzip `75.89 kB`** | 中文用户下载 `0 B` 小提琴英文长文 |
+| `assets/catalog-data-*.js` | 钢琴曲库目录分包（`index.html` 预加载） | 独立分包 | `2,331.49 kB` / `2,609.50 kB` / **gzip `547.70 kB`** | `1,579` 首钢琴曲目录与中文详情独立缓存 |
+| `assets/songMetaEn-*.js` | 仅在钢琴视图且 `lang === 'en'` 时按需加载 | 独立分包 | `1,160.66 kB` / **gzip `253.20 kB`** | 中文用户下载 `0 B` 钢琴英文元数据 |
+| `assets/ViolinVisualizerPage-*.js` | 进入小提琴曲目或 `/violin` 空闲预热 | `167.48 kB` / gzip `51.95 kB` | `110.84 kB` / `111.26 kB` / **gzip `35.41 kB`** | **小提琴演奏页分包 gzip 缩减 `-31.8%`** |
+| `assets/VisualizerPage-*.js` | 进入钢琴曲目或 `/` 空闲预热 | `325.80 kB` / gzip `98.73 kB` | `287.87 kB` / `288.19 kB` / **gzip `89.78 kB`** | 抽出共享排版内核后钢琴演奏页同步减重 |
 | `assets/three-*.js` | 3D 舞台按需/空闲加载 | 独立分包 | `606.00 kB` / **gzip `154.79 kB`** | 钢琴与小提琴 3D 舞台共用同一份 Three.js 分包 |
-| `assets/react-vendor-*.js` | 首屏框架运行时 | 独立分包 | `141.82 kB` / **gzip `45.41 kB`** | 框架层长期稳定缓存 |
+| `assets/react-vendor-*.js` | 首屏框架运行时（`index.html` 预加载） | 独立分包 | `141.82 kB` / **gzip `45.41 kB`** | 框架层长期稳定缓存 |
 | `previews/violin-previews.v1.bin` | `/violin` 首页单次二进制请求 | 无（原内联在 TS 目录中） | `87.50 kB`（`87,496 B`） / **gzip `35.75 kB`** | 一次请求加载全部 `296` 首小提琴封面预览 |
 | `previews/song-previews.v1.bin` | `/` 首页单次二进制请求 | `1,543.85 kB` / gzip `589.06 kB` | `1,543.85 kB`（`1,543,851 B`） / **gzip `589.06 kB`** | 一次请求加载全部 `1,579` 首钢琴封面预览 |
 
@@ -144,13 +153,15 @@ flowchart TB
 
 ### 1. 先复用再扩展（严禁平行状态与重复造控件）
 
-- **参数化扩展现有组件**：新增乐器时，必须优先复用并参数化 `PlaybackEngine`、`metronomeAudio`、`HomeFilterState`、`buildHomeUrl(filters, instrument)`、`ControlBar`、`SongInfoDrawer`、`SongCoverPreview`、`FpsMonitorBadge` 与 `sheetEngraving.ts`。
+- **参数化扩展现有组件**：新增乐器时，必须优先复用并参数化 `PlaybackEngine`、`metronomeAudio`、`HomeFilterState`、`buildHomeUrl(filters, instrument)`、`ControlBar`、`SongInfoDrawer`、`SongCoverPreview`、`FpsMonitorBadge` 与 `sheetEngraving.ts`；乐器专属附属视图（如视奏引导带、专属设置抽屉）应拆为独立子组件，保持主 `VisualizerPage` 精简清晰。
 - **禁止另起平行筛选状态或手写第二套底栏/抽屉**：切勿在 `HomePage.tsx` 中为新乐器单独声明一套筛选 State（否则极易造成 URL 查询参数不同步、从播放页点击返回后分类被重置回“全部”等缺陷）；切勿在新乐器演奏页中复制波形进度条、倍速控件、音量滑块或曲目详情弹窗代码。
 
-### 2. 严禁目录内联大段 `previewNotes`
+### 2. 严禁目录内联 `previewNotes`、严防非当前乐器或非当前语言数据污染首屏
 
-- **目录 TS 只存轻量元数据**：`src/data/<instrument>/catalog/*.ts` 中的 `previewNotes` 必须保持为空数组 `[]`（并在静态质量检查脚本中强制校验 `entry.previewNotes.length === 0`），严禁将成百上千首曲目的预览音符对象字面量直接写进 TypeScript 源码。
-- **统一走二进制 `.bin` 与独立 `*-catalog-data` 分包**：单曲预览数据随 `public/<instrument>-scores/<id>.json` 的 `preview` 字段存放，在构建期由 `scripts/pack_song_previews.mjs` 与 `vite.config.ts` 编码为 `/previews/<instrument>-previews.v1.bin`（严禁将生成的 `.bin` 或 `scores-manifest.json` 提交入库），同时在 `vite.config.ts` 的 `manualChunks` 中为新乐器目录配置独立的 `<instrument>-catalog-data` 分包，保护主入口 `index-*.js` 始终轻快。
+- **目录 TS 只存轻量中文与检索元数据**：`src/data/<instrument>/catalog/*.ts` 中的 `previewNotes` 必须保持为空数组 `[]`（由静态检查脚本强制核验），英文长文（`detailedIntroEn`、`practiceTipsEn`）必须抽离至独立的 `<instrument>MetaEn.ts` 并经 `use<Instrument>MetaEn(lang)` 在 `lang === 'en'` 时按需动态加载。
+- **通过零数据加载器实现跨乐器真懒加载（避开 Rollup `manualChunks` 提升陷阱）**：
+  - `App.tsx` 与 `HomePage.tsx` 严禁静态 `import` 新乐器的 `catalog` 模块，必须通过零数据依赖的 `<instrument>CatalogLoader.ts` 动态 `import()`，配合顶部乐器切换按钮 `onMouseEnter` / `onFocus` 悬停预取；
+  - `vite.config.ts` 的 `manualChunks` 规则对 `<instrument>-catalog-data` 只能匹配纯数据目录 `src/data/<instrument>/catalog/`，切勿将引用了公共运行时工具（如模型/曲谱缓存模块）的入口文件一并强制塞入该 `manualChunks`——否则 Rollup 会将共享模块或 Vite 动态加载辅助函数提升至 `<instrument>-catalog-data` 中，导致 `dist/index.html` 注入 `<link rel="modulepreload">`，使默认钢琴首页被迫下载其他乐器目录。每次构建后均须检查 `dist/index.html` 确认零非首屏乐器分包混入。
 
 ### 3. 乐谱真实性要求（真实原谱、完整和弦、原版速度与逐曲溯源）
 
@@ -187,25 +198,25 @@ flowchart TB
 - [ ] **1. 类型定义与设置持久化**
   - 在 `src/types/<instrument>.ts` 定义曲目目录项、完整曲目结构（兼容 `SongDefinition` 基础字段以便直接复用 `PlaybackEngine`、`ControlBar` 与 `SongInfoDrawer`）、演奏规划结构与可视化设置项。
   - 在 `src/utils/<instrument>Settings.ts` 实现带字段校验与默认值合并的 `localStorage` 设置读写；在 `src/components/HomePage.tsx` 的 `InstrumentMode` 联合类型中注册新乐器标识。
-- [ ] **2. 真实曲谱清洗、速度核查与溯源脚本**
+- [ ] **2. 真实曲谱清洗、速度核查、英文档案拆分与溯源脚本**
   - 从合法开源原谱仓库解析完整多声部/和弦谱面存入 `public/<instrument>-scores/<id>.json`，统一换算为四分音符拍基准，裁切首尾冗余空白小节并生成单曲 `preview` 字段。
   - 逐首核实拍号记谱单位（排查 `2/4` 十六分音符脉冲、`2/2` 二二拍、`6/8` 复拍子及默认 `120` / `100 BPM` 占位值），在目录与 JSON 中完整记录 `sourceRepo` 与 `sourceFile`，并在 `docs/SCORE_SOURCES.md` 登记来源与许可。
-  - 编写 `scripts/<instrument>_qa_check.mjs` 与 `scripts/<instrument>_scores.test.mjs`，强制校验 ID/Slug 全局唯一且不与现有乐器 `SONG_SLUGS` 冲突、`entry.previewNotes.length === 0`、音域合法、`offGrid < 2%`、双语文案无模板套话且英文零中文字符残留。
-- [ ] **3. 二进制封面包与 Vite 独立分包**
-  - 在 `scripts/pack_song_previews.mjs` 新增 `collect<Instrument>Previews` 复用 `packSongPreviews` 编码 PVSP v1 二进制包 `/previews/<instrument>-previews.v1.bin`；在 `src/utils/songPreviewPack.ts` 导出记忆化的 `load<Instrument>PreviewPack()`。
-  - 在 `vite.config.ts` 的 `songPreviewPack` 插件中接入开发期内存响应、生产期 `emitFile` 输出与 `<instrument>PreviewsHash` 清单签名（严禁将 `.bin` 写入 `public/`），并在 `manualChunks` 中将 `src/data/<instrument>/catalog/*` 拆为独立的 `<instrument>-catalog-data` 分包。
+  - 将英文详情与练习建议拆入 `src/data/<instrument>/<instrument>MetaEn.ts` 及按需加载器 `<instrument>MetaEnLoader.ts`；编写 `scripts/<instrument>_qa_check.mjs` 与 `scripts/<instrument>_scores.test.mjs`，强制校验 ID/Slug 全局唯一且不与现有乐器冲突、`entry.previewNotes.length === 0`、目录内不重复内联英文长文、音域合法、`offGrid < 2%`、双语文案无模板套话且英文零中文字符残留。
+- [ ] **3. 二进制封面包、按需目录加载器与 Vite 独立分包**
+  - 编写零静态数据依赖的 `src/data/<instrument>/<instrument>CatalogLoader.ts` 动态加载曲库目录；在 `scripts/pack_song_previews.mjs` 新增 `collect<Instrument>Previews` 复用 `packSongPreviews` 编码 PVSP v1 二进制包 `/previews/<instrument>-previews.v1.bin`；在 `src/utils/songPreviewPack.ts` 导出记忆化的 `load<Instrument>PreviewPack()`。
+  - 在 `vite.config.ts` 接入预览包开发期内存响应、生产期 `emitFile` 输出与 `<instrument>PreviewsHash` 清单签名（严禁将 `.bin` 写入 `public/`），并在 `manualChunks` 中仅将纯数据目录 `src/data/<instrument>/catalog/` 与 `<instrument>MetaEn.ts` 拆为 `<instrument>-catalog-data` 与 `<instrument>-meta-en`，构建后核验 `dist/index.html` 零非首屏乐器 `modulepreload` 泄露且零 esbuild/Vite 告警。
 - [ ] **4. Service Worker 四层缓存与空闲预加载**
   - 在 `public/sw.js` 扩展模型（`pianovis-models-v1`）、实录采样音频（`pianovis-audio-v1`）、二进制封面包（`pianovis-previews-v1`）与曲谱 JSON（`pianovis-scores-v1`）的路径匹配规则及 `/scores-manifest.json` 差量失效广播。
-  - 复用单例 GLB 模板加载与 `cloneModelSharingResources` 模式缓存新乐器 3D 模型，并在 `src/utils/modulePreload.ts` 接入首页空闲预热（遵循 `saveData` 省流策略）。
+  - 复用单例 GLB 模板加载与 `cloneModelSharingResources` 模式缓存新乐器 3D 模型，并在 `src/utils/modulePreload.ts` 中仅在 `/<instrument>` 路由空闲时预热该乐器目录、播放器模块、模型与采样（遵循 `saveData` 省流策略）。
 - [ ] **5. 首页与全局路由接入**
-  - 在 `src/App.tsx` 扩展 `buildHomeUrl(filters, instrument)`（如 `/<instrument>`）与 `loadSongBySlugInternal`（共用 `/song/<slug>` 路由），确保切换乐器与从播放页返回时完整保留各自的 `HomeFilterState` 与滚动位置。
-  - 在 `src/components/HomePage.tsx` 接入新乐器目录与 `load<Instrument>PreviewPack()` 水合数据，直接复用现有筛选栏、`SongCoverPreview` 与 `playHistory` 本地点击热度加权。
+  - 在 `src/App.tsx` 扩展 `buildHomeUrl(filters, instrument)`（如 `/<instrument>`）与 `loadSongBySlugInternal`（优先检查默认乐器目录，未命中时再动态加载新乐器目录，保持 `/` 零额外下载并支持 `/song/<slug>` 直达），确保切换乐器与从播放页返回时完整保留各自的 `HomeFilterState` 与滚动位置。
+  - 在 `src/components/HomePage.tsx` 为切换按钮添加 `onMouseEnter` / `onFocus` 目录预取，接入 `load<Instrument>PreviewPack()` 与 `use<Instrument>MetaEn(lang)`，直接复用现有筛选栏、`SongCoverPreview` 与 `playHistory` 本地点击热度加权。
 - [ ] **6. 实录采样音频引擎与声画物理模型**
   - 在 `src/audio/<instrument>Audio.ts` 实现 `AudioClockSource` 接口（接入 `PlaybackEngine` 并与 `metronomeAudio.ensureStarted` 共享主 `AudioContext`），仅前台发声、不注册后台系统媒体卡片，处理好桌面与 iOS/iPadOS 切屏恢复。
   - 自托管覆盖全音域的实录多采样 MP3（同目录附 `ATTRIBUTION.md`），实录采样走无谐振峰直通混响总线，并编写纯函数物理模型模块同步驱动音量/音色包络与 3D 演奏动作。
 - [ ] **7. 3D 舞台、人体工学指法求解与多机位**
   - 编写基于动态规划（Viterbi）的人体工学指法/弦位/把位求解器及单元测试，覆盖多音和弦与高把位换把。
   - 离线实测 GLB 网格关键几何顶点对齐弦/品/键交互坐标；保持 `MAX_BACKING_PIXELS = 8_500_000` 与 `antialias: true` 高清按需渲染，支持自由旋转/平移/缩放且不与点按试奏冲突，暂停时立即阻尼一切振动与粒子，第一视角严格遵循真实持器人体工学几何。
-- [ ] **8. 播放页公共控件、五线谱复用与全量核验**
-  - 在新乐器演奏页直接挂载共用 `ControlBar`、`SongInfoDrawer`、`FpsMonitorBadge`、0.5 秒自动播放（起播前等待核心采样就绪）与冷启动点击唤醒提示条；基于 `src/utils/sheetEngraving.ts` 构建对应谱号（如大提琴低音/次中音谱号、吉他高音八度移调谱表）与专属奏法标注视图。
-  - 全量跑通 `npm test`、`npm run qa:check`、新乐器 QA 脚本、`npx tsc --noEmit` 与 `npm run build`，核查 `index-*.js` 首屏体积无回退，并使用无界面浏览器在深浅双主题与多视口下逐项抓图目视核验零报错、零错位后方可交付。
+- [ ] **8. 播放页公共控件、专属子组件拆分、五线谱复用与全量核验**
+  - 将专属辅助引导视图与设置抽屉拆为独立子组件，在新乐器演奏页直接挂载共用 `ControlBar`、`SongInfoDrawer`（通过 `enMetaOverride` 接入懒加载英文详情）、`FpsMonitorBadge`、0.5 秒自动播放（起播前等待核心采样就绪）与冷启动点击唤醒提示条；基于 `src/utils/sheetEngraving.ts` 构建对应谱号与专属奏法标注视图。
+  - 全量跑通 `npm test`、`npm run qa:check`、新乐器 QA 脚本、`npx tsc --noEmit` 与 `npm run build`（零告警），核验 `dist/index.html` 与 `index-*.js` 首屏体积无回退，并使用无界面浏览器在深浅双主题与多视口下逐项抓图目视核验零报错、零错位后方可交付。

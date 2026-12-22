@@ -924,13 +924,59 @@ test('collectViolinPreviews packs all 296 violin scores into PVSP v1 binary and 
   const {
     VIOLIN_PREVIEW_ASSET,
     collectViolinPreviews,
+    normalizeViolinPreviewField,
     packSongPreviews,
   } = await import('./pack_song_previews.mjs');
+
+  // Verify zero esbuild warnings (e.g. no duplicate object literal keys) when bundling pack_song_previews.mjs & vite.config.ts
+  const packBuild = buildSync({
+    entryPoints: [path.join(ROOT_DIR, 'scripts/pack_song_previews.mjs')],
+    bundle: false,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    logLevel: 'silent',
+  });
+  assert.equal(packBuild.warnings.length, 0, 'pack_song_previews.mjs must compile with zero esbuild warnings');
+
+  const viteBuild = buildSync({
+    entryPoints: [path.join(ROOT_DIR, 'vite.config.ts')],
+    bundle: false,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    logLevel: 'silent',
+  });
+  assert.equal(viteBuild.warnings.length, 0, 'vite.config.ts must compile with zero esbuild warnings');
 
   assert.equal(VIOLIN_PREVIEW_ASSET, 'previews/violin-previews.v1.bin');
   const { entries, missing } = collectViolinPreviews();
   assert.equal(missing.length, 0, 'all violin scores must provide a valid preview');
   assert.equal(entries.length, 296, `expected 296 violin previews, got ${entries.length}`);
+
+  // Verify normalizeViolinPreviewField id precedence on PVSP object & array forms
+  const pvspSample = entries[0];
+  assert.equal(
+    normalizeViolinPreviewField(
+      { id: 'outer-id', preview: { ...pvspSample, id: 'explicit-inner-id' } },
+      'fallback-id',
+    ).id,
+    'explicit-inner-id',
+  );
+  assert.equal(
+    normalizeViolinPreviewField(
+      { id: 'outer-id', preview: { ...pvspSample, id: '' } },
+      'fallback-id',
+    ).id,
+    'outer-id',
+  );
+  assert.equal(
+    normalizeViolinPreviewField(
+      { preview: { ...pvspSample, id: '' } },
+      'fallback-id',
+    ).id,
+    'fallback-id',
+  );
 
   const packed = packSongPreviews(entries);
   assert.ok(packed.byteLength > 10_000 && packed.byteLength < 120_000, `unexpected pack size: ${packed.byteLength}`);

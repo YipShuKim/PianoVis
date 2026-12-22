@@ -100,13 +100,17 @@ try {
     }
   }
 
-  const [{ VIOLIN_CATALOG }, { SONG_SLUGS }] = await Promise.all([
+  const [{ VIOLIN_CATALOG }, { VIOLIN_META_EN }, { SONG_SLUGS }] = await Promise.all([
     loadTsModule('src/data/violin/violinCatalog.ts', 'violinCatalog.mjs'),
+    loadTsModule('src/data/violin/violinMetaEn.ts', 'violinMetaEn.mjs'),
     loadTsModule('src/data/songSlugs.ts', 'songSlugs.mjs'),
   ]);
 
   if (!Array.isArray(VIOLIN_CATALOG) || VIOLIN_CATALOG.length === 0) {
     errors.push('VIOLIN_CATALOG is empty or not an array');
+  }
+  if (!VIOLIN_META_EN || typeof VIOLIN_META_EN !== 'object') {
+    errors.push('VIOLIN_META_EN is missing or not an object');
   }
 
   const pianoKeys = new Set(Object.keys(SONG_SLUGS));
@@ -286,26 +290,36 @@ try {
       }
     }
 
-    // Bilingual intros & anti-boilerplate check
+    // Bilingual intros & anti-boilerplate check (English prose split into violinMetaEn.ts)
+    if (entry.detailedIntroEn !== undefined) {
+      errors.push(`${label}: detailedIntroEn must not be duplicated inline in catalog/*.ts`);
+    }
+    if (entry.practiceTipsEn !== undefined) {
+      errors.push(`${label}: practiceTipsEn must not be duplicated inline in catalog/*.ts`);
+    }
+    const enMeta = VIOLIN_META_EN?.[entry.id];
+    if (!enMeta) {
+      errors.push(`${label}: missing entry in VIOLIN_META_EN`);
+    }
     if (typeof entry.detailedIntro !== 'string' || entry.detailedIntro.trim().length < 30) {
       errors.push(`${label}: detailedIntro too short or missing`);
     }
-    if (typeof entry.detailedIntroEn !== 'string' || entry.detailedIntroEn.trim().length < 45) {
-      errors.push(`${label}: detailedIntroEn too short or missing`);
+    if (typeof enMeta?.detailedIntroEn !== 'string' || enMeta.detailedIntroEn.trim().length < 45) {
+      errors.push(`${label}: detailedIntroEn too short or missing in VIOLIN_META_EN`);
     }
     if (!Array.isArray(entry.practiceTips) || entry.practiceTips.length < 2) {
       errors.push(`${label}: practiceTips must have >= 2 items`);
     }
-    if (!Array.isArray(entry.practiceTipsEn) || entry.practiceTipsEn.length < 2) {
-      errors.push(`${label}: practiceTipsEn must have >= 2 items`);
+    if (!Array.isArray(enMeta?.practiceTipsEn) || enMeta.practiceTipsEn.length < 2) {
+      errors.push(`${label}: practiceTipsEn must have >= 2 items in VIOLIN_META_EN`);
     }
 
     const copyBlob = [
       entry.description,
       entry.detailedIntro,
-      entry.detailedIntroEn,
+      enMeta?.detailedIntroEn ?? '',
       ...(entry.practiceTips ?? []),
-      ...(entry.practiceTipsEn ?? []),
+      ...(enMeta?.practiceTipsEn ?? []),
     ].join('\n');
 
     for (const phrase of BANNED_COPY) {
@@ -369,6 +383,14 @@ try {
       bucket.tripleQuadOnsets += tqCount;
       if (maxPoly > bucket.maxPoly) bucket.maxPoly = maxPoly;
     }
+  }
+
+  // Check orphan keys in VIOLIN_META_EN
+  const orphanMetaIds = Object.keys(VIOLIN_META_EN ?? {}).filter((id) => !seenIds.has(id));
+  if (orphanMetaIds.length > 0) {
+    errors.push(
+      `Orphan IDs in VIOLIN_META_EN not in VIOLIN_CATALOG (${orphanMetaIds.length}): ${orphanMetaIds.slice(0, 10).join(', ')}`,
+    );
   }
 
   // Check preserved canonical slugs

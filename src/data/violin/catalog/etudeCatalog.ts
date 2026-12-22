@@ -66,16 +66,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派无伴奏炫技随想曲 · Virtuoso Caprice",
     "detailedIntro": "作为帕格尼尼《24 首无伴奏小提琴随想曲》（Op. 1，1820 年由米兰里科尔迪出版）的开山之作，《E 大调第 1 号随想曲》从第一小节起便将四弦抛弓（Ricochet）推向极致。全曲在 2/4 拍中以三十二分音符连绵横跨 G、D、A、E 四根琴弦，仿佛在独奏小提琴上同时奏响竖琴般的四声部柱式和声；中段频繁穿插高把位三度双音级进与远关系小调色彩转折，全谱保留 134 处多音和弦与双音结构。",
-    "detailedIntroEn": "Opening Niccolò Paganini’s landmark 24 Caprices, Op. 1 (published by Ricordi in 1820), Caprice No. 1 in E Major launches directly into perpetual four-string ricochet arpeggios in thirty-second notes. Requiring the left hand to plant complete four-voice chord voicings across G, D, A, and E strings while the bow rebounds effortlessly over the curved bridge, the work weaves shimmering harmonic progressions with high-position parallel thirds across 134 multi-stop events.",
     "practiceTips": [
       "先省略抛弓，用稳健的分弓把每组四弦和弦像拉双音一样拉准，确认左手四个手指同时到位且不碰邻弦。",
       "练习自然抛弓时将触弦点选在中上弓弹性最佳处，依靠大臂顺滑引导过弦弧线，避免手腕僵硬死压弓杆。",
       "面对三度双音下行乐句，提前以低音手指为把位导引，保持指尖轻巧紧凑以稳固 E 大调高把位半音关系。"
-    ],
-    "practiceTipsEn": [
-      "Block each four-string harmony first as sustained chords to ensure all four left-hand fingers land cleanly as a unit without muting adjacent strings.",
-      "Initiate the ricochet drop slightly above the balance point and let upper-arm string-plane rotation—not stiff wrist pressure—carry the rebound across all four strings.",
-      "In the descending parallel-third episodes, lead shifts with the lower finger while keeping left-thumb counter-pressure light in high E-major positions."
     ]
   },
   {
@@ -127,16 +121,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派无伴奏炫技随想曲 · Virtuoso Caprice",
     "detailedIntro": "《b 小调第 2 号随想曲》是一首专为征服极端隔弦大跳而写的试金石。在紧凑的 6/8 拍律动下，旋律不断在低音 G 弦与高音 A、E 弦之间做超过两个八度的闪电往返，右手必须在毫厘之间越过中间琴弦而不产生任何杂音；中段与再现部更融入密集双音与四音和弦支点（共 85 处和弦），展现出帕格尼尼阴郁而凌厉的戏剧张力。",
-    "detailedIntroEn": "Paganini’s Caprice No. 2 in B Minor is the supreme conservatory study in non-adjacent string crossings and wide left-hand extensions. Cast in a restless 6/8 Moderato, its sixteen-note figures leap repeatedly over inner strings across intervals exceeding two octaves while weaving chromatic double stops and 85 polyphonic chordal punctuations with dark dramatic intensity.",
     "practiceTips": [
       "在跨过中间空闲琴弦的大跳处，尽量贴近两弦平面夹角中线做小幅手腕圆弧摆动，减少整条大臂的大幅上下颠簸。",
       "左手保留低音弦上的支点手指作为框架锚点，用四指伸展触及高音弦而非频繁整手跳把。",
       "将双音半音级进段落拆分为上下两个独立声部慢练，确保 b 小调导音 A♯ 与属和弦色彩纯净锐利。"
-    ],
-    "practiceTipsEn": [
-      "Keep the right elbow hovering near the intermediate string plane and use compact wrist pivots to clear skipped inner strings silently.",
-      "Anchor your lower finger on the bass string whenever possible so wide tenths and twelfths are reached by supple extension rather than frantic jumping.",
-      "Voice the chromatic double-stop passages slowly one line at a time to lock in razor-sharp A♯ leading-tone intonation in B minor."
     ]
   },
   {
@@ -188,16 +176,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派无伴奏炫技随想曲 · Virtuoso Caprice",
     "detailedIntro": "《e 小调第 3 号随想曲》采用鲜明的三部曲式（Sostenuto – Presto – Sostenuto）：首尾两段以深沉宏大的双音八度与带颤音的十度/八度对位写成，要求左手在连续高把位滑移中保持浑然一体的管风琴音响；中间 Presto 乐段则化作狂飙的连弓琶音浪潮，在 G 弦深处与 E 弦极高音区之间大开大合，全曲完整保留 400 处双音与多音和弦。",
-    "detailedIntroEn": "Framed in a dramatic Sostenuto–Presto–Sostenuto arch, Paganini’s Caprice No. 3 in E Minor opens and closes with dark, organ-like sustained octaves and trilled double stops (400 multi-stop onsets in total) before unleashing a turbulent Presto middle section of sweeping legato waves hurtling from the lowest G-string register to high E-string positions.",
     "practiceTips": [
       "首尾 Sostenuto 八度乐段必须以一指作为精准听觉标尺，四指随把位升高自然微收指距，切忌虎口夹紧琴颈。",
       "中段 Presto 长连弓内含频繁换把与换弦，需提前规划弓段分配，在波峰高音处留足弓速以防声音发虚。",
       "双音颤音处让持音手指稳定落于指板内侧，颤动指保持小幅高频弹性起落。"
-    ],
-    "practiceTipsEn": [
-      "Guide every octave shift in the outer Sostenuto sections with the first finger, gradually narrowing the 1–4 frame as you ascend into higher positions.",
-      "Ration bow length carefully across the long slurs of the Presto section so the crest of each ascending wave retains core tone.",
-      "During trilled double stops, keep the sustaining finger poised upright while the trilling finger drops from the base knuckle without squeezing the thumb."
     ]
   },
   {
@@ -249,16 +231,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派无伴奏复调炫技随想曲 · Polyphonic Caprice",
     "detailedIntro": "《c 小调第 4 号随想曲》（Maestoso）是整套《24 首随想曲》中篇幅最庞大、复调密度最高的建筑杰作，常被小提琴家誉为浪漫派的“无伴奏赋格礼赞”。全曲多达 3,045 个音符中包含 1,111 处双音及三、四音和弦：悲怆庄严的平行三度与十度叹息主题、连绵不断的平行三度音阶流、以及宽广的三四弦和弦宣言交织成交响乐般的音响纵深。",
-    "detailedIntroEn": "Towering over Op. 1 in sheer architectural breadth and contrapuntal density, Paganini’s Caprice No. 4 in C Minor (Maestoso) packs an astonishing 1,111 multi-stop chords into 3,045 notes. Tragic cantabile dialogues in tenths and sixths, torrential chromatic and diatonic runs in parallel thirds, and resonant three- and four-note chordal proclamations transform the solo violin into a full Romantic string symphony.",
     "practiceTips": [
       "十度双音段落宜将手肘适度向右前方微旋，使一指后撤伸展与四指前探共同分担跨度，避免单靠小指硬撑。",
       "面对成串平行三度十六分音阶，先放慢以分弓校准纯律差音（Tartini Tones），确认双弦共鸣丰满后再恢复连弓。",
       "长篇复调演奏极耗体力，需在乐句呼吸处主动松开左手拇指并在三四音和弦过桥后迅速释放右肩重量。"
-    ],
-    "practiceTipsEn": [
-      "In tenth passages, swing the left elbow slightly inward and split the stretch evenly—extending the index finger backward rather than over-straining the pinky.",
-      "Intone the long parallel-third runs slowly by listening for clean resultant difference tones before linking them under sweeping slurs.",
-      "Build endurance across this monumental movement by consciously releasing left-thumb grip at phrase breaths and letting bow weight settle naturally without shoulder tension."
     ]
   },
   {
@@ -310,16 +286,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派无伴奏炫技随想曲 · Virtuoso Caprice",
     "detailedIntro": "《a 小调第 7 号随想曲》（Posato）完美融合了意大利美声歌剧的浓郁咏叹与魔鬼般的弓法技巧。乐曲以庄重哀婉的多音和弦与高把位八度双音缓缓铺陈，紧接着爆发出成串锋利清脆的一弓连顿弓与三十二分音符华彩走句；全谱共 2,544 个音符、522 处双音与三四音和弦，兼具戏剧张力与音响厚度。",
-    "detailedIntroEn": "Marked Posato, Paganini’s Caprice No. 7 in A Minor marries Italian bel canto operatic pathos with dazzling bow virtuosity. Noble four-voice chords and singing octave cantilenas alternate with razor-sharp up-bow staccato cascades and sweeping thirty-second-note flourishes across 2,544 notes and 522 genuine multi-stop sonorities.",
     "practiceTips": [
       "开篇 Posato 和弦切忌生硬砸弦，应贴近琴码以紧凑柔韧的右腕画出由低向高的圆润弧线，让旋律顶音悠长延绵。",
       "一弓连顿弓练习时保持食指对弓杆的敏捷脉冲感，每颗音发声后立即释放压力以避免弓毛卡死。",
       "八度高音旋律换把时维持持续而克制的弓速，用右手气息掩盖左手大跨度滑移痕迹。"
-    ],
-    "practiceTipsEn": [
-      "Roll the opening Posato three- and four-note chords warmly from bass to soprano without crunching, allowing the top melodic pitch to ring freely.",
-      "For the flying up-bow staccato runs, generate crisp index-finger impulses from a relaxed forearm rather than locking the wrist.",
-      "Sustain seamless bow speed through octave shifts so the operatic cantilena sings smoothly across registers."
     ]
   },
   {
@@ -376,16 +346,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派标题炫技随想曲 · Programmatic Caprice",
     "detailedIntro": "《E 大调第 9 号随想曲「狩猎」》（La Chasse）曾被舒曼改编为著名的钢琴音乐会练习曲，是帕格尼尼最具画面感的双音杰作。原谱在 A、E 两弦上标示“模仿长笛”（Sulla tastiera），以甜美灵动的三度、五度与六度双音吹奏田园牧歌；随即跳至 G、D 两弦标示“模仿圆号”，奏出雄浑嘹亮的狩猎号角，全曲 1,119 个音符中蕴含 332 处双音与和弦对比。",
-    "detailedIntroEn": "Nicknamed \"La Chasse\" (\"The Hunt\") and famously transcribed by Robert Schumann, Paganini’s Caprice No. 9 in E Major turns the solo violin into a miniature wind ensemble across 332 double stops and chords. Paganini explicitly directs the player to imitate silvery flutes in thirds and sixths on the A and E strings near the fingerboard, answered immediately by brassy hunting horns resonating on the G and D strings.",
     "practiceTips": [
       "拉奏 A/E 弦“长笛”乐句时将触弦点移近指板末端，用轻快浮动的弓速营造通透清甜的木管音色。",
       "切入 G/D 弦“猎号”双音时果断将琴弓拉近琴码并加深起弓咬弦，形成鲜明的铜管号角回声对比。",
       "中段小调快速跳弓与和弦段落需保持弓毛紧贴中弓弹性点，使每个双音和声同步清脆发声。"
-    ],
-    "practiceTipsEn": [
-      "Float the bow slightly toward the fingerboard with airy speed on the A and E strings to capture Paganini’s silvery flute timbre.",
-      "Shift the contact point decisively toward the bridge with firm initial bite on the G and D strings for the resonant hunting-horn calls.",
-      "In the minor middle section, keep spiccato and ricochet double stops centered near the balance point so both strings speak simultaneously."
     ]
   },
   {
@@ -437,16 +401,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派无伴奏复调炫技随想曲 · Polyphonic Caprice",
     "detailedIntro": "《C 大调第 11 号随想曲》以温暖虔诚的多声部管风琴圣咏拉开帷幕：独奏小提琴通过细腻的三音、四音和弦与双音留音编织出宛如弦乐四重奏的和声织体；进入中段 Presto 后骤然化作充满活力的附点跳弓与旋转六连音炫技风暴，尾声重返宁静崇高的圣咏主题，全谱保留 109 处真实复调和弦。",
-    "detailedIntroEn": "Paganini’s Caprice No. 11 in C Major opens with a luminous, hymn-like Andante Prelude scored in rich three- and four-part contrapuntal chords reminiscent of a string quartet chorale (109 chord onsets total). Without warning, a mercurial Presto erupts in crisp dotted rhythms and whirling sextuplet string crossings before the serene polyphonic chorale returns to close the arch.",
     "practiceTips": [
       "圣咏段的三四音和弦应以柔和长弓连贯折转，重点突出最高音域的主旋律歌唱线，避免断成干涩的切分块。",
       "中段 Presto 附点十六分音符配三十二分音符切勿拖泥带水，利用手腕弹性让短音干净利落地贴入下一拍重音。",
       "再现 Tempo I 时迅速平复右臂呼吸与弓速，恢复温暖宽厚的圣咏共鸣。"
-    ],
-    "practiceTipsEn": [
-      "Connect the Andante chorale chords with supple, unhurried bow rolls so the top soprano line floats continuously like a quartet melody.",
-      "Keep the dotted rhythms in the Presto razor-crisp, never letting them sag into lazy triplets alongside the neighboring sextuplets.",
-      "Settle your right-arm weight immediately upon returning to Tempo I so the closing hymn regains its calm, organ-like warmth."
     ]
   },
   {
@@ -503,16 +461,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派标题炫技随想曲 · Programmatic Caprice",
     "detailedIntro": "《降 B 大调第 13 号随想曲》因开篇一连串诡秘诙谐的连弓半音下行平行三度双音与随后低音区沉重的八度狂笑，被后世冠以「魔鬼的笑声」（The Devil’s Laughter）之名。全曲在 272 处双音考验左手三度、六度、八度半音把位微调极限的同时，于 g 小调中段掀起疾风般的十六分音符跑动，戏剧性格独树一帜。",
-    "detailedIntroEn": "Famous worldwide as \"The Devil’s Laughter,\" Paganini’s Caprice No. 13 in B-flat Major derives its eerie, chuckling character from slurred chromatic descents in parallel thirds answered by sardonic octave bursts across 272 double stops. A fiery G-minor middle episode of relentless sixteenth-note string crossings provides virtuosic contrast before the uncanny chromatic laughter returns.",
     "practiceTips": [
       "半音下行三度双音切忌手指死按指板拖出混浊滑音，应在指尖微抬的瞬间同步整手平滑下移半音。",
       "降 B 大调与 g 小调富含降号空弦参照较少的音程，建议先固定低音声部核对纯五度与大三度谐振。",
       "中段高速十六分音符跑句需收窄右腕换弦摆幅，确保颗粒紧实且不抢拍。"
-    ],
-    "practiceTipsEn": [
-      "Lighten fingertip pressure slightly during the chromatic parallel-third glides so each semitone step sounds articulate rather than smeared.",
-      "Check flat-key double-stop intonation systematically from the lower voice upward, where fewer open-string resonances are available.",
-      "Keep wrist motion compact and close to the string crossings in the G-minor middle episode to maintain crisp rhythmic drive."
     ]
   },
   {
@@ -568,16 +520,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派多音和弦随想曲 · Chordal Caprice",
     "detailedIntro": "《降 E 大调第 14 号随想曲》是小提琴文献中最纯粹的三、四音柱式和弦礼赞。在威武挺拔的进行曲附点节奏中，全曲 944 个音符共汇聚 280 次多音和弦齐奏：由于调性设在三个降号的降 E 大调，绝大部分三音与四音和弦无法依赖空弦，必须由左手四个手指在四根弦上精准搭起立体拱桥，音响气势如整支铜管军乐队齐奏。",
-    "detailedIntroEn": "Caprice No. 14 in E-flat Major is Paganini’s ultimate study in three- and four-note chord projection, packing 280 multi-stop chord attacks into 944 notes like a blazing brass fanfare. Because the key of E-flat major offers almost no open-string shortcuts, the left hand must sculpt freestanding three- and four-finger chordal arches across the fingerboard while the bow draws resonant, bell-like attacks.",
     "practiceTips": [
       "拉奏密集三四音和弦切勿垂直往下硬砸琴弦，应以横向充沛弓速带动顺畅的低弦至高弦弧线，让琴板充分振动。",
       "降 E 大调和弦常需同一手指横按纯五度或四指并列高拱，务必在弓毛触弦前提前半拍摆好左手和弦框架。",
       "连续弓根下弓和弦之间利用提弓回落的自然圆周惯性，避免右肩和手肘肌肉僵死。"
-    ],
-    "practiceTipsEn": [
-      "Draw horizontal bow speed across the strings rather than crushing vertically—clean sideways motion produces brassy resonance instead of scratch.",
-      "Pre-set all three or four left-hand fingers slightly ahead of each chord attack, checking stopped fifths carefully in three-flat harmony.",
-      "Use circular frog-retake rebounds between consecutive down-bow fanfare chords so the right shoulder stays loose and buoyant."
     ]
   },
   {
@@ -629,16 +575,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派无伴奏炫技随想曲 · Virtuoso Caprice",
     "detailedIntro": "《e 小调第 15 号随想曲》以庄重宽广的 Posato 序奏开篇，高把位八度双音旋律在空旷音域中回荡出深邃高贵的歌剧宣叙气息；随后转入灵巧明快的 Allegro 主部，连弓折返跑句、清脆连顿弓与双音和声穿插辉映，全曲完整收录 159 处双音与多音和弦。",
-    "detailedIntroEn": "Opening with a noble Posato introduction in soaring high-position octaves, Paganini’s Caprice No. 15 in E Minor unfolds like an operatic scena before plunging into an agile Allegro of slurred arpeggios, crisp flying staccato, and 159 multi-stop harmonies.",
     "practiceTips": [
       "序奏高把位八度需保持左手手掌框架恒定，让大臂带动整手在指板上顺滑定位。",
       "进入 Allegro 后把注意力转向右手指尖对弓杆的微控，使连弓与连顿弓在同一弓段内从容转换。",
       "快速琶音过弦时保持左手指尖提前预留，避免换弦瞬间出现左手滞后杂音。"
-    ],
-    "practiceTipsEn": [
-      "Move the entire forearm and hand frame as one unit during the high-position octave introduction.",
-      "In the Allegro, use nimble finger-flexibility on the bow stick to transition seamlessly between smooth slurs and crisp staccato.",
-      "Prepare left-hand fingers slightly ahead of string crossings so arpeggiated harmonies ring cleanly."
     ]
   },
   {
@@ -690,16 +630,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派无伴奏炫技随想曲 · Perpetual Motion Caprice",
     "detailedIntro": "《g 小调第 16 号随想曲》（Presto）是帕格尼尼笔下最凌厉紧凑的无穷动风暴：从第一个十六分音符直至终末主和弦，715 个音符在 3/4 拍中全程疾驰、无一处休止。频繁突袭的不规则跨弦重音打破了常规三拍子惯性，在单旋律线条中折射出凌厉的低音支点与高音旋律隐伏复调。",
-    "detailedIntroEn": "A breathless tempest from first bar to last, Paganini’s Caprice No. 16 in G Minor (Presto) hurtles through 715 uninterrupted sixteenth notes without a single rest. Fierce displaced accents on wide string-crossing leaps carve out dramatic compound-melody bass anchors against blazing scalar flights.",
     "practiceTips": [
       "将练习焦点放在中弓约十厘米的黄金区间，靠前臂平顺往复发力，仅在突强音（sf）瞬间用食指给予极短爆发咬弦。",
       "g 小调和声小调中的 E♭ 与 F♯ 构成增二度，高速跑动时注意二指与三指间距拉伸到位而不带起整手紧张。",
       "先以四音一组的虚线节奏型变奏慢练跨弦大跳，彻底消除换弦棱角后再恢复恒定急板。"
-    ],
-    "practiceTipsEn": [
-      "Confine the basic détaché stroke to a compact zone near the middle of the bow, adding brief index-finger bite only on the accented leaps.",
-      "Measure the augmented-second stretch (E♭ to F♯) cleanly from a relaxed hand frame without shifting wrist alignment.",
-      "Practice wide string crossings in dotted rhythmic groupings at half tempo first to synchronize left fingers with right-arm elevation changes."
     ]
   },
   {
@@ -755,16 +689,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派双音炫技随想曲 · Double-Stop Caprice",
     "detailedIntro": "《C 大调第 18 号随想曲》先以极具戏剧性的 G 弦独奏慢板（Sul G）开场，在单根低音弦上展现出男中音般的浓郁共鸣；紧接着骤然切入灿烂轻快的 6/8 拍「库朗特舞曲」（Corrente: Allegro），一连串令人目眩的高速平行三度双音在指板上轻灵跳跃，全谱 1,069 个音符中多达 399 处双音与和弦。",
-    "detailedIntroEn": "Caprice No. 18 in C Major opens with a dramatic rhetorical introduction played entirely on the G string up into high positions, then bursts into a sparkling 6/8 \"Corrente: Allegro\" driven by 399 rapid parallel-third double stops dancing buoyantly across the fingerboard.",
     "practiceTips": [
       "开篇 G 弦高把位演奏时需将触弦点适度靠近指板一些并保持充沛弓速，防止粗弦高把位发音发闷或破音。",
       "进入库朗特平行三度快板后，左手一、三指与二、四指交替必须像双排琴键般轻快同步起落。",
       "右手在双音 6/8 拍律动中保持每小节两大拍的舞蹈弹性，切忌每颗八分音符平均死压。"
-    ],
-    "practiceTipsEn": [
-      "Give the high-position Sul G introduction generous bow speed slightly away from the bridge so the thick G string speaks warmly without choking.",
-      "Train the alternating 1–3 and 2–4 finger pairs in the Corrente to drop and release as synchronized units.",
-      "Shape the 6/8 double-stop dance around two buoyant dotted-quarter pulses per bar rather than heavy note-by-note accents."
     ]
   },
   {
@@ -820,16 +748,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派田园复调随想曲 · Pastoral Drone Caprice",
     "detailedIntro": "《D 大调第 20 号随想曲》是帕格尼尼最温暖迷人的田园诗篇：首尾两段以绵延不绝的 D4 空弦作为风笛式持续低音（Musette Drone），上方声部在 A 弦与 E 弦高把位舒展优美的三连音与六度双音旋律（共 174 处双音和弦）；中段则转入明快炫技的十六分音符华彩跑动，动静相宜、韵味悠长。",
-    "detailedIntroEn": "One of Paganini’s most enchanting lyrical inspirations, Caprice No. 20 in D Major sustains an unbroken open-D bagpipe drone beneath a warm, singing upper voice in high-position A-string cantilenas and double stops (174 multi-stop events), framing a sparkling sixteenth-note virtuoso middle episode.",
     "practiceTips": [
       "维持 D 空弦持续音与 A 弦高把位旋律同响时，左手手指必须高立垂直落弦，留出充足拱度以免擦碰振动的 D 弦。",
       "右手弓毛在 D、A 两弦平面上分配重量要“轻空弦、重按弦”，让高把位旋律声部自然浮现于风笛低音之上。",
       "中段快速十六分音符走句注重每拍首音的指尖清晰度，尾声重回持续低音时放缓呼吸营造田园余晖。"
-    ],
-    "practiceTipsEn": [
-      "Arch the left-hand fingers steeply on the A string so the underside of the fingertips never brushes the vibrating open-D drone.",
-      "Tilt bow weight slightly toward the stopped A-string melody so the singing upper line projects warmly above the open-D pedal.",
-      "Articulate the agile middle episode with light, crystalline finger action before settling smoothly back into the pastoral drone."
     ]
   },
   {
@@ -881,16 +803,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1805 / pub. 1820",
     "eraOrStyle": "浪漫派无伴奏炫技随想曲 · Virtuoso Caprice",
     "detailedIntro": "《F 大调第 22 号随想曲》（Marcato）在首尾乐段展现出古典宫廷舞曲般的风趣与精致，大量双音三度、六度与灵巧的三十二分音符装饰回音交织出明朗光泽；中段 Minore 则陡然掀起紧凑的跨弦风暴，全曲 1,169 个音符中保留 198 处真实双音与三音和弦。",
-    "detailedIntroEn": "Paganini’s Caprice No. 22 in F Major pairs a poised, witty Marcato outer section rich in double-stop thirds, sixths, and sparkling ornamental turns (198 multi-stop events across 1,169 notes) with a fiery Minore middle episode of dramatic cross-string leaps.",
     "practiceTips": [
       "主部双音间的三十二分音符装饰音要紧贴拍点、轻盈弹射，切勿拖慢 3/4 拍 Marcato 的明快律动。",
       "F 大调含 B♭，双音六度转换时注意低音手指与高音手指之间大小六度的半音指距切换。",
       "Minore 段落跨弦时让右臂提前贴近目标弦平面，保证低音与高音两条隐伏声部线条同样清晰。"
-    ],
-    "practiceTipsEn": [
-      "Snap the thirty-second-note ornamental turns cleanly inside the beat without delaying the buoyant 3/4 Marcato pulse.",
-      "Track major- versus minor-sixth finger spacing carefully around B♭ in F-major double stops.",
-      "Anticipate string-plane shifts in the Minore so both low bass anchors and high melodic peaks ring with equal clarity."
     ]
   },
   {
@@ -947,16 +863,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1807 / pub. 1820",
     "eraOrStyle": "浪漫派无伴奏炫技巅峰 · Crowning Virtuoso Caprice",
     "detailedIntro": "压轴整部《24 首无伴奏小提琴随想曲》的《a 小调第 24 号随想曲》是音乐史上最具传奇色彩的炫技丰碑，其凌厉干脆的 2/4 拍主题先后激发了李斯特、勃拉姆斯、拉赫玛尼诺夫与卢托斯瓦夫斯基创作传世变奏巨作。本完整原谱一音不删地收录了主题、全部 11 段变奏与大调终曲（共 1,708 个音符、261 处双音及三四音和弦）：涵盖飞跳琶音、忧郁八度（第 3 变奏）、半音飞驰（第 4 变奏）、平行三度与十度对歌（第 6 变奏）、密集三四音柱式和弦风暴（第 8 变奏）、著名的左右手交替拨奏音型（第 9 变奏）、极高把位歌唱（第 10 变奏）以及辉煌壮丽的 A 大调终曲。",
-    "detailedIntroEn": "Crowning Niccolò Paganini’s Op. 1 and inspiring immortal variations by Liszt, Brahms, Rachmaninoff, and Lutosławski, Caprice No. 24 in A Minor stands as the ultimate touchstone of violin artistry. Presented here completely unabridged—Tema, all eleven Variations, and the A-major Finale (1,708 notes with 261 authentic double, triple, and quadruple stops)—it traverses flying spiccato arpeggios, brooding octaves (Var. 3), chromatic flights (Var. 4), singing parallel thirds and tenths (Var. 6), four-string chordal barrages (Var. 8), the famous left-hand pizzicato variation (Var. 9), stratospheric cantabile (Var. 10), and blazing finale arpeggios reaching high E7.",
     "practiceTips": [
       "主题每小节第一拍八分音符后的半拍休止是全曲弹性核心：利用这半拍轻巧将弓提回中弓平衡点，使第二拍四个十六分音符颗粒清脆。",
       "面对第 3 变奏八度、第 6 变奏十度与第 8 变奏密集三四音和弦，务必保持左手拇指随把位松弛滑动，用横向弓速拉出通透共鸣而非蛮力压弦。",
       "在第 10 变奏与终曲冲上 E 弦极高把位（C7–E7）时，半音指距窄如毫厘，需减轻指尖按压力度并以贴近琴码的快速运弓激发泛音光泽。"
-    ],
-    "practiceTipsEn": [
-      "Use the eighth-note rest on the upbeat of beat 1 in the Tema to rebound lightly to the bow’s balance point before launching the four crisp sixteenth notes.",
-      "Across the polyphonic landmarks—Variation 3 octaves, Variation 6 thirds and tenths, and Variation 8 three- and four-note chords—keep the left thumb mobile and draw fast horizontal bow strokes rather than vertical crunch.",
-      "In Variation 10 and the A-major Finale ascending to high E7, lighten left-finger pressure on the ultra-narrow semitones and play close to the bridge with focused speed."
     ]
   },
   {
@@ -1012,16 +922,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1796",
     "eraOrStyle": "法国学派经典弓法教材 · French Violin School Etude",
     "detailedIntro": "罗道夫·克莱采尔于 1796 年创作的《42 首练习曲或随想曲》被誉为“小提琴家的圣经”，而这首《C 大调第 2 号练习曲》（以标志性的 C5–E5–G5–F5–E5–F5–D5–E5 级进盘旋开篇）更是全世界每位小提琴学子锤炼右手运弓的必经之路。本谱据 1894 年纽约施尔默（G. Schirmer, Plate 11715）公版原谱完整收录全部 25 小节（393 个十六分音符），从明亮的 C 大调自然延展至属调 G 大调、关系小调 a 小调及下属调色彩，结构精炼而充满古典呼吸。",
-    "detailedIntroEn": "Composed around 1796 by Paris Conservatoire pioneer Rodolphe Kreutzer, Etude No. 2 in C Major—instantly recognizable from its opening C5–E5–G5–F5–E5–F5–D5–E5 sixteenth-note contour—is the universal cornerstone of modern bow technique. Engraved complete from the 1894 G. Schirmer Urtext edition (25 bars, 393 notes), its clean harmonic journey through G major, A minor, and F major provides the definitive canvas for détaché, martelé, and slurred bowing variations.",
     "practiceTips": [
       "先用上半弓（中弓至弓尖）拉奏饱满连贯的分弓，依靠小臂如钟摆般顺畅开合，确保琴弓始终与琴码完全平行。",
       "进入升 F、升 G 与降 B 的转调乐句时，提前让左手手指预备半音指距，在高速十六分音符中做到换把无痕迹。",
       "熟练原谱分弓后，可依次套用“两连两分”、“一分三连”及中弓跳弓变奏，全面激活右腕与手指的协同弹性。"
-    ],
-    "practiceTipsEn": [
-      "Master the study first in broad upper-half détaché, letting the forearm open and close smoothly from the elbow while keeping the hair strictly parallel to the bridge.",
-      "Prepare F♯, G♯, and B♭ accidentals early in the left hand so the modulations through G major, A minor, and F major ring without pitch slides.",
-      "Once evenness is secure, cycle through Kreutzer’s classic bowing variants (two-slurred/two-separate, one-separate/three-slurred, and spiccato)."
     ]
   },
   {
@@ -1073,16 +977,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1796",
     "eraOrStyle": "法国学派经典弓法教材 · French Violin School Etude",
     "detailedIntro": "克莱采尔《C 大调第 6 号练习曲》是小提琴重顿弓（Martelé）训练的最高典范。在宽阔的 12/8 拍中，音符以大幅度分解和弦自浑厚的 G3 空弦一路攀升至璀璨高把位，每一弓都要求在起音前先凝聚清晰的琴毛咬弦感（Pinch），随即在一瞬间果断释放弓速并留出干净休止共鸣。",
-    "detailedIntroEn": "Kreutzer’s Etude No. 6 in C Major (12/8 Moderato) is the classic conservatory study for incisive martelé bowing across sweeping arpeggio leaps spanning from open G3 to the upper fingerboard. Every eighth note demands a crisp pre-attack pinch of the hair, an instantaneous horizontal release, and complete relaxation between strokes.",
     "practiceTips": [
       "每拉完一弓顿弓必须在弓毛停稳的瞬间彻底松开右手食指压力，绝不能带着死压去准备下一音，否则声音会干瘪刺耳。",
       "在跨弦大跳的停顿间隙内提前把右手肘调整到下一根目标弦的平面上，做到“先换弦、再发声”。",
       "高把位大跳音阶爬升时目光与听觉提前锁定顶音位置，保持左手拇指紧随手掌上移。"
-    ],
-    "practiceTipsEn": [
-      "Release index-finger pressure completely the instant each martelé stroke stops; holding pressure during the silence chokes the violin’s ring.",
-      "Pivot the right elbow silently onto the new string plane during the micro-pause between martelé notes before launching the next attack.",
-      "Keep the left thumb advancing fluidly beneath the neck on the sweeping climbs into high positions."
     ]
   },
   {
@@ -1134,16 +1032,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1796",
     "eraOrStyle": "法国学派经典技术教材 · French Violin School Etude",
     "detailedIntro": "《E 大调第 8 号练习曲》以绵延起伏的 6/8 拍分解和弦贯穿全曲 56 小节（661 个音符）。由于四个升号的调性几乎排除了 G、D、A 空弦在主三和弦中的依赖，左手必须在第一把位至高把位的连续切换中建立极其稳固的四指手型框架，是打通全指板音准与四弦圆润过渡的核心练习曲。",
-    "detailedIntroEn": "Spanning 56 measures (661 notes) in radiant four-sharp E major, Kreutzer’s Etude No. 8 drives continuous 6/8 broken-chord waves across all four strings and high positions. Because E major largely bypasses open-string crutches, the study builds rock-solid left-hand frame geometry alongside fluid, rounded string crossings.",
     "practiceTips": [
       "把每半小节六个音作为一个完整的和弦手型来思考，手指尽可能在弦上成组保留，以检验三度与四度音程框架。",
       "升 D、升 F、升 G、升 C 四个升号处贴紧高半音导音倾向，使 E 大调色彩清亮通透。",
       "右手跨越四弦拉奏琶音时走平滑弧线而非折线，避免换弦处产生突兀棱角。"
-    ],
-    "practiceTipsEn": [
-      "Group each six-note arpeggio figure as a single left-hand chordal hand frame, keeping fingers down wherever possible to stabilize intonation.",
-      "Place leading tones (D♯, G♯, and secondary sharps) cleanly high toward their resolutions for a radiant E-major ring.",
-      "Guide the right arm in smooth, continuous arcs across the four strings rather than angular step-by-step jerks."
     ]
   },
   {
@@ -1195,16 +1087,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1796",
     "eraOrStyle": "法国学派左手技术教材 · French Violin School Etude",
     "detailedIntro": "长达 102 小节、共计 1,166 个音符的克莱采尔《F 大调第 9 号练习曲》，是一场针对左手手指独立性与放松耐力的马拉松试炼。乐曲通过密集重复的二度、三度回旋音型，在不同把位轮番锤炼每一对相邻手指（尤其是最薄弱的三指与四指），要求在漫长连弓下依然粒粒均匀、毫无粘连。",
-    "detailedIntroEn": "Unfolding across 102 measures and 1,166 notes, Kreutzer’s Etude No. 9 in F Major is the definitive endurance marathon for left-hand finger independence. Persistent oscillating neighbor figures systematically work every adjacent finger pair—especially the third and fourth fingers—across positions under long, unforgiving slurs.",
     "practiceTips": [
       "练习此曲最大的忌讳是用力死敲指板：重点关注手指“敏捷抬离”的弹性，指尖只需最小必要重量触弦，小臂才能持久不酸。",
       "当音型移入三指与四指交替时，把左手肘适度向内微送，使小指呈自然圆拱站立于弦正上方。",
       "长连弓分配必须像刻度尺般均匀，不在左手费力处无意间加快弓速。"
-    ],
-    "practiceTipsEn": [
-      "Focus on brisk, elastic finger release from the base knuckle rather than hammering downward—minimal stop weight prevents forearm fatigue over 102 bars.",
-      "Bring the left elbow slightly inward during 3–4 finger oscillations so the pinky drops from a curved arch instead of collapsing flat.",
-      "Keep bow speed steady across long slurs, resisting the reflex to rush the bow whenever the left hand works hard."
     ]
   },
   {
@@ -1256,16 +1142,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1796",
     "eraOrStyle": "法国学派经典换弦教材 · French Violin School Etude",
     "detailedIntro": "《A 大调第 13 号练习曲》是《克莱采尔 42 首》中最富音乐魅力的篇章之一（完整 87 小节，1,355 个音符）。绵延不断的十六分音符连弓波浪在相邻两弦与三弦间轻柔起伏，层层推进的半音模进与挂留和声听似巴赫《E 大调无伴奏组曲前奏曲》的浪漫回响，要求左手始终以多音和弦手型成组预按。",
-    "detailedIntroEn": "Beloved for its radiant harmonic poetry across 87 measures (1,355 notes), Kreutzer’s Etude No. 13 in A Major weaves undulating slurred bariolage waves reminiscent of Bach’s solo preludes. Chromatic voice-leading unfolds inside broken chords that require the left hand to hold complete double- and triple-stop voicings simultaneously.",
     "practiceTips": [
       "把每小节分解音型直接合并成双音或三音和弦慢拉一遍：左手必须全程保留共鸣指，绝不可按完一个抬一个。",
       "右手波浪换弦完全依靠手腕与手指的柔顺微动完成，大臂保持在相邻两弦之间的中间平面不动。",
       "倾听每小节和声内部的半音导音走向，用弓速深浅勾勒出浪潮般的渐强与收拢。"
-    ],
-    "practiceTipsEn": [
-      "Practice blocking every broken figure first as simultaneous double or triple stops, keeping fingers planted across strings throughout each harmony.",
-      "Generate the undulating bariolage from supple wrist oscillation while keeping the upper arm poised quietly on the shared midpoint plane.",
-      "Bring out the inner chromatic voice-leading with subtle bow-speed swells and tapers across harmonic sequences."
     ]
   },
   {
@@ -1317,16 +1197,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1796",
     "eraOrStyle": "法国学派双音技术教材 · Double-Stop Octave Etude",
     "detailedIntro": "克莱采尔《g 小调第 24 号练习曲》（Allegro energico）是小提琴八度双音技术的里程碑教材：全曲 46 小节、1,392 个音符由 696 组纯八度双音一气呵成。从浑厚的 G3–G4 空弦八度出发，音阶与分解和弦在全指板大步流星地上下驰骋，锤炼左手一、四指刚柔并济的八度手架与双弦洪亮均衡的共鸣。",
-    "detailedIntroEn": "Kreutzer’s Etude No. 24 in G Minor (Allegro energico) is a powerhouse monument to octave technique: every single onset across its 46 measures (1,392 notes, 696 simultaneous double stops) is a resonant pure octave. Marching from the G3–G4 foundation up into brilliant upper positions, it forges an unshakable 1–4 hand frame and balanced two-string projection.",
     "practiceTips": [
       "八度移把时耳朵先追踪低音一指（向导指），同时记住把位越高指板半音越窄，一、四指距离必须随之上收微缩。",
       "左手二、三指轻柔悬空贴近一指，切勿高高翘起导致手背肌腱紧绷而影响滑移速度。",
       "右手将弓毛稳稳压在两根相邻琴弦的等分平面上，稍微多照顾低音粗弦一点重量，八度融合感便会倍增。"
-    ],
-    "practiceTipsEn": [
-      "Lead every shift audibly and physically with the first finger while progressively narrowing the 1–4 span as you climb higher up the fingerboard.",
-      "Keep the unused second and third fingers relaxed close above the strings—lifting them high locks the back of the hand.",
-      "Balance bow weight slightly toward the thicker lower string on the shared double-stop plane for an organ-like blended octave."
     ]
   },
   {
@@ -1378,16 +1252,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1796",
     "eraOrStyle": "法国学派复调双音教材 · Polyphonic Double-Stop Etude",
     "detailedIntro": "自第 32 首起，《克莱采尔 42 首练习曲》正式迈入无伴奏复调双音殿堂，为演奏巴赫无伴奏奏鸣曲与赋格奠定直接根基。这首《F 大调第 32 号练习曲》（Andante，44 小节，含 145 处双音）以优美宁静的二声部对位写成：当一个声部保持悠长支点音时，另一声部在邻弦从容级进并制造动人的二度、七度挂留解决。",
-    "detailedIntroEn": "Inaugurating Kreutzer’s celebrated closing cycle of eleven polyphonic double-stop studies—the direct gateway to Bach’s solo sonatas—Etude No. 32 in F Major (Andante, 44 bars, 145 double stops) teaches true two-voice independence as one voice sustains long pedal tones while its partner weaves lyrical stepwise counterpoint and expressive suspensions.",
     "practiceTips": [
       "按住持续长音的手指指尖必须竖直立稳，绝不能随另一声部手指的起落而晃动或碰哑邻弦。",
       "细心倾听二度紧邻双音向三度、七度挂留音向六度解决时的张力消融，让和声呼吸自然推动乐句。",
       "当动声部换指时，右手运弓切忌随之出现抖动重音，保持两条声部如同两把小提琴般独立平稳。"
-    ],
-    "practiceTipsEn": [
-      "Plant the sustaining finger vertically on its tip so it stays rock-steady and clears the neighboring string while the moving voice articulates.",
-      "Lean expressively into the major/minor second and seventh suspensions before resolving them cleanly into consonant thirds and sixths.",
-      "Keep bow speed completely unruffled by left-hand finger motion in the active voice so the held voice never hiccups."
     ]
   },
   {
@@ -1439,16 +1307,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1796",
     "eraOrStyle": "法国学派复调双音教材 · Polyphonic Double-Stop Etude",
     "detailedIntro": "《F 大调第 33 号练习曲》（Andante）在全部 58 小节中几乎每一个音点都由温暖丰满的双音构成（684 个音符、342 组双音）。与技巧炫耀型练习曲不同，它像一首庄重圣洁的弦乐二重奏慢板，极度考验演奏者在双音换指、换把与换弓瞬间消除一切缝隙的歌唱功底。",
-    "detailedIntroEn": "Across 58 serene measures where virtually every event is a resonant double stop (684 notes, 342 chords), Kreutzer’s Etude No. 33 in F Major unfolds like a noble string-duet Adagio, demanding seamless legatissimo finger substitutions, warm vibrato continuity, and disciplined bow economy.",
     "practiceTips": [
       "换双音手型时遵循“留指先行”原则：若有共用手指或同弦滑移指，务必保持在弦上做桥梁，切忌两指同时跳空。",
       "双弦耗弓量远大于单弦，起弓即需控制缓慢而深沉的贴弦密度，为长乐句后半程留足余弓。",
       "在长时值双音上加入舒缓宽广的手臂与手腕复合揉弦，避免因按双音过紧而使声音僵直。"
-    ],
-    "practiceTipsEn": [
-      "Connect consecutive double stops via guide-finger bridges whenever one finger remains on the same string—never lift both fingers into thin air unnecessarily.",
-      "Conserve bow from the very frog with dense, slow contact, as sustaining two vibrating strings demands steady core weight.",
-      "Cultivate a relaxed, continuous vibrato through sustained sixths and thirds by releasing excess thumb counter-pressure."
     ]
   },
   {
@@ -1500,16 +1362,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1796",
     "eraOrStyle": "法国学派复调双音教材 · Polyphonic Double-Stop Etude",
     "detailedIntro": "克莱采尔《D 大调第 34 号练习曲》以精神抖擞的进行曲气魄，在 52 小节内连续铺开多达 755 组十六分音符双音（共 1,551 个音符）。明亮的 D 大调激发小提琴全部空弦泛音共鸣，任何一丝音准偏差都会在双弦差音中暴露无遗，是通往浪漫派大型协奏曲双音华彩的必练重器。",
-    "detailedIntroEn": "Radiant and relentless, Kreutzer’s Etude No. 34 in D Major marches through 755 sixteenth-note double stops across 52 measures (1,551 notes). Set in the violin’s most resonant key, it exposes every nuance of third, sixth, and perfect-fourth intonation while building concerto-level double-stop stamina.",
     "practiceTips": [
       "利用 D 大调丰富的 G、D、A、E 空弦共鸣逐拍慢速校音，直到双音拉响时琴箱产生浑厚的第三差音共鸣。",
       "连续双音跑动中最怕左手虎口越拉越紧：每四小节利用拍头自然重音微松拇指，让手指靠自重敏捷起落。",
       "右手分弓保持短促有弹性的中弓擦弦，保证上下两根琴弦的十六分音符起音整齐划一。"
-    ],
-    "practiceTipsEn": [
-      "Tune each double-stop harmony slowly against D major’s sympathetic open strings until the instrument rings freely.",
-      "Guard against creeping left-thumb squeeze over 755 consecutive double stops by micro-releasing thumb tension at four-bar phrase boundaries.",
-      "Use an articulate, buoyant middle-bow détaché so both strings speak together cleanly on every sixteenth note."
     ]
   },
   {
@@ -1565,16 +1421,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1796",
     "eraOrStyle": "法国学派无伴奏赋格压轴篇 · Solo Violin Fugue",
     "detailedIntro": "作为整卷《克莱采尔 42 首练习曲》的终极压轴之作，《d 小调第 42 号练习曲》是一首气势恢宏、结构严谨的 6/8 拍无伴奏小提琴赋格（完整 119 小节，1,203 个音符，包含 401 处双音对位）。冷峻果敢的 d 小调赋格主题先以单声部呈示，随即在属调答题与对题交织中展开多轮转调、紧接段与双音高潮，直接架起通往巴赫《g 小调/C 大调无伴奏赋格》的桥梁。",
-    "detailedIntroEn": "Crowning Rodolphe Kreutzer’s monumental 42 Études, No. 42 in D Minor is a full-scale 119-measure unaccompanied violin Fugue in 6/8 meter (1,203 notes, 401 contrapuntal double stops). From its incisive single-voice subject entry through tonal answers, countersubjects, modulatory episodes, and climactic stretti, it bridges classical French pedagogy directly to J.S. Bach’s solo violin fugues.",
     "practiceTips": [
       "在全谱中标出每一次赋格主题（八分音符同音切入后跳跃展开）进入的位置，无论主题藏在低音弦还是高音弦，都用更饱满的弓压将其清晰托出。",
       "对题伴奏声部应适度收轻并保持流畅弹性，切忌两根弦不分主次地同强同弱，掩盖了复调立体层次。",
       "跨弦双音换把前提前规划保留指支点，让 119 小节赋格建筑保持稳健庄严的节奏脉搏。"
-    ],
-    "practiceTipsEn": [
-      "Identify every entry of the rhythmic fugue subject—whether in the bass string or upper soprano—and lean bow weight toward that string so the polyphonic architecture shines clearly.",
-      "Keep accompanying countersubject voices slightly lighter and buoyant rather than playing both strings at identical volume.",
-      "Plan pivot-finger anchors ahead of double-stop shifts to sustain a poised, inexorable 6/8 pulse across all 119 measures."
     ]
   },
   {
@@ -1629,16 +1479,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1832",
     "eraOrStyle": "浪漫派音乐性练习曲 · Expressive Conservatory Etude",
     "detailedIntro": "法国小提琴教育家马扎斯的《75 首旋律与渐进练习曲》（Op. 36）是连接沃尔法特、开塞与克莱采尔之间最重要的浪漫派桥梁。第一册《特殊练习曲》开篇《G 大调第 1 号》从第一拍起便要求演奏者摆脱机械指法操练，以深沉饱满的全弓呼吸、从容优雅的高把位攀升以及温暖的双音和声塑造法比学派特有的丝绒音色。",
-    "detailedIntroEn": "Bridging Kayser and Kreutzer in the standard conservatory curriculum, Jacques Féréol Mazas’s 75 Études mélodiques et progressives, Op. 36 opens Book 1 (Études spéciales) with this noble G-major study in sustained cantabile tone, expressive shifting up to fifth position, and resonant double-stop cadences.",
     "practiceTips": [
       "长连弓运行至弓尖时主动微微下沉右前臂重量，接近弓根换弓时提前软化手腕关节，使整弓音量浑然如一。",
       "换把滑移过程中保持左手手腕自然平直，依靠前臂整体牵引到位并立即接上温润揉弦。",
       "双音和弦出现时追求“唱出来”而非“敲出来”，让和声自然融入旋律呼吸。"
-    ],
-    "practiceTipsEn": [
-      "Add gentle forearm pronation toward the tip and soften wrist joints approaching the frog so sustained cantabile bows maintain uniform core tone.",
-      "Carry shifts smoothly from the forearm without bending the left wrist, re-engaging warm vibrato the instant the arrival finger settles.",
-      "Blend the double-stop sonorities organically into the melodic line rather than chopping them abruptly."
     ]
   },
   {
@@ -1690,16 +1534,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1832",
     "eraOrStyle": "浪漫派音乐性练习曲 · Expressive Conservatory Etude",
     "detailedIntro": "马扎斯《C 大调第 3 号特殊练习曲》以精神饱满的柱式三音和弦与双音重音统领乐句骨架（全谱 398 个音符中含 28 处多音和弦），穿插以干脆利落的分顿弓与连弓级进音阶，专为锤炼右手果断的起奏爆发力与多弦和弦转换而设。",
-    "detailedIntroEn": "Punctuated by 28 bold double- and triple-stop chords across 398 notes, Mazas’s Étude spéciale No. 3 in C Major develops decisive chordal attacks, crisp martelé articulation, and clean scalar follow-through across strings.",
     "practiceTips": [
       "三音和弦起奏时先将弓毛稳贴低音两弦，一气呵成折向高音两弦并顺势衔接后续八分或十六分音符走句。",
       "顿弓后的短促空隙绝不意味着节奏停滞，心里始终保持敏锐的四拍子内脉冲。",
       "左手按三音和弦时提前在上一拍末尾组好指型，避免临时抓弦造成音准偏低。"
-    ],
-    "practiceTipsEn": [
-      "Plant the hair firmly on the lower pair of strings before rolling briskly onto the upper pair so triple stops ring out cleanly without halting the phrase.",
-      "Maintain a strict internal pulse across martelé silences so scalar pickups enter squarely in time.",
-      "Pre-form three-finger left-hand chord shapes during the preceding beat to prevent flat or scrambled attacks."
     ]
   },
   {
@@ -1751,16 +1589,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1832",
     "eraOrStyle": "浪漫派音乐性练习曲 · Expressive Conservatory Etude",
     "detailedIntro": "《D 大调第 9 号特殊练习曲》宛如一首浓缩的古典协奏曲第一乐章呈示部：威严洪亮的 D 大调三音和弦宣言（共 35 处多音和弦）与温婉抒情的高把位连弓歌唱句频繁对话，教会演奏者在同一乐段内自如切换戏剧性重音与柔美室内乐音色。",
-    "detailedIntroEn": "Reading like a miniature concerto exposition across 495 notes and 35 double/triple stops, Mazas’s Étude spéciale No. 9 in D Major alternates dramatic three-note chordal pronouncements with tender cantabile answers climbing smoothly into upper positions.",
     "practiceTips": [
       "在强奏三音和弦与随后的弱奏（p）抒情连弓之间，迅速把触弦点从贴近琴码稍移向指板，并立即放轻右臂落重。",
       "连续下弓和弦提弓回落时画自然椭圆弧线，让琴弦余振在空中自然延续而不被砸断。",
       "高把位 A 弦与 E 弦抒情句多用指腹柔软触弦，塑造圆润甜美的音色反差。"
-    ],
-    "practiceTipsEn": [
-      "Shift your contact point swiftly from near the bridge on forte triple stops toward the fingerboard for the hushed piano cantabile responses.",
-      "Describe smooth elliptical bow retakes between down-bow chords so open-D and open-A resonances continue ringing.",
-      "Use fleshy fingertip pads with warm vibrato in upper-position lyrical answers to maximize dramatic contrast."
     ]
   },
   {
@@ -1812,16 +1644,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1832",
     "eraOrStyle": "浪漫派复调练习曲 · Polyphonic Conservatory Etude",
     "detailedIntro": "位于马扎斯第一册后半部的《A 大调第 25 号特殊练习曲》是一首货真价实的复调双音进阶重器：全曲 1,015 个音符中包含多达 336 处双音与三音和弦，将优美的法派旋律完全编织进饱满的双声部三度、六度与留音织体之中，为攻克克莱采尔双音系列铺平道路。",
-    "detailedIntroEn": "A major polyphonic milestone in the latter half of Book 1, Mazas’s Étude spéciale No. 25 in A Major weaves 336 double and triple stops through 1,015 notes, embedding expressive French melody inside rich two-voice thirds, sixths, and chordal cadences.",
     "practiceTips": [
       "A 大调双音可充分利用 A4 与 E5 空弦检验纯律和谐度，重点校准升 C、升 F、升 G 作为三音时的明亮度。",
       "在双音与单音走句频繁交替处，右臂提前半拍沉入双弦共享平面，防止单弦过渡到双弦时漏掉低音声部。",
       "左手换把时保留共弦手指作为滑动导轨，保持双声部旋律连绵不断。"
-    ],
-    "practiceTipsEn": [
-      "Reference resonant open A and E strings to tune three-sharp thirds and sixths with pure harmonic ring.",
-      "Settle the bow onto the shared two-string plane just ahead of double-stop entries so lower harmonic voices never drop out.",
-      "Use common-string guide fingers during shifts to preserve legato continuity across all 336 multi-stop events."
     ]
   },
   {
@@ -1880,16 +1706,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1832",
     "eraOrStyle": "浪漫派炫技练习曲 · Bravura Conservatory Etude",
     "detailedIntro": "临近马扎斯第一册《特殊练习曲》收官的《A 大调第 29 号》，以 1,346 个音符和 177 处多音和弦（最高四音齐鸣）展现出准音乐会随想曲的宏阔格局。饱满的四弦和弦滚奏与轻捷飞扬的十六分音符华彩交织推进，全面检验第一册所学的换把、双音与全弓控制能力。",
-    "detailedIntroEn": "Near the close of Mazas’s Book 1, Étude spéciale No. 29 in A Major scales up to concert-caprice proportions across 1,346 notes and 177 double, triple, and quadruple stops, uniting sweeping four-string chord rolls with brilliant sixteenth-note passagework.",
     "practiceTips": [
       "四音和弦折奏时遵循“二加二”圆弧过桥法则，前两根低音弦短促饱满借力，后两根高音弦灿烂延展并无缝接入跑句。",
       "快速跑句紧接多音和弦前不要急促抢拍，留出毫厘弓段预备空间以保证和弦发声通透。",
       "充分发挥 A 大调四根弦的自然泛音共鸣，在开阔指板间拉出舒展大气的法派光泽。"
-    ],
-    "practiceTipsEn": [
-      "Roll quadruple stops smoothly in a balanced two-plus-two arc across the bridge, letting the upper pair ring seamlessly into the ensuing passagework.",
-      "Avoid rushing the final sixteenth notes before big chords; give the left hand a split-second to plant all four fingers cleanly.",
-      "Exploit A major’s rich sympathetic open-string overtones for a spacious, resonant concert tone."
     ]
   },
   {
@@ -1941,16 +1761,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1832",
     "eraOrStyle": "浪漫派辉煌练习曲 · Étude brillante",
     "detailedIntro": "进入马扎斯 Op. 36 第二册《辉煌练习曲》（Études brillantes），音乐风格由室内乐式的细腻转向独奏舞台的光彩夺目。《E 大调第 46 号》在 1,269 个音符中密集镶嵌 240 处双音与三音和弦，明亮的高把位 E 弦歌唱与饱满的双弦伴奏声部相映生辉。",
-    "detailedIntroEn": "From Book 2 (Études brillantes) of Mazas’s Op. 36, Study No. 46 in four-sharp E Major sparkles with soloistic flair across 1,269 notes and 240 double and triple stops, combining radiant upper-register brilliance with rich harmonic support.",
     "practiceTips": [
       "四个升号下的大三度与大六度双音需注意高半音导音与低音基音之间的纯律微调，避免高音偏刺。",
       "“辉煌”（Brillante）音色源于贴近琴码的紧凑弓速与敏锐指尖发声，而非粗暴加压。",
       "在高把位双音与快速单音交替处保持左手手心放松，使指架收放自如。"
-    ],
-    "practiceTipsEn": [
-      "Temper major thirds and sixths carefully in four-sharp E major so bright upper voices ring purely without harshness.",
-      "Achieve a true brillante sheen through focused contact near the bridge and crisp left-finger articulation rather than heavy bow force.",
-      "Keep the left palm supple when alternating between high-position double stops and rapid scalar runs."
     ]
   },
   {
@@ -2002,16 +1816,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1832",
     "eraOrStyle": "浪漫派复调辉煌练习曲 · Polyphonic Étude brillante",
     "detailedIntro": "《降 E 大调第 50 号辉煌练习曲》是马扎斯第二册中复调织体最醇厚深邃的杰作：全曲 1,936 个音符里汇聚了惊人的 811 处双音与三音和弦。在几乎无法借力空弦的降 E 大调中，独奏小提琴宛如两把温暖的中高音提琴深情重奏，对左手纯正手型与听觉内省提出了极高要求。",
-    "detailedIntroEn": "One of the richest contrapuntal studies in Mazas’s Book 2, Étude brillante No. 50 in E-flat Major packs 811 double and triple stops into 1,936 notes. With almost no open-string resonances in three flats, it cultivates true self-reliant double-stop intonation and velvety two-voice phrasing.",
     "practiceTips": [
       "脱离空弦参照的降 E 大调双音最检验左手真实框架：先固定低音一指或二指位置，用耳朵仔细寻找纯净协和共鸣。",
       "811 处双音切忌全程紧握琴颈，必须在每次换把与句逗处主动松开大拇指以保持血液循环顺畅。",
       "运弓追求温暖深沉的圆润贴弦，在三个降号特有的柔和暗金色音色中突出高音声部旋律走向。"
-    ],
-    "practiceTipsEn": [
-      "Without open-string crutches in three flats, anchor the lower finger first and tune each upper interval by ear for beatless consonance.",
-      "Release thumb pressure deliberately at shifts and phrase breaths across all 811 multi-stops to keep the left hand fresh.",
-      "Draw a warm, velvety bow stroke that highlights E-flat major’s mellow color while projecting the upper melodic contour."
     ]
   },
   {
@@ -2070,16 +1878,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1832",
     "eraOrStyle": "浪漫派艺术家音乐会练习曲 · Étude d'artiste",
     "detailedIntro": "马扎斯 Op. 36 第三册原题为《艺术家练习曲——为研习帕格尼尼作品而作的终极预备》（Études d’artistes）。这首《C 大调第 60 号》在 1,216 个音符中密集锻造了 447 处双音及三、四音柱式和弦，气魄宏伟庄严，直接锤炼巴赫恰空与帕格尼尼随想曲所需的四弦立体控音功力。",
-    "detailedIntroEn": "From Book 3 of Mazas’s Op. 36—originally subtitled Études d’artistes as direct preparation for Paganini—Study No. 60 in C Major commands 447 double, triple, and quadruple stops across 1,216 notes, forging symphonic four-string chord projection and polyphonic mastery.",
     "practiceTips": [
       "面对频繁连续的三音与四音和弦，右臂切勿靠耸肩施压，而要借助小臂自然悬垂重量贴近琴码做流畅折转。",
       "当同一手指需在相邻两弦横按纯五度时，将指腹稳稳压在两弦正中，微调手肘角度以校准双弦音高。",
       "始终区分和弦中的主旋律音与和声衬托音，让最高或最低的主导声部连缀成宏伟线条。"
-    ],
-    "practiceTipsEn": [
-      "Channel natural arm weight close to the bridge when rolling successive three- and four-note chords, keeping the right shoulder low and free.",
-      "For stopped fifths inside multi-note chords, center the finger pad squarely across both strings and fine-tune pitch via subtle elbow rotation.",
-      "Shape the leading melodic voice across chord tops so the study projects long architectural lines rather than isolated blocks."
     ]
   },
   {
@@ -2135,16 +1937,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1876",
     "eraOrStyle": "德国学派初级权威教材 · Foundation Violin Etude",
     "detailedIntro": "德国小提琴教育家弗朗茨·沃尔法特（大卫的得意门生）于 1876 年出版的《60 首小提琴练习曲》（Op. 45）百余年来稳居初、中级练习曲之首。开篇《C 大调第 1 号》（217 个音符）以最纯粹的十六分音符级进与分解音型走遍 G、D、A、E 四弦第一把位，是建立标准左手手型框架与笔直运弓轨迹的基石。",
-    "detailedIntroEn": "Published in 1876 by Ferdinand David’s pupil Franz Wohlfahrt, the 60 Studies, Op. 45 remain the world’s premier foundational violin etude book. Study No. 1 in C Major (217 notes) traverses all four strings in first position with crystal-clear stepwise and broken-chord patterns, establishing clean semitone finger spacing and straight middle-bow détaché.",
     "practiceTips": [
       "在每一根弦上明确记住无升降号时的半音紧靠位置（G 弦 2–3 指 B–C、D 弦 1–2 指 E–F、A 弦 1–2 指 B–C、E 弦低 1 指 F），切勿模糊指距。",
       "凡遇到上行或下行的四指音（D、A、E），多与相邻空弦核对同度共鸣，培养不躲避四指的良好习惯。",
       "对着镜子观察琴弓在中弓往返时是否始终与琴码保持平行，小臂自然开合不向身后扯弓。"
-    ],
-    "practiceTipsEn": [
-      "Map the natural semitones (E–F and B–C) clearly on every string before playing—especially the low first finger F4 on the D string and F5 on the E string.",
-      "Check fourth-finger pitches frequently against matching open strings to build a strong, rounded pinky frame.",
-      "Watch in a mirror to ensure your forearm opens and closes smoothly so the bow travels strictly parallel to the bridge."
     ]
   },
   {
@@ -2196,16 +1992,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1876",
     "eraOrStyle": "德国学派初级权威教材 · Foundation Violin Etude",
     "detailedIntro": "《G 大调第 3 号练习曲》（237 个音符）通过轻快活泼的 2/4 拍分解和弦，训练初学者告别“按一指抬一指”的低效动作：当分解三和弦跨越两弦或三弦时，左手手指按和弦结构保留在指板上，右手肘则以圆润弧线顺滑切换琴弦平面。",
-    "detailedIntroEn": "Wohlfahrt’s buoyant 2/4 Etude No. 3 in G Major (237 notes) teaches young violinists to think harmonically: keeping left-hand fingers down in triad formations across strings while guiding the right elbow smoothly through four-string arpeggio crossings.",
     "practiceTips": [
       "拉分解和弦时，只要已按下的手指不妨碍下一音发声，就让它留在原弦上做锚点，既省力又能稳固手架音准。",
       "换弦前提前半个音微调右手肘高度，避免临时用生硬手腕甩弓撞击邻弦。",
       "注意 D 弦高二指 F♯ 与 E 弦正常一指 F♯ 的八度呼应，使 G 大调和声色彩明亮统一。"
-    ],
-    "practiceTipsEn": [
-      "Leave left-hand fingers down inside broken triads wherever possible to anchor your hand frame and stabilize intonation.",
-      "Anticipate string crossings with smooth right-elbow elevation changes rather than abrupt wrist flips.",
-      "Match high-second-finger F♯4 on the D string cleanly with first-finger F♯5 on the E string."
     ]
   },
   {
@@ -2257,16 +2047,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1876",
     "eraOrStyle": "德国学派双音与和弦启蒙教材 · First-Position Chord Etude",
     "detailedIntro": "位于沃尔法特第一册尾声的《G 大调第 28 号练习曲》是无数小提琴学习者人生第一首真正意义上的多音和弦练习曲（全谱 378 个音符中密集编排了 88 处双音及三、四音和弦）。作曲家巧妙借助 G 大调丰沛的空弦共鸣，让学习者在第一把位安全掌握多指立指与琴桥圆弧折奏法则。",
-    "detailedIntroEn": "Standing near the climax of Wohlfahrt’s Book 1 (First Position), Study No. 28 in G Major introduces 88 genuine double, triple, and quadruple stops across 378 notes. By pairing stopped fingers with resonant G, D, A, and E open strings, it teaches clean finger-arch clearance and smooth curved-bridge chord rolling.",
     "practiceTips": [
       "三音与四音和弦折奏时先稳贴低音两弦起弓，顺滑滚向高音两弦，切忌在中间那根弦上砸出刺耳破音。",
       "按弦手指指一关节务必高立成拱形，若指腹塌陷碰到旁边空弦，双音共鸣会立刻发闷。",
       "借助空弦标准音高慢速校准每一组六度、三度与四度和弦，养成用耳朵听和声共鸣的习惯。"
-    ],
-    "practiceTipsEn": [
-      "Break three- and four-note chords smoothly from the lower string pair to the upper string pair without crunching the middle pivot string.",
-      "Keep left-hand base and tip joints well arched so stopped fingers never brush or dampen adjacent ringing open strings.",
-      "Tune every stopped note carefully against its open-string partner until each chord rings clear and beatless."
     ]
   },
   {
@@ -2321,16 +2105,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1876",
     "eraOrStyle": "德国学派第三把位核心教材 · Third-Position Etude",
     "detailedIntro": "沃尔法特 Op. 45 自第 31 首开启第二册，正式带领学习者迈出第一把位、踏入小提琴最温暖常用的第三把位。《C 大调第 31 号练习曲》（313 个音符）全程稳居第三把位，让左手在不急于频繁跳把的前提下，彻底熟悉第三把位四根弦上的自然半音分布与空弦参照体系。",
-    "detailedIntroEn": "Opening Book 2 of Wohlfahrt’s Op. 45, Study No. 31 in C Major (313 notes) is the classic first study entirely in third position. Remaining anchored in third position throughout, it builds reliable hand-frame geography and open-string pitch cross-checks across all four strings.",
     "practiceTips": [
       "在第三把位中，D 弦一指 G4 可与 G 空弦核对八度，A 弦一指 D5 可与 D 空弦核对八度，E 弦一指 A5 可与 A 空弦核对八度——随时用这些天然标尺校准把位。",
       "左手腕保持自然平直，切忌为了够高音而把手掌根部紧贴琴身下方凹槽导致手指僵硬。",
       "第三把位有效振动弦长比第一把位短，运弓触弦点可向琴码微移少许，以保持明亮结实的音质。"
-    ],
-    "practiceTipsEn": [
-      "Cross-check your third-position first finger constantly against open-string octaves (G4 on D, D5 on A, A5 on E) to lock in the frame.",
-      "Keep a straight, relaxed left wrist—do not collapse the palm heel tightly under the violin’s rib.",
-      "Draw the bow slightly closer to the bridge than in first position to match the shorter vibrating string length."
     ]
   },
   {
@@ -2382,16 +2160,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1876",
     "eraOrStyle": "德国学派中级双音教材 · Intermediate Double-Stop Etude",
     "detailedIntro": "《降 B 大调第 53 号练习曲》是沃尔法特第二册中最优美隽永的双音慢板：全曲 176 个音符几乎全部配成温暖和谐的三度与六度双音（共 80 组双音）。舒缓的行板速度给予学习者充裕时间用耳朵细细打磨每一组和声音程，练就柔顺不破音的双弦运弓手感。",
-    "detailedIntroEn": "A gem near the end of Wohlfahrt’s Book 2, Study No. 53 in B-flat Major pairs nearly every note into warm thirds and sixths (80 double stops across 176 notes). Its unhurried Andante pace lets intermediate players refine two-flat double-stop intonation and velvety two-string bow contact.",
     "practiceTips": [
       "每组双音先分拆听准低音与高音，再合并倾听两音是否融合成纯净无拍音的和声共鸣。",
       "在六度双音换指时，利用留在同一根弦上的手指轻滑过渡，避免双手手指全部抬空造成断音。",
       "右手手腕保持柔软负重，让弓毛平稳贴合两弦而不偏向单侧。"
-    ],
-    "practiceTipsEn": [
-      "Tune the lower pitch of each double stop first, then adjust the upper finger until the interval locks in cleanly without beats.",
-      "Keep a guide finger lightly on its string during sixth transitions so double-stop phrases stay connected.",
-      "Let supple right-wrist weight keep the hair resting evenly on both strings throughout long slurs."
     ]
   },
   {
@@ -2443,16 +2215,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1876",
     "eraOrStyle": "德国学派中级总结性双音教材 · Intermediate Double-Stop Etude",
     "detailedIntro": "作为整部《沃尔法特 Op. 45》临近毕业的压轴双音大课，《G 大调第 59 号练习曲》在 667 个音符中编织了 164 处双音和声，将第一、三把位换把、双弦均衡发声与流畅旋律跑句融为一体，标志着演奏者已准备好迈向开塞后半册与马扎斯练习曲。",
-    "detailedIntroEn": "Serving as the penultimate capstone of Wohlfahrt’s Op. 45, Study No. 59 in G Major weaves 164 double stops into 667 notes across first and third positions, uniting multi-stop intonation with agile scalar passagework as a springboard into Kayser and Mazas.",
     "practiceTips": [
       "在单音走句即将切入双音的前半拍，提前把第二个声部的手指准备到弦上方，做到双音同时落地。",
       "利用 G 大调空弦泛音检验一、三把位切换后的音准归位是否精确。",
       "篇幅较长时保持肩膀自然下沉，用均匀呼吸驱动四拍子从容向前。"
-    ],
-    "practiceTipsEn": [
-      "Hover the second finger of each upcoming double stop over its string half a beat early so both pitches speak cleanly together.",
-      "Use G major’s open strings as instant pitch checkpoints after shifts between first and third positions.",
-      "Keep both shoulders relaxed across this extended 667-note study so tone stays warm to the final cadence."
     ]
   },
   {
@@ -2508,16 +2274,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1848",
     "eraOrStyle": "德国学派三大基础教材之一 · Classic Conservatory Etude",
     "detailedIntro": "海因里希·恩斯特·开塞于 1848 年创作的《36 首初、中级渐进小提琴练习曲》（Op. 20）与沃尔法特、克莱采尔并称小提琴基础训练三大支柱。开篇《C 大调第 1 号》（297 个音符）以挺拔明朗的 E5–G5–E5–C5–B4–D5–B4–G4 分解和弦席卷四弦，要求右手摆脱局促小弓，拉出宽阔通透的大分弓音响。",
-    "detailedIntroEn": "Standing alongside Wohlfahrt and Kreutzer as one of violin pedagogy’s three foundational pillars, Heinrich Ernst Kayser’s 36 Etudes, Op. 20 (1848) opens with this vigorous C-major study (297 notes). Its sweeping broken-chord and scale patterns across all four strings cultivate generous grand détaché tone and clean string crossings.",
     "practiceTips": [
       "大胆用开上半弓乃至三分之二全弓，让右前臂舒展推拉，切忌缩在几厘米弓段内局促蹭弦。",
       "左手手指落弦要有清脆弹性，尤其在下行跨弦音阶时，低音弦上的手指必须提前于弓毛到位。",
       "可配合两音一连、四音一连与重顿弓变奏练习，打牢开塞全套的弓法根基。"
-    ],
-    "practiceTipsEn": [
-      "Use generous bow length in the upper two-thirds of the stick, extending the forearm freely rather than scrubbing with a cramped stroke.",
-      "Place left-hand fingers slightly ahead of descending string crossings so lower strings speak crisply on contact.",
-      "Supplement plain détaché with two-note slurs, four-note slurs, and martelé variants to maximize bow control."
     ]
   },
   {
@@ -2569,16 +2329,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1848",
     "eraOrStyle": "德国学派经典进阶教材 · Classic Conservatory Etude",
     "detailedIntro": "开塞《降 B 大调第 7 号练习曲》（488 个音符）以铿锵有力的三音、四音柱式和弦锚定乐句开端（全曲含 13 处多音和弦），随即展开流畅紧凑的十六分音符走句，既强化了两个降号调性下无空弦依托的和弦立指准确度，又锻炼了右手大弓和弦与灵巧分弓之间的敏捷收放。",
-    "detailedIntroEn": "Kayser’s Etude No. 7 in B-flat Major (488 notes) punctuates brisk sixteenth-note passagework with 13 decisive double, triple, and quadruple stops, training secure flat-key chordal hand frames alongside agile bow recovery.",
     "practiceTips": [
       "降 B 大调中按四弦和弦需格外留心 A 弦低一指 B♭ 与 E 弦低一指 F 的后退位置，避免整个手架被高音手指带偏偏高。",
       "拉完下弓四音和弦后顺势停在上半弓衔接紧随其后的十六分音符分弓，无需每次僵硬抢回弓根。",
       "十六分音符跑动保持拍点稳健，和弦重音果断而不拖拍。"
-    ],
-    "practiceTipsEn": [
-      "Anchor low-first-finger B♭ and F securely when forming three- and four-note chords in B-flat major so the hand frame does not creep sharp.",
-      "Stay comfortably in the upper half of the bow for the sixteenth-note runs immediately following down-bow chords.",
-      "Deliver chord attacks briskly inside the pulse without stalling the rhythmic momentum."
     ]
   },
   {
@@ -2630,16 +2384,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1848",
     "eraOrStyle": "德国学派经典进阶教材 · Classic Conservatory Etude",
     "detailedIntro": "步入《开塞》中册的《降 E 大调第 14 号练习曲》（597 个音符，含 14 处双音与三音和弦）具有浓郁的贝多芬英雄调性气质。有力度的三音和弦重音与跨把位十六分音符巨浪相互激荡，全面提升三个降号调性下的把位掌控力与浑厚发音。",
-    "detailedIntroEn": "From the middle book of Kayser’s Op. 20, Etude No. 14 in heroic E-flat Major (597 notes, 14 double and triple stops) combines bold three-string chordal accents with vigorous multi-position sixteenth-note waves.",
     "practiceTips": [
       "三个降号调性在第一把位与偶把位、第三把位切换时，务必以一指半音关系为明确参照，避免 A♭ 与 B♭ 音高游移。",
       "三音和弦折奏时让右前臂自然沉入弦中，拉出饱满温暖的暗金色共鸣而非尖锐杂音。",
       "利用长连弓与急促分弓的交替塑造鲜明的强弱呼吸对比。"
-    ],
-    "practiceTipsEn": [
-      "Track B♭, E♭, and A♭ half-step relationships carefully through first-to-third position shifts.",
-      "Sink natural forearm weight into the 14 triple-stop accents for a warm, heroic E-flat resonance free of surface grit.",
-      "Contrast broad slurred phrases cleanly against crisp detached sixteenth-note figures."
     ]
   },
   {
@@ -2691,16 +2439,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1848",
     "eraOrStyle": "德国学派经典进阶教材 · Classic Conservatory Etude",
     "detailedIntro": "作为《开塞 36 首》前半部第 18 首收束之作，《G 大调第 18 号练习曲》（625 个音符）以辉煌饱满的四弦 G 大调柱式和弦（最高四音齐鸣，共 12 处多音和弦）吹响号角，音域从最低 G3 空弦一路贯通至高把位 E6，展现出开阔明朗的古典奏鸣曲活力。",
-    "detailedIntroEn": "Closing the first half of Kayser’s 36 Studies, Etude No. 18 in G Major (625 notes) rings out with resonant four-string G-major chords (12 multi-stop events up to 4 voices) and sweeping arpeggio climbs from open G3 to radiant high E6.",
     "practiceTips": [
       "开篇与再现处的四弦 G 大调和弦是小提琴最易共鸣的黄金和弦，用宽松充沛的横向弓速即可激发满堂琴箱余振。",
       "由第一把位向第三、五把位连续爬升时，大拇指务必提前解锁跟随，切勿滞留在低把位拖后腿。",
       "跨四弦回落时控制右肘平稳下降，防止落回 G 弦瞬间砸出重音。"
-    ],
-    "practiceTipsEn": [
-      "Let G major’s natural four-string chord voicings ring effortlessly with broad horizontal bow speed rather than downward force.",
-      "Keep the left thumb unlocking smoothly alongside the palm on climbs up to third and fifth positions.",
-      "Lower the right elbow smoothly on four-string descents so low G-string arrivals stay poised and round."
     ]
   },
   {
@@ -2755,16 +2497,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1848",
     "eraOrStyle": "德国学派双音核心教材 · Classic Double-Stop Etude",
     "detailedIntro": "《G 大调第 20 号练习曲》是整卷《开塞 Op. 20》公认的双音与和弦核心重镇：全谱 455 个音符中密集排列了 142 处双音及三、四音和弦。轻巧明快的 2/4 拍舞曲律动将双弦同奏、多弦滚奏与把位切换巧妙融合，是迈向马扎斯与克莱采尔复调双音前的必修关口。",
-    "detailedIntroEn": "Renowned as the premier multi-stop study in Kayser’s Op. 20, Etude No. 20 in G Major packs 142 double, triple, and quadruple stops into 455 notes of buoyant 2/4 Allegretto writing—an indispensable bridge toward Mazas and Kreutzer double stops.",
     "practiceTips": [
       "将连续双音分组慢练，确认左手两个手指每次都像印章一样同时落弦，消除一先一后的凌乱起音。",
       "在 2/4 拍轻快双音分弓中，利用中下弓自然弹性贴合双弦平面，保持声音圆润有光泽而不笨重。",
       "遇到横按纯五度双音时，稍微调整手指切入弦间的角度使两弦同时被扎实按实。"
-    ],
-    "practiceTipsEn": [
-      "Train both left-hand fingers to drop simultaneously like a single stamp on every double-stop change.",
-      "Play detached 2/4 double stops near the lower-middle balance zone for buoyant resonance without heaviness.",
-      "Angle the finger pad cleanly across adjacent strings on stopped fifths so neither pitch buzzes or sags."
     ]
   },
   {
@@ -2819,16 +2555,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1848",
     "eraOrStyle": "德国学派总结性毕业教材 · Capstone Conservatory Etude",
     "detailedIntro": "重返开卷调性 C 大调的《第 36 号练习曲》（485 个音符）是整部《开塞 36 首练习曲》意气风发的毕业礼：疾驰的十六分音符音阶与三八度大琶音自 G3 空弦一路冲上明亮的 E6 高把位，最后以一记铿锵洪亮的四弦柱式和弦画上圆满句号，直接通往克莱采尔《42 首练习曲》的大门。",
-    "detailedIntroEn": "Returning triumphantly to the opening key of C Major, Etude No. 36 (485 notes) crowns Kayser’s Op. 20 with blazing multi-octave scales and arpeggios soaring from open G3 to high E6, sealing the collection with a resonant four-string C-major chord on the threshold of Kreutzer.",
     "practiceTips": [
       "三八度上行音阶与琶音换把时大拇指必须全程松弛跟随，切忌在高把位用虎口夹死琴颈。",
       "上冲 E 弦高把位时保持弓毛紧贴琴码附近快速平拉，让高音清澈透亮而不发飘。",
       "全曲收尾的四音大三和弦留足整弓长度从容滚奏，展现开阔辉煌的终曲气度。"
-    ],
-    "practiceTipsEn": [
-      "Keep the left thumb gliding freely beneath the neck through three-octave climbs so upper-position shifts stay effortless.",
-      "Draw a focused bow closer to the bridge as you ascend toward E6 to preserve ringing brilliance.",
-      "Save full bow length for a grand, unhurried roll across the closing four-note C-major chord."
     ]
   },
   {
@@ -2880,16 +2610,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1890",
     "eraOrStyle": "莱比锡学派系统教学名篇 · Leipzig School Etude",
     "detailedIntro": "莱比锡皇家音乐学院教授汉斯·西特于 1890 年编撰的《100 首小提琴练习曲》（Op. 32）以把位进阶科学严密、旋律优美动听著称。第一册（第一把位 20 首）开篇《C 大调第 1 号》（229 个音符）从一开始就注重连弓呼吸与平稳弓速调配，与偏重短分弓的教材形成绝佳互补。",
-    "detailedIntroEn": "Composed in 1890 by Leipzig Conservatory professor Hans Sitt, the 100 Etudes, Op. 32 are prized worldwide for their systematic positional design and lyrical grace. Book 1 (First Position) opens with this poised C-major study (229 notes) cultivating even bow division and smooth slurred string crossings.",
     "practiceTips": [
       "一弓连拉四个或八个音符时，心里将琴弓均分为等长刻度，切勿在前半弓把弓子一口气用光。",
       "连弓内部换弦时右手停止生硬折角，像画圆弧一样提前微调肘部与手腕平面。",
       "保持左手指尖圆润站立，让 C 大调每一颗半音（E–F、B–C）自然贴合。"
-    ],
-    "practiceTipsEn": [
-      "Divide the bow mentally into equal fractions across multi-note slurs so you never run out of hair near the end of a beat.",
-      "Curve slurred string crossings smoothly with anticipatory arm-plane motion rather than sudden jerks.",
-      "Keep left fingertips rounded so natural E–F and B–C semitones nestle cleanly together."
     ]
   },
   {
@@ -2941,16 +2665,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1890",
     "eraOrStyle": "莱比锡学派系统教学名篇 · Leipzig School Etude",
     "detailedIntro": "汉斯·西特《G 大调第 6 号练习曲》（468 个音符，选自 Mutopia #929 / Presto 公版谱）以轻盈明快的十六分音符走句走遍第一把位全部音区，训练左手敏捷起落与右手干净利落的中弓控制，并在全曲终点奏响一记洪亮的四弦 G 大调和弦。",
-    "detailedIntroEn": "From Book 1 of Hans Sitt’s Op. 32 (468 notes), Etude No. 6 in G Major sends crisp sixteenth-note figures darting across all four strings in first position to synchronize left-hand agility with centered middle-bow détaché, culminating in a resonant four-string tonic chord.",
     "practiceTips": [
       "高速十六分音符换弦时尽量缩小右臂摆动幅度，贴近相邻两弦交界平面以提升清晰度。",
       "当音阶上下行经过 D、A、E 音时，合理搭配四指与空弦，使四指音色饱满不逊于空弦。",
       "收尾四音和弦先稳贴 G、D 两弦再滚向 A、E 两弦，让全曲余音悠长。"
-    ],
-    "practiceTipsEn": [
-      "Keep string-crossing angles compact near the shared plane between adjacent strings for crisp sixteenth-note clarity.",
-      "Match fourth-finger tone quality and pitch closely to neighboring open strings.",
-      "Roll the closing four-note G-major chord warmly from G–D onto A–E so all four strings ring."
     ]
   },
   {
@@ -3005,16 +2723,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1890",
     "eraOrStyle": "莱比锡学派把位专修名篇 · Second-Position Etude",
     "detailedIntro": "许多小提琴学习者熟悉第一与第三把位，却对第二把位望而生畏；汉斯·西特《Op. 32》第二册正为此痛点而生。开篇《C 大调第 21 号练习曲》（450 个音符）全程扎根第二把位（一指置于 G 弦 B3、D 弦 F4、A 弦 C5、E 弦 G5），在自然悦耳的旋律推进中彻底打通偶把位读谱与手架直觉。",
-    "detailedIntroEn": "While many violinists feel at home in first and third positions, second position often remains an uncomfortable blind spot—precisely the gap Hans Sitt’s Book 2 was famous for solving. Study No. 21 in C Major (450 notes) stays anchored in second position throughout, building fluent reading and hand-frame security across all four strings.",
     "practiceTips": [
       "牢记第二把位最可靠的“黄金校音锚”：G 弦三指 D4 核对 D 空弦、D 弦三指 A4 核对 A 空弦、A 弦三指 E5 核对 E 空弦。",
       "在 C 大调第二把位中，D 弦一指是自然 F4、A 弦一指是自然 C5，注意一指与二指（G4/D5）拉开全音，切勿按习惯缩成第一把位手感。",
       "左手拇指停在第一与第三把位正中间的舒适支点，手掌决不贴靠琴身。"
-    ],
-    "practiceTipsEn": [
-      "Use third-finger unisons against open D, A, and E strings as your constant intonation compass in second position.",
-      "Remember that in C-major second position, the first finger plays natural F4 on D and C5 on A—keep a full whole step up to the second finger.",
-      "Rest the left thumb lightly midway between first and third positions without touching the violin’s upper bout."
     ]
   },
   {
@@ -3069,16 +2781,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1890",
     "eraOrStyle": "莱比锡学派换把专修名篇 · Position-Shifting Etude",
     "detailedIntro": "在分别夯实固定把位后，西特《Op. 32》第三册（第 41–60 首）专门聚焦跨把位自由换把。开篇《C 大调第 41 号练习曲》（245 个音符）以清晰的二二拍乐句串联第一、二、三、四、五把位，训练左手如丝绸般顺畅无痕地纵向贯通指板，并以饱满双音和声收束。",
-    "detailedIntroEn": "Opening Book 3 of Hans Sitt’s Op. 32—devoted specifically to shifting across positions I through V—Etude No. 41 in C Major (245 notes) links clean Alla breve phrases vertically along the fingerboard, cultivating effortless guide-finger shifts and a resonant double-stop cadence.",
     "practiceTips": [
       "上行换把前先将按弦指轻浮至泛音般的轻触状态，由小臂平稳推送至新把位后再果断落指，绝不可死压滑出难听噪音。",
       "下行退回低把位时，让左手大拇指提前微向琴头方向松动引路，防止手掌卡滞导致换把偏高。",
       "右手在左手大跨度换把的瞬间微放轻一点弓压，待新音落稳即刻恢复饱满歌唱。"
-    ],
-    "practiceTipsEn": [
-      "Release fingertip weight to harmonic-like lightness during the travel phase of every ascending shift, re-pressing cleanly upon arrival.",
-      "Let the left thumb lead slightly toward the scroll just before descending shifts back to first position so the hand never lags sharp.",
-      "Lighten bow pressure slightly at the exact instant of wide shifts to keep position changes seamless and cultivated."
     ]
   },
   {
@@ -3134,16 +2840,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1852",
     "eraOrStyle": "维也纳学派克莱采尔预备教材 · Viennese Violin School Etude",
     "detailedIntro": "维也纳音乐学院传奇名师雅各布·顿特（奥尔与弗莱什学派的重要先驱）于 1852 年出版的《Op. 37 二十四首预备练习曲》（俗称“小顿特”）是通往克莱采尔与罗德随想曲的黄金阶梯。开卷《降 E 大调第 1 号》（完整 51 小节，582 个音符）从第一小节起就设在三个降号中，以一弓横贯整小节的绵长连弓锻造极致纯净的保留指与丝滑换弦。",
-    "detailedIntroEn": "Published in 1852 by Viennese pedagogue Jakob Dont, the 24 Preparatory Exercises to Kreutzer and Rode, Op. 37 are revered for their compact contrapuntal rigor. Opening immediately in three-flat E-flat major across 51 measures (582 notes), Exercise No. 1 demands whole-bar legato control, disciplined finger retention across strings, and chamber-music poise.",
     "practiceTips": [
       "一弓拉满整小节十二个十六分音符时，前四音必须极度省弓，让弓毛匀速深贴琴弦滑行而非轻浮掠过。",
       "在跨弦分解和弦中把左手手指当作双音提前保留，杜绝抬指过早造成的断音与杂音。",
       "细听降 E 大调向属调降 B 大调与关系 c 小调转折时的导音变化，保持圆润内敛的维也纳音色。"
-    ],
-    "practiceTipsEn": [
-      "Ration the first beat of every whole-bar slur strictly so the bow glides with steady, unhurried density all the way to the barline.",
-      "Hold common chord fingers down across adjacent strings just as if playing sustained double stops.",
-      "Track subtle chromatic inflections cleanly as the three-flat harmony modulates through B-flat major and C minor."
     ]
   },
   {
@@ -3198,16 +2898,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1852",
     "eraOrStyle": "维也纳学派复调双音教材 · Polyphonic Double-Stop Etude",
     "detailedIntro": "「小顿特」后半册的《d 小调第 19 号练习曲》（Andante，完整 33 小节，511 个音符）蕴含高达 253 组双音，几乎每一拍都浸泡在浓郁的二声部和声对位之中。哀婉深邃的 d 小调挂留解决与跨把位双音级进，使其不仅是一首绝佳双音练习曲，更像一首凝练的浪漫派无伴奏挽歌。",
-    "detailedIntroEn": "Packed with 253 expressive double stops across 33 measures (511 notes), Jakob Dont’s Op. 37 No. 19 in D Minor reads like a miniature Romantic elegy for solo violin, training unbroken two-voice legato, poignant d-minor suspensions, and pure contrapuntal intonation.",
     "practiceTips": [
       "分别单独拉唱高音声部与低音声部旋律线，记住每个声部的呼吸走向后，再在双弦同奏中维持两条线的独立歌唱。",
       "注意 d 小调中 B♭ 与 C♯ 引发的减七度和弦与增音程双音，提前微调指距确保和声张力准确到位。",
       "双音换弓时保持右腕如画“8”字般柔和缓冲，消除换弓痕迹。"
-    ],
-    "practiceTipsEn": [
-      "Sing and play the soprano and alto lines separately first so both voices retain clear melodic direction when combined.",
-      "Pay special care to diminished-seventh and augmented intervals involving B♭ and C♯ in D-minor harmony.",
-      "Cushion bow changes with supple wrist compliance so the continuous two-voice texture never breaks."
     ]
   },
   {
@@ -3259,16 +2953,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1852",
     "eraOrStyle": "维也纳学派复调双音教材 · Polyphonic Double-Stop Etude",
     "detailedIntro": "位于「小顿特」尾声的《C 大调第 22 号练习曲》（完整 52 小节，731 个音符）以高达 359 处双音创下全册复调密度之冠。纯净透明的 C 大调毫不留情地检验每一组三度、六度与四度双音的音准成色，频繁的反向与斜向声部对位使左手四个手指得到极致均衡的立体锻炼。",
-    "detailedIntroEn": "Representing the contrapuntal peak of Jakob Dont’s Op. 37 across 52 measures (731 notes, 359 double stops), Exercise No. 22 in C Major puts every third, fourth, and sixth under a transparent C-major magnifying glass while working contrary and oblique two-voice motion.",
     "practiceTips": [
       "当上下两声部做反向双音运动（一指上移而另一指下退）时，手掌重心保持中立稳定，单靠手指指根关节灵巧伸屈完成交换。",
       "随时借助 C 大调周围的 G、D、A、E 空弦共鸣检验音准，决不允许手架在连续双音中逐渐滑偏。",
       "右手稳守双弦中分平面，让每一组十六分音符双音都拉出室内乐重奏般的澄澈音色。"
-    ],
-    "practiceTipsEn": [
-      "During contrary-motion double stops, keep the hand frame centered while fingers extend and contract independently from the base knuckles.",
-      "Check C-major resonances continually against sympathetic open strings so pitch never drifts mid-phrase.",
-      "Maintain steady, centered two-string bow contact so sixteenth-note double stops speak with quartet-like transparency."
     ]
   },
   {
@@ -3324,16 +3012,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1922",
     "eraOrStyle": "意大利学派双音权威专著 · Dedicated Double-Stop Treatise",
     "detailedIntro": "师从约阿希姆、长期执教米兰威尔第音乐学院的意大利小提琴大师恩里科·波罗，于 1922 年由里科尔迪出版的《30 首小提琴双音渐进练习曲》（30 Studi a corde doppie）是二十世纪最具系统性的双音专修宝典。开篇《D 大调第 1 号》（完整 81 小节，308 个音符、147 处双音）从最科学的斜向双音入手：一弦稳持长音锚点，另一弦从容级进，在不造成左手紧张的前提下唤醒敏锐的纯律双音听觉。",
-    "detailedIntroEn": "Published by Ricordi in 1922 by Joachim pupil and Milan Conservatory master Enrico Polo, 30 Studi a corde doppie is one of violin pedagogy’s finest dedicated double-stop treatises. Study No. 1 in D Major (81 bars, 308 notes, 147 double stops) builds double-stop security systematically from oblique motion—anchoring one voice steadily while the partner voice steps cleanly through thirds, fourths, fifths, and sixths.",
     "practiceTips": [
       "严格保持长音支点指纹丝不动，把全部注意力放在活动手指轻轻落入纯律协和点的那一刻共鸣。",
       "左手手肘微向右调，确保高弦或低弦上的保留指拥有充足指腹空间，绝不擦碰邻弦。",
       "右手手腕放松端平，用平稳绵长的全弓把两条声部拉得像管风琴双声部一样融合。"
-    ],
-    "practiceTipsEn": [
-      "Keep the anchor finger motionless on its string while placing each moving pitch gently into beatless pure intonation.",
-      "Adjust left-elbow rotation subtly so arched fingers clear the neighboring string cleanly throughout held ties.",
-      "Draw calm, level full bows across both strings so the two voices blend with organ-like steadiness."
     ]
   },
   {
@@ -3385,16 +3067,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1922",
     "eraOrStyle": "意大利学派复调双音名作 · Cantabile Double-Stop Study",
     "detailedIntro": "位于波罗《双音练习曲 30 首》后半高阶卷的《e 小调第 25 号》（Andante cantabile，完整 45 小节，720 个音符、358 处双音），将严苛的双音交叉换指与浓郁的意大利美声歌唱融为一炉。绵密流动的双声部对位在 e 小调深沉凄美的和声色彩中娓娓道来，极具音乐会无伴奏小品的艺术感染力。",
-    "detailedIntroEn": "From the advanced closing tier of Enrico Polo’s 30 Studi a corde doppie, Study No. 25 in E Minor (Andante cantabile, 45 bars, 720 notes, 358 double stops) unites intricate crossed-finger double-stop voice-leading with deeply expressive Italian cantabile phrasing.",
     "practiceTips": [
       "交叉换指（如上弦低指接下弦高指）时提前收缩手掌横向指根间距，使双指交错顺滑而不带出滑音痕迹。",
       "右手在同时拉响两根弦的前提下，将约六成弓重微倾于旋律主声部所在琴弦，使双音层次立体鲜明。",
       "保持柔和持续的手腕揉弦，让 e 小调高音旋律线始终流淌着温暖光泽。"
-    ],
-    "practiceTipsEn": [
-      "Keep base knuckles supple during crossed-finger double-stop substitutions so voices trade positions cleanly without audible smears.",
-      "Shade roughly sixty percent of your bow weight toward whichever string carries the primary cantabile melody.",
-      "Maintain a warm, continuous vibrato across shifts so E minor’s lyrical pathos never turns dry or mechanical."
     ]
   },
   {
@@ -3446,16 +3122,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1857",
     "eraOrStyle": "巴黎音乐学院法派启蒙名篇 · French Melodic Etude",
     "detailedIntro": "巴黎音乐学院名师夏尔·丹克拉（巴约的高足）于 1857 年创作的《36 首旋律而极简易练习曲》（Op. 84）完美体现了法国小提琴学派“一切技术皆服务于歌唱”的信条。开篇《G 大调第 1 号》（225 个音符）彻底摒弃枯燥机械的音阶堆砌，以优雅匀称的旋律起承转合教会初学者用琴弓呼吸与歌唱。",
-    "detailedIntroEn": "Composed in 1857 by Paris Conservatoire professor Charles Dancla (pupil of Pierre Baillot), the 36 Études mélodiques et très faciles, Op. 84 embody the French school’s ideal that every technical gesture must sing. Study No. 1 in G Major (225 notes) shapes graceful four-bar cantabile arches and refined bow distribution right in first position.",
     "practiceTips": [
       "拉奏四分音符与二分音符交替的乐句时，主动为长音留足弓长，为短音节制弓段，防止上弓抢音突强。",
       "按指动作柔中带韧，让每一个音从起音到换弓都保持温润透亮的法派音色。",
       "顺着旋律高低起伏做出自然的渐强与收尾渐弱，避免平铺直叙。"
-    ],
-    "practiceTipsEn": [
-      "Proportion bow length thoughtfully between half notes and quarter notes so shorter up-bows never bulge with accidental accents.",
-      "Drop left-hand fingers with supple elasticity to produce a singing, bell-clear G-major tone.",
-      "Shape natural dynamic rises and gentle phrase tapers following the melodic contour."
     ]
   },
   {
@@ -3507,16 +3177,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1857",
     "eraOrStyle": "巴黎音乐学院法派启蒙名篇 · French Melodic Etude",
     "detailedIntro": "丹克拉《C 大调第 6 号旋律练习曲》（246 个音符）采用轻盈明快的二二拍写成，旋律如法式古典小步舞与嘉禾舞曲般灵动洒脱，在流畅的单声部级进与跳进末尾点缀饱满的双音终止和弦，培养敏锐的大拍律动感与干净利落的弓段衔接。",
-    "detailedIntroEn": "Set in a brisk Alla breve pulse across 246 notes, Charles Dancla’s Melodic Etude No. 6 in C Major dances with classic French elegance, training crisp slur-to-détaché bow recovery and closing on warm double-stop harmonies.",
     "practiceTips": [
       "以每小节两大拍（而非沉重的四小拍）来感受二二拍脉搏，让八分音符走句轻巧向前流动。",
       "两音一连配两音分弓时，分弓只用小幅手腕与前臂动作，保持停留在同一舒适弓段内。",
       "结尾双音先确认两指指距稳固，再用宽和弓速拉出清朗泛音。"
-    ],
-    "practiceTipsEn": [
-      "Feel the Alla breve meter in two buoyant half-note beats per bar so eighth-note figures move with light forward momentum.",
-      "Keep detached notes compact inside the same bow zone after two-note slurs rather than traveling across the whole stick.",
-      "Set both fingers cleanly before drawing a resonant stroke on the closing double stops."
     ]
   },
   {
@@ -3572,16 +3236,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1875",
     "eraOrStyle": "纯技术大师级多音和弦教本 · Technical Chord Treatise",
     "detailedIntro": "亨利·施拉迪克于 1875 年出版的《小提琴技术学校》（Die Schule der Violintechnik）百余年来一直是全世界职业小提琴家每日必练的案头秘籍。位于第一册压轴部分的这首《G 大调双音与四弦和弦专练》（474 个音符，囊括 206 处双音及三、四音和弦）系统浓缩了四弦和声组合规律，是锻造钢铁般左手和弦指架与丝滑过桥弓法的纯粹技术结晶。",
-    "detailedIntroEn": "Henry Schradieck’s 1875 Die Schule der Violintechnik (The School of Violin Technics) has been a daily workbench for concert violinists for over a century. Drawn from the closing chordal capstone of Book 1 (474 notes, 206 double, triple, and quadruple stops in G Major), this study systematically drills rapid four-finger chordal formations and supple curved-bridge bowing.",
     "practiceTips": [
       "把每一组三音或四音和弦当作一次“左手同步抓握拍照”：四个手指在空中即排好间距，一齐轻巧精准落弦。",
       "右手过桥折奏和弦时保持右肘沿平滑圆弧摆动，依靠弓速而非砸弦蛮力带出四弦立体共鸣。",
       "每完成四小节立即检查左手大拇指是否松弛，严防高密度和弦诱发前臂紧绷。"
-    ],
-    "practiceTipsEn": [
-      "Shape all three or four left-hand fingers in mid-air as a unified chord template before dropping them onto the fingerboard simultaneously.",
-      "Sweep the right elbow along a smooth, unbroken arc across the curved bridge, letting horizontal bow speed awaken all four strings.",
-      "Audit left-thumb relaxation every four bars so intensive chordal work builds supple strength rather than tension."
     ]
   },
   {
@@ -3637,16 +3295,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "ca. 1660 / pub. 1684",
     "eraOrStyle": "早期巴洛克无伴奏炫技变奏研究 · Baroque Division Study",
     "detailedIntro": "吕贝克小提琴奇才托马斯·巴尔萨于十七世纪中叶将令人惊叹的无伴奏多音和弦与高把位炫技带入英国，其代表作被约翰·普莱福德收录于 1684 年伦敦出版的史上首部无伴奏小提琴变奏教本《分音小提琴》（The Division Violin）。这首《G 大调第 13 首变奏研究》（455 个音符，包含 25 处双音及三、四音和弦）在古老的英国民谣和声地基上层层加密音符时值并织入灿烂的四弦复调和弦，直接预示了比贝尔与巴赫的无伴奏复调巅峰。",
-    "detailedIntroEn": "Half a century before J.S. Bach’s Sei Solo, Lübeck virtuoso Thomas Baltzar astonished seventeenth-century England with polyphonic solo violin playing preserved in John Playford’s landmark 1684 anthology The Division Violin. No. 13 in G Major (455 notes, 25 double, triple, and quadruple stops) unfolds progressive rhythmic \"divisions\" and resonant four-string chordal counterpoint over a classic Renaissance ground.",
     "practiceTips": [
       "巴洛克四音和弦讲究通透轻盈的共鸣而非浪漫派沉重压弦，起音贴近自然重拍并迅速释放弓速让空弦泛音自由回荡。",
       "从主题简朴音型逐段进入密集十六分音符减值变奏（Divisions）时，底层二分音符大拍脉搏必须稳如磐石。",
       "在单线条大跳中区分低音伴奏音与高音旋律音，用微妙弓重变化勾勒出双声部立体对话。"
-    ],
-    "practiceTipsEn": [
-      "Roll Baroque three- and four-note chords with airy, resonant bow speed rather than heavy Romantic pressure so sympathetic open strings shimmer.",
-      "Hold the underlying ground-bass pulse rock-steady as each successive division doubles rhythmic density into brilliant sixteenths.",
-      "Differentiate low bass anchor notes from upper melodic filigree in compound-melody leaps using light bow-weight shading."
     ]
   },
   {
@@ -3703,16 +3355,10 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "year": "1684",
     "eraOrStyle": "巴洛克佛利亚变奏经典 · Baroque La Folia Divisions",
     "detailedIntro": "法国宫廷小提琴家米歇尔·法里内尔创作的《法里内尔固定低音》（收录于 1684 年普莱福德《分音小提琴》第 5 首，比科雷利著名的 Op. 5 No. 12《佛利亚》早出版整整十六年）是史上最早风靡全欧的独奏小提琴佛利亚变奏名曲。全曲 556 个音符在庄重典雅的 3/4 拍 d 小调十六小节和声循环上层层递进，融入灵巧跨弦变奏与 12 处双音和声，是研习巴洛克变奏句法与弓法控制的上乘范本。",
-    "detailedIntroEn": "Published in John Playford’s 1684 The Division Violin sixteen years before Corelli’s famous Op. 5 Folia, Michel Farinel’s \"Farinel’s Ground\" (556 notes, 12 double stops) was one of seventeenth-century Europe’s most celebrated solo violin variation sets. Over the noble sixteen-bar D-minor Folia harmonic cycle in 3/4 time, each variation introduces fresh bowing patterns, cross-string divisions, and double-stop cadences.",
     "practiceTips": [
       "把握巴洛克佛利亚（萨拉班德律动）的灵魂：每小节微向第二拍附点音倾斜呼吸重量，第三拍轻盈提起衔接下一小节。",
       "随着每十六小节一轮的变奏音型转换，主动调整弓段位置——抒情主题用柔顺长弓，跳跃十六分音符变奏收至中弓灵巧运弓。",
       "在 d 小调终止式双音处细心校准升 C 导音向主音 D 的明亮解决。"
-    ],
-    "practiceTipsEn": [
-      "Honor the classic 3/4 Folia/Sarabande lilt by leaning expressive bow weight gently toward beat two and lifting lightly through beat three.",
-      "Adapt your bow zone deliberately at each sixteen-bar variation boundary—broad strokes for the noble theme, compact middle-bow agility for rapid divisions.",
-      "Tune cadential C♯ leading tones brightly into D across the double-stop endings."
     ]
   }
 ];

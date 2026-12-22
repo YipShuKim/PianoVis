@@ -1,4 +1,5 @@
 import { reportClientEvent } from './clientErrorLogger';
+import { loadViolinCatalogModule } from '../data/violin/violinCatalogLoader';
 import {
   areViolinModelsCached,
   clearViolinRuntimeCachesForTest,
@@ -188,6 +189,7 @@ export interface LoadViolinPlayerModuleOptions {
 export interface PreloadViolinAssetsOptions {
   loader?: () => Promise<ViolinVisualizerPageModule>;
   preloadModels?: () => Promise<unknown>;
+  preloadCatalog?: () => Promise<unknown>;
   fetchFn?: typeof fetch;
   preloadAudio?: boolean;
   saveData?: boolean;
@@ -406,6 +408,9 @@ const defaultPlayerLoader = (): Promise<VisualizerPageModule> =>
 
 const defaultViolinPlayerLoader = (): Promise<ViolinVisualizerPageModule> =>
   import('../components/ViolinVisualizerPage');
+
+const defaultViolinCatalogLoader = (): Promise<unknown> =>
+  loadViolinCatalogModule();
 
 export function getCachedPlayerModule(): VisualizerPageModule | null {
   return cachedPlayerModule;
@@ -810,6 +815,9 @@ export async function preloadViolinAssets(
 
   const loader = options?.loader ?? defaultViolinPlayerLoader;
   const runPreloadModels = options?.preloadModels ?? (() => preloadViolinModels({ saveData: false }));
+  const runPreloadCatalog =
+    options?.preloadCatalog ??
+    (typeof window !== 'undefined' ? defaultViolinCatalogLoader : undefined);
 
   silentPreloadingCount += 1;
   try {
@@ -827,6 +835,7 @@ export async function preloadViolinAssets(
     const [modResult, modelResult] = await Promise.allSettled([
       moduleTask,
       runPreloadModels(),
+      ...(runPreloadCatalog ? [runPreloadCatalog()] : []),
     ]);
     const shouldPreloadAudio =
       options?.preloadAudio ?? (typeof window !== 'undefined' && !saveData);

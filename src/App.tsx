@@ -22,9 +22,9 @@ import {
   saveViolinSettings,
 } from './utils/violinSettings';
 import {
-  getViolinCatalogEntryBySlug,
-  loadViolinSongBySlug,
-} from './data/violin/violinCatalog';
+  getCachedViolinCatalogModule,
+  loadViolinCatalogModule,
+} from './data/violin/violinCatalogLoader';
 import { pianoAudio } from './audio/pianoAudio';
 import { violinAudio } from './audio/violinAudio';
 import { metronomeAudio } from './audio/metronomeAudio';
@@ -257,9 +257,24 @@ export const App: React.FC = () => {
     setLoadError(null);
     setRetryTarget(null);
 
-    // Check Violin repertoire first so Violin songs load their own code-split player
-    const violinEntry = getViolinCatalogEntryBySlug(songSlug);
-    if (violinEntry) {
+    // Check Piano catalog first so Piano songs never download violin-catalog-data.
+    // Only load violin-catalog-data dynamically when the slug is not in Piano's catalog
+    // (or when the violin catalog is already cached and matches).
+    const pianoEntry = getCatalogEntryBySlug(songSlug);
+    const cachedViolinCat = getCachedViolinCatalogModule();
+    let violinCatMod = cachedViolinCat;
+    let violinEntry = cachedViolinCat?.getViolinCatalogEntryBySlug(songSlug);
+    if (!pianoEntry && !violinEntry) {
+      try {
+        violinCatMod = await loadViolinCatalogModule();
+        if (loadRequestRef.current !== reqId) return;
+        violinEntry = violinCatMod.getViolinCatalogEntryBySlug(songSlug);
+      } catch {
+        // Fall through to standard error handling if violin catalog chunk fails
+      }
+    }
+
+    if (violinEntry && violinCatMod) {
       const cachedViolinMod = getCachedViolinPlayerModule();
       if (!cachedViolinMod) {
         setLoadingSongId(uiId ?? violinEntry.id);
@@ -270,7 +285,7 @@ export const App: React.FC = () => {
       }, 15000);
       try {
         const [fullViolinSong, violinMod] = await Promise.all([
-          loadViolinSongBySlug(songSlug),
+          violinCatMod.loadViolinSongBySlug(songSlug, controller.signal),
           cachedViolinMod
             ? Promise.resolve(cachedViolinMod)
             : loadViolinPlayerModule({ signal: controller.signal }),

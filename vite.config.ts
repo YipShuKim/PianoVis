@@ -416,6 +416,12 @@ export default defineConfig({
             }
           }
           if (
+            id.includes('/src/data/violin/violinMetaEn.ts') ||
+            id.includes('\\src\\data\\violin\\violinMetaEn.ts')
+          ) {
+            return 'violin-meta-en';
+          }
+          if (
             id.includes('/src/data/violin/catalog/') ||
             id.includes('\\src\\data\\violin\\catalog\\')
           ) {

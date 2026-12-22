@@ -87,9 +87,9 @@ export interface ViolinSongCatalogEntry {
   year?: string;
   eraOrStyle?: string;
   detailedIntro: string;
-  detailedIntroEn: string;
+  detailedIntroEn?: string;
   practiceTips: string[];
-  practiceTipsEn: string[];
+  practiceTipsEn?: string[];
 }
 
 export interface ViolinSongDefinition extends SongDefinition {

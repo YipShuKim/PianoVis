@@ -7,6 +7,7 @@ struct SettingsSheet: View {
     @ObservedObject var appVM: AppViewModel
     @ObservedObject var audioEngine: PianoAudioEngine
     var onResetCamera: (() -> Void)? = nil
+    @State private var showThirdPartyCredits = false
 
     private var isEnglish: Bool { appVM.isEnglish }
     private var settings: VisualizerSettings { appVM.settings }
@@ -28,7 +29,11 @@ struct SettingsSheet: View {
                 }
                 .onAppear {
                     #if DEBUG
-                    if ProcessInfo.processInfo.arguments.contains("-demoScrollCredits") {
+                    let args = ProcessInfo.processInfo.arguments
+                    if args.contains("-demoExpandCredits") {
+                        showThirdPartyCredits = true
+                    }
+                    if args.contains("-demoScrollCredits") {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                             withAnimation(.none) {
                                 proxy.scrollTo("creditsSection", anchor: .bottom)
@@ -324,34 +329,91 @@ struct SettingsSheet: View {
     }
 
     private var creditsSection: some View {
-        sectionCard(title: isEnglish ? "Credits & Licenses" : "关于与开源致谢") {
-            creditRow(
-                name: "Salamander Grand Piano",
-                detail: isEnglish ? "Piano Samples · Alexander Holm" : "钢琴采样 · Alexander Holm",
-                badge: "CC-BY-3.0",
-                urlString: "https://creativecommons.org/licenses/by/3.0/"
-            )
-            Divider().overlay(theme.borderSubtle)
-            creditRow(
-                name: "SolfeSinger",
-                detail: isEnglish ? "Vocal Solfège · Frieve-A" : "唱名发音 · Frieve-A",
-                badge: "MIT",
-                urlString: nil
-            )
-            Divider().overlay(theme.borderSubtle)
-            creditRow(
-                name: "3D Hand Models",
-                detail: "@webxr-input-profiles/assets",
-                badge: "MIT",
-                urlString: nil
-            )
-            Divider().overlay(theme.borderSubtle)
+        sectionCard(title: isEnglish ? "Open Source & Credits" : "开源与致谢") {
             creditRow(
                 name: "PianoVis",
-                detail: "ypwhs/PianoVis",
+                detail: isEnglish ? "App Source & 3D Engine · ypwhs/PianoVis" : "应用源码与 3D 引擎 · ypwhs/PianoVis",
                 badge: "MIT",
                 urlString: "https://github.com/ypwhs/PianoVis"
             )
+
+            Divider().overlay(theme.borderSubtle)
+
+            Button {
+                HapticsManager.selection()
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showThirdPartyCredits.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(isEnglish ? "Third-Party Audio, Models & Scores" : "第三方音源、模型与曲谱致谢")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(theme.textPrimary)
+                    Spacer()
+                    if !showThirdPartyCredits {
+                        Text(isEnglish ? "Audio · 3D · 15 Sources" : "音源 · 模型 · 15 源")
+                            .font(.system(size: 11))
+                            .foregroundColor(theme.textMuted)
+                    }
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(theme.textMuted)
+                        .rotationEffect(.degrees(showThirdPartyCredits ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if showThirdPartyCredits {
+                Divider().overlay(theme.borderSubtle)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(isEnglish ? "AUDIO & 3D MODELS" : "音源与三维模型")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .tracking(0.6)
+                        .foregroundColor(theme.gold)
+
+                    creditRow(
+                        name: "Salamander Grand Piano",
+                        detail: isEnglish ? "Piano Samples · Alexander Holm" : "钢琴采样 · Alexander Holm",
+                        badge: "CC-BY-3.0",
+                        urlString: "https://creativecommons.org/licenses/by/3.0/"
+                    )
+                    creditRow(
+                        name: "SolfeSinger",
+                        detail: isEnglish ? "Vocal Solfège · Frieve-A" : "真人感唱名 · Frieve-A",
+                        badge: "MIT",
+                        urlString: "https://github.com/Frieve-A/solfesinger"
+                    )
+                    creditRow(
+                        name: "3D Hand Models",
+                        detail: "@webxr-input-profiles/assets",
+                        badge: "MIT",
+                        urlString: "https://github.com/immersive-web/webxr-input-profiles"
+                    )
+
+                    Divider().overlay(theme.borderSubtle)
+
+                    HStack {
+                        Text(isEnglish ? "PIANO SCORE SOURCES (1,571)" : "钢琴曲库来源（1,571 首）")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .tracking(0.6)
+                            .foregroundColor(theme.gold)
+                        Spacer()
+                        if let docUrl = URL(string: "https://github.com/ypwhs/PianoVis/blob/master/docs/SCORE_SOURCES.md") {
+                            Link(isEnglish ? "Details" : "完整明细", destination: docUrl)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(theme.goldBright)
+                        }
+                    }
+
+                    Text("Mutopia Project (含 HOAI-droid/Pianooo) · kimyir111/PPP · inq-OS/pianor · ya-luotao/dacapo · piano-midi.de / cheriell/ClassicalPianoMIDI-dataset · humdrum-tools/bach-wtc · humdrum-tools/inventions · pl-wnifc/humdrum-chopin-first-editions · craigsapp Humdrum **kern · musetrainer/library · pianoml.org · wwelder/fur-elise · ArturoBarrios/MusicClassification · music-x-lab/POP909-Dataset · hsdllcw/everyonepiano-music-database (emizuki/eop2midi) · Lynri-Watts/midi-model-fork · lucasnfe/adl-piano-midi · quangvu16/Piano-Led")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(theme.textMuted)
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 

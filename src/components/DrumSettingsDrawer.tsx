@@ -6,6 +6,7 @@ import {
   type DrumVisualizerSettings,
 } from '../types/drums';
 import { getUiText, useAppPreferences } from '../i18n';
+import { CreditsSection } from './CreditsSection';
 
 export interface DrumSettingsDrawerProps {
   open: boolean;
@@ -589,6 +590,8 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                 </div>
               </div>
             </section>
+
+            <CreditsSection />
           </div>
         </aside>
       </>

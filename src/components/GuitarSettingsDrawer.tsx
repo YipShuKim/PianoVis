@@ -6,6 +6,7 @@ import {
   isGuitarSettingsModified,
 } from '../utils/guitarSettings';
 import { getUiText, useAppPreferences } from '../i18n';
+import { CreditsSection } from './CreditsSection';
 
 export interface GuitarSettingsDrawerProps {
   open: boolean;
@@ -349,6 +350,8 @@ export const GuitarSettingsDrawer: React.FC<GuitarSettingsDrawerProps> = React.m
                 />
               </div>
             </section>
+
+            <CreditsSection />
           </div>
         </aside>
       </>

@@ -53,8 +53,7 @@
 
 ---
 
-## 三、钢琴练习曲（`etude-*.json`，338 首）
-## 三、钢琴练习曲（`etude-*.json`，335 首）
+## 三、钢琴练习曲（`etude-*.json`，481 首）
 
 - **目录与文件**：`public/scores/etude-*.json`、`src/data/catalog/etudeCatalog.ts`、`src/data/songDetailsEtude.ts`、`src/data/catalog/pdBurgCzernyCatalog.ts`、`src/data/songDetailsPdBurgCzerny.ts`、`src/data/songMetaEnPdBurgCzerny.ts`
 - **来源汇总**：
@@ -66,11 +65,7 @@
   - [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（经公开规范 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，用于补充车尔尼 Op. 599、拜厄 Op. 101 与哈农 No. 11–31）
   - [`inq-OS/pianor`](https://github.com/inq-OS/pianor)（MIT License，收编车尔尼 Op. 599 缺失 74 首：No. 23–27、29–35、37–43 共 19 首取自公有领域 **IMSLP #105466** G. Schirmer / Giuseppe Buonamici 版 ABC 人工逐小节录入并附指法；No. 44–46、48–99 共 55 首取自 **CC0-1.0 / IMSLP #856415** 排版谱经 Audiveris 识别并人工逐小节校对的 `score.chart.json` v2 数据）
   - [`wwelder/fur-elise`](https://github.com/wwelder/fur-elise)（MusicXML，`backend/static/backup/599-47.xml`，用于车尔尼 Op. 599 No. 47，并与 IMSLP #856415 版本完成 144/144 逐音符交叉核对零误差）
-- **教材与作曲家明细（共 338 首，全部校准为英皇 / 中国考级 1–7 级）**：
-  - **拜厄（Ferdinand Beyer，80 首）**：Op. 101 No. 8–31、42–106 核心里程碑（`dacapo` 3 首、`kimyir111/PPP` 24 首、`everyonepiano-music-database` 53 首）。
-  - **哈农（Charles-Louis Hanon，31 首，No. 1–31 齐套）**：No. 1–10 源自 Mutopia Project（`HOAI-droid/Pianooo`）；No. 11–31 源自 `everyonepiano-music-database`。
-  - **车尔尼（Carl Czerny，158 首）**：Op. 599 共 **100 首（100/100 齐全）**：
-- **教材与作曲家明细（共 295 首，全部校准为英皇 / 中国考级 1–7 级）**：
+- **教材与作曲家明细（全部校准为英皇 / 中国考级 1–7 级）**：
   - **拜厄（Ferdinand Beyer，108 首，Op. 101 No. 1–106 全集齐全）**：原 80 首 + 补齐 28 首（No. 32–41、46 取自 `inq-OS/pianor` / IMSLP #105466 公有领域 ABC；No. 84、97、99、103 取自 `inq-OS/pianor` / IMSLP #856415 CC0 `score.chart.json`；No. 1–7、83、87、89、93、94、105 取自 `hsdllcw/everyonepiano-music-database`）。
   - **哈农（Charles-Louis Hanon，43 首：No. 1–31 与 No. 39–47、50、51、53）**：No. 1–10 源自 Mutopia Project（`HOAI-droid/Pianooo`）；No. 11–31 源自 `everyonepiano-music-database`；No. 39–47、50、51、53（12 首）源自 `ya-luotao/dacapo`（MIT License，据 IMSLP #91547 G. Schirmer 1900 公有领域版逐音符录入）。
   - **车尔尼（Carl Czerny，120 首）**：Op. 599 共 **100 首（100/100 齐全）**：
@@ -269,7 +264,7 @@ SOFTWARE.
 
 ## 七、通用谱面清洗与质量校验
 
-对全部乐谱（合计 **936 份** 独立 JSON 乐谱 + 5 首内置编配 = **941 首**）统一执行了以下清洗与校验流程：
+对全部钢琴乐谱（合计 **1,566 份** 独立 JSON 乐谱 + 5 首内置编配 = **1,571 首**）统一执行了以下清洗与校验流程：
 
 1. **整小节前导空白与尾随静音裁剪（Leading/Trailing Silence Trim）**：
    - 针对原有 275 份乐谱执行整小节（`shiftMeasures * beatsPerMeasure`）偏移清洗，共裁剪 **37 首**（36 首前导空小节 + 1 首尾随长静音，完整保留弱起拍 `pickupBeats` 与小节强弱拍位置，同步更新 `pedalEvents`、`dynamics`、`totalBeats` 与预览谱条 `previewNotes`）。
@@ -283,14 +278,32 @@ SOFTWARE.
 
 ---
 
-## 八、3D 手模、钢琴音源与网页字体
+## 八、四乐器 3D 模型、实录音源、网页字体与分乐器来源索引
+
+### 1. 分乐器曲库来源文档
+
+| 乐器专区 | 曲目数 | 完整来源与核验文档 |
+| --- | ---: | --- |
+| 钢琴（`/`） | 1,571 | 本文档（5 首内置 + 1,566 份 JSON，覆盖 15+ 开源谱源） |
+| 小提琴（`/violin`） | 340 | [`VIOLIN_SCORE_SOURCES.md`](VIOLIN_SCORE_SOURCES.md)（27 个外部开源仓库 / 语料库） |
+| 吉他（`/guitar`） | 290 | [`GUITAR_SCORE_SOURCES.md`](GUITAR_SCORE_SOURCES.md)（5 个外部开源仓库 / 语料库） |
+| 架子鼓（`/drums`） | 53 | [`DRUMS_SCORE_SOURCES.md`](DRUMS_SCORE_SOURCES.md)（`ypwhs/PianoVis` 原创编排 + 33 首钢琴伴奏） |
+
+### 2. 3D 模型、音源采样与网页字体
 
 | 资源 | 来源 | 协议 / 授权 | 用途 |
 | --- | --- | --- | --- |
-| 3D 手部模型（`left.glb`、`right.glb`） | [`@webxr-input-profiles/assets`](https://github.com/immersive-web/webxr-input-profiles) | **MIT License** | 3D 半透明双手与逐指逆运动学（Inverse Kinematics, IK）指法演示（存放于 `public/models/hands/`） |
-| Salamander Grand Piano 三角钢琴采样音源 | 采样制作：Alexander Holm（上游仓库：[`sfzinstruments/SalamanderGrandPiano`](https://github.com/sfzinstruments/SalamanderGrandPiano) · MP3 转码发布：[`Tonejs/audio`](https://github.com/Tonejs/audio)） | **CC-BY-3.0** | 30 个 MP3 采样（合计 `1.92 MB`），已本地自托管于 `public/audio/salamander/` 同源分层按需加载（加载期间自动无缝降级至 Web Audio 合成钢琴） |
-| SolfeSinger 真人感唱名采样（`samples/010`） | Copyright (c) 2023 Frieve-A（仓库：[`Frieve-A/solfesinger`](https://github.com/Frieve-A/solfesinger)） | **MIT License** | 21 个自然音阶唱名采样（`C3..B5`）经 `scripts/generate_solfege_bank.py` 离线谐波分析为频谱包络与辅音起音轨迹，自托管于 `public/audio/solfege/voice-bank.json`（约 `97 KB`），由 `public/audio/solfege/singer-processor.js` 实时合成 |
-| 鸿蒙字体（HarmonyOS Sans） | 国内 CDN `s1.hdslb.com`（`regular.css` / `medium.css`） | **免费商用** | 网页界面与 3D 琴键文字，通过分片 `.woff2` 按需加载（无须请求境外字体服务） |
+| 3D 手部模型（`left.glb`、`right.glb`） | [`@webxr-input-profiles/assets`](https://github.com/immersive-web/webxr-input-profiles) | **MIT License** | 四乐器共用 3D 半透明双手与指法演示（`public/models/hands/`） |
+| 3D 鼓手人物模型（`drummer.glb`） | Three.js 官方示例（[`mrdoob/three.js`](https://github.com/mrdoob/three.js)，`readyplayer.me.glb`） | **MIT License** | 架子鼓专区 3D 鼓手人物与双臂双腿逆运动学演示（`public/models/drums/ATTRIBUTION.md`） |
+| 3D 小提琴模型（`violin.glb`） | Voldepreuss（[Sketchfab](https://sketchfab.com/3d-models/violin-0162dea1b1044cd281c57af5e5fc2046)） | **CC-BY-4.0** | 小提琴专区三维琴体渲染（`public/models/violin/ATTRIBUTION.md`） |
+| 3D 小提琴琴弓（`bow.glb`） | CharlotteMeehan（[Sketchfab](https://sketchfab.com/3d-models/violin-bow-af332828a42f4f8cbbe81bea3de0b00d)） | **CC-BY-4.0** | 小提琴专区三维运弓演示（`public/models/violin/ATTRIBUTION.md`） |
+| 3D 古典吉他模型（`guitar.glb`） | Ya / `Yarik16`（[Sketchfab](https://sketchfab.com/3d-models/guitar-f8ccd75e8c2648ffbbc9e6208ed919c1)） | **CC-BY-4.0** | 吉他专区六弦三维琴体与品位渲染（`public/models/guitar/ATTRIBUTION.md`） |
+| Salamander Grand Piano 三角钢琴采样 | Alexander Holm（[`sfzinstruments/SalamanderGrandPiano`](https://github.com/sfzinstruments/SalamanderGrandPiano) · MP3：[`Tonejs/audio`](https://github.com/Tonejs/audio)） | **CC-BY-3.0** | 30 个 MP3 采样自托管于 `public/audio/salamander/`（`1.92 MB`） |
+| SolfeSinger 真人感唱名采样（`samples/010`） | Frieve-A（[`Frieve-A/solfesinger`](https://github.com/Frieve-A/solfesinger)） | **MIT License** | 21 个唱名采样经频谱分析后自托管于 `public/audio/solfege/` |
+| 小提琴独奏实录多采样（15 音） | [`nbrosowsky/tonejs-instruments`](https://github.com/nbrosowsky/tonejs-instruments)（`samples/violin/`） | **CC-BY-3.0** | 自托管于 `public/audio/violin/`（`ATTRIBUTION.md`） |
+| 古典尼龙弦吉他实录多采样（18 音） | [`nbrosowsky/tonejs-instruments`](https://github.com/nbrosowsky/tonejs-instruments) / Freesound `11573__quartertone__classicalguitar-multisampled` | **CC-BY-3.0** | 自托管于 `public/audio/guitar/`（`ATTRIBUTION.md`） |
+| Salamander Drumkit 架子鼓实录多采样（20 音） | Rytmenpinne（[`studiorack/salamander-drumkit`](https://github.com/studiorack/salamander-drumkit)） | **CC-BY-SA-3.0** | 自托管于 `public/audio/drums/`（`ATTRIBUTION.md`） |
+| 鸿蒙字体（HarmonyOS Sans） | `s1.hdslb.com`（`regular.css` / `medium.css`） | **免费商用** | 网页界面与 3D 琴键文字，按需加载分片 `.woff2` |
 
 ---
 

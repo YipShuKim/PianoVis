@@ -2689,16 +2689,54 @@ export const HomePage: React.FC<HomePageProps> = ({
             </>
           )}
           <span className="home-footer-sep" aria-hidden="true">·</span>
+          <a
+            className="home-footer-credit-link"
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            PianoVis (MIT)
+          </a>
+          <span className="home-footer-sep" aria-hidden="true">·</span>
           <span className="home-footer-credits">
             {t.home.footerCreditsPrefix}
-            <a
-              className="home-footer-credit-link"
-              href="https://creativecommons.org/licenses/by/3.0/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Salamander Grand Piano (Alexander Holm, CC-BY-3.0)
-            </a>
+            {isDrums ? (
+              <a
+                className="home-footer-credit-link"
+                href="https://creativecommons.org/licenses/by-sa/3.0/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Salamander Drumkit (CC-BY-SA-3.0)
+              </a>
+            ) : isGuitar ? (
+              <a
+                className="home-footer-credit-link"
+                href="https://creativecommons.org/licenses/by/4.0/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Classical Guitar (CC-BY-3.0) · 3D Model (CC-BY-4.0)
+              </a>
+            ) : isViolin ? (
+              <a
+                className="home-footer-credit-link"
+                href="https://creativecommons.org/licenses/by/4.0/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Solo Violin (CC-BY-3.0) · 3D Models (CC-BY-4.0)
+              </a>
+            ) : (
+              <a
+                className="home-footer-credit-link"
+                href="https://creativecommons.org/licenses/by/3.0/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Salamander Grand Piano (Alexander Holm, CC-BY-3.0)
+              </a>
+            )}
           </span>
           <span className="home-footer-sep" aria-hidden="true">·</span>
           <a

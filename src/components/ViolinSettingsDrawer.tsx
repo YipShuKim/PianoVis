@@ -6,6 +6,7 @@ import {
   isViolinSettingsModified,
 } from '../utils/violinSettings';
 import { getUiText, useAppPreferences } from '../i18n';
+import { CreditsSection } from './CreditsSection';
 
 export interface ViolinSettingsDrawerProps {
   open: boolean;
@@ -311,6 +312,8 @@ export const ViolinSettingsDrawer: React.FC<ViolinSettingsDrawerProps> = React.m
                 />
               </div>
             </section>
+
+            <CreditsSection />
           </div>
         </aside>
       </>

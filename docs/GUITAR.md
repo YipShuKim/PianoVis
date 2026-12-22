@@ -26,15 +26,15 @@ PianoVis 吉他专区（[`/guitar`](https://piano.ypw.io/guitar)）与 3D 钢琴
 
 | 第三视角 · 舞台全貌、半透明双手与 VII 品六弦大横按（深色） | 第一视角 · 坐姿右手持琴俯视视角（高音 e1 居上对应 TAB，深色） |
 | :---: | :---: |
-| ![第三视角舞台全貌与半透明双手大横按](https://github.com/user-attachments/assets/06f012d9-c0ee-4aa3-a8bb-c3f31d66a501) | ![第一视角坐姿右手持琴视角](https://github.com/user-attachments/assets/c949b4a4-6f58-461d-8121-392c51a6cab9) |
+| ![第三视角舞台全貌与半透明双手大横按](https://github.com/user-attachments/assets/71386cd9-377b-4206-a937-0378e8757c16) | ![第一视角坐姿右手持琴视角](https://github.com/user-attachments/assets/980ded6b-b1f1-406d-bf60-49e65a729195) |
 
 | 拨弦特写 · 雕花音孔、右手拨弦指法与脉冲环对齐（播放态） | 拨弦特写 · 暂停态琴弦与扫弦脉冲立即阻尼静止（暂停态） |
 | :---: | :---: |
-| ![播放态拨弦与音孔特写](https://github.com/user-attachments/assets/f47153c3-35ed-484d-b62c-a5194622c362) | ![暂停态琴弦立即阻尼静止](https://github.com/user-attachments/assets/3bb02e14-79c5-4820-82e2-9a8040f6308e) |
+| ![播放态拨弦与音孔特写](https://github.com/user-attachments/assets/07b8a188-3676-4dde-9378-e6b064324608) | ![暂停态琴弦立即阻尼静止](https://github.com/user-attachments/assets/3bb02e14-79c5-4820-82e2-9a8040f6308e) |
 
 | 指板特写 · 日间 20 品金属品丝、左手大横按与指号徽章（浅色） | 第三视角 · 《爱的罗曼史》分解和弦左右手协同（深色） |
 | :---: | :---: |
-| ![日间指板品丝与半透明左手大横按特写](https://github.com/user-attachments/assets/1f12b494-7dd2-49ab-82e4-daa52169be86) | ![爱的罗曼史分解和弦左右手协同](https://github.com/user-attachments/assets/3abe14d7-936a-4a31-9e71-c57508d49ead) |
+| ![日间指板品丝与半透明左手大横按特写](https://github.com/user-attachments/assets/3a4d922b-19ae-4ff5-9e78-81a78db80d29) | ![爱的罗曼史分解和弦左右手协同](https://github.com/user-attachments/assets/3abe14d7-936a-4a31-9e71-c57508d49ead) |
 
 ### 高音八度移调（Treble 8vb）五线谱与六线谱 TAB 同步排版
 
@@ -116,9 +116,10 @@ PianoVis 吉他专区（[`/guitar`](https://piano.ypw.io/guitar)）与 3D 钢琴
 ### 本地验证命令
 
 ```bash
-npm run qa:guitar   # 290 首吉他曲库、溯源字段、音域、网格精度、速度与多弦复调统计核验
-npm test            # 含吉他指法/大横按、音频同弦重拨、五线谱+TAB 解析与缓存隔离在内的全量单元测试
-npm run build       # TypeScript 类型检查与生产构建
+npm run qa:guitar          # 290 首吉他曲库、溯源字段、音域、网格精度、速度与多弦复调统计核验
+npm run check:guitar-hands # 全库 290 首 3D 双手三维碰撞、指骨与指间间距审计（含实时 WebGL 钩子）
+npm test                   # 含吉他指法/大横按、手部碰撞、音频同弦重拨、五线谱+TAB 解析与缓存隔离在内的全量单元测试
+npm run build              # TypeScript 类型检查与生产构建
 ```
 
 ### 三维模型与实录音频署名

@@ -11,6 +11,7 @@
     "generate:previews": "node scripts/generate_song_previews.mjs",
     "pack:previews": "node scripts/pack_song_previews.mjs",
     "check:hands": "node scripts/audit_hand_key_alignment.mjs",
+    "check:guitar-hands": "node scripts/audit_guitar_hands.mjs",
     "qa:check": "node scripts/qa_check.mjs",
     "qa:violin": "node scripts/violin_qa_check.mjs",
     "qa:guitar": "node scripts/guitar_qa_check.mjs"

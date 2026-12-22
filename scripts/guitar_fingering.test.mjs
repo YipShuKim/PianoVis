@@ -457,3 +457,106 @@ test('benchmark: plans 3,200 mixed guitar notes (chords, barres, tremolo, runs) 
     `[guitar benchmark] planned ${notes.length} notes in ${elapsedMs.toFixed(2)} ms`,
   );
 });
+
+test('guitarHandSolver: zero clipping on Pos II narrow chord, Pos VII barre, Pos XVI upper bout, and RH pluck/strum', async () => {
+  const { buildSync } = await import('esbuild');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const fs = await import('node:fs');
+  const { pathToFileURL } = await import('node:url');
+  const THREE = await import('three');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pv-gh-unit-'));
+  try {
+    const out = path.join(tmpDir, 'solver.mjs');
+    buildSync({
+      entryPoints: [path.resolve('src/scene/guitar/guitarHandSolver.ts')],
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      outfile: out,
+    });
+    const solver = await import(pathToFileURL(out).href);
+
+    const loadSpecs = (glbPath, side) => {
+      const buf = fs.readFileSync(glbPath);
+      const gltf = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+      const nodes = gltf.nodes;
+      const byName = new Map(nodes.map((n, i) => [n.name, i]));
+      const getT = (nm) => {
+        const n = nodes[byName.get(nm)];
+        return {
+          pos: new THREE.Vector3(...(n.translation || [0, 0, 0])),
+          quat: new THREE.Quaternion(...(n.rotation || [0, 0, 0, 1])),
+        };
+      };
+      const w = getT('wrist');
+      const aq = w.quat.clone().invert();
+      const toA = (v) => v.clone().sub(w.pos).applyQuaternion(aq);
+      return [1, 2, 3, 4, 5].map((f) => {
+        const pts = solver.GUITAR_FINGER_BONE_NAMES[f].map((nm) => toA(getT(nm).pos));
+        const lengths = [pts[0].distanceTo(pts[1]), pts[1].distanceTo(pts[2]), pts[2].distanceTo(pts[3])];
+        const gamma = solver.getGuitarFingerGamma(f, side);
+        const uMax = solver.getGuitarFingerUMax(f, side);
+        const reachLut = solver.buildGuitarReachLut(lengths, gamma, uMax);
+        const tipSpan = pts[3].clone().sub(pts[0]);
+        return {
+          finger: f,
+          isThumb: f === 1,
+          j0Aligned: { x: pts[0].x, y: pts[0].y, z: pts[0].z },
+          lengths,
+          gamma,
+          uMax,
+          minReachable: reachLut[64],
+          reachLut,
+          restYaw: Math.atan2(tipSpan.x, -tipSpan.z),
+        };
+      });
+    };
+
+    const leftSpecs = loadSpecs(path.resolve('public/models/hands/left.glb'), 'left');
+    const rightSpecs = loadSpecs(path.resolve('public/models/hands/right.glb'), 'right');
+    const lhPose = solver.createEmptyPoseTarget();
+    const rhPose = solver.createEmptyPoseTarget();
+    const lhStates = solver.createSolvedFingerStates();
+    const rhStates = solver.createSolvedFingerStates();
+
+    const makePlan = (s, f, fg, barre = 0, rh = 'i', strum = undefined) => ({
+      noteId: `t-${s}-${f}`, startBeat: 0, durationBeats: 1, midi: 40 + s * 5 + f,
+      stringIndex: s, fret: f, finger: fg, position: Math.max(1, f),
+      barreFret: barre, rightHandFinger: rh, strumDirection: strum, chordSize: 2, velocity: 0.85,
+    });
+
+    const cases = [
+      { name: 'Pos II narrow chord (f1+f2)', plans: [makePlan(1, 2, 2, 0, 'p'), makePlan(2, 2, 1, 0, 'i')] },
+      {
+        name: 'Pos VII 6-string barre',
+        plans: [
+          makePlan(0, 7, 1, 7, 'strum-down', 'down'), makePlan(1, 9, 3, 7),
+          makePlan(2, 9, 4, 7), makePlan(3, 8, 2, 7),
+          makePlan(4, 7, 1, 7), makePlan(5, 7, 1, 7),
+        ],
+      },
+      { name: 'Pos XVI high fret over upper bout', plans: [makePlan(4, 16, 2, 0, 'm'), makePlan(5, 17, 3, 0, 'a')] },
+      { name: 'Idle rest pose', plans: [] },
+    ];
+
+    for (const tc of cases) {
+      solver.computeLeftHandPose(leftSpecs, tc.plans, [], lhPose);
+      solver.solveGuitarHandFull('left', leftSpecs, lhPose.palmPos, lhPose.palmQuat, lhPose.tipAligned, lhPose.isActive, lhPose.barreBlend, lhStates);
+      const lhAudit = solver.auditGuitarHandPose(leftSpecs, lhPose.palmPos, lhPose.palmQuat, lhStates, lhPose.targetWorld);
+      assert.ok(lhAudit.maxGuitarPen <= 0.002, `${tc.name} LH pen=${lhAudit.maxGuitarPen}`);
+      assert.ok(lhAudit.maxPalmPen <= 0.002, `${tc.name} LH palmPen=${lhAudit.maxPalmPen}`);
+      assert.ok(lhAudit.maxInterFingerPen <= 0.015, `${tc.name} LH interPen=${lhAudit.maxInterFingerPen}`);
+
+      solver.computeRightHandPose(rightSpecs, 0.03, 112, true, tc.plans, [], rhPose);
+      solver.solveGuitarHandFull('right', rightSpecs, rhPose.palmPos, rhPose.palmQuat, rhPose.tipAligned, rhPose.isActive, rhPose.barreBlend, rhStates);
+      const rhAudit = solver.auditGuitarHandPose(rightSpecs, rhPose.palmPos, rhPose.palmQuat, rhStates, rhPose.targetWorld);
+      assert.ok(rhAudit.maxGuitarPen <= 0.002, `${tc.name} RH pen=${rhAudit.maxGuitarPen}`);
+      assert.ok(rhAudit.maxPalmPen <= 0.002, `${tc.name} RH palmPen=${rhAudit.maxPalmPen}`);
+      assert.ok(rhAudit.maxInterFingerPen <= 0.015, `${tc.name} RH interPen=${rhAudit.maxInterFingerPen}`);
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

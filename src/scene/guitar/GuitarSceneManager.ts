@@ -246,6 +246,10 @@ export class GuitarSceneManager {
     this.hands = new GuitarHands3D(onModelLoaded);
     this.instrumentRoot.add(this.guitar.group, this.fretboard.group, this.hands.group);
     this.scene.add(this.instrumentRoot);
+    if (typeof window !== 'undefined') {
+      (window as unknown as Record<string, unknown>).__GUITAR_HANDS_AUDIT__ = () =>
+        this.hands.getAuditSnapshot();
+    }
 
     this.updateCameraTargets(DEFAULT_GUITAR_SETTINGS);
     this.currentCamPos.copy(this.targetCamPos);
@@ -1117,6 +1121,9 @@ export class GuitarSceneManager {
     this.guitar.dispose();
     this.fretboard.dispose();
     this.hands.dispose();
+    if (typeof window !== 'undefined') {
+      delete (window as unknown as Record<string, unknown>).__GUITAR_HANDS_AUDIT__;
+    }
     this.stageGeo.dispose();
     this.stageMat.dispose();
     this.scene.environment = null;

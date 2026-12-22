@@ -1,106 +1,38 @@
 import * as THREE from 'three';
 import type {
   GuitarNotePlan,
-  GuitarStringIndex,
   GuitarVisualizerSettings,
   ManualGuitarNote,
 } from '../../types/guitar';
-import { computeGuitarPluckPhysics } from '../../utils/guitarPluckPhysics';
 import {
   cloneSkinnedModelSharingResources,
   getCachedGuitarHandTemplate,
   isSharedGuitarResource,
 } from '../../utils/guitarModelCache';
+import { FRET_TOP_Y, SOUNDBOARD_Y, SOUNDHOLE_Z, getFretCenterZ } from './GuitarGeometry3D';
 import {
-  BRIDGE_Z,
-  FRET_TOP_Y,
-  GUITAR_OPEN_MIDI,
-  NUT_Z,
-  SCALE_LENGTH,
-  SOUNDBOARD_Y,
-  SOUNDHOLE_Z,
-  clamp,
-  getFretCenterZ,
-  getFretboardHalfWidth,
-  getStringPoint,
-} from './GuitarGeometry3D';
+  GUITAR_FINGER_BONE_NAMES,
+  GUITAR_HAND_SCALE,
+  GUITAR_REST_CURVE_LH,
+  GUITAR_REST_CURVE_RH,
+  auditGuitarHandPose,
+  buildGuitarReachLut,
+  computeLeftHandPose,
+  computeRightHandPose,
+  createEmptyPoseTarget,
+  createSolvedFingerStates,
+  getGuitarFingerGamma,
+  getGuitarFingerUMax,
+  solveGuitarHandFull,
+  type GuitarFingerSpec,
+  type GuitarHandAuditMetrics,
+  type GuitarHandPoseTarget,
+  type GuitarHandSide,
+  type GuitarXrFinger,
+  type SolvedGuitarFingerState,
+} from './guitarHandSolver';
 
-/**
- * Adult guitarist hand scale matched to `guitar.glb` normalized length (6.0 units ≈ 1.00 m).
- * `5.6` yields ~0.99 world-unit wrist-to-middle-tip length and sleek string-to-finger proportion.
- */
-export const GUITAR_HAND_SCALE = 5.6;
-const INV_HAND_SCALE = 1 / GUITAR_HAND_SCALE;
-
-type WebXrFinger = 1 | 2 | 3 | 4 | 5;
-type HandSide = 'left' | 'right';
-
-const FINGER_BONE_NAMES: Readonly<Record<WebXrFinger, readonly [string, string, string, string]>> = {
-  1: ['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'],
-  2: [
-    'index-finger-phalanx-proximal',
-    'index-finger-phalanx-intermediate',
-    'index-finger-phalanx-distal',
-    'index-finger-tip',
-  ],
-  3: [
-    'middle-finger-phalanx-proximal',
-    'middle-finger-phalanx-intermediate',
-    'middle-finger-phalanx-distal',
-    'middle-finger-tip',
-  ],
-  4: [
-    'ring-finger-phalanx-proximal',
-    'ring-finger-phalanx-intermediate',
-    'ring-finger-phalanx-distal',
-    'ring-finger-tip',
-  ],
-  5: [
-    'pinky-finger-phalanx-proximal',
-    'pinky-finger-phalanx-intermediate',
-    'pinky-finger-phalanx-distal',
-    'pinky-finger-tip',
-  ],
-};
-
-/** Max lateral MCP splay per finger (radians) matching comfortable classical guitar spread. */
-const ACTIVE_MAX_SPLAY_RAD: Readonly<Record<WebXrFinger, number>> = {
-  1: THREE.MathUtils.degToRad(34),
-  2: THREE.MathUtils.degToRad(26),
-  3: THREE.MathUtils.degToRad(18),
-  4: THREE.MathUtils.degToRad(20),
-  5: THREE.MathUtils.degToRad(26),
-};
-
-const IDLE_MAX_SPLAY_RAD: Readonly<Record<WebXrFinger, number>> = {
-  1: THREE.MathUtils.degToRad(24),
-  2: THREE.MathUtils.degToRad(12),
-  3: THREE.MathUtils.degToRad(8),
-  4: THREE.MathUtils.degToRad(10),
-  5: THREE.MathUtils.degToRad(14),
-};
-
-/** Relaxed arched fingertip offsets relative to each knuckle (j0) in palm-aligned meters. */
-const REST_CURVE_LH: Readonly<Record<WebXrFinger, { dx: number; dy: number; dz: number }>> = {
-  1: { dx: 0.022, dy: -0.028, dz: -0.056 },
-  2: { dx: 0.002, dy: -0.020, dz: -0.068 },
-  3: { dx: -0.004, dy: -0.022, dz: -0.072 },
-  4: { dx: -0.010, dy: -0.020, dz: -0.066 },
-  5: { dx: -0.012, dy: -0.016, dz: -0.054 },
-};
-
-const REST_CURVE_RH: Readonly<Record<WebXrFinger, { dx: number; dy: number; dz: number }>> = {
-  1: { dx: -0.024, dy: -0.022, dz: -0.058 },
-  2: { dx: -0.004, dy: -0.024, dz: -0.066 },
-  3: { dx: 0.003, dy: -0.026, dz: -0.070 },
-  4: { dx: 0.009, dy: -0.024, dz: -0.064 },
-  5: { dx: 0.014, dy: -0.018, dz: -0.052 },
-};
-
-/** Slight skin-pad vertical offset (world units) so fingertip pads kiss the string surface. */
-const FINGER_PAD_LIFT_Y = 0.020;
-
-const WORLD_UP = new THREE.Vector3(0, 1, 0);
+export { GUITAR_HAND_SCALE };
 
 interface GlassUniforms {
   uOpacity: { value: number };
@@ -111,35 +43,23 @@ interface GlassUniforms {
 }
 
 interface FingerChain {
-  finger: WebXrFinger;
+  finger: GuitarXrFinger;
   isThumb: boolean;
   bones: [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone];
   restPosArm: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
   restQuatArm: [THREE.Quaternion, THREE.Quaternion, THREE.Quaternion, THREE.Quaternion];
   restPosAligned: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
   restDirAligned: [THREE.Vector3, THREE.Vector3, THREE.Vector3];
-  lengths: [number, number, number];
-  gamma: number;
-  uMax: number;
-  minReachable: number;
-  reachLut: Float32Array;
-  restYaw: number;
+  spec: GuitarFingerSpec;
   currentTipAligned: THREE.Vector3;
-  targetTipAligned: THREE.Vector3;
-  solvedJ1Aligned: THREE.Vector3;
-  solvedJ2Aligned: THREE.Vector3;
-  solvedTipAligned: THREE.Vector3;
   committedJ1Aligned: THREE.Vector3;
   committedJ2Aligned: THREE.Vector3;
   committedTipAligned: THREE.Vector3;
   bonesCommitted: boolean;
-  isActive: boolean;
-  barreBlend: number;
-  targetBarreBlend: number;
 }
 
 interface HandRig {
-  side: HandSide;
+  side: GuitarHandSide;
   palmGroup: THREE.Group;
   armature: THREE.Object3D | null;
   loaded: boolean;
@@ -150,6 +70,15 @@ interface HandRig {
   glassMat: THREE.MeshPhongMaterial | null;
   uniforms: GlassUniforms | null;
   chains: FingerChain[];
+  specs: GuitarFingerSpec[];
+  poseTarget: GuitarHandPoseTarget;
+  solvedStates: [
+    SolvedGuitarFingerState,
+    SolvedGuitarFingerState,
+    SolvedGuitarFingerState,
+    SolvedGuitarFingerState,
+    SolvedGuitarFingerState,
+  ];
   currentPos: THREE.Vector3;
   targetPos: THREE.Vector3;
   currentQuat: THREE.Quaternion;
@@ -158,42 +87,34 @@ interface HandRig {
   targetRimBoost: number;
   baseColor: number;
   brightColor: number;
-  rimColorHex: number;
+  rimColor: number;
   baseOpacity: number;
   initialized: boolean;
-  smoothedPosZ: number;
+}
+
+export interface GuitarHandsAuditSnapshot {
+  left: GuitarHandAuditMetrics & { loaded: boolean; palmPos: { x: number; y: number; z: number } };
+  right: GuitarHandAuditMetrics & { loaded: boolean; palmPos: { x: number; y: number; z: number } };
 }
 
 /**
- * Translucent Crystal Fresnel articulated 3D guitar hands (`left.glb` & `right.glb`).
- * - Left hand approaches from beneath the treble rim (`+X`, `-Y`), thumb resting behind the
- *   mahogany neck, fingers `1..4` arching cleanly onto fretted targets, and index flattening
- *   across barred strings when `barreFret > 0`.
- * - Right hand hovers over the soundhole/bridge from the bass bout (`-X`, `+Z`) with classical
- *   ~25° wrist angle, `p` reaching bass strings neckward, `i/m/a` executing crisp pluck strokes,
- *   and smooth wrist sweeps across `E6 <-> e1` on strummed chords.
- * - Uses two-pass depth-prepass SkinnedMesh twin + Fresnel glass shader so strings, fret wires,
- *   and stop rings remain crisp and legible through both hands.
+ * Renders translucent 3D guitar left & right hands using the self-hosted `/models/hands/*.glb`
+ * meshes. All pose feasibility, strictly-convex 3-link IK, 3D neck/body/bridge surface clearance,
+ * and inter-finger capsule separation are delegated to `guitarHandSolver.ts` and enforced on
+ * every animation frame so neither active nor idle fingers ever clip through the guitar.
  */
 export class GuitarHands3D {
   public readonly group = new THREE.Group();
 
   private readonly leftRig: HandRig;
   private readonly rightRig: HandRig;
-  private readonly sharedPrepassMat: THREE.MeshBasicMaterial;
   private readonly disposables: Array<{ dispose: () => void }> = [];
-  private disposed = false;
+  private readonly sharedPrepassMat: THREE.MeshBasicMaterial;
+  private readonly onLoaded?: () => void;
   private theme: 'dark' | 'light' = 'dark';
-  private onLoaded?: () => void;
+  private disposed = false;
 
-  // Scratch math objects (zero per-frame allocations)
-  private readonly tmpVecA = new THREE.Vector3();
-  private readonly tmpVecB = new THREE.Vector3();
-  private readonly tmpForward = new THREE.Vector3();
-  private readonly tmpSide = new THREE.Vector3();
-  private readonly tmpJ1 = new THREE.Vector3();
-  private readonly tmpJ2 = new THREE.Vector3();
-  private readonly tmpTip = new THREE.Vector3();
+  // Reusable scratch objects (zero per-frame heap allocations)
   private readonly tmpDir0 = new THREE.Vector3();
   private readonly tmpDir1 = new THREE.Vector3();
   private readonly tmpDir2 = new THREE.Vector3();
@@ -201,13 +122,29 @@ export class GuitarHands3D {
   private readonly tmpDelta1 = new THREE.Quaternion();
   private readonly tmpDelta2 = new THREE.Quaternion();
   private readonly tmpQuat = new THREE.Quaternion();
-  private readonly tmpInvPalmQuat = new THREE.Quaternion();
-  private readonly tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
-  private readonly tmpWorldPt = new THREE.Vector3();
+  private readonly tmpJ1 = new THREE.Vector3();
+  private readonly tmpJ2 = new THREE.Vector3();
+  private readonly tmpTip = new THREE.Vector3();
+  private readonly tmpPalmPos = { x: 0, y: 0, z: 0 };
+  private readonly tmpPalmQuat = { x: 0, y: 0, z: 0, w: 1 };
+  private readonly tmpTipTargets: [
+    { x: number; y: number; z: number },
+    { x: number; y: number; z: number },
+    { x: number; y: number; z: number },
+    { x: number; y: number; z: number },
+    { x: number; y: number; z: number },
+  ] = [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 0 },
+  ];
+  private readonly tmpBarreBlends: [number, number, number, number, number] = [0, 0, 0, 0, 0];
 
   constructor(onLoaded?: () => void) {
-    this.group.name = 'GuitarHands3D';
     this.onLoaded = onLoaded;
+    this.group.name = 'GuitarHands3D';
 
     this.sharedPrepassMat = new THREE.MeshBasicMaterial({
       colorWrite: false,
@@ -225,7 +162,7 @@ export class GuitarHands3D {
     void this.loadHand(this.rightRig);
   }
 
-  private createHandRig(side: HandSide): HandRig {
+  private createHandRig(side: GuitarHandSide): HandRig {
     const isLeft = side === 'left';
     const palmGroup = new THREE.Group();
     palmGroup.name = `GuitarHand_${side}`;
@@ -235,11 +172,11 @@ export class GuitarHands3D {
     const rimColorHex = isLeft ? 0x7dd3fc : 0xfbbf24;
 
     const initPos = isLeft
-      ? new THREE.Vector3(0.84, FRET_TOP_Y + 0.08, getFretCenterZ(2))
-      : new THREE.Vector3(-0.70, SOUNDBOARD_Y + 0.44, SOUNDHOLE_Z + 0.34);
+      ? new THREE.Vector3(0.84, FRET_TOP_Y + 0.24, getFretCenterZ(2) + 0.04)
+      : new THREE.Vector3(-0.72, SOUNDBOARD_Y + 0.45, SOUNDHOLE_Z + 0.34);
     const initEuler = isLeft
-      ? new THREE.Euler(-0.08, Math.PI * 0.5, 0.24, 'YXZ')
-      : new THREE.Euler(-0.14, -1.36, -0.05, 'YXZ');
+      ? new THREE.Euler(0.02, Math.PI * 0.5, 0.03, 'YXZ')
+      : new THREE.Euler(-0.06, -1.36, -0.04, 'YXZ');
     const initQuat = new THREE.Quaternion().setFromEuler(initEuler);
 
     palmGroup.position.copy(initPos);
@@ -257,6 +194,9 @@ export class GuitarHands3D {
       glassMat: null,
       uniforms: null,
       chains: [],
+      specs: [],
+      poseTarget: createEmptyPoseTarget(),
+      solvedStates: createSolvedFingerStates(),
       currentPos: initPos.clone(),
       targetPos: initPos.clone(),
       currentQuat: initQuat.clone(),
@@ -265,45 +205,39 @@ export class GuitarHands3D {
       targetRimBoost: 0,
       baseColor,
       brightColor,
-      rimColorHex,
-      baseOpacity: 0.72,
+      rimColor: rimColorHex,
+      baseOpacity: isLeft ? 0.80 : 0.86,
       initialized: false,
-      smoothedPosZ: initPos.z,
     };
   }
 
   private createCrystalGlassMaterial(
     rig: HandRig,
-    wristPosArm: THREE.Vector3,
-    wristFwdArm: THREE.Vector3,
+    wristPos: THREE.Vector3,
+    wristFwd: THREE.Vector3,
   ): { material: THREE.MeshPhongMaterial; uniforms: GlassUniforms } {
     const uniforms: GlassUniforms = {
       uOpacity: { value: rig.baseOpacity },
-      uRimBoost: { value: 0.0 },
-      uRimColor: { value: new THREE.Color(rig.rimColorHex) },
-      uWristPos: { value: wristPosArm.clone() },
-      uWristFwd: { value: wristFwdArm.clone() },
+      uRimBoost: { value: 0 },
+      uRimColor: { value: new THREE.Color(rig.rimColor) },
+      uWristPos: { value: wristPos.clone() },
+      uWristFwd: { value: wristFwd.clone() },
     };
 
     const material = new THREE.MeshPhongMaterial({
       color: rig.brightColor,
       emissive: rig.baseColor,
       emissiveIntensity: 0.24,
-      specular: rig.rimColorHex,
+      specular: 0xffffff,
       shininess: 92,
       transparent: true,
-      opacity: 1.0,
+      opacity: rig.baseOpacity,
       depthWrite: false,
       depthTest: true,
-      fog: false,
       side: THREE.FrontSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
     });
 
-    material.customProgramCacheKey = () => 'pianovis-guitar-crystal-fresnel-v1';
-
+    material.customProgramCacheKey = () => `pianovis-guitar-hand-glass-v1-${rig.side}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uOpacity = uniforms.uOpacity;
       shader.uniforms.uRimBoost = uniforms.uRimBoost;
@@ -396,7 +330,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
       return;
     }
 
-    // Track per-instance cloned skeleton & materials (never dispose shared template geometry/textures)
     rig.skeleton = skinnedMesh.skeleton;
     const oldMats = Array.isArray(skinnedMesh.material)
       ? skinnedMesh.material
@@ -458,10 +391,11 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
     this.disposables.push(glassMat);
 
     // Build flat-bone IK chains directly from GLB rest transforms
-    const restTable = rig.side === 'left' ? REST_CURVE_LH : REST_CURVE_RH;
+    const restTable = rig.side === 'left' ? GUITAR_REST_CURVE_LH : GUITAR_REST_CURVE_RH;
     const chains: FingerChain[] = [];
-    for (const f of [1, 2, 3, 4, 5] as WebXrFinger[]) {
-      const names = FINGER_BONE_NAMES[f];
+    const specs: GuitarFingerSpec[] = [];
+    for (const f of [1, 2, 3, 4, 5] as GuitarXrFinger[]) {
+      const names = GUITAR_FINGER_BONE_NAMES[f];
       const b0 = boneByName.get(names[0]);
       const b1 = boneByName.get(names[1]);
       const b2 = boneByName.get(names[2]);
@@ -512,6 +446,23 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
       const tipSpan = restPosAligned[3].clone().sub(restPosAligned[0]);
       const restYaw = Math.atan2(tipSpan.x, -tipSpan.z);
 
+      const gamma = getGuitarFingerGamma(f, rig.side);
+      const uMax = getGuitarFingerUMax(f, rig.side);
+      const reachLut = buildGuitarReachLut([l0, l1, l2], gamma, uMax);
+
+      const spec: GuitarFingerSpec = {
+        finger: f,
+        isThumb: f === 1,
+        j0Aligned: { x: restPosAligned[0].x, y: restPosAligned[0].y, z: restPosAligned[0].z },
+        lengths: [l0, l1, l2],
+        gamma,
+        uMax,
+        minReachable: reachLut[64],
+        reachLut,
+        restYaw,
+      };
+      specs.push(spec);
+
       const restCurve = restTable[f];
       const initTip = new THREE.Vector3(
         restPosAligned[0].x + restCurve.dx,
@@ -519,209 +470,48 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
         restPosAligned[0].z + restCurve.dz,
       );
 
-      const isThumb = f === 1;
-      const gamma = isThumb ? 0.40 : f === 5 ? 0.42 : 0.46;
-      const uMax = Math.min(
-        THREE.MathUtils.degToRad(isThumb ? 52 : 74),
-        (Math.PI / (1 + gamma)) * 0.92,
-      );
-      const reachLut = new Float32Array(65);
-      for (let k = 0; k <= 64; k++) {
-        const uk = (uMax * k) / 64;
-        const uk2 = (1 + gamma) * uk;
-        const ax = l0 + l1 * Math.cos(uk) + l2 * Math.cos(uk2);
-        const ay = -(l1 * Math.sin(uk) + l2 * Math.sin(uk2));
-        reachLut[k] = Math.hypot(ax, ay);
-      }
-
       chains.push({
         finger: f,
-        isThumb,
+        isThumb: f === 1,
         bones,
         restPosArm,
         restQuatArm,
         restPosAligned,
         restDirAligned: [d0, d1, d2],
-        lengths: [l0, l1, l2],
-        gamma,
-        uMax,
-        minReachable: reachLut[64],
-        reachLut,
-        restYaw,
+        spec,
         currentTipAligned: initTip.clone(),
-        targetTipAligned: initTip.clone(),
-        solvedJ1Aligned: restPosAligned[1].clone(),
-        solvedJ2Aligned: restPosAligned[2].clone(),
-        solvedTipAligned: restPosAligned[3].clone(),
         committedJ1Aligned: new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN),
         committedJ2Aligned: new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN),
         committedTipAligned: new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN),
         bonesCommitted: false,
-        isActive: false,
-        barreBlend: 0,
-        targetBarreBlend: 0,
       });
     }
 
     rig.chains = chains;
+    rig.specs = specs;
     rig.loaded = true;
     rig.initialized = false;
   }
 
-  /**
-   * Analytic strictly-convex 3-link finger IK in palm-aligned meter space.
-   * When `barreBlend > 0` on the left index finger, blends smoothly toward a flat straight
-   * barre posture across the fretboard strings.
-   */
-  private solveFingerChain(rig: HandRig, chain: FingerChain, targetAligned: THREE.Vector3): void {
-    const j0 = chain.restPosAligned[0];
-    const [L0, L1, L2] = chain.lengths;
-    const totalLen = L0 + L1 + L2;
+  private commitChainBones(
+    rig: HandRig,
+    chain: FingerChain,
+    state: SolvedGuitarFingerState,
+  ): void {
+    const j1 = this.tmpJ1.set(state.ik.j1Aligned.x, state.ik.j1Aligned.y, state.ik.j1Aligned.z);
+    const j2 = this.tmpJ2.set(state.ik.j2Aligned.x, state.ik.j2Aligned.y, state.ik.j2Aligned.z);
+    const tip = this.tmpTip.set(state.ik.tipAligned.x, state.ik.tipAligned.y, state.ik.tipAligned.z);
 
-    this.tmpVecA.subVectors(targetAligned, j0);
-
-    const gamma = chain.gamma;
-    const uMax = chain.uMax;
-    const maxTotal = totalLen * 0.992;
-    const minTotal = Math.max(chain.minReachable + 0.0015, chain.isActive ? 0.022 : totalLen * 0.68);
-
-    const horizDist = Math.hypot(this.tmpVecA.x, this.tmpVecA.z);
-    let yaw = chain.restYaw;
-    if (horizDist > 0.001) {
-      const rawYaw = Math.atan2(this.tmpVecA.x, -this.tmpVecA.z);
-      let deltaYaw = rawYaw - chain.restYaw;
-      if (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
-      else if (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
-      const maxSplay = chain.isActive
-        ? ACTIVE_MAX_SPLAY_RAD[chain.finger]
-        : IDLE_MAX_SPLAY_RAD[chain.finger];
-      const clampedOffset = clamp(deltaYaw, -maxSplay, maxSplay);
-      yaw = chain.restYaw + clampedOffset;
-    }
-
-    const sinY = Math.sin(yaw);
-    const cosY = Math.cos(yaw);
-    this.tmpForward.set(sinY, 0, -cosY);
-    this.tmpSide.set(cosY, 0, sinY);
-
-    let sFwd = this.tmpVecA.dot(this.tmpForward);
-    const minFwd = chain.isActive ? 0.008 : 0.020;
-    if (!chain.isThumb && sFwd < minFwd) {
-      sFwd = minFwd;
-    }
-    let sUp = this.tmpVecA.y;
-
-    let rTotal = Math.hypot(sFwd, sUp);
-    if (rTotal > maxTotal) {
-      if (chain.isActive && Math.abs(sUp) < maxTotal * 0.96 && rTotal <= maxTotal * 1.18) {
-        sFwd = Math.sqrt(Math.max(1e-6, maxTotal * maxTotal - sUp * sUp));
-      } else {
-        const k = maxTotal / rTotal;
-        sFwd *= k;
-        sUp *= k;
-      }
-      rTotal = maxTotal;
-    } else if (rTotal < minTotal) {
-      if (chain.isActive && Math.abs(sUp) < minTotal * 0.95) {
-        sFwd = Math.sqrt(Math.max(1e-6, minTotal * minTotal - sUp * sUp));
-      } else if (rTotal < 1e-4) {
-        sFwd = minTotal * 0.85;
-        sUp = -minTotal * 0.50;
-      } else {
-        const k = minTotal / rTotal;
-        sFwd *= k;
-        sUp *= k;
-      }
-      rTotal = minTotal;
-    }
-
-    let u = 0;
-    if (rTotal < totalLen * 0.9999) {
-      const lut = chain.reachLut;
-      if (rTotal <= lut[64]) {
-        u = uMax;
-      } else {
-        let loI = 0;
-        let hiI = 64;
-        while (hiI - loI > 1) {
-          const midI = (loI + hiI) >>> 1;
-          if (lut[midI] > rTotal) loI = midI;
-          else hiI = midI;
-        }
-        let lo = (uMax * loI) / 64;
-        let hi = (uMax * hiI) / 64;
-        const rLo = lut[loI];
-        const rHi = lut[hiI];
-        const denom = rLo - rHi;
-        let mid = denom > 1e-9 ? lo + ((rLo - rTotal) / denom) * (hi - lo) : 0.5 * (lo + hi);
-        for (let iter = 0; iter < 2; iter++) {
-          const mid2 = (1 + gamma) * mid;
-          const ax = L0 + L1 * Math.cos(mid) + L2 * Math.cos(mid2);
-          const ay = -(L1 * Math.sin(mid) + L2 * Math.sin(mid2));
-          if (Math.hypot(ax, ay) > rTotal) lo = mid;
-          else hi = mid;
-          mid = 0.5 * (lo + hi);
-        }
-        u = mid;
-      }
-    }
-
-    // Flatten left index smoothly during barre chords (minimal joint bend across all barred strings)
-    const b = chain.barreBlend;
-    if (b > 0.001) {
-      const flatU = THREE.MathUtils.degToRad(4.0);
-      u = u * (1 - b) + flatU * b;
-    }
-
-    const u2 = (1 + gamma) * u;
-    const archX = L0 + L1 * Math.cos(u) + L2 * Math.cos(u2);
-    const archY = -(L1 * Math.sin(u) + L2 * Math.sin(u2));
-
-    const psi = Math.atan2(sUp, sFwd);
-    let theta0 = psi - Math.atan2(archY, archX);
-    const maxTheta0 = THREE.MathUtils.degToRad(40);
-    const minTheta0 = THREE.MathUtils.degToRad(-74);
-    if (!chain.isActive && b < 0.05) {
-      theta0 = clamp(theta0, minTheta0, maxTheta0);
-    } else if (theta0 < minTheta0) {
-      theta0 = minTheta0;
-    }
-    const theta1 = theta0 - u;
-    const theta2 = theta0 - u2;
-
-    const j1Fwd = L0 * Math.cos(theta0);
-    const j1Up = L0 * Math.sin(theta0);
-    const j2Fwd = j1Fwd + L1 * Math.cos(theta1);
-    const j2Up = j1Up + L1 * Math.sin(theta1);
-    const tipFwd = j2Fwd + L2 * Math.cos(theta2);
-    const tipUp = j2Up + L2 * Math.sin(theta2);
-
-    this.tmpJ1.copy(j0).addScaledVector(this.tmpForward, j1Fwd).addScaledVector(WORLD_UP, j1Up);
-    this.tmpJ2.copy(j0).addScaledVector(this.tmpForward, j2Fwd).addScaledVector(WORLD_UP, j2Up);
-    this.tmpTip.copy(j0).addScaledVector(this.tmpForward, tipFwd).addScaledVector(WORLD_UP, tipUp);
-
-    chain.solvedJ1Aligned.copy(this.tmpJ1);
-    chain.solvedJ2Aligned.copy(this.tmpJ2);
-    chain.solvedTipAligned.copy(this.tmpTip);
-
-    this.commitChainBones(rig, chain);
-  }
-
-  private commitChainBones(rig: HandRig, chain: FingerChain): void {
     if (
       chain.bonesCommitted &&
-      chain.solvedTipAligned.distanceToSquared(chain.committedTipAligned) < 1e-10 &&
-      chain.solvedJ2Aligned.distanceToSquared(chain.committedJ2Aligned) < 1e-10 &&
-      chain.solvedJ1Aligned.distanceToSquared(chain.committedJ1Aligned) < 1e-10
+      tip.distanceToSquared(chain.committedTipAligned) < 1e-10 &&
+      j2.distanceToSquared(chain.committedJ2Aligned) < 1e-10 &&
+      j1.distanceToSquared(chain.committedJ1Aligned) < 1e-10
     ) {
       return;
     }
 
     const j0 = chain.restPosAligned[0];
-    const j1 = chain.solvedJ1Aligned;
-    const j2 = chain.solvedJ2Aligned;
-    const tip = chain.solvedTipAligned;
-
     this.tmpDir0.subVectors(j1, j0).normalize();
     this.tmpDir1.subVectors(j2, j1).normalize();
     this.tmpDir2.subVectors(tip, j2).normalize();
@@ -760,296 +550,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
     bone.quaternion.copy(this.tmpQuat);
   }
 
-  private worldPointToAligned(
-    palmPos: THREE.Vector3,
-    palmQuat: THREE.Quaternion,
-    worldPt: THREE.Vector3,
-    out: THREE.Vector3,
-  ): THREE.Vector3 {
-    this.tmpInvPalmQuat.copy(palmQuat).invert();
-    return out.subVectors(worldPt, palmPos).applyQuaternion(this.tmpInvPalmQuat).multiplyScalar(INV_HAND_SCALE);
-  }
-
-  private updateLeftHandTargets(
-    activePlans: GuitarNotePlan[],
-    manualNotes: ManualGuitarNote[],
-  ): void {
-    const rig = this.leftRig;
-    if (!rig.loaded) return;
-
-    let barreFret = 0;
-    let barreMinStr = 5;
-    let barreMaxStr = 0;
-    let sumZ = 0;
-    let sumX = 0;
-    let countFretted = 0;
-
-    // Track per-finger fretted target (guitar finger 1..4 -> WebXR finger 2..5)
-    const fingerTargetWorld: Array<THREE.Vector3 | null> = [null, null, null, null, null, null];
-    let hasActive = false;
-
-    for (const plan of activePlans) {
-      if (plan.barreFret && plan.barreFret > 0) {
-        barreFret = Math.max(barreFret, Math.round(plan.barreFret));
-        barreMinStr = Math.min(barreMinStr, plan.stringIndex);
-        barreMaxStr = Math.max(barreMaxStr, plan.stringIndex);
-      }
-      if (plan.fret <= 0 || plan.finger <= 0) continue;
-
-      const si = clamp(Math.round(plan.stringIndex), 0, 5) as GuitarStringIndex;
-      const z = getFretCenterZ(plan.fret);
-      const u = clamp((z - NUT_Z) / SCALE_LENGTH, 0, 1);
-      const pt = getStringPoint(si, u, new THREE.Vector3());
-      pt.y = Math.max(pt.y + FINGER_PAD_LIFT_Y, FRET_TOP_Y + FINGER_PAD_LIFT_Y);
-
-      const xrFinger = clamp(Math.round(plan.finger) + 1, 2, 5) as WebXrFinger;
-      if (!fingerTargetWorld[xrFinger]) {
-        fingerTargetWorld[xrFinger] = pt;
-      }
-      sumZ += z;
-      sumX += pt.x;
-      countFretted += 1;
-      hasActive = true;
-    }
-
-    for (const mn of manualNotes) {
-      const si = clamp(Math.round(mn.stringIndex), 0, 5) as GuitarStringIndex;
-      const fret = mn.fret ?? clamp(mn.midi - GUITAR_OPEN_MIDI[si], 0, 24);
-      if (fret <= 0) continue;
-      const z = getFretCenterZ(fret);
-      const u = clamp((z - NUT_Z) / SCALE_LENGTH, 0, 1);
-      const pt = getStringPoint(si, u, new THREE.Vector3());
-      pt.y = Math.max(pt.y + FINGER_PAD_LIFT_Y, FRET_TOP_Y + FINGER_PAD_LIFT_Y);
-      const xrFinger = clamp(((fret - 1) % 4) + 2, 2, 5) as WebXrFinger;
-      if (!fingerTargetWorld[xrFinger]) {
-        fingerTargetWorld[xrFinger] = pt;
-      }
-      sumZ += z;
-      sumX += pt.x;
-      countFretted += 1;
-      hasActive = true;
-    }
-
-    const isBarre = barreFret > 0 && barreMaxStr > barreMinStr;
-    const primaryPlan = activePlans.find((p) => p.fret > 0) ?? activePlans[0];
-    const fallbackPos = primaryPlan ? clamp(Math.round(primaryPlan.position || 1), 1, 15) : 1;
-    const baseFretZ = isBarre
-      ? getFretCenterZ(barreFret)
-      : countFretted > 0
-        ? sumZ / countFretted
-        : getFretCenterZ(Math.min(18, fallbackPos + 1));
-
-    // Gently shift palm slightly forward (+Z) so index lines up behind nutward frets and pinky behind bodyward
-    const palmZ = isBarre ? baseFretZ + 0.12 : baseFretZ + 0.04;
-    const meanStrX = countFretted > 0 ? sumX / countFretted : 0.0;
-    const fbHalfW = getFretboardHalfWidth(palmZ);
-
-    // Wrist hovers cleanly under/beyond the treble rim (+X), keeping E6 and e1 comfortably reachable
-    const palmX = isBarre
-      ? fbHalfW + 0.54
-      : clamp(meanStrX + 0.72, fbHalfW + 0.44, fbHalfW + 0.66);
-    const palmY = isBarre
-      ? FRET_TOP_Y + 0.015
-      : countFretted > 0
-        ? FRET_TOP_Y + 0.055
-        : FRET_TOP_Y + 0.13;
-
-    rig.targetPos.set(palmX, palmY, palmZ);
-    // +90° yaw aligns -Z (fingers) -> -X (treble rim toward bass E6), +X (index/thumb) -> -Z (nut)
-    this.tmpEuler.set(isBarre ? -0.02 : -0.06, Math.PI * 0.5, isBarre ? 0.09 : 0.22, 'YXZ');
-    rig.targetQuat.setFromEuler(this.tmpEuler);
-    rig.targetRimBoost = hasActive ? 0.65 : 0.0;
-
-    // Assign finger targets in aligned meter space using the TARGET palm pose for stable settling
-    for (const chain of rig.chains) {
-      const f = chain.finger;
-      if (f === 1) {
-        // Left thumb rests behind the center of the mahogany neck opposite middle finger
-        chain.isActive = hasActive;
-        chain.targetBarreBlend = 0;
-        this.tmpWorldPt.set(0.02, FRET_TOP_Y - 0.22, palmZ - 0.05);
-        this.worldPointToAligned(rig.targetPos, rig.targetQuat, this.tmpWorldPt, chain.targetTipAligned);
-        // Clamp thumb gently inside comfortable rear-neck reach relative to palm
-        const j0 = chain.restPosAligned[0];
-        this.tmpVecB.subVectors(chain.targetTipAligned, j0);
-        const maxThumb = (chain.lengths[0] + chain.lengths[1] + chain.lengths[2]) * 0.94;
-        if (this.tmpVecB.length() > maxThumb) {
-          this.tmpVecB.setLength(maxThumb);
-          chain.targetTipAligned.copy(j0).add(this.tmpVecB);
-        }
-        continue;
-      }
-
-      if (f === 2 && isBarre) {
-        // Flatten index straight across barred strings along fretCenterZ(barreFret)
-        chain.isActive = true;
-        chain.targetBarreBlend = 1.0;
-        const z = getFretCenterZ(barreFret);
-        const u = clamp((z - NUT_Z) / SCALE_LENGTH, 0, 1);
-        const bassPt = getStringPoint(barreMinStr as GuitarStringIndex, u, this.tmpWorldPt);
-        this.tmpWorldPt.set(bassPt.x - 0.02, FRET_TOP_Y + FINGER_PAD_LIFT_Y + 0.008, z);
-        this.worldPointToAligned(rig.targetPos, rig.targetQuat, this.tmpWorldPt, chain.targetTipAligned);
-        continue;
-      }
-
-      chain.targetBarreBlend = 0;
-      const targetW = fingerTargetWorld[f];
-      if (targetW) {
-        chain.isActive = true;
-        this.worldPointToAligned(rig.targetPos, rig.targetQuat, targetW, chain.targetTipAligned);
-      } else {
-        chain.isActive = false;
-        const rc = REST_CURVE_LH[f];
-        chain.targetTipAligned.set(
-          chain.restPosAligned[0].x + rc.dx,
-          chain.restPosAligned[0].y + rc.dy + (hasActive ? 0.006 : 0.002),
-          chain.restPosAligned[0].z + rc.dz,
-        );
-      }
-    }
-  }
-
-  private updateRightHandTargets(
-    currentBeat: number,
-    effectiveBpm: number,
-    isPlaying: boolean,
-    activePlans: GuitarNotePlan[],
-    manualNotes: ManualGuitarNote[],
-  ): void {
-    const rig = this.rightRig;
-    if (!rig.loaded) return;
-
-    const safeBpm = Math.max(24, effectiveBpm || 100);
-    const msPerBeat = 60000 / safeBpm;
-
-    let strumDir: 'down' | 'up' | null = null;
-    let strumAgeSec = 99;
-    let pluckNormSum = 0;
-    let pluckNormCount = 0;
-    let activeStrokeEnergy = 0;
-
-    // Track pluck impulse per right-hand finger: 1=p, 2=i, 3=m, 4=a
-    const fingerImpulse: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
-    const fingerTargetWorld: Array<THREE.Vector3 | null> = [null, null, null, null, null, null];
-
-    if (isPlaying) {
-      for (const plan of activePlans) {
-        const si = clamp(Math.round(plan.stringIndex), 0, 5) as GuitarStringIndex;
-        const physics = computeGuitarPluckPhysics(plan, safeBpm, 1.0);
-        const elapsedMs = Math.max(0, (currentBeat - plan.startBeat) * msPerBeat);
-        const rollMs = plan.chordRollOffsetMs ?? 0;
-        const ageSec = Math.max(0, (elapsedMs - rollMs) / 1000);
-
-        pluckNormSum += physics.pluckPositionNorm;
-        pluckNormCount += 1;
-
-        if (
-          plan.strumDirection ||
-          plan.rightHandFinger === 'strum-down' ||
-          plan.rightHandFinger === 'strum-up'
-        ) {
-          const dir =
-            plan.strumDirection ?? (plan.rightHandFinger === 'strum-up' ? 'up' : 'down');
-          if (elapsedMs >= -4 && elapsedMs <= 260 && elapsedMs / 1000 < strumAgeSec) {
-            strumDir = dir;
-            strumAgeSec = elapsedMs / 1000;
-            activeStrokeEnergy = Math.max(activeStrokeEnergy, physics.initialAmplitude);
-          }
-          continue;
-        }
-
-        const rhFinger: WebXrFinger =
-          plan.rightHandFinger === 'p'
-            ? 1
-            : plan.rightHandFinger === 'i'
-              ? 2
-              : plan.rightHandFinger === 'm'
-                ? 3
-                : plan.rightHandFinger === 'a'
-                  ? 4
-                  : si <= 2
-                    ? 1
-                    : 2;
-
-        if (ageSec >= 0 && ageSec <= 0.16 && elapsedMs >= rollMs - 6) {
-          const impulse = Math.sin(clamp(ageSec / 0.14, 0, 1) * Math.PI);
-          if (impulse >= fingerImpulse[rhFinger]) {
-            fingerImpulse[rhFinger] = impulse;
-            const pluckZ =
-              SOUNDHOLE_Z + (BRIDGE_Z - 0.28 - SOUNDHOLE_Z) * physics.pluckPositionNorm;
-            const u = clamp((pluckZ - NUT_Z) / SCALE_LENGTH, 0, 1);
-            const pt = getStringPoint(si, u, new THREE.Vector3());
-            pt.y += 0.018 - impulse * 0.022;
-            fingerTargetWorld[rhFinger] = pt;
-            activeStrokeEnergy = Math.max(activeStrokeEnergy, impulse * physics.initialAmplitude);
-          }
-        }
-      }
-    }
-
-    for (const mn of manualNotes) {
-      const si = clamp(Math.round(mn.stringIndex), 0, 5) as GuitarStringIndex;
-      const rhFinger: WebXrFinger = si <= 2 ? 1 : ((clamp(si - 1, 2, 4) as WebXrFinger));
-      const pluckZ = SOUNDHOLE_Z + 0.16;
-      const u = clamp((pluckZ - NUT_Z) / SCALE_LENGTH, 0, 1);
-      const pt = getStringPoint(si, u, new THREE.Vector3());
-      pt.y += 0.010;
-      fingerTargetWorld[rhFinger] = pt;
-      fingerImpulse[rhFinger] = 0.85;
-      activeStrokeEnergy = Math.max(activeStrokeEnergy, 0.85);
-    }
-
-    const avgPluckNorm = pluckNormCount > 0 ? pluckNormSum / pluckNormCount : 0.32;
-    const baseZ = SOUNDHOLE_Z + (BRIDGE_Z - 0.28 - SOUNDHOLE_Z) * clamp(avgPluckNorm, 0.08, 0.85);
-
-    let strumOffsetX = 0;
-    let strumRoll = 0;
-    let strumPitch = 0;
-    if (strumDir && strumAgeSec <= 0.22) {
-      const p = clamp(strumAgeSec / 0.22, 0, 1);
-      const wave = Math.sin(p * Math.PI);
-      const sweep = strumDir === 'down' ? -0.10 + p * 0.26 : 0.16 - p * 0.26;
-      strumOffsetX = sweep;
-      strumRoll = strumDir === 'down' ? -wave * 0.14 : wave * 0.14;
-      strumPitch = wave * 0.08;
-    }
-
-    // Hover cleanly over the soundhole rosette with fingertips aligned on the pluck ring
-    rig.targetPos.set(-0.70 + strumOffsetX, SOUNDBOARD_Y + 0.44 - activeStrokeEnergy * 0.022, baseZ + 0.16);
-    this.tmpEuler.set(-0.14 + strumPitch, -1.36, -0.05 + strumRoll, 'YXZ');
-    rig.targetQuat.setFromEuler(this.tmpEuler);
-    rig.targetRimBoost = activeStrokeEnergy * 0.72;
-
-    for (const chain of rig.chains) {
-      const f = chain.finger;
-      chain.targetBarreBlend = 0;
-      const targetW = fingerTargetWorld[f];
-      if (targetW && fingerImpulse[f] > 0.05) {
-        chain.isActive = true;
-        this.worldPointToAligned(rig.targetPos, rig.targetQuat, targetW, chain.targetTipAligned);
-      } else if (strumDir && f >= 2 && f <= 4) {
-        // Gentle strum sweep fan across strings
-        chain.isActive = true;
-        const rc = REST_CURVE_RH[f];
-        chain.targetTipAligned.set(
-          chain.restPosAligned[0].x + rc.dx,
-          chain.restPosAligned[0].y + rc.dy - 0.018,
-          chain.restPosAligned[0].z + rc.dz - 0.006,
-        );
-      } else {
-        chain.isActive = false;
-        const rc = REST_CURVE_RH[f];
-        chain.targetTipAligned.set(
-          chain.restPosAligned[0].x + rc.dx,
-          chain.restPosAligned[0].y + rc.dy,
-          chain.restPosAligned[0].z + rc.dz,
-        );
-      }
-    }
-  }
-
   private stepRig(rig: HandRig, dt: number, isPlaying: boolean): boolean {
     if (!rig.loaded) return false;
+
+    const pt = rig.poseTarget;
+    rig.targetPos.set(pt.palmPos.x, pt.palmPos.y, pt.palmPos.z);
+    rig.targetQuat.set(pt.palmQuat.x, pt.palmQuat.y, pt.palmQuat.z, pt.palmQuat.w);
+    rig.targetRimBoost = pt.rimBoost;
 
     const posTau = isPlaying ? 0.065 : 0.12;
     const tipTau = isPlaying ? 0.028 : 0.10;
@@ -1079,30 +586,67 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
       rig.currentRimBoost = rig.targetRimBoost;
     }
 
-    rig.palmGroup.position.copy(rig.currentPos);
-    rig.palmGroup.quaternion.copy(rig.currentQuat);
-
     if (rig.uniforms) {
       rig.uniforms.uRimBoost.value = rig.currentRimBoost;
       rig.uniforms.uOpacity.value = rig.baseOpacity;
     }
 
-    for (const chain of rig.chains) {
-      if (chain.currentTipAligned.distanceToSquared(chain.targetTipAligned) > 1e-7) {
-        chain.currentTipAligned.lerp(chain.targetTipAligned, tipRate);
+    for (let i = 0; i < 5; i++) {
+      const chain = rig.chains[i];
+      const targetTip = pt.tipAligned[i];
+      const st = rig.solvedStates[i];
+      const dx = chain.currentTipAligned.x - targetTip.x;
+      const dy = chain.currentTipAligned.y - targetTip.y;
+      const dz = chain.currentTipAligned.z - targetTip.z;
+      if (dx * dx + dy * dy + dz * dz > 1e-7) {
+        chain.currentTipAligned.x += (targetTip.x - chain.currentTipAligned.x) * tipRate;
+        chain.currentTipAligned.y += (targetTip.y - chain.currentTipAligned.y) * tipRate;
+        chain.currentTipAligned.z += (targetTip.z - chain.currentTipAligned.z) * tipRate;
         animating = true;
       } else {
-        chain.currentTipAligned.copy(chain.targetTipAligned);
+        chain.currentTipAligned.set(targetTip.x, targetTip.y, targetTip.z);
       }
 
-      if (Math.abs(chain.targetBarreBlend - chain.barreBlend) > 0.004) {
-        chain.barreBlend += (chain.targetBarreBlend - chain.barreBlend) * posRate;
+      if (Math.abs(pt.barreBlend[i] - st.barreBlend) > 0.004) {
+        st.barreBlend += (pt.barreBlend[i] - st.barreBlend) * posRate;
         animating = true;
       } else {
-        chain.barreBlend = chain.targetBarreBlend;
+        st.barreBlend = pt.barreBlend[i];
       }
 
-      this.solveFingerChain(rig, chain, chain.currentTipAligned);
+      this.tmpTipTargets[i].x = chain.currentTipAligned.x;
+      this.tmpTipTargets[i].y = chain.currentTipAligned.y;
+      this.tmpTipTargets[i].z = chain.currentTipAligned.z;
+      this.tmpBarreBlends[i] = st.barreBlend;
+    }
+
+    this.tmpPalmPos.x = rig.currentPos.x;
+    this.tmpPalmPos.y = rig.currentPos.y;
+    this.tmpPalmPos.z = rig.currentPos.z;
+    this.tmpPalmQuat.x = rig.currentQuat.x;
+    this.tmpPalmQuat.y = rig.currentQuat.y;
+    this.tmpPalmQuat.z = rig.currentQuat.z;
+    this.tmpPalmQuat.w = rig.currentQuat.w;
+
+    // Run full 3D obstacle clearance + inter-finger separation on EVERY live animated frame
+    solveGuitarHandFull(
+      rig.side,
+      rig.specs,
+      this.tmpPalmPos,
+      this.tmpPalmQuat,
+      this.tmpTipTargets,
+      pt.isActive,
+      this.tmpBarreBlends,
+      rig.solvedStates,
+    );
+
+    // Apply any final palm-underside safety lift returned by `solveGuitarHandFull`
+    rig.currentPos.set(this.tmpPalmPos.x, this.tmpPalmPos.y, this.tmpPalmPos.z);
+    rig.palmGroup.position.copy(rig.currentPos);
+    rig.palmGroup.quaternion.copy(rig.currentQuat);
+
+    for (let i = 0; i < 5; i++) {
+      this.commitChainBones(rig, rig.chains[i], rig.solvedStates[i]);
     }
 
     rig.initialized = true;
@@ -1119,8 +663,6 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
     const leftBase = isLight ? 0x0369a1 : 0x0284c7;
     const leftRim = isLight ? 0x38bdf8 : 0xbae6fd;
 
-    // Rich deep copper-amber glass pops crisply against the bright cream spruce soundboard
-    // while glowing gold along edges against the dark studio backdrop.
     const rightBody = isLight ? 0x9a3412 : 0xb45309;
     const rightBase = isLight ? 0x7c2d12 : 0x92400e;
     const rightRim = isLight ? 0xd97706 : 0xfbbf24;
@@ -1154,12 +696,62 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
     this.group.visible = visible;
     if (!visible) return false;
 
-    this.updateLeftHandTargets(activePlans, manualNotes);
-    this.updateRightHandTargets(currentBeat, effectiveBpm, isPlaying, activePlans, manualNotes);
+    if (this.leftRig.loaded) {
+      computeLeftHandPose(this.leftRig.specs, activePlans, manualNotes, this.leftRig.poseTarget);
+    }
+    if (this.rightRig.loaded) {
+      computeRightHandPose(
+        this.rightRig.specs,
+        currentBeat,
+        effectiveBpm,
+        isPlaying,
+        activePlans,
+        manualNotes,
+        this.rightRig.poseTarget,
+      );
+    }
 
     const leftAnim = this.stepRig(this.leftRig, dt, isPlaying);
     const rightAnim = this.stepRig(this.rightRig, dt, isPlaying);
     return leftAnim || rightAnim;
+  }
+
+  /** Returns live world-space collision & alignment metrics for automated WebGL auditing. */
+  public getAuditSnapshot(): GuitarHandsAuditSnapshot {
+    const snap = (rig: HandRig) => {
+      const palmPos = { x: rig.currentPos.x, y: rig.currentPos.y, z: rig.currentPos.z };
+      const palmQuat = {
+        x: rig.currentQuat.x,
+        y: rig.currentQuat.y,
+        z: rig.currentQuat.z,
+        w: rig.currentQuat.w,
+      };
+      if (!rig.loaded) {
+        return {
+          loaded: false,
+          palmPos,
+          maxGuitarPen: 0,
+          maxPalmPen: 0,
+          maxInterFingerPen: 0,
+          minFingerY: 0,
+          worstFinger: 0,
+          worstSegment: 0,
+          fingers: [],
+        };
+      }
+      const metrics = auditGuitarHandPose(
+        rig.specs,
+        palmPos,
+        palmQuat,
+        rig.solvedStates,
+        rig.poseTarget.targetWorld,
+      );
+      return { loaded: true, palmPos, ...metrics };
+    };
+    return {
+      left: snap(this.leftRig),
+      right: snap(this.rightRig),
+    };
   }
 
   private disposeObjectTree(root: THREE.Object3D): void {
@@ -1196,6 +788,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
       rig.glassMat = null;
       rig.uniforms = null;
       rig.chains.length = 0;
+      rig.specs.length = 0;
     }
     for (const d of this.disposables) {
       d.dispose();

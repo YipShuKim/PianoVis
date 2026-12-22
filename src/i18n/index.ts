@@ -388,6 +388,15 @@ export interface UiTextBundle {
     difficultyLabel: string;
     keyLabel: string;
     sortByLabel: string;
+    importMidiBtn: string;
+    importMidiTitle: string;
+    importedSectionTitle: string;
+    importedSectionSub: string;
+    deleteImportedAria: (title: string) => string;
+    dropMidiOverlayTitle: string;
+    dropMidiOverlaySub: string;
+    footerCreditsPrefix: string;
+    importMidiError: (fileName: string, reason: string) => string;
   };
   visualizer: {
     backToLibrary: string;
@@ -492,6 +501,11 @@ export interface UiTextBundle {
     shortcutRestart: string;
     shortcutPedal: string;
     shortcutClose: string;
+    sectionCredits: string;
+    creditSalamanderDesc: string;
+    creditSolfegeDesc: string;
+    creditHandsDesc: string;
+    creditAppDesc: string;
     badgeChoices: Readonly<{ value: 'finger' | 'solfege' | 'note' | 'jianpu' | 'none'; label: string }[]>;
     keyLabelChoices: Readonly<{ value: 'none' | 'note' | 'solfege'; label: string }[]>;
     cameraChoices: Readonly<{ value: 'classic' | 'performer' | 'cinematic'; label: string }[]>;
@@ -761,6 +775,15 @@ const UI_TEXT_ZH: UiTextBundle = {
     difficultyLabel: '难度',
     keyLabel: '调号',
     sortByLabel: '排序',
+    importMidiBtn: '导入 MIDI',
+    importMidiTitle: '选择本地 .mid / .midi 文件导入并仅保存在当前浏览器',
+    importedSectionTitle: '本地导入 MIDI',
+    importedSectionSub: '仅保存在当前浏览器本地存储，不上传服务器',
+    deleteImportedAria: (title) => `删除本地曲目 ${title}`,
+    dropMidiOverlayTitle: '松开鼠标以导入 MIDI 文件',
+    dropMidiOverlaySub: '支持标准 .mid / .midi（Format 0 / 1），导入后立即播放',
+    footerCreditsPrefix: '音源致谢：',
+    importMidiError: (fileName, reason) => `导入 ${fileName} 失败：${reason}`,
   },
   visualizer: {
     backToLibrary: '返回曲库',
@@ -870,6 +893,11 @@ const UI_TEXT_ZH: UiTextBundle = {
     shortcutRestart: '重头开始演奏',
     shortcutPedal: '按住延音踏板',
     shortcutClose: '关闭设置面板',
+    sectionCredits: '开源与音源致谢',
+    creditSalamanderDesc: '钢琴采样 · Alexander Holm',
+    creditSolfegeDesc: '唱名发音 · Frieve-A',
+    creditHandsDesc: '3D 手部模型 · @webxr-input-profiles/assets',
+    creditAppDesc: '应用程序源代码 · ypwhs/PianoVis',
     badgeChoices: [
       { value: 'finger', label: '指法 Fingering (1–5)' },
       { value: 'solfege', label: '唱名 Solfège (Do Re)' },
@@ -1172,6 +1200,15 @@ const UI_TEXT_EN: UiTextBundle = {
     difficultyLabel: 'Grade',
     keyLabel: 'Key',
     sortByLabel: 'Sort',
+    importMidiBtn: 'Import MIDI',
+    importMidiTitle: 'Import local .mid / .midi files stored only in this browser',
+    importedSectionTitle: 'Imported MIDI',
+    importedSectionSub: 'Saved locally in your browser — never uploaded',
+    deleteImportedAria: (title) => `Delete local song ${title}`,
+    dropMidiOverlayTitle: 'Drop MIDI file to import',
+    dropMidiOverlaySub: 'Supports standard .mid / .midi (Format 0 / 1)',
+    footerCreditsPrefix: 'Audio: ',
+    importMidiError: (fileName, reason) => `Failed to import ${fileName}: ${reason}`,
   },
   visualizer: {
     backToLibrary: 'Library',
@@ -1281,6 +1318,11 @@ const UI_TEXT_EN: UiTextBundle = {
     shortcutRestart: 'Restart Song',
     shortcutPedal: 'Hold Sustain Pedal',
     shortcutClose: 'Close Drawer',
+    sectionCredits: 'Credits & Licenses',
+    creditSalamanderDesc: 'Piano Samples · Alexander Holm',
+    creditSolfegeDesc: 'Vocal Solfège · Frieve-A',
+    creditHandsDesc: '3D Hand Models · @webxr-input-profiles/assets',
+    creditAppDesc: 'Application Source · ypwhs/PianoVis',
     badgeChoices: [
       { value: 'finger', label: 'Fingering (1–5)' },
       { value: 'solfege', label: 'Solfège (Do Re)' },

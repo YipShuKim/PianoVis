@@ -1,10 +1,12 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct HomeView: View {
     @Environment(\.pianoTheme) private var theme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ObservedObject var appVM: AppViewModel
+    @State private var showMidiImporter = false
 
     private var isEnglish: Bool { appVM.isEnglish }
 
@@ -36,6 +38,10 @@ struct HomeView: View {
                             errorBanner(error)
                         }
 
+                        if !appVM.importedEntries.isEmpty {
+                            importedMidiSection(columns: columns, metrics: metrics)
+                        }
+
                         if appVM.groupedSections.isEmpty {
                             emptyState
                         } else {
@@ -52,6 +58,22 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .scrollDismissesKeyboard(.interactively)
+            }
+        }
+        .fileImporter(
+            isPresented: $showMidiImporter,
+            allowedContentTypes: [UTType.midi],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                if let url = urls.first {
+                    appVM.importMidiFile(from: url)
+                }
+            case .failure(let error):
+                appVM.loadError = isEnglish
+                    ? "Failed to open MIDI file: \(error.localizedDescription)"
+                    : "打开 MIDI 文件失败：\(error.localizedDescription)"
             }
         }
     }
@@ -105,6 +127,24 @@ struct HomeView: View {
             Spacer(minLength: 6)
 
             HStack(spacing: 6) {
+                Button {
+                    HapticsManager.selection()
+                    showMidiImporter = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.and.arrow.down")
+                            .font(.system(size: 11.5, weight: .semibold))
+                        Text(isEnglish ? "MIDI" : "导入")
+                            .font(.system(size: 11.5, weight: .bold))
+                    }
+                    .foregroundColor(theme.goldBright)
+                    .padding(.horizontal, 10)
+                    .frame(height: 30)
+                    .glassCapsule(theme: theme)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isEnglish ? "Import MIDI file" : "导入本地 MIDI 文件")
+
                 Button {
                     appVM.toggleLanguage()
                 } label: {
@@ -435,6 +475,65 @@ struct HomeView: View {
                 }
             }
         }
+    }
+
+    private func importedMidiSection(columns: [GridItem], metrics: AdaptiveLayoutMetrics) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(isEnglish ? "Imported MIDI" : "本地导入 MIDI")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(theme.goldBright)
+                Text("\(appVM.importedEntries.count)")
+                    .font(PianoFont.mono(11, weight: .semibold))
+                    .foregroundColor(theme.textMuted)
+                Spacer()
+                Text(isEnglish ? "On-device only" : "仅保存在本机")
+                    .font(.system(size: 11))
+                    .foregroundColor(theme.textMuted)
+            }
+
+            LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
+                ForEach(appVM.importedEntries) { entry in
+                    ZStack(alignment: .topTrailing) {
+                        if metrics.isCompactGridCard {
+                            CompactSongCardView(
+                                entry: entry,
+                                isEnglish: isEnglish,
+                                isLoading: appVM.loadingSongId == entry.id,
+                                playCount: appVM.playCount(for: entry.id),
+                                coverHeight: metrics.homeCoverHeight
+                            ) {
+                                appVM.selectSong(entry)
+                            }
+                        } else {
+                            SongCardView(
+                                entry: entry,
+                                isEnglish: isEnglish,
+                                isLoading: appVM.loadingSongId == entry.id,
+                                playCount: appVM.playCount(for: entry.id),
+                                coverHeight: metrics.homeCoverHeight
+                            ) {
+                                appVM.selectSong(entry)
+                            }
+                        }
+
+                        Button {
+                            appVM.deleteImportedSong(id: entry.id)
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(width: 26, height: 26)
+                                .background(Circle().fill(Color.black.opacity(0.6)))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(6)
+                        .accessibilityLabel(isEnglish ? "Delete imported MIDI" : "删除本地导入曲目")
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     private func errorBanner(_ message: String) -> some View {

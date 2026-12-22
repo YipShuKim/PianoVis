@@ -65,6 +65,16 @@ import {
   loadSongBySlug,
 } from './data/songCatalog';
 import { getPlayCounts, PlayCountsMap, recordSongPlay } from './utils/playHistory';
+import {
+  ImportedMidiRecord,
+  parseMidiBuffer,
+  recordToSongDefinition,
+} from './utils/midiImport';
+import {
+  deleteImportedSong,
+  loadImportedSongs,
+  saveImportedSong,
+} from './utils/importedSongsStore';
 import { reportClientEvent, setDiagSongId } from './utils/clientErrorLogger';
 import {
   detectUiLanguage,
@@ -261,6 +271,17 @@ export const App: React.FC = () => {
   const [drumSettings, setDrumSettings] =
     useState<DrumVisualizerSettings>(loadDrumSettings);
   const [playCounts, setPlayCounts] = useState<PlayCountsMap>(() => getPlayCounts());
+  const [importedSongs, setImportedSongs] = useState<ImportedMidiRecord[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void loadImportedSongs().then((rows) => {
+      if (active) setImportedSongs(rows);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [homeFilters, setHomeFilters] = useState<HomeFilterState>(() =>
     parseFiltersFromSearch(window.location.search),
@@ -829,6 +850,92 @@ export const App: React.FC = () => {
     [loadSongBySlugInternal],
   );
 
+  const handleSelectImportedSong = useCallback(
+    async (record: ImportedMidiRecord) => {
+      void pianoAudio.recoverAfterBackground({ fromGesture: true });
+      const homeEl = document.querySelector('.home-page') as HTMLElement | null;
+      savedHomeScrollRef.current = homeEl ? homeEl.scrollTop : 0;
+      enteredFromHomeRef.current = false;
+
+      setLoadError(null);
+      setRetryTarget(null);
+      setLoadingSongId(record.id);
+      try {
+        const playerMod = getCachedPlayerModule() ?? (await loadPlayerModule());
+        setPlayer(playerMod);
+        setSelectedViolinSong(null);
+        setSelectedGuitarSong(null);
+        setSelectedDrumSong(null);
+        setSelectedSong(recordToSongDefinition(record));
+        setPlayCounts(recordSongPlay(record.id));
+      } catch (err) {
+        setLoadError(
+          formatPlayerLoadError(err, { songLabel: record.entry.titleZh }),
+        );
+      } finally {
+        setLoadingSongId(null);
+      }
+    },
+    [],
+  );
+
+  const handleImportMidiFiles = useCallback(
+    async (files: FileList | File[]) => {
+      const list = Array.from(files);
+      if (list.length === 0) return;
+      setLoadError(null);
+      setRetryTarget(null);
+      const isEn = detectUiLanguage() === 'en';
+      const newRecords: ImportedMidiRecord[] = [];
+      const errors: string[] = [];
+
+      for (const file of list) {
+        try {
+          const buffer = await file.arrayBuffer();
+          const parsed = parseMidiBuffer(buffer, file.name);
+          await saveImportedSong(parsed.record);
+          newRecords.push(parsed.record);
+        } catch (err) {
+          const reason =
+            err instanceof Error
+              ? err.message
+              : isEn
+                ? 'Invalid MIDI file'
+                : '无法识别的 MIDI 文件';
+          errors.push(
+            isEn
+              ? `Failed to import ${file.name}: ${reason}`
+              : `导入 ${file.name} 失败：${reason}`,
+          );
+        }
+      }
+
+      if (newRecords.length > 0) {
+        setImportedSongs((prev) => {
+          const merged = [...newRecords.reverse(), ...prev];
+          const seen = new Set<string>();
+          return merged.filter((item) => {
+            if (seen.has(item.id)) return false;
+            seen.add(item.id);
+            return true;
+          });
+        });
+        if (list.length === 1) {
+          await handleSelectImportedSong(newRecords[0]);
+        }
+      }
+      if (errors.length > 0) {
+        setLoadError(errors.join(' · '));
+      }
+    },
+    [handleSelectImportedSong],
+  );
+
+  const handleDeleteImportedSong = useCallback(async (id: string) => {
+    await deleteImportedSong(id);
+    setImportedSongs((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
   const handleBackHome = useCallback(() => {
     if (loadAbortRef.current) {
       loadAbortRef.current.abort();
@@ -1089,6 +1196,10 @@ export const App: React.FC = () => {
             loadingSongId={loadingSongId}
             loadError={retryTarget ? null : loadError}
             playCounts={playCounts}
+            importedSongs={importedSongs}
+            onImportMidiFiles={handleImportMidiFiles}
+            onSelectImportedSong={handleSelectImportedSong}
+            onDeleteImportedSong={handleDeleteImportedSong}
             onSelectSong={handleSelectSong}
             onSelectViolinSong={handleSelectViolinSong}
             onSelectGuitarSong={handleSelectGuitarSong}

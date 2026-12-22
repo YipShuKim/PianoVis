@@ -150,6 +150,9 @@ public final class CatalogStore: ObservableObject {
     }
 
     public func preview(for songId: String) -> SongPreview? {
+        if ImportedSongStore.isImportedSongId(songId) {
+            return ImportedSongStore.shared.preview(for: songId)
+        }
         loadIfNeeded()
         return previewPack?.preview(for: songId)
     }

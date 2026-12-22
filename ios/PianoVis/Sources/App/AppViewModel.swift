@@ -81,6 +81,7 @@ final class AppViewModel: ObservableObject {
     @Published private(set) var playCounts: [String: Int]
 
     @Published private(set) var catalogEntries: [SongCatalogEntry] = []
+    @Published private(set) var importedEntries: [SongCatalogEntry] = []
     @Published private(set) var isCatalogLoaded = false
     @Published var selectedSong: SongDefinition?
     @Published var loadingSongId: String?
@@ -137,7 +138,37 @@ final class AppViewModel: ObservableObject {
     func loadCatalog() {
         guard !isCatalogLoaded else { return }
         catalogEntries = CatalogStore.shared.entries
+        importedEntries = ImportedSongStore.shared.loadEntries()
         isCatalogLoaded = true
+    }
+
+    func importMidiFile(from url: URL) {
+        let shouldStop = url.startAccessingSecurityScopedResource()
+        defer {
+            if shouldStop {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        do {
+            let data = try Data(contentsOf: url)
+            let fileName = url.lastPathComponent
+            let parsed = try MidiFileParser.parse(data: data, fileName: fileName)
+            try ImportedSongStore.shared.save(parsed)
+            importedEntries = ImportedSongStore.shared.loadEntries()
+            loadError = nil
+            HapticsManager.light()
+            selectSong(parsed.entry)
+        } catch {
+            loadError = isEnglish
+                ? "Failed to import MIDI: \(error.localizedDescription)"
+                : "导入 MIDI 失败：\(error.localizedDescription)"
+        }
+    }
+
+    func deleteImportedSong(id: String) {
+        ImportedSongStore.shared.delete(id: id)
+        importedEntries = ImportedSongStore.shared.loadEntries()
+        HapticsManager.selection()
     }
 
     func updateSettings(_ transform: (inout VisualizerSettings) -> Void) {

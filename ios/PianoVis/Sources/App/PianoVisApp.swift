@@ -50,6 +50,9 @@ struct PianoVisApp: App {
             appVM.handleLaunchArguments()
             OrientationManager.shared.refreshCurrentOrientation()
         }
+        .onOpenURL { url in
+            appVM.importMidiFile(from: url)
+        }
         .onChange(of: scenePhase) { phase in
             if phase == .active {
                 OrientationManager.shared.reapplyGeometryIfNeeded()

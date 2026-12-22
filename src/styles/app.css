@@ -7102,3 +7102,218 @@ input:focus-visible {
     padding: 8px 8px 16px;
   }
 }
+
+/* Local MIDI Import & Open-Source Credits */
+.midi-import-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 11px;
+  color: var(--gold-bright);
+  border-color: rgba(245, 200, 91, 0.34);
+  background: rgba(245, 200, 91, 0.10);
+}
+
+.midi-import-btn:hover {
+  background: rgba(245, 200, 91, 0.18);
+  border-color: rgba(245, 200, 91, 0.52);
+}
+
+[data-theme="light"] .midi-import-btn {
+  color: #9a6700;
+  border-color: rgba(180, 120, 20, 0.36);
+  background: rgba(245, 190, 60, 0.14);
+}
+
+.home-page.is-dragging-midi {
+  position: relative;
+}
+
+.midi-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 18, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.midi-drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 36px;
+  border-radius: 18px;
+  border: 2px dashed rgba(245, 200, 91, 0.72);
+  background: rgba(20, 23, 32, 0.94);
+  color: var(--ivory);
+  text-align: center;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48);
+}
+
+.midi-drop-card svg {
+  color: var(--gold-bright);
+}
+
+.midi-drop-card strong {
+  font-size: 1.02rem;
+}
+
+.midi-drop-card span {
+  font-size: 0.80rem;
+  color: var(--ivory-muted);
+}
+
+.imported-midi-section {
+  margin-bottom: 22px;
+  padding: 14px 16px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(245, 200, 91, 0.22);
+  background: rgba(245, 200, 91, 0.04);
+}
+
+[data-theme="light"] .imported-midi-section {
+  border-color: rgba(180, 120, 20, 0.24);
+  background: rgba(245, 200, 91, 0.08);
+}
+
+.imported-song-card-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.imported-song-card-wrap > .song-card {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 1420px) {
+  .home-brand-divider,
+  .home-subtitle {
+    display: none;
+  }
+}
+
+.imported-delete-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(16, 18, 26, 0.78);
+  color: var(--ivory-muted);
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.imported-delete-btn:hover {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(45, 16, 20, 0.88);
+}
+
+[data-theme="light"] .imported-delete-btn {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #64748b;
+}
+
+[data-theme="light"] .imported-delete-btn:hover {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.36);
+  background: rgba(254, 242, 242, 0.96);
+}
+
+.home-footer-credits {
+  color: var(--ivory-muted);
+}
+
+.home-footer-credit-link {
+  color: var(--gold-bright);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+.home-footer-credit-link:hover {
+  border-bottom-color: currentColor;
+}
+
+[data-theme="light"] .home-footer-credit-link {
+  color: #9a6700;
+}
+
+.drawer-credits-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.drawer-credit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.drawer-credit-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.drawer-credit-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ivory);
+}
+
+.drawer-credit-desc {
+  font-size: 0.70rem;
+  color: var(--ivory-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drawer-credit-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--gold-bright);
+  border: 1px solid rgba(245, 200, 91, 0.36);
+  background: rgba(245, 200, 91, 0.10);
+}
+
+.drawer-credit-badge:hover:not(.is-static) {
+  background: rgba(245, 200, 91, 0.20);
+}
+
+.drawer-credit-badge.is-static {
+  color: var(--ivory-muted);
+  border-color: var(--border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme="light"] .drawer-credit-badge:not(.is-static) {
+  color: #9a6700;
+  border-color: rgba(180, 120, 20, 0.35);
+  background: rgba(245, 190, 60, 0.12);
+}

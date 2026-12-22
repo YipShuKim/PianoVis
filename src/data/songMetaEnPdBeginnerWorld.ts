@@ -17,38 +17,6 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Keep double-note chords and section repeats rhythmically tight."
     ]
   },
-  "beg-world-alouette": {
-    "techniqueFocus": [
-      "Five-finger position & rhythm",
-      "Legato phrasing & breath",
-      "Folk and classical articulation"
-    ],
-    "eraOrStyle": "French-Canadian Folk · Beginner",
-    "year": "19th Century",
-    "originalLang": "French",
-    "catalogOpus": "Traditional Folk Piano Arrangement",
-    "detailedIntro": "Alouette is a beloved French-Canadian folk song famous for its cumulative lyrics and bright quadruple-meter tune.\n\nSet in C major and 4/4 time, the melody stays comfortably in the middle register with stepwise motion and light left-hand bass support.",
-    "practiceTips": [
-      "Practice the dotted rhythm of the opening phrase with the right hand alone to keep the pulse crisp.",
-      "Keep the sparse left-hand bass notes gentle so the vocal-like melody sings clearly."
-    ]
-  },
-  "beg-world-aunt-rhody": {
-    "techniqueFocus": [
-      "Five-finger position & rhythm",
-      "Legato phrasing & breath",
-      "Folk and classical articulation"
-    ],
-    "eraOrStyle": "American Folk · Beginner Classic",
-    "year": "19th Century",
-    "originalLang": "English",
-    "catalogOpus": "Traditional Folk Piano Piece",
-    "detailedIntro": "Go Tell Aunt Rhody is a 19th-century American folk song and a staple of beginner piano and string methods.\n\nSet in C major and 4/4 time, the tune moves smoothly within a five-finger position, ideal for practicing legato phrasing.",
-    "practiceTips": [
-      "Maintain a relaxed five-finger hand shape and connect quarter and half notes smoothly.",
-      "Breathe gently at the end of each two-bar phrase by lifting the wrist softly."
-    ]
-  },
   "beg-world-beethoven-minuet-woo82": {
     "techniqueFocus": [
       "Two-hand coordination & balance",
@@ -63,22 +31,6 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
     "practiceTips": [
       "Practice the flat-key hand positions slowly by section before linking the minuet and trio.",
       "Keep the minuet character poised and unhurried."
-    ]
-  },
-  "beg-world-chopsticks": {
-    "techniqueFocus": [
-      "Five-finger position & rhythm",
-      "Legato phrasing & breath",
-      "Folk and classical articulation"
-    ],
-    "eraOrStyle": "19th-Century Novelty Waltz · Beginner",
-    "year": "1877",
-    "originalLang": "English",
-    "catalogOpus": "The Celebrated Chop Waltz",
-    "detailedIntro": "Chopsticks (originally The Celebrated Chop Waltz) was published in 1877 by Scottish composer Euphemia Allen under the pen name Arthur de Lulli, becoming an iconic beginner piano novelty.\n\nIn C major and 3/4 time, it features crisp alternating seconds and thirds across both hands.",
-    "practiceTips": [
-      "Strike both notes of each dyad cleanly together so the intervals sound crisp.",
-      "Keep the 3/4 waltz pulse bouncy and light without pounding."
     ]
   },
   "beg-world-corelli-allegro-6": {
@@ -111,22 +63,6 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
     "practiceTips": [
       "Watch for F♯ and C♯ in D major and practice the hymn-like chord progressions slowly.",
       "Voice the top right-hand melody clearly above the inner harmonies."
-    ]
-  },
-  "beg-world-german-dance": {
-    "techniqueFocus": [
-      "Two-hand coordination & balance",
-      "Legato phrasing & breath",
-      "Folk and classical articulation"
-    ],
-    "eraOrStyle": "Classical Viennese Dance · Beginner",
-    "year": "1797",
-    "originalLang": "German",
-    "catalogOpus": "WoO 13 No. 1",
-    "detailedIntro": "German Dance in D major, WoO 13 No. 1, opens Beethoven's set of twelve Viennese German Dances with bright, rustic energy.\n\nIn D major and 3/4 time, a classic oom-pah-pah left-hand pattern drives the sprightly right-hand melody.",
-    "practiceTips": [
-      "Familiarize your hands with F♯ and C♯ in D major before combining both hands.",
-      "Anchor beat 1 in the left-hand bass and play beats 2 and 3 lightly."
     ]
   },
   "beg-world-good-king-wenceslas": {
@@ -223,22 +159,6 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
     "practiceTips": [
       "Think in two broad beats per bar so the Adagio line flows continuously.",
       "Use a warm, deep legato touch in the right hand while keeping the left hand hushed."
-    ]
-  },
-  "beg-world-lavender-blue": {
-    "techniqueFocus": [
-      "Five-finger position & rhythm",
-      "Legato phrasing & breath",
-      "Folk and classical articulation"
-    ],
-    "eraOrStyle": "English Folk · Triple-Meter Beginner",
-    "year": "17th Century",
-    "originalLang": "English",
-    "catalogOpus": "Traditional English Folk Tune",
-    "detailedIntro": "Lavender's Blue is a 17th-century English folk song whose gentle triple-meter sway has made it a timeless nursery and screen favorite.\n\nSet in C major and 3/4 time, its graceful melodic arch is ideal for mastering a natural strong-weak-weak waltz pulse.",
-    "practiceTips": [
-      "Lean gently into beat 1 of each bar while keeping beats 2 and 3 light and flowing.",
-      "Guide the wrist smoothly on upward leaps to A4 and C5 so the tone stays warm."
     ]
   },
   "beg-world-long-long-ago": {
@@ -417,22 +337,6 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Play at a calm, unhurried tempo to let the spiritual's warm phrases breathe."
     ]
   },
-  "beg-world-this-old-man": {
-    "techniqueFocus": [
-      "Five-finger position & rhythm",
-      "Legato phrasing & breath",
-      "Folk and classical articulation"
-    ],
-    "eraOrStyle": "English Counting Rhyme · Beginner",
-    "year": "19th Century",
-    "originalLang": "English",
-    "catalogOpus": "Traditional English Rhyme",
-    "detailedIntro": "This Old Man is a 19th-century English counting rhyme loved for its catchy repeating motif and bouncy rhythm.\n\nIn C major and 4/4 time, it opens with a bright G4–E4–G4 figure and moves with brisk, even steps.",
-    "practiceTips": [
-      "Play the repeating G4–E4–G4 motif crisply without rushing the rests.",
-      "Keep fingers curved and steady during the descending eighth-note run at the end."
-    ]
-  },
   "beg-world-triste-raison": {
     "techniqueFocus": [
       "Two-hand coordination & balance",
@@ -559,22 +463,6 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
     "practiceTips": [
       "Feel the 6/8 meter as two gentle swaying beats per bar rather than six rigid counts.",
       "Maintain smooth legato across the D-major harmonies."
-    ]
-  },
-  "beg-world-when-saints": {
-    "techniqueFocus": [
-      "Five-finger position & rhythm",
-      "Legato phrasing & breath",
-      "Folk and classical articulation"
-    ],
-    "eraOrStyle": "American Gospel Standard · Beginner",
-    "year": "19th Century",
-    "originalLang": "English",
-    "catalogOpus": "Traditional Gospel Tune",
-    "detailedIntro": "When the Saints Go Marching In originated as a 19th-century American gospel hymn before becoming a signature New Orleans jazz standard.\n\nSet in C major and 4/4 time, it launches with a buoyant rising C4–E4–F4–G4 figure and energetic march pulse.",
-    "practiceTips": [
-      "Hold the tied syncopations for their full length while keeping a steady march beat internally.",
-      "Play with a confident, buoyant tone that captures the celebratory brass-band spirit."
     ]
   },
   "beg-world-yankee-doodle": {

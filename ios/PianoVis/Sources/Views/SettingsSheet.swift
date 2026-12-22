@@ -13,15 +13,30 @@ struct SettingsSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    stageSection
-                    displaySection
-                    solfegeSection
-                    audioSection
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 16) {
+                        stageSection
+                        displaySection
+                        solfegeSection
+                        audioSection
+                        creditsSection
+                            .id("creditsSection")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
+                .onAppear {
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("-demoScrollCredits") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            withAnimation(.none) {
+                                proxy.scrollTo("creditsSection", anchor: .bottom)
+                            }
+                        }
+                    }
+                    #endif
+                }
             }
             .background(theme.background.ignoresSafeArea())
             .navigationTitle(isEnglish ? "Playback Settings" : "演奏与显示设置")
@@ -304,6 +319,67 @@ struct SettingsSheet: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 .background(Capsule().fill(theme.surfaceHover))
+            }
+        }
+    }
+
+    private var creditsSection: some View {
+        sectionCard(title: isEnglish ? "Credits & Licenses" : "关于与开源致谢") {
+            creditRow(
+                name: "Salamander Grand Piano",
+                detail: isEnglish ? "Piano Samples · Alexander Holm" : "钢琴采样 · Alexander Holm",
+                badge: "CC-BY-3.0",
+                urlString: "https://creativecommons.org/licenses/by/3.0/"
+            )
+            Divider().overlay(theme.borderSubtle)
+            creditRow(
+                name: "SolfeSinger",
+                detail: isEnglish ? "Vocal Solfège · Frieve-A" : "唱名发音 · Frieve-A",
+                badge: "MIT",
+                urlString: nil
+            )
+            Divider().overlay(theme.borderSubtle)
+            creditRow(
+                name: "3D Hand Models",
+                detail: "@webxr-input-profiles/assets",
+                badge: "MIT",
+                urlString: nil
+            )
+            Divider().overlay(theme.borderSubtle)
+            creditRow(
+                name: "PianoVis",
+                detail: "ypwhs/PianoVis",
+                badge: "MIT",
+                urlString: "https://github.com/ypwhs/PianoVis"
+            )
+        }
+    }
+
+    private func creditRow(name: String, detail: String, badge: String, urlString: String?) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(theme.textPrimary)
+                Text(detail)
+                    .font(.system(size: 11))
+                    .foregroundColor(theme.textMuted)
+            }
+            Spacer()
+            if let urlString, let url = URL(string: urlString) {
+                Link(badge, destination: url)
+                    .font(PianoFont.mono(10.5, weight: .bold))
+                    .foregroundColor(theme.goldBright)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(theme.goldSoft))
+            } else {
+                Text(badge)
+                    .font(PianoFont.mono(10.5, weight: .semibold))
+                    .foregroundColor(theme.textSecondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(theme.surfaceHover))
             }
         }
     }

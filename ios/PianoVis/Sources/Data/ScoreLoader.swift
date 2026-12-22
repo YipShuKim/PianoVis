@@ -44,15 +44,20 @@ public actor ScoreLoader {
         let fallbackPickup = entry.pickupBeats
 
         let normalizedScore: SongScore = try await Task.detached(priority: .userInitiated) {
-            let data: Data
-            do {
-                data = try SongDatabase.shared.loadScoreJSON(id: songId, scoreFile: scoreFile)
-            } catch SongDatabaseError.databaseMissing {
-                throw ScoreLoaderError.nativeDataMissing
-            } catch SongDatabaseError.scoreNotFound {
-                throw ScoreLoaderError.scoreFileMissing(scoreFile)
+            let rawScore: SongScore
+            if ImportedSongStore.isImportedSongId(songId) {
+                rawScore = try ImportedSongStore.shared.loadScore(id: songId)
+            } else {
+                let data: Data
+                do {
+                    data = try SongDatabase.shared.loadScoreJSON(id: songId, scoreFile: scoreFile)
+                } catch SongDatabaseError.databaseMissing {
+                    throw ScoreLoaderError.nativeDataMissing
+                } catch SongDatabaseError.scoreNotFound {
+                    throw ScoreLoaderError.scoreFileMissing(scoreFile)
+                }
+                rawScore = try JSONDecoder().decode(SongScore.self, from: data)
             }
-            let rawScore = try JSONDecoder().decode(SongScore.self, from: data)
             return Self.normalizeScore(
                 rawScore,
                 songId: songId,

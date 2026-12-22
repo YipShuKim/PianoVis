@@ -562,6 +562,53 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             </div>
           </section>
 
+          <SettingCard title={text.sectionCredits}>
+            <div className="drawer-credits-list">
+              <div className="drawer-credit-row">
+                <div className="drawer-credit-main">
+                  <span className="drawer-credit-name">Salamander Grand Piano</span>
+                  <span className="drawer-credit-desc">{text.creditSalamanderDesc}</span>
+                </div>
+                <a
+                  className="drawer-credit-badge"
+                  href="https://creativecommons.org/licenses/by/3.0/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  CC-BY-3.0
+                </a>
+              </div>
+              <div className="drawer-credit-row">
+                <div className="drawer-credit-main">
+                  <span className="drawer-credit-name">SolfeSinger</span>
+                  <span className="drawer-credit-desc">{text.creditSolfegeDesc}</span>
+                </div>
+                <span className="drawer-credit-badge is-static">MIT</span>
+              </div>
+              <div className="drawer-credit-row">
+                <div className="drawer-credit-main">
+                  <span className="drawer-credit-name">3D Hand Models</span>
+                  <span className="drawer-credit-desc">{text.creditHandsDesc}</span>
+                </div>
+                <span className="drawer-credit-badge is-static">MIT</span>
+              </div>
+              <div className="drawer-credit-row">
+                <div className="drawer-credit-main">
+                  <span className="drawer-credit-name">PianoVis</span>
+                  <span className="drawer-credit-desc">{text.creditAppDesc}</span>
+                </div>
+                <a
+                  className="drawer-credit-badge"
+                  href="https://github.com/ypwhs/PianoVis"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  MIT
+                </a>
+              </div>
+            </div>
+          </SettingCard>
+
           <div className="drawer-version-row">
             <span>{uiText.common.versionLabel}</span>
             <a

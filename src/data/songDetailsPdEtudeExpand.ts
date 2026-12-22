@@ -137,23 +137,6 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "演奏 F 大调 (1♭) 段落时先分手确认指法，再以稳定拍速合手。"
     ]
   },
-  "etude-pd-kuhlau-88-3": {
-    "names": {
-      "popular": [],
-      "officialZh": "库劳 a 小调小奏鸣曲 Op.88 No.3（诙谐快板）",
-      "officialEn": "Kuhlau Sonatina in A Minor, Op. 88 No. 3 - Allegro burlesco",
-      "original": "Kuhlau Sonatina in A Minor, Op. 88 No. 3 - Allegro burlesco",
-      "originalLang": "德语",
-      "catalogOpus": "Op. 88, No. 3"
-    },
-    "year": "1827",
-    "eraOrStyle": "古典主义小奏鸣曲 · 库劳 Op.88",
-    "detailedIntro": "库劳《四首小奏鸣曲》Op. 88 第 3 首的终曲《诙谐快板》以鲜明的 a 小调跳音与半音跑动著称，是小奏鸣曲教材中的经典名篇。",
-    "practiceTips": [
-      "保持跳音短促弹性，半音阶上行时腕部放松不僵硬。",
-      "中段转调时突出强弱对比，避免左手伴奏抢过主题。"
-    ]
-  },
   "etude-pd-czerny-821-11": {
     "names": {
       "popular": [],

@@ -18,40 +18,6 @@ export const PD_BEGINNER_WORLD_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "注意反复段与双音处的整齐落键。"
     ]
   },
-  "beg-world-alouette": {
-    "names": {
-      "popular": [],
-      "officialZh": "云雀（Alouette）",
-      "officialEn": "Alouette",
-      "original": "Alouette, gentille alouette",
-      "originalLang": "法语",
-      "catalogOpus": "传统童谣钢琴改编"
-    },
-    "year": "19 世纪传统民谣",
-    "eraOrStyle": "法裔加拿大传统童谣 · 启蒙钢琴",
-    "detailedIntro": "《云雀》（Alouette）是流传甚广的法裔加拿大传统童谣，以朗朗上口的累积歌词和明快的四拍子旋律闻名。\n\n全曲采用 C 大调与 4/4 拍，音域集中在中音区，右手主旋律以级进与小跳为主，左手以稀疏低音托底。",
-    "practiceTips": [
-      "先用右手单独唱出“Alouette, gentille alouette”的明快附点节奏，保持每拍均匀。",
-      "左手低音仅在关键和声落点出现，落键轻柔以免遮盖旋律。"
-    ]
-  },
-  "beg-world-aunt-rhody": {
-    "names": {
-      "popular": [],
-      "officialZh": "告诉罗迪阿姨",
-      "officialEn": "Go Tell Aunt Rhody",
-      "original": "Go Tell Aunt Rhody",
-      "originalLang": "英语",
-      "catalogOpus": "传统民谣钢琴小品"
-    },
-    "year": "19 世纪传统民谣",
-    "eraOrStyle": "美国传统民谣 · 启蒙教材经典",
-    "detailedIntro": "《告诉罗迪阿姨》是十九世纪流传于美国的经典民谣，也是众多钢琴与小提琴启蒙教材的必弹曲目。\n\n全曲采用 C 大调、4/4 拍，旋律在五指把位内平稳游走，适合初学阶段练习连奏与句尾呼吸。",
-    "practiceTips": [
-      "右手保持五指自然架起，用指腹平稳连接每个二分与四分音符。",
-      "注意每两小节一次的乐句呼吸，尾音轻轻抬腕收束。"
-    ]
-  },
   "beg-world-beethoven-minuet-woo82": {
     "names": {
       "popular": [],
@@ -67,23 +33,6 @@ export const PD_BEGINNER_WORLD_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     "practiceTips": [
       "注意降号调中的黑键位置，先慢速分段练熟主部与中段。",
       "小步舞曲注重典雅从容的步伐感，避免弹得过于急促。"
-    ]
-  },
-  "beg-world-chopsticks": {
-    "names": {
-      "popular": [],
-      "officialZh": "筷子圆舞曲",
-      "officialEn": "Chopsticks",
-      "original": "The Celebrated Chop Waltz",
-      "originalLang": "英语",
-      "catalogOpus": "筷子圆舞曲（Chop Waltz）"
-    },
-    "year": "1877",
-    "eraOrStyle": "十九世纪流行圆舞曲 · 启蒙必弹",
-    "detailedIntro": "《筷子圆舞曲》（原名 The Celebrated Chop Waltz）由英国作曲家尤菲米娅·艾伦以笔名 Arthur de Lulli 于 1877 年发表，是全球钢琴初学者最常弹奏的趣味双音圆舞曲。\n\n全曲采用 C 大调、3/4 拍，以双手同时交替敲击大二度与小三度双音为特色。",
-    "practiceTips": [
-      "双手弹奏双音时指尖同时触键，声音要整齐清脆，避免一前一后。",
-      "保持三拍子的轻盈感，第一拍略带弹性，二三拍轻巧跳起。"
     ]
   },
   "beg-world-corelli-allegro-6": {
@@ -118,23 +67,6 @@ export const PD_BEGINNER_WORLD_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     "practiceTips": [
       "留意 D 大调的 F♯ 与 C♯，先慢速理清四声部和弦的连接。",
       "始终突出右手最高音的主旋律线条，内声部轻柔支撑。"
-    ]
-  },
-  "beg-world-german-dance": {
-    "names": {
-      "popular": [],
-      "officialZh": "D 大调德国舞曲 WoO 13 No. 1",
-      "officialEn": "German Dance in D Major, WoO 13 No. 1",
-      "original": "Deutscher Tanz Nr. 1, WoO 13",
-      "originalLang": "德语",
-      "catalogOpus": "WoO 13 No. 1"
-    },
-    "year": "1797",
-    "eraOrStyle": "古典主义维也纳舞曲 · 启蒙经典",
-    "detailedIntro": "《D 大调德国舞曲》（WoO 13 No. 1）是贝多芬在维也纳时期创作的十二首德国舞曲开篇之作，旋律明朗欢腾。\n\n全曲采用 D 大调、3/4 拍，左手以经典的“低音—和弦—和弦”三拍子伴奏托起右手灵动的八分音符旋律。",
-    "practiceTips": [
-      "D 大调包含 F♯ 与 C♯ 两个升号，先单手熟悉 D 大调音阶把位。",
-      "左手第一拍低音站稳，二三拍柱式和弦轻巧离键。"
     ]
   },
   "beg-world-good-king-wenceslas": {
@@ -237,23 +169,6 @@ export const PD_BEGINNER_WORLD_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     "practiceTips": [
       "以二二拍的宽广呼吸推进旋律，切勿把慢板弹得零碎。",
       "右手用贴键深触维持饱满歌唱音色，左手轻柔托底。"
-    ]
-  },
-  "beg-world-lavender-blue": {
-    "names": {
-      "popular": [],
-      "officialZh": "薰衣草之蓝",
-      "officialEn": "Lavender's Blue",
-      "original": "Lavender's Blue",
-      "originalLang": "英语",
-      "catalogOpus": "传统三拍子民谣"
-    },
-    "year": "17 世纪英格兰民谣",
-    "eraOrStyle": "英格兰传统民谣 · 三拍子启蒙",
-    "detailedIntro": "《薰衣草之蓝》是一首源自十七世纪英格兰的传统民谣，三拍子的摇曳律动使其成为经典童谣与影视配乐常客。\n\n全曲采用 C 大调与 3/4 拍，旋律起伏温和优美，适合体会“强—弱—弱”的三拍子韵律。",
-    "practiceTips": [
-      "突出每小节第一拍的轻微重心，二、三拍轻巧带过，弹出三拍子的摇曳感。",
-      "注意高音跳进到 A4、C5 时手腕顺势送音，不要生硬砸键。"
     ]
   },
   "beg-world-long-long-ago": {
@@ -443,23 +358,6 @@ export const PD_BEGINNER_WORLD_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "用柔和舒缓的速度演奏，体会灵歌句尾的悠长余韵。"
     ]
   },
-  "beg-world-this-old-man": {
-    "names": {
-      "popular": [],
-      "officialZh": "这个老头",
-      "officialEn": "This Old Man",
-      "original": "This Old Man",
-      "originalLang": "英语",
-      "catalogOpus": "经典英伦童谣"
-    },
-    "year": "19 世纪传统童谣",
-    "eraOrStyle": "英格兰传统数数童谣 · 启蒙",
-    "detailedIntro": "《这个老头》是十九世纪英格兰经典的儿童数数歌谣，以朗朗上口的反复动机和欢快律动广受喜爱。\n\n乐曲为 C 大调、4/4 拍，从下行的三度动机 G4–E4–G4 展开，节奏紧凑明快。",
-    "practiceTips": [
-      "开头连续的 G4–E4–G4 动机要弹得干脆利落，不要拖泥带水。",
-      "末句连续八分音符下行时保持五指站立稳定，均匀收尾。"
-    ]
-  },
   "beg-world-triste-raison": {
     "names": {
       "popular": [],
@@ -594,23 +492,6 @@ export const PD_BEGINNER_WORLD_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     "practiceTips": [
       "把 6/8 拍感受为“两大拍、每拍三小步”的摇曳律动，不要死板数六下。",
       "注意 D 大调的 F♯ 与 C♯，保持连奏流畅。"
-    ]
-  },
-  "beg-world-when-saints": {
-    "names": {
-      "popular": [],
-      "officialZh": "当圣徒行进时",
-      "officialEn": "When the Saints Go Marching In",
-      "original": "When the Saints Go Marching In",
-      "originalLang": "英语",
-      "catalogOpus": "经典福音进行曲旋律"
-    },
-    "year": "19 世纪传统福音曲",
-    "eraOrStyle": "美国传统福音与爵士标准曲 · 启蒙",
-    "detailedIntro": "《当圣徒行进时》源自十九世纪美国福音赞美诗，后成为新奥尔良爵士乐最具代表性的游行名曲之一。\n\n本谱采用 C 大调、4/4 拍，以上行分解三和弦 C4–E4–F4–G4 起句，节奏充满进行曲的昂扬感。",
-    "practiceTips": [
-      "起句的切分长音要撑足时值，心里保持稳定的四拍进行曲律动。",
-      "多用前臂自然重力送出昂扬的进行曲性格。"
     ]
   },
   "beg-world-yankee-doodle": {

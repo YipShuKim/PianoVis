@@ -19,6 +19,8 @@
 		F959346036B3E75C829F7E9E /* SolfegeVoiceEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7ADB0B88905538CE16F419F /* SolfegeVoiceEngine.swift */; };
 		C9597D83BD2C6EE10A6915F7 /* CatalogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98CC8A02C11CCA67F3417886 /* CatalogStore.swift */; };
 		71FB88DD89E2AC3912063AAF /* ChordSymbolLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 460F40F77C02C178208A77EF /* ChordSymbolLookup.swift */; };
+		54BAA84D2C7B75FB60B5A676 /* ImportedSongStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36AE1673C243EB54A7D0538D /* ImportedSongStore.swift */; };
+		77D4F1F0139756F58739DDB5 /* MidiFileParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = D098DEE609584A8DEF3E410F /* MidiFileParser.swift */; };
 		0CDA01A89D63E4DD0FCD14FB /* ScoreLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 322B5E3597CB26DB641A90C0 /* ScoreLoader.swift */; };
 		54A2479C74887AF9DEB8D009 /* SongDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AF5D5C5A5F9A1284C1A2549 /* SongDatabase.swift */; };
 		A37F16AED8E50D81DBDC9888 /* SongPreviewPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8B1771240C2CA4F8B29F1B5 /* SongPreviewPack.swift */; };
@@ -61,6 +63,8 @@
 		A7ADB0B88905538CE16F419F /* SolfegeVoiceEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SolfegeVoiceEngine.swift"; sourceTree = "<group>"; };
 		98CC8A02C11CCA67F3417886 /* CatalogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CatalogStore.swift"; sourceTree = "<group>"; };
 		460F40F77C02C178208A77EF /* ChordSymbolLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChordSymbolLookup.swift"; sourceTree = "<group>"; };
+		36AE1673C243EB54A7D0538D /* ImportedSongStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImportedSongStore.swift"; sourceTree = "<group>"; };
+		D098DEE609584A8DEF3E410F /* MidiFileParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MidiFileParser.swift"; sourceTree = "<group>"; };
 		322B5E3597CB26DB641A90C0 /* ScoreLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScoreLoader.swift"; sourceTree = "<group>"; };
 		8AF5D5C5A5F9A1284C1A2549 /* SongDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongDatabase.swift"; sourceTree = "<group>"; };
 		E8B1771240C2CA4F8B29F1B5 /* SongPreviewPack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongPreviewPack.swift"; sourceTree = "<group>"; };
@@ -195,6 +199,8 @@
 			children = (
 				98CC8A02C11CCA67F3417886,
 				460F40F77C02C178208A77EF,
+				36AE1673C243EB54A7D0538D,
+				D098DEE609584A8DEF3E410F,
 				322B5E3597CB26DB641A90C0,
 				8AF5D5C5A5F9A1284C1A2549,
 				E8B1771240C2CA4F8B29F1B5,
@@ -336,6 +342,8 @@
 				F959346036B3E75C829F7E9E /* SolfegeVoiceEngine.swift in Sources */,
 				C9597D83BD2C6EE10A6915F7 /* CatalogStore.swift in Sources */,
 				71FB88DD89E2AC3912063AAF /* ChordSymbolLookup.swift in Sources */,
+				54BAA84D2C7B75FB60B5A676 /* ImportedSongStore.swift in Sources */,
+				77D4F1F0139756F58739DDB5 /* MidiFileParser.swift in Sources */,
 				0CDA01A89D63E4DD0FCD14FB /* ScoreLoader.swift in Sources */,
 				54A2479C74887AF9DEB8D009 /* SongDatabase.swift in Sources */,
 				A37F16AED8E50D81DBDC9888 /* SongPreviewPack.swift in Sources */,

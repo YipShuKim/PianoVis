@@ -17,6 +17,8 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  Trash2,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -62,6 +64,7 @@ import { SONG_CATALOG, resolveSongDetails } from '../data/songCatalog';
 import { getSongSlug } from '../data/songSlugs';
 import { extractDisplayArtist, getSongPopularity } from '../data/songPopularity';
 import { computeClickBoost, PlayCountsMap } from '../utils/playHistory';
+import type { ImportedMidiRecord } from '../utils/midiImport';
 import type { SongEnglishMeta } from '../data/songMetaEnTypes';
 import {
   formatComposerForLang,
@@ -139,6 +142,10 @@ export interface HomePageProps {
   loadingSongId?: string | null;
   loadError?: string | null;
   playCounts?: PlayCountsMap;
+  importedSongs?: ImportedMidiRecord[];
+  onImportMidiFiles?: (files: FileList | File[]) => void | Promise<void>;
+  onSelectImportedSong?: (record: ImportedMidiRecord) => void;
+  onDeleteImportedSong?: (id: string) => void;
   onSelectSong: (entry: SongCatalogEntry) => void;
   onSelectViolinSong?: (entry: ViolinSongCatalogEntry) => void;
   onSelectGuitarSong?: (entry: GuitarSongCatalogEntry) => void;
@@ -984,6 +991,10 @@ export const HomePage: React.FC<HomePageProps> = ({
   loadingSongId = null,
   loadError = null,
   playCounts,
+  importedSongs = [],
+  onImportMidiFiles,
+  onSelectImportedSong,
+  onDeleteImportedSong,
   onSelectSong,
   onSelectViolinSong,
   onSelectGuitarSong,
@@ -1701,14 +1712,110 @@ export const HomePage: React.FC<HomePageProps> = ({
     [activeSafePage, activeTotalPages, updateFilters],
   );
 
+  const midiInputRef = useRef<HTMLInputElement | null>(null);
+  const dragDepthRef = useRef(0);
+  const [isDraggingMidi, setIsDraggingMidi] = useState(false);
+
+  const handleOpenMidiPicker = useCallback(() => {
+    if (!midiInputRef.current) return;
+    midiInputRef.current.value = '';
+    midiInputRef.current.click();
+  }, []);
+
+  const handleMidiFileChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (e.target.files && e.target.files.length > 0) {
+        void onImportMidiFiles?.(e.target.files);
+      }
+      e.target.value = '';
+    },
+    [onImportMidiFiles],
+  );
+
+  const handleDragEnter = useCallback(
+    (e: React.DragEvent<HTMLDivElement>) => {
+      if (isAltInstrument || !onImportMidiFiles) return;
+      if (!Array.from(e.dataTransfer.types).includes('Files')) return;
+      e.preventDefault();
+      dragDepthRef.current += 1;
+      setIsDraggingMidi(true);
+    },
+    [isAltInstrument, onImportMidiFiles],
+  );
+
+  const handleDragOver = useCallback(
+    (e: React.DragEvent<HTMLDivElement>) => {
+      if (isAltInstrument || !onImportMidiFiles) return;
+      if (!Array.from(e.dataTransfer.types).includes('Files')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    },
+    [isAltInstrument, onImportMidiFiles],
+  );
+
+  const handleDragLeave = useCallback(
+    (e: React.DragEvent<HTMLDivElement>) => {
+      if (isAltInstrument || !onImportMidiFiles) return;
+      if (!Array.from(e.dataTransfer.types).includes('Files')) return;
+      e.preventDefault();
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) {
+        setIsDraggingMidi(false);
+      }
+    },
+    [isAltInstrument, onImportMidiFiles],
+  );
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent<HTMLDivElement>) => {
+      if (isAltInstrument || !onImportMidiFiles) return;
+      e.preventDefault();
+      dragDepthRef.current = 0;
+      setIsDraggingMidi(false);
+      const files = Array.from(e.dataTransfer.files).filter((file) =>
+        /\.(mid|midi)$/i.test(file.name) ||
+        file.type === 'audio/midi' ||
+        file.type === 'audio/x-midi',
+      );
+      if (files.length > 0) {
+        void onImportMidiFiles(files);
+      }
+    },
+    [isAltInstrument, onImportMidiFiles],
+  );
+
   return (
     <div
       ref={pageRef}
-      className="home-page"
+      className={`home-page${isDraggingMidi ? ' is-dragging-midi' : ''}`}
       onScroll={(e) => {
         onScrollChange?.(e.currentTarget.scrollTop);
       }}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
     >
+      {isDraggingMidi && (
+        <div className="midi-drop-overlay" role="status" aria-live="polite">
+          <div className="midi-drop-card">
+            <Upload size={28} aria-hidden="true" />
+            <strong>{t.home.dropMidiOverlayTitle}</strong>
+            <span>{t.home.dropMidiOverlaySub}</span>
+          </div>
+        </div>
+      )}
+      {!isAltInstrument && onImportMidiFiles && (
+        <input
+          ref={midiInputRef}
+          type="file"
+          accept=".mid,.midi,audio/midi,audio/x-midi"
+          multiple
+          hidden
+          data-testid="midi-file-input"
+          onChange={handleMidiFileChange}
+        />
+      )}
       <div className="home-ambient-grid" aria-hidden="true" />
       <div className="home-inner">
         <div className="home-chrome">
@@ -1863,6 +1970,18 @@ export const HomePage: React.FC<HomePageProps> = ({
           </header>
 
           <div className="home-top-actions">
+            {!isAltInstrument && onImportMidiFiles && (
+              <button
+                type="button"
+                className="pref-btn midi-import-btn"
+                onClick={handleOpenMidiPicker}
+                title={t.home.importMidiTitle}
+                aria-label={t.home.importMidiTitle}
+              >
+                <Upload size={13} aria-hidden="true" />
+                <span>{t.home.importMidiBtn}</span>
+              </button>
+            )}
             <button
               type="button"
               className="pref-btn"
@@ -2292,6 +2411,55 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           )}
 
+          {!isAltInstrument && importedSongs.length > 0 && (
+            <div className="catalog-section-block imported-midi-section">
+              <div className="catalog-section-head">
+                <div className="catalog-section-title-row">
+                  <h3 className="catalog-section-title">{t.home.importedSectionTitle}</h3>
+                  <span className="catalog-section-count">
+                    {t.home.songCountSuffix(importedSongs.length)}
+                  </span>
+                </div>
+                <span className="catalog-section-sub">{t.home.importedSectionSub}</span>
+              </div>
+
+              <div className="song-grid">
+                {importedSongs.map((record) => {
+                  const entry = record.entry;
+                  const title = lang === 'en' ? entry.titleEn || entry.titleZh : entry.titleZh;
+                  return (
+                    <div key={record.id} className="imported-song-card-wrap">
+                      <SongCard
+                        entry={entry}
+                        estSeconds={getEstimatedSeconds(entry)}
+                        aliasLine={record.fileName}
+                        lang={lang}
+                        playCount={playCounts?.[entry.id]?.count ?? 0}
+                        isLoading={loadingSongId === record.id}
+                        disabled={false}
+                        onSelectSong={() => onSelectImportedSong?.(record)}
+                      />
+                      {onDeleteImportedSong && (
+                        <button
+                          type="button"
+                          className="imported-delete-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteImportedSong(record.id);
+                          }}
+                          title={t.home.deleteImportedAria(title)}
+                          aria-label={t.home.deleteImportedAria(title)}
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Summary Row */}
           <div ref={resultsTopRef} className="section-header">
             <h2 className="section-title">
@@ -2520,6 +2688,18 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span>{t.home.footerSuffix}</span>
             </>
           )}
+          <span className="home-footer-sep" aria-hidden="true">·</span>
+          <span className="home-footer-credits">
+            {t.home.footerCreditsPrefix}
+            <a
+              className="home-footer-credit-link"
+              href="https://creativecommons.org/licenses/by/3.0/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Salamander Grand Piano (Alexander Holm, CC-BY-3.0)
+            </a>
+          </span>
           <span className="home-footer-sep" aria-hidden="true">·</span>
           <a
             className="app-version-tag"

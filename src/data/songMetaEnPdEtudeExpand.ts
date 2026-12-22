@@ -129,22 +129,6 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Settle the F Major (1♭) fingerings hands separately before combining at tempo."
     ]
   },
-  "etude-pd-kuhlau-88-3": {
-    "techniqueFocus": [
-      "Playful A minor staccato and chromatic runs",
-      "Brisk octave alternations and finger crispness",
-      "Sharp dynamic contrasts"
-    ],
-    "eraOrStyle": "Classical Sonatina · Kuhlau Op. 88",
-    "year": "1827",
-    "originalLang": "German",
-    "catalogOpus": "Op. 88, No. 3",
-    "detailedIntro": "The Allegro burlesco finale of Friedrich Kuhlau's Sonatina in A minor, Op. 88 No. 3 is famed for its witty staccato motifs and chromatic runs.",
-    "practiceTips": [
-      "Keep staccato notes light and bouncy while staying relaxed through the chromatic ascents.",
-      "Highlight the dynamic shifts in the middle section without letting the left hand overpower the melody."
-    ]
-  },
   "etude-pd-czerny-821-11": {
     "techniqueFocus": [
       "Finger independence and even passagework",

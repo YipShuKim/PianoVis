@@ -1192,6 +1192,14 @@ struct VisualizerView: View {
         engine.loadSong(song)
         engine.applySettings(settings)
 
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-demoOpenSettings") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                showSettings = true
+            }
+        }
+        #endif
+
         if let seekBeat = initialSeekBeat {
             engine.seek(toBeat: max(0, min(seekBeat, song.score.totalBeats)))
             engine.pause()

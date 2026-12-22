@@ -41,7 +41,6 @@ struct SheetMusicView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Color(hex: 0xD4AF5A, opacity: 0.34), lineWidth: 1)
         )
-        .shadow(color: Color.black.opacity(0.28), radius: 10, y: 4)
     }
 }
 
@@ -402,6 +401,10 @@ private enum SheetPalette {
     static let maskPast = cgColor(0x000000, alpha: 0.46)
     static let maskPastEdge = cgColor(0x000000, alpha: 0.48)
     static let maskFull = cgColor(0x000000, alpha: 1.0)
+    static let parchmentFadeSolid = cgColor(0xF7F2E8, alpha: 0.96)
+    static let parchmentFadePast = cgColor(0xF7F2E8, alpha: 0.54)
+    static let parchmentFadePastEdge = cgColor(0xF7F2E8, alpha: 0.52)
+    static let parchmentFadeClear = cgColor(0xF7F2E8, alpha: 0.0)
 
     static let topVignette = cgColor(0x000000, alpha: 0.06)
     static let bottomVignette = cgColor(0x000000, alpha: 0.07)
@@ -1357,10 +1360,11 @@ private final class SheetMusicHostView: UIView {
     private let playheadLayer = CALayer()
     private let scrollClipLayer = CALayer()
     private let tilesContainerLayer = CALayer()
-    private let tilesMaskLayer = CAGradientLayer()
+    private let tilesLeftFadeLayer = CAGradientLayer()
     private let activeOverlayContainer = CALayer()
     private let activePedalLabelLayer = CALayer()
-    private let activePedalBracketLayer = CAShapeLayer()
+    private let activePedalLineLayer = CALayer()
+    private let activePedalEndTickLayer = CALayer()
     private let headerLayer = CALayer()
     private let topVignetteLayer = CAGradientLayer()
     private let bottomVignetteLayer = CAGradientLayer()
@@ -1439,19 +1443,24 @@ private final class SheetMusicHostView: UIView {
 
         scrollClipLayer.masksToBounds = true
         tilesContainerLayer.masksToBounds = false
-        tilesMaskLayer.startPoint = CGPoint(x: 0.0, y: 0.5)
-        tilesMaskLayer.endPoint = CGPoint(x: 1.0, y: 0.5)
-        tilesContainerLayer.mask = tilesMaskLayer
+        tilesLeftFadeLayer.startPoint = CGPoint(x: 0.0, y: 0.5)
+        tilesLeftFadeLayer.endPoint = CGPoint(x: 1.0, y: 0.5)
+        tilesLeftFadeLayer.colors = [
+            SheetPalette.parchmentFadeSolid,
+            SheetPalette.parchmentFadePast,
+            SheetPalette.parchmentFadePastEdge,
+            SheetPalette.parchmentFadeClear,
+        ]
         activeOverlayContainer.masksToBounds = false
 
         activePedalLabelLayer.anchorPoint = CGPoint(x: 0.0, y: 0.5)
         activePedalLabelLayer.contentsGravity = .resize
         activePedalLabelLayer.isHidden = true
 
-        activePedalBracketLayer.fillColor = nil
-        activePedalBracketLayer.strokeColor = SheetPalette.pedalActiveInk
-        activePedalBracketLayer.lineWidth = 1.6
-        activePedalBracketLayer.isHidden = true
+        activePedalLineLayer.backgroundColor = SheetPalette.pedalActiveInk
+        activePedalLineLayer.isHidden = true
+        activePedalEndTickLayer.backgroundColor = SheetPalette.pedalActiveInk
+        activePedalEndTickLayer.isHidden = true
 
         topVignetteLayer.colors = [SheetPalette.topVignette, SheetPalette.blackClear]
         topVignetteLayer.startPoint = CGPoint(x: 0.5, y: 0.0)
@@ -1463,12 +1472,14 @@ private final class SheetMusicHostView: UIView {
 
         layer.addSublayer(backgroundLayer)
         layer.addSublayer(staffLinesLayer)
-        layer.addSublayer(playheadLayer)
         layer.addSublayer(scrollClipLayer)
         scrollClipLayer.addSublayer(tilesContainerLayer)
+        scrollClipLayer.addSublayer(tilesLeftFadeLayer)
         scrollClipLayer.addSublayer(activeOverlayContainer)
-        activeOverlayContainer.addSublayer(activePedalBracketLayer)
+        activeOverlayContainer.addSublayer(activePedalLineLayer)
+        activeOverlayContainer.addSublayer(activePedalEndTickLayer)
         activeOverlayContainer.addSublayer(activePedalLabelLayer)
+        layer.addSublayer(playheadLayer)
         layer.addSublayer(headerLayer)
         layer.addSublayer(topVignetteLayer)
         layer.addSublayer(bottomVignetteLayer)
@@ -1692,27 +1703,17 @@ private final class SheetMusicHostView: UIView {
             let clipRect = CGRect(x: clipX, y: 0, width: max(0, size.width - clipX), height: size.height)
             scrollClipLayer.frame = clipRect
             tilesContainerLayer.frame = CGRect(origin: .zero, size: clipRect.size)
-            tilesMaskLayer.frame = CGRect(origin: .zero, size: clipRect.size)
-            let clipW = max(1, clipRect.width)
-            let fadeLoc = Double(min(0.10, 10.0 / clipW))
-            let playheadLoc = Double(max(fadeLoc + 0.02, min(0.95, (metrics.playheadX - clipX) / clipW)))
-            let pastEdgeLoc = max(fadeLoc, playheadLoc - 0.014)
-            tilesMaskLayer.colors = [
-                SheetPalette.maskClear,
-                SheetPalette.maskPast,
-                SheetPalette.maskPastEdge,
-                SheetPalette.maskFull,
-                SheetPalette.maskFull,
-            ]
-            tilesMaskLayer.locations = [
+            let fadeWidth = max(1, metrics.playheadX - clipX)
+            tilesLeftFadeLayer.frame = CGRect(x: 0, y: 0, width: fadeWidth, height: clipRect.height)
+            let fadeLoc = Double(min(0.28, 10.0 / fadeWidth))
+            let pastEdgeLoc = max(fadeLoc, 0.90)
+            tilesLeftFadeLayer.locations = [
                 0.0,
                 NSNumber(value: fadeLoc),
                 NSNumber(value: pastEdgeLoc),
-                NSNumber(value: playheadLoc),
                 1.0,
             ]
             activeOverlayContainer.frame = CGRect(origin: .zero, size: clipRect.size)
-            activePedalBracketLayer.frame = CGRect(origin: .zero, size: clipRect.size)
 
             if let pedSprite = SheetTileRenderer.renderActivePedalSprite(isTight: metrics.isTight, scale: scale) {
                 activePedalLabelLayer.contents = pedSprite.image
@@ -1803,7 +1804,7 @@ private final class SheetMusicHostView: UIView {
 
     private func renderLiveFrame(force: Bool) {
         guard let engine, let config = tileConfig else { return }
-        let liveBeat = engine.liveState.currentBeat
+        let liveBeat = engine.liveState.interpolatedCurrentBeat()
         let livePlaying = engine.liveState.isPlaying
 
         if !force
@@ -2040,7 +2041,8 @@ private final class SheetMusicHostView: UIView {
         let metrics = config.metrics
         guard config.showPedal && metrics.pedY > metrics.bassBottom + metrics.lineSpacing * 1.8 else {
             activePedalLabelLayer.isHidden = true
-            activePedalBracketLayer.isHidden = true
+            activePedalLineLayer.isHidden = true
+            activePedalEndTickLayer.isHidden = true
             return
         }
 
@@ -2060,7 +2062,8 @@ private final class SheetMusicHostView: UIView {
 
         guard let pedal = activePedal else {
             activePedalLabelLayer.isHidden = true
-            activePedalBracketLayer.isHidden = true
+            activePedalLineLayer.isHidden = true
+            activePedalEndTickLayer.isHidden = true
             return
         }
 
@@ -2071,7 +2074,8 @@ private final class SheetMusicHostView: UIView {
         let x2 = min(metrics.size.width - 6, rawX2)
         guard x2 - x1 > 8 else {
             activePedalLabelLayer.isHidden = true
-            activePedalBracketLayer.isHidden = true
+            activePedalLineLayer.isHidden = true
+            activePedalEndTickLayer.isHidden = true
             return
         }
 
@@ -2089,16 +2093,28 @@ private final class SheetMusicHostView: UIView {
         let pedLabelWidth: CGFloat = metrics.isTight ? 21 : 24
         let bracketStartX = min(localX2 - 4, localX1 + pedLabelWidth)
         if localX2 > bracketStartX + 4 {
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: bracketStartX, y: pedY + 2))
-            path.addLine(to: CGPoint(x: localX2, y: pedY + 2))
+            let lineWidth: CGFloat = 1.6
+            activePedalLineLayer.frame = CGRect(
+                x: bracketStartX,
+                y: pedY + 2 - lineWidth * 0.5,
+                width: localX2 - bracketStartX,
+                height: lineWidth
+            )
+            activePedalLineLayer.isHidden = false
             if rawX2 <= metrics.size.width - 6 {
-                path.addLine(to: CGPoint(x: localX2, y: pedY - 3))
+                activePedalEndTickLayer.frame = CGRect(
+                    x: localX2 - lineWidth * 0.5,
+                    y: pedY - 3,
+                    width: lineWidth,
+                    height: 5 + lineWidth * 0.5
+                )
+                activePedalEndTickLayer.isHidden = false
+            } else {
+                activePedalEndTickLayer.isHidden = true
             }
-            activePedalBracketLayer.path = path
-            activePedalBracketLayer.isHidden = false
         } else {
-            activePedalBracketLayer.isHidden = true
+            activePedalLineLayer.isHidden = true
+            activePedalEndTickLayer.isHidden = true
         }
     }
 

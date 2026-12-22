@@ -55,14 +55,17 @@ final class LoadedHandRig {
     func applyTheme(isDark: Bool) {
         let isRight = hand == .right
         let rimSrgb: SIMD3<Float>
+        let interiorAlpha: Float
         if isDark {
             rimSrgb = isRight
-                ? SIMD3<Float>(0.992, 0.902, 0.541) // #fde68a champagne-gold
-                : SIMD3<Float>(0.729, 0.902, 0.992) // #bae6fd ice-cyan
+                ? SIMD3<Float>(1.000, 0.922, 0.675) // #ffebac warm champagne-ivory matching Web
+                : SIMD3<Float>(0.761, 0.914, 0.996) // #c2e9fe ice-cyan crystal
+            interiorAlpha = 0.36
         } else {
             rimSrgb = isRight
-                ? SIMD3<Float>(0.984, 0.827, 0.412) // #fbd369 luminous warm gold for light stage
+                ? SIMD3<Float>(0.984, 0.859, 0.510) // #fbdb82 luminous warm champagne for light stage
                 : SIMD3<Float>(0.549, 0.851, 0.988) // #8cd9fc luminous sky-cyan for light stage
+            interiorAlpha = 0.42
         }
         let rimLin = PianoStageMetrics.srgbToLinear(rimSrgb)
         glassMaterial.setValue(
@@ -70,7 +73,7 @@ final class LoadedHandRig {
             forKey: "pvRimColor"
         )
         glassMaterial.setValue(
-            NSNumber(value: Float(0.42)),
+            NSNumber(value: interiorAlpha),
             forKey: "pvInteriorAlpha"
         )
         glassMaterial.setValue(
@@ -134,18 +137,18 @@ enum GLBHandLoader {
     static func createCrystalGlassMaterial(hand: Hand, useBakedWristFade: Bool = true) -> SCNMaterial {
         let isRight = hand == .right
         let brightColor = isRight
-            ? UIColor(red: 0.988, green: 0.827, blue: 0.302, alpha: 1.0)  // #fcd34d
+            ? UIColor(red: 0.992, green: 0.878, blue: 0.525, alpha: 1.0)  // #fde086 warm champagne-ivory
             : UIColor(red: 0.490, green: 0.827, blue: 0.988, alpha: 1.0)  // #7dd3fc
         let baseColor = isRight
-            ? UIColor(red: 0.961, green: 0.620, blue: 0.043, alpha: 1.0)  // #f59e0b
+            ? UIColor(red: 0.941, green: 0.702, blue: 0.220, alpha: 1.0)  // #f0b338 warm gold accent
             : UIColor(red: 0.220, green: 0.741, blue: 0.973, alpha: 1.0)  // #38bdf8
         let rimSrgb = isRight
-            ? SIMD3<Float>(0.992, 0.902, 0.541)                           // #fde68a champagne-gold
-            : SIMD3<Float>(0.729, 0.902, 0.992)                           // #bae6fd ice-cyan
+            ? SIMD3<Float>(1.000, 0.922, 0.675)                           // #ffebac warm champagne-ivory
+            : SIMD3<Float>(0.761, 0.914, 0.996)                           // #c2e9fe ice-cyan
         let rimLin = PianoStageMetrics.srgbToLinear(rimSrgb)
         let specularColor = isRight
-            ? UIColor(red: 0.992, green: 0.902, blue: 0.541, alpha: 1.0)
-            : UIColor(red: 0.729, green: 0.902, blue: 0.992, alpha: 1.0)
+            ? UIColor(red: 1.000, green: 0.937, blue: 0.741, alpha: 1.0)
+            : UIColor(red: 0.780, green: 0.925, blue: 1.000, alpha: 1.0)
 
         let material = SCNMaterial()
         // Blinn-Phong matches Web MeshPhongMaterial shading while avoiding per-light reflect() math.
@@ -154,7 +157,7 @@ enum GLBHandLoader {
         // is generated in SceneKit's Metal pipeline so we can read UV.x without wasting a bind on fallback.
         material.diffuse.contents = useBakedWristFade ? solidTintImage(color: brightColor) : brightColor
         material.emission.contents = baseColor
-        material.emission.intensity = 0.22
+        material.emission.intensity = isRight ? 0.17 : 0.20
         material.specular.contents = specularColor
         material.shininess = 96.0
         material.isDoubleSided = false
@@ -187,8 +190,20 @@ enum GLBHandLoader {
         float3 pvBaseLit = mix(_output.color.rgb * 0.88, pvRimGlow, pvFresnel * 0.88);
         float pvF3 = pvFresnel * pvFresnel * pvFresnel;
         float3 pvFinalRgb = pvBaseLit + pvRimColor * pvF3 * (0.38 + pvRimBoost * 0.45);
-        float3 pvC = max(pvFinalRgb, float3(0.0)) * (pvExposure * 0.82);
-        float3 pvMapped = clamp((pvC * (2.51 * pvC + 0.03)) / (pvC * (2.43 * pvC + 0.59) + 0.14), 0.0, 1.0);
+        float3 pvC = max(pvFinalRgb, float3(0.0)) * (pvExposure / 0.6);
+        float3 pvV = float3(
+            dot(float3(0.59719, 0.35458, 0.04823), pvC),
+            dot(float3(0.07600, 0.90834, 0.01566), pvC),
+            dot(float3(0.02840, 0.13383, 0.83777), pvC)
+        );
+        float3 pvA = pvV * (pvV + 0.0245786) - 0.000090537;
+        float3 pvB = pvV * (0.983729 * pvV + 0.4329510) + 0.238081;
+        float3 pvR = pvA / pvB;
+        float3 pvMapped = clamp(float3(
+            dot(float3( 1.60475, -0.53108, -0.07367), pvR),
+            dot(float3(-0.10208,  1.10813, -0.00605), pvR),
+            dot(float3(-0.00327, -0.07276,  1.07602), pvR)
+        ), 0.0, 1.0);
         float pvFinalAlpha = clamp(pvGlassAlpha, 0.0, 0.97);
         _output.color = float4(pvMapped * pvFinalAlpha, pvFinalAlpha);
         """
@@ -196,7 +211,7 @@ enum GLBHandLoader {
         material.shaderModifiers = [.fragment: fragmentModifier]
         material.setValue(NSNumber(value: Float(0.88)), forKey: "pvOpacity")
         material.setValue(NSNumber(value: Float(0.0)), forKey: "pvRimBoost")
-        material.setValue(NSNumber(value: Float(0.42)), forKey: "pvInteriorAlpha")
+        material.setValue(NSNumber(value: Float(0.36)), forKey: "pvInteriorAlpha")
         material.setValue(NSNumber(value: Float(1.15)), forKey: "pvExposure")
         material.setValue(NSValue(scnVector3: SCNVector3(rimLin.x, rimLin.y, rimLin.z)), forKey: "pvRimColor")
         return material

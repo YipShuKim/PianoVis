@@ -11,8 +11,20 @@ public struct LiveRenderSnapshot {
     public var notes: [NoteEvent] = []
     public var songId: String = ""
     public var mutationVersion: UInt64 = 0
+    public var anchorMediaTime: CFTimeInterval = 0
+    public var anchorBeat: Double = 0
+    public var beatsPerSecond: Double = 2.0
+    public var totalBeats: Double = 0
 
     public init() {}
+
+    public func interpolatedBeat(now: CFTimeInterval = CACurrentMediaTime()) -> Double {
+        guard isPlaying, anchorMediaTime > 0 else { return currentBeat }
+        let elapsed = max(0.0, min(0.1, now - anchorMediaTime))
+        let raw = anchorBeat + elapsed * beatsPerSecond
+        let upper = totalBeats > 0 ? totalBeats : max(anchorBeat, raw)
+        return min(upper, max(anchorBeat, raw))
+    }
 }
 
 /// Main-thread frame state updated at display refresh rate (60/120Hz) so 3D SceneKit
@@ -23,6 +35,9 @@ public final class LiveFrameState {
     public var activeNotes: [NoteEvent] = []
     public var pedalActive: Bool = false
     public var effectiveBpm: Double = 120
+    public var anchorMediaTime: CFTimeInterval = 0
+    public var anchorBeat: Double = 0
+    public var beatsPerSecond: Double = 2.0
     public var notes: [NoteEvent] = []
     public var pedalEvents: [PedalEvent] = []
     public var dynamics: [DynamicEvent] = []
@@ -39,11 +54,23 @@ public final class LiveFrameState {
 
     public init() {}
 
+    public func interpolatedCurrentBeat(now: CFTimeInterval = CACurrentMediaTime()) -> Double {
+        guard isPlaying, anchorMediaTime > 0 else { return currentBeat }
+        let elapsed = max(0.0, min(0.1, now - anchorMediaTime))
+        let raw = anchorBeat + elapsed * beatsPerSecond
+        let upper = totalBeats > 0 ? totalBeats : max(anchorBeat, raw)
+        return min(upper, max(anchorBeat, raw))
+    }
+
     func publishRenderSnapshot(
         currentBeat: Double,
         isPlaying: Bool,
         activeNotes: [NoteEvent],
         pedalActive: Bool,
+        anchorMediaTime: CFTimeInterval,
+        anchorBeat: Double,
+        beatsPerSecond: Double,
+        totalBeats: Double,
         notes: [NoteEvent]? = nil,
         songId: String? = nil,
         bumpMutation: Bool = false
@@ -53,6 +80,10 @@ public final class LiveFrameState {
             box.isPlaying = isPlaying
             box.activeNotes = activeNotes
             box.pedalActive = pedalActive
+            box.anchorMediaTime = anchorMediaTime
+            box.anchorBeat = anchorBeat
+            box.beatsPerSecond = beatsPerSecond
+            box.totalBeats = totalBeats
             if let notes {
                 box.notes = notes
             }
@@ -378,7 +409,8 @@ public final class PlaybackEngine: ObservableObject {
         let proxy = DisplayLinkProxy(owner: self)
         let link = CADisplayLink(target: proxy, selector: #selector(DisplayLinkProxy.handleFrame(_:)))
         if #available(iOS 15.0, *) {
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+            // 60 Hz audio clock keeps note scheduling within +/-8 ms without running a duplicate 120 Hz main-thread loop.
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60)
         }
         link.add(to: .main, forMode: .common)
         displayLink = link
@@ -402,7 +434,7 @@ public final class PlaybackEngine: ObservableObject {
         currentBeat = nextBeat
 
         processAudioEvents(fromBeat: prevBeat, toBeat: nextBeat)
-        updateLiveFrameState(atBeat: nextBeat)
+        updateLiveFrameState(atBeat: nextBeat, sampleTime: now)
 
         if nextBeat >= song.totalBeats - beatEps {
             currentBeat = song.totalBeats
@@ -411,7 +443,7 @@ public final class PlaybackEngine: ObservableObject {
             PianoAudioEngine.shared.stopSolfege()
             scorePedalActive = false
             dispatchPedalIfNeeded(force: true)
-            updateLiveFrameState(atBeat: currentBeat)
+            updateLiveFrameState(atBeat: currentBeat, sampleTime: now)
             publishSnapshot(force: true)
             return
         }
@@ -616,6 +648,7 @@ public final class PlaybackEngine: ObservableObject {
 
     private func updateLiveFrameState(
         atBeat beat: Double,
+        sampleTime: CFTimeInterval = CACurrentMediaTime(),
         notesOverride: [NoteEvent]? = nil,
         songIdOverride: String? = nil,
         bumpMutation: Bool = false
@@ -623,6 +656,8 @@ public final class PlaybackEngine: ObservableObject {
         let activeChanged = fillActiveNotesBuffer(atBeat: beat)
         let effectivePedal = (settings.showPedal && scorePedalActive) || manualPedalActive
         let lead = queryActiveLeadNote(atBeat: beat)
+        let bps = beatsPerSecond
+        let total = song?.totalBeats ?? liveState.totalBeats
 
         liveState.currentBeat = beat
         liveState.isPlaying = isPlaying
@@ -631,6 +666,10 @@ public final class PlaybackEngine: ObservableObject {
         }
         liveState.pedalActive = effectivePedal
         liveState.effectiveBpm = effectiveBpm
+        liveState.anchorMediaTime = sampleTime
+        liveState.anchorBeat = beat
+        liveState.beatsPerSecond = bps
+        liveState.totalBeats = total
         liveState.activeLeadNote = lead
 
         liveState.publishRenderSnapshot(
@@ -638,6 +677,10 @@ public final class PlaybackEngine: ObservableObject {
             isPlaying: isPlaying,
             activeNotes: liveState.activeNotes,
             pedalActive: effectivePedal,
+            anchorMediaTime: sampleTime,
+            anchorBeat: beat,
+            beatsPerSecond: bps,
+            totalBeats: total,
             notes: notesOverride,
             songId: songIdOverride,
             bumpMutation: bumpMutation

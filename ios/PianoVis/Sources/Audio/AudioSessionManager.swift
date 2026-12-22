@@ -121,7 +121,7 @@ final class AudioSessionManager: @unchecked Sendable {
                 try? session.setCategory(.playback)
             }
             try? session.setPreferredSampleRate(44_100.0)
-            try? session.setPreferredIOBufferDuration(0.005)
+            try? session.setPreferredIOBufferDuration(0.0116)
             stateLock.withLock {
                 isConfigured = true
             }

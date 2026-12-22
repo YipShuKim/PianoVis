@@ -46,7 +46,7 @@ struct PianoStage3DView: UIViewRepresentable {
         view.backgroundColor = isDarkTheme
             ? UIColor(red: 9.0 / 255.0, green: 12.0 / 255.0, blue: 20.0 / 255.0, alpha: 1.0)
             : UIColor(red: 230.0 / 255.0, green: 234.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
-        view.antialiasingMode = .multisampling2X
+        view.antialiasingMode = .none
         view.isJitteringEnabled = false
         view.isTemporalAntialiasingEnabled = false
         view.isMultipleTouchEnabled = true
@@ -124,7 +124,7 @@ final class InteractivePianoSCNView: SCNView {
     var onViewportSizeChanged: ((CGSize) -> Void)?
     var onInteractionWake: (() -> Void)?
 
-    private static let maxBackingPixels: CGFloat = 3_400_000
+    private static let maxBackingPixels: CGFloat = 2_400_000
     private var lastReportedBoundsSize: CGSize = .zero
     private var allTouches: [ObjectIdentifier: CGPoint] = [:]
     private var touchOrder: [ObjectIdentifier] = []
@@ -429,33 +429,70 @@ final class InteractivePianoSCNView: SCNView {
     }
 
     private func hitTestKey(at point: CGPoint) -> (midi: Int, velocity: Double)? {
-        let options: [SCNHitTestOption: Any] = [
-            .searchMode: SCNHitTestSearchMode.closest.rawValue,
-            .categoryBitMask: PianoStageMetrics.keyHitCategoryBitMask,
-            .ignoreHiddenNodes: true,
-        ]
-        var results = hitTest(point, options: options)
+        let near = unprojectPoint(SCNVector3(Float(point.x), Float(point.y), 0.0))
+        let far = unprojectPoint(SCNVector3(Float(point.x), Float(point.y), 1.0))
+        let origin = SIMD3<Float>(near.x, near.y, near.z)
+        let dir = SIMD3<Float>(far.x - near.x, far.y - near.y, far.z - near.z)
+        guard abs(dir.y) > 1e-6 else { return nil }
 
-        if results.isEmpty {
-            let leftResults = hitTest(CGPoint(x: point.x - 4, y: point.y), options: options)
-            if !leftResults.isEmpty {
-                let rightResults = hitTest(CGPoint(x: point.x + 4, y: point.y), options: options)
-                if !rightResults.isEmpty {
-                    results = leftResults
+        func intersectPlane(y: Float) -> SIMD3<Float>? {
+            let t = (y - origin.y) / dir.y
+            guard t >= 0.0 && t <= 1.0 else { return nil }
+            return origin + dir * t
+        }
+
+        // 1. Check raised black-key top plane first so sharp/flat keys win over white keys behind them
+        let blackTopY = PianoStageMetrics.whiteKeyTopY + PianoStageMetrics.blackKeyHeight
+        if let blackHit = intersectPlane(y: blackTopY),
+           blackHit.z >= PianoStageMetrics.keyBackZ - 0.02,
+           blackHit.z <= PianoStageMetrics.blackKeyFrontZ + 0.02
+        {
+            var bestSpec: PianoStageMetrics.KeyGeometrySpec? = nil
+            var bestDist = Float.greatestFiniteMagnitude
+            let halfBlack = PianoStageMetrics.blackKeyWidth * 0.5 + 0.010
+            for spec in PianoStageMetrics.allKeySpecs where spec.isBlack {
+                let d = abs(blackHit.x - spec.x)
+                if d <= halfBlack && d < bestDist {
+                    bestDist = d
+                    bestSpec = spec
                 }
+            }
+            if let hitSpec = bestSpec {
+                let zNorm = Double(max(
+                    0,
+                    min(1, (blackHit.z - PianoStageMetrics.keyBackZ) / (PianoStageMetrics.keyFrontZ - PianoStageMetrics.keyBackZ))
+                ))
+                return (hitSpec.midi, 0.48 + zNorm * 0.44)
             }
         }
 
-        guard let hit = results.first, let midi = PianoKeyboard3DNode.midiPitch(from: hit) else {
-            return nil
+        // 2. Check white-key top plane
+        if let whiteHit = intersectPlane(y: PianoStageMetrics.whiteKeyTopY),
+           whiteHit.z >= PianoStageMetrics.keyBackZ - 0.02,
+           whiteHit.z <= PianoStageMetrics.keyFrontZ + 0.03,
+           whiteHit.x >= PianoStageMetrics.keyMinX - 0.04,
+           whiteHit.x <= PianoStageMetrics.keyMaxX + 0.04
+        {
+            var bestSpec: PianoStageMetrics.KeyGeometrySpec? = nil
+            var bestDist = Float.greatestFiniteMagnitude
+            let halfPitch = PianoStageMetrics.whiteKeyPitch * 0.5 + 0.012
+            for spec in PianoStageMetrics.allKeySpecs where !spec.isBlack {
+                let d = abs(whiteHit.x - spec.x)
+                if d <= halfPitch && d < bestDist {
+                    bestDist = d
+                    bestSpec = spec
+                }
+            }
+            if let hitSpec = bestSpec {
+                let zNorm = Double(max(
+                    0,
+                    min(1, (whiteHit.z - PianoStageMetrics.keyBackZ) / (PianoStageMetrics.keyFrontZ - PianoStageMetrics.keyBackZ))
+                ))
+                return (hitSpec.midi, 0.48 + zNorm * 0.44)
+            }
         }
 
-        let zNorm = Double(max(
-            0,
-            min(1, (hit.worldCoordinates.z - PianoStageMetrics.keyBackZ) / (PianoStageMetrics.keyFrontZ - PianoStageMetrics.keyBackZ))
-        ))
-        let velocity = 0.48 + zNorm * 0.44
-        return (midi, velocity)
+        return nil
     }
 }
 
@@ -939,7 +976,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         lastAppliedThemeDark = isDark
 
         if isDark {
-            let darkBg = UIColor(red: 9.0 / 255.0, green: 12.0 / 255.0, blue: 20.0 / 255.0, alpha: 1.0) // #090c14
+            let darkBg = UIColor(red: 6.0 / 255.0, green: 8.0 / 255.0, blue: 14.0 / 255.0, alpha: 1.0) // #06080e
             scene.background.contents = darkBg
             scene.fogColor = darkBg
             scene.fogStartDistance = 14.0
@@ -947,14 +984,14 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             scene.fogDensityExponent = 1.6
 
             ambientLightNode.light?.color = UIColor(red: 0.831, green: 0.890, blue: 0.973, alpha: 1.0) // #d4e3f8
-            ambientLightNode.light?.intensity = 390.0
+            ambientLightNode.light?.intensity = 290.0
 
-            keyLightBaseIntensity = 780.0
+            keyLightBaseIntensity = 960.0
             keyLightNode.light?.color = UIColor(red: 1.0, green: 0.953, blue: 0.863, alpha: 1.0) // #fff3dc
             keyLightNode.light?.intensity = keyLightBaseIntensity
 
             rimLightNode.light?.color = UIColor(red: 0.576, green: 0.773, blue: 0.992, alpha: 1.0) // #93c5fd
-            rimLightNode.light?.intensity = 520.0
+            rimLightNode.light?.intensity = 840.0
 
             cameraNode.camera?.wantsExposureAdaptation = false
             cameraNode.camera?.whitePoint = 1.0
@@ -1052,7 +1089,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         }
 
         let liveSnap = engine?.liveState.readRenderSnapshot()
-        let currentBeat = liveSnap?.currentBeat ?? 0
+        let currentBeat = liveSnap?.interpolatedBeat() ?? 0
         let isPlaying = liveSnap?.isPlaying ?? false
         let activeNotes = liveSnap?.activeNotes ?? []
         let allNotes = (liveSnap?.notes.isEmpty == false ? liveSnap!.notes : song.score.notes)

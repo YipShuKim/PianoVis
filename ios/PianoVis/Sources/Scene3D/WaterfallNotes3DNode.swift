@@ -35,12 +35,12 @@ final class WaterfallNotes3DNode: SCNNode {
     private static let atlasRows: Int = 2
     private static let atlasCellPx: CGFloat = 128
 
-    // Linear-space hand colors matching PianoKeyboard3D.ts (COLOR_RH / COLOR_LH)
+    // Linear-space hand colors matching PianoKeyboard3D.ts (COLOR_RH / COLOR_LH) with deep midnight horizon
     private static let rhBaseLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.961, 0.620, 0.043))   // #f59e0b
     private static let rhBrightLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.988, 0.827, 0.302)) // #fcd34d
     private static let lhBaseLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.220, 0.741, 0.973))   // #38bdf8
     private static let lhBrightLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.490, 0.827, 0.988)) // #7dd3fc
-    private static let darkHorizonLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.035, 0.047, 0.078))  // #090c14
+    private static let darkHorizonLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.024, 0.031, 0.055))  // #06080e
     private static let lightHorizonLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.886, 0.906, 0.941)) // #e2e7f0
 
     private static let darkMeasureLin = PianoStageMetrics.srgbToLinear(SIMD3<Float>(0.996, 0.953, 0.780))  // #fef3c7
@@ -76,7 +76,7 @@ final class WaterfallNotes3DNode: SCNNode {
     float pvBaseAlpha = mix(0.72 + pvVel * 0.22, 0.96, pvAct);
     out.pvDiffAndAct = float4(pvDiffuseCol, pvAct);
     out.pvEmisData = float4(pvEmisCol, pvEmisInt * 0.58);
-    out.pvSpecTint = mix(pvBrightCol, float3(1.0), 0.55);
+    out.pvSpecTint = mix(pvBrightCol, float3(1.0), 0.68);
     out.pvBarMeta = float4(clamp(_geometry.texcoords[0].x, 0.0, 1.0), clamp(_geometry.texcoords[0].y, 0.0, 1.0), pvHorizonNorm, pvBaseAlpha);
     out.pvKeyDirView = (scn_frame.viewTransform * float4(0.24077, 0.90289, 0.36116, 0.0)).xyz;
     out.pvRimDirView = (scn_frame.viewTransform * float4(-0.68204, 0.44132, -0.58174, 0.0)).xyz;
@@ -121,8 +121,20 @@ final class WaterfallNotes3DNode: SCNNode {
     pvLit += in.pvEmisData.xyz * (in.pvEmisData.w + pvLeadGlow);
     pvLit += in.pvSpecTint * (pvSpec + pvFresnel * 0.22);
 
-    float3 pvC = max(pvLit, float3(0.0)) * pvExposure;
-    float3 pvMapped = clamp((pvC * (2.51 * pvC + 0.03)) / (pvC * (2.43 * pvC + 0.59) + 0.14), 0.0, 1.0);
+    float3 pvC = max(pvLit, float3(0.0)) * (pvExposure / 0.6);
+    float3 pvV = float3(
+        dot(float3(0.59719, 0.35458, 0.04823), pvC),
+        dot(float3(0.07600, 0.90834, 0.01566), pvC),
+        dot(float3(0.02840, 0.13383, 0.83777), pvC)
+    );
+    float3 pvA = pvV * (pvV + 0.0245786) - 0.000090537;
+    float3 pvB = pvV * (0.983729 * pvV + 0.4329510) + 0.238081;
+    float3 pvR = pvA / pvB;
+    float3 pvMapped = clamp(float3(
+        dot(float3( 1.60475, -0.53108, -0.07367), pvR),
+        dot(float3(-0.10208,  1.10813, -0.00605), pvR),
+        dot(float3(-0.00327, -0.07276,  1.07602), pvR)
+    ), 0.0, 1.0);
 
     float3 pvDissolved = mix(pvHorizonCol, pvMapped, pvBaseAlpha * pvHorizonFade);
     _output.color = float4(pvDissolved * pvVisAlpha, pvVisAlpha);
@@ -168,10 +180,22 @@ final class WaterfallNotes3DNode: SCNNode {
 
     // MARK: - Precomputed Unit Chamfered Bar Template
 
+    private struct PackedTemplateVertex {
+        let px: Float
+        let py: Float
+        let pz: Float
+        let nxW: Float
+        let nyW: Float
+        let nzW: Float
+        let nxB: Float
+        let nyB: Float
+        let nzB: Float
+        let u: Float
+        let v: Float
+    }
+
     private struct UnitBarTemplate {
-        let positions: [SIMD3<Float>]
-        let normals: [SIMD3<Float>]
-        let uvs: [SIMD2<Float>]
+        let packedVertices: [PackedTemplateVertex]
         let indices: [UInt16]
         let vertexCount: Int
         let triangleCount: Int
@@ -443,6 +467,7 @@ final class WaterfallNotes3DNode: SCNNode {
         var handF: Float
         var vel: Float
         var isActiveF: Float
+        var isBlack: Bool
     }
 
     private struct PendingTip {
@@ -826,16 +851,18 @@ final class WaterfallNotes3DNode: SCNNode {
                 barLength: barLength,
                 handF: handF,
                 vel: vel,
-                isActiveF: isActive ? 1.0 : 0.0
+                isActiveF: isActive ? 1.0 : 0.0,
+                isBlack: spec.isBlack
             ))
 
             // Independent glowing leading-edge tip strip (culled beyond horizonFade <= 0.22)
             if horizonFade > 0.22 && pendingTips.count < Self.barPoolSize {
-                let tipOpacity = (isActive ? 0.98 : (0.45 + vel * 0.25)) * horizonFade
+                let tipOpacity = (isActive ? 1.0 : (0.52 + vel * 0.28)) * horizonFade
                 if tipOpacity > 0.025 {
                     let tipLength = min(0.11, barLength * 0.92)
                     let tipCenterZ = -distFromStrike - min(0.06, barLength * 0.5)
-                    let tipColor = isRight ? Self.rhBrightLin : Self.lhBrightLin
+                    let baseTipColor = isRight ? Self.rhBrightLin : Self.lhBrightLin
+                    let tipColor = isDarkTheme ? simd_mix(baseTipColor, SIMD3<Float>(repeating: 1.0), SIMD3<Float>(repeating: isActive ? 0.48 : 0.24)) : baseTipColor
                     pendingTips.append(PendingTip(
                         x: spec.x,
                         y: baseY + barHeight + 0.008,
@@ -956,47 +983,49 @@ final class WaterfallNotes3DNode: SCNNode {
             usedChordBadges += 1
         }
 
-        // Commit batched note bars (1 draw call)
-        let templatePos = unitBarTemplate.positions
-        let templateNorm = unitBarTemplate.normals
-        let templateUV = unitBarTemplate.uvs
+        // Commit batched note bars (1 draw call, pre-normalized normals — zero per-vertex sqrt/div)
         let vPerBar = unitBarTemplate.vertexCount
         let runwayLen = Self.runwayLength
+        let packedVerts = unitBarTemplate.packedVertices
         barRing.writeAndCommit(node: batchedBarsNode, itemCount: pendingBars.count) { outPtr in
             var ptr = outPtr
-            for bar in pendingBars {
-                let invW = 1.0 / max(1e-5, bar.barWidth)
-                let invH = 1.0 / max(1e-5, bar.barHeight)
-                let invL = 1.0 / max(1e-5, bar.barLength)
-                let hFront = (runwayLen - bar.distFromStrike) / 2.2
-                let hBack = (runwayLen - (bar.distFromStrike + bar.barLength)) / 2.2
-                for vi in 0..<vPerBar {
-                    let p = templatePos[vi]
-                    let n = templateNorm[vi]
-                    let uv = templateUV[vi]
-                    ptr[0] = bar.x + p.x * bar.barWidth
-                    ptr[1] = bar.baseY + p.y * bar.barHeight
-                    ptr[2] = -bar.distFromStrike + p.z * bar.barLength
-                    var nx = n.x * invW
-                    var ny = n.y * invH
-                    var nz = n.z * invL
-                    let lenSq = nx * nx + ny * ny + nz * nz
-                    if lenSq > 1e-12 {
-                        let invLen = 1.0 / lenSq.squareRoot()
-                        nx *= invLen
-                        ny *= invLen
-                        nz *= invLen
+            packedVerts.withUnsafeBufferPointer { vBuf in
+                guard let vBase = vBuf.baseAddress else { return }
+                for bar in pendingBars {
+                    let bx = bar.x
+                    let by = bar.baseY
+                    let bDist = bar.distFromStrike
+                    let bw = bar.barWidth
+                    let bh = bar.barHeight
+                    let bl = bar.barLength
+                    let hFront = (runwayLen - bDist) * (1.0 / 2.2)
+                    let hBack = (runwayLen - (bDist + bl)) * (1.0 / 2.2)
+                    let handF = bar.handF
+                    let vel = bar.vel
+                    let activeF = bar.isActiveF
+                    let isBlack = bar.isBlack
+                    for vi in 0..<vPerBar {
+                        let tv = vBase[vi]
+                        ptr[0] = bx + tv.px * bw
+                        ptr[1] = by + tv.py * bh
+                        ptr[2] = -bDist + tv.pz * bl
+                        if isBlack {
+                            ptr[3] = tv.nxB
+                            ptr[4] = tv.nyB
+                            ptr[5] = tv.nzB
+                        } else {
+                            ptr[3] = tv.nxW
+                            ptr[4] = tv.nyW
+                            ptr[5] = tv.nzW
+                        }
+                        ptr[6] = tv.u
+                        ptr[7] = tv.v
+                        ptr[8] = handF
+                        ptr[9] = vel
+                        ptr[10] = activeF
+                        ptr[11] = tv.v == 0.0 ? hFront : hBack
+                        ptr += 12
                     }
-                    ptr[3] = nx
-                    ptr[4] = ny
-                    ptr[5] = nz
-                    ptr[6] = uv.x
-                    ptr[7] = uv.y
-                    ptr[8] = bar.handF
-                    ptr[9] = bar.vel
-                    ptr[10] = bar.isActiveF
-                    ptr[11] = uv.y == 0.0 ? hFront : hBack
-                    ptr += 12
                 }
             }
         }
@@ -1039,8 +1068,9 @@ final class WaterfallNotes3DNode: SCNNode {
             let vel = settings.showDynamics ? PianoStageMetrics.normalizeVelocity(note.velocity) : 0.72
             let baseY: Float = spec.isBlack ? 0.05 : 0.015
             let pulse = 0.88 + sin(pulsePhase + Float(note.midi)) * 0.12
-            let size = (0.42 + vel * 0.44) * pulse
-            let sparkColor = note.hand == .right ? Self.rhBrightLin : Self.lhBrightLin
+            let size = (0.48 + vel * 0.48) * pulse
+            let baseSparkColor = note.hand == .right ? Self.rhBrightLin : Self.lhBrightLin
+            let sparkColor = isDarkTheme ? simd_mix(baseSparkColor, SIMD3<Float>(repeating: 1.0), SIMD3<Float>(repeating: 0.42)) : baseSparkColor
             pendingSparks.append(PendingSpark(
                 x: spec.x,
                 y: baseY + 0.08,
@@ -1050,7 +1080,7 @@ final class WaterfallNotes3DNode: SCNNode {
                 r: sparkColor.x,
                 g: sparkColor.y,
                 b: sparkColor.z,
-                a: 0.52 + vel * 0.42
+                a: min(1.0, 0.62 + vel * 0.42)
             ))
         }
 
@@ -1350,6 +1380,8 @@ final class WaterfallNotes3DNode: SCNNode {
         backdropMaterial.lightingModel = .constant
         backdropMaterial.diffuse.contents = darkBackdropImage
         backdropMaterial.isDoubleSided = true
+        backdropMaterial.blendMode = .replace
+        backdropMaterial.writesToDepthBuffer = true
         plane.materials = [backdropMaterial]
 
         let node = SCNNode(geometry: plane)
@@ -1470,7 +1502,7 @@ final class WaterfallNotes3DNode: SCNNode {
         profile.append(SIMD2<Float>(hw, 0.0))
         profile.append(SIMD2<Float>(hw, shoulderY))
 
-        let curveSteps = 4
+        let curveSteps = 2
         for step in 1...curveSteps {
             let t = Float(step) / Float(curveSteps)
             let omt = 1.0 - t
@@ -1575,10 +1607,37 @@ final class WaterfallNotes3DNode: SCNNode {
             indices.append(contentsOf: [backCenterIdx, backRingStart + UInt16(next), backRingStart + UInt16(i)])
         }
 
+        func scaledNormal(_ n: SIMD3<Float>, width: Float, height: Float) -> SIMD3<Float> {
+            let sx = n.x / max(1e-5, width)
+            let sy = n.y / max(1e-5, height)
+            let sz = n.z
+            let lenSq = sx * sx + sy * sy + sz * sz
+            if lenSq > 1e-12 {
+                let inv = 1.0 / lenSq.squareRoot()
+                return SIMD3<Float>(sx * inv, sy * inv, sz * inv)
+            }
+            return n
+        }
+
+        var packedVertices: [PackedTemplateVertex] = []
+        packedVertices.reserveCapacity(positions.count)
+        for i in 0..<positions.count {
+            let p = positions[i]
+            let n = normals[i]
+            let uv = uvs[i]
+            // Side normals have nz == 0 and cap normals are (0, 0, ±1), so barLength never changes normals.
+            let nw = scaledNormal(n, width: 0.198, height: 0.130)
+            let nb = scaledNormal(n, width: 0.125, height: 0.145)
+            packedVertices.append(PackedTemplateVertex(
+                px: p.x, py: p.y, pz: p.z,
+                nxW: nw.x, nyW: nw.y, nzW: nw.z,
+                nxB: nb.x, nyB: nb.y, nzB: nb.z,
+                u: uv.x, v: uv.y
+            ))
+        }
+
         return UnitBarTemplate(
-            positions: positions,
-            normals: normals,
-            uvs: uvs,
+            packedVertices: packedVertices,
             indices: indices,
             vertexCount: positions.count,
             triangleCount: indices.count / 3
@@ -1675,10 +1734,10 @@ final class WaterfallNotes3DNode: SCNNode {
             let colors: [CGColor]
             if isDark {
                 colors = [
-                    UIColor(red: 0.035, green: 0.047, blue: 0.078, alpha: 1.0).cgColor, // #090c14
-                    UIColor(red: 0.039, green: 0.051, blue: 0.086, alpha: 1.0).cgColor, // #0a0d16
-                    UIColor(red: 0.035, green: 0.043, blue: 0.071, alpha: 1.0).cgColor, // #090b12
                     UIColor(red: 0.024, green: 0.031, blue: 0.055, alpha: 1.0).cgColor, // #06080e
+                    UIColor(red: 0.024, green: 0.031, blue: 0.055, alpha: 1.0).cgColor, // #06080e
+                    UIColor(red: 0.020, green: 0.027, blue: 0.047, alpha: 1.0).cgColor, // #05070c
+                    UIColor(red: 0.016, green: 0.020, blue: 0.035, alpha: 1.0).cgColor, // #040509
                 ]
             } else {
                 colors = [

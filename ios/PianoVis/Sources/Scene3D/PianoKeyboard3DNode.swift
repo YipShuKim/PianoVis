@@ -1,4 +1,5 @@
 import Foundation
+import Metal
 import SceneKit
 import UIKit
 import simd
@@ -229,12 +230,14 @@ final class PianoKeyboard3DNode: SCNNode {
     private final class KeyEntry {
         let midi: Int
         let spec: PianoStageMetrics.KeyGeometrySpec
+        let batchSlotIndex: Int
         let pivotNode: SCNNode
         let meshNode: SCNNode
         let accentStripNode: SCNNode
         var activeMaterial: SCNMaterial?
         var accentMaterial: SCNMaterial?
         var isUsingActiveMaterial: Bool = false
+        var isInRestingBatch: Bool = true
         let maxDipAngle: Float
         let leverArm: Float
 
@@ -256,12 +259,14 @@ final class PianoKeyboard3DNode: SCNNode {
         init(
             midi: Int,
             spec: PianoStageMetrics.KeyGeometrySpec,
+            batchSlotIndex: Int,
             pivotNode: SCNNode,
             meshNode: SCNNode,
             accentStripNode: SCNNode
         ) {
             self.midi = midi
             self.spec = spec
+            self.batchSlotIndex = batchSlotIndex
             self.pivotNode = pivotNode
             self.meshNode = meshNode
             self.accentStripNode = accentStripNode
@@ -270,6 +275,12 @@ final class PianoKeyboard3DNode: SCNNode {
                 ? (PianoStageMetrics.blackKeyCenterZ + 0.24 - PianoStageMetrics.keyBackZ)
                 : (PianoStageMetrics.keyFrontZ - 0.34 - PianoStageMetrics.keyBackZ)
         }
+    }
+
+    private struct CachedKeyMeshSlice {
+        let positions: [Float]
+        let normals: [Float]
+        let indices: [UInt32]
     }
 
     private final class RippleSlot {
@@ -347,6 +358,20 @@ final class PianoKeyboard3DNode: SCNNode {
     private let idleWhiteKeyMaterial = SCNMaterial()
     private let idleBlackKeyMaterial = SCNMaterial()
 
+    private let restingWhiteKeysBatchNode = SCNNode()
+    private let restingBlackKeysBatchNode = SCNNode()
+    private var whiteKeyRestSlices: [CachedKeyMeshSlice] = []
+    private var blackKeyRestSlices: [CachedKeyMeshSlice] = []
+    private var activeWhiteMask: UInt64 = 0
+    private var activeBlackMask: UInt64 = 0
+    private var batchPositionsScratch: [Float] = []
+    private var batchNormalsScratch: [Float] = []
+    private var batchIndicesU16Scratch: [UInt16] = []
+    private var keyBatchBounds: (min: SCNVector3, max: SCNVector3) = (
+        SCNVector3(PianoStageMetrics.keyMinX - 0.5, -0.5, PianoStageMetrics.keyBackZ - 0.5),
+        SCNVector3(PianoStageMetrics.keyMaxX + 0.5, 1.0, PianoStageMetrics.keyFrontZ + 0.5)
+    )
+
     private let ebonyMat = SCNMaterial()
     private let matteInnerMat = SCNMaterial()
     private let floorMat = SCNMaterial()
@@ -358,6 +383,9 @@ final class PianoKeyboard3DNode: SCNNode {
     private var labelPositions: [Float] = []
     private var labelTexCoordSource: SCNGeometrySource?
     private var labelIndexElement: SCNGeometryElement?
+    private var labelPosMetalBuffers: [MTLBuffer] = []
+    private var labelGeometries: [SCNGeometry] = []
+    private var labelRingSlot: Int = 0
     private var labelGeometryBounds: (min: SCNVector3, max: SCNVector3) = (
         SCNVector3(-7.0, -0.3, -1.0),
         SCNVector3(7.0, 0.7, 1.0)
@@ -398,11 +426,11 @@ final class PianoKeyboard3DNode: SCNNode {
     func setTheme(isDark: Bool) {
         isDarkTheme = isDark
         if isDark {
-            ebonyMat.diffuse.contents = UIColor(red: 0.157, green: 0.192, blue: 0.259, alpha: 1.0) // #283142
-            ebonyMat.specular.contents = UIColor(red: 0.533, green: 0.600, blue: 0.722, alpha: 1.0) // #8899b8
-            ebonyMat.shininess = 46.0
-            ebonyMat.emission.contents = UIColor(red: 0.067, green: 0.090, blue: 0.149, alpha: 1.0) // #111726
-            ebonyMat.emission.intensity = 0.42
+            ebonyMat.diffuse.contents = UIColor(red: 0.145, green: 0.180, blue: 0.251, alpha: 1.0) // #252e40
+            ebonyMat.specular.contents = UIColor(red: 0.651, green: 0.737, blue: 0.878, alpha: 1.0) // #a6bce0
+            ebonyMat.shininess = 62.0
+            ebonyMat.emission.contents = UIColor(red: 0.043, green: 0.063, blue: 0.114, alpha: 1.0) // #0b101d
+            ebonyMat.emission.intensity = 0.14
 
             matteInnerMat.diffuse.contents = UIColor(red: 0.086, green: 0.114, blue: 0.169, alpha: 1.0) // #161d2b
 
@@ -559,6 +587,8 @@ final class PianoKeyboard3DNode: SCNNode {
         let colorRate = 1.0 - exp(-dt / 0.040)
         let showDynamics = settings.showDynamics
         var anyWhiteLabelMoved = false
+        var nextActiveWhiteMask: UInt64 = 0
+        var nextActiveBlackMask: UInt64 = 0
 
         for entry in keyEntries {
             let isTargetActive = entry.targetPress > 0
@@ -569,6 +599,10 @@ final class PianoKeyboard3DNode: SCNNode {
                 && !entry.isUsingActiveMaterial
                 && entry.accentStripNode.isHidden {
                 entry.wasPressed = false
+                if !entry.isInRestingBatch {
+                    entry.isInRestingBatch = true
+                    entry.pivotNode.isHidden = true
+                }
                 continue
             }
 
@@ -628,6 +662,37 @@ final class PianoKeyboard3DNode: SCNNode {
                 entry.lastAppliedPress = entry.currentPress
                 entry.lastAppliedOwner = entry.activeOwner
             }
+
+            let isStillMovingOrLit = shouldBeActive
+                || entry.currentPress > 0
+                || entry.currentGlow > 0
+                || abs(entry.lastAppliedAngle) > 0.0002
+                || entry.isUsingActiveMaterial
+                || !entry.accentStripNode.isHidden
+            if isStillMovingOrLit {
+                let bit: UInt64 = UInt64(1) << UInt64(entry.batchSlotIndex)
+                if entry.spec.isBlack {
+                    nextActiveBlackMask |= bit
+                } else {
+                    nextActiveWhiteMask |= bit
+                }
+                if entry.isInRestingBatch {
+                    entry.isInRestingBatch = false
+                    entry.pivotNode.isHidden = false
+                }
+            } else if !entry.isInRestingBatch {
+                entry.isInRestingBatch = true
+                entry.pivotNode.isHidden = true
+            }
+        }
+
+        if nextActiveWhiteMask != activeWhiteMask {
+            activeWhiteMask = nextActiveWhiteMask
+            rebuildRestingBatch(isBlack: false)
+        }
+        if nextActiveBlackMask != activeBlackMask {
+            activeBlackMask = nextActiveBlackMask
+            rebuildRestingBatch(isBlack: true)
         }
 
         if anyWhiteLabelMoved {
@@ -669,8 +734,8 @@ final class PianoKeyboard3DNode: SCNNode {
 
         idleBlackKeyMaterial.lightingModel = .phong
         idleBlackKeyMaterial.diffuse.contents = colorFromSIMD(Self.blackKeyBase)
-        idleBlackKeyMaterial.specular.contents = UIColor(red: 0.392, green: 0.455, blue: 0.545, alpha: 1.0) // #64748b
-        idleBlackKeyMaterial.shininess = 58.0
+        idleBlackKeyMaterial.specular.contents = UIColor(red: 0.561, green: 0.659, blue: 0.816, alpha: 1.0) // #8fa8d0 crisp sapphire sheen
+        idleBlackKeyMaterial.shininess = 74.0
         idleBlackKeyMaterial.emission.contents = UIColor.black
     }
 
@@ -682,8 +747,8 @@ final class PianoKeyboard3DNode: SCNNode {
         mat.lightingModel = .phong
         if entry.spec.isBlack {
             mat.diffuse.contents = colorFromSIMD(Self.blackKeyBase)
-            mat.specular.contents = UIColor(red: 0.392, green: 0.455, blue: 0.545, alpha: 1.0) // #64748b
-            mat.shininess = 58.0
+            mat.specular.contents = UIColor(red: 0.561, green: 0.659, blue: 0.816, alpha: 1.0) // #8fa8d0
+            mat.shininess = 74.0
         } else {
             mat.diffuse.contents = colorFromSIMD(Self.whiteKeyBase)
             mat.specular.contents = UIColor(red: 0.333, green: 0.322, blue: 0.290, alpha: 1.0) // #55524a
@@ -1093,7 +1158,12 @@ final class PianoKeyboard3DNode: SCNNode {
         )
 
         keyEntries.reserveCapacity(PianoStageMetrics.totalKeys)
+        whiteKeyRestSlices.removeAll(keepingCapacity: true)
+        whiteKeyRestSlices.reserveCapacity(PianoStageMetrics.totalWhiteKeys)
+        blackKeyRestSlices.removeAll(keepingCapacity: true)
+        blackKeyRestSlices.reserveCapacity(PianoStageMetrics.totalKeys - PianoStageMetrics.totalWhiteKeys)
 
+        var blackCursor = 0
         for spec in PianoStageMetrics.allKeySpecs {
             let pivotNode = SCNNode()
             pivotNode.name = "key_\(spec.midi)"
@@ -1138,10 +1208,50 @@ final class PianoKeyboard3DNode: SCNNode {
             stripNode.isHidden = true
             pivotNode.addChildNode(stripNode)
 
+            pivotNode.isHidden = true
             addChildNode(pivotNode)
+
+            let batchSlot: Int
+            var slicePos: [Float] = []
+            var sliceNorm: [Float] = []
+            var sliceIdx: [UInt32] = []
+            if spec.isBlack {
+                batchSlot = blackCursor
+                blackCursor += 1
+                let boxSpec = BoxMeshSpec(
+                    width: PianoStageMetrics.blackKeyWidth,
+                    height: PianoStageMetrics.blackKeyHeight + 0.04,
+                    length: PianoStageMetrics.blackKeyDepth,
+                    chamferRadius: 0.013,
+                    transform: Self.translationMatrix(
+                        spec.x,
+                        pivotY - (PianoStageMetrics.blackKeyHeight + 0.04) * 0.5,
+                        PianoStageMetrics.keyBackZ + PianoStageMetrics.blackKeyDepth * 0.5
+                    )
+                )
+                Self.appendChamferedBox(spec: boxSpec, positions: &slicePos, normals: &sliceNorm, indices: &sliceIdx)
+                blackKeyRestSlices.append(CachedKeyMeshSlice(positions: slicePos, normals: sliceNorm, indices: sliceIdx))
+            } else {
+                batchSlot = spec.whiteIndex
+                let boxSpec = BoxMeshSpec(
+                    width: PianoStageMetrics.whiteKeyWidth,
+                    height: PianoStageMetrics.whiteKeyHeight,
+                    length: PianoStageMetrics.whiteKeyDepth,
+                    chamferRadius: 0.011,
+                    transform: Self.translationMatrix(
+                        spec.x,
+                        pivotY - PianoStageMetrics.whiteKeyHeight * 0.5,
+                        PianoStageMetrics.keyBackZ + PianoStageMetrics.whiteKeyDepth * 0.5
+                    )
+                )
+                Self.appendChamferedBox(spec: boxSpec, positions: &slicePos, normals: &sliceNorm, indices: &sliceIdx)
+                whiteKeyRestSlices.append(CachedKeyMeshSlice(positions: slicePos, normals: sliceNorm, indices: sliceIdx))
+            }
+
             let entry = KeyEntry(
                 midi: spec.midi,
                 spec: spec,
+                batchSlotIndex: batchSlot,
                 pivotNode: pivotNode,
                 meshNode: meshNode,
                 accentStripNode: stripNode
@@ -1149,6 +1259,86 @@ final class PianoKeyboard3DNode: SCNNode {
             keyEntries.append(entry)
             keyByMidi[spec.midi] = entry
         }
+
+        restingWhiteKeysBatchNode.name = "RestingWhiteKeysBatch"
+        restingWhiteKeysBatchNode.boundingBox = keyBatchBounds
+        addChildNode(restingWhiteKeysBatchNode)
+
+        restingBlackKeysBatchNode.name = "RestingBlackKeysBatch"
+        restingBlackKeysBatchNode.boundingBox = keyBatchBounds
+        addChildNode(restingBlackKeysBatchNode)
+
+        activeWhiteMask = 0
+        activeBlackMask = 0
+        rebuildRestingBatch(isBlack: false)
+        rebuildRestingBatch(isBlack: true)
+    }
+
+    private func rebuildRestingBatch(isBlack: Bool) {
+        let slices = isBlack ? blackKeyRestSlices : whiteKeyRestSlices
+        let mask = isBlack ? activeBlackMask : activeWhiteMask
+        let targetNode = isBlack ? restingBlackKeysBatchNode : restingWhiteKeysBatchNode
+        let material = isBlack ? idleBlackKeyMaterial : idleWhiteKeyMaterial
+
+        batchPositionsScratch.removeAll(keepingCapacity: true)
+        batchNormalsScratch.removeAll(keepingCapacity: true)
+        batchIndicesU16Scratch.removeAll(keepingCapacity: true)
+
+        var vertexOffset = 0
+        for slot in 0..<slices.count {
+            if (mask & (UInt64(1) << UInt64(slot))) != 0 {
+                continue
+            }
+            let slice = slices[slot]
+            batchPositionsScratch.append(contentsOf: slice.positions)
+            batchNormalsScratch.append(contentsOf: slice.normals)
+            let base = vertexOffset
+            for idx in slice.indices {
+                batchIndicesU16Scratch.append(UInt16(base + Int(idx)))
+            }
+            vertexOffset += slice.positions.count / 3
+        }
+
+        guard vertexOffset > 0, !batchIndicesU16Scratch.isEmpty else {
+            targetNode.isHidden = true
+            return
+        }
+
+        let posData = batchPositionsScratch.withUnsafeBufferPointer { Data(buffer: $0) }
+        let posSource = SCNGeometrySource(
+            data: posData,
+            semantic: .vertex,
+            vectorCount: vertexOffset,
+            usesFloatComponents: true,
+            componentsPerVector: 3,
+            bytesPerComponent: 4,
+            dataOffset: 0,
+            dataStride: 12
+        )
+        let normData = batchNormalsScratch.withUnsafeBufferPointer { Data(buffer: $0) }
+        let normSource = SCNGeometrySource(
+            data: normData,
+            semantic: .normal,
+            vectorCount: vertexOffset,
+            usesFloatComponents: true,
+            componentsPerVector: 3,
+            bytesPerComponent: 4,
+            dataOffset: 0,
+            dataStride: 12
+        )
+        let idxData = batchIndicesU16Scratch.withUnsafeBufferPointer { Data(buffer: $0) }
+        let idxElement = SCNGeometryElement(
+            data: idxData,
+            primitiveType: .triangles,
+            primitiveCount: batchIndicesU16Scratch.count / 3,
+            bytesPerIndex: MemoryLayout<UInt16>.size
+        )
+        let geo = SCNGeometry(sources: [posSource, normSource], elements: [idxElement])
+        geo.materials = [material]
+        geo.boundingBox = keyBatchBounds
+        targetNode.geometry = geo
+        targetNode.boundingBox = keyBatchBounds
+        targetNode.isHidden = false
     }
 
     private func buildWhiteKeyLabelAtlasNode() {
@@ -1242,6 +1432,38 @@ final class PianoKeyboard3DNode: SCNNode {
         labelAtlasNode.name = "WhiteKeyLabelsAtlas"
         labelAtlasNode.renderingOrder = 2
         labelAtlasNode.boundingBox = labelGeometryBounds
+
+        // Preallocate 3-slot MTLBuffer ring for zero-allocation 120Hz label updates
+        let vectorCount = PianoStageMetrics.totalWhiteKeys * 4
+        let byteCount = vectorCount * 3 * MemoryLayout<Float>.size
+        if let device = MTLCreateSystemDefaultDevice(),
+           let uvSource = labelTexCoordSource,
+           let indexElement = labelIndexElement
+        {
+            labelPosMetalBuffers.removeAll(keepingCapacity: true)
+            labelGeometries.removeAll(keepingCapacity: true)
+            for _ in 0..<3 {
+                guard let buf = device.makeBuffer(length: byteCount, options: .storageModeShared) else {
+                    labelPosMetalBuffers.removeAll()
+                    labelGeometries.removeAll()
+                    break
+                }
+                let posSource = SCNGeometrySource(
+                    buffer: buf,
+                    vertexFormat: .float3,
+                    semantic: .vertex,
+                    vertexCount: vectorCount,
+                    dataOffset: 0,
+                    dataStride: 12
+                )
+                let geo = SCNGeometry(sources: [posSource, uvSource], elements: [indexElement])
+                geo.materials = [labelAtlasMaterial]
+                geo.boundingBox = labelGeometryBounds
+                labelPosMetalBuffers.append(buf)
+                labelGeometries.append(geo)
+            }
+        }
+
         rebuildWhiteKeyLabelGeometry()
         addChildNode(labelAtlasNode)
     }
@@ -1286,6 +1508,20 @@ final class PianoKeyboard3DNode: SCNNode {
     }
 
     private func rebuildWhiteKeyLabelGeometry() {
+        if labelPosMetalBuffers.count == 3 && labelGeometries.count == 3 {
+            labelRingSlot = (labelRingSlot + 1) % 3
+            let dst = labelPosMetalBuffers[labelRingSlot].contents()
+            labelPositions.withUnsafeBytes { rawBuf in
+                if let src = rawBuf.baseAddress {
+                    memcpy(dst, src, rawBuf.count)
+                }
+            }
+            if labelAtlasNode.geometry !== labelGeometries[labelRingSlot] {
+                labelAtlasNode.geometry = labelGeometries[labelRingSlot]
+            }
+            labelGeometryDirty = false
+            return
+        }
         guard let uvSource = labelTexCoordSource, let indexElement = labelIndexElement else { return }
         let posData = labelPositions.withUnsafeBufferPointer { Data(buffer: $0) }
         let posSource = SCNGeometrySource(

@@ -883,6 +883,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         var fL = voice.filterStateL
         var fR = voice.filterStateR
         let stereoSample = sample.isStereo
+        let useLinearBase = abs(inc - 1.0) < 1e-4
 
         for frame in 0..<frameCount {
             let idx = Int(pos)
@@ -896,7 +897,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
             }
             if isReleasing {
                 relEnv *= relDecay
-                if relEnv < 0.00018 {
+                if relEnv < 0.001 {
                     voice.isActive = false
                     break
                 }
@@ -908,28 +909,39 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
             }
 
             let frac = Float(pos - Double(idx))
-            let idx0 = idx > 0 ? idx - 1 : 0
             let idx2 = idx + 1
-            let idx3 = idx + 2 < sample.frameCount ? idx + 2 : sample.frameCount - 1
-
-            let rawL = PianoAudioEngine.hermite4(
-                y0: srcLeft[idx0],
-                y1: srcLeft[idx],
-                y2: srcLeft[idx2],
-                y3: srcLeft[idx3],
-                frac: frac
-            )
+            let rawL: Float
             let rawR: Float
-            if stereoSample {
-                rawR = PianoAudioEngine.hermite4(
-                    y0: srcRight[idx0],
-                    y1: srcRight[idx],
-                    y2: srcRight[idx2],
-                    y3: srcRight[idx3],
+            if useLinearBase || relEnv < 0.12 {
+                let y1L = srcLeft[idx]
+                rawL = y1L + (srcLeft[idx2] - y1L) * frac
+                if stereoSample {
+                    let y1R = srcRight[idx]
+                    rawR = y1R + (srcRight[idx2] - y1R) * frac
+                } else {
+                    rawR = rawL
+                }
+            } else {
+                let idx0 = idx > 0 ? idx - 1 : 0
+                let idx3 = idx + 2 < sample.frameCount ? idx + 2 : sample.frameCount - 1
+                rawL = PianoAudioEngine.hermite4(
+                    y0: srcLeft[idx0],
+                    y1: srcLeft[idx],
+                    y2: srcLeft[idx2],
+                    y3: srcLeft[idx3],
                     frac: frac
                 )
-            } else {
-                rawR = rawL
+                if stereoSample {
+                    rawR = PianoAudioEngine.hermite4(
+                        y0: srcRight[idx0],
+                        y1: srcRight[idx],
+                        y2: srcRight[idx2],
+                        y3: srcRight[idx3],
+                        frac: frac
+                    )
+                } else {
+                    rawR = rawL
+                }
             }
 
             // One-pole velocity tone warmth filter.
@@ -1007,7 +1019,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
             }
             if isReleasing {
                 relEnv *= relDecay
-                if relEnv < 0.00018 {
+                if relEnv < 0.001 {
                     voice.isActive = false
                     break
                 }

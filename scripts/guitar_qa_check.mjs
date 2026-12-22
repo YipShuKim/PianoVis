@@ -110,6 +110,7 @@ try {
   const seenIds = new Set();
   const seenSlugs = new Set();
   const referencedFiles = new Set();
+  const popScores = [];
 
   const catMetrics = new Map();
   for (const c of VALID_CATEGORIES) {
@@ -163,6 +164,19 @@ try {
     }
     if (!VALID_CATEGORIES.has(entry.category)) {
       errors.push(`${label}: invalid category '${entry.category}'`);
+    }
+
+    if (
+      typeof entry.popularityScore !== 'number' ||
+      !Number.isFinite(entry.popularityScore) ||
+      entry.popularityScore < 30 ||
+      entry.popularityScore > 100
+    ) {
+      errors.push(
+        `${label}: invalid popularityScore=${entry.popularityScore} (expected finite number in [30..100])`,
+      );
+    } else {
+      popScores.push(entry.popularityScore);
     }
 
     const repo = String(entry.sourceRepo ?? '').trim();
@@ -450,6 +464,27 @@ try {
     errors.push(
       `Expected authentic 3/4/5/6-note guitar chords across repertoire (got maxPoly=${globalMaxPoly}, 3N=${tot3}, 4N=${tot4}, 5N=${tot5}, 6N=${tot6})`,
     );
+  }
+
+  if (popScores.length > 0) {
+    const minPop = Math.min(...popScores);
+    const maxPop = Math.max(...popScores);
+    const popSpread = maxPop - minPop;
+    const count100 = popScores.filter((s) => s === 100).length;
+    const t98 = popScores.filter((s) => s >= 98).length;
+    const t90 = popScores.filter((s) => s >= 90 && s <= 97).length;
+    const t68 = popScores.filter((s) => s >= 68 && s <= 89).length;
+    const t48 = popScores.filter((s) => s >= 48 && s <= 67).length;
+    const t32 = popScores.filter((s) => s < 48).length;
+    console.log(
+      `[guitar:qa] Popularity Tiers: min=${minPop}, max=${maxPop}, spread=${popSpread} | 100:${count100} | 98-100:${t98} | 90-97:${t90} | 68-89:${t68} | 48-67:${t48} | 30-47:${t32}\n`,
+    );
+    if (popSpread < 50) {
+      errors.push(`Popularity spread too narrow (${popSpread} < 50; min=${minPop}, max=${maxPop})`);
+    }
+    if (count100 > 6) {
+      errors.push(`Too many Guitar entries tied at popularityScore=100 (${count100} > 6)`);
+    }
   }
 
   for (const w of warnings) {

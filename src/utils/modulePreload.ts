@@ -1131,6 +1131,9 @@ export async function preloadGuitarAssets(
       moduleTask,
       runPreloadModels(),
       ...(runPreloadCatalog ? [runPreloadCatalog()] : []),
+      ...(typeof window !== 'undefined' && !saveData && (!options?.preloadModels || options?.fetchFn)
+        ? [preloadHandModels(options?.fetchFn)]
+        : []),
     ]);
     const shouldPreloadAudio =
       options?.preloadAudio ?? (typeof window !== 'undefined' && !saveData);
@@ -2137,6 +2140,7 @@ export function scheduleIdleGuitarPreload(options: IdlePreloadOptions = {}): () 
   if (
     cachedGuitarPlayerModule &&
     areGuitarModelsCached() &&
+    handModelsWarmed &&
     guitarAudioWarmed &&
     !options.onLoad
   ) {

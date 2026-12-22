@@ -88,6 +88,7 @@ export function applyGuitarSettingsPatch(
   next.volume = clampNumber(next.volume, 0, 1, prev.volume);
   next.reverbMix = clampNumber(next.reverbMix, 0, 1, prev.reverbMix);
 
+  next.showHands = asBoolean(next.showHands, prev.showHands);
   next.showPluckIndicator = asBoolean(
     next.showPluckIndicator,
     prev.showPluckIndicator,
@@ -145,6 +146,10 @@ export function loadGuitarSettings(): GuitarVisualizerSettings {
         0.25,
         1.5,
         DEFAULT_GUITAR_SETTINGS.tempoScale,
+      ),
+      showHands: asBoolean(
+        parsed.showHands,
+        DEFAULT_GUITAR_SETTINGS.showHands,
       ),
       showPluckIndicator: asBoolean(
         parsed.showPluckIndicator,
@@ -218,6 +223,7 @@ export function saveGuitarSettings(settings: GuitarVisualizerSettings): void {
 export function getGuitarResetPatch(): Partial<GuitarVisualizerSettings> {
   return {
     sheetMode: DEFAULT_GUITAR_SETTINGS.sheetMode,
+    showHands: DEFAULT_GUITAR_SETTINGS.showHands,
     showPluckIndicator: DEFAULT_GUITAR_SETTINGS.showPluckIndicator,
     showFingerMarkers: DEFAULT_GUITAR_SETTINGS.showFingerMarkers,
     showNoteHighway: DEFAULT_GUITAR_SETTINGS.showNoteHighway,

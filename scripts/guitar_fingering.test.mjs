@@ -346,6 +346,7 @@ test('guitarPluckPhysics computes realistic pluck point, wound-bass decay, brigh
 });
 
 test('guitarSettings validates, clamps, migrates aliases, persists, and detects modification', () => {
+  assert.equal(DEFAULT_GUITAR_SETTINGS.showHands, true);
   const patched = applyGuitarSettingsPatch(DEFAULT_GUITAR_SETTINGS, {
     mode: 'invalid-mode',
     sheetMode: 'tab',
@@ -354,6 +355,7 @@ test('guitarSettings validates, clamps, migrates aliases, persists, and detects 
     highwaySpeed: 0.1,
     volume: -2,
     reverbMix: 1.5,
+    showHands: false,
     showFretGuide: 'yes',
     solfegeSystem: 'movable',
   });
@@ -364,12 +366,22 @@ test('guitarSettings validates, clamps, migrates aliases, persists, and detects 
   assert.equal(patched.highwaySpeed, 0.5);
   assert.equal(patched.volume, 0);
   assert.equal(patched.reverbMix, 1);
+  assert.equal(patched.showHands, false);
   assert.equal(patched.showFretGuide, DEFAULT_GUITAR_SETTINGS.showFretGuide);
   assert.equal(patched.solfegeSystem, 'movable');
   assert.equal(isGuitarSettingsModified(DEFAULT_GUITAR_SETTINGS), false);
   assert.equal(isGuitarSettingsModified(patched), true);
 
+  const handsOnly = applyGuitarSettingsPatch(DEFAULT_GUITAR_SETTINGS, { showHands: false });
+  assert.equal(handsOnly.showHands, false);
+  assert.equal(isGuitarSettingsModified(handsOnly), true);
+  assert.equal(
+    applyGuitarSettingsPatch(handsOnly, { showHands: 'invalid' }).showHands,
+    false,
+  );
+
   const reset = applyGuitarSettingsPatch(patched, getGuitarResetPatch());
+  assert.equal(reset.showHands, true);
   assert.equal(isGuitarSettingsModified(reset), false);
 
   const store = new Map();

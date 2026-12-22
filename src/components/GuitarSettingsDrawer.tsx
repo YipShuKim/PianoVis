@@ -146,6 +146,16 @@ export const GuitarSettingsDrawer: React.FC<GuitarSettingsDrawerProps> = React.m
                 </div>
 
                 <GuitarToggleRow
+                  label={gt.showHands}
+                  desc={gt.showHandsDesc}
+                  checked={settings.showHands}
+                  onToggle={() =>
+                    onUpdateSettings({
+                      showHands: !settings.showHands,
+                    })
+                  }
+                />
+                <GuitarToggleRow
                   label={gt.showPluckIndicator}
                   desc={gt.showPluckIndicatorDesc}
                   checked={settings.showPluckIndicator}

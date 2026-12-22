@@ -1426,14 +1426,26 @@ export const HomePage: React.FC<HomePageProps> = ({
           lang === 'en' ? b.titleEn : b.titleZh,
         );
       }
-      const scoreA =
-        (a.popularityScore ?? 50) +
-        computeClickBoost(playCounts?.[a.id]?.count ?? 0);
-      const scoreB =
+      const recA = playCounts?.[a.id];
+      const recB = playCounts?.[b.id];
+      const countA = recA?.count ?? 0;
+      const countB = recB?.count ?? 0;
+      const lastA = recA?.lastPlayedAt ?? 0;
+      const lastB = recB?.lastPlayedAt ?? 0;
+      const effPopDiff =
         (b.popularityScore ?? 50) +
-        computeClickBoost(playCounts?.[b.id]?.count ?? 0);
-      if (scoreA !== scoreB) return scoreB - scoreA;
-      return 0;
+        computeClickBoost(countB) -
+        ((a.popularityScore ?? 50) + computeClickBoost(countA));
+      return (
+        effPopDiff ||
+        countB - countA ||
+        lastB - lastA ||
+        a.difficulty - b.difficulty ||
+        collator.compare(
+          lang === 'en' ? a.titleEn || a.titleZh : a.titleZh,
+          lang === 'en' ? b.titleEn || b.titleZh : b.titleZh,
+        )
+      );
     });
   }, [
     isAltInstrument,

@@ -13,6 +13,7 @@ import type {
 import { DEFAULT_GUITAR_SETTINGS } from '../../types/guitar';
 import { GuitarFretboard3D } from './GuitarFretboard3D';
 import { GuitarGeometry3D, clamp } from './GuitarGeometry3D';
+import { GuitarHands3D } from './GuitarHands3D';
 
 const USER_ZOOM_MIN = 0.38;
 const USER_ZOOM_MAX = 2.2;
@@ -50,6 +51,7 @@ export class GuitarSceneManager {
   private readonly instrumentRoot = new THREE.Group();
   private readonly guitar: GuitarGeometry3D;
   private readonly fretboard: GuitarFretboard3D;
+  private readonly hands: GuitarHands3D;
 
   private readonly stageMesh: THREE.Mesh;
   private readonly stageGeo: THREE.CircleGeometry;
@@ -241,7 +243,8 @@ export class GuitarSceneManager {
 
     this.guitar = new GuitarGeometry3D(maxAnisotropy, onModelLoaded);
     this.fretboard = new GuitarFretboard3D();
-    this.instrumentRoot.add(this.guitar.group, this.fretboard.group);
+    this.hands = new GuitarHands3D(onModelLoaded);
+    this.instrumentRoot.add(this.guitar.group, this.fretboard.group, this.hands.group);
     this.scene.add(this.instrumentRoot);
 
     this.updateCameraTargets(DEFAULT_GUITAR_SETTINGS);
@@ -420,6 +423,7 @@ export class GuitarSceneManager {
 
     this.guitar.setTheme(theme);
     this.fretboard.setTheme(theme);
+    this.hands.setTheme(theme);
     this.requestRender();
   }
 
@@ -614,18 +618,18 @@ export class GuitarSceneManager {
     const ribbonVisible = settings.mode === 'stage' && settings.showNoteHighway;
 
     if (settings.cameraPreset === 'first-person') {
-      // Authentic seated right-handed guitarist POV looking down over the bass upper bout:
-      // -X-dominant camera.up keeps low E6 (-X) on the TOP edge closest to the eye and high e1
-      // (+X) on the lower edge, while the neck (-Z) recedes upper-left and soundhole/pluck zone
-      // sits lower-right.
-      this.targetFov = 44;
-      this.targetCamUp.set(-0.74, 0.65, 0.12).normalize();
+      // Intimate seated right-handed guitarist POV peering down over the bass upper bout:
+      // headstock/nut extends obliquely upper-left (~9:30-10:00), soundhole & bridge sit on
+      // the right, and high e1 (+X) projects higher on screen than low E6 (-X) matching both
+      // the player's natural lap view and the bottom 6-string TAB ribbon (1e top -> 6E bottom).
+      this.targetFov = 48;
+      this.targetCamUp.set(0.42, 0.88, -0.20).normalize();
       this.baseCamPos.set(
-        -4.95 * narrowScale,
-        (ribbonVisible ? 3.45 : 3.25) * narrowScale,
-        3.70 * narrowScale,
+        -2.95 * narrowScale,
+        2.20 * narrowScale,
+        1.35 * narrowScale,
       );
-      this.baseLookAt.set(0.02, ribbonVisible ? 0.12 : 0.42, 0.25);
+      this.baseLookAt.set(0.05, ribbonVisible ? 0.08 : 0.32, 0.02);
     } else if (settings.cameraPreset === 'fretboard') {
       // Close-up along frets 0..12 showcasing fret wires, stop rings, barre pill & position guide
       this.targetFov = 36;
@@ -954,6 +958,16 @@ export class GuitarSceneManager {
       settings,
     );
 
+    const handsAnimating = this.hands.update(
+      dt,
+      currentBeat,
+      effectiveBpm,
+      isPlaying,
+      activePlans,
+      this.latestManualNotes,
+      settings,
+    );
+
     const userRate = 1 - Math.exp(-dt / 0.09);
     let userMoving = false;
     if (Math.abs(this.targetUserZoom - this.currentUserZoom) > 1e-4) {
@@ -1056,6 +1070,7 @@ export class GuitarSceneManager {
     const keepAlive =
       isPlaying ||
       fretboardAnimating ||
+      handsAnimating ||
       lightAnimating ||
       userMoving ||
       this.cameraTargetDirty ||
@@ -1101,6 +1116,7 @@ export class GuitarSceneManager {
 
     this.guitar.dispose();
     this.fretboard.dispose();
+    this.hands.dispose();
     this.stageGeo.dispose();
     this.stageMat.dispose();
     this.scene.environment = null;

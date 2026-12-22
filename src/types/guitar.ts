@@ -115,6 +115,7 @@ export interface GuitarVisualizerSettings {
   mode: GuitarVisualMode;
   sheetMode: GuitarSheetMode;
   tempoScale: number;
+  showHands: boolean;
   showPluckIndicator: boolean;
   showFingerMarkers: boolean;
   showNoteHighway: boolean;
@@ -134,6 +135,7 @@ export const DEFAULT_GUITAR_SETTINGS: GuitarVisualizerSettings = {
   mode: 'stage',
   sheetMode: 'both',
   tempoScale: 1,
+  showHands: true,
   showPluckIndicator: true,
   showFingerMarkers: true,
   showNoteHighway: true,

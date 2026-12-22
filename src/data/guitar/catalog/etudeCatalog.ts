@@ -49,7 +49,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 9,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 88,
+    "popularityScore": 90,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 1",
@@ -107,7 +107,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 1,
     "chordCount": 0,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 84,
+    "popularityScore": 78,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 2",
@@ -165,7 +165,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 1,
     "chordCount": 0,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 89,
+    "popularityScore": 90,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 3",
@@ -223,7 +223,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 1,
     "chordCount": 0,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 53,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 4",
@@ -281,7 +281,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 42,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 80,
+    "popularityScore": 57,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 5",
@@ -339,7 +339,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 92,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 77,
+    "popularityScore": 46,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 6",
@@ -397,7 +397,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 2,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 92,
+    "popularityScore": 91,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 7",
@@ -455,7 +455,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 1,
     "chordCount": 0,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 45,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 8",
@@ -513,7 +513,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 101,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 83,
+    "popularityScore": 65,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 9",
@@ -571,7 +571,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 115,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 78,
+    "popularityScore": 48,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 10",
@@ -629,7 +629,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 1,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 80,
+    "popularityScore": 57,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 11",
@@ -687,7 +687,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 3,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 53,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 12",
@@ -745,7 +745,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 3,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 82,
+    "popularityScore": 62,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 13",
@@ -803,7 +803,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 39,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 44,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 14",
@@ -861,7 +861,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 4,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 84,
+    "popularityScore": 69,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 15",
@@ -919,7 +919,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 114,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 81,
+    "popularityScore": 60,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 16",
@@ -977,7 +977,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 24,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 51,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 17",
@@ -1035,7 +1035,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 36,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 78,
+    "popularityScore": 48,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 18",
@@ -1093,7 +1093,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 36,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 86,
+    "popularityScore": 75,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 19",
@@ -1151,7 +1151,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 1,
     "chordCount": 0,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 82,
+    "popularityScore": 59,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 20",
@@ -1209,7 +1209,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 148,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 80,
+    "popularityScore": 55,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 21",
@@ -1267,7 +1267,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 2,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 50,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 22",
@@ -1325,7 +1325,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 50,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 83,
+    "popularityScore": 64,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 23",
@@ -1383,7 +1383,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 104,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 85,
+    "popularityScore": 70,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 24",
@@ -1441,7 +1441,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 29,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 90,
+    "popularityScore": 83,
     "names": {
       "popular": [
         "卡尔卡西练习曲 Op. 60 No. 25",
@@ -1499,7 +1499,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 172,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 83,
+    "popularityScore": 63,
     "names": {
       "popular": [
         "索尔练习曲 Op. 6 No. 1",
@@ -1557,7 +1557,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 64,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 82,
+    "popularityScore": 58,
     "names": {
       "popular": [
         "索尔练习曲 Op. 6 No. 2",
@@ -1615,7 +1615,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 93,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 81,
+    "popularityScore": 55,
     "names": {
       "popular": [
         "索尔练习曲 Op. 6 No. 3",
@@ -1673,7 +1673,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 84,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 80,
+    "popularityScore": 51,
     "names": {
       "popular": [
         "索尔练习曲 Op. 6 No. 4",
@@ -1731,7 +1731,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 306,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 85,
+    "popularityScore": 73,
     "names": {
       "popular": [
         "索尔练习曲 Op. 6 No. 6",
@@ -1789,7 +1789,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 93,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 84,
+    "popularityScore": 67,
     "names": {
       "popular": [
         "索尔练习曲 Op. 6 No. 8",
@@ -1847,7 +1847,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 48,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 89,
+    "popularityScore": 84,
     "names": {
       "popular": [
         "索尔练习曲 Op. 6 No. 11",
@@ -1905,7 +1905,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 297,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 84,
+    "popularityScore": 66,
     "names": {
       "popular": [
         "索尔练习曲 Op. 6 No. 12",
@@ -1963,7 +1963,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 82,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 90,
+    "popularityScore": 86,
     "names": {
       "popular": [
         "索尔练习曲 Op. 35 No. 13",
@@ -2021,7 +2021,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 176,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 80,
+    "popularityScore": 49,
     "names": {
       "popular": [
         "索尔练习曲 Op. 35 No. 16",
@@ -2079,7 +2079,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 13,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 88,
+    "popularityScore": 82,
     "names": {
       "popular": [
         "索尔练习曲 Op. 35 No. 17",
@@ -2137,7 +2137,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 143,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 81,
+    "popularityScore": 52,
     "names": {
       "popular": [
         "索尔练习曲 Op. 35 No. 18",
@@ -2195,7 +2195,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 2,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 82,
+    "popularityScore": 56,
     "names": {
       "popular": [
         "索尔练习曲 Op. 35 No. 20",
@@ -2253,7 +2253,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 22,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 96,
+    "popularityScore": 92,
     "names": {
       "popular": [
         "索尔练习曲 Op. 35 No. 22",
@@ -2311,7 +2311,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 1,
     "chordCount": 0,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 83,
+    "popularityScore": 59,
     "names": {
       "popular": [
         "索尔练习曲 Op. 35 No. 24",
@@ -2369,7 +2369,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 73,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 43,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 1 No. 1",
@@ -2427,7 +2427,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 74,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 78,
+    "popularityScore": 38,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 1 No. 2",
@@ -2485,7 +2485,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 82,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 35,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 1 No. 4",
@@ -2543,7 +2543,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 104,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 80,
+    "popularityScore": 50,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 1 No. 5",
@@ -2601,7 +2601,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 85,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 83,
+    "popularityScore": 61,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 1 No. 10",
@@ -2659,7 +2659,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 32,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 79,
+    "popularityScore": 42,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 48 No. 1",
@@ -2717,7 +2717,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 11,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 78,
+    "popularityScore": 40,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 48 No. 11",
@@ -2775,7 +2775,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 127,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 80,
+    "popularityScore": 49,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 48 No. 15",
@@ -2833,7 +2833,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 23,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 81,
+    "popularityScore": 54,
     "names": {
       "popular": [
         "朱利亚尼随想练习曲 Op. 100 No. 13",
@@ -2891,7 +2891,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 1,
     "chordCount": 0,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 85,
+    "popularityScore": 72,
     "names": {
       "popular": [
         "阿瓜多 a 小调琶音练习曲",
@@ -2949,7 +2949,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 116,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 46,
     "names": {
       "popular": [
         "阿瓜多 G 大调快板练习曲",
@@ -3007,7 +3007,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 80,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 36,
     "names": {
       "popular": [
         "阿瓜多练习曲 Op. 11 No. 1",
@@ -3072,7 +3072,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 48,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 78,
+    "popularityScore": 39,
     "names": {
       "popular": [
         "阿瓜多练习曲 No. 16",
@@ -3130,7 +3130,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 62,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 76,
+    "popularityScore": 34,
     "names": {
       "popular": [
         "阿瓜多练习曲 No. 15",
@@ -3188,7 +3188,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 224,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 79,
+    "popularityScore": 45,
     "names": {
       "popular": [
         "阿瓜多练习曲 No. 20",
@@ -3246,7 +3246,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 1,
     "chordCount": 0,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 80,
+    "popularityScore": 47,
     "names": {
       "popular": [
         "卡鲁利前奏曲 No. 1",
@@ -3304,7 +3304,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 1,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 76,
+    "popularityScore": 33,
     "names": {
       "popular": [
         "卡鲁利前奏曲 No. 2",
@@ -3362,7 +3362,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 2,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 79,
+    "popularityScore": 41,
     "names": {
       "popular": [
         "卡鲁利前奏曲 No. 5",
@@ -3420,7 +3420,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 2,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 78,
+    "popularityScore": 37,
     "names": {
       "popular": [
         "卡鲁利前奏曲 No. 7",
@@ -3478,7 +3478,7 @@ export const GUITAR_ETUDE_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 50,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 80,
+    "popularityScore": 47,
     "names": {
       "popular": [
         "卡鲁利练习曲 Op. 241 No. 57",

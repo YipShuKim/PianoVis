@@ -51,7 +51,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 2,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 82,
+    "popularityScore": 58,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 1",
@@ -109,7 +109,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 6,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 35,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 2",
@@ -167,7 +167,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 1,
     "chordCount": 0,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 75,
+    "popularityScore": 32,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 3",
@@ -225,7 +225,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 1,
     "chordCount": 0,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 74,
+    "popularityScore": 32,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 4",
@@ -283,7 +283,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 3,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 46,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 5",
@@ -341,7 +341,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 12,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 77,
+    "popularityScore": 35,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 6",
@@ -399,7 +399,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 31,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 78,
+    "popularityScore": 39,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 7",
@@ -457,7 +457,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 20,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 38,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 8",
@@ -515,7 +515,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 3,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 34,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 9",
@@ -573,7 +573,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 4,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 34,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 10",
@@ -631,7 +631,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 5,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 45,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 11",
@@ -689,7 +689,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 33,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 80,
+    "popularityScore": 49,
     "names": {
       "popular": [
         "索尔入门练习曲 Op. 60 No. 12",
@@ -747,7 +747,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 33,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 84,
+    "popularityScore": 54,
     "names": {
       "popular": [
         "卡鲁利 C 大调圆舞曲 Op. 241 No. 1",
@@ -805,7 +805,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 10,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 40,
     "names": {
       "popular": [
         "卡鲁利 G 大调圆舞曲 Op. 241 No. 4",
@@ -863,7 +863,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 24,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 77,
+    "popularityScore": 37,
     "names": {
       "popular": [
         "卡鲁利小行板与行板 Op. 241 No. 5",
@@ -921,7 +921,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 32,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 34,
     "names": {
       "popular": [
         "卡鲁利 D 大调圆舞曲",
@@ -979,7 +979,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 55,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 39,
     "names": {
       "popular": [
         "卡鲁利优美行板",
@@ -1037,7 +1037,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 54,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 77,
+    "popularityScore": 36,
     "names": {
       "popular": [
         "卡鲁利 E 大调圆舞曲",
@@ -1095,7 +1095,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 2,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 33,
     "names": {
       "popular": [
         "卡鲁利稍快板小品",
@@ -1160,7 +1160,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 129,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 79,
+    "popularityScore": 42,
     "names": {
       "popular": [
         "卡鲁利小快板 Op. 241 No. 3",
@@ -1225,7 +1225,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 186,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 80,
+    "popularityScore": 45,
     "names": {
       "popular": [
         "卡鲁利回旋曲 Op. 241 No. 10",
@@ -1290,7 +1290,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 74,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 79,
+    "popularityScore": 42,
     "names": {
       "popular": [
         "卡鲁利 e 小调圆舞曲 Op. 241 No. 21",
@@ -1348,7 +1348,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 28,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 77,
+    "popularityScore": 36,
     "names": {
       "popular": [
         "卡鲁利 C 大调练习曲 Op. 241 No. 56",
@@ -1406,7 +1406,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 54,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 41,
     "names": {
       "popular": [
         "朱利亚尼轻松练习曲 Op. 50 No. 1",
@@ -1464,7 +1464,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 87,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 77,
+    "popularityScore": 37,
     "names": {
       "popular": [
         "朱利亚尼轻松练习曲 Op. 50 No. 2",
@@ -1522,7 +1522,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 29,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 76,
+    "popularityScore": 33,
     "names": {
       "popular": [
         "朱利亚尼轻松练习曲 Op. 50 No. 3",
@@ -1580,7 +1580,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 63,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 41,
     "names": {
       "popular": [
         "朱利亚尼轻松练习曲 Op. 50 No. 8",
@@ -1638,7 +1638,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 1,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 78,
+    "popularityScore": 38,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 100 No. 1",
@@ -1696,7 +1696,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 1,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 77,
+    "popularityScore": 36,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 100 No. 2",
@@ -1754,7 +1754,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 1,
     "sourceRepo": "MutopiaProject/MutopiaProject",
-    "popularityScore": 79,
+    "popularityScore": 40,
     "names": {
       "popular": [
         "朱利亚尼练习曲 Op. 100 No. 5",
@@ -1812,7 +1812,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 154,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 80,
+    "popularityScore": 44,
     "names": {
       "popular": [
         "卡尔卡西 C 大调圆舞曲 Op. 4 No. 1",
@@ -1877,7 +1877,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 147,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 79,
+    "popularityScore": 43,
     "names": {
       "popular": [
         "卡尔卡西 G 大调圆舞曲 Op. 4 No. 2",
@@ -1935,7 +1935,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 71,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 76,
+    "popularityScore": 33,
     "names": {
       "popular": [
         "库夫纳 a 小调行板",
@@ -1993,7 +1993,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 26,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 75,
+    "popularityScore": 32,
     "names": {
       "popular": [
         "库夫纳苏格兰舞曲",
@@ -2058,7 +2058,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 195,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 80,
+    "popularityScore": 43,
     "names": {
       "popular": [
         "迪亚贝利小回旋曲 Op. 140 No. 1",
@@ -2116,7 +2116,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 32,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 97,
+    "popularityScore": 99,
     "names": {
       "popular": [
         "绿袖子",
@@ -2174,7 +2174,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 31,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 95,
+    "popularityScore": 98,
     "names": {
       "popular": [
         "斯卡布罗集市",
@@ -2232,7 +2232,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 76,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 94,
+    "popularityScore": 96,
     "names": {
       "popular": [
         "友谊地久天长",
@@ -2290,7 +2290,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 119,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 98,
+    "popularityScore": 100,
     "names": {
       "popular": [
         "帕赫贝尔 D 大调卡农",
@@ -2348,7 +2348,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 52,
     "sourceRepo": "GCraftsman/pd-score-corpus",
-    "popularityScore": 95,
+    "popularityScore": 93,
     "names": {
       "popular": [
         "巴赫 / 佩措尔德 G 大调小步舞曲",
@@ -2406,7 +2406,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 2,
     "chordCount": 67,
     "sourceRepo": "GCraftsman/pd-score-corpus",
-    "popularityScore": 86,
+    "popularityScore": 75,
     "names": {
       "popular": [
         "巴赫 e 小调小步舞曲",
@@ -2464,7 +2464,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 48,
     "sourceRepo": "GCraftsman/pd-score-corpus",
-    "popularityScore": 80,
+    "popularityScore": 64,
     "names": {
       "popular": [
         "贝多芬《俄罗斯民歌》",
@@ -2580,7 +2580,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 49,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 89,
+    "popularityScore": 83,
     "names": {
       "popular": [
         "勃拉姆斯圆舞曲 Op. 39 No. 15",
@@ -2650,7 +2650,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 182,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 96,
+    "popularityScore": 94,
     "names": {
       "popular": [
         "马拉加舞曲",
@@ -2708,7 +2708,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 74,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 88,
+    "popularityScore": 71,
     "names": {
       "popular": [
         "美丽的梦神",
@@ -2766,7 +2766,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 21,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 93,
+    "popularityScore": 98,
     "names": {
       "popular": [
         "生日快乐歌",
@@ -2831,7 +2831,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 161,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 88,
+    "popularityScore": 82,
     "names": {
       "popular": [
         "第一首圣诞歌",
@@ -2889,7 +2889,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 202,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 92,
+    "popularityScore": 88,
     "names": {
       "popular": [
         "祝你圣诞快乐",
@@ -2947,7 +2947,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 146,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 85,
+    "popularityScore": 79,
     "names": {
       "popular": [
         "装饰大厅",
@@ -3005,7 +3005,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 133,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 84,
+    "popularityScore": 76,
     "names": {
       "popular": [
         "上帝赐福予诸位绅士",
@@ -3063,7 +3063,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 56,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 88,
+    "popularityScore": 84,
     "names": {
       "popular": [
         "圣善夜",
@@ -3121,7 +3121,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 105,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 89,
+    "popularityScore": 85,
     "names": {
       "popular": [
         "圣徒进行曲",
@@ -3179,7 +3179,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 117,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 86,
+    "popularityScore": 81,
     "names": {
       "popular": [
         "普世欢腾",
@@ -3244,7 +3244,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 35,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 79,
+    "popularityScore": 56,
     "names": {
       "popular": [
         "波拿巴渡莱茵河",

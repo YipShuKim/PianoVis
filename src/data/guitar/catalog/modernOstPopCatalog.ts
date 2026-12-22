@@ -61,7 +61,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 138,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 95,
+    "popularityScore": 92,
     "names": {
       "officialZh": "11月的某一天",
       "officialEn": "Un Día de Noviembre",
@@ -136,7 +136,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 205,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 86,
+    "popularityScore": 75,
     "names": {
       "officialZh": "高原舞曲",
       "officialEn": "Danza del Altiplano",
@@ -376,7 +376,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 56,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 89,
+    "popularityScore": 81,
     "names": {
       "officialZh": "舞蹈颂",
       "officialEn": "Elogio de la Danza",
@@ -429,7 +429,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 46,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 87,
+    "popularityScore": 78,
     "names": {
       "officialZh": "黑十日谈 I：战士的竖琴",
       "officialEn": "El Arpa del Guerrero",
@@ -504,7 +504,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 212,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 96,
+    "popularityScore": 93,
     "names": {
       "officialZh": "仿皮探戈",
       "officialEn": "Tango en Skaï",
@@ -944,7 +944,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 312,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 84,
+    "popularityScore": 70,
     "names": {
       "officialZh": "天秤小奏鸣曲：印度",
       "officialEn": "Libra Sonatine: I. India",
@@ -1094,7 +1094,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 209,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 81,
+    "popularityScore": 60,
     "names": {
       "officialZh": "摩羯之梦",
       "officialEn": "Songe Capricorne",
@@ -1148,7 +1148,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 105,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 80,
+    "popularityScore": 58,
     "names": {
       "officialZh": "再见，伙伴们",
       "officialEn": "Adiós Muchachos",
@@ -1218,7 +1218,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 391,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 93,
+    "popularityScore": 88,
     "names": {
       "officialZh": "瑞琳",
       "officialEn": "Rylynn",
@@ -1333,7 +1333,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 618,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 91,
+    "popularityScore": 85,
     "names": {
       "officialZh": "非洲（指弹改编版）",
       "officialEn": "Africa",
@@ -1386,7 +1386,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 245,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 83,
+    "popularityScore": 66,
     "names": {
       "officialZh": "乌木海岸",
       "officialEn": "Ebon Coast",
@@ -1439,7 +1439,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 101,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 85,
+    "popularityScore": 72,
     "names": {
       "officialZh": "献给父亲",
       "officialEn": "For My Father",
@@ -1492,7 +1492,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 257,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 79,
+    "popularityScore": 56,
     "names": {
       "officialZh": "蓝指",
       "officialEn": "Bluefinger",
@@ -1545,7 +1545,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 121,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 78,
+    "popularityScore": 54,
     "names": {
       "officialZh": "渔夫",
       "officialEn": "The Fisherman",
@@ -1660,7 +1660,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 177,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 76,
+    "popularityScore": 51,
     "names": {
       "officialZh": "凌晨四点",
       "officialEn": "4 A.M.",
@@ -1713,7 +1713,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 213,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 88,
+    "popularityScore": 79,
     "names": {
       "officialZh": "蓝月",
       "officialEn": "Blue Moon",
@@ -1778,7 +1778,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 83,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 88,
+    "popularityScore": 80,
     "names": {
       "officialZh": "探戈历史：1900",
       "officialEn": "Bordel 1900",
@@ -1853,7 +1853,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 191,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 86,
+    "popularityScore": 76,
     "names": {
       "officialZh": "探戈历史：1960 夜总会",
       "officialEn": "Nightclub 1960",
@@ -1923,7 +1923,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 199,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 82,
+    "popularityScore": 64,
     "names": {
       "officialZh": "五首小品：重音",
       "officialEn": "Acentuado",
@@ -1976,7 +1976,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 442,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 95,
+    "popularityScore": 89,
     "names": {
       "officialZh": "肖罗舞曲第一号",
       "officialEn": "Chôros No. 1",
@@ -2161,7 +2161,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 45,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 87,
+    "popularityScore": 77,
     "names": {
       "officialZh": "前奏曲第四号",
       "officialEn": "Prelude No. 4",
@@ -2214,7 +2214,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 272,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 86,
+    "popularityScore": 74,
     "names": {
       "officialZh": "前奏曲第五号",
       "officialEn": "Prelude No. 5",
@@ -2267,7 +2267,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 449,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 81,
+    "popularityScore": 62,
     "names": {
       "officialZh": "加沃特-肖罗舞曲",
       "officialEn": "Gavota-Chôro",
@@ -2377,7 +2377,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 129,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 90,
+    "popularityScore": 84,
     "names": {
       "officialZh": "巴西巴赫风格曲第五号",
       "officialEn": "Bachianas Brasileiras No. 5",
@@ -2430,7 +2430,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 236,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 84,
+    "popularityScore": 68,
     "names": {
       "officialZh": "巴西舞曲",
       "officialEn": "Danza Brasilera",
@@ -2555,7 +2555,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 242,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 92,
+    "popularityScore": 87,
     "names": {
       "officialZh": "樱花主题与变奏曲",
       "officialEn": "Sakura Theme & Variations",
@@ -2608,7 +2608,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 82,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 97,
+    "popularityScore": 95,
     "names": {
       "officialZh": "短歌（猎鹿人主题）",
       "officialEn": "Cavatina",
@@ -2678,7 +2678,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 173,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 95,
+    "popularityScore": 97,
     "names": {
       "officialZh": "天堂电影院",
       "officialEn": "Cinema Paradiso",
@@ -2731,7 +2731,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 42,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 91,
+    "popularityScore": 85,
     "names": {
       "officialZh": "演奏爱",
       "officialEn": "Playing Love",
@@ -2784,7 +2784,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 56,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 80,
+    "popularityScore": 60,
     "names": {
       "officialZh": "奇麦",
       "officialEn": "Chi Mai",
@@ -2837,7 +2837,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 185,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 86,
+    "popularityScore": 74,
     "names": {
       "officialZh": "黄昏双镖客",
       "officialEn": "For a Few Dollars More",
@@ -2891,7 +2891,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 80,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 93,
+    "popularityScore": 91,
     "names": {
       "officialZh": "跨越彩虹",
       "officialEn": "Over the Rainbow",
@@ -2944,7 +2944,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 50,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 91,
+    "popularityScore": 89,
     "names": {
       "officialZh": "我们的时光",
       "officialEn": "A Time for Us",
@@ -2997,7 +2997,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 54,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 95,
+    "popularityScore": 98,
     "names": {
       "officialZh": "柔声倾诉",
       "officialEn": "Speak Softly, Love",
@@ -3050,7 +3050,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 45,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 94,
+    "popularityScore": 98,
     "names": {
       "officialZh": "月亮河",
       "officialEn": "Moon River",
@@ -3103,7 +3103,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 279,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 90,
+    "popularityScore": 88,
     "names": {
       "officialZh": "粉红豹主题",
       "officialEn": "The Pink Panther Theme",
@@ -3156,7 +3156,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 75,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 89,
+    "popularityScore": 86,
     "names": {
       "officialZh": "爱情故事",
       "officialEn": "Love Story Theme",
@@ -3209,7 +3209,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 147,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 79,
+    "popularityScore": 58,
     "names": {
       "officialZh": "谜中谜",
       "officialEn": "Charade",
@@ -3262,7 +3262,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 166,
     "sourceRepo": "Lynri-Watts/midi-model-fork",
-    "popularityScore": 99,
+    "popularityScore": 100,
     "names": {
       "officialZh": "人生的旋转木马",
       "officialEn": "Merry-Go-Round of Life",
@@ -3315,7 +3315,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 86,
     "sourceRepo": "amamiya-yuuko/AnimeTAB",
-    "popularityScore": 96,
+    "popularityScore": 95,
     "names": {
       "officialZh": "带我飞向月球",
       "officialEn": "Fly Me to the Moon",
@@ -3368,7 +3368,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 212,
     "sourceRepo": "amamiya-yuuko/AnimeTAB",
-    "popularityScore": 88,
+    "popularityScore": 81,
     "names": {
       "officialZh": "甘美之死，降临吧",
       "officialEn": "Komm, süsser Tod",
@@ -3481,7 +3481,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 291,
     "sourceRepo": "amamiya-yuuko/AnimeTAB",
-    "popularityScore": 86,
+    "popularityScore": 75,
     "names": {
       "officialZh": "勇敢之歌",
       "officialEn": "Brave Song",
@@ -3534,7 +3534,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 197,
     "sourceRepo": "amamiya-yuuko/AnimeTAB",
-    "popularityScore": 80,
+    "popularityScore": 63,
     "names": {
       "officialZh": "最后的遗憾",
       "officialEn": "Last Regrets",
@@ -3609,7 +3609,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 184,
     "sourceRepo": "amamiya-yuuko/AnimeTAB",
-    "popularityScore": 79,
+    "popularityScore": 55,
     "names": {
       "officialZh": "献给朋友的歌",
       "officialEn": "Song for Friends",
@@ -3662,7 +3662,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 70,
     "sourceRepo": "amamiya-yuuko/AnimeTAB",
-    "popularityScore": 98,
+    "popularityScore": 93,
     "names": {
       "officialZh": "致扎纳尔坎德",
       "officialEn": "To Zanarkand",
@@ -3727,7 +3727,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 63,
     "sourceRepo": "amamiya-yuuko/AnimeTAB",
-    "popularityScore": 95,
+    "popularityScore": 92,
     "names": {
       "officialZh": "悲伤与哀愁",
       "officialEn": "Sadness and Sorrow",
@@ -3780,7 +3780,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 131,
     "sourceRepo": "amamiya-yuuko/AnimeTAB",
-    "popularityScore": 96,
+    "popularityScore": 92,
     "names": {
       "officialZh": "再多一次机会",
       "officialEn": "One more time, One more chance",
@@ -3886,7 +3886,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 173,
     "sourceRepo": "amamiya-yuuko/AnimeTAB",
-    "popularityScore": 87,
+    "popularityScore": 78,
     "names": {
       "officialZh": "承诺",
       "officialEn": "Promise",
@@ -3939,7 +3939,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 269,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 99,
+    "popularityScore": 98,
     "names": {
       "officialZh": "伊帕内玛女孩",
       "officialEn": "The Girl from Ipanema",
@@ -3992,7 +3992,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 159,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 93,
+    "popularityScore": 85,
     "names": {
       "officialZh": "跑调",
       "officialEn": "Desafinado",
@@ -4045,7 +4045,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 186,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 94,
+    "popularityScore": 88,
     "names": {
       "officialZh": "驼背山（寂静之夜）",
       "officialEn": "Quiet Nights of Quiet Stars",
@@ -4098,7 +4098,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 150,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 91,
+    "popularityScore": 81,
     "names": {
       "officialZh": "不再忧郁",
       "officialEn": "No More Blues",
@@ -4158,7 +4158,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 211,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 92,
+    "popularityScore": 83,
     "names": {
       "officialZh": "海浪",
       "officialEn": "Wave",
@@ -4212,7 +4212,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 183,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 89,
+    "popularityScore": 78,
     "names": {
       "officialZh": "幸福",
       "officialEn": "A Felicidade",
@@ -4265,7 +4265,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 208,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 88,
+    "popularityScore": 75,
     "names": {
       "officialZh": "生命之水",
       "officialEn": "Água de Beber",
@@ -4318,7 +4318,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 159,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 93,
+    "popularityScore": 84,
     "names": {
       "officialZh": "冷漠",
       "officialEn": "How Insensitive",
@@ -4371,7 +4371,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 222,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 86,
+    "popularityScore": 71,
     "names": {
       "officialZh": "冥想",
       "officialEn": "Meditation",
@@ -4424,7 +4424,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 232,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 90,
+    "popularityScore": 77,
     "names": {
       "officialZh": "单音桑巴",
       "officialEn": "One Note Samba",
@@ -4477,7 +4477,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 155,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 84,
+    "popularityScore": 67,
     "names": {
       "officialZh": "丁迪",
       "officialEn": "Dindi",
@@ -4530,7 +4530,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 242,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 95,
+    "popularityScore": 91,
     "names": {
       "officialZh": "狂欢节的早晨",
       "officialEn": "Manhã de Carnaval",
@@ -4583,7 +4583,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 209,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 86,
+    "popularityScore": 69,
     "names": {
       "officialZh": "奥尔菲桑巴",
       "officialEn": "Samba de Orfeu",
@@ -4723,7 +4723,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 4,
     "chordCount": 139,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 97,
+    "popularityScore": 95,
     "names": {
       "officialZh": "古典瓦斯",
       "officialEn": "Classical Gas",
@@ -4943,7 +4943,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 325,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 90,
+    "popularityScore": 80,
     "names": {
       "officialZh": "杀手皇后",
       "officialEn": "Killer Queen",
@@ -4996,7 +4996,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 286,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 93,
+    "popularityScore": 87,
     "names": {
       "officialZh": "奔放的旋律",
       "officialEn": "Unchained Melody",
@@ -5049,7 +5049,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 81,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 95,
+    "popularityScore": 92,
     "names": {
       "officialZh": "吉他轻泣",
       "officialEn": "While My Guitar Gently Weeps",
@@ -5164,7 +5164,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 205,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 94,
+    "popularityScore": 91,
     "names": {
       "officialZh": "小翅膀",
       "officialEn": "Little Wing",
@@ -5279,7 +5279,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 5,
     "chordCount": 183,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 81,
+    "popularityScore": 63,
     "names": {
       "officialZh": "亲爱的玛莎",
       "officialEn": "Martha My Dear",
@@ -5332,7 +5332,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 89,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 98,
+    "popularityScore": 99,
     "names": {
       "officialZh": "顺其自然",
       "officialEn": "Let It Be",
@@ -5402,7 +5402,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 288,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 95,
+    "popularityScore": 96,
     "names": {
       "officialZh": "千言万语",
       "officialEn": "More Than Words",
@@ -5455,7 +5455,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 3,
     "chordCount": 71,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 99,
+    "popularityScore": 100,
     "names": {
       "officialZh": "加州旅馆",
       "officialEn": "Hotel California",
@@ -5515,7 +5515,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 122,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 95,
+    "popularityScore": 92,
     "names": {
       "officialZh": "五拍子",
       "officialEn": "Take Five",
@@ -5568,7 +5568,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "maxPolyphony": 6,
     "chordCount": 113,
     "sourceRepo": "maximoskp/classical_guitar_midi",
-    "popularityScore": 93,
+    "popularityScore": 89,
     "names": {
       "officialZh": "夏日时光",
       "officialEn": "Summertime",

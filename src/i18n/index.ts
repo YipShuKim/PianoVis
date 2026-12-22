@@ -576,6 +576,8 @@ export interface UiTextBundle {
     loopClear: string;
     loopLabel: string;
     settingsTitle: string;
+    showHands: string;
+    showHandsDesc: string;
     showPluckIndicator: string;
     showPluckIndicatorDesc: string;
     showFingerMarkers: string;
@@ -932,6 +934,8 @@ const UI_TEXT_ZH: UiTextBundle = {
     loopClear: '取消 A-B 循环',
     loopLabel: 'A-B 循环',
     settingsTitle: '吉他演奏设置',
+    showHands: '显示半透明双手',
+    showHandsDesc: '在指板与音孔上方实时演示左右手按弦与拨弦指法',
     showPluckIndicator: '拨弦光环与扫弦提示',
     showPluckIndicatorDesc: '在音孔与琴弦上方显示右手 p/i/m/a 拨弦与扫弦脉冲',
     showFingerMarkers: '品位按弦标记',
@@ -1288,6 +1292,8 @@ const UI_TEXT_EN: UiTextBundle = {
     loopClear: 'Clear A-B Loop',
     loopLabel: 'A-B Loop',
     settingsTitle: 'Guitar Playback Settings',
+    showHands: 'Translucent 3D Hands',
+    showHandsDesc: 'Show articulated left fretting & right plucking hands over strings',
     showPluckIndicator: 'Pluck & Strum Pulse',
     showPluckIndicatorDesc: 'Show p/i/m/a pluck rings and strum sweep pulses over the soundhole',
     showFingerMarkers: 'Fret Finger Markers',

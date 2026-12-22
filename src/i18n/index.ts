@@ -572,6 +572,8 @@ export interface UiTextBundle {
     settingsTitle: string;
     showBow: string;
     showBowDesc: string;
+    showHands: string;
+    showHandsDesc: string;
     showFingerMarkers: string;
     showFingerMarkersDesc: string;
     showNoteHighway: string;
@@ -967,6 +969,8 @@ const UI_TEXT_ZH: UiTextBundle = {
     settingsTitle: '小提琴演奏设置',
     showBow: '显示琴弓',
     showBowDesc: '实时演示上下弓运行与贴弦触点',
+    showHands: '显示半透明双手',
+    showHandsDesc: '在指板与弓根处实时演示左手按弦与右手运弓持弓手型',
     showFingerMarkers: '按弦指位标记',
     showFingerMarkersDesc: '在指板上高亮左手按弦手指与音准位置',
     showNoteHighway: '音符引导带',
@@ -1376,6 +1380,8 @@ const UI_TEXT_EN: UiTextBundle = {
     settingsTitle: 'Violin Playback Settings',
     showBow: 'Show Bow',
     showBowDesc: 'Animate down-bow / up-bow strokes and string contact',
+    showHands: 'Translucent 3D Hands',
+    showHandsDesc: 'Show articulated left stopping hand and right bow-hold hand',
     showFingerMarkers: 'Finger Markers',
     showFingerMarkersDesc: 'Highlight left-hand finger stops on the fingerboard',
     showNoteHighway: 'Note Guide Ribbon',

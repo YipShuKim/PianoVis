@@ -122,6 +122,7 @@ export interface ViolinVisualizerSettings {
   mode: ViolinVisualMode;
   tempoScale: number;
   showBow: boolean;
+  showHands: boolean;
   showFingerMarkers: boolean;
   showNoteHighway: boolean;
   showStringLabels: boolean;
@@ -140,6 +141,7 @@ export const DEFAULT_VIOLIN_SETTINGS: ViolinVisualizerSettings = {
   mode: 'stage',
   tempoScale: 1,
   showBow: true,
+  showHands: true,
   showFingerMarkers: true,
   showNoteHighway: true,
   showStringLabels: true,

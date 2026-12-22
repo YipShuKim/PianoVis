@@ -716,7 +716,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利 C 大调圆舞曲 Op. 241 No. 1",
     "titleEn": "Carulli Waltz in C Major, Op. 241 No. 1",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 1,
     "difficultyLabel": "1 级",
@@ -774,7 +774,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利 G 大调圆舞曲 Op. 241 No. 4",
     "titleEn": "Carulli Waltz in G Major, Op. 241 No. 4",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 2,
     "difficultyLabel": "2 级",
@@ -832,7 +832,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利小行板与行板 Op. 241 No. 5（G 大调）",
     "titleEn": "Carulli Andantino & Andante in G Major, Op. 241 No. 5",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 2,
     "difficultyLabel": "2 级",
@@ -890,7 +890,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利 D 大调圆舞曲（教程 No. 11）",
     "titleEn": "Carulli Waltz in D Major (Method No. 11)",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 2,
     "difficultyLabel": "2 级",
@@ -948,7 +948,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利优美行板（教程 No. 13，D 大调）",
     "titleEn": "Carulli Andante grazioso in D Major (Method No. 13)",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
@@ -1006,7 +1006,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利 E 大调圆舞曲（教程 No. 17）",
     "titleEn": "Carulli Waltz in E Major (Method No. 17)",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
@@ -1064,7 +1064,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利稍快板小品（教程 No. 20，F 大调）",
     "titleEn": "Carulli Poco Allegro in F Major (Method No. 20)",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
@@ -1122,7 +1122,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利小快板 Op. 241 No. 3（G 大调）",
     "titleEn": "Carulli Allegretto in G Major, Op. 241 No. 3",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
@@ -1187,7 +1187,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利回旋曲 Op. 241 No. 10（A 大调）",
     "titleEn": "Carulli Rondo in A Major, Op. 241 No. 10",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
@@ -1252,7 +1252,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利 e 小调圆舞曲 Op. 241 No. 21",
     "titleEn": "Carulli Waltz in E Minor, Op. 241 No. 21",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
@@ -1317,7 +1317,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡鲁利 C 大调练习曲 Op. 241 No. 56",
     "titleEn": "Carulli Study in C Major, Op. 241 No. 56",
-    "composer": "费尔南多·卡鲁利 Ferdinando Carulli",
+    "composer": "费迪南多·卡鲁利 Ferdinando Carulli",
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
@@ -1781,7 +1781,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡尔卡西 C 大调圆舞曲 Op. 4 No. 1",
     "titleEn": "Carcassi Waltz in C Major, Op. 4 No. 1",
-    "composer": "马泰奥·卡尔卡西 Matteo Carcassi",
+    "composer": "马特奥·卡尔卡西 Matteo Carcassi",
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
@@ -1839,7 +1839,7 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "instrument": "guitar",
     "titleZh": "卡尔卡西 G 大调圆舞曲 Op. 4 No. 2",
     "titleEn": "Carcassi Waltz Op. 4 No. 2 in G Major",
-    "composer": "马泰奥·卡尔卡西 Matteo Carcassi",
+    "composer": "马特奥·卡尔卡西 Matteo Carcassi",
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
@@ -2083,8 +2083,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-greensleeves",
     "slug": "greensleeves-guitar",
     "instrument": "guitar",
-    "titleZh": "绿袖子（传统指弹版）",
-    "titleEn": "Greensleeves (Traditional Solo Guitar)",
+    "titleZh": "绿袖子",
+    "titleEn": "Greensleeves",
     "composer": "英国传统民谣 Traditional English",
     "category": "beginner",
     "difficulty": 3,
@@ -2120,11 +2120,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "绿袖子",
-        "Greensleeves (Traditional Solo Guitar)"
+        "Greensleeves"
       ],
-      "officialZh": "绿袖子（传统指弹版）",
-      "officialEn": "Greensleeves (Traditional Solo Guitar)",
-      "original": "Greensleeves (Traditional Solo Guitar)",
+      "officialZh": "绿袖子",
+      "officialEn": "Greensleeves",
+      "original": "Greensleeves",
       "originalLang": "English",
       "catalogOpus": "Traditional"
     },
@@ -2141,8 +2141,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-scarborough-fair",
     "slug": "scarborough-fair-guitar",
     "instrument": "guitar",
-    "titleZh": "斯卡布罗集市（英国民谣指弹）",
-    "titleEn": "Scarborough Fair (English Folksong Guitar)",
+    "titleZh": "斯卡布罗集市",
+    "titleEn": "Scarborough Fair",
     "composer": "英国传统民谣 Traditional English",
     "category": "beginner",
     "difficulty": 2,
@@ -2178,11 +2178,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "斯卡布罗集市",
-        "Scarborough Fair (English Folksong Guitar)"
+        "Scarborough Fair"
       ],
-      "officialZh": "斯卡布罗集市（英国民谣指弹）",
-      "officialEn": "Scarborough Fair (English Folksong Guitar)",
-      "original": "Scarborough Fair (English Folksong Guitar)",
+      "officialZh": "斯卡布罗集市",
+      "officialEn": "Scarborough Fair",
+      "original": "Scarborough Fair",
       "originalLang": "English",
       "catalogOpus": "Traditional"
     },
@@ -2199,8 +2199,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-auld-lang-syne",
     "slug": "auld-lang-syne-guitar",
     "instrument": "guitar",
-    "titleZh": "友谊地久天长（苏格兰民谣指弹）",
-    "titleEn": "Auld Lang Syne (Scottish Folk Guitar)",
+    "titleZh": "友谊地久天长",
+    "titleEn": "Auld Lang Syne",
     "composer": "苏格兰民谣 / 罗伯特·彭斯 Traditional Scottish / Robert Burns",
     "category": "beginner",
     "difficulty": 3,
@@ -2236,11 +2236,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "友谊地久天长",
-        "Auld Lang Syne (Scottish Folk Guitar)"
+        "Auld Lang Syne"
       ],
-      "officialZh": "友谊地久天长（苏格兰民谣指弹）",
-      "officialEn": "Auld Lang Syne (Scottish Folk Guitar)",
-      "original": "Auld Lang Syne (Scottish Folk Guitar)",
+      "officialZh": "友谊地久天长",
+      "officialEn": "Auld Lang Syne",
+      "original": "Auld Lang Syne",
       "originalLang": "English",
       "catalogOpus": "Traditional"
     },
@@ -2257,8 +2257,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-canon-in-d-easy",
     "slug": "canon-in-d-easy-guitar",
     "instrument": "guitar",
-    "titleZh": "帕赫贝尔 D 大调卡农（独奏吉他版）",
-    "titleEn": "Pachelbel Canon in D (Solo Guitar)",
+    "titleZh": "D 大调卡农（Canon in D）",
+    "titleEn": "Canon in D Major, P. 37",
     "composer": "约翰·帕赫贝尔 Johann Pachelbel",
     "category": "beginner",
     "difficulty": 4,
@@ -2294,11 +2294,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "帕赫贝尔 D 大调卡农",
-        "Pachelbel Canon in D (Solo Guitar)"
+        "Canon in D"
       ],
-      "officialZh": "帕赫贝尔 D 大调卡农（独奏吉他版）",
-      "officialEn": "Pachelbel Canon in D (Solo Guitar)",
-      "original": "Pachelbel Canon in D (Solo Guitar)",
+      "officialZh": "D 大调卡农",
+      "officialEn": "Canon in D Major, P. 37",
+      "original": "Canon in D Major",
       "originalLang": "English",
       "catalogOpus": "P. 37"
     },
@@ -2315,8 +2315,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-bach-minuet-g",
     "slug": "minuet-in-g-guitar",
     "instrument": "guitar",
-    "titleZh": "巴赫 / 佩措尔德 G 大调小步舞曲",
-    "titleEn": "Minuet in G Major (Solo Guitar, CC0)",
+    "titleZh": "G 大调小步舞曲（BWV Anh. 114）",
+    "titleEn": "Minuet in G Major, BWV Anh. 114",
     "composer": "约翰·塞巴斯蒂安·巴赫 J. S. Bach",
     "category": "beginner",
     "difficulty": 2,
@@ -2351,12 +2351,12 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "popularityScore": 93,
     "names": {
       "popular": [
-        "巴赫 / 佩措尔德 G 大调小步舞曲",
-        "Minuet in G Major (Solo Guitar, CC0)"
+        "G 大调小步舞曲",
+        "Minuet in G Major"
       ],
-      "officialZh": "巴赫 / 佩措尔德 G 大调小步舞曲",
-      "officialEn": "Minuet in G Major (Solo Guitar, CC0)",
-      "original": "Minuet in G Major (Solo Guitar, CC0)",
+      "officialZh": "G 大调小步舞曲（BWV Anh. 114）",
+      "officialEn": "Minuet in G Major, BWV Anh. 114",
+      "original": "Menuet in G-Dur, BWV Anh. 114",
       "originalLang": "English",
       "catalogOpus": "BWV Anh. 114"
     },
@@ -2373,8 +2373,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-bach-minuet-em",
     "slug": "minuet-in-e-minor-guitar",
     "instrument": "guitar",
-    "titleZh": "巴赫 e 小调小步舞曲（独奏吉他版）",
-    "titleEn": "Bach Minuet in E Minor (Solo Guitar, CC0)",
+    "titleZh": "e 小调小步舞曲（BWV Anh. 115）",
+    "titleEn": "Minuet in E Minor, BWV Anh. 115",
     "composer": "约翰·塞巴斯蒂安·巴赫 J. S. Bach",
     "category": "beginner",
     "difficulty": 3,
@@ -2409,12 +2409,12 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "popularityScore": 75,
     "names": {
       "popular": [
-        "巴赫 e 小调小步舞曲",
-        "Bach Minuet in E Minor (Solo Guitar, CC0)"
+        "巴赫小步舞曲",
+        "Minuet in E Minor"
       ],
-      "officialZh": "巴赫 e 小调小步舞曲（独奏吉他版）",
-      "officialEn": "Bach Minuet in E Minor (Solo Guitar, CC0)",
-      "original": "Bach Minuet in E Minor (Solo Guitar, CC0)",
+      "officialZh": "e 小调小步舞曲（BWV Anh. 115）",
+      "officialEn": "Minuet in E Minor, BWV Anh. 115",
+      "original": "Menuet in g-Moll, BWV Anh. 115",
       "originalLang": "English",
       "catalogOpus": "BWV Anh. 115 / arr. Em"
     },
@@ -2431,8 +2431,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-beethoven-russian-folk",
     "slug": "beethoven-russian-folk-song-guitar",
     "instrument": "guitar",
-    "titleZh": "贝多芬《俄罗斯民歌》（独奏吉他版）",
-    "titleEn": "Beethoven Russian Folk Song (Solo Guitar, CC0)",
+    "titleZh": "俄罗斯民歌（Op. 107 No. 3）",
+    "titleEn": "Russian Folk Song, Op. 107 No. 3",
     "composer": "路德维希·凡·贝多芬 Ludwig van Beethoven",
     "category": "beginner",
     "difficulty": 2,
@@ -2467,12 +2467,12 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "popularityScore": 64,
     "names": {
       "popular": [
-        "贝多芬《俄罗斯民歌》",
-        "Beethoven Russian Folk Song (Solo Guitar, CC0)"
+        "贝多芬俄罗斯民歌",
+        "Beethoven Russian Folk Song"
       ],
-      "officialZh": "贝多芬《俄罗斯民歌》（独奏吉他版）",
-      "officialEn": "Beethoven Russian Folk Song (Solo Guitar, CC0)",
-      "original": "Beethoven Russian Folk Song (Solo Guitar, CC0)",
+      "officialZh": "俄罗斯民歌（Op. 107 No. 3）",
+      "officialEn": "Russian Folk Song, Op. 107 No. 3",
+      "original": "Russian Folk Song, Op. 107 No. 3",
       "originalLang": "English",
       "catalogOpus": "Op. 107 No. 3"
     },
@@ -2489,8 +2489,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-brahms-lullaby",
     "slug": "brahms-lullaby-guitar",
     "instrument": "guitar",
-    "titleZh": "勃拉姆斯《摇篮曲》（独奏吉他版）",
-    "titleEn": "Brahms Lullaby Op. 49 No. 4 (Solo Guitar)",
+    "titleZh": "勃拉姆斯摇篮曲（Op. 49 No. 4）",
+    "titleEn": "Lullaby (Wiegenlied), Op. 49 No. 4",
     "composer": "约翰内斯·勃拉姆斯 Johannes Brahms",
     "category": "beginner",
     "difficulty": 2,
@@ -2525,12 +2525,12 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "popularityScore": 93,
     "names": {
       "popular": [
-        "勃拉姆斯《摇篮曲》",
-        "Brahms Lullaby Op. 49 No. 4 (Solo Guitar)"
+        "勃拉姆斯摇篮曲",
+        "Brahms Lullaby"
       ],
-      "officialZh": "勃拉姆斯《摇篮曲》（独奏吉他版）",
-      "officialEn": "Brahms Lullaby Op. 49 No. 4 (Solo Guitar)",
-      "original": "Brahms Lullaby Op. 49 No. 4 (Solo Guitar)",
+      "officialZh": "摇篮曲 Op. 49 No. 4",
+      "officialEn": "Lullaby (Wiegenlied), Op. 49 No. 4",
+      "original": "Wiegenlied, Op. 49 No. 4",
       "originalLang": "English",
       "catalogOpus": "Op. 49 No. 4"
     },
@@ -2547,8 +2547,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-brahms-waltz-op39-15",
     "slug": "brahms-waltz-op39-no15-guitar",
     "instrument": "guitar",
-    "titleZh": "勃拉姆斯圆舞曲 Op. 39 No. 15（G 大调）",
-    "titleEn": "Brahms Waltz Op. 39 No. 15 (Solo Guitar)",
+    "titleZh": "勃拉姆斯圆舞曲 Op. 39 No. 15",
+    "titleEn": "Waltz in G Major, Op. 39 No. 15",
     "composer": "约翰内斯·勃拉姆斯 Johannes Brahms",
     "category": "beginner",
     "difficulty": 3,
@@ -2584,11 +2584,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "勃拉姆斯圆舞曲 Op. 39 No. 15",
-        "Brahms Waltz Op. 39 No. 15 (Solo Guitar)"
+        "Brahms Waltz Op. 39 No. 15"
       ],
-      "officialZh": "勃拉姆斯圆舞曲 Op. 39 No. 15（G 大调）",
-      "officialEn": "Brahms Waltz Op. 39 No. 15 (Solo Guitar)",
-      "original": "Brahms Waltz Op. 39 No. 15 (Solo Guitar)",
+      "officialZh": "圆舞曲 Op. 39 No. 15",
+      "officialEn": "Waltz in G Major, Op. 39 No. 15",
+      "original": "Walzer, Op. 39 No. 15",
       "originalLang": "English",
       "catalogOpus": "Op. 39 No. 15"
     },
@@ -2605,9 +2605,9 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-la-malaguena",
     "slug": "la-malaguena-guitar",
     "instrument": "guitar",
-    "titleZh": "马拉加舞曲（西班牙传统指弹版）",
-    "titleEn": "La Malagueña (Traditional Spanish Guitar)",
-    "composer": "西班牙传统名曲 Traditional Spanish",
+    "titleZh": "马拉加舞曲（La Malagueña）",
+    "titleEn": "La Malagueña",
+    "composer": "西班牙传统民谣 Traditional Spanish",
     "category": "beginner",
     "difficulty": 4,
     "difficultyLabel": "4 级",
@@ -2654,11 +2654,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "马拉加舞曲",
-        "La Malagueña (Traditional Spanish Guitar)"
+        "La Malagueña"
       ],
-      "officialZh": "马拉加舞曲（西班牙传统指弹版）",
-      "officialEn": "La Malagueña (Traditional Spanish Guitar)",
-      "original": "La Malagueña (Traditional Spanish Guitar)",
+      "officialZh": "马拉加舞曲",
+      "officialEn": "La Malagueña",
+      "original": "La Malagueña",
       "originalLang": "English",
       "catalogOpus": "Traditional"
     },
@@ -2675,8 +2675,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-beautiful-dreamer",
     "slug": "beautiful-dreamer-guitar",
     "instrument": "guitar",
-    "titleZh": "美丽的梦神（美国经典民谣指弹）",
-    "titleEn": "Beautiful Dreamer (Stephen Foster Guitar)",
+    "titleZh": "美丽的梦神",
+    "titleEn": "Beautiful Dreamer",
     "composer": "史蒂芬·福斯特 Stephen Foster",
     "category": "beginner",
     "difficulty": 4,
@@ -2712,11 +2712,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "美丽的梦神",
-        "Beautiful Dreamer (Stephen Foster Guitar)"
+        "Beautiful Dreamer"
       ],
-      "officialZh": "美丽的梦神（美国经典民谣指弹）",
-      "officialEn": "Beautiful Dreamer (Stephen Foster Guitar)",
-      "original": "Beautiful Dreamer (Stephen Foster Guitar)",
+      "officialZh": "美丽的梦神",
+      "officialEn": "Beautiful Dreamer",
+      "original": "Beautiful Dreamer",
       "originalLang": "English",
       "catalogOpus": "1864 Serenade"
     },
@@ -2733,9 +2733,9 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-happy-birthday",
     "slug": "happy-birthday-guitar",
     "instrument": "guitar",
-    "titleZh": "生日快乐歌（指弹独奏版）",
-    "titleEn": "Happy Birthday to You (Fingerstyle Guitar)",
-    "composer": "传统民谣与爵士圣咏 Traditional",
+    "titleZh": "生日快乐歌",
+    "titleEn": "Happy Birthday to You",
+    "composer": "传统民谣 Traditional",
     "category": "beginner",
     "difficulty": 2,
     "difficultyLabel": "2 级",
@@ -2770,11 +2770,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "生日快乐歌",
-        "Happy Birthday to You (Fingerstyle Guitar)"
+        "Happy Birthday to You"
       ],
-      "officialZh": "生日快乐歌（指弹独奏版）",
-      "officialEn": "Happy Birthday to You (Fingerstyle Guitar)",
-      "original": "Happy Birthday to You (Fingerstyle Guitar)",
+      "officialZh": "生日快乐歌",
+      "officialEn": "Happy Birthday to You",
+      "original": "Happy Birthday to You",
       "originalLang": "English",
       "catalogOpus": "Traditional"
     },
@@ -2791,8 +2791,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-the-first-noel",
     "slug": "the-first-noel-guitar",
     "instrument": "guitar",
-    "titleZh": "第一首圣诞歌（传统指弹版）",
-    "titleEn": "The First Noel (Solo Guitar)",
+    "titleZh": "第一首圣诞歌",
+    "titleEn": "The First Noel",
     "composer": "传统圣诞颂歌 Traditional Carol",
     "category": "beginner",
     "difficulty": 3,
@@ -2835,11 +2835,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "第一首圣诞歌",
-        "The First Noel (Solo Guitar)"
+        "The First Noel"
       ],
-      "officialZh": "第一首圣诞歌（传统指弹版）",
-      "officialEn": "The First Noel (Solo Guitar)",
-      "original": "The First Noel (Solo Guitar)",
+      "officialZh": "第一首圣诞歌",
+      "officialEn": "The First Noel",
+      "original": "The First Noel",
       "originalLang": "English",
       "catalogOpus": "Traditional"
     },
@@ -2856,8 +2856,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-we-wish-you",
     "slug": "we-wish-you-a-merry-christmas-guitar",
     "instrument": "guitar",
-    "titleZh": "祝你圣诞快乐（传统指弹版）",
-    "titleEn": "We Wish You a Merry Christmas (Solo Guitar)",
+    "titleZh": "祝你圣诞快乐",
+    "titleEn": "We Wish You a Merry Christmas",
     "composer": "传统圣诞颂歌 Traditional Carol",
     "category": "beginner",
     "difficulty": 3,
@@ -2893,11 +2893,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "祝你圣诞快乐",
-        "We Wish You a Merry Christmas (Solo Guitar)"
+        "We Wish You a Merry Christmas"
       ],
-      "officialZh": "祝你圣诞快乐（传统指弹版）",
-      "officialEn": "We Wish You a Merry Christmas (Solo Guitar)",
-      "original": "We Wish You a Merry Christmas (Solo Guitar)",
+      "officialZh": "祝你圣诞快乐",
+      "officialEn": "We Wish You a Merry Christmas",
+      "original": "We Wish You a Merry Christmas",
       "originalLang": "English",
       "catalogOpus": "Traditional"
     },
@@ -2914,8 +2914,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-deck-the-halls",
     "slug": "deck-the-halls-guitar",
     "instrument": "guitar",
-    "titleZh": "装饰大厅（威尔士圣诞名曲指弹）",
-    "titleEn": "Deck the Halls (Traditional Welsh Guitar)",
+    "titleZh": "装饰大厅",
+    "titleEn": "Deck the Halls",
     "composer": "传统圣诞颂歌 Traditional Carol",
     "category": "beginner",
     "difficulty": 3,
@@ -2951,11 +2951,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "装饰大厅",
-        "Deck the Halls (Traditional Welsh Guitar)"
+        "Deck the Halls"
       ],
-      "officialZh": "装饰大厅（威尔士圣诞名曲指弹）",
-      "officialEn": "Deck the Halls (Traditional Welsh Guitar)",
-      "original": "Deck the Halls (Traditional Welsh Guitar)",
+      "officialZh": "装饰大厅",
+      "officialEn": "Deck the Halls",
+      "original": "Deck the Halls",
       "originalLang": "English",
       "catalogOpus": "Traditional"
     },
@@ -2972,8 +2972,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-god-rest-ye",
     "slug": "god-rest-ye-merry-gentlemen-guitar",
     "instrument": "guitar",
-    "titleZh": "上帝赐福予诸位绅士（传统颂歌指弹）",
-    "titleEn": "God Rest Ye Merry, Gentlemen (Solo Guitar)",
+    "titleZh": "上帝赐福予诸位绅士",
+    "titleEn": "God Rest Ye Merry, Gentlemen",
     "composer": "传统圣诞颂歌 Traditional Carol",
     "category": "beginner",
     "difficulty": 3,
@@ -3009,11 +3009,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "上帝赐福予诸位绅士",
-        "God Rest Ye Merry, Gentlemen (Solo Guitar)"
+        "God Rest Ye Merry, Gentlemen"
       ],
-      "officialZh": "上帝赐福予诸位绅士（传统颂歌指弹）",
-      "officialEn": "God Rest Ye Merry, Gentlemen (Solo Guitar)",
-      "original": "God Rest Ye Merry, Gentlemen (Solo Guitar)",
+      "officialZh": "上帝赐福予诸位绅士",
+      "officialEn": "God Rest Ye Merry, Gentlemen",
+      "original": "God Rest Ye Merry, Gentlemen",
       "originalLang": "English",
       "catalogOpus": "Traditional"
     },
@@ -3030,8 +3030,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-o-holy-night",
     "slug": "o-holy-night-guitar",
     "instrument": "guitar",
-    "titleZh": "圣善夜（阿道夫·亚当独奏吉他）",
-    "titleEn": "O Holy Night (Solo Guitar)",
+    "titleZh": "圣善夜",
+    "titleEn": "O Holy Night",
     "composer": "阿道夫·亚当 Adolphe Charles Adam",
     "category": "beginner",
     "difficulty": 3,
@@ -3067,11 +3067,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "圣善夜",
-        "O Holy Night (Solo Guitar)"
+        "O Holy Night"
       ],
-      "officialZh": "圣善夜（阿道夫·亚当独奏吉他）",
-      "officialEn": "O Holy Night (Solo Guitar)",
-      "original": "O Holy Night (Solo Guitar)",
+      "officialZh": "圣善夜",
+      "officialEn": "O Holy Night",
+      "original": "Cantique de Noël (O Holy Night)",
       "originalLang": "English",
       "catalogOpus": "Cantique de Noël"
     },
@@ -3088,9 +3088,9 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-when-the-saints",
     "slug": "when-the-saints-go-marching-in-guitar",
     "instrument": "guitar",
-    "titleZh": "圣徒进行曲（传统爵士指弹版）",
-    "titleEn": "When the Saints Go Marching In (Solo Guitar)",
-    "composer": "传统民谣与爵士圣咏 Traditional",
+    "titleZh": "圣徒进行曲",
+    "titleEn": "When the Saints Go Marching In",
+    "composer": "传统民谣 Traditional",
     "category": "beginner",
     "difficulty": 3,
     "difficultyLabel": "3 级",
@@ -3125,11 +3125,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "圣徒进行曲",
-        "When the Saints Go Marching In (Solo Guitar)"
+        "When the Saints Go Marching In"
       ],
-      "officialZh": "圣徒进行曲（传统爵士指弹版）",
-      "officialEn": "When the Saints Go Marching In (Solo Guitar)",
-      "original": "When the Saints Go Marching In (Solo Guitar)",
+      "officialZh": "圣徒进行曲",
+      "officialEn": "When the Saints Go Marching In",
+      "original": "When the Saints Go Marching In",
       "originalLang": "English",
       "catalogOpus": "Traditional"
     },
@@ -3146,8 +3146,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-joy-to-the-world",
     "slug": "joy-to-the-world-guitar",
     "instrument": "guitar",
-    "titleZh": "普世欢腾（亨德尔风格独奏吉他）",
-    "titleEn": "Joy to the World (Solo Guitar)",
+    "titleZh": "普世欢腾",
+    "titleEn": "Joy to the World",
     "composer": "格奥尔格·弗里德里希·亨德尔 George Frideric Handel",
     "category": "beginner",
     "difficulty": 3,
@@ -3183,11 +3183,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "普世欢腾",
-        "Joy to the World (Solo Guitar)"
+        "Joy to the World"
       ],
-      "officialZh": "普世欢腾（亨德尔风格独奏吉他）",
-      "officialEn": "Joy to the World (Solo Guitar)",
-      "original": "Joy to the World (Solo Guitar)",
+      "officialZh": "普世欢腾",
+      "officialEn": "Joy to the World",
+      "original": "Joy to the World",
       "originalLang": "English",
       "catalogOpus": "Traditional / Handel"
     },
@@ -3204,8 +3204,8 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gbg-bonaparte-rhine",
     "slug": "bonaparte-crossing-the-rhine-guitar",
     "instrument": "guitar",
-    "titleZh": "波拿巴渡莱茵河（爱尔兰进行曲指弹）",
-    "titleEn": "Bonaparte Crossing the Rhine (Irish March Guitar)",
+    "titleZh": "波拿巴渡莱茵河",
+    "titleEn": "Bonaparte Crossing the Rhine",
     "composer": "爱尔兰传统民谣 Traditional Irish",
     "category": "beginner",
     "difficulty": 3,
@@ -3248,11 +3248,11 @@ export const GUITAR_BEGINNER_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "popular": [
         "波拿巴渡莱茵河",
-        "Bonaparte Crossing the Rhine (Irish March Guitar)"
+        "Bonaparte Crossing the Rhine"
       ],
-      "officialZh": "波拿巴渡莱茵河（爱尔兰进行曲指弹）",
-      "officialEn": "Bonaparte Crossing the Rhine (Irish March Guitar)",
-      "original": "Bonaparte Crossing the Rhine (Irish March Guitar)",
+      "officialZh": "波拿巴渡莱茵河",
+      "officialEn": "Bonaparte Crossing the Rhine",
+      "original": "Bonaparte Crossing the Rhine",
       "originalLang": "English",
       "catalogOpus": "Traditional Irish March"
     },

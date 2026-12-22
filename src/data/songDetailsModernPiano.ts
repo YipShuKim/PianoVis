@@ -464,8 +464,8 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "ost-butterfly-lovers": {
     names: {
       popular: ["梁祝"],
-      officialZh: "梁山伯与祝英台（钢琴改编版）",
-      officialEn: "The Butterfly Lovers (Clayderman arr.)",
+      officialZh: "梁山伯与祝英台",
+      officialEn: "The Butterfly Lovers",
       original: "梁山伯与祝英台",
       originalLang: "中文",
       catalogOpus: "何占豪/陈钢原作 · 克莱德曼改编",

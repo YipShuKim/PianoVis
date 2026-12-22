@@ -2,7 +2,13 @@ import type * as THREE from 'three';
 
 export const VIOLIN_MODEL_URL = '/models/violin/violin.glb';
 export const BOW_MODEL_URL = '/models/violin/bow.glb';
+export const VIOLIN_LEFT_HAND_MODEL_URL = '/models/hands/left.glb';
+export const VIOLIN_RIGHT_HAND_MODEL_URL = '/models/hands/right.glb';
 export const VIOLIN_MODEL_URLS = [VIOLIN_MODEL_URL, BOW_MODEL_URL] as const;
+export const VIOLIN_HAND_MODEL_URLS = [
+  VIOLIN_LEFT_HAND_MODEL_URL,
+  VIOLIN_RIGHT_HAND_MODEL_URL,
+] as const;
 
 export const MODEL_CACHE_NAME = 'pianovis-models-v1';
 export const VIOLIN_SCORE_CACHE_NAME = 'pianovis-violin-scores-v1';
@@ -27,12 +33,19 @@ export interface LoadViolinScoreOptions {
 }
 
 type GltfLoaderClass = typeof import('three/examples/jsm/loaders/GLTFLoader.js').GLTFLoader;
+type SkeletonCloneFn = typeof import('three/examples/jsm/utils/SkeletonUtils.js').clone;
 
 let gltfLoaderClassPromise: Promise<GltfLoaderClass> | null = null;
+let skeletonCloneFn: SkeletonCloneFn | null = null;
+let skeletonClonePromise: Promise<SkeletonCloneFn> | null = null;
 let violinTemplate: THREE.Group | null = null;
 let violinTemplatePromise: Promise<THREE.Group> | null = null;
 let bowTemplate: THREE.Group | null = null;
 let bowTemplatePromise: Promise<THREE.Group> | null = null;
+let leftHandTemplate: THREE.Group | null = null;
+let leftHandTemplatePromise: Promise<THREE.Group> | null = null;
+let rightHandTemplate: THREE.Group | null = null;
+let rightHandTemplatePromise: Promise<THREE.Group> | null = null;
 let inFlightPreloadModelsPromise: Promise<void> | null = null;
 let swInvalidationListenerInstalled = false;
 
@@ -128,6 +141,24 @@ function isValidJsonScoreResponse(response: Response): boolean {
   const ct = (response.headers.get('content-type') || '').toLowerCase();
   if (ct.includes('text/html')) return false;
   return !ct || ct.includes('json') || ct.includes('octet-stream');
+}
+
+function loadSkeletonCloneFn(): Promise<SkeletonCloneFn> {
+  if (skeletonCloneFn) {
+    return Promise.resolve(skeletonCloneFn);
+  }
+  if (!skeletonClonePromise) {
+    skeletonClonePromise = import('three/examples/jsm/utils/SkeletonUtils.js')
+      .then((mod) => {
+        skeletonCloneFn = mod.clone;
+        return mod.clone;
+      })
+      .catch((err) => {
+        skeletonClonePromise = null;
+        throw err;
+      });
+  }
+  return skeletonClonePromise;
 }
 
 function loadGltfLoaderClass(): Promise<GltfLoaderClass> {
@@ -341,6 +372,74 @@ export function cloneModelSharingResources(group: THREE.Group): THREE.Group {
 }
 
 /**
+ * Clones a cached skinned GLB template (e.g. `left.glb` / `right.glb`) via lazily loaded
+ * `SkeletonUtils.clone` so every mounted stage gets independent bones, `Skeleton`, and
+ * `Material` instances while sharing GPU `BufferGeometry` buffers and `Texture` maps.
+ */
+export function cloneSkinnedViolinModelSharingResources(group: THREE.Group): THREE.Group {
+  if (!skeletonCloneFn) {
+    throw new Error('SkeletonUtils not loaded; await getCachedViolinHandTemplate() first.');
+  }
+  const cloned = skeletonCloneFn(group) as THREE.Group;
+  cloned.userData = {
+    ...group.userData,
+    pianovisSharedTemplate: false,
+    pianovisClonedInstance: true,
+  };
+
+  cloned.traverse((node) => {
+    const maybeMesh = node as THREE.Mesh;
+    if (!maybeMesh.material) return;
+    if (Array.isArray(maybeMesh.material)) {
+      maybeMesh.material = maybeMesh.material.map((mat) =>
+        mat ? cloneSingleMaterial(mat) : mat,
+      );
+    } else {
+      maybeMesh.material = cloneSingleMaterial(maybeMesh.material);
+    }
+  });
+
+  return cloned;
+}
+
+/**
+ * Fetches `/models/hands/left.glb` or `/models/hands/right.glb` via `pianovis-models-v1`
+ * CacheStorage (rejecting HTML payloads) and parses it ONCE into a singleton template.
+ * Always clone via `cloneSkinnedViolinModelSharingResources(template)` before animating bones.
+ */
+export function getCachedViolinHandTemplate(
+  hand: 'left' | 'right',
+  options?: LoadViolinModelOptions,
+): Promise<THREE.Group> {
+  const isLeft = hand === 'left';
+  const existing = isLeft ? leftHandTemplate : rightHandTemplate;
+  if (existing) {
+    return Promise.resolve(existing);
+  }
+  const existingPromise = isLeft ? leftHandTemplatePromise : rightHandTemplatePromise;
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const url = isLeft ? VIOLIN_LEFT_HAND_MODEL_URL : VIOLIN_RIGHT_HAND_MODEL_URL;
+  const promise = Promise.all([loadSkeletonCloneFn(), loadModelTemplateOnce(url, options)])
+    .then(([, tpl]) => {
+      if (isLeft) leftHandTemplate = tpl;
+      else rightHandTemplate = tpl;
+      return tpl;
+    })
+    .catch((err) => {
+      if (isLeft && leftHandTemplatePromise === promise) leftHandTemplatePromise = null;
+      if (!isLeft && rightHandTemplatePromise === promise) rightHandTemplatePromise = null;
+      throw err;
+    });
+
+  if (isLeft) leftHandTemplatePromise = promise;
+  else rightHandTemplatePromise = promise;
+  return promise;
+}
+
+/**
  * Fetches `/models/violin/violin.glb` via `pianovis-models-v1` CacheStorage (falling back to
  * `fetch`) and parses it with `GLTFLoader` ONCE into a module-level singleton template.
  * Clone instances via `cloneModelSharingResources(template)` before mounting into a scene.
@@ -549,6 +648,10 @@ function ensureServiceWorkerCacheInvalidationListener(): void {
         violinTemplatePromise = null;
         bowTemplate = null;
         bowTemplatePromise = null;
+        leftHandTemplate = null;
+        leftHandTemplatePromise = null;
+        rightHandTemplate = null;
+        rightHandTemplatePromise = null;
       }
     });
   } catch {
@@ -704,6 +807,10 @@ export function clearViolinRuntimeCachesForTest(): void {
   violinTemplatePromise = null;
   bowTemplate = null;
   bowTemplatePromise = null;
+  leftHandTemplate = null;
+  leftHandTemplatePromise = null;
+  rightHandTemplate = null;
+  rightHandTemplatePromise = null;
   inFlightPreloadModelsPromise = null;
   inFlightModelBytes.clear();
   inMemoryScoreLru.clear();

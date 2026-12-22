@@ -13,6 +13,8 @@ import type {
 import { DEFAULT_VIOLIN_SETTINGS } from '../../types/violin';
 import { ViolinBow3D } from './ViolinBow3D';
 import { ViolinGeometry3D, clamp } from './ViolinGeometry3D';
+import { ViolinHands3D } from './ViolinHands3D';
+import { createDefaultBowFrogFrame, type ViolinBowFrogFrame } from './violinHandSolver';
 import { ViolinHighway3D } from './ViolinHighway3D';
 
 const USER_ZOOM_MIN = 0.42;
@@ -46,6 +48,12 @@ export class ViolinSceneManager {
   private readonly violin: ViolinGeometry3D;
   private readonly bow: ViolinBow3D;
   private readonly highway: ViolinHighway3D;
+  private readonly hands: ViolinHands3D;
+  private readonly tmpBowMatrix = new THREE.Matrix4();
+  private readonly tmpBowPos = new THREE.Vector3();
+  private readonly tmpBowQuat = new THREE.Quaternion();
+  private readonly tmpBowScale = new THREE.Vector3();
+  private readonly tmpBowFrogFrame: ViolinBowFrogFrame = createDefaultBowFrogFrame();
 
   private readonly stageMesh: THREE.Mesh;
   private readonly stageGeo: THREE.CircleGeometry;
@@ -238,8 +246,13 @@ export class ViolinSceneManager {
     this.violin = new ViolinGeometry3D(maxAnisotropy, onModelLoaded);
     this.bow = new ViolinBow3D(maxAnisotropy, onModelLoaded);
     this.highway = new ViolinHighway3D(maxAnisotropy);
-    this.instrumentRoot.add(this.violin.group, this.bow.group, this.highway.group);
+    this.hands = new ViolinHands3D(onModelLoaded);
+    this.instrumentRoot.add(this.violin.group, this.bow.group, this.highway.group, this.hands.group);
     this.scene.add(this.instrumentRoot);
+    if (typeof window !== 'undefined') {
+      (window as unknown as Record<string, unknown>).__VIOLIN_HANDS_AUDIT__ = () =>
+        this.hands.getAuditSnapshot();
+    }
 
     // Initialize default camera preset ('third-person') immediately
     this.updateCameraTargets(DEFAULT_VIOLIN_SETTINGS);
@@ -406,6 +419,7 @@ export class ViolinSceneManager {
     this.violin.setTheme(theme);
     this.bow.setTheme(theme);
     this.highway.setTheme(theme);
+    this.hands.setTheme(theme);
     this.requestRender();
   }
 
@@ -861,6 +875,40 @@ export class ViolinSceneManager {
     }
   }
 
+  private extractBowFrogFrame(
+    isPlaying: boolean,
+    activePlans: ViolinNotePlan[],
+    manualNotes: ManualViolinNote[],
+  ): ViolinBowFrogFrame | null {
+    const bowPivot = this.bow.group.children.find(
+      (c): c is THREE.Group => (c as THREE.Group).isGroup === true,
+    );
+    const bowAssembly = bowPivot?.children.find(
+      (c): c is THREE.Group => (c as THREE.Group).isGroup === true,
+    );
+    if (!bowPivot || !bowAssembly) return null;
+
+    bowPivot.updateMatrix();
+    bowAssembly.updateMatrix();
+    this.tmpBowMatrix.multiplyMatrices(bowPivot.matrix, bowAssembly.matrix);
+    this.tmpBowMatrix.decompose(this.tmpBowPos, this.tmpBowQuat, this.tmpBowScale);
+
+    const frame = this.tmpBowFrogFrame;
+    frame.assemblyPos.x = this.tmpBowPos.x;
+    frame.assemblyPos.y = this.tmpBowPos.y;
+    frame.assemblyPos.z = this.tmpBowPos.z;
+    frame.assemblyQuat.x = this.tmpBowQuat.x;
+    frame.assemblyQuat.y = this.tmpBowQuat.y;
+    frame.assemblyQuat.z = this.tmpBowQuat.z;
+    frame.assemblyQuat.w = this.tmpBowQuat.w;
+    const primary = activePlans[0];
+    frame.isPizzicato = Boolean(primary && primary.articulation === 'pizzicato');
+    frame.isBowing =
+      ((isPlaying && activePlans.length > 0) || manualNotes.length > 0) && !frame.isPizzicato;
+    frame.velocity = primary ? primary.velocity : manualNotes.length > 0 ? 0.78 : 0.4;
+    return frame;
+  }
+
   private collectActivePlans(currentBeat: number): ViolinNotePlan[] {
     this.activePlansBuffer.length = 0;
     const plans = this.latestPlans;
@@ -917,6 +965,20 @@ export class ViolinSceneManager {
       this.latestManualNotes,
       settings,
       this.latestPlans,
+    );
+
+    const bowFrogFrame = this.extractBowFrogFrame(
+      isPlaying,
+      activePlans,
+      this.latestManualNotes,
+    );
+    const handsAnimating = this.hands.update(
+      dt,
+      isPlaying,
+      activePlans,
+      this.latestManualNotes,
+      settings,
+      bowFrogFrame,
     );
 
     const highwayAnimating = this.highway.update(
@@ -1018,6 +1080,7 @@ export class ViolinSceneManager {
       isPlaying ||
       violinAnimating ||
       bowAnimating ||
+      handsAnimating ||
       (isPlaying && highwayAnimating) ||
       lightAnimating ||
       userMoving ||
@@ -1062,6 +1125,10 @@ export class ViolinSceneManager {
     this.violin.dispose();
     this.bow.dispose();
     this.highway.dispose();
+    this.hands.dispose();
+    if (typeof window !== 'undefined') {
+      delete (window as unknown as Record<string, unknown>).__VIOLIN_HANDS_AUDIT__;
+    }
     this.stageGeo.dispose();
     this.stageMat.dispose();
     this.scene.environment = null;

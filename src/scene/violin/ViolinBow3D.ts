@@ -22,6 +22,7 @@ import {
   REFERENCE_BOW_SPEED,
   createInitialBowKinematicState,
   sampleBowWeightProfile,
+  selectActiveBowStroke,
   stepBowKinematics,
   type BowKinematicState,
 } from '../../utils/violinBowPhysics';
@@ -328,8 +329,11 @@ export class ViolinBow3D {
     let inRetakeArc = false;
     let prevU = this.currentU;
 
-    // Look ahead across allPlans for upcoming stroke & previous stroke end beat (for airborne circular retakes)
-    let primaryPlan: ViolinNotePlan | null = hasPlans ? activePlans[0] : null;
+    // Select the active chronological stroke covering currentBeat so overlapping sustained
+    // voices never pin the bow to an old stroke while another string re-articulates.
+    const primaryPlan: ViolinNotePlan | null = hasPlans
+      ? selectActiveBowStroke(currentBeat, activePlans, allPlans)
+      : null;
     let nextStrokePlan: ViolinNotePlan | null = null;
     let prevStrokeEndBeat: number | null = null;
     this.subNoteBoundsBuffer.length = 0;
@@ -359,7 +363,7 @@ export class ViolinBow3D {
             }
             continue;
           }
-          if (p.bowStrokeStartBeat >= curStrokeEnd - 0.05) {
+          if (p.bowStrokeId > curStrokeId && p.bowStrokeStartBeat >= curStrokeEnd - 0.05) {
             nextStrokePlan = p;
             break;
           }
@@ -429,7 +433,10 @@ export class ViolinBow3D {
       bowDir = primaryPlan.bowDirection;
       activeColorHex =
         VIOLIN_STRING_COLORS[Math.round(clamp(targetStringFloat, 0, 3)) as ViolinStringIndex];
-      isPizzicato = primaryPlan.articulation === 'pizzicato';
+      isPizzicato = activePlans.every((p) => p.articulation === 'pizzicato');
+      const isTremolo =
+        primaryPlan.articulation === 'tremolo' &&
+        activePlans.some((p) => p.articulation === 'tremolo');
 
       const step = stepBowKinematics(this.kinematicState, {
         dt,
@@ -447,7 +454,7 @@ export class ViolinBow3D {
       inRetakeArc = step.inRetakeArc;
       targetLiftY = step.targetLiftY;
 
-      if (primaryPlan.articulation === 'tremolo' && step.physics && !inRetakeArc) {
+      if (isTremolo && step.physics && !inRetakeArc) {
         targetU = 0.68 + Math.sin(elapsedTime * 34) * (0.08 + step.physics.strokeFraction * 0.12);
         const uRate = 1 - Math.exp(-dt / 0.032);
         this.currentU += (targetU - this.currentU) * uRate;

@@ -34,6 +34,7 @@ const {
 
 const {
   createInitialBowKinematicState,
+  selectActiveBowStroke,
   stepBowKinematics,
 } = await import(
   `data:text/javascript;base64,${Buffer.from(bowPhysicsOut[0].contents).toString('base64')}`
@@ -439,6 +440,8 @@ function simulateBowOverPlans(plans, bpm, maxBeats = Infinity) {
 
   let onStringBackwardJumps = 0;
   let onStringTeleports = 0;
+  let maxStallRunFrames = 0;
+  let curStallRunFrames = 0;
   const firstViolationSamples = [];
   const retakePeakLiftByStrokeId = new Map();
   let prevU = null;
@@ -448,15 +451,15 @@ function simulateBowOverPlans(plans, bpm, maxBeats = Infinity) {
   let activeRetakeTarget = -1;
 
   for (let beat = 0; beat <= endBeat; beat += beatStep) {
-    let primary = null;
+    const activePlans = [];
     for (let i = 0; i < sorted.length; i++) {
       const p = sorted[i];
-      if (p.startBeat > beat + 0.01) break;
-      if (p.startBeat + p.durationBeats >= beat - 0.01) {
-        primary = p;
-        break;
+      if (p.startBeat > beat + 0.02) break;
+      if (p.startBeat + p.durationBeats >= beat - 0.02) {
+        activePlans.push(p);
       }
     }
+    const primary = activePlans.length > 0 ? selectActiveBowStroke(beat, activePlans, sorted) : null;
 
     let nextStroke = null;
     let prevStrokeEndBeat = null;
@@ -472,7 +475,7 @@ function simulateBowOverPlans(plans, bpm, maxBeats = Infinity) {
           }
           continue;
         }
-        if (p.bowStrokeStartBeat >= primary.bowStrokeEndBeat - 0.05) {
+        if (p.bowStrokeId > primary.bowStrokeId && p.bowStrokeStartBeat >= primary.bowStrokeEndBeat - 0.05) {
           nextStroke = p;
           break;
         }
@@ -506,6 +509,7 @@ function simulateBowOverPlans(plans, bpm, maxBeats = Infinity) {
     }
 
     if (primary) {
+      const wasFirstNote = prevStrokeId === -1;
       if (primary.bowStrokeId !== prevStrokeId) {
         if (primary.bowRetakeBefore && activeRetakeTarget === primary.bowStrokeId) {
           retakePeakLiftByStrokeId.set(primary.bowStrokeId, maxLiftDuringTransition);
@@ -516,12 +520,17 @@ function simulateBowOverPlans(plans, bpm, maxBeats = Infinity) {
         prevDir = primary.bowDirection;
       }
 
+      const isPizz = activePlans.every((p) => p.articulation === 'pizzicato');
+      const isTrem =
+        primary.articulation === 'tremolo' && activePlans.some((p) => p.articulation === 'tremolo');
+
       if (
+        !wasFirstNote &&
         prevU !== null &&
         !out.inRetakeArc &&
         out.liftY < 0.03 &&
-        primary.articulation !== 'tremolo' &&
-        primary.articulation !== 'pizzicato' &&
+        !isTrem &&
+        !isPizz &&
         prevDir === primary.bowDirection
       ) {
         const du = out.u - prevU;
@@ -538,12 +547,31 @@ function simulateBowOverPlans(plans, bpm, maxBeats = Infinity) {
           }
         }
       }
+
+      if (!wasFirstNote && prevU !== null) {
+        const speed = Math.abs(out.u - prevU) / dt;
+        const isBowedActive = !isPizz && !isTrem && !out.inRetakeArc && primary.bowStrokeType !== 'hooked';
+        if (isBowedActive && speed < 0.025) {
+          curStallRunFrames++;
+          if (curStallRunFrames > maxStallRunFrames) maxStallRunFrames = curStallRunFrames;
+        } else {
+          curStallRunFrames = 0;
+        }
+      }
+    } else {
+      curStallRunFrames = 0;
     }
 
     prevU = out.u;
   }
 
-  return { onStringBackwardJumps, onStringTeleports, firstViolationSamples, retakePeakLiftByStrokeId };
+  return {
+    onStringBackwardJumps,
+    onStringTeleports,
+    maxStallSec: maxStallRunFrames * dt,
+    firstViolationSamples,
+    retakePeakLiftByStrokeId,
+  };
 }
 
 test('pachelbel-canon-violin Bar 1 alternates down/up cleanly and all 593 notes have zero on-string jumps', () => {
@@ -724,5 +752,191 @@ test('real-score bow kinematic simulation has zero on-string teleports across Ba
       0,
       `${c.file}: unexpected on-string teleports: ${JSON.stringify(sim.firstViolationSamples)}`,
     );
+    assert.ok(
+      sim.maxStallSec < 0.15,
+      `${c.file}: unexpected bow stall of ${sim.maxStallSec.toFixed(3)}s`,
+    );
   }
+});
+
+test('Viva La Vida bars 18-26 and full score maintain continuous non-stalling bow travel across sustained double-stops', () => {
+  const score = JSON.parse(
+    fs.readFileSync(path.join(SCORES_DIR, 'vmp-coldplay-viva-la-vida.json'), 'utf8'),
+  );
+  const bpm = 138;
+  const plans = planViolinPerformance(score.notes, {
+    tempoBpm: bpm,
+    category: 'pop',
+    timeSignature: { numerator: 4, denominator: 4 },
+    pickupBeats: score.pickupBeats,
+    sourceRepo: score.sourceRepo,
+    bowingSource: score.bowingSource,
+  });
+
+  // 1. Stroke intervals across the entire score must never overlap chronologically
+  const strokesById = new Map();
+  for (const p of plans) {
+    if (!strokesById.has(p.bowStrokeId)) {
+      strokesById.set(p.bowStrokeId, {
+        id: p.bowStrokeId,
+        start: p.bowStrokeStartBeat,
+        end: p.bowStrokeEndBeat,
+        dir: p.bowDirection,
+      });
+    }
+  }
+  const orderedStrokes = [...strokesById.values()].sort((a, b) => a.id - b.id);
+  for (let i = 1; i < orderedStrokes.length; i++) {
+    assert.ok(
+      orderedStrokes[i - 1].end <= orderedStrokes[i].start + 1e-4,
+      `Stroke ${orderedStrokes[i - 1].id} (${orderedStrokes[i - 1].start}..${orderedStrokes[i - 1].end}) overlapped next stroke ${orderedStrokes[i].id} starting at ${orderedStrokes[i].start}`,
+    );
+  }
+
+  // 2. Full-song simulation (including Bar 18-26 ostinato+sustain & 28-beat pedal at Bar 97-103)
+  const fullSim = simulateBowOverPlans(plans, bpm);
+  assert.equal(fullSim.onStringBackwardJumps, 0);
+  assert.equal(fullSim.onStringTeleports, 0);
+  assert.ok(
+    fullSim.maxStallSec < 0.15,
+    `Viva La Vida full score stalled for ${fullSim.maxStallSec.toFixed(3)}s`,
+  );
+
+  // 3. Detailed Bar 18-26 (beats 68..104) verification: bow must switch direction cleanly
+  //    on overlapping re-articulations and maintain continuous healthy velocity throughout.
+  const sorted = [...plans].sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
+  const state = createInitialBowKinematicState();
+  const dt = 1 / 60;
+  const beatStep = (bpm / 60) * dt;
+  let prevU = state.currentU;
+  let bar18to26ActiveFrames = 0;
+  let bar18to26MovingFrames = 0;
+  let bar18to26DirectionChanges = 0;
+  let lastBarDir = null;
+
+  for (let beat = 64; beat <= 104; beat += beatStep) {
+    const activePlans = [];
+    for (let i = 0; i < sorted.length; i++) {
+      const p = sorted[i];
+      if (p.startBeat > beat + 0.02) break;
+      if (p.startBeat + p.durationBeats >= beat - 0.02) activePlans.push(p);
+    }
+    const primary = activePlans.length > 0 ? selectActiveBowStroke(beat, activePlans, sorted) : null;
+    let nextStroke = null;
+    if (primary) {
+      for (let i = 0; i < sorted.length; i++) {
+        const p = sorted[i];
+        if (p.bowStrokeId > primary.bowStrokeId && p.bowStrokeStartBeat >= primary.bowStrokeEndBeat - 0.05) {
+          nextStroke = p;
+          break;
+        }
+      }
+    }
+    const out = stepBowKinematics(state, {
+      dt,
+      currentBeat: beat,
+      effectiveBpm: bpm,
+      isPlaying: true,
+      primaryStroke: primary,
+      nextStroke,
+      prevStrokeEndBeat: null,
+    });
+    if (beat >= 68 && primary) {
+      bar18to26ActiveFrames++;
+      const speed = Math.abs(out.u - prevU) / dt;
+      if (speed >= 0.05) bar18to26MovingFrames++;
+      if (lastBarDir !== null && out.bowDirection !== lastBarDir) {
+        bar18to26DirectionChanges++;
+      }
+      lastBarDir = out.bowDirection;
+    }
+    prevU = out.u;
+  }
+
+  assert.ok(bar18to26ActiveFrames > 400);
+  assert.ok(
+    bar18to26MovingFrames / bar18to26ActiveFrames >= 0.94,
+    `Expected >=94% actively moving frames in Bars 18-26, got ${(
+      (bar18to26MovingFrames / bar18to26ActiveFrames) *
+      100
+    ).toFixed(1)}%`,
+  );
+  assert.ok(
+    bar18to26DirectionChanges >= 30,
+    `Expected active alternating bow reversals across Bars 18-26, got ${bar18to26DirectionChanges}`,
+  );
+});
+
+test('polyphonic fugues, fantasias, concertos, asymmetric rhythms, and pause damping have zero bow freezes or teleports', () => {
+  const polyCases = [
+    { file: 'vcl-bach-bwv1005-2-fuga.json', bpm: 136, cat: 'classical', ts: { numerator: 2, denominator: 2 }, maxBeats: 160 },
+    { file: 'vcl-telemann-fantasia-3-presto.json', bpm: 132, cat: 'classical', ts: { numerator: 3, denominator: 8 }, maxBeats: 120 },
+    { file: 'vcl-beethoven-concerto-op61-2.json', bpm: 48, cat: 'classical', ts: { numerator: 4, denominator: 4 }, maxBeats: 220 },
+    { file: 'vmp-hes-a-pirate.json', bpm: 152, cat: 'ost', ts: { numerator: 6, denominator: 8 }, maxBeats: 120 },
+    { file: 'vmp-one-summers-day.json', bpm: 84, cat: 'ost', ts: { numerator: 4, denominator: 4 }, maxBeats: 120 },
+  ];
+
+  for (const c of polyCases) {
+    const score = JSON.parse(fs.readFileSync(path.join(SCORES_DIR, c.file), 'utf8'));
+    const plans = planViolinPerformance(score.notes, {
+      tempoBpm: c.bpm,
+      category: c.cat,
+      timeSignature: c.ts,
+      pickupBeats: score.pickupBeats,
+      sourceRepo: score.sourceRepo,
+      bowingSource: score.bowingSource,
+    });
+    const sim = simulateBowOverPlans(plans, c.bpm, c.maxBeats);
+    assert.equal(
+      sim.onStringBackwardJumps,
+      0,
+      `${c.file}: unexpected on-string backward jumps: ${JSON.stringify(sim.firstViolationSamples)}`,
+    );
+    assert.equal(
+      sim.onStringTeleports,
+      0,
+      `${c.file}: unexpected on-string teleports: ${JSON.stringify(sim.firstViolationSamples)}`,
+    );
+    assert.ok(
+      sim.maxStallSec < 0.15,
+      `${c.file}: unexpected bow freeze of ${sim.maxStallSec.toFixed(3)}s`,
+    );
+  }
+
+  // Pause stillness invariant: once paused at a fixed beat, bow position u freezes immediately
+  const simplePlans = planViolinPerformance(
+    [makeNote('p0', 69, 0, 2.0, 0.8), makeNote('p1', 71, 2.0, 2.0, 0.8)],
+    { tempoBpm: 96, category: 'classical' },
+  );
+  const pauseState = createInitialBowKinematicState();
+  const playingStep = stepBowKinematics(pauseState, {
+    dt: 1 / 60,
+    currentBeat: 0.5,
+    effectiveBpm: 96,
+    isPlaying: true,
+    primaryStroke: simplePlans[0],
+    nextStroke: simplePlans[1],
+    prevStrokeEndBeat: null,
+  });
+  const paused1 = stepBowKinematics(pauseState, {
+    dt: 1 / 60,
+    currentBeat: 0.5,
+    effectiveBpm: 96,
+    isPlaying: false,
+    primaryStroke: simplePlans[0],
+    nextStroke: simplePlans[1],
+    prevStrokeEndBeat: null,
+  });
+  const paused2 = stepBowKinematics(pauseState, {
+    dt: 1 / 60,
+    currentBeat: 0.5,
+    effectiveBpm: 96,
+    isPlaying: false,
+    primaryStroke: simplePlans[0],
+    nextStroke: simplePlans[1],
+    prevStrokeEndBeat: null,
+  });
+  assert.equal(paused1.suppressFriction, true);
+  assert.equal(paused1.u, playingStep.u);
+  assert.equal(paused2.u, playingStep.u);
 });

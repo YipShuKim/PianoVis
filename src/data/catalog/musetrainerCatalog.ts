@@ -1173,7 +1173,7 @@ export const MUSETRAINER_CATALOG: SongCatalogEntry[] = [
   },
   {
     id: 'hungarian-sonata',
-    titleZh: '匈牙利奏鸣曲 (秋日私语风格)',
+    titleZh: '匈牙利奏鸣曲',
     titleEn: 'Hungarian Sonata',
     composer: '保罗·德·塞内维尔 Paul de Senneville',
     category: 'modern',

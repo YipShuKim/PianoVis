@@ -152,6 +152,12 @@ export const ViolinSettingsDrawer: React.FC<ViolinSettingsDrawerProps> = React.m
                   onToggle={() => onUpdateSettings({ showBow: !settings.showBow })}
                 />
                 <ViolinToggleRow
+                  label={vt.showHands}
+                  desc={vt.showHandsDesc}
+                  checked={settings.showHands}
+                  onToggle={() => onUpdateSettings({ showHands: !settings.showHands })}
+                />
+                <ViolinToggleRow
                   label={vt.showFingerMarkers}
                   desc={vt.showFingerMarkersDesc}
                   checked={settings.showFingerMarkers}

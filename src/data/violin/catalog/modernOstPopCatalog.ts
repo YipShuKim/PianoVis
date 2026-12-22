@@ -125,7 +125,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-fairytale-rybak",
     "slug": "alexander-rybak-fairytale-violin",
     "instrument": "violin",
-    "titleZh": "童话（欧洲歌唱大赛小提琴冠军曲）",
+    "titleZh": "童话（Fairytale）",
     "titleEn": "Fairytale",
     "composer": "亚历山大·雷巴克 Alexander Rybak",
     "category": "modern",
@@ -233,9 +233,9 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-beethoven-virus",
     "slug": "beethoven-virus-violin",
     "instrument": "violin",
-    "titleZh": "贝多芬病毒（电小提琴跨界名曲）",
+    "titleZh": "贝多芬病毒（Beethoven Virus）",
     "titleEn": "Beethoven Virus",
-    "composer": "戴安娜·邦切娃 / BanYa (改编自贝多芬)",
+    "composer": "戴安娜·邦切娃 Diana Boncheva / BanYa (改编自贝多芬)",
     "category": "modern",
     "difficulty": 7,
     "difficultyLabel": "7 级",
@@ -246,11 +246,11 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
       "denominator": 4
     },
     "keySignature": {
-      "tonic": "C",
-      "mode": "major",
+      "tonic": "A",
+      "mode": "minor",
       "sharps": 0,
-      "labelZh": "C 大调",
-      "labelEn": "C Major"
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
     },
     "pickupBeats": 0,
     "totalBeats": 246.75,
@@ -258,7 +258,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "description": "保加利亚小提琴家戴安娜·邦切娃风靡全球的电小提琴跨界炫技曲，将贝多芬《悲怆奏鸣曲》第三乐章回旋主题化作疾风骤雨的现代分弓风暴。",
     "techniqueFocus": [
       "高速十六分音符紧凑分弓（Détaché）与小跳弓（Spiccato）切换",
-      "c 小调自然音阶与和声小调增二度（A♭–B♮）的指距精准拉伸",
+      "a 小调转 c 小调半音经过句与和声小调增二度指距精准拉伸",
       "高把位快速琶音过弦中的左右手严密同步"
     ],
     "accentColor": "#ec4899",
@@ -276,10 +276,10 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     },
     "year": "2001",
     "eraOrStyle": "现代电小提琴跨界炫技 · Electric Violin Crossover",
-    "detailedIntro": "《贝多芬病毒》（Beethoven Virus）由韩国音乐团队 BanYa 联合保加利亚小提琴家戴安娜·邦切娃（Diana Boncheva）改编自贝多芬《c 小调第八钢琴奏鸣曲“悲怆”》第三乐章回旋曲，是当代电小提琴与古典跨界舞台最具代表性的燃曲之一。全曲在高速律动下穿插密集的十六分音符模进、和声小调特征音程以及冲上 E 弦高把位的凌厉琶音，对右手手腕灵敏度与左手颗粒感极具锻炼价值。",
+    "detailedIntro": "《贝多芬病毒》（Beethoven Virus）由韩国音乐团队 BanYa 联合保加利亚小提琴家戴安娜·邦切娃（Diana Boncheva）改编自贝多芬《c 小调第八钢琴奏鸣曲“悲怆”》第三乐章回旋曲，是当代电小提琴与古典跨界舞台最具代表性的燃曲之一。本独奏谱忠实呈现经典电小提琴版的调性布局：以凌厉的 a 小调开篇，在密集十六分音符模进与和声小调增二度（F–G♯）乐句之后，于尾声高潮向上移调小三度转入辉煌的 c 小调冲刺收束。",
     "practiceTips": [
       "高速十六分音符跑动切忌用大臂僵硬拉锯，应将弓段锁定在中弓平衡点附近约 6–8 厘米区间，依靠手腕小幅弹性驱动。",
-      "遇到 c 和声小调的 A♭ 与还原 B 增二度指距时，提前将 1 指后撤或 2/3 指舒展到位，防止快速经过句音准偏窄。",
+      "前半段 a 和声小调的 F–G♯ 以及尾声转调至 c 小调后的 A♭–B♮ 增二度指距须提前舒展到位，防止快速经过句音准偏窄。",
       "先以原速 65% 的附点变奏节奏慢练跨弦琶音，确认左手按指比右手换弓早到一瞬间后再逐步提速。"
     ]
   },
@@ -395,8 +395,8 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-shostakovich-five-pieces",
     "slug": "shostakovich-five-pieces-violin",
     "instrument": "violin",
-    "titleZh": "双小提琴与钢琴五首小品（第一小提琴全套）",
-    "titleEn": "Five Pieces for Two Violins and Piano (Violin I)",
+    "titleZh": "双小提琴与钢琴五首小品",
+    "titleEn": "Five Pieces for Two Violins and Piano",
     "composer": "德米特里·肖斯塔科维奇 Dmitri Shostakovich",
     "category": "modern",
     "difficulty": 7,
@@ -588,7 +588,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-my-ordinary-life",
     "slug": "my-ordinary-life-violin",
     "instrument": "violin",
-    "titleZh": "平凡日常（电子合成器小提琴跨界）",
+    "titleZh": "平凡日常（My Ordinary Life）",
     "titleEn": "My Ordinary Life",
     "composer": "The Living Tombstone",
     "category": "modern",
@@ -696,7 +696,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-jobim-meditation",
     "slug": "jobim-meditation-violin",
     "instrument": "violin",
-    "titleZh": "冥想（波萨诺瓦小提琴小品）",
+    "titleZh": "冥想（Meditação）",
     "titleEn": "Meditation (Meditação)",
     "composer": "安东尼奥·卡洛斯·若宾 Antônio Carlos Jobim",
     "category": "modern",
@@ -858,7 +858,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-belle-of-the-ball",
     "slug": "leroy-anderson-belle-of-the-ball-violin",
     "instrument": "violin",
-    "titleZh": "舞会佳人（现代轻音乐圆舞曲）",
+    "titleZh": "舞会佳人（Belle of the Ball）",
     "titleEn": "Belle of the Ball",
     "composer": "勒罗伊·安德森 Leroy Anderson",
     "category": "modern",
@@ -1128,7 +1128,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-por-una-cabeza",
     "slug": "por-una-cabeza-violin",
     "instrument": "violin",
-    "titleZh": "一步之遥（《闻香识女人》探戈）",
+    "titleZh": "一步之遥（Por una Cabeza）",
     "titleEn": "Por una Cabeza (Scent of a Woman)",
     "composer": "卡洛斯·加德尔 Carlos Gardel",
     "category": "ost",
@@ -1236,7 +1236,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-one-summers-day",
     "slug": "one-summers-day-violin",
     "instrument": "violin",
-    "titleZh": "那个夏天（《千与千寻》开篇曲）",
+    "titleZh": "那个夏天（《千与千寻》）",
     "titleEn": "One Summer's Day (Spirited Away)",
     "composer": "久石让 Joe Hisaishi",
     "category": "ost",
@@ -1452,7 +1452,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-godfather-love-theme",
     "slug": "speak-softly-love-godfather-violin",
     "instrument": "violin",
-    "titleZh": "温柔的倾诉（《教父》主题曲）",
+    "titleZh": "温柔的倾诉（《教父》）",
     "titleEn": "Speak Softly Love (The Godfather)",
     "composer": "尼诺·罗塔 Nino Rota",
     "category": "ost",
@@ -1506,8 +1506,8 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-romeo-and-juliet",
     "slug": "romeo-and-juliet-love-theme-violin",
     "instrument": "violin",
-    "titleZh": "罗密欧与朱丽叶：殉情记",
-    "titleEn": "A Time for Us (Love Theme from Romeo and Juliet)",
+    "titleZh": "我们的时光（《罗密欧与朱丽叶》）",
+    "titleEn": "A Time for Us (Romeo and Juliet)",
     "composer": "尼诺·罗塔 Nino Rota",
     "category": "ost",
     "difficulty": 6,
@@ -1614,7 +1614,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-hes-a-pirate",
     "slug": "hes-a-pirate-violin",
     "instrument": "violin",
-    "titleZh": "彼为海盗（《加勒比海盗》主题曲）",
+    "titleZh": "彼为海盗（《加勒比海盗》）",
     "titleEn": "He's a Pirate (Pirates of the Caribbean)",
     "composer": "克劳斯·巴德尔特 & 汉斯·季默 Klaus Badelt & Hans Zimmer",
     "category": "ost",
@@ -1668,7 +1668,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-my-heart-will-go-on",
     "slug": "my-heart-will-go-on-titanic-violin",
     "instrument": "violin",
-    "titleZh": "我心永恒（《泰坦尼克号》主题曲）",
+    "titleZh": "我心永恒（《泰坦尼克号》）",
     "titleEn": "My Heart Will Go On (Titanic)",
     "composer": "詹姆斯·霍纳 James Horner",
     "category": "ost",
@@ -1776,8 +1776,8 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-sherlock-theme",
     "slug": "sherlock-who-you-really-are-violin",
     "instrument": "violin",
-    "titleZh": "神探夏洛克：福尔摩斯的小提琴",
-    "titleEn": "Who You Really Are (BBC Sherlock)",
+    "titleZh": "神探夏洛克：真实的你",
+    "titleEn": "Who You Really Are (Sherlock)",
     "composer": "大卫·阿诺德 & 迈克尔·普莱斯 David Arnold & Michael Price",
     "category": "ost",
     "difficulty": 6,
@@ -1830,8 +1830,8 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-gadfly-romance",
     "slug": "shostakovich-gadfly-romance-violin",
     "instrument": "violin",
-    "titleZh": "牛虻浪漫曲（电影《牛虻》配乐）",
-    "titleEn": "Romance (from The Gadfly, Op. 97a)",
+    "titleZh": "牛虻浪漫曲（Op. 97a）",
+    "titleEn": "Romance from The Gadfly, Op. 97a",
     "composer": "德米特里·肖斯塔科维奇 Dmitri Shostakovich",
     "category": "ost",
     "difficulty": 5,
@@ -1907,7 +1907,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-httyd-romantic-flight",
     "slug": "romantic-flight-how-to-train-your-dragon-violin",
     "instrument": "violin",
-    "titleZh": "浪漫飞行（《驯龙高手》小提琴名段）",
+    "titleZh": "浪漫飞行（《驯龙高手》）",
     "titleEn": "Romantic Flight (How to Train Your Dragon)",
     "composer": "约翰·鲍威尔 John Powell",
     "category": "ost",
@@ -1961,7 +1961,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-frozen-let-it-go",
     "slug": "frozen-let-it-go-violin",
     "instrument": "violin",
-    "titleZh": "随它吧（《冰雪奇缘》主题曲）",
+    "titleZh": "随它吧（《冰雪奇缘》）",
     "titleEn": "Let It Go (Frozen)",
     "composer": "安德森-洛佩兹夫妇 Kristen Anderson-Lopez & Robert Lopez",
     "category": "ost",
@@ -2081,7 +2081,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-hikaru-nara",
     "slug": "hikaru-nara-your-lie-in-april-violin",
     "instrument": "violin",
-    "titleZh": "若能绽放光芒（《四月是你的谎言》OP）",
+    "titleZh": "若能绽放光芒（《四月是你的谎言》）",
     "titleEn": "Hikaru Nara (Your Lie in April)",
     "composer": "Goose house",
     "category": "ost",
@@ -2135,7 +2135,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-tokyo-ghoul-unravel",
     "slug": "unravel-tokyo-ghoul-violin",
     "instrument": "violin",
-    "titleZh": "Unravel（《东京食尸鬼》主题曲）",
+    "titleZh": "Unravel（《东京食尸鬼》）",
     "titleEn": "Unravel (Tokyo Ghoul)",
     "composer": "TK from 凛冽时雨 (Ling tosite sigure)",
     "category": "ost",
@@ -2189,7 +2189,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-aot-shinzou-wo-sasageyo",
     "slug": "shinzou-wo-sasageyo-attack-on-titan-violin",
     "instrument": "violin",
-    "titleZh": "献出心脏！（《进击的巨人》第二季 OP）",
+    "titleZh": "献出心脏！（《进击的巨人》）",
     "titleEn": "Shinzou wo Sasageyo! (Attack on Titan)",
     "composer": "Revo (Linked Horizon)",
     "category": "ost",
@@ -2243,7 +2243,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-naruto-sadness-sorrow",
     "slug": "sadness-and-sorrow-naruto-violin",
     "instrument": "violin",
-    "titleZh": "哀与悲（《火影忍者》经典插曲）",
+    "titleZh": "哀与悲（《火影忍者》）",
     "titleEn": "Sadness and Sorrow (Naruto)",
     "composer": "增田俊郎 Toshiro Masuda",
     "category": "ost",
@@ -2333,7 +2333,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "sourceRepo": "Lynri-Watts/midi-model-fork",
     "popularityScore": 95,
     "names": {
-      "officialZh": "塞尔达传说小提琴组曲",
+      "officialZh": "塞尔达传说主题组曲",
       "officialEn": "The Legend of Zelda Medley",
       "original": "ゼルダの伝説 メドレー",
       "originalLang": "Japanese"
@@ -2351,7 +2351,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-undertale-megalovania",
     "slug": "undertale-megalovania-violin",
     "instrument": "violin",
-    "titleZh": "Megalovania（《传说之下》高燃战歌）",
+    "titleZh": "Megalovania（《传说之下》）",
     "titleEn": "Megalovania (Undertale)",
     "composer": "托比·福克斯 Toby Fox",
     "category": "ost",
@@ -2405,9 +2405,9 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-touhou-bad-apple",
     "slug": "bad-apple-touhou-violin",
     "instrument": "violin",
-    "titleZh": "Bad Apple!!（冈田铁平炫技小提琴版）",
-    "titleEn": "Bad Apple!! (Touhou Project · Violin Solo)",
-    "composer": "ZUN (冈田铁平 Teppei Okada 编配)",
+    "titleZh": "Bad Apple!!（东方Project）",
+    "titleEn": "Bad Apple!! (Touhou Project)",
+    "composer": "ZUN",
     "category": "ost",
     "difficulty": 8,
     "difficultyLabel": "8 级",
@@ -2459,8 +2459,8 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-francis-lai-love-story",
     "slug": "theme-from-love-story-francis-lai-violin",
     "instrument": "violin",
-    "titleZh": "爱情故事（《Love Story》电影主题曲）",
-    "titleEn": "Theme from Love Story (Where Do I Begin)",
+    "titleZh": "爱情故事（Love Story）",
+    "titleEn": "Theme from Love Story",
     "composer": "弗朗西斯·莱伊 Francis Lai",
     "category": "ost",
     "difficulty": 4,
@@ -2567,7 +2567,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-christina-thousand-years",
     "slug": "a-thousand-years-christina-perri-violin",
     "instrument": "violin",
-    "titleZh": "一千年（《暮光之城》婚礼小提琴名曲）",
+    "titleZh": "一千年（A Thousand Years）",
     "titleEn": "A Thousand Years",
     "composer": "克里斯蒂娜·佩里 Christina Perri",
     "category": "pop",
@@ -2621,7 +2621,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-coldplay-viva-la-vida",
     "slug": "viva-la-vida-coldplay-violin",
     "instrument": "violin",
-    "titleZh": "生命万岁（弦乐团小提琴经典）",
+    "titleZh": "生命万岁（Viva La Vida）",
     "titleEn": "Viva La Vida",
     "composer": "酷玩乐队 Coldplay",
     "category": "pop",
@@ -2675,7 +2675,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-ed-sheeran-perfect",
     "slug": "ed-sheeran-perfect-violin",
     "instrument": "violin",
-    "titleZh": "完美无瑕（A 大调小提琴独奏版）",
+    "titleZh": "完美无瑕（Perfect）",
     "titleEn": "Perfect",
     "composer": "艾德·希兰 Ed Sheeran",
     "category": "pop",
@@ -2729,7 +2729,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-ed-sheeran-galway-girl",
     "slug": "ed-sheeran-galway-girl-violin",
     "instrument": "violin",
-    "titleZh": "戈尔韦女孩（爱尔兰提琴流行金曲）",
+    "titleZh": "戈尔韦女孩（Galway Girl）",
     "titleEn": "Galway Girl",
     "composer": "艾德·希兰 Ed Sheeran",
     "category": "pop",
@@ -2945,7 +2945,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-billie-lovely",
     "slug": "billie-eilish-lovely-violin",
     "instrument": "violin",
-    "titleZh": "美好（原曲内置小提琴经典《Lovely》）",
+    "titleZh": "美好（Lovely）",
     "titleEn": "Lovely",
     "composer": "比莉·艾利什 & 哈立德 Billie Eilish & Khalid",
     "category": "pop",
@@ -2999,7 +2999,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-sia-snowman",
     "slug": "sia-snowman-violin",
     "instrument": "violin",
-    "titleZh": "雪人（冬日复古灵魂圆舞曲）",
+    "titleZh": "雪人（Snowman）",
     "titleEn": "Snowman",
     "composer": "希雅 Sia",
     "category": "pop",
@@ -3053,7 +3053,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-duncan-arcade",
     "slug": "duncan-laurence-arcade-violin",
     "instrument": "violin",
-    "titleZh": "游乐场（欧洲歌唱大赛冠军曲《Arcade》）",
+    "titleZh": "游乐场（Arcade）",
     "titleEn": "Arcade",
     "composer": "邓肯·劳伦斯 Duncan Laurence",
     "category": "pop",
@@ -3144,7 +3144,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-clean-bandit-rather-be",
     "slug": "clean-bandit-rather-be-violin",
     "instrument": "violin",
-    "titleZh": "宁愿相伴（格莱美电音小提琴金曲《Rather Be》）",
+    "titleZh": "宁愿相伴（Rather Be）",
     "titleEn": "Rather Be",
     "composer": "清洁盗贼乐队 Clean Bandit",
     "category": "pop",
@@ -3198,7 +3198,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-despacito",
     "slug": "luis-fonsi-despacito-violin",
     "instrument": "violin",
-    "titleZh": "慢慢来（拉丁流行神曲《Despacito》）",
+    "titleZh": "慢慢来（Despacito）",
     "titleEn": "Despacito",
     "composer": "路易斯·冯西 & 洋基老爹 Luis Fonsi & Daddy Yankee",
     "category": "pop",
@@ -3252,7 +3252,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-imagine-dragons-believer",
     "slug": "imagine-dragons-believer-violin",
     "instrument": "violin",
-    "titleZh": "信徒（摇滚战歌《Believer》）",
+    "titleZh": "信徒（Believer）",
     "titleEn": "Believer",
     "composer": "梦龙乐队 Imagine Dragons",
     "category": "pop",
@@ -3306,7 +3306,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-britney-toxic",
     "slug": "britney-spears-toxic-violin",
     "instrument": "violin",
-    "titleZh": "中你的毒（经典弦乐钩子神曲《Toxic》）",
+    "titleZh": "中你的毒（Toxic）",
     "titleEn": "Toxic",
     "composer": "凯西·丹尼斯 / 布兰妮·斯皮尔斯 Britney Spears",
     "category": "pop",
@@ -3360,7 +3360,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-la-vie-en-rose",
     "slug": "edith-piaf-la-vie-en-rose-violin",
     "instrument": "violin",
-    "titleZh": "玫瑰人生（法式香颂传世名曲）",
+    "titleZh": "玫瑰人生（La Vie en Rose）",
     "titleEn": "La Vie en Rose",
     "composer": "路易吉 & 伊迪丝·琵雅芙 Louiguy & Édith Piaf",
     "category": "pop",
@@ -3414,7 +3414,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-besame-mucho",
     "slug": "consuelo-velazquez-besame-mucho-violin",
     "instrument": "violin",
-    "titleZh": "深深吻我（拉丁波莱罗经典《Bésame Mucho》）",
+    "titleZh": "深深吻我（Bésame Mucho）",
     "titleEn": "Bésame Mucho",
     "composer": "康苏埃洛·贝拉斯克斯 Consuelo Velázquez",
     "category": "pop",
@@ -3468,7 +3468,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-billy-joel-always-a-woman",
     "slug": "billy-joel-shes-always-a-woman-violin",
     "instrument": "violin",
-    "titleZh": "她永远是个女人（优雅慢华尔兹）",
+    "titleZh": "她永远是个女人（She's Always a Woman）",
     "titleEn": "She's Always a Woman",
     "composer": "比利·乔尔 Billy Joel",
     "category": "pop",
@@ -3624,7 +3624,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-bts-run",
     "slug": "bts-run-violin",
     "instrument": "violin",
-    "titleZh": "奔跑（青春流行弦乐《Run》）",
+    "titleZh": "奔跑（Run）",
     "titleEn": "Run",
     "composer": "防弹少年团 BTS",
     "category": "pop",
@@ -3678,7 +3678,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-taylor-you-belong-with-me",
     "slug": "taylor-swift-you-belong-with-me-violin",
     "instrument": "violin",
-    "titleZh": "你属于我（乡村流行提琴金曲）",
+    "titleZh": "你属于我（You Belong With Me）",
     "titleEn": "You Belong With Me",
     "composer": "泰勒·斯威夫特 Taylor Swift",
     "category": "pop",
@@ -3732,9 +3732,9 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-eagles-hotel-california",
     "slug": "eagles-hotel-california-violin",
     "instrument": "violin",
-    "titleZh": "加州旅馆（传奇摇滚经典）",
+    "titleZh": "加州旅馆（Hotel California）",
     "titleEn": "Hotel California",
-    "composer": "老鹰乐队 Eagles (Don Felder, Don Henley & Glenn Frey)",
+    "composer": "老鹰乐队 Eagles",
     "category": "pop",
     "difficulty": 5,
     "difficultyLabel": "5 级",
@@ -3786,7 +3786,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-bon-jovi-its-my-life",
     "slug": "bon-jovi-its-my-life-violin",
     "instrument": "violin",
-    "titleZh": "这就是我的人生（高燃摇滚圣歌）",
+    "titleZh": "这就是我的人生（It's My Life）",
     "titleEn": "It's My Life",
     "composer": "邦·乔维 Bon Jovi",
     "category": "pop",
@@ -3840,9 +3840,9 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "id": "vmp-abba-thank-you-for-the-music",
     "slug": "abba-thank-you-for-the-music-violin",
     "instrument": "violin",
-    "titleZh": "感谢音乐（《妈妈咪呀！》礼赞金曲）",
+    "titleZh": "感谢音乐（Thank You for the Music）",
     "titleEn": "Thank You for the Music",
-    "composer": "本尼·安德森 & 比约恩·奥瓦尔斯 (ABBA)",
+    "composer": "ABBA",
     "category": "pop",
     "difficulty": 4,
     "difficultyLabel": "4 级",
@@ -3888,6 +3888,1505 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
       "E 大调（F♯、C♯、G♯、D♯）在 A 弦与 E 弦上指距舒展明亮，特别留意 A 弦第 3 指 D♯ 紧贴第 4 指 E，拉出灿烂的大调导音倾向。",
       "主歌叙事句带着微笑般的轻巧弹性运弓，进入“Thank you for the music...”副歌第一拍下弓立刻铺满全弓宽度。",
       "句中宽阔的向上六度、七度跳进保持左手指位提前预备，让整首礼赞之歌流光溢彩、温暖收束。"
+    ]
+  },
+  {
+    "id": "vmp-garrett-bitter-sweet-symphony",
+    "slug": "bitter-sweet-symphony-violin",
+    "instrument": "violin",
+    "titleZh": "苦甜交响曲（Bitter Sweet Symphony）",
+    "titleEn": "Bitter Sweet Symphony",
+    "composer": "神韵乐队 The Verve",
+    "category": "modern",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 85,
+    "tempoMarking": "Moderato maestoso",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "E",
+      "mode": "major",
+      "sharps": 4,
+      "labelZh": "E 大调 (4♯)",
+      "labelEn": "E Major (4♯)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 363.75,
+    "noteCount": 437,
+    "description": "英伦摇滚史诗《Bitter Sweet Symphony》标志性高音小提琴动机完整弦乐声部，大卫·加勒特（David Garrett）收录于《Explosive》与《Rock Revolution》专辑的必演跨界名曲，内含 51 处宽广双音和声。",
+    "techniqueFocus": [
+      "E 大调高把位（A/E 弦）标志性循环小提琴动机的明亮穿透音色",
+      "51 处弦乐双音长线条与震音和声底色的饱满融合",
+      "四和弦循环（E–Bm7–D–A）中保持稳定律动与情感层层递进"
+    ],
+    "accentColor": "#38bdf8",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-garrett-bitter-sweet-symphony.json",
+    "maxPolyphony": 2,
+    "chordCount": 51,
+    "sourceRepo": "bitmidi.com",
+    "popularityScore": 96,
+    "names": {
+      "officialZh": "苦甜交响曲",
+      "officialEn": "Bitter Sweet Symphony",
+      "original": "Bitter Sweet Symphony",
+      "originalLang": "English"
+    },
+    "year": "1997",
+    "eraOrStyle": "英伦摇滚弦乐跨界 · Britpop Symphonic Strings",
+    "detailedIntro": "《苦甜交响曲》（Bitter Sweet Symphony）由英国乐队 The Verve 发行于 1997 年，其贯穿全曲、源自安德鲁·卢格·奥尔德姆管弦乐团改编滚石乐队《The Last Time》的标志性小提琴循环动机，被公认为流行摇滚史上最具史诗感的小提琴旋律之一。大卫·加勒特（David Garrett）先后在 2015 年专辑《Explosive》与 2017 年专辑《Rock Revolution》及全球体育馆巡演中以炽热弦乐重新诠释此曲。本谱整合原多轨编配中的主弦乐组与震音弦乐声部（437 音，含 51 处双音），在 E 大调 85 BPM 庄严行进的律动中尽展宽阔苍茫的英伦交响气魄。",
+    "practiceTips": [
+      "E 大调包含四个升号（F♯、C♯、G♯、D♯），进入 E 弦高把位核心动机前先确认高 3 指与 4 指的明亮倾向音准，避免循环乐句听起来偏暗。",
+      "全曲核心动机依赖长短切分与干净连弓的鲜明对比，主音高点给予充沛弓速，随后连音保持手腕平顺延展。",
+      "演奏 51 处双音与低声部持续长音衔接时，保持两弦平衡贴合与开阔的全弓呼吸，模拟大型弦乐团齐奏的澎湃纵深感。"
+    ]
+  },
+  {
+    "id": "vmp-garrett-kashmir",
+    "slug": "led-zeppelin-kashmir-violin",
+    "instrument": "violin",
+    "titleZh": "克什米尔（Kashmir）",
+    "titleEn": "Kashmir",
+    "composer": "齐柏林飞艇 Led Zeppelin",
+    "category": "modern",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 80,
+    "tempoMarking": "Pesante ma con fuoco",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "major",
+      "sharps": 2,
+      "labelZh": "D 大调 (2♯)",
+      "labelEn": "D Major (2♯)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 624.5,
+    "noteCount": 697,
+    "description": "齐柏林飞艇 1975 年东方调式摇滚史诗，大卫·加勒特（David Garrett）《Rock Symphonies》核心主打曲目，融汇原版管弦弦乐、独奏小提琴对位与磅礴主旋律（697 音、31 处双音）。",
+    "techniqueFocus": [
+      "沉重宏大的摇滚交响重弓（Pesante / Marcato）与东方半音阶下行色彩",
+      "独奏小提琴对位声部与宽广主旋律交织的 31 处双音张力",
+      "80 BPM 巨幅史诗结构中的弓压耐力与音色粗粝感控制"
+    ],
+    "accentColor": "#f97316",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-garrett-kashmir.json",
+    "maxPolyphony": 2,
+    "chordCount": 31,
+    "sourceRepo": "bitmidi.com",
+    "popularityScore": 94,
+    "names": {
+      "officialZh": "克什米尔",
+      "officialEn": "Kashmir",
+      "original": "Kashmir",
+      "originalLang": "English"
+    },
+    "year": "1975",
+    "eraOrStyle": "经典硬摇滚管弦跨界 · Symphonic Hard Rock Crossover",
+    "detailedIntro": "《克什米尔》（Kashmir）出自摇滚传奇乐队齐柏林飞艇（Led Zeppelin）1975 年双专辑《Physical Graffiti》，原曲本就大量运用中东调式色彩的管弦弦乐与铜管，营造出大漠行军般的磅礴史诗气质。大卫·加勒特（David Garrett）在 2010 年白金跨界专辑《Rock Symphonies》中以极具爆发力的摇滚小提琴重构全曲，使其成为跨界交响摇滚最具代表性的现场名作。本谱汇集原版弦乐组、小提琴声部与主旋律线条（697 音，含 31 处双音），在 80 BPM 沉稳炽热的步伐中完整呈现标志性半音阶弦乐下行与狂放高潮段落。",
+    "practiceTips": [
+      "全曲重在沉重如磐石的律动感，下半弓果断施加自然臂重并贴近琴码运弓，让每一记长音和重音都具备摇滚弦乐的穿透颗粒。",
+      "演奏具有东方色彩的半音阶上行与下行经过句时，左手保持紧致的手指滑移与炽热揉弦，强化沙漠风沙般的异域戏剧张力。",
+      "在长达七分余的宏大篇幅中合理分配体力，副段间歇处放松右肩与握弓手指，确保后半程双音高潮依旧饱满凌厉。"
+    ]
+  },
+  {
+    "id": "vmp-garrett-mission-impossible",
+    "slug": "mission-impossible-theme-violin",
+    "instrument": "violin",
+    "titleZh": "碟中谍主题曲（Mission: Impossible）",
+    "titleEn": "Mission: Impossible Theme",
+    "composer": "拉罗·希夫林 Lalo Schifrin",
+    "category": "ost",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 176,
+    "tempoMarking": "Allegro con brio",
+    "timeSignature": {
+      "numerator": 5,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "G",
+      "mode": "minor",
+      "sharps": -2,
+      "labelZh": "g 小调 (2♭)",
+      "labelEn": "G Minor (2♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 215,
+    "noteCount": 138,
+    "description": "拉罗·希夫林 1966 年缔造的 5/4 拍谍战影视配乐传奇，大卫·加勒特（David Garrett）《Encore》专辑与全球巡演标志性燃场曲，在 3+3+2+2 不对称拍点间迸发凌厉切分张力。",
+    "techniqueFocus": [
+      "标志性 5/4 拍（3+3+2+2 八分音符重音分组）的不对称节拍掌控",
+      "g 小调高把位大跳下行动机（B♭5–G5–D5 / C♯5 / C5）的利落断弓",
+      "高速 176 BPM 下的短促重音抓弦与跨小节延留长音张力"
+    ],
+    "accentColor": "#06b6d4",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-garrett-mission-impossible.json",
+    "maxPolyphony": 1,
+    "chordCount": 0,
+    "sourceRepo": "Lynri-Watts/midi-model-fork",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "碟中谍主题曲",
+      "officialEn": "Mission: Impossible Theme",
+      "original": "Theme from Mission: Impossible",
+      "originalLang": "English"
+    },
+    "year": "1966",
+    "eraOrStyle": "经典谍战影视配乐 · Action Film Theme (5/4 Meter)",
+    "detailedIntro": "《碟中谍主题曲》（Theme from Mission: Impossible）由阿根廷裔电影配乐大师拉罗·希夫林创作于 1966 年，凭借罕见而洗脑的 5/4 拍不对称律动斩获格莱美最佳器乐主题奖并风靡逾半个世纪。大卫·加勒特（David Garrett）将其收录于 2008 年专辑《Encore》并在世界巡演中频频作为高能开场与重头戏演绎，用凌厉弓法把爵士铜管与弦乐谍战悬疑推向沸点。本谱完整保留原版 g 小调与 5/4 拍记谱（138 音），清晰呈现招牌下行悬疑动机与极具冲击力的切分主旋律。",
+    "practiceTips": [
+      "练习 5/4 拍时在心中按“1-2-3、1-2-3、1-2、1-2”的十个八分音符内部分组默数，彻底摆脱传统 4/4 拍的方正惯性。",
+      "招牌下行动机（B♭5–G5–D5 及随后的半音下行 C♯5、C5）前两音干脆短促，第三音延留长音保持紧绷的弓速与锐利揉弦，营造谍战紧迫感。",
+      "进入主旋律连续重音切分段落时锁定中弓偏下半弓位置，每个重音起拍瞬间用食指利落咬弦，令 176 BPM 的疾走节奏干脆利落。"
+    ]
+  },
+  {
+    "id": "vmp-garrett-nothing-else-matters",
+    "slug": "metallica-nothing-else-matters-violin",
+    "instrument": "violin",
+    "titleZh": "无事关紧要（Nothing Else Matters）",
+    "titleEn": "Nothing Else Matters",
+    "composer": "金属乐队 Metallica",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 60,
+    "tempoMarking": "Andante espressivo",
+    "timeSignature": {
+      "numerator": 6,
+      "denominator": 8
+    },
+    "timeSignatureChanges": [
+      {
+        "beat": 6,
+        "numerator": 9,
+        "denominator": 8
+      },
+      {
+        "beat": 10.5,
+        "numerator": 6,
+        "denominator": 8
+      },
+      {
+        "beat": 118.5,
+        "numerator": 9,
+        "denominator": 8
+      },
+      {
+        "beat": 123,
+        "numerator": 6,
+        "denominator": 8
+      },
+      {
+        "beat": 204,
+        "numerator": 9,
+        "denominator": 8
+      },
+      {
+        "beat": 208.5,
+        "numerator": 6,
+        "denominator": 8
+      },
+      {
+        "beat": 277.5,
+        "numerator": 9,
+        "denominator": 8
+      },
+      {
+        "beat": 282,
+        "numerator": 6,
+        "denominator": 8
+      },
+      {
+        "beat": 291,
+        "numerator": 9,
+        "denominator": 8
+      },
+      {
+        "beat": 295.5,
+        "numerator": 6,
+        "denominator": 8
+      },
+      {
+        "beat": 304.5,
+        "numerator": 9,
+        "denominator": 8
+      },
+      {
+        "beat": 309,
+        "numerator": 6,
+        "denominator": 8
+      },
+      {
+        "beat": 318,
+        "numerator": 9,
+        "denominator": 8
+      },
+      {
+        "beat": 322.5,
+        "numerator": 6,
+        "denominator": 8
+      },
+      {
+        "beat": 328.5,
+        "numerator": 1,
+        "denominator": 8
+      },
+      {
+        "beat": 329,
+        "numerator": 6,
+        "denominator": 8
+      }
+    ],
+    "keySignature": {
+      "tonic": "D",
+      "mode": "minor",
+      "sharps": -1,
+      "labelZh": "d 小调 (1♭)",
+      "labelEn": "D Minor (1♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 332,
+    "noteCount": 428,
+    "description": "金属乐队 Metallica 1992 年殿堂级摇滚抒情史诗，大卫·加勒特（David Garrett）《Virtuoso》与《Encore》最催泪的弦乐摇滚代表作，以 6/8 拍如歌连弓诠释深情主旋律与炽烈间奏。",
+    "techniqueFocus": [
+      "6/8 拍摇滚抒情慢板的摇曳呼吸与宽广连弓歌唱线条",
+      "d 小调中低音区低吟倾诉与副歌高把位爆发之间的音色反差",
+      "附点切分与三连音装饰在慢速长弓中的柔顺揉弦衔接"
+    ],
+    "accentColor": "#6366f1",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-garrett-nothing-else-matters.json",
+    "maxPolyphony": 2,
+    "chordCount": 2,
+    "sourceRepo": "bitmidi.com",
+    "popularityScore": 96,
+    "names": {
+      "officialZh": "无事关紧要",
+      "officialEn": "Nothing Else Matters",
+      "original": "Nothing Else Matters",
+      "originalLang": "English"
+    },
+    "year": "1992",
+    "eraOrStyle": "摇滚抒情弦乐跨界 · Symphonic Rock Ballad",
+    "detailedIntro": "《Nothing Else Matters》发行于 Metallica 1991 年同名黑专辑（1992 年单曲发行），以 6/8 拍荡气回肠的深情旋律打破重金属与古典管弦的界限。大卫·加勒特（David Garrett）在《Virtuoso》与《Encore》时期便将此曲奉为摇滚跨界小提琴的核心曲目，用人声般真挚泣诉的运弓赋予硬摇滚以室内乐般的细腻灵魂。本谱取自公开弦乐改编主旋律声部（428 音，d 小调 6/8 拍），从克制温柔的主歌倾诉一路推向感人至深的器乐高潮，极考验小提琴的抒情张力与长弓控制。",
+    "practiceTips": [
+      "以每小节两大拍（附点四分音符）来感受 6/8 拍摇曳律动，避免把六个八分音符逐拍拉得生硬刻板。",
+      "主歌低回乐句宜靠近指板侧（sul tasto）以柔和慢弓诉说，进入副歌与间奏高潮时果断将触弦点移向琴码并加宽揉弦幅度。",
+      "遇到人声风格的三连音装饰与跨越小节线的延留长音时，保持弓速均匀延展，在句尾自然渐弱收束情绪。"
+    ]
+  },
+  {
+    "id": "vmp-garrett-november-rain",
+    "slug": "guns-n-roses-november-rain-violin",
+    "instrument": "violin",
+    "titleZh": "十一月的雨（November Rain）",
+    "titleEn": "November Rain",
+    "composer": "枪炮与玫瑰 Guns N' Roses",
+    "category": "pop",
+    "difficulty": 7,
+    "difficultyLabel": "7 级",
+    "bpm": 74,
+    "tempoMarking": "Andante maestoso",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "C 大调",
+      "labelEn": "C Major"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 680,
+    "noteCount": 1423,
+    "description": "枪炮与玫瑰 1991 年近九分钟交响摇滚巅峰史诗，大卫·加勒特（David Garrett）《Rock Symphonies》最具戏剧张力的代表改编之一，融合震音弦乐、深情主旋律与炽烈独奏华彩（1,422 音、244 处和弦）。",
+    "techniqueFocus": [
+      "宏大交响摇滚织体中 244 处双音至四音和弦的宽厚弧形滚弓",
+      "抒情长线条歌唱段与高把位炽烈摇滚独奏乐句间的无缝切换",
+      "九分钟完整史诗结构里的动态布局与长弓耐力管理"
+    ],
+    "accentColor": "#ec4899",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-garrett-november-rain.json",
+    "maxPolyphony": 4,
+    "chordCount": 244,
+    "sourceRepo": "bitmidi.com",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "十一月的雨",
+      "officialEn": "November Rain",
+      "original": "November Rain",
+      "originalLang": "English"
+    },
+    "year": "1991",
+    "eraOrStyle": "史诗交响摇滚抒情曲 · Epic Symphonic Rock Ballad",
+    "detailedIntro": "《十一月的雨》（November Rain）收录于枪炮与玫瑰乐队（Guns N' Roses）1991 年经典专辑《Use Your Illusion I》，以堪比浪漫派交响诗的宏阔结构、层层铺陈的管弦弦乐与荡气回肠的器乐独奏载入摇滚史册。大卫·加勒特（David Garrett）在 2010 年专辑《Rock Symphonies》中以小提琴完整接棒人声与电吉他独奏，将这首摇滚史诗化为惊艳四座的交响炫技巨作。本谱完整合并原版震音弦乐、主旋律与独奏华彩声部（共 1,422 音、244 处多音和弦，最高四声部），零冗长空白间断，一气呵成呈现从温柔雨幕到风暴尾声的全景情绪起伏。",
+    "practiceTips": [
+      "遇到 244 处二至四音弦乐和弦时，采用由低弦向高弦流畅过渡的弧形滚弓（切勿生硬压死琴弦），让上方主旋律始终清晰浮现。",
+      "主歌抒情段落保持 74 BPM 沉着平稳的呼吸感，进入招牌高把位器乐独奏段时立刻增强弓速与手腕揉弦密度，拉出撕裂云层般的穿透力。",
+      "全曲篇幅超过九分钟，建议按“抒情引子—第一次独奏—交响高潮—风暴尾声”四段分层设计弓压和音色，避免过早耗尽左手指力。"
+    ]
+  },
+  {
+    "id": "vmp-garrett-who-wants-to-live-forever",
+    "slug": "queen-who-wants-to-live-forever-violin",
+    "instrument": "violin",
+    "titleZh": "谁愿永生（Who Wants to Live Forever）",
+    "titleEn": "Who Wants to Live Forever",
+    "composer": "皇后乐队 Queen",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 72,
+    "tempoMarking": "Adagio maestoso",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "minor",
+      "sharps": 0,
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 254.875,
+    "noteCount": 261,
+    "description": "皇后乐队 Queen 1986 年电影《高地人》悲壮交响摇滚名曲，大卫·加勒特（David Garrett）《Encore》专辑催泪跨界代表作，在 a 小调庄严慢板中融入 37 处宽阔和弦与高把位泣诉长音。",
+    "techniqueFocus": [
+      "Adagio maestoso（72 BPM）极慢长弓中的无痕换弓与深情揉弦",
+      "a 小调悲壮歌唱主旋律向 E 弦高音区爆发的音色纵深过渡",
+      "37 处厚重双音与多音和弦的圆润滚动共鸣"
+    ],
+    "accentColor": "#8b5cf6",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-garrett-who-wants-to-live-forever.json",
+    "maxPolyphony": 4,
+    "chordCount": 37,
+    "sourceRepo": "bitmidi.com",
+    "popularityScore": 93,
+    "names": {
+      "officialZh": "谁愿永生",
+      "officialEn": "Who Wants to Live Forever",
+      "original": "Who Wants to Live Forever",
+      "originalLang": "English"
+    },
+    "year": "1986",
+    "eraOrStyle": "交响摇滚抒情经典 · Symphonic Rock Anthem",
+    "detailedIntro": "《谁愿永生》（Who Wants to Live Forever）由皇后乐队（Queen）吉他手布莱恩·梅为 1986 年电影《高地人》谱写，并与迈克尔·卡门指挥的国家爱乐乐团联合录制，天生流淌着歌剧与交响诗的崇高悲剧血脉。大卫·加勒特（David Garrett）在 2008 年畅销专辑《Encore》中以此曲向皇后乐队致敬，用泣诉而圣洁的独奏琴声打动无数听众。本谱保留原版 a 小调与 72 BPM 庄严慢板（261 音，含 37 处双音至四音和弦），每一句绵长弧线都如古典咏叹调般直击心灵。",
+    "practiceTips": [
+      "72 BPM 的庄严慢板极度考验全弓分配，长音前半拍刻意控制慢速储弓，待情绪推至句腹高点再顺势释放饱满共鸣。",
+      "上下弓转换瞬间依靠右手手腕与指关节的柔顺缓冲消除断痕，令乐句宛如弗雷迪·默丘里般一气呵成的宏阔歌喉。",
+      "中后段出现 37 处厚重多音和弦时，切忌向下生硬挤压，应以舒展弧线滚过琴弦让悲壮和声自然荡开。"
+    ]
+  },
+  {
+    "id": "vmp-tsfh-heart-of-courage",
+    "slug": "two-steps-from-hell-heart-of-courage-violin",
+    "instrument": "violin",
+    "titleZh": "勇气之心（Heart of Courage）",
+    "titleEn": "Heart of Courage",
+    "composer": "托马斯·伯格森 / Two Steps From Hell",
+    "category": "modern",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 72,
+    "tempoMarking": "Maestoso con fuoco",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "Bb",
+      "mode": "minor",
+      "sharps": -5,
+      "labelZh": "降 B 小调 (5♭)",
+      "labelEn": "B♭ Minor (5♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 64.5,
+    "noteCount": 321,
+    "description": "史诗音乐厂牌 Two Steps From Hell（地狱咫尺）最燃代表作的独立小提琴声部（318 音、32 处双音与三音和弦），以紧凑铿锵的降 b 小调十六分音符短弓动机引爆澎湃英雄气魄。",
+    "techniqueFocus": [
+      "史诗管弦风格的密集短促分弓（Spiccato / Martelé）与强拍重音爆发",
+      "32 处双音与三音和弦在英雄高潮段的宽厚弧形破弓",
+      "五个降号调性（降 b 小调）下低把位平调指距与换弦同步"
+    ],
+    "accentColor": "#ef4444",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-tsfh-heart-of-courage.json",
+    "maxPolyphony": 4,
+    "chordCount": 32,
+    "sourceRepo": "thewildwestmidis/midis",
+    "popularityScore": 96,
+    "names": {
+      "officialZh": "勇气之心",
+      "officialEn": "Heart of Courage",
+      "original": "Heart of Courage",
+      "originalLang": "English"
+    },
+    "year": "2006",
+    "eraOrStyle": "史诗管弦跨界配乐 · Epic Orchestral Crossover",
+    "detailedIntro": "《勇气之心》（Heart of Courage）由挪威作曲家托马斯·伯格森（Thomas Bergersen）为史诗音乐制作厂牌 Two Steps From Hell 创作，因频频亮相《纳尼亚传奇》《阿凡达》预告片及欧洲杯入场仪式而成为当代史诗弦乐的代名词。本谱提取自完整多轨总谱中的第一小提琴独奏声部（318 音、32 处二至三音和弦），开篇即以低回紧迫的八分与十六分音符弦乐律动蓄势，随后在降 b 小调上逐层叠高，迸发出气吞山河的英雄交响高潮。",
+    "practiceTips": [
+      "开篇低音区紧张律动保持短促而充满弹性的中下半弓颗粒感，每个重拍用右手食指干脆抓弦，避免拖长削弱行军压迫力。",
+      "降 b 小调含五个降号，演奏前先用单音慢速校准 B♭、E♭、A♭、D♭、G♭ 的手型框架，特别注意 1 指后撤与 4 指到位。",
+      "中后段 32 处二至三音和弦齐鸣时，迅速加宽弓速并贴近琴码拉出铜管般的金石穿透力。"
+    ]
+  },
+  {
+    "id": "vmp-carol-of-the-bells",
+    "slug": "carol-of-the-bells-violin",
+    "instrument": "violin",
+    "titleZh": "钟声颂歌（Carol of the Bells）",
+    "titleEn": "Carol of the Bells",
+    "composer": "米科拉·莱昂托维奇 Mykola Leontovych",
+    "category": "modern",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 132,
+    "tempoMarking": "Allegro vivace",
+    "timeSignature": {
+      "numerator": 3,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "E",
+      "mode": "minor",
+      "sharps": 1,
+      "labelZh": "e 小调 (1♯)",
+      "labelEn": "E Minor (1♯)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 192,
+    "noteCount": 244,
+    "description": "源自乌克兰民歌《Shchedryk》的 3/4 拍四音固定动机经典，经林赛·斯特林（Lindsey Stirling）与跨西伯利亚乐团跨界演绎风靡全球，以疾驰颗粒分弓勾勒冬夜钟声齐鸣。",
+    "techniqueFocus": [
+      "3/4 拍标志性四音固定动机（G–F♯–G–E）的精准颗粒分弓与轻重拍律动",
+      "从低音区层层跃升至 E 弦高把位钟声齐鸣时的渐强与换把流畅度",
+      "快速连串八分音符下行音阶里的右手手腕松弛耐力"
+    ],
+    "accentColor": "#38bdf8",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-carol-of-the-bells.json",
+    "maxPolyphony": 1,
+    "chordCount": 0,
+    "sourceRepo": "Lynri-Watts/midi-model-fork",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "钟声颂歌",
+      "officialEn": "Carol of the Bells",
+      "original": "Щедрик (Shchedryk)",
+      "originalLang": "Ukrainian"
+    },
+    "year": "1916",
+    "eraOrStyle": "现代电小提琴节日跨界 · Modern Crossover Violin",
+    "detailedIntro": "《钟声颂歌》（Carol of the Bells）源自乌克兰作曲家米科拉·莱昂托维奇 1916 年根据传统新年歌谣《Shchedryk》改编的合唱名作，仅凭一条四个音组成的 3/4 拍固定动机便织就出摄人心魄的冬日魔力。在当代跨界小提琴领域，林赛·斯特林（Lindsey Stirling）等演奏家凭借极具爆发力的摇滚与电小提琴版本将其推向全球舞台。本谱取自独立小提琴独奏声部（244 音，e 小调 3/4 拍），以清脆如钟磬的颗粒运弓从神秘低语一路冲向高把位辉煌顶峰。",
+    "practiceTips": [
+      "贯穿全曲的“四分—八分—八分—四分”四音动机切忌拉得平均呆板，每小节第一拍给予清晰轻巧的钟声重音，其余三音利落收束。",
+      "速度保持在 132 BPM 轻快跃动区间时，弓段集中在中弓附近约 8 厘米范围，靠前臂和手腕弹性驱动而非僵硬拉扯大臂。",
+      "进入高八度齐鸣与连续下行音阶高潮段，左手提前在第三把位找准指距锚点，让清冽高音如冰晶般透亮。"
+    ]
+  },
+  {
+    "id": "vmp-phantom-of-the-opera",
+    "slug": "phantom-of-the-opera-violin",
+    "instrument": "violin",
+    "titleZh": "歌剧魅影（The Phantom of the Opera）",
+    "titleEn": "The Phantom of the Opera",
+    "composer": "安德鲁·劳埃德·韦伯 Andrew Lloyd Webber",
+    "category": "ost",
+    "difficulty": 7,
+    "difficultyLabel": "7 级",
+    "bpm": 125,
+    "tempoMarking": "Allegro drammatico",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "minor",
+      "sharps": -1,
+      "labelZh": "d 小调 (1♭)",
+      "labelEn": "D Minor (1♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 494,
+    "noteCount": 654,
+    "description": "安德鲁·劳埃德·韦伯传世音乐剧同名主题曲的完整管弦弦乐声部（653 音、181 处二至四音和弦），亦是林赛·斯特林（Lindsey Stirling）最著名的跨界小提琴代表改编之一。",
+    "techniqueFocus": [
+      "开篇标志性半音下行三和弦重击（Dm–C♯m–Cm–Bm–B♭m）的爆发力滚弓",
+      "181 处双音至四音管弦和弦的戏剧张力与四弦均衡共鸣",
+      "哥特歌剧式宽广主旋律与摇滚节拍切分之间的音色切换"
+    ],
+    "accentColor": "#a855f7",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-phantom-of-the-opera.json",
+    "maxPolyphony": 4,
+    "chordCount": 182,
+    "sourceRepo": "bitmidi.com",
+    "popularityScore": 97,
+    "names": {
+      "officialZh": "歌剧魅影",
+      "officialEn": "The Phantom of the Opera",
+      "original": "The Phantom of the Opera",
+      "originalLang": "English"
+    },
+    "year": "1986",
+    "eraOrStyle": "经典百老汇音乐剧跨界 · Symphonic Musical Crossover",
+    "detailedIntro": "《歌剧魅影》（The Phantom of the Opera）是英国音乐剧巨匠安德鲁·劳埃德·韦伯 1986 年的巅峰代表作，开篇那串自 d 小调一路半音压迫下行的雷鸣和弦堪称二十世纪最具冲击力的戏剧动机。跨界小提琴家林赛·斯特林（Lindsey Stirling）的组曲翻奏更令其成为全球小提琴乐迷心头的必演炫技名曲。本谱取自原版管弦总谱中的完整弦乐组声部（653 音，完整保留多达 181 处双音至四音和弦），在 125 BPM 扣人心弦的剧场律动中尽展哥特式辉煌与深沉。",
+    "practiceTips": [
+      "开篇雷鸣般的半音下行三音和弦宜在弓根附近以饱满臂重果断滚弓切入，让 d 小调至降 b 小调的压迫感瞬间炸裂。",
+      "全曲包含 181 处多音和弦，演奏连续和弦转换时左手手指尽量保留共同指或贴弦平行移指，避免抬指过高破坏连贯性。",
+      "进入抒情对唱主旋律段后及时收敛弓压，以浓烈深情的宽幅揉弦模拟歌剧男女声的戏剧对话。"
+    ]
+  },
+  {
+    "id": "vmp-interstellar-no-time-for-caution",
+    "slug": "interstellar-no-time-for-caution-violin",
+    "instrument": "violin",
+    "titleZh": "无暇顾及（《星际穿越》）",
+    "titleEn": "No Time for Caution (Interstellar)",
+    "composer": "汉斯·季默 Hans Zimmer",
+    "category": "ost",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 76,
+    "tempoMarking": "Maestoso agitato",
+    "timeSignature": {
+      "numerator": 3,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "minor",
+      "sharps": 0,
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 110.5,
+    "noteCount": 410,
+    "description": "汉斯·季默为电影《星际穿越》空间站高速旋转对接名场面创作的封神配乐，独立小提琴原轨（410 音、146 处双音）以 3/4 拍永不停歇的回旋音型织出浩瀚星海的屏息张力。",
+    "techniqueFocus": [
+      "3/4 拍永动式旋转分解音型（A–B–C / 八度跳进）的精准换弦与机械稳定度",
+      "多达 146 处厚重双音八度与五度持续推进时的右臂耐力控制",
+      "从静谧深空微光到管风琴般震撼宇宙高潮的宏大音量架构"
+    ],
+    "accentColor": "#6366f1",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-interstellar-no-time-for-caution.json",
+    "maxPolyphony": 2,
+    "chordCount": 146,
+    "sourceRepo": "thewildwestmidis/midis",
+    "popularityScore": 98,
+    "names": {
+      "officialZh": "星际穿越：无暇顾及",
+      "officialEn": "No Time for Caution",
+      "original": "No Time for Caution",
+      "originalLang": "English"
+    },
+    "year": "2014",
+    "eraOrStyle": "科幻史诗电影配乐 · Sci-Fi Symphonic Film Score",
+    "detailedIntro": "《无暇顾及》（No Time for Caution）出自汉斯·季默为克里斯托弗·诺兰 2014 年科幻巨制《星际穿越》谱写的原声配乐，伴随“永恒号”飞船在失控高速自转中强行对接的经典银幕瞬间成为影史最具震撼力的配乐之一。本谱取自完整管弦编配中的独奏小提琴声部（410 音），完整保留 146 处密集交错的双音和弦与永不停歇的 3/4 拍螺旋上行音型，在零空白停顿的持续推进中将时间流逝的紧迫与宇宙苍穹的崇高融为一体。",
+    "practiceTips": [
+      "全曲核心在于 3/4 拍秒针与飞船自转般的绝对恒定拍感，切忌因情绪激动而提前抢拍，须紧扣均匀的八分音符底拍推进。",
+      "面对 146 处八度与五度双音织体，保持右手肘处于相邻双弦的平衡平面，用流畅连绵的全弓取代零碎锯弓。",
+      "前半段保持克制聚焦的冷冽音色，待高音区双音齐鸣时逐步向琴码施压，营造出管风琴与大编制弦乐共振的史诗声浪。"
+    ]
+  },
+  {
+    "id": "vmp-kung-fu-panda-suite",
+    "slug": "kung-fu-panda-suite-violin",
+    "instrument": "violin",
+    "titleZh": "功夫熊猫组曲（Oogway Ascends）",
+    "titleEn": "Kung Fu Panda Suite (Oogway Ascends)",
+    "composer": "汉斯·季默 / 约翰·鲍威尔 Hans Zimmer & John Powell",
+    "category": "ost",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 80,
+    "tempoMarking": "Andante espressivo — Maestoso",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "timeSignatureChanges": [
+      {
+        "beat": 132,
+        "numerator": 2,
+        "denominator": 4
+      },
+      {
+        "beat": 134,
+        "numerator": 4,
+        "denominator": 4
+      },
+      {
+        "beat": 214,
+        "numerator": 2,
+        "denominator": 4
+      },
+      {
+        "beat": 216,
+        "numerator": 4,
+        "denominator": 4
+      },
+      {
+        "beat": 220,
+        "numerator": 2,
+        "denominator": 4
+      },
+      {
+        "beat": 222,
+        "numerator": 4,
+        "denominator": 4
+      },
+      {
+        "beat": 258,
+        "numerator": 6,
+        "denominator": 8
+      },
+      {
+        "beat": 285,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "keySignature": {
+      "tonic": "D",
+      "mode": "minor",
+      "sharps": -1,
+      "labelZh": "d 小调 (1♭)",
+      "labelEn": "D Minor (1♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 353,
+    "noteCount": 265,
+    "description": "汉斯·季默与约翰·鲍威尔《功夫熊猫》经典东方五声小提琴组曲，独立小提琴原轨（265 音，横跨 D4–A♭6）以悠远清逸的二胡韵味滑音与高把位长弓再现桃花飘落与英雄觉醒。",
+    "techniqueFocus": [
+      "中国五声调式（D 羽调式）大跳旋律中的柔美滑音（Portamento）韵味",
+      "从 D4 中音区沉吟一路飞升至高把位 G6 的大跨度换把音准",
+      "慢板长弓里的渐强呼吸（Messa di voce）与尾音轻盈留白"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-kung-fu-panda-suite.json",
+    "maxPolyphony": 1,
+    "chordCount": 0,
+    "sourceRepo": "Lynri-Watts/midi-model-fork",
+    "popularityScore": 91,
+    "names": {
+      "officialZh": "功夫熊猫小提琴组曲",
+      "officialEn": "Kung Fu Panda Suite",
+      "original": "Oogway Ascends / Kung Fu Panda Suite",
+      "originalLang": "English"
+    },
+    "year": "2008",
+    "eraOrStyle": "东方五声影视配乐 · Oriental Symphonic OST",
+    "detailedIntro": "《功夫熊猫》原声配乐由汉斯·季默与约翰·鲍威尔联袂创作于 2008 年，其中《龟仙人羽化》（Oogway Ascends）以二胡与西洋独奏小提琴交相辉映的东方五声旋律打动无数观众。本谱取自公开小提琴与钢琴二重奏总谱中的独立小提琴声部（265 音，d 小调/D 羽五声调式），前段以温润如玉的悠长连弓勾勒圣桃树下的禅意画卷，后段跃上高把位展现宏阔壮丽的英雄气概。",
+    "practiceTips": [
+      "开篇五声旋律（D5–F5–D6–C6–A5）可借鉴二胡运弓的绵长呼吸，在大六度与小七度上行换把时允许极轻微克制的媒介滑音，增添东方意境。",
+      "长音起奏先用平稳较慢的弓速吐出清澈音头，至拍腹再温和推送弓速与手腕揉弦，形成“枣核式”自然起伏。",
+      "后段推上 E 弦高把位强奏时，左手拇指顺势下沉贴靠琴颈弧度，保证高音 G6 饱满通透而不发尖刺。"
+    ]
+  },
+  {
+    "id": "vmp-ghibli-always-with-me",
+    "slug": "spirited-away-always-with-me-violin",
+    "instrument": "violin",
+    "titleZh": "永远同在（《千与千寻》）",
+    "titleEn": "Always With Me (Spirited Away)",
+    "composer": "木村弓 / 久石让 Youmi Kimura & Joe Hisaishi",
+    "category": "ost",
+    "difficulty": 4,
+    "difficultyLabel": "4 级",
+    "bpm": 86,
+    "tempoMarking": "Andantino grazioso",
+    "timeSignature": {
+      "numerator": 6,
+      "denominator": 8
+    },
+    "keySignature": {
+      "tonic": "F",
+      "mode": "major",
+      "sharps": -1,
+      "labelZh": "F 大调 (1♭)",
+      "labelEn": "F Major (1♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 225,
+    "noteCount": 511,
+    "description": "宫崎骏动画电影《千与千寻》传世片尾主题曲《いつも何度でも》，以 F 大调 6/8 拍清澈流动的高音区歌唱线条（511 音）织出温柔怀旧的吉卜力童话回响。",
+    "techniqueFocus": [
+      "6/8 拍摇曳圆舞曲律动中的柔顺连弓（Legato）与轻巧弱起呼吸",
+      "F 大调高音区（A/E 弦第一至第三把位）清澈明亮的音准控制",
+      "反复主副歌段落中的强弱色彩层次与精致加花装饰"
+    ],
+    "accentColor": "#60a5fa",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-ghibli-always-with-me.json",
+    "maxPolyphony": 1,
+    "chordCount": 0,
+    "sourceRepo": "bitmidi.com",
+    "popularityScore": 98,
+    "names": {
+      "officialZh": "永远同在",
+      "officialEn": "Always With Me",
+      "original": "いつも何度でも (Itsumo Nando Demo)",
+      "originalLang": "Japanese"
+    },
+    "year": "2001",
+    "eraOrStyle": "吉卜力动画圆舞曲 · Studio Ghibli Anime Waltz",
+    "detailedIntro": "《永远同在》（いつも何度でも / Always With Me）由木村弓作曲演唱、收录于宫崎骏 2001 年奥斯卡获奖动画电影《千与千寻》原声碟，以澄澈如风铃的 F 大调三拍子旋律抚慰了全球几代观众。本谱完整收录主旋律及变奏乐段（511 音，全曲音域清亮集中在 C5–D6，零冗长停顿），以轻盈的 6/8 拍流动感展现小提琴高音区如八音盒与清泉般晶莹剔透的歌唱魅力。",
+    "practiceTips": [
+      "以每小节两大拍（附点四分音符）来带动 6/8 拍的轻快摇曳感，弱起八分音符用轻巧上弓轻轻带入重拍。",
+      "全曲音域偏高（C5 至 D6），保持右手贴弦点稳定在中弓偏上半弓并减轻压弦重量，让 E 弦音色清润甘甜而不尖锐。",
+      "随着主题数次再现，可在第一遍用清澈直音配合微弱揉弦，高潮再现段加大连弓长度与温暖揉弦，做出清晰的情感递进。"
+    ]
+  },
+  {
+    "id": "vmp-ghibli-path-of-the-wind",
+    "slug": "totoro-path-of-the-wind-violin",
+    "instrument": "violin",
+    "titleZh": "风之甬道（《龙猫》）",
+    "titleEn": "The Path of the Wind (My Neighbor Totoro)",
+    "composer": "久石让 Joe Hisaishi",
+    "category": "ost",
+    "difficulty": 4,
+    "difficultyLabel": "4 级",
+    "bpm": 84,
+    "tempoMarking": "Andante misterioso",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "minor",
+      "sharps": -3,
+      "labelZh": "c 小调 (3♭)",
+      "labelEn": "C Minor (3♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 242.6667,
+    "noteCount": 325,
+    "description": "久石让为《龙猫》创作的最具灵气配乐《风之甬道》，以 c 小调三连音微风律动与空灵悠远的五声旋律（325 音）勾勒森林秘境中穿过樟树林的夏夜清风。",
+    "techniqueFocus": [
+      "标志性八分三连音律动与柔顺摇曳句法的自然呼吸衔接",
+      "c 小调三降号（B♭、E♭、A♭）在 D 弦与 A 弦中音区的温润音准",
+      "微弱泛音感音色（sul tasto）与清朗副段歌唱之间的明暗转换"
+    ],
+    "accentColor": "#10b981",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-ghibli-path-of-the-wind.json",
+    "maxPolyphony": 1,
+    "chordCount": 0,
+    "sourceRepo": "bitmidi.com",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "风之甬道",
+      "officialEn": "The Path of the Wind",
+      "original": "風のとおり道 (Kaze no Toori Michi)",
+      "originalLang": "Japanese"
+    },
+    "year": "1988",
+    "eraOrStyle": "吉卜力自然诗意配乐 · Studio Ghibli Pastoral OST",
+    "detailedIntro": "《风之甬道》（風のとおり道）出自日本配乐大师久石让为宫崎骏 1988 年经典动画《龙猫》打造的配乐，描绘小梅穿过林荫隧道初遇沉睡龙猫的奇幻夏夜。作品以 c 小调（三降号）柔和起伏的三连音微风动机展开，神秘中透出澄澈童真。本谱取自完整主旋律轨（325 音，B♭3–E♭5），音域集中于小提琴最温暖醇厚的 D、A 中音弦，非常适合打磨平调音准与如风拂面般的连弓音色。",
+    "practiceTips": [
+      "开篇标志性的“短—短—长”三连音切分动机切勿拉得匆忙，手腕随三连音轻柔画小弧线，令旋律带有森林夏风拂过的轻盈摇曳。",
+      "c 小调包含三个降号（E♭、A♭、B♭），在第一把位须牢记低 1 指与低 2 指贴靠位置，特别留意 D 弦上 E♭ 与 F 的全音间距。",
+      "乐句长音收束时让弓毛顺势靠近指板一侧渐隐，营造出林间回声飘散的空灵氛围。"
+    ]
+  },
+  {
+    "id": "vmp-ghibli-princess-mononoke",
+    "slug": "princess-mononoke-theme-violin",
+    "instrument": "violin",
+    "titleZh": "幽灵公主（もののけ姫）",
+    "titleEn": "Princess Mononoke",
+    "composer": "久石让 Joe Hisaishi",
+    "category": "ost",
+    "difficulty": 4,
+    "difficultyLabel": "4 级",
+    "bpm": 86,
+    "tempoMarking": "Andante maestoso",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "timeSignatureChanges": [
+      {
+        "beat": 84,
+        "numerator": 2,
+        "denominator": 4
+      },
+      {
+        "beat": 86,
+        "numerator": 4,
+        "denominator": 4
+      },
+      {
+        "beat": 194,
+        "numerator": 2,
+        "denominator": 4
+      },
+      {
+        "beat": 196,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "keySignature": {
+      "tonic": "A",
+      "mode": "minor",
+      "sharps": 0,
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 219,
+    "noteCount": 221,
+    "description": "久石让为 1997 年动画史诗《幽灵公主》谱写的同名主题曲，以 a 小调古朴苍凉的五声纯五度大跳（A3–E4）展开绵延不绝的宽广弓弦吟唱（221 音，零间断）。",
+    "techniqueFocus": [
+      "古朴苍凉的纯五度大跳（A3–E4）与宽广全弓连奏的厚重木质共鸣",
+      "a 小调中低音区（G 弦与 D 弦）饱满深沉的史诗叙事音色",
+      "长时值延留音上的克制揉弦与庄严乐句呼吸控制"
+    ],
+    "accentColor": "#14b8a6",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-ghibli-princess-mononoke.json",
+    "maxPolyphony": 1,
+    "chordCount": 0,
+    "sourceRepo": "bitmidi.com",
+    "popularityScore": 93,
+    "names": {
+      "officialZh": "幽灵公主",
+      "officialEn": "Princess Mononoke",
+      "original": "もののけ姫 (Mononoke Hime)",
+      "originalLang": "Japanese"
+    },
+    "year": "1997",
+    "eraOrStyle": "吉卜力交响史诗动画配乐 · Studio Ghibli Symphonic OST",
+    "detailedIntro": "《幽灵公主》（もののけ姫）同名主题曲由久石让创作于 1997 年，以近乎宗教圣咏般庄严哀婉的 a 小调五声旋律诉说人与自然之间的悲壮羁绊。乐曲起手即以 G 弦至 D 弦沉静而极具穿透力的纯五度跃升定下苍茫基调，随后如古老歌谣般层层铺展。本谱完整收录主旋律声部（221 音，音域 A3–C5，零冗长停顿），在小提琴厚重温润的中低音弦上展现出直抵灵魂的沉静力量。",
+    "practiceTips": [
+      "开篇 G 弦至 D 弦的纯五度跃升（A3–E4）切忌急促换弦，右手大臂沉稳落弦并给出宽阔均匀的弓速，拉出古老森林般的深邃回响。",
+      "尽量减少尖锐空弦音色，对 A4、D4 等关键长音可用 4 指按弦配合慢而深沉的手臂揉弦，统一全曲温厚古朴的质感。",
+      "面对长达三拍半的句尾延留音，前半程稳住弓速留足余量，在最后半拍自然收回弓压以承接下一乐句的起音。"
+    ]
+  },
+  {
+    "id": "vmp-isabellas-lullaby",
+    "slug": "promised-neverland-isabellas-lullaby-violin",
+    "instrument": "violin",
+    "titleZh": "伊莎贝拉的摇篮曲（《约定的梦幻岛》）",
+    "titleEn": "Isabella's Lullaby (The Promised Neverland)",
+    "composer": "小畑贵裕 Takahiro Obata",
+    "category": "ost",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 108,
+    "tempoMarking": "Andante cantabile",
+    "timeSignature": {
+      "numerator": 3,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "Bb",
+      "mode": "minor",
+      "sharps": -5,
+      "labelZh": "降 B 小调 (5♭)",
+      "labelEn": "B♭ Minor (5♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 219,
+    "noteCount": 157,
+    "description": "高分动漫《约定的梦幻岛》最具催泪感染力的独立小提琴改编原轨（157 音，降 b 小调 3/4 拍），以低回哀婉的摇篮曲圆舞曲逐步攀上高把位撕心裂肺的绝美歌唱。",
+    "techniqueFocus": [
+      "3/4 拍哀婉摇篮曲中“一强两弱”的如歌连弓与跨小节呼吸",
+      "降 b 小调（五降号）跨三个八度（A♭3–F♯6）的宽幅情感攀升与高把位音准",
+      "弱奏耳语与高潮深情泣诉之间的揉弦宽度与触弦点切换"
+    ],
+    "accentColor": "#818cf8",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-isabellas-lullaby.json",
+    "maxPolyphony": 1,
+    "chordCount": 0,
+    "sourceRepo": "Lynri-Watts/midi-model-fork",
+    "popularityScore": 93,
+    "names": {
+      "officialZh": "伊莎贝拉的摇篮曲",
+      "officialEn": "Isabella's Lullaby",
+      "original": "Isabella's Lullaby",
+      "originalLang": "English"
+    },
+    "year": "2019",
+    "eraOrStyle": "当代动漫抒情小提琴独奏 · Contemporary Anime Violin OST",
+    "detailedIntro": "《伊莎贝拉的摇篮曲》（Isabella's Lullaby）由日本作曲家小畑贵裕为 2019 年人气悬疑动画《约定的梦幻岛》创作，温柔慈爱与隐秘哀伤交织的 3/4 拍旋律在全网收获海量小提琴翻奏。本谱采用独立独奏小提琴原轨（157 音，降 b 小调，横跨 A♭3 至 F♯6），开篇如母亲在低音区轻声哼唱，随着回忆涌动逐步推向 E 弦高把位的炽热哭腔，堪称当代动漫抒情小提琴的典范小品。",
+    "practiceTips": [
+      "前段低音区摇篮曲主题保持柔和缓慢的弓速与轻盈贴弦，仿佛人声低吟，每小节第一拍稍给温暖支撑后自然托起。",
+      "全曲调性为降 b 小调（五个降号），在高把位换把攀升至高音区前，建议单独慢练五度与六度大跳的媒介指滑移，确保音准清澈动人。",
+      "高潮乐句放开弓幅并配合略快而饱满的手腕揉弦，尾声重归低回时再将触弦点移向指板柔和淡出。"
+    ]
+  },
+  {
+    "id": "vmp-hollow-knight-mantis-lords",
+    "slug": "hollow-knight-mantis-lords-violin",
+    "instrument": "violin",
+    "titleZh": "螳螂领主（《空洞骑士》）",
+    "titleEn": "Mantis Lords (Hollow Knight)",
+    "composer": "克里斯托弗·拉金 Christopher Larkin",
+    "category": "ost",
+    "difficulty": 8,
+    "difficultyLabel": "8 级",
+    "bpm": 145,
+    "tempoMarking": "Allegro feroce",
+    "timeSignature": {
+      "numerator": 3,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "minor",
+      "sharps": -3,
+      "labelZh": "c 小调 (3♭)",
+      "labelEn": "C Minor (3♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 242.75,
+    "noteCount": 461,
+    "description": "神作《空洞骑士》最负盛名的巴洛克风格小提琴决斗名曲，独立小提琴原轨（461 音、46 处锋利双音，G3–A6）以 3/4 拍 145 BPM 疾风十六分音符再现三领主剑舞对决。",
+    "techniqueFocus": [
+      "145 BPM 3/4 拍高速十六分音符巴洛克式尖锐跳弓（Spiccato）与跨弦冲刺",
+      "46 处凌厉双音切分在高速决斗节奏中的瞬时双指落位",
+      "横跨 G3 至高把位 A6（逾三个八度）的极限敏捷换把控制"
+    ],
+    "accentColor": "#06b6d4",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-hollow-knight-mantis-lords.json",
+    "maxPolyphony": 2,
+    "chordCount": 46,
+    "sourceRepo": "thewildwestmidis/midis",
+    "popularityScore": 96,
+    "names": {
+      "officialZh": "空洞骑士：螳螂领主",
+      "officialEn": "Mantis Lords",
+      "original": "Mantis Lords",
+      "originalLang": "English"
+    },
+    "year": "2017",
+    "eraOrStyle": "独立游戏巴洛克室内乐炫技 · Indie Game Baroque Strings",
+    "detailedIntro": "《螳螂领主》（Mantis Lords）由澳大利亚作曲家克里斯托弗·拉金为 2017 年独立游戏神作《空洞骑士》创作，以羽管键琴与锋利如剑的独奏小提琴构筑出一场充满荣誉感与仪式感的巴洛克式圆舞曲决斗，被无数玩家票选为游戏史最佳 Boss 战配乐之一。本谱提取自独立小提琴声部（461 音，完整保留 46 处双音，音域横跨 G3 至 A6），疾速十六分音符半音爬升与果断双音劈砍交错，极具当代小提琴舞台炫技价值。",
+    "practiceTips": [
+      "145 BPM 的 3/4 拍切忌逐拍死抠，应按每小节一大拍的剑舞气势推进，中弓短促跳弓保持如剑刃交击般的干脆颗粒感。",
+      "开篇与副段连续高速半音阶与琶音爬升时，左手手指紧贴指板最小幅抬指，确保高速运行中 c 小调特征升降音（A♭、B♮）粒粒分明。",
+      "演奏 46 处双音重击时用食指利落咬弦后迅速释放弹性，保持高速交锋的凌厉锋芒。"
+    ]
+  },
+  {
+    "id": "vmp-hollow-knight-hornet",
+    "slug": "hollow-knight-hornet-violin",
+    "instrument": "violin",
+    "titleZh": "大黄蜂（《空洞骑士》）",
+    "titleEn": "Hornet (Hollow Knight)",
+    "composer": "克里斯托弗·拉金 Christopher Larkin",
+    "category": "ost",
+    "difficulty": 7,
+    "difficultyLabel": "7 级",
+    "bpm": 130,
+    "tempoMarking": "Allegro agitato",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "minor",
+      "sharps": 0,
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 134.75,
+    "noteCount": 323,
+    "description": "《空洞骑士》人气角色大黄蜂的招牌主题曲，独立独奏小提琴原轨（323 音、85 处二至三音和弦）以凌厉八度飞跃与高密度双音织就优雅又致命的针线圆舞。",
+    "techniqueFocus": [
+      "开篇高速同音反复与大跨度八度跳跃（A4–E5–A5–E4）的利落换弦",
+      "高密度 85 处双音与三音和弦在 130 BPM 激昂律动中的清脆破弓",
+      "小调凌厉顿弓与抒情悲壮副歌长线条之间的瞬间切换"
+    ],
+    "accentColor": "#f43f5e",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-hollow-knight-hornet.json",
+    "maxPolyphony": 3,
+    "chordCount": 85,
+    "sourceRepo": "thewildwestmidis/midis",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "空洞骑士：大黄蜂",
+      "officialEn": "Hornet",
+      "original": "Hornet",
+      "originalLang": "English"
+    },
+    "year": "2017",
+    "eraOrStyle": "独立游戏室内弦乐交响 · Indie Game Orchestral Violin",
+    "detailedIntro": "《大黄蜂》（Hornet）同样出自克里斯托弗·拉金为《空洞骑士》谱写的殿堂级原声配乐，以极具戏剧张力的独奏小提琴刻画圣巢守护者迅捷凌厉又孤傲高贵的身影。本谱采用独立小提琴独奏轨（323 音，a 小调 130 BPM，内含高达 85 处双音与三音和弦），从急促凌厉的十六分音符跃动一举展开宽广悲壮的主旋律，既有室内弦乐的细腻结构，又满载舞台炫技的锐气。",
+    "practiceTips": [
+      "开篇“A4–E5–A5”疾速跃升后立刻回落 E4 同音反复，右手大臂提前预置 D/A/E 三弦平面角度，确保快速跨弦零杂音。",
+      "85 处二至三音和弦分布密集，建议先分段单独练习左手双指/三指同步成型，再配合下半弓弹性抓弦提升饱满度。",
+      "进入宽广抒情副段时迅速切换为连绵全弓与炽热揉弦，凸显角色刚柔并济的戏剧气质。"
+    ]
+  },
+  {
+    "id": "vmp-genshin-furina-theme",
+    "slug": "genshin-impact-furina-theme-violin",
+    "instrument": "violin",
+    "titleZh": "世界皆舞台（《原神》芙宁娜主题曲）",
+    "titleEn": "All the World's a Stage (Genshin Impact)",
+    "composer": "HOYO-MiX / 原神音乐团队",
+    "category": "ost",
+    "difficulty": 7,
+    "difficultyLabel": "7 级",
+    "bpm": 110,
+    "tempoMarking": "Allegro teatrale",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "Bb",
+      "mode": "minor",
+      "sharps": -5,
+      "labelZh": "降 B 小调 (5♭)",
+      "labelEn": "B♭ Minor (5♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 268,
+    "noteCount": 336,
+    "description": "《原神》枫丹篇人气角色芙宁娜角色演示曲《世界皆舞台》的独立独奏小提琴声部（336 音、61 处八度与三音和弦），融汇法式歌剧院的华丽巴洛克炫技与华尔兹式舞台戏剧张力。",
+    "techniqueFocus": [
+      "开篇华丽八度双音（B♭3+B♭4 至 F4+F5）与 61 处二至三音戏剧和弦",
+      "法式枫丹歌剧风格的俏皮附点切分、三连音装饰与大跨度高把位炫技",
+      "降 b 小调（五降号）下横跨 A3 至 A6 高音区的优雅音准掌控"
+    ],
+    "accentColor": "#3b82f6",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-genshin-furina-theme.json",
+    "maxPolyphony": 3,
+    "chordCount": 61,
+    "sourceRepo": "thewildwestmidis/midis",
+    "popularityScore": 97,
+    "names": {
+      "officialZh": "世界皆舞台（芙宁娜主题曲）",
+      "officialEn": "All the World's a Stage (Furina Theme)",
+      "original": "All the World's a Stage",
+      "originalLang": "English"
+    },
+    "year": "2023",
+    "eraOrStyle": "法式巴洛克戏剧游戏配乐 · French Baroque Theatrical OST",
+    "detailedIntro": "《世界皆舞台》（All the World's a Stage）是 HOYO-MiX 为《原神》枫丹水神芙宁娜角色演示打造的代表配乐，巧妙融合法式巴洛克弦乐、歌剧咏叹与灵动舞曲语汇，一经发布便在海内外引发小提琴翻奏热潮。本谱提取自完整多轨总谱中的独奏小提琴声部（336 音，完整保留 61 处高辨识度八度双音与三音和弦，音域横跨 A3 至 A6），宛如一场华美而略带忧郁底色的枫丹欧庇克莱歌剧院独奏大戏。",
+    "practiceTips": [
+      "开篇标志性的连续八度双音下行（B♭–A♭–G♭–F）需要左手保持 1 指与 4 指的稳定八度框架，随把位移动整体平滑滑移以保持纯八度共鸣。",
+      "俏皮的法式戏剧切分与三连音装饰乐句用轻快中弓勾勒灵动感，转入华丽抒情乐段后立刻放宽弓幅展现歌剧舞台的宏阔气场。",
+      "降 b 小调五降号配合 A6 高把位极易出现音准漂移，建议先以慢速单音校准高把位换把落点再合入双音织体。"
+    ]
+  },
+  {
+    "id": "vmp-omori-final-duet",
+    "slug": "omori-final-duet-violin",
+    "instrument": "violin",
+    "titleZh": "终章二重奏（OMORI：Final Duet）",
+    "titleEn": "Final Duet (OMORI)",
+    "composer": "佩德罗·席尔瓦 Pedro Silva",
+    "category": "ost",
+    "difficulty": 4,
+    "difficultyLabel": "4 级",
+    "bpm": 116,
+    "tempoMarking": "Andante teneramente",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "C 大调",
+      "labelEn": "C Major"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 248,
+    "noteCount": 133,
+    "description": "现象级独立游戏《OMORI》最催人泪下的核心剧情曲，独立独奏小提琴原轨（120 音，横跨 G3–F6），以质朴纯净的长弓歌唱道尽记忆、和解与告别的极致温柔。",
+    "techniqueFocus": [
+      "极简深情室内乐长音的均匀弓速与无痕换弓（Legato）控制",
+      "从低沉温厚的 G 弦轻吟一路攀上 E 弦高把位 F6 的情绪渐进与换把衔接",
+      "克制而温暖的手腕揉弦与句尾留白呼吸处理"
+    ],
+    "accentColor": "#60a5fa",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-omori-final-duet.json",
+    "maxPolyphony": 2,
+    "chordCount": 14,
+    "sourceRepo": "thewildwestmidis/midis",
+    "popularityScore": 97,
+    "names": {
+      "officialZh": "终章二重奏",
+      "officialEn": "Final Duet",
+      "original": "DUET (Final Duet)",
+      "originalLang": "English"
+    },
+    "year": "2020",
+    "eraOrStyle": "独立游戏小提琴钢琴室内乐 · Indie Game Chamber Violin",
+    "detailedIntro": "《终章二重奏》（Final Duet）由佩德罗·席尔瓦为 2020 年心理叙事独立游戏《OMORI》谱写，在游戏终幕化作姐弟二人跨越时光的钢琴与小提琴合奏，被公认为近年来最感人至深的游戏小提琴独奏作品。本谱提取自原版二重奏中的完整独立小提琴声部（120 音，横跨 G3 至 F6），摒弃浮华炫技，每一个长音与级进叹息都考验演奏者以最纯粹清澈的琴声直击听众心扉的能力。",
+    "practiceTips": [
+      "开篇 D4 四拍长音切忌生硬强起，可用近指板侧轻柔贴弦起弓，让旋律如翻开尘封相册般自然浮现。",
+      "全曲音域由低回的 G3 一路升华至高潮的 F6，在高把位上行时提前放松虎口、保持柔顺滑移，切勿让紧张感打断音乐的治愈氛围。",
+      "句尾长音渐弱收弓时，右手小指稳稳托住弓杆平衡，让尾音带着余韵温柔消散在空气中。"
+    ]
+  },
+  {
+    "id": "vmp-undertale-waterfall",
+    "slug": "undertale-waterfall-violin",
+    "instrument": "violin",
+    "titleZh": "瀑布（《传说之下》Waterfall）",
+    "titleEn": "Waterfall (Undertale)",
+    "composer": "托比·福克斯 Toby Fox",
+    "category": "ost",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 70,
+    "tempoMarking": "Andante misterioso",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "E",
+      "mode": "minor",
+      "sharps": 1,
+      "labelZh": "e 小调 (1♯)",
+      "labelEn": "E Minor (1♯)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 55,
+    "noteCount": 107,
+    "description": "托比·福克斯《传说之下》（Undertale）静谧深邃的水下秘境名曲，独立小提琴原轨（107 音，密集包含 47 处空灵纯四度与五度双音）在 e 小调慢板中折射回声花般的晶莹共鸣。",
+    "techniqueFocus": [
+      "47 处空灵双音（纯四度、五度与六度）的双弦平衡贴弦与澄澈无拍音准",
+      "70 BPM 慢板氛围中均匀缓慢的弓速与近指板清冷音色控制",
+      "单音清澈旋律与双弦和声共鸣之间的无缝切换"
+    ],
+    "accentColor": "#0ea5e9",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-undertale-waterfall.json",
+    "maxPolyphony": 2,
+    "chordCount": 47,
+    "sourceRepo": "Lynri-Watts/midi-model-fork",
+    "popularityScore": 93,
+    "names": {
+      "officialZh": "传说之下：瀑布",
+      "officialEn": "Waterfall",
+      "original": "Waterfall",
+      "originalLang": "English"
+    },
+    "year": "2015",
+    "eraOrStyle": "独立游戏氛围弦乐室内乐 · Indie Game Chamber Strings",
+    "detailedIntro": "《瀑布》（Waterfall）出自托比·福克斯 2015 年独立游戏经典《传说之下》（Undertale）中荧光幽蓝的地下瀑布章节。与燃向战斗曲《Megalovania》截然不同，此曲以空灵神秘的 e 小调缓慢铺展，仿佛水滴落入地下洞穴泛起的晶莹涟漪。本谱源自小提琴与钢琴二重奏中的独立小提琴原轨（107 音，包含多达 47 处精致双音），音域集中在 A3–A4 中音区，是练习安静双音音准与氛围运弓的绝佳室内乐小品。",
+    "practiceTips": [
+      "47 处双音多为清澈协和的四度、五度与六度，练习时仔细倾听两弦叠加产生的泛音共鸣，确保弓毛与双弦夹角完全居中。",
+      "70 BPM 的静谧慢板宜采用平稳缓慢的全弓与偏靠近指板的接触点，塑造出清冷透明的水雾质感，切忌用力压死琴弦。",
+      "左手在连续双音转换时尽量保持手指拱起不碰邻弦，让每对和声如洞穴回声花般澄澈延绵。"
+    ]
+  },
+  {
+    "id": "vmp-super-mario-theme",
+    "slug": "super-mario-bros-theme-violin",
+    "instrument": "violin",
+    "titleZh": "超级马里奥兄弟主题曲（Super Mario Bros.）",
+    "titleEn": "Super Mario Bros. Main Theme",
+    "composer": "近藤浩治 Koji Kondo",
+    "category": "ost",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 184,
+    "tempoMarking": "Allegro giocoso",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "Bb",
+      "mode": "major",
+      "sharps": -2,
+      "labelZh": "降 B 大调 (2♭)",
+      "labelEn": "B♭ Major (2♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 316,
+    "noteCount": 327,
+    "description": "近藤浩治 1985 年缔造的全球最具辨识度电玩神曲，独立小提琴分谱原轨（327 音，降 B 大调 184 BPM），以轻快弹跳的切分顿弓与俏皮爵士休止再现跳跃闯关乐趣。",
+    "techniqueFocus": [
+      "184 BPM 欢快拉丁切分节奏与轻盈弹性跳弓（Spiccato / Staccato）",
+      "降 B 大调中频繁半音经过音与俏皮跨弦大跳的精准同步",
+      "休止符间隙的干脆止弓与爵士摇摆（Swing-feel）重音律动"
+    ],
+    "accentColor": "#f97316",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-super-mario-theme.json",
+    "maxPolyphony": 1,
+    "chordCount": 0,
+    "sourceRepo": "Lynri-Watts/midi-model-fork",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "超级马里奥兄弟主题曲",
+      "officialEn": "Super Mario Bros. Main Theme",
+      "original": "Ground Theme (Super Mario Bros.)",
+      "originalLang": "English"
+    },
+    "year": "1985",
+    "eraOrStyle": "经典电玩拉丁爵士跨界 · Classic Game Jazz-Crossover",
+    "detailedIntro": "《超级马里奥兄弟主题曲》（Ground Theme）由任天堂传奇作曲家近藤浩治创作于 1985 年，凭借灵动俏皮的拉丁爵士切分律动成为跨越世代的全球流行文化符号，亦是小提琴街头与音乐会返场最受欢迎的趣味曲目之一。本谱取自独立独奏小提琴原轨（327 音，降 B 大调 184 BPM），完整呈现标志性开篇跳跃动机、中段半音俏皮滑行与欢快循环副段，拉奏起来妙趣横生。",
+    "practiceTips": [
+      "开篇招牌切分跳进务必在中弓偏下半弓采用弹性十足的短促跳弓，休止符处利落停弓不留拖尾杂音，模拟像素金币弹跳质感。",
+      "全曲位于降 B 大调（B♭、E♭）且穿插丰富的爵士色彩半音经过音，先以 75% 速度慢练确认指位清晰，再提至 184 BPM 欢快原速。",
+      "抓住每两小节一次的切分反拍重音，让右手手腕轻巧弹动，避免把活泼的拉丁律动拉成呆板的机械操练。"
+    ]
+  },
+  {
+    "id": "vmp-skyrim-dragonborn",
+    "slug": "skyrim-dragonborn-theme-violin",
+    "instrument": "violin",
+    "titleZh": "龙裔（《上古卷轴 5：天际》）",
+    "titleEn": "Dragonborn (The Elder Scrolls V: Skyrim)",
+    "composer": "杰里米·索尔 Jeremy Soule",
+    "category": "ost",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 105,
+    "tempoMarking": "Maestoso eroico",
+    "timeSignature": {
+      "numerator": 3,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "B",
+      "mode": "minor",
+      "sharps": 2,
+      "labelZh": "b 小调 (2♯)",
+      "labelEn": "B Minor (2♯)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 291,
+    "noteCount": 409,
+    "description": "杰里米·索尔为《上古卷轴 5：天际》谱写的北欧史诗圣咏，经林赛·斯特林（Lindsey Stirling）跨界小提琴翻奏风靡全球，以 b 小调 3/4 拍厚重雄浑的长弓与双音奏响雪原战歌（408 音）。",
+    "techniqueFocus": [
+      "北欧战歌风格的 3/4 拍沉重附点律动与下半弓雄浑臂重发声",
+      "b 小调中低音弦（G 弦与 D 弦）浓烈粗犷的史诗共鸣与 5 处双音强奏",
+      "从号角式重音齐鸣到宽广凯旋副歌的长弓连奏气势切换"
+    ],
+    "accentColor": "#64748b",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-skyrim-dragonborn.json",
+    "maxPolyphony": 2,
+    "chordCount": 6,
+    "sourceRepo": "bitmidi.com",
+    "popularityScore": 96,
+    "names": {
+      "officialZh": "天际：龙裔主题曲",
+      "officialEn": "Dragonborn (Skyrim Main Theme)",
+      "original": "Dragonborn (Sons of Skyrim)",
+      "originalLang": "English"
+    },
+    "year": "2011",
+    "eraOrStyle": "北欧史诗奇幻游戏配乐 · Nordic Fantasy Game OST",
+    "detailedIntro": "《龙裔》（Dragonborn / Sons of Skyrim）由美国配乐大师杰里米·索尔为 2011 年史诗 RPG《上古卷轴 5：天际》创作，粗犷苍茫的北欧战歌合唱与恢弘管弦编配令其成为游戏音乐史上的不朽丰碑；跨界小提琴家林赛·斯特林（Lindsey Stirling）的雪原实景小提琴版本更在全网创下逾八千万播放。本谱取自完整 3/4 拍主题旋律声部（408 音，b 小调，含 5 处双音），以沉着雄健的弓法在 G、D、A 三弦间重现天际省苍凉壮阔的英雄长卷。",
+    "practiceTips": [
+      "开篇标志性的战鼓式 3/4 拍附点重音宜放在下半弓近琴码处起奏，用自然臂重拉出厚重有力的号角质感。",
+      "b 小调（F♯、C♯）中低音区长线条主题切忌拉得漂浮无力，保持贴弦阻力与深沉宽幅揉弦，烘托北欧苍茫史诗气场。",
+      "中后段切入高能奔涌的八分音符驱动段落时，保持果断清晰的分弓颗粒感，一气呵成推向宏伟终章。"
+    ]
+  },
+  {
+    "id": "vmp-boncheva-purple-passion",
+    "slug": "diana-boncheva-purple-passion-violin",
+    "instrument": "violin",
+    "titleZh": "紫色激情（Purple Passion）",
+    "titleEn": "Purple Passion",
+    "composer": "戴安娜·邦切娃 Diana Boncheva",
+    "category": "modern",
+    "difficulty": 7,
+    "difficultyLabel": "7 级",
+    "bpm": 150,
+    "tempoMarking": "Allegro con brio",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "minor",
+      "sharps": 0,
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
+    },
+    "pickupBeats": 2,
+    "totalBeats": 617.875,
+    "noteCount": 982,
+    "description": "保加利亚电小提琴家戴安娜·邦切娃收录于 2006 年经典专辑《Beethoven Virus》的标志性跨界名曲，将古典小调半音回旋织体与动感电音节拍炽热融合。",
+    "techniqueFocus": [
+      "高速十六分音符紧凑分弓（Détaché）与三十二分下行音阶华彩的颗粒清晰度",
+      "a 和声小调半音邻音（D♯–E、G♯–A）的敏捷指距与精准音准",
+      "中段切分双音律动（20 处双音）与尾声跨八度换弦的稳定弓压"
+    ],
+    "accentColor": "#9333ea",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-boncheva-purple-passion.json",
+    "maxPolyphony": 2,
+    "chordCount": 20,
+    "sourceRepo": "hsdllcw/everyonepiano-music-database",
+    "bowingSource": "none",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "紫色激情",
+      "officialEn": "Purple Passion",
+      "original": "Purple Passion",
+      "originalLang": "English"
+    },
+    "year": "2006",
+    "eraOrStyle": "现代电小提琴跨界炫技 · Electric Violin Crossover",
+    "detailedIntro": "《紫色激情》（Purple Passion）由保加利亚小提琴家戴安娜·邦切娃（Diana Boncheva）发表于 2006 年首张个人专辑《Beethoven Virus》，与同名主打曲《贝多芬病毒》并列为她最具全球知名度的电小提琴代表作。全曲在 150 BPM 的疾驰节拍下围绕 a 小调半音回旋动机层层推进，完整保留 982 个音符、中段切分双音间奏（20 处双音）、两段飞瀑般的三十二分音符下行音阶华彩以及尾声凌厉的跨八度交替收束。",
+    "practiceTips": [
+      "主旋律中反复出现的 E–F–E–D♯–E 半音缠绕音型须让左手食指与中指紧密贴靠指板，减少多余抬指高度以跟上 150 BPM 律动。",
+      "两处快速下行三十二分音符华彩先以半速分组练习换把定位，再逐步提速并保持弓段集中在中弓附近。",
+      "中段 C4+E4 切分双音与尾声 A4–A5 八度换弦注重右肘高度平稳切换，确保双弦同时起振干净无杂音。"
+    ]
+  },
+  {
+    "id": "vmp-devil-went-down-to-georgia",
+    "slug": "devil-went-down-to-georgia-violin",
+    "instrument": "violin",
+    "titleZh": "魔鬼来到佐治亚（The Devil Went Down to Georgia）",
+    "titleEn": "The Devil Went Down to Georgia",
+    "composer": "查理·丹尼尔斯乐队 The Charlie Daniels Band",
+    "category": "modern",
+    "difficulty": 9,
+    "difficultyLabel": "9 级",
+    "bpm": 138,
+    "tempoMarking": "Allegro con brio",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "minor",
+      "sharps": -1,
+      "labelZh": "d 小调 (1♭)",
+      "labelEn": "D Minor (1♭)"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 518.5,
+    "noteCount": 1007,
+    "description": "1979 年格莱美获奖传世炫技乡村小提琴名曲，以酣畅淋漓的 d 小调双音切分、171 处双音/三音和弦与风驰电掣的“斗琴”华彩闻名全球。",
+    "techniqueFocus": [
+      "171 处美式乡村小提琴双音（Double Stops）与空弦持续低音切分律动",
+      "高速十六分音符过弦扫弓（Shuffle Bowing）与强重音爆发",
+      "魔鬼斗琴与强尼反击两段高燃华彩的精准节奏切分"
+    ],
+    "accentColor": "#f97316",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-devil-went-down-to-georgia.json",
+    "maxPolyphony": 3,
+    "chordCount": 171,
+    "sourceRepo": "Lynri-Watts/midi-model-fork",
+    "bowingSource": "none",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "魔鬼来到佐治亚",
+      "officialEn": "The Devil Went Down to Georgia",
+      "original": "The Devil Went Down to Georgia",
+      "originalLang": "English"
+    },
+    "year": "1979",
+    "eraOrStyle": "美式乡村摇滚炫技小提琴 · Country Rock Fiddle Showpiece",
+    "detailedIntro": "《魔鬼来到佐治亚》（The Devil Went Down to Georgia）由查理·丹尼尔斯乐队于 1979 年推出并斩获格莱美最佳乡村声乐组合奖，讲述佐治亚少年强尼与魔鬼以金小提琴为赌注展开惊心动魄“斗琴”对决的传奇故事。本独奏谱完整保留 1,007 音与高达 171 处双音及三音和弦，兼具凌厉的 d 小调强拍切分、美式乡村推弓律动与燃爆全场的极速炫技独奏。",
+    "practiceTips": [
+      "乡村小提琴双音讲究利落饱满的弓毛抓弦，将右臂稳定在双弦平衡平面上以保持连续重拍切分的强劲推力。",
+      "快速十六分音符斗琴段使用紧凑的中弓手腕分弓与推拉组合（Nashville Shuffle），切忌大臂僵硬拖拍。",
+      "遇到高把位滑音与重音切分时果断给出干脆的弓速爆发，突出摇滚与乡村跨界的舞台张力。"
+    ]
+  },
+  {
+    "id": "vmp-jay-chou-blue-white-porcelain",
+    "slug": "jay-chou-blue-and-white-porcelain-violin",
+    "instrument": "violin",
+    "titleZh": "青花瓷",
+    "titleEn": "Blue and White Porcelain (Qing Hua Ci)",
+    "composer": "周杰伦 Jay Chou",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 78,
+    "tempoMarking": "Andante",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "C 大调",
+      "labelEn": "C Major"
+    },
+    "pickupBeats": 0,
+    "totalBeats": 205.25,
+    "noteCount": 856,
+    "description": "周杰伦与方文山联手打造的华语“中国风”巅峰金曲，温润典雅的五声性主歌与婉转深情的副歌旋律搭配灵动双音点缀，在小提琴上宛若江南烟雨入画。",
+    "techniqueFocus": [
+      "古筝意象前奏十六分音符轻巧分弓与跳弓颗粒感",
+      "五声性中国风副歌长乐句的柔润连弓与流行切分呼吸",
+      "双音和声点缀下的平稳换弦与清新通透中高音区音色"
+    ],
+    "accentColor": "#2563eb",
+    "previewNotes": [],
+    "scoreUrl": "/violin-scores/vmp-jay-chou-blue-white-porcelain.json",
+    "maxPolyphony": 3,
+    "chordCount": 192,
+    "sourceRepo": "hsdllcw/everyonepiano-music-database",
+    "bowingSource": "none",
+    "popularityScore": 97,
+    "names": {
+      "officialZh": "青花瓷",
+      "officialEn": "Blue and White Porcelain",
+      "original": "青花瓷",
+      "originalLang": "Chinese"
+    },
+    "year": "2007",
+    "eraOrStyle": "华语中国风流行小提琴 · Mandopop Chinese-Style Violin",
+    "detailedIntro": "《青花瓷》由周杰伦作曲、方文山填词，收录于 2007 年专辑《我很忙》并斩获第 19 届金曲奖年度最佳歌曲、最佳作曲与最佳作词三项大奖，是华语“中国风”流行音乐的标杆之作。本小提琴演奏版（C 大调，78 BPM）完整保留清脆如古筝拨弦的经典前奏、温婉细腻的主歌吟唱以及脍炙人口的副歌高潮，兼具流行律动感与东方写意柔情。",
+    "practiceTips": [
+      "经典前奏的连续十六分音符用上半弓轻盈短促的弹性运弓奏出清脆水滴质感，切忌拉得厚重粘连。",
+      "副歌“天青色等烟雨”切分乐句注意保留流行人声特有的轻柔气口，长音尾端辅以清雅细腻的手腕揉弦。",
+      "遇到双音和弦陪衬段落时让高音旋律弦略占音量主导，保持整体如瓷器般澄澈温润的听觉层次。"
     ]
   }
 ];

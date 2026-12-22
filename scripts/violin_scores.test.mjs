@@ -348,7 +348,7 @@ test('violin_score_parser parses polyphonic MusicXML, MXL, Humdrum **kern, ABC, 
   assert.equal(parsedMidi.notes.length, 4);
 });
 
-test('VIOLIN_CATALOG has 296 verified entries across all 6 unified categories, preserves all 11 canonical slugs, and removes legacy scores', () => {
+test('VIOLIN_CATALOG has 340 verified entries across all 6 unified categories, preserves all 11 canonical slugs, and removes legacy scores', () => {
   assert.equal(
     fs.existsSync(path.join(ROOT, 'src', 'data', 'violin', 'scores')),
     false,
@@ -644,7 +644,7 @@ test('violinCatalogLoader and violinMetaEnLoader have zero static data imports a
   assert.equal(await loadViolinMetaEn(), loadedMetaEn);
 });
 
-test('all 296 violin scores obey authentic concert/studio tempos with zero double-time lyrical/tango anomalies', async () => {
+test('all 340 violin scores obey authentic concert/studio tempos with zero double-time lyrical/tango anomalies', async () => {
   const porUnaCabeza = getViolinCatalogEntryById('vmp-por-una-cabeza');
   assert.ok(porUnaCabeza, 'vmp-por-una-cabeza must exist in VIOLIN_CATALOG');
   assert.ok(

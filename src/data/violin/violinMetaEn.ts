@@ -1877,10 +1877,10 @@ export const VIOLIN_META_EN: Record<string, ViolinSongMetaEn> = {
     ]
   },
   "vmp-beethoven-virus": {
-    "detailedIntroEn": "Popularized worldwide by Bulgarian violinist Diana Boncheva and BanYa, Beethoven Virus transforms the Rondo finale of Beethoven’s Pathétique Sonata, Op. 13 into a high-octane electric-violin crossover showpiece. Driving C-minor sixteenth-note runs, augmented-second harmonic-minor turns (A♭–B♮), and brilliant E-string arpeggios challenge right-wrist agility and left-hand articulation.",
+    "detailedIntroEn": "Popularized worldwide by Bulgarian electric violinist Diana Boncheva and BanYa, Beethoven Virus transforms the Rondo finale of Beethoven’s Pathétique Sonata, Op. 13 into a high-octane crossover showpiece. Faithfully following the celebrated solo violin key arc, this edition launches in fiery A minor with rapid sixteenth-note sequences and harmonic-minor turns (F–G♯) before modulating up a minor third into C minor for a thrilling high-position finale.",
     "practiceTipsEn": [
       "Confine rapid sixteenth-note passages to a compact 6–8 cm zone near the bow’s balance point, driven by a loose wrist rather than a stiff upper arm.",
-      "Prepare the wide A♭-to-B♮ augmented-second stretch of C harmonic minor early so fast scalar turns stay razor-in-tune.",
+      "Prepare the wide F-to-G♯ augmented-second stretch in the A-minor opening and the A♭-to-B♮ shift after the C-minor modulation early so fast scalar turns stay razor-in-tune.",
       "Practice string-crossing arpeggios at 65% tempo with dotted rhythm variants to ensure left-hand fingers land slightly ahead of each bow change."
     ]
   },
@@ -2370,6 +2370,358 @@ export const VIOLIN_META_EN: Record<string, ViolinSongMetaEn> = {
       "Place high third-finger D♯ snugly against fourth-finger E on the A string so E major sparkles with bright leading-tone brilliance.",
       "Keep the narrative verses light and conversational before blossoming into generous full-bow strokes on the title chorus.",
       "Prepare wide sixth and seventh leaps cleanly in the left hand so every celebratory phrase rings effortlessly."
+    ]
+  },
+  "vmp-garrett-monti-csardas": {
+    "detailedIntroEn": "Composed in 1904 by Italian violinist Vittorio Monti around the traditional Hungarian slow-to-fast dance arc, Csárdás is one of the most electrifying showpieces in the violin literature and a signature concert encore for David Garrett on Virtuoso (2007) and arena tours worldwide. Captured from an authentic solo violin part spanning 1,017 notes and 18 double- and triple-stop chords from G3 to D7, the score moves from brooding D-minor gypsy lament through blazing sixteenth-note spiccato fireworks to a radiant lyrical interlude and breathless finale.",
+    "practiceTipsEn": [
+      "Draw deep, concentrated weight into the G and D strings during the opening Lassú with generous vibrato and expressive rubato before launching the dance.",
+      "In the Allegro vivo sixteenth-note runs, keep strokes compact right at the bow balance point so natural stick rebound drives crisp spiccato without right-arm tension.",
+      "Relax left-thumb grip ahead of high-position shifts and harmonic passages so upper-register intonation stays glassy and poised before the final sprint."
+    ]
+  },
+  "vmp-garrett-flight-of-the-bumblebee": {
+    "detailedIntroEn": "Originally an orchestral interlude from Nikolai Rimsky-Korsakov’s 1900 opera The Tale of Tsar Saltan, Flight of the Bumblebee became an iconic violin showpiece—and famously earned David Garrett the 2008 Guinness World Record at 66.56 seconds alongside his Virtuoso album recording. Preserved from a dedicated solo violin track of 846 relentless chromatic sixteenth notes spanning A♭3 to F6, it tests razor-sharp left-hand semitone articulation and effortless right-wrist sautillé agility at concert speed.",
+    "practiceTipsEn": [
+      "Drill chromatic four-note cells at 60% tempo using dotted and reverse-dotted rhythmic groupings so every tight semitone lands crisply without smearing.",
+      "Keep bow travel within a tiny 3–5 cm pocket near the middle balance point, letting relaxed wrist and forearm momentum spark a clean sautillé.",
+      "Sculpt clear swells and sudden piano drops across ascending and descending waves so the relentless stream breathes with vivid swirling motion."
+    ]
+  },
+  "vmp-garrett-danse-macabre": {
+    "detailedIntroEn": "Written in 1874 by Camille Saint-Saëns as a theatrical tone poem where Death tunes up a solo fiddle at midnight, Danse Macabre, Op. 40 channels a dark, rock-inflected drama frequently championed in concert by David Garrett. Preserved from a dedicated solo violin track across 527 notes and 54 incisive double stops—opening directly on its famous A–E♭ tritone—this 3/4 macabre waltz sweeps from eerie chromatic slyness to a whirling orchestral frenzy.",
+    "practiceTipsEn": [
+      "Place the bow slightly closer to the bridge on the opening A4–E♭5 tritone double stops so the stark dissonant interval bites with theatrical edge.",
+      "Anchor the 3/4 waltz pulse with crisp downbeat weight and buoyant lift on beats two and three to preserve relentless dance momentum.",
+      "Prepare both left-hand fingers together ahead of the 54 double-stop attacks so lower and upper strings ignite evenly without breaking the waltz stride."
+    ]
+  },
+  "vmp-garrett-mountain-king": {
+    "detailedIntroEn": "Composed in 1875 for Henrik Ibsen’s play Peer Gynt, Edvard Grieg’s In the Hall of the Mountain King builds an unforgettable theatrical crescendo out of a single stealthy minor-key motif—later turned into an arena-shaking crossover anthem by David Garrett on Rock Symphonies (2010). Drawn from an explicit solo violin track of 160 notes in D minor spanning pizzicato stealth to fiery marcato drive, it offers an ideal study in crisp staccato articulation and long-range dynamic architecture.",
+    "practiceTipsEn": [
+      "Start genuinely hushed with short, whisper-light strokes so each subsequent repeat of the motif has ample headroom to grow in intensity.",
+      "Snap a playful accent on phrase-ending quarter and half notes while keeping running eighth notes crisp and buoyant near the balance point.",
+      "Gradually widen bow length and edge the contact point nearer the bridge on every repetition to deliver an explosive fortissimo climax."
+    ]
+  },
+  "vmp-garrett-bitter-sweet-symphony": {
+    "detailedIntroEn": "Anchored by one of modern music’s most unmistakable violin hooks—built on the Andrew Loog Oldham Orchestra’s sweeping string riff—The Verve’s 1997 Britpop anthem Bitter Sweet Symphony became a centerpiece of David Garrett’s Explosive (2015) and Rock Revolution (2017) crossover albums. Combining the lead string ensemble and tremolo string counter-voice across 437 notes and 51 rich double stops in E major at its original 85 BPM stride, the score captures both soaring upper-register brilliance and symphonic grandeur.",
+    "practiceTipsEn": [
+      "Check high-position E-major sharps (G♯, C♯, F♯, D♯) carefully against sympathetic open E and A overtones so the recurring hook gleams effortlessly.",
+      "Contrast crisp articulated attacks on the signature high-register leaps with broad, seamless legato bows across sustained bar-line ties.",
+      "Balance bow weight evenly across both strings on the 51 double-stop harmonies to project the spacious warmth of a full string section."
+    ]
+  },
+  "vmp-garrett-kashmir": {
+    "detailedIntroEn": "From Led Zeppelin’s 1975 double album Physical Graffiti, Kashmir already wove hypnotic modal orchestral strings into its colossal desert-march groove, making it a natural centerpiece for David Garrett’s landmark crossover album Rock Symphonies (2010). Combining the original string ensemble, dedicated violin line, and soaring lead across 697 notes and 31 double stops at 80 BPM, the score delivers heavy marcato authority alongside sinuous eastern chromatic flourishes.",
+    "practiceTipsEn": [
+      "Channel steady natural arm weight into the lower half of the bow near the bridge so rhythmic figures carry monumental rock-symphonic grit.",
+      "Highlight the signature chromatic string climbs and descents with tight left-hand semitone inflection and intense, focused vibrato.",
+      "Pace right-shoulder stamina across the expansive epic arc, releasing tension during sparser interludes so late double-stop climaxes blaze cleanly."
+    ]
+  },
+  "vmp-garrett-mission-impossible": {
+    "detailedIntroEn": "Crafted by Lalo Schifrin in 1966 around an iconic, razor-sharp 5/4 pulse, the Theme from Mission: Impossible became a high-voltage showcase for David Garrett on Encore (2008) and arena tours around the world. Preserved in authentic G minor and 5/4 meter at 176 BPM across 138 taut notes, it pairs the unmistakable descending chromatic suspense call (B♭5–G5–D5 / C♯5 / C5) with punchy asymmetrical accents.",
+    "practiceTipsEn": [
+      "Internalize the 5/4 meter as ten crisp eighth-note subdivisions grouped 3+3+2+2 so asymmetrical accents lock in effortlessly at 176 BPM.",
+      "Snap the two quick pick-up notes of each descending motif cleanly and sustain the long target pitch with tense, narrow vibrato for cinematic suspense.",
+      "Stay near the lower-middle zone of the bow during driving syncopated phrases so every accent speaks with crisp, percussive bite."
+    ]
+  },
+  "vmp-garrett-nothing-else-matters": {
+    "detailedIntroEn": "Released from Metallica’s landmark 1991 album, the 6/8 rock ballad Nothing Else Matters quickly transcended heavy metal to become one of David Garrett’s most beloved crossover showcases on Virtuoso (2007) and Encore (2008). Sourced from an authentic bowed-string arrangement lead spanning 428 notes in D minor at an unhurried 60 BPM, it weaves vocal-like cantabile phrasing with intense climactic swells across A3 to A5.",
+    "practiceTipsEn": [
+      "Feel the 6/8 meter in two spacious compound pulses per bar so the ballad sways naturally rather than chopping into six rigid eighth notes.",
+      "Draw a hushed, veiled tone closer to the fingerboard during introspective verses, then shift toward the bridge with generous bow speed as choruses soar.",
+      "Sustain tied bar-line notes with continuous, warm vibrato so lyrical triplet turns dissolve smoothly into each phrase resolution."
+    ]
+  },
+  "vmp-garrett-november-rain": {
+    "detailedIntroEn": "A towering nine-minute symphonic rock epic from Guns N’ Roses’ 1991 Use Your Illusion I, November Rain inspired one of David Garrett’s most dramatic arrangements on Rock Symphonies (2010), where solo violin takes command of both the sweeping vocal cantilena and the soaring solos. Combining the orchestral tremolo strings, lead melody, and solo voices across 1,422 notes and 244 double-, triple-, and quadruple-stop chords in C major at 74 BPM, this continuous score unfolds seamlessly from tender balladry to its tempestuous coda.",
+    "practiceTipsEn": [
+      "Roll the 244 multi-stop string chords cleanly from lower to upper strings with resonant bow speed so the top melodic voice rings freely above the harmony.",
+      "Hold an unhurried 74 BPM stride through lyrical verses, then shift closer to the bridge with vibrant vibrato when the soaring high-position solos enter.",
+      "Map out four distinct dynamic chapters across the nine-minute arch—opening ballad, first solo, orchestral peak, and stormy coda—to sustain left-hand endurance."
+    ]
+  },
+  "vmp-garrett-who-wants-to-live-forever": {
+    "detailedIntroEn": "Penned by Brian May for Queen’s 1986 album A Kind of Magic and originally recorded with the National Philharmonic Orchestra, Who Wants to Live Forever carries innate operatic grandeur—a natural highlight of David Garrett’s 2008 crossover album Encore. Preserved in solemn A minor at 72 BPM across 261 expressive notes and 37 multi-stop chords, its sweeping melodic arches invite noble full-bow legato and incandescent upper-register climaxes.",
+    "practiceTipsEn": [
+      "Conserve bow length carefully at the outset of slow 72 BPM long tones so each phrase can bloom naturally toward its expressive peak.",
+      "Cushion frog and tip bow changes with supple right-hand finger flexibility to emulate the unbroken vocal sweep of an operatic aria.",
+      "Roll the 37 rich multi-stop chords smoothly across the bridge with sustained core resonance rather than sharp downward crunch."
+    ]
+  },
+  "vmp-tsfh-heart-of-courage": {
+    "detailedIntroEn": "Composed by Thomas Bergersen for Two Steps From Hell, Heart of Courage became the defining anthem of modern epic orchestral crossover across blockbuster trailers and international stadium arenas. Extracted directly from the dedicated Violin part across 318 notes and 32 double- and triple-stop chords in B♭ minor, it surges from taut, driving string ostinatos into towering heroic climaxes.",
+    "practiceTipsEn": [
+      "Articulate the opening low-register string ostinato with crisp, compact strokes in the lower middle of the bow to lock in relentless martial momentum.",
+      "Anchor the five-flat B♭-minor hand frame cleanly before accelerating, paying special attention to low first-finger placements on B♭ and E♭.",
+      "Roll the 32 climactic double and triple stops with bold bridge-side bow speed to capture full symphonic brass-and-strings weight."
+    ]
+  },
+  "vmp-carol-of-the-bells": {
+    "detailedIntroEn": "Derived from Mykola Leontovych’s 1916 Ukrainian choral masterpiece Shchedryk and propelled onto global crossover stages by electric violinists like Lindsey Stirling, Carol of the Bells spins hypnotic winter drama from a single four-note 3/4 ostinato. Preserved from a dedicated solo violin track of 244 crisp notes in E minor, it builds steadily from hushed bell chimes to a blazing upper-register peak.",
+    "practiceTipsEn": [
+      "Lean lightly into beat one of every 3/4 bar so the iconic quarter-eighth-eighth-quarter bell cell rings with buoyant dance-like lift.",
+      "Keep bow travel centered in a crisp 8 cm middle-bow pocket at 132 BPM, relying on supple wrist and forearm impulse rather than heavy upper-arm swings.",
+      "Anticipate third-position shifts cleanly as the motif climbs into the radiant E-string climax so descending scalar cascades stay razor-sharp."
+    ]
+  },
+  "vmp-phantom-of-the-opera": {
+    "detailedIntroEn": "Andrew Lloyd Webber’s 1986 theatrical landmark The Phantom of the Opera opens with one of the most electrifying chromatic chord descents in musical history—and later inspired one of Lindsey Stirling’s signature crossover violin arrangements. Captured from the full orchestral Strings part across 653 notes and 181 double-, triple-, and quadruple-stop chords at 125 BPM, it pairs gothic chordal thunder with sweeping operatic melody.",
+    "practiceTipsEn": [
+      "Attack the iconic chromatic descending triads near the frog with decisive arm weight so the opening gothic drama rings out unmistakably.",
+      "Across the 181 multi-stop chords, keep left-hand fingers low and slide shared chord tones smoothly between harmonies to avoid choppy breaks.",
+      "Ease bow pressure during soaring lyrical vocal themes, widening vibrato to evoke the lush theatrical contrast of the stage duet."
+    ]
+  },
+  "vmp-interstellar-no-time-for-caution": {
+    "detailedIntroEn": "Scored by Hans Zimmer for the breathless spinning docking sequence of Christopher Nolan’s Interstellar (2014), No Time for Caution has become a modern cinematic icon. Sourced from an explicit Violin track spanning 410 continuous notes and 146 surging double stops in 3/4 meter with zero silent gaps, its hypnotic rotating arpeggios channel the relentless tick of cosmic gravity and awe.",
+    "practiceTipsEn": [
+      "Maintain clockwork rhythmic discipline across the rotating 3/4 eighth-note pulse—avoid rushing as the harmonic tension climbs.",
+      "Hold the right elbow centered on the shared plane of adjacent strings across the 146 double stops so octave and fifth sonorities bloom smoothly.",
+      "Reserve your widest bridge-side bow speed for the towering late-register climax to evoke the organ-and-strings resonance of the film score."
+    ]
+  },
+  "vmp-kung-fu-panda-suite": {
+    "detailedIntroEn": "Co-composed by Hans Zimmer and John Powell for Kung Fu Panda (2008), Oogway Ascends blends poignant Chinese pentatonic lyricism with soaring Western orchestral warmth. Extracted from the dedicated solo Violin track across 265 expressive notes spanning D4 to A♭6 in D minor, it moves from meditative peach-blossom serenity to luminous high-register triumph.",
+    "practiceTipsEn": [
+      "Shape the opening D-pentatonic leaps (D5–F5–D6–C6–A5) with singing vocal breath and subtle, tasteful guide-finger portamento inspired by the erhu.",
+      "Swell gently into the center of sustained half and whole notes (messa di voce), tapering phrase endings smoothly into quiet space.",
+      "Drop the left thumb smoothly beneath the neck before ascending to high E-string climaxes so upper pitches glow warmly rather than sounding thin."
+    ]
+  },
+  "vmp-ghibli-always-with-me": {
+    "detailedIntroEn": "Composed by Youmi Kimura as the beloved closing theme of Hayao Miyazaki’s Spirited Away (2001), Always With Me (Itsumo Nando Demo) radiates tender, music-box clarity in lilting 6/8 F major. Spanning 511 crystalline notes across C5 to D6 at a graceful 86 BPM, this continuous melodic score highlights poised upper-register legato and nostalgic Studio Ghibli warmth.",
+    "practiceTipsEn": [
+      "Feel the 6/8 meter in two gentle, swaying dotted-quarter pulses per bar, lifting upbeat eighth notes lightly into each new phrase.",
+      "Because the melody stays aloft in the bright C5–D6 register, use airy bow weight in the upper half so the E string sings sweetly without edginess.",
+      "Vary tonal color across returning choruses—starting pure and transparent before blossoming with warm, singing wrist vibrato on later repeats."
+    ]
+  },
+  "vmp-ghibli-path-of-the-wind": {
+    "detailedIntroEn": "Written by Joe Hisaishi for Hayao Miyazaki’s My Neighbor Totoro (1988), The Path of the Wind (Kaze no Toori Michi) conjures a magical forest breeze through lilting triplet phrases in C minor. Spanning 325 expressive notes across the warm middle register (B♭3–E♭5) at 84 BPM, it invites velvety flat-key intonation and delicate sul tasto tonal shading.",
+    "practiceTipsEn": [
+      "Keep the opening triplet breeze figures supple and unhurried, using a soft wrist curve so phrases float gently across each barline.",
+      "Anchor low first- and second-finger placements for E♭, A♭, and B♭ cleanly across the D and A strings to maintain pure three-flat intonation.",
+      "Drift the bow slightly toward the fingerboard as sustained phrase endings taper off to evoke distant woodland resonance."
+    ]
+  },
+  "vmp-ghibli-princess-mononoke": {
+    "detailedIntroEn": "Composed by Joe Hisaishi for Hayao Miyazaki’s 1997 epic Princess Mononoke, the title theme unfolds like an ancient modal hymn in A minor. Spanning 221 unbroken notes across the rich lower-middle register (A3–C5) at a stately 86 BPM, its open fifth leaps and solemn cantabile arches showcase the violin’s deepest, most resonant G- and D-string voice.",
+    "practiceTipsEn": [
+      "Draw a poised, full-bodied stroke across the opening A3–E4 fifth leap, pivoting the right elbow smoothly so the tone rings with solemn forest depth.",
+      "Favor stopped fourth-finger tones over bright open strings on sustained long notes to keep the ancient vocal timbre cohesive and warm.",
+      "Pace bow speed carefully across three-and-a-half-beat holds, reserving ample hair length to shape gentle, dignified phrase tapers."
+    ]
+  },
+  "vmp-isabellas-lullaby": {
+    "detailedIntroEn": "Written by Takahiro Obata for the 2019 anime The Promised Neverland, Isabella’s Lullaby became an instant favorite among modern violinists for its bittersweet blend of tenderness and quiet sorrow. Preserved from an explicit solo violin arrangement of 157 notes spanning nearly three octaves (A♭3–F♯6) in B♭ minor 3/4 meter, it rises from a hushed cradle-song murmur to an incandescent high-register climax.",
+    "practiceTipsEn": [
+      "Keep opening low-register bars soft and unhurried with gentle downbeat warmth so the 3/4 lullaby rocks like a quiet vocal hum.",
+      "Drill the five-flat B♭-minor fingerings and upper-position leaps slowly with silent guide fingers so soaring climactic pitches land with crystal clarity.",
+      "Open into full-bow vibrato at the emotional peak, then float the bow back toward the fingerboard for a tender, fading close."
+    ]
+  },
+  "vmp-hollow-knight-mantis-lords": {
+    "detailedIntroEn": "Composed by Christopher Larkin for Team Cherry’s acclaimed 2017 masterpiece Hollow Knight, Mantis Lords turns a regal boss duel into a razor-sharp Baroque violin waltz. Extracted from the explicit Violin part across 461 agile notes and 46 incisive double stops spanning G3 to A6 at 145 BPM, its darting C-minor sixteenth-note flurries and crisp chordal slashes feel tailor-made for concert virtuosity.",
+    "practiceTipsEn": [
+      "Feel the brisk 145 BPM 3/4 meter in one sweeping impulse per bar, using compact middle-bow spiccato that snaps like clashing blades.",
+      "Keep left-hand fingers hovering close to the fingerboard during rapid C-minor chromatic ascents so A♭ and leading-tone B♮ stay pinpoint accurate.",
+      "Bite cleanly into each of the 46 double-stop accents with buoyant wrist rebound so the fencing rhythm never bogs down."
+    ]
+  },
+  "vmp-hollow-knight-hornet": {
+    "detailedIntroEn": "Another standout string showcase from Christopher Larkin’s Hollow Knight (2017), Hornet portrays Hallownest’s swift sentinel through darting violin leaps and impassioned harmonic swells. Drawn from the explicit Violin part across 323 notes and 85 double- and triple-stop chords in A minor at 130 BPM, it balances razor-edged agility with sweeping tragic lyricism.",
+    "practiceTipsEn": [
+      "Anticipate string-crossing planes across the opening A4–E5–A5 leap back to repeated E4 sixteenths so fast bow transitions stay spotless.",
+      "Block left-hand finger shapes slowly across the 85 double- and triple-stop chords before applying brisk lower-half bow energy.",
+      "Broaden smoothly into generous legato strokes and fiery vibrato when the soaring heroic theme arrives to contrast the crisp opening attacks."
+    ]
+  },
+  "vmp-genshin-furina-theme": {
+    "detailedIntroEn": "Composed by HOYO-MiX for Genshin Impact’s Fontaine archon character demo (2023), All the World’s a Stage fuses French Baroque theatrical flair with dazzling solo string showmanship. Extracted directly from the Violin (Sustain) track across 336 notes and 61 dramatic octave double stops and triple stops spanning A3 to A6 in B♭ minor, it sparkles with operatic elegance and bittersweet bravura.",
+    "practiceTipsEn": [
+      "Lock a relaxed 1–4 left-hand frame through the opening descending octave double stops so upper and lower pitches ring cleanly in unison.",
+      "Contrast crisp, playful middle-bow articulation on theatrical dotted and triplet flourishes with broad, singing full-bow arcs on lyric phrases.",
+      "Rehearse high-position B♭-minor shifts slowly as single notes before reintroducing double stops to keep upper-register intonation luminous."
+    ]
+  },
+  "vmp-omori-final-duet": {
+    "detailedIntroEn": "Composed by Pedro Silva for the unforgettable climax of the 2020 indie RPG OMORI, Final Duet stands among the most cherished violin-and-piano chamber pieces in modern video game music. Taken directly from the dedicated solo Violin track across 120 poignant notes spanning G3 to F6 in C major, its unadorned lyrical arches reward pure tone, seamless bow changes, and heartfelt phrasing.",
+    "practiceTipsEn": [
+      "Begin the opening four-beat D4 gently closer to the fingerboard so the melody emerges like a quiet, cherished memory.",
+      "As the line climbs gradually from G3 up to F6, keep the left thumb feather-light during position shifts so upper phrases remain luminous and unstrained.",
+      "Balance the bow delicately with the right pinky at the end of fading long notes to let each phrase resolve into peaceful stillness."
+    ]
+  },
+  "vmp-undertale-waterfall": {
+    "detailedIntroEn": "From Toby Fox’s beloved 2015 indie classic Undertale, Waterfall paints the glowing subterranean caverns with serene, echoing stillness. Extracted from an explicit solo Violin track of 107 notes packed with 47 resonant double stops in E minor at 70 BPM, its pure middle-register harmonies offer an intimate showcase for beatless double-stop intonation and atmospheric bowing.",
+    "practiceTipsEn": [
+      "Listen closely for pure sympathetic overtones across the 47 fourth, fifth, and sixth double stops, keeping bow weight evenly centered on both strings.",
+      "Draw slow, calm strokes slightly over the fingerboard at 70 BPM to evoke crystalline cave acoustics without heavy bridge-side edge.",
+      "Keep left-hand fingertips cleanly arched between consecutive double stops so adjacent pitches ring clearly without accidental damping."
+    ]
+  },
+  "vmp-super-mario-theme": {
+    "detailedIntroEn": "Created by Nintendo’s Koji Kondo in 1985, the Super Mario Bros. Ground Theme is one of the most joyful, instantly recognizable melodies on earth and a crowd-pleasing violin encore staple. Preserved from an explicit solo Violin part of 327 crisp notes in B♭ major at 184 BPM, its bouncy Latin-jazz syncopations and chromatic leaps sparkle with playful spiccato energy.",
+    "practiceTipsEn": [
+      "Use crisp, buoyant spiccato near the bow balance point and stop cleanly into rests to capture the jaunty, springing video-game articulation.",
+      "Rehearse the jazzy chromatic passing tones inside the B♭-major frame at 75% speed first so fast leaps stay spotless at 184 BPM.",
+      "Highlight offbeat syncopated accents with a supple right wrist to keep the bright Latin groove dancing from bar to bar."
+    ]
+  },
+  "vmp-skyrim-dragonborn": {
+    "detailedIntroEn": "Composed by Jeremy Soule for The Elder Scrolls V: Skyrim (2011) and propelled into the violin crossover spotlight by Lindsey Stirling’s snowbound rendition, Dragonborn channels rugged Nordic grandeur in driving 3/4 B minor. Spanning 408 heroic notes and 5 emphatic double stops at 105 BPM across G3 to C♯5, it rewards bold lower-half weight and deep, resonant low-string tone.",
+    "practiceTipsEn": [
+      "Deliver the opening war-drum dotted figures in the lower half of the bow close to the bridge for bold, horn-like projection.",
+      "Sink generous arm weight and deep vibrato into the B-minor G- and D-string cantilena so the Nordic melody carries true symphonic heft.",
+      "Articulate driving eighth-note battle motifs with crisp, centered détaché to propel the theme seamlessly into its triumphant finale."
+    ]
+  },
+  "vcl-butterfly-lovers": {
+    "detailedIntroEn": "Composed in 1959 at the Shanghai Conservatory by He Zhanhao and Chen Gang and premiered by Yu Lina, The Butterfly Lovers Violin Concerto stands as the defining landmark of modern Chinese symphonic music. Blending Shaoxing Yue-opera vocal inflections with Western concerto architecture, this G-major solo concert edition (352 notes) traces the iconic pastoral harp-and-flute dawn prelude into the unforgettable pentatonic love theme across both soaring upper strings and warm low registers, building through expressive triplet dialogue to a radiant climax and serene close.",
+    "practiceTipsEn": [
+      "Draw long, unhurried full bows with gradually widening wrist vibrato when the love theme enters on the A and E strings so bow changes remain completely seamless.",
+      "When the theme returns an octave lower on the G and D strings, shift the contact point slightly closer to the bridge for rich vocal core and effortless projection.",
+      "Pre-frame left-hand finger patterns ahead of the climactic triplet sighs and five-note ascending flourish so the up-bow crescendo blooms without tension."
+    ]
+  },
+  "vmp-boncheva-purple-passion": {
+    "detailedIntroEn": "Featured on Bulgarian electric violinist Diana Boncheva’s 2006 debut album Beethoven Virus, Purple Passion stands alongside its title track as one of her signature neo-classical crossover showpieces. Driven at an electrifying 150 BPM in A minor across 982 notes, it fuses sinuous chromatic half-step motifs with driving dance-rock energy, complete with a syncopated double-stop interlude (20 double stops), two cascading thirty-second-note scalar runs, and a blazing octave-crossing finale.",
+    "practiceTipsEn": [
+      "Keep left-hand fingers close to the fingerboard during the recurring E–F–E–D♯–E chromatic turns so rapid half-step articulation stays razor-clean at 150 BPM.",
+      "Drill the two cascading thirty-second-note runs at half tempo in four-note rhythmic groups to lock in position shifts before returning to full concert speed.",
+      "Balance right-arm elbow elevation smoothly across the syncopated C4+E4 double-stop interlude and the closing A4–A5 octave crossings for crisp dual-string response."
+    ]
+  },
+  "vcl-sarasate-zigeunerweisen": {
+    "detailedIntroEn": "Composed in 1878 by Spanish violin legend Pablo de Sarasate, Zigeunerweisen (Gypsy Airs), Op. 20 stands as one of the supreme showpieces of the Romantic violin canon. Spanning over 1,700 notes with authentic multi-stop chords up to quadruple stops, this solo violin edition traces the full Hungarian csárdás arc—from brooding C-minor declamatory chords and lamenting cantabile passages to the electrifying whirlwind finale.",
+    "practiceTipsEn": [
+      "Attack the opening C-minor triple and quadruple stops decisively near the frog so low-string resonance anchors the heroic declamation.",
+      "In the central Lento lament, sustain warm, clinging slow bows and tasteful expressive shifts to capture the vocal gypsy pathos.",
+      "Build the closing Allegro molto vivace from 60% tempo with crisp middle-bow spiccato so rapid string crossings stay sparkling and clean."
+    ]
+  },
+  "vcl-saint-saens-rondo-capriccioso": {
+    "detailedIntroEn": "Written in 1863 for the nineteen-year-old Pablo de Sarasate and beloved by a new generation through Your Lie in April, Camille Saint-Saëns’s Introduction and Rondo Capriccioso, Op. 28 pairs wistful French elegance with dazzling Spanish flair. Preserving over 2,800 notes and more than a hundred authentic double- and triple-stop events, this solo violin edition sweeps from the melancholic A-minor Introduction through the syncopated Rondo into its blazing A-major coda.",
+    "practiceTipsEn": [
+      "Shape the opening A-minor Introduction with poised, singing bow speed and restrained vibrato rather than heavy arm weight.",
+      "Give the syncopated Rondo theme a nimble, witty lift slightly above the middle of the bow to highlight its Spanish rhythmic sparkle.",
+      "Isolate the double-stop thirds and dazzling A-major coda arpeggios slowly so left-hand frames anticipate every high-position string crossing."
+    ]
+  },
+  "vet-paganini-op1-05": {
+    "detailedIntroEn": "Framed by breathtaking four-string scale flourishes and resonant three-note chords, Niccolò Paganini’s Caprice No. 5 in A Minor, Op. 1 No. 5 is one of the most exhilarating bow-technique showpieces ever written for solo violin. Across 1,582 relentless notes moving from fiery A minor through radiant A major and back, its Agitato moto perpetuo is famed for rapid saltando and ricochet bowing.",
+    "practiceTipsEn": [
+      "Anchor every position shift inside the opening and closing scale flourishes before accelerating so the dramatic four-string sweeps remain razor-sharp.",
+      "Master the central Agitato first with compact middle-bow détaché to equalize every sixteenth note before introducing Paganini’s signature ricochet bounce.",
+      "Adjust high C♯, F♯, and G♯ finger spacing immediately in the A-major middle section so intonation stays bright even under rapid endurance demands."
+    ]
+  },
+  "vcl-chopin-nocturne-20-violin": {
+    "detailedIntroEn": "Transcribed for violin by master virtuoso Nathan Milstein from Frédéric Chopin’s 1830 posthumous masterpiece, the Nocturne No. 20 in C-sharp Minor has become one of the most beloved encore works in the violin repertoire. Spanning 479 notes with lyrical double stops, this solo violin edition captures the haunting four-sharp cantabile line, delicate ornamental trills, gossamer closing scale runs, and transcendent C-sharp major resolution.",
+    "practiceTipsEn": [
+      "Draw slow, velvety bows slightly closer to the fingerboard on the opening theme to evoke an intimate nocturnal timbre.",
+      "Tune the expressive leading tones (B♯, D♯, and G♯) carefully within the four-sharp key frame to preserve harmonic poignancy.",
+      "Keep the right wrist weightless through the gossamer closing scale flourishes so they float effortlessly into the serene final Picardy cadence."
+    ]
+  },
+  "vcl-franck-violin-sonata-1": {
+    "detailedIntroEn": "Composed in 1886 as a wedding gift for Belgian virtuoso Eugène Ysaÿe, César Franck’s Violin Sonata in A Major stands at the pinnacle of Romantic chamber music. Its opening Allegretto ben moderato floats in a dreamy 9/8 compound meter, introducing the cyclic falling-third motif in hushed intimacy before blooming through luminous chromatic modulations into soaring lyrical warmth.",
+    "practiceTipsEn": [
+      "Feel the 9/8 meter in three spacious dotted-quarter pulses per measure so the floating cantabile phrases never fragment into choppy eighth notes.",
+      "Anticipate Franck’s rich chromatic modulations and double-sharp accidentals by planning clean guide-finger shifts ahead of each harmonic turn.",
+      "Build the soaring climaxes with generous bow speed and bridge-side resonance rather than heavy downward pressure."
+    ]
+  },
+  "vcl-bach-bwv1007-prelude-violin": {
+    "detailedIntroEn": "One of the most recognizable solo string preludes ever written, J. S. Bach’s Prelude from Cello Suite No. 1, BWV 1007 translates naturally to solo violin in bright D major (2♯), mirroring the exact open-string fifth tuning geometry of the cello. Across 656 flowing sixteenth notes culminating in a resonant three-note chord, it showcases seamless Baroque string-crossing resonance and implied polyphony.",
+    "practiceTipsEn": [
+      "Guide the right elbow in a smooth, continuous arc across adjacent string planes so flowing arpeggios never sound angular.",
+      "Gently lean into the bass root and upper voice-leading peaks within each sixteenth-note wave to reveal Bach’s hidden multi-voice harmony.",
+      "Pace the extended open-A pedal-point bariolage with a patient crescendo leading all the way to the radiant final chord."
+    ]
+  },
+  "vcl-schubert-ave-maria-d839": {
+    "detailedIntroEn": "Composed in 1825 by Franz Schubert as Ellens dritter Gesang, D. 839 and immortalized for violinists through August Wilhelmj’s famous concert transcription, Schubert’s Ave Maria stands alongside the Bach/Gounod setting as one of the supreme lyric prayers of the violin literature. Drawn from the Violin I lead voice in warm F major (240 notes), it unfolds in luminous, unbroken cantabile arches.",
+    "practiceTipsEn": [
+      "Set the bow hair gently onto the string before drawing each long phrase so openings emerge with vocal serenity rather than harsh attack.",
+      "Keep dotted and triplet vocal ornaments unhurried and weightless inside the broad 56 BPM Adagio pulse.",
+      "Bloom gently with warm vibrato at phrase peaks and taper bow speed smoothly into every cadence."
+    ]
+  },
+  "vmp-devil-went-down-to-georgia": {
+    "detailedIntroEn": "Released in 1979 by The Charlie Daniels Band and winner of the Grammy Award, The Devil Went Down to Georgia tells the legendary tale of a blazing violin duel in rural Georgia for a fiddle of gold. Packing 1,007 notes and an electrifying 171 double- and triple-stop events in driving D minor, this solo violin edition delivers every snarling rhythmic chop, soaring fiddle break, and fiery showdown run.",
+    "practiceTipsEn": [
+      "Lock the right arm onto balanced two-string planes for the 171 country-fiddle double stops so every driving rhythmic accent bites cleanly.",
+      "Use compact middle-bow wrist strokes and brisk Nashville shuffle bowings to keep the blazing sixteenth-note showdown breaks crisp.",
+      "Lean boldly into accented syncopations and dramatic string crossings to capture the raw stage energy of the fiddle duel."
+    ]
+  },
+  "vcl-ma-sicong-nostalgia": {
+    "detailedIntroEn": "Composed in 1937 by pioneering Chinese violinist-composer Ma Sicong as the centerpiece of his Inner Mongolia Suite, Nostalgia (Sixiangqu) weaves the haunting folk melody “Galloping Horses on the City Wall” into a timeless solo violin elegy. Across 373 singing notes, this edition unfolds from shadowed lower-string reflection through passionate thematic variation to a luminous, bittersweet high-register reprise.",
+    "practiceTipsEn": [
+      "Anchor the opening folk theme with warm, steady bow weight in the lower and middle registers so every phrase breathes like an intimate lament.",
+      "Widen vibrato and increase bow speed steadily through the impassioned middle variation as the tessitura climbs.",
+      "Lighten right-arm weight in the serene high-register return to draw a translucent, lingering tone toward the fading close."
+    ]
+  },
+  "vcl-fishermens-song-at-dusk": {
+    "detailedIntroEn": "Inspired by the Tang-dynasty poetic image of fishermen singing across dusk-lit waters, Lou Shuhua’s 1936 masterpiece Fishermen’s Song at Dusk (Yuzhou Changwan) became a beloved violin concert staple through Li Guoquan’s classic solo adaptation. Across 486 expressive notes, this edition moves from shimmering rippling prelude arpeggios and serene pentatonic song into bustling oar-stroke figuration before fading into twilight calm.",
+    "practiceTipsEn": [
+      "Play the opening guzheng-inspired thirty-second-note ripples with a weightless, fluid slur to paint shimmering water reflections.",
+      "Highlight the warm pentatonic contours of the central singing melody with subtle, vocal vibrato on sustained tones.",
+      "Use crisp middle-bow détaché to build momentum through the lively rowing-home episode before tapering gracefully back into stillness."
+    ]
+  },
+  "vcl-liu-tianhua-liangxiao": {
+    "detailedIntroEn": "Improvised on Chinese New Year’s Eve in 1928 by pioneering bowed-string master Liu Tianhua, Beautiful Evening (Liangxiao) radiates warmth, poetic grace, and festive optimism. Set in luminous D major across 231 singing notes, its fluid pentatonic phrasing translates effortlessly onto the violin’s A and E strings, capturing the intimate glow of a winter celebration.",
+    "practiceTipsEn": [
+      "Shape the opening D-major melody with generous, unhurried bows and smooth string crossings that mirror vocal phrasing.",
+      "Articulate the lilting sixteenth-note pentatonic turns with crisp, relaxed left-hand finger action.",
+      "Expand bow speed and length gradually from the hushed piano passage into the radiant forte climax."
+    ]
+  },
+  "vcl-teng-bang-chhun-hong": {
+    "detailedIntroEn": "Composed in 1933 by Yu-hsien Teng, Bāng Chhun-hong (Longing for the Spring Breeze) is one of the most cherished lyric melodies in Chinese folk heritage. Drawn directly from the Taipei National University of the Arts (TNUA) solo violin dataset in warm A-flat major (195 notes), this authentic violin edition pairs tender pentatonic phrasing with graceful mid-position lyricism.",
+    "practiceTipsEn": [
+      "Keep low first-finger placements and compact semitone frames accurate across the four-flat key signature so the pentatonic intervals sing purely.",
+      "Sustain bow flow through every dotted-quarter rhythm so the lyrical vocal lilt never stiffens.",
+      "Stay relaxed in the left thumb as the melody rises into higher positions, coloring sustained tones with gentle wrist vibrato."
+    ]
+  },
+  "vcl-teng-u-ia-hue": {
+    "detailedIntroEn": "Written in 1934 by Yu-hsien Teng, Ú-iā-hue (Rainy Night Flower) is an enduring gem of twentieth-century Chinese lyric song, frequently performed in concert violin transcriptions. Sourced directly from the TNUA solo violin fingering dataset in G major (226 notes), this edition pairs the tender pentatonic theme with expressive upper-register violin ornamentation.",
+    "practiceTipsEn": [
+      "Draw smooth, unhurried full bows on the opening G-major statement to evoke the poignant folk narrative.",
+      "Plan guide-finger shifts cleanly before the expressive high-position variation on the E string, keeping the sounding point focused.",
+      "Taper bow speed and pressure gently at each phrase ending to capture the delicate stillness of falling rain."
+    ]
+  },
+  "vcl-huang-haihuai-horse-racing": {
+    "detailedIntroEn": "Composed in 1964 by Huang Haihuai to depict the exhilarating Naadam horse races of the Mongolian grasslands, Horse Racing (Saima) is one of China’s most electrifying bowed-string showpieces and a favorite concert encore for violinists. Naturally spanning D4 to F6 across 545 notes with 47 vibrant double stops in F major, it gallops from driving sixteenth-note hoofbeat rhythms through a soaring steppe melody to a breathless photo-finish finale.",
+    "practiceTipsEn": [
+      "Keep bow strokes compact and energetic near the balance point at 156 BPM, accenting syncopated downbeats to mimic galloping hoofbeats.",
+      "Hold a steady dual-string right-arm plane across the 47 double stops so rhythmic harmonies ring cleanly without scratching.",
+      "Open into broad, lyrical full bows during the central Mongolian long-song episode to maximize contrast with the blazing final sprint."
+    ]
+  },
+  "vcl-abing-erquan-yingyue": {
+    "detailedIntroEn": "Recorded in 1950 from blind folk master Hua Yanjun (Abing) of Wuxi and famously hailed by Seiji Ozawa as music to be heard on one’s knees, Moon Reflected on the Second Spring (Erquan Yingyue) is a towering pillar of Chinese string repertoire widely performed on solo violin. Built as a cycle of haunting variations around a single sighing pentatonic motif, it rises from hushed nocturnal grief to searing intensity before dissolving into quiet reflection.",
+    "practiceTipsEn": [
+      "Sink warm, grounded weight into the string with slow, clinging bows to capture the dark, vocal gravity of Abing’s phrasing.",
+      "Use measured, soulful vibrato at downward sighing turns to convey restrained sorrow rather than glossy sentimentality.",
+      "Broaden bow length and shift closer to the bridge as successive variations climb in register to build authentic tragic power."
+    ]
+  },
+  "vmp-jay-chou-blue-white-porcelain": {
+    "detailedIntroEn": "Composed by Jay Chou with poetic lyrics by Vincent Fang for his 2007 album On the Run and winner of Song of the Year at the Golden Melody Awards, Blue and White Porcelain (Qing Hua Ci) is the defining benchmark of Chinese-style Mandopop. Set in luminous C major at 78 BPM, this violin edition preserves the iconic guzheng-like sixteenth-note intro, flowing pentatonic verses, and soaring chorus enriched with delicate double-stop harmonies.",
+    "practiceTipsEn": [
+      "Play the famous sixteenth-note prelude with crisp, feather-light upper-half strokes to evoke plucked guzheng droplets.",
+      "Breathe naturally into the syncopated chorus phrasing like a pop vocalist, adding refined wrist vibrato on sustained peaks.",
+      "Voice the upper melodic string slightly forward whenever double-stop harmonies enter so the porcelain-clear tone stays transparent."
     ]
   }
 };

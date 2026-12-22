@@ -327,6 +327,85 @@ export interface BowStrokeLike {
   stringIndex: ViolinStringIndex;
 }
 
+/**
+ * Selects the single active bow stroke driving the bow at `currentBeat`.
+ *
+ * When a long sustained voice overlaps newer re-articulating strokes on another
+ * string (e.g. pedal/drone double-stops or Bach fugues), pinning to `activePlans[0]`
+ * stalls the bow on the old stroke. Instead, select the latest chronological stroke
+ * whose `[bowStrokeStartBeat, bowStrokeEndBeat]` window covers `currentBeat`,
+ * falling back to `allPlans` when a sustaining voice outlasts the newer stroke's own
+ * note duration so the bow keeps traveling smoothly without jumping backward.
+ */
+export function selectActiveBowStroke<T extends BowStrokeLike>(
+  currentBeat: number,
+  activePlans: readonly T[],
+  allPlans?: readonly T[],
+): T | null {
+  if (activePlans.length === 0) return null;
+
+  let exactBest: T | null = null;
+  let approxBest: T | null = null;
+  let latestFallback: T = activePlans[0];
+
+  for (let i = 0; i < activePlans.length; i++) {
+    const p = activePlans[i];
+    if (
+      p.bowStrokeId > latestFallback.bowStrokeId ||
+      (p.bowStrokeId === latestFallback.bowStrokeId &&
+        p.bowStrokeStartBeat > latestFallback.bowStrokeStartBeat)
+    ) {
+      latestFallback = p;
+    }
+    if (
+      p.bowStrokeStartBeat <= currentBeat + 1e-4 &&
+      p.bowStrokeEndBeat >= currentBeat - 1e-4
+    ) {
+      if (!exactBest || p.bowStrokeId >= exactBest.bowStrokeId) {
+        exactBest = p;
+      }
+    } else if (
+      p.bowStrokeStartBeat <= currentBeat + 0.025 &&
+      p.bowStrokeEndBeat >= currentBeat - 0.025
+    ) {
+      if (!approxBest || p.bowStrokeId >= approxBest.bowStrokeId) {
+        approxBest = p;
+      }
+    }
+  }
+
+  if (exactBest) return exactBest;
+
+  // If no currently sounding note's own stroke covers currentBeat (because an older
+  // sustained pedal is still ringing after a shorter overlapping stroke ended),
+  // locate the covering stroke in allPlans via binary search.
+  if (allPlans && allPlans.length > 0) {
+    let lo = 0;
+    let hi = allPlans.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (allPlans[mid].bowStrokeStartBeat <= currentBeat + 0.025) lo = mid + 1;
+      else hi = mid;
+    }
+    let approxFromAll: T | null = null;
+    for (let i = lo - 1; i >= 0; i--) {
+      const p = allPlans[i];
+      if (p.bowStrokeEndBeat >= currentBeat - 1e-4 && p.bowStrokeStartBeat <= currentBeat + 1e-4) {
+        return p;
+      }
+      if (p.bowStrokeEndBeat >= currentBeat - 0.025 && p.bowStrokeStartBeat <= currentBeat + 0.025) {
+        if (!approxFromAll || p.bowStrokeId > approxFromAll.bowStrokeId) {
+          approxFromAll = p;
+        }
+      }
+      if (i < lo - 24 && p.bowStrokeEndBeat < currentBeat - 1) break;
+    }
+    if (approxFromAll) return approxFromAll;
+  }
+
+  return approxBest ?? latestFallback;
+}
+
 export interface BowKinematicState {
   currentU: number;
   currentLiftY: number;
@@ -425,7 +504,7 @@ export function stepBowKinematics(
     let inRetakeArc = false;
     let nextPhysics: ViolinBowPhysics | null = null;
 
-    if (nextStroke && nextStroke.bowRetakeBefore && prevStrokeEndBeat !== null) {
+    if (isPlaying && nextStroke && nextStroke.bowRetakeBefore && prevStrokeEndBeat !== null) {
       const gapStart = prevStrokeEndBeat;
       const gapEnd = nextStroke.bowStrokeStartBeat;
       const gapBeats = gapEnd - gapStart;
@@ -518,9 +597,15 @@ export function stepBowKinematics(
   if (primaryStroke.bowStrokeId !== state.strokeId) {
     const wasSeekOrFirst = state.strokeId < 0 || didSeek;
     const strokeSpan = physics.strokeFraction;
+    const sameDirAsPrev = !wasSeekOrFirst && state.lastBowDir === bowDir;
+    const trappedSameDir =
+      sameDirAsPrev &&
+      ((bowDir === 'down' && state.currentU > 0.68) ||
+        (bowDir === 'up' && state.currentU < 0.32));
     const landedFromRetake =
       Boolean(primaryStroke.bowRetakeBefore) ||
-      (state.inRetake && state.retakeSourceStrokeId === primaryStroke.bowStrokeId);
+      (state.inRetake && state.retakeSourceStrokeId === primaryStroke.bowStrokeId) ||
+      trappedSameDir;
 
     state.strokeId = primaryStroke.bowStrokeId;
     state.lastBowDir = bowDir;
@@ -555,18 +640,71 @@ export function stepBowKinematics(
         state.strokeEndU = clamp(state.strokeStartU - strokeSpan, 0.06, 0.86);
       }
     } else {
-      // Normal continuous direction change: start EXACTLY at currentU with ZERO on-string jump
+      // Normal continuous direction change: start EXACTLY at currentU with ZERO on-string jump.
+      // Apply anticipatory bow distribution so asymmetric long-short-long rhythms never pin at tip/frog.
       state.strokeStartU = clamp(state.currentU, 0.06, 0.94);
+      let desiredSpan = strokeSpan;
+      const maxRecoverySpan = Math.min(
+        MAX_USABLE_BOW_FRACTION,
+        Math.max(strokeSpan, strokeDurSec * 2.8),
+      );
+      let downMaxEnd = 0.94;
+      let upMinEnd = 0.06;
+
+      if (
+        nextStroke &&
+        !nextStroke.bowRetakeBefore &&
+        nextStroke.bowDirection !== bowDir
+      ) {
+        const nextDurSec =
+          Math.max(0.05, nextStroke.bowStrokeEndBeat - nextStroke.bowStrokeStartBeat) * secPerBeat;
+        const nextPhysics = computeViolinBowPhysics({
+          durationSec: nextDurSec,
+          velocity: nextStroke.velocity,
+          articulation: nextStroke.articulation,
+          bowDirection: nextStroke.bowDirection,
+          stringIndex: nextStroke.stringIndex,
+        });
+        const nextSpan = nextPhysics.strokeFraction;
+
+        if (bowDir === 'up' && state.strokeStartU > 0.56) {
+          const targetEndForNext = clamp(0.92 - nextSpan, 0.08, 0.62);
+          const neededSpan = state.strokeStartU - targetEndForNext;
+          if (neededSpan > desiredSpan) {
+            desiredSpan = Math.min(maxRecoverySpan, neededSpan);
+          }
+        } else if (bowDir === 'down' && state.strokeStartU < 0.44) {
+          const targetEndForNext = clamp(0.08 + nextSpan, 0.38, 0.92);
+          const neededSpan = targetEndForNext - state.strokeStartU;
+          if (neededSpan > desiredSpan) {
+            desiredSpan = Math.min(maxRecoverySpan, neededSpan);
+          }
+        }
+
+        // Conserve a small cushion when a long stroke precedes a brief return stroke
+        if (strokeDurSec >= 0.45 && nextDurSec < 0.24) {
+          if (bowDir === 'down' && state.strokeStartU <= 0.56) {
+            downMaxEnd = 0.82;
+          } else if (bowDir === 'up' && state.strokeStartU >= 0.44) {
+            upMinEnd = 0.18;
+          }
+        }
+      } else if (bowDir === 'up' && state.strokeStartU > 0.78) {
+        desiredSpan = Math.min(maxRecoverySpan, Math.max(desiredSpan, 0.36));
+      } else if (bowDir === 'down' && state.strokeStartU < 0.22) {
+        desiredSpan = Math.min(maxRecoverySpan, Math.max(desiredSpan, 0.36));
+      }
+
       if (bowDir === 'down') {
         state.strokeEndU = clamp(
-          Math.max(state.strokeStartU + 0.08, state.strokeStartU + strokeSpan),
+          Math.max(state.strokeStartU + 0.08, state.strokeStartU + desiredSpan),
           0.14,
-          0.94,
+          downMaxEnd,
         );
       } else {
         state.strokeEndU = clamp(
-          Math.min(state.strokeStartU - 0.08, state.strokeStartU - strokeSpan),
-          0.06,
+          Math.min(state.strokeStartU - 0.08, state.strokeStartU - desiredSpan),
+          upMinEnd,
           0.86,
         );
       }
@@ -653,12 +791,19 @@ export function stepBowKinematics(
     const baseEnd = (segEnd - primaryStroke.bowStrokeStartBeat) / effectiveSpanBeats;
     eased = clamp(baseStart + (baseEnd - baseStart) * localEase, 0, 1);
   } else {
-    eased =
-      progress < 0.08
-        ? (progress / 0.08) * (progress / 0.08) * 0.08
-        : progress > 0.92
-          ? 1 - ((1 - progress) / 0.08) * ((1 - progress) / 0.08) * 0.08
-          : progress;
+    // C1-continuous trapezoidal velocity profile bounded by physical turn time (~45 ms)
+    // so multi-second sustained strokes draw smoothly from start to finish with zero stall.
+    const easeFrac = clamp(0.045 / Math.max(0.15, effectiveSpanBeats * secPerBeat), 0.008, 0.08);
+    const invNorm = 1 / (1 - easeFrac);
+    if (progress < easeFrac) {
+      const t = progress / easeFrac;
+      eased = 0.5 * t * t * easeFrac * invNorm;
+    } else if (progress > 1 - easeFrac) {
+      const t = (1 - progress) / easeFrac;
+      eased = 1 - 0.5 * t * t * easeFrac * invNorm;
+    } else {
+      eased = (progress - 0.5 * easeFrac) * invNorm;
+    }
   }
 
   let targetU = state.strokeStartU + (state.strokeEndU - state.strokeStartU) * eased;
@@ -671,19 +816,28 @@ export function stepBowKinematics(
           ? 0.008 + (1 - Math.sin(progress * Math.PI)) * 0.09
           : 0.006;
 
-  // Enforce hard on-string monotonicity invariant: never move opposite bowDirection while hair is on string
-  const uRate = 1 - Math.exp(-dt / 0.032);
-  let nextU = state.currentU + (targetU - state.currentU) * uRate;
-  if (primaryStroke.articulation !== 'tremolo' && state.currentLiftY < 0.035) {
-    if (bowDir === 'down' && nextU < state.currentU) {
-      nextU = state.currentU;
-      targetU = Math.max(targetU, state.currentU);
-    } else if (bowDir === 'up' && nextU > state.currentU) {
-      nextU = state.currentU;
-      targetU = Math.min(targetU, state.currentU);
+  // Immediate stillness on pause (while still repositioning cleanly on timeline seek)
+  if (!isPlaying && !didSeek) {
+    targetU = state.currentU;
+  } else {
+    // Enforce hard on-string monotonicity & physical peak speed invariant:
+    // never move opposite bowDirection or teleport on string while hair is seated.
+    const uTau = clamp(strokeDurSec * 0.18, 0.016, 0.028);
+    const uRate = 1 - Math.exp(-dt / uTau);
+    const maxOnStringDelta = dt * 6.5;
+    const rawDelta = (targetU - state.currentU) * uRate;
+    let nextU = state.currentU + clamp(rawDelta, -maxOnStringDelta, maxOnStringDelta);
+    if (primaryStroke.articulation !== 'tremolo' && state.currentLiftY < 0.035) {
+      if (bowDir === 'down' && nextU < state.currentU) {
+        nextU = state.currentU;
+        targetU = Math.max(targetU, state.currentU);
+      } else if (bowDir === 'up' && nextU > state.currentU) {
+        nextU = state.currentU;
+        targetU = Math.min(targetU, state.currentU);
+      }
     }
+    state.currentU = nextU;
   }
-  state.currentU = nextU;
 
   const liftRate = 1 - Math.exp(-dt / 0.055);
   state.currentLiftY += (targetLiftY - state.currentLiftY) * liftRate;

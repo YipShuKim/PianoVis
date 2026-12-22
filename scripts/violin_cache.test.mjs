@@ -920,7 +920,7 @@ test('prefetchViolinAudio warms all 15 violin MP3s into pianovis-audio-v1 with c
   mod.resetPlayerModuleCacheForTest();
 });
 
-test('collectViolinPreviews packs all 296 violin scores into PVSP v1 binary and round-trips through loadViolinPreviewPack & SW PREVIEW_CACHE', async () => {
+test('collectViolinPreviews packs all 340 violin scores into PVSP v1 binary and round-trips through loadViolinPreviewPack & SW PREVIEW_CACHE', async () => {
   const {
     VIOLIN_PREVIEW_ASSET,
     collectViolinPreviews,
@@ -952,7 +952,7 @@ test('collectViolinPreviews packs all 296 violin scores into PVSP v1 binary and 
   assert.equal(VIOLIN_PREVIEW_ASSET, 'previews/violin-previews.v1.bin');
   const { entries, missing } = collectViolinPreviews();
   assert.equal(missing.length, 0, 'all violin scores must provide a valid preview');
-  assert.equal(entries.length, 296, `expected 296 violin previews, got ${entries.length}`);
+  assert.equal(entries.length, 340, `expected 340 violin previews, got ${entries.length}`);
 
   // Verify normalizeViolinPreviewField id precedence on PVSP object & array forms
   const pvspSample = entries[0];
@@ -979,11 +979,11 @@ test('collectViolinPreviews packs all 296 violin scores into PVSP v1 binary and 
   );
 
   const packed = packSongPreviews(entries);
-  assert.ok(packed.byteLength > 10_000 && packed.byteLength < 120_000, `unexpected pack size: ${packed.byteLength}`);
+  assert.ok(packed.byteLength > 10_000 && packed.byteLength < 150_000, `unexpected pack size: ${packed.byteLength}`);
 
   const arrayBuffer = packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength);
   const decodedExcerpts = mod.parseSongPreviewPack(arrayBuffer);
-  assert.equal(decodedExcerpts.size, 296);
+  assert.equal(decodedExcerpts.size, 340);
 
   // Verify loadViolinPreviewPack memoization & PreviewNote[] decoding
   mod.resetViolinPreviewPackForTest();
@@ -1005,7 +1005,7 @@ test('collectViolinPreviews packs all 296 violin scores into PVSP v1 binary and 
     ]);
     assert.equal(packFetchCalls, 1, 'loadViolinPreviewPack must memoize in-memory');
     assert.equal(map1, map2);
-    assert.equal(map1.size, 296);
+    assert.equal(map1.size, 340);
 
     for (const [id, notes] of map1) {
       assert.ok(id.length > 0);

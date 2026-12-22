@@ -1123,10 +1123,13 @@ function finalizeStrokeMetadata(
     };
   }
 
-  // Group consecutive slices belonging to the same continuous stroke
+  // Group consecutive slices belonging to the same continuous stroke.
+  // Partition [bowStrokeStartBeat, bowStrokeEndBeat] chronologically so overlapping
+  // sustained voices hand off cleanly to every re-articulating stroke without stalling.
   let strokeId = 0;
   let i = 0;
   let prevDir: BowDirection | null = null;
+  let runningMaxEndBeat = 0;
 
   while (i < n) {
     strokeId++;
@@ -1140,16 +1143,24 @@ function finalizeStrokeMetadata(
     }
 
     const strokeStart = slices[i].startBeat;
-    let strokeEnd = slices[i].startBeat + slices[i].maxDurationBeats;
+    let naturalEnd = slices[i].startBeat + slices[i].maxDurationBeats;
     let hasHookedArt = false;
     for (let k = i; k < j; k++) {
       const endK = slices[k].startBeat + slices[k].maxDurationBeats;
-      if (endK > strokeEnd) strokeEnd = endK;
+      if (endK > naturalEnd) naturalEnd = endK;
       const ra = rawArticulations[k];
       if (ra === 'staccato' || ra === 'spiccato' || ra === 'tenuto') {
         hasHookedArt = true;
       }
     }
+    if (naturalEnd > runningMaxEndBeat) {
+      runningMaxEndBeat = naturalEnd;
+    }
+    const nextStrokeStart = j < n ? slices[j].startBeat : Number.POSITIVE_INFINITY;
+    const strokeEnd = Math.max(
+      strokeStart + 0.01,
+      Math.min(runningMaxEndBeat, nextStrokeStart),
+    );
 
     const retakeBefore = prevDir !== null && prevDir === dir;
     let strokeType: BowStrokeType = 'normal';
@@ -1294,7 +1305,12 @@ function planBowingAndSlurs(
       }
     }
 
+    let runningSoundingEndBeat = 0;
     for (let k = 0; k < n; k++) {
+      if (k > 0) {
+        const prevEnd = slices[k - 1].startBeat + slices[k - 1].maxDurationBeats;
+        if (prevEnd > runningSoundingEndBeat) runningSoundingEndBeat = prevEnd;
+      }
       if (bowDirections[k] !== undefined) continue;
       const explicit = explicitDirs[k];
 
@@ -1308,8 +1324,7 @@ function planBowingAndSlurs(
         continue;
       }
 
-      const prevSlice = slices[k - 1];
-      const gapBeats = slices[k].startBeat - (prevSlice.startBeat + prevSlice.maxDurationBeats);
+      const gapBeats = slices[k].startBeat - runningSoundingEndBeat;
       const gapSec = gapBeats * secPerBeat;
 
       if (explicit !== undefined) {
@@ -1425,7 +1440,12 @@ function planBowingAndSlurs(
   closeCurrentGroup(n);
 
   // Pass 2: Assign musical bow directions (Rule of the Down-Bow + zero impossible rapid retakes)
+  let runningSoundingEndBeat = 0;
   for (let i = 0; i < n; i++) {
+    if (i > 0) {
+      const prevEnd = slices[i - 1].startBeat + slices[i - 1].maxDurationBeats;
+      if (prevEnd > runningSoundingEndBeat) runningSoundingEndBeat = prevEnd;
+    }
     if (i === 0) {
       bowDirections[i] = pickOpeningBow(0);
       continue;
@@ -1437,8 +1457,7 @@ function planBowingAndSlurs(
     }
 
     const slice = slices[i];
-    const prevSlice = slices[i - 1];
-    const gapBeats = slice.startBeat - (prevSlice.startBeat + prevSlice.maxDurationBeats);
+    const gapBeats = slice.startBeat - runningSoundingEndBeat;
     const gapSec = gapBeats * secPerBeat;
 
     // Only emit a non-slurred retake when a genuine breath/rest (>= 0.18s) fits an airborne circular lift

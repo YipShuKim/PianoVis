@@ -683,8 +683,8 @@ export const MODERN_PIANO_CATALOG: SongCatalogEntry[] = [
   },
   {
     id: "ost-butterfly-lovers",
-    titleZh: "梁祝（钢琴版）",
-    titleEn: "The Butterfly Lovers (Piano)",
+    titleZh: "梁祝",
+    titleEn: "The Butterfly Lovers",
     composer: "理查德·克莱德曼 Richard Clayderman",
     category: "modern",
     difficulty: 5,

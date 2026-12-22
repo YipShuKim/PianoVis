@@ -73,6 +73,7 @@ export function applyViolinSettingsPatch(
   next.reverbMix = clampNumber(next.reverbMix, 0, 1, prev.reverbMix);
 
   next.showBow = asBoolean(next.showBow, prev.showBow);
+  next.showHands = asBoolean(next.showHands, prev.showHands);
   next.showFingerMarkers = asBoolean(
     next.showFingerMarkers,
     prev.showFingerMarkers,
@@ -123,6 +124,7 @@ export function loadViolinSettings(): ViolinVisualizerSettings {
         DEFAULT_VIOLIN_SETTINGS.tempoScale,
       ),
       showBow: asBoolean(parsed.showBow, DEFAULT_VIOLIN_SETTINGS.showBow),
+      showHands: asBoolean(parsed.showHands, DEFAULT_VIOLIN_SETTINGS.showHands),
       showFingerMarkers: asBoolean(
         parsed.showFingerMarkers,
         DEFAULT_VIOLIN_SETTINGS.showFingerMarkers,
@@ -191,6 +193,7 @@ export function saveViolinSettings(settings: ViolinVisualizerSettings): void {
 export function getViolinResetPatch(): Partial<ViolinVisualizerSettings> {
   return {
     showBow: DEFAULT_VIOLIN_SETTINGS.showBow,
+    showHands: DEFAULT_VIOLIN_SETTINGS.showHands,
     showFingerMarkers: DEFAULT_VIOLIN_SETTINGS.showFingerMarkers,
     showNoteHighway: DEFAULT_VIOLIN_SETTINGS.showNoteHighway,
     showStringLabels: DEFAULT_VIOLIN_SETTINGS.showStringLabels,

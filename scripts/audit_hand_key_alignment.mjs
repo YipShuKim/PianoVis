@@ -6202,8 +6202,10 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
   let hanonPassed = true;
   let liveTwoHand3DCollisions = 0;
   let liveTwoHandThumbCross = 0;
+  let liveReattackWhiplash = 0;
   let maxLivePen = 0;
   const liveCollisionSamples = [];
+  const liveWhiplashSamples = [];
   const tmpEulerLive = new T3.Euler();
   const tmpQuatLLive = new T3.Quaternion();
   const tmpQuatRLive = new T3.Quaternion();
@@ -6477,11 +6479,20 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     if (song.id === 'ost-kiss-the-rain') addLiveTarget(13.85);
     if (song.id === 'pop-famous-guangliang-tonghua') addLiveTarget(139.55);
     if (song.id === 'ost-luv-letter') addLiveTarget(28.5);
+    if (song.id === 'mxl-beethoven-symphony-5') { addLiveTarget(13.0); addLiveTarget(15.0); addLiveTarget(21.0); }
     const liveDt = 1 / 30;
     const totalBeatsSafe = Math.max(1, song.totalBeats);
     for (const targetBeat of liveTargets) {
       const targetSec = (targetBeat * 60) / bpm;
       const startSec = Math.max(0, targetSec - 0.30);
+      hands.leftRig.collisionX = 0;
+      hands.rightRig.collisionX = 0;
+      hands.leftRig.idleYieldParkX = null;
+      hands.rightRig.idleYieldParkX = null;
+      let prevLiveL = null;
+      let prevLiveR = null;
+      let maxIyL = 0;
+      let maxIyR = 0;
       for (let step = 0; step < 12; step++) {
         const curSec = startSec + step * liveDt;
         const curBeat = (curSec * bpm) / 60;
@@ -6499,7 +6510,66 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
           settings,
         );
         hands.update(liveDt, liveSnap, settings, kb, song.keySignature);
+        const L = hands.leftRig;
+        const R = hands.rightRig;
+        if (L.idleYield > maxIyL) maxIyL = L.idleYield;
+        if (R.idleYield > maxIyR) maxIyR = R.idleYield;
         const hit = measureLiveTwoHandCollision();
+        const isCrossNow = hit
+          ? hit.isCross
+          : (L.hasActive && R.hasActive && L.activeMeanX > R.activeMeanX + 0.12);
+        if (step >= 2 && prevLiveL && prevLiveR && !isCrossNow) {
+          const checkSide = (handLabel, rig, other, prev, prevOther, maxIy) => {
+            if (!rig.loaded || !rig.palmGroup.visible) return;
+            if (maxIy >= 0.25) return;
+            const dSmoothX = Math.abs(rig.smoothPalmCenter.x - prev.smoothX);
+            const dPlanX = Math.abs(rig.plannedX - prev.plannedX);
+            if (dSmoothX <= 0.20 || dPlanX >= 0.04) return;
+            if (rig.hasActive === prev.hasActive) return;
+            const rigMidis = new Set(rig.activeNotes.map((n) => n.midi));
+            for (const m of prev.activeMidis) rigMidis.add(m);
+            const nextPose = rig.poses?.[rig.poseIndex + 1];
+            if (nextPose) for (const n of nextPose.notes) rigMidis.add(n.midi);
+            let sharesKey = false;
+            for (const n of other.activeNotes) {
+              if (rigMidis.has(n.midi)) { sharesKey = true; break; }
+            }
+            if (!sharesKey) {
+              for (const m of prevOther.activeMidis) {
+                if (rigMidis.has(m)) { sharesKey = true; break; }
+              }
+            }
+            if (sharesKey) return;
+            liveReattackWhiplash++;
+            if (liveWhiplashSamples.length < 10) {
+              liveWhiplashSamples.push({
+                songId: song.id,
+                hand: handLabel,
+                beat: +curBeat.toFixed(2),
+                fromX: +prev.smoothX.toFixed(2),
+                toX: +rig.smoothPalmCenter.x.toFixed(2),
+                dPalmX: +dSmoothX.toFixed(2),
+                dPlanX: +dPlanX.toFixed(3),
+              });
+            }
+          };
+          checkSide('L', L, R, prevLiveL, prevLiveR, maxIyL);
+          checkSide('R', R, L, prevLiveR, prevLiveL, maxIyR);
+        }
+        prevLiveL = {
+          smoothX: L.smoothPalmCenter.x,
+          plannedX: L.plannedX,
+          hasActive: L.hasActive,
+          idleYield: L.idleYield,
+          activeMidis: L.activeNotes.map((n) => n.midi),
+        };
+        prevLiveR = {
+          smoothX: R.smoothPalmCenter.x,
+          plannedX: R.plannedX,
+          hasActive: R.hasActive,
+          idleYield: R.idleYield,
+          activeMidis: R.activeNotes.map((n) => n.midi),
+        };
         if (!hit) continue;
         if (hit.worstPen > maxLivePen) maxLivePen = hit.worstPen;
         if (hit.worstPen > 0.025) {
@@ -6553,8 +6623,10 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     hanonPassed,
     liveTwoHand3DCollisions,
     liveTwoHandThumbCross,
+    liveReattackWhiplash,
     maxLivePen: +maxLivePen.toFixed(3),
     liveCollisionSamples,
+    liveWhiplashSamples,
     passed:
       palmJitterReversals === 0 &&
       fingerJitterReversals === 0 &&
@@ -6570,6 +6642,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
       badFingeringIdleSqueeze <= 5 &&
       sheetVsHandFingeringMismatch === 0 &&
       liveTwoHand3DCollisions === 0 &&
+      liveReattackWhiplash === 0 &&
       hanonPassed,
   };
 }
@@ -7258,10 +7331,17 @@ async function main() {
       console.log(`sheetVsHandFingeringMismatch   : ${multiframe.sheetVsHandFingeringMismatch}`);
       console.log(`liveTwoHand3DCollisions        : ${multiframe.liveTwoHand3DCollisions} (maxPen=${multiframe.maxLivePen})`);
       console.log(`liveTwoHandThumbCross          : ${multiframe.liveTwoHandThumbCross}`);
+      console.log(`liveReattackWhiplash           : ${multiframe.liveReattackWhiplash}`);
       if (multiframe.liveCollisionSamples && multiframe.liveCollisionSamples.length > 0) {
         console.log('Live Two-Hand 3D Collision Samples:');
         for (const s of multiframe.liveCollisionSamples) {
           console.log(`  ${s.songId} @ b=${s.beat} pen=${s.pen} ${s.desc}`);
+        }
+      }
+      if (multiframe.liveWhiplashSamples && multiframe.liveWhiplashSamples.length > 0) {
+        console.log('Live Reattack Whiplash Samples:');
+        for (const s of multiframe.liveWhiplashSamples) {
+          console.log(`  ${s.songId} ${s.hand} @ b=${s.beat} ${s.fromX}->${s.toX} dPalmX=${s.dPalmX} dPlanX=${s.dPlanX}`);
         }
       }
       if (multiframe.hanonThumbGapKeys !== null) {

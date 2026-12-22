@@ -1263,3 +1263,90 @@ test('Expressive hand kinematics contrast ff vs pp, honor showDynamics=false, an
   assert.ok(Math.abs(offPp.pausedPitch - offFf.pausedPitch) < 1e-6, 'expected neutral pitch when showDynamics=false');
   assert.equal(offFf.maxOnsetDip, 0, 'expected zero onset pulse when showDynamics=false');
 });
+
+test('Beethoven Symphony No. 5 m7/m8/m11 repeated notes stay free of lateral palm whiplash and vertical bounce at 60Hz and 165Hz', async () => {
+  const score = JSON.parse(readFileSync(new URL('../public/scores/mxl-beethoven-symphony-5.json', import.meta.url), 'utf8'));
+  const bpm = score.bpm || 152;
+  const runAtHz = async (hz) => {
+    const harness = await createNodeHandsHarness();
+    try {
+      const { mod, inst, kb } = harness;
+      const song = { ...score, id: 'mxl-beethoven-symphony-5', bpm, notes: mod.assignRolledVoices(score.notes) };
+      inst.setSong(song);
+      const settings = {
+        showHands: true,
+        showDynamics: true,
+        handMode: 'both',
+        noteBadgeMode: 'none',
+        solfegeSystem: 'fixed',
+        playbackSpeed: 1.0,
+      };
+      const dt = 1 / hz;
+      const ab4X = mod.getCachedKeySpec(68).x;
+      let prevRx = null;
+      let prevRy = null;
+      let m7MaxDx = 0;
+      let m7MaxDy = 0;
+      let m7MaxRf2Err = 0;
+      let m7MinRf2Y = Infinity;
+      let m7MaxRf2Y = -Infinity;
+      let m7MaxPen = 0;
+      let m8MaxDx = 0;
+      let m8MaxDy = 0;
+      let m11MaxDx = 0;
+      let m11MaxDy = 0;
+      const maxT = (25.0 * 60) / bpm;
+      for (let t = 0; t <= maxT; t += dt) {
+        const beat = (t * bpm) / 60;
+        const activeNotes = song.notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
+        const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: beat, effectiveBpm: bpm, activeNotes }, song, settings);
+        const rl = [];
+        const rr = [];
+        mod.resolvePhysicalTwoHandNotes(snap.activeNotes, rl, rr);
+        inst.update(dt, snap, settings, kb, song.keySignature, { left: rl, right: rr });
+        const L = inst.leftRig;
+        const R = inst.rightRig;
+        const rf2 = R.chains[1].lastTipWorld;
+        if (prevRx !== null && prevRy !== null) {
+          const dx = Math.abs(R.palmCenter.x - prevRx);
+          const dy = Math.abs(R.palmCenter.y - prevRy);
+          if (beat >= 12.40 && beat <= 14.10) {
+            if (dx > m7MaxDx) m7MaxDx = dx;
+            if (dy > m7MaxDy) m7MaxDy = dy;
+            const hit = inst.findWorstTwoHandCollision(L, R);
+            if (hit.worstPen > m7MaxPen) m7MaxPen = hit.worstPen;
+          }
+          if (beat >= 12.60 && beat <= 13.78) {
+            const err = Math.abs(rf2.x - ab4X);
+            if (err > m7MaxRf2Err) m7MaxRf2Err = err;
+            if (rf2.y < m7MinRf2Y) m7MinRf2Y = rf2.y;
+            if (rf2.y > m7MaxRf2Y) m7MaxRf2Y = rf2.y;
+          }
+          if (beat >= 14.55 && beat <= 15.80) {
+            if (dx > m8MaxDx) m8MaxDx = dx;
+            if (dy > m8MaxDy) m8MaxDy = dy;
+          }
+          if (beat >= 20.40 && beat <= 22.10) {
+            if (dx > m11MaxDx) m11MaxDx = dx;
+            if (dy > m11MaxDy) m11MaxDy = dy;
+          }
+        }
+        prevRx = R.palmCenter.x;
+        prevRy = R.palmCenter.y;
+      }
+      assert.ok(m7MaxDx <= 0.08, `${hz}Hz m7 max|dR.palmX|=${m7MaxDx.toFixed(4)} > 0.08`);
+      assert.ok(m7MaxDy <= 0.035, `${hz}Hz m7 max|dR.palmY|=${m7MaxDy.toFixed(4)} > 0.035`);
+      assert.ok(m7MaxRf2Err <= 0.035, `${hz}Hz m7 max|Rf2.x-Ab4.x|=${m7MaxRf2Err.toFixed(4)} > 0.035`);
+      assert.ok(m7MaxRf2Y - m7MinRf2Y >= 0.06, `${hz}Hz m7 expected visible Rf2 reattack lift >= 0.06, got ${(m7MaxRf2Y - m7MinRf2Y).toFixed(4)}`);
+      assert.ok(m7MaxPen <= 0.015, `${hz}Hz m7 worstTwoHandPen=${m7MaxPen.toFixed(4)} > 0.015`);
+      assert.ok(m8MaxDx <= 0.06, `${hz}Hz m8 max|dR.palmX|=${m8MaxDx.toFixed(4)} > 0.06`);
+      assert.ok(m8MaxDy <= 0.025, `${hz}Hz m8 max|dR.palmY|=${m8MaxDy.toFixed(4)} > 0.025`);
+      assert.ok(m11MaxDx <= 0.08, `${hz}Hz m11 max|dR.palmX|=${m11MaxDx.toFixed(4)} > 0.08`);
+      assert.ok(m11MaxDy <= 0.035, `${hz}Hz m11 max|dR.palmY|=${m11MaxDy.toFixed(4)} > 0.035`);
+    } finally {
+      harness.dispose();
+    }
+  };
+  await runAtHz(60);
+  await runAtHz(165);
+});

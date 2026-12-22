@@ -567,13 +567,18 @@ function getThumbMinReachForNotes(notes: readonly NoteEvent[]): number {
   return THREE.MathUtils.lerp(-2.65, REACH_MIN[1], THREE.MathUtils.smoothstep(spanKeys, 3.5, 5.5));
 }
 
-function getMaxOutwardPushForRig(rig: HandRig, rawX: number): number {
-  if (!rig.hasActive || rig.activeNotes.length === 0) return MAX_PUSH_REACH_OFFSET_X;
+function getMaxOutwardPushForNotes(
+  rig: HandRig,
+  notes: readonly NoteEvent[],
+  rawX: number,
+  spanNotes?: readonly NoteEvent[],
+): number {
+  if (notes.length === 0) return MAX_PUSH_REACH_OFFSET_X;
   const unit = rig.targetPalmSpreadX * WHITE_KEY_PITCH;
-  const thumbMin = getThumbMinReachForNotes(rig.activeNotes);
+  const thumbMin = getThumbMinReachForNotes(spanNotes ?? notes);
   let maxPush = MAX_PUSH_REACH_OFFSET_X;
-  for (let i = 0; i < rig.activeNotes.length; i++) {
-    const n = rig.activeNotes[i];
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
     const f = n.finger;
     const spec = getCachedKeySpec(n.midi);
     const minReach =
@@ -583,6 +588,41 @@ function getMaxOutwardPushForRig(rig: HandRig, rawX: number): number {
     if (allow < maxPush) maxPush = allow;
   }
   return maxPush;
+}
+
+function getActiveSpanNotes(
+  rig: HandRig,
+  isPlaying: boolean,
+  currentBeat: number,
+  effectiveBpm: number,
+): readonly NoteEvent[] {
+  if (!isPlaying || rig.activeNotes.length === 0) return rig.activeNotes;
+  const upcoming = rig.poses?.[rig.poseIndex + 1];
+  if (
+    !upcoming ||
+    upcoming === rig.poses[rig.poseIndex] ||
+    upcoming.notes.length <= rig.activeNotes.length
+  ) {
+    return rig.activeNotes;
+  }
+  const secToAttack = ((upcoming.beat - currentBeat) * 60) / Math.max(1, effectiveBpm);
+  if (secToAttack < 0 || secToAttack > 0.16) return rig.activeNotes;
+  if (rig.activeNotes.some(an => upcoming.notes.some(un => un.id === an.id))) {
+    return upcoming.notes;
+  }
+  return rig.activeNotes;
+}
+
+function getMaxOutwardPushForRig(
+  rig: HandRig,
+  rawX: number,
+  isPlaying = false,
+  currentBeat = 0,
+  effectiveBpm = 120,
+): number {
+  if (!rig.hasActive || rig.activeNotes.length === 0) return MAX_PUSH_REACH_OFFSET_X;
+  const spanNotes = getActiveSpanNotes(rig, isPlaying, currentBeat, effectiveBpm);
+  return getMaxOutwardPushForNotes(rig, rig.activeNotes, rawX, spanNotes);
 }
 
 // Monotone subsets are the only conflict-free fingerings for sorted keys.
@@ -4222,13 +4262,26 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const nextBeatDist = rig.poses[rig.poseIndex + 1] ? next.beat - snapshot.currentBeat : Infinity;
     rig.nextBeatDist = nextBeatDist;
     rig.targetRest = isMutedByPractice ? 1 : hasActive ? 0 : THREE.MathUtils.smoothstep(nextBeatDist, 0.55, 2.6);
+    let poseEndForYield = pose ? pose.beat : snapshot.currentBeat;
+    if (pose) {
+      for (let i = 0; i < pose.notes.length; i++) {
+        if (pose.notes[i].release > poseEndForYield) poseEndForYield = pose.notes[i].release;
+      }
+    }
+    const idleGapBeats = rig.poses[rig.poseIndex + 1]
+      ? Math.max(0, next.beat - poseEndForYield)
+      : Infinity;
+    const idleGapSec = Number.isFinite(idleGapBeats)
+      ? (idleGapBeats * 60) / Math.max(1, snapshot.effectiveBpm)
+      : Infinity;
     rig.idleYield = isMutedByPractice
       ? 1
       : hasActive
         ? 0
         : !snapshot.isPlaying
           ? 1
-          : THREE.MathUtils.smoothstep(nextBeatDist, 0.12, 0.45);
+          : THREE.MathUtils.smoothstep(nextBeatDist, 0.12, 0.45) *
+            THREE.MathUtils.smoothstep(idleGapSec, 0.24, 0.42);
     if (
       hasActive ||
       !snapshot.isPlaying ||
@@ -4424,6 +4477,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     right: HandRig,
     isPlaying = false,
     currentBeat = 0,
+    effectiveBpm = 120,
   ): void {
     // True crossing based on actual active key X positions (never false-triggered by finger offsets)
     const isTrueCrossing =
@@ -4497,17 +4551,31 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     };
 
     if (rightYields) {
+      const rightNext = right.poses?.[right.poseIndex + 1];
       if (left.hasActive) {
-        const rightNext = right.poses?.[right.poseIndex + 1];
-        const rightBriefGap = isPlaying && !!rightNext && rightNext.beat - currentBeat < 0.35;
+        const rightBriefGap =
+          isPlaying &&
+          (right.idleYield < 0.25 || (!!rightNext && rightNext.beat - currentBeat < 0.35));
         if (rightBriefGap && (left.holdDurationSec ?? 0) > 0.08) {
           left.targetPalmX = left.plannedX + (left.collisionX ?? 0);
           left.targetYaw = left.smoothYaw ?? 0;
         }
       }
-      const pushedR = deficit > 0 ? rawRight + deficit : rawRight;
+      const rightUpcomingMaxPush =
+        isPlaying && rightNext && rightNext.notes.length > 0 && right.idleYield < 0.999
+          ? getMaxOutwardPushForNotes(right, rightNext.notes, rawRight)
+          : deficit;
+      const effDeficitR =
+        deficit > 0
+          ? THREE.MathUtils.lerp(
+              Math.min(deficit, rightUpcomingMaxPush),
+              deficit,
+              isPlaying ? right.idleYield : 1,
+            )
+          : 0;
+      const pushedR = effDeficitR > 0 ? rawRight + effDeficitR : rawRight;
       if (isPlaying && right.idleYield > 0.25) {
-        if (deficit > 0) {
+        if (effDeficitR > 0) {
           right.idleYieldParkX =
             right.idleYieldParkX === null ? pushedR : Math.max(right.idleYieldParkX, pushedR);
         } else if (right.idleYieldParkX !== null && rawRight > right.idleYieldParkX) {
@@ -4522,23 +4590,39 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         right.targetPalmX = pushedR;
       }
       const pushR = Math.max(0, right.targetPalmX - rawRight);
-      right.targetYaw =
+      const idleYawR =
         pushR > 0.08 ? Math.min(0.10, ((pushR - 0.08) / (WHITE_KEY_PITCH * 2.8)) * 0.10) : 0;
+      const activeYawR = Math.min(MAX_COLLISION_YAW_RAD, (pushR / (WHITE_KEY_PITCH * 2.2)) * 0.24);
+      right.targetYaw = THREE.MathUtils.lerp(activeYawR, idleYawR, isPlaying ? right.idleYield : 1);
       return;
     }
 
     if (leftYields) {
+      const leftNext = left.poses?.[left.poseIndex + 1];
       if (right.hasActive) {
-        const leftNext = left.poses?.[left.poseIndex + 1];
-        const leftBriefGap = isPlaying && !!leftNext && leftNext.beat - currentBeat < 0.35;
+        const leftBriefGap =
+          isPlaying &&
+          (left.idleYield < 0.25 || (!!leftNext && leftNext.beat - currentBeat < 0.35));
         if (leftBriefGap && (right.holdDurationSec ?? 0) > 0.08) {
           right.targetPalmX = right.plannedX + (right.collisionX ?? 0);
           right.targetYaw = right.smoothYaw ?? 0;
         }
       }
-      const pushedL = deficit > 0 ? rawLeft - deficit : rawLeft;
+      const leftUpcomingMaxPush =
+        isPlaying && leftNext && leftNext.notes.length > 0 && left.idleYield < 0.999
+          ? getMaxOutwardPushForNotes(left, leftNext.notes, rawLeft)
+          : deficit;
+      const effDeficitL =
+        deficit > 0
+          ? THREE.MathUtils.lerp(
+              Math.min(deficit, leftUpcomingMaxPush),
+              deficit,
+              isPlaying ? left.idleYield : 1,
+            )
+          : 0;
+      const pushedL = effDeficitL > 0 ? rawLeft - effDeficitL : rawLeft;
       if (isPlaying && left.idleYield > 0.25) {
-        if (deficit > 0) {
+        if (effDeficitL > 0) {
           left.idleYieldParkX =
             left.idleYieldParkX === null ? pushedL : Math.min(left.idleYieldParkX, pushedL);
         } else if (left.idleYieldParkX !== null && rawLeft < left.idleYieldParkX) {
@@ -4553,8 +4637,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
         left.targetPalmX = pushedL;
       }
       const pushL = Math.max(0, rawLeft - left.targetPalmX);
-      left.targetYaw =
+      const idleYawL =
         pushL > 0.08 ? -Math.min(0.10, ((pushL - 0.08) / (WHITE_KEY_PITCH * 2.8)) * 0.10) : 0;
+      const activeYawL = -Math.min(MAX_COLLISION_YAW_RAD, (pushL / (WHITE_KEY_PITCH * 2.2)) * 0.24);
+      left.targetYaw = THREE.MathUtils.lerp(activeYawL, idleYawL, isPlaying ? left.idleYield : 1);
       return;
     }
 
@@ -4573,8 +4659,19 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       const innerOverlap2 = leftInnerX + (targetL - rawLeft) - (rightInnerX + (targetR - rawRight)) + innerPad;
       const bothDeficit = Math.max(minSepX - gap2, innerOverlap2);
       if (bothDeficit > 0) {
-        targetL -= bothDeficit * 0.5;
-        targetR += bothDeficit * 0.5;
+        const half = bothDeficit * 0.5;
+        const leftNext = left.poses?.[left.poseIndex + 1];
+        const rightNext = right.poses?.[right.poseIndex + 1];
+        const maxL =
+          isPlaying && leftNext && leftNext.notes.length > 0 && left.idleYield < 0.999
+            ? getMaxOutwardPushForNotes(left, leftNext.notes, targetL)
+            : half;
+        const maxR =
+          isPlaying && rightNext && rightNext.notes.length > 0 && right.idleYield < 0.999
+            ? getMaxOutwardPushForNotes(right, rightNext.notes, targetR)
+            : half;
+        targetL -= THREE.MathUtils.lerp(Math.min(half, maxL), half, isPlaying ? left.idleYield : 1);
+        targetR += THREE.MathUtils.lerp(Math.min(half, maxR), half, isPlaying ? right.idleYield : 1);
       }
       left.targetPalmX = targetL;
       right.targetPalmX = targetR;
@@ -4597,8 +4694,8 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
     const rightPlanted = isPlaying && rightHold > 0.08 && leftHold <= 0.08;
     let pushL = 0;
     let pushR = 0;
-    const maxPushL = getMaxOutwardPushForRig(left, rawLeft);
-    const maxPushR = getMaxOutwardPushForRig(right, rawRight);
+    const maxPushL = getMaxOutwardPushForRig(left, rawLeft, isPlaying, currentBeat, effectiveBpm);
+    const maxPushR = getMaxOutwardPushForRig(right, rawRight, isPlaying, currentBeat, effectiveBpm);
     if (leftPlanted) {
       pushR = Math.min(deficit, maxPushR);
       pushL = Math.min(Math.max(0, deficit - pushR), maxPushL);
@@ -4996,13 +5093,18 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
    * Computes the maximum palm Y height that still lets every active finger reach its pressed key
    * cleanly without exceeding 95% of its bone length (prevents active float and reach clamping).
    */
-  private computeMaxSafePalmY(rig: HandRig, zBias = 0): number {
-    if (!rig.loaded || rig.activeNotes.length === 0) return WHITE_KEY_TOP_Y + 1.25;
+  private computeMaxSafePalmY(
+    rig: HandRig,
+    zBias = 0,
+    notesOverride?: readonly NoteEvent[],
+  ): number {
+    const notes = notesOverride ?? rig.activeNotes;
+    if (!rig.loaded || notes.length === 0) return WHITE_KEY_TOP_Y + 1.25;
     let maxY = WHITE_KEY_TOP_Y + 1.18;
     const cosY = Math.cos(rig.currentYaw);
     const sinY = Math.sin(rig.currentYaw);
-    for (let i = 0; i < rig.activeNotes.length; i++) {
-      const n = rig.activeNotes[i];
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
       const f = n.finger;
       const ch = rig.chains[f - 1];
       if (!ch) continue;
@@ -5863,10 +5965,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       let pinkyBlack = false;
       let thumbWhite = false;
       let hasInnerSemitonePair = false;
+      const activeThumbMin = getThumbMinReachForNotes(
+        getActiveSpanNotes(rig, !isPaused, snapshot.currentBeat, snapshot.effectiveBpm),
+      );
       for (const n of rig.activeNotes) {
         const spec = getCachedKeySpec(n.midi);
         const finger = n.finger;
-        const thumbMin = finger === 1 ? getThumbMinReachForNotes(rig.activeNotes) : REACH_MIN[finger];
+        const thumbMin = finger === 1 ? activeThumbMin : REACH_MIN[finger];
         const minReach =
           finger === 1 ? (spec.isBlack ? Math.max(-2.65, thumbMin) : thumbMin) : REACH_MIN[finger];
         const kx = rig.sign * spec.x;
@@ -5902,6 +6007,10 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
       } else {
         clampedActiveX = rig.sign * 0.5 * (loSigned + hiSigned);
       }
+      if (!isPaused) {
+        rig.smoothPalmCenter.x = clampedActiveX;
+        rig.collisionX = clampedActiveX - plannedX;
+      }
       if (thumbBlack) {
         rig.targetPalmZ = Math.min(rig.targetPalmZ, KEY_FRONT_Z + 1.20 - 0.50);
       } else if (anyBlack) {
@@ -5927,22 +6036,53 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     // Clamp active target height against reach ceiling using strictly Stage A inputs
     // (never read previous-frame Pass 4 currentYaw/currentPalmSpreadX/palmCenter, which creates feedback cycles)
-    if (rig.hasActive && rig.loaded) {
-      const prevPx = rig.palmCenter.x;
-      const prevPz = rig.palmCenter.z;
-      const prevYaw = rig.currentYaw;
-      const prevSpread = rig.currentPalmSpreadX;
-      rig.palmCenter.x = clampedActiveX;
-      rig.palmCenter.z = rig.targetPalmZ;
-      rig.currentYaw = rig.smoothYaw;
-      rig.currentPalmSpreadX = rig.targetPalmSpreadX;
-      const maxSafeY = this.computeMaxSafePalmY(rig, 0);
-      rig.palmCenter.x = prevPx;
-      rig.palmCenter.z = prevPz;
-      rig.currentYaw = prevYaw;
-      rig.currentPalmSpreadX = prevSpread;
-      if (rig.targetPalmY > maxSafeY) {
-        rig.targetPalmY = maxSafeY;
+    if (rig.loaded) {
+      const curPose = rig.poses[rig.poseIndex];
+      const isSameKeyReattackPose =
+        !!curPose &&
+        !!upcoming &&
+        upcoming !== curPose &&
+        upcoming.notes.length > 0 &&
+        (rig.reattackPalmLiftY > 0 ||
+          upcoming.notes.every(un => curPose.notes.some(pn => pn.midi === un.midi)));
+      const upImminent =
+        !isPaused &&
+        !!upcoming &&
+        upcoming !== curPose &&
+        upcoming.notes.length > 0 &&
+        secondsToAttack <= 0.24 &&
+        (!rig.hasActive || isSameKeyReattackPose);
+      if (rig.hasActive || upImminent) {
+        const prevPx = rig.palmCenter.x;
+        const prevPz = rig.palmCenter.z;
+        const prevYaw = rig.currentYaw;
+        const prevSpread = rig.currentPalmSpreadX;
+        rig.palmCenter.x = clampedActiveX;
+        rig.palmCenter.z = rig.targetPalmZ;
+        rig.currentYaw = rig.smoothYaw;
+        rig.currentPalmSpreadX = rig.targetPalmSpreadX;
+        if (rig.hasActive) {
+          const maxSafeY = this.computeMaxSafePalmY(rig, 0);
+          if (rig.targetPalmY > maxSafeY) {
+            rig.targetPalmY = maxSafeY;
+          }
+        }
+        if (upImminent && upcoming) {
+          const upCapT = 1 - THREE.MathUtils.smoothstep(secondsToAttack, 0.14, 0.24);
+          if (upCapT > 0) {
+            const upMaxSafeY =
+              this.computeMaxSafePalmY(rig, 0, upcoming.notes) +
+              Math.max(rig.reattackPalmLiftY, preLiftY);
+            const blendedCapY = THREE.MathUtils.lerp(rig.targetPalmY, upMaxSafeY, upCapT);
+            if (rig.targetPalmY > blendedCapY) {
+              rig.targetPalmY = blendedCapY;
+            }
+          }
+        }
+        rig.palmCenter.x = prevPx;
+        rig.palmCenter.z = prevPz;
+        rig.currentYaw = prevYaw;
+        rig.currentPalmSpreadX = prevSpread;
       }
     }
     rig.targetPalmY = Math.max(WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET, rig.targetPalmY);
@@ -6816,7 +6956,13 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 
     // Pass 2: enforce two-hand collision avoidance or clean crossing clearance
     if (runLeft && runRight && !muteLeft && !muteRight) {
-      this.applyTwoHandCollisionAvoidance(this.leftRig, this.rightRig, snapshot.isPlaying, snapshot.currentBeat);
+      this.applyTwoHandCollisionAvoidance(
+        this.leftRig,
+        this.rightRig,
+        snapshot.isPlaying,
+        snapshot.currentBeat,
+        snapshot.effectiveBpm,
+      );
     }
 
     // Pass 3: smooth kinematics, uniforms, 5-finger IK, auras, and badges

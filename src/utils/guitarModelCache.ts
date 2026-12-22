@@ -15,7 +15,7 @@ export const GUITAR_HAND_MODEL_URLS = [
   GUITAR_RIGHT_HAND_MODEL_URL,
 ] as const;
 
-export const MODEL_CACHE_NAME = 'pianovis-models-v1';
+export const MODEL_CACHE_NAME = 'pianovis-models-v2';
 export const GUITAR_SCORE_CACHE_NAME = 'pianovis-guitar-scores-v1';
 const SHARED_SCORE_CACHE_NAME = 'pianovis-scores-v1';
 
@@ -407,7 +407,7 @@ export function cloneSkinnedModelSharingResources(group: THREE.Group): THREE.Gro
 }
 
 /**
- * Fetches `/models/hands/left.glb` or `/models/hands/right.glb` via `pianovis-models-v1`
+ * Fetches `/models/hands/left.glb` or `/models/hands/right.glb` via `pianovis-models-v2`
  * CacheStorage (rejecting HTML payloads) and parses it ONCE into a singleton template.
  * Always clone via `cloneSkinnedModelSharingResources(template)` before animating bones.
  */
@@ -444,7 +444,7 @@ export function getCachedGuitarHandTemplate(
 }
 
 /**
- * Fetches `/models/guitar/guitar.glb` via `pianovis-models-v1` CacheStorage (falling back to
+ * Fetches `/models/guitar/guitar.glb` via `pianovis-models-v2` CacheStorage (falling back to
  * `fetch`) and parses it with `GLTFLoader` ONCE into a module-level singleton template.
  * Clone instances via `cloneModelSharingResources(template)` before mounting into a scene.
  */

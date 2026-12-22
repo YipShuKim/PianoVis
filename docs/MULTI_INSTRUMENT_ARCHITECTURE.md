@@ -112,14 +112,14 @@ flowchart TB
 ### 6. 多层缓存与空闲预加载
 
 - **Service Worker 四层持久业务缓存（`public/sw.js`，`1,266` 行）**：
-  1. `pianovis-models-v1`：缓存 `/models/hands/*.glb`、`/models/violin/*.glb`、`/models/guitar/*.glb` 与 `/models/drums/*.glb`（单文件上限 `15 MB`，总上限 `30 MB`）。
+  1. `pianovis-models-v2`：缓存 `/models/hands/*.glb`、`/models/violin/*.glb`、`/models/guitar/*.glb` 与 `/models/drums/*.glb`（单文件上限 `15 MB`，总上限 `30 MB`）。
   2. `pianovis-audio-v1`：缓存 `/audio/salamander/*.mp3`（30 音）、`/audio/violin/*.mp3`（15 音）、`/audio/guitar/*.mp3`（18 音）与 `/audio/solfege/*`。
   3. `pianovis-previews-v1`：缓存 `song-previews.v1.bin`、`violin-previews.v1.bin` 与 `guitar-previews.v1.bin`。
   4. `pianovis-scores-v1`：统一缓存 `/scores/*.json`、`/violin-scores/*.json` 与 `/guitar-scores/*.json`（串行化 LRU 上限 `300` 首 / `45 MB`）。
 - **`/scores-manifest.json` 细粒度哈希控新**：
   构建期生成包含 `version`、`modelsHash`、`audioHash`、`previewsHash`、`violinPreviewsHash`、`guitarPreviewsHash` 及逐曲短哈希表 `scores`（`1,574`）、`violinScores`（`340`）、`guitarScores`（`290`）的清单，仅对哈希变更的单曲、预览包、音频或模型执行精准差量更新并向客户端发送失效广播。
 - **单例 GLB 模板缓存与 GPU 资源共享（`src/utils/violinModelCache.ts` `714` 行、`src/utils/guitarModelCache.ts` `669` 行）**：
-  从 `pianovis-models-v1` 读取模型字节并校验非 HTML 载荷后仅执行一次 `GLTFLoader.parse` 生成单例模板；舞台挂载时经 `cloneModelSharingResources` 克隆独立材质与节点变换、按引用共享 GPU 几何体与贴图，并内置 `64` 首内存 LRU + `CacheStorage` 二级曲谱缓存。
+  从 `pianovis-models-v2` 读取模型字节并校验非 HTML 载荷后仅执行一次 `GLTFLoader.parse` 生成单例模板；舞台挂载时经 `cloneModelSharingResources` 克隆独立材质与节点变换、按引用共享 GPU 几何体与贴图，并内置 `64` 首内存 LRU + `CacheStorage` 二级曲谱缓存。
 - **按路由分流的主页空闲预加载（`src/utils/modulePreload.ts`，`2,321` 行）**：
   在 `/` 调度 `scheduleIdlePlayerPreload()`，仅在 `/violin` 调度 `scheduleIdleViolinPreload()`，仅在 `/guitar` 调度 `scheduleIdleGuitarPreload()`（预热 `loadGuitarCatalogModule()`、`GuitarVisualizerPage`、`preloadGuitarModels()` 与 `GUITAR_AUDIO_URLS` 18 个实录采样），遵循 `saveData` 省流策略并内置新版本发版分包自愈重试（`trySelfHealReload`）。
 
@@ -205,7 +205,7 @@ flowchart TB
   - 编写零静态数据依赖的 `src/data/<instrument>/<instrument>CatalogLoader.ts` 动态加载曲库目录；在 `scripts/pack_song_previews.mjs` 新增 `collect<Instrument>Previews` 复用 `packSongPreviews` 编码 PVSP v1 二进制包 `/previews/<instrument>-previews.v1.bin`；在 `src/utils/songPreviewPack.ts` 导出记忆化的 `load<Instrument>PreviewPack()`。
   - 在 `vite.config.ts` 接入预览包开发期内存响应、生产期 `emitFile` 输出与 `<instrument>PreviewsHash` 清单签名（严禁将 `.bin` 写入 `public/`），并在 `manualChunks` 中仅将纯数据目录 `src/data/<instrument>/catalog/` 与 `<instrument>MetaEn.ts` 拆为 `<instrument>-catalog-data` 与 `<instrument>-meta-en`，构建后核验 `dist/index.html` 零非首屏乐器 `modulepreload` 泄露且零 esbuild/Vite 告警。
 - [ ] **4. Service Worker 四层缓存与空闲预加载**
-  - 在 `public/sw.js` 扩展模型（`pianovis-models-v1`）、实录采样音频（`pianovis-audio-v1`）、二进制封面包（`pianovis-previews-v1`）与曲谱 JSON（`pianovis-scores-v1`）的路径匹配规则及 `/scores-manifest.json` 差量失效广播。
+  - 在 `public/sw.js` 扩展模型（`pianovis-models-v2`）、实录采样音频（`pianovis-audio-v1`）、二进制封面包（`pianovis-previews-v1`）与曲谱 JSON（`pianovis-scores-v1`）的路径匹配规则及 `/scores-manifest.json` 差量失效广播。
   - 复用单例 GLB 模板加载与 `cloneModelSharingResources` 模式缓存新乐器 3D 模型，并在 `src/utils/modulePreload.ts` 中仅在 `/<instrument>` 路由空闲时预热该乐器目录、播放器模块、模型与采样（遵循 `saveData` 省流策略）。
 - [ ] **5. 首页与全局路由接入**
   - 在 `src/App.tsx` 扩展 `buildHomeUrl(filters, instrument)`（如 `/<instrument>`）与 `loadSongBySlugInternal`（按乐器惰性匹配短路径，保持 `/` 及其他乐器首页零额外下载并支持 `/song/<slug>` 直达），确保切换乐器与从播放页返回时完整保留各自的 `HomeFilterState` 与滚动位置。

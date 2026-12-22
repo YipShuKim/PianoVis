@@ -16,7 +16,7 @@ export const VIOLIN_HAND_MODEL_URLS = [
   VIOLIN_RIGHT_HAND_MODEL_URL,
 ] as const;
 
-export const MODEL_CACHE_NAME = 'pianovis-models-v1';
+export const MODEL_CACHE_NAME = 'pianovis-models-v2';
 export const VIOLIN_SCORE_CACHE_NAME = 'pianovis-violin-scores-v1';
 const SHARED_SCORE_CACHE_NAME = 'pianovis-scores-v1';
 
@@ -414,7 +414,7 @@ export function cloneSkinnedViolinModelSharingResources(group: THREE.Group): THR
 }
 
 /**
- * Fetches `/models/hands/left.glb` or `/models/hands/right.glb` via `pianovis-models-v1`
+ * Fetches `/models/hands/left.glb` or `/models/hands/right.glb` via `pianovis-models-v2`
  * CacheStorage (rejecting HTML payloads) and parses it ONCE into a singleton template.
  * Always clone via `cloneSkinnedViolinModelSharingResources(template)` before animating bones.
  */
@@ -451,7 +451,7 @@ export function getCachedViolinHandTemplate(
 }
 
 /**
- * Fetches `/models/violin/violin.glb` via `pianovis-models-v1` CacheStorage (falling back to
+ * Fetches `/models/violin/violin.glb` via `pianovis-models-v2` CacheStorage (falling back to
  * `fetch`) and parses it with `GLTFLoader` ONCE into a module-level singleton template.
  * Clone instances via `cloneModelSharingResources(template)` before mounting into a scene.
  */
@@ -482,7 +482,7 @@ export function getCachedViolinModelTemplate(
 }
 
 /**
- * Fetches `/models/violin/bow.glb` via `pianovis-models-v1` CacheStorage (falling back to
+ * Fetches `/models/violin/bow.glb` via `pianovis-models-v2` CacheStorage (falling back to
  * `fetch`) and parses it with `GLTFLoader` ONCE into a module-level singleton template.
  * Clone instances via `cloneModelSharingResources(template)` before mounting into a scene.
  */

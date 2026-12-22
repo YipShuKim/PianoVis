@@ -73,7 +73,7 @@ PianoVis 小提琴专区（[`/violin`](https://piano.ypw.io/violin)）与 3D 钢
   - `planViolinPerformance` 支持 `1–7` 把位自动换把与弦位分配，保证同一时刻和弦各音严格落在不同琴弦（G/D/A/E 零同弦冲突）；三/四音和弦按低弦至高弦弧形过弦时序（`chordRollOffsetMs`）同步驱动音频与三维弓杆。
   - 底部 `ViolinSightReadRibbon` 以四条横向弦轨提前预告音符、指法与弓向；`ViolinSheetMusicView` 基于共享 `sheetEngraving.ts` 渲染单行高音谱表。
 - **四层持久缓存、按需真懒加载与 0.5 秒自动起播**：
-  - `public/sw.js` 对模型（`pianovis-models-v1`）、实录音频（`pianovis-audio-v1`）、二进制封面包（`pianovis-previews-v1`）与曲谱 JSON（`pianovis-scores-v1`）分层持久缓存，并按 `/scores-manifest.json` 哈希差量控新；模型 GPU 资源在 `violinModelCache.ts` 单例共享复用。
+  - `public/sw.js` 对模型（`pianovis-models-v2`）、实录音频（`pianovis-audio-v1`）、二进制封面包（`pianovis-previews-v1`）与曲谱 JSON（`pianovis-scores-v1`）分层持久缓存，并按 `/scores-manifest.json` 哈希差量控新；模型 GPU 资源在 `violinModelCache.ts` 单例共享复用。
   - 小提琴目录、英文详介与二进制封面包均走独立异步分包，访问钢琴首页 `/` **零字节下载** 小提琴数据。在曲库点击曲目时于手势同步栈解锁 Web Audio，等待核心实录采样就绪后约 `0.5` 秒自动起播；冷启动直链访问若被浏览器拦截自动播放，将在舞台顶部展示点击开启声音提示条，绝不无声偷跑游标。
 
 ---

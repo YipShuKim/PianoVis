@@ -14,7 +14,7 @@ export const DRUM_HAND_MODEL_URLS = [
   DRUM_RIGHT_HAND_MODEL_URL,
 ] as const;
 
-export const DRUM_MODEL_CACHE_NAME = 'pianovis-models-v1';
+export const DRUM_MODEL_CACHE_NAME = 'pianovis-models-v2';
 export const DRUM_SCORE_CACHE_NAME = 'pianovis-drum-scores-v1';
 const SHARED_SCORE_CACHE_NAME = 'pianovis-scores-v1';
 
@@ -25,6 +25,7 @@ export interface LoadDrumModelOptions {
   fetchFn?: typeof fetch;
   cachesApi?: CacheStorage | null;
   parseGlb?: (buffer: ArrayBuffer, url: string) => Promise<THREE.Group>;
+  forceReload?: boolean;
 }
 
 export interface PreloadDrumModelsOptions extends LoadDrumModelOptions {
@@ -240,9 +241,12 @@ async function fetchModelBytesCached(
   options?: LoadDrumModelOptions,
 ): Promise<ArrayBuffer> {
   const pathname = normalizeAssetPathname(url);
-  const existingFlight = inFlightModelBytes.get(pathname);
-  if (existingFlight) {
-    return existingFlight;
+  const forceReload = Boolean(options?.forceReload);
+  if (!forceReload) {
+    const existingFlight = inFlightModelBytes.get(pathname);
+    if (existingFlight) {
+      return existingFlight;
+    }
   }
 
   const task = (async (): Promise<ArrayBuffer> => {
@@ -252,7 +256,7 @@ async function fetchModelBytesCached(
       ? await cachesApi.open(DRUM_MODEL_CACHE_NAME).catch(() => null)
       : null;
 
-    if (cache) {
+    if (cache && !forceReload) {
       const fresh = await isCacheHashFresh(cache, MODEL_META_URL, expectedModelsHash);
       if (!fresh && cachesApi) {
         await cachesApi.delete(DRUM_MODEL_CACHE_NAME).catch(() => {});
@@ -275,7 +279,10 @@ async function fetchModelBytesCached(
       throw new Error(`Fetch unavailable for 3D model: ${pathname}`);
     }
 
-    const response = await fetchFn(url, { cache: 'no-cache', credentials: 'same-origin' });
+    const response = await fetchFn(url, {
+      cache: forceReload ? 'reload' : 'no-cache',
+      credentials: 'same-origin',
+    });
     if (!isValidBinaryGlbResponse(response)) {
       throw new Error(`Failed to fetch 3D model ${pathname} (HTTP ${response?.status ?? 0})`);
     }
@@ -378,7 +385,7 @@ export function cloneSkinnedModelSharingResources(group: THREE.Group): THREE.Gro
 }
 
 /**
- * Fetches `/models/hands/left.glb` or `/models/hands/right.glb` from `pianovis-models-v1`
+ * Fetches `/models/hands/left.glb` or `/models/hands/right.glb` from `pianovis-models-v2`
  * CacheStorage (validating against HTML payloads) and parses it once into a singleton template.
  */
 export function getCachedDrumHandTemplate(
@@ -414,17 +421,40 @@ export function getCachedDrumHandTemplate(
 }
 
 /**
- * Fetches `/models/drums/drummer.glb` from `pianovis-models-v1` CacheStorage
+ * Clears the cached drummer singleton template, in-flight request, and CacheStorage entry
+ * for `/models/drums/drummer.glb` so the next load fetches a fresh binary from the network.
+ */
+export async function invalidateDrummerModelCache(
+  cachesApiOverride?: CacheStorage | null,
+): Promise<void> {
+  drummerTemplate = null;
+  drummerTemplatePromise = null;
+  inFlightModelBytes.delete(normalizeAssetPathname(DRUM_DRUMMER_MODEL_URL));
+  const cachesApi = getSafeCachesApi(cachesApiOverride);
+  if (!cachesApi) return;
+  try {
+    const cache = await cachesApi.open(DRUM_MODEL_CACHE_NAME);
+    await cache.delete(normalizeAssetPathname(DRUM_DRUMMER_MODEL_URL));
+  } catch {
+    // Ignore restricted CacheStorage errors
+  }
+}
+
+/**
+ * Fetches `/models/drums/drummer.glb` from `pianovis-models-v2` CacheStorage
  * (validating against HTML payloads) and parses it once into a singleton template.
  */
 export function getCachedDrummerTemplate(
   options?: LoadDrumModelOptions,
 ): Promise<THREE.Group> {
-  if (drummerTemplate) {
-    return Promise.resolve(drummerTemplate);
-  }
-  if (drummerTemplatePromise) {
-    return drummerTemplatePromise;
+  const forceReload = Boolean(options?.forceReload);
+  if (!forceReload) {
+    if (drummerTemplate) {
+      return Promise.resolve(drummerTemplate);
+    }
+    if (drummerTemplatePromise) {
+      return drummerTemplatePromise;
+    }
   }
 
   const promise = Promise.all([

@@ -326,7 +326,7 @@ test('public/sw.js caches guitar scores, models, audio, and preview pack with ma
     };
   };
 
-  // Guitar GLB cached in pianovis-models-v1 with 0 second fetch
+  // Guitar GLB cached in pianovis-models-v2 with 0 second fetch
   await sw.handleModelAsset(
     new Request('https://piano.ypw.io/models/guitar/guitar.glb'),
     '/models/guitar/guitar.glb',

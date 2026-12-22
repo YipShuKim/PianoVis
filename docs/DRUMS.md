@@ -85,7 +85,7 @@ PianoVis 架子鼓专区（`/drums`）与 3D 钢琴、小提琴、吉他共享�
 | `src/utils/drumPhysics.ts` | 打击动力学、抬棒预备、回弹衰减、开闭镲开度、镲片阻尼与踏板运动纯函数 |
 | `src/utils/drumSticking.ts` | GM 音高映射、鼓件元数据与自动左右手棒法/开闭镲状态规划 |
 | `src/audio/drumAudio.ts` | `DrumAudioEngine` 与单例 `drumAudio`，实录直通总线、止音组与合成回退 |
-| `src/utils/drumModelCache.ts` | 复用 `pianovis-models-v1` 的鼓手 GLB 单例模板解析与 64 首鼓谱内存 LRU |
+| `src/utils/drumModelCache.ts` | 复用 `pianovis-models-v2` 的鼓手 GLB 单例模板解析与 64 首鼓谱内存 LRU |
 | `src/scene/drums/DrumGeometry3D.ts` | 9 件套声学架子鼓 PBR 几何、车纹青铜贴图、鼓凳/鼓毯与踏板联动节点 |
 | `src/scene/drums/DrumSticks3D.ts` | 5A 胡桃木鼓棒建模、手腕支点旋转挥击、Moeller 微波浪与吊镲斜向掠击 |
 | `src/scene/drums/DrumDrummer3D.ts` | 写实坐姿 3D 鼓手驱动、绑定态正交基二段解析 IK、卷指握棒、抬跟底鼓与放跟踩镲 |

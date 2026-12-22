@@ -66,7 +66,7 @@ PianoVis 吉他专区（[`/guitar`](https://piano.ypw.io/guitar)）与 3D 钢琴
   - `planGuitarPerformance`（`src/utils/guitarFingering.ts`）通过动态规划全局求解 `1–6` 弦与品位分配（3,213 音符耗时约 `9.15 ms`），保证同一时刻和弦各音严格分布于不同琴弦（零同弦冲突），自动识别五弦/六弦食指大横按（`barreFret` + `finger = 1`，对 E/Em/A/Am/C/D/G 等开放和弦零误判）、右手 `p / i / m / a` 指法分配、上下扫弦与塔雷加式 `p-a-m-i` 轮指（Tremolo）。
   - 底部 `GuitarSightReadRibbon` 提供六线横向 TAB 视奏引导带；`GuitarSheetMusicView` 实现高音 `8vb` 五线谱与六线 `T A B` 谱垂直同步渲染与大曲目虚拟化滚动。
 - **四层持久缓存、跨乐器零字节隔离与 0.5 秒自动起播**：
-  - `public/sw.js` 对 `guitar.glb`（`pianovis-models-v1`）、18 个实录 MP3（`pianovis-audio-v1`）、二进制封面包 `guitar-previews.v1.bin`（`pianovis-previews-v1`）与曲谱 JSON（`pianovis-scores-v1`）分层持久缓存，并按 `/scores-manifest.json`（含 `guitarPreviewsHash` 与 `guitarScores`）差量控新；模型几何体与贴图在 `guitarModelCache.ts` 单例共享复用。
+  - `public/sw.js` 对 `guitar.glb`（`pianovis-models-v2`）、18 个实录 MP3（`pianovis-audio-v1`）、二进制封面包 `guitar-previews.v1.bin`（`pianovis-previews-v1`）与曲谱 JSON（`pianovis-scores-v1`）分层持久缓存，并按 `/scores-manifest.json`（含 `guitarPreviewsHash` 与 `guitarScores`）差量控新；模型几何体与贴图在 `guitarModelCache.ts` 单例共享复用。
   - 吉他目录（`guitar-catalog-data`）、英文详介（`guitar-meta-en`）与预览包均走按需懒加载，访问钢琴首页 `/` 或小提琴首页 `/violin` 时 **零字节下载** 吉他数据。点击曲目卡片时于手势同步栈解锁音频，等待核心采样就绪后约 `0.5` 秒自动起播；冷启动直链访问若遇浏览器自动播放限制，则展示顶部点击开启声音提示条，绝不无声偷跑游标。
 
 ---

@@ -6,7 +6,7 @@ const STATIC_CACHE = `${CACHE_PREFIX}static-${SW_VERSION}`;
 const PREVIEW_CACHE = `${CACHE_PREFIX}previews-v1`;
 const AUDIO_CACHE = `${CACHE_PREFIX}audio-v1`;
 const SCORE_CACHE = `${CACHE_PREFIX}scores-v1`;
-const MODEL_CACHE = `${CACHE_PREFIX}models-v1`;
+const MODEL_CACHE = `${CACHE_PREFIX}models-v2`;
 const ACTIVE_CACHES = new Set([
   STATIC_CACHE,
   PREVIEW_CACHE,

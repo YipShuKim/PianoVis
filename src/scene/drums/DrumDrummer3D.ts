@@ -3,6 +3,7 @@ import type { DrumCameraPreset, DrumNotePlan } from '../../types/drums';
 import {
   cloneSkinnedModelSharingResources,
   getCachedDrummerTemplate,
+  invalidateDrummerModelCache,
 } from '../../utils/drumModelCache';
 import {
   HIHAT_OPEN_MAX_GAP,
@@ -316,10 +317,40 @@ export class DrumDrummer3D {
     void this.loadModel();
   }
 
+  private hasModernDrummerOutfit(root: THREE.Object3D): boolean {
+    let found = false;
+    root.traverse((node) => {
+      if (found) return;
+      if (node.name === 'Wolf3D_Outfit_Top' || node.name === 'Wolf3D_Outfit_Bottom') {
+        found = true;
+        return;
+      }
+      const mesh = node as THREE.Mesh;
+      if (mesh.isMesh && mesh.material) {
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          if (m && (m.name === 'Wolf3D_Outfit_Top' || m.name === 'Wolf3D_Outfit_Bottom')) {
+            found = true;
+            return;
+          }
+        }
+      }
+    });
+    return found;
+  }
+
   private async loadModel(): Promise<void> {
     try {
-      const tpl = await getCachedDrummerTemplate();
+      let tpl = await getCachedDrummerTemplate();
       if (this.disposed) return;
+
+      // Self-heal once if an older cached model (e.g. legacy Xbot) lacks expected outfit meshes/materials
+      if (!this.hasModernDrummerOutfit(tpl)) {
+        await invalidateDrummerModelCache();
+        if (this.disposed) return;
+        tpl = await getCachedDrummerTemplate({ forceReload: true });
+        if (this.disposed) return;
+      }
 
       const instance = cloneSkinnedModelSharingResources(tpl);
       const boneMap = new Map<string, THREE.Object3D>();

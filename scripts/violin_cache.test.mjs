@@ -208,7 +208,7 @@ function loadSwSandbox(options = {}) {
   return { sw: sandbox.__swTest, caches, stores, postedMessages, listeners };
 }
 
-test('public/sw.js caches 4 MB /models/violin/violin.glb into persistent pianovis-models-v1 with zero second fetch and survives SW activate bumps', async () => {
+test('public/sw.js caches 4 MB /models/violin/violin.glb into persistent pianovis-models-v2 with zero second fetch and survives SW activate bumps', async () => {
   assert.ok(
     REAL_VIOLIN_GLB.byteLength >= 4_000_000,
     `expected real violin.glb >= 4 MB, got ${REAL_VIOLIN_GLB.byteLength} bytes`,
@@ -252,10 +252,10 @@ test('public/sw.js caches 4 MB /models/violin/violin.glb into persistent pianovi
     },
   });
 
-  assert.equal(sw.MODEL_CACHE, 'pianovis-models-v1');
+  assert.equal(sw.MODEL_CACHE, 'pianovis-models-v2');
   assert.equal(sw.MAX_MODEL_ASSET_BYTES, 15_000_000);
   assert.equal(sw.MAX_MODEL_TOTAL_BYTES, 30_000_000);
-  assert.equal(sw.ACTIVE_CACHES.has('pianovis-models-v1'), true);
+  assert.equal(sw.ACTIVE_CACHES.has('pianovis-models-v2'), true);
 
   assert.equal(sw.isModelAssetPath('/models/violin/violin.glb'), true);
   assert.equal(sw.isModelAssetPath('/models/violin/bow.glb'), true);
@@ -272,7 +272,7 @@ test('public/sw.js caches 4 MB /models/violin/violin.glb into persistent pianovi
     scores: {},
   });
 
-  // 1st request to 4 MB violin.glb -> network fetch + persisted in pianovis-models-v1
+  // 1st request to 4 MB violin.glb -> network fetch + persisted in pianovis-models-v2
   const violinReq = new Request('https://piano.ypw.io/models/violin/violin.glb');
   const res1 = await sw.handleModelAsset(violinReq, '/models/violin/violin.glb');
   assert.equal(res1.status, 200);
@@ -280,7 +280,7 @@ test('public/sw.js caches 4 MB /models/violin/violin.glb into persistent pianovi
   assert.equal(bytes1.byteLength, REAL_VIOLIN_GLB.byteLength);
   assert.equal(fetched.filter((p) => p === '/models/violin/violin.glb').length, 1);
 
-  // 2nd request to 4 MB violin.glb -> served from pianovis-models-v1 with ZERO network fetch
+  // 2nd request to 4 MB violin.glb -> served from pianovis-models-v2 with ZERO network fetch
   const res2 = await sw.handleModelAsset(violinReq, '/models/violin/violin.glb');
   assert.equal(res2.status, 200);
   const bytes2 = new Uint8Array(await res2.arrayBuffer());
@@ -291,7 +291,7 @@ test('public/sw.js caches 4 MB /models/violin/violin.glb into persistent pianovi
     'second request must incur ZERO network fetches',
   );
 
-  // Verify bow.glb and hand GLBs also route into pianovis-models-v1
+  // Verify bow.glb and hand GLBs also route into pianovis-models-v2
   await sw.handleModelAsset(
     new Request('https://piano.ypw.io/models/violin/bow.glb'),
     '/models/violin/bow.glb',
@@ -300,13 +300,13 @@ test('public/sw.js caches 4 MB /models/violin/violin.glb into persistent pianovi
     new Request('https://piano.ypw.io/models/hands/left.glb'),
     '/models/hands/left.glb',
   );
-  const modelCache = await caches.open('pianovis-models-v1');
+  const modelCache = await caches.open('pianovis-models-v2');
   assert.ok(await modelCache.match('/models/violin/violin.glb'));
   assert.ok(await modelCache.match('/models/violin/bow.glb'));
   assert.ok(await modelCache.match('/models/hands/left.glb'));
   assert.equal(await sw.readStoredModelsHash(modelCache), 'mdl-hash-1');
 
-  // Simulate SW upgrade activate event: stale static cache is deleted, pianovis-models-v1 survives!
+  // Simulate SW upgrade activate event: stale static cache is deleted, pianovis-models-v2 survives!
   const oldStatic = await caches.open('pianovis-static-v1-oldhash');
   await oldStatic.put('/assets/old.js', new Response('1'));
   const activateHandler = listeners.get('activate');
@@ -317,8 +317,8 @@ test('public/sw.js caches 4 MB /models/violin/violin.glb into persistent pianovi
 
   const remainingBuckets = await caches.keys();
   assert.equal(remainingBuckets.includes('pianovis-static-v1-oldhash'), false);
-  assert.equal(remainingBuckets.includes('pianovis-models-v1'), true);
-  assert.ok(await (await caches.open('pianovis-models-v1')).match('/models/violin/violin.glb'));
+  assert.equal(remainingBuckets.includes('pianovis-models-v2'), true);
+  assert.ok(await (await caches.open('pianovis-models-v2')).match('/models/violin/violin.glb'));
 });
 
 test('public/sw.js caches /violin-scores/*.json in SCORE_CACHE and invalidates MODEL_CACHE when modelsHash changes', async () => {
@@ -427,7 +427,7 @@ test('public/sw.js caches /violin-scores/*.json in SCORE_CACHE and invalidates M
   assert.equal(
     await modelCacheAfter.match('/models/violin/violin.glb'),
     undefined,
-    'updated modelsHash must purge stale GLB from pianovis-models-v1',
+    'updated modelsHash must purge stale GLB from pianovis-models-v2',
   );
   assert.equal(await sw.readStoredModelsHash(modelCacheAfter), 'models-v2');
   assert.equal(
@@ -453,7 +453,7 @@ test('violinModelCache deduplicates concurrent GLB loads, persists to CacheStora
   mod.clearViolinRuntimeCachesForTest();
   assert.equal(mod.VIOLIN_MODEL_URL, '/models/violin/violin.glb');
   assert.equal(mod.BOW_MODEL_URL, '/models/violin/bow.glb');
-  assert.equal(mod.MODEL_CACHE_NAME, 'pianovis-models-v1');
+  assert.equal(mod.MODEL_CACHE_NAME, 'pianovis-models-v2');
   assert.equal(mod.VIOLIN_SCORE_CACHE_NAME, 'pianovis-violin-scores-v1');
   assert.equal(mod.areViolinModelsCached(), false);
 
@@ -565,7 +565,7 @@ test('violinModelCache deduplicates concurrent GLB loads, persists to CacheStora
   assert.equal(meshesB[0].material.color.getHex(), origHex);
 
   // Clear in-memory singleton templates (simulating page reload) while keeping CacheStorage:
-  // reloading templates must hit pianovis-models-v1 with ZERO additional network fetches!
+  // reloading templates must hit pianovis-models-v2 with ZERO additional network fetches!
   mod.clearViolinRuntimeCachesForTest();
   assert.equal(mod.areViolinModelsCached(), false);
 
@@ -573,13 +573,13 @@ test('violinModelCache deduplicates concurrent GLB loads, persists to CacheStora
     mod.getCachedViolinModelTemplate({
       cachesApi: caches,
       fetchFn: async () => {
-        throw new Error('network fetch must not be called when pianovis-models-v1 is populated');
+        throw new Error('network fetch must not be called when pianovis-models-v2 is populated');
       },
     }),
     mod.getCachedBowModelTemplate({
       cachesApi: caches,
       fetchFn: async () => {
-        throw new Error('network fetch must not be called when pianovis-models-v1 is populated');
+        throw new Error('network fetch must not be called when pianovis-models-v2 is populated');
       },
     }),
   ]);

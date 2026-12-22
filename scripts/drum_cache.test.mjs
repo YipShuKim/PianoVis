@@ -1166,3 +1166,111 @@ test('auto-update reload guards prevent first-install reloads, same-key loops, a
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNavigator });
   }
 });
+
+test('pianovis-models-v2 migration evicts legacy pianovis-models-v1 on SW activate and supports drummer forceReload self-heal', async () => {
+  // 1. SW activate deletes poisoned legacy pianovis-models-v1 and keeps pianovis-models-v2
+  const { sw, caches, listeners } = loadSwSandbox({
+    fetch: async () => new Response(JSON.stringify({ version: 'v1', scores: {} }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  });
+  assert.equal(sw.MODEL_CACHE, 'pianovis-models-v2');
+  assert.equal(sw.ACTIVE_CACHES.has('pianovis-models-v2'), true);
+  assert.equal(sw.ACTIVE_CACHES.has('pianovis-models-v1'), false);
+
+  const legacyBucket = await caches.open('pianovis-models-v1');
+  await legacyBucket.put('/models/drums/drummer.glb', new Response(new Uint8Array([1, 2, 3, 4])));
+  const v2Bucket = await caches.open('pianovis-models-v2');
+  await v2Bucket.put('/models/drums/drummer.glb', new Response(new Uint8Array([5, 6, 7, 8])));
+
+  const activateHandler = listeners.get('activate');
+  const waits = [];
+  activateHandler({ waitUntil: (p) => waits.push(p) });
+  await Promise.all(waits);
+
+  const remaining = await caches.keys();
+  assert.equal(remaining.includes('pianovis-models-v1'), false, 'activate must delete legacy pianovis-models-v1');
+  assert.equal(remaining.includes('pianovis-models-v2'), true, 'activate must preserve pianovis-models-v2');
+
+  // 2. invalidateDrummerModelCache + forceReload bypasses CacheStorage & memory and fetches with cache:reload
+  const built = buildSync({
+    stdin: {
+      resolveDir: SRC_DIR,
+      contents: `
+        export {
+          DRUM_DRUMMER_MODEL_URL,
+          DRUM_MODEL_CACHE_NAME,
+          getCachedDrummerTemplate,
+          invalidateDrummerModelCache,
+          clearDrumRuntimeCachesForTest,
+        } from './utils/drumModelCache';
+      `,
+    },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    define: { __MODELS_HASH__: JSON.stringify('same-hash-test') },
+  });
+  const dm = await import(
+    `data:text/javascript;base64,${Buffer.from(built.outputFiles[0].contents).toString('base64')}`
+  );
+  assert.equal(dm.DRUM_MODEL_CACHE_NAME, 'pianovis-models-v2');
+  dm.clearDrumRuntimeCachesForTest();
+
+  const clientStore = createMemoryCacheStorage();
+  const c = await clientStore.caches.open('pianovis-models-v2');
+  await c.put(
+    dm.DRUM_DRUMMER_MODEL_URL,
+    new Response(new Uint8Array([1, 1, 1, 1]), {
+      status: 200,
+      headers: { 'content-type': 'model/gltf-binary' },
+    }),
+  );
+  await c.put(
+    '/__pianovis_model_meta__',
+    new Response(JSON.stringify({ hash: 'same-hash-test' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
+
+  // First call hits cached stale bytes
+  let parseByte = null;
+  await dm.getCachedDrummerTemplate({
+    cachesApi: clientStore.caches,
+    fetchFn: async () => {
+      throw new Error('initial cached read should not hit network');
+    },
+    parseGlb: async (buf) => {
+      parseByte = new Uint8Array(buf)[0];
+      return { userData: {}, traverse() {} };
+    },
+  });
+  assert.equal(parseByte, 1);
+
+  // Self-heal: invalidate + forceReload uses cache: 'reload' and replaces cached bytes
+  await dm.invalidateDrummerModelCache(clientStore.caches);
+  assert.equal(await c.match(dm.DRUM_DRUMMER_MODEL_URL), undefined);
+
+  let seenCache = null;
+  await dm.getCachedDrummerTemplate({
+    cachesApi: clientStore.caches,
+    forceReload: true,
+    fetchFn: async (_url, init) => {
+      seenCache = init?.cache ?? 'default';
+      return new Response(new Uint8Array([9, 9, 9, 9]), {
+        status: 200,
+        headers: { 'content-type': 'model/gltf-binary' },
+      });
+    },
+    parseGlb: async (buf) => {
+      parseByte = new Uint8Array(buf)[0];
+      return { userData: {}, traverse() {} };
+    },
+  });
+  assert.equal(seenCache, 'reload');
+  assert.equal(parseByte, 9);
+  dm.clearDrumRuntimeCachesForTest();
+});

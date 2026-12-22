@@ -267,10 +267,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   }));
   const lastUiStateRef = useRef<DiscreteUiState>(uiState);
 
-  // Separate throttled snapshot state used ONLY when sheet music view is mounted.
+  // Initial snapshot passed ONLY when sheet music view mounts or song changes;
+  // live active notes, pedals, dynamics, and meter updates flow directly via sheetActiveUpdaterRef.
   const [sheetSnapshot, setSheetSnapshot] = useState<PlaybackSnapshot>(initialSnapshot);
-  const lastSheetEmitTsRef = useRef<number>(0);
-  const lastSheetActiveKeyRef = useRef<string>('');
+  const sheetActiveUpdaterRef = useRef<((snapshot: PlaybackSnapshot) => void) | null>(null);
 
   // Imperative DOM/child updaters to keep steady 60–165fps playback at zero React renders.
   const progressUpdaterRef = useRef<
@@ -290,6 +290,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const lastDynamicRef = useRef<DynamicMarking | null>(null);
   const lastDynamicLangRef = useRef<AppLanguage>(lang);
   const lastVelocityPctRef = useRef<number>(-1);
+  const lastVelocityEmitTsRef = useRef<number>(0);
 
   const beatUnitFactor = song.timeSignature.denominator === 8 ? 2 : 1;
   const beatUnitFactorRef = useRef(beatUnitFactor);
@@ -382,15 +383,23 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
     const velEl = velocityFillRef.current;
     if (velEl) {
-      let peak = 0;
+      const now = performance.now();
       const notes = next.activeNotes;
-      for (let i = 0; i < notes.length; i++) {
-        if (notes[i].velocity > peak) peak = notes[i].velocity;
-      }
-      const pct = notes.length === 0 ? 0 : Math.round(Math.min(1, peak) * 100);
-      if (pct !== lastVelocityPctRef.current) {
-        lastVelocityPctRef.current = pct;
-        velEl.style.transform = `scaleX(${pct / 100})`;
+      const isEmpty = notes.length === 0;
+      if (isEmpty || now - lastVelocityEmitTsRef.current >= 100) {
+        let peak = 0;
+        for (let i = 0; i < notes.length; i++) {
+          if (notes[i].velocity > peak) peak = notes[i].velocity;
+        }
+        const pct = isEmpty ? 0 : Math.round(Math.min(1, peak) * 100);
+        if (
+          (pct === 0 && lastVelocityPctRef.current !== 0) ||
+          Math.abs(pct - lastVelocityPctRef.current) >= 2
+        ) {
+          lastVelocityPctRef.current = pct;
+          lastVelocityEmitTsRef.current = now;
+          velEl.style.transform = `scaleX(${pct / 100})`;
+        }
       }
     }
   }, []);
@@ -419,8 +428,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     lastDynamicRef.current = null;
     scorePedalRef.current = false;
     lastVelocityPctRef.current = -1;
-    lastSheetEmitTsRef.current = 0;
-    lastSheetActiveKeyRef.current = '';
+    lastVelocityEmitTsRef.current = 0;
 
     const handleSnapshot = (next: PlaybackSnapshot) => {
       // A frozen WebKit clock can keep reporting running without a statechange.
@@ -456,24 +464,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         setUiState(nextUi);
       }
 
-      // Only push throttled snapshots to SheetMusicView when sheet mode is active
+      // Imperatively highlight active SVG notes/pedals/dynamics in sheet mode (zero React re-renders)
       if (settingsRef.current.mode === 'sheet') {
-        const now = performance.now();
-        let activeKey = '';
-        const notes = next.activeNotes;
-        for (let i = 0; i < notes.length; i++) {
-          activeKey += i === 0 ? notes[i].id : `,${notes[i].id}`;
-        }
-        if (
-          activeKey !== lastSheetActiveKeyRef.current ||
-          now - lastSheetEmitTsRef.current >= 100
-        ) {
-          lastSheetActiveKeyRef.current = activeKey;
-          lastSheetEmitTsRef.current = now;
-          startTransition(() => {
-            setSheetSnapshot(next);
-          });
-        }
+        sheetActiveUpdaterRef.current?.(next);
       }
     };
 
@@ -1174,6 +1167,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
               snapshot={sheetSnapshot}
               snapshotRef={snapshotRef}
               wakeRef={sheetWakeRef}
+              activeUpdaterRef={sheetActiveUpdaterRef}
               settings={settings}
               onSeekBeat={handleSeekBeat}
             />

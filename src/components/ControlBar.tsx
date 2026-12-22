@@ -145,17 +145,17 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   useEffect(() => {
     if (!progressUpdaterRef) return;
-    let lastPctKey = -1;
+    let lastPctStep = -1;
     let lastTimeSecInt = -1;
-    let lastAriaVal = -1;
+    let lastAriaSec = -1;
 
     const applyProgress = (beat: number, timeSec: number, totalBeats: number) => {
       const ratio =
         totalBeats > 0 ? Math.max(0, Math.min(1, beat / totalBeats)) : 0;
-      const pctKey = Math.round(ratio * 10000);
-      if (pctKey !== lastPctKey) {
-        lastPctKey = pctKey;
-        const pct = pctKey / 100;
+      const pctStep = Math.round(ratio * 2000); // 0.05% resolution (sub-pixel smooth, fewer DOM writes)
+      if (pctStep !== lastPctStep) {
+        lastPctStep = pctStep;
+        const pct = pctStep / 20;
         if (fillRef.current) {
           fillRef.current.style.clipPath = `inset(0 ${(100 - pct).toFixed(2)}% 0 0)`;
         }
@@ -172,11 +172,10 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
         }
       }
 
-      const ariaVal = Math.round(beat * 10) / 10;
-      if (ariaVal !== lastAriaVal) {
-        lastAriaVal = ariaVal;
+      if (secInt !== lastAriaSec) {
+        lastAriaSec = secInt;
         if (trackRef.current) {
-          trackRef.current.setAttribute('aria-valuenow', String(ariaVal));
+          trackRef.current.setAttribute('aria-valuenow', String(Math.round(beat * 10) / 10));
         }
       }
     };

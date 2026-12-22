@@ -248,8 +248,12 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
         activeIdx >= 0
           ? globalIndex < activeIdx
           : anchorIdx > 0 && globalIndex <= anchorIdx;
-      el.classList.toggle('is-current', isCurrent);
-      el.classList.toggle('is-past', isPast);
+      if (el.classList.contains('is-current') !== isCurrent) {
+        el.classList.toggle('is-current', isCurrent);
+      }
+      if (el.classList.contains('is-past') !== isPast) {
+        el.classList.toggle('is-past', isPast);
+      }
       if (isCurrent) activeChild = el;
     }
     if (isOverflowingRef.current && activeChild) {

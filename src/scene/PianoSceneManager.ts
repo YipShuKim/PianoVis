@@ -7,7 +7,6 @@ import type {
 } from '../types/piano';
 import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
 import {
-  KEY_BACK_Z,
   KEY_FRONT_Z,
   KEYBOARD_TOTAL_WIDTH,
   WHITE_KEY_TOP_Y,
@@ -166,6 +165,7 @@ export class PianoSceneManager {
   private targetLookAt = new THREE.Vector3(-0.3, 0.3, -1.75);
   private cameraInitialized = false;
   private keyLightBaseIntensity = 2.25;
+  private lastFlushedKeyLightIntensity = -1;
   private currentTheme: 'dark' | 'light' = 'dark';
 
   // User-adjustable camera offsets (damped inside rAF loop, zero React churn)
@@ -530,42 +530,9 @@ export class PianoSceneManager {
 
     const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    const interactive = this.keyboard.getInteractiveMeshes();
-
     this.pointerNdc.set(ndcX, ndcY);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    let hits = this.raycaster.intersectObjects(interactive, false);
-
-    // If a click lands in the narrow visual gap between two adjacent keys, snap to
-    // the neighboring key only when both immediate sides hit keys (never on empty stage).
-    if (hits.length === 0) {
-      const epsX = 4 / rect.width;
-      this.pointerNdc.set(ndcX - epsX, ndcY);
-      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-      const leftHits = this.raycaster.intersectObjects(interactive, false);
-      if (leftHits.length > 0) {
-        this.pointerNdc.set(ndcX + epsX, ndcY);
-        this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-        const rightHits = this.raycaster.intersectObjects(interactive, false);
-        if (rightHits.length > 0) {
-          hits = leftHits[0].distance <= rightHits[0].distance ? leftHits : rightHits;
-        }
-      }
-    }
-
-    if (hits.length === 0) return null;
-
-    const hit = hits[0];
-    const midi = this.keyboard.pickMidiFromIntersection(hit);
-    if (midi === null) return null;
-
-    // Velocity feel: pressing near front edge plays fuller, near back plays softer
-    const zNorm = Math.max(
-      0,
-      Math.min(1, (hit.point.z - KEY_BACK_Z) / (KEY_FRONT_Z - KEY_BACK_Z)),
-    );
-    const velocity = 0.48 + zNorm * 0.44;
-    return { midi, velocity };
+    return this.keyboard.hitTestRay(this.raycaster.ray.origin, this.raycaster.ray.direction);
   }
 
   private isCameraAdjusted(): boolean {
@@ -627,6 +594,7 @@ export class PianoSceneManager {
       this.keyLight.color.setHex(0xfff8eb);
       this.keyLightBaseIntensity = 2.25;
       this.keyLight.intensity = this.keyLightBaseIntensity;
+      this.lastFlushedKeyLightIntensity = this.keyLightBaseIntensity;
       this.rimLight.color.setHex(0xdbeafe);
       this.rimLight.intensity = 1.38;
       this.renderer.toneMappingExposure = 1.08;
@@ -640,6 +608,7 @@ export class PianoSceneManager {
       this.keyLight.color.setHex(0xfff3dc);
       this.keyLightBaseIntensity = 2.45;
       this.keyLight.intensity = this.keyLightBaseIntensity;
+      this.lastFlushedKeyLightIntensity = this.keyLightBaseIntensity;
       this.rimLight.color.setHex(0x93c5fd);
       this.rimLight.intensity = 1.58;
       this.renderer.toneMappingExposure = 1.16;
@@ -1291,16 +1260,19 @@ export class PianoSceneManager {
         }
       }
 
-      // Subtle dynamic key-light warmth pulse based on active note density (zero extra lights)
+      // Subtle dynamic key-light warmth pulse based on active note density (dirty-guarded)
       const targetIntensity =
         this.keyLightBaseIntensity - 0.16 + Math.min(0.46, playback.activeNotes.length * 0.08);
       const diff = targetIntensity - this.keyLight.intensity;
       let keyLightAnimating = false;
-      if (Math.abs(diff) > 0.001) {
-        this.keyLight.intensity += diff * (1 - Math.exp(-dt / 0.14));
+      let nextIntensity = targetIntensity;
+      if (Math.abs(diff) > 0.002) {
+        nextIntensity = this.keyLight.intensity + diff * (1 - Math.exp(-dt / 0.14));
         keyLightAnimating = true;
-      } else {
-        this.keyLight.intensity = targetIntensity;
+      }
+      if (Math.abs(nextIntensity - this.lastFlushedKeyLightIntensity) > 1e-4) {
+        this.keyLight.intensity = nextIntensity;
+        this.lastFlushedKeyLightIntensity = nextIntensity;
       }
 
       const handsAnimating = this.areHandsStillAnimating(settings);

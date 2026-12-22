@@ -2052,6 +2052,7 @@ input:focus-visible {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  contain: layout paint;
 }
 
 /* Top-center stage stack so lyrics/solfege bar and live note strip never collide */
@@ -2505,6 +2506,7 @@ input:focus-visible {
   box-shadow: 0 14px 38px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   overflow: hidden;
   color: var(--ink);
+  contain: layout paint;
 }
 
 .sheet-toolbar {
@@ -2625,6 +2627,111 @@ input:focus-visible {
   top: 0;
   pointer-events: none;
   display: block;
+}
+
+/* Imperative active-note highlight states (zero React re-renders during playback) */
+.sheet-chord-group .sheet-chord-stem {
+  stroke: #1d1f26;
+  stroke-width: 1.3;
+}
+.sheet-chord-group .sheet-chord-flag {
+  stroke: #1d1f26;
+}
+.sheet-chord-group .sheet-chord-badge {
+  fill: #4b463d;
+}
+.sheet-chord-group.is-active .sheet-chord-stem {
+  stroke-width: 1.85;
+}
+.sheet-chord-group.is-active[data-hand='right'] .sheet-chord-stem,
+.sheet-chord-group.is-active[data-hand='right'] .sheet-chord-flag {
+  stroke: #d97706;
+}
+.sheet-chord-group.is-active[data-hand='right'] .sheet-chord-badge {
+  fill: #d97706;
+}
+.sheet-chord-group.is-active[data-hand='left'] .sheet-chord-stem,
+.sheet-chord-group.is-active[data-hand='left'] .sheet-chord-flag {
+  stroke: #0284c7;
+}
+.sheet-chord-group.is-active[data-hand='left'] .sheet-chord-badge {
+  fill: #0284c7;
+}
+
+.sheet-note-seg .sheet-note-halo {
+  display: none;
+  opacity: 0.34;
+}
+.sheet-note-seg .sheet-note-accidental,
+.sheet-note-seg .sheet-note-dot {
+  fill: #1c1d22;
+}
+.sheet-note-seg .sheet-note-head {
+  fill: #1c1d22;
+  stroke: #1c1d22;
+}
+.sheet-note-seg[data-hollow='1'] .sheet-note-head {
+  fill: #faf7f0;
+}
+.sheet-note-seg.is-active[data-hand='right'] {
+  filter: url(#active-glow-rh);
+}
+.sheet-note-seg.is-active[data-hand='left'] {
+  filter: url(#active-glow-lh);
+}
+.sheet-note-seg.is-active .sheet-note-halo {
+  display: inline;
+}
+.sheet-note-seg.is-active[data-hand='right'] .sheet-note-halo {
+  fill: #f59e0b;
+}
+.sheet-note-seg.is-active[data-hand='left'] .sheet-note-halo {
+  fill: #38bdf8;
+}
+.sheet-note-seg.is-active[data-hand='right'] .sheet-note-accidental,
+.sheet-note-seg.is-active[data-hand='right'] .sheet-note-dot,
+.sheet-note-seg.is-active[data-hand='right'] .sheet-note-head {
+  fill: #d97706;
+  stroke: #d97706;
+}
+.sheet-note-seg.is-active[data-hand='left'] .sheet-note-accidental,
+.sheet-note-seg.is-active[data-hand='left'] .sheet-note-dot,
+.sheet-note-seg.is-active[data-hand='left'] .sheet-note-head {
+  fill: #0284c7;
+  stroke: #0284c7;
+}
+.sheet-note-seg.is-active[data-hollow='1'] .sheet-note-head {
+  fill: #fef3c7;
+}
+
+.sheet-pedal-group {
+  opacity: 0.72;
+}
+.sheet-pedal-group text {
+  fill: #70695c;
+}
+.sheet-pedal-group line {
+  stroke: #70695c;
+  stroke-width: 1.1;
+}
+.sheet-pedal-group.is-active {
+  opacity: 1;
+}
+.sheet-pedal-group.is-active text {
+  fill: #b48216;
+}
+.sheet-pedal-group.is-active line {
+  stroke: #b48216;
+  stroke-width: 1.8;
+}
+
+.sheet-dynamic-mark {
+  font-size: 13.5px;
+  fill: #2f2d28;
+}
+.sheet-dynamic-mark.is-active {
+  font-size: 15.5px;
+  fill: #b45309;
 }
 
 .sheet-playhead {

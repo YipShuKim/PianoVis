@@ -16,6 +16,7 @@ import {
   KEYBOARD_TOTAL_WIDTH,
   WHITE_KEY_DEPTH,
   WHITE_KEY_HEIGHT,
+  WHITE_KEY_PITCH,
   WHITE_KEY_TOP_Y,
   WHITE_KEY_WIDTH,
   getKeyGeometrySpec,
@@ -169,6 +170,10 @@ const keySpecs = Array.from({ length: TOTAL_KEYS }, (_, i) =>
 export function getCachedKeySpec(midi: number): Readonly<KeyGeometrySpec> {
   return keySpecs[midi - KEY_RANGE.MIN_MIDI] ?? getKeyGeometrySpec(midi);
 }
+
+const BLACK_KEY_FRONT_Z = KEY_BACK_Z + BLACK_KEY_DEPTH;
+const KEY_MIN_X = getCachedKeySpec(KEY_RANGE.MIN_MIDI).x - WHITE_KEY_WIDTH * 0.5;
+const KEY_MAX_X = getCachedKeySpec(KEY_RANGE.MAX_MIDI).x + WHITE_KEY_WIDTH * 0.5;
 
 const LABEL_ATLAS_COLS = 8;
 const LABEL_ATLAS_ROWS = 7;
@@ -1265,6 +1270,80 @@ export class PianoKeyboard3D {
     }
     const midi = hit.object?.userData?.midi;
     return typeof midi === 'number' ? midi : null;
+  }
+
+  /**
+   * O(1) analytical ray-plane key picking (raised black-key top plane first,
+   * then white-key top plane), avoiding 88-key mesh raycasts on pointer events.
+   */
+  public hitTestRay(
+    origin: THREE.Vector3,
+    dir: THREE.Vector3,
+  ): { midi: number; velocity: number } | null {
+    if (Math.abs(dir.y) <= 1e-6) return null;
+
+    // 1. Check raised black-key top plane first so sharps/flats win over white keys
+    const blackTopY = WHITE_KEY_TOP_Y + BLACK_KEY_HEIGHT;
+    const tBlack = (blackTopY - origin.y) / dir.y;
+    if (tBlack > 0) {
+      const bx = origin.x + dir.x * tBlack;
+      const bz = origin.z + dir.z * tBlack;
+      if (
+        bz >= KEY_BACK_Z - 0.02 &&
+        bz <= BLACK_KEY_FRONT_Z + 0.02 &&
+        bx >= KEY_MIN_X - 0.04 &&
+        bx <= KEY_MAX_X + 0.04
+      ) {
+        const halfBlack = BLACK_KEY_WIDTH * 0.5 + 0.01;
+        let bestMidi = -1;
+        let bestDist = Infinity;
+        for (let i = 0; i < this.keyList.length; i++) {
+          const spec = this.keyList[i].spec;
+          if (!spec.isBlack) continue;
+          const d = Math.abs(bx - spec.x);
+          if (d <= halfBlack && d < bestDist) {
+            bestDist = d;
+            bestMidi = spec.midi;
+          }
+        }
+        if (bestMidi >= 0) {
+          const zNorm = Math.max(0, Math.min(1, (bz - KEY_BACK_Z) / (KEY_FRONT_Z - KEY_BACK_Z)));
+          return { midi: bestMidi, velocity: 0.48 + zNorm * 0.44 };
+        }
+      }
+    }
+
+    // 2. Check white-key top plane
+    const tWhite = (WHITE_KEY_TOP_Y - origin.y) / dir.y;
+    if (tWhite > 0) {
+      const wx = origin.x + dir.x * tWhite;
+      const wz = origin.z + dir.z * tWhite;
+      if (
+        wz >= KEY_BACK_Z - 0.02 &&
+        wz <= KEY_FRONT_Z + 0.03 &&
+        wx >= KEY_MIN_X - 0.04 &&
+        wx <= KEY_MAX_X + 0.04
+      ) {
+        const halfPitch = WHITE_KEY_PITCH * 0.5 + 0.012;
+        let bestMidi = -1;
+        let bestDist = Infinity;
+        for (let i = 0; i < this.keyList.length; i++) {
+          const spec = this.keyList[i].spec;
+          if (spec.isBlack) continue;
+          const d = Math.abs(wx - spec.x);
+          if (d <= halfPitch && d < bestDist) {
+            bestDist = d;
+            bestMidi = spec.midi;
+          }
+        }
+        if (bestMidi >= 0) {
+          const zNorm = Math.max(0, Math.min(1, (wz - KEY_BACK_Z) / (KEY_FRONT_Z - KEY_BACK_Z)));
+          return { midi: bestMidi, velocity: 0.48 + zNorm * 0.44 };
+        }
+      }
+    }
+
+    return null;
   }
 
   /** Returns the current downward vertical dip (world units) at the front playing edge of a key. */

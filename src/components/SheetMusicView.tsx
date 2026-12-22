@@ -49,6 +49,7 @@ export interface SheetMusicViewProps {
   snapshot: PlaybackSnapshot;
   snapshotRef?: React.MutableRefObject<PlaybackSnapshot>;
   wakeRef?: React.MutableRefObject<(() => void) | null>;
+  activeUpdaterRef?: React.MutableRefObject<((snapshot: PlaybackSnapshot) => void) | null>;
   settings: VisualizerSettings;
   onSeekBeat: (beat: number) => void;
 }
@@ -458,8 +459,6 @@ interface SheetSvgContentProps {
   noteBadgeMode: NoteBadgeMode;
   showPedal: boolean;
   showDynamics: boolean;
-  currentBeatRounded: number;
-  activeNoteIdsKey: string;
   lang: AppLanguage;
 }
 
@@ -474,15 +473,9 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
     noteBadgeMode,
     showPedal,
     showDynamics,
-    currentBeatRounded,
-    activeNoteIdsKey,
     lang,
   }) => {
     const crossoverTag = getUiText(lang).sheet.crossoverTag;
-    const activeNoteIds = useMemo(
-      () => new Set(activeNoteIdsKey ? activeNoteIdsKey.split(',') : []),
-      [activeNoteIdsKey],
-    );
 
     const winWidth = Math.max(1, winMaxX - winMinX);
     const staffEndX = Math.min(winMaxX, engraved.totalWidth - RIGHT_PAD + 14);
@@ -775,11 +768,13 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
           {visiblePedals.map((p, idx) => {
             const x1 = engraved.beatToX(p.startBeat);
             const x2 = engraved.beatToX(p.endBeat);
-            const isActive =
-              currentBeatRounded >= p.startBeat && currentBeatRounded < p.endBeat;
-            const stroke = isActive ? '#b48216' : '#70695c';
             return (
-              <g key={`ped-${p.startBeat}-${idx}`} opacity={isActive ? 1 : 0.72}>
+              <g
+                key={`ped-${p.startBeat}-${idx}`}
+                className="sheet-pedal-group"
+                data-start={p.startBeat}
+                data-end={p.endBeat}
+              >
                 <title>{getPedalLabel('sustain', lang, true)}</title>
                 <text
                   x={x1}
@@ -788,7 +783,6 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
                   fontStyle="italic"
                   fontWeight="700"
                   fontSize="12"
-                  fill={stroke}
                 >
                   Ped.
                 </text>
@@ -797,41 +791,35 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
                   x2={Math.max(x1 + 30, x2 - 4)}
                   y1={engraved.pedalY + 2}
                   y2={engraved.pedalY + 2}
-                  stroke={stroke}
-                  strokeWidth={isActive ? 1.8 : 1.1}
                 />
                 <line
                   x1={Math.max(x1 + 30, x2 - 4)}
                   x2={Math.max(x1 + 30, x2 - 4)}
                   y1={engraved.pedalY + 2}
                   y2={engraved.pedalY - 5}
-                  stroke={stroke}
-                  strokeWidth={isActive ? 1.8 : 1.1}
                 />
               </g>
             );
           })}
 
           {/* Dynamic Markings */}
-          {visibleDynamics.map(({ d, idx, dx, nextBeat }) => {
-            const isCurrent = currentBeatRounded >= d.beat && currentBeatRounded < nextBeat;
-            return (
-              <text
-                key={`${d.beat}-${idx}`}
-                x={dx}
-                y={DYNAMICS_Y}
-                fontFamily="var(--font-serif)"
-                fontStyle="italic"
-                fontWeight="700"
-                fontSize={isCurrent ? 15.5 : 13.5}
-                fill={isCurrent ? '#b45309' : '#2f2d28'}
-                textAnchor="middle"
-              >
-                <title>{dynamicToLabel(d.marking, lang)}</title>
-                {d.marking}
-              </text>
-            );
-          })}
+          {visibleDynamics.map(({ d, idx, dx, nextBeat }) => (
+            <text
+              key={`${d.beat}-${idx}`}
+              className="sheet-dynamic-mark"
+              data-start={d.beat}
+              data-end={nextBeat}
+              x={dx}
+              y={DYNAMICS_Y}
+              fontFamily="var(--font-serif)"
+              fontStyle="italic"
+              fontWeight="700"
+              textAnchor="middle"
+            >
+              <title>{dynamicToLabel(d.marking, lang)}</title>
+              {d.marking}
+            </text>
+          ))}
 
           {/* Crossover Handoff Connectors */}
           {visibleCrossovers.map((cx) => {
@@ -905,9 +893,6 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
               handMode={handMode}
               noteBadgeMode={noteBadgeMode}
               crossoverTag={crossoverTag}
-              activeNoteIds={
-                chord.segments.some((s) => activeNoteIds.has(s.note.id)) ? activeNoteIds : null
-              }
             />
           ))}
         </g>
@@ -916,24 +901,21 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
   },
 );
 
-// Inactive chords receive the same null prop while the playhead crosses other notes.
+// Active note highlights are toggled directly via DOM classes (.is-active) during playback
+// so React never re-renders SVG chords when the playhead crosses notes.
 interface SheetChordProps {
   chord: ChordGroup;
   engraved: SheetEngravedData;
   handMode: HandPracticeMode;
   noteBadgeMode: NoteBadgeMode;
   crossoverTag: string;
-  activeNoteIds: ReadonlySet<string> | null;
 }
 
 const SheetChord = React.memo(
-  ({ chord, engraved, handMode, noteBadgeMode, crossoverTag, activeNoteIds }: SheetChordProps) => {
+  ({ chord, engraved, handMode, noteBadgeMode, crossoverTag }: SheetChordProps) => {
     const isMuted = handMode !== 'both' && handMode !== chord.hand;
-    const isActive = activeNoteIds !== null;
-    const activeColor = chord.hand === 'right' ? '#d97706' : '#0284c7';
-    const haloColor = chord.hand === 'right' ? '#f59e0b' : '#38bdf8';
-    const inkColor = isActive ? activeColor : '#1d1f26';
     const isBeamed = engraved.beamedChordKeys.has(chord.key);
+    const noteIdsAttr = chord.segments.map((s) => s.note.id).join(' ');
 
     const layout = engraved.chordLayouts.get(chord.key) ?? {
       badgeLines: [],
@@ -943,39 +925,42 @@ const SheetChord = React.memo(
     const { badgeLines, badgeAnchorY, crossoverY } = layout;
 
     return (
-      <g opacity={isMuted ? 0.24 : 1}>
+      <g
+        className="sheet-chord-group"
+        data-hand={chord.hand}
+        data-note-ids={noteIdsAttr}
+        opacity={isMuted ? 0.24 : 1}
+      >
         {chord.hasStem && (
           <line
+            className="sheet-chord-stem"
             x1={chord.stemX}
             x2={chord.stemX}
             y1={chord.stemBaseY}
             y2={chord.stemTipY}
-            stroke={inkColor}
-            strokeWidth={isActive ? 1.85 : 1.3}
           />
         )}
 
         {!isBeamed && chord.flags >= 1 && (
           <path
+            className="sheet-chord-flag"
             d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)}
             fill="none"
-            stroke={inkColor}
             strokeWidth="1.9"
             strokeLinecap="round"
           />
         )}
         {!isBeamed && chord.flags >= 2 && (
           <path
+            className="sheet-chord-flag"
             d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)}
             fill="none"
-            stroke={inkColor}
             strokeWidth="1.8"
             strokeLinecap="round"
           />
         )}
 
         {chord.segments.map((seg) => {
-          const segActive = activeNoteIds?.has(seg.note.id);
           const nx = chord.x + seg.headOffsetX;
           const ny = seg.y;
           const ledgers = getLedgerSteps(seg.diatonicStep, chord.hand);
@@ -983,13 +968,10 @@ const SheetChord = React.memo(
           return (
             <g
               key={seg.segId}
-              filter={
-                segActive
-                  ? chord.hand === 'right'
-                    ? 'url(#active-glow-rh)'
-                    : 'url(#active-glow-lh)'
-                  : undefined
-              }
+              className="sheet-note-seg"
+              data-note-id={seg.note.id}
+              data-hand={chord.hand}
+              data-hollow={chord.isHollow ? '1' : '0'}
             >
               {ledgers.map((ls) => {
                 const ly = stepToY(ls, chord.hand);
@@ -1006,25 +988,22 @@ const SheetChord = React.memo(
                 );
               })}
 
-              {segActive && (
-                <ellipse
-                  cx={nx}
-                  cy={ny}
-                  rx={8.5}
-                  ry={6.4}
-                  transform={`rotate(-18 ${nx} ${ny})`}
-                  fill={haloColor}
-                  opacity="0.34"
-                />
-              )}
+              <ellipse
+                className="sheet-note-halo"
+                cx={nx}
+                cy={ny}
+                rx={8.5}
+                ry={6.4}
+                transform={`rotate(-18 ${nx} ${ny})`}
+              />
 
               {seg.accidentalSymbol && (
                 <text
+                  className="sheet-note-accidental"
                   x={nx + seg.accidentalOffsetX}
                   y={ny + 4.8}
                   fontSize="14.5"
                   fontWeight="700"
-                  fill={segActive ? activeColor : '#1c1d22'}
                   textAnchor="middle"
                 >
                   {seg.accidentalSymbol}
@@ -1032,30 +1011,21 @@ const SheetChord = React.memo(
               )}
 
               <ellipse
+                className="sheet-note-head"
                 cx={nx}
                 cy={ny}
                 rx={5.7}
                 ry={4.1}
                 transform={`rotate(-18 ${nx} ${ny})`}
-                fill={
-                  chord.isHollow
-                    ? segActive
-                      ? '#fef3c7'
-                      : '#faf7f0'
-                    : segActive
-                      ? activeColor
-                      : '#1c1d22'
-                }
-                stroke={segActive ? activeColor : '#1c1d22'}
                 strokeWidth={chord.isHollow ? 1.85 : 1}
               />
 
               {chord.hasDot && (
                 <circle
+                  className="sheet-note-dot"
                   cx={nx + 9.5}
                   cy={ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny}
                   r="1.9"
-                  fill={segActive ? activeColor : '#1c1d22'}
                 />
               )}
             </g>
@@ -1091,6 +1061,7 @@ const SheetChord = React.memo(
           badgeLines.length > 0 &&
           !chord.segments[0].isContinuation && (
             <text
+              className="sheet-chord-badge"
               x={chord.x}
               y={
                 chord.hand === 'right'
@@ -1104,7 +1075,6 @@ const SheetChord = React.memo(
                   ? 'var(--font-serif)'
                   : 'var(--font-sans)'
               }
-              fill={isActive ? activeColor : '#4b463d'}
               textAnchor="middle"
             >
               {badgeLines.map((line, lineIdx) => (
@@ -1128,6 +1098,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   snapshot,
   snapshotRef,
   wakeRef,
+  activeUpdaterRef,
   settings,
   onSeekBeat,
 }) => {
@@ -1135,10 +1106,26 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const sheetText = getUiText(lang).sheet;
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const playheadRef = useRef<HTMLDivElement | null>(null);
+  const timeSigTextRef = useRef<HTMLSpanElement | null>(null);
   const lastManualScrollRef = useRef<number>(0);
   const scheduleLoopRef = useRef<(() => void) | null>(null);
   const snapshotLatestRef = useRef<PlaybackSnapshot>(snapshot);
   snapshotLatestRef.current = snapshot;
+
+  // Cached layout dimensions to avoid forcing synchronous reflow inside rAF
+  const vpClientWidthRef = useRef<number>(1280);
+  const vpScrollWidthRef = useRef<number>(0);
+  const scrollLeftRef = useRef<number>(0);
+
+  // Imperative SVG active-note highlight lookup tables (rebuilt only on window/engraving change)
+  const noteSegMapRef = useRef<Map<string, Element[]>>(new Map());
+  const noteChordMapRef = useRef<Map<string, Element[]>>(new Map());
+  const activeSegElsRef = useRef<Set<Element>>(new Set());
+  const activeChordElsRef = useRef<Set<Element>>(new Set());
+  const lastActiveNoteIdsRef = useRef<Set<string>>(new Set());
+  const pedalItemsRef = useRef<Array<{ el: Element; start: number; end: number; active: boolean }>>([]);
+  const dynamicItemsRef = useRef<Array<{ el: Element; start: number; end: number; active: boolean }>>([]);
+  const lastTimeSigLabelRef = useRef<string>('');
 
   const [viewportHeight, setViewportHeight] = useState<number>(280);
   const sheetScaleRef = useRef<number>(1);
@@ -1146,13 +1133,15 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    const readHeight = () => {
-      const h = vp.getBoundingClientRect().height;
-      if (h > 0) setViewportHeight(h);
+    const readMetrics = () => {
+      const rect = vp.getBoundingClientRect();
+      if (rect.height > 0) setViewportHeight(rect.height);
+      if (vp.clientWidth > 0) vpClientWidthRef.current = vp.clientWidth;
+      if (vp.scrollWidth > 0) vpScrollWidthRef.current = vp.scrollWidth;
     };
-    readHeight();
+    readMetrics();
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(readHeight);
+    const ro = new ResizeObserver(readMetrics);
     ro.observe(vp);
     return () => ro.disconnect();
   }, []);
@@ -1164,13 +1153,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const lastBucketRef = useRef<number>(0);
   const lastWidthBucketRef = useRef<number>(4);
 
-  const syncWindow = useCallback((vp: HTMLDivElement | null) => {
-    if (!vp) return;
+  const syncWindowFromScrollLeft = useCallback((scrollLeft: number) => {
     const scale = sheetScaleRef.current;
-    const bucket = Math.floor(Math.max(0, vp.scrollLeft / scale) / WINDOW_BUCKET_PX);
+    const bucket = Math.floor(Math.max(0, scrollLeft / scale) / WINDOW_BUCKET_PX);
     const widthBucket = Math.max(
       2,
-      Math.ceil(((vp.clientWidth || 1280) / scale) / WINDOW_BUCKET_PX),
+      Math.ceil(((vpClientWidthRef.current || 1280) / scale) / WINDOW_BUCKET_PX),
     );
     if (bucket !== lastBucketRef.current || widthBucket !== lastWidthBucketRef.current) {
       lastBucketRef.current = bucket;
@@ -1178,6 +1166,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       setWindowState({ bucket, widthBucket });
     }
   }, []);
+
+  const syncWindow = useCallback((vp: HTMLDivElement | null) => {
+    if (!vp) return;
+    scrollLeftRef.current = vp.scrollLeft;
+    syncWindowFromScrollLeft(scrollLeftRef.current);
+  }, [syncWindowFromScrollLeft]);
 
   const headerWidth = useMemo(() => {
     const accCount = Math.abs(song.keySignature.sharps);
@@ -1642,11 +1636,15 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   useLayoutEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
+    vpClientWidthRef.current = vp.clientWidth || vpClientWidthRef.current;
+    vpScrollWidthRef.current = scaledHeaderWidth + scaledTotalWidth;
     const beat = (snapshotRef?.current ?? snapshotLatestRef.current).currentBeat;
-    const visibleWidth = Math.max(120, vp.clientWidth - scaledHeaderWidth);
-    vp.scrollLeft = engraved.beatToX(beat) * sheetScale - visibleWidth * 0.28;
-    syncWindow(vp);
-  }, [engraved, scaledHeaderWidth, sheetScale, snapshotRef, syncWindow]);
+    const visibleWidth = Math.max(120, vpClientWidthRef.current - scaledHeaderWidth);
+    const nextScrollLeft = Math.max(0, engraved.beatToX(beat) * sheetScale - visibleWidth * 0.28);
+    vp.scrollLeft = nextScrollLeft;
+    scrollLeftRef.current = nextScrollLeft;
+    syncWindowFromScrollLeft(nextScrollLeft);
+  }, [engraved, scaledHeaderWidth, scaledTotalWidth, sheetScale, snapshotRef, syncWindowFromScrollLeft]);
 
   // A slash chord must enter the viewport as a unit, never as a lone bass or
   // root peeking out from under the sticky clefs. Only observe the virtual window.
@@ -1667,26 +1665,177 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     return () => observer.disconnect();
   }, [engraved.harmony, windowState, scaledHeaderWidth]);
 
-  const activeNoteIdsKey = useMemo(() => {
-    if (snapshot.activeNotes.length === 0) return '';
-    return snapshot.activeNotes
-      .map((n) => n.id)
-      .sort()
-      .join(',');
-  }, [snapshot.activeNotes]);
+  // Imperatively apply active note, pedal, dynamic, and inline time signature updates
+  // directly onto SVG DOM nodes with zero React re-renders.
+  const applyActiveSnapshot = useCallback((snap: PlaybackSnapshot) => {
+    const segMap = noteSegMapRef.current;
+    const chordMap = noteChordMapRef.current;
+    const prevSegs = activeSegElsRef.current;
+    const prevChords = activeChordElsRef.current;
 
-  const currentBeatRounded = Math.floor(snapshot.currentBeat * 4) / 4;
+    const nextIds = new Set<string>();
+    const notes = snap.activeNotes;
+    for (let i = 0; i < notes.length; i++) {
+      nextIds.add(notes[i].id);
+    }
+
+    const prevIds = lastActiveNoteIdsRef.current;
+    let idsChanged = nextIds.size !== prevIds.size;
+    if (!idsChanged) {
+      for (const id of nextIds) {
+        if (!prevIds.has(id)) {
+          idsChanged = true;
+          break;
+        }
+      }
+    }
+
+    if (idsChanged) {
+      const nextSegs = new Set<Element>();
+      const nextChords = new Set<Element>();
+      for (const id of nextIds) {
+        const segs = segMap.get(id);
+        if (segs) {
+          for (let i = 0; i < segs.length; i++) nextSegs.add(segs[i]);
+        }
+        const chords = chordMap.get(id);
+        if (chords) {
+          for (let i = 0; i < chords.length; i++) nextChords.add(chords[i]);
+        }
+      }
+
+      for (const el of prevSegs) {
+        if (!nextSegs.has(el)) el.classList.remove('is-active');
+      }
+      for (const el of nextSegs) {
+        if (!prevSegs.has(el)) el.classList.add('is-active');
+      }
+      for (const el of prevChords) {
+        if (!nextChords.has(el)) el.classList.remove('is-active');
+      }
+      for (const el of nextChords) {
+        if (!prevChords.has(el)) el.classList.add('is-active');
+      }
+
+      activeSegElsRef.current = nextSegs;
+      activeChordElsRef.current = nextChords;
+      lastActiveNoteIdsRef.current = nextIds;
+    }
+
+    const beatRounded = Math.floor(snap.currentBeat * 4) / 4;
+    const pedals = pedalItemsRef.current;
+    for (let i = 0; i < pedals.length; i++) {
+      const item = pedals[i];
+      const active = beatRounded >= item.start && beatRounded < item.end;
+      if (active !== item.active) {
+        item.active = active;
+        item.el.classList.toggle('is-active', active);
+      }
+    }
+
+    const dynamics = dynamicItemsRef.current;
+    for (let i = 0; i < dynamics.length; i++) {
+      const item = dynamics[i];
+      const active = beatRounded >= item.start && beatRounded < item.end;
+      if (active !== item.active) {
+        item.active = active;
+        item.el.classList.toggle('is-active', active);
+      }
+    }
+
+    const tsEl = timeSigTextRef.current;
+    if (tsEl) {
+      const ts = engraved.timeSignatureAtBeat(beatRounded);
+      const label = `${ts.numerator}/${ts.denominator}`;
+      if (label !== lastTimeSigLabelRef.current) {
+        lastTimeSigLabelRef.current = label;
+        tsEl.textContent = label;
+      }
+    }
+  }, [engraved]);
+
+  // Rebuild DOM lookup maps only when window/engraving/visibility changes
+  useLayoutEffect(() => {
+    const vp = viewportRef.current;
+    const segMap = new Map<string, Element[]>();
+    const chordMap = new Map<string, Element[]>();
+    const pedals: Array<{ el: Element; start: number; end: number; active: boolean }> = [];
+    const dynamics: Array<{ el: Element; start: number; end: number; active: boolean }> = [];
+
+    if (vp) {
+      vp.querySelectorAll('.sheet-note-seg').forEach((el) => {
+        const id = el.getAttribute('data-note-id');
+        if (!id) return;
+        const list = segMap.get(id);
+        if (list) list.push(el);
+        else segMap.set(id, [el]);
+      });
+
+      vp.querySelectorAll('.sheet-chord-group').forEach((el) => {
+        const raw = el.getAttribute('data-note-ids');
+        if (!raw) return;
+        const parts = raw.split(' ');
+        for (let i = 0; i < parts.length; i++) {
+          const id = parts[i];
+          if (!id) continue;
+          const list = chordMap.get(id);
+          if (list) list.push(el);
+          else chordMap.set(id, [el]);
+        }
+      });
+
+      vp.querySelectorAll('.sheet-pedal-group').forEach((el) => {
+        pedals.push({
+          el,
+          start: Number(el.getAttribute('data-start') || 0),
+          end: Number(el.getAttribute('data-end') || 0),
+          active: false,
+        });
+      });
+
+      vp.querySelectorAll('.sheet-dynamic-mark').forEach((el) => {
+        dynamics.push({
+          el,
+          start: Number(el.getAttribute('data-start') || 0),
+          end: Number(el.getAttribute('data-end') || 0),
+          active: false,
+        });
+      });
+    }
+
+    noteSegMapRef.current = segMap;
+    noteChordMapRef.current = chordMap;
+    pedalItemsRef.current = pedals;
+    dynamicItemsRef.current = dynamics;
+    activeSegElsRef.current = new Set();
+    activeChordElsRef.current = new Set();
+    lastActiveNoteIdsRef.current = new Set();
+
+    applyActiveSnapshot(snapshotRef?.current ?? snapshotLatestRef.current);
+  }, [engraved, windowState, settings.showPedal, settings.showDynamics, settings.handMode, settings.noteBadgeMode, applyActiveSnapshot, snapshotRef]);
+
+  useEffect(() => {
+    if (!activeUpdaterRef) return;
+    activeUpdaterRef.current = applyActiveSnapshot;
+    applyActiveSnapshot(snapshotRef?.current ?? snapshotLatestRef.current);
+    return () => {
+      if (activeUpdaterRef.current === applyActiveSnapshot) {
+        activeUpdaterRef.current = null;
+      }
+    };
+  }, [activeUpdaterRef, applyActiveSnapshot, snapshotRef]);
 
   // Reset scroll window on song change
   useEffect(() => {
     const vp = viewportRef.current;
     if (vp) {
       vp.scrollLeft = 0;
+      scrollLeftRef.current = 0;
       lastBucketRef.current = 0;
       setWindowState((prev) => ({ ...prev, bucket: 0 }));
-      syncWindow(vp);
+      syncWindowFromScrollLeft(0);
     }
-  }, [song, syncWindow]);
+  }, [song, syncWindowFromScrollLeft]);
 
   // Direct DOM 60fps playhead & smooth auto-scroll reading snapshotRef without React re-renders.
   // Sleeps completely when paused and settled (or tab hidden), waking on playback/seek/scroll/resize.
@@ -1745,23 +1894,29 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       if (vp) {
         const elapsedSinceManual = Date.now() - lastManualScrollRef.current;
         const allowScroll = snap.isPlaying || elapsedSinceManual >= 1600;
+        const clientW = vpClientWidthRef.current || 1280;
+        const totalScrollW = vpScrollWidthRef.current || (scaledHeaderWidth + scaledTotalWidth);
         if (allowScroll) {
           clearCooldownTimer();
           const curScaledHeader = Math.round(headerWidth * scale);
-          const visibleWidth = Math.max(120, vp.clientWidth - curScaledHeader);
+          const visibleWidth = Math.max(120, clientW - curScaledHeader);
           const targetScrollLeft = scaledPx - visibleWidth * 0.28;
-          const maxScroll = Math.max(0, vp.scrollWidth - vp.clientWidth);
+          const maxScroll = Math.max(0, totalScrollW - clientW);
           const clamped = Math.max(0, Math.min(maxScroll, targetScrollLeft));
 
           if (snap.isPlaying) {
-            const diff = clamped - vp.scrollLeft;
+            const diff = clamped - scrollLeftRef.current;
             if (Math.abs(diff) > 1.5) {
-              vp.scrollLeft += diff * 0.16;
+              const nextLeft = Math.max(0, Math.min(maxScroll, scrollLeftRef.current + diff * 0.16));
+              scrollLeftRef.current = nextLeft;
+              vp.scrollLeft = nextLeft;
             }
-          } else if (Math.abs(clamped - vp.scrollLeft) > visibleWidth * 0.42) {
-            const prevScrollLeft = vp.scrollLeft;
-            vp.scrollLeft += (clamped - vp.scrollLeft) * 0.2;
-            if (Math.abs(vp.scrollLeft - prevScrollLeft) > 0.25) {
+          } else if (Math.abs(clamped - scrollLeftRef.current) > visibleWidth * 0.42) {
+            const prevScrollLeft = scrollLeftRef.current;
+            const nextLeft = Math.max(0, Math.min(maxScroll, prevScrollLeft + (clamped - prevScrollLeft) * 0.2));
+            scrollLeftRef.current = nextLeft;
+            vp.scrollLeft = nextLeft;
+            if (Math.abs(nextLeft - prevScrollLeft) > 0.25) {
               keepAnimating = true;
             }
           }
@@ -1773,7 +1928,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             schedule();
           }, remainingMs);
         }
-        syncWindow(vp);
+        syncWindowFromScrollLeft(scrollLeftRef.current);
       }
 
       if (keepAnimating) {
@@ -1811,7 +1966,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       cancelFrame();
       clearCooldownTimer();
     };
-  }, [snapshotRef, wakeRef, song.totalBeats, engraved, headerWidth, syncWindow]);
+  }, [snapshotRef, wakeRef, song.totalBeats, engraved, headerWidth, scaledHeaderWidth, scaledTotalWidth, syncWindowFromScrollLeft]);
 
   useEffect(() => {
     scheduleLoopRef.current?.();
@@ -1837,7 +1992,10 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     onSeekBeat(clamped);
   };
 
-  const activeTimeSignature = engraved.timeSignatureAtBeat(currentBeatRounded);
+  const initialTimeSigLabel = (() => {
+    const ts = engraved.timeSignatureAtBeat(Math.floor(snapshot.currentBeat * 4) / 4);
+    return `${ts.numerator}/${ts.denominator}`;
+  })();
 
   const sharpsCount = song.keySignature.sharps;
   const sigSymbol = sharpsCount >= 0 ? ACCIDENTAL_GLYPHS.sharp : ACCIDENTAL_GLYPHS.flat;
@@ -1852,7 +2010,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           <span className="sheet-key-tag">
             {lang === 'en' ? song.titleEn || song.titleZh : song.titleZh} ·{' '}
             {formatKeySignature(song.keySignature, lang)} ·{' '}
-            {activeTimeSignature.numerator}/{activeTimeSignature.denominator} ·{' '}
+            <span ref={timeSigTextRef}>{initialTimeSigLabel}</span> ·{' '}
             {song.bpm} BPM · {formatTempoMarking(song.tempoMarking, lang)}
           </span>
           <span className="sheet-seek-hint">{sheetText.seekHint}</span>
@@ -2033,8 +2191,6 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             noteBadgeMode={settings.noteBadgeMode}
             showPedal={settings.showPedal}
             showDynamics={settings.showDynamics}
-            currentBeatRounded={currentBeatRounded}
-            activeNoteIdsKey={activeNoteIdsKey}
             lang={lang}
           />
         </div>

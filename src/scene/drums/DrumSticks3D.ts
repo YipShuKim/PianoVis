@@ -67,8 +67,8 @@ export function computeSingleStickPose(
 ): StickPoseSnapshot {
   const secPerBeat = 60 / Math.max(20, effectiveBpm || 120);
   const isLeft = hand === 'LH';
-  // Ready angle above impact pitch (~22 deg poised relaxed drum grip)
-  const restLiftRad = 0.38;
+  // Relaxed poised drumstick angle above impact pitch (~12 deg)
+  const restLiftRad = 0.21;
 
   // Manual live drum hit overrides resting/playback stick briefly with snappy wrist rebound
   if (manualHit && manualHit.ageSec >= 0 && manualHit.ageSec < 0.28) {
@@ -156,31 +156,31 @@ export function computeSingleStickPose(
     ? getStrikeTarget(next.piece, next.stickZone, _targetResultB)
     : prevTarget;
 
-  // Dynamic stroke elevation angle (rad) & subtle Moeller wrist wave (meters) by velocity:
-  // ghost (v <= 0.4): +15..+22 deg | normal (0.4..0.8): +30..+45 deg | accent/crash (> 0.8): +55..+75 deg
-  const vel = next && nextEtaSec < 0.38 ? next.velocity : prev?.velocity ?? 0.68;
+  // Authentic Moeller whip & Gladstone proximal-to-distal force allocation:
+  // - Ghost (v <= 0.42): 1.5..2.5 cm forearm bounce + 8°..14° wrist/finger tap
+  // - Normal groove (0.42..0.80): 4.6..7.4 cm elbow-driven forearm swing + 14°..22° supple wrist whip
+  // - Strong accent / crash (> 0.80): 8.8..13.0 cm forearm lift + 20°..30° controlled wrist snap
+  // Wrist bend strictly capped <= 34.4° (0.60 rad) — never isolated 60° air-wrist rotation!
+  const vel = next && nextEtaSec < 0.42 ? next.velocity : prev?.velocity ?? 0.68;
   const clampedVel = Math.max(0.1, Math.min(1.0, vel));
   const targetIsCrash =
-    (next && nextEtaSec < 0.38 && (next.piece === 'crash-left' || next.piece === 'crash-right')) ||
-    (prev && prevAgeSec < 0.25 && (prev.piece === 'crash-left' || prev.piece === 'crash-right'));
+    (next && nextEtaSec < 0.42 && (next.piece === 'crash-left' || next.piece === 'crash-right')) ||
+    (prev && prevAgeSec < 0.28 && (prev.piece === 'crash-left' || prev.piece === 'crash-right'));
 
   let peakLiftRad: number;
   let peakWristRiseM: number;
   if (clampedVel <= 0.42) {
-    // Ghost note tap: subtle wrist rotation
     const t = clampedVel / 0.42;
-    peakLiftRad = 0.24 + t * 0.14; // ~14°..22°
-    peakWristRiseM = 0.005 + t * 0.004; // 0.5..0.9 cm
+    peakLiftRad = 0.14 + t * 0.10; // ~8°..14°
+    peakWristRiseM = 0.015 + t * 0.010; // 1.5..2.5 cm
   } else if (clampedVel <= 0.80 && !targetIsCrash) {
-    // Normal rock/pop groove: relaxed wrist-driven 26°..42° stroke
     const t = (clampedVel - 0.42) / 0.38;
-    peakLiftRad = 0.45 + t * 0.28; // ~26°..42°
-    peakWristRiseM = 0.008 + t * 0.010; // 0.8..1.8 cm
+    peakLiftRad = 0.24 + t * 0.14; // ~14°..22°
+    peakWristRiseM = 0.046 + t * 0.028; // 4.6..7.4 cm
   } else {
-    // Strong accent or crash cymbal: controlled whip 48°..60° with subtle Moeller rise
     const t = Math.max(0, Math.min(1, (clampedVel - 0.80) / 0.20));
-    peakLiftRad = targetIsCrash ? 0.86 + t * 0.18 : 0.82 + t * 0.18; // ~47°..60°
-    peakWristRiseM = targetIsCrash ? 0.028 + t * 0.014 : 0.022 + t * 0.014; // 2.2..4.2 cm
+    peakLiftRad = targetIsCrash ? 0.36 + t * 0.14 : 0.35 + t * 0.17; // ~20°..30°
+    peakWristRiseM = targetIsCrash ? 0.068 + t * 0.025 : 0.088 + t * 0.042; // 6.8..9.3 cm on far crash, 8.8..13.0 cm on snare/toms
   }
 
   // Exact contact window (±12 ms around strike beat clamps tip cleanly onto surface)
@@ -212,34 +212,51 @@ export function computeSingleStickPose(
     chosenPiece = u > 0.5 ? next.piece : prev.piece;
 
     const travelDist = prevTarget.position.distanceTo(nextTarget.position);
-    // Rebound quickly off head, hold gentle anticipation, then snap downward with wrist whip
-    const reboundSec = Math.min(0.13, gapSec * 0.42);
-    const downstrokeSec = Math.min(0.10, gapSec * 0.38);
+    // Moeller whip-wave timing: coupled rebound -> proximal-led upstroke -> forearm-led downstroke whip
+    const reboundSec = Math.min(0.14, gapSec * 0.32);
+    const downstrokeSec = Math.min(0.14, gapSec * 0.36);
     if (prevAgeSec < reboundSec) {
+      // Coupled rebound: stick tip springs up FIRST off drumhead, lifting wrist & forearm ~3-5 cm together
       const r = prevAgeSec / reboundSec;
-      liftRad = Math.sin(r * Math.PI * 0.5) * Math.min(peakLiftRad, restLiftRad + 0.14);
-      wristRiseM = Math.sin(r * Math.PI * 0.5) * (peakWristRiseM * 0.45);
+      const tipSpring = Math.sin(r * Math.PI * 0.5);
+      const wristFollow = Math.pow(tipSpring, 1.35);
+      liftRad = tipSpring * Math.min(peakLiftRad, restLiftRad + 0.08);
+      wristRiseM = wristFollow * Math.min(0.052, Math.max(0.028, peakWristRiseM * 0.62));
       // Crash glancing follow-through sweep immediately after striking cymbal
       if (prev.piece === 'crash-left' || prev.piece === 'crash-right') {
         glanceM = Math.sin(r * Math.PI) * 0.052 * (prev.piece === 'crash-left' ? -1 : 1);
       }
     } else if (nextEtaSec < downstrokeSec) {
+      // Downstroke whip wave: forearm drops FIRST (~60%+ before stick tip drops),
+      // then decelerates in the last 40-55 ms transferring momentum into wrist snap onto the drumhead!
       const d = 1 - nextEtaSec / downstrokeSec;
-      // Accelerating downstroke snap (cosine ease-in toward contact)
-      liftRad = peakLiftRad * Math.cos(d * Math.PI * 0.5);
-      wristRiseM = peakWristRiseM * (1 - d * d);
+      const forearmRemaining = Math.pow(1 - d, 1.45);
+      const tipLagRemaining = Math.pow(1 - d, 0.52);
+      wristRiseM = peakWristRiseM * forearmRemaining;
+      liftRad = Math.min(0.58, peakLiftRad * tipLagRemaining);
       contact01 = Math.max(0, (d - 0.68) / 0.32);
       if (next.piece === 'crash-left' || next.piece === 'crash-right') {
         glanceM = (1 - d) * -0.028 * (next.piece === 'crash-left' ? -1 : 1);
       }
     } else {
-      const prepWave = Math.sin(u * Math.PI);
-      liftRad = restLiftRad + prepWave * Math.max(0, peakLiftRad - restLiftRad);
-      wristRiseM = prepWave * peakWristRiseM * 0.8;
-      // Gentle rim-clearance arc only on wide cross-kit fills
+      // Upstroke preparation: forearm leads upward while wrist stays relaxed/slightly dropped early,
+      // unfolding smoothly into peak whip position near the apex.
+      const prepSpan = Math.max(0.02, gapSec - reboundSec - downstrokeSec);
+      const p = Math.max(0, Math.min(1, (prevAgeSec - reboundSec) / prepSpan));
+      const forearmRise = 0.5 + 0.5 * Math.sin((p - 0.12) * Math.PI);
+      const baseReboundM = Math.min(0.052, Math.max(0.028, peakWristRiseM * 0.62));
+      wristRiseM = THREE.MathUtils.lerp(baseReboundM, peakWristRiseM, Math.min(1, p * 1.18)) *
+        (0.92 + 0.08 * forearmRise);
+      // Stick lags slightly behind rising forearm in first half, unfolds smoothly toward apex
+      const wristUnfold = Math.pow(p, 1.4);
+      liftRad = THREE.MathUtils.lerp(
+        Math.min(peakLiftRad * 0.72, restLiftRad + 0.04),
+        peakLiftRad,
+        wristUnfold,
+      );
+      // Gentle rim-clearance arc on wide cross-kit fills
       if (travelDist > 0.24) {
-        wristRiseM += prepWave * Math.min(0.038, travelDist * 0.07);
-        liftRad = Math.min(1.02, liftRad + prepWave * 0.12);
+        wristRiseM += Math.sin(p * Math.PI) * Math.min(0.032, travelDist * 0.06);
       }
     }
   } else if (next) {
@@ -351,9 +368,9 @@ function writeWristPivotStickPose(
     surfacePos.z - dirZ * (STICK_TIP_LEN_M * cosI) + rightZ * glanceM,
   );
 
-  // Stick rotates upward around its fulcrum pivot by `liftRad`!
-  // Positive `elevation` = tip higher than fulcrum; capped at ~52 deg for relaxed natural silhouette.
-  const elevation = THREE.MathUtils.clamp(-impactPitch + liftRad, -0.50, 0.90);
+  // Wrist bend around fulcrum strictly capped <= ~34.4° (0.60 rad) so forearm drives the stroke!
+  const clampedLift = THREE.MathUtils.clamp(liftRad, -0.18, 0.60);
+  const elevation = THREE.MathUtils.clamp(-impactPitch + clampedLift, -0.42, 0.48);
   const cosE = Math.cos(elevation);
   const sinE = Math.sin(elevation);
 
@@ -613,6 +630,22 @@ export class DrumSticks3D {
 
     this.applyToMeshes();
     return animating || isPlaying;
+  }
+
+  /**
+   * Locks rendered drumstick meshes strictly to the drummer's actual rendered hand transforms
+   * so sticks remain seated inside the palm/thumb-index pinch even on maximum crash reach.
+   */
+  public syncRenderedToBoundHands(
+    leftPos: THREE.Vector3,
+    leftQuat: THREE.Quaternion,
+    rightPos: THREE.Vector3,
+    rightQuat: THREE.Quaternion,
+  ): void {
+    this.leftStickGroup.position.copy(leftPos);
+    this.leftStickGroup.quaternion.copy(leftQuat);
+    this.rightStickGroup.position.copy(rightPos);
+    this.rightStickGroup.quaternion.copy(rightQuat);
   }
 
   private applyToMeshes(): void {

@@ -30,7 +30,6 @@ export { evaluatePedalKinematics, type DrumFeetState };
 
 // Ready Player Me adult height is ~1.83 m; scale 0.94 -> ~1.72 m
 const DRUMMER_MODEL_SCALE = 0.94;
-const HEAD_HIDE_DISTANCE_M = 0.30;
 const PEDALS_TRANSLUCENT_OPACITY = 0.36;
 const _tmpScaleOne = new THREE.Vector3(1, 1, 1);
 
@@ -82,16 +81,6 @@ const DRUMMER_HIP_OFFSET_Y = 0.105;
 const ANKLE_ABOVE_SOLE_M = (0.1264 + 0.0008) * DRUMMER_MODEL_SCALE; // 0.1196 m
 const ANKLE_TO_BALL_M = (0.0808 + 0.0418) * DRUMMER_MODEL_SCALE; // 0.1152 m
 
-// Head/face mesh names hidden in first-person drummer POV
-const HEAD_MESH_NAMES = new Set([
-  'EyeLeft',
-  'EyeRight',
-  'Wolf3D_Head',
-  'Wolf3D_Teeth',
-  'Wolf3D_Beard',
-  'Wolf3D_Headwear',
-]);
-
 interface BindAlignedJoint {
   node: THREE.Object3D;
   /** Transforms a desired world orthonormal basis (targetDir, targetHint) into the joint's world quaternion. */
@@ -140,7 +129,6 @@ interface DrummerRig {
 
   leftFingers: FingerJoint[];
   rightFingers: FingerJoint[];
-  headMeshes: THREE.Object3D[];
 }
 
 export interface DrummerPostureMetrics {
@@ -310,15 +298,19 @@ export class DrumDrummer3D {
     origOpacity: number;
     origDepthWrite: boolean;
   }> = [];
-  private readonly handInStickLeft = buildStickInHandMatrix(true).invert();
-  private readonly handInStickRight = buildStickInHandMatrix(false).invert();
+  private readonly stickInHandLeft = buildStickInHandMatrix(true);
+  private readonly stickInHandRight = buildStickInHandMatrix(false);
+  private readonly handInStickLeft = this.stickInHandLeft.clone().invert();
+  private readonly handInStickRight = this.stickInHandRight.clone().invert();
+  public readonly boundStickState = {
+    left: { pos: new THREE.Vector3(), quat: new THREE.Quaternion() },
+    right: { pos: new THREE.Vector3(), quat: new THREE.Quaternion() },
+  };
   private readonly disposables: Array<{ dispose: () => void }> = [];
   private readonly onLoaded?: () => void;
   private disposed = false;
   private loaded = false;
   private translucentForPedals = false;
-  private headCurrentlyVisible = true;
-  private readonly tmpHeadWorld = new THREE.Vector3();
   private readonly tmpStickMat = new THREE.Matrix4();
   private readonly tmpHandMat = new THREE.Matrix4();
   private readonly tmpHandPos = new THREE.Vector3();
@@ -412,7 +404,6 @@ export class DrumDrummer3D {
 
       const instance = cloneSkinnedModelSharingResources(tpl);
       const boneMap = new Map<string, THREE.Object3D>();
-      const headMeshes: THREE.Object3D[] = [];
 
       instance.traverse((node) => {
         if (node.name) boneMap.set(node.name, node);
@@ -421,10 +412,6 @@ export class DrumDrummer3D {
           mesh.castShadow = true;
           mesh.receiveShadow = true;
           mesh.frustumCulled = false;
-
-          if (HEAD_MESH_NAMES.has(node.name)) {
-            headMeshes.push(node);
-          }
 
           // Restyle outfit to modern studio musician attire while keeping original normal/roughness maps for realistic wrinkles
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -653,7 +640,6 @@ export class DrumDrummer3D {
 
         leftFingers,
         rightFingers,
-        headMeshes,
       };
 
       // Suppress unused warning on hipsBindPos (kept clear that hips are re-anchored on throne)
@@ -755,7 +741,6 @@ export class DrumDrummer3D {
         this.disposables.push(splitGeo);
       });
 
-      this.setHeadVisibility(true);
       this.applyTranslucentMode();
       this.loaded = true;
       this.group.updateMatrixWorld(true);
@@ -764,14 +749,6 @@ export class DrumDrummer3D {
       if (typeof console !== 'undefined' && typeof window !== 'undefined') {
         console.error('[DrumDrummer3D] failed to load drummer model:', err);
       }
-    }
-  }
-
-  private setHeadVisibility(visible: boolean): void {
-    if (!this.rig || this.headCurrentlyVisible === visible) return;
-    this.headCurrentlyVisible = visible;
-    for (const m of this.rig.headMeshes) {
-      m.visible = visible;
     }
   }
 
@@ -877,7 +854,6 @@ export class DrumDrummer3D {
     visible: boolean,
     kit: DrumKitHandles,
     sticks: DrumStickKinematics,
-    cameraWorldPos?: THREE.Vector3,
   ): boolean {
     this.group.visible = visible;
 
@@ -968,10 +944,12 @@ export class DrumDrummer3D {
     const swayPhase = isPlaying ? currentBeat * Math.PI : 0;
     const bobY = isPlaying ? Math.sin(swayPhase * 2) * 0.005 : 0;
     const swayX = isPlaying ? Math.sin(swayPhase * 0.5) * 0.010 : 0;
-    // Rotate torso subtly toward floor tom / ride during fills
+    // Rotate torso subtly toward floor tom / ride during fills and lean forward naturally on wide reaches
     const reachBiasX = (sticks.left.fulcrumPos.x + sticks.right.fulcrumPos.x) * 0.5;
     const torsoTwist = THREE.MathUtils.clamp(-reachBiasX * 0.55, -0.22, 0.22);
-    const leanRad = isPlaying ? 0.14 + Math.sin(swayPhase) * 0.018 : 0.12;
+    const farReachZ = Math.min(sticks.left.fulcrumPos.z, sticks.right.fulcrumPos.z);
+    const reachLeanExtra = THREE.MathUtils.clamp((-farReachZ - 0.12) * 0.45, 0, 0.18);
+    const leanRad = (isPlaying ? 0.14 + Math.sin(swayPhase) * 0.018 : 0.12) + reachLeanExtra;
 
     this.group.position.set(this.hipWorldBase.x + swayX, this.hipWorldBase.y + bobY, this.hipWorldBase.z);
     r.hips.position.set(0, 0, 0);
@@ -983,16 +961,6 @@ export class DrumDrummer3D {
     applyWorldDeltaFromBind(r.neck, _euler.set(-leanRad * 0.55, -torsoTwist * 0.45, 0, 'YXZ'));
     applyWorldDeltaFromBind(r.head, _euler.set(-leanRad * 0.15, -torsoTwist * 0.2, 0, 'YXZ'));
     this.group.updateMatrixWorld(true);
-
-    // Hide head ONLY when live camera is inside/very close to drummer's head (< 0.30 m).
-    // Dragging/orbiting away immediately restores the full head!
-    if (cameraWorldPos) {
-      r.head.node.getWorldPosition(this.tmpHeadWorld);
-      const distToHead = cameraWorldPos.distanceTo(this.tmpHeadWorld);
-      this.setHeadVisibility(distToHead >= HEAD_HIDE_DISTANCE_M);
-    } else {
-      this.setHeadVisibility(true);
-    }
 
     // Slight forward shoulder relaxation keeps elbows low & close to ribs
     applyWorldDeltaFromBind(r.leftShoulder, _euler.set(0.04, -0.06, 0, 'YXZ'));
@@ -1073,6 +1041,22 @@ export class DrumDrummer3D {
     this.posture.rightWristY = _tmpA.y;
 
     this.group.updateMatrixWorld(true);
+
+    // Derive exact rendered stick transforms from ACTUAL world-space hand nodes so even at
+    // maximum arm extension (e.g. high Moeller crash lift) a stick can NEVER detach from the fist.
+    const updateBoundStick = (
+      handNode: THREE.Object3D,
+      stickInHand: THREE.Matrix4,
+      out: { pos: THREE.Vector3; quat: THREE.Quaternion },
+    ) => {
+      handNode.getWorldPosition(this.tmpHandPos);
+      handNode.getWorldQuaternion(this.tmpHandQuat);
+      this.tmpHandMat.compose(this.tmpHandPos, this.tmpHandQuat, _tmpScaleOne);
+      this.tmpStickMat.multiplyMatrices(this.tmpHandMat, stickInHand);
+      this.tmpStickMat.decompose(out.pos, out.quat, this.tmpHandScale);
+    };
+    updateBoundStick(r.leftHand.node, this.stickInHandLeft, this.boundStickState.left);
+    updateBoundStick(r.rightHand.node, this.stickInHandRight, this.boundStickState.right);
     return animating;
   }
 

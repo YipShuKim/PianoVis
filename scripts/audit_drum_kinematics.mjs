@@ -377,10 +377,14 @@ async function runAudit() {
       `Toms too close: ${tomDist.toFixed(3)} m vs sum radii ${(th.radius + tm.radius).toFixed(3)} m`,
     );
 
-    // 8. Verify realistic wrist-pivot stroke: wrist vertical excursion < 6 cm during normal groove
+    // 8. Verify realistic Moeller / Gladstone forearm-wrist stroke kinematics:
+    //    - Normal groove (v ~ 0.70): wrist vertical swing in [4.0, 9.5] cm (elbow-driven forearm)
+    //    - Strong accent (v ~ 0.95): wrist vertical swing in [8.0, 15.0] cm
+    //    - Moeller phase lag: at mid-downstroke wrist has already dropped further than stick lift angle
+    //    - Relative wrist-to-forearm bend strictly <= 36°
     const grooveEventsLH = [
-      { startBeat: 1.0, piece: 'snare', stickZone: 'center', velocity: 0.72 },
-      { startBeat: 3.0, piece: 'snare', stickZone: 'center', velocity: 0.74 },
+      { startBeat: 1.0, piece: 'snare', stickZone: 'center', velocity: 0.70 },
+      { startBeat: 3.0, piece: 'snare', stickZone: 'center', velocity: 0.72 },
     ];
     const grooveEventsRH = [
       { startBeat: 0.0, piece: 'hihat-closed', stickZone: 'center', velocity: 0.70 },
@@ -389,6 +393,10 @@ async function runAudit() {
       { startBeat: 1.5, piece: 'hihat-closed', stickZone: 'center', velocity: 0.62 },
       { startBeat: 2.0, piece: 'hihat-closed', stickZone: 'center', velocity: 0.70 },
     ];
+    const accentEventsLH = [
+      { startBeat: 0.0, piece: 'snare', stickZone: 'center', velocity: 0.96 },
+      { startBeat: 1.0, piece: 'snare', stickZone: 'center', velocity: 0.96 },
+    ];
     const tmpStick = {
       fulcrumPos: new THREE.Vector3(),
       fulcrumQuat: new THREE.Quaternion(),
@@ -396,21 +404,57 @@ async function runAudit() {
       piece: 'snare',
       contact01: 0,
     };
-    let lhMinY = Infinity, lhMaxY = -Infinity;
-    let rhMinY = Infinity, rhMaxY = -Infinity;
-    for (let b = 0.0; b <= 2.0; b += 0.05) {
-      computeSingleStickPose('LH', b, 100, true, grooveEventsLH, null, tmpStick);
-      lhMinY = Math.min(lhMinY, tmpStick.fulcrumPos.y);
-      lhMaxY = Math.max(lhMaxY, tmpStick.fulcrumPos.y);
-      computeSingleStickPose('RH', b, 100, true, grooveEventsRH, null, tmpStick);
-      rhMinY = Math.min(rhMinY, tmpStick.fulcrumPos.y);
-      rhMaxY = Math.max(rhMaxY, tmpStick.fulcrumPos.y);
-    }
-    const lhWristSwingCm = (lhMaxY - lhMinY) * 100;
-    const rhWristSwingCm = (rhMaxY - rhMinY) * 100;
+    const sampleStrokeRange = (hand, events, bStart, bEnd) => {
+      let minY = Infinity, maxY = -Infinity;
+      let maxElev = -Infinity, minElev = Infinity;
+      const fwd = new THREE.Vector3();
+      for (let b = bStart; b <= bEnd; b += 0.01) {
+        computeSingleStickPose(hand, b, 100, true, events, null, tmpStick);
+        minY = Math.min(minY, tmpStick.fulcrumPos.y);
+        maxY = Math.max(maxY, tmpStick.fulcrumPos.y);
+        fwd.set(0, 0, -1).applyQuaternion(tmpStick.fulcrumQuat).normalize();
+        const elevDeg = (Math.asin(THREE.MathUtils.clamp(fwd.y, -1, 1)) * 180) / Math.PI;
+        minElev = Math.min(minElev, elevDeg);
+        maxElev = Math.max(maxElev, elevDeg);
+      }
+      return { swingCm: (maxY - minY) * 100, rangeDeg: maxElev - minElev, minY, maxY, minElev, maxElev };
+    };
+    const lhGroove = sampleStrokeRange('LH', grooveEventsLH, 1.0, 3.0);
+    const rhGroove = sampleStrokeRange('RH', grooveEventsRH, 0.0, 2.0);
+    const lhAccent = sampleStrokeRange('LH', accentEventsLH, 0.0, 1.0);
+    const lhWristSwingCm = lhGroove.swingCm;
+    const rhWristSwingCm = rhGroove.swingCm;
+    const accentWristSwingCm = lhAccent.swingCm;
     assert.ok(
-      lhWristSwingCm < 6.0 && rhWristSwingCm < 6.0,
-      `Normal groove wrist vertical excursion too large: LH=${lhWristSwingCm.toFixed(2)}cm RH=${rhWristSwingCm.toFixed(2)}cm (must be < 6cm)`,
+      lhWristSwingCm >= 4.0 && lhWristSwingCm <= 9.5 && rhWristSwingCm >= 4.0 && rhWristSwingCm <= 9.5,
+      `Normal groove wrist swing out of [4.0, 9.5] cm: LH=${lhWristSwingCm.toFixed(2)}cm RH=${rhWristSwingCm.toFixed(2)}cm`,
+    );
+    assert.ok(
+      accentWristSwingCm >= 8.0 && accentWristSwingCm <= 15.0,
+      `Accent wrist swing out of [8.0, 15.0] cm: ${accentWristSwingCm.toFixed(2)}cm`,
+    );
+    assert.ok(
+      lhGroove.rangeDeg <= 36.0 && rhGroove.rangeDeg <= 36.0 && lhAccent.rangeDeg <= 36.0,
+      `Wrist bend angle exceeded 36°: grooveLH=${lhGroove.rangeDeg.toFixed(1)}° grooveRH=${rhGroove.rangeDeg.toFixed(1)}° accentLH=${lhAccent.rangeDeg.toFixed(1)}°`,
+    );
+
+    // Moeller phase lag check during downstroke of accentEventsLH (100 BPM -> 0.6 s/beat, downstrokeSec = 0.14 s = 0.233 beats)
+    const impactBeat = 1.0;
+    const downStartBeat = impactBeat - 0.14 / 0.6;
+    const midDownBeat = impactBeat - 0.07 / 0.6;
+    const readPose = (b) => {
+      computeSingleStickPose('LH', b, 100, true, accentEventsLH, null, tmpStick);
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(tmpStick.fulcrumQuat).normalize();
+      return { y: tmpStick.fulcrumPos.y, elev: Math.asin(THREE.MathUtils.clamp(fwd.y, -1, 1)) };
+    };
+    const pStart = readPose(downStartBeat);
+    const pMid = readPose(midDownBeat);
+    const pEnd = readPose(impactBeat);
+    const wristDropFrac = (pStart.y - pMid.y) / Math.max(1e-5, pStart.y - pEnd.y);
+    const tipDropFrac = (pStart.elev - pMid.elev) / Math.max(1e-5, pStart.elev - pEnd.elev);
+    assert.ok(
+      wristDropFrac > tipDropFrac + 0.12,
+      `Expected Moeller phase lag (wrist leads downstroke): wristDrop=${(wristDropFrac * 100).toFixed(1)}% vs tipDrop=${(tipDropFrac * 100).toFixed(1)}%`,
     );
 
     // 9. Verify overhead V-angle between left & right sticks converging on snare center (50..95 deg)
@@ -550,6 +594,10 @@ async function runAudit() {
           pausedKickDepress: pausedEvalA.kickDepress01,
           lhGrooveWristSwingCm: Number(lhWristSwingCm.toFixed(2)),
           rhGrooveWristSwingCm: Number(rhWristSwingCm.toFixed(2)),
+          accentWristSwingCm: Number(accentWristSwingCm.toFixed(2)),
+          maxWristBendDeg: Number(Math.max(lhGroove.rangeDeg, rhGroove.rangeDeg, lhAccent.rangeDeg).toFixed(1)),
+          moellerMidDownWristDropPct: Number((wristDropFrac * 100).toFixed(1)),
+          moellerMidDownTipDropPct: Number((tipDropFrac * 100).toFixed(1)),
           overheadVAngleDeg: Number(overheadVAngleDeg.toFixed(1)),
           approxElbowBelowShoulderCm: Number(((shoulderY - approxElbowY) * 100).toFixed(1)),
           toeToAxleGapCm: Number(toeToAxleGapCm.toFixed(2)),

@@ -88,9 +88,9 @@ function getCameraPresetFraming(preset: DrumCameraPreset): {
   switch (preset) {
     case 'first-person':
       return {
-        pos: new THREE.Vector3(0.0, 1.54, 0.44),
-        lookAt: new THREE.Vector3(0.0, 0.68, -0.14),
-        fov: 58,
+        pos: new THREE.Vector3(0.0, 1.48, 0.24),
+        lookAt: new THREE.Vector3(0.0, 0.58, -0.08),
+        fov: 72,
       };
     case 'overhead':
       return {
@@ -793,8 +793,16 @@ export class DrumSceneManager {
       drummerVisible,
       this.kit,
       this.sticks.state,
-      this.camera.position,
     );
+    if (this.drummer.isLoaded()) {
+      const bound = this.drummer.boundStickState;
+      this.sticks.syncRenderedToBoundHands(
+        bound.left.pos,
+        bound.left.quat,
+        bound.right.pos,
+        bound.right.quat,
+      );
+    }
     const handsAnim = drummerAnim;
     const feetAnim = false;
 

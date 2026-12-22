@@ -813,13 +813,19 @@ function createRugTexture(maxAnisotropy: number): THREE.CanvasTexture {
   return tex;
 }
 
-function createLabelSprite(text: string, accentHex: number): THREE.Sprite {
+function createLabelSprite(
+  text: string,
+  accentHex: number,
+  maxAnisotropy = 4,
+): THREE.Sprite {
+  const scale = 4;
   const w = 256;
   const h = 64;
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = w * scale;
+  canvas.height = h * scale;
   const ctx = canvas.getContext('2d')!;
+  ctx.scale(scale, scale);
 
   const accent = `#${accentHex.toString(16).padStart(6, '0')}`;
   ctx.fillStyle = 'rgba(10, 14, 24, 0.78)';
@@ -838,6 +844,11 @@ function createLabelSprite(text: string, accentHex: number): THREE.Sprite {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = maxAnisotropy;
+  tex.needsUpdate = true;
   const mat = new THREE.SpriteMaterial({
     map: tex,
     transparent: true,
@@ -1725,7 +1736,7 @@ export function buildDrumKitMesh(
   ];
   for (const id of labelPieces) {
     const layout = DRUM_PIECES_LAYOUT[id];
-    const sprite = createLabelSprite(layout.label, layout.colorHex);
+    const sprite = createLabelSprite(layout.label, layout.colorHex, maxAnisotropy);
     if (id === 'kick') {
       sprite.position.set(KICK_CENTER_X, KICK_CENTER_Y + KICK_RADIUS + 0.08, KICK_CENTER_Z + 0.14);
     } else {

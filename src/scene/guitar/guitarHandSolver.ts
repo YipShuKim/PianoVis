@@ -194,11 +194,11 @@ export const GUITAR_IDLE_MAX_SPLAY_RAD: Readonly<Record<GuitarXrFinger, number>>
 export const GUITAR_REST_CURVE_LH: Readonly<
   Record<GuitarXrFinger, { readonly dx: number; readonly dy: number; readonly dz: number }>
 > = {
-  1: { dx: 0.018, dy: -0.018, dz: -0.054 },
-  2: { dx: 0.002, dy: -0.036, dz: -0.046 },
-  3: { dx: -0.003, dy: -0.038, dz: -0.048 },
-  4: { dx: -0.008, dy: -0.038, dz: -0.044 },
-  5: { dx: -0.006, dy: -0.044, dz: -0.032 },
+  1: { dx: 0.018, dy: -0.016, dz: -0.050 },
+  2: { dx: 0.002, dy: -0.052, dz: -0.030 },
+  3: { dx: -0.003, dy: -0.054, dz: -0.032 },
+  4: { dx: -0.006, dy: -0.052, dz: -0.029 },
+  5: { dx: -0.005, dy: -0.046, dz: -0.022 },
 };
 
 export const GUITAR_REST_CURVE_RH: Readonly<
@@ -542,17 +542,18 @@ export function buildLeftHandGripBasis(
   isBarre: boolean,
   heelBlend: number,
 ): { xAxis: Vec3Like; yAxis: Vec3Like; zAxis: Vec3Like; quat: QuatLike } {
-  // Base under-neck classical grip: forearm exits downward (-Y) and gently bodyward (+Z),
-  // dorsum faces outward (+X treble side) and upward (+Y) so fingertips drop vertically.
+  // Base under-neck classical grip: forearm exits smoothly downward/outward (-Y, +X) and
+  // gently bodyward (+Z), keeping knuckles aligned beside the treble fretboard edge so
+  // fingertips descend cleanly onto frets without hovering high like a claw.
   const zRaw: Vec3Like = {
-    x: 0.21 - crossNorm * 0.05 + heelBlend * 0.34,
-    y: -0.91 - crossNorm * 0.03 + heelBlend * 0.38,
-    z: 0.27 + heelBlend * 0.08,
+    x: 0.29 - crossNorm * 0.05 + heelBlend * 0.28,
+    y: -0.87 - crossNorm * 0.03 + heelBlend * 0.36,
+    z: 0.33 + heelBlend * 0.07,
   };
   const yRaw: Vec3Like = {
-    x: 0.86 - (isBarre ? 0.14 : 0) + crossNorm * 0.06 - heelBlend * 0.24,
-    y: 0.48 + (isBarre ? 0.16 : 0) - crossNorm * 0.06 + heelBlend * 0.32,
-    z: 0.08 - heelBlend * 0.04,
+    x: 0.87 - (isBarre ? 0.13 : 0) + crossNorm * 0.05 - heelBlend * 0.22,
+    y: 0.38 + (isBarre ? 0.15 : 0) - crossNorm * 0.05 + heelBlend * 0.34,
+    z: 0.10 - heelBlend * 0.04,
   };
   const zAxis = normalizeVec3(zRaw);
   const yDotZ = yRaw.x * zAxis.x + yRaw.y * zAxis.y + yRaw.z * zAxis.z;
@@ -1126,21 +1127,21 @@ export function computeLeftHandPose(
 
   // Position wrist cleanly UNDERNEATH the neck (frets 1–12), smoothly rising past upper bout (frets 13+)
   const underNeckY = isBarre
-    ? Math.max(-0.14, neckMinYAtPalm - 0.145)
-    : Math.max(-0.14, neckMinYAtPalm - 0.160 - crossNorm * 0.022);
+    ? Math.max(-0.16, neckMinYAtPalm - 0.148)
+    : Math.max(-0.16, neckMinYAtPalm - 0.160 - crossNorm * 0.020);
   const upperBoutY = SOUNDBOARD_Y + 0.21;
   const basePalmY = underNeckY * (1 - palmHeelBlend) + upperBoutY * palmHeelBlend;
 
-  // Compute palm X so knuckles clear the treble edge while active fingertips reach E6..e1 cleanly
-  const underNeckX = fbHalfW + (isBarre ? 0.26 : 0.28) + crossNorm * 0.042;
+  // Compute palm X so knuckles hug the treble edge closely while clearing f5 proximal segment
+  const underNeckX = fbHalfW + (isBarre ? 0.25 : 0.265) + crossNorm * 0.038;
   const upperBoutX = fbHalfW + 0.42;
   let palmX = underNeckX * (1 - palmHeelBlend) + upperBoutX * palmHeelBlend;
 
   if (hasActive && Number.isFinite(minStrX) && palmHeelBlend < 0.7) {
     // Active bass E6 reach pulls the palm slightly closer to the neck edge, treble e1 eases outward
     const chordCenterX = 0.5 * (minStrX + maxStrX);
-    const targetPalmX = fbHalfW + 0.27 + chordCenterX * 0.35 + (isBarre ? -0.01 : 0);
-    palmX = palmX * palmHeelBlend + clamp(targetPalmX, fbHalfW + 0.23, fbHalfW + 0.40) * (1 - palmHeelBlend);
+    const targetPalmX = fbHalfW + 0.26 + chordCenterX * 0.34 + (isBarre ? -0.01 : 0);
+    palmX = palmX * palmHeelBlend + clamp(targetPalmX, fbHalfW + 0.22, fbHalfW + 0.38) * (1 - palmHeelBlend);
   }
 
   out.palmPos.x = palmX;
@@ -1168,7 +1169,7 @@ export function computeLeftHandPose(
         z: thumbZ,
       }
     : {
-        x: 0.00 + crossNorm * 0.020,
+        x: 0.02 + crossNorm * 0.018,
         y: thumbNeckMinY - GUITAR_TIP_SKIN_R[1] - 0.008,
         z: thumbZ,
       };
@@ -1192,7 +1193,7 @@ export function computeLeftHandPose(
       const rc = GUITAR_REST_CURVE_LH[f];
       const j0 = specs[i].j0Aligned;
       out.tipAligned[i].x = j0.x + rc.dx;
-      out.tipAligned[i].y = j0.y + rc.dy + (hasActive ? 0.008 : 0.004);
+      out.tipAligned[i].y = j0.y + rc.dy + (hasActive ? 0.002 : 0.000);
       out.tipAligned[i].z = j0.z + rc.dz;
     }
   }
@@ -1305,15 +1306,15 @@ export function computeRightHandPose(
     strumPitch = wave * 0.05;
   }
 
-  // Classical / fingerstyle right-hand posture entering from bass upper bout (-X, +Z):
-  // wrist elegantly arched high above soundhole, thumb forward (-Z) over bass strings,
-  // fingers i/m/a/pinky gathered and curled downward over treble strings.
-  out.palmPos.x = -0.68 + strumOffsetX;
-  out.palmPos.y = SOUNDBOARD_Y + 0.44 - activeStrokeEnergy * 0.014;
-  out.palmPos.z = baseZ + 0.24;
-  out.palmEuler.x = -0.22 + strumPitch;
-  out.palmEuler.y = -1.20;
-  out.palmEuler.z = 0.16 + strumRoll;
+  // Classical / fingerstyle right-hand posture entering diagonally from bass upper bout:
+  // thumb forward (-Z) over bass strings without plunging steeply, fingers i/m/a softly
+  // arched over treble strings near the soundhole rosette.
+  out.palmPos.x = -0.54 + strumOffsetX;
+  out.palmPos.y = SOUNDBOARD_Y + 0.42 - activeStrokeEnergy * 0.012;
+  out.palmPos.z = baseZ + 0.30;
+  out.palmEuler.x = -0.28 + strumPitch;
+  out.palmEuler.y = -0.94;
+  out.palmEuler.z = 0.20 + strumRoll;
   eulerYXZToQuat(out.palmEuler.x, out.palmEuler.y, out.palmEuler.z, out.palmQuat);
   enforceGuitarPalmUndersideClearance(out.palmPos, out.palmQuat, GUITAR_PALM_CLEARANCE_MARGIN, 'right');
   out.rimBoost = activeStrokeEnergy * 0.72;
@@ -1583,25 +1584,44 @@ export function solveGuitarHandFull(
     }
   }
   // Guard LH proximal knuckles (seg0: j0->j1) from grazing the treble neck corner near the heel
+  // and keep active fretting fingers arched cleanly above the fretboard.
   if (side === 'left') {
-    let worstSeg0Pen = 0;
-    for (let i = 1; i < 5; i++) {
-      const p0 = measureSegmentPenetrationIntoGuitar(
-        states[i].j0World,
-        states[i].j1World,
-        GUITAR_PHALANX_R[specs[i].finger][0],
-        6,
-      );
-      if (p0 > worstSeg0Pen) worstSeg0Pen = p0;
-    }
-    if (worstSeg0Pen > 0.001) {
-      palmPos.x += worstSeg0Pen + 0.008;
-      if (getGuitarBodyHalfWidth(palmPos.z) > 0.20) {
-        palmPos.y += worstSeg0Pen + 0.006;
+    const minArchY = FRET_TOP_Y + 0.056;
+    for (let pass = 0; pass < 6; pass++) {
+      let worstSeg0Pen = 0;
+      let archDeficit = 0;
+      for (let i = 1; i < 5; i++) {
+        const p0 = measureSegmentPenetrationIntoGuitar(
+          states[i].j0World,
+          states[i].j1World,
+          GUITAR_PHALANX_R[specs[i].finger][0],
+          14,
+        );
+        if (p0 > worstSeg0Pen) worstSeg0Pen = p0;
+        if (palmPos.y < FRET_TOP_Y && states[i].isActive && states[i].j1World.y < minArchY) {
+          archDeficit = Math.max(archDeficit, minArchY - states[i].j1World.y);
+        }
       }
+      if (worstSeg0Pen <= 0.0006 && archDeficit <= 0) break;
+
+      const prevTips: Vec3Like[] = states.map((s) => ({ ...s.tipWorld }));
+      if (worstSeg0Pen > 0.0006) {
+        palmPos.x += worstSeg0Pen + 0.006;
+        if (getGuitarBodyHalfWidth(palmPos.z) > 0.20) {
+          palmPos.y += worstSeg0Pen + 0.006;
+        }
+      }
+      if (archDeficit > 0) {
+        palmPos.y = Math.min(FRET_TOP_Y - 0.02, palmPos.y + archDeficit * 0.85 + 0.004);
+      }
+      enforceGuitarPalmUndersideClearance(palmPos, palmQuat, GUITAR_PALM_CLEARANCE_MARGIN, 'left');
       for (let i = 0; i < 5; i++) {
+        if (i === 0 || states[i].isActive) {
+          worldToAligned(prevTips[i], palmPos, invPalmQuat, states[i].tipAligned);
+        }
         applyGuitarFingerClearance(side, specs[i], palmPos, palmQuat, invPalmQuat, states[i]);
       }
+      enforceGuitarInterFingerSeparation(side, specs, palmPos, palmQuat, invPalmQuat, states);
     }
   }
 }

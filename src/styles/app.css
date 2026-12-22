@@ -5868,6 +5868,11 @@ input:focus-visible {
   border-color: rgba(15, 23, 42, 0.12);
   color: var(--slate);
 }
+[data-theme="light"] .drawer-reset-all-btn.is-modified {
+  background: rgba(180, 125, 20, 0.12);
+  border-color: rgba(180, 125, 20, 0.42);
+  color: #92400e;
+}
 [data-theme="light"] .drawer-reset-all-btn {
   background: rgba(15, 23, 42, 0.045);
   border-color: rgba(15, 23, 42, 0.12);

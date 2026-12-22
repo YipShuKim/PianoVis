@@ -78,7 +78,7 @@ export const ViolinSettingsDrawer: React.FC<ViolinSettingsDrawerProps> = React.m
               {settingsModified && (
                 <button
                   type="button"
-                  className="drawer-reset-btn"
+                  className="drawer-reset-all-btn is-modified"
                   onClick={() => onUpdateSettings(getViolinResetPatch())}
                 >
                   <RotateCcw size={12} />

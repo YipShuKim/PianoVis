@@ -111,7 +111,6 @@ export class GuitarHands3D {
   private readonly leftRig: HandRig;
   private readonly rightRig: HandRig;
   private readonly disposables: Array<{ dispose: () => void }> = [];
-  private readonly sharedPrepassMat: THREE.MeshBasicMaterial;
   private readonly onLoaded?: () => void;
   private theme: 'dark' | 'light' = 'dark';
   private disposed = false;
@@ -148,14 +147,6 @@ export class GuitarHands3D {
     this.onLoaded = onLoaded;
     this.group.name = 'GuitarHands3D';
 
-    this.sharedPrepassMat = new THREE.MeshBasicMaterial({
-      colorWrite: false,
-      depthWrite: true,
-      depthTest: true,
-      side: THREE.FrontSide,
-    });
-    this.disposables.push(this.sharedPrepassMat);
-
     this.leftRig = this.createHandRig('left');
     this.rightRig = this.createHandRig('right');
     this.group.add(this.leftRig.palmGroup, this.rightRig.palmGroup);
@@ -174,15 +165,15 @@ export class GuitarHands3D {
     const rimColorHex = isLeft ? 0x7dd3fc : 0xfbbf24;
 
     const initPos = isLeft
-      ? new THREE.Vector3(0.44, -0.04, getFretCenterZ(2) + 0.14)
-      : new THREE.Vector3(-0.68, SOUNDBOARD_Y + 0.44, SOUNDHOLE_Z + 0.36);
+      ? new THREE.Vector3(0.41, -0.06, getFretCenterZ(2) + 0.14)
+      : new THREE.Vector3(-0.54, SOUNDBOARD_Y + 0.42, SOUNDHOLE_Z + 0.42);
     let initQuat: THREE.Quaternion;
     if (isLeft) {
       const { quat } = buildLeftHandGripBasis(0, false, 0);
       initQuat = new THREE.Quaternion(quat.x, quat.y, quat.z, quat.w);
     } else {
       initQuat = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(-0.22, -1.20, 0.16, 'YXZ'),
+        new THREE.Euler(-0.28, -0.94, 0.20, 'YXZ'),
       );
     }
 
@@ -364,24 +355,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
 
     const wristFwdArm = new THREE.Vector3(0, 0, -1).applyQuaternion(rig.wristRestQuat).normalize();
 
-    // Pass 1: Depth-prepass SkinnedMesh twin bound to the exact same skeleton (zero self-occlusion)
-    const prepassMesh = new THREE.SkinnedMesh(skinnedMesh.geometry, this.sharedPrepassMat);
-    prepassMesh.name = `GuitarHandPrepass_${rig.side}`;
-    prepassMesh.position.copy(skinnedMesh.position);
-    prepassMesh.quaternion.copy(skinnedMesh.quaternion);
-    prepassMesh.scale.copy(skinnedMesh.scale);
-    prepassMesh.bind(skinnedMesh.skeleton, skinnedMesh.bindMatrix);
-    prepassMesh.castShadow = false;
-    prepassMesh.receiveShadow = false;
-    prepassMesh.frustumCulled = false;
-    prepassMesh.renderOrder = 10;
-    if (skinnedMesh.parent) {
-      skinnedMesh.parent.add(prepassMesh);
-    } else {
-      armature.add(prepassMesh);
-    }
-
-    // Pass 2: Visible Crystal Fresnel Glass SkinnedMesh
+    // Pass 2: Visible Crystal Fresnel Glass SkinnedMesh (created first to share wrist uniforms)
     const { material: glassMat, uniforms } = this.createCrystalGlassMaterial(
       rig,
       rig.wristRestPos,
@@ -397,6 +371,61 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
     rig.glassMat = glassMat;
     rig.uniforms = uniforms;
     this.disposables.push(glassMat);
+
+    // Pass 1: Depth-prepass SkinnedMesh twin discarding the faded wrist tail so
+    // invisible forearm fragments never occlude the headstock or guitar body.
+    const prepassMat = new THREE.MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: true,
+      depthTest: true,
+      side: THREE.FrontSide,
+    });
+    prepassMat.customProgramCacheKey = () => `pianovis-guitar-hand-prepass-v2-${rig.side}`;
+    prepassMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWristPos = uniforms.uWristPos;
+      shader.uniforms.uWristFwd = uniforms.uWristFwd;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+uniform vec3 uWristPos;
+uniform vec3 uWristFwd;
+varying float vPalmDist;`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+vPalmDist = dot(position - uWristPos, uWristFwd);`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+varying float vPalmDist;`,
+        )
+        .replace(
+          'void main() {',
+          `void main() {
+if (vPalmDist < -0.014) discard;`,
+        );
+    };
+    this.disposables.push(prepassMat);
+
+    const prepassMesh = new THREE.SkinnedMesh(skinnedMesh.geometry, prepassMat);
+    prepassMesh.name = `GuitarHandPrepass_${rig.side}`;
+    prepassMesh.position.copy(skinnedMesh.position);
+    prepassMesh.quaternion.copy(skinnedMesh.quaternion);
+    prepassMesh.scale.copy(skinnedMesh.scale);
+    prepassMesh.bind(skinnedMesh.skeleton, skinnedMesh.bindMatrix);
+    prepassMesh.castShadow = false;
+    prepassMesh.receiveShadow = false;
+    prepassMesh.frustumCulled = false;
+    prepassMesh.renderOrder = 10;
+    if (skinnedMesh.parent) {
+      skinnedMesh.parent.add(prepassMesh);
+    } else {
+      armature.add(prepassMesh);
+    }
 
     // Build flat-bone IK chains directly from GLB rest transforms
     const restTable = rig.side === 'left' ? GUITAR_REST_CURVE_LH : GUITAR_REST_CURVE_RH;

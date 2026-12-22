@@ -252,7 +252,471 @@ enum HandReach {
             }
         }
 
-        return result
+        // Pass 2: Restore quiet accompaniment dyads / continuous 8th-note arpeggios
+        // split across C4 by a pitch cutoff while the right hand holds a louder,
+        // higher melody note. Keeps LH/RH practice views and 3D hands consistent.
+        var out = result
+        func setLeft(_ idx: Int) {
+            if out[idx].hand != .left {
+                out[idx] = out[idx].withHand(.left)
+            }
+        }
+
+        struct BeatGroup {
+            let beat: Double
+            var indices: [Int]
+        }
+        var groups: [BeatGroup] = []
+        groups.reserveCapacity(out.count)
+        for i in 0..<out.count {
+            let b = out[i].startBeat
+            if !groups.isEmpty && abs(b - groups[groups.count - 1].beat) <= handAnchorWindowBeats {
+                groups[groups.count - 1].indices.append(i)
+            } else {
+                groups.append(BeatGroup(beat: b, indices: [i]))
+            }
+        }
+
+        var activeRight: [NoteEvent] = []
+        var activeLeft: [NoteEvent] = []
+        var prevLeftBeat = -Double.infinity
+        var prevLeftMaxEnd = -Double.infinity
+        var prevLeftMaxMidi = Int.min
+        var prevLeftVel = 0.0
+
+        for group in groups {
+            let beat = group.beat
+            let indices = group.indices
+            activeRight.removeAll { $0.endBeat <= beat + beatEps }
+            activeLeft.removeAll { $0.endBeat <= beat + beatEps }
+
+            var leftIdx: [Int] = []
+            var rightIdx: [Int] = []
+            for idx in indices {
+                if out[idx].hand == .left { leftIdx.append(idx) }
+                else { rightIdx.append(idx) }
+            }
+
+            // Held higher, louder melody notes started strictly before this bucket.
+            var topHeldMidi = Int.min
+            var topHeldVel = -Double.infinity
+            for h in activeRight where h.startBeat < beat - beatEps && h.endBeat > beat + beatEps {
+                if h.midi > topHeldMidi { topHeldMidi = h.midi }
+                if h.velocity > topHeldVel { topHeldVel = h.velocity }
+            }
+
+            var movedToLeft: [Int] = []
+
+            if !leftIdx.isEmpty && !rightIdx.isEmpty && topHeldMidi > Int.min {
+                // Sub-rule 2a: simultaneous split accompaniment dyad under held RH melody.
+                var lMin = Int.max
+                var lMax = Int.min
+                var curMinVel = Double.infinity
+                var curMaxVel = -Double.infinity
+                var usedMidis = Set<Int>()
+                for n in activeLeft {
+                    if n.midi < lMin { lMin = n.midi }
+                    if n.midi > lMax { lMax = n.midi }
+                    usedMidis.insert(n.midi)
+                }
+                var freshLMin = Int.max
+                for idx in leftIdx {
+                    let n = out[idx]
+                    if n.midi < freshLMin { freshLMin = n.midi }
+                    if n.midi < lMin { lMin = n.midi }
+                    if n.midi > lMax { lMax = n.midi }
+                    if n.velocity < curMinVel { curMinVel = n.velocity }
+                    if n.velocity > curMaxVel { curMaxVel = n.velocity }
+                    usedMidis.insert(n.midi)
+                }
+                let sortedRight = rightIdx.sorted { out[$0].midi < out[$1].midi }
+
+                var countFresh = leftIdx.count
+                var countTotal = activeLeft.count + leftIdx.count
+                var curMin = lMin
+                var curMax = lMax
+                for idx in sortedRight {
+                    let n = out[idx]
+                    let nextMinVel = min(curMinVel, n.velocity)
+                    let nextMaxVel = max(curMaxVel, n.velocity)
+                    let hasHigherHeld = activeRight.contains { h in
+                        h.startBeat < beat - beatEps
+                            && h.endBeat > beat + beatEps
+                            && h.midi >= n.midi + 2
+                            && h.velocity >= n.velocity + 0.08
+                    }
+                    let eligible = n.isCrossover != true
+                        && n.midi <= 69
+                        && n.midi > freshLMin
+                        && n.midi - freshLMin <= 9
+                        && !usedMidis.contains(n.midi)
+                        && nextMaxVel - nextMinVel <= 0.08
+                        && hasHigherHeld
+                    if !eligible { break }
+                    let nextMin = min(curMin, n.midi)
+                    let nextMax = max(curMax, n.midi)
+                    if countFresh + 1 <= 4
+                        && countTotal + 1 <= maxHandPolyphony
+                        && nextMax - nextMin <= maxCrossBeatSpanSemitones
+                        && nextMax - freshLMin <= maxCrossBeatSpanSemitones {
+                        movedToLeft.append(idx)
+                        countFresh += 1
+                        countTotal += 1
+                        curMin = nextMin
+                        curMax = nextMax
+                        curMinVel = nextMinVel
+                        curMaxVel = nextMaxVel
+                        usedMidis.insert(n.midi)
+                    } else {
+                        break
+                    }
+                }
+            } else if leftIdx.isEmpty
+                && rightIdx.count >= 1
+                && rightIdx.count <= 2
+                && activeLeft.isEmpty
+                && prevLeftMaxEnd <= beat + 0.08
+                && beat - prevLeftBeat > rolledChordMaxStepBeats + beatEps
+                && beat - prevLeftBeat <= 0.60
+                && topHeldMidi > Int.min {
+                // Sub-rule 2b: quiet LH arpeggio / descending thirds continuing above C4 under held RH melody.
+                var rMin = Int.max
+                var rMax = Int.min
+                var rMaxVel = -Double.infinity
+                var valid = true
+                for idx in rightIdx {
+                    let n = out[idx]
+                    if n.isCrossover == true
+                        || n.midi > 69
+                        || n.durationBeats < 0.15
+                        || abs(n.velocity - prevLeftVel) > 0.07 {
+                        valid = false
+                        break
+                    }
+                    if n.midi < rMin { rMin = n.midi }
+                    if n.midi > rMax { rMax = n.midi }
+                    if n.velocity > rMaxVel { rMaxVel = n.velocity }
+                }
+                if valid
+                    && prevLeftMaxMidi > Int.min
+                    && rMax - rMin <= 5
+                    && rMin - prevLeftMaxMidi >= -5
+                    && rMin - prevLeftMaxMidi <= 7
+                    && topHeldMidi >= rMax + 2
+                    && topHeldVel >= rMaxVel + 0.08 {
+                    movedToLeft.append(contentsOf: rightIdx)
+                }
+            }
+
+            for idx in movedToLeft {
+                setLeft(idx)
+            }
+
+            var finalLeftCount = 0
+            var maxEnd = -Double.infinity
+            var maxMidi = Int.min
+            var velSum = 0.0
+            for idx in indices {
+                let n = out[idx]
+                if n.hand == .left {
+                    finalLeftCount += 1
+                    activeLeft.append(n)
+                    if n.endBeat > maxEnd { maxEnd = n.endBeat }
+                    if n.midi > maxMidi { maxMidi = n.midi }
+                    velSum += n.velocity
+                } else {
+                    activeRight.append(n)
+                }
+            }
+            if finalLeftCount > 0 {
+                prevLeftBeat = beat
+                prevLeftMaxEnd = maxEnd
+                prevLeftMaxMidi = maxMidi
+                prevLeftVel = velSum / Double(finalLeftCount)
+            }
+        }
+
+        // Pass 3: Restore sustained LH open-octave/power-chord tops (rolled or simultaneous)
+        // split across a pitch cutoff while RH moves far above (>= 11 semitones, or >= 10 with
+        // a simultaneous octave+ upper voice) so RH physically cannot hold the note.
+        var activeLhIdx: [Int] = []
+        for idx in 0..<out.count {
+            let r = out[idx]
+            let rStart = r.startBeat
+            let rEnd = r.endBeat
+            activeLhIdx.removeAll { out[$0].endBeat <= rStart + beatEps }
+            if r.hand == .left {
+                activeLhIdx.append(idx)
+                continue
+            }
+            if r.isCrossover == true || r.midi > maxLeftRescueMidi || r.durationBeats < 0.75 {
+                continue
+            }
+
+            // Protect genuine RH chords: abort if another simultaneous RH note sits within 9 semitones.
+            var nearRhChord = false
+            var j = idx - 1
+            while j >= 0 && out[j].startBeat >= rStart - handAnchorWindowBeats - beatEps {
+                let m = out[j]
+                if m.hand == .right && abs(m.midi - r.midi) <= 9 {
+                    nearRhChord = true
+                    break
+                }
+                j -= 1
+            }
+            if !nearRhChord {
+                j = idx + 1
+                while j < out.count && out[j].startBeat <= rStart + handAnchorWindowBeats + beatEps {
+                    let m = out[j]
+                    if m.hand == .right && abs(m.midi - r.midi) <= 9 {
+                        nearRhChord = true
+                        break
+                    }
+                    j += 1
+                }
+            }
+            if nearRhChord { continue }
+
+            // Collect matching LH chord tones sharing the same release time and similar velocity.
+            var lh: [NoteEvent] = []
+            var lhIdxSet = Set<Int>()
+            var lMinMidi = Int.max
+            var lMaxMidi = Int.min
+            var lMinStart = Double.infinity
+            var lMaxStart = -Double.infinity
+            var dupMidi = false
+            let scanStartBeat = rStart - rolledChordMaxSpreadBeats - beatEps
+            let scanEndBeat = rStart + handAnchorWindowBeats + beatEps
+            var firstScan = idx
+            while firstScan > 0 && out[firstScan - 1].startBeat >= scanStartBeat {
+                firstScan -= 1
+            }
+            j = firstScan
+            while j < out.count && out[j].startBeat <= scanEndBeat {
+                if j != idx {
+                    let m = out[j]
+                    if m.hand == .left && m.isCrossover != true {
+                        if m.midi == r.midi {
+                            dupMidi = true
+                            break
+                        }
+                        if m.midi < r.midi
+                            && m.durationBeats >= 0.75
+                            && abs(m.endBeat - rEnd) <= rolledChordMaxEndDiffBeats + beatEps
+                            && abs(m.velocity - r.velocity) <= 0.10 {
+                            lh.append(m)
+                            lhIdxSet.insert(j)
+                            if m.midi < lMinMidi { lMinMidi = m.midi }
+                            if m.midi > lMaxMidi { lMaxMidi = m.midi }
+                            if m.startBeat < lMinStart { lMinStart = m.startBeat }
+                            if m.startBeat > lMaxStart { lMaxStart = m.startBeat }
+                        }
+                    }
+                }
+                j += 1
+            }
+            if dupMidi || lh.isEmpty || lh.count > 3 || r.midi - lMinMidi > otherHandRescueMaxSpan {
+                continue
+            }
+
+            // Rolled-chord geometry guard when `r` starts after the LH chord tones.
+            if rStart > lMaxStart + handAnchorWindowBeats + beatEps {
+                if r.midi <= lMaxMidi || rStart - lMinStart > rolledChordMaxSpreadBeats + beatEps {
+                    continue
+                }
+                var combinedStarts = lh.map(\.startBeat)
+                combinedStarts.append(rStart)
+                combinedStarts.sort()
+                var rollStepOk = true
+                for k in 1..<combinedStarts.count {
+                    if combinedStarts[k] - combinedStarts[k - 1] > rolledChordMaxStepBeats + beatEps {
+                        rollStepOk = false
+                        break
+                    }
+                }
+                if !rollStepOk { continue }
+            }
+
+            // LH availability guard: no new LH attack before release, and earlier sustains stay within span/polyphony.
+            var lhBusy = false
+            let busyEnd = rEnd - rolledChordMaxEndDiffBeats - beatEps
+            j = idx + 1
+            while j < out.count && out[j].startBeat < busyEnd {
+                if out[j].hand == .left && out[j].startBeat > rStart + handAnchorWindowBeats + beatEps {
+                    lhBusy = true
+                    break
+                }
+                j += 1
+            }
+            if lhBusy { continue }
+
+            var earlierCount = 0
+            var combinedMin = lMinMidi
+            var combinedMax = r.midi
+            for aj in activeLhIdx where !lhIdxSet.contains(aj) {
+                let m = out[aj]
+                if m.startBeat < lMinStart - handAnchorWindowBeats - beatEps && m.endBeat > rStart + beatEps {
+                    earlierCount += 1
+                    if m.midi < combinedMin { combinedMin = m.midi }
+                    if m.midi > combinedMax { combinedMax = m.midi }
+                }
+            }
+            if earlierCount + lh.count + 1 > 4 || combinedMax - combinedMin > otherHandRescueMaxSpan {
+                continue
+            }
+
+            // RH physical impossibility guard: while `r` sustains, RH plays strictly later notes too high to keep holding `r`.
+            var hasSimHigh = false
+            j = firstScan
+            while j < out.count && out[j].startBeat <= scanEndBeat {
+                if j != idx {
+                    let m = out[j]
+                    if m.hand == .right && m.isCrossover != true && m.midi >= r.midi + 12 {
+                        hasSimHigh = true
+                        break
+                    }
+                }
+                j += 1
+            }
+            var impossibleForRh = false
+            let sustainCheckStart = rStart + handAnchorWindowBeats + beatEps
+            let sustainCheckEnd = rEnd - 0.10
+            j = idx + 1
+            while j < out.count && out[j].startBeat < sustainCheckEnd {
+                let h = out[j]
+                if h.hand == .right && h.isCrossover != true && h.startBeat > sustainCheckStart {
+                    if h.midi >= r.midi + 11 || (hasSimHigh && h.midi >= r.midi + 10) {
+                        impossibleForRh = true
+                        break
+                    }
+                }
+                j += 1
+            }
+            if !impossibleForRh { continue }
+
+            setLeft(idx)
+            activeLhIdx.append(idx)
+        }
+
+        // Pass 4: Restore sustained mid-register arpeggio top notes split onto RH when they
+        // immediately continue a preceding LH 8th-note arpeggio, LH stays idle throughout the
+        // sustain, and RH plays >= 2 moving strictly-higher onset groups reaching far above.
+        for idx in 0..<out.count {
+            let r = out[idx]
+            if r.hand != .right || r.isCrossover == true || r.midi > maxLeftRescueMidi || r.durationBeats < 1.0 {
+                continue
+            }
+            let rStart = r.startBeat
+            let rEnd = r.endBeat
+
+            // 1. Onset exclusivity: no simultaneous RH note within <= 9 semitones, no simultaneous LH note.
+            var onsetConflict = false
+            var j = idx - 1
+            while j >= 0 && out[j].startBeat >= rStart - handAnchorWindowBeats - beatEps {
+                let m = out[j]
+                if m.hand == .left || (m.hand == .right && abs(m.midi - r.midi) <= 9) {
+                    onsetConflict = true
+                    break
+                }
+                j -= 1
+            }
+            if !onsetConflict {
+                j = idx + 1
+                while j < out.count && out[j].startBeat <= rStart + handAnchorWindowBeats + beatEps {
+                    let m = out[j]
+                    if m.hand == .left || (m.hand == .right && abs(m.midi - r.midi) <= 9) {
+                        onsetConflict = true
+                        break
+                    }
+                    j += 1
+                }
+            }
+            if onsetConflict { continue }
+
+            // 2. Preceding LH arpeggio continuation.
+            var prevLhIdx = -1
+            j = idx - 1
+            while j >= 0 && out[j].startBeat >= rStart - 0.60 - beatEps {
+                if out[j].hand == .left && out[j].startBeat < rStart - handAnchorWindowBeats - beatEps {
+                    prevLhIdx = j
+                    break
+                }
+                j -= 1
+            }
+            if prevLhIdx < 0 { continue }
+            let prevLh = out[prevLhIdx]
+            let stepBeat = rStart - prevLh.startBeat
+            let pitchStep = r.midi - prevLh.midi
+            if prevLh.isCrossover == true
+                || stepBeat <= rolledChordMaxStepBeats + beatEps
+                || stepBeat > 0.60 + beatEps
+                || prevLh.endBeat > rStart + 0.08 + beatEps
+                || pitchStep < 3
+                || pitchStep > 8
+                || abs(r.velocity - prevLh.velocity) > 0.08 + beatEps {
+                continue
+            }
+
+            // 3. LH idle during sustain: no earlier LH note sustains into r, and no new LH attack before r ends.
+            var lhBusy = false
+            j = idx - 1
+            while j >= 0 && out[j].startBeat >= rStart - 16.0 - beatEps {
+                let m = out[j]
+                if m.hand == .left && m.endBeat > rStart + 0.08 + beatEps {
+                    lhBusy = true
+                    break
+                }
+                j -= 1
+            }
+            if !lhBusy {
+                let busyEnd = rEnd - rolledChordMaxEndDiffBeats - beatEps
+                j = idx + 1
+                while j < out.count && out[j].startBeat < busyEnd {
+                    if out[j].hand == .left && out[j].startBeat > rStart + handAnchorWindowBeats + beatEps {
+                        lhBusy = true
+                        break
+                    }
+                    j += 1
+                }
+            }
+            if lhBusy { continue }
+
+            // 4. Unplayable moving higher RH voice during sustain.
+            let scanStart = rStart + handAnchorWindowBeats + beatEps
+            let scanEnd = rEnd - 0.10
+            var upperGroupCount = 0
+            var lastGroupBeat = -Double.infinity
+            var lastGroupCount = 0
+            var hasUpperChord = false
+            var maxRhMidi = Int.min
+            var lowerRhConflict = false
+            j = idx + 1
+            while j < out.count && out[j].startBeat < scanEnd {
+                let h = out[j]
+                if h.hand == .right && h.isCrossover != true && h.startBeat > scanStart {
+                    if h.midi <= r.midi {
+                        lowerRhConflict = true
+                        break
+                    }
+                    if h.midi > maxRhMidi { maxRhMidi = h.midi }
+                    if h.startBeat - lastGroupBeat > handAnchorWindowBeats {
+                        upperGroupCount += 1
+                        lastGroupBeat = h.startBeat
+                        lastGroupCount = 1
+                    } else {
+                        lastGroupCount += 1
+                        if lastGroupCount >= 2 { hasUpperChord = true }
+                    }
+                }
+                j += 1
+            }
+            if lowerRhConflict || upperGroupCount < 2 { continue }
+            if maxRhMidi < r.midi + 10 && !(hasUpperChord && maxRhMidi >= r.midi + 9) { continue }
+
+            setLeft(idx)
+        }
+
+        return out
     }
 
     private static func dedupHand(

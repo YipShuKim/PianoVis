@@ -144,6 +144,15 @@ enum PianoStageMetrics {
         return Float(max(0.05, min(1.0, normalized)))
     }
 
+    /// Maps raw or normalized MIDI velocity to a gentle S-curve dynamic intensity in [0, 1].
+    /// Keeps classical pp hushed, keeps compressed mp-mf pieces out of ff, and widens the crowded mid-high band.
+    static func mapDynamicIntensity(_ velocity: Double) -> Float {
+        let v = normalizeVelocity(velocity)
+        let x = max(0.0, min(1.0, (v - 0.15) / 0.85))
+        let s = x * x * (3.0 - 2.0 * x)
+        return 0.35 * x + 0.65 * s
+    }
+
     static func srgbToLinear(_ srgb: SIMD3<Float>) -> SIMD3<Float> {
         func component(_ c: Float) -> Float {
             let clamped = max(0.0, min(1.0, c))
@@ -233,6 +242,7 @@ final class PianoKeyboard3DNode: SCNNode {
 
         var currentPress: Float = 0
         var targetPress: Float = 0
+        var targetVelocity: Float = 0.72
         var currentGlow: Float = 0
         var targetGlow: Float = 0
         var activeColor: SIMD3<Float> = SIMD3<Float>(0.961, 0.620, 0.043)
@@ -486,26 +496,28 @@ final class PianoKeyboard3DNode: SCNNode {
             if settings.handMode == .right && note.hand != .right { continue }
             guard note.midi >= PianoStageMetrics.minMidi, note.midi <= PianoStageMetrics.maxMidi,
                   let entry = keyByMidi[note.midi] else { continue }
-            let vel = settings.showDynamics ? PianoStageMetrics.normalizeVelocity(note.velocity) : 0.78
-            let pressStrength = 0.68 + vel * 0.32
+            let vel = settings.showDynamics ? PianoStageMetrics.normalizeVelocity(note.velocity) : 0.72
+            let pressVel = settings.showDynamics ? vel : 0.78
+            let pressStrength = 0.68 + pressVel * 0.32
             if pressStrength > entry.targetPress {
                 entry.targetPress = pressStrength
-                entry.targetGlow = 0.45 + vel * 0.75
+                entry.targetVelocity = vel
+                entry.targetGlow = 0.45 + pressVel * 0.75
                 entry.targetOwner = note.hand == .right ? .right : .left
                 if entry.spec.isBlack {
                     let base = note.hand == .right ? Self.rhBlackBase : Self.lhBlackBase
                     let bright = note.hand == .right ? Self.rhBright : Self.lhBright
-                    entry.targetColor = simd_mix(base, bright, SIMD3<Float>(repeating: vel * 0.42))
+                    entry.targetColor = simd_mix(base, bright, SIMD3<Float>(repeating: pressVel * 0.42))
                 } else {
                     let deep = note.hand == .right ? Self.rhWhiteDeep : Self.lhWhiteDeep
                     let active = note.hand == .right ? Self.rhWhiteActive : Self.lhWhiteActive
-                    entry.targetColor = simd_mix(deep, active, SIMD3<Float>(repeating: vel * 0.45))
+                    entry.targetColor = simd_mix(deep, active, SIMD3<Float>(repeating: pressVel * 0.45))
                 }
                 if !entry.wasPressed {
                     spawnRipple(
                         midi: note.midi,
                         color: note.hand == .right ? Self.rhBright : Self.lhBright,
-                        velocity: vel,
+                        velocity: pressVel,
                         showDynamics: settings.showDynamics
                     )
                 }
@@ -517,6 +529,7 @@ final class PianoKeyboard3DNode: SCNNode {
             guard midi >= PianoStageMetrics.minMidi, midi <= PianoStageMetrics.maxMidi,
                   let entry = keyByMidi[midi] else { continue }
             entry.targetPress = 0.96
+            entry.targetVelocity = 0.85
             entry.targetGlow = 0.95
             entry.targetOwner = .manual
             if entry.spec.isBlack {
@@ -530,9 +543,10 @@ final class PianoKeyboard3DNode: SCNNode {
         }
 
         // 4. Animate key pivot depression, spring release, saturated glow & front LED strips
-        let attackRate = 1.0 - exp(-dt / 0.012)
-        let releaseRate = 1.0 - exp(-dt / 0.028)
+        let neutralAttackRate = 1.0 - exp(-dt / 0.012)
+        let neutralReleaseRate = 1.0 - exp(-dt / 0.028)
         let colorRate = 1.0 - exp(-dt / 0.040)
+        let showDynamics = settings.showDynamics
 
         for entry in keyEntries {
             let isTargetActive = entry.targetPress > 0
@@ -542,7 +556,14 @@ final class PianoKeyboard3DNode: SCNNode {
             }
 
             let isPressing = entry.targetPress > entry.currentPress
-            let rate = isPressing ? attackRate : releaseRate
+            let rate: Float
+            if showDynamics {
+                let dyn = PianoStageMetrics.mapDynamicIntensity(Double(entry.targetVelocity))
+                let tau: Float = isPressing ? (0.034 - 0.026 * dyn) : (0.034 - 0.012 * dyn)
+                rate = 1.0 - exp(-dt / tau)
+            } else {
+                rate = isPressing ? neutralAttackRate : neutralReleaseRate
+            }
             entry.currentPress += (entry.targetPress - entry.currentPress) * rate
             if abs(entry.targetPress - entry.currentPress) <= 0.001 {
                 entry.currentPress = entry.targetPress

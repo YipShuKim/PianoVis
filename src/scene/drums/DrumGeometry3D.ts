@@ -415,8 +415,97 @@ export function getHiHatPedalWorldPose(openness01: number): {
 
 export interface DrumRippleHandle {
   mesh: THREE.Mesh;
-  material: THREE.MeshBasicMaterial;
+  material: THREE.ShaderMaterial;
   baseColor: THREE.Color;
+  /** Synchronized scalar intensity (0 when idle/paused) for audit compatibility */
+  opacity: number;
+}
+
+const SHOCKWAVE_VERTEX_SHADER = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SHOCKWAVE_FRAGMENT_SHADER = /* glsl */ `
+  precision mediump float;
+  uniform vec3 uColor;
+  uniform float uProgress;
+  uniform float uIntensity;
+  uniform float uIsLight;
+  uniform float uIsRim;
+  varying vec2 vUv;
+
+  void main() {
+    if (uIntensity <= 0.001) discard;
+    vec2 p = vUv * 2.0 - 1.0;
+    float r = length(p);
+    if (r > 1.0) discard;
+
+    float edgeFade = smoothstep(1.0, 0.72, r);
+    float prog = clamp(uProgress, 0.0, 1.0);
+
+    float energy = 0.0;
+    float whiteMix = 0.0;
+
+    if (uIsRim > 0.5) {
+      float rimRad = 0.74 + prog * 0.16;
+      float rimWave = exp(-pow((r - rimRad) / 0.065, 2.0)) * (1.0 - prog * 0.75);
+      energy = rimWave * 0.85;
+      whiteMix = rimWave * 0.35;
+    } else {
+      // Soft instant center impact glow
+      float core = exp(-r * r * 14.0) * pow(1.0 - prog, 2.3);
+      // Primary feathered acoustic shockwave
+      float rad1 = 0.08 + prog * 0.68;
+      float wave1 = exp(-pow((r - rad1) / 0.115, 2.0)) * (1.0 - prog * 0.62);
+      // Delicate trailing secondary wave
+      float rad2 = max(0.0, prog - 0.18) * 0.66;
+      float wave2 = exp(-pow((r - rad2) / 0.075, 2.0)) * smoothstep(0.0, 0.24, prog) * (1.0 - prog) * 0.45;
+      energy = core * 0.78 + wave1 * 0.72 + wave2;
+      whiteMix = clamp(core * 0.68 + wave1 * 0.24, 0.0, 0.75);
+    }
+
+    float alpha = clamp(energy * edgeFade * uIntensity, 0.0, 0.90);
+    if (alpha <= 0.002) discard;
+
+    vec3 darkCol = mix(uColor, vec3(1.0, 0.98, 0.93), whiteMix);
+    vec3 lightCol = mix(uColor * 0.78, uColor, whiteMix * 0.6);
+    vec3 finalCol = mix(darkCol, lightCol, uIsLight);
+    gl_FragColor = vec4(finalCol, alpha);
+  }
+`;
+
+function createSoftShockwaveRipple(
+  outerRadius: number,
+  colorHex: number,
+  options?: { vertical?: boolean; isRim?: boolean; renderOrder?: number },
+): DrumRippleHandle {
+  const geo = new THREE.PlaneGeometry(outerRadius * 2.2, outerRadius * 2.2, 1, 1);
+  if (!options?.vertical) {
+    geo.rotateX(-Math.PI / 2);
+  }
+  const baseColor = new THREE.Color(colorHex);
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: baseColor.clone() },
+      uProgress: { value: 0.0 },
+      uIntensity: { value: 0.0 },
+      uIsLight: { value: 0.0 },
+      uIsRim: { value: options?.isRim ? 1.0 : 0.0 },
+    },
+    vertexShader: SHOCKWAVE_VERTEX_SHADER,
+    fragmentShader: SHOCKWAVE_FRAGMENT_SHADER,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.renderOrder = options?.renderOrder ?? 8;
+  return { mesh, material, baseColor, opacity: 0 };
 }
 
 export interface DrumKitHandles {
@@ -969,42 +1058,21 @@ function createDrumShellUnit(
     }
   }
 
-  // Impact ripple ring
-  const rippleGeo = new THREE.RingGeometry(r * 0.22, r * 0.86, 48);
-  rippleGeo.rotateX(-Math.PI / 2);
-  const baseColor = new THREE.Color(layout.colorHex);
-  const rippleMat = new THREE.MeshBasicMaterial({
-    color: baseColor.clone(),
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const rippleMesh = new THREE.Mesh(rippleGeo, rippleMat);
-  rippleMesh.position.y = 0.006;
-  rippleMesh.renderOrder = 8;
-  g.add(rippleMesh);
-  rippleByPiece[hitPieceId] = { mesh: rippleMesh, material: rippleMat, baseColor };
+  // Soft acoustic shockwave ripple on drum head
+  const rippleHandle = createSoftShockwaveRipple(r * 0.96, layout.colorHex, { renderOrder: 8 });
+  rippleHandle.mesh.position.y = 0.006;
+  g.add(rippleHandle.mesh);
+  rippleByPiece[hitPieceId] = rippleHandle;
 
-  // Add separate rimshot ripple ring on snare hoop
+  // Separate soft rimshot wave around snare hoop
   if (layout.id === 'snare') {
-    const rimRippleGeo = new THREE.RingGeometry(r * 0.88, r * 1.08, 48);
-    rimRippleGeo.rotateX(-Math.PI / 2);
-    const rimColor = new THREE.Color(DRUM_PIECES_LAYOUT.rimshot.colorHex);
-    const rimRippleMat = new THREE.MeshBasicMaterial({
-      color: rimColor.clone(),
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
+    const rimHandle = createSoftShockwaveRipple(r * 1.12, DRUM_PIECES_LAYOUT.rimshot.colorHex, {
+      isRim: true,
+      renderOrder: 9,
     });
-    const rimRippleMesh = new THREE.Mesh(rimRippleGeo, rimRippleMat);
-    rimRippleMesh.position.y = 0.016;
-    rimRippleMesh.renderOrder = 9;
-    g.add(rimRippleMesh);
-    rippleByPiece.rimshot = { mesh: rimRippleMesh, material: rimRippleMat, baseColor: rimColor };
+    rimHandle.mesh.position.y = 0.016;
+    g.add(rimHandle.mesh);
+    rippleByPiece.rimshot = rimHandle;
   }
 
   // Silence unused param warnings cleanly
@@ -1252,22 +1320,14 @@ export function buildDrumKitMesh(
     kickGroup.add(rod);
   }
 
-  // Kick ripple ring on batter head
-  const kickRippleGeo = new THREE.RingGeometry(0.045, 0.23, 48);
-  const kickColor = new THREE.Color(DRUM_PIECES_LAYOUT.kick.colorHex);
-  const kickRippleMat = new THREE.MeshBasicMaterial({
-    color: kickColor.clone(),
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
+  // Kick soft shockwave on batter head
+  const kickRippleHandle = createSoftShockwaveRipple(0.24, DRUM_PIECES_LAYOUT.kick.colorHex, {
+    vertical: true,
+    renderOrder: 8,
   });
-  const kickRippleMesh = new THREE.Mesh(kickRippleGeo, kickRippleMat);
-  kickRippleMesh.position.z = KICK_DEPTH * 0.5 + 0.006;
-  kickRippleMesh.renderOrder = 8;
-  kickGroup.add(kickRippleMesh);
-  rippleByPiece.kick = { mesh: kickRippleMesh, material: kickRippleMat, baseColor: kickColor };
+  kickRippleHandle.mesh.position.z = KICK_DEPTH * 0.5 + 0.006;
+  kickGroup.add(kickRippleHandle.mesh);
+  rippleByPiece.kick = kickRippleHandle;
 
   root.add(kickGroup);
 
@@ -1531,25 +1591,15 @@ export function buildDrumKitMesh(
   hhClutch.position.y = 0.022;
   hihatTopGroup.add(hhClutch);
 
-  // Ripple ring for closed & open hi-hat
-  const hhRippleGeo = new THREE.RingGeometry(0.045, 0.19, 48);
-  hhRippleGeo.rotateX(-Math.PI / 2);
-  const hhClosedColor = new THREE.Color(DRUM_PIECES_LAYOUT['hihat-closed'].colorHex);
-  const hhRippleMat = new THREE.MeshBasicMaterial({
-    color: hhClosedColor.clone(),
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
+  // Soft shockwave for closed, open & pedal hi-hat
+  const hhRippleHandle = createSoftShockwaveRipple(0.20, DRUM_PIECES_LAYOUT['hihat-closed'].colorHex, {
+    renderOrder: 9,
   });
-  const hhRippleMesh = new THREE.Mesh(hhRippleGeo, hhRippleMat);
-  hhRippleMesh.position.y = 0.016;
-  hhRippleMesh.renderOrder = 9;
-  hihatTopGroup.add(hhRippleMesh);
-  rippleByPiece['hihat-closed'] = { mesh: hhRippleMesh, material: hhRippleMat, baseColor: hhClosedColor };
-  rippleByPiece['hihat-open'] = { mesh: hhRippleMesh, material: hhRippleMat, baseColor: hhClosedColor };
-  rippleByPiece['hihat-pedal'] = { mesh: hhRippleMesh, material: hhRippleMat, baseColor: hhClosedColor };
+  hhRippleHandle.mesh.position.y = 0.016;
+  hihatTopGroup.add(hhRippleHandle.mesh);
+  rippleByPiece['hihat-closed'] = hhRippleHandle;
+  rippleByPiece['hihat-open'] = hhRippleHandle;
+  rippleByPiece['hihat-pedal'] = hhRippleHandle;
 
   hihatTopGroup.position.y = 0.012;
   hihatPivot.add(hihatTopGroup);
@@ -1624,26 +1674,16 @@ export function buildDrumKitMesh(
     wingnut.position.y = bellHeight + 0.02;
     pivot.add(wingnut);
 
-    // Ripple ring
-    const rippleGeo = new THREE.RingGeometry(layout.radius * 0.22, layout.radius * 0.92, 48);
-    rippleGeo.rotateX(-Math.PI / 2);
-    const baseColor = new THREE.Color(layout.colorHex);
-    const rippleMat = new THREE.MeshBasicMaterial({
-      color: baseColor.clone(),
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
+    // Soft acoustic shockwave across cymbal bow
+    const rippleHandle = createSoftShockwaveRipple(layout.radius * 0.96, layout.colorHex, {
+      renderOrder: 9,
     });
-    const rippleMesh = new THREE.Mesh(rippleGeo, rippleMat);
-    rippleMesh.position.y = 0.014;
-    rippleMesh.renderOrder = 9;
-    pivot.add(rippleMesh);
-    rippleByPiece[pieceId] = { mesh: rippleMesh, material: rippleMat, baseColor };
+    rippleHandle.mesh.position.y = 0.014;
+    pivot.add(rippleHandle.mesh);
+    rippleByPiece[pieceId] = rippleHandle;
 
     if (key === 'ride') {
-      // Dedicated Ride Bell target hitbox + bright bell ripple
+      // Dedicated Ride Bell target hitbox + focused bell glow shockwave
       const bellHit = new THREE.Mesh(
         new THREE.SphereGeometry(bellRadius * 0.96, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
         new THREE.MeshBasicMaterial({ visible: false }),
@@ -1653,22 +1693,14 @@ export function buildDrumKitMesh(
       pivot.add(bellHit);
       hitMeshes.push(bellHit);
 
-      const bellRippleGeo = new THREE.RingGeometry(bellRadius * 0.4, bellRadius * 1.15, 36);
-      bellRippleGeo.rotateX(-Math.PI / 2);
-      const bellColor = new THREE.Color(DRUM_PIECES_LAYOUT['ride-bell'].colorHex);
-      const bellRippleMat = new THREE.MeshBasicMaterial({
-        color: bellColor.clone(),
-        transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      const bellRippleMesh = new THREE.Mesh(bellRippleGeo, bellRippleMat);
-      bellRippleMesh.position.y = bellHeight + 0.008;
-      bellRippleMesh.renderOrder = 10;
-      pivot.add(bellRippleMesh);
-      rippleByPiece['ride-bell'] = { mesh: bellRippleMesh, material: bellRippleMat, baseColor: bellColor };
+      const bellHandle = createSoftShockwaveRipple(
+        bellRadius * 1.45,
+        DRUM_PIECES_LAYOUT['ride-bell'].colorHex,
+        { renderOrder: 10 },
+      );
+      bellHandle.mesh.position.y = bellHeight + 0.008;
+      pivot.add(bellHandle.mesh);
+      rippleByPiece['ride-bell'] = bellHandle;
     }
 
     cymbalPivots[key] = pivot;
@@ -1709,6 +1741,28 @@ export function buildDrumKitMesh(
     chromeMat.envMapIntensity = isLight ? 1.15 : 1.42;
     cymbalWarmMat.envMapIntensity = isLight ? 1.15 : 1.45;
     cymbalBrightMat.envMapIntensity = isLight ? 1.18 : 1.5;
+    const nextBlending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+    for (const [pieceId, handle] of Object.entries(rippleByPiece)) {
+      if (!handle) continue;
+      handle.material.uniforms.uIsLight.value = isLight ? 1.0 : 0.0;
+      if (handle.material.blending !== nextBlending) {
+        handle.material.blending = nextBlending;
+        handle.material.needsUpdate = true;
+      }
+      if (isLight) {
+        const darkTone =
+          pieceId.startsWith('hihat') || pieceId.startsWith('crash') || pieceId.startsWith('ride')
+            ? 0xc2410c
+            : pieceId === 'snare' || pieceId === 'rimshot'
+              ? 0x0369a1
+              : pieceId === 'kick'
+                ? 0xb45309
+                : 0x0f766e;
+        handle.material.uniforms.uColor.value.setHex(darkTone);
+      } else {
+        handle.material.uniforms.uColor.value.copy(handle.baseColor);
+      }
+    }
   };
   setTheme(theme);
 

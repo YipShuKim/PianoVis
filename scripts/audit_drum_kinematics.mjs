@@ -46,7 +46,11 @@ export {
 } from './scene/drums/DrumHands3D.ts';
 export {
   evaluatePedalKinematics,
-} from './scene/drums/DrumFeet3D.ts';`;
+} from './scene/drums/DrumFeet3D.ts';
+export {
+  MATCHED_GRIP_CONFIG,
+  buildStickInHandMatrix,
+} from './scene/drums/DrumDrummer3D.ts';`;
 
   await esbuild.build({
     stdin: {
@@ -93,6 +97,8 @@ async function runAudit() {
       getMatchedGripFulcrumLocal,
       computeHandWorldFromStick,
       evaluatePedalKinematics,
+      MATCHED_GRIP_CONFIG,
+      buildStickInHandMatrix,
     } = mod;
 
     let maxStickTipErr = 0;
@@ -447,6 +453,89 @@ async function runAudit() {
       `Expected relaxed elbow (${approxElbowY.toFixed(3)}m) strictly below shoulder (${shoulderY.toFixed(3)}m)`,
     );
 
+    // 11. Verify textbook matched grip directly against public/models/drums/drummer.glb finger joints
+    const glbBuf = fs.readFileSync(path.join(repoRoot, 'public/models/drums/drummer.glb'));
+    const glbJsonLen = glbBuf.readUInt32LE(12);
+    const glbJson = JSON.parse(glbBuf.subarray(20, 20 + glbJsonLen).toString('utf8'));
+    assert.ok(MATCHED_GRIP_CONFIG.fulcrumLocal.z > 0, 'Stick fulcrum must sit on palm +Z side');
+    assert.ok(MATCHED_GRIP_CONFIG.palmExitLocal.z > 0, 'Stick palm exit must sit on palm +Z side');
+
+    const gripMetrics = {};
+    const axX = new THREE.Vector3(1, 0, 0);
+    const axY = new THREE.Vector3(0, 1, 0);
+    const axZ = new THREE.Vector3(0, 0, 1);
+    const makeJoint = (nm) => {
+      const n = glbJson.nodes.find((x) => x.name === nm);
+      assert.ok(n, `Missing GLB hand joint ${nm}`);
+      const o = new THREE.Object3D();
+      if (n.translation) o.position.fromArray(n.translation);
+      if (n.rotation) o.quaternion.fromArray(n.rotation);
+      return o;
+    };
+    const rotJoint = (o, ax, rad) => o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, rad));
+    const distLine = (p, a, d) => p.distanceTo(a.clone().addScaledVector(d, p.clone().sub(a).dot(d)));
+
+    for (const isLeft of [true, false]) {
+      const side = isLeft ? 'Left' : 'Right';
+      const s = isLeft ? -1 : 1;
+      const hand = new THREE.Object3D();
+      hand.scale.setScalar(0.94);
+      const chain = (parts) => {
+        let par = hand;
+        return parts.map((pt) => {
+          const j = makeJoint(`${side}Hand${pt}`);
+          par.add(j);
+          par = j;
+          return j;
+        });
+      };
+      const T = chain(['Thumb1', 'Thumb2', 'Thumb3', 'Thumb4']);
+      const I = chain(['Index1', 'Index2', 'Index3', 'Index4']);
+      const M = chain(['Middle1', 'Middle2', 'Middle3', 'Middle4']);
+      const R = chain(['Ring1', 'Ring2', 'Ring3', 'Ring4']);
+      const P = chain(['Pinky1', 'Pinky2', 'Pinky3', 'Pinky4']);
+      const cfg = MATCHED_GRIP_CONFIG;
+      rotJoint(T[0], axZ, s * cfg.thumb.z);
+      rotJoint(T[0], axY, -s * cfg.thumb.y);
+      rotJoint(T[0], axX, cfg.thumb.x);
+      rotJoint(T[1], axX, cfg.thumb.x2);
+      rotJoint(T[2], axX, cfg.thumb.x3);
+      for (const [arr, ang] of [[I, cfg.index], [M, cfg.middle], [R, cfg.ring], [P, cfg.pinky]]) {
+        rotJoint(arr[0], axX, ang[0]);
+        rotJoint(arr[1], axX, ang[1]);
+        rotJoint(arr[2], axX, ang[2]);
+      }
+      const mHandInv = buildStickInHandMatrix(isLeft).clone().invert();
+      const hPos = new THREE.Vector3();
+      const hQuat = new THREE.Quaternion();
+      const hScl = new THREE.Vector3();
+      mHandInv.decompose(hPos, hQuat, hScl);
+      hand.position.copy(hPos);
+      hand.quaternion.copy(hQuat);
+      hand.updateMatrixWorld(true);
+
+      const stickOrigin = new THREE.Vector3(0, 0, 0);
+      const stickDirW = new THREE.Vector3(0, 0, -1);
+      const tTip = T[3].getWorldPosition(new THREE.Vector3());
+      const i2 = I[1].getWorldPosition(new THREE.Vector3());
+      const mTip = M[3].getWorldPosition(new THREE.Vector3());
+      const rTip = R[3].getWorldPosition(new THREE.Vector3());
+      const pTip = P[3].getWorldPosition(new THREE.Vector3());
+
+      const pinchCm = tTip.distanceTo(i2) * 100;
+      const mCm = distLine(mTip, stickOrigin, stickDirW) * 100;
+      const rCm = distLine(rTip, stickOrigin, stickDirW) * 100;
+      const pCm = distLine(pTip, stickOrigin, stickDirW) * 100;
+      assert.ok(pinchCm >= 1.2 && pinchCm <= 2.6, `${side} pinch ${pinchCm.toFixed(2)} cm outside [1.2, 2.6]`);
+      assert.ok(mCm <= 1.4 && rCm <= 1.4 && pCm <= 1.4, `${side} wrap too loose: M=${mCm.toFixed(2)} R=${rCm.toFixed(2)} P=${pCm.toFixed(2)} cm`);
+      gripMetrics[side.toLowerCase()] = {
+        pinchCm: Number(pinchCm.toFixed(2)),
+        middleCm: Number(mCm.toFixed(2)),
+        ringCm: Number(rCm.toFixed(2)),
+        pinkyCm: Number(pCm.toFixed(2)),
+      };
+    }
+
     console.log(
       JSON.stringify(
         {
@@ -467,6 +556,7 @@ async function runAudit() {
           toeToBatterGapCm: Number(toeToBatterGapCm.toFixed(2)),
           minSnareLegClearCm: Number(minSnareLegClearCm.toFixed(2)),
           minHiHatLegClearCm: Number(minHiHatLegClearCm.toFixed(2)),
+          gripMetrics,
           armSegmentsM: { upper: Number(armUpper.toFixed(3)), fore: Number(armFore.toFixed(3)) },
         },
         null,

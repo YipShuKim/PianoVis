@@ -30,13 +30,57 @@ export { evaluatePedalKinematics, type DrumFeetState };
 
 // Ready Player Me adult height is ~1.83 m; scale 0.94 -> ~1.72 m
 const DRUMMER_MODEL_SCALE = 0.94;
+const HEAD_HIDE_DISTANCE_M = 0.30;
+const PEDALS_TRANSLUCENT_OPACITY = 0.36;
+const _tmpScaleOne = new THREE.Vector3(1, 1, 1);
+
+/**
+ * Exact textbook American Matched Grip coordinates inside `RightHand`/`LeftHand` local space
+ * (+Y -> fingertips, +Z -> palm side, -Z -> back of hand, side*+X -> thumb/index side).
+ * Exported so `audit_drum_kinematics.mjs` verifies exact rigid-body grip fit directly against the GLB.
+ */
+export const MATCHED_GRIP_CONFIG = {
+  /** Pinch fulcrum between thumb pad & index middle knuckle (scaled by hand side X). */
+  fulcrumLocal: { x: 0.036, y: 0.105, z: 0.026 },
+  /** Butt-side shaft exit along pinky heel groove of the palm. */
+  palmExitLocal: { x: -0.022, y: 0.025, z: 0.034 },
+  /** Verified local bone curl angles (rad) wrapping tightly around a 14.4 mm 5A stick. */
+  thumb: { z: 0.25, y: -0.20, x: -0.14, x2: -0.10, x3: 0.05 },
+  index: [0.60, 1.42, 1.20] as readonly [number, number, number],
+  middle: [1.40, 0.94, 1.20] as readonly [number, number, number],
+  ring: [1.48, 1.02, 0.80] as readonly [number, number, number],
+  pinky: [1.48, 0.94, 0.70] as readonly [number, number, number],
+} as const;
+
+export function buildStickInHandMatrix(isLeft: boolean, modelScale = DRUMMER_MODEL_SCALE): THREE.Matrix4 {
+  const s = isLeft ? -1 : 1;
+  const pFulc = new THREE.Vector3(
+    s * MATCHED_GRIP_CONFIG.fulcrumLocal.x,
+    MATCHED_GRIP_CONFIG.fulcrumLocal.y,
+    MATCHED_GRIP_CONFIG.fulcrumLocal.z,
+  );
+  const pExit = new THREE.Vector3(
+    s * MATCHED_GRIP_CONFIG.palmExitLocal.x,
+    MATCHED_GRIP_CONFIG.palmExitLocal.y,
+    MATCHED_GRIP_CONFIG.palmExitLocal.z,
+  );
+  const stickFwdInHand = pFulc.clone().sub(pExit).normalize();
+  // Stick local -Z points from fulcrum to tip, so +Z points back toward butt
+  const stickZ = stickFwdInHand.clone().negate();
+  // Back of hand (-Z local) faces UP (+Y stick space) with subtle inward thumb-up tilt
+  const upHint = new THREE.Vector3(s * 0.28, 0.0, -0.96).normalize();
+  const stickX = new THREE.Vector3().crossVectors(upHint, stickZ).normalize();
+  const stickY = new THREE.Vector3().crossVectors(stickZ, stickX).normalize();
+  const mat = new THREE.Matrix4().makeBasis(stickX, stickY, stickZ);
+  mat.setPosition(pFulc.multiplyScalar(modelScale));
+  return mat;
+}
 // Hips sit slightly above throne cushion so thighs slope downward ~5-10 deg naturally
 const DRUMMER_HIP_OFFSET_Y = 0.105;
 
 // Exact footwear & segment dimensions measured from readyplayer.me.glb at scale 0.94
 const ANKLE_ABOVE_SOLE_M = (0.1264 + 0.0008) * DRUMMER_MODEL_SCALE; // 0.1196 m
 const ANKLE_TO_BALL_M = (0.0808 + 0.0418) * DRUMMER_MODEL_SCALE; // 0.1152 m
-const WRIST_TO_FULCRUM_M = 0.095 * DRUMMER_MODEL_SCALE;
 
 // Head/face mesh names hidden in first-person drummer POV
 const HEAD_MESH_NAMES = new Set([
@@ -127,9 +171,7 @@ const _midTarget = new THREE.Vector3();
 const _clampedTarget = new THREE.Vector3();
 const _d1 = new THREE.Vector3();
 const _d2 = new THREE.Vector3();
-const _stickFwd = new THREE.Vector3();
 const _stickUp = new THREE.Vector3();
-const _stickRight = new THREE.Vector3();
 const _pedalFwd = new THREE.Vector3();
 const _pedalNormal = new THREE.Vector3();
 const _pedalQuat = new THREE.Quaternion();
@@ -262,11 +304,27 @@ export class DrumDrummer3D {
   private readonly modelRoot = new THREE.Group();
   private rig: DrummerRig | null = null;
   private topMat: THREE.MeshStandardMaterial | null = null;
+  private readonly drummerMaterials: Array<{
+    mat: THREE.Material;
+    origTransparent: boolean;
+    origOpacity: number;
+    origDepthWrite: boolean;
+  }> = [];
+  private readonly handInStickLeft = buildStickInHandMatrix(true).invert();
+  private readonly handInStickRight = buildStickInHandMatrix(false).invert();
   private readonly disposables: Array<{ dispose: () => void }> = [];
   private readonly onLoaded?: () => void;
   private disposed = false;
   private loaded = false;
-  private hideHeadForPov = false;
+  private translucentForPedals = false;
+  private headCurrentlyVisible = true;
+  private readonly tmpHeadWorld = new THREE.Vector3();
+  private readonly tmpStickMat = new THREE.Matrix4();
+  private readonly tmpHandMat = new THREE.Matrix4();
+  private readonly tmpHandPos = new THREE.Vector3();
+  private readonly tmpHandQuat = new THREE.Quaternion();
+  private readonly tmpHandScale = new THREE.Vector3();
+  private readonly tmpParentQuat = new THREE.Quaternion();
 
   private kickBeats: number[] = [];
   private kickVels: number[] = [];
@@ -401,6 +459,14 @@ export class DrumDrummer3D {
                 sm.metalness = 0.04;
                 sm.needsUpdate = true;
               }
+            }
+            if (m && !this.drummerMaterials.some((e) => e.mat === m)) {
+              this.drummerMaterials.push({
+                mat: m,
+                origTransparent: m.transparent,
+                origOpacity: m.opacity,
+                origDepthWrite: m.depthWrite,
+              });
             }
           }
         }
@@ -593,9 +659,48 @@ export class DrumDrummer3D {
       // Suppress unused warning on hipsBindPos (kept clear that hips are re-anchored on throne)
       void hipsBindPos;
 
-      // Apply closed matched-grip finger curls around the drumstick shaft
-      curlHandTowardPalm(leftHandNode, leftMid1Node, leftBackHint, leftFingers, true);
-      curlHandTowardPalm(rightHandNode, rightMid1Node, rightBackHint, rightFingers, false);
+      // Textbook American matched grip: on BOTH hands local +X curls fingertips straight into +Z palm side.
+      const axisX = new THREE.Vector3(1, 0, 0);
+      const axisY = new THREE.Vector3(0, 1, 0);
+      const axisZ = new THREE.Vector3(0, 0, 1);
+      const rotLocal = (node: THREE.Object3D | undefined, axis: THREE.Vector3, rad: number) => {
+        if (!node) return;
+        node.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(axis, rad));
+      };
+      const applyMatchedGripCurls = (side: 'Left' | 'Right'): void => {
+        const s = side === 'Left' ? -1 : 1;
+        const cfg = MATCHED_GRIP_CONFIG;
+        // Thumb adducts inward along palm side pressing squarely against index middle knuckle over stick
+        const t1 = lookup(`${side}HandThumb1`);
+        const t2 = lookup(`${side}HandThumb2`);
+        const t3 = lookup(`${side}HandThumb3`);
+        rotLocal(t1, axisZ, s * cfg.thumb.z);
+        rotLocal(t1, axisY, -s * cfg.thumb.y);
+        rotLocal(t1, axisX, cfg.thumb.x);
+        rotLocal(t2, axisX, cfg.thumb.x2);
+        rotLocal(t3, axisX, cfg.thumb.x3);
+
+        // Index, middle, ring, pinky wrap tightly around 14.4 mm drumstick shaft
+        const fingerDefs: Array<[string, readonly [number, number, number]]> = [
+          ['Index', cfg.index],
+          ['Middle', cfg.middle],
+          ['Ring', cfg.ring],
+          ['Pinky', cfg.pinky],
+        ];
+        for (const [fn, angles] of fingerDefs) {
+          rotLocal(lookup(`${side}Hand${fn}1`), axisX, angles[0]);
+          rotLocal(lookup(`${side}Hand${fn}2`), axisX, angles[1]);
+          rotLocal(lookup(`${side}Hand${fn}3`), axisX, angles[2]);
+        }
+      };
+
+      void leftBackHint;
+      void rightBackHint;
+      void curlHandTowardPalm;
+
+      applyMatchedGripCurls('Left');
+      applyMatchedGripCurls('Right');
+      this.group.updateMatrixWorld(true);
 
       // Convert ONLY the ankle/lower-leg region (bind y < 0.35 m; hands/neck/chest are all >= 0.80 m
       // with zero crossing triangles) of Wolf3D_Body into dark matte sock material so no skin sliver
@@ -607,6 +712,12 @@ export class DrumDrummer3D {
         metalness: 0.02,
       });
       this.disposables.push(sockMat);
+      this.drummerMaterials.push({
+        mat: sockMat,
+        origTransparent: sockMat.transparent,
+        origOpacity: sockMat.opacity,
+        origDepthWrite: sockMat.depthWrite,
+      });
       this.modelRoot.traverse((obj: THREE.Object3D) => {
         if (!(obj as THREE.SkinnedMesh).isSkinnedMesh) return;
         const sm = obj as THREE.SkinnedMesh;
@@ -644,7 +755,8 @@ export class DrumDrummer3D {
         this.disposables.push(splitGeo);
       });
 
-      this.setHeadVisibility(!this.hideHeadForPov);
+      this.setHeadVisibility(true);
+      this.applyTranslucentMode();
       this.loaded = true;
       this.group.updateMatrixWorld(true);
       this.onLoaded?.();
@@ -656,11 +768,27 @@ export class DrumDrummer3D {
   }
 
   private setHeadVisibility(visible: boolean): void {
-    if (!this.rig) return;
+    if (!this.rig || this.headCurrentlyVisible === visible) return;
+    this.headCurrentlyVisible = visible;
     for (const m of this.rig.headMeshes) {
       m.visible = visible;
     }
-    this.rig.head.node.scale.setScalar(visible ? 1.0 : 0.0001);
+  }
+
+  private applyTranslucentMode(): void {
+    const translucent = this.translucentForPedals;
+    for (const entry of this.drummerMaterials) {
+      const m = entry.mat;
+      const nextTrans = translucent ? true : entry.origTransparent;
+      const nextOp = translucent ? PEDALS_TRANSLUCENT_OPACITY : entry.origOpacity;
+      const nextDepth = translucent ? false : entry.origDepthWrite;
+      if (m.transparent !== nextTrans || m.depthWrite !== nextDepth || m.opacity !== nextOp) {
+        m.transparent = nextTrans;
+        m.opacity = nextOp;
+        m.depthWrite = nextDepth;
+        m.needsUpdate = true;
+      }
+    }
   }
 
   public isLoaded(): boolean {
@@ -719,8 +847,11 @@ export class DrumDrummer3D {
   }
 
   public setCameraPreset(preset: DrumCameraPreset): void {
-    this.hideHeadForPov = preset === 'first-person';
-    this.setHeadVisibility(!this.hideHeadForPov);
+    const wantTranslucent = preset === 'pedals';
+    if (this.translucentForPedals !== wantTranslucent) {
+      this.translucentForPedals = wantTranslucent;
+      this.applyTranslucentMode();
+    }
   }
 
   private getCurrentKickVelocity(currentBeat: number): number {
@@ -746,6 +877,7 @@ export class DrumDrummer3D {
     visible: boolean,
     kit: DrumKitHandles,
     sticks: DrumStickKinematics,
+    cameraWorldPos?: THREE.Vector3,
   ): boolean {
     this.group.visible = visible;
 
@@ -850,7 +982,17 @@ export class DrumDrummer3D {
     applyWorldDeltaFromBind(r.spine2, _euler.set(leanRad * 0.24, torsoTwist * 0.30, 0, 'YXZ'));
     applyWorldDeltaFromBind(r.neck, _euler.set(-leanRad * 0.55, -torsoTwist * 0.45, 0, 'YXZ'));
     applyWorldDeltaFromBind(r.head, _euler.set(-leanRad * 0.15, -torsoTwist * 0.2, 0, 'YXZ'));
-    this.setHeadVisibility(!this.hideHeadForPov);
+    this.group.updateMatrixWorld(true);
+
+    // Hide head ONLY when live camera is inside/very close to drummer's head (< 0.30 m).
+    // Dragging/orbiting away immediately restores the full head!
+    if (cameraWorldPos) {
+      r.head.node.getWorldPosition(this.tmpHeadWorld);
+      const distToHead = cameraWorldPos.distanceTo(this.tmpHeadWorld);
+      this.setHeadVisibility(distToHead >= HEAD_HIDE_DISTANCE_M);
+    } else {
+      this.setHeadVisibility(true);
+    }
 
     // Slight forward shoulder relaxation keeps elbows low & close to ribs
     applyWorldDeltaFromBind(r.leftShoulder, _euler.set(0.04, -0.06, 0, 'YXZ'));
@@ -994,43 +1136,44 @@ export class DrumDrummer3D {
     fulcrumQuat: THREE.Quaternion,
     isLeft: boolean,
   ): void {
-    // Stick local basis (-Z points to tip, +Y up out of stick, +X right)
-    _stickFwd.set(0, 0, -1).applyQuaternion(fulcrumQuat).normalize();
-    _stickUp.set(0, 1, 0).applyQuaternion(fulcrumQuat).normalize();
-    _stickRight.set(1, 0, 0).applyQuaternion(fulcrumQuat).normalize();
-
-    // Subtle ~12-15 deg ulnar deviation matched grip (palm angled naturally down-inward)
-    const inwardSign = isLeft ? 1 : -1;
-    _tmpC
-      .copy(_stickFwd)
-      .multiplyScalar(0.96)
-      .addScaledVector(_stickRight, inwardSign * 0.26)
-      .normalize();
-
-    // Pull wrist slightly behind fulcrum so curled fingers wrap dead-center around stick grip band
-    _tmpA
-      .copy(fulcrumPos)
-      .addScaledVector(_tmpC, -WRIST_TO_FULCRUM_M)
-      .addScaledVector(_stickUp, 0.008);
+    // Exact rigid-body hand target: T_hand_world = T_stick_world * invert(T_stick_in_hand)
+    this.tmpStickMat.compose(fulcrumPos, fulcrumQuat, _tmpScaleOne);
+    this.tmpHandMat.multiplyMatrices(
+      this.tmpStickMat,
+      isLeft ? this.handInStickLeft : this.handInStickRight,
+    );
+    this.tmpHandMat.decompose(this.tmpHandPos, this.tmpHandQuat, this.tmpHandScale);
 
     arm.node.getWorldPosition(_tmpB);
-    // Low relaxed drummer elbow: hangs below shoulder beside ribcage with gentle 12-18 deg flare
+    // Low relaxed drummer elbow: hangs below shoulder beside ribcage with gentle flare
     const elbowPole = _d1.set(isLeft ? -0.32 : 0.34, -0.93, 0.14).normalize();
-    computeTwoBoneMidPos(_tmpB, _tmpA, lenUpper, lenFore, elbowPole, _midTarget, _clampedTarget);
+    computeTwoBoneMidPos(
+      _tmpB,
+      this.tmpHandPos,
+      lenUpper,
+      lenFore,
+      elbowPole,
+      _midTarget,
+      _clampedTarget,
+    );
 
     _d2.subVectors(_midTarget, _tmpB).normalize();
     applyAlignedDirection(arm, _d2, _worldUp);
 
     foreArm.node.getWorldPosition(_tmpB);
-    _d2.subVectors(_tmpA, _tmpB).normalize();
+    _d2.subVectors(this.tmpHandPos, _tmpB).normalize();
+    _stickUp.set(0, 1, 0).applyQuaternion(fulcrumQuat).normalize();
     applyAlignedDirection(foreArm, _d2, _stickUp);
 
-    // Orient hand back normal upward with slight inward matched-grip angle
-    const handBackHint = _d2
-      .copy(_stickUp)
-      .addScaledVector(_stickRight, -inwardSign * 0.22)
-      .normalize();
-    applyAlignedDirection(hand, _tmpC, handBackHint);
+    // Assign exact hand world orientation so stick stays strictly locked in palm groove
+    if (hand.node.parent) {
+      hand.node.parent.updateMatrixWorld(true);
+      hand.node.parent.getWorldQuaternion(this.tmpParentQuat);
+      hand.node.quaternion.copy(this.tmpParentQuat.invert().multiply(this.tmpHandQuat));
+    } else {
+      hand.node.quaternion.copy(this.tmpHandQuat);
+    }
+    hand.node.updateMatrixWorld(true);
   }
 
   public dispose(): void {

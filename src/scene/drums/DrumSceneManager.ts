@@ -30,151 +30,7 @@ const CAMERA_PITCH_MAX = 1.52;
 const CAMERA_DIST_MIN = 0.65;
 const CAMERA_DIST_MAX = 6.5;
 const CLICK_DRAG_THRESHOLD_PX = 6;
-// Compact time-based lookahead (~0.85 s over 0.42 m => ~0.49 m/s crisp studio drop)
-const HIGHWAY_LOOKAHEAD_BASE_SEC = 0.85;
-const HIGHWAY_DROP_HEIGHT_M = 0.42;
-const HIGHWAY_MAX_PER_PIECE = 2;
-const HIGHWAY_MAX_TOTAL_MARKERS = 10;
-const FOCUS_BLOOM_MAX_SLOTS = 12;
-const SPARKLE_POOL_SIZE = 72;
-
-const _UP_AXIS = new THREE.Vector3(0, 1, 0);
-
-const COMET_VERTEX_SHADER = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const COMET_FRAGMENT_SHADER = /* glsl */ `
-  precision mediump float;
-  uniform vec3 uColor;
-  uniform float uOpacity;
-  uniform float uIsLight;
-  varying vec2 vUv;
-
-  void main() {
-    if (uOpacity <= 0.002) discard;
-    float u = vUv.x * 2.0 - 1.0;
-    float v = vUv.y;
-
-    // Slim soft vertical waist (~2.2 cm visual width inside 4.4 cm quad)
-    float coreX = exp(-u * u * 18.0);
-    // Bright white-hot droplet bead at head (v ~ 0.14)
-    float head = exp(-pow((v - 0.12) / 0.11, 2.0)) * exp(-u * u * 9.5);
-    // Smooth fading tail stretching upward (~11 cm visual tail)
-    float tailMask = smoothstep(0.02, 0.14, v) * smoothstep(1.0, 0.72, v);
-    float tail = exp(-max(0.0, v - 0.12) * 3.1) * tailMask * coreX;
-
-    float energy = clamp(head * 1.05 + tail * 0.72, 0.0, 1.0);
-    float alpha = energy * uOpacity;
-    if (alpha <= 0.004) discard;
-
-    vec3 darkCol = mix(uColor, vec3(1.0, 0.99, 0.96), clamp(head * 0.78, 0.0, 0.85));
-    vec3 lightCol = mix(uColor * 0.82, uColor, clamp(head * 0.55, 0.0, 0.55));
-    vec3 finalCol = mix(darkCol, lightCol, uIsLight);
-    gl_FragColor = vec4(finalCol, alpha);
-  }
-`;
-
-const FOCUS_BLOOM_VERTEX_SHADER = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const FOCUS_BLOOM_FRAGMENT_SHADER = /* glsl */ `
-  precision mediump float;
-  uniform vec3 uColor;
-  uniform float uOpacity;
-  uniform float uFrac;
-  uniform float uIsLight;
-  varying vec2 vUv;
-
-  void main() {
-    if (uOpacity <= 0.002) discard;
-    vec2 p = vUv * 2.0 - 1.0;
-    float r = length(p);
-    if (r > 1.0) discard;
-
-    float softHalo = exp(-r * r * 8.5) * smoothstep(1.0, 0.65, r);
-    float pinpoint = exp(-r * r * 36.0) * (1.0 - uFrac * 0.55);
-    float alpha = clamp((softHalo * 0.62 + pinpoint * 0.58) * uOpacity, 0.0, 0.85);
-    if (alpha <= 0.004) discard;
-
-    vec3 darkCol = mix(uColor, vec3(1.0, 0.98, 0.93), clamp(pinpoint * 0.65, 0.0, 0.72));
-    vec3 lightCol = mix(uColor * 0.78, uColor, clamp(pinpoint * 0.45, 0.0, 0.45));
-    gl_FragColor = vec4(mix(darkCol, lightCol, uIsLight), alpha);
-  }
-`;
-
-const SPARKLE_VERTEX_SHADER = /* glsl */ `
-  attribute float aAlpha;
-  attribute float aSize;
-  attribute vec3 aColor;
-  varying float vAlpha;
-  varying vec3 vColor;
-  void main() {
-    vAlpha = aAlpha;
-    vColor = aColor;
-    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = clamp(aSize * (360.0 / max(0.35, -mvPos.z)), 2.0, 26.0);
-    gl_Position = projectionMatrix * mvPos;
-  }
-`;
-
-const SPARKLE_FRAGMENT_SHADER = /* glsl */ `
-  precision mediump float;
-  varying float vAlpha;
-  varying vec3 vColor;
-  void main() {
-    if (vAlpha <= 0.004) discard;
-    vec2 p = gl_PointCoord * 2.0 - 1.0;
-    float r = length(p);
-    if (r > 1.0) discard;
-    float glow = exp(-r * r * 9.0);
-    float star = exp(-abs(p.x) * 8.0) * exp(-abs(p.y) * 2.2) + exp(-abs(p.y) * 8.0) * exp(-abs(p.x) * 2.2);
-    float mask = clamp((glow * 0.78 + star * 0.34) * smoothstep(1.0, 0.62, r), 0.0, 1.0);
-    gl_FragColor = vec4(vColor, mask * vAlpha);
-  }
-`;
-
-interface CometDropSlot {
-  group: THREE.Group;
-  mat: THREE.ShaderMaterial;
-}
-
-interface FocusBloomSlot {
-  mesh: THREE.Mesh;
-  mat: THREE.ShaderMaterial;
-}
-
-interface SparkleParticle {
-  active: boolean;
-  ageSec: number;
-  durationSec: number;
-  px: number;
-  py: number;
-  pz: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  baseSize: number;
-  r: number;
-  g: number;
-  b: number;
-}
-
-function getHighwayVisualGroup(piece: DrumPieceId): string {
-  if (piece === 'hihat-closed' || piece === 'hihat-open' || piece === 'hihat-pedal') return 'hihat';
-  if (piece === 'ride' || piece === 'ride-bell') return 'ride';
-  if (piece === 'snare' || piece === 'rimshot') return 'snare';
-  return piece;
-}
+// Clean studio stage: no 3D airborne falling drops/sparkles; subtle surface shockwaves only.
 
 interface CymbalWobbleState {
   phase: number;
@@ -283,22 +139,7 @@ export class DrumSceneManager {
   private readonly rimLight: THREE.DirectionalLight;
   private readonly fillLight: THREE.DirectionalLight;
 
-  // 3D studio VFX: dual-cross comet light-drops, surface focus blooms & sparkle pool
-  private readonly highwayGroup = new THREE.Group();
-  private readonly cometPool: CometDropSlot[] = [];
-  private readonly cometPlaneGeo: THREE.PlaneGeometry;
-  private readonly focusBloomPool: FocusBloomSlot[] = [];
-  private readonly focusBloomGeo: THREE.PlaneGeometry;
 
-  private readonly sparkleGeo: THREE.BufferGeometry;
-  private readonly sparkleMat: THREE.ShaderMaterial;
-  private readonly sparklePoints: THREE.Points;
-  private readonly sparklePosArr = new Float32Array(SPARKLE_POOL_SIZE * 3);
-  private readonly sparkleColArr = new Float32Array(SPARKLE_POOL_SIZE * 3);
-  private readonly sparkleAlphaArr = new Float32Array(SPARKLE_POOL_SIZE);
-  private readonly sparkleSizeArr = new Float32Array(SPARKLE_POOL_SIZE);
-  private readonly sparkles: SparkleParticle[] = [];
-  private sparkleCursor = 0;
 
   private readonly resizeObserver: ResizeObserver;
   private readonly raycaster = new THREE.Raycaster();
@@ -503,96 +344,7 @@ export class DrumSceneManager {
       },
     };
 
-    // Pooled dual-cross comet light-drops + surface focus blooms (zero RingGeometry)
-    this.highwayGroup.name = 'DrumNoteHighway';
-    this.cometPlaneGeo = new THREE.PlaneGeometry(0.044, 0.145, 1, 1);
-    this.cometPlaneGeo.translate(0, 0.145 * 0.5 - 0.014, 0);
-    for (let i = 0; i < HIGHWAY_MAX_TOTAL_MARKERS; i++) {
-      const mat = new THREE.ShaderMaterial({
-        uniforms: {
-          uColor: { value: new THREE.Color(0xffffff) },
-          uOpacity: { value: 0 },
-          uIsLight: { value: 0 },
-        },
-        vertexShader: COMET_VERTEX_SHADER,
-        fragmentShader: COMET_FRAGMENT_SHADER,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-      });
-      const group = new THREE.Group();
-      const planeA = new THREE.Mesh(this.cometPlaneGeo, mat);
-      const planeB = new THREE.Mesh(this.cometPlaneGeo, mat);
-      planeB.rotation.y = Math.PI / 2;
-      planeA.renderOrder = 14;
-      planeB.renderOrder = 14;
-      group.add(planeA, planeB);
-      group.visible = false;
-      this.highwayGroup.add(group);
-      this.cometPool.push({ group, mat });
-    }
 
-    this.focusBloomGeo = new THREE.PlaneGeometry(0.125, 0.125, 1, 1);
-    this.focusBloomGeo.rotateX(-Math.PI / 2);
-    for (let i = 0; i < FOCUS_BLOOM_MAX_SLOTS; i++) {
-      const mat = new THREE.ShaderMaterial({
-        uniforms: {
-          uColor: { value: new THREE.Color(0xffffff) },
-          uOpacity: { value: 0 },
-          uFrac: { value: 1 },
-          uIsLight: { value: 0 },
-        },
-        vertexShader: FOCUS_BLOOM_VERTEX_SHADER,
-        fragmentShader: FOCUS_BLOOM_FRAGMENT_SHADER,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-      });
-      const mesh = new THREE.Mesh(this.focusBloomGeo, mat);
-      mesh.visible = false;
-      mesh.renderOrder = 12;
-      this.highwayGroup.add(mesh);
-      this.focusBloomPool.push({ mesh, mat });
-    }
-    this.scene.add(this.highwayGroup);
-
-    // Pooled delicate shimmer sparkle particles
-    this.sparkleGeo = new THREE.BufferGeometry();
-    this.sparkleGeo.setAttribute('position', new THREE.BufferAttribute(this.sparklePosArr, 3));
-    this.sparkleGeo.setAttribute('aColor', new THREE.BufferAttribute(this.sparkleColArr, 3));
-    this.sparkleGeo.setAttribute('aAlpha', new THREE.BufferAttribute(this.sparkleAlphaArr, 1));
-    this.sparkleGeo.setAttribute('aSize', new THREE.BufferAttribute(this.sparkleSizeArr, 1));
-    this.sparkleMat = new THREE.ShaderMaterial({
-      vertexShader: SPARKLE_VERTEX_SHADER,
-      fragmentShader: SPARKLE_FRAGMENT_SHADER,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    this.sparklePoints = new THREE.Points(this.sparkleGeo, this.sparkleMat);
-    this.sparklePoints.frustumCulled = false;
-    this.sparklePoints.renderOrder = 15;
-    this.sparklePoints.visible = false;
-    for (let i = 0; i < SPARKLE_POOL_SIZE; i++) {
-      this.sparkles.push({
-        active: false,
-        ageSec: 0,
-        durationSec: 0.36,
-        px: 0,
-        py: 0,
-        pz: 0,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        baseSize: 0.04,
-        r: 1,
-        g: 1,
-        b: 1,
-      });
-    }
-    this.scene.add(this.sparklePoints);
 
     // Apply initial third-person framing immediately
     this.applyCameraPreset('third-person', true);
@@ -753,26 +505,6 @@ export class DrumSceneManager {
 
     this.kit.setTheme(theme);
     this.drummer.setTheme(theme);
-    const isLight = theme === 'light';
-    const nextBlending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
-    for (const c of this.cometPool) {
-      c.mat.uniforms.uIsLight.value = isLight ? 1.0 : 0.0;
-      if (c.mat.blending !== nextBlending) {
-        c.mat.blending = nextBlending;
-        c.mat.needsUpdate = true;
-      }
-    }
-    for (const b of this.focusBloomPool) {
-      b.mat.uniforms.uIsLight.value = isLight ? 1.0 : 0.0;
-      if (b.mat.blending !== nextBlending) {
-        b.mat.blending = nextBlending;
-        b.mat.needsUpdate = true;
-      }
-    }
-    if (this.sparkleMat.blending !== nextBlending) {
-      this.sparkleMat.blending = nextBlending;
-      this.sparkleMat.needsUpdate = true;
-    }
     this.requestRender();
   }
 
@@ -835,10 +567,7 @@ export class DrumSceneManager {
 
   public triggerHit(piece: DrumPieceId, velocity = 0.85, limb?: DrumLimb): void {
     const vel = Math.max(0.15, Math.min(1.0, velocity));
-    this.rippleStates[piece] = { ageSec: 0, durationSec: 0.36, intensity: vel };
-    if (vel >= 0.35 && piece !== 'kick' && piece !== 'hihat-pedal') {
-      this.spawnImpactSparkles(piece, 'center', vel);
-    }
+    this.rippleStates[piece] = { ageSec: 0, durationSec: 0.32, intensity: vel };
 
     if (piece === 'kick' || limb === 'RF') {
       this.drummer.triggerManualKick();
@@ -890,73 +619,7 @@ export class DrumSceneManager {
       }
       delete this.rippleStates[pieceId as DrumPieceId];
     }
-    for (let i = 0; i < SPARKLE_POOL_SIZE; i++) {
-      this.sparkles[i].active = false;
-      this.sparkleAlphaArr[i] = 0;
-    }
-    (this.sparkleGeo.getAttribute('aAlpha') as THREE.BufferAttribute).needsUpdate = true;
-    this.sparklePoints.visible = false;
     this.lastManualKey = '';
-  }
-
-  private getThemePieceColorHex(piece: DrumPieceId): number {
-    if (this.currentTheme === 'light') {
-      if (piece.startsWith('hihat') || piece.startsWith('crash') || piece.startsWith('ride')) {
-        return 0xc2410c;
-      }
-      if (piece === 'snare' || piece === 'rimshot') return 0x0369a1;
-      if (piece === 'kick') return 0xb45309;
-      return 0x0f766e;
-    }
-    return DRUM_PIECES_LAYOUT[piece]?.colorHex ?? 0xfbbf24;
-  }
-
-  private spawnImpactSparkles(
-    piece: DrumPieceId,
-    stickZone: 'center' | 'edge' | 'bell' | 'rim',
-    velocity: number,
-  ): void {
-    const target = getStrikeTarget(piece, stickZone);
-    const count = Math.min(10, Math.max(6, Math.round(5 + velocity * 5)));
-    const col = new THREE.Color(this.getThemePieceColorHex(piece));
-    if (this.currentTheme === 'dark') {
-      col.lerp(new THREE.Color(0xfff7e6), 0.42);
-    }
-
-    const tangentA = new THREE.Vector3(1, 0, 0);
-    if (Math.abs(target.normal.dot(tangentA)) > 0.9) tangentA.set(0, 0, 1);
-    tangentA.cross(target.normal).normalize();
-    const tangentB = new THREE.Vector3().crossVectors(target.normal, tangentA).normalize();
-
-    for (let k = 0; k < count; k++) {
-      const idx = this.sparkleCursor;
-      this.sparkleCursor = (this.sparkleCursor + 1) % SPARKLE_POOL_SIZE;
-      const sp = this.sparkles[idx];
-      const ang = (k / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.55;
-      const speedOut = (0.11 + Math.random() * 0.12) * (0.75 + velocity * 0.45);
-      const speedUp = (0.14 + Math.random() * 0.16) * (0.75 + velocity * 0.45);
-
-      sp.active = true;
-      sp.ageSec = 0;
-      sp.durationSec = 0.30 + Math.random() * 0.12;
-      sp.px = target.position.x + target.normal.x * 0.008;
-      sp.py = target.position.y + target.normal.y * 0.008;
-      sp.pz = target.position.z + target.normal.z * 0.008;
-      sp.vx =
-        (tangentA.x * Math.cos(ang) + tangentB.x * Math.sin(ang)) * speedOut +
-        target.normal.x * speedUp;
-      sp.vy =
-        (tangentA.y * Math.cos(ang) + tangentB.y * Math.sin(ang)) * speedOut +
-        target.normal.y * speedUp;
-      sp.vz =
-        (tangentA.z * Math.cos(ang) + tangentB.z * Math.sin(ang)) * speedOut +
-        target.normal.z * speedUp;
-      sp.baseSize = 0.030 + Math.random() * 0.022;
-      sp.r = col.r;
-      sp.g = col.g;
-      sp.b = col.b;
-    }
-    this.sparklePoints.visible = true;
   }
 
   public updateState(
@@ -1045,10 +708,7 @@ export class DrumSceneManager {
           if (prevTrig === undefined || Math.abs(prevTrig - p.startBeat) > 0.01) {
             this.triggeredBeatIndex.set(p.noteId, p.startBeat);
             const vel = Math.max(0.25, Math.min(1.0, p.velocity ?? 0.8));
-            this.rippleStates[p.piece] = { ageSec: 0, durationSec: 0.36, intensity: vel };
-            if (vel >= 0.35 && p.piece !== 'kick' && p.piece !== 'hihat-pedal') {
-              this.spawnImpactSparkles(p.piece, p.stickZone ?? 'center', vel);
-            }
+            this.rippleStates[p.piece] = { ageSec: 0, durationSec: 0.32, intensity: vel };
             if (p.piece === 'crash-left') this.exciteCymbal('crash-left', vel * 0.20);
             else if (p.piece === 'crash-right') this.exciteCymbal('crash-right', vel * 0.20);
             else if (p.piece === 'ride' || p.piece === 'ride-bell') this.exciteCymbal('ride', vel * 0.10);
@@ -1083,63 +743,13 @@ export class DrumSceneManager {
         delete this.rippleStates[pieceId as DrumPieceId];
       } else {
         const u = st.ageSec / st.durationSec;
-        const fade = Math.pow(1 - u, 1.45) * st.intensity;
-        const intensity = Math.min(this.currentTheme === 'light' ? 0.88 : 0.92, fade * 0.92);
+        const fade = Math.pow(1 - u, 1.55) * st.intensity;
+        const intensity = Math.min(this.currentTheme === 'light' ? 0.65 : 0.68, fade * 0.68);
         handle.opacity = intensity;
         handle.material.uniforms.uProgress.value = u;
         handle.material.uniforms.uIntensity.value = intensity;
-        handle.mesh.scale.setScalar(0.82 + u * 0.34);
+        handle.mesh.scale.setScalar(0.84 + u * 0.30);
         effectsAnimating = true;
-      }
-    }
-
-    // Step shimmer sparkle particles (strictly zeroed when paused)
-    if (this.sparklePoints.visible) {
-      let anySparkle = false;
-      const drag = Math.exp(-dt * 4.2);
-      for (let i = 0; i < SPARKLE_POOL_SIZE; i++) {
-        const sp = this.sparkles[i];
-        if (!sp.active) {
-          this.sparkleAlphaArr[i] = 0;
-          continue;
-        }
-        if (!isPlaying && this.lastManualKey === '') {
-          sp.active = false;
-          this.sparkleAlphaArr[i] = 0;
-          continue;
-        }
-        sp.ageSec += dt;
-        if (sp.ageSec >= sp.durationSec) {
-          sp.active = false;
-          this.sparkleAlphaArr[i] = 0;
-          continue;
-        }
-        anySparkle = true;
-        sp.px += sp.vx * dt;
-        sp.py += sp.vy * dt;
-        sp.pz += sp.vz * dt;
-        sp.vx *= drag;
-        sp.vy = sp.vy * drag - 0.16 * dt;
-        sp.vz *= drag;
-        const u = sp.ageSec / sp.durationSec;
-        const base = i * 3;
-        this.sparklePosArr[base] = sp.px;
-        this.sparklePosArr[base + 1] = sp.py;
-        this.sparklePosArr[base + 2] = sp.pz;
-        this.sparkleColArr[base] = sp.r;
-        this.sparkleColArr[base + 1] = sp.g;
-        this.sparkleColArr[base + 2] = sp.b;
-        this.sparkleAlphaArr[i] = Math.pow(1 - u, 1.75) * (this.currentTheme === 'light' ? 0.85 : 0.92);
-        this.sparkleSizeArr[i] = sp.baseSize * (1.0 - u * 0.45);
-      }
-      if (anySparkle) {
-        (this.sparkleGeo.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
-        (this.sparkleGeo.getAttribute('aColor') as THREE.BufferAttribute).needsUpdate = true;
-        (this.sparkleGeo.getAttribute('aAlpha') as THREE.BufferAttribute).needsUpdate = true;
-        (this.sparkleGeo.getAttribute('aSize') as THREE.BufferAttribute).needsUpdate = true;
-        effectsAnimating = true;
-      } else {
-        this.sparklePoints.visible = false;
       }
     }
 
@@ -1171,6 +781,9 @@ export class DrumSceneManager {
       isPlaying,
       this.latestSettings.showSticks,
     );
+    // Smooth camera easing first so drummer head distance uses current frame's camera position
+    const camAnimating = this.stepCamera(dt);
+
     const drummerVisible = this.latestSettings.showHands || this.latestSettings.showFeet;
     const drummerAnim = this.drummer.update(
       dt,
@@ -1180,15 +793,10 @@ export class DrumSceneManager {
       drummerVisible,
       this.kit,
       this.sticks.state,
+      this.camera.position,
     );
     const handsAnim = drummerAnim;
     const feetAnim = false;
-
-    // Step 3D descending comet light-drops & focus blooms (frozen in place when paused)
-    this.updateNoteHighway(currentBeat, bpm);
-
-    // Smooth camera easing
-    const camAnimating = this.stepCamera(dt);
 
     // Render frame
     this.renderer.render(this.scene, this.camera);
@@ -1204,82 +812,7 @@ export class DrumSceneManager {
     }
   }
 
-  private updateNoteHighway(currentBeat: number, effectiveBpm: number): void {
-    const show = Boolean(this.latestSettings.showNoteHighway);
-    this.highwayGroup.visible = show;
-    if (!show) return;
 
-    const lookaheadSec =
-      HIGHWAY_LOOKAHEAD_BASE_SEC / Math.max(0.4, this.latestSettings.highwaySpeed || 1);
-    const safeBpm = Math.max(30, effectiveBpm || 120);
-    const lookaheadBeats = lookaheadSec * (safeBpm / 60);
-    const isLight = this.currentTheme === 'light';
-    const tmpTarget = { position: new THREE.Vector3(), normal: new THREE.Vector3() };
-
-    const countByVisualPiece = new Map<string, number>();
-    const bloomSeen = new Set<string>();
-    let usedComets = 0;
-    let usedBlooms = 0;
-
-    for (let i = 0; i < this.latestPlans.length; i++) {
-      if (usedComets >= HIGHWAY_MAX_TOTAL_MARKERS && usedBlooms >= FOCUS_BLOOM_MAX_SLOTS) break;
-      const p = this.latestPlans[i];
-      if (p.piece === 'kick' || p.piece === 'hihat-pedal') continue;
-
-      const delta = p.startBeat - currentBeat;
-      if (delta < -0.02 || delta > lookaheadBeats) continue;
-
-      const visualGroup = getHighwayVisualGroup(p.piece);
-      const prevCount = countByVisualPiece.get(visualGroup) ?? 0;
-      const wantComet =
-        usedComets < HIGHWAY_MAX_TOTAL_MARKERS && prevCount < HIGHWAY_MAX_PER_PIECE;
-      const wantBloom =
-        usedBlooms < FOCUS_BLOOM_MAX_SLOTS && !bloomSeen.has(visualGroup);
-      if (!wantComet && !wantBloom) continue;
-
-      getStrikeTarget(p.piece, p.stickZone ?? 'center', tmpTarget);
-      const frac = Math.max(0, Math.min(1, delta / lookaheadBeats));
-      const displayColorHex = this.getThemePieceColorHex(p.piece);
-
-      if (wantComet) {
-        countByVisualPiece.set(visualGroup, prevCount + 1);
-        const slot = this.cometPool[usedComets++];
-        slot.group.position
-          .copy(tmpTarget.position)
-          .addScaledVector(tmpTarget.normal, frac * HIGHWAY_DROP_HEIGHT_M + 0.008);
-        slot.group.quaternion.setFromUnitVectors(_UP_AXIS, tmpTarget.normal);
-        const dropScale = 0.88 + frac * 0.24;
-        slot.group.scale.set(dropScale, 0.85 + frac * 0.25, dropScale);
-        slot.mat.uniforms.uColor.value.setHex(displayColorHex);
-        slot.mat.uniforms.uIsLight.value = isLight ? 1.0 : 0.0;
-        const opacity = (1.0 - frac * 0.42) * (isLight ? 0.90 : 0.92);
-        slot.mat.uniforms.uOpacity.value = Math.min(0.95, opacity);
-        slot.group.visible = true;
-      }
-
-      if (wantBloom) {
-        bloomSeen.add(visualGroup);
-        const bSlot = this.focusBloomPool[usedBlooms++];
-        bSlot.mesh.position
-          .copy(tmpTarget.position)
-          .addScaledVector(tmpTarget.normal, 0.003);
-        bSlot.mesh.quaternion.setFromUnitVectors(_UP_AXIS, tmpTarget.normal);
-        bSlot.mesh.scale.setScalar(0.68 + frac * 0.56);
-        bSlot.mat.uniforms.uColor.value.setHex(displayColorHex);
-        bSlot.mat.uniforms.uFrac.value = frac;
-        bSlot.mat.uniforms.uIsLight.value = isLight ? 1.0 : 0.0;
-        bSlot.mat.uniforms.uOpacity.value = (1.0 - frac * 0.62) * (isLight ? 0.72 : 0.78);
-        bSlot.mesh.visible = true;
-      }
-    }
-
-    for (let i = usedComets; i < HIGHWAY_MAX_TOTAL_MARKERS; i++) {
-      this.cometPool[i].group.visible = false;
-    }
-    for (let i = usedBlooms; i < FOCUS_BLOOM_MAX_SLOTS; i++) {
-      this.focusBloomPool[i].mesh.visible = false;
-    }
-  }
 
   private stepCamera(dt: number): boolean {
     const rate = 1 - Math.exp(-dt * 9.5);
@@ -1562,12 +1095,6 @@ export class DrumSceneManager {
     this.kit.dispose();
     this.sticks.dispose();
     this.drummer.dispose();
-    this.cometPlaneGeo.dispose();
-    for (const c of this.cometPool) c.mat.dispose();
-    this.focusBloomGeo.dispose();
-    for (const b of this.focusBloomPool) b.mat.dispose();
-    this.sparkleGeo.dispose();
-    this.sparkleMat.dispose();
     this.stageGeo.dispose();
     this.stageMat.dispose();
     this.envRT.dispose();

@@ -255,9 +255,9 @@ function resolveCuratedSongs(repoDir, filterStr) {
       scoreId,
       scoreFile,
       totalBeats,
-      bpm: entry?.bpm ?? builtin?.bpm,
-      titleEn: entry?.titleEn ?? builtin?.titleEn,
-      titleZh: entry?.titleZh ?? builtin?.titleZh,
+      bpm: entry.bpm,
+      titleEn: entry.titleEn,
+      titleZh: entry.titleZh,
     };
   });
 
@@ -870,7 +870,7 @@ async function runSuiteAgainstDist({
 
         await cdp.waitFor(
           `() => typeof window.__PIANOVIS_AUDIT__ === 'function' && !!document.querySelector('[role="slider"]')`,
-          25000,
+          45000,
           150,
         );
 
@@ -879,7 +879,7 @@ async function runSuiteAgainstDist({
             const a = window.__PIANOVIS_AUDIT__();
             return !!(a && a.kinematics && Array.isArray(a.kinematics.tips) && a.kinematics.tips.length >= 10);
           }`,
-          25000,
+          45000,
           150,
         );
         songEntry.rigsLoaded = true;

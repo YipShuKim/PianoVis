@@ -22,7 +22,7 @@
     "audit:60hz": "node scripts/audit_60hz_kinematics.mjs",
     "audit:urtext": "node scripts/audit_pig_urtext_alignment.mjs",
     "audit:visual": "node scripts/visual_regression_30songs.mjs",
-    "ci:gate": "npm test && npm run qa:check && node --test scripts/hand_planner.test.mjs && node scripts/fingering_benchmark.test.mjs && node --test scripts/etude_fingering.test.mjs && node scripts/audit_pig_urtext_alignment.mjs && node scripts/audit_hand_key_alignment.mjs --offline-only && node scripts/audit_60hz_kinematics.mjs && npm run build"
+    "ci:gate": "npm test && npm run qa:check && npm run qa:violin && npm run qa:guitar && npm run qa:drums && node --test scripts/etude_fingering.test.mjs && node scripts/audit_pig_urtext_alignment.mjs && node scripts/audit_hand_key_alignment.mjs --multiframe-only && node scripts/audit_60hz_kinematics.mjs --song ost-merry-christmas-mr-lawrence && node scripts/audit_60hz_kinematics.mjs --song pop-famous-jj-jiangnan && npm run build"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",

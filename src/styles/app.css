@@ -32,12 +32,11 @@
   --ink: #1c1d22;
   --ink-muted: #5a5d68;
 
-  --font-display: 'HarmonyOS_Medium', 'HarmonyOS_Regular', 'HarmonyOS Sans SC', 'HarmonyOS Sans',
-    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --font-serif: 'HarmonyOS_Medium', 'HarmonyOS_Regular', 'HarmonyOS Sans SC', Georgia, 'Songti SC',
-    serif;
-  --font-sans: 'HarmonyOS_Regular', 'HarmonyOS Sans SC', 'HarmonyOS Sans', -apple-system,
-    BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-display: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  --font-serif: 'Inter', 'Noto Sans SC', Georgia, 'Songti SC', serif;
+  --font-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --font-mono: 'SF Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
 
   --radius-sm: 8px;

@@ -24,12 +24,15 @@ const MANIFEST_PATH = path.join(DIST_DIR, 'scores-manifest.json');
 const MAX_ENTRY_JS_BYTES = 650 * 1024;
 const MAX_ENTRY_CSS_BYTES = 300 * 1024;
 
+// Google Fonts official China CDN (fonts.googleapis.cn / fonts.gstatic.cn) is allowed for web fonts.
+// Block inaccessible .com font hosts and unreliable s1.hdslb.com font links.
 const FORBIDDEN_CDN_HOSTS = [
   'cdn.jsdelivr.net',
   'unpkg.com',
   'cdnjs.cloudflare.com',
   'fonts.googleapis.com',
   'fonts.gstatic.com',
+  's1.hdslb.com',
   'esm.sh',
 ];
 

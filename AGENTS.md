@@ -7,7 +7,7 @@
 - **分支与工作区**：改动在独立分支或独立工作树中完成（按当前操作系统习惯组织路径，不绑定具体系统目录）。合并并打完发布标签后，将临时工作树切回该发布标签（分离 HEAD）或移除临时工作树，并删除已合并的本地分支，同时同步 `master`。
 - **发布标签（`vYYYY.M.D.P`）**：每次正式合并 `master` 并部署上线时，按 `vYYYY.M.D.P`（月、日无前导零，当天首版 `P=0`，同日多次发布递增 `P`，如 `v2026.12.21.0`）给 `master` 合并提交打附注标签并推送，严禁移动或覆盖已发布标签。先打标签再在该标签提交上执行 `npm run build` 与部署，使网页底部、`SettingsDrawer` 与 `<meta name="pianovis-version">` 显示的版本号与线上提交完全一致。
 - **提交与署名**：提交信息用 `英文类型(范围): 中文简述`。提交说明、作者信息、PR 标题与正文、代码注释及公开文档中，严禁出现非本人共同作者署名（如 `Co-Authored-By`）或自动生成工具的名称与标识，也不写入服务器路径、本机绝对路径或个人私有信息。
-- **全自托管与路由**：乐谱、Salamander 钢琴音频（MP3）、三维模型与字体全部自托管，禁止外链外部内容分发网络（CDN）。曲目地址统一为 `/song/<原名外语或英语或拼音>`，不保留旧编号映射；误访问路径提供得体说明页，禁用简陋 404 页。
+- **全自托管与路由**：乐谱、Salamander 钢琴音频（MP3）与三维模型全部自托管，除官方网页字体 CDN（`fonts.googleapis.cn` / `fonts.gstatic.cn`）外禁止外链其他外部内容分发网络（CDN）。曲目地址统一为 `/song/<原名外语或英语或拼音>`，不保留旧编号映射；误访问路径提供得体说明页，禁用简陋 404 页。
 - **禁止入库的生成物**：严禁提交 `public/previews/song-previews.v1.bin`、`public/scores-manifest.json` 或截图文件。所有单曲预览数据统一存在各自曲目 JSON（`public/scores/*.json`）第一行的 `preview` 字段，构建时由 Vite 自动打包。
 - **单曲预览生成避坑**：更新单曲预览图请直接执行 `node scripts/generate_song_previews.mjs --song <id>`，避免使用 `npm run generate:previews -- --song <id>`（部分终端会吞掉 `--` 导致全库重生成）。
 - **多乐器架构与代码复用**：拓展或维护小提琴等乐器前先读 [多乐器复用与架构规范](docs/MULTI_INSTRUMENT_ARCHITECTURE.md)。遵循“先复用再扩展”，直接参数化复用播放时钟、筛选状态与路由（`HomeFilterState` / `buildHomeUrl`）、播放底栏（`ControlBar`）、详情抽屉（`SongInfoDrawer`）、五线谱排版内核（`sheetEngraving`）及四层持久缓存；严禁在目录 TS 内联大段 `previewNotes`（封面预览统一构建期打包二进制 `.bin` 且不入库，目录数据走独立 `*-catalog-data` 分包）；必须采用记录 `sourceRepo`/`sourceFile` 的真实开源原谱（保留完整多音和弦与原版速度），并坚持网格实测顶点对齐、实录采样无峰直通总线、物理模型声画联动（暂停即静止）与真实持器人体工学第一视角。

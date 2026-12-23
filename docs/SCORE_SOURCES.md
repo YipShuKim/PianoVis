@@ -303,7 +303,7 @@ SOFTWARE.
 | 小提琴独奏实录多采样（15 音） | [`nbrosowsky/tonejs-instruments`](https://github.com/nbrosowsky/tonejs-instruments)（`samples/violin/`） | **CC-BY-3.0** | 自托管于 `public/audio/violin/`（`ATTRIBUTION.md`） |
 | 古典尼龙弦吉他实录多采样（18 音） | [`nbrosowsky/tonejs-instruments`](https://github.com/nbrosowsky/tonejs-instruments) / Freesound `11573__quartertone__classicalguitar-multisampled` | **CC-BY-3.0** | 自托管于 `public/audio/guitar/`（`ATTRIBUTION.md`） |
 | Salamander Drumkit 架子鼓实录多采样（20 音） | Alexander Holm / Rytmenpinne（[Internet Archive 原版归档](https://archive.org/details/SalamanderDrumkit) · SFZ：[`endolith/Salamander-Drumkit`](https://github.com/endolith/Salamander-Drumkit) · FLAC 镜像：[`studiorack/salamander-drumkit`](https://github.com/studiorack/salamander-drumkit)） | **CC-BY-SA-3.0** | 自托管于 `public/audio/drums/`（`ATTRIBUTION.md`） |
-| 鸿蒙字体（HarmonyOS Sans） | `s1.hdslb.com`（`regular.css` / `medium.css`） | **免费商用** | 网页界面与 3D 琴键文字，按需加载分片 `.woff2` |
+| Inter + 思源黑体（Noto Sans SC） | Google Fonts 官方中国 CDN（`fonts.googleapis.cn` / `fonts.gstatic.cn`） | **SIL OFL 1.1（免费商用）** | 网页界面与 3D 钢琴铭牌文字，按需加载 unicode-range 分片 `.woff2` |
 
 ---
 

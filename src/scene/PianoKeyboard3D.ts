@@ -473,7 +473,7 @@ export class PianoKeyboard3D {
       grad.addColorStop(0.5, '#ebd08a');
       grad.addColorStop(1, '#9e7c32');
       ctx.fillStyle = grad;
-      ctx.font = '600 88px "HarmonyOS_Medium", "HarmonyOS Sans SC", Georgia, serif';
+      ctx.font = '600 88px "Inter", "Noto Sans SC", Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.letterSpacing = '20px';

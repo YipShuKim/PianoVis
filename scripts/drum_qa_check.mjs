@@ -152,10 +152,16 @@ function runAudit() {
   const seenIntroEn = [];
   const seenTipsZh = [];
   const seenTipsEn = [];
+  const forbiddenRepoRe = /pianovis|original|generated|synthetic|self/i;
+
+  if (existsSync(path.join(ROOT, 'scripts', 'generate_drum_scores.mjs'))) {
+    errors.push('Procedural generator scripts/generate_drum_scores.mjs must not exist');
+  }
 
   let backingCount = 0;
   let pureCount = 0;
   let totalNotes = 0;
+  let totalBackingNotes = 0;
   let totalOffGrid = 0;
   let maxLimbConflicts = 0;
   let maxSameKey = 0;
@@ -248,11 +254,34 @@ function runAudit() {
       errors.push(`${entry.id}: totalBeats mismatch (catalog=${entry.totalBeats}, json=${payload.totalBeats})`);
     }
 
-    // Backing track alignment check
+    if (!entry.sourceRepo || !entry.sourceFile) {
+      errors.push(`${entry.id}: catalog entry must declare non-empty sourceRepo and sourceFile`);
+    } else if (forbiddenRepoRe.test(entry.sourceRepo)) {
+      errors.push(`${entry.id}: sourceRepo must reference an external real score source (got ${entry.sourceRepo})`);
+    }
+    if (!payload.sourceRepo || !payload.sourceFile) {
+      errors.push(`${entry.id}: score JSON must declare non-empty sourceRepo and sourceFile`);
+    } else if (payload.sourceRepo !== entry.sourceRepo || payload.sourceFile !== entry.sourceFile) {
+      errors.push(`${entry.id}: sourceRepo/sourceFile mismatch between catalog and JSON`);
+    }
+
+    // Backing track alignment check (prefer inline same-source backingNotes, fallback to external piano URL)
     if (entry.hasBackingTrack) {
       backingCount++;
-      if (!entry.backingPianoSongId || !entry.backingPianoScoreUrl) {
-        errors.push(`${entry.id}: backing song missing backingPianoSongId or backingPianoScoreUrl`);
+      if (Array.isArray(payload.backingNotes) && payload.backingNotes.length > 0) {
+        totalBackingNotes += payload.backingNotes.length;
+        for (const bn of payload.backingNotes) {
+          if (bn.midi < 21 || bn.midi > 108) {
+            errors.push(`${entry.id}: backing note MIDI ${bn.midi} out of piano range 21..108`);
+            break;
+          }
+          if (bn.startBeat < -0.05 || bn.startBeat > entry.totalBeats + 0.5) {
+            errors.push(`${entry.id}: backing note out of bounds (${bn.startBeat} vs ${entry.totalBeats})`);
+            break;
+          }
+        }
+      } else if (!entry.backingPianoSongId || !entry.backingPianoScoreUrl) {
+        errors.push(`${entry.id}: backing song missing inline backingNotes or backingPianoScoreUrl`);
       } else {
         const pianoPath = path.join(ROOT, 'public', entry.backingPianoScoreUrl.replace(/^\//, ''));
         if (!existsSync(pianoPath)) {
@@ -350,8 +379,8 @@ function runAudit() {
   }
 
   console.log('Drum QA Summary:');
-  console.log(`  Songs: ${allEntries.length} (${backingCount} with piano backing, ${pureCount} standalone)`);
-  console.log(`  Total hits: ${totalNotes}`);
+  console.log(`  Songs: ${allEntries.length} (${backingCount} with same-source backing, ${pureCount} solo)`);
+  console.log(`  Total hits: ${totalNotes} (backing notes: ${totalBackingNotes})`);
   console.log(`  Off-grid: ${totalOffGrid} (${totalNotes ? ((totalOffGrid / totalNotes) * 100).toFixed(3) : 0}%)`);
   console.log(`  Same-key duplicates: ${maxSameKey}`);
   console.log(`  Limb conflicts: ${maxLimbConflicts}`);

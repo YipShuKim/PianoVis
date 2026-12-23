@@ -1,21 +1,18 @@
 import type { DrumSongCatalogEntry } from '../../../types/drums';
 
-/**
- * Drum accompaniment charts for 15 classic Pop & Rock songs paired with synced piano backing.
- */
 export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
   {
     "id": "drm-pop-haikuo-tiankong",
     "slug": "haikuo-tiankong-drums",
     "instrument": "drums",
-    "titleZh": "海阔天空（架子鼓配鼓）",
-    "titleEn": "Boundless Oceans, Vast Skies (Drum Backing)",
+    "titleZh": "海阔天空",
+    "titleEn": "Boundless Oceans, Vast Skies",
     "composer": "Beyond",
     "category": "pop",
-    "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 72,
-    "tempoMarking": "Andante",
+    "difficulty": 6,
+    "difficultyLabel": "中级 6 级",
+    "bpm": 75,
+    "tempoMarking": "Andante 行板",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -27,59 +24,54 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 416,
-    "noteCount": 1313,
-    "description": "依原钢琴谱能量曲线编配，前奏克制留白，主歌敲击鼓边，副歌切换吊镲与宽阔军鼓反拍推进。",
+    "totalBeats": 472,
+    "noteCount": 1304,
+    "description": "Beyond《海阔天空》真实开源鼓谱，4/4 拍 · 75 BPM · 1304 次击打。",
     "techniqueFocus": [
-      "抒情摇滚动态分层",
-      "鼓边转全击军鼓",
-      "副歌吊镲推进"
+      "抒情摇滚重拍",
+      "开闭镲层次",
+      "情绪递进过门"
     ],
     "accentColor": "#f59e0b",
     "previewNotes": [],
     "scoreUrl": "/drum-scores/drm-pop-haikuo-tiankong.json",
-    "backingPianoSongId": "pop-famous-beyond-haikuo-tiankong",
-    "backingPianoScoreUrl": "/scores/pop-famous-beyond-haikuo-tiankong.json",
     "hasBackingTrack": true,
-    "grooveStyle": "粤语摇滚抒情 · Cantopop Power Ballad",
+    "grooveStyle": "ballad-rock",
     "kitPieces": [
+      "crash-right",
       "kick",
       "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
       "hihat-pedal",
+      "hihat-closed",
+      "crash-left",
       "tom-high",
       "tom-mid",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
+      "tom-floor"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-beyond-haikuo-tiankong.json",
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/188469/",
     "popularityScore": 99,
     "year": "1993",
-    "eraOrStyle": "粤语摇滚 · Cantopop Rock",
-    "detailedIntro": "Beyond 的经典摇滚名曲《海阔天空》以钢琴织体起兴，逐步积聚成开阔激昂的乐队音墙。这套鼓谱严格对齐站内钢琴谱 72 BPM 与 416 拍总时长，依据各小节密度与力度自动识别主歌、预副歌与高潮段落：开头轻触闭镲让钢琴旋律呼吸，进入副歌后用左/右吊镲与扎实底鼓撑起宽广的摇滚张力，尾声自然收束于最后一个和弦。",
+    "eraOrStyle": "粤语摇滚抒情",
+    "detailedIntro": "Beyond作品《海阔天空》（Boundless Oceans, Vast Skies，1993）粤语摇滚抒情鼓谱整理自吉他社公开乐队总谱（tab/188469/）；该谱面（drm-pop-haikuo-tiankong）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 4290 个伴奏音符。《海阔天空》采用 4/4 拍、速度 75 BPM，共 118 小节（约 6:18），收录 1304 次击打并涵盖右吊镲、底鼓、军鼓、踩镲踏板、闭镲、左吊镲、高音通鼓、中音通鼓、落地通鼓等 9 种鼓件。《海阔天空》在音乐表达上抒情摇滚慢板强调主歌留白与副歌吊镲推进的张力对比。",
     "practiceTips": [
-      "前奏和第一段主歌保持轻盈触击，让钢琴琶音与人声线条清晰浮出。",
-      "预副歌通鼓过门时注意拍速稳定，切忌因情绪升温提前抢拍。",
-      "副歌改用叮叮镲与开镲时控制音量比例，避免盖住伴奏和声层次。"
+      "《海阔天空》建议先以 70% 速度（约 53 BPM）放慢核对 4/4 拍下右吊镲、底鼓、军鼓的起落，再逐步提速至 75 BPM。",
+      "练习《海阔天空》第 1 至第 8 小节时可重点打磨抒情摇滚重拍、开闭镲层次、情绪递进过门，注意手腕自然回弹与肩部放松。",
+      "在《海阔天空》中调适“伴奏音量”并切至鼓手视角，可借 Beyond 原谱 4290 个伴奏音符提前预判情绪递进过门。"
     ]
   },
   {
     "id": "drm-pop-guanghui-suiyue",
     "slug": "guanghui-suiyue-drums",
     "instrument": "drums",
-    "titleZh": "光辉岁月（架子鼓配鼓）",
-    "titleEn": "Glorious Years (Drum Backing)",
+    "titleZh": "光辉岁月",
+    "titleEn": "Glorious Years",
     "composer": "Beyond",
     "category": "pop",
     "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 66,
-    "tempoMarking": "Adagio",
+    "difficultyLabel": "中级 5 级",
+    "bpm": 72,
+    "tempoMarking": "Andante 行板",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -91,695 +83,53 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 340,
-    "noteCount": 1117,
-    "description": "宽广稳健的 66 BPM 慢摇滚律动，搭配通鼓层层推进与厚实的副歌反拍。",
+    "totalBeats": 384,
+    "noteCount": 814,
+    "description": "Beyond《光辉岁月》真实开源鼓谱，4/4 拍 · 72 BPM · 814 次击打。",
     "techniqueFocus": [
-      "慢拍子时间感",
-      "通鼓过门连贯性",
-      "强弱呼吸控制"
+      "稳健八分律动",
+      "副歌吊镲推进",
+      "通鼓滚奏过门"
     ],
     "accentColor": "#f59e0b",
     "previewNotes": [],
     "scoreUrl": "/drum-scores/drm-pop-guanghui-suiyue.json",
-    "backingPianoSongId": "pop-famous-beyond-guanghui-suiyue",
-    "backingPianoScoreUrl": "/scores/pop-famous-beyond-guanghui-suiyue.json",
     "hasBackingTrack": true,
-    "grooveStyle": "慢板抒情摇滚 · Classic Rock Ballad",
+    "grooveStyle": "ballad-rock",
     "kitPieces": [
+      "hihat-closed",
+      "crash-right",
       "kick",
       "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
       "tom-high",
       "tom-mid",
-      "tom-floor",
       "crash-left",
-      "crash-right",
-      "ride"
+      "hihat-open"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-beyond-guanghui-suiyue.json",
-    "popularityScore": 95,
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/1348395/",
+    "popularityScore": 97,
     "year": "1990",
-    "eraOrStyle": "粤语摇滚 · Cantopop Rock",
-    "detailedIntro": "66 BPM 的慢速摇滚最考验鼓手对每一拍内部时值的耐心与把控。《光辉岁月》配鼓紧贴钢琴伴奏起伏，主歌采用克制的鼓边与闭镲稳住脉冲，乐句交界处填入从高音通鼓落向落地通鼓的抒情过门，高潮段落以饱满军鼓与交替吊镲烘托厚重的时代感。",
+    "eraOrStyle": "经典粤语摇滚",
+    "detailedIntro": "Beyond作品《光辉岁月》（Glorious Years，1990）经典粤语摇滚鼓谱整理自吉他社公开乐队总谱（tab/1348395/）；该谱面（drm-pop-guanghui-suiyue）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 5606 个伴奏音符。《光辉岁月》采用 4/4 拍、速度 72 BPM，共 96 小节（约 5:20），收录 814 次击打并涵盖闭镲、右吊镲、底鼓、军鼓、高音通鼓、中音通鼓、左吊镲、开镲等 8 种鼓件。《光辉岁月》在音乐表达上抒情摇滚慢板强调主歌留白与副歌吊镲推进的张力对比。",
     "practiceTips": [
-      "在心中细分八分音符或十六分音符，避免慢速军鼓反拍出现微弱拖拍。",
-      "每逢四小节或八小节过渡过门，提前准备双臂横向移动路径。",
-      "尝试关闭伴奏单练底鼓与军鼓骨架，确认律动自身稳如磐石。"
+      "《光辉岁月》建议先以 70% 速度（约 50 BPM）放慢核对 4/4 拍下闭镲、右吊镲、底鼓的起落，再逐步提速至 72 BPM。",
+      "练习《光辉岁月》第 1 至第 8 小节时可重点打磨稳健八分律动、副歌吊镲推进、通鼓滚奏过门，注意手腕自然回弹与肩部放松。",
+      "在《光辉岁月》中调适“伴奏音量”并切至鼓手视角，可借 Beyond 原谱 5606 个伴奏音符提前预判通鼓滚奏过门。"
     ]
   },
   {
-    "id": "drm-pop-guyongzhe",
-    "slug": "guyongzhe-drums",
+    "id": "drm-pop-buzai-youyu",
+    "slug": "buzai-youyu-drums",
     "instrument": "drums",
-    "titleZh": "孤勇者（架子鼓配鼓）",
-    "titleEn": "Lonely Warrior (Drum Backing)",
-    "composer": "陈奕迅 Eason Chan",
+    "titleZh": "不再犹豫",
+    "titleEn": "No Longer Hesitating",
+    "composer": "Beyond",
     "category": "pop",
     "difficulty": 6,
-    "difficultyLabel": "6 级",
-    "bpm": 65,
-    "tempoMarking": "Adagio",
-    "timeSignature": {
-      "numerator": 4,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 276,
-    "noteCount": 811,
-    "description": "由压抑低吟到骤然爆发的强对比叙事鼓组，副歌与钢琴低音切分紧密咬合。",
-    "techniqueFocus": [
-      "极弱到极强爆发",
-      "鬼音与重音对比",
-      "底鼓切分同步"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-guyongzhe.json",
-    "backingPianoSongId": "pop-eason-guyongzhe",
-    "backingPianoScoreUrl": "/scores/pop-eason-guyongzhe.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "现代叙事摇滚 · Dramatic Pop Rock",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
-      "tom-high",
-      "tom-mid",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-eason-guyongzhe.json",
-    "popularityScore": 96,
-    "year": "2021",
-    "eraOrStyle": "华语流行摇滚 · Mandopop Rock",
-    "detailedIntro": "《孤勇者》的魅力在于暗涌般的低沉主歌与骤然燃爆的副歌反差。本谱紧随原钢琴谱 276 拍的能量陡升，主歌压低踩镲并点缀轻柔鬼音，预副歌用连续推进引发张力，副歌第一拍双声部强力砸落吊镲与底鼓，让每句呐喊都获得干脆利落的节奏支撑。",
-    "practiceTips": [
-      "将主歌与副歌的落棒高度明确拉开，做出戏剧性的音量反差。",
-      "留意伴奏低音切分处新增的底鼓重音，确保右脚起落干净无多余粘连。",
-      "副歌前的大过门保持最后一颗军鼓与次小节底鼓的无缝衔接。"
-    ]
-  },
-  {
-    "id": "drm-pop-qifengle",
-    "slug": "qifengle-drums",
-    "instrument": "drums",
-    "titleZh": "起风了（架子鼓配鼓）",
-    "titleEn": "The Wind Rises (Drum Backing)",
-    "composer": "买辣椒也用券 Mai Lajiao",
-    "category": "pop",
-    "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 80,
-    "tempoMarking": "Andante",
-    "timeSignature": {
-      "numerator": 4,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 276,
-    "noteCount": 861,
-    "description": "灵动舒展的 80 BPM 流行律动，融入细腻鬼音与通透开镲，衬托起伏绵延的旋律。",
-    "techniqueFocus": [
-      "流行鬼音律动",
-      "轻盈踩镲层次",
-      "情绪递进过门"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-qifengle.json",
-    "backingPianoSongId": "pop-famous-qifengle",
-    "backingPianoScoreUrl": "/scores/pop-famous-qifengle.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "日系流行摇滚 · Melodic J-Pop Groove",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
-      "tom-high",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-qifengle.json",
-    "popularityScore": 93,
-    "year": "2017",
-    "eraOrStyle": "华语流行 · Mandopop",
-    "detailedIntro": "《起风了》以流动感十足的副歌线条深受喜爱。鼓谱针对 80 BPM 的抒情流行语汇做了细致设计：前奏轻巧留白，主歌用鼓边和低调踩镲托住节奏，副歌放开手腕引入鬼音与清亮叮叮镲，让鼓声如海风般推动整曲绵延前行。",
-    "practiceTips": [
-      "练习左手在二、四拍重音前后穿插轻声鬼音，保持棒尖贴近鼓皮。",
-      "过门不必过分密满，留出些许空气感更契合歌曲明亮怀旧的气质。",
-      "从闭镲过渡到开镲时，左脚抬起幅度要小而干脆。"
-    ]
-  },
-  {
-    "id": "drm-pop-jay-daoxiang",
-    "slug": "jay-daoxiang-drums",
-    "instrument": "drums",
-    "titleZh": "稻香（架子鼓配鼓）",
-    "titleEn": "Rice Field (Drum Backing)",
-    "composer": "周杰伦 Jay Chou",
-    "category": "pop",
-    "difficulty": 4,
-    "difficultyLabel": "4 级",
-    "bpm": 81,
-    "tempoMarking": "Andante",
-    "timeSignature": {
-      "numerator": 4,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 292,
-    "noteCount": 1067,
-    "description": "轻松愉悦的原声民谣律动，清脆鼓边与跳跃底鼓勾勒出温暖的夏日田园气息。",
-    "techniqueFocus": [
-      "轻松摇摆律动",
-      "鼓边音色控制",
-      "清爽短过门"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-jay-daoxiang.json",
-    "backingPianoSongId": "pop-famous-jay-daoxiang",
-    "backingPianoScoreUrl": "/scores/pop-famous-jay-daoxiang.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "民谣说唱流行 · Acoustic Folk Pop",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
-      "tom-high",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-jay-daoxiang.json",
-    "popularityScore": 94,
-    "year": "2008",
-    "eraOrStyle": "华语流行 · Mandopop",
-    "detailedIntro": "《稻香》温暖明快，鼓组编配追求弹性与松弛感而非厚重声浪。81 BPM 下右手保持轻快八分音符踩镲，左手灵活交替鼓边敲击与轻盈军鼓，辅以适度的鬼音切分和简洁通鼓短句，与钢琴伴奏交织出阳光明朗的律动画面。",
-    "practiceTips": [
-      "双肩放松、手腕自然弹性运棒，避免敲出僵硬生涩的机械感。",
-      "敲鼓边时将鼓棒后半段稳搭鼓皮，寻找清脆木质共振最佳甜点。",
-      "关注每逢副歌切入前的简短通鼓过渡，保持轻快跃动的表情。"
-    ]
-  },
-  {
-    "id": "drm-pop-jay-qilixiang",
-    "slug": "jay-qilixiang-drums",
-    "instrument": "drums",
-    "titleZh": "七里香（架子鼓配鼓）",
-    "titleEn": "Common Jasmine Orange (Drum Backing)",
-    "composer": "周杰伦 Jay Chou",
-    "category": "pop",
-    "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 75,
-    "tempoMarking": "Andante",
-    "timeSignature": {
-      "numerator": 4,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 328,
-    "noteCount": 1056,
-    "description": "温柔细腻的 75 BPM 抒情流行鼓谱，层次分明的鬼音与通鼓回旋完美承接诗意旋律。",
-    "techniqueFocus": [
-      "抒情鬼音装饰",
-      "踩镲叮叮镲切换",
-      "平稳乐句过渡"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-jay-qilixiang.json",
-    "backingPianoSongId": "pop-famous-jay-qilixiang",
-    "backingPianoScoreUrl": "/scores/pop-famous-jay-qilixiang.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "华语抒情流行 · Mandopop Ballad Groove",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
-      "tom-high",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-jay-qilixiang.json",
-    "popularityScore": 95,
-    "year": "2004",
-    "eraOrStyle": "华语流行 · Mandopop",
-    "detailedIntro": "《七里香》节奏舒缓却极富流动感。本谱在 75 BPM 上安排了从极轻踩镲与鼓边到丰满叮叮镲副歌的完整情绪弧线，细腻的十六分鬼音轻抚军鼓边缘，恰到好处的底鼓呼应让伴奏与鼓组融为一体。",
-    "practiceTips": [
-      "先单独打顺每一小节的底鼓与军鼓骨架，再叠加左手轻声鬼音。",
-      "切换到叮叮镲时将击点移向镲面中段，得到柔润明亮的长音。",
-      "在尾奏收束前逐渐收窄挥棒幅度，营造渐远余韵。"
-    ]
-  },
-  {
-    "id": "drm-pop-gem-guangnian",
-    "slug": "gem-guangnian-drums",
-    "instrument": "drums",
-    "titleZh": "光年之外（架子鼓配鼓）",
-    "titleEn": "Light Years Away (Drum Backing)",
-    "composer": "邓紫棋 G.E.M.",
-    "category": "pop",
-    "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 88,
-    "tempoMarking": "Andantino",
-    "timeSignature": {
-      "numerator": 4,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 340,
-    "noteCount": 1153,
-    "description": "富有电影空间感的 88 BPM 流行摇滚鼓谱，副歌厚实反拍与宽阔吊镲层层推送。",
-    "techniqueFocus": [
-      "宽阔摇滚反拍",
-      "力量控制与平衡",
-      "段落爆发衔接"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-gem-guangnian.json",
-    "backingPianoSongId": "pop-famous-gem-guangnian",
-    "backingPianoScoreUrl": "/scores/pop-famous-gem-guangnian.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "电影流行摇滚 · Cinematic Pop Rock",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
-      "tom-high",
-      "tom-mid",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-gem-guangnian.json",
-    "popularityScore": 92,
-    "year": "2016",
-    "eraOrStyle": "华语流行 · Mandopop",
-    "detailedIntro": "作为科幻电影主题曲，《光年之外》自带星际般的宏大景深。88 BPM 鼓谱紧扣原钢琴谱能量变化，前段用克制闭镲维持悬疑张力，副歌爆发时左/右吊镲交替绽放，底鼓与军鼓咬合强劲，营造开阔震撼的推进力。",
-    "practiceTips": [
-      "主歌保持稳定轻触，为副歌预留充沛的动态升级空间。",
-      "砸击左/右吊镲时顺势扫击边缘，让金属延音圆润不刺耳。",
-      "留意第三小节末至第四小节的通鼓起落，保持节奏重心不下沉。"
-    ]
-  },
-  {
-    "id": "drm-pop-beatles-hey-jude",
-    "slug": "beatles-hey-jude-drums",
-    "instrument": "drums",
-    "titleZh": "Hey Jude（架子鼓配鼓）",
-    "titleEn": "Hey Jude (Drum Backing)",
-    "composer": "The Beatles",
-    "category": "pop",
-    "difficulty": 4,
-    "difficultyLabel": "4 级",
-    "bpm": 74,
-    "tempoMarking": "Andante",
-    "timeSignature": {
-      "numerator": 4,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 332,
-    "noteCount": 1004,
-    "description": "致敬 Ringo Starr 极简却极具呼吸感的鼓乐美学，从轻柔伴奏一路渐强至合唱高潮。",
-    "techniqueFocus": [
-      "极简摇滚美学",
-      "长跨度渐强控制",
-      "松弛反拍质感"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-beatles-hey-jude.json",
-    "backingPianoSongId": "pop-famous-beatles-hey-jude",
-    "backingPianoScoreUrl": "/scores/pop-famous-beatles-hey-jude.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "经典英伦摇滚 · Classic British Rock",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
-      "tom-high",
-      "tom-mid",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-beatles-hey-jude.json",
-    "popularityScore": 95,
-    "year": "1968",
-    "eraOrStyle": "经典摇滚 · Classic Rock",
-    "detailedIntro": "《Hey Jude》是经典摇滚从寂静走向万人合唱的范本。鼓谱延续 Ringo Starr 朴实动人的律动理念：前段让钢琴安静叙事，中段稳步加入柔和反拍与温暖过门，越到后段越饱满昂扬，每一拍都充满人情味与凝聚力。",
-    "practiceTips": [
-      "追求军鼓稍微靠后一点的松弛感，体现经典老摇滚的醇厚温度。",
-      "不要过度添加复杂切分，用饱满稳定的大骨架带动全曲情绪。",
-      "感受整曲长达 332 拍的渐强坡度，避免过早耗尽音量余量。"
-    ]
-  },
-  {
-    "id": "drm-pop-lennon-imagine",
-    "slug": "lennon-imagine-drums",
-    "instrument": "drums",
-    "titleZh": "Imagine（架子鼓配鼓）",
-    "titleEn": "Imagine (Drum Backing)",
-    "composer": "John Lennon",
-    "category": "pop",
-    "difficulty": 3,
-    "difficultyLabel": "3 级",
-    "bpm": 76,
-    "tempoMarking": "Andante",
-    "timeSignature": {
-      "numerator": 4,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 228,
-    "noteCount": 719,
-    "description": "极其克制纯净的 76 BPM 慢板鼓谱，以轻触踩镲与鼓边衬托晶莹的钢琴分解和弦。",
-    "techniqueFocus": [
-      "极简弱奏控制",
-      "稳定鼓边敲击",
-      "呼吸感与留白"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-lennon-imagine.json",
-    "backingPianoSongId": "pop-famous-lennon-imagine",
-    "backingPianoScoreUrl": "/scores/pop-famous-lennon-imagine.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "温柔慢板摇滚 · Gentle Ballad Rock",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
-      "tom-high",
-      "tom-mid",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-lennon-imagine.json",
-    "popularityScore": 91,
-    "year": "1971",
-    "eraOrStyle": "经典流行 · Classic Pop",
-    "detailedIntro": "《Imagine》并不需要喧嚣的鼓声，而是需要如心跳般平稳温柔的支撑。本谱遵循“少即是多”的原则，全曲保持克制温暖的力度区间，在副歌处轻微拉开声场并点缀柔润吊镲，是初学到进阶鼓手练习动态收放的极佳曲目。",
-    "practiceTips": [
-      "将整体力度控制在 pp 至 mf 之间，细听自己鼓声是否与钢琴和弦融合。",
-      "利用鼓棒自然重力轻落踩镲，避免压紧手腕导致音色发硬。",
-      "把这首曲子当作“聆听伴奏”的专项训练，培养乐队合作意识。"
-    ]
-  },
-  {
-    "id": "drm-pop-ed-shape-of-you",
-    "slug": "ed-shape-of-you-drums",
-    "instrument": "drums",
-    "titleZh": "Shape of You（架子鼓配鼓）",
-    "titleEn": "Shape of You (Drum Backing)",
-    "composer": "Ed Sheeran",
-    "category": "pop",
-    "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 120,
-    "tempoMarking": "Allegretto",
-    "timeSignature": {
-      "numerator": 12,
-      "denominator": 8
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 402,
-    "noteCount": 652,
-    "description": "招牌式切分底鼓与木质鼓边交织的轻快舞曲律动，与原钢琴谱三连音摇曳感丝丝入扣。",
-    "techniqueFocus": [
-      "切分舞厅底鼓",
-      "三连音弹性感觉",
-      "干脆鼓边反拍"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-ed-shape-of-you.json",
-    "backingPianoSongId": "pop-famous-ed-shape-of-you",
-    "backingPianoScoreUrl": "/scores/pop-famous-ed-shape-of-you.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "现代流行舞厅 · Dancehall Pop Groove",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-pedal",
-      "tom-high",
-      "tom-mid",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-ed-shape-of-you.json",
-    "popularityScore": 94,
-    "year": "2017",
-    "eraOrStyle": "现代流行 · Contemporary Pop",
-    "detailedIntro": "《Shape of You》的标志性节奏源自加勒比舞厅律动：重拍与切分点紧密咬合，让人听见第一小节便忍不住跟着点头。本谱精准对齐站内钢琴谱 120 BPM 与 12/8 拍号结构，用清脆鼓边开场，副歌转为弹性十足的军鼓与踩镲，呈现极强的现代律动感。",
-    "practiceTips": [
-      "重点练熟底鼓在第一拍正拍、第二拍后半拍及第三拍切分位置的三点循环。",
-      "保持踩镲干脆短促，不要过度拖泥带水，突出舞蹈弹性。",
-      "副歌前注意与钢琴低音节奏同步落点，展现紧实利落的低频合力。"
-    ]
-  },
-  {
-    "id": "drm-pop-alan-faded",
-    "slug": "alan-faded-drums",
-    "instrument": "drums",
-    "titleZh": "Faded（架子鼓配鼓）",
-    "titleEn": "Faded (Drum Backing)",
-    "composer": "Alan Walker",
-    "category": "pop",
-    "difficulty": 4,
-    "difficultyLabel": "4 级",
-    "bpm": 90,
-    "tempoMarking": "Andantino",
-    "timeSignature": {
-      "numerator": 4,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 312,
-    "noteCount": 663,
-    "description": "从空灵闭镲铺垫切入强劲四四拍底鼓与反拍开镲，用原声架子鼓演绎电音 Drop 冲击力。",
-    "techniqueFocus": [
-      "四四拍稳定底鼓",
-      "反拍开镲咬合",
-      "电音 Drop 过门"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-alan-faded.json",
-    "backingPianoSongId": "pop-famous-alan-faded",
-    "backingPianoScoreUrl": "/scores/pop-famous-alan-faded.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "电音流行 · Melodic EDM Four-on-the-Floor",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
-      "tom-high",
-      "tom-mid",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-alan-faded.json",
-    "popularityScore": 93,
-    "year": "2015",
-    "eraOrStyle": "电子流行 · Electronic Pop",
-    "detailedIntro": "《Faded》将忧郁钢琴主线与宽广电音节拍结合得天衣无缝。本谱在 90 BPM 下先用安静均匀的踩镲营造漂浮感，随后逐层推高军鼓密度，在 Drop 高潮精准炸开“动次打次”四拍底鼓与清脆反拍开镲，极具舞台现场感染力。",
-    "practiceTips": [
-      "四拍底鼓力度务必均匀饱满，每一脚像电子鼓机一样稳准。",
-      "反拍开镲需与左脚精准同步闭收，打造干脆呼吸感。",
-      "预副歌渐强时由弱到强拉开层次，让 Drop 落拍更具释放感。"
-    ]
-  },
-  {
-    "id": "drm-pop-queen-bohemian",
-    "slug": "queen-bohemian-drums",
-    "instrument": "drums",
-    "titleZh": "Bohemian Rhapsody（架子鼓配鼓）",
-    "titleEn": "Bohemian Rhapsody (Drum Backing)",
-    "composer": "Queen",
-    "category": "pop",
-    "difficulty": 7,
-    "difficultyLabel": "7 级",
-    "bpm": 73,
-    "tempoMarking": "Andante",
-    "timeSignature": {
-      "numerator": 4,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 424,
-    "noteCount": 1138,
-    "description": "跨越抒情、歌剧急转、狂飙摇滚与温柔尾声的 424 拍戏剧化鼓组长卷。",
-    "techniqueFocus": [
-      "跨段落大幅动态切换",
-      "戏剧化吊镲爆发",
-      "高速通鼓长过门"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-queen-bohemian.json",
-    "backingPianoSongId": "pop-famous-queen-bohemian",
-    "backingPianoScoreUrl": "/scores/pop-famous-queen-bohemian.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "歌剧摇滚史诗 · Operatic Rock Epic",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
-      "tom-high",
-      "tom-mid",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-queen-bohemian.json",
-    "popularityScore": 95,
-    "year": "1975",
-    "eraOrStyle": "经典摇滚 · Classic Rock",
-    "detailedIntro": "皇后乐队的《波西米亚狂想曲》堪称摇滚史上最具戏剧张力的巨作。本谱紧跟站内钢琴谱 424 拍剧烈的能量起伏，完整呈现出从柔美抒情慢板到歌剧式骤停重音、再轰然切入狂暴摇滚段落、最后归于温柔宁静尾声的壮阔旅程。",
-    "practiceTips": [
-      "提前熟记全曲数次骤然静默与重新切入的节拍位置，做到收放如一。",
-      "高潮摇滚段避免紧绷僵硬，依靠手臂大肌肉自然甩动保持耐力。",
-      "在尾声处放慢心理节奏，用极柔和的叮叮镲和底鼓优雅收尾。"
-    ]
-  },
-  {
-    "id": "drm-pop-coldplay-viva",
-    "slug": "coldplay-viva-drums",
-    "instrument": "drums",
-    "titleZh": "Viva La Vida（架子鼓配鼓）",
-    "titleEn": "Viva La Vida (Drum Backing)",
-    "composer": "Coldplay",
-    "category": "pop",
-    "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 138,
-    "tempoMarking": "Allegretto",
+    "difficultyLabel": "中级 6 级",
+    "bpm": 132,
+    "tempoMarking": "Allegro 快板",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -792,57 +142,51 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "labelEn": "No Key (Percussion)"
     },
     "totalBeats": 552,
-    "noteCount": 1530,
-    "description": "标志性落地通鼓行进脉动与宽广四拍底鼓叠加，再现磅礴的管弦摇滚气势。",
+    "noteCount": 1558,
+    "description": "Beyond《不再犹豫》真实开源鼓谱，4/4 拍 · 132 BPM · 1558 次击打。",
     "techniqueFocus": [
-      "落地通鼓行进脉冲",
-      "138 BPM 四拍耐力",
-      "宏大副歌音色"
+      "高能驱动节奏",
+      "军鼓反拍切分",
+      "连续吊镲重音"
     ],
     "accentColor": "#f59e0b",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-coldplay-viva.json",
-    "backingPianoSongId": "pop-famous-coldplay-viva",
-    "backingPianoScoreUrl": "/scores/pop-famous-coldplay-viva.json",
+    "scoreUrl": "/drum-scores/drm-pop-buzai-youyu.json",
     "hasBackingTrack": true,
-    "grooveStyle": "管弦竞技场摇滚 · Orchestral Stadium Rock",
+    "grooveStyle": "classic-rock",
     "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-pedal",
-      "tom-high",
       "tom-mid",
-      "tom-floor",
+      "snare",
+      "kick",
+      "hihat-pedal",
       "crash-left",
-      "crash-right",
-      "ride"
+      "tom-floor",
+      "rimshot"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-coldplay-viva.json",
-    "popularityScore": 93,
-    "year": "2008",
-    "eraOrStyle": "另类摇滚 · Alternative Rock",
-    "detailedIntro": "《Viva La Vida》以昂扬紧凑的弦乐切分和战鼓般沉稳的打击脉冲风靡全球。138 BPM 下本谱在主歌巧妙采用落地通鼓配合四拍底鼓，副歌叠加明亮叮叮镲与厚实军鼓，完整呈现长达 552 拍的史诗推进。",
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/173426/",
+    "popularityScore": 92,
+    "year": "1991",
+    "eraOrStyle": "粤语硬摇滚",
+    "detailedIntro": "Beyond作品《不再犹豫》（No Longer Hesitating，1991）粤语硬摇滚鼓谱整理自吉他社公开乐队总谱（tab/173426/）；该谱面（drm-pop-buzai-youyu）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 5199 个伴奏音符。《不再犹豫》采用 4/4 拍、速度 132 BPM，共 138 小节（约 4:11），收录 1558 次击打并涵盖中音通鼓、军鼓、底鼓、踩镲踏板、左吊镲、落地通鼓、鼓边等 7 种鼓件。《不再犹豫》在音乐表达上经典摇滚强调厚实的军鼓反拍与稳定驱动的踩镲线条。",
     "practiceTips": [
-      "击打落地通鼓时尽量落于鼓皮中央偏外一点，获得饱满浑厚的定音鼓质感。",
-      "全曲速度较快且篇幅长，注意右脚踩锤放松利用回弹，节省体力。",
-      "每次进入副歌前的过渡短过门要利落有力，呼应弦乐切分重音。"
+      "《不再犹豫》建议先以 70% 速度（约 92 BPM）放慢核对 4/4 拍下中音通鼓、军鼓、底鼓的起落，再逐步提速至 132 BPM。",
+      "练习《不再犹豫》第 1 至第 8 小节时可重点打磨高能驱动节奏、军鼓反拍切分、连续吊镲重音，注意手腕自然回弹与肩部放松。",
+      "在《不再犹豫》中调适“伴奏音量”并切至鼓手视角，可借 Beyond 原谱 5199 个伴奏音符提前预判连续吊镲重音。"
     ]
   },
   {
-    "id": "drm-pop-adele-rolling-deep",
-    "slug": "adele-rolling-deep-drums",
+    "id": "drm-pop-jay-daoxiang",
+    "slug": "jay-daoxiang-drums",
     "instrument": "drums",
-    "titleZh": "Rolling in the Deep（架子鼓配鼓）",
-    "titleEn": "Rolling in the Deep (Drum Backing)",
-    "composer": "Adele",
+    "titleZh": "稻香",
+    "titleEn": "Rice Field",
+    "composer": "周杰伦",
     "category": "pop",
-    "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 100,
-    "tempoMarking": "Moderato",
+    "difficulty": 4,
+    "difficultyLabel": "初级 4 级",
+    "bpm": 80,
+    "tempoMarking": "Moderato 中板",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -854,58 +198,741 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 208,
-    "noteCount": 573,
-    "description": "极具侵略性的落地通鼓滚奏与厚重拍手式反拍，完美还原原曲炽热张力。",
+    "totalBeats": 228,
+    "noteCount": 632,
+    "description": "周杰伦《稻香》真实开源鼓谱，4/4 拍 · 80 BPM · 632 次击打。",
     "techniqueFocus": [
-      "落地通鼓强劲驱动",
-      "灵魂反拍重音",
-      "能量阶梯式爆发"
+      "轻盈摇摆踩镲",
+      "底鼓切分律动",
+      "松弛反拍控制"
     ],
     "accentColor": "#f59e0b",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-adele-rolling-deep.json",
-    "backingPianoSongId": "pop-famous-adele-rolling-deep",
-    "backingPianoScoreUrl": "/scores/pop-famous-adele-rolling-deep.json",
+    "scoreUrl": "/drum-scores/drm-pop-jay-daoxiang.json",
     "hasBackingTrack": true,
-    "grooveStyle": "灵魂流行跺脚律动 · Soul Stomp Groove",
+    "grooveStyle": "mandopop",
     "kitPieces": [
+      "snare",
+      "hihat-closed",
+      "kick",
+      "rimshot"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/1301331/",
+    "popularityScore": 96,
+    "year": "2008",
+    "eraOrStyle": "华语流行民谣",
+    "detailedIntro": "周杰伦作品《稻香》（Rice Field，2008）华语流行民谣鼓谱整理自吉他社公开乐队总谱（tab/1301331/）；该谱面（drm-pop-jay-daoxiang）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 1186 个伴奏音符。《稻香》采用 4/4 拍、速度 80 BPM，共 57 小节（约 2:51），收录 632 次击打并涵盖军鼓、闭镲、底鼓、鼓边等 4 种鼓件。《稻香》在音乐表达上华语流行编配讲究轻巧的底鼓切分与紧致克制的踩镲触感。",
+    "practiceTips": [
+      "《稻香》建议先以 70% 速度（约 56 BPM）放慢核对 4/4 拍下军鼓、闭镲、底鼓的起落，再逐步提速至 80 BPM。",
+      "练习《稻香》第 1 至第 8 小节时可重点打磨轻盈摇摆踩镲、底鼓切分律动、松弛反拍控制，注意手腕自然回弹与肩部放松。",
+      "在《稻香》中调适“伴奏音量”并切至鼓手视角，可借 周杰伦 原谱 1186 个伴奏音符提前预判松弛反拍控制。"
+    ]
+  },
+  {
+    "id": "drm-pop-mayday-juejiang",
+    "slug": "mayday-juejiang-drums",
+    "instrument": "drums",
+    "titleZh": "倔强",
+    "titleEn": "Stubborn",
+    "composer": "五月天",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "中级 5 级",
+    "bpm": 78,
+    "tempoMarking": "Andante 行板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 344,
+    "noteCount": 1415,
+    "description": "五月天《倔强》真实开源鼓谱，4/4 拍 · 78 BPM · 1415 次击打。",
+    "techniqueFocus": [
+      "全乐队总谱配合",
+      "副歌推力过渡",
+      "动态起伏控制"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-mayday-juejiang.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "pop-rock",
+    "kitPieces": [
+      "hihat-closed",
       "kick",
       "snare",
-      "rimshot",
       "hihat-open",
-      "hihat-pedal",
+      "rimshot",
+      "tom-mid",
+      "crash-right",
+      "crash-left",
+      "tom-high",
+      "tom-floor",
+      "ride"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/1404296/",
+    "popularityScore": 93,
+    "year": "2004",
+    "eraOrStyle": "华语流行摇滚",
+    "detailedIntro": "五月天作品《倔强》（Stubborn，2004）华语流行摇滚鼓谱整理自吉他社公开乐队总谱（tab/1404296/）；该谱面（drm-pop-mayday-juejiang）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 3908 个伴奏音符。《倔强》采用 4/4 拍、速度 78 BPM，共 86 小节（约 4:25），收录 1415 次击打并涵盖闭镲、底鼓、军鼓、开镲、鼓边、中音通鼓、右吊镲、左吊镲、高音通鼓、落地通鼓、叮叮镲等 11 种鼓件。《倔强》在音乐表达上流行摇滚乐队总谱强调鼓组与贝斯吉他重拍齐奏的整体推进。",
+    "practiceTips": [
+      "《倔强》建议先以 70% 速度（约 55 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 78 BPM。",
+      "练习《倔强》第 1 至第 8 小节时可重点打磨全乐队总谱配合、副歌推力过渡、动态起伏控制，注意手腕自然回弹与肩部放松。",
+      "在《倔强》中调适“伴奏音量”并切至鼓手视角，可借 五月天 原谱 3908 个伴奏音符提前预判动态起伏控制。"
+    ]
+  },
+  {
+    "id": "drm-pop-mayday-turan",
+    "slug": "mayday-turan-drums",
+    "instrument": "drums",
+    "titleZh": "突然好想你",
+    "titleEn": "Suddenly Missing You",
+    "composer": "五月天",
+    "category": "pop",
+    "difficulty": 4,
+    "difficultyLabel": "初级 4 级",
+    "bpm": 70,
+    "tempoMarking": "Andante 行板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 296,
+    "noteCount": 649,
+    "description": "五月天《突然好想你》真实开源鼓谱，4/4 拍 · 70 BPM · 649 次击打。",
+    "techniqueFocus": [
+      "慢板情绪铺垫",
+      "尾奏爆发式推进",
+      "踩镲细节变化"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-mayday-turan.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "ballad-rock",
+    "kitPieces": [
+      "crash-left",
+      "kick",
+      "hihat-closed",
+      "snare",
+      "crash-right",
+      "tom-high",
+      "tom-mid",
+      "tom-floor",
+      "hihat-open"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/19235/",
+    "popularityScore": 91,
+    "year": "2008",
+    "eraOrStyle": "抒情摇滚慢歌",
+    "detailedIntro": "五月天作品《突然好想你》（Suddenly Missing You，2008）抒情摇滚慢歌鼓谱整理自吉他社公开乐队总谱（tab/19235/）；该谱面（drm-pop-mayday-turan）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2857 个伴奏音符。《突然好想你》采用 4/4 拍、速度 70 BPM，共 74 小节（约 4:14），收录 649 次击打并涵盖左吊镲、底鼓、闭镲、军鼓、右吊镲、高音通鼓、中音通鼓、落地通鼓、开镲等 9 种鼓件。《突然好想你》在音乐表达上抒情摇滚慢板强调主歌留白与副歌吊镲推进的张力对比。",
+    "practiceTips": [
+      "《突然好想你》建议先以 70% 速度（约 49 BPM）放慢核对 4/4 拍下左吊镲、底鼓、闭镲的起落，再逐步提速至 70 BPM。",
+      "练习《突然好想你》第 1 至第 8 小节时可重点打磨慢板情绪铺垫、尾奏爆发式推进、踩镲细节变化，注意手腕自然回弹与肩部放松。",
+      "在《突然好想你》中调适“伴奏音量”并切至鼓手视角，可借 五月天 原谱 2857 个伴奏音符提前预判踩镲细节变化。"
+    ]
+  },
+  {
+    "id": "drm-pop-mayday-ganbei",
+    "slug": "mayday-ganbei-drums",
+    "instrument": "drums",
+    "titleZh": "干杯",
+    "titleEn": "Cheers",
+    "composer": "五月天",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "中级 5 级",
+    "bpm": 72,
+    "tempoMarking": "Andante 行板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 344,
+    "noteCount": 1067,
+    "description": "五月天《干杯》真实开源鼓谱，4/4 拍 · 72 BPM · 1067 次击打。",
+    "techniqueFocus": [
+      "前奏留白进入",
+      "叮叮镲持续驱动",
+      "段落转折过门"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-mayday-ganbei.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "pop-rock",
+    "kitPieces": [
+      "tom-mid",
+      "tom-floor",
+      "snare",
+      "kick",
+      "hihat-closed",
+      "hihat-open",
+      "tom-high",
+      "crash-right",
+      "crash-left",
+      "rimshot"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/1406080/",
+    "popularityScore": 90,
+    "year": "2011",
+    "eraOrStyle": "励志流行摇滚",
+    "detailedIntro": "五月天作品《干杯》（Cheers，2011）励志流行摇滚鼓谱整理自吉他社公开乐队总谱（tab/1406080/）；该谱面（drm-pop-mayday-ganbei）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2968 个伴奏音符。《干杯》采用 4/4 拍、速度 72 BPM，共 86 小节（约 4:47），收录 1067 次击打并涵盖中音通鼓、落地通鼓、军鼓、底鼓、闭镲、开镲、高音通鼓、右吊镲、左吊镲、鼓边等 10 种鼓件。《干杯》在音乐表达上流行摇滚乐队总谱强调鼓组与贝斯吉他重拍齐奏的整体推进。",
+    "practiceTips": [
+      "《干杯》建议先以 70% 速度（约 50 BPM）放慢核对 4/4 拍下中音通鼓、落地通鼓、军鼓的起落，再逐步提速至 72 BPM。",
+      "练习《干杯》第 1 至第 8 小节时可重点打磨前奏留白进入、叮叮镲持续驱动、段落转折过门，注意手腕自然回弹与肩部放松。",
+      "在《干杯》中调适“伴奏音量”并切至鼓手视角，可借 五月天 原谱 2968 个伴奏音符提前预判段落转折过门。"
+    ]
+  },
+  {
+    "id": "drm-pop-yekongzhong",
+    "slug": "yekongzhong-drums",
+    "instrument": "drums",
+    "titleZh": "夜空中最亮的星",
+    "titleEn": "Brightest Star in the Night Sky",
+    "composer": "逃跑计划",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "中级 5 级",
+    "bpm": 107,
+    "tempoMarking": "Allegretto 小快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 200,
+    "noteCount": 506,
+    "description": "逃跑计划《夜空中最亮的星》真实开源鼓谱，4/4 拍 · 107 BPM · 506 次击打。",
+    "techniqueFocus": [
+      "四拍稳态底鼓",
+      "简洁明亮军鼓",
+      "层层递进动态"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-yekongzhong.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "indie-rock",
+    "kitPieces": [
+      "hihat-closed",
+      "crash-left",
+      "snare",
+      "tom-floor"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/29108/",
+    "popularityScore": 95,
+    "year": "2011",
+    "eraOrStyle": "独立摇滚",
+    "detailedIntro": "逃跑计划作品《夜空中最亮的星》（Brightest Star in the Night Sky，2011）独立摇滚鼓谱整理自吉他社公开乐队总谱（tab/29108/）；该谱面（drm-pop-yekongzhong）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 1676 个伴奏音符。《夜空中最亮的星》采用 4/4 拍、速度 107 BPM，共 50 小节（约 1:52），收录 506 次击打并涵盖闭镲、左吊镲、军鼓、落地通鼓等 4 种鼓件。《夜空中最亮的星》在音乐表达上独立摇滚注重四拍脉冲的宽广呼吸与情绪层次逐段打开。",
+    "practiceTips": [
+      "《夜空中最亮的星》建议先以 70% 速度（约 75 BPM）放慢核对 4/4 拍下闭镲、左吊镲、军鼓的起落，再逐步提速至 107 BPM。",
+      "练习《夜空中最亮的星》第 1 至第 8 小节时可重点打磨四拍稳态底鼓、简洁明亮军鼓、层层递进动态，注意手腕自然回弹与肩部放松。",
+      "在《夜空中最亮的星》中调适“伴奏音量”并切至鼓手视角，可借 逃跑计划 原谱 1676 个伴奏音符提前预判层层递进动态。"
+    ]
+  },
+  {
+    "id": "drm-pop-xuwei-lanlianhua",
+    "slug": "lanlianhua-drums",
+    "instrument": "drums",
+    "titleZh": "蓝莲花",
+    "titleEn": "Blue Lotus",
+    "composer": "许巍",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "中级 5 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato 中板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 428,
+    "noteCount": 1052,
+    "description": "许巍《蓝莲花》真实开源鼓谱，4/4 拍 · 90 BPM · 1052 次击打。",
+    "techniqueFocus": [
+      "流畅八分踩镲",
+      "副歌饱满通鼓",
+      "宽广呼吸感"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-xuwei-lanlianhua.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "folk-rock",
+    "kitPieces": [
+      "crash-right",
+      "kick",
+      "ride",
+      "snare",
+      "tom-mid",
+      "tom-high",
+      "tom-floor"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/1938/",
+    "popularityScore": 94,
+    "year": "2002",
+    "eraOrStyle": "内地经典摇滚",
+    "detailedIntro": "许巍作品《蓝莲花》（Blue Lotus，2002）内地经典摇滚鼓谱整理自吉他社公开乐队总谱（tab/1938/）；该谱面（drm-pop-xuwei-lanlianhua）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 4181 个伴奏音符。《蓝莲花》采用 4/4 拍、速度 90 BPM，共 107 小节（约 4:45），收录 1052 次击打并涵盖右吊镲、底鼓、叮叮镲、军鼓、中音通鼓、高音通鼓、落地通鼓等 7 种鼓件。《蓝莲花》在音乐表达上民谣摇滚以平稳八分律动托住主旋律，过门干脆利落。",
+    "practiceTips": [
+      "《蓝莲花》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下右吊镲、底鼓、叮叮镲的起落，再逐步提速至 90 BPM。",
+      "练习《蓝莲花》第 1 至第 8 小节时可重点打磨流畅八分踩镲、副歌饱满通鼓、宽广呼吸感，注意手腕自然回弹与肩部放松。",
+      "在《蓝莲花》中调适“伴奏音量”并切至鼓手视角，可借 许巍 原谱 4181 个伴奏音符提前预判宽广呼吸感。"
+    ]
+  },
+  {
+    "id": "drm-pop-xuwei-cengjing",
+    "slug": "cengjing-de-ni-drums",
+    "instrument": "drums",
+    "titleZh": "曾经的你",
+    "titleEn": "Once You",
+    "composer": "许巍",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "中级 6 级",
+    "bpm": 95,
+    "tempoMarking": "Moderato 中板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 388,
+    "noteCount": 1160,
+    "description": "许巍《曾经的你》真实开源鼓谱，4/4 拍 · 95 BPM · 1160 次击打。",
+    "techniqueFocus": [
+      "紧凑底鼓驱动",
+      "高频吊镲重拍",
+      "长乐句体力分配"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-xuwei-cengjing.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "folk-rock",
+    "kitPieces": [
+      "hihat-closed",
+      "crash-right",
+      "kick",
+      "tom-mid",
+      "tom-floor",
+      "ride",
+      "tom-high",
+      "snare",
+      "hihat-open"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/1925/",
+    "popularityScore": 92,
+    "year": "2004",
+    "eraOrStyle": "公路摇滚",
+    "detailedIntro": "许巍作品《曾经的你》（Once You，2004）公路摇滚鼓谱整理自吉他社公开乐队总谱（tab/1925/）；该谱面（drm-pop-xuwei-cengjing）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 5713 个伴奏音符。《曾经的你》采用 4/4 拍、速度 95 BPM，共 97 小节（约 4:05），收录 1160 次击打并涵盖闭镲、右吊镲、底鼓、中音通鼓、落地通鼓、叮叮镲、高音通鼓、军鼓、开镲等 9 种鼓件。《曾经的你》在音乐表达上民谣摇滚以平稳八分律动托住主旋律，过门干脆利落。",
+    "practiceTips": [
+      "《曾经的你》建议先以 70% 速度（约 67 BPM）放慢核对 4/4 拍下闭镲、右吊镲、底鼓的起落，再逐步提速至 95 BPM。",
+      "练习《曾经的你》第 1 至第 8 小节时可重点打磨紧凑底鼓驱动、高频吊镲重拍、长乐句体力分配，注意手腕自然回弹与肩部放松。",
+      "在《曾经的你》中调适“伴奏音量”并切至鼓手视角，可借 许巍 原谱 5713 个伴奏音符提前预判长乐句体力分配。"
+    ]
+  },
+  {
+    "id": "drm-pop-wubai-nuowei",
+    "slug": "nuowei-senlin-drums",
+    "instrument": "drums",
+    "titleZh": "挪威的森林",
+    "titleEn": "Norwegian Forest",
+    "composer": "伍佰 & China Blue",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "中级 5 级",
+    "bpm": 70,
+    "tempoMarking": "Andante 行板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 448,
+    "noteCount": 1531,
+    "description": "伍佰 & China Blue《挪威的森林》真实开源鼓谱，4/4 拍 · 70 BPM · 1531 次击打。",
+    "techniqueFocus": [
+      "慢摇滚拖拽感",
+      "厚重军鼓反拍",
+      "通鼓情绪过渡"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-wubai-nuowei.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "blues-rock",
+    "kitPieces": [
+      "hihat-closed",
+      "hihat-open",
+      "ride",
+      "kick",
+      "snare",
       "tom-high",
       "tom-mid",
       "tom-floor",
       "crash-left",
       "crash-right",
-      "ride"
+      "ride-bell"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/pop-famous-adele-rolling-deep.json",
-    "popularityScore": 91,
-    "year": "2010",
-    "eraOrStyle": "灵魂流行 · Soul Pop",
-    "detailedIntro": "《Rolling in the Deep》最令人印象深刻的便是开篇那股沉稳而充满压迫感的低音鼓阵。本谱在 100 BPM 中用密集饱满的落地通鼓配合厚重底鼓打造“踏步感”，副歌炸开锋利开镲与饱满军鼓，力量感直击人心。",
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/1724/",
+    "popularityScore": 90,
+    "year": "1996",
+    "eraOrStyle": "华语蓝调摇滚",
+    "detailedIntro": "伍佰 & China Blue作品《挪威的森林》（Norwegian Forest，1996）华语蓝调摇滚鼓谱整理自吉他社公开乐队总谱（tab/1724/）；该谱面（drm-pop-wubai-nuowei）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2699 个伴奏音符。《挪威的森林》采用 4/4 拍、速度 70 BPM，共 112 小节（约 6:24），收录 1531 次击打并涵盖闭镲、开镲、叮叮镲、底鼓、军鼓、高音通鼓、中音通鼓、落地通鼓、左吊镲、右吊镲、叮叮镲帽等 11 种鼓件。《挪威的森林》在音乐表达上蓝调摇滚带有略微后躺的松弛律动感，反拍军鼓饱满扎实。",
     "practiceTips": [
-      "前段落地通鼓敲出稳定厚实的八分音符，音量微微前倾突出推进感。",
-      "二、四拍军鼓敢于给予结实重音，体现灵魂乐粗粝炽热的能量。",
-      "留意进入副歌时的底鼓反拍加点，让整个律动瞬间更具弹力。"
+      "《挪威的森林》建议先以 70% 速度（约 49 BPM）放慢核对 4/4 拍下闭镲、开镲、叮叮镲的起落，再逐步提速至 70 BPM。",
+      "练习《挪威的森林》第 1 至第 8 小节时可重点打磨慢摇滚拖拽感、厚重军鼓反拍、通鼓情绪过渡，注意手腕自然回弹与肩部放松。",
+      "在《挪威的森林》中调适“伴奏音量”并切至鼓手视角，可借 伍佰 & China Blue 原谱 2699 个伴奏音符提前预判通鼓情绪过渡。"
     ]
   },
   {
-    "id": "drm-pop-oasis-dont-look-back",
-    "slug": "oasis-dont-look-back-drums",
+    "id": "drm-pop-pushu-pingfan",
+    "slug": "pingfan-zhilu-drums",
     "instrument": "drums",
-    "titleZh": "Don't Look Back in Anger（架子鼓配鼓）",
-    "titleEn": "Don't Look Back in Anger (Drum Backing)",
-    "composer": "Oasis",
+    "titleZh": "平凡之路",
+    "titleEn": "The Ordinary Road",
+    "composer": "朴树",
+    "category": "pop",
+    "difficulty": 4,
+    "difficultyLabel": "初级 4 级",
+    "bpm": 84,
+    "tempoMarking": "Moderato 中板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 340,
+    "noteCount": 766,
+    "description": "朴树《平凡之路》真实开源鼓谱，4/4 拍 · 84 BPM · 766 次击打。",
+    "techniqueFocus": [
+      "克制脉冲推进",
+      "通鼓低音铺陈",
+      "尾段开阔释放"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-pushu-pingfan.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "folk-rock",
+    "kitPieces": [
+      "kick",
+      "snare",
+      "crash-left",
+      "hihat-closed",
+      "hihat-open",
+      "tom-mid",
+      "tom-floor",
+      "ride"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/56535/",
+    "popularityScore": 93,
+    "year": "2014",
+    "eraOrStyle": "民谣流行摇滚",
+    "detailedIntro": "朴树作品《平凡之路》（The Ordinary Road，2014）民谣流行摇滚鼓谱整理自吉他社公开乐队总谱（tab/56535/）；该谱面（drm-pop-pushu-pingfan）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 1607 个伴奏音符。《平凡之路》采用 4/4 拍、速度 84 BPM，共 85 小节（约 4:03），收录 766 次击打并涵盖底鼓、军鼓、左吊镲、闭镲、开镲、中音通鼓、落地通鼓、叮叮镲等 8 种鼓件。《平凡之路》在音乐表达上民谣摇滚以平稳八分律动托住主旋律，过门干脆利落。",
+    "practiceTips": [
+      "《平凡之路》建议先以 70% 速度（约 59 BPM）放慢核对 4/4 拍下底鼓、军鼓、左吊镲的起落，再逐步提速至 84 BPM。",
+      "练习《平凡之路》第 1 至第 8 小节时可重点打磨克制脉冲推进、通鼓低音铺陈、尾段开阔释放，注意手腕自然回弹与肩部放松。",
+      "在《平凡之路》中调适“伴奏音量”并切至鼓手视角，可借 朴树 原谱 1607 个伴奏音符提前预判尾段开阔释放。"
+    ]
+  },
+  {
+    "id": "drm-pop-heibao-wudi",
+    "slug": "wudi-zirong-drums",
+    "instrument": "drums",
+    "titleZh": "无地自容",
+    "titleEn": "Nowhere to Hide",
+    "composer": "黑豹乐队",
+    "category": "pop",
+    "difficulty": 8,
+    "difficultyLabel": "进阶 8 级",
+    "bpm": 121,
+    "tempoMarking": "Allegro 快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 652,
+    "noteCount": 1543,
+    "description": "黑豹乐队《无地自容》真实开源鼓谱，4/4 拍 · 121 BPM · 1543 次击打。",
+    "techniqueFocus": [
+      "高速密集击打",
+      "硬核底鼓推进",
+      "爆发力过门"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-heibao-wudi.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "hard-rock",
+    "kitPieces": [
+      "kick",
+      "hihat-open",
+      "snare",
+      "crash-left",
+      "hihat-closed",
+      "tom-floor"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/18579/",
+    "popularityScore": 89,
+    "year": "1991",
+    "eraOrStyle": "重金属摇滚",
+    "detailedIntro": "黑豹乐队作品《无地自容》（Nowhere to Hide，1991）重金属摇滚鼓谱整理自吉他社公开乐队总谱（tab/18579/）；该谱面（drm-pop-heibao-wudi）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 4103 个伴奏音符。《无地自容》采用 4/4 拍、速度 121 BPM，共 163 小节（约 5:23），收录 1543 次击打并涵盖底鼓、开镲、军鼓、左吊镲、闭镲、落地通鼓等 6 种鼓件。《无地自容》在音乐表达上硬摇滚追求密集的击打颗粒度、充沛的腕力与强拍吊镲爆发。",
+    "practiceTips": [
+      "《无地自容》建议先以 70% 速度（约 85 BPM）放慢核对 4/4 拍下底鼓、开镲、军鼓的起落，再逐步提速至 121 BPM。",
+      "练习《无地自容》第 1 至第 8 小节时可重点打磨高速密集击打、硬核底鼓推进、爆发力过门，注意手腕自然回弹与肩部放松。",
+      "在《无地自容》中调适“伴奏音量”并切至鼓手视角，可借 黑豹乐队 原谱 4103 个伴奏音符提前预判爆发力过门。"
+    ]
+  },
+  {
+    "id": "drm-pop-gem-guangnian",
+    "slug": "gem-guangnian-drums",
+    "instrument": "drums",
+    "titleZh": "光年之外",
+    "titleEn": "Light Years Away",
+    "composer": "邓紫棋",
     "category": "pop",
     "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 82,
-    "tempoMarking": "Andante",
+    "difficultyLabel": "中级 5 级",
+    "bpm": 88,
+    "tempoMarking": "Moderato 中板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 292,
+    "noteCount": 687,
+    "description": "邓紫棋《光年之外》真实开源鼓谱，4/4 拍 · 88 BPM · 687 次击打。",
+    "techniqueFocus": [
+      "空灵前奏进入",
+      "电子感稳健底鼓",
+      "副歌宽阔开镲"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-gem-guangnian.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "pop-ballad",
+    "kitPieces": [
+      "kick",
+      "snare",
+      "tom-high",
+      "crash-left",
+      "hihat-closed",
+      "tom-mid"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/1332960/",
+    "popularityScore": 94,
+    "year": "2016",
+    "eraOrStyle": "流行电子抒情",
+    "detailedIntro": "邓紫棋作品《光年之外》（Light Years Away，2016）流行电子抒情鼓谱整理自吉他社公开乐队总谱（tab/1332960/）；该谱面（drm-pop-gem-guangnian）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2249 个伴奏音符。《光年之外》采用 4/4 拍、速度 88 BPM，共 73 小节（约 3:19），收录 687 次击打并涵盖底鼓、军鼓、高音通鼓、左吊镲、闭镲、中音通鼓等 6 种鼓件。《光年之外》在音乐表达上现代流行抒情重视电子感底鼓框架与副歌宽阔开镲的对比。",
+    "practiceTips": [
+      "《光年之外》建议先以 70% 速度（约 62 BPM）放慢核对 4/4 拍下底鼓、军鼓、高音通鼓的起落，再逐步提速至 88 BPM。",
+      "练习《光年之外》第 1 至第 8 小节时可重点打磨空灵前奏进入、电子感稳健底鼓、副歌宽阔开镲，注意手腕自然回弹与肩部放松。",
+      "在《光年之外》中调适“伴奏音量”并切至鼓手视角，可借 邓紫棋 原谱 2249 个伴奏音符提前预判副歌宽阔开镲。"
+    ]
+  },
+  {
+    "id": "drm-pop-zhaolei-chengdu",
+    "slug": "chengdu-drums",
+    "instrument": "drums",
+    "titleZh": "成都",
+    "titleEn": "Chengdu",
+    "composer": "赵雷",
+    "category": "pop",
+    "difficulty": 3,
+    "difficultyLabel": "初级 3 级",
+    "bpm": 85,
+    "tempoMarking": "Moderato 中板",
+    "timeSignature": {
+      "numerator": 6,
+      "denominator": 8
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 195,
+    "noteCount": 401,
+    "description": "赵雷《成都》真实开源鼓谱，6/8 拍 · 85 BPM · 401 次击打。",
+    "techniqueFocus": [
+      "6/8 拍复拍子摇曳",
+      "轻柔敲击铺垫",
+      "克制动态层次"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-zhaolei-chengdu.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "folk-6-8",
+    "kitPieces": [
+      "hihat-open",
+      "kick",
+      "hihat-closed",
+      "snare"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/1310026/",
+    "popularityScore": 91,
+    "year": "2016",
+    "eraOrStyle": "6/8 拍城市民谣",
+    "detailedIntro": "赵雷作品《成都》（Chengdu，2016）6/8 拍城市民谣鼓谱整理自吉他社公开乐队总谱（tab/1310026/）；该谱面（drm-pop-zhaolei-chengdu）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 1425 个伴奏音符。《成都》采用 6/8 拍、速度 85 BPM，共 65 小节（约 2:18），收录 401 次击打并涵盖开镲、底鼓、闭镲、军鼓等 4 种鼓件。《成都》在音乐表达上6/8 拍复拍子摇曳感贯穿全曲，适合训练轻柔均匀的三拍分组。",
+    "practiceTips": [
+      "《成都》建议先以 70% 速度（约 59 BPM）放慢核对 6/8 拍下开镲、底鼓、闭镲的起落，再逐步提速至 85 BPM。",
+      "练习《成都》第 1 至第 8 小节时可重点打磨6/8 拍复拍子摇曳、轻柔敲击铺垫、克制动态层次，注意手腕自然回弹与肩部放松。",
+      "在《成都》中调适“伴奏音量”并切至鼓手视角，可借 赵雷 原谱 1425 个伴奏音符提前预判克制动态层次。"
+    ]
+  },
+  {
+    "id": "drm-pop-eason-fukua",
+    "slug": "fukua-drums",
+    "instrument": "drums",
+    "titleZh": "浮夸",
+    "titleEn": "Exaggerated",
+    "composer": "陈奕迅",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "中级 6 级",
+    "bpm": 102,
+    "tempoMarking": "Allegretto 小快板",
+    "timeSignature": {
+      "numerator": 6,
+      "denominator": 8
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 420,
+    "noteCount": 705,
+    "description": "陈奕迅《浮夸》真实开源鼓谱，6/8 拍 · 102 BPM · 705 次击打。",
+    "techniqueFocus": [
+      "6/8 拍三连音张力",
+      "渐强戏剧爆发",
+      "高潮吊镲齐奏"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-eason-fukua.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "dramatic-6-8",
+    "kitPieces": [
+      "crash-right",
+      "kick",
+      "hihat-closed",
+      "snare",
+      "hihat-pedal",
+      "rimshot",
+      "crash-left"
+    ],
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/1294743/",
+    "popularityScore": 90,
+    "year": "2005",
+    "eraOrStyle": "6/8 拍戏剧摇滚",
+    "detailedIntro": "陈奕迅作品《浮夸》（Exaggerated，2005）6/8 拍戏剧摇滚鼓谱整理自吉他社公开乐队总谱（tab/1294743/）；该谱面（drm-pop-eason-fukua）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2339 个伴奏音符。《浮夸》采用 6/8 拍、速度 102 BPM，共 140 小节（约 4:07），收录 705 次击打并涵盖右吊镲、底鼓、闭镲、军鼓、踩镲踏板、鼓边、左吊镲等 7 种鼓件。《浮夸》在音乐表达上6/8 拍戏剧摇滚在慢拍渐强中积聚能量并集中于高潮爆发。",
+    "practiceTips": [
+      "《浮夸》建议先以 70% 速度（约 71 BPM）放慢核对 6/8 拍下右吊镲、底鼓、闭镲的起落，再逐步提速至 102 BPM。",
+      "练习《浮夸》第 1 至第 8 小节时可重点打磨6/8 拍三连音张力、渐强戏剧爆发、高潮吊镲齐奏，注意手腕自然回弹与肩部放松。",
+      "在《浮夸》中调适“伴奏音量”并切至鼓手视角，可借 陈奕迅 原谱 2339 个伴奏音符提前预判高潮吊镲齐奏。"
+    ]
+  },
+  {
+    "id": "drm-pop-queen-bohemian",
+    "slug": "bohemian-rhapsody-drums",
+    "instrument": "drums",
+    "titleZh": "波西米亚狂想曲",
+    "titleEn": "Bohemian Rhapsody",
+    "composer": "Queen",
+    "category": "pop",
+    "difficulty": 8,
+    "difficultyLabel": "进阶 8 级",
+    "bpm": 71,
+    "tempoMarking": "Andante 行板",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -918,44 +945,1051 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "labelEn": "No Key (Percussion)"
     },
     "totalBeats": 380,
-    "noteCount": 1183,
-    "description": "宽广松弛的 82 BPM 英伦摇滚节拍，饱满的军鼓反拍与通鼓过门极具万人大合唱氛围。",
+    "noteCount": 1102,
+    "description": "Queen《波西米亚狂想曲》真实开源鼓谱，4/4 拍 · 71 BPM · 1102 次击打。",
     "techniqueFocus": [
-      "英伦摇滚宽阔律动",
-      "稳定反拍与吊镲",
-      "大乐句通鼓衔接"
+      "多段变速转折",
+      "戏剧性通鼓滚奏",
+      "重型摇滚收尾"
     ],
     "accentColor": "#f59e0b",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-pop-oasis-dont-look-back.json",
-    "backingPianoSongId": "oasis-dont-look-back-in-anger",
-    "backingPianoScoreUrl": "/scores/oasis-dont-look-back-in-anger.json",
+    "scoreUrl": "/drum-scores/drm-pop-queen-bohemian.json",
     "hasBackingTrack": true,
-    "grooveStyle": "英伦摇滚大合唱 · Britpop Anthem",
+    "grooveStyle": "art-rock",
     "kitPieces": [
+      "hihat-open",
+      "crash-left",
+      "kick",
+      "ride",
+      "crash-right",
+      "snare",
+      "tom-mid",
+      "tom-high",
+      "ride-bell",
+      "tom-floor"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Bohemian-Rhapsody-2.mid",
+    "popularityScore": 98,
+    "year": "1975",
+    "eraOrStyle": "艺术摇滚歌剧",
+    "detailedIntro": "Queen作品《波西米亚狂想曲》（Bohemian Rhapsody，1975）艺术摇滚歌剧鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Bohemian-Rhapsody-2.mid）；该谱面（drm-pop-queen-bohemian）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2811 个伴奏音符。《波西米亚狂想曲》采用 4/4 拍、速度 71 BPM，共 95 小节（约 5:21），收录 1102 次击打并涵盖开镲、左吊镲、底鼓、叮叮镲、右吊镲、军鼓、中音通鼓、高音通鼓、叮叮镲帽、落地通鼓等 10 种鼓件。《波西米亚狂想曲》在音乐表达上艺术摇滚跨越多种速度与情绪段落，考验过门衔接与力度控制。",
+    "practiceTips": [
+      "《波西米亚狂想曲》建议先以 70% 速度（约 50 BPM）放慢核对 4/4 拍下开镲、左吊镲、底鼓的起落，再逐步提速至 71 BPM。",
+      "练习《波西米亚狂想曲》第 1 至第 8 小节时可重点打磨多段变速转折、戏剧性通鼓滚奏、重型摇滚收尾，注意手腕自然回弹与肩部放松。",
+      "在《波西米亚狂想曲》中调适“伴奏音量”并切至鼓手视角，可借 Queen 原谱 2811 个伴奏音符提前预判重型摇滚收尾。"
+    ]
+  },
+  {
+    "id": "drm-pop-mj-billie-jean",
+    "slug": "billie-jean-drums",
+    "instrument": "drums",
+    "titleZh": "Billie Jean",
+    "titleEn": "Billie Jean",
+    "composer": "Michael Jackson",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "中级 5 级",
+    "bpm": 120,
+    "tempoMarking": "Allegro 快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 560,
+    "noteCount": 1686,
+    "description": "Michael Jackson《Billie Jean》真实开源鼓谱，4/4 拍 · 120 BPM · 1686 次击打。",
+    "techniqueFocus": [
+      "教科书级四拍律动",
+      "精准闭镲颗粒感",
+      "军鼓反拍锁定"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-mj-billie-jean.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "pop-funk",
+    "kitPieces": [
+      "hihat-closed",
       "kick",
       "snare",
+      "hihat-open",
+      "crash-right",
+      "tom-mid",
+      "tom-floor"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Michael Jackson - Billie Jean.mid",
+    "popularityScore": 98,
+    "year": "1982",
+    "eraOrStyle": "流行放克舞曲",
+    "detailedIntro": "Michael Jackson作品《Billie Jean》（Billie Jean，1982）流行放克舞曲鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Michael Jackson - Billie Jean.mid）；该谱面（drm-pop-mj-billie-jean）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2978 个伴奏音符。《Billie Jean》采用 4/4 拍、速度 120 BPM，共 140 小节（约 4:40），收录 1686 次击打并涵盖闭镲、底鼓、军鼓、开镲、右吊镲、中音通鼓、落地通鼓等 7 种鼓件。《Billie Jean》在音乐表达上流行放克依赖精准的闭镲颗粒与如节拍器般稳定的底鼓军鼓咬合。",
+    "practiceTips": [
+      "《Billie Jean》建议先以 70% 速度（约 84 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 120 BPM。",
+      "练习《Billie Jean》第 1 至第 8 小节时可重点打磨教科书级四拍律动、精准闭镲颗粒感、军鼓反拍锁定，注意手腕自然回弹与肩部放松。",
+      "在《Billie Jean》中调适“伴奏音量”并切至鼓手视角，可借 Michael Jackson 原谱 2978 个伴奏音符提前预判军鼓反拍锁定。"
+    ]
+  },
+  {
+    "id": "drm-pop-mj-beat-it",
+    "slug": "beat-it-drums",
+    "instrument": "drums",
+    "titleZh": "Beat It",
+    "titleEn": "Beat It",
+    "composer": "Michael Jackson",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "中级 6 级",
+    "bpm": 139,
+    "tempoMarking": "Allegro 快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 560,
+    "noteCount": 1669,
+    "description": "Michael Jackson《Beat It》真实开源鼓谱，4/4 拍 · 139 BPM · 1669 次击打。",
+    "techniqueFocus": [
+      "高密度踩镲切换",
+      "底鼓军鼓咬合",
+      "强力开镲重音"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-mj-beat-it.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "funk-rock",
+    "kitPieces": [
+      "snare",
+      "crash-left",
+      "kick",
+      "hihat-closed",
+      "crash-right",
+      "hihat-open"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Michael Jackson - Beat It.mid",
+    "popularityScore": 95,
+    "year": "1982",
+    "eraOrStyle": "放克硬摇滚",
+    "detailedIntro": "Michael Jackson作品《Beat It》（Beat It，1982）放克硬摇滚鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Michael Jackson - Beat It.mid）；该谱面（drm-pop-mj-beat-it）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 3747 个伴奏音符。《Beat It》采用 4/4 拍、速度 139 BPM，共 140 小节（约 4:02），收录 1669 次击打并涵盖军鼓、左吊镲、底鼓、闭镲、右吊镲、开镲等 6 种鼓件。《Beat It》在音乐表达上放克摇滚兼具切分律动与硬派冲击力，开闭镲切换十分关键。",
+    "practiceTips": [
+      "《Beat It》建议先以 70% 速度（约 97 BPM）放慢核对 4/4 拍下军鼓、左吊镲、底鼓的起落，再逐步提速至 139 BPM。",
+      "练习《Beat It》第 1 至第 8 小节时可重点打磨高密度踩镲切换、底鼓军鼓咬合、强力开镲重音，注意手腕自然回弹与肩部放松。",
+      "在《Beat It》中调适“伴奏音量”并切至鼓手视角，可借 Michael Jackson 原谱 3747 个伴奏音符提前预判强力开镲重音。"
+    ]
+  },
+  {
+    "id": "drm-pop-eagles-hotel",
+    "slug": "hotel-california-drums",
+    "instrument": "drums",
+    "titleZh": "加州旅馆",
+    "titleEn": "Hotel California",
+    "composer": "Eagles",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "中级 6 级",
+    "bpm": 75,
+    "tempoMarking": "Andante 行板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 324,
+    "noteCount": 1137,
+    "description": "Eagles《加州旅馆》真实开源鼓谱，4/4 拍 · 75 BPM · 1137 次击打。",
+    "techniqueFocus": [
+      "慵懒切分底鼓",
+      "柔和叮叮镲线条",
+      "双吉他尾奏配合"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-eagles-hotel.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "classic-rock",
+    "kitPieces": [
+      "tom-mid",
+      "kick",
+      "hihat-closed",
+      "snare",
+      "crash-left",
+      "crash-right",
+      "tom-floor"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Hotel-California.mid",
+    "popularityScore": 96,
+    "year": "1976",
+    "eraOrStyle": "经典西海岸摇滚",
+    "detailedIntro": "Eagles作品《加州旅馆》（Hotel California，1976）经典西海岸摇滚鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Hotel-California.mid）；该谱面（drm-pop-eagles-hotel）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 3368 个伴奏音符。《加州旅馆》采用 4/4 拍、速度 75 BPM，共 81 小节（约 4:19），收录 1137 次击打并涵盖中音通鼓、底鼓、闭镲、军鼓、左吊镲、右吊镲、落地通鼓等 7 种鼓件。《加州旅馆》在音乐表达上经典摇滚强调厚实的军鼓反拍与稳定驱动的踩镲线条。",
+    "practiceTips": [
+      "《加州旅馆》建议先以 70% 速度（约 53 BPM）放慢核对 4/4 拍下中音通鼓、底鼓、闭镲的起落，再逐步提速至 75 BPM。",
+      "练习《加州旅馆》第 1 至第 8 小节时可重点打磨慵懒切分底鼓、柔和叮叮镲线条、双吉他尾奏配合，注意手腕自然回弹与肩部放松。",
+      "在《加州旅馆》中调适“伴奏音量”并切至鼓手视角，可借 Eagles 原谱 3368 个伴奏音符提前预判双吉他尾奏配合。"
+    ]
+  },
+  {
+    "id": "drm-pop-gnr-sweet-child",
+    "slug": "sweet-child-o-mine-drums",
+    "instrument": "drums",
+    "titleZh": "Sweet Child O' Mine",
+    "titleEn": "Sweet Child O' Mine",
+    "composer": "Guns N' Roses",
+    "category": "pop",
+    "difficulty": 7,
+    "difficultyLabel": "进阶 7 级",
+    "bpm": 128,
+    "tempoMarking": "Allegro 快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 708,
+    "noteCount": 1899,
+    "description": "Guns N' Roses《Sweet Child O' Mine》真实开源鼓谱，4/4 拍 · 128 BPM · 1899 次击打。",
+    "techniqueFocus": [
+      "标志性开场通鼓",
+      "饱满叮叮镲摇滚",
+      "长solo推进控制"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-gnr-sweet-child.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "hard-rock",
+    "kitPieces": [
+      "ride",
+      "crash-left",
+      "hihat-closed",
+      "snare",
+      "kick",
+      "crash-right",
+      "hihat-open",
+      "ride-bell",
       "rimshot",
+      "tom-floor"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Guns n Roses - Sweet Child O Mine.mid",
+    "popularityScore": 94,
+    "year": "1987",
+    "eraOrStyle": "硬摇滚经典",
+    "detailedIntro": "Guns N' Roses作品《Sweet Child O' Mine》（Sweet Child O' Mine，1987）硬摇滚经典鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Guns n Roses - Sweet Child O Mine.mid）；该谱面（drm-pop-gnr-sweet-child）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 3949 个伴奏音符。《Sweet Child O' Mine》采用 4/4 拍、速度 128 BPM，共 177 小节（约 5:32），收录 1899 次击打并涵盖叮叮镲、左吊镲、闭镲、军鼓、底鼓、右吊镲、开镲、叮叮镲帽、鼓边、落地通鼓等 10 种鼓件。《Sweet Child O' Mine》在音乐表达上硬摇滚追求密集的击打颗粒度、充沛的腕力与强拍吊镲爆发。",
+    "practiceTips": [
+      "《Sweet Child O' Mine》建议先以 70% 速度（约 90 BPM）放慢核对 4/4 拍下叮叮镲、左吊镲、闭镲的起落，再逐步提速至 128 BPM。",
+      "练习《Sweet Child O' Mine》第 1 至第 8 小节时可重点打磨标志性开场通鼓、饱满叮叮镲摇滚、长solo推进控制，注意手腕自然回弹与肩部放松。",
+      "在《Sweet Child O' Mine》中调适“伴奏音量”并切至鼓手视角，可借 Guns N' Roses 原谱 3949 个伴奏音符提前预判长solo推进控制。"
+    ]
+  },
+  {
+    "id": "drm-pop-metallica-sandman",
+    "slug": "enter-sandman-drums",
+    "instrument": "drums",
+    "titleZh": "Enter Sandman",
+    "titleEn": "Enter Sandman",
+    "composer": "Metallica",
+    "category": "pop",
+    "difficulty": 8,
+    "difficultyLabel": "进阶 8 级",
+    "bpm": 130,
+    "tempoMarking": "Allegro 快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 668,
+    "noteCount": 2020,
+    "description": "Metallica《Enter Sandman》真实开源鼓谱，4/4 拍 · 130 BPM · 2020 次击打。",
+    "techniqueFocus": [
+      "沉重通鼓引子",
+      "高力度吊镲齐击",
+      "紧致底鼓riff同步"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-metallica-sandman.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "metal",
+    "kitPieces": [
+      "hihat-closed",
+      "tom-floor",
+      "kick",
+      "tom-high",
+      "crash-right",
+      "snare",
+      "tom-mid"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Metallica - Enter Sandman.mid",
+    "popularityScore": 94,
+    "year": "1991",
+    "eraOrStyle": "重金属经典",
+    "detailedIntro": "Metallica作品《Enter Sandman》（Enter Sandman，1991）重金属经典鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Metallica - Enter Sandman.mid）；该谱面（drm-pop-metallica-sandman）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2756 个伴奏音符。《Enter Sandman》采用 4/4 拍、速度 130 BPM，共 167 小节（约 5:08），收录 2020 次击打并涵盖闭镲、落地通鼓、底鼓、高音通鼓、右吊镲、军鼓、中音通鼓等 7 种鼓件。《Enter Sandman》在音乐表达上重金属乐句注重紧致低频脉冲、高力度重音与齐整的通鼓滚奏。",
+    "practiceTips": [
+      "《Enter Sandman》建议先以 70% 速度（约 91 BPM）放慢核对 4/4 拍下闭镲、落地通鼓、底鼓的起落，再逐步提速至 130 BPM。",
+      "练习《Enter Sandman》第 1 至第 8 小节时可重点打磨沉重通鼓引子、高力度吊镲齐击、紧致底鼓riff同步，注意手腕自然回弹与肩部放松。",
+      "在《Enter Sandman》中调适“伴奏音量”并切至鼓手视角，可借 Metallica 原谱 2756 个伴奏音符提前预判紧致底鼓riff同步。"
+    ]
+  },
+  {
+    "id": "drm-pop-metallica-nothing",
+    "slug": "nothing-else-matters-drums",
+    "instrument": "drums",
+    "titleZh": "Nothing Else Matters",
+    "titleEn": "Nothing Else Matters",
+    "composer": "Metallica",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "中级 5 级",
+    "bpm": 69,
+    "tempoMarking": "Andante 行板",
+    "timeSignature": {
+      "numerator": 6,
+      "denominator": 8
+    },
+    "timeSignatureChanges": [
+      {
+        "beat": 94.5,
+        "numerator": 3,
+        "denominator": 8
+      },
+      {
+        "beat": 96,
+        "numerator": 6,
+        "denominator": 8
+      },
+      {
+        "beat": 141,
+        "numerator": 3,
+        "denominator": 8
+      },
+      {
+        "beat": 142.5,
+        "numerator": 6,
+        "denominator": 8
+      },
+      {
+        "beat": 274.5,
+        "numerator": 3,
+        "denominator": 8
+      },
+      {
+        "beat": 276,
+        "numerator": 6,
+        "denominator": 8
+      }
+    ],
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 306,
+    "noteCount": 902,
+    "description": "Metallica《Nothing Else Matters》真实开源鼓谱，6/8 拍 · 69 BPM · 902 次击打。",
+    "techniqueFocus": [
+      "6/8 拍宽广摇摆",
+      "克制动态渐强",
+      "沉稳反拍军鼓"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-metallica-nothing.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "rock-6-8",
+    "kitPieces": [
+      "crash-right",
+      "kick",
+      "hihat-closed",
+      "snare",
+      "tom-high",
+      "tom-mid",
+      "hihat-open",
+      "tom-floor"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Metallica - Nothing Else Matters.mid",
+    "popularityScore": 91,
+    "year": "1991",
+    "eraOrStyle": "6/8 拍摇滚抒情",
+    "detailedIntro": "Metallica作品《Nothing Else Matters》（Nothing Else Matters，1991）6/8 拍摇滚抒情鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Metallica - Nothing Else Matters.mid）；该谱面（drm-pop-metallica-nothing）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2079 个伴奏音符。《Nothing Else Matters》采用 6/8 拍、速度 69 BPM，共 102 小节（约 4:26），收录 902 次击打并涵盖右吊镲、底鼓、闭镲、军鼓、高音通鼓、中音通鼓、开镲、落地通鼓等 8 种鼓件。《Nothing Else Matters》在音乐表达上6/8 拍重型抒情让每小节两大拍形成舒展且富有力量的摆动。",
+    "practiceTips": [
+      "《Nothing Else Matters》建议先以 70% 速度（约 48 BPM）放慢核对 6/8 拍下右吊镲、底鼓、闭镲的起落，再逐步提速至 69 BPM。",
+      "练习《Nothing Else Matters》第 1 至第 8 小节时可重点打磨6/8 拍宽广摇摆、克制动态渐强、沉稳反拍军鼓，注意手腕自然回弹与肩部放松。",
+      "在《Nothing Else Matters》中调适“伴奏音量”并切至鼓手视角，可借 Metallica 原谱 2079 个伴奏音符提前预判沉稳反拍军鼓。"
+    ]
+  },
+  {
+    "id": "drm-pop-acdc-highway",
+    "slug": "highway-to-hell-drums",
+    "instrument": "drums",
+    "titleZh": "Highway to Hell",
+    "titleEn": "Highway to Hell",
+    "composer": "AC/DC",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "中级 5 级",
+    "bpm": 116,
+    "tempoMarking": "Allegretto 小快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 356,
+    "noteCount": 770,
+    "description": "AC/DC《Highway to Hell》真实开源鼓谱，4/4 拍 · 116 BPM · 770 次击打。",
+    "techniqueFocus": [
+      "极简重锤律动",
+      "精准弱起切入",
+      "坚如磐石的拍感"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-acdc-highway.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "classic-rock",
+    "kitPieces": [
+      "hihat-closed",
+      "kick",
+      "hihat-pedal",
+      "snare",
+      "crash-left",
+      "crash-right",
+      "tom-high",
+      "tom-mid",
+      "ride"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "ACDC.Highway to Hell K.mid",
+    "popularityScore": 93,
+    "year": "1979",
+    "eraOrStyle": "硬摇滚入门必练",
+    "detailedIntro": "AC/DC作品《Highway to Hell》（Highway to Hell，1979）硬摇滚入门必练鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（ACDC.Highway to Hell K.mid）；该谱面（drm-pop-acdc-highway）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 1913 个伴奏音符。《Highway to Hell》采用 4/4 拍、速度 116 BPM，共 89 小节（约 3:04），收录 770 次击打并涵盖闭镲、底鼓、踩镲踏板、军鼓、左吊镲、右吊镲、高音通鼓、中音通鼓、叮叮镲等 9 种鼓件。《Highway to Hell》在音乐表达上经典摇滚强调厚实的军鼓反拍与稳定驱动的踩镲线条。",
+    "practiceTips": [
+      "《Highway to Hell》建议先以 70% 速度（约 81 BPM）放慢核对 4/4 拍下闭镲、底鼓、踩镲踏板的起落，再逐步提速至 116 BPM。",
+      "练习《Highway to Hell》第 1 至第 8 小节时可重点打磨极简重锤律动、精准弱起切入、坚如磐石的拍感，注意手腕自然回弹与肩部放松。",
+      "在《Highway to Hell》中调适“伴奏音量”并切至鼓手视角，可借 AC/DC 原谱 1913 个伴奏音符提前预判坚如磐石的拍感。"
+    ]
+  },
+  {
+    "id": "drm-pop-nirvana-lithium",
+    "slug": "lithium-drums",
+    "instrument": "drums",
+    "titleZh": "Lithium",
+    "titleEn": "Lithium",
+    "composer": "Nirvana",
+    "category": "pop",
+    "difficulty": 7,
+    "difficultyLabel": "进阶 7 级",
+    "bpm": 123,
+    "tempoMarking": "Allegro 快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 504,
+    "noteCount": 1722,
+    "description": "Nirvana《Lithium》真实开源鼓谱，4/4 拍 · 123 BPM · 1722 次击打。",
+    "techniqueFocus": [
+      "主副歌剧烈动静反差",
+      "重拍吊镲连砸",
+      "强力军鼓打击感"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-nirvana-lithium.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "grunge",
+    "kitPieces": [
+      "ride",
+      "kick",
+      "rimshot",
+      "tom-floor",
+      "snare",
+      "hihat-closed",
+      "crash-right",
+      "crash-left",
+      "hihat-open"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Nirvana ~ Lithium - COMPLETE.mid",
+    "popularityScore": 92,
+    "year": "1991",
+    "eraOrStyle": "垃圾摇滚 Grunge",
+    "detailedIntro": "Nirvana作品《Lithium》（Lithium，1991）垃圾摇滚 Grunge鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Nirvana ~ Lithium - COMPLETE.mid）；该谱面（drm-pop-nirvana-lithium）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 3054 个伴奏音符。《Lithium》采用 4/4 拍、速度 123 BPM，共 126 小节（约 4:06），收录 1722 次击打并涵盖叮叮镲、底鼓、鼓边、落地通鼓、军鼓、闭镲、右吊镲、左吊镲、开镲等 9 种鼓件。《Lithium》在音乐表达上垃圾摇滚依托主副歌剧烈动静反差制造鲜明的现场张力。",
+    "practiceTips": [
+      "《Lithium》建议先以 70% 速度（约 86 BPM）放慢核对 4/4 拍下叮叮镲、底鼓、鼓边的起落，再逐步提速至 123 BPM。",
+      "练习《Lithium》第 1 至第 8 小节时可重点打磨主副歌剧烈动静反差、重拍吊镲连砸、强力军鼓打击感，注意手腕自然回弹与肩部放松。",
+      "在《Lithium》中调适“伴奏音量”并切至鼓手视角，可借 Nirvana 原谱 3054 个伴奏音符提前预判强力军鼓打击感。"
+    ]
+  },
+  {
+    "id": "drm-pop-linkin-numb",
+    "slug": "numb-drums",
+    "instrument": "drums",
+    "titleZh": "Numb",
+    "titleEn": "Numb",
+    "composer": "Linkin Park",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "中级 5 级",
+    "bpm": 110,
+    "tempoMarking": "Allegretto 小快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 336,
+    "noteCount": 1284,
+    "description": "Linkin Park《Numb》真实开源鼓谱，4/4 拍 · 110 BPM · 1284 次击打。",
+    "techniqueFocus": [
+      "切分底鼓与副歌齐奏",
+      "开闭镲反差切换",
+      "简洁有力过门"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-linkin-numb.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "nu-metal",
+    "kitPieces": [
+      "hihat-closed",
+      "kick",
+      "hihat-pedal",
+      "hihat-open",
+      "crash-left",
+      "snare"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "linkin_park-numb.mid",
+    "popularityScore": 95,
+    "year": "2003",
+    "eraOrStyle": "新金属流行摇滚",
+    "detailedIntro": "Linkin Park作品《Numb》（Numb，2003）新金属流行摇滚鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（linkin_park-numb.mid）；该谱面（drm-pop-linkin-numb）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 1167 个伴奏音符。《Numb》采用 4/4 拍、速度 110 BPM，共 84 小节（约 3:03），收录 1284 次击打并涵盖闭镲、底鼓、踩镲踏板、开镲、左吊镲、军鼓等 6 种鼓件。《Numb》在音乐表达上新金属节奏强调整拍切分咬合与开闭镲转换时的锐利音色。",
+    "practiceTips": [
+      "《Numb》建议先以 70% 速度（约 77 BPM）放慢核对 4/4 拍下闭镲、底鼓、踩镲踏板的起落，再逐步提速至 110 BPM。",
+      "练习《Numb》第 1 至第 8 小节时可重点打磨切分底鼓与副歌齐奏、开闭镲反差切换、简洁有力过门，注意手腕自然回弹与肩部放松。",
+      "在《Numb》中调适“伴奏音量”并切至鼓手视角，可借 Linkin Park 原谱 1167 个伴奏音符提前预判简洁有力过门。"
+    ]
+  },
+  {
+    "id": "drm-pop-greenday-idiot",
+    "slug": "american-idiot-drums",
+    "instrument": "drums",
+    "titleZh": "American Idiot",
+    "titleEn": "American Idiot",
+    "composer": "Green Day",
+    "category": "pop",
+    "difficulty": 8,
+    "difficultyLabel": "进阶 8 级",
+    "bpm": 186,
+    "tempoMarking": "Presto 急板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 532,
+    "noteCount": 1732,
+    "description": "Green Day《American Idiot》真实开源鼓谱，4/4 拍 · 186 BPM · 1732 次击打。",
+    "techniqueFocus": [
+      "186 BPM 高速耐力",
+      "紧凑开镲与底鼓",
+      "干脆利落过门"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-greenday-idiot.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "pop-punk",
+    "kitPieces": [
+      "tom-mid",
+      "snare",
+      "hihat-closed",
+      "kick",
+      "hihat-open",
+      "crash-right",
+      "crash-left"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "American Idiot - Green Day (Fixed Drums).mid",
+    "popularityScore": 92,
+    "year": "2004",
+    "eraOrStyle": "高速流行朋克",
+    "detailedIntro": "Green Day作品《American Idiot》（American Idiot，2004）高速流行朋克鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（American Idiot - Green Day (Fixed Drums).mid）；该谱面（drm-pop-greenday-idiot）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2797 个伴奏音符。《American Idiot》采用 4/4 拍、速度 186 BPM，共 133 小节（约 2:52），收录 1732 次击打并涵盖中音通鼓、军鼓、闭镲、底鼓、开镲、右吊镲、左吊镲等 7 种鼓件。《American Idiot》在音乐表达上高速流行朋克对右手持续踩镲耐力与过门衔接精度要求极高。",
+    "practiceTips": [
+      "《American Idiot》建议先以 70% 速度（约 130 BPM）放慢核对 4/4 拍下中音通鼓、军鼓、闭镲的起落，再逐步提速至 186 BPM。",
+      "练习《American Idiot》第 1 至第 8 小节时可重点打磨186 BPM 高速耐力、紧凑开镲与底鼓、干脆利落过门，注意手腕自然回弹与肩部放松。",
+      "在《American Idiot》中调适“伴奏音量”并切至鼓手视角，可借 Green Day 原谱 2797 个伴奏音符提前预判干脆利落过门。"
+    ]
+  },
+  {
+    "id": "drm-pop-pinkfloyd-brick",
+    "slug": "another-brick-in-the-wall-drums",
+    "instrument": "drums",
+    "titleZh": "Another Brick in the Wall",
+    "titleEn": "Another Brick in the Wall",
+    "composer": "Pink Floyd",
+    "category": "pop",
+    "difficulty": 4,
+    "difficultyLabel": "初级 4 级",
+    "bpm": 109,
+    "tempoMarking": "Allegretto 小快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 376,
+    "noteCount": 1513,
+    "description": "Pink Floyd《Another Brick in the Wall》真实开源鼓谱，4/4 拍 · 109 BPM · 1513 次击打。",
+    "techniqueFocus": [
+      "四拍踩地迪斯科底鼓",
+      "切分踩镲开合",
+      "极稳律动控制"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-pinkfloyd-brick.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "disco-rock",
+    "kitPieces": [
+      "kick",
+      "hihat-closed",
+      "crash-left",
+      "snare",
+      "hihat-open",
+      "tom-mid",
+      "tom-floor"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "P.FLOYD.Another brick in the wall K.mid",
+    "popularityScore": 91,
+    "year": "1979",
+    "eraOrStyle": "迷幻迪斯科摇滚",
+    "detailedIntro": "Pink Floyd作品《Another Brick in the Wall》（Another Brick in the Wall，1979）迷幻迪斯科摇滚鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（P.FLOYD.Another brick in the wall K.mid）；该谱面（drm-pop-pinkfloyd-brick）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2364 个伴奏音符。《Another Brick in the Wall》采用 4/4 拍、速度 109 BPM，共 94 小节（约 3:27），收录 1513 次击打并涵盖底鼓、闭镲、左吊镲、军鼓、开镲、中音通鼓、落地通鼓等 7 种鼓件。《Another Brick in the Wall》在音乐表达上迪斯科摇滚将四拍踩地底鼓与切分开镲织成稳固舞动底座。",
+    "practiceTips": [
+      "《Another Brick in the Wall》建议先以 70% 速度（约 76 BPM）放慢核对 4/4 拍下底鼓、闭镲、左吊镲的起落，再逐步提速至 109 BPM。",
+      "练习《Another Brick in the Wall》第 1 至第 8 小节时可重点打磨四拍踩地迪斯科底鼓、切分踩镲开合、极稳律动控制，注意手腕自然回弹与肩部放松。",
+      "在《Another Brick in the Wall》中调适“伴奏音量”并切至鼓手视角，可借 Pink Floyd 原谱 2364 个伴奏音符提前预判极稳律动控制。"
+    ]
+  },
+  {
+    "id": "drm-pop-oasis-wonderwall",
+    "slug": "wonderwall-drums",
+    "instrument": "drums",
+    "titleZh": "Wonderwall",
+    "titleEn": "Wonderwall",
+    "composer": "Oasis",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "中级 6 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato 中板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 336,
+    "noteCount": 1405,
+    "description": "Oasis《Wonderwall》真实开源鼓谱，4/4 拍 · 90 BPM · 1405 次击打。",
+    "techniqueFocus": [
+      "十六分碎拍切分军鼓",
+      "轻快鬼音层次",
+      "第二段骤入律动"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-oasis-wonderwall.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "britpop",
+    "kitPieces": [
+      "hihat-pedal",
+      "ride",
+      "crash-left",
+      "snare",
+      "kick",
       "hihat-closed",
       "hihat-open",
-      "hihat-pedal",
+      "tom-mid",
+      "crash-right",
+      "ride-bell",
+      "tom-floor"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "OASIS.Wonderwall K.mid",
+    "popularityScore": 93,
+    "year": "1995",
+    "eraOrStyle": "英伦摇滚",
+    "detailedIntro": "Oasis作品《Wonderwall》（Wonderwall，1995）英伦摇滚鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（OASIS.Wonderwall K.mid）；该谱面（drm-pop-oasis-wonderwall）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 3324 个伴奏音符。《Wonderwall》采用 4/4 拍、速度 90 BPM，共 84 小节（约 3:44），收录 1405 次击打并涵盖踩镲踏板、叮叮镲、左吊镲、军鼓、底鼓、闭镲、开镲、中音通鼓、右吊镲、叮叮镲帽、落地通鼓等 11 种鼓件。《Wonderwall》在音乐表达上英伦摇滚常以灵巧的十六分碎拍军鼓和轻鬼音塑造独特质感。",
+    "practiceTips": [
+      "《Wonderwall》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下踩镲踏板、叮叮镲、左吊镲的起落，再逐步提速至 90 BPM。",
+      "练习《Wonderwall》第 1 至第 8 小节时可重点打磨十六分碎拍切分军鼓、轻快鬼音层次、第二段骤入律动，注意手腕自然回弹与肩部放松。",
+      "在《Wonderwall》中调适“伴奏音量”并切至鼓手视角，可借 Oasis 原谱 3324 个伴奏音符提前预判第二段骤入律动。"
+    ]
+  },
+  {
+    "id": "drm-pop-beatles-hey-jude",
+    "slug": "beatles-hey-jude-drums",
+    "instrument": "drums",
+    "titleZh": "Hey Jude",
+    "titleEn": "Hey Jude",
+    "composer": "The Beatles",
+    "category": "pop",
+    "difficulty": 4,
+    "difficultyLabel": "初级 4 级",
+    "bpm": 74,
+    "tempoMarking": "Andante 行板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 276,
+    "noteCount": 1163,
+    "description": "The Beatles《Hey Jude》真实开源鼓谱，4/4 拍 · 74 BPM · 1163 次击打。",
+    "techniqueFocus": [
+      "松弛经典摇滚拍感",
+      "尾奏合唱持续驱动",
+      "清晰通鼓加花"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-beatles-hey-jude.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "classic-pop",
+    "kitPieces": [
+      "snare",
       "tom-high",
       "tom-mid",
       "tom-floor",
+      "kick",
       "crash-left",
-      "crash-right",
-      "ride"
+      "hihat-open",
+      "hihat-closed",
+      "hihat-pedal"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/oasis-dont-look-back-in-anger.json",
-    "popularityScore": 90,
-    "year": "1996",
-    "eraOrStyle": "英伦摇滚 · Britpop",
-    "detailedIntro": "作为英伦摇滚的永恒代表作，《Don’t Look Back in Anger》拥有极度畅快开阔的律动空间。鼓谱遵循 82 BPM 稳健节拍，主歌保持沉稳律动衬托吉他/钢琴式和声铺陈，副歌火力全开，配合宽阔的交替吊镲与厚实过门燃爆全场。",
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "THE BEATLES.Hey Jude K.mid",
+    "popularityScore": 96,
+    "year": "1968",
+    "eraOrStyle": "经典流行摇滚",
+    "detailedIntro": "The Beatles作品《Hey Jude》（Hey Jude，1968）经典流行摇滚鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（THE BEATLES.Hey Jude K.mid）；该谱面（drm-pop-beatles-hey-jude）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2846 个伴奏音符。《Hey Jude》采用 4/4 拍、速度 74 BPM，共 69 小节（约 3:44），收录 1163 次击打并涵盖军鼓、高音通鼓、中音通鼓、落地通鼓、底鼓、左吊镲、开镲、闭镲、踩镲踏板等 9 种鼓件。《Hey Jude》在音乐表达上经典流行鼓轨追求松弛自然、服务歌曲旋律线条的伴奏思维。",
     "practiceTips": [
-      "用大开大合的稳定手势击打军鼓反拍，凸显英伦摇滚的豪迈气度。",
-      "每逢副歌切入前的通鼓过门尽量声音饱满圆润，切忌轻飘飘带过。",
-      "多留意伴奏钢琴的强弱波浪，让你的踩镲开合与之呼吸同步。"
+      "《Hey Jude》建议先以 70% 速度（约 52 BPM）放慢核对 4/4 拍下军鼓、高音通鼓、中音通鼓的起落，再逐步提速至 74 BPM。",
+      "练习《Hey Jude》第 1 至第 8 小节时可重点打磨松弛经典摇滚拍感、尾奏合唱持续驱动、清晰通鼓加花，注意手腕自然回弹与肩部放松。",
+      "在《Hey Jude》中调适“伴奏音量”并切至鼓手视角，可借 The Beatles 原谱 2846 个伴奏音符提前预判清晰通鼓加花。"
+    ]
+  },
+  {
+    "id": "drm-pop-rhcp-californication",
+    "slug": "californication-drums",
+    "instrument": "drums",
+    "titleZh": "Californication",
+    "titleEn": "Californication",
+    "composer": "Red Hot Chili Peppers",
+    "category": "pop",
+    "difficulty": 7,
+    "difficultyLabel": "进阶 7 级",
+    "bpm": 96,
+    "tempoMarking": "Moderato 中板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 528,
+    "noteCount": 2329,
+    "description": "Red Hot Chili Peppers《Californication》真实开源鼓谱，4/4 拍 · 96 BPM · 2329 次击打。",
+    "techniqueFocus": [
+      "丰富十六分鬼音",
+      "弹性十足底鼓",
+      "细腻军鼓动态"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-rhcp-californication.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "alt-rock",
+    "kitPieces": [
+      "snare",
+      "kick",
+      "hihat-pedal",
+      "hihat-closed",
+      "hihat-open",
+      "ride",
+      "crash-left",
+      "crash-right"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Red Hot Chili Peppers - Californication.mid",
+    "popularityScore": 93,
+    "year": "1999",
+    "eraOrStyle": "放克另类摇滚",
+    "detailedIntro": "Red Hot Chili Peppers作品《Californication》（Californication，1999）放克另类摇滚鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Red Hot Chili Peppers - Californication.mid）；该谱面（drm-pop-rhcp-californication）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 3866 个伴奏音符。《Californication》采用 4/4 拍、速度 96 BPM，共 132 小节（约 5:30），收录 2329 次击打并涵盖军鼓、底鼓、踩镲踏板、闭镲、开镲、叮叮镲、左吊镲、右吊镲等 8 种鼓件。《Californication》在音乐表达上另类放克摇滚依赖轻重分明的十六分鬼音营造充满弹性的口袋感。",
+    "practiceTips": [
+      "《Californication》建议先以 70% 速度（约 67 BPM）放慢核对 4/4 拍下军鼓、底鼓、踩镲踏板的起落，再逐步提速至 96 BPM。",
+      "练习《Californication》第 1 至第 8 小节时可重点打磨丰富十六分鬼音、弹性十足底鼓、细腻军鼓动态，注意手腕自然回弹与肩部放松。",
+      "在《Californication》中调适“伴奏音量”并切至鼓手视角，可借 Red Hot Chili Peppers 原谱 3866 个伴奏音符提前预判细腻军鼓动态。"
+    ]
+  },
+  {
+    "id": "drm-pop-europe-countdown",
+    "slug": "final-countdown-drums",
+    "instrument": "drums",
+    "titleZh": "The Final Countdown",
+    "titleEn": "The Final Countdown",
+    "composer": "Europe",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "中级 6 级",
+    "bpm": 118,
+    "tempoMarking": "Allegretto 小快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 544,
+    "noteCount": 1561,
+    "description": "Europe《The Final Countdown》真实开源鼓谱，4/4 拍 · 118 BPM · 1561 次击打。",
+    "techniqueFocus": [
+      "宏大重拍开场",
+      "强劲八分推动",
+      "清晰金属质感过门"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-europe-countdown.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "arena-rock",
+    "kitPieces": [
+      "kick",
+      "tom-high",
+      "tom-mid",
+      "hihat-open",
+      "snare",
+      "crash-right",
+      "tom-floor",
+      "crash-left"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "EUROPE.The final countdown K.mid",
+    "popularityScore": 90,
+    "year": "1986",
+    "eraOrStyle": "80 年代竞技场摇滚",
+    "detailedIntro": "Europe作品《The Final Countdown》（The Final Countdown，1986）80 年代竞技场摇滚鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（EUROPE.The final countdown K.mid）；该谱面（drm-pop-europe-countdown）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 3494 个伴奏音符。《The Final Countdown》采用 4/4 拍、速度 118 BPM，共 136 小节（约 4:37），收录 1561 次击打并涵盖底鼓、高音通鼓、中音通鼓、开镲、军鼓、右吊镲、落地通鼓、左吊镲等 8 种鼓件。《The Final Countdown》在音乐表达上竞技场摇滚偏重宏大重拍开场与宽阔的金属吊镲延音层次。",
+    "practiceTips": [
+      "《The Final Countdown》建议先以 70% 速度（约 83 BPM）放慢核对 4/4 拍下底鼓、高音通鼓、中音通鼓的起落，再逐步提速至 118 BPM。",
+      "练习《The Final Countdown》第 1 至第 8 小节时可重点打磨宏大重拍开场、强劲八分推动、清晰金属质感过门，注意手腕自然回弹与肩部放松。",
+      "在《The Final Countdown》中调适“伴奏音量”并切至鼓手视角，可借 Europe 原谱 3494 个伴奏音符提前预判清晰金属质感过门。"
+    ]
+  },
+  {
+    "id": "drm-pop-aha-take-on-me",
+    "slug": "take-on-me-drums",
+    "instrument": "drums",
+    "titleZh": "Take On Me",
+    "titleEn": "Take On Me",
+    "composer": "a-ha",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "中级 6 级",
+    "bpm": 169,
+    "tempoMarking": "Vivace 急快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 632,
+    "noteCount": 2061,
+    "description": "a-ha《Take On Me》真实开源鼓谱，4/4 拍 · 169 BPM · 2061 次击打。",
+    "techniqueFocus": [
+      "轻快高速踩镲",
+      "利落舞曲反拍",
+      "连贯持久速度感"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-aha-take-on-me.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "synth-pop",
+    "kitPieces": [
+      "hihat-closed",
+      "kick",
+      "snare",
+      "ride",
+      "crash-left"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "A HA.Take on me  K.mid",
+    "popularityScore": 92,
+    "year": "1985",
+    "eraOrStyle": "合成器流行经典",
+    "detailedIntro": "a-ha作品《Take On Me》（Take On Me，1985）合成器流行经典鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（A HA.Take on me  K.mid）；该谱面（drm-pop-aha-take-on-me）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 1976 个伴奏音符。《Take On Me》采用 4/4 拍、速度 169 BPM，共 158 小节（约 3:44），收录 2061 次击打并涵盖闭镲、底鼓、军鼓、叮叮镲、左吊镲等 5 种鼓件。《Take On Me》在音乐表达上合成器流行节奏利落明快，适合打磨高速下稳定的双手对称感。",
+    "practiceTips": [
+      "《Take On Me》建议先以 70% 速度（约 118 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 169 BPM。",
+      "练习《Take On Me》第 1 至第 8 小节时可重点打磨轻快高速踩镲、利落舞曲反拍、连贯持久速度感，注意手腕自然回弹与肩部放松。",
+      "在《Take On Me》中调适“伴奏音量”并切至鼓手视角，可借 a-ha 原谱 1976 个伴奏音符提前预判连贯持久速度感。"
+    ]
+  },
+  {
+    "id": "drm-pop-whitestripes-seven",
+    "slug": "seven-nation-army-drums",
+    "instrument": "drums",
+    "titleZh": "Seven Nation Army",
+    "titleEn": "Seven Nation Army",
+    "composer": "The White Stripes",
+    "category": "pop",
+    "difficulty": 3,
+    "difficultyLabel": "初级 3 级",
+    "bpm": 124,
+    "tempoMarking": "Allegro 快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 448,
+    "noteCount": 899,
+    "description": "The White Stripes《Seven Nation Army》真实开源鼓谱，4/4 拍 · 124 BPM · 899 次击打。",
+    "techniqueFocus": [
+      "入门四拍踩底鼓",
+      "落地通鼓重锤推进",
+      "清晰段落切换"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-pop-whitestripes-seven.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "garage-rock",
+    "kitPieces": [
+      "kick",
+      "snare",
+      "crash-left",
+      "hihat-open",
+      "tom-floor"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "White Stripes - Seven Nation Army .mid",
+    "popularityScore": 95,
+    "year": "2003",
+    "eraOrStyle": "极简车库摇滚",
+    "detailedIntro": "The White Stripes作品《Seven Nation Army》（Seven Nation Army，2003）极简车库摇滚鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（White Stripes - Seven Nation Army .mid）；该谱面（drm-pop-whitestripes-seven）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 1430 个伴奏音符。《Seven Nation Army》采用 4/4 拍、速度 124 BPM，共 112 小节（约 3:37），收录 899 次击打并涵盖底鼓、军鼓、左吊镲、开镲、落地通鼓等 5 种鼓件。《Seven Nation Army》在音乐表达上极简车库摇滚用最精炼的鼓件组合支撑极富辨识度的律动骨架。",
+    "practiceTips": [
+      "《Seven Nation Army》建议先以 70% 速度（约 87 BPM）放慢核对 4/4 拍下底鼓、军鼓、左吊镲的起落，再逐步提速至 124 BPM。",
+      "练习《Seven Nation Army》第 1 至第 8 小节时可重点打磨入门四拍踩底鼓、落地通鼓重锤推进、清晰段落切换，注意手腕自然回弹与肩部放松。",
+      "在《Seven Nation Army》中调适“伴奏音量”并切至鼓手视角，可借 The White Stripes 原谱 1430 个伴奏音符提前预判清晰段落切换。"
     ]
   }
 ];

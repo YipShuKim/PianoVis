@@ -1,21 +1,18 @@
 import type { DrumSongCatalogEntry } from '../../../types/drums';
 
-/**
- * 6 approachable standalone beginner drum grooves covering fundamental beats, waltzes, fills & 16th hi-hats.
- */
 export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
   {
-    "id": "drm-beg-quarter-pulse",
-    "slug": "basic-quarter-beat-drums",
+    "id": "drm-beg-sf-rock-q",
+    "slug": "sf-beginner-quarter-rock-drums",
     "instrument": "drums",
-    "titleZh": "入门四分音符基础节奏",
-    "titleEn": "Basic Quarter-Note Beat",
-    "composer": "架子鼓启蒙 · Beginner Basics",
+    "titleZh": "零基础四分音符摇滚律动",
+    "titleEn": "Quarter-Note Rock Feel",
+    "composer": "StickFlow CC0 Collection",
     "category": "beginner",
     "difficulty": 1,
-    "difficultyLabel": "1 级",
-    "bpm": 84,
-    "tempoMarking": "Moderato",
+    "difficultyLabel": "入门 1 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato 中板",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -27,48 +24,48 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 64,
-    "noteCount": 122,
-    "description": "零基础第一课：右手均匀敲击四分闭镲，底鼓一三拍、军鼓二四拍轻松建立稳定协调。",
+    "totalBeats": 48,
+    "noteCount": 96,
+    "description": "StickFlow CC0 Collection《零基础四分音符摇滚律动》真实开源鼓谱，4/4 拍 · 90 BPM · 96 次击打。",
     "techniqueFocus": [
-      "四拍平衡协调",
-      "正确对称握棒",
-      "放松自然触击"
+      "基础四拍稳定感",
+      "踩镲与底鼓对齐",
+      "二四拍军鼓落点"
     ],
-    "accentColor": "#f59e0b",
+    "accentColor": "#facc15",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-beg-quarter-pulse.json",
+    "scoreUrl": "/drum-scores/drm-beg-sf-rock-q.json",
     "hasBackingTrack": false,
-    "grooveStyle": "入门四拍启蒙 · First Beat",
+    "grooveStyle": "beg-rock-4",
     "kitPieces": [
-      "kick",
-      "snare",
       "hihat-closed",
-      "crash-left"
+      "kick",
+      "snare"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "scripts/generate_drum_scores.mjs#beg-quarter-pulse",
-    "popularityScore": 86,
-    "eraOrStyle": "零基础入门 · Beginner",
-    "detailedIntro": "欢迎打响你的第一段架子鼓律动！全曲 16 小节 84 BPM 专为零基础新手设计：右手匀速打出每小节四下闭镲，右脚落在 1、3 拍底鼓，左手落在 2、4 拍军鼓，无需任何复杂切分即可立刻弹出好听稳健的乐队伴奏骨架。",
+    "sourceRepo": "jkobti/stickflow-drum-patterns",
+    "sourceFile": "grooves/xml-groove-easy-rock-1-quarter-note-feels.musicxml",
+    "popularityScore": 92,
+    "year": "2026",
+    "eraOrStyle": "CC0 MusicXML · 启蒙入门",
+    "detailedIntro": "StickFlow CC0 Collection作品《零基础四分音符摇滚律动》（Quarter-Note Rock Feel，2026）CC0 MusicXML · 启蒙入门鼓谱整理自StickFlow 开源 MusicXML 鼓谱集（grooves/xml-groove-easy-rock-1-quarter-note-feels.musicxml，CC0-1.0）；该谱面（drm-beg-sf-rock-q）完整保留真实鼓轨的力度层次与加花过门，适合作为纯鼓演奏与练习曲目。《零基础四分音符摇滚律动》采用 4/4 拍、速度 90 BPM，共 12 小节（约 0:32），收录 96 次击打并涵盖闭镲、底鼓、军鼓等 3 种鼓件。《零基础四分音符摇滚律动》按原版 MusicXML 整段循环 6 遍，四分音符启蒙节奏帮助初学者最先建立稳定的四拍骨架与坐姿。",
     "practiceTips": [
-      "保持坐姿舒展挺拔，双肩自然下沉，感受双手轻盈落棒后的自然回弹。",
-      "大声数出“1-2-3-4”，让耳朵先记住底鼓与军鼓一问一答的交替规律。",
-      "注意右手敲击踩镲与同时落下的底鼓或军鼓尽量在同一瞬间发声。"
+      "《零基础四分音符摇滚律动》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
+      "练习《零基础四分音符摇滚律动》第 1 至第 8 小节时可重点打磨基础四拍稳定感、踩镲与底鼓对齐、二四拍军鼓落点，注意手腕自然回弹与肩部放松。",
+      "打开《零基础四分音符摇滚律动》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对踩镲与底鼓对齐。"
     ]
   },
   {
-    "id": "drm-beg-classic-8beat",
-    "slug": "classic-8beat-rock-drums",
+    "id": "drm-beg-sf-rock-8th",
+    "slug": "sf-beginner-eighth-rock-drums",
     "instrument": "drums",
-    "titleZh": "经典八分音符摇滚节奏",
-    "titleEn": "Classic 8-Beat Rock Groove",
-    "composer": "架子鼓启蒙 · Beginner Basics",
+    "titleZh": "经典八分音符摇滚律动",
+    "titleEn": "Eighth-Note Rock Feel",
+    "composer": "StickFlow CC0 Collection",
     "category": "beginner",
-    "difficulty": 2,
-    "difficultyLabel": "2 级",
-    "bpm": 92,
-    "tempoMarking": "Steady Rock",
+    "difficulty": 1,
+    "difficultyLabel": "入门 1 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato 中板",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -80,49 +77,101 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 64,
-    "noteCount": 189,
-    "description": "全球流行摇滚使用率最高的“黄金八拍”，后半段加入反拍底鼓瞬间提升推进感。",
+    "totalBeats": 48,
+    "noteCount": 144,
+    "description": "StickFlow CC0 Collection《经典八分音符摇滚律动》真实开源鼓谱，4/4 拍 · 90 BPM · 144 次击打。",
     "techniqueFocus": [
-      "八分踩镲匀称",
-      "反拍底鼓初探",
-      "吊镲重拍切入"
+      "均匀八分踩镲",
+      "手脚同时对齐",
+      "基础流行摇滚框架"
     ],
-    "accentColor": "#f59e0b",
+    "accentColor": "#facc15",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-beg-classic-8beat.json",
+    "scoreUrl": "/drum-scores/drm-beg-sf-rock-8th.json",
     "hasBackingTrack": false,
-    "grooveStyle": "经典八拍摇滚 · Money Beat",
+    "grooveStyle": "beg-rock-8",
     "kitPieces": [
-      "kick",
-      "snare",
       "hihat-closed",
-      "crash-left",
-      "crash-right"
+      "kick",
+      "snare"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "scripts/generate_drum_scores.mjs#beg-classic-8beat",
+    "sourceRepo": "jkobti/stickflow-drum-patterns",
+    "sourceFile": "grooves/xml-groove-easy-rock-2-8th-notes-feel.musicxml",
+    "popularityScore": 94,
+    "year": "2026",
+    "eraOrStyle": "CC0 MusicXML · 启蒙入门",
+    "detailedIntro": "StickFlow CC0 Collection作品《经典八分音符摇滚律动》（Eighth-Note Rock Feel，2026）CC0 MusicXML · 启蒙入门鼓谱整理自StickFlow 开源 MusicXML 鼓谱集（grooves/xml-groove-easy-rock-2-8th-notes-feel.musicxml，CC0-1.0）；该谱面（drm-beg-sf-rock-8th）完整保留真实鼓轨的力度层次与加花过门，适合作为纯鼓演奏与练习曲目。《经典八分音符摇滚律动》采用 4/4 拍、速度 90 BPM，共 12 小节（约 0:32），收录 144 次击打并涵盖闭镲、底鼓、军鼓等 3 种鼓件。《经典八分音符摇滚律动》按原版 MusicXML 整段循环 6 遍，八分音符基础律动是绝大多数流行摇滚歌曲的通用入门模板。",
+    "practiceTips": [
+      "《经典八分音符摇滚律动》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
+      "练习《经典八分音符摇滚律动》第 1 至第 8 小节时可重点打磨均匀八分踩镲、手脚同时对齐、基础流行摇滚框架，注意手腕自然回弹与肩部放松。",
+      "打开《经典八分音符摇滚律动》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对手脚同时对齐。"
+    ]
+  },
+  {
+    "id": "drm-beg-sf-rock-16th",
+    "slug": "sf-beginner-sixteenth-rock-drums",
+    "instrument": "drums",
+    "titleZh": "初识十六分音符踩镲律动",
+    "titleEn": "Sixteenth-Note Rock Feel",
+    "composer": "StickFlow CC0 Collection",
+    "category": "beginner",
+    "difficulty": 2,
+    "difficultyLabel": "入门 2 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato 中板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 52,
+    "noteCount": 240,
+    "description": "StickFlow CC0 Collection《初识十六分音符踩镲律动》真实开源鼓谱，4/4 拍 · 90 BPM · 240 次击打。",
+    "techniqueFocus": [
+      "细腻十六分踩镲",
+      "右手轻重节奏感",
+      "稳健底鼓反拍"
+    ],
+    "accentColor": "#facc15",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-beg-sf-rock-16th.json",
+    "hasBackingTrack": false,
+    "grooveStyle": "beg-rock-16",
+    "kitPieces": [
+      "hihat-closed",
+      "kick",
+      "snare"
+    ],
+    "sourceRepo": "jkobti/stickflow-drum-patterns",
+    "sourceFile": "grooves/xml-groove-easy-rock-3-16th-notes-feel.musicxml",
     "popularityScore": 88,
-    "eraOrStyle": "零基础入门 · Beginner",
-    "detailedIntro": "这套被无数乐手称为“Money Beat”的八分音符节奏支撑起了成千上万首经典金曲。16 小节 92 BPM 由浅入深：前 8 小节稳固基础动次打次，第 9 小节敲响明亮右吊镲并引入 2.5 拍反拍底鼓，让你立刻拥有乐队副歌推进感。",
+    "year": "2026",
+    "eraOrStyle": "CC0 MusicXML · 启蒙入门",
+    "detailedIntro": "StickFlow CC0 Collection作品《初识十六分音符踩镲律动》（Sixteenth-Note Rock Feel，2026）CC0 MusicXML · 启蒙入门鼓谱整理自StickFlow 开源 MusicXML 鼓谱集（grooves/xml-groove-easy-rock-3-16th-notes-feel.musicxml，CC0-1.0）；该谱面（drm-beg-sf-rock-16th）完整保留真实鼓轨的力度层次与加花过门，适合作为纯鼓演奏与练习曲目。《初识十六分音符踩镲律动》采用 4/4 拍、速度 90 BPM，共 13 小节（约 0:35），收录 240 次击打并涵盖闭镲、底鼓、军鼓等 3 种鼓件。《初识十六分音符踩镲律动》按原版 MusicXML 整段循环 6 遍，十六分音符踩镲练习开启右手细腻切分与轻重动态控制的序幕。",
     "practiceTips": [
-      "右手打八分音符时试试“重-轻-重-轻”自然起伏，听感马上更加立体。",
-      "后半段新增的反拍底鼓要与右手踩镲同步落下，不要提前抢拍。",
-      "学会用余光留意第 9 小节吊镲切入，打出果断帅气的换段信号。"
+      "《初识十六分音符踩镲律动》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
+      "练习《初识十六分音符踩镲律动》第 1 至第 8 小节时可重点打磨细腻十六分踩镲、右手轻重节奏感、稳健底鼓反拍，注意手腕自然回弹与肩部放松。",
+      "打开《初识十六分音符踩镲律动》鼓谱模式与棒法标注，连续循环 13 小节（0:35），逐遍核对右手轻重节奏感。"
     ]
   },
   {
-    "id": "drm-beg-four-on-floor",
-    "slug": "four-on-floor-beat-drums",
+    "id": "drm-beg-sf-rock-4",
+    "slug": "sf-beginner-rock-variation-4-drums",
     "instrument": "drums",
-    "titleZh": "四四拍底鼓舞曲律动",
-    "titleEn": "Four-on-the-Floor Dance Beat",
-    "composer": "架子鼓启蒙 · Beginner Basics",
+    "titleZh": "基础摇滚节奏变化练习 4",
+    "titleEn": "Easy Rock Groove #4",
+    "composer": "StickFlow CC0 Collection",
     "category": "beginner",
     "difficulty": 2,
-    "difficultyLabel": "2 级",
-    "bpm": 116,
-    "tempoMarking": "Dance Tempo",
+    "difficultyLabel": "入门 2 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato 中板",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -134,49 +183,101 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 64,
-    "noteCount": 152,
-    "description": "每拍都有稳健底鼓心跳的欢快舞曲节奏，后半段融入清脆反拍开镲尽显活力。",
+    "totalBeats": 48,
+    "noteCount": 156,
+    "description": "StickFlow CC0 Collection《基础摇滚节奏变化练习 4》真实开源鼓谱，4/4 拍 · 90 BPM · 156 次击打。",
     "techniqueFocus": [
-      "连续四拍底鼓",
-      "反拍踩镲位置",
-      "开闭镲初体验"
+      "底鼓位置变换",
+      "双手稳态支撑",
+      "呼吸感练习"
     ],
-    "accentColor": "#f59e0b",
+    "accentColor": "#facc15",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-beg-four-on-floor.json",
+    "scoreUrl": "/drum-scores/drm-beg-sf-rock-4.json",
     "hasBackingTrack": false,
-    "grooveStyle": "迪斯科舞曲 · Disco / Pop Beat",
+    "grooveStyle": "beg-rock-var",
     "kitPieces": [
-      "kick",
-      "snare",
       "hihat-closed",
-      "hihat-open",
-      "crash-right"
+      "kick",
+      "snare"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "scripts/generate_drum_scores.mjs#beg-four-on-floor",
-    "popularityScore": 84,
-    "eraOrStyle": "零基础入门 · Beginner",
-    "detailedIntro": "从迪斯科到现代流行舞曲，每拍稳落底鼓的“Four-on-the-Floor”总能瞬间点燃氛围。16 小节 116 BPM 前半段轻松练习反拍踩镲与连续底鼓配合，后半段解锁清脆开镲，带来满满的舞蹈律动与成就感。",
+    "sourceRepo": "jkobti/stickflow-drum-patterns",
+    "sourceFile": "grooves/xml-groove-easy-rock-4.musicxml",
+    "popularityScore": 85,
+    "year": "2026",
+    "eraOrStyle": "CC0 MusicXML · 启蒙入门",
+    "detailedIntro": "StickFlow CC0 Collection作品《基础摇滚节奏变化练习 4》（Easy Rock Groove #4，2026）CC0 MusicXML · 启蒙入门鼓谱整理自StickFlow 开源 MusicXML 鼓谱集（grooves/xml-groove-easy-rock-4.musicxml，CC0-1.0）；该谱面（drm-beg-sf-rock-4）完整保留真实鼓轨的力度层次与加花过门，适合作为纯鼓演奏与练习曲目。《基础摇滚节奏变化练习 4》采用 4/4 拍、速度 90 BPM，共 12 小节（约 0:32），收录 156 次击打并涵盖闭镲、底鼓、军鼓等 3 种鼓件。《基础摇滚节奏变化练习 4》按原版 MusicXML 整段循环 6 遍，底鼓移位变化训练打破单一重拍习惯，逐步提升右脚独立度。",
     "practiceTips": [
-      "四拍底鼓连续踩击时保持右脚跟轻抬或平稳落跟，找到最省力的发力点。",
-      "反拍踩镲就像上下呼吸的跳板，与正拍底鼓形成欢快的“咚-呲”交替。",
-      "后半段开镲记得在下一拍正拍准时闭拢，声音就会干净利落。"
+      "《基础摇滚节奏变化练习 4》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
+      "练习《基础摇滚节奏变化练习 4》第 1 至第 8 小节时可重点打磨底鼓位置变换、双手稳态支撑、呼吸感练习，注意手腕自然回弹与肩部放松。",
+      "打开《基础摇滚节奏变化练习 4》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对双手稳态支撑。"
     ]
   },
   {
-    "id": "drm-beg-waltz-3-4",
-    "slug": "beginner-waltz-3-4-drums",
+    "id": "drm-beg-sf-offbeat",
+    "slug": "sf-beginner-offbeat-feel-drums",
+    "instrument": "drums",
+    "titleZh": "反拍律动入门练习",
+    "titleEn": "Off-Beat Feel Study",
+    "composer": "StickFlow CC0 Collection",
+    "category": "beginner",
+    "difficulty": 2,
+    "difficultyLabel": "入门 2 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato 中板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 48,
+    "noteCount": 96,
+    "description": "StickFlow CC0 Collection《反拍律动入门练习》真实开源鼓谱，4/4 拍 · 90 BPM · 96 次击打。",
+    "techniqueFocus": [
+      "感知弱拍切入",
+      "反拍踩镲稳定性",
+      "建立摇摆听觉"
+    ],
+    "accentColor": "#facc15",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-beg-sf-offbeat.json",
+    "hasBackingTrack": false,
+    "grooveStyle": "beg-offbeat",
+    "kitPieces": [
+      "kick",
+      "hihat-closed",
+      "snare"
+    ],
+    "sourceRepo": "jkobti/stickflow-drum-patterns",
+    "sourceFile": "grooves/xml-groove-easy-rock-9-off-beat-feel.musicxml",
+    "popularityScore": 83,
+    "year": "2026",
+    "eraOrStyle": "CC0 MusicXML · 启蒙入门",
+    "detailedIntro": "StickFlow CC0 Collection作品《反拍律动入门练习》（Off-Beat Feel Study，2026）CC0 MusicXML · 启蒙入门鼓谱整理自StickFlow 开源 MusicXML 鼓谱集（grooves/xml-groove-easy-rock-9-off-beat-feel.musicxml，CC0-1.0）；该谱面（drm-beg-sf-offbeat）完整保留真实鼓轨的力度层次与加花过门，适合作为纯鼓演奏与练习曲目。《反拍律动入门练习》采用 4/4 拍、速度 90 BPM，共 12 小节（约 0:32），收录 96 次击打并涵盖底鼓、闭镲、军鼓等 3 种鼓件。《反拍律动入门练习》按原版 MusicXML 整段循环 6 遍，反拍入门引导耳朵敏锐捕捉弱拍切入点，培养松弛律动感。",
+    "practiceTips": [
+      "《反拍律动入门练习》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下底鼓、闭镲、军鼓的起落，再逐步提速至 90 BPM。",
+      "练习《反拍律动入门练习》第 1 至第 8 小节时可重点打磨感知弱拍切入、反拍踩镲稳定性、建立摇摆听觉，注意手腕自然回弹与肩部放松。",
+      "打开《反拍律动入门练习》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对反拍踩镲稳定性。"
+    ]
+  },
+  {
+    "id": "drm-beg-sf-waltz",
+    "slug": "sf-beginner-3-4-waltz-drums",
     "instrument": "drums",
     "titleZh": "三拍子圆舞曲基础律动",
-    "titleEn": "Beginner 3/4 Waltz Groove",
-    "composer": "架子鼓启蒙 · Beginner Basics",
+    "titleEn": "Easy 3/4 Standard Groove",
+    "composer": "StickFlow CC0 Collection",
     "category": "beginner",
-    "difficulty": 2,
-    "difficultyLabel": "2 级",
-    "bpm": 108,
-    "tempoMarking": "Graceful",
+    "difficulty": 1,
+    "difficultyLabel": "入门 1 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato 中板",
     "timeSignature": {
       "numerator": 3,
       "denominator": 4
@@ -188,51 +289,50 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 48,
-    "noteCount": 92,
-    "description": "轻松掌握“强-弱-弱”三拍子摇曳律动，后半段切换叮叮镲与柔和军鼓体验优雅层次。",
+    "totalBeats": 72,
+    "noteCount": 192,
+    "description": "StickFlow CC0 Collection《三拍子圆舞曲基础律动》真实开源鼓谱，3/4 拍 · 90 BPM · 192 次击打。",
     "techniqueFocus": [
-      "3/4 拍律动感",
-      "鼓边与军鼓切换",
-      "踩镲转叮叮镲"
+      "3/4 拍强弱弱规律",
+      "圆润三拍律动",
+      "左手轻击控制"
     ],
-    "accentColor": "#f59e0b",
+    "accentColor": "#facc15",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-beg-waltz-3-4.json",
+    "scoreUrl": "/drum-scores/drm-beg-sf-waltz.json",
     "hasBackingTrack": false,
-    "grooveStyle": "三拍启蒙 · Basic Waltz",
+    "grooveStyle": "beg-3-4",
     "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
       "hihat-closed",
-      "ride"
+      "kick",
+      "snare"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "scripts/generate_drum_scores.mjs#beg-waltz-3-4",
-    "popularityScore": 80,
-    "eraOrStyle": "零基础入门 · Beginner",
-    "detailedIntro": "并非所有音乐都是四拍子！这首 16 小节 108 BPM 的三拍圆舞曲启蒙练习带你轻松迈出奇数感第一步。前半段用柔和踩镲搭配鼓边稳住舞步，第 9 小节移至叮叮镲与轻盈军鼓，体会三拍旋律独有的优雅旋舞感。",
+    "sourceRepo": "jkobti/stickflow-drum-patterns",
+    "sourceFile": "grooves/xml-groove-easy-standard-easy-3-4.musicxml",
+    "popularityScore": 87,
+    "year": "2026",
+    "eraOrStyle": "CC0 MusicXML · 启蒙入门",
+    "detailedIntro": "StickFlow CC0 Collection作品《三拍子圆舞曲基础律动》（Easy 3/4 Standard Groove，2026）CC0 MusicXML · 启蒙入门鼓谱整理自StickFlow 开源 MusicXML 鼓谱集（grooves/xml-groove-easy-standard-easy-3-4.musicxml，CC0-1.0）；该谱面（drm-beg-sf-waltz）完整保留真实鼓轨的力度层次与加花过门，适合作为纯鼓演奏与练习曲目。《三拍子圆舞曲基础律动》采用 3/4 拍、速度 90 BPM，共 24 小节（约 0:48），收录 192 次击打并涵盖闭镲、底鼓、军鼓等 3 种鼓件。《三拍子圆舞曲基础律动》按原版 MusicXML 整段循环 6 遍，三拍子圆舞曲骨架清晰建立“强—弱—弱”的非四拍律动直觉。",
     "practiceTips": [
-      "跟随音乐轻轻晃动身体，把“咚-哒-哒”三拍子当成轻松的小圆圈。",
-      "二、三拍敲得稍微轻柔一点，才能凸显第一拍底鼓的优雅重心。",
-      "切换到叮叮镲时放缓手腕，让清澈余韵自然连接每一小节。"
+      "《三拍子圆舞曲基础律动》建议先以 70% 速度（约 63 BPM）放慢核对 3/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
+      "练习《三拍子圆舞曲基础律动》第 1 至第 8 小节时可重点打磨3/4 拍强弱弱规律、圆润三拍律动、左手轻击控制，注意手腕自然回弹与肩部放松。",
+      "打开《三拍子圆舞曲基础律动》鼓谱模式与棒法标注，连续循环 24 小节（0:48），逐遍核对圆润三拍律动。"
     ]
   },
   {
-    "id": "drm-beg-backbeat-fills",
-    "slug": "intro-backbeat-fills-drums",
+    "id": "drm-beg-sf-waltz-triplet",
+    "slug": "sf-beginner-3-4-triplet-drums",
     "instrument": "drums",
-    "titleZh": "基础反拍与两拍过门",
-    "titleEn": "Basic Backbeat & Two-Beat Fills",
-    "composer": "架子鼓启蒙 · Beginner Basics",
+    "titleZh": "三拍子三连音基础律动",
+    "titleEn": "Easy 3/4 Triplet Feel",
+    "composer": "StickFlow CC0 Collection",
     "category": "beginner",
-    "difficulty": 3,
-    "difficultyLabel": "3 级",
-    "bpm": 96,
-    "tempoMarking": "Upbeat",
+    "difficulty": 2,
+    "difficultyLabel": "入门 2 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato 中板",
     "timeSignature": {
-      "numerator": 4,
+      "numerator": 3,
       "denominator": 4
     },
     "keySignature": {
@@ -242,90 +342,89 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 64,
-    "noteCount": 174,
-    "description": "每四小节末尾学会打出一记漂亮的“军鼓 → 高通 → 中通 → 落地通”两拍过门并砸回吊镲。",
+    "totalBeats": 75,
+    "noteCount": 312,
+    "description": "StickFlow CC0 Collection《三拍子三连音基础律动》真实开源鼓谱，3/4 拍 · 90 BPM · 312 次击打。",
     "techniqueFocus": [
-      "两拍通鼓过门",
-      "过门后回归吊镲",
-      "四小节乐句感"
+      "三连音细分数拍",
+      "轻重律动起伏",
+      "手脚同步协调"
     ],
-    "accentColor": "#f59e0b",
+    "accentColor": "#facc15",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-beg-backbeat-fills.json",
+    "scoreUrl": "/drum-scores/drm-beg-sf-waltz-triplet.json",
     "hasBackingTrack": false,
-    "grooveStyle": "基础加花入门 · First Drum Fills",
+    "grooveStyle": "beg-3-4-trip",
     "kitPieces": [
-      "kick",
-      "snare",
       "hihat-closed",
-      "tom-high",
-      "tom-mid",
-      "tom-floor",
-      "crash-left"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "scripts/generate_drum_scores.mjs#beg-backbeat-fills",
-    "popularityScore": 85,
-    "eraOrStyle": "零基础入门 · Beginner",
-    "detailedIntro": "学会基础节奏后，最令人兴奋的一步便是学会“加花过门”。16 小节 96 BPM 精心安排每四小节末尾留出两拍，让你顺手完成经典的“军鼓 → 高音通鼓 → 中音通鼓 → 落地通鼓”下行阶梯过门，并在下一小节第一拍帅气敲响左吊镲。",
-    "practiceTips": [
-      "过门时左右手自然交替（R-L-R-L），每一下音量均匀饱满。",
-      "心里默默唱“1-2-加花去-砸镲”，帮助建立清晰牢固的四小节乐句感。",
-      "敲完左吊镲后别忘了右手立即平滑回到踩镲继续稳打节奏。"
-    ]
-  },
-  {
-    "id": "drm-beg-sixteenth-hat",
-    "slug": "sixteenth-hihat-first-drums",
-    "instrument": "drums",
-    "titleZh": "初识十六分音符踩镲",
-    "titleEn": "First Sixteenth-Note Hi-Hat Groove",
-    "composer": "架子鼓启蒙 · Beginner Basics",
-    "category": "beginner",
-    "difficulty": 3,
-    "difficultyLabel": "3 级",
-    "bpm": 86,
-    "tempoMarking": "Smooth",
-    "timeSignature": {
-      "numerator": 4,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 64,
-    "noteCount": 279,
-    "description": "双手交替在踩镲上织出绵密顺滑的十六分音符，二四拍右手顺势下探军鼓，流行感立现。",
-    "techniqueFocus": [
-      "双手十六分交替",
-      "顺畅移手击军鼓",
-      "流畅耐力控制"
-    ],
-    "accentColor": "#f59e0b",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-beg-sixteenth-hat.json",
-    "hasBackingTrack": false,
-    "grooveStyle": "双手交替十六分 · Two-Handed 16th Hat",
-    "kitPieces": [
       "kick",
-      "snare",
-      "hihat-closed",
-      "crash-right"
+      "rimshot"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "scripts/generate_drum_scores.mjs#beg-sixteenth-hat",
+    "sourceRepo": "jkobti/stickflow-drum-patterns",
+    "sourceFile": "grooves/xml-groove-easy-standard-easy-3-4-triplet.musicxml",
     "popularityScore": 82,
-    "eraOrStyle": "零基础入门 · Beginner",
-    "detailedIntro": "许多动人的 R&B 与抒情流行金曲都由双手交替十六分踩镲编织而成。这首 16 小节 86 BPM 练习让你平稳掌握“右-左-右-左”均匀织体，在二、四拍轻松将手落向军鼓完成干净反拍，听起来立刻从入门跨向细腻流行鼓手。",
+    "year": "2026",
+    "eraOrStyle": "CC0 MusicXML · 启蒙入门",
+    "detailedIntro": "StickFlow CC0 Collection作品《三拍子三连音基础律动》（Easy 3/4 Triplet Feel，2026）CC0 MusicXML · 启蒙入门鼓谱整理自StickFlow 开源 MusicXML 鼓谱集（grooves/xml-groove-easy-standard-easy-3-4-triplet.musicxml，CC0-1.0）；该谱面（drm-beg-sf-waltz-triplet）完整保留真实鼓轨的力度层次与加花过门，适合作为纯鼓演奏与练习曲目。《三拍子三连音基础律动》采用 3/4 拍、速度 90 BPM，共 25 小节（约 0:50），收录 312 次击打并涵盖闭镲、底鼓、鼓边等 3 种鼓件。《三拍子三连音基础律动》按原版 MusicXML 整段循环 6 遍，三连音启蒙把每一拍细分为均等三份，为曳步与摇摆打下根基。",
     "practiceTips": [
-      "始终保持均匀的十六分呼吸感，不因移手打军鼓而卡顿慢半拍。",
-      "右手继续守稳踩镲正拍与反拍，左手下探军鼓后干脆利落回位。",
-      "放轻握棒力道，让绵密的十六分踩镲发出柔和清亮的沙沙质感。"
+      "《三拍子三连音基础律动》建议先以 70% 速度（约 63 BPM）放慢核对 3/4 拍下闭镲、底鼓、鼓边的起落，再逐步提速至 90 BPM。",
+      "练习《三拍子三连音基础律动》第 1 至第 8 小节时可重点打磨三连音细分数拍、轻重律动起伏、手脚同步协调，注意手腕自然回弹与肩部放松。",
+      "打开《三拍子三连音基础律动》鼓谱模式与棒法标注，连续循环 25 小节（0:50），逐遍核对轻重律动起伏。"
+    ]
+  },
+  {
+    "id": "drm-beg-sf-mozambique",
+    "slug": "sf-beginner-mozambique-drums",
+    "instrument": "drums",
+    "titleZh": "入门莫桑比克通鼓律动",
+    "titleEn": "Easy Mozambique Groove",
+    "composer": "StickFlow CC0 Collection",
+    "category": "beginner",
+    "difficulty": 2,
+    "difficultyLabel": "入门 2 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato 中板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 48,
+    "noteCount": 84,
+    "description": "StickFlow CC0 Collection《入门莫桑比克通鼓律动》真实开源鼓谱，4/4 拍 · 90 BPM · 84 次击打。",
+    "techniqueFocus": [
+      "通鼓高低色彩搭配",
+      "拉丁切分初体验",
+      "双手移鼓顺滑度"
+    ],
+    "accentColor": "#facc15",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-beg-sf-mozambique.json",
+    "hasBackingTrack": false,
+    "grooveStyle": "beg-mozambique",
+    "kitPieces": [
+      "hihat-closed",
+      "kick",
+      "snare",
+      "tom-high",
+      "tom-floor"
+    ],
+    "sourceRepo": "jkobti/stickflow-drum-patterns",
+    "sourceFile": "grooves/xml-groove-easy-mozambique-987.musicxml",
+    "popularityScore": 80,
+    "year": "2026",
+    "eraOrStyle": "CC0 MusicXML · 拉丁启蒙",
+    "detailedIntro": "StickFlow CC0 Collection作品《入门莫桑比克通鼓律动》（Easy Mozambique Groove，2026）CC0 MusicXML · 拉丁启蒙鼓谱整理自StickFlow 开源 MusicXML 鼓谱集（grooves/xml-groove-easy-mozambique-987.musicxml，CC0-1.0）；该谱面（drm-beg-sf-mozambique）完整保留真实鼓轨的力度层次与加花过门，适合作为纯鼓演奏与练习曲目。《入门莫桑比克通鼓律动》采用 4/4 拍、速度 90 BPM，共 12 小节（约 0:32），收录 84 次击打并涵盖闭镲、底鼓、军鼓、高音通鼓、落地通鼓等 5 种鼓件。《入门莫桑比克通鼓律动》按原版 MusicXML 整段循环 6 遍，莫桑比克入门律动让你初尝通鼓色彩交替与拉丁切分趣味。",
+    "practiceTips": [
+      "《入门莫桑比克通鼓律动》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
+      "练习《入门莫桑比克通鼓律动》第 1 至第 8 小节时可重点打磨通鼓高低色彩搭配、拉丁切分初体验、双手移鼓顺滑度，注意手腕自然回弹与肩部放松。",
+      "打开《入门莫桑比克通鼓律动》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对拉丁切分初体验。"
     ]
   }
 ];

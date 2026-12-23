@@ -282,14 +282,18 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
     ]),
   },
   {
-    titleZh: '架子鼓曲库（53 首 · 原创鼓谱）',
-    titleEn: 'Drums Repertoire (53 · Original Charts)',
+    titleZh: '架子鼓曲库（83 首 · 5 个公开源）',
+    titleEn: 'Drums Repertoire (83 · 5 sources)',
     docPath: 'DRUMS_SCORE_SOURCES.md',
-    noteZh: '20 首纯鼓与 33 首鼓轨（33 首伴奏源自上述钢琴曲库）',
-    noteEn: '20 solo & 33 paired tracks (backing from piano library above)',
-    repos: [
-      { name: 'ypwhs/PianoVis', count: 53, stars: 1, url: REPO_URL },
-    ],
+    noteZh: '51 首含同源多轨伴奏，14 首真人实录，18 首 CC0 教学谱',
+    noteEn: '51 with same-source backing, 14 human recordings, 18 CC0 studies',
+    repos: sortRepos([
+      { name: 'thewildwestmidis/midis', count: 28, stars: 25, url: 'https://github.com/thewildwestmidis/midis' },
+      { name: 'jitashe.org', count: 22, url: 'https://www.jitashe.org/' },
+      { name: 'jkobti/stickflow-drum-patterns', count: 18, stars: 3, url: 'https://github.com/jkobti/stickflow-drum-patterns' },
+      { name: 'magenta/groove-midi-dataset', count: 14, url: 'https://magenta.tensorflow.org/datasets/groove' },
+      { name: 'bitmidi.com', count: 1, url: 'https://bitmidi.com/' },
+    ]),
   },
 ];
 
@@ -315,8 +319,8 @@ export const CreditsSection: React.FC = () => {
                 <span className="drawer-credit-name">PianoVis</span>
                 <span className="drawer-credit-desc">
                   {isEn
-                    ? 'App Source, 3D Engine & Drum Charts'
-                    : '应用源码、3D 引擎与原创鼓谱'}
+                    ? 'App Source & 3D Engine'
+                    : '应用源码与 3D 引擎'}
                 </span>
               </div>
               <a

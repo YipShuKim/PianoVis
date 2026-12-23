@@ -135,18 +135,18 @@ flowchart TB
 | `assets/violin-meta-en-*.js` | **仅小提琴视图且 `lang === 'en'` 时加载** | `266.92 kB` / **gzip `89.35 kB`** | `340` 首小提琴英文详介 |
 | `assets/guitarCatalog-*.js` + `guitar-catalog-data-*.js` | **仅 `/guitar`、悬停切换或直达吉他曲目时加载** | `364.71 kB` / **gzip `152.54 kB`** | `290` 首吉他目录（`/`、`/violin`、`/drums` 下载 `0 B`） |
 | `assets/guitar-meta-en-*.js` | **仅吉他视图且 `lang === 'en'` 时加载** | `188.58 kB` / **gzip `63.32 kB`** | `290` 首吉他英文详介 |
-| `assets/drumCatalog-*.js` + `drum-catalog-data-*.js` | **仅 `/drums`、悬停切换或直达鼓谱曲目时加载** | `68.06 kB` / **gzip `28.18 kB`** | `53` 首架子鼓目录（`/`、`/violin`、`/guitar` 下载 `0 B`） |
-| `assets/drum-meta-en-*.js` | **仅架子鼓视图且 `lang === 'en'` 时加载** | `33.13 kB` / **gzip `12.39 kB`** | `53` 首架子鼓英文详介 |
+| `assets/drumCatalog-*.js` + `drum-catalog-data-*.js` | **仅 `/drums`、悬停切换或直达鼓谱曲目时加载** | `126.75 kB` / **gzip `29.59 kB`** | `83` 首真实开源架子鼓目录（`/`、`/violin`、`/guitar` 下载 `0 B`） |
+| `assets/drum-meta-en-*.js` | **仅架子鼓视图且 `lang === 'en'` 时加载** | `90.42 kB` / **gzip `12.74 kB`** | `83` 首架子鼓英文详介 |
 | `assets/VisualizerPage-*.js` | 进入钢琴曲目或 `/` 空闲预热 | `305.89 kB` / **gzip `95.41 kB`** | 3D 钢琴舞台与大谱表视图 |
 | `assets/ViolinVisualizerPage-*.js` | 进入小提琴曲目或 `/violin` 空闲预热 | `147.05 kB` / **gzip `48.17 kB`** | 3D 小提琴舞台、半透明双手、单行高音谱表与专属抽屉 |
 | `assets/GuitarVisualizerPage-*.js` | 进入吉他曲目或 `/guitar` 空闲预热 | `150.47 kB` / **gzip `49.33 kB`** | 3D 吉他舞台、高音 `8vb` + 六线 TAB 视图与专属抽屉 |
-| `assets/DrumVisualizerPage-*.js` | 进入架子鼓曲目或 `/drums` 空闲预热 | `138.77 kB` / **gzip `45.13 kB`** | 3D 9 件套声学架子鼓舞台、写实坐姿鼓手与手腕支点运动学、PAS 五线鼓谱与同步伴奏引擎 |
+| `assets/DrumVisualizerPage-*.js` | 进入架子鼓曲目或 `/drums` 空闲预热 | `148.45 kB` / **gzip `48.46 kB`** | 3D 9 件套声学架子鼓舞台、写实坐姿鼓手与近相机防穿帮渲染、PAS 五线鼓谱与同源伴奏引擎 |
 | `assets/three-*.js` | 3D 舞台按需/空闲加载 | `627.22 kB` / **gzip `160.86 kB`** | 四乐器 3D 舞台共用同一份 Three.js 分包 |
 | `assets/react-vendor-*.js` | 首屏框架运行时 | `141.83 kB` / **gzip `45.41 kB`** | 框架层长期稳定缓存 |
 | `previews/song-previews.v1.bin` | `/` 首页单次二进制请求 | `1,543.85 kB`（`1,543,851 B`） / **gzip `589.08 kB`** | `1,571` 首钢琴封面预览 |
 | `previews/violin-previews.v1.bin` | `/violin` 首页单次二进制请求 | `100.82 kB` | `340` 首小提琴封面预览 |
 | `previews/guitar-previews.v1.bin` | `/guitar` 首页单次二进制请求 | `91.08 kB`（`91,081 B`） / **gzip `38.27 kB`** | `290` 首吉他封面预览 |
-| `previews/drum-previews.v1.bin` | `/drums` 首页单次二进制请求 | `59.39 kB`（`59,388 B`） / **gzip `11.65 kB`** | `53` 首架子鼓封面预览 |
+| `previews/drum-previews.v1.bin` | `/drums` 首页单次二进制请求 | `61.19 kB` | `83` 首架子鼓封面预览 |
 
 ---
 

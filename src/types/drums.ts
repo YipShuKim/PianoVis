@@ -1,6 +1,8 @@
 import type {
   DifficultyGrade,
   KeySignature,
+  NoteEvent,
+  PedalEvent,
   PreviewNote,
   SongCategory,
   SongDefinition,
@@ -125,8 +127,12 @@ export interface DrumSongDefinition extends SongDefinition {
   drumCategory: DrumCategory;
   backingPianoSongId?: string;
   backingPianoScoreUrl?: string;
+  backingNotes?: NoteEvent[];
+  backingPedalEvents?: PedalEvent[];
   hasBackingTrack?: boolean;
   grooveStyle?: string;
+  sourceRepo?: string;
+  sourceFile?: string;
   detailedIntroEn?: string;
   practiceTipsEn?: string[];
   drumPlans?: DrumNotePlan[];

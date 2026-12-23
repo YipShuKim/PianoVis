@@ -385,7 +385,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
                   <Music2 size={13} />
-                  <span>{isEn ? 'Piano Backing Track' : '同步钢琴伴奏'}</span>
+                  <span>{isEn ? 'Backing Track' : '同步原曲伴奏'}</span>
                 </h3>
                 <span
                   style={{
@@ -423,15 +423,15 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                 }
               >
                 <DrumToggleRow
-                  label={isEn ? 'Enable Piano Backing' : '钢琴伴奏开关'}
+                  label={isEn ? 'Enable Backing Track' : '原曲伴奏开关'}
                   desc={
                     hasBackingTrack
                       ? isEn
                         ? 'Synchronize real Salamander piano accompaniment'
-                        : '同步演奏原曲钢琴伴奏（共享时钟）'
+                        : '同步演奏同源原曲伴奏（共享时钟）'
                       : isEn
                         ? 'This piece is a pure solo drum track'
-                        : '纯鼓曲目，不含同步钢琴伴奏轨道'
+                        : '纯鼓曲目，不含同步原曲伴奏轨道'
                   }
                   checked={hasBackingTrack ? settings.backingEnabled : false}
                   disabled={!hasBackingTrack}

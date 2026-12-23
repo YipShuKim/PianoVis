@@ -35,6 +35,8 @@ export interface DrumScoreJsonPayload {
   slug?: string;
   notes: NoteEvent[];
   pedalEvents?: PedalEvent[];
+  backingNotes?: NoteEvent[];
+  backingPedalEvents?: PedalEvent[];
   dynamics?: DynamicEvent[];
   totalBeats?: number;
   pickupBeats?: number;
@@ -144,8 +146,20 @@ async function loadDrumSongFromEntry(
     dynamics,
     ...(entry.backingPianoSongId ? { backingPianoSongId: entry.backingPianoSongId } : {}),
     ...(entry.backingPianoScoreUrl ? { backingPianoScoreUrl: entry.backingPianoScoreUrl } : {}),
+    ...(Array.isArray(payload.backingNotes) && payload.backingNotes.length > 0
+      ? { backingNotes: payload.backingNotes }
+      : {}),
+    ...(Array.isArray(payload.backingPedalEvents) && payload.backingPedalEvents.length > 0
+      ? { backingPedalEvents: payload.backingPedalEvents }
+      : {}),
     ...(entry.hasBackingTrack !== undefined ? { hasBackingTrack: entry.hasBackingTrack } : {}),
     ...(entry.grooveStyle ? { grooveStyle: entry.grooveStyle } : {}),
+    ...(payload.sourceRepo ?? entry.sourceRepo
+      ? { sourceRepo: payload.sourceRepo ?? entry.sourceRepo }
+      : {}),
+    ...(payload.sourceFile ?? entry.sourceFile
+      ? { sourceFile: payload.sourceFile ?? entry.sourceFile }
+      : {}),
     ...(Array.isArray(payload.drumPlans) && payload.drumPlans.length > 0
       ? { drumPlans: payload.drumPlans }
       : {}),

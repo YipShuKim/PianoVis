@@ -1,21 +1,18 @@
 import type { DrumSongCatalogEntry } from '../../../types/drums';
 
-/**
- * Drum accompaniment charts for 8 Classical crossover works paired with synced piano backing.
- */
 export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
   {
-    "id": "drm-cls-canon-in-d",
-    "slug": "canon-in-d-drums",
+    "id": "drm-cls-canon-rock",
+    "slug": "canon-rock-drums",
     "instrument": "drums",
-    "titleZh": "D 大调卡农（架子鼓配鼓）",
-    "titleEn": "Canon in D (Drum Backing)",
-    "composer": "帕赫贝尔 Johann Pachelbel",
+    "titleZh": "卡农（摇滚版）",
+    "titleEn": "Canon Rock (Pachelbel)",
+    "composer": "Johann Pachelbel / JerryC",
     "category": "classical",
-    "difficulty": 4,
-    "difficultyLabel": "4 级",
-    "bpm": 84,
-    "tempoMarking": "Andante",
+    "difficulty": 9,
+    "difficultyLabel": "高阶 9 级",
+    "bpm": 196,
+    "tempoMarking": "Presto 急板",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -27,365 +24,61 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 408,
-    "noteCount": 791,
-    "description": "伴随卡农声部逐层叠加而盛开的鼓组编配：静默开篇 → 鼓边 → 踩镲 → 明亮叮叮镲高潮。",
+    "totalBeats": 856,
+    "noteCount": 2008,
+    "description": "Johann Pachelbel / JerryC《卡农（摇滚版）》真实开源鼓谱，4/4 拍 · 196 BPM · 2008 次击打。",
     "techniqueFocus": [
-      "渐进式层次构建",
-      "古典流行融合",
-      "长篇平稳控速"
+      "全鼓件炫技编配",
+      "196 BPM 疾速切分",
+      "华丽通鼓长过门"
     ],
-    "accentColor": "#eab308",
+    "accentColor": "#c084fc",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-cls-canon-in-d.json",
-    "backingPianoSongId": "canon-in-d",
-    "backingPianoScoreUrl": "/scores/mxl-canon-in-d.json",
+    "scoreUrl": "/drum-scores/drm-cls-canon-rock.json",
     "hasBackingTrack": true,
-    "grooveStyle": "巴洛克跨界流行 · Baroque Pop Crossover",
+    "grooveStyle": "classical-rock",
     "kitPieces": [
+      "crash-left",
       "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-open",
-      "hihat-pedal",
       "tom-mid",
+      "snare",
       "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/mxl-canon-in-d.json",
-    "popularityScore": 95,
-    "year": "1680",
-    "eraOrStyle": "巴洛克跨界 · Baroque Crossover",
-    "detailedIntro": "帕赫贝尔《D 大调卡农》那著名的八和弦进行天然适合逐步叠加现代鼓组层次。本谱紧跟站内钢琴谱 408 拍密度递增曲线：最开始的独奏主题保持留白，随变奏展开轻柔引入踩镲与鼓边，最终在辉煌密集的高潮段落绽放明亮叮叮镲与扎实反拍。",
-    "practiceTips": [
-      "牢记全曲 84 BPM 恒定优雅的脉搏，感受鼓组一点点“长出来”的过程。",
-      "前段鼓边保持柔和圆润，不破坏巴洛克和声的清澈线条。",
-      "进入高潮时用开放却克制的力度推动气氛，避免变成粗糙的重金属砸击。"
-    ]
-  },
-  {
-    "id": "drm-cls-turkish-march",
-    "slug": "turkish-march-drums",
-    "instrument": "drums",
-    "titleZh": "土耳其进行曲（架子鼓配鼓）",
-    "titleEn": "Turkish March (Drum Backing)",
-    "composer": "莫扎特 Wolfgang Amadeus Mozart",
-    "category": "classical",
-    "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 102,
-    "tempoMarking": "Allegretto",
-    "timeSignature": {
-      "numerator": 2,
-      "denominator": 4
-    },
-    "pickupBeats": 1,
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 256,
-    "noteCount": 807,
-    "description": "灵感源自奥斯曼禁卫军乐传统，2/4 拍清脆军鼓进行曲与灵动吊镲重音点亮莫扎特名曲。",
-    "techniqueFocus": [
-      "2/4 进行曲军鼓",
-      "短小清脆过门",
-      "跨界弹性重音"
-    ],
-    "accentColor": "#eab308",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-cls-turkish-march.json",
-    "backingPianoSongId": "turkish-march",
-    "backingPianoScoreUrl": "/scores/mxl-turkish-march.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "古典军乐跨界 · Classical Military March",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "hihat-closed",
-      "hihat-pedal",
-      "crash-left",
-      "crash-right"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/mxl-turkish-march.json",
-    "popularityScore": 93,
-    "year": "1783",
-    "eraOrStyle": "古典主义 · Classical",
-    "detailedIntro": "莫扎特在《土耳其进行曲》中原本便模仿了奥斯曼军乐的底鼓、军鼓与镲片音效。这套 2/4 拍 102 BPM 配鼓将这一历史构思彻底实体化：正拍低音底鼓坚定迈步，反拍军鼓干净利落，在土耳其大调回旋段落响起欢快耀眼的吊镲与十六分小军鼓滚奏。",
-    "practiceTips": [
-      "把握 2/4 拍“强-弱”轻快步伐，避免敲出沉闷拖沓的四拍感。",
-      "军鼓反拍干净脆亮，保持与莫扎特右手跳跃装饰音同步。",
-      "高潮过渡处的小军鼓十六分短滚奏注意左右手音量均匀。"
-    ]
-  },
-  {
-    "id": "drm-cls-fur-elise",
-    "slug": "fur-elise-drums",
-    "instrument": "drums",
-    "titleZh": "致爱丽丝（架子鼓配鼓）",
-    "titleEn": "Für Elise (Drum Backing)",
-    "composer": "贝多芬 Ludwig van Beethoven",
-    "category": "classical",
-    "difficulty": 4,
-    "difficultyLabel": "4 级",
-    "bpm": 60,
-    "tempoMarking": "Poco moto",
-    "timeSignature": {
-      "numerator": 3,
-      "denominator": 8
-    },
-    "pickupBeats": 0.5,
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 158,
-    "noteCount": 382,
-    "description": "罕见的 3/8 拍古典轻伴奏，开头静候著名动机响起，随戏剧性插部渐开叮叮镲与轻巧通鼓。",
-    "techniqueFocus": [
-      "3/8 复合微拍感",
-      "极其克制的弱奏",
-      "贝多芬戏剧对比"
-    ],
-    "accentColor": "#eab308",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-cls-fur-elise.json",
-    "backingPianoSongId": "fur-elise",
-    "backingPianoScoreUrl": "/scores/mxl-fur-elise.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "3/8 古典轻盈律动 · Delicate 3/8 Waltz",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
-      "crash-left",
-      "crash-right",
-      "ride"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/mxl-fur-elise.json",
-    "popularityScore": 92,
-    "year": "1810",
-    "eraOrStyle": "古典主义 · Classical",
-    "detailedIntro": "为《致爱丽丝》配鼓极考验品味——必须让开篇著名的半音动机安静悬浮。本谱精准契合 3/8 拍与 60 BPM，前两小节安静留白，主段轻点细腻闭镲和偶发底鼓，当进入激昂的大调与紧张小调插部时再温柔切换叮叮镲与鼓边。",
-    "practiceTips": [
-      "用“一拍三连”般的轻盈摇摆感数好每个 3/8 小节，保持圆润流畅。",
-      "全曲大部分时间控制力度极轻，避免粗暴盖过贝多芬的精致旋律。",
-      "在紧张的小调转折处稍微加深踏板与鼓边分量，呼应和声冲突。"
-    ]
-  },
-  {
-    "id": "drm-cls-strauss-radetzky",
-    "slug": "radetzky-march-drums",
-    "instrument": "drums",
-    "titleZh": "拉德斯基进行曲（架子鼓配鼓）",
-    "titleEn": "Radetzky March (Drum Backing)",
-    "composer": "老约翰·施特劳斯 Johann Strauss I",
-    "category": "classical",
-    "difficulty": 6,
-    "difficultyLabel": "6 级",
-    "bpm": 201,
-    "tempoMarking": "Tempo di marcia",
-    "timeSignature": {
-      "numerator": 2,
-      "denominator": 4
-    },
-    "pickupBeats": 1.3,
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 587,
-    "noteCount": 1742,
-    "description": "201 BPM 维也纳新年音乐会级狂欢进行曲，利落军鼓、底鼓与喜庆吊镲点燃全场节奏。",
-    "techniqueFocus": [
-      "201 BPM 轻快进行曲",
-      "强弱拍欢庆对比",
-      "耐力与清晰军鼓"
-    ],
-    "accentColor": "#eab308",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-cls-strauss-radetzky.json",
-    "backingPianoSongId": "cls-strauss-radetzky",
-    "backingPianoScoreUrl": "/scores/cls-strauss-radetzky.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "维也纳庆典进行曲 · Viennese Concert March",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "hihat-closed",
-      "hihat-pedal",
-      "crash-left",
-      "crash-right"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/cls-strauss-radetzky.json",
-    "popularityScore": 91,
-    "year": "1848",
-    "eraOrStyle": "浪漫主义进行曲 · Romantic March",
-    "detailedIntro": "每年维也纳新年音乐会压轴曲《拉德斯基进行曲》天生为全场拍手互动而生。虽然标注 201 BPM 的快速 2/4 拍，但听感如约 100 BPM 般昂扬欢快。本谱全长 587 拍，紧贴钢琴低音与强拍重音，挥洒出喜气洋洋的军乐现场感。",
-    "practiceTips": [
-      "把每两拍视作一个整体“咚-啪”律动，心态更轻松也不易紧张跑拍。",
-      "强段与弱段鲜明对比，模仿音乐厅里指挥示意观众轻拍与齐拍的乐趣。",
-      "长时间保持 201 BPM 轻巧弹棒，避免手腕过度紧绷。"
-    ]
-  },
-  {
-    "id": "drm-cls-the-entertainer",
-    "slug": "the-entertainer-drums",
-    "instrument": "drums",
-    "titleZh": "演艺人（架子鼓配鼓）",
-    "titleEn": "The Entertainer (Drum Backing)",
-    "composer": "斯科特·乔普林 Scott Joplin",
-    "category": "classical",
-    "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 66,
-    "tempoMarking": "Not fast (Ragtime)",
-    "timeSignature": {
-      "numerator": 2,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 184,
-    "noteCount": 595,
-    "description": "充满幽默感的 2/4 拉格泰姆律动，俏皮反拍开镲与鼓边点缀宛如默片剧场伴奏。",
-    "techniqueFocus": [
-      "拉格泰姆 2/4 弹性",
-      "俏皮开镲点缀",
-      "清晰切分同步"
-    ],
-    "accentColor": "#eab308",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-cls-the-entertainer.json",
-    "backingPianoSongId": "the-entertainer",
-    "backingPianoScoreUrl": "/scores/mxl-the-entertainer.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "复古拉格泰姆 · Classic Ragtime 2/4",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
       "hihat-open",
       "tom-high",
-      "tom-mid",
-      "tom-floor",
-      "crash-left",
+      "ride-bell",
+      "hihat-pedal",
       "crash-right",
-      "ride"
+      "hihat-closed",
+      "rimshot"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/mxl-the-entertainer.json",
-    "popularityScore": 90,
-    "year": "1902",
-    "eraOrStyle": "拉格泰姆 · Ragtime",
-    "detailedIntro": "斯科特·乔普林的《演艺人》洋溢着二十世纪初剧院拉格泰姆的优雅诙谐。本谱在 66 BPM 的 2/4 拍中保持松弛清脆的摇摆弹性，轻巧踩镲与鼓边、军鼓交替呼应钢琴切分重音，时不时绽放一抹俏皮的开镲音色。",
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/23523/",
+    "popularityScore": 98,
+    "year": "2005",
+    "eraOrStyle": "巴洛克摇滚跨界",
+    "detailedIntro": "Johann Pachelbel / JerryC作品《卡农（摇滚版）》（Canon Rock (Pachelbel)，2005）巴洛克摇滚跨界鼓谱整理自吉他社公开乐队总谱（tab/23523/）；该谱面（drm-cls-canon-rock）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 5842 个伴奏音符。《卡农（摇滚版）》采用 4/4 拍、速度 196 BPM，共 214 小节（约 4:22），收录 2008 次击打并涵盖左吊镲、底鼓、中音通鼓、军鼓、落地通鼓、开镲、高音通鼓、叮叮镲帽、踩镲踏板、右吊镲、闭镲、鼓边等 12 种鼓件。《卡农（摇滚版）》在音乐表达上巴洛克摇滚跨界以现代全鼓组演绎经典和声进行与炫技长过门。",
     "practiceTips": [
-      "遵循乔普林“不要过快”的叮嘱，把优雅俏皮的节奏弹性打出来。",
-      "反拍偶发的开镲要短促明亮，像默片喜剧里恰到好处的笑点。",
-      "细听钢琴左手低音交替进行，让底鼓与它形成愉快对话。"
+      "《卡农（摇滚版）》建议先以 70% 速度（约 137 BPM）放慢核对 4/4 拍下左吊镲、底鼓、中音通鼓的起落，再逐步提速至 196 BPM。",
+      "练习《卡农（摇滚版）》第 1 至第 8 小节时可重点打磨全鼓件炫技编配、196 BPM 疾速切分、华丽通鼓长过门，注意手腕自然回弹与肩部放松。",
+      "在《卡农（摇滚版）》中调适“伴奏音量”并切至鼓手视角，可借 Johann Pachelbel / JerryC 原谱 5842 个伴奏音符提前预判华丽通鼓长过门。"
     ]
   },
   {
-    "id": "drm-cls-vivaldi-summer",
-    "slug": "vivaldi-summer-drums",
+    "id": "drm-cls-croatian-rhapsody",
+    "slug": "croatian-rhapsody-drums",
     "instrument": "drums",
-    "titleZh": "维瓦尔第《夏》（架子鼓配鼓）",
-    "titleEn": "Vivaldi Summer Presto (Drum Backing)",
-    "composer": "维瓦尔第 Antonio Vivaldi",
+    "titleZh": "克罗地亚狂想曲（摇滚版）",
+    "titleEn": "Croatian Rhapsody (Rock Band)",
+    "composer": "Tonči Huljić / Maksim",
     "category": "classical",
     "difficulty": 8,
-    "difficultyLabel": "8 级",
-    "bpm": 150,
-    "tempoMarking": "Presto",
-    "timeSignature": {
-      "numerator": 3,
-      "denominator": 4
-    },
-    "keySignature": {
-      "tonic": "C",
-      "mode": "major",
-      "sharps": 0,
-      "labelZh": "无调号（打击乐）",
-      "labelEn": "No Key (Percussion)"
-    },
-    "totalBeats": 390,
-    "noteCount": 918,
-    "description": "150 BPM 三拍子风暴疾驰！狂烈通鼓雷鸣与锋利镲帽复刻夏日暴雨雷霆万钧。",
-    "techniqueFocus": [
-      "高速 3/4 风暴律动",
-      "雷霆通鼓连击",
-      "极端能量推进"
-    ],
-    "accentColor": "#eab308",
-    "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-cls-vivaldi-summer.json",
-    "backingPianoSongId": "cls-vivaldi-summer",
-    "backingPianoScoreUrl": "/scores/cls-vivaldi-summer.json",
-    "hasBackingTrack": true,
-    "grooveStyle": "巴洛克风暴金属 · Baroque Storm Rock 3/4",
-    "kitPieces": [
-      "kick",
-      "snare",
-      "hihat-open",
-      "tom-high",
-      "tom-mid",
-      "tom-floor",
-      "crash-left",
-      "crash-right",
-      "ride-bell"
-    ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/cls-vivaldi-summer.json",
-    "popularityScore": 93,
-    "year": "1725",
-    "eraOrStyle": "巴洛克跨界 · Baroque Crossover",
-    "detailedIntro": "维瓦尔第《夏》第三乐章急板被誉为“最早的金属乐章”，本身便充满雷霆暴雨般的毁灭张力。本谱以 150 BPM 三拍子编排厚重雷鸣般的落地通鼓、急促军鼓滚奏与锋利叮叮镲帽，将巴洛克急板化作畅快淋漓的跨界风暴。",
-    "practiceTips": [
-      "将高速三拍子视作滚滚向前的海浪重音（强-弱-弱），切忌碎成零散单点。",
-      "风暴过渡段的高中低通鼓滚奏注重层次连贯，营造雷电劈落之感。",
-      "高潮段保持充足耐力，先慢速跑顺 390 拍结构后再冲刺原速。"
-    ]
-  },
-  {
-    "id": "drm-cls-wedding-march",
-    "slug": "wedding-march-drums",
-    "instrument": "drums",
-    "titleZh": "婚礼进行曲（架子鼓配鼓）",
-    "titleEn": "Wedding March (Drum Backing)",
-    "composer": "门德尔松 Felix Mendelssohn",
-    "category": "classical",
-    "difficulty": 5,
-    "difficultyLabel": "5 级",
-    "bpm": 96,
-    "tempoMarking": "Tempo di marcia",
+    "difficultyLabel": "进阶 8 级",
+    "bpm": 190,
+    "tempoMarking": "Presto 急板",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
     },
-    "pickupBeats": 2.3,
     "keySignature": {
       "tonic": "C",
       "mode": "major",
@@ -393,62 +86,217 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 210,
-    "noteCount": 626,
-    "description": "庄严璀璨的 96 BPM 仪式鼓组，礼炮般军鼓滚奏与宏大吊镲迎合华丽铜管开篇。",
+    "totalBeats": 720,
+    "noteCount": 876,
+    "description": "Tonči Huljić / Maksim《克罗地亚狂想曲（摇滚版）》真实开源鼓谱，4/4 拍 · 190 BPM · 876 次击打。",
     "techniqueFocus": [
-      "庄严仪式军鼓滚奏",
-      "宽广吊镲齐奏",
-      "盛大庆典节拍"
+      "疾速脉冲踩镲",
+      "钢琴与鼓组强咬合",
+      "史诗级重音推进"
     ],
-    "accentColor": "#eab308",
+    "accentColor": "#c084fc",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-cls-wedding-march.json",
-    "backingPianoSongId": "cls-mendel-wedding-march",
-    "backingPianoScoreUrl": "/scores/cls-mendel-wedding-march.json",
+    "scoreUrl": "/drum-scores/drm-cls-croatian-rhapsody.json",
     "hasBackingTrack": true,
-    "grooveStyle": "庆典仪式进行曲 · Ceremonial Processional",
+    "grooveStyle": "crossover",
     "kitPieces": [
-      "kick",
-      "snare",
-      "rimshot",
-      "hihat-closed",
       "hihat-open",
-      "hihat-pedal",
-      "tom-floor",
       "crash-left",
-      "crash-right",
-      "ride"
+      "kick",
+      "snare"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/cls-mendel-wedding-march.json",
-    "popularityScore": 90,
-    "year": "1842",
-    "eraOrStyle": "浪漫主义进行曲 · Romantic March",
-    "detailedIntro": "门德尔松《仲夏夜之梦》婚礼进行曲以辉煌庄严的小号三连音号角闻名于世。这套 96 BPM 配鼓以典礼感十足的军鼓小滚奏和稳重大气的四拍底鼓奠定宏伟基调，高潮处宽阔的交替吊镲更令整个礼堂般的声音画面熠熠生辉。",
+    "sourceRepo": "jitashe.org",
+    "sourceFile": "tab/7413/",
+    "popularityScore": 95,
+    "year": "2003",
+    "eraOrStyle": "现代跨界狂想曲",
+    "detailedIntro": "Tonči Huljić / Maksim作品《克罗地亚狂想曲（摇滚版）》（Croatian Rhapsody (Rock Band)，2003）现代跨界狂想曲鼓谱整理自吉他社公开乐队总谱（tab/7413/）；该谱面（drm-cls-croatian-rhapsody）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 1395 个伴奏音符。《克罗地亚狂想曲（摇滚版）》采用 4/4 拍、速度 190 BPM，共 180 小节（约 3:47），收录 876 次击打并涵盖开镲、左吊镲、底鼓、军鼓等 4 种鼓件。《克罗地亚狂想曲（摇滚版）》在音乐表达上古典跨界摇滚要求高密度脉冲与钢琴主奏重拍毫秒级咬合。",
     "practiceTips": [
-      "开篇号角式弱起后第一拍务必稳健庄严，带出宏阔仪式感。",
-      "过门处的军鼓十六分滚奏保持饱满均匀，如同迎宾鼓阵般大气。",
-      "吊镲齐奏留意不要打得过于刺耳尖锐，追求温暖辉煌的金属延音。"
+      "《克罗地亚狂想曲（摇滚版）》建议先以 70% 速度（约 133 BPM）放慢核对 4/4 拍下开镲、左吊镲、底鼓的起落，再逐步提速至 190 BPM。",
+      "练习《克罗地亚狂想曲（摇滚版）》第 1 至第 8 小节时可重点打磨疾速脉冲踩镲、钢琴与鼓组强咬合、史诗级重音推进，注意手腕自然回弹与肩部放松。",
+      "在《克罗地亚狂想曲（摇滚版）》中调适“伴奏音量”并切至鼓手视角，可借 Tonči Huljić / Maksim 原谱 1395 个伴奏音符提前预判史诗级重音推进。"
     ]
   },
   {
-    "id": "drm-cls-blue-danube",
-    "slug": "blue-danube-drums",
+    "id": "drm-cls-beethoven-virus",
+    "slug": "beethoven-virus-drums",
     "instrument": "drums",
-    "titleZh": "蓝色多瑙河（架子鼓配鼓）",
-    "titleEn": "The Blue Danube Waltz (Drum Backing)",
-    "composer": "小约翰·施特劳斯 Johann Strauss II",
+    "titleZh": "贝多芬病毒（悲怆改编）",
+    "titleEn": "Beethoven Virus",
+    "composer": "Ludwig van Beethoven / BanYa",
     "category": "classical",
-    "difficulty": 3,
-    "difficultyLabel": "3 级",
-    "bpm": 120,
-    "tempoMarking": "Tempo di valse",
+    "difficulty": 8,
+    "difficultyLabel": "进阶 8 级",
+    "bpm": 162,
+    "tempoMarking": "Vivace 急快板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 260,
+    "noteCount": 799,
+    "description": "Ludwig van Beethoven / BanYa《贝多芬病毒（悲怆改编）》真实开源鼓谱，4/4 拍 · 162 BPM · 799 次击打。",
+    "techniqueFocus": [
+      "高密度十六分驱动",
+      "强烈反拍切分",
+      "清晰吊镲节点"
+    ],
+    "accentColor": "#c084fc",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-cls-beethoven-virus.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "classical-electronic",
+    "kitPieces": [
+      "hihat-closed",
+      "kick",
+      "crash-right",
+      "crash-left",
+      "ride",
+      "snare",
+      "hihat-open"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Beethoven Virus (1).mid",
+    "popularityScore": 94,
+    "year": "2000",
+    "eraOrStyle": "古典电音摇滚",
+    "detailedIntro": "Ludwig van Beethoven / BanYa作品《贝多芬病毒（悲怆改编）》（Beethoven Virus，2000）古典电音摇滚鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Beethoven Virus (1).mid）；该谱面（drm-cls-beethoven-virus）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2432 个伴奏音符。《贝多芬病毒（悲怆改编）》采用 4/4 拍、速度 162 BPM，共 65 小节（约 1:36），收录 799 次击打并涵盖闭镲、底鼓、右吊镲、左吊镲、叮叮镲、军鼓、开镲等 7 种鼓件。《贝多芬病毒（悲怆改编）》在音乐表达上古典电音改编以紧凑十六分电子感节奏驱动经典动机。",
+    "practiceTips": [
+      "《贝多芬病毒（悲怆改编）》建议先以 70% 速度（约 113 BPM）放慢核对 4/4 拍下闭镲、底鼓、右吊镲的起落，再逐步提速至 162 BPM。",
+      "练习《贝多芬病毒（悲怆改编）》第 1 至第 8 小节时可重点打磨高密度十六分驱动、强烈反拍切分、清晰吊镲节点，注意手腕自然回弹与肩部放松。",
+      "在《贝多芬病毒（悲怆改编）》中调适“伴奏音量”并切至鼓手视角，可借 Ludwig van Beethoven / BanYa 原谱 2432 个伴奏音符提前预判清晰吊镲节点。"
+    ]
+  },
+  {
+    "id": "drm-cls-radetzky",
+    "slug": "radetzky-march-drums",
+    "instrument": "drums",
+    "titleZh": "拉德茨基进行曲",
+    "titleEn": "Radetzky March",
+    "composer": "Johann Strauss I",
+    "category": "classical",
+    "difficulty": 5,
+    "difficultyLabel": "中级 5 级",
+    "bpm": 190,
+    "tempoMarking": "Presto 急板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 500,
+    "noteCount": 768,
+    "description": "Johann Strauss I《拉德茨基进行曲》真实开源鼓谱，4/4 拍 · 190 BPM · 768 次击打。",
+    "techniqueFocus": [
+      "经典小军鼓行进",
+      "底鼓与掌声重拍",
+      "弹性强弱控制"
+    ],
+    "accentColor": "#c084fc",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-cls-radetzky.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "march",
+    "kitPieces": [
+      "snare",
+      "crash-left",
+      "kick",
+      "ride"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Radetzky-Marsch.mid",
+    "popularityScore": 91,
+    "year": "1848",
+    "eraOrStyle": "维也纳经典进行曲",
+    "detailedIntro": "Johann Strauss I作品《拉德茨基进行曲》（Radetzky March，1848）维也纳经典进行曲鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Radetzky-Marsch.mid）；该谱面（drm-cls-radetzky）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 2873 个伴奏音符。《拉德茨基进行曲》采用 4/4 拍、速度 190 BPM，共 125 小节（约 2:38），收录 768 次击打并涵盖军鼓、左吊镲、底鼓、叮叮镲等 4 种鼓件。《拉德茨基进行曲》在音乐表达上传统进行曲突出清晰挺拔的军鼓滚奏与弹性强弱变化。",
+    "practiceTips": [
+      "《拉德茨基进行曲》建议先以 70% 速度（约 133 BPM）放慢核对 4/4 拍下军鼓、左吊镲、底鼓的起落，再逐步提速至 190 BPM。",
+      "练习《拉德茨基进行曲》第 1 至第 8 小节时可重点打磨经典小军鼓行进、底鼓与掌声重拍、弹性强弱控制，注意手腕自然回弹与肩部放松。",
+      "在《拉德茨基进行曲》中调适“伴奏音量”并切至鼓手视角，可借 Johann Strauss I 原谱 2873 个伴奏音符提前预判弹性强弱控制。"
+    ]
+  },
+  {
+    "id": "drm-cls-overture-1812",
+    "slug": "overture-1812-drums",
+    "instrument": "drums",
+    "titleZh": "1812 序曲",
+    "titleEn": "1812 Overture",
+    "composer": "Pyotr Ilyich Tchaikovsky",
+    "category": "classical",
+    "difficulty": 7,
+    "difficultyLabel": "进阶 7 级",
+    "bpm": 60,
+    "tempoMarking": "Adagio 柔板",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "无调号（打击乐）",
+      "labelEn": "No Key (Percussion)"
+    },
+    "totalBeats": 788,
+    "noteCount": 574,
+    "description": "Pyotr Ilyich Tchaikovsky《1812 序曲》真实开源鼓谱，4/4 拍 · 60 BPM · 574 次击打。",
+    "techniqueFocus": [
+      "宏大交响打击层次",
+      "极强极弱动态跨度",
+      "军鼓滚奏张力"
+    ],
+    "accentColor": "#c084fc",
+    "previewNotes": [],
+    "scoreUrl": "/drum-scores/drm-cls-overture-1812.json",
+    "hasBackingTrack": true,
+    "grooveStyle": "orchestral",
+    "kitPieces": [
+      "crash-left",
+      "kick",
+      "snare"
+    ],
+    "sourceRepo": "thewildwestmidis/midis",
+    "sourceFile": "Overture 1812 - Peter Tchaikovsky.mid.mid",
+    "popularityScore": 90,
+    "year": "1880",
+    "eraOrStyle": "浪漫主义交响打击",
+    "detailedIntro": "Pyotr Ilyich Tchaikovsky作品《1812 序曲》（1812 Overture，1880）浪漫主义交响打击鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Overture 1812 - Peter Tchaikovsky.mid.mid）；该谱面（drm-cls-overture-1812）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 5803 个伴奏音符。《1812 序曲》采用 4/4 拍、速度 60 BPM，共 197 小节（约 13:08），收录 574 次击打并涵盖左吊镲、底鼓、军鼓等 3 种鼓件。《1812 序曲》在音乐表达上浪漫主义交响打击乐拥有宽广动态范围与震撼的强弱对比。",
+    "practiceTips": [
+      "《1812 序曲》建议先以 70% 速度（约 42 BPM）放慢核对 4/4 拍下左吊镲、底鼓、军鼓的起落，再逐步提速至 60 BPM。",
+      "练习《1812 序曲》第 1 至第 8 小节时可重点打磨宏大交响打击层次、极强极弱动态跨度、军鼓滚奏张力，注意手腕自然回弹与肩部放松。",
+      "在《1812 序曲》中调适“伴奏音量”并切至鼓手视角，可借 Pyotr Ilyich Tchaikovsky 原谱 5803 个伴奏音符提前预判军鼓滚奏张力。"
+    ]
+  },
+  {
+    "id": "drm-cls-bolero",
+    "slug": "bolero-drums",
+    "instrument": "drums",
+    "titleZh": "波莱罗（Boléro）",
+    "titleEn": "Boléro",
+    "composer": "Maurice Ravel",
+    "category": "classical",
+    "difficulty": 8,
+    "difficultyLabel": "进阶 8 级",
+    "bpm": 62,
+    "tempoMarking": "Adagio 柔板",
     "timeSignature": {
       "numerator": 3,
       "denominator": 4
     },
-    "pickupBeats": 2,
     "keySignature": {
       "tonic": "C",
       "mode": "major",
@@ -456,43 +304,35 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
       "labelZh": "无调号（打击乐）",
       "labelEn": "No Key (Percussion)"
     },
-    "totalBeats": 96,
-    "noteCount": 206,
-    "description": "优雅流畅的 120 BPM 三拍子圆舞曲鼓谱，轻盈“咚-嚓-嚓”舞步伴随柔和叮叮镲旋舞。",
+    "totalBeats": 1020,
+    "noteCount": 4080,
+    "description": "Maurice Ravel《波莱罗（Boléro）》真实开源鼓谱，3/4 拍 · 62 BPM · 4080 次击打。",
     "techniqueFocus": [
-      "标准 3/4 圆舞曲感",
-      "轻巧优雅舞步",
-      "柔和叮叮镲控制"
+      "3/4 拍三连音固定型",
+      "全曲超长平滑渐强",
+      "双臂对称滚奏耐力"
     ],
-    "accentColor": "#eab308",
+    "accentColor": "#c084fc",
     "previewNotes": [],
-    "scoreUrl": "/drum-scores/drm-cls-blue-danube.json",
-    "backingPianoSongId": "cls-strauss-blue-danube",
-    "backingPianoScoreUrl": "/scores/cls-strauss-blue-danube.json",
+    "scoreUrl": "/drum-scores/drm-cls-bolero.json",
     "hasBackingTrack": true,
-    "grooveStyle": "维也纳圆舞曲 · Viennese Waltz 3/4",
+    "grooveStyle": "orchestral-ostinato",
     "kitPieces": [
-      "kick",
       "snare",
-      "rimshot",
-      "hihat-closed",
-      "hihat-pedal",
-      "tom-mid",
-      "tom-floor",
-      "crash-left",
+      "kick",
       "crash-right",
-      "ride"
+      "tom-mid"
     ],
-    "sourceRepo": "ypwhs/PianoVis",
-    "sourceFile": "/scores/cls-strauss-blue-danube.json",
-    "popularityScore": 91,
-    "year": "1866",
-    "eraOrStyle": "浪漫主义圆舞曲 · Romantic Waltz",
-    "detailedIntro": "《蓝色多瑙河》是维也纳圆舞曲最浪漫的化身。全曲 96 拍紧凑典雅，本谱以经典的“咚-嚓-嚓”三拍律动为主轴：第一拍轻沉底鼓托起舞步，二、三拍用轻柔鼓边和清透叮叮镲或踩镲轻轻托举，让整个鼓组仿佛在金色大厅中翩翩起舞。",
+    "sourceRepo": "bitmidi.com",
+    "sourceFile": "bolero-3-mid",
+    "popularityScore": 93,
+    "year": "1928",
+    "eraOrStyle": "经典小军鼓渐强巨作",
+    "detailedIntro": "Maurice Ravel作品《波莱罗（Boléro）》（Boléro，1928）经典小军鼓渐强巨作鼓谱整理自bitmidi.com 公开交响多轨 MIDI（bolero-3-mid）；该谱面（drm-cls-bolero）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 12141 个伴奏音符。《波莱罗（Boléro）》采用 3/4 拍、速度 62 BPM，共 340 小节（约 16:27），收录 4080 次击打并涵盖军鼓、底鼓、右吊镲、中音通鼓等 4 种鼓件。《波莱罗（Boléro）》在音乐表达上固定节奏型贯穿全曲，考验长时间平滑渐强与双臂对称耐力。",
     "practiceTips": [
-      "把第二拍稍微弹起一点点，体验地道维也纳圆舞曲的微醺摇曳感。",
-      "保持整体音量轻盈通透，让钢琴三和弦分解流畅绽放。",
-      "非常适合入门至中级鼓手建立稳健优雅的三拍子肌肉记忆。"
+      "《波莱罗（Boléro）》建议先以 70% 速度（约 43 BPM）放慢核对 3/4 拍下军鼓、底鼓、右吊镲的起落，再逐步提速至 62 BPM。",
+      "练习《波莱罗（Boléro）》第 1 至第 8 小节时可重点打磨3/4 拍三连音固定型、全曲超长平滑渐强、双臂对称滚奏耐力，注意手腕自然回弹与肩部放松。",
+      "在《波莱罗（Boléro）》中调适“伴奏音量”并切至鼓手视角，可借 Maurice Ravel 原谱 12141 个伴奏音符提前预判双臂对称滚奏耐力。"
     ]
   }
 ];

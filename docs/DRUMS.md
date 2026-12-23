@@ -1,9 +1,9 @@
 # PianoVis 架子鼓专区使用文档与架构说明
 
-PianoVis 架子鼓专区（`/drums`）与 3D 钢琴、小提琴、吉他共享同一套双时钟播放引擎、曲库筛选路由、底栏控制条、双语曲目介绍抽屉与五线谱排版内核，并独立构建了 **9 件套声学架子鼓 3D 舞台（含双柱底鼓踏板与上下联动踩镲）**、**20 份自托管 Salamander Drumkit 实录采样无峰直通音频引擎**、**标准 PAS 五线架子鼓谱（双声部独立连梁）** 以及 **53 首曲库**（含 **33 首带同步钢琴伴奏的经典曲目配鼓** 与 **20 首纯鼓现代律动/练习曲**，共 **36,916** 次击打）。
+PianoVis 架子鼓专区（`/drums`）与 3D 钢琴、小提琴、吉他共享同一套双时钟播放引擎、曲库筛选路由、底栏控制条、双语曲目介绍抽屉与五线谱排版内核，并独立构建了 **9 件套声学架子鼓 3D 舞台（含双柱底鼓踏板与上下联动踩镲）**、**20 份自托管 Salamander Drumkit 实录采样无峰直通音频引擎**、**标准 PAS 五线架子鼓谱（双声部独立连梁）** 以及 **83 首 100% 源自外部公开原谱与职业鼓手实录的曲库**（含 **51 首自带同源多轨伴奏的经典曲目**、**14 首 Google Magenta 职业鼓手电鼓实录** 与 **18 首 StickFlow CC0 标准 MusicXML 教学谱**，共 **75,093** 次击打）。
 
 - [一、核心功能与声学三维设计](#一核心功能与声学三维设计)
-- [二、内置曲库概览（53 首）](#二内置曲库概览53-首)
+- [二、真实开源曲库概览（83 首）](#二真实开源曲库概览83-首)
 - [三、操作说明与键盘快捷键](#三操作说明与键盘快捷键)
 - [四、模块架构与按需加载](#四模块架构与按需加载)
 - [五、本地校验、音频来源与关联文档](#五本地校验音频来源与关联文档)
@@ -36,18 +36,18 @@ PianoVis 架子鼓专区（`/drums`）与 3D 钢琴、小提琴、吉他共享�
 
 ---
 
-## 二、内置曲库概览（53 首）
+## 二、真实开源曲库概览（83 首）
 
-| 类别 | 数量 | 伴奏模式 | 代表曲目 |
+| 类别 | 数量 | 伴奏与来源 | 代表曲目 |
 | --- | ---: | --- | --- |
-| 流行摇滚 (`pop`) | 15 | 同步钢琴伴奏 | 《海阔天空》《光辉岁月》《孤勇者》《起风了》《稻香》《Hey Jude》《Bohemian Rhapsody》《Viva La Vida》 |
-| 影视动漫游戏 (`ost`) | 10 | 同步钢琴伴奏 | 《克罗地亚狂想曲》《千本樱》《红莲华》《Unravel》《青鸟》《Summer》《超级马里奥主题曲》《塞尔达主题曲》 |
-| 古典跨界 (`classical`) | 8 | 同步钢琴伴奏 | 《D 大调卡农》《土耳其进行曲》《致爱丽丝》《拉德茨基进行曲》《娱乐者》《维瓦尔第·夏》《婚礼进行曲》《蓝色多瑙河》 |
-| 爵士与现代律动 (`modern`) | 8 | 纯鼓独奏 | Swing Ride、5/4 Jazz Groove、Funk Syncopation、Bossa Nova、Half-Time Shuffle、12/8 Blues Shuffle、Reggae One-Drop、Afro-Cuban 6/8 |
-| 基本功练习 (`etude`) | 6 | 纯鼓独奏 | 单击与双击滚奏、Paradiddle 鼓组编配、Linear 16th 线性十六分、踩镲左脚独立、鬼音律动、通鼓切分过门 |
-| 启蒙入门 (`beginner`) | 6 | 纯鼓独奏 | 四分音符基础脉冲、经典八拍摇滚、四四拍底鼓舞曲、三拍子圆舞曲、基础反拍过门、十六分踩镲入门 |
+| 流行摇滚 (`pop`) | 34 | 同源多轨伴奏（`jitashe.org`、`thewildwestmidis/midis`） | 《海阔天空》《光辉岁月》《不再犹豫》《稻香》《倔强》《突然好想你》《夜空中最亮的星》《蓝莲花》《曾经的你》《波西米亚狂想曲》《Billie Jean》《Beat It》《加州旅馆》《Enter Sandman》《Highway to Hell》《Numb》《Wonderwall》《Hey Jude》《Seven Nation Army》 |
+| 影视动漫游戏 (`ost`) | 11 | 同源多轨伴奏（`jitashe.org`、`thewildwestmidis/midis`） | 《直到世界的尽头》《残酷天使的行动纲领》《青鸟》《红莲华》《星球大战主题曲》《加勒比海盗：He's a Pirate》《Awaken》《Enter Hallownest》《Nightmare King》《Hopes and Dreams》《Soviet March》 |
+| 古典与跨界 (`classical`) | 6 | 同源多轨伴奏（`jitashe.org`、`thewildwestmidis/midis`、`bitmidi.com`） | 《卡农（摇滚版）》《克罗地亚狂想曲（摇滚版）》《贝多芬病毒》《拉德茨基进行曲》《1812 序曲》《波莱罗》 |
+| 爵士与现代律动 (`modern`) | 14 | 纯鼓真人实录（`magenta/groove-midi-dataset`，CC BY 4.0） | Jazz Swing、Jazz Waltz、Linear Jazz、Jazz Fusion、Funk Pocket、Purdie Shuffle、Blues Shuffle、Afrobeat、Afro-Cuban Bembé、5/8 拍梅伦格、Second Line、Reggae、Motown Soul、5/4 前卫摇滚 |
+| 基本功练习 (`etude`) | 10 | 纯鼓标准谱（`jkobti/stickflow-drum-patterns`，CC0-1.0） | Roll 1/3、Flam、Flam Accent、Flam Tap、Flam Paradiddle、Flam Paradiddlediddle、Swiss Army Triplet、1-Bar Tom Fill #10、Bossa Nova w/ Son Clave |
+| 启蒙入门 (`beginner`) | 8 | 纯鼓标准谱（`jkobti/stickflow-drum-patterns`，CC0-1.0） | 四分音符摇滚、八分音符摇滚、十六分音符踩镲、摇滚变化练习 4、反拍入门、3/4 圆舞曲、3/4 三连音、莫桑比克入门律动 |
 
-完整伴奏映射关系、编配策略与版权说明见 [架子鼓曲库来源与编配说明](DRUMS_SCORE_SOURCES.md)。
+完整来源仓库、许可证、同源伴奏说明及逐曲文件索引见 [架子鼓曲库来源与真实鼓谱说明](DRUMS_SCORE_SOURCES.md)。
 
 ---
 
@@ -115,5 +115,5 @@ node --test scripts/drum_sticking.test.mjs scripts/drum_audio.test.mjs scripts/d
 
 - 音频采样来源与处理参数：`public/audio/drums/ATTRIBUTION.md`
 - 3D 鼓手人形模型来源与许可：`public/models/drums/ATTRIBUTION.md`
-- 曲库来源与编配说明：[架子鼓曲库来源与编配说明](DRUMS_SCORE_SOURCES.md)
+- 曲库来源与核验说明：[架子鼓曲库来源与真实鼓谱说明](DRUMS_SCORE_SOURCES.md)
 - 多乐器共用架构与分包体积表：[多乐器复用与架构规范](MULTI_INSTRUMENT_ARCHITECTURE.md)

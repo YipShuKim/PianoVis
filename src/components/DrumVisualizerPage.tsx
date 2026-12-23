@@ -219,7 +219,10 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
   const settingsRef = useRef<DrumVisualizerSettings>(settings);
   settingsRef.current = settings;
 
-  const hasBackingTrack = Boolean(song.backingPianoScoreUrl && song.hasBackingTrack !== false);
+  const hasBackingTrack = Boolean(
+    song.hasBackingTrack !== false &&
+      ((song.backingNotes && song.backingNotes.length > 0) || song.backingPianoScoreUrl),
+  );
 
   const plans = useMemo<DrumNotePlan[]>(
     () =>
@@ -334,10 +337,18 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     }
   }, [hasBackingTrack, settings.backingVolume]);
 
-  // Synchronized Piano Backing Track loader + phase-locked secondary PlaybackEngine
+  // Synchronized Backing Track loader (prefer inline same-source multi-track backingNotes, fallback to external URL)
   useEffect(() => {
+    const inlineBackingNotes =
+      Array.isArray(song.backingNotes) && song.backingNotes.length > 0
+        ? song.backingNotes
+        : null;
     const scoreUrl = song.backingPianoScoreUrl;
-    if (!scoreUrl || song.hasBackingTrack === false || !settings.backingEnabled) {
+    if (
+      song.hasBackingTrack === false ||
+      !settings.backingEnabled ||
+      (!inlineBackingNotes && !scoreUrl)
+    ) {
       backingEngineRef.current?.dispose();
       backingEngineRef.current = null;
       try {
@@ -445,31 +456,48 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     };
 
     let cleanupEngine: (() => void) | undefined;
-    const cached = BACKING_SCORE_CACHE.get(scoreUrl);
-    if (cached) {
-      cleanupEngine = attachBackingEngine(cached);
-    } else {
-      setBackingStatus('loading');
-      fetch(scoreUrl, { signal: ac.signal })
-        .then((res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return res.json();
-        })
-        .then((json) => {
-          if (cancelled) return;
-          const normalized = normalizeBackingScore(json, song);
-          if (!normalized) {
-            setBackingStatus('error');
-            return;
-          }
-          BACKING_SCORE_CACHE.set(scoreUrl, normalized);
-          cleanupEngine = attachBackingEngine(normalized);
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setBackingStatus('error');
-          }
-        });
+    if (inlineBackingNotes) {
+      const normalized = normalizeBackingScore(
+        {
+          id: `${song.id}-backing`,
+          notes: inlineBackingNotes,
+          pedalEvents: Array.isArray(song.backingPedalEvents) ? song.backingPedalEvents : [],
+          totalBeats: song.totalBeats,
+        },
+        song,
+      );
+      if (normalized) {
+        cleanupEngine = attachBackingEngine(normalized);
+      } else {
+        setBackingStatus('error');
+      }
+    } else if (scoreUrl) {
+      const cached = BACKING_SCORE_CACHE.get(scoreUrl);
+      if (cached) {
+        cleanupEngine = attachBackingEngine(cached);
+      } else {
+        setBackingStatus('loading');
+        fetch(scoreUrl, { signal: ac.signal })
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+          })
+          .then((json) => {
+            if (cancelled) return;
+            const normalized = normalizeBackingScore(json, song);
+            if (!normalized) {
+              setBackingStatus('error');
+              return;
+            }
+            BACKING_SCORE_CACHE.set(scoreUrl, normalized);
+            cleanupEngine = attachBackingEngine(normalized);
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setBackingStatus('error');
+            }
+          });
+      }
     }
 
     return () => {
@@ -1138,8 +1166,8 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     }
     return settings.backingEnabled
       ? isEn
-        ? 'Piano Backing On'
-        : '含钢琴伴奏'
+        ? 'Backing Track On'
+        : '含原曲伴奏'
       : isEn
         ? 'Backing Off'
         : '伴奏已关';
@@ -1253,11 +1281,11 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
               title={
                 settings.backingEnabled
                   ? isEn
-                    ? 'Click to mute piano backing'
-                    : '点击关闭同步钢琴伴奏'
+                    ? 'Click to mute backing track'
+                    : '点击关闭同步原曲伴奏'
                   : isEn
-                    ? 'Click to enable piano backing'
-                    : '点击开启同步钢琴伴奏'
+                    ? 'Click to enable backing track'
+                    : '点击开启同步原曲伴奏'
               }
               style={{
                 display: 'inline-flex',
@@ -1278,8 +1306,8 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
               <span>
                 {settings.backingEnabled
                   ? isEn
-                    ? 'Piano'
-                    : '钢琴伴奏'
+                    ? 'Backing'
+                    : '原曲伴奏'
                   : isEn
                     ? 'Drums Only'
                     : '纯鼓'}

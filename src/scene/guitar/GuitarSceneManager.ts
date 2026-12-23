@@ -89,8 +89,7 @@ export class GuitarSceneManager {
   private lastDpr = 0;
   private currentTheme: 'dark' | 'light' = 'dark';
   private keyLightBaseIntensity = 2.25;
-  private lastRenderActive: boolean | null = null;
-  private maxPlanDurationBeats = 4;
+  private lastRenderActive = true;
 
   // Camera framing & smooth preset transition state
   private lastCameraPreset: GuitarCameraPreset | '' = '';
@@ -171,9 +170,7 @@ export class GuitarSceneManager {
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -196,41 +193,33 @@ export class GuitarSceneManager {
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
 
-    // Studio concert lighting rig with static one-shot shadow map (guitar body never moves)
+    // Studio concert lighting rig
     this.hemiLight = new THREE.HemisphereLight(0xe6efff, 0x3b2a1c, 0.88);
-    this.hemiLight.matrixAutoUpdate = false;
-    this.hemiLight.updateMatrix();
     this.scene.add(this.hemiLight);
 
     this.keyLight = new THREE.DirectionalLight(0xfff3dc, this.keyLightBaseIntensity);
     this.keyLight.position.set(-2.8, 7.8, 4.8);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(512, 512);
-    this.keyLight.shadow.camera.near = 2.0;
-    this.keyLight.shadow.camera.far = 16;
-    this.keyLight.shadow.camera.left = -3.6;
-    this.keyLight.shadow.camera.right = 3.6;
-    this.keyLight.shadow.camera.top = 3.6;
-    this.keyLight.shadow.camera.bottom = -3.6;
+    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.camera.near = 1.0;
+    this.keyLight.shadow.camera.far = 22;
+    this.keyLight.shadow.camera.left = -5.5;
+    this.keyLight.shadow.camera.right = 5.5;
+    this.keyLight.shadow.camera.top = 5.5;
+    this.keyLight.shadow.camera.bottom = -5.5;
     this.keyLight.shadow.bias = -0.0005;
-    this.keyLight.matrixAutoUpdate = false;
-    this.keyLight.updateMatrix();
     this.scene.add(this.keyLight);
 
     this.rimLight = new THREE.DirectionalLight(0x93c5fd, 1.28);
     this.rimLight.position.set(4.8, 4.4, -4.8);
-    this.rimLight.matrixAutoUpdate = false;
-    this.rimLight.updateMatrix();
     this.scene.add(this.rimLight);
 
     this.fillLight = new THREE.DirectionalLight(0xfde68a, 0.58);
     this.fillLight.position.set(3.4, 2.8, 4.0);
-    this.fillLight.matrixAutoUpdate = false;
-    this.fillLight.updateMatrix();
     this.scene.add(this.fillLight);
 
-    // Compact transparent shadow-only catcher centered under the projected guitar shadow
-    this.stageGeo = new THREE.PlaneGeometry(12, 12);
+    // Transparent shadow-only catcher so the guitar floats cleanly against the concert backdrop
+    this.stageGeo = new THREE.PlaneGeometry(36, 36);
     this.stageGeo.rotateX(-Math.PI / 2);
     this.stageMat = new THREE.ShadowMaterial({
       color: 0x000000,
@@ -238,26 +227,19 @@ export class GuitarSceneManager {
       depthWrite: false,
     });
     this.stageMesh = new THREE.Mesh(this.stageGeo, this.stageMat);
-    this.stageMesh.position.set(1.0, -2.4, -1.6);
+    this.stageMesh.position.set(0, -2.4, 0.12);
     this.stageMesh.receiveShadow = true;
     this.stageMesh.renderOrder = -1;
-    this.stageMesh.matrixAutoUpdate = false;
-    this.stageMesh.updateMatrix();
     this.scene.add(this.stageMesh);
 
     const maxAnisotropy = Math.min(
       16,
       Math.max(1, this.renderer.capabilities.getMaxAnisotropy() || 4),
     );
-    const onModelLoaded = () => {
-      this.renderer.shadowMap.needsUpdate = true;
-      this.requestRender();
-    };
+    const onModelLoaded = () => this.requestRender();
 
     this.instrumentRoot.name = 'GuitarInstrumentRoot';
     this.instrumentRoot.position.set(0, 0.42, 0);
-    this.instrumentRoot.matrixAutoUpdate = false;
-    this.instrumentRoot.updateMatrix();
 
     this.guitar = new GuitarGeometry3D(maxAnisotropy, onModelLoaded);
     this.fretboard = new GuitarFretboard3D();
@@ -317,7 +299,6 @@ export class GuitarSceneManager {
     this.boundContextRestored = () => {
       this.contextLost = false;
       this.cameraSettled = false;
-      this.renderer.shadowMap.needsUpdate = true;
       this.lastFrameTime = performance.now();
       this.callbacks.onContextRestored?.();
       this.requestRender();
@@ -465,16 +446,12 @@ export class GuitarSceneManager {
     if (plans !== this.lastPlansRef) {
       this.lastPlansRef = plans;
       let sorted = true;
-      let maxDur = 1;
-      for (let i = 0; i < plans.length; i++) {
-        if (i > 0 && plans[i].startBeat < plans[i - 1].startBeat) {
+      for (let i = 1; i < plans.length; i++) {
+        if (plans[i].startBeat < plans[i - 1].startBeat) {
           sorted = false;
-        }
-        if (plans[i].durationBeats > maxDur) {
-          maxDur = plans[i].durationBeats;
+          break;
         }
       }
-      this.maxPlanDurationBeats = maxDur;
       this.latestPlans = sorted
         ? plans
         : [...plans].sort((a, b) => a.startBeat - b.startBeat);
@@ -940,22 +917,10 @@ export class GuitarSceneManager {
   private collectActivePlans(currentBeat: number): GuitarNotePlan[] {
     this.activePlansBuffer.length = 0;
     const plans = this.latestPlans;
-    const len = plans.length;
-    if (len === 0) return this.activePlansBuffer;
-    const minStart = currentBeat - this.maxPlanDurationBeats - 0.04;
-    let lo = 0;
-    let hi = len;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (plans[mid].startBeat < minStart) lo = mid + 1;
-      else hi = mid;
-    }
-    const maxStart = currentBeat + 0.02;
-    const minEnd = currentBeat - 0.02;
-    for (let i = lo; i < len; i++) {
+    for (let i = 0; i < plans.length; i++) {
       const p = plans[i];
-      if (p.startBeat > maxStart) break;
-      if (p.startBeat + p.durationBeats >= minEnd) {
+      if (p.startBeat > currentBeat + 0.02) break;
+      if (p.startBeat + p.durationBeats >= currentBeat - 0.02) {
         this.activePlansBuffer.push(p);
       }
     }

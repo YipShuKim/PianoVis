@@ -276,9 +276,8 @@ export class PianoSceneManager {
     this.scene.add(this.rimLight);
 
     // 3D subsystems sharing exact musicTheory geometry constants
-    // Cap anisotropy to 4x: visually identical on oblique planes while cutting TMU load up to 4x on iGPUs
     const maxAnisotropy = Math.min(
-      4,
+      16,
       Math.max(1, this.renderer.capabilities.getMaxAnisotropy() || 4),
     );
     this.keyboard = new PianoKeyboard3D(maxAnisotropy);

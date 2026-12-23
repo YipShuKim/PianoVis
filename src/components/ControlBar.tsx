@@ -131,15 +131,10 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const fillRef = useRef<HTMLDivElement | null>(null);
-  const fillInnerRef = useRef<HTMLDivElement | null>(null);
   const thumbCarrierRef = useRef<HTMLDivElement | null>(null);
   const hoverTipRef = useRef<HTMLDivElement | null>(null);
   const currentTimeRef = useRef<HTMLSpanElement | null>(null);
   const lastVolumeRef = useRef<number>(settings.volume > 0 ? settings.volume : 0.85);
-  const trackRectRef = useRef<{ left: number; width: number } | null>(null);
-  const lastHoverTextRef = useRef<string>('');
-  const lastHoverXRef = useRef<number>(-1);
-  const hoverVisibleRef = useRef<boolean>(false);
   const draggingRef = useRef(false);
   const [dragging, setDragging] = useState(false);
 
@@ -151,38 +146,19 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   useEffect(() => {
     if (!progressUpdaterRef) return;
-    let lastPct = -1;
+    let lastPctStep = -1;
     let lastTimeSecInt = -1;
     let lastAriaSec = -1;
-    let trackWidthPx = trackRef.current?.clientWidth || 600;
-
-    let ro: ResizeObserver | null = null;
-    if (trackRef.current && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver((entries) => {
-        const w = entries[0]?.contentRect.width;
-        if (w && w > 0) trackWidthPx = w;
-        trackRectRef.current = null;
-      });
-      ro.observe(trackRef.current);
-    }
 
     const applyProgress = (beat: number, timeSec: number, totalBeats: number) => {
       const ratio =
         totalBeats > 0 ? Math.max(0, Math.min(1, beat / totalBeats)) : 0;
-      // Quantize playback progress to half-pixel increments to avoid 60Hz sub-pixel DOM churn;
-      // keep 0.01% stepless precision while the user is actively scrubbing.
-      const quantSteps = draggingRef.current
-        ? 10000
-        : Math.max(400, Math.min(2000, Math.round(trackWidthPx * 2)));
-      const pct = Math.round(ratio * quantSteps) * (100 / quantSteps);
-      if (Math.abs(pct - lastPct) > 1e-4) {
-        lastPct = pct;
-        const offsetPct = (100 - pct).toFixed(2);
+      const pctStep = Math.round(ratio * 10000); // 0.01% resolution for stepless scrubbing
+      if (pctStep !== lastPctStep) {
+        lastPctStep = pctStep;
+        const pct = pctStep / 100;
         if (fillRef.current) {
-          fillRef.current.style.transform = `translate3d(-${offsetPct}%, 0, 0)`;
-        }
-        if (fillInnerRef.current) {
-          fillInnerRef.current.style.transform = `translate3d(${offsetPct}%, 0, 0)`;
+          fillRef.current.style.clipPath = `inset(0 ${(100 - pct).toFixed(2)}% 0 0)`;
         }
         if (thumbCarrierRef.current) {
           thumbCarrierRef.current.style.transform = `translate3d(${pct.toFixed(2)}%, 0, 0)`;
@@ -210,7 +186,6 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     applyProgress(live.currentBeat, live.currentTimeSec, live.totalBeats);
 
     return () => {
-      ro?.disconnect();
       if (progressUpdaterRef.current === applyProgress) {
         progressUpdaterRef.current = null;
       }
@@ -294,23 +269,13 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     return { bars, ticks, pedals };
   }, [song]);
 
-  const refreshTrackRect = () => {
-    const el = trackRef.current;
-    if (!el) return null;
-    const rect = el.getBoundingClientRect();
-    const cached = { left: rect.left, width: Math.max(1, rect.width) };
-    trackRectRef.current = cached;
-    return cached;
-  };
-
-  const getTrackRect = () => trackRectRef.current ?? refreshTrackRect();
-
   const updateHoverPreview = (clientX: number) => {
+    const el = trackRef.current;
     const tip = hoverTipRef.current;
-    if (!tip || song.totalBeats <= 0) return;
-    const rect = getTrackRect();
-    if (!rect) return;
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    if (!el || !tip || song.totalBeats <= 0) return;
+    const rect = el.getBoundingClientRect();
+    const width = Math.max(1, rect.width);
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / width));
     const beat = ratio * song.totalBeats;
     const totalTime = snapshotRef?.current.totalTimeSec || snapshot.totalTimeSec;
     const timeSec = ratio * Math.max(0, totalTime);
@@ -322,42 +287,29 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
       : lang === 'en'
         ? `Bar ${measure}`
         : `第 ${measure} 小节`;
-    const nextText = `${formatTime(timeSec)} · ${barLabel}`;
-    if (nextText !== lastHoverTextRef.current) {
-      lastHoverTextRef.current = nextText;
-      tip.textContent = nextText;
-    }
-    const clampedX = Math.round(Math.max(0.06, Math.min(0.94, ratio)) * rect.width);
-    if (clampedX !== lastHoverXRef.current) {
-      lastHoverXRef.current = clampedX;
-      tip.style.transform = `translate3d(${clampedX}px, 0, 0) translateX(-50%)`;
-    }
-    if (!hoverVisibleRef.current) {
-      hoverVisibleRef.current = true;
-      tip.style.opacity = '1';
-    }
+    tip.textContent = `${formatTime(timeSec)} · ${barLabel}`;
+    const clampedPct = Math.max(6, Math.min(94, ratio * 100));
+    tip.style.left = `${clampedPct.toFixed(2)}%`;
+    tip.style.opacity = '1';
   };
 
   const hideHoverPreview = () => {
-    trackRectRef.current = null;
-    if (hoverVisibleRef.current && hoverTipRef.current) {
-      hoverVisibleRef.current = false;
+    if (hoverTipRef.current) {
       hoverTipRef.current.style.opacity = '0';
     }
   };
 
   const seekFromClientX = (clientX: number) => {
-    if (song.totalBeats <= 0) return;
-    const rect = getTrackRect();
-    if (!rect) return;
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const el = trackRef.current;
+    if (!el || song.totalBeats <= 0) return;
+    const rect = el.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
     onSeekBeat(ratio * song.totalBeats);
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
-    refreshTrackRect();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -426,7 +378,6 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           aria-valuemax={Math.round(snapshot.totalBeats)}
           aria-valuenow={Math.round(snapshot.currentBeat * 10) / 10}
           tabIndex={0}
-          onPointerEnter={refreshTrackRect}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -507,44 +458,38 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
                 ))}
             </svg>
 
-            {/* Played amber-gold waveform revealed via compositor-only counter-translate (zero clipPath/layout) */}
+            {/* Played amber-gold waveform mask driven via clipPath (zero React renders) */}
             <div
               ref={fillRef}
               className="progress-waveform-played"
-              style={{ transform: `translate3d(-${(100 - initialPct).toFixed(2)}%, 0, 0)` }}
+              style={{ clipPath: `inset(0 ${(100 - initialPct).toFixed(2)}% 0 0)` }}
               aria-hidden="true"
             >
-              <div
-                ref={fillInnerRef}
-                className="progress-waveform-played-inner"
-                style={{ transform: `translate3d(${(100 - initialPct).toFixed(2)}%, 0, 0)` }}
+              <svg
+                className="progress-waveform-svg is-played"
+                viewBox={`0 0 ${WAVEFORM_SVG_W} ${WAVEFORM_SVG_H}`}
+                preserveAspectRatio="none"
               >
-                <svg
-                  className="progress-waveform-svg is-played"
-                  viewBox={`0 0 ${WAVEFORM_SVG_W} ${WAVEFORM_SVG_H}`}
-                  preserveAspectRatio="none"
-                >
-                  <defs>
-                    <linearGradient id="pv-wf-gold" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#fde68a" />
-                      <stop offset="52%" stopColor="#f59e0b" />
-                      <stop offset="100%" stopColor="#b45309" />
-                    </linearGradient>
-                  </defs>
-                  {timelineSvgData.bars.map((bar, idx) => (
-                    <rect
-                      key={idx}
-                      className="wf-bar-played"
-                      x={bar.x}
-                      y={bar.y}
-                      width={bar.w}
-                      height={bar.h}
-                      rx={1.8}
-                      fill="url(#pv-wf-gold)"
-                    />
-                  ))}
-                </svg>
-              </div>
+                <defs>
+                  <linearGradient id="pv-wf-gold" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fde68a" />
+                    <stop offset="52%" stopColor="#f59e0b" />
+                    <stop offset="100%" stopColor="#b45309" />
+                  </linearGradient>
+                </defs>
+                {timelineSvgData.bars.map((bar, idx) => (
+                  <rect
+                    key={idx}
+                    className="wf-bar-played"
+                    x={bar.x}
+                    y={bar.y}
+                    width={bar.w}
+                    height={bar.h}
+                    rx={1.8}
+                    fill="url(#pv-wf-gold)"
+                  />
+                ))}
+              </svg>
             </div>
 
             <div

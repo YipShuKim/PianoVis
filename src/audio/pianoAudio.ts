@@ -109,8 +109,6 @@ const LATENCY_MAX_STEP_SEC = 0.0004;
 const LATENCY_MAX_CLAMP_SEC = 0.25;
 const LATENCY_PROBE_INTERVAL_MS = 50;
 const VOICE_CLEANUP_SWEEP_MS = 180;
-const HIDDEN_SUSPEND_DELAY_MS = 120;
-const IDLE_SUSPEND_DELAY_MS = 3000;
 
 const DAMPER_RELEASE_SEC = 0.28;
 const STEAL_RELEASE_SEC = 0.022;
@@ -159,15 +157,6 @@ interface ActiveVoice {
 interface ScheduledPedalEvent {
   time: number;
   active: boolean;
-}
-
-interface PendingInteractiveNote {
-  midi: number;
-  velocity: number;
-  id?: string;
-  detuneCents: number;
-  released: boolean;
-  queuedAtMs: number;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -414,13 +403,6 @@ export class PianoAudioEngine {
   private readonly allVoices = new Set<ActiveVoice>();
   private readonly pendingCleanupVoices = new Set<ActiveVoice>();
   private cleanupSweepTimer: number | null = null;
-  private hiddenSuspendTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
-  private idleSuspendTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
-  private visibilityListenerBound = false;
-  private handleVisibilityChange: (() => void) | null = null;
-  private suspendedForHidden = false;
-  private interactiveResumePending = false;
-  private readonly pendingInteractiveNotes = new Map<string, PendingInteractiveNote>();
   private readonly statusListeners = new Set<StatusListener>();
   private readonly audioStateListeners = new Set<(state: AudioContextState) => void>();
   private readonly contextRecreatedListeners = new Set<(ctx: AudioContext) => void>();
@@ -846,7 +828,6 @@ export class PianoAudioEngine {
   /** A gesture must always reach WebKit synchronously, even during a pending resume. */
   recoverAfterBackground(opts?: { fromGesture?: boolean }): Promise<boolean> {
     if (this.disposed) return Promise.resolve(false);
-    this.clearIdleSuspendTimer();
     const fromGesture = opts?.fromGesture === true;
     if (!fromGesture && this.recoverPromise) return this.recoverPromise;
 
@@ -914,7 +895,6 @@ export class PianoAudioEngine {
     }
     if (previous && ctx !== previous) this.emitContextRecreated(ctx);
     if (ctx.state === 'running') {
-      this.flushPendingInteractiveNotes(ctx);
       return Promise.resolve(this.isAudioRunning());
     }
 
@@ -925,9 +905,7 @@ export class PianoAudioEngine {
       }
       this.observeHardwareClock(target);
       this.emitAudioState(target.state);
-      if (target.state === 'running') {
-        this.flushPendingInteractiveNotes(target);
-      } else {
+      if (target.state !== 'running') {
         reportClientEvent('audio_resume_fail', {
           message: `state_${target.state}`,
           meta: {
@@ -981,11 +959,6 @@ export class PianoAudioEngine {
       }
     }
     this.clearReverbFlushTimer();
-    this.clearHiddenSuspendTimer();
-    this.clearIdleSuspendTimer();
-    this.suspendedForHidden = false;
-    this.interactiveResumePending = false;
-    this.pendingInteractiveNotes.clear();
     this.stopMuted = false;
     this.busDirtySinceFlush = false;
     this.reverbFlushed = true;
@@ -1041,18 +1014,6 @@ export class PianoAudioEngine {
       if (this.disposed || this.ctx !== ctx) return;
       this.observeHardwareClock(ctx);
       this.emitAudioState(ctx.state);
-      if (ctx.state === 'running') {
-        this.flushPendingInteractiveNotes(ctx);
-        if (
-          this.stopMuted &&
-          !this.manualPedalDown &&
-          this.allVoices.size === 0 &&
-          this.pendingInteractiveNotes.size === 0 &&
-          this.idleSuspendTimer === null
-        ) {
-          this.scheduleIdleSuspend();
-        }
-      }
     };
     this.handleCtxStateChange = onStateChange;
     ctx.addEventListener('statechange', onStateChange);
@@ -1120,7 +1081,6 @@ export class PianoAudioEngine {
       masterGain,
       masterLimiter,
     ];
-    this.bindForegroundLifecycle();
     this.hammerNoiseBuffer = createHammerNoiseBuffer(ctx);
 
     return ctx;
@@ -1304,39 +1264,9 @@ export class PianoAudioEngine {
     if (!this.loadStarted) {
       this.startProgressiveSampleLoad();
     }
-    this.clearIdleSuspendTimer();
-    const clampedMidi = clamp(Math.round(midi), KEY_RANGE.MIN_MIDI, KEY_RANGE.MAX_MIDI);
-    const key = id ?? String(clampedMidi);
-    // Avoid piling up dead scheduled voices on a suspended hardware clock; PlaybackEngine
+    // Avoid piling up dead voices on a suspended hardware clock; PlaybackEngine
     // will re-anchor and re-seed active notes once the context enters 'running'.
-    // For interactive key presses (`when === undefined`) while foregrounded and suspended
-    // (including when an async gesture resume is already in flight or on simultaneous chords),
-    // queue the note(s) and flush them as soon as the AudioContext transitions to 'running'.
     if (ctx.state !== 'running') {
-      const isHidden = typeof document !== 'undefined' && document.hidden;
-      if (when === undefined && ctx.state !== 'closed' && !isHidden) {
-        if (this.pendingInteractiveNotes.size >= 24 && !this.pendingInteractiveNotes.has(key)) {
-          const oldestKey = this.pendingInteractiveNotes.keys().next().value;
-          if (oldestKey !== undefined) this.pendingInteractiveNotes.delete(oldestKey);
-        }
-        this.pendingInteractiveNotes.set(key, {
-          midi,
-          velocity,
-          id,
-          detuneCents,
-          released: false,
-          queuedAtMs: performance.now(),
-        });
-        if (!this.interactiveResumePending && !this.recoverPromise) {
-          this.interactiveResumePending = true;
-          void this.resumeContext(ctx)
-            .catch(() => {})
-            .finally(() => {
-              this.interactiveResumePending = false;
-              this.flushPendingInteractiveNotes(ctx);
-            });
-        }
-      }
       return;
     }
     this.observeHardwareClock(ctx);
@@ -1345,7 +1275,9 @@ export class PianoAudioEngine {
     const startAt =
       when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
     this.ensureBusReadyForNoteOn(now);
+    const clampedMidi = clamp(Math.round(midi), KEY_RANGE.MIN_MIDI, KEY_RANGE.MAX_MIDI);
     const vel = normalizeVelocity(velocity);
+    const key = id ?? String(clampedMidi);
 
     // Re-articulation: cleanly damp any existing voice sharing this key
     const existing = this.activeVoices.get(key);
@@ -1670,15 +1602,7 @@ export class PianoAudioEngine {
   noteOff(midi: number, id?: string, when?: number): void {
     const key = id ?? String(clamp(Math.round(midi), KEY_RANGE.MIN_MIDI, KEY_RANGE.MAX_MIDI));
     const voice = this.activeVoices.get(key);
-    if (!voice) {
-      if (when === undefined) {
-        const queued = this.pendingInteractiveNotes.get(key);
-        if (queued) {
-          queued.released = true;
-        }
-      }
-      return;
-    }
+    if (!voice) return;
 
     this.activeVoices.delete(key);
 
@@ -1785,9 +1709,6 @@ export class PianoAudioEngine {
         gain.exponentialRampToValueAtTime(0.0006, voice.naturalEndAt);
       }
       this.pendingCleanupVoices.delete(voice);
-      if (this.pendingCleanupVoices.size === 0) {
-        this.clearCleanupSweepTimer();
-      }
       voice.cleanupDeadlineMs = 0;
       voice.isReleasing = false;
       voice.heldByPedalAt = releaseAt;
@@ -1824,152 +1745,6 @@ export class PianoAudioEngine {
     }
   }
 
-  private clearHiddenSuspendTimer(): void {
-    if (this.hiddenSuspendTimer !== null) {
-      globalThis.clearTimeout(this.hiddenSuspendTimer);
-      this.hiddenSuspendTimer = null;
-    }
-  }
-
-  private clearIdleSuspendTimer(): void {
-    if (this.idleSuspendTimer !== null) {
-      globalThis.clearTimeout(this.idleSuspendTimer);
-      this.idleSuspendTimer = null;
-    }
-  }
-
-  private flushPendingInteractiveNotes(ctx: AudioContext): void {
-    if (
-      this.disposed ||
-      this.ctx !== ctx ||
-      ctx.state !== 'running' ||
-      this.pendingInteractiveNotes.size === 0
-    ) {
-      return;
-    }
-    const batch = Array.from(this.pendingInteractiveNotes.values());
-    this.pendingInteractiveNotes.clear();
-    const nowMs = performance.now();
-    for (const item of batch) {
-      if (nowMs - item.queuedAtMs > 600) continue;
-      this.noteOn(item.midi, item.velocity, item.id, undefined, item.detuneCents);
-      if (item.released) {
-        this.noteOff(item.midi, item.id);
-      }
-    }
-  }
-
-  private scheduleIdleSuspend(): void {
-    this.clearIdleSuspendTimer();
-    if (this.disposed || typeof globalThis.setTimeout !== 'function') return;
-    const timer = globalThis.setTimeout(() => {
-      this.idleSuspendTimer = null;
-      if (
-        this.disposed ||
-        !this.stopMuted ||
-        this.manualPedalDown ||
-        this.allVoices.size > 0 ||
-        this.pendingInteractiveNotes.size > 0 ||
-        !this.ctx ||
-        this.ctx.state !== 'running' ||
-        typeof this.ctx.suspend !== 'function'
-      ) {
-        return;
-      }
-      void this.ctx.suspend().catch(() => {});
-    }, IDLE_SUSPEND_DELAY_MS);
-    (timer as unknown as { unref?: () => void })?.unref?.();
-    this.idleSuspendTimer = timer;
-  }
-
-  private bindForegroundLifecycle(): void {
-    if (this.visibilityListenerBound || typeof document === 'undefined') return;
-    this.visibilityListenerBound = true;
-    const onVis = () => {
-      if (this.disposed) return;
-      if (document.hidden) {
-        // Delay briefly so page-level visibility handlers record `isAudioRunning()`
-        // synchronously and the anti-click stop fade completes before suspending.
-        this.clearHiddenSuspendTimer();
-        const timer = globalThis.setTimeout(() => {
-          this.hiddenSuspendTimer = null;
-          if (
-            this.disposed ||
-            !document.hidden ||
-            !this.ctx ||
-            this.ctx.state !== 'running' ||
-            typeof this.ctx.suspend !== 'function'
-          ) {
-            return;
-          }
-          this.suspendedForHidden = true;
-          void this.ctx.suspend().catch(() => {});
-        }, HIDDEN_SUSPEND_DELAY_MS);
-        (timer as unknown as { unref?: () => void })?.unref?.();
-        this.hiddenSuspendTimer = timer;
-      } else {
-        this.clearHiddenSuspendTimer();
-        if (this.suspendedForHidden && this.ctx && this.ctx.state !== 'closed') {
-          this.suspendedForHidden = false;
-          const target = this.ctx;
-          const afterResume = () => {
-            if (this.disposed || this.ctx !== target || target.state !== 'running') return;
-            this.flushPendingInteractiveNotes(target);
-            if (
-              this.stopMuted &&
-              !this.manualPedalDown &&
-              this.allVoices.size === 0 &&
-              this.pendingInteractiveNotes.size === 0
-            ) {
-              this.scheduleIdleSuspend();
-            }
-          };
-          if (target.state !== 'running') {
-            void this.resumeContext(target).then(afterResume);
-          } else {
-            afterResume();
-          }
-        }
-      }
-    };
-    this.handleVisibilityChange = onVis;
-    document.addEventListener('visibilitychange', onVis);
-  }
-
-  private unbindForegroundLifecycle(): void {
-    if (this.handleVisibilityChange && typeof document !== 'undefined') {
-      try {
-        document.removeEventListener('visibilitychange', this.handleVisibilityChange);
-      } catch {
-        // ignore
-      }
-    }
-    this.handleVisibilityChange = null;
-    this.visibilityListenerBound = false;
-  }
-
-  /** Disconnects the hall convolver node without allocating a replacement (zero idle FFT DSP). */
-  private disconnectReverbConvolver(): void {
-    const wetSend = this.wetSend;
-    const oldConvolver = this.convolverNode;
-    if (!oldConvolver) return;
-    if (wetSend) {
-      try {
-        wetSend.disconnect(oldConvolver);
-      } catch {
-        // ignore
-      }
-    }
-    try {
-      oldConvolver.disconnect();
-    } catch {
-      // ignore
-    }
-    const idx = this.busNodes.indexOf(oldConvolver);
-    if (idx >= 0) this.busNodes.splice(idx, 1);
-    this.convolverNode = null;
-  }
-
   /** Replaces the convolver with a fresh zero-state node reusing the cached hall IR. */
   private flushReverbConvolver(): void {
     this.clearReverbFlushTimer();
@@ -1979,7 +1754,21 @@ export class PianoAudioEngine {
     const hallBuffer = this.hallImpulseBuffer;
     if (!ctx || ctx.state === 'closed' || !wetSend || !wetGain || !hallBuffer) return;
 
-    this.disconnectReverbConvolver();
+    const oldConvolver = this.convolverNode;
+    if (oldConvolver) {
+      try {
+        wetSend.disconnect(oldConvolver);
+      } catch {
+        // ignore
+      }
+      try {
+        oldConvolver.disconnect();
+      } catch {
+        // ignore
+      }
+      const idx = this.busNodes.indexOf(oldConvolver);
+      if (idx >= 0) this.busNodes.splice(idx, 1);
+    }
 
     const nextConvolver = ctx.createConvolver();
     nextConvolver.normalize = false;
@@ -1994,14 +1783,9 @@ export class PianoAudioEngine {
 
   /** Clears stale hall reverb state and reopens the bus smoothly for a new note. */
   private ensureBusReadyForNoteOn(now: number): void {
-    if (!this.stopMuted) {
-      if (!this.convolverNode && this.hallImpulseBuffer) {
-        this.flushReverbConvolver();
-      }
-      return;
-    }
+    if (!this.stopMuted) return;
     this.stopMuted = false;
-    if (!this.reverbFlushed || !this.convolverNode) {
+    if (!this.reverbFlushed) {
       this.flushReverbConvolver();
     }
     const stopFade = this.stopFadeGain;
@@ -2033,20 +1817,14 @@ export class PianoAudioEngine {
       } catch {
         // ignore
       }
-      if (this.convolverNode || (this.busDirtySinceFlush && !this.reverbFlushed)) {
+      if (this.busDirtySinceFlush && !this.reverbFlushed) {
         this.clearReverbFlushTimer();
-        const timer = globalThis.setTimeout(() => {
+        this.reverbFlushTimer = globalThis.setTimeout(() => {
           this.reverbFlushTimer = null;
-          if (this.stopMuted) {
-            // Disconnect convolver while paused so the audio thread skips silent FFT convolution;
-            // ensureBusReadyForNoteOn() reconnects it synchronously using the cached hall IR.
-            this.disconnectReverbConvolver();
-            this.busDirtySinceFlush = false;
-            this.reverbFlushed = true;
+          if (this.stopMuted && this.busDirtySinceFlush && !this.reverbFlushed) {
+            this.flushReverbConvolver();
           }
         }, Math.ceil((STOP_ALL_RELEASE_SEC + 0.008) * 1000));
-        (timer as unknown as { unref?: () => void })?.unref?.();
-        this.reverbFlushTimer = timer as unknown as number;
       }
     }
 
@@ -2068,11 +1846,6 @@ export class PianoAudioEngine {
           this.cleanupVoice(voice);
         }
       }
-    }
-    this.pendingInteractiveNotes.clear();
-    this.interactiveResumePending = false;
-    if (runningOrOpen && !this.manualPedalDown) {
-      this.scheduleIdleSuspend();
     }
   }
 
@@ -2103,9 +1876,6 @@ export class PianoAudioEngine {
     this.abortControllers.clear();
 
     this.stopAll();
-    this.unbindForegroundLifecycle();
-    this.clearHiddenSuspendTimer();
-    this.clearIdleSuspendTimer();
     this.clearReverbFlushTimer();
     this.clearCleanupSweepTimer();
     this.pendingCleanupVoices.clear();

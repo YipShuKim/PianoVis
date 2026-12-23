@@ -76,27 +76,6 @@ function makeInstancedFromGeometry(base: THREE.BufferGeometry): THREE.InstancedB
   return inst;
 }
 
-const BACKDROP_VERTEX_SHADER = /* glsl */ `
-  varying vec2 vUv;
-
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const BACKDROP_FRAGMENT_SHADER = /* glsl */ `
-  uniform sampler2D uMap;
-  uniform float uOpacity;
-
-  varying vec2 vUv;
-
-  void main() {
-    // Canvas backdrop is painted in display sRGB; direct 1-tap output skips per-pixel ACES & pow(1/2.4)
-    gl_FragColor = vec4(texture2D(uMap, vUv).rgb, uOpacity);
-  }
-`;
-
 const GRID_VERTEX_SHADER = /* glsl */ `
   attribute vec2 aLineData; // z, isMeasure (0 = beat, 1 = measure)
 
@@ -370,8 +349,7 @@ export class WaterfallNotes3D {
   private backdropCanvas!: HTMLCanvasElement;
   private backdropCtx: CanvasRenderingContext2D | null = null;
   private backdropTex!: THREE.CanvasTexture;
-  private backdropMat!: THREE.ShaderMaterial;
-  private bgMesh!: THREE.Mesh;
+  private backdropMat!: THREE.MeshBasicMaterial;
   private gridMat!: THREE.ShaderMaterial;
   private strikeRailMat!: THREE.MeshBasicMaterial;
   private strikeHaloMat!: THREE.MeshBasicMaterial;
@@ -543,7 +521,7 @@ export class WaterfallNotes3D {
     const isLight = theme === 'light';
 
     this.paintRunwayBackdrop(theme);
-    this.backdropMat.uniforms.uOpacity.value = this.visibilityAlpha;
+    this.backdropMat.opacity = this.visibilityAlpha;
     (this.barMat.uniforms.uHorizonColor.value as THREE.Color).setHex(isLight ? 0xe2e7f0 : 0x090c14);
 
     (this.gridMat.uniforms.uMeasureColor.value as THREE.Color).setHex(isLight ? 0x94a3b8 : 0xfef3c7);
@@ -609,100 +587,43 @@ export class WaterfallNotes3D {
     shape.quadraticCurveTo(-hw, 1, -hw, 1 - b * 1.4);
     shape.closePath();
 
-    const raw = new THREE.ExtrudeGeometry(shape, {
+    const geom = new THREE.ExtrudeGeometry(shape, {
       depth: 1,
       bevelEnabled: false,
-      curveSegments: 1,
+      curveSegments: 2,
     });
     // Extrude runs 0..+1 along Z; flip to 0..-1 so positive length extends away from strike line
-    raw.translate(0, 0, -1);
-    raw.computeVertexNormals();
-
-    // Strip invisible bottom face lying flat on opaque runway & weld shared vertices into an indexed mesh
-    const posArr = (raw.attributes.position as THREE.BufferAttribute).array as Float32Array;
-    const normArr = (raw.attributes.normal as THREE.BufferAttribute).array as Float32Array;
-    const vertCount = raw.attributes.position.count;
-    const outPos: number[] = [];
-    const outNorm: number[] = [];
-    const outIdx: number[] = [];
-    const vertMap = new Map<string, number>();
-
-    for (let i = 0; i + 2 < vertCount; i += 3) {
-      const o0 = i * 3;
-      const o1 = (i + 1) * 3;
-      const o2 = (i + 2) * 3;
-      if (
-        Math.max(posArr[o0 + 1], posArr[o1 + 1], posArr[o2 + 1]) <= 0.001 &&
-        normArr[o0 + 1] < -0.95 &&
-        normArr[o1 + 1] < -0.95 &&
-        normArr[o2 + 1] < -0.95
-      ) {
-        continue;
-      }
-      for (let k = 0; k < 3; k++) {
-        const vo = (i + k) * 3;
-        const px = posArr[vo];
-        const py = posArr[vo + 1];
-        const pz = posArr[vo + 2];
-        const nx = normArr[vo];
-        const ny = normArr[vo + 1];
-        const nz = normArr[vo + 2];
-        const key =
-          `${Math.round(px * 1e4)},${Math.round(py * 1e4)},${Math.round(pz * 1e4)}|` +
-          `${Math.round(nx * 1e3)},${Math.round(ny * 1e3)},${Math.round(nz * 1e3)}`;
-        let idx = vertMap.get(key);
-        if (idx === undefined) {
-          idx = outPos.length / 3;
-          vertMap.set(key, idx);
-          outPos.push(px, py, pz);
-          outNorm.push(nx, ny, nz);
-        }
-        outIdx.push(idx);
-      }
-    }
-    raw.dispose();
-
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(outPos), 3));
-    geom.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(outNorm), 3));
-    geom.setIndex(new THREE.BufferAttribute(new Uint16Array(outIdx), 1));
+    geom.translate(0, 0, -1);
+    geom.computeVertexNormals();
     return geom;
   }
 
   private buildRunwayBackdrop(): void {
     this.backdropCanvas = document.createElement('canvas');
     this.backdropCanvas.width = 2048;
-    this.backdropCanvas.height = 64;
+    this.backdropCanvas.height = 256;
     this.backdropCtx = this.backdropCanvas.getContext('2d');
     this.backdropTex = new THREE.CanvasTexture(this.backdropCanvas);
-    // Keep raw display sRGB values so direct 1-tap shader avoids sRGB->linear->ACES->sRGB on ~2M runway pixels
-    this.backdropTex.colorSpace = THREE.NoColorSpace;
+    this.backdropTex.colorSpace = THREE.SRGBColorSpace;
     this.backdropTex.generateMipmaps = true;
     this.backdropTex.minFilter = THREE.LinearMipmapLinearFilter;
     this.backdropTex.magFilter = THREE.LinearFilter;
-    this.backdropTex.anisotropy = Math.min(4, this.maxAnisotropy);
+    this.backdropTex.anisotropy = this.maxAnisotropy;
     this.paintRunwayBackdrop(this.currentTheme);
 
-    this.backdropMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uMap: { value: this.backdropTex },
-        uOpacity: { value: 1.0 },
-      },
-      vertexShader: BACKDROP_VERTEX_SHADER,
-      fragmentShader: BACKDROP_FRAGMENT_SHADER,
+    this.backdropMat = new THREE.MeshBasicMaterial({
+      map: this.backdropTex,
       transparent: false,
+      opacity: 1.0,
       depthWrite: true,
       depthTest: true,
       side: THREE.DoubleSide,
-      toneMapped: false,
     });
     const bgGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.3, RUNWAY_LENGTH);
     const bgMesh = new THREE.Mesh(bgGeo, this.backdropMat);
     bgMesh.rotation.x = -Math.PI / 2;
     bgMesh.position.set(0, -0.02, -RUNWAY_LENGTH / 2);
-    // Draw opaque backdrop AFTER opaque note bars (renderOrder = -1/0) so hardware Early-Z skips occluded runway pixels
-    bgMesh.renderOrder = 1;
-    this.bgMesh = bgMesh;
+    bgMesh.renderOrder = 0;
     this.runwayGroup.add(bgMesh);
     this.disposables.push(this.backdropTex, this.backdropMat, bgGeo);
   }
@@ -841,7 +762,7 @@ export class WaterfallNotes3D {
     this.barMesh = new THREE.Mesh(this.barGeo, this.barMat);
     this.barMesh.visible = false;
     this.barMesh.frustumCulled = false;
-    this.barMesh.renderOrder = -1;
+    this.barMesh.renderOrder = 0;
     this.runwayGroup.add(this.barMesh);
 
     // Pre-rotated unit tip plane tightly fitted to leading edge (no instance rotation math)
@@ -976,8 +897,7 @@ export class WaterfallNotes3D {
     this.badgeAtlasTex.generateMipmaps = true;
     this.badgeAtlasTex.minFilter = THREE.LinearMipmapLinearFilter;
     this.badgeAtlasTex.magFilter = THREE.LinearFilter;
-    // Screen-aligned billboards are parallel to the view plane; anisotropic filtering is wasted overhead
-    this.badgeAtlasTex.anisotropy = 1;
+    this.badgeAtlasTex.anisotropy = this.maxAnisotropy;
 
     this.badgeGeo = makeInstancedFromGeometry(new THREE.PlaneGeometry(1, 1));
     this.badgeInterleaved = new THREE.InstancedInterleavedBuffer(
@@ -1240,14 +1160,13 @@ export class WaterfallNotes3D {
       const fading = this.visibilityAlpha < 0.995;
       if (this.barMat.transparent !== fading) {
         this.barMat.transparent = fading;
-        this.barMesh.renderOrder = fading ? 3 : -1;
+        this.barMesh.renderOrder = fading ? 3 : 0;
       }
       if (this.backdropMat.transparent !== fading) {
         this.backdropMat.transparent = fading;
         this.backdropMat.depthWrite = !fading;
-        this.bgMesh.renderOrder = fading ? 0 : 1;
       }
-      this.backdropMat.uniforms.uOpacity.value = this.visibilityAlpha;
+      this.backdropMat.opacity = this.visibilityAlpha;
       this.barMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.tipMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.badgeMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;

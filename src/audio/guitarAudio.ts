@@ -56,7 +56,6 @@ const LATENCY_MAX_CLAMP_SEC = 0.25;
 const LATENCY_PROBE_INTERVAL_MS = 50;
 const LATENCY_SMOOTH_TAU_SEC = 0.6;
 const VOICE_CLEANUP_SWEEP_MS = 160;
-const IDLE_SUSPEND_DELAY_MS = 2500;
 const MAX_SUSTAIN_SAFETY_SEC = 10.0;
 const CHORD_CONCURRENCY_WINDOW_SEC = 0.14;
 const SAMPLE_FETCH_CONCURRENCY = 6;
@@ -608,7 +607,6 @@ export class GuitarAudioEngine implements AudioClockSource {
   private readonly allVoices = new Set<ActiveGuitarVoice>();
   private readonly pendingCleanupVoices = new Set<ActiveGuitarVoice>();
   private cleanupSweepTimer: ReturnType<typeof globalThis.setInterval> | null = null;
-  private idleSuspendTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
 
   private readonly audioStateListeners = new Set<(state: AudioContextState) => void>();
   private handleCtxStateChange: (() => void) | null = null;
@@ -958,7 +956,6 @@ export class GuitarAudioEngine implements AudioClockSource {
    */
   async ensureReady(): Promise<void> {
     if (this.disposed) return;
-    this.clearIdleSuspendTimer();
     if (typeof document !== 'undefined' && document.hidden) {
       return;
     }
@@ -1026,7 +1023,6 @@ export class GuitarAudioEngine implements AudioClockSource {
     options?: GuitarNoteOnOptions,
   ): void {
     if (this.disposed || !Number.isFinite(midi)) return;
-    this.clearIdleSuspendTimer();
 
     const ctx = this.ctx ?? this.ensureContext();
     if (!ctx || !this.sampleBusInput || !this.synthBodyInput || ctx.state === 'closed') {
@@ -1321,7 +1317,6 @@ export class GuitarAudioEngine implements AudioClockSource {
         }
       }
     }
-    this.scheduleIdleSuspend();
   }
 
   /** Sets master output volume clamped to `[0, 1]`. */
@@ -1372,9 +1367,7 @@ export class GuitarAudioEngine implements AudioClockSource {
       resolve(false);
     }
     this.unbindForegroundLifecycle();
-    this.clearIdleSuspendTimer();
     this.stopAll();
-    this.clearIdleSuspendTimer();
     this.clearCleanupSweepTimer();
     this.pendingCleanupVoices.clear();
     this.audioStateListeners.clear();
@@ -1418,7 +1411,6 @@ export class GuitarAudioEngine implements AudioClockSource {
   }
 
   private teardownContextOnly(): void {
-    this.clearIdleSuspendTimer();
     this.clearCleanupSweepTimer();
     for (const controller of this.sampleAbortControllers) {
       controller.abort();
@@ -2139,34 +2131,6 @@ export class GuitarAudioEngine implements AudioClockSource {
       globalThis.clearInterval(this.cleanupSweepTimer);
       this.cleanupSweepTimer = null;
     }
-  }
-
-  private clearIdleSuspendTimer(): void {
-    if (this.idleSuspendTimer !== null) {
-      globalThis.clearTimeout(this.idleSuspendTimer);
-      this.idleSuspendTimer = null;
-    }
-  }
-
-  private scheduleIdleSuspend(): void {
-    this.clearIdleSuspendTimer();
-    if (this.disposed || typeof globalThis.setTimeout !== 'function') return;
-    const timer = globalThis.setTimeout(() => {
-      this.idleSuspendTimer = null;
-      if (
-        this.disposed ||
-        !this.stopMuted ||
-        this.allVoices.size > 0 ||
-        !this.ctx ||
-        this.ctx.state !== 'running' ||
-        typeof this.ctx.suspend !== 'function'
-      ) {
-        return;
-      }
-      void this.ctx.suspend().catch(() => {});
-    }, IDLE_SUSPEND_DELAY_MS);
-    (timer as unknown as { unref?: () => void })?.unref?.();
-    this.idleSuspendTimer = timer;
   }
 
   private cleanupVoice(voice: ActiveGuitarVoice): void {

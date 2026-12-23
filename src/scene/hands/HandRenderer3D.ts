@@ -35,8 +35,8 @@ import {
 import {
   checkBlackKeySideClip, computeAllowedPalmZRange, computePalmUndersideDeficit,
   computePureSplayConeInterval, computeSafeActiveYMax, getKeySurfaceHeightAt,
-  getWhiteKeySlotOffsetX, measureBlackKeySidePen, pointSegPenIfCloser,
-  segSegPenIfCloser, solveFingerIK3Joint,
+  getWhiteKeySlotOffsetX, measureBlackKeySidePen, pointSegDist3D,
+  segSegDist3D, solveFingerIK3Joint,
 } from './handIK';
 import type {
   BlackKeySidePenResult, FingerChain, FingerIKSolveResult, FingerKinematicsSpec,
@@ -331,50 +331,6 @@ export class HandRenderer3D {
   private commitRigBones(rig: HandRig): void {
     if (!rig.loaded || !rig.palmGroup.visible) return;
     for (let i = 0; i < rig.chains.length; i++) this.commitChainBones(rig, rig.chains[i]);
-    this.syncRigWorldMatrices(rig);
-  }
-
-  private syncRigWorldMatrices(rig: HandRig): void {
-    if (!rig.loaded || !rig.palmGroup) return;
-    const pg = rig.palmGroup;
-    const c = rig.committedPalmTransform;
-    const px = pg.position.x;
-    const py = pg.position.y;
-    const pz = pg.position.z;
-    const qx = pg.quaternion.x;
-    const qy = pg.quaternion.y;
-    const qz = pg.quaternion.z;
-    const qw = pg.quaternion.w;
-    const sx = pg.scale.x;
-    const palmChanged =
-      !c ||
-      c[0] !== px ||
-      c[1] !== py ||
-      c[2] !== pz ||
-      c[3] !== qx ||
-      c[4] !== qy ||
-      c[5] !== qz ||
-      c[6] !== qw ||
-      c[7] !== sx;
-
-    if (!palmChanged && !rig.bonesMatrixDirty) return;
-
-    if (c) {
-      c[0] = px;
-      c[1] = py;
-      c[2] = pz;
-      c[3] = qx;
-      c[4] = qy;
-      c[5] = qz;
-      c[6] = qw;
-      c[7] = sx;
-    }
-    if (palmChanged) {
-      pg.updateMatrix();
-    }
-    pg.updateMatrixWorld(true);
-    rig.bonesMatrixDirty = false;
-    rig.skeletonNeedsUpload = true;
   }
 
   private applyBoneTransform(
@@ -393,8 +349,6 @@ export class HandRenderer3D {
       .multiply(deltaAligned)
       .multiply(rig.restAlignQuat)
       .multiply(chain.restQuatArm[idx]);
-    bone.updateMatrix();
-    rig.bonesMatrixDirty = true;
   }
 
   public planHands(song: SongDefinition, mode: VisualizerSettings['handMode']): void {
@@ -702,17 +656,17 @@ export class HandRenderer3D {
     return worst;
   }
 
-  private maxTwoHandPairPen(cA: FingerChain, cB: FingerChain, minPen = 0): number {
+  private maxTwoHandPairPen(cA: FingerChain, cB: FingerChain): number {
     if (Math.abs(cA.lastTipWorld.x - cB.lastTipWorld.x) > 1.35 && Math.abs(cA.lastJ0World.x - cB.lastJ0World.x) > 1.35) return 0;
     const rA = PHALANX_CAPSULE_R[cA.finger], rB = PHALANX_CAPSULE_R[cB.finger];
-    let worst = minPen;
+    let worst = 0;
     for (let sA = 0; sA < 3; sA++) {
       const a0 = sA === 0 ? cA.lastJ0World : sA === 1 ? cA.lastJ1World : cA.lastJ2World;
       const a1 = sA === 0 ? cA.lastJ1World : sA === 1 ? cA.lastJ2World : cA.lastTipWorld;
       for (let sB = 0; sB < 3; sB++) {
         const b0 = sB === 0 ? cB.lastJ0World : sB === 1 ? cB.lastJ1World : cB.lastJ2World;
         const b1 = sB === 0 ? cB.lastJ1World : sB === 1 ? cB.lastJ2World : cB.lastTipWorld;
-        const pen = segSegPenIfCloser(a0, a1, b0, b1, rA[sA] + rB[sB], worst);
+        const pen = rA[sA] + rB[sB] - segSegDist3D(a0, a1, b0, b1);
         if (pen > worst) worst = pen;
       }
     }
@@ -723,29 +677,27 @@ export class HandRenderer3D {
   private evalIntraPairPen(cA: FingerChain, cB: FingerChain, adj: boolean, pad = 0, includeS00 = false): number {
     const lo = cA.finger < cB.finger ? cA : cB, hi = cA.finger < cB.finger ? cB : cA;
     const rA = PHALANX_CAPSULE_R[lo.finger], rB = PHALANX_CAPSULE_R[hi.finger];
-    let pen = -Infinity;
-    let p = segSegPenIfCloser(lo.lastJ1World, lo.lastJ2World, hi.lastJ1World, hi.lastJ2World, rA[1] + rB[1] + pad, pen);
-    if (p > pen) pen = p;
-    p = segSegPenIfCloser(lo.lastJ2World, lo.lastTipWorld, hi.lastJ2World, hi.lastTipWorld, rA[2] + rB[2] + pad, pen);
-    if (p > pen) pen = p;
-    p = segSegPenIfCloser(lo.lastJ1World, lo.lastJ2World, hi.lastJ2World, hi.lastTipWorld, rA[1] + rB[2] + pad, pen);
-    if (p > pen) pen = p;
-    p = segSegPenIfCloser(lo.lastJ2World, lo.lastTipWorld, hi.lastJ1World, hi.lastJ2World, rA[2] + rB[1] + pad, pen);
-    if (p > pen) pen = p;
+    let pen = Math.max(
+      rA[1] + rB[1] + pad - segSegDist3D(lo.lastJ1World, lo.lastJ2World, hi.lastJ1World, hi.lastJ2World),
+      rA[2] + rB[2] + pad - segSegDist3D(lo.lastJ2World, lo.lastTipWorld, hi.lastJ2World, hi.lastTipWorld),
+      rA[1] + rB[2] + pad - segSegDist3D(lo.lastJ1World, lo.lastJ2World, hi.lastJ2World, hi.lastTipWorld),
+      rA[2] + rB[1] + pad - segSegDist3D(lo.lastJ2World, lo.lastTipWorld, hi.lastJ1World, hi.lastJ2World),
+    );
     this.tmpVecA.lerpVectors(hi.lastJ0World, hi.lastJ1World, adj ? 0.45 : 0);
-    p = segSegPenIfCloser(lo.lastJ1World, lo.lastJ2World, this.tmpVecA, hi.lastJ1World, rA[1] + rB[0] + pad, pen);
-    if (p > pen) pen = p;
-    p = segSegPenIfCloser(lo.lastJ2World, lo.lastTipWorld, this.tmpVecA, hi.lastJ1World, rA[2] + rB[0] + pad, pen);
-    if (p > pen) pen = p;
+    pen = Math.max(
+      pen,
+      rA[1] + rB[0] + pad - segSegDist3D(lo.lastJ1World, lo.lastJ2World, this.tmpVecA, hi.lastJ1World),
+      rA[2] + rB[0] + pad - segSegDist3D(lo.lastJ2World, lo.lastTipWorld, this.tmpVecA, hi.lastJ1World),
+    );
     if (!(lo.finger === 1 && hi.finger === 2)) {
       this.tmpVecA.lerpVectors(lo.lastJ0World, lo.lastJ1World, adj ? 0.45 : 0);
-      p = segSegPenIfCloser(this.tmpVecA, lo.lastJ1World, hi.lastJ1World, hi.lastJ2World, rA[0] + rB[1] + pad, pen);
-      if (p > pen) pen = p;
-      p = segSegPenIfCloser(this.tmpVecA, lo.lastJ1World, hi.lastJ2World, hi.lastTipWorld, rA[0] + rB[2] + pad, pen);
-      if (p > pen) pen = p;
+      pen = Math.max(
+        pen,
+        rA[0] + rB[1] + pad - segSegDist3D(this.tmpVecA, lo.lastJ1World, hi.lastJ1World, hi.lastJ2World),
+        rA[0] + rB[2] + pad - segSegDist3D(this.tmpVecA, lo.lastJ1World, hi.lastJ2World, hi.lastTipWorld),
+      );
       if (includeS00 && !adj) {
-        p = segSegPenIfCloser(lo.lastJ0World, lo.lastJ1World, hi.lastJ0World, hi.lastJ1World, rA[0] + rB[0] + pad, pen);
-        if (p > pen) pen = p;
+        pen = Math.max(pen, rA[0] + rB[0] + pad - segSegDist3D(lo.lastJ0World, lo.lastJ1World, hi.lastJ0World, hi.lastJ1World));
       }
     }
     return pen;
@@ -755,20 +707,17 @@ export class HandRenderer3D {
     if (!otherRig || otherRig.lastMuted || !otherRig.loaded || otherRig.chains.length < 5) return 0;
     const rC = PHALANX_CAPSULE_R[ch.finger];
     let worst = 0;
-    for (let q = 0; q < 5; q++) {
-      const p = this.maxTwoHandPairPen(ch, otherRig.chains[q], worst);
-      if (p > worst) worst = p;
-    }
+    for (let q = 0; q < 5; q++) worst = Math.max(worst, this.maxTwoHandPairPen(ch, otherRig.chains[q]));
     this.tmpEuler.set(otherRig.currentPitch, otherRig.currentYaw, otherRig.currentRoll, 'YXZ');
     this.tmpQuatR.setFromEuler(this.tmpEuler);
     for (const s of PALM_COLLISION_SPHERES) {
       this.tmpVecA.set(s.x * otherRig.sign * otherRig.currentPalmSpreadX, s.y, s.z).applyQuaternion(this.tmpQuatR).add(otherRig.palmCenter);
-      let p = pointSegPenIfCloser(this.tmpVecA, ch.lastJ0World, ch.lastJ1World, s.r + rC[0], worst);
-      if (p > worst) worst = p;
-      p = pointSegPenIfCloser(this.tmpVecA, ch.lastJ1World, ch.lastJ2World, s.r + rC[1], worst);
-      if (p > worst) worst = p;
-      p = pointSegPenIfCloser(this.tmpVecA, ch.lastJ2World, ch.lastTipWorld, s.r + rC[2], worst);
-      if (p > worst) worst = p;
+      worst = Math.max(
+        worst,
+        s.r + rC[0] - pointSegDist3D(this.tmpVecA, ch.lastJ0World, ch.lastJ1World),
+        s.r + rC[1] - pointSegDist3D(this.tmpVecA, ch.lastJ1World, ch.lastJ2World),
+        s.r + rC[2] - pointSegDist3D(this.tmpVecA, ch.lastJ2World, ch.lastTipWorld),
+      );
     }
     return worst;
   }
@@ -3104,31 +3053,6 @@ export class HandRenderer3D {
 
   public findWorstTwoHandCollision(left: HandRig, right: HandRig): { worstPen: number; kind: 'ff' | 'pf' | 'fp' | 'pp'; fL: number; fR: number } {
     if (!left?.chains || !right?.chains || left.chains.length < 5 || right.chains.length < 5) return { worstPen: 0, kind: 'ff', fL: -1, fR: -1 };
-    // Exact conservative hand-level X-interval early exit: if all left/right palm & finger bounds
-    // are separated by more than the maximum possible capsule+sphere diameter, penetration is 0.
-    let lMinX = left.palmCenter.x - 0.55;
-    let lMaxX = left.palmCenter.x + 0.55;
-    let rMinX = right.palmCenter.x - 0.55;
-    let rMaxX = right.palmCenter.x + 0.55;
-    for (let i = 0; i < 5; i++) {
-      const cL = left.chains[i];
-      const lx0 = cL.lastJ0World.x;
-      const lx3 = cL.lastTipWorld.x;
-      if (lx0 < lMinX) lMinX = lx0;
-      if (lx0 > lMaxX) lMaxX = lx0;
-      if (lx3 < lMinX) lMinX = lx3;
-      if (lx3 > lMaxX) lMaxX = lx3;
-      const cR = right.chains[i];
-      const rx0 = cR.lastJ0World.x;
-      const rx3 = cR.lastTipWorld.x;
-      if (rx0 < rMinX) rMinX = rx0;
-      if (rx0 > rMaxX) rMaxX = rx0;
-      if (rx3 < rMinX) rMinX = rx3;
-      if (rx3 > rMaxX) rMaxX = rx3;
-    }
-    if (lMaxX + 0.65 < rMinX || rMaxX + 0.65 < lMinX) {
-      return { worstPen: 0, kind: 'ff', fL: -1, fR: -1 };
-    }
     const fillSpheres = (rig: HandRig, out: [THREE.Vector3, THREE.Vector3, THREE.Vector3], qOut: THREE.Quaternion) => {
       this.tmpEuler.set(rig.currentPitch, rig.currentYaw, rig.currentRoll, 'YXZ');
       qOut.setFromEuler(this.tmpEuler);
@@ -3144,17 +3068,17 @@ export class HandRenderer3D {
     const testSphere = (center: THREE.Vector3, rad: number, chains: FingerChain[], hitKind: 'pf' | 'fp') => {
       for (let j = 0; j < 5; j++) {
         const ch = chains[j], r = PHALANX_CAPSULE_R[ch.finger];
-        let p = pointSegPenIfCloser(center, ch.lastJ0World, ch.lastJ1World, rad + r[0], worstPen);
-        if (p > worstPen) { worstPen = p; kind = hitKind; fL = hitKind === 'fp' ? j : -1; fR = hitKind === 'pf' ? j : -1; }
-        p = pointSegPenIfCloser(center, ch.lastJ1World, ch.lastJ2World, rad + r[1], worstPen);
-        if (p > worstPen) { worstPen = p; kind = hitKind; fL = hitKind === 'fp' ? j : -1; fR = hitKind === 'pf' ? j : -1; }
-        p = pointSegPenIfCloser(center, ch.lastJ2World, ch.lastTipWorld, rad + r[2], worstPen);
-        if (p > worstPen) { worstPen = p; kind = hitKind; fL = hitKind === 'fp' ? j : -1; fR = hitKind === 'pf' ? j : -1; }
+        const pen = Math.max(
+          rad + r[0] - pointSegDist3D(center, ch.lastJ0World, ch.lastJ1World),
+          rad + r[1] - pointSegDist3D(center, ch.lastJ1World, ch.lastJ2World),
+          rad + r[2] - pointSegDist3D(center, ch.lastJ2World, ch.lastTipWorld),
+        );
+        if (pen > worstPen) { worstPen = pen; kind = hitKind; fL = hitKind === 'fp' ? j : -1; fR = hitKind === 'pf' ? j : -1; }
       }
     };
 
     for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
-      const pen = this.maxTwoHandPairPen(left.chains[i], right.chains[j], worstPen);
+      const pen = this.maxTwoHandPairPen(left.chains[i], right.chains[j]);
       if (pen > worstPen) { worstPen = pen; kind = 'ff'; fL = i; fR = j; }
     }
     for (let p = 0; p < PALM_COLLISION_SPHERES.length; p++) {

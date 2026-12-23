@@ -47,11 +47,6 @@ const _targetResultB = { position: new THREE.Vector3(), normal: new THREE.Vector
 const _vecForward = new THREE.Vector3();
 const _vecRight = new THREE.Vector3();
 const _vecUp = new THREE.Vector3();
-const _tipSurface = new THREE.Vector3();
-const _surfaceNormal = new THREE.Vector3();
-const _basisX = new THREE.Vector3();
-const _basisY = new THREE.Vector3();
-const _basisZ = new THREE.Vector3();
 const _matBasis = new THREE.Matrix4();
 const _worldUp = new THREE.Vector3(0, 1, 0);
 
@@ -116,18 +111,11 @@ export function computeSingleStickPose(
   if (!isPlaying) {
     let activePiece = DEFAULT_HOME_PIECE[hand];
     let activeZone: 'center' | 'edge' | 'bell' | 'rim' = 'center';
-    if (events.length > 0) {
-      let lo = 0;
-      let hi = events.length;
-      const limit = currentBeat + 0.001;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (events[mid].startBeat <= limit) lo = mid + 1;
-        else hi = mid;
-      }
-      if (lo > 0) {
-        activePiece = events[lo - 1].piece;
-        activeZone = events[lo - 1].stickZone;
+    for (let i = events.length - 1; i >= 0; i--) {
+      if (events[i].startBeat <= currentBeat + 0.001) {
+        activePiece = events[i].piece;
+        activeZone = events[i].stickZone;
+        break;
       }
     }
     const tgt = getStrikeTarget(activePiece, activeZone, _targetResultA);
@@ -145,19 +133,17 @@ export function computeSingleStickPose(
     return out;
   }
 
-  // Binary search surrounding previous and next events for this hand
+  // Find surrounding previous and next events for this hand
   let prev: StickEvent | null = null;
   let next: StickEvent | null = null;
-  if (events.length > 0) {
-    let lo = 0;
-    let hi = events.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (events[mid].startBeat <= currentBeat) lo = mid + 1;
-      else hi = mid;
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    if (ev.startBeat <= currentBeat) {
+      prev = ev;
+    } else {
+      next = ev;
+      break;
     }
-    if (lo > 0) prev = events[lo - 1];
-    if (lo < events.length) next = events[lo];
   }
 
   const prevAgeSec = prev ? (currentBeat - prev.startBeat) * secPerBeat : Infinity;
@@ -209,8 +195,8 @@ export function computeSingleStickPose(
   }
 
   // Horizontal wrist anchor blend between previous piece and next piece
-  const tipSurface = _tipSurface;
-  const surfaceNormal = _surfaceNormal;
+  const tipSurface = new THREE.Vector3();
+  const surfaceNormal = new THREE.Vector3();
   let chosenPiece: DrumPieceId = prev?.piece ?? DEFAULT_HOME_PIECE[hand];
   let liftRad = restLiftRad;
   let wristRiseM = 0;
@@ -414,10 +400,11 @@ function writeWristPivotStickPose(
   const uY = _vecUp.y * cosR - _vecRight.y * sinR;
   const uZ = _vecUp.z * cosR - _vecRight.z * sinR;
 
-  _basisX.set(rX, rY, rZ);
-  _basisY.set(uX, uY, uZ);
-  _basisZ.copy(_vecForward).negate();
-  _matBasis.makeBasis(_basisX, _basisY, _basisZ);
+  _matBasis.makeBasis(
+    new THREE.Vector3(rX, rY, rZ),
+    new THREE.Vector3(uX, uY, uZ),
+    _vecForward.clone().negate(),
+  );
   out.fulcrumQuat.setFromRotationMatrix(_matBasis);
 }
 
@@ -476,7 +463,7 @@ function create5ADrumstickMesh(
     new THREE.Vector2(0.0040, 0.2695),
     new THREE.Vector2(0.0, STICK_TIP_LEN_M), // exact tip contact point (0, 0, -STICK_TIP_LEN_M)
   ];
-  const latheGeo = new THREE.LatheGeometry(pts, 14);
+  const latheGeo = new THREE.LatheGeometry(pts, 20);
   latheGeo.rotateX(-Math.PI / 2); // map +Y -> -Z (tip) and -Y -> +Z (butt)
   const stickMesh = new THREE.Mesh(latheGeo, woodMat);
   stickMesh.castShadow = true;

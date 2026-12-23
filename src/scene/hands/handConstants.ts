@@ -403,7 +403,7 @@ uniform float uRimBoost;
 uniform vec3 uRimColor;
 varying float vPalmDist;`;
 
-export const CRYSTAL_GLASS_FRAGMENT_OPAQUE = `float pvNdv = clamp(abs(dot(normal, geometryViewDir)), 0.0, 1.0);
+export const CRYSTAL_GLASS_FRAGMENT_OPAQUE = `float pvNdv = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
 float pvOm = 1.0 - pvNdv;
 float pvSqrt = sqrt(pvOm);
 float pvFresnel = pvOm * pvSqrt * sqrt(pvSqrt);

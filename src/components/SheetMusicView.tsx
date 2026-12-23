@@ -565,15 +565,15 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
         style={{ left: `${winMinX * sheetScale}px` }}
       >
         <defs>
-          <filter id="active-glow-rh" x="-35%" y="-35%" width="170%" height="170%">
-            <feGaussianBlur stdDeviation="2.0" result="blur" />
+          <filter id="active-glow-rh" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="2.6" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
-          <filter id="active-glow-lh" x="-35%" y="-35%" width="170%" height="170%">
-            <feGaussianBlur stdDeviation="2.0" result="blur" />
+          <filter id="active-glow-lh" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="2.6" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
@@ -1843,7 +1843,6 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     let rafId: number | null = null;
     let cooldownTimerId: number | null = null;
     let disposed = false;
-    let lastPlayheadPx = Number.NaN;
 
     const clearCooldownTimer = () => {
       if (cooldownTimerId !== null) {
@@ -1886,8 +1885,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const px = engraved.beatToX(Math.max(0, Math.min(song.totalBeats, snap.currentBeat)));
       const scaledPx = px * scale;
 
-      if (playheadEl && Math.abs(scaledPx - lastPlayheadPx) > 0.05) {
-        lastPlayheadPx = scaledPx;
+      if (playheadEl) {
         playheadEl.style.transform = `translate3d(${scaledPx}px, 0, 0)`;
       }
 

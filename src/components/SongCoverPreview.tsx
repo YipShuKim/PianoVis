@@ -193,7 +193,7 @@ export const SongCoverPreview = memo(function SongCoverPreview({ entry, lang }: 
       frame = requestAnimationFrame(() => {
         frame = 0;
         if (!visible || !canvas) return;
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const ratio = Math.min(window.devicePixelRatio || 1, 3);
         const width = canvas.clientWidth, height = canvas.clientHeight;
         const w = Math.round(width * ratio), h = Math.round(height * ratio);
         if (!w || !h || (w === pixelWidth && h === pixelHeight && preview === drawn)) return;

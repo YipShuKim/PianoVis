@@ -20,7 +20,6 @@ const LATENCY_MAX_CLAMP_SEC = 0.25;
 const LATENCY_PROBE_INTERVAL_MS = 50;
 const LATENCY_SMOOTH_TAU_SEC = 0.6;
 const VOICE_CLEANUP_SWEEP_MS = 180;
-const IDLE_SUSPEND_DELAY_MS = 2500;
 const SAMPLE_FETCH_CONCURRENCY = 6;
 const CORE_SAMPLE_READY_COUNT = 6;
 import {
@@ -338,18 +337,12 @@ export class DrumAudioEngine implements AudioClockSource {
   private readonly activeVoices: ActiveDrumVoice[] = [];
   private readonly roundRobinByPiece = new Map<DrumPieceId, number>();
   private sweepTimerId: ReturnType<typeof setInterval> | null = null;
-  private idleSuspendTimer: ReturnType<typeof setTimeout> | null = null;
-  private visibilityListenerBound = false;
-  private handleVisibilityChange: (() => void) | null = null;
-  private wasRunningBeforeHide = false;
-  private disposed = false;
   private lastLatencyProbeMs = 0;
   private smoothedLatencySec = 0;
   private fallbackStartMs = nowPerfMs();
 
   private initGraph(): AudioContext | null {
-    if (this.disposed) return null;
-    if (this.ctx && this.ctx.state !== 'closed') return this.ctx;
+    if (this.ctx) return this.ctx;
     const AudioCtx = getAudioContextConstructor();
     if (!AudioCtx) return null;
 
@@ -417,7 +410,7 @@ export class DrumAudioEngine implements AudioClockSource {
     this.reverbReturnGain = reverbReturnGain;
     this.noiseBuffer = createNoiseBuffer(ctx, 1.1);
 
-    this.bindForegroundLifecycle();
+    this.startCleanupSweep();
     return ctx;
   }
 
@@ -433,77 +426,6 @@ export class DrumAudioEngine implements AudioClockSource {
     this.sweepTimerId = id;
   }
 
-  private clearCleanupSweep(): void {
-    if (this.sweepTimerId !== null) {
-      clearInterval(this.sweepTimerId);
-      this.sweepTimerId = null;
-    }
-  }
-
-  private clearIdleSuspendTimer(): void {
-    if (this.idleSuspendTimer !== null) {
-      clearTimeout(this.idleSuspendTimer);
-      this.idleSuspendTimer = null;
-    }
-  }
-
-  private scheduleIdleSuspend(): void {
-    this.clearIdleSuspendTimer();
-    if (this.disposed || typeof setTimeout !== 'function') return;
-    const timer = setTimeout(() => {
-      this.idleSuspendTimer = null;
-      if (
-        this.disposed ||
-        this.activeVoices.length > 0 ||
-        !this.ctx ||
-        this.ctx.state !== 'running' ||
-        typeof this.ctx.suspend !== 'function'
-      ) {
-        return;
-      }
-      void this.ctx.suspend().catch(() => {});
-    }, IDLE_SUSPEND_DELAY_MS);
-    const maybeTimer = timer as unknown as { unref?: () => void };
-    if (typeof maybeTimer.unref === 'function') {
-      maybeTimer.unref();
-    }
-    this.idleSuspendTimer = timer;
-  }
-
-  private bindForegroundLifecycle(): void {
-    if (this.visibilityListenerBound || typeof document === 'undefined') return;
-    this.visibilityListenerBound = true;
-    const onVis = () => {
-      if (this.disposed || !this.ctx) return;
-      if (document.hidden) {
-        this.wasRunningBeforeHide = this.ctx.state === 'running';
-        this.clearIdleSuspendTimer();
-        this.stopAll();
-        this.clearIdleSuspendTimer();
-        if (this.ctx.state === 'running' && typeof this.ctx.suspend === 'function') {
-          void this.ctx.suspend().catch(() => {});
-        }
-      } else if (this.wasRunningBeforeHide && this.ctx.state !== 'closed') {
-        this.wasRunningBeforeHide = false;
-        void this.ctx.resume().catch(() => {});
-      }
-    };
-    this.handleVisibilityChange = onVis;
-    document.addEventListener('visibilitychange', onVis);
-  }
-
-  private unbindForegroundLifecycle(): void {
-    if (this.handleVisibilityChange && typeof document !== 'undefined') {
-      try {
-        document.removeEventListener('visibilitychange', this.handleVisibilityChange);
-      } catch {
-        // ignore
-      }
-    }
-    this.handleVisibilityChange = null;
-    this.visibilityListenerBound = false;
-  }
-
   private sweepFinishedVoices(): void {
     const nowMs = nowPerfMs();
     for (let i = this.activeVoices.length - 1; i >= 0; i--) {
@@ -512,9 +434,6 @@ export class DrumAudioEngine implements AudioClockSource {
         this.disposeVoice(voice);
         this.activeVoices.splice(i, 1);
       }
-    }
-    if (this.activeVoices.length === 0) {
-      this.clearCleanupSweep();
     }
   }
 
@@ -822,7 +741,6 @@ export class DrumAudioEngine implements AudioClockSource {
       isDisposed: false,
       cleanupDeadlineMs: nowPerfMs() + (durationSec + 0.25) * 1000,
     });
-    this.startCleanupSweep();
   }
 
   private triggerSynthFallbackVoice(
@@ -980,7 +898,6 @@ export class DrumAudioEngine implements AudioClockSource {
       isDisposed: false,
       cleanupDeadlineMs: nowPerfMs() + (maxDur + 0.15) * 1000,
     });
-    this.startCleanupSweep();
   }
 
   getAudioContext(): AudioContext | null {
@@ -1031,7 +948,6 @@ export class DrumAudioEngine implements AudioClockSource {
   }
 
   async ensureReady(): Promise<void> {
-    this.clearIdleSuspendTimer();
     const ctx = this.initGraph();
     if (!ctx) return;
     if (ctx.state === 'suspended') {
@@ -1058,7 +974,6 @@ export class DrumAudioEngine implements AudioClockSource {
   }
 
   async recoverAfterBackground(_opts?: { fromGesture?: boolean }): Promise<boolean> {
-    this.clearIdleSuspendTimer();
     const ctx = this.initGraph();
     if (!ctx) return false;
     try {
@@ -1095,7 +1010,6 @@ export class DrumAudioEngine implements AudioClockSource {
   ): void {
     const ctx = this.initGraph();
     if (!ctx) return;
-    this.clearIdleSuspendTimer();
     if (ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
     }
@@ -1199,26 +1113,6 @@ export class DrumAudioEngine implements AudioClockSource {
       voice.cleanupDeadlineMs = nowPerfMs() + 50;
     }
     this.sweepFinishedVoices();
-    if (this.activeVoices.length > 0) {
-      this.startCleanupSweep();
-    }
-    this.scheduleIdleSuspend();
-  }
-
-  dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
-    this.unbindForegroundLifecycle();
-    this.clearIdleSuspendTimer();
-    this.clearCleanupSweep();
-    for (const voice of this.activeVoices) {
-      this.disposeVoice(voice);
-    }
-    this.activeVoices.length = 0;
-    if (this.ctx && this.ctx.state !== 'closed' && typeof this.ctx.close === 'function') {
-      void this.ctx.close().catch(() => {});
-    }
-    this.ctx = null;
   }
 }
 

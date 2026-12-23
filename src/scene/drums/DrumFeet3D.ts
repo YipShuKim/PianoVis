@@ -44,17 +44,8 @@ export function evaluatePedalKinematics(
       const u = (manualKickAgeSec - 0.025) / 0.215;
       kickDepress01 = Math.max(0, Math.pow(1 - u, 2.2));
     }
-  } else if (isPlaying && kickBeats.length > 0) {
-    // Binary search last kickBeat <= currentBeat + 0.055 / secPerBeat
-    const maxBeat = currentBeat + 0.055 / secPerBeat;
-    let lo = 0;
-    let hi = kickBeats.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (kickBeats[mid] <= maxBeat) lo = mid + 1;
-      else hi = mid;
-    }
-    for (let i = lo - 1; i >= 0; i--) {
+  } else if (isPlaying) {
+    for (let i = kickBeats.length - 1; i >= 0; i--) {
       const dtSec = (currentBeat - kickBeats[i]) * secPerBeat;
       if (dtSec >= -0.055 && dtSec <= 0.19) {
         if (dtSec < 0) {
@@ -78,22 +69,17 @@ export function evaluatePedalKinematics(
     hihatOpenness01 = 0.0;
   } else if (hihatEvents.length > 0) {
     let targetOpen = 0.0;
-    const limitBeat = currentBeat + 0.005;
-    let lo = 0;
-    let hi = hihatEvents.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (hihatEvents[mid].startBeat <= limitBeat) lo = mid + 1;
-      else hi = mid;
-    }
-    if (lo > 0) {
-      targetOpen = hihatEvents[lo - 1].openness;
-    }
-    if (lo < hihatEvents.length) {
-      const etaSec = (hihatEvents[lo].startBeat - currentBeat) * secPerBeat;
-      if (isPlaying && etaSec > 0 && etaSec < 0.08) {
-        const u = 1 - etaSec / 0.08;
-        targetOpen = targetOpen + (hihatEvents[lo].openness - targetOpen) * u;
+    for (let i = 0; i < hihatEvents.length; i++) {
+      if (hihatEvents[i].startBeat <= currentBeat + 0.005) {
+        targetOpen = hihatEvents[i].openness;
+      } else {
+        // Quick pedal transition approaching next open/close event
+        const etaSec = (hihatEvents[i].startBeat - currentBeat) * secPerBeat;
+        if (isPlaying && etaSec > 0 && etaSec < 0.08) {
+          const u = 1 - etaSec / 0.08;
+          targetOpen = targetOpen + (hihatEvents[i].openness - targetOpen) * u;
+        }
+        break;
       }
     }
     hihatOpenness01 = Math.max(0, Math.min(1, targetOpen));

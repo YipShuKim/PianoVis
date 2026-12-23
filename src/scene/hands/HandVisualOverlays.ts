@@ -57,7 +57,8 @@ export class HandVisualOverlays {
   private prevBadgeCount = 0;
   private disposed = false;
 
-  constructor(group: THREE.Group, _maxAnisotropy = 16) {
+  constructor(group: THREE.Group, maxAnisotropy = 16) {
+    const aniso = Math.max(1, maxAnisotropy);
     const hasDom = typeof document !== 'undefined' && typeof document.createElement === 'function';
     if (hasDom) {
       this.auraTexture = this.createAuraTexture();
@@ -69,8 +70,7 @@ export class HandVisualOverlays {
       this.badgeAtlasTex.generateMipmaps = true;
       this.badgeAtlasTex.minFilter = THREE.LinearMipmapLinearFilter;
       this.badgeAtlasTex.magFilter = THREE.LinearFilter;
-      // Screen-aligned billboards do not benefit from anisotropic filtering
-      this.badgeAtlasTex.anisotropy = 1;
+      this.badgeAtlasTex.anisotropy = aniso;
     }
 
     const auraBuilt = this.createInstancedOverlay(
@@ -459,7 +459,6 @@ export class HandVisualOverlays {
     const auraArr = this.auraInterleaved.array as Float32Array;
     const badgeArr = this.badgeInterleaved.array as Float32Array;
     let auraCount = 0, badgeCount = 0;
-    let auraDirty = false, badgeDirty = false;
 
     for (let r = 0; r < 2; r++) {
       const rig = r === 0 ? leftRig : rightRig;
@@ -468,46 +467,22 @@ export class HandVisualOverlays {
       for (let i = 0; i < 5; i++) {
         if (rig.auraVisible[i] && rig.auraOpacity[i] > 0.015) {
           const aOp = rig.auraOpacity[i], o = auraCount++ * 7;
-          const v0 = rig.auraX[i], v1 = rig.auraY[i], v2 = rig.auraZ[i], v3 = rig.auraScale[i];
-          const v4 = col.r * aOp, v5 = col.g * aOp, v6 = col.b * aOp;
-          if (
-            auraArr[o] !== v0 || auraArr[o + 1] !== v1 || auraArr[o + 2] !== v2 ||
-            auraArr[o + 3] !== v3 || auraArr[o + 4] !== v4 || auraArr[o + 5] !== v5 || auraArr[o + 6] !== v6
-          ) {
-            auraArr[o] = v0; auraArr[o + 1] = v1; auraArr[o + 2] = v2; auraArr[o + 3] = v3;
-            auraArr[o + 4] = v4; auraArr[o + 5] = v5; auraArr[o + 6] = v6;
-            auraDirty = true;
-          }
+          auraArr[o] = rig.auraX[i]; auraArr[o + 1] = rig.auraY[i]; auraArr[o + 2] = rig.auraZ[i];
+          auraArr[o + 3] = rig.auraScale[i];
+          auraArr[o + 4] = col.r * aOp; auraArr[o + 5] = col.g * aOp; auraArr[o + 6] = col.b * aOp;
         }
         const entry = rig.badgeVisible[i] && rig.badgeOpacity[i] > 0.015 ? rig.badgeEntry[i] : null;
         if (entry) {
           const o = badgeCount++ * 10;
-          const v0 = rig.badgeX[i], v1 = rig.badgeY[i], v2 = rig.badgeZ[i], v3 = rig.badgeOpacity[i];
-          const v4 = rig.badgeW[i], v5 = rig.badgeH[i];
-          const v6 = entry.u0, v7 = entry.v0, v8 = entry.uW, v9 = entry.vH;
-          if (
-            badgeArr[o] !== v0 || badgeArr[o + 1] !== v1 || badgeArr[o + 2] !== v2 ||
-            badgeArr[o + 3] !== v3 || badgeArr[o + 4] !== v4 || badgeArr[o + 5] !== v5 ||
-            badgeArr[o + 6] !== v6 || badgeArr[o + 7] !== v7 || badgeArr[o + 8] !== v8 || badgeArr[o + 9] !== v9
-          ) {
-            badgeArr[o] = v0; badgeArr[o + 1] = v1; badgeArr[o + 2] = v2; badgeArr[o + 3] = v3;
-            badgeArr[o + 4] = v4; badgeArr[o + 5] = v5; badgeArr[o + 6] = v6; badgeArr[o + 7] = v7;
-            badgeArr[o + 8] = v8; badgeArr[o + 9] = v9;
-            badgeDirty = true;
-          }
+          badgeArr[o] = rig.badgeX[i]; badgeArr[o + 1] = rig.badgeY[i]; badgeArr[o + 2] = rig.badgeZ[i];
+          badgeArr[o + 3] = rig.badgeOpacity[i]; badgeArr[o + 4] = rig.badgeW[i]; badgeArr[o + 5] = rig.badgeH[i];
+          badgeArr[o + 6] = entry.u0; badgeArr[o + 7] = entry.v0; badgeArr[o + 8] = entry.uW; badgeArr[o + 9] = entry.vH;
         }
       }
     }
 
-    const syncPool = (
-      mesh: THREE.InstancedMesh,
-      buf: THREE.InstancedInterleavedBuffer,
-      count: number,
-      prev: number,
-      stride: number,
-      dirty: boolean,
-    ) => {
-      if (count !== prev || (count > 0 && dirty)) {
+    const syncPool = (mesh: THREE.InstancedMesh, buf: THREE.InstancedInterleavedBuffer, count: number, prev: number, stride: number) => {
+      if (count > 0 || prev > 0) {
         mesh.count = count;
         mesh.visible = count > 0;
         if (count > 0) {
@@ -518,8 +493,8 @@ export class HandVisualOverlays {
       }
       return count;
     };
-    this.prevAuraCount = syncPool(this.auraInstanced, this.auraInterleaved, auraCount, this.prevAuraCount, 7, auraDirty);
-    this.prevBadgeCount = syncPool(this.badgeInstanced, this.badgeInterleaved, badgeCount, this.prevBadgeCount, 10, badgeDirty);
+    this.prevAuraCount = syncPool(this.auraInstanced, this.auraInterleaved, auraCount, this.prevAuraCount, 7);
+    this.prevBadgeCount = syncPool(this.badgeInstanced, this.badgeInterleaved, badgeCount, this.prevBadgeCount, 10);
   }
 
   private createCrystalGlassMaterial(
@@ -559,9 +534,6 @@ export class HandVisualOverlays {
     return {
       poses: [], poseIndex: -1, motion: 0, hand, sign: isRight ? 1 : -1,
       root, palmGroup, armature: null, loaded: false,
-      bonesMatrixDirty: true,
-      skeletonNeedsUpload: true,
-      committedPalmTransform: new Float32Array(8).fill(Number.NaN),
       wristRestPos: new THREE.Vector3(), wristRestQuat: new THREE.Quaternion(), restAlignQuat: new THREE.Quaternion(),
       glassMat: null, uniforms: null, chains: [],
       auraVisible: new Uint8Array(5), auraX: new Float32Array(5), auraY: new Float32Array(5),
@@ -659,34 +631,6 @@ export class HandVisualOverlays {
     rig.glassMat = glassMat;
     rig.uniforms = uniforms;
     this.disposables.push(glassMat);
-
-    // Freeze static GLB hierarchy transforms so scene.updateMatrixWorld() skips all 27-30 hand nodes
-    // every frame; world matrices & GPU boneTexture uploads run strictly on demand when bones/palm move.
-    rig.root.matrixAutoUpdate = false;
-    rig.root.updateMatrix();
-    rig.root.updateMatrixWorld(true);
-    rig.root.matrixWorldAutoUpdate = false;
-    rig.palmGroup.matrixAutoUpdate = false;
-    rig.palmGroup.matrixWorldAutoUpdate = false;
-    sceneRoot.traverse((obj) => {
-      obj.matrixAutoUpdate = false;
-      obj.updateMatrix();
-    });
-    prepassMesh.matrixAutoUpdate = false;
-    prepassMesh.updateMatrix();
-    skinnedMesh.matrixAutoUpdate = false;
-    skinnedMesh.updateMatrix();
-    rig.bonesMatrixDirty = true;
-    rig.skeletonNeedsUpload = true;
-    if (rig.committedPalmTransform) rig.committedPalmTransform.fill(Number.NaN);
-
-    const skeleton = skinnedMesh.skeleton;
-    const origSkeletonUpdate = skeleton.update.bind(skeleton);
-    skeleton.update = () => {
-      if (!rig.skeletonNeedsUpload && skeleton.boneTexture !== null) return;
-      origSkeletonUpdate();
-      rig.skeletonNeedsUpload = false;
-    };
 
     const chains: FingerChain[] = [];
     for (const f of [1, 2, 3, 4, 5] as FingerNumber[]) {

@@ -1184,7 +1184,6 @@ input:focus-visible {
   transition: transform 0.28s var(--ease-out), border-color 0.28s var(--ease-out),
     box-shadow 0.28s var(--ease-out), background 0.28s var(--ease-out);
   overflow: hidden;
-  contain: layout style;
 }
 
 .song-card-surface::before {
@@ -1608,10 +1607,11 @@ input:focus-visible {
   margin-top: 12px;
   padding: 12px 18px;
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(18, 22, 33, 0.94), rgba(12, 15, 24, 0.96));
+  background: rgba(15, 19, 28, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(212, 175, 55, 0.24);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  contain: layout style;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2000,7 +2000,6 @@ input:focus-visible {
   white-space: nowrap;
   flex-shrink: 0;
   color: var(--ivory-muted);
-  contain: layout style paint;
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 
@@ -2593,6 +2592,7 @@ input:focus-visible {
 }
 
 .sheet-scroll-viewport {
+  will-change: scroll-position;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -2686,7 +2686,7 @@ input:focus-visible {
 
 .sheet-note-seg .sheet-note-halo {
   display: none;
-  opacity: 0.44;
+  opacity: 0.34;
 }
 .sheet-note-seg .sheet-note-accidental,
 .sheet-note-seg .sheet-note-dot {
@@ -2698,6 +2698,12 @@ input:focus-visible {
 }
 .sheet-note-seg[data-hollow='1'] .sheet-note-head {
   fill: #faf7f0;
+}
+.sheet-note-seg.is-active[data-hand='right'] {
+  filter: url(#active-glow-rh);
+}
+.sheet-note-seg.is-active[data-hand='left'] {
+  filter: url(#active-glow-lh);
 }
 .sheet-note-seg.is-active .sheet-note-halo {
   display: inline;
@@ -2847,8 +2853,8 @@ input:focus-visible {
 .progress-hover-tip {
   position: absolute;
   bottom: calc(100% + 7px);
-  left: 0;
-  transform: translate3d(0, 0, 0) translateX(-50%);
+  left: 0%;
+  transform: translateX(-50%);
   padding: 3px 9px;
   border-radius: 999px;
   background: rgba(12, 16, 24, 0.96);
@@ -2861,7 +2867,6 @@ input:focus-visible {
   pointer-events: none;
   opacity: 0;
   z-index: 6;
-  contain: layout style;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
   transition: opacity 0.12s ease;
 }
@@ -2875,7 +2880,6 @@ input:focus-visible {
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.52), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
   overflow: hidden;
-  contain: layout paint;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .progress-waveform-well:hover .timeline-rail,
@@ -2917,14 +2921,8 @@ input:focus-visible {
 .progress-waveform-played {
   position: absolute;
   inset: 0;
-  overflow: hidden;
   pointer-events: none;
-}
-
-.progress-waveform-played-inner {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+  will-change: clip-path;
 }
 
 .timeline-thumb-carrier {
@@ -3298,9 +3296,6 @@ input:focus-visible {
   background: var(--gold-bright);
   animation: pulseDot 1.2s ease-in-out infinite;
 }
-.settings-drawer:not(.open) .audio-dot.loading {
-  animation: none;
-}
 .audio-dot.synth {
   background: var(--lh-cyan);
 }
@@ -3317,12 +3312,6 @@ input:focus-visible {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .audio-dot.loading {
-    animation: none;
-  }
-}
-
 /* ==========================================================================
    Settings Slide-Over Drawer
    ========================================================================== */
@@ -3333,18 +3322,15 @@ input:focus-visible {
   z-index: 60;
   background: rgba(4, 6, 10, 0.68);
   opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+  transition: opacity 0.25s ease;
 }
 .drawer-backdrop.drawer-backdrop-live {
   background: transparent;
 }
 .drawer-backdrop.open {
   opacity: 1;
-  visibility: visible;
   pointer-events: auto;
-  transition: opacity 0.25s ease, visibility 0s linear 0s;
 }
 
 .settings-drawer {
@@ -3360,13 +3346,10 @@ input:focus-visible {
   border-left: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: -24px 0 56px rgba(0, 0, 0, 0.68);
   transform: translateX(102%);
-  visibility: hidden;
-  transition: transform 0.3s var(--ease-out), visibility 0s linear 0.3s;
+  transition: transform 0.3s var(--ease-out);
 }
 .settings-drawer.open {
   transform: translateX(0);
-  visibility: visible;
-  transition: transform 0.3s var(--ease-out), visibility 0s linear 0s;
 }
 
 .drawer-header {
@@ -6266,10 +6249,11 @@ input:focus-visible {
   gap: 7px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(11, 14, 22, 0.9);
+  background: rgba(11, 14, 22, 0.78);
   border: 1px solid var(--border-hairline);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  contain: layout style;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
   font-size: 0.75rem;
   color: var(--ivory-muted);
   pointer-events: none;
@@ -6331,7 +6315,7 @@ input:focus-visible {
 }
 
 [data-theme="light"] .violin-live-hud-pill {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.88);
   border-color: rgba(15, 23, 42, 0.14);
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
   color: #334155;
@@ -6385,10 +6369,11 @@ input:focus-visible {
   gap: 2px;
   padding: 3px;
   border-radius: 999px;
-  background: rgba(11, 14, 22, 0.9);
+  background: rgba(11, 14, 22, 0.76);
   border: 1px solid var(--border-hairline);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  contain: layout style;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
 }
 
 .violin-pov-btn {
@@ -6417,7 +6402,7 @@ input:focus-visible {
 }
 
 [data-theme="light"] .violin-pov-switcher {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.88);
   border-color: rgba(15, 23, 42, 0.14);
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
 }
@@ -6446,10 +6431,11 @@ input:focus-visible {
   z-index: 12;
   border-radius: 14px;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(13, 17, 27, 0.9), rgba(9, 12, 19, 0.94));
+  background: rgba(10, 13, 21, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  contain: layout paint;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .violin-sight-ribbon-canvas {
@@ -6465,7 +6451,7 @@ input:focus-visible {
 }
 
 [data-theme="light"] .violin-sight-ribbon {
-  background: rgba(252, 249, 243, 0.94);
+  background: rgba(252, 249, 243, 0.86);
   border-color: rgba(15, 23, 42, 0.14);
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
@@ -6625,10 +6611,11 @@ input:focus-visible {
   gap: 7px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(11, 14, 22, 0.9);
+  background: rgba(11, 14, 22, 0.78);
   border: 1px solid var(--border-hairline);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  contain: layout style;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
   font-size: 0.75rem;
   color: var(--ivory-muted);
   pointer-events: none;
@@ -6687,7 +6674,7 @@ input:focus-visible {
 }
 
 [data-theme="light"] .guitar-live-hud-pill {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.88);
   border-color: rgba(15, 23, 42, 0.14);
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
   color: #334155;
@@ -6728,10 +6715,11 @@ input:focus-visible {
   z-index: 12;
   border-radius: 14px;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(13, 17, 27, 0.91), rgba(9, 12, 19, 0.95));
+  background: rgba(10, 13, 21, 0.80);
   border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  contain: layout paint;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .guitar-sight-ribbon-canvas {
@@ -6747,7 +6735,7 @@ input:focus-visible {
 }
 
 [data-theme="light"] .guitar-sight-ribbon {
-  background: rgba(252, 249, 243, 0.94);
+  background: rgba(252, 249, 243, 0.88);
   border-color: rgba(15, 23, 42, 0.14);
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
@@ -7061,14 +7049,15 @@ input:focus-visible {
   z-index: 12;
   border-radius: 14px;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(16, 14, 21, 0.91), rgba(10, 9, 14, 0.95));
+  background: rgba(12, 11, 16, 0.82);
   border: 1px solid rgba(251, 146, 60, 0.22);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  contain: layout paint;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 [data-theme="light"] .drum-sight-ribbon {
-  background: rgba(252, 249, 243, 0.95);
+  background: rgba(252, 249, 243, 0.90);
   border-color: rgba(194, 65, 12, 0.20);
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
@@ -7198,7 +7187,9 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(8, 10, 16, 0.8);
+  background: rgba(10, 12, 18, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   pointer-events: none;
 }
 
@@ -7272,9 +7263,10 @@ input:focus-visible {
   justify-content: center;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(14, 17, 25, 0.9);
+  background: rgba(16, 18, 26, 0.78);
   color: var(--ivory-muted);
   cursor: pointer;
+  backdrop-filter: blur(6px);
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 

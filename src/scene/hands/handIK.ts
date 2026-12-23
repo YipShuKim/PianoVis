@@ -135,23 +135,6 @@ export function rotateVecByQuat(v: Vec3Like, q: QuatLike, out?: Vec3Like): Vec3L
   return res;
 }
 
-const _tmpLocalScaled: Vec3Like = { x: 0, y: 0, z: 0 };
-const _tmpWorldRel: Vec3Like = { x: 0, y: 0, z: 0 };
-const _tmpSidePenT: BlackKeySidePenResult = { pen: 0, targetX: 0, hasBothWalls: false };
-const _tmpSidePen2: BlackKeySidePenResult = { pen: 0, targetX: 0, hasBothWalls: false };
-const _tmpSidePen1: BlackKeySidePenResult = { pen: 0, targetX: 0, hasBothWalls: false };
-
-function lowerBoundBlackKeyX(minX: number): number {
-  let lo = 0;
-  let hi = BLACK_KEY_XS.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (BLACK_KEY_XS[mid] < minX) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
 export function localAlignedToWorld(
   local: Vec3Like,
   palmCenter: Vec3Like,
@@ -160,10 +143,12 @@ export function localAlignedToWorld(
   out?: Vec3Like,
 ): Vec3Like {
   const res = out ?? { x: 0, y: 0, z: 0 };
-  _tmpLocalScaled.x = local.x * HAND_SCALE * spreadX;
-  _tmpLocalScaled.y = local.y * HAND_SCALE;
-  _tmpLocalScaled.z = local.z * HAND_SCALE;
-  rotateVecByQuat(_tmpLocalScaled, palmQuat, res);
+  const scaled: Vec3Like = {
+    x: local.x * HAND_SCALE * spreadX,
+    y: local.y * HAND_SCALE,
+    z: local.z * HAND_SCALE,
+  };
+  rotateVecByQuat(scaled, palmQuat, res);
   res.x += palmCenter.x;
   res.y += palmCenter.y;
   res.z += palmCenter.z;
@@ -178,10 +163,12 @@ export function worldToLocalAligned(
   out?: Vec3Like,
 ): Vec3Like {
   const res = out ?? { x: 0, y: 0, z: 0 };
-  _tmpWorldRel.x = world.x - palmCenter.x;
-  _tmpWorldRel.y = world.y - palmCenter.y;
-  _tmpWorldRel.z = world.z - palmCenter.z;
-  rotateVecByQuat(_tmpWorldRel, invPalmQuat, res);
+  const rel: Vec3Like = {
+    x: world.x - palmCenter.x,
+    y: world.y - palmCenter.y,
+    z: world.z - palmCenter.z,
+  };
+  rotateVecByQuat(rel, invPalmQuat, res);
   res.x *= invScaleX;
   res.y *= INV_HAND_SCALE;
   res.z *= INV_HAND_SCALE;
@@ -218,8 +205,7 @@ export function getKeySurfaceHeightAt(
     const xHard = BLACK_KEY_HALF_W + radiusX;
     const xSoft = xHard + featherX;
     let maxW = 0;
-    const startIdx = lowerBoundBlackKeyX(x - xSoft);
-    for (let i = startIdx; i < BLACK_KEY_XS.length; i++) {
+    for (let i = 0; i < BLACK_KEY_XS.length; i++) {
       const bx = BLACK_KEY_XS[i];
       if (bx - x > xSoft) break;
       const dx = Math.abs(x - bx);
@@ -271,11 +257,7 @@ export function measureBlackKeySidePen(
   let maxPen = 0;
   let leftWall = -Infinity;
   let rightWall = Infinity;
-  const startIdx = Math.max(0, lowerBoundBlackKeyX(px - WHITE_KEY_PITCH) - 1);
-  if (startIdx > 0 && BLACK_KEY_XS[startIdx - 1] < px) {
-    leftWall = BLACK_KEY_XS[startIdx - 1] + BLACK_KEY_HALF_W;
-  }
-  for (let i = startIdx; i < BLACK_KEY_XS.length; i++) {
+  for (let i = 0; i < BLACK_KEY_XS.length; i++) {
     const bx = BLACK_KEY_XS[i];
     if (bx < px && bx + BLACK_KEY_HALF_W > leftWall) leftWall = bx + BLACK_KEY_HALF_W;
     if (bx >= px && bx - BLACK_KEY_HALF_W < rightWall) rightWall = bx - BLACK_KEY_HALF_W;
@@ -325,9 +307,9 @@ export function checkBlackKeySideClip(
 ): number {
   const rX = SIDE_CLIP_RX[finger];
   const rZ = SIDE_CLIP_RZ[finger];
-  const hitT = measureBlackKeySidePen(tipWorld.x, tipWorld.y, tipWorld.z, rX, FINGER_TIP_SKIN_RADIUS[finger] * 0.85, rZ, _tmpSidePenT);
-  const hit2 = measureBlackKeySidePen(j2World.x, j2World.y, j2World.z, rX, FINGER_J2_SKIN_RADIUS[finger] * 0.85, rZ * 0.85, _tmpSidePen2);
-  const hit1 = measureBlackKeySidePen(j1World.x, j1World.y, j1World.z, rX * 1.1, FINGER_J1_SKIN_RADIUS[finger] * 0.85, rZ * 0.85, _tmpSidePen1);
+  const hitT = measureBlackKeySidePen(tipWorld.x, tipWorld.y, tipWorld.z, rX, FINGER_TIP_SKIN_RADIUS[finger] * 0.85, rZ);
+  const hit2 = measureBlackKeySidePen(j2World.x, j2World.y, j2World.z, rX, FINGER_J2_SKIN_RADIUS[finger] * 0.85, rZ * 0.85);
+  const hit1 = measureBlackKeySidePen(j1World.x, j1World.y, j1World.z, rX * 1.1, FINGER_J1_SKIN_RADIUS[finger] * 0.85, rZ * 0.85);
   return Math.max(hitT.pen, hit2.pen, hit1.pen);
 }
 
@@ -385,61 +367,6 @@ export function pointSegDist3D(p: Vec3Like, a0: Vec3Like, a1: Vec3Like): number 
   const dy = p.y - (a0.y + t * vy);
   const dz = p.z - (a0.z + t * vz);
   return Math.sqrt(dx * dx + dy * dy + dz * dz);
-}
-
-/**
- * Exact, lossless AABB-guarded segment-to-segment penetration test:
- * returns `rSum - segSegDist3D(a0, a1, b0, b1)` only if strictly greater than `bestPen`,
- * otherwise returns `-Infinity` without computing exact closest points.
- */
-export function segSegPenIfCloser(
-  a0: Vec3Like,
-  a1: Vec3Like,
-  b0: Vec3Like,
-  b1: Vec3Like,
-  rSum: number,
-  bestPen: number,
-): number {
-  const lim = rSum - bestPen;
-  if (lim <= 0) return -Infinity;
-  const aMinX = a0.x < a1.x ? a0.x : a1.x;
-  const aMaxX = a0.x > a1.x ? a0.x : a1.x;
-  const bMinX = b0.x < b1.x ? b0.x : b1.x;
-  const bMaxX = b0.x > b1.x ? b0.x : b1.x;
-  if (aMaxX + lim <= bMinX || bMaxX + lim <= aMinX) return -Infinity;
-  const aMinZ = a0.z < a1.z ? a0.z : a1.z;
-  const aMaxZ = a0.z > a1.z ? a0.z : a1.z;
-  const bMinZ = b0.z < b1.z ? b0.z : b1.z;
-  const bMaxZ = b0.z > b1.z ? b0.z : b1.z;
-  if (aMaxZ + lim <= bMinZ || bMaxZ + lim <= aMinZ) return -Infinity;
-  const aMinY = a0.y < a1.y ? a0.y : a1.y;
-  const aMaxY = a0.y > a1.y ? a0.y : a1.y;
-  const bMinY = b0.y < b1.y ? b0.y : b1.y;
-  const bMaxY = b0.y > b1.y ? b0.y : b1.y;
-  if (aMaxY + lim <= bMinY || bMaxY + lim <= aMinY) return -Infinity;
-  return rSum - segSegDist3D(a0, a1, b0, b1);
-}
-
-/** Exact, lossless AABB-guarded point-to-segment penetration test. */
-export function pointSegPenIfCloser(
-  p: Vec3Like,
-  a0: Vec3Like,
-  a1: Vec3Like,
-  rSum: number,
-  bestPen: number,
-): number {
-  const lim = rSum - bestPen;
-  if (lim <= 0) return -Infinity;
-  const aMinX = a0.x < a1.x ? a0.x : a1.x;
-  const aMaxX = a0.x > a1.x ? a0.x : a1.x;
-  if (p.x + lim <= aMinX || aMaxX + lim <= p.x) return -Infinity;
-  const aMinZ = a0.z < a1.z ? a0.z : a1.z;
-  const aMaxZ = a0.z > a1.z ? a0.z : a1.z;
-  if (p.z + lim <= aMinZ || aMaxZ + lim <= p.z) return -Infinity;
-  const aMinY = a0.y < a1.y ? a0.y : a1.y;
-  const aMaxY = a0.y > a1.y ? a0.y : a1.y;
-  if (p.y + lim <= aMinY || aMaxY + lim <= p.y) return -Infinity;
-  return rSum - pointSegDist3D(p, a0, a1);
 }
 
 export function buildReachLut(

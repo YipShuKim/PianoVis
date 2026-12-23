@@ -135,10 +135,8 @@ export class DrumSceneManager {
   private readonly drummer: DrumDrummer3D;
 
   private readonly stageMesh: THREE.Mesh;
-  private readonly stageOuterMesh: THREE.Mesh;
   private readonly stageGeo: THREE.CircleGeometry;
-  private readonly stageOuterGeo: THREE.RingGeometry;
-  private readonly stageMat: THREE.MeshLambertMaterial;
+  private readonly stageMat: THREE.MeshStandardMaterial;
 
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly keyLight: THREE.DirectionalLight;
@@ -176,15 +174,7 @@ export class DrumSceneManager {
   private lastHeight = 0;
   private lastDpr = 0;
   private currentTheme: 'dark' | 'light' = 'dark';
-  private lastRenderActive: boolean | null = null;
-  private shadowMapDirty = true;
-  private shadowFrameCounter = 0;
-  private lastShadowBeat = Number.NaN;
-  private readonly tmpCamOffset = new THREE.Vector3();
-  private readonly tmpCamSph = new THREE.Spherical();
-  private readonly tmpPanVec = new THREE.Vector3();
-  private readonly tmpRightVec = new THREE.Vector3();
-  private readonly tmpFwdVec = new THREE.Vector3();
+  private lastRenderActive = true;
 
   // Camera state
   private lastCameraPreset: DrumCameraPreset | '' = '';
@@ -255,9 +245,7 @@ export class DrumSceneManager {
     this.renderer.toneMappingExposure = 1.1;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -278,65 +266,49 @@ export class DrumSceneManager {
 
     this.camera = new THREE.PerspectiveCamera(40, initW / initH, 0.04, 80);
 
-    // Concert studio lighting rig with tight event-driven shadow map
+    // Concert studio lighting rig
     this.hemiLight = new THREE.HemisphereLight(0xeef2ff, 0x3b2a1c, 0.92);
-    this.hemiLight.matrixAutoUpdate = false;
-    this.hemiLight.updateMatrix();
     this.scene.add(this.hemiLight);
 
     this.keyLight = new THREE.DirectionalLight(0xfff1d6, 2.35);
     this.keyLight.position.set(2.4, 4.2, 2.6);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(512, 512);
-    this.keyLight.shadow.camera.near = 0.6;
-    this.keyLight.shadow.camera.far = 10;
+    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.camera.near = 0.5;
+    this.keyLight.shadow.camera.far = 12;
     this.keyLight.shadow.camera.left = -2.0;
     this.keyLight.shadow.camera.right = 2.0;
     this.keyLight.shadow.camera.top = 2.0;
     this.keyLight.shadow.camera.bottom = -2.0;
     this.keyLight.shadow.bias = -0.0005;
-    this.keyLight.matrixAutoUpdate = false;
-    this.keyLight.updateMatrix();
     this.scene.add(this.keyLight);
 
     this.rimLight = new THREE.DirectionalLight(0x93c5fd, 1.35);
     this.rimLight.position.set(-2.8, 2.6, -2.5);
-    this.rimLight.matrixAutoUpdate = false;
-    this.rimLight.updateMatrix();
     this.scene.add(this.rimLight);
 
     this.fillLight = new THREE.DirectionalLight(0xfde68a, 0.62);
     this.fillLight.position.set(-2.2, 1.8, 2.4);
-    this.fillLight.matrixAutoUpdate = false;
-    this.fillLight.updateMatrix();
     this.scene.add(this.fillLight);
 
-    // Split matte stage floor: inner disc (r=2.6m) receives shadows; outer ring skips shadow & PBR IBL sampling
-    this.stageMat = new THREE.MeshLambertMaterial({
-      color: 0x0e1320,
-    });
-    this.stageGeo = new THREE.CircleGeometry(2.6, 36);
+    // Subtle reflective dark stage floor
+    this.stageGeo = new THREE.CircleGeometry(28.0, 64);
     this.stageGeo.rotateX(-Math.PI / 2);
+    this.stageMat = new THREE.MeshStandardMaterial({
+      color: 0x0e1320,
+      roughness: 0.72,
+      metalness: 0.14,
+      envMapIntensity: 0.65,
+    });
     this.stageMesh = new THREE.Mesh(this.stageGeo, this.stageMat);
     this.stageMesh.receiveShadow = true;
-    this.stageMesh.matrixAutoUpdate = false;
-    this.stageMesh.updateMatrix();
     this.scene.add(this.stageMesh);
-
-    this.stageOuterGeo = new THREE.RingGeometry(2.58, 24.0, 48);
-    this.stageOuterGeo.rotateX(-Math.PI / 2);
-    this.stageOuterMesh = new THREE.Mesh(this.stageOuterGeo, this.stageMat);
-    this.stageOuterMesh.receiveShadow = false;
-    this.stageOuterMesh.matrixAutoUpdate = false;
-    this.stageOuterMesh.updateMatrix();
-    this.scene.add(this.stageOuterMesh);
 
     const maxAnisotropy = Math.min(16, Math.max(1, this.renderer.capabilities.getMaxAnisotropy() || 4));
     this.kit = buildDrumKitMesh(this.currentTheme, maxAnisotropy);
     this.sticks = new DrumSticks3D();
     this.drummer = new DrumDrummer3D(() => {
       this.drummer.setCameraPreset(this.latestSettings.cameraPreset);
-      this.shadowMapDirty = true;
       this.requestRender();
     });
     this.scene.add(this.kit.root, this.sticks.group, this.drummer.group);
@@ -413,7 +385,6 @@ export class DrumSceneManager {
     };
     this.boundContextRestored = () => {
       this.contextLost = false;
-      this.shadowMapDirty = true;
       this.lastFrameTime = performance.now();
       this.callbacks.onContextRestored?.();
       this.requestRender();
@@ -509,6 +480,8 @@ export class DrumSceneManager {
       fog.color.setHex(0xedf1f7);
       fog.density = 0.06;
       this.stageMat.color.setHex(0xe2e8f0);
+      this.stageMat.roughness = 0.85;
+      this.stageMat.metalness = 0.04;
       this.hemiLight.color.setHex(0xffffff);
       this.hemiLight.groundColor.setHex(0xcbd5e1);
       this.hemiLight.intensity = 1.18;
@@ -522,6 +495,8 @@ export class DrumSceneManager {
       fog.color.setHex(0x0a0d16);
       fog.density = 0.085;
       this.stageMat.color.setHex(0x0e1320);
+      this.stageMat.roughness = 0.72;
+      this.stageMat.metalness = 0.14;
       this.hemiLight.color.setHex(0xeef2ff);
       this.hemiLight.groundColor.setHex(0x3b2a1c);
       this.hemiLight.intensity = 0.92;
@@ -557,21 +532,15 @@ export class DrumSceneManager {
   }
 
   private recomputeCameraTargets(): void {
-    this.tmpCamOffset.copy(this.baseCamPos).sub(this.baseLookAt);
-    this.tmpCamSph.setFromVector3(this.tmpCamOffset);
-    this.tmpCamSph.radius = Math.max(
-      CAMERA_DIST_MIN,
-      Math.min(CAMERA_DIST_MAX, this.tmpCamSph.radius * this.currentUserZoom),
-    );
-    this.tmpCamSph.theta += this.currentUserYawDelta;
-    this.tmpCamSph.phi = Math.max(
-      CAMERA_PITCH_MIN,
-      Math.min(CAMERA_PITCH_MAX, this.tmpCamSph.phi + this.currentUserPitchDelta),
-    );
+    const offset = this.baseCamPos.clone().sub(this.baseLookAt);
+    const sph = new THREE.Spherical().setFromVector3(offset);
+    sph.radius = Math.max(CAMERA_DIST_MIN, Math.min(CAMERA_DIST_MAX, sph.radius * this.currentUserZoom));
+    sph.theta += this.currentUserYawDelta;
+    sph.phi = Math.max(CAMERA_PITCH_MIN, Math.min(CAMERA_PITCH_MAX, sph.phi + this.currentUserPitchDelta));
 
-    this.tmpPanVec.set(this.currentUserPanX, 0, this.currentUserPanZ);
-    this.targetLookAt.copy(this.baseLookAt).add(this.tmpPanVec);
-    this.targetCamPos.setFromSpherical(this.tmpCamSph).add(this.targetLookAt);
+    const pan = new THREE.Vector3(this.currentUserPanX, 0, this.currentUserPanZ);
+    this.targetLookAt.copy(this.baseLookAt).add(pan);
+    this.targetCamPos.setFromSpherical(sph).add(this.targetLookAt);
   }
 
   public resetUserCamera(): void {
@@ -624,7 +593,6 @@ export class DrumSceneManager {
     else if (piece === 'ride' || piece === 'ride-bell') this.exciteCymbal('ride', vel * 0.12);
     else if (piece === 'hihat-open' || piece === 'hihat-closed') this.exciteCymbal('hihat', vel * 0.08);
 
-    this.shadowMapDirty = true;
     this.requestRender();
   }
 
@@ -652,12 +620,10 @@ export class DrumSceneManager {
         handle.material.uniforms.uIntensity.value = 0;
         handle.material.uniforms.uProgress.value = 0;
         handle.mesh.scale.setScalar(1);
-        handle.mesh.visible = false;
       }
       delete this.rippleStates[pieceId as DrumPieceId];
     }
     this.lastManualKey = '';
-    this.shadowMapDirty = true;
   }
 
   public updateState(
@@ -735,23 +701,11 @@ export class DrumSceneManager {
     }
     this.lastIsPlaying = isPlaying;
 
-    // Trigger ripples & cymbal wobbles for newly crossed beats during active playback (O(log N))
+    // Trigger ripples & cymbal wobbles for newly crossed beats during active playback
     let effectsAnimating = false;
-    let cymbalMoved = false;
-    if (isPlaying && this.latestPlans.length > 0) {
-      const plans = this.latestPlans;
-      const minStart = currentBeat - 0.085;
-      const maxStart = currentBeat + 0.006;
-      let lo = 0;
-      let hi = plans.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (plans[mid].startBeat < minStart) lo = mid + 1;
-        else hi = mid;
-      }
-      for (let i = lo; i < plans.length; i++) {
-        const p = plans[i];
-        if (p.startBeat > maxStart) break;
+    if (isPlaying) {
+      for (let i = 0; i < this.latestPlans.length; i++) {
+        const p = this.latestPlans[i];
         const diff = currentBeat - p.startBeat;
         if (diff >= -0.005 && diff <= 0.08) {
           const prevTrig = this.triggeredBeatIndex.get(p.noteId);
@@ -782,7 +736,6 @@ export class DrumSceneManager {
         handle.material.uniforms.uIntensity.value = 0;
         handle.material.uniforms.uProgress.value = 0;
         handle.mesh.scale.setScalar(1);
-        handle.mesh.visible = false;
         delete this.rippleStates[pieceId as DrumPieceId];
         continue;
       }
@@ -791,7 +744,6 @@ export class DrumSceneManager {
         handle.material.uniforms.uIntensity.value = 0;
         handle.material.uniforms.uProgress.value = 0;
         handle.mesh.scale.setScalar(1);
-        handle.mesh.visible = false;
         delete this.rippleStates[pieceId as DrumPieceId];
       } else {
         const u = st.ageSec / st.durationSec;
@@ -801,7 +753,6 @@ export class DrumSceneManager {
         handle.material.uniforms.uProgress.value = u;
         handle.material.uniforms.uIntensity.value = intensity;
         handle.mesh.scale.setScalar(0.84 + u * 0.30);
-        handle.mesh.visible = intensity > 0.001;
         effectsAnimating = true;
       }
     }
@@ -818,13 +769,11 @@ export class DrumSceneManager {
         pivot.rotation.x = w.baseRotX + swing * w.dirX;
         pivot.rotation.z = w.baseRotZ + swing * w.dirZ;
         effectsAnimating = true;
-        cymbalMoved = true;
       } else if (w.amp !== 0) {
         w.amp = 0;
         w.phase = 0;
         pivot.rotation.x = w.baseRotX;
         pivot.rotation.z = w.baseRotZ;
-        cymbalMoved = true;
       }
     }
 
@@ -849,7 +798,6 @@ export class DrumSceneManager {
       this.kit,
       this.sticks.state,
       this.camera.position,
-      sticksAnim,
     );
     if (this.drummer.isLoaded()) {
       const bound = this.drummer.boundStickState;
@@ -862,23 +810,6 @@ export class DrumSceneManager {
     }
     const handsAnim = drummerAnim;
     const feetAnim = false;
-
-    const beatMoved = Math.abs(currentBeat - this.lastShadowBeat) > 1e-5;
-    const dynamicShadowNeeded = isPlaying || sticksAnim || handsAnim || cymbalMoved || beatMoved;
-    if (this.shadowMapDirty) {
-      this.renderer.shadowMap.needsUpdate = true;
-      this.shadowMapDirty = false;
-      this.shadowFrameCounter = 0;
-      this.lastShadowBeat = currentBeat;
-    } else if (dynamicShadowNeeded) {
-      // Refresh dynamic drum shadow map every 2nd frame (~30Hz) during continuous motion,
-      // or immediately on settle frames when paused, cutting shadow pass GPU cost in half.
-      this.shadowFrameCounter++;
-      if (!isPlaying || this.shadowFrameCounter % 2 === 0) {
-        this.renderer.shadowMap.needsUpdate = true;
-        this.lastShadowBeat = currentBeat;
-      }
-    }
 
     // Render frame
     this.renderer.render(this.scene, this.camera);
@@ -1050,8 +981,8 @@ export class DrumSceneManager {
       this.requestRender();
     } else if (this.cameraDragMode === 'pan') {
       const panScale = 0.0038 * this.targetUserZoom;
-      const right = this.tmpRightVec.setFromMatrixColumn(this.camera.matrix, 0).setY(0).normalize();
-      const fwd = this.tmpFwdVec.setFromMatrixColumn(this.camera.matrix, 2).setY(0).normalize();
+      const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0).setY(0).normalize();
+      const fwd = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 2).setY(0).normalize();
       this.targetUserPanX = Math.max(
         -USER_PAN_X_LIMIT,
         Math.min(USER_PAN_X_LIMIT, this.targetUserPanX - (right.x * dx + fwd.x * dy) * panScale),
@@ -1179,7 +1110,6 @@ export class DrumSceneManager {
     this.sticks.dispose();
     this.drummer.dispose();
     this.stageGeo.dispose();
-    this.stageOuterGeo.dispose();
     this.stageMat.dispose();
     this.envRT.dispose();
     this.pmremGenerator.dispose();

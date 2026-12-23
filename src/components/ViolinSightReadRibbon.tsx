@@ -87,32 +87,24 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
     useEffect(() => {
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
       let rafId = 0;
       let disposed = false;
-      let cachedPlansRef: ViolinNotePlan[] | null = null;
-      let maxPlanDuration = 4;
-      let cachedGradX = -1;
-      let cachedGradLight = false;
-      let cachedPlayheadGrad: CanvasGradient | null = null;
-      let cachedWidth = canvas.clientWidth;
-      let cachedHeight = canvas.clientHeight;
 
       const draw = () => {
-        rafId = 0;
         if (disposed) return;
-        const width = cachedWidth;
-        const height = cachedHeight;
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
         if (width <= 0 || height <= 0) return;
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
         const pw = Math.round(width * dpr);
         const ph = Math.round(height * dpr);
         if (canvas.width !== pw || canvas.height !== ph) {
           canvas.width = pw;
           canvas.height = ph;
         }
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
 
         ctx.setTransform(pw / width, 0, 0, ph / height, 0, 0);
         ctx.clearRect(0, 0, width, height);
@@ -122,14 +114,6 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
         const curSong = songRef.current;
         const curSettings = settingsRef.current;
         const curPlans = plansRef.current;
-        if (curPlans !== cachedPlansRef) {
-          cachedPlansRef = curPlans;
-          let maxD = 1;
-          for (let i = 0; i < curPlans.length; i++) {
-            if (curPlans[i].durationBeats > maxD) maxD = curPlans[i].durationBeats;
-          }
-          maxPlanDuration = maxD;
-        }
         const snap = snapshotRef.current;
         const curBeat = snap.currentBeat;
 
@@ -199,21 +183,13 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
           ctx.stroke();
         }
 
-        // Collect visible notes via O(log N) binary search
+        // Collect visible notes & draw slur arcs first
         const visible: { plan: ViolinNotePlan; x0: number; x1: number; cy: number }[] = [];
-        const searchStartBeat = minBeat - maxPlanDuration - 0.2;
-        let lo = 0;
-        let hi = curPlans.length;
-        while (lo < hi) {
-          const mid = (lo + hi) >> 1;
-          if (curPlans[mid].startBeat < searchStartBeat) lo = mid + 1;
-          else hi = mid;
-        }
-        for (let i = lo; i < curPlans.length; i++) {
+        for (let i = 0; i < curPlans.length; i++) {
           const p = curPlans[i];
-          if (p.startBeat > maxBeat) break;
           const endB = p.startBeat + Math.max(0.12, p.durationBeats);
           if (endB < minBeat) continue;
+          if (p.startBeat > maxBeat) break;
           const x0 = playheadX + (p.startBeat - curBeat) * pxPerBeat;
           const x1 = playheadX + (endB - curBeat) * pxPerBeat;
           visible.push({ plan: p, x0, x1, cy: laneY(p.stringIndex) });
@@ -297,12 +273,8 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
           if (isPast) ctx.globalAlpha = 0.42;
 
           if (isActive) {
-            // Crisp lightweight halo replacing expensive Canvas 2D shadowBlur Gaussian pass
-            drawRoundedRectPath(ctx, x0 - 2.5, y0 - 2.5, rawW + 5, barH + 5, barH * 0.5 + 2);
-            ctx.fillStyle = col.active;
-            ctx.globalAlpha = isLight ? 0.24 : 0.30;
-            ctx.fill();
-            ctx.globalAlpha = 1;
+            ctx.shadowColor = col.active;
+            ctx.shadowBlur = isLight ? 7 : 11;
           }
 
           drawRoundedRectPath(ctx, x0, y0, rawW, barH, barH * 0.46);
@@ -311,6 +283,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
           ctx.lineWidth = isActive ? 1.4 : 1;
           ctx.strokeStyle = col.border;
           ctx.stroke();
+          ctx.shadowBlur = 0;
 
           // Bright leading attack cap for upcoming notes
           if (!isActive && !isPast) {
@@ -337,20 +310,20 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
         }
         ctx.restore();
 
-        // Luminous Playhead Line (cached gradient)
-        if (!cachedPlayheadGrad || cachedGradX !== playheadX || cachedGradLight !== isLight) {
-          cachedGradX = playheadX;
-          cachedGradLight = isLight;
-          const g = ctx.createLinearGradient(playheadX - 10, 0, playheadX + 10, 0);
-          g.addColorStop(0, 'rgba(245, 200, 91, 0)');
-          g.addColorStop(
-            0.5,
-            isLight ? 'rgba(217, 119, 6, 0.24)' : 'rgba(245, 200, 91, 0.28)',
-          );
-          g.addColorStop(1, 'rgba(245, 200, 91, 0)');
-          cachedPlayheadGrad = g;
-        }
-        ctx.fillStyle = cachedPlayheadGrad;
+        // Luminous Playhead Line
+        const playheadGlow = ctx.createLinearGradient(
+          playheadX - 10,
+          0,
+          playheadX + 10,
+          0,
+        );
+        playheadGlow.addColorStop(0, 'rgba(245, 200, 91, 0)');
+        playheadGlow.addColorStop(
+          0.5,
+          isLight ? 'rgba(217, 119, 6, 0.24)' : 'rgba(245, 200, 91, 0.28)',
+        );
+        playheadGlow.addColorStop(1, 'rgba(245, 200, 91, 0)');
+        ctx.fillStyle = playheadGlow;
         ctx.fillRect(playheadX - 10, topRailH - 2, 20, height - topRailH);
 
         ctx.strokeStyle = isLight ? '#d97706' : '#fcd34d';
@@ -415,14 +388,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
       wakeRef.current = scheduleDraw;
       scheduleDraw();
 
-      const ro = new ResizeObserver((entries) => {
-        const entry = entries[entries.length - 1];
-        if (entry) {
-          cachedWidth = Math.round(entry.contentRect.width);
-          cachedHeight = Math.round(entry.contentRect.height);
-        }
-        scheduleDraw();
-      });
+      const ro = new ResizeObserver(scheduleDraw);
       ro.observe(canvas);
       const onVisibility = () => {
         if (!document.hidden) scheduleDraw();

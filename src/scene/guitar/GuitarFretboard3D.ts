@@ -25,7 +25,11 @@ import {
   SOUNDBOARD_Y,
   SOUNDHOLE_Z,
   STRING_BRIDGE_X,
+  STRING_BRIDGE_Y,
+  STRING_BRIDGE_Z,
   STRING_NUT_X,
+  STRING_NUT_Y,
+  STRING_NUT_Z,
   STRING_RADII,
   clamp,
   getFretCenterZ,
@@ -128,48 +132,17 @@ function createPositionBadgeTexture(position: number): THREE.CanvasTexture {
 interface StringVisual {
   stringIndex: GuitarStringIndex;
   vibratingMesh: THREE.Mesh;
-  material: THREE.ShaderMaterial;
+  vibratingGeom: THREE.BufferGeometry;
+  vertexU: Float32Array;
+  vertexRadialX: Float32Array;
+  vertexRadialY: Float32Array;
+  material: THREE.MeshBasicMaterial;
   stopT: number;
   energy: number;
   vibPhase: number;
   lastPluckPosNorm: number;
   activeNoteKey: string;
 }
-
-const GUITAR_STRING_VERTEX_SHADER = /* glsl */ `
-  attribute float aLocalU;
-  attribute vec2 aRadial;
-  uniform vec3 uNutPos;
-  uniform vec3 uDeltaPos;
-  uniform float uStopT;
-  uniform float uAmp;
-  uniform float uWave1;
-  uniform float uWave2;
-  uniform float uWave3;
-  void main() {
-    float t = uStopT + aLocalU * (1.0 - uStopT);
-    vec3 c = uNutPos + uDeltaPos * t;
-    float dispX = 0.0;
-    if (uAmp > 0.0) {
-      dispX = uAmp * (
-        sin(3.14159265 * aLocalU) * uWave1 +
-        sin(6.2831853 * aLocalU) * uWave2 +
-        sin(9.4247780 * aLocalU) * uWave3
-      );
-    }
-    vec3 p = vec3(c.x + aRadial.x + dispX, c.y + aRadial.y, c.z);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-  }
-`;
-
-const GUITAR_STRING_FRAGMENT_SHADER = /* glsl */ `
-  precision mediump float;
-  uniform vec3 uColor;
-  uniform float uOpacity;
-  void main() {
-    gl_FragColor = vec4(uColor, uOpacity);
-  }
-`;
 
 interface FingerMarkerSlot {
   group: THREE.Group;
@@ -250,18 +223,6 @@ export class GuitarFretboard3D {
   private readonly strumArrowMat: THREE.SpriteMaterial;
   private strumDownTex: THREE.CanvasTexture;
   private strumUpTex: THREE.CanvasTexture;
-
-  // Reusable per-frame scratch buffers (zero heap churn)
-  private readonly tmpPtA = new THREE.Vector3();
-  private readonly tmpPtB = new THREE.Vector3();
-  private readonly stringActiveBuf = [false, false, false, false, false, false];
-  private readonly stringStopTBuf = [0, 0, 0, 0, 0, 0];
-  private readonly stringTargetAmpBuf = [0, 0, 0, 0, 0, 0];
-  private readonly stringTargetOpacityBuf = [0, 0, 0, 0, 0, 0];
-  private readonly stringPluckPosBuf = [0.35, 0.35, 0.35, 0.35, 0.35, 0.35];
-  private readonly stringLatestPlanBuf: (GuitarNotePlan | null)[] = [null, null, null, null, null, null];
-  private readonly stringElapsedSecBuf = [0, 0, 0, 0, 0, 0];
-  private readonly stringPhysicsBuf: (GuitarPluckPhysics | null)[] = [null, null, null, null, null, null];
 
   constructor() {
     this.group.name = 'GuitarFretboard3D';
@@ -465,40 +426,28 @@ export class GuitarFretboard3D {
       );
       const pos = cylGeo.attributes.position;
       const vertexU = new Float32Array(pos.count);
-      const vertexRadial = new Float32Array(pos.count * 2);
+      const vertexRadialX = new Float32Array(pos.count);
+      const vertexRadialY = new Float32Array(pos.count);
 
       for (let v = 0; v < pos.count; v++) {
         const u = clamp(pos.getY(v) + 0.5, 0, 1);
         const rx = pos.getX(v);
         const ry = pos.getZ(v);
         vertexU[v] = u;
-        vertexRadial[v * 2] = rx;
-        vertexRadial[v * 2 + 1] = ry;
+        vertexRadialX[v] = rx;
+        vertexRadialY[v] = ry;
         const cx = p0.x + (p1.x - p0.x) * u;
         const cy = p0.y + (p1.y - p0.y) * u;
         const cz = p0.z + (p1.z - p0.z) * u;
         pos.setXYZ(v, cx + rx, cy + ry, cz);
       }
-      cylGeo.setAttribute('aLocalU', new THREE.BufferAttribute(vertexU, 1));
-      cylGeo.setAttribute('aRadial', new THREE.BufferAttribute(vertexRadial, 2));
-      cylGeo.computeBoundingSphere();
+      cylGeo.computeVertexNormals();
 
       const mat = this.trackMat(
-        new THREE.ShaderMaterial({
-          uniforms: {
-            uNutPos: { value: new THREE.Vector3(p0.x, p0.y, p0.z) },
-            uDeltaPos: { value: new THREE.Vector3(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z) },
-            uStopT: { value: 0 },
-            uAmp: { value: 0 },
-            uWave1: { value: 0 },
-            uWave2: { value: 0 },
-            uWave3: { value: 0 },
-            uColor: { value: new THREE.Color(GUITAR_STRING_COLORS[i]) },
-            uOpacity: { value: 0 },
-          },
-          vertexShader: GUITAR_STRING_VERTEX_SHADER,
-          fragmentShader: GUITAR_STRING_FRAGMENT_SHADER,
+        new THREE.MeshBasicMaterial({
+          color: GUITAR_STRING_COLORS[i],
           transparent: true,
+          opacity: 0,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         }),
@@ -512,6 +461,10 @@ export class GuitarFretboard3D {
       this.strings.push({
         stringIndex: si,
         vibratingMesh,
+        vibratingGeom: cylGeo,
+        vertexU,
+        vertexRadialX,
+        vertexRadialY,
         material: mat,
         stopT: 0,
         energy: 0,
@@ -688,19 +641,43 @@ export class GuitarFretboard3D {
     return { midi, stringIndex: bestString, fret, velocity };
   }
 
-  private updateStringShaderUniforms(sv: StringVisual, stopT: number, amp: number, pluckNorm: number): void {
-    const u = sv.material.uniforms;
-    u.uStopT.value = clamp(stopT, 0, 0.92);
-    u.uAmp.value = amp;
-    if (amp > 0) {
-      u.uWave1.value = Math.sin(sv.vibPhase);
-      u.uWave2.value = Math.sin(sv.vibPhase * 2.03) * (0.14 + 0.22 * pluckNorm);
-      u.uWave3.value = Math.sin(sv.vibPhase * 3.07) * (0.06 + 0.10 * pluckNorm);
-    } else {
-      u.uWave1.value = 0;
-      u.uWave2.value = 0;
-      u.uWave3.value = 0;
+  private writeStringGeometry(sv: StringVisual, stopT: number, amp: number, pluckNorm: number): void {
+    const pos = sv.vibratingGeom.attributes.position as THREE.BufferAttribute;
+    const si = sv.stringIndex;
+    const nx = STRING_NUT_X[si];
+    const ny = STRING_NUT_Y[si];
+    const nz = STRING_NUT_Z[si];
+    const dx = STRING_BRIDGE_X[si] - nx;
+    const dy = STRING_BRIDGE_Y[si] - ny;
+    const dz = STRING_BRIDGE_Z[si] - nz;
+
+    const clampedStop = clamp(stopT, 0, 0.92);
+    const spanT = 1.0 - clampedStop;
+    const w1 = Math.sin(sv.vibPhase);
+    const w2 = Math.sin(sv.vibPhase * 2.03) * (0.14 + 0.22 * pluckNorm);
+    const w3 = Math.sin(sv.vibPhase * 3.07) * (0.06 + 0.10 * pluckNorm);
+
+    const uArr = sv.vertexU;
+    const rxArr = sv.vertexRadialX;
+    const ryArr = sv.vertexRadialY;
+
+    for (let v = 0; v < pos.count; v++) {
+      const localU = uArr[v];
+      const t = clampedStop + localU * spanT;
+      const cx = nx + dx * t;
+      const cy = ny + dy * t;
+      const cz = nz + dz * t;
+      let dispX = 0;
+      if (amp > 0) {
+        const env1 = Math.sin(Math.PI * localU);
+        const env2 = Math.sin(2 * Math.PI * localU);
+        const env3 = Math.sin(3 * Math.PI * localU);
+        dispX = amp * (env1 * w1 + env2 * w2 + env3 * w3);
+      }
+      // PURELY LATERAL excursion along X (parallel to soundboard, zero upward Y flying!)
+      pos.setXYZ(v, cx + rxArr[v] + dispX, cy + ryArr[v], cz);
     }
+    pos.needsUpdate = true;
   }
 
   public update(
@@ -722,24 +699,14 @@ export class GuitarFretboard3D {
     this.stringLabelGroup.visible = settings.showStringLabels;
     this.fingerMarkersGroup.visible = settings.showFingerMarkers;
 
-    const stringActive = this.stringActiveBuf;
-    const stringStopT = this.stringStopTBuf;
-    const stringTargetAmp = this.stringTargetAmpBuf;
-    const stringTargetOpacity = this.stringTargetOpacityBuf;
-    const stringPluckPos = this.stringPluckPosBuf;
-    const stringLatestPlan = this.stringLatestPlanBuf;
-    const stringElapsedSec = this.stringElapsedSecBuf;
-    const stringPhysics = this.stringPhysicsBuf;
-    for (let i = 0; i < 6; i++) {
-      stringActive[i] = false;
-      stringStopT[i] = 0;
-      stringTargetAmp[i] = 0;
-      stringTargetOpacity[i] = 0;
-      stringPluckPos[i] = 0.35;
-      stringLatestPlan[i] = null;
-      stringElapsedSec[i] = 0;
-      stringPhysics[i] = null;
-    }
+    const stringActive = [false, false, false, false, false, false];
+    const stringStopT = [0, 0, 0, 0, 0, 0];
+    const stringTargetAmp = [0, 0, 0, 0, 0, 0];
+    const stringTargetOpacity = [0, 0, 0, 0, 0, 0];
+    const stringPluckPos = [0.35, 0.35, 0.35, 0.35, 0.35, 0.35];
+    const stringLatestPlan: (GuitarNotePlan | null)[] = [null, null, null, null, null, null];
+    const stringElapsedSec = [0, 0, 0, 0, 0, 0];
+    const stringPhysics: (GuitarPluckPhysics | null)[] = [null, null, null, null, null, null];
 
     // Always sample activePlans deterministically at currentBeat so paused timeline scrubbing
     // mirrors exact pluck/strum indicator positions (while string vibration stays strictly 0 when paused).
@@ -791,17 +758,17 @@ export class GuitarFretboard3D {
       stringPluckPos[si] = 0.42;
     }
 
-    // 1. Update 6 concentric string cylinders via GPU vertex shader (STRICTLY damped to 0 when !isSounding!)
+    // 1. Update 6 concentric string cylinders (STRICTLY damped to 0 when !isSounding!)
     for (let i = 0; i < 6; i++) {
       const sv = this.strings[i];
       if (!isSounding) {
         if (sv.energy > 0) {
           sv.energy = 0;
-          this.updateStringShaderUniforms(sv, sv.stopT, 0, sv.lastPluckPosNorm);
+          this.writeStringGeometry(sv, sv.stopT, 0, sv.lastPluckPosNorm);
         }
         // Keep paused view clean & completely static (zero bounce/jitter!)
         sv.vibratingMesh.visible = false;
-        sv.material.uniforms.uOpacity.value = 0;
+        sv.material.opacity = 0;
         continue;
       }
 
@@ -822,14 +789,14 @@ export class GuitarFretboard3D {
         const freq = 38 + i * 9;
         sv.vibPhase += dt * freq;
         const amp = STRING_MAX_AMP[i] * sv.energy;
-        sv.material.uniforms.uOpacity.value = stringTargetOpacity[i] > 0
+        sv.material.opacity = stringTargetOpacity[i] > 0
           ? Math.max(stringTargetOpacity[i], sv.energy * 0.84)
           : sv.energy * 0.82;
         sv.vibratingMesh.visible = true;
-        this.updateStringShaderUniforms(sv, sv.stopT, amp, sv.lastPluckPosNorm);
+        this.writeStringGeometry(sv, sv.stopT, amp, sv.lastPluckPosNorm);
       } else {
         sv.vibratingMesh.visible = false;
-        sv.material.uniforms.uOpacity.value = 0;
+        sv.material.opacity = 0;
       }
     }
 
@@ -868,7 +835,7 @@ export class GuitarFretboard3D {
 
       const z = getFretCenterZ(fret);
       const u = clamp((z - NUT_Z) / SCALE_LENGTH, 0, 1);
-      const pt = getStringPoint(stringIndex, u, this.tmpPtA);
+      const pt = getStringPoint(stringIndex, u);
       const vibOsc =
         isSounding && vibratoDepth > 0.05
           ? Math.sin(elapsedTime * 34 + stringIndex * 1.4) * 0.011 * vibratoDepth
@@ -928,8 +895,8 @@ export class GuitarFretboard3D {
     if (showBarrePill) {
       const z = getFretCenterZ(barreFret);
       const u = clamp((z - NUT_Z) / SCALE_LENGTH, 0, 1);
-      const pLo = getStringPoint(barreMinString as GuitarStringIndex, u, this.tmpPtA);
-      const pHi = getStringPoint(barreMaxString as GuitarStringIndex, u, this.tmpPtB);
+      const pLo = getStringPoint(barreMinString as GuitarStringIndex, u);
+      const pHi = getStringPoint(barreMaxString as GuitarStringIndex, u);
       const span = Math.max(0.06, pHi.x - pLo.x);
       const midX = (pLo.x + pHi.x) * 0.5;
       const y = FRET_TOP_Y + 0.011;
@@ -963,24 +930,16 @@ export class GuitarFretboard3D {
       const targetOpacity = activePlans.length > 0 ? 0.80 : 0.44;
 
       const rate = 1 - Math.exp(-dt / 0.16);
-      if (Math.abs(targetZ - this.currentGuideZ) > 0.002) {
-        this.currentGuideZ += (targetZ - this.currentGuideZ) * rate;
+      if (
+        Math.abs(targetZ - this.currentGuideZ) > 0.002 ||
+        Math.abs(targetLen - this.currentGuideLen) > 0.002 ||
+        Math.abs(targetOpacity - this.currentGuideOpacity) > 0.002
+      ) {
         animating = true;
-      } else {
-        this.currentGuideZ = targetZ;
       }
-      if (Math.abs(targetLen - this.currentGuideLen) > 0.002) {
-        this.currentGuideLen += (targetLen - this.currentGuideLen) * rate;
-        animating = true;
-      } else {
-        this.currentGuideLen = targetLen;
-      }
-      if (Math.abs(targetOpacity - this.currentGuideOpacity) > 0.002) {
-        this.currentGuideOpacity += (targetOpacity - this.currentGuideOpacity) * rate;
-        animating = true;
-      } else {
-        this.currentGuideOpacity = targetOpacity;
-      }
+      this.currentGuideZ += (targetZ - this.currentGuideZ) * rate;
+      this.currentGuideLen += (targetLen - this.currentGuideLen) * rate;
+      this.currentGuideOpacity += (targetOpacity - this.currentGuideOpacity) * rate;
 
       const edgeX = -(getFretboardHalfWidth(this.currentGuideZ) + 0.026);
       this.positionGuideGroup.visible = true;
@@ -1033,7 +992,7 @@ export class GuitarFretboard3D {
           const pluckZ =
             SOUNDHOLE_Z + (BRIDGE_Z - 0.28 - SOUNDHOLE_Z) * physics.pluckPositionNorm;
           const u = clamp((pluckZ - NUT_Z) / SCALE_LENGTH, 0, 1);
-          const pt = getStringPoint(i as GuitarStringIndex, u, this.tmpPtA);
+          const pt = getStringPoint(i as GuitarStringIndex, u);
           const scale = 0.72 + normAge * 2.15;
           const alpha = (1 - normAge) * (1 - normAge) * 0.90;
 
@@ -1069,8 +1028,8 @@ export class GuitarFretboard3D {
         const uStrum = clamp((strumPluckZ - NUT_Z) / SCALE_LENGTH, 0, 1);
         const minStr = strumMinStr <= strumMaxStr ? strumMinStr : 0;
         const maxStr = strumMinStr <= strumMaxStr ? strumMaxStr : 5;
-        const startX = getStringPoint(minStr as GuitarStringIndex, uStrum, this.tmpPtA).x;
-        const endX = getStringPoint(maxStr as GuitarStringIndex, uStrum, this.tmpPtB).x;
+        const startX = getStringPoint(minStr as GuitarStringIndex, uStrum).x;
+        const endX = getStringPoint(maxStr as GuitarStringIndex, uStrum).x;
         const sweepX =
           strumDir === 'down'
             ? startX + (endX - startX) * eased

@@ -42,6 +42,7 @@ import {
   type AccidentalSymbol,
 } from '../utils/sheetEngraving';
 import { buildChordSymbolLookup, type ChordSymbolLookup } from '../utils/chordSymbol';
+import { detectHandPositionShifts } from '../utils/handPositionShift';
 import {
   computeSheetPlayheadPx,
   formatSheetPlayheadTransform,
@@ -128,6 +129,7 @@ interface ChordGroup {
   flags: 0 | 1 | 2;
   segments: (SplitSegment & { headOffsetX: number; accidentalOffsetX: number })[];
   hasCrossover: boolean;
+  hasShift: boolean;
 }
 
 interface BeamSpan {
@@ -453,6 +455,8 @@ interface SheetEngravedData {
   topShift: number;
   pedalY: number;
   svgHeight: number;
+  hasAnyShift: boolean;
+  hasAnyCrossover: boolean;
 }
 
 interface SheetSvgContentProps {
@@ -820,10 +824,10 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
                 key={cx.id}
                 d={`M ${cx.x1} ${cx.y1} Q ${midX + 10} ${midY} ${cx.x2} ${cx.y2}`}
                 fill="none"
-                stroke="#b48216"
-                strokeWidth="1.25"
+                stroke="#9333ea"
+                strokeWidth="1.3"
                 strokeDasharray="3 3"
-                opacity="0.72"
+                opacity="0.78"
               />
             );
           })}
@@ -1030,16 +1034,16 @@ const SheetChord = React.memo(
               width="23"
               height="12"
               rx="6"
-              fill="#f9f2df"
-              stroke="rgba(180, 130, 22, 0.65)"
-              strokeWidth="0.9"
+              fill="#f5f3ff"
+              stroke="rgba(147, 51, 234, 0.58)"
+              strokeWidth="0.95"
             />
             <text
               x="0"
               y="2.2"
               fontSize="7.5"
               fontWeight="700"
-              fill="#8c5f08"
+              fill="#7e22ce"
               textAnchor="middle"
             >
               {crossoverTag}
@@ -1050,33 +1054,60 @@ const SheetChord = React.memo(
         {noteBadgeMode !== 'none' &&
           badgeLines.length > 0 &&
           !chord.segments[0].isContinuation && (
-            <text
-              className="sheet-chord-badge"
-              x={chord.x}
-              y={
-                chord.hand === 'right'
-                  ? badgeAnchorY - (badgeLines.length - 1) * engraved.badgeLineGap
-                  : badgeAnchorY
-              }
-              fontSize={engraved.badgeFontSize}
-              fontWeight="700"
-              fontFamily={
-                noteBadgeMode === 'finger'
-                  ? 'var(--font-serif)'
-                  : 'var(--font-sans)'
-              }
-              textAnchor="middle"
-            >
-              {badgeLines.map((line, lineIdx) => (
-                <tspan
-                  key={lineIdx}
-                  x={chord.x}
-                  dy={lineIdx === 0 ? 0 : engraved.badgeLineGap}
-                >
-                  {line}
-                </tspan>
-              ))}
-            </text>
+            <g className={noteBadgeMode === 'finger' && chord.hasShift ? 'sheet-shift-badge-group' : undefined}>
+              {noteBadgeMode === 'finger' && chord.hasShift && (() => {
+                const label = badgeLines[0];
+                const ringCenterY = badgeAnchorY - engraved.badgeFontSize * 0.34;
+                if (label.length <= 1) {
+                  return (
+                    <circle
+                      className="sheet-shift-ring"
+                      cx={chord.x}
+                      cy={ringCenterY}
+                      r={7.4}
+                    />
+                  );
+                }
+                const pillW = Math.max(15.2, label.length * 6.0 + 7.5);
+                return (
+                  <rect
+                    className="sheet-shift-ring"
+                    x={chord.x - pillW / 2}
+                    y={ringCenterY - 7.1}
+                    width={pillW}
+                    height={14.2}
+                    rx={7.1}
+                  />
+                );
+              })()}
+              <text
+                className="sheet-chord-badge"
+                x={chord.x}
+                y={
+                  chord.hand === 'right'
+                    ? badgeAnchorY - (badgeLines.length - 1) * engraved.badgeLineGap
+                    : badgeAnchorY
+                }
+                fontSize={engraved.badgeFontSize}
+                fontWeight="700"
+                fontFamily={
+                  noteBadgeMode === 'finger'
+                    ? 'var(--font-serif)'
+                    : 'var(--font-sans)'
+                }
+                textAnchor="middle"
+              >
+                {badgeLines.map((line, lineIdx) => (
+                  <tspan
+                    key={lineIdx}
+                    x={chord.x}
+                    dy={lineIdx === 0 ? 0 : engraved.badgeLineGap}
+                  >
+                    {line}
+                  </tspan>
+                ))}
+              </text>
+            </g>
           )}
       </g>
     );
@@ -1257,6 +1288,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
     const defaultBeamUnit = song.timeSignature.denominator === 8 ? beatsPerMeasure : 1.0;
 
+    const shiftResult = detectHandPositionShifts(song.notes, settings.handMode);
     const chords: ChordGroup[] = [];
     for (const [key, segs] of groupMap.entries()) {
       segs.sort((a, b) => a.diatonicStep - b.diatonicStep);
@@ -1339,6 +1371,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         flags,
         segments: arrangedSegs,
         hasCrossover: arrangedSegs.some((s) => s.note.isCrossover),
+        hasShift: arrangedSegs.some((s) => !s.isContinuation && shiftResult.shiftedNoteIds.has(s.note.id)),
       });
     }
 
@@ -1531,11 +1564,11 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
       if (chord.hand === 'right') {
         const stemTop = chord.hasStem && chord.stemDir === -1 ? chord.stemTipY : topMostY;
-        const badgeAnchorY = Math.min(TREBLE_TOP_Y - 10, stemTop - 9);
+        const badgeAnchorY = Math.min(TREBLE_TOP_Y - 10, stemTop - 9) - (showBadge && badgeMode === 'finger' && chord.hasShift ? 2 : 0);
         const topBadgeY = badgeAnchorY - extraStackHeight;
         const visualTop =
           showBadge && badgeLines.length > 0 && !chord.segments[0].isContinuation
-            ? topBadgeY - (badgeFontSize * 0.85)
+            ? topBadgeY - (badgeFontSize * 0.85) - (badgeMode === 'finger' && chord.hasShift ? 2 : 0)
             : Math.min(TREBLE_TOP_Y - 7, stemTop - 5);
         const crossoverY = visualTop - 9;
         // Always reserve vertical space for extreme high notes, stems, and badges
@@ -1543,16 +1576,16 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         if (chord.hasCrossover) {
           minTrebleClearY = Math.min(minTrebleClearY, crossoverY - 8);
         } else if (showBadge && badgeLines.length > 0 && !chord.segments[0].isContinuation) {
-          minTrebleClearY = Math.min(minTrebleClearY, topBadgeY - 11);
+          minTrebleClearY = Math.min(minTrebleClearY, topBadgeY - (badgeMode === 'finger' && chord.hasShift ? 13 : 11));
         }
         chordLayouts.set(chord.key, { badgeLines, badgeAnchorY, crossoverY });
       } else {
         const stemBot = chord.hasStem && chord.stemDir === 1 ? chord.stemTipY : bottomMostY;
-        const badgeAnchorY = Math.max(BASS_BOTTOM_Y + 13, stemBot + 12);
+        const badgeAnchorY = Math.max(BASS_BOTTOM_Y + 13, stemBot + 12) + (showBadge && badgeMode === 'finger' && chord.hasShift ? 2 : 0);
         const bottomBadgeY = badgeAnchorY + extraStackHeight;
         const visualBot =
           showBadge && badgeLines.length > 0 && !chord.segments[0].isContinuation
-            ? bottomBadgeY + 4
+            ? bottomBadgeY + (badgeMode === 'finger' && chord.hasShift ? 6 : 4)
             : Math.max(BASS_BOTTOM_Y + 7, stemBot + 6);
         const crossoverY = visualBot + 10;
         const chordClearBottom = Math.max(
@@ -1606,6 +1639,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       topShift,
       pedalY,
       svgHeight,
+      hasAnyShift: chords.some((c) => c.hasShift),
+      hasAnyCrossover: crossovers.length > 0 || chords.some((c) => c.hasCrossover),
     };
   }, [
     song, chordLookup, showSymbols, symbolFontSize, pxPerBeat,
@@ -2093,10 +2128,18 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             <span className="sheet-legend-dot" style={{ background: '#d97706' }} />
             {sheetText.rh}
           </span>
-          <span>
-            <span className="sheet-legend-dot" style={{ background: '#b48216' }} />
-            {sheetText.crossover}
-          </span>
+          {settings.noteBadgeMode === 'finger' && engraved.hasAnyShift && (
+            <span title={sheetText.handShiftTitle}>
+              <span className="sheet-legend-ring" aria-hidden="true" />
+              {sheetText.handShift}
+            </span>
+          )}
+          {engraved.hasAnyCrossover && (
+            <span title={sheetText.crossoverTitle}>
+              <span className="sheet-legend-dot" style={{ background: '#9333ea' }} />
+              {sheetText.crossover}
+            </span>
+          )}
         </div>
       </div>
 

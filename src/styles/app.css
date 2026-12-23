@@ -1146,8 +1146,22 @@ input:focus-visible {
   box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
 }
 .dot-crossover {
-  background: var(--gold-bright);
-  box-shadow: 0 0 8px rgba(245, 200, 91, 0.8);
+  background: #a855f7;
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.78);
+}
+.dot-shift {
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.16);
+  border: 1.8px solid #2dd4bf;
+  box-shadow: 0 0 6px rgba(45, 212, 191, 0.45);
+}
+[data-theme='light'] .dot-shift {
+  background: rgba(13, 148, 136, 0.14);
+  border-color: #0d9488;
+  box-shadow: none;
 }
 
 .song-grid {
@@ -2564,6 +2578,32 @@ input:focus-visible {
   display: inline-block;
   margin-right: 4px;
   vertical-align: middle;
+}
+
+.sheet-legend-ring {
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1.6px solid #0d9488;
+  background: #f0fdfa;
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.sheet-chord-group .sheet-shift-ring {
+  fill: #f0fdfa;
+  stroke: #0d9488;
+  stroke-width: 1.15;
+}
+.sheet-chord-group .sheet-shift-badge-group .sheet-chord-badge {
+  fill: #115e59;
+}
+.sheet-chord-group.is-active .sheet-shift-ring {
+  fill: #ccfbf1;
+  stroke: #0f766e;
+  stroke-width: 1.45;
 }
 
 .sheet-scroll-viewport {

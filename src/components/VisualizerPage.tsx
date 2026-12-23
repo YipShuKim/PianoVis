@@ -29,6 +29,7 @@ import { reportClientEvent } from '../utils/clientErrorLogger';
 import { PianoStage3D } from './PianoStage3D';
 import { SheetMusicView } from './SheetMusicView';
 import { planDisplaySongForHands } from '../scene/TranslucentHands3D';
+import { detectHandPositionShifts } from '../utils/handPositionShift';
 import { ControlBar } from './ControlBar';
 import { SettingsDrawer } from './SettingsDrawer';
 import { SongInfoDrawer } from './SongInfoDrawer';
@@ -264,6 +265,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const sheetDisplaySong = useMemo(
     () => planDisplaySongForHands(song, settings.handMode),
     [song, settings.handMode],
+  );
+  const hasHandShifts = useMemo(
+    () => detectHandPositionShifts(sheetDisplaySong.notes, settings.handMode).totalCount > 0,
+    [sheetDisplaySong, settings.handMode],
   );
   const snapshotRef = useRef<PlaybackSnapshot>(initialSnapshot);
 
@@ -1311,7 +1316,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
           {(settings.mode === 'waterfall' || cameraAdjusted) && (
             <div className="stage-top-left-stack">
               {settings.mode === 'waterfall' && (
-                <div className="stage-legend" aria-hidden="true">
+                <div className="stage-legend">
                   <div className="stage-legend-row">
                     <span className="legend-item">
                       <span className="dot dot-lh" />
@@ -1321,10 +1326,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                       <span className="dot dot-rh" />
                       {t.common.rightHand}
                     </span>
-                    <span className="legend-item">
-                      <span className="dot dot-crossover" />
-                      {t.common.crossover}
-                    </span>
+                    {settings.noteBadgeMode === 'finger' && hasHandShifts && (
+                      <span className="legend-item legend-item-shift" title={t.common.handShiftTitle}>
+                        <span className="dot dot-shift" aria-hidden="true" />
+                        {t.common.handShift}
+                      </span>
+                    )}
                   </div>
                   {settings.showDynamics && (
                     <div className="velocity-meter">

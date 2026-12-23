@@ -334,6 +334,8 @@ export interface UiTextBundle {
     leftHand: string;
     bothHands: string;
     crossover: string;
+    handShift: string;
+    handShiftTitle: string;
     sustainPedal: string;
     unaCordaPedal: string;
     sostenutoPedal: string;
@@ -581,6 +583,9 @@ export interface UiTextBundle {
     rh: string;
     lh: string;
     crossover: string;
+    crossoverTitle: string;
+    handShift: string;
+    handShiftTitle: string;
   };
   pedalWidget: {
     ariaLabel: string;
@@ -763,7 +768,9 @@ const UI_TEXT_ZH: UiTextBundle = {
     rightHand: '右手',
     leftHand: '左手',
     bothHands: '双手',
-    crossover: '换手',
+    crossover: '跨手',
+    handShift: '移位',
+    handShiftTitle: '手位移动提示：带圆圈的指法表示此处需要挪动手位',
     sustainPedal: '延音 Sustain',
     unaCordaPedal: '柔音 Una Corda',
     sostenutoPedal: '持音 Sostenuto',
@@ -1042,10 +1049,13 @@ const UI_TEXT_ZH: UiTextBundle = {
   sheet: {
     seekHint: '点击五线谱任意位置即可跳转播放',
     ariaLabel: '五线谱乐谱视图，点击可跳转至对应小节与拍子',
-    crossoverTag: '换手',
+    crossoverTag: '跨手',
     rh: '右手',
     lh: '左手',
-    crossover: '换手',
+    crossover: '跨手',
+    crossoverTitle: '一只手跨越另一只手音区，或双手跨谱表接力',
+    handShift: '移位',
+    handShiftTitle: '手位移动提示：带圆圈的指法表示此处需要挪动手位',
   },
   pedalWidget: {
     ariaLabel: '钢琴三踏板',
@@ -1248,7 +1258,9 @@ const UI_TEXT_EN: UiTextBundle = {
     rightHand: 'RH',
     leftHand: 'LH',
     bothHands: 'Both',
-    crossover: 'Cross',
+    crossover: 'Hand Cross',
+    handShift: 'Shift',
+    handShiftTitle: 'Hand Position Shift: circled fingering marks a move to a new hand position',
     sustainPedal: 'Sustain Pedal',
     unaCordaPedal: 'Una Corda',
     sostenutoPedal: 'Sostenuto',
@@ -1530,7 +1542,10 @@ const UI_TEXT_EN: UiTextBundle = {
     crossoverTag: 'Cross',
     rh: 'RH',
     lh: 'LH',
-    crossover: 'Cross',
+    crossover: 'Hand Cross',
+    crossoverTitle: 'One hand crosses over the other or hands alternate across staves',
+    handShift: 'Shift',
+    handShiftTitle: 'Hand Position Shift: circled fingering marks a move to a new hand position',
   },
   pedalWidget: {
     ariaLabel: 'Piano three-pedal lyre',

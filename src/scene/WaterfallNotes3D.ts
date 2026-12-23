@@ -16,6 +16,7 @@ import {
 } from '../utils/musicTheory';
 import { buildChordSymbolLookup, type ChordSymbolGroup, type ChordSymbolLookup } from '../utils/chordSymbol';
 import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
+import { detectHandPositionShifts } from '../utils/handPositionShift';
 import {
   COLOR_LH,
   COLOR_LH_BRIGHT,
@@ -814,9 +815,15 @@ export class WaterfallNotes3D {
     this.clearBadgeEntries();
   }
 
-  private getOrCreateBadgeAtlasEntry(hand: Hand, label: string, scale: number): BadgeAtlasEntry | null {
+  private getOrCreateBadgeAtlasEntry(
+    hand: Hand,
+    label: string,
+    scale: number,
+    isShift = false,
+  ): BadgeAtlasEntry | null {
     const entries = this.badgeAtlasEntries[hand];
-    const existing = entries.get(label);
+    const cacheKey = isShift ? `${label}__shift` : label;
+    const existing = entries.get(cacheKey);
     if (existing) return existing;
 
     const ctx = this.badgeAtlasCtx;
@@ -830,7 +837,7 @@ export class WaterfallNotes3D {
         : '800 48px Inter, -apple-system, sans-serif';
     ctx.font = font;
     const textW = ctx.measureText(label).width;
-    const w = Math.max(h, Math.min(ATLAS_MAX_WIDTH, Math.ceil(textW + 48)));
+    const w = Math.max(h, Math.min(ATLAS_MAX_WIDTH, Math.ceil(textW + (isShift ? 56 : 48))));
 
     const tileW = Math.ceil(w * scale);
     const tileH = Math.ceil(h * scale);
@@ -854,7 +861,9 @@ export class WaterfallNotes3D {
     ctx.save();
     ctx.translate(px, py);
     ctx.scale(scale, scale);
-    ctx.fillStyle = isRight ? 'rgba(28, 17, 3, 0.88)' : 'rgba(4, 22, 34, 0.88)';
+    ctx.fillStyle = isShift
+      ? isRight ? 'rgba(26, 20, 8, 0.94)' : 'rgba(6, 24, 34, 0.94)'
+      : isRight ? 'rgba(28, 17, 3, 0.88)' : 'rgba(4, 22, 34, 0.88)';
     ctx.beginPath();
     ctx.moveTo(pad + r, pad);
     ctx.lineTo(pad + pillW - r, pad);
@@ -864,11 +873,30 @@ export class WaterfallNotes3D {
     ctx.closePath();
     ctx.fill();
 
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = isRight ? 'rgba(253, 224, 71, 0.94)' : 'rgba(125, 211, 252, 0.94)';
+    ctx.lineWidth = isShift ? 8 : 6;
+    ctx.strokeStyle = isShift
+      ? '#2dd4bf'
+      : isRight ? 'rgba(253, 224, 71, 0.94)' : 'rgba(125, 211, 252, 0.94)';
     ctx.stroke();
 
-    ctx.fillStyle = isRight ? '#fef3c7' : '#e0f2fe';
+    if (isShift) {
+      const iPad = 19;
+      const iW = w - iPad * 2;
+      const iH = h - iPad * 2;
+      const ir = iH / 2;
+      ctx.beginPath();
+      ctx.moveTo(iPad + ir, iPad);
+      ctx.lineTo(iPad + iW - ir, iPad);
+      ctx.arc(iPad + iW - ir, iPad + ir, ir, -Math.PI / 2, Math.PI / 2);
+      ctx.lineTo(iPad + ir, iPad + iH);
+      ctx.arc(iPad + ir, iPad + ir, ir, Math.PI / 2, -Math.PI / 2);
+      ctx.closePath();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = isRight ? 'rgba(253, 224, 71, 0.88)' : 'rgba(125, 211, 252, 0.88)';
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = isShift ? '#ccfbf1' : isRight ? '#fef3c7' : '#e0f2fe';
     ctx.font = font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -882,7 +910,7 @@ export class WaterfallNotes3D {
       vH: tileH / ATLAS_SIZE,
       aspect: w / h,
     };
-    entries.set(label, entry);
+    entries.set(cacheKey, entry);
     return entry;
   }
 
@@ -1035,6 +1063,10 @@ export class WaterfallNotes3D {
     if (mode === 'none' || !this.badgeAtlasCtx) return;
 
     const singles = new Map<number, string>();
+    const shiftedIds =
+      mode === 'finger'
+        ? detectHandPositionShifts(song.notes, settings.handMode).shiftedNoteIds
+        : null;
     this.chordCenters.length = song.notes.length;
     const labels = song.notes.map((note, i) => {
       const chord = mode === 'finger' ? undefined : this.chordsByNoteId.get(note.id);
@@ -1054,7 +1086,8 @@ export class WaterfallNotes3D {
       let full = false;
       for (let i = 0; i < labels.length; i++) {
         const label = labels[i];
-        const entry = label ? this.getOrCreateBadgeAtlasEntry(song.notes[i].hand, label, scale) : null;
+        const isShift = Boolean(shiftedIds && shiftedIds.has(song.notes[i].id));
+        const entry = label ? this.getOrCreateBadgeAtlasEntry(song.notes[i].hand, label, scale, isShift) : null;
         this.noteBadges[i] = entry;
         if (label && !entry) {
           full = true;

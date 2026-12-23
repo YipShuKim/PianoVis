@@ -24,7 +24,7 @@ PianoVis 架子鼓专区（`/drums`）与 3D 钢琴、小提琴、吉他共享�
    - **真实双脚脚法**：右脚底鼓采用抬跟脚法（Heel-Up，中强力度脚跟自然抬起 `3.8–4.5 cm`，轻音平滑放跟）驱动踩槌精准触皮；左脚踩镲采用放跟脚法（Heel-Down，整脚平稳贴合踏板）控制开闭镲升降
    - 第一视角自动隐藏头部、眼球、牙齿、胡须与帽饰网格并微抬前移机位；暂停或停止时所有躯干摆动、鼓棒、镲片与踏板立即静止归零并停止闲置重绘
 3. **20 份自托管实录采样与无峰直通总线**
-   - 采样源于开源 `studiorack/salamander-drumkit`（CC BY-SA 3.0），经去直流、起音瞬态对齐、峰值归一化与尾部淡出转码为 44.1kHz CBR MP3，完整覆盖全部 13 种标准 GM 打击乐音色
+   - 采样源于 Alexander Holm（Rytmenpinne）录制的开源 Salamander Drumkit（CC BY-SA 3.0，原版归档于 Internet Archive，经 `endolith/Salamander-Drumkit` 的 StudioRack FLAC 镜像提取），经去直流、起音瞬态校准、峰值归一化与尾部淡出转码为 44.1kHz CBR MP3，完整覆盖全部 13 种标准 GM 打击乐音色
    - 实录采样走无谐振峰直通总线（零二次共振峰滤镜），内置 25 ms 开闭镲止音组（`hihat-closed` / `hihat-pedal` 立即止音 `hihat-open`）、多层力度与轮循微幅音高/音量变化、鼓手视角声像定位及音乐厅卷积混响
    - 首音未解码前自动回退至程序化 Web Audio 鼓声合成，确保冷启动试奏零延迟
 4. **同步钢琴伴奏与双时钟零漂移**

@@ -2,8 +2,9 @@
 
 The 20 self-hosted acoustic drum kit recordings in this directory originate from the open-source **Salamander Drumkit** studio acoustic sample collection:
 
-- **Upstream Repository**: `studiorack/salamander-drumkit` (`Samples/`)
-- **Original Recording Credit**: Rytmenpinne (Salamander Drumkit, recorded at 44.1 kHz 16-bit stereo with overhead microphones and multiple velocity layers)
+- **Original Author & Archive**: Alexander Holm (`Rytmenpinne`, same author as Salamander Grand Piano) — originally published via `https://archive.org/details/SalamanderDrumkit` and `linuxaudio.org`
+- **Upstream SFZ Repository**: `endolith/Salamander-Drumkit` (`https://github.com/endolith/Salamander-Drumkit`, SFZ mappings & README only; no audio files)
+- **FLAC Extraction Mirror**: `studiorack/salamander-drumkit` (`Samples/`, fork of `endolith/Salamander-Drumkit` bundling the original 44.1 kHz 16-bit FLAC recordings)
 - **License**: Creative Commons Attribution-ShareAlike 3.0 Unported (**CC BY-SA 3.0**, `https://creativecommons.org/licenses/by-sa/3.0/`)
 - **Coverage (all 13 canonical GM Percussion `DrumPieceId` pieces)**:
   - `kick.mp3` ← `kick_OH_FF_1.flac` (mono, 0.46 s)

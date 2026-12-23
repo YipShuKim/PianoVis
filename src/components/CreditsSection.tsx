@@ -116,15 +116,19 @@ const AUDIO_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: 'Salamander Drumkit',
-    descZh: '架子鼓实录采样 · Rytmenpinne',
-    descEn: 'Acoustic Drumkit · Rytmenpinne',
+    descZh: '架子鼓实录采样 · Alexander Holm (Rytmenpinne)',
+    descEn: 'Acoustic Drumkit · Alexander Holm (Rytmenpinne)',
     badge: 'CC-BY-SA-3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
     links: [
       {
-        label: 'studiorack/salamander-drumkit',
-        url: 'https://github.com/studiorack/salamander-drumkit',
-        stars: 0,
+        label: 'archive.org/details/SalamanderDrumkit',
+        url: 'https://archive.org/details/SalamanderDrumkit',
+      },
+      {
+        label: 'endolith/Salamander-Drumkit',
+        url: 'https://github.com/endolith/Salamander-Drumkit',
+        stars: 33,
       },
     ],
   },
@@ -358,14 +362,14 @@ export const CreditsSection: React.FC = () => {
           <span className="drawer-accordion-left">
             <span className="drawer-accordion-title">
               {isEn
-                ? 'Third-Party Audio, 3D Models & Scores'
-                : '第三方音源、三维模型与曲谱致谢'}
+                ? 'Third-Party Scores, Audio & 3D Models'
+                : '第三方曲谱、音源与三维模型致谢'}
             </span>
           </span>
           <span className="drawer-accordion-right">
             {!open && (
               <span className="drawer-accordion-summary">
-                {isEn ? 'Audio · 3D · 4 Instruments' : '音源 · 模型 · 四乐器'}
+                {isEn ? 'Scores · Audio · 3D' : '曲谱 · 音源 · 模型'}
               </span>
             )}
             <ChevronDown
@@ -383,13 +387,77 @@ export const CreditsSection: React.FC = () => {
               <div className="drawer-credits-group">
                 <div className="drawer-credits-group-head">
                   <div className="drawer-credits-group-label">
-                    {isEn ? 'Audio Samples' : '音源采样'}
+                    {isEn ? 'Score Sources (Sorted by Count)' : '四乐器曲谱来源（按收录数排序）'}
                   </div>
                   <div className="drawer-credits-snapshot">
                     {isEn
                       ? `Stars: ${STAR_SNAPSHOT_DATE} snapshot`
                       : `Star 静态快照 · ${STAR_SNAPSHOT_DATE}`}
                   </div>
+                </div>
+                {SCORE_SOURCE_GROUPS.map((group) => (
+                  <div key={group.docPath} className="drawer-credits-source-item">
+                    <div className="drawer-credits-source-head">
+                      <span className="drawer-credit-name">
+                        {isEn ? group.titleEn : group.titleZh}
+                      </span>
+                      <a
+                        className="drawer-credits-doc-link"
+                        href={`${DOCS_BASE}/${group.docPath}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>{isEn ? 'Details' : '明细'}</span>
+                        <ExternalLink size={10} aria-hidden="true" />
+                      </a>
+                    </div>
+                    {(group.noteZh || group.noteEn) && (
+                      <div className="drawer-credits-note">
+                        {isEn ? group.noteEn : group.noteZh}
+                      </div>
+                    )}
+                    <div className="drawer-repo-grid">
+                      {group.repos.map((repo) => {
+                        const content = (
+                          <>
+                            <span className="drawer-repo-name">{repo.name}</span>
+                            <span className="drawer-repo-meta">
+                              <span className="drawer-repo-count">
+                                {isEn ? repo.count : `${repo.count} 首`}
+                              </span>
+                              {repo.stars !== undefined && (
+                                <span className="drawer-repo-stars">
+                                  <Star size={9} aria-hidden="true" />
+                                  {formatStars(repo.stars)}
+                                </span>
+                              )}
+                            </span>
+                          </>
+                        );
+                        return repo.url ? (
+                          <a
+                            key={repo.name}
+                            className="drawer-repo-chip"
+                            href={repo.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {content}
+                          </a>
+                        ) : (
+                          <span key={repo.name} className="drawer-repo-chip is-static">
+                            {content}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="drawer-credits-group">
+                <div className="drawer-credits-group-label">
+                  {isEn ? 'Audio Samples' : '音源采样'}
                 </div>
                 {AUDIO_CREDITS.map((item) => (
                   <div key={item.name} className="drawer-credit-block">
@@ -486,77 +554,6 @@ export const CreditsSection: React.FC = () => {
                           </span>
                         </a>
                       ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="drawer-credits-group">
-                <div className="drawer-credits-group-head">
-                  <div className="drawer-credits-group-label">
-                    {isEn ? 'Score Sources (Sorted by Count)' : '四乐器曲谱来源（按收录数排序）'}
-                  </div>
-                  <div className="drawer-credits-snapshot">
-                    {isEn
-                      ? `Stars: ${STAR_SNAPSHOT_DATE} snapshot`
-                      : `Star 静态快照 · ${STAR_SNAPSHOT_DATE}`}
-                  </div>
-                </div>
-                {SCORE_SOURCE_GROUPS.map((group) => (
-                  <div key={group.docPath} className="drawer-credits-source-item">
-                    <div className="drawer-credits-source-head">
-                      <span className="drawer-credit-name">
-                        {isEn ? group.titleEn : group.titleZh}
-                      </span>
-                      <a
-                        className="drawer-credits-doc-link"
-                        href={`${DOCS_BASE}/${group.docPath}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <span>{isEn ? 'Details' : '明细'}</span>
-                        <ExternalLink size={10} aria-hidden="true" />
-                      </a>
-                    </div>
-                    {(group.noteZh || group.noteEn) && (
-                      <div className="drawer-credits-note">
-                        {isEn ? group.noteEn : group.noteZh}
-                      </div>
-                    )}
-                    <div className="drawer-repo-grid">
-                      {group.repos.map((repo) => {
-                        const content = (
-                          <>
-                            <span className="drawer-repo-name">{repo.name}</span>
-                            <span className="drawer-repo-meta">
-                              <span className="drawer-repo-count">
-                                {isEn ? repo.count : `${repo.count} 首`}
-                              </span>
-                              {repo.stars !== undefined && (
-                                <span className="drawer-repo-stars">
-                                  <Star size={9} aria-hidden="true" />
-                                  {formatStars(repo.stars)}
-                                </span>
-                              )}
-                            </span>
-                          </>
-                        );
-                        return repo.url ? (
-                          <a
-                            key={repo.name}
-                            className="drawer-repo-chip"
-                            href={repo.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {content}
-                          </a>
-                        ) : (
-                          <span key={repo.name} className="drawer-repo-chip is-static">
-                            {content}
-                          </span>
-                        );
-                      })}
                     </div>
                   </div>
                 ))}

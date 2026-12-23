@@ -33,7 +33,13 @@ struct SettingsSheet: View {
                     if args.contains("-demoExpandCredits") {
                         showThirdPartyCredits = true
                     }
-                    if args.contains("-demoScrollAudioModels") {
+                    if args.contains("-demoScrollScoreSources") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            withAnimation(.none) {
+                                proxy.scrollTo("scoreSourcesSection", anchor: .top)
+                            }
+                        }
+                    } else if args.contains("-demoScrollAudioModels") {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                             withAnimation(.none) {
                                 proxy.scrollTo("audioModelsSection", anchor: .top)
@@ -355,12 +361,12 @@ struct SettingsSheet: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    Text(isEnglish ? "Third-Party Audio, Models & Scores" : "第三方音源、模型与曲谱致谢")
+                    Text(isEnglish ? "Third-Party Scores, Audio & Models" : "第三方曲谱、音源与模型致谢")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
                     Spacer()
                     if !showThirdPartyCredits {
-                        Text(isEnglish ? "Audio · 3D · 23 Sources" : "音源 · 模型 · 23 源")
+                        Text(isEnglish ? "23 Sources · Audio · 3D" : "23 源 · 音源 · 模型")
                             .font(.system(size: 11))
                             .foregroundColor(theme.textMuted)
                     }
@@ -378,14 +384,37 @@ struct SettingsSheet: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
+                        Text(isEnglish ? "PIANO SOURCES (1,571 · SORTED)" : "钢琴曲库来源（1,571 首 · 按收录数排序）")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .tracking(0.5)
+                            .foregroundColor(theme.gold)
+                        Spacer()
+                        if let docUrl = URL(string: "https://github.com/ypwhs/PianoVis/blob/master/docs/SCORE_SOURCES.md") {
+                            Link(isEnglish ? "Details" : "明细", destination: docUrl)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(theme.goldBright)
+                        }
+                    }
+                    .id("scoreSourcesSection")
+
+                    Text(isEnglish ? "Star snapshot: 2026-12 (no runtime requests)" : "Star 为 2026-12 静态快照，运行时零联网")
+                        .font(.system(size: 10))
+                        .foregroundColor(theme.textMuted)
+
+                    CreditChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                        ForEach(Self.pianoRepoSources) { repo in
+                            repoSourceChip(repo)
+                        }
+                    }
+
+                    Divider().overlay(theme.borderSubtle)
+
+                    HStack(alignment: .firstTextBaseline) {
                         Text(isEnglish ? "AUDIO & 3D MODELS" : "音源与三维模型")
                             .font(.system(size: 10.5, weight: .bold))
                             .tracking(0.6)
                             .foregroundColor(theme.gold)
                         Spacer()
-                        Text(isEnglish ? "Stars: 2026-12 snapshot" : "Star 静态快照 · 2026-12")
-                            .font(.system(size: 10))
-                            .foregroundColor(theme.textMuted)
                     }
                     .id("audioModelsSection")
 
@@ -417,31 +446,6 @@ struct SettingsSheet: View {
                             AssetCreditLink(label: "immersive-web/webxr-input-profiles", urlString: "https://github.com/immersive-web/webxr-input-profiles", stars: 219),
                         ]
                     )
-
-                    Divider().overlay(theme.borderSubtle)
-
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(isEnglish ? "PIANO SOURCES (1,571 · SORTED)" : "钢琴曲库来源（1,571 首 · 按收录数排序）")
-                            .font(.system(size: 10.5, weight: .bold))
-                            .tracking(0.5)
-                            .foregroundColor(theme.gold)
-                        Spacer()
-                        if let docUrl = URL(string: "https://github.com/ypwhs/PianoVis/blob/master/docs/SCORE_SOURCES.md") {
-                            Link(isEnglish ? "Details" : "明细", destination: docUrl)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(theme.goldBright)
-                        }
-                    }
-
-                    Text(isEnglish ? "Star snapshot: 2026-12 (no runtime requests)" : "Star 为 2026-12 静态快照，运行时零联网")
-                        .font(.system(size: 10))
-                        .foregroundColor(theme.textMuted)
-
-                    CreditChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
-                        ForEach(Self.pianoRepoSources) { repo in
-                            repoSourceChip(repo)
-                        }
-                    }
                 }
             }
         }

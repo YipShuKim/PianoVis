@@ -18,7 +18,7 @@ import {
   getStrikeTarget,
   type DrumKitHandles,
 } from './DrumGeometry3D';
-import { DrumSticks3D } from './DrumSticks3D';
+import { DrumSticks3D, normalizeDrumVelocity } from './DrumSticks3D';
 import { DrumDrummer3D } from './DrumDrummer3D';
 
 const USER_ZOOM_MIN = 0.42;
@@ -588,9 +588,9 @@ export class DrumSceneManager {
     }
 
     // Trigger physical cymbal wobble
-    if (piece === 'crash-left') this.exciteCymbal('crash-left', vel * 0.22);
-    else if (piece === 'crash-right') this.exciteCymbal('crash-right', vel * 0.22);
-    else if (piece === 'ride' || piece === 'ride-bell') this.exciteCymbal('ride', vel * 0.12);
+    if (piece === 'crash-left') this.exciteCymbal('crash-left', vel * 0.28);
+    else if (piece === 'crash-right') this.exciteCymbal('crash-right', vel * 0.28);
+    else if (piece === 'ride' || piece === 'ride-bell') this.exciteCymbal('ride', vel * 0.13);
     else if (piece === 'hihat-open' || piece === 'hihat-closed') this.exciteCymbal('hihat', vel * 0.08);
 
     this.requestRender();
@@ -598,7 +598,7 @@ export class DrumSceneManager {
 
   private exciteCymbal(key: 'hihat' | 'crash-left' | 'crash-right' | 'ride', amp: number): void {
     const w = this.cymbalWobbles[key];
-    w.amp = Math.min(0.26, Math.max(w.amp, amp));
+    w.amp = Math.min(0.32, Math.max(w.amp, amp));
     w.phase = 0;
   }
 
@@ -711,11 +711,11 @@ export class DrumSceneManager {
           const prevTrig = this.triggeredBeatIndex.get(p.noteId);
           if (prevTrig === undefined || Math.abs(prevTrig - p.startBeat) > 0.01) {
             this.triggeredBeatIndex.set(p.noteId, p.startBeat);
-            const vel = Math.max(0.25, Math.min(1.0, p.velocity ?? 0.8));
+            const vel = Math.max(0.12, normalizeDrumVelocity(p.velocity ?? 0.8));
             this.rippleStates[p.piece] = { ageSec: 0, durationSec: 0.32, intensity: vel };
-            if (p.piece === 'crash-left') this.exciteCymbal('crash-left', vel * 0.20);
-            else if (p.piece === 'crash-right') this.exciteCymbal('crash-right', vel * 0.20);
-            else if (p.piece === 'ride' || p.piece === 'ride-bell') this.exciteCymbal('ride', vel * 0.10);
+            if (p.piece === 'crash-left') this.exciteCymbal('crash-left', vel * 0.28);
+            else if (p.piece === 'crash-right') this.exciteCymbal('crash-right', vel * 0.28);
+            else if (p.piece === 'ride' || p.piece === 'ride-bell') this.exciteCymbal('ride', vel * 0.12);
             else if (p.piece === 'hihat-open' || p.piece === 'hihat-closed') this.exciteCymbal('hihat', vel * 0.07);
           }
         }
@@ -763,8 +763,8 @@ export class DrumSceneManager {
       const pivot = this.kit.cymbalPivots[key];
       if (!pivot) continue;
       if (w.amp > 0.002) {
-        w.phase += dt * 16.5;
-        w.amp *= Math.exp(-dt * (key.startsWith('crash') ? 2.4 : 4.2));
+        w.phase += dt * (key.startsWith('crash') ? 13.5 : 16.5);
+        w.amp *= Math.exp(-dt * (key.startsWith('crash') ? 2.0 : 4.2));
         const swing = Math.sin(w.phase) * w.amp;
         pivot.rotation.x = w.baseRotX + swing * w.dirX;
         pivot.rotation.z = w.baseRotZ + swing * w.dirZ;

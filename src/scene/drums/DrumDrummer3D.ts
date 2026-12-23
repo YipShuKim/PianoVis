@@ -24,7 +24,7 @@ import {
   type DrumKitHandles,
 } from './DrumGeometry3D';
 import { evaluatePedalKinematics, type DrumFeetState } from './DrumFeet3D';
-import type { DrumStickKinematics } from './DrumSticks3D';
+import { normalizeDrumVelocity, type DrumStickKinematics } from './DrumSticks3D';
 
 export { evaluatePedalKinematics, type DrumFeetState };
 
@@ -911,7 +911,7 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     for (let i = 0; i < plans.length; i++) {
       const p = plans[i];
       if (p.piece === 'kick') {
-        kicks.push({ b: p.startBeat, v: p.velocity ?? 0.78 });
+        kicks.push({ b: p.startBeat, v: normalizeDrumVelocity(p.velocity ?? 0.78) });
       } else if (
         p.piece === 'hihat-closed' ||
         p.piece === 'hihat-open' ||
@@ -1069,16 +1069,42 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     if (!this.rig) return animating;
     const r = this.rig;
 
-    // 3. Natural seated drummer torso posture (zero sway when paused!)
+    // 3. Full upper-body expressive drumming chain (strictly zero motion when paused!)
     const swayPhase = isPlaying ? currentBeat * Math.PI : 0;
-    const bobY = isPlaying ? Math.sin(swayPhase * 2) * 0.005 : 0;
+    const lWindup = isPlaying ? (sticks.left.windup01 ?? 0) : 0;
+    const rWindup = isPlaying ? (sticks.right.windup01 ?? 0) : 0;
+    const lSnap = isPlaying ? (sticks.left.whipSnap01 ?? 0) : 0;
+    const rSnap = isPlaying ? (sticks.right.whipSnap01 ?? 0) : 0;
+    const lPower = isPlaying ? (sticks.left.power01 ?? 0) : 0;
+    const rPower = isPlaying ? (sticks.right.power01 ?? 0) : 0;
+
+    const lWindupPower = lWindup * lPower;
+    const rWindupPower = rWindup * rPower;
+    const lSnapPower = lSnap * lPower;
+    const rSnapPower = rSnap * rPower;
+    const heavySnap = Math.max(lSnapPower, rSnapPower, kin.kickDepress01 * 0.72);
+    const heavyWindup = Math.max(lWindupPower, rWindupPower);
+
+    // Subtle hip drop & weight commitment into heavy backbeats, crashes, and kick hits
+    const bobY = isPlaying ? Math.sin(swayPhase * 2) * 0.005 - heavySnap * 0.013 : 0;
     const swayX = isPlaying ? Math.sin(swayPhase * 0.5) * 0.010 : 0;
-    // Rotate torso subtly toward floor tom / ride during fills and lean forward naturally on wide reaches
+
+    // Rotate torso toward reach center, coil subtly toward winding-up arm, then drive into impact
     const reachBiasX = (sticks.left.fulcrumPos.x + sticks.right.fulcrumPos.x) * 0.5;
-    const torsoTwist = THREE.MathUtils.clamp(-reachBiasX * 0.55, -0.22, 0.22);
+    const coilTwist = (lWindupPower - rWindupPower) * 0.095 - (lSnapPower - rSnapPower) * 0.055;
+    const torsoTwist = THREE.MathUtils.clamp(-reachBiasX * 0.55 + coilTwist, -0.26, 0.26);
+
     const farReachZ = Math.min(sticks.left.fulcrumPos.z, sticks.right.fulcrumPos.z);
     const reachLeanExtra = THREE.MathUtils.clamp((-farReachZ - 0.12) * 0.45, 0, 0.18);
-    const leanRad = (isPlaying ? 0.14 + Math.sin(swayPhase) * 0.018 : 0.12) + reachLeanExtra;
+    // Slight chest-open coil on wind-up, confident forward commit on heavy downstroke/impact
+    const dynamicLean = heavySnap * 0.062 - heavyWindup * 0.022;
+    const leanRad = (isPlaying ? 0.14 + Math.sin(swayPhase) * 0.018 + dynamicLean : 0.12) + reachLeanExtra;
+
+    // Subtle rhythmic head nod and natural gaze tilt toward active heavy cymbal/tom targets
+    const headNod = isPlaying ? heavySnap * 0.068 - heavyWindup * 0.020 : 0;
+    const lTargetBias = lPower > 0.75 ? -sticks.left.fulcrumPos.x * lPower : 0;
+    const rTargetBias = rPower > 0.75 ? -sticks.right.fulcrumPos.x * rPower : 0;
+    const gazeYaw = isPlaying ? THREE.MathUtils.clamp((lTargetBias + rTargetBias) * 0.24, -0.18, 0.18) : 0;
 
     this.group.position.set(this.hipWorldBase.x + swayX, this.hipWorldBase.y + bobY, this.hipWorldBase.z);
     r.hips.position.set(0, 0, 0);
@@ -1087,13 +1113,19 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     applyWorldDeltaFromBind(r.spine, _euler.set(leanRad * 0.42, torsoTwist * 0.35, 0, 'YXZ'));
     applyWorldDeltaFromBind(r.spine1, _euler.set(leanRad * 0.34, torsoTwist * 0.35, 0, 'YXZ'));
     applyWorldDeltaFromBind(r.spine2, _euler.set(leanRad * 0.24, torsoTwist * 0.30, 0, 'YXZ'));
-    applyWorldDeltaFromBind(r.neck, _euler.set(-leanRad * 0.55, -torsoTwist * 0.45, 0, 'YXZ'));
-    applyWorldDeltaFromBind(r.head, _euler.set(-leanRad * 0.15, -torsoTwist * 0.2, 0, 'YXZ'));
+    applyWorldDeltaFromBind(r.neck, _euler.set(-leanRad * 0.52 + headNod * 0.45, -torsoTwist * 0.38 + gazeYaw * 0.55, 0, 'YXZ'));
+    applyWorldDeltaFromBind(r.head, _euler.set(-leanRad * 0.12 + headNod * 0.55, -torsoTwist * 0.16 + gazeYaw * 0.45, 0, 'YXZ'));
     this.group.updateMatrixWorld(true);
 
-    // Slight forward shoulder relaxation keeps elbows low & close to ribs
-    applyWorldDeltaFromBind(r.leftShoulder, _euler.set(0.04, -0.06, 0, 'YXZ'));
-    applyWorldDeltaFromBind(r.rightShoulder, _euler.set(0.04, 0.06, 0, 'YXZ'));
+    // Dynamic shoulder engagement: lift/abduct subtly on coiled wind-up, drop/commit down into impact
+    const lShPitch = 0.04 - lWindupPower * 0.055 + lSnapPower * 0.075;
+    const rShPitch = 0.04 - rWindupPower * 0.055 + rSnapPower * 0.075;
+    const lShRoll = lWindupPower * 0.085 - lSnapPower * 0.042;
+    const rShRoll = -rWindupPower * 0.085 + rSnapPower * 0.042;
+    const lShYaw = -0.06 - lWindupPower * 0.045 + lSnapPower * 0.035;
+    const rShYaw = 0.06 + rWindupPower * 0.045 - rSnapPower * 0.035;
+    applyWorldDeltaFromBind(r.leftShoulder, _euler.set(lShPitch, lShYaw, lShRoll, 'YXZ'));
+    applyWorldDeltaFromBind(r.rightShoulder, _euler.set(rShPitch, rShYaw, rShRoll, 'YXZ'));
 
     this.group.updateMatrixWorld(true);
 
@@ -1133,7 +1165,7 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
       true,
     );
 
-    // 5. Solve arms: low relaxed elbows beside ribcage, wrist-pivot grip anchored to sticks
+    // 5. Solve arms: dynamic Moeller elbow flare on wind-up -> ribcage tuck on explosive whip downstroke
     this.solveArm(
       r.leftArm,
       r.leftForeArm,
@@ -1143,6 +1175,8 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
       sticks.left.fulcrumPos,
       sticks.left.fulcrumQuat,
       true,
+      lWindupPower,
+      lSnapPower,
     );
     this.solveArm(
       r.rightArm,
@@ -1153,6 +1187,8 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
       sticks.right.fulcrumPos,
       sticks.right.fulcrumQuat,
       false,
+      rWindupPower,
+      rSnapPower,
     );
 
     // Record live posture metrics for verification
@@ -1261,6 +1297,8 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     fulcrumPos: THREE.Vector3,
     fulcrumQuat: THREE.Quaternion,
     isLeft: boolean,
+    windupPower = 0,
+    snapPower = 0,
   ): void {
     // Exact rigid-body hand target: T_hand_world = T_stick_world * invert(T_stick_in_hand)
     this.tmpStickMat.compose(fulcrumPos, fulcrumQuat, _tmpScaleOne);
@@ -1271,8 +1309,14 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     this.tmpHandMat.decompose(this.tmpHandPos, this.tmpHandQuat, this.tmpHandScale);
 
     arm.node.getWorldPosition(_tmpB);
-    // Low relaxed drummer elbow: hangs below shoulder beside ribcage with gentle flare
-    const elbowPole = _d1.set(isLeft ? -0.32 : 0.34, -0.93, 0.14).normalize();
+    // Dynamic drummer elbow: low beside ribcage on groove/ghost; flares OUT & UP (not behind the back) during wind-up;
+    // whips DOWN & IN toward ribcage during explosive downstroke snap.
+    const sideSign = isLeft ? -1 : 1;
+    const baseOut = isLeft ? 0.32 : 0.34;
+    const poleX = sideSign * (baseOut + windupPower * 0.30 - snapPower * 0.11);
+    const poleY = THREE.MathUtils.clamp(-0.93 + windupPower * 0.44 - snapPower * 0.03, -0.98, -0.45);
+    const poleZ = THREE.MathUtils.clamp(0.08 + windupPower * 0.02 - snapPower * 0.05, 0.02, 0.12);
+    const elbowPole = _d1.set(poleX, poleY, poleZ).normalize();
     computeTwoBoneMidPos(
       _tmpB,
       this.tmpHandPos,

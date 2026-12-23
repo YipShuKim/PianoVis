@@ -1,9 +1,11 @@
 /**
  * Pure-Node unit tests for `src/utils/framePacer.ts`:
- *  - Verifies zero dropped frames on 60Hz/75Hz displays and fast synthetic test ticks.
- *  - Verifies ~60 FPS pacing on high-refresh displays (120Hz / 144Hz / 165Hz / 240Hz).
- *  - Verifies same-vsync decision deduplication across multiple rAF callbacks.
- *  - Verifies seamless return to passthrough when switching back from 165Hz to 60Hz.
+ *  - Verifies default `'native'` mode renders every single frame (0 drops) at
+ *    60Hz / 75Hz / 120Hz / 144Hz / 165Hz / 240Hz.
+ *  - Verifies `'60'` mode renders every frame on 60Hz/75Hz displays and fast
+ *    synthetic ticks, and paces smoothly to ~60 FPS on > 75Hz displays.
+ *  - Verifies live mode switching (`'native' <-> '60'`), subscriber callbacks,
+ *    same-vsync decision deduplication, and `localStorage` persistence.
  *  - Verifies render-activity global state synchronization.
  */
 import assert from 'node:assert/strict';
@@ -29,8 +31,47 @@ async function loadFramePacer() {
 
 const fp = await loadFramePacer();
 
-function simulateRefreshHz(hz, durationSec = 2.0) {
+function createMemoryStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(String(key), String(value));
+    },
+    removeItem(key) {
+      map.delete(key);
+    },
+    clear() {
+      map.clear();
+    },
+  };
+}
+
+function withMockStorage(storage, fn) {
+  const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: storage,
+    configurable: true,
+    writable: true,
+  });
+  try {
+    return fn();
+  } finally {
+    if (prevDescriptor) {
+      Object.defineProperty(globalThis, 'localStorage', prevDescriptor);
+    } else {
+      delete globalThis.localStorage;
+    }
+  }
+}
+
+function simulateRefreshHz(hz, mode = 'native', durationSec = 2.0) {
   fp.resetFramePacerForTest();
+  if (mode !== 'native') {
+    fp.setFrameRateMode(mode);
+  }
   const dt = 1000 / hz;
   const totalFrames = Math.round(hz * durationSec);
   let rendered = 0;
@@ -46,26 +87,41 @@ function simulateRefreshHz(hz, durationSec = 2.0) {
   return { totalFrames, rendered, fps: rendered / durationSec };
 }
 
-test('60Hz and 75Hz displays render every single frame with zero drops', () => {
-  const r60 = simulateRefreshHz(60, 2.0);
-  assert.equal(r60.rendered, r60.totalFrames, `60Hz dropped frames: ${JSON.stringify(r60)}`);
+test('default mode is native and renders every frame with zero drops at 60Hz..240Hz', () => {
+  fp.resetFramePacerForTest();
+  assert.equal(fp.getFrameRateMode(), 'native');
 
-  const r75 = simulateRefreshHz(75, 2.0);
-  assert.equal(r75.rendered, r75.totalFrames, `75Hz dropped frames: ${JSON.stringify(r75)}`);
-});
-
-test('120Hz, 144Hz, 165Hz, and 240Hz displays pace smoothly to ~60 FPS', () => {
-  for (const hz of [120, 144, 165, 240]) {
-    const r = simulateRefreshHz(hz, 2.0);
-    assert.ok(
-      r.fps >= 55 && r.fps <= 63,
-      `${hz}Hz expected 55..63 FPS, got ${r.fps.toFixed(1)} FPS (${r.rendered}/${r.totalFrames})`,
+  for (const hz of [60, 75, 120, 144, 165, 240]) {
+    const r = simulateRefreshHz(hz, 'native', 2.0);
+    assert.equal(
+      r.rendered,
+      r.totalFrames,
+      `native mode dropped frames at ${hz}Hz: ${JSON.stringify(r)}`,
     );
   }
 });
 
-test('fast synthetic test ticks (<1ms) never trigger high-refresh throttling', () => {
+test('60 FPS saver mode preserves zero drops on 60Hz and 75Hz displays', () => {
+  const r60 = simulateRefreshHz(60, '60', 2.0);
+  assert.equal(r60.rendered, r60.totalFrames, `60Hz dropped frames: ${JSON.stringify(r60)}`);
+
+  const r75 = simulateRefreshHz(75, '60', 2.0);
+  assert.equal(r75.rendered, r75.totalFrames, `75Hz dropped frames: ${JSON.stringify(r75)}`);
+});
+
+test('60 FPS saver mode smoothly paces 120Hz, 144Hz, 165Hz, and 240Hz displays to ~60 FPS', () => {
+  for (const hz of [120, 144, 165, 240]) {
+    const r = simulateRefreshHz(hz, '60', 2.0);
+    assert.ok(
+      r.fps >= 55 && r.fps <= 63,
+      `${hz}Hz in 60 FPS saver mode expected 55..63 FPS, got ${r.fps.toFixed(1)} FPS (${r.rendered}/${r.totalFrames})`,
+    );
+  }
+});
+
+test('fast synthetic test ticks (<1ms) never trigger high-refresh throttling even in 60 FPS mode', () => {
   fp.resetFramePacerForTest();
+  fp.setFrameRateMode('60');
   let now = 500;
   for (let i = 0; i < 20; i++) {
     assert.equal(fp.shouldRenderFrame(now), true);
@@ -73,8 +129,9 @@ test('fast synthetic test ticks (<1ms) never trigger high-refresh throttling', (
   }
 });
 
-test('moving from 165Hz back to 60Hz restores 100% passthrough with zero drops', () => {
+test('in 60 FPS saver mode, moving from 165Hz back to 60Hz restores 100% passthrough', () => {
   fp.resetFramePacerForTest();
+  fp.setFrameRateMode('60');
   let now = 1000;
   // 1s at 165Hz -> enters high-refresh mode
   for (let i = 0; i < 165; i++) {
@@ -92,6 +149,77 @@ test('moving from 165Hz back to 60Hz restores 100% passthrough with zero drops',
     now += 1000 / 60;
   }
   assert.equal(rendered, 60, `Expected 60/60 frames after switching back to 60Hz, got ${rendered}`);
+});
+
+test('switching between native and 60 FPS takes effect immediately and notifies subscribers', () => {
+  fp.resetFramePacerForTest();
+  const seen = [];
+  const unsubscribe = fp.subscribeFrameRateMode((mode) => seen.push(mode));
+
+  let now = 1000;
+  const dt165 = 1000 / 165;
+
+  // Starts in native: 100% of 165Hz frames run
+  let nativeRendered = 0;
+  for (let i = 0; i < 165; i++) {
+    if (fp.shouldRenderFrame(now)) nativeRendered++;
+    now += dt165;
+  }
+  assert.equal(nativeRendered, 165);
+
+  // Switch live to 60 FPS saver: immediately paces down to ~60 FPS
+  fp.setFrameRateMode('60');
+  assert.equal(fp.getFrameRateMode(), '60');
+  let saverRendered = 0;
+  for (let i = 0; i < 165; i++) {
+    if (fp.shouldRenderFrame(now)) saverRendered++;
+    now += dt165;
+  }
+  assert.ok(
+    saverRendered >= 55 && saverRendered <= 64,
+    `Expected ~60 rendered frames after live switch to '60', got ${saverRendered}`,
+  );
+
+  // Switch live back to native: 100% of subsequent 165Hz frames run immediately
+  fp.setFrameRateMode('native');
+  assert.equal(fp.getFrameRateMode(), 'native');
+  let restoredRendered = 0;
+  for (let i = 0; i < 165; i++) {
+    if (fp.shouldRenderFrame(now)) restoredRendered++;
+    now += dt165;
+  }
+  assert.equal(restoredRendered, 165);
+
+  assert.deepEqual(seen, ['60', 'native']);
+  unsubscribe();
+  fp.setFrameRateMode('60');
+  assert.deepEqual(seen, ['60', 'native']);
+});
+
+test('frame rate mode persists to localStorage and restores across reloads', () => {
+  const storage = createMemoryStorage();
+  withMockStorage(storage, () => {
+    fp.resetFramePacerForTest();
+    assert.equal(fp.getFrameRateMode(), 'native');
+
+    fp.setFrameRateMode('60');
+    assert.equal(storage.getItem(fp.FRAME_RATE_MODE_STORAGE_KEY), '60');
+
+    // Simulate reload: reset in-memory cache and re-read from storage
+    fp.resetFramePacerForTest();
+    assert.equal(fp.getFrameRateMode(), '60');
+
+    // Switch back to native and verify reload keeps native
+    fp.setFrameRateMode('native');
+    assert.equal(storage.getItem(fp.FRAME_RATE_MODE_STORAGE_KEY), 'native');
+    fp.resetFramePacerForTest();
+    assert.equal(fp.getFrameRateMode(), 'native');
+
+    // Corrupted / unknown storage value safely falls back to native
+    storage.setItem(fp.FRAME_RATE_MODE_STORAGE_KEY, 'invalid-value');
+    fp.resetFramePacerForTest();
+    assert.equal(fp.getFrameRateMode(), 'native');
+  });
 });
 
 test('broadcastRenderActivity syncs global activity state for late-mounting listeners', () => {

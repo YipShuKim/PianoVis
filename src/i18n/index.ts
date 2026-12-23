@@ -508,6 +508,11 @@ export interface UiTextBundle {
     handsLabel: string;
     handsDesc: string;
     fallRate: string;
+    sectionPerformance: string;
+    frameRateLabel: string;
+    frameRateNativeOption: string;
+    frameRate60Option: string;
+    frameRateDesc: string;
     sectionNotation: string;
     sectionKeyLabels: string;
     sectionBadge: string;
@@ -953,6 +958,11 @@ const UI_TEXT_ZH: UiTextBundle = {
     handsLabel: '半透明演奏手模',
     handsDesc: '显示 3D 双手按压琴键与跨手避让动作',
     fallRate: '瀑布流下落速度',
+    sectionPerformance: '显示与性能',
+    frameRateLabel: '渲染帧率',
+    frameRateNativeOption: '原生刷新率',
+    frameRate60Option: '60 FPS 节能',
+    frameRateDesc: '默认跟随显示器刷新率；高刷屏可切至 60 FPS 降低显卡占用与发热',
     sectionNotation: '琴键与谱面标注',
     sectionKeyLabels: '琴键标签',
     sectionBadge: '音符提示显示',
@@ -1433,6 +1443,11 @@ const UI_TEXT_EN: UiTextBundle = {
     handsLabel: 'Translucent Hands',
     handsDesc: 'Articulated 3D hands following fingering & crossovers',
     fallRate: 'Waterfall Speed',
+    sectionPerformance: 'Display & Performance',
+    frameRateLabel: 'Frame Rate',
+    frameRateNativeOption: 'Native',
+    frameRate60Option: '60 FPS Saver',
+    frameRateDesc: 'Match display refresh by default; switch to 60 FPS on high-refresh screens to reduce GPU load',
     sectionNotation: 'Keyboard & Notation',
     sectionKeyLabels: 'Key Labels',
     sectionBadge: 'Note Hint Overlay',

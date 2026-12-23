@@ -7,6 +7,7 @@ import {
 } from '../utils/violinSettings';
 import { getUiText, useAppPreferences } from '../i18n';
 import { CreditsSection } from './CreditsSection';
+import { FrameRateSettingSection } from './FrameRateSettingSection';
 
 export interface ViolinSettingsDrawerProps {
   open: boolean;
@@ -220,6 +221,8 @@ export const ViolinSettingsDrawer: React.FC<ViolinSettingsDrawerProps> = React.m
                 </div>
               </div>
             </section>
+
+            <FrameRateSettingSection />
 
             {/* Notation & Expression */}
             <section className="drawer-section">

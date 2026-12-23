@@ -7,6 +7,7 @@ import {
 } from '../utils/guitarSettings';
 import { getUiText, useAppPreferences } from '../i18n';
 import { CreditsSection } from './CreditsSection';
+import { FrameRateSettingSection } from './FrameRateSettingSection';
 
 export interface GuitarSettingsDrawerProps {
   open: boolean;
@@ -228,6 +229,8 @@ export const GuitarSettingsDrawer: React.FC<GuitarSettingsDrawerProps> = React.m
                 </div>
               </div>
             </section>
+
+            <FrameRateSettingSection />
 
             {/* Sheet & Technique Display */}
             <section className="drawer-section">

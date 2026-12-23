@@ -7,6 +7,7 @@ import {
 } from '../types/drums';
 import { getUiText, useAppPreferences } from '../i18n';
 import { CreditsSection } from './CreditsSection';
+import { FrameRateSettingSection } from './FrameRateSettingSection';
 
 export interface DrumSettingsDrawerProps {
   open: boolean;
@@ -335,6 +336,8 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                 </div>
               </div>
             </section>
+
+            <FrameRateSettingSection />
 
             {/* Notation & Dynamics */}
             <section className="drawer-section">

@@ -1,6 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { useAppPreferences } from '../i18n';
-import { getLatestRenderActivity, shouldRenderFrame } from '../utils/framePacer';
+import {
+  getLatestRenderActivity,
+  shouldRenderFrame,
+  subscribeFrameRateMode,
+} from '../utils/framePacer';
 import {
   applyFpsRenderActivityEvent,
   applyFpsVisibilityChange,
@@ -204,6 +208,15 @@ const FpsMonitorBadgeInner: React.FC = () => {
       }
     };
 
+    const unsubscribeFrameRate = subscribeFrameRateMode(() => {
+      sampleIdx = 0;
+      sampleCount = 0;
+      maxFrameMs = 0;
+      lastHitchTs = -Infinity;
+      lastTs = performance.now();
+      lastEmitTs = lastTs;
+    });
+
     window.addEventListener('pianovis:render-activity', handleRenderActivity);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -216,6 +229,7 @@ const FpsMonitorBadgeInner: React.FC = () => {
     }
     return () => {
       activityState.disposed = true;
+      unsubscribeFrameRate();
       window.removeEventListener('pianovis:render-activity', handleRenderActivity);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);

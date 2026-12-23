@@ -6,6 +6,7 @@ import { getUiText, useAppPreferences } from '../i18n';
 import { getPedalLabel } from '../utils/musicTheory';
 import { APP_VERSION, getVersionTagUrl } from '../utils/appVersion';
 import { CreditsSection } from './CreditsSection';
+import { FrameRateSettingSection } from './FrameRateSettingSection';
 import {
   getDrawerResetPatch,
   isDrawerSettingsModified,
@@ -358,6 +359,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               onChange={(waterfallSpeed) => onUpdateSettings({ waterfallSpeed })}
             />
           </SettingCard>
+
+          <FrameRateSettingSection />
 
           {/* 2. Keyboard & Notation */}
           <SettingCard title={text.sectionNotation}>

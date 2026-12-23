@@ -134,8 +134,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build production dist
-        run: npx vite build
+      - name: Build production dist and iOS library manifest
+        run: npx vite build && npm run export:ios-library
 
       - name: Detect preinstalled Chrome
         id: detect-chrome

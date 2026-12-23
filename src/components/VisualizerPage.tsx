@@ -166,6 +166,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const manualPlayStartRef = useRef<{ startedAt: number; songId: string } | null>(null);
   const playLagRafRef = useRef<number | null>(null);
   const hiddenAtRef = useRef<number>(0);
+  const preserveTailOnLeaveRef = useRef(false);
 
   const cancelPlayLagMeasure = useCallback(() => {
     manualPlayStartRef.current = null;
@@ -406,6 +407,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   // Initialize PlaybackEngine and bind audio callbacks
   useEffect(() => {
+    preserveTailOnLeaveRef.current = false;
     const engine = new PlaybackEngine();
     engineRef.current = engine;
 
@@ -519,7 +521,11 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       solfegeVoiceAudio.stopNote(lead.id, when);
     });
     const unsubCancel = engine.onCancelScheduled(() => {
-      pianoAudio.stopAll();
+      if (preserveTailOnLeaveRef.current) {
+        pianoAudio.releaseAllWithTail();
+      } else {
+        pianoAudio.stopAll();
+      }
       metronomeAudio.stopAll();
       solfegeVoiceAudio.stopAll();
     });
@@ -552,8 +558,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       engine.dispose();
       engineRef.current = null;
       scorePedalRef.current = false;
+      if (preserveTailOnLeaveRef.current) {
+        pianoAudio.releaseAllWithTail();
+      } else {
+        pianoAudio.stopAll();
+      }
       clearManualPedal();
-      pianoAudio.stopAll();
       metronomeAudio.stopAll();
       solfegeVoiceAudio.stopAll();
       heldKeysRef.current.clear();
@@ -648,8 +658,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     clearAutoPlayTimer();
     cancelPlayLagMeasure();
     pendingPlayRef.current = false;
+    preserveTailOnLeaveRef.current = true;
     engineRef.current?.pause();
-    pianoAudio.stopAll();
+    pianoAudio.releaseAllWithTail();
     metronomeAudio.stopAll();
     solfegeVoiceAudio.stopAll();
     onBackHome();
@@ -796,6 +807,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const handleHide = () => {
       if (hidden) return;
       hidden = true;
+      preserveTailOnLeaveRef.current = false;
       clearManualPedal();
       hiddenAtRef.current = performance.now();
       wasRunningBeforeHide = pianoAudio.isAudioRunning();
@@ -850,8 +862,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       clearAutoPlayTimer();
       cancelPlayLagMeasure();
       pendingPlayRef.current = false;
+      preserveTailOnLeaveRef.current = true;
       engineRef.current?.pause();
-      pianoAudio.stopAll();
+      pianoAudio.releaseAllWithTail();
       metronomeAudio.stopAll();
       solfegeVoiceAudio.stopAll();
     };

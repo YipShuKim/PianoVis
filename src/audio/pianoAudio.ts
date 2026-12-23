@@ -113,6 +113,8 @@ const VOICE_CLEANUP_SWEEP_MS = 180;
 const DAMPER_RELEASE_SEC = 0.28;
 const STEAL_RELEASE_SEC = 0.022;
 const STOP_ALL_RELEASE_SEC = 0.02;
+const BACK_TAIL_RELEASE_SEC = 1.45;
+const BACK_TAIL_TAU_DIVISOR = 5.5;
 
 const NOTE_NAME_TO_PC: Readonly<Record<string, number>> = {
   C: 0,
@@ -1799,6 +1801,48 @@ export class PianoAudioEngine {
     }
   }
 
+  /** Releases sounding notes with a natural decay and open hall reverb tail while cancelling future starts. */
+  releaseAllWithTail(releaseSec = BACK_TAIL_RELEASE_SEC): void {
+    this.activeVoices.clear();
+    this.sustainedVoices.clear();
+    this.scorePedalTimeline.length = 0;
+    this.scorePedalDown = false;
+
+    const ctx = this.ctx;
+    const runningOrOpen = Boolean(ctx && ctx.state !== 'closed');
+    const live = Array.from(this.allVoices);
+    if (!runningOrOpen || !ctx) {
+      for (const voice of live) {
+        this.cleanupVoice(voice);
+      }
+      return;
+    }
+
+    const now = ctx.currentTime;
+    const tailSec = clamp(releaseSec, DAMPER_RELEASE_SEC, 2.5);
+    for (const voice of live) {
+      if (voice.startedAt > now) {
+        // Silence future starts even when the browser ignores an early stop.
+        try {
+          voice.outputGain.gain.cancelScheduledValues(now);
+          voice.outputGain.gain.setValueAtTime(0, now);
+        } catch {
+          // ignore
+        }
+        this.cleanupVoice(voice);
+        continue;
+      }
+      if (voice.isReleasing && voice.scheduledReleaseAt === null) {
+        continue;
+      }
+      try {
+        this.releaseVoiceWithNaturalTail(voice, tailSec);
+      } catch {
+        this.cleanupVoice(voice);
+      }
+    }
+  }
+
   /** Immediately cancels future-scheduled voices and smoothly stops sounding voices and hall reverb. */
   stopAll(): void {
     this.activeVoices.clear();
@@ -2007,6 +2051,45 @@ export class PianoAudioEngine {
     // Keep the source live until cleanup so manual sustain can cancel the fade.
     const waitMs = Math.max(30, Math.ceil((releaseEnd - now + 0.12) * 1000));
     this.scheduleVoiceCleanup(voice, performance.now() + waitMs);
+  }
+
+  private releaseVoiceWithNaturalTail(voice: ActiveVoice, tailSec: number): void {
+    if (voice.isDisposed || !this.ctx || this.ctx.state === 'closed') {
+      this.cleanupVoice(voice);
+      return;
+    }
+
+    voice.isReleasing = true;
+    voice.scheduledReleaseAt = null;
+    const now = this.ctx.currentTime;
+    const gainParam = voice.outputGain.gain;
+
+    try {
+      const paramWithHold = gainParam as AudioParam & {
+        cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;
+      };
+      if (typeof paramWithHold.cancelAndHoldAtTime === 'function') {
+        paramWithHold.cancelAndHoldAtTime(now);
+      } else {
+        gainParam.cancelScheduledValues(now);
+        const currentValue = clamp(gainParam.value, 0, Math.max(0.0001, voice.peakAmp));
+        gainParam.setValueAtTime(currentValue, now);
+      }
+      gainParam.setTargetAtTime(0, now, Math.max(0.05, tailSec / BACK_TAIL_TAU_DIVISOR));
+    } catch {
+      // Node may already be finalized; fall through to stop/cleanup.
+    }
+
+    const stopTime = now + tailSec + 0.03;
+    for (const source of voice.sources) {
+      try {
+        source.stop(stopTime);
+      } catch {
+        // Already stopped or ended.
+      }
+    }
+
+    this.scheduleVoiceCleanup(voice, performance.now() + Math.ceil((tailSec + 0.12) * 1000));
   }
 
   private releaseVoiceImmediate(voice: ActiveVoice, fadeSec: number): void {

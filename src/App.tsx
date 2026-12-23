@@ -299,9 +299,13 @@ export const App: React.FC = () => {
   const [restoreScrollY, setRestoreScrollY] = useState<number>(0);
   const enteredFromHomeRef = useRef<boolean>(false);
 
-  const stopAudioSafely = useCallback(() => {
+  const stopAudioSafely = useCallback((options?: { preservePianoTail?: boolean }) => {
     try {
-      pianoAudio.stopAll();
+      if (options?.preservePianoTail) {
+        pianoAudio.releaseAllWithTail();
+      } else {
+        pianoAudio.stopAll();
+      }
     } catch {
       // Ignore audio shutdown errors on mobile Safari
     }
@@ -728,12 +732,12 @@ export const App: React.FC = () => {
         loadRequestRef.current += 1;
         setLoadingSongId(null);
         setLoadError(null);
-        stopAudioSafely();
+        const nextInstrument: InstrumentMode = instrumentFromPathname(window.location.pathname);
+        stopAudioSafely({ preservePianoTail: nextInstrument === 'piano' });
         setSelectedSong(null);
         setSelectedViolinSong(null);
         setSelectedGuitarSong(null);
         setSelectedDrumSong(null);
-        const nextInstrument: InstrumentMode = instrumentFromPathname(window.location.pathname);
         setInstrument(nextInstrument);
         setHomeFilters(parseFiltersFromSearch(window.location.search));
         setRestoreScrollY(savedHomeScrollRef.current);
@@ -770,7 +774,14 @@ export const App: React.FC = () => {
     };
 
     // The first context may already exist while the score and player are loading.
-    const markBackgrounded = () => pianoAudio.markBackgrounded();
+    const markBackgrounded = () => {
+      pianoAudio.markBackgrounded();
+      try {
+        pianoAudio.stopAll();
+      } catch {
+        // Ignore audio shutdown errors on mobile Safari
+      }
+    };
     const onVisibilityChange = () => {
       if (document.hidden) markBackgrounded();
     };
@@ -942,7 +953,7 @@ export const App: React.FC = () => {
       loadAbortRef.current = null;
     }
     loadRequestRef.current += 1;
-    stopAudioSafely();
+    stopAudioSafely({ preservePianoTail: true });
     setLoadingSongId(null);
     setLoadError(null);
     setSelectedSong(null);

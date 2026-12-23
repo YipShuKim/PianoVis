@@ -193,3 +193,78 @@ test('repeated Shift cycles work across free play and playback without stopping'
     assertDamped(voice, ctx.currentTime);
   }
 });
+
+test('releaseAllWithTail decays active and sustained notes smoothly with open reverb bus', (t) => {
+  const { audio, ctx, play } = setup(t);
+  const stopFadeGain = node();
+  stopFadeGain.gain.value = 1;
+  Object.assign(audio, { stopFadeGain, stopMuted: false });
+
+  audio.setScorePedal(true);
+  audio.setManualPedal(true);
+  const sustained = play();
+  audio.noteOff(60);
+
+  audio.noteOn(64);
+  const active = audio.activeVoices.get('64');
+
+  audio.releaseAllWithTail();
+
+  const d = audio.getDiagSnapshot();
+  assert.equal(d.activeVoices + d.sustainedVoices, 0);
+  assert.equal(d.scorePedalDown, false);
+  assert.equal(d.pedalTimelineLen, 0);
+  assert.equal(d.manualPedalDown, true);
+  assert.equal(d.stopMuted, false);
+  assert.equal(stopFadeGain.gain.events.length, 0);
+
+  for (const voice of [sustained, active]) {
+    assert.equal(voice.isReleasing, true);
+    assert.equal(voice.scheduledReleaseAt, null);
+    assert.equal(voice.isDisposed, false);
+    const lastEv = voice.outputGain.gain.events.at(-1);
+    assert.equal(lastEv[0], 'target');
+    assert.equal(lastEv[1], 0);
+    assert.equal(lastEv[2], ctx.currentTime);
+    assert.ok(voice.sources[0].stops.at(-1) > ctx.currentTime + 1.0);
+  }
+});
+
+test('releaseAllWithTail immediately cancels future-scheduled notes without ghost sound', (t) => {
+  const { audio, ctx } = setup(t);
+  audio.noteOn(60, 0.8, 'future-note', ctx.currentTime + 0.1);
+  const futureVoice = audio.activeVoices.get('future-note');
+  assert.ok(futureVoice);
+
+  audio.releaseAllWithTail();
+
+  assert.equal(futureVoice.isDisposed, true);
+  const lastEv = futureVoice.outputGain.gain.events.at(-1);
+  assert.equal(lastEv[0], 'set');
+  assert.equal(lastEv[1], 0);
+  assert.equal(audio.getDiagSnapshot().activeVoices, 0);
+});
+
+test('releaseAllWithTail is idempotent and stopAll still hard-mutes a ringing tail', (t) => {
+  const { audio, ctx, play } = setup(t);
+  const stopFadeGain = node();
+  stopFadeGain.gain.value = 1;
+  Object.assign(audio, { stopFadeGain, stopMuted: false });
+
+  const voice = play();
+  audio.releaseAllWithTail();
+  const eventsAfterFirst = voice.outputGain.gain.events.length;
+  const stopsAfterFirst = voice.sources[0].stops.length;
+
+  ctx.currentTime += 0.2;
+  audio.releaseAllWithTail();
+  assert.equal(voice.outputGain.gain.events.length, eventsAfterFirst);
+  assert.equal(voice.sources[0].stops.length, stopsAfterFirst);
+  assert.equal(audio.getDiagSnapshot().stopMuted, false);
+
+  audio.stopAll();
+  assert.equal(audio.getDiagSnapshot().stopMuted, true);
+  assert.equal(stopFadeGain.gain.events.at(-1)[0], 'linear');
+  assert.equal(stopFadeGain.gain.events.at(-1)[1], 0);
+  assertDamped(voice, ctx.currentTime);
+});

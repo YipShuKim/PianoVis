@@ -362,6 +362,18 @@ const GitHubOctocatIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
 const titleCollatorZh = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
 const titleCollatorEn = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
+function SongFocusList({ items }: { items: readonly string[] }) {
+  const unique = Array.from(new Set(items.filter(Boolean)));
+  if (unique.length === 0) return null;
+  return (
+    <ul className="song-focus-list">
+      {unique.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
 interface SongCardProps {
   entry: SongCatalogEntry;
   estSeconds: number;
@@ -459,13 +471,7 @@ const SongCard: React.FC<SongCardProps> = React.memo(
 
         <p className="song-desc">{displayDesc}</p>
 
-        <div className="song-focus-row">
-          {displayFocus.map((tag) => (
-            <span key={tag} className="focus-tag">
-              {tag}
-            </span>
-          ))}
-        </div>
+        <SongFocusList items={displayFocus} />
 
         <div className="song-card-footer">
           <span className="song-note-count">
@@ -603,8 +609,8 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
 
         <p className="song-desc">{displayDesc}</p>
 
-        <div className="song-focus-row">
-          {((entry.chordCount ?? 0) > 0 || (entry.maxPolyphony ?? 1) >= 2) && (
+        {((entry.chordCount ?? 0) > 0 || (entry.maxPolyphony ?? 1) >= 2) && (
+          <div className="song-focus-row">
             <span
               className="violin-poly-badge"
               title={
@@ -615,16 +621,15 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
             >
               {t.violin.polyChordBadge(entry.maxPolyphony ?? 2)}
             </span>
-          )}
-          {(lang === 'en'
-            ? entry.techniqueFocus.filter((tag) => !CJK_RE.test(tag))
-            : entry.techniqueFocus
-          ).map((tag) => (
-            <span key={tag} className="focus-tag">
-              {tag}
-            </span>
-          ))}
-        </div>
+          </div>
+        )}
+        <SongFocusList
+          items={
+            lang === 'en'
+              ? entry.techniqueFocus.filter((tag) => !CJK_RE.test(tag))
+              : entry.techniqueFocus
+          }
+        />
 
         <div className="song-card-footer">
           <span className="song-note-count">
@@ -762,34 +767,31 @@ const GuitarSongCard: React.FC<GuitarSongCardProps> = React.memo(
 
         <p className="song-desc">{displayDesc}</p>
 
-        <div className="song-focus-row">
-          {(entry.chordCount ?? 0) > 0 && (
-            <span
-              className="guitar-poly-badge"
-              title={
-                lang === 'en'
-                  ? `${entry.chordCount} chord onsets, up to ${entry.maxPolyphony ?? 2} simultaneous strings`
-                  : `${entry.chordCount} 处和弦，最高 ${entry.maxPolyphony ?? 2} 弦齐奏`
-              }
-            >
-              {t.guitar.chordBadgeCount(entry.chordCount ?? 0)}
-            </span>
-          )}
-          {(entry.maxPolyphony ?? 1) >= 5 && (
-            <span className="guitar-poly-badge is-chord-span">
-              {t.guitar.polyChordBadge(entry.maxPolyphony ?? 6)}
-            </span>
-          )}
-          {hasBarreCue &&
-            !displayTags.some((tag) => /横按|barre/i.test(tag)) && (
+        {((entry.chordCount ?? 0) > 0 || (entry.maxPolyphony ?? 1) >= 5 || hasBarreCue) && (
+          <div className="song-focus-row">
+            {(entry.chordCount ?? 0) > 0 && (
+              <span
+                className="guitar-poly-badge"
+                title={
+                  lang === 'en'
+                    ? `${entry.chordCount} chord onsets, up to ${entry.maxPolyphony ?? 2} simultaneous strings`
+                    : `${entry.chordCount} 处和弦，最高 ${entry.maxPolyphony ?? 2} 弦齐奏`
+                }
+              >
+                {t.guitar.chordBadgeCount(entry.chordCount ?? 0)}
+              </span>
+            )}
+            {(entry.maxPolyphony ?? 1) >= 5 && (
+              <span className="guitar-poly-badge is-chord-span">
+                {t.guitar.polyChordBadge(entry.maxPolyphony ?? 6)}
+              </span>
+            )}
+            {hasBarreCue && (
               <span className="guitar-barre-badge">{t.guitar.barreCue}</span>
             )}
-          {displayTags.map((tag) => (
-            <span key={tag} className="focus-tag">
-              {tag}
-            </span>
-          ))}
-        </div>
+          </div>
+        )}
+        <SongFocusList items={displayTags} />
 
         <div className="song-card-footer">
           <span className="song-note-count">
@@ -920,18 +922,14 @@ const DrumSongCard: React.FC<DrumSongCardProps> = React.memo(
 
           <p className="song-desc">{displayDesc}</p>
 
-          <div className="song-focus-row">
-            {entry.hasBackingTrack && (
+          {entry.hasBackingTrack && (
+            <div className="song-focus-row">
               <span className="drum-backing-badge">
                 {t.drums.backingTrackBadge}
               </span>
-            )}
-            {displayTags.map((tag) => (
-              <span key={tag} className="focus-tag">
-                {tag}
-              </span>
-            ))}
-          </div>
+            </div>
+          )}
+          <SongFocusList items={displayTags} />
 
           <div className="song-card-footer">
             <span className="song-note-count">

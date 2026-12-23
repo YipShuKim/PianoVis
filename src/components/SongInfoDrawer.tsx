@@ -248,11 +248,11 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
           {focus.length > 0 && (
             <section className="drawer-section">
               <h3 className="drawer-section-title">{isEn ? 'Technique focus' : '练习重点'}</h3>
-              <div className="info-alias-chips">
+              <ul className="info-tips-list">
                 {[...new Set(focus)].map((tag) => (
-                  <span className="info-alias-chip" key={tag}>{tag}</span>
+                  <li key={tag}>{tag}</li>
                 ))}
-              </div>
+              </ul>
             </section>
           )}
 

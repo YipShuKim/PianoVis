@@ -482,6 +482,43 @@ export interface HandRig {
   rimColorHex: number;
 }
 
+export interface SplayConeBounds {
+  loX: number;
+  hiX: number;
+}
+
+export interface SplayConeSearchResult {
+  loX: number;
+  hiX: number;
+  spreadX: number;
+  yaw: number;
+}
+
+export interface AlleySidePenMeasurement {
+  pen: number;
+  targetX: number;
+  refX: number;
+  hasBothWalls: boolean;
+}
+
+export interface EulerYXZLike {
+  pitch: number;
+  yaw: number;
+  roll: number;
+}
+
+export interface FingerKinematicsSpec {
+  readonly isThumb: boolean;
+  readonly j0Aligned: Vec3Like;
+  readonly lengths: readonly [number, number, number];
+  readonly restYaw: number;
+}
+
+export interface PalmZRangeResult {
+  minZ: number;
+  maxZ: number;
+}
+
 export interface PlannedHandsResult {
   leftPoses: HandPose[];
   rightPoses: HandPose[];

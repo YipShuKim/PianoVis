@@ -1,5 +1,6 @@
-import type { FingerNumber, Hand } from '../../types/piano';
+import type { FingerNumber, Hand, NoteEvent } from '../../types/piano';
 import {
+  BLACK_KEY_DEPTH,
   BLACK_KEY_HEIGHT,
   KEY_BACK_Z,
   KEY_FRONT_Z,
@@ -12,33 +13,54 @@ import {
   BLACK_KEY_FRONT_Z,
   BLACK_KEY_HALF_W,
   BLACK_KEY_XS,
+  DEFAULT_HAND_FINGER_SPECS,
   FINGER_FOOTPRINT_RX,
   FINGER_FOOTPRINT_RZ,
   FINGER_J1_SKIN_RADIUS,
   FINGER_J2_SKIN_RADIUS,
   FINGER_TIP_SKIN_RADIUS,
   HAND_SCALE,
+  IDLE_HOVER_MARGIN,
   IDLE_MAX_SPLAY_RAD,
   INV_HAND_SCALE,
   KEY_MAX_X,
   KEY_MIN_X,
+  MAX_PALM_SPREAD_X,
+  MIN_ADJ_TIP_GAP_X,
+  PALM_BASE_PITCH,
+  PALM_BASE_ROLL,
+  PALM_BASE_Y_OFFSET,
+  PALM_BASE_Z_OFFSET,
   PALM_COLLISION_SPHERES,
+  PALM_MIN_Y_OFFSET,
   PALM_UNDERSIDE_POINTS,
   PHALANX_CAPSULE_R,
+  REST_CURVE_LOCAL,
   SIDE_CLIP_RX,
   SIDE_CLIP_RZ,
+  WHITE_APRON_MIN_Z,
   WHITE_BLACK_SLOT_OFFSET_X,
+  WHITE_STRIKE_Z_OFFSET,
   getCachedKeySpecPure,
+  idleFingerCurve,
 } from './handConstants';
 import type {
+  AlleySidePenMeasurement,
   BlackKeySidePenResult,
+  EulerYXZLike,
   FingerBoneSpec,
   FingerIKSolveResult,
+  FingerKinematicsSpec,
   FingerWorldChain,
+  HandCorridorBox,
+  HandPose,
   IKDefectReport,
   IKVerificationResult,
+  PalmZRangeResult,
   PlannedNote,
   QuatLike,
+  SplayConeBounds,
+  SplayConeSearchResult,
   TwoHandCollisionResult,
   Vec3Like,
 } from './handTypes';
@@ -872,41 +894,11 @@ export function checkSelfCapsuleCollisions(
     }
   }
 
-  const getSeg = (ch: FingerWorldChain, s: number): [Vec3Like, Vec3Like] =>
-    s === 0 ? [ch.j0World, ch.j1World] : s === 1 ? [ch.j1World, ch.j2World] : [ch.j2World, ch.tipWorld];
-
   for (let i = 0; i < 5; i++) {
     const cA = chains[i];
-    const rA = PHALANX_CAPSULE_R[cA.finger];
     for (let j = i + 1; j < 5; j++) {
       const cB = chains[j];
-      const rB = PHALANX_CAPSULE_R[cB.finger];
-      const adj = j === i + 1;
-      let worstPen = 0;
-      for (let sA = 0; sA < 3; sA++) {
-        for (let sB = 0; sB < 3; sB++) {
-          if (adj && sA === 0 && sB === 0) continue;
-          if (cA.finger === 1 && cB.finger === 2 && sA === 0) continue;
-          let [a0, a1] = getSeg(cA, sA);
-          let [b0, b1] = getSeg(cB, sB);
-          if (adj && sA === 0) {
-            a0 = {
-              x: a0.x + (a1.x - a0.x) * 0.45,
-              y: a0.y + (a1.y - a0.y) * 0.45,
-              z: a0.z + (a1.z - a0.z) * 0.45,
-            };
-          }
-          if (adj && sB === 0) {
-            b0 = {
-              x: b0.x + (b1.x - b0.x) * 0.45,
-              y: b0.y + (b1.y - b0.y) * 0.45,
-              z: b0.z + (b1.z - b0.z) * 0.45,
-            };
-          }
-          const pen = rA[sA] + rB[sB] - segSegDist3D(a0, a1, b0, b1);
-          if (pen > worstPen) worstPen = pen;
-        }
-      }
+      const worstPen = maxFingerPairCapsulePen(cA, cB, j === i + 1);
       if (worstPen > 0.008) {
         defects.push({
           hand,
@@ -1028,4 +1020,854 @@ export function getActivePadTargetY(midi: number, finger: FingerNumber): number 
   const spec = getCachedKeySpecPure(midi);
   const yBase = spec.isBlack ? WHITE_KEY_TOP_Y + BLACK_KEY_HEIGHT : WHITE_KEY_TOP_Y;
   return yBase - 0.085 + ACTIVE_TIP_Y_PAD[finger];
+}
+
+// ---------------------------------------------------------------------------
+// Shared Pure-TS 3D Corridor, Splay-Cone, Alley & World-Chain Kernel
+// ---------------------------------------------------------------------------
+
+const SPLAY_TAN_LO: Record<Hand, Float64Array> = {
+  left: new Float64Array(12),
+  right: new Float64Array(12),
+};
+const SPLAY_TAN_HI: Record<Hand, Float64Array> = {
+  left: new Float64Array(12),
+  right: new Float64Array(12),
+};
+for (const h of ['left', 'right'] as const) {
+  const specs = DEFAULT_HAND_FINGER_SPECS[h];
+  for (let f = 1 as FingerNumber; f <= 5; f = (f + 1) as FingerNumber) {
+    for (let blk = 0; blk <= 1; blk++) {
+      const cap = ACTIVE_MAX_SPLAY_RAD[f] - (blk ? 0.025 : 0.042);
+      SPLAY_TAN_LO[h][f * 2 + blk] = Math.tan(Math.max(-1.26, specs[f].restYaw - cap));
+      SPLAY_TAN_HI[h][f * 2 + blk] = Math.tan(Math.min(1.26, specs[f].restYaw + cap));
+    }
+  }
+}
+
+const ALLEY_FRACS_4 = [0.5, -0.5, 1, -1] as const;
+const ALLEY_FRACS_3 = [0, 0.5, -0.5] as const;
+const ALLEY_DZ_PALM_CANDS = [0.16, 0.28, 0.38] as const;
+
+const _kQuat: QuatLike = { x: 0, y: 0, z: 0, w: 1 };
+const _kInvQuat: QuatLike = { x: 0, y: 0, z: 0, w: 1 };
+const _kPalm: Vec3Like = { x: 0, y: 0, z: 0 };
+const _kTargetWorld: Vec3Like = { x: 0, y: 0, z: 0 };
+const _kTargetAligned: Vec3Like = { x: 0, y: 0, z: 0 };
+const _kSolved: FingerIKSolveResult = {
+  j1Aligned: { x: 0, y: 0, z: 0 },
+  j2Aligned: { x: 0, y: 0, z: 0 },
+  tipAligned: { x: 0, y: 0, z: 0 },
+  theta0Deg: 0,
+  theta1Deg: 0,
+  theta2Deg: 0,
+  pipBendDeg: 0,
+  dipBendDeg: 0,
+  splayUsedDeg: 0,
+  deltaYawDeg: 0,
+};
+const _kSidePen: BlackKeySidePenResult = { pen: 0, targetX: 0, hasBothWalls: false };
+const _kAlleyTmp: AlleySidePenMeasurement = { pen: 0, targetX: 0, refX: 0, hasBothWalls: false };
+const _kConeTmp: SplayConeBounds = { loX: 0, hiX: 0 };
+const _kActiveX = new Float64Array(5);
+const _kActiveY = new Float64Array(5);
+const _kActiveZ = new Float64Array(5);
+const _kActiveKeyX = new Float64Array(5);
+const _kActiveIsB = new Uint8Array(5);
+const _kNoteByFinger: Array<PlannedNote | null> = [null, null, null, null, null, null];
+const _kZCands = new Float64Array(11);
+const _kSegTmpA: Vec3Like = { x: 0, y: 0, z: 0 };
+const _kSegTmpB: Vec3Like = { x: 0, y: 0, z: 0 };
+
+function isDeepThumbWhitePitchClass(midi: number): boolean {
+  const pc = ((midi % 12) + 12) % 12;
+  return pc === 0 || pc === 4 || pc === 5 || pc === 11;
+}
+
+function writeChainWorldFromSolved(
+  spec: FingerBoneSpec,
+  palmCenter: Vec3Like,
+  palmQuat: QuatLike,
+  spreadX: number,
+  ch: FingerWorldChain,
+): void {
+  localAlignedToWorld(spec.j0Aligned, palmCenter, palmQuat, spreadX, ch.j0World);
+  localAlignedToWorld(_kSolved.j1Aligned, palmCenter, palmQuat, spreadX, ch.j1World);
+  localAlignedToWorld(_kSolved.j2Aligned, palmCenter, palmQuat, spreadX, ch.j2World);
+  localAlignedToWorld(_kSolved.tipAligned, palmCenter, palmQuat, spreadX, ch.tipWorld);
+}
+
+/** Zero-allocation worst 3D capsule penetration between two finger chains of the same hand. */
+export function maxFingerPairCapsulePen(
+  cA: FingerWorldChain,
+  cB: FingerWorldChain,
+  adj: boolean,
+): number {
+  const rA = PHALANX_CAPSULE_R[cA.finger];
+  const rB = PHALANX_CAPSULE_R[cB.finger];
+  let worstPen = 0;
+  for (let sA = 0; sA < 3; sA++) {
+    for (let sB = 0; sB < 3; sB++) {
+      if (adj && sA === 0 && sB === 0) continue;
+      if ((cA.finger === 1 && cB.finger === 2 && sA === 0) || (cB.finger === 1 && cA.finger === 2 && sB === 0)) continue;
+      let a0 = sA === 0 ? cA.j0World : sA === 1 ? cA.j1World : cA.j2World;
+      const a1 = sA === 0 ? cA.j1World : sA === 1 ? cA.j2World : cA.tipWorld;
+      let b0 = sB === 0 ? cB.j0World : sB === 1 ? cB.j1World : cB.j2World;
+      const b1 = sB === 0 ? cB.j1World : sB === 1 ? cB.j2World : cB.tipWorld;
+      if (adj && sA === 0) {
+        _kSegTmpA.x = a0.x + (a1.x - a0.x) * 0.45;
+        _kSegTmpA.y = a0.y + (a1.y - a0.y) * 0.45;
+        _kSegTmpA.z = a0.z + (a1.z - a0.z) * 0.45;
+        a0 = _kSegTmpA;
+      }
+      if (adj && sB === 0) {
+        _kSegTmpB.x = b0.x + (b1.x - b0.x) * 0.45;
+        _kSegTmpB.y = b0.y + (b1.y - b0.y) * 0.45;
+        _kSegTmpB.z = b0.z + (b1.z - b0.z) * 0.45;
+        b0 = _kSegTmpB;
+      }
+      const pen = rA[sA] + rB[sB] - segSegDist3D(a0, a1, b0, b1);
+      if (pen > worstPen) worstPen = pen;
+    }
+  }
+  return worstPen;
+}
+
+export function makeZeroChain(finger: FingerNumber): FingerWorldChain {
+  return {
+    finger,
+    isActive: false,
+    isThumb: finger === 1,
+    j0World: { x: 0, y: 0, z: 0 },
+    j1World: { x: 0, y: 0, z: 0 },
+    j2World: { x: 0, y: 0, z: 0 },
+    tipWorld: { x: 0, y: 0, z: 0 },
+    lastActiveMidi: null,
+    lastStrikeY: WHITE_KEY_TOP_Y,
+    lastKeyX: 0,
+    lastKeyZ: 0,
+    lastIsBlack: false,
+  };
+}
+
+export function makeZeroHandChains(): FingerWorldChain[] {
+  return [1, 2, 3, 4, 5].map((f) => makeZeroChain(f as FingerNumber));
+}
+
+export function strikeZForFingerPure(
+  finger: FingerNumber,
+  isBlack: boolean,
+  anyWhiteActive = false,
+): number {
+  if (!isBlack) return KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[finger];
+  if (finger === 1) return KEY_BACK_Z + BLACK_KEY_DEPTH - 0.08;
+  return anyWhiteActive
+    ? KEY_BACK_Z + BLACK_KEY_DEPTH - 0.14
+    : KEY_BACK_Z + BLACK_KEY_DEPTH * 0.56;
+}
+
+export function solveCorridorFingerAtWorld(
+  specs: Readonly<Record<FingerNumber, FingerBoneSpec>>,
+  outChains: FingerWorldChain[],
+  palmCenter: Vec3Like,
+  palmQuat: QuatLike,
+  invPalmQuat: QuatLike,
+  spreadX: number,
+  invScaleX: number,
+  sign: 1 | -1,
+  fi: number,
+  tx: number,
+  ty: number,
+  tz: number,
+  isActive: boolean,
+  maxSplay?: number,
+): void {
+  const f = (fi + 1) as FingerNumber;
+  const spec = specs[f];
+  _kTargetWorld.x = tx;
+  _kTargetWorld.y = ty;
+  _kTargetWorld.z = tz;
+  worldToLocalAligned(_kTargetWorld, palmCenter, invPalmQuat, invScaleX, _kTargetAligned);
+  solveFingerIK3Joint(spec, _kTargetAligned, isActive, sign, maxSplay, _kSolved);
+  writeChainWorldFromSolved(spec, palmCenter, palmQuat, spreadX, outChains[fi]);
+}
+
+export function measureAlleySidePenInto(
+  ch: FingerWorldChain,
+  finger: FingerNumber,
+  keyX: number,
+  yStrike: number,
+  rX: number,
+  rZ: number,
+  out: AlleySidePenMeasurement = _kAlleyTmp,
+): AlleySidePenMeasurement {
+  const valid =
+    Math.abs(ch.tipWorld.x - keyX) <= WHITE_KEY_PITCH * 0.27 &&
+    Math.abs(ch.tipWorld.y - yStrike) <= 0.015 &&
+    ch.tipWorld.z >= KEY_BACK_Z + 0.145 &&
+    ch.tipWorld.z <= KEY_FRONT_Z - 0.03;
+  if (!valid) {
+    out.pen = 9.9;
+    out.targetX = keyX;
+    out.refX = ch.tipWorld.x;
+    out.hasBothWalls = false;
+    return out;
+  }
+  measureBlackKeySidePen(ch.tipWorld.x, ch.tipWorld.y, ch.tipWorld.z, rX, FINGER_TIP_SKIN_RADIUS[finger] * 0.85, rZ, _kSidePen);
+  const pT = _kSidePen.pen, tX = _kSidePen.targetX, bW = _kSidePen.hasBothWalls;
+  measureBlackKeySidePen(ch.j2World.x, ch.j2World.y, ch.j2World.z, rX, FINGER_J2_SKIN_RADIUS[finger] * 0.85, rZ * 0.85, _kSidePen);
+  const p2 = _kSidePen.pen, j2X = _kSidePen.targetX, bW2 = _kSidePen.hasBothWalls;
+  measureBlackKeySidePen(ch.j1World.x, ch.j1World.y, ch.j1World.z, rX * 1.1, FINGER_J1_SKIN_RADIUS[finger] * 0.85, rZ * 0.85, _kSidePen);
+  const p1 = _kSidePen.pen;
+  out.pen = pT >= p2 && pT >= p1 ? pT : p2 >= p1 ? p2 : p1;
+  out.targetX = p2 > pT && p2 >= p1 ? j2X : pT >= p1 ? tX : _kSidePen.targetX;
+  out.refX = p2 > pT && p2 >= p1 ? ch.j2World.x : pT >= p1 ? ch.tipWorld.x : ch.j1World.x;
+  out.hasBothWalls = bW || bW2;
+  return out;
+}
+
+/**
+ * Fast zero-allocation world-chain solver directly from a corridor box (used in TrajectoryPlanner
+ * two-hand collision projection inside `buildPlan()`).
+ */
+export function populateCorridorWorldChains(
+  hand: Hand,
+  box: HandCorridorBox,
+  outChains: FingerWorldChain[],
+): void {
+  const sign: 1 | -1 = hand === 'right' ? 1 : -1;
+  const specs = DEFAULT_HAND_FINGER_SPECS[hand];
+  _kPalm.x = box.preferredX;
+  _kPalm.y = box.preferredY;
+  _kPalm.z = box.preferredZ;
+  const spreadX = box.preferredSpreadX;
+  const invScaleX = 1 / (HAND_SCALE * spreadX);
+  eulerYXZToQuat(box.preferredPitch, box.preferredYaw, box.preferredRoll, _kQuat);
+  invertUnitQuat(_kQuat, _kInvQuat);
+
+  for (let f = 1; f <= 5; f++) _kNoteByFinger[f] = null;
+  for (let i = 0; i < box.activeNotes.length; i++) {
+    const n = box.activeNotes[i];
+    if (n.finger >= 1 && n.finger <= 5) _kNoteByFinger[n.finger] = n;
+  }
+
+  for (let fi = 0; fi < 5; fi++) {
+    const f = (fi + 1) as FingerNumber;
+    const ch = outChains[fi];
+    const spec = specs[f];
+    const note = _kNoteByFinger[f];
+    if (note) {
+      const kSpec = getCachedKeySpecPure(note.midi);
+      const strikeY = (kSpec.isBlack ? WHITE_KEY_TOP_Y + BLACK_KEY_HEIGHT : WHITE_KEY_TOP_Y) - 0.085 + ACTIVE_TIP_Y_PAD[f];
+      const strikeZ = kSpec.isBlack
+        ? f === 1 ? KEY_BACK_Z + BLACK_KEY_DEPTH - 0.07 : KEY_BACK_Z + BLACK_KEY_DEPTH * 0.52
+        : KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
+      ch.isActive = true;
+      ch.lastActiveMidi = note.midi;
+      ch.lastKeyX = kSpec.x;
+      ch.lastKeyZ = strikeZ;
+      ch.lastStrikeY = strikeY - ACTIVE_TIP_Y_PAD[f];
+      ch.lastIsBlack = kSpec.isBlack;
+      solveCorridorFingerAtWorld(specs, outChains, _kPalm, _kQuat, _kInvQuat, spreadX, invScaleX, sign, fi, kSpec.x, strikeY, strikeZ, true);
+    } else {
+      const rc = REST_CURVE_LOCAL[f];
+      _kTargetAligned.x = spec.j0Aligned.x + rc.dx * -sign;
+      _kTargetAligned.y = spec.j0Aligned.y + rc.dy;
+      _kTargetAligned.z = spec.j0Aligned.z + rc.dz;
+      ch.isActive = false;
+      ch.lastActiveMidi = null;
+      solveFingerIK3Joint(spec, _kTargetAligned, false, sign, undefined, _kSolved);
+      writeChainWorldFromSolved(spec, _kPalm, _kQuat, spreadX, ch);
+    }
+  }
+}
+
+/**
+ * Full pure-TS 3D analytical corridor/pose evaluator with reach-safe palm Z/Y adjustment,
+ * white-key black-alley refinement, and idle/active 3D self-capsule clearance (used by
+ * `FingeringEngine` closed-loop IK verification).
+ */
+export function solveWorldChainsFromCorridor(
+  hand: Hand,
+  box: HandCorridorBox | undefined,
+  pose: HandPose | undefined,
+  outChains: FingerWorldChain[],
+  outPalm: Vec3Like,
+  outRot: EulerYXZLike,
+): { spreadX: number; activeNotes: readonly PlannedNote[] } {
+  const sign: 1 | -1 = hand === 'right' ? 1 : -1;
+  if (!box && !pose) {
+    outPalm.x = hand === 'right' ? 12 : -12;
+    outPalm.y = WHITE_KEY_TOP_Y + PALM_BASE_Y_OFFSET;
+    outPalm.z = KEY_FRONT_Z + PALM_BASE_Z_OFFSET;
+    outRot.pitch = PALM_BASE_PITCH;
+    outRot.yaw = 0;
+    outRot.roll = -sign * PALM_BASE_ROLL;
+    for (let fi = 0; fi < 5; fi++) outChains[fi].isActive = false;
+    return { spreadX: 1, activeNotes: [] };
+  }
+
+  const activeNotes = box ? box.activeNotes : (pose?.notes ?? []);
+  let palmY = box ? box.preferredY : Math.max(WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET, WHITE_KEY_TOP_Y + PALM_BASE_Y_OFFSET);
+  let palmZ = box ? box.preferredZ : KEY_FRONT_Z + PALM_BASE_Z_OFFSET + (pose?.blackShift ?? 0);
+  const spreadX = box ? box.preferredSpreadX : (pose?.spread ?? 1);
+  const pitch = box ? box.preferredPitch : PALM_BASE_PITCH;
+  const yaw = box ? box.preferredYaw : 0;
+  const roll = box ? box.preferredRoll : -sign * PALM_BASE_ROLL;
+
+  eulerYXZToQuat(pitch, yaw, roll, _kQuat);
+  invertUnitQuat(_kQuat, _kInvQuat);
+  const invScaleX = 1 / (HAND_SCALE * spreadX);
+  for (let f = 1; f <= 5; f++) _kNoteByFinger[f] = null;
+  for (let i = 0; i < activeNotes.length; i++) {
+    const n = activeNotes[i];
+    if (n.finger >= 1 && n.finger <= 5) _kNoteByFinger[n.finger] = n;
+  }
+
+  const specs = DEFAULT_HAND_FINGER_SPECS[hand];
+  let anyWhiteActive = false;
+  let anyBlackActive = false;
+  for (let fi = 0; fi < 5; fi++) {
+    const an = _kNoteByFinger[fi + 1];
+    if (!an) continue;
+    if (getCachedKeySpecPure(an.midi).isBlack) anyBlackActive = true;
+    else anyWhiteActive = true;
+  }
+
+  outPalm.x = box ? box.preferredX : (pose?.x ?? (hand === 'right' ? 0.55 : -1.4));
+  outPalm.y = palmY;
+  outPalm.z = palmZ;
+  let needFwdZ = 0;
+  let needBackZ = 0;
+  for (let fi = 0; fi < 5; fi++) {
+    const f = (fi + 1) as FingerNumber;
+    const an = _kNoteByFinger[f];
+    if (!an) continue;
+    const spec = specs[f];
+    const kSpec = getCachedKeySpecPure(an.midi);
+    const isB = kSpec.isBlack;
+    const zStrike = strikeZForFingerPure(f, isB, anyWhiteActive);
+    const xStrike = kSpec.x + (isB ? 0 : getWhiteKeySlotOffsetX(an.midi, zStrike));
+    const yStrike = getActivePadTargetY(an.midi, f);
+    _kActiveIsB[fi] = isB ? 1 : 0;
+    _kActiveKeyX[fi] = kSpec.x;
+    _kActiveX[fi] = xStrike;
+    _kActiveY[fi] = yStrike;
+    _kActiveZ[fi] = zStrike;
+    localAlignedToWorld(spec.j0Aligned, outPalm, _kQuat, spreadX, outChains[fi].j0World);
+    const j0W = outChains[fi].j0World;
+    const totalScene = (spec.lengths[0] + spec.lengths[1] + spec.lengths[2]) * HAND_SCALE;
+    const dy = yStrike - j0W.y;
+    const dx = xStrike - j0W.x;
+    const dz = zStrike - j0W.z;
+    const maxHorizSq = Math.max(0.04, (totalScene * 0.99) ** 2 - dy * dy);
+    if (dx * dx + dz * dz >= maxHorizSq) {
+      const reqFwd = Math.max(0, j0W.z - zStrike - Math.sqrt(Math.max(1e-4, maxHorizSq * 0.98 - dx * dx)));
+      if (reqFwd > needFwdZ) needFwdZ = reqFwd;
+    }
+    const minR = totalScene * (f === 1 ? 0.72 : 0.64);
+    const minDzReach = Math.max(isB ? 0.30 : 0.24, Math.sqrt(Math.max(0.04, minR * minR - dy * dy)));
+    const reqBack = Math.max(0, (isB ? KEY_BACK_Z + 0.13 : KEY_BACK_Z + 0.24) + minDzReach - j0W.z);
+    if (reqBack > needBackZ) needBackZ = reqBack;
+  }
+
+  const palmZChanged = needFwdZ > 0 || needBackZ > needFwdZ;
+  if (needFwdZ > 0) palmZ -= needFwdZ;
+  if (needBackZ > needFwdZ) palmZ += needBackZ - needFwdZ;
+  outPalm.z = palmZ;
+
+  let maxSafeY = Infinity;
+  for (let fi = 0; fi < 5; fi++) {
+    const f = (fi + 1) as FingerNumber;
+    if (!_kNoteByFinger[f]) continue;
+    const spec = specs[f];
+    if (palmZChanged) localAlignedToWorld(spec.j0Aligned, outPalm, _kQuat, spreadX, outChains[fi].j0World);
+    const j0W = outChains[fi].j0World;
+    const maxR = (spec.lengths[0] + spec.lengths[1] + spec.lengths[2]) * HAND_SCALE * 0.992;
+    const horizSq = (_kActiveX[fi] - j0W.x) ** 2 + (_kActiveZ[fi] - j0W.z) ** 2;
+    if (horizSq < maxR * maxR) {
+      const capY = _kActiveY[fi] + Math.sqrt(maxR * maxR - horizSq) - spec.j0Aligned.y * HAND_SCALE;
+      if (capY < maxSafeY) maxSafeY = capY;
+    }
+  }
+  if (Number.isFinite(maxSafeY)) {
+    palmY = Math.max(WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET, Math.min(palmY, maxSafeY));
+    outPalm.y = palmY;
+  }
+  outRot.pitch = pitch;
+  outRot.yaw = yaw;
+  outRot.roll = roll;
+
+  const solveF = (fi: number, tx: number, ty: number, tz: number, active: boolean, maxSplay?: number) =>
+    solveCorridorFingerAtWorld(specs, outChains, outPalm, _kQuat, _kInvQuat, spreadX, invScaleX, sign, fi, tx, ty, tz, active, maxSplay);
+
+  for (let fi = 0; fi < 5; fi++) {
+    const f = (fi + 1) as FingerNumber;
+    const ch = outChains[fi];
+    const spec = specs[f];
+    const an = _kNoteByFinger[f];
+    if (an) {
+      const isBlackKey = _kActiveIsB[fi] !== 0;
+      const keyX = _kActiveKeyX[fi];
+      const xStrike = _kActiveX[fi];
+      const yStrike = _kActiveY[fi];
+      const zStrike = _kActiveZ[fi];
+      solveF(fi, xStrike, yStrike, zStrike, true);
+      if (isBlackKey && anyWhiteActive && ch.tipWorld.z > BLACK_KEY_FRONT_Z - 0.01) {
+        solveF(fi, xStrike, yStrike, BLACK_KEY_FRONT_Z - 0.035, true);
+      }
+      ch.isActive = true;
+      ch.lastActiveMidi = an.midi;
+      ch.lastKeyX = keyX;
+      ch.lastKeyZ = ch.tipWorld.z;
+      ch.lastStrikeY = yStrike - FINGER_TIP_SKIN_RADIUS[f];
+      ch.lastIsBlack = isBlackKey;
+
+      if (!isBlackKey) {
+        const rX = SIDE_CLIP_RX[f], rZ = SIDE_CLIP_RZ[f];
+        let cur = measureAlleySidePenInto(ch, f, keyX, yStrike, rX, rZ);
+        if (cur.pen > 0.0114) {
+          let bestPen = cur.pen, bestX = xStrike, bestZ = zStrike;
+          const maxShift = WHITE_KEY_PITCH * 0.25, maxFwdZ = KEY_FRONT_Z - 0.05;
+          const tryCandidate = (xTry: number, zTry: number): AlleySidePenMeasurement => {
+            solveF(fi, xTry, yStrike, zTry, true);
+            const m = measureAlleySidePenInto(ch, f, keyX, yStrike, rX, rZ);
+            if (m.pen < bestPen) { bestPen = m.pen; bestX = xTry; bestZ = zTry; }
+            return m;
+          };
+          _kZCands[0] = BLACK_KEY_FRONT_Z + rZ + 0.015;
+          _kZCands[1] = BLACK_KEY_FRONT_Z + rZ + 0.06;
+          _kZCands[2] = WHITE_APRON_MIN_Z + 0.05;
+          _kZCands[3] = zStrike;
+          _kZCands[4] = Math.min(maxFwdZ, zStrike + 0.08);
+          _kZCands[5] = Math.min(maxFwdZ, zStrike + 0.16);
+          _kZCands[6] = Math.min(maxFwdZ, zStrike + 0.26);
+          _kZCands[7] = Math.min(maxFwdZ, zStrike + 0.36);
+          _kZCands[8] = Math.max(KEY_BACK_Z + 0.24, zStrike - 0.05);
+          _kZCands[9] = Math.max(KEY_BACK_Z + 0.24, zStrike - 0.14);
+          _kZCands[10] = Math.max(KEY_BACK_Z + 0.24, zStrike - 0.24);
+          for (let zi = 0; zi < 11 && bestPen > 0.0114; zi++) {
+            const zTry = _kZCands[zi];
+            let xTry = xStrike;
+            cur = tryCandidate(xTry, zTry);
+            if (bestPen <= 0.0114 || cur.pen > 5.0) continue;
+            for (let sub = 0; sub < 5 && bestPen > 0.0114; sub++) {
+              const errX = cur.targetX - cur.refX;
+              if (Math.abs(errX) < 1e-4) break;
+              xTry = clampNumber(xTry + errX, keyX - maxShift, keyX + maxShift);
+              cur = tryCandidate(xTry, zTry);
+              if (cur.pen > 5.0) break;
+            }
+          }
+          if (bestPen > 0.0114) {
+            for (let zi = 0, zLim = box ? 5 : 3; zi < zLim && bestPen > 0.0114; zi++) {
+              for (let fi2 = 0; fi2 < ALLEY_FRACS_4.length && bestPen > 0.0114; fi2++) {
+                tryCandidate(keyX + ALLEY_FRACS_4[fi2] * maxShift, _kZCands[zi]);
+              }
+            }
+          }
+          if (bestPen > 0.0114 && !anyBlackActive) {
+            const savedPalmZ = outPalm.z, zApron = BLACK_KEY_FRONT_Z + rZ + 0.035;
+            for (let dzi = 0; dzi < ALLEY_DZ_PALM_CANDS.length && bestPen > 0.0114; dzi++) {
+              outPalm.z = Math.min(KEY_FRONT_Z + PALM_BASE_Z_OFFSET + 0.12, savedPalmZ + ALLEY_DZ_PALM_CANDS[dzi]);
+              for (let fi2 = 0; fi2 < ALLEY_FRACS_3.length && bestPen > 0.0114; fi2++) {
+                tryCandidate(keyX + ALLEY_FRACS_3[fi2] * maxShift, zApron);
+              }
+            }
+            if (bestPen > 0.0114) outPalm.z = savedPalmZ;
+          }
+          solveF(fi, bestX, yStrike, bestZ, true);
+          ch.lastKeyZ = ch.tipWorld.z;
+        }
+      }
+    } else {
+      const curve = idleFingerCurve(f, activeNotes);
+      _kTargetAligned.x = spec.j0Aligned.x + curve.dx * -sign;
+      _kTargetAligned.y = spec.j0Aligned.y + curve.dy;
+      _kTargetAligned.z = spec.j0Aligned.z + curve.dz;
+      solveFingerIK3Joint(spec, _kTargetAligned, false, sign, undefined, _kSolved);
+      writeChainWorldFromSolved(spec, outPalm, _kQuat, spreadX, ch);
+      ch.isActive = false;
+      ch.lastActiveMidi = null;
+    }
+  }
+
+  for (let fi = 0; fi < 5; fi++) {
+    const ch = outChains[fi];
+    if (ch.isActive) continue;
+    const f = ch.finger;
+    let loBound = -Infinity, hiBound = Infinity;
+    for (let k = fi - 1; k >= 0; k--) {
+      if (outChains[k].isActive) {
+        const bx = outChains[k].tipWorld.x + sign * MIN_ADJ_TIP_GAP_X;
+        if (sign === 1) { if (bx > loBound) loBound = bx; } else if (bx < hiBound) hiBound = bx;
+        break;
+      }
+    }
+    for (let k = fi + 1; k < 5; k++) {
+      if (outChains[k].isActive) {
+        const bx = outChains[k].tipWorld.x - sign * MIN_ADJ_TIP_GAP_X;
+        if (sign === 1) { if (bx < hiBound) hiBound = bx; } else if (bx > loBound) loBound = bx;
+        break;
+      }
+    }
+    let clampedX = ch.tipWorld.x;
+    if (loBound <= hiBound) clampedX = clampNumber(clampedX, loBound, hiBound);
+    else if (Number.isFinite(loBound) && Number.isFinite(hiBound)) clampedX = 0.5 * (loBound + hiBound);
+    let liftY = ch.tipWorld.y;
+    if (f !== 1) {
+      for (let k = 0; k < 5; k++) {
+        if (k === fi || !outChains[k].isActive) continue;
+        if (Math.abs(clampedX - outChains[k].tipWorld.x) < 0.28) {
+          const minLift = Math.max(outChains[k].tipWorld.y, outChains[k].j2World.y) + 0.19;
+          if (minLift > liftY) liftY = minLift;
+        }
+      }
+    }
+    if (f === 1 || Math.abs(clampedX - ch.tipWorld.x) > 1e-4 || Math.abs(liftY - ch.tipWorld.y) > 1e-4) {
+      solveF(fi, clampedX, liftY, ch.tipWorld.z, false, f === 1 ? Math.min(ACTIVE_MAX_SPLAY_RAD[f], 0.5585) : ACTIVE_MAX_SPLAY_RAD[f]);
+    }
+    for (let raised = 0; raised < 6; raised++) {
+      let maxPen = 0, worstK = -1;
+      for (let k = 0; k < 5; k++) {
+        if (k === fi || !outChains[k].isActive) continue;
+        const pen = maxFingerPairCapsulePen(ch, outChains[k], Math.abs(k - fi) === 1);
+        if (pen > maxPen) { maxPen = pen; worstK = k; }
+      }
+      if (maxPen <= 0.004) break;
+      const outDir = worstK >= 0 && fi < worstK ? -sign : sign;
+      solveF(fi, ch.tipWorld.x + outDir * 0.06, ch.tipWorld.y + maxPen + 0.08, ch.tipWorld.z - 0.04, false, ACTIVE_MAX_SPLAY_RAD[f]);
+    }
+    const sT = getKeySurfaceHeightAt(ch.tipWorld.x, ch.tipWorld.z, 0.08, 0.08);
+    if (sT > 0) ch.tipWorld.y = Math.max(ch.tipWorld.y, sT + FINGER_TIP_SKIN_RADIUS[f] + IDLE_HOVER_MARGIN);
+    const s2 = getKeySurfaceHeightAt(ch.j2World.x, ch.j2World.z, 0.07, 0.07);
+    if (s2 > 0) ch.j2World.y = Math.max(ch.j2World.y, s2 + FINGER_J2_SKIN_RADIUS[f] + 0.018);
+    const s1 = getKeySurfaceHeightAt(ch.j1World.x, ch.j1World.z, 0.07, 0.07);
+    if (s1 > 0) ch.j1World.y = Math.max(ch.j1World.y, s1 + FINGER_J1_SKIN_RADIUS[f] + 0.018);
+  }
+
+  for (let fi = 1; fi < 5; fi++) {
+    const prevC = outChains[fi - 1], curC = outChains[fi];
+    if (prevC.isActive && curC.isActive) continue;
+    const minGap = !prevC.isActive && !curC.isActive ? MIN_ADJ_TIP_GAP_X * 1.15 : MIN_ADJ_TIP_GAP_X;
+    if ((curC.tipWorld.x - prevC.tipWorld.x) * sign >= minGap) continue;
+    if (!curC.isActive) {
+      solveF(fi, prevC.tipWorld.x + sign * minGap, Math.max(curC.tipWorld.y, prevC.tipWorld.y + (!prevC.isActive ? 0.06 : 0.14)), curC.tipWorld.z, false, ACTIVE_MAX_SPLAY_RAD[curC.finger]);
+    } else if (!prevC.isActive) {
+      solveF(fi - 1, curC.tipWorld.x - sign * minGap, Math.max(prevC.tipWorld.y, curC.tipWorld.y + 0.14), prevC.tipWorld.z, false, ACTIVE_MAX_SPLAY_RAD[prevC.finger]);
+    }
+  }
+
+  return { spreadX, activeNotes };
+}
+
+/**
+ * Pure-TS feasible palm X interval where every active finger stays inside its anatomical splay cone.
+ * Shared by `TrajectoryPlanner` (precomputed tan LUT fast path) and `HandRenderer3D` (`zBias` & custom specs).
+ */
+export function computePureSplayConeInterval(
+  hand: Hand,
+  activeNotes: readonly Pick<NoteEvent, 'midi' | 'finger'>[],
+  spreadX: number,
+  yaw: number,
+  palmZ: number,
+  palmY: number,
+  out: SplayConeBounds = { loX: 0, hiX: 0 },
+  zBias = 0,
+  thumbBackMargin = 0.015,
+  fingerSpecs?: Readonly<Record<FingerNumber, FingerKinematicsSpec>>,
+): SplayConeBounds {
+  const specs = fingerSpecs ?? DEFAULT_HAND_FINGER_SPECS[hand];
+  const useLut = fingerSpecs === undefined;
+  let loX = -Infinity;
+  let hiX = Infinity;
+  const cosY = yaw === 0 ? 1 : Math.cos(yaw);
+  const sinY = yaw === 0 ? 0 : Math.sin(yaw);
+  for (let i = 0; i < activeNotes.length; i++) {
+    const n = activeNotes[i];
+    const f = n.finger;
+    const fSpec = specs[f];
+    if (!fSpec) continue;
+    const kSpec = getCachedKeySpecPure(n.midi);
+    const thumbCanGoDeep = isDeepThumbWhitePitchClass(n.midi);
+    const strikeY =
+      (kSpec.isBlack ? WHITE_KEY_TOP_Y + BLACK_KEY_HEIGHT : WHITE_KEY_TOP_Y) - 0.06 + ACTIVE_TIP_Y_PAD[f];
+    const keyFrontLim = kSpec.isBlack ? KEY_BACK_Z + BLACK_KEY_DEPTH - 0.055 : KEY_FRONT_Z - 0.05;
+    const keyBackLim = kSpec.isBlack
+      ? KEY_BACK_Z + 0.08
+      : f === 1 && !thumbCanGoDeep
+        ? BLACK_KEY_FRONT_Z + SIDE_CLIP_RZ[1] + thumbBackMargin
+        : KEY_BACK_Z + 0.24;
+    const strikeZ = kSpec.isBlack
+      ? zBias < 0
+        ? KEY_BACK_Z + BLACK_KEY_DEPTH * 0.24
+        : zBias > 0 || f === 1
+          ? KEY_BACK_Z + BLACK_KEY_DEPTH - 0.06
+          : KEY_BACK_Z + BLACK_KEY_DEPTH * 0.52
+      : zBias < 0
+        ? f === 1 && !thumbCanGoDeep
+          ? BLACK_KEY_FRONT_Z + 0.03
+          : KEY_BACK_Z + 0.26
+        : zBias > 0
+          ? KEY_FRONT_Z - 0.07
+          : KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
+    const j0xW = fSpec.j0Aligned.x * HAND_SCALE * spreadX;
+    const j0yW = fSpec.j0Aligned.y * HAND_SCALE;
+    const j0zW = fSpec.j0Aligned.z * HAND_SCALE;
+    const totalScene = (fSpec.lengths[0] + fSpec.lengths[1] + fSpec.lengths[2]) * HAND_SCALE;
+    const dy = strikeY - (palmY + j0yW);
+    const maxHoriz = Math.sqrt(Math.max(0.06, totalScene * 0.94 * (totalScene * 0.94) - dy * dy));
+    const j0zWorld = palmZ + j0zW * cosY - j0xW * sinY;
+    const dzFront = Math.max(0.20, j0zWorld - keyFrontLim);
+    const dzBack = Math.max(0.26, j0zWorld - keyBackLim);
+    const dzNominal = clampNumber(j0zWorld - strikeZ, dzFront, Math.min(dzBack, maxHoriz * 0.94));
+    const dzForLen = Math.min(dzNominal, maxHoriz * 0.90);
+    const maxLatLen = Math.sqrt(Math.max(0.04, maxHoriz * maxHoriz - dzForLen * dzForLen));
+    let tanLo: number;
+    let tanHi: number;
+    if (useLut) {
+      const idx = f * 2 + (kSpec.isBlack ? 1 : 0);
+      tanLo = SPLAY_TAN_LO[hand][idx];
+      tanHi = SPLAY_TAN_HI[hand][idx];
+    } else {
+      const cap = ACTIVE_MAX_SPLAY_RAD[f] - (kSpec.isBlack ? 0.025 : 0.042);
+      tanLo = Math.tan(Math.max(-1.26, fSpec.restYaw - cap));
+      tanHi = Math.tan(Math.min(1.26, fSpec.restYaw + cap));
+    }
+    const minDx = Math.max(-maxLatLen, dzNominal * tanLo) * spreadX;
+    const maxDx = Math.min(maxLatLen, dzNominal * tanHi) * spreadX;
+    const localZ = j0zW - dzNominal;
+    const relMinX = (j0xW + minDx) * cosY + localZ * sinY;
+    const relMaxX = (j0xW + maxDx) * cosY + localZ * sinY;
+    const loN = kSpec.x - Math.max(relMinX, relMaxX);
+    const hiN = kSpec.x - Math.min(relMinX, relMaxX);
+    if (loN > loX) loX = loN;
+    if (hiN < hiX) hiX = hiN;
+  }
+  out.loX = loX;
+  out.hiX = hiX;
+  return out;
+}
+
+/**
+ * Searches minimal palm spread & wrist yaw yielding a non-empty splay-cone interval for `activeNotes`.
+ */
+export function searchActiveYawCone(
+  hand: Hand,
+  activeNotes: readonly Pick<NoteEvent, 'midi' | 'finger'>[],
+  initSpreadX: number,
+  preferredZ: number,
+  preferredY: number,
+  out: SplayConeSearchResult = { loX: 0, hiX: 0, spreadX: initSpreadX, yaw: 0 },
+  zBias = 0,
+  thumbBackMargin = 0.015,
+): SplayConeSearchResult {
+  let spreadX = initSpreadX;
+  let prefYaw = 0;
+  computePureSplayConeInterval(hand, activeNotes, spreadX, prefYaw, preferredZ, preferredY, _kConeTmp, zBias, thumbBackMargin);
+  let coneLo = _kConeTmp.loX;
+  let coneHi = _kConeTmp.hiX;
+  if (coneLo > coneHi && spreadX < MAX_PALM_SPREAD_X) {
+    computePureSplayConeInterval(hand, activeNotes, MAX_PALM_SPREAD_X, prefYaw, preferredZ, preferredY, _kConeTmp, zBias, thumbBackMargin);
+    if (_kConeTmp.loX - _kConeTmp.hiX < coneLo - coneHi) {
+      spreadX = MAX_PALM_SPREAD_X;
+      coneLo = _kConeTmp.loX;
+      coneHi = _kConeTmp.hiX;
+    }
+  }
+  if (coneLo > coneHi && activeNotes.length >= 2) {
+    let bestGap = coneLo - coneHi;
+    let bestYaw = prefYaw;
+    let bestLo = coneLo;
+    let bestHi = coneHi;
+    for (let k = -12; k <= 12; k++) {
+      const candYaw = k * 0.02;
+      computePureSplayConeInterval(hand, activeNotes, spreadX, candYaw, preferredZ, preferredY, _kConeTmp, zBias, thumbBackMargin);
+      const gap = Math.max(0, _kConeTmp.loX - _kConeTmp.hiX);
+      if (
+        gap < bestGap - 1e-4 ||
+        (gap <= 1e-4 && bestGap <= 1e-4 && Math.abs(candYaw) < Math.abs(bestYaw))
+      ) {
+        bestGap = gap;
+        bestYaw = candYaw;
+        bestLo = _kConeTmp.loX;
+        bestHi = _kConeTmp.hiX;
+      }
+    }
+    if (bestGap <= 1e-4 && Math.abs(bestYaw) > 1e-4) {
+      let loY = 0;
+      let hiY = bestYaw;
+      for (let b = 0; b < 6; b++) {
+        const midY = 0.5 * (loY + hiY);
+        computePureSplayConeInterval(hand, activeNotes, spreadX, midY, preferredZ, preferredY, _kConeTmp, zBias, thumbBackMargin);
+        if (_kConeTmp.loX <= _kConeTmp.hiX) {
+          hiY = midY;
+          bestYaw = midY;
+          bestLo = _kConeTmp.loX;
+          bestHi = _kConeTmp.hiX;
+        } else {
+          loY = midY;
+        }
+      }
+    }
+    prefYaw = bestYaw;
+    coneLo = bestLo;
+    coneHi = bestHi;
+  }
+  out.loX = coneLo;
+  out.hiX = coneHi;
+  out.spreadX = spreadX;
+  out.yaw = prefYaw;
+  return out;
+}
+
+/**
+ * Computes maximum safe palm Y elevation so every active finger reaches its key pad without floating.
+ * Shared by `TrajectoryPlanner` (`reachFactor = 0.965, defaultCapOffset = 1.15`) and `HandRenderer3D` (`0.98, 1.38`).
+ */
+export function computeSafeActiveYMax(
+  hand: Hand,
+  activeNotes: readonly Pick<NoteEvent, 'midi' | 'finger'>[],
+  palmX: number,
+  palmZ: number,
+  spreadX: number,
+  yaw = 0,
+  zBias = 0,
+  reachFactor = 0.965,
+  defaultCapOffset = 1.15,
+  fingerSpecs?: Readonly<Record<FingerNumber, FingerKinematicsSpec>>,
+): number {
+  const floorY = WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET;
+  if (activeNotes.length === 0) return WHITE_KEY_TOP_Y + defaultCapOffset;
+  const specs = fingerSpecs ?? DEFAULT_HAND_FINGER_SPECS[hand];
+  let cap = WHITE_KEY_TOP_Y + defaultCapOffset;
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  for (let i = 0; i < activeNotes.length; i++) {
+    const n = activeNotes[i];
+    const f = n.finger;
+    const fSpec = specs[f];
+    if (!fSpec) continue;
+    const kSpec = getCachedKeySpecPure(n.midi);
+    const thumbCanGoDeep = isDeepThumbWhitePitchClass(n.midi);
+    const j0x = palmX + fSpec.j0Aligned.x * HAND_SCALE * spreadX * cosY + fSpec.j0Aligned.z * HAND_SCALE * sinY;
+    const j0z = palmZ - fSpec.j0Aligned.x * HAND_SCALE * spreadX * sinY + fSpec.j0Aligned.z * HAND_SCALE * cosY;
+    const keyFrontLim = kSpec.isBlack ? KEY_BACK_Z + BLACK_KEY_DEPTH - 0.075 : KEY_FRONT_Z - 0.05;
+    const keyBackLim = kSpec.isBlack
+      ? KEY_BACK_Z + 0.13
+      : f === 1 && !thumbCanGoDeep
+        ? BLACK_KEY_FRONT_Z + SIDE_CLIP_RZ[1] + 0.055
+        : KEY_BACK_Z + 0.24;
+    const nominalZ = kSpec.isBlack
+      ? f === 1
+        ? KEY_BACK_Z + BLACK_KEY_DEPTH - 0.07
+        : KEY_BACK_Z + BLACK_KEY_DEPTH * 0.52
+      : KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
+    const estTipZ =
+      zBias < 0
+        ? Math.max(keyBackLim, Math.min(keyFrontLim, j0z - 0.48))
+        : zBias > 0
+          ? Math.max(keyBackLim, Math.min(keyFrontLim, keyFrontLim - 0.04))
+          : clampNumber(nominalZ, keyBackLim, keyFrontLim);
+    const dWx = kSpec.x - j0x;
+    const dWz = estTipZ - j0z;
+    const dx = (dWx * cosY - dWz * sinY) / spreadX;
+    const dz = dWx * sinY + dWz * cosY;
+    const horizSq = dx * dx + dz * dz;
+    const totalScene = (fSpec.lengths[0] + fSpec.lengths[1] + fSpec.lengths[2]) * HAND_SCALE;
+    const maxR = totalScene * reachFactor;
+    const strikeY = (kSpec.isBlack ? WHITE_KEY_TOP_Y + BLACK_KEY_HEIGHT : WHITE_KEY_TOP_Y) - 0.085 + ACTIVE_TIP_Y_PAD[f];
+    const minCapFloor = floorY + (kSpec.isBlack ? 0.062 : 0);
+    if (horizSq >= maxR * maxR - 0.01) {
+      cap = Math.min(cap, minCapFloor);
+    } else {
+      const allowDy = Math.sqrt(maxR * maxR - horizSq);
+      const capY = Math.max(minCapFloor, strikeY + allowDy - fSpec.j0Aligned.y * HAND_SCALE);
+      if (capY < cap) cap = capY;
+    }
+  }
+  return Math.max(floorY, cap);
+}
+
+/**
+ * Pure-TS allowed palm Z interval `[minZ, maxZ]` matching `HandRenderer3D`'s min/max reach & splay Z bounds.
+ */
+export function computeAllowedPalmZRange(
+  hand: Hand,
+  activeNotes: readonly Pick<NoteEvent, 'midi' | 'finger'>[],
+  palmX: number,
+  palmY: number,
+  palmZ: number,
+  spreadX: number,
+  yaw: number,
+  reachOnly = false,
+  out: PalmZRangeResult = { minZ: KEY_BACK_Z + 0.85, maxZ: Infinity },
+  fingerSpecs?: Readonly<Record<FingerNumber, FingerKinematicsSpec>>,
+): PalmZRangeResult {
+  let minZ = KEY_BACK_Z + 0.85;
+  let maxZ = Infinity;
+  if (activeNotes.length === 0) {
+    out.minZ = minZ;
+    out.maxZ = maxZ;
+    return out;
+  }
+  const specs = fingerSpecs ?? DEFAULT_HAND_FINGER_SPECS[hand];
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  for (let i = 0; i < activeNotes.length; i++) {
+    const n = activeNotes[i];
+    const f = n.finger;
+    const fSpec = specs[f];
+    if (!fSpec) continue;
+    const kSpec = getCachedKeySpecPure(n.midi);
+    const thumbCanGoDeep = isDeepThumbWhitePitchClass(n.midi);
+    const keyFrontLim = kSpec.isBlack ? KEY_BACK_Z + BLACK_KEY_DEPTH - 0.065 : KEY_FRONT_Z - 0.055;
+    const keyBackLim = kSpec.isBlack
+      ? KEY_BACK_Z + 0.13
+      : f === 1 && !thumbCanGoDeep
+        ? BLACK_KEY_FRONT_Z + SIDE_CLIP_RZ[1] + 0.055
+        : KEY_BACK_Z + 0.24;
+    const strikeY = (kSpec.isBlack ? WHITE_KEY_TOP_Y + BLACK_KEY_HEIGHT : WHITE_KEY_TOP_Y) - 0.06 + ACTIVE_TIP_Y_PAD[f];
+    const j0xLocal = fSpec.j0Aligned.x * HAND_SCALE * spreadX;
+    const j0zLocal = fSpec.j0Aligned.z * HAND_SCALE;
+    const j0xW = palmX + j0xLocal * cosY + j0zLocal * sinY;
+    const j0zRot = j0zLocal * cosY - j0xLocal * sinY;
+    const j0zW = palmZ + j0zRot;
+    const dy = strikeY - (palmY + fSpec.j0Aligned.y * HAND_SCALE);
+    const totalScene = (fSpec.lengths[0] + fSpec.lengths[1] + fSpec.lengths[2]) * HAND_SCALE;
+
+    // Max Z bound
+    const dWx = kSpec.x - j0xW;
+    const dWz = keyFrontLim - j0zW;
+    const dxMax = (dWx * cosY - dWz * sinY) / spreadX;
+    const maxR = totalScene * 0.98;
+    const maxDz = Math.sqrt(Math.max(0.04, maxR * maxR - dxMax * dxMax - dy * dy));
+    const allowedZ = keyFrontLim - j0zRot + maxDz;
+    if (allowedZ < maxZ) maxZ = allowedZ;
+
+    // Min Z bound
+    const minR = totalScene * (fSpec.isThumb ? 0.80 : 0.72);
+    const minDzHard = kSpec.isBlack ? 0.36 : 0.28;
+    const minDzReach = Math.max(minDzHard, Math.sqrt(Math.max(0.04, minR * minR - dy * dy)));
+    let needDz = minDzReach;
+    if (!reachOnly) {
+      const dxLocal = ((kSpec.x - j0xW) * cosY) / spreadX;
+      const splayCap = ACTIVE_MAX_SPLAY_RAD[f] - 0.025;
+      const yawLo = Math.max(-1.24, fSpec.restYaw - splayCap);
+      const yawHi = Math.min(1.24, fSpec.restYaw + splayCap);
+      let minDzSplay = 0;
+      if (dxLocal > 0.015 && yawHi > 0.06) {
+        minDzSplay = dxLocal / Math.tan(yawHi);
+      } else if (dxLocal < -0.015 && yawLo < -0.06) {
+        minDzSplay = -dxLocal / Math.tan(-yawLo);
+      }
+      const maxDzCap = Math.sqrt(Math.max(0.04, totalScene * 0.88 * (totalScene * 0.88) - dy * dy));
+      needDz = Math.max(minDzReach, Math.min(maxDzCap, minDzSplay));
+    }
+    const floorZ = keyBackLim - j0zRot + needDz;
+    if (floorZ > minZ) minZ = floorZ;
+  }
+  out.minZ = minZ;
+  out.maxZ = maxZ;
+  return out;
 }

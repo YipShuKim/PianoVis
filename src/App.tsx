@@ -108,7 +108,7 @@ import {
 import { AppPreferencesProvider } from './i18n';
 
 const VALID_CATEGORIES = new Set<CategoryFilter>(['all', 'beginner', 'etude', 'classical', 'modern', 'ost', 'pop']);
-const VALID_GROUPS = new Set<GroupByMode>(['category', 'difficulty', 'key', 'artist']);
+const VALID_GROUPS = new Set<GroupByMode>(['none', 'category', 'difficulty', 'key', 'artist']);
 const VALID_KEYS = new Set<KeyFilter>(['all', 'natural', 'sharp', 'flat']);
 const VALID_SORTS = new Set<SortByMode>([
   'popular',
@@ -190,7 +190,7 @@ function buildHomeUrl(
           : '/';
   const params = new URLSearchParams();
   if (filters.category !== 'all') params.set('cat', filters.category);
-  if (filters.groupBy !== 'category') params.set('group', filters.groupBy);
+  if (filters.groupBy !== 'none') params.set('group', filters.groupBy);
   if (filters.difficulty !== 'all') params.set('diff', String(filters.difficulty));
   if (filters.keyFilter !== 'all') params.set('key', filters.keyFilter);
   if (filters.sortBy !== 'popular') params.set('sort', filters.sortBy);

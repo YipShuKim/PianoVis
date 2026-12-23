@@ -94,7 +94,7 @@ import { prefetchPageScores, prefetchSingleScore } from '../utils/modulePreload'
 import { APP_VERSION, getVersionTagUrl } from '../utils/appVersion';
 
 export type CategoryFilter = 'all' | SongCategory;
-export type GroupByMode = 'category' | 'difficulty' | 'key' | 'artist';
+export type GroupByMode = 'none' | 'category' | 'difficulty' | 'key' | 'artist';
 export type DifficultyFilter = 'all' | DifficultyTier | DifficultyGrade;
 export type KeyFilter = 'all' | 'natural' | 'sharp' | 'flat';
 export type SortByMode =
@@ -119,7 +119,7 @@ export interface HomeFilterState {
 
 export const DEFAULT_HOME_FILTERS: HomeFilterState = {
   category: 'all',
-  groupBy: 'category',
+  groupBy: 'none',
   difficulty: 'all',
   keyFilter: 'all',
   sortBy: 'popular',
@@ -156,12 +156,14 @@ const GITHUB_REPO_URL = 'https://github.com/ypwhs/PianoVis';
 
 const GROUP_MODE_LABELS_BY_LANG: Record<AppLanguage, Record<GroupByMode, string>> = {
   zh: {
+    none: '不分区',
     category: '按类型分区',
     difficulty: '按难度分区',
     key: '按调号分区',
     artist: '按歌手/作曲家分区',
   },
   en: {
+    none: 'Unified',
     category: 'By Category',
     difficulty: 'By Difficulty',
     key: 'By Key',
@@ -210,6 +212,7 @@ const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
 ];
 
 const GROUP_MODE_OPTIONS: { value: GroupByMode; label: string }[] = [
+  { value: 'none', label: '不分区' },
   { value: 'category', label: '按类型分区' },
   { value: 'difficulty', label: '按难度分区' },
   { value: 'key', label: '按调号分区' },
@@ -1373,6 +1376,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, [categoryFilter, showArtistBar, artistFilter, difficultyFilter, keyFilter, query, entryMetaMap]);
 
   const allSections = useMemo<SongSection[]>(() => {
+    if (groupBy === 'none') return [];
     if (groupBy === 'category') {
       const order: SongCategory[] = ['beginner', 'etude', 'classical', 'modern', 'ost', 'pop'];
       return order
@@ -1460,7 +1464,13 @@ export const HomePage: React.FC<HomePageProps> = ({
   const pageStartIdx = (safePage - 1) * PAGE_SIZE;
   const pageEndIdx = Math.min(orderedCount, pageStartIdx + PAGE_SIZE);
 
+  const flatPagedSongs = useMemo<SongCatalogEntry[]>(() => {
+    if (groupBy !== 'none') return [];
+    return filteredSongs.slice().sort(compareSongs).slice(pageStartIdx, pageEndIdx);
+  }, [filteredSongs, groupBy, compareSongs, pageStartIdx, pageEndIdx]);
+
   const sections = useMemo<SongSection[]>(() => {
+    if (groupBy === 'none') return [];
     if (orderedCount <= PAGE_SIZE) return allSections;
     const flatOrdered: SongCatalogEntry[] = [];
     for (const sec of allSections) {
@@ -1477,11 +1487,20 @@ export const HomePage: React.FC<HomePageProps> = ({
         items: sec.items.filter((item) => pageIds.has(item.id)),
       }))
       .filter((sec) => sec.items.length > 0);
-  }, [allSections, orderedCount, pageStartIdx, pageEndIdx]);
+  }, [groupBy, allSections, orderedCount, pageStartIdx, pageEndIdx]);
 
   const pageScoreUrls = useMemo<string[]>(() => {
     const seen = new Set<string>();
     const urls: string[] = [];
+    if (groupBy === 'none') {
+      for (const item of flatPagedSongs) {
+        if (!item.scoreUrl || seen.has(item.scoreUrl)) continue;
+        seen.add(item.scoreUrl);
+        urls.push(item.scoreUrl);
+        if (urls.length >= PAGE_SIZE) return urls;
+      }
+      return urls;
+    }
     for (const sec of sections) {
       for (const item of sec.items) {
         if (!item.scoreUrl || seen.has(item.scoreUrl)) continue;
@@ -1491,7 +1510,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       }
     }
     return urls;
-  }, [sections]);
+  }, [groupBy, flatPagedSongs, sections]);
 
   const pageScoreUrlsKey = pageScoreUrls.join('|');
   const isSearchActive = query.trim().length > 0;
@@ -1523,13 +1542,14 @@ export const HomePage: React.FC<HomePageProps> = ({
     keyFilter !== 'all' ||
     artistFilter !== 'all' ||
     sortBy !== 'popular' ||
+    groupBy !== 'none' ||
     query.trim().length > 0;
 
   const drawerActiveCount =
     (difficultyFilter !== 'all' ? 1 : 0) +
     (keyFilter !== 'all' ? 1 : 0) +
     (sortBy !== 'popular' ? 1 : 0) +
-    (groupBy !== 'category' ? 1 : 0);
+    (groupBy !== 'none' ? 1 : 0);
 
   const handleResetFilters = useCallback(() => {
     if (onFiltersChange) onFiltersChange(DEFAULT_HOME_FILTERS);
@@ -2523,7 +2543,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <Loader2 size={20} className="spin-icon" aria-hidden="true" />
               <p>{t.home.loading}</p>
             </div>
-          ) : (isAltInstrument ? pagedAltSongs.length === 0 : sections.length === 0) ? (
+          ) : (isAltInstrument ? pagedAltSongs.length === 0 : groupBy === 'none' ? flatPagedSongs.length === 0 : sections.length === 0) ? (
             <div className="empty-catalog-state">
               <p>{t.home.noMatches}</p>
               <button type="button" className="play-cta" onClick={handleResetFilters}>
@@ -2575,6 +2595,26 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onSelect={(item) => onSelectDrumSong?.(item)}
                 />
               ))}
+            </div>
+          ) : groupBy === 'none' ? (
+            <div className="song-grid">
+              {flatPagedSongs.map((entry) => {
+                const meta = entryMetaMap.get(entry.id);
+                return (
+                  <SongCard
+                    key={entry.id}
+                    entry={entry}
+                    estSeconds={meta?.estSeconds ?? getEstimatedSeconds(entry)}
+                    aliasLine={meta?.aliasLine ?? ''}
+                    lang={lang}
+                    enMeta={englishMetaMap?.[entry.id]}
+                    playCount={playCounts?.[entry.id]?.count ?? 0}
+                    isLoading={loadingSongId === entry.id}
+                    disabled={false}
+                    onSelectSong={onSelectSong}
+                  />
+                );
+              })}
             </div>
           ) : (
             <div className="catalog-sections">

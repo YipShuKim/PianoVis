@@ -6,6 +6,7 @@
  *  - Play history sanitization, deduplication window, and corrupted localStorage resilience
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -26,6 +27,7 @@ async function loadCoreModules() {
         export * as musicTheory from './utils/musicTheory';
         export * as difficulty from './utils/difficulty';
         export * as playHistory from './utils/playHistory';
+        export * as songPopularity from './data/songPopularity';
       `,
     },
     bundle: true,
@@ -189,4 +191,63 @@ test('playHistory handles missing/corrupted storage and deduplicates rapid repea
     if (prevWindow === undefined) delete globalThis.window;
     else globalThis.window = prevWindow;
   }
+});
+
+test('default home popularity ranking spans all categories and applies user click counts globally and per category', () => {
+  const catalog = core.songCatalog.SONG_CATALOG;
+  const { getSongPopularity } = core.songPopularity;
+  const { computeClickBoost } = core.playHistory;
+
+  const rank = (entries, playCounts = {}) =>
+    entries.slice().sort((a, b) => {
+      const recA = playCounts[a.id];
+      const recB = playCounts[b.id];
+      const countA = recA?.count ?? 0;
+      const countB = recB?.count ?? 0;
+      const lastA = recA?.lastPlayedAt ?? 0;
+      const lastB = recB?.lastPlayedAt ?? 0;
+      const effDiff =
+        getSongPopularity(b) + computeClickBoost(countB) -
+        (getSongPopularity(a) + computeClickBoost(countA));
+      return effDiff || countB - countA || lastB - lastA || a.difficulty - b.difficulty;
+    });
+
+  // Page 1 (top 100) across ALL songs must include >= 5 distinct categories, never just beginner
+  const top100 = rank(catalog).slice(0, 100);
+  const top100Categories = new Set(top100.map((s) => s.category));
+  assert.ok(
+    top100Categories.size >= 5,
+    `Expected top 100 global songs to cover >= 5 categories, got ${[...top100Categories].join(', ')}`,
+  );
+  assert.ok(top100Categories.has('classical'));
+  assert.ok(top100Categories.has('pop'));
+  assert.ok(top100Categories.has('beginner'));
+
+  // User click count elevates a lower-ranked etude/classical song to #1 in global "all" view
+  const clickedEtude = catalog.find((s) => s.category === 'etude' && getSongPopularity(s) < 70);
+  assert.ok(clickedEtude, 'Expected an etude song with popularity < 70');
+  const playCounts = { [clickedEtude.id]: { count: 15, lastPlayedAt: Date.now() } };
+  const globalBoosted = rank(catalog, playCounts);
+  assert.equal(globalBoosted[0].id, clickedEtude.id);
+
+  // Restricting to a specific category keeps only that category while honoring user clicks
+  const classicalOnly = rank(
+    catalog.filter((s) => s.category === 'classical'),
+    playCounts,
+  );
+  assert.ok(classicalOnly.length > 0);
+  assert.ok(classicalOnly.every((s) => s.category === 'classical'));
+  const etudeOnly = rank(
+    catalog.filter((s) => s.category === 'etude'),
+    playCounts,
+  );
+  assert.equal(etudeOnly[0].id, clickedEtude.id);
+
+  // Default HomePage filter is unpartitioned ('none') and App.tsx accepts/omits it cleanly in URL
+  const homeSrc = fs.readFileSync(new URL('../src/components/HomePage.tsx', import.meta.url), 'utf8');
+  const appSrc = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(homeSrc, /export type GroupByMode = 'none' \| 'category'/);
+  assert.match(homeSrc, /DEFAULT_HOME_FILTERS[\s\S]*?groupBy:\s*'none'/);
+  assert.match(appSrc, /VALID_GROUPS = new Set<GroupByMode>\(\['none', 'category'/);
+  assert.match(appSrc, /if \(filters\.groupBy !== 'none'\) params\.set\('group', filters\.groupBy\)/);
 });

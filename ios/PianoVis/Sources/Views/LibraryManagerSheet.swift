@@ -64,6 +64,7 @@ struct LibraryManagerSheet: View {
                     }
 
                     currentLibrarySection
+                    iCloudSyncSection
                     importLibrarySection
                     importMidiSection
 
@@ -330,6 +331,156 @@ struct LibraryManagerSheet: View {
                 .strokeBorder(theme.borderSubtle, lineWidth: 0.7)
         )
     }
+
+    // MARK: - Section 1.5: iCloud Sync
+
+    private var iCloudSyncSection: some View {
+        let badge: (text: String, color: Color, icon: String) = {
+            switch appVM.iCloudSyncState {
+            case .unavailable:
+                return (
+                    isEnglish ? "Not Signed In" : "未登录 iCloud",
+                    theme.textMuted,
+                    "icloud.slash"
+                )
+            case .idle:
+                return (
+                    isEnglish ? "Ready" : "已就绪",
+                    theme.gold,
+                    "icloud"
+                )
+            case .syncing:
+                return (
+                    isEnglish ? "Syncing…" : "同步中…",
+                    theme.goldBright,
+                    "arrow.triangle.2.circlepath.icloud"
+                )
+            case .synced:
+                return (
+                    isEnglish ? "Synced" : "已自动同步",
+                    theme.emerald,
+                    "checkmark.icloud.fill"
+                )
+            case .error:
+                return (
+                    isEnglish ? "Sync Issue" : "同步异常",
+                    theme.rose,
+                    "exclamationmark.icloud.fill"
+                )
+            }
+        }()
+
+        let isSyncing: Bool = {
+            if case .syncing = appVM.iCloudSyncState { return true }
+            return false
+        }()
+
+        return sectionCard(title: isEnglish ? "iCloud Sync" : "iCloud 云同步") {
+            HStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Image(systemName: badge.icon)
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(badge.text)
+                        .font(.system(size: 11, weight: .bold))
+                }
+                .foregroundColor(badge.color)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(badge.color.opacity(0.14)))
+                .overlay(Capsule().strokeBorder(badge.color.opacity(0.35), lineWidth: 0.8))
+
+                Spacer(minLength: 4)
+
+                if let lastDate = appVM.lastICloudSyncDate {
+                    Text(Self.syncTimeFormatter.string(from: lastDate))
+                        .font(PianoFont.mono(10.5, weight: .medium))
+                        .foregroundColor(theme.textMuted)
+                }
+            }
+
+            if case .syncing(let progress, let detailZh, let detailEn) = appVM.iCloudSyncState {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(isEnglish ? detailEn : detailZh)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundColor(theme.goldBright)
+                    if let progress {
+                        ProgressView(value: progress)
+                            .tint(theme.goldBright)
+                    } else {
+                        ProgressView()
+                            .tint(theme.goldBright)
+                    }
+                }
+            } else if case .error(let msg) = appVM.iCloudSyncState {
+                Text(msg)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(theme.rose)
+            }
+
+            Text(
+                isEnglish
+                    ? "Like GarageBand, your imported libraries, MIDI pieces, settings, and play counts automatically sync across devices signed in with the same Apple ID. You can also drop files into Files → iCloud Drive → PianoVis."
+                    : "与库乐队体验一致：已导入的曲库、本地 MIDI、演奏设置与播放次数会在同一 Apple ID 的设备间及换机时自动同步，也可在「文件 → iCloud 云盘 → PianoVis」中查看或直接拖入文件。"
+            )
+            .font(.system(size: 11.5))
+            .lineSpacing(3)
+            .foregroundColor(theme.textSecondary)
+
+            Divider().overlay(theme.borderSubtle)
+
+            Toggle(
+                isOn: Binding(
+                    get: { appVM.iCloudLibrarySyncEnabled },
+                    set: { next in
+                        HapticsManager.selection()
+                        appVM.setICloudLibrarySyncEnabled(next)
+                    }
+                )
+            ) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isEnglish ? "Sync External Library via iCloud" : "通过 iCloud 同步外部曲库")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(theme.textPrimary)
+                    Text(isEnglish ? "Disable to save iCloud Drive space; settings & MIDI still sync" : "关闭可节省云盘空间，仍保留设置与 MIDI 同步")
+                        .font(.system(size: 11))
+                        .foregroundColor(theme.textMuted)
+                }
+            }
+            .tint(theme.gold)
+
+            Button {
+                HapticsManager.selection()
+                appVM.triggerICloudSyncNow()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(isEnglish ? "Sync Now" : "立即同步")
+                        .font(.system(size: 12.5, weight: .bold))
+                }
+                .foregroundColor(theme.goldBright)
+                .frame(maxWidth: .infinity)
+                .frame(height: 36)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(theme.goldSoft.opacity(0.8))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(theme.borderGold.opacity(0.7), lineWidth: 0.8)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(!appVM.isICloudAvailable || isSyncing)
+            .opacity((!appVM.isICloudAvailable || isSyncing) ? 0.5 : 1.0)
+        }
+    }
+
+    private static let syncTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MM-dd HH:mm"
+        return formatter
+    }()
 
     // MARK: - Section 2: Import External Library
 

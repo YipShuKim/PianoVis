@@ -397,6 +397,16 @@ struct SettingsSheet: View {
                     .background(Capsule().fill(badgeColor.opacity(0.14)))
             }
 
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(iCloudStatusColor)
+                    .frame(width: 7, height: 7)
+                Text(iCloudStatusText)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundColor(theme.textSecondary)
+                Spacer()
+            }
+
             Button {
                 HapticsManager.selection()
                 showLibraryManager = true
@@ -736,6 +746,30 @@ struct SettingsSheet: View {
                 .buttonStyle(.plain)
         } else {
             chip
+        }
+    }
+
+    private var iCloudStatusColor: Color {
+        switch appVM.iCloudSyncState {
+        case .synced: return theme.emerald
+        case .syncing, .idle: return theme.goldBright
+        case .error: return theme.rose
+        case .unavailable: return theme.textMuted
+        }
+    }
+
+    private var iCloudStatusText: String {
+        switch appVM.iCloudSyncState {
+        case .synced:
+            return isEnglish ? "iCloud: Synced across devices" : "iCloud：已开启换机与跨设备自动同步"
+        case .syncing:
+            return isEnglish ? "iCloud: Syncing…" : "iCloud：正在同步…"
+        case .idle:
+            return isEnglish ? "iCloud: Ready" : "iCloud：已就绪"
+        case .error:
+            return isEnglish ? "iCloud: Sync issue" : "iCloud：同步异常"
+        case .unavailable:
+            return isEnglish ? "iCloud: Not signed in (device backup only)" : "iCloud：未登录（仅随整机备份保留）"
         }
     }
 

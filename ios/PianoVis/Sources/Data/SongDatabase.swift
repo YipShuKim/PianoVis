@@ -99,6 +99,14 @@ public final class SongDatabase: @unchecked Sendable {
         return bundleDatabaseURL()
     }
 
+    public static func setExternalLibraryBackupExclusion(_ excluded: Bool) {
+        var url = externalLibraryDatabaseURL()
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = excluded
+        try? url.setResourceValues(values)
+    }
+
     public static func defaultDatabaseURL() -> URL? {
         activeDatabaseURL()
     }

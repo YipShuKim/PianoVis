@@ -391,6 +391,7 @@ public final class LibraryManager: @unchecked Sendable {
                 )
             }
 
+            try Self.ensureDeleteJournalMode(at: stagedURL)
             try Self.atomicallyInstallDatabase(from: stagedURL, to: activeURL)
             SongDatabase.shared.reloadActiveDatabase()
 
@@ -439,6 +440,7 @@ public final class LibraryManager: @unchecked Sendable {
                 sourceURL: normalizedSource
             )
 
+            try Self.ensureDeleteJournalMode(at: mergeWorkURL)
             try Self.atomicallyInstallDatabase(from: mergeWorkURL, to: activeURL)
             SongDatabase.shared.reloadActiveDatabase()
 
@@ -535,15 +537,23 @@ public final class LibraryManager: @unchecked Sendable {
         session?.invalidateAndCancel()
     }
 
-    // MARK: - Reset
+    // MARK: - Reset & Cloud Snapshot Installation
 
-    public func resetToBuiltInLibrary() throws {
+    public func installSyncedSnapshot(from url: URL, sourceURL: String? = nil) throws -> LibraryImportResult {
+        try importLocalFile(from: url, mode: .replace, sourceURL: sourceURL)
+    }
+
+    public func removeExternalLibraryOnly() throws {
         operationLock.lock()
         defer { operationLock.unlock() }
 
         let activeURL = SongDatabase.externalLibraryDatabaseURL()
         Self.removeDatabaseAndSidecars(at: activeURL)
         SongDatabase.shared.reloadActiveDatabase()
+    }
+
+    public func resetToBuiltInLibrary() throws {
+        try removeExternalLibraryOnly()
     }
 
     // MARK: - Download Helpers
@@ -1459,6 +1469,13 @@ public final class LibraryManager: @unchecked Sendable {
 
     private static func ensureWritable(at url: URL) {
         try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+    }
+
+    private static func ensureDeleteJournalMode(at url: URL) throws {
+        let db = try openHandle(at: url, flags: SQLITE_OPEN_READWRITE)
+        defer { sqlite3_close_v2(db) }
+        try execute(db: db, sql: "PRAGMA wal_checkpoint(TRUNCATE);")
+        try execute(db: db, sql: "PRAGMA journal_mode = DELETE;")
     }
 
     private static func removeSidecars(at dbURL: URL) {

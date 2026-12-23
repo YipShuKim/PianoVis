@@ -19,6 +19,7 @@
 		F959346036B3E75C829F7E9E /* SolfegeVoiceEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7ADB0B88905538CE16F419F /* SolfegeVoiceEngine.swift */; };
 		C9597D83BD2C6EE10A6915F7 /* CatalogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98CC8A02C11CCA67F3417886 /* CatalogStore.swift */; };
 		71FB88DD89E2AC3912063AAF /* ChordSymbolLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 460F40F77C02C178208A77EF /* ChordSymbolLookup.swift */; };
+		823E3FB906E154A591A0513F /* ICloudSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CB506C8657E88DEB5E6F8A9 /* ICloudSyncManager.swift */; };
 		54BAA84D2C7B75FB60B5A676 /* ImportedSongStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36AE1673C243EB54A7D0538D /* ImportedSongStore.swift */; };
 		CD95A0CC607F705177602340 /* LibraryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E89A148FFD38124B42C27753 /* LibraryManager.swift */; };
 		77D4F1F0139756F58739DDB5 /* MidiFileParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = D098DEE609584A8DEF3E410F /* MidiFileParser.swift */; };
@@ -65,6 +66,7 @@
 		A7ADB0B88905538CE16F419F /* SolfegeVoiceEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SolfegeVoiceEngine.swift"; sourceTree = "<group>"; };
 		98CC8A02C11CCA67F3417886 /* CatalogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CatalogStore.swift"; sourceTree = "<group>"; };
 		460F40F77C02C178208A77EF /* ChordSymbolLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChordSymbolLookup.swift"; sourceTree = "<group>"; };
+		2CB506C8657E88DEB5E6F8A9 /* ICloudSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ICloudSyncManager.swift"; sourceTree = "<group>"; };
 		36AE1673C243EB54A7D0538D /* ImportedSongStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImportedSongStore.swift"; sourceTree = "<group>"; };
 		E89A148FFD38124B42C27753 /* LibraryManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryManager.swift"; sourceTree = "<group>"; };
 		D098DEE609584A8DEF3E410F /* MidiFileParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MidiFileParser.swift"; sourceTree = "<group>"; };
@@ -90,6 +92,7 @@
 		B041383C2777D76E05F26C94 /* SongCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongCardView.swift"; sourceTree = "<group>"; };
 		66964E217E898DDB3C209C8C /* SongInfoSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongInfoSheet.swift"; sourceTree = "<group>"; };
 		A60033A013882B675CCF344C /* VisualizerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VisualizerView.swift"; sourceTree = "<group>"; };
+		98BEB8E5A1F89EC8D48B7A26 /* PianoVis.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PianoVis.entitlements; sourceTree = "<group>"; };
 		B714AE17F5D767B2D922EC4C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FCB24FEA60EE0B8304C26869 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		21A3ABBE21439CE0FDDF0227 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -131,6 +134,7 @@
 				98B1BCAB6C93EA2FF04FC22D /* LaunchScreen.storyboard */,
 				99630C4B0E2811873DCC0280 /* InfoPlist.strings */,
 				21A3ABBE21439CE0FDDF0227 /* PrivacyInfo.xcprivacy */,
+				98BEB8E5A1F89EC8D48B7A26 /* PianoVis.entitlements */,
 				B714AE17F5D767B2D922EC4C /* Info.plist */,
 			);
 			path = PianoVis;
@@ -203,6 +207,7 @@
 			children = (
 				98CC8A02C11CCA67F3417886,
 				460F40F77C02C178208A77EF,
+				2CB506C8657E88DEB5E6F8A9,
 				36AE1673C243EB54A7D0538D,
 				E89A148FFD38124B42C27753,
 				D098DEE609584A8DEF3E410F,
@@ -348,6 +353,7 @@
 				F959346036B3E75C829F7E9E /* SolfegeVoiceEngine.swift in Sources */,
 				C9597D83BD2C6EE10A6915F7 /* CatalogStore.swift in Sources */,
 				71FB88DD89E2AC3912063AAF /* ChordSymbolLookup.swift in Sources */,
+				823E3FB906E154A591A0513F /* ICloudSyncManager.swift in Sources */,
 				54BAA84D2C7B75FB60B5A676 /* ImportedSongStore.swift in Sources */,
 				CD95A0CC607F705177602340 /* LibraryManager.swift in Sources */,
 				77D4F1F0139756F58739DDB5 /* MidiFileParser.swift in Sources */,
@@ -446,6 +452,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = W26WBSVK66;
@@ -476,6 +483,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = W26WBSVK66;

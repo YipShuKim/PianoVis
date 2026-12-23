@@ -1,26 +1,27 @@
+import CryptoKit
 import Foundation
 
-private struct StoredPreviewNote: Codable {
-    let xNorm: Float
-    let widthNorm: Float
-    let midi: UInt8
-    let isRightHand: Bool
-    let isLead: Bool
-    let velocityTier: UInt8
+public struct StoredPreviewNotePayload: Codable, Sendable {
+    public let xNorm: Float
+    public let widthNorm: Float
+    public let midi: UInt8
+    public let isRightHand: Bool
+    public let isLead: Bool
+    public let velocityTier: UInt8
 }
 
-private struct StoredSongPreview: Codable {
-    let songId: String
-    let startSec: Float
-    let endSec: Float
-    let totalSec: Float
-    let beatsPerMeasure: Float
-    let startBeat: Float
-    let endBeat: Float
-    let pickupBeats: Float
-    let minMidi: UInt8
-    let maxMidi: UInt8
-    let notes: [StoredPreviewNote]
+public struct StoredSongPreviewPayload: Codable, Sendable {
+    public let songId: String
+    public let startSec: Float
+    public let endSec: Float
+    public let totalSec: Float
+    public let beatsPerMeasure: Float
+    public let startBeat: Float
+    public let endBeat: Float
+    public let pickupBeats: Float
+    public let minMidi: UInt8
+    public let maxMidi: UInt8
+    public let notes: [StoredPreviewNotePayload]
 
     init(from preview: SongPreview) {
         songId = preview.songId
@@ -34,7 +35,7 @@ private struct StoredSongPreview: Codable {
         minMidi = preview.minMidi
         maxMidi = preview.maxMidi
         notes = preview.notes.map {
-            StoredPreviewNote(
+            StoredPreviewNotePayload(
                 xNorm: $0.xNorm,
                 widthNorm: $0.widthNorm,
                 midi: $0.midi,
@@ -102,13 +103,20 @@ public final class ImportedSongStore: @unchecked Sendable {
         return cachedEntries
     }
 
+    public func allSongIds() -> Set<String> {
+        lock.lock()
+        defer { lock.unlock() }
+        loadIfNeededLocked()
+        return Set(cachedEntries.map(\.id))
+    }
+
     public func save(_ parsed: ParsedMidiImport) throws {
         try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         let scoreData = try encoder.encode(parsed.score)
         try scoreData.write(to: scoreURL(for: parsed.entry.id), options: .atomic)
 
-        let previewData = try encoder.encode(StoredSongPreview(from: parsed.preview))
+        let previewData = try encoder.encode(StoredSongPreviewPayload(from: parsed.preview))
         try previewData.write(to: previewURL(for: parsed.entry.id), options: .atomic)
 
         lock.lock()
@@ -120,6 +128,63 @@ public final class ImportedSongStore: @unchecked Sendable {
         if let indexData = try? encoder.encode(cachedEntries) {
             try? indexData.write(to: indexURL, options: .atomic)
         }
+    }
+
+    public func exportPackage(id: String) -> CloudMidiPackage? {
+        lock.lock()
+        loadIfNeededLocked()
+        let entry = cachedEntries.first(where: { $0.id == id })
+        lock.unlock()
+        guard let entry else { return nil }
+
+        guard let scoreData = try? Data(contentsOf: scoreURL(for: id)),
+              let score = try? JSONDecoder().decode(SongScore.self, from: scoreData),
+              let previewData = try? Data(contentsOf: previewURL(for: id)),
+              let preview = try? JSONDecoder().decode(StoredSongPreviewPayload.self, from: previewData) else {
+            return nil
+        }
+
+        let attrs = try? FileManager.default.attributesOfItem(atPath: scoreURL(for: id).path)
+        let mtime = (attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? Date().timeIntervalSince1970
+        let hash = SHA256.hash(data: scoreData).map { String(format: "%02x", $0) }.joined()
+
+        return CloudMidiPackage(
+            schemaVersion: 1,
+            id: id,
+            updatedAtMs: Int64((mtime * 1000.0).rounded()),
+            contentHash: hash,
+            entry: entry,
+            score: score,
+            preview: preview
+        )
+    }
+
+    public func saveFromCloud(_ package: CloudMidiPackage) throws {
+        try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        let scoreData = try encoder.encode(package.score)
+        try scoreData.write(to: scoreURL(for: package.id), options: .atomic)
+
+        let previewData = try encoder.encode(package.preview)
+        try previewData.write(to: previewURL(for: package.id), options: .atomic)
+
+        let restoredDate = Date(timeIntervalSince1970: Double(package.updatedAtMs) / 1000.0)
+        try? FileManager.default.setAttributes([.modificationDate: restoredDate], ofItemAtPath: scoreURL(for: package.id).path)
+
+        let preview = package.preview.toSongPreview()
+        lock.lock()
+        defer { lock.unlock() }
+        loadIfNeededLocked()
+        cachedEntries.removeAll { $0.id == package.id }
+        cachedEntries.insert(package.entry, at: 0)
+        cachedPreviews[package.id] = preview
+        if let indexData = try? encoder.encode(cachedEntries) {
+            try? indexData.write(to: indexURL, options: .atomic)
+        }
+    }
+
+    public func deleteFromCloud(id: String) {
+        delete(id: id)
     }
 
     public func loadScore(id: String) throws -> SongScore {
@@ -135,7 +200,7 @@ public final class ImportedSongStore: @unchecked Sendable {
             return cached
         }
         guard let data = try? Data(contentsOf: previewURL(for: songId)),
-              let stored = try? JSONDecoder().decode(StoredSongPreview.self, from: data) else {
+              let stored = try? JSONDecoder().decode(StoredSongPreviewPayload.self, from: data) else {
             return nil
         }
         let preview = stored.toSongPreview()

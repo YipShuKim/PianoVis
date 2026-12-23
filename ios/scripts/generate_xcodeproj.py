@@ -101,6 +101,12 @@ def generate_pbxproj() -> str:
         source_build_entries.append(f'{bfile_id} /* {name} in Sources */')
 
     # Resource file references
+    entitlements_fref = stable_id("fref:PianoVis.entitlements")
+    file_refs.append(
+        f'\t\t{entitlements_fref} /* PianoVis.entitlements */ = {{isa = PBXFileReference; '
+        f'lastKnownFileType = text.plist.entitlements; path = PianoVis.entitlements; sourceTree = "<group>"; }};'
+    )
+
     info_plist_fref = stable_id("fref:Info.plist")
     file_refs.append(
         f'\t\t{info_plist_fref} /* Info.plist */ = {{isa = PBXFileReference; '
@@ -218,6 +224,7 @@ def generate_pbxproj() -> str:
         f'\t\t\t\t{storyboard_fref} /* LaunchScreen.storyboard */,\n'
         f'\t\t\t\t{strings_vg_id} /* InfoPlist.strings */,\n'
         f'\t\t\t\t{privacy_fref} /* PrivacyInfo.xcprivacy */,\n'
+        f'\t\t\t\t{entitlements_fref} /* PianoVis.entitlements */,\n'
         f'\t\t\t\t{info_plist_fref} /* Info.plist */,\n'
         f'\t\t\t);\n'
         f'\t\t\tpath = PianoVis;\n'
@@ -267,6 +274,7 @@ def generate_pbxproj() -> str:
     common_target_settings = (
         '\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;\n'
         '\t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";\n'
+        '\t\t\t\tCODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;\n'
         '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
         '\t\t\t\tCURRENT_PROJECT_VERSION = 1;\n'
         '\t\t\t\tDEVELOPMENT_TEAM = W26WBSVK66;\n'

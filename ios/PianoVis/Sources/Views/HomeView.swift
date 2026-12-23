@@ -476,7 +476,9 @@ struct HomeView: View {
                     .font(PianoFont.mono(11, weight: .semibold))
                     .foregroundColor(theme.textMuted)
                 Spacer()
-                Text(isEnglish ? "On-device only" : "仅保存在本机")
+                Text(appVM.isICloudAvailable
+                     ? (isEnglish ? "Synced via iCloud" : "已随 iCloud 同步")
+                     : (isEnglish ? "On-device only" : "仅保存在本机"))
                     .font(.system(size: 11))
                     .foregroundColor(theme.textMuted)
             }

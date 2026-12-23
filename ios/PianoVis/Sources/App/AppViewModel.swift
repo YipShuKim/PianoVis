@@ -90,6 +90,10 @@ final class AppViewModel: ObservableObject {
     @Published private(set) var libraryImportProgress: Double? = nil
     @Published private(set) var libraryImportStatusText: String? = nil
     @Published var libraryBannerMessage: String? = nil
+    @Published private(set) var iCloudSyncState: ICloudSyncState = .unavailable
+    @Published private(set) var isICloudAvailable: Bool = false
+    @Published var iCloudLibrarySyncEnabled: Bool = true
+    @Published private(set) var lastICloudSyncDate: Date? = nil
     @Published var selectedSong: SongDefinition?
     @Published var loadingSongId: String?
     @Published var loadError: String?
@@ -140,7 +144,91 @@ final class AppViewModel: ObservableObject {
             self.playCounts = [:]
         }
 
+        self.iCloudLibrarySyncEnabled = ICloudSyncManager.shared.isSyncExternalLibraryEnabled
         loadCatalog()
+        startICloudSync()
+    }
+
+    private func startICloudSync() {
+        let callbacks = ICloudSyncCallbacks(
+            onStateChanged: { [weak self] state, available, date in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.iCloudSyncState = state
+                    self.isICloudAvailable = available
+                    if let date {
+                        self.lastICloudSyncDate = date
+                    }
+                }
+            },
+            onExternalLibrarySynced: { [weak self] result in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    await self.reloadCatalogAfterLibraryChange()
+                    let count = self.libraryInfo?.songCount ?? result.totalSongCount
+                    self.libraryBannerMessage = self.isEnglish
+                        ? "Synced \(result.packNameEn) from iCloud (\(count) pieces)."
+                        : "已从 iCloud 自动同步 \(result.packNameZh)（共 \(count) 首）。"
+                }
+            },
+            onBuiltInLibrarySynced: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    await self.reloadCatalogAfterLibraryChange()
+                    let count = self.libraryInfo?.songCount ?? self.catalogEntries.count
+                    self.libraryBannerMessage = self.isEnglish
+                        ? "Synced reset to built-in library from iCloud (\(count) pieces)."
+                        : "已从 iCloud 同步恢复内置公有领域曲库（共 \(count) 首）。"
+                }
+            },
+            onImportedMidiChanged: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.importedEntries = ImportedSongStore.shared.loadEntries()
+                }
+            },
+            onPreferencesMerged: { [weak self] snapshot in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    if let remoteSettings = snapshot.settings, remoteSettings != self.settings {
+                        self.settings = remoteSettings
+                        self.persistSettings(pushToCloud: false)
+                    }
+                    if let remoteEnglish = snapshot.isEnglish, remoteEnglish != self.isEnglish {
+                        self.isEnglish = remoteEnglish
+                        UserDefaults.standard.set(remoteEnglish ? "en" : "zh", forKey: Self.langStorageKey)
+                    }
+                    if let remoteDark = snapshot.isDarkTheme, remoteDark != self.isDarkTheme {
+                        self.isDarkTheme = remoteDark
+                        UserDefaults.standard.set(remoteDark ? "dark" : "light", forKey: Self.themeStorageKey)
+                    }
+                    if snapshot.playCounts != self.playCounts {
+                        self.playCounts = snapshot.playCounts
+                        if let encoded = try? JSONEncoder().encode(self.playCounts) {
+                            UserDefaults.standard.set(encoded, forKey: Self.playCountsStorageKey)
+                        }
+                    }
+                }
+            },
+            onDemoLog: { _ in }
+        )
+        ICloudSyncManager.shared.start(callbacks: callbacks)
+    }
+
+    func setICloudLibrarySyncEnabled(_ enabled: Bool) {
+        iCloudLibrarySyncEnabled = enabled
+        ICloudSyncManager.shared.isSyncExternalLibraryEnabled = enabled
+        if enabled, let info = libraryInfo, info.isExternalLibrary {
+            ICloudSyncManager.shared.pushExternalLibraryState(
+                activeDBURL: SongDatabase.externalLibraryDatabaseURL(),
+                info: info,
+                sourceURL: info.packs.first?.sourceURL
+            )
+        }
+    }
+
+    func triggerICloudSyncNow() {
+        ICloudSyncManager.shared.triggerManualSync()
     }
 
     func loadCatalog() {
@@ -250,6 +338,13 @@ final class AppViewModel: ObservableObject {
             }.value
             await reloadCatalogAfterLibraryChange()
             libraryBannerMessage = formatImportSuccessMessage(result)
+            if let info = libraryInfo, info.isExternalLibrary {
+                ICloudSyncManager.shared.pushExternalLibraryState(
+                    activeDBURL: SongDatabase.externalLibraryDatabaseURL(),
+                    info: info,
+                    sourceURL: info.packs.first?.sourceURL
+                )
+            }
             HapticsManager.light()
             #if DEBUG
             printDemoLibraryLog(
@@ -306,6 +401,13 @@ final class AppViewModel: ObservableObject {
             }
             await reloadCatalogAfterLibraryChange()
             libraryBannerMessage = formatImportSuccessMessage(result)
+            if let info = libraryInfo, info.isExternalLibrary {
+                ICloudSyncManager.shared.pushExternalLibraryState(
+                    activeDBURL: SongDatabase.externalLibraryDatabaseURL(),
+                    info: info,
+                    sourceURL: info.packs.first?.sourceURL
+                )
+            }
             HapticsManager.light()
             #if DEBUG
             printDemoLibraryLog(
@@ -385,6 +487,9 @@ final class AppViewModel: ObservableObject {
             libraryBannerMessage = isEnglish
                 ? "Restored built-in library (\(count) pieces)."
                 : "已恢复内置公有领域曲库（共 \(count) 首）。"
+            if let info = libraryInfo {
+                ICloudSyncManager.shared.pushBuiltInResetState(info: info)
+            }
             HapticsManager.light()
             #if DEBUG
             printDemoLibraryLog(
@@ -464,6 +569,7 @@ final class AppViewModel: ObservableObject {
             let parsed = try MidiFileParser.parse(data: data, fileName: fileName)
             try ImportedSongStore.shared.save(parsed)
             importedEntries = ImportedSongStore.shared.loadEntries()
+            ICloudSyncManager.shared.pushImportedMidi(id: parsed.entry.id)
             loadError = nil
             HapticsManager.light()
             selectSong(parsed.entry)
@@ -477,6 +583,7 @@ final class AppViewModel: ObservableObject {
     func deleteImportedSong(id: String) {
         ImportedSongStore.shared.delete(id: id)
         importedEntries = ImportedSongStore.shared.loadEntries()
+        ICloudSyncManager.shared.pushDeletedMidi(id: id)
         HapticsManager.selection()
     }
 
@@ -492,12 +599,14 @@ final class AppViewModel: ObservableObject {
         HapticsManager.selection()
         isEnglish.toggle()
         UserDefaults.standard.set(isEnglish ? "en" : "zh", forKey: Self.langStorageKey)
+        ICloudSyncManager.shared.pushLanguage(isEnglish: isEnglish)
     }
 
     func toggleTheme() {
         HapticsManager.selection()
         isDarkTheme.toggle()
         UserDefaults.standard.set(isDarkTheme ? "dark" : "light", forKey: Self.themeStorageKey)
+        ICloudSyncManager.shared.pushTheme(isDarkTheme: isDarkTheme)
     }
 
     func playCount(for songId: String) -> Int {
@@ -701,6 +810,8 @@ final class AppViewModel: ObservableObject {
         var demoImportLibraryFile: String?
         var demoImportLibraryURL: String?
         var demoResetLibrary = false
+        var demoTriggerCloudSync = false
+        var demoImportMidiFile: String?
         #endif
 
         var idx = 0
@@ -747,6 +858,16 @@ final class AppViewModel: ObservableObject {
             if arg == "-demoResetLibrary" {
                 demoResetLibrary = true
                 idx += 1
+                continue
+            }
+            if arg == "-demoTriggerCloudSync" {
+                demoTriggerCloudSync = true
+                idx += 1
+                continue
+            }
+            if arg == "-demoImportMidiFile", idx + 1 < args.count {
+                demoImportMidiFile = args[idx + 1]
+                idx += 2
                 continue
             }
             #endif
@@ -853,10 +974,12 @@ final class AppViewModel: ObservableObject {
         if demoOpenLibrary {
             showLibraryManager = true
         }
-        if demoResetLibrary || demoImportLibraryFile != nil || demoImportLibraryURL != nil {
+        if demoResetLibrary || demoImportLibraryFile != nil || demoImportLibraryURL != nil || demoImportMidiFile != nil || demoTriggerCloudSync {
             let fileArg = demoImportLibraryFile
             let urlArg = demoImportLibraryURL
+            let midiArg = demoImportMidiFile
             let shouldReset = demoResetLibrary
+            let shouldSync = demoTriggerCloudSync
             let targetSongId = demoSongId
             let targetSeekBeat = demoSeekBeat
             activeLibraryImportTask = Task {
@@ -867,6 +990,20 @@ final class AppViewModel: ObservableObject {
                     await performImportLibraryFile(from: URL(fileURLWithPath: fileArg), mode: .auto)
                 } else if let urlArg {
                     await performImportLibraryFromURL(urlArg, mode: .auto)
+                }
+                if let midiArg {
+                    let midiURL = URL(fileURLWithPath: midiArg)
+                    if let data = try? Data(contentsOf: midiURL),
+                       let parsed = try? MidiFileParser.parse(data: data, fileName: midiURL.lastPathComponent),
+                       (try? ImportedSongStore.shared.save(parsed)) != nil {
+                        importedEntries = ImportedSongStore.shared.loadEntries()
+                        ICloudSyncManager.shared.pushImportedMidi(id: parsed.entry.id)
+                        print("[ICLOUD_DEMO] action=demoImportMidi status=ok id=\(parsed.entry.id) title=\(parsed.entry.titleEn)")
+                        fflush(stdout)
+                    }
+                }
+                if shouldSync {
+                    ICloudSyncManager.shared.triggerManualSync()
                 }
                 if let targetSongId {
                     openDemoSongIfFound(songId: targetSongId, seekBeat: targetSeekBeat)
@@ -932,11 +1069,15 @@ final class AppViewModel: ObservableObject {
         if let encoded = try? JSONEncoder().encode(playCounts) {
             UserDefaults.standard.set(encoded, forKey: Self.playCountsStorageKey)
         }
+        ICloudSyncManager.shared.pushPlayCounts(playCounts)
     }
 
-    private func persistSettings() {
+    private func persistSettings(pushToCloud: Bool = true) {
         if let encoded = try? JSONEncoder().encode(settings) {
             UserDefaults.standard.set(encoded, forKey: Self.settingsStorageKey)
+        }
+        if pushToCloud {
+            ICloudSyncManager.shared.pushSettings(settings)
         }
     }
 

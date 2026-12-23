@@ -180,8 +180,8 @@ HIGHLIGHTS
 • Crafted for iPhone & iPad
   Supports English and Simplified Chinese with Dark and Light themes. Respects Dynamic Island, notches, foldable displays, and safe areas. Includes an iPhone landscape lock toggle for a wide 88-key view, universal iPad layout, and media playback audio that works with the silent switch on.
 
-• Private by Design
-  No sign-up, no analytics, no ads, and zero startup network calls. An outbound connection occurs solely when you tap Download & Import or confirm an external library link. Preferences and local play counts stay strictly on your device.
+• Private by Design & iCloud Sync
+  No sign-up, no analytics, no ads, and zero startup network calls. External libraries, imported MIDI pieces, settings, and play counts automatically sync across your devices via your private iCloud account (also accessible in Files → iCloud Drive → PianoVis). An outbound URL download occurs solely when you tap Download & Import or confirm an external library link.
 ```
 
 ### What's New *(1.0.0 — optional for initial release)*
@@ -222,13 +222,13 @@ Thank you for reviewing PianoVis!
    - Import local .sqlite / .pvlib / .db score library packages, or explicitly paste/confirm a user-provided HTTPS/HTTP URL or manifest JSON.
    No URL is hardcoded in the app, and no automatic download occurs on launch or when opening a pianovis:// link — users always review the host and path and tap "Confirm & Import". Users can reset back to the built-in 986 public-domain library at any time.
 
-3. Local-Only Storage
+3. Local Storage & Private iCloud Sync
    Only four non-sensitive preference keys are written to UserDefaults.standard on device:
    - pianovis.lang.v1 (interface language)
    - pianovis.theme.v1 (Dark/Light appearance)
    - pianovis.settings.v1 (practice & display settings)
    - pianovis.playCounts.v1 (local play counts for sorting)
-   User-imported libraries live strictly under Application Support/PianoVis/Library/ inside the app sandbox. Nothing is uploaded or tracked.
+   When signed into iCloud, those preferences sync via NSUbiquitousKeyValueStore, and imported libraries/MIDI pieces sync inside the user's private iCloud Drive container (iCloud.com.ypw.pianovis, visible in Files → iCloud Drive → PianoVis). The developer has zero access to user iCloud data. SQLite always opens local sandbox copies under Application Support/PianoVis/Library/.
 
 4. Audio & Silent Switch Behavior
    AVAudioSession is configured off the main thread with category .playback so the 64-voice AVAudioEngine piano sampler and formant solfege synthesizer play immediately during practice even if the iPhone Ring/Silent switch is enabled.

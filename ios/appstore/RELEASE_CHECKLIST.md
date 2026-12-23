@@ -15,13 +15,17 @@ Verify each item is green in your final QA run before archiving:
 - [x] **Deployment Target & Family**: `iOS 16.0+`, Universal (`TARGETED_DEVICE_FAMILY = "1,2"` for iPhone & iPad)
 - [x] **Version / Build**: `MARKETING_VERSION = 1.0.0`, `CURRENT_PROJECT_VERSION = 1`
 - [x] **Zero External SDK Dependencies**: Pure `SwiftUI` + `SceneKit/Metal` + `AVAudioEngine` + `Canvas` grand staff + pure-Swift glTF 2.0 `.glb` hand loader (no CocoaPods, no SPM packages, no embedded browser/server)
-- [x] **Privacy Manifest (`PrivacyInfo.xcprivacy`)**: `NSPrivacyTracking = false`, `NSPrivacyTrackingDomains = []`, `NSPrivacyCollectedDataTypes = []`, `NSPrivacyAccessedAPITypes = []` *(verify during App Store Connect upload whether Apple requests Required Reason API `CA92.1` for `UserDefaults` and add it if prompted)*
+- [x] **Privacy Manifest (`PrivacyInfo.xcprivacy`)**: `NSPrivacyTracking = false`, `NSPrivacyTrackingDomains = []`, `NSPrivacyCollectedDataTypes = []`, `NSPrivacyAccessedAPITypes` declares `UserDefaults` (`CA92.1`) and `FileTimestamp` (`C617.1`)
+- [x] **iCloud Capabilities (`PianoVis.entitlements` & `Info.plist`)**:
+  - `iCloud.com.ypw.pianovis` (`CloudDocuments` + `NSUbiquitousContainers` public document scope named `PianoVis`, visible under Files → iCloud Drive → PianoVis)
+  - `ubiquity-kvstore-identifier` (`$(TeamIdentifierPrefix)$(CFBundleIdentifier)`) for cross-device settings, language, theme, and play-count sync
+  - SQLite runs strictly on local disk copies (`Application Support/PianoVis/Library/`); `isExcludedFromBackup` is enabled automatically after successful iCloud Drive snapshot upload to avoid duplicate quota usage, and disabled when iCloud is unavailable or turned off
 - [x] **Encryption (`Info.plist`)**: `ITSAppUsesNonExemptEncryption = false`, clean ATS defaults with no background networking
 - [x] **Document & URL Handling (`Info.plist`)**:
   - `CFBundleDocumentTypes` for `public.midi-audio`, `com.ypw.pianovis.library`, and `public.database`
   - `UTExportedTypeDeclarations` for `com.ypw.pianovis.library` (`.pvlib`, conforming to `public.database` and `public.data`)
   - `CFBundleURLTypes` for `pianovis://` (`com.ypw.pianovis.import`), always gated by an in-app confirmation card before any download starts
-- [x] **Local-Only Persistence**: `UserDefaults` keys `pianovis.lang.v1`, `pianovis.theme.v1`, `pianovis.settings.v1`, `pianovis.playCounts.v1`; user-imported libraries live in `Application Support/PianoVis/Library/`
+- [x] **Local & iCloud Persistence**: `UserDefaults` keys `pianovis.lang.v1`, `pianovis.theme.v1`, `pianovis.settings.v1`, `pianovis.playCounts.v1` sync via `NSUbiquitousKeyValueStore`; imported libraries & MIDI packages sync via `iCloud.com.ypw.pianovis` (with local cache in `Application Support/PianoVis/Library/` and `Application Support/ImportedMIDI/`)
 - [x] **AppIcon**: `1024×1024` RGB PNG (no alpha channel) in `ios/PianoVis/Assets.xcassets/AppIcon.appiconset`
 - [x] **LaunchScreen**: `LaunchScreen.storyboard` with `#080a0f` background + centered `LaunchLogo` emblem
 - [x] **Audio Engine & Session**: Real-time 64-voice `AVAudioEngine` Salamander piano sampler + `AVAudioUnitReverb` + formant solfege synthesizer, configured off the main thread with `AVAudioSession.Category.playback` (plays sound even when hardware silent switch is ON)

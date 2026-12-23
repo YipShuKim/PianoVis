@@ -167,14 +167,14 @@ export class GuitarHands3D {
 
     const initPos = isLeft
       ? new THREE.Vector3(0.41, -0.06, getFretCenterZ(2) + 0.14)
-      : new THREE.Vector3(-0.54, SOUNDBOARD_Y + 0.46, SOUNDHOLE_Z + 0.42);
+      : new THREE.Vector3(-0.68, SOUNDBOARD_Y + 0.44, SOUNDHOLE_Z + 0.40);
     let initQuat: THREE.Quaternion;
     if (isLeft) {
       const { quat } = buildLeftHandGripBasis(0, false, 0);
       initQuat = new THREE.Quaternion(quat.x, quat.y, quat.z, quat.w);
     } else {
       initQuat = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(-0.22, -0.94, 0.18, 'YXZ'),
+        new THREE.Euler(-0.08, -1.24, -0.06, 'YXZ'),
       );
     }
 
@@ -237,7 +237,7 @@ export class GuitarHands3D {
       side: THREE.FrontSide,
     });
 
-    material.customProgramCacheKey = () => `pianovis-guitar-hand-glass-v1-${rig.side}`;
+    material.customProgramCacheKey = () => `pianovis-guitar-hand-glass-v4-${rig.side}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uOpacity = uniforms.uOpacity;
       shader.uniforms.uRimBoost = uniforms.uRimBoost;
@@ -275,12 +275,12 @@ float pvOm = 1.0 - pvNdv;
 float pvSqrt = sqrt(pvOm);
 float pvFresnel = pvOm * pvSqrt * sqrt(pvSqrt);
 float pvWristFade = smoothstep(-0.018, 0.032, vPalmDist);
-float pvGlassAlpha = mix(0.46, 0.92, pvFresnel) * uOpacity * pvWristFade;
-vec3 pvRimGlow = uRimColor * (1.18 + uRimBoost * 0.58);
-outgoingLight = mix(outgoingLight * 0.82, pvRimGlow, pvFresnel * 0.82);
+float pvGlassAlpha = mix(0.60, 0.94, pvFresnel) * uOpacity * pvWristFade;
+vec3 pvRimGlow = uRimColor * (1.10 + uRimBoost * 0.55);
+outgoingLight = mix(outgoingLight * 0.85, pvRimGlow, pvFresnel * 0.72 * pvWristFade);
 float pvF3 = pvFresnel * pvFresnel * pvFresnel;
-outgoingLight += uRimColor * pvF3 * (0.34 + uRimBoost * 0.38);
-diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
+outgoingLight += uRimColor * pvF3 * (0.28 + uRimBoost * 0.34) * pvWristFade;
+diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.96);
 #include <opaque_fragment>`,
         );
     };
@@ -381,7 +381,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
       depthTest: true,
       side: THREE.FrontSide,
     });
-    prepassMat.customProgramCacheKey = () => `pianovis-guitar-hand-prepass-v2-${rig.side}`;
+    prepassMat.customProgramCacheKey = () => `pianovis-guitar-hand-prepass-v5-${rig.side}`;
     prepassMat.onBeforeCompile = (shader) => {
       shader.uniforms.uWristPos = uniforms.uWristPos;
       shader.uniforms.uWristFwd = uniforms.uWristFwd;
@@ -715,14 +715,14 @@ if (vPalmDist < -0.014) discard;`,
     this.theme = theme;
     const isLight = theme === 'light';
     this.leftRig.baseOpacity = isLight ? 0.84 : 0.80;
-    this.rightRig.baseOpacity = isLight ? 0.90 : 0.90;
+    this.rightRig.baseOpacity = 0.92;
 
     const leftBody = isLight ? 0x0284c7 : 0x38bdf8;
     const leftBase = isLight ? 0x0369a1 : 0x0284c7;
     const leftRim = isLight ? 0x38bdf8 : 0xbae6fd;
 
-    const rightBody = isLight ? 0x7c2d12 : 0x9a3412;
-    const rightBase = isLight ? 0x451a03 : 0x451a03;
+    const rightBody = isLight ? 0x6b250e : 0x7c2d12;
+    const rightBase = 0x3b1206;
     const rightRim = isLight ? 0xd97706 : 0xf59e0b;
 
     if (this.leftRig.glassMat && this.leftRig.uniforms) {
@@ -735,7 +735,7 @@ if (vPalmDist < -0.014) discard;`,
     if (this.rightRig.glassMat && this.rightRig.uniforms) {
       this.rightRig.glassMat.color.setHex(rightBody);
       this.rightRig.glassMat.emissive.setHex(rightBase);
-      this.rightRig.glassMat.emissiveIntensity = isLight ? 0.34 : 0.40;
+      this.rightRig.glassMat.emissiveIntensity = isLight ? 0.24 : 0.28;
       this.rightRig.uniforms.uRimColor.value.setHex(rightRim);
       this.rightRig.uniforms.uOpacity.value = this.rightRig.baseOpacity;
     }

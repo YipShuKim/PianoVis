@@ -345,12 +345,27 @@ test('right hand strumming sweeps across E6..e1 directly over soundhole with for
     `4-string upper chord downstrum should start further treble (upper=${upperStates[1].tipWorld.x.toFixed(3)} vs full=${d0.states[1].tipWorld.x.toFixed(3)})`,
   );
 
-  // Verify compact, natural finger cluster during strumming (no stiff splayed pinky stair-step)
-  const pinkyIndexZDelta = dMid.states[4].tipWorld.z - dMid.states[1].tipWorld.z;
+  // Verify authentic diagonal bridge-side forearm posture and zero claw-hand hyperextension
   assert.ok(
-    pinkyIndexZDelta < 0.24,
-    `strumming fingers must cluster compactly along Z (pinky-index=${pinkyIndexZDelta.toFixed(3)})`,
+    dMid.pose.palmPos.z >= 1.36,
+    `strum wrist must sit near bridge rim (got z=${dMid.pose.palmPos.z.toFixed(3)})`,
   );
+  assert.ok(
+    dMid.pose.palmEuler.y >= -1.42 && dMid.pose.palmEuler.y <= -1.10,
+    `strum forearm must enter diagonally (got euler.y=${dMid.pose.palmEuler.y.toFixed(3)})`,
+  );
+  assert.ok(
+    dMid.pose.palmEuler.z <= 0.06,
+    `strum forearm roll must keep thumb above pinky (got euler.z=${dMid.pose.palmEuler.z.toFixed(3)})`,
+  );
+  for (const [label, res] of [['d0', d0], ['dMid', dMid], ['dEnd', dEnd], ['u0', u0], ['uEnd', uEnd]]) {
+    for (const fi of res.audit.fingers) {
+      assert.ok(
+        fi.theta0Deg <= 12,
+        `${label} f${fi.finger} knuckle hyperextended (${fi.theta0Deg.toFixed(1)}° > 12°)`,
+      );
+    }
+  }
 
   // Verify rectangular strum ribbon mesh has been removed from GuitarFretboard3D.ts
   const fretboardSrc = fs.readFileSync(

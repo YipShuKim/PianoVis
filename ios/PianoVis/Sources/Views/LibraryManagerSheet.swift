@@ -1,0 +1,889 @@
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+struct LibraryManagerSheet: View {
+    @Environment(\.pianoTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
+
+    @ObservedObject var appVM: AppViewModel
+
+    @State private var urlInput: String = ""
+    @State private var selectedMode: LibraryImportMode = .auto
+    @State private var showLibraryFileImporter = false
+    @State private var showMidiImporter = false
+    @State private var showResetConfirmation = false
+
+    private var isEnglish: Bool { appVM.isEnglish }
+    private var activeLibrary: LibraryInfo? {
+        appVM.libraryInfo ?? CatalogStore.shared.libraryInfo
+    }
+
+    private var formattedSongCount: String {
+        let count = activeLibrary?.songCount ?? appVM.catalogEntries.count
+        return NumberFormatter.localizedString(from: NSNumber(value: count), number: .decimal)
+    }
+
+    private var libraryContentTypes: [UTType] {
+        var types: [UTType] = []
+        if let exported = UTType("com.ypw.pianovis.library") {
+            types.append(exported)
+        }
+        if let byExtension = UTType(filenameExtension: "pvlib"), !types.contains(byExtension) {
+            types.append(byExtension)
+        }
+        types.append(UTType.database)
+        types.append(UTType.data)
+        return types
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    if let error = appVM.loadError {
+                        statusBanner(
+                            icon: "exclamationmark.triangle.fill",
+                            tint: theme.rose,
+                            message: error,
+                            goldBorder: false
+                        ) {
+                            appVM.loadError = nil
+                        }
+                    }
+
+                    if let message = appVM.libraryBannerMessage {
+                        statusBanner(
+                            icon: "checkmark.circle.fill",
+                            tint: theme.emerald,
+                            message: message,
+                            goldBorder: true
+                        ) {
+                            appVM.libraryBannerMessage = nil
+                        }
+                    }
+
+                    currentLibrarySection
+                    importLibrarySection
+                    importMidiSection
+
+                    if activeLibrary?.isExternalLibrary == true {
+                        resetLibrarySection
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(theme.background.ignoresSafeArea())
+            .navigationTitle(isEnglish ? "Score Library" : "曲库管理")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isEnglish ? "Done" : "完成") {
+                        dismiss()
+                    }
+                    .foregroundColor(theme.gold)
+                }
+            }
+        }
+        .preferredColorScheme(theme.colorScheme)
+        .presentationDragIndicator(.visible)
+        .confirmationDialog(
+            isEnglish ? "Reset to Built-in Library?" : "确认恢复内置公有领域曲库？",
+            isPresented: $showResetConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button(
+                isEnglish ? "Reset to 986 Built-in Pieces" : "恢复为内置 986 首曲库",
+                role: .destructive
+            ) {
+                HapticsManager.selection()
+                appVM.resetToBuiltInLibrary()
+            }
+            Button(isEnglish ? "Cancel" : "取消", role: .cancel) {}
+        } message: {
+            Text(
+                isEnglish
+                    ? "The active external library pack will be cleared and switched back to the built-in 986 public-domain pieces. Your preferences, play counts, and locally imported MIDI files will be preserved."
+                    : "将清除当前外部扩展曲库并切回应用内置的 986 首公有领域曲目。您的界面设置、播放计数以及本地导入的 MIDI 曲目均会保留。"
+            )
+        }
+    }
+
+    // MARK: - Section 1: Current Library Status
+
+    private var currentLibrarySection: some View {
+        let isExternal = activeLibrary?.isExternalLibrary == true
+        let badgeColor = isExternal ? theme.goldBright : theme.emerald
+        let badgeText = isExternal
+            ? (isEnglish ? "External Library" : "外部扩展曲库")
+            : (isEnglish ? "Built-in Public Domain" : "内置公有领域")
+        let nonZeroCategories = SongCategory.allCases.filter { appVM.categoryCount($0) > 0 }
+
+        return sectionCard(title: isEnglish ? "Current Library" : "当前曲库状态") {
+            HStack(alignment: .center, spacing: 8) {
+                Text(badgeText)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(badgeColor)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(badgeColor.opacity(0.14)))
+                    .overlay(Capsule().strokeBorder(badgeColor.opacity(0.35), lineWidth: 0.8))
+
+                Spacer(minLength: 4)
+
+                if let info = activeLibrary {
+                    Text(displayVersion(info.version))
+                        .font(PianoFont.mono(11, weight: .semibold))
+                        .foregroundColor(theme.textMuted)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(activeLibrary?.displayName(isEnglish: isEnglish) ?? (isEnglish ? "Built-in Public Domain Library" : "内置公有领域曲库"))
+                    .font(PianoFont.display(18, weight: .bold))
+                    .foregroundColor(theme.textPrimary)
+
+                if let info = activeLibrary, !info.builtAt.isEmpty {
+                    Text(isEnglish ? "Built: \(displayBuiltAt(info.builtAt))" : "构建日期：\(displayBuiltAt(info.builtAt))")
+                        .font(.system(size: 11))
+                        .foregroundColor(theme.textMuted)
+                }
+            }
+
+            HStack(spacing: 10) {
+                statTile(
+                    label: isEnglish ? "Pieces" : "总曲目",
+                    value: formattedSongCount
+                )
+                statTile(
+                    label: isEnglish ? "Size" : "库大小",
+                    value: formattedFileSize(activeLibrary?.fileSizeBytes ?? 0)
+                )
+                if let info = activeLibrary {
+                    statTile(
+                        label: isEnglish ? "Schema" : "格式版本",
+                        value: "V\(info.schemaVersion)"
+                    )
+                }
+            }
+
+            if !nonZeroCategories.isEmpty {
+                Divider().overlay(theme.borderSubtle)
+
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(isEnglish ? "Categories" : "分类统计")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(theme.textSecondary)
+
+                    LibraryChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                        ForEach(nonZeroCategories, id: \.self) { category in
+                            HStack(spacing: 4) {
+                                Text(category.shortLabel(isEnglish: isEnglish))
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundColor(theme.textPrimary)
+                                Text("\(appVM.categoryCount(category))")
+                                    .font(PianoFont.mono(10.5, weight: .bold))
+                                    .foregroundColor(theme.goldBright)
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4.5)
+                            .background(
+                                Capsule()
+                                    .fill(theme.isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(theme.borderHairline, lineWidth: 0.7)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if let packs = activeLibrary?.packs, !packs.isEmpty {
+                Divider().overlay(theme.borderSubtle)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(isEnglish ? "Installed Packs (\(packs.count))" : "已安装曲库包（\(packs.count)）")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(theme.textSecondary)
+
+                    ForEach(packs) { pack in
+                        packRow(pack)
+                    }
+                }
+            }
+        }
+    }
+
+    private func statTile(label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundColor(theme.textMuted)
+                .lineLimit(1)
+            Text(value)
+                .font(PianoFont.mono(14, weight: .bold))
+                .foregroundColor(theme.goldBright)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(theme.isDark ? Color.white.opacity(0.045) : Color.black.opacity(0.03))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(theme.borderHairline, lineWidth: 0.7)
+        )
+    }
+
+    private static let packDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    private static let isoFormatterWithFractional: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    private static let isoFormatterBasic: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+
+    private func packRow(_ pack: LibraryPackRecord) -> some View {
+        let packName = isEnglish
+            ? (pack.nameEn.isEmpty ? pack.nameZh : pack.nameEn)
+            : (pack.nameZh.isEmpty ? pack.nameEn : pack.nameZh)
+        let installedText = Self.packDateFormatter.string(from: pack.installedAt)
+        let formattedCount = NumberFormatter.localizedString(from: NSNumber(value: pack.songCount), number: .decimal)
+
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "shippingbox.fill")
+                .font(.system(size: 13))
+                .foregroundColor(theme.gold)
+                .padding(.top, 2)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(packName)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                LibraryChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 4) {
+                    Text(pack.edition)
+                        .font(PianoFont.mono(10, weight: .medium))
+                        .foregroundColor(theme.textSecondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule()
+                                .fill(theme.isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.045))
+                        )
+
+                    Text(displayVersion(pack.version))
+                        .font(PianoFont.mono(10, weight: .medium))
+                        .foregroundColor(theme.textMuted)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+
+                    if !installedText.isEmpty {
+                        Text(installedText)
+                            .font(PianoFont.mono(10, weight: .regular))
+                            .foregroundColor(theme.textMuted)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(isEnglish ? formattedCount : "\(formattedCount) 首")
+                .font(PianoFont.mono(11, weight: .bold))
+                .foregroundColor(theme.goldBright)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(theme.goldSoft))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(theme.isDark ? Color.white.opacity(0.035) : Color.black.opacity(0.025))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(theme.borderSubtle, lineWidth: 0.7)
+        )
+    }
+
+    // MARK: - Section 2: Import External Library
+
+    private var importLibrarySection: some View {
+        let pendingRaw = appVM.pendingImportURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let trimmedURL = urlInput.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return sectionCard(title: isEnglish ? "Import External Library" : "导入外部曲库") {
+            if !pendingRaw.isEmpty {
+                pendingURLConfirmationCard(pendingRaw)
+                Divider().overlay(theme.borderSubtle)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(isEnglish ? "Import Mode" : "导入模式")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(theme.textPrimary)
+
+                Picker("", selection: $selectedMode) {
+                    Text(isEnglish ? "Auto" : "自动识别").tag(LibraryImportMode.auto)
+                    Text(isEnglish ? "Merge" : "合并去重").tag(LibraryImportMode.merge)
+                    Text(isEnglish ? "Replace" : "整库替换").tag(LibraryImportMode.replace)
+                }
+                .pickerStyle(.segmented)
+                .disabled(appVM.isImportingLibrary)
+
+                Text(importModeHint(selectedMode))
+                    .font(.system(size: 11))
+                    .foregroundColor(theme.textMuted)
+            }
+
+            Divider().overlay(theme.borderSubtle)
+
+            Button {
+                HapticsManager.selection()
+                showLibraryFileImporter = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "doc.badge.plus")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text(isEnglish ? "Import Local File (.sqlite / .pvlib / .db)" : "选择本地曲库文件（.sqlite / .pvlib / .db）")
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(theme.textMuted)
+                }
+                .foregroundColor(theme.goldBright)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 11)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(theme.goldSoft.opacity(0.8))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(theme.borderGold.opacity(0.75), lineWidth: 0.9)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(appVM.isImportingLibrary)
+            .fileImporter(
+                isPresented: $showLibraryFileImporter,
+                allowedContentTypes: libraryContentTypes,
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    if let url = urls.first {
+                        appVM.importLibraryFile(from: url, mode: selectedMode)
+                    }
+                case .failure(let error):
+                    appVM.loadError = isEnglish
+                        ? "Failed to open library file: \(error.localizedDescription)"
+                        : "打开曲库文件失败：\(error.localizedDescription)"
+                }
+            }
+
+            Divider().overlay(theme.borderSubtle)
+
+            VStack(alignment: .leading, spacing: 9) {
+                Text(isEnglish ? "Import from URL" : "通过链接下载导入")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(theme.textPrimary)
+
+                HStack(spacing: 8) {
+                    Image(systemName: "link")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundColor(theme.gold)
+
+                    TextField("https://example.com/library.sqlite", text: $urlInput)
+                        .font(PianoFont.mono(12, weight: .regular))
+                        .foregroundColor(theme.textPrimary)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .disabled(appVM.isImportingLibrary)
+
+                    if !urlInput.isEmpty && !appVM.isImportingLibrary {
+                        Button {
+                            urlInput = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 14))
+                                .foregroundColor(theme.textMuted)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isEnglish ? "Clear URL" : "清空链接")
+                    }
+
+                    Button {
+                        HapticsManager.selection()
+                        if let pasted = UIPasteboard.general.string {
+                            urlInput = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
+                    } label: {
+                        Text(isEnglish ? "Paste" : "粘贴")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(theme.goldBright)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(theme.goldSoft))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(appVM.isImportingLibrary)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(theme.isDark ? Color.black.opacity(0.32) : Color.black.opacity(0.045))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(theme.borderHairline, lineWidth: 0.9)
+                )
+
+                Button {
+                    HapticsManager.selection()
+                    appVM.importLibraryFromURL(trimmedURL, mode: selectedMode)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.system(size: 13.5, weight: .semibold))
+                        Text(isEnglish ? "Download & Import" : "下载并导入")
+                            .font(.system(size: 13, weight: .bold))
+                    }
+                    .foregroundColor(trimmedURL.isEmpty || appVM.isImportingLibrary ? theme.textMuted : Color(hex: 0x0A0C12))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 38)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(
+                                trimmedURL.isEmpty || appVM.isImportingLibrary
+                                    ? AnyShapeStyle(theme.surfaceHover)
+                                    : AnyShapeStyle(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(trimmedURL.isEmpty || appVM.isImportingLibrary)
+
+                if appVM.isImportingLibrary {
+                    importProgressView
+                }
+            }
+
+            Text(
+                isEnglish
+                    ? "Supports SQLite (.sqlite / .pvlib / .db) packages and manifest JSON files. Network requests are sent only when you tap Download & Import or confirm an incoming link. Merging deduplicates automatically by song ID and content hash."
+                    : "支持 SQLite（.sqlite / .pvlib / .db）曲库包与清单 JSON 文件。应用仅在您点击「下载并导入」或确认外部链接时发起单次请求；合并模式会按曲目编号与内容摘要自动去重，不产生重复数据。"
+            )
+            .font(.system(size: 11))
+            .foregroundColor(theme.textMuted)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func pendingURLConfirmationCard(_ rawURL: String) -> some View {
+        let parsed = URL(string: rawURL)
+        let hostText = parsed?.host ?? (isEnglish ? "Unknown host" : "未知主机")
+        let fullPath: String = {
+            guard let parsed else { return rawURL }
+            let path = parsed.path.isEmpty ? "/" : parsed.path
+            if let query = parsed.query, !query.isEmpty {
+                return "\(path)?\(query)"
+            }
+            return path
+        }()
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "link.badge.plus")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(theme.goldBright)
+                Text(isEnglish ? "Confirm External Library Link" : "确认外部曲库下载链接")
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundColor(theme.textPrimary)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .top, spacing: 6) {
+                    Text(isEnglish ? "Host:" : "主机：")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(theme.textMuted)
+                    Text(hostText)
+                        .font(PianoFont.mono(11.5, weight: .semibold))
+                        .foregroundColor(theme.goldBright)
+                }
+                HStack(alignment: .top, spacing: 6) {
+                    Text(isEnglish ? "Path:" : "路径：")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(theme.textMuted)
+                    Text(fullPath)
+                        .font(PianoFont.mono(11, weight: .regular))
+                        .foregroundColor(theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    HapticsManager.selection()
+                    appVM.importLibraryFromURL(rawURL, mode: selectedMode)
+                } label: {
+                    Text(isEnglish ? "Confirm & Import" : "确认下载并导入")
+                        .font(.system(size: 12.5, weight: .bold))
+                        .foregroundColor(Color(hex: 0x0A0C12))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 36)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(appVM.isImportingLibrary)
+
+                Button {
+                    HapticsManager.selection()
+                    appVM.pendingImportURL = nil
+                } label: {
+                    Text(isEnglish ? "Cancel" : "取消")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(theme.textSecondary)
+                        .padding(.horizontal, 14)
+                        .frame(height: 36)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(theme.surfaceHover)
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(appVM.isImportingLibrary)
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(theme.goldSoft.opacity(theme.isDark ? 0.5 : 0.7))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(theme.borderGold, lineWidth: 1)
+        )
+    }
+
+    private var importProgressView: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 8) {
+                if let progress = appVM.libraryImportProgress {
+                    let clamped = min(max(progress, 0.0), 1.0)
+                    ProgressView(value: clamped)
+                        .tint(theme.gold)
+                    Text("\(Int((clamped * 100).rounded()))%")
+                        .font(PianoFont.mono(11, weight: .bold))
+                        .foregroundColor(theme.goldBright)
+                        .frame(width: 38, alignment: .trailing)
+                } else {
+                    ProgressView()
+                        .tint(theme.gold)
+                    Text(isEnglish ? "Working…" : "处理中…")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundColor(theme.textSecondary)
+                    Spacer()
+                }
+            }
+
+            HStack(spacing: 8) {
+                if let status = appVM.libraryImportStatusText, !status.isEmpty {
+                    Text(status)
+                        .font(.system(size: 11))
+                        .foregroundColor(theme.textSecondary)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 4)
+                Button {
+                    HapticsManager.selection()
+                    appVM.cancelLibraryImport()
+                } label: {
+                    Text(isEnglish ? "Cancel" : "取消")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(theme.rose)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(theme.rose.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(theme.isDark ? Color.white.opacity(0.04) : Color.black.opacity(0.03))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(theme.borderGold.opacity(0.5), lineWidth: 0.8)
+        )
+    }
+
+    // MARK: - Section 3: Import Single MIDI
+
+    private var importMidiSection: some View {
+        sectionCard(title: isEnglish ? "Import Single MIDI" : "导入单首 MIDI") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(
+                    isEnglish
+                        ? "Open a local .mid or .midi file to play right away. Imported MIDI pieces are stored strictly on device and kept when resetting the external library."
+                        : "从本地打开 .mid 或 .midi 文件即可直接播放。导入的单曲仅保存在本机，恢复内置曲库时不会被清除。"
+                )
+                .font(.system(size: 11.5))
+                .foregroundColor(theme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+
+                Button {
+                    HapticsManager.selection()
+                    showMidiImporter = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "pianokeys")
+                            .font(.system(size: 14, weight: .semibold))
+                        Text(isEnglish ? "Choose MIDI File" : "选择本地 MIDI 文件")
+                            .font(.system(size: 13, weight: .semibold))
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(theme.textMuted)
+                    }
+                    .foregroundColor(theme.textPrimary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 11)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(theme.isDark ? Color.white.opacity(0.055) : Color.black.opacity(0.035))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(theme.borderHairline, lineWidth: 0.9)
+                    )
+                }
+                .buttonStyle(.plain)
+                .fileImporter(
+                    isPresented: $showMidiImporter,
+                    allowedContentTypes: [UTType.midi],
+                    allowsMultipleSelection: false
+                ) { result in
+                    switch result {
+                    case .success(let urls):
+                        if let url = urls.first {
+                            appVM.importMidiFile(from: url)
+                            if appVM.loadError == nil {
+                                dismiss()
+                            }
+                        }
+                    case .failure(let error):
+                        appVM.loadError = isEnglish
+                            ? "Failed to open MIDI file: \(error.localizedDescription)"
+                            : "打开 MIDI 文件失败：\(error.localizedDescription)"
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Section 4: Reset to Built-in Library
+
+    private var resetLibrarySection: some View {
+        sectionCard(title: isEnglish ? "Restore Built-in Library" : "恢复内置曲库") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(
+                    isEnglish
+                        ? "Remove the external library pack and return to the built-in 986 public-domain pieces. Settings, play counts, and imported MIDI files remain intact."
+                        : "移除当前外部扩展曲库并恢复为应用内置的 986 首公有领域曲目。设置、播放计数与本地导入的 MIDI 文件均会保留。"
+                )
+                .font(.system(size: 11.5))
+                .foregroundColor(theme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+
+                Button {
+                    HapticsManager.selection()
+                    showResetConfirmation = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text(isEnglish ? "Reset to Built-in Library" : "恢复内置公有领域曲库")
+                            .font(.system(size: 13, weight: .bold))
+                    }
+                    .foregroundColor(theme.rose)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 38)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(theme.rose.opacity(0.08))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(theme.rose.opacity(0.55), lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(appVM.isImportingLibrary)
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
+    private func statusBanner(
+        icon: String,
+        tint: Color,
+        message: String,
+        goldBorder: Bool,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .foregroundColor(tint)
+            Text(message)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundColor(theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundColor(theme.textMuted)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .glassCard(theme: theme, cornerRadius: 12, goldBorder: goldBorder)
+    }
+
+    private func importModeHint(_ mode: LibraryImportMode) -> String {
+        switch mode {
+        case .auto:
+            return isEnglish
+                ? "Automatically replaces on full library packs and merges on expansion packs."
+                : "完整曲库包自动整库替换，扩展包自动按编号合并去重。"
+        case .merge:
+            return isEnglish
+                ? "Adds new pieces into the current library while skipping duplicate IDs and hashes."
+                : "将新曲目并入当前曲库，自动跳过重复编号与相同内容摘要。"
+        case .replace:
+            return isEnglish
+                ? "Replaces the active catalog with the imported library pack."
+                : "使用新导入的曲库包完整替换当前曲库目录。"
+        }
+    }
+
+    private func displayVersion(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return "—" }
+        if trimmed.hasPrefix("v") || trimmed.hasPrefix("V") {
+            return "v\(trimmed.dropFirst())"
+        }
+        return "v\(trimmed)"
+    }
+
+    private func displayBuiltAt(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let date = Self.isoFormatterWithFractional.date(from: trimmed) ?? Self.isoFormatterBasic.date(from: trimmed) {
+            return Self.packDateFormatter.string(from: date)
+        }
+        return trimmed
+    }
+
+    private func formattedFileSize(_ bytes: Int64) -> String {
+        guard bytes > 0 else { return "—" }
+        return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    private func sectionCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title.uppercased())
+                .font(.system(size: 11, weight: .bold))
+                .tracking(0.8)
+                .foregroundColor(theme.gold)
+            VStack(alignment: .leading, spacing: 12) {
+                content()
+            }
+            .padding(14)
+            .glassCard(theme: theme, cornerRadius: 16)
+        }
+    }
+}
+
+private struct LibraryChipFlowLayout: Layout {
+    var horizontalSpacing: CGFloat = 6
+    var verticalSpacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+            if x > 0 && x + size.width > maxWidth {
+                x = 0
+                y += rowHeight + verticalSpacing
+                rowHeight = 0
+            }
+            usedWidth = max(usedWidth, min(x + size.width, maxWidth))
+            x += size.width + horizontalSpacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: proposal.width ?? usedWidth, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + verticalSpacing
+                rowHeight = 0
+            }
+            subview.place(
+                at: CGPoint(x: x, y: y),
+                proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height)
+            )
+            x += size.width + horizontalSpacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}

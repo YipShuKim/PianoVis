@@ -82,7 +82,14 @@ final class AppViewModel: ObservableObject {
 
     @Published private(set) var catalogEntries: [SongCatalogEntry] = []
     @Published private(set) var importedEntries: [SongCatalogEntry] = []
+    @Published private(set) var libraryInfo: LibraryInfo?
     @Published private(set) var isCatalogLoaded = false
+    @Published var showLibraryManager = false
+    @Published var pendingImportURL: String? = nil
+    @Published private(set) var isImportingLibrary = false
+    @Published private(set) var libraryImportProgress: Double? = nil
+    @Published private(set) var libraryImportStatusText: String? = nil
+    @Published var libraryBannerMessage: String? = nil
     @Published var selectedSong: SongDefinition?
     @Published var loadingSongId: String?
     @Published var loadError: String?
@@ -97,6 +104,7 @@ final class AppViewModel: ObservableObject {
     @Published var searchQuery: String = ""
 
     private var didHandleLaunchArgs = false
+    private var activeLibraryImportTask: Task<Void, Never>? = nil
 
     var theme: PianoTheme {
         PianoTheme.forDarkMode(isDarkTheme)
@@ -138,9 +146,310 @@ final class AppViewModel: ObservableObject {
     func loadCatalog() {
         guard !isCatalogLoaded else { return }
         catalogEntries = CatalogStore.shared.entries
+        libraryInfo = CatalogStore.shared.libraryInfo
         importedEntries = ImportedSongStore.shared.loadEntries()
         isCatalogLoaded = true
     }
+
+    func reloadCatalogAfterLibraryChange() async {
+        await ScoreLoader.shared.clearCache()
+        CatalogStore.shared.reload()
+        catalogEntries = CatalogStore.shared.entries
+        libraryInfo = CatalogStore.shared.libraryInfo
+
+        if let category = selectedCategory, categoryCount(category) == 0 {
+            selectedCategory = nil
+        }
+        if let activeSong = selectedSong,
+           !ImportedSongStore.isImportedSongId(activeSong.id),
+           !catalogEntries.contains(where: { $0.id == activeSong.id }) {
+            closeVisualizer()
+        }
+    }
+
+    func importLibraryFile(from url: URL, mode: LibraryImportMode = .auto) {
+        guard !isImportingLibrary else { return }
+        activeLibraryImportTask = Task {
+            await performImportLibraryFile(from: url, mode: mode)
+        }
+    }
+
+    func importLibraryFromURL(_ urlString: String, mode: LibraryImportMode = .auto) {
+        guard !isImportingLibrary else { return }
+        let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        pendingImportURL = nil
+        activeLibraryImportTask = Task {
+            await performImportLibraryFromURL(trimmed, mode: mode)
+        }
+    }
+
+    func cancelLibraryImport() {
+        activeLibraryImportTask?.cancel()
+        LibraryManager.shared.cancelActiveDownload()
+    }
+
+    func resetToBuiltInLibrary() {
+        guard !isImportingLibrary else { return }
+        activeLibraryImportTask = Task {
+            await performResetToBuiltInLibrary()
+        }
+    }
+
+    func handleIncomingURL(_ url: URL) {
+        if url.scheme?.lowercased() == "pianovis" {
+            let host = url.host?.lowercased() ?? ""
+            let path = url.path.lowercased()
+            if host == "import" || path == "/import" || path == "import" {
+                let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+                if let rawTarget = components?.queryItems?.first(where: { $0.name == "url" })?.value?
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                   !rawTarget.isEmpty {
+                    pendingImportURL = rawTarget
+                    showLibraryManager = true
+                    loadError = nil
+                }
+            }
+            return
+        }
+
+        let ext = url.pathExtension.lowercased()
+        switch ext {
+        case "sqlite", "pvlib", "db":
+            showLibraryManager = true
+            importLibraryFile(from: url, mode: .auto)
+        case "mid", "midi":
+            importMidiFile(from: url)
+        default:
+            break
+        }
+    }
+
+    private func performImportLibraryFile(from url: URL, mode: LibraryImportMode) async {
+        isImportingLibrary = true
+        libraryImportProgress = nil
+        libraryImportStatusText = isEnglish ? "Validating & importing library..." : "正在校验并导入曲库…"
+        loadError = nil
+        libraryBannerMessage = nil
+        defer {
+            isImportingLibrary = false
+            libraryImportProgress = nil
+            libraryImportStatusText = nil
+            activeLibraryImportTask = nil
+        }
+
+        let shouldStop = url.startAccessingSecurityScopedResource()
+        defer {
+            if shouldStop {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        do {
+            let result = try await Task.detached(priority: .userInitiated) {
+                try LibraryManager.shared.importLocalFile(from: url, mode: mode)
+            }.value
+            await reloadCatalogAfterLibraryChange()
+            libraryBannerMessage = formatImportSuccessMessage(result)
+            HapticsManager.light()
+            #if DEBUG
+            printDemoLibraryLog(
+                action: "importFile",
+                status: "ok",
+                added: result.addedCount,
+                updated: result.updatedCount,
+                skippedDuplicates: result.skippedDuplicateCount,
+                total: result.totalSongCount,
+                edition: libraryInfo?.edition ?? "unknown"
+            )
+            #endif
+        } catch {
+            loadError = isEnglish
+                ? "Failed to import library: \(error.localizedDescription)"
+                : "导入曲库失败：\(error.localizedDescription)"
+            #if DEBUG
+            printDemoLibraryLog(
+                action: "importFile",
+                status: "error",
+                added: 0,
+                updated: 0,
+                skippedDuplicates: 0,
+                total: catalogEntries.count,
+                edition: libraryInfo?.edition ?? "unknown",
+                errorMessage: error.localizedDescription
+            )
+            #endif
+        }
+    }
+
+    private func performImportLibraryFromURL(_ urlString: String, mode: LibraryImportMode) async {
+        isImportingLibrary = true
+        libraryImportProgress = nil
+        libraryImportStatusText = isEnglish ? "Connecting..." : "正在连接…"
+        loadError = nil
+        libraryBannerMessage = nil
+        defer {
+            isImportingLibrary = false
+            libraryImportProgress = nil
+            libraryImportStatusText = nil
+            activeLibraryImportTask = nil
+        }
+
+        do {
+            let result = try await LibraryManager.shared.importFromURL(urlString, mode: mode) { [weak self] progress, status in
+                Task { @MainActor [weak self] in
+                    guard let self, self.isImportingLibrary else { return }
+                    self.libraryImportProgress = progress
+                    if let status {
+                        self.libraryImportStatusText = status
+                    }
+                }
+            }
+            await reloadCatalogAfterLibraryChange()
+            libraryBannerMessage = formatImportSuccessMessage(result)
+            HapticsManager.light()
+            #if DEBUG
+            printDemoLibraryLog(
+                action: "importURL",
+                status: "ok",
+                added: result.addedCount,
+                updated: result.updatedCount,
+                skippedDuplicates: result.skippedDuplicateCount,
+                total: result.totalSongCount,
+                edition: libraryInfo?.edition ?? "unknown"
+            )
+            #endif
+        } catch is CancellationError {
+            #if DEBUG
+            printDemoLibraryLog(
+                action: "importURL",
+                status: "error",
+                added: 0,
+                updated: 0,
+                skippedDuplicates: 0,
+                total: catalogEntries.count,
+                edition: libraryInfo?.edition ?? "unknown",
+                errorMessage: "cancelled"
+            )
+            #endif
+        } catch let urlError as URLError where urlError.code == .cancelled {
+            #if DEBUG
+            printDemoLibraryLog(
+                action: "importURL",
+                status: "error",
+                added: 0,
+                updated: 0,
+                skippedDuplicates: 0,
+                total: catalogEntries.count,
+                edition: libraryInfo?.edition ?? "unknown",
+                errorMessage: "cancelled"
+            )
+            #endif
+        } catch {
+            loadError = isEnglish
+                ? "Failed to download library: \(error.localizedDescription)"
+                : "下载曲库失败：\(error.localizedDescription)"
+            #if DEBUG
+            printDemoLibraryLog(
+                action: "importURL",
+                status: "error",
+                added: 0,
+                updated: 0,
+                skippedDuplicates: 0,
+                total: catalogEntries.count,
+                edition: libraryInfo?.edition ?? "unknown",
+                errorMessage: error.localizedDescription
+            )
+            #endif
+        }
+    }
+
+    private func performResetToBuiltInLibrary() async {
+        isImportingLibrary = true
+        libraryImportProgress = nil
+        libraryImportStatusText = isEnglish ? "Restoring built-in library..." : "正在恢复内置曲库…"
+        loadError = nil
+        libraryBannerMessage = nil
+        defer {
+            isImportingLibrary = false
+            libraryImportProgress = nil
+            libraryImportStatusText = nil
+            activeLibraryImportTask = nil
+        }
+
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try LibraryManager.shared.resetToBuiltInLibrary()
+            }.value
+            await reloadCatalogAfterLibraryChange()
+            let count = libraryInfo?.songCount ?? catalogEntries.count
+            libraryBannerMessage = isEnglish
+                ? "Restored built-in library (\(count) pieces)."
+                : "已恢复内置公有领域曲库（共 \(count) 首）。"
+            HapticsManager.light()
+            #if DEBUG
+            printDemoLibraryLog(
+                action: "reset",
+                status: "ok",
+                added: 0,
+                updated: 0,
+                skippedDuplicates: 0,
+                total: count,
+                edition: libraryInfo?.edition ?? "unknown"
+            )
+            #endif
+        } catch {
+            loadError = isEnglish
+                ? "Failed to reset library: \(error.localizedDescription)"
+                : "恢复内置曲库失败：\(error.localizedDescription)"
+            #if DEBUG
+            printDemoLibraryLog(
+                action: "reset",
+                status: "error",
+                added: 0,
+                updated: 0,
+                skippedDuplicates: 0,
+                total: catalogEntries.count,
+                edition: libraryInfo?.edition ?? "unknown",
+                errorMessage: error.localizedDescription
+            )
+            #endif
+        }
+    }
+
+    private func formatImportSuccessMessage(_ result: LibraryImportResult) -> String {
+        let packName = isEnglish ? result.packNameEn : result.packNameZh
+        switch result.appliedMode {
+        case .replace, .auto:
+            return isEnglish
+                ? "Loaded \(packName) (\(result.totalSongCount) pieces)."
+                : "已切换到 \(packName)（共 \(result.totalSongCount) 首）。"
+        case .merge:
+            return isEnglish
+                ? "Merged \(packName): +\(result.addedCount) added, \(result.updatedCount) updated, \(result.skippedDuplicateCount) skipped (\(result.totalSongCount) total)."
+                : "已合并 \(packName)：新增 \(result.addedCount) 首，更新 \(result.updatedCount) 首，跳过重复 \(result.skippedDuplicateCount) 首（共 \(result.totalSongCount) 首）。"
+        }
+    }
+
+    #if DEBUG
+    private func printDemoLibraryLog(
+        action: String,
+        status: String,
+        added: Int,
+        updated: Int,
+        skippedDuplicates: Int,
+        total: Int,
+        edition: String,
+        errorMessage: String? = nil
+    ) {
+        var line = "[LIBRARY_DEMO] action=\(action) status=\(status) added=\(added) updated=\(updated) skippedDuplicates=\(skippedDuplicates) total=\(total) edition=\(edition)"
+        if let errorMessage, !errorMessage.isEmpty {
+            let safeError = errorMessage.replacingOccurrences(of: "\n", with: " ")
+            line += " error=\"\(safeError)\""
+        }
+        print(line)
+        fflush(stdout)
+    }
+    #endif
 
     func importMidiFile(from url: URL) {
         let shouldStop = url.startAccessingSecurityScopedResource()
@@ -388,6 +697,10 @@ final class AppViewModel: ObservableObject {
         var auditOutPath: String?
         var demoBadgeMode: NoteBadgeMode?
         var demoWaterfallSpeed: Double?
+        var demoOpenLibrary = false
+        var demoImportLibraryFile: String?
+        var demoImportLibraryURL: String?
+        var demoResetLibrary = false
         #endif
 
         var idx = 0
@@ -414,6 +727,26 @@ final class AppViewModel: ObservableObject {
             if arg == "-demoWaterfallSpeed", idx + 1 < args.count {
                 demoWaterfallSpeed = Double(args[idx + 1])
                 idx += 2
+                continue
+            }
+            if arg == "-demoOpenLibrary" {
+                demoOpenLibrary = true
+                idx += 1
+                continue
+            }
+            if arg == "-demoImportLibraryFile", idx + 1 < args.count {
+                demoImportLibraryFile = args[idx + 1]
+                idx += 2
+                continue
+            }
+            if arg == "-demoImportLibraryURL", idx + 1 < args.count {
+                demoImportLibraryURL = args[idx + 1]
+                idx += 2
+                continue
+            }
+            if arg == "-demoResetLibrary" {
+                demoResetLibrary = true
+                idx += 1
                 continue
             }
             #endif
@@ -517,15 +850,43 @@ final class AppViewModel: ObservableObject {
         if let demoWaterfallSpeed {
             updateSettings { $0.waterfallSpeed = max(0.4, min(3.0, demoWaterfallSpeed)) }
         }
+        if demoOpenLibrary {
+            showLibraryManager = true
+        }
+        if demoResetLibrary || demoImportLibraryFile != nil || demoImportLibraryURL != nil {
+            let fileArg = demoImportLibraryFile
+            let urlArg = demoImportLibraryURL
+            let shouldReset = demoResetLibrary
+            let targetSongId = demoSongId
+            let targetSeekBeat = demoSeekBeat
+            activeLibraryImportTask = Task {
+                if shouldReset {
+                    await performResetToBuiltInLibrary()
+                }
+                if let fileArg {
+                    await performImportLibraryFile(from: URL(fileURLWithPath: fileArg), mode: .auto)
+                } else if let urlArg {
+                    await performImportLibraryFromURL(urlArg, mode: .auto)
+                }
+                if let targetSongId {
+                    openDemoSongIfFound(songId: targetSongId, seekBeat: targetSeekBeat)
+                }
+            }
+            return
+        }
         #endif
 
         if let demoSongId {
-            let matched = catalogEntries.first(where: { $0.id == demoSongId })
-                ?? catalogEntries.first(where: { $0.id.contains(demoSongId) })
-                ?? catalogEntries.first(where: { ($0.slug ?? "") == demoSongId })
-            if let entry = matched {
-                selectSong(entry, seekBeat: demoSeekBeat)
-            }
+            openDemoSongIfFound(songId: demoSongId, seekBeat: demoSeekBeat)
+        }
+    }
+
+    private func openDemoSongIfFound(songId: String, seekBeat: Double?) {
+        let matched = catalogEntries.first(where: { $0.id == songId })
+            ?? catalogEntries.first(where: { $0.id.contains(songId) })
+            ?? catalogEntries.first(where: { ($0.slug ?? "") == songId })
+        if let entry = matched {
+            selectSong(entry, seekBeat: seekBeat)
         }
     }
 

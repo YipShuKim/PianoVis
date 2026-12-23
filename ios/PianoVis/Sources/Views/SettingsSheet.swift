@@ -8,9 +8,25 @@ struct SettingsSheet: View {
     @ObservedObject var audioEngine: PianoAudioEngine
     var onResetCamera: (() -> Void)? = nil
     @State private var showThirdPartyCredits = false
+    @State private var showLibraryManager = false
 
     private var isEnglish: Bool { appVM.isEnglish }
     private var settings: VisualizerSettings { appVM.settings }
+    private var activeLibraryInfo: LibraryInfo? {
+        appVM.libraryInfo ?? CatalogStore.shared.libraryInfo
+    }
+    private var librarySources: [LibrarySourceRecord] {
+        activeLibraryInfo?.sources ?? []
+    }
+    private var librarySongCount: Int {
+        activeLibraryInfo?.songCount ?? appVM.catalogEntries.count
+    }
+    private var formattedSongCount: String {
+        NumberFormatter.localizedString(from: NSNumber(value: librarySongCount), number: .decimal)
+    }
+    private var snapshotDateText: String {
+        librarySources.map(\.snapshotDate).first(where: { !$0.isEmpty }) ?? "2026-12"
+    }
 
     var body: some View {
         NavigationStack {
@@ -21,6 +37,7 @@ struct SettingsSheet: View {
                         displaySection
                         solfegeSection
                         audioSection
+                        librarySection
                         creditsSection
                             .id("creditsSection")
                     }
@@ -68,6 +85,9 @@ struct SettingsSheet: View {
             }
         }
         .preferredColorScheme(theme.colorScheme)
+        .sheet(isPresented: $showLibraryManager) {
+            LibraryManagerSheet(appVM: appVM)
+        }
     }
 
     private var stageSection: some View {
@@ -340,6 +360,73 @@ struct SettingsSheet: View {
         }
     }
 
+    private var librarySection: some View {
+        let isExternal = activeLibraryInfo?.isExternalLibrary == true
+        let badgeColor = isExternal ? theme.goldBright : theme.emerald
+        let badgeText = isExternal
+            ? (isEnglish ? "External Library" : "外部扩展曲库")
+            : (isEnglish ? "Built-in Public Domain" : "内置公有领域")
+        let sizeText: String? = {
+            guard let bytes = activeLibraryInfo?.fileSizeBytes, bytes > 0 else { return nil }
+            return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        }()
+
+        return sectionCard(title: isEnglish ? "Score Library" : "曲库管理") {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(activeLibraryInfo?.displayName(isEnglish: isEnglish) ?? (isEnglish ? "Built-in Public Domain Library" : "内置公有领域曲库"))
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundColor(theme.textPrimary)
+                    HStack(spacing: 6) {
+                        Text(isEnglish ? "\(formattedSongCount) pieces" : "\(formattedSongCount) 首曲目")
+                            .font(PianoFont.mono(11, weight: .semibold))
+                            .foregroundColor(theme.goldBright)
+                        if let sizeText {
+                            Text("· \(sizeText)")
+                                .font(PianoFont.mono(10.5, weight: .medium))
+                                .foregroundColor(theme.textMuted)
+                        }
+                    }
+                }
+                Spacer(minLength: 6)
+                Text(badgeText)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(badgeColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3.5)
+                    .background(Capsule().fill(badgeColor.opacity(0.14)))
+            }
+
+            Button {
+                HapticsManager.selection()
+                showLibraryManager = true
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "books.vertical")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(isEnglish ? "Manage / Import External Library" : "管理 / 导入外部曲库")
+                        .font(.system(size: 12.5, weight: .bold))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(theme.textMuted)
+                }
+                .foregroundColor(theme.goldBright)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(theme.goldSoft.opacity(0.8))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(theme.borderGold.opacity(0.75), lineWidth: 0.85)
+                )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     private var creditsSection: some View {
         sectionCard(title: isEnglish ? "Open Source & Credits" : "开源与致谢") {
             creditRow(
@@ -366,7 +453,7 @@ struct SettingsSheet: View {
                         .foregroundColor(theme.textPrimary)
                     Spacer()
                     if !showThirdPartyCredits {
-                        Text(isEnglish ? "22 Sources · Audio · 3D" : "22 源 · 音源 · 模型")
+                        Text(isEnglish ? "\(librarySources.count) Sources · Audio · 3D" : "\(librarySources.count) 源 · 音源 · 模型")
                             .font(.system(size: 11))
                             .foregroundColor(theme.textMuted)
                     }
@@ -384,7 +471,7 @@ struct SettingsSheet: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(isEnglish ? "PIANO SOURCES (1,571 · SORTED)" : "钢琴曲库来源（1,571 首 · 按收录数排序）")
+                        Text(isEnglish ? "PIANO SOURCES (\(formattedSongCount) · SORTED)" : "钢琴曲库来源（\(formattedSongCount) 首 · 按收录数排序）")
                             .font(.system(size: 10.5, weight: .bold))
                             .tracking(0.5)
                             .foregroundColor(theme.gold)
@@ -397,13 +484,20 @@ struct SettingsSheet: View {
                     }
                     .id("scoreSourcesSection")
 
-                    Text(isEnglish ? "Star snapshot: 2026-12 (no runtime requests)" : "Star 为 2026-12 静态快照，运行时零联网")
+                    Text(isEnglish ? "Star snapshot: \(snapshotDateText) (no runtime requests)" : "Star 为 \(snapshotDateText) 静态快照，运行时零联网")
                         .font(.system(size: 10))
                         .foregroundColor(theme.textMuted)
 
-                    CreditChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
-                        ForEach(Self.pianoRepoSources) { repo in
-                            repoSourceChip(repo)
+                    if librarySources.isEmpty {
+                        Text(isEnglish ? "No source attribution records in this library." : "当前曲库未附带来源明细记录。")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(theme.textMuted)
+                            .padding(.vertical, 4)
+                    } else {
+                        CreditChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                            ForEach(librarySources) { source in
+                                repoSourceChip(source)
+                            }
                         }
                     }
 
@@ -451,39 +545,6 @@ struct SettingsSheet: View {
         }
     }
 
-    private struct RepoSourceItem: Identifiable {
-        var id: String { name }
-        let name: String
-        let count: Int
-        let stars: Int?
-        let urlString: String?
-    }
-
-    private static let pianoRepoSources: [RepoSourceItem] = [
-        RepoSourceItem(name: "hsdllcw/everyonepiano-music-database", count: 406, stars: 44, urlString: "https://github.com/hsdllcw/everyonepiano-music-database"),
-        RepoSourceItem(name: "piano-midi.de", count: 219, stars: nil, urlString: "https://www.piano-midi.de/"),
-        RepoSourceItem(name: "music-x-lab/POP909-Dataset", count: 213, stars: 431, urlString: "https://github.com/music-x-lab/POP909-Dataset"),
-        RepoSourceItem(name: "MutopiaProject/MutopiaProject", count: 149, stars: 322, urlString: "https://github.com/MutopiaProject/MutopiaProject"),
-        RepoSourceItem(name: "inq-OS/pianor", count: 99, stars: 3, urlString: "https://github.com/inq-OS/pianor"),
-        RepoSourceItem(name: "ya-luotao/dacapo", count: 92, stars: 18, urlString: "https://github.com/ya-luotao/dacapo"),
-        RepoSourceItem(name: "humdrum-tools/bach-wtc", count: 92, stars: 8, urlString: "https://github.com/humdrum-tools/bach-wtc"),
-        RepoSourceItem(name: "kimyir111/PPP", count: 73, stars: 0, urlString: "https://github.com/kimyir111/PPP"),
-        RepoSourceItem(name: "musetrainer/library", count: 45, stars: 125, urlString: "https://github.com/musetrainer/library"),
-        RepoSourceItem(name: "craigsapp/scarlatti-keyboard-sonatas", count: 44, stars: 5, urlString: "https://github.com/craigsapp/scarlatti-keyboard-sonatas"),
-        RepoSourceItem(name: "pl-wnifc/humdrum-chopin-first-editions", count: 39, stars: 11, urlString: "https://github.com/pl-wnifc/humdrum-chopin-first-editions"),
-        RepoSourceItem(name: "Lynri-Watts/midi-model-fork", count: 30, stars: 3, urlString: "https://github.com/Lynri-Watts/midi-model-fork"),
-        RepoSourceItem(name: "humdrum-tools/inventions", count: 26, stars: 3, urlString: "https://github.com/humdrum-tools/inventions"),
-        RepoSourceItem(name: "lucasnfe/adl-piano-midi", count: 9, stars: 71, urlString: "https://github.com/lucasnfe/adl-piano-midi"),
-        RepoSourceItem(name: "craigsapp/mozart-piano-sonatas", count: 9, stars: 25, urlString: "https://github.com/craigsapp/mozart-piano-sonatas"),
-        RepoSourceItem(name: "quangvu16/Piano-Led", count: 8, stars: 1, urlString: "https://github.com/quangvu16/Piano-Led"),
-        RepoSourceItem(name: "ypwhs/PianoVis", count: 6, stars: 1, urlString: "https://github.com/ypwhs/PianoVis"),
-        RepoSourceItem(name: "craigsapp/beethoven-piano-sonatas", count: 5, stars: 16, urlString: "https://github.com/craigsapp/beethoven-piano-sonatas"),
-        RepoSourceItem(name: "craigsapp/joplin", count: 4, stars: 8, urlString: "https://github.com/craigsapp/joplin"),
-        RepoSourceItem(name: "ArturoBarrios/MusicClassification", count: 1, stars: 1, urlString: "https://github.com/ArturoBarrios/MusicClassification"),
-        RepoSourceItem(name: "wwelder/fur-elise", count: 1, stars: 1, urlString: "https://github.com/wwelder/fur-elise"),
-        RepoSourceItem(name: "pianoml.org", count: 1, stars: nil, urlString: "https://pianoml.org/"),
-    ]
-
     private func formatStars(_ stars: Int) -> String {
         if stars >= 100_000 { return "\(Int((Double(stars) / 1000.0).rounded()))k" }
         if stars >= 1000 { return String(format: "%.1fk", Double(stars) / 1000.0) }
@@ -491,15 +552,15 @@ struct SettingsSheet: View {
     }
 
     @ViewBuilder
-    private func repoSourceChip(_ item: RepoSourceItem) -> some View {
+    private func repoSourceChip(_ item: LibrarySourceRecord) -> some View {
         let chip = HStack(spacing: 5) {
-            Text(item.name)
+            Text(item.repoName)
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundColor(theme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
 
-            Text(isEnglish ? "\(item.count)" : "\(item.count) 首")
+            Text(isEnglish ? "\(item.songCount)" : "\(item.songCount) 首")
                 .font(PianoFont.mono(9.5, weight: .semibold))
                 .foregroundColor(theme.goldBright)
                 .padding(.horizontal, 4)
@@ -526,6 +587,7 @@ struct SettingsSheet: View {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .strokeBorder(theme.borderHairline, lineWidth: 0.7)
         )
+        .accessibilityHint(item.license)
 
         if let urlString = item.urlString, let url = URL(string: urlString) {
             Link(destination: url) { chip }

@@ -1,4 +1,5 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
@@ -8,20 +9,107 @@ import {
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
-import { collectSongPreviews, packSongPreviews } from '../../scripts/pack_song_previews.mjs';
+import { readScorePreview, validatePreviewField } from '../../scripts/pack_song_previews.mjs';
+import { CANONICAL_REPO_META, classifyPianoSong } from './piano_library_policy.mjs';
 
 const require = createRequire(import.meta.url);
 const esbuild = require('esbuild');
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '../..');
-const outDir = path.join(repoRoot, 'ios', 'PianoVis', 'Resources', 'NativeData');
+const defaultNativeDataDir = path.join(repoRoot, 'ios', 'PianoVis', 'Resources', 'NativeData');
+const defaultDbPath = path.join(defaultNativeDataDir, 'pianovis.sqlite');
+
+const VALID_EDITIONS = new Set(['public-domain', 'full', 'expansion']);
+
+const EDITION_META = {
+  'public-domain': {
+    packId: 'builtin-pd',
+    nameZh: '内置公有领域曲库',
+    nameEn: 'Built-in Public Domain Library',
+  },
+  full: {
+    packId: 'pianovis-full',
+    nameZh: '完整曲库',
+    nameEn: 'Full Library',
+  },
+  expansion: {
+    packId: 'pianovis-expansion',
+    nameZh: '扩展曲库包',
+    nameEn: 'Expansion Pack',
+  },
+};
+
+function parseArgs(argv) {
+  let edition = 'public-domain';
+  let dbOnly = false;
+  let outPath = defaultDbPath;
+  let manifestPath = null;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg.startsWith('--edition=')) {
+      edition = arg.slice('--edition='.length);
+    } else if (arg === '--edition') {
+      if (i + 1 >= argv.length) throw new Error('Missing value for --edition');
+      edition = argv[i + 1];
+      i += 1;
+    } else if (arg === '--db-only') {
+      dbOnly = true;
+    } else if (arg.startsWith('--out=')) {
+      outPath = path.resolve(repoRoot, arg.slice('--out='.length));
+    } else if (arg === '--out') {
+      if (i + 1 >= argv.length) throw new Error('Missing value for --out');
+      outPath = path.resolve(repoRoot, argv[i + 1]);
+      i += 1;
+    } else if (arg.startsWith('--manifest=')) {
+      manifestPath = path.resolve(repoRoot, arg.slice('--manifest='.length));
+    } else if (arg === '--manifest') {
+      if (i + 1 >= argv.length) throw new Error('Missing value for --manifest');
+      manifestPath = path.resolve(repoRoot, argv[i + 1]);
+      i += 1;
+    } else {
+      throw new Error(`Unknown CLI argument: ${arg}`);
+    }
+  }
+
+  if (!VALID_EDITIONS.has(edition)) {
+    throw new Error(`Invalid --edition "${edition}". Expected: public-domain | full | expansion`);
+  }
+
+  return { edition, dbOnly, outPath, manifestPath };
+}
+
+function resolveLibraryVersion() {
+  try {
+    const tag = execFileSync('git', ['describe', '--tags', '--exact-match'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (tag) return tag;
+  } catch {
+    // Not on an exact tag; fall back to short commit hash.
+  }
+  try {
+    const hash = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (hash) return hash;
+  } catch {
+    // Ignore git failures in detached source bundles.
+  }
+  return '2.0';
+}
 
 function ensureDir(dirPath) {
   mkdirSync(dirPath, { recursive: true });
@@ -80,8 +168,7 @@ async function loadTypeScriptDataModules() {
             namespace: 'stub-module-preload',
           }));
           build.onLoad({ filter: /.*/, namespace: 'stub-module-preload' }, () => ({
-            contents:
-              'export async function fetchScoreJsonCached() { return null; }',
+            contents: 'export async function fetchScoreJsonCached() { return null; }',
             loader: 'js',
           }));
         },
@@ -100,7 +187,6 @@ async function loadTypeScriptDataModules() {
     tmpBase,
     `pianovis-export-${process.pid}-${Date.now()}.mjs`,
   );
-  const { writeFileSync } = await import('node:fs');
   writeFileSync(bundlePath, code, 'utf8');
   try {
     return await import(pathToFileURL(bundlePath).href);
@@ -124,9 +210,67 @@ function scoreStemFromFile(scoreFile) {
   return path.basename(scoreFile, '.json');
 }
 
+function sha256Hex(data) {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+function buildSearchText(item) {
+  const parts = [
+    item.id,
+    item.slug,
+    item.titleZh,
+    item.titleEn,
+    item.composer,
+    item.composerEn,
+    item.artistZh,
+    item.keySignature?.labelZh,
+    item.keySignature?.labelEn,
+    item.eraOrStyle,
+    item.eraOrStyleEn,
+    item.names?.officialZh,
+    item.names?.officialEn,
+    item.names?.original,
+    item.names?.catalogOpus,
+  ];
+  if (Array.isArray(item.names?.popular)) {
+    parts.push(...item.names.popular);
+  }
+  const tokens = parts
+    .filter((v) => typeof v === 'string' && v.trim().length > 0)
+    .map((v) => v.trim().toLowerCase().replace(/\s+/g, ' '));
+  return Array.from(new Set(tokens)).join(' ');
+}
+
+function stripPreviewFromScore(parsed) {
+  const stripped = {};
+  for (const key of Object.keys(parsed)) {
+    if (key === 'preview') continue;
+    stripped[key] = parsed[key];
+  }
+  return stripped;
+}
+
 function encodeUInt32LE(value) {
   const buf = Buffer.allocUnsafe(4);
   buf.writeUInt32LE(value >>> 0, 0);
+  return buf;
+}
+
+function encodeInt32LE(value) {
+  const buf = Buffer.allocUnsafe(4);
+  buf.writeInt32LE(value | 0, 0);
+  return buf;
+}
+
+function encodeUInt64LE(value) {
+  const buf = Buffer.allocUnsafe(8);
+  buf.writeBigUInt64LE(BigInt(Math.max(0, Math.trunc(value))), 0);
+  return buf;
+}
+
+function encodeFloat64LE(value) {
+  const buf = Buffer.allocUnsafe(8);
+  buf.writeDoubleLE(Number.isFinite(value) ? value : 0, 0);
   return buf;
 }
 
@@ -135,7 +279,7 @@ function encodeLengthPrefixedBytes(buf) {
 }
 
 function encodeLengthPrefixedString(str) {
-  return encodeLengthPrefixedBytes(Buffer.from(String(str), 'utf8'));
+  return encodeLengthPrefixedBytes(Buffer.from(String(str ?? ''), 'utf8'));
 }
 
 const SQLITE_PACKER_PYTHON = `
@@ -154,8 +298,20 @@ def read_exact(stream, size):
         remaining -= len(chunk)
     return b"".join(chunks)
 
+def read_u8(stream):
+    return read_exact(stream, 1)[0]
+
 def read_u32(stream):
     return struct.unpack("<I", read_exact(stream, 4))[0]
+
+def read_i32(stream):
+    return struct.unpack("<i", read_exact(stream, 4))[0]
+
+def read_u64(stream):
+    return struct.unpack("<Q", read_exact(stream, 8))[0]
+
+def read_f64(stream):
+    return struct.unpack("<d", read_exact(stream, 8))[0]
 
 def read_bytes(stream):
     length = read_u32(stream)
@@ -163,6 +319,18 @@ def read_bytes(stream):
 
 def read_str(stream):
     return read_bytes(stream).decode("utf-8")
+
+def read_opt_str(stream):
+    present = read_u8(stream)
+    if present == 0:
+        return None
+    return read_str(stream)
+
+def read_opt_i32(stream):
+    present = read_u8(stream)
+    if present == 0:
+        return None
+    return read_i32(stream)
 
 def main():
     db_path = sys.argv[1]
@@ -173,6 +341,7 @@ def main():
     conn.execute("PRAGMA journal_mode = DELETE;")
     conn.execute("PRAGMA synchronous = OFF;")
     conn.execute("PRAGMA temp_store = MEMORY;")
+    conn.execute("PRAGMA foreign_keys = ON;")
 
     conn.execute("BEGIN;")
     conn.execute("""
@@ -182,26 +351,86 @@ def main():
         );
     """)
     conn.execute("""
+        CREATE TABLE packs (
+            pack_id TEXT PRIMARY KEY NOT NULL,
+            edition TEXT NOT NULL,
+            name_zh TEXT NOT NULL,
+            name_en TEXT NOT NULL,
+            version TEXT NOT NULL,
+            source_url TEXT,
+            song_count INTEGER NOT NULL DEFAULT 0,
+            content_digest TEXT NOT NULL DEFAULT '',
+            installed_at INTEGER NOT NULL
+        );
+    """)
+    conn.execute("""
+        CREATE TABLE sources (
+            repo_name TEXT PRIMARY KEY NOT NULL,
+            url TEXT,
+            stars INTEGER,
+            license TEXT NOT NULL DEFAULT '',
+            song_count INTEGER NOT NULL DEFAULT 0,
+            snapshot_date TEXT NOT NULL DEFAULT '2026-12'
+        );
+    """)
+    conn.execute("""
         CREATE TABLE songs (
-            sort_order INTEGER NOT NULL,
             id TEXT PRIMARY KEY NOT NULL,
-            slug TEXT NOT NULL,
-            category TEXT NOT NULL,
-            title TEXT NOT NULL,
+            slug TEXT NOT NULL UNIQUE,
+            sort_order INTEGER NOT NULL,
+            category TEXT NOT NULL CHECK (category IN ('beginner','etude','classical','modern','ost','pop')),
+            title_zh TEXT NOT NULL,
             title_en TEXT NOT NULL,
             composer TEXT NOT NULL,
-            difficulty INTEGER NOT NULL,
+            composer_en TEXT NOT NULL DEFAULT '',
+            artist_zh TEXT NOT NULL DEFAULT '',
+            difficulty INTEGER NOT NULL CHECK (difficulty BETWEEN 1 AND 10),
+            bpm REAL NOT NULL CHECK (bpm > 0),
+            total_beats REAL NOT NULL CHECK (total_beats >= 0),
+            duration_sec REAL NOT NULL CHECK (duration_sec >= 0),
+            note_count INTEGER NOT NULL CHECK (note_count >= 0),
+            key_id TEXT NOT NULL,
+            key_sharps INTEGER NOT NULL,
+            time_sig_num INTEGER NOT NULL DEFAULT 4,
+            time_sig_den INTEGER NOT NULL DEFAULT 4,
             popularity_rank INTEGER NOT NULL,
+            popularity_score INTEGER NOT NULL DEFAULT 50,
             score_key TEXT NOT NULL,
+            copyright_status TEXT NOT NULL DEFAULT 'public_domain' CHECK (copyright_status IN ('public_domain','external','user_imported')),
+            license TEXT NOT NULL DEFAULT 'Public Domain',
+            source_repo TEXT NOT NULL DEFAULT '',
+            pack_id TEXT NOT NULL DEFAULT 'builtin-pd',
+            content_hash TEXT NOT NULL,
+            search_text TEXT NOT NULL DEFAULT '',
+            updated_at INTEGER NOT NULL DEFAULT 0,
             json_payload TEXT NOT NULL
         );
     """)
     conn.execute("""
         CREATE TABLE scores (
-            id TEXT PRIMARY KEY NOT NULL,
-            score_stem TEXT NOT NULL,
-            raw_size INTEGER NOT NULL,
+            song_id TEXT PRIMARY KEY NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+            score_stem TEXT NOT NULL UNIQUE,
+            compression TEXT NOT NULL DEFAULT 'deflate-raw',
+            raw_size INTEGER NOT NULL CHECK (raw_size >= 0),
+            content_hash TEXT NOT NULL,
             payload BLOB NOT NULL
+        );
+    """)
+    conn.execute("""
+        CREATE TABLE previews (
+            song_id TEXT PRIMARY KEY NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+            start_sec REAL NOT NULL,
+            end_sec REAL NOT NULL,
+            total_sec REAL NOT NULL,
+            beats_per_measure REAL NOT NULL,
+            start_beat REAL NOT NULL,
+            end_beat REAL NOT NULL,
+            pickup_beats REAL NOT NULL DEFAULT 0,
+            min_midi INTEGER NOT NULL,
+            max_midi INTEGER NOT NULL,
+            note_count INTEGER NOT NULL,
+            notes_blob BLOB NOT NULL,
+            chords_json TEXT NOT NULL DEFAULT '[]'
         );
     """)
     conn.execute("""
@@ -212,8 +441,11 @@ def main():
     """)
 
     meta_rows = []
+    pack_rows = []
+    source_rows = []
     song_rows = []
     score_rows = []
+    preview_rows = []
     asset_rows = []
 
     while True:
@@ -224,41 +456,92 @@ def main():
         if tag == 0:
             break
         elif tag == 1:
-            key = read_str(stream)
-            val = read_str(stream)
-            meta_rows.append((key, val))
+            meta_rows.append((read_str(stream), read_str(stream)))
         elif tag == 2:
+            pack_id = read_str(stream)
+            edition = read_str(stream)
+            name_zh = read_str(stream)
+            name_en = read_str(stream)
+            version = read_str(stream)
+            source_url = read_opt_str(stream)
+            song_count = read_u32(stream)
+            content_digest = read_str(stream)
+            installed_at = read_u64(stream)
+            pack_rows.append((pack_id, edition, name_zh, name_en, version, source_url, song_count, content_digest, installed_at))
+        elif tag == 3:
+            repo_name = read_str(stream)
+            url = read_opt_str(stream)
+            stars = read_opt_i32(stream)
+            license_str = read_str(stream)
+            song_count = read_u32(stream)
+            snapshot_date = read_str(stream)
+            source_rows.append((repo_name, url, stars, license_str, song_count, snapshot_date))
+        elif tag == 4:
             sort_order = read_u32(stream)
             difficulty = read_u32(stream)
+            note_count = read_u32(stream)
+            key_sharps = read_i32(stream)
+            time_sig_num = read_u32(stream)
+            time_sig_den = read_u32(stream)
             popularity_rank = read_u32(stream)
+            popularity_score = read_u32(stream)
+            updated_at = read_u64(stream)
+            bpm = read_f64(stream)
+            total_beats = read_f64(stream)
+            duration_sec = read_f64(stream)
             song_id = read_str(stream)
             slug = read_str(stream)
             category = read_str(stream)
-            title = read_str(stream)
+            title_zh = read_str(stream)
             title_en = read_str(stream)
             composer = read_str(stream)
+            composer_en = read_str(stream)
+            artist_zh = read_str(stream)
+            key_id = read_str(stream)
             score_key = read_str(stream)
+            copyright_status = read_str(stream)
+            license_str = read_str(stream)
+            source_repo = read_str(stream)
+            pack_id = read_str(stream)
+            content_hash = read_str(stream)
+            search_text = read_str(stream)
             json_payload = read_str(stream)
             song_rows.append((
-                sort_order,
-                song_id,
-                slug,
-                category,
-                title,
-                title_en,
-                composer,
-                difficulty,
-                popularity_rank,
-                score_key,
-                json_payload,
+                song_id, slug, sort_order, category, title_zh, title_en,
+                composer, composer_en, artist_zh, difficulty, bpm, total_beats,
+                duration_sec, note_count, key_id, key_sharps, time_sig_num,
+                time_sig_den, popularity_rank, popularity_score, score_key,
+                copyright_status, license_str, source_repo, pack_id,
+                content_hash, search_text, updated_at, json_payload,
             ))
-        elif tag == 3:
+        elif tag == 5:
             raw_size = read_u32(stream)
-            score_id = read_str(stream)
+            song_id = read_str(stream)
             score_stem = read_str(stream)
+            compression = read_str(stream)
+            content_hash = read_str(stream)
             payload = read_bytes(stream)
-            score_rows.append((score_id, score_stem, raw_size, sqlite3.Binary(payload)))
-        elif tag == 4:
+            score_rows.append((song_id, score_stem, compression, raw_size, content_hash, sqlite3.Binary(payload)))
+        elif tag == 6:
+            min_midi = read_u32(stream)
+            max_midi = read_u32(stream)
+            note_count = read_u32(stream)
+            start_sec = read_f64(stream)
+            end_sec = read_f64(stream)
+            total_sec = read_f64(stream)
+            beats_per_measure = read_f64(stream)
+            start_beat = read_f64(stream)
+            end_beat = read_f64(stream)
+            pickup_beats = read_f64(stream)
+            song_id = read_str(stream)
+            notes_blob = read_bytes(stream)
+            chords_json = read_str(stream)
+            preview_rows.append((
+                song_id, start_sec, end_sec, total_sec, beats_per_measure,
+                start_beat, end_beat, pickup_beats, min_midi, max_midi,
+                note_count, sqlite3.Binary(notes_blob), chords_json,
+            ))
+        elif tag == 7:
             key = read_str(stream)
             payload = read_bytes(stream)
             asset_rows.append((key, sqlite3.Binary(payload)))
@@ -267,22 +550,58 @@ def main():
 
     conn.executemany("INSERT INTO meta (key, value) VALUES (?, ?);", meta_rows)
     conn.executemany("""
+        INSERT INTO packs (
+            pack_id, edition, name_zh, name_en, version,
+            source_url, song_count, content_digest, installed_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+    """, pack_rows)
+    conn.executemany("""
+        INSERT INTO sources (
+            repo_name, url, stars, license, song_count, snapshot_date
+        ) VALUES (?, ?, ?, ?, ?, ?);
+    """, source_rows)
+    conn.executemany("""
         INSERT INTO songs (
-            sort_order, id, slug, category, title, title_en,
-            composer, difficulty, popularity_rank, score_key, json_payload
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            id, slug, sort_order, category, title_zh, title_en,
+            composer, composer_en, artist_zh, difficulty, bpm, total_beats,
+            duration_sec, note_count, key_id, key_sharps, time_sig_num,
+            time_sig_den, popularity_rank, popularity_score, score_key,
+            copyright_status, license, source_repo, pack_id,
+            content_hash, search_text, updated_at, json_payload
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     """, song_rows)
     conn.executemany("""
-        INSERT INTO scores (id, score_stem, raw_size, payload)
-        VALUES (?, ?, ?, ?);
+        INSERT INTO scores (song_id, score_stem, compression, raw_size, content_hash, payload)
+        VALUES (?, ?, ?, ?, ?, ?);
     """, score_rows)
-    conn.executemany("INSERT INTO assets (key, payload) VALUES (?, ?);", asset_rows)
+    conn.executemany("""
+        INSERT INTO previews (
+            song_id, start_sec, end_sec, total_sec, beats_per_measure,
+            start_beat, end_beat, pickup_beats, min_midi, max_midi,
+            note_count, notes_blob, chords_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    """, preview_rows)
+    if asset_rows:
+        conn.executemany("INSERT INTO assets (key, payload) VALUES (?, ?);", asset_rows)
 
     conn.execute("CREATE INDEX idx_songs_sort_order ON songs(sort_order);")
-    conn.execute("CREATE INDEX idx_songs_category ON songs(category, popularity_rank);")
-    conn.execute("CREATE INDEX idx_songs_slug ON songs(slug);")
-    conn.execute("CREATE UNIQUE INDEX idx_scores_stem ON scores(score_stem);")
+    conn.execute("CREATE INDEX idx_songs_category_rank ON songs(category, popularity_rank, id);")
+    conn.execute("CREATE INDEX idx_songs_difficulty_rank ON songs(difficulty, popularity_rank);")
+    conn.execute("CREATE INDEX idx_songs_key_sharps ON songs(key_sharps, key_id);")
+    conn.execute("CREATE INDEX idx_songs_duration ON songs(duration_sec);")
+    conn.execute("CREATE INDEX idx_songs_bpm ON songs(bpm);")
+    conn.execute("CREATE INDEX idx_songs_pack ON songs(pack_id);")
+    conn.execute("CREATE INDEX idx_songs_source_repo ON songs(source_repo);")
+    conn.execute("CREATE INDEX idx_songs_copyright ON songs(copyright_status);")
+    conn.execute("CREATE INDEX idx_songs_content_hash ON songs(content_hash);")
     conn.execute("COMMIT;")
+
+    fk_errors = conn.execute("PRAGMA foreign_key_check;").fetchall()
+    if fk_errors:
+        raise RuntimeError(f"Foreign key check failed: {fk_errors[:5]}")
+    quick_check = conn.execute("PRAGMA quick_check;").fetchall()
+    if quick_check != [("ok",)]:
+        raise RuntimeError(f"SQLite quick_check failed: {quick_check}")
 
     conn.execute("ANALYZE;")
     conn.execute("VACUUM;")
@@ -302,7 +621,31 @@ function writeChunk(stream, chunk) {
   });
 }
 
-async function packSQLiteDatabase({ dbPath, metaEntries, catalogEntries, scoreRows, assetRows }) {
+function encodeOptString(value) {
+  if (value === null || value === undefined || value === '') {
+    return Buffer.from([0]);
+  }
+  return Buffer.concat([Buffer.from([1]), encodeLengthPrefixedString(value)]);
+}
+
+function encodeOptInt32(value) {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return Buffer.from([0]);
+  }
+  return Buffer.concat([Buffer.from([1]), encodeInt32LE(value)]);
+}
+
+async function packSQLiteDatabase({
+  dbPath,
+  metaEntries,
+  packRows,
+  sourceRows,
+  songRows,
+  scoreRows,
+  previewRows,
+  assetRows = [],
+}) {
+  ensureDir(path.dirname(dbPath));
   const tmpDbPath = `${dbPath}.tmp`;
   rmSync(tmpDbPath, { force: true });
   rmSync(`${tmpDbPath}-wal`, { force: true });
@@ -340,24 +683,73 @@ async function packSQLiteDatabase({ dbPath, metaEntries, catalogEntries, scoreRo
     );
   }
 
-  for (let idx = 0; idx < catalogEntries.length; idx += 1) {
-    const item = catalogEntries[idx];
-    const jsonPayload = JSON.stringify(item);
+  for (const pack of packRows) {
     await writeChunk(
       proc.stdin,
       Buffer.concat([
         Buffer.from([2]),
-        encodeUInt32LE(idx),
-        encodeUInt32LE(item.difficulty ?? 1),
-        encodeUInt32LE(item.popularityRank ?? catalogEntries.length),
-        encodeLengthPrefixedString(item.id),
-        encodeLengthPrefixedString(item.slug ?? item.id),
-        encodeLengthPrefixedString(item.category),
-        encodeLengthPrefixedString(item.titleZh ?? ''),
-        encodeLengthPrefixedString(item.titleEn ?? ''),
-        encodeLengthPrefixedString(item.composer ?? ''),
-        encodeLengthPrefixedString(scoreStemFromFile(item.scoreFile)),
-        encodeLengthPrefixedString(jsonPayload),
+        encodeLengthPrefixedString(pack.packId),
+        encodeLengthPrefixedString(pack.edition),
+        encodeLengthPrefixedString(pack.nameZh),
+        encodeLengthPrefixedString(pack.nameEn),
+        encodeLengthPrefixedString(pack.version),
+        encodeOptString(pack.sourceUrl),
+        encodeUInt32LE(pack.songCount),
+        encodeLengthPrefixedString(pack.contentDigest),
+        encodeUInt64LE(pack.installedAt),
+      ]),
+    );
+  }
+
+  for (const src of sourceRows) {
+    await writeChunk(
+      proc.stdin,
+      Buffer.concat([
+        Buffer.from([3]),
+        encodeLengthPrefixedString(src.repoName),
+        encodeOptString(src.url),
+        encodeOptInt32(src.stars),
+        encodeLengthPrefixedString(src.license),
+        encodeUInt32LE(src.songCount),
+        encodeLengthPrefixedString(src.snapshotDate),
+      ]),
+    );
+  }
+
+  for (const row of songRows) {
+    await writeChunk(
+      proc.stdin,
+      Buffer.concat([
+        Buffer.from([4]),
+        encodeUInt32LE(row.sortOrder),
+        encodeUInt32LE(row.difficulty),
+        encodeUInt32LE(row.noteCount),
+        encodeInt32LE(row.keySharps),
+        encodeUInt32LE(row.timeSigNum),
+        encodeUInt32LE(row.timeSigDen),
+        encodeUInt32LE(row.popularityRank),
+        encodeUInt32LE(row.popularityScore),
+        encodeUInt64LE(row.updatedAt),
+        encodeFloat64LE(row.bpm),
+        encodeFloat64LE(row.totalBeats),
+        encodeFloat64LE(row.durationSec),
+        encodeLengthPrefixedString(row.id),
+        encodeLengthPrefixedString(row.slug),
+        encodeLengthPrefixedString(row.category),
+        encodeLengthPrefixedString(row.titleZh),
+        encodeLengthPrefixedString(row.titleEn),
+        encodeLengthPrefixedString(row.composer),
+        encodeLengthPrefixedString(row.composerEn),
+        encodeLengthPrefixedString(row.artistZh),
+        encodeLengthPrefixedString(row.keyId),
+        encodeLengthPrefixedString(row.scoreKey),
+        encodeLengthPrefixedString(row.copyrightStatus),
+        encodeLengthPrefixedString(row.license),
+        encodeLengthPrefixedString(row.sourceRepo),
+        encodeLengthPrefixedString(row.packId),
+        encodeLengthPrefixedString(row.contentHash),
+        encodeLengthPrefixedString(row.searchText),
+        encodeLengthPrefixedString(row.jsonPayload),
       ]),
     );
   }
@@ -366,11 +758,35 @@ async function packSQLiteDatabase({ dbPath, metaEntries, catalogEntries, scoreRo
     await writeChunk(
       proc.stdin,
       Buffer.concat([
-        Buffer.from([3]),
+        Buffer.from([5]),
         encodeUInt32LE(row.rawSize),
-        encodeLengthPrefixedString(row.id),
+        encodeLengthPrefixedString(row.songId),
         encodeLengthPrefixedString(row.scoreStem),
+        encodeLengthPrefixedString(row.compression),
+        encodeLengthPrefixedString(row.contentHash),
         encodeLengthPrefixedBytes(row.payload),
+      ]),
+    );
+  }
+
+  for (const row of previewRows) {
+    await writeChunk(
+      proc.stdin,
+      Buffer.concat([
+        Buffer.from([6]),
+        encodeUInt32LE(row.minMidi),
+        encodeUInt32LE(row.maxMidi),
+        encodeUInt32LE(row.noteCount),
+        encodeFloat64LE(row.startSec),
+        encodeFloat64LE(row.endSec),
+        encodeFloat64LE(row.totalSec),
+        encodeFloat64LE(row.beatsPerMeasure),
+        encodeFloat64LE(row.startBeat),
+        encodeFloat64LE(row.endBeat),
+        encodeFloat64LE(row.pickupBeats),
+        encodeLengthPrefixedString(row.songId),
+        encodeLengthPrefixedBytes(row.notesBlob),
+        encodeLengthPrefixedString(row.chordsJson),
       ]),
     );
   }
@@ -379,7 +795,7 @@ async function packSQLiteDatabase({ dbPath, metaEntries, catalogEntries, scoreRo
     await writeChunk(
       proc.stdin,
       Buffer.concat([
-        Buffer.from([4]),
+        Buffer.from([7]),
         encodeLengthPrefixedString(asset.key),
         encodeLengthPrefixedBytes(asset.payload),
       ]),
@@ -400,8 +816,21 @@ function formatMB(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function shouldIncludeSong(edition, copyrightStatus) {
+  if (edition === 'full') return true;
+  if (edition === 'public-domain') return copyrightStatus === 'public_domain';
+  if (edition === 'expansion') return copyrightStatus === 'external';
+  return false;
+}
+
 async function main() {
   const startedAt = Date.now();
+  const { edition, dbOnly, outPath, manifestPath } = parseArgs(process.argv.slice(2));
+  const editionMeta = EDITION_META[edition];
+  const libraryVersion = resolveLibraryVersion();
+  const builtAt = new Date().toISOString();
+  const installedAtSec = Math.floor(Date.now() / 1000);
+
   const {
     SONG_CATALOG,
     SONG_META_EN,
@@ -411,17 +840,10 @@ async function main() {
     translateOriginalLangToEn,
   } = await loadTypeScriptDataModules();
 
-  ensureDir(outDir);
   const publicScoresDir = path.join(repoRoot, 'public', 'scores');
-  const salamanderOutDir = path.join(outDir, 'audio', 'salamander');
-  const solfegeOutDir = path.join(outDir, 'audio', 'solfege');
-  const handsOutDir = path.join(outDir, 'models', 'hands');
 
-  ensureDir(salamanderOutDir);
-  ensureDir(solfegeOutDir);
-  ensureDir(handsOutDir);
-
-  // 1. Compute deterministic 1-based popularityRank (1 = most popular)
+  // 1. Compute global sort_order (0..N-1), popularity_rank (1..N), and popularity_score
+  //    over the FULL catalog before filtering by edition so replace and merge stay identical.
   const scoredEntries = SONG_CATALOG.map((entry, idx) => ({
     id: entry.id,
     idx,
@@ -435,13 +857,23 @@ async function main() {
     scoreById.set(item.id, item.score);
   });
 
-  // 2. Build catalog entries and collect + compress all scores uniformly from public/scores/*.json
-  const catalogEntries = [];
+  // 2. Filter songs for the requested edition and build rows.
+  const songRows = [];
   const scoreRows = [];
+  const previewRows = [];
+  const sourceCountByRepo = new Map();
+  const categoryCounts = {};
   let totalRawScoreBytes = 0;
   let totalCompressedScoreBytes = 0;
+  let totalPreviewBytes = 0;
 
-  for (const entry of SONG_CATALOG) {
+  for (let sortOrder = 0; sortOrder < SONG_CATALOG.length; sortOrder += 1) {
+    const entry = SONG_CATALOG[sortOrder];
+    const classification = classifyPianoSong(entry);
+    if (!shouldIncludeSong(edition, classification.copyrightStatus)) {
+      continue;
+    }
+
     const enMeta = SONG_META_EN[entry.id];
     const scoreFile = normalizeScoreFile(entry);
     const scoreStem = scoreStemFromFile(scoreFile);
@@ -450,20 +882,20 @@ async function main() {
     if (!existsSync(srcScorePath)) {
       throw new Error(`Missing score file for song: ${entry.id} (${srcScorePath})`);
     }
-    const parsed = JSON.parse(readFileSync(srcScorePath, 'utf8'));
-    const rawJsonString = JSON.stringify(parsed);
 
+    const parsed = JSON.parse(readFileSync(srcScorePath, 'utf8'));
+    const previewField = parsed.preview ?? readScorePreview(srcScorePath);
+    const previewNotesBytes = validatePreviewField(previewField, entry.id);
+
+    const strippedScore = stripPreviewFromScore(parsed);
+    const rawJsonString = JSON.stringify(strippedScore);
     const rawBuf = Buffer.from(rawJsonString, 'utf8');
+    const contentHash = sha256Hex(rawBuf);
     const compressedBuf = deflateRawSync(rawBuf, { level: 9 });
+
     totalRawScoreBytes += rawBuf.length;
     totalCompressedScoreBytes += compressedBuf.length;
-
-    scoreRows.push({
-      id: entry.id,
-      scoreStem,
-      rawSize: rawBuf.length,
-      payload: compressedBuf,
-    });
+    totalPreviewBytes += previewNotesBytes.length;
 
     const composerEn = formatComposerForLang(entry.composer, 'en');
     const artistZh = extractDisplayArtist(entry.composer);
@@ -482,9 +914,29 @@ async function main() {
       };
     }
 
-    catalogEntries.push({
+    const totalBeats = Number(strippedScore.totalBeats || entry.totalBeats || 0);
+    const bpm = Number(entry.bpm || 0);
+    const durationSec = bpm > 0 ? Number(((totalBeats * 60) / bpm).toFixed(4)) : 0;
+    const keyTonic = entry.keySignature?.tonic ?? 'C';
+    const keyMode = entry.keySignature?.mode ?? 'major';
+    const keyId = `${keyTonic}-${keyMode}`;
+    const keySharps = Number(entry.keySignature?.sharps ?? 0);
+    const timeSigNum = Number(entry.timeSignature?.numerator ?? 4);
+    const timeSigDen = Number(entry.timeSignature?.denominator ?? 4);
+    const noteCount = Array.isArray(strippedScore.notes)
+      ? strippedScore.notes.length
+      : Number(entry.noteCount ?? 0);
+    const popularityRank = rankById.get(entry.id) ?? SONG_CATALOG.length;
+    const popularityScore = scoreById.get(entry.id) ?? 50;
+    const slug = entry.slug ?? entry.id;
+    const packId =
+      classification.copyrightStatus === 'public_domain' ? 'builtin-pd' : 'pianovis-expansion';
+    const eraOrStyle = entry.eraOrStyle ?? null;
+    const eraOrStyleEn = enMeta?.eraOrStyle ?? entry.eraOrStyle ?? null;
+
+    const catalogItem = {
       id: entry.id,
-      slug: entry.slug ?? entry.id,
+      slug,
       titleZh: entry.titleZh,
       titleEn: entry.titleEn,
       composer: entry.composer,
@@ -503,19 +955,19 @@ async function main() {
       keySignature: entry.keySignature,
       pickupBeats: entry.pickupBeats ?? 0,
       totalBeats: entry.totalBeats,
-      noteCount: entry.noteCount,
+      noteCount,
       description: entry.description,
       descriptionEn: enMeta?.description ?? entry.description,
       techniqueFocus: entry.techniqueFocus ?? [],
       techniqueFocusEn: enMeta?.techniqueFocus ?? entry.techniqueFocus ?? [],
       accentColor: entry.accentColor,
       scoreFile,
-      popularityRank: rankById.get(entry.id) ?? SONG_CATALOG.length,
-      popularityScore: scoreById.get(entry.id) ?? 50,
+      popularityRank,
+      popularityScore,
       names,
       year: entry.year ?? enMeta?.year ?? null,
-      eraOrStyle: entry.eraOrStyle ?? null,
-      eraOrStyleEn: enMeta?.eraOrStyle ?? entry.eraOrStyle ?? null,
+      eraOrStyle,
+      eraOrStyleEn,
       detailedIntro: entry.detailedIntro ?? entry.description,
       detailedIntroEn:
         enMeta?.detailedIntro ??
@@ -524,77 +976,229 @@ async function main() {
         entry.description,
       practiceTips: entry.practiceTips ?? [],
       practiceTipsEn: enMeta?.practiceTips ?? entry.practiceTips ?? [],
+      sourceRepo: classification.sourceRepo,
+      copyrightStatus: classification.copyrightStatus,
+      license: classification.license,
+      packId,
+      contentHash,
+    };
+
+    const searchText = buildSearchText(catalogItem);
+
+    songRows.push({
+      id: entry.id,
+      slug,
+      sortOrder,
+      category: entry.category,
+      titleZh: entry.titleZh,
+      titleEn: entry.titleEn,
+      composer: entry.composer,
+      composerEn,
+      artistZh,
+      difficulty: entry.difficulty,
+      bpm: entry.bpm,
+      totalBeats,
+      durationSec,
+      noteCount,
+      keyId,
+      keySharps,
+      timeSigNum,
+      timeSigDen,
+      popularityRank,
+      popularityScore,
+      scoreKey: scoreStem,
+      copyrightStatus: classification.copyrightStatus,
+      license: classification.license,
+      sourceRepo: classification.sourceRepo,
+      packId,
+      contentHash,
+      searchText,
+      updatedAt: installedAtSec,
+      jsonPayload: JSON.stringify(catalogItem),
+    });
+
+    scoreRows.push({
+      songId: entry.id,
+      scoreStem,
+      compression: 'deflate-raw',
+      rawSize: rawBuf.length,
+      contentHash,
+      payload: compressedBuf,
+    });
+
+    previewRows.push({
+      songId: entry.id,
+      startSec: Number(previewField.startSec),
+      endSec: Number(previewField.endSec),
+      totalSec: Number(previewField.totalSec),
+      beatsPerMeasure: Number(previewField.beatsPerMeasure),
+      startBeat: Number(previewField.startBeat),
+      endBeat: Number(previewField.endBeat),
+      pickupBeats: Number(previewField.pickupBeats ?? 0),
+      minMidi: previewField.minMidi,
+      maxMidi: previewField.maxMidi,
+      noteCount: previewNotesBytes.length / 4,
+      notesBlob: previewNotesBytes,
+      chordsJson: JSON.stringify(previewField.chords),
+    });
+
+    categoryCounts[entry.category] = (categoryCounts[entry.category] ?? 0) + 1;
+    sourceCountByRepo.set(
+      classification.sourceRepo,
+      (sourceCountByRepo.get(classification.sourceRepo) ?? 0) + 1,
+    );
+  }
+
+  // 3. Build deterministic content digest over sorted id:content_hash lines.
+  const digestLines = songRows
+    .map((row) => `${row.id}:${row.contentHash}\n`)
+    .sort()
+    .join('');
+  const contentDigest = sha256Hex(Buffer.from(digestLines, 'utf8'));
+
+  // 4. Build sources rows (strictly only repos with count > 0 in this edition).
+  const sourceRows = [];
+  for (const [repoName, songCount] of sourceCountByRepo.entries()) {
+    const meta = CANONICAL_REPO_META[repoName];
+    if (!meta) {
+      throw new Error(`Missing CANONICAL_REPO_META entry for sourceRepo: ${repoName}`);
+    }
+    sourceRows.push({
+      repoName: meta.repoName,
+      url: meta.url ?? null,
+      stars: typeof meta.stars === 'number' ? meta.stars : null,
+      license: meta.license ?? '',
+      songCount,
+      snapshotDate: meta.snapshotDate ?? '2026-12',
     });
   }
+  sourceRows.sort(
+    (a, b) =>
+      b.songCount - a.songCount ||
+      (b.stars ?? -1) - (a.stars ?? -1) ||
+      a.repoName.localeCompare(b.repoName),
+  );
 
-  // 3. Pack PVSP v1 previews into binary buffer
-  const previewCollection = collectSongPreviews();
-  const previewPack = packSongPreviews(previewCollection.entries);
+  // 5. Write SQLite Schema V2 database.
+  const metaEntries = [
+    ['schema_version', '2'],
+    ['format', 'pianovis-library'],
+    ['edition', edition],
+    ['pack_id', editionMeta.packId],
+    ['pack_name_zh', editionMeta.nameZh],
+    ['pack_name_en', editionMeta.nameEn],
+    ['library_version', libraryVersion],
+    ['compression', 'deflate-raw'],
+    ['song_count', String(songRows.length)],
+    ['score_count', String(scoreRows.length)],
+    ['preview_count', String(previewRows.length)],
+    ['content_digest', contentDigest],
+    ['built_at', builtAt],
+  ];
 
-  // 4. Write single read-only SQLite database
-  const dbPath = path.join(outDir, 'pianovis.sqlite');
+  const packRows = [
+    {
+      packId: editionMeta.packId,
+      edition,
+      nameZh: editionMeta.nameZh,
+      nameEn: editionMeta.nameEn,
+      version: libraryVersion,
+      sourceUrl: null,
+      songCount: songRows.length,
+      contentDigest,
+      installedAt: installedAtSec,
+    },
+  ];
+
   await packSQLiteDatabase({
-    dbPath,
-    metaEntries: [
-      ['schema_version', '1'],
-      ['compression', 'deflate-raw'],
-      ['song_count', String(catalogEntries.length)],
-      ['score_count', String(scoreRows.length)],
-      ['preview_count', String(previewCollection.entries.length)],
-    ],
-    catalogEntries,
+    dbPath: outPath,
+    metaEntries,
+    packRows,
+    sourceRows,
+    songRows,
     scoreRows,
-    assetRows: [
-      {
-        key: 'song_previews_v1',
-        payload: previewPack,
-      },
-    ],
+    previewRows,
+    assetRows: [],
   });
 
-  // 5. Remove legacy loose score/catalog/preview files from NativeData
-  rmSync(path.join(outDir, 'scores'), { recursive: true, force: true });
-  rmSync(path.join(outDir, 'catalog.json'), { force: true });
-  rmSync(path.join(outDir, 'song-previews.v1.bin'), { force: true });
+  const dbBytes = readFileSync(outPath);
+  const dbSizeBytes = dbBytes.length;
+  const dbSha256 = sha256Hex(dbBytes);
 
-  // 6. Copy Salamander MP3s, Solfege voice-bank.json, and 3D hand GLBs
-  const copiedAudio = copyDirectoryFiles(
-    path.join(repoRoot, 'public', 'audio', 'salamander'),
-    salamanderOutDir,
-    (name) => name.endsWith('.mp3'),
-  );
-  copyFileSync(
-    path.join(repoRoot, 'public', 'audio', 'solfege', 'voice-bank.json'),
-    path.join(solfegeOutDir, 'voice-bank.json'),
-  );
-  copyFileSync(
-    path.join(repoRoot, 'public', 'models', 'hands', 'left.glb'),
-    path.join(handsOutDir, 'left.glb'),
-  );
-  copyFileSync(
-    path.join(repoRoot, 'public', 'models', 'hands', 'right.glb'),
-    path.join(handsOutDir, 'right.glb'),
-  );
-
-  // 7. Verify category counts & report metrics
-  const categoryCounts = {};
-  for (const item of catalogEntries) {
-    categoryCounts[item.category] = (categoryCounts[item.category] ?? 0) + 1;
+  // 6. Optional manifest JSON output.
+  if (manifestPath) {
+    ensureDir(path.dirname(manifestPath));
+    const manifest = {
+      format: 'pianovis-library-manifest',
+      schemaVersion: 2,
+      edition,
+      packId: editionMeta.packId,
+      packNameZh: editionMeta.nameZh,
+      packNameEn: editionMeta.nameEn,
+      version: libraryVersion,
+      songCount: songRows.length,
+      categories: categoryCounts,
+      byteSize: dbSizeBytes,
+      sha256: dbSha256,
+      url: path.basename(outPath),
+      builtAt,
+    };
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   }
 
-  const dbSizeBytes = statSync(dbPath).size;
-  const compressionRatio = ((1 - totalCompressedScoreBytes / totalRawScoreBytes) * 100).toFixed(1);
+  // 7. Copy Salamander MP3s, Solfege voice-bank.json, and 3D hand GLBs unless --db-only.
+  let copiedAudio = 0;
+  if (!dbOnly) {
+    const outDir = path.dirname(outPath);
+    const salamanderOutDir = path.join(outDir, 'audio', 'salamander');
+    const solfegeOutDir = path.join(outDir, 'audio', 'solfege');
+    const handsOutDir = path.join(outDir, 'models', 'hands');
+    ensureDir(salamanderOutDir);
+    ensureDir(solfegeOutDir);
+    ensureDir(handsOutDir);
+
+    if (outDir === defaultNativeDataDir) {
+      rmSync(path.join(outDir, 'scores'), { recursive: true, force: true });
+      rmSync(path.join(outDir, 'catalog.json'), { force: true });
+      rmSync(path.join(outDir, 'song-previews.v1.bin'), { force: true });
+    }
+
+    copiedAudio = copyDirectoryFiles(
+      path.join(repoRoot, 'public', 'audio', 'salamander'),
+      salamanderOutDir,
+      (name) => name.endsWith('.mp3'),
+    );
+    copyFileSync(
+      path.join(repoRoot, 'public', 'audio', 'solfege', 'voice-bank.json'),
+      path.join(solfegeOutDir, 'voice-bank.json'),
+    );
+    copyFileSync(
+      path.join(repoRoot, 'public', 'models', 'hands', 'left.glb'),
+      path.join(handsOutDir, 'left.glb'),
+    );
+    copyFileSync(
+      path.join(repoRoot, 'public', 'models', 'hands', 'right.glb'),
+      path.join(handsOutDir, 'right.glb'),
+    );
+  }
+
+  const compressionRatio =
+    totalRawScoreBytes > 0
+      ? ((1 - totalCompressedScoreBytes / totalRawScoreBytes) * 100).toFixed(1)
+      : '0.0';
   const elapsedMs = Date.now() - startedAt;
 
   console.log(
-    `Exported NativeData in ${elapsedMs}ms:\n` +
-      `  pianovis.sqlite: ${dbSizeBytes} bytes (${formatMB(dbSizeBytes)})\n` +
-      `  songs table: ${catalogEntries.length} songs (${JSON.stringify(categoryCounts)})\n` +
-      `  scores table: ${scoreRows.length} scores (unified public/scores JSON)\n` +
-      `  score payload: ${formatMB(totalRawScoreBytes)} raw -> ${formatMB(totalCompressedScoreBytes)} deflate-raw (${compressionRatio}% reduction)\n` +
-      `  assets['song_previews_v1']: ${previewCollection.entries.length} previews (${previewPack.length} bytes)\n` +
-      `  audio/salamander/*.mp3: ${copiedAudio} files\n` +
-      `  audio/solfege/voice-bank.json + models/hands/{left,right}.glb: OK`,
+    `Exported PianoVis library (schema v2, edition=${edition}, version=${libraryVersion}) in ${elapsedMs}ms:\n` +
+      `  database: ${path.basename(outPath)} (${dbSizeBytes} bytes, ${formatMB(dbSizeBytes)}, sha256=${dbSha256.slice(0, 12)}...)\n` +
+      `  songs: ${songRows.length} (${JSON.stringify(categoryCounts)})\n` +
+      `  sources: ${sourceRows.length} repos\n` +
+      `  scores: ${scoreRows.length} (${formatMB(totalRawScoreBytes)} raw -> ${formatMB(totalCompressedScoreBytes)} deflate-raw, ${compressionRatio}% reduction)\n` +
+      `  previews: ${previewRows.length} rows (${totalPreviewBytes} note bytes)` +
+      (manifestPath ? `\n  manifest: ${path.basename(manifestPath)}` : '') +
+      (!dbOnly
+        ? `\n  assets copied: ${copiedAudio} Salamander MP3s, voice-bank.json, hand GLBs`
+        : ''),
   );
 }
 

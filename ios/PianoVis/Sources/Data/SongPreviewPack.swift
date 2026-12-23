@@ -162,22 +162,31 @@ public final class SongPreviewPack: @unchecked Sendable {
         return decoded
     }
 
-    private func decodeRecord(_ record: SongPreviewRecord) -> SongPreview {
-        let noteCount = record.noteCount
-        let offset = record.payloadOffset
+    /// Decodes PianoVis's 4-column planar preview note buffer (4 bytes per note).
+    public static func decodePlanarNotes(_ blob: Data, noteCount: Int) throws -> [PreviewNote] {
+        guard noteCount >= 0 else {
+            throw SongPreviewPackError.truncatedData
+        }
+        if noteCount == 0 {
+            return []
+        }
+        guard blob.count >= noteCount * 4 else {
+            throw SongPreviewPackError.truncatedData
+        }
 
         var notes: [PreviewNote] = []
         notes.reserveCapacity(noteCount)
 
+        var invalidNoteIndex: Int?
         var accumX: Int = 0
-        rawData.withUnsafeBytes { rawBuffer in
+        blob.withUnsafeBytes { rawBuffer in
             guard let ptr = rawBuffer.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
                 return
             }
-            let col0 = ptr.advanced(by: offset)
-            let col1 = ptr.advanced(by: offset + noteCount)
-            let col2 = ptr.advanced(by: offset + noteCount * 2)
-            let col3 = ptr.advanced(by: offset + noteCount * 3)
+            let col0 = ptr
+            let col1 = ptr.advanced(by: noteCount)
+            let col2 = ptr.advanced(by: noteCount * 2)
+            let col3 = ptr.advanced(by: noteCount * 3)
 
             for idx in 0..<noteCount {
                 let deltaLow = Int(col0[idx])
@@ -185,6 +194,10 @@ public final class SongPreviewPack: @unchecked Sendable {
                 accumX += deltaLow + (Int(flags & 0x0F) << 8)
                 let widthRoot = Float(col2[idx]) / 255.0
                 let midi = col3[idx]
+                if midi > 127 {
+                    invalidNoteIndex = idx
+                    return
+                }
                 notes.append(
                     PreviewNote(
                         xNorm: Float(accumX) / Self.xMax,
@@ -197,6 +210,47 @@ public final class SongPreviewPack: @unchecked Sendable {
                 )
             }
         }
+
+        if let invalidNoteIndex {
+            throw SongPreviewPackError.invalidRecord("note-\(invalidNoteIndex)")
+        }
+        return notes
+    }
+
+    /// Decodes chord overlay JSON stored as `[[xByte, "Cmaj7"], ...]`.
+    public static func decodeChordsJSON(_ jsonString: String) -> [(Float, String)] {
+        let trimmed = jsonString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let data = trimmed.data(using: .utf8),
+              let rawArray = try? JSONSerialization.jsonObject(with: data) as? [[Any]] else {
+            return []
+        }
+
+        var chords: [(Float, String)] = []
+        chords.reserveCapacity(rawArray.count)
+        for pair in rawArray {
+            guard pair.count >= 2,
+                  let number = pair[0] as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  let symbol = pair[1] as? String,
+                  !symbol.isEmpty,
+                  !symbol.contains("\0") else {
+                continue
+            }
+            let xByte = number.doubleValue
+            guard xByte.isFinite, xByte >= 0, xByte <= 255 else {
+                continue
+            }
+            chords.append((Float(xByte) / 255.0, symbol))
+        }
+        return chords
+    }
+
+    private func decodeRecord(_ record: SongPreviewRecord) -> SongPreview {
+        let noteCount = record.noteCount
+        let offset = record.payloadOffset
+        let notesSlice = rawData[offset..<(offset + noteCount * 4)]
+        let notes = (try? Self.decodePlanarNotes(notesSlice, noteCount: noteCount)) ?? []
 
         var chords: [(Float, String)] = []
         if record.chordCount > 0 {

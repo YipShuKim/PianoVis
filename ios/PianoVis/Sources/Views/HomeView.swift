@@ -1,12 +1,10 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct HomeView: View {
     @Environment(\.pianoTheme) private var theme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ObservedObject var appVM: AppViewModel
-    @State private var showMidiImporter = false
 
     private var isEnglish: Bool { appVM.isEnglish }
 
@@ -38,6 +36,10 @@ struct HomeView: View {
                             errorBanner(error)
                         }
 
+                        if let message = appVM.libraryBannerMessage {
+                            successBanner(message)
+                        }
+
                         if !appVM.importedEntries.isEmpty {
                             importedMidiSection(columns: columns, metrics: metrics)
                         }
@@ -60,21 +62,8 @@ struct HomeView: View {
                 .scrollDismissesKeyboard(.interactively)
             }
         }
-        .fileImporter(
-            isPresented: $showMidiImporter,
-            allowedContentTypes: [UTType.midi],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                if let url = urls.first {
-                    appVM.importMidiFile(from: url)
-                }
-            case .failure(let error):
-                appVM.loadError = isEnglish
-                    ? "Failed to open MIDI file: \(error.localizedDescription)"
-                    : "打开 MIDI 文件失败：\(error.localizedDescription)"
-            }
+        .sheet(isPresented: $appVM.showLibraryManager) {
+            LibraryManagerSheet(appVM: appVM)
         }
     }
 
@@ -129,12 +118,12 @@ struct HomeView: View {
             HStack(spacing: 6) {
                 Button {
                     HapticsManager.selection()
-                    showMidiImporter = true
+                    appVM.showLibraryManager = true
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "square.and.arrow.down")
+                        Image(systemName: "books.vertical")
                             .font(.system(size: 11.5, weight: .semibold))
-                        Text(isEnglish ? "MIDI" : "导入")
+                        Text(isEnglish ? "Library" : "曲库")
                             .font(.system(size: 11.5, weight: .bold))
                     }
                     .foregroundColor(theme.goldBright)
@@ -143,7 +132,7 @@ struct HomeView: View {
                     .glassCapsule(theme: theme)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isEnglish ? "Import MIDI file" : "导入本地 MIDI 文件")
+                .accessibilityLabel(isEnglish ? "Open score library manager" : "打开曲库管理")
 
                 Button {
                     appVM.toggleLanguage()
@@ -216,7 +205,7 @@ struct HomeView: View {
                     appVM.selectedCategory = nil
                 }
 
-                ForEach(SongCategory.allCases, id: \.self) { category in
+                ForEach(SongCategory.allCases.filter { appVM.categoryCount($0) > 0 }, id: \.self) { category in
                     categoryPill(
                         title: shortCategoryLabel(category),
                         count: appVM.categoryCount(category),
@@ -554,6 +543,26 @@ struct HomeView: View {
         }
         .padding(12)
         .glassCard(theme: theme, cornerRadius: 12)
+    }
+
+    private func successBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundColor(theme.emerald)
+            Text(message)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(theme.textPrimary)
+            Spacer()
+            Button {
+                appVM.libraryBannerMessage = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(theme.textMuted)
+            }
+        }
+        .padding(12)
+        .glassCard(theme: theme, cornerRadius: 12, goldBorder: true)
     }
 
     private var emptyState: some View {

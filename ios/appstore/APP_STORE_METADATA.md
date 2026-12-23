@@ -1,12 +1,12 @@
-# PianoVis — App Store Connect Metadata (`68a560f`)
+# PianoVis — App Store Connect Metadata
 
 > Ready-to-paste metadata for **App Store Connect** (`com.ypw.pianovis`, version `1.0.0`) in both **Simplified Chinese (`zh-Hans`)** and **English (`en-US`)**.
 >
-> Architecture: **iOS App** (`SwiftUI` + `SceneKit/Metal` + `AVAudioEngine` + `Canvas` grand staff + pure-Swift glTF 2.0 crystal hands). Zero network requests at runtime.
+> Architecture: **iOS App** (`SwiftUI` + `SceneKit/Metal` + `AVAudioEngine` + `Canvas` grand staff + pure-Swift glTF 2.0 crystal hands). Zero background or startup network requests.
 >
-> All catalog counts are verified against commit `68a560f` (`1,355` total pieces: `5` built-in + `1,350` bundled `scores/*.json`, over `1.5M` note events).
+> Default App Store build (`--edition=public-domain`): **986** public-domain graded pieces (**58** beginner / **481** etude / **447** classical), bundled inside a single Schema V2 `pianovis.sqlite` database.
 >
-> **Important pre-submission note:** Before submitting the full `68a560f` catalog to App Store Review, read the **Guideline 5.2.1 Copyright Advisory** in [RELEASE_CHECKLIST.md](./RELEASE_CHECKLIST.md). If you switch to a public-domain-only catalog build before release, update the catalog counts and genre bullets in both locales below to match that build.
+> **Guideline 5.2.1 Note:** The default `--edition=public-domain` catalog excludes contemporary copyrighted pop, soundtrack, and modern solo repertoire. See [RELEASE_CHECKLIST.md](./RELEASE_CHECKLIST.md) for edition export flags and copyright verification details.
 
 ---
 
@@ -24,7 +24,7 @@
 | **Price** | Free (recommended) — update in App Store Connect if priced |
 | **Copyright** | `2026 Peiwen Yang` |
 | **Export Compliance** | `ITSAppUsesNonExemptEncryption = false` (No non-exempt encryption) |
-| **App Privacy** | **Data Not Collected** (zero tracking, zero analytics, zero accounts, zero network requests) |
+| **App Privacy** | **Data Not Collected** (zero tracking, zero analytics, zero accounts, zero background requests; optional user-initiated URL import fetches only the URL submitted or confirmed by the user) |
 | **Privacy Policy URL** | `https://<your-domain-or-github-pages>/privacy-policy.html` *(host `ios/appstore/privacy-policy.html`)* |
 | **Support URL** | `https://<your-domain-or-github-pages>/support.html` *(host `ios/appstore/support.html`)* |
 | **Marketing URL** *(optional)* | `https://github.com/ypwhs/PianoVis` |
@@ -47,9 +47,9 @@ PianoVis 3D 钢琴可视化与指法
 
 ### Promotional Text *(≤ 170 chars — editable without new review)*
 ```text
-内置 1355 首分级曲库与 Salamander 三角钢琴采样，88 键 3D 演奏舞台、25 骨骼水晶双手自然指法、瀑布流与五线谱大谱表同步显示，并搭载实时共振峰唱名跟唱引擎。支持 iPhone 横竖屏锁定、折叠屏与 iPad 大屏练习，无广告、无需联网。
+内置 986 首公有领域分级曲库与 Salamander 三角钢琴采样，88 键 3D 舞台、25 关节水晶双手自然指法、瀑布流与五线谱大谱表同步显示，搭载实时共振峰唱名跟唱，并支持用户主动导入本地 MIDI 与外部曲库包。无广告、启动零联网。
 ```
-*(162 chars)*
+*(122 chars)*
 
 ### Keywords *(≤ 100 chars, comma-separated, no spaces wasted)*
 ```text
@@ -59,33 +59,37 @@ PianoVis 3D 钢琴可视化与指法
 
 ### Description *(≤ 4000 chars)*
 ```text
-PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可视化演奏与指法练习应用。无需登录账号、无需联网，随时在 iPhone 与 iPad 上感受真实的 88 键三角钢琴视奏、指法拆解与声音表现。
+PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可视化演奏与指法练习应用。无需登录账号、默认无需联网，随时在 iPhone 与 iPad 上感受真实的 88 键三角钢琴视奏、指法拆解与声音表现。
 
 【核心亮点】
 
 • 88 键 3D 三角钢琴与多点触控自由弹奏
   基于 SceneKit 与 Metal 渲染的 88 键 3D 演奏舞台，呈现乌木漆面琴身、酒红色琴呢、香槟金铭牌与随延音踏板升起的黄铜制音栏。内置「经典 / 演奏者 / 电影」三组流畅切换视角，支持多指同时按压琴键与滑动滑奏，力度与触键发光自然反馈。
 
-• 25 骨骼水晶半透明双手与自然指法
-  采用纯 Swift glTF 2.0 解析器加载 25 骨骼手部模型，配合自定义 Metal 水晶菲涅尔玻璃材质与实时手部运动学动画，清晰呈现 1–5 指按压、手腕过渡与跨手避让动作，左右手分色标识，直观掌握每一拍的手位与指法安排。
+• 25 关节水晶半透明双手与自然指法
+  采用纯 Swift glTF 2.0 解析器加载 25 关节手部模型，配合自定义 Metal 水晶菲涅尔玻璃材质与实时手部运动学动画，清晰呈现 1–5 指按压、手腕过渡与跨手避让动作，左右手分色标识，直观掌握每一拍的手位与指法安排。
 
 • 瀑布流 & 五线谱双模式
   一键切换 3D 落下瀑布流与上谱下琴同步分屏的五线谱大谱表视图。支持点击或拖动五线谱任意小节即时跳转播放；同步支持指法（1–5）、唱名（Do Re）、音名（C4）、简谱（1 2 3）标注与力度记号显示，并可单独控制琴键文字标注。
 
 • 64 复音 Salamander 三角钢琴引擎
-  实时 64 复音音频引擎，内置 30 个 Salamander Grand Piano 高品质采样（Alexander Holm，CC-BY-3.0）、音乐厅级混响与即时多谐波合成兜底方案，联动三踏板组件与交互式延音踏板，飞行模式也能获得饱满、稳定的钢琴音色。
+  实时 64 复音音频引擎，内置 30 个 Salamander Grand Piano 高品质采样（Alexander Holm，CC-BY-3.0）、音乐厅级混响与即时多谐波合成方案，联动三踏板组件与交互式延音踏板，飞行模式也能获得饱满、稳定的钢琴音色。
 
 • 共振峰主旋律唱名跟唱
   内置开源 SolfeSinger 谐波人声音色库（MIT）与共振峰合成器，仅跟唱主旋律单音而不叠唱和弦，支持「首调 / 固定调」自由切换、独立人声音量调节以及瀑布流上方唱音歌词栏显示，辅助视唱与旋律记忆。
 
-• 1,355 首分级曲库
-  全库共收录 1,571 首经人体工学跨度与指法校验的完整曲目（统一本地曲库，总计超过 150 万个音符事件），覆盖 1–10 级难度分级：
-  - 启蒙音乐（78 首）：欢乐颂、生日快乐、小星星十二段变奏曲、绿袖子、奇异恩典、经典童谣与民谣
-  - 练习曲（420 首）：拜厄 Op.101（108 首齐全）、车尔尼 Op.599（100 首齐全）/ 821 / 840 / 849 / 299（共 158 首）、哈农（43 首）、布格缪勒 Op.100 / 109（31 首）、克莱门蒂（18 首）、库劳（3 首）与巴赫 / 亨德尔练习（59 首）
-  - 古典音乐（366 首）：巴赫《平均律键盘曲集》第一、二册全套（48 首）、肖邦练习曲 Op.10 / Op.25 与前奏曲 Op.28 全套、舒曼《童年情景》Op.15 全套、柴可夫斯基《四季》、贝多芬、莫扎特、李斯特、拉赫玛尼诺夫、德彪西、拉威尔、萨蒂等经典名作
-  - 现代钢琴（46 首）：当代独奏与新世纪风格钢琴纯音乐
-  - 影视原声（99 首）：经典电影、剧集、动漫与游戏原声钢琴改编
-  - 流行音乐（346 首）：华语与欧美经典流行钢琴改编曲目
+• 986 首公有领域分级曲库
+  应用内置 986 首经跨度与指法校验的公有领域完整曲目，统一封装在单一 Schema V2 SQLite 曲库文件中，覆盖 1–10 级难度分级：
+  - 启蒙音乐（58 首）：欢乐颂、生日快乐、小星星变奏曲、绿袖子、奇异恩典及经典传统民谣与入门旋律
+  - 练习曲（481 首）：拜厄 Op.101、车尔尼 Op.599 / 821 / 840 / 849 / 299、哈农、布格缪勒 Op.100 / 109、克莱门蒂、库劳以及巴赫、亨德尔经典练习
+  - 古典音乐（447 首）：巴赫《平均律键盘曲集》、肖邦练习曲与前奏曲、舒曼《童年情景》、柴可夫斯基《四季》，以及贝多芬、莫扎特、李斯特、德彪西、萨蒂等经典钢琴作品
+
+• 曲库管理与用户自主导入
+  内置「曲库管理」页面，支持查看当前曲库状态、版本、体积、分类统计与来源归属明细。您可以：
+  - 导入本地单首 `.mid` / `.midi` 文件即刻演奏（仅保存于本机）
+  - 导入本地 `.sqlite` / `.pvlib` / `.db` 曲库包，或在主动填写、粘贴链接并点击确认后下载导入外部曲库包与清单 JSON
+  - 自由选择「自动识别 / 合并去重 / 整库替换」导入模式，按曲目编号与内容摘要自动去重
+  - 随时一键「恢复内置公有领域曲库」，同时完整保留界面设置、播放计数与本地导入的 MIDI 曲目
 
 • 实用练琴与多维筛选工具
   支持 0.25x–1.5x 无级变速与原速复位、左手 / 右手 / 双手分练、木鱼强弱拍节拍器、瀑布流下落速度调节、快速曲目与作曲家搜索、难度级数 / 调号 / 分类分组筛选、钢琴卷帘封面预览及本地播放次数排序。
@@ -93,21 +97,20 @@ PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可�
 • 为 iPhone 与 iPad 打造
   支持中英文双语与日间 / 夜间双主题；全面适配刘海屏、灵动岛、折叠屏与底部安全区域；iPhone 支持横竖屏切换与横屏锁定以获得宽阔的 88 键视野，iPad 提供沉浸式大屏分栏与多小节乐谱体验；开启机身静音开关仍可正常外放练琴。
 
-• 隐私友好・零追踪
-  不发起联网请求、无账号体系、无广告、无第三方统计追踪。所有界面偏好与本地播放记录仅保存在您的设备中。
+• 隐私友好・默认零联网
+  无账号体系、无广告、无第三方统计追踪。启动与日常练琴期间不发起任何网络请求，仅在您主动点击下载或确认外部链接时向您指定的地址发起单次请求。所有界面偏好与本地播放记录仅保存在您的设备中。
 ```
-*(1,856 chars)*
 
 ### What's New *(1.0.0 — optional for initial release)*
 ```text
 PianoVis iOS 首个正式版本上线：
-• 内置 1,355 首分级钢琴曲库、钢琴卷帘封面预览与 30 个 Salamander 采样
-• 88 键 3D 舞台、25 骨骼水晶双手动画与交互式黄铜三踏板
+• 内置 986 首公有领域分级钢琴曲库（启蒙 58 / 练习曲 481 / 古典 447）与 30 个 Salamander 采样
+• 88 键 3D 舞台、25 关节水晶双手动画与交互式黄铜三踏板
 • 瀑布流与上谱下琴同步五线谱双模式，0.25x–1.5x 变速与单双手分练
 • 64 复音钢琴引擎与实时共振峰首调 / 固定调唱名跟唱
+• 新增曲库管理：支持导入本地 MIDI、外部 SQLite 曲库包与链接按需下载，并可随时恢复内置曲库
 • 支持 iPhone 横屏锁定、折叠屏与 iPad 适配、日夜主题与中英文切换
 ```
-*(301 chars)*
 
 ---
 
@@ -127,9 +130,9 @@ PianoVis: 3D Piano & Fingering
 
 ### Promotional Text *(≤ 170 chars — editable without new review)*
 ```text
-88-key 3D grand piano practice app with 1,355 graded pieces, 25-bone crystal hands, split grand staff, and 64-voice Salamander piano sound. Zero ads or tracking.
+88-key 3D piano practice app with 986 public-domain pieces, 25-joint crystal hands, split grand staff, Salamander audio, and local MIDI / SQLite library import.
 ```
-*(162 chars)*
+*(160 chars)*
 
 ### Keywords *(≤ 100 chars, comma-separated, no spaces wasted)*
 ```text
@@ -139,15 +142,15 @@ piano,3d,fingering,sheet,music,waterfall,solfege,sightreading,czerny,beyer,chopi
 
 ### Description *(≤ 4000 chars)*
 ```text
-PianoVis is a 3D piano visualizer and fingering practice app for iPhone and iPad. Everything runs locally on device with zero runtime network requests, no account, no ads, and no tracking.
+PianoVis is a 3D piano visualizer and fingering practice app for iPhone and iPad. Practice directly on device with no account, no ads, no tracking, and zero background or startup network requests.
 
 HIGHLIGHTS
 
 • 88-Key 3D Grand Piano & Multi-Touch
   Explore a real-time 88-key 3D piano stage with ebony lacquer styling, burgundy felt, a champagne-gold nameplate, and an animated brass damper rail. Switch between Classic, Performer, and Cinema camera presets, or play the 3D keys directly with multi-touch polyphony, glissando drag, and velocity glow.
 
-• 25-Bone Crystal Hands & Natural Fingering
-  Translucent 25-bone hands rendered with Fresnel crystal highlights and real-time kinematics. Color-coded right and left hands show ergonomic 1–5 finger placement, wrist transitions, and crossover lifts without obscuring key labels.
+• 25-Joint Crystal Hands & Natural Fingering
+  Translucent 25-joint hands rendered with Fresnel crystal highlights and real-time kinematics. Color-coded right and left hands show ergonomic 1–5 finger placement, wrist transitions, and crossover lifts without obscuring key labels.
 
 • Waterfall & Split Grand Staff View
   Toggle between the 3D waterfall and a split grand staff synced directly above the animated 3D keyboard and hands. Tap or drag anywhere on the staff to seek. Show synchronized Fingering (1–5), Solfege (Do Re), Pitch (C4), or Jianpu (1 2 3) badges, dynamics, and optional key labels.
@@ -158,36 +161,39 @@ HIGHLIGHTS
 • Formant Solfege Singing
   Uses the bundled SolfeSinger voice bank (MIT) and a real-time formant synthesizer. Sings only the lead melody line (never chords), supports Movable Do and Fixed Do, offers independent vocal volume, and shows a live solfege bar above the stage.
 
-• 1,355 Graded Piano Pieces
-  Browse 1,571 bundled pieces (all stored uniformly in the local score database, over 1.5M notes total), calibrated across Grades 1–10:
-  - Beginner (78): Ode to Joy, Happy Birthday, Twinkle Variations, Greensleeves, Amazing Grace, folk songs, and starter melodies
-  - Etudes (420): Beyer Op. 101 (all 108), Czerny Op. 599 (all 100) / 821 / 840 / 849 / 299 (158 total), Hanon (43), Burgmüller Op. 100 & 109 (31), Clementi (18), Kuhlau (3), and Bach/Handel studies (59)
-  - Classical (366): Complete Bach Well-Tempered Clavier Books I & II (48), Chopin Etudes Op. 10 & 25 and Preludes Op. 28, Schumann Scenes from Childhood Op. 15, Tchaikovsky The Seasons, plus works by Beethoven, Mozart, Liszt, Rachmaninoff, Debussy, Ravel, Satie, and more
-  - Modern Piano (46): Contemporary solo piano and new-age pieces
-  - Soundtracks (99): Film, TV, anime, and video game piano arrangements
-  - Pop (346): Chinese and Western pop piano arrangements
+• 986 Public-Domain Graded Pieces
+  Bundled inside a single Schema V2 SQLite library database, calibrated across Grades 1–10:
+  - Beginner (58): Ode to Joy, Happy Birthday, Twinkle Variations, Greensleeves, Amazing Grace, traditional folk melodies, and starter pieces
+  - Etudes (481): Beyer Op. 101, Czerny Op. 599 / 821 / 840 / 849 / 299, Hanon, Burgmüller Op. 100 & 109, Clementi, Kuhlau, and classic Bach/Handel studies
+  - Classical (447): Bach Well-Tempered Clavier, Chopin Etudes and Preludes, Schumann Scenes from Childhood, Tchaikovsky The Seasons, plus works by Beethoven, Mozart, Liszt, Debussy, Satie, and more
+
+• Score Library Manager & User-Initiated Import
+  Inspect the active library status, version, size, category counts, and source attributions at any time. You can also:
+  - Import local `.mid` / `.midi` files for instant on-device playback
+  - Import external `.sqlite` / `.pvlib` / `.db` library files, or explicitly enter/confirm a user-supplied URL or manifest JSON for on-demand download
+  - Choose Auto, Merge (deduplicated by song ID and content hash), or Replace mode
+  - Reset back to the built-in 986 public-domain library in one tap while preserving settings, play counts, and locally imported MIDI files
 
 • Focused Practice Tools & Fast Filtering
-  Adjust tempo from 0.25x to 1.5x with one-tap reset, practice Left, Right, or Both Hands, enable the woodblock metronome, tune waterfall speed, browse piano-roll previews, and filter by category, grade (1–10), key, composer/artist, play counts, or search.
+  Adjust tempo from 0.25x to 1.5x with one-tap reset, practice Left, Right, or Both Hands, enable the woodblock metronome, tune waterfall speed, browse piano-roll previews, and filter by category, grade (1–10), key, composer, play counts, or search.
 
 • Crafted for iPhone & iPad
-  Supports English and Simplified Chinese with Dark and Light themes. Respects Dynamic Island, notches, foldable screens, and safe areas. Includes an iPhone landscape lock toggle for a wide 88-key view, universal iPad layout, and media playback audio that works with the silent switch on.
+  Supports English and Simplified Chinese with Dark and Light themes. Respects Dynamic Island, notches, foldable displays, and safe areas. Includes an iPhone landscape lock toggle for a wide 88-key view, universal iPad layout, and media playback audio that works with the silent switch on.
 
 • Private by Design
-  Zero network calls at runtime, no sign-up, no analytics, and no ads. Preferences and local play counts stay strictly on your device.
+  No sign-up, no analytics, no ads, and zero startup network calls. An outbound connection occurs solely when you tap Download & Import or confirm an external library link. Preferences and local play counts stay strictly on your device.
 ```
-*(3,629 chars)*
 
 ### What's New *(1.0.0 — optional for initial release)*
 ```text
 Initial iOS release of PianoVis:
-• 1,355 graded piano pieces bundled with 30 Salamander grand piano samples
-• 88-key 3D stage, 25-bone crystal hands, and interactive 3-pedal lyre
+• 986 built-in public-domain piano pieces (58 beginner / 481 etude / 447 classical) and 30 Salamander samples
+• 88-key 3D stage, 25-joint crystal hands, and interactive 3-pedal lyre
 • Waterfall & split grand staff with 3D hands, 0.25x–1.5x speed, LH/RH/Both practice
 • 64-voice sampler + formant solfege singing (Movable Do / Fixed Do)
+• Score Library manager with local MIDI import, SQLite/URL library import, and one-tap reset
 • iPhone landscape lock, foldable & iPad layout, Dark/Light & EN/ZH themes
 ```
-*(527 chars)*
 
 ---
 
@@ -206,30 +212,37 @@ Initial iOS release of PianoVis:
 ```text
 Thank you for reviewing PianoVis!
 
-1. Zero Network Requests / All Resources Bundled
-   PianoVis is built with SwiftUI, SceneKit/Metal, Canvas, and AVAudioEngine — with zero third-party SDKs, no embedded browser/server, no login, and zero network requests at runtime.
-   All 1,355 piano scores, preview pack (song-previews.v1.bin), 30 Salamander Grand Piano MP3 samples, the SolfeSinger harmonic voice bank (voice-bank.json), and 3D hand models (left.glb / right.glb, loaded by a pure-Swift glTF 2.0 parser) are bundled directly inside the app (NativeData/).
+1. Public-Domain Bundled Library & Zero Startup Network Requests
+   PianoVis is built with SwiftUI, SceneKit/Metal, Canvas, and AVAudioEngine — with zero third-party SDKs, no embedded browser/server, no login, and zero background or startup network requests.
+   All 986 built-in public-domain piano scores (58 beginner, 481 etude, 447 classical) and their piano-roll previews are stored in a single Schema V2 SQLite database (NativeData/pianovis.sqlite), alongside 30 Salamander Grand Piano MP3 samples, the SolfeSinger harmonic voice bank (voice-bank.json), and 3D hand models (left.glb / right.glb, loaded by a pure-Swift glTF 2.0 parser).
 
-2. Local-Only Storage
+2. Optional User-Initiated Library & MIDI Import
+   Users can tap "Library" in the top bar (or open Settings → Score Library) to:
+   - Import local .mid / .midi files for on-device playback.
+   - Import local .sqlite / .pvlib / .db score library packages, or explicitly paste/confirm a user-provided HTTPS/HTTP URL or manifest JSON.
+   No URL is hardcoded in the app, and no automatic download occurs on launch or when opening a pianovis:// link — users always review the host and path and tap "Confirm & Import". Users can reset back to the built-in 986 public-domain library at any time.
+
+3. Local-Only Storage
    Only four non-sensitive preference keys are written to UserDefaults.standard on device:
    - pianovis.lang.v1 (interface language)
    - pianovis.theme.v1 (Dark/Light appearance)
    - pianovis.settings.v1 (practice & display settings)
    - pianovis.playCounts.v1 (local play counts for sorting)
-   Nothing ever leaves the device.
+   User-imported libraries live strictly under Application Support/PianoVis/Library/ inside the app sandbox. Nothing is uploaded or tracked.
 
-3. Audio & Silent Switch Behavior
+4. Audio & Silent Switch Behavior
    AVAudioSession is configured off the main thread with category .playback so the 64-voice AVAudioEngine piano sampler and formant solfege synthesizer play immediately during practice even if the iPhone Ring/Silent switch is enabled.
 
-4. Quick Review Walkthrough
-   - Launch PianoVis: lands directly on the bilingual repertoire library (use the ZH/EN toggle at the top to switch languages; Dark/Light theme toggle beside it).
-   - Tap any piece (e.g., "Happy Birthday" or "Ode to Joy" under Beginner) to enter the 3D Visualizer.
-   - Tap Play in the bottom bar to hear the Salamander grand piano and watch the 25-bone crystal hands animate on the 88 keys.
-   - Toggle between "Waterfall" and "Sheet" (native Canvas grand staff) in the top bar; tap or drag any measure in Sheet view to seek.
-   - Open Settings (gear icon) to enable "Vocal Solfège" (Movable Do / Fixed Do formant synthesis), choose camera presets, toggle hands/key labels, or adjust waterfall speed.
+5. Quick Review Walkthrough
+   - Launch PianoVis: lands directly on the bilingual 986-piece public-domain library (use the ZH/EN toggle at the top to switch languages; Dark/Light theme toggle beside it).
+   - Tap "Library" in the top bar to inspect current library status, categories, installed packs, and import options (local file, URL, or MIDI).
+   - Tap any piece (e.g., "Ode to Joy" or "Happy Birthday" under Beginner) to enter the 3D Visualizer.
+   - Tap Play in the bottom bar to hear the Salamander grand piano and watch the 25-joint crystal hands animate on the 88 keys.
+   - Toggle between "Waterfall" and "Sheet" (Canvas grand staff) in the top bar; tap or drag any measure in Sheet view to seek.
+   - Open Settings (gear icon) to enable "Vocal Solfège" (Movable Do / Fixed Do formant synthesis), choose camera presets, inspect dynamic open-source credits, or manage the library.
    - On iPhone, tap the orientation button in the top bar (or rotate the device) to lock landscape mode for a full-width 88-key view.
 
-5. Encryption & Privacy
+6. Encryption & Privacy
    - ITSAppUsesNonExemptEncryption is set to false (no custom/non-exempt encryption).
-   - Zero data collection, zero tracking, zero ads, and zero external endpoints.
+   - Zero data collection, zero tracking, zero ads, and zero developer-hosted analytics or cloud endpoints.
 ```

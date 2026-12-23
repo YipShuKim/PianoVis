@@ -208,12 +208,28 @@
 
       <details>
         <summary>是否需要联网才能使用？</summary>
-        <p><strong>完全不需要。</strong>全部 1,355 首钢琴乐谱、30 个 Salamander 三角钢琴采样、25 骨骼 3D 水晶手部模型以及 SolfeSinger 人声唱名音色库均已内置在应用包中，无联网请求，开启飞行模式也可流畅演奏、浏览五线谱和跟唱。</p>
+        <p><strong>默认完全不需要。</strong>应用内置的 <strong>986 首</strong>公有领域钢琴乐谱（启蒙 58 / 练习曲 481 / 古典 447）、30 个 Salamander 三角钢琴采样、25 关节 3D 水晶手部模型以及 SolfeSinger 人声唱名音色库均打包在安装包中，开启飞行模式也可流畅演奏、浏览五线谱和跟唱。仅在您主动输入或确认外部曲库下载链接时，应用才会发起单次网络请求。</p>
+      </details>
+
+      <details>
+        <summary>如何导入外部 SQLite 曲库包、链接或单首 MIDI？</summary>
+        <p>点击首页顶栏的<strong>「曲库」</strong>按钮（或进入演奏页「设置 → 曲库管理」），即可看到全部导入方式：</p>
+        <ul>
+          <li><strong>本地曲库文件</strong>：选择 <code>.sqlite</code>、<code>.pvlib</code> 或 <code>.db</code> 曲库包导入，支持「自动识别 / 合并去重 / 整库替换」三种模式。</li>
+          <li><strong>通过链接下载导入</strong>：输入或粘贴 SQLite 曲库包或清单 JSON 地址后点击「下载并导入」；若通过 <code>pianovis://</code> 链接唤起应用，需先核对主机与路径并点击「确认下载并导入」，不会自动下载。</li>
+          <li><strong>导入单首 MIDI</strong>：点击「选择本地 MIDI 文件」打开 <code>.mid</code> / <code>.midi</code> 即可播放，导入曲目仅保存在本机。</li>
+        </ul>
+        <p>合并模式会按曲目编号与内容摘要自动去重，重复导入同一扩展包不会产生重复记录。</p>
+      </details>
+
+      <details>
+        <summary>如何从外部扩展曲库恢复为内置公有领域曲库？</summary>
+        <p>当您正在使用外部扩展曲库时，打开「曲库管理」页面并滚动到底部，点击红色边框按钮<strong>「恢复内置公有领域曲库」</strong>并二次确认，即可清除外部曲库并切回内置的 <strong>986 首</strong>公有领域曲库。您的界面偏好、播放计数以及本地导入的 MIDI 曲目均会保留。</p>
       </details>
 
       <details>
         <summary>如何使用「人声唱名跟唱」功能？</summary>
-        <p>进入任意曲目演奏页后，点击右上角「设置」齿轮按钮，在「人声唱音」分组中选择<strong>首调唱音（Movable Do）</strong>或<strong>固定调唱音（Fixed Do）</strong>，并可单独调节人声音量。播放时瀑布流上方会同步显示实时唱音歌词栏。</p>
+        <p>进入任意曲目演奏页后，点击右上角「设置」齿轮按钮，在「唱名与人声跟唱」分组中选择<strong>首调（Movable Do）</strong>或<strong>固定调（Fixed Do）</strong>，并可单独调节人声音量。播放时瀑布流上方会同步显示实时唱音歌词栏。</p>
         <p>该引擎基于实时共振峰合成器运行，只跟唱主旋律单音而不叠唱和弦，帮助视唱和旋律记忆。</p>
       </details>
 
@@ -224,7 +240,7 @@
 
       <details>
         <summary>支持 iPad 吗？</summary>
-        <p>支持！PianoVis 兼容 iPhone、折叠屏与 iPad（iOS 16.0 及以上），完整适配横竖屏布局，在大屏上可同时清晰查看 88 键 3D 舞台、25 骨骼水晶双手及多小节五线谱。</p>
+        <p>支持！PianoVis 兼容 iPhone、折叠屏与 iPad（iOS 16.0 及以上），完整适配横竖屏布局，在大屏上可同时清晰查看 88 键 3D 舞台、25 关节水晶双手及多小节五线谱。</p>
       </details>
 
       <details>
@@ -270,7 +286,23 @@
 
       <details>
         <summary>Do I need an internet connection?</summary>
-        <p><strong>No.</strong> All 1,355 piano scores, 30 Salamander grand piano samples, 25-bone 3D crystal hand models, and the SolfeSinger harmonic voice bank are bundled inside the app with zero network requests. You can practice in Airplane Mode.</p>
+        <p><strong>No.</strong> All <strong>986</strong> built-in public-domain piano scores (58 beginner, 481 etude, 447 classical), 30 Salamander grand piano samples, 25-joint 3D crystal hand models, and the SolfeSinger harmonic voice bank are bundled inside the app with zero startup or background requests. Network access is used solely if you explicitly download an external library pack from a URL you provide or confirm.</p>
+      </details>
+
+      <details>
+        <summary>How do I import an external SQLite library, URL, or MIDI file?</summary>
+        <p>Tap <strong>Library</strong> in the Home top bar (or open <em>Settings → Score Library</em>) to access all import options:</p>
+        <ul>
+          <li><strong>Local Library File</strong>: Select a <code>.sqlite</code>, <code>.pvlib</code>, or <code>.db</code> package with <em>Auto</em>, <em>Merge</em>, or <em>Replace</em> mode.</li>
+          <li><strong>Import from URL</strong>: Enter or paste a direct SQLite pack or manifest JSON URL and tap <em>Download &amp; Import</em>. Incoming <code>pianovis://</code> links display the host and path for explicit confirmation before anything is downloaded.</li>
+          <li><strong>Import Single MIDI</strong>: Choose any local <code>.mid</code> or <code>.midi</code> file for instant on-device playback.</li>
+        </ul>
+        <p>Merge mode deduplicates automatically by song ID and content hash, so re-importing the same pack will not create duplicates.</p>
+      </details>
+
+      <details>
+        <summary>How do I reset back to the built-in public-domain library?</summary>
+        <p>When an external library is active, open <strong>Score Library</strong>, scroll to the bottom, tap the red-outlined <strong>Reset to Built-in Library</strong> button, and confirm. The app removes the external library and switches back to the built-in <strong>986</strong> public-domain pieces while preserving your settings, play counts, and locally imported MIDI files.</p>
       </details>
 
       <details>

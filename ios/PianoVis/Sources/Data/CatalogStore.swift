@@ -15,6 +15,7 @@ public final class CatalogStore: ObservableObject {
     public static let shared = CatalogStore()
 
     @Published public private(set) var entries: [SongCatalogEntry] = []
+    @Published public private(set) var libraryInfo: LibraryInfo? = nil
     @Published public private(set) var isLoaded: Bool = false
     @Published public private(set) var loadError: String? = nil
 
@@ -54,19 +55,24 @@ public final class CatalogStore: ObservableObject {
             return
         }
 
-        do {
-            if let previewData = try database.loadAssetData(key: SongDatabase.previewsAssetKey),
-               !previewData.isEmpty {
-                previewPack = try SongPreviewPack(data: previewData)
-            } else {
-                previewPack = nil
-            }
-        } catch {
-            previewPack = nil
-        }
-
+        libraryInfo = try? database.loadLibraryInfo()
+        previewPack = nil
         loadError = nil
         isLoaded = true
+    }
+
+    public func reload() {
+        isLoaded = false
+        entries = []
+        entriesById = [:]
+        entriesBySlug = [:]
+        countsByCategory = [:]
+        previewPack = nil
+        uniqueKeySignatures = []
+        searchHaystackById = [:]
+        libraryInfo = nil
+        loadError = nil
+        loadIfNeeded()
     }
 
     private func installEntries(_ decoded: [SongCatalogEntry]) {
@@ -154,6 +160,9 @@ public final class CatalogStore: ObservableObject {
             return ImportedSongStore.shared.preview(for: songId)
         }
         loadIfNeeded()
+        if let dbPreview = SongDatabase.shared.loadPreview(songId: songId) {
+            return dbPreview
+        }
         return previewPack?.preview(for: songId)
     }
 

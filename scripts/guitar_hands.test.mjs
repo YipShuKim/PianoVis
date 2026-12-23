@@ -318,4 +318,45 @@ test('right hand strumming sweeps across E6..e1 directly over soundhole with for
   solver.computeRightHandPose(rightSpecs, 60 / (60000 / 80), 80, false, mkStrum('down'), [], pausedPose);
   assert.ok(Math.abs(pausedPose.palmPos.x - dMid.pose.palmPos.x) < 1e-6, 'paused scrub must match playing strum palmPos.x 1-to-1');
   assert.ok(Math.abs(pausedPose.palmEuler.z - dMid.pose.palmEuler.z) < 1e-6, 'paused scrub must match playing strum forearm rotation 1-to-1');
+
+  // Verify adaptive string span: 4-string upper chord starts further treble (+X) than 6-string full strum
+  const upper4Plans = [2, 3, 4, 5].map((s, idx) => ({
+    stringIndex: s,
+    fret: 1,
+    finger: 1,
+    midi: 41 + s * 5,
+    startBeat: 0,
+    durationBeats: 1,
+    velocity: 0.85,
+    rightHandFinger: 'strum-down',
+    strumDirection: 'down',
+    technique: 'strum',
+    chordRollOffsetMs: idx * 4,
+  }));
+  const upperPose = solver.createEmptyPoseTarget();
+  const upperStates = solver.createSolvedFingerStates();
+  solver.computeRightHandPose(rightSpecs, 0, 80, true, upper4Plans, [], upperPose);
+  solver.solveGuitarHandFull(
+    'right', rightSpecs, upperPose.palmPos, upperPose.palmQuat,
+    upperPose.tipAligned, upperPose.isActive, upperPose.barreBlend, upperStates,
+  );
+  assert.ok(
+    upperStates[1].tipWorld.x > d0.states[1].tipWorld.x + 0.08,
+    `4-string upper chord downstrum should start further treble (upper=${upperStates[1].tipWorld.x.toFixed(3)} vs full=${d0.states[1].tipWorld.x.toFixed(3)})`,
+  );
+
+  // Verify compact, natural finger cluster during strumming (no stiff splayed pinky stair-step)
+  const pinkyIndexZDelta = dMid.states[4].tipWorld.z - dMid.states[1].tipWorld.z;
+  assert.ok(
+    pinkyIndexZDelta < 0.24,
+    `strumming fingers must cluster compactly along Z (pinky-index=${pinkyIndexZDelta.toFixed(3)})`,
+  );
+
+  // Verify rectangular strum ribbon mesh has been removed from GuitarFretboard3D.ts
+  const fretboardSrc = fs.readFileSync(
+    path.join(ROOT, 'src/scene/guitar/GuitarFretboard3D.ts'),
+    'utf8',
+  );
+  assert.ok(!fretboardSrc.includes('strumRibbonMesh'), 'GuitarFretboard3D must not include strumRibbonMesh');
+  assert.ok(!fretboardSrc.includes('PlaneGeometry(0.42, 0.085)'), 'GuitarFretboard3D must not build rectangular strum plane');
 });

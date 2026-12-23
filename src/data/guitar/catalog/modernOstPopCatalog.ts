@@ -5428,7 +5428,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "category": "pop",
     "difficulty": 8,
     "difficultyLabel": "8 级",
-    "bpm": 74,
+    "bpm": 75,
     "tempoMarking": "Moderato live acoustic",
     "timeSignature": {
       "numerator": 4,
@@ -5441,19 +5441,19 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
       "labelZh": "b 小调 (2♯)",
       "labelEn": "B Minor (2♯)"
     },
-    "totalBeats": 520,
-    "noteCount": 1790,
-    "description": "1994 年《冰封地狱》（Hell Freezes Over）MTV 不插电演唱会经典完整版，涵盖西班牙风格前奏、全部主副歌及双声部不插电尾奏独奏。",
+    "totalBeats": 493,
+    "noteCount": 2327,
+    "description": "1994 年《冰封地狱》（Hell Freezes Over）MTV 不插电演唱会经典完整版，涵盖西班牙风格加速分解前奏、全部主副歌及双吉他对话尾奏独奏。",
     "techniqueFocus": [
-      "标志性 b 小调西班牙风味不插电前奏与切分花彩",
-      "钢弦伴奏与尼龙弦主旋律双声部完整融合",
-      "长达七分钟完整现场编排的强弱推进与尾奏独奏"
+      "标志性 b 小调西班牙风味不插电前奏与渐快分解收束",
+      "钢弦十二弦伴奏与双尼龙弦主奏声部融合（消除撞音与冗余空窗）",
+      "约六分半钟完整现场编排的强弱推进与平行三度尾奏独奏"
     ],
     "accentColor": "#f59e0b",
     "previewNotes": [],
     "scoreUrl": "/guitar-scores/gmp-gipsy-hotel-california.json",
     "maxPolyphony": 6,
-    "chordCount": 394,
+    "chordCount": 527,
     "sourceRepo": "jitashe.org",
     "popularityScore": 100,
     "names": {
@@ -5472,11 +5472,11 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     },
     "year": "1994",
     "eraOrStyle": "经典现场不插电摇滚 · Live Unplugged Acoustic Rock",
-    "detailedIntro": "1994 年老鹰乐队在《冰封地狱》（Hell Freezes Over）MTV 不插电演唱会上的《加州旅馆》现场版本被全球乐迷奉为原声吉他教科书级经典。本谱完整合并该场现场的钢弦吉他和弦伴奏与尼龙弦主奏旋律，全曲 520 拍（约 7 分 02 秒）、1,790 个音符、394 处多弦和弦，完整涵盖西班牙风味前奏、全部主副歌及经典的尾奏双吉他对话独奏。",
+    "detailedIntro": "1994 年老鹰乐队在《冰封地狱》（Hell Freezes Over）MTV 不插电演唱会上的《加州旅馆》现场版本被全球乐迷奉为原声吉他教科书级经典。本谱整理自完整三吉他总谱（跳过纯打击乐空拍段并还原前奏渐快分解与 F#7 属七和弦高潮），全曲 493 拍（约 6 分 34 秒）、2,327 个音符、527 处多弦和弦，涵盖西班牙风味前奏、全部主副歌及经典双吉他平行三度尾奏独奏。",
     "practiceTips": [
-      "开篇西班牙不插电前奏注意高把位切分节奏的弹性与清晰颗粒感，切勿抢拍。",
+      "开篇西班牙不插电前奏注意分解段落先慢后快再渐慢收束，准确弹出 B4—A#4—B4 半音回转并落稳 F#7 高潮和弦。",
       "b 小调经典下行和弦循环中保持低音根音稳固持续，让内声部琶音自然衔接。",
-      "长达七分钟的完整现场版建议分段练习前奏、主副歌与尾奏独奏，并逐步拉开强弱动态对比。"
+      "全曲六分半钟现场编排建议分段练习前奏、主副歌与尾奏双声部独奏，并逐步拉开强弱动态对比。"
     ]
   },
   {

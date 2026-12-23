@@ -2301,11 +2301,11 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-gipsy-hotel-california": {
-    "detailedIntroEn": "The Eagles’ legendary 1994 Hell Freezes Over MTV unplugged rendition of Hotel California stands as one of the most celebrated acoustic guitar performances ever recorded. Merging both the steel-string rhythm guitar and nylon-string lead guitar across 520 beats (7:02), 1,790 notes, and 394 chords, this full live arrangement delivers the complete Iberian-flavored intro, every verse and chorus, and the iconic unplugged outro solo.",
+    "detailedIntroEn": "The Eagles’ legendary 1994 Hell Freezes Over MTV unplugged rendition of Hotel California stands as one of the most celebrated acoustic guitar performances ever recorded. Adapted from the full three-guitar score across 493 beats (6:34), 2,327 notes, and 527 chords (omitting the drum-only interlude and shaping the authentic accelerando intro into the F#7 climax), this arrangement delivers the Iberian-flavored prelude, every verse and chorus, and the iconic twin-guitar outro solo.",
     "practiceTipsEn": [
-      "Shape the Spanish-flavored acoustic intro with buoyant syncopation and clean high-position clarity.",
+      "Shape the Spanish intro arpeggio with a gradual accelerando and ritardando, highlighting the B4-A#4-B4 chromatic turn into the full F#7 climax.",
       "Let bass fundamentals sustain firmly across the hypnotic descending B minor progression.",
-      "Rehearse the full seven-minute performance in sections to pace dynamic contrast cleanly into the outro solo."
+      "Rehearse the six-and-a-half-minute performance in sections to pace dynamic contrast cleanly into the twin-guitar outro solo."
     ]
   },
   "gmp-atkins-take-five": {

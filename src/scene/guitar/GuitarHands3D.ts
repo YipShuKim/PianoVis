@@ -605,14 +605,14 @@ if (vPalmDist < -0.014) discard;`,
 
     const posTau = isPlaying
       ? snappyStrum
-        ? 0.040
+        ? 0.026
         : 0.065
       : isScrubbing
         ? 0.018
         : 0.075;
     const tipTau = isPlaying
       ? snappyStrum
-        ? 0.020
+        ? 0.015
         : 0.028
       : isScrubbing
         ? 0.012

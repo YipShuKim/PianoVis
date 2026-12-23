@@ -177,7 +177,7 @@ export interface GuitarPickHit {
  *   damped to 0 when paused.
  * - Fret stop rings with finger numbers (`0` open at nut, `1..4` fretted) and sleek barre pill.
  * - Position bracket (`Pos I..XV`), string labels (`E6..e1`), right-hand pluck pulse ring
- *   & strum sweep ribbon over soundhole/bridge, and raycast click-to-pluck plane.
+ *   & directional strum arrow over soundhole/bridge, and raycast click-to-pluck plane.
  */
 export class GuitarFretboard3D {
   public readonly group = new THREE.Group();
@@ -216,11 +216,9 @@ export class GuitarFretboard3D {
   private currentGuideOpacity = 0;
   private lastPositionDisplayed = 1;
 
-  // Right-hand pluck pulse rings & strum sweep ribbon
+  // Right-hand pluck pulse rings & directional strum arrow
   private readonly pluckGroup = new THREE.Group();
   private readonly pluckSlots: PluckPulseSlot[] = [];
-  private readonly strumRibbonMesh: THREE.Mesh;
-  private readonly strumRibbonMat: THREE.MeshBasicMaterial;
   private readonly strumArrowSprite: THREE.Sprite;
   private readonly strumArrowMat: THREE.SpriteMaterial;
   private strumDownTex: THREE.CanvasTexture;
@@ -275,24 +273,6 @@ export class GuitarFretboard3D {
         lastBadgeKey: '',
       });
     }
-
-    // Strum sweep ribbon across strings over soundhole/bridge
-    const ribbonGeo = this.trackGeo(new THREE.PlaneGeometry(0.42, 0.085));
-    ribbonGeo.rotateX(-Math.PI / 2);
-    this.strumRibbonMat = this.trackMat(
-      new THREE.MeshBasicMaterial({
-        color: 0xfde68a,
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    this.strumRibbonMesh = new THREE.Mesh(ribbonGeo, this.strumRibbonMat);
-    this.strumRibbonMesh.visible = false;
-    this.strumRibbonMesh.renderOrder = 11;
-    this.pluckGroup.add(this.strumRibbonMesh);
 
     this.strumDownTex = this.trackTex(
       createBadgeTexture('↓', '#fbbf24', 'rgba(15, 23, 42, 0.90)', '#fef08a'),
@@ -972,19 +952,20 @@ export class GuitarFretboard3D {
       this.positionGuideGroup.visible = false;
     }
 
-    // 4. Right-hand pluck pulse ring & strum sweep ribbon over soundhole/bridge (ONLY while sounding!)
+    // 4. Right-hand pluck pulse ring & directional strum arrow over soundhole edge
     for (let i = 0; i < PLUCK_PULSE_POOL_SIZE; i++) {
       this.pluckSlots[i].ringMesh.visible = false;
       this.pluckSlots[i].badgeSprite.visible = false;
     }
-    this.strumRibbonMesh.visible = false;
     this.strumArrowSprite.visible = false;
 
     if (settings.showPluckIndicator) {
       let pulseIdx = 0;
       let strumDir: 'down' | 'up' | null = null;
       let strumAgeSec = 99;
-      let strumPluckZ = SOUNDHOLE_Z + 0.05;
+      let strumMinStr = 5;
+      let strumMaxStr = 0;
+      const strumPluckZ = SOUNDHOLE_Z + 0.16;
 
       for (let i = 0; i < 6; i++) {
         const plan = stringLatestPlan[i];
@@ -998,8 +979,9 @@ export class GuitarFretboard3D {
           if (age < strumAgeSec) {
             strumAgeSec = age;
             strumDir = dir;
-            strumPluckZ = SOUNDHOLE_Z + 0.05;
           }
+          if (i < strumMinStr) strumMinStr = i;
+          if (i > strumMaxStr) strumMaxStr = i;
           continue;
         }
 
@@ -1040,20 +1022,29 @@ export class GuitarFretboard3D {
         }
       }
 
-      if (strumDir && strumAgeSec <= 0.28) {
-        const p = clamp(strumAgeSec / 0.28, 0, 1);
-        const sweepX = strumDir === 'down' ? -0.18 + p * 0.36 : 0.18 - p * 0.36;
+      if (strumDir && strumAgeSec <= 0.24) {
+        const p = clamp(strumAgeSec / 0.24, 0, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        const uStrum = clamp((strumPluckZ - NUT_Z) / SCALE_LENGTH, 0, 1);
+        const minStr = strumMinStr <= strumMaxStr ? strumMinStr : 0;
+        const maxStr = strumMinStr <= strumMaxStr ? strumMaxStr : 5;
+        const startX = getStringPoint(minStr as GuitarStringIndex, uStrum).x;
+        const endX = getStringPoint(maxStr as GuitarStringIndex, uStrum).x;
+        const sweepX =
+          strumDir === 'down'
+            ? startX + (endX - startX) * eased
+            : endX - (endX - startX) * eased;
         const fade = Math.max(0.45, Math.sin(p * Math.PI));
-        this.strumRibbonMesh.visible = true;
-        this.strumRibbonMesh.position.set(sweepX * 0.55, SOUNDBOARD_Y + 0.095, strumPluckZ);
-        this.strumRibbonMat.color.setHex(strumDir === 'down' ? 0xfbbf24 : 0x38bdf8);
-        this.strumRibbonMat.opacity = fade * 0.42;
 
         if (settings.showRightHandMarks) {
           this.strumArrowSprite.visible = true;
           this.strumArrowMat.map = strumDir === 'down' ? this.strumDownTex : this.strumUpTex;
-          this.strumArrowMat.opacity = clamp(fade * 1.15, 0, 0.95);
-          this.strumArrowSprite.position.set(sweepX, SOUNDBOARD_Y + 0.17, strumPluckZ);
+          this.strumArrowMat.opacity = clamp(fade * 1.15, 0, 0.96);
+          this.strumArrowSprite.position.set(
+            sweepX,
+            SOUNDBOARD_Y + 0.115 + Math.sin(p * Math.PI) * 0.025,
+            strumPluckZ,
+          );
         }
         if (isPlaying) animating = true;
       }

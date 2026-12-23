@@ -1244,6 +1244,7 @@ export function computeRightHandPose(
 
   let strumDir: 'down' | 'up' | null = null;
   let strumAgeSec = 99;
+  let strumStartBeat = -999;
   let pluckNormSum = 0;
   let pluckNormCount = 0;
   let activeStrokeEnergy = 0;
@@ -1272,9 +1273,10 @@ export function computeRightHandPose(
       plan.rightHandFinger === 'strum-up'
     ) {
       const dir = plan.strumDirection ?? (plan.rightHandFinger === 'strum-up' ? 'up' : 'down');
-      if (elapsedMs >= -4 && elapsedMs <= 460 && elapsedMs / 1000 < strumAgeSec) {
+      if (elapsedMs >= -4 && elapsedMs <= 420 && elapsedMs / 1000 < strumAgeSec) {
         strumDir = dir;
         strumAgeSec = elapsedMs / 1000;
+        strumStartBeat = plan.startBeat;
         activeStrokeEnergy = Math.max(activeStrokeEnergy, physics.initialAmplitude);
       }
       continue;
@@ -1327,42 +1329,66 @@ export function computeRightHandPose(
   const avgPluckNorm = pluckNormCount > 0 ? pluckNormSum / pluckNormCount : 0.32;
   const baseZ = SOUNDHOLE_Z + (BRIDGE_Z - 0.28 - SOUNDHOLE_Z) * clamp(avgPluckNorm, 0.08, 0.85);
 
-  if (strumDir && strumAgeSec <= 0.46) {
-    // Textbook acoustic / fingerstyle strumming biomechanics:
-    // - Forearm pronates (downstrum) / supinates (upstrum) around the elbow axis rather than chopping flat.
-    // - Loose thumb-index pinch glides strictly ABOVE the 6-string plane directly over the soundhole rosette
-    //   (Z ≈ SOUNDHOLE_Z + 0.05): index nail-back leads downstrum E6(-X) -> e1(+X); thumb leads upstrum e1 -> E6.
-    // - Fast string crossing (0..120ms), cushioned follow-through (120..260ms), smooth settle (260..460ms).
+  if (strumDir && strumAgeSec <= 0.42) {
+    // Refined acoustic / fingerstyle strumming biomechanics:
+    // - Adaptive string span matching the actual chord strings so 4-string upper chords never air-strum low bass strings.
+    // - Open-arch wrist hovering on the bass side with positive forearm pronation/supination so fingers remain clearly visible.
+    // - Naturally extended, compact finger cluster gliding strictly ABOVE the 6-string plane over the soundhole rosette.
     const isDown = strumDir === 'down';
-    let sNorm: number;
-    let settleBlend = 1.0;
-    if (strumAgeSec <= 0.12) {
-      const t = clamp(strumAgeSec / 0.12, 0, 1);
-      // Cubic ease-in-out for decisive crossing across all 6 strings
-      sNorm = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      sNorm = sNorm * 0.90;
-    } else if (strumAgeSec <= 0.26) {
-      const t = clamp((strumAgeSec - 0.12) / 0.14, 0, 1);
-      sNorm = 0.90 + (1 - Math.pow(1 - t, 2)) * 0.10;
-    } else {
-      const t = clamp((strumAgeSec - 0.26) / 0.20, 0, 1);
-      settleBlend = 1 - smoothstep01(0, 1, t);
-      sNorm = 1.0 - smoothstep01(0, 1, t) * 0.5;
+    let strumMinStr = 5;
+    let strumMaxStr = 0;
+    for (const plan of activePlans) {
+      if (
+        (plan.strumDirection ||
+          plan.rightHandFinger === 'strum-down' ||
+          plan.rightHandFinger === 'strum-up') &&
+        Math.abs(plan.startBeat - strumStartBeat) <= 0.04
+      ) {
+        const si = clamp(Math.round(plan.stringIndex), 0, 5);
+        if (si < strumMinStr) strumMinStr = si;
+        if (si > strumMaxStr) strumMaxStr = si;
+      }
+    }
+    if (strumMinStr > strumMaxStr) {
+      strumMinStr = 0;
+      strumMaxStr = 5;
     }
 
-    const sweep = isDown ? sNorm : 1 - sNorm; // 0 = bass E6 (-X), 1 = treble e1 (+X)
+    let sNorm: number;
+    let settleBlend = 1.0;
+    if (strumAgeSec <= 0.115) {
+      const t = clamp(strumAgeSec / 0.115, 0, 1);
+      // Smooth cubic S-curve crossing across the target string span
+      sNorm = (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) * 0.90;
+    } else if (strumAgeSec <= 0.24) {
+      const t = clamp((strumAgeSec - 0.115) / 0.125, 0, 1);
+      sNorm = 0.90 + (1 - Math.pow(1 - t, 2)) * 0.10;
+    } else {
+      const t = clamp((strumAgeSec - 0.24) / 0.18, 0, 1);
+      const sm = smoothstep01(0, 1, t);
+      settleBlend = 1 - sm;
+      sNorm = 1.0 - sm * 0.45;
+    }
+
+    const sweep = isDown ? sNorm : 1 - sNorm; // 0 = bass side (-X), 1 = treble side (+X)
     const arc = Math.sin(clamp(sNorm, 0, 1) * Math.PI);
     const contactZ = SOUNDHOLE_Z + 0.05;
+    const uStrum = clamp((contactZ - NUT_Z) / SCALE_LENGTH, 0, 1);
     const strTopY = getStringSurfaceY(contactZ);
-    const contactX = -0.20 + sweep * 0.42;
-    const contactY = strTopY + GUITAR_ACTIVE_TIP_PAD_Y[2] + 0.008 + (1 - arc) * 0.032;
+    const minStrX = getGuitarStringPointVec(strumMinStr as GuitarStringIndex, uStrum, { x: 0, y: 0, z: 0 }).x;
+    const maxStrX = getGuitarStringPointVec(strumMaxStr as GuitarStringIndex, uStrum, { x: 0, y: 0, z: 0 }).x;
+    const spanMinX = clamp(minStrX - 0.055, -0.22, 0.24);
+    const spanMaxX = clamp(maxStrX + 0.055, -0.22, 0.24);
+    const contactX = spanMinX + (spanMaxX - spanMinX) * sweep;
+    const recoveryLift = strumAgeSec > 0.24 ? Math.sin(clamp((strumAgeSec - 0.24) / 0.18, 0, 1) * Math.PI) * 0.018 : 0;
+    const contactY = strTopY + GUITAR_ACTIVE_TIP_PAD_Y[2] + 0.008 + (1 - arc) * 0.026 + recoveryLift;
 
-    const strumPalmX = contactX - 0.50;
-    const strumPalmY = SOUNDBOARD_Y + 0.47 + (1 - arc) * 0.028;
-    const strumPalmZ = contactZ + 0.28;
-    const strumEx = isDown ? -0.16 - arc * 0.12 : -0.22 + arc * 0.10;
-    const strumEy = -1.24 + sweep * 0.12;
-    const strumEz = 0.22 - sweep * 0.28;
+    const strumPalmX = -0.60 + (contactX - 0.01) * 0.88;
+    const strumPalmY = SOUNDBOARD_Y + 0.44 + (1 - arc) * 0.024;
+    const strumPalmZ = contactZ + 0.24;
+    const strumEx = isDown ? -0.14 - arc * 0.07 : -0.18 + arc * 0.06;
+    const strumEy = -1.30 + sweep * 0.14;
+    const strumEz = 0.32 - sweep * 0.26;
 
     const restPalmX = -0.54;
     const restPalmY = SOUNDBOARD_Y + 0.46;
@@ -1378,23 +1404,62 @@ export function computeRightHandPose(
     out.rimBoost = activeStrokeEnergy * 0.78 * settleBlend;
 
     const invQ = invertUnitQuat(out.palmQuat);
-    const thmWorld: Vec3Like = {
-      x: contactX + (isDown ? -0.025 : 0.0),
-      y: Math.max(strTopY + GUITAR_ACTIVE_TIP_PAD_Y[1] + 0.004, contactY + (isDown ? 0.016 : 0.004)),
-      z: contactZ - 0.045,
-    };
-    const idxWorld: Vec3Like = {
-      x: contactX + (isDown ? 0.0 : -0.015),
-      y: Math.max(strTopY + GUITAR_ACTIVE_TIP_PAD_Y[2] + 0.004, contactY + (isDown ? 0.0 : 0.010)),
-      z: contactZ,
-    };
-    const strumTargets: Vec3Like[] = [
-      thmWorld,
-      idxWorld,
-      { x: contactX + 0.01, y: contactY + 0.032, z: contactZ + 0.068 },
-      { x: contactX + 0.01, y: contactY + 0.056, z: contactZ + 0.132 },
-      { x: contactX - 0.01, y: contactY + 0.080, z: contactZ + 0.190 },
-    ];
+    const tipFloor = (f: GuitarXrFinger) => strTopY + GUITAR_TIP_SKIN_R[f] + 0.004;
+    const strumTargets: Vec3Like[] = isDown
+      ? [
+          {
+            x: contactX - 0.024,
+            y: Math.max(tipFloor(1), contactY + 0.016),
+            z: contactZ - 0.042,
+          },
+          {
+            x: contactX + 0.012,
+            y: Math.max(tipFloor(2), contactY),
+            z: contactZ,
+          },
+          {
+            x: contactX + 0.040,
+            y: Math.max(tipFloor(3), contactY + 0.014),
+            z: contactZ + 0.048,
+          },
+          {
+            x: contactX + 0.036,
+            y: Math.max(tipFloor(4), contactY + 0.030),
+            z: contactZ + 0.096,
+          },
+          {
+            x: contactX + 0.018,
+            y: Math.max(tipFloor(5), contactY + 0.046),
+            z: contactZ + 0.138,
+          },
+        ]
+      : [
+          {
+            x: contactX,
+            y: Math.max(tipFloor(1), contactY + 0.004),
+            z: contactZ - 0.036,
+          },
+          {
+            x: contactX + 0.024,
+            y: Math.max(tipFloor(2), contactY + 0.014),
+            z: contactZ + 0.010,
+          },
+          {
+            x: contactX + 0.042,
+            y: Math.max(tipFloor(3), contactY + 0.026),
+            z: contactZ + 0.056,
+          },
+          {
+            x: contactX + 0.038,
+            y: Math.max(tipFloor(4), contactY + 0.042),
+            z: contactZ + 0.100,
+          },
+          {
+            x: contactX + 0.020,
+            y: Math.max(tipFloor(5), contactY + 0.056),
+            z: contactZ + 0.140,
+          },
+        ];
     for (let i = 0; i < 5; i++) {
       const f = (i + 1) as GuitarXrFinger;
       out.barreBlend[i] = 0;

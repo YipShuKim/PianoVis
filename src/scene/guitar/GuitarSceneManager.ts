@@ -14,6 +14,7 @@ import { DEFAULT_GUITAR_SETTINGS } from '../../types/guitar';
 import { GuitarFretboard3D } from './GuitarFretboard3D';
 import { GuitarGeometry3D, clamp } from './GuitarGeometry3D';
 import { GuitarHands3D } from './GuitarHands3D';
+import { broadcastRenderActivity, shouldRenderFrame } from '../../utils/framePacer';
 
 const USER_ZOOM_MIN = 0.38;
 const USER_ZOOM_MAX = 2.2;
@@ -84,12 +85,13 @@ export class GuitarSceneManager {
   private disposed = false;
   private contextLost = false;
   private needsRender = true;
+  private forceNextFrame = true;
   private lastWidth = 0;
   private lastHeight = 0;
   private lastDpr = 0;
   private currentTheme: 'dark' | 'light' = 'dark';
   private keyLightBaseIntensity = 2.25;
-  private lastRenderActive = true;
+  private lastRenderActive: boolean | null = null;
 
   // Camera framing & smooth preset transition state
   private lastCameraPreset: GuitarCameraPreset | '' = '';
@@ -154,7 +156,7 @@ export class GuitarSceneManager {
       antialias: true,
       alpha: false,
       stencil: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     });
 
     const rect = container.getBoundingClientRect();
@@ -170,7 +172,9 @@ export class GuitarSceneManager {
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -200,14 +204,14 @@ export class GuitarSceneManager {
     this.keyLight = new THREE.DirectionalLight(0xfff3dc, this.keyLightBaseIntensity);
     this.keyLight.position.set(-2.8, 7.8, 4.8);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
-    this.keyLight.shadow.camera.near = 1.0;
-    this.keyLight.shadow.camera.far = 22;
-    this.keyLight.shadow.camera.left = -5.5;
-    this.keyLight.shadow.camera.right = 5.5;
-    this.keyLight.shadow.camera.top = 5.5;
-    this.keyLight.shadow.camera.bottom = -5.5;
-    this.keyLight.shadow.bias = -0.0005;
+    this.keyLight.shadow.mapSize.set(512, 512);
+    this.keyLight.shadow.camera.near = 2.0;
+    this.keyLight.shadow.camera.far = 16.0;
+    this.keyLight.shadow.camera.left = -3.8;
+    this.keyLight.shadow.camera.right = 3.8;
+    this.keyLight.shadow.camera.top = 3.8;
+    this.keyLight.shadow.camera.bottom = -3.8;
+    this.keyLight.shadow.bias = -0.0006;
     this.scene.add(this.keyLight);
 
     this.rimLight = new THREE.DirectionalLight(0x93c5fd, 1.28);
@@ -233,10 +237,10 @@ export class GuitarSceneManager {
     this.scene.add(this.stageMesh);
 
     const maxAnisotropy = Math.min(
-      16,
+      4,
       Math.max(1, this.renderer.capabilities.getMaxAnisotropy() || 4),
     );
-    const onModelLoaded = () => this.requestRender();
+    const onModelLoaded = () => this.markShadowDirty();
 
     this.instrumentRoot.name = 'GuitarInstrumentRoot';
     this.instrumentRoot.position.set(0, 0.42, 0);
@@ -301,7 +305,7 @@ export class GuitarSceneManager {
       this.cameraSettled = false;
       this.lastFrameTime = performance.now();
       this.callbacks.onContextRestored?.();
-      this.requestRender();
+      this.markShadowDirty();
     };
 
     dom.addEventListener('pointerdown', this.boundPointerDown);
@@ -326,9 +330,13 @@ export class GuitarSceneManager {
   private emitRenderActivity(active: boolean): void {
     if (active === this.lastRenderActive) return;
     this.lastRenderActive = active;
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active } }));
-    }
+    broadcastRenderActivity(active);
+  }
+
+  private markShadowDirty(): void {
+    this.renderer.shadowMap.needsUpdate = true;
+    this.forceNextFrame = true;
+    this.requestRender();
   }
 
   private computeTargetDpr(width: number, height: number): number {
@@ -353,7 +361,7 @@ export class GuitarSceneManager {
     this.renderer.setSize(width, height, false);
     this.cameraTargetDirty = true;
     this.cameraSettled = false;
-    this.requestRender();
+    this.markShadowDirty();
   }
 
   private cancelScheduledFrame(): void {
@@ -377,9 +385,13 @@ export class GuitarSceneManager {
   public requestRender(): void {
     if (this.disposed || this.contextLost) return;
     this.needsRender = true;
-    this.emitRenderActivity(true);
     if (this.rafId !== null) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.emitRenderActivity(false);
+      return;
+    }
+    this.forceNextFrame = true;
+    this.emitRenderActivity(true);
     this.lastFrameTime = performance.now();
     this.rafId = requestAnimationFrame(this.boundTick);
   }
@@ -426,6 +438,7 @@ export class GuitarSceneManager {
     this.guitar.setTheme(theme);
     this.fretboard.setTheme(theme);
     this.hands.setTheme(theme);
+    this.forceNextFrame = true;
     this.requestRender();
   }
 
@@ -929,8 +942,20 @@ export class GuitarSceneManager {
 
   private tick(now: number): void {
     this.rafId = null;
-    if (this.disposed) return;
-    if (this.contextLost || (typeof document !== 'undefined' && document.hidden)) return;
+    if (this.disposed) {
+      this.emitRenderActivity(false);
+      return;
+    }
+    if (this.contextLost || (typeof document !== 'undefined' && document.hidden)) {
+      this.emitRenderActivity(false);
+      return;
+    }
+
+    if (!this.forceNextFrame && !shouldRenderFrame(now)) {
+      this.rafId = requestAnimationFrame(this.boundTick);
+      return;
+    }
+    this.forceNextFrame = false;
 
     const rawFrameMs = now - this.lastFrameTime;
     const dt = Math.min(0.05, Math.max(0.001, rawFrameMs / 1000));

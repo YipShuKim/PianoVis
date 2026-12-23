@@ -8,6 +8,7 @@ import type {
 } from '../types/guitar';
 import type { AppLanguage } from '../i18n';
 import { getBeatsPerMeasure } from '../utils/musicTheory';
+import { shouldRenderFrame } from '../utils/framePacer';
 
 // Standard guitar TAB orientation: 1e (highest pitch, stringIndex 5) on top -> 6E (lowest, stringIndex 0) on bottom.
 const TAB_STRING_ORDER: readonly GuitarStringIndex[] = [5, 4, 3, 2, 1, 0];
@@ -128,11 +129,24 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
       if (!canvas) return;
       let rafId = 0;
       let disposed = false;
+      let forceNextDraw = true;
+      let cachedWidth = 0;
+      let cachedHeight = 0;
 
-      const draw = () => {
+      const draw = (now = performance.now()) => {
         if (disposed) return;
-        const width = canvas.clientWidth;
-        const height = canvas.clientHeight;
+        if (!forceNextDraw && !shouldRenderFrame(now)) {
+          if (snapshotRef.current.isPlaying && !document.hidden) {
+            rafId = requestAnimationFrame(draw);
+          } else {
+            rafId = 0;
+          }
+          return;
+        }
+        forceNextDraw = false;
+
+        const width = cachedWidth > 0 ? cachedWidth : canvas.clientWidth;
+        const height = cachedHeight > 0 ? cachedHeight : canvas.clientHeight;
         if (width <= 0 || height <= 0) return;
 
         const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -471,6 +485,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
       };
 
       const scheduleDraw = () => {
+        forceNextDraw = true;
         if (disposed || rafId) return;
         rafId = requestAnimationFrame(draw);
       };
@@ -478,7 +493,17 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
       wakeRef.current = scheduleDraw;
       scheduleDraw();
 
-      const ro = new ResizeObserver(scheduleDraw);
+      const ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const w = Math.floor(entry.contentRect.width);
+          const h = Math.floor(entry.contentRect.height);
+          if (w > 0 && h > 0) {
+            cachedWidth = w;
+            cachedHeight = h;
+          }
+        }
+        scheduleDraw();
+      });
       ro.observe(canvas);
       const onVisibility = () => {
         if (!document.hidden) scheduleDraw();

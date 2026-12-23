@@ -241,16 +241,47 @@ interface FingerMarkerSlot {
   lastBadgeKey: string;
 }
 
+const VIOLIN_STRING_VERTEX_SHADER = /* glsl */ `
+  attribute float aStringU;
+  attribute vec2 aStringRadial;
+  uniform vec3 uNutPos;
+  uniform vec3 uBridgePos;
+  uniform vec2 uTangent;
+  uniform float uStopT;
+  uniform float uAmp;
+  uniform float uPhase;
+
+  void main() {
+    float t = mix(uStopT, 1.0, aStringU);
+    vec3 center = mix(uNutPos, uBridgePos, t);
+    float env1 = sin(3.14159265359 * aStringU);
+    float env2 = sin(6.28318530718 * aStringU);
+    float disp = uAmp * (env1 * sin(uPhase) + env2 * sin(uPhase * 2.07) * 0.24);
+    vec3 displaced = center + vec3(
+      aStringRadial.x + disp * uTangent.x,
+      aStringRadial.y + disp * uTangent.y,
+      0.0
+    );
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
+  }
+`;
+
+const VIOLIN_STRING_FRAGMENT_SHADER = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+
+  void main() {
+    gl_FragColor = vec4(uColor, uOpacity);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 interface StringVisual {
   stringIndex: ViolinStringIndex;
   vibratingMesh: THREE.Mesh;
   vibratingGeom: THREE.BufferGeometry;
-  vertexU: Float32Array;
-  vertexRadialX: Float32Array;
-  vertexRadialY: Float32Array;
-  tangentX: number;
-  tangentY: number;
-  material: THREE.MeshBasicMaterial;
+  material: THREE.ShaderMaterial;
   energy: number;
   stopT: number;
   vibPhase: number;
@@ -375,7 +406,7 @@ export class ViolinGeometry3D {
         model.traverse((node) => {
           if (!(node instanceof THREE.Mesh)) return;
           node.castShadow = true;
-          node.receiveShadow = true;
+          node.receiveShadow = false;
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           for (const mat of mats) {
             if (mat instanceof THREE.MeshStandardMaterial) {
@@ -456,28 +487,40 @@ export class ViolinGeometry3D {
       );
       const pos = cylGeo.attributes.position;
       const vertexU = new Float32Array(pos.count);
-      const vertexRadialX = new Float32Array(pos.count);
-      const vertexRadialY = new Float32Array(pos.count);
+      const vertexRadial = new Float32Array(pos.count * 2);
       for (let v = 0; v < pos.count; v++) {
         const u = clamp(pos.getY(v) + 0.5, 0, 1);
         const rx = pos.getX(v);
         const ry = pos.getZ(v);
         vertexU[v] = u;
-        vertexRadialX[v] = rx;
-        vertexRadialY[v] = ry;
+        vertexRadial[v * 2] = rx;
+        vertexRadial[v * 2 + 1] = ry;
         const cx = p0.x + (p1.x - p0.x) * u;
         const cy = p0.y + (p1.y - p0.y) * u;
         const cz = p0.z + (p1.z - p0.z) * u;
         pos.setXYZ(v, cx + rx, cy + ry, cz);
       }
+      cylGeo.setAttribute('aStringU', new THREE.BufferAttribute(vertexU, 1));
+      cylGeo.setAttribute('aStringRadial', new THREE.BufferAttribute(vertexRadial, 2));
       cylGeo.computeVertexNormals();
+      cylGeo.computeBoundingSphere();
 
-      // Concentric glowing overlay pinned strictly to [stopT..1.0] along the exact GLB string
+      // Concentric glowing overlay pinned strictly to [stopT..1.0] along the exact GLB string (GPU displaced)
       const mat = this.trackMat(
-        new THREE.MeshBasicMaterial({
-          color: VIOLIN_STRING_COLORS[i],
+        new THREE.ShaderMaterial({
+          uniforms: {
+            uNutPos: { value: p0.clone() },
+            uBridgePos: { value: p1.clone() },
+            uTangent: { value: new THREE.Vector2(tangentX, tangentY) },
+            uStopT: { value: 0.0 },
+            uAmp: { value: 0.0 },
+            uPhase: { value: i * 1.7 },
+            uColor: { value: new THREE.Color(VIOLIN_STRING_COLORS[i]) },
+            uOpacity: { value: 0.0 },
+          },
+          vertexShader: VIOLIN_STRING_VERTEX_SHADER,
+          fragmentShader: VIOLIN_STRING_FRAGMENT_SHADER,
           transparent: true,
-          opacity: 0.0,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         }),
@@ -485,17 +528,13 @@ export class ViolinGeometry3D {
 
       const vibratingMesh = new THREE.Mesh(cylGeo, mat);
       vibratingMesh.renderOrder = 6;
+      vibratingMesh.visible = false;
       this.group.add(vibratingMesh);
 
       this.strings.push({
         stringIndex: si,
         vibratingMesh,
         vibratingGeom: cylGeo,
-        vertexU,
-        vertexRadialX,
-        vertexRadialY,
-        tangentX,
-        tangentY,
         material: mat,
         energy: 0,
         stopT: 0,
@@ -754,7 +793,7 @@ export class ViolinGeometry3D {
       if (sv.energy < 0.005 && targetE === 0) sv.energy = 0;
       if (stringActive[i]) sv.stopT = stringStopT[i];
 
-      sv.material.opacity = sv.energy * 0.84;
+      sv.material.uniforms.uOpacity.value = sv.energy * 0.84;
       sv.vibratingMesh.visible = sv.energy > 0.005;
 
       if (sv.energy > 0.005) {
@@ -763,34 +802,11 @@ export class ViolinGeometry3D {
         if (isSounding) sv.vibPhase += dt * freq;
         // Tight realistic physical amplitude (G=0.0052 -> E=0.0028), purely along bow-hair tangent
         const amp = isSounding ? (0.0052 - i * 0.0008) * sv.energy : 0;
-        const pos = sv.vibratingGeom.attributes.position as THREE.BufferAttribute;
-        const stopT = clamp(sv.stopT, 0, 0.92);
-        const spanT = 1.0 - stopT;
-        const waveVal = Math.sin(sv.vibPhase);
-        const overtoneVal = Math.sin(sv.vibPhase * 2.07) * 0.24;
-
-        const nx = STRING_NUT_X[i];
-        const ny = STRING_NUT_Y[i];
-        const dx = STRING_BRIDGE_X[i] - nx;
-        const dy = STRING_BRIDGE_Y[i] - ny;
-        const tanX = sv.tangentX;
-        const tanY = sv.tangentY;
-        const uArr = sv.vertexU;
-        const rxArr = sv.vertexRadialX;
-        const ryArr = sv.vertexRadialY;
-
-        for (let v = 0; v < pos.count; v++) {
-          const localU = uArr[v]; // [0..1] mapped strictly onto [stopT..1.0]
-          const t = stopT + localU * spanT;
-          const cx = nx + dx * t;
-          const cy = ny + dy * t;
-          const cz = NUT_Z + SCALE_LENGTH * t;
-          const env = Math.sin(Math.PI * localU);
-          const env2 = Math.sin(2 * Math.PI * localU);
-          const disp = amp * (env * waveVal + env2 * overtoneVal);
-          pos.setXYZ(v, cx + rxArr[v] + disp * tanX, cy + ryArr[v] + disp * tanY, cz);
-        }
-        pos.needsUpdate = true;
+        sv.material.uniforms.uStopT.value = clamp(sv.stopT, 0, 0.92);
+        sv.material.uniforms.uAmp.value = amp;
+        sv.material.uniforms.uPhase.value = sv.vibPhase;
+      } else {
+        sv.material.uniforms.uAmp.value = 0;
       }
     }
 

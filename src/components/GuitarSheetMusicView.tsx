@@ -1107,22 +1107,6 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
       }}
       onClick={(e) => onSystemClick(e, sys)}
     >
-      <defs>
-        <filter
-          id={`gtr-glow-${sys.systemIndex}`}
-          x="-60%"
-          y="-60%"
-          width="220%"
-          height="220%"
-        >
-          <feGaussianBlur stdDeviation="2.4" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-
       {/* Active Measure Subtle Highlight */}
       {isCurrentSystem &&
         sys.measures.map((ml) => {
@@ -1451,10 +1435,7 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
                   const ledgers = computeLedgerLines(seg.diatonicStep, 'treble');
 
                   return (
-                    <g
-                      key={seg.segId}
-                      filter={segActive ? `url(#gtr-glow-${sys.systemIndex})` : undefined}
-                    >
+                    <g key={seg.segId}>
                       {ledgers.map((ls) => {
                         const ly = stepToBaseY(ls);
                         return (

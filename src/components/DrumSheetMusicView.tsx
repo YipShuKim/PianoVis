@@ -920,16 +920,6 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
           cursor: canSeek ? 'pointer' : 'default',
         }}
       >
-        <defs>
-          <filter id={`drm-glow-${sys.systemIndex}`} x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="2.6" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-
         {/* Active Measure Highlight */}
         {isCurrentSystem &&
           sys.measures.map((ml) => {
@@ -1216,10 +1206,7 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
                       : palette.ink;
 
                   return (
-                    <g
-                      key={hit.plan.noteId}
-                      filter={isActive ? `url(#drm-glow-${sys.systemIndex})` : undefined}
-                    >
+                    <g key={hit.plan.noteId}>
                       {hit.spec.ledgerSteps?.map((ls) => {
                         const ly = stepToBaseY(ls);
                         return (

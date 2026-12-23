@@ -17,6 +17,7 @@ import {
   extractLeadMelody,
   type LeadMelodyNote,
 } from '../utils/leadMelody';
+import { shouldRenderFrame } from '../utils/framePacer';
 
 const EMPTY_NOTES: NoteEvent[] = [];
 /** Hardware audio-clock lookahead window in seconds (immune to UI stalls). */
@@ -893,8 +894,13 @@ export class PlaybackEngine {
   };
 
   /** Visual-only rAF loop deriving beat strictly from the master hardware clock. */
-  private tick = (): void => {
+  private tick = (now = performance.now()): void => {
     if (this.disposed || !this.isPlaying || !this.song) return;
+
+    if (!shouldRenderFrame(now)) {
+      this.rafId = requestAnimationFrame(this.tick);
+      return;
+    }
 
     const nextBeat = this.computeVisualBeat();
     this.currentBeat = nextBeat;

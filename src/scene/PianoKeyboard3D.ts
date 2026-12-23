@@ -177,7 +177,7 @@ const KEY_MAX_X = getCachedKeySpec(KEY_RANGE.MAX_MIDI).x + WHITE_KEY_WIDTH * 0.5
 
 const LABEL_ATLAS_COLS = 8;
 const LABEL_ATLAS_ROWS = 7;
-const LABEL_CELL_SIZE = 256;
+const LABEL_CELL_SIZE = 128;
 const LABEL_HALF_W = WHITE_KEY_WIDTH * 0.43;
 const LABEL_LOCAL_Y = 0.005;
 const LABEL_CENTER_Z = WHITE_KEY_DEPTH - 0.175;
@@ -435,7 +435,7 @@ export class PianoKeyboard3D {
   }
 
   private createRippleTexture(): THREE.CanvasTexture {
-    const size = 256;
+    const size = 128;
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
@@ -463,11 +463,13 @@ export class PianoKeyboard3D {
 
   private createNameplateTexture(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 192;
+    canvas.width = 512;
+    canvas.height = 96;
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.scale(0.5, 0.5);
       const grad = ctx.createLinearGradient(240, 0, 784, 0);
       grad.addColorStop(0, '#9e7c32');
       grad.addColorStop(0.5, '#ebd08a');
@@ -477,7 +479,8 @@ export class PianoKeyboard3D {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.letterSpacing = '20px';
-      ctx.fillText('PIANOVIS', canvas.width / 2, canvas.height / 2 + 4);
+      ctx.fillText('PIANOVIS', 512, 100);
+      ctx.restore();
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -496,6 +499,9 @@ export class PianoKeyboard3D {
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      const cellScale = LABEL_CELL_SIZE / 256;
+      ctx.scale(cellScale, cellScale);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
@@ -504,8 +510,8 @@ export class PianoKeyboard3D {
         const isMiddleC = midis[i] === 60;
         const col = i % LABEL_ATLAS_COLS;
         const row = Math.floor(i / LABEL_ATLAS_COLS);
-        const ox = col * LABEL_CELL_SIZE;
-        const oy = row * LABEL_CELL_SIZE;
+        const ox = col * 256;
+        const oy = row * 256;
 
         ctx.globalAlpha = isMiddleC ? 1.0 : 0.94;
 
@@ -524,6 +530,7 @@ export class PianoKeyboard3D {
         ctx.fillText(text, ox + 128, oy + (isMiddleC ? 164 : 140));
       }
       ctx.globalAlpha = 1.0;
+      ctx.restore();
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -1553,10 +1560,15 @@ export class PianoKeyboard3D {
 
       const angle = entry.currentPress * entry.maxDipAngle;
       const angleChanged = Math.abs(angle - entry.lastAngle) > 1e-5;
+      const isFinalRestFlush =
+        !isTargetActive &&
+        entry.currentPress === 0 &&
+        entry.currentGlow === 0 &&
+        entry.needsReset;
       const isBlack = entry.spec.isBlack;
       const idx = entry.instanceIndex;
 
-      if (angleChanged || entry.needsReset) {
+      if (angleChanged || isFinalRestFlush) {
         entry.lastAngle = angle;
         const dip = Math.sin(angle) * entry.leverArm;
         this.keyDipCache[entry.midi] = dip;
@@ -1597,7 +1609,7 @@ export class PianoKeyboard3D {
 
       this.tmpColor.copy(entry.baseColor).lerp(entry.activeColor, tintAmt);
       const colorChanged =
-        entry.needsReset ||
+        isFinalRestFlush ||
         Math.abs(this.tmpColor.r - entry.lastColorR) > 2e-4 ||
         Math.abs(this.tmpColor.g - entry.lastColorG) > 2e-4 ||
         Math.abs(this.tmpColor.b - entry.lastColorB) > 2e-4;
@@ -1612,7 +1624,7 @@ export class PianoKeyboard3D {
         eb = entry.activeColor.b * emIntensity;
       }
       const emChanged =
-        entry.needsReset ||
+        isFinalRestFlush ||
         Math.abs(er - entry.lastEmR) > 2e-4 ||
         Math.abs(eg - entry.lastEmG) > 2e-4 ||
         Math.abs(eb - entry.lastEmB) > 2e-4;

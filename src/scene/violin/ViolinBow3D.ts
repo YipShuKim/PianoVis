@@ -195,16 +195,14 @@ export class ViolinBow3D {
         // Upgrade per-instance cloned materials to authentic Pernambuco / Ebony / Silver / Horsehair PBR finish
         model.traverse((node) => {
           if (!(node instanceof THREE.Mesh)) return;
-          node.castShadow = true;
-          node.receiveShadow = true;
+          node.castShadow = false;
+          node.receiveShadow = false;
           const name = node.name || '';
-          const pbr = new THREE.MeshPhysicalMaterial({ envMapIntensity: 1.1 });
+          const pbr = new THREE.MeshStandardMaterial({ envMapIntensity: 1.15 });
           if (name.includes('Object_5')) {
             pbr.color.setHex(0x6e2110);
-            pbr.roughness = 0.24;
-            pbr.metalness = 0.04;
-            pbr.clearcoat = 0.85;
-            pbr.clearcoatRoughness = 0.16;
+            pbr.roughness = 0.20;
+            pbr.metalness = 0.08;
           } else if (name.includes('Object_6')) {
             pbr.color.setHex(0xf8f4e8);
             pbr.emissive.setHex(0xfff6e0);
@@ -221,9 +219,8 @@ export class ViolinBow3D {
             pbr.metalness = 0.06;
           } else {
             pbr.color.setHex(0x15161b);
-            pbr.roughness = 0.30;
-            pbr.metalness = 0.10;
-            pbr.clearcoat = 0.45;
+            pbr.roughness = 0.28;
+            pbr.metalness = 0.12;
           }
           const oldMats = Array.isArray(node.material) ? node.material : [node.material];
           for (const om of oldMats) {

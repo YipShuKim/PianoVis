@@ -317,6 +317,10 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     violinAudio.setReverbMix(settings.reverbMix);
   }, [settings.reverbMix]);
 
+  const lastHudMeasureRef = useRef<string>('');
+  const lastHudDynTextRef = useRef<string>('');
+  const lastHudDynClassRef = useRef<string>('');
+
   const syncDomFromSnapshot = useCallback(
     (snap: PlaybackSnapshot) => {
       progressUpdaterRef.current?.(
@@ -330,17 +334,27 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         beatUnitFactorRef.current,
         langRef.current,
       );
-      if (measureBadgeRef.current) {
-        measureBadgeRef.current.textContent = measureText;
-      }
-      if (hudMeasureRef.current) {
-        hudMeasureRef.current.textContent = measureText;
+      if (measureText !== lastHudMeasureRef.current) {
+        lastHudMeasureRef.current = measureText;
+        if (measureBadgeRef.current) {
+          measureBadgeRef.current.textContent = measureText;
+        }
+        if (hudMeasureRef.current) {
+          hudMeasureRef.current.textContent = measureText;
+        }
       }
       if (dynamicBadgeRef.current) {
         const dyn: DynamicMarking = snap.currentDynamic;
-        dynamicBadgeRef.current.textContent =
-          langRef.current === 'en' ? dyn : dynamicToLabelZh(dyn);
-        dynamicBadgeRef.current.className = `hud-badge hud-badge-dynamic dyn-${dyn}`;
+        const dynText = langRef.current === 'en' ? dyn : dynamicToLabelZh(dyn);
+        const dynClass = `hud-badge hud-badge-dynamic dyn-${dyn}`;
+        if (dynText !== lastHudDynTextRef.current) {
+          lastHudDynTextRef.current = dynText;
+          dynamicBadgeRef.current.textContent = dynText;
+        }
+        if (dynClass !== lastHudDynClassRef.current) {
+          lastHudDynClassRef.current = dynClass;
+          dynamicBadgeRef.current.className = dynClass;
+        }
       }
 
       // Update live active-note HUD pill only when active note set changes

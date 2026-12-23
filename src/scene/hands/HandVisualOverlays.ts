@@ -57,8 +57,7 @@ export class HandVisualOverlays {
   private prevBadgeCount = 0;
   private disposed = false;
 
-  constructor(group: THREE.Group, maxAnisotropy = 16) {
-    const aniso = Math.max(1, maxAnisotropy);
+  constructor(group: THREE.Group, _maxAnisotropy = 4) {
     const hasDom = typeof document !== 'undefined' && typeof document.createElement === 'function';
     if (hasDom) {
       this.auraTexture = this.createAuraTexture();
@@ -70,7 +69,7 @@ export class HandVisualOverlays {
       this.badgeAtlasTex.generateMipmaps = true;
       this.badgeAtlasTex.minFilter = THREE.LinearMipmapLinearFilter;
       this.badgeAtlasTex.magFilter = THREE.LinearFilter;
-      this.badgeAtlasTex.anisotropy = aniso;
+      this.badgeAtlasTex.anisotropy = 1;
     }
 
     const auraBuilt = this.createInstancedOverlay(

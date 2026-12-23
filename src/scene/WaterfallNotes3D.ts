@@ -600,8 +600,8 @@ export class WaterfallNotes3D {
 
   private buildRunwayBackdrop(): void {
     this.backdropCanvas = document.createElement('canvas');
-    this.backdropCanvas.width = 2048;
-    this.backdropCanvas.height = 256;
+    this.backdropCanvas.width = 1024;
+    this.backdropCanvas.height = 128;
     this.backdropCtx = this.backdropCanvas.getContext('2d');
     this.backdropTex = new THREE.CanvasTexture(this.backdropCanvas);
     this.backdropTex.colorSpace = THREE.SRGBColorSpace;
@@ -897,7 +897,7 @@ export class WaterfallNotes3D {
     this.badgeAtlasTex.generateMipmaps = true;
     this.badgeAtlasTex.minFilter = THREE.LinearMipmapLinearFilter;
     this.badgeAtlasTex.magFilter = THREE.LinearFilter;
-    this.badgeAtlasTex.anisotropy = this.maxAnisotropy;
+    this.badgeAtlasTex.anisotropy = 1;
 
     this.badgeGeo = makeInstancedFromGeometry(new THREE.PlaneGeometry(1, 1));
     this.badgeInterleaved = new THREE.InstancedInterleavedBuffer(

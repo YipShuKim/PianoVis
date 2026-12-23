@@ -67,7 +67,8 @@ export interface ControlBarProgressSyncState {
 }
 
 export interface ControlBarProgressElements {
-  fillEl: { style: { clipPath: string } } | null;
+  fillEl: { style: { clipPath?: string; transform?: string } } | null;
+  fillInnerEl?: { style: { transform: string } } | null;
   thumbCarrierEl: { style: { transform: string } } | null;
   currentTimeEl: { textContent: string | null } | null;
   trackEl: { setAttribute: (name: string, value: string) => void } | null;
@@ -103,8 +104,12 @@ export function syncControlBarProgressDom(
   if (pctStep !== state.lastPctStep) {
     state.lastPctStep = pctStep;
     updatedBar = true;
-    if (elements.fillEl) {
-      elements.fillEl.style.clipPath = `inset(0 ${(100 - pct).toFixed(2)}% 0 0)`;
+    const hiddenPct = (100 - pct).toFixed(2);
+    if (elements.fillEl && elements.fillInnerEl) {
+      elements.fillEl.style.transform = `translate3d(-${hiddenPct}%, 0, 0)`;
+      elements.fillInnerEl.style.transform = `translate3d(${hiddenPct}%, 0, 0)`;
+    } else if (elements.fillEl) {
+      elements.fillEl.style.clipPath = `inset(0 ${hiddenPct}% 0 0)`;
     }
     if (elements.thumbCarrierEl) {
       elements.thumbCarrierEl.style.transform = `translate3d(${pct.toFixed(2)}%, 0, 0)`;

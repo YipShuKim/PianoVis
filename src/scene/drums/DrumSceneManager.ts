@@ -20,6 +20,7 @@ import {
 } from './DrumGeometry3D';
 import { DrumSticks3D, normalizeDrumVelocity } from './DrumSticks3D';
 import { DrumDrummer3D } from './DrumDrummer3D';
+import { broadcastRenderActivity, shouldRenderFrame } from '../../utils/framePacer';
 
 const USER_ZOOM_MIN = 0.42;
 const USER_ZOOM_MAX = 2.4;
@@ -176,11 +177,14 @@ export class DrumSceneManager {
   private lastFrameTime = 0;
   private disposed = false;
   private contextLost = false;
+  private forceNextFrame = true;
+  private shadowDirty = true;
+  private lastShadowUpdateMs = 0;
   private lastWidth = 0;
   private lastHeight = 0;
   private lastDpr = 0;
   private currentTheme: 'dark' | 'light' = 'dark';
-  private lastRenderActive = true;
+  private lastRenderActive: boolean | null = null;
 
   // Camera state
   private lastCameraPreset: DrumCameraPreset | '' = '';
@@ -235,7 +239,7 @@ export class DrumSceneManager {
       antialias: true,
       alpha: false,
       stencil: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     });
 
     const rect = container.getBoundingClientRect();
@@ -251,7 +255,9 @@ export class DrumSceneManager {
     this.renderer.toneMappingExposure = 1.1;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -279,14 +285,14 @@ export class DrumSceneManager {
     this.keyLight = new THREE.DirectionalLight(0xfff1d6, 2.35);
     this.keyLight.position.set(2.4, 4.2, 2.6);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.mapSize.set(512, 512);
     this.keyLight.shadow.camera.near = 0.5;
-    this.keyLight.shadow.camera.far = 12;
-    this.keyLight.shadow.camera.left = -2.0;
-    this.keyLight.shadow.camera.right = 2.0;
-    this.keyLight.shadow.camera.top = 2.0;
-    this.keyLight.shadow.camera.bottom = -2.0;
-    this.keyLight.shadow.bias = -0.0005;
+    this.keyLight.shadow.camera.far = 11.0;
+    this.keyLight.shadow.camera.left = -1.8;
+    this.keyLight.shadow.camera.right = 1.8;
+    this.keyLight.shadow.camera.top = 1.8;
+    this.keyLight.shadow.camera.bottom = -1.8;
+    this.keyLight.shadow.bias = -0.0006;
     this.scene.add(this.keyLight);
 
     this.rimLight = new THREE.DirectionalLight(0x93c5fd, 1.35);
@@ -310,11 +316,13 @@ export class DrumSceneManager {
     this.stageMesh.receiveShadow = true;
     this.scene.add(this.stageMesh);
 
-    const maxAnisotropy = Math.min(16, Math.max(1, this.renderer.capabilities.getMaxAnisotropy() || 4));
+    const maxAnisotropy = Math.min(4, Math.max(1, this.renderer.capabilities.getMaxAnisotropy() || 4));
     this.kit = buildDrumKitMesh(this.currentTheme, maxAnisotropy);
     this.sticks = new DrumSticks3D();
     this.drummer = new DrumDrummer3D(() => {
       this.drummer.setCameraPreset(this.latestSettings.cameraPreset);
+      this.shadowDirty = true;
+      this.forceNextFrame = true;
       this.requestRender();
     });
     this.scene.add(this.kit.root, this.sticks.group, this.drummer.group);
@@ -391,6 +399,8 @@ export class DrumSceneManager {
     };
     this.boundContextRestored = () => {
       this.contextLost = false;
+      this.shadowDirty = true;
+      this.forceNextFrame = true;
       this.lastFrameTime = performance.now();
       this.callbacks.onContextRestored?.();
       this.requestRender();
@@ -422,9 +432,7 @@ export class DrumSceneManager {
   private emitRenderActivity(active: boolean): void {
     if (active === this.lastRenderActive) return;
     this.lastRenderActive = active;
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active } }));
-    }
+    broadcastRenderActivity(active);
   }
 
   private computeTargetDpr(width: number, height: number): number {
@@ -445,6 +453,8 @@ export class DrumSceneManager {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+    this.shadowDirty = true;
+    this.forceNextFrame = true;
     this.requestRender();
   }
 
@@ -468,9 +478,13 @@ export class DrumSceneManager {
 
   public requestRender(): void {
     if (this.disposed || this.contextLost) return;
-    this.emitRenderActivity(true);
     if (this.rafId !== null) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.emitRenderActivity(false);
+      return;
+    }
+    this.forceNextFrame = true;
+    this.emitRenderActivity(true);
     this.lastFrameTime = performance.now();
     this.rafId = requestAnimationFrame(this.boundTick);
   }
@@ -626,6 +640,7 @@ export class DrumSceneManager {
         handle.material.uniforms.uIntensity.value = 0;
         handle.material.uniforms.uProgress.value = 0;
         handle.mesh.scale.setScalar(1);
+        handle.mesh.visible = false;
       }
       delete this.rippleStates[pieceId as DrumPieceId];
     }
@@ -685,8 +700,20 @@ export class DrumSceneManager {
   private tick(now: number): void {
     if (this.disposed || this.contextLost) {
       this.rafId = null;
+      this.emitRenderActivity(false);
       return;
     }
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.rafId = null;
+      this.emitRenderActivity(false);
+      return;
+    }
+
+    if (!this.forceNextFrame && !shouldRenderFrame(now)) {
+      this.rafId = requestAnimationFrame(this.boundTick);
+      return;
+    }
+    this.forceNextFrame = false;
 
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
     this.lastFrameTime = now;
@@ -742,6 +769,7 @@ export class DrumSceneManager {
         handle.material.uniforms.uIntensity.value = 0;
         handle.material.uniforms.uProgress.value = 0;
         handle.mesh.scale.setScalar(1);
+        handle.mesh.visible = false;
         delete this.rippleStates[pieceId as DrumPieceId];
         continue;
       }
@@ -750,6 +778,7 @@ export class DrumSceneManager {
         handle.material.uniforms.uIntensity.value = 0;
         handle.material.uniforms.uProgress.value = 0;
         handle.mesh.scale.setScalar(1);
+        handle.mesh.visible = false;
         delete this.rippleStates[pieceId as DrumPieceId];
       } else {
         const u = st.ageSec / st.durationSec;
@@ -759,6 +788,7 @@ export class DrumSceneManager {
         handle.material.uniforms.uProgress.value = u;
         handle.material.uniforms.uIntensity.value = intensity;
         handle.mesh.scale.setScalar(0.84 + u * 0.30);
+        handle.mesh.visible = intensity > 0.001;
         effectsAnimating = true;
       }
     }
@@ -816,6 +846,14 @@ export class DrumSceneManager {
     }
     const handsAnim = drummerAnim;
     const feetAnim = false;
+
+    // Dynamic shadow refresh: 30Hz during playback/motion, 0 shadow redraws when paused or orbiting
+    const dynamicShadowMoving = isPlaying || sticksAnim || drummerAnim;
+    if (this.shadowDirty || (dynamicShadowMoving && now - this.lastShadowUpdateMs >= 33)) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.shadowDirty = false;
+      this.lastShadowUpdateMs = now;
+    }
 
     // Render frame
     this.renderer.render(this.scene, this.camera);

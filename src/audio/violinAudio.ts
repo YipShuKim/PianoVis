@@ -31,6 +31,9 @@ const LATENCY_MAX_CLAMP_SEC = 0.25;
 const LATENCY_PROBE_INTERVAL_MS = 50;
 const LATENCY_SMOOTH_TAU_SEC = 0.6;
 const VOICE_CLEANUP_SWEEP_MS = 160;
+const IDLE_SUSPEND_AFTER_STOP_MS = 2300;
+const IDLE_SUSPEND_AFTER_TAIL_MS = 2600;
+const PENDING_INTERACTIVE_MAX_AGE_MS = 650;
 const MAX_SUSTAIN_SAFETY_SEC = 14.0;
 const CHORD_CONCURRENCY_WINDOW_SEC = 0.115;
 const SAMPLE_FETCH_CONCURRENCY = 6;
@@ -480,6 +483,12 @@ export class ViolinAudioEngine implements AudioClockSource {
   private readonly allVoices = new Set<ActiveViolinVoice>();
   private readonly pendingCleanupVoices = new Set<ActiveViolinVoice>();
   private cleanupSweepTimer: ReturnType<typeof globalThis.setInterval> | null = null;
+  private idleSuspendTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+  private lastClockReadMs = 0;
+  private readonly pendingInteractiveNotes = new Map<
+    number,
+    { velocity: number; options?: ViolinNoteOnOptions; released: boolean; queuedAtMs: number }
+  >();
 
   private readonly audioStateListeners = new Set<(state: AudioContextState) => void>();
   private handleCtxStateChange: (() => void) | null = null;
@@ -503,6 +512,7 @@ export class ViolinAudioEngine implements AudioClockSource {
   /** Authoritative hardware clock (`AudioContext.currentTime`) when running, or monotonic fallback. */
   getCurrentTime(): number {
     if (this.ctx && this.ctx.state === 'running') {
+      this.lastClockReadMs = nowPerfMs();
       this.observeHardwareClock(this.ctx);
       return this.ctx.currentTime;
     }
@@ -813,6 +823,7 @@ export class ViolinAudioEngine implements AudioClockSource {
    */
   async ensureReady(): Promise<void> {
     if (this.disposed) return;
+    this.clearIdleSuspendTimer();
     if (typeof document !== 'undefined' && document.hidden) {
       return;
     }
@@ -859,6 +870,12 @@ export class ViolinAudioEngine implements AudioClockSource {
 
     if (this.ctx) {
       this.observeHardwareClock(this.ctx);
+      if (this.ctx.state === 'running') {
+        this.flushPendingInteractiveNotes();
+        if (this.allVoices.size === 0) {
+          this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
+        }
+      }
     }
   }
 
@@ -871,6 +888,7 @@ export class ViolinAudioEngine implements AudioClockSource {
   ): void {
     if (this.disposed || !Number.isFinite(midi)) return;
 
+    this.clearIdleSuspendTimer();
     const ctx = this.ctx ?? this.ensureContext();
     if (!ctx || !this.sampleBusInput || !this.synthBodyInput || ctx.state === 'closed') {
       return;
@@ -878,12 +896,27 @@ export class ViolinAudioEngine implements AudioClockSource {
     if (this.sampleBuffers.size < SAMPLE_LOAD_PRIORITY.length && !this.sampleLoadPromise) {
       void this.loadSamples();
     }
+    const clampedMidi = clamp(Math.round(midi), VIOLIN_MIN_MIDI - 12, VIOLIN_MAX_MIDI + 12);
     if (ctx.state !== 'running') {
       if (when !== undefined) {
         return;
       }
       this.kickWebKitClock(ctx);
-      void resumeContextBounded(ctx);
+      const resumeP = resumeContextBounded(ctx);
+      if ((ctx.state as string) !== 'running') {
+        this.pendingInteractiveNotes.set(clampedMidi, {
+          velocity,
+          options,
+          released: false,
+          queuedAtMs: nowPerfMs(),
+        });
+        void resumeP.then(() => {
+          if (!this.disposed && this.ctx === ctx && ctx.state === 'running') {
+            this.flushPendingInteractiveNotes();
+          }
+        });
+        return;
+      }
     }
     this.observeHardwareClock(ctx);
 
@@ -892,7 +925,6 @@ export class ViolinAudioEngine implements AudioClockSource {
       when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
     this.ensureBusOpen(now);
 
-    const clampedMidi = clamp(Math.round(midi), VIOLIN_MIN_MIDI - 12, VIOLIN_MAX_MIDI + 12);
     const vel = normalizeVelocity(velocity);
     const articulation: ViolinArticulation = options?.articulation ?? 'detache';
     const bowDirection: BowDirection = options?.bowDirection ?? 'down';
@@ -1003,6 +1035,10 @@ export class ViolinAudioEngine implements AudioClockSource {
     if (!ctx || ctx.state === 'closed') return;
 
     const clampedMidi = clamp(Math.round(midi), VIOLIN_MIN_MIDI - 12, VIOLIN_MAX_MIDI + 12);
+    const pending = this.pendingInteractiveNotes.get(clampedMidi);
+    if (pending) {
+      pending.released = true;
+    }
     const bucket = this.voicesByMidi.get(clampedMidi);
     if (!bucket || bucket.length === 0) return;
 
@@ -1071,6 +1107,7 @@ export class ViolinAudioEngine implements AudioClockSource {
   /** Smoothly stops all active and scheduled voices without clicks. */
   stopAll(): void {
     this.voicesByMidi.clear();
+    this.pendingInteractiveNotes.clear();
 
     const ctx = this.ctx;
     const isOpen = Boolean(ctx && ctx.state !== 'closed');
@@ -1105,6 +1142,9 @@ export class ViolinAudioEngine implements AudioClockSource {
           this.cleanupVoice(voice);
         }
       }
+    }
+    if (this.allVoices.size === 0) {
+      this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
     }
   }
 
@@ -1157,8 +1197,10 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
     this.unbindForegroundLifecycle();
     this.stopAll();
+    this.clearIdleSuspendTimer();
     this.clearCleanupSweepTimer();
     this.pendingCleanupVoices.clear();
+    this.pendingInteractiveNotes.clear();
     this.audioStateListeners.clear();
     this.sampleBuffers.clear();
     this.loadedSampleMidis.length = 0;
@@ -1199,7 +1241,9 @@ export class ViolinAudioEngine implements AudioClockSource {
   }
 
   private teardownContextOnly(): void {
+    this.clearIdleSuspendTimer();
     this.clearCleanupSweepTimer();
+    this.pendingInteractiveNotes.clear();
     for (const controller of this.sampleAbortControllers) {
       controller.abort();
     }
@@ -2160,6 +2204,52 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
   }
 
+  private clearIdleSuspendTimer(): void {
+    if (this.idleSuspendTimer !== null) {
+      globalThis.clearTimeout(this.idleSuspendTimer);
+      this.idleSuspendTimer = null;
+    }
+  }
+
+  private scheduleIdleSuspend(delayMs = IDLE_SUSPEND_AFTER_STOP_MS): void {
+    this.clearIdleSuspendTimer();
+    const ctx = this.ctx;
+    if (this.disposed || !ctx || ctx.state !== 'running') return;
+    if (this.allVoices.size > 0 || this.pendingInteractiveNotes.size > 0) return;
+    if (typeof ctx.suspend !== 'function') return;
+    const timer = globalThis.setTimeout(() => {
+      this.idleSuspendTimer = null;
+      const curCtx = this.ctx;
+      if (this.disposed || !curCtx || curCtx.state !== 'running') return;
+      if (this.allVoices.size > 0 || this.pendingInteractiveNotes.size > 0) return;
+      if (nowPerfMs() - this.lastClockReadMs < 1500) {
+        this.scheduleIdleSuspend(1600);
+        return;
+      }
+      if (typeof curCtx.suspend === 'function') {
+        void curCtx.suspend().catch(() => {});
+      }
+    }, delayMs);
+    (timer as unknown as { unref?: () => void })?.unref?.();
+    this.idleSuspendTimer = timer;
+  }
+
+  private flushPendingInteractiveNotes(): void {
+    if (this.pendingInteractiveNotes.size === 0) return;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const batch = Array.from(this.pendingInteractiveNotes.entries());
+    this.pendingInteractiveNotes.clear();
+    const nowMs = nowPerfMs();
+    for (const [midi, req] of batch) {
+      if (nowMs - req.queuedAtMs > PENDING_INTERACTIVE_MAX_AGE_MS) continue;
+      this.noteOn(midi, req.velocity, undefined, req.options);
+      if (req.released) {
+        this.noteOff(midi, ctx.currentTime + 0.08);
+      }
+    }
+  }
+
   private cleanupVoice(voice: ActiveViolinVoice): void {
     if (voice.isDisposed) return;
     voice.isDisposed = true;
@@ -2186,6 +2276,9 @@ export class ViolinAudioEngine implements AudioClockSource {
       } catch {
         // already disconnected
       }
+    }
+    if (this.allVoices.size === 0) {
+      this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_TAIL_MS);
     }
   }
 

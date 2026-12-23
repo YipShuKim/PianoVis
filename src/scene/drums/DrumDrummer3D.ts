@@ -452,8 +452,44 @@ export class DrumDrummer3D {
       const instance = cloneSkinnedModelSharingResources(tpl);
       const boneMap = new Map<string, THREE.Object3D>();
 
+      // Share a single THREE.Skeleton across all equivalent SkinnedMeshes so boneTexture
+      // uploads via texSubImage2D run 1x/frame instead of 10x/frame.
+      const uniqueSkeletons: THREE.Skeleton[] = [];
+      const skeletonsEquivalent = (a: THREE.Skeleton, b: THREE.Skeleton): boolean => {
+        if (a.bones.length !== b.bones.length || a.boneInverses.length !== b.boneInverses.length) {
+          return false;
+        }
+        for (let i = 0; i < a.bones.length; i++) {
+          if (a.bones[i] !== b.bones[i]) return false;
+          const ea = a.boneInverses[i].elements;
+          const eb = b.boneInverses[i].elements;
+          for (let k = 0; k < 16; k++) {
+            if (Math.abs(ea[k] - eb[k]) > 1e-5) return false;
+          }
+        }
+        return true;
+      };
+
       instance.traverse((node) => {
         if (node.name) boneMap.set(node.name, node);
+        const skinned = node as THREE.SkinnedMesh;
+        if (skinned.isSkinnedMesh && skinned.skeleton) {
+          const curSkel = skinned.skeleton;
+          let matched: THREE.Skeleton | null = null;
+          for (let i = 0; i < uniqueSkeletons.length; i++) {
+            if (skeletonsEquivalent(uniqueSkeletons[i], curSkel)) {
+              matched = uniqueSkeletons[i];
+              break;
+            }
+          }
+          if (matched && matched !== curSkel) {
+            skinned.bind(matched, skinned.bindMatrix);
+            curSkel.dispose();
+          } else if (!matched) {
+            uniqueSkeletons.push(curSkel);
+            this.disposables.push(curSkel);
+          }
+        }
         const mesh = node as THREE.Mesh;
         if (mesh.isMesh) {
           mesh.castShadow = true;

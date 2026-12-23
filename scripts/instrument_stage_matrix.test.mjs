@@ -427,7 +427,10 @@ test('ViolinBow3D & ViolinHighway3D: bow and highway note transforms track strin
   const bowDelta = maxTransformDelta(bowSnapG, bowSnapE);
   const hwDelta = maxTransformDelta(hwSnap0, hwSnap2);
   assert.ok(bowDelta.maxWorld > 0.02, `ViolinBow3D matrixWorld frozen across G->E shift: ${JSON.stringify(bowDelta)}`);
-  assert.ok(hwDelta.maxWorld > 0.01, `ViolinHighway3D matrixWorld frozen across beats: ${JSON.stringify(hwDelta)}`);
+  assert.ok(
+    hwDelta.maxWorld > 0.01 || hwDelta.maxInstance > 0.01,
+    `ViolinHighway3D transforms frozen across beats: ${JSON.stringify(hwDelta)}`,
+  );
 
   bow.dispose();
   highway.dispose();

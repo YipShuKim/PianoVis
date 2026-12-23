@@ -16,6 +16,7 @@ import { ViolinGeometry3D, clamp } from './ViolinGeometry3D';
 import { ViolinHands3D } from './ViolinHands3D';
 import { createDefaultBowFrogFrame, type ViolinBowFrogFrame } from './violinHandSolver';
 import { ViolinHighway3D } from './ViolinHighway3D';
+import { broadcastRenderActivity, shouldRenderFrame } from '../../utils/framePacer';
 
 const USER_ZOOM_MIN = 0.42;
 const USER_ZOOM_MAX = 2.0;
@@ -85,6 +86,8 @@ export class ViolinSceneManager {
   private disposed = false;
   private contextLost = false;
   private needsRender = true;
+  private forceNextFrame = true;
+  private lastRenderActive: boolean | null = null;
   private lastWidth = 0;
   private lastHeight = 0;
   private lastDpr = 0;
@@ -152,7 +155,7 @@ export class ViolinSceneManager {
       antialias: true,
       alpha: false,
       stencil: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     });
 
     const rect = container.getBoundingClientRect();
@@ -168,7 +171,9 @@ export class ViolinSceneManager {
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -200,14 +205,14 @@ export class ViolinSceneManager {
     this.keyLight = new THREE.DirectionalLight(0xfff2da, this.keyLightBaseIntensity);
     this.keyLight.position.set(3.6, 7.6, 4.8);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
-    this.keyLight.shadow.camera.near = 1.0;
-    this.keyLight.shadow.camera.far = 26;
-    this.keyLight.shadow.camera.left = -7.5;
-    this.keyLight.shadow.camera.right = 7.5;
-    this.keyLight.shadow.camera.top = 7.5;
-    this.keyLight.shadow.camera.bottom = -7.5;
-    this.keyLight.shadow.bias = -0.0005;
+    this.keyLight.shadow.mapSize.set(512, 512);
+    this.keyLight.shadow.camera.near = 2.0;
+    this.keyLight.shadow.camera.far = 16.0;
+    this.keyLight.shadow.camera.left = -4.0;
+    this.keyLight.shadow.camera.right = 4.0;
+    this.keyLight.shadow.camera.top = 4.0;
+    this.keyLight.shadow.camera.bottom = -4.0;
+    this.keyLight.shadow.bias = -0.0006;
     this.scene.add(this.keyLight);
 
     this.rimLight = new THREE.DirectionalLight(0x93c5fd, 1.32);
@@ -233,10 +238,10 @@ export class ViolinSceneManager {
     this.scene.add(this.stageMesh);
 
     const maxAnisotropy = Math.min(
-      16,
+      4,
       Math.max(1, this.renderer.capabilities.getMaxAnisotropy() || 4),
     );
-    const onModelLoaded = () => this.requestRender();
+    const onModelLoaded = () => this.markShadowDirty();
 
     // Ergonomic violin playing posture: gently elevated and tilted like a held concert instrument
     this.instrumentRoot.name = 'ViolinInstrumentRoot';
@@ -295,6 +300,7 @@ export class ViolinSceneManager {
       e.preventDefault();
       this.contextLost = true;
       this.cancelScheduledFrame();
+      this.emitRenderActivity(false);
       this.callbacks.onContextLost?.();
     };
     this.boundContextRestored = () => {
@@ -302,7 +308,7 @@ export class ViolinSceneManager {
       this.cameraSettled = false;
       this.lastFrameTime = performance.now();
       this.callbacks.onContextRestored?.();
-      this.requestRender();
+      this.markShadowDirty();
     };
 
     dom.addEventListener('pointerdown', this.boundPointerDown);
@@ -321,6 +327,18 @@ export class ViolinSceneManager {
       document.addEventListener('visibilitychange', this.boundVisibilityChange);
     }
 
+    this.requestRender();
+  }
+
+  private emitRenderActivity(active: boolean): void {
+    if (active === this.lastRenderActive) return;
+    this.lastRenderActive = active;
+    broadcastRenderActivity(active);
+  }
+
+  private markShadowDirty(): void {
+    this.renderer.shadowMap.needsUpdate = true;
+    this.forceNextFrame = true;
     this.requestRender();
   }
 
@@ -346,7 +364,7 @@ export class ViolinSceneManager {
     this.renderer.setSize(width, height, false);
     this.cameraTargetDirty = true;
     this.cameraSettled = false;
-    this.requestRender();
+    this.markShadowDirty();
   }
 
   private cancelScheduledFrame(): void {
@@ -360,9 +378,11 @@ export class ViolinSceneManager {
     if (this.disposed) return;
     if (typeof document !== 'undefined' && document.hidden) {
       this.cancelScheduledFrame();
+      this.emitRenderActivity(false);
       return;
     }
     this.lastFrameTime = performance.now();
+    this.forceNextFrame = true;
     this.requestRender();
   }
 
@@ -370,8 +390,13 @@ export class ViolinSceneManager {
     if (this.disposed || this.contextLost) return;
     this.needsRender = true;
     if (this.rafId !== null) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.emitRenderActivity(false);
+      return;
+    }
+    this.forceNextFrame = true;
     this.lastFrameTime = performance.now();
+    this.emitRenderActivity(true);
     this.rafId = requestAnimationFrame(this.boundTick);
   }
 
@@ -418,6 +443,7 @@ export class ViolinSceneManager {
     this.bow.setTheme(theme);
     this.highway.setTheme(theme);
     this.hands.setTheme(theme);
+    this.forceNextFrame = true;
     this.requestRender();
   }
 
@@ -963,8 +989,20 @@ export class ViolinSceneManager {
 
   private tick(now: number): void {
     this.rafId = null;
-    if (this.disposed) return;
-    if (this.contextLost || (typeof document !== 'undefined' && document.hidden)) return;
+    if (this.disposed) {
+      this.emitRenderActivity(false);
+      return;
+    }
+    if (this.contextLost || (typeof document !== 'undefined' && document.hidden)) {
+      this.emitRenderActivity(false);
+      return;
+    }
+
+    if (!this.forceNextFrame && !shouldRenderFrame(now)) {
+      this.rafId = requestAnimationFrame(this.boundTick);
+      return;
+    }
+    this.forceNextFrame = false;
 
     const rawFrameMs = now - this.lastFrameTime;
     const dt = Math.min(0.05, Math.max(0.001, rawFrameMs / 1000));
@@ -1135,6 +1173,7 @@ export class ViolinSceneManager {
       this.latestManualNotes.length > 0 ||
       this.needsRender;
 
+    this.emitRenderActivity(keepAlive);
     if (keepAlive) {
       this.rafId = requestAnimationFrame(this.boundTick);
     }
@@ -1144,6 +1183,7 @@ export class ViolinSceneManager {
     this.disposed = true;
     this.contextLost = false;
     this.cancelScheduledFrame();
+    this.emitRenderActivity(false);
     this.resizeObserver.disconnect();
 
     const dom = this.renderer.domElement;

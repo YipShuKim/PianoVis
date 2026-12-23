@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useAppPreferences } from '../i18n';
+import { getLatestRenderActivity, shouldRenderFrame } from '../utils/framePacer';
 import {
   applyFpsRenderActivityEvent,
   applyFpsVisibilityChange,
@@ -48,6 +49,10 @@ const FpsMonitorBadgeInner: React.FC = () => {
     const activityState = createFpsMonitorActivityState(
       typeof document !== 'undefined' && document.hidden,
     );
+    const initialActivity = getLatestRenderActivity();
+    if (initialActivity !== null) {
+      activityState.renderActive = initialActivity;
+    }
 
     const cancelFrame = () => {
       if (rafRef.current !== null) {
@@ -105,6 +110,11 @@ const FpsMonitorBadgeInner: React.FC = () => {
         activityState.documentHidden = document.hidden;
       }
       if (!shouldRunFpsMonitorLoop(activityState)) return;
+
+      if (!shouldRenderFrame(now)) {
+        rafRef.current = window.requestAnimationFrame(tick);
+        return;
+      }
 
       const dt = now - lastTs;
       lastTs = now;
@@ -199,7 +209,11 @@ const FpsMonitorBadgeInner: React.FC = () => {
       document.addEventListener('visibilitychange', handleVisibilityChange);
     }
 
-    startLoop();
+    if (shouldRunFpsMonitorLoop(activityState)) {
+      startLoop();
+    } else if (!activityState.renderActive) {
+      showIdleState();
+    }
     return () => {
       activityState.disposed = true;
       window.removeEventListener('pianovis:render-activity', handleRenderActivity);

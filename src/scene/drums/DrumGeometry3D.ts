@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DrumPieceId } from '../../types/drums';
 
 export type DrumStickZone = 'center' | 'edge' | 'bell' | 'rim';
@@ -475,6 +476,8 @@ const SHOCKWAVE_FRAGMENT_SHADER = /* glsl */ `
     vec3 lightCol = mix(uColor * 0.78, uColor, whiteMix * 0.6);
     vec3 finalCol = mix(darkCol, lightCol, uIsLight);
     gl_FragColor = vec4(finalCol, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -505,6 +508,7 @@ function createSoftShockwaveRipple(
   });
   const mesh = new THREE.Mesh(geo, material);
   mesh.renderOrder = options?.renderOrder ?? 8;
+  mesh.visible = false;
   return { mesh, material, baseColor, opacity: 0 };
 }
 
@@ -816,9 +820,9 @@ function createRugTexture(maxAnisotropy: number): THREE.CanvasTexture {
 function createLabelSprite(
   text: string,
   accentHex: number,
-  maxAnisotropy = 4,
+  _maxAnisotropy = 4,
 ): THREE.Sprite {
-  const scale = 4;
+  const scale = 2;
   const w = 256;
   const h = 64;
   const canvas = document.createElement('canvas');
@@ -847,7 +851,7 @@ function createLabelSprite(
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = maxAnisotropy;
+  tex.anisotropy = 1;
   tex.needsUpdate = true;
   const mat = new THREE.SpriteMaterial({
     map: tex,
@@ -1132,6 +1136,115 @@ function disposeObjectSubtree(root: THREE.Object3D): void {
       }
     }
   });
+}
+
+function batchStaticKitMeshes(
+  root: THREE.Group,
+  excludedRoots: Set<THREE.Object3D>,
+): void {
+  root.updateMatrixWorld(true);
+
+  const buckets = new Map<
+    string,
+    { mat: THREE.Material; castShadow: boolean; receiveShadow: boolean; meshes: THREE.Mesh[] }
+  >();
+  const matIds = new Map<THREE.Material, number>();
+  let nextMatId = 1;
+
+  const visit = (node: THREE.Object3D): void => {
+    if (excludedRoots.has(node)) return;
+    const mesh = node as THREE.Mesh;
+    if (
+      mesh.isMesh &&
+      !(mesh as THREE.SkinnedMesh).isSkinnedMesh &&
+      !(mesh as THREE.InstancedMesh).isInstancedMesh &&
+      mesh.geometry &&
+      mesh.material &&
+      !Array.isArray(mesh.material) &&
+      mesh.visible
+    ) {
+      const mat = mesh.material;
+      let mid = matIds.get(mat);
+      if (mid === undefined) {
+        mid = nextMatId++;
+        matIds.set(mat, mid);
+      }
+      const key = `${mid}:${mesh.castShadow ? 1 : 0}:${mesh.receiveShadow ? 1 : 0}`;
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = {
+          mat,
+          castShadow: mesh.castShadow,
+          receiveShadow: mesh.receiveShadow,
+          meshes: [],
+        };
+        buckets.set(key, bucket);
+      }
+      bucket.meshes.push(mesh);
+    }
+    for (let i = 0; i < node.children.length; i++) {
+      visit(node.children[i]);
+    }
+  };
+  visit(root);
+
+  const removedGeos = new Set<THREE.BufferGeometry>();
+  const keptGeos = new Set<THREE.BufferGeometry>();
+
+  for (const bucket of buckets.values()) {
+    if (bucket.meshes.length < 2) continue;
+
+    // Intersect attribute keys across all meshes in this bucket so mergeGeometries never fails
+    let commonAttrs: Set<string> | null = null;
+    for (const m of bucket.meshes) {
+      const keys = Object.keys(m.geometry.attributes);
+      if (commonAttrs === null) {
+        commonAttrs = new Set(keys);
+      } else {
+        for (const k of Array.from(commonAttrs)) {
+          if (!m.geometry.attributes[k]) commonAttrs.delete(k);
+        }
+      }
+    }
+    if (!commonAttrs || !commonAttrs.has('position')) continue;
+
+    const prepared: THREE.BufferGeometry[] = [];
+    let ok = true;
+    for (const m of bucket.meshes) {
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      for (const attrName of Object.keys(g.attributes)) {
+        if (!commonAttrs.has(attrName)) {
+          g.deleteAttribute(attrName);
+        }
+      }
+      g.applyMatrix4(m.matrixWorld);
+      prepared.push(g);
+    }
+
+    const merged = ok ? mergeGeometries(prepared, false) : null;
+    for (const g of prepared) g.dispose();
+    if (!merged) continue;
+
+    const batchedMesh = new THREE.Mesh(merged, bucket.mat);
+    batchedMesh.name = 'DrumKitStaticBatch';
+    batchedMesh.castShadow = bucket.castShadow;
+    batchedMesh.receiveShadow = bucket.receiveShadow;
+    root.add(batchedMesh);
+
+    for (const m of bucket.meshes) {
+      removedGeos.add(m.geometry);
+      m.parent?.remove(m);
+    }
+  }
+
+  // Dispose geometries that are no longer referenced by any surviving mesh in the kit
+  root.traverse((obj) => {
+    const m = obj as THREE.Mesh;
+    if (m.isMesh && m.geometry) keptGeos.add(m.geometry);
+  });
+  for (const g of removedGeos) {
+    if (!keptGeos.has(g)) g.dispose();
+  }
 }
 
 /**
@@ -1782,6 +1895,27 @@ export function buildDrumKitMesh(
       spr.visible = visible;
     }
   };
+
+  // Batch static non-interactive drum hardware/shells by material to cut draw calls (~311 -> ~70)
+  const excludedFromBatch = new Set<THREE.Object3D>([
+    ...hitMeshes,
+    ...labelSprites,
+    hihatTopGroup,
+    hihatPullRod,
+    kickBeaterPivot,
+    kickPedalPivot,
+    kickChainMesh,
+    hihatPedalPivot,
+    hihatChainMesh,
+    kickHeadMesh,
+  ]);
+  for (const pivot of Object.values(cymbalPivots)) {
+    if (pivot) excludedFromBatch.add(pivot);
+  }
+  for (const handle of Object.values(rippleByPiece)) {
+    if (handle) excludedFromBatch.add(handle.mesh);
+  }
+  batchStaticKitMeshes(root, excludedFromBatch);
 
   return {
     root,

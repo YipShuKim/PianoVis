@@ -147,13 +147,40 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   );
 
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const trackRectRef = useRef<{ left: number; width: number }>({ left: 0, width: 0 });
   const fillRef = useRef<HTMLDivElement | null>(null);
+  const fillInnerRef = useRef<SVGSVGElement | null>(null);
   const thumbCarrierRef = useRef<HTMLDivElement | null>(null);
   const hoverTipRef = useRef<HTMLDivElement | null>(null);
   const currentTimeRef = useRef<HTMLSpanElement | null>(null);
   const lastVolumeRef = useRef<number>(settings.volume > 0 ? settings.volume : 0.85);
   const draggingRef = useRef(false);
   const [dragging, setDragging] = useState(false);
+
+  const refreshTrackRect = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    trackRectRef.current = { left: rect.left, width: rect.width };
+  };
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    refreshTrackRect();
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            refreshTrackRect();
+          })
+        : null;
+    ro?.observe(el);
+    window.addEventListener('resize', refreshTrackRect);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', refreshTrackRect);
+    };
+  }, []);
 
   const initialRatio = computePlaybackProgressRatio(
     snapshot.currentBeat,
@@ -169,6 +196,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
       syncControlBarProgressDom(
         {
           fillEl: fillRef.current,
+          fillInnerEl: fillInnerRef.current,
           thumbCarrierEl: thumbCarrierRef.current,
           currentTimeEl: currentTimeRef.current,
           trackEl: trackRef.current,
@@ -273,7 +301,10 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     const el = trackRef.current;
     const tip = hoverTipRef.current;
     if (!el || !tip || song.totalBeats <= 0) return;
-    const rect = el.getBoundingClientRect();
+    if (trackRectRef.current.width <= 0) {
+      refreshTrackRect();
+    }
+    const rect = trackRectRef.current;
     const width = Math.max(1, rect.width);
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / width));
     const beat = ratio * song.totalBeats;
@@ -287,9 +318,12 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
       : lang === 'en'
         ? `Bar ${measure}`
         : `第 ${measure} 小节`;
-    tip.textContent = `${formatTime(timeSec)} · ${barLabel}`;
-    const clampedPct = Math.max(6, Math.min(94, ratio * 100));
-    tip.style.left = `${clampedPct.toFixed(2)}%`;
+    const nextText = `${formatTime(timeSec)} · ${barLabel}`;
+    if (tip.textContent !== nextText) {
+      tip.textContent = nextText;
+    }
+    const clampedPx = Math.max(width * 0.06, Math.min(width * 0.94, ratio * width));
+    tip.style.transform = `translate3d(${clampedPx.toFixed(1)}px, 0, 0) translateX(-50%)`;
     tip.style.opacity = '1';
   };
 
@@ -302,7 +336,10 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   const seekFromClientX = (clientX: number) => {
     const el = trackRef.current;
     if (!el || song.totalBeats <= 0) return;
-    const rect = el.getBoundingClientRect();
+    if (trackRectRef.current.width <= 0) {
+      refreshTrackRect();
+    }
+    const rect = trackRectRef.current;
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
     onSeekBeat(ratio * song.totalBeats);
   };
@@ -310,6 +347,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
+    refreshTrackRect();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -403,6 +441,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           aria-valuemax={Math.round(snapshot.totalBeats)}
           aria-valuenow={Math.round(snapshot.currentBeat * 10) / 10}
           tabIndex={0}
+          onPointerEnter={refreshTrackRect}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -483,15 +522,17 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
                 ))}
             </svg>
 
-            {/* Played amber-gold waveform mask driven via clipPath (zero React renders) */}
+            {/* Played amber-gold waveform mask via pure-compositor inverse translate3d (zero React renders, zero clipPath repaint) */}
             <div
               ref={fillRef}
               className="progress-waveform-played"
-              style={{ clipPath: `inset(0 ${(100 - initialPct).toFixed(2)}% 0 0)` }}
+              style={{ transform: `translate3d(-${(100 - initialPct).toFixed(2)}%, 0, 0)` }}
               aria-hidden="true"
             >
               <svg
-                className="progress-waveform-svg is-played"
+                ref={fillInnerRef}
+                className="progress-waveform-svg is-played progress-waveform-played-inner"
+                style={{ transform: `translate3d(${(100 - initialPct).toFixed(2)}%, 0, 0)` }}
                 viewBox={`0 0 ${WAVEFORM_SVG_W} ${WAVEFORM_SVG_H}`}
                 preserveAspectRatio="none"
               >

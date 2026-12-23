@@ -109,6 +109,9 @@ const LATENCY_MAX_STEP_SEC = 0.0004;
 const LATENCY_MAX_CLAMP_SEC = 0.25;
 const LATENCY_PROBE_INTERVAL_MS = 50;
 const VOICE_CLEANUP_SWEEP_MS = 180;
+const IDLE_SUSPEND_AFTER_STOP_MS = 2300;
+const IDLE_SUSPEND_AFTER_TAIL_MS = 2600;
+const PENDING_INTERACTIVE_MAX_AGE_MS = 650;
 
 const DAMPER_RELEASE_SEC = 0.28;
 const STEAL_RELEASE_SEC = 0.022;
@@ -381,6 +384,14 @@ export class PianoAudioEngine {
   private busDirtySinceFlush = false;
   private reverbFlushed = true;
   private reverbFlushTimer: number | null = null;
+  private convolverConnected = true;
+  private idleSuspendTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+  private tailHoldUntilMs = 0;
+  private lastClockReadMs = 0;
+  private readonly pendingInteractiveNotes = new Map<
+    string,
+    { midi: number; velocity: number; detuneCents: number; released: boolean; queuedAtMs: number }
+  >();
 
   private readonly sampleBuffers = new Map<number, AudioBuffer>();
   private readonly loadedSampleMidis: number[] = [];
@@ -565,6 +576,7 @@ export class PianoAudioEngine {
    */
   getClockTime(): number {
     if (this.ctx && this.ctx.state === 'running') {
+      this.lastClockReadMs = performance.now();
       this.observeHardwareClock(this.ctx);
       return this.ctx.currentTime;
     }
@@ -830,6 +842,7 @@ export class PianoAudioEngine {
   /** A gesture must always reach WebKit synchronously, even during a pending resume. */
   recoverAfterBackground(opts?: { fromGesture?: boolean }): Promise<boolean> {
     if (this.disposed) return Promise.resolve(false);
+    this.clearIdleSuspendTimer();
     const fromGesture = opts?.fromGesture === true;
     if (!fromGesture && this.recoverPromise) return this.recoverPromise;
 
@@ -897,6 +910,11 @@ export class PianoAudioEngine {
     }
     if (previous && ctx !== previous) this.emitContextRecreated(ctx);
     if (ctx.state === 'running') {
+      this.ensureConvolverConnected();
+      this.flushPendingInteractiveNotes();
+      if (this.allVoices.size === 0 && !this.manualPedalDown) {
+        this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
+      }
       return Promise.resolve(this.isAudioRunning());
     }
 
@@ -907,7 +925,13 @@ export class PianoAudioEngine {
       }
       this.observeHardwareClock(target);
       this.emitAudioState(target.state);
-      if (target.state !== 'running') {
+      if (target.state === 'running') {
+        this.ensureConvolverConnected();
+        this.flushPendingInteractiveNotes();
+        if (this.allVoices.size === 0 && !this.manualPedalDown) {
+          this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
+        }
+      } else {
         reportClientEvent('audio_resume_fail', {
           message: `state_${target.state}`,
           meta: {
@@ -961,6 +985,10 @@ export class PianoAudioEngine {
       }
     }
     this.clearReverbFlushTimer();
+    this.clearIdleSuspendTimer();
+    this.pendingInteractiveNotes.clear();
+    this.convolverConnected = true;
+    this.tailHoldUntilMs = 0;
     this.stopMuted = false;
     this.busDirtySinceFlush = false;
     this.reverbFlushed = true;
@@ -1016,6 +1044,15 @@ export class PianoAudioEngine {
       if (this.disposed || this.ctx !== ctx) return;
       this.observeHardwareClock(ctx);
       this.emitAudioState(ctx.state);
+      if (ctx.state === 'running') {
+        this.ensureConvolverConnected();
+        this.flushPendingInteractiveNotes();
+        if (this.allVoices.size === 0 && !this.manualPedalDown) {
+          this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
+        }
+      } else {
+        this.clearIdleSuspendTimer();
+      }
     };
     this.handleCtxStateChange = onStateChange;
     ctx.addEventListener('statechange', onStateChange);
@@ -1067,6 +1104,7 @@ export class PianoAudioEngine {
     this.dryGain = dryGain;
     this.wetSend = wetSend;
     this.convolverNode = convolver;
+    this.convolverConnected = true;
     this.wetGainNode = wetGain;
     this.hallImpulseBuffer = hallImpulse;
     this.stopFadeGain = stopFadeGain;
@@ -1260,26 +1298,40 @@ export class PianoAudioEngine {
   ): void {
     if (this.disposed || !Number.isFinite(midi)) return;
 
+    this.clearIdleSuspendTimer();
     const ctx = this.ctx;
     if (!ctx || !this.dryGain || !this.wetSend) return;
 
     if (!this.loadStarted) {
       this.startProgressiveSampleLoad();
     }
-    // Avoid piling up dead voices on a suspended hardware clock; PlaybackEngine
-    // will re-anchor and re-seed active notes once the context enters 'running'.
+    const clampedMidi = clamp(Math.round(midi), KEY_RANGE.MIN_MIDI, KEY_RANGE.MAX_MIDI);
+    const vel = normalizeVelocity(velocity);
+    const key = id ?? String(clampedMidi);
+    const safeDetune = detuneCents && Number.isFinite(detuneCents) ? detuneCents : 0;
+
+    // Queue interactive foreground key presses if AudioContext is idle-suspended so zero
+    // notes are dropped while resuming; scheduled PlaybackEngine notes re-seed automatically.
     if (ctx.state !== 'running') {
+      if (when === undefined && ctx.state !== 'closed') {
+        this.pendingInteractiveNotes.set(key, {
+          midi: clampedMidi,
+          velocity: vel,
+          detuneCents: safeDetune,
+          released: false,
+          queuedAtMs: performance.now(),
+        });
+        void this.recoverAfterBackground({ fromGesture: true });
+      }
       return;
     }
+    this.ensureConvolverConnected();
     this.observeHardwareClock(ctx);
 
     const now = ctx.currentTime;
     const startAt =
       when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
     this.ensureBusReadyForNoteOn(now);
-    const clampedMidi = clamp(Math.round(midi), KEY_RANGE.MIN_MIDI, KEY_RANGE.MAX_MIDI);
-    const vel = normalizeVelocity(velocity);
-    const key = id ?? String(clampedMidi);
 
     // Re-articulation: cleanly damp any existing voice sharing this key
     const existing = this.activeVoices.get(key);
@@ -1293,7 +1345,6 @@ export class PianoAudioEngine {
     // Enforce polyphony ceiling safely
     this.enforceVoiceCap(now);
 
-    const safeDetune = detuneCents && Number.isFinite(detuneCents) ? detuneCents : 0;
     const sampleMatch = this.findNearestSample(clampedMidi);
     const voice = sampleMatch
       ? this.spawnSampleVoice(
@@ -1603,6 +1654,10 @@ export class PianoAudioEngine {
   /** Releases a note (or holds it in sustain if the damper pedal is down at `when`). */
   noteOff(midi: number, id?: string, when?: number): void {
     const key = id ?? String(clamp(Math.round(midi), KEY_RANGE.MIN_MIDI, KEY_RANGE.MAX_MIDI));
+    const pending = this.pendingInteractiveNotes.get(key);
+    if (pending) {
+      pending.released = true;
+    }
     const voice = this.activeVoices.get(key);
     if (!voice) return;
 
@@ -1681,11 +1736,17 @@ export class PianoAudioEngine {
   setManualPedal(active: boolean): void {
     if (this.manualPedalDown === active) return;
     this.manualPedalDown = active;
+    if (active) {
+      this.clearIdleSuspendTimer();
+    }
     if (!this.ctx || this.ctx.state === 'closed') return;
     const now = this.ctx.currentTime;
     this.pruneScorePedalTimeline(now);
     if (!active) {
       this.releaseSustainedVoices(now);
+      if (this.allVoices.size === 0) {
+        this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
+      }
       return;
     }
 
@@ -1747,6 +1808,100 @@ export class PianoAudioEngine {
     }
   }
 
+  private clearIdleSuspendTimer(): void {
+    if (this.idleSuspendTimer !== null) {
+      globalThis.clearTimeout(this.idleSuspendTimer);
+      this.idleSuspendTimer = null;
+    }
+  }
+
+  private disconnectConvolverForIdle(): void {
+    if (!this.convolverConnected) return;
+    const wetSend = this.wetSend;
+    const convolver = this.convolverNode;
+    if (wetSend && convolver) {
+      try {
+        wetSend.disconnect(convolver);
+      } catch {
+        // ignore
+      }
+    }
+    if (convolver) {
+      try {
+        convolver.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.convolverConnected = false;
+  }
+
+  private ensureConvolverConnected(): void {
+    if (this.convolverConnected) return;
+    const ctx = this.ctx;
+    const wetSend = this.wetSend;
+    const convolver = this.convolverNode;
+    const wetGain = this.wetGainNode;
+    if (!ctx || ctx.state === 'closed' || !wetSend || !convolver || !wetGain) return;
+    try {
+      wetSend.connect(convolver);
+      convolver.connect(wetGain);
+      this.convolverConnected = true;
+    } catch {
+      // ignore
+    }
+  }
+
+  private flushPendingInteractiveNotes(): void {
+    if (this.pendingInteractiveNotes.size === 0) return;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const batch = Array.from(this.pendingInteractiveNotes.entries());
+    this.pendingInteractiveNotes.clear();
+    const nowMs = performance.now();
+    for (const [key, req] of batch) {
+      if (nowMs - req.queuedAtMs > PENDING_INTERACTIVE_MAX_AGE_MS) continue;
+      this.noteOn(req.midi, req.velocity, key, undefined, req.detuneCents);
+      if (req.released) {
+        this.noteOff(req.midi, key, ctx.currentTime + 0.08);
+      }
+    }
+  }
+
+  private scheduleIdleSuspend(delayMs = IDLE_SUSPEND_AFTER_STOP_MS): void {
+    this.clearIdleSuspendTimer();
+    const ctx = this.ctx;
+    if (this.disposed || !ctx || ctx.state !== 'running') return;
+    if (this.allVoices.size > 0 || this.manualPedalDown || this.pendingInteractiveNotes.size > 0) {
+      return;
+    }
+    const nowMs = performance.now();
+    const waitMs = Math.max(delayMs, Math.ceil(this.tailHoldUntilMs - nowMs));
+    const timer = globalThis.setTimeout(() => {
+      this.idleSuspendTimer = null;
+      const curCtx = this.ctx;
+      if (this.disposed || !curCtx || curCtx.state !== 'running') return;
+      if (this.allVoices.size > 0 || this.manualPedalDown || this.pendingInteractiveNotes.size > 0) {
+        return;
+      }
+      const tickNow = performance.now();
+      if (tickNow - this.lastClockReadMs < 1500) {
+        this.scheduleIdleSuspend(1600);
+        return;
+      }
+      if (tickNow < this.tailHoldUntilMs) {
+        this.scheduleIdleSuspend(Math.ceil(this.tailHoldUntilMs - tickNow + 50));
+        return;
+      }
+      this.disconnectConvolverForIdle();
+      if (typeof curCtx.suspend === 'function') {
+        void curCtx.suspend().catch(() => {});
+      }
+    }, waitMs);
+    (timer as unknown as { unref?: () => void })?.unref?.();
+    this.idleSuspendTimer = timer;
+  }
+
   /** Replaces the convolver with a fresh zero-state node reusing the cached hall IR. */
   private flushReverbConvolver(): void {
     this.clearReverbFlushTimer();
@@ -1778,6 +1933,7 @@ export class PianoAudioEngine {
     wetSend.connect(nextConvolver);
     nextConvolver.connect(wetGain);
     this.convolverNode = nextConvolver;
+    this.convolverConnected = true;
     this.busNodes.push(nextConvolver);
     this.busDirtySinceFlush = false;
     this.reverbFlushed = true;
@@ -1785,6 +1941,7 @@ export class PianoAudioEngine {
 
   /** Clears stale hall reverb state and reopens the bus smoothly for a new note. */
   private ensureBusReadyForNoteOn(now: number): void {
+    this.ensureConvolverConnected();
     if (!this.stopMuted) return;
     this.stopMuted = false;
     if (!this.reverbFlushed) {
@@ -1820,6 +1977,7 @@ export class PianoAudioEngine {
 
     const now = ctx.currentTime;
     const tailSec = clamp(releaseSec, DAMPER_RELEASE_SEC, 2.5);
+    let hasSoundingTail = false;
     for (const voice of live) {
       if (voice.startedAt > now) {
         // Silence future starts even when the browser ignores an early stop.
@@ -1832,6 +1990,7 @@ export class PianoAudioEngine {
         this.cleanupVoice(voice);
         continue;
       }
+      hasSoundingTail = true;
       if (voice.isReleasing && voice.scheduledReleaseAt === null) {
         continue;
       }
@@ -1841,14 +2000,24 @@ export class PianoAudioEngine {
         this.cleanupVoice(voice);
       }
     }
+    if (hasSoundingTail || this.busDirtySinceFlush) {
+      // Preserve full natural decay + stereo hall reverb tail before idle suspend.
+      const holdMs = (hasSoundingTail ? tailSec + HALL_IR_SECONDS : HALL_IR_SECONDS) * 1000 + 450;
+      this.tailHoldUntilMs = Math.max(this.tailHoldUntilMs, performance.now() + holdMs);
+    }
+    if (this.allVoices.size === 0 && !this.manualPedalDown) {
+      this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
+    }
   }
 
   /** Immediately cancels future-scheduled voices and smoothly stops sounding voices and hall reverb. */
   stopAll(): void {
     this.activeVoices.clear();
     this.sustainedVoices.clear();
+    this.pendingInteractiveNotes.clear();
     this.scorePedalTimeline.length = 0;
     this.scorePedalDown = false;
+    this.tailHoldUntilMs = 0;
 
     const ctx = this.ctx;
     const runningOrOpen = Boolean(ctx && ctx.state !== 'closed');
@@ -1891,6 +2060,9 @@ export class PianoAudioEngine {
         }
       }
     }
+    if (this.allVoices.size === 0 && !this.manualPedalDown) {
+      this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
+    }
   }
 
   getEngineMode(): AudioEngineMode {
@@ -1921,8 +2093,12 @@ export class PianoAudioEngine {
 
     this.stopAll();
     this.clearReverbFlushTimer();
+    this.clearIdleSuspendTimer();
     this.clearCleanupSweepTimer();
     this.pendingCleanupVoices.clear();
+    this.pendingInteractiveNotes.clear();
+    this.convolverConnected = true;
+    this.tailHoldUntilMs = 0;
     this.stopMuted = false;
     this.statusListeners.clear();
     this.audioStateListeners.clear();
@@ -2176,6 +2352,13 @@ export class PianoAudioEngine {
       } catch {
         // Safe to ignore double disconnects
       }
+    }
+    if (this.allVoices.size === 0 && !this.manualPedalDown) {
+      const delay =
+        this.tailHoldUntilMs > performance.now()
+          ? IDLE_SUSPEND_AFTER_TAIL_MS
+          : IDLE_SUSPEND_AFTER_STOP_MS;
+      this.scheduleIdleSuspend(delay);
     }
   }
 }

@@ -10,6 +10,7 @@ import {
   VisualizerSettings,
 } from '../types/piano';
 import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
+import { shouldRenderFrame } from '../utils/framePacer';
 import {
   dynamicToLabel,
   formatKeySignature,
@@ -569,22 +570,6 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
         viewBox={`${winMinX} 0 ${winWidth} ${engraved.svgHeight}`}
         style={{ left: `${winMinX * sheetScale}px` }}
       >
-        <defs>
-          <filter id="active-glow-rh" x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="2.6" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <filter id="active-glow-lh" x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="2.6" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
 
         {visibleSymbols.map(({ anchorId, hand, symbol, x, y, width }) => (
           <g
@@ -1848,6 +1833,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     let rafId: number | null = null;
     let cooldownTimerId: number | null = null;
     let disposed = false;
+    let forceNextDraw = true;
 
     const clearCooldownTimer = () => {
       if (cooldownTimerId !== null) {
@@ -1863,7 +1849,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
     };
 
-    const schedule = () => {
+    const scheduleNext = () => {
       if (disposed) return;
       if (typeof document !== 'undefined' && document.hidden) {
         cancelFrame();
@@ -1875,13 +1861,24 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
     };
 
-    const loop = () => {
+    const schedule = () => {
+      forceNextDraw = true;
+      scheduleNext();
+    };
+
+    const loop = (now: number) => {
       rafId = null;
       if (disposed) return;
       if (typeof document !== 'undefined' && document.hidden) {
         clearCooldownTimer();
         return;
       }
+
+      if (!forceNextDraw && !shouldRenderFrame(now)) {
+        scheduleNext();
+        return;
+      }
+      forceNextDraw = false;
 
       const snap = snapshotRef?.current ?? snapshotLatestRef.current;
       const playheadEl = playheadRef.current;
@@ -1939,7 +1936,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
 
       if (keepAnimating) {
-        schedule();
+        scheduleNext();
       }
     };
 

@@ -20,6 +20,9 @@ const LATENCY_MAX_CLAMP_SEC = 0.25;
 const LATENCY_PROBE_INTERVAL_MS = 50;
 const LATENCY_SMOOTH_TAU_SEC = 0.6;
 const VOICE_CLEANUP_SWEEP_MS = 180;
+const IDLE_SUSPEND_AFTER_STOP_MS = 2300;
+const IDLE_SUSPEND_AFTER_TAIL_MS = 2600;
+const PENDING_INTERACTIVE_MAX_AGE_MS = 650;
 const SAMPLE_FETCH_CONCURRENCY = 6;
 const CORE_SAMPLE_READY_COUNT = 6;
 import {
@@ -337,6 +340,16 @@ export class DrumAudioEngine implements AudioClockSource {
   private readonly activeVoices: ActiveDrumVoice[] = [];
   private readonly roundRobinByPiece = new Map<DrumPieceId, number>();
   private sweepTimerId: ReturnType<typeof setInterval> | null = null;
+  private idleSuspendTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastClockReadMs = 0;
+  private disposed = false;
+  private readonly pendingInteractiveHits: Array<{
+    midi: number;
+    velocity: number;
+    id: string;
+    options?: DrumNoteOnOptions;
+    queuedAtMs: number;
+  }> = [];
   private lastLatencyProbeMs = 0;
   private smoothedLatencySec = 0;
   private fallbackStartMs = nowPerfMs();
@@ -410,7 +423,6 @@ export class DrumAudioEngine implements AudioClockSource {
     this.reverbReturnGain = reverbReturnGain;
     this.noiseBuffer = createNoiseBuffer(ctx, 1.1);
 
-    this.startCleanupSweep();
     return ctx;
   }
 
@@ -426,6 +438,55 @@ export class DrumAudioEngine implements AudioClockSource {
     this.sweepTimerId = id;
   }
 
+  private stopCleanupSweep(): void {
+    if (this.sweepTimerId !== null) {
+      clearInterval(this.sweepTimerId);
+      this.sweepTimerId = null;
+    }
+  }
+
+  private clearIdleSuspendTimer(): void {
+    if (this.idleSuspendTimer !== null) {
+      clearTimeout(this.idleSuspendTimer);
+      this.idleSuspendTimer = null;
+    }
+  }
+
+  private scheduleIdleSuspend(delayMs = IDLE_SUSPEND_AFTER_STOP_MS): void {
+    this.clearIdleSuspendTimer();
+    const ctx = this.ctx;
+    if (this.disposed || !ctx || ctx.state !== 'running') return;
+    if (this.activeVoices.length > 0 || this.pendingInteractiveHits.length > 0) return;
+    if (typeof ctx.suspend !== 'function') return;
+    const id = setTimeout(() => {
+      this.idleSuspendTimer = null;
+      const curCtx = this.ctx;
+      if (this.disposed || !curCtx || curCtx.state !== 'running') return;
+      if (this.activeVoices.length > 0 || this.pendingInteractiveHits.length > 0) return;
+      if (nowPerfMs() - this.lastClockReadMs < 1500) {
+        this.scheduleIdleSuspend(1600);
+        return;
+      }
+      if (typeof curCtx.suspend === 'function') {
+        void curCtx.suspend().catch(() => {});
+      }
+    }, delayMs);
+    (id as unknown as { unref?: () => void })?.unref?.();
+    this.idleSuspendTimer = id;
+  }
+
+  private flushPendingInteractiveHits(): void {
+    if (this.pendingInteractiveHits.length === 0) return;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const batch = this.pendingInteractiveHits.splice(0, this.pendingInteractiveHits.length);
+    const nowMs = nowPerfMs();
+    for (const req of batch) {
+      if (nowMs - req.queuedAtMs > PENDING_INTERACTIVE_MAX_AGE_MS) continue;
+      this.noteOn(req.midi, req.velocity, req.id, undefined, req.options);
+    }
+  }
+
   private sweepFinishedVoices(): void {
     const nowMs = nowPerfMs();
     for (let i = this.activeVoices.length - 1; i >= 0; i--) {
@@ -434,6 +495,10 @@ export class DrumAudioEngine implements AudioClockSource {
         this.disposeVoice(voice);
         this.activeVoices.splice(i, 1);
       }
+    }
+    if (this.activeVoices.length === 0) {
+      this.stopCleanupSweep();
+      this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_TAIL_MS);
     }
   }
 
@@ -741,6 +806,7 @@ export class DrumAudioEngine implements AudioClockSource {
       isDisposed: false,
       cleanupDeadlineMs: nowPerfMs() + (durationSec + 0.25) * 1000,
     });
+    this.startCleanupSweep();
   }
 
   private triggerSynthFallbackVoice(
@@ -898,6 +964,7 @@ export class DrumAudioEngine implements AudioClockSource {
       isDisposed: false,
       cleanupDeadlineMs: nowPerfMs() + (maxDur + 0.15) * 1000,
     });
+    this.startCleanupSweep();
   }
 
   getAudioContext(): AudioContext | null {
@@ -909,7 +976,12 @@ export class DrumAudioEngine implements AudioClockSource {
   }
 
   getCurrentTime(): number {
-    if (this.ctx) return this.ctx.currentTime;
+    if (this.ctx) {
+      if (this.ctx.state === 'running') {
+        this.lastClockReadMs = nowPerfMs();
+      }
+      return this.ctx.currentTime;
+    }
     return (nowPerfMs() - this.fallbackStartMs) / 1000;
   }
 
@@ -948,6 +1020,8 @@ export class DrumAudioEngine implements AudioClockSource {
   }
 
   async ensureReady(): Promise<void> {
+    if (this.disposed) return;
+    this.clearIdleSuspendTimer();
     const ctx = this.initGraph();
     if (!ctx) return;
     if (ctx.state === 'suspended') {
@@ -958,6 +1032,12 @@ export class DrumAudioEngine implements AudioClockSource {
       }
     }
     this.startSampleLoading();
+    if (ctx.state === 'running') {
+      this.flushPendingInteractiveHits();
+      if (this.activeVoices.length === 0) {
+        this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
+      }
+    }
   }
 
   async awaitSamplesReady(timeoutMs = 1200): Promise<boolean> {
@@ -974,6 +1054,8 @@ export class DrumAudioEngine implements AudioClockSource {
   }
 
   async recoverAfterBackground(_opts?: { fromGesture?: boolean }): Promise<boolean> {
+    if (this.disposed) return false;
+    this.clearIdleSuspendTimer();
     const ctx = this.initGraph();
     if (!ctx) return false;
     try {
@@ -981,6 +1063,12 @@ export class DrumAudioEngine implements AudioClockSource {
         await ctx.resume();
       }
       this.startSampleLoading();
+      if (ctx.state === 'running') {
+        this.flushPendingInteractiveHits();
+        if (this.activeVoices.length === 0) {
+          this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
+        }
+      }
       return ctx.state === 'running';
     } catch {
       return false;
@@ -1008,10 +1096,31 @@ export class DrumAudioEngine implements AudioClockSource {
     when?: number,
     options?: DrumNoteOnOptions,
   ): void {
+    if (this.disposed) return;
+    this.clearIdleSuspendTimer();
     const ctx = this.initGraph();
     if (!ctx) return;
     if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {});
+      const resumeP = ctx.resume();
+      if ((ctx.state as string) !== 'running') {
+        if (when === undefined) {
+          this.pendingInteractiveHits.push({
+            midi,
+            velocity,
+            id,
+            options,
+            queuedAtMs: nowPerfMs(),
+          });
+          void Promise.resolve(resumeP)
+            .then(() => {
+              if (!this.disposed && this.ctx === ctx && ctx.state === 'running') {
+                this.flushPendingInteractiveHits();
+              }
+            })
+            .catch(() => {});
+        }
+        return;
+      }
     }
     this.startSampleLoading();
 
@@ -1099,6 +1208,7 @@ export class DrumAudioEngine implements AudioClockSource {
   }
 
   stopAll(): void {
+    this.pendingInteractiveHits.length = 0;
     const now = this.ctx?.currentTime ?? 0;
     for (const voice of this.activeVoices) {
       if (voice.isDisposed) continue;
@@ -1113,6 +1223,25 @@ export class DrumAudioEngine implements AudioClockSource {
       voice.cleanupDeadlineMs = nowPerfMs() + 50;
     }
     this.sweepFinishedVoices();
+    if (this.activeVoices.length === 0) {
+      this.scheduleIdleSuspend(IDLE_SUSPEND_AFTER_STOP_MS);
+    }
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.clearIdleSuspendTimer();
+    this.stopCleanupSweep();
+    this.pendingInteractiveHits.length = 0;
+    for (const voice of this.activeVoices) {
+      this.disposeVoice(voice);
+    }
+    this.activeVoices.length = 0;
+    if (this.ctx && this.ctx.state !== 'closed' && typeof this.ctx.close === 'function') {
+      void this.ctx.close().catch(() => {});
+    }
+    this.ctx = null;
   }
 }
 

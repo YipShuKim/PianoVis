@@ -10,12 +10,25 @@ import {
 const ANTICIPATION_POOL_SIZE = 24;
 const BASE_LOOKAHEAD_BEATS = 1.8;
 
-interface AnticipationSlot {
-  group: THREE.Group;
-  outerRing: THREE.Mesh;
-  outerMat: THREE.MeshBasicMaterial;
-  coreDot: THREE.Mesh;
-  coreMat: THREE.MeshBasicMaterial;
+function createInstancedCueMaterial(): THREE.MeshBasicMaterial {
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 1.0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  mat.customProgramCacheKey = () => 'pianovis-violin-cue-instanced-v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aInstanceOpacity;\nvarying float vInstanceOpacity;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInstanceOpacity = aInstanceOpacity;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vInstanceOpacity;')
+      .replace('#include <opacitymap_fragment>', '#include <opacitymap_fragment>\ndiffuseColor.a *= vInstanceOpacity;');
+  };
+  return mat;
 }
 
 /**
@@ -23,14 +36,26 @@ interface AnticipationSlot {
  * Renders translucent target rings directly on the ebony fingerboard at the exact
  * `(stringIndex, semitoneOffset)` stop position ~1.8 beats before attack, smoothly
  * contracting onto the finger point as the beat arrives.
+ * Batched into 2 `InstancedMesh` draw calls (outer rings + core dots).
  */
 export class ViolinHighway3D {
   public readonly group = new THREE.Group();
 
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
-  private readonly slots: AnticipationSlot[] = [];
+  private readonly outerMesh: THREE.InstancedMesh;
+  private readonly outerMat: THREE.MeshBasicMaterial;
+  private readonly outerOpacityAttr: THREE.InstancedBufferAttribute;
+  private readonly coreMesh: THREE.InstancedMesh;
+  private readonly coreMat: THREE.MeshBasicMaterial;
+  private readonly coreOpacityAttr: THREE.InstancedBufferAttribute;
+  private readonly slopeQuat = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(FINGERBOARD_SLOPE_ANGLE, 0, 0),
+  );
   private readonly tmpPos = new THREE.Vector3();
+  private readonly tmpScale = new THREE.Vector3();
+  private readonly tmpMatrix = new THREE.Matrix4();
+  private readonly tmpColor = new THREE.Color();
   private themeOpacityScale = 1.0;
 
   constructor(_maxAnisotropy = 4) {
@@ -38,54 +63,61 @@ export class ViolinHighway3D {
 
     const ringGeo = this.trackGeo(new THREE.RingGeometry(0.036, 0.049, 28));
     ringGeo.rotateX(-Math.PI / 2);
+    this.outerOpacityAttr = new THREE.InstancedBufferAttribute(
+      new Float32Array(ANTICIPATION_POOL_SIZE),
+      1,
+    );
+    this.outerOpacityAttr.setUsage(THREE.DynamicDrawUsage);
+    ringGeo.setAttribute('aInstanceOpacity', this.outerOpacityAttr);
 
     const dotGeo = this.trackGeo(new THREE.CircleGeometry(0.022, 18));
     dotGeo.rotateX(-Math.PI / 2);
+    this.coreOpacityAttr = new THREE.InstancedBufferAttribute(
+      new Float32Array(ANTICIPATION_POOL_SIZE),
+      1,
+    );
+    this.coreOpacityAttr.setUsage(THREE.DynamicDrawUsage);
+    dotGeo.setAttribute('aInstanceOpacity', this.coreOpacityAttr);
 
+    this.outerMat = this.trackMat(createInstancedCueMaterial());
+    this.outerMesh = new THREE.InstancedMesh(ringGeo, this.outerMat, ANTICIPATION_POOL_SIZE);
+    this.outerMesh.name = 'ViolinCueOuterRingsInstanced';
+    this.outerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.outerMesh.frustumCulled = false;
+    this.outerMesh.renderOrder = 8;
+    this.outerMesh.count = 0;
+    this.outerMesh.visible = false;
+
+    this.coreMat = this.trackMat(createInstancedCueMaterial());
+    this.coreMesh = new THREE.InstancedMesh(dotGeo, this.coreMat, ANTICIPATION_POOL_SIZE);
+    this.coreMesh.name = 'ViolinCueCoreDotsInstanced';
+    this.coreMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.coreMesh.frustumCulled = false;
+    this.coreMesh.renderOrder = 9;
+    this.coreMesh.count = 0;
+    this.coreMesh.visible = false;
+
+    // Seed initial colors so instanceColor attribute is allocated before first compile
+    this.tmpColor.setHex(0x38bdf8);
+    this.tmpMatrix.identity();
     for (let i = 0; i < ANTICIPATION_POOL_SIZE; i++) {
-      const slotGroup = new THREE.Group();
-      slotGroup.visible = false;
-
-      const outerMat = this.trackMat(
-        new THREE.MeshBasicMaterial({
-          color: 0x38bdf8,
-          transparent: true,
-          opacity: 0.0,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        }),
-      );
-      const outerRing = new THREE.Mesh(ringGeo, outerMat);
-      outerRing.rotation.x = FINGERBOARD_SLOPE_ANGLE;
-      outerRing.renderOrder = 8;
-      slotGroup.add(outerRing);
-
-      const coreMat = this.trackMat(
-        new THREE.MeshBasicMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.0,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        }),
-      );
-      const coreDot = new THREE.Mesh(dotGeo, coreMat);
-      coreDot.rotation.x = FINGERBOARD_SLOPE_ANGLE;
-      coreDot.position.y = 0.002;
-      coreDot.renderOrder = 9;
-      slotGroup.add(coreDot);
-
-      this.group.add(slotGroup);
-      this.slots.push({
-        group: slotGroup,
-        outerRing,
-        outerMat,
-        coreDot,
-        coreMat,
-      });
+      this.outerMesh.setMatrixAt(i, this.tmpMatrix);
+      this.outerMesh.setColorAt(i, this.tmpColor);
+      this.coreMesh.setMatrixAt(i, this.tmpMatrix);
+      this.coreMesh.setColorAt(i, this.tmpColor);
     }
+    this.outerMesh.instanceMatrix.needsUpdate = true;
+    if (this.outerMesh.instanceColor) {
+      this.outerMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      this.outerMesh.instanceColor.needsUpdate = true;
+    }
+    this.coreMesh.instanceMatrix.needsUpdate = true;
+    if (this.coreMesh.instanceColor) {
+      this.coreMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      this.coreMesh.instanceColor.needsUpdate = true;
+    }
+
+    this.group.add(this.outerMesh, this.coreMesh);
   }
 
   private trackGeo<T extends THREE.BufferGeometry>(g: T): T {
@@ -101,12 +133,10 @@ export class ViolinHighway3D {
   public setTheme(theme: 'dark' | 'light'): void {
     this.themeOpacityScale = theme === 'light' ? 0.88 : 1.0;
     const blend = theme === 'light' ? THREE.NormalBlending : THREE.AdditiveBlending;
-    for (const s of this.slots) {
-      s.outerMat.blending = blend;
-      s.coreMat.blending = blend;
-      s.outerMat.needsUpdate = true;
-      s.coreMat.needsUpdate = true;
-    }
+    this.outerMat.blending = blend;
+    this.coreMat.blending = blend;
+    this.outerMat.needsUpdate = true;
+    this.coreMat.needsUpdate = true;
   }
 
   public update(
@@ -118,7 +148,13 @@ export class ViolinHighway3D {
   ): boolean {
     const enabled = settings.showNoteHighway;
     this.group.visible = enabled;
-    if (!enabled) return false;
+    if (!enabled) {
+      this.outerMesh.count = 0;
+      this.outerMesh.visible = false;
+      this.coreMesh.count = 0;
+      this.coreMesh.visible = false;
+      return false;
+    }
 
     const speedScale = clamp(settings.highwaySpeed || 1.0, 0.5, 2.0);
     const lookahead = BASE_LOOKAHEAD_BEATS / Math.sqrt(speedScale);
@@ -134,29 +170,48 @@ export class ViolinHighway3D {
       const u = clamp(1 - lead / lookahead, 0, 1); // 0 = far upcoming, 1 = attack moment
       const eased = u * u * (3 - 2 * u);
 
-      const slot = this.slots[slotIdx++];
-      slot.group.visible = true;
-
       getStringPointAtSemitone(plan.stringIndex, plan.semitoneOffset, this.tmpPos);
-      slot.group.position.set(this.tmpPos.x, this.tmpPos.y + 0.008, this.tmpPos.z);
+      this.tmpPos.y += 0.008;
 
       const colorHex = VIOLIN_STRING_COLORS[plan.stringIndex];
-      slot.outerMat.color.setHex(colorHex);
-      slot.coreMat.color.setHex(colorHex);
+      this.tmpColor.setHex(colorHex);
 
-      // Ring contracts smoothly from 2.4x radius down to 0.95x onto the finger stop point
+      // Ring contracts smoothly from 2.45x radius down to 0.95x onto the finger stop point
       const ringScale = 2.45 - eased * 1.5;
-      slot.outerRing.scale.set(ringScale, ringScale, 1);
-      slot.outerMat.opacity = Math.sin(u * Math.PI * 0.85) * 0.82 * this.themeOpacityScale;
+      this.tmpScale.set(ringScale, 1, ringScale);
+      this.tmpMatrix.compose(this.tmpPos, this.slopeQuat, this.tmpScale);
+      this.outerMesh.setMatrixAt(slotIdx, this.tmpMatrix);
+      this.outerMesh.setColorAt(slotIdx, this.tmpColor);
+      this.outerOpacityAttr.setX(
+        slotIdx,
+        Math.sin(u * Math.PI * 0.85) * 0.82 * this.themeOpacityScale,
+      );
 
       // Subtle center dot grows gently as attack approaches
       const dotScale = 0.35 + eased * 0.72;
-      slot.coreDot.scale.set(dotScale, dotScale, 1);
-      slot.coreMat.opacity = eased * 0.55 * this.themeOpacityScale;
+      this.tmpPos.y += 0.002;
+      this.tmpScale.set(dotScale, 1, dotScale);
+      this.tmpMatrix.compose(this.tmpPos, this.slopeQuat, this.tmpScale);
+      this.coreMesh.setMatrixAt(slotIdx, this.tmpMatrix);
+      this.coreMesh.setColorAt(slotIdx, this.tmpColor);
+      this.coreOpacityAttr.setX(slotIdx, eased * 0.55 * this.themeOpacityScale);
+
+      slotIdx++;
     }
 
-    for (let i = slotIdx; i < ANTICIPATION_POOL_SIZE; i++) {
-      this.slots[i].group.visible = false;
+    this.outerMesh.count = slotIdx;
+    this.outerMesh.visible = slotIdx > 0;
+    this.coreMesh.count = slotIdx;
+    this.coreMesh.visible = slotIdx > 0;
+
+    if (slotIdx > 0) {
+      this.outerMesh.instanceMatrix.needsUpdate = true;
+      if (this.outerMesh.instanceColor) this.outerMesh.instanceColor.needsUpdate = true;
+      this.outerOpacityAttr.needsUpdate = true;
+
+      this.coreMesh.instanceMatrix.needsUpdate = true;
+      if (this.coreMesh.instanceColor) this.coreMesh.instanceColor.needsUpdate = true;
+      this.coreOpacityAttr.needsUpdate = true;
     }
 
     return slotIdx > 0;

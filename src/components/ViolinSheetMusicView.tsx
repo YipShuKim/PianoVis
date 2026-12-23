@@ -1315,22 +1315,6 @@ const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
       }}
       onClick={(e) => onSystemClick(e, sys)}
     >
-      <defs>
-        <filter
-          id={`vln-glow-${sys.systemIndex}`}
-          x="-60%"
-          y="-60%"
-          width="220%"
-          height="220%"
-        >
-          <feGaussianBlur stdDeviation="2.5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-
       {/* Active Measure Subtle Highlight */}
       {isCurrentSystem &&
         sys.measures.map((ml) => {
@@ -1605,10 +1589,7 @@ const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
                 const ledgers = getTrebleLedgerSteps(seg.diatonicStep);
 
                 return (
-                  <g
-                    key={seg.segId}
-                    filter={segActive ? `url(#vln-glow-${sys.systemIndex})` : undefined}
-                  >
+                  <g key={seg.segId}>
                     {ledgers.map((ls) => {
                       const ly = stepToBaseY(ls);
                       return (

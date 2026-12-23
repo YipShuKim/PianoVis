@@ -91,7 +91,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1783",
     "eraOrStyle": "古典主义 · 钢琴奏鸣曲",
-    "detailedIntro": "莫扎特《F 大调第十二钢琴奏鸣曲》K. 332 第二乐章采用降 B 大调柔板，犹如一段精致的歌剧抒情咏叹调。\n\n莫扎特在再现时为同一旋律加入了更丰富的花腔式音型，既保留了古典结构的匀称，又展现出即兴般的歌唱魅力。",
+    "detailedIntro": "莫扎特《F 大调第十二钢琴奏鸣曲》K. 332 第二乐章采用降 B 大调柔板，类似一段精致的歌剧抒情咏叹调。\n\n莫扎特在再现时为同一旋律加入了更丰富的花腔式音型，既保留了古典结构的匀称，又展现出即兴般的歌唱魅力。",
     "practiceTips": [
       "花腔装饰音要弹得轻盈有弹性，始终服从大乐句的走向。",
       "左手分解和弦保持均匀轻声，为右手高音提供温暖的共鸣底色。"
@@ -251,7 +251,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1802",
     "eraOrStyle": "古典主义 · 钢琴奏鸣曲",
-    "detailedIntro": "贝多芬《d 小调第十七钢琴奏鸣曲》Op. 31 No. 2 被称为“暴风雨”。第一乐章以悬疑的广板琶音开篇，随即爆发为疾风骤雨般的快板主题。\n\n再现部中更融入了犹如歌剧宣叙调般的自由吟唱段落，标志着贝多芬中期创作风格的重大突破。",
+    "detailedIntro": "贝多芬《d 小调第十七钢琴奏鸣曲》Op. 31 No. 2 被称为“暴风雨”。第一乐章以悬疑的广板琶音开篇，随即爆发为疾风骤雨般的快板主题。\n\n再现部中更融入了接近歌剧宣叙调的自由吟唱段落，标志着贝多芬中期创作风格的重大突破。",
     "practiceTips": [
       "广板琶音与快板奔流之间的速度转换要果断鲜明，形成强烈的戏剧张力。",
       "再现部的宣叙调段落需用柔和的踏板托住共鸣，像人声朗诵一样呼吸。"
@@ -267,7 +267,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1802",
     "eraOrStyle": "古典主义 · 钢琴奏鸣曲",
-    "detailedIntro": "《暴风雨奏鸣曲》第二乐章转为降 B 大调柔板，在风暴过后带来一段辽阔而庄重的沉思。\n\n低音区隐约回响的节奏动机犹如定音鼓的余韵，与高音区舒展的歌唱线条形成深邃的空间对话。",
+    "detailedIntro": "《暴风雨奏鸣曲》第二乐章转为降 B 大调柔板，在风暴过后带来一段辽阔而庄重的沉思。\n\n低音区隐约回响的节奏动机模拟定音鼓的余韵，与高音区舒展的歌唱线条形成深邃的空间对话。",
     "practiceTips": [
       "开头滚动和弦要如竖琴般柔和展开，高音主题保持深沉饱满的触键。",
       "低音区定音鼓般的短动机需轻巧清晰，不可敲得过于生硬。"
@@ -283,7 +283,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1802",
     "eraOrStyle": "古典主义 · 钢琴奏鸣曲",
-    "detailedIntro": "《暴风雨奏鸣曲》第三乐章是古典文献中最具辨识度的终曲之一：整首乐曲几乎都在 3/8 拍不停息的十六分音符波浪中奔涌前行，宛如疾驰的马蹄声或永不停歇的暗流。",
+    "detailedIntro": "《暴风雨奏鸣曲》第三乐章是古典文献中最具辨识度的终曲之一：整首乐曲几乎都在 3/8 拍不停息的十六分音符波浪中奔涌前行，节奏紧凑如疾驰马蹄或连续水流。",
     "practiceTips": [
       "以一小节一大拍的律动感向前流动，手指贴键节省多余动作，避免手腕僵硬。",
       "长乐句中留意低音旋律的暗线走向，避免十六分音符弹成平淡的机械练习。"
@@ -443,7 +443,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1827",
     "eraOrStyle": "浪漫主义早期 · 即兴曲",
-    "detailedIntro": "舒伯特第二套即兴曲 Op. 142 (D. 935) 的首曲，规模宏大，具有完整的奏鸣曲呈示与再现结构。中段降 A 大调犹如男高音与女高音在流动琶音伴奏上的深情对唱，动人心弦。",
+    "detailedIntro": "舒伯特第二套即兴曲 Op. 142 (D. 935) 的首曲，规模宏大，具有完整的奏鸣曲呈示与再现结构。中段降 A 大调如同男女声部在流动琶音伴奏上的对唱，动人心弦。",
     "practiceTips": [
       "开头宣叙调式和弦要果断而富于戏剧性，随后立即进入平稳的流动织体。",
       "中段降 A 大调对唱部分，注意清晰分辨高低声部的对话呼应。"
@@ -475,7 +475,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1828",
     "eraOrStyle": "浪漫主义早期 · 钢琴小品",
-    "detailedIntro": "《音乐瞬间》Op. 94 第一首以纯朴明亮的 C 大调号角三和弦开篇，宛如山谷中的回声。中段转为 G 大调流畅的十六分音符伴奏，展现出舒伯特式的质朴诗意。",
+    "detailedIntro": "《音乐瞬间》Op. 94 第一首以纯朴明亮的 C 大调号角三和弦开篇，呼应如同山谷回声。中段转为 G 大调流畅的十六分音符伴奏，体现舒伯特质朴的抒情风格。",
     "practiceTips": [
       "开头号角三和弦的音色要圆润洪亮，回声处自然收敛。",
       "中段十六分音符伴奏要均匀柔和，托出上方的歌唱旋律。"
@@ -507,7 +507,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1828",
     "eraOrStyle": "浪漫主义早期 · 钢琴小品",
-    "detailedIntro": "《音乐瞬间》第四首采用升 c 小调，外段以连续不停的十六分音符流动织体向巴赫致敬，而中段忽然转为温暖明亮的降 D 大调，仿佛阴云散开后的和煦阳光。",
+    "detailedIntro": "《音乐瞬间》第四首采用升 c 小调，外段以连续不停的十六分音符流动织体向巴赫致敬，而中段忽然转为温暖明亮的降 D 大调，形成明暗鲜明的色彩对照。",
     "practiceTips": [
       "外段十六分音符保持清晰均匀，左手拨弦般的跳音低音要有弹性。",
       "中段降 D 大调的切分八分音符需柔美连贯，体现温情对比。"
@@ -699,7 +699,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1908",
     "eraOrStyle": "印象主义 · 儿童组曲",
-    "detailedIntro": "《小牧童》是《儿童乐园》中最短小精炼的一首。开头右手无伴奏的单声部旋律犹如牧童吹响的竹笛，随后的柔和和弦应答则像是山谷中的微风。",
+    "detailedIntro": "《小牧童》是《儿童乐园》中最短小精炼的一首。开头右手无伴奏的单声部旋律模拟牧童吹响的竹笛，随后的柔和和弦应答则像是山谷中的微风。",
     "practiceTips": [
       "无伴奏牧笛旋律要吹奏般连贯，注意长音后的优雅装饰。",
       "和弦应答轻柔透明，切忌用重踏板弄浑和声色彩。"
@@ -731,7 +731,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1911",
     "eraOrStyle": "晚期浪漫主义 · 音画练习曲",
-    "detailedIntro": "《音画练习曲》Op. 33 No. 5 以深沉的 d 小调钟声低音起步，右手在厚重饱满的和声织体中奏出苍凉而富于史诗感的俄罗斯歌唱旋律。",
+    "detailedIntro": "《音画练习曲》Op. 33 No. 5 以深沉的 d 小调钟声低音起步，右手在厚重饱满的和声织体中奏出深沉宽广的俄罗斯歌唱旋律。",
     "practiceTips": [
       "左手大跨度分解低音要借踏板连成浑厚共鸣，不可敲砸。",
       "高潮处充分发挥手臂重量，确保旋律线始终穿透和弦织体。"
@@ -747,7 +747,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1911",
     "eraOrStyle": "晚期浪漫主义 · 音画练习曲",
-    "detailedIntro": "降 e 小调 Op. 33 No. 6 是拉赫玛尼诺夫最具戏剧张力的音画练习曲之一，宛如一场狂风卷雪的俄罗斯暴风雪，在短暂的狂飙后骤然归于冰冷的寂静。",
+    "detailedIntro": "降 e 小调 Op. 33 No. 6 是拉赫玛尼诺夫最具戏剧张力的音画练习曲之一，模拟一场狂风卷雪的俄罗斯暴风雪，在短暂的狂飙后骤然归于冰冷的寂静。",
     "practiceTips": [
       "利用黑键把位优势顺滑跑动，先慢速拆解复杂和声段落。",
       "注意强弱骤变与尾声急刹般的收束效果。"
@@ -811,7 +811,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1780",
     "eraOrStyle": "古典主义 · 钢琴奏鸣曲",
-    "detailedIntro": "海顿《C 大调钢琴奏鸣曲》Hob. XVI:35 第二乐章采用 F 大调柔板，高声部旋律犹如精雕细琢的巴洛克与古典交融咏叹调，温柔而富于光泽。",
+    "detailedIntro": "海顿《C 大调钢琴奏鸣曲》Hob. XVI:35 第二乐章采用 F 大调柔板，高声部旋律兼具巴洛克与古典咏叹调的细腻线条，温柔而富于光泽。",
     "practiceTips": [
       "右手装饰性音型不要弹得僵硬，顺着旋律线条自然起伏。",
       "左手分解和弦保持稳定且柔和，凸显高音旋律。"
@@ -891,7 +891,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1892",
     "eraOrStyle": "晚期浪漫主义 · 间奏曲",
-    "detailedIntro": "勃拉姆斯晚期《七首幻想曲》Op. 116 第五首是一首结构极为精巧的 e 小调间奏曲，双手的和弦叹息声交替错落，仿佛秋夜里的低声私语，中段则转为温暖深沉的 E 大调。",
+    "detailedIntro": "勃拉姆斯晚期《七首幻想曲》Op. 116 第五首是一首结构极为精巧的 e 小调间奏曲，双手的和弦叹息声交替错落，节奏轻缓低沉，中段则转为温暖深沉的 E 大调。",
     "practiceTips": [
       "外段的两音叹息连线做到细腻的强弱落差，感受呼吸般的律动。",
       "中段 E 大调旋律线条连贯深沉，注意踩好延音踏板托住低音。"
@@ -939,7 +939,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1830",
     "eraOrStyle": "浪漫主义 · 船歌",
-    "detailedIntro": "门德尔松在 1830 年游历威尼斯后写下这首著名的第一首《威尼斯船歌》（Op. 19 No. 6）。g 小调 6/8 拍伴随着水波荡漾的摇曳感，以三度与六度双音吟唱出贡多拉的夜色。",
+    "detailedIntro": "门德尔松在 1830 年游历威尼斯后写下这首著名的第一首《威尼斯船歌》（Op. 19 No. 6）。g 小调 6/8 拍伴随着水波轻晃的摇曳感，以三度与六度双音吟唱出贡多拉的夜色。",
     "practiceTips": [
       "左手 6/8 拍低音与和弦保持温柔的船桨摇曳感，不可机械。",
       "双音旋律注意手指贴键滑顺过渡，突出上方声部。"
@@ -987,7 +987,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1841",
     "eraOrStyle": "浪漫主义 · 无词歌",
-    "detailedIntro": "《民歌》Op. 53 No. 5 是门德尔松《无词歌》中少有的充满英雄叙事气概与史诗悲情的作品，犹如一段带有北欧或苏格兰风味的古老民谣史诗。",
+    "detailedIntro": "《民歌》Op. 53 No. 5 是门德尔松《无词歌》中少有的带有雄浑叙事色彩的作品，风格接近北欧与苏格兰古老民谣。",
     "practiceTips": [
       "开头齐奏式的号召主题要奏出坚定的叙事感。",
       "副部高潮处和弦密集，注意不要让伴奏音型盖过主旋律。"
@@ -1083,7 +1083,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1883",
     "eraOrStyle": "民族乐派 · 摇篮曲",
-    "detailedIntro": "出自格里格第二集《抒情小品》的《摇篮曲》Op. 38 No. 1，以澄澈温和的 G 大调开篇，左手持续摇曳的低音仿佛轻拍摇篮，中段短暂的暗色和声更衬托出家的温暖。",
+    "detailedIntro": "出自格里格第二集《抒情小品》的《摇篮曲》Op. 38 No. 1，以澄澈温和的 G 大调开篇，左手持续摇曳的低音模拟轻拍摇篮，中段短暂的暗色和声更衬托出家的温暖。",
     "practiceTips": [
       "保持左手摇篮曲伴奏温和均匀，右手长线条尽量连贯如歌。",
       "中段转调时注意控制力度起伏，避免过于剧烈。"
@@ -1099,7 +1099,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1908",
     "eraOrStyle": "印象主义 · 音乐会组曲",
-    "detailedIntro": "《绞刑架》是拉威尔钢琴杰作《夜之幽灵》的第二乐章，夹在《水妖》与《斯卡波》之间。从头至尾一共 153 次从未间断的降 B 音八度犹如远方城墙传来的丧钟，围绕着这枚固定音高，拉威尔编织出阴森奇诡而又无比精致的音响画卷。",
+    "detailedIntro": "《绞刑架》是拉威尔钢琴杰作《夜之幽灵》的第二乐章，夹在《水妖》与《斯卡波》之间。从头至尾一共 153 次从未间断的降 B 音八度模拟远方传来的丧钟，围绕着这枚固定音高，拉威尔编织出阴森奇诡而又无比精致的音响画卷。",
     "practiceTips": [
       "贯穿全曲的降 B 音钟声必须绝对均匀稳定，切忌忽轻忽重。",
       "区分各声部不同的触键深度，让远景钟声、和弦共鸣与中景旋律各自清晰。"
@@ -1131,7 +1131,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1738",
     "eraOrStyle": "巴洛克晚期 · 键盘奏鸣曲",
-    "detailedIntro": "斯卡拉蒂《升 f 小调奏鸣曲》K. 25 充满了伊比利亚半岛的独特律动，右手轻快的同音重复与和弦拨奏宛如西班牙吉他声响，灵动而富于戏剧色彩。",
+    "detailedIntro": "斯卡拉蒂《升 f 小调奏鸣曲》K. 25 充满了伊比利亚半岛的独特律动，右手轻快的同音重复与和弦拨奏模拟西班牙吉他声响，灵动而富于戏剧色彩。",
     "practiceTips": [
       "同音重复使用轮指换指法，保持每一下都轻巧有弹性。",
       "把握好 2/4 拍舞曲的紧致感，转调段落清晰果断。"
@@ -1195,7 +1195,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     },
     "year": "1756",
     "eraOrStyle": "巴洛克晚期 · 键盘奏鸣曲",
-    "detailedIntro": "《C 大调奏鸣曲》K. 502 以轻快流动的 3/8 拍展开，流畅的音阶与跳跃的三和弦交织出明朗优雅的巴洛克晚期风貌。",
+    "detailedIntro": "《C 大调奏鸣曲》K. 502 以轻快流动的 3/8 拍展开，流畅的音阶与跳跃的三和弦构成明朗优雅的巴洛克晚期风貌。",
     "practiceTips": [
       "以轻快的三拍子小步舞律动带动全曲，手指贴键清晰。",
       "快速琶音段落不要用过重的手臂重量。"

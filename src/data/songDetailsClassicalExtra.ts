@@ -1,7 +1,7 @@
 import type { SongDetailedMeta } from '../types/piano';
 
 /**
- * 扩展古典钢琴名曲档案（35 首，源自 piano-midi.de 公共领域演奏数据）。
+ * 扩展古典钢琴名曲档案（35 首，整理自公共领域古典钢琴演奏数据）。
  */
 export const CLASSICAL_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "cls-chpn-op66": {
@@ -84,7 +84,7 @@ export const CLASSICAL_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "1842",
     eraOrStyle: "浪漫主义 · 波兰舞曲",
-    detailedIntro: "《英雄波兰舞曲》是肖邦 1842 年写的 A♭ 大调波兰舞曲 Op. 53，全曲 182 小节，音域从 C1 到 E♭7。\n\n它先有一段阴沉的引子，随后庄严的主题登场；中段转到 E 大调，左手连续的八度下行宛如骑兵奔驰。",
+    detailedIntro: "《英雄波兰舞曲》是肖邦 1842 年写的 A♭ 大调波兰舞曲 Op. 53，全曲 182 小节，音域从 C1 到 E♭7。\n\n它先有一段阴沉的引子，随后庄严的主题登场；中段转到 E 大调，左手连续的八度下行模拟骑兵奔驰的律动。",
     practiceTips: [
       "中段 E 大调里左手连续的八度，要先单练到手腕放松、手指有弹性，才能持续不衰。",
       "引子从 E♭ 低音和和弦起步，先慢速听清每个和弦的更替，主题出现时才能显出气势。",

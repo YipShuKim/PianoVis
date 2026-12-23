@@ -70,6 +70,16 @@ const BANNED_COPY = [
   '保留完整双轨声部与',
   '保留了演奏级力度起伏与真实 CC64',
   '骨骼',
+  '至高无上',
+  '巅峰圣殿',
+  '试金石',
+  '奇幻魔力',
+  '一缕暖阳',
+  '巧夺天工',
+  '恒定节拍统御力',
+  '渐弱消融的微表情',
+  '天籁收束',
+  '摄人心魄',
   'Lorem ipsum',
   'TODO:',
   'TBD',
@@ -301,6 +311,17 @@ try {
     if (!enMeta) {
       errors.push(`${label}: missing entry in VIOLIN_META_EN`);
     }
+    if (!Array.isArray(entry.techniqueFocus) || entry.techniqueFocus.length === 0) {
+      errors.push(`${label}: techniqueFocus must be a non-empty array`);
+    } else {
+      for (const tf of entry.techniqueFocus) {
+        const trimmed = typeof tf === 'string' ? tf.trim() : '';
+        if (trimmed.length < 2 || trimmed.length > 12) {
+          errors.push(`${label}: techniqueFocus tag "${tf}" length ${trimmed.length} outside 2..12`);
+        }
+      }
+    }
+
     if (typeof entry.detailedIntro !== 'string' || entry.detailedIntro.trim().length < 30) {
       errors.push(`${label}: detailedIntro too short or missing`);
     }

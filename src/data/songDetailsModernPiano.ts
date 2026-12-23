@@ -318,7 +318,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "1997 年电影《幽灵公主》主题曲",
     },
     year: "1997",
-    eraOrStyle: "吉卜力动画配乐 · 交响史诗钢琴",
+    eraOrStyle: "吉卜力动画配乐 · 交响风格钢琴",
     detailedIntro: "久石让为 1997 年的《幽灵公主》写了主题曲《阿席达卡传奇》（アシタカせっ記）。\n\n钢琴版开头，右手压在 E♭3、G3 一带的低位，左手以 C2+G2+C3 的空五度和 D♭2+A♭2 缓缓叠上，音域从 C1 到 F6，音色沉稳。全曲 57 小节，约 183 秒，力度从 mp 到 ff。",
     practiceTips: [
       "左手 C2+G2+C3 的空五度靠手臂重量缓缓下沉，弹得深而不重，踏板换在每次低音更替处。",
@@ -370,7 +370,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "2003",
     eraOrStyle: "当代新世纪抒情钢琴",
-    detailedIntro: "2003 年收录于专辑《From The Yellow Room》的《Kiss the Rain》，出自韩国钢琴作曲家李闰珉之手。\n\n右手以 E♭5-A♭5-B♭5-C6 轻轻叩响主题，左手则在中高音区缓缓流动，勾勒出细雨叩窗般的清冷抒情氛围。",
+    detailedIntro: "2003 年收录于专辑《From The Yellow Room》的《Kiss the Rain》，出自韩国钢琴作曲家李闰珉之手。\n\n右手以 E♭5-A♭5-B♭5-C6 轻轻叩响主题，左手则在中高音区缓缓流动，营造出细雨叩窗般的清冷抒情氛围。",
     practiceTips: [
       "右手开头 E♭5-A♭5-B♭5-C6 的上行旋律注意指尖连贯，高音 C6 落键柔和不刺耳。",
       "左手以 A♭3-E♭4-B♭4 分解伴奏铺底，控制好四指与五指的均匀轻触，勿盖过主音。",
@@ -472,7 +472,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "1959",
     eraOrStyle: "中国经典旋律 · 浪漫钢琴改编",
-    detailedIntro: "取材自何占豪、陈钢 1959 年小提琴协奏曲的《梁祝（钢琴版）》，由理查德·克莱德曼演绎为深情钢琴独奏。\n\n开篇双手相隔八度在 D5 与 G3-D4 一齐唱出古朴五声引子，宛如长笛与弦乐在山谷间回响。",
+    detailedIntro: "取材自何占豪、陈钢 1959 年小提琴协奏曲的《梁祝（钢琴版）》，由理查德·克莱德曼演绎为深情钢琴独奏。\n\n开篇双手相隔八度在 D5 与 G3-D4 一齐唱出古朴五声引子，模拟长笛与弦乐在山谷间回响。",
     practiceTips: [
       "开头五声下行句 D5-B4-A4-G4 需配合左手八度柔和呼吸，模仿小提琴滑揉般的连贯度。",
       "全曲共 44 小节却将力度从 mp 推至 ff，高潮处密集琶音伴奏莫让左手压过主旋律。",
@@ -557,7 +557,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "2001",
     eraOrStyle: "法国电影配乐 · 极简抒情钢琴",
-    detailedIntro: "同样出自电影《天使爱美丽》原声的《另一个夏天的童谣》，是扬·提尔森最受欢迎的钢琴独奏曲目之一。\n\n左手在 D3 至 E4 窄幅音域里持续勾勒轻盈的四音分解律动，托起右手 G4-F♯4-G4-B4 的恬淡歌唱。",
+    detailedIntro: "同样出自电影《天使爱美丽》原声的《另一个夏天的童谣》，是扬·提尔森最受欢迎的钢琴独奏曲目之一。\n\n左手在 D3 至 E4 窄幅音域里持续弹奏轻盈的四音分解律动，托起右手 G4-F♯4-G4-B4 的恬淡歌唱。",
     practiceTips: [
       "先练熟左手 E3+E4-B3-G3+E4-B3 的固定分解和弦手型，让小指与大指平稳交替。",
       "全曲 53 小节音域清爽、含 44 次踏板，后半段右手八度双音攀至 B6 时留意放松手掌。",
@@ -573,8 +573,8 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "2022 年动画电影《铃芽之旅》主题曲",
     },
     year: "2022",
-    eraOrStyle: "现代日本动画配乐 · 奇幻抒情钢琴",
-    detailedIntro: "日本乐队 RADWIMPS 为 2022 年动画电影《铃芽之旅》打造的同名主题曲《铃芽之旅》，以极简吟唱氛围深入人心。\n\n开篇两手同在高音区交织出空灵的 D5-A5 呼唤，随后在 68 小节间逐步拓展至 B♭0 到 A7 的辽阔声场。",
+    eraOrStyle: "现代日本动画配乐 · 动画抒情钢琴",
+    detailedIntro: "日本乐队 RADWIMPS 为 2022 年动画电影《铃芽之旅》打造的同名主题曲《铃芽之旅》，以极简吟唱氛围深入人心。\n\n开篇两手同在高音区叠合出通透清冷的 D5-A5 呼唤，随后在 68 小节间逐步拓展至 B♭0 到 A7 的辽阔声场。",
     practiceTips: [
       "前奏双手都落在 D5 至 A5 同一高音区贴近交错，慢练理清双方指法避免手指碰撞。",
       "副歌段低音深潜至 B♭0 且力度推向 ff，左手大幅跨跳时先落稳最低根音。",
@@ -642,9 +642,9 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "2003",
     eraOrStyle: "现代日本动画配乐 · 忧伤抒情钢琴",
-    detailedIntro: "《哀与悲》是高梨康治与増田俊郎为 2003 年动画《火影忍者》创作的知名抒情配乐。\n\n全曲织体疏朗清淡，右手 F♯5-E5-B4 的婉转落句与左手 E3-B3-G4 波浪伴奏交融，52 小节里静静流淌忧伤。",
+    detailedIntro: "《哀与悲》是高梨康治与増田俊郎为 2003 年动画《火影忍者》创作的知名抒情配乐。\n\n全曲织体疏朗清淡，右手 F♯5-E5-B4 的婉转落句与左手 E3-B3-G4 波浪伴奏交融，52 小节里保持克制安静的忧伤。",
     practiceTips: [
-      "右手 F♯5-E5-B4 下行转折处顺畅贴键，借微弱的力度渐弱表达如泣如诉的叹息。",
+      "右手 F♯5-E5-B4 下行转折处顺畅贴键，借微弱的力度渐弱表达轻柔克制的叹息。",
       "左手 E3-B3-G4-F♯4 跨度舒适且全曲仅 52 小节，适合在 pp 至 mf 间专注练习弱奏歌唱。",
     ],
   },
@@ -659,7 +659,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "2010",
     eraOrStyle: "当代新世纪治愈系钢琴独奏",
-    detailedIntro: "石进 2010 年创作的组曲首篇《夜的钢琴曲一》，仅用 28 小节便勾勒出一幅安静的夜曲小品。\n\n右手以 G5-A5-B♭5 轻盈往复而后悄然落向 A4，左手则以 E♭3-B♭3-F4 五度叠置步步托底。",
+    detailedIntro: "石进 2010 年创作的组曲首篇《夜的钢琴曲一》，以 28 小节写出一首安静简洁的夜曲小品。\n\n右手以 G5-A5-B♭5 轻盈往复而后悄然落向 A4，左手则以 E♭3-B♭3-F4 五度叠置步步托底。",
     practiceTips: [
       "右手两次走过 G5-A5-B♭5 后突然下跳八度至 A4，落指收力要轻巧自然。",
       "全曲共 28 小节并配有每小节一次踏板，注意左手根音切换时踏板同步放净。",
@@ -879,7 +879,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "久石让 Joe Hisaishi 经典钢琴独奏改编",
     },
     year: "1997",
-    eraOrStyle: "吉卜力动画配乐 · 史诗钢琴独奏",
+    eraOrStyle: "吉卜力动画配乐 · 交响风格钢琴独奏",
     detailedIntro: "久石让为宫崎骏1997年的动画电影《幽灵公主》写下配乐，这首钢琴曲取材于其中的主题。\n\n右手从 A4 起步，上跳到 E5 后在 D5、E5、G5 之间盘旋，左手则不断回到 E3，音域从 E2 到 C6，共 27 小节。",
     practiceTips: [
       "先单独弹右手开头的 A4、E5、D5、E5、G5，再加入左手以 E3 为轴的往返。",
@@ -1100,7 +1100,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "马克西姆 Maksim Mrvica 经典钢琴独奏改编",
     },
     year: "2003",
-    eraOrStyle: "跨界史诗电影炫技钢琴独奏",
+    eraOrStyle: "跨界电影炫技钢琴独奏",
     detailedIntro: "《出埃及记》（Exodus）是马克西姆·姆尔维察的炫技钢琴曲，音域从 A0 一直铺到 D7。\n\n右手开头以 E4+E5、A4+A5 的八度双音起手，之后 B3、C4、E4 逐级上行；左手 A1+A2 的低音八度之后转到 D2+D3，共 43 小节，约 108 秒，每拍约 4.3 个音。",
     practiceTips: [
       "开头 E4+E5、A4+A5 是两组八度同时按下，先单练手张开的宽度，再接 B3、C4、E4。",
@@ -1219,7 +1219,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "克劳斯·巴德尔特 Klaus Badelt 经典钢琴独奏改编",
     },
     year: "2003",
-    eraOrStyle: "好莱坞史诗动作电影原声钢琴",
+    eraOrStyle: "好莱坞动作电影原声钢琴",
     detailedIntro: "《加勒比海盗》的主题曲《He's a Pirate》出自2003年的电影《加勒比海盗：黑珍珠号的诅咒》，克劳斯·巴德尔特作曲。\n\n钢琴版为 12/8 拍，左手在 A1+A2 的低音八度上连续敲击，右手从 G3 起，随后叠入 A2+C3+E3+A3 的四音和弦。音域 A0 到 D7，共 62 小节，约 223 秒，每拍近 9 个音。",
     practiceTips: [
       "左手开头连续八次 A1+A2 八度，先用慢速单练，让每次触键的力度一致。",
@@ -1508,8 +1508,8 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "Dreamtale 经典钢琴独奏改编",
     },
     year: "2002",
-    eraOrStyle: "史诗交响旋律钢琴独奏",
-    detailedIntro: "Dreamtale 创作的《The Dawn》是一首史诗风格的作品，中文常称《亡灵序曲》。\n\n钢琴版音域从 E1 到 A6，跨度很大，每拍平均 5 个音以上，难度较高。右手从 E4、A4 起步，左手在 A3、F3、C4、G3 之间起伏，共 82 小节。",
+    eraOrStyle: "交响摇滚旋律钢琴独奏",
+    detailedIntro: "Dreamtale 创作的《The Dawn》是一首交响摇滚风格的作品，中文常称《亡灵序曲》。\n\n钢琴版音域从 E1 到 A6，跨度很大，每拍平均 5 个音以上，难度较高。右手从 E4、A4 起步，左手在 A3、F3、C4、G3 之间起伏，共 82 小节。",
     practiceTips: [
       "右手 E4、A4、A4、B4、C5 的上行开头要唱出方向感，先单手慢弹，再接 F4、A4、B4。",
       "全曲 82 小节每拍约 5 个音，先拆成四到八小节的乐句，把左手 A3、F3、C4、G3 的起伏单独弹熟。",
@@ -1712,7 +1712,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "许镜清 Xu Jingqing 经典钢琴独奏改编",
     },
     year: "1986",
-    eraOrStyle: "国民级电视序曲史诗钢琴改编",
+    eraOrStyle: "经典电视序曲钢琴改编",
     detailedIntro: "1986 年版电视剧《西游记》的序曲《云宫迅音》，由许镜清作曲。\n\n钢琴版推进感很强，右手以 A4 的重复音开头，随后在 E4、C4+C5、G4 之间跳动；左手以 A3、A3、E3 起步，反复回到 A 上。全曲 74 小节，音域 E1 到 D7。",
     practiceTips: [
       "先弹熟右手 A4、A4、E4、A4 的反复跳进，再加入后面 C4+C5 的八度双音。",
@@ -1780,7 +1780,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "崔浚荣 Choi Joon-young 经典钢琴独奏改编",
     },
     year: "2005",
-    eraOrStyle: "史诗古装电影主题曲钢琴独奏",
+    eraOrStyle: "古装电影主题曲钢琴独奏",
     detailedIntro: "《美丽的神话》是 2005 年电影《神话》的主题歌，由成龙与金喜善演唱。\n\n钢琴版速度极缓，全曲 81 小节、约 324 秒。右手从 C6 起，经 B5、A5、B5 回旋到 E5；左手以 A3、C4、E4 的分解和弦开始，接着是 G3、D4 和 F3、C4 的起落。",
     practiceTips: [
       "先单手慢弹右手开头 C6、B5、A5、B5、E5，听清最后那个下跳到 E5 的距离。",
@@ -1865,7 +1865,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "拉明·贾瓦迪 Ramin Djawadi 经典钢琴独奏改编",
     },
     year: "2016",
-    eraOrStyle: "史诗美剧原声戏剧性钢琴独奏",
+    eraOrStyle: "美剧原声戏剧性钢琴独奏",
     detailedIntro: "《七神之光》是拉明·贾瓦迪为美剧《权力的游戏》谱写的配乐，2016 年随第六季终章播出，以钢琴为主奏。\n\n钢琴版 73 小节，每拍平均仅一个音出头，写法很疏。右手 E4、C5 反复摆动，左手以 A2+A3 与 D2+D3 的八度作低音，缓缓铺开。",
     practiceTips: [
       "右手 E4 与 C5 来回摆动，先单手重复这个往复，让它像钟摆一样均匀而轻。",
@@ -1882,7 +1882,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "约翰·威廉姆斯 John Williams 经典钢琴独奏改编",
     },
     year: "2001",
-    eraOrStyle: "奇幻电影史诗主题曲钢琴独奏",
+    eraOrStyle: "电影主题曲钢琴独奏",
     detailedIntro: "约翰·威廉姆斯为 2001 年电影《哈利·波特与魔法石》写下的《海德薇变奏曲》，此后反复出现在整个系列里。\n\n钢琴版为 3/8 拍，速度很慢，但每拍约 8.5 个音，音符极密，音域 A0 到 D7，全曲 139 小节。右手从 E4、A4、C5、B4 起步，左手反复敲击 A3。",
     practiceTips: [
       "右手 E4、A4、C5、B4、A4 起头的乐句先慢速弹熟，注意第一个 E4 到 A4 的四度上行。",
@@ -1899,7 +1899,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "霍华德·肖 Howard Shore 经典钢琴独奏改编",
     },
     year: "2001",
-    eraOrStyle: "史诗奇幻电影配乐温暖钢琴版",
+    eraOrStyle: "电影配乐温暖钢琴版",
     detailedIntro: "夏尔的田园乐章《霍比特人的故乡》，出自霍华德·肖为电影《指环王：护戒使者》（2001）谱写的配乐。\n\n钢琴版右手从 G4 起步，A4、B4 级进后跳到 D5；左手以 G1、D2、G2 的根音和五度往复摆动，音域从 C1 铺到 G5。",
     practiceTips: [
       "先单独弹右手 G4–A4–B4–D5 的开头乐句，唱出来再弹，让三个级进音连成一口气。",
@@ -1916,7 +1916,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "恩雅 Enya 经典钢琴独奏改编",
     },
     year: "2001",
-    eraOrStyle: "奇幻电影空灵主题曲抒情钢琴",
+    eraOrStyle: "电影清澈主题曲抒情钢琴",
     detailedIntro: "恩雅演唱的《May It Be》伴随电影《指环王：护戒使者》（2001）问世，曾获奥斯卡最佳原创歌曲提名。\n\n钢琴版以分解和弦推进：左手先在 C3、G3、C4、E4 上展开 C 和弦，再换到 F2、C3、F3、A3；右手从 C5、D5 起，一路攀到 G5。",
     practiceTips: [
       "左手每四个音一组的分解和弦要均匀，C 和弦转 F 和弦时，用 F2 的低音带出换和声。",
@@ -2018,7 +2018,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "约翰·鲍威尔 John Powell 经典钢琴独奏改编",
     },
     year: "2010",
-    eraOrStyle: "奇幻动画电影配乐激昂钢琴版",
+    eraOrStyle: "动画电影配乐激昂钢琴版",
     detailedIntro: "约翰·鲍威尔为动画电影《驯龙高手》（2010）谱写的《试飞》，是影片里飞行场面的配乐。\n\n钢琴版 65 小节，每拍约 4 个音。左手在 C1、C2、G1 之间做八度和五度的跳动；右手从 C3 起，再用 C4+C5 的八度双音向 D5 推进，最高到 D♯6。",
     practiceTips: [
       "左手 C1+C2、G1+G2 的低音八度跳动先慢速背熟位置，再逐步提速。",
@@ -2035,7 +2035,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "约翰·威廉姆斯 John Williams 经典钢琴独奏改编",
     },
     year: "1993",
-    eraOrStyle: "好莱坞经典史诗电影配乐钢琴",
+    eraOrStyle: "好莱坞经典电影配乐钢琴",
     detailedIntro: "《侏罗纪公园主题曲》由约翰·威廉姆斯为斯皮尔伯格执导的《侏罗纪公园》（1993）创作。\n\n钢琴版只有 28 小节，每拍却平均约 5.7 个音，非常密。开头 C4–F4–C♯4–C5 的跳进音型反复出现，另一声部在 E4 至 G4 间攀升，并叠加三度、五度的双音。",
     practiceTips: [
       "28 小节里音符很密，先用一半速度弹，把单音与双音的位置听清，再逐步加速。",
@@ -2086,7 +2086,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "汉斯·季默 Hans Zimmer 经典钢琴独奏改编",
     },
     year: "2000",
-    eraOrStyle: "好莱坞史诗电影片尾曲钢琴版",
+    eraOrStyle: "好莱坞电影片尾曲钢琴版",
     detailedIntro: "《角斗士》（2000）的片尾音乐《Now We Are Free》，由汉斯·季默与丽莎·杰拉德合写。\n\n钢琴版开头，右手先落下 G3+C4+E4 的和弦，再在 E4 与 C4 之间摆动；左手 C3 重复四次后转到 D3 四次。力度从 mf 一路推到 ff。",
     practiceTips: [
       "开头左手 C3 四个重复音再转 D3，要有轻微起伏，才不会变成机械的敲击。",
@@ -2120,7 +2120,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "植松伸夫 Nobuo Uematsu 经典钢琴独奏改编",
     },
     year: "2001",
-    eraOrStyle: "游戏音乐史巅峰钢琴独奏名作",
+    eraOrStyle: "游戏音乐经典钢琴独奏",
     detailedIntro: "游戏《最终幻想 X》（2001）的标志性钢琴曲《扎纳尔坎德》，由植松伸夫作曲。\n\n这一版从右手 A5 的高音起头，随后回到 A4、C5、E5 向上，再叠成 F5+A5、G5+B5 的双音；左手以 A3+E4、G3、F3+C4 的和弦与单音铺垫，全曲 89 小节。",
     practiceTips: [
       "开头 A5 单音要弹得轻而远，随后 A4–C5–E5 的上行唱成一道弧线，再叠双音。",
@@ -2154,7 +2154,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "近藤浩治 Koji Kondo 经典钢琴独奏改编",
     },
     year: "1986",
-    eraOrStyle: "任天堂史诗游戏主题曲钢琴版",
+    eraOrStyle: "任天堂经典游戏主题曲钢琴版",
     detailedIntro: "近藤浩治为任天堂游戏《塞尔达传说》（1986）谱写了主题曲。\n\n钢琴版 40 小节，右手从 A4 起，经 E4、E4 回到 A4，再沿 B4、C5、D5、E5 逐级上行；左手在开头连续敲 A3，像鼓点一样托着旋律。",
     practiceTips: [
       "A4–E4–E4–A4 之后的 B4、C5、D5、E5 逐级上行要一气呵成，用右手单练到音与音不断开。",
@@ -2290,7 +2290,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "光田康典 Yasunori Mitsuda 经典钢琴独奏改编",
     },
     year: "1995",
-    eraOrStyle: "RPG传世神作片尾曲抒情钢琴",
+    eraOrStyle: "经典 RPG 片尾曲抒情钢琴",
     detailedIntro: "光田康典为《超时空之轮》（1995）写的片尾曲，就是《去往遥远的时代》。\n\n钢琴版 126 小节，约 315 秒。右手开头 G4、D5、F5、G5 反复上行，随后升到 B♭5；左手在 C4、C2、G3 之间往复，音域最高到 D7。",
     practiceTips: [
       "右手 G4–D5–F5–G5 起头后又出现 B♭5 的变化音，先把这个音单独听准，再接前面的音型。",
@@ -2324,7 +2324,7 @@ export const MODERN_PIANO_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: "汉斯·季默 Hans Zimmer 经典钢琴独奏改编",
     },
     year: "2017",
-    eraOrStyle: "史诗电影原声温柔钢琴独奏版",
+    eraOrStyle: "动画电影原声温柔钢琴版",
     detailedIntro: "《地平线彼端》（Beyond My Beloved Horizon）是《加勒比海盗5》（2017）相关的配乐曲目，署名汉斯·季默。\n\n钢琴版 96 小节，大量使用低音区：左手从 E1+E2、A1+A2 的低音八度起步，右手在 C3、A3 附近缓缓铺开，最低到 A0，最高只到 F5。",
     practiceTips: [
       "左手 E1+E2、A1+A2、F1+F2 的低音八度是整首曲子的支柱，要等声音散开后再换。",

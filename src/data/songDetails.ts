@@ -172,7 +172,7 @@ const BEGINNER_DETAILS: Record<string, SongDetailedMeta> = {
     year: '1781–1782',
     eraOrStyle: '古典主义时期 · 主题与变奏曲',
     detailedIntro:
-      '莫扎特于 1781 至 1782 年在维也纳写成《小星星十二段变奏曲》（K. 265 / 300e），取材自法国流行童谣《啊！妈妈请听我说》。\n\n全作宛如古典钢琴技巧微缩画卷：由质朴主题出发，先后历经十六分音符跑动、左手琶音、三度双音、切分节奏、转入 c 小调的第 8 变奏、卡农对位直至璀璨尾声。',
+      '莫扎特于 1781 至 1782 年在维也纳写成《小星星十二段变奏曲》（K. 265 / 300e），取材自法国流行童谣《啊！妈妈请听我说》。\n\n全作涵盖多项古典钢琴基础技巧：由朴素主题出发，先后经过十六分音符跑动、左手琶音、三度双音、切分节奏、转入 c 小调的第 8 变奏、卡农对位直至明亮尾声。',
     practiceTips: [
       '主题确立一个稳定从容的基础速度，后续十二段变奏才能在统一脉冲下转换。',
       '第 8 变奏转入 c 小调时放软触键并突出双声部歌唱，与前后明亮段形成对比。',
@@ -324,7 +324,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
     year: '1801',
     eraOrStyle: '古典主义向浪漫主义过渡 · 幻想曲式奏鸣曲',
     detailedIntro:
-      '《月光奏鸣曲》第一乐章出自贝多芬 1801 年的升 c 小调奏鸣曲 Op. 27 No. 2，谱面注明“仿佛一首幻想曲”。\n\n“月光”之名并非贝多芬所取，而是他去世后评论家雷尔施塔布把乐曲比作琉森湖上的月夜。整个乐章几乎不间断的三连音伴奏，托着低沉缓慢的旋律。',
+      '《月光奏鸣曲》第一乐章出自贝多芬 1801 年的升 c 小调奏鸣曲 Op. 27 No. 2，谱面注明“像一首幻想曲”。\n\n“月光”之名并非贝多芬所取，而是他去世后评论家雷尔施塔布把乐曲比作琉森湖上的月夜。整个乐章几乎不间断的三连音伴奏，托着低沉缓慢的旋律。',
     practiceTips: [
       '先只弹持续的三连音伴奏，把它压得很轻、很匀，再叠上方的旋律。',
       '旋律里的附点音要比伴奏明显一档；先在心里数着三连音，再唱旋律，避免被伴奏带着赶。',
@@ -502,7 +502,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: 'Op. 64 No. 2',
     },
     year: '1847',
-    eraOrStyle: '浪漫主义时期 · 诗意钢琴圆舞曲',
+    eraOrStyle: '浪漫主义时期 · 抒情钢琴圆舞曲',
     detailedIntro:
       '《升 c 小调圆舞曲》是肖邦 Op. 64 的第二首，1847 年写成，同一套的第一首是《小狗圆舞曲》。\n\n乐曲先以沉思的主题开始，之后进入 Più mosso，一连串八分音符快速旋转。中段转入 D♭ 大调，音色变暖，最后回到最初的情绪。',
     practiceTips: [
@@ -520,7 +520,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: 'Op. 23',
     },
     year: '1831–1835',
-    eraOrStyle: '浪漫主义时期 · 史诗性钢琴叙事曲',
+    eraOrStyle: '浪漫主义时期 · 大型钢琴叙事曲',
     detailedIntro:
       '肖邦的《g 小调第一叙事曲》Op. 23 写于 1831 至 1835 年间，是他四首叙事曲中的第一首。\n\n乐曲以缓慢的 Largo 引子开始，随后进入主要部分。两个对比的主题在发展中不断扩张，最后以 Presto con fuoco 的急板尾声收束。',
     practiceTips: [
@@ -703,7 +703,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
     year: '1888',
     eraOrStyle: '法国近代 / 极简主义先声 · 氛围钢琴曲',
     detailedIntro:
-      '萨蒂的《裸体歌舞》第一首作于 1888 年，是同名三首钢琴小品的开篇。\n\n谱面标明 Lent et douloureux（缓慢而痛苦）。左手在 G 大七和弦与 D 大七和弦之间轻轻摇摆，右手的旋律简单而稀疏，仿佛时间慢了下来。',
+      '萨蒂的《裸体歌舞》第一首作于 1888 年，是同名三首钢琴小品的开篇。\n\n谱面标明 Lent et douloureux（缓慢而痛苦）。左手在 G 大七和弦与 D 大七和弦之间轻轻摇摆，右手的旋律简单而稀疏，像时间慢了下来。',
     practiceTips: [
       '左手的低音与和弦之间要有距离感，先把低音轻放，再把和弦弹得比低音更轻。',
       '右手旋律稀疏，每个音都要听它在空中停留，先慢速唱出来，再接上左手。',
@@ -845,7 +845,7 @@ const CLASSICAL_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: 'Op. 71（第二幕双人舞变奏）',
     },
     year: '1892',
-    eraOrStyle: '浪漫主义晚期 · 芭蕾奇幻小品改编',
+    eraOrStyle: '浪漫主义晚期 · 芭蕾童话小品改编',
     detailedIntro:
       '《糖梅仙子舞曲》出自柴可夫斯基的芭蕾舞剧《胡桃夹子》（1892 年），原曲由钢片琴主奏。\n\n1891 年柴可夫斯基在巴黎见到这种新乐器，悄悄订购并带回俄国，用在这支舞曲里。它晶莹的音色像小玻璃珠一颗一颗落下。',
     practiceTips: [
@@ -1016,7 +1016,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
     year: '2003',
     eraOrStyle: '华语中国风 · 五声音阶 R&B 抒情',
     detailedIntro:
-      '2003 年收录于专辑《叶惠美》的《东风破》，由周杰伦作曲、方文山填词，将传统五声音阶与现代抒情节奏融为一体。\n\n前奏右手以 D4-A4-B4-E4 勾勒出古朴的五声拨弦轮廓，左手 G2-D3-G3 柔和摇曳，94 小节内余韵悠长。',
+      '2003 年收录于专辑《叶惠美》的《东风破》，由周杰伦作曲、方文山填词，将传统五声音阶与现代抒情节奏融为一体。\n\n前奏右手以 D4-A4-B4-E4 弹出古朴的五声拨弦轮廓，左手 G2-D3-G3 柔和摇曳，94 小节内余韵悠长。',
     practiceTips: [
       '前奏右手 D4-A4-B4-E4 五声拨弦线条弹得轻柔颗粒感，模仿琵琶余韵。',
       '全曲共 94 小节、每拍音符较密，注意右手装饰音与左手 G2-D3-G3 踏板同步换净。',
@@ -1068,7 +1068,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: '专辑《十一月的萧邦》',
     },
     year: '2005',
-    eraOrStyle: '华语中国风 · 古典史诗抒情',
+    eraOrStyle: '华语中国风 · 古典流行抒情',
     detailedIntro:
       '方文山填词、周杰伦作曲的《发如雪》，作为 2005 年专辑《十一月的萧邦》代表作，融合了五声古意与说唱转折。\n\n前奏右手以 C♯4+D♯4+B4 清脆和弦亮出古筝般的颗粒感，随后在 137 小节里铺陈起伏跌宕的抒情长卷。',
     practiceTips: [
@@ -1396,7 +1396,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
     year: '2005',
     eraOrStyle: '华语流行 · 科幻抒情慢歌',
     detailedIntro:
-      '作为林俊杰 2005 年专辑《编号89757》的压轴之作，《一千年以后》以科幻视角唱出跨越时光的温柔守候。\n\n开篇右手自明亮的 D6 陡落 D5 再挑起 F♯4+F♯5 八度，在 58 小节内层层推升情绪。',
+      '作为林俊杰 2005 年专辑《编号89757》的收官曲目，《一千年以后》以科幻视角唱出跨越时光的温柔守候。\n\n开篇右手自明亮的 D6 陡落 D5 再挑起 F♯4+F♯5 八度，在 58 小节内层层推升情绪。',
     practiceTips: [
       '前奏右手开篇由 D6 直落八度至 D5，再跨 F♯4+F♯5 八度上摸 B5，注意指距转换流畅。',
       '全曲 58 小节配 119 次踏板，高潮段由 pp 推至 f 时用左手 D3-F♯2-C♯3 稳住拍底。',
@@ -1430,7 +1430,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: '专辑《因你而在 Stories Untold》',
     },
     year: '2013',
-    eraOrStyle: '华语流行 · 史诗级钢琴抒情',
+    eraOrStyle: '华语流行 · 大型钢琴抒情',
     detailedIntro:
       '出自林俊杰 2013 年十周年专辑《因你而在》的《修炼爱情》，以庄重深沉的抒情钢琴语言悼念一段未能告别的青春记忆。\n\n右手自 G4-A♭4-G4 轻声回绕落入 D4+F4 与 D4+G4，左手以 E♭2-G3-B♭2 宽音域伴奏推进 80 小节。',
     practiceTips: [
@@ -1520,7 +1520,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: '专辑《曹操》',
     },
     year: '2006',
-    eraOrStyle: '华语中国风 · 史诗流行摇滚',
+    eraOrStyle: '华语中国风 · 流行摇滚抒情',
     detailedIntro:
       '2006 年同名专辑主打《曹操》由林俊杰创作，将三国豪情与硬朗摇滚节奏熔炼成极具戏剧张力的代表作。\n\n前奏右手在高音区 E6-G6-F♯6-A6 锐利切入并骤然下探 E4，左手同步以 E2-C3-D3-E3 八度五度铿锵回应。',
     practiceTips: [
@@ -1664,7 +1664,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: '专辑《学不会 Lost N Found》',
     },
     year: '2011',
-    eraOrStyle: '华语流行 · 恢弘抒情慢歌',
+    eraOrStyle: '华语流行 · 宽广抒情慢歌',
     detailedIntro:
       '林俊杰演唱的《那些你很冒险的梦》，收录于2011年专辑《学不会 Lost N Found》。\n\n钢琴版右手开头是两个B4，随后落到D4，再跳到F♯5，起伏很大；左手从G2出发，经D3到G3，再转向F♯2、C♯3，低音线不断改变方向。',
     practiceTips: [
@@ -1772,7 +1772,7 @@ const POP_DETAILS: Record<string, SongDetailedMeta> = {
       catalogOpus: '专辑《米·闪》（林俊杰作曲、林怡凤作词）',
     },
     year: '2014',
-    eraOrStyle: '华语流行 · 恢弘情感疗伤慢歌',
+    eraOrStyle: '华语流行 · 抒情疗伤慢歌',
     detailedIntro:
       '陈奕迅演唱的《可以了》，由林俊杰作曲、林怡凤作词，收录于2014年专辑《米·闪》。\n\n钢琴版全曲76小节，每拍约六个半音符，写得很满。右手开头是C4加A4的双音与单音C4交替，左手以F2加F3的八度起步，在F与C之间来回。',
     practiceTips: [

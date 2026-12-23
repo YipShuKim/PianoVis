@@ -166,6 +166,26 @@ for (const phrase of BANNED_COPY) {
   }
 }
 
+// 6b. techniqueFocus capsule tag length check (strictly 2..12 chars per tag)
+let longFocusTags = 0;
+for (const rel of catalogFiles) {
+  const src = readText(rel);
+  for (const m of src.matchAll(/techniqueFocus:\s*\[([\s\S]*?)\]/g)) {
+    for (const s of m[1].matchAll(/(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g)) {
+      const len = s[2].trim().length;
+      if (len < 2 || len > 12) {
+        longFocusTags++;
+        if (longFocusTags <= 10) {
+          errors.push(`${rel}: techniqueFocus tag "${s[2]}" length ${len} outside 2..12`);
+        }
+      }
+    }
+  }
+}
+if (longFocusTags > 10) {
+  errors.push(`...and ${longFocusTags - 10} more techniqueFocus tag length violations`);
+}
+
 // 7. Per-song homepage previews; the PVSP pack itself is built by Vite and stays out of Git.
 const previewFields = [];
 const previewErrors = [];

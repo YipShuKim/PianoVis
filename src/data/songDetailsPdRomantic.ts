@@ -109,7 +109,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1839",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦《二十四首前奏曲》（Op. 28）第 5 首，D 大调，1839 年完成。全曲以双手交织的十六分音符快速音型贯穿，轻盈灵动如飞泉闪烁。",
+    "detailedIntro": "肖邦《二十四首前奏曲》（Op. 28）第 5 首，D 大调，1839 年完成。全曲以双手交替的十六分音符快速音型贯穿，轻盈灵动如飞泉闪烁。",
     "practiceTips": [
       "先分手理清主旋律与伴奏声部的呼吸关系，再以轻盈触键合奏。",
       "注意长句的力度起伏与踏板干净切换，避免低音浑浊。"
@@ -280,7 +280,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1839",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦《二十四首前奏曲》（Op. 28）第 18 首，f 小调，1839 年完成。宣叙调般的急速半音阶呼喊与斩钉截铁的和弦骤停，宛如戏剧化的独白。",
+    "detailedIntro": "肖邦《二十四首前奏曲》（Op. 28）第 18 首，f 小调，1839 年完成。宣叙调般的急速半音阶呼喊与斩钉截铁的和弦骤停，带有强烈的戏剧独白感。",
     "practiceTips": [
       "先分手理清主旋律与伴奏声部的呼吸关系，再以轻盈触键合奏。",
       "注意长句的力度起伏与踏板干净切换，避免低音浑浊。"
@@ -489,7 +489,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1833",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦练习曲 Op. 10 第 11 首，E♭ 大调，1833 年出版。全曲由双手宽跨度滚动琶音和弦编织而成，宛如竖琴般柔和而富于弹性。",
+    "detailedIntro": "肖邦练习曲 Op. 10 第 11 首，E♭ 大调，1833 年出版。全曲由双手宽跨度滚动琶音和弦编织而成，音色接近竖琴，柔和且富有弹性。",
     "practiceTips": [
       "慢速分解练习保持手腕与前臂松弛，切勿在加速时僵硬耸肩。",
       "把旋律声部与技巧伴奏层清楚分开，在保持均匀的同时塑造乐句方向。"
@@ -527,7 +527,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1837",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦练习曲 Op. 25 第 6 首，g♯ 小调，1837 年出版。右手几乎全曲以极速连贯的半音三度奔流，是钢琴文献中公认的高难度技巧巅峰之一。",
+    "detailedIntro": "肖邦练习曲 Op. 25 第 6 首，g♯ 小调，1837 年出版。右手几乎全曲以极速连贯的半音三度奔流，是钢琴文献中公认的高难度技巧曲目。",
     "practiceTips": [
       "注意保持掌弓稳定与手腕弹性，分段慢练确保换指无卡顿。",
       "进入抒情中段时及时放松呼吸，让触键音色从炽热转为圆润。"
@@ -546,7 +546,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1837",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦练习曲 Op. 25 第 7 首，c♯ 小调，1837 年出版。左手演奏宛如大提琴般深沉悠长的咏叹调，右手轻柔呼应，强调双声部歌唱性对话。",
+    "detailedIntro": "肖邦练习曲 Op. 25 第 7 首，c♯ 小调，1837 年出版。左手奏出大提琴般深沉悠长的咏叹调，右手轻柔呼应，强调双声部歌唱性对话。",
     "practiceTips": [
       "注意保持掌弓稳定与手腕弹性，分段慢练确保换指无卡顿。",
       "进入抒情中段时及时放松呼吸，让触键音色从炽热转为圆润。"
@@ -584,7 +584,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1837",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦练习曲 Op. 25 第 9 首，G♭ 大调，1837 年出版。轻巧灵动的八度跳跃与反弹触键宛如蝴蝶振翅，短小精悍且充满弹性活力。",
+    "detailedIntro": "肖邦练习曲 Op. 25 第 9 首，G♭ 大调，1837 年出版。轻巧灵动的八度跳跃与反弹触键动作轻巧似蝴蝶振翅，短小精悍且充满弹性活力。",
     "practiceTips": [
       "注意保持掌弓稳定与手腕弹性，分段慢练确保换指无卡顿。",
       "进入抒情中段时及时放松呼吸，让触键音色从炽热转为圆润。"
@@ -641,7 +641,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1833",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦《F 大调夜曲 Op.15 No.1》，F 大调，1833 年。外段温婉宁静如歌，中段突然爆发出炽烈不安的 f 小调三连音风暴。",
+    "detailedIntro": "肖邦《F 大调夜曲 Op.15 No.1》，F 大调，1833 年。外段温婉宁静如歌，中段转为急促强烈的 f 小调三连音段落。",
     "practiceTips": [
       "左手伴奏保持轻柔流动，右手旋律略微突出并用自然弹性呼吸带出乐句高点。",
       "装饰音尽量贴键轻巧滑过，避免打断整体歌唱线条。"
@@ -755,7 +755,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1840",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦《G 大调夜曲 Op.37 No.2》，G 大调，1840 年。右手连绵的三度与六度双音宛如海风轻抚，与温柔船歌般的副题交错流动。",
+    "detailedIntro": "肖邦《G 大调夜曲 Op.37 No.2》，G 大调，1840 年。右手连绵的三度与六度双音流畅连绵，与温柔船歌般的副题交错流动。",
     "practiceTips": [
       "左手伴奏保持轻柔流动，右手旋律略微突出并用自然弹性呼吸带出乐句高点。",
       "装饰音尽量贴键轻巧滑过，避免打断整体歌唱线条。"
@@ -774,7 +774,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1841",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦《c 小调夜曲 Op.48 No.1》，c 小调，1841 年。常被誉为肖邦最具史诗感与戏剧张力的夜曲，从沉痛咏叹逐步升腾为排山倒海的高潮。",
+    "detailedIntro": "肖邦《c 小调夜曲 Op.48 No.1》，c 小调，1841 年。戏剧对比鲜明的一首夜曲，从沉郁咏叹逐步推进至厚重高潮。",
     "practiceTips": [
       "左手伴奏保持轻柔流动，右手旋律略微突出并用自然弹性呼吸带出乐句高点。",
       "装饰音尽量贴键轻巧滑过，避免打断整体歌唱线条。"
@@ -831,7 +831,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1844",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦《降 E 大调夜曲 Op.55 No.2》，E♭ 大调，1844 年。两段交织的绵延旋律如二重唱般流畅呼吸，展现肖邦晚期精妙的对位构思。",
+    "detailedIntro": "肖邦《降 E 大调夜曲 Op.55 No.2》，E♭ 大调，1844 年。两段并行绵延的旋律如二重唱般自然呼吸，展现肖邦晚期精妙的对位构思。",
     "practiceTips": [
       "左手伴奏保持轻柔流动，右手旋律略微突出并用自然弹性呼吸带出乐句高点。",
       "装饰音尽量贴键轻巧滑过，避免打断整体歌唱线条。"
@@ -926,7 +926,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1831",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦《a 小调圆舞曲 Op.34 No.2》，a 小调，作于 1831 年。肖邦最抒情内省的圆舞曲之一，低音旋律宛如大提琴诉说着淡淡哀愁。",
+    "detailedIntro": "肖邦《a 小调圆舞曲 Op.34 No.2》，a 小调，作于 1831 年。肖邦最抒情内省的圆舞曲之一，低音旋律接近大提琴音色，带有淡淡忧愁。",
     "practiceTips": [
       "左手第一拍低音轻落，第二、三拍和弦轻巧收束，保持优雅的三拍子弹性。",
       "右手连奏与短跳音形成对比，在转调处细致听辨和声色彩变化。"
@@ -1059,7 +1059,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1841",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "肖邦《f 小调圆舞曲 Op.70 No.2》，f 小调，作于 1841 年。轻声细语般的叹息动机与柔和的织体交织，兼具忧郁与亲切感。",
+    "detailedIntro": "肖邦《f 小调圆舞曲 Op.70 No.2》，f 小调，作于 1841 年。轻声细语般的叹息动机与柔和的织体融合，兼具忧郁与亲切感。",
     "practiceTips": [
       "左手第一拍低音轻落，第二、三拍和弦轻巧收束，保持优雅的三拍子弹性。",
       "右手连奏与短跳音形成对比，在转调处细致听辨和声色彩变化。"
@@ -1097,7 +1097,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1838",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "舒曼《童年情景》（Op. 15）第 2 首，D 大调，1838 年创作。活泼俏皮的附点节奏与跳跃八分音符，仿佛孩童兴致勃勃地讲述奇闻趣事。",
+    "detailedIntro": "舒曼《童年情景》（Op. 15）第 2 首，D 大调，1838 年创作。活泼俏皮的附点节奏与跳跃八分音符，像孩童兴致勃勃地讲故事。",
     "practiceTips": [
       "舒曼作品常将主旋律藏在内声部，先仔细听清各声部线条再合奏。",
       "保持短小精致的呼吸感，力度对比不必夸张但要清晰自然。"
@@ -1173,7 +1173,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1838",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "舒曼《童年情景》（Op. 15）第 8 首，F 大调，1838 年创作。柔和亲切的旋律伴随温暖平稳的内声部律动，宛如冬夜围坐炉火旁。",
+    "detailedIntro": "舒曼《童年情景》（Op. 15）第 8 首，F 大调，1838 年创作。柔和亲切的旋律伴随温暖平稳的内声部律动，营造冬夜围坐炉火般的温暖氛围。",
     "practiceTips": [
       "舒曼作品常将主旋律藏在内声部，先仔细听清各声部线条再合奏。",
       "保持短小精致的呼吸感，力度对比不必夸张但要清晰自然。"
@@ -1496,7 +1496,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1848",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "舒曼《少年钢琴曲集》（Op. 68）第 26 首，F 大调，1848 年创作。没有标题却格外真挚深情，右手长线条与柔和内声部交织如无词歌。",
+    "detailedIntro": "舒曼《少年钢琴曲集》（Op. 68）第 26 首，F 大调，1848 年创作。没有标题却格外真挚深情，右手长线条与柔和内声部紧密贴合，近似无词歌。",
     "practiceTips": [
       "先用适中速度把左右手各自的声部线条弹清楚，再注意强弱对比。",
       "保持柔和的手腕带动，让短乐句的首尾收放自然。"
@@ -1553,7 +1553,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1878",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "柴可夫斯基《儿童钢琴曲集》（Op. 39）第 1 首，G 大调，1878 年创作。套曲开篇之作，纯净的圣咏式和弦在柔和的 3/4 拍中缓慢升腾，庄重而安详。",
+    "detailedIntro": "柴可夫斯基《儿童钢琴曲集》（Op. 39）第 1 首，G 大调，1878 年创作。套曲开篇之作，纯净的圣咏式和弦在柔和的 3/4 拍中缓缓展开，庄重而安详。",
     "practiceTips": [
       "注意保持清晰的声部比例，让主旋律在伴奏和弦之上自然歌唱。",
       "按照乐曲情绪控制触键弹性，做到张弛有度。"
@@ -1572,7 +1572,7 @@ export const PD_ROMANTIC_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     "year": "1878",
     "eraOrStyle": "浪漫主义经典钢琴曲",
-    "detailedIntro": "柴可夫斯基《儿童钢琴曲集》（Op. 39）第 5 首，D 大调，1878 年创作。清脆利落的断奏与俏皮的附点节奏，生动勾勒出木偶士兵整齐行进的童趣画面。",
+    "detailedIntro": "柴可夫斯基《儿童钢琴曲集》（Op. 39）第 5 首，D 大调，1878 年创作。清脆利落的断奏与俏皮的附点节奏，生动表现木偶士兵整齐行进的童趣画面。",
     "practiceTips": [
       "注意保持清晰的声部比例，让主旋律在伴奏和弦之上自然歌唱。",
       "按照乐曲情绪控制触键弹性，做到张弛有度。"

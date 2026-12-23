@@ -1,6 +1,6 @@
 import type { SongDetailedMeta } from '../types/piano';
 
-// 古典钢琴名曲补充档案（25 首，源自 piano-midi.de）。
+// 古典钢琴名曲补充档案（25 首，整理自公共领域演奏数据）。
 export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "cls-ty-juni": {
     names: {
@@ -965,7 +965,7 @@ export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "1848",
     eraOrStyle: "巴洛克 / 浪漫主义传世经典",
-    detailedIntro: "老约翰·施特劳斯 1848 年为奥地利元帅拉德斯基写下《拉德斯基进行曲》，作品号 Op.228。\n\n今天它是维也纳新年音乐会的压轴曲目，观众常随着节拍鼓掌。开头两手同时连敲六次 C 大调和弦，右手 E5+G5+C6，左手 E3+G3+C4，然后右手跳上 E6、D6。",
+    detailedIntro: "老约翰·施特劳斯 1848 年为奥地利元帅拉德斯基写下《拉德斯基进行曲》，作品号 Op.228。\n\n今天它是维也纳新年音乐会的返场结束曲，观众常随着节拍鼓掌。开头两手同时连敲六次 C 大调和弦，右手 E5+G5+C6，左手 E3+G3+C4，然后右手跳上 E6、D6。",
     practiceTips: [
       "开头连续六次的和弦，右手 E5+G5+C6、左手 E3+G3+C4，要弹出统一而干脆的进行曲重音，先拍着节奏数小节练。",
       "全曲长达 293 小节，先按主题段落切成几块，一块一块练熟，再在段落衔接处反复练习接口。",
@@ -1118,7 +1118,7 @@ export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "1789",
     eraOrStyle: "古典主义 / 浪漫主义经典钢琴曲",
-    detailedIntro: "莫扎特 1789 年的第十七号钢琴奏鸣曲 K.570，降 B 大调，这里是它的第一乐章。\n\n开头两手共同勾勒 B♭ 大三和弦的分解：右手 B♭4、F4、D4 之后向上直达 B♭5，左手也从 B♭3 同样起落，仿佛互相应和。乐章长达 418 小节。",
+    detailedIntro: "莫扎特 1789 年的第十七号钢琴奏鸣曲 K.570，降 B 大调，这里是它的第一乐章。\n\n开头两手共同奏出 B♭ 大三和弦的分解：右手 B♭4、F4、D4 之后向上直达 B♭5，左手也从 B♭3 同样起落，彼此呼应。乐章长达 418 小节。",
     practiceTips: [
       "开头两手相隔一个八度的 B♭ 分解和弦，右手 B♭4-F4-D4 与左手 B♭3-F3-D3，要同时起音，先放慢合手。",
       "全乐章 418 小节，是同类乐章里较长的一个。先按段落分块练，每块结束的小节与下一块起头一并练熟。",
@@ -1322,7 +1322,7 @@ export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "1851",
     eraOrStyle: "古典主义 / 浪漫主义经典钢琴曲",
-    detailedIntro: "1851 年李斯特写定《帕格尼尼大练习曲第一号（震音）》，借由绵密的震音织体化用帕格尼尼随想曲的弦乐韵味。\n\n开篇双手从低音区 G1 与 B♭2 起步，沿着小调分解和弦一路上行至 D5，随后在高密度音流中展开跨度达 E♭1 至 G7 的震音与琶音。",
+    detailedIntro: "1851 年李斯特写定《帕格尼尼大练习曲第一号（震音）》，用连续细密的震音再现帕格尼尼随想曲的弦乐效果。\n\n开篇双手从低音区 G1 与 B♭2 起步，沿着小调分解和弦一路上行至 D5，随后在高密度音流中展开跨度达 E♭1 至 G7 的震音与琶音。",
     practiceTips: [
       "先慢速走通开头 G1 与 B♭2 起步的双向行进琶音，保持手腕松弛转移重心。",
       "全曲平均每拍近十个音且踏板切换频繁，练震音时突出外声部旋律线条。",
@@ -1373,7 +1373,7 @@ export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "1851",
     eraOrStyle: "古典主义 / 浪漫主义经典钢琴曲",
-    detailedIntro: "模仿圆号与长笛对答的《帕格尼尼大练习曲第五号（狩猎）》，由李斯特在 1851 年写定。\n\n右手从高音区 G♯5+B5 双音三度下行模拟林间笛声，左手则以 E3+B3 五度伴奏勾勒轻快猎号律动。",
+    detailedIntro: "模仿圆号与长笛对答的《帕格尼尼大练习曲第五号（狩猎）》，由李斯特在 1851 年写定。\n\n右手从高音区 G♯5+B5 双音三度下行模拟林间笛声，左手则以 E3+B3 五度伴奏弹出轻快猎号律动。",
     practiceTips: [
       "练熟右手 G♯5+B5 至 G♯4+E5 的连续三度双音下行，保持上声部连贯而下声部轻巧。",
       "注意左手在 E3+B3 与 B4 之间来回摆动的幅度，避免拍点重音过猛淹没右手笛音。",
@@ -1407,7 +1407,7 @@ export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "1853",
     eraOrStyle: "古典主义 / 浪漫主义经典钢琴曲",
-    detailedIntro: "作于 1853 年的《匈牙利狂想曲第十号》，是李斯特十九首匈牙利狂想曲中富于即兴华彩与民间舞曲气息的一部。\n\n开篇双手隔八度齐奏低音区的 B1 与 B2 音阶上行，宛如一声沉稳号令，随即引出自由斑斓的炫技乐段。",
+    detailedIntro: "作于 1853 年的《匈牙利狂想曲第十号》，是李斯特十九首匈牙利狂想曲中富有自由装饰乐段与民间舞曲色彩的一部。\n\n开篇双手隔八度齐奏低音区的 B1 与 B2 音阶上行，像一声沉稳的号令，随即引出自由舒展的炫技乐段。",
     practiceTips: [
       "开头双手同向从 B1、B2 上行音阶需高度整齐，靠指尖重心同步发力避免错拍。",
       "全曲音域横跨 E1 至 G♯7 且密度很高，快奏华彩段先降速练准音位再恢复奔放节奏。",
@@ -1441,7 +1441,7 @@ export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "1892",
     eraOrStyle: "古典主义 / 浪漫主义经典钢琴曲",
-    detailedIntro: "作于 1892 年的《降 b 小调间奏曲 Op.117 No.2》，属于勃拉姆斯晚年最静谧的钢琴小品集《三首间奏曲》。\n\n右手以 D♭5-C5-G♭4-C4 优美叹息式下行开篇，双手在 pp 至 p 的微弱力度间交织出连绵不断的分解音流。",
+    detailedIntro: "作于 1892 年的《降 b 小调间奏曲 Op.117 No.2》，属于勃拉姆斯晚年最静谧的钢琴小品集《三首间奏曲》。\n\n右手以 D♭5-C5-G♭4-C4 优美叹息式下行开篇，双手在 pp 至 p 的微弱力度间交替写出连贯的分解音流。",
     practiceTips: [
       "左手从低音 E♭2 跨至 F4 的宽广流动伴奏需轻柔贴键，衬托右手 D♭5 下行叹息。",
       "全曲动态始终收敛在 pp 与 p 之间，刻意练习指尖弱奏控制与 86 小节的呼吸连贯。",
@@ -1526,7 +1526,7 @@ export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "1892",
     eraOrStyle: "古典主义 / 浪漫主义经典钢琴曲",
-    detailedIntro: "阿尔贝尼兹 1892 年写定的《西班牙组曲：阿斯图里亚斯（传奇）Op.47 No.5》，是钢琴文献中最具辨识度的西班牙幻想曲之一。\n\n开篇右手稳定反复敲击 D4 作为持续音，左手则用 G3-D4-E♭4-C4 等单音勾勒出干脆利落的弗拉门戈式主题。",
+    detailedIntro: "阿尔贝尼兹 1892 年写定的《西班牙组曲：阿斯图里亚斯（传奇）Op.47 No.5》，是钢琴文献中最具辨识度的西班牙幻想曲之一。\n\n开篇右手稳定反复敲击 D4 作为持续音，左手则用 G3-D4-E♭4-C4 等单音弹出干脆利落的弗拉门戈式主题。",
     practiceTips: [
       "先练左手 G3-D4-E♭4-C4-D4-B♭3 旋律线条，让每颗拨弦感音符在右手 D4 反复音间清晰跳出。",
       "右手持续轻弹 D4 时善用指法轮指或手腕微振，避免前臂在 199 小节长跑中过早酸累。",
@@ -1628,7 +1628,7 @@ export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     },
     year: "1908",
     eraOrStyle: "古典主义 / 浪漫主义经典钢琴曲",
-    detailedIntro: "1908 年德彪西献给爱女的套曲《儿童乐园》中，第三首《儿童乐园：洋娃娃的小夜曲》轻巧而富童趣。\n\n全曲以近乎全篇的 pp 与 p 轻奏，开篇右手在 E4+B4 五度间重复拨弦，宛如小瓷偶在木箱里轻轻唱和。",
+    detailedIntro: "1908 年德彪西献给爱女的套曲《儿童乐园》中，第三首《儿童乐园：洋娃娃的小夜曲》轻巧而富童趣。\n\n全曲以近乎全篇的 pp 与 p 轻奏，开篇右手在 E4+B4 五度间重复拨弦，像小瓷偶在木箱里轻轻唱和。",
     practiceTips: [
       "开头重复出现的 E4+B4 空五度双音需轻盈弹跳，模仿拨奏弦乐而非呆板敲击。",
       "全曲共 123 小节且几乎全程轻声，控制好右手指尖贴键深度并巧用 152 次踏板换色。",
@@ -1664,7 +1664,7 @@ export const CLASSICAL_MORE_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     eraOrStyle: "古典主义 / 浪漫主义经典钢琴曲",
     detailedIntro: "作于 1844 年的《无词歌：晨歌 Op.62 No.4》，是门德尔松笔下短小轻快、满载晨光朝气的素描。\n\n前段在低音 G1+G2 八度托举下由双音和弦轻盈起伏，仅用 39 小节便画出一趟清新的早晨散步。",
     practiceTips: [
-      "开篇左手重复敲出 G1+G2 后忽然跨至高处 B4 接应，提前做好大跨度移位准备。",
+      "开篇左手重复敲出 G1+G2 后忽然跨向高音区 B4 接应，提前做好大跨度移位准备。",
       "全曲仅 39 小节却充满弹跳活力，保持 p 至 mp 轻盈指触，莫把复拍子弹得笨重。",
     ],
   },

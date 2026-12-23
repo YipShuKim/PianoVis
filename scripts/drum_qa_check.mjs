@@ -188,11 +188,44 @@ function runAudit() {
     if ('detailedIntroEn' in entry || 'practiceTipsEn' in entry) {
       errors.push(`${entry.id}: English prose must live only in drumMetaEn.ts`);
     }
+    if (!Array.isArray(entry.techniqueFocus) || entry.techniqueFocus.length === 0) {
+      errors.push(`${entry.id}: techniqueFocus must be a non-empty array`);
+    } else {
+      for (const tf of entry.techniqueFocus) {
+        const trimmed = typeof tf === 'string' ? tf.trim() : '';
+        if (trimmed.length < 2 || trimmed.length > 12) {
+          errors.push(`${entry.id}: techniqueFocus tag "${tf}" length ${trimmed.length} outside 2..12`);
+        }
+      }
+    }
     if (!entry.detailedIntro || entry.detailedIntro.length < 40) {
       errors.push(`${entry.id}: detailedIntro is missing or too short`);
     }
     if (!Array.isArray(entry.practiceTips) || entry.practiceTips.length < 3) {
       errors.push(`${entry.id}: practiceTips must contain at least 3 tips`);
+    }
+    const copyBlob = [
+      entry.description ?? '',
+      entry.detailedIntro ?? '',
+      ...(entry.techniqueFocus ?? []),
+      ...(entry.practiceTips ?? []),
+    ].join('\n');
+    for (const phrase of [
+      '至高无上',
+      '巅峰圣殿',
+      '试金石',
+      '奇幻魔力',
+      '一缕暖阳',
+      '巧夺天工',
+      '恒定节拍统御力',
+      '渐弱消融的微表情',
+      '天籁收束',
+      '摄人心魄',
+      '骨骼',
+    ]) {
+      if (copyBlob.includes(phrase)) {
+        errors.push(`${entry.id}: contains banned phrase "${phrase}"`);
+      }
     }
 
     seenIntroZh.push({ id: entry.id, text: entry.detailedIntro });

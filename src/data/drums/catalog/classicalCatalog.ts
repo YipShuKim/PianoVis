@@ -92,7 +92,7 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
     "techniqueFocus": [
       "疾速脉冲踩镲",
       "钢琴与鼓组强咬合",
-      "史诗级重音推进"
+      "强劲重音推进"
     ],
     "accentColor": "#c084fc",
     "previewNotes": [],
@@ -113,8 +113,8 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
     "detailedIntro": "Tonči Huljić / Maksim作品《克罗地亚狂想曲（摇滚版）》（Croatian Rhapsody (Rock Band)，2003）现代跨界狂想曲鼓谱整理自吉他社公开乐队总谱（tab/7413/）；该谱面（drm-cls-croatian-rhapsody）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 1395 个伴奏音符。《克罗地亚狂想曲（摇滚版）》采用 4/4 拍、速度 190 BPM，共 180 小节（约 3:47），收录 876 次击打并涵盖开镲、左吊镲、底鼓、军鼓等 4 种鼓件。《克罗地亚狂想曲（摇滚版）》在音乐表达上古典跨界摇滚要求高密度脉冲与钢琴主奏重拍毫秒级咬合。",
     "practiceTips": [
       "《克罗地亚狂想曲（摇滚版）》建议先以 70% 速度（约 133 BPM）放慢核对 4/4 拍下开镲、左吊镲、底鼓的起落，再逐步提速至 190 BPM。",
-      "练习《克罗地亚狂想曲（摇滚版）》第 1 至第 8 小节时可重点打磨疾速脉冲踩镲、钢琴与鼓组强咬合、史诗级重音推进，注意手腕自然回弹与肩部放松。",
-      "在《克罗地亚狂想曲（摇滚版）》中调适“伴奏音量”并切至鼓手视角，可借 Tonči Huljić / Maksim 原谱 1395 个伴奏音符提前预判史诗级重音推进。"
+      "练习《克罗地亚狂想曲（摇滚版）》第 1 至第 8 小节时可重点打磨疾速脉冲踩镲、钢琴与鼓组强咬合、强劲重音推进，注意手腕自然回弹与肩部放松。",
+      "在《克罗地亚狂想曲（摇滚版）》中调适“伴奏音量”并切至鼓手视角，可借 Tonči Huljić / Maksim 原谱 1395 个伴奏音符提前预判强劲重音推进。"
     ]
   },
   {
@@ -274,7 +274,7 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
     "popularityScore": 90,
     "year": "1880",
     "eraOrStyle": "浪漫主义交响打击",
-    "detailedIntro": "Pyotr Ilyich Tchaikovsky作品《1812 序曲》（1812 Overture，1880）浪漫主义交响打击鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Overture 1812 - Peter Tchaikovsky.mid.mid）；该谱面（drm-cls-overture-1812）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 5803 个伴奏音符。《1812 序曲》采用 4/4 拍、速度 60 BPM，共 197 小节（约 13:08），收录 574 次击打并涵盖左吊镲、底鼓、军鼓等 3 种鼓件。《1812 序曲》在音乐表达上浪漫主义交响打击乐拥有宽广动态范围与震撼的强弱对比。",
+    "detailedIntro": "Pyotr Ilyich Tchaikovsky作品《1812 序曲》（1812 Overture，1880）浪漫主义交响打击鼓谱整理自thewildwestmidis 公开多轨 MIDI 档案（Overture 1812 - Peter Tchaikovsky.mid.mid）；该谱面（drm-cls-overture-1812）完整保留真实鼓轨的力度层次与加花过门，并同步提取同一份原谱中的 5803 个伴奏音符。《1812 序曲》采用 4/4 拍、速度 60 BPM，共 197 小节（约 13:08），收录 574 次击打并涵盖左吊镲、底鼓、军鼓等 3 种鼓件。《1812 序曲》在音乐表达上浪漫主义交响打击乐拥有宽广动态范围与强烈的强弱对比。",
     "practiceTips": [
       "《1812 序曲》建议先以 70% 速度（约 42 BPM）放慢核对 4/4 拍下左吊镲、底鼓、军鼓的起落，再逐步提速至 60 BPM。",
       "练习《1812 序曲》第 1 至第 8 小节时可重点打磨宏大交响打击层次、极强极弱动态跨度、军鼓滚奏张力，注意手腕自然回弹与肩部放松。",

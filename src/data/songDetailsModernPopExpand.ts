@@ -195,7 +195,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "1986",
     "eraOrStyle": "新世纪器乐钢琴独奏",
-    "detailedIntro": "《喜悦》（Delight）源自日本新世纪作曲家喜多郎 1986 年专辑《Tenku》，钢琴版本保留了原作宽广宁静的东方意境。\n\n全曲以 G 大调、66 BPM 的从容速度行进，右手清亮的主题与左手舒展的和声交织出清晨般的明媚感。",
+    "detailedIntro": "《喜悦》（Delight）源自日本新世纪作曲家喜多郎 1986 年专辑《Tenku》，钢琴版本保留了原作宽广宁静的东方意境。\n\n全曲以 G 大调、66 BPM 的从容速度行进，右手清亮的主题与左手舒展的和声配合出清晨般的明朗感。",
     "practiceTips": [
       "注意 G 大调 F♯ 升音的准确位置，旋律大跳时提前预判手位。",
       "保持柔和均匀的踏板深度，营造开阔共鸣的声场。"
@@ -255,7 +255,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "2007",
     "eraOrStyle": "电影原声钢琴独奏",
-    "detailedIntro": "《First Kiss》是电影《不能说的秘密》（2007）中极具代表性的浪漫钢琴独奏配乐。\n\nD 大调的两个升号带来明亮而温暖的色彩，65 BPM 的慢板配合柔和的延音踏板，将初恋的温柔氛围娓娓道来。",
+    "detailedIntro": "《First Kiss》是电影《不能说的秘密》（2007）中极具代表性的浪漫钢琴独奏配乐。\n\nD 大调的两个升号带来明亮而温暖的色彩，65 BPM 的慢板配合柔和的延音踏板，保持温和舒缓的叙述感。",
     "practiceTips": [
       "熟悉 D 大调 F♯ 与 C♯ 位置，保持左右手和声连接的圆润流畅。",
       "注意中段力度渐强后的自然回落，避免情绪突然中断。"
@@ -355,10 +355,10 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "2016",
     "eraOrStyle": "动画电影原声钢琴独奏",
-    "detailedIntro": "《黄昏之时》（Katawaredoki）是动画电影《你的名字。》（2016）中最具代表性的纯钢琴独奏原声之一。\n\nC 大调、65 BPM 的舒缓慢板中，右手清澈的旋律宛如暮色微风，尾声留白悠长而充满诗意。",
+    "detailedIntro": "《黄昏之时》（Katawaredoki）是动画电影《你的名字。》（2016）中最具代表性的纯钢琴独奏原声之一。\n\nC 大调、65 BPM 的舒缓慢板中，右手清澈的旋律轻柔舒缓，尾声留白悠长克制。",
     "practiceTips": [
       "极慢速下需格外关注音色的柔和与连贯，指尖触键避免生硬。",
-      "每个乐句句尾适当渐弱，配合踏板营造黄昏的空灵余韵。"
+      "每个乐句句尾适当渐弱，配合踏板保留黄昏般的安静余韵。"
     ]
   },
   "ost-piano-greenery-rain": {
@@ -395,7 +395,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "1970",
     "eraOrStyle": "经典欧美流行钢琴",
-    "detailedIntro": "《顺其自然》（Let It Be）是披头士乐队 1970 年发行的传世名曲，原曲即以保罗·麦卡特尼温暖厚实的钢琴和弦开篇。\n\nC 大调经典的 I–V–vi–IV 和声进行庄重而慰藉人心，是流行钢琴入门与进阶的必弹曲目。",
+    "detailedIntro": "《顺其自然》（Let It Be）是披头士乐队 1970 年发行的经典歌曲，原曲即以保罗·麦卡特尼温暖厚实的钢琴和弦开篇。\n\nC 大调经典的 I–V–vi–IV 和声进行庄重而慰藉人心，是流行钢琴入门与进阶的必弹曲目。",
     "practiceTips": [
       "右手和弦与旋律融合弹奏时，注意用小指和无名指突出最上方的歌唱音。",
       "保持稳健的柱式和弦律动，不要在副歌处急躁加速。"
@@ -415,7 +415,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "1965",
     "eraOrStyle": "经典欧美流行钢琴",
-    "detailedIntro": "《昨日》（Yesterday）由保罗·麦卡特尼创作于 1965 年，是流行音乐史上被翻唱次数最多的经典之一。\n\n钢琴独奏版采用 F 大调（一个降号），以简洁清晰的织体勾勒出如民谣般纯朴而感伤的旋律。",
+    "detailedIntro": "《昨日》（Yesterday）由保罗·麦卡特尼创作于 1965 年，是流行音乐史上被翻唱次数最多的经典之一。\n\n钢琴独奏版采用 F 大调（一个降号），以简洁清晰的织体呈现朴素略带感伤的民谣旋律。",
     "practiceTips": [
       "注意 F 大调的 B♭ 降音，右手下行经过音需圆滑衔接。",
       "篇幅精简，适合重点打磨每个乐句的强弱对比与呼吸感。"
@@ -435,7 +435,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "1968",
     "eraOrStyle": "经典欧美流行钢琴",
-    "detailedIntro": "《黑鸟》（Blackbird）收录于披头士乐队 1968 年经典专辑《The Beatles》（白色专辑），原曲以细腻的指弹分解声部闻名。\n\n改编为钢琴独奏后，C 大调上交错流动的声部依然保留了轻快飞翔的田园诗意。",
+    "detailedIntro": "《黑鸟》（Blackbird）收录于披头士乐队 1968 年经典专辑《The Beatles》（白色专辑），原曲以细腻的指弹分解声部闻名。\n\n改编为钢琴独奏后，C 大调上交错流动的声部依然保留了轻快明朗的田园气息。",
     "practiceTips": [
       "注意左右手声部交替时的音色统一，保持轻盈跳跃的线条感。",
       "全曲节奏紧凑明快，练习时先对齐双手切分拍点。"
@@ -478,7 +478,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     "detailedIntro": "《今夜感受我的爱》（Can You Feel the Love Tonight）由埃尔顿·约翰作曲、蒂姆·莱斯作词，荣获 1994 年奥斯卡最佳原创歌曲奖。\n\n钢琴版采用温暖醇厚的 B♭ 大调，副歌宽广的旋律线配合饱满和弦，极具画面感。",
     "practiceTips": [
       "B♭ 大调包含两个降号，提前练熟主歌到副歌的左手指法转换。",
-      "副歌高潮处保持和弦声部整齐下键，让主旋律在最高音清晰绽放。"
+      "副歌高潮处保持和弦声部整齐下键，让主旋律在最高音清晰突出。"
     ]
   },
   "pop-ext-sorry-hardest-word": {
@@ -495,7 +495,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "1976",
     "eraOrStyle": "经典欧美流行钢琴",
-    "detailedIntro": "《抱歉是最难说出口的词》（Sorry Seems to Be the Hardest Word）是埃尔顿·约翰 1976 年的经典钢琴情歌。\n\n乐曲以 d 小调深沉叹息般的低音下行展开，右手精致的填充音符与主旋律交织，极具戏剧感染力。",
+    "detailedIntro": "《抱歉是最难说出口的词》（Sorry Seems to Be the Hardest Word）是埃尔顿·约翰 1976 年的经典钢琴情歌。\n\n乐曲以 d 小调深沉叹息般的低音下行展开，右手细腻的填充音符与主旋律呼应，极具戏剧感染力。",
     "practiceTips": [
       "主歌左手半音下行低音线是全曲灵魂，需弹出沉稳连贯的线条感。",
       "右手切分旋律注意与左手稳健的四分音符对齐，不要抢拍。"
@@ -515,7 +515,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "1973",
     "eraOrStyle": "经典欧美流行钢琴",
-    "detailedIntro": "《再见黄砖路》（Goodbye Yellow Brick Road）是埃尔顿·约翰 1973 年职业生涯巅峰专辑的同名金曲。\n\n本独奏编配采用 C 大调，流畅地再现了标志性的钢琴前奏与高亢开阔的副歌轮廓。",
+    "detailedIntro": "《再见黄砖路》（Goodbye Yellow Brick Road）是埃尔顿·约翰 1973 年代表专辑的同名金曲。\n\n本独奏编配采用 C 大调，流畅地再现了标志性的钢琴前奏与高亢开阔的副歌轮廓。",
     "practiceTips": [
       "前奏和声转换较快，先单练左手低音走向，再合上右手旋律。",
       "副歌部分注意气息连贯，保持 120 BPM 的明快推进感。"
@@ -655,7 +655,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "1964",
     "eraOrStyle": "经典欧美民谣流行钢琴",
-    "detailedIntro": "《寂静之声》（The Sound of Silence）是美国民谣二重唱西蒙与加芬克尔 1964 年的传世名曲。\n\n钢琴独奏版采用五个降号的 D♭ 大调，浑厚温润的黑键音色赋予这段家喻户晓的旋律更深沉的叙事张力。",
+    "detailedIntro": "《寂静之声》（The Sound of Silence）是美国民谣二重唱西蒙与加芬克尔 1964 年的经典民谣。\n\n钢琴独奏版采用五个降号的 D♭ 大调，浑厚温润的黑键音色让这段熟知旋律更显沉稳。",
     "practiceTips": [
       "五个降号黑键较多，先慢速熟悉降 D 大调音阶与和弦指法。",
       "右手旋律保持内敛深沉的歌唱性，左手分解伴奏均匀平稳。"
@@ -675,7 +675,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "2021",
     "eraOrStyle": "当代欧美流行抒情钢琴",
-    "detailedIntro": "《温柔待我》（Easy on Me）是英国歌手阿黛尔 2021 年专辑《30》的首支主打单曲，整首作品以纯粹的钢琴伴奏贯穿全曲。\n\nC 大调、72 BPM 的从容行板配合饱满的柱式和弦，将副歌宽广深情的旋律张力展现得淋漓尽致。",
+    "detailedIntro": "《温柔待我》（Easy on Me）是英国歌手阿黛尔 2021 年专辑《30》的首支主打单曲，整首作品以纯粹的钢琴伴奏贯穿全曲。\n\nC 大调、72 BPM 的从容行板配合饱满的柱式和弦，将副歌宽广深情的旋律张力展现得饱满清晰。",
     "practiceTips": [
       "前奏简洁的分解与柱式和弦需弹出呼吸感，不可机械死板。",
       "副歌高音区注意音量控制与情感递进，展现饱满的戏剧张力。"
@@ -795,7 +795,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "2012",
     "eraOrStyle": "当代欧美流行钢琴",
-    "detailedIntro": "《回忆太清晰》（All Too Well）出自泰勒·斯威夫特 2012 年专辑《Red》，被公认为她最具叙事深度的代表作之一。\n\nC 大调经典的四和弦进行在 93 BPM 下稳步推进，随着回忆层层加深，织体也从清淡走向饱满炽烈。",
+    "detailedIntro": "《回忆太清晰》（All Too Well）出自泰勒·斯威夫特 2012 年专辑《Red》，被公认为她最具叙事深度的代表作之一。\n\nC 大调经典的四和弦进行在 93 BPM 下稳步推进，随着回忆层层加深，织体也从清淡逐步走向饱满强烈。",
     "practiceTips": [
       "随着段落推进逐步增加左手低音厚度，展现情绪递进的层次感。",
       "桥段高潮处保持和声清晰，每小节更换一次踏板。"
@@ -835,7 +835,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
     },
     "year": "2020",
     "eraOrStyle": "当代华语民谣流行钢琴",
-    "detailedIntro": "《漠河舞厅》是独立音乐人柳爽 2020 年创作的叙事民谣，凭借真挚动人的故事背景风靡全网。\n\n钢琴版在 C 大调、71 BPM 的舒缓速度中娓娓道来，华尔兹般的怀旧气质与副歌的深情倾诉融为一体。",
+    "detailedIntro": "《漠河舞厅》是独立音乐人柳爽 2020 年创作的叙事民谣，凭借真挚动人的故事背景风靡全网。\n\n钢琴版在 C 大调、71 BPM 下从容推进，华尔兹般的怀旧气质与副歌的深情倾诉融为一体。",
     "practiceTips": [
       "主歌如诉如泣，右手弹奏时可模仿人声的微弱呼吸与顿挫。",
       "副歌进入后适当加深左手低音，增强情感的厚重感。"

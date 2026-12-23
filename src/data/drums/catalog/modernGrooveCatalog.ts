@@ -89,7 +89,7 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
     "description": "Magenta GMD · Drummer 1《爵士圆舞曲实录（3/4 Jazz）》真实开源鼓谱，3/4 拍 · 120 BPM · 333 次击打。",
     "techniqueFocus": [
       "三拍子摇摆律动",
-      "左手comping细腻鬼音",
+      "左手细腻鬼音伴奏",
       "柔和踏板踩镲"
     ],
     "accentColor": "#34d399",

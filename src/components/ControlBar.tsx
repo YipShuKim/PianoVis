@@ -34,6 +34,11 @@ import {
   getBeatsPerMeasure,
   MUSIC_TERM_LABELS,
 } from '../utils/musicTheory';
+import {
+  computePlaybackProgressRatio,
+  createControlBarProgressSyncState,
+  syncControlBarProgressDom,
+} from '../utils/playbackDomSync';
 
 const WAVEFORM_BARS = 120;
 const WAVEFORM_SVG_W = 1000;
@@ -150,47 +155,30 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   const draggingRef = useRef(false);
   const [dragging, setDragging] = useState(false);
 
-  const initialRatio =
-    snapshot.totalBeats > 0
-      ? Math.max(0, Math.min(1, snapshot.currentBeat / snapshot.totalBeats))
-      : 0;
+  const initialRatio = computePlaybackProgressRatio(
+    snapshot.currentBeat,
+    snapshot.totalBeats,
+  );
   const initialPct = initialRatio * 100;
 
   useEffect(() => {
     if (!progressUpdaterRef) return;
-    let lastPctStep = -1;
-    let lastTimeSecInt = -1;
-    let lastAriaSec = -1;
+    const syncState = createControlBarProgressSyncState();
 
     const applyProgress = (beat: number, timeSec: number, totalBeats: number) => {
-      const ratio =
-        totalBeats > 0 ? Math.max(0, Math.min(1, beat / totalBeats)) : 0;
-      const pctStep = Math.round(ratio * 10000); // 0.01% resolution for stepless scrubbing
-      if (pctStep !== lastPctStep) {
-        lastPctStep = pctStep;
-        const pct = pctStep / 100;
-        if (fillRef.current) {
-          fillRef.current.style.clipPath = `inset(0 ${(100 - pct).toFixed(2)}% 0 0)`;
-        }
-        if (thumbCarrierRef.current) {
-          thumbCarrierRef.current.style.transform = `translate3d(${pct.toFixed(2)}%, 0, 0)`;
-        }
-      }
-
-      const secInt = Math.max(0, Math.floor(timeSec));
-      if (secInt !== lastTimeSecInt) {
-        lastTimeSecInt = secInt;
-        if (currentTimeRef.current) {
-          currentTimeRef.current.textContent = formatTime(timeSec);
-        }
-      }
-
-      if (secInt !== lastAriaSec) {
-        lastAriaSec = secInt;
-        if (trackRef.current) {
-          trackRef.current.setAttribute('aria-valuenow', String(Math.round(beat * 10) / 10));
-        }
-      }
+      syncControlBarProgressDom(
+        {
+          fillEl: fillRef.current,
+          thumbCarrierEl: thumbCarrierRef.current,
+          currentTimeEl: currentTimeRef.current,
+          trackEl: trackRef.current,
+        },
+        syncState,
+        beat,
+        timeSec,
+        totalBeats,
+        formatTime,
+      );
     };
 
     progressUpdaterRef.current = applyProgress;

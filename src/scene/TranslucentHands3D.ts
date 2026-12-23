@@ -219,6 +219,10 @@ export class TranslucentHands3D {
     return this.ensureRenderer().getAuditKinematics();
   }
 
+  public getAuditGpuMatrices() {
+    return this.ensureRenderer().getAuditGpuMatrices();
+  }
+
   public dispose(): void {
     if (this._renderer) {
       this._renderer.dispose();

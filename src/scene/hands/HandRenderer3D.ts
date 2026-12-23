@@ -3769,6 +3769,114 @@ export class HandRenderer3D {
     };
   }
 
+  /**
+   * Read-only GPU matrix truth probe (never calls updateMatrixWorld or skeleton.update).
+   * Exposes the exact palmGroup.matrixWorld, bone.matrixWorld, and skeleton.boneMatrices
+   * buffers consumed by WebGLRenderer so E2E audits cannot be fooled by CPU shadow fields.
+   */
+  public getAuditGpuMatrices() {
+    const reconstructBoneWorldPos = (
+      skel: THREE.Skeleton,
+      boneIdx: number,
+    ): [number, number, number] | null => {
+      const bm = skel.boneMatrices;
+      const inv = skel.boneInverses[boneIdx];
+      if (!bm || !inv || boneIdx < 0 || (boneIdx + 1) * 16 > bm.length) return null;
+      const base = boneIdx * 16;
+      let nonZero = false;
+      for (let k = 0; k < 16; k++) {
+        if (bm[base + k] !== 0) {
+          nonZero = true;
+          break;
+        }
+      }
+      if (!nonZero) return null;
+      const matBone = new THREE.Matrix4().fromArray(bm, base);
+      const matBind = inv.clone().invert();
+      matBone.multiply(matBind);
+      const e = matBone.elements;
+      return [e[12], e[13], e[14]];
+    };
+
+    const readHand = (rig: HandRig) => {
+      const m = rig.palmGroup.matrixWorld.elements;
+      const palmMatrixWorld = Array.from(m);
+      const palmMatrixWorldPos: [number, number, number] = [m[12], m[13], m[14]];
+
+      let skinnedMesh: THREE.SkinnedMesh | null = null;
+      if (rig.armature) {
+        rig.armature.traverse((obj) => {
+          const sm = obj as THREE.SkinnedMesh;
+          if (sm.isSkinnedMesh && sm.skeleton) {
+            if (!skinnedMesh || obj.name.startsWith('HandGlass_')) {
+              skinnedMesh = sm;
+            }
+          }
+        });
+      }
+
+      const skeleton = skinnedMesh ? (skinnedMesh as THREE.SkinnedMesh).skeleton : null;
+      let wristBoneWorldPos: [number, number, number] | null = null;
+      let boneMatrixPalmPos: [number, number, number] | null = null;
+      let boneMatricesChecksum: string | null = null;
+      const tipWorldFromSkeleton: Array<{
+        finger: number;
+        boneWorld: [number, number, number];
+        boneMatrixWorld: [number, number, number] | null;
+      }> = [];
+
+      if (skeleton) {
+        const wristIdx = skeleton.bones.findIndex((b) => b.name === 'wrist');
+        if (wristIdx >= 0) {
+          const we = skeleton.bones[wristIdx].matrixWorld.elements;
+          wristBoneWorldPos = [we[12], we[13], we[14]];
+          boneMatrixPalmPos = reconstructBoneWorldPos(skeleton, wristIdx);
+        }
+
+        if (skeleton.boneMatrices && skeleton.boneMatrices.length > 0) {
+          let h1 = 0x811c9dc5;
+          let h2 = 0x9e3779b9;
+          const count = Math.min(skeleton.bones.length * 16, skeleton.boneMatrices.length);
+          for (let i = 0; i < count; i++) {
+            const q = Math.round(skeleton.boneMatrices[i] * 10000) | 0;
+            h1 = Math.imul(h1 ^ q, 0x01000193) >>> 0;
+            h2 = Math.imul(h2 ^ (q + i), 0x85ebca6b) >>> 0;
+          }
+          boneMatricesChecksum = `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+        }
+
+        for (const ch of rig.chains) {
+          const tipBone = ch.bones[3];
+          const te = tipBone.matrixWorld.elements;
+          const tipIdx = skeleton.bones.indexOf(tipBone);
+          tipWorldFromSkeleton.push({
+            finger: ch.finger,
+            boneWorld: [te[12], te[13], te[14]],
+            boneMatrixWorld: tipIdx >= 0 ? reconstructBoneWorldPos(skeleton, tipIdx) : null,
+          });
+        }
+      }
+
+      return {
+        loaded: rig.loaded,
+        visible: rig.palmGroup.visible && !rig.lastMuted,
+        palmMatrixWorld,
+        palmMatrixWorldPos,
+        wristBoneWorldPos,
+        boneMatrixPalmPos,
+        boneMatricesChecksum,
+        boneTextureAllocated: Boolean(skeleton?.boneTexture),
+        boneCount: skeleton ? skeleton.bones.length : 0,
+        tipWorldFromSkeleton,
+      };
+    };
+
+    return {
+      left: readHand(this.leftRig),
+      right: readHand(this.rightRig),
+    };
+  }
+
   public dispose(): void {
     this.overlays.dispose();
     for (const rig of [this.leftRig, this.rightRig]) {

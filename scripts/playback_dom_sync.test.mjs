@@ -1,0 +1,959 @@
+/**
+ * L2: Production DOM synchronization tests for playback indicators:
+ *  - SheetMusicView playhead synchronization (cold start / no NaN swallow, +0.02 beat
+ *    micro-steps, forward seek, rewind to 0, mode-switch remount, container resize re-render)
+ *  - ControlBar progress waveform fill & thumb carrier alignment (< 0.5% error across seeks,
+ *    micro-steps, clamping, and rewind to 0 — compatible with both clipPath and counter-translate)
+ *  - FpsMonitorBadge mount race (3D stage emitting active:true before badge mounts must not
+ *    stall in power-saving idle state; pausing sleeps with 0 rAF; resuming wakes cleanly)
+ *
+ * Mounts the real React components from `src/components/*.tsx` via `react-dom/client` on a
+ * deterministic Node DOM shim so regressions inside component code (such as `65ea1ab`'s
+ * `lastPlayheadPx = Number.NaN` deadlock or `renderActive = false` mount race) fail red
+ * immediately even without relying on helper-only unit tests.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+// Keep scheduler timers/MessagePorts from pinning the Node test process open after tests finish
+const createdMessagePorts = [];
+if (typeof globalThis.MessageChannel === 'function') {
+  const NativeMessageChannel = globalThis.MessageChannel;
+  globalThis.MessageChannel = class TrackedMessageChannel extends NativeMessageChannel {
+    constructor() {
+      super();
+      createdMessagePorts.push(this.port1, this.port2);
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Deterministic minimal DOM + rAF + ResizeObserver harness for react-dom/client
+// ---------------------------------------------------------------------------
+class FakeEvent {
+  constructor(type, init = {}) {
+    this.type = type;
+    this.detail = init.detail;
+    this.bubbles = Boolean(init.bubbles);
+    this.cancelable = Boolean(init.cancelable);
+    this.defaultPrevented = false;
+  }
+  initEvent(type, bubbles = false, cancelable = false) {
+    this.type = type;
+    this.bubbles = Boolean(bubbles);
+    this.cancelable = Boolean(cancelable);
+  }
+  preventDefault() {
+    this.defaultPrevented = true;
+  }
+  stopPropagation() {}
+}
+
+class EventTargetBase {
+  constructor() {
+    this._listeners = new Map();
+  }
+  addEventListener(type, fn) {
+    if (!this._listeners.has(type)) this._listeners.set(type, new Set());
+    this._listeners.get(type).add(fn);
+  }
+  removeEventListener(type, fn) {
+    this._listeners.get(type)?.delete(fn);
+  }
+  dispatchEvent(ev) {
+    const set = this._listeners.get(ev.type);
+    if (set) {
+      for (const fn of [...set]) fn.call(this, ev);
+    }
+    return !ev.defaultPrevented;
+  }
+}
+
+class FakeStyle {
+  constructor() {
+    this._map = new Map();
+  }
+  setProperty(k, v) {
+    const str = String(v);
+    this._map.set(k, str);
+    this[k] = str;
+  }
+  removeProperty(k) {
+    this._map.delete(k);
+    delete this[k];
+  }
+  getPropertyValue(k) {
+    return this._map.get(k) ?? '';
+  }
+}
+
+class FakeNode extends EventTargetBase {
+  constructor(nodeType, nodeName, ownerDocument) {
+    super();
+    this.nodeType = nodeType;
+    this.nodeName = nodeName;
+    this.ownerDocument = ownerDocument;
+    this.parentNode = null;
+    this.childNodes = [];
+  }
+  get firstChild() {
+    return this.childNodes[0] ?? null;
+  }
+  get lastChild() {
+    return this.childNodes[this.childNodes.length - 1] ?? null;
+  }
+  get nextSibling() {
+    if (!this.parentNode) return null;
+    const i = this.parentNode.childNodes.indexOf(this);
+    return i >= 0 ? (this.parentNode.childNodes[i + 1] ?? null) : null;
+  }
+  appendChild(child) {
+    if (child.parentNode) child.parentNode.removeChild(child);
+    child.parentNode = this;
+    this.childNodes.push(child);
+    return child;
+  }
+  insertBefore(child, ref) {
+    if (!ref) return this.appendChild(child);
+    if (child.parentNode) child.parentNode.removeChild(child);
+    const idx = this.childNodes.indexOf(ref);
+    if (idx < 0) return this.appendChild(child);
+    child.parentNode = this;
+    this.childNodes.splice(idx, 0, child);
+    return child;
+  }
+  removeChild(child) {
+    const idx = this.childNodes.indexOf(child);
+    if (idx >= 0) {
+      this.childNodes.splice(idx, 1);
+      child.parentNode = null;
+    }
+    return child;
+  }
+}
+
+class FakeText extends FakeNode {
+  constructor(text, doc) {
+    super(3, '#text', doc);
+    this._val = String(text);
+  }
+  get nodeValue() {
+    return this._val;
+  }
+  set nodeValue(v) {
+    this._val = String(v);
+  }
+  get textContent() {
+    return this._val;
+  }
+  set textContent(v) {
+    this._val = String(v);
+  }
+}
+
+class FakeElement extends FakeNode {
+  constructor(tagName, doc, ns = 'http://www.w3.org/1999/xhtml') {
+    super(1, tagName.toUpperCase(), doc);
+    this.tagName = this.nodeName;
+    this.namespaceURI = ns;
+    this.attributes = new Map();
+    this.dataset = {};
+    this.style = new FakeStyle();
+    this.clientWidth = 1280;
+    this.clientHeight = 280;
+    this.scrollWidth = 9600;
+    this.scrollLeft = 0;
+    this.classList = {
+      add: (...cls) => {
+        const s = new Set((this.className || '').split(/\s+/).filter(Boolean));
+        for (const c of cls) s.add(c);
+        this.className = [...s].join(' ');
+      },
+      remove: (...cls) => {
+        const s = new Set((this.className || '').split(/\s+/).filter(Boolean));
+        for (const c of cls) s.delete(c);
+        this.className = [...s].join(' ');
+      },
+      toggle: (c, force) => {
+        const s = new Set((this.className || '').split(/\s+/).filter(Boolean));
+        const has = s.has(c);
+        const next = force === undefined ? !has : Boolean(force);
+        if (next) s.add(c);
+        else s.delete(c);
+        this.className = [...s].join(' ');
+        return next;
+      },
+      contains: (c) => (this.className || '').split(/\s+/).includes(c),
+    };
+  }
+  get className() {
+    return this.attributes.get('class') ?? '';
+  }
+  set className(v) {
+    this.attributes.set('class', String(v));
+  }
+  get title() {
+    return this.attributes.get('title') ?? '';
+  }
+  set title(v) {
+    this.attributes.set('title', String(v));
+  }
+  setAttribute(k, v) {
+    this.attributes.set(k, String(v));
+  }
+  setAttributeNS(_ns, k, v) {
+    this.attributes.set(k, String(v));
+  }
+  getAttribute(k) {
+    return this.attributes.has(k) ? this.attributes.get(k) : null;
+  }
+  removeAttribute(k) {
+    this.attributes.delete(k);
+  }
+  get textContent() {
+    return this.childNodes.map((c) => c.textContent ?? '').join('');
+  }
+  set textContent(v) {
+    this.childNodes = [new FakeText(v, this.ownerDocument)];
+  }
+  getBoundingClientRect() {
+    return {
+      left: 0,
+      top: 0,
+      width: this.clientWidth,
+      height: this.clientHeight,
+      right: this.clientWidth,
+      bottom: this.clientHeight,
+    };
+  }
+  querySelectorAll(selector) {
+    const parts = selector.trim().split(/\s+/);
+    const matchesSimple = (el, sel) => {
+      const tokens = sel.match(/([.#]?[^.#]+)/g) || [];
+      for (const tok of tokens) {
+        if (tok.startsWith('.')) {
+          if (!el.classList.contains(tok.slice(1))) return false;
+        } else if (tok.startsWith('#')) {
+          if (el.getAttribute('id') !== tok.slice(1)) return false;
+        } else if (el.tagName !== tok.toUpperCase()) {
+          return false;
+        }
+      }
+      return true;
+    };
+    const matchesChain = (el) => {
+      if (!matchesSimple(el, parts[parts.length - 1])) return false;
+      let cur = el.parentNode;
+      for (let i = parts.length - 2; i >= 0; i--) {
+        let found = false;
+        while (cur && cur.nodeType === 1) {
+          if (matchesSimple(cur, parts[i])) {
+            found = true;
+            cur = cur.parentNode;
+            break;
+          }
+          cur = cur.parentNode;
+        }
+        if (!found) return false;
+      }
+      return true;
+    };
+    const out = [];
+    const walk = (n) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 1) {
+          if (matchesChain(c)) out.push(c);
+          walk(c);
+        }
+      }
+    };
+    walk(this);
+    return out;
+  }
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+  focus() {}
+}
+
+class FakeDocument extends FakeNode {
+  constructor() {
+    super(9, '#document', null);
+    this.ownerDocument = this;
+    this.hidden = false;
+    this.documentElement = new FakeElement('html', this);
+    this.body = new FakeElement('body', this);
+    this.documentElement.appendChild(this.body);
+    this.defaultView = null;
+  }
+  createElement(tag) {
+    return new FakeElement(tag, this);
+  }
+  createElementNS(ns, tag) {
+    return new FakeElement(ns === 'http://www.w3.org/2000/svg' ? tag : tag, this, ns);
+  }
+  createTextNode(text) {
+    return new FakeText(text, this);
+  }
+  createEvent() {
+    return new FakeEvent('');
+  }
+}
+
+// Shared controllable clock, rAF queue, and ResizeObserver registry
+let fakeNowMs = 1000;
+const rafQueue = new Map();
+let nextRafId = 1;
+const resizeObservers = new Set();
+
+class FakeResizeObserver {
+  constructor(cb) {
+    this.cb = cb;
+    this.targets = new Set();
+  }
+  observe(el) {
+    this.targets.add(el);
+    resizeObservers.add(this);
+  }
+  unobserve(el) {
+    this.targets.delete(el);
+  }
+  disconnect() {
+    this.targets.clear();
+    resizeObservers.delete(this);
+  }
+  trigger(el, width, height) {
+    if (!this.targets.has(el)) return;
+    el.clientWidth = width;
+    el.clientHeight = height;
+    this.cb([
+      {
+        target: el,
+        contentRect: { width, height, x: 0, y: 0, top: 0, left: 0, right: width, bottom: height },
+      },
+    ]);
+  }
+}
+
+function flushNextRaf(stepMs = 16.6667) {
+  fakeNowMs += stepMs;
+  const entries = [...rafQueue.entries()];
+  rafQueue.clear();
+  for (const [, cb] of entries) {
+    cb(fakeNowMs);
+  }
+  return entries.length;
+}
+
+function triggerResizeOnElement(el, width, height) {
+  for (const ro of [...resizeObservers]) {
+    if (ro.targets.has(el)) {
+      ro.trigger(el, width, height);
+    }
+  }
+}
+
+const doc = new FakeDocument();
+const win = Object.assign(new EventTargetBase(), {
+  document: doc,
+  navigator: { userAgent: 'node-test' },
+  HTMLElement: FakeElement,
+  HTMLIFrameElement: class {},
+  Element: FakeElement,
+  Node: FakeNode,
+  Event: FakeEvent,
+  CustomEvent: FakeEvent,
+  requestAnimationFrame: (cb) => {
+    const id = nextRafId++;
+    rafQueue.set(id, cb);
+    return id;
+  },
+  cancelAnimationFrame: (id) => {
+    rafQueue.delete(id);
+  },
+  setTimeout: (fn, ms) => {
+    const t = setTimeout(fn, ms);
+    t.unref?.();
+    return t;
+  },
+  clearTimeout,
+  ResizeObserver: FakeResizeObserver,
+  localStorage: { getItem: () => null, setItem: () => {} },
+  matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+});
+doc.defaultView = win;
+
+globalThis.window = win;
+globalThis.document = doc;
+Object.defineProperty(globalThis, 'navigator', { value: win.navigator, configurable: true });
+globalThis.HTMLElement = FakeElement;
+globalThis.HTMLIFrameElement = win.HTMLIFrameElement;
+globalThis.Element = FakeElement;
+globalThis.Node = FakeNode;
+globalThis.Event = FakeEvent;
+globalThis.CustomEvent = FakeEvent;
+globalThis.ResizeObserver = FakeResizeObserver;
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.performance = {
+  ...globalThis.performance,
+  now: () => fakeNowMs,
+};
+
+// Bundle real production components (and playbackDomSync when present on the branch)
+async function loadUiModules() {
+  const hasHelperFile = fs.existsSync(path.join(ROOT, 'src/utils/playbackDomSync.ts'));
+  const tmpOut = path.join(
+    os.tmpdir(),
+    `pianovis-l2-dom-${process.pid}-${Date.now()}.mjs`,
+  );
+  try {
+    await build({
+      absWorkingDir: ROOT,
+      stdin: {
+        resolveDir: path.join(ROOT, 'src'),
+        contents: `
+          export { default as React, act } from 'react';
+          export { createRoot } from 'react-dom/client';
+          export { SheetMusicView } from './components/SheetMusicView';
+          export { ControlBar } from './components/ControlBar';
+          export { FpsMonitorBadge } from './components/FpsMonitorBadge';
+          export { AppPreferencesProvider } from './i18n';
+          export { formatTime } from './utils/musicTheory';
+          ${hasHelperFile ? "export * as playbackDomSync from './utils/playbackDomSync';" : 'export const playbackDomSync = null;'}
+        `,
+      },
+      bundle: true,
+      write: true,
+      outfile: tmpOut,
+      format: 'esm',
+      platform: 'node',
+      banner: {
+        js: `import { createRequire } from "node:module"; const require = createRequire(${JSON.stringify(path.join(ROOT, 'package.json'))});`,
+      },
+    });
+    return await import(pathToFileURL(tmpOut).href);
+  } finally {
+    if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut);
+  }
+}
+
+const ui = await loadUiModules();
+const { React, act, createRoot } = ui;
+
+function parseTranslate3dX(transformStr, unit = 'px') {
+  assert.ok(
+    typeof transformStr === 'string' && transformStr.length > 0,
+    `Expected non-empty transform string, got ${JSON.stringify(transformStr)}`,
+  );
+  const re = new RegExp(`translate3d\\(\\s*([+-]?[0-9]+(?:\\.[0-9]+)?)${unit}\\s*,`);
+  const m = transformStr.match(re);
+  assert.ok(m, `Could not parse translate3d X (${unit}) from "${transformStr}"`);
+  const val = Number(m[1]);
+  assert.ok(Number.isFinite(val), `Parsed non-finite translate3d X from "${transformStr}"`);
+  return val;
+}
+
+function parseControlBarPlayedPct(fillEl, fillInnerEl) {
+  const clip = fillEl.style.clipPath || '';
+  const clipMatch = clip.match(/inset\(\s*0(?:px|%)?\s+([+-]?[0-9]+(?:\.[0-9]+)?)%\s+0(?:px|%)?\s+0(?:px|%)?\s*\)/);
+  if (clipMatch) {
+    return 100 - Number(clipMatch[1]);
+  }
+  const transform = fillEl.style.transform || '';
+  const shiftPct = parseTranslate3dX(transform, '%');
+  assert.ok(shiftPct <= 0.01, `Expected non-positive outer counter-translate, got ${shiftPct}%`);
+  const offsetPct = -shiftPct;
+  if (fillInnerEl) {
+    const innerShift = parseTranslate3dX(fillInnerEl.style.transform || '', '%');
+    assert.ok(
+      Math.abs(innerShift - offsetPct) < 0.05,
+      `Outer fill (${shiftPct}%) and inner counter-translate (${innerShift}%) out of sync`,
+    );
+  }
+  return 100 - offsetPct;
+}
+
+function loadKGeZhiWangSong() {
+  const raw = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'public/scores/pop-eason-k-song-king.json'), 'utf8'),
+  );
+  return {
+    id: 'pop-eason-k-song-king',
+    title: 'K-Song-King',
+    artist: 'Eason Chan',
+    bpm: raw.bpm ?? 72,
+    tempoMarking: raw.tempoMarking ?? 'Moderato',
+    timeSignature: raw.timeSignature ?? { numerator: 4, denominator: 4 },
+    keySignature: raw.keySignature ?? {
+      tonic: 'G',
+      mode: 'major',
+      sharps: 1,
+      labelZh: 'G',
+      labelEn: 'G',
+    },
+    totalBeats: raw.totalBeats,
+    notes: raw.notes,
+    pedalEvents: raw.pedalEvents ?? [],
+    dynamics: raw.dynamics ?? [],
+  };
+}
+
+function makePlaybackSnapshot(song, beat, isPlaying) {
+  const secPerBeat = 60 / song.bpm;
+  return {
+    isPlaying,
+    currentBeat: beat,
+    totalBeats: song.totalBeats,
+    currentTimeSec: beat * secPerBeat,
+    totalTimeSec: song.totalBeats * secPerBeat,
+    currentMeasure: Math.floor(beat / 4) + 1,
+    currentBeatInMeasure: beat % 4,
+    activeNotes: [],
+    upcomingNotes: [],
+    pedalActive: false,
+    currentDynamic: 'mf',
+    effectiveBpm: song.bpm,
+  };
+}
+
+const DEFAULT_PIANO_SETTINGS = {
+  mode: 'sheet',
+  tempoScale: 1,
+  showHands: true,
+  handMode: 'both',
+  noteBadgeMode: 'finger',
+  solfegeSystem: 'fixed',
+  showPedal: true,
+  showDynamics: true,
+  cameraPreset: 'classic',
+  fallSpeed: 1,
+  volume: 0.85,
+  reverbMix: 0.25,
+};
+
+// ---------------------------------------------------------------------------
+// 1. Pure playbackDomSync unit tests (runs when helper module is present)
+// ---------------------------------------------------------------------------
+if (ui.playbackDomSync) {
+  test('L2 playbackDomSync pure helpers: NaN-safe cold start, micro-steps, seek, clamp, and FpsMonitor state transitions', () => {
+    const pds = ui.playbackDomSync;
+    const beatToX = (b) => 120 + b * 48;
+
+    // Sheet playhead cold start (state starts at NaN) must NEVER swallow first update
+    const playheadEl = { style: { transform: 'translate3d(0px, 0, 0)' } };
+    const syncState = pds.createSheetPlayheadSyncState();
+    assert.ok(Number.isNaN(syncState.lastAppliedPx));
+
+    const px0 = pds.computeSheetPlayheadPx(0, 256, beatToX, 1.25);
+    assert.equal(pds.syncSheetPlayheadDom(playheadEl, px0, syncState), true);
+    assert.equal(playheadEl.style.transform, `translate3d(${px0}px, 0, 0)`);
+
+    // Micro-step +0.02 beat must update DOM immediately
+    const pxMicro = pds.computeSheetPlayheadPx(0.02, 256, beatToX, 1.25);
+    assert.equal(pds.syncSheetPlayheadDom(playheadEl, pxMicro, syncState), true);
+    assert.equal(playheadEl.style.transform, `translate3d(${pxMicro}px, 0, 0)`);
+    assert.ok(pxMicro > px0);
+
+    // Forward seek & rewind to 0 & out-of-range clamp
+    const pxJump = pds.computeSheetPlayheadPx(64, 256, beatToX, 1.25);
+    pds.syncSheetPlayheadDom(playheadEl, pxJump, syncState);
+    assert.equal(parseTranslate3dX(playheadEl.style.transform, 'px'), pxJump);
+
+    const pxZero = pds.computeSheetPlayheadPx(-10, 256, beatToX, 1.25);
+    assert.equal(pxZero, px0);
+    pds.syncSheetPlayheadDom(playheadEl, pxZero, syncState);
+    assert.equal(parseTranslate3dX(playheadEl.style.transform, 'px'), px0);
+
+    // ControlBar progress sync alignment (< 0.02%)
+    const cbState = pds.createControlBarProgressSyncState();
+    const attrs = new Map();
+    const cbEls = {
+      fillEl: { style: { clipPath: '' } },
+      thumbCarrierEl: { style: { transform: '' } },
+      currentTimeEl: { textContent: '' },
+      trackEl: { setAttribute: (k, v) => attrs.set(k, v) },
+    };
+    for (const beat of [0, 0.05, 32, 128.4, 256, 0]) {
+      const expectedPct = (Math.max(0, Math.min(256, beat)) / 256) * 100;
+      pds.syncControlBarProgressDom(cbEls, cbState, beat, beat * 0.5, 256, ui.formatTime);
+      const fillPct = parseControlBarPlayedPct(cbEls.fillEl, null);
+      const thumbPct = parseTranslate3dX(cbEls.thumbCarrierEl.style.transform, '%');
+      assert.ok(Math.abs(fillPct - expectedPct) < 0.02);
+      assert.ok(Math.abs(thumbPct - expectedPct) < 0.02);
+      assert.ok(Math.abs(fillPct - thumbPct) < 0.02);
+    }
+
+    // FpsMonitorBadge activity state machine
+    const actState = pds.createFpsMonitorActivityState(false);
+    assert.equal(pds.shouldRunFpsMonitorLoop(actState), true);
+    assert.equal(pds.applyFpsRenderActivityEvent(actState, false), 'idle');
+    assert.equal(pds.shouldRunFpsMonitorLoop(actState), false);
+    assert.equal(pds.applyFpsVisibilityChange(actState, false), 'noop');
+    assert.equal(pds.applyFpsRenderActivityEvent(actState, true), 'start');
+    assert.equal(pds.applyFpsVisibilityChange(actState, true), 'stop');
+    assert.equal(pds.applyFpsVisibilityChange(actState, false), 'start');
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 2. Real mounted SheetMusicView playhead synchronization
+// ---------------------------------------------------------------------------
+test('L2 SheetMusicView (real mounted component): cold start (no NaN swallow), +0.02 beat micro-steps, forward seek, rewind to 0, mode remount, and resize re-render sync', async () => {
+  rafQueue.clear();
+  resizeObservers.clear();
+
+  const song = loadKGeZhiWangSong();
+  const initialSnap = makePlaybackSnapshot(song, 0, true);
+  const snapshotRef = { current: makePlaybackSnapshot(song, 4.0, true) };
+  const wakeRef = { current: null };
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  const renderSheet = (snapProp, key = 'sheet-1') =>
+    React.createElement(
+      ui.AppPreferencesProvider,
+      null,
+      React.createElement(ui.SheetMusicView, {
+        key,
+        song,
+        snapshot: snapProp,
+        snapshotRef,
+        wakeRef,
+        settings: DEFAULT_PIANO_SETTINGS,
+        onSeekBeat: () => {},
+      }),
+    );
+
+  try {
+    // 2a. Cold start: prop snapshot is beat 0, live snapshotRef is beat 4.0.
+    // First rAF MUST move .sheet-playhead away from beat-0 initialPlayheadX (catches NaN > 0.05 deadlock!).
+    await act(async () => {
+      root.render(renderSheet(initialSnap));
+    });
+
+    const playheadEl = container.querySelector('.sheet-playhead');
+    const viewportEl = container.querySelector('.sheet-scroll-viewport');
+    assert.ok(playheadEl, 'SheetMusicView did not render .sheet-playhead');
+    assert.ok(viewportEl, 'SheetMusicView did not render .sheet-scroll-viewport');
+
+    const beat0X = parseTranslate3dX(playheadEl.style.transform, 'px');
+    assert.ok(rafQueue.size >= 1, 'SheetMusicView did not schedule initial rAF');
+
+    await act(async () => {
+      flushNextRaf(16.67);
+    });
+    const beat4X = parseTranslate3dX(playheadEl.style.transform, 'px');
+    assert.ok(
+      beat4X > beat0X + 40,
+      `Cold-start first rAF failed to move .sheet-playhead (beat0X=${beat0X}, beat4X=${beat4X}) — possible NaN guard deadlock!`,
+    );
+
+    // 2b. Micro-step advance (+0.02 beat per frame across 12 frames)
+    let prevX = beat4X;
+    for (let i = 1; i <= 12; i++) {
+      snapshotRef.current = makePlaybackSnapshot(song, 4.0 + i * 0.02, true);
+      await act(async () => {
+        flushNextRaf(16.67);
+      });
+      const curX = parseTranslate3dX(playheadEl.style.transform, 'px');
+      assert.ok(
+        curX > prevX + 0.05,
+        `Micro-step #${i} (+0.02 beat) failed to advance playhead: prevX=${prevX}, curX=${curX}`,
+      );
+      prevX = curX;
+    }
+
+    // 2c. Forward jump (seek from beat 4.24 -> beat 48.0)
+    snapshotRef.current = makePlaybackSnapshot(song, 48.0, true);
+    await act(async () => {
+      wakeRef.current?.();
+      for (let i = 0; i < 6; i++) flushNextRaf(16.67);
+    });
+    const beat48X = parseTranslate3dX(playheadEl.style.transform, 'px');
+    assert.ok(
+      beat48X > prevX + 500,
+      `Forward seek to beat 48 failed to advance playhead (prevX=${prevX}, beat48X=${beat48X})`,
+    );
+    assert.ok(
+      viewportEl.scrollLeft > 100,
+      `Forward seek to beat 48 did not auto-scroll viewport (scrollLeft=${viewportEl.scrollLeft})`,
+    );
+
+    // 2d. Rewind to beat 0 (paused)
+    snapshotRef.current = makePlaybackSnapshot(song, 0, false);
+    await act(async () => {
+      wakeRef.current?.();
+      flushNextRaf(16.67);
+    });
+    const rewoundX = parseTranslate3dX(playheadEl.style.transform, 'px');
+    assert.ok(
+      Math.abs(rewoundX - beat0X) < 0.5,
+      `Rewind to beat 0 failed: expected ${beat0X}, got ${rewoundX}`,
+    );
+
+    // 2e. Mode switch remount (unmount -> remount fresh at mid-song beat 24 -> advance to 28)
+    await act(async () => {
+      root.render(React.createElement(ui.AppPreferencesProvider, null, null));
+    });
+    assert.equal(container.querySelector('.sheet-playhead'), null, 'Playhead should unmount on mode switch');
+
+    const remountPropSnap = makePlaybackSnapshot(song, 24.0, true);
+    snapshotRef.current = makePlaybackSnapshot(song, 24.0, true);
+    await act(async () => {
+      root.render(renderSheet(remountPropSnap, 'sheet-2'));
+    });
+
+    const playheadEl2 = container.querySelector('.sheet-playhead');
+    const viewportEl2 = container.querySelector('.sheet-scroll-viewport');
+    assert.ok(playheadEl2 && viewportEl2, 'Remounted SheetMusicView missing playhead or viewport');
+    await act(async () => {
+      flushNextRaf(16.67);
+    });
+    const remountBeat24X = parseTranslate3dX(playheadEl2.style.transform, 'px');
+
+    snapshotRef.current = makePlaybackSnapshot(song, 28.0, true);
+    await act(async () => {
+      flushNextRaf(16.67);
+    });
+    const remountBeat28X = parseTranslate3dX(playheadEl2.style.transform, 'px');
+    assert.ok(
+      remountBeat28X > remountBeat24X + 60,
+      `After mode-switch remount, playhead stalled (24->28: ${remountBeat24X} -> ${remountBeat28X})`,
+    );
+
+    // 2f. Container resize re-render (stale prop snapshot beat=24 vs live snapshotRef beat=36)
+    // ResizeObserver shrinks viewportHeight (280 -> 180) -> React re-renders with a smaller sheetScale
+    // and writes stale prop initialPlayheadX (beat=24), then next rAF MUST immediately resync playhead
+    // to live beat=36 at the new sheetScale!
+    snapshotRef.current = makePlaybackSnapshot(song, 36.0, false);
+    await act(async () => {
+      flushNextRaf(16.67);
+    });
+    const beat36BeforeResizeX = parseTranslate3dX(playheadEl2.style.transform, 'px');
+    assert.ok(beat36BeforeResizeX > remountBeat28X + 100);
+
+    await act(async () => {
+      triggerResizeOnElement(viewportEl2, 1280, 180);
+    });
+    // Record what React wrote during re-render (stale prop beat=24 at smaller scale) vs after rAF sync
+    await act(async () => {
+      flushNextRaf(16.67);
+    });
+    const beat36AfterShrinkX = parseTranslate3dX(playheadEl2.style.transform, 'px');
+    const shrinkRatio = beat36AfterShrinkX / beat36BeforeResizeX;
+    // Beat 36 / Beat 24 x-ratio is ~1.45x; at 180px height sheetScale shrinks significantly (~0.6-0.75x)
+    assert.ok(
+      shrinkRatio > 0.5 && shrinkRatio < 0.85,
+      `Container resize shrink did not scale live playhead cleanly (before=${beat36BeforeResizeX}, after=${beat36AfterShrinkX}, ratio=${shrinkRatio.toFixed(3)})`,
+    );
+
+    // Resize back to 280px height — even though target scaledPx matches pre-resize value, React overwrote
+    // style.transform to stale prop beat=24 during re-render, so next rAF MUST restore beat36BeforeResizeX!
+    await act(async () => {
+      triggerResizeOnElement(viewportEl2, 1280, 280);
+    });
+    await act(async () => {
+      flushNextRaf(16.67);
+    });
+    const beat36RestoredX = parseTranslate3dX(playheadEl2.style.transform, 'px');
+    assert.ok(
+      Math.abs(beat36RestoredX - beat36BeforeResizeX) < 0.5,
+      `Resize round-trip left playhead stale (expected ${beat36BeforeResizeX}, got ${beat36RestoredX})`,
+    );
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.parentNode?.removeChild(container);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 3. Real mounted ControlBar progress bar fill & thumb carrier consistency
+// ---------------------------------------------------------------------------
+test('L2 ControlBar (real mounted component): progress fill, thumb carrier, time readout, and ARIA stay aligned (< 0.5%)', async () => {
+  const song = loadKGeZhiWangSong();
+  const snapshot = makePlaybackSnapshot(song, 0, false);
+  const snapshotRef = { current: snapshot };
+  const progressUpdaterRef = { current: null };
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          ui.AppPreferencesProvider,
+          null,
+          React.createElement(ui.ControlBar, {
+            song,
+            snapshot,
+            snapshotRef,
+            progressUpdaterRef,
+            settings: DEFAULT_PIANO_SETTINGS,
+            onTogglePlay: () => {},
+            onRestart: () => {},
+            onSeekBeat: () => {},
+            onUpdateSettings: () => {},
+          }),
+        ),
+      );
+    });
+
+    assert.equal(typeof progressUpdaterRef.current, 'function', 'ControlBar did not register progressUpdaterRef');
+
+    const fillEl = container.querySelector('.progress-waveform-played');
+    const fillInnerEl = container.querySelector('.progress-waveform-played-inner');
+    const thumbCarrierEl = container.querySelector('.timeline-thumb-carrier');
+    const timeEl = container.querySelector('.time-readout.current');
+    const trackEl = container.querySelector('.timeline-track');
+    assert.ok(fillEl && thumbCarrierEl && timeEl && trackEl, 'ControlBar missing progress DOM nodes');
+
+    const secPerBeat = 60 / song.bpm;
+    const probeBeats = [0, 0.5, 1.25, 12.8, 48.0, 128.0, 211.75, song.totalBeats, song.totalBeats + 15, -5, 0];
+
+    for (const beat of probeBeats) {
+      const clampedBeat = Math.max(0, Math.min(song.totalBeats, beat));
+      const timeSec = Math.max(0, clampedBeat * secPerBeat);
+      progressUpdaterRef.current(beat, timeSec, song.totalBeats);
+
+      const expectedPct = (clampedBeat / song.totalBeats) * 100;
+      const fillPct = parseControlBarPlayedPct(fillEl, fillInnerEl);
+      const thumbPct = parseTranslate3dX(thumbCarrierEl.style.transform, '%');
+
+      assert.ok(
+        Math.abs(fillPct - expectedPct) < 0.5,
+        `ControlBar fillPct (${fillPct.toFixed(2)}%) drifted from expected (${expectedPct.toFixed(2)}%) at beat ${beat}`,
+      );
+      assert.ok(
+        Math.abs(thumbPct - expectedPct) < 0.5,
+        `ControlBar thumbPct (${thumbPct.toFixed(2)}%) drifted from expected (${expectedPct.toFixed(2)}%) at beat ${beat}`,
+      );
+      assert.ok(
+        Math.abs(fillPct - thumbPct) < 0.5,
+        `ControlBar fillPct (${fillPct.toFixed(2)}%) disagreed with thumbPct (${thumbPct.toFixed(2)}%) at beat ${beat}`,
+      );
+      assert.equal(
+        timeEl.textContent,
+        ui.formatTime(timeSec),
+        `ControlBar time readout mismatch at beat ${beat}`,
+      );
+    }
+
+    // Verify ARIA valuenow updated cleanly after a non-zero seek
+    progressUpdaterRef.current(64, 64 * secPerBeat, song.totalBeats);
+    assert.equal(trackEl.getAttribute('aria-valuenow'), '64');
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.parentNode?.removeChild(container);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 4. Real mounted FpsMonitorBadge mount race & pause hibernation
+// ---------------------------------------------------------------------------
+test('L2 FpsMonitorBadge (real mounted component): survives pre-mount active:true race, sleeps cleanly on pause, and resumes on play', async () => {
+  rafQueue.clear();
+  doc.hidden = false;
+  fakeNowMs = 10_000;
+
+  // Simulate 3D stage emitting active:true BEFORE FpsMonitorBadge has mounted
+  win.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active: true } }));
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          ui.AppPreferencesProvider,
+          null,
+          React.createElement(ui.FpsMonitorBadge),
+        ),
+      );
+    });
+
+    const badgeEl = container.querySelector('.fps-badge');
+    const valueEl = container.querySelector('.fps-value');
+    assert.ok(badgeEl && valueEl, 'FpsMonitorBadge missing DOM elements');
+
+    // Mount race assertion: MUST NOT be stuck in power-saving idle state with 0 rAF!
+    assert.ok(
+      rafQueue.size === 1,
+      `FpsMonitorBadge stalled on mount after pre-mount active:true (queued rAF=${rafQueue.size}, title="${badgeEl.title}")`,
+    );
+    assert.ok(
+      !badgeEl.title.includes('静止节能') && !badgeEl.title.includes('power-saving'),
+      `FpsMonitorBadge stuck in power-saving tooltip after pre-mount active:true: "${badgeEl.title}"`,
+    );
+
+    // Advance 35 frames at 60Hz (~583ms > 333ms/500ms emit interval) -> live FPS must update
+    for (let i = 0; i < 35; i++) {
+      const ran = flushNextRaf(16.6667);
+      assert.equal(ran, 1, `FpsMonitorBadge stopped scheduling rAF at frame ${i}`);
+    }
+    assert.equal(valueEl.textContent, '60 FPS');
+    assert.ok(
+      badgeEl.title.includes('平均帧耗时') || badgeEl.title.includes('Avg frame'),
+      `Expected live frame timing tooltip, got "${badgeEl.title}"`,
+    );
+
+    // Pause -> 3D stage emits active:false -> MUST cancel rAF and enter power-saving idle state
+    win.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active: false } }));
+    assert.equal(rafQueue.size, 0, 'FpsMonitorBadge failed to cancel rAF when paused');
+    assert.ok(
+      badgeEl.title.includes('静止节能') || badgeEl.title.includes('power-saving'),
+      `Expected power-saving idle tooltip on pause, got "${badgeEl.title}"`,
+    );
+
+    // Tab visibility changes while paused MUST keep badge asleep (0 rAF)
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    doc.hidden = false;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(rafQueue.size, 0, 'FpsMonitorBadge woke up during visibilitychange while paused');
+
+    // Resume -> active:true -> MUST wake rAF loop and measure new frame rate (e.g. 30 FPS)
+    win.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active: true } }));
+    assert.equal(rafQueue.size, 1, 'FpsMonitorBadge failed to resume rAF on active:true');
+    for (let i = 0; i < 20; i++) {
+      flushNextRaf(33.3333);
+    }
+    assert.equal(valueEl.textContent, '30 FPS');
+    assert.ok(badgeEl.className.includes('fps-warn'), `Expected fps-warn at 30 FPS, got "${badgeEl.className}"`);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    assert.equal(rafQueue.size, 0, 'FpsMonitorBadge leaked rAF callback after unmount');
+    container.parentNode?.removeChild(container);
+  }
+});
+
+after(() => {
+  for (const port of createdMessagePorts) {
+    try {
+      port.close?.();
+    } catch {
+      // ignore
+    }
+  }
+  createdMessagePorts.length = 0;
+});

@@ -9,6 +9,7 @@
  *   node scripts/audit_live_webgl.mjs [options]
  *
  * Options:
+ *   --dist <dir>               Path to built dist directory (default: ./dist)
  *   --baseline-ref <git-ref>   Capture baseline screenshots/metrics from <git-ref>
  *                              via a temporary git worktree under os.tmpdir()
  *   --baseline-dir <dir>       Reuse previously captured baseline outputs from <dir>
@@ -28,6 +29,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import esbuild from 'esbuild';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -38,7 +40,171 @@ const VIEWPORT_WIDTH = 1440;
 const VIEWPORT_HEIGHT = 900;
 const MAX_TIP_ERR_KEYS = 0.30;
 const MAX_JITTER_DELTA = 0.008;
+const MAX_GPU_PALM_ERR = 0.01;
+const MAX_GPU_TIP_ERR = 0.025;
 const EXPECTED_MAX_BACKING_PIXELS = 8_500_000;
+
+const WEBGL_AUDIT_INIT_SCRIPT = `(() => {
+  if (window.__PIANOVIS_WEBGL_AUDIT_PROBE__) return;
+
+  let webglFrames = 0;
+  let drawCalls = 0;
+  let inRaf = false;
+  let drawnThisRaf = false;
+  const texIds = new WeakMap();
+  let nextTexId = 1;
+  const boneTextures = new Map();
+  let totalBoneUploads = 0;
+
+  const origRaf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = function patchedRaf(cb) {
+    return origRaf(function wrappedRaf(ts) {
+      const prevIn = inRaf;
+      const prevDrawn = drawnThisRaf;
+      inRaf = true;
+      drawnThisRaf = false;
+      try {
+        return cb(ts);
+      } finally {
+        inRaf = prevIn;
+        drawnThisRaf = prevDrawn;
+      }
+    });
+  };
+
+  function markDraw() {
+    drawCalls++;
+    if (inRaf) {
+      if (!drawnThisRaf) {
+        drawnThisRaf = true;
+        webglFrames++;
+      }
+    } else {
+      webglFrames++;
+    }
+  }
+
+  function hashFloat32(arr) {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < arr.length; i++) {
+      const q = Math.round(arr[i] * 10000) | 0;
+      h1 = Math.imul(h1 ^ q, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (q + i), 0x85ebca6b) >>> 0;
+    }
+    return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  }
+
+  function recordFloatTex(gl, width, height, type, pixels, srcOffset) {
+    try {
+      if (type !== 0x1406) return;
+      if (!(pixels instanceof Float32Array)) return;
+      if (width < 4 || height < 4 || width > 64 || height > 64) return;
+      const tex = gl.getParameter(0x8069);
+      if (!tex) return;
+      let id = texIds.get(tex);
+      if (!id) {
+        id = nextTexId++;
+        texIds.set(tex, id);
+      }
+      const start = typeof srcOffset === 'number' && srcOffset > 0 ? srcOffset : 0;
+      const maxFloats = Math.min(pixels.length - start, width * height * 4);
+      if (maxFloats < 16) return;
+      const copy = new Float32Array(maxFloats);
+      copy.set(pixels.subarray(start, start + maxFloats));
+      let entry = boneTextures.get(id);
+      if (!entry) {
+        entry = { id, width, height, uploadCount: 0, latest: copy };
+        boneTextures.set(id, entry);
+      }
+      entry.width = width;
+      entry.height = height;
+      entry.uploadCount++;
+      entry.latest = copy;
+      totalBoneUploads++;
+    } catch {
+      // Never disturb WebGL calls
+    }
+  }
+
+  function patchProto(proto) {
+    if (!proto || proto.__pianovisWebglAuditPatched) return;
+    proto.__pianovisWebglAuditPatched = true;
+    for (const fn of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+      const orig = proto[fn];
+      if (typeof orig === 'function') {
+        proto[fn] = function () {
+          markDraw();
+          return orig.apply(this, arguments);
+        };
+      }
+    }
+    const origTexImage2D = proto.texImage2D;
+    if (typeof origTexImage2D === 'function') {
+      proto.texImage2D = function () {
+        if (arguments.length >= 9) {
+          recordFloatTex(this, arguments[3], arguments[4], arguments[7], arguments[8], arguments[9]);
+        }
+        return origTexImage2D.apply(this, arguments);
+      };
+    }
+    const origTexSubImage2D = proto.texSubImage2D;
+    if (typeof origTexSubImage2D === 'function') {
+      proto.texSubImage2D = function () {
+        if (arguments.length >= 9) {
+          recordFloatTex(this, arguments[4], arguments[5], arguments[7], arguments[8], arguments[9]);
+        }
+        return origTexSubImage2D.apply(this, arguments);
+      };
+    }
+  }
+
+  if (typeof WebGL2RenderingContext !== 'undefined') patchProto(WebGL2RenderingContext.prototype);
+  if (typeof WebGLRenderingContext !== 'undefined') patchProto(WebGLRenderingContext.prototype);
+
+  window.__PIANOVIS_WEBGL_AUDIT_PROBE__ = {
+    resetFrames() {
+      webglFrames = 0;
+      drawCalls = 0;
+    },
+    readFrames() {
+      return { webglFrames, drawCalls };
+    },
+    snapshotBoneTextures() {
+      const textures = [];
+      for (const entry of boneTextures.values()) {
+        const data = entry.latest;
+        const matCount = Math.floor(data.length / 16);
+        const translations = [];
+        const activeFlags = [];
+        for (let m = 0; m < matCount; m++) {
+          const base = m * 16;
+          const diagSum =
+            Math.abs(data[base]) +
+            Math.abs(data[base + 5]) +
+            Math.abs(data[base + 10]) +
+            Math.abs(data[base + 15]);
+          activeFlags.push(diagSum > 0.1 ? 1 : 0);
+          translations.push([
+            Number(data[base + 12].toFixed(5)),
+            Number(data[base + 13].toFixed(5)),
+            Number(data[base + 14].toFixed(5)),
+          ]);
+        }
+        textures.push({
+          id: entry.id,
+          width: entry.width,
+          height: entry.height,
+          uploadCount: entry.uploadCount,
+          checksum: hashFloat32(data),
+          activeFlags,
+          translations,
+        });
+      }
+      return { count: textures.length, totalUploads: totalBoneUploads, textures };
+    },
+  };
+})();`;
 
 const MIME_TYPES = new Map([
   ['.html', 'text/html; charset=utf-8'],
@@ -99,12 +265,14 @@ const CURATED_30_SONGS = [
 
 function parseCliArgs(argv) {
   const opts = {
+    distDir: path.join(ROOT, 'dist'),
     baselineRef: null,
     baselineDir: null,
     baselineOnly: false,
     outDir: path.join(os.tmpdir(), 'pianovis-live-webgl-e2e'),
     songsFilter: null,
     workers: 1,
+    swiftshader: process.platform !== 'darwin' || process.env.PIANOVIS_SWIFTSHADER === '1',
     screenshotsOnFail: false,
     build: false,
     help: false,
@@ -113,6 +281,12 @@ function parseCliArgs(argv) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') {
       opts.help = true;
+    } else if (arg === '--dist') {
+      opts.distDir = path.resolve(argv[++i] ?? opts.distDir);
+    } else if (arg.startsWith('--dist=')) {
+      opts.distDir = path.resolve(arg.slice('--dist='.length));
+    } else if (arg === '--swiftshader') {
+      opts.swiftshader = true;
     } else if (arg === '--baseline-ref') {
       opts.baselineRef = argv[++i] ?? null;
     } else if (arg.startsWith('--baseline-ref=')) {
@@ -155,12 +329,14 @@ Usage:
   node scripts/audit_live_webgl.mjs [options]
 
 Options:
+  --dist <dir>           Path to built dist directory (default: ./dist)
   --baseline-ref <ref>   Build <ref> in temporary git worktree and capture baseline
   --baseline-dir <dir>   Reuse pre-captured baseline directory for comparisons
   --baseline-only        Capture baseline from --baseline-ref only (skip current)
   --out-dir <dir>        Output directory outside git repo (default: tmpdir)
   --songs <list>         Comma-separated catalog IDs, score IDs, or slugs
   --workers <n>          Number of parallel headless Chrome workers (default: 1)
+  --swiftshader          Force SwiftShader software WebGL even on macOS
   --screenshots-on-fail  Capture PNG screenshots only when a sample fails
   --build                Run npm run build before verifying dist/
   --help                 Print this help message`);
@@ -677,8 +853,242 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function launchChromeCdp(chromeBin) {
+function vec3Dist(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length < 3 || b.length < 3) return Infinity;
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+function paethPredictor(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+function decodePngRgba(pngBuf) {
+  if (
+    pngBuf.length < 33 ||
+    pngBuf[0] !== 0x89 ||
+    pngBuf[1] !== 0x50 ||
+    pngBuf[2] !== 0x4e ||
+    pngBuf[3] !== 0x47
+  ) {
+    throw new Error('Invalid PNG signature');
+  }
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  let interlace = 0;
+  const idatChunks = [];
+  while (offset + 8 <= pngBuf.length) {
+    const length = pngBuf.readUInt32BE(offset);
+    const type = pngBuf.toString('ascii', offset + 4, offset + 8);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    if (dataEnd + 4 > pngBuf.length) break;
+    if (type === 'IHDR') {
+      width = pngBuf.readUInt32BE(dataStart);
+      height = pngBuf.readUInt32BE(dataStart + 4);
+      bitDepth = pngBuf[dataStart + 8];
+      colorType = pngBuf[dataStart + 9];
+      interlace = pngBuf[dataStart + 12];
+    } else if (type === 'IDAT') {
+      idatChunks.push(pngBuf.subarray(dataStart, dataEnd));
+    } else if (type === 'IEND') {
+      break;
+    }
+    offset = dataEnd + 4;
+  }
+  const bpp =
+    colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : colorType === 0 ? 1 : 0;
+  if (width <= 0 || height <= 0 || bitDepth !== 8 || interlace !== 0 || bpp === 0) {
+    throw new Error(`Unsupported PNG format: ${width}x${height} depth=${bitDepth} type=${colorType}`);
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idatChunks));
+  const stride = width * bpp;
+  const recon = new Uint8Array(height * stride);
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const rowIn = y * (stride + 1);
+    const filter = raw[rowIn];
+    const rowOut = y * stride;
+    const prevOut = (y - 1) * stride;
+    for (let i = 0; i < stride; i++) {
+      const x = raw[rowIn + 1 + i];
+      const a = i >= bpp ? recon[rowOut + i - bpp] : 0;
+      const b = y > 0 ? recon[prevOut + i] : 0;
+      const c = y > 0 && i >= bpp ? recon[prevOut + i - bpp] : 0;
+      let v = x;
+      if (filter === 1) v = (x + a) & 0xff;
+      else if (filter === 2) v = (x + b) & 0xff;
+      else if (filter === 3) v = (x + ((a + b) >> 1)) & 0xff;
+      else if (filter === 4) v = (x + paethPredictor(a, b, c)) & 0xff;
+      recon[rowOut + i] = v;
+    }
+    for (let px = 0; px < width; px++) {
+      const dst = (y * width + px) * 4;
+      const src = rowOut + px * bpp;
+      if (bpp === 4) {
+        rgba[dst] = recon[src];
+        rgba[dst + 1] = recon[src + 1];
+        rgba[dst + 2] = recon[src + 2];
+        rgba[dst + 3] = recon[src + 3];
+      } else if (bpp === 3) {
+        rgba[dst] = recon[src];
+        rgba[dst + 1] = recon[src + 1];
+        rgba[dst + 2] = recon[src + 2];
+        rgba[dst + 3] = 255;
+      } else {
+        rgba[dst] = rgba[dst + 1] = rgba[dst + 2] = recon[src];
+        rgba[dst + 3] = bpp === 2 ? recon[src + 1] : 255;
+      }
+    }
+  }
+  return { width, height, rgba };
+}
+
+function computePixelDiffRatio(imgA, imgB, channelThreshold = 12) {
+  const w = Math.min(imgA.width, imgB.width);
+  const h = Math.min(imgA.height, imgB.height);
+  if (w <= 0 || h <= 0) return 0;
+  let changed = 0;
+  const total = w * h;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const iA = (y * imgA.width + x) * 4;
+      const iB = (y * imgB.width + x) * 4;
+      if (
+        Math.abs(imgA.rgba[iA] - imgB.rgba[iB]) > channelThreshold ||
+        Math.abs(imgA.rgba[iA + 1] - imgB.rgba[iB + 1]) > channelThreshold ||
+        Math.abs(imgA.rgba[iA + 2] - imgB.rgba[iB + 2]) > channelThreshold
+      ) {
+        changed++;
+      }
+    }
+  }
+  return changed / total;
+}
+
+function computeBoneTextureMaxDelta(snapA, snapB) {
+  if (!snapA?.textures?.length || !snapB?.textures?.length) {
+    return {
+      matchedTextures: 0,
+      changedTextures: 0,
+      maxTranslationDelta: 0,
+      maxRigidPalmDelta: 0,
+    };
+  }
+  const mapA = new Map(snapA.textures.map((t) => [t.id, t]));
+  let matchedTextures = 0;
+  let changedTextures = 0;
+  let maxTranslationDelta = 0;
+  let maxRigidPalmDelta = 0;
+  for (const tB of snapB.textures) {
+    const tA = mapA.get(tB.id);
+    if (!tA) continue;
+    matchedTextures++;
+    if (tA.checksum !== tB.checksum) changedTextures++;
+    const n = Math.min(tA.translations.length, tB.translations.length);
+    const activeDeltas = [];
+    for (let i = 0; i < n; i++) {
+      const isActive =
+        (!tA.activeFlags || tA.activeFlags[i] === 1) &&
+        (!tB.activeFlags || tB.activeFlags[i] === 1);
+      if (!isActive) continue;
+      const d = vec3Dist(tA.translations[i], tB.translations[i]);
+      activeDeltas.push(d);
+      if (d > maxTranslationDelta) maxTranslationDelta = d;
+    }
+    if (activeDeltas.length > 0) {
+      activeDeltas.sort((a, b) => a - b);
+      // 6 of 25 hand bones (wrist + 5 metacarpals) are rigid in palmGroup space;
+      // p20 is strictly 0.0 when palmGroup.matrixWorld is frozen even if fingers flex locally.
+      const p20Idx = Math.min(activeDeltas.length - 1, Math.floor(activeDeltas.length * 0.2));
+      if (activeDeltas[p20Idx] > maxRigidPalmDelta) {
+        maxRigidPalmDelta = activeDeltas[p20Idx];
+      }
+    }
+  }
+  return { matchedTextures, changedTextures, maxTranslationDelta, maxRigidPalmDelta };
+}
+
+function auditGpuMatrixConsistency(audit) {
+  const defects = [];
+  let maxGpuPalmErr = 0;
+  let maxGpuTipErr = 0;
+  const gpu = audit?.gpuMatrices;
+  const kin = audit?.kinematics;
+  if (!gpu) {
+    defects.push('missingGpuMatricesProbe');
+    return { defects, maxGpuPalmErr, maxGpuTipErr, checksums: null };
+  }
+  if (!kin) {
+    defects.push('missingKinematics');
+    return { defects, maxGpuPalmErr, maxGpuTipErr, checksums: null };
+  }
+
+  for (const hand of ['left', 'right']) {
+    const gh = gpu[hand];
+    const cpuPalm = hand === 'left' ? kin.leftPalm : kin.rightPalm;
+    if (!gh || !gh.loaded || !gh.visible) continue;
+    const palmErr = vec3Dist(gh.palmMatrixWorldPos, cpuPalm);
+    maxGpuPalmErr = Math.max(maxGpuPalmErr, palmErr);
+    if (palmErr > MAX_GPU_PALM_ERR) {
+      defects.push(`gpuPalmMatrixWorld_${hand}=${palmErr.toFixed(4)}`);
+    }
+    if (gh.wristBoneWorldPos) {
+      const wristErr = vec3Dist(gh.wristBoneWorldPos, cpuPalm);
+      maxGpuPalmErr = Math.max(maxGpuPalmErr, wristErr);
+      if (wristErr > MAX_GPU_PALM_ERR) {
+        defects.push(`gpuWristBoneWorld_${hand}=${wristErr.toFixed(4)}`);
+      }
+    }
+    if (gh.boneMatrixPalmPos) {
+      const bmErr = vec3Dist(gh.boneMatrixPalmPos, cpuPalm);
+      maxGpuPalmErr = Math.max(maxGpuPalmErr, bmErr);
+      if (bmErr > MAX_GPU_PALM_ERR) {
+        defects.push(`gpuBoneMatrixPalm_${hand}=${bmErr.toFixed(4)}`);
+      }
+    } else {
+      defects.push(`gpuBoneMatrixPalmMissing_${hand}`);
+    }
+    if (Array.isArray(gh.tipWorldFromSkeleton) && Array.isArray(kin.tips)) {
+      for (const tipEntry of gh.tipWorldFromSkeleton) {
+        const cpuTip = kin.tips.find((t) => t.hand === hand && t.finger === tipEntry.finger);
+        if (!cpuTip) continue;
+        const cpuVec = [cpuTip.x, cpuTip.y, cpuTip.z];
+        const refVec = tipEntry.boneMatrixWorld || tipEntry.boneWorld;
+        const tipErr = vec3Dist(refVec, cpuVec);
+        maxGpuTipErr = Math.max(maxGpuTipErr, tipErr);
+        if (tipErr > MAX_GPU_TIP_ERR) {
+          defects.push(`gpuTip_${hand}_f${tipEntry.finger}=${tipErr.toFixed(4)}`);
+        }
+      }
+    }
+  }
+
+  return {
+    defects,
+    maxGpuPalmErr,
+    maxGpuTipErr,
+    checksums: {
+      left: gpu.left?.boneMatricesChecksum ?? null,
+      right: gpu.right?.boneMatricesChecksum ?? null,
+    },
+  };
+}
+
+async function launchChromeCdp(chromeBin, useSwiftShader = true) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pianovis-chrome-cdp-'));
+  const glArgs =
+    !useSwiftShader && process.platform === 'darwin'
+      ? ['--use-gl=angle', '--use-angle=metal']
+      : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
   const chromeArgs = [
     '--headless=new',
     '--remote-debugging-port=0',
@@ -686,10 +1096,11 @@ async function launchChromeCdp(chromeBin) {
     `--window-size=${VIEWPORT_WIDTH},${VIEWPORT_HEIGHT}`,
     '--autoplay-policy=no-user-gesture-required',
     '--mute-audio',
-    '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
+    ...glArgs,
     '--ignore-gpu-blocklist',
+    '--disable-background-timer-throttling',
+    '--disable-backgrounding-occluded-windows',
+    '--disable-renderer-backgrounding',
     '--no-sandbox',
     '--disable-dev-shm-usage',
     '--no-first-run',
@@ -784,6 +1195,9 @@ async function launchChromeCdp(chromeBin) {
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: WEBGL_AUDIT_INIT_SCRIPT,
+    });
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: VIEWPORT_WIDTH,
       height: VIEWPORT_HEIGHT,
@@ -849,14 +1263,57 @@ async function ensurePaused(cdp, { quick = false } = {}) {
       clickedPause = true;
       stablePausedCount = 0;
       await clickCenter(cdp, state.x, state.y);
-      await sleep(250);
+      await sleep(120);
     } else {
       stablePausedCount++;
       if (stablePausedCount >= 2) return clickedPause;
-      await sleep(quick && !clickedPause ? 60 : 180);
+      await sleep(quick && !clickedPause ? 60 : 120);
     }
   }
   return clickedPause;
+}
+
+async function ensurePlaying(cdp) {
+  let stablePlayingCount = 0;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const state = await readPlayButtonState(cdp);
+    if (!state) return false;
+    if (!state.isPlaying) {
+      stablePlayingCount = 0;
+      await clickCenter(cdp, state.x, state.y);
+      await sleep(120);
+    } else {
+      stablePlayingCount++;
+      if (stablePlayingCount >= 2) return true;
+      await sleep(60);
+    }
+  }
+  const finalState = await readPlayButtonState(cdp);
+  return Boolean(finalState?.isPlaying);
+}
+
+async function captureCanvasPng(cdp) {
+  const rect = await cdp.evaluate(
+    `(() => {
+      const c = document.querySelector('.stage-3d-pane canvas') || document.querySelector('canvas');
+      if (!c) return null;
+      const r = c.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return null;
+      return {
+        x: Math.max(0, Math.floor(r.left)),
+        y: Math.max(0, Math.floor(r.top)),
+        width: Math.max(1, Math.min(window.innerWidth - Math.max(0, Math.floor(r.left)), Math.floor(r.width))),
+        height: Math.max(1, Math.min(window.innerHeight - Math.max(0, Math.floor(r.top)), Math.floor(r.height))),
+      };
+    })()`,
+    false,
+  );
+  if (!rect) return null;
+  const shot = await cdp.send('Page.captureScreenshot', {
+    format: 'png',
+    clip: { ...rect, scale: 1 },
+  });
+  return decodePngRgba(Buffer.from(shot.data, 'base64'));
 }
 
 async function runSuiteAgainstDist({
@@ -868,6 +1325,7 @@ async function runSuiteAgainstDist({
   saveAllScreenshots,
   screenshotsOnFail = false,
   workers = 1,
+  swiftshader = true,
 }) {
   checkSceneManagerSourceInvariants(repoDir);
   const chromeBin = findChromeBinary();
@@ -883,7 +1341,7 @@ async function runSuiteAgainstDist({
   let nextSongIdx = 0;
 
   async function runWorker() {
-    const { cdp, cleanup: cleanupChrome } = await launchChromeCdp(chromeBin);
+    const { cdp, cleanup: cleanupChrome } = await launchChromeCdp(chromeBin, swiftshader);
     const localConsoleErrors = [];
     const localFailedRequests = [];
     let activeSongId = '';
@@ -938,6 +1396,11 @@ async function runSuiteAgainstDist({
           rigsLoaded: false,
           samples: [],
           maxErrKeys: 0,
+          maxGpuPalmErr: 0,
+          maxGpuTipErr: 0,
+          maxBoneTexDelta: 0,
+          liveMotion: null,
+          gpuMotionDefects: [],
           ghostKeys: 0,
           totalTips: 0,
           consoleErrorCount: 0,
@@ -986,7 +1449,7 @@ async function runSuiteAgainstDist({
           }
 
           // Wait past VisualizerPage's 500ms auto-play startup timer, then ensure paused
-          await sleep(650);
+          await sleep(540);
           await ensurePaused(cdp);
 
           const sliderBox = await cdp.evaluate(`(() => {
@@ -998,6 +1461,8 @@ async function runSuiteAgainstDist({
           if (!sliderBox || sliderBox.width <= 0) {
             throw new Error('Progress slider bounding box unavailable');
           }
+
+          const motionCheckpoints = [];
 
           for (const beat of song.beats) {
             const ratio = Math.max(0, Math.min(1, beat / song.totalBeats));
@@ -1115,13 +1580,28 @@ async function runSuiteAgainstDist({
               kinematicDefects.push(`pausedJitter=${maxJitterDelta.toFixed(4)}`);
             }
 
+            const gpuCheck = auditGpuMatrixConsistency(audit);
+            const gpuMatrixDefects = gpuCheck.defects;
+            const boneTexSnap = await cdp.evaluate(
+              `window.__PIANOVIS_WEBGL_AUDIT_PROBE__.snapshotBoneTextures()`,
+              false,
+            );
+            motionCheckpoints.push({
+              tag: `beat:${beat}`,
+              leftPalm: kinematics.leftPalm || [0, 0, 0],
+              rightPalm: kinematics.rightPalm || [0, 0, 0],
+              boneTex: boneTexSnap,
+              checksums: gpuCheck.checksums,
+            });
+
             const samplePassed =
               ghosts.length === 0 &&
               extraTips.length === 0 &&
               sampleMaxErr <= MAX_TIP_ERR_KEYS &&
               clearanceDefects.length === 0 &&
               biomechDefects.length === 0 &&
-              kinematicDefects.length === 0;
+              kinematicDefects.length === 0 &&
+              gpuMatrixDefects.length === 0;
 
             if (!samplePassed) {
               songEntry.passed = false;
@@ -1129,6 +1609,8 @@ async function runSuiteAgainstDist({
             songEntry.ghostKeys += ghosts.length + extraTips.length;
             songEntry.totalTips += tips.length;
             songEntry.maxErrKeys = Math.max(songEntry.maxErrKeys, sampleMaxErr);
+            songEntry.maxGpuPalmErr = Math.max(songEntry.maxGpuPalmErr, gpuCheck.maxGpuPalmErr);
+            songEntry.maxGpuTipErr = Math.max(songEntry.maxGpuTipErr, gpuCheck.maxGpuTipErr);
 
             let screenshotPath = null;
             if (!samplePassed || (!screenshotsOnFail && (song.compare || saveAllScreenshots))) {
@@ -1147,11 +1629,187 @@ async function runSuiteAgainstDist({
               extraTips,
               maxErrKeys: Number(sampleMaxErr.toFixed(4)),
               maxJitterDelta: Number(maxJitterDelta.toFixed(5)),
+              maxGpuPalmErr: Number(gpuCheck.maxGpuPalmErr.toFixed(5)),
+              maxGpuTipErr: Number(gpuCheck.maxGpuTipErr.toFixed(5)),
+              boneMatricesChecksum: gpuCheck.checksums,
               clearanceDefects,
               biomechDefects,
               kinematicDefects,
+              gpuMatrixDefects,
               screenshotPath,
             });
+          }
+
+          // Live playback motion + cross-register GPU boneTexture anti-spoof verification
+          const playRatio = Math.min(0.12, Math.max(0.03, 4 / Math.max(1, song.totalBeats)));
+          await clickCenter(
+            cdp,
+            sliderBox.x + sliderBox.width * playRatio,
+            sliderBox.y + sliderBox.height * 0.5,
+          );
+          await sleep(60);
+          const isNowPlaying = await ensurePlaying(cdp);
+          if (!isNowPlaying) {
+            songEntry.gpuMotionDefects.push('failedToStartLivePlayback');
+          } else {
+            await cdp.evaluate(`window.__PIANOVIS_WEBGL_AUDIT_PROBE__.resetFrames()`, false);
+            const liveSnapA = await cdp.evaluate(
+              `(() => ({
+                audit: window.__PIANOVIS_AUDIT__(),
+                boneTex: window.__PIANOVIS_WEBGL_AUDIT_PROBE__.snapshotBoneTextures(),
+              }))()`,
+              false,
+            );
+            const liveImgA = await captureCanvasPng(cdp);
+            const tPlayStart = Date.now();
+            await sleep(950);
+            let frameStats = await cdp.evaluate(
+              `window.__PIANOVIS_WEBGL_AUDIT_PROBE__.readFrames()`,
+              false,
+            );
+            while (frameStats.webglFrames < 6 && Date.now() - tPlayStart < 2200) {
+              await sleep(160);
+              frameStats = await cdp.evaluate(
+                `window.__PIANOVIS_WEBGL_AUDIT_PROBE__.readFrames()`,
+                false,
+              );
+            }
+            const liveSnapB = await cdp.evaluate(
+              `(() => ({
+                audit: window.__PIANOVIS_AUDIT__(),
+                boneTex: window.__PIANOVIS_WEBGL_AUDIT_PROBE__.snapshotBoneTextures(),
+              }))()`,
+              false,
+            );
+            const liveImgB = await captureCanvasPng(cdp);
+            await ensurePaused(cdp);
+
+            const livePixelDiff =
+              liveImgA && liveImgB ? computePixelDiffRatio(liveImgA, liveImgB, 12) : 0;
+            if (liveSnapA?.audit?.kinematics) {
+              motionCheckpoints.push({
+                tag: 'live:start',
+                leftPalm: liveSnapA.audit.kinematics.leftPalm,
+                rightPalm: liveSnapA.audit.kinematics.rightPalm,
+                boneTex: liveSnapA.boneTex,
+                checksums: liveSnapA.audit.gpuMatrices
+                  ? {
+                      left: liveSnapA.audit.gpuMatrices.left?.boneMatricesChecksum ?? null,
+                      right: liveSnapA.audit.gpuMatrices.right?.boneMatricesChecksum ?? null,
+                    }
+                  : null,
+              });
+            }
+            if (liveSnapB?.audit?.kinematics) {
+              motionCheckpoints.push({
+                tag: 'live:end',
+                leftPalm: liveSnapB.audit.kinematics.leftPalm,
+                rightPalm: liveSnapB.audit.kinematics.rightPalm,
+                boneTex: liveSnapB.boneTex,
+                checksums: liveSnapB.audit.gpuMatrices
+                  ? {
+                      left: liveSnapB.audit.gpuMatrices.left?.boneMatricesChecksum ?? null,
+                      right: liveSnapB.audit.gpuMatrices.right?.boneMatricesChecksum ?? null,
+                    }
+                  : null,
+              });
+            }
+
+            if (frameStats.webglFrames < 6) {
+              songEntry.gpuMotionDefects.push(`liveWebglFrames=${frameStats.webglFrames}<6`);
+            }
+            if (livePixelDiff <= 0.005) {
+              songEntry.gpuMotionDefects.push(
+                `liveCanvasFrozen(diff=${(livePixelDiff * 100).toFixed(2)}%<=0.5%)`,
+              );
+            }
+            songEntry.liveMotion = {
+              webglFrames: frameStats.webglFrames,
+              canvasDiffPct: Number((livePixelDiff * 100).toFixed(2)),
+            };
+          }
+
+          // Compute max CPU palm move across checkpoints; add one wide probe seek if needed
+          const measureCheckpoints = () => {
+            let maxCpuMove = 0;
+            let bestPair = null;
+            for (let i = 0; i < motionCheckpoints.length; i++) {
+              for (let j = i + 1; j < motionCheckpoints.length; j++) {
+                const a = motionCheckpoints[i];
+                const b = motionCheckpoints[j];
+                const move = Math.max(
+                  vec3Dist(a.leftPalm, b.leftPalm),
+                  vec3Dist(a.rightPalm, b.rightPalm),
+                );
+                if (move > maxCpuMove) {
+                  maxCpuMove = move;
+                  bestPair = [a, b];
+                }
+              }
+            }
+            return { maxCpuMove, bestPair };
+          };
+
+          let cpStats = measureCheckpoints();
+          if (cpStats.maxCpuMove < 0.25) {
+            await clickCenter(
+              cdp,
+              sliderBox.x + sliderBox.width * 0.42,
+              sliderBox.y + sliderBox.height * 0.5,
+            );
+            await ensurePaused(cdp);
+            await sleep(220);
+            const extra = await cdp.evaluate(
+              `(() => ({
+                audit: window.__PIANOVIS_AUDIT__(),
+                boneTex: window.__PIANOVIS_WEBGL_AUDIT_PROBE__.snapshotBoneTextures(),
+              }))()`,
+              false,
+            );
+            if (extra?.audit?.kinematics) {
+              motionCheckpoints.push({
+                tag: 'seek:42%',
+                leftPalm: extra.audit.kinematics.leftPalm,
+                rightPalm: extra.audit.kinematics.rightPalm,
+                boneTex: extra.boneTex,
+                checksums: extra.audit.gpuMatrices
+                  ? {
+                      left: extra.audit.gpuMatrices.left?.boneMatricesChecksum ?? null,
+                      right: extra.audit.gpuMatrices.right?.boneMatricesChecksum ?? null,
+                    }
+                  : null,
+              });
+              cpStats = measureCheckpoints();
+            }
+          }
+
+          if (cpStats.bestPair && cpStats.maxCpuMove > 0.25) {
+            const [cpA, cpB] = cpStats.bestPair;
+            const boneDelta = computeBoneTextureMaxDelta(cpA.boneTex, cpB.boneTex);
+            songEntry.maxBoneTexDelta = Number(boneDelta.maxRigidPalmDelta.toFixed(4));
+            if (cpA.boneTex.count < 2 || cpB.boneTex.count < 2) {
+              songEntry.gpuMotionDefects.push(
+                `gpuBoneTexturesMissing(A=${cpA.boneTex.count},B=${cpB.boneTex.count})`,
+              );
+            } else if (boneDelta.maxRigidPalmDelta <= 0.12 || boneDelta.changedTextures === 0) {
+              songEntry.gpuMotionDefects.push(
+                `gpuBoneTextureRigidPalmFrozen(rigidPalmDelta=${boneDelta.maxRigidPalmDelta.toFixed(4)},maxBoneDelta=${boneDelta.maxTranslationDelta.toFixed(4)},cpuPalmMove=${cpStats.maxCpuMove.toFixed(3)})`,
+              );
+            }
+            if (
+              cpA.checksums &&
+              cpB.checksums &&
+              cpA.checksums.left === cpB.checksums.left &&
+              cpA.checksums.right === cpB.checksums.right
+            ) {
+              songEntry.gpuMotionDefects.push(
+                `gpuBoneMatricesChecksumFrozen(cpuPalmMove=${cpStats.maxCpuMove.toFixed(3)})`,
+              );
+            }
+          }
+
+          if (songEntry.gpuMotionDefects.length > 0) {
+            songEntry.passed = false;
           }
         } catch (err) {
           songEntry.passed = false;
@@ -1166,8 +1824,20 @@ async function runSuiteAgainstDist({
 
         results[si] = songEntry;
         const statusTag = songEntry.passed ? 'PASS' : 'FAIL';
+        const liveDesc = songEntry.liveMotion
+          ? ` liveFrames=${songEntry.liveMotion.webglFrames} liveDiff=${songEntry.liveMotion.canvasDiffPct}%`
+          : '';
+        const gpuDefectsDesc =
+          songEntry.gpuMotionDefects.length > 0
+            ? ` gpuMotionDefects=[${songEntry.gpuMotionDefects.join(',')}]`
+            : '';
+        const sampleGpuDefects = songEntry.samples.flatMap((s) => s.gpuMatrixDefects || []);
+        const sampleGpuDesc =
+          sampleGpuDefects.length > 0
+            ? ` gpuMatrixDefects=[${sampleGpuDefects.slice(0, 4).join(',')}]`
+            : '';
         console.log(
-          `[${label}]   ${statusTag} (${song.id}) maxErr=${songEntry.maxErrKeys.toFixed(3)}k ghosts=${songEntry.ghostKeys} consoleErr=${songEntry.consoleErrorCount} netErr=${songEntry.networkErrorCount}`,
+          `[${label}]   ${statusTag} (${song.id}) maxErr=${songEntry.maxErrKeys.toFixed(3)}k gpuPalmErr=${songEntry.maxGpuPalmErr.toFixed(4)} boneTexDelta=${songEntry.maxBoneTexDelta.toFixed(3)}${liveDesc} ghosts=${songEntry.ghostKeys} consoleErr=${songEntry.consoleErrorCount} netErr=${songEntry.networkErrorCount}${gpuDefectsDesc}${sampleGpuDesc}`,
         );
       }
     } finally {
@@ -1435,12 +2105,13 @@ async function main() {
   const currentSummary = await runSuiteAgainstDist({
     label: 'current',
     repoDir: ROOT,
-    distDir: path.join(ROOT, 'dist'),
+    distDir: opts.distDir,
     songs: currentSongs,
     screenshotsDir: currentDir,
     saveAllScreenshots: true,
     screenshotsOnFail: opts.screenshotsOnFail,
     workers: opts.workers,
+    swiftshader: opts.swiftshader,
   });
 
   const comparisonFiles = await generateRedGreenComparisons({

@@ -41,6 +41,11 @@ import {
   type AccidentalSymbol,
 } from '../utils/sheetEngraving';
 import { buildChordSymbolLookup, type ChordSymbolLookup } from '../utils/chordSymbol';
+import {
+  computeSheetPlayheadPx,
+  formatSheetPlayheadTransform,
+  syncSheetPlayheadDom,
+} from '../utils/playbackDomSync';
 
 export { normalizeTimeSignatureChanges };
 
@@ -1882,12 +1887,14 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const playheadEl = playheadRef.current;
       const vp = viewportRef.current;
       const scale = sheetScaleRef.current;
-      const px = engraved.beatToX(Math.max(0, Math.min(song.totalBeats, snap.currentBeat)));
-      const scaledPx = px * scale;
+      const scaledPx = computeSheetPlayheadPx(
+        snap.currentBeat,
+        song.totalBeats,
+        engraved.beatToX,
+        scale,
+      );
 
-      if (playheadEl) {
-        playheadEl.style.transform = `translate3d(${scaledPx}px, 0, 0)`;
-      }
+      syncSheetPlayheadDom(playheadEl, scaledPx);
 
       let keepAnimating = snap.isPlaying;
 
@@ -1980,9 +1987,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       WINDOW_PAD_RIGHT,
   );
 
-  const initialPlayheadX =
-    engraved.beatToX(Math.max(0, Math.min(song.totalBeats, snapshot.currentBeat))) *
-    sheetScale;
+  const initialPlayheadX = computeSheetPlayheadPx(
+    snapshot.currentBeat,
+    song.totalBeats,
+    engraved.beatToX,
+    sheetScale,
+  );
 
   const sheetDragRef = useRef<{
     active: boolean;
@@ -2242,7 +2252,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             ref={playheadRef}
             className="sheet-playhead"
             style={{
-              transform: `translate3d(${initialPlayheadX}px, 0, 0)`,
+              transform: formatSheetPlayheadTransform(initialPlayheadX),
               top: engraved.harmony.bottom ? engraved.harmony.bottom * sheetScale + 3 : undefined,
             }}
             aria-hidden="true"

@@ -2616,10 +2616,14 @@ input:focus-visible {
 .sheet-track {
   position: relative;
   flex-shrink: 0;
-  cursor: pointer;
+  cursor: grab;
   display: flex;
   align-items: center;
   user-select: none;
+  touch-action: none;
+}
+.sheet-track.is-dragging {
+  cursor: grabbing;
 }
 
 .sheet-svg-window {
@@ -6406,7 +6410,12 @@ input:focus-visible {
   display: block;
   width: 100%;
   height: 100%;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.violin-sight-ribbon-canvas.is-dragging {
+  cursor: grabbing;
 }
 
 [data-theme="light"] .violin-sight-ribbon {
@@ -6685,7 +6694,12 @@ input:focus-visible {
   display: block;
   width: 100%;
   height: 100%;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.guitar-sight-ribbon-canvas.is-dragging {
+  cursor: grabbing;
 }
 
 [data-theme="light"] .guitar-sight-ribbon {

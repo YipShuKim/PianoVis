@@ -258,3 +258,52 @@ test('right plucking hand adopts arched fingerstyle posture over soundhole with 
   assert.ok(audit.maxGuitarPen <= 0.002, `RH guitar penetration ${audit.maxGuitarPen}`);
   assert.ok(audit.maxPalmPen <= 0.002, `RH palm penetration ${audit.maxPalmPen}`);
 });
+
+test('right hand strumming sweeps across E6..e1 directly over soundhole with forearm rotation and zero clipping', () => {
+  const mkStrum = (dir) =>
+    [0, 1, 2, 3, 4, 5].map((s, idx) => ({
+      stringIndex: s,
+      fret: 1,
+      finger: 1,
+      midi: 41 + s * 5,
+      startBeat: 0,
+      durationBeats: 1,
+      velocity: 0.85,
+      rightHandFinger: dir === 'down' ? 'strum-down' : 'strum-up',
+      strumDirection: dir,
+      technique: 'strum',
+      chordRollOffsetMs: idx * 4,
+    }));
+
+  const evalAt = (dir, elapsedMs) => {
+    const pose = solver.createEmptyPoseTarget();
+    const states = solver.createSolvedFingerStates();
+    const bpm = 80;
+    const beat = elapsedMs / (60000 / bpm);
+    solver.computeRightHandPose(rightSpecs, beat, bpm, true, mkStrum(dir), [], pose);
+    solver.solveGuitarHandFull(
+      'right', rightSpecs, pose.palmPos, pose.palmQuat,
+      pose.tipAligned, pose.isActive, pose.barreBlend, states,
+    );
+    const audit = solver.auditGuitarHandPose(rightSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+    return { pose, states, audit };
+  };
+
+  const d0 = evalAt('down', 0);
+  const dMid = evalAt('down', 60);
+  const dEnd = evalAt('down', 180);
+  assert.ok(dEnd.states[1].tipWorld.x > d0.states[1].tipWorld.x + 0.25, 'downstrum index tip must sweep from bass E6 (-X) to treble e1 (+X)');
+  assert.ok(dEnd.pose.palmEuler.z < d0.pose.palmEuler.z - 0.15, 'downstrum must pronate forearm (euler.z decreases)');
+  assert.ok(Math.abs(dMid.states[1].tipWorld.z - geo.SOUNDHOLE_Z) < 0.12, 'strum contact must cross directly over soundhole rosette');
+
+  const u0 = evalAt('up', 0);
+  const uEnd = evalAt('up', 180);
+  assert.ok(uEnd.states[0].tipWorld.x < u0.states[0].tipWorld.x - 0.25, 'upstrum thumb tip must sweep from treble e1 (+X) back to bass E6 (-X)');
+  assert.ok(uEnd.pose.palmEuler.z > u0.pose.palmEuler.z + 0.15, 'upstrum must supinate forearm (euler.z increases)');
+
+  for (const [label, res] of [['d0', d0], ['dMid', dMid], ['dEnd', dEnd], ['u0', u0], ['uEnd', uEnd]]) {
+    assert.ok(res.audit.maxGuitarPen <= 0.002, `${label}: guitar pen ${res.audit.maxGuitarPen}`);
+    assert.ok(res.audit.maxPalmPen <= 0.002, `${label}: palm pen ${res.audit.maxPalmPen}`);
+    assert.ok(res.audit.maxInterFingerPen <= 0.015, `${label}: inter pen ${res.audit.maxInterFingerPen}`);
+  }
+});

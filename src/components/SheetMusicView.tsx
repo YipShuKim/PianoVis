@@ -1984,12 +1984,74 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     engraved.beatToX(Math.max(0, Math.min(song.totalBeats, snapshot.currentBeat))) *
     sheetScale;
 
+  const sheetDragRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startBeatX: number;
+    exceeded: boolean;
+  }>({ active: false, pointerId: -1, startX: 0, startBeatX: 0, exceeded: false });
+  const suppressSheetClickRef = useRef(false);
+
   const handleSvgClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (suppressSheetClickRef.current) {
+      suppressSheetClickRef.current = false;
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = (e.clientX - rect.left) / sheetScaleRef.current;
     const beat = engraved.xToBeat(clickX);
     const clamped = Math.max(0, Math.min(song.totalBeats, beat));
     onSeekBeat(clamped);
+  };
+
+  const handleSheetPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    suppressSheetClickRef.current = false;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    const liveBeat = (snapshotRef?.current ?? snapshotLatestRef.current).currentBeat;
+    sheetDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startBeatX: engraved.beatToX(Math.max(0, Math.min(song.totalBeats, liveBeat))),
+      exceeded: false,
+    };
+    e.currentTarget.classList.add('is-dragging');
+  };
+
+  const handleSheetPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = sheetDragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    if (Math.abs(dx) > 3 || drag.exceeded) {
+      drag.exceeded = true;
+      suppressSheetClickRef.current = true;
+      const targetX = drag.startBeatX - dx / Math.max(0.05, sheetScaleRef.current);
+      const nextBeat = Math.max(0, Math.min(song.totalBeats, engraved.xToBeat(targetX)));
+      lastManualScrollRef.current = 0;
+      onSeekBeat(nextBeat);
+      scheduleLoopRef.current?.();
+    }
+  };
+
+  const handleSheetPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = sheetDragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    drag.active = false;
+    drag.pointerId = -1;
+    e.currentTarget.classList.remove('is-dragging');
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
   };
 
   const initialTimeSigLabel = (() => {
@@ -2157,6 +2219,11 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           className="sheet-track"
           style={{ width: scaledTotalWidth, height: scaledSvgHeight }}
           onClick={handleSvgClick}
+          onPointerDown={handleSheetPointerDown}
+          onPointerMove={handleSheetPointerMove}
+          onPointerUp={handleSheetPointerEnd}
+          onPointerCancel={handleSheetPointerEnd}
+          onLostPointerCapture={handleSheetPointerEnd}
           role="button"
           tabIndex={0}
           aria-label={sheetText.ariaLabel}

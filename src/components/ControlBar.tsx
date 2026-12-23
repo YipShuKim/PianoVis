@@ -135,6 +135,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   const hoverTipRef = useRef<HTMLDivElement | null>(null);
   const currentTimeRef = useRef<HTMLSpanElement | null>(null);
   const lastVolumeRef = useRef<number>(settings.volume > 0 ? settings.volume : 0.85);
+  const draggingRef = useRef(false);
   const [dragging, setDragging] = useState(false);
 
   const initialRatio =
@@ -152,10 +153,10 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     const applyProgress = (beat: number, timeSec: number, totalBeats: number) => {
       const ratio =
         totalBeats > 0 ? Math.max(0, Math.min(1, beat / totalBeats)) : 0;
-      const pctStep = Math.round(ratio * 2000); // 0.05% resolution (sub-pixel smooth, fewer DOM writes)
+      const pctStep = Math.round(ratio * 10000); // 0.01% resolution for stepless scrubbing
       if (pctStep !== lastPctStep) {
         lastPctStep = pctStep;
-        const pct = pctStep / 20;
+        const pct = pctStep / 100;
         if (fillRef.current) {
           fillRef.current.style.clipPath = `inset(0 ${(100 - pct).toFixed(2)}% 0 0)`;
         }
@@ -307,7 +308,14 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic or unsupported pointer capture
+    }
+    draggingRef.current = true;
     setDragging(true);
     updateHoverPreview(e.clientX);
     seekFromClientX(e.clientX);
@@ -315,15 +323,26 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     updateHoverPreview(e.clientX);
-    if (!dragging) return;
+    const active = draggingRef.current || (e.pointerType === 'mouse' && (e.buttons & 1) === 1);
+    if (!active) return;
     seekFromClientX(e.clientX);
   };
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragging) {
-      setDragging(false);
-      e.currentTarget.releasePointerCapture(e.pointerId);
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current && !dragging) return;
+    draggingRef.current = false;
+    setDragging(false);
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
     }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    finishDrag(e);
   };
 
   const stepTempo = (delta: number) => {
@@ -363,8 +382,9 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={handlePointerUp}
           onPointerLeave={() => {
-            if (!dragging) hideHoverPreview();
+            if (!draggingRef.current) hideHoverPreview();
           }}
           onKeyDown={(e) => {
             const curBeat = snapshotRef?.current.currentBeat ?? snapshot.currentBeat;

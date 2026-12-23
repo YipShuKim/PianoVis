@@ -497,17 +497,81 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
       wakeRef.current?.();
     }, [theme, settings, plans, wakeRef]);
 
-    const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const { gutterW, playheadX, pxPerBeat } = layoutRef.current;
-      if (x < gutterW || pxPerBeat <= 0) return;
-      const deltaBeats = (x - playheadX) / pxPerBeat;
-      const nextBeat = Math.max(
-        0,
-        Math.min(song.totalBeats, snapshotRef.current.currentBeat + deltaBeats),
-      );
-      onSeekBeat(nextBeat);
+    const dragRef = useRef<{
+      active: boolean;
+      pointerId: number;
+      startX: number;
+      startBeat: number;
+      exceeded: boolean;
+    }>({ active: false, pointerId: -1, startX: 0, startBeat: 0, exceeded: false });
+
+    const clampSeek = (beat: number) => {
+      onSeekBeat(Math.max(0, Math.min(song.totalBeats, beat)));
+    };
+
+    const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      dragRef.current = {
+        active: true,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startBeat: snapshotRef.current.currentBeat,
+        exceeded: false,
+      };
+      e.currentTarget.classList.add('is-dragging');
+    };
+
+    const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const drag = dragRef.current;
+      if (!drag.active || drag.pointerId !== e.pointerId) return;
+      const { pxPerBeat } = layoutRef.current;
+      if (pxPerBeat <= 0) return;
+      const dx = e.clientX - drag.startX;
+      if (Math.abs(dx) > 3 || drag.exceeded) {
+        drag.exceeded = true;
+        // Natural left/right drag matching iOS SheetMusicView (drag left -> forward)
+        clampSeek(drag.startBeat - dx / pxPerBeat);
+      }
+    };
+
+    const finishDrag = (e: React.PointerEvent<HTMLCanvasElement>, allowClickSeek: boolean) => {
+      const drag = dragRef.current;
+      if (!drag.active || drag.pointerId !== e.pointerId) return;
+      const exceeded = drag.exceeded;
+      drag.active = false;
+      drag.pointerId = -1;
+      drag.exceeded = false;
+      e.currentTarget.classList.remove('is-dragging');
+      try {
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+      if (!exceeded && allowClickSeek) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const { gutterW, playheadX, pxPerBeat } = layoutRef.current;
+        if (x >= gutterW && pxPerBeat > 0) {
+          clampSeek(snapshotRef.current.currentBeat + (x - playheadX) / pxPerBeat);
+        }
+      }
+    };
+
+    const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+      const { pxPerBeat } = layoutRef.current;
+      if (pxPerBeat <= 0) return;
+      const delta = Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(delta) < 0.1) return;
+      e.preventDefault();
+      clampSeek(snapshotRef.current.currentBeat + delta / pxPerBeat);
     };
 
     return (
@@ -516,14 +580,19 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
         role="region"
         aria-label={
           lang === 'en'
-            ? 'Six-string guitar TAB sight-reading ribbon; click to seek'
-            : '六线吉他视奏引导带，点击可跳转播放'
+            ? 'Six-string guitar TAB sight-reading ribbon; drag horizontally or click to seek'
+            : '六线吉他视奏引导带，可左右无极拖动或点击跳转播放'
         }
       >
         <canvas
           ref={canvasRef}
           className="guitar-sight-ribbon-canvas"
-          onClick={handleClick}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={(e) => finishDrag(e, true)}
+          onPointerCancel={(e) => finishDrag(e, false)}
+          onLostPointerCapture={(e) => finishDrag(e, false)}
+          onWheel={handleWheel}
         />
       </div>
     );

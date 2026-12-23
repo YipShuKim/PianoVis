@@ -587,7 +587,7 @@ if (vPalmDist < -0.014) discard;`,
     bone.quaternion.copy(this.tmpQuat);
   }
 
-  private stepRig(rig: HandRig, dt: number, isPlaying: boolean): boolean {
+  private stepRig(rig: HandRig, dt: number, isPlaying: boolean, snappyStrum = false): boolean {
     if (!rig.loaded) return false;
 
     const pt = rig.poseTarget;
@@ -595,8 +595,8 @@ if (vPalmDist < -0.014) discard;`,
     rig.targetQuat.set(pt.palmQuat.x, pt.palmQuat.y, pt.palmQuat.z, pt.palmQuat.w);
     rig.targetRimBoost = pt.rimBoost;
 
-    const posTau = isPlaying ? 0.065 : 0.12;
-    const tipTau = isPlaying ? 0.028 : 0.10;
+    const posTau = isPlaying ? (snappyStrum ? 0.040 : 0.065) : 0.12;
+    const tipTau = isPlaying ? (snappyStrum ? 0.020 : 0.028) : 0.10;
     const posRate = rig.initialized ? 1 - Math.exp(-dt / posTau) : 1.0;
     const tipRate = rig.initialized ? 1 - Math.exp(-dt / tipTau) : 1.0;
 
@@ -748,8 +748,16 @@ if (vPalmDist < -0.014) discard;`,
       );
     }
 
-    const leftAnim = this.stepRig(this.leftRig, dt, isPlaying);
-    const rightAnim = this.stepRig(this.rightRig, dt, isPlaying);
+    const hasActiveStrum =
+      isPlaying &&
+      activePlans.some(
+        (p) =>
+          p.strumDirection ||
+          p.rightHandFinger === 'strum-down' ||
+          p.rightHandFinger === 'strum-up',
+      );
+    const leftAnim = this.stepRig(this.leftRig, dt, isPlaying, false);
+    const rightAnim = this.stepRig(this.rightRig, dt, isPlaying, hasActiveStrum);
     return leftAnim || rightAnim;
   }
 

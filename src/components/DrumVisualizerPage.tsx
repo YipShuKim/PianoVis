@@ -95,6 +95,7 @@ const CAMERA_PRESET_KEYS: readonly DrumCameraPreset[] = [
   'first-person',
   'overhead',
   'pedals',
+  'side-profile',
 ];
 
 const BACKING_SCORE_CACHE = new Map<string, SongDefinition>();
@@ -1029,7 +1030,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
         return;
       }
 
-      if (e.key >= '1' && e.key <= '4' && !e.shiftKey) {
+      if (e.key >= '1' && e.key <= '5' && !e.shiftKey) {
         const preset = CAMERA_PRESET_KEYS[Number(e.key) - 1];
         if (preset) {
           e.preventDefault();
@@ -1129,12 +1130,14 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
             { value: 'first-person', label: 'POV', title: 'Drummer first-person seated view' },
             { value: 'overhead', label: 'Top', title: 'Overhead top-down kit view' },
             { value: 'pedals', label: 'Pedals', title: 'Close-up kick & hi-hat pedal view' },
+            { value: 'side-profile', label: 'Side', title: 'Front-left side profile of drummer and kit' },
           ]
         : [
             { value: 'third-person', label: '第三视角', title: '全局舞台第三视角' },
             { value: 'first-person', label: '鼓手视角', title: '鼓手坐姿第一视角' },
             { value: 'overhead', label: '俯拍全景', title: '正上方俯拍全景' },
             { value: 'pedals', label: '双脚踏板', title: '底鼓与踩镲双脚踏板特写' },
+            { value: 'side-profile', label: '侧拍视角', title: '左前方侧拍 · 鼓手侧面与全套鼓组' },
           ],
     [isEn],
   );

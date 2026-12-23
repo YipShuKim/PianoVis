@@ -426,11 +426,7 @@ async function runAudit() {
       tipPos: new THREE.Vector3(),
       piece: 'snare',
       contact01: 0,
-      windup01: 0,
-      whipSnap01: 0,
-      recoil01: 0,
-      power01: 0,
-      glance01: 0,
+      armLift01: 0,
     };
     const shoulderPosL = new THREE.Vector3(-0.156, 1.02, 0.56);
     const armUpperLen = 0.285 * 0.94;
@@ -572,6 +568,29 @@ async function runAudit() {
     assert.ok(
       maxCrashLateralCm >= 9.0,
       `Crash glancing sweep too small (${maxCrashLateralCm.toFixed(2)} cm, must be >= 9.0 cm)`,
+    );
+
+    // 8b. Verify smooth geometric armLift01 on 72 BPM Guanghui Suiyue-style rhythm (zero contact-window spikes, 0 when paused)
+    const ghEventsLH = [
+      { startBeat: 59.0, piece: 'snare', stickZone: 'center', velocity: 0.89 },
+      { startBeat: 61.0, piece: 'snare', stickZone: 'center', velocity: 0.89 },
+      { startBeat: 63.0, piece: 'snare', stickZone: 'center', velocity: 0.89 },
+    ];
+    computeSingleStickPose('LH', 61.0, 72, false, ghEventsLH, null, tmpStick);
+    assert.equal(tmpStick.armLift01, 0, 'Paused armLift01 must be strictly 0');
+    let prevArmLift = null;
+    let maxArmLiftStep = 0;
+    for (let b = 60.5; b <= 61.5; b += 0.01) {
+      computeSingleStickPose('LH', b, 72, true, ghEventsLH, null, tmpStick);
+      const lift = tmpStick.armLift01 ?? 0;
+      if (prevArmLift !== null) {
+        maxArmLiftStep = Math.max(maxArmLiftStep, Math.abs(lift - prevArmLift));
+      }
+      prevArmLift = lift;
+    }
+    assert.ok(
+      maxArmLiftStep < 0.25,
+      `armLift01 jumped sharply near impact (maxStep=${maxArmLiftStep.toFixed(3)}, must be < 0.25)`,
     );
 
     // 9. Verify overhead V-angle between left & right sticks converging on snare center (50..95 deg)
@@ -744,6 +763,7 @@ async function runAudit() {
           moellerMidDownTipDropPct: Number((tipDropFrac * 100).toFixed(1)),
           whipAccelRatio: Number(whipAccelRatio.toFixed(2)),
           crashGlanceSweepCm: Number(maxCrashLateralCm.toFixed(2)),
+          maxArmLiftStep72Bpm: Number(maxArmLiftStep.toFixed(4)),
           overheadVAngleDeg: Number(overheadVAngleDeg.toFixed(1)),
           approxElbowBelowShoulderCm: Number(((shoulderY - approxElbowY) * 100).toFixed(1)),
           toeToAxleGapCm: Number(toeToAxleGapCm.toFixed(2)),

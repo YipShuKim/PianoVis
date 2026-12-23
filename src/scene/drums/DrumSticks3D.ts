@@ -33,16 +33,8 @@ export interface StickPoseSnapshot {
   piece: DrumPieceId;
   /** 0 = lifted/rest, 1 = striking surface right now. */
   contact01: number;
-  /** 0..1 coiled anticipation tension near top of stroke. */
-  windup01?: number;
-  /** 0..1 explosive downward whip snap intensity. */
-  whipSnap01?: number;
-  /** 0..1 elastic impact recoil intensity right after strike. */
-  recoil01?: number;
-  /** 0..1 effective stroke power tier for full-body coupling. */
-  power01?: number;
-  /** -1..1 lateral glancing cymbal sweep strength. */
-  glance01?: number;
+  /** 0..1 continuous forearm elevation ratio derived directly from wristRiseM. */
+  armLift01?: number;
 }
 
 export interface StickEvent {
@@ -105,14 +97,11 @@ export function computeSingleStickPose(
     let wristRiseM: number;
     let glanceM = 0;
     let contact01: number;
-    let whipSnap01 = 0;
-    let recoil01 = 0;
     if (t < hitPeak) {
       const u = t / hitPeak;
       liftRad = restLiftRad * 1.45 * (1 - u * u);
       wristRiseM = 0.026 * (1 - u * u);
       contact01 = u;
-      whipSnap01 = vel * Math.sin(u * Math.PI * 0.5);
     } else {
       const u = Math.min(1, (t - hitPeak) / 0.24);
       const bounce = Math.sin(u * Math.PI * 1.45) * Math.exp(-u * 3.4);
@@ -122,7 +111,6 @@ export function computeSingleStickPose(
         ? Math.sin(u * Math.PI) * 0.115 * crashSign
         : Math.sin(u * Math.PI) * 0.032 * (isLeft ? -1 : 1);
       contact01 = Math.max(0, 1 - u * 4.5);
-      recoil01 = Math.max(0, (1 - u) * vel);
     }
     writeWristPivotStickPose(
       hand,
@@ -134,11 +122,6 @@ export function computeSingleStickPose(
       0,
       manualHit.piece,
       contact01,
-      0,
-      whipSnap01,
-      recoil01,
-      vel,
-      isCrash ? glanceM / 0.12 : 0,
       out,
     );
     return out;
@@ -165,11 +148,6 @@ export function computeSingleStickPose(
       0,
       0,
       activePiece,
-      0,
-      0,
-      0,
-      0,
-      0,
       0,
       out,
     );
@@ -250,11 +228,6 @@ export function computeSingleStickPose(
       0,
       prev.piece,
       1,
-      0,
-      prevPower * 0.90,
-      prevPower * 0.35,
-      prevPower,
-      0,
       out,
     );
     return out;
@@ -270,11 +243,6 @@ export function computeSingleStickPose(
       0,
       next.piece,
       1,
-      0,
-      nextPower * 0.90,
-      nextPower * 0.35,
-      nextPower,
-      0,
       out,
     );
     return out;
@@ -289,9 +257,6 @@ export function computeSingleStickPose(
   let glanceM = 0;
   let coilRetractM = 0;
   let contact01 = 0;
-  let windup01 = 0;
-  let whipSnap01 = 0;
-  let recoil01 = 0;
 
   if (prev && next) {
     const gapSec = Math.max(0.05, (next.startBeat - prev.startBeat) * secPerBeat);
@@ -314,7 +279,6 @@ export function computeSingleStickPose(
       const wristFollow = Math.pow(tipSpring, 1.25);
       liftRad = tipSpring * Math.min(peakLiftRad * 0.72, Math.max(restLiftRad + 0.08, peakLiftRad * 0.52));
       wristRiseM = wristFollow * Math.min(0.068, Math.max(0.024, peakWristRiseM * 0.52));
-      recoil01 = (1 - r * 0.7) * prevPower;
       // Wide glancing blow sweep across crash cymbals right after impact
       if (prev.piece === 'crash-left' || prev.piece === 'crash-right') {
         const crashSign = prev.piece === 'crash-left' ? -1 : 1;
@@ -332,8 +296,6 @@ export function computeSingleStickPose(
       liftRad = Math.min(0.94, peakLiftRad * tipLagRemaining);
       coilRetractM = peakCoilRetractM * forearmRemaining;
       contact01 = Math.max(0, (d - 0.72) / 0.28);
-      windup01 = Math.max(0, 1 - d * 1.45) * clampedPower;
-      whipSnap01 = Math.sin(Math.pow(d, 0.85) * Math.PI) * clampedPower;
       if (next.piece === 'crash-left' || next.piece === 'crash-right') {
         const crashSign = next.piece === 'crash-left' ? -1 : 1;
         glanceM = (1 - d) * -0.036 * crashSign;
@@ -352,7 +314,6 @@ export function computeSingleStickPose(
       const tipUnfoldT = p < 0.82 ? Math.pow(p / 0.82, 1.55) : 1.0;
       liftRad = Math.max(0.06, THREE.MathUtils.lerp(baseReboundLift, peakLiftRad, tipUnfoldT) - lagDip);
       coilRetractM = peakCoilRetractM * Math.pow(p, 1.25);
-      windup01 = Math.pow(p, 0.8) * clampedPower;
       if (travelDist > 0.24) {
         wristRiseM += Math.sin(p * Math.PI) * Math.min(0.042, travelDist * 0.075);
       }
@@ -376,14 +337,12 @@ export function computeSingleStickPose(
       liftRad = Math.min(0.94, peakLiftRad * Math.pow(1 - d, 0.56));
       coilRetractM = peakCoilRetractM * Math.pow(1 - d, 2.35);
       contact01 = Math.max(0, (d - 0.72) / 0.28);
-      whipSnap01 = Math.sin(Math.pow(d, 0.85) * Math.PI) * clampedPower;
     } else if (nextEtaSec < prepSec) {
       const p = 1 - (nextEtaSec - downSec) / (prepSec - downSec);
       const ease = 1 - Math.pow(1 - p, 1.8);
       liftRad = THREE.MathUtils.lerp(restLiftRad * 0.78, peakLiftRad, Math.pow(ease, 1.25));
       wristRiseM = peakWristRiseM * ease;
       coilRetractM = peakCoilRetractM * ease;
-      windup01 = ease * clampedPower;
     } else {
       liftRad = restLiftRad * 0.78;
     }
@@ -395,7 +354,6 @@ export function computeSingleStickPose(
       const u = Math.max(0, Math.min(1, (prevAgeSec - impactHalfSec) / (0.32 - impactHalfSec)));
       liftRad = restLiftRad * (1 - Math.pow(1 - Math.min(1, u * 1.4), 2.4)) * (1 + 0.35 * Math.sin(u * Math.PI));
       wristRiseM = Math.sin(u * Math.PI) * peakWristRiseM * 0.45;
-      recoil01 = (1 - u) * prevPower * 0.8;
       if (prev.piece === 'crash-left' || prev.piece === 'crash-right') {
         const crashSign = prev.piece === 'crash-left' ? -1 : 1;
         glanceM = Math.sin(u * Math.PI) * 0.128 * crashSign;
@@ -419,11 +377,6 @@ export function computeSingleStickPose(
     coilRetractM,
     chosenPiece,
     contact01,
-    windup01,
-    whipSnap01,
-    recoil01,
-    clampedPower,
-    THREE.MathUtils.clamp(glanceM / 0.12, -1, 1),
     out,
   );
   return out;
@@ -447,21 +400,12 @@ function writeWristPivotStickPose(
   coilRetractM: number,
   piece: DrumPieceId,
   contact01: number,
-  windup01: number,
-  whipSnap01: number,
-  recoil01: number,
-  power01: number,
-  glance01: number,
   out: StickPoseSnapshot,
 ): void {
   const isLeft = hand === 'LH';
   out.piece = piece;
   out.contact01 = contact01;
-  out.windup01 = windup01;
-  out.whipSnap01 = whipSnap01;
-  out.recoil01 = recoil01;
-  out.power01 = power01;
-  out.glance01 = glance01;
+  out.armLift01 = THREE.MathUtils.clamp(wristRiseM / 0.16, 0, 1);
 
   // Hip-width outer anchor points create an authentic ~65-80 deg overhead V-angle over the snare,
   // ensuring stick butts point back toward the drummer's outer hips (never into the chest).
@@ -640,11 +584,7 @@ export class DrumSticks3D {
       tipPos: new THREE.Vector3(),
       piece: 'snare',
       contact01: 0,
-      windup01: 0,
-      whipSnap01: 0,
-      recoil01: 0,
-      power01: 0,
-      glance01: 0,
+      armLift01: 0,
     },
     right: {
       fulcrumPos: new THREE.Vector3(),
@@ -652,11 +592,7 @@ export class DrumSticks3D {
       tipPos: new THREE.Vector3(),
       piece: 'hihat-closed',
       contact01: 0,
-      windup01: 0,
-      whipSnap01: 0,
-      recoil01: 0,
-      power01: 0,
-      glance01: 0,
+      armLift01: 0,
     },
   };
 

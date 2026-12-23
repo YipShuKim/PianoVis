@@ -59,6 +59,7 @@ const DRUM_CAMERA_CHOICES: readonly {
   { value: 'first-person', labelZh: '鼓手视角', labelEn: 'Drummer POV' },
   { value: 'overhead', labelZh: '俯拍全景', labelEn: 'Overhead' },
   { value: 'pedals', labelZh: '双脚踏板', labelEn: 'Pedals' },
+  { value: 'side-profile', labelZh: '侧拍视角', labelEn: 'Side View' },
 ];
 
 const KEYBOARD_HINTS: readonly {

@@ -259,6 +259,11 @@ test('drum settings contract, clamping, and localStorage persistence', () => {
   assert.equal(patched.cameraPreset, 'pedals');
   assert.equal(patched.mode, 'sheet');
 
+  const sidePatched = applyDrumSettingsPatch(DEFAULT_DRUM_SETTINGS, {
+    cameraPreset: 'side-profile',
+  });
+  assert.equal(sidePatched.cameraPreset, 'side-profile');
+
   const store = new Map();
   globalThis.window = {
     localStorage: {

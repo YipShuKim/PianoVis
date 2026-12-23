@@ -108,6 +108,12 @@ function getCameraPresetFraming(preset: DrumCameraPreset): {
         lookAt: new THREE.Vector3(-0.14, 0.12, 0.08),
         fov: 56,
       };
+    case 'side-profile':
+      return {
+        pos: new THREE.Vector3(-2.55, 1.72, 0.25),
+        lookAt: new THREE.Vector3(-0.04, 0.56, 0.08),
+        fov: 44,
+      };
     case 'third-person':
     default:
       return {

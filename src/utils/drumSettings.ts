@@ -13,6 +13,7 @@ const VALID_CAMERA_PRESETS = new Set<DrumCameraPreset>([
   'first-person',
   'overhead',
   'pedals',
+  'side-profile',
 ]);
 
 function normalizeMode(raw: unknown, fallback: DrumVisualMode): DrumVisualMode {
@@ -30,6 +31,7 @@ function normalizeCameraPreset(
   if (raw === 'stage') return 'third-person';
   if (raw === 'drummer') return 'first-person';
   if (raw === 'feet') return 'pedals';
+  if (raw === 'side') return 'side-profile';
   if (VALID_CAMERA_PRESETS.has(raw as DrumCameraPreset)) {
     return raw as DrumCameraPreset;
   }

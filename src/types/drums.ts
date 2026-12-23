@@ -51,7 +51,8 @@ export type DrumCameraPreset =
   | 'third-person'
   | 'first-person'
   | 'overhead'
-  | 'pedals';
+  | 'pedals'
+  | 'side-profile';
 
 /** Primary visual workspace mode for the drums player. */
 export type DrumVisualMode = 'stage' | 'sheet';

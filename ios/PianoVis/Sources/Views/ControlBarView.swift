@@ -17,6 +17,11 @@ struct ControlBarView: View {
     let onSeekBeat: (Double) -> Void
     let onResetCamera: () -> Void
     let onUpdateSettings: ((inout VisualizerSettings) -> Void) -> Void
+    let playlistState: PlaylistState
+    let onPrevTrack: (() -> Void)?
+    let onNextTrack: (() -> Void)?
+    let onCyclePlayOrderMode: (() -> Void)?
+    let onOpenPlaylist: (() -> Void)?
 
     @State private var isScrubbing = false
     @State private var scrubBeat: Double = 0
@@ -39,7 +44,12 @@ struct ControlBarView: View {
         onRestart: @escaping () -> Void,
         onSeekBeat: @escaping (Double) -> Void,
         onResetCamera: @escaping () -> Void,
-        onUpdateSettings: @escaping ((inout VisualizerSettings) -> Void) -> Void
+        onUpdateSettings: @escaping ((inout VisualizerSettings) -> Void) -> Void,
+        playlistState: PlaylistState = .empty,
+        onPrevTrack: (() -> Void)? = nil,
+        onNextTrack: (() -> Void)? = nil,
+        onCyclePlayOrderMode: (() -> Void)? = nil,
+        onOpenPlaylist: (() -> Void)? = nil
     ) {
         self.song = song
         self.engine = engine
@@ -55,6 +65,11 @@ struct ControlBarView: View {
         self.onSeekBeat = onSeekBeat
         self.onResetCamera = onResetCamera
         self.onUpdateSettings = onUpdateSettings
+        self.playlistState = playlistState
+        self.onPrevTrack = onPrevTrack
+        self.onNextTrack = onNextTrack
+        self.onCyclePlayOrderMode = onCyclePlayOrderMode
+        self.onOpenPlaylist = onOpenPlaylist
         self.waveformProfile = WaveformProfile.cached(for: song)
     }
 
@@ -397,6 +412,12 @@ struct ControlBarView: View {
         showSeparators: Bool
     ) -> some View {
         HStack(spacing: spacing) {
+            if hasPlaylistControls {
+                playlistModeAndToggleGroup(density: density)
+                if showSeparators {
+                    verticalSeparator
+                }
+            }
             handModeSegmented(density: density)
             if showSeparators {
                 verticalSeparator
@@ -441,6 +462,10 @@ struct ControlBarView: View {
 
             trailingFadeScroll(fadeWidth: 10) {
                 HStack(spacing: row2Density == .portraitMedium ? 5.5 : 7) {
+                    if hasPlaylistControls {
+                        playlistModeAndToggleGroup(density: row2Density)
+                        verticalSeparator
+                    }
                     handModeSegmented(density: row2Density)
                     verticalSeparator
                     noteBadgeSegmented(density: row2Density)
@@ -462,11 +487,14 @@ struct ControlBarView: View {
             transportButtons(
                 playSize: isTightLandscape ? 28 : 29,
                 restartSize: isTightLandscape ? 23 : 24,
-                spacing: isTightLandscape ? 3 : 4
+                spacing: isTightLandscape ? 2.5 : 3.5
             )
 
             trailingFadeScroll(fadeWidth: isTightLandscape ? 8 : 6) {
                 HStack(spacing: isTightLandscape ? 3 : 3.5) {
+                    if hasPlaylistControls {
+                        playlistModeAndToggleGroup(density: .compact)
+                    }
                     speedControlPill(
                         compact: true,
                         showSlider: showSpeedSlider,
@@ -503,13 +531,13 @@ struct ControlBarView: View {
         let itemSpacing: CGFloat = density == .compact ? 4 : 5
 
         return VStack(spacing: 6) {
-            HStack(spacing: 6) {
-                transportButtons(playSize: 34, restartSize: 28)
+            HStack(spacing: 5) {
+                transportButtons(playSize: 33, restartSize: 27, spacing: 3.5)
                 speedControlPill(
                     compact: true,
-                    showSlider: metrics.size.width >= 370,
+                    showSlider: metrics.size.width >= 400,
                     showBpmPill: false,
-                    sliderWidth: metrics.size.width >= 410 ? 48 : 36
+                    sliderWidth: metrics.size.width >= 430 ? 44 : 32
                 )
                 Spacer(minLength: 2)
                 if settings.showPedal {
@@ -525,6 +553,10 @@ struct ControlBarView: View {
 
             trailingFadeScroll(fadeWidth: density == .compact ? 10 : 12) {
                 HStack(spacing: itemSpacing) {
+                    if hasPlaylistControls {
+                        playlistModeAndToggleGroup(density: density)
+                        verticalSeparator
+                    }
                     handModeSegmented(density: density)
                     noteBadgeSegmented(density: density)
                     metronomeButton(density: density)
@@ -588,8 +620,94 @@ struct ControlBarView: View {
         }
     }
 
+    private var hasPlaylistControls: Bool {
+        onPrevTrack != nil || onNextTrack != nil || onCyclePlayOrderMode != nil || onOpenPlaylist != nil
+    }
+
+    private func playlistModeAndToggleGroup(density: ControlDensity) -> some View {
+        let height: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
+        let iconSize: CGFloat = density == .compact ? 10.5 : (density == .portraitMedium ? 11.5 : 12)
+        let fontSize: CGFloat = density == .compact ? 9.5 : (density == .portraitMedium ? 10.5 : 11)
+        let mode = playlistState.mode
+        let isSpecial = mode != .listLoop
+
+        return HStack(spacing: density == .compact ? 3 : 4) {
+            if let onCyclePlayOrderMode {
+                Button {
+                    HapticsManager.selection()
+                    onCyclePlayOrderMode()
+                } label: {
+                    Image(systemName: mode.systemImage)
+                        .font(.system(size: iconSize, weight: isSpecial ? .bold : .semibold))
+                        .foregroundColor(isSpecial ? theme.goldBright : theme.textSecondary)
+                        .frame(width: height, height: height)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(isSpecial ? theme.goldSoft : theme.surfaceHover)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(isSpecial ? theme.borderGold : theme.borderHairline, lineWidth: 0.8)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(mode.label(isEnglish: isEnglish))
+            }
+
+            if let onOpenPlaylist {
+                Button {
+                    HapticsManager.selection()
+                    onOpenPlaylist()
+                } label: {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: "list.bullet")
+                            .font(.system(size: iconSize - 0.5, weight: .semibold))
+                        if playlistState.totalCount > 0 {
+                            Text("\(playlistState.displayPosition)/\(playlistState.totalCount)")
+                                .font(PianoFont.mono(fontSize, weight: .semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+                    .foregroundColor(theme.textPrimary)
+                    .padding(.horizontal, density == .compact ? 6.5 : 8)
+                    .frame(height: height)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(theme.surfaceHover)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(theme.borderHairline, lineWidth: 0.8)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isEnglish ? "Playlist" : "播放列表")
+            }
+        }
+    }
+
     private func transportButtons(playSize: CGFloat, restartSize: CGFloat, spacing: CGFloat = 5) -> some View {
-        HStack(spacing: spacing) {
+        let canStep = playlistState.canStep
+
+        return HStack(spacing: spacing) {
+            if let onPrevTrack {
+                Button {
+                    HapticsManager.light()
+                    onPrevTrack()
+                } label: {
+                    Image(systemName: "backward.end.fill")
+                        .font(.system(size: restartSize * 0.40, weight: .semibold))
+                        .foregroundColor(canStep ? theme.textPrimary : theme.textMuted.opacity(0.45))
+                        .frame(width: restartSize, height: restartSize)
+                        .background(Circle().fill(theme.surfaceHover))
+                        .overlay(Circle().strokeBorder(theme.borderHairline, lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .disabled(!canStep)
+                .accessibilityLabel(isEnglish ? "Previous track" : "上一首")
+            }
+
             Button {
                 HapticsManager.light()
                 onTogglePlay()
@@ -617,6 +735,23 @@ struct ControlBarView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(snapshot.isPlaying ? (isEnglish ? "Pause" : "暂停") : (isEnglish ? "Play" : "播放"))
+
+            if let onNextTrack {
+                Button {
+                    HapticsManager.light()
+                    onNextTrack()
+                } label: {
+                    Image(systemName: "forward.end.fill")
+                        .font(.system(size: restartSize * 0.40, weight: .semibold))
+                        .foregroundColor(canStep ? theme.textPrimary : theme.textMuted.opacity(0.45))
+                        .frame(width: restartSize, height: restartSize)
+                        .background(Circle().fill(theme.surfaceHover))
+                        .overlay(Circle().strokeBorder(theme.borderHairline, lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .disabled(!canStep)
+                .accessibilityLabel(isEnglish ? "Next track" : "下一首")
+            }
 
             Button {
                 HapticsManager.light()

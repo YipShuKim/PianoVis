@@ -148,6 +148,7 @@ public final class PlaybackEngine: ObservableObject {
     private var manualPedalActive: Bool = false
 
     private var isPlaying: Bool = false
+    public var onEnded: (() -> Void)? = nil
     private var currentBeat: Double = 0
     private var anchorMediaTime: CFTimeInterval = 0
     private var anchorBeat: Double = 0
@@ -457,6 +458,7 @@ public final class PlaybackEngine: ObservableObject {
             dispatchPedalIfNeeded(force: true)
             updateLiveFrameState(atBeat: currentBeat, sampleTime: now)
             publishSnapshot(force: true)
+            onEnded?()
             return
         }
 

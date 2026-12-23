@@ -19,6 +19,7 @@ struct VisualizerView: View {
     @State private var manualPedal = false
     @State private var showSettings = false
     @State private var showSongInfo = false
+    @State private var showPlaylist = false
     #if DEBUG
     @State private var currentFps: Int = 60
     @State private var lastLoggedLayoutKey: String = ""
@@ -26,6 +27,7 @@ struct VisualizerView: View {
     @State private var didBootstrap = false
     @State private var isViewActive = true
     @State private var autoPlayTask: Task<Void, Never>? = nil
+    @State private var autoAdvanceTask: Task<Void, Never>? = nil
     @State private var cameraResetNonce: Int = 0
     @State private var cameraAdjusted = false
     @State private var didTeardown = false
@@ -132,16 +134,19 @@ struct VisualizerView: View {
                         },
                         onTogglePlay: {
                             cancelAutoPlay()
+                            cancelAutoAdvance()
                             audioEngine.startIfNeeded()
                             engine.togglePlay()
                         },
                         onRestart: {
                             cancelAutoPlay()
+                            cancelAutoAdvance()
                             audioEngine.startIfNeeded()
                             engine.restart()
                         },
                         onSeekBeat: { beat in
                             cancelAutoPlay()
+                            cancelAutoAdvance()
                             engine.seek(toBeat: beat)
                         },
                         onResetCamera: {
@@ -149,6 +154,23 @@ struct VisualizerView: View {
                         },
                         onUpdateSettings: { patch in
                             appVM.updateSettings(patch)
+                        },
+                        playlistState: appVM.playlistState,
+                        onPrevTrack: {
+                            cancelAutoPlay()
+                            cancelAutoAdvance()
+                            appVM.playlistPrev()
+                        },
+                        onNextTrack: {
+                            cancelAutoPlay()
+                            cancelAutoAdvance()
+                            appVM.playlistNext(manual: true)
+                        },
+                        onCyclePlayOrderMode: {
+                            appVM.cyclePlayOrderMode()
+                        },
+                        onOpenPlaylist: {
+                            showPlaylist = true
                         }
                     )
                 }
@@ -180,6 +202,7 @@ struct VisualizerView: View {
             isViewActive = (phase == .active)
             if phase == .background || phase == .inactive {
                 cancelAutoPlay()
+                cancelAutoAdvance()
                 if engine.snapshot.isPlaying {
                     engine.pause()
                 }
@@ -190,6 +213,16 @@ struct VisualizerView: View {
             } else if phase == .active {
                 audioEngine.startIfNeeded()
             }
+        }
+        .onChange(of: song.id) { _ in
+            handleSongSwitched()
+        }
+        .onChange(of: appVM.trackReplayNonce) { _ in
+            cancelAutoPlay()
+            cancelAutoAdvance()
+            audioEngine.startIfNeeded()
+            engine.seek(toBeat: 0)
+            engine.play()
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(
@@ -203,6 +236,10 @@ struct VisualizerView: View {
         }
         .sheet(isPresented: $showSongInfo) {
             SongInfoSheet(song: song, isEnglish: isEnglish)
+                .environment(\.pianoTheme, theme)
+        }
+        .sheet(isPresented: $showPlaylist) {
+            PlaylistSheet(appVM: appVM)
                 .environment(\.pianoTheme, theme)
         }
     }
@@ -1171,6 +1208,33 @@ struct VisualizerView: View {
         autoPlayTask = nil
     }
 
+    private func cancelAutoAdvance() {
+        autoAdvanceTask?.cancel()
+        autoAdvanceTask = nil
+    }
+
+    private func handleSongSwitched() {
+        cancelAutoPlay()
+        cancelAutoAdvance()
+        releaseAllManualNotes()
+        engine.loadSong(song)
+        engine.applySettings(settings)
+        guard isViewActive, scenePhase == .active else { return }
+        autoPlayTask = Task { @MainActor in
+            do {
+                try await Task.sleep(nanoseconds: 250_000_000)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, isViewActive, scenePhase == .active, !engine.snapshot.isPlaying else {
+                return
+            }
+            audioEngine.startIfNeeded()
+            engine.play()
+            autoPlayTask = nil
+        }
+    }
+
     private func bootstrap() {
         guard !didBootstrap else { return }
         didBootstrap = true
@@ -1183,9 +1247,33 @@ struct VisualizerView: View {
             Task { @MainActor in
                 if interrupted {
                     cancelAutoPlay()
+                    cancelAutoAdvance()
                     engine.pause()
                     releaseAllManualNotes()
                 }
+            }
+        }
+
+        engine.onEnded = { [weak appVM] in
+            cancelAutoAdvance()
+            guard let appVM, isViewActive, scenePhase == .active else { return }
+            let shouldReplay = appVM.playlistState.mode == .singleLoop || !appVM.playlistState.canStep
+            let delayNs: UInt64 = shouldReplay ? 650_000_000 : 800_000_000
+            autoAdvanceTask = Task { @MainActor in
+                do {
+                    try await Task.sleep(nanoseconds: delayNs)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, isViewActive, scenePhase == .active else { return }
+                if shouldReplay {
+                    engine.seek(toBeat: 0)
+                    audioEngine.startIfNeeded()
+                    engine.play()
+                } else {
+                    appVM.playlistSongEnded()
+                }
+                autoAdvanceTask = nil
             }
         }
 
@@ -1198,8 +1286,13 @@ struct VisualizerView: View {
                 showSettings = true
             }
         }
+        if ProcessInfo.processInfo.arguments.contains("-demoOpenPlaylist") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
+                showPlaylist = true
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-demoAuditTransition") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
                 guard isViewActive else { return }
                 print("[TRANSITION_AUDIT] event=backTriggered beat=\(String(format: "%.3f", engine.snapshot.currentBeat))")
                 fflush(stdout)
@@ -1233,6 +1326,7 @@ struct VisualizerView: View {
     private func prepareForBack() {
         isViewActive = false
         cancelAutoPlay()
+        cancelAutoAdvance()
         engine.pause()
         releaseAllManualNotes()
     }
@@ -1242,6 +1336,8 @@ struct VisualizerView: View {
         didTeardown = true
         isViewActive = false
         cancelAutoPlay()
+        cancelAutoAdvance()
+        engine.onEnded = nil
         UIApplication.shared.isIdleTimerDisabled = false
         releaseAllManualNotes()
         engine.stop()

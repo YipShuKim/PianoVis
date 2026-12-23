@@ -494,7 +494,7 @@ struct HomeView: View {
                                 playCount: appVM.playCount(for: entry.id),
                                 coverHeight: metrics.homeCoverHeight
                             ) {
-                                appVM.selectSong(entry)
+                                appVM.selectSong(entry, isImportedList: true)
                             }
                         } else {
                             SongCardView(
@@ -504,7 +504,7 @@ struct HomeView: View {
                                 playCount: appVM.playCount(for: entry.id),
                                 coverHeight: metrics.homeCoverHeight
                             ) {
-                                appVM.selectSong(entry)
+                                appVM.selectSong(entry, isImportedList: true)
                             }
                         }
 

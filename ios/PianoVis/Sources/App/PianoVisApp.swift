@@ -47,7 +47,7 @@ struct PianoVisApp: App {
         }
         .environment(\.pianoTheme, appVM.theme)
         .preferredColorScheme(appVM.theme.colorScheme)
-        .animation(.easeOut(duration: 0.16), value: appVM.selectedSong?.id)
+        .animation(.easeOut(duration: 0.16), value: appVM.selectedSong != nil)
         .onAppear {
             appVM.handleLaunchArguments()
             OrientationManager.shared.refreshCurrentOrientation()

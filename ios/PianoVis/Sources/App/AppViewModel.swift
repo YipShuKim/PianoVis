@@ -79,6 +79,9 @@ final class AppViewModel: ObservableObject {
     @Published var isEnglish: Bool
     @Published var isDarkTheme: Bool
     @Published private(set) var playCounts: [String: Int]
+    @Published var playOrderMode: PlayOrderMode
+    @Published private(set) var playlistState: PlaylistState = .empty
+    @Published private(set) var trackReplayNonce: Int = 0
 
     @Published private(set) var catalogEntries: [SongCatalogEntry] = []
     @Published private(set) var importedEntries: [SongCatalogEntry] = []
@@ -114,6 +117,7 @@ final class AppViewModel: ObservableObject {
     private var didHandleLaunchArgs = false
     private var activeLibraryImportTask: Task<Void, Never>? = nil
     private var iCloudManualFeedbackPair: (zh: String, en: String)? = nil
+    private var songLoadGeneration: UInt64 = 0
 
     var theme: PianoTheme {
         PianoTheme.forDarkMode(isDarkTheme)
@@ -149,6 +153,7 @@ final class AppViewModel: ObservableObject {
             self.playCounts = [:]
         }
 
+        self.playOrderMode = PlayOrderMode.load(from: defaults)
         self.iCloudLibrarySyncEnabled = ICloudSyncManager.shared.isSyncExternalLibraryEnabled
         loadCatalog()
         startICloudSync()
@@ -860,8 +865,46 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    func selectSong(_ entry: SongCatalogEntry, seekBeat: Double? = nil) {
+    var orderedHomeEntries: [SongCatalogEntry] {
+        groupedSections.flatMap { $0.entries }
+    }
+
+    private func currentHomePlaylistSource(isImportedList: Bool) -> PlaylistSourceInfo {
+        if isImportedList {
+            return .importedMidi
+        }
+        return PlaylistSourceInfo(
+            category: selectedCategory,
+            difficulty: selectedDifficulty,
+            keyFilter: keyFilter,
+            sortBy: sortBy,
+            groupBy: groupBy,
+            searchQuery: searchQuery,
+            isImportedList: false
+        )
+    }
+
+    func selectSong(_ entry: SongCatalogEntry, seekBeat: Double? = nil, isImportedList: Bool = false) {
         guard loadingSongId == nil else { return }
+        let baseList = isImportedList ? importedEntries : orderedHomeEntries
+        let queueEntries = baseList.contains(where: { $0.id == entry.id }) ? baseList : [entry]
+        let source = currentHomePlaylistSource(isImportedList: isImportedList)
+        let nextQueue = PlaylistQueueEngine.create(
+            baseEntries: queueEntries,
+            currentId: entry.id,
+            mode: playOrderMode,
+            source: source
+        )
+        loadSongIntoVisualizer(entry, seekBeat: seekBeat, nextPlaylistState: nextQueue)
+    }
+
+    private func loadSongIntoVisualizer(
+        _ entry: SongCatalogEntry,
+        seekBeat: Double? = nil,
+        nextPlaylistState: PlaylistState? = nil
+    ) {
+        songLoadGeneration &+= 1
+        let expectedGen = songLoadGeneration
         loadingSongId = entry.id
         loadError = nil
         pendingSeekBeat = seekBeat
@@ -869,7 +912,11 @@ final class AppViewModel: ObservableObject {
         Task {
             do {
                 let score = try await ScoreLoader.shared.loadScore(for: entry)
+                guard expectedGen == self.songLoadGeneration else { return }
                 let definition = SongDefinition(meta: entry, score: score)
+                if let nextPlaylistState {
+                    self.playlistState = nextPlaylistState
+                }
                 self.selectedSong = definition
                 self.loadingSongId = nil
                 let songId = entry.id
@@ -877,6 +924,7 @@ final class AppViewModel: ObservableObject {
                     self?.incrementPlayCount(for: songId)
                 }
             } catch {
+                guard expectedGen == self.songLoadGeneration else { return }
                 self.loadingSongId = nil
                 self.pendingSeekBeat = nil
                 self.loadError = isEnglish
@@ -886,9 +934,59 @@ final class AppViewModel: ObservableObject {
         }
     }
 
+    func playlistPrev() {
+        applyPlaylistStep(PlaylistQueueEngine.stepPrev(playlistState))
+    }
+
+    func playlistNext(manual: Bool = true) {
+        applyPlaylistStep(PlaylistQueueEngine.stepNext(playlistState, manual: manual))
+    }
+
+    func playlistSongEnded() {
+        applyPlaylistStep(PlaylistQueueEngine.stepNext(playlistState, manual: false))
+    }
+
+    func playlistJump(to index: Int) {
+        applyPlaylistStep(PlaylistQueueEngine.jump(in: playlistState, to: index))
+    }
+
+    func cyclePlayOrderMode() {
+        setPlayOrderMode(playOrderMode.next)
+    }
+
+    func setPlayOrderMode(_ mode: PlayOrderMode) {
+        playOrderMode = mode
+        mode.save()
+        if !playlistState.baseEntries.isEmpty {
+            playlistState = PlaylistQueueEngine.setMode(playlistState, to: mode)
+        }
+    }
+
+    func reshufflePlaylist() {
+        guard !playlistState.baseEntries.isEmpty else { return }
+        playOrderMode = .shuffle
+        playOrderMode.save()
+        playlistState = PlaylistQueueEngine.reshuffle(playlistState)
+    }
+
+    private func applyPlaylistStep(_ result: PlaylistStepResult) {
+        switch result.action {
+        case .none:
+            return
+        case .replay:
+            playlistState = result.nextState
+            trackReplayNonce &+= 1
+        case .switchTrack:
+            guard let target = result.targetEntry else { return }
+            loadSongIntoVisualizer(target, seekBeat: nil, nextPlaylistState: result.nextState)
+        }
+    }
+
     func closeVisualizer() {
+        songLoadGeneration &+= 1
         selectedSong = nil
         pendingSeekBeat = nil
+        loadingSongId = nil
     }
 
     func handleLaunchArguments() {

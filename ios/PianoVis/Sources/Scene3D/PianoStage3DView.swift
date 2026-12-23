@@ -1322,6 +1322,12 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         lastRenderedBeat = currentBeat
         lastHandledWakeGeneration = sync.wakeGeneration
 
+        #if DEBUG
+        let auditWaitingForSample = auditTransitionEnabled && !auditLoggedMarks.contains(800)
+        #else
+        let auditWaitingForSample = false
+        #endif
+
         if isPlaying
             || !sync.manualActiveNotes.isEmpty
             || sync.userGestureActive
@@ -1329,6 +1335,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             || wokeUp
             || cameraMoved
             || waterfallNode.isAnimatingFade
+            || auditWaitingForSample
         {
             lastRenderActivityTime = time
         } else if lastRenderActivityTime > 0 && (time - lastRenderActivityTime) >= 0.75 {

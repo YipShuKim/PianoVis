@@ -167,7 +167,7 @@ export class GuitarHands3D {
 
     const initPos = isLeft
       ? new THREE.Vector3(0.41, -0.06, getFretCenterZ(2) + 0.14)
-      : new THREE.Vector3(-0.68, SOUNDBOARD_Y + 0.44, SOUNDHOLE_Z + 0.40);
+      : new THREE.Vector3(-0.68, SOUNDBOARD_Y + 0.415, SOUNDHOLE_Z + 0.40);
     let initQuat: THREE.Quaternion;
     if (isLeft) {
       const { quat } = buildLeftHandGripBasis(0, false, 0);
@@ -237,7 +237,7 @@ export class GuitarHands3D {
       side: THREE.FrontSide,
     });
 
-    material.customProgramCacheKey = () => `pianovis-guitar-hand-glass-v4-${rig.side}`;
+    material.customProgramCacheKey = () => `pianovis-guitar-hand-glass-v6-${rig.side}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uOpacity = uniforms.uOpacity;
       shader.uniforms.uRimBoost = uniforms.uRimBoost;
@@ -274,7 +274,7 @@ varying float vPalmDist;`,
 float pvOm = 1.0 - pvNdv;
 float pvSqrt = sqrt(pvOm);
 float pvFresnel = pvOm * pvSqrt * sqrt(pvSqrt);
-float pvWristFade = smoothstep(-0.018, 0.032, vPalmDist);
+float pvWristFade = smoothstep(-0.004, 0.038, vPalmDist);
 float pvGlassAlpha = mix(0.60, 0.94, pvFresnel) * uOpacity * pvWristFade;
 vec3 pvRimGlow = uRimColor * (1.10 + uRimBoost * 0.55);
 outgoingLight = mix(outgoingLight * 0.85, pvRimGlow, pvFresnel * 0.72 * pvWristFade);
@@ -381,7 +381,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.96);
       depthTest: true,
       side: THREE.FrontSide,
     });
-    prepassMat.customProgramCacheKey = () => `pianovis-guitar-hand-prepass-v5-${rig.side}`;
+    prepassMat.customProgramCacheKey = () => `pianovis-guitar-hand-prepass-v6-${rig.side}`;
     prepassMat.onBeforeCompile = (shader) => {
       shader.uniforms.uWristPos = uniforms.uWristPos;
       shader.uniforms.uWristFwd = uniforms.uWristFwd;
@@ -407,7 +407,7 @@ varying float vPalmDist;`,
         .replace(
           'void main() {',
           `void main() {
-if (vPalmDist < -0.014) discard;`,
+if (vPalmDist < 0.018) discard;`,
         );
     };
     this.disposables.push(prepassMat);

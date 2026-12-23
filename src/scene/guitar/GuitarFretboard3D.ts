@@ -48,6 +48,7 @@ const PLUCK_PULSE_POOL_SIZE = 8;
 const ROMAN_POSITIONS = [
   'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII',
   'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV',
+  'XVI', 'XVII', 'XVIII', 'XIX', 'XX',
 ] as const;
 
 /** Peak lateral string excursion (world units) strictly parallel to the soundboard (zero Y lift). */
@@ -911,7 +912,7 @@ export class GuitarFretboard3D {
       this.barreGroup.visible = false;
     }
 
-    // 3. Position guide bracket (`Pos I..XV`) along low E6 edge
+    // 3. Position guide bracket (`Pos I..XX`) along low E6 edge
     if (settings.showFretGuide) {
       const primary = activePlans.find((p) => p.fret > 0) ?? activePlans[0];
       const targetPos = primary

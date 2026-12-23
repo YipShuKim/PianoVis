@@ -80,6 +80,7 @@ const ROMAN_FRETS = [
   'XVII',
   'XVIII',
   'XIX',
+  'XX',
 ] as const;
 
 interface ThemePalette {

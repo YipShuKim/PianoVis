@@ -375,3 +375,133 @@ test('right hand strumming sweeps across E6..e1 directly over soundhole with for
   assert.ok(!fretboardSrc.includes('strumRibbonMesh'), 'GuitarFretboard3D must not include strumRibbonMesh');
   assert.ok(!fretboardSrc.includes('PlaneGeometry(0.42, 0.085)'), 'GuitarFretboard3D must not build rectangular strum plane');
 });
+
+test('left & right active fingertips make real string contact across frets 1-19, chords, sustained plucks, and strums', () => {
+  const lhPose = solver.createEmptyPoseTarget();
+  const lhStates = solver.createSolvedFingerStates();
+
+  // 1. Single-note LH contact across entire neck + upper bout
+  for (const fret of [1, 3, 5, 7, 10, 12, 14, 15, 17, 19]) {
+    for (const s of [0, 5]) {
+      const plans = makePlan([{ s, f: fret, fg: 1, pos: fret, rh: 'm' }]);
+      solver.computeLeftHandPose(leftSpecs, plans, [], lhPose);
+      solver.solveGuitarHandFull(
+        'left', leftSpecs, lhPose.palmPos, lhPose.palmQuat,
+        lhPose.tipAligned, lhPose.isActive, lhPose.barreBlend, lhStates,
+      );
+      const audit = solver.auditGuitarHandPose(leftSpecs, lhPose.palmPos, lhPose.palmQuat, lhStates, lhPose.targetWorld);
+      const tw = lhPose.targetWorld[1];
+      const st = lhStates[1];
+      const strY = tw.y - solver.GUITAR_ACTIVE_TIP_PAD_Y[2];
+      const gapY = st.tipWorld.y - solver.GUITAR_TIP_SKIN_R[2] - strY;
+      const errXZ = Math.hypot(st.tipWorld.x - tw.x, st.tipWorld.z - tw.z);
+      assert.ok(audit.maxGuitarPen <= 0.002, `LH fret=${fret} s=${s} pen=${audit.maxGuitarPen}`);
+      assert.ok(errXZ <= 0.030, `LH fret=${fret} s=${s} errXZ=${errXZ.toFixed(3)}`);
+      assert.ok(gapY <= 0.020, `LH fret=${fret} s=${s} floating gapY=${gapY.toFixed(3)}`);
+    }
+  }
+
+  // 2. Despacito Pos XIV sustained note (e1 14th fret, LH finger 3, RH m sustained at 300ms)
+  const despPlans = [{
+    noteId: 'desp-bar4',
+    startBeat: 8,
+    durationBeats: 2,
+    midi: 78,
+    stringIndex: 5,
+    fret: 14,
+    finger: 3,
+    position: 14,
+    barreFret: 0,
+    rightHandFinger: 'm',
+    chordSize: 1,
+    velocity: 0.72,
+  }];
+  solver.computeLeftHandPose(leftSpecs, despPlans, [], lhPose);
+  solver.solveGuitarHandFull(
+    'left', leftSpecs, lhPose.palmPos, lhPose.palmQuat,
+    lhPose.tipAligned, lhPose.isActive, lhPose.barreBlend, lhStates,
+  );
+  {
+    const tw = lhPose.targetWorld[3];
+    const st = lhStates[3];
+    const strY = tw.y - solver.GUITAR_ACTIVE_TIP_PAD_Y[4];
+    const gapY = st.tipWorld.y - solver.GUITAR_TIP_SKIN_R[4] - strY;
+    const errXZ = Math.hypot(st.tipWorld.x - tw.x, st.tipWorld.z - tw.z);
+    assert.ok(errXZ <= 0.025, `Despacito LH Pos XIV errXZ=${errXZ.toFixed(3)}`);
+    assert.ok(gapY <= 0.015, `Despacito LH Pos XIV gapY=${gapY.toFixed(3)}`);
+  }
+
+  const rhPose = solver.createEmptyPoseTarget();
+  const rhStates = solver.createSolvedFingerStates();
+  // Sustained at +300ms (178 BPM -> +0.89 beats)
+  solver.computeRightHandPose(rightSpecs, 8.89, 178, true, despPlans, [], rhPose);
+  solver.solveGuitarHandFull(
+    'right', rightSpecs, rhPose.palmPos, rhPose.palmQuat,
+    rhPose.tipAligned, rhPose.isActive, rhPose.barreBlend, rhStates,
+  );
+  {
+    assert.ok(rhStates[2].isActive, 'Despacito sustained RH m must stay active on e1');
+    const tw = rhPose.targetWorld[2];
+    const st = rhStates[2];
+    const strY = tw.y - solver.GUITAR_PHALANX_R[3][2] - 0.004;
+    const skinGap = st.tipWorld.y - solver.GUITAR_PHALANX_R[3][2] - strY;
+    const errXZ = Math.hypot(st.tipWorld.x - tw.x, st.tipWorld.z - tw.z);
+    assert.ok(errXZ <= 0.025, `Despacito RH sustained m errXZ=${errXZ.toFixed(3)}`);
+    assert.ok(skinGap <= 0.015, `Despacito RH sustained m skinGap=${skinGap.toFixed(3)}`);
+  }
+
+  // 3. Open C, Open D, and F#7 Pos II barre chord contact
+  const chords = [
+    { name: 'open-C', plans: makePlan([{ s: 1, f: 3, fg: 3 }, { s: 2, f: 2, fg: 2 }, { s: 4, f: 1, fg: 1 }]) },
+    { name: 'open-D', plans: makePlan([{ s: 3, f: 2, fg: 1 }, { s: 4, f: 3, fg: 3 }, { s: 5, f: 2, fg: 2 }]) },
+    {
+      name: 'F#7-barre2',
+      plans: makePlan([
+        { s: 0, f: 2, fg: 1, barre: 2 },
+        { s: 1, f: 4, fg: 3, barre: 2 },
+        { s: 2, f: 2, fg: 1, barre: 2 },
+        { s: 3, f: 3, fg: 2, barre: 2 },
+        { s: 4, f: 2, fg: 1, barre: 2 },
+        { s: 5, f: 2, fg: 1, barre: 2 },
+      ]),
+    },
+  ];
+  for (const ch of chords) {
+    solver.computeLeftHandPose(leftSpecs, ch.plans, [], lhPose);
+    solver.solveGuitarHandFull(
+      'left', leftSpecs, lhPose.palmPos, lhPose.palmQuat,
+      lhPose.tipAligned, lhPose.isActive, lhPose.barreBlend, lhStates,
+    );
+    const audit = solver.auditGuitarHandPose(leftSpecs, lhPose.palmPos, lhPose.palmQuat, lhStates, lhPose.targetWorld);
+    assert.ok(audit.maxGuitarPen <= 0.002, `${ch.name} pen=${audit.maxGuitarPen}`);
+    for (let i = 1; i < 5; i++) {
+      if (!lhStates[i].isActive || !lhPose.targetWorld[i]) continue;
+      const tw = lhPose.targetWorld[i];
+      const strY = tw.y - solver.GUITAR_ACTIVE_TIP_PAD_Y[i + 1];
+      const gapY = lhStates[i].tipWorld.y - solver.GUITAR_TIP_SKIN_R[i + 1] - strY;
+      const errXZ = Math.hypot(lhStates[i].tipWorld.x - tw.x, lhStates[i].tipWorld.z - tw.z);
+      assert.ok(errXZ <= 0.030, `${ch.name} f${i + 1} errXZ=${errXZ.toFixed(3)}`);
+      assert.ok(gapY <= 0.020, `${ch.name} f${i + 1} gapY=${gapY.toFixed(3)}`);
+    }
+  }
+
+  // 4. RH mid-strum f2 & f3 directly graze the string plane
+  const strumPlans = [0, 1, 2, 3, 4, 5].map((s, idx) => ({
+    stringIndex: s, fret: 2, finger: 1, midi: 42 + s * 5,
+    startBeat: 0, durationBeats: 1, velocity: 0.85,
+    rightHandFinger: 'strum-down', strumDirection: 'down', technique: 'strum',
+    chordRollOffsetMs: idx * 4,
+  }));
+  solver.computeRightHandPose(rightSpecs, 60 / (60000 / 80), 80, true, strumPlans, [], rhPose);
+  solver.solveGuitarHandFull(
+    'right', rightSpecs, rhPose.palmPos, rhPose.palmQuat,
+    rhPose.tipAligned, rhPose.isActive, rhPose.barreBlend, rhStates,
+  );
+  for (const idx of [1, 2]) {
+    const f = idx + 1;
+    const capBot = rhStates[idx].tipWorld.y - solver.GUITAR_PHALANX_R[f][2];
+    const strY = 0.320;
+    assert.ok(capBot >= 0.312, `mid-strum f${f} poked below string plane (${capBot.toFixed(3)})`);
+    assert.ok(capBot <= strY + 0.016, `mid-strum f${f} floating above strings (${capBot.toFixed(3)})`);
+  }
+});

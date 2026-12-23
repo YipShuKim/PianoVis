@@ -260,7 +260,7 @@ test('handles extreme high notes (MIDI 84..88) without crashing and stays smooth
   assert.equal(plans[2].stringName, 'e1');
   assert.equal(plans[2].fret, 20);
   assert.equal(plans[4].fret, 24);
-  assert.ok(plans[4].position >= 1 && plans[4].position <= 15);
+  assert.ok(plans[4].position >= 1 && plans[4].position <= 20);
 });
 
 test('guitarPluckPhysics computes realistic pluck point, wound-bass decay, brightness, and envelope', () => {

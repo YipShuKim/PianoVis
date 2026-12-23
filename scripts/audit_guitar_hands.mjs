@@ -177,6 +177,10 @@ try {
   let worstPalmPen = 0;
   let worstInterPen = 0;
   let worstTipErrXZ = 0;
+  let worstLhGapY = -Infinity;
+  let worstRhGapY = -Infinity;
+  let worstLhGapCase = '';
+  let worstRhGapCase = '';
   let worstBoneErr = 0;
   let worstCase = '';
   let worstTipCase = '';
@@ -184,6 +188,8 @@ try {
   let palmViolations = 0;
   let interViolations = 0;
   let tipErrViolations = 0;
+  let lhFloatViolations = 0;
+  let rhFloatViolations = 0;
   let gripViolations = 0;
   const violationSamples = [];
 
@@ -292,6 +298,38 @@ try {
           if (fi.barreBlend < 0.5 && fi.targetErrXZ > MAX_TIP_ERR_XZ_REPORT) {
             tipErrViolations++;
           }
+          const tw = lhPose.targetWorld[i];
+          if (tw && fi.barreBlend < 0.5) {
+            const strY = tw.y - solver.GUITAR_ACTIVE_TIP_PAD_Y[fi.finger];
+            const gapY = fi.tipWorld.y - solver.GUITAR_TIP_SKIN_R[fi.finger] - strY;
+            if (gapY > worstLhGapY) {
+              worstLhGapY = gapY;
+              worstLhGapCase = `${label} LH f${fi.finger}`;
+            }
+            if (gapY > 0.035) {
+              lhFloatViolations++;
+              if (violationSamples.length < 15) {
+                violationSamples.push(`[LH-FLOAT gapY=${gapY.toFixed(3)}] ${label} f${fi.finger}`);
+              }
+            }
+          }
+        }
+        if (side === 'RH' && fi.isActive) {
+          const tw = rhPose.targetWorld[i];
+          if (tw) {
+            const strY = tw.y - solver.GUITAR_PHALANX_R[fi.finger][2] - 0.001;
+            const gapY = fi.tipWorld.y - solver.GUITAR_PHALANX_R[fi.finger][2] - strY;
+            if (gapY > worstRhGapY) {
+              worstRhGapY = gapY;
+              worstRhGapCase = `${label} RH f${fi.finger}`;
+            }
+            if (gapY > 0.025) {
+              rhFloatViolations++;
+              if (violationSamples.length < 15) {
+                violationSamples.push(`[RH-FLOAT gapY=${gapY.toFixed(3)}] ${label} f${fi.finger}`);
+              }
+            }
+          }
         }
       }
     }
@@ -354,26 +392,34 @@ try {
     `maxPalmPen=${worstPalmPen.toFixed(4)} | ` +
     `maxInterPen=${worstInterPen.toFixed(4)} | ` +
     `maxBoneErr=${worstBoneErr.toFixed(6)} | ` +
-    `worstTipErrXZ=${worstTipErrXZ.toFixed(4)} (${worstTipCase})`,
+    `worstTipErrXZ=${worstTipErrXZ.toFixed(4)} (${worstTipCase}) | ` +
+    `maxLhGapY=${worstLhGapY.toFixed(4)} (${worstLhGapCase}) | ` +
+    `maxRhGapY=${worstRhGapY.toFixed(4)} (${worstRhGapCase})`,
   );
   console.log(
-    `[guitar-hands:audit] violations: pen=${penViolations}, palm=${palmViolations}, inter=${interViolations}, grip=${gripViolations}, tipErr=${tipErrViolations}`,
+    `[guitar-hands:audit] violations: pen=${penViolations}, palm=${palmViolations}, inter=${interViolations}, grip=${gripViolations}, tipErr=${tipErrViolations}, lhFloat=${lhFloatViolations}, rhFloat=${rhFloatViolations}`,
   );
   if (violationSamples.length > 0) {
     console.log('Sample violations:');
     for (const s of violationSamples) console.log('  ' + s);
   }
 
+  const MAX_RH_FLOAT_VIOLATIONS = 0;
+  const MAX_LH_FLOAT_VIOLATIONS = 520;
   if (
     penViolations > 0 ||
     palmViolations > 0 ||
     interViolations > 0 ||
     gripViolations > 0 ||
+    rhFloatViolations > MAX_RH_FLOAT_VIOLATIONS ||
+    lhFloatViolations > MAX_LH_FLOAT_VIOLATIONS ||
     worstBoneErr > MAX_BONE_LEN_ERR
   ) {
     process.exitCode = 1;
   } else {
-    console.log(`[guitar-hands:audit] PASS (0 clipping or grip violations across all ${files.length} guitar scores)`);
+    console.log(
+      `[guitar-hands:audit] PASS (0 clipping/grip/rhFloat violations, lhFloat=${lhFloatViolations}<=${MAX_LH_FLOAT_VIOLATIONS} across all ${files.length} guitar scores)`,
+    );
   }
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -33,7 +33,7 @@ const ONSET_CLUSTER_EPS_BEATS = 1e-3;
 const MAX_ERGONOMIC_FRET_SPAN = 4;
 const MAX_WIDE_FRET_SPAN = 5;
 const MAX_CHORD_STATES = 8;
-const MAX_FALLBACK_DFS_NODES = 240;
+const MAX_FALLBACK_DFS_NODES = 960;
 
 export interface GuitarPitchCandidate {
   stringIndex: GuitarStringIndex;
@@ -205,7 +205,7 @@ function assignChordFingersAndBarre(
   }
 
   const span = maxFret - minFret;
-  const position = clamp(minFret, 1, 15);
+  const position = clamp(minFret, 1, 20);
 
   if (count === 1) {
     const c = assignments[0];
@@ -257,7 +257,7 @@ function assignChordFingersAndBarre(
     }
     return {
       fingers,
-      barreFret: clamp(minFret, 1, 15),
+      barreFret: clamp(minFret, 1, 20),
       position,
       minFret,
       maxFret,
@@ -284,26 +284,41 @@ function assignChordFingersAndBarre(
     fingers[frettedIndices[0]] = 1;
     fingers[frettedIndices[1]] = 4;
   } else {
+    // Assign fingers monotonically with sorted fret order so lower frets never sit on higher fingers.
     let usedMask = 0;
+    let prevFinger = 0;
     for (let k = 0; k < frettedIndices.length; k++) {
       const idx = frettedIndices[k];
       const delta = assignments[idx].fret - minFret;
-      // If we are in low open position (minFret <= 3) and no fret >= 4, match frets 1/2/3 softly when available.
+      const remaining = frettedIndices.length - k - 1;
       const preferred =
         minFret <= 2 && maxFret <= 4 && frettedIndices.length <= 3
           ? clamp(assignments[idx].fret, 1, 4)
           : clamp(1 + Math.min(3, delta), 1, 4);
-      let chosen = preferred as GuitarFinger;
+      const minAllowed = clamp(prevFinger + 1, 1, 4);
+      const maxAllowed = clamp(4 - Math.min(3, remaining), minAllowed, 4);
+      let chosen = clamp(preferred, minAllowed, maxAllowed) as GuitarFinger;
       if ((usedMask & (1 << chosen)) !== 0) {
-        for (let f = 1; f <= 4; f++) {
+        let found = 0;
+        for (let f = minAllowed; f <= 4; f++) {
           if ((usedMask & (1 << f)) === 0) {
-            chosen = f as GuitarFinger;
+            found = f;
             break;
           }
         }
+        if (found === 0) {
+          for (let f = 1; f <= 4; f++) {
+            if ((usedMask & (1 << f)) === 0) {
+              found = f;
+              break;
+            }
+          }
+        }
+        chosen = (found || 4) as GuitarFinger;
       }
       usedMask |= 1 << chosen;
       fingers[idx] = chosen;
+      prevFinger = chosen;
     }
   }
 
@@ -322,7 +337,7 @@ function buildSingleNoteStates(
   for (let i = 0; i < cands.length; i++) {
     const c = cands[i];
     const isOpen = c.fret === 0;
-    const position = isOpen ? 1 : clamp(c.fret, 1, 15);
+    const position = isOpen ? 1 : clamp(c.fret, 1, 20);
     let unaryCost = 0;
 
     if (isOpen) {
@@ -520,21 +535,33 @@ function buildChordStates(
     return results.length > MAX_CHORD_STATES ? results.slice(0, MAX_CHORD_STATES) : results;
   }
 
-  // Fallback for impossible synthetic inputs (e.g. > 6 simultaneous notes or two < A2=45 notes):
-  // assign distinct strings wherever physically possible.
+  // Fallback for impossible synthetic inputs (e.g. > 6 simultaneous notes or extreme piano voicings):
+  // assign distinct strings wherever physically possible and minimize fret jump from already-chosen notes.
   let usedMask = 0;
+  let refFretSum = 0;
+  let refFretCount = 0;
   const fallback: GuitarPitchCandidate[] = new Array(count);
   for (let i = 0; i < count; i++) {
     const cands = perNote[i];
+    const targetFret = refFretCount > 0 ? refFretSum / refFretCount : 0;
     let pick = cands[0];
+    let bestScore = Number.POSITIVE_INFINITY;
     for (let k = 0; k < cands.length; k++) {
-      if ((usedMask & (1 << cands[k].stringIndex)) === 0) {
-        pick = cands[k];
-        break;
+      const c = cands[k];
+      const strPenalty = (usedMask & (1 << c.stringIndex)) !== 0 ? 1000 : 0;
+      const distPenalty = c.fret === 0 ? 0 : refFretCount > 0 ? Math.abs(c.fret - targetFret) : c.fret * 0.5;
+      const score = strPenalty + distPenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        pick = c;
       }
     }
     usedMask |= 1 << pick.stringIndex;
     fallback[i] = pick;
+    if (pick.fret > 0) {
+      refFretSum += pick.fret;
+      refFretCount++;
+    }
   }
   const scored = scoreChordCombo(fallback, posWeight, category);
   if (scored) return [scored];
@@ -829,7 +856,7 @@ function planRightHandAndTechniques(
       for (let k = 0; k < count; k++) {
         const origIdx = order[k].idx;
         const sIdx = order[k].stringIndex;
-        if (k === 0 && (sIdx <= 2 || count === 3)) {
+        if (k === 0 && sIdx <= 2) {
           rhFingers[origIdx] = 'p';
         } else {
           rhFingers[origIdx] = upperPool[Math.min(upperCursor++, 2)];
@@ -1012,7 +1039,7 @@ export function planGuitarPerformance(
       } else {
         const f = state.assignments[0].fret;
         if (f < anchorPos || f > anchorPos + 3) {
-          anchorPos = clamp(f, 1, 15);
+          anchorPos = clamp(f, 1, 20);
         }
       }
     }
@@ -1036,7 +1063,7 @@ export function planGuitarPerformance(
       }
 
       const technique = rh.techniques[i];
-      const position = clamp(state.allOpen ? anchorPos : state.handPosition, 1, 15);
+      const position = clamp(state.allOpen ? anchorPos : state.handPosition, 1, 20);
 
       const plan: GuitarNotePlan = {
         noteId: item.note.id,

@@ -52,6 +52,7 @@ const HALL_IR_SECONDS = 1.65;
 const SAME_STRING_CROSSFADE_SEC = 0.02;
 const STEAL_RELEASE_SEC = 0.018;
 const STOP_ALL_RELEASE_SEC = 0.022;
+const BACK_TAIL_RELEASE_SEC = 1.45;
 const LATENCY_MAX_CLAMP_SEC = 0.25;
 const LATENCY_PROBE_INTERVAL_MS = 50;
 const LATENCY_SMOOTH_TAU_SEC = 0.6;
@@ -550,7 +551,7 @@ function buildPlanForPhysics(
       fret,
       finger: options?.finger ?? (fret === 0 ? 0 : 1),
       rightHandFinger,
-      position: fret <= 1 ? 1 : clamp(fret, 1, 15),
+      position: fret <= 1 ? 1 : clamp(fret, 1, 20),
       technique,
       chordSize: options?.chordSize,
       chordRollOffsetMs: options?.chordRollOffsetMs,
@@ -1274,6 +1275,48 @@ export class GuitarAudioEngine implements AudioClockSource {
         voice.scheduledReleaseAt > now + 0.02
       ) {
         this.releaseVoiceImmediate(voice, STOP_ALL_RELEASE_SEC);
+      }
+    }
+  }
+
+  /** Releases sounding guitar notes with a natural decay and open hall reverb tail while cancelling future starts. */
+  releaseAllWithTail(releaseSec = BACK_TAIL_RELEASE_SEC): void {
+    this.voicesByMidi.clear();
+    this.voicesByString.clear();
+
+    const ctx = this.ctx;
+    const isOpen = Boolean(ctx && ctx.state !== 'closed');
+    const live = Array.from(this.allVoices);
+    if (!isOpen || !ctx) {
+      for (const voice of live) {
+        this.cleanupVoice(voice);
+      }
+      return;
+    }
+
+    const now = ctx.currentTime;
+    const tailSec = clamp(releaseSec, 0.28, 2.5);
+    for (const voice of live) {
+      if (voice.isDisposed) continue;
+      if (voice.startedAt > now + 0.0005) {
+        try {
+          if (typeof voice.outputGain.gain.cancelScheduledValues === 'function') {
+            voice.outputGain.gain.cancelScheduledValues(now);
+          }
+          setAudioParamValue(voice.outputGain.gain, 0, now);
+        } catch {
+          // ignore
+        }
+        this.cleanupVoice(voice);
+        continue;
+      }
+      if (voice.isReleasing && voice.releaseEndAudioTime !== null && voice.releaseEndAudioTime <= now + tailSec + 0.2) {
+        continue;
+      }
+      try {
+        this.releaseVoiceWithNaturalTail(voice, tailSec);
+      } catch {
+        this.cleanupVoice(voice);
       }
     }
   }
@@ -2089,6 +2132,57 @@ export class GuitarAudioEngine implements AudioClockSource {
     }
 
     this.scheduleVoiceCleanup(voice, nowPerfMs() + Math.ceil((fadeSec + 0.07) * 1000));
+  }
+
+  private releaseVoiceWithNaturalTail(voice: ActiveGuitarVoice, tailSec: number): void {
+    if (voice.isDisposed || !this.ctx || this.ctx.state === 'closed') {
+      this.cleanupVoice(voice);
+      return;
+    }
+
+    voice.isReleasing = true;
+    voice.autoReleaseOnly = false;
+    voice.scheduledReleaseAt = null;
+    this.removeVoiceFromMidiBucket(voice);
+    this.removeVoiceFromStringBucket(voice);
+
+    const now = this.ctx.currentTime;
+    const gainParam = voice.outputGain.gain;
+    try {
+      const withHold = gainParam as AudioParam & {
+        cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;
+      };
+      if (typeof withHold.cancelAndHoldAtTime === 'function') {
+        withHold.cancelAndHoldAtTime(now);
+      } else {
+        if (typeof gainParam.cancelScheduledValues === 'function') {
+          gainParam.cancelScheduledValues(now);
+        }
+        const current = clamp(gainParam.value, 0, Math.max(0.0001, voice.peakAmp));
+        setAudioParamValue(gainParam, current, now);
+      }
+      if (typeof gainParam.setTargetAtTime === 'function') {
+        gainParam.setTargetAtTime(0, now, Math.max(0.08, tailSec / 5.5));
+      } else if (typeof gainParam.linearRampToValueAtTime === 'function') {
+        gainParam.linearRampToValueAtTime(0, now + tailSec);
+      } else {
+        gainParam.value = 0;
+      }
+    } catch {
+      // ignore
+    }
+
+    const stopAt = now + tailSec + 0.05;
+    voice.releaseEndAudioTime = stopAt;
+    for (const src of voice.sources) {
+      try {
+        src.stop(stopAt);
+      } catch {
+        // ignore
+      }
+    }
+
+    this.scheduleVoiceCleanup(voice, nowPerfMs() + Math.ceil((tailSec + 0.14) * 1000));
   }
 
   private sweepCompletedReleases(nowAudioTime: number): void {

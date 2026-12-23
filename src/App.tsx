@@ -299,26 +299,31 @@ export const App: React.FC = () => {
   const [restoreScrollY, setRestoreScrollY] = useState<number>(0);
   const enteredFromHomeRef = useRef<boolean>(false);
 
-  const stopAudioSafely = useCallback((options?: { preservePianoTail?: boolean }) => {
-    try {
-      if (options?.preservePianoTail) {
-        pianoAudio.releaseAllWithTail();
-      } else {
-        pianoAudio.stopAll();
+  const stopAudioSafely = useCallback(
+    (options?: { preservePianoTail?: boolean; preserveGuitarTail?: boolean }) => {
+      try {
+        if (options?.preservePianoTail) {
+          pianoAudio.releaseAllWithTail();
+        } else {
+          pianoAudio.stopAll();
+        }
+      } catch {
+        // Ignore audio shutdown errors on mobile Safari
       }
-    } catch {
-      // Ignore audio shutdown errors on mobile Safari
-    }
-    try {
-      violinAudio.stopAll();
-    } catch {
-      // Ignore violin audio shutdown errors on mobile Safari
-    }
-    try {
-      guitarAudio.stopAll();
-    } catch {
-      // Ignore guitar audio shutdown errors on mobile Safari
-    }
+      try {
+        violinAudio.stopAll();
+      } catch {
+        // Ignore violin audio shutdown errors on mobile Safari
+      }
+      try {
+        if (options?.preserveGuitarTail) {
+          guitarAudio.releaseAllWithTail();
+        } else {
+          guitarAudio.stopAll();
+        }
+      } catch {
+        // Ignore guitar audio shutdown errors on mobile Safari
+      }
     try {
       drumAudio.stopAll();
     } catch {
@@ -733,7 +738,10 @@ export const App: React.FC = () => {
         setLoadingSongId(null);
         setLoadError(null);
         const nextInstrument: InstrumentMode = instrumentFromPathname(window.location.pathname);
-        stopAudioSafely({ preservePianoTail: nextInstrument === 'piano' });
+        stopAudioSafely({
+          preservePianoTail: nextInstrument === 'piano',
+          preserveGuitarTail: nextInstrument === 'guitar',
+        });
         setSelectedSong(null);
         setSelectedViolinSong(null);
         setSelectedGuitarSong(null);
@@ -1093,7 +1101,7 @@ export const App: React.FC = () => {
       loadAbortRef.current = null;
     }
     loadRequestRef.current += 1;
-    stopAudioSafely();
+    stopAudioSafely({ preserveGuitarTail: true });
     setLoadingSongId(null);
     setLoadError(null);
     setSelectedGuitarSong(null);

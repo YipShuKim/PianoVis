@@ -136,7 +136,7 @@ const GuitarStage3DInner: React.FC<GuitarStage3DProps> = ({
         width: '100%',
         height: '100%',
         overflow: 'hidden',
-        backgroundColor: theme === 'light' ? '#ebe6dc' : '#080a0f',
+        backgroundColor: theme === 'light' ? '#e9edf5' : '#080a0f',
         touchAction: 'none',
         userSelect: 'none',
       }}

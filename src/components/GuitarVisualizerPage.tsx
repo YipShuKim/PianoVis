@@ -118,6 +118,7 @@ const ROMAN_FRETS = [
   'XVII',
   'XVIII',
   'XIX',
+  'XX',
 ] as const;
 
 function toEngineSettings(g: GuitarVisualizerSettings): VisualizerSettings {
@@ -271,6 +272,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
   const pendingPlayRef = useRef(false);
   const autoPlayTimerRef = useRef<number | null>(null);
   const autoPlayCancelledRef = useRef(false);
+  const preserveTailOnLeaveRef = useRef(false);
 
   const clearAutoPlayTimer = useCallback(() => {
     if (autoPlayTimerRef.current !== null) {
@@ -440,6 +442,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
 
     clearAutoPlayTimer();
     autoPlayCancelledRef.current = false;
+    preserveTailOnLeaveRef.current = false;
     setNeedsAudioUnlock(false);
     setLoopA(null);
     setLoopB(null);
@@ -520,7 +523,11 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     });
 
     const unsubCancel = engine.onCancelScheduled(() => {
-      guitarAudio.cancelScheduled();
+      if (preserveTailOnLeaveRef.current) {
+        guitarAudio.releaseAllWithTail();
+      } else {
+        guitarAudio.cancelScheduled();
+      }
       metronomeAudio.stopAll();
     });
 
@@ -544,7 +551,11 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
       engine.dispose();
       engineRef.current = null;
       try {
-        guitarAudio.stopAll();
+        if (preserveTailOnLeaveRef.current) {
+          guitarAudio.releaseAllWithTail();
+        } else {
+          guitarAudio.stopAll();
+        }
       } catch {
         // Ignore cleanup errors
       }
@@ -571,6 +582,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
   useEffect(() => {
     const handleVisibility = () => {
       if (document.hidden) {
+        preserveTailOnLeaveRef.current = false;
         const eng = engineRef.current;
         if (eng && eng.getSnapshot().isPlaying) {
           eng.pause();
@@ -624,6 +636,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
         return;
       }
     } else {
+      preserveTailOnLeaveRef.current = false;
       setNeedsAudioUnlock(false);
     }
     engine.resetClockTracker();
@@ -722,9 +735,10 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     clearAutoPlayTimer();
     autoPlayCancelledRef.current = true;
     pendingPlayRef.current = false;
+    preserveTailOnLeaveRef.current = true;
     engineRef.current?.pause();
     try {
-      guitarAudio.stopAll();
+      guitarAudio.releaseAllWithTail();
       metronomeAudio.stopAll();
     } catch {
       // ignore

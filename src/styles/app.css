@@ -7470,9 +7470,23 @@ input:focus-visible {
   background: rgba(245, 190, 60, 0.14);
 }
 
+.drawer-repo-ext {
+  color: var(--ivory-muted);
+  opacity: 0.72;
+}
+
+.drawer-repo-chip:hover:not(.is-static) .drawer-repo-ext {
+  color: var(--gold-bright);
+  opacity: 1;
+}
+
 [data-theme="light"] .drawer-repo-count {
   color: #9a6700;
   background: rgba(245, 190, 60, 0.16);
+}
+
+[data-theme="light"] .drawer-repo-chip:hover:not(.is-static) .drawer-repo-ext {
+  color: #9a6700;
 }
 
 .drawer-credits-list {
@@ -7480,6 +7494,12 @@ input:focus-visible {
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
+}
+
+.drawer-credit-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .drawer-credit-row {

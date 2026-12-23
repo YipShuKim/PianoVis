@@ -33,7 +33,13 @@ struct SettingsSheet: View {
                     if args.contains("-demoExpandCredits") {
                         showThirdPartyCredits = true
                     }
-                    if args.contains("-demoScrollCredits") {
+                    if args.contains("-demoScrollAudioModels") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            withAnimation(.none) {
+                                proxy.scrollTo("audioModelsSection", anchor: .top)
+                            }
+                        }
+                    } else if args.contains("-demoScrollCredits") {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                             withAnimation(.none) {
                                 proxy.scrollTo("creditsSection", anchor: .bottom)
@@ -332,9 +338,12 @@ struct SettingsSheet: View {
         sectionCard(title: isEnglish ? "Open Source & Credits" : "开源与致谢") {
             creditRow(
                 name: "PianoVis",
-                detail: isEnglish ? "App Source & 3D Engine · ypwhs/PianoVis" : "应用源码与 3D 引擎 · ypwhs/PianoVis",
+                detail: isEnglish ? "App Source & 3D Engine" : "应用源码与 3D 引擎",
                 badge: "MIT",
-                urlString: "https://github.com/ypwhs/PianoVis"
+                licenseUrlString: "https://github.com/ypwhs/PianoVis/blob/master/LICENSE",
+                links: [
+                    AssetCreditLink(label: "ypwhs/PianoVis", urlString: "https://github.com/ypwhs/PianoVis", stars: 1),
+                ]
             )
 
             Divider().overlay(theme.borderSubtle)
@@ -368,28 +377,45 @@ struct SettingsSheet: View {
                 Divider().overlay(theme.borderSubtle)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(isEnglish ? "AUDIO & 3D MODELS" : "音源与三维模型")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .tracking(0.6)
-                        .foregroundColor(theme.gold)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(isEnglish ? "AUDIO & 3D MODELS" : "音源与三维模型")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .tracking(0.6)
+                            .foregroundColor(theme.gold)
+                        Spacer()
+                        Text(isEnglish ? "Stars: 2026-12 snapshot" : "Star 静态快照 · 2026-12")
+                            .font(.system(size: 10))
+                            .foregroundColor(theme.textMuted)
+                    }
+                    .id("audioModelsSection")
 
                     creditRow(
                         name: "Salamander Grand Piano",
                         detail: isEnglish ? "Piano Samples · Alexander Holm" : "钢琴采样 · Alexander Holm",
                         badge: "CC-BY-3.0",
-                        urlString: "https://creativecommons.org/licenses/by/3.0/"
+                        licenseUrlString: "https://creativecommons.org/licenses/by/3.0/",
+                        links: [
+                            AssetCreditLink(label: "sfzinstruments/SalamanderGrandPiano", urlString: "https://github.com/sfzinstruments/SalamanderGrandPiano", stars: 293),
+                            AssetCreditLink(label: "Tonejs/audio", urlString: "https://github.com/Tonejs/audio", stars: 41),
+                        ]
                     )
                     creditRow(
                         name: "SolfeSinger",
                         detail: isEnglish ? "Vocal Solfège · Frieve-A" : "真人感唱名 · Frieve-A",
                         badge: "MIT",
-                        urlString: "https://github.com/Frieve-A/solfesinger"
+                        licenseUrlString: "https://github.com/Frieve-A/solfesinger",
+                        links: [
+                            AssetCreditLink(label: "Frieve-A/solfesinger", urlString: "https://github.com/Frieve-A/solfesinger", stars: 8),
+                        ]
                     )
                     creditRow(
                         name: "3D Hand Models",
                         detail: "@webxr-input-profiles/assets",
                         badge: "MIT",
-                        urlString: "https://github.com/immersive-web/webxr-input-profiles"
+                        licenseUrlString: "https://github.com/immersive-web/webxr-input-profiles",
+                        links: [
+                            AssetCreditLink(label: "immersive-web/webxr-input-profiles", urlString: "https://github.com/immersive-web/webxr-input-profiles", stars: 219),
+                        ]
                     )
 
                     Divider().overlay(theme.borderSubtle)
@@ -553,32 +579,98 @@ struct SettingsSheet: View {
         }
     }
 
-    private func creditRow(name: String, detail: String, badge: String, urlString: String?) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(theme.textPrimary)
-                Text(detail)
-                    .font(.system(size: 11))
-                    .foregroundColor(theme.textMuted)
+    private struct AssetCreditLink: Identifiable {
+        var id: String { "\(label)-\(urlString)" }
+        let label: String
+        let urlString: String
+        let stars: Int?
+    }
+
+    @ViewBuilder
+    private func creditRow(
+        name: String,
+        detail: String,
+        badge: String,
+        licenseUrlString: String?,
+        links: [AssetCreditLink] = []
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(theme.textPrimary)
+                    Text(detail)
+                        .font(.system(size: 11))
+                        .foregroundColor(theme.textMuted)
+                }
+                Spacer()
+                if let licenseUrlString, let url = URL(string: licenseUrlString) {
+                    Link(badge, destination: url)
+                        .font(PianoFont.mono(10.5, weight: .bold))
+                        .foregroundColor(theme.goldBright)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(theme.goldSoft))
+                } else {
+                    Text(badge)
+                        .font(PianoFont.mono(10.5, weight: .semibold))
+                        .foregroundColor(theme.textSecondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(theme.surfaceHover))
+                }
             }
-            Spacer()
-            if let urlString, let url = URL(string: urlString) {
-                Link(badge, destination: url)
-                    .font(PianoFont.mono(10.5, weight: .bold))
-                    .foregroundColor(theme.goldBright)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(theme.goldSoft))
-            } else {
-                Text(badge)
-                    .font(PianoFont.mono(10.5, weight: .semibold))
-                    .foregroundColor(theme.textSecondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(theme.surfaceHover))
+
+            if !links.isEmpty {
+                CreditChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                    ForEach(links) { link in
+                        assetCreditLinkChip(link)
+                    }
+                }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func assetCreditLinkChip(_ link: AssetCreditLink) -> some View {
+        let chip = HStack(spacing: 5) {
+            Text(link.label)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundColor(theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            if let stars = link.stars {
+                HStack(spacing: 1.5) {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 8))
+                    Text(formatStars(stars))
+                        .font(PianoFont.mono(9.5, weight: .medium))
+                }
+                .foregroundColor(theme.textMuted)
+            }
+
+            Image(systemName: "arrow.up.right.square")
+                .font(.system(size: 9))
+                .foregroundColor(theme.textMuted)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4.5)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(theme.isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(theme.borderHairline, lineWidth: 0.7)
+        )
+
+        if let url = URL(string: link.urlString) {
+            Link(destination: url) { chip }
+                .buttonStyle(.plain)
+        } else {
+            chip
         }
     }
 

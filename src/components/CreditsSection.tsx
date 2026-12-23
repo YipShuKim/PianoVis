@@ -6,12 +6,19 @@ const REPO_URL = 'https://github.com/ypwhs/PianoVis';
 const DOCS_BASE = `${REPO_URL}/blob/master/docs`;
 const STAR_SNAPSHOT_DATE = '2026-12';
 
+interface CreditLink {
+  label: string;
+  url: string;
+  stars?: number;
+}
+
 interface CreditItem {
   name: string;
   descZh: string;
   descEn: string;
   badge: string;
-  url?: string;
+  licenseUrl?: string;
+  links: Readonly<CreditLink[]>;
 }
 
 interface RepoSource {
@@ -51,35 +58,75 @@ const AUDIO_CREDITS: Readonly<CreditItem[]> = [
     descZh: '钢琴采样 · Alexander Holm',
     descEn: 'Piano Samples · Alexander Holm',
     badge: 'CC-BY-3.0',
-    url: 'https://creativecommons.org/licenses/by/3.0/',
+    licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
+    links: [
+      {
+        label: 'sfzinstruments/SalamanderGrandPiano',
+        url: 'https://github.com/sfzinstruments/SalamanderGrandPiano',
+        stars: 293,
+      },
+      {
+        label: 'Tonejs/audio',
+        url: 'https://github.com/Tonejs/audio',
+        stars: 41,
+      },
+    ],
   },
   {
     name: 'SolfeSinger',
     descZh: '真人感唱名 · Frieve-A',
     descEn: 'Vocal Solfège · Frieve-A',
     badge: 'MIT',
-    url: 'https://github.com/Frieve-A/solfesinger',
+    licenseUrl: 'https://github.com/Frieve-A/solfesinger',
+    links: [
+      {
+        label: 'Frieve-A/solfesinger',
+        url: 'https://github.com/Frieve-A/solfesinger',
+        stars: 8,
+      },
+    ],
   },
   {
     name: 'Solo Violin Samples',
-    descZh: '小提琴采样 · nbrosowsky/tonejs-instruments',
-    descEn: 'Violin Samples · nbrosowsky/tonejs-instruments',
+    descZh: '小提琴实录采样',
+    descEn: 'Violin Samples',
     badge: 'CC-BY-3.0',
-    url: 'https://creativecommons.org/licenses/by/3.0/',
+    licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
+    links: [
+      {
+        label: 'nbrosowsky/tonejs-instruments',
+        url: 'https://github.com/nbrosowsky/tonejs-instruments',
+        stars: 558,
+      },
+    ],
   },
   {
     name: 'Classical Guitar Samples',
-    descZh: '古典吉他采样 · Freesound quartertone / tonejs-instruments',
-    descEn: 'Guitar Samples · Freesound quartertone / tonejs-instruments',
+    descZh: '古典吉他实录采样 · Freesound quartertone',
+    descEn: 'Guitar Samples · Freesound quartertone',
     badge: 'CC-BY-3.0',
-    url: 'https://creativecommons.org/licenses/by/3.0/',
+    licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
+    links: [
+      {
+        label: 'nbrosowsky/tonejs-instruments',
+        url: 'https://github.com/nbrosowsky/tonejs-instruments',
+        stars: 558,
+      },
+    ],
   },
   {
     name: 'Salamander Drumkit',
-    descZh: '架子鼓采样 · Rytmenpinne / studiorack',
-    descEn: 'Acoustic Drumkit · Rytmenpinne / studiorack',
+    descZh: '架子鼓实录采样 · Rytmenpinne',
+    descEn: 'Acoustic Drumkit · Rytmenpinne',
     badge: 'CC-BY-SA-3.0',
-    url: 'https://creativecommons.org/licenses/by-sa/3.0/',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+    links: [
+      {
+        label: 'studiorack/salamander-drumkit',
+        url: 'https://github.com/studiorack/salamander-drumkit',
+        stars: 0,
+      },
+    ],
   },
 ];
 
@@ -89,35 +136,67 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
     descZh: '双手模型 · @webxr-input-profiles/assets',
     descEn: 'Hand Models · @webxr-input-profiles/assets',
     badge: 'MIT',
-    url: 'https://github.com/immersive-web/webxr-input-profiles',
+    licenseUrl: 'https://github.com/immersive-web/webxr-input-profiles',
+    links: [
+      {
+        label: 'immersive-web/webxr-input-profiles',
+        url: 'https://github.com/immersive-web/webxr-input-profiles',
+        stars: 219,
+      },
+    ],
   },
   {
     name: '3D Drummer Character',
-    descZh: '鼓手人物模型 (drummer.glb) · mrdoob/three.js',
-    descEn: 'Drummer Character (drummer.glb) · mrdoob/three.js',
+    descZh: '鼓手人物模型 (drummer.glb)',
+    descEn: 'Drummer Character (drummer.glb)',
     badge: 'MIT',
-    url: 'https://github.com/mrdoob/three.js',
+    licenseUrl: 'https://github.com/mrdoob/three.js/blob/dev/LICENSE',
+    links: [
+      {
+        label: 'mrdoob/three.js',
+        url: 'https://github.com/mrdoob/three.js',
+        stars: 122135,
+      },
+    ],
   },
   {
     name: '3D Violin Model',
-    descZh: '小提琴模型 (violin.glb) · Voldepreuss (Sketchfab)',
-    descEn: 'Violin Model (violin.glb) · Voldepreuss (Sketchfab)',
+    descZh: '小提琴模型 (violin.glb) · Voldepreuss',
+    descEn: 'Violin Model (violin.glb) · Voldepreuss',
     badge: 'CC-BY-4.0',
-    url: 'https://creativecommons.org/licenses/by/4.0/',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    links: [
+      {
+        label: 'Sketchfab · Voldepreuss/violin',
+        url: 'https://sketchfab.com/3d-models/violin-0162dea1b1044cd281c57af5e5fc2046',
+      },
+    ],
   },
   {
     name: '3D Violin Bow',
-    descZh: '小提琴琴弓 (bow.glb) · CharlotteMeehan (Sketchfab)',
-    descEn: 'Violin Bow (bow.glb) · CharlotteMeehan (Sketchfab)',
+    descZh: '小提琴琴弓 (bow.glb) · CharlotteMeehan',
+    descEn: 'Violin Bow (bow.glb) · CharlotteMeehan',
     badge: 'CC-BY-4.0',
-    url: 'https://creativecommons.org/licenses/by/4.0/',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    links: [
+      {
+        label: 'Sketchfab · CharlotteMeehan/violin-bow',
+        url: 'https://sketchfab.com/3d-models/violin-bow-af332828a42f4f8cbbe81bea3de0b00d',
+      },
+    ],
   },
   {
     name: '3D Classical Guitar',
-    descZh: '古典吉他模型 (guitar.glb) · Ya / Yarik16 (Sketchfab)',
-    descEn: 'Guitar Model (guitar.glb) · Ya / Yarik16 (Sketchfab)',
+    descZh: '古典吉他模型 (guitar.glb) · Ya / Yarik16',
+    descEn: 'Guitar Model (guitar.glb) · Ya / Yarik16',
     badge: 'CC-BY-4.0',
-    url: 'https://creativecommons.org/licenses/by/4.0/',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    links: [
+      {
+        label: 'Sketchfab · Yarik16/guitar',
+        url: 'https://sketchfab.com/3d-models/guitar-f8ccd75e8c2648ffbbc9e6208ed919c1',
+      },
+    ],
   },
 ];
 
@@ -227,23 +306,42 @@ export const CreditsSection: React.FC = () => {
       <div className="drawer-card">
         {/* Default visible: project's own open-source declaration */}
         <div className="drawer-credits-primary">
-          <div className="drawer-credit-row">
-            <div className="drawer-credit-main">
-              <span className="drawer-credit-name">PianoVis</span>
-              <span className="drawer-credit-desc">
-                {isEn
-                  ? 'App Source, 3D Engine & Drum Charts · ypwhs/PianoVis'
-                  : '应用源码、3D 引擎与原创鼓谱 · ypwhs/PianoVis'}
-              </span>
+          <div className="drawer-credit-block">
+            <div className="drawer-credit-row">
+              <div className="drawer-credit-main">
+                <span className="drawer-credit-name">PianoVis</span>
+                <span className="drawer-credit-desc">
+                  {isEn
+                    ? 'App Source, 3D Engine & Drum Charts'
+                    : '应用源码、3D 引擎与原创鼓谱'}
+                </span>
+              </div>
+              <a
+                className="drawer-credit-badge"
+                href={`${REPO_URL}/blob/master/LICENSE`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                MIT
+              </a>
             </div>
-            <a
-              className="drawer-credit-badge"
-              href={REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              MIT
-            </a>
+            <div className="drawer-repo-grid">
+              <a
+                className="drawer-repo-chip"
+                href={REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span className="drawer-repo-name">ypwhs/PianoVis</span>
+                <span className="drawer-repo-meta">
+                  <span className="drawer-repo-stars">
+                    <Star size={9} aria-hidden="true" />
+                    {formatStars(1)}
+                  </span>
+                  <ExternalLink size={9} className="drawer-repo-ext" aria-hidden="true" />
+                </span>
+              </a>
+            </div>
           </div>
         </div>
 
@@ -283,29 +381,60 @@ export const CreditsSection: React.FC = () => {
             <div className="drawer-divider" aria-hidden="true" />
             <div className="drawer-credits-collapse">
               <div className="drawer-credits-group">
-                <div className="drawer-credits-group-label">
-                  {isEn ? 'Audio Samples' : '音源采样'}
+                <div className="drawer-credits-group-head">
+                  <div className="drawer-credits-group-label">
+                    {isEn ? 'Audio Samples' : '音源采样'}
+                  </div>
+                  <div className="drawer-credits-snapshot">
+                    {isEn
+                      ? `Stars: ${STAR_SNAPSHOT_DATE} snapshot`
+                      : `Star 静态快照 · ${STAR_SNAPSHOT_DATE}`}
+                  </div>
                 </div>
                 {AUDIO_CREDITS.map((item) => (
-                  <div key={item.name} className="drawer-credit-row">
-                    <div className="drawer-credit-main">
-                      <span className="drawer-credit-name">{item.name}</span>
-                      <span className="drawer-credit-desc">
-                        {isEn ? item.descEn : item.descZh}
-                      </span>
+                  <div key={item.name} className="drawer-credit-block">
+                    <div className="drawer-credit-row">
+                      <div className="drawer-credit-main">
+                        <span className="drawer-credit-name">{item.name}</span>
+                        <span className="drawer-credit-desc">
+                          {isEn ? item.descEn : item.descZh}
+                        </span>
+                      </div>
+                      {item.licenseUrl ? (
+                        <a
+                          className="drawer-credit-badge"
+                          href={item.licenseUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {item.badge}
+                        </a>
+                      ) : (
+                        <span className="drawer-credit-badge is-static">{item.badge}</span>
+                      )}
                     </div>
-                    {item.url ? (
-                      <a
-                        className="drawer-credit-badge"
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {item.badge}
-                      </a>
-                    ) : (
-                      <span className="drawer-credit-badge is-static">{item.badge}</span>
-                    )}
+                    <div className="drawer-repo-grid">
+                      {item.links.map((link) => (
+                        <a
+                          key={`${item.name}-${link.url}`}
+                          className="drawer-repo-chip"
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span className="drawer-repo-name">{link.label}</span>
+                          <span className="drawer-repo-meta">
+                            {link.stars !== undefined && (
+                              <span className="drawer-repo-stars">
+                                <Star size={9} aria-hidden="true" />
+                                {formatStars(link.stars)}
+                              </span>
+                            )}
+                            <ExternalLink size={9} className="drawer-repo-ext" aria-hidden="true" />
+                          </span>
+                        </a>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -315,25 +444,49 @@ export const CreditsSection: React.FC = () => {
                   {isEn ? '3D Models' : '三维模型'}
                 </div>
                 {MODEL_CREDITS.map((item) => (
-                  <div key={item.name} className="drawer-credit-row">
-                    <div className="drawer-credit-main">
-                      <span className="drawer-credit-name">{item.name}</span>
-                      <span className="drawer-credit-desc">
-                        {isEn ? item.descEn : item.descZh}
-                      </span>
+                  <div key={item.name} className="drawer-credit-block">
+                    <div className="drawer-credit-row">
+                      <div className="drawer-credit-main">
+                        <span className="drawer-credit-name">{item.name}</span>
+                        <span className="drawer-credit-desc">
+                          {isEn ? item.descEn : item.descZh}
+                        </span>
+                      </div>
+                      {item.licenseUrl ? (
+                        <a
+                          className="drawer-credit-badge"
+                          href={item.licenseUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {item.badge}
+                        </a>
+                      ) : (
+                        <span className="drawer-credit-badge is-static">{item.badge}</span>
+                      )}
                     </div>
-                    {item.url ? (
-                      <a
-                        className="drawer-credit-badge"
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {item.badge}
-                      </a>
-                    ) : (
-                      <span className="drawer-credit-badge is-static">{item.badge}</span>
-                    )}
+                    <div className="drawer-repo-grid">
+                      {item.links.map((link) => (
+                        <a
+                          key={`${item.name}-${link.url}`}
+                          className="drawer-repo-chip"
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span className="drawer-repo-name">{link.label}</span>
+                          <span className="drawer-repo-meta">
+                            {link.stars !== undefined && (
+                              <span className="drawer-repo-stars">
+                                <Star size={9} aria-hidden="true" />
+                                {formatStars(link.stars)}
+                              </span>
+                            )}
+                            <ExternalLink size={9} className="drawer-repo-ext" aria-hidden="true" />
+                          </span>
+                        </a>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>

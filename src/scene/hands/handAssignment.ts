@@ -177,10 +177,12 @@ export function buildTwoHandPosesForSong(
   const reassignedById = new Map<string, Hand>();
   const effectiveActive: NoteEvent[] = [];
   let cursor = 0;
+  let lastBeat = -Infinity;
 
   for (let bi = 0; bi < beatsArr.length; bi++) {
     const beat = beatsArr[bi];
-    if (bi > 0 && Math.abs(beat - beatsArr[bi - 1]) <= BEAT_EPS) continue;
+    if (beat - lastBeat <= BEAT_EPS) continue;
+    lastBeat = beat;
 
     while (cursor < notes.length && notes[cursor].startBeat <= beat + BEAT_EPS) {
       active.push(notes[cursor++]);

@@ -905,15 +905,29 @@ function handNeedsRelief(sorted, C) {
   return false;
 }
 
-function findRolledChordDrops(rawSorted, resolvedSameHand, rescuedAwaySet, C) {
+function findRolledChordDrops(rawSorted, resolvedSameHand, rescuedAwaySet, C, computeCutoffFn = null) {
   if (rawSorted.length <= 1) return [];
-  const info = computeRolledAnchorInfo(rawSorted, C);
-  if (!info.isRolled) return [];
+  let cutoff;
+  let isRolled;
+  if (computeCutoffFn) {
+    let latestBeat = -Infinity;
+    for (let i = 0; i < rawSorted.length; i++) {
+      if (rawSorted[i].startBeat > latestBeat) latestBeat = rawSorted[i].startBeat;
+    }
+    const baseCutoff = latestBeat - C.HAND_ANCHOR_WINDOW_BEATS;
+    cutoff = computeCutoffFn(rawSorted);
+    isRolled = cutoff < baseCutoff;
+  } else {
+    const info = computeRolledAnchorInfo(rawSorted, C);
+    cutoff = info.cutoff;
+    isRolled = info.isRolled;
+  }
+  if (!isRolled) return [];
   const keptSet = new Set(resolvedSameHand);
   const dropped = [];
   for (let i = 0; i < rawSorted.length; i++) {
     const n = rawSorted[i];
-    if (n.startBeat >= info.cutoff && !keptSet.has(n) && !rescuedAwaySet.has(n)) {
+    if (n.startBeat >= cutoff && !keptSet.has(n) && !rescuedAwaySet.has(n)) {
       dropped.push(n);
     }
   }
@@ -1162,7 +1176,7 @@ function buildAuditBundle() {
       `export { TrajectoryPlanner } from '${rootPosix}/src/scene/hands/TrajectoryPlanner.ts';`,
       `export { getCachedKeySpec } from '${rootPosix}/src/scene/PianoKeyboard3D.ts';`,
       `export { WHITE_KEY_PITCH, WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z } from '${rootPosix}/src/utils/musicTheory.ts';`,
-      `export { assignRolledVoices, resolvePhysicalTwoHandNotes } from '${rootPosix}/src/utils/handReach.ts';`,
+      `export { assignRolledVoices, resolvePhysicalTwoHandNotes, computeUnifiedAnchorCutoff, handNeedsRelief } from '${rootPosix}/src/utils/handReach.ts';`,
       `export { getKeySurfaceHeightAt } from '${rootPosix}/src/scene/hands/handIK.ts';`,
     ].join("\n"),
   );
@@ -1193,6 +1207,8 @@ function createOfflineEvaluator(C, mod, leftNodes, rightNodes, bpmMap) {
     KEY_FRONT_Z,
     assignRolledVoices,
     resolvePhysicalTwoHandNotes,
+    computeUnifiedAnchorCutoff,
+    handNeedsRelief: handNeedsReliefLive,
     getKeySurfaceHeightAt,
   } = mod;
 
@@ -1814,7 +1830,7 @@ function createOfflineEvaluator(C, mod, leftNodes, rightNodes, bpmMap) {
         ["left", _leftRaw, leftFiltered, rescuedFromLeft],
         ["right", _rightRaw, rightFiltered, rescuedFromRight],
       ]) {
-        const dropped = findRolledChordDrops(rawArr, resolvedArr, rescuedSet, C);
+        const dropped = findRolledChordDrops(rawArr, resolvedArr, rescuedSet, C, computeUnifiedAnchorCutoff);
         if (dropped.length > 0) {
           totalRolledChordDrops += dropped.length;
           badSongs.add(songId);
@@ -1836,7 +1852,7 @@ function createOfflineEvaluator(C, mod, leftNodes, rightNodes, bpmMap) {
         ["left", leftFiltered],
         ["right", rightFiltered],
       ]) {
-        if (arr.length > 0 && handNeedsRelief(arr, C)) {
+        if (arr.length > 0 && handNeedsReliefLive(arr)) {
           totalExcessiveSpans++;
           bumpSongTemporal(songId, "excessSpans");
           if (spanSamples.length < TOP_N) {
@@ -3705,6 +3721,7 @@ async function runOfflineScan(C, bundlePath, leftNodes, rightNodes, bpmMap, prel
       const w = new Worker(__filename, {
         workerData: { kind: "offline-audit", bundlePath, C, leftNodes, rightNodes, bpmMap },
       });
+      let workerDone = false;
       workers.push(w);
       w.on("message", (msg) => {
         if (failed) return;
@@ -3715,6 +3732,7 @@ async function runOfflineScan(C, bundlePath, leftNodes, rightNodes, bpmMap, prel
             w.postMessage({ type: "stop" });
           }
         } else if (msg.type === "done") {
+          workerDone = true;
           partials.push(msg.result);
           w.terminate().catch(() => {});
           if (++finished === numWorkers) resolve();
@@ -3731,7 +3749,7 @@ async function runOfflineScan(C, bundlePath, leftNodes, rightNodes, bpmMap, prel
         reject(err);
       });
       w.on("exit", (code) => {
-        if (!failed && code !== 0 && finished < numWorkers) {
+        if (!failed && !workerDone && code !== 0 && finished < numWorkers) {
           failed = true;
           for (const wk of workers) wk.terminate().catch(() => {});
           reject(new Error(`Offline worker exited with code ${code}`));
@@ -3960,6 +3978,9 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null)
   let idle25ClawCount = 0;
   let idle25MaxPipDeg = 0;
   let idle25MinTheta2Deg = 0;
+  let idle25StiffCount = 0;
+  let idle25MinPipDeg = 180;
+  let idle25MaxReachRatio = 0;
   let badFingeringSmallIntervalOuter = 0;
   let badFingeringWeak34OnThird = 0;
   let badFingeringThumbOnBlack = 0;
@@ -4540,6 +4561,12 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null)
               if (ch.lastPipBendDeg > idle25MaxPipDeg) idle25MaxPipDeg = ch.lastPipBendDeg;
               if (ch.lastTheta2Deg < idle25MinTheta2Deg) idle25MinTheta2Deg = ch.lastTheta2Deg;
               if (ch.lastPipBendDeg > 58 && ch.lastTheta2Deg < -65) idle25ClawCount++;
+              const totalL = ch.lengths[0] + ch.lengths[1] + ch.lengths[2];
+              const reachRatio = totalL > 1e-6 ? ch.currentTipLocal.distanceTo(ch.restPosAligned[0]) / totalL : 0;
+              if (ch.lastPipBendDeg < idle25MinPipDeg) idle25MinPipDeg = ch.lastPipBendDeg;
+              if (reachRatio > idle25MaxReachRatio) idle25MaxReachRatio = reachRatio;
+              // Detect ramrod-straight "chopstick" idle non-thumb fingers (PIP < 24° and reach > 0.92 * totalL)
+              if (ch.lastPipBendDeg < 24 && reachRatio > 0.92) idle25StiffCount++;
             }
           }
           if (song.id === 'etude-hanon-1' && Math.abs(beat - 14.55) < 0.05) {
@@ -4697,6 +4724,9 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null)
     idle25ClawCount,
     idle25MaxPipDeg: +idle25MaxPipDeg.toFixed(1),
     idle25MinTheta2Deg: +idle25MinTheta2Deg.toFixed(1),
+    idle25StiffCount,
+    idle25MinPipDeg: idle25MinPipDeg === 180 ? 0 : +idle25MinPipDeg.toFixed(1),
+    idle25MaxReachRatio: +idle25MaxReachRatio.toFixed(3),
     badFingeringSmallIntervalOuter,
     badFingeringWeak34OnThird,
     badFingeringThumbOnBlack,
@@ -4722,6 +4752,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null)
       idleSpanExcessive === 0 &&
       idleThumbIntoActiveHand === 0 &&
       idle25ClawCount === 0 &&
+      idle25StiffCount === 0 &&
       badFingeringSmallIntervalOuter === 0 &&
       badFingeringWeak34OnThird === 0 &&
       badFingeringThumbOnBlack === 0 &&
@@ -5422,6 +5453,7 @@ async function main() {
       console.log(`idleSpanExcessive (>8.5k)      : ${multiframe.idleSpanExcessive}`);
       console.log(`idleThumbIntoActiveHand (<0.30): ${multiframe.idleThumbIntoActiveHand}`);
       console.log(`idle25ClawCount (PIP>58&th2<-65): ${multiframe.idle25ClawCount} (maxPip=${multiframe.idle25MaxPipDeg}°, minTh2=${multiframe.idle25MinTheta2Deg}°)`);
+      console.log(`idle25StiffCount (PIP<24&r>0.92): ${multiframe.idle25StiffCount} (minPip=${multiframe.idle25MinPipDeg}°, maxReach=${multiframe.idle25MaxReachRatio}L)`);
       console.log(`badFingeringSmallIntervalOuter : ${multiframe.badFingeringSmallIntervalOuter}`);
       console.log(`badFingeringWeak34OnThird      : ${multiframe.badFingeringWeak34OnThird}`);
       console.log(`badFingeringThumbOnBlack       : ${multiframe.badFingeringThumbOnBlack}`);

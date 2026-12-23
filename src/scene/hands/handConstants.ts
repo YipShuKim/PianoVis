@@ -81,15 +81,15 @@ export const WHITE_STRIKE_Z_OFFSET: Readonly<Record<FingerNumber, number>> = {
 export const REST_CURVE_LOCAL: Readonly<
   Record<FingerNumber, { dx: number; dy: number; dz: number; phiDeg: number }>
 > = {
-  1: { dx: 0.018, dy: -0.006, dz: -0.077, phiDeg: 12 },
-  2: { dx: -0.004, dy: -0.013, dz: -0.075, phiDeg: 19 },
-  3: { dx: -0.008, dy: -0.014, dz: -0.080, phiDeg: 20 },
-  4: { dx: -0.016, dy: -0.013, dz: -0.074, phiDeg: 19 },
-  5: { dx: -0.016, dy: -0.009, dz: -0.060, phiDeg: 17 },
+  1: { dx: 0.016, dy: -0.006, dz: -0.077, phiDeg: 12 },
+  2: { dx: -0.004, dy: -0.014, dz: -0.068, phiDeg: 32 },
+  3: { dx: -0.007, dy: -0.017, dz: -0.073, phiDeg: 32 },
+  4: { dx: -0.014, dy: -0.014, dz: -0.068, phiDeg: 32 },
+  5: { dx: -0.014, dy: -0.010, dz: -0.056, phiDeg: 30 },
 };
 
-export const TUCKED_THUMB = { dx: 0.014, dy: -0.010, dz: -0.077, phiDeg: 12 } as const;
-export const TUCKED_PINKY = { dx: -0.009, dy: -0.013, dz: -0.060, phiDeg: 17 } as const;
+export const TUCKED_THUMB = { dx: 0.013, dy: -0.010, dz: -0.076, phiDeg: 12 } as const;
+export const TUCKED_PINKY = { dx: -0.009, dy: -0.012, dz: -0.056, phiDeg: 30 } as const;
 
 export function isWhiteChord(active: readonly NoteEvent[]): boolean {
   return active.length >= 3 && active.every((n) => !getCachedKeySpecPure(n.midi).isBlack);

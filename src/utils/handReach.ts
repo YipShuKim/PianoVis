@@ -28,6 +28,15 @@ export const ROLLED_CHORD_TIGHT_STEP_BEATS = 0.12;
 /** Maximum total onset spread (beats) from the first to last note of a rolled chord. */
 export const ROLLED_CHORD_MAX_SPREAD_BEATS = 0.3;
 
+/** Maximum onset gap (beats) between adjacent steps of a slow broken-chord / arpeggio buildup. */
+export const BROKEN_CHORD_MAX_STEP_BEATS = 0.55;
+
+/** Maximum total onset spread (beats) from first to last note of a slow broken-chord buildup. */
+export const BROKEN_CHORD_MAX_SPREAD_BEATS = 1.6;
+
+/** Maximum combined span (semitones) for a slow broken-chord buildup held together (1 octave). */
+export const BROKEN_CHORD_MAX_SPAN_SEMITONES = 12;
+
 /** Maximum release-time difference (beats) for rolled chord tones held together as one chord. */
 export const ROLLED_CHORD_MAX_END_DIFF_BEATS = 0.25;
 
@@ -724,6 +733,13 @@ export function computeUnifiedAnchorCutoff(sorted: readonly NoteEvent[]): number
     bucket.notes.push(n);
   }
 
+  const initAnchorCount = anchorCount;
+  const initAnchorMinMidi = anchorMinMidi;
+  const initAnchorMaxMidi = anchorMaxMidi;
+  const initAnchorMinStart = anchorMinStart;
+  const initAnchorMinEnd = anchorMinEnd;
+  const initAnchorMaxEnd = anchorMaxEnd;
+
   let cutoff = baseCutoff;
   let totalStep = 0;
   let rollDir: -1 | 0 | 1 = 0; // +1 = ascending roll (earlier notes lower), -1 = descending roll
@@ -789,6 +805,90 @@ export function computeUnifiedAnchorCutoff(sorted: readonly NoteEvent[]): number
     totalStep += step;
     if (totalStep <= (b + 1) * ROLLED_CHORD_TIGHT_STEP_BEATS + BEAT_EPS) {
       cutoff = anchorMinStart - BEAT_EPS;
+    }
+  }
+
+  // Slow broken-chord / arpeggio buildup (e.g. F4 -> A4 -> C5 -> F5 ending chord):
+  // strictly monotonic >= 3 onset buckets chaining within <= 0.55-beat steps and <= 1.60-beat
+  // spread, staying within 1 octave (<= 12 semitones) and <= 5 notes, releasing together
+  // (<= 0.25 beats) and sustaining together (>= 0.20 beats after the latest onset).
+  if (
+    scratchAnchorBuckets.length >= 2 &&
+    initAnchorMaxMidi - initAnchorMinMidi <= BROKEN_CHORD_MAX_SPAN_SEMITONES
+  ) {
+    let bcCount = initAnchorCount;
+    let bcMinMidi = initAnchorMinMidi;
+    let bcMaxMidi = initAnchorMaxMidi;
+    let bcMinStart = initAnchorMinStart;
+    let bcMinEnd = initAnchorMinEnd;
+    let bcMaxEnd = initAnchorMaxEnd;
+    let bcDir: -1 | 0 | 1 = 0;
+    let chainedBuckets = 0;
+    let brokenCutoff = baseCutoff;
+
+    for (let b = 0; b < scratchAnchorBuckets.length; b++) {
+      const bNotes = scratchAnchorBuckets[b].notes;
+      const bLen = bNotes.length;
+      if (bcCount + bLen > MAX_HAND_POLYPHONY) break;
+
+      let bMinStart = Infinity;
+      let bMaxStart = -Infinity;
+      let bMinMidi = Infinity;
+      let bMaxMidi = -Infinity;
+      let bMinEnd = Infinity;
+      let bMaxEnd = -Infinity;
+      for (let k = 0; k < bLen; k++) {
+        const n = bNotes[k];
+        if (n.startBeat < bMinStart) bMinStart = n.startBeat;
+        if (n.startBeat > bMaxStart) bMaxStart = n.startBeat;
+        if (n.midi < bMinMidi) bMinMidi = n.midi;
+        if (n.midi > bMaxMidi) bMaxMidi = n.midi;
+        const endBeat = n.startBeat + n.durationBeats;
+        if (endBeat < bMinEnd) bMinEnd = endBeat;
+        if (endBeat > bMaxEnd) bMaxEnd = endBeat;
+      }
+
+      const step = bcMinStart - bMaxStart;
+      if (step > BROKEN_CHORD_MAX_STEP_BEATS + BEAT_EPS) break;
+      if (latestBeat - bMinStart > BROKEN_CHORD_MAX_SPREAD_BEATS + BEAT_EPS) break;
+
+      const nextMinMidi = bMinMidi < bcMinMidi ? bMinMidi : bcMinMidi;
+      const nextMaxMidi = bMaxMidi > bcMaxMidi ? bMaxMidi : bcMaxMidi;
+      if (nextMaxMidi - nextMinMidi > BROKEN_CHORD_MAX_SPAN_SEMITONES) break;
+
+      let nextDir: -1 | 0 | 1 = bcDir;
+      let isMonotonic = false;
+      if (bMaxMidi < bcMinMidi && (bcDir === 0 || bcDir === 1)) {
+        isMonotonic = true;
+        nextDir = 1;
+      } else if (bMinMidi > bcMaxMidi && (bcDir === 0 || bcDir === -1)) {
+        isMonotonic = true;
+        nextDir = -1;
+      }
+      if (!isMonotonic) break;
+
+      const nextMinEnd = bMinEnd < bcMinEnd ? bMinEnd : bcMinEnd;
+      const nextMaxEnd = bMaxEnd > bcMaxEnd ? bMaxEnd : bcMaxEnd;
+      const endsMatch = nextMaxEnd - nextMinEnd <= ROLLED_CHORD_MAX_END_DIFF_BEATS + BEAT_EPS;
+      const sustainedTogether =
+        nextMinEnd - latestBeat >= ROLLED_CHORD_MIN_OVERLAP_BEATS - BEAT_EPS;
+      if (!endsMatch || !sustainedTogether) break;
+
+      bcCount += bLen;
+      bcMinMidi = nextMinMidi;
+      bcMaxMidi = nextMaxMidi;
+      bcMinStart = bMinStart;
+      bcMinEnd = nextMinEnd;
+      bcMaxEnd = nextMaxEnd;
+      bcDir = nextDir;
+      chainedBuckets++;
+      if (chainedBuckets >= 2) {
+        brokenCutoff = bcMinStart - BEAT_EPS;
+      }
+    }
+
+    if (brokenCutoff < cutoff) {
+      cutoff = brokenCutoff;
     }
   }
 

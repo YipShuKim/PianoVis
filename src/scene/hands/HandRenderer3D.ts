@@ -2207,17 +2207,21 @@ export class HandRenderer3D {
 
     const remainingGap = right.targetPalmX - left.targetPalmX;
     if (remainingGap < minSepX) {
+      const existingZSep = Math.abs(right.targetPalmZ - left.targetPalmZ);
+      const zStaggerNeed = 1 - THREE.MathUtils.smoothstep(existingZSep, 0.24, 0.56);
       const missingKeys = (minSepX - remainingGap) / WHITE_KEY_PITCH;
-      const tightT = THREE.MathUtils.smoothstep(missingKeys, 0, 4.8);
-      const arch = THREE.MathUtils.smoothstep(missingKeys, 1.8, 4.6);
-      const leftDeeper = left.targetPalmZ < right.targetPalmZ - 0.04;
-      const upper = leftPlanted ? right : rightPlanted ? left : leftDeeper ? left : right;
-      const lower = upper === left ? right : left;
-      upper.targetPalmY += tightT * 0.04 + arch * 0.21;
-      upper.targetPalmZ -= tightT * 0.03 + arch * 0.12;
-      const lowerHasThumbWhite = lower.activeNotes.some((n) => n.finger === 1 && !getCachedKeySpec(n.midi).isBlack);
-      if (!lowerHasThumbWhite && !leftPlanted && !rightPlanted) {
-        lower.targetPalmZ += tightT * 0.04;
+      const tightT = THREE.MathUtils.smoothstep(missingKeys, 0, 4.8) * zStaggerNeed;
+      const arch = THREE.MathUtils.smoothstep(missingKeys, 1.8, 4.6) * zStaggerNeed;
+      if (tightT > 1e-4 || arch > 1e-4) {
+        const leftDeeper = left.targetPalmZ < right.targetPalmZ - 0.04;
+        const upper = leftPlanted ? right : rightPlanted ? left : leftDeeper ? left : right;
+        const lower = upper === left ? right : left;
+        upper.targetPalmY += tightT * 0.04 + arch * 0.21;
+        upper.targetPalmZ -= tightT * 0.03 + arch * 0.12;
+        const lowerHasThumbWhite = lower.activeNotes.some((n) => n.finger === 1 && !getCachedKeySpec(n.midi).isBlack);
+        if (!lowerHasThumbWhite && !leftPlanted && !rightPlanted) {
+          lower.targetPalmZ += tightT * 0.04;
+        }
       }
     }
   }
@@ -2252,47 +2256,96 @@ export class HandRenderer3D {
     hoverMargin: number,
     featherScale = 1,
     isReattack = false,
+    allowStraightRescue = false,
   ): void {
-    this.tmpClearWorld
-      .set(tipLocal.x * scaleX, tipLocal.y * HAND_SCALE, tipLocal.z * HAND_SCALE)
-      .applyQuaternion(this.tmpPalmQuat)
-      .add(rig.palmCenter);
-    const surfY = getKeySurfaceHeightAt(
-      this.tmpClearWorld.x,
-      this.tmpClearWorld.z,
-      FINGER_FOOTPRINT_RX[finger],
-      FINGER_FOOTPRINT_RZ[finger],
-      isReattack ? 0 : IDLE_FEATHER_X * featherScale,
-      isReattack ? 0 : IDLE_FEATHER_Z * featherScale,
-    );
-    if (surfY <= 0) return;
-    const minTipY = surfY + FINGER_TIP_SKIN_RADIUS[finger] + (isReattack ? 0.006 : hoverMargin);
-    if (this.tmpClearWorld.y < minTipY) {
-      const liftY = minTipY - this.tmpClearWorld.y;
-      this.tmpClearWorld.y = minTipY;
-      tipLocal
-        .copy(this.tmpClearWorld)
-        .sub(rig.palmCenter)
-        .applyQuaternion(this.tmpInvPalmQuat);
-      tipLocal.x *= invScaleX;
-      tipLocal.y *= INV_HAND_SCALE;
-      tipLocal.z *= INV_HAND_SCALE;
-      const chain = rig.chains[finger - 1];
-      if (chain && !chain.isThumb) {
-        const j0 = chain.restPosAligned[0];
-        const totalL = chain.lengths[0] + chain.lengths[1] + chain.lengths[2];
-        const dx = tipLocal.x - j0.x;
-        const dy = tipLocal.y - j0.y;
-        const dz = tipLocal.z - j0.z;
-        const dist = Math.hypot(dx, dy, dz);
-        const relaxFrac = Math.min(1, liftY / BLACK_KEY_HEIGHT);
-        const targetDist = Math.min(totalL * 0.965, dist + totalL * 0.032 * relaxFrac);
-        if (targetDist > dist + 1e-5) {
-          const remSq = targetDist * targetDist - dx * dx - dy * dy;
-          if (remSq > 0.0004) {
-            tipLocal.z = Math.min(tipLocal.z, j0.z - Math.sqrt(remSq));
+    const featherX = isReattack ? 0 : IDLE_FEATHER_X * featherScale;
+    const featherZ = isReattack ? 0 : IDLE_FEATHER_Z * featherScale;
+    const extraMargin = isReattack ? 0.006 : hoverMargin;
+    const liftTipToClearKeys = () => {
+      this.tmpClearWorld
+        .set(tipLocal.x * scaleX, tipLocal.y * HAND_SCALE, tipLocal.z * HAND_SCALE)
+        .applyQuaternion(this.tmpPalmQuat)
+        .add(rig.palmCenter);
+      const surfY = getKeySurfaceHeightAt(
+        this.tmpClearWorld.x,
+        this.tmpClearWorld.z,
+        FINGER_FOOTPRINT_RX[finger],
+        FINGER_FOOTPRINT_RZ[finger],
+        featherX,
+        featherZ,
+      );
+      if (surfY <= 0) return;
+      const minTipY = surfY + FINGER_TIP_SKIN_RADIUS[finger] + extraMargin;
+      if (this.tmpClearWorld.y < minTipY) {
+        this.tmpClearWorld.y = minTipY;
+        tipLocal
+          .copy(this.tmpClearWorld)
+          .sub(rig.palmCenter)
+          .applyQuaternion(this.tmpInvPalmQuat);
+        tipLocal.x *= invScaleX;
+        tipLocal.y *= INV_HAND_SCALE;
+        tipLocal.z *= INV_HAND_SCALE;
+      }
+    };
+
+    liftTipToClearKeys();
+
+    // Preserve a natural relaxed pianist C-arch for idle non-thumb fingers:
+    // never push straight forward to 96.5% over black keys, softly curve Z back
+    // when lateral separation or lifting would otherwise straighten the finger,
+    // and smoothly curl inward if a deep black-key palm position would push the fingertip
+    // behind the keyboard back edge (KEY_BACK_Z).
+    const chain = rig.chains[finger - 1];
+    if (chain && !chain.isThumb && !isReattack && !allowStraightRescue) {
+      const j0 = chain.restPosAligned[0];
+      const totalL = chain.lengths[0] + chain.lengths[1] + chain.lengths[2];
+      this.tmpClearWorld
+        .set(j0.x * scaleX, j0.y * HAND_SCALE, j0.z * HAND_SCALE)
+        .applyQuaternion(this.tmpPalmQuat)
+        .add(rig.palmCenter);
+      const availDzLocal = Math.max(0.01, (this.tmpClearWorld.z - (KEY_BACK_Z + 0.04)) * INV_HAND_SCALE);
+      const dx = tipLocal.x - j0.x;
+      let dy = tipLocal.y - j0.y;
+      const dz = tipLocal.z - j0.z;
+      const minReachFloor = chain.minReachable * 1.006;
+      const baseMinArchDist = totalL * (dy > 0.014 ? 0.870 : 0.848);
+      const baseMaxArchDist = totalL * 0.885;
+      const rawBackMaxDist = Math.max(minReachFloor, Math.hypot(dx, dy, availDzLocal));
+      let zAdjusted = false;
+      if (rawBackMaxDist < baseMinArchDist) {
+        // When deep palm Z requires tighter curl to stay inside KEY_BACK_Z, gently elevate Y
+        // so the distal joint stays comfortably un-clawed (theta2 > -65°).
+        const curlRatio = rawBackMaxDist / totalL;
+        const deepCurlT = THREE.MathUtils.smoothstep(0.835 - curlRatio, 0, 0.080);
+        if (deepCurlT > 0) {
+          const minNonClawY = j0.y + THREE.MathUtils.lerp(-0.008, 0.0065, deepCurlT);
+          if (tipLocal.y < minNonClawY) {
+            tipLocal.y = minNonClawY;
+            dy = tipLocal.y - j0.y;
+            zAdjusted = true;
           }
         }
+      }
+      const backSafeMaxDist = Math.max(minReachFloor, Math.hypot(dx, dy, availDzLocal));
+      const minArchDist = Math.min(baseMinArchDist, backSafeMaxDist);
+      const maxArchDist = Math.min(baseMaxArchDist, backSafeMaxDist);
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist < minArchDist) {
+        const remSq = minArchDist * minArchDist - dx * dx - dy * dy;
+        if (remSq > 0.00048) {
+          tipLocal.z = Math.min(tipLocal.z, j0.z - Math.sqrt(remSq));
+          zAdjusted = true;
+        }
+      } else if (dist > maxArchDist) {
+        const targetDist = Math.min(totalL * 0.878, maxArchDist);
+        const remSq = targetDist * targetDist - dx * dx - dy * dy;
+        if (remSq > 0.00048) {
+          tipLocal.z = Math.max(tipLocal.z, j0.z - Math.sqrt(remSq));
+          zAdjusted = true;
+        }
+      }
+      if (zAdjusted) {
+        liftTipToClearKeys();
       }
     }
   }
@@ -2306,21 +2359,33 @@ export class HandRenderer3D {
     hoverMargin: number,
     maxSplayOverride?: number,
     featherScale = 1,
+    allowStraightRescue = false,
   ): void {
     const f = chain.finger;
     const rX = FINGER_FOOTPRINT_RX[f];
     const rZ = FINGER_FOOTPRINT_RZ[f];
     const j0 = chain.restPosAligned[0];
     const totalL = chain.lengths[0] + chain.lengths[1] + chain.lengths[2];
+    this.tmpClearWorld
+      .set(j0.x * scaleX, j0.y * HAND_SCALE, j0.z * HAND_SCALE)
+      .applyQuaternion(this.tmpPalmQuat)
+      .add(rig.palmCenter);
+    const availDzLocal = Math.max(0.01, (this.tmpClearWorld.z - (KEY_BACK_Z + 0.04)) * INV_HAND_SCALE);
     // Relax over-curled idle non-thumb fingers BEFORE the key-clearance passes so any -Z extension is fully cleared
     if (!chain.isActive && !chain.isThumb && chain.lastPipBendDeg > 56 && chain.lastTheta2Deg < -61) {
       this.tmpSolvedTipLocal.copy(chain.solvedTipAligned);
       const dxR = this.tmpSolvedTipLocal.x - j0.x;
       const dyR = this.tmpSolvedTipLocal.y - j0.y;
-      const relaxReach = totalL * 0.875;
+      const relaxReach = totalL * 0.872;
       const remZSqR = relaxReach * relaxReach - dxR * dxR - dyR * dyR;
       if (remZSqR > 0.0004) {
-        this.tmpSolvedTipLocal.z = Math.min(this.tmpSolvedTipLocal.z, j0.z - Math.sqrt(remZSqR));
+        const wantDzR = Math.sqrt(remZSqR);
+        if (wantDzR > availDzLocal) {
+          this.tmpSolvedTipLocal.y = Math.max(this.tmpSolvedTipLocal.y, j0.y + 0.0065);
+          this.tmpSolvedTipLocal.z = Math.min(this.tmpSolvedTipLocal.z, j0.z - Math.max(chain.minReachable * 0.96, availDzLocal));
+        } else {
+          this.tmpSolvedTipLocal.z = Math.min(this.tmpSolvedTipLocal.z, j0.z - wantDzR);
+        }
         this.solveFingerChain(rig, chain, this.tmpSolvedTipLocal, desiredPhi, maxSplayOverride);
       }
     }
@@ -2402,14 +2467,29 @@ export class HandRenderer3D {
       const dz = this.tmpSolvedTipLocal.z - j0.z;
       const dist = Math.hypot(dx, dy, dz);
       const horiz = Math.hypot(dx, dz);
-      const archT = !chain.isThumb
-        ? THREE.MathUtils.smoothstep(chain.lastTheta0Deg, 22, 34)
-        : 0;
-      const desiredDist = totalL * THREE.MathUtils.lerp(0.935, 0.968, archT);
-      if ((archT > 0 || (!chain.isThumb && lift > 0.015)) && dist < desiredDist) {
-        const remSq = desiredDist * desiredDist - dx * dx - dy * dy;
-        if (remSq > 0.0004) {
-          this.tmpSolvedTipLocal.z = Math.min(this.tmpSolvedTipLocal.z, j0.z - Math.sqrt(remSq));
+      if (!chain.isThumb && !allowStraightRescue) {
+        const archT = THREE.MathUtils.smoothstep(chain.lastTheta0Deg, 32, 41);
+        const backSafeMaxDist = Math.max(chain.minReachable * 1.006, Math.hypot(dx, dy, availDzLocal));
+        const minArchDist = Math.min(totalL * THREE.MathUtils.lerp(0.852, 0.880, archT), backSafeMaxDist);
+        const maxArchDist = Math.min(totalL * 0.888, backSafeMaxDist);
+        if ((archT > 0 || lift > 0.015) && dist < minArchDist) {
+          const remSq = minArchDist * minArchDist - dx * dx - dy * dy;
+          if (remSq > 0.00048) {
+            this.tmpSolvedTipLocal.z = Math.min(this.tmpSolvedTipLocal.z, j0.z - Math.sqrt(remSq));
+          }
+        } else if (dist > maxArchDist && horiz > 1e-4) {
+          const clampDist = Math.min(totalL * 0.882, backSafeMaxDist);
+          const allowHoriz = Math.sqrt(Math.max(0.00048, clampDist * clampDist - dy * dy));
+          if (horiz > allowHoriz) {
+            const remZSq = allowHoriz * allowHoriz - dx * dx;
+            if (remZSq > 0.00048) {
+              this.tmpSolvedTipLocal.z = j0.z - Math.sqrt(remZSq);
+            } else {
+              const k = allowHoriz / horiz;
+              this.tmpSolvedTipLocal.x = j0.x + dx * k;
+              this.tmpSolvedTipLocal.z = j0.z + dz * k;
+            }
+          }
         }
       } else if (dist > totalL * 0.97 && horiz > 1e-4) {
         const allowHoriz = Math.sqrt(Math.max(0.0004, (totalL * 0.96) * (totalL * 0.96) - dy * dy));
@@ -2458,9 +2538,11 @@ export class HandRenderer3D {
         let dy = this.tmpSolvedTipLocal.y - j0.y;
         const dz = this.tmpSolvedTipLocal.z - j0.z;
         const dist = Math.hypot(dx, dy, dz);
-        const minReach = Math.max(chain.minReachable + 0.004, totalL * 0.78);
-        const targetReach = totalL * 0.92;
-        if (dist < minReach || dist > totalL * 0.955) {
+        const keepCurved = !chain.isThumb && !allowStraightRescue && safePass < 3;
+        const minReach = Math.max(chain.minReachable + 0.004, totalL * (keepCurved ? 0.84 : 0.78));
+        const targetReach = totalL * (keepCurved ? 0.875 : 0.92);
+        const maxReach = totalL * (keepCurved ? 0.892 : 0.955);
+        if (dist < minReach || dist > maxReach) {
           if (Math.abs(dy) > targetReach * 0.85) {
             dy = Math.sign(dy) * targetReach * 0.85;
             this.tmpSolvedTipLocal.y = j0.y + dy;
@@ -2485,10 +2567,15 @@ export class HandRenderer3D {
         this.tmpSolvedTipLocal.set(savedX, savedY, savedZ);
         const dx = this.tmpSolvedTipLocal.x - j0.x;
         const dy = this.tmpSolvedTipLocal.y - j0.y;
-        const relaxReach = totalL * 0.885;
+        const relaxReach = totalL * 0.875;
         const remZSq = relaxReach * relaxReach - dx * dx - dy * dy;
         if (remZSq > 0.0004) {
-          this.tmpSolvedTipLocal.z = Math.min(this.tmpSolvedTipLocal.z, j0.z - Math.sqrt(remZSq));
+          const wantDz = Math.sqrt(remZSq);
+          if (wantDz > availDzLocal) {
+            this.tmpSolvedTipLocal.y = Math.max(this.tmpSolvedTipLocal.y, j0.y + 0.0065);
+          } else {
+            this.tmpSolvedTipLocal.z = Math.min(this.tmpSolvedTipLocal.z, j0.z - wantDz);
+          }
           this.solveFingerChain(rig, chain, this.tmpSolvedTipLocal, Math.min(desiredPhi, 26), maxSplayOverride ?? ACTIVE_MAX_SPLAY_RAD[f]);
           this.cacheChainWorldJoints(rig, chain, scaleX);
           const sTc = getKeySurfaceHeightAt(chain.lastTipWorld.x, chain.lastTipWorld.z, rX, rZ);
@@ -3523,6 +3610,70 @@ export class HandRenderer3D {
       }
     }
 
+    const evalOpp3DPenForChain = (ch: FingerChain): number => {
+      if (!otherRig || otherRig.lastMuted || !otherRig.loaded || otherRig.chains.length < 5) return 0;
+      const rC = PHALANX_CAPSULE_R[ch.finger];
+      let worst = 0;
+      for (let q = 0; q < 5; q++) {
+        const oc = otherRig.chains[q];
+        const rO = PHALANX_CAPSULE_R[oc.finger];
+        if (Math.abs(ch.lastTipWorld.x - oc.lastTipWorld.x) > 1.35 && Math.abs(ch.lastJ0World.x - oc.lastJ0World.x) > 1.35) {
+          continue;
+        }
+        for (let sA = 0; sA < 3; sA++) {
+          const a0 = sA === 0 ? ch.lastJ0World : sA === 1 ? ch.lastJ1World : ch.lastJ2World;
+          const a1 = sA === 0 ? ch.lastJ1World : sA === 1 ? ch.lastJ2World : ch.lastTipWorld;
+          for (let sB = 0; sB < 3; sB++) {
+            const b0 = sB === 0 ? oc.lastJ0World : sB === 1 ? oc.lastJ1World : oc.lastJ2World;
+            const b1 = sB === 0 ? oc.lastJ1World : sB === 1 ? oc.lastJ2World : oc.lastTipWorld;
+            const pen = rC[sA] + rO[sB] - segSegDist3D(a0, a1, b0, b1);
+            if (pen > worst) worst = pen;
+          }
+        }
+      }
+      this.tmpEuler.set(otherRig.currentPitch, otherRig.currentYaw, otherRig.currentRoll, 'YXZ');
+      this.tmpQuatR.setFromEuler(this.tmpEuler);
+      for (let p = 0; p < PALM_COLLISION_SPHERES.length; p++) {
+        const s = PALM_COLLISION_SPHERES[p];
+        this.tmpVecA
+          .set(s.x * otherRig.sign * otherRig.currentPalmSpreadX, s.y, s.z)
+          .applyQuaternion(this.tmpQuatR)
+          .add(otherRig.palmCenter);
+        for (let sA = 0; sA < 3; sA++) {
+          const a0 = sA === 0 ? ch.lastJ0World : sA === 1 ? ch.lastJ1World : ch.lastJ2World;
+          const a1 = sA === 0 ? ch.lastJ1World : sA === 1 ? ch.lastJ2World : ch.lastTipWorld;
+          const pen = s.r + rC[sA] - pointSegDist3D(this.tmpVecA, a0, a1);
+          if (pen > worst) worst = pen;
+        }
+      }
+      return worst;
+    };
+
+    const evalPairIntraPen = (cA: FingerChain, cB: FingerChain, adj: boolean): number => {
+      const rA = PHALANX_CAPSULE_R[cA.finger];
+      const rB = PHALANX_CAPSULE_R[cB.finger];
+      const d11 = segSegDist3D(cA.lastJ1World, cA.lastJ2World, cB.lastJ1World, cB.lastJ2World);
+      const d22 = segSegDist3D(cA.lastJ2World, cA.lastTipWorld, cB.lastJ2World, cB.lastTipWorld);
+      const d12 = segSegDist3D(cA.lastJ1World, cA.lastJ2World, cB.lastJ2World, cB.lastTipWorld);
+      const d21 = segSegDist3D(cA.lastJ2World, cA.lastTipWorld, cB.lastJ1World, cB.lastJ2World);
+      let pen = Math.max(rA[1] + rB[1] - d11, rA[2] + rB[2] - d22, rA[1] + rB[2] - d12, rA[2] + rB[1] - d21);
+      this.tmpVecA.lerpVectors(cB.lastJ0World, cB.lastJ1World, adj ? 0.45 : 0.0);
+      pen = Math.max(
+        pen,
+        rA[1] + rB[0] - segSegDist3D(cA.lastJ1World, cA.lastJ2World, this.tmpVecA, cB.lastJ1World),
+        rA[2] + rB[0] - segSegDist3D(cA.lastJ2World, cA.lastTipWorld, this.tmpVecA, cB.lastJ1World),
+      );
+      if (!(cA.finger === 1 && cB.finger === 2)) {
+        this.tmpVecA.lerpVectors(cA.lastJ0World, cA.lastJ1World, adj ? 0.45 : 0.0);
+        pen = Math.max(
+          pen,
+          rA[0] + rB[1] - segSegDist3D(this.tmpVecA, cA.lastJ1World, cB.lastJ1World, cB.lastJ2World),
+          rA[0] + rB[2] - segSegDist3D(this.tmpVecA, cA.lastJ1World, cB.lastJ2World, cB.lastTipWorld),
+        );
+      }
+      return pen;
+    };
+
     let iterChanged = false;
     const resolveIdleToWorld = (
       chain: FingerChain,
@@ -3842,6 +3993,44 @@ export class HandRenderer3D {
               (outerNeighbor.lastTipWorld.x - this.tmpVecB.x) * sign < -0.02;
             const oppAvail = outerNeighbor ? (outerNeighbor.lastTipWorld.x - oppBoundX) * sign : Infinity;
             const thumbSqueezed = ch.isThumb && outerNeighbor !== null && oppAvail < MIN_ADJ_TIP_GAP_X + 0.02;
+            if (thumbSqueezed && outerNeighbor?.isActive && rig.hasActive && otherRig?.hasActive && otherHasChains) {
+              // When the two hands are staggered in Z so this idle thumb has (or can reach via a small
+              // hand-level lateral tuck clear of f2) zero 3D collision and ample active-tip & thumb-order
+              // clearance from the opposite hand, do NOT let the 1D X-only oppBoundX shove the thumb into
+              // active f2 (which causes self-collision and forces an unnatural hitchhiker elevation).
+              const isThumbClearOfOpp = (): boolean => {
+                if (evalOpp3DPenForChain(ch) > 0.002) return false;
+                let minOppActD = Infinity;
+                for (let q = 0; q < 5; q++) {
+                  const oc = otherRig!.chains[q];
+                  if (!oc.isActive) continue;
+                  const d = ch.lastTipWorld.distanceTo(oc.lastTipWorld);
+                  if (d < minOppActD) minOppActD = d;
+                }
+                if (minOppActD < 0.34) return false;
+                return (ch.lastTipWorld.x - otherRig!.chains[0].lastTipWorld.x) * sign >= 0.015;
+              };
+              if (isThumbClearOfOpp()) {
+                continue;
+              }
+              const safeF2ClearX = outerNeighbor.lastTipWorld.x - sign * (WHITE_KEY_PITCH * 0.69);
+              if ((safeF2ClearX - ch.lastTipWorld.x) * sign > 0.004) {
+                const saveTx = ch.lastTipWorld.x;
+                const saveTy = ch.lastTipWorld.y;
+                const saveTz = ch.lastTipWorld.z;
+                this.tmpVecB.set(
+                  safeF2ClearX,
+                  Math.max(WHITE_KEY_TOP_Y + 0.175, Math.min(saveTy, ch.lastJ0World.y)),
+                  saveTz,
+                );
+                resolveIdleToWorld(ch, this.tmpVecB, ACTIVE_MAX_SPLAY_RAD[1] - 0.02, true);
+                if (isThumbClearOfOpp()) {
+                  continue;
+                }
+                this.tmpVecB.set(saveTx, saveTy, saveTz);
+                resolveIdleToWorld(ch, this.tmpVecB, ACTIVE_MAX_SPLAY_RAD[1] - 0.02, true);
+              }
+            }
             const adjMargin = thumbSqueezed
               ? outerNeighbor.isActive
                 ? Math.max(0.06, Math.min(MIN_ADJ_TIP_GAP_X, oppAvail * 0.65))
@@ -3963,8 +4152,8 @@ export class HandRenderer3D {
               this.tmpVecB.y = Math.max(this.tmpVecB.y, Math.max(cLo.lastTipWorld.y, cHi.lastTipWorld.y) + 0.36);
               const dySand = this.tmpVecB.y - cM.lastJ0World.y;
               const dxSand = this.tmpVecB.x - cM.lastJ0World.x;
-              const minReachZ = Math.sqrt(Math.max(0.04, (totalScene * 0.89) * (totalScene * 0.89) - dySand * dySand - dxSand * dxSand));
-              this.tmpVecB.z = Math.min(Math.min(cLo.lastTipWorld.z, cHi.lastTipWorld.z) - 0.14, cM.lastJ0World.z - minReachZ);
+              const sandReachZ = Math.sqrt(Math.max(0.04, (totalScene * 0.865) * (totalScene * 0.865) - dySand * dySand - dxSand * dxSand));
+              this.tmpVecB.z = Math.max(KEY_BACK_Z + 0.04, cM.lastJ0World.z - sandReachZ);
             }
             resolveIdleToWorld(cM, this.tmpVecB, ACTIVE_MAX_SPLAY_RAD[cM.finger] - 0.02);
           }
@@ -4456,7 +4645,11 @@ export class HandRenderer3D {
                   let nearOpp = false;
                   for (let q = 0; q < 5; q++) {
                     const oc = otherRig!.chains[q];
-                    if (Math.abs(oc.lastTipWorld.x - clearSideX) < 0.24 && Math.abs(oc.lastTipWorld.z - testZ) < 0.45) {
+                    if (
+                      Math.abs(oc.lastTipWorld.x - clearSideX) < 0.24 &&
+                      Math.abs(oc.lastTipWorld.z - testZ) < 0.45 &&
+                      Math.hypot(oc.lastTipWorld.x - clearSideX, oc.lastTipWorld.z - testZ) < 0.34
+                    ) {
                       nearOpp = true;
                       break;
                     }
@@ -4653,69 +4846,6 @@ export class HandRenderer3D {
       if (!iterChanged) break;
     }
     resolveSameKeyIdle();
-    const evalOpp3DPenForChain = (ch: FingerChain): number => {
-      if (!otherRig || otherRig.lastMuted || !otherRig.loaded || otherRig.chains.length < 5) return 0;
-      const rC = PHALANX_CAPSULE_R[ch.finger];
-      let worst = 0;
-      for (let q = 0; q < 5; q++) {
-        const oc = otherRig.chains[q];
-        const rO = PHALANX_CAPSULE_R[oc.finger];
-        if (Math.abs(ch.lastTipWorld.x - oc.lastTipWorld.x) > 1.35 && Math.abs(ch.lastJ0World.x - oc.lastJ0World.x) > 1.35) {
-          continue;
-        }
-        for (let sA = 0; sA < 3; sA++) {
-          const a0 = sA === 0 ? ch.lastJ0World : sA === 1 ? ch.lastJ1World : ch.lastJ2World;
-          const a1 = sA === 0 ? ch.lastJ1World : sA === 1 ? ch.lastJ2World : ch.lastTipWorld;
-          for (let sB = 0; sB < 3; sB++) {
-            const b0 = sB === 0 ? oc.lastJ0World : sB === 1 ? oc.lastJ1World : oc.lastJ2World;
-            const b1 = sB === 0 ? oc.lastJ1World : sB === 1 ? oc.lastJ2World : oc.lastTipWorld;
-            const pen = rC[sA] + rO[sB] - segSegDist3D(a0, a1, b0, b1);
-            if (pen > worst) worst = pen;
-          }
-        }
-      }
-      this.tmpEuler.set(otherRig.currentPitch, otherRig.currentYaw, otherRig.currentRoll, 'YXZ');
-      this.tmpQuatR.setFromEuler(this.tmpEuler);
-      for (let p = 0; p < PALM_COLLISION_SPHERES.length; p++) {
-        const s = PALM_COLLISION_SPHERES[p];
-        this.tmpVecA
-          .set(s.x * otherRig.sign * otherRig.currentPalmSpreadX, s.y, s.z)
-          .applyQuaternion(this.tmpQuatR)
-          .add(otherRig.palmCenter);
-        for (let sA = 0; sA < 3; sA++) {
-          const a0 = sA === 0 ? ch.lastJ0World : sA === 1 ? ch.lastJ1World : ch.lastJ2World;
-          const a1 = sA === 0 ? ch.lastJ1World : sA === 1 ? ch.lastJ2World : ch.lastTipWorld;
-          const pen = s.r + rC[sA] - pointSegDist3D(this.tmpVecA, a0, a1);
-          if (pen > worst) worst = pen;
-        }
-      }
-      return worst;
-    };
-
-    const evalPairIntraPen = (cA: FingerChain, cB: FingerChain, adj: boolean): number => {
-      const rA = PHALANX_CAPSULE_R[cA.finger];
-      const rB = PHALANX_CAPSULE_R[cB.finger];
-      const d11 = segSegDist3D(cA.lastJ1World, cA.lastJ2World, cB.lastJ1World, cB.lastJ2World);
-      const d22 = segSegDist3D(cA.lastJ2World, cA.lastTipWorld, cB.lastJ2World, cB.lastTipWorld);
-      const d12 = segSegDist3D(cA.lastJ1World, cA.lastJ2World, cB.lastJ2World, cB.lastTipWorld);
-      const d21 = segSegDist3D(cA.lastJ2World, cA.lastTipWorld, cB.lastJ1World, cB.lastJ2World);
-      let pen = Math.max(rA[1] + rB[1] - d11, rA[2] + rB[2] - d22, rA[1] + rB[2] - d12, rA[2] + rB[1] - d21);
-      this.tmpVecA.lerpVectors(cB.lastJ0World, cB.lastJ1World, adj ? 0.45 : 0.0);
-      pen = Math.max(
-        pen,
-        rA[1] + rB[0] - segSegDist3D(cA.lastJ1World, cA.lastJ2World, this.tmpVecA, cB.lastJ1World),
-        rA[2] + rB[0] - segSegDist3D(cA.lastJ2World, cA.lastTipWorld, this.tmpVecA, cB.lastJ1World),
-      );
-      if (!(cA.finger === 1 && cB.finger === 2)) {
-        this.tmpVecA.lerpVectors(cA.lastJ0World, cA.lastJ1World, adj ? 0.45 : 0.0);
-        pen = Math.max(
-          pen,
-          rA[0] + rB[1] - segSegDist3D(this.tmpVecA, cA.lastJ1World, cB.lastJ1World, cB.lastJ2World),
-          rA[0] + rB[2] - segSegDist3D(this.tmpVecA, cA.lastJ1World, cB.lastJ2World, cB.lastTipWorld),
-        );
-      }
-      return pen;
-    };
 
     // Final invariant pass 1: unblock any idle f2..f5 that illegally crossed the thumb
     if (!rig.hasCrossover) {
@@ -4837,6 +4967,11 @@ export class HandRenderer3D {
         const opp3dCost = opp3d > 0.0055 ? 55 + (opp3d - 0.0055) * 1200 : 0;
         const proxCost = proxDef > 0 ? 40 + proxDef * 320 : 0;
         const coplanarCost = coplanarCrossDef > 0 ? 50 + coplanarCrossDef * 420 : 0;
+        // Prefer natural hand-level retracted thumb posture over extreme upward hitchhiker elevation
+        // whenever both satisfy all hard safety and collision invariants.
+        const highThumbCost =
+          Math.max(0, c1.lastTheta0Deg - 30) * 0.14 +
+          Math.max(0, c1.lastTipWorld.y - (c1.lastJ0World.y + 0.18)) * 1.8;
         const score =
           selfPenCost +
           (illegalCross ? 220 : 0) +
@@ -4848,6 +4983,7 @@ export class HandRenderer3D {
           nonCoplanarOrderDef * 4.0 +
           stretchOver * 90 +
           spanOver * 90 +
+          highThumbCost +
           moveDist * 0.04;
         const clean =
           penSelf <= 0.0055 &&
@@ -4966,34 +5102,34 @@ export class HandRenderer3D {
         const midClearY = WHITE_KEY_TOP_Y + 0.31;
         const highY1 = Math.max(c2.lastJ0World.y + 0.34, c2.lastJ1World.y + 0.28, c1.lastJ0World.y + 0.44);
         const highY2 = Math.max(c2.lastJ0World.y + 0.22, c1.lastJ0World.y + 0.26);
-        // Include straight-extended (straightR: reaches full +44° arc cleanly above f2.s0 without curling down),
-        // level forward-extended (maximizes horizontal Z reach for wide f5-f2 octaves without hitting splay limits),
-        // mid-height clear pocket (dy >= 0.30 above active white f2 while staying cleanly below an elevated opposite thumb),
-        // curved high arches, and low-extended poses; evalOpp3DPenForChain rejects any pose hitting an overhead opposite hand.
+        // Always evaluate natural hand-level & retracted-pocket poses BEFORE high-arch fallbacks
+        // so close hands never launch idle thumbs straight up into the air when a tucked pocket is clean.
         const poses: Array<{ y: number; r: number; pocket: boolean }> = skipOverheadThumb
           ? [
+              { y: WHITE_KEY_TOP_Y + 0.175, r: lowR, pocket: true },
+              { y: WHITE_KEY_TOP_Y + 0.165, r: lowR, pocket: false },
+              { y: WHITE_KEY_TOP_Y + 0.165, r: highR, pocket: false },
+              { y: midClearY, r: lowR, pocket: true },
+              { y: midClearY, r: highR, pocket: false },
+              { y: levelBlackClearY, r: lowR, pocket: false },
               { y: WHITE_KEY_TOP_Y + 0.165, r: straightR, pocket: false },
               { y: levelBlackClearY, r: straightR, pocket: false },
-              { y: midClearY, r: highR, pocket: false },
-              { y: midClearY, r: lowR, pocket: true },
-              { y: WHITE_KEY_TOP_Y + 0.165, r: highR, pocket: false },
-              { y: WHITE_KEY_TOP_Y + 0.165, r: lowR, pocket: false },
-              { y: WHITE_KEY_TOP_Y + 0.175, r: lowR, pocket: true },
               { y: highY2, r: highR, pocket: false },
               { y: highY1, r: highR, pocket: false },
               { y: straightHighY, r: straightR, pocket: false },
             ]
           : [
+              { y: WHITE_KEY_TOP_Y + 0.175, r: lowR, pocket: true },
+              { y: WHITE_KEY_TOP_Y + 0.165, r: lowR, pocket: false },
+              { y: WHITE_KEY_TOP_Y + 0.165, r: highR, pocket: false },
+              { y: midClearY, r: lowR, pocket: true },
+              { y: midClearY, r: highR, pocket: false },
+              { y: levelBlackClearY, r: lowR, pocket: false },
+              { y: WHITE_KEY_TOP_Y + 0.165, r: straightR, pocket: false },
+              { y: levelBlackClearY, r: straightR, pocket: false },
+              { y: highY2, r: highR, pocket: false },
               { y: highY1, r: highR, pocket: false },
               { y: straightHighY, r: straightR, pocket: false },
-              { y: levelBlackClearY, r: straightR, pocket: false },
-              { y: midClearY, r: highR, pocket: false },
-              { y: midClearY, r: lowR, pocket: true },
-              { y: highY2, r: highR, pocket: false },
-              { y: WHITE_KEY_TOP_Y + 0.165, r: straightR, pocket: false },
-              { y: WHITE_KEY_TOP_Y + 0.165, r: highR, pocket: false },
-              { y: WHITE_KEY_TOP_Y + 0.165, r: lowR, pocket: false },
-              { y: WHITE_KEY_TOP_Y + 0.175, r: lowR, pocket: true },
             ];
 
         let foundClean = false;
@@ -5044,67 +5180,75 @@ export class HandRenderer3D {
         if (cA.isActive && cB.isActive) continue;
         const initPen = evalPairIntraPen(cA, cB, j === i + 1);
         if (initPen <= 0.0068) continue;
-        const target = !cB.isActive ? cB : cA;
-        const anchor = target === cB ? cA : cB;
-        const tIdx = target.finger - 1;
-        const dirOut = target === cB ? sign : -sign;
-        const totalL = (target.lengths[0] + target.lengths[1] + target.lengths[2]) * HAND_SCALE;
-        const extR = totalL * 0.93;
-        const saveX = target.lastTipWorld.x, saveY = target.lastTipWorld.y, saveZ = target.lastTipWorld.z;
-        const evalTargetScore = (): number => {
-          let maxSelf = 0;
-          for (let q = 0; q < 5; q++) {
-            if (q === tIdx) continue;
-            const a = q < tIdx ? rig.chains[q] : target;
-            const b = q < tIdx ? target : rig.chains[q];
-            const p = evalPairIntraPen(a, b, Math.abs(q - tIdx) === 1);
-            if (p > maxSelf) maxSelf = p;
+        const trySolveIdleMember = (target: FingerChain, anchor: FingerChain, dirOut: number): number => {
+          const tIdx = target.finger - 1;
+          const totalL = (target.lengths[0] + target.lengths[1] + target.lengths[2]) * HAND_SCALE;
+          const extR = totalL * 0.88;
+          const saveX = target.lastTipWorld.x, saveY = target.lastTipWorld.y, saveZ = target.lastTipWorld.z;
+          const evalTargetScore = (): number => {
+            let maxSelf = 0;
+            for (let q = 0; q < 5; q++) {
+              if (q === tIdx) continue;
+              const a = q < tIdx ? rig.chains[q] : target;
+              const b = q < tIdx ? target : rig.chains[q];
+              const p = evalPairIntraPen(a, b, Math.abs(q - tIdx) === 1);
+              if (p > maxSelf) maxSelf = p;
+            }
+            let ordInv = 0;
+            if (tIdx > 1) {
+              const pCh = rig.chains[tIdx - 1];
+              const mg = Math.min(
+                (target.lastTipWorld.x - pCh.lastTipWorld.x) * sign,
+                (target.lastJ2World.x - pCh.lastJ2World.x) * sign,
+                (target.lastJ1World.x - pCh.lastJ1World.x) * sign,
+              );
+              if (mg < 0) ordInv += -mg;
+            }
+            if (tIdx < 4) {
+              const nCh = rig.chains[tIdx + 1];
+              const mg = Math.min(
+                (nCh.lastTipWorld.x - target.lastTipWorld.x) * sign,
+                (nCh.lastJ2World.x - target.lastJ2World.x) * sign,
+                (nCh.lastJ1World.x - target.lastJ1World.x) * sign,
+              );
+              if (mg < 0) ordInv += -mg;
+            }
+            const opp3d = otherRig && !otherRig.lastMuted ? evalOpp3DPenForChain(target) : 0;
+            return Math.max(0, maxSelf - 0.0055) * 200 + ordInv * 180 + Math.max(0, opp3d - 0.0055) * 200;
+          };
+          let bestS = evalTargetScore();
+          let bestTx = saveX, bestTy = saveY, bestTz = saveZ;
+          const cands: Array<[number, number, number]> = [
+            [saveX + dirOut * 0.14, Math.max(saveY + 0.24, anchor.lastTipWorld.y + 0.30, target.lastJ0World.y + 0.28), target.lastJ0World.z - extR * 0.82],
+            [saveX + dirOut * 0.24, Math.max(saveY + 0.18, anchor.lastTipWorld.y + 0.26), target.lastJ0World.z - extR * 0.86],
+            [saveX + dirOut * 0.14, Math.max(saveY, WHITE_KEY_TOP_Y + 0.44), target.lastJ0World.z - extR * 0.86],
+            [saveX + dirOut * 0.08, Math.max(anchor.lastTipWorld.y + 0.36, target.lastJ0World.y + 0.38), target.lastJ0World.z - extR * 0.74],
+            [saveX + dirOut * 0.18, WHITE_KEY_TOP_Y + 0.20, Math.min(KEY_FRONT_Z - 0.02, target.lastJ0World.z - extR * 0.88)],
+          ];
+          for (let ci = 0; ci < cands.length; ci++) {
+            const [cx, cy, cz] = cands[ci];
+            this.tmpVecB.set(cx, cy, cz);
+            resolveIdleToWorld(target, this.tmpVecB, ACTIVE_MAX_SPLAY_RAD[target.finger] - 0.02);
+            const sc = evalTargetScore();
+            if (sc < bestS - 1e-4) {
+              bestS = sc;
+              bestTx = target.lastTipWorld.x;
+              bestTy = target.lastTipWorld.y;
+              bestTz = target.lastTipWorld.z;
+              if (bestS <= 0.05) break;
+            }
           }
-          let ordInv = 0;
-          if (tIdx > 1) {
-            const pCh = rig.chains[tIdx - 1];
-            const mg = Math.min(
-              (target.lastTipWorld.x - pCh.lastTipWorld.x) * sign,
-              (target.lastJ2World.x - pCh.lastJ2World.x) * sign,
-              (target.lastJ1World.x - pCh.lastJ1World.x) * sign,
-            );
-            if (mg < 0) ordInv += -mg;
-          }
-          if (tIdx < 4) {
-            const nCh = rig.chains[tIdx + 1];
-            const mg = Math.min(
-              (nCh.lastTipWorld.x - target.lastTipWorld.x) * sign,
-              (nCh.lastJ2World.x - target.lastJ2World.x) * sign,
-              (nCh.lastJ1World.x - target.lastJ1World.x) * sign,
-            );
-            if (mg < 0) ordInv += -mg;
-          }
-          const opp3d = otherRig && !otherRig.lastMuted ? evalOpp3DPenForChain(target) : 0;
-          return Math.max(0, maxSelf - 0.0055) * 200 + ordInv * 180 + Math.max(0, opp3d - 0.0055) * 200;
-        };
-        let bestS = evalTargetScore();
-        let bestTx = saveX, bestTy = saveY, bestTz = saveZ;
-        const cands: Array<[number, number, number]> = [
-          [saveX + dirOut * 0.14, Math.max(saveY + 0.24, anchor.lastTipWorld.y + 0.30, target.lastJ0World.y + 0.28), target.lastJ0World.z - extR * 0.82],
-          [saveX + dirOut * 0.24, Math.max(saveY + 0.18, anchor.lastTipWorld.y + 0.26), target.lastJ0World.z - extR * 0.86],
-          [saveX + dirOut * 0.08, Math.max(anchor.lastTipWorld.y + 0.36, target.lastJ0World.y + 0.38), target.lastJ0World.z - extR * 0.74],
-          [saveX + dirOut * 0.18, WHITE_KEY_TOP_Y + 0.20, Math.min(KEY_FRONT_Z - 0.02, target.lastJ0World.z - extR * 0.88)],
-        ];
-        for (let ci = 0; ci < cands.length; ci++) {
-          const [cx, cy, cz] = cands[ci];
-          this.tmpVecB.set(cx, cy, cz);
+          this.tmpVecB.set(bestTx, bestTy, bestTz);
           resolveIdleToWorld(target, this.tmpVecB, ACTIVE_MAX_SPLAY_RAD[target.finger] - 0.02);
-          const sc = evalTargetScore();
-          if (sc < bestS - 1e-4) {
-            bestS = sc;
-            bestTx = target.lastTipWorld.x;
-            bestTy = target.lastTipWorld.y;
-            bestTz = target.lastTipWorld.z;
-            if (bestS <= 0.05) break;
-          }
+          return bestS;
+        };
+        const firstTarget = !cB.isActive ? cB : cA;
+        const firstAnchor = firstTarget === cB ? cA : cB;
+        const firstDir = firstTarget === cB ? sign : -sign;
+        const afterFirst = trySolveIdleMember(firstTarget, firstAnchor, firstDir);
+        if (afterFirst > 0.05 && !cA.isActive && !cB.isActive) {
+          trySolveIdleMember(cA, cB, -sign);
         }
-        this.tmpVecB.set(bestTx, bestTy, bestTz);
-        resolveIdleToWorld(target, this.tmpVecB, ACTIVE_MAX_SPLAY_RAD[target.finger] - 0.02);
       }
     }
 
@@ -5156,7 +5300,7 @@ export class HandRenderer3D {
         let targetZ = svZ;
         if (dyLift > 0.05) {
           const totalL = (ch.lengths[0] + ch.lengths[1] + ch.lengths[2]) * HAND_SCALE;
-          const rLift = totalL * 0.92;
+          const rLift = totalL * 0.88;
           const dyJ = THREE.MathUtils.clamp(targetY - ch.lastJ0World.y, -rLift * 0.55, rLift * 0.68);
           const dxJ = targetX - ch.lastJ0World.x;
           const dzJ = Math.sqrt(Math.max(0.04, rLift * rLift - dyJ * dyJ - dxJ * dxJ));
@@ -5376,15 +5520,99 @@ export class HandRenderer3D {
       );
 
       let desiredPhi = restCurve.phiDeg;
+      if (!activeNote && !chain.isThumb) {
+        // Normalize idle non-thumb C-arch reach to each chain's exact bone length (keeps left/right f2 symmetric)
+        // and apply gentle biomechanical neighbor depth coupling when adjacent fingers curl on white keys.
+        const totalL = chain.lengths[0] + chain.lengths[1] + chain.lengths[2];
+        const upFade = upcomingNote ? THREE.MathUtils.smoothstep(secondsToAttack, 0.02, 0.18) : 1;
+        let targetRatio = f === 5 ? 0.868 : 0.860;
+        if (rig.hasActive && upFade > 0) {
+          let minWhiteDist = 99;
+          let minBlackDist = 99;
+          for (let g = 1; g <= 5; g++) {
+            const actG = rig.activeByFinger[g];
+            if (!actG) continue;
+            const dG = Math.abs(g - f);
+            if (getCachedKeySpec(actG.midi).isBlack) {
+              if (dG < minBlackDist) minBlackDist = dG;
+            } else if (dG < minWhiteDist) {
+              minWhiteDist = dG;
+            }
+          }
+          if (minWhiteDist <= 3 && minBlackDist > 1) {
+            const coupleW = (minWhiteDist === 1 ? 1.0 : minWhiteDist === 2 ? 0.82 : 0.48) * upFade;
+            targetRatio -= 0.014 * coupleW;
+            chain.targetTipLocal.y -= 0.002 * coupleW;
+            desiredPhi += 4 * coupleW;
+          } else if (f >= 2 && f <= 4 && rig.activeByFinger[f - 1] && rig.activeByFinger[f + 1]) {
+            targetRatio -= 0.010 * upFade;
+            desiredPhi += 3 * upFade;
+          }
+        }
+        const dxN = chain.targetTipLocal.x - j0Aligned.x;
+        const dyN = chain.targetTipLocal.y - j0Aligned.y;
+        const targetDist = totalL * targetRatio;
+        const remZSq = targetDist * targetDist - dxN * dxN - dyN * dyN;
+        if (remZSq > 0.00048) {
+          chain.targetTipLocal.z = j0Aligned.z - Math.sqrt(remZSq);
+        }
+      }
       if (f <= 2 && !activeNote && rig.hasActive && otherRig?.hasActive && !otherRig.lastMuted) {
-        const gap = (rig.targetPalmX - otherRig.targetPalmX) * rig.sign;
-        const tight = THREE.MathUtils.smoothstep(MIN_PALM_SEPARATION_X - gap, 0, WHITE_KEY_PITCH * 3.6);
-        const tuck = tight * (f === 1 ? 0.6 : 0.25) *
-          (upcomingNote ? THREE.MathUtils.smoothstep(secondsToAttack, 0, 0.12) : 1);
-        chain.targetTipLocal.x += rig.sign * tuck * 0.008;
-        chain.targetTipLocal.y += tuck * 0.006;
-        chain.targetTipLocal.z += tuck * 0.009;
-        desiredPhi += tuck * 8;
+        const upFade = upcomingNote ? THREE.MathUtils.smoothstep(secondsToAttack, 0, 0.12) : 1;
+        const oppCrossing =
+          rig.sign === -1
+            ? rig.activeMeanX > otherRig.activeMeanX + CROSSING_TRIGGER_GAP_X
+            : otherRig.activeMeanX > rig.activeMeanX + CROSSING_TRIGGER_GAP_X;
+        if (f === 1 && !oppCrossing && upFade > 0) {
+          // Deterministic, frame-rate-invariant close-hands idle thumb retraction away from
+          // opposite-hand active keys (uses current-frame key specs so L/R order never biases).
+          let oppInnerX = rig.sign === 1 ? -Infinity : Infinity;
+          for (let oi = 0; oi < otherRig.activeNotes.length; oi++) {
+            const kx = getCachedKeySpec(otherRig.activeNotes[oi].midi).x;
+            if (rig.sign === 1 ? kx > oppInnerX : kx < oppInnerX) oppInnerX = kx;
+          }
+          if (Number.isFinite(oppInnerX)) {
+            this.tmpClearWorld
+              .set(
+                chain.targetTipLocal.x * scaleX,
+                chain.targetTipLocal.y * HAND_SCALE,
+                chain.targetTipLocal.z * HAND_SCALE,
+              )
+              .applyQuaternion(this.tmpPalmQuat)
+              .add(rig.palmCenter);
+            const signedGap = (this.tmpClearWorld.x - oppInnerX) * rig.sign;
+            const prox =
+              THREE.MathUtils.smoothstep(WHITE_KEY_PITCH * 1.65 - signedGap, 0, WHITE_KEY_PITCH * 1.15) *
+              upFade;
+            if (prox > 0) {
+              let retractWorldX = this.tmpClearWorld.x + rig.sign * prox * (WHITE_KEY_PITCH * 0.78);
+              const actF2 = rig.activeByFinger[2];
+              if (actF2 && !rig.hasCrossover) {
+                const f2KeyX = getCachedKeySpec(actF2.midi).x;
+                const thumbLimX = f2KeyX - rig.sign * (WHITE_KEY_PITCH * 0.69);
+                retractWorldX =
+                  rig.sign === 1
+                    ? Math.min(retractWorldX, thumbLimX)
+                    : Math.max(retractWorldX, thumbLimX);
+              }
+              const deltaWorldX = retractWorldX - this.tmpClearWorld.x;
+              if (deltaWorldX * rig.sign > 0) {
+                chain.targetTipLocal.x += deltaWorldX * invScaleX;
+              }
+              chain.targetTipLocal.y += prox * 0.002;
+              chain.targetTipLocal.z += prox * 0.012;
+              desiredPhi += prox * 8;
+            }
+          }
+        } else {
+          const gap = (rig.targetPalmX - otherRig.targetPalmX) * rig.sign;
+          const tight = THREE.MathUtils.smoothstep(MIN_PALM_SEPARATION_X - gap, 0, WHITE_KEY_PITCH * 3.6);
+          const tuck = tight * (f === 1 ? 0.6 : 0.25) * upFade;
+          chain.targetTipLocal.x += rig.sign * tuck * 0.008;
+          chain.targetTipLocal.y += tuck * 0.006;
+          chain.targetTipLocal.z += tuck * 0.009;
+          desiredPhi += tuck * 8;
+        }
       }
       const prepIdleCeiling =
         !activeNote && upcomingNote && settings.showDynamics && secondsToAttack <= 0.28
@@ -5622,7 +5850,8 @@ export class HandRenderer3D {
             this.tmpVecA.subVectors(this.tmpVecB, j0Aligned);
             const prepDist = this.tmpVecA.length();
             if (prepDist > 1e-4) {
-              const clampedD = THREE.MathUtils.clamp(prepDist, totalL * 0.78, totalL * 0.94);
+              const maxPrepRatio = chain.isThumb ? 0.94 : spec.isBlack ? 0.895 : 0.880;
+              const clampedD = THREE.MathUtils.clamp(prepDist, totalL * 0.78, totalL * maxPrepRatio);
               this.tmpVecA.multiplyScalar(clampedD / prepDist);
               this.tmpVecB.copy(j0Aligned).add(this.tmpVecA);
             }
@@ -7681,6 +7910,7 @@ export class HandRenderer3D {
               [clampOrdX(ch.lastJ0World.x + awayDir * 0.40), WHITE_KEY_TOP_Y + 0.165, Math.min(KEY_FRONT_Z + 0.08, ch.lastJ0World.z - totalL * 0.80)],
               [clampOrdX(ch.lastJ0World.x + awayDir * 0.16), WHITE_KEY_TOP_Y + 0.165, Math.min(KEY_FRONT_Z + 0.08, ch.lastJ0World.z - totalL * 0.90)],
               [clampOrdX(ch.lastJ0World.x + awayDir * 0.20), ch.lastJ0World.y + totalL * 0.69, ch.lastJ0World.z - totalL * 0.71],
+              [clampOrdX(ch.lastJ0World.x + awayDir * 0.34), ch.lastJ0World.y + totalL * 0.69, ch.lastJ0World.z - totalL * 0.71],
               [clampOrdX(ch.lastJ0World.x - awayDir * 0.16), WHITE_KEY_TOP_Y + 0.165, Math.min(KEY_FRONT_Z + 0.08, ch.lastJ0World.z - totalL * 0.88)],
               [clampOrdX(ch.lastTipWorld.x + awayDir * 0.28), lowFlatY, ch.lastJ0World.z - totalL * 0.96],
               [clampOrdX(ch.lastTipWorld.x), ch.lastJ0World.y + totalL * 0.69, ch.lastJ0World.z - totalL * 0.71],
@@ -7740,9 +7970,9 @@ export class HandRenderer3D {
           this.tmpSolvedTipLocal.x *= invScaleX;
           this.tmpSolvedTipLocal.y *= INV_HAND_SCALE;
           this.tmpSolvedTipLocal.z *= INV_HAND_SCALE;
-          this.liftIdleTipLocalAboveKeys(rig, ch.finger, this.tmpSolvedTipLocal, scaleX, invScaleX, margins[idx]);
+          this.liftIdleTipLocalAboveKeys(rig, ch.finger, this.tmpSolvedTipLocal, scaleX, invScaleX, margins[idx], 1, false, true);
           this.solveFingerChain(rig, ch, this.tmpSolvedTipLocal, phis[idx], tuckMaxSplay);
-          this.applyIdleFingerClearance(rig, ch, phis[idx], scaleX, invScaleX, margins[idx], tuckMaxSplay);
+          this.applyIdleFingerClearance(rig, ch, phis[idx], scaleX, invScaleX, margins[idx], tuckMaxSplay, 1, true);
           this.cacheChainWorldJoints(rig, ch, scaleX);
           const hCand = findWorstCollision();
           const selfP = evalSelfPenForIdx();
@@ -7761,9 +7991,9 @@ export class HandRenderer3D {
         this.tmpSolvedTipLocal.x *= invScaleX;
         this.tmpSolvedTipLocal.y *= INV_HAND_SCALE;
         this.tmpSolvedTipLocal.z *= INV_HAND_SCALE;
-        this.liftIdleTipLocalAboveKeys(rig, ch.finger, this.tmpSolvedTipLocal, scaleX, invScaleX, margins[idx]);
+        this.liftIdleTipLocalAboveKeys(rig, ch.finger, this.tmpSolvedTipLocal, scaleX, invScaleX, margins[idx], 1, false, true);
         this.solveFingerChain(rig, ch, this.tmpSolvedTipLocal, phis[idx], tuckMaxSplay);
-        this.applyIdleFingerClearance(rig, ch, phis[idx], scaleX, invScaleX, margins[idx], tuckMaxSplay);
+        this.applyIdleFingerClearance(rig, ch, phis[idx], scaleX, invScaleX, margins[idx], tuckMaxSplay, 1, true);
         this.cacheChainWorldJoints(rig, ch, scaleX);
         const penBeforeSep = findWorstCollision().worstPen;
         const selfBeforeSep = evalSelfPenForIdx();
@@ -8580,7 +8810,7 @@ export class HandRenderer3D {
       }
     }
 
-    const liftOrShiftIdleThumb = (rig: HandRig, otherRig: HandRig, wantX: number, wantY: number) => {
+    const liftOrShiftIdleThumb = (rig: HandRig, otherRig: HandRig, wantX: number, wantY: number, preferLowPocket = false) => {
       const c1 = rig.chains[0];
       const c2 = rig.chains[1];
       if (c1.isActive) return;
@@ -8594,6 +8824,7 @@ export class HandRenderer3D {
       this.tmpInvPalmQuat.copy(this.tmpPalmQuat).invert();
       const totalL = (c1.lengths[0] + c1.lengths[1] + c1.lengths[2]) * HAND_SCALE;
       const highR = totalL * 0.945;
+      const lowR = Math.max(c1.minReachable * HAND_SCALE * 1.04, totalL * 0.88);
       const maxX = !rig.hasCrossover
         ? (rig.sign === 1 ? Math.min(c2.lastTipWorld.x, c2.lastJ2World.x) - 0.03 : Math.max(c2.lastTipWorld.x, c2.lastJ2World.x) + 0.03)
         : rig.sign * 1e6;
@@ -8604,11 +8835,17 @@ export class HandRenderer3D {
       );
       const saveX = c1.lastTipWorld.x, saveY = c1.lastTipWorld.y, saveZ = c1.lastTipWorld.z;
       const initPen = this.findWorstTwoHandCollision(left, right).worstPen;
-      const tryPose = (cx: number, cy: number) => {
-        const dy = THREE.MathUtils.clamp(cy - c1.lastJ0World.y, -highR * 0.5, highR * 0.68);
-        const dx = cx - c1.lastJ0World.x;
-        const rz = Math.sqrt(Math.max(0.09, highR * highR - dy * dy - dx * dx));
-        this.tmpVecB.set(cx, c1.lastJ0World.y + dy, Math.min(KEY_FRONT_Z + 0.04, c1.lastJ0World.z - rz));
+      const tryPose = (cx: number, cy: number, reachR = highR, pocket = false) => {
+        if (pocket) {
+          const minPocketZ = Math.max(KEY_FRONT_Z + 0.06, c2.lastJ0World.z + 0.16, c2.lastTipWorld.z + 0.445);
+          const cz = Math.min(c1.lastJ0World.z - 0.26, Math.min(KEY_FRONT_Z + 0.15, minPocketZ));
+          this.tmpVecB.set(cx, cy, cz);
+        } else {
+          const dy = THREE.MathUtils.clamp(cy - c1.lastJ0World.y, -reachR * 0.5, reachR * 0.68);
+          const dx = cx - c1.lastJ0World.x;
+          const rz = Math.sqrt(Math.max(0.09, reachR * reachR - dy * dy - dx * dx));
+          this.tmpVecB.set(cx, c1.lastJ0World.y + dy, Math.min(KEY_FRONT_Z + 0.04, c1.lastJ0World.z - rz));
+        }
         this.tmpSolvedTipLocal.copy(this.tmpVecB).sub(rig.palmCenter).applyQuaternion(this.tmpInvPalmQuat);
         this.tmpSolvedTipLocal.x *= invScaleX;
         this.tmpSolvedTipLocal.y *= INV_HAND_SCALE;
@@ -8619,6 +8856,33 @@ export class HandRenderer3D {
         this.cacheChainWorldJoints(rig, c1, scaleX);
         this.enforceInterFingerSeparation(rig, otherRig, scaleX, invScaleX, margins, phis);
       };
+      if (preferLowPocket) {
+        const lowY = Math.max(WHITE_KEY_TOP_Y + 0.175, Math.min(saveY, c1.lastJ0World.y + 0.06));
+        const isLowCandidateClean = (): boolean => {
+          let minActD = Infinity;
+          for (let k = 0; k < 5; k++) {
+            const oc = otherRig.chains[k];
+            if (oc.isActive) {
+              const d = c1.lastTipWorld.distanceTo(oc.lastTipWorld);
+              if (d < minActD) minActD = d;
+            }
+          }
+          const lCur = left.chains[0].lastTipWorld;
+          const rCur = right.chains[0].lastTipWorld;
+          const thumbCrossed =
+            (Math.abs(lCur.y - rCur.y) < 0.235 && lCur.x - rCur.x > 0.010) ||
+            (!isInterlocking && lCur.x - rCur.x > -0.008);
+          return (
+            !thumbCrossed &&
+            minActD >= 0.325 &&
+            this.findWorstTwoHandCollision(left, right).worstPen <= Math.max(0.008, initPen + 0.002)
+          );
+        };
+        tryPose(clampedX, lowY, lowR, true);
+        if (isLowCandidateClean()) return;
+        tryPose(clampedX, lowY, lowR, false);
+        if (isLowCandidateClean()) return;
+      }
       tryPose(clampedX, wantY);
       if (this.findWorstTwoHandCollision(left, right).worstPen > Math.max(0.010, initPen + 0.004)) {
         // Fallback: try staying at saveX while lifting cleanly, or reverting if opposite hand blocks
@@ -8645,14 +8909,14 @@ export class HandRenderer3D {
       const rIdle = !right.chains[0].isActive;
       if (lIdle || rIdle) {
         if (rIdle && (!lIdle || right.palmCenter.y >= left.palmCenter.y)) {
-          liftOrShiftIdleThumb(right, left, lT.x + 0.05, coplanarThumb ? Math.max(rT.y, lT.y + 0.27, right.chains[1].lastJ0World.y + 0.28) : rT.y);
+          liftOrShiftIdleThumb(right, left, lT.x + 0.05, coplanarThumb ? Math.max(rT.y, lT.y + 0.27, right.chains[1].lastJ0World.y + 0.28) : rT.y, true);
         } else if (lIdle) {
-          liftOrShiftIdleThumb(left, right, rT.x - 0.05, coplanarThumb ? Math.max(lT.y, rT.y + 0.27, left.chains[1].lastJ0World.y + 0.28) : lT.y);
+          liftOrShiftIdleThumb(left, right, rT.x - 0.05, coplanarThumb ? Math.max(lT.y, rT.y + 0.27, left.chains[1].lastJ0World.y + 0.28) : lT.y, true);
         }
         const remCoplanar = Math.abs(left.chains[0].lastTipWorld.y - right.chains[0].lastTipWorld.y) < 0.235;
         if ((remCoplanar && left.chains[0].lastTipWorld.x - right.chains[0].lastTipWorld.x > 0.010) || (!isInterlocking && left.chains[0].lastTipWorld.x - right.chains[0].lastTipWorld.x > -0.008)) {
-          if (lIdle) liftOrShiftIdleThumb(left, right, Math.min(left.chains[0].lastTipWorld.x - 0.12, right.chains[0].lastTipWorld.x - 0.04), Math.max(left.chains[0].lastTipWorld.y, right.chains[0].lastTipWorld.y + 0.27));
-          if (rIdle) liftOrShiftIdleThumb(right, left, Math.max(right.chains[0].lastTipWorld.x + 0.12, left.chains[0].lastTipWorld.x + 0.04), Math.max(right.chains[0].lastTipWorld.y, left.chains[0].lastTipWorld.y + 0.27));
+          if (lIdle) liftOrShiftIdleThumb(left, right, Math.min(left.chains[0].lastTipWorld.x - 0.12, right.chains[0].lastTipWorld.x - 0.04), Math.max(left.chains[0].lastTipWorld.y, right.chains[0].lastTipWorld.y + 0.27), true);
+          if (rIdle) liftOrShiftIdleThumb(right, left, Math.max(right.chains[0].lastTipWorld.x + 0.12, left.chains[0].lastTipWorld.x + 0.04), Math.max(right.chains[0].lastTipWorld.y, left.chains[0].lastTipWorld.y + 0.27), true);
         }
       }
     }
@@ -8676,6 +8940,7 @@ export class HandRenderer3D {
             other,
             nearest.lastTipWorld.x + rig.sign * 0.35,
             Math.max(t1.lastTipWorld.y, nearest.lastTipWorld.y + 0.35, rig.chains[1].lastJ0World.y + 0.28),
+            true,
           );
         }
       }

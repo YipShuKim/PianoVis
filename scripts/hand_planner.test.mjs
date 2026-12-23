@@ -2013,3 +2013,243 @@ test('async single-hand GLB load never throws when one rig finishes loading befo
     harness.dispose();
   }
 });
+
+test('happy-birthday m17 broken F-major octave chord holds all 4 keys (1-2-3-5) with zero drops, zero swaps, and zero NaN', () => {
+  const url = new URL('../public/scores/happy-birthday.json', import.meta.url);
+  const raw = JSON.parse(readFileSync(url, 'utf8'));
+
+  for (const bpm of [104, undefined]) {
+    const song = bpm === undefined
+      ? { ...raw, id: 'happy-birthday', notes: hands.assignRolledVoices(raw.notes) }
+      : { ...raw, id: 'happy-birthday', bpm, notes: hands.assignRolledVoices(raw.notes) };
+    const { rightPoses, leftPoses } = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+
+    for (const pose of [...leftPoses, ...rightPoses]) {
+      for (const n of pose.notes) {
+        assert.ok(Number.isFinite(n.release), `expected finite release on ${n.id} (bpm=${bpm}), got ${n.release}`);
+      }
+    }
+
+    const p501 = rightPoses.find(p => Math.abs(p.beat - 50.1) < 1e-4);
+    const p5045 = rightPoses.find(p => Math.abs(p.beat - 50.45) < 1e-4);
+    assert.ok(p501, `missing right pose at b=50.1 (bpm=${bpm})`);
+    assert.ok(p5045, `missing right pose at b=50.45 (bpm=${bpm})`);
+    assert.deepEqual(
+      p501.notes.map(n => [n.midi, n.finger]),
+      [[65, 1], [69, 2], [72, 3]],
+      `expected F4-A4-C5 on 1-2-3 at b=50.1 (bpm=${bpm})`,
+    );
+    assert.deepEqual(
+      p5045.notes.map(n => [n.midi, n.finger]),
+      [[65, 1], [69, 2], [72, 3], [77, 5]],
+      `expected F4-A4-C5-F5 held together on 1-2-3-5 at b=50.45 (bpm=${bpm})`,
+    );
+
+    const planner = createHandPlanner();
+    const expectByBeat = [
+      [49.5, [[65, 1]]],
+      [49.8, [[65, 1], [69, 2]]],
+      [50.15, [[65, 1], [69, 2], [72, 3]]],
+      [50.5, [[65, 1], [69, 2], [72, 3], [77, 5]]],
+      [50.65, [[65, 1], [69, 2], [72, 3], [77, 5]]],
+      [51.45, [[65, 1], [69, 2], [72, 3], [77, 5]]],
+    ];
+    for (const [beat, expectedRh] of expectByBeat) {
+      const activeNotes = song.notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
+      const snap = planner.contactSnapshot(
+        { currentBeat: beat, activeNotes },
+        song,
+        { handMode: 'both', showHands: true },
+      );
+      const rh = snap.activeNotes
+        .filter(n => n.hand === 'right')
+        .sort((a, b) => a.midi - b.midi)
+        .map(n => [n.midi, n.finger]);
+      assert.deepEqual(rh, expectedRh, `happy-birthday m17 mismatch at b=${beat} (bpm=${bpm})`);
+    }
+  }
+});
+
+test('pop-famous-jj-jiangnan m16 has zero phantom b=62.875 pose, clean close-hands thumb clearance, and curved idle f3', async () => {
+  const url = new URL('../public/scores/pop-famous-jj-jiangnan.json', import.meta.url);
+  const raw = JSON.parse(readFileSync(url, 'utf8'));
+
+  for (const bpm of [112, undefined]) {
+    const song = bpm === undefined
+      ? { ...raw, id: 'pop-famous-jj-jiangnan', notes: hands.assignRolledVoices(raw.notes) }
+      : { ...raw, id: 'pop-famous-jj-jiangnan', bpm, notes: hands.assignRolledVoices(raw.notes) };
+    const { leftPoses } = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+    const m16Left = leftPoses.filter(p => p.beat >= 62.49 && p.beat <= 63.85);
+    assert.equal(
+      m16Left.some(p => Math.abs(p.beat - 62.875) < 1e-3),
+      false,
+      `unexpected phantom LH pose at b=62.875 (bpm=${bpm})`,
+    );
+    assert.deepEqual(
+      m16Left.map(p => [Number(p.beat.toFixed(3)), p.notes.map(n => [n.midi, n.finger])]),
+      [
+        [62.5, [[64, 3], [67, 1]]],
+        [63, [[62, 4], [66, 2]]],
+        [63.5, [[60, 3], [64, 2]]],
+      ],
+      `unexpected Jiangnan m16 LH pose sequence (bpm=${bpm})`,
+    );
+  }
+
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, inst } = harness;
+    const realKb = {
+      getKeyStrikePoint(midi, out) {
+        const spec = mod.getCachedKeySpec(midi);
+        const yBase = spec.isBlack ? mod.WHITE_KEY_TOP_Y + mod.BLACK_KEY_HEIGHT : mod.WHITE_KEY_TOP_Y;
+        const blackCenterZ = mod.KEY_BACK_Z + mod.BLACK_KEY_DEPTH * 0.5;
+        const z = spec.isBlack ? blackCenterZ + 0.24 : mod.KEY_FRONT_Z - 0.34;
+        out.set(spec.x, yBase - 0.085, z);
+        return out;
+      },
+    };
+    const song = { ...raw, id: 'pop-famous-jj-jiangnan', bpm: 112, notes: mod.assignRolledVoices(raw.notes) };
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'finger', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+    inst.setSong(song);
+
+    const assertM16Posture = (mode, beat) => {
+      const L = inst.leftRig;
+      const R = inst.rightRig;
+      const lThumb = L.chains[0];
+      const rThumb = R.chains[0];
+      assert.ok(rThumb.lastTipWorld.x - lThumb.lastTipWorld.x > -0.01, `${mode} b=${beat}: thumbs crossed`);
+      assert.ok(rThumb.lastTipWorld.y <= 0.65 && rThumb.lastTheta0Deg <= 36, `${mode} b=${beat}: RH idle thumb lifted too high (y=${rThumb.lastTipWorld.y.toFixed(3)}, th0=${rThumb.lastTheta0Deg.toFixed(1)}°)`);
+      for (const [rig, other, side] of [[L, R, 'L'], [R, L, 'R']]) {
+        const t1 = rig.chains[0];
+        if (!t1.isActive) {
+          for (const oc of other.chains) {
+            if (!oc.isActive) continue;
+            const d3d = t1.lastTipWorld.distanceTo(oc.lastTipWorld);
+            assert.ok(d3d >= 0.30, `${mode} b=${beat}: ${side} idle thumb too close to opposite active f${oc.finger} (d=${d3d.toFixed(3)})`);
+          }
+        }
+      }
+      const clr = inst.getAuditClearance();
+      assert.equal(clr.idleTipWhiteClip, 0, `${mode} b=${beat}: idleTipWhiteClip`);
+      assert.equal(clr.idleTipBlackClip, 0, `${mode} b=${beat}: idleTipBlackClip`);
+      assert.equal(clr.idleJointClip, 0, `${mode} b=${beat}: idleJointClip`);
+      if (beat >= 63.05 && beat <= 63.35) {
+        const lf3 = L.chains[2];
+        const totalL = lf3.lengths[0] + lf3.lengths[1] + lf3.lengths[2];
+        const reachRatio = lf3.currentTipLocal.distanceTo(lf3.restPosAligned[0]) / totalL;
+        assert.ok(lf3.lastPipBendDeg >= 24, `${mode} b=${beat}: LH idle f3 too straight PIP=${lf3.lastPipBendDeg.toFixed(1)}°`);
+        assert.ok(reachRatio <= 0.90, `${mode} b=${beat}: LH idle f3 reachRatio=${reachRatio.toFixed(3)} > 0.90`);
+        assert.ok(!(lf3.lastPipBendDeg > 58 && lf3.lastTheta2Deg < -65), `${mode} b=${beat}: LH idle f3 clawed`);
+        assert.ok(lf3.lastTipWorld.z >= mod.KEY_BACK_Z + 0.02, `${mode} b=${beat}: LH idle f3 poked behind KEY_BACK_Z (z=${lf3.lastTipWorld.z.toFixed(3)})`);
+      }
+    };
+
+    // Paused checks at m16 beat 3 and beat 4
+    for (const beat of [62.65, 63.15]) {
+      const activeNotes = song.notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
+      const snap = inst.contactSnapshot({ isPlaying: false, currentBeat: beat, effectiveBpm: 112, activeNotes }, song, settings);
+      for (let i = 0; i < 30; i++) inst.update(1 / 60, snap, settings, realKb, song.keySignature);
+      assertM16Posture('paused', beat);
+    }
+
+    // Playing check across m16 (b=60..63.6)
+    const dt = 1 / 60;
+    const dBeat = (112 / 60) * dt;
+    let checkedPlay3 = false;
+    let checkedPlay4 = false;
+    for (let b = 60.0; b <= 63.6; b += dBeat) {
+      const activeNotes = song.notes.filter(n => n.startBeat <= b && n.startBeat + n.durationBeats > b);
+      const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: 112, activeNotes }, song, settings);
+      inst.update(dt, snap, settings, realKb, song.keySignature);
+      if (!checkedPlay3 && b >= 62.64) { checkedPlay3 = true; assertM16Posture('playing', 62.64); }
+      if (!checkedPlay4 && b >= 63.14) { checkedPlay4 = true; assertM16Posture('playing', 63.14); }
+    }
+    assert.ok(checkedPlay3 && checkedPlay4, 'expected playing m16 beats to be checked');
+  } finally {
+    harness.dispose();
+  }
+});
+
+test('idle non-thumb fingers keep natural C-arch curvature (PIP >= 24°, reach <= 0.90*L, zero clawing) on A6@f4 -> C6 and white-key solo notes', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, inst } = harness;
+    const realKb = {
+      getKeyStrikePoint(midi, out) {
+        const spec = mod.getCachedKeySpec(midi);
+        const yBase = spec.isBlack ? mod.WHITE_KEY_TOP_Y + mod.BLACK_KEY_HEIGHT : mod.WHITE_KEY_TOP_Y;
+        const blackCenterZ = mod.KEY_BACK_Z + mod.BLACK_KEY_DEPTH * 0.5;
+        const z = spec.isBlack ? blackCenterZ + 0.24 : mod.KEY_FRONT_Z - 0.34;
+        out.set(spec.x, yBase - 0.085, z);
+        return out;
+      },
+    };
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'finger', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+
+    const checkNaturalIdleArch = (label, rig) => {
+      for (let fi = 1; fi < 5; fi++) {
+        const ch = rig.chains[fi];
+        if (ch.isActive) continue;
+        const totalL = ch.lengths[0] + ch.lengths[1] + ch.lengths[2];
+        const reachRatio = ch.currentTipLocal.distanceTo(ch.restPosAligned[0]) / totalL;
+        assert.ok(
+          ch.lastPipBendDeg >= 24,
+          `${label} f${ch.finger}: expected natural PIP >= 24°, got ${ch.lastPipBendDeg.toFixed(1)}°`,
+        );
+        assert.ok(
+          reachRatio <= 0.90,
+          `${label} f${ch.finger}: expected curved reach <= 0.90*L, got ${reachRatio.toFixed(3)}*L`,
+        );
+        assert.ok(
+          !(ch.lastPipBendDeg > 58 && ch.lastTheta2Deg < -65),
+          `${label} f${ch.finger}: clawed idle finger (PIP=${ch.lastPipBendDeg.toFixed(1)}°, th2=${ch.lastTheta2Deg.toFixed(1)}°)`,
+        );
+      }
+    };
+
+    // 1. Catalog song `pop-famous-jj-buwei-shui` m4 (`A6@f4 -> C6` at b=12.5..13.5)
+    const buweiRaw = JSON.parse(readFileSync(new URL('../public/scores/pop-famous-jj-buwei-shui.json', import.meta.url), 'utf8'));
+    const buweiSong = { ...buweiRaw, id: 'pop-famous-jj-buwei-shui', bpm: 72, notes: mod.assignRolledVoices(buweiRaw.notes) };
+    inst.setSong(buweiSong);
+    for (const beat of [12.55, 12.65, 12.85]) {
+      const activeNotes = buweiSong.notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
+      const snap = inst.contactSnapshot({ isPlaying: false, currentBeat: beat, effectiveBpm: 72, activeNotes }, buweiSong, settings);
+      for (let i = 0; i < 30; i++) inst.update(1 / 60, snap, settings, realKb, buweiSong.keySignature);
+      assert.ok(inst.rightRig.activeNotes.some(n => n.midi === 93 && n.finger === 4), `expected A6@f4 active at b=${beat}`);
+      checkNaturalIdleArch(`buwei-shui b=${beat} RH`, inst.rightRig);
+      checkNaturalIdleArch(`buwei-shui b=${beat} LH`, inst.leftRig);
+      const clr = inst.getAuditClearance();
+      assert.equal(clr.idleTipWhiteClip, 0);
+      assert.equal(clr.idleTipBlackClip, 0);
+      assert.equal(clr.idleJointClip, 0);
+    }
+
+    // 2. White-key solo notes across all 5 fingers (f1..f5)
+    for (const [finger, midi] of [[1, 60], [2, 64], [3, 67], [4, 69], [5, 72]]) {
+      const soloSong = {
+        id: `white-solo-f${finger}`,
+        bpm: 96,
+        totalBeats: 4,
+        pedalEvents: [],
+        notes: [
+          { id: 's0', hand: 'right', midi, finger, startBeat: 0, durationBeats: 2, velocity: 0.72 },
+        ],
+      };
+      inst.setSong(soloSong);
+      const snap = inst.contactSnapshot(
+        { isPlaying: false, currentBeat: 0.5, effectiveBpm: 96, activeNotes: soloSong.notes },
+        soloSong,
+        settings,
+      );
+      for (let i = 0; i < 30; i++) inst.update(1 / 60, snap, settings, realKb);
+      checkNaturalIdleArch(`white-solo f${finger} RH`, inst.rightRig);
+      const clr = inst.getAuditClearance();
+      assert.equal(clr.idleTipWhiteClip, 0);
+      assert.equal(clr.idleTipBlackClip, 0);
+      assert.equal(clr.idleJointClip, 0);
+    }
+  } finally {
+    harness.dispose();
+  }
+});

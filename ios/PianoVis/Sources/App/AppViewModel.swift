@@ -178,7 +178,7 @@ final class AppViewModel: ObservableObject {
                     let count = self.libraryInfo?.songCount ?? self.catalogEntries.count
                     self.libraryBannerMessage = self.isEnglish
                         ? "Synced reset to built-in library from iCloud (\(count) pieces)."
-                        : "已从 iCloud 同步恢复内置公有领域曲库（共 \(count) 首）。"
+                        : "已从 iCloud 同步恢复内置曲库（共 \(count) 首）。"
                 }
             },
             onImportedMidiChanged: { [weak self] in
@@ -486,7 +486,7 @@ final class AppViewModel: ObservableObject {
             let count = libraryInfo?.songCount ?? catalogEntries.count
             libraryBannerMessage = isEnglish
                 ? "Restored built-in library (\(count) pieces)."
-                : "已恢复内置公有领域曲库（共 \(count) 首）。"
+                : "已恢复内置曲库（共 \(count) 首）。"
             if let info = libraryInfo {
                 ICloudSyncManager.shared.pushBuiltInResetState(info: info)
             }

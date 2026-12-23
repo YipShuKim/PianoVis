@@ -47,7 +47,7 @@ PianoVis 3D 钢琴可视化与指法
 
 ### Promotional Text *(≤ 170 chars — editable without new review)*
 ```text
-内置 986 首公有领域分级曲库与 Salamander 三角钢琴采样，88 键 3D 舞台、25 关节水晶双手自然指法、瀑布流与五线谱大谱表同步显示，搭载实时共振峰唱名跟唱，并支持用户主动导入本地 MIDI 与外部曲库包。无广告、启动零联网。
+内置 986 首分级曲库与 Salamander 三角钢琴采样，88 键 3D 舞台、25 关节水晶双手自然指法、瀑布流与五线谱大谱表同步显示，搭载实时共振峰唱名跟唱，并支持用户主动导入本地 MIDI 与外部曲库包。无广告、启动零联网。
 ```
 *(122 chars)*
 
@@ -78,8 +78,8 @@ PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可�
 • 共振峰主旋律唱名跟唱
   内置开源 SolfeSinger 谐波人声音色库（MIT）与共振峰合成器，仅跟唱主旋律单音而不叠唱和弦，支持「首调 / 固定调」自由切换、独立人声音量调节以及瀑布流上方唱音歌词栏显示，辅助视唱与旋律记忆。
 
-• 986 首公有领域分级曲库
-  应用内置 986 首经跨度与指法校验的公有领域完整曲目，统一封装在单一 Schema V2 SQLite 曲库文件中，覆盖 1–10 级难度分级：
+• 986 首内置分级曲库
+  应用内置 986 首经跨度与指法校验的完整曲目，统一封装在单一 Schema V2 SQLite 曲库文件中，覆盖 1–10 级难度分级：
   - 启蒙音乐（58 首）：欢乐颂、生日快乐、小星星变奏曲、绿袖子、奇异恩典及经典传统民谣与入门旋律
   - 练习曲（481 首）：拜厄 Op.101、车尔尼 Op.599 / 821 / 840 / 849 / 299、哈农、布格缪勒 Op.100 / 109、克莱门蒂、库劳以及巴赫、亨德尔经典练习
   - 古典音乐（447 首）：巴赫《平均律键盘曲集》、肖邦练习曲与前奏曲、舒曼《童年情景》、柴可夫斯基《四季》，以及贝多芬、莫扎特、李斯特、德彪西、萨蒂等经典钢琴作品
@@ -89,7 +89,7 @@ PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可�
   - 导入本地单首 `.mid` / `.midi` 文件即刻演奏（仅保存于本机）
   - 导入本地 `.sqlite` / `.pvlib` / `.db` 曲库包，或在主动填写、粘贴链接并点击确认后下载导入外部曲库包与清单 JSON
   - 自由选择「自动识别 / 合并去重 / 整库替换」导入模式，按曲目编号与内容摘要自动去重
-  - 随时一键「恢复内置公有领域曲库」，同时完整保留界面设置、播放计数与本地导入的 MIDI 曲目
+  - 随时一键「恢复内置曲库」，同时完整保留界面设置、播放计数与已导入的 MIDI 曲目
 
 • 实用练琴与多维筛选工具
   支持 0.25x–1.5x 无级变速与原速复位、左手 / 右手 / 双手分练、木鱼强弱拍节拍器、瀑布流下落速度调节、快速曲目与作曲家搜索、难度级数 / 调号 / 分类分组筛选、钢琴卷帘封面预览及本地播放次数排序。
@@ -104,7 +104,7 @@ PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可�
 ### What's New *(1.0.0 — optional for initial release)*
 ```text
 PianoVis iOS 首个正式版本上线：
-• 内置 986 首公有领域分级钢琴曲库（启蒙 58 / 练习曲 481 / 古典 447）与 30 个 Salamander 采样
+• 内置 986 首分级钢琴曲库（启蒙 58 / 练习曲 481 / 古典 447）与 30 个 Salamander 采样
 • 88 键 3D 舞台、25 关节水晶双手动画与交互式黄铜三踏板
 • 瀑布流与上谱下琴同步五线谱双模式，0.25x–1.5x 变速与单双手分练
 • 64 复音钢琴引擎与实时共振峰首调 / 固定调唱名跟唱
@@ -130,7 +130,7 @@ PianoVis: 3D Piano & Fingering
 
 ### Promotional Text *(≤ 170 chars — editable without new review)*
 ```text
-88-key 3D piano practice app with 986 public-domain pieces, 25-joint crystal hands, split grand staff, Salamander audio, and local MIDI / SQLite library import.
+88-key 3D piano practice app with 986 built-in pieces, 25-joint crystal hands, split grand staff, Salamander audio, and local MIDI / SQLite library import.
 ```
 *(160 chars)*
 
@@ -161,7 +161,7 @@ HIGHLIGHTS
 • Formant Solfege Singing
   Uses the bundled SolfeSinger voice bank (MIT) and a real-time formant synthesizer. Sings only the lead melody line (never chords), supports Movable Do and Fixed Do, offers independent vocal volume, and shows a live solfege bar above the stage.
 
-• 986 Public-Domain Graded Pieces
+• 986 Built-in Graded Pieces
   Bundled inside a single Schema V2 SQLite library database, calibrated across Grades 1–10:
   - Beginner (58): Ode to Joy, Happy Birthday, Twinkle Variations, Greensleeves, Amazing Grace, traditional folk melodies, and starter pieces
   - Etudes (481): Beyer Op. 101, Czerny Op. 599 / 821 / 840 / 849 / 299, Hanon, Burgmüller Op. 100 & 109, Clementi, Kuhlau, and classic Bach/Handel studies
@@ -172,7 +172,7 @@ HIGHLIGHTS
   - Import local `.mid` / `.midi` files for instant on-device playback
   - Import external `.sqlite` / `.pvlib` / `.db` library files, or explicitly enter/confirm a user-supplied URL or manifest JSON for on-demand download
   - Choose Auto, Merge (deduplicated by song ID and content hash), or Replace mode
-  - Reset back to the built-in 986 public-domain library in one tap while preserving settings, play counts, and locally imported MIDI files
+  - Reset back to the built-in 986-piece library in one tap while preserving settings, play counts, and locally imported MIDI files
 
 • Focused Practice Tools & Fast Filtering
   Adjust tempo from 0.25x to 1.5x with one-tap reset, practice Left, Right, or Both Hands, enable the woodblock metronome, tune waterfall speed, browse piano-roll previews, and filter by category, grade (1–10), key, composer, play counts, or search.
@@ -187,7 +187,7 @@ HIGHLIGHTS
 ### What's New *(1.0.0 — optional for initial release)*
 ```text
 Initial iOS release of PianoVis:
-• 986 built-in public-domain piano pieces (58 beginner / 481 etude / 447 classical) and 30 Salamander samples
+• 986 built-in piano pieces (58 beginner / 481 etude / 447 classical) and 30 Salamander samples
 • 88-key 3D stage, 25-joint crystal hands, and interactive 3-pedal lyre
 • Waterfall & split grand staff with 3D hands, 0.25x–1.5x speed, LH/RH/Both practice
 • 64-voice sampler + formant solfege singing (Movable Do / Fixed Do)

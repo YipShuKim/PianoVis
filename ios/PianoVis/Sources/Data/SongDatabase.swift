@@ -802,7 +802,7 @@ public final class SongDatabase: @unchecked Sendable {
         case "merged":
             return ("已合并曲库", "Merged Library")
         case "public-domain":
-            return ("内置公有领域曲库", "Built-in Public Domain Library")
+            return ("内置曲库", "Built-in Library")
         default:
             return ("外部曲库", "External Library")
         }

@@ -365,7 +365,7 @@ struct SettingsSheet: View {
         let badgeColor = isExternal ? theme.goldBright : theme.emerald
         let badgeText = isExternal
             ? (isEnglish ? "External Library" : "外部扩展曲库")
-            : (isEnglish ? "Built-in Public Domain" : "内置公有领域")
+            : (isEnglish ? "Built-in Library" : "内置曲库")
         let sizeText: String? = {
             guard let bytes = activeLibraryInfo?.fileSizeBytes, bytes > 0 else { return nil }
             return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
@@ -374,7 +374,7 @@ struct SettingsSheet: View {
         return sectionCard(title: isEnglish ? "Score Library" : "曲库管理") {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(activeLibraryInfo?.displayName(isEnglish: isEnglish) ?? (isEnglish ? "Built-in Public Domain Library" : "内置公有领域曲库"))
+                    Text(activeLibraryInfo?.displayName(isEnglish: isEnglish) ?? (isEnglish ? "Built-in Library" : "内置曲库"))
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
                     HStack(spacing: 6) {

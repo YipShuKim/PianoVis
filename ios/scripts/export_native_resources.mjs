@@ -32,8 +32,8 @@ const VALID_EDITIONS = new Set(['public-domain', 'full', 'expansion']);
 const EDITION_META = {
   'public-domain': {
     packId: 'builtin-pd',
-    nameZh: '内置公有领域曲库',
-    nameEn: 'Built-in Public Domain Library',
+    nameZh: '内置曲库',
+    nameEn: 'Built-in Library',
   },
   full: {
     packId: 'pianovis-full',

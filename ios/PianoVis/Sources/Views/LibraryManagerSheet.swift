@@ -13,6 +13,7 @@ struct LibraryManagerSheet: View {
     @State private var showLibraryFileImporter = false
     @State private var showMidiImporter = false
     @State private var showResetConfirmation = false
+    @State private var showImportGuide = false
 
     private var isEnglish: Bool { appVM.isEnglish }
     private var activeLibrary: LibraryInfo? {
@@ -39,41 +40,57 @@ struct LibraryManagerSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    if let error = appVM.loadError {
-                        statusBanner(
-                            icon: "exclamationmark.triangle.fill",
-                            tint: theme.rose,
-                            message: error,
-                            goldBorder: false
-                        ) {
-                            appVM.loadError = nil
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 16) {
+                        if let error = appVM.loadError {
+                            statusBanner(
+                                icon: "exclamationmark.triangle.fill",
+                                tint: theme.rose,
+                                message: error,
+                                goldBorder: false
+                            ) {
+                                appVM.loadError = nil
+                            }
+                        }
+
+                        if let message = appVM.libraryBannerMessage {
+                            statusBanner(
+                                icon: "checkmark.circle.fill",
+                                tint: theme.emerald,
+                                message: message,
+                                goldBorder: true
+                            ) {
+                                appVM.libraryBannerMessage = nil
+                            }
+                        }
+
+                        currentLibrarySection
+                        iCloudSyncSection
+                        importLibrarySection
+                        importGuideSection
+                            .id("importGuideSection")
+                        importMidiSection
+
+                        if activeLibrary?.isExternalLibrary == true {
+                            resetLibrarySection
                         }
                     }
-
-                    if let message = appVM.libraryBannerMessage {
-                        statusBanner(
-                            icon: "checkmark.circle.fill",
-                            tint: theme.emerald,
-                            message: message,
-                            goldBorder: true
-                        ) {
-                            appVM.libraryBannerMessage = nil
-                        }
-                    }
-
-                    currentLibrarySection
-                    iCloudSyncSection
-                    importLibrarySection
-                    importMidiSection
-
-                    if activeLibrary?.isExternalLibrary == true {
-                        resetLibrarySection
-                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
+                .onAppear {
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("-demoExpandImportGuide") {
+                        showImportGuide = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            withAnimation(.none) {
+                                proxy.scrollTo("importGuideSection", anchor: .top)
+                            }
+                        }
+                    }
+                    #endif
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .background(theme.background.ignoresSafeArea())
@@ -91,7 +108,7 @@ struct LibraryManagerSheet: View {
         .preferredColorScheme(theme.colorScheme)
         .presentationDragIndicator(.visible)
         .confirmationDialog(
-            isEnglish ? "Reset to Built-in Library?" : "确认恢复内置公有领域曲库？",
+            isEnglish ? "Reset to Built-in Library?" : "确认恢复内置曲库？",
             isPresented: $showResetConfirmation,
             titleVisibility: .visible
         ) {
@@ -106,8 +123,8 @@ struct LibraryManagerSheet: View {
         } message: {
             Text(
                 isEnglish
-                    ? "The active external library pack will be cleared and switched back to the built-in 986 public-domain pieces. Your preferences, play counts, and locally imported MIDI files will be preserved."
-                    : "将清除当前外部扩展曲库并切回应用内置的 986 首公有领域曲目。您的界面设置、播放计数以及本地导入的 MIDI 曲目均会保留。"
+                    ? "The active external library pack will be cleared and switched back to the built-in 986 pieces. Your preferences, play counts, and locally imported MIDI files will be preserved."
+                    : "将清除当前外部扩展曲库并切回应用内置的 986 首曲目。您的界面设置、播放计数以及本地导入的 MIDI 曲目均会保留。"
             )
         }
     }
@@ -119,7 +136,7 @@ struct LibraryManagerSheet: View {
         let badgeColor = isExternal ? theme.goldBright : theme.emerald
         let badgeText = isExternal
             ? (isEnglish ? "External Library" : "外部扩展曲库")
-            : (isEnglish ? "Built-in Public Domain" : "内置公有领域")
+            : (isEnglish ? "Built-in Library" : "内置曲库")
         let nonZeroCategories = SongCategory.allCases.filter { appVM.categoryCount($0) > 0 }
 
         return sectionCard(title: isEnglish ? "Current Library" : "当前曲库状态") {
@@ -142,7 +159,7 @@ struct LibraryManagerSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(activeLibrary?.displayName(isEnglish: isEnglish) ?? (isEnglish ? "Built-in Public Domain Library" : "内置公有领域曲库"))
+                Text(activeLibrary?.displayName(isEnglish: isEnglish) ?? (isEnglish ? "Built-in Library" : "内置曲库"))
                     .font(PianoFont.display(18, weight: .bold))
                     .foregroundColor(theme.textPrimary)
 
@@ -282,8 +299,8 @@ struct LibraryManagerSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 LibraryChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 4) {
-                    Text(pack.edition)
-                        .font(PianoFont.mono(10, weight: .medium))
+                    Text(displayEditionLabel(pack.edition))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundColor(theme.textSecondary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
@@ -804,15 +821,123 @@ struct LibraryManagerSheet: View {
         )
     }
 
+    // MARK: - Section 2.5: Supported Formats & Import Guide
+
+    private var importGuideSection: some View {
+        sectionCard(title: isEnglish ? "Supported Formats & Guide" : "支持格式与导入引导") {
+            Button {
+                HapticsManager.selection()
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showImportGuide.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "questionmark.circle")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundColor(theme.gold)
+                    Text(isEnglish ? "View supported formats & 3 import ways" : "查看支持的文件格式与三种导入方式")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(theme.textMuted)
+                        .rotationEffect(.degrees(showImportGuide ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if showImportGuide {
+                Divider().overlay(theme.borderSubtle)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    guideGroupTitle(isEnglish ? "SUPPORTED FORMATS" : "支持格式")
+
+                    guideRow(
+                        badge: ".sqlite / .pvlib / .db",
+                        detail: isEnglish
+                            ? "PianoVis Schema V2 library package (full catalog or expansion pack). Verified before loading so bad files never overwrite your library."
+                            : "PianoVis 曲库包（完整曲库或扩展包）。导入前会完整校验，损坏文件不会覆盖现有曲库。"
+                    )
+                    guideRow(
+                        badge: "URL / .json",
+                        detail: isEnglish
+                            ? "Direct HTTPS link to a library file or manifest JSON with SHA-256 verification. Also supports pianovis://import?url= links with confirmation."
+                            : "直链曲库文件或清单 JSON（自动校验 SHA-256）。也支持通过 pianovis://import?url= 唤起确认导入。"
+                    )
+                    guideRow(
+                        badge: ".mid / .midi",
+                        detail: isEnglish
+                            ? "Standard MIDI (SMF 0 / 1). Automatically reads tempo, meter, key signature, sustain pedal, and computes hands & fingering. SMPTE / MusicXML / ABC are not supported yet."
+                            : "标准 MIDI（SMF 0 / 1），自动识别速度、拍号、调号与延音踏板并分轨左右手与指法。暂不支持 SMPTE / MusicXML / ABC。"
+                    )
+
+                    Divider().overlay(theme.borderSubtle)
+
+                    guideGroupTitle(isEnglish ? "3 EASY WAYS TO IMPORT" : "三种导入方式")
+
+                    guideBullet(isEnglish ? "1. Pick a local file or paste a URL right here." : "1. 在本页直接选择本地文件，或粘贴曲库链接下载导入。")
+                    guideBullet(isEnglish ? "2. Open .pvlib / .sqlite / .mid files with PianoVis from Files, Safari, or AirDrop." : "2. 在「文件」、Safari 或隔空投送中直接选择用 PianoVis 打开。")
+                    guideBullet(isEnglish ? "3. Drop files into Files → iCloud Drive → PianoVis to sync across devices automatically." : "3. 拖入「文件 → iCloud 云盘 → PianoVis」目录，自动识别并同步到同账号其他设备。")
+
+                    Divider().overlay(theme.borderSubtle)
+
+                    guideGroupTitle(isEnglish ? "MODE & SAFETY" : "模式与安全说明")
+
+                    guideBullet(isEnglish ? "Auto mode replaces on full packs and deduplicates/merges on expansion packs by song ID and content hash." : "「自动识别」会在导入完整包时整库替换，导入扩展包时按编号与内容摘要合并去重。")
+                    guideBullet(isEnglish ? "You can reset to the built-in library anytime while keeping settings, play counts, and MIDI pieces." : "随时可一键恢复内置曲库，界面设置、播放计数与已导入 MIDI 均会保留。")
+                }
+            }
+        }
+    }
+
+    private func guideGroupTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 10.5, weight: .bold))
+            .tracking(0.5)
+            .foregroundColor(theme.gold)
+    }
+
+    private func guideRow(badge: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(badge)
+                .font(PianoFont.mono(10.5, weight: .bold))
+                .foregroundColor(theme.goldBright)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2.5)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(theme.goldSoft))
+            Text(detail)
+                .font(.system(size: 11.5))
+                .lineSpacing(3)
+                .foregroundColor(theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func guideBullet(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11.5))
+            .lineSpacing(3)
+            .foregroundColor(theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     // MARK: - Section 3: Import Single MIDI
 
     private var importMidiSection: some View {
         sectionCard(title: isEnglish ? "Import Single MIDI" : "导入单首 MIDI") {
             VStack(alignment: .leading, spacing: 10) {
                 Text(
-                    isEnglish
-                        ? "Open a local .mid or .midi file to play right away. Imported MIDI pieces are stored strictly on device and kept when resetting the external library."
-                        : "从本地打开 .mid 或 .midi 文件即可直接播放。导入的单曲仅保存在本机，恢复内置曲库时不会被清除。"
+                    appVM.isICloudAvailable
+                        ? (isEnglish
+                            ? "Open a local .mid or .midi file to play right away. Imported MIDI pieces sync across your devices via iCloud and are kept when resetting to the built-in library."
+                            : "打开 .mid 或 .midi 文件即可直接播放。导入的单曲会随 iCloud 自动同步到同账号设备，恢复内置曲库时不会被清除。")
+                        : (isEnglish
+                            ? "Open a local .mid or .midi file to play right away. Imported MIDI pieces are stored on device and kept when resetting to the built-in library."
+                            : "打开 .mid 或 .midi 文件即可直接播放。导入的单曲保存在本机，恢复内置曲库时不会被清除。")
                 )
                 .font(.system(size: 11.5))
                 .foregroundColor(theme.textMuted)
@@ -875,8 +1000,8 @@ struct LibraryManagerSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(
                     isEnglish
-                        ? "Remove the external library pack and return to the built-in 986 public-domain pieces. Settings, play counts, and imported MIDI files remain intact."
-                        : "移除当前外部扩展曲库并恢复为应用内置的 986 首公有领域曲目。设置、播放计数与本地导入的 MIDI 文件均会保留。"
+                        ? "Remove the external library pack and return to the built-in 986 pieces. Settings, play counts, and imported MIDI files remain intact."
+                        : "移除当前外部扩展曲库并恢复为应用内置的 986 首曲目。设置、播放计数与已导入的 MIDI 文件均会保留。"
                 )
                 .font(.system(size: 11.5))
                 .foregroundColor(theme.textMuted)
@@ -889,7 +1014,7 @@ struct LibraryManagerSheet: View {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.system(size: 13, weight: .semibold))
-                        Text(isEnglish ? "Reset to Built-in Library" : "恢复内置公有领域曲库")
+                        Text(isEnglish ? "Reset to Built-in Library" : "恢复内置曲库")
                             .font(.system(size: 13, weight: .bold))
                     }
                     .foregroundColor(theme.rose)
@@ -952,6 +1077,21 @@ struct LibraryManagerSheet: View {
             return isEnglish
                 ? "Replaces the active catalog with the imported library pack."
                 : "使用新导入的曲库包完整替换当前曲库目录。"
+        }
+    }
+
+    private func displayEditionLabel(_ edition: String) -> String {
+        switch edition.lowercased() {
+        case "public-domain", "builtin":
+            return isEnglish ? "Built-in" : "内置"
+        case "full":
+            return isEnglish ? "Full" : "完整"
+        case "expansion":
+            return isEnglish ? "Expansion" : "扩展"
+        case "merged":
+            return isEnglish ? "Merged" : "合并"
+        default:
+            return edition
         }
     }
 

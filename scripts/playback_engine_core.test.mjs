@@ -1,0 +1,451 @@
+/**
+ * Pure-Node tests for PlaybackEngine dual-clock lookahead scheduling:
+ *  - noteOn/noteOff pairing, finite monotonic `when`, and handMode filtering
+ *  - seekBeat, pause/stop cleanup, and tempoScale (0.5x / 2.0x) progression
+ *  - Overlapping sustain pedal merging, metronome accents (4/4 & 3/4 + pickup), lead melody sync
+ *  - Smooth clock handoff when hardware AudioContext pauses or stalls
+ */
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const modPromise = (async () => {
+  const result = await build({
+    absWorkingDir: ROOT,
+    stdin: {
+      resolveDir: path.join(ROOT, 'src'),
+      contents: `
+        export { PlaybackEngine } from './engine/playbackEngine';
+        export { DEFAULT_SETTINGS } from './types/piano';
+      `,
+    },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+  });
+  const code = Buffer.from(result.outputFiles[0].contents).toString('base64');
+  return import(`data:text/javascript;base64,${code}`);
+})();
+
+function makeVirtualClock() {
+  let perfMs = 1000;
+  let audioSec = 10.0;
+  let audioRunning = true;
+  let rafSeq = 1;
+  const rafQueue = new Map();
+  let intervalSeq = 1;
+  const intervals = new Map();
+
+  const prevWindow = globalThis.window;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancelRaf = globalThis.cancelAnimationFrame;
+  const prevPerf = globalThis.performance;
+
+  const mockWindow = {
+    setInterval(fn, _ms) {
+      const id = intervalSeq++;
+      intervals.set(id, fn);
+      return id;
+    },
+    clearInterval(id) {
+      intervals.delete(id);
+    },
+  };
+
+  globalThis.window = mockWindow;
+  globalThis.performance = { now: () => perfMs };
+  globalThis.requestAnimationFrame = (cb) => {
+    const id = rafSeq++;
+    rafQueue.set(id, cb);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = (id) => {
+    rafQueue.delete(id);
+  };
+
+  const clockSource = {
+    getCurrentTime: () => audioSec,
+    getOutputLatencySec: () => 0,
+    isRunning: () => audioRunning,
+  };
+
+  function step({ deltaMs, advanceAudio = true }) {
+    perfMs += deltaMs;
+    if (advanceAudio && audioRunning) {
+      audioSec += deltaMs / 1000;
+    }
+    for (const fn of [...intervals.values()]) fn();
+    const pending = [...rafQueue.entries()];
+    rafQueue.clear();
+    for (const [, cb] of pending) cb(perfMs);
+  }
+
+  function advanceTo(totalMs, stepMs = 25, advanceAudio = true) {
+    let remaining = totalMs;
+    while (remaining > 0) {
+      const dt = Math.min(stepMs, remaining);
+      step({ deltaMs: dt, advanceAudio });
+      remaining -= dt;
+    }
+  }
+
+  function restore() {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+    if (prevRaf === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = prevRaf;
+    if (prevCancelRaf === undefined) delete globalThis.cancelAnimationFrame;
+    else globalThis.cancelAnimationFrame = prevCancelRaf;
+    if (prevPerf === undefined) delete globalThis.performance;
+    else globalThis.performance = prevPerf;
+  }
+
+  return {
+    clockSource,
+    step,
+    advanceTo,
+    setAudioRunning: (v) => {
+      audioRunning = v;
+    },
+    setAudioTime: (sec) => {
+      audioSec = sec;
+    },
+    restore,
+  };
+}
+
+function makeSong(overrides = {}) {
+  return {
+    id: 'test-core-song',
+    titleZh: '核心调度测试曲',
+    titleEn: 'Core Engine Test',
+    composer: 'Test',
+    category: 'beginner',
+    difficulty: 1,
+    bpm: 120, // 2 beats/sec
+    tempoMarking: 'Allegro',
+    timeSignature: { numerator: 4, denominator: 4 },
+    timeSignatureChanges: [],
+    keySignature: { tonic: 'C', mode: 'major', sharps: 0, labelZh: 'C大调', labelEn: 'C major' },
+    pickupBeats: 0,
+    totalBeats: 16,
+    description: 'Test',
+    techniqueFocus: [],
+    accentColor: '#ffffff',
+    notes: [
+      { id: 'r1', midi: 64, startBeat: 0, durationBeats: 1, hand: 'right', finger: 3, velocity: 84 },
+      { id: 'l1', midi: 48, startBeat: 0, durationBeats: 2, hand: 'left', finger: 5, velocity: 72 },
+      { id: 'r2', midi: 67, startBeat: 1, durationBeats: 1, hand: 'right', finger: 5, velocity: 88 },
+      { id: 'r3', midi: 69, startBeat: 2, durationBeats: 2, hand: 'right', finger: 4, velocity: 90 },
+      { id: 'l2', midi: 55, startBeat: 2, durationBeats: 2, hand: 'left', finger: 1, velocity: 74 },
+      { id: 'r4', midi: 72, startBeat: 4, durationBeats: 1, hand: 'right', finger: 5, velocity: 92 },
+    ],
+    pedalEvents: [],
+    dynamics: [],
+    ...overrides,
+  };
+}
+
+test('lookahead noteOn/noteOff pairing with monotonic finite `when` and handMode switch cleanup', async () => {
+  const { PlaybackEngine, DEFAULT_SETTINGS } = await modPromise;
+  const v = makeVirtualClock();
+  const engine = new PlaybackEngine();
+  try {
+    engine.setClockSource(v.clockSource);
+    const song = makeSong({ totalBeats: 8 });
+    engine.loadSong(song);
+
+    const onEvents = [];
+    const offEvents = [];
+    let cancels = 0;
+    engine.onNoteOn((note, when) => onEvents.push({ id: note.id, hand: note.hand, when }));
+    engine.onNoteOff((note, when) => offEvents.push({ id: note.id, hand: note.hand, when }));
+    engine.onCancelScheduled(() => {
+      cancels++;
+    });
+
+    engine.play();
+    v.advanceTo(3000, 25); // 6 beats at 120 BPM
+
+    const seenOn = new Map();
+    for (const ev of onEvents) {
+      assert.equal(Number.isFinite(ev.when), true, `non-finite when on ${ev.id}`);
+      assert.equal(seenOn.has(ev.id), false, `duplicate noteOn for ${ev.id}`);
+      seenOn.set(ev.id, ev.when);
+    }
+    assert.equal(onEvents.length, song.notes.length);
+    for (let i = 1; i < onEvents.length; i++) {
+      assert.ok(onEvents[i].when >= onEvents[i - 1].when - 1e-9);
+    }
+    assert.equal(offEvents.length, song.notes.length);
+    for (const ev of offEvents) {
+      assert.equal(Number.isFinite(ev.when), true, `non-finite off when on ${ev.id}`);
+      assert.ok(ev.when >= seenOn.get(ev.id), `noteOff before noteOn for ${ev.id}`);
+    }
+
+    // Switch to right-hand-only mid-playback and verify left-hand notes are canceled & filtered
+    engine.stop();
+    onEvents.length = 0;
+    offEvents.length = 0;
+    cancels = 0;
+
+    engine.play();
+    v.advanceTo(250, 25); // beat ~0.5: r1 & l1 active
+    assert.ok(onEvents.some((e) => e.hand === 'left'));
+
+    const cancelsBefore = cancels;
+    engine.setSettings({ ...DEFAULT_SETTINGS, handMode: 'right' });
+    assert.ok(cancels > cancelsBefore, 'switching handMode must cancel previously scheduled notes');
+    assert.ok(offEvents.some((e) => e.id === 'l1'), 'active left note must be released immediately');
+
+    onEvents.length = 0;
+    v.advanceTo(2500, 25);
+    assert.ok(onEvents.length > 0);
+    assert.ok(onEvents.every((e) => e.hand === 'right'), 'right-hand mode must not schedule left-hand notes');
+  } finally {
+    engine.dispose();
+    v.restore();
+  }
+});
+
+test('seekBeat, pause/stop cleanup, and tempoScale (0.5x / 2.0x) progression', async () => {
+  const { PlaybackEngine, DEFAULT_SETTINGS } = await modPromise;
+  const v = makeVirtualClock();
+  const engine = new PlaybackEngine();
+  try {
+    engine.setClockSource(v.clockSource);
+    engine.loadSong(makeSong({ totalBeats: 16 }));
+
+    const onEvents = [];
+    const offEvents = [];
+    let cancels = 0;
+    engine.onNoteOn((n) => onEvents.push(n.id));
+    engine.onNoteOff((n) => offEvents.push(n.id));
+    engine.onCancelScheduled(() => {
+      cancels++;
+    });
+
+    // Forward seek while playing cancels old audio and avoids replaying earlier notes
+    engine.play();
+    v.advanceTo(200, 25);
+    const cancelsBeforeSeek = cancels;
+    onEvents.length = 0;
+    offEvents.length = 0;
+
+    engine.seekBeat(3.0);
+    assert.ok(cancels > cancelsBeforeSeek);
+    assert.ok(offEvents.length > 0);
+    assert.ok(Math.abs(engine.getSnapshot().currentBeat - 3.0) < 1e-3);
+    assert.equal(onEvents.includes('r1'), false, 'past note r1 must not replay after seeking to beat 3');
+    assert.equal(onEvents.includes('r2'), false, 'past note r2 must not replay after seeking to beat 3');
+
+    // tempoScale = 2.0 (120 BPM * 2 => 4 beats/sec): 1000ms => +4 beats
+    engine.setSettings({ ...DEFAULT_SETTINGS, tempoScale: 2.0 });
+    const bFastStart = engine.getSnapshot().currentBeat;
+    v.advanceTo(1000, 25);
+    const bFastDelta = engine.getSnapshot().currentBeat - bFastStart;
+    assert.ok(Number.isFinite(bFastDelta) && Math.abs(bFastDelta - 4.0) < 0.25, `expected ~4 beats at 2x, got ${bFastDelta}`);
+
+    // tempoScale = 0.5 (120 BPM * 0.5 => 1 beat/sec): 1000ms => +1 beat
+    engine.setSettings({ ...DEFAULT_SETTINGS, tempoScale: 0.5 });
+    const bSlowStart = engine.getSnapshot().currentBeat;
+    v.advanceTo(1000, 25);
+    const bSlowDelta = engine.getSnapshot().currentBeat - bSlowStart;
+    assert.ok(Number.isFinite(bSlowDelta) && Math.abs(bSlowDelta - 1.0) < 0.2, `expected ~1 beat at 0.5x, got ${bSlowDelta}`);
+
+    // pause stops beat progression cleanly
+    engine.pause();
+    const pausedBeat = engine.getSnapshot().currentBeat;
+    v.advanceTo(1000, 25);
+    assert.equal(engine.getSnapshot().isPlaying, false);
+    assert.equal(engine.getSnapshot().currentBeat, pausedBeat);
+
+    // stop resets to beat 0 and cancels
+    const cancelsBeforeStop = cancels;
+    engine.stop();
+    assert.ok(cancels > cancelsBeforeStop);
+    assert.equal(engine.getSnapshot().currentBeat, 0);
+    assert.equal(engine.getSnapshot().isPlaying, false);
+  } finally {
+    engine.dispose();
+    v.restore();
+  }
+});
+
+test('overlapping sustain pedals merge seamlessly, metronome accents match meter/pickup, and lead melody syncs', async () => {
+  const { PlaybackEngine, DEFAULT_SETTINGS } = await modPromise;
+  const v = makeVirtualClock();
+  const engine = new PlaybackEngine();
+  try {
+    engine.setClockSource(v.clockSource);
+    const song = makeSong({
+      totalBeats: 8,
+      timeSignature: { numerator: 3, denominator: 4 },
+      pickupBeats: 1,
+      pedalEvents: [
+        { startBeat: 0, endBeat: 4 },
+        { startBeat: 3.5, endBeat: 7 },
+      ],
+      notes: [
+        { id: 'm1', midi: 72, startBeat: 0, durationBeats: 1, hand: 'right', finger: 5, velocity: 88 },
+        { id: 'm2', midi: 74, startBeat: 1, durationBeats: 1, hand: 'right', finger: 5, velocity: 90 },
+        { id: 'm3', midi: 76, startBeat: 2, durationBeats: 1, hand: 'right', finger: 5, velocity: 86 },
+        { id: 'm4', midi: 77, startBeat: 3, durationBeats: 1, hand: 'right', finger: 5, velocity: 86 },
+        { id: 'm5', midi: 79, startBeat: 4, durationBeats: 1, hand: 'right', finger: 5, velocity: 92 },
+        { id: 'm6', midi: 81, startBeat: 5, durationBeats: 1, hand: 'right', finger: 5, velocity: 88 },
+      ],
+    });
+    engine.loadSong(song);
+
+    const pedalTransitions = [];
+    const metTicks = [];
+    const leadOns = [];
+    const leadOffs = [];
+    engine.onPedalChange((active, when) => pedalTransitions.push({ active, when }));
+    engine.onMetronomeBeat((isAccent, beatNumber, when) => metTicks.push({ isAccent, beatNumber, when }));
+    engine.onLeadNoteOn((lead, when) => leadOns.push({ id: lead.id, when }));
+    engine.onLeadNoteOff((lead, when) => leadOffs.push({ id: lead.id, when }));
+
+    // Metronome disabled by default => zero ticks
+    engine.play();
+    v.advanceTo(1000, 25);
+    assert.equal(metTicks.length, 0);
+    engine.stop();
+
+    // Enable metronome in 3/4 with 1-beat pickup
+    pedalTransitions.length = 0;
+    metTicks.length = 0;
+    leadOns.length = 0;
+    leadOffs.length = 0;
+
+    engine.setSettings({ ...DEFAULT_SETTINGS, metronomeEnabled: true });
+    engine.play();
+    v.advanceTo(3800, 25); // 7.6 beats
+
+    // Overlapping [0..4] + [3.5..7] must emit a single true -> false pair without mid-release dip
+    const activeFlags = pedalTransitions.map((t) => t.active);
+    assert.deepEqual(activeFlags, [true, false], `expected merged pedal transitions, got ${JSON.stringify(pedalTransitions)}`);
+
+    // Pickup beat (beat 0) is NOT accented; bar 1 downbeat (beat 1) and bar 2 downbeat (beat 4) ARE accented
+    assert.ok(metTicks.length >= 6);
+    assert.equal(metTicks[0].isAccent, false, 'pickup beat must not be accented');
+    assert.equal(metTicks[1].isAccent, true, 'measure 1 downbeat must be accented');
+    assert.equal(metTicks[2].isAccent, false);
+    assert.equal(metTicks[3].isAccent, false);
+    assert.equal(metTicks[4].isAccent, true, 'measure 2 downbeat must be accented');
+
+    // Lead melody callbacks fire in sync and release cleanly on seek
+    assert.ok(leadOns.length >= 5);
+    assert.ok(leadOns.every((l) => Number.isFinite(l.when)));
+    assert.ok(leadOffs.length >= 4);
+
+    const leadOffCountBeforeSeek = leadOffs.length;
+    engine.seekBeat(0);
+    assert.ok(leadOffs.length >= leadOffCountBeforeSeek);
+  } finally {
+    engine.dispose();
+    v.restore();
+  }
+});
+
+test('smooth clock handoff when hardware AudioContext is suspended or stalls', async () => {
+  const { PlaybackEngine } = await modPromise;
+  const v = makeVirtualClock();
+  const engine = new PlaybackEngine();
+  try {
+    engine.setClockSource(v.clockSource);
+    engine.loadSong(makeSong({ totalBeats: 20 }));
+
+    // 1. Advance normally on hardware audio clock
+    engine.play();
+    v.advanceTo(500, 25);
+    const beatBeforeFreeze = engine.getSnapshot().currentBeat;
+    assert.ok(beatBeforeFreeze > 0.7 && beatBeforeFreeze < 1.3);
+
+    // 2. Hardware clock stalls mid-song (still reports running, but currentTime stops advancing)
+    let prevBeat = beatBeforeFreeze;
+    for (let i = 0; i < 100; i++) {
+      v.step({ deltaMs: 25, advanceAudio: false });
+      const b = engine.getSnapshot().currentBeat;
+      assert.equal(Number.isFinite(b), true);
+      assert.ok(b >= prevBeat - 1e-9, `beat moved backward during stall: ${prevBeat} -> ${b}`);
+      prevBeat = b;
+    }
+    assert.ok(prevBeat > beatBeforeFreeze + 1.2, `expected monotonic fallback advance during stall, got ${beatBeforeFreeze} -> ${prevBeat}`);
+
+    // 3. Hardware clock suspended -> stays monotonic on performance.now fallback
+    v.setAudioRunning(false);
+    const beatAtSuspend = prevBeat;
+    for (let i = 0; i < 20; i++) {
+      v.step({ deltaMs: 25, advanceAudio: false });
+      const b = engine.getSnapshot().currentBeat;
+      assert.ok(b >= prevBeat - 1e-9);
+      prevBeat = b;
+    }
+    assert.ok(prevBeat > beatAtSuspend + 0.5);
+
+    // 4. Resume hardware clock & reset tracker without backward jump
+    v.setAudioTime(25.0);
+    v.setAudioRunning(true);
+    engine.resetClockTracker();
+    const beatAtResume = engine.getSnapshot().currentBeat;
+    assert.ok(beatAtResume >= prevBeat - 1e-3);
+    v.advanceTo(500, 25, true);
+    assert.ok(engine.getSnapshot().currentBeat > beatAtResume + 0.7);
+  } finally {
+    engine.dispose();
+    v.restore();
+  }
+});
+
+test('simultaneous chord and back-to-back repeated pitch emit zero dropped notes with noteOff before next noteOn', async () => {
+  const { PlaybackEngine } = await modPromise;
+  const v = makeVirtualClock();
+  const engine = new PlaybackEngine();
+  try {
+    engine.setClockSource(v.clockSource);
+    const chordAndRepeatSong = makeSong({
+      totalBeats: 4,
+      notes: [
+        // 4-note simultaneous chord at beat 0
+        { id: 'c1', midi: 48, startBeat: 0, durationBeats: 1, hand: 'left', finger: 5, velocity: 78 },
+        { id: 'c2', midi: 55, startBeat: 0, durationBeats: 1, hand: 'left', finger: 1, velocity: 76 },
+        { id: 'c3', midi: 60, startBeat: 0, durationBeats: 1, hand: 'right', finger: 1, velocity: 82 },
+        { id: 'c4', midi: 64, startBeat: 0, durationBeats: 1, hand: 'right', finger: 3, velocity: 86 },
+        // Same-pitch seamless re-attack right at beat 1 (midi 64 -> 64) and beat 2 (midi 64 -> 64)
+        { id: 'rep1', midi: 64, startBeat: 1, durationBeats: 1, hand: 'right', finger: 3, velocity: 88 },
+        { id: 'rep2', midi: 64, startBeat: 2, durationBeats: 1, hand: 'right', finger: 3, velocity: 90 },
+      ],
+    });
+    engine.loadSong(chordAndRepeatSong);
+
+    const events = [];
+    engine.onNoteOn((n, when) => events.push({ kind: 'on', id: n.id, midi: n.midi, when }));
+    engine.onNoteOff((n, when) => events.push({ kind: 'off', id: n.id, midi: n.midi, when }));
+
+    engine.play();
+    v.advanceTo(2200, 25); // 4.4 beats at 120 BPM (past song end)
+
+    // Every note must trigger exactly 1 noteOn and 1 noteOff (zero dropped notes)
+    for (const note of chordAndRepeatSong.notes) {
+      assert.equal(events.filter((e) => e.kind === 'on' && e.id === note.id).length, 1, `expected 1 noteOn for ${note.id}`);
+      assert.equal(events.filter((e) => e.kind === 'off' && e.id === note.id).length, 1, `expected 1 noteOff for ${note.id}`);
+    }
+
+    // Repeated MIDI 64 sequence must emit off before next on
+    const c4OffIdx = events.findIndex((e) => e.kind === 'off' && e.id === 'c4');
+    const rep1OnIdx = events.findIndex((e) => e.kind === 'on' && e.id === 'rep1');
+    const rep1OffIdx = events.findIndex((e) => e.kind === 'off' && e.id === 'rep1');
+    const rep2OnIdx = events.findIndex((e) => e.kind === 'on' && e.id === 'rep2');
+    assert.ok(c4OffIdx >= 0 && c4OffIdx < rep1OnIdx, 'c4 noteOff must precede rep1 noteOn');
+    assert.ok(rep1OffIdx >= 0 && rep1OffIdx < rep2OnIdx, 'rep1 noteOff must precede rep2 noteOn');
+  } finally {
+    engine.dispose();
+    v.restore();
+  }
+});

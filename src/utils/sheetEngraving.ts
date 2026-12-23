@@ -167,14 +167,14 @@ export function resolveMeasureAccidental(params: {
   if (rawSymbol === prevState) {
     return null;
   }
-  if (rawSymbol === null && (prevState === '♯' || prevState === '♭')) {
+  if (rawSymbol === null && prevState !== null) {
     const keyDefault = midiToStaffPosition(midi, keySignature);
     const cancelSym: '♯' | '♭' | '♮' =
       keySignature.sharps !== 0 && keyDefault.accidentalSymbol === null
         ? getKeyAlterationGlyph(diatonicStep, keySignature.sharps)
         : '♮';
     measureMemory.set(diatonicStep, null);
-    return cancelSym;
+    return cancelSym === prevState ? null : cancelSym;
   }
   measureMemory.set(diatonicStep, rawSymbol);
   return rawSymbol;

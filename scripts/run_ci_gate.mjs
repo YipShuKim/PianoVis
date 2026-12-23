@@ -4,11 +4,13 @@
  *
  * Wave 1 (solo): `npm test` runs on a clean CPU so runtime micro-benchmarks
  *                stay deterministic and free of cross-process contention.
- * Wave 2 (4 parallel lanes): build + audit:dist, urtext audit, 4-instrument QA
- *                + etude + drums + 60Hz spotlights, violin + guitar 3D audits.
+ * Wave 2 (dynamic pool): build + audit:dist, urtext audit, 4-instrument QA
+ *                + etude + drums + 60Hz spotlights, violin + guitar 3D audits,
+ *                scheduled largest-first across 2..4 workers matching CPU count.
  * Wave 3 (full worker pool): multi-worker full-catalog multiframe hand audit.
  */
 import { spawn } from 'node:child_process';
+import os from 'node:os';
 
 const IS_WIN = process.platform === 'win32';
 const NPM_BIN = IS_WIN ? 'npm.cmd' : 'npm';
@@ -80,39 +82,67 @@ async function main() {
   const w1 = await runStreaming('npm test', NPM_BIN, ['test']);
   summary.push(w1);
 
-  console.log('\n=== Wave 2/3: Parallel QA, 3D audits, Urtext & production build ===');
+  const wave2Concurrency = Math.max(2, Math.min(4, os.cpus().length));
+  console.log(`\n=== Wave 2/3: Parallel QA, 3D audits, Urtext & production build (concurrency=${wave2Concurrency}) ===`);
   const wave2Start = Date.now();
-  const wave2Results = await Promise.allSettled([
-    runSequence('build+dist', [
+  const wave2Tasks = [
+    ['build+dist', [
       ['npm run build', NPM_BIN, ['run', 'build']],
       ['npm run audit:dist', NPM_BIN, ['run', 'audit:dist']],
-    ]),
-    runSequence('urtext', [
+    ]],
+    ['urtext', [
       ['audit_pig_urtext_alignment', process.execPath, ['scripts/audit_pig_urtext_alignment.mjs']],
-    ]),
-    runSequence('qa+60hz', [
-      ['qa:check', NPM_BIN, ['run', 'qa:check']],
-      ['qa:violin', NPM_BIN, ['run', 'qa:violin']],
-      ['qa:guitar', NPM_BIN, ['run', 'qa:guitar']],
-      ['qa:drums', NPM_BIN, ['run', 'qa:drums']],
-      ['etude_fingering.test', process.execPath, ['--test', 'scripts/etude_fingering.test.mjs']],
-      ['check:drums', NPM_BIN, ['run', 'check:drums']],
-      [
-        'audit_60hz (merry-christmas)',
-        process.execPath,
-        ['scripts/audit_60hz_kinematics.mjs', '--song', 'ost-merry-christmas-mr-lawrence'],
-      ],
-      [
-        'audit_60hz (jiangnan)',
-        process.execPath,
-        ['scripts/audit_60hz_kinematics.mjs', '--song', 'pop-famous-jj-jiangnan'],
-      ],
-    ]),
-    runSequence('violin+guitar-3d', [
-      ['check:violin-hands', NPM_BIN, ['run', 'check:violin-hands']],
+    ]],
+    ['check:guitar-hands', [
       ['check:guitar-hands', NPM_BIN, ['run', 'check:guitar-hands']],
-    ]),
-  ]);
+    ]],
+    ['check:violin-hands', [
+      ['check:violin-hands', NPM_BIN, ['run', 'check:violin-hands']],
+    ]],
+    ['audit_60hz (merry-christmas)', [
+      ['audit_60hz (merry-christmas)', process.execPath, ['scripts/audit_60hz_kinematics.mjs', '--song', 'ost-merry-christmas-mr-lawrence']],
+    ]],
+    ['audit_60hz (jiangnan)', [
+      ['audit_60hz (jiangnan)', process.execPath, ['scripts/audit_60hz_kinematics.mjs', '--song', 'pop-famous-jj-jiangnan']],
+    ]],
+    ['qa:check', [
+      ['qa:check', NPM_BIN, ['run', 'qa:check']],
+    ]],
+    ['qa:violin', [
+      ['qa:violin', NPM_BIN, ['run', 'qa:violin']],
+    ]],
+    ['qa:guitar', [
+      ['qa:guitar', NPM_BIN, ['run', 'qa:guitar']],
+    ]],
+    ['qa:drums', [
+      ['qa:drums', NPM_BIN, ['run', 'qa:drums']],
+    ]],
+    ['etude_fingering.test', [
+      ['etude_fingering.test', process.execPath, ['--test', 'scripts/etude_fingering.test.mjs']],
+    ]],
+    ['check:drums', [
+      ['check:drums', NPM_BIN, ['run', 'check:drums']],
+    ]],
+  ];
+
+  const wave2Results = new Array(wave2Tasks.length);
+  let nextTaskIdx = 0;
+  async function runWave2Worker() {
+    while (true) {
+      const idx = nextTaskIdx++;
+      if (idx >= wave2Tasks.length) break;
+      const [taskName, steps] = wave2Tasks[idx];
+      try {
+        const value = await runSequence(taskName, steps);
+        wave2Results[idx] = { status: 'fulfilled', value };
+      } catch (reason) {
+        wave2Results[idx] = { status: 'rejected', reason };
+      }
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(wave2Concurrency, wave2Tasks.length) }, () => runWave2Worker()),
+  );
 
   const wave2Failures = [];
   for (const res of wave2Results) {

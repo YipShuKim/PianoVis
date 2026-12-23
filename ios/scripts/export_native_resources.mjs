@@ -15,7 +15,11 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { deflateRawSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { deflateRaw } from 'node:zlib';
+
+const deflateRawAsync = promisify(deflateRaw);
+const COMPRESS_BATCH_SIZE = 32;
 import { readScorePreview, validatePreviewField } from '../../scripts/pack_song_previews.mjs';
 import { CANONICAL_REPO_META, classifyPianoSong } from './piano_library_policy.mjs';
 
@@ -866,6 +870,21 @@ async function main() {
   let totalRawScoreBytes = 0;
   let totalCompressedScoreBytes = 0;
   let totalPreviewBytes = 0;
+  let compressBatch = [];
+
+  async function flushCompressBatch() {
+    if (compressBatch.length === 0) return;
+    const batch = compressBatch;
+    compressBatch = [];
+    const compressedList = await Promise.all(
+      batch.map(({ rawBuf }) => deflateRawAsync(rawBuf, { level: 9 })),
+    );
+    for (let i = 0; i < batch.length; i += 1) {
+      const compressedBuf = compressedList[i];
+      batch[i].scoreRow.payload = compressedBuf;
+      totalCompressedScoreBytes += compressedBuf.length;
+    }
+  }
 
   for (let sortOrder = 0; sortOrder < SONG_CATALOG.length; sortOrder += 1) {
     const entry = SONG_CATALOG[sortOrder];
@@ -891,10 +910,8 @@ async function main() {
     const rawJsonString = JSON.stringify(strippedScore);
     const rawBuf = Buffer.from(rawJsonString, 'utf8');
     const contentHash = sha256Hex(rawBuf);
-    const compressedBuf = deflateRawSync(rawBuf, { level: 9 });
 
     totalRawScoreBytes += rawBuf.length;
-    totalCompressedScoreBytes += compressedBuf.length;
     totalPreviewBytes += previewNotesBytes.length;
 
     const composerEn = formatComposerForLang(entry.composer, 'en');
@@ -1017,14 +1034,19 @@ async function main() {
       jsonPayload: JSON.stringify(catalogItem),
     });
 
-    scoreRows.push({
+    const scoreRow = {
       songId: entry.id,
       scoreStem,
       compression: 'deflate-raw',
       rawSize: rawBuf.length,
       contentHash,
-      payload: compressedBuf,
-    });
+      payload: null,
+    };
+    scoreRows.push(scoreRow);
+    compressBatch.push({ scoreRow, rawBuf });
+    if (compressBatch.length >= COMPRESS_BATCH_SIZE) {
+      await flushCompressBatch();
+    }
 
     previewRows.push({
       songId: entry.id,
@@ -1048,6 +1070,8 @@ async function main() {
       (sourceCountByRepo.get(classification.sourceRepo) ?? 0) + 1,
     );
   }
+
+  await flushCompressBatch();
 
   // 3. Build deterministic content digest over sorted id:content_hash lines.
   const digestLines = songRows

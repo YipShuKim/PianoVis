@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { inflateRawSync } from 'node:zlib';
+
+const execFileAsync = promisify(execFile);
 import {
   CANONICAL_REPO_META,
   FORBIDDEN_PUBLIC_DOMAIN_REPOS,
@@ -237,7 +240,7 @@ print(json.dumps({
   );
 }
 
-test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge', () => {
+test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge', async () => {
   assert.equal(PUBLIC_DOMAIN_BEGINNER_EXTRA_IDS.size, 19);
   assert.equal(Object.keys(CANONICAL_REPO_META).length, 24);
 
@@ -251,21 +254,23 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     const expManifest = path.join(tmpDir, 'expansion-manifest.json');
     const mergedDb = path.join(tmpDir, 'merged.sqlite');
 
-    execFileSync(
-      'node',
-      [exportScript, '--edition=public-domain', '--db-only', '--out', pdDb, '--manifest', pdManifest],
-      { cwd: repoRoot, stdio: 'pipe' },
-    );
-    execFileSync(
-      'node',
-      [exportScript, '--edition=full', '--db-only', '--out', fullDb, '--manifest', fullManifest],
-      { cwd: repoRoot, stdio: 'pipe' },
-    );
-    execFileSync(
-      'node',
-      [exportScript, '--edition=expansion', '--db-only', '--out', expDb, '--manifest', expManifest],
-      { cwd: repoRoot, stdio: 'pipe' },
-    );
+    await Promise.all([
+      execFileAsync(
+        'node',
+        [exportScript, '--edition=public-domain', '--db-only', '--out', pdDb, '--manifest', pdManifest],
+        { cwd: repoRoot, maxBuffer: 16 * 1024 * 1024 },
+      ),
+      execFileAsync(
+        'node',
+        [exportScript, '--edition=full', '--db-only', '--out', fullDb, '--manifest', fullManifest],
+        { cwd: repoRoot, maxBuffer: 16 * 1024 * 1024 },
+      ),
+      execFileAsync(
+        'node',
+        [exportScript, '--edition=expansion', '--db-only', '--out', expDb, '--manifest', expManifest],
+        { cwd: repoRoot, maxBuffer: 16 * 1024 * 1024 },
+      ),
+    ]);
 
     // 1. Validate public-domain build (986 songs)
     const pd = inspectDb(pdDb);

@@ -305,5 +305,17 @@ test('right hand strumming sweeps across E6..e1 directly over soundhole with for
     assert.ok(res.audit.maxGuitarPen <= 0.002, `${label}: guitar pen ${res.audit.maxGuitarPen}`);
     assert.ok(res.audit.maxPalmPen <= 0.002, `${label}: palm pen ${res.audit.maxPalmPen}`);
     assert.ok(res.audit.maxInterFingerPen <= 0.015, `${label}: inter pen ${res.audit.maxInterFingerPen}`);
+    // Verify NO right-hand fingertip pokes below the string plane (~0.320) into the soundhole
+    for (let fIdx = 0; fIdx < 5; fIdx++) {
+      const tip = res.states[fIdx].tipWorld;
+      const r = solver.GUITAR_PHALANX_R[fIdx + 1][2];
+      assert.ok(tip.y - r >= 0.312, `${label} f${fIdx + 1} bottom ${(tip.y - r).toFixed(3)} poked below string plane!`);
+    }
   }
+
+  // Verify 1-to-1 moment-to-moment paused scrubbing: isPlaying=false MUST produce exact same strum pose as isPlaying=true
+  const pausedPose = solver.createEmptyPoseTarget();
+  solver.computeRightHandPose(rightSpecs, 60 / (60000 / 80), 80, false, mkStrum('down'), [], pausedPose);
+  assert.ok(Math.abs(pausedPose.palmPos.x - dMid.pose.palmPos.x) < 1e-6, 'paused scrub must match playing strum palmPos.x 1-to-1');
+  assert.ok(Math.abs(pausedPose.palmEuler.z - dMid.pose.palmEuler.z) < 1e-6, 'paused scrub must match playing strum forearm rotation 1-to-1');
 });

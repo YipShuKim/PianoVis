@@ -6,9 +6,9 @@
 
 ---
 
-## 一、吉他曲库分类与多弦复调总览（361 首）
+## 一、吉他曲库分类与多弦复调总览（392 首）
 
-当前版本吉他专区共收录 **361 首** 经逐曲质量核验的完整独奏吉他作品（总计 **306,551 个音符**，其中 **349 首** 含真实多弦复调和弦，共保留 **59,044 处同时发声和弦**，含 **728 处完整六弦和弦**）：
+当前版本吉他专区共收录 **392 首** 经逐曲质量核验的完整独奏吉他作品（总计 **348,323 个音符**，其中 **380 首** 含真实多弦复调和弦，共保留 **68,245 处同时发声和弦**，含 **947 处完整六弦和弦**）：
 
 | 分类 | 曲目数 | 单曲音符数（最少 / 中位 / 最多） | 含多弦和弦作品数 | 双音（2-Note） | 三音和弦（3-Note） | 四音和弦（4-Note） | 五音和弦（5-Note） | 六弦和弦（6-Note） | 最高同时发声弦数 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -16,12 +16,12 @@
 | 练习曲（`etude`） | 60 | 171 / 361 / 1,066 | 52 | 2,388 | 1,081 | 261 | 11 | 4 | 6 |
 | 古典（`classical`） | 100 | 122 / 1,013 / 6,017 | 98 | 15,148 | 7,054 | 2,274 | 312 | 184 | 6 |
 | 现代指弹（`modern`） | 26 | 510 / 1,140 / 2,494 | 26 | 2,521 | 1,862 | 1,048 | 180 | 83 | 6 |
-| 影视原声（`ost`） | 30 | 258 / 651 / 1,607 | 30 | 2,575 | 1,128 | 753 | 112 | 88 | 6 |
-| 流行（`pop`） | 90 | 338 / 874 / 2,570 | 90 | 8,431 | 4,378 | 2,776 | 738 | 357 | 6 |
-| **合计** | **361** | **63 / 708 / 6,017** | **349** | **33,185** | **16,274** | **7,457** | **1,400** | **728** | **6** |
+| 影视原声（`ost`） | 36 | 258 / 655 / 1,679 | 36 | 3,237 | 1,405 | 994 | 138 | 147 | 6 |
+| 流行（`pop`） | 115 | 338 / 903 / 3,247 | 115 | 10,743 | 6,197 | 5,791 | 1,368 | 517 | 6 |
+| **合计** | **392** | **63 / 737 / 6,017** | **380** | **36,159** | **18,370** | **10,713** | **2,056** | **947** | **6** |
 
 - **数据目录与按需代码切分**：
-  - 谱面 JSON：`public/guitar-scores/{gbg,get,gcl,gmp,gpop}-*.json`（共 361 份，按需通过 `loadGuitarScoreJsonCached` 二级缓存加载，零首屏体积负担）
+  - 谱面 JSON：`public/guitar-scores/{gbg,get,gcl,gmp,gpop}-*.json`（共 392 份，按需通过 `loadGuitarScoreJsonCached` 二级缓存加载，零首屏体积负担）
   - 分类目录：`src/data/guitar/catalog/{beginnerCatalog,etudeCatalog,classicalCatalog,modernOstPopCatalog,popExtraCatalog}.ts`（`previewNotes: []`，无内联英文长文），经 `src/data/guitar/guitarCatalogLoader.ts` 按需懒加载，英文详介独立存于 `src/data/guitar/guitarMetaEn.ts`
   - 溯源字段：每一份 JSON 与目录条目均完整记录外部仓库标识 `sourceRepo` 与上游精确文件路径 `sourceFile`
 
@@ -31,9 +31,9 @@
 
 | 上游开源仓库 / 语料库 (`sourceRepo`) | 收录曲数 | 原始格式 | 许可证 / 版权属性 | 代表曲目与覆盖分类 |
 | --- | ---: | --- | --- | --- |
-| [`maximoskp/classical_guitar_midi`](https://github.com/maximoskp/classical_guitar_midi) | 199 | `.mid` | 开源古典与独奏指弹吉他符号数据集 | `classical`（83 首）、`pop`（40 首）、`beginner`（26 首）、`modern`（26 首）、`etude`（12 首）、`ost`（12 首）：阿尔贝尼斯《阿斯图里亚斯（传奇）》《格拉纳达》、巴里奥斯《大教堂》全三乐章、塔雷加《阿拉伯风格随想曲》《泪》《阿德丽塔》、巴赫《BWV 996》《BWV 999》、安迪·麦基、唐·罗斯、若宾波萨诺瓦系列、皇后乐队《波西米亚狂想曲》《我们是冠军》《名为爱的疯狂小事》、弗利特伍德·麦克《滑坡》《永不回头》、史密斯飞船《继续追梦》、滚石《安吉》、西蒙与加芬克尔《斯卡布罗集市》、约翰·丹佛《安妮之歌》、弗兰克·辛纳屈《我的路》、乌利·伯格斯豪森系列指弹改编等 |
+| [`maximoskp/classical_guitar_midi`](https://github.com/maximoskp/classical_guitar_midi) | 198 | `.mid` | 开源古典与独奏指弹吉他符号数据集 | `classical`（83 首）、`pop`（39 首）、`beginner`（26 首）、`modern`（26 首）、`etude`（12 首）、`ost`（12 首）：阿尔贝尼斯《阿斯图里亚斯（传奇）》《格拉纳达》、巴里奥斯《大教堂》全三乐章、塔雷加《阿拉伯风格随想曲》《泪》《阿德丽塔》、巴赫《BWV 996》《BWV 999》、安迪·麦基、唐·罗斯、若宾波萨诺瓦系列、皇后乐队《波西米亚狂想曲》《我们是冠军》《名为爱的疯狂小事》、弗利特伍德·麦克《滑坡》《永不回头》、史密斯飞船《继续追梦》、滚石《安吉》、西蒙与加芬克尔《斯卡布罗集市》、约翰·丹佛《安妮之歌》、弗兰克·辛纳屈《我的路》、乌利·伯格斯豪森系列指弹改编等 |
 | [`MutopiaProject/MutopiaProject`](https://github.com/MutopiaProject/MutopiaProject) | 89 | `.mid` | Public Domain / CC0 / CC BY-SA（LilyPond 精校公版吉他谱） | `etude`（48 首）、`beginner`（26 首）、`classical`（15 首）：卡尔卡西《25 首渐进练习曲 Op. 60》中 24 首（与上库合齐 25/25 全集）、索尔《入门练习曲 Op. 60》《月光练习曲 Op. 35 No. 22》及 Op. 31/44 精选、朱利亚尼 Op. 48/50/51/100 练习曲、阿瓜多练习曲、卡鲁利《Op. 241 圆舞曲与行板》、塔雷加《阿尔罕布拉宫的回忆》、无名氏《爱的罗曼史（西班牙浪漫曲）》等 |
-| [`jitashe.org`](https://www.jitashe.org/) | 51 | AlphaTab GTP `.json` | 公开分享独奏指弹吉他谱（经 AlphaTab 展开反复与一二房子） | `pop`（50 首）、`ost`（1 首）：筷子兄弟《老男孩》、胡夏《那些年》、赵雷《成都》《南方姑娘》、朴树《那些花儿》《白桦林》、宋冬野《斑马，斑马》《董小姐》、马頔《南山南》、老狼《同桌的你》、水木年华《一生有你》、逃跑计划《夜空中最亮的星》、伍佰《挪威的森林》《突然的自我》、Beyond《海阔天空》《真的爱你》《光辉岁月》《喜欢你》、刘若英《后来》、庾澄庆《情非得已》、邓丽君《月亮代表我的心》、罗大佑《童年》、齐秦《外面的世界》、周杰伦《晴天》《七里香》《青花瓷》《稻香》《告白气球》《彩虹》《简单爱》《蒲公英的约定》《烟花易冷》、李克勤《月半小夜曲》、五月天《突然好想你》《知足》、陈奕迅《好久不见》《爱情转移》、田馥甄《小幸运》、买辣椒也用券《起风了》、孙燕姿《遇见》、王菲《红豆》《匆匆那年》、薛之谦《演员》、岑宁儿《追光者》、于文文《体面》、毛不易《消愁》、林俊杰《江南》、邓紫棋《泡沫》、李健《贝加尔湖畔》、宗次郎《故乡的原风景》等 |
+| [`jitashe.org`](https://www.jitashe.org/) | 83 | AlphaTab GTP `.json` | 公开分享独奏指弹吉他谱（经 AlphaTab 展开反复与一二房子） | `pop`（76 首）、`ost`（7 首）：**1994《冰封地狱（Hell Freezes Over）》不插电完整版《加州旅馆》**、**《Despacito》原版与 Justin Bieber Remix 双版本**、Justin Bieber《Love Yourself》、Ed Sheeran《Perfect》《Thinking Out Loud》、Coldplay《Yellow》《Fix You》、Oasis《Wonderwall》、OneRepublic《Counting Stars》、Alan Walker《Faded》（双版本）、John Legend《All of Me》、Adele《Someone Like You》、Radiohead《Creep》、Green Day《Wake Me Up When September Ends》、Guns N' Roses《Sweet Child O' Mine》、《See You Again》（双版本）、《Señorita》、《A Thousand Years》（郑成河）、《My Heart Will Go On》、米津玄师《Lemon》、《Unravel》、《千本樱》（武士桑）、许巍《曾经的你》《蓝莲花》、宋冬野《安和桥》《斑马，斑马》《董小姐》、筷子兄弟《老男孩》、胡夏《那些年》、周杰伦《晴天》《七里香》《青花瓷》《稻香》《告白气球》《花海》《一路向北》等 |
 | [`amamiya-yuuko/AnimeTAB`](https://github.com/amamiya-yuuko/AnimeTAB) | 16 | `.xml` (MusicXML) | 开源动漫与游戏原声指弹吉他标准谱/六线谱仓库 | `ost`（16 首）：植松伸夫《最终幻想 X：致扎纳尔坎德》《Eyes on Me》、久石让《夏天（菊次郎的夏天）》、鹭巢诗郎《甘美之死，降临吧》、《EVA：带我飞向月球》、麻枝准《Angel Beats!：勇敢之歌》《Kanon：最后的遗憾》、武士桑版《随它吧（冰雪奇缘）》、ZONE《Secret Base（未闻花名）》、WANDS《直到世界的尽头（灌篮高手）》、秦基博《向日葵的约定（哆啦A梦）》等完整多声部指弹编配 |
 | [`GCraftsman/pd-score-corpus`](https://github.com/GCraftsman/pd-score-corpus) | 5 | `.mid` | CC0 1.0（PDMX 公有领域音乐语料库） | `beginner`（3 首）、`classical`（2 首）：J. S. 巴赫《g 小调琉特琴赋格 BWV 1000》（1,676 音符 / 340 处复调和弦）、斯卡拉蒂《d 小调奏鸣曲 K. 77：小步舞曲》、巴赫/佩措尔德《G 大调小步舞曲》《e 小调小步舞曲》、贝多芬《俄罗斯民歌（独奏吉他版）》 |
 | [`Lynri-Watts/midi-model-fork`](https://github.com/Lynri-Watts/midi-model-fork) | 1 | `.mid` | 开源学术研究数据集（显式 `Classical Guitar (Tablature)` 独奏轨） | `ost`（1 首）：久石让《人生的旋转木马（哈尔的移动城堡）》（589 音符 / 166 处多弦和弦） |
@@ -45,9 +45,9 @@
 所有吉他曲目均由 `scripts/guitar_score_parser.mjs`（零第三方依赖，支持 SMF Type 0/1 `.mid`、MusicXML `.xml`/`.musicxml`、压缩 `.mxl`、Humdrum `**kern` `.krn`、多声部 ABC `.abc` 与 AlphaTab/GTP `.json`）统一解析，并通过 `scripts/guitar_qa_check.mjs` 与 `scripts/guitar_scores.test.mjs` 自动化核验：
 
 1. **音域与移调记谱严格准确**：自动识别吉他标准高音八度移调记谱（Treble 8vb `<transpose><octave-change>-1</octave-change></transpose>`）并在双谱表 MusicXML 中自动去重冗余 TAB 轨，避免同音双倍叠加；100% 音符实音落在 `40 <= midi <= 88`（第 6 弦空弦 `E2` 至第 1 弦高音区 `E6`），且与钢琴、小提琴、架子鼓曲库保持 **零 ID / Slug 冲突**。
-2. **节奏网格与演奏速度核验**：全库 361 首曲目全部满足 `offGrid < 2%`，保留原谱弱起小节（`pickupBeats`）、拍号变换（`timeSignatureChanges`）、反复跳房子展开与表情力度（`dynamics`），并通过第 80 百分位起音密度（`computeOnsetDensityP80`）核查轮指曲（如《阿尔罕布拉宫的回忆》《最后的颤音》显式标注 `(Tremolo)`）与常规曲目的真实演奏速度。
+2. **节奏网格与演奏速度核验**：全库 392 首曲目全部满足 `offGrid < 2%`，保留原谱弱起小节（`pickupBeats`）、拍号变换（`timeSignatureChanges`）、反复跳房子展开与表情力度（`dynamics`），并通过第 80 百分位起音密度（`computeOnsetDensityP80`）核查轮指曲（如《阿尔罕布拉宫的回忆》《最后的颤音》显式标注 `(Tremolo)`）与常规曲目的真实演奏速度。
 3. **100% 多弦复调保留与维特比指板规划**：解析器完整保留 2–6 弦同时发声和弦（同一拍超出 6 音的极少数装饰叠音按高低外声部与核心内声部收敛至物理 6 弦上限）；`planGuitarPerformance` 通过维特比动态规划全局求解弦位、品格、食指大横按（`barreFret`）、右手 `p/i/m/a`、扫弦滚奏偏移（`chordRollOffsetMs`）与 `p-a-m-i` 轮指，同步驱动 3D 舞台与 `GuitarSheetMusicView`（高音 `8vb` 五线谱 + 六线 `T A B` 谱）。
-4. **双语原创曲目导览与按需分包**：361 首曲目均配备针对吉他声部分离、横按省力支点、消音止弦与右手触弦音色的原创中文 `detailedIntro` / `practiceTips` 及纯英文按需分包 `src/data/guitar/guitarMetaEn.ts`（`CJK = 0`，零模板套话）。
+4. **双语原创曲目导览与按需分包**：392 首曲目均配备针对吉他声部分离、横按省力支点、消音止弦与右手触弦音色的原创中文 `detailedIntro` / `practiceTips` 及纯英文按需分包 `src/data/guitar/guitarMetaEn.ts`（`CJK = 0`，零模板套话）。
 
 ---
 

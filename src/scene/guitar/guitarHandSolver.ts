@@ -204,11 +204,11 @@ export const GUITAR_REST_CURVE_LH: Readonly<
 export const GUITAR_REST_CURVE_RH: Readonly<
   Record<GuitarXrFinger, { readonly dx: number; readonly dy: number; readonly dz: number }>
 > = {
-  1: { dx: -0.018, dy: -0.028, dz: -0.054 },
-  2: { dx: -0.002, dy: -0.050, dz: -0.042 },
-  3: { dx: 0.000, dy: -0.054, dz: -0.044 },
-  4: { dx: 0.002, dy: -0.050, dz: -0.042 },
-  5: { dx: 0.004, dy: -0.046, dz: -0.036 },
+  1: { dx: -0.016, dy: -0.016, dz: -0.052 },
+  2: { dx: -0.002, dy: -0.028, dz: -0.044 },
+  3: { dx: 0.000, dy: -0.030, dz: -0.046 },
+  4: { dx: 0.002, dy: -0.028, dz: -0.043 },
+  5: { dx: 0.004, dy: -0.024, dz: -0.036 },
 };
 
 export const GUITAR_THETA0_MIN_DEG = -80;
@@ -275,6 +275,11 @@ function getStringSurfaceY(z: number): number {
   return 0.2951 + (0.3290 - 0.2951) * u;
 }
 
+function getStringRibbonHalfWidth(z: number): number {
+  const u = clamp((z - NUT_Z) / SCALE_LENGTH, 0, 1);
+  return 0.115 + (0.178 - 0.115) * u;
+}
+
 export function getGuitarStringPointVec(
   stringIndex: GuitarStringIndex,
   t: number,
@@ -310,12 +315,19 @@ export function getGuitarSurfaceHeightAt(x: number, z: number, rX = 0, rZ = 0): 
     const zClamped = clamp(z, NUT_Z, FRETBOARD_END_Z);
     const fbHalfW = getFretboardHalfWidth(zClamped);
     if (ax - rX <= fbHalfW + 0.015) {
-      const strHalfW =
-        zClamped <= FRETBOARD_END_Z
-          ? 0.116 + (0.158 - 0.116) * clamp((zClamped - NUT_Z) / (FRETBOARD_END_Z - NUT_Z), 0, 1)
-          : 0;
+      const strHalfW = getStringRibbonHalfWidth(zClamped);
       const topY = ax - rX <= strHalfW ? Math.max(FRET_TOP_Y, getStringSurfaceY(zClamped)) : FRET_TOP_Y;
       if (topY > maxY) maxY = topY;
+    }
+  }
+
+  // Full 6-string plane across soundhole & body so right-hand fingers stay strictly ABOVE the strings
+  if (z + rZ >= NUT_Z && z - rZ <= BRIDGE_Z) {
+    const zStr = clamp(z, NUT_Z, BRIDGE_Z);
+    const strHalfW = getStringRibbonHalfWidth(zStr);
+    if (ax - rX <= strHalfW + 0.025) {
+      const strY = getStringSurfaceY(zStr);
+      if (strY > maxY) maxY = strY;
     }
   }
 
@@ -402,6 +414,22 @@ export function measurePointPenetrationIntoGuitar(x: number, y: number, z: numbe
     const dist = Math.hypot(dx, dy, dz);
     if (dist < r) {
       const pen = dist > 0 ? r - dist : Math.min(GUITAR_BRIDGE_HALF_X - ax, GUITAR_BRIDGE_TOP_Y - y, y - SOUNDBOARD_Y, r);
+      if (pen > maxPen) maxPen = pen;
+    }
+  }
+
+  // 4. Body string-plane & soundhole barrier (right-hand fingers must stay ABOVE the 6 strings,
+  // never sinking between strings into the soundhole cavity).
+  if (z + r > FRETBOARD_END_Z + 0.02 && z - r < BRIDGE_Z) {
+    const zC = clamp(z, FRETBOARD_END_Z + 0.02, BRIDGE_Z);
+    const strHalfW = getStringRibbonHalfWidth(zC) + 0.012;
+    const strTopY = getStringSurfaceY(zC) - 0.004;
+    const dx = Math.max(0, ax - strHalfW);
+    const dz = z < FRETBOARD_END_Z + 0.02 ? FRETBOARD_END_Z + 0.02 - z : z > BRIDGE_Z ? z - BRIDGE_Z : 0;
+    const dy = y > strTopY ? y - strTopY : y < SOUNDBOARD_Y ? SOUNDBOARD_Y - y : 0;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist < r) {
+      const pen = dist > 0 ? r - dist : Math.min(strHalfW - ax, strTopY - y, y - SOUNDBOARD_Y, r);
       if (pen > maxPen) maxPen = pen;
     }
   }
@@ -1225,56 +1253,57 @@ export function computeRightHandPose(
     null, null, null, null, null,
   ];
 
-  if (isPlaying) {
-    for (const plan of activePlans) {
-      const si = clamp(Math.round(plan.stringIndex), 0, 5) as GuitarStringIndex;
-      const physics = computeGuitarPluckPhysics(plan, safeBpm, 1.0);
-      const elapsedMs = Math.max(0, (currentBeat - plan.startBeat) * msPerBeat);
-      const rollMs = plan.chordRollOffsetMs ?? 0;
-      const ageSec = Math.max(0, (elapsedMs - rollMs) / 1000);
+  // Always evaluate activePlans as a 1-to-1 deterministic function of (currentBeat, effectiveBpm)
+  // so scrubbing the timeline or TAB ribbon while paused updates plucking & strumming poses identically.
+  void isPlaying;
+  for (const plan of activePlans) {
+    const si = clamp(Math.round(plan.stringIndex), 0, 5) as GuitarStringIndex;
+    const physics = computeGuitarPluckPhysics(plan, safeBpm, 1.0);
+    const elapsedMs = Math.max(0, (currentBeat - plan.startBeat) * msPerBeat);
+    const rollMs = plan.chordRollOffsetMs ?? 0;
+    const ageSec = Math.max(0, (elapsedMs - rollMs) / 1000);
 
-      pluckNormSum += physics.pluckPositionNorm;
-      pluckNormCount += 1;
+    pluckNormSum += physics.pluckPositionNorm;
+    pluckNormCount += 1;
 
-      if (
-        plan.strumDirection ||
-        plan.rightHandFinger === 'strum-down' ||
-        plan.rightHandFinger === 'strum-up'
-      ) {
-        const dir = plan.strumDirection ?? (plan.rightHandFinger === 'strum-up' ? 'up' : 'down');
-        if (elapsedMs >= -4 && elapsedMs <= 460 && elapsedMs / 1000 < strumAgeSec) {
-          strumDir = dir;
-          strumAgeSec = elapsedMs / 1000;
-          activeStrokeEnergy = Math.max(activeStrokeEnergy, physics.initialAmplitude);
-        }
-        continue;
+    if (
+      plan.strumDirection ||
+      plan.rightHandFinger === 'strum-down' ||
+      plan.rightHandFinger === 'strum-up'
+    ) {
+      const dir = plan.strumDirection ?? (plan.rightHandFinger === 'strum-up' ? 'up' : 'down');
+      if (elapsedMs >= -4 && elapsedMs <= 460 && elapsedMs / 1000 < strumAgeSec) {
+        strumDir = dir;
+        strumAgeSec = elapsedMs / 1000;
+        activeStrokeEnergy = Math.max(activeStrokeEnergy, physics.initialAmplitude);
       }
+      continue;
+    }
 
-      const rhFinger: GuitarXrFinger =
-        plan.rightHandFinger === 'p'
-          ? 1
-          : plan.rightHandFinger === 'i'
-            ? 2
-            : plan.rightHandFinger === 'm'
-              ? 3
-              : plan.rightHandFinger === 'a'
-                ? 4
-                : si <= 2
-                  ? 1
-                  : 2;
-      const idx = rhFinger - 1;
-      if (ageSec >= 0 && ageSec <= 0.16 && elapsedMs >= rollMs - 6) {
-        const impulse = Math.sin(clamp(ageSec / 0.14, 0, 1) * Math.PI);
-        if (impulse >= fingerImpulse[idx]) {
-          fingerImpulse[idx] = impulse;
-          const pluckZ = SOUNDHOLE_Z + (BRIDGE_Z - 0.28 - SOUNDHOLE_Z) * physics.pluckPositionNorm;
-          const u = clamp((pluckZ - NUT_Z) / SCALE_LENGTH, 0, 1);
-          const pt = getGuitarStringPointVec(si, u, { x: 0, y: 0, z: 0 });
-          const minTipY = SOUNDBOARD_Y + GUITAR_TIP_SKIN_R[rhFinger] + 0.010;
-          pt.y = Math.max(minTipY, pt.y + GUITAR_ACTIVE_TIP_PAD_Y[rhFinger] - impulse * 0.008);
-          targetWorld[idx] = pt;
-          activeStrokeEnergy = Math.max(activeStrokeEnergy, impulse * physics.initialAmplitude);
-        }
+    const rhFinger: GuitarXrFinger =
+      plan.rightHandFinger === 'p'
+        ? 1
+        : plan.rightHandFinger === 'i'
+          ? 2
+          : plan.rightHandFinger === 'm'
+            ? 3
+            : plan.rightHandFinger === 'a'
+              ? 4
+              : si <= 2
+                ? 1
+                : 2;
+    const idx = rhFinger - 1;
+    if (ageSec >= 0 && ageSec <= 0.16 && elapsedMs >= rollMs - 6) {
+      const impulse = Math.sin(clamp(ageSec / 0.14, 0, 1) * Math.PI);
+      if (impulse >= fingerImpulse[idx]) {
+        fingerImpulse[idx] = impulse;
+        const pluckZ = SOUNDHOLE_Z + (BRIDGE_Z - 0.28 - SOUNDHOLE_Z) * physics.pluckPositionNorm;
+        const u = clamp((pluckZ - NUT_Z) / SCALE_LENGTH, 0, 1);
+        const pt = getGuitarStringPointVec(si, u, { x: 0, y: 0, z: 0 });
+        const minTipY = getStringSurfaceY(pluckZ) + GUITAR_TIP_SKIN_R[rhFinger] + 0.002;
+        pt.y = Math.max(minTipY, pt.y + GUITAR_ACTIVE_TIP_PAD_Y[rhFinger] - impulse * 0.004);
+        targetWorld[idx] = pt;
+        activeStrokeEnergy = Math.max(activeStrokeEnergy, impulse * physics.initialAmplitude);
       }
     }
   }
@@ -1286,7 +1315,10 @@ export function computeRightHandPose(
     const pluckZ = SOUNDHOLE_Z + 0.16;
     const u = clamp((pluckZ - NUT_Z) / SCALE_LENGTH, 0, 1);
     const pt = getGuitarStringPointVec(si, u, { x: 0, y: 0, z: 0 });
-    pt.y = Math.max(SOUNDBOARD_Y + GUITAR_TIP_SKIN_R[rhFinger] + 0.010, pt.y + GUITAR_ACTIVE_TIP_PAD_Y[rhFinger]);
+    pt.y = Math.max(
+      getStringSurfaceY(pluckZ) + GUITAR_TIP_SKIN_R[rhFinger] + 0.002,
+      pt.y + GUITAR_ACTIVE_TIP_PAD_Y[rhFinger],
+    );
     targetWorld[idx] = pt;
     fingerImpulse[idx] = 0.85;
     activeStrokeEnergy = Math.max(activeStrokeEnergy, 0.85);
@@ -1298,8 +1330,8 @@ export function computeRightHandPose(
   if (strumDir && strumAgeSec <= 0.46) {
     // Textbook acoustic / fingerstyle strumming biomechanics:
     // - Forearm pronates (downstrum) / supinates (upstrum) around the elbow axis rather than chopping flat.
-    // - Loose thumb-index pinch sweeps directly over the soundhole rosette (Z ≈ SOUNDHOLE_Z + 0.04):
-    //   index nail-back leads downstrum E6(-X) -> e1(+X); thumb leads upstrum e1(+X) -> E6(-X).
+    // - Loose thumb-index pinch glides strictly ABOVE the 6-string plane directly over the soundhole rosette
+    //   (Z ≈ SOUNDHOLE_Z + 0.05): index nail-back leads downstrum E6(-X) -> e1(+X); thumb leads upstrum e1 -> E6.
     // - Fast string crossing (0..120ms), cushioned follow-through (120..260ms), smooth settle (260..460ms).
     const isDown = strumDir === 'down';
     let sNorm: number;
@@ -1320,26 +1352,27 @@ export function computeRightHandPose(
 
     const sweep = isDown ? sNorm : 1 - sNorm; // 0 = bass E6 (-X), 1 = treble e1 (+X)
     const arc = Math.sin(clamp(sNorm, 0, 1) * Math.PI);
+    const contactZ = SOUNDHOLE_Z + 0.05;
+    const strTopY = getStringSurfaceY(contactZ);
     const contactX = -0.20 + sweep * 0.42;
-    const contactY = 0.348 + (1 - arc) * 0.028;
-    const contactZ = SOUNDHOLE_Z + 0.04;
+    const contactY = strTopY + GUITAR_ACTIVE_TIP_PAD_Y[2] + 0.008 + (1 - arc) * 0.032;
 
-    const strumPalmX = contactX - 0.52;
-    const strumPalmY = SOUNDBOARD_Y + 0.44 + (1 - arc) * 0.032;
+    const strumPalmX = contactX - 0.50;
+    const strumPalmY = SOUNDBOARD_Y + 0.47 + (1 - arc) * 0.028;
     const strumPalmZ = contactZ + 0.28;
-    const strumEx = isDown ? -0.18 - arc * 0.14 : -0.26 + arc * 0.12;
+    const strumEx = isDown ? -0.16 - arc * 0.12 : -0.22 + arc * 0.10;
     const strumEy = -1.24 + sweep * 0.12;
     const strumEz = 0.22 - sweep * 0.28;
 
     const restPalmX = -0.54;
-    const restPalmY = SOUNDBOARD_Y + 0.42;
+    const restPalmY = SOUNDBOARD_Y + 0.46;
     const restPalmZ = baseZ + 0.30;
     out.palmPos.x = restPalmX + (strumPalmX - restPalmX) * settleBlend;
     out.palmPos.y = restPalmY + (strumPalmY - restPalmY) * settleBlend;
     out.palmPos.z = restPalmZ + (strumPalmZ - restPalmZ) * settleBlend;
-    out.palmEuler.x = -0.28 + (strumEx - -0.28) * settleBlend;
+    out.palmEuler.x = -0.22 + (strumEx - -0.22) * settleBlend;
     out.palmEuler.y = -0.94 + (strumEy - -0.94) * settleBlend;
-    out.palmEuler.z = 0.20 + (strumEz - 0.20) * settleBlend;
+    out.palmEuler.z = 0.18 + (strumEz - 0.18) * settleBlend;
     eulerYXZToQuat(out.palmEuler.x, out.palmEuler.y, out.palmEuler.z, out.palmQuat);
     enforceGuitarPalmUndersideClearance(out.palmPos, out.palmQuat, GUITAR_PALM_CLEARANCE_MARGIN, 'right');
     out.rimBoost = activeStrokeEnergy * 0.78 * settleBlend;
@@ -1347,20 +1380,20 @@ export function computeRightHandPose(
     const invQ = invertUnitQuat(out.palmQuat);
     const thmWorld: Vec3Like = {
       x: contactX + (isDown ? -0.025 : 0.0),
-      y: contactY + (isDown ? 0.014 : 0.0),
+      y: Math.max(strTopY + GUITAR_ACTIVE_TIP_PAD_Y[1] + 0.004, contactY + (isDown ? 0.016 : 0.004)),
       z: contactZ - 0.045,
     };
     const idxWorld: Vec3Like = {
       x: contactX + (isDown ? 0.0 : -0.015),
-      y: contactY + (isDown ? 0.0 : 0.008),
+      y: Math.max(strTopY + GUITAR_ACTIVE_TIP_PAD_Y[2] + 0.004, contactY + (isDown ? 0.0 : 0.010)),
       z: contactZ,
     };
     const strumTargets: Vec3Like[] = [
       thmWorld,
       idxWorld,
-      { x: contactX + 0.01, y: contactY + 0.026, z: contactZ + 0.068 },
-      { x: contactX + 0.01, y: contactY + 0.050, z: contactZ + 0.132 },
-      { x: contactX - 0.01, y: contactY + 0.074, z: contactZ + 0.190 },
+      { x: contactX + 0.01, y: contactY + 0.032, z: contactZ + 0.068 },
+      { x: contactX + 0.01, y: contactY + 0.056, z: contactZ + 0.132 },
+      { x: contactX - 0.01, y: contactY + 0.080, z: contactZ + 0.190 },
     ];
     for (let i = 0; i < 5; i++) {
       const f = (i + 1) as GuitarXrFinger;
@@ -1381,15 +1414,15 @@ export function computeRightHandPose(
     return out;
   }
 
-  // Classical / fingerstyle right-hand posture entering diagonally from bass upper bout:
-  // thumb forward (-Z) over bass strings without plunging steeply, fingers i/m/a softly
-  // arched over treble strings near the soundhole rosette.
+  // Textbook acoustic / classical right-hand posture hovering cleanly ABOVE the 6-string plane:
+  // gentle natural wrist arch ("tennis-ball" space), thumb forward (-Z) over bass strings,
+  // fingers i/m/a softly arched 1–2 cm above the treble strings without sinking into the soundhole.
   out.palmPos.x = -0.54;
-  out.palmPos.y = SOUNDBOARD_Y + 0.42 - activeStrokeEnergy * 0.012;
+  out.palmPos.y = SOUNDBOARD_Y + 0.46 - activeStrokeEnergy * 0.010;
   out.palmPos.z = baseZ + 0.30;
-  out.palmEuler.x = -0.28;
+  out.palmEuler.x = -0.22;
   out.palmEuler.y = -0.94;
-  out.palmEuler.z = 0.20;
+  out.palmEuler.z = 0.18;
   eulerYXZToQuat(out.palmEuler.x, out.palmEuler.y, out.palmEuler.z, out.palmQuat);
   enforceGuitarPalmUndersideClearance(out.palmPos, out.palmQuat, GUITAR_PALM_CLEARANCE_MARGIN, 'right');
   out.rimBoost = activeStrokeEnergy * 0.72;

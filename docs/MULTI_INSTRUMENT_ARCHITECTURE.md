@@ -56,7 +56,7 @@ flowchart TB
 | `src/App.tsx` | 951 | `buildHomeUrl(filters, instrument)`、`parseFiltersFromSearch(search)`：顶层三乐器路由与按需加载编排。钢琴首页 `/`、小提琴首页 `/violin`、吉他首页 `/guitar` 共用同一套查询参数（`cat`、`group`、`diff`、`key`、`sort`、`artist`、`page`、`q`），并通过 `savedFiltersByInstrumentRef` 按乐器独立记忆筛选状态。解析 `/song/<slug>` 时按“钢琴 → 小提琴 → 吉他”顺序惰性匹配，访问 `/` 时下载 **`0` 字节**小提琴或吉他分包，访问 `/violin` 时下载 **`0` 字节**吉他分包，同时完整支持直达任意 `/song/<slug>` 与返回还原筛选及滚动位置。 |
 | `src/components/HomePage.tsx` | 2,262 | `HomeFilterState`、`DEFAULT_HOME_FILTERS`、`InstrumentMode`（`'piano' \| 'violin' \| 'guitar'`）、`HomePage`：三乐器共用曲库主页。顶部三胶囊切换器在 `onMouseEnter` / `onFocus` 时提前预取目标乐器目录与二进制封面包；分类、分组、难度、调号、歌手/作曲家筛选、热度+点击加权排序与跨分类搜索回退均由同一套状态驱动。 |
 | `src/data/violin/violinCatalogLoader.ts` / `src/data/guitar/guitarCatalogLoader.ts` | 32 / 32 | `getCachedViolinCatalogModule` / `loadViolinCatalogModule`、`getCachedGuitarCatalogModule` / `loadGuitarCatalogModule`：零静态数据依赖的轻量动态加载器，分别记忆化 `import('./violinCatalog')`（`136` 行）与 `import('./guitarCatalog')`（`145` 行），彻底切断主入口对非默认乐器目录数据的静态引用。 |
-| `src/data/violin/violinMetaEnLoader.ts` / `src/data/guitar/guitarMetaEnLoader.ts` | 68 / 68 | `useViolinMetaEn(lang)`、`useGuitarMetaEn(lang)`：对标钢琴 `songMetaEnLoader.ts`，仅在对应乐器视图且 `lang === 'en'` 时按需动态加载 `violinMetaEn.ts`（`340` 首）或 `guitarMetaEn.ts`（`361` 首），中文会话零流量开销。 |
+| `src/data/violin/violinMetaEnLoader.ts` / `src/data/guitar/guitarMetaEnLoader.ts` | 68 / 68 | `useViolinMetaEn(lang)`、`useGuitarMetaEn(lang)`：对标钢琴 `songMetaEnLoader.ts`，仅在对应乐器视图且 `lang === 'en'` 时按需动态加载 `violinMetaEn.ts`（`340` 首）或 `guitarMetaEn.ts`（`392` 首），中文会话零流量开销。 |
 | `src/components/SongCoverPreview.tsx` | 231 | `SongCoverPreview`：基于 `IntersectionObserver` 与 `ResizeObserver` 按视口懒绘制的 Canvas 横轴纯瀑布流封面组件，展示音高标尺、小节线网格与分层音符条（无面积填充与跳线），供三大乐器曲目卡片复用。 |
 | `src/utils/playHistory.ts` | 93 | `getPlayCounts`、`recordSongPlay`、`computeClickBoost`：基于 `localStorage`（`pianovis.playCounts.v1`，带 `3000 ms` 防重复计数窗口）的跨乐器本地播放历史与热度加权排序计算。 |
 | `src/components/FpsMonitorBadge.tsx` | 217 | `FpsMonitorBadge`：零 React 重渲染的实时帧率监控徽章。直接通过 DOM 引用每 `333 ms` 刷新帧率与帧耗时悬停提示，并监听 `pianovis:render-activity` 事件在舞台静止节能时自动停表。 |
@@ -97,7 +97,7 @@ flowchart TB
 - **外置曲谱按需懒加载**：
   - 钢琴曲谱：`public/scores/*.json`（共 `1,571` 份统一 JSON 乐谱，不区分内置与外置）；
   - 小提琴曲谱：`public/violin-scores/*.json`（`340` 首开源原谱多声部作品）；
-  - 吉他曲谱：`public/guitar-scores/*.json`（`361` 首公开原谱多弦复调作品）；
+  - 吉他曲谱：`public/guitar-scores/*.json`（`392` 首公开原谱多弦复调作品）；
   - 首屏绝不打包完整音符数组，仅在进入 `/song/<slug>` 或首页当前分页空闲预取时按需请求单曲 JSON。
 - **PVSP v1 二进制封面包流水线**：
   - **构建期打包（`scripts/pack_song_previews.mjs`，`428` 行）**：导出 `PREVIEW_ASSET`、`VIOLIN_PREVIEW_ASSET`、`GUITAR_PREVIEW_ASSET`（`previews/guitar-previews.v1.bin`）、`collectSongPreviews`、`collectViolinPreviews`、`collectGuitarPreviews` 与统一二进制编码器 `packSongPreviews`（小端序魔数 `0x50535650`，每音符 `4` 字节列式差分结构，零 esbuild 告警）。
@@ -117,7 +117,7 @@ flowchart TB
   3. `pianovis-previews-v1`：缓存 `song-previews.v1.bin`、`violin-previews.v1.bin` 与 `guitar-previews.v1.bin`。
   4. `pianovis-scores-v1`：统一缓存 `/scores/*.json`、`/violin-scores/*.json` 与 `/guitar-scores/*.json`（串行化 LRU 上限 `300` 首 / `45 MB`）。
 - **`/scores-manifest.json` 细粒度哈希控新**：
-  构建期生成包含 `version`、`modelsHash`、`audioHash`、`previewsHash`、`violinPreviewsHash`、`guitarPreviewsHash` 及逐曲短哈希表 `scores`（`1,571`）、`violinScores`（`340`）、`guitarScores`（`361`）的清单，仅对哈希变更的单曲、预览包、音频或模型执行精准差量更新并向客户端发送失效广播。
+  构建期生成包含 `version`、`modelsHash`、`audioHash`、`previewsHash`、`violinPreviewsHash`、`guitarPreviewsHash` 及逐曲短哈希表 `scores`（`1,571`）、`violinScores`（`340`）、`guitarScores`（`392`）的清单，仅对哈希变更的单曲、预览包、音频或模型执行精准差量更新并向客户端发送失效广播。
 - **单例 GLB 模板缓存与 GPU 资源共享（`src/utils/violinModelCache.ts` `714` 行、`src/utils/guitarModelCache.ts` `669` 行）**：
   从 `pianovis-models-v2` 读取模型字节并校验非 HTML 载荷后仅执行一次 `GLTFLoader.parse` 生成单例模板；舞台挂载时经 `cloneModelSharingResources` 克隆独立材质与节点变换、按引用共享 GPU 几何体与贴图，并内置 `64` 首内存 LRU + `CacheStorage` 二级曲谱缓存。
 - **按路由分流的主页空闲预加载（`src/utils/modulePreload.ts`，`2,321` 行）**：

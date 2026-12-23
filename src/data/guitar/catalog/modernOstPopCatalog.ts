@@ -5422,14 +5422,14 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "id": "gmp-gipsy-hotel-california",
     "slug": "hotel-california-guitar",
     "instrument": "guitar",
-    "titleZh": "加州旅馆（Hotel California）",
-    "titleEn": "Hotel California",
+    "titleZh": "加州旅馆（1994 冰封地狱不插电版）",
+    "titleEn": "Hotel California (1994 Hell Freezes Over Unplugged)",
     "composer": "老鹰乐队 Eagles",
     "category": "pop",
-    "difficulty": 6,
-    "difficultyLabel": "6 级",
+    "difficulty": 8,
+    "difficultyLabel": "8 级",
     "bpm": 74,
-    "tempoMarking": "Moderato flamenco",
+    "tempoMarking": "Moderato live acoustic",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -5441,34 +5441,42 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
       "labelZh": "b 小调 (2♯)",
       "labelEn": "B Minor (2♯)"
     },
-    "totalBeats": 64,
-    "noteCount": 353,
-    "description": "将经典摇滚神曲染上西班牙弗拉门戈炽热色彩，b 小调标志性和声与紧凑双音勾勒出迷离异域暮色。",
+    "totalBeats": 520,
+    "noteCount": 1790,
+    "description": "1994 年《冰封地狱》（Hell Freezes Over）MTV 不插电演唱会经典完整版，涵盖西班牙风格前奏、全部主副歌及双声部不插电尾奏独奏。",
     "techniqueFocus": [
-      "经典 b 小调下行和声循环中的清晰律动推进",
-      "快速分解与切分伦巴/弗拉门戈节奏结合",
-      "纯净双吉他编配摘录出的紧致弹性感"
+      "标志性 b 小调西班牙风味不插电前奏与切分花彩",
+      "钢弦伴奏与尼龙弦主旋律双声部完整融合",
+      "长达七分钟完整现场编排的强弱推进与尾奏独奏"
     ],
     "accentColor": "#f59e0b",
     "previewNotes": [],
     "scoreUrl": "/guitar-scores/gmp-gipsy-hotel-california.json",
-    "maxPolyphony": 3,
-    "chordCount": 71,
-    "sourceRepo": "maximoskp/classical_guitar_midi",
+    "maxPolyphony": 6,
+    "chordCount": 394,
+    "sourceRepo": "jitashe.org",
     "popularityScore": 100,
     "names": {
-      "officialZh": "加州旅馆",
-      "officialEn": "Hotel California",
-      "original": "Hotel California",
-      "originalLang": "English"
+      "officialZh": "加州旅馆（1994 冰封地狱不插电版）",
+      "officialEn": "Hotel California (1994 Hell Freezes Over Unplugged)",
+      "original": "Hotel California (Hell Freezes Over 1994)",
+      "originalLang": "English",
+      "popular": [
+        "Hotel California",
+        "加州旅馆",
+        "1994 冰封地狱",
+        "Hell Freezes Over",
+        "不插电",
+        "老鹰乐队"
+      ]
     },
-    "year": "1976",
-    "eraOrStyle": "弗拉门戈流行改编 · Flamenco Pop",
-    "detailedIntro": "老鹰乐队 1976 年传世名作《加州旅馆》（Hotel California）被吉普赛国王乐队（Gipsy Kings）以西班牙弗拉门戈伦巴重新演绎后，在电影《谋杀绿脚趾》中大放异彩。本谱剔除管乐轨后精选纯吉他核心声部，扎根标志性的 b 小调和声循环，以 353 个精炼紧凑的音符与 71 处利落和弦再现炽热而神秘的沙漠夜色。",
+    "year": "1994",
+    "eraOrStyle": "经典现场不插电摇滚 · Live Unplugged Acoustic Rock",
+    "detailedIntro": "1994 年老鹰乐队在《冰封地狱》（Hell Freezes Over）MTV 不插电演唱会上的《加州旅馆》现场版本被全球乐迷奉为原声吉他教科书级经典。本谱完整合并该场现场的钢弦吉他和弦伴奏与尼龙弦主奏旋律，全曲 520 拍（约 7 分 02 秒）、1,790 个音符、394 处多弦和弦，完整涵盖西班牙风味前奏、全部主副歌及经典的尾奏双吉他对话独奏。",
     "practiceTips": [
-      "保持 b 小调封闭指型之间的流畅衔接，尤其在低音从 B 逐级下行的和弦连接处注意根音持续。",
-      "右手把握利落的伦巴/弗拉门戈切分弹拨感，略微靠近琴码发声可赋予更地道的西班牙清亮锐度。",
-      "曲风强调克制中燃烧的张力，先慢速夯实清晰节奏切口后再提至原速。"
+      "开篇西班牙不插电前奏注意高把位切分节奏的弹性与清晰颗粒感，切勿抢拍。",
+      "b 小调经典下行和弦循环中保持低音根音稳固持续，让内声部琶音自然衔接。",
+      "长达七分钟的完整现场版建议分段练习前奏、主副歌与尾奏独奏，并逐步拉开强弱动态对比。"
     ]
   },
   {

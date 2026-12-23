@@ -728,38 +728,42 @@ export class GuitarFretboard3D {
     const stringElapsedSec = [0, 0, 0, 0, 0, 0];
     const stringPhysics: (GuitarPluckPhysics | null)[] = [null, null, null, null, null, null];
 
-    if (isPlaying) {
-      for (const plan of activePlans) {
-        const si = clamp(Math.round(plan.stringIndex), 0, 5) as GuitarStringIndex;
-        const stopT = getFretStopT(si, plan.fret);
-        stringStopT[si] = Math.max(stringStopT[si], stopT);
+    // Always sample activePlans deterministically at currentBeat so paused timeline scrubbing
+    // mirrors exact pluck/strum indicator positions (while string vibration stays strictly 0 when paused).
+    for (const plan of activePlans) {
+      const si = clamp(Math.round(plan.stringIndex), 0, 5) as GuitarStringIndex;
+      const stopT = getFretStopT(si, plan.fret);
+      stringStopT[si] = Math.max(stringStopT[si], stopT);
 
-        const elapsedMs = Math.max(0, (currentBeat - plan.startBeat) * msPerBeat);
-        const rollMs = plan.chordRollOffsetMs ?? 0;
-        if (rollMs > 5 && elapsedMs < rollMs - 4) continue;
+      const elapsedMs = Math.max(0, (currentBeat - plan.startBeat) * msPerBeat);
+      const rollMs = plan.chordRollOffsetMs ?? 0;
+      if (rollMs > 5 && elapsedMs < rollMs - 4) continue;
 
-        const physics = computeGuitarPluckPhysics(plan, safeBpm, 1.0);
-        const elapsedSec = Math.max(0, (elapsedMs - Math.min(rollMs, elapsedMs)) / 1000);
-        const durSec = Math.max(0.05, plan.durationBeats * secPerBeat);
-        const released = elapsedSec > durSec;
-        const env = samplePluckEnvelope(
-          elapsedSec,
-          durSec,
-          physics,
-          released,
-          released ? elapsedSec - durSec : 0,
-        );
-        const ampFactor = env * physics.initialAmplitude;
+      const physics = computeGuitarPluckPhysics(plan, safeBpm, 1.0);
+      const elapsedSec = Math.max(0, (elapsedMs - Math.min(rollMs, elapsedMs)) / 1000);
+      const durSec = Math.max(0.05, plan.durationBeats * secPerBeat);
+      const released = elapsedSec > durSec;
+      const env = samplePluckEnvelope(
+        elapsedSec,
+        durSec,
+        physics,
+        released,
+        released ? elapsedSec - durSec : 0,
+      );
+      const ampFactor = env * physics.initialAmplitude;
 
+      if (isPlaying) {
         stringActive[si] = true;
-        if (ampFactor >= stringTargetAmp[si]) {
+      }
+      if (ampFactor >= stringTargetAmp[si] || !stringLatestPlan[si]) {
+        if (isPlaying) {
           stringTargetAmp[si] = ampFactor;
           stringTargetOpacity[si] = clamp(0.22 + ampFactor * 0.72, 0, 0.94);
-          stringPluckPos[si] = physics.pluckPositionNorm;
-          stringLatestPlan[si] = plan;
-          stringElapsedSec[si] = elapsedSec;
-          stringPhysics[si] = physics;
         }
+        stringPluckPos[si] = physics.pluckPositionNorm;
+        stringLatestPlan[si] = plan;
+        stringElapsedSec[si] = elapsedSec;
+        stringPhysics[si] = physics;
       }
     }
 
@@ -976,11 +980,11 @@ export class GuitarFretboard3D {
     this.strumRibbonMesh.visible = false;
     this.strumArrowSprite.visible = false;
 
-    if (settings.showPluckIndicator && isPlaying) {
+    if (settings.showPluckIndicator) {
       let pulseIdx = 0;
       let strumDir: 'down' | 'up' | null = null;
       let strumAgeSec = 99;
-      let strumPluckZ = SOUNDHOLE_Z + 0.14;
+      let strumPluckZ = SOUNDHOLE_Z + 0.05;
 
       for (let i = 0; i < 6; i++) {
         const plan = stringLatestPlan[i];
@@ -994,8 +998,7 @@ export class GuitarFretboard3D {
           if (age < strumAgeSec) {
             strumAgeSec = age;
             strumDir = dir;
-            strumPluckZ =
-              SOUNDHOLE_Z + (BRIDGE_Z - 0.28 - SOUNDHOLE_Z) * physics.pluckPositionNorm;
+            strumPluckZ = SOUNDHOLE_Z + 0.05;
           }
           continue;
         }
@@ -1016,7 +1019,7 @@ export class GuitarFretboard3D {
           slot.ringMesh.scale.set(scale, scale, 1);
           slot.ringMat.color.setHex(GUITAR_STRING_COLORS[i]);
           slot.ringMat.opacity = alpha;
-          animating = true;
+          if (isPlaying) animating = true;
 
           if (settings.showRightHandMarks) {
             const rh: RightHandFinger = plan.rightHandFinger;
@@ -1040,7 +1043,7 @@ export class GuitarFretboard3D {
       if (strumDir && strumAgeSec <= 0.28) {
         const p = clamp(strumAgeSec / 0.28, 0, 1);
         const sweepX = strumDir === 'down' ? -0.18 + p * 0.36 : 0.18 - p * 0.36;
-        const fade = Math.sin(p * Math.PI);
+        const fade = Math.max(0.45, Math.sin(p * Math.PI));
         this.strumRibbonMesh.visible = true;
         this.strumRibbonMesh.position.set(sweepX * 0.55, SOUNDBOARD_Y + 0.095, strumPluckZ);
         this.strumRibbonMat.color.setHex(strumDir === 'down' ? 0xfbbf24 : 0x38bdf8);
@@ -1052,7 +1055,7 @@ export class GuitarFretboard3D {
           this.strumArrowMat.opacity = clamp(fade * 1.15, 0, 0.95);
           this.strumArrowSprite.position.set(sweepX, SOUNDBOARD_Y + 0.17, strumPluckZ);
         }
-        animating = true;
+        if (isPlaying) animating = true;
       }
     }
 

@@ -2301,11 +2301,11 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-gipsy-hotel-california": {
-    "detailedIntroEn": "The Eagles’ legendary 1976 anthem takes on sultry Spanish heat in the Gipsy Kings’ iconic flamenco-rumba reimagining. Stripping away the sax line to keep the pure guitar arrangement in classic B minor, this crisp excerpt delivers 353 taut notes and 71 rhythmic chords infused with sunlit Iberian drive.",
+    "detailedIntroEn": "The Eagles’ legendary 1994 Hell Freezes Over MTV unplugged rendition of Hotel California stands as one of the most celebrated acoustic guitar performances ever recorded. Merging both the steel-string rhythm guitar and nylon-string lead guitar across 520 beats (7:02), 1,790 notes, and 394 chords, this full live arrangement delivers the complete Iberian-flavored intro, every verse and chorus, and the iconic unplugged outro solo.",
     "practiceTipsEn": [
-      "Connect each chord cleanly along the iconic descending B minor sequence so the harmonic pull stays hypnotic.",
-      "Pluck closer to the bridge with crisp, focused rumba snaps to capture genuine flamenco brilliance.",
-      "Practice slow rhythmic precision first to lock in the buoyant tension before bringing tempo up to speed."
+      "Shape the Spanish-flavored acoustic intro with buoyant syncopation and clean high-position clarity.",
+      "Let bass fundamentals sustain firmly across the hypnotic descending B minor progression.",
+      "Rehearse the full seven-minute performance in sections to pace dynamic contrast cleanly into the outro solo."
     ]
   },
   "gmp-atkins-take-five": {
@@ -2891,5 +2891,253 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
       "Check barre clarity on B-flat chord shapes so every inner string rings clearly.",
       "Ease smoothly into the final cadence to leave a lingering sense of affectionate farewell."
     ]
-  }
+  },
+  "gpop-despacito": {
+    "detailedIntroEn": "Released in 2017 by Puerto Rican stars Luis Fonsi and Daddy Yankee, Despacito became a worldwide Latin pop phenomenon. This complete 1,697-note solo guitar transcription captures the original B minor groove, Iberian-flavored opening flourish, syncopated reggaeton pulse, and unmistakable chorus pause across 385 multi-string voicings.",
+    "practiceTipsEn": [
+      "Keep left-hand shifts fluid through the Spanish-inspired introduction so open strings ring cleanly.",
+      "Maintain buoyant, relaxed wrist bounce through the syncopated reggaeton chorus rhythm.",
+      "Rehearse rapid sixteenth-note passages at half tempo with a metronome before building speed."
+    ]
+  },
+  "gpop-despacito-justin-bieber": {
+    "detailedIntroEn": "Justin Bieber joined Luis Fonsi and Daddy Yankee on the blockbuster 2017 Despacito Remix, opening with an iconic English verse. Adapted from Josephine Alexandra’s full fingerstyle cover, this rich 2,217-note solo chart packs 494 chords—up to full six-string voicings—capturing the silky Bieber opening, Spanish chorus, and extended groove.",
+    "practiceTipsEn": [
+      "Separate the bass pulse and upper vocal line during practice before combining all voices.",
+      "Anchor the Latin bass steadily with the right thumb while index, middle, and ring fingers float the syncopated melody.",
+      "Relax left-hand barre pressure in higher positions so sustained vocal phrases sing effortlessly."
+    ]
+  },
+  "gpop-love-yourself": {
+    "detailedIntroEn": "Co-written with Ed Sheeran for Justin Bieber’s 2015 album Purpose, Love Yourself reached number one worldwide built around one spare acoustic guitar riff. This clean E major solo chart preserves the dry, laid-back groove and memorable vocal phrasing across 389 notes and 142 crisp voicings.",
+    "practiceTipsEn": [
+      "Practice crisp right-hand damping between offbeat chords to preserve the breezy acoustic snap.",
+      "Keep left-hand fingers close to the fretboard during chord shifts to minimize string squeak.",
+      "Shape the understated chorus melody with delicate dynamic contrast rather than excess force."
+    ]
+  },
+  "gpop-see-you-again": {
+    "detailedIntroEn": "Written as a heartfelt tribute to Paul Walker for Furious 7 (2015), See You Again became one of the decade’s defining ballads. This 916-note fingerstyle solo adapts Charlie Puth’s shimmering piano intro and soaring chorus onto six strings with 141 resonant chords.",
+    "practiceTipsEn": [
+      "Arch left-hand fingertips vertically during the opening motive so neighboring open strings sustain freely.",
+      "Set the thumb pivot early ahead of wide chorus chord shapes for smooth transitions.",
+      "Ease tempo gently on the closing refrain for a tender fade."
+    ]
+  },
+  "gpop-see-you-again-trench": {
+    "detailedIntroEn": "This alternative solo fingerstyle chart of See You Again by Trench Fingerstyle balances airy inner voicings with clear top-line singing melody across 819 notes and 121 chords, making a rewarding companion study for intermediate acoustic players.",
+    "practiceTipsEn": [
+      "Keep bass thumb strokes warm and restrained beneath the delicate upper melody.",
+      "Strike double-stops together cleanly during the refrain for focused bell-like clarity.",
+      "Loop the rhythmic middle section at 0.85x speed before returning to concert tempo."
+    ]
+  },
+  "gpop-perfect-sheeran": {
+    "detailedIntroEn": "One of Ed Sheeran’s signature ballads from the 2017 album Divide, Perfect sways in a tender 6/8 waltz feel. Spanning 877 notes and 150 layered voicings, this solo arrangement unfolds from intimate opening arpeggios into a radiant, soaring chorus.",
+    "practiceTipsEn": [
+      "Feel the gentle compound 6/8 pulse (strong-weak-weak-medium-weak-weak) instead of rigid straight divisions.",
+      "Keep right-hand plucking smooth and rounded so long melodic tones bloom naturally.",
+      "Give the ring finger slightly fuller weight as the chorus climbs higher."
+    ]
+  },
+  "gpop-thinking-out-loud": {
+    "detailedIntroEn": "Winner of Song of the Year at the 58th Grammy Awards, Ed Sheeran’s Thinking Out Loud pairs warm soul harmony with classic acoustic guitar phrasing. Across 1,319 notes and 317 chords, this full-length arrangement preserves the signature chord progression, walking bass turns, and lush chorus.",
+    "practiceTipsEn": [
+      "Lean lightly into the laid-back soul pocket so chord hits breathe between beats.",
+      "Hold bass notes steadily through the descending chord transitions.",
+      "Vary right-hand tone and dynamics across repeated choruses to sustain warmth."
+    ]
+  },
+  "gpop-senorita": {
+    "detailedIntroEn": "Shawn Mendes and Camila Cabello’s sultry 2019 duet Señorita revolves around a crisp A minor acoustic guitar pattern. This 1,057-note fingerstyle chart packs 331 snappy chords, capturing the breezy intro arpeggios, dry rhythmic rests, and unmistakable chorus hook.",
+    "practiceTipsEn": [
+      "Keep alternating bass-and-chord patterns nimble and light without excess ring.",
+      "Mute short syncopated rests gently with the right-hand fingers to bring out the Latin bounce.",
+      "Guide left-hand shifts proactively so transitions stay effortless at tempo."
+    ]
+  },
+  "gpop-yellow-coldplay": {
+    "detailedIntroEn": "Coldplay’s breakout 2000 anthem Yellow glows with wide-open harmonic warmth on acoustic guitar. Featuring 832 notes and 133 resonant chords inspired by Tanya Chua’s intimate cover style, this solo chart moves gracefully from hushed verse shimmer into luminous chorus swells.",
+    "practiceTipsEn": [
+      "Let ringing open upper strings bloom throughout the spacious opening chords.",
+      "Build right-hand depth gradually into the chorus for dramatic wide-screen lift.",
+      "Honor brief breaths at phrase endings instead of rushing subsequent entries."
+    ]
+  },
+  "gpop-fix-you-coldplay": {
+    "detailedIntroEn": "Coldplay’s deeply moving 2005 hymn Fix You shines in British fingerstyle virtuoso James Bartholomew’s acclaimed arrangement. With 2,002 notes and 439 multi-string voicings (up to full six-string chords), this complete solo traces the slow burn from whispered organ-like serenity to a radiant, full-bodied climax.",
+    "practiceTipsEn": [
+      "Hold right-hand volume softly through the opening minutes to reserve headroom for the soaring finale.",
+      "Prepare left-hand shapes early during dense climactic chord progressions.",
+      "Anchor bass harmony evenly so the high melody glows clearly above the texture."
+    ]
+  },
+  "gpop-wonderwall-oasis": {
+    "detailedIntroEn": "Oasis’s iconic 1995 Britpop anthem Wonderwall is a rite of passage for acoustic guitarists, famous for its ringing high-string pedal tones and driving syncopated strum. This 523-note L-B-N solo adaptation packs 128 snappy voicings merging rhythm groove and vocal melody cleanly.",
+    "practiceTipsEn": [
+      "Keep anchor fingers relaxed on the treble strings while only shifting lower bass voices.",
+      "Lock into the forward-leaning Britpop strum accents rather than flattening every beat.",
+      "Keep pre-chorus pauses crisp so the refrain hits with satisfying lift."
+    ]
+  },
+  "gpop-counting-stars": {
+    "detailedIntroEn": "OneRepublic’s massive 2013 hit Counting Stars propels a radiant acoustic hook straight into stadium-sized momentum. Spanning 1,191 notes and 168 chords at 122 BPM, this full solo chart captures the reflective intro, driving four-chord pulse, and exuberant chorus.",
+    "practiceTipsEn": [
+      "Ground the transition from the rubato intro into the steady 122 BPM groove with a firm quarter-note pulse.",
+      "Keep wrist flexion supple during crisp sixteenth-note syncopations.",
+      "Articulate bass hits and bright upper melodies clearly as textures thicken."
+    ]
+  },
+  "gpop-faded-alan-walker": {
+    "detailedIntroEn": "Alan Walker’s atmospheric electronic anthem Faded found an unforgettable acoustic voice in Peter Gergely’s celebrated fingerstyle cover. Across 1,451 notes and 377 chords, this complete solo chart renders the haunting intro arpeggios, spare verses, and electrifying chorus drop.",
+    "practiceTipsEn": [
+      "Pluck gently closer to the fretboard edge during the opening to evoke crystalline ambience.",
+      "Bring fuller thumb depth and decisive treble articulation to the chorus drop.",
+      "Look ahead toward upper-neck frets well before high melodic leaps reaching C♯6."
+    ]
+  },
+  "gpop-faded-xiaoxiao": {
+    "detailedIntroEn": "This dense, richly textured fingerstyle adaptation of Faded packs 2,213 notes and 526 chords—including full six-string shapes—offering a powerful rhythmic counterpoint alongside the airier Peter Gergely version.",
+    "practiceTipsEn": [
+      "Highlight melody tones clearly above inner harmonic fills during thick chordal bars.",
+      "Keep the right wrist supple through brisk eighth- and sixteenth-note passages.",
+      "Work through dense chorus sections slowly in loops before assembling the full performance."
+    ]
+  },
+  "gpop-all-of-me": {
+    "detailedIntroEn": "John Legend’s beloved 2013 ballad All of Me translates naturally onto solo acoustic guitar, retaining its deeply tender harmony and sweeping vocal chorus across 1,299 notes and 218 lush chords.",
+    "practiceTipsEn": [
+      "Keep chord changes legato and quiet so warm harmonic resonance connects smoothly across bars.",
+      "Shape long chorus phrases with gentle dynamic swells instead of harsh accents.",
+      "Avoid over-plucking dense six-string voicings to keep tone silky and buzz-free."
+    ]
+  },
+  "gpop-a-thousand-years": {
+    "detailedIntroEn": "Forever associated with The Twilight Saga, Christina Perri’s A Thousand Years shines in Sungha Jung’s graceful fingerstyle setting. Across 1,679 notes and 519 resonant chords, this full arrangement floats on a luminous, unhurried 6/8 pulse.",
+    "practiceTipsEn": [
+      "Lean softly into the flowing 6/8 pulse so arpeggios ripple beneath the vocal line.",
+      "Maintain balanced right-hand touch so the melody floats clearly above inner strings.",
+      "Use subtle shifts in plucking warmth across repeated verses for expressive storytelling."
+    ]
+  },
+  "gpop-someone-like-you": {
+    "detailedIntroEn": "Adele’s 2011 tour de force Someone Like You pairs rippling arpeggios with one of pop music’s most iconic choruses. Spanning 1,588 notes and 161 chords, this solo guitar transcription brings that shimmering accompaniment and soaring emotion cleanly to six strings.",
+    "practiceTipsEn": [
+      "Keep flowing inner arpeggios whisper-even so they cradle rather than overpower the tune.",
+      "Build dynamics patiently into the chorus with bright, singing top notes.",
+      "Preserve ringing open strings across shifting left-hand shapes."
+    ]
+  },
+  "gpop-creep-radiohead": {
+    "detailedIntroEn": "Radiohead’s defining 1992 anthem Creep draws enduring tension from its iconic G–B–C–Cm progression. Featuring 812 notes and 210 chords, this chart travels from fragile arpeggiated verses into cathartic full-chord crescendos.",
+    "practiceTipsEn": [
+      "Highlight the poignant color shift from C major to C minor softly during the verse.",
+      "Contrast hushed openings with bold, confident chordal strokes in the refrain.",
+      "Keep the thumb centered behind the neck to make barre transitions effortless."
+    ]
+  },
+  "gpop-wake-me-up-september": {
+    "detailedIntroEn": "Green Day’s bittersweet 2005 ballad opens with one of modern rock’s most recognizable acoustic picking patterns. Spanning 1,351 notes and 369 chords, this arrangement moves gracefully from delicate G major arpeggios into driving full-strummed choruses.",
+    "practiceTipsEn": [
+      "Articulate every note of the opening arpeggio cleanly, connecting descending bass tones smoothly.",
+      "Keep wrist angle relaxed when opening into full strummed passages for warm tone.",
+      "Allow final ringing harmonics to decay naturally."
+    ]
+  },
+  "gpop-sweet-child-o-mine": {
+    "detailedIntroEn": "Guns N’ Roses’ 1987 classic features one of rock history’s most unforgettable opening guitar riffs. Spanning 2,800 notes and 685 chords at 125 BPM, this full solo chart captures the iconic string-skipping intro, driving rhythm changes, and soaring lead passages.",
+    "practiceTipsEn": [
+      "Damp unused strings lightly during the iconic intro riff to keep notes crisp and distinct.",
+      "Build even right-hand string crossing at 0.75x speed before tackling 125 BPM.",
+      "Stay locked onto the steady rock pulse through transitions into the chorus and solo."
+    ]
+  },
+  "gpop-my-heart-will-go-on": {
+    "detailedIntroEn": "Celine Dion’s Academy Award–winning theme from Titanic (1997) remains one of cinema’s most enduring ballads. Featuring 474 lyrical notes and 34 supporting chords, this solo guitar chart highlights expansive singing phrasing ideal for expressive vibrato.",
+    "practiceTipsEn": [
+      "Add gentle, unhurried left-hand vibrato on sustained melody notes to evoke vocal warmth.",
+      "Link long chorus lines smoothly without breaking the soaring arc.",
+      "Swell volume softly leading into the anthem refrain."
+    ]
+  },
+  "gpop-lemon-yonezu": {
+    "detailedIntroEn": "Kenshi Yonezu’s 2018 hit Lemon—theme song to the acclaimed Japanese drama Unnatural—blends poignant harmony with crisp modern phrasing. Spanning 712 notes and 169 chords, this solo fingerstyle chart faithfully captures the bittersweet intro, syncopated verse, and unforgettable chorus.",
+    "practiceTipsEn": [
+      "Count offbeat syncopations steadily through the verse without rushing forward.",
+      "Open volume gently into the chorus while retaining the song’s restrained melancholy.",
+      "Lift fingers cleanly during chord changes to preserve crystalline modern clarity."
+    ]
+  },
+  "gpop-unravel-guitar": {
+    "detailedIntroEn": "TK from Ling tosite sigure’s explosive Tokyo Ghoul opening theme Unravel shines in Steven Law’s dynamic fingerstyle arrangement. Across 659 notes and 164 chords, this solo leaps from hushed, haunting solitude into a blazing high-energy chorus.",
+    "practiceTipsEn": [
+      "Play the fragile opening with feather-light touch to heighten contrast with the sudden chorus surge.",
+      "Isolate syncopated upper-neck leaps at 0.7x speed until left-hand transitions lock in.",
+      "Use crisp right-hand attack through the refrain to capture sharp rock momentum."
+    ]
+  },
+  "gpop-senbonzakura": {
+    "detailedIntroEn": "Kurousa-P’s dazzling Vocaloid anthem Senbonzakura became a modern acoustic showpiece in Osamuraisan’s famed fingerstyle cover. Packing 1,531 notes and 342 multi-string voicings (reaching E6 at 154 BPM), this exhilarating arrangement brings soaring Japanese pentatonic flair to six strings.",
+    "practiceTipsEn": [
+      "Build rock-solid two-hand synchronization at 0.65x–0.8x speed before tackling 154 BPM.",
+      "Spot distant fretboard targets ahead of dramatic high-position runs.",
+      "Keep inner chord accompaniment tight so rapid melody lines blaze clearly through."
+    ]
+  },
+  "gpop-letter-song": {
+    "detailedIntroEn": "doriko’s tender Vocaloid ballad Letter Song speaks across time with crystalline warmth and nostalgic honesty. This 638-note fingerstyle arrangement weaves gentle arpeggios and 65 supporting chords into a luminous musical letter.",
+    "practiceTipsEn": [
+      "Favor warm, rounded fingertip touch to keep the texture glowing and intimate.",
+      "Let phrase endings linger softly like pauses between spoken thoughts.",
+      "Prepare chord shapes ahead of transitions to preserve smooth flowing motion."
+    ]
+  },
+  "gpop-ceng-jing-de-ni": {
+    "detailedIntroEn": "Xu Wei’s 2004 Chinese folk-rock classic The Former You radiates open-road warmth and nostalgia. Spanning 3,238 notes and 873 full-bodied chords, this complete guitar arrangement captures the driving acoustic rhythm, heartfelt verses, and soaring anthemic chorus.",
+    "practiceTipsEn": [
+      "Keep the strumming wrist springy and relaxed throughout high-density rhythm bars.",
+      "Emphasize signature syncopated accents to evoke the song’s free-spirited stride.",
+      "Ease thumb pressure through barre transitions to maintain stamina across the full track."
+    ]
+  },
+  "gpop-lan-lian-hua": {
+    "detailedIntroEn": "Featured on Xu Wei’s landmark 2002 album Time Walk, Blue Lotus stands as an enduring anthem of freedom and perseverance in Chinese rock. With 3,247 notes and 805 full chords, this complete score faithfully covers the resolute groove and passionate solo interludes.",
+    "practiceTipsEn": [
+      "Build dynamics steadily from intro through verse while anchoring a resolute groove.",
+      "Play solo phrases cleanly with expressive vocal articulation and crisp timing.",
+      "Pace right-hand energy across the four-and-a-half-minute span to keep choruses resonant."
+    ]
+  },
+  "gpop-an-he-qiao": {
+    "detailedIntroEn": "Song Dongye’s poignant 2013 urban folk ballad Anhe Bridge unfolds over unhurried, deeply warm acoustic guitar lines reminiscing about childhood Beijing. With 511 notes and 67 gentle chords, it makes an ideal study in steady breathing and pure tone.",
+    "practiceTipsEn": [
+      "Prioritize calm steadiness and crisp, buzz-free bass fundamentals throughout this slow ballad.",
+      "Pluck closer to the center of the soundhole for warm, woody intimacy.",
+      "Respect brief silences entering the refrain so emotional weight lands naturally."
+    ]
+  },
+  "gpop-hua-hai": {
+    "detailedIntroEn": "From Jay Chou’s 2008 album Capricorn, Ocean of Flowers pairs a radiant guitar intro with a sweeping, tender Mandopop chorus. Spanning 912 notes and 113 chords, this solo fingerstyle edition renders the glistening arpeggios and heartfelt vocal arc cleanly.",
+    "practiceTipsEn": [
+      "Let neighboring strings blend gently during the intro arpeggios to create a warm harmonic halo.",
+      "Connect left-hand chord transitions smoothly through the lyrical chorus.",
+      "Explore subtle shifts in right-hand tonal brightness across repeated sections."
+    ]
+  },
+  "gpop-yi-lu-xiang-bei": {
+    "detailedIntroEn": "Written by Jay Chou for the 2005 film Initial D, All the Way North captures solitary twilight drive nostalgia through soaring minor-key phrasing. Across 816 notes and 147 chords, this complete solo guitar chart translates the iconic ballad gracefully onto six strings.",
+    "practiceTipsEn": [
+      "Shape the opening melody softly to preserve its misty, reflective mood.",
+      "Hold bass fundamentals firmly through the chorus while allowing top notes to breathe.",
+      "Ease out gently at the coda so natural string decay balances cleanly."
+    ]
+  },
+  "gpop-qi-yue-shang": {
+    "detailedIntroEn": "Indie singer-songwriter Jam’s breezy 2015 folk favorite On July blends infectious acoustic strumming with clean melodic charm. Featuring 565 notes and 85 approachable chords, this accessible fingerstyle arrangement is a joyful workout in rhythm and phrasing.",
+    "practiceTipsEn": [
+      "Keep the right-hand folk groove buoyant and unforced during verse patterns.",
+      "Balance volume evenly when moving between brushed chords and picked melody lines.",
+      "Use it as a relaxed daily drill for crisp chord changes and steady tempo."
+    ]
+  },
 };

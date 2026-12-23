@@ -4121,5 +4121,1791 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "留意 F 大调中降 B 音与大横按衔接处的清晰度，避免出现闷弦杂音。",
       "最后乐句微幅放缓并渐弱，将温情满满的告别感留在余韵里。"
     ]
-  }
+  },
+  {
+    "id": "gpop-despacito",
+    "slug": "despacito-guitar",
+    "instrument": "guitar",
+    "titleZh": "慢慢来（Despacito 原版）",
+    "titleEn": "Despacito (Original)",
+    "composer": "路易斯·冯西 & 洋基老爹 Luis Fonsi & Daddy Yankee",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 176,
+    "tempoMarking": "Allegro latino",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "B",
+      "mode": "minor",
+      "sharps": 2,
+      "labelZh": "b 小调 (2♯)",
+      "labelEn": "B Minor (2♯)"
+    },
+    "totalBeats": 666,
+    "noteCount": 1697,
+    "description": "路易斯·冯西与洋基老爹 2017 年风靡全球的拉丁金曲原版独奏吉他编配，再现经典 b 小调切分律动与热带旋律。",
+    "techniqueFocus": [
+      "b 小调 (2♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-despacito.json",
+    "maxPolyphony": 4,
+    "chordCount": 385,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 99,
+    "names": {
+      "officialZh": "慢慢来（Despacito 原版）",
+      "officialEn": "Despacito (Original)",
+      "original": "Despacito (Original)",
+      "originalLang": "English",
+      "popular": [
+        "Despacito",
+        "Luis Fonsi",
+        "Daddy Yankee",
+        "慢慢来"
+      ]
+    },
+    "year": "2017",
+    "eraOrStyle": "拉丁流行指弹 · Latin Pop Fingerstyle",
+    "detailedIntro": "《Despacito》（慢慢来）由波多黎各歌手路易斯·冯西（Luis Fonsi）与洋基老爹（Daddy Yankee）于 2017 年推出，创下全球流媒体播放历史纪录。本谱依据原版编排为 1,697 音完整独奏吉他版本，扎根标志性的 b 小调循环和弦，保留西班牙尼龙弦前奏花彩、雷鬼切分节奏与副歌“Des-pa-ci-to”标志性停顿。",
+    "practiceTips": [
+      "前奏花彩乐句注意左手把位衔接连贯，让开放弦与按弦音自然共鸣。",
+      "进入副歌雷鬼切分律动后，右手保持轻快弹性，切勿死板敲击低音弦。",
+      "间奏高密度十六分节奏建议先以半速稳住拍点，再逐步回到原速。"
+    ]
+  },
+  {
+    "id": "gpop-despacito-justin-bieber",
+    "slug": "despacito-justin-bieber-guitar",
+    "instrument": "guitar",
+    "titleZh": "慢慢来（Despacito · Justin Bieber 版）",
+    "titleEn": "Despacito (Remix feat. Justin Bieber)",
+    "composer": "路易斯·冯西 & 洋基老爹 & 贾斯汀·比伯 Luis Fonsi, Daddy Yankee & Justin Bieber",
+    "category": "pop",
+    "difficulty": 8,
+    "difficultyLabel": "8 级",
+    "bpm": 178,
+    "tempoMarking": "Allegro latino",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "B",
+      "mode": "minor",
+      "sharps": 2,
+      "labelZh": "b 小调 (2♯)",
+      "labelEn": "B Minor (2♯)"
+    },
+    "totalBeats": 786,
+    "noteCount": 2217,
+    "description": "Justin Bieber 英文混音版《Despacito》高完整度指弹改编（Josephine Alexandra 版本），兼顾人声旋律与打击律动。",
+    "techniqueFocus": [
+      "b 小调 (2♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fb923c",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-despacito-justin-bieber.json",
+    "maxPolyphony": 6,
+    "chordCount": 494,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 99,
+    "names": {
+      "officialZh": "慢慢来（Despacito · Justin Bieber 版）",
+      "officialEn": "Despacito (Remix feat. Justin Bieber)",
+      "original": "Despacito (Remix feat. Justin Bieber)",
+      "originalLang": "English",
+      "popular": [
+        "Despacito Remix",
+        "Justin Bieber",
+        "贾斯汀比伯",
+        "Josephine Alexandra"
+      ]
+    },
+    "year": "2017",
+    "eraOrStyle": "拉丁流行指弹改编 · Justin Bieber Remix Fingerstyle",
+    "detailedIntro": "在贾斯汀·比伯（Justin Bieber）加盟献声的《Despacito (Remix)》中，开篇新增的英语主歌为整首拉丁热曲增添了丝滑流行色彩。本谱采用知名指弹乐手 Josephine Alexandra 的完整改编版本，共 2,217 个音符、494 处多弦和弦，横跨六弦低音根音与高音主旋律，完整呈现混音版英语前段、西语副歌与丰满尾奏。",
+    "practiceTips": [
+      "曲目织体较厚，练习时先分离低音根音与高音演唱旋律两层声部，再合并弹奏。",
+      "右手拇指负责稳定推进拉丁低音，食指、中指与无名指轻巧挑出切分主旋律。",
+      "高把位副歌注意左手大横按受力放松，保持持续连贯的歌唱线条。"
+    ]
+  },
+  {
+    "id": "gpop-love-yourself",
+    "slug": "love-yourself-guitar",
+    "instrument": "guitar",
+    "titleZh": "爱你自己（Love Yourself）",
+    "titleEn": "Love Yourself",
+    "composer": "贾斯汀·比伯 Justin Bieber",
+    "category": "pop",
+    "difficulty": 4,
+    "difficultyLabel": "4 级",
+    "bpm": 100,
+    "tempoMarking": "Andante groovy",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "E",
+      "mode": "major",
+      "sharps": 4,
+      "labelZh": "E 大调 (4♯)",
+      "labelEn": "E Major (4♯)"
+    },
+    "totalBeats": 221,
+    "noteCount": 389,
+    "description": "贾斯汀·比伯与艾德·希兰共同创作的极简木吉他金曲，标志性三和弦下行切分伴奏极具辨识度。",
+    "techniqueFocus": [
+      "E 大调 (4♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#38bdf8",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-love-yourself.json",
+    "maxPolyphony": 3,
+    "chordCount": 142,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "爱你自己（Love Yourself）",
+      "officialEn": "Love Yourself",
+      "original": "Love Yourself",
+      "originalLang": "English",
+      "popular": [
+        "Love Yourself",
+        "Justin Bieber",
+        "贾斯汀比伯"
+      ]
+    },
+    "year": "2015",
+    "eraOrStyle": "欧美原声流行 · Acoustic Pop",
+    "detailedIntro": "《Love Yourself》收录于贾斯汀·比伯 2015 年专辑《Purpose》，由艾德·希兰共同创作，整首作品几乎仅凭一把原声木吉他便登上全球多国榜首。本谱精准还原 E 大调轻松慵懒的切分抓弦节奏与朗朗上口的人声旋律线条，非常适合练习干净的右手闷音与弹性律动。",
+    "practiceTips": [
+      "抓住每小节反拍的利落止音感，右手轻贴琴弦控制余音长短。",
+      "左手转换和弦时保持手腕松弛贴近指板，减少换弦杂音。",
+      "副歌旋律简洁克制，注意强弱呼吸对比。"
+    ]
+  },
+  {
+    "id": "gpop-see-you-again",
+    "slug": "see-you-again-guitar",
+    "instrument": "guitar",
+    "titleZh": "再见（See You Again）",
+    "titleEn": "See You Again",
+    "composer": "维兹·卡利法 & 查理·普斯 Wiz Khalifa & Charlie Puth",
+    "category": "ost",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 80,
+    "tempoMarking": "Andante espressivo",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "Bb",
+      "mode": "major",
+      "sharps": -2,
+      "labelZh": "降 B 大调 (2♭)",
+      "labelEn": "B♭ Major (2♭)"
+    },
+    "totalBeats": 247.5,
+    "noteCount": 916,
+    "description": "电影《速度与激情 7》致敬保罗·沃克的经典片尾曲潇潇指弹版，细腻再现温柔钢琴前奏与宽广副歌。",
+    "techniqueFocus": [
+      "降 B 大调 (2♭)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fbbf24",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-see-you-again.json",
+    "maxPolyphony": 6,
+    "chordCount": 141,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 96,
+    "names": {
+      "officialZh": "再见（See You Again）",
+      "officialEn": "See You Again",
+      "original": "See You Again",
+      "originalLang": "English",
+      "popular": [
+        "See You Again",
+        "速度与激情7",
+        "Charlie Puth"
+      ]
+    },
+    "year": "2015",
+    "eraOrStyle": "电影原声指弹 · Film OST Fingerstyle",
+    "detailedIntro": "《See You Again》是 2015 年电影《速度与激情 7》的片尾主题曲，由维兹·卡利法与查理·普斯献唱，深情悼念已故演员保罗·沃克。本谱采用潇潇指弹完整独奏改编，以 916 个音符与 141 处丰满和弦把原曲晶莹的钢琴动机与抒情副歌自然移植至六弦木吉他上。",
+    "practiceTips": [
+      "开篇单音旋律与低音延音交织，注意保持指腹垂直避免碰哑相邻空弦。",
+      "副歌和弦跨度较大时提前准备左手拇指支点，确保切换平稳。",
+      "结尾句适当放慢速度做自然渐弱收束。"
+    ]
+  },
+  {
+    "id": "gpop-see-you-again-trench",
+    "slug": "see-you-again-fingerstyle-guitar",
+    "instrument": "guitar",
+    "titleZh": "再见（See You Again 指弹版）",
+    "titleEn": "See You Again (Fingerstyle)",
+    "composer": "维兹·卡利法 & 查理·普斯 Wiz Khalifa & Charlie Puth",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 80,
+    "tempoMarking": "Andante cantabile",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "Bb",
+      "mode": "major",
+      "sharps": -2,
+      "labelZh": "降 B 大调 (2♭)",
+      "labelEn": "B♭ Major (2♭)"
+    },
+    "totalBeats": 212,
+    "noteCount": 819,
+    "description": "《See You Again》另一种紧凑流畅的欧美指弹编配（Trench Fingerstyle 版），层次清晰且抒情饱满。",
+    "techniqueFocus": [
+      "降 B 大调 (2♭)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#a78bfa",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-see-you-again-trench.json",
+    "maxPolyphony": 6,
+    "chordCount": 121,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 90,
+    "names": {
+      "officialZh": "再见（See You Again 指弹版）",
+      "officialEn": "See You Again (Fingerstyle)",
+      "original": "See You Again (Fingerstyle)",
+      "originalLang": "English",
+      "popular": [
+        "See You Again Fingerstyle"
+      ]
+    },
+    "year": "2015",
+    "eraOrStyle": "欧美流行指弹 · Pop Fingerstyle",
+    "detailedIntro": "这版由 Trench Fingerstyle 编配的《See You Again》独奏吉他谱同样忠实于原曲温暖深沉的情绪脉络，共 819 个音符、121 处多弦和弦，在高音歌唱线条与和声填充之间取得轻盈平衡，适合作为进阶指弹演奏曲目与潇潇版对照练习。",
+    "practiceTips": [
+      "主歌分解部分控制拇指低音音量，避免盖过轻柔的高音旋律。",
+      "副歌高音双音注意指尖同步触弦，保证音色通透统一。",
+      "可配合 0.85x 慢速熟悉中段说唱节奏转折后再恢复原速。"
+    ]
+  },
+  {
+    "id": "gpop-perfect-sheeran",
+    "slug": "perfect-ed-sheeran-guitar",
+    "instrument": "guitar",
+    "titleZh": "完美（Perfect）",
+    "titleEn": "Perfect",
+    "composer": "艾德·希兰 Ed Sheeran",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 95,
+    "tempoMarking": "Andante (6/8)",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "Ab",
+      "mode": "major",
+      "sharps": -4,
+      "labelZh": "降 A 大调 (4♭)",
+      "labelEn": "A♭ Major (4♭)"
+    },
+    "totalBeats": 372,
+    "noteCount": 877,
+    "description": "艾德·希兰浪漫三拍/六八拍情歌代表作，绵延温和的分解和弦如华尔兹般缓缓展开。",
+    "techniqueFocus": [
+      "降 A 大调 (4♭)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#34d399",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-perfect-sheeran.json",
+    "maxPolyphony": 4,
+    "chordCount": 150,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "完美（Perfect）",
+      "officialEn": "Perfect",
+      "original": "Perfect",
+      "originalLang": "English",
+      "popular": [
+        "Perfect",
+        "Ed Sheeran",
+        "黄老板"
+      ]
+    },
+    "year": "2017",
+    "eraOrStyle": "欧美原声流行 · Acoustic Ballad",
+    "detailedIntro": "《Perfect》是艾德·希兰 2017 年专辑《÷》中最广为传唱的抒情主打之一，以温柔摇曳的 6/8 拍分解和声打动无数听众。本谱共 877 个音符、150 处多音和弦，完整铺陈舒展的主歌、圆润的副歌与层层推升的桥段情绪。",
+    "practiceTips": [
+      "严格体会 6/8 拍“强-弱-弱-次强-弱-弱”的摇摆律动，切勿弹成僵硬的三连音。",
+      "右手保持均匀柔和的拨弦触面，突出长音旋律的歌唱余韵。",
+      "副歌上行高音区可略微加重无名指力度，凸显浪漫张力。"
+    ]
+  },
+  {
+    "id": "gpop-thinking-out-loud",
+    "slug": "thinking-out-loud-guitar",
+    "instrument": "guitar",
+    "titleZh": "大声思考（Thinking Out Loud）",
+    "titleEn": "Thinking Out Loud",
+    "composer": "艾德·希兰 Ed Sheeran",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 158,
+    "tempoMarking": "Moderato soul",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "major",
+      "sharps": 2,
+      "labelZh": "D 大调 (2♯)",
+      "labelEn": "D Major (2♯)"
+    },
+    "totalBeats": 728,
+    "noteCount": 1319,
+    "description": "艾德·希兰格莱美年度歌曲，以温暖复古的灵魂乐切分节奏与经典四和弦循环闻名。",
+    "techniqueFocus": [
+      "D 大调 (2♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-thinking-out-loud.json",
+    "maxPolyphony": 4,
+    "chordCount": 317,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 93,
+    "names": {
+      "officialZh": "大声思考（Thinking Out Loud）",
+      "officialEn": "Thinking Out Loud",
+      "original": "Thinking Out Loud",
+      "originalLang": "English",
+      "popular": [
+        "Thinking Out Loud",
+        "Ed Sheeran"
+      ]
+    },
+    "year": "2014",
+    "eraOrStyle": "欧美灵魂流行 · Acoustic Soul Pop",
+    "detailedIntro": "《Thinking Out Loud》荣获第 58 届格莱美奖“年度歌曲”，以充满复古灵魂韵味的 D 大调和弦循环成为婚礼与木吉他课堂的常青经典。本谱共 1,319 个音符、317 处和弦，完整还原标志性的前奏扫拨、主歌低音线条以及副歌饱满的和声推进。",
+    "practiceTips": [
+      "注意原曲带有微弱的摇摆切分感，低音与和弦拍点之间要留出自然呼吸。",
+      "在标志性的下行低音过渡处保持左手按弦扎实，避免低音中断。",
+      "曲目长度约四分半钟，副歌重复段注意借助力度层次避免平淡。"
+    ]
+  },
+  {
+    "id": "gpop-senorita",
+    "slug": "senorita-guitar",
+    "instrument": "guitar",
+    "titleZh": "小姐（Señorita）",
+    "titleEn": "Señorita",
+    "composer": "肖恩·蒙德兹 & 卡米拉·卡贝洛 Shawn Mendes & Camila Cabello",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 117,
+    "tempoMarking": "Moderato latino",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "minor",
+      "sharps": 0,
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
+    },
+    "totalBeats": 308,
+    "noteCount": 1057,
+    "description": "肖恩·蒙德兹与卡米拉·卡贝洛的热辣拉丁对唱金曲，标志性 a 小调分解织体与轻快副歌律动。",
+    "techniqueFocus": [
+      "a 小调指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fb7185",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-senorita.json",
+    "maxPolyphony": 4,
+    "chordCount": 331,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 94,
+    "names": {
+      "officialZh": "小姐（Señorita）",
+      "officialEn": "Señorita",
+      "original": "Señorita",
+      "originalLang": "English",
+      "popular": [
+        "Senorita",
+        "Señorita",
+        "Shawn Mendes"
+      ]
+    },
+    "year": "2019",
+    "eraOrStyle": "拉丁流行指弹 · Latin Pop Fingerstyle",
+    "detailedIntro": "《Señorita》由肖恩·蒙德兹（Shawn Mendes）与卡米拉·卡贝洛（Camila Cabello）于 2019 年联袂推出，以迷人的拉丁吉他的分解和弦贯穿全曲。本谱共 1,057 个音符、331 处多弦和弦，轻盈再现清爽的前奏和声、微醺的切分律动与副歌极具穿透力的记忆旋律。",
+    "practiceTips": [
+      "保持右手中低音分解轻巧干脆，切忌拖泥带水。",
+      "切分音前后的短休止用右手指腹轻按消音，拉丁弹性立刻显现。",
+      "左手在把位移动时注意预先瞄准目标品格，保证过渡利落。"
+    ]
+  },
+  {
+    "id": "gpop-yellow-coldplay",
+    "slug": "yellow-coldplay-guitar",
+    "instrument": "guitar",
+    "titleZh": "黄色（Yellow）",
+    "titleEn": "Yellow",
+    "composer": "酷玩乐队 Coldplay",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 87,
+    "tempoMarking": "Moderato rock",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "B",
+      "mode": "major",
+      "sharps": 5,
+      "labelZh": "B 大调 (5♯)",
+      "labelEn": "B Major (5♯)"
+    },
+    "totalBeats": 356,
+    "noteCount": 832,
+    "description": "酷玩乐队成名经典《Yellow》蔡健雅翻唱风格指弹改编，明亮辽阔的开放和声温暖动人。",
+    "techniqueFocus": [
+      "B 大调 (5♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fde047",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-yellow-coldplay.json",
+    "maxPolyphony": 4,
+    "chordCount": 133,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "黄色（Yellow）",
+      "officialEn": "Yellow",
+      "original": "Yellow",
+      "originalLang": "English",
+      "popular": [
+        "Yellow",
+        "Coldplay",
+        "酷玩乐队"
+      ]
+    },
+    "year": "2000",
+    "eraOrStyle": "英伦摇滚指弹 · Britpop Acoustic Fingerstyle",
+    "detailedIntro": "酷玩乐队（Coldplay）2000 年发行的《Yellow》是英伦摇滚史上最具感染力的抒情代表作之一，其宽阔明亮的开放调弦与和声延音尤为适合原声吉他独奏。本谱共 832 个音符、133 处多弦和弦，呈现从轻柔低语到副歌星光绽放的动人层次。",
+    "practiceTips": [
+      "前奏持续延音时尽量保留高音空弦共鸣，营造开阔氛围感。",
+      "副歌阶段逐步放大右手扫拨与旋律力度，拉开强弱对比。",
+      "留意长乐句末尾的换气留白，不要抢拍进入下一段。"
+    ]
+  },
+  {
+    "id": "gpop-fix-you-coldplay",
+    "slug": "fix-you-coldplay-guitar",
+    "instrument": "guitar",
+    "titleZh": "治愈你（Fix You）",
+    "titleEn": "Fix You",
+    "composer": "酷玩乐队 Coldplay（James Bartholomew 改编）",
+    "category": "pop",
+    "difficulty": 7,
+    "difficultyLabel": "7 级",
+    "bpm": 69,
+    "tempoMarking": "Adagio espressivo",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "Eb",
+      "mode": "major",
+      "sharps": -3,
+      "labelZh": "降 E 大调 (3♭)",
+      "labelEn": "E♭ Major (3♭)"
+    },
+    "totalBeats": 284,
+    "noteCount": 2002,
+    "description": "知名指弹家 James Bartholomew 改编版《Fix You》，从静谧祷告般的分解推进至震撼全场的宏大高潮。",
+    "techniqueFocus": [
+      "降 E 大调 (3♭)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#38bdf8",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-fix-you-coldplay.json",
+    "maxPolyphony": 6,
+    "chordCount": 439,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 94,
+    "names": {
+      "officialZh": "治愈你（Fix You）",
+      "officialEn": "Fix You",
+      "original": "Fix You",
+      "originalLang": "Mandarin",
+      "popular": [
+        "Fix You",
+        "Coldplay",
+        "James Bartholomew"
+      ]
+    },
+    "year": "2005",
+    "eraOrStyle": "英伦摇滚指弹 · Concert Fingerstyle Arrangement",
+    "detailedIntro": "酷玩乐队 2005 年疗愈神曲《Fix You》经英国指弹吉他手 James Bartholomew 精心改编后，成为极具舞台感染力的现代指弹保留曲目。本谱完整收录 2,002 个音符与 439 处丰满和弦，忠实呈现前半段空灵克制的管风琴式和声，以及后半段如潮水涌起的高潮爆发力。",
+    "practiceTips": [
+      "全曲动态跨度极大，前两分钟务必压住右手音量，为后半段爆发留足余地。",
+      "高潮段密集和弦切换提前做好左手指型预判，避免音符断裂。",
+      "留意低音声部持续支撑，让高音主旋律如灯光般穿透和声云层。"
+    ]
+  },
+  {
+    "id": "gpop-wonderwall-oasis",
+    "slug": "wonderwall-oasis-guitar",
+    "instrument": "guitar",
+    "titleZh": "奇迹之墙（Wonderwall）",
+    "titleEn": "Wonderwall",
+    "composer": "绿洲乐队 Oasis",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 87,
+    "tempoMarking": "Moderato britpop",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "F#",
+      "mode": "minor",
+      "sharps": 3,
+      "labelZh": "升 F 小调 (3♯)",
+      "labelEn": "F♯ Minor (3♯)"
+    },
+    "totalBeats": 132,
+    "noteCount": 523,
+    "description": "绿洲乐队最具代表性的英伦摇滚经典，标志性固定双指持续高音扫弦伴奏极具辨识度。",
+    "techniqueFocus": [
+      "升 F 小调 (3♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#6ee7b7",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-wonderwall-oasis.json",
+    "maxPolyphony": 4,
+    "chordCount": 128,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "奇迹之墙（Wonderwall）",
+      "officialEn": "Wonderwall",
+      "original": "Wonderwall",
+      "originalLang": "English",
+      "popular": [
+        "Wonderwall",
+        "Oasis",
+        "绿洲乐队"
+      ]
+    },
+    "year": "1995",
+    "eraOrStyle": "英伦摇滚原声 · Britpop Acoustic",
+    "detailedIntro": "绿洲乐队（Oasis）1995 年推出的《Wonderwall》几乎是全球每位吉他学习者的必练曲目，其高音一二弦持续保留音与紧凑切分扫弦独树一帜。本谱采用 L-B-N 指弹独奏改编（523 音、128 处和弦），在单把吉他上清晰融合经典和弦节奏与标志性主旋律。",
+    "practiceTips": [
+      "固定按在高音弦的手指保持稳定放松，仅移动低音根音手指完成流畅换和弦。",
+      "右手把握英伦扫弦特有的推进律动，避免重音落在错误拍点。",
+      "副歌前短暂停顿留白要干脆利落，增强层次冲击力。"
+    ]
+  },
+  {
+    "id": "gpop-counting-stars",
+    "slug": "counting-stars-guitar",
+    "instrument": "guitar",
+    "titleZh": "数星星（Counting Stars）",
+    "titleEn": "Counting Stars",
+    "composer": "共和时代 OneRepublic",
+    "category": "pop",
+    "difficulty": 7,
+    "difficultyLabel": "7 级",
+    "bpm": 122,
+    "tempoMarking": "Allegro moderato",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C#",
+      "mode": "minor",
+      "sharps": 4,
+      "labelZh": "升 C 小调 (4♯)",
+      "labelEn": "C♯ Minor (4♯)"
+    },
+    "totalBeats": 494.5,
+    "noteCount": 1191,
+    "description": "共和时代（OneRepublic）高燃热单完整指弹版，122 BPM 紧凑切分贯穿全曲，动感十足。",
+    "techniqueFocus": [
+      "升 C 小调 (4♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fbbf24",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-counting-stars.json",
+    "maxPolyphony": 6,
+    "chordCount": 168,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 94,
+    "names": {
+      "officialZh": "数星星（Counting Stars）",
+      "officialEn": "Counting Stars",
+      "original": "Counting Stars",
+      "originalLang": "English",
+      "popular": [
+        "Counting Stars",
+        "OneRepublic"
+      ]
+    },
+    "year": "2013",
+    "eraOrStyle": "欧美流行摇滚 · Pop Rock Fingerstyle",
+    "detailedIntro": "《Counting Stars》是共和时代乐队 2013 年在全球横扫榜单的现象级作品，以明快的木吉他切分前奏与不断攀升的副歌张力著称。本谱共 1,191 个音符、168 处多弦和弦，完整涵盖开篇抒情铺垫、标志性四和弦驱动以及热烈饱满的高潮段。",
+    "practiceTips": [
+      "从开篇自由抒情过渡到 122 BPM 固定律动时，用右脚稳住四分拍点。",
+      "快速切分扫拨时手腕保持松弛弹性，切忌僵硬用力。",
+      "低音弦与高音旋律双声部交替处注意颗粒分明。"
+    ]
+  },
+  {
+    "id": "gpop-faded-alan-walker",
+    "slug": "faded-alan-walker-guitar",
+    "instrument": "guitar",
+    "titleZh": "消逝（Faded · Peter Gergely 指弹版）",
+    "titleEn": "Faded",
+    "composer": "艾伦·沃克 Alan Walker（Peter Gergely 改编）",
+    "category": "pop",
+    "difficulty": 7,
+    "difficultyLabel": "7 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato electro",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "minor",
+      "sharps": -3,
+      "labelZh": "c 小调 (3♭)",
+      "labelEn": "C Minor (3♭)"
+    },
+    "totalBeats": 312,
+    "noteCount": 1451,
+    "description": "Alan Walker 全球电音神曲《Faded》（Peter Gergely 经典指弹版），空灵高音旋律与澎湃副歌兼备。",
+    "techniqueFocus": [
+      "c 小调 (3♭)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#38bdf8",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-faded-alan-walker.json",
+    "maxPolyphony": 5,
+    "chordCount": 377,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "消逝（Faded · Peter Gergely 指弹版）",
+      "officialEn": "Faded",
+      "original": "Faded",
+      "originalLang": "English",
+      "popular": [
+        "Faded",
+        "Alan Walker",
+        "Peter Gergely"
+      ]
+    },
+    "year": "2015",
+    "eraOrStyle": "电音指弹改编 · Electronic Fingerstyle",
+    "detailedIntro": "挪威制作人艾伦·沃克（Alan Walker）的《Faded》以空灵深邃的旋律风靡全球，而匈牙利指弹大神 Peter Gergely 的木吉他改编更是被广泛翻弹的教科书版本。本谱共 1,451 个音符、377 处和弦，精致还原标志性前奏琶音、清冷主歌与极具冲击力的电音 Drop 旋律。",
+    "practiceTips": [
+      "前奏高音旋律轻盈晶莹，右手靠向指板末端触弦可获得更空灵柔美的音色。",
+      "进入副歌 Drop 段后转为饱满有力的低音支撑与清晰高音领奏。",
+      "高把位最高音达 C#6，换把时目光提前锁定目标品格。"
+    ]
+  },
+  {
+    "id": "gpop-faded-xiaoxiao",
+    "slug": "faded-fingerstyle-guitar",
+    "instrument": "guitar",
+    "titleZh": "消逝（Faded · 潇潇指弹版）",
+    "titleEn": "Faded (Fingerstyle)",
+    "composer": "艾伦·沃克 Alan Walker",
+    "category": "pop",
+    "difficulty": 8,
+    "difficultyLabel": "8 级",
+    "bpm": 90,
+    "tempoMarking": "Moderato espressivo",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "minor",
+      "sharps": 0,
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
+    },
+    "totalBeats": 288,
+    "noteCount": 2213,
+    "description": "国内人气指弹改编版《Faded》（潇潇版），全曲高达 2,213 音与 526 处丰满和弦，声部层次极其立体。",
+    "techniqueFocus": [
+      "a 小调指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#818cf8",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-faded-xiaoxiao.json",
+    "maxPolyphony": 6,
+    "chordCount": 526,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 89,
+    "names": {
+      "officialZh": "消逝（Faded · 潇潇指弹版）",
+      "officialEn": "Faded (Fingerstyle)",
+      "original": "Faded (Fingerstyle)",
+      "originalLang": "English",
+      "popular": [
+        "Faded 潇潇",
+        "Alan Walker"
+      ]
+    },
+    "year": "2015",
+    "eraOrStyle": "华语圈热门指弹 · Fingerstyle Cover",
+    "detailedIntro": "这版由陈潇潇改编的《Faded》指弹独奏以极为丰满的织体著称，共收录 2,213 个音符、526 处多弦和弦（含完整六弦和弦）。相较于清爽空灵的 Peter Gergely 版，本版在伴奏推进与节奏律动上更富张力，两版可对照学习不同指弹编配思路。",
+    "practiceTips": [
+      "密实和弦段落中注意区分主旋律音与填充伴奏音的触弦力度。",
+      "副歌连续八分与十六分交替节奏保持右手手腕弹性放松。",
+      "曲谱音符密度较高，建议分段拆解慢练后再整曲连贯演奏。"
+    ]
+  },
+  {
+    "id": "gpop-all-of-me",
+    "slug": "all-of-me-john-legend-guitar",
+    "instrument": "guitar",
+    "titleZh": "全部的我（All of Me）",
+    "titleEn": "All of Me",
+    "composer": "约翰·传奇 John Legend",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 126,
+    "tempoMarking": "Andante cantabile",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "F",
+      "mode": "minor",
+      "sharps": -4,
+      "labelZh": "f 小调 (4♭)",
+      "labelEn": "F Minor (4♭)"
+    },
+    "totalBeats": 573,
+    "noteCount": 1299,
+    "description": "约翰·传奇献给妻子的浪漫钢琴情歌指弹版，细腻再现深沉和弦进行与温柔副歌线条。",
+    "techniqueFocus": [
+      "f 小调 (4♭)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#f59e0b",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-all-of-me.json",
+    "maxPolyphony": 6,
+    "chordCount": 218,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 94,
+    "names": {
+      "officialZh": "全部的我（All of Me）",
+      "officialEn": "All of Me",
+      "original": "All of Me",
+      "originalLang": "English",
+      "popular": [
+        "All of Me",
+        "John Legend"
+      ]
+    },
+    "year": "2013",
+    "eraOrStyle": "欧美抒情流行 · Pop Ballad Fingerstyle",
+    "detailedIntro": "《All of Me》是约翰·传奇（John Legend）2013 年全球冠军抒情单曲，以真挚动人的钢琴伴奏和优美副歌闻名世界。本谱共 1,299 个音符、218 处和弦，在独奏木吉他上完整还原前奏分解和声、低回主歌与极具包容感的高音副歌。",
+    "practiceTips": [
+      "抒情慢板曲目极重余音连贯，左手抬指换和弦要贴弦轻移、无缝衔接。",
+      "副歌长线条高音注意均匀控制音量起伏，营造呼吸感。",
+      "多声部六弦和弦避免用力过猛造成打品杂音。"
+    ]
+  },
+  {
+    "id": "gpop-a-thousand-years",
+    "slug": "a-thousand-years-guitar",
+    "instrument": "guitar",
+    "titleZh": "千年之恋（A Thousand Years · 郑成河指弹）",
+    "titleEn": "A Thousand Years",
+    "composer": "克里斯蒂娜·佩里 Christina Perri（郑成河改编）",
+    "category": "ost",
+    "difficulty": 7,
+    "difficultyLabel": "7 级",
+    "bpm": 142,
+    "tempoMarking": "Andante (6/8)",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "Bb",
+      "mode": "major",
+      "sharps": -2,
+      "labelZh": "降 B 大调 (2♭)",
+      "labelEn": "B♭ Major (2♭)"
+    },
+    "totalBeats": 675,
+    "noteCount": 1679,
+    "description": "《暮光之城》经典插曲，郑成河（Sungha Jung）经典指弹编配，温柔浪漫且和弦丰满。",
+    "techniqueFocus": [
+      "降 B 大调 (2♭)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fb923c",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-a-thousand-years.json",
+    "maxPolyphony": 6,
+    "chordCount": 519,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 96,
+    "names": {
+      "officialZh": "千年之恋（A Thousand Years · 郑成河指弹）",
+      "officialEn": "A Thousand Years",
+      "original": "A Thousand Years",
+      "originalLang": "English",
+      "popular": [
+        "A Thousand Years",
+        "Sungha Jung",
+        "郑成河",
+        "暮光之城"
+      ]
+    },
+    "year": "2011",
+    "eraOrStyle": "电影原声指弹 · Film OST Fingerstyle",
+    "detailedIntro": "《A Thousand Years》因电影《暮光之城：破晓》成为全球婚礼与抒情演奏的常青名曲，韩国指弹天才郑成河（Sungha Jung）的改编版本更以其清澈优雅的声部设计备受推崇。本谱完整收录 1,679 个音符与 519 处多弦和弦，再现如微风拂面般的 6/8 拍流动感。",
+    "practiceTips": [
+      "抓住 6/8 拍细腻摇曳的重音分布，让伴奏始终如流水般温和推进。",
+      "右手高音旋律指法保持稳定，使歌唱声部清晰浮现于分解和弦之上。",
+      "反复段可微调右手靠弦与钩弦力度变化，演绎细腻情感层次。"
+    ]
+  },
+  {
+    "id": "gpop-someone-like-you",
+    "slug": "someone-like-you-guitar",
+    "instrument": "guitar",
+    "titleZh": "如你一般的人（Someone Like You）",
+    "titleEn": "Someone Like You",
+    "composer": "阿黛尔 Adele",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 68,
+    "tempoMarking": "Adagio espressivo",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "major",
+      "sharps": 3,
+      "labelZh": "A 大调 (3♯)",
+      "labelEn": "A Major (3♯)"
+    },
+    "totalBeats": 374,
+    "noteCount": 1588,
+    "description": "阿黛尔经典催泪情歌指弹改编，完整还原标志性流动分解伴奏与穿透灵魂的高音副歌。",
+    "techniqueFocus": [
+      "A 大调 (3♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#60a5fa",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-someone-like-you.json",
+    "maxPolyphony": 4,
+    "chordCount": 161,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 94,
+    "names": {
+      "officialZh": "如你一般的人（Someone Like You）",
+      "officialEn": "Someone Like You",
+      "original": "Someone Like You",
+      "originalLang": "English",
+      "popular": [
+        "Someone Like You",
+        "Adele",
+        "阿黛尔"
+      ]
+    },
+    "year": "2011",
+    "eraOrStyle": "欧美抒情流行 · Pop Ballad Fingerstyle",
+    "detailedIntro": "阿黛尔（Adele）2011 年发行的《Someone Like You》以十六分流动钢琴伴奏与极具穿透力的人声震撼乐坛。本谱共 1,588 个音符、161 处和弦，在独奏吉他上细腻再现标志性的连续流动分解音型与副歌澎湃倾诉感。",
+    "practiceTips": [
+      "连续分解伴奏保持音量轻匀平稳，切忌把每一个伴奏音都弹成重音。",
+      "主歌向副歌推进时渐强呼吸要自然，副歌高音干净透亮。",
+      "左手转换时留意保持相邻空弦的自然延音。"
+    ]
+  },
+  {
+    "id": "gpop-creep-radiohead",
+    "slug": "creep-radiohead-guitar",
+    "instrument": "guitar",
+    "titleZh": "怪胎（Creep）",
+    "titleEn": "Creep",
+    "composer": "电台司令 Radiohead",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 92,
+    "tempoMarking": "Moderato rock",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "G",
+      "mode": "major",
+      "sharps": 1,
+      "labelZh": "G 大调 (1♯)",
+      "labelEn": "G Major (1♯)"
+    },
+    "totalBeats": 192,
+    "noteCount": 812,
+    "description": "电台司令（Radiohead）传世代表作，经典的 G-B-C-Cm 循环和声极具戏剧张力与辨识度。",
+    "techniqueFocus": [
+      "G 大调 (1♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#a78bfa",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-creep-radiohead.json",
+    "maxPolyphony": 6,
+    "chordCount": 210,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 93,
+    "names": {
+      "officialZh": "怪胎（Creep）",
+      "officialEn": "Creep",
+      "original": "Creep",
+      "originalLang": "English",
+      "popular": [
+        "Creep",
+        "Radiohead"
+      ]
+    },
+    "year": "1992",
+    "eraOrStyle": "另类摇滚经典 · Alternative Rock",
+    "detailedIntro": "《Creep》是英国乐队电台司令（Radiohead）1992 年的成名代表作，标志性的 G-B-C-Cm 大调转小调和弦进行充满忧郁脆弱与爆发力并存的魅力。本谱共 812 个音符、210 处和弦，完整收录从轻柔分解到高潮强力和弦的层次演变。",
+    "practiceTips": [
+      "主歌分解部分克制轻柔，凸显 C 转 Cm 时那抹标志性的忧伤色彩变化。",
+      "副歌阶段果断加大和弦扫拨力度，拉满情绪张力。",
+      "横按和弦转换时保持拇指居中省力发力。"
+    ]
+  },
+  {
+    "id": "gpop-wake-me-up-september",
+    "slug": "wake-me-up-when-september-ends-guitar",
+    "instrument": "guitar",
+    "titleZh": "九月结束叫醒我（Wake Me Up When September Ends）",
+    "titleEn": "Wake Me Up When September Ends",
+    "composer": "绿日乐队 Green Day",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 105,
+    "tempoMarking": "Moderato rock",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "G",
+      "mode": "major",
+      "sharps": 1,
+      "labelZh": "G 大调 (1♯)",
+      "labelEn": "G Major (1♯)"
+    },
+    "totalBeats": 300,
+    "noteCount": 1351,
+    "description": "绿日乐队经典怀旧名曲，清澈动人的开篇 G 大调分解音型堪称木吉他必弹前奏。",
+    "techniqueFocus": [
+      "G 大调 (1♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#34d399",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-wake-me-up-september.json",
+    "maxPolyphony": 4,
+    "chordCount": 369,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 92,
+    "names": {
+      "officialZh": "九月结束叫醒我（Wake Me Up When September Ends）",
+      "officialEn": "Wake Me Up When September Ends",
+      "original": "Wake Me Up When September Ends",
+      "originalLang": "English",
+      "popular": [
+        "Wake Me Up When September Ends",
+        "Green Day"
+      ]
+    },
+    "year": "2005",
+    "eraOrStyle": "流行朋克原声 · Acoustic Pop Punk",
+    "detailedIntro": "绿日乐队（Green Day）2005 年专辑《American Idiot》中的《Wake Me Up When September Ends》以极具怀旧气息的开篇木吉他分解闻名全球。本谱共 1,351 个音符、369 处多音和弦，完整记录从轻柔前奏到情绪饱满副歌的全程演变。",
+    "practiceTips": [
+      "前奏分解音型保持颗粒晶莹均匀，尤其留意低音根音逐级下行时的连贯性。",
+      "中段转为扫弦推进时注意控制右手手腕角度，音色温暖不刺耳。",
+      "结尾余音自然渐弱收束。"
+    ]
+  },
+  {
+    "id": "gpop-sweet-child-o-mine",
+    "slug": "sweet-child-o-mine-guitar",
+    "instrument": "guitar",
+    "titleZh": "甜心宝贝（Sweet Child O' Mine）",
+    "titleEn": "Sweet Child O' Mine",
+    "composer": "枪炮与玫瑰 Guns N' Roses",
+    "category": "pop",
+    "difficulty": 8,
+    "difficultyLabel": "8 级",
+    "bpm": 125,
+    "tempoMarking": "Allegro rock",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "major",
+      "sharps": 2,
+      "labelZh": "D 大调 (2♯)",
+      "labelEn": "D Major (2♯)"
+    },
+    "totalBeats": 766,
+    "noteCount": 2800,
+    "description": "枪炮与玫瑰传世神作，摇滚史上最著名的前奏跨弦 Riff 与丰满节奏/独奏交织呈现。",
+    "techniqueFocus": [
+      "D 大调 (2♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fb7185",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-sweet-child-o-mine.json",
+    "maxPolyphony": 6,
+    "chordCount": 685,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 94,
+    "names": {
+      "officialZh": "甜心宝贝（Sweet Child O' Mine）",
+      "officialEn": "Sweet Child O' Mine",
+      "original": "Sweet Child O' Mine",
+      "originalLang": "English",
+      "popular": [
+        "Sweet Child O Mine",
+        "Guns N Roses"
+      ]
+    },
+    "year": "1987",
+    "eraOrStyle": "经典硬摇滚 · Classic Rock Guitar",
+    "detailedIntro": "《Sweet Child O’ Mine》是枪炮与玫瑰（Guns N’ Roses）1987 年的经典冠军单曲，Slash 的标志性跨弦前奏乐句被誉为摇滚史上最具辨识度的吉他 Riff。本谱共 2,800 个音符、685 处和弦，完整再现高难度前奏、热辣副歌与酣畅淋漓的独奏推进。",
+    "practiceTips": [
+      "开篇跨弦 Riff 注意左手按弦位置准确且避免多余共振杂音。",
+      "高速连续八分音符建议先以 0.75x 慢速锤炼右手拨弦均匀度。",
+      "副歌与 Solo 衔接段保持节拍器般精准的推进感。"
+    ]
+  },
+  {
+    "id": "gpop-my-heart-will-go-on",
+    "slug": "my-heart-will-go-on-guitar",
+    "instrument": "guitar",
+    "titleZh": "我心永恒（My Heart Will Go On）",
+    "titleEn": "My Heart Will Go On",
+    "composer": "席琳·狄翁 Celine Dion（泰坦尼克号）",
+    "category": "ost",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 99,
+    "tempoMarking": "Moderato cantabile",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "E",
+      "mode": "major",
+      "sharps": 4,
+      "labelZh": "E 大调 (4♯)",
+      "labelEn": "E Major (4♯)"
+    },
+    "totalBeats": 336,
+    "noteCount": 474,
+    "description": "电影《泰坦尼克号》永恒主题曲《我心永恒》，宽广深情的旋律线在吉他独奏中娓娓道来。",
+    "techniqueFocus": [
+      "E 大调 (4♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#38bdf8",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-my-heart-will-go-on.json",
+    "maxPolyphony": 4,
+    "chordCount": 34,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "我心永恒（My Heart Will Go On）",
+      "officialEn": "My Heart Will Go On",
+      "original": "My Heart Will Go On",
+      "originalLang": "English",
+      "popular": [
+        "My Heart Will Go On",
+        "Titanic",
+        "泰坦尼克号"
+      ]
+    },
+    "year": "1997",
+    "eraOrStyle": "电影原声经典 · Film OST",
+    "detailedIntro": "由席琳·狄翁献唱的《My Heart Will Go On》是 1997 年电影《泰坦尼克号》主题曲，斩获奥斯卡最佳原创歌曲。本谱共 474 个音符、34 处和弦，保留经典宽广旋律线条与抒情推进感，适合练习歌唱性长音与细腻揉弦表达。",
+    "practiceTips": [
+      "长音旋律适当加入细腻自然揉弦，模仿人声与爱尔兰笛的婉转韵味。",
+      "副歌高音保持连贯气息感，避免断句过碎。",
+      "弱起进入副歌时略做渐强推进，营造宏大电影画面感。"
+    ]
+  },
+  {
+    "id": "gpop-lemon-yonezu",
+    "slug": "lemon-yonezu-guitar",
+    "instrument": "guitar",
+    "titleZh": "Lemon（非自然死亡主题曲）",
+    "titleEn": "Lemon",
+    "composer": "米津玄师 Kenshi Yonezu",
+    "category": "pop",
+    "difficulty": 6,
+    "difficultyLabel": "6 级",
+    "bpm": 87,
+    "tempoMarking": "Andante cantabile",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "E",
+      "mode": "major",
+      "sharps": 4,
+      "labelZh": "E 大调 (4♯)",
+      "labelEn": "E Major (4♯)"
+    },
+    "totalBeats": 436,
+    "noteCount": 712,
+    "description": "米津玄师现象级日剧《非自然死亡》主题曲完整指弹版，忧郁隽永且节奏极富现代感。",
+    "techniqueFocus": [
+      "E 大调 (4♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fde047",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-lemon-yonezu.json",
+    "maxPolyphony": 5,
+    "chordCount": 169,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 95,
+    "names": {
+      "officialZh": "Lemon（非自然死亡主题曲）",
+      "officialEn": "Lemon",
+      "original": "Lemon",
+      "originalLang": "English",
+      "popular": [
+        "Lemon",
+        "米津玄师",
+        "非自然死亡"
+      ]
+    },
+    "year": "2018",
+    "eraOrStyle": "日剧原声指弹 · J-Pop OST Fingerstyle",
+    "detailedIntro": "米津玄师 2018 年创作的《Lemon》是高分日剧《非自然死亡》的主题曲，成为日本乐坛极具代表性的金曲。本谱共 712 个音符、169 处多弦和弦，完整再现标志性的开篇动机、充满切分色彩的主歌线条与极具记忆点的副歌高潮。",
+    "practiceTips": [
+      "注意主歌里微妙的后半拍切分音，保持拍点稳健不抢拍。",
+      "副歌高音进入时轻柔拉开力度对比，保留原曲克制而深沉的忧伤感。",
+      "左手换和弦尽量减少手指滑擦声，保持干净清澈的现代音色。"
+    ]
+  },
+  {
+    "id": "gpop-unravel-guitar",
+    "slug": "unravel-tokyo-ghoul-guitar",
+    "instrument": "guitar",
+    "titleZh": "Unravel（东京食尸鬼 · Steven Law 指弹）",
+    "titleEn": "Unravel",
+    "composer": "TK from 凛として時雨（Steven Law 改编）",
+    "category": "ost",
+    "difficulty": 8,
+    "difficultyLabel": "8 级",
+    "bpm": 135,
+    "tempoMarking": "Allegro dramatico",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "G",
+      "mode": "minor",
+      "sharps": -2,
+      "labelZh": "g 小调 (2♭)",
+      "labelEn": "G Minor (2♭)"
+    },
+    "totalBeats": 240,
+    "noteCount": 659,
+    "description": "《东京食尸鬼》震撼片头曲《Unravel》Steven Law 指弹版，从静谧轻吟直击疾风骤雨般的副歌。",
+    "techniqueFocus": [
+      "g 小调 (2♭)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fb7185",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-unravel-guitar.json",
+    "maxPolyphony": 5,
+    "chordCount": 164,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 94,
+    "names": {
+      "officialZh": "Unravel（东京食尸鬼 · Steven Law 指弹）",
+      "officialEn": "Unravel",
+      "original": "Unravel",
+      "originalLang": "English",
+      "popular": [
+        "Unravel",
+        "东京食尸鬼",
+        "Steven Law"
+      ]
+    },
+    "year": "2014",
+    "eraOrStyle": "动漫原声指弹 · Anime OST Fingerstyle",
+    "detailedIntro": "由 TK from 凛として時雨创作演唱的《Unravel》是人气动漫《东京食尸鬼》的标志性片头曲，深受全球指弹乐手喜爱。本谱采用 Steven Law 经典指弹改编，共 659 个音符、164 处多音和弦，精准呈现开篇寂寥的清唱式独奏与骤然爆发的高速副歌。",
+    "practiceTips": [
+      "开篇“教えてよ”慢段极度轻柔空灵，紧接着速度骤提形成强烈戏剧反差。",
+      "副歌连续切分与高把位跨越先以 0.7x 速度分解练熟指型。",
+      "保持右手拨弦干脆利落，凸显摇滚动漫曲特有的锋利颗粒感。"
+    ]
+  },
+  {
+    "id": "gpop-senbonzakura",
+    "slug": "senbonzakura-guitar",
+    "instrument": "guitar",
+    "titleZh": "千本樱（Senbonzakura · 武士桑指弹）",
+    "titleEn": "Senbonzakura",
+    "composer": "黑兔P Kurousa-P（武士桑改编）",
+    "category": "ost",
+    "difficulty": 9,
+    "difficultyLabel": "9 级",
+    "bpm": 154,
+    "tempoMarking": "Allegro vivace",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "D",
+      "mode": "minor",
+      "sharps": -1,
+      "labelZh": "d 小调 (1♭)",
+      "labelEn": "D Minor (1♭)"
+    },
+    "totalBeats": 404,
+    "noteCount": 1531,
+    "description": "武士桑（Osamuraisan）超人气《千本樱》完整指弹改编，154 BPM 疾驰旋律与磅礴和声燃爆全场。",
+    "techniqueFocus": [
+      "d 小调 (1♭)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#f472b6",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-senbonzakura.json",
+    "maxPolyphony": 6,
+    "chordCount": 342,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 93,
+    "names": {
+      "officialZh": "千本樱（Senbonzakura · 武士桑指弹）",
+      "officialEn": "Senbonzakura",
+      "original": "Senbonzakura",
+      "originalLang": "English",
+      "popular": [
+        "千本樱",
+        "Senbonzakura",
+        "武士桑"
+      ]
+    },
+    "year": "2011",
+    "eraOrStyle": "动漫/V家指弹 · Vocaloid Fingerstyle",
+    "detailedIntro": "黑兔P创作的《千本樱》（Senbonzakura）经日本传奇原声吉他手武士桑（Osamuraisan）改编后，成为指弹界最具爆发力的代表作之一。本谱共 1,531 个音符、342 处多弦和弦（含六弦丰满和弦，最高音达 E6），以 154 BPM 的疾风速度再现绚烂和风旋律。",
+    "practiceTips": [
+      "154 BPM 高速段落务必先在 0.65x–0.8x 速度下练稳左右手同步协调。",
+      "左手跨把位滑音与高音区（直至 24 品范围）提前做好视觉预瞄。",
+      "注意控制右手击弦与扫拨音量，避免高速中丢失主旋律线条。"
+    ]
+  },
+  {
+    "id": "gpop-letter-song",
+    "slug": "letter-song-guitar",
+    "instrument": "guitar",
+    "titleZh": "致十年后的我（Letter Song）",
+    "titleEn": "Letter Song",
+    "composer": "doriko（初音未来）",
+    "category": "ost",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 84,
+    "tempoMarking": "Andante cantabile",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "major",
+      "sharps": 3,
+      "labelZh": "A 大调 (3♯)",
+      "labelEn": "A Major (3♯)"
+    },
+    "totalBeats": 311.5,
+    "noteCount": 638,
+    "description": "doriko 治愈名曲《致十年后的我（Letter Song）》指弹独奏，温柔澄澈如给未来自己的信。",
+    "techniqueFocus": [
+      "A 大调 (3♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#6ee7b7",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-letter-song.json",
+    "maxPolyphony": 4,
+    "chordCount": 65,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 87,
+    "names": {
+      "officialZh": "致十年后的我（Letter Song）",
+      "officialEn": "Letter Song",
+      "original": "Letter Song",
+      "originalLang": "English",
+      "popular": [
+        "Letter Song",
+        "致十年后的我"
+      ]
+    },
+    "year": "2008",
+    "eraOrStyle": "治愈系指弹 · Vocaloid Ballad Fingerstyle",
+    "detailedIntro": "《Letter Song（致十年后的我）》是 doriko 创作的经典治愈系 Vocaloid 歌曲，以真挚温暖的歌词与清亮优美的旋律伴随无数乐迷成长。本谱共 638 个音符、65 处和弦，以通透的分解和声勾勒出轻柔怀旧的叙事氛围。",
+    "practiceTips": [
+      "全曲强弱柔和连贯，保持右手指尖饱满圆润的触弦音色。",
+      "长句尾音适当延音留白，体现“写信低语”般的细腻情绪。",
+      "副歌和声切换提前预留指位，维持平稳流水感。"
+    ]
+  },
+  {
+    "id": "gpop-ceng-jing-de-ni",
+    "slug": "ceng-jing-de-ni-guitar",
+    "instrument": "guitar",
+    "titleZh": "曾经的你",
+    "titleEn": "The Former You",
+    "composer": "许巍 Xu Wei",
+    "category": "pop",
+    "difficulty": 8,
+    "difficultyLabel": "8 级",
+    "bpm": 76,
+    "tempoMarking": "Moderato rock",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "G",
+      "mode": "major",
+      "sharps": 1,
+      "labelZh": "G 大调 (1♯)",
+      "labelEn": "G Major (1♯)"
+    },
+    "totalBeats": 356,
+    "noteCount": 3238,
+    "description": "许巍传世摇滚民谣《曾经的你》完整版，3,238 个饱满音符再现洒脱自由的青春旅途。",
+    "techniqueFocus": [
+      "G 大调 (1♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fb923c",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-ceng-jing-de-ni.json",
+    "maxPolyphony": 6,
+    "chordCount": 873,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 93,
+    "names": {
+      "officialZh": "曾经的你",
+      "officialEn": "The Former You",
+      "original": "The Former You",
+      "originalLang": "Mandarin",
+      "popular": [
+        "曾经的你",
+        "许巍"
+      ]
+    },
+    "year": "2004",
+    "eraOrStyle": "华语摇滚民谣 · Chinese Rock & Folk",
+    "detailedIntro": "许巍 2004 年发行的《曾经的你》是华语摇滚民谣史上最具传唱度的经典之一，醇厚的木吉他节奏与开阔旋律唱尽无数人的青春行囊。本谱共 3,238 个音符、873 处丰满和弦，忠实还原全曲热烈的节奏驱动、主歌叙事与酣畅副歌。",
+    "practiceTips": [
+      "全曲节奏密度较高，扫拨时保持手腕松弛有弹性，忌死板僵硬。",
+      "抓住标志性切分重音，展现许巍作品特有的洒脱辽阔感。",
+      "练习副歌大横按转换时注意放松虎口肌肉以支撑整曲耐力。"
+    ]
+  },
+  {
+    "id": "gpop-lan-lian-hua",
+    "slug": "lan-lian-hua-guitar",
+    "instrument": "guitar",
+    "titleZh": "蓝莲花",
+    "titleEn": "Blue Lotus",
+    "composer": "许巍 Xu Wei",
+    "category": "pop",
+    "difficulty": 8,
+    "difficultyLabel": "8 级",
+    "bpm": 82,
+    "tempoMarking": "Moderato rock",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "minor",
+      "sharps": 0,
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
+    },
+    "totalBeats": 386,
+    "noteCount": 3247,
+    "description": "许巍灵魂代表作《蓝莲花》完整版，3,247 个音符呈现“没有什么能够阻挡”的磅礴信念。",
+    "techniqueFocus": [
+      "a 小调指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#60a5fa",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-lan-lian-hua.json",
+    "maxPolyphony": 6,
+    "chordCount": 805,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 93,
+    "names": {
+      "officialZh": "蓝莲花",
+      "officialEn": "Blue Lotus",
+      "original": "Blue Lotus",
+      "originalLang": "Mandarin",
+      "popular": [
+        "蓝莲花",
+        "许巍"
+      ]
+    },
+    "year": "2002",
+    "eraOrStyle": "华语摇滚经典 · Chinese Classic Rock",
+    "detailedIntro": "《蓝莲花》收录于许巍 2002 年专辑《时光·漫步》，凭借澄澈坚定的人声与层层推进的吉他声浪成为无数吉他手的梦想曲目。本谱共 3,247 个音符、805 处丰满和弦，完整收录经典的切分节奏推进与激昂间奏独奏段落。",
+    "practiceTips": [
+      "前奏至主歌阶段逐步累加力度，保持节奏如行进般沉稳有力。",
+      "间奏吉他旋律段注意推弦与滑音的歌唱感，干净利落不拖拍。",
+      "全曲时长约四分半，注意科学分配右手体力与强弱层次。"
+    ]
+  },
+  {
+    "id": "gpop-an-he-qiao",
+    "slug": "an-he-qiao-guitar",
+    "instrument": "guitar",
+    "titleZh": "安和桥",
+    "titleEn": "Anhe Bridge",
+    "composer": "宋冬野 Song Dongye",
+    "category": "pop",
+    "difficulty": 4,
+    "difficultyLabel": "4 级",
+    "bpm": 66,
+    "tempoMarking": "Adagio folk",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "C",
+      "mode": "major",
+      "sharps": 0,
+      "labelZh": "C 大调",
+      "labelEn": "C Major"
+    },
+    "totalBeats": 224,
+    "noteCount": 511,
+    "description": "宋冬野代表作《安和桥》，朴实沉静的低音行进与怀旧旋律娓娓诉说旧日北京记忆。",
+    "techniqueFocus": [
+      "C 大调指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#fbbf24",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-an-he-qiao.json",
+    "maxPolyphony": 2,
+    "chordCount": 67,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 93,
+    "names": {
+      "officialZh": "安和桥",
+      "officialEn": "Anhe Bridge",
+      "original": "Anhe Bridge",
+      "originalLang": "Mandarin",
+      "popular": [
+        "安和桥",
+        "宋冬野"
+      ]
+    },
+    "year": "2013",
+    "eraOrStyle": "华语城市民谣 · Chinese Urban Folk",
+    "detailedIntro": "《安和桥》是民谣歌手宋冬野 2013 年的经典作品，以醇厚质朴的原声吉他分解开场，深情回忆外婆与逝去岁月。本谱共 511 个音符、67 处和弦，节奏舒缓沉静，非常适合初学者到进阶乐手锤炼稳健呼吸与干净触弦。",
+    "practiceTips": [
+      "慢板民谣贵在“稳”与“净”，每个低音根音都应清晰扎实落地。",
+      "右手拨弦略靠音孔中心，使整体木质感温润厚实。",
+      "副歌前短暂停顿保持自然静谧感。"
+    ]
+  },
+  {
+    "id": "gpop-hua-hai",
+    "slug": "hua-hai-guitar",
+    "instrument": "guitar",
+    "titleZh": "花海",
+    "titleEn": "Ocean of Flowers",
+    "composer": "周杰伦 Jay Chou",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 72,
+    "tempoMarking": "Andante cantabile",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "major",
+      "sharps": 3,
+      "labelZh": "A 大调 (3♯)",
+      "labelEn": "A Major (3♯)"
+    },
+    "totalBeats": 362,
+    "noteCount": 912,
+    "description": "周杰伦 2008 年经典抒情慢歌《花海》指弹版，A 大调宽阔旋律洋溢温柔怀念。",
+    "techniqueFocus": [
+      "A 大调 (3♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#f472b6",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-hua-hai.json",
+    "maxPolyphony": 4,
+    "chordCount": 113,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 92,
+    "names": {
+      "officialZh": "花海",
+      "officialEn": "Ocean of Flowers",
+      "original": "Ocean of Flowers",
+      "originalLang": "Mandarin",
+      "popular": [
+        "花海",
+        "周杰伦"
+      ]
+    },
+    "year": "2008",
+    "eraOrStyle": "华语流行指弹 · Mandopop Fingerstyle",
+    "detailedIntro": "《花海》收录于周杰伦 2008 年专辑《魔杰座》，以浪漫唯美的吉他前奏与层层舒展的高音副歌深受听众喜爱。本谱共 912 个音符、113 处和弦，完整再现清爽悦耳的前奏琶音、绵密低回的主歌与动人心弦的副歌线条。",
+    "practiceTips": [
+      "前奏分解保持通透圆润，让相邻琴弦自然叠加出温暖和声光晕。",
+      "副歌高音切换注意左手连贯过渡，切忌按音断开。",
+      "可尝试在重复段微调触弦明暗度，打造富有画面感的尾奏。"
+    ]
+  },
+  {
+    "id": "gpop-yi-lu-xiang-bei",
+    "slug": "yi-lu-xiang-bei-guitar",
+    "instrument": "guitar",
+    "titleZh": "一路向北",
+    "titleEn": "All the Way North",
+    "composer": "周杰伦 Jay Chou",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 74,
+    "tempoMarking": "Andante espressivo",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "E",
+      "mode": "minor",
+      "sharps": 1,
+      "labelZh": "e 小调 (1♯)",
+      "labelEn": "E Minor (1♯)"
+    },
+    "totalBeats": 324,
+    "noteCount": 816,
+    "description": "周杰伦为电影《头文字 D》创作的经典插曲指弹版，清冷哀婉的旋律令人回味无穷。",
+    "techniqueFocus": [
+      "e 小调 (1♯)指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#38bdf8",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-yi-lu-xiang-bei.json",
+    "maxPolyphony": 4,
+    "chordCount": 147,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 92,
+    "names": {
+      "officialZh": "一路向北",
+      "officialEn": "All the Way North",
+      "original": "All the Way North",
+      "originalLang": "Mandarin",
+      "popular": [
+        "一路向北",
+        "周杰伦",
+        "头文字D"
+      ]
+    },
+    "year": "2005",
+    "eraOrStyle": "华语电影原声指弹 · Mandopop OST",
+    "detailedIntro": "《一路向北》是周杰伦为 2005 年电影《头文字 D》创作的经典插曲，清冷寂寥的前奏吉他与副歌浓郁的情感倾诉令人难以忘怀。本谱采用必弹吉他完整指弹改编，共 816 个音符、147 处和弦，在标准六弦吉他上细腻复刻原曲的公路孤独意境。",
+    "practiceTips": [
+      "开篇清冷主音适度克制力度，体现暮色公路行驶般的空寂感。",
+      "副歌部分保持左手根音持续稳固，突出上方旋律线的起伏呼吸。",
+      "尾奏渐慢淡出时留意每根弦自然衰弱的层次平衡。"
+    ]
+  },
+  {
+    "id": "gpop-qi-yue-shang",
+    "slug": "qi-yue-shang-guitar",
+    "instrument": "guitar",
+    "titleZh": "七月上",
+    "titleEn": "On July",
+    "composer": "Jam（阿敬）",
+    "category": "pop",
+    "difficulty": 5,
+    "difficultyLabel": "5 级",
+    "bpm": 78,
+    "tempoMarking": "Andante folk",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "keySignature": {
+      "tonic": "A",
+      "mode": "minor",
+      "sharps": 0,
+      "labelZh": "a 小调",
+      "labelEn": "A Minor"
+    },
+    "totalBeats": 200,
+    "noteCount": 565,
+    "description": "独立音乐人 Jam 代表作《七月上》，轻快洒脱的旋律与民谣扫拨极具夏日青春气息。",
+    "techniqueFocus": [
+      "a 小调指型与和弦流畅衔接",
+      "主旋律高音线条与低音伴奏层次分离",
+      "原版速度下的右手拨弦与扫拨律动控制"
+    ],
+    "accentColor": "#34d399",
+    "previewNotes": [],
+    "scoreUrl": "/guitar-scores/gpop-qi-yue-shang.json",
+    "maxPolyphony": 5,
+    "chordCount": 85,
+    "sourceRepo": "jitashe.org",
+    "popularityScore": 89,
+    "names": {
+      "officialZh": "七月上",
+      "officialEn": "On July",
+      "original": "On July",
+      "originalLang": "Mandarin",
+      "popular": [
+        "七月上",
+        "Jam"
+      ]
+    },
+    "year": "2015",
+    "eraOrStyle": "华语民谣指弹 · Chinese Folk Fingerstyle",
+    "detailedIntro": "《七月上》是独立音乐人 Jam（阿敬）2015 年广为传唱的民谣代表作，朗朗上口的节奏律动与质朴清新的词曲气质深受吉他爱好者喜爱。本谱结合弹唱伴奏与指弹主旋律，共 565 个音符、85 处和弦，结构清晰轻巧，极易上手演奏。",
+    "practiceTips": [
+      "主歌部分把握轻松随性的民谣律动，手指触弦干脆不沉重。",
+      "扫拨衔接指弹单音时注意保持音量统一连贯。",
+      "适合作为日常练习节奏感与和弦切换流畅度的曲目。"
+    ]
+  },
 ];

@@ -114,6 +114,7 @@ export class GuitarHands3D {
   private readonly onLoaded?: () => void;
   private theme: 'dark' | 'light' = 'dark';
   private disposed = false;
+  private lastBeat = Number.NaN;
 
   // Reusable scratch objects (zero per-frame heap allocations)
   private readonly tmpDir0 = new THREE.Vector3();
@@ -166,14 +167,14 @@ export class GuitarHands3D {
 
     const initPos = isLeft
       ? new THREE.Vector3(0.41, -0.06, getFretCenterZ(2) + 0.14)
-      : new THREE.Vector3(-0.54, SOUNDBOARD_Y + 0.42, SOUNDHOLE_Z + 0.42);
+      : new THREE.Vector3(-0.54, SOUNDBOARD_Y + 0.46, SOUNDHOLE_Z + 0.42);
     let initQuat: THREE.Quaternion;
     if (isLeft) {
       const { quat } = buildLeftHandGripBasis(0, false, 0);
       initQuat = new THREE.Quaternion(quat.x, quat.y, quat.z, quat.w);
     } else {
       initQuat = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(-0.28, -0.94, 0.20, 'YXZ'),
+        new THREE.Euler(-0.22, -0.94, 0.18, 'YXZ'),
       );
     }
 
@@ -587,7 +588,14 @@ if (vPalmDist < -0.014) discard;`,
     bone.quaternion.copy(this.tmpQuat);
   }
 
-  private stepRig(rig: HandRig, dt: number, isPlaying: boolean, snappyStrum = false): boolean {
+  private stepRig(
+    rig: HandRig,
+    dt: number,
+    isPlaying: boolean,
+    snappyStrum = false,
+    scrubSnap = false,
+    isScrubbing = false,
+  ): boolean {
     if (!rig.loaded) return false;
 
     const pt = rig.poseTarget;
@@ -595,10 +603,23 @@ if (vPalmDist < -0.014) discard;`,
     rig.targetQuat.set(pt.palmQuat.x, pt.palmQuat.y, pt.palmQuat.z, pt.palmQuat.w);
     rig.targetRimBoost = pt.rimBoost;
 
-    const posTau = isPlaying ? (snappyStrum ? 0.040 : 0.065) : 0.12;
-    const tipTau = isPlaying ? (snappyStrum ? 0.020 : 0.028) : 0.10;
-    const posRate = rig.initialized ? 1 - Math.exp(-dt / posTau) : 1.0;
-    const tipRate = rig.initialized ? 1 - Math.exp(-dt / tipTau) : 1.0;
+    const posTau = isPlaying
+      ? snappyStrum
+        ? 0.040
+        : 0.065
+      : isScrubbing
+        ? 0.018
+        : 0.075;
+    const tipTau = isPlaying
+      ? snappyStrum
+        ? 0.020
+        : 0.028
+      : isScrubbing
+        ? 0.012
+        : 0.055;
+    const instant = !rig.initialized || scrubSnap;
+    const posRate = instant ? 1.0 : 1 - Math.exp(-dt / posTau);
+    const tipRate = instant ? 1.0 : 1 - Math.exp(-dt / tipTau);
 
     let animating = false;
 
@@ -748,16 +769,26 @@ if (vPalmDist < -0.014) discard;`,
       );
     }
 
-    const hasActiveStrum =
-      isPlaying &&
-      activePlans.some(
-        (p) =>
-          p.strumDirection ||
-          p.rightHandFinger === 'strum-down' ||
-          p.rightHandFinger === 'strum-up',
-      );
-    const leftAnim = this.stepRig(this.leftRig, dt, isPlaying, false);
-    const rightAnim = this.stepRig(this.rightRig, dt, isPlaying, hasActiveStrum);
+    const beatDelta = Number.isFinite(this.lastBeat) ? Math.abs(currentBeat - this.lastBeat) : 0;
+    const isScrubbing = !isPlaying && beatDelta > 1e-4;
+    const scrubSnap = !isPlaying && beatDelta > 0.75;
+    this.lastBeat = currentBeat;
+
+    const hasActiveStrum = activePlans.some(
+      (p) =>
+        p.strumDirection ||
+        p.rightHandFinger === 'strum-down' ||
+        p.rightHandFinger === 'strum-up',
+    );
+    const leftAnim = this.stepRig(this.leftRig, dt, isPlaying, false, scrubSnap, isScrubbing);
+    const rightAnim = this.stepRig(
+      this.rightRig,
+      dt,
+      isPlaying,
+      hasActiveStrum,
+      scrubSnap,
+      isScrubbing,
+    );
     return leftAnim || rightAnim;
   }
 

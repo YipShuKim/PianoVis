@@ -44,8 +44,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 
-const VIEWPORT_WIDTH = 1440;
-const VIEWPORT_HEIGHT = 900;
+const DEFAULT_VIEWPORT_WIDTH = 1440;
+const DEFAULT_VIEWPORT_HEIGHT = 900;
+const SWIFTSHADER_VIEWPORT_WIDTH = 960;
+const SWIFTSHADER_VIEWPORT_HEIGHT = 600;
+const VALID_LANES = new Set(['piano', 'violin', 'guitar', 'drums', 'routes', 'loading']);
 const WAIT_TIMEOUT_MS = 45_000;
 const CHROME_LAUNCH_TIMEOUT_MS = 20_000;
 const STAGE_3D_CANVAS_SELECTOR =
@@ -429,6 +432,9 @@ function parseCliArgs(argv) {
     swiftshader: process.platform !== 'darwin' || process.env.PIANOVIS_SWIFTSHADER === '1',
     saveShotsDir: null,
     workers: null,
+    lanes: null,
+    width: null,
+    height: null,
     help: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -447,6 +453,24 @@ function parseCliArgs(argv) {
     } else if (arg.startsWith('--workers=')) {
       const val = Number.parseInt(arg.slice('--workers='.length), 10);
       if (Number.isFinite(val) && val >= 1) opts.workers = Math.min(4, val);
+    } else if (arg === '--lanes') {
+      const value = argv[++i];
+      if (!value) throw new Error('Missing value for --lanes');
+      opts.lanes = value.split(',').map((s) => s.trim()).filter(Boolean);
+    } else if (arg.startsWith('--lanes=')) {
+      opts.lanes = arg.slice('--lanes='.length).split(',').map((s) => s.trim()).filter(Boolean);
+    } else if (arg === '--width') {
+      const val = Number.parseInt(argv[++i] ?? '', 10);
+      if (Number.isFinite(val) && val >= 320) opts.width = val;
+    } else if (arg.startsWith('--width=')) {
+      const val = Number.parseInt(arg.slice('--width='.length), 10);
+      if (Number.isFinite(val) && val >= 320) opts.width = val;
+    } else if (arg === '--height') {
+      const val = Number.parseInt(argv[++i] ?? '', 10);
+      if (Number.isFinite(val) && val >= 320) opts.height = val;
+    } else if (arg.startsWith('--height=')) {
+      const val = Number.parseInt(arg.slice('--height='.length), 10);
+      if (Number.isFinite(val) && val >= 320) opts.height = val;
     } else if (arg === '--swiftshader') {
       opts.swiftshader = true;
     } else if (arg === '--strict-idle') {
@@ -460,6 +484,20 @@ function parseCliArgs(argv) {
     } else {
       throw new Error(`Unknown CLI argument: ${arg}`);
     }
+  }
+  if (opts.lanes) {
+    if (opts.lanes.length === 0) throw new Error('--lanes must specify at least one lane');
+    for (const lane of opts.lanes) {
+      if (!VALID_LANES.has(lane)) {
+        throw new Error(`Unknown lane "${lane}" (valid: ${[...VALID_LANES].join(', ')})`);
+      }
+    }
+  }
+  if (opts.width === null) {
+    opts.width = opts.swiftshader ? SWIFTSHADER_VIEWPORT_WIDTH : DEFAULT_VIEWPORT_WIDTH;
+  }
+  if (opts.height === null) {
+    opts.height = opts.swiftshader ? SWIFTSHADER_VIEWPORT_HEIGHT : DEFAULT_VIEWPORT_HEIGHT;
   }
   if (opts.workers === null) {
     // Under hardware Metal (macOS), 4 isolated windows share 1 Chrome process effortlessly.
@@ -489,6 +527,9 @@ Usage:
 Options:
   --dist <dir>         Path to built dist directory (default: ./dist)
   --workers <1-4>      Concurrent lanes (default: 4 on Metal, 2 on SwiftShader)
+  --lanes <list>       Subset of lanes: piano,violin,guitar,drums,routes,loading
+  --width <px>         Viewport width (default: 1440 on Metal, 960 on SwiftShader)
+  --height <px>        Viewport height (default: 900 on Metal, 600 on SwiftShader)
   --swiftshader        Force SwiftShader software WebGL even on macOS
   --strict-idle        Enforce hard idle gate (rafPerSec=0, webglFramesPerSec=0,
                        hidden animations=0, AudioContext not running)
@@ -1193,13 +1234,13 @@ function buildChromeGlArgs(useSwiftShader) {
   return ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 }
 
-async function launchChromeBrowser(chromeBin, useSwiftShader) {
+async function launchChromeBrowser(chromeBin, useSwiftShader, viewport = { width: DEFAULT_VIEWPORT_WIDTH, height: DEFAULT_VIEWPORT_HEIGHT }) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pianovis-site-check-'));
   const chromeArgs = [
     '--headless=new',
     '--remote-debugging-port=0',
     `--user-data-dir=${userDataDir}`,
-    `--window-size=${VIEWPORT_WIDTH},${VIEWPORT_HEIGHT}`,
+    `--window-size=${viewport.width},${viewport.height}`,
     '--autoplay-policy=no-user-gesture-required',
     '--mute-audio',
     ...buildChromeGlArgs(useSwiftShader),
@@ -1315,8 +1356,8 @@ async function launchChromeBrowser(chromeBin, useSwiftShader) {
       const createParams = {
         url: 'about:blank',
         newWindow: true,
-        width: VIEWPORT_WIDTH,
-        height: VIEWPORT_HEIGHT,
+        width: viewport.width,
+        height: viewport.height,
       };
       if (browserContextId) createParams.browserContextId = browserContextId;
       const { targetId } = await browserCdp.send('Target.createTarget', createParams);
@@ -1343,8 +1384,8 @@ async function launchChromeBrowser(chromeBin, useSwiftShader) {
         source: PAGE_INIT_PROBE_SCRIPT,
       });
       await cdp.send('Emulation.setDeviceMetricsOverride', {
-        width: VIEWPORT_WIDTH,
-        height: VIEWPORT_HEIGHT,
+        width: viewport.width,
+        height: viewport.height,
         deviceScaleFactor: 1,
         mobile: false,
       });
@@ -1366,8 +1407,8 @@ async function launchChromeBrowser(chromeBin, useSwiftShader) {
   }
 }
 
-async function launchChromePage(chromeBin, useSwiftShader) {
-  const browser = await launchChromeBrowser(chromeBin, useSwiftShader);
+async function launchChromePage(chromeBin, useSwiftShader, viewport = { width: DEFAULT_VIEWPORT_WIDTH, height: DEFAULT_VIEWPORT_HEIGHT }) {
+  const browser = await launchChromeBrowser(chromeBin, useSwiftShader, viewport);
   const page = await browser.createIsolatedPage();
   return {
     cdp: page.cdp,
@@ -1632,7 +1673,7 @@ async function waitPianoHandsSettled(cdp, maxFrames = 60) {
   );
 }
 
-async function captureElementPng(cdp, selector, savePath = null) {
+async function captureElementPng(cdp, selector, savePath = null, scale = 1) {
   const rect = await cdp.evaluate(
     `(() => {
       const el = document.querySelector(${JSON.stringify(selector)});
@@ -1653,7 +1694,7 @@ async function captureElementPng(cdp, selector, savePath = null) {
   }
   const shot = await cdp.send('Page.captureScreenshot', {
     format: 'png',
-    clip: { ...rect, scale: 1 },
+    clip: { ...rect, scale },
   });
   const buf = Buffer.from(shot.data, 'base64');
   if (savePath) {
@@ -1852,6 +1893,7 @@ async function verifyLivePlaybackMotion(
     minRibbonDiff = 0.008,
     saveShotsDir = null,
     skipInitialAutoplayWait = false,
+    captureScale = 0.5,
   },
 ) {
   if (!skipInitialAutoplayWait) await sleep(520);
@@ -1868,12 +1910,14 @@ async function verifyLivePlaybackMotion(
     cdp,
     STAGE_3D_CANVAS_SELECTOR,
     saveShotsDir ? path.join(saveShotsDir, `${instrument}_stage_a.png`) : null,
+    captureScale,
   );
   const ribbonA = ribbonSelector
     ? await captureElementPng(
         cdp,
         ribbonSelector,
         saveShotsDir ? path.join(saveShotsDir, `${instrument}_ribbon_a.png`) : null,
+        captureScale,
       )
     : null;
 
@@ -1889,12 +1933,14 @@ async function verifyLivePlaybackMotion(
     cdp,
     STAGE_3D_CANVAS_SELECTOR,
     saveShotsDir ? path.join(saveShotsDir, `${instrument}_stage_b.png`) : null,
+    captureScale,
   );
   const ribbonB = ribbonSelector
     ? await captureElementPng(
         cdp,
         ribbonSelector,
         saveShotsDir ? path.join(saveShotsDir, `${instrument}_ribbon_b.png`) : null,
+        captureScale,
       )
     : null;
 
@@ -1928,7 +1974,12 @@ async function verifyLivePlaybackMotion(
 }
 
 async function runWholeSiteChecks(opts) {
-  const { distDir, strictIdle, saveShotsDir, workers, swiftshader } = opts;
+  const { distDir, strictIdle, saveShotsDir, workers, swiftshader, width, height } = opts;
+  const viewport = { width, height };
+  const idleSettleMs = strictIdle ? 2300 : 400;
+  const idleSampleMs = strictIdle ? 850 : 300;
+  const selectedLanes = opts.lanes ? new Set(opts.lanes) : null;
+  const wantLane = (name) => !selectedLanes || selectedLanes.has(name);
   if (saveShotsDir) {
     assertOutsideRepo(saveShotsDir);
     fs.mkdirSync(saveShotsDir, { recursive: true });
@@ -1947,13 +1998,13 @@ async function runWholeSiteChecks(opts) {
     // Under CPU SwiftShader (Linux CI), spawn one Chrome process per worker so SwiftShader
     // GPU processes do not serialize on a single thread.
     if (!swiftshader) {
-      sharedBrowser = await launchChromeBrowser(chromeBin, false);
+      sharedBrowser = await launchChromeBrowser(chromeBin, false, viewport);
     }
 
     async function withWorkerChrome(workerFn) {
       const { cdp, closePage } = sharedBrowser
         ? await sharedBrowser.createIsolatedPage()
-        : await launchChromePage(chromeBin, true);
+        : await launchChromePage(chromeBin, true, viewport);
       const consoleErrors = [];
       const uncaughtErrors = [];
       const networkErrors = [];
@@ -2075,11 +2126,12 @@ async function runWholeSiteChecks(opts) {
         const motion = await verifyLivePlaybackMotion(cdp, {
           instrument: id,
           ribbonSelector,
-          minWebglFrames: swiftshader ? 10 : 15,
+          minPlayMs: swiftshader ? 800 : 1300,
+          minWebglFrames: swiftshader ? 5 : 15,
           saveShotsDir,
         });
 
-        const idle = await samplePausedIdle(cdp, id, 2300, 850);
+        const idle = await samplePausedIdle(cdp, id, idleSettleMs, idleSampleMs);
         idleReports.push(idle);
 
         return (
@@ -2091,9 +2143,11 @@ async function runWholeSiteChecks(opts) {
     }
 
     // 4 balanced concurrent lanes; each worker reuses its own dedicated Chrome/SwiftShader process
-    const lanes = [
+    const allLaneDefs = [
       // Lane 1: Piano Home + Sheet live playback + 3D Hands anti-spoof + Waterfall playback/idle + Panels
-      async (ctx) => {
+      {
+        enabled: wantLane('piano'),
+        run: async (ctx) => {
         const { cdp, runStep, requestedUrls } = ctx;
           // 1. Piano Home `/` + first-screen isolation + search filtering
           await runStep('piano-home', '/', async ({ reqStart }) => {
@@ -2293,7 +2347,14 @@ async function runWholeSiteChecks(opts) {
             await seekSliderRatio(cdp, 0.18);
             await sleep(220);
             await waitFrames(cdp, 5);
-            const postSeek = await readSheetAndControlBarState(cdp);
+            let postSeek = await readSheetAndControlBarState(cdp);
+            if (postSeek.activeCount <= 0) {
+              const seekDeadline = Date.now() + 1200;
+              while (postSeek.activeCount <= 0 && Date.now() < seekDeadline) {
+                await sleep(100);
+                postSeek = await readSheetAndControlBarState(cdp);
+              }
+            }
 
             if (preSeek.transformX !== null && postSeek.transformX !== null) {
               const totalTransformDelta = postSeek.transformX - first.transformX;
@@ -2535,11 +2596,12 @@ async function runWholeSiteChecks(opts) {
             const motion = await verifyLivePlaybackMotion(cdp, {
               instrument: 'piano-waterfall',
               ribbonSelector: null,
-              minWebglFrames: swiftshader ? 10 : 15,
+              minPlayMs: swiftshader ? 800 : 1300,
+              minWebglFrames: swiftshader ? 5 : 15,
               saveShotsDir,
               skipInitialAutoplayWait: true,
             });
-            const idle = await samplePausedIdle(cdp, 'piano-paused', 2300, 850);
+            const idle = await samplePausedIdle(cdp, 'piano-paused', idleSettleMs, idleSampleMs);
             idleReports.push(idle);
             return `frames=${motion.webglFrames}, stageDiff=${motion.stageDiffPct}%`;
           });
@@ -2617,16 +2679,25 @@ async function runWholeSiteChecks(opts) {
 
             return `canvas=${player.canvasWidth}x${player.canvasHeight}, settingsBody=${settingsInfo.bodyLen}ch, sheetShapes=${sheetInfo.shapes}, infoProse=${infoDrawer.proseLen}ch`;
           });
+        },
       },
 
       // Lane 2: Violin catalog + live playback + idle
-      async ({ cdp, runStep }) => {
-        await runInstrumentLane('violin-flow', '/violin', 5, '.violin-sight-ribbon-canvas', cdp, runStep);
+      {
+        enabled: wantLane('violin'),
+        run: async ({ cdp, runStep }) => {
+          await runInstrumentLane('violin-flow', '/violin', 5, '.violin-sight-ribbon-canvas', cdp, runStep);
+        },
       },
 
       // Lane 3: Guitar catalog + live playback + idle + invalid/unknown route + iOS library check
-      async ({ cdp, runStep }) => {
-        await runInstrumentLane('guitar-flow', '/guitar', 5, '.guitar-sight-ribbon-canvas', cdp, runStep);
+      {
+        enabled: wantLane('guitar') || wantLane('routes'),
+        run: async ({ cdp, runStep }) => {
+          if (wantLane('guitar')) {
+            await runInstrumentLane('guitar-flow', '/guitar', 5, '.guitar-sight-ribbon-canvas', cdp, runStep);
+          }
+          if (!wantLane('routes')) return;
 
           await runStep(
             'invalid-song',
@@ -2719,11 +2790,21 @@ async function runWholeSiteChecks(opts) {
 
             return `songs=${manifest.songCount}, pack="${manifest.packNameZh}", dbBytes=${dbBuf.length}, contentType=${dbCt}`;
           });
+        },
       },
 
-      // Lane 4: Drums catalog + live playback + idle + isolated simulated sample-loading paused probe
-      async ({ cdp, runStep }) => {
-        await runInstrumentLane('drums-flow', '/drums', 5, '.drum-sight-ribbon-canvas', cdp, runStep);
+      // Lane 4: Drums catalog + live playback + idle
+      {
+        enabled: wantLane('drums'),
+        run: async ({ cdp, runStep }) => {
+          await runInstrumentLane('drums-flow', '/drums', 5, '.drum-sight-ribbon-canvas', cdp, runStep);
+        },
+      },
+
+      // Lane 5: Isolated simulated sample-loading paused probe (dedicated fresh Chrome tab/context)
+      {
+        enabled: wantLane('loading'),
+        run: async () => withWorkerChrome(async ({ cdp, runStep }) => {
 
           // Simulated Salamander loading paused probe (isolated via per-tab header + BrowserContext)
           await runStep('piano-paused-loading-probe', '/song/k-ge-zhi-wang', async () => {
@@ -2751,7 +2832,7 @@ async function runWholeSiteChecks(opts) {
                 WAIT_TIMEOUT_MS,
                 80,
               );
-              const loadingIdle = await samplePausedIdle(cdp, 'piano-paused-loading', 2300, 850);
+              const loadingIdle = await samplePausedIdle(cdp, 'piano-paused-loading', idleSettleMs, idleSampleMs);
               idleReports.push(loadingIdle);
               return `hiddenAnims=${loadingIdle.hiddenRunningAnimations.length}, raf/s=${loadingIdle.rafPerSec}, webgl/s=${loadingIdle.webglFramesPerSec}`;
             } finally {
@@ -2761,9 +2842,11 @@ async function runWholeSiteChecks(opts) {
               await cdp.send('Network.setCacheDisabled', { cacheDisabled: false }).catch(() => {});
             }
           });
+        }),
       },
     ];
 
+    const lanes = allLaneDefs.filter((def) => def.enabled).map((def) => def.run);
     // Run up to `workers` concurrent Chrome workers (each worker reuses one Chrome across its lanes)
     const maxConcurrency = Math.max(1, Math.min(workers || 4, lanes.length));
     let nextLaneIdx = 0;

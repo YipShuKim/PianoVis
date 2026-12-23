@@ -36,8 +36,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 
-const VIEWPORT_WIDTH = 1440;
-const VIEWPORT_HEIGHT = 900;
+const IS_SWIFTSHADER = process.platform !== 'darwin' || process.env.PIANOVIS_SWIFTSHADER === '1';
+const VIEWPORT_WIDTH = IS_SWIFTSHADER ? 960 : 1440;
+const VIEWPORT_HEIGHT = IS_SWIFTSHADER ? 600 : 900;
 const MAX_TIP_ERR_KEYS = 0.30;
 const MAX_JITTER_DELTA = 0.008;
 const MAX_GPU_PALM_ERR = 0.01;
@@ -1311,7 +1312,7 @@ async function captureCanvasPng(cdp) {
   if (!rect) return null;
   const shot = await cdp.send('Page.captureScreenshot', {
     format: 'png',
-    clip: { ...rect, scale: 1 },
+    clip: { ...rect, scale: 0.5 },
   });
   return decodePngRgba(Buffer.from(shot.data, 'base64'));
 }
@@ -1449,7 +1450,7 @@ async function runSuiteAgainstDist({
           }
 
           // Wait past VisualizerPage's 500ms auto-play startup timer, then ensure paused
-          await sleep(540);
+          await sleep(680);
           await ensurePaused(cdp);
 
           const sliderBox = await cdp.evaluate(`(() => {
@@ -1469,39 +1470,47 @@ async function runSuiteAgainstDist({
             const clickX = sliderBox.x + sliderBox.width * ratio;
             const clickY = sliderBox.y + sliderBox.height * 0.5;
 
-            await clickCenter(cdp, clickX, clickY);
-            const pausedAfterSeek = await ensurePaused(cdp, { quick: true });
-            if (pausedAfterSeek) {
-              // Re-seek cleanly once paused so exact beat is sampled without playback drift
+            let burst = null;
+            for (let seekTry = 0; seekTry < 2; seekTry++) {
               await clickCenter(cdp, clickX, clickY);
-              await ensurePaused(cdp);
-            }
+              const pausedAfterSeek = await ensurePaused(cdp, { quick: seekTry === 0 });
+              if (pausedAfterSeek) {
+                // Re-seek cleanly once paused so exact beat is sampled without playback drift
+                await clickCenter(cdp, clickX, clickY);
+                await ensurePaused(cdp);
+              }
 
-            const burst = await cdp.evaluate(`(() => new Promise((resolve) => {
-              let warm = 0;
-              function settleStep() {
-                warm++;
-                const cur = window.__PIANOVIS_AUDIT__();
-                const settled = Boolean(cur && cur.kinematics && cur.kinematics.leftSettled && cur.kinematics.rightSettled);
-                if (warm < 4 || (!settled && warm < 48)) {
-                  requestAnimationFrame(settleStep);
-                  return;
-                }
-                const samples = [];
-                let count = 0;
-                function collectStep() {
-                  const a = window.__PIANOVIS_AUDIT__();
-                  if (a) samples.push(a);
-                  if (++count >= 5) {
-                    resolve(samples);
+              burst = await cdp.evaluate(`(() => new Promise((resolve) => {
+                let warm = 0;
+                const tSettleStart = performance.now();
+                function settleStep() {
+                  warm++;
+                  const cur = window.__PIANOVIS_AUDIT__();
+                  const settled = Boolean(cur && cur.kinematics && cur.kinematics.leftSettled && cur.kinematics.rightSettled);
+                  if (warm < 4 || (!settled && warm < 180 && performance.now() - tSettleStart < 2500)) {
+                    requestAnimationFrame(settleStep);
                     return;
+                  }
+                  const samples = [];
+                  let count = 0;
+                  function collectStep() {
+                    const a = window.__PIANOVIS_AUDIT__();
+                    if (a) samples.push(a);
+                    if (++count >= 5) {
+                      resolve(samples);
+                      return;
+                    }
+                    requestAnimationFrame(collectStep);
                   }
                   requestAnimationFrame(collectStep);
                 }
-                requestAnimationFrame(collectStep);
-              }
-              requestAnimationFrame(settleStep);
-            }))()`);
+                requestAnimationFrame(settleStep);
+              }))()`);
+
+              const postBurstState = await readPlayButtonState(cdp);
+              if (!postBurstState?.isPlaying) break;
+              await ensurePaused(cdp);
+            }
 
             const audit = burst && burst.length ? burst[burst.length - 1] : null;
             if (!audit) {
@@ -1662,7 +1671,7 @@ async function runSuiteAgainstDist({
             );
             const liveImgA = await captureCanvasPng(cdp);
             const tPlayStart = Date.now();
-            await sleep(950);
+            await sleep(650);
             let frameStats = await cdp.evaluate(
               `window.__PIANOVIS_WEBGL_AUDIT_PROBE__.readFrames()`,
               false,

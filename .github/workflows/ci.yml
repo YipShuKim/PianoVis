@@ -57,7 +57,8 @@ jobs:
     outputs:
       multiframe: ${{ steps.filter.outputs.multiframe }}
       webgl: ${{ steps.filter.outputs.webgl }}
-      site: ${{ steps.filter.outputs.site }}
+      site_piano: ${{ steps.filter.outputs.site_piano }}
+      site_instruments: ${{ steps.filter.outputs.site_instruments }}
     steps:
       - name: Classify changed files for heavy checks
         id: filter
@@ -72,25 +73,27 @@ jobs:
           write_outputs() {
             echo "multiframe=$1" >> "$GITHUB_OUTPUT"
             echo "webgl=$2" >> "$GITHUB_OUTPUT"
-            echo "site=$3" >> "$GITHUB_OUTPUT"
-            echo "Selected heavy checks: multiframe=$1 webgl=$2 site=$3"
+            echo "site_piano=$3" >> "$GITHUB_OUTPUT"
+            echo "site_instruments=$4" >> "$GITHUB_OUTPUT"
+            echo "Selected heavy checks: multiframe=$1 webgl=$2 site_piano=$3 site_instruments=$4"
           }
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "Manual dispatch: running all checks."
-            write_outputs true true true
+            write_outputs true true true true
             exit 0
           fi
 
           if ! files="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100" --jq '.[].filename')" || [ -z "$files" ]; then
             echo "Warning: failed to load PR file list or empty response; falling back to running all checks."
-            write_outputs true true true
+            write_outputs true true true true
             exit 0
           fi
 
           multiframe=false
           webgl=false
-          site=false
+          site_piano=false
+          site_instruments=false
           count=0
 
           while IFS= read -r file; do
@@ -112,20 +115,30 @@ jobs:
             esac
 
             case "$file" in
+              src/scene/violin/*|src/scene/guitar/*|src/scene/drums/*|src/audio/violin*|src/audio/guitar*|src/audio/drum*|src/data/violin/*|src/data/guitar/*|src/data/drums/*|src/types/violin*|src/types/guitar*|src/types/drum*|src/components/Violin*|src/components/Guitar*|src/components/Drum*|src/utils/violin*|src/utils/guitar*|src/utils/drum*|public/violin-scores/*|public/guitar-scores/*|public/drum-scores/*|public/models/violin/*|public/models/guitar/*|public/models/drums/*|public/audio/violin/*|public/audio/guitar/*|public/audio/drums/*)
+                ;;
               src/*|public/*|ios/scripts/*.mjs|index.html|vite.config.ts|tsconfig.json|tsconfig.node.json|package.json|package-lock.json|scripts/audit_site_smoke.mjs|.github/workflows/ci.yml)
-                site=true
+                site_piano=true
+                ;;
+            esac
+
+            case "$file" in
+              src/scene/hands/*|src/scene/TranslucentHands3D.ts|src/scene/PianoKeyboard3D.ts|src/scene/PianoSceneManager.ts|src/scene/WaterfallNotes3D.ts|src/audio/pianoAudio.ts|src/audio/solfegeVoiceAudio.ts|src/data/catalog/*|src/data/songDetails*|src/data/songMetaEn*|src/types/piano.ts|src/components/PianoStage3D.tsx|src/components/VisualizerPage.tsx|src/components/SheetMusicView.tsx|src/components/LyricsSolfegeBar.tsx|src/components/PedalLyreWidget.tsx|src/components/SettingsDrawer.tsx|src/components/SongInfoDrawer.tsx|src/components/PlaylistDrawer.tsx|src/utils/handReach.ts|src/utils/visualizerSettings.ts|src/utils/importedSongsStore.ts|public/scores/*|public/models/hands/*|public/audio/salamander/*|public/audio/solfege/*|ios/scripts/*.mjs)
+                ;;
+              src/*|public/*|index.html|vite.config.ts|tsconfig.json|tsconfig.node.json|package.json|package-lock.json|scripts/audit_site_smoke.mjs|.github/workflows/ci.yml)
+                site_instruments=true
                 ;;
             esac
           done <<< "$files"
 
           if [ "$count" -ge 3000 ]; then
             echo "Warning: changed file count ($count) reached API limit; falling back to running all checks."
-            write_outputs true true true
+            write_outputs true true true true
             exit 0
           fi
 
           echo "Classified $count changed file(s)."
-          write_outputs "$multiframe" "$webgl" "$site"
+          write_outputs "$multiframe" "$webgl" "$site_piano" "$site_instruments"
 
   ci-offline-60hz:
     runs-on: ubuntu-latest
@@ -228,9 +241,9 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  site-e2e:
+  site-e2e-piano:
     needs: changes
-    if: needs.changes.outputs.site == 'true'
+    if: needs.changes.outputs.site_piano == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -266,7 +279,93 @@ jobs:
         with:
           chrome-version: stable
 
-      - name: Run whole-site headless Chrome checks
+      - name: Run piano, routes, and loading-state headless Chrome checks
         env:
           CHROME_BIN: ${{ steps.detect-chrome.outputs.chrome-path || steps.setup-chrome.outputs.chrome-path }}
-        run: node scripts/audit_site_smoke.mjs
+        run: node scripts/audit_site_smoke.mjs --lanes piano,routes,loading --workers 1
+
+  site-e2e-violin:
+    needs: changes
+    if: needs.changes.outputs.site_instruments == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production dist
+        run: npx vite build
+
+      - name: Detect preinstalled Chrome
+        id: detect-chrome
+        run: |
+          if [ -x /usr/bin/google-chrome ]; then
+            echo "chrome-path=/usr/bin/google-chrome" >> "$GITHUB_OUTPUT"
+            /usr/bin/google-chrome --version
+          else
+            echo "chrome-path=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Chrome for headless WebGL
+        id: setup-chrome
+        if: steps.detect-chrome.outputs.chrome-path == ''
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: stable
+
+      - name: Run violin headless Chrome checks
+        env:
+          CHROME_BIN: ${{ steps.detect-chrome.outputs.chrome-path || steps.setup-chrome.outputs.chrome-path }}
+        run: node scripts/audit_site_smoke.mjs --lanes violin --workers 1
+
+  site-e2e-guitar-drums:
+    needs: changes
+    if: needs.changes.outputs.site_instruments == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production dist
+        run: npx vite build
+
+      - name: Detect preinstalled Chrome
+        id: detect-chrome
+        run: |
+          if [ -x /usr/bin/google-chrome ]; then
+            echo "chrome-path=/usr/bin/google-chrome" >> "$GITHUB_OUTPUT"
+            /usr/bin/google-chrome --version
+          else
+            echo "chrome-path=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Chrome for headless WebGL
+        id: setup-chrome
+        if: steps.detect-chrome.outputs.chrome-path == ''
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: stable
+
+      - name: Run guitar and drums headless Chrome checks
+        env:
+          CHROME_BIN: ${{ steps.detect-chrome.outputs.chrome-path || steps.setup-chrome.outputs.chrome-path }}
+        run: node scripts/audit_site_smoke.mjs --lanes guitar,drums --workers 1

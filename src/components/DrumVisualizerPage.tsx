@@ -61,13 +61,16 @@ import { DrumSightReadRibbon } from './DrumSightReadRibbon';
 import { DrumSettingsDrawer } from './DrumSettingsDrawer';
 import { ControlBar } from './ControlBar';
 import { SongInfoDrawer } from './SongInfoDrawer';
+import { PlaylistDrawer } from './PlaylistDrawer';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
+import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
 
 export interface DrumVisualizerPageProps {
   song: DrumSongDefinition;
   settings: DrumVisualizerSettings;
   onBackHome: () => void;
   onUpdateSettings: (patch: Partial<DrumVisualizerSettings>) => void;
+  playlist?: VisualizerPlaylistControls;
 }
 
 // Physical keyboard free-play kit map (using e.code for CJK IME safety)
@@ -206,6 +209,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
   settings,
   onBackHome,
   onUpdateSettings,
+  playlist,
 }) => {
   const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
   const drumMetaEn = useDrumMetaEn(lang);
@@ -219,6 +223,9 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
   const stageRef = useRef<DrumStage3DHandle | null>(null);
   const settingsRef = useRef<DrumVisualizerSettings>(settings);
   settingsRef.current = settings;
+  const playlistRef = useRef<VisualizerPlaylistControls | undefined>(playlist);
+  playlistRef.current = playlist;
+  const autoAdvanceTimerRef = useRef<number | null>(null);
 
   const hasBackingTrack = Boolean(
     song.hasBackingTrack !== false &&
@@ -271,6 +278,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [playlistOpen, setPlaylistOpen] = useState(false);
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
   const [cameraAdjusted, setCameraAdjusted] = useState(false);
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false);
@@ -305,6 +313,13 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     if (autoPlayTimerRef.current !== null) {
       window.clearTimeout(autoPlayTimerRef.current);
       autoPlayTimerRef.current = null;
+    }
+  }, []);
+
+  const clearAutoAdvanceTimer = useCallback(() => {
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
     }
   }, []);
 
@@ -624,6 +639,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     engine.loadSong(song);
 
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     autoPlayCancelledRef.current = false;
     setNeedsAudioUnlock(false);
     setLoopA(null);
@@ -721,8 +737,36 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
       );
     });
 
+    const unsubEnded = engine.onEnded(() => {
+      clearAutoAdvanceTimer();
+      const p = playlistRef.current;
+      if (!p || document.hidden) return;
+      const shouldReplay = p.state.mode === 'single-loop' || !p.canStep;
+      const delayMs = shouldReplay ? 650 : 800;
+      autoAdvanceTimerRef.current = window.setTimeout(() => {
+        autoAdvanceTimerRef.current = null;
+        if (engineRef.current !== engine || document.hidden) return;
+        const latest = playlistRef.current;
+        if (!latest) return;
+        if (latest.state.mode === 'single-loop' || !latest.canStep) {
+          engine.seekBeat(0);
+          engine.resetClockTracker();
+          engine.play();
+          const bg = backingEngineRef.current;
+          if (bg && settingsRef.current.backingEnabled) {
+            bg.resetClockTracker();
+            bg.seekBeat(0);
+            bg.play();
+          }
+        } else {
+          latest.onSongEnded();
+        }
+      }, delayMs);
+    });
+
     return () => {
       clearAutoPlayTimer();
+      clearAutoAdvanceTimer();
       pendingPlayRef.current = false;
       for (const id of manualHitTimersRef.current) window.clearTimeout(id);
       manualHitTimersRef.current = [];
@@ -731,6 +775,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
       unsubNoteOff();
       unsubCancel();
       unsubMetro();
+      unsubEnded();
       engine.dispose();
       engineRef.current = null;
       backingEngineRef.current?.dispose();
@@ -751,7 +796,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
         // ignore
       }
     };
-  }, [song, syncDomFromSnapshot, clearAutoPlayTimer]);
+  }, [song, syncDomFromSnapshot, clearAutoPlayTimer, clearAutoAdvanceTimer]);
 
   // Sync settings to both main and backing engines
   useEffect(() => {
@@ -775,6 +820,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
   useEffect(() => {
     const handleVisibility = () => {
       if (document.hidden) {
+        clearAutoAdvanceTimer();
         const eng = engineRef.current;
         if (eng && eng.getSnapshot().isPlaying) {
           eng.pause();
@@ -807,7 +853,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [hasBackingTrack, stopBackingAudio]);
+  }, [hasBackingTrack, stopBackingAudio, clearAutoAdvanceTimer]);
 
   const ensureAudioAndPlay = useCallback(
     async (opts?: { isAutoPlay?: boolean }) => {
@@ -881,6 +927,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
 
   const handleTogglePlay = useCallback(() => {
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     autoPlayCancelledRef.current = true;
     const engine = engineRef.current;
     if (!engine) return;
@@ -893,10 +940,11 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     } else {
       void ensureAudioAndPlay();
     }
-  }, [clearAutoPlayTimer, ensureAudioAndPlay, stopBackingAudio]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, ensureAudioAndPlay, stopBackingAudio]);
 
   const handleRestart = useCallback(() => {
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     autoPlayCancelledRef.current = true;
     const engine = engineRef.current;
     if (!engine) return;
@@ -908,11 +956,12 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     if (!wasPlaying) {
       void ensureAudioAndPlay();
     }
-  }, [clearAutoPlayTimer, ensureAudioAndPlay]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, ensureAudioAndPlay]);
 
   const handleSeekBeat = useCallback(
     (beat: number) => {
       clearAutoPlayTimer();
+      clearAutoAdvanceTimer();
       autoPlayCancelledRef.current = true;
       engineRef.current?.seekBeat(beat);
       backingEngineRef.current?.seekBeat(beat);
@@ -920,7 +969,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
         setSheetSnapshot(snapshotRef.current);
       }
     },
-    [clearAutoPlayTimer],
+    [clearAutoPlayTimer, clearAutoAdvanceTimer],
   );
 
   const handleResetCamera = useCallback(() => {
@@ -945,6 +994,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
 
   const handleBack = useCallback(() => {
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     autoPlayCancelledRef.current = true;
     pendingPlayRef.current = false;
     engineRef.current?.pause();
@@ -956,7 +1006,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
       // ignore
     }
     onBackHome();
-  }, [clearAutoPlayTimer, onBackHome, stopBackingAudio]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, onBackHome, stopBackingAudio]);
 
   const triggerManualHit = useCallback(
     (midi: number, piece: DrumPieceId, velocity: number, limb?: DrumLimb) => {
@@ -1011,6 +1061,18 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
       if (e.key === 'Escape') {
         if (drawerOpen) setDrawerOpen(false);
         if (infoOpen) setInfoOpen(false);
+        if (playlistOpen) setPlaylistOpen(false);
+        return;
+      }
+
+      if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && !e.repeat) {
+        const p = playlistRef.current;
+        if (p?.canStep) {
+          e.preventDefault();
+          clearAutoAdvanceTimer();
+          if (e.code === 'BracketLeft') p.onPrev();
+          else p.onNext();
+        }
         return;
       }
 
@@ -1055,6 +1117,8 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
   }, [
     drawerOpen,
     infoOpen,
+    playlistOpen,
+    clearAutoAdvanceTimer,
     song.totalBeats,
     handleTogglePlay,
     handleSeekBeat,
@@ -1067,7 +1131,10 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     startTransition(() => {
       setInfoOpen((v) => {
         const next = !v;
-        if (next) setDrawerOpen(false);
+        if (next) {
+          setDrawerOpen(false);
+          setPlaylistOpen(false);
+        }
         return next;
       });
     });
@@ -1077,7 +1144,23 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     startTransition(() => {
       setDrawerOpen((v) => {
         const next = !v;
-        if (next) setInfoOpen(false);
+        if (next) {
+          setInfoOpen(false);
+          setPlaylistOpen(false);
+        }
+        return next;
+      });
+    });
+  }, []);
+
+  const handleTogglePlaylist = useCallback(() => {
+    startTransition(() => {
+      setPlaylistOpen((v) => {
+        const next = !v;
+        if (next) {
+          setInfoOpen(false);
+          setDrawerOpen(false);
+        }
         return next;
       });
     });
@@ -1090,6 +1173,29 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
   const handleCloseDrawer = useCallback(() => {
     startTransition(() => setDrawerOpen(false));
   }, []);
+
+  const handleClosePlaylist = useCallback(() => {
+    startTransition(() => setPlaylistOpen(false));
+  }, []);
+
+  const guardedPlaylist = useMemo<VisualizerPlaylistControls | undefined>(() => {
+    if (!playlist) return undefined;
+    return {
+      ...playlist,
+      onPrev: () => {
+        clearAutoAdvanceTimer();
+        playlist.onPrev();
+      },
+      onNext: () => {
+        clearAutoAdvanceTimer();
+        playlist.onNext();
+      },
+      onSelectIndex: (idx: number) => {
+        clearAutoAdvanceTimer();
+        playlist.onSelectIndex(idx);
+      },
+    };
+  }, [playlist, clearAutoAdvanceTimer]);
 
   const enMetaOverride = useMemo(() => {
     const entry = drumMetaEn?.[song.id];
@@ -1564,7 +1670,19 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
         onSeekBeat={handleSeekBeat}
         onResetCamera={handleResetCamera}
         onUpdateSettings={handleControlBarUpdateSettings}
+        playlist={guardedPlaylist}
+        playlistOpen={playlistOpen}
+        onTogglePlaylist={guardedPlaylist ? handleTogglePlaylist : undefined}
       />
+
+      {/* Shared Slide-Over Playlist Drawer */}
+      {guardedPlaylist && (
+        <PlaylistDrawer
+          open={playlistOpen}
+          playlist={guardedPlaylist}
+          onClose={handleClosePlaylist}
+        />
+      )}
 
       {/* Shared Song Info Drawer */}
       <SongInfoDrawer

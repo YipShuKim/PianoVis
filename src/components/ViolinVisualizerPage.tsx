@@ -59,13 +59,16 @@ import { ViolinSightReadRibbon } from './ViolinSightReadRibbon';
 import { ViolinSettingsDrawer } from './ViolinSettingsDrawer';
 import { ControlBar } from './ControlBar';
 import { SongInfoDrawer } from './SongInfoDrawer';
+import { PlaylistDrawer } from './PlaylistDrawer';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
+import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
 
 export interface ViolinVisualizerPageProps {
   song: ViolinSongDefinition;
   settings: ViolinVisualizerSettings;
   onBackHome: () => void;
   onUpdateSettings: (patch: Partial<ViolinVisualizerSettings>) => void;
+  playlist?: VisualizerPlaylistControls;
 }
 
 const VIOLIN_KEYBOARD_MAP: Readonly<Record<string, number>> = {
@@ -180,6 +183,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   settings,
   onBackHome,
   onUpdateSettings,
+  playlist,
 }) => {
   const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
   const violinMetaEn = useViolinMetaEn(lang);
@@ -192,6 +196,9 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   const engineRef = useRef<PlaybackEngine | null>(null);
   const settingsRef = useRef<ViolinVisualizerSettings>(settings);
   settingsRef.current = settings;
+  const playlistRef = useRef<VisualizerPlaylistControls | undefined>(playlist);
+  playlistRef.current = playlist;
+  const autoAdvanceTimerRef = useRef<number | null>(null);
 
   const plans = useMemo<ViolinNotePlan[]>(
     () =>
@@ -246,6 +253,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [playlistOpen, setPlaylistOpen] = useState(false);
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
   const [cameraAdjusted, setCameraAdjusted] = useState(false);
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false);
@@ -258,6 +266,13 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     if (autoPlayTimerRef.current !== null) {
       window.clearTimeout(autoPlayTimerRef.current);
       autoPlayTimerRef.current = null;
+    }
+  }, []);
+
+  const clearAutoAdvanceTimer = useCallback(() => {
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
     }
   }, []);
 
@@ -408,6 +423,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
 
     // Reset A-B loop & auto-play state when switching songs
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     autoPlayCancelledRef.current = false;
     setNeedsAudioUnlock(false);
     setLoopA(null);
@@ -504,14 +520,37 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       );
     });
 
+    const unsubEnded = engine.onEnded(() => {
+      clearAutoAdvanceTimer();
+      const p = playlistRef.current;
+      if (!p || document.hidden) return;
+      const shouldReplay = p.state.mode === 'single-loop' || !p.canStep;
+      const delayMs = shouldReplay ? 650 : 800;
+      autoAdvanceTimerRef.current = window.setTimeout(() => {
+        autoAdvanceTimerRef.current = null;
+        if (engineRef.current !== engine || document.hidden) return;
+        const latest = playlistRef.current;
+        if (!latest) return;
+        if (latest.state.mode === 'single-loop' || !latest.canStep) {
+          engine.seekBeat(0);
+          engine.resetClockTracker();
+          engine.play();
+        } else {
+          latest.onSongEnded();
+        }
+      }, delayMs);
+    });
+
     return () => {
       clearAutoPlayTimer();
+      clearAutoAdvanceTimer();
       pendingPlayRef.current = false;
       unsubSnap();
       unsubNoteOn();
       unsubNoteOff();
       unsubCancel();
       unsubMetro();
+      unsubEnded();
       engine.dispose();
       engineRef.current = null;
       try {
@@ -525,7 +564,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         // Ignore cleanup errors
       }
     };
-  }, [song, syncDomFromSnapshot, clearAutoPlayTimer]);
+  }, [song, syncDomFromSnapshot, clearAutoPlayTimer, clearAutoAdvanceTimer]);
 
   // Propagate settings changes to PlaybackEngine
   useEffect(() => {
@@ -544,6 +583,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   useEffect(() => {
     const handleVisibility = () => {
       if (document.hidden) {
+        clearAutoAdvanceTimer();
         const eng = engineRef.current;
         if (eng && eng.getSnapshot().isPlaying) {
           eng.pause();
@@ -572,7 +612,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pageshow', handlePageShow);
     };
-  }, []);
+  }, [clearAutoAdvanceTimer]);
 
   const ensureAudioAndPlay = useCallback(
     async (opts?: { isAutoPlay?: boolean }) => {
@@ -636,6 +676,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
 
   const handleTogglePlay = useCallback(() => {
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     autoPlayCancelledRef.current = true;
     const engine = engineRef.current;
     if (!engine) return;
@@ -647,10 +688,11 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     } else {
       void ensureAudioAndPlay();
     }
-  }, [clearAutoPlayTimer, ensureAudioAndPlay]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, ensureAudioAndPlay]);
 
   const handleRestart = useCallback(() => {
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     autoPlayCancelledRef.current = true;
     const engine = engineRef.current;
     if (!engine) return;
@@ -663,18 +705,19 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     if (!wasPlaying) {
       void ensureAudioAndPlay();
     }
-  }, [clearAutoPlayTimer, ensureAudioAndPlay]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, ensureAudioAndPlay]);
 
   const handleSeekBeat = useCallback(
     (beat: number) => {
       clearAutoPlayTimer();
+      clearAutoAdvanceTimer();
       autoPlayCancelledRef.current = true;
       engineRef.current?.seekBeat(beat);
       if (settingsRef.current.mode === 'sheet') {
         setSheetSnapshot(snapshotRef.current);
       }
     },
-    [clearAutoPlayTimer],
+    [clearAutoPlayTimer, clearAutoAdvanceTimer],
   );
 
   const handleResetCamera = useCallback(() => {
@@ -703,6 +746,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
 
   const handleBack = useCallback(() => {
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     autoPlayCancelledRef.current = true;
     pendingPlayRef.current = false;
     engineRef.current?.pause();
@@ -713,7 +757,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       // ignore
     }
     onBackHome();
-  }, [clearAutoPlayTimer, onBackHome]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, onBackHome]);
 
   // Interactive fingerboard play
   const handleUserNoteOn = useCallback(
@@ -760,6 +804,18 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       if (e.key === 'Escape') {
         if (drawerOpen) setDrawerOpen(false);
         if (infoOpen) setInfoOpen(false);
+        if (playlistOpen) setPlaylistOpen(false);
+        return;
+      }
+
+      if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && !e.repeat) {
+        const p = playlistRef.current;
+        if (p?.canStep) {
+          e.preventDefault();
+          clearAutoAdvanceTimer();
+          if (e.code === 'BracketLeft') p.onPrev();
+          else p.onNext();
+        }
         return;
       }
 
@@ -836,6 +892,8 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   }, [
     drawerOpen,
     infoOpen,
+    playlistOpen,
+    clearAutoAdvanceTimer,
     song.totalBeats,
     handleTogglePlay,
     handleRestart,
@@ -850,7 +908,10 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     startTransition(() => {
       setInfoOpen((v) => {
         const next = !v;
-        if (next) setDrawerOpen(false);
+        if (next) {
+          setDrawerOpen(false);
+          setPlaylistOpen(false);
+        }
         return next;
       });
     });
@@ -860,7 +921,23 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     startTransition(() => {
       setDrawerOpen((v) => {
         const next = !v;
-        if (next) setInfoOpen(false);
+        if (next) {
+          setInfoOpen(false);
+          setPlaylistOpen(false);
+        }
+        return next;
+      });
+    });
+  }, []);
+
+  const handleTogglePlaylist = useCallback(() => {
+    startTransition(() => {
+      setPlaylistOpen((v) => {
+        const next = !v;
+        if (next) {
+          setInfoOpen(false);
+          setDrawerOpen(false);
+        }
         return next;
       });
     });
@@ -873,6 +950,29 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   const handleCloseDrawer = useCallback(() => {
     startTransition(() => setDrawerOpen(false));
   }, []);
+
+  const handleClosePlaylist = useCallback(() => {
+    startTransition(() => setPlaylistOpen(false));
+  }, []);
+
+  const guardedPlaylist = useMemo<VisualizerPlaylistControls | undefined>(() => {
+    if (!playlist) return undefined;
+    return {
+      ...playlist,
+      onPrev: () => {
+        clearAutoAdvanceTimer();
+        playlist.onPrev();
+      },
+      onNext: () => {
+        clearAutoAdvanceTimer();
+        playlist.onNext();
+      },
+      onSelectIndex: (idx: number) => {
+        clearAutoAdvanceTimer();
+        playlist.onSelectIndex(idx);
+      },
+    };
+  }, [playlist, clearAutoAdvanceTimer]);
 
   const enMetaOverride = useMemo(() => {
     const entry = violinMetaEn?.[song.id];
@@ -1307,7 +1407,19 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         onSeekBeat={handleSeekBeat}
         onResetCamera={handleResetCamera}
         onUpdateSettings={handleControlBarUpdateSettings}
+        playlist={guardedPlaylist}
+        playlistOpen={playlistOpen}
+        onTogglePlaylist={guardedPlaylist ? handleTogglePlaylist : undefined}
       />
+
+      {/* Shared Slide-Over Playlist Drawer */}
+      {guardedPlaylist && (
+        <PlaylistDrawer
+          open={playlistOpen}
+          playlist={guardedPlaylist}
+          onClose={handleClosePlaylist}
+        />
+      )}
 
       {/* Shared Slide-Over Song Info Drawer */}
       <SongInfoDrawer

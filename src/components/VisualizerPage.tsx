@@ -32,8 +32,10 @@ import { planDisplaySongForHands } from '../scene/TranslucentHands3D';
 import { ControlBar } from './ControlBar';
 import { SettingsDrawer } from './SettingsDrawer';
 import { SongInfoDrawer } from './SongInfoDrawer';
+import { PlaylistDrawer } from './PlaylistDrawer';
 import { LyricsSolfegeBar } from './LyricsSolfegeBar';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
+import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
 import {
   dynamicToLabelZh,
   formatKeySignatureBilingual,
@@ -61,6 +63,7 @@ export interface VisualizerPageProps {
   settings: VisualizerSettings;
   onBackHome: () => void;
   onUpdateSettings: (patch: Partial<VisualizerSettings>) => void;
+  playlist?: VisualizerPlaylistControls;
 }
 
 const KEYBOARD_MIDI_MAP: Readonly<Record<string, number>> = {
@@ -135,6 +138,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   settings,
   onBackHome,
   onUpdateSettings,
+  playlist,
 }) => {
   const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
   const t = getUiText(lang);
@@ -143,6 +147,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const engineRef = useRef<PlaybackEngine | null>(null);
   const settingsRef = useRef<VisualizerSettings>(settings);
   settingsRef.current = settings;
+  const playlistRef = useRef<VisualizerPlaylistControls | undefined>(playlist);
+  playlistRef.current = playlist;
+  const autoAdvanceTimerRef = useRef<number | null>(null);
 
   const heldKeysRef = useRef<Map<string, number>>(new Map());
   const autoPlayRef = useRef<{ startup: Promise<void>; timer?: number } | null>(null);
@@ -155,6 +162,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [playlistOpen, setPlaylistOpen] = useState(false);
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
   const [cameraAdjusted, setCameraAdjusted] = useState(false);
   const [leadMelody, setLeadMelody] = useState<readonly LeadMelodyNote[]>([]);
@@ -335,6 +343,13 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const clearAutoPlayTimer = useCallback(() => {
     window.clearTimeout(autoPlayRef.current?.timer);
     autoPlayRef.current = null;
+  }, []);
+
+  const clearAutoAdvanceTimer = useCallback(() => {
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
   }, []);
 
   const syncManualSet = useCallback((updater: (prev: number[]) => number[]) => {
@@ -529,6 +544,25 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       metronomeAudio.stopAll();
       solfegeVoiceAudio.stopAll();
     });
+    const unsubEnded = engine.onEnded(() => {
+      clearAutoAdvanceTimer();
+      const p = playlistRef.current;
+      if (!p || document.hidden) return;
+      const shouldReplay = p.state.mode === 'single-loop' || !p.canStep;
+      const delayMs = shouldReplay ? 650 : 800;
+      autoAdvanceTimerRef.current = window.setTimeout(() => {
+        autoAdvanceTimerRef.current = null;
+        if (engineRef.current !== engine || document.hidden) return;
+        const latest = playlistRef.current;
+        if (!latest) return;
+        if (latest.state.mode === 'single-loop' || !latest.canStep) {
+          engine.seekBeat(0);
+          requestPlayback(engine, pianoAudio.recoverAfterBackground({ fromGesture: false }));
+        } else {
+          latest.onSongEnded();
+        }
+      }, delayMs);
+    });
 
     const initialSnap = engine.getSnapshot();
     scorePedalRef.current = initialSnap.pedalActive;
@@ -538,12 +572,14 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     sheetWakeRef.current?.();
 
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     pendingPlayRef.current = false;
     setNeedsAudioUnlock(false);
     autoPlayRef.current = { startup };
 
     return () => {
       clearAutoPlayTimer();
+      clearAutoAdvanceTimer();
       cancelPlayLagMeasure();
       pendingPlayRef.current = false;
       unsubSnapshot();
@@ -554,6 +590,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       unsubLeadOn();
       unsubLeadOff();
       unsubCancel();
+      unsubEnded();
       engine.setClockSource(null);
       engine.dispose();
       engineRef.current = null;
@@ -569,7 +606,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
     };
-  }, [song, clearAutoPlayTimer, cancelPlayLagMeasure, syncDomFromSnapshot, syncEffectivePedal, clearManualPedal]);
+  }, [song, clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, syncDomFromSnapshot, syncEffectivePedal, clearManualPedal]);
 
   // Preserve the original 500 ms for samples and hands to settle after WebGL
   // initialization. A manual transport action can cancel this even before mount.
@@ -626,6 +663,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const handleTogglePlay = useCallback(() => {
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     const engine = engineRef.current;
     if (!engine) return;
     if (engine.getSnapshot().isPlaying) {
@@ -637,25 +675,28 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     }
     manualPlayStartRef.current = { startedAt: performance.now(), songId: song.id };
     requestPlayback(engine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
-  }, [clearAutoPlayTimer, cancelPlayLagMeasure, requestPlayback, song.id]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, song.id]);
 
   const handleRestart = useCallback(() => {
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     const engine = engineRef.current;
     if (!engine) return;
     engine.pause();
     engine.seekBeat(0);
     manualPlayStartRef.current = { startedAt: performance.now(), songId: song.id };
     requestPlayback(engine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
-  }, [clearAutoPlayTimer, requestPlayback, song.id]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, requestPlayback, song.id]);
 
   const handleSeekBeat = useCallback((beat: number) => {
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     engineRef.current?.seekBeat(beat);
-  }, [clearAutoPlayTimer]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer]);
 
   const handleBackHome = useCallback(() => {
     clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
     cancelPlayLagMeasure();
     pendingPlayRef.current = false;
     preserveTailOnLeaveRef.current = true;
@@ -664,7 +705,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     metronomeAudio.stopAll();
     solfegeVoiceAudio.stopAll();
     onBackHome();
-  }, [clearAutoPlayTimer, cancelPlayLagMeasure, onBackHome]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, onBackHome]);
 
   const handleUserNoteOn = useCallback(
     (midi: number, velocity: number) => {
@@ -701,15 +742,27 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      if (e.key === 'Escape' && (drawerOpen || infoOpen)) {
+      if (e.key === 'Escape' && (drawerOpen || infoOpen || playlistOpen)) {
         startTransition(() => {
           setDrawerOpen(false);
           setInfoOpen(false);
+          setPlaylistOpen(false);
         });
         return;
       }
 
       if (isEditableTarget(e.target)) return;
+
+      if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && !e.repeat) {
+        const p = playlistRef.current;
+        if (p?.canStep) {
+          e.preventDefault();
+          clearAutoAdvanceTimer();
+          if (e.code === 'BracketLeft') p.onPrev();
+          else p.onNext();
+        }
+        return;
+      }
 
       if (isShift(e)) {
         if (!e.repeat) {
@@ -774,7 +827,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [drawerOpen, infoOpen, handleRestart, handleTogglePlay, syncManualSet, updateManualPedal, clearManualPedal]);
+  }, [drawerOpen, infoOpen, playlistOpen, clearAutoAdvanceTimer, handleRestart, handleTogglePlay, syncManualSet, updateManualPedal, clearManualPedal]);
 
   // State changes can arrive either side of the resume promise on WebKit.
   useEffect(() => {
@@ -807,6 +860,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const handleHide = () => {
       if (hidden) return;
       hidden = true;
+      clearAutoAdvanceTimer();
       preserveTailOnLeaveRef.current = false;
       clearManualPedal();
       hiddenAtRef.current = performance.now();
@@ -881,7 +935,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       window.removeEventListener('pagehide', handleHide);
       window.removeEventListener('popstate', onPopState);
     };
-  }, [clearAutoPlayTimer, cancelPlayLagMeasure, requestPlayback, startPlaybackIfReady, clearManualPedal]);
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, startPlaybackIfReady, clearManualPedal]);
 
   useEffect(() => {
     const onGesture = (e: Event) => {
@@ -944,12 +998,18 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const handleCloseDrawer = useCallback(() => {
     startTransition(() => setDrawerOpen(false));
   }, []);
+  const handleClosePlaylist = useCallback(() => {
+    startTransition(() => setPlaylistOpen(false));
+  }, []);
 
   const handleToggleInfo = useCallback(() => {
     startTransition(() => {
       setInfoOpen((v) => {
         const next = !v;
-        if (next) setDrawerOpen(false);
+        if (next) {
+          setDrawerOpen(false);
+          setPlaylistOpen(false);
+        }
         return next;
       });
     });
@@ -959,11 +1019,46 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     startTransition(() => {
       setDrawerOpen((v) => {
         const next = !v;
-        if (next) setInfoOpen(false);
+        if (next) {
+          setInfoOpen(false);
+          setPlaylistOpen(false);
+        }
         return next;
       });
     });
   }, []);
+
+  const handleTogglePlaylist = useCallback(() => {
+    startTransition(() => {
+      setPlaylistOpen((v) => {
+        const next = !v;
+        if (next) {
+          setInfoOpen(false);
+          setDrawerOpen(false);
+        }
+        return next;
+      });
+    });
+  }, []);
+
+  const guardedPlaylist = useMemo<VisualizerPlaylistControls | undefined>(() => {
+    if (!playlist) return undefined;
+    return {
+      ...playlist,
+      onPrev: () => {
+        clearAutoAdvanceTimer();
+        playlist.onPrev();
+      },
+      onNext: () => {
+        clearAutoAdvanceTimer();
+        playlist.onNext();
+      },
+      onSelectIndex: (idx: number) => {
+        clearAutoAdvanceTimer();
+        playlist.onSelectIndex(idx);
+      },
+    };
+  }, [playlist, clearAutoAdvanceTimer]);
 
   const handleUiUpdateSettings = useCallback(
     (patch: Partial<VisualizerSettings>) => {
@@ -1312,7 +1407,19 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         onSeekBeat={handleSeekBeat}
         onResetCamera={handleResetCamera}
         onUpdateSettings={handleUiUpdateSettings}
+        playlist={guardedPlaylist}
+        playlistOpen={playlistOpen}
+        onTogglePlaylist={guardedPlaylist ? handleTogglePlaylist : undefined}
       />
+
+      {/* Slide-Over Playlist Drawer */}
+      {guardedPlaylist && (
+        <PlaylistDrawer
+          open={playlistOpen}
+          playlist={guardedPlaylist}
+          onClose={handleClosePlaylist}
+        />
+      )}
 
       {/* Slide-Over Song Info Drawer */}
       <SongInfoDrawer

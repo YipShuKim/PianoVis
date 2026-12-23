@@ -1,13 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
+  ListMusic,
   Mic,
   Minus,
   Pause,
   Play,
   Plus,
   Repeat,
+  Repeat1,
   RotateCcw,
+  Shuffle,
+  SkipBack,
+  SkipForward,
   Timer,
   Volume2,
   VolumeX,
@@ -20,6 +25,7 @@ import {
   SongDefinition,
   VisualizerSettings,
 } from '../types/piano';
+import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
 import { getUiText, useAppPreferences } from '../i18n';
 import { PedalLyreWidget } from './PedalLyreWidget';
 import {
@@ -68,6 +74,9 @@ export interface ControlBarProps {
   pedalActive?: boolean;
   pedalUpdaterRef?: React.MutableRefObject<((active: boolean) => void) | null>;
   onManualPedalChange?: (active: boolean) => void;
+  playlist?: VisualizerPlaylistControls;
+  playlistOpen?: boolean;
+  onTogglePlaylist?: () => void;
 }
 
 const ControlBarInner: React.FC<ControlBarProps> = ({
@@ -94,6 +103,9 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   pedalActive = false,
   pedalUpdaterRef,
   onManualPedalChange,
+  playlist,
+  playlistOpen = false,
+  onTogglePlaylist,
 }) => {
   const isNonPiano = instrument === 'violin' || instrument === 'guitar' || instrument === 'drums';
   const { lang } = useAppPreferences();
@@ -361,6 +373,31 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   const isDefaultTempo = Math.abs(settings.tempoScale - 1) < 0.005;
 
+  const prevTitle = playlist?.prevTrack
+    ? lang === 'en'
+      ? playlist.prevTrack.titleEn || playlist.prevTrack.titleZh
+      : playlist.prevTrack.titleZh || playlist.prevTrack.titleEn
+    : undefined;
+  const nextTitle = playlist?.nextTrack
+    ? lang === 'en'
+      ? playlist.nextTrack.titleEn || playlist.nextTrack.titleZh
+      : playlist.nextTrack.titleZh || playlist.nextTrack.titleEn
+    : undefined;
+  const playlistTotal = playlist?.state.orderedItems.length ?? 0;
+  const playlistPos =
+    playlistTotal > 0 ? Math.max(1, Math.min(playlistTotal, (playlist?.state.currentIndex ?? 0) + 1)) : 0;
+  const playMode = playlist?.state.mode ?? 'list-loop';
+  const isSingleLoop = playMode === 'single-loop';
+  const playModeTooltip = playlist
+    ? cb.playModeButtonTitle(playMode, nextTitle)
+    : undefined;
+  const playModeAria =
+    playMode === 'single-loop'
+      ? cb.playModeSingleLoop
+      : playMode === 'shuffle'
+        ? cb.playModeShuffle
+        : cb.playModeListLoop;
+
   return (
     <footer className="control-bar" aria-label={cb.ariaLabel}>
       {/* Concert-Console Waveform Timeline Scrubber */}
@@ -510,6 +547,19 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
       <div className="controls-row">
         {/* Transport + Speed */}
         <div className="controls-group controls-group-transport">
+          {playlist && (
+            <button
+              type="button"
+              className="btn-icon btn-icon-compact btn-track-step"
+              onClick={playlist.onPrev}
+              disabled={!playlist.canStep}
+              title={cb.prevTrackTitle(prevTitle)}
+              aria-label={cb.prevTrack}
+            >
+              <SkipBack size={15} fill="currentColor" />
+            </button>
+          )}
+
           <button
             type="button"
             className="btn-play"
@@ -524,15 +574,68 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
             )}
           </button>
 
+          {playlist && (
+            <button
+              type="button"
+              className="btn-icon btn-icon-compact btn-track-step"
+              onClick={playlist.onNext}
+              disabled={!playlist.canStep}
+              title={cb.nextTrackTitle(nextTitle)}
+              aria-label={cb.nextTrack}
+            >
+              <SkipForward size={15} fill="currentColor" />
+            </button>
+          )}
+
           <button
             type="button"
-            className="btn-icon"
+            className="btn-icon btn-icon-compact"
             onClick={onRestart}
             title={cb.restartTitle}
             aria-label={cb.restart}
           >
-            <RotateCcw size={16} />
+            <RotateCcw size={15} />
           </button>
+
+          {playlist && (
+            <>
+              <button
+                type="button"
+                className={`btn-icon btn-icon-compact btn-play-mode${playMode !== 'list-loop' ? ' active is-special-mode' : ''}`}
+                onClick={playlist.onCycleMode}
+                title={playModeTooltip}
+                aria-label={playModeAria}
+                aria-pressed={playMode !== 'list-loop'}
+                data-play-mode={playMode}
+              >
+                {playMode === 'single-loop' ? (
+                  <Repeat1 size={15} />
+                ) : playMode === 'shuffle' ? (
+                  <Shuffle size={14} />
+                ) : (
+                  <Repeat size={14} />
+                )}
+              </button>
+
+              {onTogglePlaylist && (
+                <button
+                  type="button"
+                  className={`btn-playlist-toggle${playlistOpen ? ' active' : ''}`}
+                  onClick={onTogglePlaylist}
+                  title={cb.playlistToggleTitle(playlistPos, playlistTotal, nextTitle, isSingleLoop)}
+                  aria-label={cb.playlistToggle}
+                  aria-pressed={playlistOpen}
+                >
+                  <ListMusic size={14} />
+                  {playlistTotal > 0 && (
+                    <span className="btn-playlist-count">
+                      {playlistPos}/{playlistTotal}
+                    </span>
+                  )}
+                </button>
+              )}
+            </>
+          )}
 
           {onToggleLoop && (
             <button

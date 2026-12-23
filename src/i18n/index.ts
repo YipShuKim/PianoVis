@@ -454,6 +454,45 @@ export interface UiTextBundle {
     vocalSolfege: string;
     vocalSolfegeOn: string;
     vocalSolfegeOff: string;
+    prevTrack: string;
+    nextTrack: string;
+    prevTrackTitle: (trackTitle?: string) => string;
+    nextTrackTitle: (trackTitle?: string) => string;
+    playlistToggle: string;
+    playlistToggleTitle: (pos: number, total: number, nextTitle?: string, isSingleLoop?: boolean) => string;
+    playModeListLoop: string;
+    playModeSingleLoop: string;
+    playModeShuffle: string;
+    playModeButtonTitle: (mode: 'list-loop' | 'single-loop' | 'shuffle', nextTitle?: string) => string;
+  };
+  playlist: {
+    title: string;
+    closeAria: string;
+    sourcePrefix: string;
+    modeAria: string;
+    modeListLoop: string;
+    modeSingleLoop: string;
+    modeShuffle: string;
+    reshuffle: string;
+    reshuffleTitle: string;
+    upNextLabel: string;
+    upNextPlayHint: string;
+    singleLoopBannerTitle: string;
+    singleLoopBannerDesc: (manualNextTitle?: string) => string;
+    singleTrackLoopDesc: string;
+    nextBadge: string;
+    currentBadge: string;
+    searchPlaceholder: string;
+    searchAria: string;
+    clearSearch: string;
+    locateCurrent: string;
+    locateCurrentTitle: string;
+    emptyList: string;
+    emptyMatch: string;
+    filteredCount: (shown: number, total: number) => string;
+    jumpNextBtn: string;
+    importedTag: string;
+    shortcutHint: string;
   };
   settingsDrawer: {
     title: string;
@@ -841,6 +880,60 @@ const UI_TEXT_ZH: UiTextBundle = {
     vocalSolfege: '人声唱音',
     vocalSolfegeOn: '关闭人声唱音 Vocal',
     vocalSolfegeOff: '开启人声唱音 Vocal',
+    prevTrack: '上一首',
+    nextTrack: '下一首',
+    prevTrackTitle: (trackTitle?: string) =>
+      trackTitle ? `上一首：${trackTitle} ([)` : '上一首 ([)',
+    nextTrackTitle: (trackTitle?: string) =>
+      trackTitle ? `下一首：${trackTitle} (])` : '下一首 (])',
+    playlistToggle: '播放列表',
+    playlistToggleTitle: (pos: number, total: number, nextTitle?: string, isSingleLoop?: boolean) => {
+      const base = `播放列表 (${pos}/${total})`;
+      if (isSingleLoop) return `${base} · 单曲循环中`;
+      return nextTitle ? `${base} · 下一首：${nextTitle}` : base;
+    },
+    playModeListLoop: '列表循环',
+    playModeSingleLoop: '单曲循环',
+    playModeShuffle: '随机播放',
+    playModeButtonTitle: (mode: 'list-loop' | 'single-loop' | 'shuffle', nextTitle?: string) => {
+      const modeName =
+        mode === 'single-loop' ? '单曲循环' : mode === 'shuffle' ? '随机播放' : '列表循环';
+      if (mode === 'single-loop') return `播放顺序：${modeName}（点击切换为随机播放）`;
+      const switchHint = mode === 'list-loop' ? '点击切换为单曲循环' : '点击切换为列表循环';
+      return nextTitle
+        ? `播放顺序：${modeName} · 下一首：${nextTitle}（${switchHint}）`
+        : `播放顺序：${modeName}（${switchHint}）`;
+    },
+  },
+  playlist: {
+    title: '播放列表',
+    closeAria: '关闭播放列表',
+    sourcePrefix: '列表来源：',
+    modeAria: '播放顺序模式',
+    modeListLoop: '列表循环',
+    modeSingleLoop: '单曲循环',
+    modeShuffle: '随机播放',
+    reshuffle: '重新洗牌',
+    reshuffleTitle: '重新随机打乱播放顺序',
+    upNextLabel: '下一首',
+    upNextPlayHint: '点击立即播放',
+    singleLoopBannerTitle: '单曲循环中（播完重播当前曲目）',
+    singleLoopBannerDesc: (manualNextTitle?: string) =>
+      manualNextTitle ? `手动切下一首：${manualNextTitle}` : '当前列表仅此一首',
+    singleTrackLoopDesc: '当前列表仅一首曲目，播完后自动重播',
+    nextBadge: '下一首',
+    currentBadge: '当前',
+    searchPlaceholder: '在当前列表中搜索曲名或作曲家…',
+    searchAria: '筛选播放列表',
+    clearSearch: '清空搜索',
+    locateCurrent: '定位当前',
+    locateCurrentTitle: '滚动定位到正在播放的曲目',
+    emptyList: '播放列表为空',
+    emptyMatch: '列表中未找到匹配的曲目',
+    filteredCount: (shown: number, total: number) => `匹配 ${shown} / ${total} 首`,
+    jumpNextBtn: '跳至此曲',
+    importedTag: '本地',
+    shortcutHint: '快捷键：[ 上一首 · ] 下一首',
   },
   settingsDrawer: {
     title: '演奏与显示设置',
@@ -1267,6 +1360,60 @@ const UI_TEXT_EN: UiTextBundle = {
     vocalSolfege: 'Vocal',
     vocalSolfegeOn: 'Disable Vocal Solfege',
     vocalSolfegeOff: 'Enable Vocal Solfege',
+    prevTrack: 'Previous track',
+    nextTrack: 'Next track',
+    prevTrackTitle: (trackTitle?: string) =>
+      trackTitle ? `Previous: ${trackTitle} ([)` : 'Previous track ([)',
+    nextTrackTitle: (trackTitle?: string) =>
+      trackTitle ? `Next: ${trackTitle} (])` : 'Next track (])',
+    playlistToggle: 'Playlist',
+    playlistToggleTitle: (pos: number, total: number, nextTitle?: string, isSingleLoop?: boolean) => {
+      const base = `Playlist (${pos}/${total})`;
+      if (isSingleLoop) return `${base} · Single loop`;
+      return nextTitle ? `${base} · Up next: ${nextTitle}` : base;
+    },
+    playModeListLoop: 'List Loop',
+    playModeSingleLoop: 'Single Loop',
+    playModeShuffle: 'Shuffle',
+    playModeButtonTitle: (mode: 'list-loop' | 'single-loop' | 'shuffle', nextTitle?: string) => {
+      const modeName =
+        mode === 'single-loop' ? 'Single Loop' : mode === 'shuffle' ? 'Shuffle' : 'List Loop';
+      if (mode === 'single-loop') return `Order: ${modeName} (click for Shuffle)`;
+      const switchHint = mode === 'list-loop' ? 'click for Single Loop' : 'click for List Loop';
+      return nextTitle
+        ? `Order: ${modeName} · Up next: ${nextTitle} (${switchHint})`
+        : `Order: ${modeName} (${switchHint})`;
+    },
+  },
+  playlist: {
+    title: 'Playlist',
+    closeAria: 'Close playlist',
+    sourcePrefix: 'Source: ',
+    modeAria: 'Play order mode',
+    modeListLoop: 'List Loop',
+    modeSingleLoop: 'Single Loop',
+    modeShuffle: 'Shuffle',
+    reshuffle: 'Reshuffle',
+    reshuffleTitle: 'Randomize the queue order again',
+    upNextLabel: 'Up Next',
+    upNextPlayHint: 'Click to play now',
+    singleLoopBannerTitle: 'Single loop active (replays current track)',
+    singleLoopBannerDesc: (manualNextTitle?: string) =>
+      manualNextTitle ? `Manual next: ${manualNextTitle}` : 'Only one track in this queue',
+    singleTrackLoopDesc: 'Only one track in this queue — replays when finished',
+    nextBadge: 'Next',
+    currentBadge: 'Now',
+    searchPlaceholder: 'Filter this playlist by title or composer…',
+    searchAria: 'Filter playlist',
+    clearSearch: 'Clear filter',
+    locateCurrent: 'Locate',
+    locateCurrentTitle: 'Scroll to the current track',
+    emptyList: 'Playlist is empty',
+    emptyMatch: 'No tracks match your filter',
+    filteredCount: (shown: number, total: number) => `${shown} / ${total} matched`,
+    jumpNextBtn: 'Play next',
+    importedTag: 'Local',
+    shortcutHint: 'Shortcuts: [ Prev · ] Next',
   },
   settingsDrawer: {
     title: 'Playback Settings',

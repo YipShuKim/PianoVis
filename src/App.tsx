@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DifficultyGrade,
   DifficultyTier,
@@ -60,6 +60,7 @@ import { drumAudio } from './audio/drumAudio';
 import { metronomeAudio } from './audio/metronomeAudio';
 import { solfegeVoiceAudio } from './audio/solfegeVoiceAudio';
 import {
+  SONG_CATALOG,
   getCatalogEntryBySlug,
   invalidateLoadedScoreCache,
   loadSongBySlug,
@@ -89,6 +90,7 @@ import {
   loadPlayerModule,
   loadViolinPlayerModule,
   onScoresInvalidated,
+  prefetchSingleScore,
   scheduleIdleDrumPreload,
   scheduleIdleGuitarPreload,
   scheduleIdlePlayerPreload,
@@ -105,6 +107,32 @@ import {
   KeyFilter,
   SortByMode,
 } from './components/HomePage';
+import {
+  orderAltCatalogEntries,
+  orderPianoCatalogEntries,
+  type AltCatalogEntry,
+} from './utils/catalogOrdering';
+import {
+  catalogEntryToPlaylistItem,
+  createPlaylistState,
+  cyclePlayOrderMode,
+  getCurrentTrack,
+  getNextTrack,
+  getPrevTrack,
+  importedRecordToPlaylistItem,
+  jumpToPlaylistIndex,
+  loadPlayOrderMode,
+  reshufflePlaylist,
+  savePlayOrderMode,
+  setPlaylistMode,
+  stepPlaylistNext,
+  stepPlaylistPrev,
+  type PlayOrderMode,
+  type PlaylistItem,
+  type PlaylistSourceInfo,
+  type PlaylistState,
+  type VisualizerPlaylistControls,
+} from './utils/playlistQueue';
 import { AppPreferencesProvider } from './i18n';
 
 const VALID_CATEGORIES = new Set<CategoryFilter>(['all', 'beginner', 'etude', 'classical', 'modern', 'ost', 'pop']);
@@ -271,7 +299,71 @@ export const App: React.FC = () => {
   const [drumSettings, setDrumSettings] =
     useState<DrumVisualizerSettings>(loadDrumSettings);
   const [playCounts, setPlayCounts] = useState<PlayCountsMap>(() => getPlayCounts());
+  const playCountsRef = useRef<PlayCountsMap>(playCounts);
+  playCountsRef.current = playCounts;
   const [importedSongs, setImportedSongs] = useState<ImportedMidiRecord[]>([]);
+  const importedSongsRef = useRef<ImportedMidiRecord[]>(importedSongs);
+  importedSongsRef.current = importedSongs;
+  const [playOrderMode, setPlayOrderMode] = useState<PlayOrderMode>(() => loadPlayOrderMode());
+  const playOrderModeRef = useRef<PlayOrderMode>(playOrderMode);
+  playOrderModeRef.current = playOrderMode;
+  const [playlistState, setPlaylistState] = useState<PlaylistState | null>(null);
+  const playlistStateRef = useRef<PlaylistState | null>(playlistState);
+  playlistStateRef.current = playlistState;
+
+  const setPlaylistStateSynced = useCallback((next: PlaylistState | null) => {
+    playlistStateRef.current = next;
+    setPlaylistState(next);
+  }, []);
+
+  const ensureFallbackQueueForSong = useCallback(
+    (
+      songId: string,
+      songInstrument: InstrumentMode,
+      altEntries?: readonly AltCatalogEntry[],
+    ) => {
+      const existing = playlistStateRef.current;
+      if (existing && existing.source.instrument === songInstrument) {
+        const existingIdx = existing.orderedItems.findIndex((item) => item.id === songId);
+        if (existingIdx >= 0) {
+          if (existing.currentIndex !== existingIdx) {
+            setPlaylistStateSynced({ ...existing, currentIndex: existingIdx });
+          }
+          return;
+        }
+      }
+
+      const lang = detectUiLanguage();
+      let items: PlaylistItem[] = [];
+      if (songInstrument === 'piano') {
+        const ordered = orderPianoCatalogEntries(
+          SONG_CATALOG,
+          DEFAULT_HOME_FILTERS,
+          playCountsRef.current,
+          lang,
+        ).orderedSongs;
+        items = ordered.map((entry) => catalogEntryToPlaylistItem(entry, 'piano'));
+      } else if (altEntries && altEntries.length > 0) {
+        const ordered = orderAltCatalogEntries(
+          altEntries,
+          DEFAULT_HOME_FILTERS,
+          playCountsRef.current,
+          lang,
+        );
+        items = ordered.map((entry) => catalogEntryToPlaylistItem(entry, songInstrument));
+      }
+
+      if (items.length === 0) return;
+      const source: PlaylistSourceInfo = {
+        ...DEFAULT_HOME_FILTERS,
+        instrument: songInstrument,
+      };
+      setPlaylistStateSynced(
+        createPlaylistState(items, songId, playOrderModeRef.current, source),
+      );
+    },
+    [setPlaylistStateSynced],
+  );
 
   useEffect(() => {
     let active = true;
@@ -437,6 +529,7 @@ export const App: React.FC = () => {
                 : `吉他乐谱未找到：${label ?? songSlug}`,
             );
           }
+          ensureFallbackQueueForSong(fullGuitarSong.id, 'guitar', guitarCatMod.GUITAR_CATALOG);
           setInstrument('guitar');
           setGuitarPlayer(guitarMod);
           setSelectedSong(null);
@@ -502,6 +595,7 @@ export const App: React.FC = () => {
                 : `架子鼓乐谱未找到：${label ?? songSlug}`,
             );
           }
+          ensureFallbackQueueForSong(fullDrumSong.id, 'drums', drumCatMod.DRUM_SONG_CATALOG);
           setInstrument('drums');
           setDrumPlayer(drumMod);
           setSelectedSong(null);
@@ -556,6 +650,7 @@ export const App: React.FC = () => {
               : `小提琴乐谱未找到：${label ?? songSlug}`,
           );
         }
+        ensureFallbackQueueForSong(fullViolinSong.id, 'violin', violinCatMod.VIOLIN_CATALOG);
         setInstrument('violin');
         setViolinPlayer(violinMod);
         setSelectedSong(null);
@@ -613,6 +708,7 @@ export const App: React.FC = () => {
         );
       }
       if (playerResult.status === 'rejected') throw playerResult.reason;
+      ensureFallbackQueueForSong(fullSong.id, 'piano');
       setPlayer(playerResult.value);
       setSelectedViolinSong(null);
       setSelectedGuitarSong(null);
@@ -662,7 +758,7 @@ export const App: React.FC = () => {
         setLoadingSongId(null);
       }
     }
-  }, []);
+  }, [ensureFallbackQueueForSong]);
 
   // Keep current song ID synced for client diagnostic telemetry
   useEffect(() => {
@@ -839,7 +935,10 @@ export const App: React.FC = () => {
   }, [selectedSong, selectedViolinSong, selectedGuitarSong, selectedDrumSong, instrument]);
 
   const handleSelectSong = useCallback(
-    async (entry: SongCatalogEntry) => {
+    async (
+      entry: SongCatalogEntry,
+      playlistContext?: { items: PlaylistItem[]; source: PlaylistSourceInfo },
+    ) => {
       // Touch activation may arrive only on click. Never wait for the player or score.
       void pianoAudio.recoverAfterBackground({ fromGesture: true });
 
@@ -858,6 +957,19 @@ export const App: React.FC = () => {
         return;
       }
 
+      if (playlistContext && playlistContext.items.length > 0) {
+        setPlaylistStateSynced(
+          createPlaylistState(
+            playlistContext.items,
+            entry.id,
+            playOrderModeRef.current,
+            playlistContext.source,
+          ),
+        );
+      } else {
+        setPlaylistStateSynced(null);
+      }
+
       window.history.pushState(
         { view: 'song', songSlug, fromHome: true },
         '',
@@ -866,15 +978,43 @@ export const App: React.FC = () => {
 
       await loadSongBySlugInternal(songSlug, entry.titleZh, entry.id);
     },
-    [loadSongBySlugInternal],
+    [loadSongBySlugInternal, setPlaylistStateSynced],
   );
 
   const handleSelectImportedSong = useCallback(
-    async (record: ImportedMidiRecord) => {
+    async (
+      record: ImportedMidiRecord,
+      playlistContext?: { items: PlaylistItem[]; source: PlaylistSourceInfo },
+    ) => {
       void pianoAudio.recoverAfterBackground({ fromGesture: true });
       const homeEl = document.querySelector('.home-page') as HTMLElement | null;
       savedHomeScrollRef.current = homeEl ? homeEl.scrollTop : 0;
       enteredFromHomeRef.current = false;
+
+      if (playlistContext && playlistContext.items.length > 0) {
+        setPlaylistStateSynced(
+          createPlaylistState(
+            playlistContext.items,
+            record.id,
+            playOrderModeRef.current,
+            playlistContext.source,
+          ),
+        );
+      } else {
+        const list = importedSongsRef.current;
+        const items = list.map(importedRecordToPlaylistItem);
+        if (items.length > 0) {
+          setPlaylistStateSynced(
+            createPlaylistState(items, record.id, playOrderModeRef.current, {
+              ...DEFAULT_HOME_FILTERS,
+              instrument: 'piano',
+              isImportedList: true,
+            }),
+          );
+        } else {
+          setPlaylistStateSynced(null);
+        }
+      }
 
       setLoadError(null);
       setRetryTarget(null);
@@ -895,7 +1035,7 @@ export const App: React.FC = () => {
         setLoadingSongId(null);
       }
     },
-    [],
+    [setPlaylistStateSynced],
   );
 
   const handleImportMidiFiles = useCallback(
@@ -1035,12 +1175,27 @@ export const App: React.FC = () => {
   );
 
   const handleSelectViolinSong = useCallback(
-    async (entry: ViolinSongCatalogEntry) => {
+    async (
+      entry: ViolinSongCatalogEntry,
+      playlistContext?: { items: PlaylistItem[]; source: PlaylistSourceInfo },
+    ) => {
       // Unlock Web Audio synchronously within the user click gesture before async score fetch.
       void violinAudio.ensureReady();
       const homeEl = document.querySelector('.home-page') as HTMLElement | null;
       savedHomeScrollRef.current = homeEl ? homeEl.scrollTop : 0;
       enteredFromHomeRef.current = true;
+      if (playlistContext && playlistContext.items.length > 0) {
+        setPlaylistStateSynced(
+          createPlaylistState(
+            playlistContext.items,
+            entry.id,
+            playOrderModeRef.current,
+            playlistContext.source,
+          ),
+        );
+      } else {
+        setPlaylistStateSynced(null);
+      }
       window.history.pushState(
         { view: 'song', songSlug: entry.slug, fromHome: true, instrument: 'violin' },
         '',
@@ -1048,7 +1203,7 @@ export const App: React.FC = () => {
       );
       await loadSongBySlugInternal(entry.slug, entry.titleZh, entry.id);
     },
-    [loadSongBySlugInternal],
+    [loadSongBySlugInternal, setPlaylistStateSynced],
   );
 
   const handleBackFromViolin = useCallback(() => {
@@ -1079,12 +1234,27 @@ export const App: React.FC = () => {
   }, [stopAudioSafely]);
 
   const handleSelectGuitarSong = useCallback(
-    async (entry: GuitarSongCatalogEntry) => {
+    async (
+      entry: GuitarSongCatalogEntry,
+      playlistContext?: { items: PlaylistItem[]; source: PlaylistSourceInfo },
+    ) => {
       // Unlock Web Audio synchronously within the click gesture before async score fetch.
       void guitarAudio.ensureReady();
       const homeEl = document.querySelector('.home-page') as HTMLElement | null;
       savedHomeScrollRef.current = homeEl ? homeEl.scrollTop : 0;
       enteredFromHomeRef.current = true;
+      if (playlistContext && playlistContext.items.length > 0) {
+        setPlaylistStateSynced(
+          createPlaylistState(
+            playlistContext.items,
+            entry.id,
+            playOrderModeRef.current,
+            playlistContext.source,
+          ),
+        );
+      } else {
+        setPlaylistStateSynced(null);
+      }
       window.history.pushState(
         { view: 'song', songSlug: entry.slug, fromHome: true, instrument: 'guitar' },
         '',
@@ -1092,7 +1262,7 @@ export const App: React.FC = () => {
       );
       await loadSongBySlugInternal(entry.slug, entry.titleZh, entry.id);
     },
-    [loadSongBySlugInternal],
+    [loadSongBySlugInternal, setPlaylistStateSynced],
   );
 
   const handleBackFromGuitar = useCallback(() => {
@@ -1123,7 +1293,10 @@ export const App: React.FC = () => {
   }, [stopAudioSafely]);
 
   const handleSelectDrumSong = useCallback(
-    async (entry: DrumSongCatalogEntry) => {
+    async (
+      entry: DrumSongCatalogEntry,
+      playlistContext?: { items: PlaylistItem[]; source: PlaylistSourceInfo },
+    ) => {
       // Unlock Web Audio synchronously within the click gesture before async score fetch.
       void drumAudio.ensureReady();
       if (entry.hasBackingTrack) {
@@ -1132,6 +1305,18 @@ export const App: React.FC = () => {
       const homeEl = document.querySelector('.home-page') as HTMLElement | null;
       savedHomeScrollRef.current = homeEl ? homeEl.scrollTop : 0;
       enteredFromHomeRef.current = true;
+      if (playlistContext && playlistContext.items.length > 0) {
+        setPlaylistStateSynced(
+          createPlaylistState(
+            playlistContext.items,
+            entry.id,
+            playOrderModeRef.current,
+            playlistContext.source,
+          ),
+        );
+      } else {
+        setPlaylistStateSynced(null);
+      }
       window.history.pushState(
         { view: 'song', songSlug: entry.slug, fromHome: true, instrument: 'drums' },
         '',
@@ -1139,7 +1324,7 @@ export const App: React.FC = () => {
       );
       await loadSongBySlugInternal(entry.slug, entry.titleZh, entry.id);
     },
-    [loadSongBySlugInternal],
+    [loadSongBySlugInternal, setPlaylistStateSynced],
   );
 
   const handleBackFromDrums = useCallback(() => {
@@ -1169,9 +1354,201 @@ export const App: React.FC = () => {
     );
   }, [stopAudioSafely]);
 
+  const switchToPlaylistItem = useCallback(
+    async (
+      targetItem: PlaylistItem,
+      nextState: PlaylistState,
+      options: { fromUserGesture: boolean },
+    ) => {
+      setPlaylistStateSynced(nextState);
+      // Track switch cancels the previous song immediately; only Back-to-Home preserves the piano tail.
+      stopAudioSafely({ preservePianoTail: false });
+
+      if (targetItem.isImported) {
+        if (options.fromUserGesture) {
+          void pianoAudio.recoverAfterBackground({ fromGesture: true });
+        }
+        if (loadAbortRef.current) {
+          loadAbortRef.current.abort();
+          loadAbortRef.current = null;
+        }
+        loadRequestRef.current += 1;
+        const record = importedSongsRef.current.find((r) => r.id === targetItem.id);
+        if (!record) {
+          setLoadError(
+            detectUiLanguage() === 'en'
+              ? `Imported MIDI not found: ${targetItem.titleEn || targetItem.titleZh}`
+              : `未找到本地导入的 MIDI：${targetItem.titleZh}`,
+          );
+          return;
+        }
+        setLoadError(null);
+        setRetryTarget(null);
+        setLoadingSongId(record.id);
+        try {
+          const playerMod = getCachedPlayerModule() ?? (await loadPlayerModule());
+          setPlayer(playerMod);
+          setSelectedViolinSong(null);
+          setSelectedGuitarSong(null);
+          setSelectedDrumSong(null);
+          setSelectedSong(recordToSongDefinition(record));
+          setPlayCounts(recordSongPlay(record.id));
+        } catch (err) {
+          setLoadError(formatPlayerLoadError(err, { songLabel: record.entry.titleZh }));
+        } finally {
+          setLoadingSongId(null);
+        }
+        return;
+      }
+
+      if (options.fromUserGesture) {
+        if (targetItem.instrument === 'drums') {
+          void drumAudio.ensureReady();
+        } else if (targetItem.instrument === 'guitar') {
+          void guitarAudio.ensureReady();
+        } else if (targetItem.instrument === 'violin') {
+          void violinAudio.ensureReady();
+        } else {
+          void pianoAudio.recoverAfterBackground({ fromGesture: true });
+        }
+      }
+
+      const targetSlug = targetItem.slug;
+      window.history.replaceState(
+        {
+          view: 'song',
+          songSlug: targetSlug,
+          fromHome: enteredFromHomeRef.current,
+          instrument: targetItem.instrument,
+        },
+        '',
+        `/song/${encodeURIComponent(targetSlug)}`,
+      );
+      const label =
+        detectUiLanguage() === 'en'
+          ? targetItem.titleEn || targetItem.titleZh
+          : targetItem.titleZh;
+      await loadSongBySlugInternal(targetSlug, label, targetItem.id);
+    },
+    [loadSongBySlugInternal, setPlaylistStateSynced, stopAudioSafely],
+  );
+
+  const handlePlaylistPrev = useCallback(() => {
+    const cur = playlistStateRef.current;
+    if (!cur) return;
+    const step = stepPlaylistPrev(cur);
+    if (step.action === 'switch' && step.targetItem) {
+      void switchToPlaylistItem(step.targetItem, step.nextState, { fromUserGesture: true });
+    }
+  }, [switchToPlaylistItem]);
+
+  const handlePlaylistNext = useCallback(() => {
+    const cur = playlistStateRef.current;
+    if (!cur) return;
+    const step = stepPlaylistNext(cur, { manual: true });
+    if (step.action === 'switch' && step.targetItem) {
+      void switchToPlaylistItem(step.targetItem, step.nextState, { fromUserGesture: true });
+    }
+  }, [switchToPlaylistItem]);
+
+  const handlePlaylistSongEnded = useCallback(() => {
+    const cur = playlistStateRef.current;
+    if (!cur) return;
+    const step = stepPlaylistNext(cur, { manual: false });
+    if (step.action === 'switch' && step.targetItem) {
+      void switchToPlaylistItem(step.targetItem, step.nextState, { fromUserGesture: false });
+    }
+  }, [switchToPlaylistItem]);
+
+  const handlePlaylistSelectIndex = useCallback(
+    (index: number) => {
+      const cur = playlistStateRef.current;
+      if (!cur) return;
+      const step = jumpToPlaylistIndex(cur, index);
+      if (step.action === 'switch' && step.targetItem) {
+        void switchToPlaylistItem(step.targetItem, step.nextState, { fromUserGesture: true });
+      }
+    },
+    [switchToPlaylistItem],
+  );
+
+  const handlePlaylistSetMode = useCallback(
+    (nextMode: PlayOrderMode) => {
+      playOrderModeRef.current = nextMode;
+      setPlayOrderMode(nextMode);
+      savePlayOrderMode(nextMode);
+      const cur = playlistStateRef.current;
+      if (cur) {
+        setPlaylistStateSynced(setPlaylistMode(cur, nextMode));
+      }
+    },
+    [setPlaylistStateSynced],
+  );
+
+  const handlePlaylistCycleMode = useCallback(() => {
+    handlePlaylistSetMode(cyclePlayOrderMode(playOrderModeRef.current));
+  }, [handlePlaylistSetMode]);
+
+  const handlePlaylistReshuffle = useCallback(() => {
+    playOrderModeRef.current = 'shuffle';
+    setPlayOrderMode('shuffle');
+    savePlayOrderMode('shuffle');
+    const cur = playlistStateRef.current;
+    if (cur) {
+      setPlaylistStateSynced(reshufflePlaylist(cur));
+    }
+  }, [setPlaylistStateSynced]);
+
   const isPlayingSong = Boolean(
     selectedSong || selectedViolinSong || selectedGuitarSong || selectedDrumSong,
   );
+
+  // Idle-prefetch the upcoming piano score so track switches feel instantaneous.
+  useEffect(() => {
+    if (!isPlayingSong || !playlistState) return;
+    const upcoming = getNextTrack(playlistState);
+    if (!upcoming || upcoming.isImported || upcoming.instrument !== 'piano' || !upcoming.scoreUrl) {
+      return;
+    }
+    const url = upcoming.scoreUrl;
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(() => prefetchSingleScore(url), { timeout: 1500 });
+      return () => {
+        if (typeof window.cancelIdleCallback === 'function') {
+          window.cancelIdleCallback(idleId);
+        }
+      };
+    }
+    const timerId = window.setTimeout(() => prefetchSingleScore(url), 400);
+    return () => window.clearTimeout(timerId);
+  }, [isPlayingSong, playlistState]);
+
+  const playlistControls = useMemo<VisualizerPlaylistControls | undefined>(() => {
+    if (!playlistState || playlistState.orderedItems.length === 0) return undefined;
+    return {
+      state: playlistState,
+      currentTrack: getCurrentTrack(playlistState),
+      nextTrack: getNextTrack(playlistState, { manual: true }),
+      prevTrack: getPrevTrack(playlistState),
+      canStep: playlistState.orderedItems.length > 1,
+      onPrev: handlePlaylistPrev,
+      onNext: handlePlaylistNext,
+      onSongEnded: handlePlaylistSongEnded,
+      onSelectIndex: handlePlaylistSelectIndex,
+      onCycleMode: handlePlaylistCycleMode,
+      onSetMode: handlePlaylistSetMode,
+      onReshuffle: handlePlaylistReshuffle,
+    };
+  }, [
+    playlistState,
+    handlePlaylistPrev,
+    handlePlaylistNext,
+    handlePlaylistSongEnded,
+    handlePlaylistSelectIndex,
+    handlePlaylistCycleMode,
+    handlePlaylistSetMode,
+    handlePlaylistReshuffle,
+  ]);
 
   return (
     <AppPreferencesProvider>
@@ -1182,6 +1559,7 @@ export const App: React.FC = () => {
             settings={drumSettings}
             onBackHome={handleBackFromDrums}
             onUpdateSettings={handleUpdateDrumSettings}
+            playlist={playlistControls}
           />
         ) : selectedGuitarSong && guitarPlayer ? (
           <guitarPlayer.GuitarVisualizerPage
@@ -1189,6 +1567,7 @@ export const App: React.FC = () => {
             settings={guitarSettings}
             onBackHome={handleBackFromGuitar}
             onUpdateSettings={handleUpdateGuitarSettings}
+            playlist={playlistControls}
           />
         ) : selectedViolinSong && violinPlayer ? (
           <violinPlayer.ViolinVisualizerPage
@@ -1196,6 +1575,7 @@ export const App: React.FC = () => {
             settings={violinSettings}
             onBackHome={handleBackFromViolin}
             onUpdateSettings={handleUpdateViolinSettings}
+            playlist={playlistControls}
           />
         ) : selectedSong && player ? (
           <player.VisualizerPage
@@ -1203,6 +1583,7 @@ export const App: React.FC = () => {
             settings={settings}
             onBackHome={handleBackHome}
             onUpdateSettings={handleUpdateSettings}
+            playlist={playlistControls}
           />
         ) : (
           <HomePage

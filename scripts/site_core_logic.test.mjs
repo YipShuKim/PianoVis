@@ -243,11 +243,14 @@ test('default home popularity ranking spans all categories and applies user clic
   );
   assert.equal(etudeOnly[0].id, clickedEtude.id);
 
-  // Default HomePage filter is unpartitioned ('none') and App.tsx accepts/omits it cleanly in URL
+  // Default HomePage filter is unpartitioned ('none'), defined in catalogOrdering.ts and re-exported from HomePage.tsx
+  const orderingSrc = fs.readFileSync(new URL('../src/utils/catalogOrdering.ts', import.meta.url), 'utf8');
   const homeSrc = fs.readFileSync(new URL('../src/components/HomePage.tsx', import.meta.url), 'utf8');
   const appSrc = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-  assert.match(homeSrc, /export type GroupByMode = 'none' \| 'category'/);
-  assert.match(homeSrc, /DEFAULT_HOME_FILTERS[\s\S]*?groupBy:\s*'none'/);
+  assert.match(orderingSrc, /export type GroupByMode = 'none' \| 'category'/);
+  assert.match(orderingSrc, /DEFAULT_HOME_FILTERS[\s\S]*?groupBy:\s*'none'/);
+  assert.match(homeSrc, /from '\.\.\/utils\/catalogOrdering'/);
+  assert.match(homeSrc, /export\s*\{[\s\S]*?\bDEFAULT_HOME_FILTERS\b[\s\S]*?\btype GroupByMode\b[\s\S]*?\}/);
   assert.match(appSrc, /VALID_GROUPS = new Set<GroupByMode>\(\['none', 'category'/);
   assert.match(appSrc, /if \(filters\.groupBy !== 'none'\) params\.set\('group', filters\.groupBy\)/);
 });

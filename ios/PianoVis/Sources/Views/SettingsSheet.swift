@@ -366,7 +366,7 @@ struct SettingsSheet: View {
                         .foregroundColor(theme.textPrimary)
                     Spacer()
                     if !showThirdPartyCredits {
-                        Text(isEnglish ? "23 Sources · Audio · 3D" : "23 源 · 音源 · 模型")
+                        Text(isEnglish ? "22 Sources · Audio · 3D" : "22 源 · 音源 · 模型")
                             .font(.system(size: 11))
                             .foregroundColor(theme.textMuted)
                     }
@@ -424,7 +424,7 @@ struct SettingsSheet: View {
                         badge: "CC-BY-3.0",
                         licenseUrlString: "https://creativecommons.org/licenses/by/3.0/",
                         links: [
-                            AssetCreditLink(label: "sfzinstruments/SalamanderGrandPiano", urlString: "https://github.com/sfzinstruments/SalamanderGrandPiano", stars: 293),
+                            AssetCreditLink(label: "sfzinstruments/SalamanderGrandPiano", urlString: "https://github.com/sfzinstruments/SalamanderGrandPiano", stars: 294),
                             AssetCreditLink(label: "Tonejs/audio", urlString: "https://github.com/Tonejs/audio", stars: 41),
                         ]
                     )
@@ -460,10 +460,10 @@ struct SettingsSheet: View {
     }
 
     private static let pianoRepoSources: [RepoSourceItem] = [
-        RepoSourceItem(name: "hsdllcw/everyonepiano-music-database", count: 406, stars: 43, urlString: "https://github.com/hsdllcw/everyonepiano-music-database"),
-        RepoSourceItem(name: "cheriell/ClassicalPianoMIDI-dataset", count: 219, stars: 2, urlString: "https://github.com/cheriell/ClassicalPianoMIDI-dataset"),
+        RepoSourceItem(name: "hsdllcw/everyonepiano-music-database", count: 406, stars: 44, urlString: "https://github.com/hsdllcw/everyonepiano-music-database"),
+        RepoSourceItem(name: "piano-midi.de", count: 219, stars: nil, urlString: "https://www.piano-midi.de/"),
         RepoSourceItem(name: "music-x-lab/POP909-Dataset", count: 213, stars: 431, urlString: "https://github.com/music-x-lab/POP909-Dataset"),
-        RepoSourceItem(name: "MutopiaProject/MutopiaProject", count: 117, stars: 322, urlString: "https://github.com/MutopiaProject/MutopiaProject"),
+        RepoSourceItem(name: "MutopiaProject/MutopiaProject", count: 149, stars: 322, urlString: "https://github.com/MutopiaProject/MutopiaProject"),
         RepoSourceItem(name: "inq-OS/pianor", count: 99, stars: 3, urlString: "https://github.com/inq-OS/pianor"),
         RepoSourceItem(name: "ya-luotao/dacapo", count: 92, stars: 18, urlString: "https://github.com/ya-luotao/dacapo"),
         RepoSourceItem(name: "humdrum-tools/bach-wtc", count: 92, stars: 8, urlString: "https://github.com/humdrum-tools/bach-wtc"),
@@ -471,7 +471,6 @@ struct SettingsSheet: View {
         RepoSourceItem(name: "musetrainer/library", count: 45, stars: 125, urlString: "https://github.com/musetrainer/library"),
         RepoSourceItem(name: "craigsapp/scarlatti-keyboard-sonatas", count: 44, stars: 5, urlString: "https://github.com/craigsapp/scarlatti-keyboard-sonatas"),
         RepoSourceItem(name: "pl-wnifc/humdrum-chopin-first-editions", count: 39, stars: 11, urlString: "https://github.com/pl-wnifc/humdrum-chopin-first-editions"),
-        RepoSourceItem(name: "HOAI-droid/Pianooo", count: 32, stars: 2, urlString: "https://github.com/HOAI-droid/Pianooo"),
         RepoSourceItem(name: "Lynri-Watts/midi-model-fork", count: 30, stars: 3, urlString: "https://github.com/Lynri-Watts/midi-model-fork"),
         RepoSourceItem(name: "humdrum-tools/inventions", count: 26, stars: 3, urlString: "https://github.com/humdrum-tools/inventions"),
         RepoSourceItem(name: "lucasnfe/adl-piano-midi", count: 9, stars: 71, urlString: "https://github.com/lucasnfe/adl-piano-midi"),

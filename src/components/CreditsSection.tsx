@@ -63,7 +63,7 @@ const AUDIO_CREDITS: Readonly<CreditItem[]> = [
       {
         label: 'sfzinstruments/SalamanderGrandPiano',
         url: 'https://github.com/sfzinstruments/SalamanderGrandPiano',
-        stars: 293,
+        stars: 294,
       },
       {
         label: 'Tonejs/audio',
@@ -159,7 +159,7 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
       {
         label: 'mrdoob/three.js',
         url: 'https://github.com/mrdoob/three.js',
-        stars: 122135,
+        stars: 122143,
       },
     ],
   },
@@ -206,14 +206,14 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
 
 const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
   {
-    titleZh: '钢琴曲库（1,571 首 · 23 个源）',
-    titleEn: 'Piano Repertoire (1,571 · 23 sources)',
+    titleZh: '钢琴曲库（1,571 首 · 22 个源）',
+    titleEn: 'Piano Repertoire (1,571 · 22 sources)',
     docPath: 'SCORE_SOURCES.md',
     repos: sortRepos([
-      { name: 'hsdllcw/everyonepiano-music-database', count: 406, stars: 43, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
-      { name: 'cheriell/ClassicalPianoMIDI-dataset', count: 219, stars: 2, url: 'https://github.com/cheriell/ClassicalPianoMIDI-dataset' },
+      { name: 'hsdllcw/everyonepiano-music-database', count: 406, stars: 44, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
+      { name: 'piano-midi.de', count: 219, url: 'https://www.piano-midi.de/' },
       { name: 'music-x-lab/POP909-Dataset', count: 213, stars: 431, url: 'https://github.com/music-x-lab/POP909-Dataset' },
-      { name: 'MutopiaProject/MutopiaProject', count: 117, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
+      { name: 'MutopiaProject/MutopiaProject', count: 149, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
       { name: 'inq-OS/pianor', count: 99, stars: 3, url: 'https://github.com/inq-OS/pianor' },
       { name: 'ya-luotao/dacapo', count: 92, stars: 18, url: 'https://github.com/ya-luotao/dacapo' },
       { name: 'humdrum-tools/bach-wtc', count: 92, stars: 8, url: 'https://github.com/humdrum-tools/bach-wtc' },
@@ -221,7 +221,6 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
       { name: 'musetrainer/library', count: 45, stars: 125, url: 'https://github.com/musetrainer/library' },
       { name: 'craigsapp/scarlatti-keyboard-sonatas', count: 44, stars: 5, url: 'https://github.com/craigsapp/scarlatti-keyboard-sonatas' },
       { name: 'pl-wnifc/humdrum-chopin-first-editions', count: 39, stars: 11, url: 'https://github.com/pl-wnifc/humdrum-chopin-first-editions' },
-      { name: 'HOAI-droid/Pianooo', count: 32, stars: 2, url: 'https://github.com/HOAI-droid/Pianooo' },
       { name: 'Lynri-Watts/midi-model-fork', count: 30, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
       { name: 'humdrum-tools/inventions', count: 26, stars: 3, url: 'https://github.com/humdrum-tools/inventions' },
       { name: 'lucasnfe/adl-piano-midi', count: 9, stars: 71, url: 'https://github.com/lucasnfe/adl-piano-midi' },
@@ -256,7 +255,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
       { name: 'Tsung-Ping/Violin-Fingering-Generation', count: 7, stars: 13, url: 'https://github.com/Tsung-Ping/Violin-Fingering-Generation' },
       { name: 'GCraftsman/pd-score-corpus', count: 7, stars: 0, url: 'https://github.com/GCraftsman/pd-score-corpus' },
       { name: 'baobach/abc_search', count: 6, stars: 0, url: 'https://github.com/baobach/abc_search' },
-      { name: 'hsdllcw/everyonepiano-music-database', count: 4, stars: 43, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
+      { name: 'hsdllcw/everyonepiano-music-database', count: 4, stars: 44, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
       { name: 'eat-sleep-code-repeat-it/mumupu', count: 4, stars: 0, url: 'https://github.com/eat-sleep-code-repeat-it/mumupu' },
       { name: 'syntithenai/abc2book', count: 3, stars: 12, url: 'https://github.com/syntithenai/abc2book' },
       { name: 'jukedeck/nottingham-dataset', count: 2, stars: 149, url: 'https://github.com/jukedeck/nottingham-dataset' },

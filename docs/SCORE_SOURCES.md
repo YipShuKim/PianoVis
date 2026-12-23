@@ -284,7 +284,7 @@ SOFTWARE.
 
 | 乐器专区 | 曲目数 | 完整来源与核验文档 |
 | --- | ---: | --- |
-| 钢琴（`/`） | 1,571 | 本文档（1,571 份统一 JSON，覆盖 23 个开源谱源） |
+| 钢琴（`/`） | 1,571 | 本文档（1,571 份统一 JSON，覆盖 22 个开源谱源；`piano-midi.de` 与 `Mutopia Project` 为正主来源） |
 | 小提琴（`/violin`） | 340 | [`VIOLIN_SCORE_SOURCES.md`](VIOLIN_SCORE_SOURCES.md)（27 个外部开源仓库 / 语料库） |
 | 吉他（`/guitar`） | 361 | [`GUITAR_SCORE_SOURCES.md`](GUITAR_SCORE_SOURCES.md)（6 个外部开源仓库 / 语料库） |
 | 架子鼓（`/drums`） | 53 | [`DRUMS_SCORE_SOURCES.md`](DRUMS_SCORE_SOURCES.md)（`ypwhs/PianoVis` 原创鼓谱 + 33 首钢琴伴奏） |

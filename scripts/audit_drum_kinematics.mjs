@@ -50,6 +50,9 @@ export {
 export {
   MATCHED_GRIP_CONFIG,
   buildStickInHandMatrix,
+  DRUMMER_CAMERA_FADE_CONFIG,
+  DRUMMER_HEAD_MATERIAL_NAMES,
+  computeDrummerHeadFade,
 } from './scene/drums/DrumDrummer3D.ts';`;
 
   await esbuild.build({
@@ -99,6 +102,9 @@ async function runAudit() {
       evaluatePedalKinematics,
       MATCHED_GRIP_CONFIG,
       buildStickInHandMatrix,
+      DRUMMER_CAMERA_FADE_CONFIG,
+      DRUMMER_HEAD_MATERIAL_NAMES,
+      computeDrummerHeadFade,
     } = mod;
 
     let maxStickTipErr = 0;
@@ -579,6 +585,28 @@ async function runAudit() {
         pinkyCm: Number(pCm.toFixed(2)),
       };
     }
+
+    // Verify near-camera drummer fade rules prevent inside-head rendering without clipping elbows/pedals
+    assert.equal(computeDrummerHeadFade(0.0), 0, 'head must be invisible at 0.0 m');
+    assert.equal(computeDrummerHeadFade(0.15), 0, 'head must be invisible at 0.15 m');
+    assert.equal(computeDrummerHeadFade(DRUMMER_CAMERA_FADE_CONFIG.headFadeStartM), 0, 'head must be invisible at headFadeStartM');
+    const midFade = computeDrummerHeadFade(
+      (DRUMMER_CAMERA_FADE_CONFIG.headFadeStartM + DRUMMER_CAMERA_FADE_CONFIG.headFadeEndM) * 0.5,
+    );
+    assert.ok(midFade > 0 && midFade < 1, `head fade must smoothly transition at midpoint, got ${midFade}`);
+    assert.equal(computeDrummerHeadFade(DRUMMER_CAMERA_FADE_CONFIG.headFadeEndM), 1, 'head must be solid at headFadeEndM');
+    assert.equal(computeDrummerHeadFade(1.2), 1, 'head must be solid at 1.2 m');
+    for (const matName of ['Wolf3D_Eye', 'Wolf3D_Skin', 'Wolf3D_Teeth', 'Wolf3D_Beard', 'Wolf3D_Headwear']) {
+      assert.ok(DRUMMER_HEAD_MATERIAL_NAMES.has(matName), `Missing head material in fade set: ${matName}`);
+    }
+    assert.ok(
+      DRUMMER_CAMERA_FADE_CONFIG.collarFadeOuterM < 0.48,
+      `collarFadeOuterM (${DRUMMER_CAMERA_FADE_CONFIG.collarFadeOuterM}) must stay below elbow distance`,
+    );
+    assert.ok(
+      DRUMMER_CAMERA_FADE_CONFIG.nearCamFadeOuterM < 0.25,
+      `nearCamFadeOuterM (${DRUMMER_CAMERA_FADE_CONFIG.nearCamFadeOuterM}) must stay below pedal/hand close-up distance`,
+    );
 
     console.log(
       JSON.stringify(

@@ -33,6 +33,47 @@ const DRUMMER_MODEL_SCALE = 0.94;
 const PEDALS_TRANSLUCENT_OPACITY = 0.36;
 const _tmpScaleOne = new THREE.Vector3(1, 1, 1);
 
+export const DRUMMER_CAMERA_FADE_CONFIG = {
+  /** 相机距头心小于该值时整套头部组件完全不可见（帽子外半径 ~0.19 m + 近裁剪面 0.04 m + 余量） */
+  headFadeStartM: 0.28,
+  /** 相机距头心大于等于该值时头部 100% 实心显示 */
+  headFadeEndM: 0.50,
+  /** 头部淡隐时，领口/颈部距头心小于该值完全隐去，消除空心衣领 */
+  collarFadeInnerM: 0.24,
+  /** 领口过渡外半径，低于肘部/前臂（> 0.53 m），完整保留双臂双手 */
+  collarFadeOuterM: 0.42,
+  /** 全身任意部位距相机镜头小于该值完全裁除，防止穿进胸/腿内部 */
+  nearCamFadeInnerM: 0.10,
+  /** 近镜头防穿模平滑过渡外半径（小于踏板视角鞋距 0.35 m 与握槌特写距 0.25 m） */
+  nearCamFadeOuterM: 0.20,
+} as const;
+
+export const DRUMMER_HEAD_MATERIAL_NAMES = new Set<string>([
+  'Wolf3D_Eye',
+  'Wolf3D_Skin',
+  'Wolf3D_Teeth',
+  'Wolf3D_Beard',
+  'Wolf3D_Headwear',
+]);
+
+const DRUMMER_HEAD_MESH_NAMES = new Set<string>([
+  'EyeLeft',
+  'EyeRight',
+  'Wolf3D_Head',
+  'Wolf3D_Teeth',
+  'Wolf3D_Beard',
+  'Mesh',
+]);
+
+export function computeDrummerHeadFade(camToHeadDistM: number): number {
+  if (!Number.isFinite(camToHeadDistM)) return 1;
+  return THREE.MathUtils.smoothstep(
+    camToHeadDistM,
+    DRUMMER_CAMERA_FADE_CONFIG.headFadeStartM,
+    DRUMMER_CAMERA_FADE_CONFIG.headFadeEndM,
+  );
+}
+
 /**
  * Exact textbook American Matched Grip coordinates inside `RightHand`/`LeftHand` local space
  * (+Y -> fingertips, +Z -> palm side, -Z -> back of hand, side*+X -> thumb/index side).
@@ -103,6 +144,7 @@ interface DrummerRig {
   spine2: BindAlignedJoint;
   neck: BindAlignedJoint;
   head: BindAlignedJoint;
+  headTop: THREE.Object3D | null;
   leftShoulder: BindAlignedJoint;
   rightShoulder: BindAlignedJoint;
 
@@ -307,6 +349,11 @@ export class DrumDrummer3D {
     right: { pos: new THREE.Vector3(), quat: new THREE.Quaternion() },
   };
   private readonly disposables: Array<{ dispose: () => void }> = [];
+  private readonly camFadeUniforms = {
+    uDrummerHeadCenter: { value: new THREE.Vector3(0, 1.29, 0.52) },
+    uDrummerHeadFade: { value: 1.0 },
+  };
+  private lastCamToHeadDistM = 10;
   private readonly onLoaded?: () => void;
   private disposed = false;
   private loaded = false;
@@ -416,7 +463,10 @@ export class DrumDrummer3D {
           // Restyle outfit to modern studio musician attire while keeping original normal/roughness maps for realistic wrinkles
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           for (const m of mats) {
-            if (m && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+            if (!m) continue;
+            const isHead =
+              DRUMMER_HEAD_MATERIAL_NAMES.has(m.name) || DRUMMER_HEAD_MESH_NAMES.has(mesh.name);
+            if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
               const sm = m as THREE.MeshStandardMaterial;
               if (sm.name === 'Wolf3D_Skin' || sm.name === 'Wolf3D_Body') {
                 sm.roughness = Math.max(sm.roughness, 0.58);
@@ -447,7 +497,11 @@ export class DrumDrummer3D {
                 sm.needsUpdate = true;
               }
             }
-            if (m && !this.drummerMaterials.some((e) => e.mat === m)) {
+            if (!this.drummerMaterials.some((e) => e.mat === m)) {
+              this.attachCameraFadeShader(m, isHead);
+              if (m.userData?.pianovisClonedMaterial === true) {
+                this.disposables.push(m);
+              }
               this.drummerMaterials.push({
                 mat: m,
                 origTransparent: m.transparent,
@@ -612,6 +666,7 @@ export class DrumDrummer3D {
         spine2: captureBindJoint(get('Spine2'), get('Neck'), legBindHint),
         neck: captureBindJoint(get('Neck'), get('Head'), legBindHint),
         head: captureBindJoint(get('Head'), lookup('HeadTop_End') ?? null, legBindHint),
+        headTop: lookup('HeadTop_End') ?? null,
         leftShoulder: captureBindJoint(get('LeftShoulder'), leftArmNode, fwdUp),
         rightShoulder: captureBindJoint(get('RightShoulder'), rightArmNode, fwdUp),
 
@@ -697,6 +752,7 @@ export class DrumDrummer3D {
         roughness: 0.92,
         metalness: 0.02,
       });
+      this.attachCameraFadeShader(sockMat, false);
       this.disposables.push(sockMat);
       this.drummerMaterials.push({
         mat: sockMat,
@@ -750,6 +806,78 @@ export class DrumDrummer3D {
         console.error('[DrumDrummer3D] failed to load drummer model:', err);
       }
     }
+  }
+
+  private attachCameraFadeShader(mat: THREE.Material, isHead: boolean): void {
+    mat.side = THREE.FrontSide;
+    mat.customProgramCacheKey = () =>
+      isHead ? 'pianovis-drummer-fade-head-v1' : 'pianovis-drummer-fade-body-v1';
+
+    const { collarFadeInnerM, collarFadeOuterM, nearCamFadeInnerM, nearCamFadeOuterM } =
+      DRUMMER_CAMERA_FADE_CONFIG;
+    const nearInner = nearCamFadeInnerM.toFixed(2);
+    const nearOuter = nearCamFadeOuterM.toFixed(2);
+    const collarInner = collarFadeInnerM.toFixed(2);
+    const collarOuter = collarFadeOuterM.toFixed(2);
+
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uDrummerHeadCenter = this.camFadeUniforms.uDrummerHeadCenter;
+      shader.uniforms.uDrummerHeadFade = this.camFadeUniforms.uDrummerHeadFade;
+
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vDrummerWorldPos;')
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+vDrummerWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;`,
+        );
+
+      const fadeLogic = isHead
+        ? `{
+  float pvCamDist = length(vDrummerWorldPos - cameraPosition);
+  float pvNearAlpha = smoothstep(${nearInner}, ${nearOuter}, pvCamDist);
+  float pvVisAlpha = min(uDrummerHeadFade, pvNearAlpha);
+  if (pvVisAlpha <= 0.001 || (pvVisAlpha < 0.999 && pvVisAlpha < pvDrummerBayer4x4(gl_FragCoord.xy))) {
+    discard;
+  }
+}`
+        : `{
+  float pvCamDist = length(vDrummerWorldPos - cameraPosition);
+  float pvNearAlpha = smoothstep(${nearInner}, ${nearOuter}, pvCamDist);
+  float pvHeadDist = length(vDrummerWorldPos - uDrummerHeadCenter);
+  float pvCollarZone = smoothstep(${collarInner}, ${collarOuter}, pvHeadDist);
+  float pvCollarAlpha = mix(pvCollarZone, 1.0, uDrummerHeadFade);
+  float pvVisAlpha = min(pvNearAlpha, pvCollarAlpha);
+  if (pvVisAlpha <= 0.001 || (pvVisAlpha < 0.999 && pvVisAlpha < pvDrummerBayer4x4(gl_FragCoord.xy))) {
+    discard;
+  }
+}`;
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+varying vec3 vDrummerWorldPos;
+uniform vec3 uDrummerHeadCenter;
+uniform float uDrummerHeadFade;
+float pvDrummerBayer2(vec2 a) {
+  vec2 f = mod(floor(a), 2.0);
+  return abs(f.x - f.y) * 2.0 + f.y;
+}
+float pvDrummerBayer4x4(vec2 fragCoord) {
+  return (pvDrummerBayer2(fragCoord) * 4.0 + pvDrummerBayer2(fragCoord * 0.5) + 0.5) / 16.0;
+}`,
+        )
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${fadeLogic}`);
+    };
+    mat.needsUpdate = true;
+  }
+
+  public getCameraFadeState(): { camToHeadDistM: number; headFade: number } {
+    return {
+      camToHeadDistM: this.lastCamToHeadDistM,
+      headFade: this.camFadeUniforms.uDrummerHeadFade.value,
+    };
   }
 
   private applyTranslucentMode(): void {
@@ -854,6 +982,7 @@ export class DrumDrummer3D {
     visible: boolean,
     kit: DrumKitHandles,
     sticks: DrumStickKinematics,
+    cameraWorldPos?: THREE.Vector3,
   ): boolean {
     this.group.visible = visible;
 
@@ -1041,6 +1170,19 @@ export class DrumDrummer3D {
     this.posture.rightWristY = _tmpA.y;
 
     this.group.updateMatrixWorld(true);
+
+    // Update synchronized camera-proximity fade uniforms using solved head world center
+    r.head.node.getWorldPosition(_tmpA);
+    if (r.headTop) {
+      r.headTop.getWorldPosition(_tmpB);
+      _tmpA.lerp(_tmpB, 0.42);
+    } else {
+      _tmpA.y += 0.09;
+    }
+    this.camFadeUniforms.uDrummerHeadCenter.value.copy(_tmpA);
+    const camDist = cameraWorldPos ? cameraWorldPos.distanceTo(_tmpA) : 10;
+    this.lastCamToHeadDistM = camDist;
+    this.camFadeUniforms.uDrummerHeadFade.value = computeDrummerHeadFade(camDist);
 
     // Derive exact rendered stick transforms from ACTUAL world-space hand nodes so even at
     // maximum arm extension (e.g. high Moeller crash lift) a stick can NEVER detach from the fist.

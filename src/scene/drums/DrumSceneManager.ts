@@ -70,6 +70,10 @@ export interface DrumKinematicsAuditSnapshot {
   };
   maxCymbalWobbleAmp: number;
   maxRippleOpacity: number;
+  cameraFade?: {
+    camToHeadDistM: number;
+    headFade: number;
+  };
 }
 
 interface PendingClick {
@@ -793,6 +797,7 @@ export class DrumSceneManager {
       drummerVisible,
       this.kit,
       this.sticks.state,
+      this.camera.position,
     );
     if (this.drummer.isLoaded()) {
       const bound = this.drummer.boundStickState;
@@ -1076,6 +1081,7 @@ export class DrumSceneManager {
       },
       maxCymbalWobbleAmp: maxWobble,
       maxRippleOpacity: maxRipple,
+      cameraFade: this.drummer.getCameraFadeState(),
     };
   }
 

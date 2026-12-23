@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * 30-Song Headless Chrome CDP Visual Regression & Live WebGL Audit Suite.
+ * Headless Chrome CDP Live WebGL E2E Audit Suite.
  *
  * Pure Node.js v21+ (built-in WebSocket + fetch + http + esbuild) driving
  * system Chrome/Chromium via Chrome DevTools Protocol with SwiftShader WebGL.
  *
  * Usage:
- *   node scripts/visual_regression_30songs.mjs [options]
+ *   node scripts/audit_live_webgl.mjs [options]
  *
  * Options:
  *   --baseline-ref <git-ref>   Capture baseline screenshots/metrics from <git-ref>
@@ -14,7 +14,7 @@
  *   --baseline-dir <dir>       Reuse previously captured baseline outputs from <dir>
  *   --baseline-only            Only capture baseline from --baseline-ref (skip current dist)
  *   --out-dir <dir>            Output directory (must be outside the git repository;
- *                              defaults to <os.tmpdir()>/pianovis-visual-regression)
+ *                              defaults to <os.tmpdir()>/pianovis-live-webgl-e2e)
  *   --songs <comma-list>       Optional filter by catalog ID, score ID, or slug
  *   --build                    Run `npm run build` before testing current dist/
  *   --help                     Show help
@@ -94,6 +94,7 @@ const CURATED_30_SONGS = [
   { index: 28, category: 'OST', id: 'ost-cornfield-chase', beats: [19.0, 63.25, 147.0], compare: false, focus: 'held-note wide spans & ostinato repeats' },
   { index: 29, category: 'OST', id: 'ost-luv-letter', beats: [28.5, 29.5, 32.5], compare: false, focus: 'overlapping sustained arpeggios' },
   { index: 30, category: 'Pop / Modern', id: 'pop-eason-fushishanxia', beats: [96.0, 108.0], compare: false, focus: 'dense pop accompaniment + vocal melody' },
+  { index: 31, category: 'OST', id: 'ost-lalaland-someone-in-the-crowd', beats: [64.0, 200.0, 240.0], compare: false, focus: 'Eb major black-key octaves & dense 4-note chords' },
 ];
 
 function parseCliArgs(argv) {
@@ -101,8 +102,9 @@ function parseCliArgs(argv) {
     baselineRef: null,
     baselineDir: null,
     baselineOnly: false,
-    outDir: path.join(os.tmpdir(), 'pianovis-visual-regression'),
+    outDir: path.join(os.tmpdir(), 'pianovis-live-webgl-e2e'),
     songsFilter: null,
+    screenshotsOnFail: false,
     build: false,
     help: false,
   };
@@ -128,6 +130,8 @@ function parseCliArgs(argv) {
       opts.songsFilter = argv[++i] ?? null;
     } else if (arg.startsWith('--songs=')) {
       opts.songsFilter = arg.slice('--songs='.length);
+    } else if (arg === '--screenshots-on-fail') {
+      opts.screenshotsOnFail = true;
     } else if (arg === '--build') {
       opts.build = true;
     } else {
@@ -138,10 +142,10 @@ function parseCliArgs(argv) {
 }
 
 function printHelp() {
-  console.log(`30-Song Headless Chrome CDP Visual Regression Suite
+  console.log(`Headless Chrome CDP Live WebGL E2E Audit Suite
 
 Usage:
-  node scripts/visual_regression_30songs.mjs [options]
+  node scripts/audit_live_webgl.mjs [options]
 
 Options:
   --baseline-ref <ref>   Build <ref> in temporary git worktree and capture baseline
@@ -149,6 +153,7 @@ Options:
   --baseline-only        Capture baseline from --baseline-ref only (skip current)
   --out-dir <dir>        Output directory outside git repo (default: tmpdir)
   --songs <list>         Comma-separated catalog IDs, score IDs, or slugs
+  --screenshots-on-fail  Capture PNG screenshots only when a sample fails
   --build                Run npm run build before verifying dist/
   --help                 Print this help message`);
 }
@@ -159,7 +164,7 @@ function assertOutsideRepo(targetDir) {
   const rel = path.relative(resolvedRoot, resolvedTarget);
   if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) {
     throw new Error(
-      `Refusing to write visual regression artifacts inside git repository: ${resolvedTarget}. Pass --out-dir under os.tmpdir().`,
+      `Refusing to write live WebGL E2E artifacts inside git repository: ${resolvedTarget}. Pass --out-dir under os.tmpdir().`,
     );
   }
 }
@@ -789,6 +794,40 @@ function formatBeatTag(beat) {
   return String(beat).replace(/[^0-9a-zA-Z.-]/g, '_');
 }
 
+async function readPlayButtonState(cdp) {
+  return cdp.evaluate(`(() => {
+    const btn = document.querySelector('.btn-play');
+    if (!btn) return null;
+    const aria = (btn.getAttribute('aria-label') || '').toLowerCase();
+    const rect = btn.getBoundingClientRect();
+    return {
+      isPlaying: aria.includes('暂停') || aria.includes('pause'),
+      x: rect.left + rect.width * 0.5,
+      y: rect.top + rect.height * 0.5,
+    };
+  })()`, false);
+}
+
+async function ensurePaused(cdp) {
+  let clickedPause = false;
+  let stablePausedCount = 0;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const state = await readPlayButtonState(cdp);
+    if (!state) return clickedPause;
+    if (state.isPlaying) {
+      clickedPause = true;
+      stablePausedCount = 0;
+      await clickCenter(cdp, state.x, state.y);
+      await sleep(250);
+    } else {
+      stablePausedCount++;
+      if (stablePausedCount >= 2) return clickedPause;
+      await sleep(180);
+    }
+  }
+  return clickedPause;
+}
+
 async function runSuiteAgainstDist({
   label,
   repoDir,
@@ -796,6 +835,7 @@ async function runSuiteAgainstDist({
   songs,
   screenshotsDir,
   saveAllScreenshots,
+  screenshotsOnFail = false,
 }) {
   checkSceneManagerSourceInvariants(repoDir);
   const chromeBin = findChromeBinary();
@@ -905,23 +945,9 @@ async function runSuiteAgainstDist({
           }
         }
 
-        // Pause playback if auto-playing
-        const playBtnState = await cdp.evaluate(`(() => {
-          const btn = document.querySelector('.btn-play');
-          if (!btn) return null;
-          const aria = (btn.getAttribute('aria-label') || '').toLowerCase();
-          const rect = btn.getBoundingClientRect();
-          return {
-            isPlaying: aria.includes('暂停') || aria.includes('pause'),
-            x: rect.left + rect.width * 0.5,
-            y: rect.top + rect.height * 0.5,
-          };
-        })()`, false);
-
-        if (playBtnState?.isPlaying) {
-          await clickCenter(cdp, playBtnState.x, playBtnState.y);
-          await sleep(250);
-        }
+        // Wait past VisualizerPage's 500ms auto-play startup timer, then ensure paused
+        await sleep(650);
+        await ensurePaused(cdp);
 
         const sliderBox = await cdp.evaluate(`(() => {
           const el = document.querySelector('[role="slider"]');
@@ -939,12 +965,21 @@ async function runSuiteAgainstDist({
           const clickY = sliderBox.y + sliderBox.height * 0.5;
 
           await clickCenter(cdp, clickX, clickY);
-          await sleep(450);
+          const pausedAfterSeek = await ensurePaused(cdp);
+          if (pausedAfterSeek) {
+            // Re-seek cleanly once paused so exact beat is sampled without playback drift
+            await clickCenter(cdp, clickX, clickY);
+            await ensurePaused(cdp);
+          }
+          await sleep(300);
 
           const burst = await cdp.evaluate(`(() => new Promise((resolve) => {
             let warm = 0;
             function settleStep() {
-              if (++warm < 24) {
+              warm++;
+              const cur = window.__PIANOVIS_AUDIT__();
+              const settled = Boolean(cur && cur.kinematics && cur.kinematics.leftSettled && cur.kinematics.rightSettled);
+              if (warm < 24 || (!settled && warm < 60)) {
                 requestAnimationFrame(settleStep);
                 return;
               }
@@ -1057,7 +1092,7 @@ async function runSuiteAgainstDist({
           songEntry.maxErrKeys = Math.max(songEntry.maxErrKeys, sampleMaxErr);
 
           let screenshotPath = null;
-          if (song.compare || saveAllScreenshots || !samplePassed) {
+          if (!samplePassed || (!screenshotsOnFail && (song.compare || saveAllScreenshots))) {
             const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
             const fileName = `${song.id}_beat_${formatBeatTag(beat)}.png`;
             screenshotPath = path.join(screenshotsDir, fileName);
@@ -1355,6 +1390,7 @@ async function main() {
     songs: currentSongs,
     screenshotsDir: currentDir,
     saveAllScreenshots: true,
+    screenshotsOnFail: opts.screenshotsOnFail,
   });
 
   const comparisonFiles = await generateRedGreenComparisons({
@@ -1382,7 +1418,7 @@ async function main() {
   const summaryOut = path.join(opts.outDir, 'summary.json');
   fs.writeFileSync(summaryOut, JSON.stringify(finalReport, null, 2));
 
-  console.log('\n=== 30-Song Headless Chrome CDP Visual Regression Summary ===');
+  console.log('\n=== Headless Chrome CDP Live WebGL E2E Audit Summary ===');
   console.log(
     `Songs: ${currentSummary.passedSongs}/${currentSummary.checkedSongs} passed | ` +
       `Console errors: ${currentSummary.consoleErrors.length} | Network errors: ${currentSummary.failedRequests.length}`,
@@ -1402,6 +1438,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(`[visual_regression_30songs] Fatal: ${err?.stack || err}`);
+  console.error(`[audit_live_webgl] Fatal: ${err?.stack || err}`);
   process.exit(1);
 });

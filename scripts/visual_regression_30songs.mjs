@@ -1,0 +1,1407 @@
+#!/usr/bin/env node
+/**
+ * 30-Song Headless Chrome CDP Visual Regression & Live WebGL Audit Suite.
+ *
+ * Pure Node.js v21+ (built-in WebSocket + fetch + http + esbuild) driving
+ * system Chrome/Chromium via Chrome DevTools Protocol with SwiftShader WebGL.
+ *
+ * Usage:
+ *   node scripts/visual_regression_30songs.mjs [options]
+ *
+ * Options:
+ *   --baseline-ref <git-ref>   Capture baseline screenshots/metrics from <git-ref>
+ *                              via a temporary git worktree under os.tmpdir()
+ *   --baseline-dir <dir>       Reuse previously captured baseline outputs from <dir>
+ *   --baseline-only            Only capture baseline from --baseline-ref (skip current dist)
+ *   --out-dir <dir>            Output directory (must be outside the git repository;
+ *                              defaults to <os.tmpdir()>/pianovis-visual-regression)
+ *   --songs <comma-list>       Optional filter by catalog ID, score ID, or slug
+ *   --build                    Run `npm run build` before testing current dist/
+ *   --help                     Show help
+ */
+
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import esbuild from 'esbuild';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+const VIEWPORT_WIDTH = 1440;
+const VIEWPORT_HEIGHT = 900;
+const MAX_TIP_ERR_KEYS = 0.30;
+const MAX_JITTER_DELTA = 0.008;
+const EXPECTED_MAX_BACKING_PIXELS = 8_500_000;
+
+const MIME_TYPES = new Map([
+  ['.html', 'text/html; charset=utf-8'],
+  ['.js', 'application/javascript; charset=utf-8'],
+  ['.mjs', 'application/javascript; charset=utf-8'],
+  ['.css', 'text/css; charset=utf-8'],
+  ['.json', 'application/json; charset=utf-8'],
+  ['.bin', 'application/octet-stream'],
+  ['.glb', 'model/gltf-binary'],
+  ['.gltf', 'model/gltf+json'],
+  ['.mp3', 'audio/mpeg'],
+  ['.wav', 'audio/wav'],
+  ['.ogg', 'audio/ogg'],
+  ['.svg', 'image/svg+xml'],
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.webp', 'image/webp'],
+  ['.ico', 'image/x-icon'],
+  ['.woff', 'font/woff'],
+  ['.woff2', 'font/woff2'],
+  ['.webmanifest', 'application/manifest+json'],
+]);
+
+const CURATED_30_SONGS = [
+  { index: 1, category: 'Spotlight / OST', id: 'ost-merry-christmas-mr-lawrence', beats: [0.5, 4.5, 8.5], compare: true, focus: 'LH held dyads + RH nearby' },
+  { index: 2, category: 'Spotlight / Pop', id: 'pop-famous-jj-jiangnan', beats: [10.0, 14.0, 63.15, 194.55], compare: true, focus: '5-10s idle LH + m16/m49 thumb gap' },
+  { index: 3, category: 'Spotlight / OST', id: 'ost-film-let-it-go', beats: [16.0, 64.0, 128.0], compare: true, focus: 'dense black keys, thumb, two-hand collisions' },
+  { index: 4, category: 'Spotlight / Classical', id: 'beethoven-symphony-5', beats: [12.5, 13.0, 13.5], compare: true, focus: 'm7 repeated Ab4 + LH held C4/Eb4' },
+  { index: 5, category: 'Etude', id: 'etude-hanon-1', beats: [14.55, 24.0], compare: true, focus: '5-finger thumb gap & parallel motion' },
+  { index: 6, category: 'Etude', id: 'etude-czerny-599-19', beats: [8.0, 24.0], compare: false, focus: 'finger crossings & scale runs' },
+  { index: 7, category: 'Etude', id: 'etude-amb-anh116', beats: [8.0, 24.0], compare: false, focus: 'Baroque ornaments & two-voice independence' },
+  { index: 8, category: 'Etude', id: 'etude-amb-anh113', beats: [12.0, 36.0], compare: false, focus: 'Bb black-key transition & thumb pass' },
+  { index: 9, category: 'Etude / Classical', id: 'cls-chpn-op10-e04', beats: [16.0, 48.0], compare: false, focus: 'fast 16th runs & rapid arpeggios' },
+  { index: 10, category: 'Classical', id: 'clair-de-lune', beats: [20.0, 24.0], compare: true, focus: 'dense black-key Db major chords & rolled arpeggios' },
+  { index: 11, category: 'Classical', id: 'la-campanella', beats: [64.0, 80.0, 120.0], compare: false, focus: 'wide leaps & octave thumb/5th accuracy' },
+  { index: 12, category: 'Classical', id: 'cls-pathetique-1', beats: [20.0, 40.0, 60.0], compare: false, focus: 'no-teleport grave chords & tremolos' },
+  { index: 13, category: 'Classical', id: 'cls-alb-se1', beats: [0.08, 0.15, 0.22], compare: false, focus: 'rolled arpeggio ordering & waterfall sync' },
+  { index: 14, category: 'Classical', id: 'cls-ty-february', beats: [102.0, 331.0], compare: false, focus: 'black-key alley & close two-hand interlock' },
+  { index: 15, category: 'Classical', id: 'cls-rav-scarbo', beats: [6.0, 12.0], compare: true, focus: 'extreme two-hand crossing & dense textures' },
+  { index: 16, category: 'Classical (TS)', id: 'fur-elise', beats: [4.0, 28.0], compare: false, focus: 'crossover, repeated E5, arpeggiated LH' },
+  { index: 17, category: 'Classical (TS)', id: 'moonlight-sonata', beats: [8.0, 32.0], compare: false, focus: 'sustained octaves + triplet inner melody' },
+  { index: 18, category: 'Classical (TS)', id: 'turkish-march', beats: [16.0, 48.0], compare: false, focus: 'rapid ornaments & broken octave accompaniment' },
+  { index: 19, category: 'Classical (TS)', id: 'chopin-nocturne', beats: [8.0, 24.0], compare: false, focus: 'wide LH waltz leaps & expressive RH cantabile' },
+  { index: 20, category: 'Beginner', id: 'beg-little-star', beats: [110.2, 110.46], compare: false, focus: 'idle yield & zero jitter' },
+  { index: 21, category: 'Beginner (TS)', id: 'jingle-bells', beats: [126.0], compare: false, focus: 'end-of-piece tail & ring finger stability' },
+  { index: 22, category: 'Beginner (TS)', id: 'happy-birthday', beats: [7.15], compare: false, focus: 'idle thumb clearance' },
+  { index: 23, category: 'Beginner', id: 'beg-rabbit', beats: [54.68], compare: false, focus: 'idle thumb stretch prevention' },
+  { index: 24, category: 'Beginner', id: 'beg-white-dragon', beats: [9.1], compare: false, focus: 'C#4+E4 2-4 fingering on black+white dyad' },
+  { index: 25, category: 'Beginner', id: 'beg-jasmine', beats: [148.88, 149.08], compare: false, focus: 'rolled chord timing & tail settle' },
+  { index: 26, category: 'Beginner', id: 'beg-farewell', beats: [64.08, 94.26], compare: false, focus: 'rolled chord & gentle dynamics' },
+  { index: 27, category: 'OST', id: 'ost-croatian-rhapsody', beats: [16.17, 24.3, 77.05, 155.05], compare: true, focus: '00:14 clearance & 5-3-1 / 5-2-1 chords' },
+  { index: 28, category: 'OST', id: 'ost-cornfield-chase', beats: [19.0, 63.25, 147.0], compare: false, focus: 'held-note wide spans & ostinato repeats' },
+  { index: 29, category: 'OST', id: 'ost-luv-letter', beats: [28.5, 29.5, 32.5], compare: false, focus: 'overlapping sustained arpeggios' },
+  { index: 30, category: 'Pop / Modern', id: 'pop-eason-fushishanxia', beats: [96.0, 108.0], compare: false, focus: 'dense pop accompaniment + vocal melody' },
+];
+
+function parseCliArgs(argv) {
+  const opts = {
+    baselineRef: null,
+    baselineDir: null,
+    baselineOnly: false,
+    outDir: path.join(os.tmpdir(), 'pianovis-visual-regression'),
+    songsFilter: null,
+    build: false,
+    help: false,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') {
+      opts.help = true;
+    } else if (arg === '--baseline-ref') {
+      opts.baselineRef = argv[++i] ?? null;
+    } else if (arg.startsWith('--baseline-ref=')) {
+      opts.baselineRef = arg.slice('--baseline-ref='.length);
+    } else if (arg === '--baseline-dir') {
+      opts.baselineDir = argv[++i] ?? null;
+    } else if (arg.startsWith('--baseline-dir=')) {
+      opts.baselineDir = arg.slice('--baseline-dir='.length);
+    } else if (arg === '--baseline-only') {
+      opts.baselineOnly = true;
+    } else if (arg === '--out-dir') {
+      opts.outDir = argv[++i] ?? opts.outDir;
+    } else if (arg.startsWith('--out-dir=')) {
+      opts.outDir = arg.slice('--out-dir='.length);
+    } else if (arg === '--songs') {
+      opts.songsFilter = argv[++i] ?? null;
+    } else if (arg.startsWith('--songs=')) {
+      opts.songsFilter = arg.slice('--songs='.length);
+    } else if (arg === '--build') {
+      opts.build = true;
+    } else {
+      throw new Error(`Unknown CLI argument: ${arg}`);
+    }
+  }
+  return opts;
+}
+
+function printHelp() {
+  console.log(`30-Song Headless Chrome CDP Visual Regression Suite
+
+Usage:
+  node scripts/visual_regression_30songs.mjs [options]
+
+Options:
+  --baseline-ref <ref>   Build <ref> in temporary git worktree and capture baseline
+  --baseline-dir <dir>   Reuse pre-captured baseline directory for comparisons
+  --baseline-only        Capture baseline from --baseline-ref only (skip current)
+  --out-dir <dir>        Output directory outside git repo (default: tmpdir)
+  --songs <list>         Comma-separated catalog IDs, score IDs, or slugs
+  --build                Run npm run build before verifying dist/
+  --help                 Print this help message`);
+}
+
+function assertOutsideRepo(targetDir) {
+  const resolvedRoot = fs.realpathSync(ROOT);
+  const resolvedTarget = path.resolve(targetDir);
+  const rel = path.relative(resolvedRoot, resolvedTarget);
+  if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) {
+    throw new Error(
+      `Refusing to write visual regression artifacts inside git repository: ${resolvedTarget}. Pass --out-dir under os.tmpdir().`,
+    );
+  }
+}
+
+function loadCatalogMetadata(repoDir) {
+  const catalogDir = path.join(repoDir, 'src', 'data', 'catalog');
+  const catalogFiles = fs
+    .readdirSync(catalogDir)
+    .filter((file) => file.endsWith('.ts'))
+    .sort();
+  const imports = catalogFiles
+    .map((file, idx) => `import * as cat${idx} from "./src/data/catalog/${file}";`)
+    .join('\n');
+  const spreads = catalogFiles
+    .map((_, idx) => `...Object.values(cat${idx}).filter(Array.isArray).flat()`)
+    .join(', ');
+  const stdinContents = `
+    import { SONG_SLUGS } from "./src/data/songSlugs.ts";
+    ${imports}
+    export { SONG_SLUGS };
+    export const CATALOG_ENTRIES = [${spreads}];
+  `;
+  const out = esbuild.buildSync({
+    stdin: {
+      contents: stdinContents,
+      resolveDir: repoDir,
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    logLevel: 'error',
+  });
+  const mod = { exports: {} };
+  const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
+  fn(
+    mod.exports,
+    (id) => {
+      throw new Error(`Unexpected runtime require in bundled catalog module: ${id}`);
+    },
+    mod,
+  );
+  return mod.exports;
+}
+
+function resolveCuratedSongs(repoDir, filterStr) {
+  const { CATALOG_ENTRIES, SONG_SLUGS } = loadCatalogMetadata(repoDir);
+
+  const catalogById = new Map(CATALOG_ENTRIES.map((entry) => [entry.id, entry]));
+
+  const resolved = CURATED_30_SONGS.map((spec) => {
+    const entry = catalogById.get(spec.id);
+    if (!entry) {
+      throw new Error(`Catalog entry missing for curated song: ${spec.id}`);
+    }
+    const slug = SONG_SLUGS[spec.id];
+    if (!slug) {
+      throw new Error(`Slug missing in src/data/songSlugs.ts for: ${spec.id}`);
+    }
+    let scoreId = spec.id;
+    let scoreFile = null;
+    let totalBeats = entry.totalBeats;
+
+    if (entry.scoreUrl) {
+      const relScore = entry.scoreUrl.replace(/^\//, '');
+      const fullScore = path.join(repoDir, 'public', relScore);
+      if (!fs.existsSync(fullScore)) {
+        throw new Error(`Score JSON missing for ${spec.id}: ${fullScore}`);
+      }
+      scoreFile = fullScore;
+      scoreId = path.basename(fullScore, '.json');
+      try {
+        const raw = JSON.parse(fs.readFileSync(fullScore, 'utf8'));
+        if (typeof raw.totalBeats === 'number' && raw.totalBeats > 0) {
+          totalBeats = raw.totalBeats;
+        }
+      } catch (err) {
+        throw new Error(`Failed parsing score JSON ${fullScore}: ${err.message}`);
+      }
+    } else {
+      throw new Error(`scoreUrl missing in catalog for ${spec.id}`);
+    }
+
+    if (!Number.isFinite(totalBeats) || totalBeats <= 0) {
+      throw new Error(`Invalid totalBeats (${totalBeats}) for ${spec.id}`);
+    }
+
+    return {
+      ...spec,
+      slug,
+      route: `/song/${slug}`,
+      scoreId,
+      scoreFile,
+      totalBeats,
+      bpm: entry?.bpm ?? builtin?.bpm,
+      titleEn: entry?.titleEn ?? builtin?.titleEn,
+      titleZh: entry?.titleZh ?? builtin?.titleZh,
+    };
+  });
+
+  if (!filterStr) return resolved;
+  const wanted = new Set(
+    filterStr
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+  const filtered = resolved.filter(
+    (song) => wanted.has(song.id) || wanted.has(song.scoreId) || wanted.has(song.slug),
+  );
+  if (filtered.length === 0) {
+    throw new Error(`--songs filter matched 0 curated songs: ${filterStr}`);
+  }
+  return filtered;
+}
+
+function findChromeBinary() {
+  const candidates = [];
+  if (process.env.CHROME_BIN) candidates.push(process.env.CHROME_BIN);
+  if (process.platform === 'darwin') {
+    candidates.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+    candidates.push('/Applications/Chromium.app/Contents/MacOS/Chromium');
+  } else if (process.platform === 'win32') {
+    candidates.push('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
+    candidates.push('C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe');
+  }
+  for (const cand of candidates) {
+    if (cand && fs.existsSync(cand)) return cand;
+  }
+  const pathNames =
+    process.platform === 'win32'
+      ? ['chrome.exe', 'chromium.exe']
+      : ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
+  for (const name of pathNames) {
+    const res = spawnSync(process.platform === 'win32' ? 'where' : 'which', [name], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    if (res.status === 0 && res.stdout) {
+      const found = res.stdout.trim().split(/\r?\n/)[0];
+      if (found && fs.existsSync(found)) return found;
+    }
+  }
+  throw new Error(
+    'Unable to find Chrome/Chromium binary. Set CHROME_BIN or install Google Chrome / Chromium.',
+  );
+}
+
+function checkSceneManagerSourceInvariants(repoDir) {
+  const sceneFile = path.join(repoDir, 'src', 'scene', 'PianoSceneManager.ts');
+  if (!fs.existsSync(sceneFile)) {
+    throw new Error(`Missing PianoSceneManager.ts at ${sceneFile}`);
+  }
+  const src = fs.readFileSync(sceneFile, 'utf8');
+  const hasMaxPixels = /MAX_BACKING_PIXELS\s*=\s*8_500_000/.test(src);
+  const hasAntialias = /antialias\s*:\s*true/.test(src);
+  if (!hasMaxPixels || !hasAntialias) {
+    throw new Error(
+      `4K WebGL invariant violated in ${sceneFile}: MAX_BACKING_PIXELS=8_500_000 (${hasMaxPixels}), antialias:true (${hasAntialias})`,
+    );
+  }
+}
+
+async function startDistServer(distDir) {
+  if (!fs.existsSync(path.join(distDir, 'index.html'))) {
+    throw new Error(`Missing built dist/index.html at ${distDir}. Pass --build or run npm run build.`);
+  }
+  const resolvedDist = fs.realpathSync(distDir);
+  const indexHtml = fs.readFileSync(path.join(resolvedDist, 'index.html'));
+  const assetPrefixes = [
+    '/assets/',
+    '/scores/',
+    '/models/',
+    '/audio/',
+    '/previews/',
+    '/violin-scores/',
+    '/guitar-scores/',
+  ];
+
+  const server = http.createServer((req, res) => {
+    const rawUrl = req.url || '/';
+    const pathname = decodeURIComponent(rawUrl.split('?')[0]);
+    const safeRel = path.posix.normalize(pathname).replace(/^\/+/, '');
+    const candidate = path.resolve(resolvedDist, safeRel);
+
+    let filePath = null;
+    if (
+      candidate.startsWith(resolvedDist) &&
+      fs.existsSync(candidate) &&
+      fs.statSync(candidate).isFile()
+    ) {
+      filePath = candidate;
+    }
+
+    if (filePath) {
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES.get(ext) || 'application/octet-stream',
+        'Cache-Control': 'no-cache',
+      });
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
+
+    const isMissingAsset =
+      assetPrefixes.some((prefix) => pathname.startsWith(prefix)) ||
+      (path.posix.extname(pathname) !== '' && !pathname.endsWith('.html'));
+    if (isMissingAsset) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
+
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-cache',
+    });
+    res.end(indexHtml);
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const addr = server.address();
+  return {
+    server,
+    baseUrl: `http://127.0.0.1:${addr.port}`,
+  };
+}
+
+function encodeWsFrame(opcode, payloadBuf) {
+  const len = payloadBuf.length;
+  let headerLen = 2;
+  if (len >= 126 && len <= 65535) headerLen += 2;
+  else if (len > 65535) headerLen += 8;
+
+  const mask = crypto.randomBytes(4);
+  const frame = Buffer.allocUnsafe(headerLen + 4 + len);
+  frame[0] = 0x80 | (opcode & 0x0f);
+  let offset = 2;
+  if (len < 126) {
+    frame[1] = 0x80 | len;
+  } else if (len <= 65535) {
+    frame[1] = 0x80 | 126;
+    frame.writeUInt16BE(len, 2);
+    offset = 4;
+  } else {
+    frame[1] = 0x80 | 127;
+    frame.writeBigUInt64BE(BigInt(len), 2);
+    offset = 10;
+  }
+  mask.copy(frame, offset);
+  offset += 4;
+  for (let i = 0; i < len; i++) {
+    frame[offset + i] = payloadBuf[i] ^ mask[i & 3];
+  }
+  return frame;
+}
+
+class CdpClient {
+  constructor(wsUrl) {
+    this.wsUrl = wsUrl;
+    this.socket = null;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+    this.closed = false;
+    this.recvBuf = Buffer.alloc(0);
+    this.handshakeDone = false;
+    this.fragChunks = [];
+    this.fragOpcode = 0;
+  }
+
+  connect() {
+    const parsed = new URL(this.wsUrl);
+    const key = crypto.randomBytes(16).toString('base64');
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const fail = (err) => {
+        if (!settled) {
+          settled = true;
+          reject(err);
+        }
+      };
+
+      const socket = net.createConnection({
+        host: parsed.hostname,
+        port: Number(parsed.port || 80),
+      });
+      socket.setNoDelay(true);
+      this.socket = socket;
+
+      socket.once('error', (err) => {
+        fail(new Error(`CDP socket error: ${err.message}`));
+      });
+
+      socket.once('connect', () => {
+        const reqLines = [
+          `GET ${parsed.pathname}${parsed.search} HTTP/1.1`,
+          `Host: ${parsed.host}`,
+          'Upgrade: websocket',
+          'Connection: Upgrade',
+          `Sec-WebSocket-Key: ${key}`,
+          'Sec-WebSocket-Version: 13',
+          '',
+          '',
+        ];
+        socket.write(reqLines.join('\r\n'));
+      });
+
+      socket.on('data', (chunk) => {
+        this.recvBuf = this.recvBuf.length ? Buffer.concat([this.recvBuf, chunk]) : chunk;
+        if (!this.handshakeDone) {
+          const idx = this.recvBuf.indexOf('\r\n\r\n');
+          if (idx === -1) return;
+          const headerText = this.recvBuf.subarray(0, idx).toString('utf8');
+          this.recvBuf = this.recvBuf.subarray(idx + 4);
+          if (!/^HTTP\/1\.[01]\s+101\b/i.test(headerText)) {
+            socket.destroy();
+            fail(new Error(`CDP WebSocket upgrade failed: ${headerText.split('\r\n')[0]}`));
+            return;
+          }
+          this.handshakeDone = true;
+          if (!settled) {
+            settled = true;
+            resolve();
+          }
+        }
+        this.drainFrames();
+      });
+
+      socket.on('close', () => {
+        this.closed = true;
+        for (const [, entry] of this.pending) {
+          entry.reject(new Error(`CDP WebSocket closed while awaiting ${entry.method}`));
+        }
+        this.pending.clear();
+        if (!settled) {
+          settled = true;
+          reject(new Error('CDP WebSocket closed during handshake'));
+        }
+      });
+    });
+  }
+
+  drainFrames() {
+    while (this.recvBuf.length >= 2) {
+      const b0 = this.recvBuf[0];
+      const b1 = this.recvBuf[1];
+      const fin = (b0 & 0x80) !== 0;
+      const opcode = b0 & 0x0f;
+      const masked = (b1 & 0x80) !== 0;
+      let payloadLen = b1 & 0x7f;
+      let offset = 2;
+
+      if (payloadLen === 126) {
+        if (this.recvBuf.length < offset + 2) return;
+        payloadLen = this.recvBuf.readUInt16BE(offset);
+        offset += 2;
+      } else if (payloadLen === 127) {
+        if (this.recvBuf.length < offset + 8) return;
+        payloadLen = Number(this.recvBuf.readBigUInt64BE(offset));
+        offset += 8;
+      }
+
+      const maskLen = masked ? 4 : 0;
+      if (this.recvBuf.length < offset + maskLen + payloadLen) return;
+
+      let payload = this.recvBuf.subarray(offset + maskLen, offset + maskLen + payloadLen);
+      if (masked) {
+        const mask = this.recvBuf.subarray(offset, offset + 4);
+        const unmasked = Buffer.allocUnsafe(payloadLen);
+        for (let i = 0; i < payloadLen; i++) {
+          unmasked[i] = payload[i] ^ mask[i & 3];
+        }
+        payload = unmasked;
+      }
+      this.recvBuf = this.recvBuf.subarray(offset + maskLen + payloadLen);
+
+      if (opcode === 0x8) {
+        this.closed = true;
+        this.socket?.end();
+        return;
+      }
+      if (opcode === 0x9) {
+        if (!this.closed && this.socket) {
+          this.socket.write(encodeWsFrame(0xA, payload));
+        }
+        continue;
+      }
+      if (opcode === 0xA) {
+        continue;
+      }
+
+      if (opcode !== 0x0) {
+        this.fragOpcode = opcode;
+        this.fragChunks = [Buffer.from(payload)];
+      } else {
+        this.fragChunks.push(Buffer.from(payload));
+      }
+
+      if (fin) {
+        const full = this.fragChunks.length === 1 ? this.fragChunks[0] : Buffer.concat(this.fragChunks);
+        this.fragChunks = [];
+        if (this.fragOpcode === 0x1) {
+          this.handleMessage(full.toString('utf8'));
+        }
+      }
+    }
+  }
+
+  handleMessage(rawText) {
+    const msg = JSON.parse(rawText);
+    if (msg.id !== undefined) {
+      const entry = this.pending.get(msg.id);
+      if (entry) {
+        this.pending.delete(msg.id);
+        if (msg.error) {
+          entry.reject(new Error(`CDP ${entry.method} error ${msg.error.code}: ${msg.error.message}`));
+        } else {
+          entry.resolve(msg.result);
+        }
+      }
+    } else if (msg.method) {
+      const set = this.listeners.get(msg.method);
+      if (set) {
+        for (const cb of set) {
+          try {
+            cb(msg.params);
+          } catch {
+            // Ignore listener errors
+          }
+        }
+      }
+    }
+  }
+
+  on(method, cb) {
+    let set = this.listeners.get(method);
+    if (!set) {
+      set = new Set();
+      this.listeners.set(method, set);
+    }
+    set.add(cb);
+    return () => set.delete(cb);
+  }
+
+  send(method, params = {}) {
+    if (this.closed || !this.socket) {
+      return Promise.reject(new Error(`CDP socket closed before calling ${method}`));
+    }
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { method, resolve, reject });
+      const payload = Buffer.from(JSON.stringify({ id, method, params }), 'utf8');
+      this.socket.write(encodeWsFrame(0x1, payload));
+    });
+  }
+
+  async evaluate(expression, awaitPromise = true) {
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise,
+    });
+    if (res.exceptionDetails) {
+      const text =
+        res.exceptionDetails.exception?.description ||
+        res.exceptionDetails.text ||
+        'Unknown evaluation exception';
+      throw new Error(`Page evaluation failed: ${text}`);
+    }
+    return res.result ? res.result.value : undefined;
+  }
+
+  async waitFor(fnExpression, timeoutMs = 25000, pollMs = 150) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const value = await this.evaluate(`(() => { try { return (${fnExpression})(); } catch { return null; } })()`, false);
+      if (value) return value;
+      await sleep(pollMs);
+    }
+    throw new Error(`Timed out after ${timeoutMs}ms waiting for condition: ${fnExpression}`);
+  }
+
+  async close() {
+    if (!this.closed && this.socket) {
+      this.closed = true;
+      try {
+        this.socket.write(encodeWsFrame(0x8, Buffer.alloc(0)));
+      } catch {
+        // Ignore
+      }
+      this.socket.destroy();
+    }
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function launchChromeCdp(chromeBin) {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pianovis-chrome-cdp-'));
+  const chromeArgs = [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    `--window-size=${VIEWPORT_WIDTH},${VIEWPORT_HEIGHT}`,
+    '--autoplay-policy=no-user-gesture-required',
+    '--mute-audio',
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--ignore-gpu-blocklist',
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
+    '--no-first-run',
+    '--no-default-browser-check',
+    'about:blank',
+  ];
+
+  const proc = spawn(chromeBin, chromeArgs, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  let stderrBuf = '';
+  const wsBrowserUrl = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Chrome did not publish DevTools URL within 15s.\nstderr:\n${stderrBuf}`));
+    }, 15000);
+
+    const onData = (chunk) => {
+      stderrBuf += chunk.toString('utf8');
+      const match = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s\r\n]+)/);
+      if (match) {
+        clearTimeout(timer);
+        resolve(match[1]);
+      }
+    };
+    proc.stderr.on('data', onData);
+    proc.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Chrome exited prematurely with code ${code}.\nstderr:\n${stderrBuf}`));
+    });
+  });
+
+  const portMatch = wsBrowserUrl.match(/127\.0\.0\.1:(\d+)/);
+  if (!portMatch) {
+    throw new Error(`Unexpected DevTools WebSocket URL: ${wsBrowserUrl}`);
+  }
+  const devtoolsBase = `http://127.0.0.1:${portMatch[1]}`;
+
+  let pageTarget = null;
+  for (let i = 0; i < 20; i++) {
+    const listResp = await fetch(`${devtoolsBase}/json/list`);
+    const targets = await listResp.json();
+    pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+    if (pageTarget) break;
+    await sleep(100);
+  }
+  if (!pageTarget) {
+    const newResp = await fetch(`${devtoolsBase}/json/new?about:blank`, { method: 'PUT' });
+    pageTarget = await newResp.json();
+  }
+  if (!pageTarget?.webSocketDebuggerUrl) {
+    throw new Error('Failed to acquire Chrome page target WebSocket URL');
+  }
+
+  const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
+  await cdp.connect();
+  await cdp.send('Page.enable');
+  await cdp.send('Runtime.enable');
+  await cdp.send('Network.enable');
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: VIEWPORT_WIDTH,
+    height: VIEWPORT_HEIGHT,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  const cleanup = async () => {
+    await cdp.close().catch(() => {});
+    if (!proc.killed) {
+      proc.kill('SIGTERM');
+      await sleep(300);
+      if (!proc.killed) {
+        try {
+          proc.kill('SIGKILL');
+        } catch {
+          // Ignore
+        }
+      }
+    }
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  };
+
+  return { cdp, cleanup };
+}
+
+async function clickCenter(cdp, x, y) {
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x,
+    y,
+    button: 'none',
+  });
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x,
+    y,
+    button: 'left',
+    clickCount: 1,
+  });
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x,
+    y,
+    button: 'left',
+    clickCount: 1,
+  });
+}
+
+function formatBeatTag(beat) {
+  return String(beat).replace(/[^0-9a-zA-Z.-]/g, '_');
+}
+
+async function runSuiteAgainstDist({
+  label,
+  repoDir,
+  distDir,
+  songs,
+  screenshotsDir,
+  saveAllScreenshots,
+}) {
+  checkSceneManagerSourceInvariants(repoDir);
+  const chromeBin = findChromeBinary();
+  const { server, baseUrl } = await startDistServer(distDir);
+  const { cdp, cleanup: cleanupChrome } = await launchChromeCdp(chromeBin);
+
+  fs.mkdirSync(screenshotsDir, { recursive: true });
+
+  const consoleErrors = [];
+  const failedRequests = [];
+  let activeSongId = '';
+
+  const offConsole = cdp.on('Runtime.consoleAPICalled', (params) => {
+    if (params.type === 'error') {
+      const text = (params.args || [])
+        .map((a) => a.value ?? a.description ?? JSON.stringify(a))
+        .join(' ');
+      consoleErrors.push(`[${activeSongId}] console.error: ${text}`);
+    }
+  });
+  const offException = cdp.on('Runtime.exceptionThrown', (params) => {
+    const desc =
+      params.exceptionDetails?.exception?.description ||
+      params.exceptionDetails?.text ||
+      'Uncaught exception';
+    consoleErrors.push(`[${activeSongId}] exception: ${desc}`);
+  });
+  const offNetFail = cdp.on('Network.loadingFailed', (params) => {
+    if (params.canceled) return;
+    failedRequests.push(`[${activeSongId}] loadingFailed: ${params.type || ''} ${params.errorText || ''}`);
+  });
+  const offNetResp = cdp.on('Network.responseReceived', (params) => {
+    const status = params.response?.status ?? 0;
+    const url = params.response?.url ?? '';
+    if (status >= 400 && !url.endsWith('/favicon.ico')) {
+      failedRequests.push(`[${activeSongId}] HTTP ${status}: ${url}`);
+    }
+  });
+
+  const results = [];
+  let webglVerification = null;
+
+  try {
+    for (let si = 0; si < songs.length; si++) {
+      const song = songs[si];
+      activeSongId = song.id;
+      const url = `${baseUrl}${song.route}`;
+      console.log(`[${label}] (${si + 1}/${songs.length}) ${song.id} -> ${song.route}`);
+
+      const songConsoleStart = consoleErrors.length;
+      const songNetStart = failedRequests.length;
+      const songEntry = {
+        index: song.index,
+        id: song.id,
+        scoreId: song.scoreId,
+        slug: song.slug,
+        route: song.route,
+        category: song.category,
+        totalBeats: song.totalBeats,
+        passed: true,
+        rigsLoaded: false,
+        samples: [],
+        maxErrKeys: 0,
+        ghostKeys: 0,
+        totalTips: 0,
+        consoleErrorCount: 0,
+        networkErrorCount: 0,
+      };
+
+      try {
+        await cdp.send('Page.navigate', { url });
+
+        await cdp.waitFor(
+          `() => typeof window.__PIANOVIS_AUDIT__ === 'function' && !!document.querySelector('[role="slider"]')`,
+          25000,
+          150,
+        );
+
+        await cdp.waitFor(
+          `() => {
+            const a = window.__PIANOVIS_AUDIT__();
+            return !!(a && a.kinematics && Array.isArray(a.kinematics.tips) && a.kinematics.tips.length >= 10);
+          }`,
+          25000,
+          150,
+        );
+        songEntry.rigsLoaded = true;
+
+        if (!webglVerification) {
+          webglVerification = await cdp.evaluate(`(() => {
+            const canvas = document.querySelector('canvas');
+            if (!canvas) return { ok: false, reason: 'missing canvas' };
+            const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+            const attrs = gl && gl.getContextAttributes ? gl.getContextAttributes() : null;
+            const backingPixels = canvas.width * canvas.height;
+            return {
+              ok: Boolean(gl && attrs && attrs.antialias === true && backingPixels > 0 && backingPixels <= ${EXPECTED_MAX_BACKING_PIXELS}),
+              width: canvas.width,
+              height: canvas.height,
+              backingPixels,
+              maxBackingPixels: ${EXPECTED_MAX_BACKING_PIXELS},
+              antialias: attrs ? attrs.antialias : null,
+            };
+          })()`, false);
+          if (!webglVerification?.ok) {
+            throw new Error(`WebGL 4K/antialias verification failed: ${JSON.stringify(webglVerification)}`);
+          }
+        }
+
+        // Pause playback if auto-playing
+        const playBtnState = await cdp.evaluate(`(() => {
+          const btn = document.querySelector('.btn-play');
+          if (!btn) return null;
+          const aria = (btn.getAttribute('aria-label') || '').toLowerCase();
+          const rect = btn.getBoundingClientRect();
+          return {
+            isPlaying: aria.includes('暂停') || aria.includes('pause'),
+            x: rect.left + rect.width * 0.5,
+            y: rect.top + rect.height * 0.5,
+          };
+        })()`, false);
+
+        if (playBtnState?.isPlaying) {
+          await clickCenter(cdp, playBtnState.x, playBtnState.y);
+          await sleep(250);
+        }
+
+        const sliderBox = await cdp.evaluate(`(() => {
+          const el = document.querySelector('[role="slider"]');
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.left, y: r.top, width: r.width, height: r.height };
+        })()`, false);
+        if (!sliderBox || sliderBox.width <= 0) {
+          throw new Error('Progress slider bounding box unavailable');
+        }
+
+        for (const beat of song.beats) {
+          const ratio = Math.max(0, Math.min(1, beat / song.totalBeats));
+          const clickX = sliderBox.x + sliderBox.width * ratio;
+          const clickY = sliderBox.y + sliderBox.height * 0.5;
+
+          await clickCenter(cdp, clickX, clickY);
+          await sleep(450);
+
+          const burst = await cdp.evaluate(`(() => new Promise((resolve) => {
+            let warm = 0;
+            function settleStep() {
+              if (++warm < 24) {
+                requestAnimationFrame(settleStep);
+                return;
+              }
+              const samples = [];
+              let count = 0;
+              function collectStep() {
+                const a = window.__PIANOVIS_AUDIT__();
+                if (a) samples.push(a);
+                if (++count >= 16) {
+                  resolve(samples);
+                  return;
+                }
+                requestAnimationFrame(collectStep);
+              }
+              requestAnimationFrame(collectStep);
+            }
+            requestAnimationFrame(settleStep);
+          }))()`);
+
+          const audit = burst && burst.length ? burst[burst.length - 1] : null;
+          if (!audit) {
+            throw new Error(`window.__PIANOVIS_AUDIT__() returned null at beat ${beat}`);
+          }
+
+          const litKeys = audit.litScoreKeys || [];
+          const tips = audit.activeFingertips || [];
+          const litSet = new Set(litKeys.map((k) => `${k.hand}:${k.midi}`));
+          const tipSet = new Set(tips.map((t) => `${t.hand}:${t.midi}`));
+          const ghosts = [...litSet].filter((k) => !tipSet.has(k));
+          const extraTips = [...tipSet].filter((k) => !litSet.has(k));
+          const sampleMaxErr = tips.reduce((m, t) => Math.max(m, Number(t.errKeys || 0)), 0);
+
+          const clearance = audit.clearance || {};
+          const clearanceDefects = [];
+          for (const key of [
+            'idleTipWhiteClip',
+            'idleTipBlackClip',
+            'idleJointClip',
+            'activeDeepClip',
+            'palmUndersideClip',
+          ]) {
+            const val = Number(clearance[key] || 0);
+            if (val > 0) clearanceDefects.push(`${key}=${val}`);
+          }
+
+          const biomech = audit.biomechanics || {};
+          const biomechDefects = [];
+          for (const key of [
+            'nonThumbOrderInversion',
+            'thumbFingerIllegalCross',
+            'fingerCapsuleSelfIntersect',
+            'sameKeyMultiFinger',
+            'excessiveMcpSplay',
+            'palmOverStretch',
+            'twoHandCollision',
+            'activeBlackKeySideClip',
+            'activeFloat',
+          ]) {
+            const val = Number(biomech[key] || 0);
+            if (val > 0) biomechDefects.push(`${key}=${val}`);
+          }
+
+          const kinematics = audit.kinematics || {};
+          const kinematicDefects = [];
+          if (!kinematics.leftSettled || !kinematics.rightSettled) {
+            kinematicDefects.push(
+              `unsettled(L=${kinematics.leftSettled},R=${kinematics.rightSettled})`,
+            );
+          }
+
+          let maxJitterDelta = 0;
+          for (let i = 1; i < burst.length; i++) {
+            const prevK = burst[i - 1].kinematics || {};
+            const currK = burst[i].kinematics || {};
+            for (const pk of ['leftPalm', 'rightPalm']) {
+              const pa = prevK[pk] || [0, 0, 0];
+              const pb = currK[pk] || [0, 0, 0];
+              for (let c = 0; c < 3; c++) {
+                maxJitterDelta = Math.max(maxJitterDelta, Math.abs(Number(pb[c]) - Number(pa[c])));
+              }
+            }
+            const ta = prevK.tips || [];
+            const tb = currK.tips || [];
+            for (let ti = 0; ti < Math.min(ta.length, tb.length); ti++) {
+              for (const ax of ['x', 'y', 'z']) {
+                maxJitterDelta = Math.max(
+                  maxJitterDelta,
+                  Math.abs(Number(tb[ti][ax]) - Number(ta[ti][ax])),
+                );
+              }
+            }
+          }
+          if (maxJitterDelta > MAX_JITTER_DELTA) {
+            kinematicDefects.push(`pausedJitter=${maxJitterDelta.toFixed(4)}`);
+          }
+
+          const samplePassed =
+            ghosts.length === 0 &&
+            extraTips.length === 0 &&
+            sampleMaxErr <= MAX_TIP_ERR_KEYS &&
+            clearanceDefects.length === 0 &&
+            biomechDefects.length === 0 &&
+            kinematicDefects.length === 0;
+
+          if (!samplePassed) {
+            songEntry.passed = false;
+          }
+          songEntry.ghostKeys += ghosts.length + extraTips.length;
+          songEntry.totalTips += tips.length;
+          songEntry.maxErrKeys = Math.max(songEntry.maxErrKeys, sampleMaxErr);
+
+          let screenshotPath = null;
+          if (song.compare || saveAllScreenshots || !samplePassed) {
+            const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+            const fileName = `${song.id}_beat_${formatBeatTag(beat)}.png`;
+            screenshotPath = path.join(screenshotsDir, fileName);
+            fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
+          }
+
+          songEntry.samples.push({
+            beat,
+            passed: samplePassed,
+            litCount: litKeys.length,
+            tipCount: tips.length,
+            ghosts,
+            extraTips,
+            maxErrKeys: Number(sampleMaxErr.toFixed(4)),
+            maxJitterDelta: Number(maxJitterDelta.toFixed(5)),
+            clearanceDefects,
+            biomechDefects,
+            kinematicDefects,
+            screenshotPath,
+          });
+        }
+      } catch (err) {
+        songEntry.passed = false;
+        songEntry.error = err.message;
+      }
+
+      songEntry.consoleErrorCount = consoleErrors.length - songConsoleStart;
+      songEntry.networkErrorCount = failedRequests.length - songNetStart;
+      if (songEntry.consoleErrorCount > 0 || songEntry.networkErrorCount > 0) {
+        songEntry.passed = false;
+      }
+
+      results.push(songEntry);
+      const statusTag = songEntry.passed ? 'PASS' : 'FAIL';
+      console.log(
+        `[${label}]   ${statusTag} maxErr=${songEntry.maxErrKeys.toFixed(3)}k ghosts=${songEntry.ghostKeys} consoleErr=${songEntry.consoleErrorCount} netErr=${songEntry.networkErrorCount}`,
+      );
+    }
+  } finally {
+    offConsole();
+    offException();
+    offNetFail();
+    offNetResp();
+    await cleanupChrome();
+    await new Promise((resolve) => server.close(() => resolve()));
+  }
+
+  return {
+    label,
+    checkedSongs: results.length,
+    passedSongs: results.filter((r) => r.passed).length,
+    failedSongs: results.filter((r) => !r.passed).map((r) => r.id),
+    passed:
+      results.every((r) => r.passed) &&
+      consoleErrors.length === 0 &&
+      failedRequests.length === 0 &&
+      Boolean(webglVerification?.ok),
+    webglVerification,
+    consoleErrors,
+    failedRequests,
+    results,
+  };
+}
+
+async function generateRedGreenComparisons({
+  baselineSummary,
+  currentSummary,
+  comparisonsDir,
+}) {
+  if (!baselineSummary || !currentSummary) return [];
+  const baseById = new Map(baselineSummary.results.map((r) => [r.id, r]));
+  const currById = new Map(currentSummary.results.map((r) => [r.id, r]));
+  const pairs = [];
+
+  for (const spec of CURATED_30_SONGS) {
+    if (!spec.compare) continue;
+    const baseSong = baseById.get(spec.id);
+    const currSong = currById.get(spec.id);
+    if (!baseSong || !currSong) continue;
+
+    for (let bi = 0; bi < currSong.samples.length; bi++) {
+      const currSample = currSong.samples[bi];
+      const baseSample = baseSong.samples.find((s) => s.beat === currSample.beat);
+      if (
+        !baseSample?.screenshotPath ||
+        !currSample?.screenshotPath ||
+        !fs.existsSync(baseSample.screenshotPath) ||
+        !fs.existsSync(currSample.screenshotPath)
+      ) {
+        continue;
+      }
+      pairs.push({
+        id: spec.id,
+        slug: currSong.slug,
+        beat: currSample.beat,
+        isFirstBeat: bi === 0,
+        beforePath: baseSample.screenshotPath,
+        afterPath: currSample.screenshotPath,
+        beforeStats: `BEFORE (${baselineSummary.label}) · err=${baseSample.maxErrKeys}k · defects=${baseSample.clearanceDefects.length + baseSample.biomechDefects.length + baseSample.kinematicDefects.length}`,
+        afterStats: `AFTER (${currentSummary.label}) · err=${currSample.maxErrKeys}k · defects=${currSample.clearanceDefects.length + currSample.biomechDefects.length + currSample.kinematicDefects.length}`,
+      });
+    }
+  }
+
+  if (pairs.length === 0) return [];
+
+  fs.mkdirSync(comparisonsDir, { recursive: true });
+  const chromeBin = findChromeBinary();
+  const { cdp, cleanup } = await launchChromeCdp(chromeBin);
+  const written = [];
+
+  try {
+    await cdp.send('Page.navigate', { url: 'about:blank' });
+    for (const item of pairs) {
+      const beforeB64 = fs.readFileSync(item.beforePath).toString('base64');
+      const afterB64 = fs.readFileSync(item.afterPath).toString('base64');
+      const payload = JSON.stringify({
+        beforeSrc: `data:image/png;base64,${beforeB64}`,
+        afterSrc: `data:image/png;base64,${afterB64}`,
+        headerTitle: `${item.id} · /song/${item.slug} · Beat ${item.beat}`,
+        beforeLabel: item.beforeStats,
+        afterLabel: item.afterStats,
+      });
+
+      const dataUrl = await cdp.evaluate(`(async () => {
+        const cfg = ${payload};
+        const loadImg = (src) => new Promise((res, rej) => {
+          const img = new Image();
+          img.onload = () => res(img);
+          img.onerror = () => rej(new Error('Failed to decode PNG for canvas composite'));
+          img.src = src;
+        });
+        const [imgL, imgR] = await Promise.all([loadImg(cfg.beforeSrc), loadImg(cfg.afterSrc)]);
+        const pad = 28;
+        const headerH = 56;
+        const labelH = 38;
+        const border = 6;
+        const panelW = imgL.width;
+        const panelH = imgL.height;
+        const totalW = pad * 3 + (panelW + border * 2) * 2;
+        const totalH = headerH + labelH + (panelH + border * 2) + pad * 2;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = totalW;
+        canvas.height = totalH;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0b0f17';
+        ctx.fillRect(0, 0, totalW, totalH);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
+        ctx.fillText(cfg.headerTitle, pad, 38);
+
+        const yLabel = headerH + 24;
+        const yPanel = headerH + labelH;
+
+        // Left: Before (Red Border)
+        const xL = pad;
+        ctx.fillStyle = '#f87171';
+        ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
+        ctx.fillText(cfg.beforeLabel, xL, yLabel);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(xL, yPanel, panelW + border * 2, panelH + border * 2);
+        ctx.drawImage(imgL, xL + border, yPanel + border);
+
+        // Right: After (Green Border)
+        const xR = pad * 2 + panelW + border * 2;
+        ctx.fillStyle = '#4ade80';
+        ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
+        ctx.fillText(cfg.afterLabel, xR, yLabel);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(xR, yPanel, panelW + border * 2, panelH + border * 2);
+        ctx.drawImage(imgR, xR + border, yPanel + border);
+
+        return canvas.toDataURL('image/png');
+      })()`);
+
+      const pngBuf = Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64');
+      const outPath = path.join(comparisonsDir, `${item.id}_beat_${formatBeatTag(item.beat)}.png`);
+      fs.writeFileSync(outPath, pngBuf);
+      written.push(outPath);
+
+      if (item.isFirstBeat) {
+        const primaryPath = path.join(comparisonsDir, `${item.id}.png`);
+        fs.writeFileSync(primaryPath, pngBuf);
+      }
+    }
+  } finally {
+    await cleanup();
+  }
+
+  return written;
+}
+
+async function captureBaselineFromRef({ ref, outDir, songsFilter }) {
+  const wtDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pianovis-baseline-wt-'));
+  const baselineDir = path.join(outDir, 'baseline');
+  fs.mkdirSync(baselineDir, { recursive: true });
+
+  console.log(`[baseline] Creating temporary worktree for '${ref}' at ${wtDir}`);
+  try {
+    execFileSync('git', ['worktree', 'add', '--detach', wtDir, ref], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+
+    const repoModules = path.join(ROOT, 'node_modules');
+    const wtModules = path.join(wtDir, 'node_modules');
+    if (!fs.existsSync(repoModules)) {
+      throw new Error(`Missing node_modules at ${repoModules}`);
+    }
+    fs.symlinkSync(fs.realpathSync(repoModules), wtModules, 'dir');
+
+    console.log(`[baseline] Building dist/ in temporary worktree '${ref}'...`);
+    execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
+      cwd: wtDir,
+      stdio: 'inherit',
+    });
+
+    const baselineSongs = resolveCuratedSongs(wtDir, songsFilter);
+    const summary = await runSuiteAgainstDist({
+      label: `baseline:${ref}`,
+      repoDir: wtDir,
+      distDir: path.join(wtDir, 'dist'),
+      songs: baselineSongs,
+      screenshotsDir: baselineDir,
+      saveAllScreenshots: true,
+    });
+    fs.writeFileSync(path.join(baselineDir, 'summary.json'), JSON.stringify(summary, null, 2));
+    return summary;
+  } finally {
+    console.log(`[baseline] Cleaning up temporary worktree ${wtDir}`);
+    try {
+      execFileSync('git', ['worktree', 'remove', '--force', wtDir], {
+        cwd: ROOT,
+        stdio: 'ignore',
+      });
+    } catch {
+      // Fallback cleanup below
+    }
+    fs.rmSync(wtDir, { recursive: true, force: true });
+    try {
+      execFileSync('git', ['worktree', 'prune'], { cwd: ROOT, stdio: 'ignore' });
+    } catch {
+      // Ignore
+    }
+  }
+}
+
+async function main() {
+  const opts = parseCliArgs(process.argv.slice(2));
+  if (opts.help) {
+    printHelp();
+    return;
+  }
+
+  assertOutsideRepo(opts.outDir);
+  fs.mkdirSync(opts.outDir, { recursive: true });
+
+  let baselineSummary = null;
+  if (opts.baselineRef) {
+    baselineSummary = await captureBaselineFromRef({
+      ref: opts.baselineRef,
+      outDir: opts.outDir,
+      songsFilter: opts.songsFilter,
+    });
+    console.log(
+      `[baseline] Captured ${baselineSummary.checkedSongs} songs (${baselineSummary.passedSongs} passed) -> ${path.join(opts.outDir, 'baseline')}`,
+    );
+    if (opts.baselineOnly) {
+      return;
+    }
+  } else if (opts.baselineDir) {
+    const summaryPath = path.join(opts.baselineDir, 'summary.json');
+    if (!fs.existsSync(summaryPath)) {
+      throw new Error(`Missing baseline summary.json at ${summaryPath}`);
+    }
+    baselineSummary = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
+  }
+
+  if (opts.build) {
+    console.log('[current] Running npm run build...');
+    execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+  }
+
+  const currentSongs = resolveCuratedSongs(ROOT, opts.songsFilter);
+  const currentDir = path.join(opts.outDir, 'current');
+  const currentSummary = await runSuiteAgainstDist({
+    label: 'current',
+    repoDir: ROOT,
+    distDir: path.join(ROOT, 'dist'),
+    songs: currentSongs,
+    screenshotsDir: currentDir,
+    saveAllScreenshots: true,
+  });
+
+  const comparisonFiles = await generateRedGreenComparisons({
+    baselineSummary,
+    currentSummary,
+    comparisonsDir: path.join(opts.outDir, 'comparisons'),
+  });
+
+  const finalReport = {
+    generatedAt: new Date().toISOString(),
+    outDir: opts.outDir,
+    passed: currentSummary.passed,
+    current: currentSummary,
+    baseline: baselineSummary
+      ? {
+          label: baselineSummary.label,
+          checkedSongs: baselineSummary.checkedSongs,
+          passedSongs: baselineSummary.passedSongs,
+          failedSongs: baselineSummary.failedSongs,
+        }
+      : null,
+    comparisonImages: comparisonFiles,
+  };
+
+  const summaryOut = path.join(opts.outDir, 'summary.json');
+  fs.writeFileSync(summaryOut, JSON.stringify(finalReport, null, 2));
+
+  console.log('\n=== 30-Song Headless Chrome CDP Visual Regression Summary ===');
+  console.log(
+    `Songs: ${currentSummary.passedSongs}/${currentSummary.checkedSongs} passed | ` +
+      `Console errors: ${currentSummary.consoleErrors.length} | Network errors: ${currentSummary.failedRequests.length}`,
+  );
+  console.log(
+    `WebGL: ${currentSummary.webglVerification?.width}x${currentSummary.webglVerification?.height} ` +
+      `(antialias=${currentSummary.webglVerification?.antialias}, MAX_BACKING_PIXELS=${EXPECTED_MAX_BACKING_PIXELS})`,
+  );
+  console.log(`Report: ${summaryOut}`);
+  if (comparisonFiles.length > 0) {
+    console.log(`Red/Green comparisons (${comparisonFiles.length}): ${path.join(opts.outDir, 'comparisons')}`);
+  }
+  if (!currentSummary.passed) {
+    console.error(`Failed songs: ${currentSummary.failedSongs.join(', ') || 'see console/network errors'}`);
+    process.exitCode = 1;
+  }
+}
+
+main().catch((err) => {
+  console.error(`[visual_regression_30songs] Fatal: ${err?.stack || err}`);
+  process.exit(1);
+});

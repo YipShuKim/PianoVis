@@ -899,8 +899,11 @@ function tryRescueEdgeNotes(
   inspectSimultaneousOverload(src);
   if (!scratchSimInfo.overloaded) return;
 
-  let dstMin = dst[0].midi;
-  let dstMax = dst[dst.length - 1].midi;
+  const origDstLen = dst.length;
+  const origDstMin = dst[0].midi;
+  const origDstMax = dst[dst.length - 1].midi;
+  let dstMin = origDstMin;
+  let dstMax = origDstMax;
   let dstLatestBeat = -Infinity;
   for (let i = 0; i < dst.length; i++) {
     if (dst[i].startBeat > dstLatestBeat) dstLatestBeat = dst[i].startBeat;
@@ -940,15 +943,33 @@ function tryRescueEdgeNotes(
       if (nextDstMin <= remainingEdge) break;
     }
 
-    // Proximity check: candidate must sit comfortably near the receiving hand's active notes
+    // Proximity check against BOTH original receiving hand cluster and current dst:
+    // never chain multiple rescues beyond MAX_RESCUE_GAP_SEMITONES or OTHER_HAND_RESCUE_MAX_SPAN.
+    const origGap = isSrcRight
+      ? candidate.midi - origDstMax
+      : origDstMin - candidate.midi;
+    const origSpan = Math.max(origDstMax, candidate.midi) - Math.min(origDstMin, candidate.midi);
     const nearestGap = isSrcRight
       ? candidate.midi - dstMax
       : dstMin - candidate.midi;
-    if (nearestGap > MAX_RESCUE_GAP_SEMITONES) break;
-    // Do not tether a passing sixteenth to a distant, longer chord tone.
-    // A sixth or wider would pull the moving hand back across its run.
-    if (nearestGap >= 8 && dst.length === 1 && dst[0].durationBeats <= 0.25 &&
-        candidate.durationBeats >= 2 * dst[0].durationBeats) break;
+    if (
+      origGap > MAX_RESCUE_GAP_SEMITONES ||
+      origSpan > OTHER_HAND_RESCUE_MAX_SPAN ||
+      nearestGap > MAX_RESCUE_GAP_SEMITONES
+    ) {
+      break;
+    }
+    // Do not tether a passing sixteenth or high single-note treble leap onto a distant single note.
+    if (origDstLen === 1) {
+      if (
+        origGap >= 5 &&
+        dst[0].durationBeats <= 0.25 &&
+        candidate.durationBeats >= (origGap >= 8 ? 2 : 3) * dst[0].durationBeats
+      ) {
+        break;
+      }
+      if (origGap >= 8 && !isSrcRight && candidate.midi > MAX_LEFT_RESCUE_MIDI) break;
+    }
 
     const isSimultaneousWithDst =
       Math.abs(candidate.startBeat - dstLatestBeat) <= HAND_ANCHOR_WINDOW_BEATS;

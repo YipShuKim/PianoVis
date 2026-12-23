@@ -656,6 +656,8 @@ async function createNodeHandsHarness() {
     stdin: {
       resolveDir: fileURLToPath(new URL('../src/', import.meta.url)),
       contents: `export { TranslucentHands3D } from './scene/TranslucentHands3D';
+                 export { TrajectoryPlanner } from './scene/hands/TrajectoryPlanner';
+                 export { BOTH_IDLE_PALM_SEPARATION_X } from './scene/hands/handConstants';
                  export { assignRolledVoices, resolvePhysicalTwoHandNotes } from './utils/handReach';
                  export { PianoKeyboard3D, getCachedKeySpec, mapDynamicIntensity, normalizeVelocity } from './scene/PianoKeyboard3D';
                  export { WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z, WHITE_KEY_PITCH } from './utils/musicTheory';`,
@@ -1351,6 +1353,286 @@ test('Beethoven Symphony No. 5 m7/m8/m11 repeated notes stay free of lateral pal
   await runAtHz(165);
 });
 
+test('Stage 2 TrajectoryPlanner enforces IDLE_PARK zero-drift, SUSTAIN_LOCK, SAME_KEY_REATTACK, and END_TAIL neutral hover', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod } = harness;
+    const tp = new mod.TrajectoryPlanner();
+
+    // 1. IDLE_PARK: Jiangnan beats 9..18 settle cleanly with zero drift
+    const jScore = JSON.parse(readFileSync(new URL('../public/scores/pop-famous-jj-jiangnan.json', import.meta.url), 'utf8'));
+    const jBpm = 112;
+    const jSong = { ...jScore, id: 'pop-famous-jj-jiangnan', bpm: jBpm, notes: mod.assignRolledVoices(jScore.notes) };
+    const jPlanned = mod.TranslucentHands3D.computePlannedHands(jSong, 'both');
+    const jPlan = jPlanned.trajectoryPlan;
+    const dt = 1 / 60;
+    const idleXs = [];
+    let st;
+    for (let beat = 10.0; beat <= 11.4; beat += 0.05) {
+      st = tp.sample(jPlan, 'left', beat, true, dt, st, true);
+      if (st.regime === 'IDLE_PARK') idleXs.push(st.x);
+    }
+    assert.ok(idleXs.length >= 10, `expected IDLE_PARK samples in Jiangnan beats 10..11.4, got ${idleXs.length}`);
+    assert.ok(Math.max(...idleXs) - Math.min(...idleXs) < 1e-4, `expected zero IDLE_PARK drift, got ${(Math.max(...idleXs) - Math.min(...idleXs)).toFixed(6)}`);
+
+    // 2. SUSTAIN_LOCK: MCML m1-m4 held LH chords stay rock solid under active RH
+    const mScore = JSON.parse(readFileSync(new URL('../public/scores/ost-merry-christmas-mr-lawrence.json', import.meta.url), 'utf8'));
+    const mBpm = 100;
+    const mSong = { ...mScore, id: 'ost-merry-christmas-mr-lawrence', bpm: mBpm, notes: mod.assignRolledVoices(mScore.notes) };
+    const mPlan = mod.TranslucentHands3D.computePlannedHands(mSong, 'both').trajectoryPlan;
+    let stSustain;
+    const sustainXs = [];
+    for (let beat = 4.5; beat <= 15.5; beat += 0.05) {
+      stSustain = tp.sample(mPlan, 'left', beat, true, dt, stSustain, true);
+      if (stSustain.regime === 'SUSTAIN_LOCK') sustainXs.push(stSustain.x);
+    }
+    assert.ok(sustainXs.length >= 10, `expected SUSTAIN_LOCK samples in MCML m1-m4`);
+    // Held chord around beats 4.5..7.7 stays rock solid
+    const firstHoldXs = [];
+    let stHold;
+    for (let beat = 4.5; beat <= 7.5; beat += 0.05) {
+      stHold = tp.sample(mPlan, 'left', beat, true, dt, stHold, true);
+      if (stHold.regime === 'SUSTAIN_LOCK') firstHoldXs.push(stHold.x);
+    }
+    if (firstHoldXs.length >= 2) {
+      assert.ok(Math.max(...firstHoldXs) - Math.min(...firstHoldXs) < 1e-4, `expected zero SUSTAIN_LOCK tremor, got ${(Math.max(...firstHoldXs) - Math.min(...firstHoldXs)).toFixed(6)}`);
+    }
+
+    // 3. SAME_KEY_REATTACK: Sym5 m7 Ab4 keeps wrist (x, z, yaw) anchored while animating reattackLiftY = h*sin^2(pi*tau)
+    const sScore = JSON.parse(readFileSync(new URL('../public/scores/mxl-beethoven-symphony-5.json', import.meta.url), 'utf8'));
+    const sBpm = sScore.bpm || 152;
+    const sSong = { ...sScore, id: 'mxl-beethoven-symphony-5', bpm: sBpm, notes: mod.assignRolledVoices(sScore.notes) };
+    const sPlan = mod.TranslucentHands3D.computePlannedHands(sSong, 'both').trajectoryPlan;
+    const rxArr = [], rzArr = [], ryawArr = [];
+    let maxLiftY = 0;
+    let stSym;
+    for (let beat = 12.55; beat <= 13.75; beat += 0.01) {
+      stSym = tp.sample(sPlan, 'right', beat, true, dt, stSym, true);
+      if (stSym.regime === 'SAME_KEY_REATTACK') {
+        rxArr.push(stSym.x);
+        rzArr.push(stSym.z);
+        ryawArr.push(stSym.yaw);
+        if (stSym.reattackLiftY > maxLiftY) maxLiftY = stSym.reattackLiftY;
+      }
+    }
+    assert.ok(rxArr.length >= 20, 'expected SAME_KEY_REATTACK samples in Sym5 m7');
+    assert.ok(Math.max(...rxArr) - Math.min(...rxArr) < 1e-5, `expected anchored reattack X, got ${(Math.max(...rxArr) - Math.min(...rxArr)).toFixed(6)}`);
+    assert.ok(Math.max(...rzArr) - Math.min(...rzArr) < 1e-5, `expected anchored reattack Z, got ${(Math.max(...rzArr) - Math.min(...rzArr)).toFixed(6)}`);
+    assert.ok(Math.max(...ryawArr) - Math.min(...ryawArr) < 1e-5, `expected anchored reattack yaw`);
+    assert.ok(maxLiftY >= 0.07, `expected visible sin^2 reattackLiftY >= 0.07, got ${maxLiftY.toFixed(4)}`);
+
+    // 4. END_TAIL: transitions cleanly to neutral C-arch (pitch=0, roll=0, yaw=0) with separation >= BOTH_IDLE_PALM_SEPARATION_X
+    const endBeat = mPlan.totalBeats + (1.55 * mBpm) / 60;
+    const endL = tp.sample(mPlan, 'left', endBeat, true, dt, undefined, true);
+    const endR = tp.sample(mPlan, 'right', endBeat, true, dt, undefined, true);
+    assert.equal(endL.regime, 'END_TAIL');
+    assert.equal(endR.regime, 'END_TAIL');
+    assert.ok(Math.abs(endL.pitch) < 1e-5 && Math.abs(endL.roll) < 1e-5 && Math.abs(endL.yaw) < 1e-5, 'expected neutral left END_TAIL C-arch');
+    assert.ok(Math.abs(endR.pitch) < 1e-5 && Math.abs(endR.roll) < 1e-5 && Math.abs(endR.yaw) < 1e-5, 'expected neutral right END_TAIL C-arch');
+    assert.ok(endR.x - endL.x >= mod.BOTH_IDLE_PALM_SEPARATION_X - 1e-4, `expected END_TAIL separation >= ${mod.BOTH_IDLE_PALM_SEPARATION_X}, got ${(endR.x - endL.x).toFixed(4)}`);
+  } finally {
+    harness.dispose();
+  }
+});
+
+test('Stage 2 TrajectoryPlanner is 60Hz/165Hz invariant, converges <=15 frames on pause, honors single-hand mode, and builds 2500 notes < 10ms', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, inst, kb } = harness;
+    const tp = new mod.TrajectoryPlanner();
+
+    // 60Hz vs 165Hz invariance at matching beat points
+    const sScore = JSON.parse(readFileSync(new URL('../public/scores/mxl-beethoven-symphony-5.json', import.meta.url), 'utf8'));
+    const bpm = 120;
+    const sSong = { ...sScore, id: 'sym5-hz', bpm, notes: mod.assignRolledVoices(sScore.notes) };
+    const plan = mod.TranslucentHands3D.computePlannedHands(sSong, 'both').trajectoryPlan;
+    const runHz = (hz) => {
+      const dt = 1 / hz;
+      const out = [];
+      let st;
+      for (let f = 0; f <= hz * 4; f++) {
+        const beat = (f * dt * bpm) / 60;
+        st = tp.sample(plan, 'right', beat, true, dt, st, true);
+        if (f % (hz === 60 ? 6 : 33) === 0) {
+          out.push({ beat: +beat.toFixed(4), x: st.x, y: st.y, z: st.z });
+        }
+      }
+      return out;
+    };
+    const s60 = runHz(60);
+    const s165 = runHz(165);
+    let maxHzDiff = 0;
+    for (const p165 of s165) {
+      const p60 = s60.find(p => Math.abs(p.beat - p165.beat) < 1e-6);
+      if (p60) {
+        maxHzDiff = Math.max(maxHzDiff, Math.abs(p60.x - p165.x), Math.abs(p60.y - p165.y), Math.abs(p60.z - p165.z));
+      }
+    }
+    assert.ok(maxHzDiff < 1e-5, `expected 60Hz/165Hz exact beat invariance (< 1e-5), got ${maxHzDiff}`);
+
+    // <= 15-frame (<=0.25s) pause convergence at 60Hz from displaced state
+    const pauseSong = {
+      id: 'pause-test',
+      bpm: 120,
+      totalBeats: 4,
+      pedalEvents: [],
+      notes: [
+        { id: 'p1', midi: 60, hand: 'right', startBeat: 0, durationBeats: 2, finger: 1, velocity: 0.7 },
+        { id: 'p2', midi: 67, hand: 'right', startBeat: 0, durationBeats: 2, finger: 5, velocity: 0.7 },
+      ],
+    };
+    inst.setSong(pauseSong);
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'none', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+    const snap = inst.contactSnapshot({ isPlaying: false, currentBeat: 0.5, effectiveBpm: 120, activeNotes: pauseSong.notes }, pauseSong, settings);
+    const rl = [], rr = [];
+    mod.resolvePhysicalTwoHandNotes(snap.activeNotes, rl, rr);
+    let convergedAtFrame = -1;
+    for (let f = 1; f <= 15; f++) {
+      inst.update(1 / 60, snap, settings, kb, undefined, { left: rl, right: rr });
+      if (inst.rightRig.lastSettled && inst.leftRig.lastSettled) {
+        convergedAtFrame = f;
+        break;
+      }
+    }
+    assert.ok(convergedAtFrame > 0 && convergedAtFrame <= 15, `expected <= 15 frames pause convergence at 60Hz, got ${convergedAtFrame}`);
+
+    // Single-hand handMode parity (empty phantom left hand must match far-left reference without pushing right hand)
+    const rightPoses = [];
+    for (let i = 0; i < 16; i++) {
+      rightPoses.push({
+        beat: i * 0.5,
+        x: 0.1 + (i % 3) * 0.15,
+        spread: 1.0,
+        notes: [{ id: `r${i}`, midi: 60 + (i % 5) * 2, hand: 'right', startBeat: i * 0.5, durationBeats: 0.45, release: i * 0.5 + 0.45, finger: ((i % 5) + 1), velocity: 0.7 }],
+      });
+    }
+    const soloPlan = tp.buildPlan([], rightPoses, 120, 8.5, []);
+    const farLeftPoses = [{
+      beat: 0,
+      x: -5.0,
+      spread: 1.0,
+      notes: [{ id: 'fl0', midi: 24, hand: 'left', startBeat: 0, durationBeats: 7.95, release: 7.95, finger: 5, velocity: 0.6 }],
+    }];
+    const refPlan = tp.buildPlan(farLeftPoses, rightPoses, 120, 8.5, []);
+    for (let b = 0; b <= 7.75; b += 0.25) {
+      const stR = tp.sample(soloPlan, 'right', b, true, 1 / 60, undefined, true);
+      const stRef = tp.sample(refPlan, 'right', b, true, 1 / 60, undefined, true);
+      const stL = tp.sample(soloPlan, 'left', b, true, 1 / 60, undefined, true);
+      assert.ok(Math.abs(stR.x - stRef.x) < 1e-6, `expected solo right mode unpushed by empty left hand at beat ${b}: ${stR.x} vs ${stRef.x}`);
+      assert.ok(stR.x - stL.x >= mod.BOTH_IDLE_PALM_SEPARATION_X - 1e-4, `expected zero phantom overlap at beat ${b}`);
+    }
+
+    // Performance budget: 2,500-note two-hand score buildPlan() < 10ms (median after warmup)
+    const perfLeft = [];
+    const perfRight = [];
+    for (let i = 0; i < 1250; i++) {
+      const beat = i * 0.25;
+      perfLeft.push({
+        beat,
+        x: -1.8 + ((i % 4) * 0.24),
+        spread: 1.0,
+        notes: [{ id: `pl${i}`, midi: 48 + (i % 5) * 2, hand: 'left', startBeat: beat, durationBeats: 0.22, release: beat + 0.22, finger: 5 - (i % 5), velocity: 0.7 }],
+      });
+      perfRight.push({
+        beat,
+        x: 0.6 + ((i % 4) * 0.24),
+        spread: 1.0,
+        notes: [{ id: `pr${i}`, midi: 64 + (i % 5) * 2, hand: 'right', startBeat: beat, durationBeats: 0.22, release: beat + 0.22, finger: (i % 5) + 1, velocity: 0.7 }],
+      });
+    }
+    for (let w = 0; w < 5; w++) tp.buildPlan(perfLeft, perfRight, 120, 315, []); // JIT warmup
+    const times = [];
+    for (let r = 0; r < 5; r++) {
+      const t0 = performance.now();
+      tp.buildPlan(perfLeft, perfRight, 120, 315, []);
+      times.push(performance.now() - t0);
+    }
+    times.sort((a, b) => a - b);
+    const medianMs = times[2];
+    assert.ok(medianMs < 10, `expected buildPlan() < 10ms on 2,500 notes, got median ${medianMs.toFixed(2)}ms`);
+  } finally {
+    harness.dispose();
+  }
+});
+
+test('Stage 2 60Hz regression: smooth END_TAIL exit, split-release SUSTAIN_LOCK stability, white/black SAME_KEY_REATTACK Z separation, and Jiangnan m4 zero self-collision', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, inst, kb } = harness;
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'none', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+    const dt = 1 / 60;
+
+    // 1. Jiangnan END_TAIL (with barline padding totalBeats=432 after lastReleaseBeat=428) & m4 zero f1-f2 self-collision
+    const jnRaw = JSON.parse(readFileSync(new URL('../public/scores/pop-famous-jj-jiangnan.json', import.meta.url), 'utf8'));
+    const jnSong = { ...jnRaw, id: 'pop-famous-jj-jiangnan', bpm: 112, totalBeats: 432, notes: mod.assignRolledVoices(jnRaw.notes) };
+    inst.setSong(jnSong);
+
+    const runWindow = (song, startBeat, endBeat, onFrame, leadBeats = 2) => {
+      inst.setSong(song);
+      const dBeat = dt / (60 / song.bpm);
+      for (let b = Math.max(0, startBeat - leadBeats); b <= endBeat; b += dBeat) {
+        const activeNotes = song.notes.filter(n => n.startBeat <= b + 1e-4 && n.startBeat + Math.max(0.01, n.durationBeats) > b + 1e-4);
+        const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: song.bpm, activeNotes }, song, settings);
+        inst.update(dt, snap, settings, kb);
+        if (b >= startBeat - 1e-4) onFrame(b);
+      }
+    };
+
+    let selfCapHits = 0;
+    runWindow(jnSong, 12.0, 16.0, () => {
+      const bio = inst.getAuditBiomechanics();
+      if (bio.fingerCapsuleSelfIntersect > 0) selfCapHits++;
+    }, 12);
+    assert.equal(selfCapHits, 0, `expected Jiangnan m4 zero fingerCapsuleSelfIntersect, got ${selfCapHits}`);
+
+    let prevLPalm = null;
+    let maxTailVel3Keys = 0;
+    runWindow(jnSong, 427.0, 434.0, (b) => {
+      const p = inst.leftRig.palmCenter.clone();
+      if (prevLPalm && b >= 427.85) {
+        const v3 = p.distanceTo(prevLPalm) / (dt * mod.WHITE_KEY_PITCH);
+        if (v3 > maxTailVel3Keys) maxTailVel3Keys = v3;
+      }
+      prevLPalm = p;
+    });
+    assert.ok(maxTailVel3Keys <= 15, `expected Jiangnan END_TAIL vel3Keys <= 15, got ${maxTailVel3Keys.toFixed(2)}`);
+
+    // 2. Split-release SUSTAIN_LOCK stability (holding [69, 72, 77] then releasing 69 before final chord)
+    const splitSong = {
+      id: 'split-sustain-check',
+      bpm: 104,
+      totalBeats: 4,
+      pedalEvents: [],
+      notes: [
+        { id: 's0', midi: 69, hand: 'right', finger: 1, velocity: 0.7, startBeat: 0.5, durationBeats: 1.25 },
+        { id: 's1', midi: 72, hand: 'right', finger: 3, velocity: 0.7, startBeat: 0.5, durationBeats: 1.45 },
+        { id: 's2', midi: 77, hand: 'right', finger: 5, velocity: 0.7, startBeat: 0.5, durationBeats: 1.45 },
+      ],
+    };
+    const xs = [], zs = [];
+    runWindow(splitSong, 0.85, 1.55, () => {
+      xs.push(inst.rightRig.palmCenter.x);
+      zs.push(inst.rightRig.palmCenter.z);
+    });
+    const spanX = Math.max(...xs) - Math.min(...xs);
+    const spanZ = Math.max(...zs) - Math.min(...zs);
+    assert.ok(spanX < 0.008 && spanZ < 0.025, `expected split-release SUSTAIN_LOCK stability, got spanX=${spanX.toFixed(4)}, spanZ=${spanZ.toFixed(4)}`);
+
+    // 3. MCML black-chord -> all-white-chord with shared inner note (b=141..143) separates palmZ cleanly
+    const mcmlRaw = JSON.parse(readFileSync(new URL('../public/scores/ost-merry-christmas-mr-lawrence.json', import.meta.url), 'utf8'));
+    const mcmlSong = { ...mcmlRaw, id: 'ost-merry-christmas-mr-lawrence', bpm: 100, notes: mod.assignRolledVoices(mcmlRaw.notes) };
+    let zBlack = Infinity;
+    let zWhite = -Infinity;
+    runWindow(mcmlSong, 141.0, 142.5, (b) => {
+      if (b >= 141.2 && b <= 141.6) zBlack = Math.min(zBlack, inst.rightRig.palmCenter.z);
+      if (b >= 142.1 && b <= 142.4) zWhite = Math.max(zWhite, inst.rightRig.palmCenter.z);
+    });
+    assert.ok(zWhite >= zBlack + 0.25 && zWhite >= 1.72, `expected MCML b=142 all-white chord to step forward from black chord (zBlack=${zBlack.toFixed(3)}, zWhite=${zWhite.toFixed(3)})`);
+  } finally {
+    harness.dispose();
+  }
+});
+
 test('ye-qu measure 52-53 LH uses natural 3-1 fourth and keeps m53 b2.75 comfortable', () => {
   const url = new URL('../public/scores/ye-qu.json', import.meta.url);
   const song = { ...JSON.parse(readFileSync(url, 'utf8')), id: 'ye-qu', bpm: 87 };
@@ -1379,5 +1661,355 @@ test('ye-qu measure 52-53 LH uses natural 3-1 fourth and keeps m53 b2.75 comfort
     assert.ok(dxIdxKeys >= -0.95, `index finger pulled too far left at m53 b2.75: dxKeys=${dxIdxKeys.toFixed(3)}`);
     const thumbRestX = m53Pose.x + 2.55 * whitePitch;
     assert.ok((f3X - thumbRestX) / whitePitch <= 1.15, 'thumb reach exceeded');
+  }
+});
+
+test('Stage 2 coordinated fixes: bare findWorstTwoHandCollision guard, 60Hz/165Hz idle tip invariance, !showHands lastSettled, SUSTAIN_LOCK trailing stability, and ppp NaN/pause guard', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, inst, kb } = harness;
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'none', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+
+    // 1. Bare Object.create findWorstTwoHandCollision never throws when chains.length < 5
+    const bareInst = Object.create(mod.TranslucentHands3D.prototype);
+    const bareL = { chains: [], palmCenter: new THREE.Vector3(), currentPitch: 0, currentYaw: 0, currentRoll: 0, sign: -1, currentPalmSpreadX: 1 };
+    const bareR = { chains: [], palmCenter: new THREE.Vector3(), currentPitch: 0, currentYaw: 0, currentRoll: 0, sign: 1, currentPalmSpreadX: 1 };
+    const bareHit = bareInst.findWorstTwoHandCollision(bareL, bareR);
+    assert.deepEqual(bareHit, { worstPen: 0, kind: 'ff', fL: -1, fR: -1 });
+
+    // 2. 60Hz vs 165Hz idle fingertip invariance + !showHands lastSettled convergence
+    const tipSong = {
+      id: 'idle-tip-hz',
+      bpm: 120,
+      totalBeats: 4,
+      pedalEvents: [],
+      notes: [
+        { id: 't0', midi: 64, hand: 'right', finger: 3, velocity: 0.75, startBeat: 0, durationBeats: 0.4 },
+      ],
+    };
+    const sampleTipsAtHz = async (hz) => {
+      const h2 = await createNodeHandsHarness();
+      try {
+        h2.inst.setSong(tipSong);
+        const dt = 1 / hz;
+        for (let t = 0; t <= 0.35 + 1e-6; t += dt) {
+          const beat = (t * 120) / 60;
+          const activeNotes = tipSong.notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
+          const snap = h2.inst.contactSnapshot({ isPlaying: true, currentBeat: beat, effectiveBpm: 120, activeNotes }, tipSong, settings);
+          h2.inst.update(dt, snap, settings, h2.kb);
+        }
+        return h2.inst.rightRig.chains.map(c => c.currentTipLocal.clone());
+      } finally {
+        h2.dispose();
+      }
+    };
+    const tips60 = await sampleTipsAtHz(60);
+    const tips165 = await sampleTipsAtHz(165);
+    let maxTipDiff = 0;
+    for (let i = 0; i < 5; i++) {
+      maxTipDiff = Math.max(maxTipDiff, tips60[i].distanceTo(tips165[i]));
+    }
+    assert.ok(maxTipDiff < 0.015, `expected 60Hz vs 165Hz idle tip invariance < 0.015, got ${maxTipDiff.toFixed(4)}`);
+
+    // !showHands pause convergence with finger badges sets rig.lastSettled = true
+    const hiddenSettings = { ...settings, showHands: false, noteBadgeMode: 'finger' };
+    inst.setSong(tipSong);
+    for (let f = 0; f < 15; f++) {
+      const snap = inst.contactSnapshot({ isPlaying: false, currentBeat: 0.2, effectiveBpm: 120, activeNotes: tipSong.notes }, tipSong, hiddenSettings);
+      inst.update(1 / 60, snap, hiddenSettings, kb);
+    }
+    assert.equal(inst.rightRig.lastSettled, true, 'expected loaded rightRig.lastSettled === true when showHands=false');
+
+    // 3. SUSTAIN_LOCK trailing knot stability on Sym5 RH b=52..55.86 (holding 59+65 under moving LH)
+    const symRaw = JSON.parse(readFileSync(new URL('../public/scores/mxl-beethoven-symphony-5.json', import.meta.url), 'utf8'));
+    const symSong = { ...symRaw, id: 'mxl-beethoven-symphony-5', bpm: symRaw.bpm || 152, notes: mod.assignRolledVoices(symRaw.notes) };
+    inst.setSong(symSong);
+    const symBpm = symSong.bpm;
+    const dBeatSym = (1 / 60) / (60 / symBpm);
+    const symXs = [];
+    for (let b = 50.0; b <= 55.86; b += dBeatSym) {
+      const activeNotes = symSong.notes.filter(n => n.startBeat <= b && n.startBeat + Math.max(0.01, n.durationBeats) > b);
+      const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: symBpm, activeNotes }, symSong, settings);
+      inst.update(1 / 60, snap, settings, kb);
+      if (b >= 52.5 && b <= 55.7) symXs.push(inst.rightRig.palmCenter.x);
+    }
+    assert.ok(Math.max(...symXs) - Math.min(...symXs) < 0.004, `expected Sym5 b=52.5..55.7 RH palm stability < 0.004, got ${(Math.max(...symXs) - Math.min(...symXs)).toFixed(4)}`);
+
+    // 4. 'ppp' dynamic marking never produces NaN expressGain/weightImpulse/currentOpacity and converges <= 15 paused frames
+    for (const [id, probeBeat] of [['cls-chpn-op10-e09', 198.7], ['cls-chpn-op9-3', 613.32]]) {
+      const raw = JSON.parse(readFileSync(new URL(`../public/scores/${id}.json`, import.meta.url), 'utf8'));
+      const bpm = raw.bpm || 120;
+      const song = { ...raw, id, bpm, notes: mod.assignRolledVoices(raw.notes) };
+      inst.setSong(song);
+      const activeNotes = song.notes.filter(n => n.startBeat <= probeBeat && n.startBeat + Math.max(0.01, n.durationBeats) > probeBeat);
+      for (let f = 0; f < 15; f++) {
+        const snap = inst.contactSnapshot({ isPlaying: false, currentBeat: probeBeat, effectiveBpm: bpm, activeNotes }, song, settings);
+        inst.update(1 / 60, snap, settings, kb);
+        assert.ok(Number.isFinite(inst.leftRig.palmCenter.x) && Number.isFinite(inst.leftRig.currentOpacity), `${id} leftRig produced NaN`);
+        assert.ok(Number.isFinite(inst.rightRig.palmCenter.x) && Number.isFinite(inst.rightRig.currentOpacity), `${id} rightRig produced NaN`);
+      }
+      assert.equal(inst.leftRig.lastSettled, true, `${id} expected leftRig settled <= 15 paused frames`);
+      assert.equal(inst.rightRig.lastSettled, true, `${id} expected rightRig settled <= 15 paused frames`);
+    }
+  } finally {
+    harness.dispose();
+  }
+});
+
+test('Stage 2 continuous playback: 60Hz/165Hz idle tip invariance, splay-cone release glide, cls-alb-se5 f1-f2 clearance, and strip-fingers SUSTAIN_LOCK stability', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, inst, kb } = harness;
+    const settings = {
+      showHands: true,
+      showDynamics: true,
+      handMode: 'both',
+      noteBadgeMode: 'none',
+      solfegeSystem: 'fixed',
+      playbackSpeed: 1.0,
+    };
+
+    const loadScore = (id, bpm = 100, stripFingers = false) => {
+      const raw = JSON.parse(readFileSync(new URL(`../public/scores/${id}.json`, import.meta.url), 'utf8'));
+      const baseNotes = stripFingers
+        ? raw.notes.map(({ finger: _f, ...rest }) => rest)
+        : raw.notes;
+      return { ...raw, id, bpm: bpm ?? raw.bpm ?? 100, notes: mod.assignRolledVoices(baseNotes) };
+    };
+
+    // 1. 60Hz vs 165Hz idle/prep fingertip invariance on MCML (b=0..4) and Sym5 (b=11.5..16)
+    const checkTipInvariance = async (song, bEnd, checkStartBeat) => {
+      const sampleAtHz = async (hz) => {
+        const h2 = await createNodeHandsHarness();
+        try {
+          h2.inst.setSong(song);
+          const dt = 1 / hz;
+          const dBeat = (song.bpm / 60) * dt;
+          const frames = [];
+          for (let b = 0; b <= bEnd + 1e-6; b += dBeat) {
+            const activeNotes = song.notes.filter(n => n.startBeat <= b && n.startBeat + Math.max(0.01, n.durationBeats) > b);
+            const snap = h2.inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: song.bpm, activeNotes }, song, settings);
+            h2.inst.update(dt, snap, settings, h2.kb);
+            if (b >= checkStartBeat) {
+              frames.push({
+                b,
+                left: h2.inst.leftRig.chains.map(c => c.currentTipLocal.clone()),
+                right: h2.inst.rightRig.chains.map(c => c.currentTipLocal.clone()),
+              });
+            }
+          }
+          return frames;
+        } finally {
+          h2.dispose();
+        }
+      };
+      const f60 = await sampleAtHz(60);
+      const f165 = await sampleAtHz(165);
+      let maxDiff = 0;
+      for (const a of f60) {
+        let best = f165[0];
+        let bestDt = Math.abs(best.b - a.b);
+        for (let k = 1; k < f165.length; k++) {
+          const d = Math.abs(f165[k].b - a.b);
+          if (d < bestDt) {
+            bestDt = d;
+            best = f165[k];
+          }
+        }
+        for (let i = 0; i < 5; i++) {
+          maxDiff = Math.max(maxDiff, a.left[i].distanceTo(best.left[i]), a.right[i].distanceTo(best.right[i]));
+        }
+      }
+      assert.ok(maxDiff < 0.025, `${song.id} expected 60Hz vs 165Hz idle tip invariance < 0.025, got ${maxDiff.toFixed(4)}`);
+    };
+
+    const mcmlSong = loadScore('ost-merry-christmas-mr-lawrence', 100);
+    const symSong = loadScore('mxl-beethoven-symphony-5', 152);
+    await checkTipInvariance(mcmlSong, 4.0, 0.5);
+    await checkTipInvariance(symSong, 16.0, 11.8);
+
+    // 2. Smooth splay-cone release glide across MCML b=90 and Jiangnan b=16.4 / b=130 (< 70 keys/s)
+    const maxPalmVelKeys = (song, bStop, checkRanges) => {
+      inst.setSong(song);
+      const dt = 1 / 60;
+      const dBeat = (song.bpm / 60) * dt;
+      let prevL = null;
+      let prevR = null;
+      let peak = 0;
+      for (let b = 0; b <= bStop + 1e-6; b += dBeat) {
+        const activeNotes = song.notes.filter(n => n.startBeat <= b && n.startBeat + Math.max(0.01, n.durationBeats) > b);
+        const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: song.bpm, activeNotes }, song, settings);
+        inst.update(dt, snap, settings, kb);
+        const inWindow = checkRanges.some(([lo, hi]) => b >= lo && b <= hi);
+        if (inWindow && prevL !== null && prevR !== null) {
+          const vL = Math.abs(inst.leftRig.palmCenter.x - prevL) / (dt * mod.WHITE_KEY_PITCH);
+          const vR = Math.abs(inst.rightRig.palmCenter.x - prevR) / (dt * mod.WHITE_KEY_PITCH);
+          peak = Math.max(peak, vL, vR);
+        }
+        prevL = inst.leftRig.palmCenter.x;
+        prevR = inst.rightRig.palmCenter.x;
+      }
+      return peak;
+    };
+
+    const mcmlPeak = maxPalmVelKeys(mcmlSong, 91.0, [[89.0, 91.0]]);
+    assert.ok(mcmlPeak < 70, `MCML m23 sub-release expected palm velocity < 70 keys/s, got ${mcmlPeak.toFixed(1)}`);
+
+    const jiangnanSong = loadScore('pop-famous-jj-jiangnan', 112);
+    const jnPeak = maxPalmVelKeys(jiangnanSong, 131.0, [[15.5, 17.2], [129.2, 130.8]]);
+    assert.ok(jnPeak < 70, `Jiangnan release/attack glide expected palm velocity < 70 keys/s, got ${jnPeak.toFixed(1)}`);
+
+    // 3. cls-alb-se5 m1-m4 and wide octave b=64 / b=108.875 clear idle black-key clip and f1-f2 self-collision
+    const alb5Song = loadScore('cls-alb-se5', 132);
+    inst.setSong(alb5Song);
+    const dtAlb = 1 / 60;
+    const dBeatAlb = (alb5Song.bpm / 60) * dtAlb;
+    for (let b = 0; b <= 110.0; b += dBeatAlb) {
+      const activeNotes = alb5Song.notes.filter(n => n.startBeat <= b && n.startBeat + Math.max(0.01, n.durationBeats) > b);
+      const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: alb5Song.bpm, activeNotes }, alb5Song, settings);
+      inst.update(dtAlb, snap, settings, kb);
+      if ((b >= 3.8 && b <= 4.4) || (b >= 63.8 && b <= 64.3) || (b >= 108.5 && b <= 109.2)) {
+        const clr = inst.getAuditClearance();
+        const bio = inst.getAuditBiomechanics();
+        assert.equal(clr.idleTipBlackClip, 0, `cls-alb-se5 b=${b.toFixed(3)} expected 0 idleTipBlackClip`);
+        if (b <= 64.3) {
+          assert.equal(bio.fingerCapsuleSelfIntersect, 0, `cls-alb-se5 b=${b.toFixed(3)} expected 0 fingerCapsuleSelfIntersect`);
+        }
+      }
+    }
+
+    // 4. Strip-fingers SUSTAIN_LOCK trailing stability on ost-luv-letter (no phantom drift/collapse)
+    const luvStripped = loadScore('ost-luv-letter', 90, true);
+    inst.setSong(luvStripped);
+    const dtLuv = 1 / 60;
+    const dBeatLuv = (luvStripped.bpm / 60) * dtLuv;
+    const holdXs = [];
+    for (let b = 0; b <= 10.0; b += dBeatLuv) {
+      const activeNotes = luvStripped.notes.filter(n => n.startBeat <= b && n.startBeat + Math.max(0.01, n.durationBeats) > b);
+      const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: luvStripped.bpm, activeNotes }, luvStripped, settings);
+      inst.update(dtLuv, snap, settings, kb);
+      if (b >= 4.2 && b <= 5.6) holdXs.push(inst.leftRig.palmCenter.x);
+    }
+    assert.ok(Math.max(...holdXs) - Math.min(...holdXs) < 0.005, `ost-luv-letter stripped LH hold expected < 0.005, got ${(Math.max(...holdXs) - Math.min(...holdXs)).toFixed(4)}`);
+
+    // 5. Spotlight 60Hz biomechanics & jump regressions (MCML, Let It Go, Luv Letter, Sym5)
+    const run60HzWindow = (songId, windows, checkFrame, bpm = 100) => {
+      const song = loadScore(songId, bpm);
+      inst.setSong(song);
+      const dt = 1 / 60;
+      const dBeat = (song.bpm / 60) * dt;
+      let prevLX = null;
+      let prevRX = null;
+      for (const [startBeat, endBeat] of windows) {
+        prevLX = null;
+        prevRX = null;
+        const warmupStart = Math.max(0, startBeat - 1.5);
+        for (let b = warmupStart; b <= endBeat; b += dBeat) {
+          const activeNotes = song.notes.filter(n => n.startBeat <= b && n.startBeat + Math.max(0.01, n.durationBeats) > b);
+          const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: song.bpm, activeNotes }, song, settings);
+          inst.update(dt, snap, settings, kb);
+          if (b >= startBeat) {
+            const bio = inst.getAuditBiomechanics();
+            const velL = prevLX == null ? 0 : Math.abs(inst.leftRig.palmCenter.x - prevLX) / dt / mod.WHITE_KEY_PITCH;
+            const velR = prevRX == null ? 0 : Math.abs(inst.rightRig.palmCenter.x - prevRX) / dt / mod.WHITE_KEY_PITCH;
+            checkFrame(b, bio, velL, velR);
+          }
+          prevLX = inst.leftRig.palmCenter.x;
+          prevRX = inst.rightRig.palmCenter.x;
+        }
+      }
+    };
+
+    run60HzWindow('ost-merry-christmas-mr-lawrence', [[89.5, 90.3]], (b, bio) => {
+      assert.equal(bio.fingerCapsuleSelfIntersect, 0, `MCML b=${b.toFixed(3)} selfCap=${bio.fingerCapsuleSelfIntersect}`);
+    }, 100);
+    run60HzWindow('ost-film-let-it-go', [[208.3, 208.9]], (b, bio) => {
+      assert.equal(bio.sameKeyMultiFinger, 0, `let-it-go b=${b.toFixed(3)} sameKey=${bio.sameKeyMultiFinger}`);
+      assert.equal(bio.fingerCapsuleSelfIntersect, 0, `let-it-go b=${b.toFixed(3)} selfCap=${bio.fingerCapsuleSelfIntersect}`);
+    }, 141);
+    run60HzWindow('ost-luv-letter', [[392.8, 393.5]], (b, bio, velL, velR) => {
+      assert.equal(bio.twoHandCollision, 0, `luv-letter b=${b.toFixed(3)} twoHand=${bio.twoHandCollision}`);
+      assert.equal(bio.thumbFingerIllegalCross, 0, `luv-letter b=${b.toFixed(3)} thumbCross=${bio.thumbFingerIllegalCross}`);
+      assert.equal(bio.fingerCapsuleSelfIntersect, 0, `luv-letter b=${b.toFixed(3)} selfCap=${bio.fingerCapsuleSelfIntersect}`);
+      assert.ok(Math.max(velL, velR) < 105, `luv-letter b=${b.toFixed(3)} palm vel too high: ${Math.max(velL, velR).toFixed(2)}`);
+    }, 90);
+    run60HzWindow('mxl-beethoven-symphony-5', [[288.0, 288.6], [473.8, 474.3], [524.2, 524.8]], (b, bio) => {
+      assert.equal(bio.fingerCapsuleSelfIntersect, 0, `Sym5 b=${b.toFixed(3)} selfCap=${bio.fingerCapsuleSelfIntersect}`);
+      assert.equal(bio.activeBlackKeySideClip, 0, `Sym5 b=${b.toFixed(3)} blackClip=${bio.activeBlackKeySideClip}`);
+    }, 152);
+    run60HzWindow('pop-famous-chenli-xiaoban', [[251.5, 252.6]], (b, bio) => {
+      assert.equal(bio.activeBlackKeySideClip, 0, `chenli-xiaoban b=${b.toFixed(3)} blackClip=${bio.activeBlackKeySideClip}`);
+      for (const tip of inst.getAuditKinematics().tips) {
+        if (tip.active) assert.ok(tip.z >= -0.74 && tip.z <= 0.74, `chenli-xiaoban b=${b.toFixed(3)} tip z=${tip.z.toFixed(3)} OOB`);
+      }
+    }, 86);
+    run60HzWindow('etude-czerny-849-25', [[19.5, 20.6]], (b, bio) => {
+      assert.equal(bio.activeBlackKeySideClip, 0, `czerny-849-25 b=${b.toFixed(3)} blackClip=${bio.activeBlackKeySideClip}`);
+      for (const tip of inst.getAuditKinematics().tips) {
+        if (tip.active) assert.ok(tip.z >= -0.74 && tip.z <= 0.74, `czerny-849-25 b=${b.toFixed(3)} tip z=${tip.z.toFixed(3)} OOB`);
+      }
+    }, 138);
+    {
+      const adeleSong = loadScore('adele-all-i-ask', 71);
+      inst.setSong(adeleSong);
+      const dtA = 1 / 60;
+      const dBeatA = (adeleSong.bpm / 60) * dtA;
+      const lhIdleXs = [];
+      for (let b = 303.0; b <= 306.0; b += dBeatA) {
+        const activeNotes = adeleSong.notes.filter(n => n.startBeat <= b && n.startBeat + Math.max(0.01, n.durationBeats) > b);
+        const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: adeleSong.bpm, activeNotes }, adeleSong, settings);
+        inst.update(dtA, snap, settings, kb);
+        if (b >= 304.8 && b <= 306.0) lhIdleXs.push(inst.leftRig.palmCenter.x);
+      }
+      const adeleDrift = (Math.max(...lhIdleXs) - Math.min(...lhIdleXs)) / mod.WHITE_KEY_PITCH;
+      assert.ok(adeleDrift < 0.025, `adele-all-i-ask LH pre-tail idleDrift=${adeleDrift.toFixed(4)} >= 0.025`);
+    }
+    run60HzWindow('beg-kangding', [[117.5, 119.5]], (b, _bio, velL, velR) => {
+      assert.ok(Math.max(velL, velR) < 15, `beg-kangding END_TAIL b=${b.toFixed(3)} vel=${Math.max(velL, velR).toFixed(2)} >= 15`);
+    }, 65);
+  } finally {
+    harness.dispose();
+  }
+});
+
+test('async single-hand GLB load never throws when one rig finishes loading before the opposite rig', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, kb } = harness;
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'none', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+    const song = {
+      id: 'async-single-glb-test',
+      bpm: 120,
+      totalBeats: 8,
+      pedalEvents: [],
+      notes: [
+        { id: 'l1', midi: 59, hand: 'left', finger: 1, velocity: 0.75, startBeat: 0, durationBeats: 2 },
+        { id: 'r1', midi: 61, hand: 'right', finger: 2, velocity: 0.75, startBeat: 0, durationBeats: 2 },
+        { id: 'r2', midi: 67, hand: 'right', finger: 5, velocity: 0.75, startBeat: 0, durationBeats: 2 },
+      ],
+    };
+
+    for (const unloadedSide of ['left', 'right']) {
+      const h2 = await createNodeHandsHarness();
+      try {
+        const targetRig = unloadedSide === 'left' ? h2.inst.leftRig : h2.inst.rightRig;
+        targetRig.loaded = false;
+        targetRig.chains.length = 0;
+        h2.inst.setSong(song);
+        for (let f = 0; f < 5; f++) {
+          const beat = f * 0.05;
+          const snap = h2.inst.contactSnapshot(
+            { isPlaying: true, currentBeat: beat, effectiveBpm: 120, activeNotes: song.notes },
+            song,
+            settings,
+          );
+          h2.inst.update(1 / 60, snap, settings, kb);
+        }
+      } finally {
+        h2.dispose();
+      }
+    }
+  } finally {
+    harness.dispose();
   }
 });

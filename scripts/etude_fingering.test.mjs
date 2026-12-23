@@ -288,17 +288,21 @@ test('Changed score bytes differ only at existing finger digits', t => {
 
   // Apply the checkout filters to the base only. Latin-1 maps one byte to one
   // character, so even whitespace, line endings and digit positions are checked.
-  const input = files.map(f => 'origin/master:' + f + ' ' + f + '\n').join('');
-  const batch = git(['cat-file', '--filters', '--batch=@@score@@'], input);
-  const originals = batch.split('@@score@@\n');
-  assert.equal(originals.shift(), '');
-  assert.equal(originals.length, files.length);
-  for (const [i,f] of files.entries()) {
-    assert.match(f, /^public\/scores\/(?:etude-(?:hanon|czerny|burg|beyer)|cls-bach|beg-|mxl-|ost-)[^/]+\.json$/);
-    assert.notEqual(f, 'public/scores/etude-hanon-1.json');
-    const current = readFileSync(root + f, 'latin1');
-    const original = originals[i].slice(0,-1);
-    const mask = s => s.replace(/("finger":\s*)[1-5](?=[,}])/g, '$1_');
-    assert.ok(mask(current) === mask(original), 'Unexpected byte change in ' + f);
+  // Batch in chunks so large catalog solidifications stay well under git maxBuffer.
+  const mask = s => s.replace(/("finger":\s*)[1-5](?=[,}])/g, '$1_');
+  for (let start = 0; start < files.length; start += 100) {
+    const chunk = files.slice(start, start + 100);
+    const input = chunk.map(f => 'origin/master:' + f + ' ' + f + '\n').join('');
+    const batch = git(['cat-file', '--filters', '--batch=@@score@@'], input);
+    const originals = batch.split('@@score@@\n');
+    assert.equal(originals.shift(), '');
+    assert.equal(originals.length, chunk.length);
+    for (const [i,f] of chunk.entries()) {
+      assert.match(f, /^public\/scores\/(?:(?:etude-|cls-|beg-|mxl-|ost-|pop-|mod-)[^/]+|[a-z0-9][a-z0-9._-]*)\.json$/);
+      assert.notEqual(f, 'public/scores/etude-hanon-1.json');
+      const current = readFileSync(root + f, 'latin1');
+      const original = originals[i].slice(0,-1);
+      assert.ok(mask(current) === mask(original), 'Unexpected byte change in ' + f);
+    }
   }
 });

@@ -34,9 +34,9 @@ import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as THREE from 'three';
 import { buildSync } from 'esbuild';
-import { hands, createHandPlanner } from './hand_planner.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -152,6 +152,11 @@ function loadLiveConstants() {
   const reachSrc = fs.existsSync(path.join(ROOT, 'src/utils/handReach.ts'))
     ? readText('src/utils/handReach.ts')
     : '';
+  const constSrc = readText('src/scene/hands/handConstants.ts');
+  const ikSrc = readText('src/scene/hands/handIK.ts');
+  const assignmentSrc = readText('src/scene/hands/handAssignment.ts');
+  const rendererSrc = readText('src/scene/hands/HandRenderer3D.ts');
+  const plannerSrc = readText('src/scene/hands/TrajectoryPlanner.ts');
   const handsSrc = readText('src/scene/TranslucentHands3D.ts');
 
   const WHITE_KEY_WIDTH = matchNum(musicSrc, /export const WHITE_KEY_WIDTH\s*=\s*([0-9.]+)/, 0.23, 'WHITE_KEY_WIDTH');
@@ -216,6 +221,12 @@ function loadLiveConstants() {
     0.2,
     'ROLLED_CHORD_MIN_OVERLAP_BEATS',
   );
+  const ROLLED_CHORD_TIGHT_STEP_BEATS = matchNum(
+    reachSrc,
+    /ROLLED_CHORD_TIGHT_STEP_BEATS\s*=\s*([0-9.]+)/,
+    0.12,
+    'ROLLED_CHORD_TIGHT_STEP_BEATS',
+  );
   const MAX_HAND_POLYPHONY = matchNum(
     reachSrc,
     /MAX_HAND_POLYPHONY\s*=\s*([0-9]+)/,
@@ -223,9 +234,9 @@ function loadLiveConstants() {
     'MAX_HAND_POLYPHONY',
   );
 
-  const HAND_SCALE = matchNum(handsSrc, /const HAND_SCALE\s*=\s*([0-9.]+)/, 11.8, 'HAND_SCALE');
+  const HAND_SCALE = matchNum(constSrc, /export const HAND_SCALE\s*=\s*([0-9.]+)/, 11.8, 'HAND_SCALE');
   const FINGER_SPREAD_X = parseFingerMap(
-    handsSrc,
+    constSrc,
     'FINGER_SPREAD_X',
     {
       1: -2.55 * WHITE_KEY_PITCH,
@@ -236,198 +247,128 @@ function loadLiveConstants() {
     },
     () => WHITE_KEY_PITCH,
   );
-  const WHITE_STRIKE_Z_OFFSET = parseFingerMap(handsSrc, 'WHITE_STRIKE_Z_OFFSET', {
-    1: -0.24,
-    2: -0.5,
-    3: -0.56,
-    4: -0.48,
-    5: -0.36,
+  const WHITE_STRIKE_Z_OFFSET = parseFingerMap(constSrc, 'WHITE_STRIKE_Z_OFFSET', {
+    1: -0.14,
+    2: -0.34,
+    3: -0.38,
+    4: -0.34,
+    5: -0.24,
   });
-  const ACTIVE_MAX_SPLAY_RAD = parseFingerMap(handsSrc, 'ACTIVE_MAX_SPLAY_RAD', {
-    1: THREE.MathUtils.degToRad(42),
-    2: THREE.MathUtils.degToRad(28),
-    3: THREE.MathUtils.degToRad(24),
-    4: THREE.MathUtils.degToRad(26),
-    5: THREE.MathUtils.degToRad(34),
+  const ACTIVE_MAX_SPLAY_RAD = parseFingerMap(constSrc, 'ACTIVE_MAX_SPLAY_RAD', {
+    1: THREE.MathUtils.degToRad(50),
+    2: THREE.MathUtils.degToRad(27),
+    3: THREE.MathUtils.degToRad(26),
+    4: THREE.MathUtils.degToRad(27),
+    5: THREE.MathUtils.degToRad(33),
   });
 
   const MIN_PALM_SEPARATION_X =
-    matchNum(handsSrc, /MIN_PALM_SEPARATION_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 4.4, 'MIN_PALM_SEPARATION_X') *
+    matchNum(constSrc, /MIN_PALM_SEPARATION_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 7.6, 'MIN_PALM_SEPARATION_X') *
     WHITE_KEY_PITCH;
   const IDLE_YIELD_PALM_SEPARATION_X =
-    matchNum(handsSrc, /IDLE_YIELD_PALM_SEPARATION_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 9.2, 'IDLE_YIELD_PALM_SEPARATION_X') *
+    matchNum(constSrc, /IDLE_YIELD_PALM_SEPARATION_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 7.8, 'IDLE_YIELD_PALM_SEPARATION_X') *
     WHITE_KEY_PITCH;
   const BOTH_IDLE_PALM_SEPARATION_X =
-    matchNum(handsSrc, /BOTH_IDLE_PALM_SEPARATION_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 8.6, 'BOTH_IDLE_PALM_SEPARATION_X') *
+    matchNum(constSrc, /BOTH_IDLE_PALM_SEPARATION_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 7.6, 'BOTH_IDLE_PALM_SEPARATION_X') *
     WHITE_KEY_PITCH;
   const CROSSING_TRIGGER_GAP_X =
-    matchNum(handsSrc, /CROSSING_TRIGGER_GAP_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 0.5, 'CROSSING_TRIGGER_GAP_X') *
+    matchNum(constSrc, /CROSSING_TRIGGER_GAP_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 0.5, 'CROSSING_TRIGGER_GAP_X') *
     WHITE_KEY_PITCH;
   const MAX_PUSH_REACH_OFFSET_X =
-    matchNum(handsSrc, /MAX_PUSH_REACH_OFFSET_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 1.45, 'MAX_PUSH_REACH_OFFSET_X') *
+    matchNum(constSrc, /MAX_PUSH_REACH_OFFSET_X\s*=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/, 0.85, 'MAX_PUSH_REACH_OFFSET_X') *
     WHITE_KEY_PITCH;
   const MAX_COLLISION_YAW_RAD = matchNum(
-    handsSrc,
+    constSrc,
     /MAX_COLLISION_YAW_RAD\s*=\s*([0-9.]+)/,
-    0.26,
+    0.18,
     'MAX_COLLISION_YAW_RAD',
   );
-  const CROSSING_LIFT_Y = matchNum(handsSrc, /CROSSING_LIFT_Y\s*=\s*([0-9.]+)/, 0.36, 'CROSSING_LIFT_Y');
+  const CROSSING_LIFT_Y = matchNum(constSrc, /CROSSING_LIFT_Y\s*=\s*([0-9.]+)/, 0.44, 'CROSSING_LIFT_Y');
   const CROSSING_UPPER_SHIFT_Z = matchNum(
-    handsSrc,
+    constSrc,
     /CROSSING_UPPER_SHIFT_Z\s*=\s*([+-]?[0-9.]+)/,
-    -0.08,
+    -0.18,
     'CROSSING_UPPER_SHIFT_Z',
   );
   const CROSSING_LOWER_SHIFT_Z = matchNum(
-    handsSrc,
+    constSrc,
     /CROSSING_LOWER_SHIFT_Z\s*=\s*([+-]?[0-9.]+)/,
-    0.06,
+    0.08,
     'CROSSING_LOWER_SHIFT_Z',
   );
 
-  // Palm wide-chord spread parameters
-  const wideSpanMatch = handsSrc.match(
-    /wideT\s*=\s*Math\.max\(\s*0,\s*Math\.min\(\s*1,\s*\(activeSpanKeys\s*-\s*([0-9.]+)\)\s*\/\s*([0-9.]+)\s*\)\)/,
-  );
-  const WIDE_SPAN_START = wideSpanMatch ? Number(wideSpanMatch[1]) : 4.0;
-  const WIDE_SPAN_RANGE = wideSpanMatch ? Number(wideSpanMatch[2]) : 3.5;
+  const WIDE_SPAN_START = matchNum(constSrc, /export const WIDE_SPAN_START\s*=\s*([0-9.]+)/, 4.0, 'WIDE_SPAN_START');
+  const WIDE_SPAN_RANGE = matchNum(constSrc, /export const WIDE_SPAN_RANGE\s*=\s*([0-9.]+)/, 3.5, 'WIDE_SPAN_RANGE');
+  const WIDE_SPREAD_GAIN = matchNum(constSrc, /export const WIDE_SPREAD_GAIN\s*=\s*([0-9.]+)/, 0.22, 'WIDE_SPREAD_GAIN');
+  const WIDE_ARCH_DROP_Y = matchNum(constSrc, /export const WIDE_ARCH_DROP_Y\s*=\s*([0-9.]+)/, 0.04, 'WIDE_ARCH_DROP_Y');
+  const WIDE_SHIFT_Z = matchNum(constSrc, /export const WIDE_SHIFT_Z\s*=\s*([0-9.]+)/, 0.10, 'WIDE_SHIFT_Z');
+  const WIDE_BLACK_SPAN_KEYS = matchNum(constSrc, /export const WIDE_BLACK_SPAN_KEYS\s*=\s*([0-9.]+)/, 4.2, 'WIDE_BLACK_SPAN_KEYS');
+  const BLACK_SHIFT_THUMB_Z = matchNum(constSrc, /export const BLACK_SHIFT_THUMB_Z\s*=\s*([+-]?[0-9.]+)/, -0.50, 'BLACK_SHIFT_THUMB_Z');
+  const BLACK_SHIFT_WIDE_Z = matchNum(constSrc, /export const BLACK_SHIFT_WIDE_Z\s*=\s*([+-]?[0-9.]+)/, -0.24, 'BLACK_SHIFT_WIDE_Z');
+  const BLACK_SHIFT_Z = matchNum(constSrc, /export const BLACK_SHIFT_Z\s*=\s*([+-]?[0-9.]+)/, -0.18, 'BLACK_SHIFT_Z');
+  const THUMB_WHITE_SHIFT_Z = matchNum(constSrc, /export const THUMB_WHITE_SHIFT_Z\s*=\s*([+-]?[0-9.]+)/, 0, 'THUMB_WHITE_SHIFT_Z');
 
-  const palmSpreadMatch = handsSrc.match(
-    /targetPalmSpreadX\s*=\s*1\.0\s*\+\s*wideT\s*\*\s*([0-9.]+)/,
-  );
-  const WIDE_SPREAD_GAIN = palmSpreadMatch ? Number(palmSpreadMatch[1]) : 0.24;
+  const PALM_BASE_Y_OFFSET = matchNum(constSrc, /export const PALM_BASE_Y_OFFSET\s*=\s*([0-9.]+)/, 0.40, 'PALM_BASE_Y_OFFSET');
+  const PALM_BASE_Z_OFFSET = matchNum(constSrc, /export const PALM_BASE_Z_OFFSET\s*=\s*([0-9.]+)/, 1.20, 'PALM_BASE_Z_OFFSET');
+  const PALM_BASE_PITCH = matchNum(constSrc, /export const PALM_BASE_PITCH\s*=\s*([+-]?[0-9.]+)/, 0.010, 'PALM_BASE_PITCH');
+  const PALM_PITCH_VEL_FACTOR = matchNum(constSrc, /export const PALM_PITCH_VEL_FACTOR\s*=\s*([0-9.]+)/, 0.018, 'PALM_PITCH_VEL_FACTOR');
+  const PALM_BASE_ROLL = matchNum(constSrc, /export const PALM_BASE_ROLL\s*=\s*([0-9.]+)/, 0.008, 'PALM_BASE_ROLL');
+  const WEIGHT_DROP_Y = matchNum(constSrc, /export const WEIGHT_DROP_Y\s*=\s*([0-9.]+)/, 0.052, 'WEIGHT_DROP_Y');
+  const BLACK_LIFT_Y_FACTOR = matchNum(constSrc, /export const BLACK_LIFT_Y_FACTOR\s*=\s*([0-9.]+)/, 0.72, 'BLACK_LIFT_Y_FACTOR');
+  const BLACK_LIFT_SHIFT_MIN = matchNum(constSrc, /export const BLACK_LIFT_SHIFT_MIN\s*=\s*([0-9.]+)/, 0.04, 'BLACK_LIFT_SHIFT_MIN');
+  const BLACK_LIFT_SHIFT_SPAN = matchNum(constSrc, /export const BLACK_LIFT_SHIFT_SPAN\s*=\s*([0-9.]+)/, 0.14, 'BLACK_LIFT_SHIFT_SPAN');
 
-  const wideArchDropMatch = handsSrc.match(/wideArchDropY\s*=\s*wideT\s*\*\s*([0-9.]+)/);
-  const WIDE_ARCH_DROP_Y = wideArchDropMatch ? Number(wideArchDropMatch[1]) : 0.22;
+  const ACTIVE_TIP_Y_PAD = parseFingerMap(constSrc, 'ACTIVE_TIP_Y_PAD', {
+    1: 0.090,
+    2: 0.080,
+    3: 0.090,
+    4: 0.085,
+    5: 0.068,
+  });
+  const TIP_Y_PAD_THUMB = ACTIVE_TIP_Y_PAD[1];
+  const TIP_Y_PAD_FINGER = ACTIVE_TIP_Y_PAD[2];
 
-  const wideZShiftMatch = handsSrc.match(/targetPalmZ\s*=[\s\S]{0,80}?-\s*wideT\s*\*\s*([0-9.]+)/);
-  const WIDE_SHIFT_Z = wideZShiftMatch ? Number(wideZShiftMatch[1]) : 0;
-
-  // Black key Z shifts
-  const blackWideMatch = handsSrc.match(
-    /isWideBlackChord\s*=\s*needsBlackReach\s*&&\s*activeSpanX\s*>=\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)/,
-  );
-  const WIDE_BLACK_SPAN_KEYS = blackWideMatch ? Number(blackWideMatch[1]) : 4.2;
-
-  const blackShiftMatchNew = handsSrc.match(
-    /const blackShiftZ\s*=\s*thumbNeedsBlack\s*\?\s*([+-]?[0-9.]+)\s*:\s*isWideBlackChord\s*\?\s*([+-]?[0-9.]+)\s*:\s*(?:hasInnerSemitonePair\s*\?\s*[+-]?[0-9.]+\s*:\s*)?needsBlackReach\s*\?\s*([+-]?[0-9.]+)\s*:\s*thumbActive\s*\?\s*([+-]?[0-9.]+)/,
-  );
-  const blackShiftMatchOld = handsSrc.match(
-    /const blackShiftZ\s*=\s*isWideBlackChord\s*\?\s*([+-]?[0-9.]+)\s*:\s*thumbNeedsBlack\s*\?\s*([+-]?[0-9.]+)\s*:\s*needsBlackReach\s*\?\s*([+-]?[0-9.]+)/,
-  );
-  const BLACK_SHIFT_THUMB_Z = blackShiftMatchNew
-    ? Number(blackShiftMatchNew[1])
-    : blackShiftMatchOld
-      ? Number(blackShiftMatchOld[2])
-      : -0.52;
-  const BLACK_SHIFT_WIDE_Z = blackShiftMatchNew
-    ? Number(blackShiftMatchNew[2])
-    : blackShiftMatchOld
-      ? Number(blackShiftMatchOld[1])
-      : -0.26;
-  const BLACK_SHIFT_Z = blackShiftMatchNew
-    ? Number(blackShiftMatchNew[3])
-    : blackShiftMatchOld
-      ? Number(blackShiftMatchOld[3])
-      : -0.22;
-  const THUMB_WHITE_SHIFT_Z = blackShiftMatchNew ? Number(blackShiftMatchNew[4]) : 0;
-
-  // Base palm position offsets & clearance parameters
-  const palmYMatch = handsSrc.match(/WHITE_KEY_TOP_Y\s*\+\s*([0-9.]+)\s*-\s*wideArchDropY/);
-  const PALM_BASE_Y_OFFSET = palmYMatch ? Number(palmYMatch[1]) : 0.27;
-  const palmZMatch = handsSrc.match(/targetPalmZ\s*=\s*KEY_FRONT_Z\s*\+\s*([0-9.]+)/);
-  const PALM_BASE_Z_OFFSET = palmZMatch ? Number(palmZMatch[1]) : 1.24;
-  const pitchMatch = handsSrc.match(/rig\.targetPitch\s*=\s*([+-]?[0-9.]+)/);
-  const PALM_BASE_PITCH = pitchMatch ? Number(pitchMatch[1]) : -0.022;
-  const pitchVelMatch = handsSrc.match(/targetPitch[\s\S]{0,120}?-rig\.weightImpulse\s*\*\s*([0-9.]+)/);
-  const PALM_PITCH_VEL_FACTOR = pitchVelMatch ? Number(pitchVelMatch[1]) : 0.018;
-  const rollMatch = handsSrc.match(/rig\.targetRoll\s*=\s*-rig\.sign\s*\*\s*\(\s*([0-9.]+)/);
-  const PALM_BASE_ROLL = rollMatch ? Number(rollMatch[1]) : 0.025;
-  const weightDropMatch = handsSrc.match(/weightDropY\s*=\s*settings\.showDynamics\s*\?\s*rig\.weightImpulse\s*\*\s*([0-9.]+)/);
-  const WEIGHT_DROP_Y = weightDropMatch ? Number(weightDropMatch[1]) : 0.05;
-  const blackLiftMatch = handsSrc.match(/blackLiftY\s*=[\s\S]{0,120}?BLACK_KEY_HEIGHT\s*\*\s*([0-9.]+)/);
-  const BLACK_LIFT_Y_FACTOR = blackLiftMatch ? Number(blackLiftMatch[1]) : 0.45;
-  const blackLiftThresholdMatch = handsSrc.match(/blackLiftY\s*=\s*Math\.min\(\s*1,\s*Math\.max\(\s*0,\s*-blackShiftZ\s*-\s*([0-9.]+)\s*\)\s*\/\s*([0-9.]+)/);
-  const BLACK_LIFT_SHIFT_MIN = blackLiftThresholdMatch ? Number(blackLiftThresholdMatch[1]) : 0.06;
-  const BLACK_LIFT_SHIFT_SPAN = blackLiftThresholdMatch ? Number(blackLiftThresholdMatch[2]) : 0.16;
-
-  const tipYThumbMatch = handsSrc.match(/tmpVecB\.y\s*\+=\s*chain\.isThumb\s*\?\s*([0-9.]+)\s*:\s*([0-9.]+)/);
-  const TIP_Y_PAD_THUMB = tipYThumbMatch ? Number(tipYThumbMatch[1]) : 0.042;
-  const TIP_Y_PAD_FINGER = tipYThumbMatch ? Number(tipYThumbMatch[2]) : 0.036;
-  const ACTIVE_TIP_Y_PAD = handsSrc.includes('const ACTIVE_TIP_Y_PAD')
-    ? parseFingerMap(handsSrc, 'ACTIVE_TIP_Y_PAD', {
-        1: TIP_Y_PAD_THUMB,
-        2: TIP_Y_PAD_FINGER,
-        3: TIP_Y_PAD_FINGER,
-        4: TIP_Y_PAD_FINGER,
-        5: TIP_Y_PAD_FINGER,
-      })
-    : {
-        1: TIP_Y_PAD_THUMB,
-        2: TIP_Y_PAD_FINGER,
-        3: TIP_Y_PAD_FINGER,
-        4: TIP_Y_PAD_FINGER,
-        5: TIP_Y_PAD_FINGER,
-      };
-
-  const IDLE_MAX_SPLAY_RAD = parseFingerMap(handsSrc, 'IDLE_MAX_SPLAY_RAD', {
-    1: THREE.MathUtils.degToRad(24),
-    2: THREE.MathUtils.degToRad(12),
-    3: THREE.MathUtils.degToRad(10),
-    4: THREE.MathUtils.degToRad(11),
-    5: THREE.MathUtils.degToRad(14),
+  const IDLE_MAX_SPLAY_RAD = parseFingerMap(constSrc, 'IDLE_MAX_SPLAY_RAD', {
+    1: THREE.MathUtils.degToRad(32),
+    2: THREE.MathUtils.degToRad(14),
+    3: THREE.MathUtils.degToRad(12),
+    4: THREE.MathUtils.degToRad(14),
+    5: THREE.MathUtils.degToRad(18),
   });
 
-  const IDLE_HOVER_MARGIN = handsSrc.includes('const IDLE_HOVER_MARGIN')
-    ? matchNum(handsSrc, /const\s+IDLE_HOVER_MARGIN\s*=\s*([0-9.]+)/, 0.03, 'IDLE_HOVER_MARGIN')
-    : 0;
-  const IDLE_JOINT_MARGIN = handsSrc.includes('const IDLE_JOINT_MARGIN')
-    ? matchNum(handsSrc, /const\s+IDLE_JOINT_MARGIN\s*=\s*([0-9.]+)/, 0.018, 'IDLE_JOINT_MARGIN')
-    : 0;
-  const PALM_CLEARANCE_MARGIN = handsSrc.includes('const PALM_CLEARANCE_MARGIN')
-    ? matchNum(handsSrc, /const\s+PALM_CLEARANCE_MARGIN\s*=\s*([0-9.]+)/, 0.015, 'PALM_CLEARANCE_MARGIN')
-    : 0;
-  const PALM_MIN_Y_OFFSET = handsSrc.includes('const PALM_MIN_Y_OFFSET')
-    ? matchNum(handsSrc, /const\s+PALM_MIN_Y_OFFSET\s*=\s*([0-9.]+)/, 0.37, 'PALM_MIN_Y_OFFSET')
-    : 0;
+  const IDLE_HOVER_MARGIN = matchNum(constSrc, /export const IDLE_HOVER_MARGIN\s*=\s*([0-9.]+)/, 0.030, 'IDLE_HOVER_MARGIN');
+  const IDLE_JOINT_MARGIN = matchNum(constSrc, /export const IDLE_JOINT_MARGIN\s*=\s*([0-9.]+)/, 0.018, 'IDLE_JOINT_MARGIN');
+  const PALM_CLEARANCE_MARGIN = matchNum(constSrc, /export const PALM_CLEARANCE_MARGIN\s*=\s*([0-9.]+)/, 0.015, 'PALM_CLEARANCE_MARGIN');
+  const PALM_MIN_Y_OFFSET = matchNum(constSrc, /export const PALM_MIN_Y_OFFSET\s*=\s*([0-9.]+)/, 0.37, 'PALM_MIN_Y_OFFSET');
+
   const hasKeySurfaceClearance =
-    handsSrc.includes('getKeySurfaceHeightAt(') && handsSrc.includes('applyIdleFingerClearance');
-  const hasPalmUndersideFloor = handsSrc.includes('enforcePalmUndersideClearance');
+    ikSrc.includes('getKeySurfaceHeightAt(') && rendererSrc.includes('applyIdleFingerClearance');
+  const hasPalmUndersideFloor = rendererSrc.includes('enforcePalmUndersideClearance');
 
-  // Wide chord midpoint blending
-  const wideMidMatch = handsSrc.match(
-    /activeSpanX\s*>\s*WHITE_KEY_PITCH\s*\*\s*([0-9.]+)[\s\S]*?([0-9.]+)\s*\*\s*WHITE_KEY_PITCH\s*\*\s*rig\.sign[\s\S]*?weightedPalmX\s*\*\s*([0-9.]+)\s*\+\s*midpointX\s*\*\s*weightSum\s*\*\s*([0-9.]+)/,
-  );
-  const WIDE_MID_TRIGGER_KEYS = wideMidMatch ? Number(wideMidMatch[1]) : 4.0;
-  const WIDE_MID_PINKY_BIAS = wideMidMatch ? Number(wideMidMatch[2]) : 0.52;
-  const WIDE_MID_W_OLD = wideMidMatch ? Number(wideMidMatch[3]) : 0.35;
-  const WIDE_MID_W_MID = wideMidMatch ? Number(wideMidMatch[4]) : 0.65;
-
-  const palmSpreadOffsetMatch = handsSrc.match(/offsetX\s*\*\s*([0-9.]+)/);
-  const PALM_FINGER_OFFSET_WEIGHT = palmSpreadOffsetMatch ? Number(palmSpreadOffsetMatch[1]) : 0.9;
+  const WIDE_MID_TRIGGER_KEYS = matchNum(constSrc, /export const WIDE_MID_TRIGGER_KEYS\s*=\s*([0-9.]+)/, 4.0, 'WIDE_MID_TRIGGER_KEYS');
+  const WIDE_MID_PINKY_BIAS = matchNum(constSrc, /export const WIDE_MID_PINKY_BIAS\s*=\s*([0-9.]+)/, 0.42, 'WIDE_MID_PINKY_BIAS');
+  const WIDE_MID_W_OLD = matchNum(constSrc, /export const WIDE_MID_W_OLD\s*=\s*([0-9.]+)/, 0.35, 'WIDE_MID_W_OLD');
+  const WIDE_MID_W_MID = matchNum(constSrc, /export const WIDE_MID_W_MID\s*=\s*([0-9.]+)/, 0.65, 'WIDE_MID_W_MID');
+  const PALM_FINGER_OFFSET_WEIGHT = matchNum(constSrc, /export const PALM_FINGER_OFFSET_WEIGHT\s*=\s*([0-9.]+)/, 0.9, 'PALM_FINGER_OFFSET_WEIGHT');
 
   const parseNumArray = (src, name, fallback) => {
-    const m = src.match(new RegExp(`const\\s+${name}\\s*=\\s*\\[([^\\]]+)\\]`));
+    const m = src.match(new RegExp(`const\\s+${name}(?:\\s*:[^=]+)?\\s*=\\s*\\[([^\\]]+)\\]`));
     if (!m) return fallback.slice();
     const nums = m[1].split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n));
     return nums.length === fallback.length ? nums : fallback.slice();
   };
-  const REACH_MIN = parseNumArray(handsSrc, 'REACH_MIN', [0, -3.28, -3.65, -2.9, -1.85, -0.55]);
-  const REACH_MAX = parseNumArray(handsSrc, 'REACH_MAX', [0, -0.45, 1.1, 2.45, 3.45, 3.86]);
-  const transferSpreadCapMatch = handsSrc.match(/Math\.min\(\s*(?:MAX_PALM_SPREAD_X|([0-9.]+))\s*,\s*next\.spread\s*\+\s*step/);
-  const maxSpreadConstMatch = handsSrc.match(/const\s+MAX_PALM_SPREAD_X\s*=\s*([0-9.]+)/);
-  const MAX_TRANSFER_SPREAD = maxSpreadConstMatch
-    ? Number(maxSpreadConstMatch[1])
-    : transferSpreadCapMatch && transferSpreadCapMatch[1]
-      ? Number(transferSpreadCapMatch[1])
-      : 1.0 + WIDE_SPREAD_GAIN;
-  const hasInterFingerSep = handsSrc.includes('enforceInterFingerSeparation');
-  const hasWhiteSlotOffset = handsSrc.includes('getWhiteKeySlotOffsetX');
-  const hasUniversalBlackZ = handsSrc.includes('anyBlack') && handsSrc.includes('thumbBlack');
-  const hasSplayConeRefine = handsSrc.includes('refineActivePalmForSplayCones');
-  const hasWhiteAlleyRefine = handsSrc.includes('refineActiveWhiteKeyAlley');
-  const hasTwoHand3DClearance = handsSrc.includes('enforceTwoHand3DClearance');
+  const REACH_MIN = parseNumArray(constSrc, 'REACH_MIN', [0, -3.55, -1.55, -0.65, 0.35, 1.35]);
+  const REACH_MAX = parseNumArray(constSrc, 'REACH_MAX', [0, -0.85, 0.15, 1.05, 2.15, 3.15]);
+  const MAX_TRANSFER_SPREAD = matchNum(constSrc, /export const MAX_PALM_SPREAD_X\s*=\s*([0-9.]+)/, 1.24, 'MAX_PALM_SPREAD_X');
+
+  const hasInterFingerSep = rendererSrc.includes('enforceInterFingerSeparation');
+  const hasWhiteSlotOffset = ikSrc.includes('getWhiteKeySlotOffsetX') && rendererSrc.includes('getWhiteKeySlotOffsetX');
+  const hasUniversalBlackZ =
+    (rendererSrc.includes('anyBlack') || plannerSrc.includes('anyBlack')) &&
+    (rendererSrc.includes('thumbBlack') || plannerSrc.includes('thumbBlack'));
+  const hasSplayConeRefine = rendererSrc.includes('refineActivePalmForSplayCones');
+  const hasWhiteAlleyRefine = rendererSrc.includes('refineActiveWhiteKeyAlley');
+  const hasTwoHand3DClearance = rendererSrc.includes('enforceTwoHand3DClearance');
 
   return {
     WHITE_KEY_WIDTH,
@@ -451,6 +392,7 @@ function loadLiveConstants() {
     ROLLED_CHORD_MAX_SPREAD_BEATS,
     ROLLED_CHORD_MAX_END_DIFF_BEATS,
     ROLLED_CHORD_MIN_OVERLAP_BEATS,
+    ROLLED_CHORD_TIGHT_STEP_BEATS,
     MAX_HAND_POLYPHONY,
     HAND_SCALE,
     INV_HAND_SCALE: 1 / HAND_SCALE,
@@ -512,12 +454,12 @@ function loadLiveConstants() {
     sharedHandReachWired:
       fs.existsSync(path.join(ROOT, 'src/utils/handReach.ts')) &&
       readText('src/scene/PianoKeyboard3D.ts').includes('resolvePhysicalTwoHandNotes') &&
-      handsSrc.includes('resolvePhysicalTwoHandNotes') &&
+      (rendererSrc.includes('resolvePhysicalTwoHandNotes') || assignmentSrc.includes('resolvePhysicalTwoHandNotes')) &&
       readText('src/scene/WaterfallNotes3D.ts').includes('resolvePhysicalTwoHandNotes'),
     planHandsPrunesReleased:
-      handsSrc.includes('planHands(') &&
-      handsSrc.includes('keptActive') &&
-      handsSrc.includes('rescuedHandById'),
+      rendererSrc.includes('planHands(') &&
+      assignmentSrc.includes('keptActive') &&
+      assignmentSrc.includes('rescuedHandById'),
   };
 }
 
@@ -910,7 +852,7 @@ function computeRolledAnchorInfo(sorted, C) {
 
     if (!endsMatch && !sustainedTogether) break;
     const step = anchorMinStart - bMaxStart;
-    if (step > hands.ROLLED_CHORD_TIGHT_STEP_BEATS + BEAT_EPS && (!endsMatch || !sustainedTogether)) break;
+    if (step > C.ROLLED_CHORD_TIGHT_STEP_BEATS + BEAT_EPS && (!endsMatch || !sustainedTogether)) break;
 
     anchorCount += bNotes.length;
     anchorMinMidi = nextMinMidi;
@@ -920,7 +862,7 @@ function computeRolledAnchorInfo(sorted, C) {
     anchorMaxEnd = nextMaxEnd;
     rollDir = nextRollDir;
     totalStep += step;
-    if (totalStep <= (b + 1) * hands.ROLLED_CHORD_TIGHT_STEP_BEATS + BEAT_EPS) {
+    if (totalStep <= (b + 1) * C.ROLLED_CHORD_TIGHT_STEP_BEATS + BEAT_EPS) {
       cutoff = anchorMinStart - BEAT_EPS;
     }
   }
@@ -1053,329 +995,14 @@ function countPartialChordDrops(rawSorted, resolvedSameHand, rescuedAwaySet, C) 
 }
 
 // ---------------------------------------------------------------------------
-// Exact port of TranslucentHands3D.ts fingering, palm placement & 3-link IK
+// Bundled TypeScript Pipeline & Multi-Core Offline Kinematic/Temporal Scan
 // ---------------------------------------------------------------------------
-const _usedFinger = new Uint8Array(6);
-const _solverXs = [];
-
-function normalizeVelocity(v) {
-  if (!Number.isFinite(v)) return 0.65;
-  return v > 1 ? Math.max(0.05, Math.min(1, v / 127)) : Math.max(0.05, Math.min(1, v));
-}
-
-function solveErgonomicFingers(kept, isRight, keySpecs, outFingers) {
-  outFingers.length = 0;
-  const count = kept.length;
-  if (count === 0) return;
-
-  const span = kept[count - 1].midi - kept[0].midi;
-  _usedFinger.fill(0);
-  let originalValid = true;
-  for (let i = 0; i < count; i++) {
-    const f = kept[i].finger;
-    if (f < 1 || f > 5 || (f | 0) !== f || _usedFinger[f]) {
-      originalValid = false;
-      break;
-    }
-    _usedFinger[f] = 1;
-    if (i > 0) {
-      const prevF = kept[i - 1].finger;
-      if (isRight ? f <= prevF : f >= prevF) {
-        originalValid = false;
-        break;
-      }
-    }
-  }
-
-  if (originalValid && count === 2) {
-    const fA = kept[0].finger;
-    const fB = kept[1].finger;
-    const lo = fA < fB ? fA : fB;
-    const hi = fA > fB ? fA : fB;
-    if (span >= 8) {
-      if (lo !== 1 || hi < 4) originalValid = false;
-      if (span >= 10 && hi !== 5) originalValid = false;
-    } else if (span >= 6) {
-      if (lo !== 1 || hi < 4) originalValid = false;
-    } else if (span >= 5 && hi - lo === 1) {
-      originalValid = false;
-    } else if (span >= 4 && lo >= 4) {
-      originalValid = false;
-    }
-  } else if (originalValid && count >= 3 && span >= 7) {
-    const fA = kept[0].finger;
-    const fB = kept[count - 1].finger;
-    const lo = fA < fB ? fA : fB;
-    const hi = fA > fB ? fA : fB;
-    if (lo !== 1 || hi !== 5) {
-      originalValid = false;
-    } else {
-      const x0 = keySpecs[kept[0].midi].x;
-      const xSpan = keySpecs[kept[count - 1].midi].x - x0;
-      const xThumb = isRight ? x0 : x0 + xSpan;
-      const signedSpan = isRight ? xSpan : -xSpan;
-      if (Math.abs(signedSpan) > 1e-4) {
-        for (let i = 1; i < count - 1; i++) {
-          const xi = keySpecs[kept[i].midi].x;
-          const t = (xi - xThumb) / signedSpan;
-          const idealF = 1 + t * 4;
-          if (Math.abs(kept[i].finger - idealF) > 1.05) {
-            originalValid = false;
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  if (originalValid) {
-    for (let i = 0; i < count; i++) outFingers.push(kept[i].finger);
-    return;
-  }
-
-  if (count === 1) {
-    const rawF = Math.round(kept[0].finger);
-    outFingers.push(rawF >= 1 && rawF <= 5 ? rawF : 3);
-    return;
-  }
-
-  if (count === 2) {
-    let fSmall;
-    let fLarge;
-    if (span >= 8) {
-      fSmall = 1;
-      fLarge = 5;
-    } else if (span >= 5) {
-      fSmall = 1;
-      fLarge = 4;
-    } else if (span >= 3) {
-      fSmall = 1;
-      fLarge = 3;
-    } else if (kept[0].finger === 1 || kept[1].finger === 1) {
-      fSmall = 1;
-      fLarge = 2;
-    } else {
-      fSmall = 2;
-      fLarge = 3;
-    }
-    outFingers.push(isRight ? fSmall : fLarge, isRight ? fLarge : fSmall);
-    return;
-  }
-
-  _solverXs.length = count;
-  for (let i = 0; i < count; i++) _solverXs[i] = keySpecs[kept[i].midi].x;
-  const startF = 1;
-  const endF = span >= 7 || count === 5 ? 5 : span >= 5 ? 5 : 4;
-  const xThumb = isRight ? _solverXs[0] : _solverXs[count - 1];
-  const xPinky = isRight ? _solverXs[count - 1] : _solverXs[0];
-  const xSpan = xPinky - xThumb;
-
-  outFingers.length = count;
-  let prevF = 0;
-  for (let k = 0; k < count; k++) {
-    const idx = isRight ? k : count - 1 - k;
-    let effF;
-    if (k === 0) effF = startF;
-    else if (k === count - 1) effF = endF;
-    else {
-      const lo = prevF + 1;
-      const hi = endF - (count - 1 - k);
-      const t = Math.abs(xSpan) > 1e-4 ? (_solverXs[idx] - xThumb) / xSpan : k / (count - 1);
-      const rawF = Math.round(startF + t * (endF - startF));
-      effF = rawF < lo ? lo : rawF > hi ? hi : rawF;
-    }
-    prevF = effF;
-    outFingers[idx] = effF;
-  }
-}
-
-function computePalmTarget(rig, solvedNotes, solvedFingers, keySpecs, C, fallbackX) {
-  const hasActive = solvedNotes.length > 0;
-  let weightedPalmX = 0;
-  let weightSum = 0;
-  let maxVel = 0;
-  let needsBlackReach = false;
-  let thumbNeedsBlack = false;
-  let thumbActive = false;
-  let hasCrossover = false;
-  let activeXSum = 0;
-  let activeSpanX = 0;
-  let activeMeanX = fallbackX;
-
-  if (hasActive) {
-    let minActiveX = Infinity;
-    let maxActiveX = -Infinity;
-    for (let i = 0; i < solvedNotes.length; i++) {
-      const n = solvedNotes[i];
-      const effF = solvedFingers[i];
-      const spec = keySpecs[n.midi];
-      const offsetX = C.FINGER_SPREAD_X[effF] * rig.sign;
-      weightedPalmX += spec.x - offsetX * C.PALM_FINGER_OFFSET_WEIGHT;
-      activeXSum += spec.x;
-      weightSum += 1;
-      if (spec.x < minActiveX) minActiveX = spec.x;
-      if (spec.x > maxActiveX) maxActiveX = spec.x;
-      const v = normalizeVelocity(n.velocity);
-      if (v > maxVel) maxVel = v;
-      if (effF === 1) thumbActive = true;
-      if (spec.isBlack) {
-        needsBlackReach = true;
-        if (effF === 1) thumbNeedsBlack = true;
-      }
-      if (n.isCrossover) hasCrossover = true;
-    }
-    activeSpanX = maxActiveX - minActiveX;
-    activeMeanX = activeXSum / solvedNotes.length;
-
-    if (activeSpanX > C.WHITE_KEY_PITCH * C.WIDE_MID_TRIGGER_KEYS && weightSum > 1) {
-      const midpointX = (minActiveX + maxActiveX) / 2 + C.WIDE_MID_PINKY_BIAS * C.WHITE_KEY_PITCH * rig.sign;
-      weightedPalmX = weightedPalmX * C.WIDE_MID_W_OLD + midpointX * weightSum * C.WIDE_MID_W_MID;
-    }
-  }
-
-  const targetPalmX = weightSum > 0 ? weightedPalmX / weightSum : fallbackX;
-  const activeSpanKeys = hasActive ? activeSpanX / C.WHITE_KEY_PITCH : 0;
-  const wideT = Math.max(0, Math.min(1, (activeSpanKeys - C.WIDE_SPAN_START) / C.WIDE_SPAN_RANGE));
-  const spreadX = 1.0 + wideT * C.WIDE_SPREAD_GAIN;
-  const isWideBlackChord = needsBlackReach && activeSpanX >= C.WHITE_KEY_PITCH * C.WIDE_BLACK_SPAN_KEYS;
-  const blackShiftZ = thumbNeedsBlack
-    ? C.BLACK_SHIFT_THUMB_Z
-    : isWideBlackChord
-      ? C.BLACK_SHIFT_WIDE_Z
-      : needsBlackReach
-        ? C.BLACK_SHIFT_Z
-        : thumbActive
-          ? C.THUMB_WHITE_SHIFT_Z
-          : 0;
-  const blackLiftY =
-    Math.min(1, Math.max(0, -blackShiftZ - C.BLACK_LIFT_SHIFT_MIN) / C.BLACK_LIFT_SHIFT_SPAN) *
-    C.BLACK_KEY_HEIGHT *
-    C.BLACK_LIFT_Y_FACTOR;
-  const weightDropY = maxVel * C.WEIGHT_DROP_Y;
-  const wideArchDropY = wideT * C.WIDE_ARCH_DROP_Y;
-  let targetPalmY = C.WHITE_KEY_TOP_Y + C.PALM_BASE_Y_OFFSET - wideArchDropY + blackLiftY - weightDropY;
-  if (C.PALM_MIN_Y_OFFSET > 0) {
-    targetPalmY = Math.max(targetPalmY, C.WHITE_KEY_TOP_Y + C.PALM_MIN_Y_OFFSET);
-  }
-  const targetPalmZ = C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET - wideT * C.WIDE_SHIFT_Z + blackShiftZ;
-
-  return {
-    hasActive,
-    hasCrossover,
-    activeMeanX,
-    activeSpanKeys,
-    wideT,
-    spreadX,
-    maxVel,
-    targetPalmX,
-    targetPalmY,
-    targetPalmZ,
-    targetYaw: 0,
-    targetRoll: -rig.sign * C.PALM_BASE_ROLL,
-    targetPitch: C.PALM_BASE_PITCH - maxVel * C.PALM_PITCH_VEL_FACTOR,
-  };
-}
-
-function applyTwoHandCollisionAvoidance(left, right, C) {
-  const isTrueCrossing =
-    left.hasActive && right.hasActive && left.activeMeanX > right.activeMeanX + C.CROSSING_TRIGGER_GAP_X;
-
-  if (isTrueCrossing) {
-    if (right.hasCrossover && !left.hasCrossover) {
-      right.targetPalmY += C.CROSSING_LIFT_Y;
-      right.targetPalmZ += C.CROSSING_UPPER_SHIFT_Z;
-      left.targetPalmZ += C.CROSSING_LOWER_SHIFT_Z;
-    } else {
-      left.targetPalmY += C.CROSSING_LIFT_Y;
-      left.targetPalmZ += C.CROSSING_UPPER_SHIFT_Z;
-      right.targetPalmZ += C.CROSSING_LOWER_SHIFT_Z;
-    }
-    left.targetYaw = 0;
-    right.targetYaw = 0;
-    return;
-  }
-
-  const rawLeft = left.targetPalmX;
-  const rawRight = right.targetPalmX;
-  let leftInnerX = rawLeft + (left.hasActive ? 0.80 : 0.74) * left.spreadX;
-  if (left.activeNotes) {
-    for (let k = 0; k < left.activeNotes.length; k++) {
-      const kx = left.activeNotes[k]._x + 0.14;
-      if (kx > leftInnerX) leftInnerX = kx;
-    }
-  }
-  let rightInnerX = rawRight - (right.hasActive ? 0.80 : 0.74) * right.spreadX;
-  if (right.activeNotes) {
-    for (let k = 0; k < right.activeNotes.length; k++) {
-      const kx = right.activeNotes[k]._x - 0.14;
-      if (kx < rightInnerX) rightInnerX = kx;
-    }
-  }
-  const gap = rawRight - rawLeft;
-  const singleIdle = Boolean(left.hasActive) !== Boolean(right.hasActive);
-  const bothIdle = !left.hasActive && !right.hasActive;
-  const minSepX = singleIdle
-    ? C.IDLE_YIELD_PALM_SEPARATION_X
-    : bothIdle
-      ? C.BOTH_IDLE_PALM_SEPARATION_X
-      : C.MIN_PALM_SEPARATION_X;
-  const innerPad = singleIdle ? 0.36 : bothIdle ? 0.32 : 0.28;
-  const innerOverlap = C.hasInterFingerSep ? leftInnerX - rightInnerX + innerPad : -1;
-  if (gap >= minSepX && innerOverlap <= 0) return;
-
-  const deficit = Math.max(minSepX - gap, innerOverlap);
-  if (left.hasActive && !right.hasActive) {
-    right.targetPalmX = rawRight + deficit;
-    const pushR = right.targetPalmX - rawRight;
-    right.targetYaw = Math.min(0.14, (pushR / (C.WHITE_KEY_PITCH * 2.8)) * 0.14);
-    return;
-  }
-  if (right.hasActive && !left.hasActive) {
-    left.targetPalmX = rawLeft - deficit;
-    const pushL = rawLeft - left.targetPalmX;
-    left.targetYaw = -Math.min(0.14, (pushL / (C.WHITE_KEY_PITCH * 2.8)) * 0.14);
-    return;
-  }
-  if (!left.hasActive && !right.hasActive) {
-    left.targetPalmX = rawLeft - deficit * 0.5;
-    right.targetPalmX = rawRight + deficit * 0.5;
-    return;
-  }
-
-  const push = Math.min(deficit * 0.5, C.MAX_PUSH_REACH_OFFSET_X);
-  left.targetPalmX = rawLeft - push;
-  right.targetPalmX = rawRight + push;
-  const yaw = Math.min(C.MAX_COLLISION_YAW_RAD, (push / (C.WHITE_KEY_PITCH * 2.2)) * 0.24);
-  left.targetYaw = -yaw;
-  right.targetYaw = yaw;
-
-  if (C.hasInterFingerSep) {
-    const remainingGap = right.targetPalmX - left.targetPalmX;
-    const tightThreshold = C.WHITE_KEY_PITCH * 5.6;
-    if (remainingGap < tightThreshold) {
-      const tightT = THREE.MathUtils.clamp((tightThreshold - remainingGap) / (C.WHITE_KEY_PITCH * 2.4), 0, 1);
-      const leftDeeper = left.targetPalmZ < right.targetPalmZ - 0.04;
-      const upper = leftDeeper ? left : right;
-      const lower = leftDeeper ? right : left;
-      upper.targetPalmY += tightT * (C.hasTwoHand3DClearance ? 0.18 : 0.34);
-      upper.targetPalmZ -= tightT * (C.hasTwoHand3DClearance ? 0.14 : 0.16);
-      const lowerHasThumbWhite = lower.activeNotes && lower.activeNotes.some((n) => n.finger === 1 && !n._isBlack);
-      if (!lowerHasThumbWhite) {
-        lower.targetPalmZ += tightT * 0.04;
-      }
-    }
-  }
-}
-
-// Measured physical skin radii from public/models/hands/{left,right}.glb (scene units, HAND_SCALE = 11.8)
 const FINGER_TIP_SKIN_RADIUS = { 1: 0.105, 2: 0.094, 3: 0.105, 4: 0.100, 5: 0.078 };
 const FINGER_J2_SKIN_RADIUS = { 1: 0.125, 2: 0.084, 3: 0.088, 4: 0.084, 5: 0.070 };
 const FINGER_J1_SKIN_RADIUS = { 1: 0.130, 2: 0.116, 3: 0.120, 4: 0.120, 5: 0.086 };
 const FINGER_FOOTPRINT_RX = { 1: 0.105, 2: 0.085, 3: 0.090, 4: 0.085, 5: 0.072 };
 const FINGER_FOOTPRINT_RZ = { 1: 0.105, 2: 0.100, 3: 0.108, 4: 0.102, 5: 0.088 };
 const ACTIVE_DEEP_CLIP_TOLERANCE = 0.028;
-
-// Measured palm & ulnar (pinky-side) metacarpal underside envelope points (aligned scene units, x * rig.sign)
 const PALM_UNDERSIDE_PTS = [
   { x: 0.22, y: -0.356, z: -0.41 },
   { x: 0.41, y: -0.326, z: -0.87 },
@@ -1383,614 +1010,6 @@ const PALM_UNDERSIDE_PTS = [
   { x: -0.24, y: -0.317, z: -0.85 },
 ];
 
-function createKeySurfaceEvaluator(keySpecs, C) {
-  const blackXs = [];
-  for (let m = MIN_MIDI; m <= MAX_MIDI; m++) {
-    if (keySpecs[m].isBlack) blackXs.push(keySpecs[m].x);
-  }
-  const blackKeyXs = new Float32Array(blackXs);
-  const blackHalfW = C.BLACK_KEY_WIDTH * 0.5;
-  const blackFrontZ = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH;
-  const keyMinX = keySpecs[MIN_MIDI].x - C.WHITE_KEY_WIDTH * 0.5;
-  const keyMaxX = keySpecs[MAX_MIDI].x + C.WHITE_KEY_WIDTH * 0.5;
-
-  return function getKeySurfaceHeightAt(x, z, rX, rZ, featherX = 0, featherZ = 0) {
-    if (x < keyMinX - rX - featherX || x > keyMaxX + rX + featherX) return 0;
-    if (z < C.KEY_BACK_Z - rZ - featherZ || z > C.KEY_FRONT_Z + rZ + featherZ) return 0;
-    let wz = 0;
-    const zHard = blackFrontZ + rZ;
-    const zSoft = zHard + featherZ;
-    if (z <= zHard) {
-      wz = 1;
-    } else if (featherZ > 0 && z < zSoft) {
-      const t = 1 - (z - zHard) / featherZ;
-      wz = t * t * (3 - 2 * t);
-    }
-    if (wz > 0) {
-      const xHard = blackHalfW + rX;
-      const xSoft = xHard + featherX;
-      let maxW = 0;
-      for (let i = 0; i < blackKeyXs.length; i++) {
-        const bx = blackKeyXs[i];
-        if (bx - x > xSoft) break;
-        const dx = Math.abs(x - bx);
-        if (dx <= xHard) {
-          maxW = 1;
-          break;
-        }
-        if (dx < xSoft) {
-          const t = 1 - (dx - xHard) / featherX;
-          const wx = t * t * (3 - 2 * t);
-          if (wx > maxW) maxW = wx;
-        }
-      }
-      if (maxW > 0) return C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT * (maxW * wz);
-    }
-    return C.WHITE_KEY_TOP_Y;
-  };
-}
-
-// Reusable scratch vectors/quats for IK
-const WORLD_UP = new THREE.Vector3(0, 1, 0);
-const _euler = new THREE.Euler();
-const _palmQuat = new THREE.Quaternion();
-const _invPalmQuat = new THREE.Quaternion();
-const _palmCenter = new THREE.Vector3();
-const _vecA = new THREE.Vector3();
-const _vecB = new THREE.Vector3();
-const _forward = new THREE.Vector3();
-const _j1 = new THREE.Vector3();
-const _j2 = new THREE.Vector3();
-const _tip = new THREE.Vector3();
-const _j1World = new THREE.Vector3();
-const _j2World = new THREE.Vector3();
-const _tipWorld = new THREE.Vector3();
-const _palmPtWorld = new THREE.Vector3();
-
-function setPalmTransform(palmPose) {
-  _euler.set(palmPose.targetPitch, palmPose.targetYaw, palmPose.targetRoll, 'YXZ');
-  _palmQuat.setFromEuler(_euler);
-  _invPalmQuat.copy(_palmQuat).invert();
-  _palmCenter.set(palmPose.targetPalmX, palmPose.targetPalmY, palmPose.targetPalmZ);
-}
-
-function solveFingerChainLocal(
-  chain,
-  targetLocal,
-  isActive,
-  hasUpcoming,
-  palmPose,
-  C,
-  outJ0World,
-  outJ1World,
-  outJ2World,
-  outTipWorld,
-  maxSplayOverride,
-) {
-  const scaleX = C.HAND_SCALE * palmPose.spreadX;
-  const j0 = chain.restPosAligned[0];
-  const [L0, L1, L2] = chain.lengths;
-  const totalLen = chain.totalLen;
-
-  _vecA.subVectors(targetLocal, j0);
-
-  const gamma = chain.isThumb ? 0.40 : chain.finger === 5 ? 0.42 : 0.46;
-  const uMax = C.hasInterFingerSep
-    ? Math.min(THREE.MathUtils.degToRad(chain.isThumb && C.hasSplayConeRefine ? 52 : 72), (Math.PI / (1 + gamma)) * 0.92)
-    : Math.min(Math.PI * 0.68, (Math.PI / (1 + gamma)) * 0.92);
-  const uMax2 = (1 + gamma) * uMax;
-  const minReachable = Math.hypot(
-    L0 + L1 * Math.cos(uMax) + L2 * Math.cos(uMax2),
-    -(L1 * Math.sin(uMax) + L2 * Math.sin(uMax2)),
-  );
-  const maxTotal = totalLen * 0.992;
-  const minTotal = C.hasInterFingerSep
-    ? Math.max(minReachable + 0.0015, isActive ? 0.022 : totalLen * 0.72)
-    : Math.max(minReachable + 0.001, 0.018);
-
-  if (isActive && C.hasSplayConeRefine) {
-    const dist3 = Math.hypot(_vecA.x, _vecA.y, _vecA.z);
-    if (dist3 < minTotal) {
-      const xySq = _vecA.x * _vecA.x + _vecA.y * _vecA.y;
-      if (xySq < minTotal * minTotal - 1e-6) {
-        _vecA.z = -Math.sqrt(minTotal * minTotal - xySq);
-      }
-    }
-  }
-
-  const horizDist = Math.hypot(_vecA.x, _vecA.z);
-  const yawThreshold = isActive ? 0.0005 : 0.008;
-  let yaw = isActive ? 0 : chain.restYaw;
-  let rawDeltaYaw = 0;
-  let clampedDeltaYaw = 0;
-  if (horizDist > yawThreshold) {
-    const rawYaw = Math.atan2(_vecA.x, -_vecA.z);
-    let deltaYaw = rawYaw - chain.restYaw;
-    if (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
-    else if (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
-    rawDeltaYaw = deltaYaw;
-    const maxSplay =
-      maxSplayOverride !== undefined
-        ? Math.min(C.ACTIVE_MAX_SPLAY_RAD[chain.finger], maxSplayOverride)
-        : C.hasInterFingerSep
-          ? isActive
-            ? C.ACTIVE_MAX_SPLAY_RAD[chain.finger]
-            : C.IDLE_MAX_SPLAY_RAD[chain.finger]
-          : isActive || hasUpcoming
-            ? C.ACTIVE_MAX_SPLAY_RAD[chain.finger]
-            : C.IDLE_MAX_SPLAY_RAD[chain.finger];
-    clampedDeltaYaw = Math.max(-maxSplay, Math.min(maxSplay, deltaYaw));
-    yaw = chain.restYaw + clampedDeltaYaw;
-  }
-
-  _forward.set(Math.sin(yaw), 0, -Math.cos(yaw));
-  let sFwd = _vecA.dot(_forward);
-  const minFwd = C.hasInterFingerSep ? (isActive ? 0.008 : 0.022) : isActive ? 0.004 : 0.016;
-  if (!chain.isThumb && sFwd < minFwd) sFwd = minFwd;
-  let sUp = _vecA.y;
-
-  let rTotal = Math.hypot(sFwd, sUp);
-  if (rTotal > maxTotal) {
-    if (isActive && C.hasSplayConeRefine && Math.abs(sUp) < maxTotal * 0.96 && rTotal <= maxTotal * 1.14) {
-      sFwd = (sFwd >= 0 ? 1 : -1) * Math.sqrt(Math.max(1e-6, maxTotal * maxTotal - sUp * sUp));
-    } else {
-      const k = maxTotal / rTotal;
-      sFwd *= k;
-      sUp *= k;
-    }
-    rTotal = maxTotal;
-  } else if (rTotal < minTotal) {
-    if (isActive && C.hasSplayConeRefine && Math.abs(sUp) < minTotal * 0.95) {
-      sFwd = Math.sqrt(Math.max(1e-6, minTotal * minTotal - sUp * sUp));
-    } else if (rTotal < 1e-4) {
-      sFwd = minTotal * 0.85;
-      sUp = -minTotal * 0.52;
-    } else {
-      const k = minTotal / rTotal;
-      sFwd *= k;
-      sUp *= k;
-    }
-    rTotal = minTotal;
-  }
-
-  let lo = 0;
-  let hi = uMax;
-  let u = 0;
-  if (rTotal < totalLen * 0.9999) {
-    for (let iter = 0; iter < 14; iter++) {
-      const mid = 0.5 * (lo + hi);
-      const mid2 = (1 + gamma) * mid;
-      const ax = L0 + L1 * Math.cos(mid) + L2 * Math.cos(mid2);
-      const ay = -(L1 * Math.sin(mid) + L2 * Math.sin(mid2));
-      if (Math.hypot(ax, ay) > rTotal) lo = mid;
-      else hi = mid;
-    }
-    u = 0.5 * (lo + hi);
-  }
-  const u2 = (1 + gamma) * u;
-  const archX = L0 + L1 * Math.cos(u) + L2 * Math.cos(u2);
-  const archY = -(L1 * Math.sin(u) + L2 * Math.sin(u2));
-  const psi = Math.atan2(sUp, sFwd);
-  let theta0 = psi - Math.atan2(archY, archX);
-  if (C.hasInterFingerSep) {
-    const maxTh = THREE.MathUtils.degToRad(44);
-    const minTh = THREE.MathUtils.degToRad(-72);
-    if (!isActive) theta0 = Math.max(minTh, Math.min(maxTh, theta0));
-    else if (theta0 < minTh) theta0 = minTh;
-  }
-  const theta1 = theta0 - u;
-  const theta2 = theta0 - u2;
-
-  const j1Fwd = L0 * Math.cos(theta0);
-  const j1Up = L0 * Math.sin(theta0);
-  const j2Fwd = j1Fwd + L1 * Math.cos(theta1);
-  const j2Up = j1Up + L1 * Math.sin(theta1);
-  const tipFwd = j2Fwd + L2 * Math.cos(theta2);
-  const tipUp = j2Up + L2 * Math.sin(theta2);
-
-  _j1.copy(j0).addScaledVector(_forward, j1Fwd).addScaledVector(WORLD_UP, j1Up);
-  _j2.copy(j0).addScaledVector(_forward, j2Fwd).addScaledVector(WORLD_UP, j2Up);
-  _tip.copy(j0).addScaledVector(_forward, tipFwd).addScaledVector(WORLD_UP, tipUp);
-
-  outJ0World
-    .set(j0.x * scaleX, j0.y * C.HAND_SCALE, j0.z * C.HAND_SCALE)
-    .applyQuaternion(_palmQuat)
-    .add(_palmCenter);
-  outJ1World
-    .set(_j1.x * scaleX, _j1.y * C.HAND_SCALE, _j1.z * C.HAND_SCALE)
-    .applyQuaternion(_palmQuat)
-    .add(_palmCenter);
-  outJ2World
-    .set(_j2.x * scaleX, _j2.y * C.HAND_SCALE, _j2.z * C.HAND_SCALE)
-    .applyQuaternion(_palmQuat)
-    .add(_palmCenter);
-  outTipWorld
-    .set(_tip.x * scaleX, _tip.y * C.HAND_SCALE, _tip.z * C.HAND_SCALE)
-    .applyQuaternion(_palmQuat)
-    .add(_palmCenter);
-
-  const dLen0 = Math.abs(outJ1World.distanceTo(outJ0World) - L0 * C.HAND_SCALE) / (L0 * C.HAND_SCALE);
-  const dLen1 = Math.abs(outJ2World.distanceTo(outJ1World) - L1 * C.HAND_SCALE) / (L1 * C.HAND_SCALE);
-  const dLen2 = Math.abs(outTipWorld.distanceTo(outJ2World) - L2 * C.HAND_SCALE) / (L2 * C.HAND_SCALE);
-
-  return {
-    clampedReach: rTotal >= maxTotal - 1e-5,
-    splayRawDeg: THREE.MathUtils.radToDeg(rawDeltaYaw),
-    splayUsedDeg: THREE.MathUtils.radToDeg(clampedDeltaYaw),
-    yawDeg: THREE.MathUtils.radToDeg(yaw),
-    theta0Deg: THREE.MathUtils.radToDeg(theta0),
-    theta1Deg: THREE.MathUtils.radToDeg(theta1),
-    theta2Deg: THREE.MathUtils.radToDeg(theta2),
-    pipBendDeg: THREE.MathUtils.radToDeg(u),
-    dipBendDeg: THREE.MathUtils.radToDeg(gamma * u),
-    maxBoneDistortion: Math.max(dLen0, dLen1, dLen2),
-  };
-}
-
-const _j0World = new THREE.Vector3();
-
-const WHITE_BLACK_SLOT_OFFSET_X = {
-  0: -0.050,
-  2: 0.0,
-  4: 0.050,
-  5: -0.050,
-  7: -0.0097,
-  9: 0.0097,
-  11: 0.050,
-};
-
-function getWhiteKeySlotOffsetX(midi, tipZ, C) {
-  const blackFrontZ = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH;
-  if (tipZ >= blackFrontZ + 0.085) return 0;
-  const pc = ((midi % 12) + 12) % 12;
-  const target = WHITE_BLACK_SLOT_OFFSET_X[pc] ?? 0;
-  if (target === 0) return 0;
-  const t = THREE.MathUtils.smoothstep(blackFrontZ + 0.085 - tipZ, 0, 0.085);
-  return target * t;
-}
-
-function solveActiveTipWorld(chain, targetWorld, palmPose, C, outJ0World, outJ1World, outJ2World, outTipWorld) {
-  const scaleX = C.HAND_SCALE * palmPose.spreadX;
-  const invScaleX = 1 / scaleX;
-
-  setPalmTransform(palmPose);
-
-  _vecB.copy(targetWorld).sub(_palmCenter).applyQuaternion(_invPalmQuat);
-  _vecB.x *= invScaleX;
-  _vecB.y *= C.INV_HAND_SCALE;
-  _vecB.z *= C.INV_HAND_SCALE;
-
-  const j0 = chain.restPosAligned[0];
-  const totalLen = chain.totalLen;
-
-  // Ergonomic key-axis Z sliding (exact mirror of TranslucentHands3D.solveAndRenderHandRig)
-  _vecA.subVectors(_vecB, j0);
-  const lateralSq = _vecA.x * _vecA.x + _vecA.y * _vecA.y;
-  const maxReach = totalLen * 0.985;
-  const maxDepth = Math.sqrt(Math.max(0, maxReach * maxReach - lateralSq));
-  const minComfortR = C.hasWhiteAlleyRefine
-    ? totalLen * (chain.isThumb ? 0.82 : targetWorld._semitoneWhiteApron ? 0.68 : 0.72)
-    : C.hasWhiteSlotOffset
-      ? totalLen * 0.72
-      : totalLen * (chain.isThumb ? 0.82 : chain.finger === 5 ? 0.87 : 0.88);
-  const minComfortDepth = Math.sqrt(Math.max(0, minComfortR * minComfortR - lateralSq));
-  const idealR = C.hasWhiteAlleyRefine
-    ? totalLen * (chain.isThumb ? 0.88 : targetWorld._isBlack ? 0.88 : 0.76)
-    : C.hasWhiteSlotOffset
-      ? totalLen * (chain.isThumb ? 0.88 : chain.finger === 5 ? 0.90 : 0.88)
-      : totalLen * (chain.isThumb ? 0.92 : chain.finger === 5 ? 0.93 : 0.925);
-  const idealDepth = Math.sqrt(Math.max(0, idealR * idealR - lateralSq));
-  const currentDepth = -_vecA.z;
-  let desiredDepth = currentDepth;
-  if (currentDepth > maxDepth) {
-    desiredDepth = maxDepth;
-  } else if (currentDepth < minComfortDepth) {
-    desiredDepth = Math.min(
-      maxDepth,
-      C.hasWhiteAlleyRefine && !targetWorld._isBlack && !chain.isThumb ? minComfortDepth : idealDepth,
-    );
-  }
-  const keyFrontLimit = targetWorld._isBlack ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH - 0.075 : C.KEY_FRONT_Z - 0.05;
-  const thumbWhiteBackLim = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + SIDE_CLIP_RZ[1] + 0.015;
-  const whiteApronMinZ =
-    C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + (C.hasWhiteAlleyRefine ? 0.145 : 0.095) + (targetWorld._semitoneWhiteApron ? 0.14 : 0);
-  let keyBackLimit = targetWorld._isBlack
-    ? C.KEY_BACK_Z + (C.hasWhiteAlleyRefine ? 0.125 : 0.10)
-    : C.hasWhiteAlleyRefine && chain.isThumb
-      ? thumbWhiteBackLim
-      : C.hasWhiteSlotOffset
-        ? whiteApronMinZ
-        : C.KEY_BACK_Z + 0.20;
-  if (!targetWorld._isBlack && C.hasWhiteSlotOffset && !(C.hasWhiteAlleyRefine && chain.isThumb)) {
-    const apronShift = whiteApronMinZ - targetWorld.z;
-    const depthAtApron = currentDepth - apronShift * C.INV_HAND_SCALE;
-    if (depthAtApron < minComfortDepth) {
-      keyBackLimit = C.KEY_BACK_Z + 0.24;
-    }
-  }
-  const rawShift = (currentDepth - desiredDepth) * C.HAND_SCALE;
-  const shift = THREE.MathUtils.clamp(rawShift, keyBackLimit - targetWorld.z, keyFrontLimit - targetWorld.z);
-  let finalZ = targetWorld.z;
-  if (Math.abs(shift) > 1e-6) {
-    _vecA.set(0, 0, shift * C.INV_HAND_SCALE).applyQuaternion(_invPalmQuat);
-    _vecA.x /= palmPose.spreadX;
-    _vecB.add(_vecA);
-    finalZ += shift;
-  }
-  if (!targetWorld._isBlack && C.hasWhiteSlotOffset && targetWorld._midi !== undefined) {
-    const rawSlot = getWhiteKeySlotOffsetX(targetWorld._midi, finalZ, C);
-    const semiPush = targetWorld._semitonePushX ?? 0;
-    const maxOff = hands.whiteKeyOffsetLimit(chain.isThumb, palmPose.activeNotes);
-    const extraOff = THREE.MathUtils.clamp(semiPush + rawSlot, -maxOff, maxOff) - semiPush;
-    if (Math.abs(extraOff) > 1e-5) {
-      _vecA.set(extraOff * C.INV_HAND_SCALE, 0, 0).applyQuaternion(_invPalmQuat);
-      _vecA.x /= palmPose.spreadX;
-      _vecB.add(_vecA);
-    }
-  }
-
-  const res = solveFingerChainLocal(chain, _vecB, true, false, palmPose, C, outJ0World, outJ1World, outJ2World, outTipWorld);
-  res.finalZ = finalZ;
-  return res;
-}
-
-const _upVec = new THREE.Vector3();
-
-function solveIdleTargetToWorld(
-  rig,
-  chain,
-  palmPose,
-  localTarget,
-  hoverMargin,
-  hasUpcoming,
-  C,
-  getKeySurfaceHeightAt,
-  outJ0World,
-  outJ1World,
-  outJ2World,
-  outTipWorld,
-  maxSplayOverride,
-) {
-  const f = chain.finger;
-  const scaleX = C.HAND_SCALE * palmPose.spreadX;
-  const invScaleX = 1 / scaleX;
-  const j0 = chain.restPosAligned[0];
-  const totalL = chain.totalLen;
-
-  setPalmTransform(palmPose);
-  _vecB.copy(localTarget);
-
-  let ikInfo;
-  if (C.hasKeySurfaceClearance) {
-    const rX = FINGER_FOOTPRINT_RX[f];
-    const rZ = FINGER_FOOTPRINT_RZ[f];
-    outTipWorld
-      .set(_vecB.x * scaleX, _vecB.y * C.HAND_SCALE, _vecB.z * C.HAND_SCALE)
-      .applyQuaternion(_palmQuat)
-      .add(_palmCenter);
-    const surfTip = getKeySurfaceHeightAt(outTipWorld.x, outTipWorld.z, rX, rZ, 0.06, 0.14);
-    const minTipY = surfTip > 0 ? surfTip + FINGER_TIP_SKIN_RADIUS[f] + hoverMargin : -Infinity;
-    if (outTipWorld.y < minTipY) {
-      const liftY = minTipY - outTipWorld.y;
-      outTipWorld.y = minTipY;
-      _vecB.copy(outTipWorld).sub(_palmCenter).applyQuaternion(_invPalmQuat);
-      _vecB.x *= invScaleX;
-      _vecB.y *= C.INV_HAND_SCALE;
-      _vecB.z *= C.INV_HAND_SCALE;
-      if (!chain.isThumb) {
-        const dx = _vecB.x - j0.x;
-        const dy = _vecB.y - j0.y;
-        const dz = _vecB.z - j0.z;
-        const dist = Math.hypot(dx, dy, dz);
-        const relaxFrac = Math.min(1, liftY / C.BLACK_KEY_HEIGHT);
-        const targetDist = Math.min(totalL * 0.965, dist + totalL * 0.032 * relaxFrac);
-        if (targetDist > dist + 1e-5) {
-          const remSq = targetDist * targetDist - dx * dx - dy * dy;
-          if (remSq > 0.0004) {
-            _vecB.z = Math.min(_vecB.z, j0.z - Math.sqrt(remSq));
-          }
-        }
-      }
-    }
-    ikInfo = solveFingerChainLocal(
-      chain,
-      _vecB,
-      false,
-      hasUpcoming,
-      palmPose,
-      C,
-      outJ0World,
-      outJ1World,
-      outJ2World,
-      outTipWorld,
-      maxSplayOverride,
-    );
-    const passes = C.hasInterFingerSep ? 6 : 2;
-    for (let pass = 0; pass < passes; pass++) {
-      const sT = getKeySurfaceHeightAt(outTipWorld.x, outTipWorld.z, rX, rZ, 0.06, 0.14);
-      const s2 = getKeySurfaceHeightAt(outJ2World.x, outJ2World.z, rX, rZ * 0.75, 0.06, 0.14);
-      const s1 = getKeySurfaceHeightAt(outJ1World.x, outJ1World.z, rX, rZ * 0.75, 0.06, 0.14);
-      const dT = sT > 0 ? sT + FINGER_TIP_SKIN_RADIUS[f] + hoverMargin - outTipWorld.y : 0;
-      const d2 = s2 > 0 ? s2 + FINGER_J2_SKIN_RADIUS[f] + C.IDLE_JOINT_MARGIN - outJ2World.y : 0;
-      const d1 = s1 > 0 ? s1 + FINGER_J1_SKIN_RADIUS[f] + C.IDLE_JOINT_MARGIN - outJ1World.y : 0;
-      const lift = Math.max(0, dT, d2 * 1.35, d1 * 1.8);
-      if (lift <= 1e-4) break;
-      outTipWorld.y += lift + (C.hasInterFingerSep ? 0.010 : 0);
-      _vecB.copy(outTipWorld).sub(_palmCenter).applyQuaternion(_invPalmQuat);
-      _vecB.x *= invScaleX;
-      _vecB.y *= C.INV_HAND_SCALE;
-      _vecB.z *= C.INV_HAND_SCALE;
-      if (C.hasInterFingerSep) {
-        const dx = _vecB.x - j0.x;
-        const dy = _vecB.y - j0.y;
-        const dz = _vecB.z - j0.z;
-        const dist = Math.hypot(dx, dy, dz);
-        const horiz = Math.hypot(dx, dz);
-        const archT = !chain.isThumb
-          ? THREE.MathUtils.smoothstep(ikInfo.theta0Deg, 22, 34)
-          : ikInfo.theta0Deg > 35
-            ? 1
-            : 0;
-        const desiredDist = totalL * THREE.MathUtils.lerp(0.935, 0.968, archT);
-        if ((archT > 0 || (!chain.isThumb && lift > 0.015)) && dist < desiredDist) {
-          const remSq = desiredDist * desiredDist - dx * dx - dy * dy;
-          if (remSq > 0.0004) {
-            _vecB.z = Math.min(_vecB.z, j0.z - Math.sqrt(remSq));
-          }
-        } else if (dist > totalL * 0.97 && horiz > 1e-4) {
-          const allowHoriz = Math.sqrt(Math.max(0.0004, (totalL * 0.96) * (totalL * 0.96) - dy * dy));
-          if (horiz > allowHoriz) {
-            const remZSq = allowHoriz * allowHoriz - dx * dx;
-            if (remZSq > 0.0004) {
-              _vecB.z = j0.z - Math.sqrt(remZSq);
-            } else {
-              const k = allowHoriz / horiz;
-              _vecB.x = j0.x + dx * k;
-              _vecB.z = j0.z + dz * k;
-            }
-          }
-        }
-      }
-      ikInfo = solveFingerChainLocal(
-        chain,
-        _vecB,
-        false,
-        hasUpcoming,
-        palmPose,
-        C,
-        outJ0World,
-        outJ1World,
-        outJ2World,
-        outTipWorld,
-        maxSplayOverride,
-      );
-    }
-  } else {
-    ikInfo = solveFingerChainLocal(
-      chain,
-      _vecB,
-      false,
-      hasUpcoming,
-      palmPose,
-      C,
-      outJ0World,
-      outJ1World,
-      outJ2World,
-      outTipWorld,
-      maxSplayOverride,
-    );
-  }
-  return ikInfo;
-}
-
-const _idleLocalTmp = new THREE.Vector3();
-
-function solveIdleFingerWorld(
-  rig,
-  chain,
-  palmPose,
-  upcomingNote,
-  nextPose,
-  secondsToAttack,
-  keySpecs,
-  C,
-  getKeySurfaceHeightAt,
-  outJ0World,
-  outJ1World,
-  outJ2World,
-  outTipWorld,
-) {
-  const f = chain.finger;
-  const j0 = chain.restPosAligned[0];
-  const rc = hands.idleFingerCurve(f, palmPose.activeNotes);
-
-  setPalmTransform(palmPose);
-  _idleLocalTmp.set(j0.x + rc.dx * rig.sign * -1, j0.y + rc.dy, j0.z + rc.dz);
-
-  let isPreparing = false;
-  if (upcomingNote && nextPose) {
-    const prepare = 1 - THREE.MathUtils.smoothstep(secondsToAttack, 0.04, 0.22);
-    if (prepare > 0) {
-      isPreparing = true;
-      const spec = keySpecs[upcomingNote.midi];
-      const strikeY = spec.isBlack ? C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT : C.WHITE_KEY_TOP_Y;
-      const strikeZ = spec.isBlack
-        ? C.BLACK_KEY_CENTER_Z + 0.24
-        : C.KEY_FRONT_Z + C.WHITE_STRIKE_Z_OFFSET[f];
-      if (C.hasSplayConeRefine && palmPose.activeByFinger) {
-        let prepWorldX = _palmCenter.x + (spec.x - nextPose.x) * (palmPose.spreadX / nextPose.spread);
-        const minAdj = C.WHITE_KEY_PITCH * 0.62;
-        for (let g = 1; g <= 5; g++) {
-          if (g === f) continue;
-          const actG = palmPose.activeByFinger[g];
-          if (!actG) continue;
-          if (palmPose.hasCrossover && (f === 1 || g === 1)) continue;
-          const actX = keySpecs[actG.midi].x;
-          if (g < f) {
-            const minAllowed = actX + rig.sign * minAdj;
-            prepWorldX = rig.sign === 1 ? Math.max(prepWorldX, minAllowed) : Math.min(prepWorldX, minAllowed);
-          } else {
-            const maxAllowed = actX - rig.sign * minAdj;
-            prepWorldX = rig.sign === 1 ? Math.min(prepWorldX, maxAllowed) : Math.max(prepWorldX, maxAllowed);
-          }
-        }
-        _upVec.set(
-          prepWorldX - _palmCenter.x,
-          strikeY + FINGER_TIP_SKIN_RADIUS[f] + 0.024 + Math.min(0.12, secondsToAttack * 1.0) - _palmCenter.y,
-          strikeZ - _palmCenter.z,
-        );
-        _upVec.applyQuaternion(_invPalmQuat).multiplyScalar(C.INV_HAND_SCALE);
-        _upVec.x /= palmPose.spreadX;
-      } else {
-        _upVec.set(
-          spec.x - nextPose.x,
-          strikeY + FINGER_TIP_SKIN_RADIUS[f] + (C.hasInterFingerSep ? 0.024 : 0.018) + Math.min(0.12, secondsToAttack * 1.0) - _palmCenter.y,
-          strikeZ - _palmCenter.z,
-        );
-        _upVec.applyQuaternion(_invPalmQuat).multiplyScalar(C.INV_HAND_SCALE);
-        _upVec.x /= nextPose.spread;
-      }
-      if (C.hasInterFingerSep) {
-        const totalL = chain.totalLen;
-        _vecA.subVectors(_upVec, j0);
-        const prepDist = _vecA.length();
-        if (prepDist > 1e-4) {
-          const clampedD = THREE.MathUtils.clamp(prepDist, totalL * 0.78, totalL * 0.94);
-          _vecA.multiplyScalar(clampedD / prepDist);
-          _upVec.copy(j0).add(_vecA);
-        }
-        _idleLocalTmp.lerp(_upVec, prepare * 0.75);
-      } else {
-        _idleLocalTmp.lerp(_upVec, prepare);
-      }
-    }
-  }
-
-  const hoverMargin = upcomingNote
-    ? THREE.MathUtils.lerp(0.014, C.IDLE_HOVER_MARGIN, THREE.MathUtils.smoothstep(secondsToAttack, 0.02, 0.14))
-    : C.IDLE_HOVER_MARGIN;
-  const ikInfo = solveIdleTargetToWorld(
-    rig,
-    chain,
-    palmPose,
-    _idleLocalTmp,
-    hoverMargin,
-    !!upcomingNote,
-    C,
-    getKeySurfaceHeightAt,
-    outJ0World,
-    outJ1World,
-    outJ2World,
-    outTipWorld,
-  );
-  ikInfo.isPreparing = isPreparing;
-  ikInfo.hoverMargin = hoverMargin;
-  return ikInfo;
-}
-
-// ---------------------------------------------------------------------------
-// 3D Geometry & Biomechanical Collision Helpers (zero-alloc)
-// ---------------------------------------------------------------------------
 function segSegDist3D(a0, a1, b0, b1) {
   const ux = a1.x - a0.x, uy = a1.y - a0.y, uz = a1.z - a0.z;
   const vx = b1.x - b0.x, vy = b1.y - b0.y, vz = b1.z - b0.z;
@@ -2093,7 +1112,6 @@ function createPhysicalKeyLookup(keySpecs, C) {
       if (dz >= rZ) continue;
       const dy = py > blackTopY ? py - blackTopY : py < C.WHITE_KEY_TOP_Y ? C.WHITE_KEY_TOP_Y - py : 0;
       if (dy >= rY) continue;
-      // Normalized ellipsoid penetration depth into black-key AABB
       const nx = dx / rX, ny = dy / rY, nz = dz / rZ;
       const normDist = Math.sqrt(nx * nx + ny * ny + nz * nz);
       if (normDist < 1.0) {
@@ -2107,2033 +1125,225 @@ function createPhysicalKeyLookup(keySpecs, C) {
   return { getPhysicalMidiAt, maxBlackKeySideClipPen, blacks };
 }
 
-function findPoseIndexAtBeat(poses, beat) {
-  let lo = 0;
-  let hi = poses.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (poses[mid].beat <= beat + BEAT_EPS) lo = mid + 1;
-    else hi = mid;
+function loadGlbNodes(relPath) {
+  const fullPath = path.join(ROOT, relPath);
+  const buf = fs.readFileSync(fullPath);
+  const magic = buf.readUInt32LE(0);
+  if (magic !== 0x46546c67) {
+    throw new Error(`${relPath}: invalid GLB magic 0x${magic.toString(16)}`);
   }
-  return lo - 1;
+  const version = buf.readUInt32LE(4);
+  if (version !== 2) {
+    throw new Error(`${relPath}: unsupported GLB version ${version}`);
+  }
+  const jsonLen = buf.readUInt32LE(12);
+  const chunkType = buf.readUInt32LE(16);
+  if (chunkType !== 0x4e4f534a) {
+    throw new Error(`${relPath}: expected JSON chunk first`);
+  }
+  const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString("utf8"));
+  return (gltf.nodes || []).map((n) => ({
+    name: n.name || "",
+    translation: n.translation ? [n.translation[0], n.translation[1], n.translation[2]] : null,
+    rotation: n.rotation ? [n.rotation[0], n.rotation[1], n.rotation[2], n.rotation[3]] : null,
+  }));
 }
 
-function createRuntimeHandState(rig) {
-  return {
-    rig,
-    hasPose: false,
-    hasActive: false,
-    hasCrossover: false,
-    activeMeanX: rig.sign === 1 ? 0.55 : -1.4,
-    activeNotes: [],
-    activeByFinger: [null, null, null, null, null, null],
-    upcomingByFinger: [null, null, null, null, null, null],
-    nextPose: null,
-    secondsToAttack: Infinity,
-    spreadX: 1.0,
-    targetPalmX: rig.sign === 1 ? 0.55 : -1.4,
-    targetPalmY: 0.60,
-    targetPalmZ: 1.98,
-    targetYaw: 0,
-    targetRoll: 0,
-    targetPitch: 0.01,
-    palmQuat: new THREE.Quaternion(),
-    palmCenter: new THREE.Vector3(),
-    palmSpheres: PALM_COLLISION_SPHERES.map(() => new THREE.Vector3()),
-    minX: Infinity,
-    maxX: -Infinity,
-    j0W: [null, new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
-    j1W: [null, new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
-    j2W: [null, new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
-    tipW: [null, new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
-    ikInfo: [null, null, null, null, null, null],
-    strikeY: [0, 0, 0, 0, 0, 0],
-    targetZ: [0, 0, 0, 0, 0, 0],
-    palmWorstY: Infinity,
-  };
-}
-
-function prepareRuntimeHandState(state, poses, beat, bpm, keySpecs, C) {
-  const rig = state.rig;
-  state.activeNotes.length = 0;
-  for (let f = 1; f <= 5; f++) {
-    state.activeByFinger[f] = null;
-    state.upcomingByFinger[f] = null;
-  }
-  if (!poses.length) {
-    state.hasPose = false;
-    state.hasActive = false;
-    state.hasCrossover = false;
-    state.nextPose = null;
-    state.secondsToAttack = Infinity;
-    return;
-  }
-  state.hasPose = true;
-  const idx = findPoseIndexAtBeat(poses, beat);
-  const pose = idx >= 0 ? poses[idx] : poses[0];
-  const next = idx + 1 < poses.length ? poses[idx + 1] : null;
-  const nextRef = next ?? pose;
-  const t = idx >= 0 && next ? THREE.MathUtils.smoothstep(beat, next.beat - pose.travel, next.beat) : 0;
-
-  if (idx >= 0) {
-    for (let i = 0; i < pose.notes.length; i++) {
-      const n = pose.notes[i];
-      if (beat + BEAT_EPS < n.release) {
-        state.activeNotes.push(n);
-        state.activeByFinger[n.finger] = n;
-      }
-    }
-  }
-  if (next) {
-    for (let i = 0; i < next.notes.length; i++) {
-      state.upcomingByFinger[next.notes[i].finger] = next.notes[i];
-    }
-  }
-  state.nextPose = next;
-  state.secondsToAttack = next ? (Math.max(0, next.beat - beat) * 60) / bpm : Infinity;
-  state.hasActive = state.activeNotes.length > 0;
-  state.hasCrossover = state.activeNotes.some((n) => n.isCrossover);
-  let maxVel = 0;
-  let xSum = 0;
-  for (let i = 0; i < state.activeNotes.length; i++) {
-    const n = state.activeNotes[i];
-    const sp = keySpecs[n.midi];
-    n._x = sp.x;
-    n._isBlack = sp.isBlack;
-    xSum += sp.x;
-    const v = normalizeVelocity(n.velocity);
-    if (v > maxVel) maxVel = v;
-  }
-  const nextBeatDist = next ? next.beat - beat : Infinity;
-  const restFactor = state.hasActive ? 0 : THREE.MathUtils.smoothstep(nextBeatDist, 0.55, 2.6);
-  let targetPalmX = THREE.MathUtils.lerp(pose.x, nextRef.x, t);
-  const spreadX = THREE.MathUtils.lerp(pose.spread, nextRef.spread, t);
-  const blackShiftZ = THREE.MathUtils.lerp(pose.blackShift, nextRef.blackShift, t);
-  const crossoverArc = 4 * t * (1 - t) * Math.min(1, Math.abs(nextRef.x - pose.x) / (5 * C.WHITE_KEY_PITCH));
-  const wideT = C.WIDE_SPREAD_GAIN > 1e-6 ? Math.max(0, Math.min(1, (spreadX - 1) / C.WIDE_SPREAD_GAIN)) : 0;
-  const wideArchDropY = wideT * C.WIDE_ARCH_DROP_Y;
-  const blackLiftY =
-    Math.min(1, Math.max(0, -blackShiftZ - C.BLACK_LIFT_SHIFT_MIN) / C.BLACK_LIFT_SHIFT_SPAN) *
-    C.BLACK_KEY_HEIGHT *
-    C.BLACK_LIFT_Y_FACTOR;
-  const restLiftY = restFactor * 0.10;
-  const weightDropY = maxVel * C.WEIGHT_DROP_Y;
-  const crossoverLiftY = crossoverArc * 0.12;
-
-  let targetPalmZ = C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET - wideT * C.WIDE_SHIFT_Z + blackShiftZ;
-  if (C.hasUniversalBlackZ && state.activeNotes.length > 0) {
-    const unit = spreadX * C.WHITE_KEY_PITCH;
-    let loSigned = -Infinity;
-    let hiSigned = Infinity;
-    let minActiveX = Infinity;
-    let maxActiveX = -Infinity;
-    let anyBlack = false;
-    let thumbBlack = false;
-    let pinkyBlack = false;
-    let thumbWhite = false;
-    let hasInnerSemitonePair = false;
-    for (let i = 0; i < state.activeNotes.length; i++) {
-      const n = state.activeNotes[i];
-      const sp = keySpecs[n.midi];
-      const f = n.finger;
-      const minReach = sp.isBlack && f === 1 ? Math.max(-3.0, C.REACH_MIN[1]) : C.REACH_MIN[f];
-      const kx = rig.sign * sp.x;
-      const loN = kx - C.REACH_MAX[f] * unit;
-      const hiN = kx - minReach * unit;
-      if (loN > loSigned) loSigned = loN;
-      if (hiN < hiSigned) hiSigned = hiN;
-      if (sp.x < minActiveX) minActiveX = sp.x;
-      if (sp.x > maxActiveX) maxActiveX = sp.x;
-      if (sp.isBlack) {
-        anyBlack = true;
-        if (f === 1) thumbBlack = true;
-        if (f === 5) pinkyBlack = true;
-      } else if (f === 1) {
-        thumbWhite = true;
-      }
-    }
-    if (C.hasWhiteAlleyRefine && anyBlack && !thumbBlack && !pinkyBlack && state.activeNotes.length >= 2) {
-      for (let a = 0; a < state.activeNotes.length && !hasInnerSemitonePair; a++) {
-        const sA = keySpecs[state.activeNotes[a].midi];
-        for (let b = a + 1; b < state.activeNotes.length; b++) {
-          const sB = keySpecs[state.activeNotes[b].midi];
-          if (Math.abs(sB.x - sA.x) < 0.17 && sA.isBlack !== sB.isBlack && Math.abs(state.activeNotes[b].finger - state.activeNotes[a].finger) === 1) {
-            hasInnerSemitonePair = true;
-            break;
-          }
-        }
-      }
-    }
-    const curSigned = rig.sign * targetPalmX;
-    targetPalmX =
-      loSigned <= hiSigned
-        ? rig.sign * THREE.MathUtils.clamp(curSigned, loSigned, hiSigned)
-        : rig.sign * 0.5 * (loSigned + hiSigned);
-    if (thumbBlack) {
-      targetPalmZ = Math.min(targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + C.BLACK_SHIFT_THUMB_Z);
-    } else if (anyBlack) {
-      const isWide = maxActiveX - minActiveX >= C.WHITE_KEY_PITCH * C.WIDE_BLACK_SPAN_KEYS;
-      targetPalmZ = Math.min(targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + (isWide ? C.BLACK_SHIFT_WIDE_Z : hasInnerSemitonePair ? -0.04 : C.BLACK_SHIFT_Z));
-    } else if (thumbWhite) {
-      targetPalmZ = Math.min(targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + C.THUMB_WHITE_SHIFT_Z);
-    }
-  }
-
-  state.activeMeanX = state.hasActive ? xSum / state.activeNotes.length : targetPalmX;
-  state.spreadX = spreadX;
-  state.targetPalmX = targetPalmX;
-  state.targetPalmY = Math.max(
-    C.WHITE_KEY_TOP_Y + (C.PALM_MIN_Y_OFFSET || 0.37),
-    C.WHITE_KEY_TOP_Y + C.PALM_BASE_Y_OFFSET - wideArchDropY + blackLiftY + restLiftY + crossoverLiftY - weightDropY,
+function buildAuditBundle() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pianovis-audit-"));
+  const entryPath = path.join(tmpDir, "entry.ts");
+  const bundlePath = path.join(tmpDir, "bundle.mjs");
+  const rootPosix = ROOT.replace(/\\/g, "/");
+  fs.writeFileSync(
+    entryPath,
+    [
+      "export * as THREE from 'three';",
+      `export { TranslucentHands3D, planDisplaySongForHands } from '${rootPosix}/src/scene/TranslucentHands3D.ts';`,
+      `export { TrajectoryPlanner } from '${rootPosix}/src/scene/hands/TrajectoryPlanner.ts';`,
+      `export { getCachedKeySpec } from '${rootPosix}/src/scene/PianoKeyboard3D.ts';`,
+      `export { WHITE_KEY_PITCH, WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z } from '${rootPosix}/src/utils/musicTheory.ts';`,
+      `export { assignRolledVoices, resolvePhysicalTwoHandNotes } from '${rootPosix}/src/utils/handReach.ts';`,
+      `export { getKeySurfaceHeightAt } from '${rootPosix}/src/scene/hands/handIK.ts';`,
+    ].join("\n"),
   );
-  state.targetPalmZ = targetPalmZ;
-  state.targetYaw = 0;
-  state.targetRoll = -rig.sign * (C.PALM_BASE_ROLL + crossoverArc * 0.05);
-  state.targetPitch = C.PALM_BASE_PITCH + restFactor * 0.02 - maxVel * C.PALM_PITCH_VEL_FACTOR;
+  buildSync({
+    entryPoints: [entryPath],
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    target: "node20",
+    outfile: bundlePath,
+    absWorkingDir: ROOT,
+    nodePaths: [path.join(ROOT, "node_modules")],
+  });
+  return { tmpDir, bundlePath };
 }
 
-const _targetWorldTmp = new THREE.Vector3();
-const _sepTargetW = new THREE.Vector3();
-const _sepTargetLocal = new THREE.Vector3();
+function createOfflineEvaluator(C, mod, leftNodes, rightNodes, bpmMap) {
+  const {
+    THREE: T3,
+    TranslucentHands3D,
+    TrajectoryPlanner,
+    getCachedKeySpec,
+    WHITE_KEY_PITCH,
+    WHITE_KEY_TOP_Y,
+    BLACK_KEY_HEIGHT,
+    KEY_BACK_Z,
+    BLACK_KEY_DEPTH,
+    KEY_FRONT_Z,
+    assignRolledVoices,
+    resolvePhysicalTwoHandNotes,
+    getKeySurfaceHeightAt,
+  } = mod;
 
-function measureBlackKeySidePenAudit(px, py, pz, rX, rY, rZ, physKey, C) {
-  const blackFrontZ = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH;
-  const blackTopY = C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT;
-  const blackHalfW = C.BLACK_KEY_WIDTH * 0.5;
-  if (pz - rZ > blackFrontZ || pz + rZ < C.KEY_BACK_Z) return { pen: 0, targetX: px, hasBothWalls: false };
-  if (py - rY >= blackTopY - 0.008) return { pen: 0, targetX: px, hasBothWalls: false };
-  let maxPen = 0;
-  let leftWall = -Infinity;
-  let rightWall = Infinity;
-  const blacks = physKey.blacks;
-  for (let i = 0; i < blacks.length; i++) {
-    const bx = blacks[i].x;
-    if (bx < px && bx + blackHalfW > leftWall) leftWall = bx + blackHalfW;
-    if (bx >= px && bx - blackHalfW < rightWall) rightWall = bx - blackHalfW;
-    if (bx - px > C.WHITE_KEY_PITCH) break;
-    const dx = Math.max(0, Math.abs(px - bx) - blackHalfW);
-    if (dx >= rX) continue;
-    const dz = pz > blackFrontZ ? pz - blackFrontZ : pz < C.KEY_BACK_Z ? C.KEY_BACK_Z - pz : 0;
-    if (dz >= rZ) continue;
-    const dy = py > blackTopY ? py - blackTopY : py < C.WHITE_KEY_TOP_Y ? C.WHITE_KEY_TOP_Y - py : 0;
-    if (dy >= rY) continue;
-    const nx = dx / rX;
-    const ny = dy / rY;
-    const nz = dz / rZ;
-    const normDist = Math.sqrt(nx * nx + ny * ny + nz * nz);
-    if (normDist < 1.0) {
-      const pen = (1.0 - normDist) * Math.min(rX, rY, rZ);
-      if (pen > maxPen) maxPen = pen;
-    }
-  }
-  if (maxPen <= 0) return { pen: 0, targetX: px, hasBothWalls: false };
-  const closeLeft = px - leftWall < C.WHITE_KEY_PITCH * 0.85;
-  const closeRight = rightWall - px < C.WHITE_KEY_PITCH * 0.85;
-  let targetX = px;
-  if (closeLeft && closeRight) targetX = 0.5 * (leftWall + rightWall);
-  else if (closeLeft) targetX = Math.max(px, leftWall + rX + 0.003);
-  else if (closeRight) targetX = Math.min(px, rightWall - rX - 0.003);
-  return { pen: maxPen, targetX, hasBothWalls: closeLeft && closeRight };
-}
-
-function computeSplayConeIntervalAudit(state, spreadX, yaw, palmZ, keySpecs, C, palmY = state.targetPalmY, zBias = 0) {
-  const rig = state.rig;
-  let loX = -Infinity;
-  let hiX = Infinity;
-  const cosY = Math.cos(yaw);
-  const sinY = Math.sin(yaw);
-  const blackFrontZ = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH;
-  for (let i = 0; i < state.activeNotes.length; i++) {
-    const n = state.activeNotes[i];
-    const f = n.finger;
-    const chain = rig.chains[f - 1];
-    const spec = keySpecs[n.midi];
-    const pc = ((n.midi % 12) + 12) % 12;
-    const thumbCanGoDeep = pc === 0 || pc === 4 || pc === 5 || pc === 11;
-    const strikeY = (spec.isBlack ? C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT : C.WHITE_KEY_TOP_Y) - 0.06 + C.ACTIVE_TIP_Y_PAD[f];
-    const keyFrontLim = spec.isBlack ? blackFrontZ - 0.055 : C.KEY_FRONT_Z - 0.05;
-    const keyBackLim = spec.isBlack
-      ? C.KEY_BACK_Z + 0.08
-      : f === 1 && !thumbCanGoDeep
-        ? blackFrontZ + SIDE_CLIP_RZ[1] + 0.015
-        : C.KEY_BACK_Z + 0.24;
-    const strikeZ = spec.isBlack
-      ? zBias < 0
-        ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH * 0.24
-        : zBias > 0 || f === 1
-          ? blackFrontZ - 0.06
-          : C.KEY_BACK_Z + C.BLACK_KEY_DEPTH * 0.52
-      : zBias < 0
-        ? f === 1 && !thumbCanGoDeep
-          ? blackFrontZ + 0.03
-          : C.KEY_BACK_Z + 0.26
-        : zBias > 0
-          ? C.KEY_FRONT_Z - 0.07
-          : C.KEY_FRONT_Z + C.WHITE_STRIKE_Z_OFFSET[f];
-    const j0 = chain.restPosAligned[0];
-    const j0xW = j0.x * C.HAND_SCALE * spreadX;
-    const j0yW = j0.y * C.HAND_SCALE;
-    const j0zW = j0.z * C.HAND_SCALE;
-    const totalScene = chain.totalLen * C.HAND_SCALE;
-    const dy = strikeY - (palmY + j0yW);
-    const maxHoriz = Math.sqrt(Math.max(0.06, (totalScene * 0.94) * (totalScene * 0.94) - dy * dy));
-    const j0zWorld = palmZ + j0zW * cosY - j0xW * sinY;
-    const dzFront = Math.max(0.20, j0zWorld - keyFrontLim);
-    const dzBack = Math.max(0.26, j0zWorld - keyBackLim);
-    const dzNominal = THREE.MathUtils.clamp(j0zWorld - strikeZ, dzFront, Math.min(dzBack, maxHoriz * 0.94));
-    const dzForLen = Math.min(dzNominal, maxHoriz * 0.90);
-    const maxLatLen = Math.sqrt(Math.max(0.04, maxHoriz * maxHoriz - dzForLen * dzForLen));
-    const splayCap = C.ACTIVE_MAX_SPLAY_RAD[f] - (spec.isBlack ? 0.025 : 0.042);
-    const yawLo = Math.max(-1.26, chain.restYaw - splayCap);
-    const yawHi = Math.min(1.26, chain.restYaw + splayCap);
-    const minDx = Math.max(-maxLatLen, dzNominal * Math.tan(yawLo)) * spreadX;
-    const maxDx = Math.min(maxLatLen, dzNominal * Math.tan(yawHi)) * spreadX;
-    const localZ = j0zW - dzNominal;
-    const relMinX = (j0xW + minDx) * cosY + localZ * sinY;
-    const relMaxX = (j0xW + maxDx) * cosY + localZ * sinY;
-    const loN = spec.x - Math.max(relMinX, relMaxX);
-    const hiN = spec.x - Math.min(relMinX, relMaxX);
-    if (loN > loX) loX = loN;
-    if (hiN < hiX) hiX = hiN;
-  }
-  return { loX, hiX };
-}
-
-function computeMaxAllowedPalmZAudit(state, keySpecs, C) {
-  if (state.activeNotes.length === 0) return Infinity;
-  let maxZ = Infinity;
-  const cosY = Math.cos(state.targetYaw);
-  const sinY = Math.sin(state.targetYaw);
-  for (let i = 0; i < state.activeNotes.length; i++) {
-    const n = state.activeNotes[i];
-    const f = n.finger;
-    const ch = state.rig.chains[f - 1];
-    const spec = keySpecs[n.midi];
-    const keyFrontLim = spec.isBlack ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH - 0.065 : C.KEY_FRONT_Z - 0.055;
-    const strikeY = (spec.isBlack ? C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT : C.WHITE_KEY_TOP_Y) - 0.06 + C.ACTIVE_TIP_Y_PAD[f];
-    const j0 = ch.restPosAligned[0];
-    const j0xLocal = j0.x * C.HAND_SCALE * state.spreadX;
-    const j0zLocal = j0.z * C.HAND_SCALE;
-    const j0xW = state.targetPalmX + j0xLocal * cosY + j0zLocal * sinY;
-    const j0yW = state.targetPalmY + j0.y * C.HAND_SCALE;
-    const dx = (spec.x - j0xW) / state.spreadX;
-    const dy = strikeY - j0yW;
-    const maxR = ch.totalLen * C.HAND_SCALE * 0.945;
-    const maxDz = Math.sqrt(Math.max(0.04, maxR * maxR - dx * dx - dy * dy));
-    const allowedZ = keyFrontLim - (j0zLocal * cosY - j0xLocal * sinY) + maxDz;
-    if (allowedZ < maxZ) maxZ = allowedZ;
-  }
-  return maxZ;
-}
-
-function computeMinAllowedPalmZAudit(state, keySpecs, C, reachOnly = false) {
-  if (state.activeNotes.length === 0) return C.KEY_BACK_Z + 0.85;
-  let minZ = C.KEY_BACK_Z + 0.85;
-  const cosY = Math.cos(state.targetYaw);
-  const sinY = Math.sin(state.targetYaw);
-  for (let i = 0; i < state.activeNotes.length; i++) {
-    const n = state.activeNotes[i];
-    const f = n.finger;
-    const ch = state.rig.chains[f - 1];
-    const spec = keySpecs[n.midi];
-    const pc = ((n.midi % 12) + 12) % 12;
-    const thumbCanGoDeep = pc === 0 || pc === 4 || pc === 5 || pc === 11;
-    const keyBackLim = spec.isBlack
-      ? C.KEY_BACK_Z + 0.13
-      : f === 1 && !thumbCanGoDeep
-        ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + SIDE_CLIP_RZ[1] + 0.015
-        : C.KEY_BACK_Z + 0.24;
-    const strikeY = (spec.isBlack ? C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT : C.WHITE_KEY_TOP_Y) - 0.06 + C.ACTIVE_TIP_Y_PAD[f];
-    const j0 = ch.restPosAligned[0];
-    const j0xLocal = j0.x * C.HAND_SCALE * state.spreadX;
-    const j0zLocal = j0.z * C.HAND_SCALE;
-    const j0xW = state.targetPalmX + j0xLocal * cosY + j0zLocal * sinY;
-    const dy = strikeY - (state.targetPalmY + j0.y * C.HAND_SCALE);
-    const totalScene = ch.totalLen * C.HAND_SCALE;
-    const minR = totalScene * (ch.isThumb ? 0.80 : 0.72);
-    const minDzHard = spec.isBlack ? 0.36 : 0.28;
-    const minDzReach = Math.max(minDzHard, Math.sqrt(Math.max(0.04, minR * minR - dy * dy)));
-    let needDz = minDzReach;
-    if (!reachOnly) {
-      const dxLocal = ((spec.x - j0xW) * cosY) / state.spreadX;
-      const splayCap = C.ACTIVE_MAX_SPLAY_RAD[f] - 0.025;
-      const yawLo = Math.max(-1.24, ch.restYaw - splayCap);
-      const yawHi = Math.min(1.24, ch.restYaw + splayCap);
-      let minDzSplay = 0;
-      if (dxLocal > 0.015 && yawHi > 0.06) {
-        minDzSplay = dxLocal / Math.tan(yawHi);
-      } else if (dxLocal < -0.015 && yawLo < -0.06) {
-        minDzSplay = (-dxLocal) / Math.tan(-yawLo);
-      }
-      const maxDzCap = Math.sqrt(Math.max(0.04, (totalScene * 0.88) * (totalScene * 0.88) - dy * dy));
-      needDz = Math.max(minDzReach, Math.min(maxDzCap, minDzSplay));
-    }
-    const floorZ = keyBackLim - (j0zLocal * cosY - j0xLocal * sinY) + needDz;
-    if (floorZ > minZ) minZ = floorZ;
-  }
-  return minZ;
-}
-
-function computeMaxSafePalmYAudit(state, keySpecs, C, zBias = 0) {
-  if (state.activeNotes.length === 0) return C.WHITE_KEY_TOP_Y + 1.25;
-  let maxY = C.WHITE_KEY_TOP_Y + 1.18;
-  const cosY = Math.cos(state.targetYaw);
-  const sinY = Math.sin(state.targetYaw);
-  const blackFrontZ = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH;
-  for (let i = 0; i < state.activeNotes.length; i++) {
-    const n = state.activeNotes[i];
-    const f = n.finger;
-    const ch = state.rig.chains[f - 1];
-    const spec = keySpecs[n.midi];
-    const pc = ((n.midi % 12) + 12) % 12;
-    const thumbCanGoDeep = pc === 0 || pc === 4 || pc === 5 || pc === 11;
-    const j0 = ch.restPosAligned[0];
-    const j0x = state.targetPalmX + j0.x * C.HAND_SCALE * state.spreadX * cosY + j0.z * C.HAND_SCALE * sinY;
-    const j0z = state.targetPalmZ - j0.x * C.HAND_SCALE * state.spreadX * sinY + j0.z * C.HAND_SCALE * cosY;
-    const keyFrontLim = spec.isBlack ? blackFrontZ - 0.075 : C.KEY_FRONT_Z - 0.05;
-    const keyBackLim = spec.isBlack
-      ? C.KEY_BACK_Z + 0.13
-      : f === 1 && !thumbCanGoDeep
-        ? blackFrontZ + SIDE_CLIP_RZ[1] + 0.01
-        : C.KEY_BACK_Z + 0.24;
-    const nominalZ = spec.isBlack
-      ? f === 1
-        ? blackFrontZ - 0.07
-        : C.KEY_BACK_Z + C.BLACK_KEY_DEPTH * 0.52
-      : C.KEY_FRONT_Z + C.WHITE_STRIKE_Z_OFFSET[f];
-    const solvedZ = state.strikeY[f] > 0 ? state.targetZ[f] : nominalZ;
-    const estZ =
-      zBias < 0
-        ? Math.max(keyBackLim, Math.min(keyFrontLim, j0z - 0.48))
-        : zBias > 0
-          ? Math.max(keyBackLim, Math.min(keyFrontLim, keyFrontLim - 0.04))
-          : THREE.MathUtils.clamp(solvedZ, keyBackLim, keyFrontLim);
-    const dWx = spec.x - j0x;
-    const dWz = estZ - j0z;
-    const dx = (dWx * cosY - dWz * sinY) / state.spreadX;
-    const dz = dWx * sinY + dWz * cosY;
-    const horizSq = dx * dx + dz * dz;
-    const maxR = ch.totalLen * C.HAND_SCALE * 0.945;
-    const baseStrikeY =
-      state.strikeY[f] > 0
-        ? state.strikeY[f]
-        : (spec.isBlack ? C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT : C.WHITE_KEY_TOP_Y) - 0.085;
-    if (horizSq >= maxR * maxR - 0.01) {
-      maxY = Math.min(maxY, C.WHITE_KEY_TOP_Y + (C.PALM_MIN_Y_OFFSET || 0.37));
-    } else {
-      const allowDy = Math.sqrt(maxR * maxR - horizSq);
-      const capY = baseStrikeY + C.ACTIVE_TIP_Y_PAD[f] + allowDy - j0.y * C.HAND_SCALE;
-      if (capY < maxY) maxY = capY;
-    }
-  }
-  return Math.max(C.WHITE_KEY_TOP_Y + (C.PALM_MIN_Y_OFFSET || 0.37), maxY);
-}
-
-function refineActivePalmForSplayConesAudit(state, keySpecs, C) {
-  if (!C.hasSplayConeRefine || state.activeNotes.length === 0) return;
-  let spread = state.spreadX;
-  let yaw = state.targetYaw;
-  let cone = computeSplayConeIntervalAudit(state, spread, yaw, state.targetPalmZ, keySpecs, C, state.targetPalmY);
-  if (cone.loX > cone.hiX && spread < C.MAX_TRANSFER_SPREAD) {
-    const widened = computeSplayConeIntervalAudit(state, C.MAX_TRANSFER_SPREAD, yaw, state.targetPalmZ, keySpecs, C, state.targetPalmY);
-    if (widened.loX - widened.hiX < cone.loX - cone.hiX) {
-      spread = C.MAX_TRANSFER_SPREAD;
-      cone = widened;
-    }
-  }
-  if (cone.loX > cone.hiX) {
-    let bestGap = cone.loX - cone.hiX;
-    let bestYaw = yaw;
-    let bestCone = cone;
-    for (let k = -6; k <= 6; k++) {
-      const candYaw = k * 0.04;
-      const c = computeSplayConeIntervalAudit(state, spread, candYaw, state.targetPalmZ, keySpecs, C, state.targetPalmY);
-      const gap = Math.max(0, c.loX - c.hiX);
-      if (
-        gap < bestGap - 1e-4 ||
-        (gap <= 1e-4 && bestGap <= 1e-4 && Math.abs(candYaw - yaw) < Math.abs(bestYaw - yaw))
-      ) {
-        bestGap = gap;
-        bestYaw = candYaw;
-        bestCone = c;
-      }
-    }
-    yaw = bestYaw;
-    cone = bestCone;
-  }
-  state.spreadX = spread;
-  state.targetYaw = yaw;
-  state.targetPalmX = cone.loX <= cone.hiX ? THREE.MathUtils.clamp(state.targetPalmX, cone.loX, cone.hiX) : 0.5 * (cone.loX + cone.hiX);
-  const maxZ = computeMaxAllowedPalmZAudit(state, keySpecs, C);
-  if (state.targetPalmZ > maxZ) {
-    state.targetPalmZ = maxZ;
-    const cone2 = computeSplayConeIntervalAudit(state, state.spreadX, state.targetYaw, state.targetPalmZ, keySpecs, C, state.targetPalmY);
-    if (cone2.loX <= cone2.hiX) {
-      state.targetPalmX = THREE.MathUtils.clamp(state.targetPalmX, cone2.loX, cone2.hiX);
-    }
-  }
-  const maxSafeY = computeMaxSafePalmYAudit(state, keySpecs, C, 0);
-  if (state.targetPalmY > maxSafeY) {
-    state.targetPalmY = maxSafeY;
-  }
-}
-
-function refineActiveWhiteKeyAlleyAudit(state, f, keySpecs, physKey, C, allowApronJump = true) {
-  if (!C.hasWhiteAlleyRefine) return;
-  const an = state.activeByFinger[f];
-  if (!an) return;
-  const spec = keySpecs[an.midi];
-  if (spec.isBlack) return;
-  const chain = state.rig.chains[f - 1];
-  const rX = SIDE_CLIP_RX[f];
-  const rZ = SIDE_CLIP_RZ[f];
-  const whiteApronMinZ = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + 0.145;
-  const maxShiftX = C.WHITE_KEY_PITCH * 0.25;
-  const scaleX = C.HAND_SCALE * state.spreadX;
-  const invScaleX = 1 / scaleX;
-
-  let targetX = state.tipW[f].x;
-  const targetY = state.strikeY[f] + C.ACTIVE_TIP_Y_PAD[f];
-  let targetZ = state.tipW[f].z;
-
-  setPalmTransform(state);
-  const solveAt = (tx, tz) => {
-    _sepTargetW.set(tx, targetY, tz);
-    _sepTargetLocal.copy(_sepTargetW).sub(_palmCenter).applyQuaternion(_invPalmQuat);
-    _sepTargetLocal.x *= invScaleX;
-    _sepTargetLocal.y *= C.INV_HAND_SCALE;
-    _sepTargetLocal.z *= C.INV_HAND_SCALE;
-    state.ikInfo[f] = solveFingerChainLocal(
-      chain,
-      _sepTargetLocal,
-      true,
-      false,
-      state,
-      C,
-      state.j0W[f],
-      state.j1W[f],
-      state.j2W[f],
-      state.tipW[f],
-    );
-    state.targetZ[f] = state.tipW[f].z;
-  };
-  const measureAll = () => {
-    const hitT = measureBlackKeySidePenAudit(state.tipW[f].x, state.tipW[f].y, state.tipW[f].z, rX, FINGER_TIP_SKIN_RADIUS[f] * 0.85, rZ, physKey, C);
-    const hit2 = measureBlackKeySidePenAudit(state.j2W[f].x, state.j2W[f].y, state.j2W[f].z, rX, FINGER_J2_SKIN_RADIUS[f] * 0.85, rZ * 0.85, physKey, C);
-    const hit1 = measureBlackKeySidePenAudit(state.j1W[f].x, state.j1W[f].y, state.j1W[f].z, rX * 1.1, FINGER_J1_SKIN_RADIUS[f] * 0.85, rZ * 0.85, physKey, C);
-    const valid =
-      Math.abs(state.tipW[f].x - spec.x) <= C.WHITE_KEY_PITCH * 0.27 &&
-      Math.abs(state.tipW[f].y - targetY) <= 0.015 &&
-      state.tipW[f].z >= C.KEY_BACK_Z + 0.14 &&
-      state.tipW[f].z <= C.KEY_FRONT_Z - 0.03;
-    return { hitT, hit2, hit1, worstPen: valid ? Math.max(hitT.pen, hit2.pen, hit1.pen) : 9.9 };
-  };
-
-  let cur = measureAll();
-  if (cur.worstPen <= 0.0114) return;
-  let bestPen = cur.worstPen;
-  let bestX = targetX;
-  let bestZ = targetZ;
-
-  const candZs = [];
-  if (allowApronJump) {
-    if (f === 1) candZs.push(C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + SIDE_CLIP_RZ[1] + 0.02);
-    candZs.push(
-      C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + rZ + 0.015,
-      C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + rZ + 0.06,
-      whiteApronMinZ + 0.05,
-    );
-  }
-  const maxFwdZ = allowApronJump ? C.KEY_FRONT_Z - 0.05 : C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + 0.04;
-  candZs.push(
-    targetZ,
-    Math.min(maxFwdZ, targetZ + 0.06),
-    Math.min(maxFwdZ, targetZ + 0.14),
-    Math.min(maxFwdZ, targetZ + 0.22),
-    Math.min(maxFwdZ, targetZ + 0.30),
-    Math.min(maxFwdZ, targetZ + 0.38),
-    Math.max(C.KEY_BACK_Z + 0.24, targetZ - 0.03),
-    Math.max(C.KEY_BACK_Z + 0.24, targetZ - 0.07),
-    Math.max(C.KEY_BACK_Z + 0.24, targetZ - 0.12),
-    Math.max(C.KEY_BACK_Z + 0.24, targetZ - 0.18),
-    Math.max(C.KEY_BACK_Z + 0.24, targetZ - 0.25),
-    Math.max(C.KEY_BACK_Z + 0.24, targetZ - 0.33),
-  );
-
-  for (let zi = 0; zi < candZs.length; zi++) {
-    const zTry = candZs[zi];
-    let xTry = targetX;
-    solveAt(xTry, zTry);
-    cur = measureAll();
-    if (cur.worstPen < bestPen) {
-      bestPen = cur.worstPen;
-      bestX = xTry;
-      bestZ = zTry;
-      if (bestPen <= 0.0114) return;
-    }
-    if (cur.worstPen > 5.0) continue;
-    for (let sub = 0; sub < 6; sub++) {
-      const { hitT, hit2, hit1 } = cur;
-      let errX = 0;
-      if (hitT.hasBothWalls || hit2.hasBothWalls) {
-        const alleyCenter = hitT.pen >= hit2.pen ? hitT.targetX : hit2.targetX;
-        if (hitT.pen > 0.0112 && hit2.pen > 0.0112) {
-          errX = alleyCenter - 0.5 * (state.tipW[f].x + state.j2W[f].x);
-        } else if (hit2.pen > hitT.pen) {
-          errX = alleyCenter - state.j2W[f].x;
-        } else {
-          errX = alleyCenter - state.tipW[f].x;
-        }
-        if (sub >= 2) errX *= 0.65;
-      } else {
-        const refHit = hit2.pen >= hitT.pen && hit2.pen >= hit1.pen ? hit2 : hitT.pen >= hit1.pen ? hitT : hit1;
-        const refX = hit2.pen >= hitT.pen && hit2.pen >= hit1.pen ? state.j2W[f].x : hitT.pen >= hit1.pen ? state.tipW[f].x : state.j1W[f].x;
-        errX = refHit.targetX - refX;
-      }
-      if (Math.abs(errX) < 1e-4) break;
-      xTry = THREE.MathUtils.clamp(xTry + errX, spec.x - maxShiftX, spec.x + maxShiftX);
-      solveAt(xTry, zTry);
-      cur = measureAll();
-      if (cur.worstPen < bestPen) {
-        bestPen = cur.worstPen;
-        bestX = xTry;
-        bestZ = zTry;
-        if (bestPen <= 0.0114) return;
-      }
-      if (cur.worstPen > 5.0) break;
-    }
-  }
-  // A clamped joint may not follow the wall normal. Search the remaining
-  // white-key width at the candidate depths before accepting a collision.
-  if (bestPen > 0.0114) {
-    for (const z of candZs) {
-      for (const fraction of [0, 0.5, -0.5, 1, -1]) {
-        const x = spec.x + fraction * maxShiftX;
-        solveAt(x, z);
-        cur = measureAll();
-        if (cur.worstPen < bestPen) {
-          bestPen = cur.worstPen;
-          bestX = x;
-          bestZ = z;
-          if (bestPen <= 0.0114) return;
-        }
-      }
-    }
-  }
-  if (bestPen > 5 || cur.worstPen > bestPen + 1e-5) {
-    solveAt(bestX, bestZ);
-  }
-}
-
-function runInterFingerSeparationAudit(state, otherState, keySpecs, C, getKeySurfaceHeightAt) {
-  if (!C.hasInterFingerSep) return;
-  const rig = state.rig;
-  const sign = rig.sign;
-  const scaleX = C.HAND_SCALE * state.spreadX;
-  const invScaleX = 1 / scaleX;
-  const minAdjTipGap = C.WHITE_KEY_PITCH * 0.62;
-  const isTrueCrossing =
-    !!otherState &&
-    state.hasActive &&
-    otherState.hasActive &&
-    (sign === -1
-      ? state.activeMeanX > otherState.activeMeanX + C.CROSSING_TRIGGER_GAP_X
-      : otherState.activeMeanX > state.activeMeanX + C.CROSSING_TRIGGER_GAP_X);
-
-  let oppBoundX = sign === -1 ? Infinity : -Infinity;
-  if (otherState && otherState.hasPose && !isTrueCrossing) {
-    if (otherState.hasActive) {
-      let extX = sign === -1 ? Infinity : -Infinity;
-      for (let k = 0; k < otherState.activeNotes.length; k++) {
-        const kx = keySpecs[otherState.activeNotes[k].midi].x;
-        if (sign === -1 ? kx < extX : kx > extX) extX = kx;
-      }
-      const palmEdge = otherState.targetPalmX + sign * 0.66 * otherState.spreadX;
-      oppBoundX = sign === -1 ? Math.min(extX - 0.24, palmEdge) : Math.max(extX + 0.24, palmEdge);
-    } else {
-      oppBoundX = otherState.targetPalmX + sign * 0.66 * otherState.spreadX;
-    }
-  }
-
-  const resolveIdleWorld = (f, worldPt, maxSplay) => {
-    const chain = rig.chains[f - 1];
-    const prevInfo = state.ikInfo[f];
-    let loBound = -Infinity;
-    let hiBound = Infinity;
-    const startK = f === 1 ? 1 : state.hasCrossover ? 2 : 1;
-    for (let k = f - 1; k >= startK; k--) {
-      if (state.activeByFinger[k]) {
-        const bx = state.tipW[k].x + sign * 0.05;
-        if (sign === 1) loBound = Math.max(loBound, bx);
-        else hiBound = Math.min(hiBound, bx);
-        break;
-      }
-    }
-    for (let k = f + 1; k <= 5; k++) {
-      if (state.activeByFinger[k]) {
-        if (f === 1 && state.hasCrossover) break;
-        const bx = state.tipW[k].x - sign * 0.05;
-        if (sign === 1) hiBound = Math.min(hiBound, bx);
-        else loBound = Math.max(loBound, bx);
-        break;
-      }
-    }
-    if (loBound <= hiBound) {
-      worldPt.x = THREE.MathUtils.clamp(worldPt.x, loBound, hiBound);
-    } else if (Number.isFinite(loBound) && Number.isFinite(hiBound)) {
-      worldPt.x = 0.5 * (loBound + hiBound);
-    }
-    setPalmTransform(state);
-    _sepTargetLocal.copy(worldPt).sub(_palmCenter).applyQuaternion(_invPalmQuat);
-    _sepTargetLocal.x *= invScaleX;
-    _sepTargetLocal.y *= C.INV_HAND_SCALE;
-    _sepTargetLocal.z *= C.INV_HAND_SCALE;
-    const newInfo = solveIdleTargetToWorld(
-      rig,
-      chain,
-      state,
-      _sepTargetLocal,
-      prevInfo?.hoverMargin ?? C.IDLE_HOVER_MARGIN,
-      !!state.upcomingByFinger[f],
-      C,
-      getKeySurfaceHeightAt,
-      state.j0W[f],
-      state.j1W[f],
-      state.j2W[f],
-      state.tipW[f],
-      maxSplay,
-    );
-    newInfo.isPreparing = prevInfo?.isPreparing ?? false;
-    newInfo.hoverMargin = prevInfo?.hoverMargin ?? C.IDLE_HOVER_MARGIN;
-    state.ikInfo[f] = newInfo;
-  };
-
-  const sandwiched = [false, false, false, false, false, false];
-  if (C.hasSplayConeRefine) {
-    for (let f = 2; f <= 4; f++) {
-      if (state.activeByFinger[f]) continue;
-      let loF = -1;
-      for (let k = f - 1; k >= (state.hasCrossover ? 2 : 1); k--) {
-        if (state.activeByFinger[k]) { loF = k; break; }
-      }
-      let hiF = -1;
-      for (let k = f + 1; k <= 5; k++) {
-        if (state.activeByFinger[k]) { hiF = k; break; }
-      }
-      if (loF > 0 && hiF > 0) {
-        const slots = hiF - loF;
-        const totalGap = (state.tipW[hiF].x - state.tipW[loF].x) * sign;
-        if (totalGap < slots * (minAdjTipGap + 0.03)) sandwiched[f] = true;
-      }
-    }
-  }
-
-  for (let iter = 0; iter < 5; iter++) {
-    if (Number.isFinite(oppBoundX)) {
-      for (let f = 1; f <= 5; f++) {
-        if (state.activeByFinger[f] || sandwiched[f]) continue;
-        const overTip = (state.tipW[f].x - oppBoundX) * (-sign);
-        const overJ2 = (state.j2W[f].x - oppBoundX) * (-sign);
-        const over = Math.max(overTip, overJ2);
-        if (over > 0) {
-          _sepTargetW.copy(state.tipW[f]);
-          const maxOutX = f < 5 ? state.tipW[f + 1].x - sign * (minAdjTipGap + 0.02) : sign * 1e6;
-          const wantX = _sepTargetW.x + sign * (over + 0.05);
-          const clampedX = sign === 1 ? Math.min(wantX, maxOutX) : Math.max(wantX, maxOutX);
-          const blocked = Math.abs(wantX - clampedX) > 1e-3;
-          _sepTargetW.x = clampedX;
-          _sepTargetW.z += Math.min(0.14, over * 0.45 + (blocked ? 0.06 : 0));
-          _sepTargetW.y += Math.min(0.24, over * 0.65 + (blocked ? 0.14 : 0));
-          resolveIdleWorld(f, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[f] - 0.02);
-        }
-      }
-    }
-
-    if (C.hasSplayConeRefine) {
-      for (let f = 2; f <= 4; f++) {
-        if (state.activeByFinger[f]) continue;
-        let loF = -1;
-        for (let k = f - 1; k >= (state.hasCrossover ? 2 : 1); k--) {
-          if (state.activeByFinger[k]) { loF = k; break; }
-        }
-        let hiF = -1;
-        for (let k = f + 1; k <= 5; k++) {
-          if (state.activeByFinger[k]) { hiF = k; break; }
-        }
-        if (loF > 0 && hiF > 0) {
-          const slots = hiF - loF;
-          const totalGap = (state.tipW[hiF].x - state.tipW[loF].x) * sign;
-          if (totalGap < slots * (minAdjTipGap + 0.02)) {
-            const relIdx = f - loF;
-            const frac = slots === 3 ? (relIdx === 1 ? 0.28 : 0.58) : relIdx / slots;
-            _sepTargetW.copy(state.tipW[f]);
-            _sepTargetW.x = state.tipW[loF].x + (state.tipW[hiF].x - state.tipW[loF].x) * frac;
-            if (slots >= 3) {
-              const extendForward = f === 3 || (f === 2 && hiF === 5);
-              if (extendForward) {
-                const surfLow = getKeySurfaceHeightAt(
-                  _sepTargetW.x,
-                  Math.min(state.tipW[loF].z, state.tipW[hiF].z) - 0.18,
-                  FINGER_FOOTPRINT_RX[f],
-                  FINGER_FOOTPRINT_RZ[f],
-                );
-                _sepTargetW.y = Math.max(
-                  (surfLow > 0 ? surfLow : C.WHITE_KEY_TOP_Y) + FINGER_TIP_SKIN_RADIUS[f] + 0.04,
-                  Math.min(state.tipW[loF].y, state.tipW[hiF].y) + 0.24,
-                );
-                _sepTargetW.z = Math.min(state.tipW[loF].z, state.tipW[hiF].z) - 0.22;
-              } else {
-                _sepTargetW.y = Math.max(state.tipW[loF].y, state.tipW[hiF].y) + 0.44;
-                _sepTargetW.z = Math.max(state.tipW[loF].z, state.tipW[hiF].z) + 0.14;
-              }
-            } else {
-              _sepTargetW.y = Math.max(_sepTargetW.y, Math.max(state.tipW[loF].y, state.tipW[hiF].y) + 0.36);
-              _sepTargetW.z = Math.min(state.tipW[loF].z, state.tipW[hiF].z) - 0.10;
-            }
-            resolveIdleWorld(f, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[f] - 0.02);
-          }
-        }
-      }
-    }
-
-    for (let f = 2; f <= 4; f++) {
-      if (sandwiched[f] || sandwiched[f + 1]) continue;
-      const actA = !!state.activeByFinger[f];
-      const actB = !!state.activeByFinger[f + 1];
-      const tipGap = (state.tipW[f + 1].x - state.tipW[f].x) * sign;
-      const j2Gap = (state.j2W[f + 1].x - state.j2W[f].x) * sign;
-      const j1Gap = (state.j1W[f + 1].x - state.j1W[f].x) * sign;
-      const minTipNeed = Math.max(minAdjTipGap, PHALANX_CAPSULE_R[f][2] + PHALANX_CAPSULE_R[f + 1][2] + 0.020);
-      const minJ2Need = PHALANX_CAPSULE_R[f][1] + PHALANX_CAPSULE_R[f + 1][1] + 0.016;
-      const maxDef = Math.max(minTipNeed - tipGap, (minJ2Need - j2Gap) * 1.15, (0.06 - j1Gap) * 1.3);
-      if (maxDef <= 1e-4) continue;
-      if (actA && !actB) {
-        _sepTargetW.copy(state.tipW[f + 1]);
-        _sepTargetW.x += sign * (maxDef + 0.03);
-        if (tipGap < minTipNeed * 0.85) _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[f].y + 0.24);
-        resolveIdleWorld(f + 1, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[f + 1] - 0.02);
-      } else if (!actA && actB) {
-        _sepTargetW.copy(state.tipW[f]);
-        _sepTargetW.x -= sign * (maxDef + 0.03);
-        if (tipGap < minTipNeed * 0.85) _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[f + 1].y + 0.24);
-        resolveIdleWorld(f, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[f] - 0.02);
-      } else if (!actA && !actB) {
-        const half = maxDef * 0.55 + 0.012;
-        _sepTargetW.copy(state.tipW[f]);
-        _sepTargetW.x -= sign * half;
-        resolveIdleWorld(f, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[f] - 0.02);
-        _sepTargetW.copy(state.tipW[f + 1]);
-        _sepTargetW.x += sign * half;
-        resolveIdleWorld(f + 1, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[f + 1] - 0.02);
-      }
-    }
-
-    for (let f = 4; f >= 2; f--) {
-      if (sandwiched[f] || sandwiched[f + 1]) continue;
-      const actA = !!state.activeByFinger[f];
-      const actB = !!state.activeByFinger[f + 1];
-      const tipGap = (state.tipW[f + 1].x - state.tipW[f].x) * sign;
-      const j2Gap = (state.j2W[f + 1].x - state.j2W[f].x) * sign;
-      const minTipNeed = Math.max(minAdjTipGap, PHALANX_CAPSULE_R[f][2] + PHALANX_CAPSULE_R[f + 1][2] + 0.020);
-      const minJ2Need = PHALANX_CAPSULE_R[f][1] + PHALANX_CAPSULE_R[f + 1][1] + 0.016;
-      const maxDef = Math.max(minTipNeed - tipGap, (minJ2Need - j2Gap) * 1.15);
-      if (maxDef <= 1e-4) continue;
-      if (!actA && actB) {
-        _sepTargetW.copy(state.tipW[f]);
-        _sepTargetW.x -= sign * (maxDef + 0.03);
-        if (tipGap < minTipNeed * 0.85) _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[f + 1].y + 0.24);
-        resolveIdleWorld(f, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[f] - 0.02);
-      } else if (actA && !actB) {
-        _sepTargetW.copy(state.tipW[f + 1]);
-        _sepTargetW.x += sign * (maxDef + 0.03);
-        if (tipGap < minTipNeed * 0.85) _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[f].y + 0.24);
-        resolveIdleWorld(f + 1, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[f + 1] - 0.02);
-      } else if (!actA && !actB) {
-        const half = maxDef * 0.55 + 0.012;
-        _sepTargetW.copy(state.tipW[f]);
-        _sepTargetW.x -= sign * half;
-        resolveIdleWorld(f, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[f] - 0.02);
-        _sepTargetW.copy(state.tipW[f + 1]);
-        _sepTargetW.x += sign * half;
-        resolveIdleWorld(f + 1, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[f + 1] - 0.02);
-      }
-    }
-
-    if (!state.hasCrossover) {
-      for (let k = 2; k <= 5; k++) {
-        const tGap = (state.tipW[k].x - state.tipW[1].x) * sign;
-        const j2Gap = (state.j2W[k].x - state.j2W[1].x) * sign;
-        const need1k = k === 2 ? Math.max(minAdjTipGap, PHALANX_CAPSULE_R[1][2] + PHALANX_CAPSULE_R[2][2] + 0.024) : 0.08;
-        const def1k = Math.max(need1k - tGap, (k === 2 ? 0.20 : 0.06) - j2Gap);
-        if (def1k <= 1e-4) continue;
-        if (!state.activeByFinger[1]) {
-          _sepTargetW.copy(state.tipW[1]);
-          _sepTargetW.x -= sign * (def1k + 0.035);
-          _sepTargetW.z += 0.05;
-          if (j2Gap < 0) _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[k].y + 0.20);
-          resolveIdleWorld(1, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[1] - 0.04);
-          if (!state.activeByFinger[k] && (state.j2W[k].x - state.j2W[1].x) * sign < 0.04) {
-            const remJ2 = 0.06 - (state.j2W[k].x - state.j2W[1].x) * sign;
-            _sepTargetW.copy(state.tipW[k]);
-            _sepTargetW.x += sign * remJ2;
-            _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[1].y + 0.22);
-            resolveIdleWorld(k, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[k] - 0.02);
-          }
-        } else if (!state.activeByFinger[k]) {
-          _sepTargetW.copy(state.tipW[k]);
-          const outerLim = k < 5 && state.activeByFinger[k + 1] ? state.tipW[k + 1].x - sign * 0.04 : sign * 1e6;
-          const wantX = _sepTargetW.x + sign * (def1k + 0.035);
-          _sepTargetW.x = sign === 1 ? Math.min(wantX, outerLim) : Math.max(wantX, outerLim);
-          _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[1].y + 0.25);
-          resolveIdleWorld(k, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[k] - 0.02);
-        }
-      }
-    } else if (!state.activeByFinger[1] && !state.activeByFinger[2]) {
-      const j2Gap = (state.j2W[2].x - state.j2W[1].x) * sign;
-      if (j2Gap < -0.015 && state.j2W[2].y - state.tipW[1].y < 0.06) {
-        _sepTargetW.copy(state.tipW[2]);
-        _sepTargetW.y = Math.max(_sepTargetW.y, state.tipW[1].y + 0.20);
-        resolveIdleWorld(2, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[2] - 0.02);
-      }
-    }
-
-    for (let fA = 1; fA <= 4; fA++) {
-      for (let fB = fA + 1; fB <= 5; fB++) {
-        const actA = !!state.activeByFinger[fA];
-        const actB = !!state.activeByFinger[fB];
-        if (actA && actB) continue;
-        const rA = PHALANX_CAPSULE_R[fA];
-        const rB = PHALANX_CAPSULE_R[fB];
-        const adj = fB === fA + 1;
-        const d11 = segSegDist3D(state.j1W[fA], state.j2W[fA], state.j1W[fB], state.j2W[fB]);
-        const d22 = segSegDist3D(state.j2W[fA], state.tipW[fA], state.j2W[fB], state.tipW[fB]);
-        const d12 = segSegDist3D(state.j1W[fA], state.j2W[fA], state.j2W[fB], state.tipW[fB]);
-        const d21 = segSegDist3D(state.j2W[fA], state.tipW[fA], state.j1W[fB], state.j2W[fB]);
-        let pen = Math.max(
-          rA[1] + rB[1] + 0.014 - d11,
-          rA[2] + rB[2] + 0.014 - d22,
-          rA[1] + rB[2] + 0.014 - d12,
-          rA[2] + rB[1] + 0.014 - d21,
-        );
-        _vecA.lerpVectors(state.j0W[fB], state.j1W[fB], adj ? 0.45 : 0.0);
-        const d10 = segSegDist3D(state.j1W[fA], state.j2W[fA], _vecA, state.j1W[fB]);
-        const d20 = segSegDist3D(state.j2W[fA], state.tipW[fA], _vecA, state.j1W[fB]);
-        pen = Math.max(pen, rA[1] + rB[0] + 0.014 - d10, rA[2] + rB[0] + 0.014 - d20);
-        if (!(fA === 1 && fB === 2)) {
-          _vecA.lerpVectors(state.j0W[fA], state.j1W[fA], adj ? 0.45 : 0.0);
-          const d01 = segSegDist3D(_vecA, state.j1W[fA], state.j1W[fB], state.j2W[fB]);
-          const d02 = segSegDist3D(_vecA, state.j1W[fA], state.j2W[fB], state.tipW[fB]);
-          pen = Math.max(pen, rA[0] + rB[1] + 0.014 - d01, rA[0] + rB[2] + 0.014 - d02);
-        }
-        const tipDx = Math.abs(state.tipW[fB].x - state.tipW[fA].x);
-        const tipDy = Math.abs(state.tipW[fB].y - state.tipW[fA].y);
-        const tipDz = Math.abs(state.tipW[fB].z - state.tipW[fA].z);
-        const crowded = tipDx < C.WHITE_KEY_PITCH * 0.58 && tipDy < 0.23 && tipDz < 0.36;
-        if (pen <= 1e-4 && !crowded) continue;
-        const liftY = Math.max(pen + 0.08, crowded ? 0.26 - tipDy + 0.02 : 0);
-        if (fA === 1 && !actA && pen > 0) {
-          _sepTargetW.copy(state.tipW[1]);
-          _sepTargetW.x -= sign * (pen + 0.05);
-          _sepTargetW.z += 0.04;
-          resolveIdleWorld(1, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[1] - 0.04);
-        } else if (!actA && !actB) {
-          const aIsForward = state.tipW[fA].z <= state.tipW[fB].z;
-          const fwdF = aIsForward ? fA : fB;
-          const bckF = aIsForward ? fB : fA;
-          const latStep = pen > 0 ? pen + 0.036 : 0.022;
-          const hitProx = rA[2] + rB[0] + 0.014 - d20 > 0 || rA[1] + rB[0] + 0.014 - d10 > 0;
-          _sepTargetW.copy(state.tipW[fwdF]);
-          if (!sandwiched[fwdF]) _sepTargetW.x += sign * (aIsForward ? -1 : 1) * latStep;
-          _sepTargetW.z -= 0.12;
-          resolveIdleWorld(fwdF, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[fwdF] - 0.02);
-          _sepTargetW.copy(state.tipW[bckF]);
-          if (!sandwiched[bckF]) _sepTargetW.x += sign * (aIsForward ? 1 : -1) * latStep;
-          _sepTargetW.y = Math.max(_sepTargetW.y + liftY, state.tipW[fwdF].y + 0.25);
-          if (!hitProx) _sepTargetW.z += 0.08;
-          resolveIdleWorld(bckF, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[bckF] - 0.02);
-          if (sandwiched[fA] && sandwiched[fB] && (state.tipW[fB].x - state.tipW[fA].x) * sign < 0.03) {
-            const midX = 0.5 * (state.tipW[fA].x + state.tipW[fB].x);
-            _sepTargetW.copy(state.tipW[fA]);
-            _sepTargetW.x = midX - sign * 0.03;
-            resolveIdleWorld(fA, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[fA] - 0.02);
-            _sepTargetW.copy(state.tipW[fB]);
-            _sepTargetW.x = midX + sign * 0.03;
-            resolveIdleWorld(fB, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[fB] - 0.02);
-          }
-        } else if (!actB) {
-          _sepTargetW.copy(state.tipW[fB]);
-          if (pen > 0) _sepTargetW.x += sign * (pen + (fA === 1 ? 0.060 : 0.030));
-          _sepTargetW.y = Math.max(_sepTargetW.y + liftY + (fA === 1 ? 0.20 : 0), state.tipW[fA].y + (fA === 1 ? 0.38 : 0.28));
-          if (fA === 1 && pen > 0) _sepTargetW.z -= 0.14;
-          else if (sandwiched[fB]) _sepTargetW.z -= 0.08;
-          resolveIdleWorld(fB, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[fB] - 0.02);
-        } else if (!actA) {
-          _sepTargetW.copy(state.tipW[fA]);
-          if (pen > 0) _sepTargetW.x -= sign * (pen + 0.030);
-          _sepTargetW.y = Math.max(_sepTargetW.y + liftY, state.tipW[fB].y + 0.26);
-          if (sandwiched[fA]) _sepTargetW.z -= 0.08;
-          resolveIdleWorld(fA, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[fA] - 0.02);
-        }
-      }
-    }
-
-    // 6. Final strict monotonic X order guard across all adjacent non-thumb pairs (including sandwiched)
-    for (let f = 2; f <= 4; f++) {
-      const fA = f;
-      const fB = f + 1;
-      const actA = !!state.activeByFinger[fA];
-      const actB = !!state.activeByFinger[fB];
-      const tipGap = (state.tipW[fB].x - state.tipW[fA].x) * sign;
-      if (tipGap >= 0.015) continue;
-      const fix = 0.025 - tipGap;
-      if (!actA && actB) {
-        _sepTargetW.copy(state.tipW[fA]);
-        _sepTargetW.x -= sign * fix;
-        _sepTargetW.z += 0.06;
-        resolveIdleWorld(fA, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[fA] - 0.02);
-      } else if (actA && !actB) {
-        _sepTargetW.copy(state.tipW[fB]);
-        _sepTargetW.x += sign * fix;
-        _sepTargetW.z += 0.06;
-        resolveIdleWorld(fB, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[fB] - 0.02);
-      } else if (!actA && !actB) {
-        const midX = 0.5 * (state.tipW[fA].x + state.tipW[fB].x);
-        _sepTargetW.copy(state.tipW[fA]);
-        _sepTargetW.x = midX - sign * 0.025;
-        resolveIdleWorld(fA, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[fA] - 0.02);
-        _sepTargetW.copy(state.tipW[fB]);
-        _sepTargetW.x = midX + sign * 0.025;
-        resolveIdleWorld(fB, _sepTargetW, C.ACTIVE_MAX_SPLAY_RAD[fB] - 0.02);
-      }
-    }
-  }
-}
-
-function updateStateBoundsAndSpheresAudit(state, C) {
-  const rig = state.rig;
-  setPalmTransform(state);
-  if (C.hasPalmUndersideFloor) {
-    let maxDef = 0;
-    for (let pi = 0; pi < PALM_UNDERSIDE_PTS.length; pi++) {
-      const pt = PALM_UNDERSIDE_PTS[pi];
-      _palmPtWorld.set(pt.x * rig.sign * state.spreadX, pt.y, pt.z).applyQuaternion(_palmQuat).add(_palmCenter);
-      const def = C.WHITE_KEY_TOP_Y + C.PALM_CLEARANCE_MARGIN - _palmPtWorld.y;
-      if (def > maxDef) maxDef = def;
-    }
-    if (maxDef > 0) {
-      state.targetPalmY += maxDef;
-      _palmCenter.y = state.targetPalmY;
-    }
-  }
-  let palmWorstY = Infinity;
-  for (let pi = 0; pi < PALM_UNDERSIDE_PTS.length; pi++) {
-    const pt = PALM_UNDERSIDE_PTS[pi];
-    _palmPtWorld.set(pt.x * rig.sign * state.spreadX, pt.y, pt.z).applyQuaternion(_palmQuat).add(_palmCenter);
-    if (_palmPtWorld.y < palmWorstY) palmWorstY = _palmPtWorld.y;
-  }
-  state.palmWorstY = palmWorstY;
-  state.palmQuat.copy(_palmQuat);
-  state.palmCenter.copy(_palmCenter);
-  let minX = Infinity;
-  let maxX = -Infinity;
-  for (let si = 0; si < PALM_COLLISION_SPHERES.length; si++) {
-    const sp = PALM_COLLISION_SPHERES[si];
-    const dst = state.palmSpheres[si];
-    dst.set(sp.x * rig.sign * state.spreadX, sp.y, sp.z).applyQuaternion(_palmQuat).add(_palmCenter);
-    if (dst.x - sp.r < minX) minX = dst.x - sp.r;
-    if (dst.x + sp.r > maxX) maxX = dst.x + sp.r;
-  }
-  for (let f = 1; f <= 5; f++) {
-    const tx = state.tipW[f].x;
-    const j0x = state.j0W[f].x;
-    if (tx - 0.12 < minX) minX = tx - 0.12;
-    if (tx + 0.12 > maxX) maxX = tx + 0.12;
-    if (j0x - 0.12 < minX) minX = j0x - 0.12;
-    if (j0x + 0.12 > maxX) maxX = j0x + 0.12;
-  }
-  state.minX = minX;
-  state.maxX = maxX;
-}
-
-function reSolveStateForPalmAudit(state, otherState, keySpecs, physKey, C, getKeySurfaceHeightAt, zBias = 0) {
-  const rig = state.rig;
-  if (state.hasActive) {
-    const minZReach = computeMinAllowedPalmZAudit(state, keySpecs, C, true);
-    const minZ = computeMinAllowedPalmZAudit(state, keySpecs, C, false);
-    const maxZ = computeMaxAllowedPalmZAudit(state, keySpecs, C);
-    if (minZ <= maxZ) {
-      state.targetPalmZ = THREE.MathUtils.clamp(state.targetPalmZ, minZ, maxZ);
-    } else {
-      state.targetPalmZ = Math.max(minZReach, Math.min(state.targetPalmZ, maxZ));
-    }
-    const maxSafeY = computeMaxSafePalmYAudit(state, keySpecs, C, zBias);
-    if (state.targetPalmY > maxSafeY) {
-      state.targetPalmY = maxSafeY;
-    }
-    const cone = computeSplayConeIntervalAudit(state, state.spreadX, state.targetYaw, state.targetPalmZ, keySpecs, C, state.targetPalmY, zBias);
-    if (cone.loX <= cone.hiX) {
-      state.targetPalmX = THREE.MathUtils.clamp(state.targetPalmX, cone.loX, cone.hiX);
-    } else {
-      state.targetPalmX = 0.5 * (cone.loX + cone.hiX);
-    }
-  }
-  let scaleX = C.HAND_SCALE * state.spreadX;
-  let invScaleX = 1 / scaleX;
-  const whiteApronMinZBase = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + 0.145;
-
-  const solveActiveFingersAudit = () => {
-    updateStateBoundsAndSpheresAudit(state, C);
-    setPalmTransform(state);
-    for (let f = 1; f <= 5; f++) {
-      const an = state.activeByFinger[f];
-      if (!an) continue;
-      const chain = rig.chains[f - 1];
-      const spec = keySpecs[an.midi];
-      let semitonePushX = 0;
-      let semitoneWhiteApron = false;
-      let semitoneBlackDeep = false;
-      let whiteAdjZShift = 0;
-      for (const adjF of [f - 1, f + 1]) {
-        if (adjF < 1 || adjF > 5) continue;
-        const adjNote = state.activeByFinger[adjF];
-        if (!adjNote) continue;
-        const adjSpec = keySpecs[adjNote.midi];
-        const dxAdj = spec.x - adjSpec.x;
-        if (adjNote.midi === an.midi) {
-          const ordDir = f > adjF ? rig.sign : -rig.sign;
-          semitonePushX += ordDir * 0.046;
-          whiteAdjZShift += f > adjF ? -0.16 : 0.14;
-        } else if (Math.abs(dxAdj) < 0.17 && spec.isBlack !== adjSpec.isBlack) {
-          const dir = dxAdj >= 0 ? 1 : -1;
-          if (!spec.isBlack) {
-            semitonePushX += dir * (adjF === 1 ? 0.056 : 0.048);
-            semitoneWhiteApron = true;
-          } else {
-            semitonePushX += dir * (f === 1 ? 0.046 : 0.032);
-            semitoneBlackDeep = true;
-          }
-        } else if (!spec.isBlack && !adjSpec.isBlack && Math.abs(dxAdj) <= C.WHITE_KEY_PITCH + 0.025) {
-          const dir = dxAdj >= 0 ? 1 : -1;
-          semitonePushX += dir * 0.022;
-          whiteAdjZShift += f === 3 ? -0.07 : f === 2 || f === 4 ? 0.07 : 0;
-        }
-      }
-      let sharedOtherKey = false;
-      if (otherState && otherState.hasActive) {
-        for (let k = 0; k < otherState.activeNotes.length; k++) {
-          if (otherState.activeNotes[k].midi === an.midi) {
-            sharedOtherKey = true;
-            semitonePushX += rig.sign * 0.052;
-            break;
-          }
-        }
-      }
-      semitonePushX = THREE.MathUtils.clamp(semitonePushX, -C.WHITE_KEY_PITCH * 0.24, C.WHITE_KEY_PITCH * 0.24);
-      const keyFrontLimit = spec.isBlack ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH - 0.075 : C.KEY_FRONT_Z - 0.05;
-      const pc = ((an.midi % 12) + 12) % 12;
-      const thumbCanGoDeep = pc === 0 || pc === 4 || pc === 5 || pc === 11;
-      const thumbSafeBackLim =
-        thumbCanGoDeep && zBias < 0
-          ? C.KEY_BACK_Z + 0.26
-          : sharedOtherKey && thumbCanGoDeep
-            ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + 0.03
-            : C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + SIDE_CLIP_RZ[1] + 0.015;
-      const apronMinZ = semitoneWhiteApron ? whiteApronMinZBase + 0.14 : whiteApronMinZBase;
-      const baseZ = spec.isBlack
-        ? zBias < 0 || semitoneBlackDeep
-          ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH * 0.26
-          : zBias > 0 || chain.isThumb
-            ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH - 0.08
-            : C.KEY_BACK_Z + C.BLACK_KEY_DEPTH * 0.52
-        : zBias < 0
-          ? chain.isThumb
-            ? thumbSafeBackLim
-            : C.KEY_BACK_Z + 0.26
-          : zBias > 0 || semitoneWhiteApron
-            ? C.KEY_FRONT_Z - 0.07
-            : THREE.MathUtils.clamp(C.KEY_FRONT_Z + C.WHITE_STRIKE_Z_OFFSET[f] + whiteAdjZShift, C.KEY_BACK_Z + 0.24, keyFrontLimit);
-      let curKeyZ = THREE.MathUtils.clamp(
-        baseZ,
-        spec.isBlack ? C.KEY_BACK_Z + 0.125 : chain.isThumb ? thumbSafeBackLim : C.KEY_BACK_Z + 0.24,
-        keyFrontLimit,
-      );
-      _sepTargetW.set(spec.x + semitonePushX, state.strikeY[f] + C.ACTIVE_TIP_Y_PAD[f], curKeyZ);
-      _sepTargetLocal.copy(_sepTargetW).sub(_palmCenter).applyQuaternion(_invPalmQuat);
-      _sepTargetLocal.x *= invScaleX;
-      _sepTargetLocal.y *= C.INV_HAND_SCALE;
-      _sepTargetLocal.z *= C.INV_HAND_SCALE;
-
-      const j0Aligned = chain.restPosAligned[0];
-      _vecA.subVectors(_sepTargetLocal, j0Aligned);
-      const totalL = chain.totalLen;
-      const lateralSq = _vecA.x * _vecA.x + _vecA.y * _vecA.y;
-      const maxReach = totalL * 0.985;
-      const maxDepth = Math.sqrt(Math.max(0, maxReach * maxReach - lateralSq));
-      const minComfortR = totalL * (chain.isThumb ? 0.82 : semitoneWhiteApron ? 0.68 : 0.72);
-      const minComfortDepth = Math.sqrt(Math.max(0, minComfortR * minComfortR - lateralSq));
-      const idealR = totalL * (chain.isThumb ? 0.88 : spec.isBlack ? 0.88 : 0.76);
-      const idealDepth = Math.sqrt(Math.max(0, idealR * idealR - lateralSq));
-      const currentDepth = -_vecA.z;
-      let desiredDepth = currentDepth;
-      if (currentDepth > maxDepth) {
-        desiredDepth = maxDepth;
-      } else if (currentDepth < minComfortDepth) {
-        desiredDepth = Math.min(maxDepth, spec.isBlack || chain.isThumb ? idealDepth : minComfortDepth);
-      }
-      let keyBackLimit = spec.isBlack
-        ? C.KEY_BACK_Z + 0.125
-        : chain.isThumb
-          ? thumbSafeBackLim
-          : zBias < 0
-            ? C.KEY_BACK_Z + 0.24
-            : apronMinZ;
-      if (!spec.isBlack && keyBackLimit === apronMinZ) {
-        const apronShift = apronMinZ - curKeyZ;
-        const depthAtApron = currentDepth - apronShift * C.INV_HAND_SCALE;
-        if (depthAtApron < minComfortDepth) {
-          keyBackLimit = C.KEY_BACK_Z + 0.24;
-        }
-      }
-      const rawShift = (currentDepth - desiredDepth) * C.HAND_SCALE;
-      const shift = THREE.MathUtils.clamp(rawShift, keyBackLimit - curKeyZ, keyFrontLimit - curKeyZ);
-      if (Math.abs(shift) > 1e-6) {
-        _vecA.set(0, 0, shift * C.INV_HAND_SCALE).applyQuaternion(_invPalmQuat);
-        _vecA.x /= state.spreadX;
-        _sepTargetLocal.add(_vecA);
-        curKeyZ += shift;
-      }
-      if (!spec.isBlack) {
-        const rawSlot = getWhiteKeySlotOffsetX(an.midi, curKeyZ, C);
-        const maxOff = hands.whiteKeyOffsetLimit(chain.isThumb, state.activeNotes);
-        const extraOff = THREE.MathUtils.clamp(semitonePushX + rawSlot, -maxOff, maxOff) - semitonePushX;
-        if (Math.abs(extraOff) > 1e-5) {
-          _vecA.set(extraOff * C.INV_HAND_SCALE, 0, 0).applyQuaternion(_invPalmQuat);
-          _vecA.x /= state.spreadX;
-          _sepTargetLocal.add(_vecA);
-        }
-      }
-      state.ikInfo[f] = solveFingerChainLocal(
-        chain,
-        _sepTargetLocal,
-        true,
-        false,
-        state,
-        C,
-        state.j0W[f],
-        state.j1W[f],
-        state.j2W[f],
-        state.tipW[f],
-      );
-      state.targetZ[f] = state.tipW[f].z;
-      refineActiveWhiteKeyAlleyAudit(state, f, keySpecs, physKey, C, zBias >= 0);
-    }
-  };
-
-  solveActiveFingersAudit();
-
-  if (state.hasActive) {
-    const floorY = C.WHITE_KEY_TOP_Y + (C.PALM_MIN_Y_OFFSET || 0.37);
-    const minZReachLim = computeMinAllowedPalmZAudit(state, keySpecs, C, true);
-    const maxZLim = computeMaxAllowedPalmZAudit(state, keySpecs, C);
-    const evalActiveScore = () => {
-      let maxFloat = 0;
-      let maxErrX = 0;
-      let worstDx = 0;
-      let worstTipZ = 0;
-      let anyClamped = false;
-      let anyCramped = false;
-      let zFix = 0;
-      for (let f = 1; f <= 5; f++) {
-        const an = state.activeByFinger[f];
-        if (!an) continue;
-        const chain = rig.chains[f - 1];
-        const spec = keySpecs[an.midi];
-        const tipBot = state.tipW[f].y - FINGER_TIP_SKIN_RADIUS[f];
-        const flt = tipBot - state.strikeY[f] - 0.035;
-        if (flt > maxFloat) maxFloat = flt;
-        const dx = spec.x - state.tipW[f].x;
-        const overX = Math.abs(dx) - C.WHITE_KEY_PITCH * 0.288;
-        if (overX > maxErrX) {
-          maxErrX = overX;
-          worstDx = dx;
-          worstTipZ = state.tipW[f].z;
-        }
-        const totalScene = chain.totalLen * C.HAND_SCALE;
-        const tipDist = state.tipW[f].distanceTo(state.j0W[f]);
-        if (
-          Math.abs(state.tipW[f].y - (state.strikeY[f] + C.ACTIVE_TIP_Y_PAD[f])) > 0.012 ||
-          tipDist >= totalScene * 0.965
-        ) {
-          anyClamped = true;
-        }
-        if (overX > 0 && (tipDist < totalScene * 0.74 || state.j0W[f].z - state.tipW[f].z < 0.28)) {
-          anyCramped = true;
-        }
-        if (spec.isBlack) {
-          if (state.tipW[f].z < C.KEY_BACK_Z + 0.085) zFix = Math.max(zFix, C.KEY_BACK_Z + 0.13 - state.tipW[f].z);
-          else if (state.tipW[f].z > C.KEY_BACK_Z + C.BLACK_KEY_DEPTH - 0.005) zFix = Math.min(zFix, C.KEY_BACK_Z + C.BLACK_KEY_DEPTH - 0.075 - state.tipW[f].z);
-        } else {
-          if (state.tipW[f].z < C.KEY_BACK_Z + 0.145) zFix = Math.max(zFix, C.KEY_BACK_Z + 0.19 - state.tipW[f].z);
-          else if (state.tipW[f].z > C.KEY_FRONT_Z - 0.03) zFix = Math.min(zFix, C.KEY_FRONT_Z - 0.08 - state.tipW[f].z);
-        }
-      }
-      const score = maxFloat * 8 + maxErrX * 4 + Math.abs(zFix) * 4;
-      return { maxFloat, maxErrX, worstDx, worstTipZ, anyClamped, anyCramped, zFix, score };
+  const prevDoc = globalThis.document;
+  let injectedDoc = false;
+  if (typeof globalThis.document === "undefined") {
+    globalThis.document = {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => null,
+      }),
     };
-    let m = evalActiveScore();
-    let bestScore = m.score;
-    let bestPx = state.targetPalmX, bestPy = state.targetPalmY, bestPz = state.targetPalmZ;
-    let bestYaw = state.targetYaw, bestSpread = state.spreadX;
-    for (let fixIter = 0; fixIter < 5; fixIter++) {
-      if (m.maxFloat <= 0 && m.maxErrX <= 0 && Math.abs(m.zFix) < 1e-4) break;
-      const dropY = Math.max(
-        m.maxFloat > 0 ? m.maxFloat + 0.035 : 0,
-        m.maxErrX > 0 && (m.anyClamped || fixIter >= 1) ? Math.min(0.065, m.maxErrX * 0.9 + 0.035) : 0,
-      );
-      if (dropY > 0) state.targetPalmY = Math.max(floorY, state.targetPalmY - dropY);
-      if (m.anyCramped) {
-        state.targetPalmZ = Math.min(maxZLim, state.targetPalmZ + 0.08);
-        state.targetYaw *= 0.6;
-      } else if (m.maxErrX > 0 && m.anyClamped && m.worstTipZ < -0.25) {
-        state.targetPalmZ = Math.max(minZReachLim, state.targetPalmZ - 0.07);
-      }
-      if (m.maxErrX > 0) {
-        if (state.spreadX < C.MAX_TRANSFER_SPREAD) {
-          state.spreadX = C.MAX_TRANSFER_SPREAD;
-          scaleX = C.HAND_SCALE * state.spreadX;
-          invScaleX = 1 / scaleX;
-        }
-        state.targetPalmX += m.worstDx * 0.78;
-        if (!m.anyCramped && Math.abs(state.targetYaw) > 0.04) state.targetYaw *= 0.55;
-      }
-      if (Math.abs(m.zFix) >= 1e-4) {
-        state.targetPalmZ += m.zFix;
-      }
-      let coneFix = computeSplayConeIntervalAudit(state, state.spreadX, state.targetYaw, state.targetPalmZ, keySpecs, C, state.targetPalmY, zBias);
-      if (coneFix.loX > coneFix.hiX && m.maxErrX > 0) {
-        let bestGap = coneFix.loX - coneFix.hiX;
-        let candBestYaw = state.targetYaw;
-        for (let k = -6; k <= 6; k++) {
-          const cy = k * 0.04;
-          const c = computeSplayConeIntervalAudit(state, state.spreadX, cy, state.targetPalmZ, keySpecs, C, state.targetPalmY, zBias);
-          const g = Math.max(0, c.loX - c.hiX);
-          if (g < bestGap - 1e-4) {
-            bestGap = g;
-            candBestYaw = cy;
-            coneFix = c;
-          }
-        }
-        state.targetYaw = candBestYaw;
-      }
-      if (coneFix.loX <= coneFix.hiX) {
-        state.targetPalmX = THREE.MathUtils.clamp(state.targetPalmX, coneFix.loX, coneFix.hiX);
-      } else {
-        state.targetPalmX = 0.5 * (coneFix.loX + coneFix.hiX);
-      }
-      solveActiveFingersAudit();
-      m = evalActiveScore();
-      if (m.score < bestScore - 1e-5) {
-        bestScore = m.score;
-        bestPx = state.targetPalmX; bestPy = state.targetPalmY; bestPz = state.targetPalmZ;
-        bestYaw = state.targetYaw; bestSpread = state.spreadX;
-      }
-    }
-    if (m.score > bestScore + 1e-5) {
-      state.targetPalmX = bestPx; state.targetPalmY = bestPy; state.targetPalmZ = bestPz;
-      state.targetYaw = bestYaw; state.spreadX = bestSpread;
-      scaleX = C.HAND_SCALE * state.spreadX;
-      invScaleX = 1 / scaleX;
-      solveActiveFingersAudit();
-    }
+    injectedDoc = true;
   }
-  for (let f = 1; f <= 5; f++) {
-    if (state.activeByFinger[f]) continue;
-    const chain = rig.chains[f - 1];
-    state.ikInfo[f] = solveIdleFingerWorld(
-      rig,
-      chain,
-      state,
-      state.upcomingByFinger[f],
-      state.nextPose,
-      state.secondsToAttack,
-      keySpecs,
-      C,
-      getKeySurfaceHeightAt,
-      state.j0W[f],
-      state.j1W[f],
-      state.j2W[f],
-      state.tipW[f],
-    );
-  }
-  runInterFingerSeparationAudit(state, otherState, keySpecs, C, getKeySurfaceHeightAt);
-  updateStateBoundsAndSpheresAudit(state, C);
-}
 
-function enforceTwoHand3DClearanceAudit(leftState, rightState, keySpecs, physKey, C, getKeySurfaceHeightAt) {
-  if (!C.hasTwoHand3DClearance) return;
-  if (!leftState.hasPose || !rightState.hasPose) return;
-  const isTrueCrossing =
-    leftState.hasActive && rightState.hasActive && leftState.activeMeanX > rightState.activeMeanX + C.CROSSING_TRIGGER_GAP_X;
-  if (!isTrueCrossing && rightState.targetPalmX - leftState.targetPalmX > 3.1) return;
+  TranslucentHands3D.prototype.loadHandGLB = () => {};
 
-  const findWorst = () => {
-    let worstPen = 0;
-    let kind = 'ff';
-    let fL = -1;
-    let fR = -1;
-    for (let i = 1; i <= 5; i++) {
-      const lPts = [leftState.j0W[i], leftState.j1W[i], leftState.j2W[i], leftState.tipW[i]];
-      const rL = PHALANX_CAPSULE_R[i];
-      for (let j = 1; j <= 5; j++) {
-        if (Math.abs(leftState.tipW[i].x - rightState.tipW[j].x) > 1.35 && Math.abs(leftState.j0W[i].x - rightState.j0W[j].x) > 1.35) continue;
-        const rPts = [rightState.j0W[j], rightState.j1W[j], rightState.j2W[j], rightState.tipW[j]];
-        const rR = PHALANX_CAPSULE_R[j];
-        for (let sL = 0; sL < 3; sL++) {
-          for (let sR = 0; sR < 3; sR++) {
-            const pen = rL[sL] + rR[sR] - segSegDist3D(lPts[sL], lPts[sL + 1], rPts[sR], rPts[sR + 1]);
-            if (pen > worstPen) { worstPen = pen; kind = 'ff'; fL = i; fR = j; }
-          }
-        }
-      }
+  const buildRigScene = (nodes) => {
+    const root = new T3.Group();
+    const bones = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!n.name || n.name === "Armature" || n.name.includes("Mesh") || n.name.includes("Hand")) continue;
+      const b = new T3.Bone();
+      b.name = n.name;
+      if (n.translation) b.position.set(n.translation[0], n.translation[1], n.translation[2]);
+      if (n.rotation) b.quaternion.set(n.rotation[0], n.rotation[1], n.rotation[2], n.rotation[3]);
+      bones.push(b);
+      root.add(b);
     }
-    for (let p = 0; p < PALM_COLLISION_SPHERES.length; p++) {
-      const spL = leftState.palmSpheres[p], radL = PALM_COLLISION_SPHERES[p].r;
-      const spR = rightState.palmSpheres[p], radR = PALM_COLLISION_SPHERES[p].r;
-      for (let f = 1; f <= 5; f++) {
-        const rPts = [rightState.j0W[f], rightState.j1W[f], rightState.j2W[f], rightState.tipW[f]];
-        const rR = PHALANX_CAPSULE_R[f];
-        for (let s = 0; s < 3; s++) {
-          const pen = radL + rR[s] - pointSegDist3D(spL, rPts[s], rPts[s + 1]);
-          if (pen > worstPen) { worstPen = pen; kind = 'pf'; fL = -1; fR = f; }
-        }
-        const lPts = [leftState.j0W[f], leftState.j1W[f], leftState.j2W[f], leftState.tipW[f]];
-        const rL = PHALANX_CAPSULE_R[f];
-        for (let s = 0; s < 3; s++) {
-          const pen = radR + rL[s] - pointSegDist3D(spR, lPts[s], lPts[s + 1]);
-          if (pen > worstPen) { worstPen = pen; kind = 'fp'; fL = f; fR = -1; }
-        }
-      }
-      for (let q = 0; q < PALM_COLLISION_SPHERES.length; q++) {
-        const pen = radL + PALM_COLLISION_SPHERES[q].r - spL.distanceTo(rightState.palmSpheres[q]);
-        if (pen > worstPen) { worstPen = pen; kind = 'pp'; fL = -1; fR = -1; }
-      }
-    }
-    return { worstPen, kind, fL, fR };
+    const sm = new T3.SkinnedMesh(new T3.BufferGeometry(), new T3.MeshBasicMaterial());
+    sm.skeleton = new T3.Skeleton(bones);
+    root.add(sm);
+    return root;
   };
 
-  const tuckIdle = (state, otherState, f, pen) => {
-    const rig = state.rig;
-    const chain = rig.chains[f - 1];
-    const scaleX = C.HAND_SCALE * state.spreadX;
-    const invScaleX = 1 / scaleX;
-    const minAdjTipGap = C.WHITE_KEY_PITCH * 0.62;
-    const prevInfo = state.ikInfo[f];
-    setPalmTransform(state);
-    _sepTargetW.copy(state.tipW[f]);
-    const awayDir =
-      state.hasActive && otherState.hasActive
-        ? state.activeMeanX >= otherState.activeMeanX
-          ? 1
-          : -1
-        : state.targetPalmX >= otherState.targetPalmX
-          ? 1
-          : -1;
-    const sameAsSign = awayDir === rig.sign;
-    const guardF = sameAsSign ? (f < 5 ? f + 1 : 0) : f > 1 ? f - 1 : 0;
-    const maxOutX = guardF > 0 ? state.tipW[guardF].x - awayDir * (minAdjTipGap + 0.02) : awayDir * 1e6;
-    const wantX = _sepTargetW.x + awayDir * (pen + 0.08);
-    const clampedX = awayDir === 1 ? Math.min(wantX, maxOutX) : Math.max(wantX, maxOutX);
-    const blocked = Math.abs(wantX - clampedX) > 1e-3;
-    _sepTargetW.x = clampedX;
-    _sepTargetW.y += pen + (blocked ? 0.28 : 0.18);
-    _sepTargetW.z += blocked ? 0.18 : 0.12;
-    _sepTargetLocal.copy(_sepTargetW).sub(_palmCenter).applyQuaternion(_invPalmQuat);
-    _sepTargetLocal.x *= invScaleX;
-    _sepTargetLocal.y *= C.INV_HAND_SCALE;
-    _sepTargetLocal.z *= C.INV_HAND_SCALE;
-    const newInfo = solveIdleTargetToWorld(
-      rig,
-      chain,
-      state,
-      _sepTargetLocal,
-      prevInfo?.hoverMargin ?? C.IDLE_HOVER_MARGIN,
-      !!state.upcomingByFinger[f],
-      C,
-      getKeySurfaceHeightAt,
-      state.j0W[f],
-      state.j1W[f],
-      state.j2W[f],
-      state.tipW[f],
-      C.ACTIVE_MAX_SPLAY_RAD[f] - 0.02,
-    );
-    newInfo.isPreparing = prevInfo?.isPreparing ?? false;
-    newInfo.hoverMargin = prevInfo?.hoverMargin ?? C.IDLE_HOVER_MARGIN;
-    state.ikInfo[f] = newInfo;
-    runInterFingerSeparationAudit(state, otherState, keySpecs, C, getKeySurfaceHeightAt);
-    updateStateBoundsAndSpheresAudit(state, C);
+  const kb = {
+    getKeyStrikePoint(midi, out) {
+      const spec = getCachedKeySpec(midi);
+      const yBase = spec.isBlack ? WHITE_KEY_TOP_Y + BLACK_KEY_HEIGHT : WHITE_KEY_TOP_Y;
+      const z = spec.isBlack ? KEY_BACK_Z + BLACK_KEY_DEPTH * 0.56 : KEY_FRONT_Z - 0.34;
+      out.set(spec.x, yBase - 0.085, z);
+      return out;
+    },
   };
 
-  const computeHeadroom = (state) => {
-    if (state.activeNotes.length === 0) return 10;
-    const yRoom = Math.max(0, computeMaxSafePalmYAudit(state, keySpecs, C) - state.targetPalmY);
-    const zRoom = Math.max(0, state.targetPalmZ - computeMinAllowedPalmZAudit(state, keySpecs, C));
-    return yRoom + 0.45 * zRoom - 0.12 * state.activeNotes.length;
-  };
-  let primaryUpper =
-    rightState.hasCrossover && !leftState.hasCrossover
-      ? rightState
-      : leftState.hasCrossover && !rightState.hasCrossover
-        ? leftState
-        : leftState.activeNotes.length === 0
-          ? leftState
-          : rightState.activeNotes.length === 0
-            ? rightState
-            : computeHeadroom(leftState) > computeHeadroom(rightState) + 0.04
-              ? leftState
-              : computeHeadroom(rightState) > computeHeadroom(leftState) + 0.04
-                ? rightState
-                : leftState.targetPalmZ < rightState.targetPalmZ - 0.03
-                  ? leftState
-                  : rightState;
-
-  let activeKeysClose = isTrueCrossing;
-  if (!activeKeysClose && leftState.hasActive && rightState.hasActive) {
-    for (let i = 0; i < leftState.activeNotes.length && !activeKeysClose; i++) {
-      const lx = keySpecs[leftState.activeNotes[i].midi].x;
-      for (let j = 0; j < rightState.activeNotes.length; j++) {
-        const rx = keySpecs[rightState.activeNotes[j].midi].x;
-        if (Math.abs(rx - lx) < C.WHITE_KEY_PITCH * 1.65) {
-          activeKeysClose = true;
-          break;
-        }
-      }
-    }
-  }
-
-  let lastBiasL = 0;
-  let lastBiasR = 0;
-  const runPass4Role = (upper, lower, maxIters) => {
-    for (let iter = 0; iter < maxIters; iter++) {
-      const hit = findWorst();
-      if (hit.worstPen <= 0.006) return hit.worstPen;
-      if ((iter < 3 || hit.worstPen < 0.05) && (hit.kind === 'ff' || hit.kind === 'fp' || hit.kind === 'pf')) {
-        const lIdle = hit.fL > 0 && !leftState.activeByFinger[hit.fL];
-        const rIdle = hit.fR > 0 && !rightState.activeByFinger[hit.fR];
-        if (lIdle || rIdle) {
-          if (lIdle) tuckIdle(leftState, rightState, hit.fL, hit.worstPen);
-          if (rIdle) tuckIdle(rightState, leftState, hit.fR, hit.worstPen);
-          const afterTuck = findWorst();
-          if (afterTuck.worstPen < hit.worstPen - 0.012) continue;
-        }
-      }
-
-      const useZBias = activeKeysClose || iter >= 2 || hit.kind === 'pp';
-      const biasL = !useZBias ? 0 : upper === leftState ? -1 : 1;
-      const biasR = !useZBias ? 0 : upper === rightState ? -1 : 1;
-      lastBiasL = biasL;
-      lastBiasR = biasR;
-
-      const zShiftStep = Math.min(0.22, hit.worstPen * 0.95 + 0.07);
-      const upperMinZ = computeMinAllowedPalmZAudit(upper, keySpecs, C);
-      const candUpperZ = Math.max(upperMinZ, upper.targetPalmZ - zShiftStep);
-      if (upper.hasActive) {
-        const curCone = computeSplayConeIntervalAudit(upper, upper.spreadX, upper.targetYaw, upper.targetPalmZ, keySpecs, C, upper.targetPalmY);
-        const nextCone = computeSplayConeIntervalAudit(upper, upper.spreadX, upper.targetYaw, candUpperZ, keySpecs, C, upper.targetPalmY);
-        if (nextCone.loX <= nextCone.hiX || nextCone.loX - nextCone.hiX <= curCone.loX - curCone.hiX + 0.01) {
-          upper.targetPalmZ = candUpperZ;
-        }
-      } else {
-        upper.targetPalmZ = Math.max(C.KEY_BACK_Z + 0.90, upper.targetPalmZ - zShiftStep);
-      }
-      const lowerMaxZ = computeMaxAllowedPalmZAudit(lower, keySpecs, C);
-      lower.targetPalmZ = Math.min(lowerMaxZ, lower.targetPalmZ + zShiftStep * 0.95);
-
-      const sepDir =
-        isTrueCrossing || (leftState.hasActive && rightState.hasActive && leftState.activeMeanX > rightState.activeMeanX + 0.02)
-          ? -1
-          : !leftState.hasActive && !rightState.hasActive && leftState.targetPalmX > rightState.targetPalmX + 0.02
-            ? -1
-            : 1;
-      const pushStep = Math.min(0.24, hit.worstPen * 0.85 + 0.06);
-      if (leftState.hasActive) {
-        const candYawL = THREE.MathUtils.clamp(leftState.targetYaw - sepDir * 0.05, -0.24, 0.24);
-        const coneYawL = computeSplayConeIntervalAudit(leftState, leftState.spreadX, candYawL, leftState.targetPalmZ, keySpecs, C, leftState.targetPalmY, biasL);
-        if (coneYawL.loX <= coneYawL.hiX) leftState.targetYaw = candYawL;
-        const coneL = computeSplayConeIntervalAudit(leftState, leftState.spreadX, leftState.targetYaw, leftState.targetPalmZ, keySpecs, C, leftState.targetPalmY, biasL);
-        if (coneL.loX <= coneL.hiX) leftState.targetPalmX = THREE.MathUtils.clamp(leftState.targetPalmX - sepDir * pushStep, coneL.loX, coneL.hiX);
-      } else {
-        leftState.targetPalmX -= sepDir * pushStep * 2.5;
-        leftState.targetPalmY = Math.min(C.WHITE_KEY_TOP_Y + 1.25, leftState.targetPalmY + 0.16);
-      }
-      if (rightState.hasActive) {
-        const candYawR = THREE.MathUtils.clamp(rightState.targetYaw + sepDir * 0.05, -0.24, 0.24);
-        const coneYawR = computeSplayConeIntervalAudit(rightState, rightState.spreadX, candYawR, rightState.targetPalmZ, keySpecs, C, rightState.targetPalmY, biasR);
-        if (coneYawR.loX <= coneYawR.hiX) rightState.targetYaw = candYawR;
-        const coneR = computeSplayConeIntervalAudit(rightState, rightState.spreadX, rightState.targetYaw, rightState.targetPalmZ, keySpecs, C, rightState.targetPalmY, biasR);
-        if (coneR.loX <= coneR.hiX) rightState.targetPalmX = THREE.MathUtils.clamp(rightState.targetPalmX + sepDir * pushStep, coneR.loX, coneR.hiX);
-      } else {
-        rightState.targetPalmX += sepDir * pushStep * 2.5;
-        rightState.targetPalmY = Math.min(C.WHITE_KEY_TOP_Y + 1.25, rightState.targetPalmY + 0.16);
-      }
-
-      const liftStep = Math.min(0.24, hit.worstPen * 1.05 + 0.07);
-      const maxUpperY = computeMaxSafePalmYAudit(upper, keySpecs, C, -1);
-      upper.targetPalmY = Math.min(maxUpperY, upper.targetPalmY + liftStep);
-      if (lower.hasActive) {
-        lower.targetPalmY = Math.max(C.WHITE_KEY_TOP_Y + (C.PALM_MIN_Y_OFFSET || 0.37), lower.targetPalmY - 0.07);
-      }
-
-      reSolveStateForPalmAudit(leftState, rightState, keySpecs, physKey, C, getKeySurfaceHeightAt, biasL);
-      reSolveStateForPalmAudit(rightState, leftState, keySpecs, physKey, C, getKeySurfaceHeightAt, biasR);
-    }
-    return findWorst().worstPen;
+  const settings = {
+    mode: "waterfall",
+    showHands: true,
+    showDynamics: true,
+    handMode: "both",
+    noteBadgeMode: "none",
+    solfegeSystem: "fixed",
+    playbackSpeed: 1.0,
+    cameraPreset: "classic",
+    keyLabelMode: "none",
+    audioEngine: "synth",
+    vocalSolfegeMode: "off",
   };
 
-  const initialHit = findWorst();
-  if (initialHit.worstPen <= 0.006) return;
+  const hands = new TranslucentHands3D();
+  hands.setupRigFromGLTF(hands.leftRig, buildRigScene(leftNodes));
+  hands.setupRigFromGLTF(hands.rightRig, buildRigScene(rightNodes));
+  const trajectoryPlanner = new TrajectoryPlanner();
 
-  const initLx = leftState.targetPalmX, initLy = leftState.targetPalmY, initLz = leftState.targetPalmZ, initLyaw = leftState.targetYaw;
-  const initRx = rightState.targetPalmX, initRy = rightState.targetPalmY, initRz = rightState.targetPalmZ, initRyaw = rightState.targetYaw;
-
-  const primaryLower = primaryUpper === leftState ? rightState : leftState;
-  const pen1 = runPass4Role(primaryUpper, primaryLower, 10);
-  if (pen1 > 0.006 && leftState.hasActive && rightState.hasActive) {
-    const res1Lx = leftState.targetPalmX, res1Ly = leftState.targetPalmY, res1Lz = leftState.targetPalmZ, res1Lyaw = leftState.targetYaw;
-    const res1Rx = rightState.targetPalmX, res1Ry = rightState.targetPalmY, res1Rz = rightState.targetPalmZ, res1Ryaw = rightState.targetYaw;
-    const res1BiasL = lastBiasL;
-    const res1BiasR = lastBiasR;
-
-    leftState.targetPalmX = initLx; leftState.targetPalmY = initLy; leftState.targetPalmZ = initLz; leftState.targetYaw = initLyaw;
-    rightState.targetPalmX = initRx; rightState.targetPalmY = initRy; rightState.targetPalmZ = initRz; rightState.targetYaw = initRyaw;
-    reSolveStateForPalmAudit(leftState, rightState, keySpecs, physKey, C, getKeySurfaceHeightAt, 0);
-    reSolveStateForPalmAudit(rightState, leftState, keySpecs, physKey, C, getKeySurfaceHeightAt, 0);
-
-    const pen2 = runPass4Role(primaryLower, primaryUpper, 10);
-    if (pen1 < pen2) {
-      leftState.targetPalmX = res1Lx; leftState.targetPalmY = res1Ly; leftState.targetPalmZ = res1Lz; leftState.targetYaw = res1Lyaw;
-      rightState.targetPalmX = res1Rx; rightState.targetPalmY = res1Ry; rightState.targetPalmZ = res1Rz; rightState.targetYaw = res1Ryaw;
-      reSolveStateForPalmAudit(leftState, rightState, keySpecs, physKey, C, getKeySurfaceHeightAt, res1BiasL);
-      reSolveStateForPalmAudit(rightState, leftState, keySpecs, physKey, C, getKeySurfaceHeightAt, res1BiasR);
+  const resetRigState = (rig) => {
+    const startX = rig.hand === "right" ? 0.55 : -1.4;
+    const startY = WHITE_KEY_TOP_Y + 0.62;
+    const startZ = KEY_FRONT_Z + 0.9;
+    rig.poseIndex = -1;
+    rig.motion = 0;
+    rig.lastSettled = false;
+    rig.lastBeat = Number.NaN;
+    rig.prevDisplayBeat = Number.NaN;
+    rig.prevDisplaySong = undefined;
+    rig.displayPalmY = startY;
+    rig.displayPalmVelY = 0;
+    rig.displayPalmInit = false;
+    rig.lastActiveSig = 0;
+    rig.lastUpcomingSig = 0;
+    rig.lastSettingsSig = 0;
+    rig.lastIsPlaying = false;
+    rig.lastMuted = false;
+    rig.inputsChanged = true;
+    rig.hasActive = false;
+    rig.activeMeanX = startX;
+    rig.hasCrossover = false;
+    rig.targetRest = 0.8;
+    rig.idleYield = 1;
+    rig.nextBeatDist = Infinity;
+    rig.idleYieldParkX = null;
+    rig.targetWeight = 0;
+    rig.smoothPalmCenter.set(startX, startY, startZ);
+    rig.smoothPalmSpreadX = 1.0;
+    rig.smoothYaw = 0;
+    rig.palmCenter.set(startX, startY, startZ);
+    rig.targetPalmX = startX;
+    rig.targetPalmY = startY;
+    rig.targetPalmZ = startZ;
+    rig.currentPalmSpreadX = 1.0;
+    rig.targetPalmSpreadX = 1.0;
+    rig.currentRoll = 0;
+    rig.targetRoll = 0;
+    rig.currentYaw = 0;
+    rig.targetYaw = 0;
+    rig.currentPitch = 0.04;
+    rig.targetPitch = 0.04;
+    rig.crossoverArc = 0;
+    rig.restFactor = 0.8;
+    rig.weightImpulse = 0;
+    rig.prevActiveIds.length = 0;
+    rig.onsetDipAge = -1;
+    rig.onsetDipTau = 0.032;
+    rig.onsetDipAmpY = 0;
+    rig.onsetDipAmpPitch = 0;
+    rig.onsetPulseCarryY = 0;
+    rig.onsetPulseCarryPitch = 0;
+    rig.onsetPulseY = 0;
+    rig.onsetPulsePitch = 0;
+    rig.reattackPalmLiftY = 0;
+    rig.currentOpacity = 0.78;
+    rig.collisionX = 0;
+    rig.plannedX = startX;
+    rig.holdKey = "";
+    rig.holdDurationSec = 0;
+    rig.solvedValid = false;
+    for (let i = 0; i < rig.chains.length; i++) {
+      const ch = rig.chains[i];
+      ch.displayTipInit = false;
+      ch.displayTipVelLocal.set(0, 0, 0);
+      ch.wasActiveLastFrame = false;
+      ch.isReattacking = false;
+      ch.currentGlow = 0;
+      ch.targetGlow = 0;
+      ch.isActive = false;
+      ch.lastActiveMidi = null;
     }
-  }
+  };
 
-  for (let t = 0; t < 6; t++) {
-    const hit = findWorst();
-    if (hit.worstPen <= 0.006 || hit.kind === 'pp') break;
-    const lIdle = hit.fL > 0 && !leftState.activeByFinger[hit.fL];
-    const rIdle = hit.fR > 0 && !rightState.activeByFinger[hit.fR];
-    if (!lIdle && !rIdle) break;
-    if (lIdle) tuckIdle(leftState, rightState, hit.fL, hit.worstPen);
-    if (rIdle) tuckIdle(rightState, leftState, hit.fR, hit.worstPen);
-  }
-}
+  const scoresDir = path.join(ROOT, "public/scores");
+  const keySpecs = buildKeySpecs(C);
+  const physKey = createPhysicalKeyLookup(keySpecs, C);
+  const blackTopY = C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT;
+  const blackZMin = C.KEY_BACK_Z;
+  const blackZMax = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH;
+  const whiteZMin = C.KEY_BACK_Z;
+  const whiteZMax = C.KEY_FRONT_Z;
 
-function finalizeAndSolveRuntimeHand(state, otherState, keySpecs, physKey, C, getKeySurfaceHeightAt) {
-  const rig = state.rig;
-  // Active-note palm X clamp & black-key Z reservation (exact mirror of solveAndRenderHandRig)
-  if (state.activeNotes.length > 0) {
-    const unit = state.spreadX * C.WHITE_KEY_PITCH;
-    if (C.hasUniversalBlackZ) {
-      let loSigned = -Infinity;
-      let hiSigned = Infinity;
-      let minActiveX = Infinity;
-      let maxActiveX = -Infinity;
-      let anyBlack = false;
-      let thumbBlack = false;
-      let pinkyBlack = false;
-      let thumbWhite = false;
-      let hasInnerSemitonePair = false;
-      for (let i = 0; i < state.activeNotes.length; i++) {
-        const n = state.activeNotes[i];
-        const spec = keySpecs[n.midi];
-        const f = n.finger;
-        const minReach = spec.isBlack && f === 1 ? Math.max(-3.0, C.REACH_MIN[1]) : C.REACH_MIN[f];
-        const kx = rig.sign * spec.x;
-        const loN = kx - C.REACH_MAX[f] * unit;
-        const hiN = kx - minReach * unit;
-        if (loN > loSigned) loSigned = loN;
-        if (hiN < hiSigned) hiSigned = hiN;
-        if (spec.x < minActiveX) minActiveX = spec.x;
-        if (spec.x > maxActiveX) maxActiveX = spec.x;
-        if (spec.isBlack) {
-          anyBlack = true;
-          if (f === 1) thumbBlack = true;
-          if (f === 5) pinkyBlack = true;
-        } else if (f === 1) {
-          thumbWhite = true;
-        }
-      }
-      if (C.hasWhiteAlleyRefine && anyBlack && !thumbBlack && !pinkyBlack && state.activeNotes.length >= 2) {
-        for (let a = 0; a < state.activeNotes.length && !hasInnerSemitonePair; a++) {
-          const sA = keySpecs[state.activeNotes[a].midi];
-          for (let b = a + 1; b < state.activeNotes.length; b++) {
-            const sB = keySpecs[state.activeNotes[b].midi];
-            if (Math.abs(sB.x - sA.x) < 0.17 && sA.isBlack !== sB.isBlack && Math.abs(state.activeNotes[b].finger - state.activeNotes[a].finger) === 1) {
-              hasInnerSemitonePair = true;
-              break;
-            }
-          }
-        }
-      }
-      const curSigned = rig.sign * state.targetPalmX;
-      state.targetPalmX =
-        loSigned <= hiSigned
-          ? rig.sign * THREE.MathUtils.clamp(curSigned, loSigned, hiSigned)
-          : rig.sign * 0.5 * (loSigned + hiSigned);
-      if (thumbBlack) {
-        state.targetPalmZ = Math.min(state.targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + C.BLACK_SHIFT_THUMB_Z);
-      } else if (anyBlack) {
-        const isWide = maxActiveX - minActiveX >= C.WHITE_KEY_PITCH * C.WIDE_BLACK_SPAN_KEYS;
-        state.targetPalmZ = Math.min(
-          state.targetPalmZ,
-          C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + (isWide ? C.BLACK_SHIFT_WIDE_Z : hasInnerSemitonePair ? -0.04 : C.BLACK_SHIFT_Z),
-        );
-      } else if (thumbWhite) {
-        state.targetPalmZ = Math.min(state.targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + C.THUMB_WHITE_SHIFT_Z);
-      }
-    } else {
-      for (let i = 0; i < state.activeNotes.length; i++) {
-        const n = state.activeNotes[i];
-        const spec = keySpecs[n.midi];
-        const f = n.finger;
-        const minReach = spec.isBlack && f === 1 ? Math.max(-3.0, C.REACH_MIN[1]) : C.REACH_MIN[f];
-        state.targetPalmX =
-          rig.sign *
-          THREE.MathUtils.clamp(
-            rig.sign * state.targetPalmX,
-            rig.sign * spec.x - C.REACH_MAX[f] * unit,
-            rig.sign * spec.x - minReach * unit,
-          );
-        if (spec.isBlack && f === 1) {
-          state.targetPalmZ = Math.min(state.targetPalmZ, C.KEY_FRONT_Z + C.PALM_BASE_Z_OFFSET + C.BLACK_SHIFT_THUMB_Z);
-        }
-      }
-    }
-  }
-
-  refineActivePalmForSplayConesAudit(state, keySpecs, C);
-  setPalmTransform(state);
-  if (C.hasPalmUndersideFloor) {
-    let maxDef = 0;
-    for (let pi = 0; pi < PALM_UNDERSIDE_PTS.length; pi++) {
-      const pt = PALM_UNDERSIDE_PTS[pi];
-      _palmPtWorld
-        .set(pt.x * rig.sign * state.spreadX, pt.y, pt.z)
-        .applyQuaternion(_palmQuat)
-        .add(_palmCenter);
-      const def = C.WHITE_KEY_TOP_Y + C.PALM_CLEARANCE_MARGIN - _palmPtWorld.y;
-      if (def > maxDef) maxDef = def;
-    }
-    if (maxDef > 0) {
-      state.targetPalmY += maxDef;
-      _palmCenter.y = state.targetPalmY;
-    }
-  }
-
-  let palmWorstY = Infinity;
-  for (let pi = 0; pi < PALM_UNDERSIDE_PTS.length; pi++) {
-    const pt = PALM_UNDERSIDE_PTS[pi];
-    _palmPtWorld
-      .set(pt.x * rig.sign * state.spreadX, pt.y, pt.z)
-      .applyQuaternion(_palmQuat)
-      .add(_palmCenter);
-    if (_palmPtWorld.y < palmWorstY) palmWorstY = _palmPtWorld.y;
-  }
-  state.palmWorstY = palmWorstY;
-  state.palmQuat.copy(_palmQuat);
-  state.palmCenter.copy(_palmCenter);
-
-  // Palm collision spheres in world space
-  let minX = Infinity;
-  let maxX = -Infinity;
-  for (let si = 0; si < PALM_COLLISION_SPHERES.length; si++) {
-    const sp = PALM_COLLISION_SPHERES[si];
-    const dst = state.palmSpheres[si];
-    dst
-      .set(sp.x * rig.sign * state.spreadX, sp.y, sp.z)
-      .applyQuaternion(_palmQuat)
-      .add(_palmCenter);
-    if (dst.x - sp.r < minX) minX = dst.x - sp.r;
-    if (dst.x + sp.r > maxX) maxX = dst.x + sp.r;
-  }
-
-  const whiteApronMinZ = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH + 0.095;
-  // Pass A: active fingers first
-  for (let f = 1; f <= 5; f++) {
-    const chain = rig.chains[f - 1];
-    const an = state.activeByFinger[f];
-    if (!an) continue;
-    const spec = keySpecs[an.midi];
-    let semitonePushX = 0;
-    let semitoneWhiteApron = false;
-    let semitoneBlackDeep = false;
-    let whiteAdjZShift = 0;
-    if (C.hasWhiteAlleyRefine) {
-      for (const adjF of [f - 1, f + 1]) {
-        if (adjF < 1 || adjF > 5) continue;
-        const adjNote = state.activeByFinger[adjF];
-        if (!adjNote) continue;
-        const adjSpec = keySpecs[adjNote.midi];
-        const dxAdj = spec.x - adjSpec.x;
-        if (adjNote.midi === an.midi) {
-          const ordDir = f > adjF ? rig.sign : -rig.sign;
-          semitonePushX += ordDir * 0.046;
-          whiteAdjZShift += f > adjF ? -0.16 : 0.14;
-        } else if (Math.abs(dxAdj) < 0.17 && spec.isBlack !== adjSpec.isBlack) {
-          const dir = dxAdj >= 0 ? 1 : -1;
-          if (!spec.isBlack) {
-            semitonePushX += dir * (adjF === 1 ? 0.056 : 0.048);
-            semitoneWhiteApron = true;
-          } else {
-            semitonePushX += dir * (f === 1 ? 0.046 : 0.032);
-            semitoneBlackDeep = true;
-          }
-        } else if (!spec.isBlack && !adjSpec.isBlack && Math.abs(dxAdj) <= C.WHITE_KEY_PITCH + 0.025) {
-          const dir = dxAdj >= 0 ? 1 : -1;
-          semitonePushX += dir * 0.022;
-          whiteAdjZShift += f === 3 ? -0.07 : f === 2 || f === 4 ? 0.07 : 0;
-        }
-      }
-    }
-    semitonePushX = THREE.MathUtils.clamp(semitonePushX, -C.WHITE_KEY_PITCH * 0.24, C.WHITE_KEY_PITCH * 0.24);
-    const dip =
-      Math.sin(spec.isBlack ? 0.076 : 0.082) *
-      (spec.isBlack
-        ? C.BLACK_KEY_CENTER_Z + 0.24 - C.KEY_BACK_Z
-        : C.KEY_FRONT_Z - 0.34 - C.KEY_BACK_Z) *
-      (0.68 + normalizeVelocity(an.velocity) * 0.38);
-    const strikeY = (spec.isBlack ? C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT : C.WHITE_KEY_TOP_Y) - dip;
-    const strikeZ = spec.isBlack
-      ? chain.isThumb
-        ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH - 0.07
-        : semitoneBlackDeep
-          ? C.KEY_BACK_Z + C.BLACK_KEY_DEPTH * 0.26
-          : C.BLACK_KEY_CENTER_Z + 0.20
-      : semitoneWhiteApron
-        ? Math.max(C.KEY_FRONT_Z + C.WHITE_STRIKE_Z_OFFSET[f], C.KEY_FRONT_Z - 0.08)
-        : THREE.MathUtils.clamp(C.KEY_FRONT_Z + C.WHITE_STRIKE_Z_OFFSET[f] + whiteAdjZShift, C.KEY_BACK_Z + 0.24, C.KEY_FRONT_Z - 0.05);
-    _targetWorldTmp.set(spec.x + semitonePushX, strikeY + C.ACTIVE_TIP_Y_PAD[f], strikeZ);
-    _targetWorldTmp._isBlack = spec.isBlack;
-    _targetWorldTmp._midi = an.midi;
-    _targetWorldTmp._semitoneWhiteApron = semitoneWhiteApron;
-    _targetWorldTmp._semitonePushX = semitonePushX;
-    state.strikeY[f] = strikeY;
-    const solved = solveActiveTipWorld(
-      chain,
-      _targetWorldTmp,
-      state,
-      C,
-      state.j0W[f],
-      state.j1W[f],
-      state.j2W[f],
-      state.tipW[f],
-    );
-    state.targetZ[f] = solved.finalZ ?? strikeZ;
-    state.ikInfo[f] = solved;
-    refineActiveWhiteKeyAlleyAudit(state, f, keySpecs, physKey, C);
-  }
-
-  // Pass B: idle fingers
-  for (let f = 1; f <= 5; f++) {
-    if (state.activeByFinger[f]) continue;
-    const chain = rig.chains[f - 1];
-    state.strikeY[f] = 0;
-    state.targetZ[f] = 0;
-    state.ikInfo[f] = solveIdleFingerWorld(
-      rig,
-      chain,
-      state,
-      state.upcomingByFinger[f],
-      state.nextPose,
-      state.secondsToAttack,
-      keySpecs,
-      C,
-      getKeySurfaceHeightAt,
-      state.j0W[f],
-      state.j1W[f],
-      state.j2W[f],
-      state.tipW[f],
-    );
-  }
-
-  // Pass C: inter-finger lateral/3D separation & opposite-hand idle avoidance (exact mirror of enforceInterFingerSeparation)
-  runInterFingerSeparationAudit(state, otherState, keySpecs, C, getKeySurfaceHeightAt);
-
-  if (C.hasSplayConeRefine && state.hasActive) {
-    let needPass3Fix = false;
-    for (let f = 1; f <= 5; f++) {
-      const an = state.activeByFinger[f];
-      if (!an) continue;
-      const spec = keySpecs[an.midi];
-      const tipBot = state.tipW[f].y - FINGER_TIP_SKIN_RADIUS[f];
-      if (
-        tipBot - state.strikeY[f] > 0.035 ||
-        Math.abs(state.tipW[f].x - spec.x) > C.WHITE_KEY_PITCH * 0.275 ||
-        (spec.isBlack
-          ? state.tipW[f].z < C.KEY_BACK_Z + 0.085 || state.tipW[f].z > C.KEY_BACK_Z + C.BLACK_KEY_DEPTH - 0.005
-          : state.tipW[f].z < C.KEY_BACK_Z + 0.145 || state.tipW[f].z > C.KEY_FRONT_Z - 0.03)
-      ) {
-        needPass3Fix = true;
-        break;
-      }
-    }
-    if (needPass3Fix) {
-      reSolveStateForPalmAudit(state, otherState, keySpecs, physKey, C, getKeySurfaceHeightAt, 0);
-    }
-  }
-
-  for (let f = 1; f <= 5; f++) {
-    const tx = state.tipW[f].x;
-    const j0x = state.j0W[f].x;
-    if (tx - 0.12 < minX) minX = tx - 0.12;
-    if (tx + 0.12 > maxX) maxX = tx + 0.12;
-    if (j0x - 0.12 < minX) minX = j0x - 0.12;
-    if (j0x + 0.12 > maxX) maxX = j0x + 0.12;
-  }
-  state.minX = minX;
-  state.maxX = maxX;
-}
-
-const _midA = new THREE.Vector3();
-const _midB = new THREE.Vector3();
-
-function checkIntraHandCapsuleCollision(state) {
-  let worstPen = 0;
-  let worstPair = null;
-  for (let fA = 1; fA <= 4; fA++) {
-    const a0 = state.j0W[fA], a1 = state.j1W[fA], a2 = state.j2W[fA], a3 = state.tipW[fA];
-    const rA = PHALANX_CAPSULE_R[fA];
-    for (let fB = fA + 1; fB <= 5; fB++) {
-      const b0 = state.j0W[fB], b1 = state.j1W[fB], b2 = state.j2W[fB], b3 = state.tipW[fB];
-      const rB = PHALANX_CAPSULE_R[fB];
-      const adj = fB === fA + 1;
-      const segsA = [[a0, a1, rA[0]], [a1, a2, rA[1]], [a2, a3, rA[2]]];
-      const segsB = [[b0, b1, rB[0]], [b1, b2, rB[1]], [b2, b3, rB[2]]];
-      for (let sA = 0; sA < 3; sA++) {
-        for (let sB = 0; sB < 3; sB++) {
-          // Skip proximal knuckle webbing on adjacent fingers (anatomically fixed in GLB palm)
-          if (adj && sA === 0 && sB === 0) continue;
-          // For thumb metacarpal inside thenar palm vs index proximal/intermediate, start from distal half
-          let pA0 = segsA[sA][0];
-          const pA1 = segsA[sA][1];
-          let pB0 = segsB[sB][0];
-          const pB1 = segsB[sB][1];
-          if (fA === 1 && sA === 0 && fB === 2) {
-            continue; // thumb metacarpal sits anatomically inside palm next to index MCP
-          }
-          if (adj && sA === 0) {
-            _midA.lerpVectors(pA0, pA1, 0.45);
-            pA0 = _midA;
-          }
-          if (adj && sB === 0) {
-            _midB.lerpVectors(pB0, pB1, 0.45);
-            pB0 = _midB;
-          }
-          const minDist = segsA[sA][2] + segsB[sB][2];
-          const dist = segSegDist3D(pA0, pA1, pB0, pB1);
-          const pen = minDist - dist;
-          if (pen > worstPen) {
-            worstPen = pen;
-            worstPair = { fA, fB, sA, sB, dist: +dist.toFixed(4), minDist: +minDist.toFixed(4), pen: +pen.toFixed(4) };
-          }
-        }
-      }
-    }
-  }
-  return worstPair;
-}
-
-function checkTwoHand3DCollision(leftState, rightState) {
-  if (!leftState.hasPose || !rightState.hasPose) return null;
-  if (!leftState.hasActive && !rightState.hasActive) return null;
-  // Fast X-AABB reject
-  if (leftState.maxX + 0.05 < rightState.minX - 0.05 && rightState.maxX + 0.05 < leftState.minX - 0.05) {
-    return null;
-  }
-  let worstPen = 0;
-  let worstHit = null;
-  // 1. Palm-to-palm spheres
-  for (let i = 0; i < PALM_COLLISION_SPHERES.length; i++) {
-    const pL = leftState.palmSpheres[i];
-    const rL = PALM_COLLISION_SPHERES[i].r;
-    for (let j = 0; j < PALM_COLLISION_SPHERES.length; j++) {
-      const pR = rightState.palmSpheres[j];
-      const rR = PALM_COLLISION_SPHERES[j].r;
-      const dist = pL.distanceTo(pR);
-      const pen = rL + rR - dist;
-      if (pen > worstPen) {
-        worstPen = pen;
-        worstHit = { kind: 'palm-palm', pen: +pen.toFixed(4), dist: +dist.toFixed(4) };
-      }
-    }
-  }
-  // 2. Palm-to-finger and finger-to-finger capsules
-  for (let fL = 1; fL <= 5; fL++) {
-    const lPts = [leftState.j0W[fL], leftState.j1W[fL], leftState.j2W[fL], leftState.tipW[fL]];
-    const rLs = PHALANX_CAPSULE_R[fL];
-    for (let si = 0; si < 3; si++) {
-      const la = lPts[si], lb = lPts[si + 1], rL = rLs[si];
-      // Left finger vs Right palm spheres
-      for (let pi = 0; pi < PALM_COLLISION_SPHERES.length; pi++) {
-        const dist = pointSegDist3D(rightState.palmSpheres[pi], la, lb);
-        const pen = rL + PALM_COLLISION_SPHERES[pi].r - dist;
-        if (pen > worstPen) {
-          worstPen = pen;
-          worstHit = { kind: `L.f${fL}-R.palm`, pen: +pen.toFixed(4), dist: +dist.toFixed(4) };
-        }
-      }
-      // Left finger vs Right fingers
-      for (let fR = 1; fR <= 5; fR++) {
-        const rPts = [rightState.j0W[fR], rightState.j1W[fR], rightState.j2W[fR], rightState.tipW[fR]];
-        const rRs = PHALANX_CAPSULE_R[fR];
-        for (let sj = 0; sj < 3; sj++) {
-          const dist = segSegDist3D(la, lb, rPts[sj], rPts[sj + 1]);
-          const pen = rL + rRs[sj] - dist;
-          if (pen > worstPen) {
-            worstPen = pen;
-            worstHit = { kind: `L.f${fL}-R.f${fR}`, pen: +pen.toFixed(4), dist: +dist.toFixed(4) };
-          }
-        }
-      }
-    }
-  }
-  for (let fR = 1; fR <= 5; fR++) {
-    const rPts = [rightState.j0W[fR], rightState.j1W[fR], rightState.j2W[fR], rightState.tipW[fR]];
-    const rRs = PHALANX_CAPSULE_R[fR];
-    for (let sj = 0; sj < 3; sj++) {
-      for (let pi = 0; pi < PALM_COLLISION_SPHERES.length; pi++) {
-        const dist = pointSegDist3D(leftState.palmSpheres[pi], rPts[sj], rPts[sj + 1]);
-        const pen = rRs[sj] + PALM_COLLISION_SPHERES[pi].r - dist;
-        if (pen > worstPen) {
-          worstPen = pen;
-          worstHit = { kind: `R.f${fR}-L.palm`, pen: +pen.toFixed(4), dist: +dist.toFixed(4) };
-        }
-      }
-    }
-  }
-  return worstPen > 0.01 ? worstHit : null;
-}
-
-// ---------------------------------------------------------------------------
-// Offline full-catalog kinematic & temporal scan
-// ---------------------------------------------------------------------------
-function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
-  const planner = createHandPlanner();
+  let scoreCount = 0;
   let reassignedRollNotes = 0;
-  const t0 = Date.now();
-  const scoresDir = path.join(ROOT, 'public/scores');
-  let files = fs
-    .readdirSync(scoresDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort();
-  if (FILTER_SONG) {
-    const want = FILTER_SONG.endsWith('.json') ? FILTER_SONG : `${FILTER_SONG}.json`;
-    files = files.filter((f) => f === want);
-    if (files.length === 0) {
-      throw new Error(`Song JSON not found for --song ${FILTER_SONG}`);
-    }
-  }
-
   let totalFrames = 0;
   let totalCheckedTips = 0;
   let totalIdleFingers = 0;
@@ -4154,13 +1364,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
   const activeDeepClipSamples = [];
   const palmClipSamples = [];
   let croatian0014Report = null;
-  const getKeySurfaceHeightAt = createKeySurfaceEvaluator(keySpecs, C);
-  const physKey = createPhysicalKeyLookup(keySpecs, C);
-  const blackTopY = C.WHITE_KEY_TOP_Y + C.BLACK_KEY_HEIGHT;
-  const rtLeft = createRuntimeHandState(leftRig);
-  const rtRight = createRuntimeHandState(rightRig);
 
-  // Extended 5-category / 14-check biomechanics counters
   let totalRuntimeSamples = 0;
   let totalNonThumbOrderInversion = 0;
   let totalThumbFingerIllegalCross = 0;
@@ -4199,6 +1403,9 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
   const activeFloatSamples = [];
   const upcomingPrepCrossSamples = [];
   const biomechBadBySong = new Map();
+  const badSongs = new Set();
+  const temporalBadBySong = new Map();
+
   const bumpBiomechSong = (songId, field) => {
     let e = biomechBadBySong.get(songId);
     if (!e) {
@@ -4225,6 +1432,17 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
     e.total++;
     badSongs.add(songId);
   };
+
+  const bumpSongTemporal = (songId, field) => {
+    let entry = temporalBadBySong.get(songId);
+    if (!entry) {
+      entry = { songId, unreasonableRescues: 0, resurrections: 0, handSwaps: 0, boomerangs: 0, teleports: 0, excessSpans: 0 };
+      temporalBadBySong.set(songId, entry);
+    }
+    entry[field]++;
+    badSongs.add(songId);
+  };
+
   let totalGhostKeys = 0;
   let totalPartialChordDrops = 0;
   let totalRolledChordDrops = 0;
@@ -4245,10 +1463,9 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
   let maxSolverPalmVelKeysPerSec = 0;
   let errSum = 0;
   let maxErrKeys = 0;
-  const errBuckets = new Uint32Array(100); // 0.00..0.99+ in 0.01 steps
-  // Posture joint-angle distributions
+  const errBuckets = new Uint32Array(100);
   const pipHist = new Uint32Array(181);
-  const dipSignedHist = new Uint32Array(361); // idx = round(deg) + 180
+  const dipSignedHist = new Uint32Array(361);
   const nonThumbDistalHist = new Uint32Array(181);
   const thumbDistalHist = new Uint32Array(181);
   let nonThumbTips = 0;
@@ -4257,7 +1474,6 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
   let dipHyperextensionCount = 0;
   let maxPipDeg = 0;
   let minDipDeg = 999;
-  // Rolled-chord solved-fingering & waterfall label metrics
   let totalRolledChords = 0;
   let totalMidRollFingerSwaps = 0;
   let totalTightOverlapSwapsInfo = 0;
@@ -4274,31 +1490,6 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
   const teleportSamples = [];
   const resurrectionSamples = [];
   const spanSamples = [];
-  const badSongs = new Set();
-  const temporalBadBySong = new Map();
-
-  const leftFiltered = [];
-  const rightFiltered = [];
-  const leftLit = [];
-  const rightLit = [];
-  const leftFingers = [];
-  const rightFingers = [];
-  const targetWorld = new THREE.Vector3();
-
-  const blackZMin = C.KEY_BACK_Z;
-  const blackZMax = C.KEY_BACK_Z + C.BLACK_KEY_DEPTH;
-  const whiteZMin = C.KEY_BACK_Z;
-  const whiteZMax = C.KEY_FRONT_Z;
-
-  const bumpSongTemporal = (songId, field) => {
-    let entry = temporalBadBySong.get(songId);
-    if (!entry) {
-      entry = { songId, unreasonableRescues: 0, resurrections: 0, handSwaps: 0, boomerangs: 0, teleports: 0, excessSpans: 0 };
-      temporalBadBySong.set(songId, entry);
-    }
-    entry[field]++;
-    badSongs.add(songId);
-  };
 
   const pushTopWorst = (sample) => {
     if (topWorst.length < TOP_N) {
@@ -4312,22 +1503,185 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
     }
   };
 
-  for (const file of files) {
+  const leftFiltered = [];
+  const rightFiltered = [];
+  const leftLit = [];
+  const rightLit = [];
+  const palmPtTmp = new T3.Vector3();
+  const midA = new T3.Vector3();
+  const midB = new T3.Vector3();
+  const spheresL = PALM_COLLISION_SPHERES.map(() => new T3.Vector3());
+  const spheresR = PALM_COLLISION_SPHERES.map(() => new T3.Vector3());
+
+  const updatePalmWorldData = (rig, spheres) => {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (let si = 0; si < PALM_COLLISION_SPHERES.length; si++) {
+      const sp = PALM_COLLISION_SPHERES[si];
+      const dst = spheres[si];
+      dst.set(sp.x * rig.sign * rig.currentPalmSpreadX, sp.y, sp.z).applyQuaternion(rig.palmGroup.quaternion).add(rig.palmCenter);
+      if (dst.x - sp.r < minX) minX = dst.x - sp.r;
+      if (dst.x + sp.r > maxX) maxX = dst.x + sp.r;
+    }
+    for (let i = 0; i < 5; i++) {
+      const ch = rig.chains[i];
+      if (ch.lastTipWorld.x - 0.12 < minX) minX = ch.lastTipWorld.x - 0.12;
+      if (ch.lastTipWorld.x + 0.12 > maxX) maxX = ch.lastTipWorld.x + 0.12;
+      if (ch.lastJ0World.x - 0.12 < minX) minX = ch.lastJ0World.x - 0.12;
+      if (ch.lastJ0World.x + 0.12 > maxX) maxX = ch.lastJ0World.x + 0.12;
+    }
+    let palmWorstY = Infinity;
+    for (let pi = 0; pi < PALM_UNDERSIDE_PTS.length; pi++) {
+      const pt = PALM_UNDERSIDE_PTS[pi];
+      palmPtTmp.set(pt.x * rig.sign * rig.currentPalmSpreadX, pt.y, pt.z).applyQuaternion(rig.palmGroup.quaternion).add(rig.palmCenter);
+      if (palmPtTmp.y < palmWorstY) palmWorstY = palmPtTmp.y;
+    }
+    return { minX, maxX, palmWorstY };
+  };
+
+  const checkTwoHand3DCollisionLive = (L, R, boundsL, boundsR) => {
+    if (!L.loaded || !R.loaded || !L.palmGroup.visible || !R.palmGroup.visible) return null;
+    if (!L.hasActive && !R.hasActive) return null;
+    if (boundsL.maxX + 0.05 < boundsR.minX - 0.05 && boundsR.maxX + 0.05 < boundsL.minX - 0.05) return null;
+    let worstPen = 0;
+    let worstHit = null;
+    for (let i = 0; i < PALM_COLLISION_SPHERES.length; i++) {
+      const pL = spheresL[i];
+      const rL = PALM_COLLISION_SPHERES[i].r;
+      for (let j = 0; j < PALM_COLLISION_SPHERES.length; j++) {
+        const pR = spheresR[j];
+        const rR = PALM_COLLISION_SPHERES[j].r;
+        const dist = pL.distanceTo(pR);
+        const pen = rL + rR - dist;
+        if (pen > worstPen) {
+          worstPen = pen;
+          worstHit = { kind: "palm-palm", pen: +pen.toFixed(4), dist: +dist.toFixed(4) };
+        }
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      const cL = L.chains[i];
+      const lPts = [cL.lastJ0World, cL.lastJ1World, cL.lastJ2World, cL.lastTipWorld];
+      const rLs = PHALANX_CAPSULE_R[cL.finger];
+      for (let si = 0; si < 3; si++) {
+        const la = lPts[si], lb = lPts[si + 1], rL = rLs[si];
+        for (let pi = 0; pi < PALM_COLLISION_SPHERES.length; pi++) {
+          const dist = pointSegDist3D(spheresR[pi], la, lb);
+          const pen = rL + PALM_COLLISION_SPHERES[pi].r - dist;
+          if (pen > worstPen) {
+            worstPen = pen;
+            worstHit = { kind: `L.f${cL.finger}-R.palm`, pen: +pen.toFixed(4), dist: +dist.toFixed(4) };
+          }
+        }
+        for (let j = 0; j < 5; j++) {
+          const cR = R.chains[j];
+          const rPts = [cR.lastJ0World, cR.lastJ1World, cR.lastJ2World, cR.lastTipWorld];
+          const rRs = PHALANX_CAPSULE_R[cR.finger];
+          for (let sj = 0; sj < 3; sj++) {
+            const dist = segSegDist3D(la, lb, rPts[sj], rPts[sj + 1]);
+            const pen = rL + rRs[sj] - dist;
+            if (pen > worstPen) {
+              worstPen = pen;
+              worstHit = { kind: `L.f${cL.finger}-R.f${cR.finger}`, pen: +pen.toFixed(4), dist: +dist.toFixed(4) };
+            }
+          }
+        }
+      }
+    }
+    for (let j = 0; j < 5; j++) {
+      const cR = R.chains[j];
+      const rPts = [cR.lastJ0World, cR.lastJ1World, cR.lastJ2World, cR.lastTipWorld];
+      const rRs = PHALANX_CAPSULE_R[cR.finger];
+      for (let sj = 0; sj < 3; sj++) {
+        for (let pi = 0; pi < PALM_COLLISION_SPHERES.length; pi++) {
+          const dist = pointSegDist3D(spheresL[pi], rPts[sj], rPts[sj + 1]);
+          const pen = rRs[sj] + PALM_COLLISION_SPHERES[pi].r - dist;
+          if (pen > worstPen) {
+            worstPen = pen;
+            worstHit = { kind: `R.f${cR.finger}-L.palm`, pen: +pen.toFixed(4), dist: +dist.toFixed(4) };
+          }
+        }
+      }
+    }
+    return worstPen > 0.015 ? worstHit : null;
+  };
+
+  const checkIntraHandCapsuleCollisionLive = (rig) => {
+    let worstPen = 0;
+    let worstPair = null;
+    for (let i = 0; i < 4; i++) {
+      const cA = rig.chains[i];
+      const fA = cA.finger;
+      const rA = PHALANX_CAPSULE_R[fA];
+      const segsA = [
+        [cA.lastJ0World, cA.lastJ1World, rA[0]],
+        [cA.lastJ1World, cA.lastJ2World, rA[1]],
+        [cA.lastJ2World, cA.lastTipWorld, rA[2]],
+      ];
+      for (let j = i + 1; j < 5; j++) {
+        const cB = rig.chains[j];
+        const fB = cB.finger;
+        const rB = PHALANX_CAPSULE_R[fB];
+        const adj = fB === fA + 1;
+        const segsB = [
+          [cB.lastJ0World, cB.lastJ1World, rB[0]],
+          [cB.lastJ1World, cB.lastJ2World, rB[1]],
+          [cB.lastJ2World, cB.lastTipWorld, rB[2]],
+        ];
+        for (let sA = 0; sA < 3; sA++) {
+          for (let sB = 0; sB < 3; sB++) {
+            if (adj && sA === 0 && sB === 0) continue;
+            if (fA === 1 && sA === 0 && fB === 2) continue;
+            let pA0 = segsA[sA][0];
+            const pA1 = segsA[sA][1];
+            let pB0 = segsB[sB][0];
+            const pB1 = segsB[sB][1];
+            if (adj && sA === 0) {
+              midA.lerpVectors(pA0, pA1, 0.45);
+              pA0 = midA;
+            }
+            if (adj && sB === 0) {
+              midB.lerpVectors(pB0, pB1, 0.45);
+              pB0 = midB;
+            }
+            const minDist = segsA[sA][2] + segsB[sB][2];
+            const dist = segSegDist3D(pA0, pA1, pB0, pB1);
+            const pen = minDist - dist;
+            if (pen > worstPen) {
+              worstPen = pen;
+              worstPair = { fA, fB, sA, sB, dist: +dist.toFixed(4), minDist: +minDist.toFixed(4), pen: +pen.toFixed(4) };
+            }
+          }
+        }
+      }
+    }
+    return worstPair;
+  };
+
+  function evaluateSong(file) {
     const songId = file.slice(0, -5);
-    const data = JSON.parse(fs.readFileSync(path.join(scoresDir, file), 'utf8'));
+    const data = JSON.parse(fs.readFileSync(path.join(scoresDir, file), "utf8"));
     const rawNotes = (data.notes || [])
       .filter((n) => n && Number.isFinite(n.startBeat) && Number.isFinite(n.durationBeats) && n.durationBeats > BEAT_EPS)
-      .slice()
+      .map((n, idx) => (n.id ? n : { ...n, id: `${songId}-${idx}` }))
       .sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
 
-    const notes = hands.assignRolledVoices(rawNotes);
-    if (notes.length === 0) continue;
+    const notes = assignRolledVoices(rawNotes);
+    if (notes.length === 0) return;
+    scoreCount++;
     if (notes !== rawNotes) {
       reassignedRollNotes += notes.filter((n, i) => n.hand !== rawNotes[i].hand).length;
     }
-    const bpm = bpmMap[songId] || 100;
+    const bpm = bpmMap[songId] || data.bpm || 100;
+    const lastEnd = notes[notes.length - 1].startBeat + notes[notes.length - 1].durationBeats;
+    const totalBeats = Number.isFinite(data.totalBeats) && data.totalBeats > 0 ? data.totalBeats : lastEnd + 4;
 
-    // Sweep BOTH strike beats and release beats (exact match to TranslucentHands3D.planHands)
+    const origHandById = new Map();
+    for (let i = 0; i < notes.length; i++) origHandById.set(notes[i].id, notes[i].hand);
+
+    // -----------------------------------------------------------------------
+    // Check A: Layer 1 two-hand reach, rescue, chord drop & span sweep
+    // -----------------------------------------------------------------------
     const beatSet = new Set();
     for (let i = 0; i < notes.length; i++) {
       beatSet.add(notes[i].startBeat);
@@ -4335,14 +1689,10 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
     }
     const beats = Array.from(beatSet).sort((a, b) => a - b);
 
-    let lastLeftX = -1.4;
-    let lastRightX = 0.55;
     let lastLeftMeanMidi = null;
     let lastRightMeanMidi = null;
     const active = [];
     const rescuedHandById = new Map();
-    const releasedIds = new Set();
-    const handPoses = { left: [], right: [] };
     let cursor = 0;
 
     for (let bi = 0; bi < beats.length; bi++) {
@@ -4358,31 +1708,15 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
           active.splice(k, 1);
         }
       }
-
-      if (active.length === 0) {
-        // Close out any open pose releases cleanly
-        for (const hand of ['left', 'right']) {
-          const last = handPoses[hand][handPoses[hand].length - 1];
-          if (last) {
-            for (const old of last.notes) {
-              if (old.release > beat) {
-                old.release = beat;
-                releasedIds.add(`${hand}:${old.id}`);
-              }
-            }
-          }
-        }
-        continue;
-      }
+      if (active.length === 0) continue;
       totalFrames++;
 
-      // Mirror TranslucentHands3D.planHands rescued-hand ownership when enabled
       const effectiveActive = C.planHandsPrunesReleased
         ? active.map((n) => (rescuedHandById.has(n.id) ? { ...n, hand: rescuedHandById.get(n.id) } : n))
         : active;
 
-      dedupHand(effectiveActive, 'left', _leftRaw);
-      dedupHand(effectiveActive, 'right', _rightRaw);
+      dedupHand(effectiveActive, "left", _leftRaw);
+      dedupHand(effectiveActive, "right", _rightRaw);
       sortByMidiAsc(_leftRaw);
       sortByMidiAsc(_rightRaw);
 
@@ -4395,24 +1729,22 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
       const rawRightMin = rawRightLen > 0 ? _rightRaw[0].midi : Infinity;
       const rawRightMax = rawRightLen > 0 ? _rightRaw[rawRightLen - 1].midi : -Infinity;
 
-      // Call live src/utils/handReach.ts resolver directly
-      hands.resolvePhysicalTwoHandNotes(effectiveActive, leftFiltered, rightFiltered);
+      resolvePhysicalTwoHandNotes(effectiveActive, leftFiltered, rightFiltered);
 
-      // Identify rescued notes & audit cross-hand rescues
       const rescuedFromLeft = new Set();
       const rescuedFromRight = new Set();
       for (let k = 0; k < leftFiltered.length; k++) {
         const n = leftFiltered[k];
-        if (n.hand !== 'left') {
+        if (n.hand !== "left") {
           rescuedFromRight.add(n);
           totalCrossHandRescues++;
           const jump = lastLeftMeanMidi !== null ? Math.abs(n.midi - lastLeftMeanMidi) : 0;
           if (jump > maxRescueJumpSemitones) maxRescueJumpSemitones = jump;
           const reasons = [];
-          if (rawLeftLen === 0) reasons.push('empty-dst');
-          if (!rightSimInfo.overloaded) reasons.push('cross-beat-only');
-          if (n.startBeat < rightSimInfo.cutoff - BEAT_EPS) reasons.push('earlier-bucket');
-          if (n.midi > MAX_LEFT_RESCUE_MIDI) reasons.push('out-of-register');
+          if (rawLeftLen === 0) reasons.push("empty-dst");
+          if (!rightSimInfo.overloaded) reasons.push("cross-beat-only");
+          if (n.startBeat < rightSimInfo.cutoff - BEAT_EPS) reasons.push("earlier-bucket");
+          if (n.midi > MAX_LEFT_RESCUE_MIDI) reasons.push("out-of-register");
           if (rawLeftLen > 0) {
             const spanWithDst = Math.max(rawLeftMax, n.midi) - Math.min(rawLeftMin, n.midi);
             if (spanWithDst > C.OTHER_HAND_RESCUE_MAX_SPAN) reasons.push(`far-from-dst(${spanWithDst}st)`);
@@ -4421,15 +1753,15 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
           }
           if (reasons.length > 0) {
             totalUnreasonableRescues++;
-            bumpSongTemporal(songId, 'unreasonableRescues');
+            bumpSongTemporal(songId, "unreasonableRescues");
             if (unreasonableRescueSamples.length < TOP_N) {
               unreasonableRescueSamples.push({
                 songId,
                 beat: +beat.toFixed(3),
                 sec: +sec.toFixed(2),
-                dir: 'R->L',
+                dir: "R->L",
                 midi: n.midi,
-                reasons: reasons.join('+'),
+                reasons: reasons.join("+"),
                 jumpSt: +jump.toFixed(1),
                 prevDstMidi: lastLeftMeanMidi !== null ? +lastLeftMeanMidi.toFixed(1) : null,
               });
@@ -4439,16 +1771,16 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
       }
       for (let k = 0; k < rightFiltered.length; k++) {
         const n = rightFiltered[k];
-        if (n.hand !== 'right') {
+        if (n.hand !== "right") {
           rescuedFromLeft.add(n);
           totalCrossHandRescues++;
           const jump = lastRightMeanMidi !== null ? Math.abs(n.midi - lastRightMeanMidi) : 0;
           if (jump > maxRescueJumpSemitones) maxRescueJumpSemitones = jump;
           const reasons = [];
-          if (rawRightLen === 0) reasons.push('empty-dst');
-          if (!leftSimInfo.overloaded) reasons.push('cross-beat-only');
-          if (n.startBeat < leftSimInfo.cutoff - BEAT_EPS) reasons.push('earlier-bucket');
-          if (n.midi < MIN_RIGHT_RESCUE_MIDI) reasons.push('out-of-register');
+          if (rawRightLen === 0) reasons.push("empty-dst");
+          if (!leftSimInfo.overloaded) reasons.push("cross-beat-only");
+          if (n.startBeat < leftSimInfo.cutoff - BEAT_EPS) reasons.push("earlier-bucket");
+          if (n.midi < MIN_RIGHT_RESCUE_MIDI) reasons.push("out-of-register");
           if (rawRightLen > 0) {
             const spanWithDst = Math.max(rawRightMax, n.midi) - Math.min(rawRightMin, n.midi);
             if (spanWithDst > C.OTHER_HAND_RESCUE_MAX_SPAN) reasons.push(`far-from-dst(${spanWithDst}st)`);
@@ -4457,15 +1789,15 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
           }
           if (reasons.length > 0) {
             totalUnreasonableRescues++;
-            bumpSongTemporal(songId, 'unreasonableRescues');
+            bumpSongTemporal(songId, "unreasonableRescues");
             if (unreasonableRescueSamples.length < TOP_N) {
               unreasonableRescueSamples.push({
                 songId,
                 beat: +beat.toFixed(3),
                 sec: +sec.toFixed(2),
-                dir: 'L->R',
+                dir: "L->R",
                 midi: n.midi,
-                reasons: reasons.join('+'),
+                reasons: reasons.join("+"),
                 jumpSt: +jump.toFixed(1),
                 prevDstMidi: lastRightMeanMidi !== null ? +lastRightMeanMidi.toFixed(1) : null,
               });
@@ -4474,15 +1806,13 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
         }
       }
 
-      // Check whole-chord partial drops on earlier onset buckets
       totalPartialChordDrops +=
         countPartialChordDrops(_leftRaw, leftFiltered, rescuedFromLeft, C) +
         countPartialChordDrops(_rightRaw, rightFiltered, rescuedFromRight, C);
 
-      // Check rolled-chord premature drops (playable <=13st / <=5-note rolled chord missing tones)
       for (const [hand, rawArr, resolvedArr, rescuedSet] of [
-        ['left', _leftRaw, leftFiltered, rescuedFromLeft],
-        ['right', _rightRaw, rightFiltered, rescuedFromRight],
+        ["left", _leftRaw, leftFiltered, rescuedFromLeft],
+        ["right", _rightRaw, rightFiltered, rescuedFromRight],
       ]) {
         const dropped = findRolledChordDrops(rawArr, resolvedArr, rescuedSet, C);
         if (dropped.length > 0) {
@@ -4502,14 +1832,13 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
         }
       }
 
-      // Check excessive active spans / polyphony on solved output
       for (const [hand, arr] of [
-        ['left', leftFiltered],
-        ['right', rightFiltered],
+        ["left", leftFiltered],
+        ["right", rightFiltered],
       ]) {
         if (arr.length > 0 && handNeedsRelief(arr, C)) {
           totalExcessiveSpans++;
-          bumpSongTemporal(songId, 'excessSpans');
+          bumpSongTemporal(songId, "excessSpans");
           if (spanSamples.length < TOP_N) {
             spanSamples.push({
               songId,
@@ -4524,18 +1853,17 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
         }
       }
 
-      // Mirror TranslucentHands3D.planHands pruning of physically released notes when wired
       if (C.planHandsPrunesReleased) {
         const keptIds = new Set();
         for (let k = 0; k < leftFiltered.length; k++) {
           const n = leftFiltered[k];
           keptIds.add(n.id);
-          if (n.hand !== 'left') rescuedHandById.set(n.id, 'left');
+          if (n.hand !== "left") rescuedHandById.set(n.id, "left");
         }
         for (let k = 0; k < rightFiltered.length; k++) {
           const n = rightFiltered[k];
           keptIds.add(n.id);
-          if (n.hand !== 'right') rescuedHandById.set(n.id, 'right');
+          if (n.hand !== "right") rescuedHandById.set(n.id, "right");
         }
         for (let k = active.length - 1; k >= 0; k--) {
           if (!keptIds.has(active[k].id)) {
@@ -4545,32 +1873,13 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
         }
       }
 
-      if (C.sharedHandReachWired) {
-        leftLit.length = 0;
-        rightLit.length = 0;
-        for (let k = 0; k < leftFiltered.length; k++) leftLit.push(leftFiltered[k]);
-        for (let k = 0; k < rightFiltered.length; k++) rightLit.push(rightFiltered[k]);
-      } else {
-        leftLit.length = 0;
-        rightLit.length = 0;
-        const seenL = new Set();
-        const seenR = new Set();
-        for (let k = 0; k < effectiveActive.length; k++) {
-          const n = effectiveActive[k];
-          if (n.hand === 'left' && !seenL.has(n.midi)) {
-            seenL.add(n.midi);
-            leftLit.push(n);
-          } else if (n.hand === 'right' && !seenR.has(n.midi)) {
-            seenR.add(n.midi);
-            rightLit.push(n);
-          }
-        }
-      }
-
-      // Assert 0 ghost lit keys (1:1 MIDI equality per hand)
+      leftLit.length = 0;
+      rightLit.length = 0;
+      for (let k = 0; k < leftFiltered.length; k++) leftLit.push(leftFiltered[k]);
+      for (let k = 0; k < rightFiltered.length; k++) rightLit.push(rightFiltered[k]);
       for (const [hand, litArr, handArr] of [
-        ['left', leftLit, leftFiltered],
-        ['right', rightLit, rightFiltered],
+        ["left", leftLit, leftFiltered],
+        ["right", rightLit, rightFiltered],
       ]) {
         const litMidis = new Set(litArr.map((n) => n.midi));
         const handMidis = new Set(handArr.map((n) => n.midi));
@@ -4579,7 +1888,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
             totalGhostKeys++;
             badSongs.add(songId);
             if (ghostSamples.length < TOP_N) {
-              ghostSamples.push({ songId, beat: +beat.toFixed(3), hand, midi: m, span: handArr.length > 0 ? `${Math.min(...litMidis)}..${Math.max(...litMidis)}` : 'none' });
+              ghostSamples.push({ songId, beat: +beat.toFixed(3), hand, midi: m, span: "assign" });
             }
           }
         }
@@ -4591,157 +1900,218 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
         }
       }
 
-      // Solve fingers & assert 0 conflicts / 0 inversions
-      solveErgonomicFingers(leftFiltered, false, keySpecs, leftFingers);
-      solveErgonomicFingers(rightFiltered, true, keySpecs, rightFingers);
-
-      for (const [hand, arr, fArr, isRight] of [
-        ['left', leftFiltered, leftFingers, false],
-        ['right', rightFiltered, rightFingers, true],
-      ]) {
-        const seen = new Set();
-        for (let k = 0; k < arr.length; k++) {
-          const f = fArr[k];
-          if (f < 1 || f > 5 || seen.has(f)) {
-            totalFingerConflicts++;
-            badSongs.add(songId);
-            if (conflictSamples.length < TOP_N) {
-              conflictSamples.push({ songId, beat: +beat.toFixed(3), hand, type: 'duplicate', fingers: [...fArr], midis: arr.map((n) => n.midi) });
-            }
-          }
-          seen.add(f);
-          if (k > 0) {
-            const prevF = fArr[k - 1];
-            const inv = isRight ? f <= prevF : f >= prevF;
-            if (inv) {
-              totalFingerInversions++;
-              badSongs.add(songId);
-              if (conflictSamples.length < TOP_N) {
-                conflictSamples.push({ songId, beat: +beat.toFixed(3), hand, type: 'inversion', fingers: [...fArr], midis: arr.map((n) => n.midi) });
-              }
-            }
-          }
-        }
-      }
-
-      // Pass 1: palm targets
-      const leftPose = computePalmTarget(leftRig, leftFiltered, leftFingers, keySpecs, C, lastLeftX);
-      const rightPose = computePalmTarget(rightRig, rightFiltered, rightFingers, keySpecs, C, lastRightX);
-
-      // Pass 2: two-hand collision avoidance
-      applyTwoHandCollisionAvoidance(leftPose, rightPose, C);
-
-      if (leftPose.hasActive) {
-        lastLeftX = leftPose.targetPalmX;
+      if (leftFiltered.length > 0) {
         lastLeftMeanMidi = (leftFiltered[0].midi + leftFiltered[leftFiltered.length - 1].midi) * 0.5;
       }
-      if (rightPose.hasActive) {
-        lastRightX = rightPose.targetPalmX;
+      if (rightFiltered.length > 0) {
         lastRightMeanMidi = (rightFiltered[0].midi + rightFiltered[rightFiltered.length - 1].midi) * 0.5;
       }
+    }
 
-      // Track pose timeline (mirroring TranslucentHands3D.addPose) for resurrection/swap/boomerang/velocity audit
-      for (const [hand, arr, pose] of [
-        ['left', leftFiltered, leftPose],
-        ['right', rightFiltered, rightPose],
-      ]) {
-        const last = handPoses[hand][handPoses[hand].length - 1];
-        if (last) {
-          for (const old of last.notes) {
-            if (!arr.some((other) => other.id === old.id)) {
-              if (old.release > beat) {
-                old.release = beat;
-                releasedIds.add(`${hand}:${old.id}`);
-              }
-            }
-          }
-          if (arr.every((n) => last.notes.some((old) => old.id === n.id && old.release > beat + BEAT_EPS))) {
-            continue;
+    // -----------------------------------------------------------------------
+    // Check B: Execute bundled TS pipeline (TranslucentHands3D + FingeringEngine + TrajectoryPlanner)
+    // -----------------------------------------------------------------------
+    const song = {
+      id: songId,
+      bpm,
+      totalBeats,
+      notes,
+      pedalEvents: data.pedalEvents || [],
+      dynamics: data.dynamics || [],
+      keySignature: undefined,
+    };
+    const planned = TranslucentHands3D.computePlannedHands(song, "both");
+    const handPoses = {
+      left: planned.leftPoses,
+      right: planned.rightPoses,
+    };
+    const trajectoryPlan = planned.trajectoryPlan ?? trajectoryPlanner.buildPlan(
+      planned.leftPoses,
+      planned.rightPoses,
+      bpm,
+      totalBeats,
+      song.dynamics,
+    );
+
+    // Chronological pose-timeline resurrection & mid-sustain hand-swap check
+    const releasedIds = new Set();
+    const prevPoseIds = { left: new Set(), right: new Set() };
+    const prevPoseNotes = { left: [], right: [] };
+    const poseTimeline = { left: [], right: [] };
+    let li = 0;
+    let ri = 0;
+    while (li < handPoses.left.length || ri < handPoses.right.length) {
+      let hand;
+      let p;
+      if (ri >= handPoses.right.length || (li < handPoses.left.length && handPoses.left[li].beat <= handPoses.right[ri].beat)) {
+        hand = "left";
+        p = handPoses.left[li++];
+      } else {
+        hand = "right";
+        p = handPoses.right[ri++];
+      }
+      const otherHand = hand === "left" ? "right" : "left";
+      for (const h of ["left", "right"]) {
+        for (let k = 0; k < prevPoseNotes[h].length; k++) {
+          const old = prevPoseNotes[h][k];
+          if (old.release <= p.beat + BEAT_EPS || (h === hand && !p.notes.some((n) => n.id === old.id))) {
+            releasedIds.add(`${h}:${old.id}`);
           }
         }
-        if (arr.length === 0) continue;
-
-        let isResurrection = false;
-        let hasHandSwap = false;
-        let hasFreshOwnAttack = false;
-        let hasRescuedNote = false;
-        let ownMin = Infinity;
-        let ownMax = -Infinity;
-        const otherHand = hand === 'left' ? 'right' : 'left';
-        for (let k = 0; k < arr.length; k++) {
-          const n = arr[k];
-          if (n.hand === hand) {
-            if (Math.abs(n.startBeat - beat) <= C.HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS) {
-              hasFreshOwnAttack = true;
-            }
-            if (n.midi < ownMin) ownMin = n.midi;
-            if (n.midi > ownMax) ownMax = n.midi;
-          } else {
-            hasRescuedNote = true;
+      }
+      let isResurrection = false;
+      let hasHandSwap = false;
+      let hasFreshOwnAttack = false;
+      let hasRescuedNote = false;
+      let minM = Infinity;
+      let maxM = -Infinity;
+      let ownMin = Infinity;
+      let ownMax = -Infinity;
+      for (let k = 0; k < p.notes.length; k++) {
+        const n = p.notes[k];
+        if (n.midi < minM) minM = n.midi;
+        if (n.midi > maxM) maxM = n.midi;
+        const origHand = origHandById.get(n.id) ?? hand;
+        if (origHand === hand) {
+          if (Math.abs(n.startBeat - p.beat) <= C.HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS) {
+            hasFreshOwnAttack = true;
           }
-          if (releasedIds.has(`${hand}:${n.id}`)) isResurrection = true;
-          if (n.startBeat < beat - C.HAND_ANCHOR_WINDOW_BEATS - BEAT_EPS && releasedIds.has(`${otherHand}:${n.id}`)) {
-            hasHandSwap = true;
-          }
+          if (n.midi < ownMin) ownMin = n.midi;
+          if (n.midi > ownMax) ownMax = n.midi;
+        } else {
+          hasRescuedNote = true;
         }
-
-        if (isResurrection) {
-          totalNoteResurrections++;
-          bumpSongTemporal(songId, 'resurrections');
-          if (resurrectionSamples.length < TOP_N) {
-            resurrectionSamples.push({
-              songId,
-              beat: +beat.toFixed(3),
-              sec: +sec.toFixed(2),
-              hand,
-              midis: arr.map((n) => n.midi),
-            });
-          }
+        if (!prevPoseIds[hand].has(n.id) && releasedIds.has(`${hand}:${n.id}`)) {
+          isResurrection = true;
         }
-        if (hasHandSwap) {
-          totalMidSustainHandSwaps++;
-          bumpSongTemporal(songId, 'handSwaps');
+        if (n.startBeat < p.beat - C.HAND_ANCHOR_WINDOW_BEATS - BEAT_EPS && releasedIds.has(`${otherHand}:${n.id}`)) {
+          hasHandSwap = true;
         }
-
-        const meanMidi = (arr[0].midi + arr[arr.length - 1].midi) * 0.5;
-        const ownMeanMidi = ownMin <= ownMax ? (ownMin + ownMax) * 0.5 : null;
-        handPoses[hand].push({
-          beat,
-          sec,
-          meanMidi,
-          ownMeanMidi,
-          travel: 0,
-          palmKeys: pose.targetPalmX / C.WHITE_KEY_PITCH,
-          midis: arr.map((n) => n.midi),
-          notes: arr.map((n) => ({
-            id: n.id,
-            midi: n.midi,
-            startBeat: n.startBeat,
-            durationBeats: n.durationBeats,
-            velocity: n.velocity,
-            isCrossover: !!n.isCrossover,
+      }
+      if (isResurrection) {
+        totalNoteResurrections++;
+        bumpSongTemporal(songId, "resurrections");
+        if (resurrectionSamples.length < TOP_N) {
+          resurrectionSamples.push({
+            songId,
+            beat: +p.beat.toFixed(3),
+            sec: +((p.beat * 60) / bpm).toFixed(2),
             hand,
-            finger: n.finger,
-            release: n.startBeat + n.durationBeats,
-          })),
-          hasFreshOwnAttack,
-          hasRescuedNote,
-          isResurrection,
-        });
+            midis: p.notes.map((n) => n.midi),
+          });
+        }
+      }
+      if (hasHandSwap) {
+        totalMidSustainHandSwaps++;
+        bumpSongTemporal(songId, "handSwaps");
+      }
+      prevPoseIds[hand].clear();
+      for (let k = 0; k < p.notes.length; k++) prevPoseIds[hand].add(p.notes[k].id);
+      prevPoseNotes[hand] = p.notes;
+
+      const traj = trajectoryPlanner.sample(trajectoryPlan, hand, p.beat, true, 0);
+      poseTimeline[hand].push({
+        beat: p.beat,
+        sec: (p.beat * 60) / bpm,
+        meanMidi: minM <= maxM ? (minM + maxM) * 0.5 : 60,
+        ownMeanMidi: ownMin <= ownMax ? (ownMin + ownMax) * 0.5 : null,
+        palmKeys: traj.x / C.WHITE_KEY_PITCH,
+        midis: p.notes.map((n) => n.midi),
+        hasFreshOwnAttack,
+        hasRescuedNote,
+        isResurrection,
+      });
+    }
+
+    for (const hand of ["left", "right"]) {
+      const sp = poseTimeline[hand];
+      for (let k = 1; k < sp.length - 1; k++) {
+        const a = sp[k - 1];
+        const b = sp[k];
+        const c = sp[k + 1];
+        const dtTotal = c.sec - a.sec;
+        const d1 = b.meanMidi - a.meanMidi;
+        const d2 = c.meanMidi - b.meanMidi;
+        if (
+          dtTotal <= BOOMERANG_WINDOW_SEC &&
+          Math.abs(d1) >= BOOMERANG_JUMP_SEMITONES &&
+          Math.abs(d2) >= BOOMERANG_JUMP_SEMITONES &&
+          Math.sign(d1) === -Math.sign(d2) &&
+          Math.abs(c.meanMidi - a.meanMidi) <= BOOMERANG_RETURN_SEMITONES
+        ) {
+          const ownBoomerang =
+            b.hasFreshOwnAttack &&
+            !b.isResurrection &&
+            b.ownMeanMidi !== null &&
+            Math.abs(b.ownMeanMidi - a.meanMidi) >= BOOMERANG_JUMP_SEMITONES &&
+            Math.abs(c.meanMidi - b.ownMeanMidi) >= BOOMERANG_JUMP_SEMITONES;
+          if (!ownBoomerang) {
+            totalBoomerangJumps++;
+            bumpSongTemporal(songId, "boomerangs");
+            if (boomerangSamples.length < TOP_N) {
+              boomerangSamples.push({
+                songId,
+                hand,
+                beatA: +a.beat.toFixed(3),
+                beatB: +b.beat.toFixed(3),
+                beatC: +c.beat.toFixed(3),
+                secB: +b.sec.toFixed(2),
+                dtSec: +dtTotal.toFixed(3),
+                midisA: a.midis,
+                midisB: b.midis,
+                midisC: c.midis,
+                jumpSt: +Math.abs(d1).toFixed(1),
+                cause: b.isResurrection ? "resurrection" : b.hasRescuedNote ? "rescue" : "phantom-pose",
+              });
+            }
+          }
+        }
+      }
+      for (let k = 1; k < sp.length; k++) {
+        const a = sp[k - 1];
+        const b = sp[k];
+        const dt = b.sec - a.sec;
+        if (dt <= 1e-4) continue;
+        const dm = Math.abs(b.meanMidi - a.meanMidi);
+        const velKeysPerSec = Math.abs(b.palmKeys - a.palmKeys) / dt;
+        const isFastJump = dt < TELEPORT_WINDOW_SEC && dm >= TELEPORT_JUMP_SEMITONES;
+        const isVelSpike = velKeysPerSec > TELEPORT_VELOCITY_KEYS_PER_SEC;
+        if (isFastJump || isVelSpike) {
+          const ownDm = b.ownMeanMidi !== null ? Math.abs(b.ownMeanMidi - a.meanMidi) : 0;
+          const genuineScoreJump =
+            b.hasFreshOwnAttack &&
+            !b.isResurrection &&
+            (!b.hasRescuedNote || dm - ownDm < 4);
+          if (!genuineScoreJump) {
+            totalTeleportVelocitySpikes++;
+            if (velKeysPerSec > maxSolverPalmVelKeysPerSec) maxSolverPalmVelKeysPerSec = velKeysPerSec;
+            bumpSongTemporal(songId, "teleports");
+            if (teleportSamples.length < TOP_N) {
+              teleportSamples.push({
+                songId,
+                hand,
+                beatA: +a.beat.toFixed(3),
+                beatB: +b.beat.toFixed(3),
+                secB: +b.sec.toFixed(2),
+                dtSec: +dt.toFixed(3),
+                jumpSt: +dm.toFixed(1),
+                velKeysPerSec: +velKeysPerSec.toFixed(1),
+                midisA: a.midis,
+                midisB: b.midis,
+                cause: b.isResurrection ? "resurrection" : b.hasRescuedNote ? "rescue" : "phantom-pose",
+              });
+            }
+          }
+        }
       }
     }
 
-    // Run production fingering and transfers on the independently swept poses.
-    for (const rig of [planner.leftRig, planner.rightRig]) {
-      rig.poses = handPoses[rig.hand];
-      planner.planFingers(rig, { id: songId, bpm, pedalEvents: data.pedalEvents || [] },
-        handPoses[rig.hand === 'left' ? 'right' : 'left']);
-    }
-
-    // Check 5: Unnatural adjacent fingering & pose-level finger integrity on actual DP-planned poses
-    for (const hand of ['left', 'right']) {
+    // -----------------------------------------------------------------------
+    // Check C: Pose-level finger integrity, unnatural adjacent fingering & rolled waterfall
+    // -----------------------------------------------------------------------
+    for (const hand of ["left", "right"]) {
       const sp = handPoses[hand];
-      const isRight = hand === 'right';
+      const isRight = hand === "right";
       for (let pi = 0; pi < sp.length; pi++) {
         const p = sp[pi];
         const ns = p.notes;
@@ -4750,7 +2120,6 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
         const spanSt = ns[ns.length - 1].midi - ns[0].midi;
         const spanKeys = (keySpecs[ns[ns.length - 1].midi].x - keySpecs[ns[0].midi].x) / C.WHITE_KEY_PITCH;
 
-        // Verify zero duplicate/inverted fingers in DP output too
         const seenF = new Set();
         for (let k = 0; k < ns.length; k++) {
           const f = fs[k];
@@ -4758,7 +2127,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
             totalFingerConflicts++;
             badSongs.add(songId);
             if (conflictSamples.length < TOP_N) {
-              conflictSamples.push({ songId, beat: +p.beat.toFixed(3), hand, type: 'dp-duplicate', fingers: fs, midis: ns.map((n) => n.midi) });
+              conflictSamples.push({ songId, beat: +p.beat.toFixed(3), hand, type: "dp-duplicate", fingers: fs, midis: ns.map((n) => n.midi) });
             }
           }
           seenF.add(f);
@@ -4766,12 +2135,11 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
             totalFingerInversions++;
             badSongs.add(songId);
             if (conflictSamples.length < TOP_N) {
-              conflictSamples.push({ songId, beat: +p.beat.toFixed(3), hand, type: 'dp-inversion', fingers: fs, midis: ns.map((n) => n.midi) });
+              conflictSamples.push({ songId, beat: +p.beat.toFixed(3), hand, type: "dp-inversion", fingers: fs, midis: ns.map((n) => n.midi) });
             }
           }
         }
 
-        // Unnatural adjacent fingering rules (wide chord missing outer pinky/thumb or extreme adjacent-finger stretch)
         const nxtPose = pi + 1 < sp.length ? sp[pi + 1] : null;
         const prvPose = pi > 0 ? sp[pi - 1] : null;
         const isRolledChainPose =
@@ -4781,7 +2149,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
           (!!prvPose &&
             p.beat - prvPose.beat <= 0.14 + BEAT_EPS &&
             ns.some((n) => prvPose.notes.some((pn) => pn.id === n.id && pn.finger === n.finger)));
-        let unnaturalReason = '';
+        let unnaturalReason = "";
         if (!isRolledChainPose && ns.length < 5) {
           if (ns.length >= 3 && (spanSt >= 8 || spanKeys >= 4.5) && !fs.includes(5)) {
             unnaturalReason = `wide-chord-no-pinky(${spanSt}st,${spanKeys.toFixed(1)}k)`;
@@ -4815,7 +2183,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
         }
         if (unnaturalReason) {
           totalUnnaturalAdjacentFingering++;
-          bumpBiomechSong(songId, 'unnaturalFing');
+          bumpBiomechSong(songId, "unnaturalFing");
           if (unnaturalFingeringSamples.length < TOP_N) {
             unnaturalFingeringSamples.push({
               songId,
@@ -4831,670 +2199,8 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
       }
     }
 
-    // Build unified runtime evaluation beats: onset (t=0) + mid-transfer-held + upcoming-prep
-    const sampleEvents = [];
-    for (const hand of ['left', 'right']) {
-      const sp = handPoses[hand];
-      for (let pi = 0; pi < sp.length; pi++) {
-        const p = sp[pi];
-        sampleEvents.push({ beat: p.beat + 1e-4, isPrep: false });
-        const nxt = pi + 1 < sp.length ? sp[pi + 1] : null;
-        if (nxt) {
-          if (p.travel > 1e-3) {
-            let maxRel = p.beat;
-            for (let k = 0; k < p.notes.length; k++) {
-              if (p.notes[k].release > maxRel) maxRel = p.notes[k].release;
-            }
-            const travelStart = nxt.beat - p.travel;
-            if (maxRel > travelStart + 2e-3) {
-              const bMove = Math.min(maxRel - 0.004, nxt.beat - 0.008);
-              if (bMove > travelStart + 1e-3) {
-                sampleEvents.push({ beat: bMove, isPrep: false });
-              }
-            }
-          }
-          const prepLead = Math.min((0.06 * bpm) / 60, (nxt.beat - p.beat) * 0.25);
-          if (prepLead > 0.004) {
-            const bPrep = nxt.beat - prepLead;
-            if (bPrep > p.beat + 0.004) {
-              sampleEvents.push({ beat: bPrep, isPrep: true });
-            }
-          }
-        }
-      }
-    }
-    sampleEvents.sort((a, b) => a.beat - b.beat);
-    const dedupSamples = [];
-    for (let si = 0; si < sampleEvents.length; si++) {
-      const ev = sampleEvents[si];
-      const prevEv = dedupSamples[dedupSamples.length - 1];
-      if (prevEv && ev.beat - prevEv.beat < 0.004) {
-        if (ev.isPrep) prevEv.isPrep = true;
-      } else {
-        dedupSamples.push(ev);
-      }
-    }
-
-    // Evaluate all 14 biomechanical checks on exact runtime two-hand frames
-    for (let si = 0; si < dedupSamples.length; si++) {
-      const { beat, isPrep } = dedupSamples[si];
-      const sec = (beat * 60) / bpm;
-      totalRuntimeSamples++;
-
-      prepareRuntimeHandState(rtLeft, handPoses.left, beat, bpm, keySpecs, C);
-      prepareRuntimeHandState(rtRight, handPoses.right, beat, bpm, keySpecs, C);
-
-      if (rtLeft.hasPose && rtRight.hasPose) {
-        applyTwoHandCollisionAvoidance(rtLeft, rtRight, C);
-      }
-      if (rtLeft.hasPose) finalizeAndSolveRuntimeHand(rtLeft, rtRight.hasPose ? rtRight : null, keySpecs, physKey, C, getKeySurfaceHeightAt);
-      if (rtRight.hasPose) finalizeAndSolveRuntimeHand(rtRight, rtLeft.hasPose ? rtLeft : null, keySpecs, physKey, C, getKeySurfaceHeightAt);
-      if (rtLeft.hasPose && rtRight.hasPose) {
-        enforceTwoHand3DClearanceAudit(rtLeft, rtRight, keySpecs, physKey, C, getKeySurfaceHeightAt);
-      }
-
-      // Check 9 (Cat 3): Two-hand 3D collision
-      if (rtLeft.hasPose && rtRight.hasPose) {
-        const thHit = checkTwoHand3DCollision(rtLeft, rtRight);
-        if (thHit) {
-          totalTwoHandCollision++;
-          if (thHit.pen > maxTwoHandPen) maxTwoHandPen = thHit.pen;
-          bumpBiomechSong(songId, 'twoHand');
-          if (twoHandCollisionSamples.length < TOP_N) {
-            twoHandCollisionSamples.push({
-              songId,
-              beat: +beat.toFixed(3),
-              sec: +sec.toFixed(2),
-              kind: thHit.kind,
-              pen: thHit.pen,
-              dist: thHit.dist,
-              leftMidis: rtLeft.activeNotes.map((n) => n.midi),
-              rightMidis: rtRight.activeNotes.map((n) => n.midi),
-            });
-          }
-        }
-      }
-
-      // Per-hand biomechanical checks (Cat 1, 2, 4, 5)
-      for (const st of [rtLeft, rtRight]) {
-        if (!st.hasPose || (!st.hasActive && !isPrep)) continue;
-        const rig = st.rig;
-        const sign = rig.sign;
-        totalCheckedHands++;
-
-        // Check 8 (Cat 2.3): Palm over-stretch
-        if (st.spreadX > maxSpreadX) maxSpreadX = st.spreadX;
-        if (st.spreadX > MAX_PALM_SPREAD_AUDIT + 1e-4) {
-          totalPalmOverStretch++;
-          bumpBiomechSong(songId, 'stretch');
-          if (palmStretchSamples.length < TOP_N) {
-            palmStretchSamples.push({
-              songId,
-              beat: +beat.toFixed(3),
-              sec: +sec.toFixed(2),
-              hand: rig.hand,
-              spreadX: +st.spreadX.toFixed(3),
-              midis: st.activeNotes.map((n) => n.midi),
-            });
-          }
-        }
-
-        // Check 10e (PR #49): Palm underside clip
-        if (st.palmWorstY < C.WHITE_KEY_TOP_Y - 1e-4) {
-          const pen = C.WHITE_KEY_TOP_Y - st.palmWorstY;
-          totalPalmUndersideClip++;
-          if (pen > maxPalmUndersidePen) maxPalmUndersidePen = pen;
-          bumpBiomechSong(songId, 'pr49Clip');
-          if (palmClipSamples.length < TOP_N) {
-            palmClipSamples.push({
-              songId,
-              beat: +beat.toFixed(3),
-              hand: rig.hand,
-              palmY: +st.targetPalmY.toFixed(4),
-              undersideY: +st.palmWorstY.toFixed(4),
-              pen: +pen.toFixed(4),
-            });
-          }
-        }
-
-        // Check 1 (Cat 1.1): Non-thumb monotonic X order (2, 3, 4, 5) at j1, j2, tip
-        let orderInvHit = null;
-        for (let f = 2; f <= 4; f++) {
-          const g1 = (st.j1W[f + 1].x - st.j1W[f].x) * sign;
-          const g2 = (st.j2W[f + 1].x - st.j2W[f].x) * sign;
-          const gt = (st.tipW[f + 1].x - st.tipW[f].x) * sign;
-          const minG = Math.min(g1, g2, gt);
-          if (minG < -1e-4) {
-            orderInvHit = {
-              pair: `f${f}-f${f + 1}`,
-              joint: minG === gt ? 'tip' : minG === g2 ? 'j2' : 'j1',
-              gapKeys: +(minG / C.WHITE_KEY_PITCH).toFixed(3),
-              isPrepPair: !!(st.ikInfo[f]?.isPreparing || st.ikInfo[f + 1]?.isPreparing),
-            };
-            break;
-          }
-        }
-        if (orderInvHit) {
-          totalNonThumbOrderInversion++;
-          bumpBiomechSong(songId, 'orderInv');
-          if (nonThumbOrderSamples.length < TOP_N) {
-            nonThumbOrderSamples.push({
-              songId,
-              beat: +beat.toFixed(3),
-              sec: +sec.toFixed(2),
-              hand: rig.hand,
-              ...orderInvHit,
-              active: st.activeNotes.map((n) => `${n.midi}@f${n.finger}`),
-            });
-          }
-          if (orderInvHit.isPrepPair) {
-            totalUpcomingPrepCross++;
-            bumpBiomechSong(songId, 'prepCross');
-            if (upcomingPrepCrossSamples.length < TOP_N) {
-              upcomingPrepCrossSamples.push({
-                songId,
-                beat: +beat.toFixed(3),
-                sec: +sec.toFixed(2),
-                hand: rig.hand,
-                kind: 'order-inv',
-                ...orderInvHit,
-              });
-            }
-          }
-        }
-
-        // Check 2 (Cat 1.2): Thumb vs fingers 2..5 illegal cross / same-height clash
-        let thumbCrossHit = null;
-        for (let f = 2; f <= 5; f++) {
-          const tipGap = (st.tipW[f].x - st.tipW[1].x) * sign;
-          const j2Gap = (st.j2W[f].x - st.j2W[1].x) * sign;
-          if (tipGap < -0.02 || j2Gap < -0.02) {
-            const verticalSep = st.j2W[f].y - st.tipW[1].y;
-            if (!st.hasCrossover || verticalSep < 0.04) {
-              thumbCrossHit = {
-                finger: f,
-                tipGapKeys: +(tipGap / C.WHITE_KEY_PITCH).toFixed(3),
-                j2GapKeys: +(j2Gap / C.WHITE_KEY_PITCH).toFixed(3),
-                vSep: +verticalSep.toFixed(3),
-                isPrepPair: !!(st.ikInfo[1]?.isPreparing || st.ikInfo[f]?.isPreparing),
-              };
-              break;
-            }
-          }
-        }
-        if (thumbCrossHit) {
-          totalThumbFingerIllegalCross++;
-          bumpBiomechSong(songId, 'thumbCross');
-          if (thumbCrossSamples.length < TOP_N) {
-            thumbCrossSamples.push({
-              songId,
-              beat: +beat.toFixed(3),
-              sec: +sec.toFixed(2),
-              hand: rig.hand,
-              ...thumbCrossHit,
-              active: st.activeNotes.map((n) => `${n.midi}@f${n.finger}`),
-            });
-          }
-          if (thumbCrossHit.isPrepPair) {
-            totalUpcomingPrepCross++;
-            bumpBiomechSong(songId, 'prepCross');
-            if (upcomingPrepCrossSamples.length < TOP_N) {
-              upcomingPrepCrossSamples.push({
-                songId,
-                beat: +beat.toFixed(3),
-                sec: +sec.toFixed(2),
-                hand: rig.hand,
-                kind: 'thumb-cross',
-                ...thumbCrossHit,
-              });
-            }
-          }
-        }
-
-        // Check 3 (Cat 1.3): Intra-hand 3D finger capsule self-intersection
-        const capHit = checkIntraHandCapsuleCollision(st);
-        if (capHit && capHit.pen > 0.008) {
-          totalFingerCapsuleSelfIntersect++;
-          if (capHit.pen > maxCapsuleSelfPen) maxCapsuleSelfPen = capHit.pen;
-          bumpBiomechSong(songId, 'capsuleSelf');
-          if (capsuleSelfSamples.length < TOP_N) {
-            capsuleSelfSamples.push({
-              songId,
-              beat: +beat.toFixed(3),
-              sec: +sec.toFixed(2),
-              hand: rig.hand,
-              ...capHit,
-              active: st.activeNotes.map((n) => `${n.midi}@f${n.finger}`),
-            });
-          }
-          if (st.ikInfo[capHit.fA]?.isPreparing || st.ikInfo[capHit.fB]?.isPreparing) {
-            totalUpcomingPrepCross++;
-            bumpBiomechSong(songId, 'prepCross');
-            if (upcomingPrepCrossSamples.length < TOP_N) {
-              upcomingPrepCrossSamples.push({
-                songId,
-                beat: +beat.toFixed(3),
-                sec: +sec.toFixed(2),
-                hand: rig.hand,
-                kind: 'capsule-hit',
-                ...capHit,
-              });
-            }
-          }
-        }
-
-        // Check 4 (Cat 1.4, #398): Same-key multi-finger overlap & lateral tip crowding
-        const physMidis = [0, -1, -1, -1, -1, -1];
-        for (let f = 1; f <= 5; f++) {
-          const an = st.activeByFinger[f];
-          physMidis[f] = an ? an.midi : physKey.getPhysicalMidiAt(st.tipW[f].x, st.tipW[f].z);
-        }
-        let sameKeyHit = null;
-        let crowdHit = null;
-        for (let fA = 1; fA <= 4; fA++) {
-          for (let fB = fA + 1; fB <= 5; fB++) {
-            const anA = st.activeByFinger[fA];
-            const anB = st.activeByFinger[fB];
-            const dx = Math.abs(st.tipW[fB].x - st.tipW[fA].x);
-            const dy = Math.abs(st.tipW[fB].y - st.tipW[fA].y);
-            const dz = Math.abs(st.tipW[fB].z - st.tipW[fA].z);
-            const dxKeys = dx / C.WHITE_KEY_PITCH;
-
-            // Active-active or active-idle landing on the exact same physical key
-            if ((anA || anB) && physMidis[fA] >= 0 && physMidis[fA] === physMidis[fB]) {
-              if (dy < 0.28 && dz < 0.42) {
-                if (!sameKeyHit || dxKeys < sameKeyHit.dxKeys) {
-                  sameKeyHit = { fA, fB, midi: physMidis[fA], dxKeys: +dxKeys.toFixed(3), dy: +dy.toFixed(3), dz: +dz.toFixed(3) };
-                }
-              }
-            }
-
-            // Adjacent finger lateral crowding (< 0.55 white keys at similar Y/Z, excluding active white+black semitone pairs)
-            if (fB === fA + 1 && dxKeys < LATERAL_CROWDING_MIN_KEYS) {
-              const isActWhiteBlackPair =
-                anA && anB && keySpecs[anA.midi].isBlack !== keySpecs[anB.midi].isBlack;
-              const isThumbCrossAllowed = fA === 1 && st.hasCrossover && dy >= 0.08;
-              if (!isActWhiteBlackPair && !isThumbCrossAllowed && dy < 0.22 && dz < 0.34) {
-                if (!crowdHit || dxKeys < crowdHit.dxKeys) {
-                  crowdHit = { fA, fB, dxKeys: +dxKeys.toFixed(3), dy: +dy.toFixed(3), dz: +dz.toFixed(3) };
-                }
-              }
-            }
-          }
-        }
-        if (sameKeyHit) {
-          totalSameKeyMultiFinger++;
-          bumpBiomechSong(songId, 'sameKeyCrowd');
-          if (sameKeyCrowdingSamples.length < TOP_N) {
-            sameKeyCrowdingSamples.push({
-              songId,
-              beat: +beat.toFixed(3),
-              sec: +sec.toFixed(2),
-              hand: rig.hand,
-              type: 'same-key',
-              ...sameKeyHit,
-              active: st.activeNotes.map((n) => `${n.midi}@f${n.finger}`),
-            });
-          }
-        }
-        if (crowdHit) {
-          totalTipLateralCrowding++;
-          bumpBiomechSong(songId, 'sameKeyCrowd');
-          if (!sameKeyHit && sameKeyCrowdingSamples.length < TOP_N) {
-            sameKeyCrowdingSamples.push({
-              songId,
-              beat: +beat.toFixed(3),
-              sec: +sec.toFixed(2),
-              hand: rig.hand,
-              type: 'crowding',
-              ...crowdHit,
-              active: st.activeNotes.map((n) => `${n.midi}@f${n.finger}`),
-            });
-          }
-        }
-
-        const isCroatian0014 =
-          songId === 'ost-croatian-rhapsody' &&
-          rig.hand === 'right' &&
-          Math.abs(beat - 23.0) < 0.05 &&
-          !croatian0014Report;
-        const crotEntry = isCroatian0014
-          ? {
-              beat: +beat.toFixed(3),
-              palmY: +st.targetPalmY.toFixed(4),
-              palmUndersideY: +st.palmWorstY.toFixed(4),
-              fingers: [],
-            }
-          : null;
-
-        const span =
-          st.activeNotes.length > 0
-            ? st.activeNotes[st.activeNotes.length - 1].midi - st.activeNotes[0].midi
-            : 0;
-
-        // Per-finger checks (all 5 fingers: active & idle)
-        for (let f = 1; f <= 5; f++) {
-          const chain = rig.chains[f - 1];
-          const an = st.activeByFinger[f];
-          const ikInfo = st.ikInfo[f];
-          const tipW = st.tipW[f];
-          const j2W = st.j2W[f];
-          const j1W = st.j1W[f];
-
-          // Check 6 (Cat 2.1): Excessive MCP lateral splay |deltaYaw|
-          const absSplay = Math.abs(ikInfo.splayUsedDeg);
-          if (absSplay > maxSplayByFinger[f]) maxSplayByFinger[f] = absSplay;
-          if (absSplay > MAX_SPLAY_AUDIT_DEG[f] + 0.05) {
-            totalExcessiveMcpSplay++;
-            bumpBiomechSong(songId, 'splay');
-            if (excessiveSplaySamples.length < TOP_N) {
-              excessiveSplaySamples.push({
-                songId,
-                beat: +beat.toFixed(3),
-                sec: +sec.toFixed(2),
-                hand: rig.hand,
-                finger: f,
-                active: !!an,
-                midi: an ? an.midi : null,
-                splayDeg: +ikInfo.splayUsedDeg.toFixed(1),
-                limitDeg: MAX_SPLAY_AUDIT_DEG[f],
-              });
-            }
-          }
-
-          // Check 7 (Cat 2.2): Sagittal posture (PIP, DIP, theta0, bone length distortion)
-          const th0 = ikInfo.theta0Deg;
-          if (th0 > maxTheta0Deg) maxTheta0Deg = th0;
-          if (th0 < minTheta0Deg) minTheta0Deg = th0;
-          if (th0 > THETA0_MAX_DEG || th0 < THETA0_MIN_DEG) {
-            theta0AnomalyCount++;
-            bumpBiomechSong(songId, 'sagittal');
-            if (sagittalAnomalySamples.length < TOP_N) {
-              sagittalAnomalySamples.push({
-                songId,
-                beat: +beat.toFixed(3),
-                hand: rig.hand,
-                finger: f,
-                active: !!an,
-                kind: 'theta0',
-                val: +th0.toFixed(1),
-              });
-            }
-          }
-          if (ikInfo.maxBoneDistortion > maxBoneDistortion) maxBoneDistortion = ikInfo.maxBoneDistortion;
-          if (ikInfo.maxBoneDistortion > MAX_BONE_LEN_DISTORTION) {
-            boneLenDistortionCount++;
-            bumpBiomechSong(songId, 'sagittal');
-            if (sagittalAnomalySamples.length < TOP_N) {
-              sagittalAnomalySamples.push({
-                songId,
-                beat: +beat.toFixed(3),
-                hand: rig.hand,
-                finger: f,
-                active: !!an,
-                kind: 'boneDistort',
-                val: +(ikInfo.maxBoneDistortion * 100).toFixed(1),
-              });
-            }
-          }
-
-          if (an) {
-            const spec = keySpecs[an.midi];
-            const strikeY = st.strikeY[f];
-            const dxKeys = (tipW.x - spec.x) / C.WHITE_KEY_PITCH;
-            const errKeys = Math.abs(dxKeys);
-            const activeTipBot = tipW.y - FINGER_TIP_SKIN_RADIUS[f];
-
-            // Check 10d (PR #49): Active tip deep clip
-            const deepPen = strikeY - activeTipBot;
-            if (deepPen > ACTIVE_DEEP_CLIP_TOLERANCE) {
-              totalActiveDeepClip++;
-              if (deepPen > maxActiveDeepPen) maxActiveDeepPen = deepPen;
-              bumpBiomechSong(songId, 'pr49Clip');
-              if (activeDeepClipSamples.length < TOP_N) {
-                activeDeepClipSamples.push({
-                  songId,
-                  beat: +beat.toFixed(3),
-                  hand: rig.hand,
-                  finger: f,
-                  midi: an.midi,
-                  strikeY: +strikeY.toFixed(4),
-                  tipBot: +activeTipBot.toFixed(4),
-                  pen: +deepPen.toFixed(4),
-                });
-              }
-            }
-
-            // Check 11 (Cat 4.2): White-key active finger side-clip into adjacent black keys
-            if (!spec.isBlack) {
-              const rX = SIDE_CLIP_RX[f];
-              const rZ = SIDE_CLIP_RZ[f];
-              const pTip = physKey.maxBlackKeySideClipPen(tipW.x, tipW.y, tipW.z, rX, FINGER_TIP_SKIN_RADIUS[f] * 0.85, rZ);
-              const pJ2 = physKey.maxBlackKeySideClipPen(j2W.x, j2W.y, j2W.z, rX, FINGER_J2_SKIN_RADIUS[f] * 0.85, rZ * 0.85);
-              const pJ1 = physKey.maxBlackKeySideClipPen(j1W.x, j1W.y, j1W.z, rX * 1.1, FINGER_J1_SKIN_RADIUS[f] * 0.85, rZ * 0.85);
-              const maxSidePen = Math.max(pTip, pJ2, pJ1);
-              if (maxSidePen > SIDE_CLIP_PEN_TOL) {
-                totalActiveBlackKeySideClip++;
-                if (maxSidePen > maxBlackSideClipPen) maxBlackSideClipPen = maxSidePen;
-                bumpBiomechSong(songId, 'blackSide');
-                if (blackSideClipSamples.length < TOP_N) {
-                  blackSideClipSamples.push({
-                    songId,
-                    beat: +beat.toFixed(3),
-                    sec: +sec.toFixed(2),
-                    hand: rig.hand,
-                    finger: f,
-                    midi: an.midi,
-                    joint: maxSidePen === pTip ? 'tip' : maxSidePen === pJ2 ? 'j2' : 'j1',
-                    tipZ: +tipW.z.toFixed(3),
-                    pen: +maxSidePen.toFixed(4),
-                  });
-                }
-              }
-            }
-
-            // Check 12 (Cat 4.3): Active key bounds (X, Z) & floating above key top
-            const floatGap = activeTipBot - strikeY;
-            if (floatGap > ACTIVE_FLOAT_MAX) {
-              totalActiveFloat++;
-              if (floatGap > maxActiveFloat) maxActiveFloat = floatGap;
-              bumpBiomechSong(songId, 'boundsFloat');
-              if (activeFloatSamples.length < TOP_N) {
-                activeFloatSamples.push({
-                  songId,
-                  beat: +beat.toFixed(3),
-                  sec: +sec.toFixed(2),
-                  hand: rig.hand,
-                  finger: f,
-                  midi: an.midi,
-                  floatGap: +floatGap.toFixed(4),
-                  tipBot: +activeTipBot.toFixed(4),
-                  strikeY: +strikeY.toFixed(4),
-                });
-              }
-            }
-
-            if (crotEntry) {
-              crotEntry.fingers.push({
-                finger: f,
-                active: true,
-                midi: an.midi,
-                tipY: +tipW.y.toFixed(4),
-                tipBot: +activeTipBot.toFixed(4),
-                strikeY: +strikeY.toFixed(4),
-              });
-            }
-
-            totalCheckedTips++;
-            errSum += errKeys;
-            const bucket = Math.min(99, Math.floor(errKeys * 100));
-            errBuckets[bucket]++;
-            if (errKeys > maxErrKeys) maxErrKeys = errKeys;
-            if (ikInfo.clampedReach) totalClampedReach++;
-
-            const pip = ikInfo.pipBendDeg;
-            const dipDeg = ikInfo.dipBendDeg;
-            const distDeg = Math.max(0, -ikInfo.theta2Deg);
-            pipHist[Math.max(0, Math.min(180, Math.round(pip)))]++;
-            dipSignedHist[Math.max(0, Math.min(360, Math.round(dipDeg) + 180))]++;
-            if (chain.isThumb) {
-              thumbTips++;
-              thumbDistalHist[Math.max(0, Math.min(180, Math.round(distDeg)))]++;
-            } else {
-              nonThumbTips++;
-              nonThumbDistalHist[Math.max(0, Math.min(180, Math.round(distDeg)))]++;
-            }
-            if (pip > 75) {
-              pipOver75Count++;
-              bumpBiomechSong(songId, 'sagittal');
-            }
-            if (dipDeg < -0.5) {
-              dipHyperextensionCount++;
-              bumpBiomechSong(songId, 'sagittal');
-            }
-            if (pip > maxPipDeg) maxPipDeg = pip;
-            if (dipDeg < minDipDeg) minDipDeg = dipDeg;
-
-            const oobX = errKeys > OFFLINE_MAX_ERR_KEYS;
-            const oobBlackZ = spec.isBlack && (tipW.z < blackZMin || tipW.z > blackZMax);
-            const oobWhiteZ = !spec.isBlack && (tipW.z < whiteZMin || tipW.z > whiteZMax);
-            if (oobX) {
-              totalOutOfBoundsX++;
-              bumpBiomechSong(songId, 'boundsFloat');
-            }
-            if (oobBlackZ) {
-              totalOutOfBoundsBlackZ++;
-              bumpBiomechSong(songId, 'boundsFloat');
-              if (blackZSamples.length < TOP_N) {
-                blackZSamples.push({
-                  songId,
-                  beat: +beat.toFixed(3),
-                  hand: rig.hand,
-                  midi: an.midi,
-                  finger: f,
-                  tipZ: +tipW.z.toFixed(3),
-                  range: `[${blackZMin.toFixed(2)}, ${blackZMax.toFixed(2)}]`,
-                  errKeys: +errKeys.toFixed(3),
-                });
-              }
-            }
-            if (oobWhiteZ) {
-              totalOutOfBoundsWhiteZ++;
-              bumpBiomechSong(songId, 'boundsFloat');
-            }
-
-            if (topWorst.length < TOP_N || errKeys > topWorst[TOP_N - 1].errKeys) {
-              pushTopWorst({
-                songId,
-                beat: +beat.toFixed(3),
-                hand: rig.hand,
-                midi: an.midi,
-                finger: f,
-                isBlack: spec.isBlack,
-                errKeys: +errKeys.toFixed(4),
-                dxKeys: +dxKeys.toFixed(4),
-                tipZ: +tipW.z.toFixed(3),
-                span,
-                poly: st.activeNotes.length,
-                clampedReach: ikInfo.clampedReach,
-                splayDeg: +ikInfo.splayUsedDeg.toFixed(1),
-              });
-            }
-          } else {
-            totalIdleFingers++;
-            if (ikInfo.pipBendDeg > 75) {
-              pipOver75Count++;
-              bumpBiomechSong(songId, 'sagittal');
-            }
-            if (ikInfo.pipBendDeg > maxPipDeg) maxPipDeg = ikInfo.pipBendDeg;
-
-            const rX = FINGER_FOOTPRINT_RX[f];
-            const rZ = FINGER_FOOTPRINT_RZ[f];
-            const surfTip = getKeySurfaceHeightAt(tipW.x, tipW.z, rX, rZ);
-            const tipBot = tipW.y - FINGER_TIP_SKIN_RADIUS[f];
-            if (surfTip > 0 && tipBot < C.WHITE_KEY_TOP_Y - 1e-4) {
-              const pen = C.WHITE_KEY_TOP_Y - tipBot;
-              totalIdleTipWhiteClip++;
-              if (pen > maxIdleTipWhitePen) maxIdleTipWhitePen = pen;
-              bumpBiomechSong(songId, 'pr49Clip');
-              if (idleWhiteClipSamples.length < TOP_N) {
-                idleWhiteClipSamples.push({
-                  songId,
-                  beat: +beat.toFixed(3),
-                  hand: rig.hand,
-                  finger: f,
-                  tipX: +tipW.x.toFixed(3),
-                  tipZ: +tipW.z.toFixed(3),
-                  tipBot: +tipBot.toFixed(4),
-                  pen: +pen.toFixed(4),
-                });
-              }
-            }
-            if (surfTip > C.WHITE_KEY_TOP_Y + 0.01 && tipBot < blackTopY - 1e-4) {
-              const pen = blackTopY - tipBot;
-              totalIdleTipBlackClip++;
-              if (pen > maxIdleTipBlackPen) maxIdleTipBlackPen = pen;
-              bumpBiomechSong(songId, 'pr49Clip');
-              if (idleBlackClipSamples.length < TOP_N) {
-                idleBlackClipSamples.push({
-                  songId,
-                  beat: +beat.toFixed(3),
-                  hand: rig.hand,
-                  finger: f,
-                  tipX: +tipW.x.toFixed(3),
-                  tipZ: +tipW.z.toFixed(3),
-                  tipBot: +tipBot.toFixed(4),
-                  pen: +pen.toFixed(4),
-                });
-              }
-            }
-            const surfJ2 = getKeySurfaceHeightAt(j2W.x, j2W.z, rX, rZ * 0.75);
-            const surfJ1 = getKeySurfaceHeightAt(j1W.x, j1W.z, rX, rZ * 0.75);
-            const penJ2 = surfJ2 > 0 ? surfJ2 - (j2W.y - FINGER_J2_SKIN_RADIUS[f]) : 0;
-            const penJ1 = surfJ1 > 0 ? surfJ1 - (j1W.y - FINGER_J1_SKIN_RADIUS[f]) : 0;
-            const penJ = Math.max(penJ1, penJ2);
-            if (penJ > 1e-4) {
-              totalIdleJointClip++;
-              if (penJ > maxIdleJointPen) maxIdleJointPen = penJ;
-              bumpBiomechSong(songId, 'pr49Clip');
-              if (idleJointClipSamples.length < TOP_N) {
-                idleJointClipSamples.push({
-                  songId,
-                  beat: +beat.toFixed(3),
-                  hand: rig.hand,
-                  finger: f,
-                  j1Bot: +(j1W.y - FINGER_J1_SKIN_RADIUS[f]).toFixed(4),
-                  s1: +surfJ1.toFixed(3),
-                  j2Bot: +(j2W.y - FINGER_J2_SKIN_RADIUS[f]).toFixed(4),
-                  s2: +surfJ2.toFixed(3),
-                  pen: +penJ.toFixed(4),
-                });
-              }
-            }
-            if (crotEntry) {
-              crotEntry.fingers.push({
-                finger: f,
-                active: false,
-                tipX: +tipW.x.toFixed(3),
-                tipZ: +tipW.z.toFixed(3),
-                tipBot: +tipBot.toFixed(4),
-                surfTip: +surfTip.toFixed(3),
-                j2Bot: +(j2W.y - FINGER_J2_SKIN_RADIUS[f]).toFixed(4),
-                surfJ2: +surfJ2.toFixed(3),
-                j1Bot: +(j1W.y - FINGER_J1_SKIN_RADIUS[f]).toFixed(4),
-                surfJ1: +surfJ1.toFixed(3),
-              });
-            }
-          }
-        }
-        if (crotEntry) {
-          crotEntry.fingers.sort((a, b) => a.finger - b.finger);
-          croatian0014Report = crotEntry;
-        }
-      }
-    }
     const attackFingerById = new Map();
-    for (const hand of ['left', 'right']) {
+    for (const hand of ["left", "right"]) {
       for (const p of handPoses[hand]) {
         for (const n of p.notes) {
           if (Math.abs(n.startBeat - p.beat) < BEAT_EPS) {
@@ -5503,7 +2209,7 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
         }
       }
       const posesArr = handPoses[hand];
-      const isRight = hand === 'right';
+      const isRight = hand === "right";
       for (let pi = 0; pi < posesArr.length; pi++) {
         const p = posesArr[pi];
         if (p.notes.length < 3) continue;
@@ -5570,9 +2276,9 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
         }
       }
     }
-    for (const hand of ['left', 'right']) {
+    for (const hand of ["left", "right"]) {
       const sp = handPoses[hand];
-      const isRight = hand === 'right';
+      const isRight = hand === "right";
       for (let k = 0; k < sp.length - 1; k++) {
         const a = sp[k];
         const b = sp[k + 1];
@@ -5649,98 +2355,1101 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
       }
     }
 
-    // Temporal post-pass per song: boomerang jumps & non-score teleport/velocity spikes
-    for (const hand of ['left', 'right']) {
+    // -----------------------------------------------------------------------
+    // Check D: Direct execution of bundled TS HandRenderer3D on unified runtime sample events
+    // -----------------------------------------------------------------------
+    const sampleEvents = [];
+    for (const hand of ["left", "right"]) {
       const sp = handPoses[hand];
-      for (let k = 1; k < sp.length - 1; k++) {
-        const a = sp[k - 1];
-        const b = sp[k];
-        const c = sp[k + 1];
-        const dtTotal = c.sec - a.sec;
-        const d1 = b.meanMidi - a.meanMidi;
-        const d2 = c.meanMidi - b.meanMidi;
-        if (
-          dtTotal <= BOOMERANG_WINDOW_SEC &&
-          Math.abs(d1) >= BOOMERANG_JUMP_SEMITONES &&
-          Math.abs(d2) >= BOOMERANG_JUMP_SEMITONES &&
-          Math.sign(d1) === -Math.sign(d2) &&
-          Math.abs(c.meanMidi - a.meanMidi) <= BOOMERANG_RETURN_SEMITONES
-        ) {
-          // Flag solver-induced boomerangs (phantom pose without fresh own-hand attack,
-          // resurrection, or rescue that caused a boomerang absent from own-hand notes)
-          const ownBoomerang =
-            b.hasFreshOwnAttack &&
-            !b.isResurrection &&
-            b.ownMeanMidi !== null &&
-            Math.abs(b.ownMeanMidi - a.meanMidi) >= BOOMERANG_JUMP_SEMITONES &&
-            Math.abs(c.meanMidi - b.ownMeanMidi) >= BOOMERANG_JUMP_SEMITONES;
-          if (!ownBoomerang) {
-            totalBoomerangJumps++;
-            bumpSongTemporal(songId, 'boomerangs');
-            if (boomerangSamples.length < TOP_N) {
-              boomerangSamples.push({
-                songId,
-                hand,
-                beatA: +a.beat.toFixed(3),
-                beatB: +b.beat.toFixed(3),
-                beatC: +c.beat.toFixed(3),
-                secB: +b.sec.toFixed(2),
-                dtSec: +dtTotal.toFixed(3),
-                midisA: a.midis,
-                midisB: b.midis,
-                midisC: c.midis,
-                jumpSt: +Math.abs(d1).toFixed(1),
-                cause: b.isResurrection ? 'resurrection' : b.hasRescuedNote ? 'rescue' : 'phantom-pose',
-              });
+      for (let pi = 0; pi < sp.length; pi++) {
+        const p = sp[pi];
+        sampleEvents.push({ beat: p.beat + 1e-4, isPrep: false });
+        const nxt = pi + 1 < sp.length ? sp[pi + 1] : null;
+        if (nxt) {
+          if (p.travel > 1e-3) {
+            let maxRel = p.beat;
+            for (let k = 0; k < p.notes.length; k++) {
+              if (p.notes[k].release > maxRel) maxRel = p.notes[k].release;
+            }
+            const travelStart = nxt.beat - p.travel;
+            if (maxRel > travelStart + 2e-3) {
+              const bMove = Math.min(maxRel - 0.004, nxt.beat - 0.008);
+              if (bMove > travelStart + 1e-3) {
+                sampleEvents.push({ beat: bMove, isPrep: false });
+              }
             }
           }
-        }
-      }
-
-      for (let k = 1; k < sp.length; k++) {
-        const a = sp[k - 1];
-        const b = sp[k];
-        const dt = b.sec - a.sec;
-        if (dt <= 1e-4) continue;
-        const dm = Math.abs(b.meanMidi - a.meanMidi);
-        const velKeysPerSec = Math.abs(b.palmKeys - a.palmKeys) / dt;
-        const isFastJump = dt < TELEPORT_WINDOW_SEC && dm >= TELEPORT_JUMP_SEMITONES;
-        const isVelSpike = velKeysPerSec > TELEPORT_VELOCITY_KEYS_PER_SEC;
-        if (isFastJump || isVelSpike) {
-          // Only gate solver-induced teleports/spikes (phantom pose, resurrection, or rescue inflating jump >= 4st)
-          const ownDm = b.ownMeanMidi !== null ? Math.abs(b.ownMeanMidi - a.meanMidi) : 0;
-          const genuineScoreJump =
-            b.hasFreshOwnAttack &&
-            !b.isResurrection &&
-            (!b.hasRescuedNote || dm - ownDm < 4);
-          if (!genuineScoreJump) {
-            totalTeleportVelocitySpikes++;
-            if (velKeysPerSec > maxSolverPalmVelKeysPerSec) maxSolverPalmVelKeysPerSec = velKeysPerSec;
-            bumpSongTemporal(songId, 'teleports');
-            if (teleportSamples.length < TOP_N) {
-              teleportSamples.push({
-                songId,
-                hand,
-                beatA: +a.beat.toFixed(3),
-                beatB: +b.beat.toFixed(3),
-                secB: +b.sec.toFixed(2),
-                dtSec: +dt.toFixed(3),
-                jumpSt: +dm.toFixed(1),
-                velKeysPerSec: +velKeysPerSec.toFixed(1),
-                midisA: a.midis,
-                midisB: b.midis,
-                cause: b.isResurrection ? 'resurrection' : b.hasRescuedNote ? 'rescue' : 'phantom-pose',
-              });
+          const prepLead = Math.min((0.06 * bpm) / 60, (nxt.beat - p.beat) * 0.25);
+          if (prepLead > 0.004) {
+            const bPrep = nxt.beat - prepLead;
+            if (bPrep > p.beat + 0.004) {
+              sampleEvents.push({ beat: bPrep, isPrep: true });
             }
           }
         }
       }
     }
+    sampleEvents.sort((a, b) => a.beat - b.beat);
+    const dedupSamples = [];
+    for (let si = 0; si < sampleEvents.length; si++) {
+      const ev = sampleEvents[si];
+      const prevEv = dedupSamples[dedupSamples.length - 1];
+      if (prevEv && ev.beat - prevEv.beat < 0.004) {
+        if (ev.isPrep) prevEv.isPrep = true;
+      } else {
+        dedupSamples.push(ev);
+      }
+    }
+
+    resetRigState(hands.leftRig);
+    resetRigState(hands.rightRig);
+
+    const activePool = [];
+    let noteCursor = 0;
+    let prevSampleBeat = 0;
+    const totalSec = (totalBeats * 60) / bpm;
+
+    for (let si = 0; si < dedupSamples.length; si++) {
+      const { beat, isPrep } = dedupSamples[si];
+      const sec = (beat * 60) / bpm;
+      const dt = si === 0 ? 1 / 60 : Math.max(1 / 60, ((beat - prevSampleBeat) * 60) / bpm);
+      prevSampleBeat = beat;
+      totalRuntimeSamples++;
+
+      while (noteCursor < notes.length && notes[noteCursor].startBeat <= beat + BEAT_EPS) {
+        activePool.push(notes[noteCursor++]);
+      }
+      for (let k = activePool.length - 1; k >= 0; k--) {
+        if (activePool[k].startBeat + activePool[k].durationBeats <= beat + BEAT_EPS) {
+          activePool.splice(k, 1);
+        }
+      }
+
+      const snap = hands.contactSnapshot(
+        {
+          isPlaying: true,
+          currentBeat: beat,
+          totalBeats,
+          currentTimeSec: sec,
+          totalTimeSec: totalSec,
+          currentMeasure: Math.max(1, Math.floor(beat / 4) + 1),
+          currentBeatInMeasure: Math.max(0, ((beat % 4) + 4) % 4),
+          activeNotes: activePool,
+          upcomingNotes: [],
+          pedalActive: false,
+          effectiveBpm: bpm,
+          progress: beat / Math.max(1, totalBeats),
+        },
+        song,
+        settings,
+      );
+      hands.update(dt, snap, settings, kb, undefined);
+
+      const rtLeft = hands.leftRig;
+      const rtRight = hands.rightRig;
+
+      // Live HandRenderer3D ghost-key parity check (contacts vs active fingertips)
+      const tips = hands.getAuditFingertips();
+      for (const rig of [rtLeft, rtRight]) {
+        const expMidis = new Set(rig.activeNotes.map((n) => n.midi));
+        const actMidis = new Set();
+        for (let ti = 0; ti < tips.length; ti++) {
+          if (tips[ti].hand === rig.hand) actMidis.add(tips[ti].midi);
+        }
+        for (const m of expMidis) {
+          if (!actMidis.has(m)) {
+            totalGhostKeys++;
+            badSongs.add(songId);
+            if (ghostSamples.length < TOP_N) {
+              ghostSamples.push({ songId, beat: +beat.toFixed(3), hand: rig.hand, midi: m, span: "live-renderer" });
+            }
+          }
+        }
+        for (const m of actMidis) {
+          if (!expMidis.has(m)) {
+            totalGhostKeys++;
+            badSongs.add(songId);
+          }
+        }
+      }
+
+      const boundsL = updatePalmWorldData(rtLeft, spheresL);
+      const boundsR = updatePalmWorldData(rtRight, spheresR);
+
+      // Check 9 (Cat 3): Two-hand 3D collision
+      if (rtLeft.poses.length > 0 && rtRight.poses.length > 0) {
+        const thHit = checkTwoHand3DCollisionLive(rtLeft, rtRight, boundsL, boundsR);
+        if (thHit) {
+          totalTwoHandCollision++;
+          if (thHit.pen > maxTwoHandPen) maxTwoHandPen = thHit.pen;
+          bumpBiomechSong(songId, "twoHand");
+          if (twoHandCollisionSamples.length < TOP_N) {
+            twoHandCollisionSamples.push({
+              songId,
+              beat: +beat.toFixed(3),
+              sec: +sec.toFixed(2),
+              kind: thHit.kind,
+              pen: thHit.pen,
+              dist: thHit.dist,
+              leftMidis: rtLeft.activeNotes.map((n) => n.midi),
+              rightMidis: rtRight.activeNotes.map((n) => n.midi),
+            });
+          }
+        }
+      }
+
+      for (const [rig, bounds] of [[rtLeft, boundsL], [rtRight, boundsR]]) {
+        if (!rig.loaded || !rig.palmGroup.visible || rig.poses.length === 0 || (!rig.hasActive && !isPrep)) continue;
+        const sign = rig.sign;
+        totalCheckedHands++;
+
+        const nextP = rig.poses[rig.poseIndex + 1];
+        const secToAtk = nextP ? ((nextP.beat - beat) * 60) / Math.max(20, bpm) : Infinity;
+        const isPrepFinger = (f) => !rig.activeByFinger[f] && !!rig.upcomingByFinger[f] && secToAtk <= 0.24;
+
+        // Check 8 (Cat 2.3): Palm over-stretch
+        if (rig.currentPalmSpreadX > maxSpreadX) maxSpreadX = rig.currentPalmSpreadX;
+        if (rig.currentPalmSpreadX > MAX_PALM_SPREAD_AUDIT + 1e-4) {
+          totalPalmOverStretch++;
+          bumpBiomechSong(songId, "stretch");
+          if (palmStretchSamples.length < TOP_N) {
+            palmStretchSamples.push({
+              songId,
+              beat: +beat.toFixed(3),
+              sec: +sec.toFixed(2),
+              hand: rig.hand,
+              spreadX: +rig.currentPalmSpreadX.toFixed(3),
+              midis: rig.activeNotes.map((n) => n.midi),
+            });
+          }
+        }
+
+        // Check 10e (PR #49): Palm underside clip
+        if (bounds.palmWorstY < C.WHITE_KEY_TOP_Y - 1e-4) {
+          const pen = C.WHITE_KEY_TOP_Y - bounds.palmWorstY;
+          totalPalmUndersideClip++;
+          if (pen > maxPalmUndersidePen) maxPalmUndersidePen = pen;
+          bumpBiomechSong(songId, "pr49Clip");
+          if (palmClipSamples.length < TOP_N) {
+            palmClipSamples.push({
+              songId,
+              beat: +beat.toFixed(3),
+              hand: rig.hand,
+              palmY: +rig.palmCenter.y.toFixed(4),
+              undersideY: +bounds.palmWorstY.toFixed(4),
+              pen: +pen.toFixed(4),
+            });
+          }
+        }
+
+        // Check 1 (Cat 1.1): Non-thumb monotonic X order (2, 3, 4, 5) at j1, j2, tip
+        let orderInvHit = null;
+        for (let f = 2; f <= 4; f++) {
+          const cA = rig.chains[f - 1];
+          const cB = rig.chains[f];
+          const g1 = (cB.lastJ1World.x - cA.lastJ1World.x) * sign;
+          const g2 = (cB.lastJ2World.x - cA.lastJ2World.x) * sign;
+          const gt = (cB.lastTipWorld.x - cA.lastTipWorld.x) * sign;
+          const minG = Math.min(g1, g2, gt);
+          if (minG < -1e-4) {
+            orderInvHit = {
+              pair: `f${f}-f${f + 1}`,
+              joint: minG === gt ? "tip" : minG === g2 ? "j2" : "j1",
+              gapKeys: +(minG / C.WHITE_KEY_PITCH).toFixed(3),
+              isPrepPair: isPrepFinger(f) || isPrepFinger(f + 1),
+            };
+            break;
+          }
+        }
+        if (orderInvHit) {
+          totalNonThumbOrderInversion++;
+          bumpBiomechSong(songId, "orderInv");
+          if (nonThumbOrderSamples.length < TOP_N) {
+            nonThumbOrderSamples.push({
+              songId,
+              beat: +beat.toFixed(3),
+              sec: +sec.toFixed(2),
+              hand: rig.hand,
+              ...orderInvHit,
+              active: rig.activeNotes.map((n) => `${n.midi}@f${n.finger}`),
+            });
+          }
+          if (orderInvHit.isPrepPair) {
+            totalUpcomingPrepCross++;
+            bumpBiomechSong(songId, "prepCross");
+            if (upcomingPrepCrossSamples.length < TOP_N) {
+              upcomingPrepCrossSamples.push({
+                songId,
+                beat: +beat.toFixed(3),
+                sec: +sec.toFixed(2),
+                hand: rig.hand,
+                kind: "order-inv",
+                ...orderInvHit,
+              });
+            }
+          }
+        }
+
+        // Check 2 (Cat 1.2): Thumb vs fingers 2..5 illegal cross / same-height clash
+        let thumbCrossHit = null;
+        const c1 = rig.chains[0];
+        for (let f = 2; f <= 5; f++) {
+          const cf = rig.chains[f - 1];
+          const tipGap = (cf.lastTipWorld.x - c1.lastTipWorld.x) * sign;
+          const j2Gap = (cf.lastJ2World.x - c1.lastJ2World.x) * sign;
+          if (tipGap < -0.02 || j2Gap < -0.02) {
+            const verticalSep = cf.lastJ2World.y - c1.lastTipWorld.y;
+            if (!rig.hasCrossover || verticalSep < 0.04) {
+              thumbCrossHit = {
+                finger: f,
+                tipGapKeys: +(tipGap / C.WHITE_KEY_PITCH).toFixed(3),
+                j2GapKeys: +(j2Gap / C.WHITE_KEY_PITCH).toFixed(3),
+                vSep: +verticalSep.toFixed(3),
+                isPrepPair: isPrepFinger(1) || isPrepFinger(f),
+              };
+              break;
+            }
+          }
+        }
+        if (thumbCrossHit) {
+          totalThumbFingerIllegalCross++;
+          bumpBiomechSong(songId, "thumbCross");
+          if (thumbCrossSamples.length < TOP_N) {
+            thumbCrossSamples.push({
+              songId,
+              beat: +beat.toFixed(3),
+              sec: +sec.toFixed(2),
+              hand: rig.hand,
+              ...thumbCrossHit,
+              active: rig.activeNotes.map((n) => `${n.midi}@f${n.finger}`),
+            });
+          }
+          if (thumbCrossHit.isPrepPair) {
+            totalUpcomingPrepCross++;
+            bumpBiomechSong(songId, "prepCross");
+            if (upcomingPrepCrossSamples.length < TOP_N) {
+              upcomingPrepCrossSamples.push({
+                songId,
+                beat: +beat.toFixed(3),
+                sec: +sec.toFixed(2),
+                hand: rig.hand,
+                kind: "thumb-cross",
+                ...thumbCrossHit,
+              });
+            }
+          }
+        }
+
+        // Check 3 (Cat 1.3): Intra-hand 3D finger capsule self-intersection
+        const capHit = checkIntraHandCapsuleCollisionLive(rig);
+        if (capHit && capHit.pen > 0.008) {
+          totalFingerCapsuleSelfIntersect++;
+          if (capHit.pen > maxCapsuleSelfPen) maxCapsuleSelfPen = capHit.pen;
+          bumpBiomechSong(songId, "capsuleSelf");
+          if (capsuleSelfSamples.length < TOP_N) {
+            capsuleSelfSamples.push({
+              songId,
+              beat: +beat.toFixed(3),
+              sec: +sec.toFixed(2),
+              hand: rig.hand,
+              ...capHit,
+              active: rig.activeNotes.map((n) => `${n.midi}@f${n.finger}`),
+            });
+          }
+          if (isPrepFinger(capHit.fA) || isPrepFinger(capHit.fB)) {
+            totalUpcomingPrepCross++;
+            bumpBiomechSong(songId, "prepCross");
+            if (upcomingPrepCrossSamples.length < TOP_N) {
+              upcomingPrepCrossSamples.push({
+                songId,
+                beat: +beat.toFixed(3),
+                sec: +sec.toFixed(2),
+                hand: rig.hand,
+                kind: "capsule-hit",
+                ...capHit,
+              });
+            }
+          }
+        }
+
+        // Check 4 (Cat 1.4, #398): Same-key multi-finger overlap & lateral tip crowding
+        const physMidis = [0, -1, -1, -1, -1, -1];
+        for (let f = 1; f <= 5; f++) {
+          const an = rig.activeByFinger[f];
+          const ch = rig.chains[f - 1];
+          physMidis[f] = an ? an.midi : physKey.getPhysicalMidiAt(ch.lastTipWorld.x, ch.lastTipWorld.z);
+        }
+        let sameKeyHit = null;
+        let crowdHit = null;
+        for (let fA = 1; fA <= 4; fA++) {
+          const chA = rig.chains[fA - 1];
+          for (let fB = fA + 1; fB <= 5; fB++) {
+            const chB = rig.chains[fB - 1];
+            const anA = rig.activeByFinger[fA];
+            const anB = rig.activeByFinger[fB];
+            const dx = Math.abs(chB.lastTipWorld.x - chA.lastTipWorld.x);
+            const dy = Math.abs(chB.lastTipWorld.y - chA.lastTipWorld.y);
+            const dz = Math.abs(chB.lastTipWorld.z - chA.lastTipWorld.z);
+            const dxKeys = dx / C.WHITE_KEY_PITCH;
+
+            if ((anA || anB) && physMidis[fA] >= 0 && physMidis[fA] === physMidis[fB]) {
+              if (dy < 0.28 && dz < 0.42) {
+                if (!sameKeyHit || dxKeys < sameKeyHit.dxKeys) {
+                  sameKeyHit = { fA, fB, midi: physMidis[fA], dxKeys: +dxKeys.toFixed(3), dy: +dy.toFixed(3), dz: +dz.toFixed(3) };
+                }
+              }
+            }
+
+            if (fB === fA + 1 && dxKeys < LATERAL_CROWDING_MIN_KEYS) {
+              const isActWhiteBlackPair =
+                anA && anB && keySpecs[anA.midi].isBlack !== keySpecs[anB.midi].isBlack;
+              const isThumbCrossAllowed = fA === 1 && rig.hasCrossover && dy >= 0.08;
+              if (!isActWhiteBlackPair && !isThumbCrossAllowed && dy < 0.22 && dz < 0.34) {
+                if (!crowdHit || dxKeys < crowdHit.dxKeys) {
+                  crowdHit = { fA, fB, dxKeys: +dxKeys.toFixed(3), dy: +dy.toFixed(3), dz: +dz.toFixed(3) };
+                }
+              }
+            }
+          }
+        }
+        if (sameKeyHit) {
+          totalSameKeyMultiFinger++;
+          bumpBiomechSong(songId, "sameKeyCrowd");
+          if (sameKeyCrowdingSamples.length < TOP_N) {
+            sameKeyCrowdingSamples.push({
+              songId,
+              beat: +beat.toFixed(3),
+              sec: +sec.toFixed(2),
+              hand: rig.hand,
+              type: "same-key",
+              ...sameKeyHit,
+              active: rig.activeNotes.map((n) => `${n.midi}@f${n.finger}`),
+            });
+          }
+        }
+        if (crowdHit) {
+          totalTipLateralCrowding++;
+          bumpBiomechSong(songId, "sameKeyCrowd");
+          if (!sameKeyHit && sameKeyCrowdingSamples.length < TOP_N) {
+            sameKeyCrowdingSamples.push({
+              songId,
+              beat: +beat.toFixed(3),
+              sec: +sec.toFixed(2),
+              hand: rig.hand,
+              type: "crowding",
+              ...crowdHit,
+              active: rig.activeNotes.map((n) => `${n.midi}@f${n.finger}`),
+            });
+          }
+        }
+
+        const isCroatian0014 =
+          songId === "ost-croatian-rhapsody" &&
+          rig.hand === "right" &&
+          Math.abs(beat - 23.0) < 0.05 &&
+          !croatian0014Report;
+        const crotEntry = isCroatian0014
+          ? {
+              beat: +beat.toFixed(3),
+              palmY: +rig.palmCenter.y.toFixed(4),
+              palmUndersideY: +bounds.palmWorstY.toFixed(4),
+              fingers: [],
+            }
+          : null;
+
+        const span =
+          rig.activeNotes.length > 0
+            ? rig.activeNotes[rig.activeNotes.length - 1].midi - rig.activeNotes[0].midi
+            : 0;
+
+        for (let f = 1; f <= 5; f++) {
+          const chain = rig.chains[f - 1];
+          const an = rig.activeByFinger[f];
+          const tipW = chain.lastTipWorld;
+          const j2W = chain.lastJ2World;
+          const j1W = chain.lastJ1World;
+          const j0W = chain.lastJ0World;
+
+          // Check 6 (Cat 2.1): Excessive MCP lateral splay
+          const absSplay = Math.abs(chain.lastSplayUsedDeg);
+          if (absSplay > maxSplayByFinger[f]) maxSplayByFinger[f] = absSplay;
+          if (absSplay > MAX_SPLAY_AUDIT_DEG[f] + 0.05) {
+            totalExcessiveMcpSplay++;
+            bumpBiomechSong(songId, "splay");
+            if (excessiveSplaySamples.length < TOP_N) {
+              excessiveSplaySamples.push({
+                songId,
+                beat: +beat.toFixed(3),
+                sec: +sec.toFixed(2),
+                hand: rig.hand,
+                finger: f,
+                active: !!an,
+                midi: an ? an.midi : null,
+                splayDeg: +chain.lastSplayUsedDeg.toFixed(1),
+                limitDeg: MAX_SPLAY_AUDIT_DEG[f],
+              });
+            }
+          }
+
+          // Check 7 (Cat 2.2): Sagittal posture & bone length distortion
+          const th0 = chain.lastTheta0Deg;
+          if (th0 > maxTheta0Deg) maxTheta0Deg = th0;
+          if (th0 < minTheta0Deg) minTheta0Deg = th0;
+          if (th0 > THETA0_MAX_DEG || th0 < THETA0_MIN_DEG) {
+            theta0AnomalyCount++;
+            bumpBiomechSong(songId, "sagittal");
+            if (sagittalAnomalySamples.length < TOP_N) {
+              sagittalAnomalySamples.push({
+                songId,
+                beat: +beat.toFixed(3),
+                hand: rig.hand,
+                finger: f,
+                active: !!an,
+                kind: "theta0",
+                val: +th0.toFixed(1),
+              });
+            }
+          }
+          const [l0, l1, l2] = chain.lengths;
+          const dLen0 = Math.abs(j1W.distanceTo(j0W) - l0 * C.HAND_SCALE) / (l0 * C.HAND_SCALE);
+          const dLen1 = Math.abs(j2W.distanceTo(j1W) - l1 * C.HAND_SCALE) / (l1 * C.HAND_SCALE);
+          const dLen2 = Math.abs(tipW.distanceTo(j2W) - l2 * C.HAND_SCALE) / (l2 * C.HAND_SCALE);
+          const boneDistort = Math.max(dLen0, dLen1, dLen2);
+          if (boneDistort > maxBoneDistortion) maxBoneDistortion = boneDistort;
+          if (boneDistort > MAX_BONE_LEN_DISTORTION) {
+            boneLenDistortionCount++;
+            bumpBiomechSong(songId, "sagittal");
+            if (sagittalAnomalySamples.length < TOP_N) {
+              sagittalAnomalySamples.push({
+                songId,
+                beat: +beat.toFixed(3),
+                hand: rig.hand,
+                finger: f,
+                active: !!an,
+                kind: "boneDistort",
+                val: +(boneDistort * 100).toFixed(1),
+              });
+            }
+          }
+
+          if (an) {
+            const spec = keySpecs[an.midi];
+            const strikeY = chain.lastStrikeY;
+            const dxKeys = (tipW.x - spec.x) / C.WHITE_KEY_PITCH;
+            const errKeys = Math.abs(dxKeys);
+            const activeTipBot = tipW.y - FINGER_TIP_SKIN_RADIUS[f];
+
+            // Check 10d (PR #49): Active tip deep clip
+            const deepPen = strikeY - activeTipBot;
+            if (deepPen > ACTIVE_DEEP_CLIP_TOLERANCE) {
+              totalActiveDeepClip++;
+              if (deepPen > maxActiveDeepPen) maxActiveDeepPen = deepPen;
+              bumpBiomechSong(songId, "pr49Clip");
+              if (activeDeepClipSamples.length < TOP_N) {
+                activeDeepClipSamples.push({
+                  songId,
+                  beat: +beat.toFixed(3),
+                  hand: rig.hand,
+                  finger: f,
+                  midi: an.midi,
+                  strikeY: +strikeY.toFixed(4),
+                  tipBot: +activeTipBot.toFixed(4),
+                  pen: +deepPen.toFixed(4),
+                });
+              }
+            }
+
+            // Check 11 (Cat 4.2): White-key active finger side-clip into adjacent black keys
+            if (!spec.isBlack) {
+              const rX = SIDE_CLIP_RX[f];
+              const rZ = SIDE_CLIP_RZ[f];
+              const pTip = physKey.maxBlackKeySideClipPen(tipW.x, tipW.y, tipW.z, rX, FINGER_TIP_SKIN_RADIUS[f] * 0.85, rZ);
+              const pJ2 = physKey.maxBlackKeySideClipPen(j2W.x, j2W.y, j2W.z, rX, FINGER_J2_SKIN_RADIUS[f] * 0.85, rZ * 0.85);
+              const pJ1 = physKey.maxBlackKeySideClipPen(j1W.x, j1W.y, j1W.z, rX * 1.1, FINGER_J1_SKIN_RADIUS[f] * 0.85, rZ * 0.85);
+              const maxSidePen = Math.max(pTip, pJ2, pJ1);
+              if (maxSidePen > SIDE_CLIP_PEN_TOL) {
+                totalActiveBlackKeySideClip++;
+                if (maxSidePen > maxBlackSideClipPen) maxBlackSideClipPen = maxSidePen;
+                bumpBiomechSong(songId, "blackSide");
+                if (blackSideClipSamples.length < TOP_N) {
+                  blackSideClipSamples.push({
+                    songId,
+                    beat: +beat.toFixed(3),
+                    sec: +sec.toFixed(2),
+                    hand: rig.hand,
+                    finger: f,
+                    midi: an.midi,
+                    joint: maxSidePen === pTip ? "tip" : maxSidePen === pJ2 ? "j2" : "j1",
+                    tipZ: +tipW.z.toFixed(3),
+                    pen: +maxSidePen.toFixed(4),
+                  });
+                }
+              }
+            }
+
+            // Check 12 (Cat 4.3): Active key bounds (X, Z) & floating above key top
+            const floatGap = activeTipBot - strikeY;
+            if (floatGap > ACTIVE_FLOAT_MAX) {
+              totalActiveFloat++;
+              if (floatGap > maxActiveFloat) maxActiveFloat = floatGap;
+              bumpBiomechSong(songId, "boundsFloat");
+              if (activeFloatSamples.length < TOP_N) {
+                activeFloatSamples.push({
+                  songId,
+                  beat: +beat.toFixed(3),
+                  sec: +sec.toFixed(2),
+                  hand: rig.hand,
+                  finger: f,
+                  midi: an.midi,
+                  floatGap: +floatGap.toFixed(4),
+                  tipBot: +activeTipBot.toFixed(4),
+                  strikeY: +strikeY.toFixed(4),
+                });
+              }
+            }
+
+            if (crotEntry) {
+              crotEntry.fingers.push({
+                finger: f,
+                active: true,
+                midi: an.midi,
+                tipY: +tipW.y.toFixed(4),
+                tipBot: +activeTipBot.toFixed(4),
+                strikeY: +strikeY.toFixed(4),
+              });
+            }
+
+            totalCheckedTips++;
+            errSum += errKeys;
+            const bucket = Math.min(99, Math.floor(errKeys * 100));
+            errBuckets[bucket]++;
+            if (errKeys > maxErrKeys) maxErrKeys = errKeys;
+
+            const totalScene = (l0 + l1 + l2) * C.HAND_SCALE;
+            const isClamped = tipW.distanceTo(j0W) >= totalScene * 0.991;
+            if (isClamped) totalClampedReach++;
+
+            const pip = chain.lastPipBendDeg;
+            const dipDeg = chain.lastDipBendDeg;
+            const distDeg = Math.max(0, -chain.lastTheta2Deg);
+            pipHist[Math.max(0, Math.min(180, Math.round(pip)))]++;
+            dipSignedHist[Math.max(0, Math.min(360, Math.round(dipDeg) + 180))]++;
+            if (chain.isThumb) {
+              thumbTips++;
+              thumbDistalHist[Math.max(0, Math.min(180, Math.round(distDeg)))]++;
+            } else {
+              nonThumbTips++;
+              nonThumbDistalHist[Math.max(0, Math.min(180, Math.round(distDeg)))]++;
+            }
+            if (pip > 75) {
+              pipOver75Count++;
+              bumpBiomechSong(songId, "sagittal");
+            }
+            if (dipDeg < -0.5) {
+              dipHyperextensionCount++;
+              bumpBiomechSong(songId, "sagittal");
+            }
+            if (pip > maxPipDeg) maxPipDeg = pip;
+            if (dipDeg < minDipDeg) minDipDeg = dipDeg;
+
+            const oobX = errKeys > OFFLINE_MAX_ERR_KEYS;
+            const oobBlackZ = spec.isBlack && (tipW.z < blackZMin || tipW.z > blackZMax);
+            const oobWhiteZ = !spec.isBlack && (tipW.z < whiteZMin || tipW.z > whiteZMax);
+            if (oobX) {
+              totalOutOfBoundsX++;
+              bumpBiomechSong(songId, "boundsFloat");
+            }
+            if (oobBlackZ) {
+              totalOutOfBoundsBlackZ++;
+              bumpBiomechSong(songId, "boundsFloat");
+              if (blackZSamples.length < TOP_N) {
+                blackZSamples.push({
+                  songId,
+                  beat: +beat.toFixed(3),
+                  hand: rig.hand,
+                  midi: an.midi,
+                  finger: f,
+                  tipZ: +tipW.z.toFixed(3),
+                  range: `[${blackZMin.toFixed(2)}, ${blackZMax.toFixed(2)}]`,
+                  errKeys: +errKeys.toFixed(3),
+                });
+              }
+            }
+            if (oobWhiteZ) {
+              totalOutOfBoundsWhiteZ++;
+              bumpBiomechSong(songId, "boundsFloat");
+            }
+
+            if (topWorst.length < TOP_N || errKeys > topWorst[TOP_N - 1].errKeys) {
+              pushTopWorst({
+                songId,
+                beat: +beat.toFixed(3),
+                hand: rig.hand,
+                midi: an.midi,
+                finger: f,
+                isBlack: spec.isBlack,
+                errKeys: +errKeys.toFixed(4),
+                dxKeys: +dxKeys.toFixed(4),
+                tipZ: +tipW.z.toFixed(3),
+                span,
+                poly: rig.activeNotes.length,
+                clampedReach: isClamped,
+                splayDeg: +chain.lastSplayUsedDeg.toFixed(1),
+              });
+            }
+          } else {
+            totalIdleFingers++;
+            if (chain.lastPipBendDeg > 75) {
+              pipOver75Count++;
+              bumpBiomechSong(songId, "sagittal");
+            }
+            if (chain.lastPipBendDeg > maxPipDeg) maxPipDeg = chain.lastPipBendDeg;
+
+            const rX = FINGER_FOOTPRINT_RX[f];
+            const rZ = FINGER_FOOTPRINT_RZ[f];
+            const surfTip = getKeySurfaceHeightAt(tipW.x, tipW.z, rX, rZ);
+            const tipBot = tipW.y - FINGER_TIP_SKIN_RADIUS[f];
+            if (surfTip > 0 && tipBot < C.WHITE_KEY_TOP_Y - 1e-4) {
+              const pen = C.WHITE_KEY_TOP_Y - tipBot;
+              totalIdleTipWhiteClip++;
+              if (pen > maxIdleTipWhitePen) maxIdleTipWhitePen = pen;
+              bumpBiomechSong(songId, "pr49Clip");
+              if (idleWhiteClipSamples.length < TOP_N) {
+                idleWhiteClipSamples.push({
+                  songId,
+                  beat: +beat.toFixed(3),
+                  hand: rig.hand,
+                  finger: f,
+                  tipX: +tipW.x.toFixed(3),
+                  tipZ: +tipW.z.toFixed(3),
+                  tipBot: +tipBot.toFixed(4),
+                  pen: +pen.toFixed(4),
+                });
+              }
+            }
+            if (surfTip > C.WHITE_KEY_TOP_Y + 0.01 && tipBot < blackTopY - 1e-4) {
+              const pen = blackTopY - tipBot;
+              totalIdleTipBlackClip++;
+              if (pen > maxIdleTipBlackPen) maxIdleTipBlackPen = pen;
+              bumpBiomechSong(songId, "pr49Clip");
+              if (idleBlackClipSamples.length < TOP_N) {
+                idleBlackClipSamples.push({
+                  songId,
+                  beat: +beat.toFixed(3),
+                  hand: rig.hand,
+                  finger: f,
+                  tipX: +tipW.x.toFixed(3),
+                  tipZ: +tipW.z.toFixed(3),
+                  tipBot: +tipBot.toFixed(4),
+                  pen: +pen.toFixed(4),
+                });
+              }
+            }
+            const surfJ2 = getKeySurfaceHeightAt(j2W.x, j2W.z, rX, rZ * 0.75);
+            const surfJ1 = getKeySurfaceHeightAt(j1W.x, j1W.z, rX, rZ * 0.75);
+            const penJ2 = surfJ2 > 0 ? surfJ2 - (j2W.y - FINGER_J2_SKIN_RADIUS[f]) : 0;
+            const penJ1 = surfJ1 > 0 ? surfJ1 - (j1W.y - FINGER_J1_SKIN_RADIUS[f]) : 0;
+            const penJ = Math.max(penJ1, penJ2);
+            if (penJ > 1e-4) {
+              totalIdleJointClip++;
+              if (penJ > maxIdleJointPen) maxIdleJointPen = penJ;
+              bumpBiomechSong(songId, "pr49Clip");
+              if (idleJointClipSamples.length < TOP_N) {
+                idleJointClipSamples.push({
+                  songId,
+                  beat: +beat.toFixed(3),
+                  hand: rig.hand,
+                  finger: f,
+                  j1Bot: +(j1W.y - FINGER_J1_SKIN_RADIUS[f]).toFixed(4),
+                  s1: +surfJ1.toFixed(3),
+                  j2Bot: +(j2W.y - FINGER_J2_SKIN_RADIUS[f]).toFixed(4),
+                  s2: +surfJ2.toFixed(3),
+                  pen: +penJ.toFixed(4),
+                });
+              }
+            }
+            if (crotEntry) {
+              crotEntry.fingers.push({
+                finger: f,
+                active: false,
+                tipX: +tipW.x.toFixed(3),
+                tipZ: +tipW.z.toFixed(3),
+                tipBot: +tipBot.toFixed(4),
+                surfTip: +surfTip.toFixed(3),
+                j2Bot: +(j2W.y - FINGER_J2_SKIN_RADIUS[f]).toFixed(4),
+                surfJ2: +surfJ2.toFixed(3),
+                j1Bot: +(j1W.y - FINGER_J1_SKIN_RADIUS[f]).toFixed(4),
+                surfJ1: +surfJ1.toFixed(3),
+              });
+            }
+          }
+        }
+        if (crotEntry) {
+          crotEntry.fingers.sort((a, b) => a.finger - b.finger);
+          croatian0014Report = crotEntry;
+        }
+      }
+    }
   }
 
-  const percentile = (p) => {
+  function getResult() {
+    if (injectedDoc && prevDoc === undefined) delete globalThis.document;
+    return {
+      scoreCount,
+      reassignedRollNotes,
+      totalFrames,
+      totalCheckedTips,
+      totalIdleFingers,
+      totalCheckedHands,
+      totalIdleTipWhiteClip,
+      totalIdleTipBlackClip,
+      totalIdleJointClip,
+      totalActiveDeepClip,
+      totalPalmUndersideClip,
+      maxIdleTipWhitePen,
+      maxIdleTipBlackPen,
+      maxIdleJointPen,
+      maxActiveDeepPen,
+      maxPalmUndersidePen,
+      idleWhiteClipSamples,
+      idleBlackClipSamples,
+      idleJointClipSamples,
+      activeDeepClipSamples,
+      palmClipSamples,
+      croatian0014Report,
+      totalRuntimeSamples,
+      totalNonThumbOrderInversion,
+      totalThumbFingerIllegalCross,
+      totalFingerCapsuleSelfIntersect,
+      maxCapsuleSelfPen,
+      totalSameKeyMultiFinger,
+      totalTipLateralCrowding,
+      totalUnnaturalAdjacentFingering,
+      totalExcessiveMcpSplay,
+      maxSplayByFinger,
+      theta0AnomalyCount,
+      maxTheta0Deg,
+      minTheta0Deg,
+      boneLenDistortionCount,
+      maxBoneDistortion,
+      totalPalmOverStretch,
+      maxSpreadX,
+      totalTwoHandCollision,
+      maxTwoHandPen,
+      totalActiveBlackKeySideClip,
+      maxBlackSideClipPen,
+      totalActiveFloat,
+      maxActiveFloat,
+      totalUpcomingPrepCross,
+      nonThumbOrderSamples,
+      thumbCrossSamples,
+      capsuleSelfSamples,
+      sameKeyCrowdingSamples,
+      unnaturalFingeringSamples,
+      excessiveSplaySamples,
+      sagittalAnomalySamples,
+      palmStretchSamples,
+      twoHandCollisionSamples,
+      blackSideClipSamples,
+      activeFloatSamples,
+      upcomingPrepCrossSamples,
+      biomechBadEntries: Array.from(biomechBadBySong.values()),
+      temporalBadEntries: Array.from(temporalBadBySong.values()),
+      badSongs: Array.from(badSongs),
+      totalGhostKeys,
+      totalPartialChordDrops,
+      totalRolledChordDrops,
+      totalFingerConflicts,
+      totalFingerInversions,
+      totalOutOfBoundsX,
+      totalOutOfBoundsBlackZ,
+      totalOutOfBoundsWhiteZ,
+      totalClampedReach,
+      totalCrossHandRescues,
+      totalUnreasonableRescues,
+      maxRescueJumpSemitones,
+      totalNoteResurrections,
+      totalMidSustainHandSwaps,
+      totalBoomerangJumps,
+      totalTeleportVelocitySpikes,
+      totalExcessiveSpans,
+      maxSolverPalmVelKeysPerSec,
+      errSum,
+      maxErrKeys,
+      errBuckets: Array.from(errBuckets),
+      pipHist: Array.from(pipHist),
+      dipSignedHist: Array.from(dipSignedHist),
+      nonThumbDistalHist: Array.from(nonThumbDistalHist),
+      thumbDistalHist: Array.from(thumbDistalHist),
+      nonThumbTips,
+      thumbTips,
+      pipOver75Count,
+      dipHyperextensionCount,
+      maxPipDeg,
+      minDipDeg,
+      totalRolledChords,
+      totalMidRollFingerSwaps,
+      totalTightOverlapSwapsInfo,
+      totalRolledWaterfallDefects,
+      midRollSwapSamples,
+      rolledWaterfallSamples,
+      topWorst,
+      ghostSamples,
+      rolledDropSamples,
+      conflictSamples,
+      blackZSamples,
+      unreasonableRescueSamples,
+      boomerangSamples,
+      teleportSamples,
+      resurrectionSamples,
+      spanSamples,
+    };
+  }
+
+  return { evaluateSong, getResult };
+}
+
+function mergeOfflineResults(partials, C, elapsedMs) {
+  let scoreCount = 0;
+  let reassignedRollNotes = 0;
+  let totalFrames = 0;
+  let totalCheckedTips = 0;
+  let totalIdleFingers = 0;
+  let totalCheckedHands = 0;
+  let totalIdleTipWhiteClip = 0;
+  let totalIdleTipBlackClip = 0;
+  let totalIdleJointClip = 0;
+  let totalActiveDeepClip = 0;
+  let totalPalmUndersideClip = 0;
+  let maxIdleTipWhitePen = 0;
+  let maxIdleTipBlackPen = 0;
+  let maxIdleJointPen = 0;
+  let maxActiveDeepPen = 0;
+  let maxPalmUndersidePen = 0;
+  const idleWhiteClipSamples = [];
+  const idleBlackClipSamples = [];
+  const idleJointClipSamples = [];
+  const activeDeepClipSamples = [];
+  const palmClipSamples = [];
+  let croatian0014Report = null;
+
+  let totalRuntimeSamples = 0;
+  let totalNonThumbOrderInversion = 0;
+  let totalThumbFingerIllegalCross = 0;
+  let totalFingerCapsuleSelfIntersect = 0;
+  let maxCapsuleSelfPen = 0;
+  let totalSameKeyMultiFinger = 0;
+  let totalTipLateralCrowding = 0;
+  let totalUnnaturalAdjacentFingering = 0;
+  let totalExcessiveMcpSplay = 0;
+  const maxSplayByFinger = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let theta0AnomalyCount = 0;
+  let maxTheta0Deg = -999;
+  let minTheta0Deg = 999;
+  let boneLenDistortionCount = 0;
+  let maxBoneDistortion = 0;
+  let totalPalmOverStretch = 0;
+  let maxSpreadX = 1.0;
+  let totalTwoHandCollision = 0;
+  let maxTwoHandPen = 0;
+  let totalActiveBlackKeySideClip = 0;
+  let maxBlackSideClipPen = 0;
+  let totalActiveFloat = 0;
+  let maxActiveFloat = 0;
+  let totalUpcomingPrepCross = 0;
+
+  const nonThumbOrderSamples = [];
+  const thumbCrossSamples = [];
+  const capsuleSelfSamples = [];
+  const sameKeyCrowdingSamples = [];
+  const unnaturalFingeringSamples = [];
+  const excessiveSplaySamples = [];
+  const sagittalAnomalySamples = [];
+  const palmStretchSamples = [];
+  const twoHandCollisionSamples = [];
+  const blackSideClipSamples = [];
+  const activeFloatSamples = [];
+  const upcomingPrepCrossSamples = [];
+  const biomechBadBySong = new Map();
+  const temporalBadBySong = new Map();
+  const badSongs = new Set();
+
+  let totalGhostKeys = 0;
+  let totalPartialChordDrops = 0;
+  let totalRolledChordDrops = 0;
+  let totalFingerConflicts = 0;
+  let totalFingerInversions = 0;
+  let totalOutOfBoundsX = 0;
+  let totalOutOfBoundsBlackZ = 0;
+  let totalOutOfBoundsWhiteZ = 0;
+  let totalClampedReach = 0;
+  let totalCrossHandRescues = 0;
+  let totalUnreasonableRescues = 0;
+  let maxRescueJumpSemitones = 0;
+  let totalNoteResurrections = 0;
+  let totalMidSustainHandSwaps = 0;
+  let totalBoomerangJumps = 0;
+  let totalTeleportVelocitySpikes = 0;
+  let totalExcessiveSpans = 0;
+  let maxSolverPalmVelKeysPerSec = 0;
+  let errSum = 0;
+  let maxErrKeys = 0;
+  const errBuckets = new Uint32Array(100);
+  const pipHist = new Uint32Array(181);
+  const dipSignedHist = new Uint32Array(361);
+  const nonThumbDistalHist = new Uint32Array(181);
+  const thumbDistalHist = new Uint32Array(181);
+  let nonThumbTips = 0;
+  let thumbTips = 0;
+  let pipOver75Count = 0;
+  let dipHyperextensionCount = 0;
+  let maxPipDeg = 0;
+  let minDipDeg = 999;
+  let totalRolledChords = 0;
+  let totalMidRollFingerSwaps = 0;
+  let totalTightOverlapSwapsInfo = 0;
+  let totalRolledWaterfallDefects = 0;
+  const midRollSwapSamples = [];
+  const rolledWaterfallSamples = [];
+  const topWorst = [];
+  const ghostSamples = [];
+  const rolledDropSamples = [];
+  const conflictSamples = [];
+  const blackZSamples = [];
+  const unreasonableRescueSamples = [];
+  const boomerangSamples = [];
+  const teleportSamples = [];
+  const resurrectionSamples = [];
+  const spanSamples = [];
+
+  const appendCap = (dst, src) => {
+    for (let i = 0; i < src.length && dst.length < TOP_N; i++) dst.push(src[i]);
+  };
+
+  for (const p of partials) {
+    scoreCount += p.scoreCount;
+    reassignedRollNotes += p.reassignedRollNotes;
+    totalFrames += p.totalFrames;
+    totalCheckedTips += p.totalCheckedTips;
+    totalIdleFingers += p.totalIdleFingers;
+    totalCheckedHands += p.totalCheckedHands;
+    totalIdleTipWhiteClip += p.totalIdleTipWhiteClip;
+    totalIdleTipBlackClip += p.totalIdleTipBlackClip;
+    totalIdleJointClip += p.totalIdleJointClip;
+    totalActiveDeepClip += p.totalActiveDeepClip;
+    totalPalmUndersideClip += p.totalPalmUndersideClip;
+    if (p.maxIdleTipWhitePen > maxIdleTipWhitePen) maxIdleTipWhitePen = p.maxIdleTipWhitePen;
+    if (p.maxIdleTipBlackPen > maxIdleTipBlackPen) maxIdleTipBlackPen = p.maxIdleTipBlackPen;
+    if (p.maxIdleJointPen > maxIdleJointPen) maxIdleJointPen = p.maxIdleJointPen;
+    if (p.maxActiveDeepPen > maxActiveDeepPen) maxActiveDeepPen = p.maxActiveDeepPen;
+    if (p.maxPalmUndersidePen > maxPalmUndersidePen) maxPalmUndersidePen = p.maxPalmUndersidePen;
+    appendCap(idleWhiteClipSamples, p.idleWhiteClipSamples);
+    appendCap(idleBlackClipSamples, p.idleBlackClipSamples);
+    appendCap(idleJointClipSamples, p.idleJointClipSamples);
+    appendCap(activeDeepClipSamples, p.activeDeepClipSamples);
+    appendCap(palmClipSamples, p.palmClipSamples);
+    if (!croatian0014Report && p.croatian0014Report) croatian0014Report = p.croatian0014Report;
+
+    totalRuntimeSamples += p.totalRuntimeSamples;
+    totalNonThumbOrderInversion += p.totalNonThumbOrderInversion;
+    totalThumbFingerIllegalCross += p.totalThumbFingerIllegalCross;
+    totalFingerCapsuleSelfIntersect += p.totalFingerCapsuleSelfIntersect;
+    if (p.maxCapsuleSelfPen > maxCapsuleSelfPen) maxCapsuleSelfPen = p.maxCapsuleSelfPen;
+    totalSameKeyMultiFinger += p.totalSameKeyMultiFinger;
+    totalTipLateralCrowding += p.totalTipLateralCrowding;
+    totalUnnaturalAdjacentFingering += p.totalUnnaturalAdjacentFingering;
+    totalExcessiveMcpSplay += p.totalExcessiveMcpSplay;
+    for (const f of [1, 2, 3, 4, 5]) {
+      if (p.maxSplayByFinger[f] > maxSplayByFinger[f]) maxSplayByFinger[f] = p.maxSplayByFinger[f];
+    }
+    theta0AnomalyCount += p.theta0AnomalyCount;
+    if (p.maxTheta0Deg > maxTheta0Deg) maxTheta0Deg = p.maxTheta0Deg;
+    if (p.minTheta0Deg < minTheta0Deg) minTheta0Deg = p.minTheta0Deg;
+    boneLenDistortionCount += p.boneLenDistortionCount;
+    if (p.maxBoneDistortion > maxBoneDistortion) maxBoneDistortion = p.maxBoneDistortion;
+    totalPalmOverStretch += p.totalPalmOverStretch;
+    if (p.maxSpreadX > maxSpreadX) maxSpreadX = p.maxSpreadX;
+    totalTwoHandCollision += p.totalTwoHandCollision;
+    if (p.maxTwoHandPen > maxTwoHandPen) maxTwoHandPen = p.maxTwoHandPen;
+    totalActiveBlackKeySideClip += p.totalActiveBlackKeySideClip;
+    if (p.maxBlackSideClipPen > maxBlackSideClipPen) maxBlackSideClipPen = p.maxBlackSideClipPen;
+    totalActiveFloat += p.totalActiveFloat;
+    if (p.maxActiveFloat > maxActiveFloat) maxActiveFloat = p.maxActiveFloat;
+    totalUpcomingPrepCross += p.totalUpcomingPrepCross;
+
+    appendCap(nonThumbOrderSamples, p.nonThumbOrderSamples);
+    appendCap(thumbCrossSamples, p.thumbCrossSamples);
+    appendCap(capsuleSelfSamples, p.capsuleSelfSamples);
+    appendCap(sameKeyCrowdingSamples, p.sameKeyCrowdingSamples);
+    appendCap(unnaturalFingeringSamples, p.unnaturalFingeringSamples);
+    appendCap(excessiveSplaySamples, p.excessiveSplaySamples);
+    appendCap(sagittalAnomalySamples, p.sagittalAnomalySamples);
+    appendCap(palmStretchSamples, p.palmStretchSamples);
+    appendCap(twoHandCollisionSamples, p.twoHandCollisionSamples);
+    appendCap(blackSideClipSamples, p.blackSideClipSamples);
+    appendCap(activeFloatSamples, p.activeFloatSamples);
+    appendCap(upcomingPrepCrossSamples, p.upcomingPrepCrossSamples);
+
+    for (const s of p.badSongs) badSongs.add(s);
+    for (const e of p.biomechBadEntries) biomechBadBySong.set(e.songId, e);
+    for (const e of p.temporalBadEntries) temporalBadBySong.set(e.songId, e);
+
+    totalGhostKeys += p.totalGhostKeys;
+    totalPartialChordDrops += p.totalPartialChordDrops;
+    totalRolledChordDrops += p.totalRolledChordDrops;
+    totalFingerConflicts += p.totalFingerConflicts;
+    totalFingerInversions += p.totalFingerInversions;
+    totalOutOfBoundsX += p.totalOutOfBoundsX;
+    totalOutOfBoundsBlackZ += p.totalOutOfBoundsBlackZ;
+    totalOutOfBoundsWhiteZ += p.totalOutOfBoundsWhiteZ;
+    totalClampedReach += p.totalClampedReach;
+    totalCrossHandRescues += p.totalCrossHandRescues;
+    totalUnreasonableRescues += p.totalUnreasonableRescues;
+    if (p.maxRescueJumpSemitones > maxRescueJumpSemitones) maxRescueJumpSemitones = p.maxRescueJumpSemitones;
+    totalNoteResurrections += p.totalNoteResurrections;
+    totalMidSustainHandSwaps += p.totalMidSustainHandSwaps;
+    totalBoomerangJumps += p.totalBoomerangJumps;
+    totalTeleportVelocitySpikes += p.totalTeleportVelocitySpikes;
+    totalExcessiveSpans += p.totalExcessiveSpans;
+    if (p.maxSolverPalmVelKeysPerSec > maxSolverPalmVelKeysPerSec) maxSolverPalmVelKeysPerSec = p.maxSolverPalmVelKeysPerSec;
+    errSum += p.errSum;
+    if (p.maxErrKeys > maxErrKeys) maxErrKeys = p.maxErrKeys;
+    for (let i = 0; i < 100; i++) errBuckets[i] += p.errBuckets[i];
+    for (let i = 0; i < 181; i++) {
+      pipHist[i] += p.pipHist[i];
+      nonThumbDistalHist[i] += p.nonThumbDistalHist[i];
+      thumbDistalHist[i] += p.thumbDistalHist[i];
+    }
+    for (let i = 0; i < 361; i++) dipSignedHist[i] += p.dipSignedHist[i];
+    nonThumbTips += p.nonThumbTips;
+    thumbTips += p.thumbTips;
+    pipOver75Count += p.pipOver75Count;
+    dipHyperextensionCount += p.dipHyperextensionCount;
+    if (p.maxPipDeg > maxPipDeg) maxPipDeg = p.maxPipDeg;
+    if (p.minDipDeg < minDipDeg) minDipDeg = p.minDipDeg;
+    totalRolledChords += p.totalRolledChords;
+    totalMidRollFingerSwaps += p.totalMidRollFingerSwaps;
+    totalTightOverlapSwapsInfo += p.totalTightOverlapSwapsInfo;
+    totalRolledWaterfallDefects += p.totalRolledWaterfallDefects;
+    appendCap(midRollSwapSamples, p.midRollSwapSamples);
+    appendCap(rolledWaterfallSamples, p.rolledWaterfallSamples);
+    for (const s of p.topWorst) topWorst.push(s);
+    appendCap(ghostSamples, p.ghostSamples);
+    appendCap(rolledDropSamples, p.rolledDropSamples);
+    appendCap(conflictSamples, p.conflictSamples);
+    appendCap(blackZSamples, p.blackZSamples);
+    appendCap(unreasonableRescueSamples, p.unreasonableRescueSamples);
+    appendCap(boomerangSamples, p.boomerangSamples);
+    appendCap(teleportSamples, p.teleportSamples);
+    appendCap(resurrectionSamples, p.resurrectionSamples);
+    appendCap(spanSamples, p.spanSamples);
+  }
+  topWorst.sort((a, b) => b.errKeys - a.errKeys);
+  if (topWorst.length > TOP_N) topWorst.length = TOP_N;
+
+  const percentile = (pct) => {
     if (totalCheckedTips === 0) return 0;
-    const target = Math.ceil(totalCheckedTips * p);
+    const target = Math.ceil(totalCheckedTips * pct);
     let acc = 0;
     for (let b = 0; b < 100; b++) {
       acc += errBuckets[b];
@@ -5757,9 +3466,9 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
     )
     .slice(0, TOP_N);
 
-  const histPct = (hist, total, p, offset = 0) => {
+  const histPct = (hist, total, pct, offset = 0) => {
     if (total === 0) return 0;
-    const target = Math.ceil(total * p);
+    const target = Math.ceil(total * pct);
     let acc = 0;
     for (let i = 0; i < hist.length; i++) {
       acc += hist[i];
@@ -5819,8 +3528,8 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
   };
 
   return {
-    elapsedMs: Date.now() - t0,
-    scoreCount: files.length,
+    elapsedMs,
+    scoreCount,
     totalFrames,
     totalCheckedTips,
     totalIdleFingers,
@@ -5932,21 +3641,111 @@ function runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap) {
       totalThumbFingerIllegalCross === 0 &&
       totalExcessiveMcpSplay === 0 &&
       totalPalmOverStretch === 0 &&
-      totalFingerCapsuleSelfIntersect <= 250 &&
-      totalSameKeyMultiFinger <= 25 &&
-      totalTipLateralCrowding <= 25 &&
-      totalUnnaturalAdjacentFingering <= 5 &&
-      totalTwoHandCollision <= 550 &&
-      totalActiveBlackKeySideClip <= 1150 &&
-      totalUpcomingPrepCross <= 35 &&
+      totalFingerCapsuleSelfIntersect === 0 &&
+      totalSameKeyMultiFinger === 0 &&
+      totalTipLateralCrowding === 0 &&
+      totalUnnaturalAdjacentFingering === 0 &&
+      totalTwoHandCollision === 0 &&
+      totalActiveBlackKeySideClip === 0 &&
+      totalUpcomingPrepCross === 0 &&
       maxErrKeys <= OFFLINE_MAX_ERR_KEYS,
   };
 }
 
+async function runOfflineWorker() {
+  const { bundlePath, C, leftNodes, rightNodes, bpmMap } = workerData;
+  const mod = await import("file:///" + bundlePath.replace(/\\/g, "/"));
+  const ev = createOfflineEvaluator(C, mod, leftNodes, rightNodes, bpmMap);
+  parentPort.on("message", (msg) => {
+    if (msg.type === "task") {
+      try {
+        ev.evaluateSong(msg.file);
+        parentPort.postMessage({ type: "ready" });
+      } catch (err) {
+        parentPort.postMessage({ type: "error", error: String(err?.stack || err) });
+      }
+    } else if (msg.type === "stop") {
+      parentPort.postMessage({ type: "done", result: ev.getResult() });
+    }
+  });
+  parentPort.postMessage({ type: "ready" });
+}
+
+async function runOfflineScan(C, bundlePath, leftNodes, rightNodes, bpmMap, preloadedMod = null) {
+  const t0 = Date.now();
+  const scoresDir = path.join(ROOT, "public/scores");
+  let files = fs
+    .readdirSync(scoresDir)
+    .filter((f) => f.endsWith(".json"))
+    .sort();
+  if (FILTER_SONG) {
+    const want = FILTER_SONG.endsWith(".json") ? FILTER_SONG : `${FILTER_SONG}.json`;
+    files = files.filter((f) => f === want);
+    if (files.length === 0) {
+      throw new Error(`Song JSON not found for --song ${FILTER_SONG}`);
+    }
+  }
+
+  if (files.length <= 4) {
+    const mod = preloadedMod ?? (await import("file:///" + bundlePath.replace(/\\/g, "/")));
+    const ev = createOfflineEvaluator(C, mod, leftNodes, rightNodes, bpmMap);
+    for (const file of files) ev.evaluateSong(file);
+    return mergeOfflineResults([ev.getResult()], C, Date.now() - t0);
+  }
+
+  const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, 10, files.length));
+  let nextIdx = 0;
+  const partials = [];
+
+  await new Promise((resolve, reject) => {
+    let finished = 0;
+    let failed = false;
+    const workers = [];
+    for (let wi = 0; wi < numWorkers; wi++) {
+      const w = new Worker(__filename, {
+        workerData: { kind: "offline-audit", bundlePath, C, leftNodes, rightNodes, bpmMap },
+      });
+      workers.push(w);
+      w.on("message", (msg) => {
+        if (failed) return;
+        if (msg.type === "ready") {
+          if (nextIdx < files.length) {
+            w.postMessage({ type: "task", file: files[nextIdx++] });
+          } else {
+            w.postMessage({ type: "stop" });
+          }
+        } else if (msg.type === "done") {
+          partials.push(msg.result);
+          w.terminate().catch(() => {});
+          if (++finished === numWorkers) resolve();
+        } else if (msg.type === "error") {
+          failed = true;
+          for (const wk of workers) wk.terminate().catch(() => {});
+          reject(new Error(msg.error));
+        }
+      });
+      w.on("error", (err) => {
+        if (failed) return;
+        failed = true;
+        for (const wk of workers) wk.terminate().catch(() => {});
+        reject(err);
+      });
+      w.on("exit", (code) => {
+        if (!failed && code !== 0 && finished < numWorkers) {
+          failed = true;
+          for (const wk of workers) wk.terminate().catch(() => {});
+          reject(new Error(`Offline worker exited with code ${code}`));
+        }
+      });
+    }
+  });
+
+  return mergeOfflineResults(partials, C, Date.now() - t0);
+}
 // ---------------------------------------------------------------------------
 // Fast pure-Node full-catalog multi-frame jitter, convergence & fingering audit
 // ---------------------------------------------------------------------------
-async function runFullCatalogMultiFrameAndFingeringAudit(C) {
+async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null) {
   const t0 = Date.now();
   const prevDoc = globalThis.document;
   if (typeof globalThis.document === 'undefined') {
@@ -5972,36 +3771,14 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     };
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pianovis-mf-audit-'));
-  const entryPath = path.join(tmpDir, 'entry.ts');
-  const bundlePath = path.join(tmpDir, 'bundle.mjs');
-  const rootPosix = ROOT.replace(/\\/g, '/');
-  fs.writeFileSync(
-    entryPath,
-    [
-      "export * as THREE from 'three';",
-      `export { TranslucentHands3D, planDisplaySongForHands } from '${rootPosix}/src/scene/TranslucentHands3D.ts';`,
-      `export { getCachedKeySpec } from '${rootPosix}/src/scene/PianoKeyboard3D.ts';`,
-      `export { WHITE_KEY_PITCH, WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z } from '${rootPosix}/src/utils/musicTheory.ts';`,
-      `export { assignRolledVoices } from '${rootPosix}/src/utils/handReach.ts';`,
-    ].join('\n'),
-  );
-
-  let mod;
-  try {
-    buildSync({
-      entryPoints: [entryPath],
-      bundle: true,
-      format: 'esm',
-      platform: 'node',
-      target: 'node20',
-      outfile: bundlePath,
-      absWorkingDir: ROOT,
-      nodePaths: [path.join(ROOT, 'node_modules')],
-    });
-    mod = await import('file:///' + bundlePath.replace(/\\/g, '/'));
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+  let mod = preloadedMod;
+  if (!mod) {
+    const { tmpDir, bundlePath } = buildAuditBundle();
+    try {
+      mod = await import('file:///' + bundlePath.replace(/\\/g, '/'));
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   }
 
   const {
@@ -6069,24 +3846,26 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
   const sheetUsesPlanned =
     visSrc.includes('planDisplaySongForHands(') && /<SheetMusicView[\s\S]{0,120}song=\{sheetDisplaySong\}/.test(visSrc);
 
-  // Load all public/scores/*.json
-  const songs = [];
+  // Stream all public/scores/*.json one-by-one so WeakMap caches GC promptly
   const scoresDir = path.join(ROOT, 'public/scores');
-  for (const f of fs.readdirSync(scoresDir).filter((x) => x.endsWith('.json')).sort()) {
-    const id = f.slice(0, -5);
-    if (FILTER_SONG && id !== FILTER_SONG) continue;
-    const raw = JSON.parse(fs.readFileSync(path.join(scoresDir, f), 'utf8'));
-    if (!raw.notes?.length) continue;
-    songs.push({
-      id,
-      bpm: raw.bpm || 100,
-      totalBeats: raw.totalBeats || (raw.notes[raw.notes.length - 1].startBeat + 4),
-      notes: assignRolledVoices(raw.notes),
-      pedalEvents: raw.pedalEvents || [],
-      dynamics: [],
-      keySignature: { tonic: 'C', mode: 'major', sharps: 0, labelZh: 'C', labelEn: 'C' },
-    });
+  function* iterSongs() {
+    for (const f of fs.readdirSync(scoresDir).filter((x) => x.endsWith('.json')).sort()) {
+      const id = f.slice(0, -5);
+      if (FILTER_SONG && id !== FILTER_SONG) continue;
+      const raw = JSON.parse(fs.readFileSync(path.join(scoresDir, f), 'utf8'));
+      if (!raw.notes?.length) continue;
+      yield {
+        id,
+        bpm: raw.bpm || 100,
+        totalBeats: raw.totalBeats || (raw.notes[raw.notes.length - 1].startBeat + 4),
+        notes: assignRolledVoices(raw.notes),
+        pedalEvents: raw.pedalEvents || [],
+        dynamics: [],
+        keySignature: { tonic: 'C', mode: 'major', sharps: 0, labelZh: 'C', labelEn: 'C' },
+      };
+    }
   }
+  let songsScanned = 0;
 
   const getActiveAt = (notes, beat) => {
     let lo = 0;
@@ -6288,7 +4067,8 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     }
   };
 
-  for (const song of songs) {
+  for (const song of iterSongs()) {
+    songsScanned++;
     const bpm = song.bpm || 100;
     const initSnap = hands.contactSnapshot(
       { isPlaying: false, currentBeat: 0, currentSec: 0, effectiveBpm: bpm, activeNotes: [], pedalActive: false, progress: 0 },
@@ -6301,6 +4081,8 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     }
 
     // Full pose fingering hygiene scan across every pose in this song
+    const isUrtextLockedSong =
+      /^etude-hanon-\d+$/.test(song.id) || song.id === 'la-campanella' || song.id === 'mxl-la-campanella';
     for (const rig of [hands.leftRig, hands.rightRig]) {
       const poses = rig.poses;
       for (let pi = 0; pi < poses.length; pi++) {
@@ -6308,6 +4090,8 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
         const ns = pose.notes;
         const prevPose = pi > 0 ? poses[pi - 1] : null;
         const nextPose = pi + 1 < poses.length ? poses[pi + 1] : null;
+        const prev2Pose = pi > 1 ? poses[pi - 2] : null;
+        const next2Pose = pi + 2 < poses.length ? poses[pi + 2] : null;
         const isHeld = (n) => !!prevPose && prevPose.notes.some((p) => p.id === n.id);
 
         if (ns.length === 2) {
@@ -6320,16 +4104,327 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
             badFingeringWeak34OnThird++;
           }
         }
-        if (ns.length === 1 || (ns.length === 2 && ns[1].midi - ns[0].midi <= 4)) {
-          const isWideLeap =
-            ns.length === 1 &&
-            ((prevPose && Math.abs(ns[0].midi - prevPose.notes[0].midi) >= 8) ||
-              (nextPose && Math.abs(nextPose.notes[0].midi - ns[0].midi) >= 8));
-          for (const n of ns) {
-            if (!getCachedKeySpec(n.midi).isBlack || isHeld(n)) continue;
-            if (n.finger === 1 || (n.finger === 5 && !isWideLeap)) {
-              badFingeringThumbOnBlack++;
-              break;
+        if (!isUrtextLockedSong && (ns.length === 1 || (ns.length === 2 && ns[1].midi - ns[0].midi <= 4))) {
+          const allBlackCtx =
+            ns.every((x) => getCachedKeySpec(x.midi).isBlack) &&
+            (!prevPose || prevPose.notes.every((x) => getCachedKeySpec(x.midi).isBlack)) &&
+            (!nextPose || nextPose.notes.every((x) => getCachedKeySpec(x.midi).isBlack));
+          if (!allBlackCtx) {
+            const isRight = rig === hands.rightRig;
+            const hasWhiteInPose = ns.some((x) => !getCachedKeySpec(x.midi).isBlack);
+            const hasWhiteNeighbor =
+              hasWhiteInPose ||
+              (!!prevPose && prevPose.notes.some((x) => !getCachedKeySpec(x.midi).isBlack)) ||
+              (!!nextPose && nextPose.notes.some((x) => !getCachedKeySpec(x.midi).isBlack));
+            for (const n of ns) {
+              if (!getCachedKeySpec(n.midi).isBlack || isHeld(n)) continue;
+              if (n.finger !== 1 && n.finger !== 5) continue;
+              if (ns.length === 2 && ns.some((m) => m !== n && isHeld(m))) continue;
+              const prevWideAnchor =
+                !!prevPose &&
+                prevPose.notes.length >= 2 &&
+                prevPose.notes[prevPose.notes.length - 1].midi - prevPose.notes[0].midi >= 5 &&
+                prevPose.notes.some((q) => q.midi === n.midi && q.finger === n.finger);
+              let nextWideAnchor =
+                !!nextPose &&
+                nextPose.notes.length >= 2 &&
+                nextPose.notes[nextPose.notes.length - 1].midi - nextPose.notes[0].midi >= 5 &&
+                nextPose.notes.some((q) => q.id === n.id || (q.midi === n.midi && q.finger === n.finger));
+              // Also honor multi-step continuous holds (polyphonic pedal-point / rolled chord build-up)
+              if (!nextWideAnchor) {
+                for (let step = 1; step <= 4 && pi + step < poses.length; step++) {
+                  const futPose = poses[pi + step];
+                  const stillHeld = futPose.notes.some((q) => q.id === n.id && q.finger === n.finger);
+                  if (!stillHeld) break;
+                  if (
+                    futPose.notes.length >= 2 &&
+                    futPose.notes[futPose.notes.length - 1].midi - futPose.notes[0].midi >= 5
+                  ) {
+                    nextWideAnchor = true;
+                    break;
+                  }
+                }
+              }
+              if (prevWideAnchor || nextWideAnchor) continue;
+
+              if (ns.length === 2) {
+                const companion = ns[0] === n ? ns[1] : ns[0];
+                const isWeak34Locked = (adjPose) => {
+                  if (!adjPose || adjPose.notes.length !== 2) return false;
+                  const [a, b] = adjPose.notes;
+                  const adjSpan = b.midi - a.midi;
+                  if (adjSpan < 3 || adjSpan > 5) return false;
+                  const comp =
+                    a.midi === companion.midi && a.finger === companion.finger
+                      ? a
+                      : b.midi === companion.midi && b.finger === companion.finger
+                        ? b
+                        : null;
+                  if (!comp) return false;
+                  const far = comp === a ? b : a;
+                  return n.finger === 1 && companion.finger === 2 && (far.finger === 3 || far.finger === 4);
+                };
+                if (isWeak34Locked(prevPose) || isWeak34Locked(nextPose)) continue;
+              }
+
+              const prevMinDist = prevPose
+                ? Math.min(...prevPose.notes.map((p) => Math.abs(n.midi - p.midi)))
+                : 0;
+              const nextMinDist = nextPose
+                ? Math.min(...nextPose.notes.map((q) => Math.abs(q.midi - n.midi)))
+                : 0;
+              const prevMaxDist = prevPose
+                ? Math.max(...prevPose.notes.map((p) => Math.abs(n.midi - p.midi)))
+                : 0;
+              const nextMaxDist = nextPose
+                ? Math.max(...nextPose.notes.map((q) => Math.abs(q.midi - n.midi)))
+                : 0;
+              const hasWideOppositeLeap = (pose, minDist) =>
+                !!pose &&
+                (minDist >= 12 ||
+                  (minDist >= 8 &&
+                    pose.notes.some((q) => {
+                      const d = Math.abs(q.midi - n.midi);
+                      if (d < 8) return false;
+                      return n.finger === 1
+                        ? q.finger >= 4 && (isRight ? q.midi >= n.midi + 8 : q.midi <= n.midi - 8)
+                        : q.finger <= 2 && (isRight ? q.midi <= n.midi - 8 : q.midi >= n.midi + 8);
+                    })) ||
+                  (minDist >= 5 &&
+                    pose.notes.some((q) =>
+                      n.finger === 1
+                        ? isRight
+                          ? q.midi >= n.midi + 10
+                          : q.midi <= n.midi - 10
+                        : isRight
+                          ? q.midi <= n.midi - 10
+                          : q.midi >= n.midi + 10,
+                    )));
+              if (hasWideOppositeLeap(prevPose, prevMinDist) || hasWideOppositeLeap(nextPose, nextMinDist)) {
+                continue;
+              }
+
+              const prevMax = prevPose ? Math.max(...prevPose.notes.map((p) => p.midi)) : -Infinity;
+              const nextMax = nextPose ? Math.max(...nextPose.notes.map((q) => q.midi)) : -Infinity;
+              const prevMin = prevPose ? Math.min(...prevPose.notes.map((p) => p.midi)) : Infinity;
+              const nextMin = nextPose ? Math.min(...nextPose.notes.map((q) => q.midi)) : Infinity;
+              const dirSign = isRight ? 1 : -1;
+
+              // Broken-octave / wide 3-note arpeggio anchor (e.g. 1-2-5 / 5-2-1 spanning >= 9 semitones across 3 single-note poses)
+              const matchWide3NoteArpeggio = (pA, pB, pC) => {
+                if (!pA || !pB || !pC) return false;
+                if (pA.notes.length !== 1 || pB.notes.length !== 1 || pC.notes.length !== 1) return false;
+                if (pB.beat - pA.beat > 0.65 + BEAT_EPS || pC.beat - pB.beat > 0.65 + BEAT_EPS) return false;
+                const a = pA.notes[0];
+                const b = pB.notes[0];
+                const c = pC.notes[0];
+                if (Math.abs(c.midi - a.midi) < 9) return false;
+                const asc =
+                  (b.midi - a.midi) * dirSign > 0 &&
+                  (c.midi - b.midi) * dirSign > 0 &&
+                  a.finger === 1 &&
+                  b.finger >= 2 &&
+                  b.finger <= 3 &&
+                  c.finger >= 4;
+                const desc =
+                  (b.midi - a.midi) * dirSign < 0 &&
+                  (c.midi - b.midi) * dirSign < 0 &&
+                  a.finger >= 4 &&
+                  b.finger >= 2 &&
+                  b.finger <= 3 &&
+                  c.finger === 1;
+                return asc || desc;
+              };
+              // 4-note broken-octave / wide arpeggio anchor (e.g. 1-2-3-5 / 1-2-4-5 / 1-2-3-4 spanning >= 11 semitones)
+              const matchWide4NoteArpeggio = (pA, pB, pC, pD) => {
+                if (!pA || !pB || !pC || !pD) return false;
+                if (
+                  pA.notes.length !== 1 ||
+                  pB.notes.length !== 1 ||
+                  pC.notes.length !== 1 ||
+                  pD.notes.length !== 1
+                ) {
+                  return false;
+                }
+                if (
+                  pB.beat - pA.beat > 0.65 + BEAT_EPS ||
+                  pC.beat - pB.beat > 0.65 + BEAT_EPS ||
+                  pD.beat - pC.beat > 0.65 + BEAT_EPS
+                ) {
+                  return false;
+                }
+                const a = pA.notes[0];
+                const b = pB.notes[0];
+                const c = pC.notes[0];
+                const d = pD.notes[0];
+                if (Math.abs(d.midi - a.midi) < 11) return false;
+                const asc =
+                  (b.midi - a.midi) * dirSign > 0 &&
+                  (c.midi - b.midi) * dirSign > 0 &&
+                  (d.midi - c.midi) * dirSign > 0 &&
+                  a.finger === 1 &&
+                  b.finger >= 2 &&
+                  c.finger > b.finger &&
+                  d.finger > c.finger &&
+                  d.finger >= 4;
+                const desc =
+                  (b.midi - a.midi) * dirSign < 0 &&
+                  (c.midi - b.midi) * dirSign < 0 &&
+                  (d.midi - c.midi) * dirSign < 0 &&
+                  a.finger >= 4 &&
+                  b.finger < a.finger &&
+                  c.finger < b.finger &&
+                  c.finger >= 2 &&
+                  d.finger === 1;
+                return asc || desc;
+              };
+              const prev3Pose = pi > 2 ? poses[pi - 3] : null;
+              const next3Pose = pi + 3 < poses.length ? poses[pi + 3] : null;
+              // Overlapping rolled-octave arpeggio (single-note f1/f5 chained by shared held notes across <=0.18b steps spanning >=10st)
+              const isOverlappingRolledOctave = (() => {
+                if (ns.length !== 1) return false;
+                const matchesOppositeEdge = (q) =>
+                  n.finger === 1
+                    ? q.finger >= 4 && (q.midi - n.midi) * dirSign >= 10
+                    : q.finger === 1 && (n.midi - q.midi) * dirSign >= 10;
+                for (let step = 1; step <= 4 && pi + step < poses.length; step++) {
+                  const prevStepPose = poses[pi + step - 1];
+                  const curStepPose = poses[pi + step];
+                  if (curStepPose.beat - prevStepPose.beat > 0.18 + BEAT_EPS) break;
+                  const sharesNote = curStepPose.notes.some((q) =>
+                    prevStepPose.notes.some((p) => p.id === q.id),
+                  );
+                  if (!sharesNote) break;
+                  if (curStepPose.notes.some(matchesOppositeEdge)) return true;
+                }
+                for (let step = 1; step <= 4 && pi - step >= 0; step++) {
+                  const nextStepPose = poses[pi - step + 1];
+                  const curStepPose = poses[pi - step];
+                  if (nextStepPose.beat - curStepPose.beat > 0.18 + BEAT_EPS) break;
+                  const sharesNote = curStepPose.notes.some((q) =>
+                    nextStepPose.notes.some((p) => p.id === q.id),
+                  );
+                  if (!sharesNote) break;
+                  if (curStepPose.notes.some(matchesOppositeEdge)) return true;
+                }
+                return false;
+              })();
+              if (
+                ns.length === 1 &&
+                (matchWide3NoteArpeggio(pose, nextPose, next2Pose) ||
+                  matchWide3NoteArpeggio(prev2Pose, prevPose, pose) ||
+                  matchWide4NoteArpeggio(pose, nextPose, next2Pose, next3Pose) ||
+                  matchWide4NoteArpeggio(prev3Pose, prev2Pose, prevPose, pose) ||
+                  isOverlappingRolledOctave)
+              ) {
+                continue;
+              }
+
+              if (n.finger === 1) {
+                const hasTritoneOuterBase = (adjPose) =>
+                  !!adjPose &&
+                  adjPose.notes.some((q) => Math.abs(q.midi - n.midi) >= 6 && q.finger >= 4);
+                const isConnectedPair =
+                  !!prevPose &&
+                  !!nextPose &&
+                  pose.beat - prevPose.beat <= 0.65 + BEAT_EPS &&
+                  nextPose.beat - pose.beat <= 0.65 + BEAT_EPS;
+                const isBrokenChordOuterApex =
+                  ns.length === 1 &&
+                  isConnectedPair &&
+                  (isRight ? n.midi < prevMin && n.midi < nextMin : n.midi > prevMax && n.midi > nextMax) &&
+                  (prevMaxDist >= 7 ||
+                    nextMaxDist >= 7 ||
+                    (prevMinDist >= 6 && nextMinDist >= 6) ||
+                    hasTritoneOuterBase(prevPose) ||
+                    hasTritoneOuterBase(nextPose));
+                const isWideArpeggioThumbPass =
+                  ns.length === 1 &&
+                  isConnectedPair &&
+                  prevPose.notes.length === 1 &&
+                  nextPose.notes.length === 1 &&
+                  Math.abs(nextPose.notes[0].midi - prevPose.notes[0].midi) >= 9 &&
+                  ((prevPose.notes[0].midi < n.midi &&
+                    n.midi < nextPose.notes[0].midi &&
+                    (isRight
+                      ? prevPose.notes[0].finger >= 3 && nextPose.notes[0].finger >= 2
+                      : prevPose.notes[0].finger >= 2 && nextPose.notes[0].finger >= 3)) ||
+                    (prevPose.notes[0].midi > n.midi &&
+                      n.midi > nextPose.notes[0].midi &&
+                      (isRight
+                        ? prevPose.notes[0].finger >= 2 && nextPose.notes[0].finger >= 3
+                        : prevPose.notes[0].finger >= 3 && nextPose.notes[0].finger >= 2)));
+                // Monotone chromatic/scale thumb-under continuation (f3/f4 -> f1(black) -> f2/f3/f4)
+                const isChromaticScaleThumbPass =
+                  ns.length === 1 &&
+                  !!prevPose &&
+                  !!nextPose &&
+                  prevPose.notes.length === 1 &&
+                  nextPose.notes.length === 1 &&
+                  pose.beat - prevPose.beat <= 0.55 + BEAT_EPS &&
+                  nextPose.beat - pose.beat <= 0.55 + BEAT_EPS &&
+                  prevPose.notes[0].finger >= 3 &&
+                  nextPose.notes[0].finger >= 2 &&
+                  nextPose.notes[0].finger <= 4 &&
+                  (n.midi - prevPose.notes[0].midi) * dirSign >= 1 &&
+                  (n.midi - prevPose.notes[0].midi) * dirSign <= 4 &&
+                  (nextPose.notes[0].midi - n.midi) * dirSign >= 1 &&
+                  (nextPose.notes[0].midi - n.midi) * dirSign <= 4;
+                // Monotone 2->3->1 / 3->4->1 thumb-under arrival immediately preceding a wide chord (span >= 8st)
+                const isThumbUnderIntoWideChord =
+                  ns.length === 1 &&
+                  !!prev2Pose &&
+                  !!prevPose &&
+                  !!nextPose &&
+                  prev2Pose.notes.length === 1 &&
+                  prevPose.notes.length === 1 &&
+                  nextPose.notes.length >= 2 &&
+                  prevPose.beat - prev2Pose.beat <= 0.55 + BEAT_EPS &&
+                  pose.beat - prevPose.beat <= 0.55 + BEAT_EPS &&
+                  nextPose.beat - pose.beat <= 0.75 + BEAT_EPS &&
+                  prevPose.notes[0].finger >= 3 &&
+                  prev2Pose.notes[0].finger < prevPose.notes[0].finger &&
+                  (prevPose.notes[0].midi - prev2Pose.notes[0].midi) * dirSign >= 1 &&
+                  (prevPose.notes[0].midi - prev2Pose.notes[0].midi) * dirSign <= 5 &&
+                  (n.midi - prevPose.notes[0].midi) * dirSign >= 1 &&
+                  (n.midi - prevPose.notes[0].midi) * dirSign <= 2 &&
+                  nextPose.notes[nextPose.notes.length - 1].midi - nextPose.notes[0].midi >= 8;
+                if (
+                  isBrokenChordOuterApex ||
+                  isWideArpeggioThumbPass ||
+                  isChromaticScaleThumbPass ||
+                  isThumbUnderIntoWideChord
+                ) {
+                  continue;
+                }
+                const whiteNeighborCtx =
+                  hasWhiteInPose ||
+                  (!!prevPose && prevPose.notes.some((x) => !getCachedKeySpec(x.midi).isBlack)) ||
+                  (!!nextPose && nextPose.notes.some((x) => !getCachedKeySpec(x.midi).isBlack));
+                if (!whiteNeighborCtx) continue;
+                badFingeringThumbOnBlack++;
+                break;
+              }
+
+              const isOuterPeak =
+                ns.length === 1 &&
+                (isRight
+                  ? n.midi >= prevMax &&
+                    n.midi >= nextMax &&
+                    (n.midi > prevMax ||
+                      n.midi > nextMax ||
+                      (!!prevPose && prevMin < n.midi) ||
+                      (!!nextPose && nextMin < n.midi))
+                  : n.midi <= prevMin &&
+                    n.midi <= nextMin &&
+                    (n.midi < prevMin ||
+                      n.midi < nextMin ||
+                      (!!prevPose && prevMax > n.midi) ||
+                      (!!nextPose && nextMax > n.midi)));
+              if (!isOuterPeak && hasWhiteNeighbor) {
+                badFingeringThumbOnBlack++;
+                break;
+              }
             }
           }
         }
@@ -6587,7 +4682,7 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
   if (prevDoc === undefined) delete globalThis.document;
   const elapsedMs = Date.now() - t0;
   return {
-    songsScanned: songs.length,
+    songsScanned,
     totalProbes,
     elapsedMs,
     palmJitterReversals,
@@ -6622,16 +4717,18 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
       fingerJitterReversals === 0 &&
       nonConvergingPausedFrames === 0 &&
       idleHandEncroach === 0 &&
-      twoHandThumbCross <= 15 &&
-      idleThumbStretch <= 10 &&
+      twoHandThumbCross === 0 &&
+      idleThumbStretch === 0 &&
       idleSpanExcessive === 0 &&
-      idleThumbIntoActiveHand <= 65 &&
+      idleThumbIntoActiveHand === 0 &&
       idle25ClawCount === 0 &&
       badFingeringSmallIntervalOuter === 0 &&
-      badFingeringWeak34OnThird <= 50 &&
-      badFingeringIdleSqueeze <= 5 &&
+      badFingeringWeak34OnThird === 0 &&
+      badFingeringThumbOnBlack === 0 &&
+      badFingeringIdleSqueeze === 0 &&
       sheetVsHandFingeringMismatch === 0 &&
       liveTwoHand3DCollisions === 0 &&
+      liveTwoHandThumbCross === 0 &&
       liveReattackWhiplash === 0 &&
       hanonPassed,
   };
@@ -7079,7 +5176,6 @@ print(json.dumps({
 // ---------------------------------------------------------------------------
 async function main() {
   const C = loadLiveConstants();
-  const keySpecs = buildKeySpecs(C);
   const leftRig = parseHandGLB('public/models/hands/left.glb', 'left');
   const rightRig = parseHandGLB('public/models/hands/right.glb', 'right');
   const bpmMap = loadSongBpmMap();
@@ -7102,9 +5198,21 @@ async function main() {
     console.log(`[glb]    right totalLen(scene): ${fmtLen(rightRig)}`);
   }
 
-  if (RUN_OFFLINE) {
-    offline = runOfflineScan(C, keySpecs, leftRig, rightRig, bpmMap);
-    if (!FLAG_JSON) {
+  let sharedBundle = null;
+  let sharedMod = null;
+  try {
+    if (RUN_OFFLINE || RUN_MULTIFRAME) {
+      sharedBundle = buildAuditBundle();
+      if (RUN_MULTIFRAME) {
+        sharedMod = await import('file:///' + sharedBundle.bundlePath.replace(/\\/g, '/'));
+      }
+    }
+
+    if (RUN_OFFLINE) {
+      const leftNodes = loadGlbNodes('public/models/hands/left.glb');
+      const rightNodes = loadGlbNodes('public/models/hands/right.glb');
+      offline = await runOfflineScan(C, sharedBundle.bundlePath, leftNodes, rightNodes, bpmMap, sharedMod);
+      if (!FLAG_JSON) {
       console.log('\n--- Offline Full-Catalog Kinematic & Temporal Scan ---');
       console.log(`Scores scanned              : ${offline.scoreCount} (${offline.elapsedMs} ms)`);
       console.log(`Active frames (start+end)   : ${offline.totalFrames}`);
@@ -7301,7 +5409,7 @@ async function main() {
   }
 
   if (RUN_MULTIFRAME) {
-    multiframe = await runFullCatalogMultiFrameAndFingeringAudit(C);
+    multiframe = await runFullCatalogMultiFrameAndFingeringAudit(C, sharedMod);
     if (!FLAG_JSON) {
       console.log('\n--- Full-Catalog Multi-Frame (60Hz/165Hz) Jitter, Yield & Fingering Hygiene Audit ---');
       console.log(`Songs / probes scanned         : ${multiframe.songsScanned} songs / ${multiframe.totalProbes} probes (${multiframe.elapsedMs} ms)`);
@@ -7381,16 +5489,28 @@ async function main() {
       console.log(`\nLive Verdict: ${live.passed ? 'PASS' : 'FAIL'}`);
     }
   }
+  } finally {
+    if (sharedBundle) {
+      fs.rmSync(sharedBundle.tmpDir, { recursive: true, force: true });
+    }
+  }
 
   if (FLAG_JSON) {
     console.log(JSON.stringify({ offline, multiframe, live }, null, 2));
   }
 
   const allPassed = (!offline || offline.passed) && (!multiframe || multiframe.passed) && (!live || live.passed);
-  process.exit(allPassed ? 0 : 1);
+  process.exitCode = allPassed ? 0 : 1;
 }
 
-main().catch((err) => {
-  console.error('[fatal]', err);
-  process.exit(2);
-});
+if (isMainThread) {
+  main().catch((err) => {
+    console.error('[fatal]', err);
+    process.exit(2);
+  });
+} else if (workerData?.kind === 'offline-audit') {
+  runOfflineWorker().catch((err) => {
+    console.error('[worker fatal]', err);
+    process.exit(2);
+  });
+}

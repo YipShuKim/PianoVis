@@ -17,7 +17,11 @@
     "qa:check": "node scripts/qa_check.mjs",
     "qa:violin": "node scripts/violin_qa_check.mjs",
     "qa:guitar": "node scripts/guitar_qa_check.mjs",
-    "qa:drums": "node scripts/drum_qa_check.mjs"
+    "qa:drums": "node scripts/drum_qa_check.mjs",
+    "audit:60hz": "node scripts/audit_60hz_kinematics.mjs",
+    "audit:urtext": "node scripts/audit_pig_urtext_alignment.mjs",
+    "audit:visual": "node scripts/visual_regression_30songs.mjs",
+    "ci:gate": "npm test && npm run qa:check && node --test scripts/hand_planner.test.mjs && node scripts/fingering_benchmark.test.mjs && node --test scripts/etude_fingering.test.mjs && node scripts/audit_pig_urtext_alignment.mjs && node scripts/audit_hand_key_alignment.mjs --offline-only && node scripts/audit_60hz_kinematics.mjs && npm run build"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",

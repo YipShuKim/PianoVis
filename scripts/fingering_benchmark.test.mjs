@@ -279,22 +279,22 @@ const limits = {
   'cls-chpn-op10-e01': [[33,0,0,0], [33,0,0,0]],
   'cls-chpn-op10-e02': [[31,0,0,0], [31,0,0,0]],
   'cls-chpn-op10-e04': [[25,0,0,8], [25,0,0,8]],
-  'cls-chpn-op10-e05': [[18,0,0,0], [20,0,0,0]],
-  'cls-chpn-op10-e12': [[31,0,1,10], [35,0,1,10]],
-  'cls-chpn-op25-e1': [[34,0,0,58], [34,0,0,58]],
-  'mxl-chopin-nocturne': [[11,0,0,0], [21,0,0,0]],
-  'cls-chp-op31': [[5,5,0,6], [8,5,0,6]],
-  'cls-rac-op23-5': [[9,3,1,26], [9,3,1,26]],
-  'cls-rac-op23-2': [[4,5,1,29], [4,5,1,29]],
-  'cls-pathetique-1': [[12,0,0,0], [13,0,0,0]],
-  // Eliminating the invalid B4(1)->C5(1) thumb slide shifts the blind-mode run off Peters' offset; runtime stays >= 14.
-  'cls-pathetique-3': [[6,0,0,0], [14,0,0,0]],
-  'mxl-fur-elise': [[11,0,0,6], [15,0,0,6]],
-  'cls-liz-et-trans5': [[21,0,1,0], [25,0,1,0]],
+  'cls-chpn-op10-e05': [[19,0,0,0], [21,0,0,0]],
+  'cls-chpn-op10-e12': [[35,0,1,10], [35,0,1,10]],
+  'cls-chpn-op25-e1': [[34,0,0,54], [34,0,0,54]],
+  'mxl-chopin-nocturne': [[12,0,0,0], [21,0,0,0]],
+  'cls-chp-op31': [[5,2,0,6], [8,2,0,6]],
+  'cls-rac-op23-5': [[9,3,1,25], [9,3,1,25]],
+  'cls-rac-op23-2': [[4,4,1,29], [4,4,1,29]],
+  'cls-pathetique-1': [[14,0,0,0], [15,0,0,0]],
+  // Eliminating the invalid B4(1)->C5(1) thumb slide shifts the blind-mode run off Peters' offset; runtime stays >= 16.
+  'cls-pathetique-3': [[6,0,0,0], [16,0,0,0]],
+  'mxl-fur-elise': [[12,0,0,6], [16,0,0,6]],
+  'cls-liz-et-trans5': [[21,0,0,0], [25,0,0,0]],
   'beg-schumann-melodie': [[18,0,0,0], [18,0,0,0]],
   'beg-little-star': [[8,0,0,0], [5,0,0,0]],
   'mxl-mozart-sonata-16': [[23,0,0,0], [23,0,0,0]],
-  'mxl-turkish-march': [[20,0,0,0], [20,0,0,0]],
+  'mxl-turkish-march': [[21,0,0,0], [21,0,0,0]],
   'mxl-minuet-in-g': [[16,0,0,0], [16,0,0,0]],
   'mxl-bach-prelude-1': [[8,0,0,0], [8,0,0,0]],
   'etude-czerny-599-1': [[12,0,0,0], [12,0,0,0]],
@@ -326,3 +326,145 @@ for (const [id, bpm, locate] of passages) {
     }
   });
 }
+
+async function loadFingeringStage3() {
+  const bundle = await build({
+    absWorkingDir: root,
+    stdin: {
+      resolveDir: root + 'src/',
+      contents: `
+        export { FingeringEngine } from './scene/hands/FingeringEngine';
+        export { normalizeNotesForPlanning } from './scene/hands/handAssignment';
+        export { getCachedKeySpecPure } from './scene/hands/handConstants';
+      `,
+    },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+  });
+  return import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+}
+
+const stage3 = await loadFingeringStage3();
+
+test('ost-film-let-it-go Stage 3 closed-loop 3D IK & biomechanical defects === 0', () => {
+  const raw = JSON.parse(readFileSync(root + 'public/scores/ost-film-let-it-go.json', 'utf8'));
+  const song = {
+    id: 'ost-film-let-it-go',
+    title: 'Let It Go',
+    composer: 'Robert Lopez',
+    difficulty: 'Intermediate',
+    bpm: 137,
+    pedalEvents: raw.pedalEvents ?? [],
+    notes: raw.notes,
+  };
+  const engine = new stage3.FingeringEngine();
+  const sol = engine.solveForSong(song, 'both');
+  assert.equal(engine.lastIKDefects.length, 0, 'closed-loop IK defects should be 0');
+  for (const [hand, poses] of [['left', sol.leftPoses], ['right', sol.rightPoses]]) {
+    const sign = hand === 'right' ? 1 : -1;
+    for (const p of poses) {
+      const seenKeys = new Map();
+      for (let i = 0; i < p.notes.length; i++) {
+        const a = p.notes[i];
+        const prevFinger = seenKeys.get(a.midi);
+        assert.ok(!prevFinger || prevFinger === a.finger, `sameKeyMultiFinger on ${hand} beat ${p.beat}`);
+        seenKeys.set(a.midi, a.finger);
+        for (let j = i + 1; j < p.notes.length; j++) {
+          const b = p.notes[j];
+          assert.ok(
+            Math.sign(b.midi - a.midi) === 0 || Math.sign(b.finger - a.finger) * sign === Math.sign(b.midi - a.midi),
+            `finger order inversion on ${hand} beat ${p.beat}`,
+          );
+          if (p.notes.length === 2 && Math.abs(a.finger - b.finger) === 1) {
+            const loF = Math.min(a.finger, b.finger);
+            const hiF = Math.max(a.finger, b.finger);
+            const semi = Math.abs(b.midi - a.midi);
+            if (semi >= 4 && semi <= 5 && ((loF === 3 && hiF === 4) || (loF === 4 && hiF === 5))) {
+              assert.fail(`weak34OnThird on ${hand} beat ${p.beat}`);
+            }
+          }
+          const dx = Math.abs(stage3.getCachedKeySpecPure(b.midi).x - stage3.getCachedKeySpecPure(a.midi).x);
+          if (Math.abs(a.finger - b.finger) === 1 && dx < 0.011 && Math.abs(a.midi - b.midi) === 1) {
+            assert.fail(`tipLateralCrowding on ${hand} beat ${p.beat}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('solveForSong runtime < 50ms on 4000+ note scores (Beethoven 5th & Ravel Scarbo)', () => {
+  const measureMedianMs = (id, bpm) => {
+    const raw = JSON.parse(readFileSync(root + `public/scores/${id}.json`, 'utf8'));
+    const song = {
+      id,
+      title: id,
+      composer: id,
+      difficulty: 'Advanced',
+      bpm,
+      pedalEvents: raw.pedalEvents ?? [],
+      notes: raw.notes,
+    };
+    const engine = new stage3.FingeringEngine();
+    for (let i = 0; i < 10; i++) engine.solveForSong(song, 'both');
+    const samples = [];
+    for (let i = 0; i < 7; i++) {
+      const t0 = performance.now();
+      engine.solveForSong(song, 'both');
+      samples.push(performance.now() - t0);
+    }
+    samples.sort((a, b) => a - b);
+    return samples[3];
+  };
+  const b5Ms = measureMedianMs('mxl-beethoven-symphony-5', 108);
+  const scarboMs = measureMedianMs('cls-rav-scarbo', 120);
+  console.log(`Runtime benchmark: mxl-beethoven-symphony-5=${b5Ms.toFixed(2)}ms, cls-rav-scarbo=${scarboMs.toFixed(2)}ms`);
+  assert.ok(b5Ms < 50, `mxl-beethoven-symphony-5 median ${b5Ms.toFixed(2)}ms >= 50ms`);
+  assert.ok(scarboMs < 50, `cls-rav-scarbo median ${scarboMs.toFixed(2)}ms >= 50ms`);
+});
+
+test('defensive normalization & handMode left/right parity', () => {
+  const unsorted = [
+    { id: 'n3', midi: 67, hand: 'left', startBeat: 2.0, durationBeats: -0.25, velocity: Number.NaN, finger: 0 },
+    { id: 'n1', midi: 60, hand: 'left', startBeat: 0.0, durationBeats: 0, velocity: 0.8 },
+    { id: 'n2', midi: 64, hand: 'right', startBeat: 1.0, durationBeats: 0.5, velocity: 0.7, finger: 9 },
+  ];
+  const snapshot = JSON.stringify(unsorted);
+  const norm = stage3.normalizeNotesForPlanning(unsorted, 'both');
+  assert.equal(JSON.stringify(unsorted), snapshot, 'normalization must not mutate caller notes');
+  assert.deepEqual(norm.map((n) => n.id), ['n1', 'n2', 'n3']);
+  for (const n of norm) {
+    assert.ok(n.durationBeats >= 0.05, 'zero/negative duration clamped');
+    assert.ok(Number.isFinite(n.velocity) && n.velocity > 0, 'non-finite velocity defaulted');
+    assert.ok(n.finger === undefined || (n.finger >= 1 && n.finger <= 5), 'invalid finger cleared');
+  }
+
+  const mixedSong = {
+    id: 'test-handmode-parity',
+    title: 'Parity',
+    composer: 'Test',
+    difficulty: 'Beginner',
+    bpm: 120,
+    pedalEvents: [],
+    notes: unsorted,
+  };
+  const engine = new stage3.FingeringEngine();
+  const solLeft = engine.solveForSong(mixedSong, 'left');
+  assert.equal(solLeft.rightPoses.length, 0);
+  assert.equal(solLeft.leftPoses.length, 2);
+  for (const n of solLeft.displaySong.notes) {
+    if (n.hand === 'left') assert.ok(n.finger >= 1 && n.finger <= 5);
+  }
+  const solRight = engine.solveForSong(mixedSong, 'right');
+  assert.equal(solRight.leftPoses.length, 0);
+  assert.equal(solRight.rightPoses.length, 1);
+  for (const n of solRight.displaySong.notes) {
+    if (n.hand === 'right') assert.ok(n.finger >= 1 && n.finger <= 5);
+  }
+  const allLeftSong = { ...mixedSong, notes: unsorted.map((n) => ({ ...n, hand: 'left' })) };
+  const allRightSong = { ...mixedSong, notes: unsorted.map((n) => ({ ...n, hand: 'right' })) };
+  assert.equal(engine.solveForSong(allLeftSong, 'left').leftPoses.length, 3);
+  assert.equal(engine.solveForSong(allRightSong, 'right').rightPoses.length, 3);
+});

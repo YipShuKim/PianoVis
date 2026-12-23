@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci-offline-60hz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run zero-tolerance CI gate
+        run: npm run ci:gate
+
+      - name: Upload built dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pianovis-dist
+          path: dist
+          retention-days: 1
+
+  visual-regression:
+    runs-on: ubuntu-latest
+    needs: ci-offline-60hz
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download built dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: pianovis-dist
+          path: dist
+
+      - name: Setup Chrome for headless WebGL
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Run 30-song headless Chrome CDP visual regression
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: npm run audit:visual -- --out-dir "${{ runner.temp }}/pianovis-visual-regression"
+
+      - name: Upload visual regression summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-regression-report
+          path: ${{ runner.temp }}/pianovis-visual-regression/summary.json
+          retention-days: 7
+          if-no-files-found: ignore

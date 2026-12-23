@@ -95,6 +95,10 @@ interface HandRig {
   rimColor: number;
   baseOpacity: number;
   initialized: boolean;
+  lastSolvedPos: THREE.Vector3;
+  lastSolvedQuat: THREE.Quaternion;
+  lastSolvedActiveMask: number;
+  lastSolvedBowKey: string;
 }
 
 export interface ViolinHandsAuditSnapshot {
@@ -218,6 +222,10 @@ export class ViolinHands3D {
       rimColor: rimColorHex,
       baseOpacity: isLeft ? 0.80 : 0.86,
       initialized: false,
+      lastSolvedPos: new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN),
+      lastSolvedQuat: new THREE.Quaternion(Number.NaN, Number.NaN, Number.NaN, Number.NaN),
+      lastSolvedActiveMask: -1,
+      lastSolvedBowKey: '',
     };
   }
 
@@ -603,19 +611,22 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
       rig.uniforms.uOpacity.value = rig.baseOpacity;
     }
 
+    let tipSnapped = false;
     for (let i = 0; i < 5; i++) {
       const chain = rig.chains[i];
       const targetTip = pt.tipAligned[i];
       const dx = chain.currentTipAligned.x - targetTip.x;
       const dy = chain.currentTipAligned.y - targetTip.y;
       const dz = chain.currentTipAligned.z - targetTip.z;
-      if (dx * dx + dy * dy + dz * dz > 1e-7) {
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq > 1e-7) {
         chain.currentTipAligned.x += (targetTip.x - chain.currentTipAligned.x) * tipRate;
         chain.currentTipAligned.y += (targetTip.y - chain.currentTipAligned.y) * tipRate;
         chain.currentTipAligned.z += (targetTip.z - chain.currentTipAligned.z) * tipRate;
         animating = true;
-      } else {
+      } else if (dSq > 0) {
         chain.currentTipAligned.set(targetTip.x, targetTip.y, targetTip.z);
+        tipSnapped = true;
       }
 
       this.tmpTipTargets[i].x = chain.currentTipAligned.x;
@@ -631,26 +642,52 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.94);
     this.tmpPalmQuat.z = rig.currentQuat.z;
     this.tmpPalmQuat.w = rig.currentQuat.w;
 
-    // Full 10-pass 3D violin & bow-stick obstacle clearance + inter-finger capsule separation every frame
-    solveViolinHandFull(
-      rig.side,
-      rig.specs,
-      this.tmpPalmPos,
-      this.tmpPalmQuat,
-      this.tmpTipTargets,
-      pt.isActive,
-      rig.solvedStates,
-      isRight ? this.lastBowFrame : null,
-    );
+    const activeMask =
+      (pt.isActive[0] ? 1 : 0) |
+      (pt.isActive[1] ? 2 : 0) |
+      (pt.isActive[2] ? 4 : 0) |
+      (pt.isActive[3] ? 8 : 0) |
+      (pt.isActive[4] ? 16 : 0);
+    const bowKey = isRight
+      ? `${this.lastBowFrame.assemblyPos.x.toFixed(4)},${this.lastBowFrame.assemblyPos.y.toFixed(4)},${this.lastBowFrame.assemblyPos.z.toFixed(4)},${this.lastBowFrame.assemblyQuat.x.toFixed(4)},${this.lastBowFrame.assemblyQuat.y.toFixed(4)},${this.lastBowFrame.assemblyQuat.z.toFixed(4)},${this.lastBowFrame.assemblyQuat.w.toFixed(4)}`
+      : '';
 
-    // Never feed transient clearance nudges back into `rig.currentPos` — keeps smoothing
-    // strictly monotonic and eliminates any 60Hz sawtooth palm oscillation forever.
-    rig.renderedPos.set(this.tmpPalmPos.x, this.tmpPalmPos.y, this.tmpPalmPos.z);
-    rig.palmGroup.position.copy(rig.renderedPos);
-    rig.palmGroup.quaternion.copy(rig.currentQuat);
+    const needsSolve =
+      !rig.initialized ||
+      animating ||
+      tipSnapped ||
+      activeMask !== rig.lastSolvedActiveMask ||
+      bowKey !== rig.lastSolvedBowKey ||
+      rig.currentPos.distanceToSquared(rig.lastSolvedPos) > 1e-10 ||
+      1 - Math.abs(rig.currentQuat.dot(rig.lastSolvedQuat)) > 1e-10;
 
-    for (let i = 0; i < 5; i++) {
-      this.commitChainBones(rig, rig.chains[i], rig.solvedStates[i]);
+    if (needsSolve) {
+      // Full 10-pass 3D violin & bow-stick obstacle clearance + inter-finger capsule separation
+      solveViolinHandFull(
+        rig.side,
+        rig.specs,
+        this.tmpPalmPos,
+        this.tmpPalmQuat,
+        this.tmpTipTargets,
+        pt.isActive,
+        rig.solvedStates,
+        isRight ? this.lastBowFrame : null,
+      );
+
+      // Never feed transient clearance nudges back into `rig.currentPos` — keeps smoothing
+      // strictly monotonic and eliminates any 60Hz sawtooth palm oscillation forever.
+      rig.renderedPos.set(this.tmpPalmPos.x, this.tmpPalmPos.y, this.tmpPalmPos.z);
+      rig.palmGroup.position.copy(rig.renderedPos);
+      rig.palmGroup.quaternion.copy(rig.currentQuat);
+
+      for (let i = 0; i < 5; i++) {
+        this.commitChainBones(rig, rig.chains[i], rig.solvedStates[i]);
+      }
+
+      rig.lastSolvedPos.copy(rig.currentPos);
+      rig.lastSolvedQuat.copy(rig.currentQuat);
+      rig.lastSolvedActiveMask = activeMask;
+      rig.lastSolvedBowKey = bowKey;
     }
 
     rig.initialized = true;

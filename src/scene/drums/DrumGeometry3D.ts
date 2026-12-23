@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DrumPieceId } from '../../types/drums';
 
 export type DrumStickZone = 'center' | 'edge' | 'bell' | 'rim';
@@ -350,10 +351,10 @@ export function getStrikeTarget(
     ly = 0;
   }
 
-  target.position
-    .set(lx, ly, lz)
-    .applyQuaternion(_tmpQuat)
-    .add(new THREE.Vector3(layout.position.x, layout.position.y, layout.position.z));
+  target.position.set(lx, ly, lz).applyQuaternion(_tmpQuat);
+  target.position.x += layout.position.x;
+  target.position.y += layout.position.y;
+  target.position.z += layout.position.z;
 
   target.normal.set(0, 1, 0).applyQuaternion(_tmpQuat).normalize();
   return target;
@@ -505,6 +506,7 @@ function createSoftShockwaveRipple(
   });
   const mesh = new THREE.Mesh(geo, material);
   mesh.renderOrder = options?.renderOrder ?? 8;
+  mesh.visible = false;
   return { mesh, material, baseColor, opacity: 0 };
 }
 
@@ -867,7 +869,8 @@ function createTubeBetween(
   b: THREE.Vector3,
   radius: number,
   material: THREE.Material,
-  radialSegments = 12,
+  radialSegments = 10,
+  castShadow = radius >= 0.0085,
 ): THREE.Mesh {
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = Math.max(0.001, dir.length());
@@ -875,7 +878,7 @@ function createTubeBetween(
   const mesh = new THREE.Mesh(geo, material);
   mesh.position.copy(a).addScaledVector(dir, 0.5);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  mesh.castShadow = true;
+  mesh.castShadow = castShadow;
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -906,15 +909,14 @@ function createTripodStand(
   // Lower tier sleeve & wingnut collars
   const collarTop = baseY + collarHeight;
   const collarMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(poleRadius * 1.9, poleRadius * 1.9, 0.036, 16),
+    new THREE.CylinderGeometry(poleRadius * 1.9, poleRadius * 1.9, 0.036, 12),
     rubberMat,
   );
   collarMesh.position.set(baseX, collarTop, baseZ);
-  collarMesh.castShadow = true;
   g.add(collarMesh);
 
   const strutRing = new THREE.Mesh(
-    new THREE.CylinderGeometry(poleRadius * 1.6, poleRadius * 1.6, 0.022, 16),
+    new THREE.CylinderGeometry(poleRadius * 1.6, poleRadius * 1.6, 0.022, 12),
     chromeMat,
   );
   strutRing.position.set(baseX, baseY + 0.075, baseZ);
@@ -932,12 +934,11 @@ function createTripodStand(
     const braceAnchor = new THREE.Vector3(baseX, baseY + 0.075, baseZ);
     const legMid = hipPos.clone().lerp(footPos, 0.52);
 
-    g.add(createTubeBetween(hipPos, footPos, 0.008, chromeMat, 10));
-    g.add(createTubeBetween(braceAnchor, legMid, 0.0055, chromeMat, 8));
+    g.add(createTubeBetween(hipPos, footPos, 0.008, chromeMat, 8, false));
+    g.add(createTubeBetween(braceAnchor, legMid, 0.0055, chromeMat, 6, false));
 
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.024, 12), rubberMat);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.024, 10), rubberMat);
     foot.position.set(footPos.x, baseY + 0.012, footPos.z);
-    foot.castShadow = true;
     foot.receiveShadow = true;
     g.add(foot);
   }
@@ -966,7 +967,7 @@ function createCymbalGeometry(
     }
     pts.push(new THREE.Vector2(r, y));
   }
-  const geo = new THREE.LatheGeometry(pts, 48);
+  const geo = new THREE.LatheGeometry(pts, 36);
   // Map top-down planar UVs so concentric lathe texture centers perfectly on the bell!
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const uv = geo.attributes.uv as THREE.BufferAttribute;
@@ -1001,7 +1002,7 @@ function createDrumShellUnit(
   const d = layout.depth;
 
   // Cylindrical lacquered wood shell (top edge at y = 0, bottom at y = -d)
-  const shellGeo = new THREE.CylinderGeometry(r, r, d, 48, 1, true);
+  const shellGeo = new THREE.CylinderGeometry(r, r, d, 36, 1, true);
   const shell = new THREE.Mesh(shellGeo, woodMat);
   shell.position.y = -d * 0.5;
   shell.castShadow = true;
@@ -1009,7 +1010,7 @@ function createDrumShellUnit(
   g.add(shell);
 
   // Batter drumhead
-  const headGeo = new THREE.CircleGeometry(r - 0.002, 48);
+  const headGeo = new THREE.CircleGeometry(r - 0.002, 36);
   headGeo.rotateX(-Math.PI / 2);
   const head = new THREE.Mesh(headGeo, headMat);
   head.position.y = 0.001;
@@ -1025,7 +1026,7 @@ function createDrumShellUnit(
   g.add(botHead);
 
   // Top & bottom triple-flanged chrome hoops
-  const hoopGeo = new THREE.TorusGeometry(r + 0.005, 0.009, 10, 48);
+  const hoopGeo = new THREE.TorusGeometry(r + 0.005, 0.009, 8, 36);
   hoopGeo.rotateX(Math.PI / 2);
   const topHoop = new THREE.Mesh(hoopGeo, chromeMat);
   topHoop.position.y = 0.004;
@@ -1265,7 +1266,7 @@ export function buildDrumKitMesh(
   kickGroup.position.set(KICK_CENTER_X, KICK_CENTER_Y, KICK_CENTER_Z);
 
   const kickShell = new THREE.Mesh(
-    new THREE.CylinderGeometry(KICK_RADIUS, KICK_RADIUS, KICK_DEPTH, 56, 1, true),
+    new THREE.CylinderGeometry(KICK_RADIUS, KICK_RADIUS, KICK_DEPTH, 40, 1, true),
     woodMat,
   );
   kickShell.rotation.x = Math.PI / 2;
@@ -1276,7 +1277,7 @@ export function buildDrumKitMesh(
   // Wood hoops with chrome inlay
   for (const hz of [-KICK_DEPTH * 0.5 - 0.012, KICK_DEPTH * 0.5 + 0.012]) {
     const hoop = new THREE.Mesh(
-      new THREE.TorusGeometry(KICK_RADIUS + 0.006, 0.018, 12, 56),
+      new THREE.TorusGeometry(KICK_RADIUS + 0.006, 0.018, 10, 40),
       woodMat,
     );
     hoop.position.z = hz;
@@ -1286,7 +1287,7 @@ export function buildDrumKitMesh(
   }
 
   // Front resonant head (facing -Z audience)
-  const frontHead = new THREE.Mesh(new THREE.CircleGeometry(KICK_RADIUS - 0.002, 56), kickFrontMat);
+  const frontHead = new THREE.Mesh(new THREE.CircleGeometry(KICK_RADIUS - 0.002, 40), kickFrontMat);
   frontHead.rotation.y = Math.PI;
   frontHead.position.z = -KICK_DEPTH * 0.5 - 0.001;
   frontHead.userData = { drumPiece: 'kick' as DrumPieceId };
@@ -1294,7 +1295,7 @@ export function buildDrumKitMesh(
 
   // Batter head (facing +Z drummer)
   const kickHeadMesh = new THREE.Mesh(
-    new THREE.CircleGeometry(KICK_RADIUS - 0.002, 56),
+    new THREE.CircleGeometry(KICK_RADIUS - 0.002, 40),
     tomHeadMat,
   );
   kickHeadMesh.position.z = KICK_DEPTH * 0.5 + 0.001;
@@ -1574,6 +1575,7 @@ export function buildDrumKitMesh(
     chromeMat,
   );
   hihatPullRod.position.set(HIHAT_POS_X, HIHAT_POS_Y + 0.08, HIHAT_POS_Z);
+  hihatPullRod.userData.baseY = HIHAT_POS_Y + 0.08;
   root.add(hihatPullRod);
 
   const hihatPivot = new THREE.Group();
@@ -1782,6 +1784,107 @@ export function buildDrumKitMesh(
       spr.visible = visible;
     }
   };
+
+  // Merge static non-interactive drum kit hardware meshes (lugs, rods, tripod legs, hoops, stands)
+  // per (material, castShadow, receiveShadow) bucket to collapse ~220 static draw calls into ~10.
+  const dynamicRoots = new Set<THREE.Object3D>([
+    hihatPullRod,
+    kickBeaterPivot,
+    kickPedalPivot,
+    kickChainMesh,
+    hihatPedalPivot,
+    hihatChainMesh,
+    rugMesh,
+  ]);
+  for (const pivot of Object.values(cymbalPivots)) {
+    if (pivot) dynamicRoots.add(pivot);
+  }
+  const excludedMeshes = new Set<THREE.Object3D>(hitMeshes);
+  for (const handle of Object.values(rippleByPiece)) {
+    if (handle) excludedMeshes.add(handle.mesh);
+  }
+  const isInsideDynamic = (obj: THREE.Object3D): boolean => {
+    let cur: THREE.Object3D | null = obj;
+    while (cur && cur !== root) {
+      if (dynamicRoots.has(cur)) return true;
+      cur = cur.parent;
+    }
+    return false;
+  };
+
+  root.updateMatrixWorld(true);
+  const buckets = new Map<
+    string,
+    { material: THREE.Material; castShadow: boolean; receiveShadow: boolean; meshes: THREE.Mesh[] }
+  >();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    if (excludedMeshes.has(mesh) || isInsideDynamic(mesh)) return;
+    if (Array.isArray(mesh.material)) return;
+    if (!mesh.geometry.attributes.position || !mesh.geometry.attributes.normal) return;
+    const mat = mesh.material;
+    const key = `${mat.uuid}|${mesh.castShadow ? 1 : 0}|${mesh.receiveShadow ? 1 : 0}`;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        material: mat,
+        castShadow: mesh.castShadow,
+        receiveShadow: mesh.receiveShadow,
+        meshes: [],
+      };
+      buckets.set(key, bucket);
+    }
+    bucket.meshes.push(mesh);
+  });
+
+  const sharedGeoRefCount = new Map<THREE.BufferGeometry, number>();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.isMesh && mesh.geometry) {
+      sharedGeoRefCount.set(mesh.geometry, (sharedGeoRefCount.get(mesh.geometry) ?? 0) + 1);
+    }
+  });
+
+  for (const bucket of buckets.values()) {
+    if (bucket.meshes.length < 2) continue;
+    const prepared: THREE.BufferGeometry[] = [];
+    let hasUv = true;
+    for (const m of bucket.meshes) {
+      if (!m.geometry.attributes.uv) {
+        hasUv = false;
+        break;
+      }
+    }
+    for (const m of bucket.meshes) {
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      for (const attrName of Object.keys(g.attributes)) {
+        if (attrName !== 'position' && attrName !== 'normal' && (!hasUv || attrName !== 'uv')) {
+          g.deleteAttribute(attrName);
+        }
+      }
+      g.applyMatrix4(m.matrixWorld);
+      prepared.push(g);
+    }
+    const merged = mergeGeometries(prepared, false);
+    for (const g of prepared) g.dispose();
+    if (!merged) continue;
+
+    for (const m of bucket.meshes) {
+      m.parent?.remove(m);
+      const count = (sharedGeoRefCount.get(m.geometry) ?? 1) - 1;
+      sharedGeoRefCount.set(m.geometry, count);
+      if (count <= 0) m.geometry.dispose();
+    }
+
+    const mergedMesh = new THREE.Mesh(merged, bucket.material);
+    mergedMesh.name = 'DrumKitStaticMerged';
+    mergedMesh.castShadow = bucket.castShadow;
+    mergedMesh.receiveShadow = bucket.receiveShadow;
+    mergedMesh.matrixAutoUpdate = false;
+    mergedMesh.updateMatrix();
+    root.add(mergedMesh);
+  }
 
   return {
     root,

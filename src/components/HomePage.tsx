@@ -1536,6 +1536,27 @@ export const HomePage: React.FC<HomePageProps> = ({
     else setLocalFilters(DEFAULT_HOME_FILTERS);
   }, [onFiltersChange]);
 
+  const handleSelectViolinSong = useCallback(
+    (item: ViolinSongCatalogEntry) => {
+      onSelectViolinSong?.(item);
+    },
+    [onSelectViolinSong],
+  );
+
+  const handleSelectGuitarSong = useCallback(
+    (item: GuitarSongCatalogEntry) => {
+      onSelectGuitarSong?.(item);
+    },
+    [onSelectGuitarSong],
+  );
+
+  const handleSelectDrumSong = useCallback(
+    (item: DrumSongCatalogEntry) => {
+      onSelectDrumSong?.(item);
+    },
+    [onSelectDrumSong],
+  );
+
   // Unified non-piano instrument catalog filtering (Violin, Guitar & Drums share HomeFilterState)
   const altCatalogList: (ViolinSongCatalogEntry | GuitarSongCatalogEntry | DrumSongCatalogEntry)[] = isViolin
     ? (violinCatalog ?? [])
@@ -2542,7 +2563,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   lang={lang}
                   playCount={playCounts?.[entry.id]?.count ?? 0}
                   isLoading={loadingSongId === entry.id}
-                  onSelect={(item) => onSelectViolinSong?.(item)}
+                  onSelect={handleSelectViolinSong}
                 />
               ))}
             </div>
@@ -2557,7 +2578,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   lang={lang}
                   playCount={playCounts?.[entry.id]?.count ?? 0}
                   isLoading={loadingSongId === entry.id}
-                  onSelect={(item) => onSelectGuitarSong?.(item)}
+                  onSelect={handleSelectGuitarSong}
                 />
               ))}
             </div>
@@ -2572,7 +2593,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   lang={lang}
                   playCount={playCounts?.[entry.id]?.count ?? 0}
                   isLoading={loadingSongId === entry.id}
-                  onSelect={(item) => onSelectDrumSong?.(item)}
+                  onSelect={handleSelectDrumSong}
                 />
               ))}
             </div>

@@ -294,6 +294,12 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
   const measureBadgeRef = useRef<HTMLSpanElement | null>(null);
   const hudMeasureRef = useRef<HTMLSpanElement | null>(null);
   const dynamicBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const lastMeasureBadgeElRef = useRef<HTMLSpanElement | null>(null);
+  const lastMeasureBadgeTextRef = useRef<string>('');
+  const lastHudMeasureElRef = useRef<HTMLSpanElement | null>(null);
+  const lastHudMeasureTextRef = useRef<string>('');
+  const lastDynamicBadgeElRef = useRef<HTMLSpanElement | null>(null);
+  const lastDynamicBadgeKeyRef = useRef<string>('');
 
   const beatUnitFactor = useMemo(
     () => song.timeSignature.denominator / 4,
@@ -331,17 +337,40 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
       beatUnitFactorRef.current,
       langRef.current,
     );
-    if (measureBadgeRef.current) {
-      measureBadgeRef.current.textContent = measureText;
+    const measureEl = measureBadgeRef.current;
+    if (
+      measureEl &&
+      (measureEl !== lastMeasureBadgeElRef.current ||
+        measureText !== lastMeasureBadgeTextRef.current)
+    ) {
+      lastMeasureBadgeElRef.current = measureEl;
+      lastMeasureBadgeTextRef.current = measureText;
+      measureEl.textContent = measureText;
     }
-    if (hudMeasureRef.current) {
-      hudMeasureRef.current.textContent = measureText;
+    const hudMeasureEl = hudMeasureRef.current;
+    if (
+      hudMeasureEl &&
+      (hudMeasureEl !== lastHudMeasureElRef.current ||
+        measureText !== lastHudMeasureTextRef.current)
+    ) {
+      lastHudMeasureElRef.current = hudMeasureEl;
+      lastHudMeasureTextRef.current = measureText;
+      hudMeasureEl.textContent = measureText;
     }
-    if (dynamicBadgeRef.current) {
+    const dynEl = dynamicBadgeRef.current;
+    if (dynEl) {
       const dyn: DynamicMarking = snap.currentDynamic;
-      dynamicBadgeRef.current.textContent =
-        langRef.current === 'en' ? dyn : dynamicToLabelZh(dyn);
-      dynamicBadgeRef.current.className = `hud-badge hud-badge-dynamic dyn-${dyn}`;
+      const curLang = langRef.current;
+      const dynKey = `${dyn}:${curLang}`;
+      if (
+        dynEl !== lastDynamicBadgeElRef.current ||
+        dynKey !== lastDynamicBadgeKeyRef.current
+      ) {
+        lastDynamicBadgeElRef.current = dynEl;
+        lastDynamicBadgeKeyRef.current = dynKey;
+        dynEl.textContent = curLang === 'en' ? dyn : dynamicToLabelZh(dyn);
+        dynEl.className = `hud-badge hud-badge-dynamic dyn-${dyn}`;
+      }
     }
 
     if (snap.activeNotes.length === 0) {

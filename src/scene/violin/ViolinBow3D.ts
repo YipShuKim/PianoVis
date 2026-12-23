@@ -86,6 +86,7 @@ export class ViolinBow3D {
   private readonly rosinParticles: RosinParticle[] = [];
   private readonly rosinPointsGeo: THREE.BufferGeometry;
   private readonly rosinPointsMat: THREE.PointsMaterial;
+  private readonly rosinPoints: THREE.Points;
   private readonly rosinPositions: Float32Array;
   private rosinSpawnAccum = 0;
 
@@ -99,7 +100,15 @@ export class ViolinBow3D {
   private currentContactZ = BOW_CONTACT_Z;
   private currentGlowOpacity = 0;
   private lastBowDir: BowDirection = 'down';
+  private lastAppliedU = Number.NaN;
+  private lastAppliedStringFloat = Number.NaN;
+  private lastAppliedTilt = Number.NaN;
+  private lastAppliedLiftY = Number.NaN;
+  private lastAppliedContactZ = Number.NaN;
+  private lastShowBow = true;
+  public transformVersion = 0;
   private readonly subNoteBoundsBuffer: number[] = [];
+  private readonly chordStringsBuffer: number[] = [];
   private readonly tmpContactPos = new THREE.Vector3();
   private readonly tmpContactPos2 = new THREE.Vector3();
 
@@ -127,6 +136,7 @@ export class ViolinBow3D {
     this.contactGlowSprite = new THREE.Sprite(this.contactGlowMat);
     this.contactGlowSprite.scale.set(0.24, 0.24, 1);
     this.contactGlowSprite.renderOrder = 14;
+    this.contactGlowSprite.visible = false;
     this.group.add(this.contactGlowSprite);
 
     // Delicate rosin dust/spark particles
@@ -160,11 +170,16 @@ export class ViolinBow3D {
         depthWrite: false,
       }),
     );
-    const rosinPoints = new THREE.Points(this.rosinPointsGeo, this.rosinPointsMat);
-    rosinPoints.frustumCulled = false;
-    this.group.add(rosinPoints);
+    this.rosinPoints = new THREE.Points(this.rosinPointsGeo, this.rosinPointsMat);
+    this.rosinPoints.frustumCulled = false;
+    this.rosinPoints.visible = false;
+    this.group.add(this.rosinPoints);
 
     this.applyBowTransform();
+  }
+
+  public getBowTransformGroups(): { bowPivot: THREE.Group; bowAssembly: THREE.Group } {
+    return { bowPivot: this.bowPivot, bowAssembly: this.bowAssembly };
   }
 
   private trackGeo<T extends THREE.BufferGeometry>(g: T): T {
@@ -193,18 +208,17 @@ export class ViolinBow3D {
         model.position.set(0, -BOW_HAIR_RAW_Y * BOW_GLB_SCALE, 0);
 
         // Upgrade per-instance cloned materials to authentic Pernambuco / Ebony / Silver / Horsehair PBR finish
+        // Use MeshStandardMaterial instead of clearcoat MeshPhysicalMaterial to keep low-end GPU shading lean.
         model.traverse((node) => {
           if (!(node instanceof THREE.Mesh)) return;
-          node.castShadow = true;
-          node.receiveShadow = true;
+          node.castShadow = false;
+          node.receiveShadow = false;
           const name = node.name || '';
-          const pbr = new THREE.MeshPhysicalMaterial({ envMapIntensity: 1.1 });
+          const pbr = new THREE.MeshStandardMaterial({ envMapIntensity: 1.1 });
           if (name.includes('Object_5')) {
             pbr.color.setHex(0x6e2110);
-            pbr.roughness = 0.24;
-            pbr.metalness = 0.04;
-            pbr.clearcoat = 0.85;
-            pbr.clearcoatRoughness = 0.16;
+            pbr.roughness = 0.18;
+            pbr.metalness = 0.06;
           } else if (name.includes('Object_6')) {
             pbr.color.setHex(0xf8f4e8);
             pbr.emissive.setHex(0xfff6e0);
@@ -221,9 +235,8 @@ export class ViolinBow3D {
             pbr.metalness = 0.06;
           } else {
             pbr.color.setHex(0x15161b);
-            pbr.roughness = 0.30;
-            pbr.metalness = 0.10;
-            pbr.clearcoat = 0.45;
+            pbr.roughness = 0.24;
+            pbr.metalness = 0.12;
           }
           const oldMats = Array.isArray(node.material) ? node.material : [node.material];
           for (const om of oldMats) {
@@ -290,6 +303,13 @@ export class ViolinBow3D {
       this.tmpContactPos.y + 0.012,
       this.tmpContactPos.z,
     );
+
+    this.lastAppliedU = this.currentU;
+    this.lastAppliedStringFloat = this.currentStringFloat;
+    this.lastAppliedTilt = this.currentTilt;
+    this.lastAppliedLiftY = this.currentLiftY;
+    this.lastAppliedContactZ = this.currentContactZ;
+    this.transformVersion++;
   }
 
   public setTheme(theme: 'dark' | 'light'): void {
@@ -309,6 +329,10 @@ export class ViolinBow3D {
     settings: ViolinVisualizerSettings,
     allPlans?: ViolinNotePlan[],
   ): boolean {
+    if (settings.showBow !== this.lastShowBow) {
+      this.lastShowBow = settings.showBow;
+      this.transformVersion++;
+    }
     this.group.visible = settings.showBow;
     if (!settings.showBow) return false;
 
@@ -401,7 +425,8 @@ export class ViolinBow3D {
       let sumStr = 0;
       let maxRollMs = 0;
       let earliestStartBeat = Infinity;
-      const chordStrings: number[] = [];
+      const chordStrings = this.chordStringsBuffer;
+      chordStrings.length = 0;
 
       for (let i = 0; i < activePlans.length; i++) {
         const p = activePlans[i];
@@ -525,18 +550,12 @@ export class ViolinBow3D {
 
     const posRate = 1 - Math.exp(-dt / (isRollingChord ? 0.036 : 0.075));
 
-    if (
-      Math.abs(targetU - this.currentU) > 0.0008 ||
-      Math.abs(targetStringFloat - this.currentStringFloat) > 0.0008 ||
-      Math.abs(targetLiftY - this.currentLiftY) > 0.0008 ||
-      Math.abs(targetGlow - this.currentGlowOpacity) > 0.002
-    ) {
-      animating = true;
-    }
-
     const instantBowSpeed = Math.abs(this.currentU - prevU) / Math.max(dt, 0.001);
     this.smoothedBowSpeed +=
       (instantBowSpeed - this.smoothedBowSpeed) * (1 - Math.exp(-dt / 0.055));
+    if (this.smoothedBowSpeed < 1e-4 && instantBowSpeed === 0) {
+      this.smoothedBowSpeed = 0;
+    }
 
     // Couple rosin glow & sparks to real instantaneous bow speed; silence completely while airborne
     const instantSpeedDrive =
@@ -545,23 +564,65 @@ export class ViolinBow3D {
         : 0;
     const coupledTargetGlow = targetGlow * instantSpeedDrive;
 
-    this.currentStringFloat += (targetStringFloat - this.currentStringFloat) * posRate;
+    if (Math.abs(targetStringFloat - this.currentStringFloat) > 0.0008) {
+      this.currentStringFloat += (targetStringFloat - this.currentStringFloat) * posRate;
+      animating = true;
+    } else {
+      this.currentStringFloat = targetStringFloat;
+    }
+
     const targetTilt = getStringBowTiltAngle(this.currentStringFloat);
-    this.currentTilt += (targetTilt - this.currentTilt) * posRate;
-    this.currentContactZ += (targetContactZ - this.currentContactZ) * posRate;
-    this.currentGlowOpacity +=
-      (coupledTargetGlow - this.currentGlowOpacity) * (1 - Math.exp(-dt / 0.06));
+    if (Math.abs(targetTilt - this.currentTilt) > 0.0008) {
+      this.currentTilt += (targetTilt - this.currentTilt) * posRate;
+      animating = true;
+    } else {
+      this.currentTilt = targetTilt;
+    }
+
+    if (Math.abs(targetContactZ - this.currentContactZ) > 0.0008) {
+      this.currentContactZ += (targetContactZ - this.currentContactZ) * posRate;
+      animating = true;
+    } else {
+      this.currentContactZ = targetContactZ;
+    }
+
+    if (Math.abs(coupledTargetGlow - this.currentGlowOpacity) > 0.002) {
+      this.currentGlowOpacity +=
+        (coupledTargetGlow - this.currentGlowOpacity) * (1 - Math.exp(-dt / 0.06));
+      animating = true;
+    } else {
+      this.currentGlowOpacity = coupledTargetGlow;
+    }
     if (this.currentGlowOpacity < 0.002 && coupledTargetGlow === 0) {
       this.currentGlowOpacity = 0;
     }
 
-    this.applyBowTransform();
+    if (
+      Math.abs(targetU - this.currentU) > 0.0008 ||
+      Math.abs(targetLiftY - this.currentLiftY) > 0.0008
+    ) {
+      animating = true;
+    }
+
+    if (
+      Math.abs(this.currentU - this.lastAppliedU) > 1e-5 ||
+      Math.abs(this.currentStringFloat - this.lastAppliedStringFloat) > 1e-5 ||
+      Math.abs(this.currentTilt - this.lastAppliedTilt) > 1e-5 ||
+      Math.abs(this.currentLiftY - this.lastAppliedLiftY) > 1e-5 ||
+      Math.abs(this.currentContactZ - this.lastAppliedContactZ) > 1e-5
+    ) {
+      this.applyBowTransform();
+    }
 
     // Update subtle contact rosin shimmer
-    this.contactGlowMat.color.setHex(activeColorHex);
-    this.contactGlowMat.opacity = inRetakeArc ? 0 : this.currentGlowOpacity * 0.72;
-    const glowScale = 0.16 + this.currentGlowOpacity * 0.15 + Math.sin(elapsedTime * 18) * 0.014;
-    this.contactGlowSprite.scale.set(glowScale, glowScale, 1);
+    const glowOpacity = inRetakeArc ? 0 : this.currentGlowOpacity * 0.72;
+    this.contactGlowMat.opacity = glowOpacity;
+    this.contactGlowSprite.visible = glowOpacity > 0.002;
+    if (this.contactGlowSprite.visible) {
+      this.contactGlowMat.color.setHex(activeColorHex);
+      const glowScale = 0.16 + this.currentGlowOpacity * 0.15 + Math.sin(elapsedTime * 18) * 0.014;
+      this.contactGlowSprite.scale.set(glowScale, glowScale, 1);
+    }
 
     // Update delicate rosin sparks scaled by real instantaneous bow speed & friction drive
     let anyParticleAlive = false;
@@ -607,6 +668,7 @@ export class ViolinBow3D {
         this.rosinPositions[i * 3 + 1] = -20;
       }
     }
+    this.rosinPoints.visible = anyParticleAlive;
     if (anyParticleAlive) {
       animating = true;
       (this.rosinPointsGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;

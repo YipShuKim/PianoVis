@@ -39,7 +39,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
     let lastFps = INITIAL_FPS;
     let lastTone = 'fps-good';
     let lastTooltip = '';
-    let renderActive = true;
+    let lastAriaLabel = '';
+    let renderActive = false;
     let disposed = false;
 
     const cancelFrame = () => {
@@ -64,14 +65,16 @@ const FpsMonitorBadgeInner: React.FC = () => {
           lastTooltip = tooltip;
           badgeEl.title = tooltip;
         }
-        badgeEl.setAttribute(
-          'aria-label',
+        const aria =
           langRef.current === 'en'
             ? `Frame rate ${lastMeasuredFps} FPS (power-saving)`
-            : `当前帧率 ${lastMeasuredFps} FPS（静止节能中）`,
-        );
+            : `当前帧率 ${lastMeasuredFps} FPS（静止节能中）`;
+        if (aria !== lastAriaLabel) {
+          lastAriaLabel = aria;
+          badgeEl.setAttribute('aria-label', aria);
+        }
       }
-      if (valueRef.current) {
+      if (valueRef.current && lastFps !== lastMeasuredFps) {
         valueRef.current.textContent = `${lastMeasuredFps} FPS`;
       }
       lastFps = -1;
@@ -110,7 +113,7 @@ const FpsMonitorBadgeInner: React.FC = () => {
         }
       }
 
-      if (now - lastEmitTs >= 333 && sampleCount > 0) {
+      if (now - lastEmitTs >= 500 && sampleCount > 0) {
         lastEmitTs = now;
 
         let sum = 0;
@@ -150,12 +153,14 @@ const FpsMonitorBadgeInner: React.FC = () => {
             valueRef.current.textContent = `${fps} FPS`;
           }
           if (badgeEl) {
-            badgeEl.setAttribute(
-              'aria-label',
+            const aria =
               langRef.current === 'en'
                 ? `Frame rate ${fps} FPS`
-                : `当前帧率 ${fps} FPS`,
-            );
+                : `当前帧率 ${fps} FPS`;
+            if (aria !== lastAriaLabel) {
+              lastAriaLabel = aria;
+              badgeEl.setAttribute('aria-label', aria);
+            }
           }
         }
       }
@@ -188,7 +193,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
       document.addEventListener('visibilitychange', handleVisibilityChange);
     }
 
-    startLoop();
+    // Stay completely idle (zero rAF) until a 3D stage reports active rendering.
+    showIdleState();
     return () => {
       disposed = true;
       window.removeEventListener('pianovis:render-activity', handleRenderActivity);

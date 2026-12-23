@@ -367,6 +367,9 @@ export interface HandRig {
   palmGroup: THREE.Group;
   armature: THREE.Object3D | null;
   loaded: boolean;
+  bonesMatrixDirty?: boolean;
+  skeletonNeedsUpload?: boolean;
+  committedPalmTransform?: Float32Array;
   wristRestPos: THREE.Vector3;
   wristRestQuat: THREE.Quaternion;
   restAlignQuat: THREE.Quaternion;

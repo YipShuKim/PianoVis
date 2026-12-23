@@ -205,8 +205,36 @@ const _stickUp = new THREE.Vector3();
 const _pedalFwd = new THREE.Vector3();
 const _pedalNormal = new THREE.Vector3();
 const _pedalQuat = new THREE.Quaternion();
+const _shoeQuat = new THREE.Quaternion();
+const _shoeFwd = new THREE.Vector3();
+const _shoeNormal = new THREE.Vector3();
 const _euler = new THREE.Euler();
 const _worldUp = new THREE.Vector3(0, 1, 0);
+const _ancestorChain: THREE.Object3D[] = [];
+
+function updateNodeWorldMatrixOnly(node: THREE.Object3D): void {
+  node.updateMatrix();
+  if (node.parent) {
+    node.matrixWorld.multiplyMatrices(node.parent.matrixWorld, node.matrix);
+  } else {
+    node.matrixWorld.copy(node.matrix);
+  }
+}
+
+function syncJointWorldChain(node: THREE.Object3D, stopAt: THREE.Object3D): void {
+  _ancestorChain.length = 0;
+  let cur: THREE.Object3D | null = node;
+  while (cur && cur !== stopAt) {
+    _ancestorChain.push(cur);
+    cur = cur.parent;
+  }
+  if (cur === stopAt) {
+    updateNodeWorldMatrixOnly(stopAt);
+  }
+  for (let i = _ancestorChain.length - 1; i >= 0; i--) {
+    updateNodeWorldMatrixOnly(_ancestorChain[i]);
+  }
+}
 
 function buildOrthonormalQuat(dir: THREE.Vector3, hint: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion {
   _e1.copy(dir).normalize();
@@ -263,16 +291,18 @@ function applyAlignedDirection(
   joint: BindAlignedJoint,
   targetDirWorld: THREE.Vector3,
   targetHintWorld: THREE.Vector3,
+  stopRoot?: THREE.Object3D,
 ): void {
   buildOrthonormalQuat(targetDirWorld, targetHintWorld, _qBasis);
   _qWorld.copy(_qBasis).multiply(joint.bindCorrection);
   if (joint.node.parent) {
+    if (stopRoot) syncJointWorldChain(joint.node.parent, stopRoot);
     joint.node.parent.getWorldQuaternion(_qParentWorld);
     joint.node.quaternion.copy(_qParentWorld).invert().multiply(_qWorld);
   } else {
     joint.node.quaternion.copy(_qWorld);
   }
-  joint.node.updateMatrixWorld(true);
+  updateNodeWorldMatrixOnly(joint.node);
 }
 
 function applyWorldDeltaFromBind(
@@ -282,7 +312,7 @@ function applyWorldDeltaFromBind(
   // Apply small natural anatomical rotation relative to the joint's rest local orientation
   _qDelta.setFromEuler(eulerWorld);
   joint.node.quaternion.copy(joint.bindLocalQuat).premultiply(_qDelta);
-  joint.node.updateMatrixWorld(true);
+  updateNodeWorldMatrixOnly(joint.node);
 }
 
 function computeTwoBoneMidPos(
@@ -371,6 +401,27 @@ export class DrumDrummer3D {
   private lastPlansRef: DrumNotePlan[] | null = null;
   private manualKickAgeSec: number | null = null;
   private manualHiHatAgeSec: number | null = null;
+  private lastSolvedBeat = Number.NaN;
+  private lastSolvedPlaying = false;
+  private lastSolvedLoaded = false;
+  private lastSolvedPlansRef: DrumNotePlan[] | null = null;
+  private lastSolvedVisible = false;
+  private lastSolvedManualActive = false;
+  private lastSolvedSticksAnimating = false;
+  private readonly lastSolvedLeftStickPos = new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN);
+  private readonly lastSolvedLeftStickQuat = new THREE.Quaternion(
+    Number.NaN,
+    Number.NaN,
+    Number.NaN,
+    Number.NaN,
+  );
+  private readonly lastSolvedRightStickPos = new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN);
+  private readonly lastSolvedRightStickQuat = new THREE.Quaternion(
+    Number.NaN,
+    Number.NaN,
+    Number.NaN,
+    Number.NaN,
+  );
 
   public readonly state: DrumFeetState = {
     kickDepress01: 0,
@@ -451,13 +502,58 @@ export class DrumDrummer3D {
 
       const instance = cloneSkinnedModelSharingResources(tpl);
       const boneMap = new Map<string, THREE.Object3D>();
+      const sharedSkeletons: THREE.Skeleton[] = [];
+
+      const matricesMatch = (a: THREE.Matrix4[], b: THREE.Matrix4[]): boolean => {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+          const ae = a[i].elements;
+          const be = b[i].elements;
+          for (let j = 0; j < 16; j++) {
+            if (Math.abs(ae[j] - be[j]) > 1e-5) return false;
+          }
+        }
+        return true;
+      };
+
+      const findOrRegisterSharedSkeleton = (sk: THREE.Skeleton): THREE.Skeleton => {
+        for (const existing of sharedSkeletons) {
+          if (existing.bones.length !== sk.bones.length) continue;
+          let sameBones = true;
+          for (let i = 0; i < existing.bones.length; i++) {
+            if (existing.bones[i] !== sk.bones[i]) {
+              sameBones = false;
+              break;
+            }
+          }
+          if (sameBones && matricesMatch(existing.boneInverses, sk.boneInverses)) {
+            return existing;
+          }
+        }
+        sharedSkeletons.push(sk);
+        return sk;
+      };
 
       instance.traverse((node) => {
         if (node.name) boneMap.set(node.name, node);
         const mesh = node as THREE.Mesh;
         if (mesh.isMesh) {
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
+          const skinned = node as THREE.SkinnedMesh;
+          if (skinned.isSkinnedMesh && skinned.skeleton) {
+            const shared = findOrRegisterSharedSkeleton(skinned.skeleton);
+            if (shared !== skinned.skeleton) {
+              const oldSk = skinned.skeleton;
+              skinned.bind(shared, skinned.bindMatrix);
+              oldSk.dispose();
+            }
+          }
+          const isSmallFacialDetail =
+            mesh.name === 'EyeLeft' ||
+            mesh.name === 'EyeRight' ||
+            mesh.name === 'Wolf3D_Teeth' ||
+            mesh.name === 'Wolf3D_Beard';
+          mesh.castShadow = !isSmallFacialDetail;
+          mesh.receiveShadow = false;
           mesh.frustumCulled = false;
 
           // Restyle outfit to modern studio musician attire while keeping original normal/roughness maps for realistic wrinkles
@@ -960,16 +1056,26 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
   }
 
   private getCurrentKickVelocity(currentBeat: number): number {
-    if (this.kickVels.length === 0) return 0.78;
+    const len = this.kickBeats.length;
+    if (len === 0) return 0.78;
+    let lo = 0;
+    let hi = len;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.kickBeats[mid] < currentBeat) lo = mid + 1;
+      else hi = mid;
+    }
     let bestVel = 0.78;
     let bestDist = Infinity;
-    for (let i = 0; i < this.kickBeats.length; i++) {
-      const d = Math.abs(this.kickBeats[i] - currentBeat);
-      if (d < bestDist) {
-        bestDist = d;
-        bestVel = this.kickVels[i];
+    if (lo < len) {
+      bestDist = Math.abs(this.kickBeats[lo] - currentBeat);
+      bestVel = this.kickVels[lo];
+    }
+    if (lo > 0) {
+      const dPrev = Math.abs(this.kickBeats[lo - 1] - currentBeat);
+      if (dPrev < bestDist) {
+        bestVel = this.kickVels[lo - 1];
       }
-      if (this.kickBeats[i] > currentBeat + 2) break;
     }
     return bestVel;
   }
@@ -983,6 +1089,7 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     kit: DrumKitHandles,
     sticks: DrumStickKinematics,
     cameraWorldPos?: THREE.Vector3,
+    sticksAnimating = false,
   ): boolean {
     this.group.visible = visible;
 
@@ -997,6 +1104,49 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
       if (this.manualHiHatAgeSec >= 0.28) this.manualHiHatAgeSec = null;
       else animating = true;
     }
+
+    const sticksPoseChanged =
+      sticksAnimating ||
+      this.lastSolvedSticksAnimating ||
+      sticks.left.fulcrumPos.distanceToSquared(this.lastSolvedLeftStickPos) > 1e-10 ||
+      sticks.right.fulcrumPos.distanceToSquared(this.lastSolvedRightStickPos) > 1e-10 ||
+      1 - Math.abs(sticks.left.fulcrumQuat.dot(this.lastSolvedLeftStickQuat)) > 1e-10 ||
+      1 - Math.abs(sticks.right.fulcrumQuat.dot(this.lastSolvedRightStickQuat)) > 1e-10;
+
+    // Fast path when paused/idle and neither beat, sticks, nor rig state changed: only update camera proximity fade!
+    const poseUnchanged =
+      !isPlaying &&
+      !animating &&
+      !this.lastSolvedManualActive &&
+      !sticksPoseChanged &&
+      this.loaded === this.lastSolvedLoaded &&
+      visible === this.lastSolvedVisible &&
+      this.lastPlansRef === this.lastSolvedPlansRef &&
+      !this.lastSolvedPlaying &&
+      Math.abs(currentBeat - this.lastSolvedBeat) < 1e-6;
+
+    if (poseUnchanged) {
+      if (this.rig) {
+        const camDist = cameraWorldPos
+          ? cameraWorldPos.distanceTo(this.camFadeUniforms.uDrummerHeadCenter.value)
+          : 10;
+        this.lastCamToHeadDistM = camDist;
+        this.camFadeUniforms.uDrummerHeadFade.value = computeDrummerHeadFade(camDist);
+      }
+      return false;
+    }
+
+    this.lastSolvedBeat = currentBeat;
+    this.lastSolvedPlaying = isPlaying;
+    this.lastSolvedLoaded = this.loaded;
+    this.lastSolvedPlansRef = this.lastPlansRef;
+    this.lastSolvedVisible = visible;
+    this.lastSolvedManualActive = animating;
+    this.lastSolvedSticksAnimating = sticksAnimating;
+    this.lastSolvedLeftStickPos.copy(sticks.left.fulcrumPos);
+    this.lastSolvedLeftStickQuat.copy(sticks.left.fulcrumQuat);
+    this.lastSolvedRightStickPos.copy(sticks.right.fulcrumPos);
+    this.lastSolvedRightStickQuat.copy(sticks.right.fulcrumQuat);
 
     // 1. Evaluate mechanical pedal kinematics & drive physical kit linkage
     const kin = evaluatePedalKinematics(
@@ -1083,19 +1233,17 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     this.group.position.set(this.hipWorldBase.x + swayX, this.hipWorldBase.y + bobY, this.hipWorldBase.z);
     r.hips.position.set(0, 0, 0);
     r.hips.quaternion.identity();
+    syncJointWorldChain(r.hips, this.group);
 
     applyWorldDeltaFromBind(r.spine, _euler.set(leanRad * 0.42, torsoTwist * 0.35, 0, 'YXZ'));
     applyWorldDeltaFromBind(r.spine1, _euler.set(leanRad * 0.34, torsoTwist * 0.35, 0, 'YXZ'));
     applyWorldDeltaFromBind(r.spine2, _euler.set(leanRad * 0.24, torsoTwist * 0.30, 0, 'YXZ'));
     applyWorldDeltaFromBind(r.neck, _euler.set(-leanRad * 0.55, -torsoTwist * 0.45, 0, 'YXZ'));
     applyWorldDeltaFromBind(r.head, _euler.set(-leanRad * 0.15, -torsoTwist * 0.2, 0, 'YXZ'));
-    this.group.updateMatrixWorld(true);
 
     // Slight forward shoulder relaxation keeps elbows low & close to ribs
     applyWorldDeltaFromBind(r.leftShoulder, _euler.set(0.04, -0.06, 0, 'YXZ'));
     applyWorldDeltaFromBind(r.rightShoulder, _euler.set(0.04, 0.06, 0, 'YXZ'));
-
-    this.group.updateMatrixWorld(true);
 
     // 4. Solve legs:
     //    - Right foot (Kick): authentic Heel-Up (heel raised 2.4-2.8 cm) with toe joint counter-bent flat on pedal
@@ -1225,31 +1373,33 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     const heelPitchDelta = heelLiftM > 0 ? Math.asin(THREE.MathUtils.clamp(heelLiftM / 0.145, 0, 0.24)) : 0;
     const shoePitch = pedalPitch - heelPitchDelta;
     _euler.set(shoePitch, pedalYaw, 0, 'YXZ');
-    const shoeQuat = new THREE.Quaternion().setFromEuler(_euler);
-    const shoeFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(shoeQuat).normalize();
-    const shoeNormal = new THREE.Vector3(0, 1, 0).applyQuaternion(shoeQuat).normalize();
+    _shoeQuat.setFromEuler(_euler);
+    _shoeFwd.set(0, 0, -1).applyQuaternion(_shoeQuat).normalize();
+    _shoeNormal.set(0, 1, 0).applyQuaternion(_shoeQuat).normalize();
 
     // Place ankle so ball-of-foot sole stays strictly flush at ballSurfaceWorld (+0.013 m above pedal centerline, 1 mm above grip strip)
     _tmpA
       .copy(ballSurfaceWorld)
-      .addScaledVector(shoeNormal, ANKLE_ABOVE_SOLE_M)
-      .addScaledVector(shoeFwd, -ANKLE_TO_BALL_M);
+      .addScaledVector(_shoeNormal, ANKLE_ABOVE_SOLE_M)
+      .addScaledVector(_shoeFwd, -ANKLE_TO_BALL_M);
 
+    syncJointWorldChain(upLeg.node, this.group);
     upLeg.node.getWorldPosition(_tmpB);
     // Natural V-spread flanks the snare drum cleanly without touching thighs
     _tmpC.set(isLeft ? -0.46 : 0.36, 0.22, -0.88).normalize();
     computeTwoBoneMidPos(_tmpB, _tmpA, lenThigh, lenShin, _tmpC, _midTarget, _clampedTarget);
 
     _d1.subVectors(_midTarget, _tmpB).normalize();
-    applyAlignedDirection(upLeg, _d1, _tmpC);
+    applyAlignedDirection(upLeg, _d1, _tmpC, this.group);
 
+    syncJointWorldChain(knee.node, this.group);
     knee.node.getWorldPosition(_tmpB);
     _d2.subVectors(_tmpA, _tmpB).normalize();
-    applyAlignedDirection(knee, _d2, _tmpC);
+    applyAlignedDirection(knee, _d2, _tmpC, this.group);
 
     // Rear shoe angles up cleanly for Heel-Up; toe box counter-rotates flat onto footboard (zero penetration!)
-    applyAlignedDirection(foot, shoeFwd, shoeNormal);
-    applyAlignedDirection(toeBase, _pedalFwd, _pedalNormal);
+    applyAlignedDirection(foot, _shoeFwd, _shoeNormal, this.group);
+    applyAlignedDirection(toeBase, _pedalFwd, _pedalNormal, this.group);
   }
 
   private solveArm(
@@ -1270,6 +1420,7 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     );
     this.tmpHandMat.decompose(this.tmpHandPos, this.tmpHandQuat, this.tmpHandScale);
 
+    syncJointWorldChain(arm.node, this.group);
     arm.node.getWorldPosition(_tmpB);
     // Low relaxed drummer elbow: hangs below shoulder beside ribcage with gentle flare
     const elbowPole = _d1.set(isLeft ? -0.32 : 0.34, -0.93, 0.14).normalize();
@@ -1284,22 +1435,23 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     );
 
     _d2.subVectors(_midTarget, _tmpB).normalize();
-    applyAlignedDirection(arm, _d2, _worldUp);
+    applyAlignedDirection(arm, _d2, _worldUp, this.group);
 
+    syncJointWorldChain(foreArm.node, this.group);
     foreArm.node.getWorldPosition(_tmpB);
     _d2.subVectors(this.tmpHandPos, _tmpB).normalize();
     _stickUp.set(0, 1, 0).applyQuaternion(fulcrumQuat).normalize();
-    applyAlignedDirection(foreArm, _d2, _stickUp);
+    applyAlignedDirection(foreArm, _d2, _stickUp, this.group);
 
     // Assign exact hand world orientation so stick stays strictly locked in palm groove
     if (hand.node.parent) {
-      hand.node.parent.updateMatrixWorld(true);
+      syncJointWorldChain(hand.node.parent, this.group);
       hand.node.parent.getWorldQuaternion(this.tmpParentQuat);
       hand.node.quaternion.copy(this.tmpParentQuat.invert().multiply(this.tmpHandQuat));
     } else {
       hand.node.quaternion.copy(this.tmpHandQuat);
     }
-    hand.node.updateMatrixWorld(true);
+    updateNodeWorldMatrixOnly(hand.node);
   }
 
   public dispose(): void {

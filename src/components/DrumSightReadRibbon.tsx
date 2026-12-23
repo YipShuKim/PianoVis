@@ -182,24 +182,31 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
     useEffect(() => {
       const canvas = canvasRef.current;
       if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
       let rafId = 0;
       let disposed = false;
+      let cachedGradX = -1;
+      let cachedGradLight = false;
+      let cachedPlayheadGrad: CanvasGradient | null = null;
+      const labelWidthCache = new Map<string, number>();
+      let cachedWidth = canvas.clientWidth;
+      let cachedHeight = canvas.clientHeight;
 
       const draw = () => {
+        rafId = 0;
         if (disposed) return;
-        const width = canvas.clientWidth;
-        const height = canvas.clientHeight;
+        const width = cachedWidth;
+        const height = cachedHeight;
         if (width <= 0 || height <= 0) return;
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const pw = Math.round(width * dpr);
         const ph = Math.round(height * dpr);
         if (canvas.width !== pw || canvas.height !== ph) {
           canvas.width = pw;
           canvas.height = ph;
         }
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
 
         ctx.setTransform(pw / width, 0, 0, ph / height, 0, 0);
         ctx.clearRect(0, 0, width, height);
@@ -292,12 +299,19 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
           ctx.stroke();
         }
 
-        // Track active flash intensity per lane
+        // Track active flash intensity per lane (O(log N) binary search)
         const laneFlash: number[] = [0, 0, 0, 0];
         const visible: { plan: DrumNotePlan; lane: RibbonLaneIndex; x: number; cy: number }[] = [];
-        for (let i = 0; i < curPlans.length; i++) {
+        const searchStartBeat = minBeat - 0.18;
+        let lo = 0;
+        let hi = curPlans.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (curPlans[mid].startBeat < searchStartBeat) lo = mid + 1;
+          else hi = mid;
+        }
+        for (let i = lo; i < curPlans.length; i++) {
           const p = curPlans[i];
-          if (p.startBeat + 0.18 < minBeat) continue;
           if (p.startBeat > maxBeat) break;
           const lane = PIECE_TO_LANE[p.piece] ?? 1;
           const x = playheadX + (p.startBeat - curBeat) * pxPerBeat;
@@ -401,7 +415,12 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
             ? '600 8.2px ui-monospace, SFMono-Regular, Menlo, monospace'
             : '700 8.8px ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.font = labelFont;
-          const measuredW = ctx.measureText(label).width;
+          const cacheKey = `${isGhost ? 'g' : 'n'}:${label}`;
+          let measuredW = labelWidthCache.get(cacheKey);
+          if (measuredW === undefined) {
+            measuredW = ctx.measureText(label).width;
+            labelWidthCache.set(cacheKey, measuredW);
+          }
           const hScale = isAccent && curSettings.showDynamics ? 1.12 : isGhost && curSettings.showDynamics ? 0.88 : 1;
           const drawH = pillH * hScale;
           const drawW = Math.max(stickingText ? (lane >= 2 ? 22 : 31) : 21, measuredW + 9);
@@ -409,8 +428,12 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
           const y0 = cy - drawH * 0.5;
 
           if (isHit) {
-            ctx.shadowColor = col.active;
-            ctx.shadowBlur = isLight ? 7 : 12;
+            // Crisp lightweight halo replacing expensive Canvas 2D shadowBlur Gaussian pass
+            drawRoundedRectPath(ctx, x0 - 2.5, y0 - 2.5, drawW + 5, drawH + 5, drawH * 0.45 + 2);
+            ctx.fillStyle = col.active;
+            ctx.globalAlpha = isLight ? 0.24 : 0.30;
+            ctx.fill();
+            ctx.globalAlpha = 1;
           }
 
           drawRoundedRectPath(ctx, x0, y0, drawW, drawH, drawH * 0.42);
@@ -424,7 +447,6 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
           ctx.strokeStyle = col.border;
           ctx.stroke();
           ctx.setLineDash([]);
-          ctx.shadowBlur = 0;
 
           // Accent chevron mark above marker
           if (isAccent && curSettings.showDynamics && !isPast) {
@@ -445,15 +467,20 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
         }
         ctx.restore();
 
-        // Luminous playhead line & chevron
-        const playheadGlow = ctx.createLinearGradient(playheadX - 10, 0, playheadX + 10, 0);
-        playheadGlow.addColorStop(0, 'rgba(245, 158, 11, 0)');
-        playheadGlow.addColorStop(
-          0.5,
-          isLight ? 'rgba(217, 119, 6, 0.24)' : 'rgba(251, 191, 36, 0.28)',
-        );
-        playheadGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
-        ctx.fillStyle = playheadGlow;
+        // Luminous playhead line & chevron (cached gradient)
+        if (!cachedPlayheadGrad || cachedGradX !== playheadX || cachedGradLight !== isLight) {
+          cachedGradX = playheadX;
+          cachedGradLight = isLight;
+          const g = ctx.createLinearGradient(playheadX - 10, 0, playheadX + 10, 0);
+          g.addColorStop(0, 'rgba(245, 158, 11, 0)');
+          g.addColorStop(
+            0.5,
+            isLight ? 'rgba(217, 119, 6, 0.24)' : 'rgba(251, 191, 36, 0.28)',
+          );
+          g.addColorStop(1, 'rgba(245, 158, 11, 0)');
+          cachedPlayheadGrad = g;
+        }
+        ctx.fillStyle = cachedPlayheadGrad;
         ctx.fillRect(playheadX - 10, topRailH - 2, 20, height - topRailH);
 
         ctx.strokeStyle = isLight ? '#d97706' : '#fcd34d';
@@ -521,7 +548,14 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
       wakeRef.current = scheduleDraw;
       scheduleDraw();
 
-      const ro = new ResizeObserver(scheduleDraw);
+      const ro = new ResizeObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        if (entry) {
+          cachedWidth = Math.round(entry.contentRect.width);
+          cachedHeight = Math.round(entry.contentRect.height);
+        }
+        scheduleDraw();
+      });
       ro.observe(canvas);
       const onVisibility = () => {
         if (!document.hidden) scheduleDraw();

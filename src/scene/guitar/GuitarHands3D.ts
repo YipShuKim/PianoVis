@@ -92,6 +92,10 @@ interface HandRig {
   rimColor: number;
   baseOpacity: number;
   initialized: boolean;
+  lastSolvedPos: THREE.Vector3;
+  lastSolvedQuat: THREE.Quaternion;
+  lastSolvedActiveMask: number;
+  lastSolvedBarreKey: number;
 }
 
 export interface GuitarHandsAuditSnapshot {
@@ -208,6 +212,10 @@ export class GuitarHands3D {
       rimColor: rimColorHex,
       baseOpacity: isLeft ? 0.80 : 0.86,
       initialized: false,
+      lastSolvedPos: new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN),
+      lastSolvedQuat: new THREE.Quaternion(Number.NaN, Number.NaN, Number.NaN, Number.NaN),
+      lastSolvedActiveMask: -1,
+      lastSolvedBarreKey: Number.NaN,
     };
   }
 
@@ -649,6 +657,7 @@ if (vPalmDist < -0.014) discard;`,
       rig.uniforms.uOpacity.value = rig.baseOpacity;
     }
 
+    let tipSnapped = false;
     for (let i = 0; i < 5; i++) {
       const chain = rig.chains[i];
       const targetTip = pt.tipAligned[i];
@@ -656,20 +665,23 @@ if (vPalmDist < -0.014) discard;`,
       const dx = chain.currentTipAligned.x - targetTip.x;
       const dy = chain.currentTipAligned.y - targetTip.y;
       const dz = chain.currentTipAligned.z - targetTip.z;
-      if (dx * dx + dy * dy + dz * dz > 1e-7) {
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq > 1e-7) {
         chain.currentTipAligned.x += (targetTip.x - chain.currentTipAligned.x) * tipRate;
         chain.currentTipAligned.y += (targetTip.y - chain.currentTipAligned.y) * tipRate;
         chain.currentTipAligned.z += (targetTip.z - chain.currentTipAligned.z) * tipRate;
         animating = true;
-      } else {
+      } else if (dSq > 0) {
         chain.currentTipAligned.set(targetTip.x, targetTip.y, targetTip.z);
+        tipSnapped = true;
       }
 
       if (Math.abs(pt.barreBlend[i] - st.barreBlend) > 0.004) {
         st.barreBlend += (pt.barreBlend[i] - st.barreBlend) * posRate;
         animating = true;
-      } else {
+      } else if (st.barreBlend !== pt.barreBlend[i]) {
         st.barreBlend = pt.barreBlend[i];
+        tipSnapped = true;
       }
 
       this.tmpTipTargets[i].x = chain.currentTipAligned.x;
@@ -686,25 +698,54 @@ if (vPalmDist < -0.014) discard;`,
     this.tmpPalmQuat.z = rig.currentQuat.z;
     this.tmpPalmQuat.w = rig.currentQuat.w;
 
-    // Run full 3D obstacle clearance + inter-finger separation on EVERY live animated frame
-    solveGuitarHandFull(
-      rig.side,
-      rig.specs,
-      this.tmpPalmPos,
-      this.tmpPalmQuat,
-      this.tmpTipTargets,
-      pt.isActive,
-      this.tmpBarreBlends,
-      rig.solvedStates,
-    );
+    const activeMask =
+      (pt.isActive[0] ? 1 : 0) |
+      (pt.isActive[1] ? 2 : 0) |
+      (pt.isActive[2] ? 4 : 0) |
+      (pt.isActive[3] ? 8 : 0) |
+      (pt.isActive[4] ? 16 : 0);
+    const barreKey =
+      this.tmpBarreBlends[0] +
+      this.tmpBarreBlends[1] * 2 +
+      this.tmpBarreBlends[2] * 4 +
+      this.tmpBarreBlends[3] * 8 +
+      this.tmpBarreBlends[4] * 16;
 
-    // Never feed transient clearance nudges back into `rig.currentPos` (prevents 60Hz sawtooth jitter)
-    rig.renderedPos.set(this.tmpPalmPos.x, this.tmpPalmPos.y, this.tmpPalmPos.z);
-    rig.palmGroup.position.copy(rig.renderedPos);
-    rig.palmGroup.quaternion.copy(rig.currentQuat);
+    const needsSolve =
+      !rig.initialized ||
+      animating ||
+      tipSnapped ||
+      activeMask !== rig.lastSolvedActiveMask ||
+      Math.abs(barreKey - rig.lastSolvedBarreKey) > 1e-4 ||
+      rig.currentPos.distanceToSquared(rig.lastSolvedPos) > 1e-10 ||
+      1 - Math.abs(rig.currentQuat.dot(rig.lastSolvedQuat)) > 1e-10;
 
-    for (let i = 0; i < 5; i++) {
-      this.commitChainBones(rig, rig.chains[i], rig.solvedStates[i]);
+    if (needsSolve) {
+      // Run full 3D obstacle clearance + inter-finger separation whenever pose changes
+      solveGuitarHandFull(
+        rig.side,
+        rig.specs,
+        this.tmpPalmPos,
+        this.tmpPalmQuat,
+        this.tmpTipTargets,
+        pt.isActive,
+        this.tmpBarreBlends,
+        rig.solvedStates,
+      );
+
+      // Never feed transient clearance nudges back into `rig.currentPos` (prevents 60Hz sawtooth jitter)
+      rig.renderedPos.set(this.tmpPalmPos.x, this.tmpPalmPos.y, this.tmpPalmPos.z);
+      rig.palmGroup.position.copy(rig.renderedPos);
+      rig.palmGroup.quaternion.copy(rig.currentQuat);
+
+      for (let i = 0; i < 5; i++) {
+        this.commitChainBones(rig, rig.chains[i], rig.solvedStates[i]);
+      }
+
+      rig.lastSolvedPos.copy(rig.currentPos);
+      rig.lastSolvedQuat.copy(rig.currentQuat);
+      rig.lastSolvedActiveMask = activeMask;
+      rig.lastSolvedBarreKey = barreKey;
     }
 
     rig.initialized = true;

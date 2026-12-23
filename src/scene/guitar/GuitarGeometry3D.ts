@@ -249,7 +249,7 @@ export class GuitarGeometry3D {
             `${node.name} ${node.parent?.name ?? ''}`,
           );
           node.castShadow = !isThinPart;
-          node.receiveShadow = true;
+          node.receiveShadow = false;
 
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           for (const mat of mats) {
@@ -278,6 +278,10 @@ export class GuitarGeometry3D {
         });
 
         this.glbRoot.add(model);
+        model.matrixAutoUpdate = false;
+        model.updateMatrix();
+        this.glbRoot.matrixAutoUpdate = false;
+        this.glbRoot.updateMatrix();
         onLoaded?.();
       })
       .catch(() => {

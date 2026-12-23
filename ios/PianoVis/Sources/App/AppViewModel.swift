@@ -870,9 +870,12 @@ final class AppViewModel: ObservableObject {
             do {
                 let score = try await ScoreLoader.shared.loadScore(for: entry)
                 let definition = SongDefinition(meta: entry, score: score)
-                incrementPlayCount(for: entry.id)
                 self.selectedSong = definition
                 self.loadingSongId = nil
+                let songId = entry.id
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                    self?.incrementPlayCount(for: songId)
+                }
             } catch {
                 self.loadingSongId = nil
                 self.pendingSeekBeat = nil

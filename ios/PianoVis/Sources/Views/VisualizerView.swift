@@ -28,23 +28,14 @@ struct VisualizerView: View {
     @State private var autoPlayTask: Task<Void, Never>? = nil
     @State private var cameraResetNonce: Int = 0
     @State private var cameraAdjusted = false
-    @State private var realBottomSafeInset: CGFloat = 0
+    @State private var didTeardown = false
 
     private var isEnglish: Bool { appVM.isEnglish }
     private var settings: VisualizerSettings { appVM.settings }
 
     var body: some View {
-        ZStack {
-            GeometryReader { safeProxy in
-                Color.clear
-                    .onAppear {
-                        realBottomSafeInset = safeProxy.safeAreaInsets.bottom
-                    }
-                    .onChange(of: safeProxy.safeAreaInsets.bottom) { next in
-                        realBottomSafeInset = next
-                    }
-            }
-            .allowsHitTesting(false)
+        GeometryReader { safeProxy in
+            let realBottomSafeInset = safeProxy.safeAreaInsets.bottom
 
             GeometryReader { geometry in
                 let effectiveSafeInsets = EdgeInsets(
@@ -71,6 +62,10 @@ struct VisualizerView: View {
                     // 2. Main Concert Stage (.stage-workspace)
                     GeometryReader { stageGeo in
                         let sheetHeight = metrics.sheetPaneHeight(forStageHeight: stageGeo.size.height)
+                        let stageViewportSize = CGSize(
+                            width: stageGeo.size.width,
+                            height: max(1, stageGeo.size.height - (settings.mode == .sheet ? sheetHeight : 0))
+                        )
 
                         VStack(spacing: 0) {
                             // Top Sheet Pane (only when mode == .sheet)
@@ -81,31 +76,36 @@ struct VisualizerView: View {
 
                             // Persistent 3D Piano Stage — NEVER torn down across waterfall <-> sheet!
                             ZStack {
-                                PianoStage3DView(
-                                    song: song,
-                                    engine: engine,
-                                    settings: settings,
-                                    manualActiveNotes: manualActiveNotes,
-                                    manualPedal: manualPedal,
-                                    onManualNoteOn: { midi, velocity in
-                                        audioEngine.startIfNeeded()
-                                        manualActiveNotes.insert(midi)
-                                        HapticsManager.softKey(velocity: velocity)
-                                        audioEngine.noteOn(midi: midi, velocity: velocity)
-                                    },
-                                    onManualNoteOff: { midi in
-                                        manualActiveNotes.remove(midi)
-                                        audioEngine.noteOff(midi: midi)
-                                    },
-                                    onFpsUpdate: fpsUpdateHandler,
-                                    isDarkTheme: appVM.isDarkTheme,
-                                    cameraResetNonce: cameraResetNonce,
-                                    onCameraAdjusted: { adjusted in
-                                        if cameraAdjusted != adjusted {
-                                            cameraAdjusted = adjusted
+                                if stageViewportSize.width > 10 && stageViewportSize.height > 10 {
+                                    PianoStage3DView(
+                                        song: song,
+                                        engine: engine,
+                                        settings: settings,
+                                        manualActiveNotes: manualActiveNotes,
+                                        manualPedal: manualPedal,
+                                        onManualNoteOn: { midi, velocity in
+                                            audioEngine.startIfNeeded()
+                                            manualActiveNotes.insert(midi)
+                                            HapticsManager.softKey(velocity: velocity)
+                                            audioEngine.noteOn(midi: midi, velocity: velocity)
+                                        },
+                                        onManualNoteOff: { midi in
+                                            manualActiveNotes.remove(midi)
+                                            audioEngine.noteOff(midi: midi)
+                                        },
+                                        onFpsUpdate: fpsUpdateHandler,
+                                        isDarkTheme: appVM.isDarkTheme,
+                                        cameraResetNonce: cameraResetNonce,
+                                        initialViewportSize: stageViewportSize,
+                                        onCameraAdjusted: { adjusted in
+                                            if cameraAdjusted != adjusted {
+                                                cameraAdjusted = adjusted
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                } else {
+                                    stageWorkspaceBackdrop
+                                }
 
                                 stageOverlays(metrics: metrics)
                             }
@@ -164,6 +164,7 @@ struct VisualizerView: View {
             }
             .ignoresSafeArea(edges: .bottom)
         }
+        .transaction { $0.animation = nil }
         .statusBarHidden(false)
         .onAppear(perform: bootstrap)
         .onDisappear(perform: teardown)
@@ -396,8 +397,7 @@ struct VisualizerView: View {
             // Finger-sized concentric rounded Back button calibrated for 460 PPI & HIG 44pt target
             Button {
                 HapticsManager.light()
-                cancelAutoPlay()
-                teardown()
+                prepareForBack()
                 onBack()
             } label: {
                 HStack(spacing: 5) {
@@ -1198,6 +1198,15 @@ struct VisualizerView: View {
                 showSettings = true
             }
         }
+        if ProcessInfo.processInfo.arguments.contains("-demoAuditTransition") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                guard isViewActive else { return }
+                print("[TRANSITION_AUDIT] event=backTriggered beat=\(String(format: "%.3f", engine.snapshot.currentBeat))")
+                fflush(stdout)
+                prepareForBack()
+                onBack()
+            }
+        }
         #endif
 
         if let seekBeat = initialSeekBeat {
@@ -1221,7 +1230,16 @@ struct VisualizerView: View {
         }
     }
 
+    private func prepareForBack() {
+        isViewActive = false
+        cancelAutoPlay()
+        engine.pause()
+        releaseAllManualNotes()
+    }
+
     private func teardown() {
+        guard !didTeardown else { return }
+        didTeardown = true
         isViewActive = false
         cancelAutoPlay()
         UIApplication.shared.isIdleTimerDisabled = false
@@ -1229,6 +1247,12 @@ struct VisualizerView: View {
         engine.stop()
         audioEngine.onAudioInterruption = nil
         orientationManager.resetToAutoIfNeeded()
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-demoAuditTransition") {
+            print("[TRANSITION_AUDIT] event=teardownCompleted")
+            fflush(stdout)
+        }
+        #endif
     }
 
     private func releaseAllManualNotes() {

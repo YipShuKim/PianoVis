@@ -28,7 +28,11 @@ struct PianoVisApp: App {
 
     @ViewBuilder
     private var rootContent: some View {
-        Group {
+        ZStack {
+            HomeView(appVM: appVM)
+                .allowsHitTesting(appVM.selectedSong == nil)
+                .accessibilityHidden(appVM.selectedSong != nil)
+
             if let song = appVM.selectedSong {
                 VisualizerView(
                     song: song,
@@ -37,15 +41,13 @@ struct PianoVisApp: App {
                 ) {
                     appVM.closeVisualizer()
                 }
-                .transition(.opacity.combined(with: .scale(scale: 0.99)))
-            } else {
-                HomeView(appVM: appVM)
-                    .transition(.opacity)
+                .transition(.opacity)
+                .zIndex(1)
             }
         }
         .environment(\.pianoTheme, appVM.theme)
         .preferredColorScheme(appVM.theme.colorScheme)
-        .animation(.easeInOut(duration: 0.24), value: appVM.selectedSong?.id)
+        .animation(.easeOut(duration: 0.16), value: appVM.selectedSong?.id)
         .onAppear {
             appVM.handleLaunchArguments()
             OrientationManager.shared.refreshCurrentOrientation()

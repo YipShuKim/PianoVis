@@ -20,6 +20,7 @@ struct PianoStage3DView: UIViewRepresentable {
     var onFpsUpdate: ((Int) -> Void)? = nil
     var isDarkTheme: Bool = true
     var cameraResetNonce: Int = 0
+    var initialViewportSize: CGSize = .zero
     var onCameraAdjusted: ((Bool) -> Void)? = nil
 
     func makeCoordinator() -> StageCoordinator {
@@ -34,15 +35,17 @@ struct PianoStage3DView: UIViewRepresentable {
             onFpsUpdate: onFpsUpdate,
             isDarkTheme: isDarkTheme,
             cameraResetNonce: cameraResetNonce,
+            initialViewportSize: initialViewportSize,
             onCameraAdjusted: onCameraAdjusted
         )
     }
 
     func makeUIView(context: Context) -> InteractivePianoSCNView {
+        let resolvedSize = StageCoordinator.resolveInitialViewport(initialViewportSize)
         let options: [String: Any] = [
             SCNView.Option.preferredRenderingAPI.rawValue: SCNRenderingAPI.metal.rawValue,
         ]
-        let view = InteractivePianoSCNView(frame: .zero, options: options)
+        let view = InteractivePianoSCNView(frame: CGRect(origin: .zero, size: resolvedSize), options: options)
         view.backgroundColor = isDarkTheme
             ? UIColor(red: 9.0 / 255.0, green: 12.0 / 255.0, blue: 20.0 / 255.0, alpha: 1.0)
             : UIColor(red: 230.0 / 255.0, green: 234.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
@@ -55,6 +58,7 @@ struct PianoStage3DView: UIViewRepresentable {
         view.rendersContinuously = true
         view.isPlaying = true
         view.preferredFramesPerSecond = 120
+        view.primeInitialViewport(resolvedSize)
         view.scene = context.coordinator.scene
         view.pointOfView = context.coordinator.cameraNode
         view.delegate = context.coordinator
@@ -165,10 +169,17 @@ final class InteractivePianoSCNView: SCNView {
         }
     }
 
-    private func updateContentScaleIfNeeded() {
-        guard bounds.width > 10, bounds.height > 10 else { return }
+    func primeInitialViewport(_ size: CGSize) {
+        guard size.width > 10, size.height > 10 else { return }
+        lastReportedBoundsSize = size
+        updateContentScaleIfNeeded(for: size)
+    }
+
+    private func updateContentScaleIfNeeded(for explicitSize: CGSize? = nil) {
+        let targetSize = explicitSize ?? bounds.size
+        guard targetSize.width > 10, targetSize.height > 10 else { return }
         let nativeScale = window?.screen.scale ?? UIScreen.main.scale
-        let area = max(1.0, bounds.width * bounds.height)
+        let area = max(1.0, targetSize.width * targetSize.height)
         let idealScale = min(nativeScale, max(2.0, sqrt(Self.maxBackingPixels / area)))
         let quantized = (idealScale * 20.0).rounded() / 20.0
         if abs(contentScaleFactor - quantized) > 0.04 {
@@ -544,7 +555,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         var manualPedal: Bool = false
         var isDarkTheme: Bool = true
         var appliedThemeDark: Bool?
-        var viewportSize: CGSize = CGSize(width: 390, height: 844)
+        var viewportSize: CGSize = .zero
         var viewportChangedCount: Int = 0
         var targetUserZoom: Float = 1.0
         var targetUserPanX: Float = 0.0
@@ -600,6 +611,21 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private var lastHandledResetGeneration: Int = 0
     private var cameraInitialized: Bool = false
 
+    #if DEBUG
+    private let auditTransitionEnabled: Bool = ProcessInfo.processInfo.arguments.contains("-demoAuditTransition")
+    private var auditFirstFrameTime: TimeInterval = 0
+    private var auditInitialCamPos = SIMD3<Float>(repeating: 0)
+    private var auditMaxCamDelta: Float = 0
+    private var auditLoggedMarks: Set<Int> = []
+    #endif
+
+    static func resolveInitialViewport(_ size: CGSize) -> CGSize {
+        if size.width > 10 && size.height > 10 {
+            return size
+        }
+        return UIScreen.main.bounds.size
+    }
+
     // Throttled FPS tracker
     private var fpsWindowStart: TimeInterval = 0
     private var fpsFrameCount: Int = 0
@@ -616,6 +642,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         onFpsUpdate: ((Int) -> Void)?,
         isDarkTheme: Bool,
         cameraResetNonce: Int,
+        initialViewportSize: CGSize = .zero,
         onCameraAdjusted: ((Bool) -> Void)?
     ) {
         self.engine = engine
@@ -626,16 +653,33 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         self.lastCameraResetNonce = cameraResetNonce
         super.init()
 
+        let resolvedSize = Self.resolveInitialViewport(initialViewportSize)
         stateLock.withLock { box in
             box.song = song
             box.settings = settings
             box.manualActiveNotes = manualActiveNotes
             box.manualPedal = manualPedal
             box.isDarkTheme = isDarkTheme
+            box.viewportSize = resolvedSize
+            box.viewportChangedCount = 0
         }
+        lastAppliedViewportCount = 0
 
         setupSceneAndLighting(isDark: isDarkTheme)
         applySongBounds(song: song, settings: settings, snapCamera: true)
+        #if DEBUG
+        if auditTransitionEnabled {
+            auditInitialCamPos = currentCamPos
+            print(String(
+                format: "[TRANSITION_AUDIT] event=init viewport=%.1fx%.1f cam=(%.3f,%.3f,%.3f) look=(%.3f,%.3f,%.3f) fov=%.1f",
+                resolvedSize.width, resolvedSize.height,
+                currentCamPos.x, currentCamPos.y, currentCamPos.z,
+                currentLookAt.x, currentLookAt.y, currentLookAt.z,
+                Self.unifiedVerticalFovDeg
+            ))
+            fflush(stdout)
+        }
+        #endif
         engine.liveState.onStateMutation = { [weak self] in
             self?.wakeRenderLoop()
         }
@@ -652,8 +696,12 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         let size = view.bounds.size
         if size.width > 10 && size.height > 10 {
             stateLock.withLock { box in
-                box.viewportSize = size
-                box.viewportChangedCount += 1
+                let changed = abs(box.viewportSize.width - size.width) > 0.5
+                    || abs(box.viewportSize.height - size.height) > 0.5
+                if changed {
+                    box.viewportSize = size
+                    box.viewportChangedCount += 1
+                }
             }
         }
         applyThermalFrameRate(to: view)
@@ -1049,9 +1097,12 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             let finalCam = applyUserCameraOffsets(basePos: smoothedBasePos, baseLook: smoothedBaseLookAt)
             currentCamPos = finalCam.pos
             currentLookAt = finalCam.lookAt
+            SCNTransaction.begin()
+            SCNTransaction.animationDuration = 0
             cameraNode.camera?.fieldOfView = CGFloat(Self.unifiedVerticalFovDeg)
             cameraNode.simdPosition = currentCamPos
             Self.orientNode(cameraNode, toward: currentLookAt)
+            SCNTransaction.commit()
             lastAppliedCamPos = currentCamPos
             lastAppliedLookAt = currentLookAt
             cameraInitialized = true
@@ -1212,11 +1263,39 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             || simd_distance_squared(lastAppliedLookAt, currentLookAt) > 1e-6
             || lastAppliedCamPos.x.isNaN
         if cameraMoved {
+            SCNTransaction.begin()
+            SCNTransaction.animationDuration = 0
             cameraNode.simdPosition = currentCamPos
             Self.orientNode(cameraNode, toward: currentLookAt)
+            SCNTransaction.commit()
             lastAppliedCamPos = currentCamPos
             lastAppliedLookAt = currentLookAt
         }
+
+        #if DEBUG
+        if auditTransitionEnabled {
+            if auditFirstFrameTime == 0 {
+                auditFirstFrameTime = time
+            }
+            let elapsed = time - auditFirstFrameTime
+            let delta = simd_distance(currentCamPos, auditInitialCamPos)
+            if delta > auditMaxCamDelta {
+                auditMaxCamDelta = delta
+            }
+            let marks: [(Int, Double)] = [(50, 0.05), (300, 0.30), (800, 0.80)]
+            for (ms, sec) in marks where elapsed >= sec && !auditLoggedMarks.contains(ms) {
+                auditLoggedMarks.insert(ms)
+                print(String(
+                    format: "[TRANSITION_AUDIT] event=sample tMs=%d vpCount=%d viewport=%.1fx%.1f camDelta=%.4f maxCamDelta=%.4f cam=(%.3f,%.3f,%.3f)",
+                    ms, sync.viewportChangedCount,
+                    sync.viewportSize.width, sync.viewportSize.height,
+                    delta, auditMaxCamDelta,
+                    currentCamPos.x, currentCamPos.y, currentCamPos.z
+                ))
+                fflush(stdout)
+            }
+        }
+        #endif
 
         // Subtle dynamic key-light warmth pulse with active note density
         if let light = keyLightNode.light {

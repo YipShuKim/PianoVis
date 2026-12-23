@@ -1881,7 +1881,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
         }
     }
 
-    private static func logicalFileNameFromICloudStub(_ name: String) -> String? {
+    static func logicalFileNameFromICloudStub(_ name: String) -> String? {
         guard name.hasSuffix(".icloud") else { return nil }
         var stripped = String(name.dropLast(".icloud".count))
         if stripped.hasPrefix(".") {
@@ -1890,7 +1890,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
         return stripped.isEmpty ? nil : stripped
     }
 
-    private static func shouldSkipDroppedFileName(_ name: String) -> Bool {
+    static func shouldSkipDroppedFileName(_ name: String) -> Bool {
         if name.isEmpty || name == ".DS_Store" || name.hasPrefix(".tmp-") {
             return true
         }

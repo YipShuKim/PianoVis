@@ -45,13 +45,30 @@
 		4C574861A7F4348EAD3E7A22 /* SongCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B041383C2777D76E05F26C94 /* SongCardView.swift */; };
 		F62ABBAED187016D58E15346 /* SongInfoSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66964E217E898DDB3C209C8C /* SongInfoSheet.swift */; };
 		B15750A6A842172762FCD29C /* VisualizerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A60033A013882B675CCF344C /* VisualizerView.swift */; };
+		E72080FD71128C6786C1756C /* AdaptiveLayoutAndOrientationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88699AC5A5D2456E5DE1EE6F /* AdaptiveLayoutAndOrientationTests.swift */; };
+		F7729EBFF9D492F7253CF13D /* ICloudSyncManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FD7BB6913FB61B59330317A /* ICloudSyncManagerTests.swift */; };
+		7D67BA5ED2635F54FDB0DE84 /* LibraryManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A42DE4CDB73E4692B376375 /* LibraryManagerTests.swift */; };
+		36AAB4B12952CB4E6E5B06A7 /* MidiParserAndStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3326EE63D5D5658E66DA96B /* MidiParserAndStoreTests.swift */; };
+		3C987EE83DAEC125D48CBB49 /* PlaybackAndMusicTheoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED01FE155FED274EC1D0738F /* PlaybackAndMusicTheoryTests.swift */; };
+		080A86B0A7A76983033061F1 /* StageCameraAndTransitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98582E0A50760F9C6F10F669 /* StageCameraAndTransitionTests.swift */; };
 		1EA5219CC056C0B808A2E506 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FCB24FEA60EE0B8304C26869 /* Assets.xcassets */; };
 		3514ECD8D9889F94C96241C1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 21A3ABBE21439CE0FDDF0227 /* PrivacyInfo.xcprivacy */; };
 		62F467D7E23412A86A03DF2A /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 98B1BCAB6C93EA2FF04FC22D /* LaunchScreen.storyboard */; };
 		FC7AEB151D928B4034689ABF /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 99630C4B0E2811873DCC0280 /* InfoPlist.strings */; };
 		33B4FE33D78AF4DD3CAD9692 /* NativeData in Resources */ = {isa = PBXBuildFile; fileRef = F8EA68CA5D37D977CA2B4AC4 /* NativeData */; };
 		DDFEA70C4FDEDCE375289D81 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = B994B4AB36E26C1A357C1ED5 /* libsqlite3.tbd */; };
+		480CCB90C384F46D3FD926CA /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = B994B4AB36E26C1A357C1ED5 /* libsqlite3.tbd */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		2DB4535F54F383B0BCCA2F35 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5B2CA0E5F0EF08E8980AA01C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 51ABA872CD8F5431ABCAA944;
+			remoteInfo = PianoVis;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		96EDD5DB2D190B5BBE0A03B8 /* AdaptiveLayoutMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AdaptiveLayoutMetrics.swift"; sourceTree = "<group>"; };
@@ -92,6 +109,12 @@
 		B041383C2777D76E05F26C94 /* SongCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongCardView.swift"; sourceTree = "<group>"; };
 		66964E217E898DDB3C209C8C /* SongInfoSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongInfoSheet.swift"; sourceTree = "<group>"; };
 		A60033A013882B675CCF344C /* VisualizerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VisualizerView.swift"; sourceTree = "<group>"; };
+		88699AC5A5D2456E5DE1EE6F /* AdaptiveLayoutAndOrientationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AdaptiveLayoutAndOrientationTests.swift"; sourceTree = "<group>"; };
+		8FD7BB6913FB61B59330317A /* ICloudSyncManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ICloudSyncManagerTests.swift"; sourceTree = "<group>"; };
+		9A42DE4CDB73E4692B376375 /* LibraryManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryManagerTests.swift"; sourceTree = "<group>"; };
+		C3326EE63D5D5658E66DA96B /* MidiParserAndStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MidiParserAndStoreTests.swift"; sourceTree = "<group>"; };
+		ED01FE155FED274EC1D0738F /* PlaybackAndMusicTheoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaybackAndMusicTheoryTests.swift"; sourceTree = "<group>"; };
+		98582E0A50760F9C6F10F669 /* StageCameraAndTransitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StageCameraAndTransitionTests.swift"; sourceTree = "<group>"; };
 		98BEB8E5A1F89EC8D48B7A26 /* PianoVis.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PianoVis.entitlements; sourceTree = "<group>"; };
 		B714AE17F5D767B2D922EC4C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FCB24FEA60EE0B8304C26869 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -102,6 +125,7 @@
 		F8EA68CA5D37D977CA2B4AC4 /* NativeData */ = {isa = PBXFileReference; lastKnownFileType = folder; path = NativeData; sourceTree = "<group>"; };
 		B994B4AB36E26C1A357C1ED5 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
 		5FCCABF5F16089CD190711C3 /* PianoVis.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PianoVis.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FAFA29ED9A36FA242ACE3EE5 /* PianoVisTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PianoVisTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -113,6 +137,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2204A6A4C3FB172A3BF4E76B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				480CCB90C384F46D3FD926CA /* libsqlite3.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -120,6 +152,7 @@
 			isa = PBXGroup;
 			children = (
 				56CC6C3CB9043E4EB17CDDB6 /* PianoVis */,
+				E023D724C23911B702D02C6B /* PianoVisTests */,
 				2D17C89EB2C5B87E8B0EC3B6 /* Frameworks */,
 				5151B46607EBC8890D8DFCC2 /* Products */,
 			);
@@ -160,6 +193,7 @@
 			isa = PBXGroup;
 			children = (
 				5FCCABF5F16089CD190711C3 /* PianoVis.app */,
+				FAFA29ED9A36FA242ACE3EE5 /* PianoVisTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -265,6 +299,19 @@
 			path = "Views";
 			sourceTree = "<group>";
 		};
+		E023D724C23911B702D02C6B /* PianoVisTests */ = {
+			isa = PBXGroup;
+			children = (
+				88699AC5A5D2456E5DE1EE6F,
+				8FD7BB6913FB61B59330317A,
+				9A42DE4CDB73E4692B376375,
+				C3326EE63D5D5658E66DA96B,
+				ED01FE155FED274EC1D0738F,
+				98582E0A50760F9C6F10F669,
+			);
+			path = "PianoVisTests";
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -285,6 +332,24 @@
 			productReference = 5FCCABF5F16089CD190711C3 /* PianoVis.app */;
 			productType = "com.apple.product-type.application";
 		};
+		B7F4D88C34C9530A7EF9C831 /* PianoVisTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6E4F28763F0EE8D8112D83DC /* Build configuration list for PBXNativeTarget "PianoVisTests" */;
+			buildPhases = (
+				65AA40E345B1AE788C494125 /* Sources */,
+				2204A6A4C3FB172A3BF4E76B /* Frameworks */,
+				8A867CF4AAF20D5CC9400F07 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F00F24F2FCDE67F223749940 /* PBXTargetDependency */,
+			);
+			name = PianoVisTests;
+			productName = PianoVisTests;
+			productReference = FAFA29ED9A36FA242ACE3EE5 /* PianoVisTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -299,6 +364,12 @@
 						CreatedOnToolsVersion = 16.0;
 						DevelopmentTeam = W26WBSVK66;
 						ProvisioningStyle = Automatic;
+					};
+					B7F4D88C34C9530A7EF9C831 = {
+						CreatedOnToolsVersion = 16.0;
+						DevelopmentTeam = W26WBSVK66;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 51ABA872CD8F5431ABCAA944;
 					};
 				};
 			};
@@ -317,6 +388,7 @@
 			projectRoot = "";
 			targets = (
 				51ABA872CD8F5431ABCAA944 /* PianoVis */,
+				B7F4D88C34C9530A7EF9C831 /* PianoVisTests */,
 			);
 		};
 /* End PBXProject section */
@@ -331,6 +403,13 @@
 				62F467D7E23412A86A03DF2A /* LaunchScreen.storyboard in Resources */,
 				FC7AEB151D928B4034689ABF /* InfoPlist.strings in Resources */,
 				33B4FE33D78AF4DD3CAD9692 /* NativeData in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8A867CF4AAF20D5CC9400F07 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -382,7 +461,28 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		65AA40E345B1AE788C494125 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E72080FD71128C6786C1756C /* AdaptiveLayoutAndOrientationTests.swift in Sources */,
+				F7729EBFF9D492F7253CF13D /* ICloudSyncManagerTests.swift in Sources */,
+				7D67BA5ED2635F54FDB0DE84 /* LibraryManagerTests.swift in Sources */,
+				36AAB4B12952CB4E6E5B06A7 /* MidiParserAndStoreTests.swift in Sources */,
+				3C987EE83DAEC125D48CBB49 /* PlaybackAndMusicTheoryTests.swift in Sources */,
+				080A86B0A7A76983033061F1 /* StageCameraAndTransitionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F00F24F2FCDE67F223749940 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 51ABA872CD8F5431ABCAA944 /* PianoVis */;
+			targetProxy = 2DB4535F54F383B0BCCA2F35 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		99630C4B0E2811873DCC0280 /* InfoPlist.strings */ = {
@@ -450,6 +550,7 @@
 		112DB64EE5DD2663C7F9CA6C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_TESTABILITY = YES;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
@@ -509,6 +610,62 @@
 			};
 			name = Release;
 		};
+		D1D42A34D8ED2B4E5FD567F4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = W26WBSVK66;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ypw.pianovis.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PianoVis.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PianoVis";
+			};
+			name = Debug;
+		};
+		FFC223D689778989699107A4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = W26WBSVK66;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ypw.pianovis.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PianoVis.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PianoVis";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -526,6 +683,15 @@
 			buildConfigurations = (
 				112DB64EE5DD2663C7F9CA6C /* Debug */,
 				1DD7FB0A527F4C0E67C68D57 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6E4F28763F0EE8D8112D83DC /* Build configuration list for PBXNativeTarget "PianoVisTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D1D42A34D8ED2B4E5FD567F4 /* Debug */,
+				FFC223D689778989699107A4 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

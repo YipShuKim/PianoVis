@@ -323,10 +323,25 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     }
     assert.equal(full.meta.edition, 'full');
     assert.equal(full.meta.pack_id, 'pianovis-full');
+    assert.equal(full.meta.pack_name_zh, '曲库');
+    assert.equal(full.meta.pack_name_en, 'Score Library');
     assert.equal(full.song_count, 1571);
     assert.equal(full.score_count, 1571);
     assert.equal(full.preview_count, 1571);
     assert.equal(full.asset_count, 0);
+
+    const fullManifestJson = JSON.parse(readFileSync(fullManifest, 'utf8'));
+    const fullBytes = readFileSync(fullDb);
+    assert.equal(fullManifestJson.format, 'pianovis-library-manifest');
+    assert.equal(fullManifestJson.schemaVersion, 2);
+    assert.equal(fullManifestJson.edition, 'full');
+    assert.equal(fullManifestJson.packId, 'pianovis-full');
+    assert.equal(fullManifestJson.packNameZh, '曲库');
+    assert.equal(fullManifestJson.packNameEn, 'Score Library');
+    assert.equal(fullManifestJson.songCount, 1571);
+    assert.equal(fullManifestJson.byteSize, fullBytes.length);
+    assert.equal(fullManifestJson.sha256, createHash('sha256').update(fullBytes).digest('hex'));
+    assert.equal(fullManifestJson.url, 'full.sqlite');
     assert.deepEqual(full.categories, {
       beginner: 108,
       etude: 481,

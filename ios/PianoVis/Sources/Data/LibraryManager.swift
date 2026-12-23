@@ -467,6 +467,12 @@ public final class LibraryManager: @unchecked Sendable {
         let firstDownload = try await downloadFileOnDemand(from: validatedURL, progress: progress)
         defer { try? FileManager.default.removeItem(at: firstDownload.fileURL) }
 
+        if Self.detectHTMLResponse(fileURL: firstDownload.fileURL, response: firstDownload.response) {
+            throw LibraryManagerError.downloadFailed(
+                "The server returned an HTML webpage instead of a library file or manifest JSON. Please verify the link address."
+            )
+        }
+
         if Self.isManifestResponse(
             fileURL: firstDownload.fileURL,
             requestURL: validatedURL,
@@ -494,6 +500,12 @@ public final class LibraryManager: @unchecked Sendable {
             progress(0.0, "Downloading library...")
             let sqliteDownload = try await downloadFileOnDemand(from: verifiedTargetURL, progress: progress)
             defer { try? FileManager.default.removeItem(at: sqliteDownload.fileURL) }
+
+            if Self.detectHTMLResponse(fileURL: sqliteDownload.fileURL, response: sqliteDownload.response) {
+                throw LibraryManagerError.downloadFailed(
+                    "The server returned an HTML webpage instead of a SQLite library file. Please verify the library link in the manifest."
+                )
+            }
 
             if let expectedHash = Self.nonEmpty(manifest.sha256)?.lowercased() {
                 progress(1.0, "Verifying SHA-256...")
@@ -631,6 +643,23 @@ public final class LibraryManager: @unchecked Sendable {
             return url
         }
         throw LibraryManagerError.invalidURL("Only HTTPS URLs are allowed (HTTP is restricted to localhost).")
+    }
+
+    private static func detectHTMLResponse(fileURL: URL, response: URLResponse) -> Bool {
+        if let http = response as? HTTPURLResponse,
+           let contentType = http.value(forHTTPHeaderField: "Content-Type")?.lowercased(),
+           contentType.contains("text/html") {
+            return true
+        }
+        if let sample = try? readLeadingBytes(from: fileURL, count: 256), !sample.isEmpty {
+            let trimmed = String(decoding: sample, as: UTF8.self)
+                .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
+                .lowercased()
+            if trimmed.hasPrefix("<!doctype html") || trimmed.hasPrefix("<html") {
+                return true
+            }
+        }
+        return false
     }
 
     private static func isManifestResponse(
@@ -976,8 +1005,8 @@ public final class LibraryManager: @unchecked Sendable {
             ("format", "pianovis-library"),
             ("edition", mergedEdition),
             ("pack_id", mergedEdition == "full" ? "pianovis-full" : "pianovis-merged"),
-            ("pack_name_zh", mergedEdition == "full" ? "完整曲库" : "已合并曲库"),
-            ("pack_name_en", mergedEdition == "full" ? "Full Library" : "Merged Library"),
+            ("pack_name_zh", mergedEdition == "full" ? "曲库" : "已合并曲库"),
+            ("pack_name_en", mergedEdition == "full" ? "Score Library" : "Merged Library"),
             ("song_count", String(finalSongCount)),
             ("score_count", String(finalScoreCount)),
             ("preview_count", String(finalPreviewCount)),

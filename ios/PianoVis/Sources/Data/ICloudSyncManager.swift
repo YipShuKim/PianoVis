@@ -50,7 +50,48 @@ public struct ICloudSyncCallbacks: Sendable {
     public let onBuiltInLibrarySynced: @Sendable () -> Void
     public let onImportedMidiChanged: @Sendable () -> Void
     public let onPreferencesMerged: @Sendable (CloudPreferencesSnapshot) -> Void
+    public let onManualSyncCompleted: @Sendable (String, String, Bool) -> Void
     public let onDemoLog: @Sendable (String) -> Void
+
+    public init(
+        onStateChanged: @escaping @Sendable (ICloudSyncState, Bool, Date?) -> Void,
+        onExternalLibrarySynced: @escaping @Sendable (LibraryImportResult) -> Void,
+        onBuiltInLibrarySynced: @escaping @Sendable () -> Void,
+        onImportedMidiChanged: @escaping @Sendable () -> Void,
+        onPreferencesMerged: @escaping @Sendable (CloudPreferencesSnapshot) -> Void,
+        onManualSyncCompleted: @escaping @Sendable (String, String, Bool) -> Void = { _, _, _ in },
+        onDemoLog: @escaping @Sendable (String) -> Void = { _ in }
+    ) {
+        self.onStateChanged = onStateChanged
+        self.onExternalLibrarySynced = onExternalLibrarySynced
+        self.onBuiltInLibrarySynced = onBuiltInLibrarySynced
+        self.onImportedMidiChanged = onImportedMidiChanged
+        self.onPreferencesMerged = onPreferencesMerged
+        self.onManualSyncCompleted = onManualSyncCompleted
+        self.onDemoLog = onDemoLog
+    }
+}
+
+private enum ExternalLibrarySyncOutcome {
+    case none
+    case pulled(LibraryImportResult)
+    case uploaded(songCount: Int, packNameZh: String, packNameEn: String)
+    case resetToBuiltIn(songCount: Int)
+    case waitingDownload(fileName: String)
+}
+
+private struct MidiSyncOutcome {
+    var pulledCount: Int = 0
+    var pushedCount: Int = 0
+    var deletedLocalCount: Int = 0
+    var pendingDownloads: [String] = []
+}
+
+private struct DropScanOutcome {
+    var importedLibraries: [LibraryImportResult] = []
+    var importedMidiCount: Int = 0
+    var pendingDownloads: [String] = []
+    var lastError: String?
 }
 
 private struct CloudKVEnvelope<T: Codable>: Codable {
@@ -91,6 +132,9 @@ public final class ICloudSyncManager: @unchecked Sendable {
 
     private static let snapshotPrefix = "pianovis-library-"
     private static let stateFileName = "library-state.json"
+    private static let minManualSyncDurationSec: CFAbsoluteTime = 0.35
+    private static let pendingDownloadRetryDelaySec: TimeInterval = 2.5
+    private static let maxPendingDownloadRetries = 6
 
     private let lock = NSLock()
     private let workQueue = DispatchQueue(label: "com.ypw.pianovis.icloud.sync", qos: .utility)
@@ -106,9 +150,15 @@ public final class ICloudSyncManager: @unchecked Sendable {
     private var syncState: ICloudSyncState = .unavailable
     private var metadataQuery: NSMetadataQuery?
     private var observers: [NSObjectProtocol] = []
+    private var metadataObservers: [NSObjectProtocol] = []
+    private var observersRegistered = false
     private var localMidiHashCache: [String: String] = [:]
     private var isSyncPassRunning = false
     private var pendingFollowUpSync = false
+    private var pendingFollowUpIsManual = false
+    private var pendingDownloadRetryCount = 0
+    private var pendingDownloadOriginWasManual = false
+    private var pendingDownloadRetryWorkItem: DispatchWorkItem?
 
     private init() {
         if let storedDate = UserDefaults.standard.object(forKey: Self.lastSyncDateKey) as? Date {
@@ -379,10 +429,26 @@ public final class ICloudSyncManager: @unchecked Sendable {
             emitDemoLog("action=init mode=demo containerReady=true")
             emitState(.idle)
             runSyncPass(reason: "startup-demo")
+            scheduleDemoManualSyncIfRequested()
             return
         }
         #endif
 
+        guard probeAndInitializeRealICloudContainer() else {
+            #if DEBUG
+            scheduleDemoManualSyncIfRequested()
+            #endif
+            return
+        }
+
+        emitState(.idle)
+        runSyncPass(reason: "startup")
+        #if DEBUG
+        scheduleDemoManualSyncIfRequested()
+        #endif
+    }
+
+    private func probeAndInitializeRealICloudContainer() -> Bool {
         guard FileManager.default.ubiquityIdentityToken != nil,
               let resolvedContainer = FileManager.default.url(
                   forUbiquityContainerIdentifier: Self.containerIdentifier
@@ -390,9 +456,11 @@ public final class ICloudSyncManager: @unchecked Sendable {
             SongDatabase.setExternalLibraryBackupExclusion(false)
             lock.lock()
             self.isAvailable = false
+            self.containerURL = nil
+            self.documentsURL = nil
             lock.unlock()
             emitState(.unavailable)
-            return
+            return false
         }
 
         let docsURL = resolvedContainer.appendingPathComponent("Documents", isDirectory: true)
@@ -416,12 +484,18 @@ public final class ICloudSyncManager: @unchecked Sendable {
         registerSystemObservers()
         startMetadataQuery()
         NSUbiquitousKeyValueStore.default.synchronize()
-
-        emitState(.idle)
-        runSyncPass(reason: "startup")
+        return true
     }
 
     private func registerSystemObservers() {
+        lock.lock()
+        if observersRegistered {
+            lock.unlock()
+            return
+        }
+        observersRegistered = true
+        lock.unlock()
+
         let center = NotificationCenter.default
         let kvObserver = center.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
@@ -430,7 +504,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
         ) { [weak self] _ in
             self?.workQueue.async {
                 self?.syncKeyValues()
-                self?.syncImportedMidiFiles()
+                _ = self?.syncImportedMidiFiles()
             }
         }
         let idObserver = center.addObserver(
@@ -469,6 +543,13 @@ public final class ICloudSyncManager: @unchecked Sendable {
     private func startMetadataQuery() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            self.lock.lock()
+            if self.metadataQuery != nil {
+                self.lock.unlock()
+                return
+            }
+            self.lock.unlock()
+
             let query = NSMetadataQuery()
             query.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
             query.predicate = NSPredicate(value: true)
@@ -492,8 +573,8 @@ public final class ICloudSyncManager: @unchecked Sendable {
 
             self.lock.lock()
             self.metadataQuery = query
-            self.observers.append(gatherObserver)
-            self.observers.append(updateObserver)
+            self.metadataObservers.append(gatherObserver)
+            self.metadataObservers.append(updateObserver)
             self.lock.unlock()
 
             query.start()
@@ -505,9 +586,14 @@ public final class ICloudSyncManager: @unchecked Sendable {
             guard let self else { return }
             self.lock.lock()
             let query = self.metadataQuery
+            let oldObservers = self.metadataObservers
             self.metadataQuery = nil
+            self.metadataObservers.removeAll()
             self.lock.unlock()
             query?.stop()
+            for obs in oldObservers {
+                NotificationCenter.default.removeObserver(obs)
+            }
         }
     }
 
@@ -551,65 +637,211 @@ public final class ICloudSyncManager: @unchecked Sendable {
     // MARK: - Full Sync Pass
 
     private func runSyncPass(reason: String) {
+        let isManual = (reason == "manual")
+        let startTime = CFAbsoluteTimeGetCurrent()
+
         lock.lock()
-        if !isAvailable {
+        let currentlyAvailable = isAvailable
+        let currentlyDemo = isDemoContainer
+        if isSyncPassRunning {
+            pendingFollowUpSync = true
+            if isManual {
+                pendingFollowUpIsManual = true
+            }
             lock.unlock()
             return
         }
-        if isSyncPassRunning {
-            pendingFollowUpSync = true
+        if !currentlyAvailable && !isManual {
             lock.unlock()
             return
         }
         isSyncPassRunning = true
         pendingFollowUpSync = false
+        pendingFollowUpIsManual = false
         lock.unlock()
 
         defer {
             lock.lock()
             let runAgain = pendingFollowUpSync
+            let runAgainManual = pendingFollowUpIsManual
             pendingFollowUpSync = false
+            pendingFollowUpIsManual = false
             isSyncPassRunning = false
             lock.unlock()
             if runAgain {
                 workQueue.async { [weak self] in
-                    self?.runSyncPass(reason: "followup")
+                    self?.runSyncPass(reason: runAgainManual ? "manual" : "followup")
                 }
             }
         }
 
-        guard let docsURL = ensureReadyDocumentsURL() else { return }
+        if !currentlyAvailable {
+            emitState(.syncing(progress: nil, detailZh: "正在检测 iCloud 云盘…", detailEn: "Checking iCloud Drive..."))
+            let recovered = !currentlyDemo && probeAndInitializeRealICloudContainer()
+            if !recovered {
+                ensureMinimumManualSyncDuration(startTime: startTime)
+                emitState(.unavailable)
+                let zh = "未检测到可用的 iCloud 云盘，请在系统「设置 → Apple ID → iCloud → iCloud 云盘」中开启同步。"
+                let en = "iCloud Drive is unavailable. Please enable iCloud Drive in Settings → Apple ID → iCloud → iCloud Drive."
+                callbacks?.onManualSyncCompleted(zh, en, true)
+                emitDemoLog("action=manualSync status=unavailable")
+                return
+            }
+        }
+
+        guard let docsURL = ensureReadyDocumentsURL() else {
+            if isManual {
+                ensureMinimumManualSyncDuration(startTime: startTime)
+                emitState(.unavailable)
+                let zh = "未检测到可用的 iCloud 云盘，请在系统「设置 → Apple ID → iCloud → iCloud 云盘」中开启同步。"
+                let en = "iCloud Drive is unavailable. Please enable iCloud Drive in Settings → Apple ID → iCloud → iCloud Drive."
+                callbacks?.onManualSyncCompleted(zh, en, true)
+                emitDemoLog("action=manualSync status=unavailable")
+            }
+            return
+        }
+
         emitState(.syncing(progress: nil, detailZh: "正在与 iCloud 同步…", detailEn: "Syncing with iCloud..."))
 
+        if isManual && !isDemoContainer {
+            NSUbiquitousKeyValueStore.default.synchronize()
+        }
+
         var hadError: String?
+        var externalOutcome: ExternalLibrarySyncOutcome = .none
+        var pendingDownloads: [String] = []
+
         syncKeyValues()
 
         do {
             if isSyncExternalLibraryEnabled {
-                try syncExternalLibrary(docsURL: docsURL)
+                externalOutcome = try syncExternalLibrary(docsURL: docsURL)
+                if case .waitingDownload(let fileName) = externalOutcome {
+                    Self.appendUnique(fileName, to: &pendingDownloads)
+                }
             }
         } catch {
             hadError = error.localizedDescription
             emitDemoLog("action=syncLibrary status=error reason=\(reason) error=\"\(Self.safeLogText(error.localizedDescription))\"")
         }
 
-        syncImportedMidiFiles()
-        scanUserDroppedFiles(docsURL: docsURL)
+        let midiOutcome = syncImportedMidiFiles()
+        for fileName in midiOutcome.pendingDownloads {
+            Self.appendUnique(fileName, to: &pendingDownloads)
+        }
+
+        let dropOutcome = scanUserDroppedFiles(docsURL: docsURL)
+        for fileName in dropOutcome.pendingDownloads {
+            Self.appendUnique(fileName, to: &pendingDownloads)
+        }
+        if hadError == nil, let dropError = dropOutcome.lastError {
+            hadError = dropError
+        }
+
+        if isManual {
+            ensureMinimumManualSyncDuration(startTime: startTime)
+        }
+
+        if !pendingDownloads.isEmpty {
+            pendingDownloadRetryWorkItem?.cancel()
+            pendingDownloadRetryWorkItem = nil
+
+            if isManual {
+                pendingDownloadRetryCount = 0
+                pendingDownloadOriginWasManual = true
+            }
+
+            let namesZh = Self.formatPendingFileList(pendingDownloads, isEnglish: false)
+            let namesEn = Self.formatPendingFileList(pendingDownloads, isEnglish: true)
+            let timeText = Self.formatTimeHMS(Date())
+
+            if pendingDownloadRetryCount < Self.maxPendingDownloadRetries {
+                pendingDownloadRetryCount += 1
+                let retryItem = DispatchWorkItem { [weak self] in
+                    self?.runSyncPass(reason: "download-retry")
+                }
+                pendingDownloadRetryWorkItem = retryItem
+                workQueue.asyncAfter(deadline: .now() + Self.pendingDownloadRetryDelaySec, execute: retryItem)
+
+                emitState(.syncing(
+                    progress: nil,
+                    detailZh: "正在从 iCloud 下载：\(namesZh)…",
+                    detailEn: "Downloading from iCloud: \(namesEn)..."
+                ))
+                if isManual {
+                    let zh = "已请求从 iCloud 下载：\(namesZh)，下载完成后将自动导入（\(timeText)）"
+                    let en = "Downloading from iCloud: \(namesEn). Import will finish automatically (\(timeText))."
+                    callbacks?.onManualSyncCompleted(zh, en, false)
+                    emitDemoLog("action=manualSync status=downloading files=\(pendingDownloads.joined(separator: ","))")
+                }
+            } else {
+                let notifyManual = isManual || pendingDownloadOriginWasManual
+                pendingDownloadRetryCount = 0
+                pendingDownloadOriginWasManual = false
+                if let lastDate = lastSyncDate {
+                    emitState(.synced(lastDate))
+                } else {
+                    emitState(.idle)
+                }
+                if notifyManual {
+                    let zh = "iCloud 仍在后台下载：\(namesZh)，完成后将自动导入（\(timeText)）"
+                    let en = "iCloud is still downloading in the background: \(namesEn). It will import automatically once ready (\(timeText))."
+                    callbacks?.onManualSyncCompleted(zh, en, false)
+                    emitDemoLog("action=manualSync status=downloadingDeferred files=\(pendingDownloads.joined(separator: ","))")
+                }
+            }
+            return
+        }
+
+        pendingDownloadRetryWorkItem?.cancel()
+        pendingDownloadRetryWorkItem = nil
+        pendingDownloadRetryCount = 0
+        let notifyManual = isManual || (reason == "download-retry" && pendingDownloadOriginWasManual)
+        pendingDownloadOriginWasManual = false
 
         if let hadError {
             emitState(.error(hadError))
-        } else {
-            markSyncedNow()
+            if notifyManual {
+                let zh = "同步失败：\(hadError)"
+                let en = "Sync failed: \(hadError)"
+                callbacks?.onManualSyncCompleted(zh, en, true)
+                emitDemoLog("action=manualSync status=error error=\"\(Self.safeLogText(hadError))\"")
+            }
+            return
+        }
+
+        let syncedDate = markSyncedNow()
+        if notifyManual {
+            let timeText = Self.formatTimeHMS(syncedDate)
+            let (zh, en) = Self.buildManualSyncSummary(
+                externalOutcome: externalOutcome,
+                midiOutcome: midiOutcome,
+                dropOutcome: dropOutcome,
+                timeText: timeText
+            )
+            callbacks?.onManualSyncCompleted(zh, en, false)
+            emitDemoLog(
+                "action=manualSync status=ok droppedLibs=\(dropOutcome.importedLibraries.count) droppedMidi=\(dropOutcome.importedMidiCount) midiPulled=\(midiOutcome.pulledCount) midiPushed=\(midiOutcome.pushedCount) summary=\"\(Self.safeLogText(en))\""
+            )
         }
     }
 
     // MARK: - External SQLite Snapshot Sync
 
-    private func syncExternalLibrary(docsURL: URL) throws {
+    private func syncExternalLibrary(docsURL: URL) throws -> ExternalLibrarySyncOutcome {
         let libraryDir = docsURL.appendingPathComponent("Library", isDirectory: true)
         try FileManager.default.createDirectory(at: libraryDir, withIntermediateDirectories: true)
 
         let stateURL = libraryDir.appendingPathComponent(Self.stateFileName)
+        let stateStubURL = libraryDir.appendingPathComponent(".\(Self.stateFileName).icloud")
+        if !isDemoContainer,
+           !FileManager.default.fileExists(atPath: stateURL.path),
+           FileManager.default.fileExists(atPath: stateStubURL.path) {
+            requestUbiquitousDownload(logicalURL: stateURL, stubURL: stateStubURL)
+            emitDemoLog("action=syncLibrary direction=waitingDownload file=\(Self.stateFileName)")
+            return .waitingDownload(fileName: Self.stateFileName)
+        }
+
         resolveConflictsIfNeeded(at: stateURL)
 
         let localInfo = try? SongDatabase.shared.loadLibraryInfo()
@@ -628,14 +860,14 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 )
                 SongDatabase.setExternalLibraryBackupExclusion(true)
                 emitDemoLog("action=syncLibrary direction=upload reason=remoteEmpty songs=\(localInfo.songCount)")
+                return .uploaded(songCount: localInfo.songCount, packNameZh: localInfo.nameZh, packNameEn: localInfo.nameEn)
             }
-            return
+            return .none
         }
 
         // Case 2: Fresh device (no external library locally and never explicitly reset) + remote has external library.
         if (localInfo?.isExternalLibrary != true), localAppliedUpdatedAt == 0, remote.mode == "external" {
-            try pullExternalLibrarySnapshot(libraryDir: libraryDir, remote: remote)
-            return
+            return try pullExternalLibrarySnapshot(libraryDir: libraryDir, remote: remote)
         }
 
         // Case 3: Remote asks for external library.
@@ -648,13 +880,12 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 saveAppliedState(revision: max(localAppliedRev, remote.revision), updatedAtMs: max(localAppliedUpdatedAt, remote.updatedAtMs))
                 SongDatabase.setExternalLibraryBackupExclusion(true)
                 emitDemoLog("action=syncLibrary direction=noop reason=digestMatch songs=\(localInfo.songCount)")
-                return
+                return .none
             }
 
             // If remote state is newer (or local has no external library while remote does), pull it.
             if remote.updatedAtMs > localAppliedUpdatedAt || remote.revision > localAppliedRev || (localInfo?.isExternalLibrary != true && localAppliedUpdatedAt == 0) {
-                try pullExternalLibrarySnapshot(libraryDir: libraryDir, remote: remote)
-                return
+                return try pullExternalLibrarySnapshot(libraryDir: libraryDir, remote: remote)
             }
 
             // Otherwise local external library is newer — upload it.
@@ -667,11 +898,12 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 )
                 SongDatabase.setExternalLibraryBackupExclusion(true)
                 emitDemoLog("action=syncLibrary direction=upload reason=localNewer songs=\(localInfo.songCount)")
+                return .uploaded(songCount: localInfo.songCount, packNameZh: localInfo.nameZh, packNameEn: localInfo.nameEn)
             }
-            return
+            return .none
         }
 
-        // Case 4: Remote explicitly switched back to built-in public-domain library.
+        // Case 4: Remote explicitly switched back to built-in library.
         if remote.mode == "builtin" {
             if (localInfo?.isExternalLibrary == true),
                (remote.updatedAtMs > localAppliedUpdatedAt || remote.revision > localAppliedRev) {
@@ -680,11 +912,13 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 saveAppliedState(revision: remote.revision, updatedAtMs: remote.updatedAtMs)
                 callbacks?.onBuiltInLibrarySynced()
                 emitDemoLog("action=syncLibrary direction=pullReset songs=\(remote.songCount) revision=\(remote.revision)")
+                return .resetToBuiltIn(songCount: remote.songCount)
             } else {
                 saveAppliedState(revision: max(localAppliedRev, remote.revision), updatedAtMs: max(localAppliedUpdatedAt, remote.updatedAtMs))
                 SongDatabase.setExternalLibraryBackupExclusion(false)
             }
         }
+        return .none
     }
 
     private func uploadExternalLibrarySnapshot(
@@ -746,14 +980,14 @@ public final class ICloudSyncManager: @unchecked Sendable {
         saveAppliedState(revision: nextRev, updatedAtMs: nowMs)
     }
 
-    private func pullExternalLibrarySnapshot(libraryDir: URL, remote: CloudLibraryState) throws {
-        guard let fileName = remote.fileName, !fileName.isEmpty else { return }
+    private func pullExternalLibrarySnapshot(libraryDir: URL, remote: CloudLibraryState) throws -> ExternalLibrarySyncOutcome {
+        guard let fileName = remote.fileName, !fileName.isEmpty else { return .none }
         let remoteFileURL = libraryDir.appendingPathComponent(fileName)
 
         guard ensureUbiquitousFileDownloaded(at: remoteFileURL) else {
             emitState(.syncing(progress: 0.1, detailZh: "正在等待 iCloud 下载曲库…", detailEn: "Waiting for iCloud library download..."))
             emitDemoLog("action=syncLibrary direction=waitingDownload file=\(fileName)")
-            return
+            return .waitingDownload(fileName: fileName)
         }
 
         emitState(.syncing(progress: 0.7, detailZh: "正在校验并应用 iCloud 曲库…", detailEn: "Validating and installing iCloud library..."))
@@ -768,12 +1002,14 @@ public final class ICloudSyncManager: @unchecked Sendable {
         saveAppliedState(revision: remote.revision, updatedAtMs: remote.updatedAtMs)
         callbacks?.onExternalLibrarySynced(result)
         emitDemoLog("action=syncLibrary direction=pull status=ok songs=\(result.totalSongCount) revision=\(remote.revision)")
+        return .pulled(result)
     }
 
     // MARK: - Imported MIDI Sync
 
-    private func syncImportedMidiFiles() {
-        guard let docsURL = ensureReadyDocumentsURL() else { return }
+    private func syncImportedMidiFiles() -> MidiSyncOutcome {
+        var outcome = MidiSyncOutcome()
+        guard let docsURL = ensureReadyDocumentsURL() else { return outcome }
         let midiDir = docsURL.appendingPathComponent("ImportedMIDI", isDirectory: true)
         try? FileManager.default.createDirectory(at: midiDir, withIntermediateDirectories: true)
 
@@ -789,27 +1025,40 @@ public final class ICloudSyncManager: @unchecked Sendable {
                deletedAtMs >= pkg.updatedAtMs {
                 ImportedSongStore.shared.deleteFromCloud(id: songId)
                 changedLocal = true
+                outcome.deletedLocalCount += 1
                 emitDemoLog("action=syncMidi direction=deleteLocal id=\(local.id)")
             }
         }
 
-        // 2. Scan remote .pvmidi.json packages.
+        // 2. Scan remote .pvmidi.json packages (include hidden files so evicted .icloud stubs are visible).
         var remotePackageIds: Set<String> = []
         let remoteURLs = (try? FileManager.default.contentsOfDirectory(
             at: midiDir,
             includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
-            options: [.skipsHiddenFiles]
+            options: []
         )) ?? []
 
         for fileURL in remoteURLs {
-            if fileURL.lastPathComponent.hasSuffix(".icloud") {
-                try? FileManager.default.startDownloadingUbiquitousItem(at: fileURL)
+            let name = fileURL.lastPathComponent
+            if name.hasSuffix(".icloud") {
+                guard let logicalName = Self.logicalFileNameFromICloudStub(name),
+                      logicalName.hasSuffix(".pvmidi.json") else {
+                    continue
+                }
+                let logicalURL = midiDir.appendingPathComponent(logicalName)
+                requestUbiquitousDownload(logicalURL: logicalURL, stubURL: fileURL)
+                Self.appendUnique(logicalName, to: &outcome.pendingDownloads)
+                emitDemoLog("action=syncMidi direction=downloadRequested file=\(logicalName)")
                 continue
             }
-            guard fileURL.lastPathComponent.hasSuffix(".pvmidi.json") else { continue }
+            if name.hasPrefix(".") { continue }
+            guard name.hasSuffix(".pvmidi.json") else { continue }
             resolveConflictsIfNeeded(at: fileURL)
-            guard ensureUbiquitousFileDownloaded(at: fileURL),
-                  let data = try? coordinatedRead(from: fileURL),
+            guard ensureUbiquitousFileDownloaded(at: fileURL) else {
+                Self.appendUnique(name, to: &outcome.pendingDownloads)
+                continue
+            }
+            guard let data = try? coordinatedRead(from: fileURL),
                   let remotePkg = try? JSONDecoder().decode(CloudMidiPackage.self, from: data) else {
                 continue
             }
@@ -831,16 +1080,19 @@ public final class ICloudSyncManager: @unchecked Sendable {
                     try? ImportedSongStore.shared.saveFromCloud(remotePkg)
                     tombstones.removeValue(forKey: remotePkg.id)
                     changedLocal = true
+                    outcome.pulledCount += 1
                     emitDemoLog("action=syncMidi direction=pullUpdate id=\(remotePkg.id)")
                 } else {
                     if let updatedData = try? JSONEncoder().encode(localPkg) {
                         try? coordinatedWrite(data: updatedData, to: fileURL)
+                        outcome.pushedCount += 1
                     }
                 }
             } else {
                 try? ImportedSongStore.shared.saveFromCloud(remotePkg)
                 tombstones.removeValue(forKey: remotePkg.id)
                 changedLocal = true
+                outcome.pulledCount += 1
                 emitDemoLog("action=syncMidi direction=pullNew id=\(remotePkg.id)")
             }
         }
@@ -856,6 +1108,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 lock.lock()
                 localMidiHashCache[songId] = pkg.contentHash
                 lock.unlock()
+                outcome.pushedCount += 1
                 emitDemoLog("action=syncMidi direction=pushNew id=\(songId)")
             }
         }
@@ -864,15 +1117,19 @@ public final class ICloudSyncManager: @unchecked Sendable {
         if changedLocal {
             callbacks?.onImportedMidiChanged()
         }
+        return outcome
     }
 
     // MARK: - Drop-in Files inside iCloud Drive ("Files -> iCloud Drive -> PianoVis")
 
-    private func scanUserDroppedFiles(docsURL: URL) {
+    private func scanUserDroppedFiles(docsURL: URL) -> DropScanOutcome {
+        var outcome = DropScanOutcome()
         let scanDirs = [
             docsURL,
+            docsURL.appendingPathComponent("Library", isDirectory: true),
             docsURL.appendingPathComponent("ImportedMIDI", isDirectory: true),
         ]
+        let docsStdPath = docsURL.standardizedFileURL.path
         var seen = readDropFingerprints()
         var seenChanged = false
         var midiChanged = false
@@ -881,28 +1138,42 @@ public final class ICloudSyncManager: @unchecked Sendable {
             let items = (try? FileManager.default.contentsOfDirectory(
                 at: dir,
                 includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
-                options: [.skipsHiddenFiles]
+                options: []
             )) ?? []
 
             for url in items {
                 let name = url.lastPathComponent
                 if name.hasSuffix(".icloud") {
-                    try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+                    guard let logicalName = Self.logicalFileNameFromICloudStub(name) else { continue }
+                    if Self.shouldSkipDroppedFileName(logicalName) { continue }
+                    let logicalExt = (logicalName as NSString).pathExtension.lowercased()
+                    guard ["mid", "midi", "sqlite", "pvlib", "db"].contains(logicalExt) else { continue }
+                    let logicalURL = dir.appendingPathComponent(logicalName)
+                    requestUbiquitousDownload(logicalURL: logicalURL, stubURL: url)
+                    Self.appendUnique(logicalName, to: &outcome.pendingDownloads)
+                    emitDemoLog("action=dropDownloadRequested file=\(logicalName)")
                     continue
                 }
+                if name.hasPrefix(".") { continue }
+                if Self.shouldSkipDroppedFileName(name) { continue }
+
                 let ext = url.pathExtension.lowercased()
                 guard ["mid", "midi", "sqlite", "pvlib", "db"].contains(ext) else { continue }
                 guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]),
                       values.isRegularFile == true else {
                     continue
                 }
+                let relativePath = url.standardizedFileURL.path.replacingOccurrences(of: docsStdPath, with: "")
                 let fp = DropFileFingerprint(
-                    fileName: url.path.replacingOccurrences(of: docsURL.path, with: ""),
+                    fileName: relativePath,
                     sizeBytes: Int64(values.fileSize ?? 0),
                     modifiedAtMs: Int64(((values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000).rounded())
                 )
                 if seen.contains(fp) { continue }
-                guard ensureUbiquitousFileDownloaded(at: url) else { continue }
+                guard ensureUbiquitousFileDownloaded(at: url) else {
+                    Self.appendUnique(name, to: &outcome.pendingDownloads)
+                    continue
+                }
 
                 if ext == "mid" || ext == "midi" {
                     let tempURL = FileManager.default.temporaryDirectory
@@ -914,34 +1185,45 @@ public final class ICloudSyncManager: @unchecked Sendable {
                         let parsed = try MidiFileParser.parse(data: data, fileName: name)
                         try ImportedSongStore.shared.save(parsed)
                         midiChanged = true
+                        outcome.importedMidiCount += 1
                         pushImportedMidi(id: parsed.entry.id)
                         seen.append(fp)
                         seenChanged = true
                         emitDemoLog("action=dropImportMidi status=ok file=\(name) id=\(parsed.entry.id)")
                     } catch {
+                        outcome.lastError = error.localizedDescription
                         emitDemoLog("action=dropImportMidi status=error file=\(name) error=\"\(Self.safeLogText(error.localizedDescription))\"")
                     }
-                } else if isSyncExternalLibraryEnabled {
+                } else {
                     let tempURL = FileManager.default.temporaryDirectory
                         .appendingPathComponent("pianovis-drop-\(UUID().uuidString).sqlite")
                     defer { try? FileManager.default.removeItem(at: tempURL) }
                     do {
                         try coordinatedReadCopy(from: url, to: tempURL)
                         let result = try LibraryManager.shared.importLocalFile(from: tempURL, mode: .auto, sourceURL: nil)
-                        if let info = try? SongDatabase.shared.loadLibraryInfo() {
-                            try uploadExternalLibrarySnapshot(
-                                docsURL: docsURL,
-                                localDBURL: SongDatabase.externalLibraryDatabaseURL(),
-                                info: info,
-                                sourceURL: nil
-                            )
-                            SongDatabase.setExternalLibraryBackupExclusion(true)
+                        var uploaded = false
+                        if isSyncExternalLibraryEnabled,
+                           let info = try? SongDatabase.shared.loadLibraryInfo() {
+                            do {
+                                try uploadExternalLibrarySnapshot(
+                                    docsURL: docsURL,
+                                    localDBURL: SongDatabase.externalLibraryDatabaseURL(),
+                                    info: info,
+                                    sourceURL: nil
+                                )
+                                SongDatabase.setExternalLibraryBackupExclusion(true)
+                                uploaded = true
+                            } catch {
+                                emitDemoLog("action=dropUploadSnapshot status=error file=\(name) error=\"\(Self.safeLogText(error.localizedDescription))\"")
+                            }
                         }
                         callbacks?.onExternalLibrarySynced(result)
                         seen.append(fp)
                         seenChanged = true
-                        emitDemoLog("action=dropImportLibrary status=ok file=\(name) total=\(result.totalSongCount)")
+                        outcome.importedLibraries.append(result)
+                        emitDemoLog("action=dropImportLibrary status=ok file=\(name) total=\(result.totalSongCount) uploaded=\(uploaded)")
                     } catch {
+                        outcome.lastError = error.localizedDescription
                         emitDemoLog("action=dropImportLibrary status=error file=\(name) error=\"\(Self.safeLogText(error.localizedDescription))\"")
                     }
                 }
@@ -954,6 +1236,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
         if midiChanged {
             callbacks?.onImportedMidiChanged()
         }
+        return outcome
     }
 
     // MARK: - Key-Value Sync (Settings, Language, Theme, Play Counts)
@@ -1155,14 +1438,23 @@ public final class ICloudSyncManager: @unchecked Sendable {
         let urls = (try? FileManager.default.contentsOfDirectory(
             at: libraryDir,
             includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
+            options: []
         )) ?? []
         for url in urls {
             let name = url.lastPathComponent
-            guard name.hasPrefix(Self.snapshotPrefix), name.hasSuffix(".sqlite") else { continue }
+            guard !name.hasPrefix("."), name.hasPrefix(Self.snapshotPrefix), name.hasSuffix(".sqlite") else { continue }
             if name != keepFileName {
                 coordinatedRemove(at: url)
             }
+        }
+    }
+
+    private func requestUbiquitousDownload(logicalURL: URL, stubURL: URL) {
+        if isDemoContainer { return }
+        do {
+            try FileManager.default.startDownloadingUbiquitousItem(at: logicalURL)
+        } catch {
+            try? FileManager.default.startDownloadingUbiquitousItem(at: stubURL)
         }
     }
 
@@ -1182,9 +1474,9 @@ public final class ICloudSyncManager: @unchecked Sendable {
         if fm.fileExists(atPath: url.path) {
             return true
         }
-        let placeholder = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).icloud")
-        if fm.fileExists(atPath: placeholder.path) {
-            try? fm.startDownloadingUbiquitousItem(at: url)
+        let stubURL = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).icloud")
+        if fm.fileExists(atPath: stubURL.path) {
+            requestUbiquitousDownload(logicalURL: url, stubURL: stubURL)
         }
         return false
     }
@@ -1310,13 +1602,111 @@ public final class ICloudSyncManager: @unchecked Sendable {
         }
     }
 
-    private func markSyncedNow() {
+    @discardableResult
+    private func markSyncedNow() -> Date {
         let now = Date()
         UserDefaults.standard.set(now, forKey: Self.lastSyncDateKey)
         lock.lock()
         lastSyncDate = now
         lock.unlock()
         emitState(.synced(now))
+        return now
+    }
+
+    private func ensureMinimumManualSyncDuration(startTime: CFAbsoluteTime) {
+        let elapsed = CFAbsoluteTimeGetCurrent() - startTime
+        if elapsed < Self.minManualSyncDurationSec {
+            Thread.sleep(forTimeInterval: Self.minManualSyncDurationSec - elapsed)
+        }
+    }
+
+    private static func logicalFileNameFromICloudStub(_ name: String) -> String? {
+        guard name.hasSuffix(".icloud") else { return nil }
+        var stripped = String(name.dropLast(".icloud".count))
+        if stripped.hasPrefix(".") {
+            stripped = String(stripped.dropFirst())
+        }
+        return stripped.isEmpty ? nil : stripped
+    }
+
+    private static func shouldSkipDroppedFileName(_ name: String) -> Bool {
+        if name.isEmpty || name == ".DS_Store" || name.hasPrefix(".tmp-") {
+            return true
+        }
+        if name == stateFileName {
+            return true
+        }
+        if name.hasPrefix(snapshotPrefix) && name.hasSuffix(".sqlite") {
+            return true
+        }
+        return false
+    }
+
+    private static func appendUnique(_ value: String, to list: inout [String]) {
+        if !list.contains(value) {
+            list.append(value)
+        }
+    }
+
+    private static func formatPendingFileList(_ files: [String], isEnglish: Bool) -> String {
+        if files.count <= 2 {
+            return files.joined(separator: isEnglish ? ", " : "、")
+        }
+        let head = files.prefix(2).joined(separator: isEnglish ? ", " : "、")
+        return isEnglish ? "\(head) and \(files.count - 2) more" : "\(head) 等 \(files.count) 个文件"
+    }
+
+    private static func formatTimeHMS(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter.string(from: date)
+    }
+
+    private static func buildManualSyncSummary(
+        externalOutcome: ExternalLibrarySyncOutcome,
+        midiOutcome: MidiSyncOutcome,
+        dropOutcome: DropScanOutcome,
+        timeText: String
+    ) -> (zh: String, en: String) {
+        if let lastDropped = dropOutcome.importedLibraries.last {
+            return (
+                "已从 iCloud 云盘导入「\(lastDropped.packNameZh)」（共 \(lastDropped.totalSongCount) 首，\(timeText)）",
+                "Imported \(lastDropped.packNameEn) from iCloud Drive (\(lastDropped.totalSongCount) pieces, \(timeText))."
+            )
+        }
+        switch externalOutcome {
+        case .pulled(let result):
+            return (
+                "已从 iCloud 同步「\(result.packNameZh)」（共 \(result.totalSongCount) 首，\(timeText)）",
+                "Synced \(result.packNameEn) from iCloud (\(result.totalSongCount) pieces, \(timeText))."
+            )
+        case .uploaded(let count, let nameZh, let nameEn):
+            return (
+                "已将「\(nameZh)」上传至 iCloud（共 \(count) 首，\(timeText)）",
+                "Uploaded \(nameEn) to iCloud (\(count) pieces, \(timeText))."
+            )
+        case .resetToBuiltIn(let count):
+            return (
+                "已从 iCloud 同步恢复内置曲库（共 \(count) 首，\(timeText)）",
+                "Synced reset to built-in library from iCloud (\(count) pieces, \(timeText))."
+            )
+        case .none, .waitingDownload:
+            break
+        }
+        let totalMidiChanges = dropOutcome.importedMidiCount
+            + midiOutcome.pulledCount
+            + midiOutcome.pushedCount
+            + midiOutcome.deletedLocalCount
+        if totalMidiChanges > 0 {
+            return (
+                "同步完成，已更新 \(totalMidiChanges) 首 MIDI 曲谱（\(timeText)）",
+                "Sync complete: updated \(totalMidiChanges) MIDI piece(s) (\(timeText))."
+            )
+        }
+        return (
+            "同步完成，曲库与设置已是最新（\(timeText)）",
+            "Sync complete: library and settings are up to date (\(timeText))."
+        )
     }
 
     private func emitState(_ state: ICloudSyncState) {
@@ -1358,6 +1748,17 @@ public final class ICloudSyncManager: @unchecked Sendable {
     }
 
     #if DEBUG
+    private func scheduleDemoManualSyncIfRequested() {
+        guard Self.hasLaunchFlag("-demoTriggerManualSync") else { return }
+        workQueue.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.runSyncPass(reason: "manual")
+        }
+    }
+
+    private static func hasLaunchFlag(_ flag: String) -> Bool {
+        ProcessInfo.processInfo.arguments.contains(flag)
+    }
+
     private static func parseDemoCloudContainerDir() -> String? {
         let args = ProcessInfo.processInfo.arguments
         for idx in 0..<(args.count - 1) where args[idx] == "-demoCloudContainerDir" {

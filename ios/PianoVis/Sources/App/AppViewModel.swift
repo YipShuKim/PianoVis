@@ -94,6 +94,8 @@ final class AppViewModel: ObservableObject {
     @Published private(set) var isICloudAvailable: Bool = false
     @Published var iCloudLibrarySyncEnabled: Bool = true
     @Published private(set) var lastICloudSyncDate: Date? = nil
+    @Published var iCloudManualFeedback: String? = nil
+    @Published var iCloudManualFeedbackIsError: Bool = false
     @Published var selectedSong: SongDefinition?
     @Published var loadingSongId: String?
     @Published var loadError: String?
@@ -109,6 +111,7 @@ final class AppViewModel: ObservableObject {
 
     private var didHandleLaunchArgs = false
     private var activeLibraryImportTask: Task<Void, Never>? = nil
+    private var iCloudManualFeedbackPair: (zh: String, en: String)? = nil
 
     var theme: PianoTheme {
         PianoTheme.forDarkMode(isDarkTheme)
@@ -210,6 +213,14 @@ final class AppViewModel: ObservableObject {
                     }
                 }
             },
+            onManualSyncCompleted: { [weak self] zhMessage, enMessage, isError in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.iCloudManualFeedbackPair = (zh: zhMessage, en: enMessage)
+                    self.iCloudManualFeedback = self.isEnglish ? enMessage : zhMessage
+                    self.iCloudManualFeedbackIsError = isError
+                }
+            },
             onDemoLog: { _ in }
         )
         ICloudSyncManager.shared.start(callbacks: callbacks)
@@ -228,6 +239,14 @@ final class AppViewModel: ObservableObject {
     }
 
     func triggerICloudSyncNow() {
+        iCloudManualFeedbackPair = nil
+        iCloudManualFeedback = nil
+        iCloudManualFeedbackIsError = false
+        iCloudSyncState = .syncing(
+            progress: nil,
+            detailZh: "正在检查 iCloud 同步…",
+            detailEn: "Checking iCloud sync..."
+        )
         ICloudSyncManager.shared.triggerManualSync()
     }
 
@@ -358,9 +377,7 @@ final class AppViewModel: ObservableObject {
             )
             #endif
         } catch {
-            loadError = isEnglish
-                ? "Failed to import library: \(error.localizedDescription)"
-                : "导入曲库失败：\(error.localizedDescription)"
+            loadError = formatLibraryError(error, isDownload: false)
             #if DEBUG
             printDemoLibraryLog(
                 action: "importFile",
@@ -447,9 +464,7 @@ final class AppViewModel: ObservableObject {
             )
             #endif
         } catch {
-            loadError = isEnglish
-                ? "Failed to download library: \(error.localizedDescription)"
-                : "下载曲库失败：\(error.localizedDescription)"
+            loadError = formatLibraryError(error, isDownload: true)
             #if DEBUG
             printDemoLibraryLog(
                 action: "importURL",
@@ -519,6 +534,50 @@ final class AppViewModel: ObservableObject {
             )
             #endif
         }
+    }
+
+    private func formatLibraryError(_ error: Error, isDownload: Bool) -> String {
+        if let libError = error as? LibraryManagerError {
+            if isEnglish {
+                let prefix = isDownload ? "Failed to download library" : "Failed to import library"
+                return "\(prefix): \(libError.localizedDescription)"
+            }
+            let prefix = isDownload ? "下载曲库失败" : "导入曲库失败"
+            switch libError {
+            case .downloadFailed(let detail):
+                let lower = detail.lowercased()
+                if lower.contains("html") || detail.contains("网页") {
+                    return "\(prefix)：该链接返回的是 HTML 网页，并非有效的曲库文件或清单 JSON，请检查链接地址是否正确。"
+                }
+                return "\(prefix)：\(detail)"
+            case .invalidURL(let detail):
+                return "\(prefix)：链接地址无效（\(detail)）。"
+            case .invalidManifest(let detail):
+                let lower = detail.lowercased()
+                if lower.contains("html") || detail.contains("网页") {
+                    return "\(prefix)：该链接返回的是 HTML 网页，并非有效的清单 JSON，请检查链接地址是否正确。"
+                }
+                return "\(prefix)：曲库清单格式无效（\(detail)）。"
+            case .checksumMismatch:
+                return "\(prefix)：文件 SHA-256 校验未通过，请重试或重新获取文件。"
+            case .invalidFile(let detail):
+                return "\(prefix)：曲库文件无效或已损坏（\(detail)）。"
+            case .unsupportedSchema(let detail):
+                return "\(prefix)：不支持的曲库格式版本（\(detail)）。"
+            case .sqliteFailed(let detail):
+                return "\(prefix)：曲库读取异常（\(detail)）。"
+            case .baseDatabaseMissing:
+                return "\(prefix)：内置曲库不可用，无法执行合并。"
+            }
+        }
+        if isEnglish {
+            return isDownload
+                ? "Failed to download library: \(error.localizedDescription)"
+                : "Failed to import library: \(error.localizedDescription)"
+        }
+        return isDownload
+            ? "下载曲库失败：\(error.localizedDescription)"
+            : "导入曲库失败：\(error.localizedDescription)"
     }
 
     private func formatImportSuccessMessage(_ result: LibraryImportResult) -> String {
@@ -598,6 +657,9 @@ final class AppViewModel: ObservableObject {
     func toggleLanguage() {
         HapticsManager.selection()
         isEnglish.toggle()
+        if let pair = iCloudManualFeedbackPair {
+            iCloudManualFeedback = isEnglish ? pair.en : pair.zh
+        }
         UserDefaults.standard.set(isEnglish ? "en" : "zh", forKey: Self.langStorageKey)
         ICloudSyncManager.shared.pushLanguage(isEnglish: isEnglish)
     }
@@ -1003,7 +1065,7 @@ final class AppViewModel: ObservableObject {
                     }
                 }
                 if shouldSync {
-                    ICloudSyncManager.shared.triggerManualSync()
+                    triggerICloudSyncNow()
                 }
                 if let targetSongId {
                     openDemoSongIfFound(songId: targetSongId, seekBeat: targetSeekBeat)

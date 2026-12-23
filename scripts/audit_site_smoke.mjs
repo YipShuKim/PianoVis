@@ -47,6 +47,7 @@ const MIME_TYPES = new Map([
   ['.css', 'text/css; charset=utf-8'],
   ['.json', 'application/json; charset=utf-8'],
   ['.bin', 'application/octet-stream'],
+  ['.sqlite', 'application/vnd.sqlite3'],
   ['.glb', 'model/gltf-binary'],
   ['.gltf', 'model/gltf+json'],
   ['.mp3', 'audio/mpeg'],
@@ -148,6 +149,7 @@ async function startDistServer(distDir) {
     '/models/',
     '/audio/',
     '/previews/',
+    '/library/',
     '/violin-scores/',
     '/guitar-scores/',
     '/drum-scores/',
@@ -1189,6 +1191,56 @@ async function runWholeSiteChecks(distDir) {
       );
       await sleep(300);
       return `cards=${state.cards}, bodyLen=${state.bodyLen}`;
+    });
+
+    // 7. iOS library manifest & SQLite distribution endpoints
+    await runStep('ios-library-release', '/library/manifest.json', async () => {
+      const manifestResp = await fetch(`${baseUrl}/library/manifest.json`);
+      if (manifestResp.status !== 200) {
+        throw new Error(`Expected HTTP 200 for /library/manifest.json, got ${manifestResp.status}`);
+      }
+      const manifestCt = (manifestResp.headers.get('content-type') || '').toLowerCase();
+      if (!manifestCt.includes('application/json')) {
+        throw new Error(`Expected JSON content-type for /library/manifest.json, got "${manifestCt}"`);
+      }
+      const manifest = await manifestResp.json();
+      if (manifest?.format !== 'pianovis-library-manifest' || manifest?.schemaVersion !== 2) {
+        throw new Error(`Unexpected library manifest header: ${JSON.stringify(manifest)}`);
+      }
+      if (manifest.edition !== 'full' || !(manifest.songCount > 0)) {
+        throw new Error(`Unexpected library manifest edition/songCount: ${manifest.edition}/${manifest.songCount}`);
+      }
+      if (typeof manifest.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(manifest.sha256)) {
+        throw new Error(`Invalid library manifest sha256: ${manifest.sha256}`);
+      }
+      if (typeof manifest.url !== 'string' || manifest.url.trim().length === 0) {
+        throw new Error('Library manifest url is empty');
+      }
+      if (manifest.packNameZh === '完整曲库') {
+        throw new Error('Library manifest packNameZh must not be "完整曲库"');
+      }
+
+      const dbResp = await fetch(`${baseUrl}/library/pianovis-full.sqlite`);
+      if (dbResp.status !== 200) {
+        throw new Error(`Expected HTTP 200 for /library/pianovis-full.sqlite, got ${dbResp.status}`);
+      }
+      const dbCt = (dbResp.headers.get('content-type') || '').toLowerCase();
+      if (dbCt.includes('text/html')) {
+        throw new Error(`/library/pianovis-full.sqlite returned HTML content-type: "${dbCt}"`);
+      }
+      const dbBuf = Buffer.from(await dbResp.arrayBuffer());
+      const sqliteMagic = Buffer.from('SQLite format 3\0', 'ascii');
+      if (dbBuf.length < sqliteMagic.length || !dbBuf.subarray(0, 16).equals(sqliteMagic)) {
+        const preview = dbBuf.subarray(0, 32).toString('utf8').replace(/\s+/g, ' ');
+        throw new Error(`/library/pianovis-full.sqlite missing SQLite format 3 header (got: "${preview}")`);
+      }
+      if (dbBuf.length !== manifest.byteSize) {
+        throw new Error(
+          `/library/pianovis-full.sqlite byte length (${dbBuf.length}) !== manifest.byteSize (${manifest.byteSize})`,
+        );
+      }
+
+      return `songs=${manifest.songCount}, pack="${manifest.packNameZh}", dbBytes=${dbBuf.length}, contentType=${dbCt}`;
     });
   } finally {
     offConsole();

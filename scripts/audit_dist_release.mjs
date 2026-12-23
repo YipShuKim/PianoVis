@@ -15,6 +15,9 @@ const ASSETS_DIR = path.join(DIST_DIR, 'assets');
 const PREVIEWS_DIR = path.join(DIST_DIR, 'previews');
 const MODELS_DIR = path.join(DIST_DIR, 'models');
 const AUDIO_DIR = path.join(DIST_DIR, 'audio');
+const LIBRARY_DIR = path.join(DIST_DIR, 'library');
+const LIBRARY_MANIFEST_PATH = path.join(LIBRARY_DIR, 'manifest.json');
+const LIBRARY_DB_PATH = path.join(LIBRARY_DIR, 'pianovis-full.sqlite');
 const INDEX_HTML_PATH = path.join(DIST_DIR, 'index.html');
 const SW_PATH = path.join(DIST_DIR, 'sw.js');
 const MANIFEST_PATH = path.join(DIST_DIR, 'scores-manifest.json');
@@ -96,6 +99,8 @@ const REQUIRED_AUDIO_DIRS = ['salamander', 'violin', 'guitar', 'drums'];
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.flac']);
 const GLB_MAGIC_UINT32_LE = 0x46546c67; // "glTF"
 const GLB_VERSION = 2;
+const SQLITE_HEADER_MAGIC = Buffer.from('SQLite format 3\0', 'ascii');
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 const HOST_TOKEN_RE = /(?:[a-z0-9-]+\.)+(?:cn|com|net|org|io|dev|local)\b/gi;
 const QUOTED_ID_RE = /["']([a-z0-9]+(?:-[a-z0-9]+)+)["']/g;
 
@@ -108,6 +113,7 @@ const stats = {
   previewSizes: {},
   manifestCounts: {},
   scannedAssetFiles: 0,
+  iosLibrary: null,
 };
 
 function fail(message) {
@@ -606,6 +612,90 @@ function checkModelsAndAudio() {
   }
 }
 
+function checkIosLibraryRelease() {
+  if (!fs.existsSync(LIBRARY_MANIFEST_PATH) || !fs.statSync(LIBRARY_MANIFEST_PATH).isFile()) {
+    fail('dist/library/manifest.json is missing. Run npm run build (with export:ios-library).');
+    return;
+  }
+
+  let manifest = null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(LIBRARY_MANIFEST_PATH, 'utf8'));
+    if (!isPlainObject(parsed)) {
+      fail('dist/library/manifest.json root value must be a JSON object.');
+      return;
+    }
+    manifest = parsed;
+  } catch (err) {
+    fail(`dist/library/manifest.json failed to parse as JSON: ${err.message}`);
+    return;
+  }
+
+  if (manifest.format !== 'pianovis-library-manifest') {
+    fail(
+      `dist/library/manifest.json has invalid format "${manifest.format}" (expected "pianovis-library-manifest").`,
+    );
+  }
+  if (manifest.schemaVersion !== 2) {
+    fail(`dist/library/manifest.json has invalid schemaVersion ${manifest.schemaVersion} (expected 2).`);
+  }
+  if (manifest.edition !== 'full') {
+    fail(`dist/library/manifest.json has invalid edition "${manifest.edition}" (expected "full").`);
+  }
+  if (typeof manifest.songCount !== 'number' || !Number.isInteger(manifest.songCount) || manifest.songCount <= 0) {
+    fail(`dist/library/manifest.json has invalid songCount: ${manifest.songCount}.`);
+  }
+  if (typeof manifest.sha256 !== 'string' || !SHA256_HEX_RE.test(manifest.sha256)) {
+    fail('dist/library/manifest.json must contain a valid 64-character hex sha256.');
+  }
+  if (typeof manifest.url !== 'string' || manifest.url.trim().length === 0) {
+    fail('dist/library/manifest.json must contain a non-empty url.');
+  }
+  if (typeof manifest.packNameZh !== 'string' || manifest.packNameZh.trim().length === 0) {
+    fail('dist/library/manifest.json must contain a non-empty packNameZh.');
+  } else if (manifest.packNameZh === '完整曲库') {
+    fail('dist/library/manifest.json packNameZh must not be "完整曲库".');
+  }
+  if (manifest.packNameEn === 'Full Library') {
+    fail('dist/library/manifest.json packNameEn must not be "Full Library".');
+  }
+  if (typeof manifest.byteSize !== 'number' || !Number.isInteger(manifest.byteSize) || manifest.byteSize <= 0) {
+    fail(`dist/library/manifest.json has invalid byteSize: ${manifest.byteSize}.`);
+  }
+
+  if (!fs.existsSync(LIBRARY_DB_PATH) || !fs.statSync(LIBRARY_DB_PATH).isFile()) {
+    fail('dist/library/pianovis-full.sqlite is missing.');
+    return;
+  }
+
+  const dbSize = fs.statSync(LIBRARY_DB_PATH).size;
+  if (typeof manifest.byteSize === 'number' && dbSize !== manifest.byteSize) {
+    fail(
+      `dist/library/pianovis-full.sqlite size (${dbSize} B) does not match manifest.byteSize (${manifest.byteSize} B).`,
+    );
+  }
+
+  const dbBuffer = fs.readFileSync(LIBRARY_DB_PATH);
+  if (dbBuffer.length < SQLITE_HEADER_MAGIC.length || !dbBuffer.subarray(0, 16).equals(SQLITE_HEADER_MAGIC)) {
+    fail('dist/library/pianovis-full.sqlite does not start with the SQLite format 3 header.');
+  }
+
+  const actualSha256 = crypto.createHash('sha256').update(dbBuffer).digest('hex');
+  if (typeof manifest.sha256 === 'string' && actualSha256 !== manifest.sha256.toLowerCase()) {
+    fail(
+      `dist/library/pianovis-full.sqlite sha256 (${actualSha256}) does not match manifest.sha256 (${manifest.sha256}).`,
+    );
+  }
+
+  stats.iosLibrary = {
+    songCount: manifest.songCount,
+    byteSize: dbSize,
+    version: manifest.version ?? '',
+    packNameZh: manifest.packNameZh ?? '',
+    sha256: actualSha256,
+  };
+}
+
 function checkForbiddenTrackedArtifacts() {
   try {
     const out = execFileSync(
@@ -632,6 +722,7 @@ const manifest = checkManifestAndPreviews();
 checkBundleSplitAndSizes(indexInfo, manifest);
 checkServiceWorker();
 checkModelsAndAudio();
+checkIosLibraryRelease();
 checkForbiddenTrackedArtifacts();
 
 const elapsedMs = (performance.now() - startedAt).toFixed(1);
@@ -661,3 +752,8 @@ console.log(`  scanned HTML/JS/CSS files: ${stats.scannedAssetFiles}`);
 console.log(`  manifest counts: ${manifestSummary}`);
 console.log(`  GLB v2 models verified: ${stats.glbCount}`);
 console.log(`  audio files: ${audioSummary}`);
+if (stats.iosLibrary) {
+  console.log(
+    `  iOS library: ${stats.iosLibrary.songCount} songs, ${formatKiB(stats.iosLibrary.byteSize)}, pack="${stats.iosLibrary.packNameZh}", version=${stats.iosLibrary.version}, sha256=${stats.iosLibrary.sha256.slice(0, 12)}...`,
+  );
+}

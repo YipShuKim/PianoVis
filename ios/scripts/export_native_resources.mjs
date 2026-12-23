@@ -37,8 +37,8 @@ const EDITION_META = {
   },
   full: {
     packId: 'pianovis-full',
-    nameZh: '完整曲库',
-    nameEn: 'Full Library',
+    nameZh: '曲库',
+    nameEn: 'Score Library',
   },
   expansion: {
     packId: 'pianovis-expansion',

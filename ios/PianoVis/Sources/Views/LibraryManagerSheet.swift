@@ -124,7 +124,7 @@ struct LibraryManagerSheet: View {
             Text(
                 isEnglish
                     ? "The active external library pack will be cleared and switched back to the built-in 986 pieces. Your preferences, play counts, and locally imported MIDI files will be preserved."
-                    : "将清除当前外部扩展曲库并切回应用内置的 986 首曲目。您的界面设置、播放计数以及本地导入的 MIDI 曲目均会保留。"
+                    : "将清除当前外部曲库并切回应用内置的 986 首曲目。您的界面设置、播放计数以及本地导入的 MIDI 曲目均会保留。"
             )
         }
     }
@@ -135,7 +135,7 @@ struct LibraryManagerSheet: View {
         let isExternal = activeLibrary?.isExternalLibrary == true
         let badgeColor = isExternal ? theme.goldBright : theme.emerald
         let badgeText = isExternal
-            ? (isEnglish ? "External Library" : "外部扩展曲库")
+            ? (isEnglish ? "External Library" : "外部曲库")
             : (isEnglish ? "Built-in Library" : "内置曲库")
         let nonZeroCategories = SongCategory.allCases.filter { appVM.categoryCount($0) > 0 }
 
@@ -428,7 +428,7 @@ struct LibraryManagerSheet: View {
                             .tint(theme.goldBright)
                     }
                 }
-            } else if case .error(let msg) = appVM.iCloudSyncState {
+            } else if case .error(let msg) = appVM.iCloudSyncState, appVM.iCloudManualFeedback != msg {
                 Text(msg)
                     .font(.system(size: 11.5))
                     .foregroundColor(theme.rose)
@@ -436,8 +436,8 @@ struct LibraryManagerSheet: View {
 
             Text(
                 isEnglish
-                    ? "Like GarageBand, your imported libraries, MIDI pieces, settings, and play counts automatically sync across devices signed in with the same Apple ID. You can also drop files into Files → iCloud Drive → PianoVis."
-                    : "与库乐队体验一致：已导入的曲库、本地 MIDI、演奏设置与播放次数会在同一 Apple ID 的设备间及换机时自动同步，也可在「文件 → iCloud 云盘 → PianoVis」中查看或直接拖入文件。"
+                    ? "Like GarageBand, your imported libraries, MIDI pieces, settings, and play counts automatically sync across devices signed in with the same Apple ID. You can also place files into Files → iCloud Drive → PianoVis (or its Library subfolder) and tap Sync Now."
+                    : "与库乐队体验一致：已导入的曲库、本地 MIDI、演奏设置与播放次数会在同一 Apple ID 的设备间及换机时自动同步，也可将文件放入「文件 → iCloud 云盘 → PianoVis」（或其 Library 子目录）后点「立即同步」。"
             )
             .font(.system(size: 11.5))
             .lineSpacing(3)
@@ -470,10 +470,18 @@ struct LibraryManagerSheet: View {
                 appVM.triggerICloudSyncNow()
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text(isEnglish ? "Sync Now" : "立即同步")
-                        .font(.system(size: 12.5, weight: .bold))
+                    if isSyncing {
+                        ProgressView()
+                            .scaleEffect(0.75)
+                            .tint(theme.goldBright)
+                        Text(isEnglish ? "Syncing…" : "正在同步…")
+                            .font(.system(size: 12.5, weight: .bold))
+                    } else {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(isEnglish ? "Sync Now" : "立即同步")
+                            .font(.system(size: 12.5, weight: .bold))
+                    }
                 }
                 .foregroundColor(theme.goldBright)
                 .frame(maxWidth: .infinity)
@@ -488,14 +496,43 @@ struct LibraryManagerSheet: View {
                 )
             }
             .buttonStyle(.plain)
-            .disabled(!appVM.isICloudAvailable || isSyncing)
-            .opacity((!appVM.isICloudAvailable || isSyncing) ? 0.5 : 1.0)
+            .disabled(isSyncing)
+            .opacity(isSyncing ? 0.72 : 1.0)
+
+            if let feedback = appVM.iCloudManualFeedback, !feedback.isEmpty {
+                let feedbackColor = appVM.iCloudManualFeedbackIsError ? theme.rose : theme.emerald
+                let feedbackIcon = appVM.iCloudManualFeedbackIsError
+                    ? "exclamationmark.circle.fill"
+                    : "checkmark.circle.fill"
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: feedbackIcon)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(feedbackColor)
+                        .padding(.top, 1.5)
+                    Text(feedback)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .lineSpacing(2.5)
+                        .foregroundColor(feedbackColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(feedbackColor.opacity(0.10))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(feedbackColor.opacity(0.28), lineWidth: 0.75)
+                )
+            }
         }
     }
 
     private static let syncTimeFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "MM-dd HH:mm"
+        formatter.dateFormat = "MM-dd HH:mm:ss"
         return formatter
     }()
 
@@ -538,7 +575,7 @@ struct LibraryManagerSheet: View {
                 HStack(spacing: 8) {
                     Image(systemName: "doc.badge.plus")
                         .font(.system(size: 14, weight: .semibold))
-                    Text(isEnglish ? "Import Local File (.sqlite / .pvlib / .db)" : "选择本地曲库文件（.sqlite / .pvlib / .db）")
+                    Text(isEnglish ? "Import Local Library (.sqlite)" : "选择本地曲库文件（.sqlite）")
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -669,8 +706,8 @@ struct LibraryManagerSheet: View {
 
             Text(
                 isEnglish
-                    ? "Supports SQLite (.sqlite / .pvlib / .db) packages and manifest JSON files. Network requests are sent only when you tap Download & Import or confirm an incoming link. Merging deduplicates automatically by song ID and content hash."
-                    : "支持 SQLite（.sqlite / .pvlib / .db）曲库包与清单 JSON 文件。应用仅在您点击「下载并导入」或确认外部链接时发起单次请求；合并模式会按曲目编号与内容摘要自动去重，不产生重复数据。"
+                    ? "Supports standard SQLite library files (.sqlite; compatible with .pvlib / .db) and manifest JSON links. Network requests are sent only when you tap Download & Import or confirm an incoming link. Merging deduplicates automatically by song ID and content hash."
+                    : "支持标准 SQLite 曲库文件（.sqlite，兼容 .pvlib / .db 后缀）与清单 JSON 链接。应用仅在您点击「下载并导入」或确认外部链接时发起单次请求；合并模式会按曲目编号与内容摘要自动去重，不产生重复数据。"
             )
             .font(.system(size: 11))
             .foregroundColor(theme.textMuted)
@@ -857,10 +894,10 @@ struct LibraryManagerSheet: View {
                     guideGroupTitle(isEnglish ? "SUPPORTED FORMATS" : "支持格式")
 
                     guideRow(
-                        badge: ".sqlite / .pvlib / .db",
+                        badge: ".sqlite",
                         detail: isEnglish
-                            ? "PianoVis Schema V2 library package (full catalog or expansion pack). Verified before loading so bad files never overwrite your library."
-                            : "PianoVis 曲库包（完整曲库或扩展包）。导入前会完整校验，损坏文件不会覆盖现有曲库。"
+                            ? "Standard SQLite library file (compatible with .pvlib / .db extensions — all use the same format). Validated before loading so corrupted files never overwrite your library."
+                            : "标准 SQLite 曲库文件（兼容 .pvlib / .db 后缀，本质为同一种文件）。导入前会完整校验，损坏文件不会覆盖现有曲库。"
                     )
                     guideRow(
                         badge: "URL / .json",
@@ -880,14 +917,14 @@ struct LibraryManagerSheet: View {
                     guideGroupTitle(isEnglish ? "3 EASY WAYS TO IMPORT" : "三种导入方式")
 
                     guideBullet(isEnglish ? "1. Pick a local file or paste a URL right here." : "1. 在本页直接选择本地文件，或粘贴曲库链接下载导入。")
-                    guideBullet(isEnglish ? "2. Open .pvlib / .sqlite / .mid files with PianoVis from Files, Safari, or AirDrop." : "2. 在「文件」、Safari 或隔空投送中直接选择用 PianoVis 打开。")
-                    guideBullet(isEnglish ? "3. Drop files into Files → iCloud Drive → PianoVis to sync across devices automatically." : "3. 拖入「文件 → iCloud 云盘 → PianoVis」目录，自动识别并同步到同账号其他设备。")
+                    guideBullet(isEnglish ? "2. Open .sqlite or .mid files with PianoVis from Files, Safari, or AirDrop." : "2. 在「文件」、Safari 或隔空投送中直接选择用 PianoVis 打开。")
+                    guideBullet(isEnglish ? "3. Place files into Files → iCloud Drive → PianoVis (or its Library subfolder) to sync across devices automatically." : "3. 放入「文件 → iCloud 云盘 → PianoVis」（或其 Library 子目录），自动识别并同步到同账号其他设备。")
 
                     Divider().overlay(theme.borderSubtle)
 
                     guideGroupTitle(isEnglish ? "MODE & SAFETY" : "模式与安全说明")
 
-                    guideBullet(isEnglish ? "Auto mode replaces on full packs and deduplicates/merges on expansion packs by song ID and content hash." : "「自动识别」会在导入完整包时整库替换，导入扩展包时按编号与内容摘要合并去重。")
+                    guideBullet(isEnglish ? "Auto mode replaces on standard library packs and merges/deduplicates on expansion packs by song ID and content hash." : "「自动识别」会在导入标准曲库包时整库替换，导入扩展包时按编号与内容摘要合并去重。")
                     guideBullet(isEnglish ? "You can reset to the built-in library anytime while keeping settings, play counts, and MIDI pieces." : "随时可一键恢复内置曲库，界面设置、播放计数与已导入 MIDI 均会保留。")
                 }
             }
@@ -1001,7 +1038,7 @@ struct LibraryManagerSheet: View {
                 Text(
                     isEnglish
                         ? "Remove the external library pack and return to the built-in 986 pieces. Settings, play counts, and imported MIDI files remain intact."
-                        : "移除当前外部扩展曲库并恢复为应用内置的 986 首曲目。设置、播放计数与已导入的 MIDI 文件均会保留。"
+                        : "移除当前外部曲库并恢复为应用内置的 986 首曲目。设置、播放计数与已导入的 MIDI 文件均会保留。"
                 )
                 .font(.system(size: 11.5))
                 .foregroundColor(theme.textMuted)
@@ -1067,8 +1104,8 @@ struct LibraryManagerSheet: View {
         switch mode {
         case .auto:
             return isEnglish
-                ? "Automatically replaces on full library packs and merges on expansion packs."
-                : "完整曲库包自动整库替换，扩展包自动按编号合并去重。"
+                ? "Automatically replaces on standard library packs and merges on expansion packs."
+                : "标准曲库包自动整库替换，扩展包自动按编号合并去重。"
         case .merge:
             return isEnglish
                 ? "Adds new pieces into the current library while skipping duplicate IDs and hashes."
@@ -1085,7 +1122,7 @@ struct LibraryManagerSheet: View {
         case "public-domain", "builtin":
             return isEnglish ? "Built-in" : "内置"
         case "full":
-            return isEnglish ? "Full" : "完整"
+            return isEnglish ? "External" : "外部"
         case "expansion":
             return isEnglish ? "Expansion" : "扩展"
         case "merged":

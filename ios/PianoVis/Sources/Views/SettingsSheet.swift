@@ -364,7 +364,7 @@ struct SettingsSheet: View {
         let isExternal = activeLibraryInfo?.isExternalLibrary == true
         let badgeColor = isExternal ? theme.goldBright : theme.emerald
         let badgeText = isExternal
-            ? (isEnglish ? "External Library" : "外部扩展曲库")
+            ? (isEnglish ? "External Library" : "外部曲库")
             : (isEnglish ? "Built-in Library" : "内置曲库")
         let sizeText: String? = {
             guard let bytes = activeLibraryInfo?.fileSizeBytes, bytes > 0 else { return nil }

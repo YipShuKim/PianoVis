@@ -796,7 +796,7 @@ public final class SongDatabase: @unchecked Sendable {
     private static func defaultDisplayNames(for edition: String) -> (zh: String, en: String) {
         switch edition {
         case "full":
-            return ("完整曲库", "Full Library")
+            return ("曲库", "Score Library")
         case "expansion":
             return ("扩展曲库包", "Expansion Pack")
         case "merged":

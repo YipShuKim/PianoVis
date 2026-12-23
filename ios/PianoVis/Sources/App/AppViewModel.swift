@@ -87,6 +87,8 @@ final class AppViewModel: ObservableObject {
     @Published var showLibraryManager = false
     @Published var pendingImportURL: String? = nil
     @Published private(set) var isImportingLibrary = false
+    @Published private(set) var isExportingLibrary = false
+    @Published var exportedLibraryItem: ExportedLibraryShareItem? = nil
     @Published private(set) var libraryImportProgress: Double? = nil
     @Published private(set) var libraryImportStatusText: String? = nil
     @Published var libraryBannerMessage: String? = nil
@@ -248,6 +250,38 @@ final class AppViewModel: ObservableObject {
             detailEn: "Checking iCloud sync..."
         )
         ICloudSyncManager.shared.triggerManualSync()
+    }
+
+    func exportCurrentLibrary() {
+        guard !isExportingLibrary && !isImportingLibrary else { return }
+        if let existing = exportedLibraryItem {
+            LibraryManager.shared.cleanupExportedSQLiteCopy(at: existing.url)
+            exportedLibraryItem = nil
+        }
+        isExportingLibrary = true
+        loadError = nil
+        Task {
+            do {
+                let url = try await Task.detached(priority: .userInitiated) {
+                    try LibraryManager.shared.prepareExportableSQLiteCopy()
+                }.value
+                isExportingLibrary = false
+                exportedLibraryItem = ExportedLibraryShareItem(url: url)
+                HapticsManager.light()
+            } catch {
+                isExportingLibrary = false
+                loadError = isEnglish
+                    ? "Failed to export library: \(error.localizedDescription)"
+                    : "导出曲库失败：\(error.localizedDescription)"
+            }
+        }
+    }
+
+    func finishLibraryExport() {
+        if let item = exportedLibraryItem {
+            LibraryManager.shared.cleanupExportedSQLiteCopy(at: item.url)
+            exportedLibraryItem = nil
+        }
     }
 
     func loadCatalog() {
@@ -874,6 +908,7 @@ final class AppViewModel: ObservableObject {
         var demoResetLibrary = false
         var demoTriggerCloudSync = false
         var demoImportMidiFile: String?
+        var demoExportLibrary = false
         #endif
 
         var idx = 0
@@ -930,6 +965,11 @@ final class AppViewModel: ObservableObject {
             if arg == "-demoImportMidiFile", idx + 1 < args.count {
                 demoImportMidiFile = args[idx + 1]
                 idx += 2
+                continue
+            }
+            if arg == "-demoExportLibrary" {
+                demoExportLibrary = true
+                idx += 1
                 continue
             }
             #endif
@@ -1036,12 +1076,13 @@ final class AppViewModel: ObservableObject {
         if demoOpenLibrary {
             showLibraryManager = true
         }
-        if demoResetLibrary || demoImportLibraryFile != nil || demoImportLibraryURL != nil || demoImportMidiFile != nil || demoTriggerCloudSync {
+        if demoResetLibrary || demoImportLibraryFile != nil || demoImportLibraryURL != nil || demoImportMidiFile != nil || demoTriggerCloudSync || demoExportLibrary {
             let fileArg = demoImportLibraryFile
             let urlArg = demoImportLibraryURL
             let midiArg = demoImportMidiFile
             let shouldReset = demoResetLibrary
             let shouldSync = demoTriggerCloudSync
+            let shouldExport = demoExportLibrary
             let targetSongId = demoSongId
             let targetSeekBeat = demoSeekBeat
             activeLibraryImportTask = Task {
@@ -1066,6 +1107,23 @@ final class AppViewModel: ObservableObject {
                 }
                 if shouldSync {
                     triggerICloudSyncNow()
+                }
+                if shouldExport {
+                    do {
+                        let exportURL = try await Task.detached(priority: .userInitiated) {
+                            try LibraryManager.shared.prepareExportableSQLiteCopy()
+                        }.value
+                        let size = (try? FileManager.default.attributesOfItem(atPath: exportURL.path)[.size] as? NSNumber)?.int64Value ?? 0
+                        let info = try SongDatabase(databaseURL: exportURL).loadLibraryInfo()
+                        let walExists = FileManager.default.fileExists(atPath: exportURL.path + "-wal")
+                        let shmExists = FileManager.default.fileExists(atPath: exportURL.path + "-shm")
+                        print("[LIBRARY_DEMO] action=export status=ok file=\(exportURL.lastPathComponent) songs=\(info.songCount) size=\(size) wal=\(walExists) shm=\(shmExists)")
+                        fflush(stdout)
+                        LibraryManager.shared.cleanupExportedSQLiteCopy(at: exportURL)
+                    } catch {
+                        print("[LIBRARY_DEMO] action=export status=error error=\"\(error.localizedDescription)\"")
+                        fflush(stdout)
+                    }
                 }
                 if let targetSongId {
                     openDemoSongIfFound(songId: targetSongId, seekBeat: targetSeekBeat)

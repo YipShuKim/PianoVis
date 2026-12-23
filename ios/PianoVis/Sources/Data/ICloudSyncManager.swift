@@ -89,9 +89,17 @@ private struct MidiSyncOutcome {
 
 private struct DropScanOutcome {
     var importedLibraries: [LibraryImportResult] = []
+    var deduplicatedDropCount: Int = 0
     var importedMidiCount: Int = 0
     var pendingDownloads: [String] = []
     var lastError: String?
+}
+
+private struct LegacyMigrationOutcome {
+    var movedSnapshotCount: Int = 0
+    var movedMidiCount: Int = 0
+    var removedLegacyFiles: Int = 0
+    var pendingDownloads: [String] = []
 }
 
 private struct CloudKVEnvelope<T: Codable>: Codable {
@@ -143,6 +151,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
     private var started = false
     private var containerURL: URL?
     private var documentsURL: URL?
+    private var syncDataURL: URL?
     private var demoKVFileURL: URL?
     private var isDemoContainer = false
     private var isAvailable = false
@@ -227,14 +236,14 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 SongDatabase.setExternalLibraryBackupExclusion(false)
                 return
             }
-            guard let docsURL = self.ensureReadyDocumentsURL() else {
+            guard let roots = self.ensureReadyCloudRoots() else {
                 SongDatabase.setExternalLibraryBackupExclusion(false)
                 return
             }
             self.emitState(.syncing(progress: 0.15, detailZh: "正在上传曲库到 iCloud…", detailEn: "Uploading library to iCloud..."))
             do {
                 try self.uploadExternalLibrarySnapshot(
-                    docsURL: docsURL,
+                    syncDataURL: roots.syncDataURL,
                     localDBURL: activeDBURL,
                     info: info,
                     sourceURL: sourceURL
@@ -255,12 +264,12 @@ public final class ICloudSyncManager: @unchecked Sendable {
             guard let self else { return }
             SongDatabase.setExternalLibraryBackupExclusion(false)
             guard self.isSyncExternalLibraryEnabled,
-                  let docsURL = self.ensureReadyDocumentsURL() else {
+                  let roots = self.ensureReadyCloudRoots() else {
                 return
             }
             self.emitState(.syncing(progress: 0.3, detailZh: "正在同步恢复内置曲库…", detailEn: "Syncing reset to built-in library..."))
             do {
-                let libraryDir = docsURL.appendingPathComponent("Library", isDirectory: true)
+                let libraryDir = roots.syncDataURL.appendingPathComponent("Library", isDirectory: true)
                 try FileManager.default.createDirectory(at: libraryDir, withIntermediateDirectories: true)
 
                 let prev = self.readRemoteLibraryState(from: libraryDir)
@@ -293,10 +302,10 @@ public final class ICloudSyncManager: @unchecked Sendable {
 
     public func pushImportedMidi(id: String) {
         workQueue.async { [weak self] in
-            guard let self, let docsURL = self.ensureReadyDocumentsURL() else { return }
+            guard let self, let roots = self.ensureReadyCloudRoots() else { return }
             guard let pkg = ImportedSongStore.shared.exportPackage(id: id) else { return }
             do {
-                let midiDir = docsURL.appendingPathComponent("ImportedMIDI", isDirectory: true)
+                let midiDir = roots.syncDataURL.appendingPathComponent("ImportedMIDI", isDirectory: true)
                 try FileManager.default.createDirectory(at: midiDir, withIntermediateDirectories: true)
                 let fileURL = midiDir.appendingPathComponent("\(id).pvmidi.json")
                 let data = try JSONEncoder().encode(pkg)
@@ -331,8 +340,8 @@ public final class ICloudSyncManager: @unchecked Sendable {
             self.localMidiHashCache.removeValue(forKey: id)
             self.lock.unlock()
 
-            if let docsURL = self.ensureReadyDocumentsURL() {
-                let fileURL = docsURL
+            if let roots = self.ensureReadyCloudRoots() {
+                let fileURL = roots.syncDataURL
                     .appendingPathComponent("ImportedMIDI", isDirectory: true)
                     .appendingPathComponent("\(id).pvmidi.json")
                 self.coordinatedRemove(at: fileURL)
@@ -402,15 +411,16 @@ public final class ICloudSyncManager: @unchecked Sendable {
         if let demoDir = Self.parseDemoCloudContainerDir() {
             let demoURL = URL(fileURLWithPath: demoDir, isDirectory: true)
             let docsURL = demoURL.appendingPathComponent("Documents", isDirectory: true)
+            let syncURL = demoURL.appendingPathComponent("SyncData", isDirectory: true)
             let kvURL = demoURL.appendingPathComponent("kvstore.json")
             do {
                 try FileManager.default.createDirectory(at: docsURL, withIntermediateDirectories: true)
                 try FileManager.default.createDirectory(
-                    at: docsURL.appendingPathComponent("Library", isDirectory: true),
+                    at: syncURL.appendingPathComponent("Library", isDirectory: true),
                     withIntermediateDirectories: true
                 )
                 try FileManager.default.createDirectory(
-                    at: docsURL.appendingPathComponent("ImportedMIDI", isDirectory: true),
+                    at: syncURL.appendingPathComponent("ImportedMIDI", isDirectory: true),
                     withIntermediateDirectories: true
                 )
             } catch {
@@ -421,6 +431,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
             lock.lock()
             self.containerURL = demoURL
             self.documentsURL = docsURL
+            self.syncDataURL = syncURL
             self.demoKVFileURL = kvURL
             self.isDemoContainer = true
             self.isAvailable = true
@@ -458,25 +469,28 @@ public final class ICloudSyncManager: @unchecked Sendable {
             self.isAvailable = false
             self.containerURL = nil
             self.documentsURL = nil
+            self.syncDataURL = nil
             lock.unlock()
             emitState(.unavailable)
             return false
         }
 
         let docsURL = resolvedContainer.appendingPathComponent("Documents", isDirectory: true)
+        let syncURL = resolvedContainer.appendingPathComponent("SyncData", isDirectory: true)
         try? FileManager.default.createDirectory(at: docsURL, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(
-            at: docsURL.appendingPathComponent("Library", isDirectory: true),
+            at: syncURL.appendingPathComponent("Library", isDirectory: true),
             withIntermediateDirectories: true
         )
         try? FileManager.default.createDirectory(
-            at: docsURL.appendingPathComponent("ImportedMIDI", isDirectory: true),
+            at: syncURL.appendingPathComponent("ImportedMIDI", isDirectory: true),
             withIntermediateDirectories: true
         )
 
         lock.lock()
         self.containerURL = resolvedContainer
         self.documentsURL = docsURL
+        self.syncDataURL = syncURL
         self.isDemoContainer = false
         self.isAvailable = true
         lock.unlock()
@@ -503,8 +517,11 @@ public final class ICloudSyncManager: @unchecked Sendable {
             queue: nil
         ) { [weak self] _ in
             self?.workQueue.async {
-                self?.syncKeyValues()
-                _ = self?.syncImportedMidiFiles()
+                guard let self else { return }
+                self.syncKeyValues()
+                if let roots = self.ensureReadyCloudRoots() {
+                    _ = self.syncImportedMidiFiles(syncDataURL: roots.syncDataURL)
+                }
             }
         }
         let idObserver = center.addObserver(
@@ -530,6 +547,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
             isAvailable = false
             containerURL = nil
             documentsURL = nil
+            syncDataURL = nil
             lock.unlock()
             stopMetadataQuery()
             emitState(.unavailable)
@@ -551,7 +569,10 @@ public final class ICloudSyncManager: @unchecked Sendable {
             self.lock.unlock()
 
             let query = NSMetadataQuery()
-            query.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
+            query.searchScopes = [
+                NSMetadataQueryUbiquitousDocumentsScope,
+                NSMetadataQueryUbiquitousDataScope,
+            ]
             query.predicate = NSPredicate(value: true)
             query.notificationBatchingInterval = 1.0
 
@@ -689,7 +710,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
             }
         }
 
-        guard let docsURL = ensureReadyDocumentsURL() else {
+        guard let roots = ensureReadyCloudRoots() else {
             if isManual {
                 ensureMinimumManualSyncDuration(startTime: startTime)
                 emitState(.unavailable)
@@ -713,9 +734,17 @@ public final class ICloudSyncManager: @unchecked Sendable {
 
         syncKeyValues()
 
+        let migrationOutcome = migrateLegacyPublicSyncDataIfNeeded(
+            docsURL: roots.docsURL,
+            syncDataURL: roots.syncDataURL
+        )
+        for fileName in migrationOutcome.pendingDownloads {
+            Self.appendUnique(fileName, to: &pendingDownloads)
+        }
+
         do {
             if isSyncExternalLibraryEnabled {
-                externalOutcome = try syncExternalLibrary(docsURL: docsURL)
+                externalOutcome = try syncExternalLibrary(syncDataURL: roots.syncDataURL)
                 if case .waitingDownload(let fileName) = externalOutcome {
                     Self.appendUnique(fileName, to: &pendingDownloads)
                 }
@@ -725,12 +754,12 @@ public final class ICloudSyncManager: @unchecked Sendable {
             emitDemoLog("action=syncLibrary status=error reason=\(reason) error=\"\(Self.safeLogText(error.localizedDescription))\"")
         }
 
-        let midiOutcome = syncImportedMidiFiles()
+        let midiOutcome = syncImportedMidiFiles(syncDataURL: roots.syncDataURL)
         for fileName in midiOutcome.pendingDownloads {
             Self.appendUnique(fileName, to: &pendingDownloads)
         }
 
-        let dropOutcome = scanUserDroppedFiles(docsURL: docsURL)
+        let dropOutcome = scanUserDroppedFiles(docsURL: roots.docsURL, syncDataURL: roots.syncDataURL)
         for fileName in dropOutcome.pendingDownloads {
             Self.appendUnique(fileName, to: &pendingDownloads)
         }
@@ -826,10 +855,176 @@ public final class ICloudSyncManager: @unchecked Sendable {
         }
     }
 
+    // MARK: - Legacy Public Directory Migration (Documents -> private SyncData)
+
+    private func migrateLegacyPublicSyncDataIfNeeded(docsURL: URL, syncDataURL: URL) -> LegacyMigrationOutcome {
+        var outcome = LegacyMigrationOutcome()
+        let fm = FileManager.default
+
+        let legacyLibraryDir = docsURL.appendingPathComponent("Library", isDirectory: true)
+        let privateLibraryDir = syncDataURL.appendingPathComponent("Library", isDirectory: true)
+        try? fm.createDirectory(at: privateLibraryDir, withIntermediateDirectories: true)
+
+        if fm.fileExists(atPath: legacyLibraryDir.path) {
+            let items = (try? fm.contentsOfDirectory(
+                at: legacyLibraryDir,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: []
+            )) ?? []
+
+            // Migrate managed SQLite snapshots first before moving library-state.json.
+            var snapshotItems: [URL] = []
+            var stateItems: [URL] = []
+            for url in items {
+                let name = url.lastPathComponent
+                if name.hasSuffix(".icloud") {
+                    guard let logical = Self.logicalFileNameFromICloudStub(name) else { continue }
+                    if logical == Self.stateFileName {
+                        stateItems.append(url)
+                    } else if logical.hasPrefix(Self.snapshotPrefix) && logical.hasSuffix(".sqlite") {
+                        snapshotItems.append(url)
+                    }
+                } else if name == Self.stateFileName {
+                    stateItems.append(url)
+                } else if name.hasPrefix(Self.snapshotPrefix) && name.hasSuffix(".sqlite") {
+                    snapshotItems.append(url)
+                }
+            }
+
+            for url in snapshotItems {
+                let name = url.lastPathComponent
+                if name.hasSuffix(".icloud") {
+                    guard let logical = Self.logicalFileNameFromICloudStub(name) else { continue }
+                    let logicalURL = legacyLibraryDir.appendingPathComponent(logical)
+                    requestUbiquitousDownload(logicalURL: logicalURL, stubURL: url)
+                    Self.appendUnique(logical, to: &outcome.pendingDownloads)
+                    continue
+                }
+                let dstURL = privateLibraryDir.appendingPathComponent(name)
+                if !fm.fileExists(atPath: dstURL.path) {
+                    guard ensureUbiquitousFileDownloaded(at: url) else {
+                        Self.appendUnique(name, to: &outcome.pendingDownloads)
+                        continue
+                    }
+                    let tempURL = fm.temporaryDirectory.appendingPathComponent("pianovis-migrate-\(UUID().uuidString).sqlite")
+                    defer { try? fm.removeItem(at: tempURL) }
+                    do {
+                        try coordinatedReadCopy(from: url, to: tempURL)
+                        try coordinatedCopy(from: tempURL, to: dstURL)
+                        outcome.movedSnapshotCount += 1
+                    } catch {
+                        emitDemoLog("action=migrateLegacy status=error file=\(name) error=\"\(Self.safeLogText(error.localizedDescription))\"")
+                        continue
+                    }
+                }
+                if fm.fileExists(atPath: dstURL.path) {
+                    coordinatedRemove(at: url)
+                    outcome.removedLegacyFiles += 1
+                    emitDemoLog("action=migrateLegacy direction=moveSnapshot file=\(name)")
+                }
+            }
+
+            for url in stateItems {
+                let name = url.lastPathComponent
+                if name.hasSuffix(".icloud") {
+                    guard let logical = Self.logicalFileNameFromICloudStub(name) else { continue }
+                    let logicalURL = legacyLibraryDir.appendingPathComponent(logical)
+                    requestUbiquitousDownload(logicalURL: logicalURL, stubURL: url)
+                    Self.appendUnique(logical, to: &outcome.pendingDownloads)
+                    continue
+                }
+                let dstURL = privateLibraryDir.appendingPathComponent(Self.stateFileName)
+                if !fm.fileExists(atPath: dstURL.path) {
+                    guard ensureUbiquitousFileDownloaded(at: url) else {
+                        Self.appendUnique(Self.stateFileName, to: &outcome.pendingDownloads)
+                        continue
+                    }
+                    guard let data = try? coordinatedRead(from: url) else { continue }
+                    if let legacyState = try? JSONDecoder().decode(CloudLibraryState.self, from: data),
+                       let snapName = legacyState.fileName,
+                       !snapName.isEmpty {
+                        let privateSnapURL = privateLibraryDir.appendingPathComponent(snapName)
+                        if !fm.fileExists(atPath: privateSnapURL.path) {
+                            // Keep legacy state until its referenced snapshot is safely migrated.
+                            continue
+                        }
+                    }
+                    do {
+                        try coordinatedWrite(data: data, to: dstURL)
+                    } catch {
+                        emitDemoLog("action=migrateLegacy status=error file=\(Self.stateFileName) error=\"\(Self.safeLogText(error.localizedDescription))\"")
+                        continue
+                    }
+                }
+                if fm.fileExists(atPath: dstURL.path) {
+                    coordinatedRemove(at: url)
+                    outcome.removedLegacyFiles += 1
+                    emitDemoLog("action=migrateLegacy direction=moveState file=\(Self.stateFileName)")
+                }
+            }
+
+            removeLegacyDirectoryIfEmpty(legacyLibraryDir)
+        }
+
+        let legacyMidiDir = docsURL.appendingPathComponent("ImportedMIDI", isDirectory: true)
+        let privateMidiDir = syncDataURL.appendingPathComponent("ImportedMIDI", isDirectory: true)
+        try? fm.createDirectory(at: privateMidiDir, withIntermediateDirectories: true)
+
+        if fm.fileExists(atPath: legacyMidiDir.path) {
+            let items = (try? fm.contentsOfDirectory(
+                at: legacyMidiDir,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: []
+            )) ?? []
+
+            for url in items {
+                let name = url.lastPathComponent
+                if name.hasSuffix(".icloud") {
+                    guard let logical = Self.logicalFileNameFromICloudStub(name),
+                          logical.hasSuffix(".pvmidi.json") else {
+                        continue
+                    }
+                    let logicalURL = legacyMidiDir.appendingPathComponent(logical)
+                    requestUbiquitousDownload(logicalURL: logicalURL, stubURL: url)
+                    Self.appendUnique(logical, to: &outcome.pendingDownloads)
+                    continue
+                }
+                guard !name.hasPrefix("."), name.hasSuffix(".pvmidi.json") else { continue }
+                let dstURL = privateMidiDir.appendingPathComponent(name)
+                if !fm.fileExists(atPath: dstURL.path) {
+                    guard ensureUbiquitousFileDownloaded(at: url) else {
+                        Self.appendUnique(name, to: &outcome.pendingDownloads)
+                        continue
+                    }
+                    guard let data = try? coordinatedRead(from: url) else { continue }
+                    do {
+                        try coordinatedWrite(data: data, to: dstURL)
+                        outcome.movedMidiCount += 1
+                    } catch {
+                        emitDemoLog("action=migrateLegacy status=error file=\(name) error=\"\(Self.safeLogText(error.localizedDescription))\"")
+                        continue
+                    }
+                }
+                if fm.fileExists(atPath: dstURL.path) {
+                    coordinatedRemove(at: url)
+                    outcome.removedLegacyFiles += 1
+                    emitDemoLog("action=migrateLegacy direction=moveMidi file=\(name)")
+                }
+            }
+
+            removeLegacyDirectoryIfEmpty(legacyMidiDir)
+        }
+
+        if outcome.movedSnapshotCount > 0 || outcome.movedMidiCount > 0 || outcome.removedLegacyFiles > 0 {
+            emitDemoLog("action=migrateLegacy status=ok movedSnapshots=\(outcome.movedSnapshotCount) movedMidi=\(outcome.movedMidiCount) removedLegacy=\(outcome.removedLegacyFiles)")
+        }
+        return outcome
+    }
+
     // MARK: - External SQLite Snapshot Sync
 
-    private func syncExternalLibrary(docsURL: URL) throws -> ExternalLibrarySyncOutcome {
-        let libraryDir = docsURL.appendingPathComponent("Library", isDirectory: true)
+    private func syncExternalLibrary(syncDataURL: URL) throws -> ExternalLibrarySyncOutcome {
+        let libraryDir = syncDataURL.appendingPathComponent("Library", isDirectory: true)
         try FileManager.default.createDirectory(at: libraryDir, withIntermediateDirectories: true)
 
         let stateURL = libraryDir.appendingPathComponent(Self.stateFileName)
@@ -853,7 +1048,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
         guard let remote = remoteState else {
             if let localInfo, localInfo.isExternalLibrary {
                 try uploadExternalLibrarySnapshot(
-                    docsURL: docsURL,
+                    syncDataURL: syncDataURL,
                     localDBURL: SongDatabase.externalLibraryDatabaseURL(),
                     info: localInfo,
                     sourceURL: localInfo.packs.first?.sourceURL
@@ -891,7 +1086,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
             // Otherwise local external library is newer — upload it.
             if let localInfo, localInfo.isExternalLibrary {
                 try uploadExternalLibrarySnapshot(
-                    docsURL: docsURL,
+                    syncDataURL: syncDataURL,
                     localDBURL: SongDatabase.externalLibraryDatabaseURL(),
                     info: localInfo,
                     sourceURL: localInfo.packs.first?.sourceURL
@@ -921,15 +1116,16 @@ public final class ICloudSyncManager: @unchecked Sendable {
         return .none
     }
 
+    @discardableResult
     private func uploadExternalLibrarySnapshot(
-        docsURL: URL,
+        syncDataURL: URL,
         localDBURL: URL,
         info: LibraryInfo,
         sourceURL: String?
-    ) throws {
-        guard FileManager.default.fileExists(atPath: localDBURL.path) else { return }
+    ) throws -> String? {
+        guard FileManager.default.fileExists(atPath: localDBURL.path) else { return nil }
 
-        let libraryDir = docsURL.appendingPathComponent("Library", isDirectory: true)
+        let libraryDir = syncDataURL.appendingPathComponent("Library", isDirectory: true)
         try FileManager.default.createDirectory(at: libraryDir, withIntermediateDirectories: true)
 
         let digestPrefix = String(info.contentDigest.prefix(12))
@@ -978,6 +1174,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
         try writeRemoteLibraryState(nextState, to: libraryDir)
         removeOldSnapshots(in: libraryDir, keeping: snapshotName)
         saveAppliedState(revision: nextRev, updatedAtMs: nowMs)
+        return snapshotName
     }
 
     private func pullExternalLibrarySnapshot(libraryDir: URL, remote: CloudLibraryState) throws -> ExternalLibrarySyncOutcome {
@@ -1007,10 +1204,9 @@ public final class ICloudSyncManager: @unchecked Sendable {
 
     // MARK: - Imported MIDI Sync
 
-    private func syncImportedMidiFiles() -> MidiSyncOutcome {
+    private func syncImportedMidiFiles(syncDataURL: URL) -> MidiSyncOutcome {
         var outcome = MidiSyncOutcome()
-        guard let docsURL = ensureReadyDocumentsURL() else { return outcome }
-        let midiDir = docsURL.appendingPathComponent("ImportedMIDI", isDirectory: true)
+        let midiDir = syncDataURL.appendingPathComponent("ImportedMIDI", isDirectory: true)
         try? FileManager.default.createDirectory(at: midiDir, withIntermediateDirectories: true)
 
         var tombstones = readDeletedMidiMap()
@@ -1122,20 +1318,26 @@ public final class ICloudSyncManager: @unchecked Sendable {
 
     // MARK: - Drop-in Files inside iCloud Drive ("Files -> iCloud Drive -> PianoVis")
 
-    private func scanUserDroppedFiles(docsURL: URL) -> DropScanOutcome {
+    private func scanUserDroppedFiles(docsURL: URL, syncDataURL: URL) -> DropScanOutcome {
         var outcome = DropScanOutcome()
-        let scanDirs = [
-            docsURL,
-            docsURL.appendingPathComponent("Library", isDirectory: true),
-            docsURL.appendingPathComponent("ImportedMIDI", isDirectory: true),
-        ]
+        let fm = FileManager.default
+        let legacyLibraryDir = docsURL.appendingPathComponent("Library", isDirectory: true)
+        let legacyMidiDir = docsURL.appendingPathComponent("ImportedMIDI", isDirectory: true)
+        var scanDirs = [docsURL]
+        if fm.fileExists(atPath: legacyLibraryDir.path) {
+            scanDirs.append(legacyLibraryDir)
+        }
+        if fm.fileExists(atPath: legacyMidiDir.path) {
+            scanDirs.append(legacyMidiDir)
+        }
+        let privateLibraryDir = syncDataURL.appendingPathComponent("Library", isDirectory: true)
         let docsStdPath = docsURL.standardizedFileURL.path
         var seen = readDropFingerprints()
         var seenChanged = false
         var midiChanged = false
 
         for dir in scanDirs {
-            let items = (try? FileManager.default.contentsOfDirectory(
+            let items = (try? fm.contentsOfDirectory(
                 at: dir,
                 includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
                 options: []
@@ -1169,16 +1371,42 @@ public final class ICloudSyncManager: @unchecked Sendable {
                     sizeBytes: Int64(values.fileSize ?? 0),
                     modifiedAtMs: Int64(((values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000).rounded())
                 )
-                if seen.contains(fp) { continue }
+                if seen.contains(fp) {
+                    if ["sqlite", "pvlib", "db"].contains(ext),
+                       isSyncExternalLibraryEnabled,
+                       let remoteState = readRemoteLibraryState(from: privateLibraryDir),
+                       remoteState.mode == "external",
+                       let remoteDigest = remoteState.contentDigest,
+                       !remoteDigest.isEmpty,
+                       let snapName = remoteState.fileName,
+                       !snapName.isEmpty,
+                       fm.fileExists(atPath: privateLibraryDir.appendingPathComponent(snapName).path),
+                       ensureUbiquitousFileDownloaded(at: url) {
+                        let tempCheckURL = fm.temporaryDirectory
+                            .appendingPathComponent("pianovis-dedup-\(UUID().uuidString).sqlite")
+                        defer { try? fm.removeItem(at: tempCheckURL) }
+                        if (try? coordinatedReadCopy(from: url, to: tempCheckURL)) != nil,
+                           let droppedInfo = try? SongDatabase(databaseURL: tempCheckURL).loadLibraryInfo(),
+                           !droppedInfo.contentDigest.isEmpty,
+                           droppedInfo.contentDigest == remoteDigest {
+                            coordinatedRemove(at: url)
+                            seen.removeAll { $0 == fp }
+                            seenChanged = true
+                            outcome.deduplicatedDropCount += 1
+                            emitDemoLog("action=dropDedup status=removed file=\(name) digest=\(droppedInfo.contentDigest.prefix(12))")
+                        }
+                    }
+                    continue
+                }
                 guard ensureUbiquitousFileDownloaded(at: url) else {
                     Self.appendUnique(name, to: &outcome.pendingDownloads)
                     continue
                 }
 
                 if ext == "mid" || ext == "midi" {
-                    let tempURL = FileManager.default.temporaryDirectory
+                    let tempURL = fm.temporaryDirectory
                         .appendingPathComponent("pianovis-drop-\(UUID().uuidString).\(ext)")
-                    defer { try? FileManager.default.removeItem(at: tempURL) }
+                    defer { try? fm.removeItem(at: tempURL) }
                     do {
                         try coordinatedReadCopy(from: url, to: tempURL)
                         let data = try Data(contentsOf: tempURL)
@@ -1195,33 +1423,43 @@ public final class ICloudSyncManager: @unchecked Sendable {
                         emitDemoLog("action=dropImportMidi status=error file=\(name) error=\"\(Self.safeLogText(error.localizedDescription))\"")
                     }
                 } else {
-                    let tempURL = FileManager.default.temporaryDirectory
+                    let tempURL = fm.temporaryDirectory
                         .appendingPathComponent("pianovis-drop-\(UUID().uuidString).sqlite")
-                    defer { try? FileManager.default.removeItem(at: tempURL) }
+                    defer { try? fm.removeItem(at: tempURL) }
                     do {
                         try coordinatedReadCopy(from: url, to: tempURL)
                         let result = try LibraryManager.shared.importLocalFile(from: tempURL, mode: .auto, sourceURL: nil)
                         var uploaded = false
+                        var deduplicated = false
                         if isSyncExternalLibraryEnabled,
                            let info = try? SongDatabase.shared.loadLibraryInfo() {
                             do {
-                                try uploadExternalLibrarySnapshot(
-                                    docsURL: docsURL,
+                                if let snapshotName = try uploadExternalLibrarySnapshot(
+                                    syncDataURL: syncDataURL,
                                     localDBURL: SongDatabase.externalLibraryDatabaseURL(),
                                     info: info,
                                     sourceURL: nil
-                                )
-                                SongDatabase.setExternalLibraryBackupExclusion(true)
-                                uploaded = true
+                                ) {
+                                    SongDatabase.setExternalLibraryBackupExclusion(true)
+                                    uploaded = true
+                                    let snapshotURL = privateLibraryDir.appendingPathComponent(snapshotName)
+                                    if fm.fileExists(atPath: snapshotURL.path) {
+                                        coordinatedRemove(at: url)
+                                        deduplicated = true
+                                        outcome.deduplicatedDropCount += 1
+                                    }
+                                }
                             } catch {
                                 emitDemoLog("action=dropUploadSnapshot status=error file=\(name) error=\"\(Self.safeLogText(error.localizedDescription))\"")
                             }
                         }
                         callbacks?.onExternalLibrarySynced(result)
-                        seen.append(fp)
-                        seenChanged = true
+                        if !deduplicated {
+                            seen.append(fp)
+                            seenChanged = true
+                        }
                         outcome.importedLibraries.append(result)
-                        emitDemoLog("action=dropImportLibrary status=ok file=\(name) total=\(result.totalSongCount) uploaded=\(uploaded)")
+                        emitDemoLog("action=dropImportLibrary status=ok file=\(name) total=\(result.totalSongCount) uploaded=\(uploaded) deduplicated=\(deduplicated)")
                     } catch {
                         outcome.lastError = error.localizedDescription
                         emitDemoLog("action=dropImportLibrary status=error file=\(name) error=\"\(Self.safeLogText(error.localizedDescription))\"")
@@ -1229,6 +1467,9 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 }
             }
         }
+
+        removeLegacyDirectoryIfEmpty(legacyLibraryDir)
+        removeLegacyDirectoryIfEmpty(legacyMidiDir)
 
         if seenChanged {
             writeDropFingerprints(seen)
@@ -1410,12 +1651,32 @@ public final class ICloudSyncManager: @unchecked Sendable {
 
     // MARK: - Coordinated File Helpers
 
-    private func ensureReadyDocumentsURL() -> URL? {
+    private func ensureReadyCloudRoots() -> (docsURL: URL, syncDataURL: URL)? {
         lock.lock()
         let avail = isAvailable
         let docs = documentsURL
+        let sync = syncDataURL
         lock.unlock()
-        return avail ? docs : nil
+        guard avail, let docs, let sync else { return nil }
+        return (docs, sync)
+    }
+
+    private func removeLegacyDirectoryIfEmpty(_ dirURL: URL) {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: dirURL.path) else { return }
+        guard let items = try? fm.contentsOfDirectory(
+            at: dirURL,
+            includingPropertiesForKeys: nil,
+            options: []
+        ) else {
+            return
+        }
+        let nonDSStore = items.filter { $0.lastPathComponent != ".DS_Store" }
+        guard nonDSStore.isEmpty else { return }
+        for item in items where item.lastPathComponent == ".DS_Store" {
+            try? fm.removeItem(at: item)
+        }
+        try? fm.removeItem(at: dirURL)
     }
 
     private func readRemoteLibraryState(from libraryDir: URL) -> CloudLibraryState? {
@@ -1669,9 +1930,21 @@ public final class ICloudSyncManager: @unchecked Sendable {
         timeText: String
     ) -> (zh: String, en: String) {
         if let lastDropped = dropOutcome.importedLibraries.last {
+            if dropOutcome.deduplicatedDropCount > 0 {
+                return (
+                    "已从 iCloud 云盘导入「\(lastDropped.packNameZh)」（共 \(lastDropped.totalSongCount) 首），并已收纳至 iCloud 同步空间（不重复占用云盘）",
+                    "Imported \(lastDropped.packNameEn) from iCloud Drive (\(lastDropped.totalSongCount) pieces) and moved to iCloud sync storage."
+                )
+            }
             return (
                 "已从 iCloud 云盘导入「\(lastDropped.packNameZh)」（共 \(lastDropped.totalSongCount) 首，\(timeText)）",
                 "Imported \(lastDropped.packNameEn) from iCloud Drive (\(lastDropped.totalSongCount) pieces, \(timeText))."
+            )
+        }
+        if dropOutcome.deduplicatedDropCount > 0 {
+            return (
+                "同步完成，已清理云盘中 \(dropOutcome.deduplicatedDropCount) 份重复曲库副本（\(timeText)）",
+                "Sync complete: removed \(dropOutcome.deduplicatedDropCount) duplicate library copy from iCloud Drive (\(timeText))."
             )
         }
         switch externalOutcome {

@@ -2,6 +2,11 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+struct ExportedLibraryShareItem: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
 struct LibraryManagerSheet: View {
     @Environment(\.pianoTheme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -107,6 +112,12 @@ struct LibraryManagerSheet: View {
         }
         .preferredColorScheme(theme.colorScheme)
         .presentationDragIndicator(.visible)
+        .sheet(item: $appVM.exportedLibraryItem) { item in
+            ActivityShareSheet(activityItems: [item.url]) {
+                appVM.finishLibraryExport()
+            }
+            .presentationDetents([.medium, .large])
+        }
         .confirmationDialog(
             isEnglish ? "Reset to Built-in Library?" : "确认恢复内置曲库？",
             isPresented: $showResetConfirmation,
@@ -233,6 +244,48 @@ struct LibraryManagerSheet: View {
                     }
                 }
             }
+
+            Divider().overlay(theme.borderSubtle)
+
+            Button {
+                HapticsManager.selection()
+                appVM.exportCurrentLibrary()
+            } label: {
+                HStack(spacing: 8) {
+                    if appVM.isExportingLibrary {
+                        ProgressView()
+                            .scaleEffect(0.75)
+                            .tint(theme.goldBright)
+                        Text(isEnglish ? "Preparing SQLite File…" : "正在准备曲库文件…")
+                            .font(.system(size: 12.5, weight: .semibold))
+                    } else {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text(isEnglish ? "Export Current Library (.sqlite)" : "导出当前曲库（.sqlite）")
+                            .font(.system(size: 12.5, weight: .semibold))
+                    }
+                    Spacer()
+                    if !appVM.isExportingLibrary {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(theme.textMuted)
+                    }
+                }
+                .foregroundColor(theme.goldBright)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(theme.goldSoft.opacity(0.65))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(theme.borderGold.opacity(0.65), lineWidth: 0.8)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(appVM.isExportingLibrary || appVM.isImportingLibrary)
+            .opacity((appVM.isExportingLibrary || appVM.isImportingLibrary) ? 0.65 : 1.0)
         }
     }
 
@@ -436,8 +489,8 @@ struct LibraryManagerSheet: View {
 
             Text(
                 isEnglish
-                    ? "Like GarageBand, your imported libraries, MIDI pieces, settings, and play counts automatically sync across devices signed in with the same Apple ID. You can also place files into Files → iCloud Drive → PianoVis (or its Library subfolder) and tap Sync Now."
-                    : "与库乐队体验一致：已导入的曲库、本地 MIDI、演奏设置与播放次数会在同一 Apple ID 的设备间及换机时自动同步，也可将文件放入「文件 → iCloud 云盘 → PianoVis」（或其 Library 子目录）后点「立即同步」。"
+                    ? "Like GarageBand, your imported libraries, MIDI pieces, settings, and play counts automatically sync across devices signed in with the same Apple ID. You can drop files into Files → iCloud Drive → PianoVis and tap Sync Now — imported libraries are moved into private sync storage to avoid duplicate space."
+                    : "与库乐队体验一致：已导入的曲库、本地 MIDI、演奏设置与播放次数会在同一 Apple ID 的设备间及换机时自动同步。可将文件放入「文件 → iCloud 云盘 → PianoVis」后点「立即同步」；导入后会自动收纳至私有同步空间，避免双份占用云盘。"
             )
             .font(.system(size: 11.5))
             .lineSpacing(3)
@@ -918,13 +971,14 @@ struct LibraryManagerSheet: View {
 
                     guideBullet(isEnglish ? "1. Pick a local file or paste a URL right here." : "1. 在本页直接选择本地文件，或粘贴曲库链接下载导入。")
                     guideBullet(isEnglish ? "2. Open .sqlite or .mid files with PianoVis from Files, Safari, or AirDrop." : "2. 在「文件」、Safari 或隔空投送中直接选择用 PianoVis 打开。")
-                    guideBullet(isEnglish ? "3. Place files into Files → iCloud Drive → PianoVis (or its Library subfolder) to sync across devices automatically." : "3. 放入「文件 → iCloud 云盘 → PianoVis」（或其 Library 子目录），自动识别并同步到同账号其他设备。")
+                    guideBullet(isEnglish ? "3. Drop files into Files → iCloud Drive → PianoVis to import and sync across devices automatically (libraries are moved into private sync storage without duplicate copies)." : "3. 放入「文件 → iCloud 云盘 → PianoVis」自动导入并跨设备同步（曲库导入后会自动收纳至私有同步空间，不重复占用云盘）。")
 
                     Divider().overlay(theme.borderSubtle)
 
-                    guideGroupTitle(isEnglish ? "MODE & SAFETY" : "模式与安全说明")
+                    guideGroupTitle(isEnglish ? "MODE, BACKUP & SAFETY" : "模式、备份与安全说明")
 
                     guideBullet(isEnglish ? "Auto mode replaces on standard library packs and merges/deduplicates on expansion packs by song ID and content hash." : "「自动识别」会在导入标准曲库包时整库替换，导入扩展包时按编号与内容摘要合并去重。")
+                    guideBullet(isEnglish ? "Tap Export Current Library (.sqlite) above anytime to back up via Files, AirDrop, or Share Sheet." : "可随时在上方点击「导出当前曲库（.sqlite）」，通过隔空投送或存储到「文件」备份与分享。")
                     guideBullet(isEnglish ? "You can reset to the built-in library anytime while keeping settings, play counts, and MIDI pieces." : "随时可一键恢复内置曲库，界面设置、播放计数与已导入 MIDI 均会保留。")
                 }
             }
@@ -1214,4 +1268,21 @@ private struct LibraryChipFlowLayout: Layout {
             rowHeight = max(rowHeight, size.height)
         }
     }
+}
+
+private struct ActivityShareSheet: UIViewControllerRepresentable {
+    let activityItems: [Any]
+    let onComplete: () -> Void
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in
+            DispatchQueue.main.async {
+                onComplete()
+            }
+        }
+        return controller
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }

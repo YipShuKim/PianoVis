@@ -568,6 +568,55 @@ public final class LibraryManager: @unchecked Sendable {
         try removeExternalLibraryOnly()
     }
 
+    // MARK: - Export Active SQLite Library
+
+    public func prepareExportableSQLiteCopy() throws -> URL {
+        operationLock.lock()
+        defer { operationLock.unlock() }
+
+        guard let sourceURL = SongDatabase.activeDatabaseURL() else {
+            throw LibraryManagerError.baseDatabaseMissing
+        }
+        let info = try SongDatabase.shared.loadLibraryInfo()
+        let sanitizedVersion = Self.sanitizeExportFileComponent(info.version.isEmpty ? "1.0.0" : info.version)
+        let prefix = info.isExternalLibrary ? "pianovis-library" : "pianovis-builtin"
+        let fileName = "\(prefix)-\(sanitizedVersion).sqlite"
+
+        let exportDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pianovis-export-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: exportDir, withIntermediateDirectories: true)
+        let destinationURL = exportDir.appendingPathComponent(fileName)
+
+        do {
+            try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+            Self.ensureWritable(at: destinationURL)
+            try Self.ensureDeleteJournalMode(at: destinationURL)
+            Self.removeSidecars(at: destinationURL)
+            _ = try validateSQLiteLibrary(at: destinationURL)
+            return destinationURL
+        } catch {
+            try? FileManager.default.removeItem(at: exportDir)
+            throw error
+        }
+    }
+
+    public func cleanupExportedSQLiteCopy(at url: URL) {
+        let parent = url.deletingLastPathComponent()
+        if parent.lastPathComponent.hasPrefix("pianovis-export-") {
+            try? FileManager.default.removeItem(at: parent)
+        } else {
+            Self.removeDatabaseAndSidecars(at: url)
+        }
+    }
+
+    private static func sanitizeExportFileComponent(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._-"))
+        let cleaned = trimmed.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
+        let collapsed = String(cleaned).trimmingCharacters(in: CharacterSet(charactersIn: ".-_"))
+        return collapsed.isEmpty ? "v1" : collapsed
+    }
+
     // MARK: - Download Helpers
 
     private func downloadFileOnDemand(

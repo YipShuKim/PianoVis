@@ -405,4 +405,54 @@ final class StageCameraAndTransitionTests: XCTestCase {
         XCTAssertEqual(clamped.maxMidi, PianoStageMetrics.maxMidi)
         XCTAssertTrue(clamped.centerX.isFinite && clamped.width.isFinite)
     }
+
+    // MARK: - Track Switch Guard Against Stale Render Snapshot
+
+    func testStageCoordinatorTrackSwitchUpdatesWaterfallAndIgnoresStaleLiveSnapshot() async throws {
+        CatalogStore.shared.loadIfNeeded()
+        let entries = CatalogStore.shared.entries
+        guard entries.count >= 2 else {
+            XCTFail("Need at least 2 bundled songs")
+            return
+        }
+        let songA = try await loadBundledSong(preferredId: entries[0].id)
+        let songB = try await loadBundledSong(preferredId: entries[1].id)
+        XCTAssertNotEqual(songA.id, songB.id)
+
+        let (engine, coordinator, view) = makeStageHarness(song: songA, viewportSize: Self.landscapeViewport)
+        defer { tearDownHarness(engine: engine, coordinator: coordinator, view: view) }
+
+        var time: TimeInterval = 50.0
+        stepRenderer(coordinator: coordinator, view: view, startTime: &time, steps: 3, dt: 1.0 / 60.0)
+        XCTAssertEqual(coordinator.currentLoadedSongId, songA.id)
+        XCTAssertEqual(coordinator.currentWaterfallSongId, songA.id)
+
+        // Simulate the cross-song frame: SwiftUI updates stage to songB BEFORE engine.loadSong(songB) runs.
+        coordinator.updateFromSwiftUI(
+            song: songB,
+            engine: engine,
+            settings: .defaultSettings,
+            manualActiveNotes: [],
+            manualPedal: false,
+            onManualNoteOn: { _, _ in },
+            onManualNoteOff: { _ in },
+            onFpsUpdate: nil,
+            isDarkTheme: true,
+            cameraResetNonce: 0,
+            onCameraAdjusted: nil
+        )
+        XCTAssertEqual(engine.liveState.songId, songA.id, "Precondition: engine still holds stale songA on this frame")
+        stepRenderer(coordinator: coordinator, view: view, startTime: &time, steps: 3, dt: 1.0 / 60.0)
+        XCTAssertEqual(coordinator.currentLoadedSongId, songB.id)
+        XCTAssertEqual(coordinator.currentWaterfallSongId, songB.id)
+        assertFinite(coordinator.cameraNode.simdPosition, "Camera after pre-engine song switch")
+
+        // Now complete the switch on PlaybackEngine and confirm steady-state sync.
+        engine.loadSong(songB)
+        stepRenderer(coordinator: coordinator, view: view, startTime: &time, steps: 3, dt: 1.0 / 60.0)
+        XCTAssertEqual(engine.liveState.songId, songB.id)
+        XCTAssertEqual(coordinator.currentLoadedSongId, songB.id)
+        XCTAssertEqual(coordinator.currentWaterfallSongId, songB.id)
+        assertFinite(coordinator.cameraNode.simdPosition, "Camera after synced songB switch")
+    }
 }

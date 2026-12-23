@@ -11,9 +11,31 @@ struct VisualizerView: View {
     let initialSeekBeat: Double?
     let onBack: () -> Void
 
-    @StateObject private var engine = PlaybackEngine()
+    @StateObject private var engine: PlaybackEngine
     @ObservedObject private var audioEngine = PianoAudioEngine.shared
     @ObservedObject private var orientationManager = OrientationManager.shared
+
+    init(
+        song: SongDefinition,
+        appVM: AppViewModel,
+        initialSeekBeat: Double?,
+        engine: @autoclosure @escaping () -> PlaybackEngine = PlaybackEngine(),
+        onBack: @escaping () -> Void
+    ) {
+        self.song = song
+        self.appVM = appVM
+        self.initialSeekBeat = initialSeekBeat
+        self._engine = StateObject(wrappedValue: engine())
+        self.onBack = onBack
+    }
+
+    private struct SongSwitchToken: Equatable {
+        let song: SongDefinition
+
+        static func == (lhs: SongSwitchToken, rhs: SongSwitchToken) -> Bool {
+            lhs.song.id == rhs.song.id
+        }
+    }
 
     @State private var manualActiveNotes: Set<Int> = []
     @State private var manualPedal = false
@@ -214,8 +236,8 @@ struct VisualizerView: View {
                 audioEngine.startIfNeeded()
             }
         }
-        .onChange(of: song.id) { _ in
-            handleSongSwitched()
+        .onChange(of: SongSwitchToken(song: song)) { next in
+            handleSongSwitched(to: next.song)
         }
         .onChange(of: appVM.trackReplayNonce) { _ in
             cancelAutoPlay()
@@ -275,6 +297,7 @@ struct VisualizerView: View {
                 isEnglish: isEnglish
             ) { beat in
                 cancelAutoPlay()
+                cancelAutoAdvance()
                 engine.seek(toBeat: beat)
             }
             .padding(.horizontal, padH)
@@ -1213,12 +1236,12 @@ struct VisualizerView: View {
         autoAdvanceTask = nil
     }
 
-    private func handleSongSwitched() {
+    private func handleSongSwitched(to nextSong: SongDefinition) {
         cancelAutoPlay()
         cancelAutoAdvance()
         releaseAllManualNotes()
-        engine.loadSong(song)
-        engine.applySettings(settings)
+        engine.loadSong(nextSong)
+        engine.applySettings(appVM.settings)
         guard isViewActive, scenePhase == .active else { return }
         autoPlayTask = Task { @MainActor in
             do {
@@ -1293,7 +1316,7 @@ struct VisualizerView: View {
         }
         if ProcessInfo.processInfo.arguments.contains("-demoAuditTransition") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                guard isViewActive else { return }
+                guard !didTeardown else { return }
                 print("[TRANSITION_AUDIT] event=backTriggered beat=\(String(format: "%.3f", engine.snapshot.currentBeat))")
                 fflush(stdout)
                 prepareForBack()

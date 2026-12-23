@@ -1,3 +1,5 @@
+import SwiftUI
+import UIKit
 import XCTest
 @testable import PianoVis
 
@@ -250,5 +252,132 @@ final class PlaylistQueueTests: XCTestCase {
         XCTAssertNotNil(engine.onEnded)
         engine.onEnded?()
         XCTAssertEqual(endedCount, 1)
+    }
+
+    private struct TrackSwitchTestHost: View {
+        @ObservedObject var appVM: AppViewModel
+        let engine: PlaybackEngine
+
+        var body: some View {
+            ZStack {
+                if let song = appVM.selectedSong {
+                    VisualizerView(
+                        song: song,
+                        appVM: appVM,
+                        initialSeekBeat: appVM.pendingSeekBeat,
+                        engine: engine
+                    ) {
+                        appVM.closeVisualizer()
+                    }
+                }
+            }
+            .environment(\.pianoTheme, appVM.theme)
+        }
+    }
+
+    private func waitForCondition(
+        timeout: TimeInterval = 5.0,
+        _ description: String,
+        predicate: () -> Bool
+    ) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            if predicate() {
+                return
+            }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTFail("Timed out waiting for: \(description)")
+    }
+
+    func testVisualizerViewTrackSwitchUpdatesPlaybackEngineToNewSongAcrossNextPrevJumpAndShuffle() async throws {
+        let appVM = AppViewModel()
+        appVM.loadCatalog()
+        let ordered = appVM.orderedHomeEntries
+        XCTAssertGreaterThanOrEqual(ordered.count, 3, "Expected at least 3 real bundled songs in orderedHomeEntries")
+
+        let entryA = ordered[0]
+        let entryB = ordered[1]
+        let entryC = ordered[2]
+        let songA = try await ScoreLoader.shared.loadSong(for: entryA)
+        let songB = try await ScoreLoader.shared.loadSong(for: entryB)
+        let songC = try await ScoreLoader.shared.loadSong(for: entryC)
+        XCTAssertNotEqual(entryA.id, entryB.id)
+        XCTAssertNotEqual(entryB.id, entryC.id)
+        XCTAssertNotEqual(
+            songA.score.notes.prefix(5).map(\.midi),
+            songB.score.notes.prefix(5).map(\.midi),
+            "Selected test songs must have distinct opening notes"
+        )
+
+        appVM.setPlayOrderMode(.listLoop)
+        let testEngine = PlaybackEngine()
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let host = UIHostingController(rootView: TrackSwitchTestHost(appVM: appVM, engine: testEngine))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            appVM.closeVisualizer()
+            testEngine.stop()
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        func assertEngineMatches(_ expected: SongDefinition, label: String) async throws {
+            try await waitForCondition("\(label): selectedSong == \(expected.id) and liveState.songId == \(expected.id)") {
+                appVM.selectedSong?.id == expected.id && testEngine.liveState.songId == expected.id
+            }
+            let snap = testEngine.liveState.readRenderSnapshot()
+            XCTAssertEqual(snap.songId, expected.id, "\(label): render snapshot songId mismatch")
+            XCTAssertEqual(testEngine.liveState.totalBeats, expected.totalBeats, accuracy: 0.001, "\(label): totalBeats mismatch")
+            XCTAssertEqual(testEngine.liveState.notes.count, expected.score.notes.count, "\(label): note count mismatch")
+            XCTAssertEqual(
+                testEngine.liveState.notes.prefix(5).map(\.midi),
+                expected.score.notes.prefix(5).map(\.midi),
+                "\(label): opening MIDI pitches mismatch"
+            )
+            XCTAssertEqual(
+                snap.notes.prefix(5).map(\.midi),
+                expected.score.notes.prefix(5).map(\.midi),
+                "\(label): snapshot opening MIDI pitches mismatch"
+            )
+        }
+
+        // Initial entry: song A
+        appVM.selectSong(entryA)
+        try await assertEngineMatches(songA, label: "initial A")
+
+        // Next -> song B (must NOT remain on song A!)
+        appVM.playlistNext(manual: true)
+        try await assertEngineMatches(songB, label: "next A->B")
+        XCTAssertNotEqual(
+            testEngine.liveState.notes.prefix(5).map(\.midi),
+            songA.score.notes.prefix(5).map(\.midi),
+            "Switching A->B must replace song A notes with song B notes"
+        )
+
+        // Next -> song C
+        appVM.playlistNext(manual: true)
+        try await assertEngineMatches(songC, label: "next B->C")
+
+        // Prev -> song B
+        appVM.playlistPrev()
+        try await assertEngineMatches(songB, label: "prev C->B")
+
+        // Jump -> index 0 (song A)
+        appVM.playlistJump(to: 0)
+        try await assertEngineMatches(songA, label: "jump -> A")
+
+        // Shuffle mode next -> must match selectedSong and loaded score
+        appVM.setPlayOrderMode(.shuffle)
+        guard let shuffleTarget = appVM.playlistState.nextEntry(manual: true) else {
+            XCTFail("Expected next track in shuffle mode")
+            return
+        }
+        let expectedShuffleSong = try await ScoreLoader.shared.loadSong(for: shuffleTarget)
+        appVM.playlistNext(manual: true)
+        try await assertEngineMatches(expectedShuffleSong, label: "shuffle next -> \(shuffleTarget.id)")
     }
 }

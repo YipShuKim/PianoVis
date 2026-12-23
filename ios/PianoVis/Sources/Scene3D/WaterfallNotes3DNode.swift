@@ -988,6 +988,8 @@ final class WaterfallNotes3DNode: SCNNode {
 
     // MARK: - Frame Update (Zero Allocations on Steady-State Playback)
 
+    var currentSongId: String { lastChordSongId }
+
     func update(
         dt: Float,
         currentBeat: Double,

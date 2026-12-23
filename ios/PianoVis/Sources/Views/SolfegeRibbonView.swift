@@ -227,7 +227,8 @@ struct SolfegeRibbonView: View {
                 solfegeSystemSwitch
 
                 TimelineView(.animation(minimumInterval: 1.0 / 8.0, paused: !isPlaying)) { _ in
-                    syllableChipsRow(phrases: phrases, beat: engine.liveState.currentBeat)
+                    let liveBeat = engine.liveState.songId == song.id ? engine.liveState.currentBeat : 0
+                    syllableChipsRow(phrases: phrases, beat: liveBeat)
                 }
                 .allowsHitTesting(false)
 

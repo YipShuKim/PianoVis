@@ -1811,8 +1811,9 @@ private final class SheetMusicHostView: UIView {
 
     private func renderLiveFrame(force: Bool) {
         guard let engine, let config = tileConfig else { return }
-        let liveBeat = engine.liveState.interpolatedCurrentBeat()
-        let livePlaying = engine.liveState.isPlaying
+        let liveMatchesSong = (engine.liveState.songId == config.songId)
+        let liveBeat = liveMatchesSong ? engine.liveState.interpolatedCurrentBeat() : 0
+        let livePlaying = liveMatchesSong ? engine.liveState.isPlaying : false
 
         if !force
             && abs(liveBeat - lastRenderedBeat) < 1e-7

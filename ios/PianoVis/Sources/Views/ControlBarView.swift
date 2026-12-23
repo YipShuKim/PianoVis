@@ -81,16 +81,6 @@ struct ControlBarView: View {
         abs(settings.tempoScale - 1.0) < 0.005
     }
 
-    private var tempoBinding: Binding<Double> {
-        Binding(
-            get: { settings.tempoScale },
-            set: { next in
-                let snapped = (next * 20).rounded() / 20
-                onUpdateSettings { $0.tempoScale = min(1.5, max(0.25, snapped)) }
-            }
-        )
-    }
-
     private var volumeBinding: Binding<Double> {
         Binding(
             get: { settings.volume },
@@ -160,7 +150,8 @@ struct ControlBarView: View {
 
     private var waveformTimelineRow: some View {
         TimelineView(.animation(minimumInterval: isScrubbing ? (1.0 / 30.0) : (1.0 / 4.0), paused: !snapshot.isPlaying && !isScrubbing)) { _ in
-            let liveBeat = isScrubbing ? scrubBeat : engine.liveState.currentBeat
+            let liveMatchesSong = (engine.liveState.songId == song.id)
+            let liveBeat = isScrubbing ? scrubBeat : (liveMatchesSong ? engine.liveState.currentBeat : 0)
             let ratio = CGFloat(min(1.0, max(0.0, liveBeat / safeTotalBeats)))
             let liveTimeSec = (snapshot.totalTimeSec > 0)
                 ? Double(ratio) * snapshot.totalTimeSec
@@ -345,19 +336,14 @@ struct ControlBarView: View {
         let density: ControlDensity = isTightWide ? .compact : (isMediumWide ? .portraitMedium : .regular)
         let outerSpacing: CGFloat = isUltraTightWide ? 4 : (isTightWide ? 5 : (isMediumWide ? 6 : 10))
         let middleSpacing: CGFloat = isUltraTightWide ? 3 : (isTightWide ? 3.5 : (isMediumWide ? 5 : 8))
-        let speedSliderWidth: CGFloat = isUltraTightWide ? 26 : (isTightWide ? 32 : (isMediumWide ? 42 : 66))
         let volumeSliderWidth: CGFloat = isUltraTightWide ? 32 : (isTightWide ? 38 : (isMediumWide ? 46 : 62))
         let showSeparators = !isMediumWide
 
         return HStack(spacing: outerSpacing) {
-            transportAndSpeedGroup(
-                compact: isMediumWide,
-                showSlider: true,
-                showBpmPill: !isMediumWide,
-                sliderWidth: speedSliderWidth,
-                playSize: isTightWide ? 30 : nil,
-                restartSize: isTightWide ? 25 : nil,
-                showSeparator: !isTightWide
+            transportButtons(
+                playSize: isTightWide ? 30 : (isMediumWide ? 31 : 38),
+                restartSize: isTightWide ? 25 : (isMediumWide ? 26 : 32),
+                spacing: isTightWide ? 3.5 : (isMediumWide ? 4 : 5)
             )
 
             if !isMediumWide {
@@ -385,7 +371,8 @@ struct ControlBarView: View {
                 Spacer(minLength: 4)
             }
 
-            HStack(spacing: isTightWide ? 4 : (isMediumWide ? 6 : 8)) {
+            HStack(spacing: isTightWide ? 4 : (isMediumWide ? 5 : 8)) {
+                compactSpeedControlPill(compact: isMediumWide)
                 if settings.showPedal {
                     if showSeparators {
                         verticalSeparator
@@ -439,12 +426,13 @@ struct ControlBarView: View {
 
         return VStack(spacing: 6) {
             HStack(spacing: compactRow1 ? 6 : 8) {
-                transportAndSpeedGroup(
-                    compact: compactRow1,
-                    showSlider: metrics.size.width >= 600,
-                    showBpmPill: metrics.size.width >= 760
+                transportButtons(
+                    playSize: compactRow1 ? 31 : 38,
+                    restartSize: compactRow1 ? 26 : 32,
+                    spacing: compactRow1 ? 4 : 5
                 )
                 Spacer(minLength: 6)
+                compactSpeedControlPill(compact: compactRow1)
                 if settings.showPedal {
                     PedalLyreObserverView(
                         hudState: hudState,
@@ -480,8 +468,7 @@ struct ControlBarView: View {
     }
 
     private var compactLandscapeControlsRow: some View {
-        let showSpeedSlider = metrics.size.width >= 740
-        let isTightLandscape = !showSpeedSlider
+        let isTightLandscape = metrics.size.width < 740
 
         return HStack(spacing: isTightLandscape ? 3.5 : 4) {
             transportButtons(
@@ -495,17 +482,12 @@ struct ControlBarView: View {
                     if hasPlaylistControls {
                         playlistModeAndToggleGroup(density: .compact)
                     }
-                    speedControlPill(
-                        compact: true,
-                        showSlider: showSpeedSlider,
-                        showBpmPill: false,
-                        sliderWidth: 26
-                    )
                     handModeSegmented(density: .compact)
                     noteBadgeSegmented(density: .compact)
                     metronomeButton(density: .compact)
                     vocalSolfegeButton(density: .compact)
                     cameraPresetSegmented(density: .compact)
+                    compactSpeedControlPill(compact: true)
                     volumeControl(sliderWidth: 28, compact: true)
                 }
                 .padding(.vertical, 1)
@@ -533,12 +515,9 @@ struct ControlBarView: View {
         return VStack(spacing: 6) {
             HStack(spacing: 5) {
                 transportButtons(playSize: 33, restartSize: 27, spacing: 3.5)
-                speedControlPill(
-                    compact: true,
-                    showSlider: metrics.size.width >= 400,
-                    showBpmPill: false,
-                    sliderWidth: metrics.size.width >= 430 ? 44 : 32
-                )
+                if hasPlaylistControls {
+                    playlistModeAndToggleGroup(density: .compact)
+                }
                 Spacer(minLength: 2)
                 if settings.showPedal {
                     PedalLyreObserverView(
@@ -553,16 +532,13 @@ struct ControlBarView: View {
 
             trailingFadeScroll(fadeWidth: density == .compact ? 10 : 12) {
                 HStack(spacing: itemSpacing) {
-                    if hasPlaylistControls {
-                        playlistModeAndToggleGroup(density: density)
-                        verticalSeparator
-                    }
                     handModeSegmented(density: density)
                     noteBadgeSegmented(density: density)
                     metronomeButton(density: density)
                     vocalSolfegeButton(density: density)
                     verticalSeparator
                     cameraPresetSegmented(density: density)
+                    compactSpeedControlPill(compact: true)
                     volumeControl(sliderWidth: 48, compact: density == .compact)
                 }
                 .padding(.vertical, 1)
@@ -592,33 +568,6 @@ struct ControlBarView: View {
     }
 
     // MARK: - Console Sub-Controls
-
-    private func transportAndSpeedGroup(
-        compact: Bool,
-        showSlider: Bool,
-        showBpmPill: Bool,
-        sliderWidth: CGFloat? = nil,
-        playSize: CGFloat? = nil,
-        restartSize: CGFloat? = nil,
-        showSeparator: Bool = true
-    ) -> some View {
-        HStack(spacing: showSeparator ? (compact ? 5 : 7) : 4) {
-            transportButtons(
-                playSize: playSize ?? (compact ? 31 : 38),
-                restartSize: restartSize ?? (compact ? 26 : 32),
-                spacing: showSeparator ? (compact ? 4 : 5) : 3.5
-            )
-            if showSeparator {
-                verticalSeparator
-            }
-            speedControlPill(
-                compact: compact,
-                showSlider: showSlider,
-                showBpmPill: showBpmPill,
-                sliderWidth: sliderWidth ?? (compact ? 48 : 66)
-            )
-        }
-    }
 
     private var hasPlaylistControls: Bool {
         onPrevTrack != nil || onNextTrack != nil || onCyclePlayOrderMode != nil || onOpenPlaylist != nil
@@ -769,106 +718,62 @@ struct ControlBarView: View {
         }
     }
 
-    private func speedControlPill(
-        compact: Bool,
-        showSlider: Bool,
-        showBpmPill: Bool,
-        sliderWidth: CGFloat
-    ) -> some View {
-        HStack(spacing: compact ? 2.5 : 5) {
+    private func compactSpeedControlPill(compact: Bool) -> some View {
+        let btnSize: CGFloat = compact ? 17 : 20
+        let height: CGFloat = compact ? 27 : 31
+        let speedText = isDefaultTempo ? "1.0x" : String(format: "%.2fx", settings.tempoScale)
+
+        return HStack(spacing: compact ? 2 : 3.5) {
             Button {
                 HapticsManager.selection()
                 stepTempo(delta: -0.1)
             } label: {
                 Image(systemName: "minus")
-                    .font(.system(size: compact ? 9 : 9.5, weight: .bold))
+                    .font(.system(size: compact ? 8.5 : 9, weight: .bold))
                     .foregroundColor(theme.textSecondary)
-                    .frame(width: compact ? 18 : 22, height: compact ? 18 : 22)
+                    .frame(width: btnSize, height: btnSize)
                     .background(Circle().fill(theme.surfaceHover))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(isEnglish ? "Decrease Speed" : "减速")
 
-            if showSlider {
-                SlimGoldSlider(
-                    value: tempoBinding,
-                    range: 0.25...1.5,
-                    step: 0.05,
-                    isDark: theme.isDark
-                )
-                .frame(width: sliderWidth, height: compact ? 22 : 24)
-            } else {
-                Text(String(format: "%.2fx", settings.tempoScale))
-                    .font(PianoFont.mono(compact ? 9.5 : 11, weight: .semibold))
+            Button {
+                HapticsManager.selection()
+                onUpdateSettings { $0.tempoScale = 1.0 }
+            } label: {
+                Text(speedText)
+                    .font(PianoFont.mono(compact ? 9.5 : 10.5, weight: .semibold))
                     .foregroundColor(isDefaultTempo ? theme.textPrimary : theme.goldBright)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: compact ? 29 : 34)
             }
+            .buttonStyle(.plain)
+            .disabled(isDefaultTempo)
+            .accessibilityLabel(isEnglish ? "Reset speed to 1.0x" : "恢复原速")
 
             Button {
                 HapticsManager.selection()
                 stepTempo(delta: 0.1)
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: compact ? 9 : 9.5, weight: .bold))
+                    .font(.system(size: compact ? 8.5 : 9, weight: .bold))
                     .foregroundColor(theme.textSecondary)
-                    .frame(width: compact ? 18 : 22, height: compact ? 18 : 22)
+                    .frame(width: btnSize, height: btnSize)
                     .background(Circle().fill(theme.surfaceHover))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(isEnglish ? "Increase Speed" : "加速")
-
-            if showSlider {
-                Text(String(format: "%.2fx", settings.tempoScale))
-                    .font(PianoFont.mono(compact ? 9.5 : 11, weight: .semibold))
-                    .foregroundColor(isDefaultTempo ? theme.textPrimary : theme.goldBright)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-
-            Button {
-                HapticsManager.selection()
-                onUpdateSettings { $0.tempoScale = 1.0 }
-            } label: {
-                Text(isEnglish ? "1x" : "原速")
-                    .font(.system(size: compact ? 9.5 : 10.5, weight: .semibold))
-                    .foregroundColor(isDefaultTempo ? theme.textMuted : theme.goldBright)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, compact ? 4 : 6)
-                    .padding(.vertical, 2.5)
-                    .background(
-                        Capsule()
-                            .fill(isDefaultTempo ? theme.surfaceHover.opacity(0.6) : theme.goldSoft)
-                    )
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(isDefaultTempo ? theme.borderSubtle : theme.borderGold, lineWidth: 0.7)
-                    )
-            }
-            .buttonStyle(.plain)
-            .disabled(isDefaultTempo)
-
-            if showBpmPill {
-                Text("\(Int(snapshot.effectiveBpm.rounded())) BPM")
-                    .font(PianoFont.mono(compact ? 9.5 : 10.5, weight: .semibold))
-                    .foregroundColor(theme.gold)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(theme.goldSoft.opacity(0.75)))
-            }
         }
-        .padding(.horizontal, compact ? 4 : 8)
-        .frame(height: compact ? 29 : 34)
+        .padding(.horizontal, compact ? 4 : 6)
+        .frame(height: height)
         .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(theme.surfaceHover.opacity(0.55))
+            RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                .fill(isDefaultTempo ? theme.surfaceHover.opacity(0.55) : theme.goldSoft.opacity(0.45))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(theme.borderHairline, lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                .strokeBorder(isDefaultTempo ? theme.borderHairline : theme.borderGold.opacity(0.7), lineWidth: 0.8)
         )
     }
 

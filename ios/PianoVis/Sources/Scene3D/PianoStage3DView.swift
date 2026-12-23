@@ -590,6 +590,8 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private var lastAppliedLookAt = SIMD3<Float>(repeating: .nan)
     private var elapsedPlayTime: Float = 0
     private var lastSongId: String = ""
+    var currentLoadedSongId: String { lastSongId }
+    var currentWaterfallSongId: String { waterfallNode.currentSongId }
     private var lastMode: VisualMode?
     private var lastCameraPreset: CameraPreset?
     private var lastAppliedThemeDark: Bool?
@@ -1140,11 +1142,12 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         }
 
         let liveSnap = engine?.liveState.readRenderSnapshot()
-        let currentBeat = liveSnap?.interpolatedBeat() ?? 0
-        let isPlaying = liveSnap?.isPlaying ?? false
-        let activeNotes = liveSnap?.activeNotes ?? []
-        let allNotes = (liveSnap?.notes.isEmpty == false ? liveSnap!.notes : song.score.notes)
-        let pedalActive = (liveSnap?.pedalActive ?? false) || sync.manualPedal
+        let liveMatchesSong = (liveSnap?.songId == song.id)
+        let currentBeat = liveMatchesSong ? (liveSnap?.interpolatedBeat() ?? 0) : 0
+        let isPlaying = liveMatchesSong ? (liveSnap?.isPlaying ?? false) : false
+        let activeNotes = liveMatchesSong ? (liveSnap?.activeNotes ?? []) : []
+        let allNotes = (liveMatchesSong && liveSnap?.notes.isEmpty == false) ? liveSnap!.notes : song.score.notes
+        let pedalActive = (liveMatchesSong ? (liveSnap?.pedalActive ?? false) : false) || sync.manualPedal
 
         if isPlaying {
             elapsedPlayTime += dt

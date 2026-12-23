@@ -53,6 +53,9 @@ const FLAG_MULTIFRAME_ONLY = args.includes('--multiframe-only');
 const FLAG_JSON = args.includes('--json');
 const songArgIdx = args.indexOf('--song');
 const FILTER_SONG = songArgIdx >= 0 ? args[songArgIdx + 1] : null;
+const workersArgIdx = args.indexOf('--workers');
+const WORKERS_OVERRIDE =
+  workersArgIdx >= 0 ? Math.max(1, Number.parseInt(args[workersArgIdx + 1] || '1', 10) || 1) : null;
 const RUN_OFFLINE = !FLAG_LIVE_ONLY && !FLAG_MULTIFRAME_ONLY;
 const RUN_MULTIFRAME = !FLAG_LIVE_ONLY;
 const RUN_LIVE = FLAG_LIVE || FLAG_LIVE_ONLY;
@@ -3763,7 +3766,7 @@ async function runOfflineScan(C, bundlePath, leftNodes, rightNodes, bpmMap, prel
 // ---------------------------------------------------------------------------
 // Fast pure-Node full-catalog multi-frame jitter, convergence & fingering audit
 // ---------------------------------------------------------------------------
-async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null) {
+async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null, fileList = null) {
   const t0 = Date.now();
   const prevDoc = globalThis.document;
   if (typeof globalThis.document === 'undefined') {
@@ -3867,7 +3870,10 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null)
   // Stream all public/scores/*.json one-by-one so WeakMap caches GC promptly
   const scoresDir = path.join(ROOT, 'public/scores');
   function* iterSongs() {
-    for (const f of fs.readdirSync(scoresDir).filter((x) => x.endsWith('.json')).sort()) {
+    const names = Array.isArray(fileList)
+      ? fileList
+      : fs.readdirSync(scoresDir).filter((x) => x.endsWith('.json')).sort();
+    for (const f of names) {
       const id = f.slice(0, -5);
       if (FILTER_SONG && id !== FILTER_SONG) continue;
       const raw = JSON.parse(fs.readFileSync(path.join(scoresDir, f), 'utf8'));
@@ -4765,6 +4771,201 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null)
   };
 }
 
+function mergeMultiframeResults(partials, elapsedMs) {
+  let songsScanned = 0;
+  let totalProbes = 0;
+  let palmJitterReversals = 0;
+  let fingerJitterReversals = 0;
+  let maxOscAmp = 0;
+  let nonConvergingPausedFrames = 0;
+  let idleHandEncroach = 0;
+  let twoHandThumbCross = 0;
+  let idleThumbStretch = 0;
+  let idleSpanExcessive = 0;
+  let idleThumbIntoActiveHand = 0;
+  let idle25ClawCount = 0;
+  let idle25MaxPipDeg = 0;
+  let idle25MinTheta2Deg = 0;
+  let idle25StiffCount = 0;
+  let idle25MinPipDeg = 180;
+  let idle25MaxReachRatio = 0;
+  let badFingeringSmallIntervalOuter = 0;
+  let badFingeringWeak34OnThird = 0;
+  let badFingeringThumbOnBlack = 0;
+  let badFingeringIdleSqueeze = 0;
+  let sheetVsHandFingeringMismatch = 0;
+  let hanonThumbGapKeys = null;
+  let hanonLeftThumbX = null;
+  let hanonRightThumbX = null;
+  let hanonPassed = true;
+  let liveTwoHand3DCollisions = 0;
+  let liveTwoHandThumbCross = 0;
+  let liveReattackWhiplash = 0;
+  let maxLivePen = 0;
+  const liveCollisionSamples = [];
+  const liveWhiplashSamples = [];
+
+  for (const p of partials) {
+    songsScanned += p.songsScanned;
+    totalProbes += p.totalProbes;
+    palmJitterReversals += p.palmJitterReversals;
+    fingerJitterReversals += p.fingerJitterReversals;
+    if (p.maxOscAmp > maxOscAmp) maxOscAmp = p.maxOscAmp;
+    nonConvergingPausedFrames += p.nonConvergingPausedFrames;
+    idleHandEncroach += p.idleHandEncroach;
+    twoHandThumbCross += p.twoHandThumbCross;
+    idleThumbStretch += p.idleThumbStretch;
+    idleSpanExcessive += p.idleSpanExcessive;
+    idleThumbIntoActiveHand += p.idleThumbIntoActiveHand;
+    idle25ClawCount += p.idle25ClawCount;
+    if (p.idle25MaxPipDeg > idle25MaxPipDeg) idle25MaxPipDeg = p.idle25MaxPipDeg;
+    if (p.idle25MinTheta2Deg < idle25MinTheta2Deg) idle25MinTheta2Deg = p.idle25MinTheta2Deg;
+    idle25StiffCount += p.idle25StiffCount;
+    if (p.idle25MinPipDeg > 0 && p.idle25MinPipDeg < idle25MinPipDeg) {
+      idle25MinPipDeg = p.idle25MinPipDeg;
+    }
+    if (p.idle25MaxReachRatio > idle25MaxReachRatio) idle25MaxReachRatio = p.idle25MaxReachRatio;
+    badFingeringSmallIntervalOuter += p.badFingeringSmallIntervalOuter;
+    badFingeringWeak34OnThird += p.badFingeringWeak34OnThird;
+    badFingeringThumbOnBlack += p.badFingeringThumbOnBlack;
+    badFingeringIdleSqueeze += p.badFingeringIdleSqueeze;
+    sheetVsHandFingeringMismatch += p.sheetVsHandFingeringMismatch;
+    if (p.hanonThumbGapKeys !== null) {
+      hanonThumbGapKeys = p.hanonThumbGapKeys;
+      hanonLeftThumbX = p.hanonLeftThumbX;
+      hanonRightThumbX = p.hanonRightThumbX;
+      hanonPassed = hanonPassed && p.hanonPassed;
+    }
+    liveTwoHand3DCollisions += p.liveTwoHand3DCollisions;
+    liveTwoHandThumbCross += p.liveTwoHandThumbCross;
+    liveReattackWhiplash += p.liveReattackWhiplash;
+    if (p.maxLivePen > maxLivePen) maxLivePen = p.maxLivePen;
+    for (const s of p.liveCollisionSamples || []) {
+      if (liveCollisionSamples.length < 12) liveCollisionSamples.push(s);
+    }
+    for (const s of p.liveWhiplashSamples || []) {
+      if (liveWhiplashSamples.length < 12) liveWhiplashSamples.push(s);
+    }
+  }
+
+  return {
+    songsScanned,
+    totalProbes,
+    elapsedMs,
+    palmJitterReversals,
+    fingerJitterReversals,
+    maxOscAmp: +maxOscAmp.toFixed(4),
+    nonConvergingPausedFrames,
+    idleHandEncroach,
+    twoHandThumbCross,
+    idleThumbStretch,
+    idleSpanExcessive,
+    idleThumbIntoActiveHand,
+    idle25ClawCount,
+    idle25MaxPipDeg: +idle25MaxPipDeg.toFixed(1),
+    idle25MinTheta2Deg: +idle25MinTheta2Deg.toFixed(1),
+    idle25StiffCount,
+    idle25MinPipDeg: idle25MinPipDeg === 180 ? 0 : +idle25MinPipDeg.toFixed(1),
+    idle25MaxReachRatio: +idle25MaxReachRatio.toFixed(3),
+    badFingeringSmallIntervalOuter,
+    badFingeringWeak34OnThird,
+    badFingeringThumbOnBlack,
+    badFingeringIdleSqueeze,
+    sheetVsHandFingeringMismatch,
+    hanonThumbGapKeys,
+    hanonLeftThumbX,
+    hanonRightThumbX,
+    hanonPassed,
+    liveTwoHand3DCollisions,
+    liveTwoHandThumbCross,
+    liveReattackWhiplash,
+    maxLivePen: +maxLivePen.toFixed(3),
+    liveCollisionSamples,
+    liveWhiplashSamples,
+    passed:
+      palmJitterReversals === 0 &&
+      fingerJitterReversals === 0 &&
+      nonConvergingPausedFrames === 0 &&
+      idleHandEncroach === 0 &&
+      twoHandThumbCross === 0 &&
+      idleThumbStretch === 0 &&
+      idleSpanExcessive === 0 &&
+      idleThumbIntoActiveHand === 0 &&
+      idle25ClawCount === 0 &&
+      idle25StiffCount === 0 &&
+      badFingeringSmallIntervalOuter === 0 &&
+      badFingeringWeak34OnThird === 0 &&
+      badFingeringThumbOnBlack === 0 &&
+      badFingeringIdleSqueeze === 0 &&
+      sheetVsHandFingeringMismatch === 0 &&
+      liveTwoHand3DCollisions === 0 &&
+      liveTwoHandThumbCross === 0 &&
+      liveReattackWhiplash === 0 &&
+      hanonPassed,
+  };
+}
+
+async function runMultiframeWorker() {
+  const { bundlePath, C, files } = workerData;
+  const mod = await import('file:///' + bundlePath.replace(/\\/g, '/'));
+  const result = await runFullCatalogMultiFrameAndFingeringAudit(C, mod, files);
+  parentPort.postMessage({ type: 'done', result });
+}
+
+async function runFullCatalogMultiFrameParallel(C, bundlePath, preloadedMod = null) {
+  const t0 = Date.now();
+  const scoresDir = path.join(ROOT, 'public/scores');
+  const allFiles = fs
+    .readdirSync(scoresDir)
+    .filter((x) => x.endsWith('.json'))
+    .sort();
+  const avail =
+    typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
+  const numWorkers = WORKERS_OVERRIDE ?? Math.max(1, Math.min(avail || 2, 4));
+  if (FILTER_SONG || numWorkers <= 1 || allFiles.length <= 16) {
+    return runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod);
+  }
+
+  // Round-robin distribution balances large classical/etude scores evenly across shards
+  const buckets = Array.from({ length: numWorkers }, () => []);
+  for (let i = 0; i < allFiles.length; i++) {
+    buckets[i % numWorkers].push(allFiles[i]);
+  }
+
+  const partials = await Promise.all(
+    buckets.map(
+      (files) =>
+        new Promise((resolve, reject) => {
+          const w = new Worker(__filename, {
+            workerData: { kind: 'multiframe-audit', bundlePath, C, files },
+          });
+          let settled = false;
+          w.on('message', (msg) => {
+            if (msg?.type === 'done' && !settled) {
+              settled = true;
+              w.terminate().catch(() => {});
+              resolve(msg.result);
+            }
+          });
+          w.on('error', (err) => {
+            if (!settled) {
+              settled = true;
+              reject(err);
+            }
+          });
+          w.on('exit', (code) => {
+            if (!settled && code !== 0) {
+              settled = true;
+              reject(new Error(`Multiframe worker exited with code ${code}`));
+            }
+          });
+        }),
+    ),
+  );
+
+  return mergeMultiframeResults(partials, Date.now() - t0);
+}
+
 // ---------------------------------------------------------------------------
 // Live Playwright WebGL runtime probe (`--live`)
 // ---------------------------------------------------------------------------
@@ -5440,7 +5641,7 @@ async function main() {
   }
 
   if (RUN_MULTIFRAME) {
-    multiframe = await runFullCatalogMultiFrameAndFingeringAudit(C, sharedMod);
+    multiframe = await runFullCatalogMultiFrameParallel(C, sharedBundle.bundlePath, sharedMod);
     if (!FLAG_JSON) {
       console.log('\n--- Full-Catalog Multi-Frame (60Hz/165Hz) Jitter, Yield & Fingering Hygiene Audit ---');
       console.log(`Songs / probes scanned         : ${multiframe.songsScanned} songs / ${multiframe.totalProbes} probes (${multiframe.elapsedMs} ms)`);
@@ -5543,6 +5744,11 @@ if (isMainThread) {
 } else if (workerData?.kind === 'offline-audit') {
   runOfflineWorker().catch((err) => {
     console.error('[worker fatal]', err);
+    process.exit(2);
+  });
+} else if (workerData?.kind === 'multiframe-audit') {
+  runMultiframeWorker().catch((err) => {
+    console.error('[multiframe worker fatal]', err);
     process.exit(2);
   });
 }

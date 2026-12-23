@@ -20,12 +20,13 @@ concurrency:
 jobs:
   ci-offline-60hz:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 10
+          fetch-tags: true
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -36,12 +37,31 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run zero-tolerance CI gate
-        run: npm run ci:gate
+      - name: Run parallel offline unit, QA, 3D, build & dist checks
+        run: node scripts/run_ci_gate.mjs --skip-multiframe
+
+  ci-multiframe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run full-catalog multi-frame hand audit
+        run: node scripts/audit_hand_key_alignment.mjs --multiframe-only
 
   live-webgl-e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -56,31 +76,38 @@ jobs:
         run: npm ci
 
       - name: Build production dist
-        run: npm run build
+        run: npx vite build
+
+      - name: Detect preinstalled Chrome
+        id: detect-chrome
+        run: |
+          if [ -x /usr/bin/google-chrome ]; then
+            echo "chrome-path=/usr/bin/google-chrome" >> "$GITHUB_OUTPUT"
+            /usr/bin/google-chrome --version
+          else
+            echo "chrome-path=" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Chrome for headless WebGL
         id: setup-chrome
+        if: steps.detect-chrome.outputs.chrome-path == ''
         uses: browser-actions/setup-chrome@v2
         with:
           chrome-version: stable
 
       - name: Run headless Chrome CDP live WebGL E2E audit
         env:
-          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
+          CHROME_BIN: ${{ steps.detect-chrome.outputs.chrome-path || steps.setup-chrome.outputs.chrome-path }}
         run: |
           if [ "${{ inputs.full_webgl_e2e }}" = "true" ]; then
-            node scripts/audit_live_webgl.mjs --screenshots-on-fail --out-dir "${{ runner.temp }}/pianovis-live-webgl-e2e"
+            node scripts/audit_live_webgl.mjs --workers 2 --screenshots-on-fail --out-dir "${{ runner.temp }}/pianovis-live-webgl-e2e"
           else
             node scripts/audit_live_webgl.mjs \
+              --workers 2 \
               --songs "twinkle-twinkle-little-star,la-campanella,jiang-nan,someone-in-the-crowd,hanon-exercise-no-1" \
               --screenshots-on-fail \
               --out-dir "${{ runner.temp }}/pianovis-live-webgl-e2e"
           fi
-
-      - name: Run whole-site headless Chrome checks
-        env:
-          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
-        run: node scripts/audit_site_smoke.mjs
 
       - name: Upload live WebGL E2E summary
         if: always()
@@ -90,3 +117,44 @@ jobs:
           path: ${{ runner.temp }}/pianovis-live-webgl-e2e/summary.json
           retention-days: 7
           if-no-files-found: ignore
+
+  site-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production dist
+        run: npx vite build
+
+      - name: Detect preinstalled Chrome
+        id: detect-chrome
+        run: |
+          if [ -x /usr/bin/google-chrome ]; then
+            echo "chrome-path=/usr/bin/google-chrome" >> "$GITHUB_OUTPUT"
+            /usr/bin/google-chrome --version
+          else
+            echo "chrome-path=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Chrome for headless WebGL
+        id: setup-chrome
+        if: steps.detect-chrome.outputs.chrome-path == ''
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: stable
+
+      - name: Run whole-site headless Chrome checks
+        env:
+          CHROME_BIN: ${{ steps.detect-chrome.outputs.chrome-path || steps.setup-chrome.outputs.chrome-path }}
+        run: node scripts/audit_site_smoke.mjs

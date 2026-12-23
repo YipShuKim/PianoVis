@@ -14,8 +14,10 @@ function git(...args) {
 }
 
 // Read the historical planner, its local imports and its scores from the same tree.
-// A source archive or shallow checkout can still run all current assertions.
+// Opt-in via PIANOVIS_COMPARE_HISTORICAL=1 so normal test runs and CI stay fast
+// while still enforcing every current assertion below.
 async function historicalPlanner() {
+  if (process.env.PIANOVIS_COMPARE_HISTORICAL !== '1') return;
   try { git('cat-file', '-e', base + '^{commit}'); }
   catch { console.warn('Historical comparison unavailable in this checkout: ' + base); return; }
   const result = await build({

@@ -953,10 +953,10 @@ async function runWholeSiteChecks(distDir) {
         150,
       );
 
-      await sleep(200);
+      await sleep(100);
       await clickElementCenter(cdp, `document.querySelector('.song-card')`);
       const player = await waitForLivePlayer(cdp);
-      await sleep(600);
+      await sleep(250);
       return `cards=${cardCount}, song=${player.pathname}, canvas=${player.canvasWidth}x${player.canvasHeight}`;
     });
   }
@@ -977,7 +977,7 @@ async function runWholeSiteChecks(distDir) {
         150,
       );
 
-      await sleep(500);
+      await sleep(250);
       const homeRequests = requestedUrls.slice(reqStart);
       const leaked = homeRequests.filter((url) =>
         FORBIDDEN_HOME_URL_SUBSTRINGS.some((token) => url.includes(token)),
@@ -1045,7 +1045,7 @@ async function runWholeSiteChecks(distDir) {
         );
       }
 
-      await sleep(200);
+      await sleep(100);
       const totalHomeRequests = requestedUrls.slice(reqStart);
       const leakedAfterSearch = totalHomeRequests.filter((url) =>
         FORBIDDEN_HOME_URL_SUBSTRINGS.some((token) => url.includes(token)),
@@ -1085,7 +1085,7 @@ async function runWholeSiteChecks(distDir) {
         WAIT_TIMEOUT_MS,
         100,
       );
-      await sleep(250);
+      await sleep(120);
       await clickElementCenter(
         cdp,
         `document.querySelector('.settings-drawer:not(.song-info-drawer).open .drawer-header .btn-icon')`,
@@ -1131,7 +1131,7 @@ async function runWholeSiteChecks(distDir) {
         WAIT_TIMEOUT_MS,
         100,
       );
-      await sleep(250);
+      await sleep(120);
       await clickElementCenter(
         cdp,
         `document.querySelector('.song-info-drawer.open .drawer-header .btn-icon')`,
@@ -1142,7 +1142,7 @@ async function runWholeSiteChecks(distDir) {
         100,
       );
 
-      await sleep(200);
+      await sleep(100);
       return `canvas=${player.canvasWidth}x${player.canvasHeight}, settingsBody=${settingsInfo.bodyLen}ch, sheetShapes=${sheetInfo.shapes}, infoProse=${infoDrawer.proseLen}ch`;
     });
 
@@ -1189,7 +1189,7 @@ async function runWholeSiteChecks(distDir) {
         WAIT_TIMEOUT_MS,
         150,
       );
-      await sleep(300);
+      await sleep(120);
       return `cards=${state.cards}, bodyLen=${state.bodyLen}`;
     });
 

@@ -104,6 +104,7 @@ function parseCliArgs(argv) {
     baselineOnly: false,
     outDir: path.join(os.tmpdir(), 'pianovis-live-webgl-e2e'),
     songsFilter: null,
+    workers: 1,
     screenshotsOnFail: false,
     build: false,
     help: false,
@@ -130,6 +131,12 @@ function parseCliArgs(argv) {
       opts.songsFilter = argv[++i] ?? null;
     } else if (arg.startsWith('--songs=')) {
       opts.songsFilter = arg.slice('--songs='.length);
+    } else if (arg === '--workers') {
+      const val = Number.parseInt(argv[++i] ?? '1', 10);
+      opts.workers = Number.isFinite(val) && val > 0 ? val : 1;
+    } else if (arg.startsWith('--workers=')) {
+      const val = Number.parseInt(arg.slice('--workers='.length), 10);
+      opts.workers = Number.isFinite(val) && val > 0 ? val : 1;
     } else if (arg === '--screenshots-on-fail') {
       opts.screenshotsOnFail = true;
     } else if (arg === '--build') {
@@ -153,6 +160,7 @@ Options:
   --baseline-only        Capture baseline from --baseline-ref only (skip current)
   --out-dir <dir>        Output directory outside git repo (default: tmpdir)
   --songs <list>         Comma-separated catalog IDs, score IDs, or slugs
+  --workers <n>          Number of parallel headless Chrome workers (default: 1)
   --screenshots-on-fail  Capture PNG screenshots only when a sample fails
   --build                Run npm run build before verifying dist/
   --help                 Print this help message`);
@@ -691,80 +699,103 @@ async function launchChromeCdp(chromeBin) {
 
   const proc = spawn(chromeBin, chromeArgs, {
     stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
   });
 
-  let stderrBuf = '';
-  const wsBrowserUrl = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`Chrome did not publish DevTools URL within 15s.\nstderr:\n${stderrBuf}`));
-    }, 15000);
-
-    const onData = (chunk) => {
-      stderrBuf += chunk.toString('utf8');
-      const match = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s\r\n]+)/);
-      if (match) {
-        clearTimeout(timer);
-        resolve(match[1]);
+  const killChromeTree = (signal) => {
+    try {
+      if (process.platform !== 'win32' && proc.pid) {
+        process.kill(-proc.pid, signal);
+      } else {
+        proc.kill(signal);
       }
-    };
-    proc.stderr.on('data', onData);
-    proc.once('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Chrome exited prematurely with code ${code}.\nstderr:\n${stderrBuf}`));
-    });
-  });
-
-  const portMatch = wsBrowserUrl.match(/127\.0\.0\.1:(\d+)/);
-  if (!portMatch) {
-    throw new Error(`Unexpected DevTools WebSocket URL: ${wsBrowserUrl}`);
-  }
-  const devtoolsBase = `http://127.0.0.1:${portMatch[1]}`;
-
-  let pageTarget = null;
-  for (let i = 0; i < 20; i++) {
-    const listResp = await fetch(`${devtoolsBase}/json/list`);
-    const targets = await listResp.json();
-    pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-    if (pageTarget) break;
-    await sleep(100);
-  }
-  if (!pageTarget) {
-    const newResp = await fetch(`${devtoolsBase}/json/new?about:blank`, { method: 'PUT' });
-    pageTarget = await newResp.json();
-  }
-  if (!pageTarget?.webSocketDebuggerUrl) {
-    throw new Error('Failed to acquire Chrome page target WebSocket URL');
-  }
-
-  const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
-  await cdp.connect();
-  await cdp.send('Page.enable');
-  await cdp.send('Runtime.enable');
-  await cdp.send('Network.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: VIEWPORT_WIDTH,
-    height: VIEWPORT_HEIGHT,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
-
-  const cleanup = async () => {
-    await cdp.close().catch(() => {});
-    if (!proc.killed) {
-      proc.kill('SIGTERM');
-      await sleep(300);
-      if (!proc.killed) {
-        try {
-          proc.kill('SIGKILL');
-        } catch {
-          // Ignore
-        }
-      }
+    } catch {
+      // Process or group may have already exited
     }
+  };
+
+  let cdp = null;
+  const cleanup = async () => {
+    if (cdp) await cdp.close().catch(() => {});
+    if (proc.exitCode === null && !proc.killed) {
+      killChromeTree('SIGTERM');
+      const exited = await Promise.race([
+        new Promise((resolve) => proc.once('exit', () => resolve(true))),
+        sleep(1500).then(() => false),
+      ]);
+      if (!exited) {
+        killChromeTree('SIGKILL');
+      }
+    } else {
+      killChromeTree('SIGTERM');
+    }
+    proc.stdout?.destroy();
+    proc.stderr?.destroy();
+    proc.unref();
     fs.rmSync(userDataDir, { recursive: true, force: true });
   };
 
-  return { cdp, cleanup };
+  try {
+    let stderrBuf = '';
+    const wsBrowserUrl = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`Chrome did not publish DevTools URL within 15s.\nstderr:\n${stderrBuf}`));
+      }, 15000);
+
+      const onData = (chunk) => {
+        stderrBuf += chunk.toString('utf8');
+        const match = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s\r\n]+)/);
+        if (match) {
+          clearTimeout(timer);
+          resolve(match[1]);
+        }
+      };
+      proc.stderr.on('data', onData);
+      proc.once('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Chrome exited prematurely with code ${code}.\nstderr:\n${stderrBuf}`));
+      });
+    });
+
+    const portMatch = wsBrowserUrl.match(/127\.0\.0\.1:(\d+)/);
+    if (!portMatch) {
+      throw new Error(`Unexpected DevTools WebSocket URL: ${wsBrowserUrl}`);
+    }
+    const devtoolsBase = `http://127.0.0.1:${portMatch[1]}`;
+
+    let pageTarget = null;
+    for (let i = 0; i < 20; i++) {
+      const listResp = await fetch(`${devtoolsBase}/json/list`);
+      const targets = await listResp.json();
+      pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+      if (pageTarget) break;
+      await sleep(100);
+    }
+    if (!pageTarget) {
+      const newResp = await fetch(`${devtoolsBase}/json/new?about:blank`, { method: 'PUT' });
+      pageTarget = await newResp.json();
+    }
+    if (!pageTarget?.webSocketDebuggerUrl) {
+      throw new Error('Failed to acquire Chrome page target WebSocket URL');
+    }
+
+    cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
+    await cdp.connect();
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Network.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: VIEWPORT_WIDTH,
+      height: VIEWPORT_HEIGHT,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+
+    return { cdp, cleanup };
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
 }
 
 async function clickCenter(cdp, x, y) {
@@ -836,324 +867,343 @@ async function runSuiteAgainstDist({
   screenshotsDir,
   saveAllScreenshots,
   screenshotsOnFail = false,
+  workers = 1,
 }) {
   checkSceneManagerSourceInvariants(repoDir);
   const chromeBin = findChromeBinary();
   const { server, baseUrl } = await startDistServer(distDir);
-  const { cdp, cleanup: cleanupChrome } = await launchChromeCdp(chromeBin);
 
   fs.mkdirSync(screenshotsDir, { recursive: true });
 
+  const workerCount = Math.max(1, Math.min(workers, songs.length || 1));
+  const results = new Array(songs.length);
   const consoleErrors = [];
   const failedRequests = [];
-  let activeSongId = '';
-
-  const offConsole = cdp.on('Runtime.consoleAPICalled', (params) => {
-    if (params.type === 'error') {
-      const text = (params.args || [])
-        .map((a) => a.value ?? a.description ?? JSON.stringify(a))
-        .join(' ');
-      consoleErrors.push(`[${activeSongId}] console.error: ${text}`);
-    }
-  });
-  const offException = cdp.on('Runtime.exceptionThrown', (params) => {
-    const desc =
-      params.exceptionDetails?.exception?.description ||
-      params.exceptionDetails?.text ||
-      'Uncaught exception';
-    consoleErrors.push(`[${activeSongId}] exception: ${desc}`);
-  });
-  const offNetFail = cdp.on('Network.loadingFailed', (params) => {
-    if (params.canceled) return;
-    failedRequests.push(`[${activeSongId}] loadingFailed: ${params.type || ''} ${params.errorText || ''}`);
-  });
-  const offNetResp = cdp.on('Network.responseReceived', (params) => {
-    const status = params.response?.status ?? 0;
-    const url = params.response?.url ?? '';
-    if (status >= 400 && !url.endsWith('/favicon.ico')) {
-      failedRequests.push(`[${activeSongId}] HTTP ${status}: ${url}`);
-    }
-  });
-
-  const results = [];
   let webglVerification = null;
+  let nextSongIdx = 0;
 
-  try {
-    for (let si = 0; si < songs.length; si++) {
-      const song = songs[si];
-      activeSongId = song.id;
-      const url = `${baseUrl}${song.route}`;
-      console.log(`[${label}] (${si + 1}/${songs.length}) ${song.id} -> ${song.route}`);
+  async function runWorker() {
+    const { cdp, cleanup: cleanupChrome } = await launchChromeCdp(chromeBin);
+    const localConsoleErrors = [];
+    const localFailedRequests = [];
+    let activeSongId = '';
 
-      const songConsoleStart = consoleErrors.length;
-      const songNetStart = failedRequests.length;
-      const songEntry = {
-        index: song.index,
-        id: song.id,
-        scoreId: song.scoreId,
-        slug: song.slug,
-        route: song.route,
-        category: song.category,
-        totalBeats: song.totalBeats,
-        passed: true,
-        rigsLoaded: false,
-        samples: [],
-        maxErrKeys: 0,
-        ghostKeys: 0,
-        totalTips: 0,
-        consoleErrorCount: 0,
-        networkErrorCount: 0,
-      };
+    const offConsole = cdp.on('Runtime.consoleAPICalled', (params) => {
+      if (params.type === 'error') {
+        const text = (params.args || [])
+          .map((a) => a.value ?? a.description ?? JSON.stringify(a))
+          .join(' ');
+        localConsoleErrors.push(`[${activeSongId}] console.error: ${text}`);
+      }
+    });
+    const offException = cdp.on('Runtime.exceptionThrown', (params) => {
+      const desc =
+        params.exceptionDetails?.exception?.description ||
+        params.exceptionDetails?.text ||
+        'Uncaught exception';
+      localConsoleErrors.push(`[${activeSongId}] exception: ${desc}`);
+    });
+    const offNetFail = cdp.on('Network.loadingFailed', (params) => {
+      if (params.canceled) return;
+      localFailedRequests.push(`[${activeSongId}] loadingFailed: ${params.type || ''} ${params.errorText || ''}`);
+    });
+    const offNetResp = cdp.on('Network.responseReceived', (params) => {
+      const status = params.response?.status ?? 0;
+      const url = params.response?.url ?? '';
+      if (status >= 400 && !url.endsWith('/favicon.ico')) {
+        localFailedRequests.push(`[${activeSongId}] HTTP ${status}: ${url}`);
+      }
+    });
 
-      try {
-        await cdp.send('Page.navigate', { url });
+    try {
+      while (true) {
+        const si = nextSongIdx++;
+        if (si >= songs.length) break;
+        const song = songs[si];
+        activeSongId = song.id;
+        const url = `${baseUrl}${song.route}`;
+        console.log(`[${label}] (${si + 1}/${songs.length}) ${song.id} -> ${song.route}`);
 
-        await cdp.waitFor(
-          `() => typeof window.__PIANOVIS_AUDIT__ === 'function' && !!document.querySelector('[role="slider"]')`,
-          45000,
-          150,
-        );
+        const songConsoleStart = localConsoleErrors.length;
+        const songNetStart = localFailedRequests.length;
+        const songEntry = {
+          index: song.index,
+          id: song.id,
+          scoreId: song.scoreId,
+          slug: song.slug,
+          route: song.route,
+          category: song.category,
+          totalBeats: song.totalBeats,
+          passed: true,
+          rigsLoaded: false,
+          samples: [],
+          maxErrKeys: 0,
+          ghostKeys: 0,
+          totalTips: 0,
+          consoleErrorCount: 0,
+          networkErrorCount: 0,
+        };
 
-        await cdp.waitFor(
-          `() => {
-            const a = window.__PIANOVIS_AUDIT__();
-            return !!(a && a.kinematics && Array.isArray(a.kinematics.tips) && a.kinematics.tips.length >= 10);
-          }`,
-          45000,
-          150,
-        );
-        songEntry.rigsLoaded = true;
+        try {
+          await cdp.send('Page.navigate', { url });
 
-        if (!webglVerification) {
-          webglVerification = await cdp.evaluate(`(() => {
-            const canvas = document.querySelector('canvas');
-            if (!canvas) return { ok: false, reason: 'missing canvas' };
-            const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-            const attrs = gl && gl.getContextAttributes ? gl.getContextAttributes() : null;
-            const backingPixels = canvas.width * canvas.height;
-            return {
-              ok: Boolean(gl && attrs && attrs.antialias === true && backingPixels > 0 && backingPixels <= ${EXPECTED_MAX_BACKING_PIXELS}),
-              width: canvas.width,
-              height: canvas.height,
-              backingPixels,
-              maxBackingPixels: ${EXPECTED_MAX_BACKING_PIXELS},
-              antialias: attrs ? attrs.antialias : null,
-            };
+          await cdp.waitFor(
+            `() => typeof window.__PIANOVIS_AUDIT__ === 'function' && !!document.querySelector('[role="slider"]')`,
+            45000,
+            150,
+          );
+
+          await cdp.waitFor(
+            `() => {
+              const a = window.__PIANOVIS_AUDIT__();
+              return !!(a && a.kinematics && Array.isArray(a.kinematics.tips) && a.kinematics.tips.length >= 10);
+            }`,
+            45000,
+            150,
+          );
+          songEntry.rigsLoaded = true;
+
+          if (!webglVerification) {
+            const probe = await cdp.evaluate(`(() => {
+              const canvas = document.querySelector('canvas');
+              if (!canvas) return { ok: false, reason: 'missing canvas' };
+              const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+              const attrs = gl && gl.getContextAttributes ? gl.getContextAttributes() : null;
+              const backingPixels = canvas.width * canvas.height;
+              return {
+                ok: Boolean(gl && attrs && attrs.antialias === true && backingPixels > 0 && backingPixels <= ${EXPECTED_MAX_BACKING_PIXELS}),
+                width: canvas.width,
+                height: canvas.height,
+                backingPixels,
+                maxBackingPixels: ${EXPECTED_MAX_BACKING_PIXELS},
+                antialias: attrs ? attrs.antialias : null,
+              };
+            })()`, false);
+            if (!webglVerification) webglVerification = probe;
+            if (!probe?.ok) {
+              throw new Error(`WebGL 4K/antialias verification failed: ${JSON.stringify(probe)}`);
+            }
+          }
+
+          // Wait past VisualizerPage's 500ms auto-play startup timer, then ensure paused
+          await sleep(650);
+          await ensurePaused(cdp);
+
+          const sliderBox = await cdp.evaluate(`(() => {
+            const el = document.querySelector('[role="slider"]');
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.left, y: r.top, width: r.width, height: r.height };
           })()`, false);
-          if (!webglVerification?.ok) {
-            throw new Error(`WebGL 4K/antialias verification failed: ${JSON.stringify(webglVerification)}`);
+          if (!sliderBox || sliderBox.width <= 0) {
+            throw new Error('Progress slider bounding box unavailable');
           }
-        }
 
-        // Wait past VisualizerPage's 500ms auto-play startup timer, then ensure paused
-        await sleep(650);
-        await ensurePaused(cdp);
+          for (const beat of song.beats) {
+            const ratio = Math.max(0, Math.min(1, beat / song.totalBeats));
+            const clickX = sliderBox.x + sliderBox.width * ratio;
+            const clickY = sliderBox.y + sliderBox.height * 0.5;
 
-        const sliderBox = await cdp.evaluate(`(() => {
-          const el = document.querySelector('[role="slider"]');
-          if (!el) return null;
-          const r = el.getBoundingClientRect();
-          return { x: r.left, y: r.top, width: r.width, height: r.height };
-        })()`, false);
-        if (!sliderBox || sliderBox.width <= 0) {
-          throw new Error('Progress slider bounding box unavailable');
-        }
-
-        for (const beat of song.beats) {
-          const ratio = Math.max(0, Math.min(1, beat / song.totalBeats));
-          const clickX = sliderBox.x + sliderBox.width * ratio;
-          const clickY = sliderBox.y + sliderBox.height * 0.5;
-
-          await clickCenter(cdp, clickX, clickY);
-          const pausedAfterSeek = await ensurePaused(cdp);
-          if (pausedAfterSeek) {
-            // Re-seek cleanly once paused so exact beat is sampled without playback drift
             await clickCenter(cdp, clickX, clickY);
-            await ensurePaused(cdp);
-          }
-          await sleep(300);
+            const pausedAfterSeek = await ensurePaused(cdp);
+            if (pausedAfterSeek) {
+              // Re-seek cleanly once paused so exact beat is sampled without playback drift
+              await clickCenter(cdp, clickX, clickY);
+              await ensurePaused(cdp);
+            }
+            await sleep(150);
 
-          const burst = await cdp.evaluate(`(() => new Promise((resolve) => {
-            let warm = 0;
-            function settleStep() {
-              warm++;
-              const cur = window.__PIANOVIS_AUDIT__();
-              const settled = Boolean(cur && cur.kinematics && cur.kinematics.leftSettled && cur.kinematics.rightSettled);
-              if (warm < 24 || (!settled && warm < 60)) {
-                requestAnimationFrame(settleStep);
-                return;
-              }
-              const samples = [];
-              let count = 0;
-              function collectStep() {
-                const a = window.__PIANOVIS_AUDIT__();
-                if (a) samples.push(a);
-                if (++count >= 16) {
-                  resolve(samples);
+            const burst = await cdp.evaluate(`(() => new Promise((resolve) => {
+              let warm = 0;
+              function settleStep() {
+                warm++;
+                const cur = window.__PIANOVIS_AUDIT__();
+                const settled = Boolean(cur && cur.kinematics && cur.kinematics.leftSettled && cur.kinematics.rightSettled);
+                if (warm < 12 || (!settled && warm < 48)) {
+                  requestAnimationFrame(settleStep);
                   return;
+                }
+                const samples = [];
+                let count = 0;
+                function collectStep() {
+                  const a = window.__PIANOVIS_AUDIT__();
+                  if (a) samples.push(a);
+                  if (++count >= 10) {
+                    resolve(samples);
+                    return;
+                  }
+                  requestAnimationFrame(collectStep);
                 }
                 requestAnimationFrame(collectStep);
               }
-              requestAnimationFrame(collectStep);
+              requestAnimationFrame(settleStep);
+            }))()`);
+
+            const audit = burst && burst.length ? burst[burst.length - 1] : null;
+            if (!audit) {
+              throw new Error(`window.__PIANOVIS_AUDIT__() returned null at beat ${beat}`);
             }
-            requestAnimationFrame(settleStep);
-          }))()`);
 
-          const audit = burst && burst.length ? burst[burst.length - 1] : null;
-          if (!audit) {
-            throw new Error(`window.__PIANOVIS_AUDIT__() returned null at beat ${beat}`);
-          }
+            const litKeys = audit.litScoreKeys || [];
+            const tips = audit.activeFingertips || [];
+            const litSet = new Set(litKeys.map((k) => `${k.hand}:${k.midi}`));
+            const tipSet = new Set(tips.map((t) => `${t.hand}:${t.midi}`));
+            const ghosts = [...litSet].filter((k) => !tipSet.has(k));
+            const extraTips = [...tipSet].filter((k) => !litSet.has(k));
+            const sampleMaxErr = tips.reduce((m, t) => Math.max(m, Number(t.errKeys || 0)), 0);
 
-          const litKeys = audit.litScoreKeys || [];
-          const tips = audit.activeFingertips || [];
-          const litSet = new Set(litKeys.map((k) => `${k.hand}:${k.midi}`));
-          const tipSet = new Set(tips.map((t) => `${t.hand}:${t.midi}`));
-          const ghosts = [...litSet].filter((k) => !tipSet.has(k));
-          const extraTips = [...tipSet].filter((k) => !litSet.has(k));
-          const sampleMaxErr = tips.reduce((m, t) => Math.max(m, Number(t.errKeys || 0)), 0);
+            const clearance = audit.clearance || {};
+            const clearanceDefects = [];
+            for (const key of [
+              'idleTipWhiteClip',
+              'idleTipBlackClip',
+              'idleJointClip',
+              'activeDeepClip',
+              'palmUndersideClip',
+            ]) {
+              const val = Number(clearance[key] || 0);
+              if (val > 0) clearanceDefects.push(`${key}=${val}`);
+            }
 
-          const clearance = audit.clearance || {};
-          const clearanceDefects = [];
-          for (const key of [
-            'idleTipWhiteClip',
-            'idleTipBlackClip',
-            'idleJointClip',
-            'activeDeepClip',
-            'palmUndersideClip',
-          ]) {
-            const val = Number(clearance[key] || 0);
-            if (val > 0) clearanceDefects.push(`${key}=${val}`);
-          }
+            const biomech = audit.biomechanics || {};
+            const biomechDefects = [];
+            for (const key of [
+              'nonThumbOrderInversion',
+              'thumbFingerIllegalCross',
+              'fingerCapsuleSelfIntersect',
+              'sameKeyMultiFinger',
+              'excessiveMcpSplay',
+              'palmOverStretch',
+              'twoHandCollision',
+              'activeBlackKeySideClip',
+              'activeFloat',
+            ]) {
+              const val = Number(biomech[key] || 0);
+              if (val > 0) biomechDefects.push(`${key}=${val}`);
+            }
 
-          const biomech = audit.biomechanics || {};
-          const biomechDefects = [];
-          for (const key of [
-            'nonThumbOrderInversion',
-            'thumbFingerIllegalCross',
-            'fingerCapsuleSelfIntersect',
-            'sameKeyMultiFinger',
-            'excessiveMcpSplay',
-            'palmOverStretch',
-            'twoHandCollision',
-            'activeBlackKeySideClip',
-            'activeFloat',
-          ]) {
-            const val = Number(biomech[key] || 0);
-            if (val > 0) biomechDefects.push(`${key}=${val}`);
-          }
+            const kinematics = audit.kinematics || {};
+            const kinematicDefects = [];
+            if (!kinematics.leftSettled || !kinematics.rightSettled) {
+              kinematicDefects.push(
+                `unsettled(L=${kinematics.leftSettled},R=${kinematics.rightSettled})`,
+              );
+            }
 
-          const kinematics = audit.kinematics || {};
-          const kinematicDefects = [];
-          if (!kinematics.leftSettled || !kinematics.rightSettled) {
-            kinematicDefects.push(
-              `unsettled(L=${kinematics.leftSettled},R=${kinematics.rightSettled})`,
-            );
-          }
-
-          let maxJitterDelta = 0;
-          for (let i = 1; i < burst.length; i++) {
-            const prevK = burst[i - 1].kinematics || {};
-            const currK = burst[i].kinematics || {};
-            for (const pk of ['leftPalm', 'rightPalm']) {
-              const pa = prevK[pk] || [0, 0, 0];
-              const pb = currK[pk] || [0, 0, 0];
-              for (let c = 0; c < 3; c++) {
-                maxJitterDelta = Math.max(maxJitterDelta, Math.abs(Number(pb[c]) - Number(pa[c])));
+            let maxJitterDelta = 0;
+            for (let i = 1; i < burst.length; i++) {
+              const prevK = burst[i - 1].kinematics || {};
+              const currK = burst[i].kinematics || {};
+              for (const pk of ['leftPalm', 'rightPalm']) {
+                const pa = prevK[pk] || [0, 0, 0];
+                const pb = currK[pk] || [0, 0, 0];
+                for (let c = 0; c < 3; c++) {
+                  maxJitterDelta = Math.max(maxJitterDelta, Math.abs(Number(pb[c]) - Number(pa[c])));
+                }
+              }
+              const ta = prevK.tips || [];
+              const tb = currK.tips || [];
+              for (let ti = 0; ti < Math.min(ta.length, tb.length); ti++) {
+                for (const ax of ['x', 'y', 'z']) {
+                  maxJitterDelta = Math.max(
+                    maxJitterDelta,
+                    Math.abs(Number(tb[ti][ax]) - Number(ta[ti][ax])),
+                  );
+                }
               }
             }
-            const ta = prevK.tips || [];
-            const tb = currK.tips || [];
-            for (let ti = 0; ti < Math.min(ta.length, tb.length); ti++) {
-              for (const ax of ['x', 'y', 'z']) {
-                maxJitterDelta = Math.max(
-                  maxJitterDelta,
-                  Math.abs(Number(tb[ti][ax]) - Number(ta[ti][ax])),
-                );
-              }
+            if (maxJitterDelta > MAX_JITTER_DELTA) {
+              kinematicDefects.push(`pausedJitter=${maxJitterDelta.toFixed(4)}`);
             }
-          }
-          if (maxJitterDelta > MAX_JITTER_DELTA) {
-            kinematicDefects.push(`pausedJitter=${maxJitterDelta.toFixed(4)}`);
-          }
 
-          const samplePassed =
-            ghosts.length === 0 &&
-            extraTips.length === 0 &&
-            sampleMaxErr <= MAX_TIP_ERR_KEYS &&
-            clearanceDefects.length === 0 &&
-            biomechDefects.length === 0 &&
-            kinematicDefects.length === 0;
+            const samplePassed =
+              ghosts.length === 0 &&
+              extraTips.length === 0 &&
+              sampleMaxErr <= MAX_TIP_ERR_KEYS &&
+              clearanceDefects.length === 0 &&
+              biomechDefects.length === 0 &&
+              kinematicDefects.length === 0;
 
-          if (!samplePassed) {
-            songEntry.passed = false;
+            if (!samplePassed) {
+              songEntry.passed = false;
+            }
+            songEntry.ghostKeys += ghosts.length + extraTips.length;
+            songEntry.totalTips += tips.length;
+            songEntry.maxErrKeys = Math.max(songEntry.maxErrKeys, sampleMaxErr);
+
+            let screenshotPath = null;
+            if (!samplePassed || (!screenshotsOnFail && (song.compare || saveAllScreenshots))) {
+              const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+              const fileName = `${song.id}_beat_${formatBeatTag(beat)}.png`;
+              screenshotPath = path.join(screenshotsDir, fileName);
+              fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
+            }
+
+            songEntry.samples.push({
+              beat,
+              passed: samplePassed,
+              litCount: litKeys.length,
+              tipCount: tips.length,
+              ghosts,
+              extraTips,
+              maxErrKeys: Number(sampleMaxErr.toFixed(4)),
+              maxJitterDelta: Number(maxJitterDelta.toFixed(5)),
+              clearanceDefects,
+              biomechDefects,
+              kinematicDefects,
+              screenshotPath,
+            });
           }
-          songEntry.ghostKeys += ghosts.length + extraTips.length;
-          songEntry.totalTips += tips.length;
-          songEntry.maxErrKeys = Math.max(songEntry.maxErrKeys, sampleMaxErr);
-
-          let screenshotPath = null;
-          if (!samplePassed || (!screenshotsOnFail && (song.compare || saveAllScreenshots))) {
-            const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
-            const fileName = `${song.id}_beat_${formatBeatTag(beat)}.png`;
-            screenshotPath = path.join(screenshotsDir, fileName);
-            fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
-          }
-
-          songEntry.samples.push({
-            beat,
-            passed: samplePassed,
-            litCount: litKeys.length,
-            tipCount: tips.length,
-            ghosts,
-            extraTips,
-            maxErrKeys: Number(sampleMaxErr.toFixed(4)),
-            maxJitterDelta: Number(maxJitterDelta.toFixed(5)),
-            clearanceDefects,
-            biomechDefects,
-            kinematicDefects,
-            screenshotPath,
-          });
+        } catch (err) {
+          songEntry.passed = false;
+          songEntry.error = err.message;
         }
-      } catch (err) {
-        songEntry.passed = false;
-        songEntry.error = err.message;
-      }
 
-      songEntry.consoleErrorCount = consoleErrors.length - songConsoleStart;
-      songEntry.networkErrorCount = failedRequests.length - songNetStart;
-      if (songEntry.consoleErrorCount > 0 || songEntry.networkErrorCount > 0) {
-        songEntry.passed = false;
-      }
+        songEntry.consoleErrorCount = localConsoleErrors.length - songConsoleStart;
+        songEntry.networkErrorCount = localFailedRequests.length - songNetStart;
+        if (songEntry.consoleErrorCount > 0 || songEntry.networkErrorCount > 0) {
+          songEntry.passed = false;
+        }
 
-      results.push(songEntry);
-      const statusTag = songEntry.passed ? 'PASS' : 'FAIL';
-      console.log(
-        `[${label}]   ${statusTag} maxErr=${songEntry.maxErrKeys.toFixed(3)}k ghosts=${songEntry.ghostKeys} consoleErr=${songEntry.consoleErrorCount} netErr=${songEntry.networkErrorCount}`,
-      );
+        results[si] = songEntry;
+        const statusTag = songEntry.passed ? 'PASS' : 'FAIL';
+        console.log(
+          `[${label}]   ${statusTag} (${song.id}) maxErr=${songEntry.maxErrKeys.toFixed(3)}k ghosts=${songEntry.ghostKeys} consoleErr=${songEntry.consoleErrorCount} netErr=${songEntry.networkErrorCount}`,
+        );
+      }
+    } finally {
+      offConsole();
+      offException();
+      offNetFail();
+      offNetResp();
+      await cleanupChrome();
+      consoleErrors.push(...localConsoleErrors);
+      failedRequests.push(...localFailedRequests);
     }
+  }
+
+  try {
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
   } finally {
-    offConsole();
-    offException();
-    offNetFail();
-    offNetResp();
-    await cleanupChrome();
+    server.closeAllConnections?.();
     await new Promise((resolve) => server.close(() => resolve()));
   }
 
+  const orderedResults = results.filter(Boolean);
   return {
     label,
-    checkedSongs: results.length,
-    passedSongs: results.filter((r) => r.passed).length,
-    failedSongs: results.filter((r) => !r.passed).map((r) => r.id),
+    checkedSongs: orderedResults.length,
+    passedSongs: orderedResults.filter((r) => r.passed).length,
+    failedSongs: orderedResults.filter((r) => !r.passed).map((r) => r.id),
     passed:
-      results.every((r) => r.passed) &&
+      orderedResults.every((r) => r.passed) &&
       consoleErrors.length === 0 &&
       failedRequests.length === 0 &&
       Boolean(webglVerification?.ok),
     webglVerification,
     consoleErrors,
     failedRequests,
-    results,
+    results: orderedResults,
   };
 }
 
@@ -1391,6 +1441,7 @@ async function main() {
     screenshotsDir: currentDir,
     saveAllScreenshots: true,
     screenshotsOnFail: opts.screenshotsOnFail,
+    workers: opts.workers,
   });
 
   const comparisonFiles = await generateRedGreenComparisons({

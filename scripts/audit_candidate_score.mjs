@@ -84,14 +84,6 @@ const COPY_TECH_LEAK_PATTERNS = [
 const CJK_REGEX = /[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/;
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-const BUILTIN_IDS = new Set([
-  'jingle-bells',
-  'happy-birthday',
-  'happy-new-year',
-  'ode-to-joy',
-  'two-tigers',
-]);
-
 // Constants synced with src/utils/handReach.ts & scripts/qa_check.mjs
 const SIMUL_BEAT_EPS = 0.05;
 const OVERLAP_BEAT_EPS = 1e-6;
@@ -163,7 +155,7 @@ async function getRuntimeHelpers() {
 let cachedExistingRegistry = null;
 export function loadExistingRegistry() {
   if (cachedExistingRegistry) return cachedExistingRegistry;
-  const existingIds = new Set(BUILTIN_IDS);
+  const existingIds = new Set();
   const existingSlugs = new Map(); // slug -> id
   const idToSlug = new Map();
 

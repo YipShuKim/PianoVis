@@ -5983,7 +5983,6 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
       `export { TranslucentHands3D, planDisplaySongForHands } from '${rootPosix}/src/scene/TranslucentHands3D.ts';`,
       `export { getCachedKeySpec } from '${rootPosix}/src/scene/PianoKeyboard3D.ts';`,
       `export { WHITE_KEY_PITCH, WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z } from '${rootPosix}/src/utils/musicTheory.ts';`,
-      `export { SONGS } from '${rootPosix}/src/data/songs/index.ts';`,
       `export { assignRolledVoices } from '${rootPosix}/src/utils/handReach.ts';`,
     ].join('\n'),
   );
@@ -6016,7 +6015,6 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
     KEY_BACK_Z,
     BLACK_KEY_DEPTH,
     KEY_FRONT_Z,
-    SONGS,
     assignRolledVoices,
   } = mod;
   TranslucentHands3D.prototype.loadHandGLB = () => {};
@@ -6071,19 +6069,11 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C) {
   const sheetUsesPlanned =
     visSrc.includes('planDisplaySongForHands(') && /<SheetMusicView[\s\S]{0,120}song=\{sheetDisplaySong\}/.test(visSrc);
 
-  // Load all builtin songs + all public/scores/*.json
+  // Load all public/scores/*.json
   const songs = [];
-  const seen = new Set();
-  for (const s of SONGS) {
-    if (!s?.notes?.length) continue;
-    if (FILTER_SONG && s.id !== FILTER_SONG) continue;
-    songs.push({ ...s, notes: assignRolledVoices(s.notes) });
-    seen.add(s.id);
-  }
   const scoresDir = path.join(ROOT, 'public/scores');
   for (const f of fs.readdirSync(scoresDir).filter((x) => x.endsWith('.json')).sort()) {
     const id = f.slice(0, -5);
-    if (seen.has(id)) continue;
     if (FILTER_SONG && id !== FILTER_SONG) continue;
     const raw = JSON.parse(fs.readFileSync(path.join(scoresDir, f), 'utf8'));
     if (!raw.notes?.length) continue;

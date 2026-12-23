@@ -44,7 +44,7 @@ PianoVis iOS 应用面向 **iPhone、iPhone Duo 与 iPad**（iOS 16.0+），基�
 - **半透明水晶双手与自然指法**：内置纯 Swift glTF 2.0 解析器加载双手关节模型（`left.glb` / `right.glb`），配合菲涅尔水晶玻璃材质与实时运动学求解，左右手分色呈现 1–5 指按压、手腕过渡与跨手避让，不遮挡琴键音名。
 - **瀑布流与 GPU 瓦片缓存五线谱**：一键切换 3D 落下瀑布流与上谱下琴同步分屏的五线谱大谱表。五线谱按 8 拍切分静态瓦片并后台预热，配合 `CADisplayLink` 高刷平滑平移（启用 `CADisableMinimumFrameDurationOnPhone = true`），支持点击或拖动任意小节跳转，并标注指法、唱名、音名、简谱与力度记号。
 - **64 复音钢琴引擎与共振峰唱名跟唱**：基于 `AVAudioEngine` / `AVAudioSourceNode` 实时合成 30 个 Salamander Grand Piano 采样与音乐厅混响，内置木鱼强弱拍节拍器与三踏板架；SolfeSinger 谐波人声音色库仅跟唱主旋律单音，支持「固定调 / 首调」切换与独立音量调节。切至后台时自动挂起音频引擎并在返回前台后恢复。
-- **1,579 首分级曲库与多维筛选**：内置 5 首启蒙乐曲与 1,574 份乐谱（覆盖 **启蒙 115 / 练习曲 482 / 古典 447 / 现代 56 / 影视 108 / 流行 371**），每首配备钢琴卷帘封面预览、1–10 级难度分级、热度加本地播放次数加权排序、调号与分类筛选及拼音搜索。
+- **1,571 首分级曲库与多维筛选**：全库 1,571 首乐谱统一打包进单一 SQLite 曲库（覆盖 **启蒙 108 / 练习曲 481 / 古典 447 / 现代 56 / 影视 108 / 流行 371**），每首配备钢琴卷帘封面预览、1–10 级难度分级、热度加本地播放次数加权排序、调号与分类筛选及拼音搜索。
 - **隐私友好与零联网运行**：不链接 `WebKit`、`CFNetwork`、`Network` 等网络框架，无登录、无统计追踪、无广告；界面语言、主题、练习偏好与本地播放计数仅保存在设备 `UserDefaults` 中。
 
 ---
@@ -82,7 +82,7 @@ PianoVis iOS 应用面向 **iPhone、iPhone Duo 与 iPad**（iOS 16.0+），基�
 
 所有曲谱、封面预览、音频采样与三维手模均在构建前通过 `ios/scripts/export_native_resources.mjs` 导出至 `ios/PianoVis/Resources/NativeData/`（该生成目录已在 `.gitignore` 中排除，不纳入 Git 仓库）：
 
-- **`pianovis.sqlite`（`25.3 MB`）**：单一只读 SQLite 数据库，汇总全部 `1,579` 首曲目元数据、封面预览波形二进制包（`song_previews_v1`）与 `deflate-raw` 压缩乐谱正文（`193.12 MB` 原始 JSON 压缩至 `16.19 MB`，压缩率 `91.6%`）。
+- **`pianovis.sqlite`（`25.3 MB`）**：单一只读 SQLite 数据库，汇总全部 `1,571` 首曲目元数据、封面预览波形二进制包（`song_previews_v1`）与 `deflate-raw` 压缩乐谱正文。
 - **`audio/`（`2.3 MB`）**：30 个 Salamander Grand Piano MP3 采样与 SolfeSinger 谐波人声音色库 `voice-bank.json`。
 - **`models/`（`188 KB`）**：`left.glb` 与 `right.glb` 三维水晶双手模型。
 

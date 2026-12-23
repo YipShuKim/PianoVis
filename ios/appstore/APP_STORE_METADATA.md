@@ -79,7 +79,7 @@ PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可�
   内置开源 SolfeSinger 谐波人声音色库（MIT）与共振峰合成器，仅跟唱主旋律单音而不叠唱和弦，支持「首调 / 固定调」自由切换、独立人声音量调节以及瀑布流上方唱音歌词栏显示，辅助视唱与旋律记忆。
 
 • 1,355 首分级曲库
-  全库共收录 1,355 首经人体工学跨度与指法校验的完整曲目（含 5 首内置启蒙乐曲与 1,350 份本地乐谱 JSON，总计超过 150 万个音符事件），覆盖 1–10 级难度分级：
+  全库共收录 1,571 首经人体工学跨度与指法校验的完整曲目（统一本地曲库，总计超过 150 万个音符事件），覆盖 1–10 级难度分级：
   - 启蒙音乐（78 首）：欢乐颂、生日快乐、小星星十二段变奏曲、绿袖子、奇异恩典、经典童谣与民谣
   - 练习曲（420 首）：拜厄 Op.101（108 首齐全）、车尔尼 Op.599（100 首齐全）/ 821 / 840 / 849 / 299（共 158 首）、哈农（43 首）、布格缪勒 Op.100 / 109（31 首）、克莱门蒂（18 首）、库劳（3 首）与巴赫 / 亨德尔练习（59 首）
   - 古典音乐（366 首）：巴赫《平均律键盘曲集》第一、二册全套（48 首）、肖邦练习曲 Op.10 / Op.25 与前奏曲 Op.28 全套、舒曼《童年情景》Op.15 全套、柴可夫斯基《四季》、贝多芬、莫扎特、李斯特、拉赫玛尼诺夫、德彪西、拉威尔、萨蒂等经典名作
@@ -159,7 +159,7 @@ HIGHLIGHTS
   Uses the bundled SolfeSinger voice bank (MIT) and a real-time formant synthesizer. Sings only the lead melody line (never chords), supports Movable Do and Fixed Do, offers independent vocal volume, and shows a live solfege bar above the stage.
 
 • 1,355 Graded Piano Pieces
-  Browse 1,355 bundled pieces (5 built-in starter arrangements + 1,350 local JSON scores, over 1.5M notes total), calibrated across Grades 1–10:
+  Browse 1,571 bundled pieces (all stored uniformly in the local score database, over 1.5M notes total), calibrated across Grades 1–10:
   - Beginner (78): Ode to Joy, Happy Birthday, Twinkle Variations, Greensleeves, Amazing Grace, folk songs, and starter melodies
   - Etudes (420): Beyer Op. 101 (all 108), Czerny Op. 599 (all 100) / 821 / 840 / 849 / 299 (158 total), Hanon (43), Burgmüller Op. 100 & 109 (31), Clementi (18), Kuhlau (3), and Bach/Handel studies (59)
   - Classical (366): Complete Bach Well-Tempered Clavier Books I & II (48), Chopin Etudes Op. 10 & 25 and Preludes Op. 28, Schumann Scenes from Childhood Op. 15, Tchaikovsky The Seasons, plus works by Beethoven, Mozart, Liszt, Rachmaninoff, Debussy, Ravel, Satie, and more

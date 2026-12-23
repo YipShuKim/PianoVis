@@ -45,7 +45,6 @@ function copyDirectoryFiles(srcDir, dstDir, filterFn) {
 async function loadTypeScriptDataModules() {
   const entrySource = `
     export { SONG_CATALOG } from './src/data/songCatalog.ts';
-    export { SONGS } from './src/data/songs/index.ts';
     export { SONG_META_EN } from './src/data/songMetaEn.ts';
     export { getSongPopularity, extractDisplayArtist } from './src/data/songPopularity.ts';
     export { formatComposerForLang, translateOriginalLangToEn } from './src/data/songMetaEnLoader.ts';
@@ -405,7 +404,6 @@ async function main() {
   const startedAt = Date.now();
   const {
     SONG_CATALOG,
-    SONGS,
     SONG_META_EN,
     getSongPopularity,
     extractDisplayArtist,
@@ -437,12 +435,9 @@ async function main() {
     scoreById.set(item.id, item.score);
   });
 
-  // 2. Build catalog entries and collect + compress all scores (public + built-in)
-  const builtinById = new Map(SONGS.map((song) => [song.id, song]));
+  // 2. Build catalog entries and collect + compress all scores uniformly from public/scores/*.json
   const catalogEntries = [];
   const scoreRows = [];
-  let diskScoresCount = 0;
-  let builtinScoresCount = 0;
   let totalRawScoreBytes = 0;
   let totalCompressedScoreBytes = 0;
 
@@ -452,29 +447,11 @@ async function main() {
     const scoreStem = scoreStemFromFile(scoreFile);
     const srcScorePath = path.join(publicScoresDir, path.basename(scoreFile));
 
-    let rawJsonString;
-    if (existsSync(srcScorePath)) {
-      const parsed = JSON.parse(readFileSync(srcScorePath, 'utf8'));
-      rawJsonString = JSON.stringify(parsed);
-      diskScoresCount += 1;
-    } else {
-      const builtin = builtinById.get(entry.id);
-      if (!builtin) {
-        throw new Error(`Missing score file and built-in definition for song: ${entry.id}`);
-      }
-      const payload = {
-        notes: builtin.notes,
-        pedalEvents: builtin.pedalEvents ?? [],
-        dynamics: builtin.dynamics ?? [],
-        totalBeats: builtin.totalBeats,
-        pickupBeats: builtin.pickupBeats ?? 0,
-      };
-      if (builtin.timeSignatureChanges && builtin.timeSignatureChanges.length > 0) {
-        payload.timeSignatureChanges = builtin.timeSignatureChanges;
-      }
-      rawJsonString = JSON.stringify(payload);
-      builtinScoresCount += 1;
+    if (!existsSync(srcScorePath)) {
+      throw new Error(`Missing score file for song: ${entry.id} (${srcScorePath})`);
     }
+    const parsed = JSON.parse(readFileSync(srcScorePath, 'utf8'));
+    const rawJsonString = JSON.stringify(parsed);
 
     const rawBuf = Buffer.from(rawJsonString, 'utf8');
     const compressedBuf = deflateRawSync(rawBuf, { level: 9 });
@@ -613,7 +590,7 @@ async function main() {
     `Exported NativeData in ${elapsedMs}ms:\n` +
       `  pianovis.sqlite: ${dbSizeBytes} bytes (${formatMB(dbSizeBytes)})\n` +
       `  songs table: ${catalogEntries.length} songs (${JSON.stringify(categoryCounts)})\n` +
-      `  scores table: ${scoreRows.length} scores (${diskScoresCount} public + ${builtinScoresCount} built-in)\n` +
+      `  scores table: ${scoreRows.length} scores (unified public/scores JSON)\n` +
       `  score payload: ${formatMB(totalRawScoreBytes)} raw -> ${formatMB(totalCompressedScoreBytes)} deflate-raw (${compressionRatio}% reduction)\n` +
       `  assets['song_previews_v1']: ${previewCollection.entries.length} previews (${previewPack.length} bytes)\n` +
       `  audio/salamander/*.mp3: ${copiedAudio} files\n` +

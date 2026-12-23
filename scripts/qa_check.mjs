@@ -9,17 +9,14 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  BUILTIN_PREVIEWS_FILE,
   PREVIEW_ASSET,
   packSongPreviews,
-  readBuiltinPreviews,
   readScorePreview,
   validatePreviewField,
 } from './pack_song_previews.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STRICT_COPY = process.argv.includes('--strict-copy');
-const BUILTIN_COUNT = 5;
 
 const errors = [];
 const warnings = [];
@@ -67,9 +64,9 @@ const missingScoreFiles = scoreUrls.filter((id) => !scoreIds.has(id));
 if (missingScoreFiles.length > 0) {
   errors.push(`Catalog references missing score JSONs: ${missingScoreFiles.slice(0, 10).join(', ')}`);
 }
-const expectedTotal = BUILTIN_COUNT + scoreFiles.length;
+const expectedTotal = scoreFiles.length;
 if (catalogIds.length !== scoreFiles.length) {
-  errors.push(`Catalog external count (${catalogIds.length}) != public/scores/*.json (${scoreFiles.length})`);
+  errors.push(`Catalog count (${catalogIds.length}) != public/scores/*.json (${scoreFiles.length})`);
 }
 if (scoreIdToCategory.size !== scoreFiles.length) {
   errors.push(`Catalog category map (${scoreIdToCategory.size}) != public/scores/*.json (${scoreFiles.length})`);
@@ -104,10 +101,10 @@ if (missingSlugs.length > 0) {
 const readme = readText('README.md');
 const sources = readText('docs/SCORE_SOURCES.md');
 if (!readme.includes(`${expectedTotal} 首`) || !readme.includes(`${scoreFiles.length} 个`)) {
-  errors.push(`README.md counts out of date (expected total ${expectedTotal} / external ${scoreFiles.length})`);
+  errors.push(`README.md counts out of date (expected total ${expectedTotal} / json ${scoreFiles.length})`);
 }
 if (!sources.includes(`${expectedTotal} 首`) || !sources.includes(`${scoreFiles.length} 份`)) {
-  errors.push(`docs/SCORE_SOURCES.md counts out of date (expected total ${expectedTotal} / external ${scoreFiles.length})`);
+  errors.push(`docs/SCORE_SOURCES.md counts out of date (expected total ${expectedTotal} / json ${scoreFiles.length})`);
 }
 
 // 4. English metadata coverage check (spot major gaps)
@@ -180,23 +177,6 @@ for (const rel of scoreFiles) {
   } catch (error) {
     previewErrors.push(error.message);
   }
-}
-let builtinPreviews = {};
-try {
-  builtinPreviews = readBuiltinPreviews();
-} catch (error) {
-  previewErrors.push(`${path.relative(ROOT, BUILTIN_PREVIEWS_FILE)}: ${error.message}`);
-}
-for (const [id, field] of Object.entries(builtinPreviews)) {
-  try {
-    validatePreviewField(field, `builtin ${id}`);
-    previewFields.push(field);
-  } catch (error) {
-    previewErrors.push(error.message);
-  }
-}
-if (Object.keys(builtinPreviews).length !== BUILTIN_COUNT) {
-  previewErrors.push(`Expected ${BUILTIN_COUNT} built-in previews, found ${Object.keys(builtinPreviews).length}`);
 }
 const previewIds = new Set(previewFields.map((f) => f?.id));
 const missingPreviewIds = catalogIds.filter((id) => !previewIds.has(id));
@@ -526,7 +506,7 @@ if (rhStealsLhAccompNotes > 0) {
 }
 
 console.log(
-  `[qa:check] total=${expectedTotal} (builtin=${BUILTIN_COUNT}, json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), popChecked=${checkedPopSongs}, offGridPop=${severePopOffGridSongs}, blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs}, rhSteal:${rhStealsLhAccompNotes})`,
+  `[qa:check] total=${expectedTotal} (json=${scoreFiles.length}), slugs=${slugEntries.length}, enMeta=${enIds.size}, copyHits=${totalHits}, previews=${previewFields.length} (${packBytes} B pack), sameKey=(dup:${dupSameHandSameKey}, simul:${simulCrossHandSameKey}, overlap:${overlapCrossHandSameKey}), popChecked=${checkedPopSongs}, offGridPop=${severePopOffGridSongs}, blindSpots=(swap:${swappedHandInversionSongs}, flip:${midArpeggioHandFlipNotes}, phase:${barPhaseMismatchSongs}, rhSteal:${rhStealsLhAccompNotes})`,
 );
 for (const w of warnings) console.warn(`[qa:check] WARN: ${w}`);
 for (const e of errors) console.error(`[qa:check] FAIL: ${e}`);

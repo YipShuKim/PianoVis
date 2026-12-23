@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { ChevronDown, ExternalLink } from 'lucide-react';
+import { ChevronDown, ExternalLink, Star } from 'lucide-react';
 import { useAppPreferences } from '../i18n';
 
 const REPO_URL = 'https://github.com/ypwhs/PianoVis';
 const DOCS_BASE = `${REPO_URL}/blob/master/docs`;
+const STAR_SNAPSHOT_DATE = '2026-12';
 
 interface CreditItem {
   name: string;
@@ -11,6 +12,37 @@ interface CreditItem {
   descEn: string;
   badge: string;
   url?: string;
+}
+
+interface RepoSource {
+  name: string;
+  count: number;
+  url?: string;
+  stars?: number;
+}
+
+interface ScoreGroup {
+  titleZh: string;
+  titleEn: string;
+  docPath: string;
+  noteZh?: string;
+  noteEn?: string;
+  repos: Readonly<RepoSource[]>;
+}
+
+function formatStars(stars: number): string {
+  if (stars >= 100_000) return `${Math.round(stars / 1000)}k`;
+  if (stars >= 1000) return `${(stars / 1000).toFixed(1)}k`;
+  return String(stars);
+}
+
+function sortRepos(repos: Readonly<RepoSource[]>): RepoSource[] {
+  return [...repos].sort(
+    (a, b) =>
+      b.count - a.count ||
+      (b.stars ?? -1) - (a.stars ?? -1) ||
+      a.name.localeCompare(b.name),
+  );
 }
 
 const AUDIO_CREDITS: Readonly<CreditItem[]> = [
@@ -89,41 +121,93 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
   },
 ];
 
-interface ScoreGroup {
-  titleZh: string;
-  titleEn: string;
-  docPath: string;
-  sources: string;
-}
-
 const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
   {
-    titleZh: '钢琴曲库（1,571 首：5 首内置 + 15 个公开源）',
-    titleEn: 'Piano Repertoire (1,571: 5 built-in + 15 sources)',
+    titleZh: '钢琴曲库（1,571 首 · 23 个源）',
+    titleEn: 'Piano Repertoire (1,571 · 23 sources)',
     docPath: 'SCORE_SOURCES.md',
-    sources:
-      'Mutopia Project (含 HOAI-droid/Pianooo) · kimyir111/PPP · inq-OS/pianor · ya-luotao/dacapo · piano-midi.de / cheriell/ClassicalPianoMIDI-dataset · humdrum-tools/bach-wtc · humdrum-tools/inventions · pl-wnifc/humdrum-chopin-first-editions · craigsapp Humdrum **kern · musetrainer/library · pianoml.org · wwelder/fur-elise · ArturoBarrios/MusicClassification · music-x-lab/POP909-Dataset · hsdllcw/everyonepiano-music-database (emizuki/eop2midi) · Lynri-Watts/midi-model-fork · lucasnfe/adl-piano-midi · quangvu16/Piano-Led',
+    repos: sortRepos([
+      { name: 'hsdllcw/everyonepiano-music-database', count: 406, stars: 43, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
+      { name: 'cheriell/ClassicalPianoMIDI-dataset', count: 219, stars: 2, url: 'https://github.com/cheriell/ClassicalPianoMIDI-dataset' },
+      { name: 'music-x-lab/POP909-Dataset', count: 213, stars: 431, url: 'https://github.com/music-x-lab/POP909-Dataset' },
+      { name: 'MutopiaProject/MutopiaProject', count: 117, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
+      { name: 'inq-OS/pianor', count: 99, stars: 3, url: 'https://github.com/inq-OS/pianor' },
+      { name: 'ya-luotao/dacapo', count: 92, stars: 18, url: 'https://github.com/ya-luotao/dacapo' },
+      { name: 'humdrum-tools/bach-wtc', count: 92, stars: 8, url: 'https://github.com/humdrum-tools/bach-wtc' },
+      { name: 'kimyir111/PPP', count: 73, stars: 0, url: 'https://github.com/kimyir111/PPP' },
+      { name: 'musetrainer/library', count: 45, stars: 125, url: 'https://github.com/musetrainer/library' },
+      { name: 'craigsapp/scarlatti-keyboard-sonatas', count: 44, stars: 5, url: 'https://github.com/craigsapp/scarlatti-keyboard-sonatas' },
+      { name: 'pl-wnifc/humdrum-chopin-first-editions', count: 39, stars: 11, url: 'https://github.com/pl-wnifc/humdrum-chopin-first-editions' },
+      { name: 'HOAI-droid/Pianooo', count: 32, stars: 2, url: 'https://github.com/HOAI-droid/Pianooo' },
+      { name: 'Lynri-Watts/midi-model-fork', count: 30, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
+      { name: 'humdrum-tools/inventions', count: 26, stars: 3, url: 'https://github.com/humdrum-tools/inventions' },
+      { name: 'lucasnfe/adl-piano-midi', count: 9, stars: 71, url: 'https://github.com/lucasnfe/adl-piano-midi' },
+      { name: 'craigsapp/mozart-piano-sonatas', count: 9, stars: 25, url: 'https://github.com/craigsapp/mozart-piano-sonatas' },
+      { name: 'quangvu16/Piano-Led', count: 8, stars: 1, url: 'https://github.com/quangvu16/Piano-Led' },
+      { name: 'ypwhs/PianoVis', count: 6, stars: 1, url: REPO_URL },
+      { name: 'craigsapp/beethoven-piano-sonatas', count: 5, stars: 16, url: 'https://github.com/craigsapp/beethoven-piano-sonatas' },
+      { name: 'craigsapp/joplin', count: 4, stars: 8, url: 'https://github.com/craigsapp/joplin' },
+      { name: 'ArturoBarrios/MusicClassification', count: 1, stars: 1, url: 'https://github.com/ArturoBarrios/MusicClassification' },
+      { name: 'wwelder/fur-elise', count: 1, stars: 1, url: 'https://github.com/wwelder/fur-elise' },
+      { name: 'pianoml.org', count: 1, url: 'https://pianoml.org/' },
+    ]),
   },
   {
-    titleZh: '小提琴曲库（340 首：27 个公开源）',
-    titleEn: 'Violin Repertoire (340: 27 sources)',
+    titleZh: '小提琴曲库（340 首 · 27 个源）',
+    titleEn: 'Violin Repertoire (340 · 27 sources)',
     docPath: 'VIOLIN_SCORE_SOURCES.md',
-    sources:
-      'Lynri-Watts/midi-model-fork · MutopiaProject · salu133445/bach-violin-dataset · presto.fuzzylogic.co.za/etudes · crescendoacademyec/inicio · lemonzi/caprice-studio · OpenScore/StringQuartets · nctamer/violin-etudes · ptigas/markovjam · cuthbertLab/music21 · bel28kent/telemann · bitmidi.com · GCraftsman/pd-score-corpus · Tsung-Ping/Violin-Fingering-Generation · thewildwestmidis/midis · baobach/abc_search · eat-sleep-code-repeat-it/mumupu · hsdllcw/everyonepiano-music-database · syntithenai/abc2book · DIYgod/fiddlehead-library · Bill-Gray/abc · jukedeck/nottingham-dataset · rajeshprasanth/Violin-Etudes · craigsapp/vivaldi-op6 · wikimedia-commons/Antoni-Stewart · tedmuller.us · baojie/violin',
+    repos: sortRepos([
+      { name: 'Lynri-Watts/midi-model-fork', count: 70, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
+      { name: 'MutopiaProject/MutopiaProject', count: 55, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
+      { name: 'salu133445/bach-violin-dataset', count: 27, stars: 40, url: 'https://github.com/salu133445/bach-violin-dataset' },
+      { name: 'presto.fuzzylogic.co.za/etudes', count: 25, url: 'https://presto.fuzzylogic.co.za/etudes' },
+      { name: 'crescendoacademyec/inicio', count: 23, stars: 0, url: 'https://github.com/crescendoacademyec/inicio' },
+      { name: 'lemonzi/caprice-studio', count: 15, stars: 0, url: 'https://github.com/lemonzi/caprice-studio' },
+      { name: 'OpenScore/StringQuartets', count: 14, stars: 37, url: 'https://github.com/OpenScore/StringQuartets' },
+      { name: 'ptigas/markovjam', count: 13, stars: 6, url: 'https://github.com/ptigas/markovjam' },
+      { name: 'nctamer/violin-etudes', count: 13, stars: 2, url: 'https://github.com/nctamer/violin-etudes' },
+      { name: 'cuthbertLab/music21', count: 12, stars: 2665, url: 'https://github.com/cuthbertLab/music21' },
+      { name: 'bel28kent/telemann', count: 12, stars: 3, url: 'https://github.com/bel28kent/telemann' },
+      { name: 'bitmidi.com', count: 11, url: 'https://bitmidi.com/' },
+      { name: 'thewildwestmidis/midis', count: 7, stars: 25, url: 'https://github.com/thewildwestmidis/midis' },
+      { name: 'Tsung-Ping/Violin-Fingering-Generation', count: 7, stars: 13, url: 'https://github.com/Tsung-Ping/Violin-Fingering-Generation' },
+      { name: 'GCraftsman/pd-score-corpus', count: 7, stars: 0, url: 'https://github.com/GCraftsman/pd-score-corpus' },
+      { name: 'baobach/abc_search', count: 6, stars: 0, url: 'https://github.com/baobach/abc_search' },
+      { name: 'hsdllcw/everyonepiano-music-database', count: 4, stars: 43, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
+      { name: 'eat-sleep-code-repeat-it/mumupu', count: 4, stars: 0, url: 'https://github.com/eat-sleep-code-repeat-it/mumupu' },
+      { name: 'syntithenai/abc2book', count: 3, stars: 12, url: 'https://github.com/syntithenai/abc2book' },
+      { name: 'jukedeck/nottingham-dataset', count: 2, stars: 149, url: 'https://github.com/jukedeck/nottingham-dataset' },
+      { name: 'Bill-Gray/abc', count: 2, stars: 3, url: 'https://github.com/Bill-Gray/abc' },
+      { name: 'DIYgod/fiddlehead-library', count: 2, stars: 1, url: 'https://github.com/DIYgod/fiddlehead-library' },
+      { name: 'rajeshprasanth/Violin-Etudes', count: 2, stars: 0, url: 'https://github.com/rajeshprasanth/Violin-Etudes' },
+      { name: 'baojie/violin', count: 1, stars: 0, url: 'https://github.com/baojie/violin' },
+      { name: 'craigsapp/vivaldi-op6', count: 1, stars: 0, url: 'https://github.com/craigsapp/vivaldi-op6' },
+      { name: 'tedmuller.us/Piano/Meditation', count: 1, url: 'https://tedmuller.us/Piano/Meditation/' },
+      { name: 'wikimedia-commons/Antoni-Stewart', count: 1, url: 'https://commons.wikimedia.org/' },
+    ]),
   },
   {
-    titleZh: '吉他曲库（290 首：5 个公开源）',
-    titleEn: 'Guitar Repertoire (290: 5 sources)',
+    titleZh: '吉他曲库（361 首 · 6 个源）',
+    titleEn: 'Guitar Repertoire (361 · 6 sources)',
     docPath: 'GUITAR_SCORE_SOURCES.md',
-    sources:
-      'maximoskp/classical_guitar_midi · MutopiaProject · amamiya-yuuko/AnimeTAB · GCraftsman/pd-score-corpus · Lynri-Watts/midi-model-fork',
+    repos: sortRepos([
+      { name: 'maximoskp/classical_guitar_midi', count: 199, stars: 1, url: 'https://github.com/maximoskp/classical_guitar_midi' },
+      { name: 'MutopiaProject/MutopiaProject', count: 89, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
+      { name: 'jitashe.org', count: 51, url: 'https://www.jitashe.org/' },
+      { name: 'amamiya-yuuko/AnimeTAB', count: 16, stars: 9, url: 'https://github.com/amamiya-yuuko/AnimeTAB' },
+      { name: 'GCraftsman/pd-score-corpus', count: 5, stars: 0, url: 'https://github.com/GCraftsman/pd-score-corpus' },
+      { name: 'Lynri-Watts/midi-model-fork', count: 1, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
+    ]),
   },
   {
-    titleZh: '架子鼓曲库（53 首）',
-    titleEn: 'Drums Repertoire (53)',
+    titleZh: '架子鼓曲库（53 首 · 原创鼓谱）',
+    titleEn: 'Drums Repertoire (53 · Original Charts)',
     docPath: 'DRUMS_SCORE_SOURCES.md',
-    sources:
-      'ypwhs/PianoVis 原创编排 (MIT，20 首纯鼓与 33 首鼓轨) · 33 首同步钢琴伴奏源自上述钢琴曲库',
+    noteZh: '20 首纯鼓与 33 首鼓轨（33 首伴奏源自上述钢琴曲库）',
+    noteEn: '20 solo & 33 paired tracks (backing from piano library above)',
+    repos: [
+      { name: 'ypwhs/PianoVis', count: 53, stars: 1, url: REPO_URL },
+    ],
   },
 ];
 
@@ -255,8 +339,15 @@ export const CreditsSection: React.FC = () => {
               </div>
 
               <div className="drawer-credits-group">
-                <div className="drawer-credits-group-label">
-                  {isEn ? 'Score Sources (All 4 Instruments)' : '四乐器开源曲谱来源'}
+                <div className="drawer-credits-group-head">
+                  <div className="drawer-credits-group-label">
+                    {isEn ? 'Score Sources (Sorted by Count)' : '四乐器曲谱来源（按收录数排序）'}
+                  </div>
+                  <div className="drawer-credits-snapshot">
+                    {isEn
+                      ? `Stars: ${STAR_SNAPSHOT_DATE} snapshot`
+                      : `Star 静态快照 · ${STAR_SNAPSHOT_DATE}`}
+                  </div>
                 </div>
                 {SCORE_SOURCE_GROUPS.map((group) => (
                   <div key={group.docPath} className="drawer-credits-source-item">
@@ -274,7 +365,46 @@ export const CreditsSection: React.FC = () => {
                         <ExternalLink size={10} aria-hidden="true" />
                       </a>
                     </div>
-                    <div className="drawer-credits-sources">{group.sources}</div>
+                    {(group.noteZh || group.noteEn) && (
+                      <div className="drawer-credits-note">
+                        {isEn ? group.noteEn : group.noteZh}
+                      </div>
+                    )}
+                    <div className="drawer-repo-grid">
+                      {group.repos.map((repo) => {
+                        const content = (
+                          <>
+                            <span className="drawer-repo-name">{repo.name}</span>
+                            <span className="drawer-repo-meta">
+                              <span className="drawer-repo-count">
+                                {isEn ? repo.count : `${repo.count} 首`}
+                              </span>
+                              {repo.stars !== undefined && (
+                                <span className="drawer-repo-stars">
+                                  <Star size={9} aria-hidden="true" />
+                                  {formatStars(repo.stars)}
+                                </span>
+                              )}
+                            </span>
+                          </>
+                        );
+                        return repo.url ? (
+                          <a
+                            key={repo.name}
+                            className="drawer-repo-chip"
+                            href={repo.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {content}
+                          </a>
+                        ) : (
+                          <span key={repo.name} className="drawer-repo-chip is-static">
+                            {content}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
                 ))}
               </div>

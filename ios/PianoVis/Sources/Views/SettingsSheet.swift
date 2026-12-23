@@ -351,7 +351,7 @@ struct SettingsSheet: View {
                         .foregroundColor(theme.textPrimary)
                     Spacer()
                     if !showThirdPartyCredits {
-                        Text(isEnglish ? "Audio · 3D · 15 Sources" : "音源 · 模型 · 15 源")
+                        Text(isEnglish ? "Audio · 3D · 23 Sources" : "音源 · 模型 · 23 源")
                             .font(.system(size: 11))
                             .foregroundColor(theme.textMuted)
                     }
@@ -394,25 +394,161 @@ struct SettingsSheet: View {
 
                     Divider().overlay(theme.borderSubtle)
 
-                    HStack {
-                        Text(isEnglish ? "PIANO SCORE SOURCES (1,571)" : "钢琴曲库来源（1,571 首）")
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(isEnglish ? "PIANO SOURCES (1,571 · SORTED)" : "钢琴曲库来源（1,571 首 · 按收录数排序）")
                             .font(.system(size: 10.5, weight: .bold))
-                            .tracking(0.6)
+                            .tracking(0.5)
                             .foregroundColor(theme.gold)
                         Spacer()
                         if let docUrl = URL(string: "https://github.com/ypwhs/PianoVis/blob/master/docs/SCORE_SOURCES.md") {
-                            Link(isEnglish ? "Details" : "完整明细", destination: docUrl)
+                            Link(isEnglish ? "Details" : "明细", destination: docUrl)
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundColor(theme.goldBright)
                         }
                     }
 
-                    Text("Mutopia Project (含 HOAI-droid/Pianooo) · kimyir111/PPP · inq-OS/pianor · ya-luotao/dacapo · piano-midi.de / cheriell/ClassicalPianoMIDI-dataset · humdrum-tools/bach-wtc · humdrum-tools/inventions · pl-wnifc/humdrum-chopin-first-editions · craigsapp Humdrum **kern · musetrainer/library · pianoml.org · wwelder/fur-elise · ArturoBarrios/MusicClassification · music-x-lab/POP909-Dataset · hsdllcw/everyonepiano-music-database (emizuki/eop2midi) · Lynri-Watts/midi-model-fork · lucasnfe/adl-piano-midi · quangvu16/Piano-Led")
-                        .font(.system(size: 10.5))
+                    Text(isEnglish ? "Star snapshot: 2026-12 (no runtime requests)" : "Star 为 2026-12 静态快照，运行时零联网")
+                        .font(.system(size: 10))
                         .foregroundColor(theme.textMuted)
-                        .lineSpacing(3)
-                        .fixedSize(horizontal: false, vertical: true)
+
+                    CreditChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                        ForEach(Self.pianoRepoSources) { repo in
+                            repoSourceChip(repo)
+                        }
+                    }
                 }
+            }
+        }
+    }
+
+    private struct RepoSourceItem: Identifiable {
+        var id: String { name }
+        let name: String
+        let count: Int
+        let stars: Int?
+        let urlString: String?
+    }
+
+    private static let pianoRepoSources: [RepoSourceItem] = [
+        RepoSourceItem(name: "hsdllcw/everyonepiano-music-database", count: 406, stars: 43, urlString: "https://github.com/hsdllcw/everyonepiano-music-database"),
+        RepoSourceItem(name: "cheriell/ClassicalPianoMIDI-dataset", count: 219, stars: 2, urlString: "https://github.com/cheriell/ClassicalPianoMIDI-dataset"),
+        RepoSourceItem(name: "music-x-lab/POP909-Dataset", count: 213, stars: 431, urlString: "https://github.com/music-x-lab/POP909-Dataset"),
+        RepoSourceItem(name: "MutopiaProject/MutopiaProject", count: 117, stars: 322, urlString: "https://github.com/MutopiaProject/MutopiaProject"),
+        RepoSourceItem(name: "inq-OS/pianor", count: 99, stars: 3, urlString: "https://github.com/inq-OS/pianor"),
+        RepoSourceItem(name: "ya-luotao/dacapo", count: 92, stars: 18, urlString: "https://github.com/ya-luotao/dacapo"),
+        RepoSourceItem(name: "humdrum-tools/bach-wtc", count: 92, stars: 8, urlString: "https://github.com/humdrum-tools/bach-wtc"),
+        RepoSourceItem(name: "kimyir111/PPP", count: 73, stars: 0, urlString: "https://github.com/kimyir111/PPP"),
+        RepoSourceItem(name: "musetrainer/library", count: 45, stars: 125, urlString: "https://github.com/musetrainer/library"),
+        RepoSourceItem(name: "craigsapp/scarlatti-keyboard-sonatas", count: 44, stars: 5, urlString: "https://github.com/craigsapp/scarlatti-keyboard-sonatas"),
+        RepoSourceItem(name: "pl-wnifc/humdrum-chopin-first-editions", count: 39, stars: 11, urlString: "https://github.com/pl-wnifc/humdrum-chopin-first-editions"),
+        RepoSourceItem(name: "HOAI-droid/Pianooo", count: 32, stars: 2, urlString: "https://github.com/HOAI-droid/Pianooo"),
+        RepoSourceItem(name: "Lynri-Watts/midi-model-fork", count: 30, stars: 3, urlString: "https://github.com/Lynri-Watts/midi-model-fork"),
+        RepoSourceItem(name: "humdrum-tools/inventions", count: 26, stars: 3, urlString: "https://github.com/humdrum-tools/inventions"),
+        RepoSourceItem(name: "lucasnfe/adl-piano-midi", count: 9, stars: 71, urlString: "https://github.com/lucasnfe/adl-piano-midi"),
+        RepoSourceItem(name: "craigsapp/mozart-piano-sonatas", count: 9, stars: 25, urlString: "https://github.com/craigsapp/mozart-piano-sonatas"),
+        RepoSourceItem(name: "quangvu16/Piano-Led", count: 8, stars: 1, urlString: "https://github.com/quangvu16/Piano-Led"),
+        RepoSourceItem(name: "ypwhs/PianoVis", count: 6, stars: 1, urlString: "https://github.com/ypwhs/PianoVis"),
+        RepoSourceItem(name: "craigsapp/beethoven-piano-sonatas", count: 5, stars: 16, urlString: "https://github.com/craigsapp/beethoven-piano-sonatas"),
+        RepoSourceItem(name: "craigsapp/joplin", count: 4, stars: 8, urlString: "https://github.com/craigsapp/joplin"),
+        RepoSourceItem(name: "ArturoBarrios/MusicClassification", count: 1, stars: 1, urlString: "https://github.com/ArturoBarrios/MusicClassification"),
+        RepoSourceItem(name: "wwelder/fur-elise", count: 1, stars: 1, urlString: "https://github.com/wwelder/fur-elise"),
+        RepoSourceItem(name: "pianoml.org", count: 1, stars: nil, urlString: "https://pianoml.org/"),
+    ]
+
+    private func formatStars(_ stars: Int) -> String {
+        if stars >= 100_000 { return "\(Int((Double(stars) / 1000.0).rounded()))k" }
+        if stars >= 1000 { return String(format: "%.1fk", Double(stars) / 1000.0) }
+        return "\(stars)"
+    }
+
+    @ViewBuilder
+    private func repoSourceChip(_ item: RepoSourceItem) -> some View {
+        let chip = HStack(spacing: 5) {
+            Text(item.name)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundColor(theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            Text(isEnglish ? "\(item.count)" : "\(item.count) 首")
+                .font(PianoFont.mono(9.5, weight: .semibold))
+                .foregroundColor(theme.goldBright)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 1.5)
+                .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(theme.goldSoft))
+
+            if let stars = item.stars {
+                HStack(spacing: 1.5) {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 8))
+                    Text(formatStars(stars))
+                        .font(PianoFont.mono(9.5, weight: .medium))
+                }
+                .foregroundColor(theme.textMuted)
+            }
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4.5)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(theme.isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(theme.borderHairline, lineWidth: 0.7)
+        )
+
+        if let urlString = item.urlString, let url = URL(string: urlString) {
+            Link(destination: url) { chip }
+                .buttonStyle(.plain)
+        } else {
+            chip
+        }
+    }
+
+    private struct CreditChipFlowLayout: Layout {
+        var horizontalSpacing: CGFloat = 6
+        var verticalSpacing: CGFloat = 6
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let maxWidth = proposal.width ?? .infinity
+            var x: CGFloat = 0
+            var y: CGFloat = 0
+            var rowHeight: CGFloat = 0
+            var usedWidth: CGFloat = 0
+
+            for subview in subviews {
+                let size = subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+                if x > 0 && x + size.width > maxWidth {
+                    x = 0
+                    y += rowHeight + verticalSpacing
+                    rowHeight = 0
+                }
+                usedWidth = max(usedWidth, min(x + size.width, maxWidth))
+                x += size.width + horizontalSpacing
+                rowHeight = max(rowHeight, size.height)
+            }
+            return CGSize(width: proposal.width ?? usedWidth, height: y + rowHeight)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            var x = bounds.minX
+            var y = bounds.minY
+            var rowHeight: CGFloat = 0
+
+            for subview in subviews {
+                let size = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+                if x > bounds.minX && x + size.width > bounds.maxX {
+                    x = bounds.minX
+                    y += rowHeight + verticalSpacing
+                    rowHeight = 0
+                }
+                subview.place(
+                    at: CGPoint(x: x, y: y),
+                    proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height)
+                )
+                x += size.width + horizontalSpacing
+                rowHeight = max(rowHeight, size.height)
             }
         }
     }

@@ -289,7 +289,7 @@ function songPreviewPack(versionState: BuildVersionState): Plugin {
   return {
     name: 'pianovis-song-preview-pack',
     configureServer(server) {
-      const sources = /[\\/]public[\\/]scores[\\/][^\\/]+\.json$|[\\/]builtinSongPreviews\.json$/;
+      const sources = /[\\/]public[\\/]scores[\\/][^\\/]+\.json$/;
       const audioSources = /[\\/]public[\\/]audio[\\/]/;
       const modelSources = /[\\/]public[\\/]models[\\/]/;
       const violinScoreSources = /[\\/]public[\\/]violin-scores[\\/][^\\/]+\.json$/;
@@ -593,9 +593,7 @@ export default defineConfig({
             id.includes('/src/data/catalog/') ||
             id.includes('\\src\\data\\catalog\\') ||
             id.includes('/src/data/songDetails') ||
-            id.includes('\\src\\data\\songDetails') ||
-            id.includes('/src/data/songs/') ||
-            id.includes('\\src\\data\\songs\\')
+            id.includes('\\src\\data\\songDetails')
           ) {
             return 'catalog-data';
           }

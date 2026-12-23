@@ -95,7 +95,7 @@ flowchart TB
 ### 5. 曲谱存储、二进制封面包与代码分包
 
 - **外置曲谱按需懒加载**：
-  - 钢琴曲谱：`public/scores/*.json`（`1,574` 份外置 JSON + `5` 首内置启蒙曲，共 `1,579` 首）；
+  - 钢琴曲谱：`public/scores/*.json`（共 `1,571` 份统一 JSON 乐谱，不区分内置与外置）；
   - 小提琴曲谱：`public/violin-scores/*.json`（`340` 首开源原谱多声部作品）；
   - 吉他曲谱：`public/guitar-scores/*.json`（`361` 首公开原谱多弦复调作品）；
   - 首屏绝不打包完整音符数组，仅在进入 `/song/<slug>` 或首页当前分页空闲预取时按需请求单曲 JSON。
@@ -117,7 +117,7 @@ flowchart TB
   3. `pianovis-previews-v1`：缓存 `song-previews.v1.bin`、`violin-previews.v1.bin` 与 `guitar-previews.v1.bin`。
   4. `pianovis-scores-v1`：统一缓存 `/scores/*.json`、`/violin-scores/*.json` 与 `/guitar-scores/*.json`（串行化 LRU 上限 `300` 首 / `45 MB`）。
 - **`/scores-manifest.json` 细粒度哈希控新**：
-  构建期生成包含 `version`、`modelsHash`、`audioHash`、`previewsHash`、`violinPreviewsHash`、`guitarPreviewsHash` 及逐曲短哈希表 `scores`（`1,574`）、`violinScores`（`340`）、`guitarScores`（`361`）的清单，仅对哈希变更的单曲、预览包、音频或模型执行精准差量更新并向客户端发送失效广播。
+  构建期生成包含 `version`、`modelsHash`、`audioHash`、`previewsHash`、`violinPreviewsHash`、`guitarPreviewsHash` 及逐曲短哈希表 `scores`（`1,571`）、`violinScores`（`340`）、`guitarScores`（`361`）的清单，仅对哈希变更的单曲、预览包、音频或模型执行精准差量更新并向客户端发送失效广播。
 - **单例 GLB 模板缓存与 GPU 资源共享（`src/utils/violinModelCache.ts` `714` 行、`src/utils/guitarModelCache.ts` `669` 行）**：
   从 `pianovis-models-v2` 读取模型字节并校验非 HTML 载荷后仅执行一次 `GLTFLoader.parse` 生成单例模板；舞台挂载时经 `cloneModelSharingResources` 克隆独立材质与节点变换、按引用共享 GPU 几何体与贴图，并内置 `64` 首内存 LRU + `CacheStorage` 二级曲谱缓存。
 - **按路由分流的主页空闲预加载（`src/utils/modulePreload.ts`，`2,321` 行）**：
@@ -129,7 +129,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | `index.html` | 首屏文档入口 | `2.29 kB` / **gzip `1.01 kB`** | 仅预加载 `index`、`react-vendor`、`catalog-data` 与 `index.css`，**不夹带小提琴、吉他与架子鼓分包** |
 | `assets/index-*.js` | 首屏主入口 | `491.64 kB` / **gzip `147.51 kB`** | 四乐器路由壳层、公共首页与按需加载调度 |
-| `assets/catalog-data-*.js` | 钢琴曲库目录分包（`/` 预加载） | `1,851.81 kB` / **gzip `547.70 kB`** | `1,579` 首钢琴曲目录与中文详情 |
+| `assets/catalog-data-*.js` | 钢琴曲库目录分包（`/` 预加载） | `1,851.81 kB` / **gzip `547.70 kB`** | `1,571` 首钢琴曲目录与中文详情 |
 | `assets/songMetaEn-*.js` | 仅钢琴视图且 `lang === 'en'` 时加载 | `1,151.30 kB` / **gzip `253.20 kB`** | 中文会话与非钢琴视图下载 `0 B` |
 | `assets/violinCatalog-*.js` + `violin-catalog-data-*.js` | **仅 `/violin`、悬停切换或直达小提琴曲目时加载** | `476.93 kB` / **gzip `247.46 kB`** | `340` 首小提琴目录（`/`、`/guitar`、`/drums` 下载 `0 B`） |
 | `assets/violin-meta-en-*.js` | **仅小提琴视图且 `lang === 'en'` 时加载** | `266.92 kB` / **gzip `89.35 kB`** | `340` 首小提琴英文详介 |
@@ -143,7 +143,7 @@ flowchart TB
 | `assets/DrumVisualizerPage-*.js` | 进入架子鼓曲目或 `/drums` 空闲预热 | `138.77 kB` / **gzip `45.13 kB`** | 3D 9 件套声学架子鼓舞台、写实坐姿鼓手与手腕支点运动学、PAS 五线鼓谱与同步伴奏引擎 |
 | `assets/three-*.js` | 3D 舞台按需/空闲加载 | `627.22 kB` / **gzip `160.86 kB`** | 四乐器 3D 舞台共用同一份 Three.js 分包 |
 | `assets/react-vendor-*.js` | 首屏框架运行时 | `141.83 kB` / **gzip `45.41 kB`** | 框架层长期稳定缓存 |
-| `previews/song-previews.v1.bin` | `/` 首页单次二进制请求 | `1,543.85 kB`（`1,543,851 B`） / **gzip `589.08 kB`** | `1,579` 首钢琴封面预览 |
+| `previews/song-previews.v1.bin` | `/` 首页单次二进制请求 | `1,543.85 kB`（`1,543,851 B`） / **gzip `589.08 kB`** | `1,571` 首钢琴封面预览 |
 | `previews/violin-previews.v1.bin` | `/violin` 首页单次二进制请求 | `100.82 kB` | `340` 首小提琴封面预览 |
 | `previews/guitar-previews.v1.bin` | `/guitar` 首页单次二进制请求 | `91.08 kB`（`91,081 B`） / **gzip `38.27 kB`** | `290` 首吉他封面预览 |
 | `previews/drum-previews.v1.bin` | `/drums` 首页单次二进制请求 | `59.39 kB`（`59,388 B`） / **gzip `11.65 kB`** | `53` 首架子鼓封面预览 |

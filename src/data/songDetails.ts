@@ -13,7 +13,7 @@ type SongSummaryForDetails = Pick<
 >;
 
 /**
- * 启蒙与民谣曲目档案（5 首内置 + 4 首 musetrainer 启蒙/经典民谣）。
+ * 启蒙与民谣曲目档案（5 首入门教学编配 + 4 首 musetrainer 启蒙/经典民谣）。
  */
 const BEGINNER_DETAILS: Record<string, SongDetailedMeta> = {
   'jingle-bells': {

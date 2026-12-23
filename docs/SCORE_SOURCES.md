@@ -8,25 +8,25 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1571 首** 曲目（5 首内置启蒙乐曲 + 1566 份独立 JSON 乐谱；已全部移除 GPL-3.0 来源乐谱，保留全部流行/影视/现代曲目）：
+当前版本共收录 **1571 首** 钢琴曲目（全部 1571 份均统一存于 `public/scores/*.json`；已全部移除 GPL-3.0 来源乐谱，保留全部流行/影视/现代曲目）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
-| 启蒙音乐（Beginner） | 108 | 5 首内置编配 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 14 首 + `hsdllcw/everyonepiano-music-database` 56 首 + `inq-OS/pianor` 2 首 + `HOAI-droid/Pianooo` 10 首 + Mutopia Project 9 首 |
+| 启蒙音乐（Beginner） | 108 | `ypwhs/PianoVis` 教学编配 5 首 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 14 首 + `hsdllcw/everyonepiano-music-database` 56 首 + `inq-OS/pianor` 2 首 + `HOAI-droid/Pianooo` 10 首 + Mutopia Project 9 首 |
 | 练习曲（Etude） | 481 | `ya-luotao/dacapo` + `kimyir111/PPP`（CC0/PD） + `inq-OS/pianor`（MIT/CC0） + Mutopia Project（含 `HOAI-droid/Pianooo`） + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `wwelder/fur-elise` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` + `craigsapp/scarlatti-keyboard-sonatas` |
 | 古典音乐（Classical） | 447 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 178 首 + Mutopia Project 17 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 + `pl-wnifc/humdrum-chopin-first-editions` + `craigsapp` Humdrum `**kern` 24 首 |
 | 现代钢琴（Modern Piano） | 56 | `musetrainer/library` 4 首 + 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、劳尔·迪·布拉西奥、林海、神秘园、喜多郎、DJ Okawari、班得瑞、坂本龙一独奏曲等 52 首（`everyonepiano-music-database` + `lucasnfe/adl-piano-midi` + `Lynri-Watts/midi-model-fork`） |
 | 影视原声（OST） | 108 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database`（含《不能说的秘密》《海上钢琴师》《你的名字。》《言叶之庭》《爱乐之城》等钢琴影视动漫配乐） |
 | 华语与欧美流行（Pop） | 371 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 154 首 + `quangvu16/Piano-Led` 6 首 + `lucasnfe/adl-piano-midi` 6 首 |
-| **合计** | **1571** | **内置 5 首 + `public/scores/*.json` 1566 份** |
+| **合计** | **1571** | **全部统一存于 `public/scores/*.json`（1571 份）** |
 
 ---
 
 ## 二、启蒙与基础古典乐谱
 
-### 1. 内置与 `musetrainer/library`（50 首）
+### 1. 入门教学编配与 `musetrainer/library`（50 首）
 
-- **内置启蒙乐曲（5 首）**：《铃儿响叮当》（`jingle-bells`）、《生日快乐》（`happy-birthday`）、《新年好》（`happy-new-year`）、《欢乐颂》（`ode-to-joy`）、《两只老虎》（`two-tigers`）——为项目内置教学编配，不依赖外部乐谱文件。
+- **入门教学编配（5 首，存于 `public/scores/*.json`）**：《铃儿响叮当》（`jingle-bells`）、《生日快乐》（`happy-birthday`）、《新年好》（`happy-new-year`）、《欢乐颂》（`ode-to-joy`）、《两只老虎》（`two-tigers`）——为项目教学编配，与其余曲目使用完全统一的目录与 JSON 乐谱结构。
 - **来源仓库**：[`musetrainer/library`](https://github.com/musetrainer/library)（MusicXML 格式），共 **45 首** 独立 JSON 乐谱：
   - **4 首启蒙与传统民谣**：《绿袖子》（`greensleeves`）、《钟声颂歌》（`carol-of-the-bells`）、《啊朋友再见》（`bella-ciao`）、《小星星十二段变奏曲》（`twinkle-variations`）。
   - **41 首基础古典与轻音乐经典**：覆盖巴洛克、古典主义、浪漫主义、印象派、拉格泰姆（Ragtime）与现代新世纪风格（巴赫、佩措尔德、帕赫贝尔、莫扎特、贝多芬、肖邦、李斯特、舒伯特、柴可夫斯基、勃拉姆斯、里姆斯基-科萨科夫、德彪西、萨蒂、乔普林、保罗·德·塞内维尔等）。
@@ -264,7 +264,7 @@ SOFTWARE.
 
 ## 七、通用谱面清洗与质量校验
 
-对全部钢琴乐谱（合计 **1,566 份** 独立 JSON 乐谱 + 5 首内置编配 = **1,571 首**）统一执行了以下清洗与校验流程：
+对全部钢琴乐谱（共 **1,571 份** 独立 JSON 乐谱）统一执行了以下清洗与校验流程：
 
 1. **整小节前导空白与尾随静音裁剪（Leading/Trailing Silence Trim）**：
    - 针对原有 275 份乐谱执行整小节（`shiftMeasures * beatsPerMeasure`）偏移清洗，共裁剪 **37 首**（36 首前导空小节 + 1 首尾随长静音，完整保留弱起拍 `pickupBeats` 与小节强弱拍位置，同步更新 `pedalEvents`、`dynamics`、`totalBeats` 与预览谱条 `previewNotes`）。
@@ -284,10 +284,10 @@ SOFTWARE.
 
 | 乐器专区 | 曲目数 | 完整来源与核验文档 |
 | --- | ---: | --- |
-| 钢琴（`/`） | 1,571 | 本文档（5 首内置 + 1,566 份 JSON，覆盖 15+ 开源谱源） |
+| 钢琴（`/`） | 1,571 | 本文档（1,571 份统一 JSON，覆盖 23 个开源谱源） |
 | 小提琴（`/violin`） | 340 | [`VIOLIN_SCORE_SOURCES.md`](VIOLIN_SCORE_SOURCES.md)（27 个外部开源仓库 / 语料库） |
-| 吉他（`/guitar`） | 290 | [`GUITAR_SCORE_SOURCES.md`](GUITAR_SCORE_SOURCES.md)（5 个外部开源仓库 / 语料库） |
-| 架子鼓（`/drums`） | 53 | [`DRUMS_SCORE_SOURCES.md`](DRUMS_SCORE_SOURCES.md)（`ypwhs/PianoVis` 原创编排 + 33 首钢琴伴奏） |
+| 吉他（`/guitar`） | 361 | [`GUITAR_SCORE_SOURCES.md`](GUITAR_SCORE_SOURCES.md)（6 个外部开源仓库 / 语料库） |
+| 架子鼓（`/drums`） | 53 | [`DRUMS_SCORE_SOURCES.md`](DRUMS_SCORE_SOURCES.md)（`ypwhs/PianoVis` 原创鼓谱 + 33 首钢琴伴奏） |
 
 ### 2. 3D 模型、音源采样与网页字体
 

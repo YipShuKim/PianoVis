@@ -7369,11 +7369,110 @@ input:focus-visible {
   color: #9a6700;
 }
 
+.drawer-credits-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drawer-credits-snapshot {
+  flex-shrink: 0;
+  font-size: 0.62rem;
+  color: var(--ivory-muted);
+  opacity: 0.8;
+}
+
+.drawer-credits-note {
+  font-size: 0.64rem;
+  line-height: 1.35;
+  color: var(--ivory-muted);
+}
+
 .drawer-credits-sources {
   font-size: 0.67rem;
   line-height: 1.48;
   color: var(--ivory-muted);
   word-break: break-word;
+}
+
+.drawer-repo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.drawer-repo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ivory);
+  text-decoration: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.drawer-repo-chip:hover:not(.is-static) {
+  border-color: rgba(245, 200, 91, 0.48);
+  background: rgba(245, 200, 91, 0.09);
+}
+
+.drawer-repo-name {
+  font-size: 0.65rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ivory);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-repo-meta {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.drawer-repo-count {
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 0.60rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--gold-bright);
+  background: rgba(245, 200, 91, 0.12);
+}
+
+.drawer-repo-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.60rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ivory-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="light"] .drawer-repo-chip {
+  border-color: rgba(18, 24, 38, 0.11);
+  background: rgba(18, 24, 38, 0.035);
+}
+
+[data-theme="light"] .drawer-repo-chip:hover:not(.is-static) {
+  border-color: rgba(180, 120, 20, 0.45);
+  background: rgba(245, 190, 60, 0.14);
+}
+
+[data-theme="light"] .drawer-repo-count {
+  color: #9a6700;
+  background: rgba(245, 190, 60, 0.16);
 }
 
 .drawer-credits-list {

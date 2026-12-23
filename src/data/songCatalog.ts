@@ -3,14 +3,13 @@ import type {
   DynamicEvent,
   NoteEvent,
   PedalEvent,
-  PreviewNote,
   SongCatalogEntry,
   SongDefinition,
   SongDetailedMeta,
   TimeSignatureChange,
 } from '../types/piano';
-import { SONGS } from './songs';
 import { assignRolledVoices } from '../utils/handReach';
+import { BEGINNER_CORE_CATALOG } from './catalog/beginnerCoreCatalog';
 import { MUSETRAINER_CATALOG } from './catalog/musetrainerCatalog';
 import { BEGINNER_EXTRA_CATALOG } from './catalog/beginnerExtraCatalog';
 import { PD_BEGINNER_WORLD_CATALOG } from './catalog/pdBeginnerWorldCatalog';
@@ -54,29 +53,6 @@ interface LazyScorePayload {
   timeSignatureChanges?: TimeSignatureChange[];
 }
 
-const BEGINNER_IDS = new Set([
-  'jingle-bells',
-  'happy-birthday',
-  'happy-new-year',
-  'ode-to-joy',
-  'two-tigers',
-]);
-
-const BUILTIN_BEGINNER_SONGS: readonly SongDefinition[] = SONGS.filter((s) =>
-  BEGINNER_IDS.has(s.id),
-);
-
-const BUILTIN_CLASSICAL_FALLBACKS: readonly SongDefinition[] = SONGS.filter(
-  (s) => !BEGINNER_IDS.has(s.id),
-);
-
-const BUILTIN_MAP = new Map<string, SongDefinition>(
-  SONGS.map((s) => [
-    s.id,
-    { ...s, category: s.category ?? (BEGINNER_IDS.has(s.id) ? 'beginner' : 'classical') },
-  ]),
-);
-
 const EXTRA_DETAILS_MAP: Record<string, SongDetailedMeta> = {
   ...BEGINNER_EXTRA_SONG_DETAILS,
   ...PD_BEGINNER_WORLD_SONG_DETAILS,
@@ -93,57 +69,6 @@ const EXTRA_DETAILS_MAP: Record<string, SongDetailedMeta> = {
   ...POP_EXTRA_SONG_DETAILS,
   ...MODERN_POP_EXPAND_SONG_DETAILS,
 };
-
-const MAX_PREVIEW_NOTES = 72;
-
-function buildPreviewNotes(song: SongDefinition): PreviewNote[] {
-  const total = Math.max(1, song.totalBeats);
-  const notes = song.notes;
-  if (notes.length === 0) return [];
-
-  const step = notes.length > MAX_PREVIEW_NOTES ? notes.length / MAX_PREVIEW_NOTES : 1;
-  const out: PreviewNote[] = [];
-  for (let i = 0; i < Math.min(notes.length, MAX_PREVIEW_NOTES); i++) {
-    const idx = Math.min(notes.length - 1, Math.floor(i * step));
-    const n = notes[idx];
-    const s = Math.max(0, Math.min(1, Number((n.startBeat / total).toFixed(4))));
-    const d = Math.max(0.008, Math.min(1 - s, Number((n.durationBeats / total).toFixed(4))));
-    out.push({
-      s,
-      d,
-      m: n.midi,
-      h: n.hand === 'right' ? 1 : 0,
-    });
-  }
-  return out;
-}
-
-function toBuiltinCatalogEntry(
-  song: SongDefinition,
-  category: 'beginner' | 'classical',
-): SongCatalogEntry {
-  return {
-    id: song.id,
-    titleZh: song.titleZh,
-    titleEn: song.titleEn,
-    composer: song.composer,
-    category,
-    difficulty: song.difficulty,
-    difficultyLabel: song.difficultyLabel,
-    bpm: song.bpm,
-    tempoMarking: song.tempoMarking,
-    timeSignature: song.timeSignature,
-    ...(song.timeSignatureChanges ? { timeSignatureChanges: song.timeSignatureChanges } : {}),
-    keySignature: song.keySignature,
-    pickupBeats: song.pickupBeats,
-    totalBeats: song.totalBeats,
-    noteCount: song.notes.length,
-    description: song.description,
-    techniqueFocus: song.techniqueFocus,
-    accentColor: song.accentColor,
-    previewNotes: buildPreviewNotes(song),
-  };
-}
 
 /** Preserve paragraph boundaries for the drawer and remove editorial markup. */
 export function plainSongIntro(value: string): string {
@@ -194,8 +119,8 @@ function buildCatalog(): SongCatalogEntry[] {
     });
   };
 
-  for (const song of BUILTIN_BEGINNER_SONGS) {
-    pushUnique(toBuiltinCatalogEntry(song, 'beginner'));
+  for (const entry of BEGINNER_CORE_CATALOG) {
+    pushUnique(entry);
   }
 
   for (const entry of BEGINNER_EXTRA_CATALOG) {
@@ -260,11 +185,6 @@ function buildCatalog(): SongCatalogEntry[] {
 
   for (const entry of MODERN_POP_EXPAND_CATALOG) {
     pushUnique(entry);
-  }
-
-  // Keep built-in classical scores visible as fallbacks if missing from external catalogs
-  for (const song of BUILTIN_CLASSICAL_FALLBACKS) {
-    pushUnique(toBuiltinCatalogEntry(song, 'classical'));
   }
 
   return result;
@@ -372,8 +292,7 @@ export function resolveSongDetails(
 /**
  * Resolves a full playable `SongDefinition` strictly by readable URL slug.
  * Non-slug internal IDs (e.g. `pop-famous-jay-qinghuaci`) are intentionally NOT supported.
- * Lazy catalog entries fetch their compact JSON score once and cache it;
- * built-in songs resolve synchronously into the cache.
+ * All catalog entries fetch their compact JSON score once and cache it.
  */
 export async function loadSongBySlug(
   slug: string,
@@ -426,15 +345,6 @@ export async function loadSongBySlug(
 
     LOADED_SONG_CACHE.set(entry.id, song);
     return song;
-  }
-
-  const builtin = BUILTIN_MAP.get(entry.id);
-  if (builtin) {
-    const songWithSlug: SongDefinition = {
-      ...builtin, notes: assignRolledVoices(builtin.notes), slug: entry.slug, description: entry.description,
-    };
-    LOADED_SONG_CACHE.set(entry.id, songWithSlug);
-    return songWithSlug;
   }
 
   throw new Error(`曲目缺少乐谱地址：${entry.titleZh}`);

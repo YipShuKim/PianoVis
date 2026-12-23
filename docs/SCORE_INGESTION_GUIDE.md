@@ -262,14 +262,13 @@ PianoVis 通过 `src/utils/chordSymbol.ts` 统一执行和弦名称识别，并�
 
 | 位置 | 内容 | 是否提交 |
 | --- | --- | --- |
-| `public/scores/<song-id>.json` 第一行 | 外置曲目的 `preview` 字段 | 提交 |
-| `src/data/builtinSongPreviews.json` | 5 首内置启蒙曲目的预览，每首一行 | 提交 |
+| `public/scores/<song-id>.json` 第一行 | 全部曲目统一的 `preview` 字段 | 提交 |
 | `/previews/song-previews.v1.bin` | 全部曲目打包后的 PVSP v1 二进制，首页只请求这一个文件 | 不提交，由 `vite.config.ts` 插件在 `vite build` 时输出到 `dist/previews/`，`vite dev` 时从内存提供 |
 
 - **字段内容**：`id`（目录中的曲目编号，部分文件名与编号不同，如 `mxl-fur-elise.json` 对应 `fur-elise`）、`startSec`、`endSec`、`totalSec`、`beatsPerMeasure`、`startBeat`、`endBeat`、`pickupBeats`、`minMidi`、`maxMidi`、`notes`（四列音符字节的 Base64 编码，每个音符 4 字节）与 `chords`（`[位置 × 255, 和弦名]`）。编码细节见 `scripts/pack_song_previews.mjs` 文件头注释。
-- **修改单首曲目后**：运行 `npm run generate:previews -- --song <song-id>`，约 0.2 秒内只改写该曲目文件第一行（内置曲目改写 `src/data/builtinSongPreviews.json` 对应行），提交差异通常只有 1 到 3 KB。
+- **修改单首曲目后**：运行 `node scripts/generate_song_previews.mjs --song <song-id>`，约 0.2 秒内只改写该曲目文件第一行，提交差异通常只有 1 到 3 KB。
 - **调整选段算法后**：运行 `npm run generate:previews` 重新生成全部曲目，约 8 秒；脚本会把写回的数据重新打包并用 `parseSongPreviewPack` 逐首解码。
-- **检查**：`npm run qa:check` 校验每份乐谱都有合法的 `preview`、内置预览共 5 首，并确认 `public/previews/song-previews.v1.bin` 没有被 Git 跟踪；`npm run pack:previews` 可单独打包并输出大小。缺少或损坏的预览会让 `npm run build` 直接失败，开发服务器只在终端警告并跳过该曲目。
+- **检查**：`npm run qa:check` 校验每份乐谱都有合法的 `preview` 并确认 `public/previews/song-previews.v1.bin` 没有被 Git 跟踪；`npm run pack:previews` 可单独打包并输出大小。缺少或损坏的预览会让 `npm run build` 直接失败，开发服务器只在终端警告并跳过该曲目。
 
 ---
 

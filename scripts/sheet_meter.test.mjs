@@ -28,18 +28,23 @@ const sheetMod = await loadBundledModule(
   'src/components/SheetMusicView.tsx',
   'sheet.mjs',
 );
-const mariageMod = await loadBundledModule(
-  'src/data/songs/mariage-damour.ts',
-  'mariage.mjs',
-);
 const catalogMod = await loadBundledModule(
   'src/data/catalog/musetrainerCatalog.ts',
   'catalog.mjs',
 );
 
 const { buildMeasureTimeline, normalizeTimeSignatureChanges } = sheetMod;
-const { mariageDamourSong } = mariageMod;
 const { MUSETRAINER_CATALOG } = catalogMod;
+const mariageScoreJson = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'public/scores/mxl-mariage-damour.json'), 'utf8'),
+);
+const mariageCatalogMeta = MUSETRAINER_CATALOG.find((s) => s.id === 'mariage-damour');
+const mariageDamourSong = {
+  ...mariageCatalogMeta,
+  ...mariageScoreJson,
+  timeSignatureChanges:
+    mariageScoreJson.timeSignatureChanges ?? mariageCatalogMeta?.timeSignatureChanges,
+};
 
 test.after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -4,7 +4,6 @@
  * Storage (committed):
  *   - public/scores/<id>.json keeps its preview on the first line: {"preview":{...},
  *     The musical data follows untouched on the next line.
- *   - src/data/builtinSongPreviews.json keeps the previews of the built-in songs.
  * Output (generated, not committed): /previews/song-previews.v1.bin, emitted by the
  * Vite plugin in vite.config.ts during `vite build` and served from memory by `vite dev`.
  *
@@ -32,7 +31,6 @@ export const SCORES_DIR = path.join(ROOT, 'public', 'scores');
 export const VIOLIN_SCORES_DIR = path.join(ROOT, 'public', 'violin-scores');
 export const GUITAR_SCORES_DIR = path.join(ROOT, 'public', 'guitar-scores');
 export const DRUM_SCORES_DIR = path.join(ROOT, 'public', 'drum-scores');
-export const BUILTIN_PREVIEWS_FILE = path.join(ROOT, 'src', 'data', 'builtinSongPreviews.json');
 export const PREVIEW_ASSET = 'previews/song-previews.v1.bin';
 export const VIOLIN_PREVIEW_ASSET = 'previews/violin-previews.v1.bin';
 export const GUITAR_PREVIEW_ASSET = 'previews/guitar-previews.v1.bin';
@@ -181,30 +179,6 @@ export function writeScorePreview(file, field) {
   const next = `{"preview":${JSON.stringify(field)},${eol}${scoreBody(text, label)}`;
   if (next === text) return false;
   writeFileSync(file, next);
-  return true;
-}
-
-/** Built-in previews keyed by song id, as fields with their id restored. */
-export function readBuiltinPreviews() {
-  const stored = JSON.parse(readFileSync(BUILTIN_PREVIEWS_FILE, 'utf8'));
-  return Object.fromEntries(Object.entries(stored).map(([id, field]) => [id, { id, ...field }]));
-}
-
-/** One line per song keeps per-song diffs small; the key already names the song. */
-export function writeBuiltinPreviews(previews) {
-  const lines = Object.entries(previews).map(([id, { id: _id, ...field }]) => {
-    validatePreviewField({ id, ...field }, id);
-    return `  ${JSON.stringify(id)}: ${JSON.stringify(field)}`;
-  });
-  const next = `{\n${lines.join(',\n')}\n}\n`;
-  let text = '';
-  try {
-    text = readFileSync(BUILTIN_PREVIEWS_FILE, 'utf8').replace(/\r\n/g, '\n');
-  } catch {
-    // First run.
-  }
-  if (next === text) return false;
-  writeFileSync(BUILTIN_PREVIEWS_FILE, next);
   return true;
 }
 
@@ -391,9 +365,9 @@ export function collectDrumPreviews({
   return { entries, missing };
 }
 
-/** Built-in songs first, then score files in name order. */
+/** Collects preview fields from all public/scores/*.json files in name order. */
 export function collectSongPreviews({ allowMissing = false } = {}) {
-  const entries = Object.values(readBuiltinPreviews());
+  const entries = [];
   const missing = [];
   for (const name of readdirSync(SCORES_DIR).filter(f => f.endsWith('.json')).sort()) {
     const preview = readScorePreview(path.join(SCORES_DIR, name));

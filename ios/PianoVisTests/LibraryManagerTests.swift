@@ -63,6 +63,15 @@ final class LibraryManagerTests: XCTestCase {
             XCTAssertFalse(pack.nameEn.contains("公有领域"))
             XCTAssertFalse(pack.nameEn.contains("完整曲库"))
         }
+
+        let locales = SongDatabase.shared.supportedI18nLocales()
+        for expectedLocale in ["zh-Hans", "zh-Hant", "en", "ja", "ko", "fr", "de", "es"] {
+            XCTAssertTrue(locales.contains(expectedLocale), "Missing locale \(expectedLocale) in built-in SQLite")
+        }
+        let jaRecord = try XCTUnwrap(SongDatabase.shared.loadSongI18n(songId: "clair-de-lune", locale: "ja"))
+        XCTAssertFalse(jaRecord.title.isEmpty)
+        XCTAssertFalse(jaRecord.composer.isEmpty)
+        XCTAssertEqual(SongDatabase.shared.loadAllSongI18n(locale: "ja").count, 986)
     }
 
     // MARK: - 2. Validation Rejection Guards
@@ -179,7 +188,7 @@ final class LibraryManagerTests: XCTestCase {
         XCTAssertEqual(try SongDatabase.shared.songCount(), 986)
         XCTAssertNil(try SongDatabase.shared.loadCatalogEntry(id: syntheticSongId))
 
-        // Merge adds the synthetic piece on top of built-in 986
+        // Merge adds the synthetic piece on top of built-in 986 and preserves song_i18n
         let firstMerge = try LibraryManager.shared.importLocalFile(from: syntheticDBURL, mode: .merge)
         XCTAssertEqual(firstMerge.appliedMode, .merge)
         XCTAssertEqual(firstMerge.addedCount, 1)
@@ -188,6 +197,8 @@ final class LibraryManagerTests: XCTestCase {
         XCTAssertTrue(SongDatabase.shared.isUsingExternalLibrary)
         XCTAssertEqual(try SongDatabase.shared.songCount(), 987)
         XCTAssertNotNil(try SongDatabase.shared.loadCatalogEntry(id: syntheticSongId))
+        XCTAssertEqual(SongDatabase.shared.loadSongI18n(songId: syntheticSongId, locale: "ja")?.title, "テスト練習曲")
+        XCTAssertNotNil(SongDatabase.shared.loadSongI18n(songId: "clair-de-lune", locale: "ja"))
 
         // Repeating merge deduplicates cleanly
         let secondMerge = try LibraryManager.shared.importLocalFile(from: syntheticDBURL, mode: .merge)
@@ -527,6 +538,21 @@ final class LibraryManagerTests: XCTestCase {
                 notes_blob BLOB NOT NULL,
                 chords_json TEXT NOT NULL DEFAULT '[]'
             );
+            CREATE TABLE song_i18n (
+                song_id TEXT NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+                locale TEXT NOT NULL CHECK (locale IN ('zh-Hant','ja','ko','fr','de','es')),
+                title TEXT NOT NULL DEFAULT '',
+                composer TEXT NOT NULL DEFAULT '',
+                catalog_opus TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                technique_focus_json TEXT NOT NULL DEFAULT '[]',
+                era_or_style TEXT NOT NULL DEFAULT '',
+                original_lang TEXT NOT NULL DEFAULT '',
+                detailed_intro TEXT NOT NULL DEFAULT '',
+                practice_tips_json TEXT NOT NULL DEFAULT '[]',
+                aliases_json TEXT NOT NULL DEFAULT '[]',
+                PRIMARY KEY (song_id, locale)
+            );
         """)
 
         let metaRows: [(String, String)] = [
@@ -613,6 +639,16 @@ final class LibraryManagerTests: XCTestCase {
             sqlite3_bind_int64(stmt, 3, Int64(rawScoreData.count))
             bindText(stmt, 4, scoreHash)
             bindBlob(stmt, 5, compressedScoreData)
+        }
+
+        try runInsert(
+            handle,
+            sql: """
+                INSERT INTO song_i18n (song_id, locale, title, composer, description)
+                VALUES (?1, 'ja', 'テスト練習曲', 'テスト作曲家', '合成テスト');
+            """
+        ) { stmt in
+            bindText(stmt, 1, songId)
         }
 
         try runInsert(

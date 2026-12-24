@@ -32,6 +32,8 @@ const defaultNativeDataDir = path.join(repoRoot, 'ios', 'PianoVis', 'Resources',
 const defaultDbPath = path.join(defaultNativeDataDir, 'pianovis.sqlite');
 
 const VALID_EDITIONS = new Set(['public-domain', 'full', 'expansion']);
+const EXTRA_I18N_LOCALES = ['zh-Hant', 'ja', 'ko', 'fr', 'de', 'es'];
+const ALL_I18N_LOCALES = ['zh-Hans', 'zh-Hant', 'en', ...EXTRA_I18N_LOCALES.slice(1)];
 
 const EDITION_META = {
   'public-domain': {
@@ -218,7 +220,7 @@ function sha256Hex(data) {
   return createHash('sha256').update(data).digest('hex');
 }
 
-function buildSearchText(item) {
+function buildSearchText(item, localizedTokens = []) {
   const parts = [
     item.id,
     item.slug,
@@ -239,10 +241,36 @@ function buildSearchText(item) {
   if (Array.isArray(item.names?.popular)) {
     parts.push(...item.names.popular);
   }
+  if (Array.isArray(localizedTokens) && localizedTokens.length > 0) {
+    parts.push(...localizedTokens);
+  }
   const tokens = parts
     .filter((v) => typeof v === 'string' && v.trim().length > 0)
     .map((v) => v.trim().toLowerCase().replace(/\s+/g, ' '));
   return Array.from(new Set(tokens)).join(' ');
+}
+
+function loadLocalizedPianoCatalogs() {
+  const catalogRoot = path.join(repoRoot, 'public', 'i18n', 'catalog');
+  const bundles = new Map();
+  for (const locale of EXTRA_I18N_LOCALES) {
+    const cardPath = path.join(catalogRoot, locale, 'piano.json');
+    const detailPath = path.join(catalogRoot, locale, 'piano-details.json');
+    if (!existsSync(cardPath) || !existsSync(detailPath)) {
+      throw new Error(`Missing i18n catalog files for locale "${locale}" under ${catalogRoot}`);
+    }
+    const card = JSON.parse(readFileSync(cardPath, 'utf8'));
+    const detail = JSON.parse(readFileSync(detailPath, 'utf8'));
+    bundles.set(locale, { card, detail });
+  }
+  return bundles;
+}
+
+function cleanStringArray(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item) => typeof item === 'string' && item.trim().length > 0)
+    .map((item) => item.trim());
 }
 
 function stripPreviewFromScore(parsed) {
@@ -443,6 +471,23 @@ def main():
             payload BLOB NOT NULL
         );
     """)
+    conn.execute("""
+        CREATE TABLE song_i18n (
+            song_id TEXT NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+            locale TEXT NOT NULL CHECK (locale IN ('zh-Hant','ja','ko','fr','de','es')),
+            title TEXT NOT NULL DEFAULT '',
+            composer TEXT NOT NULL DEFAULT '',
+            catalog_opus TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
+            technique_focus_json TEXT NOT NULL DEFAULT '[]',
+            era_or_style TEXT NOT NULL DEFAULT '',
+            original_lang TEXT NOT NULL DEFAULT '',
+            detailed_intro TEXT NOT NULL DEFAULT '',
+            practice_tips_json TEXT NOT NULL DEFAULT '[]',
+            aliases_json TEXT NOT NULL DEFAULT '[]',
+            PRIMARY KEY (song_id, locale)
+        );
+    """)
 
     meta_rows = []
     pack_rows = []
@@ -451,6 +496,7 @@ def main():
     score_rows = []
     preview_rows = []
     asset_rows = []
+    i18n_rows = []
 
     while True:
         tag_byte = stream.read(1)
@@ -549,6 +595,24 @@ def main():
             key = read_str(stream)
             payload = read_bytes(stream)
             asset_rows.append((key, sqlite3.Binary(payload)))
+        elif tag == 8:
+            song_id = read_str(stream)
+            locale = read_str(stream)
+            title = read_str(stream)
+            composer = read_str(stream)
+            catalog_opus = read_str(stream)
+            description = read_str(stream)
+            technique_focus_json = read_str(stream)
+            era_or_style = read_str(stream)
+            original_lang = read_str(stream)
+            detailed_intro = read_str(stream)
+            practice_tips_json = read_str(stream)
+            aliases_json = read_str(stream)
+            i18n_rows.append((
+                song_id, locale, title, composer, catalog_opus, description,
+                technique_focus_json, era_or_style, original_lang,
+                detailed_intro, practice_tips_json, aliases_json,
+            ))
         else:
             raise ValueError(f"Unknown frame tag: {tag}")
 
@@ -587,6 +651,14 @@ def main():
     """, preview_rows)
     if asset_rows:
         conn.executemany("INSERT INTO assets (key, payload) VALUES (?, ?);", asset_rows)
+    if i18n_rows:
+        conn.executemany("""
+            INSERT INTO song_i18n (
+                song_id, locale, title, composer, catalog_opus, description,
+                technique_focus_json, era_or_style, original_lang,
+                detailed_intro, practice_tips_json, aliases_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """, i18n_rows)
 
     conn.execute("CREATE INDEX idx_songs_sort_order ON songs(sort_order);")
     conn.execute("CREATE INDEX idx_songs_category_rank ON songs(category, popularity_rank, id);")
@@ -598,6 +670,7 @@ def main():
     conn.execute("CREATE INDEX idx_songs_source_repo ON songs(source_repo);")
     conn.execute("CREATE INDEX idx_songs_copyright ON songs(copyright_status);")
     conn.execute("CREATE INDEX idx_songs_content_hash ON songs(content_hash);")
+    conn.execute("CREATE INDEX idx_song_i18n_locale ON song_i18n(locale, song_id);")
     conn.execute("COMMIT;")
 
     fk_errors = conn.execute("PRAGMA foreign_key_check;").fetchall()
@@ -648,6 +721,7 @@ async function packSQLiteDatabase({
   scoreRows,
   previewRows,
   assetRows = [],
+  i18nRows = [],
 }) {
   ensureDir(path.dirname(dbPath));
   const tmpDbPath = `${dbPath}.tmp`;
@@ -806,6 +880,27 @@ async function packSQLiteDatabase({
     );
   }
 
+  for (const row of i18nRows) {
+    await writeChunk(
+      proc.stdin,
+      Buffer.concat([
+        Buffer.from([8]),
+        encodeLengthPrefixedString(row.songId),
+        encodeLengthPrefixedString(row.locale),
+        encodeLengthPrefixedString(row.title),
+        encodeLengthPrefixedString(row.composer),
+        encodeLengthPrefixedString(row.catalogOpus),
+        encodeLengthPrefixedString(row.description),
+        encodeLengthPrefixedString(row.techniqueFocusJson),
+        encodeLengthPrefixedString(row.eraOrStyle),
+        encodeLengthPrefixedString(row.originalLang),
+        encodeLengthPrefixedString(row.detailedIntro),
+        encodeLengthPrefixedString(row.practiceTipsJson),
+        encodeLengthPrefixedString(row.aliasesJson),
+      ]),
+    );
+  }
+
   await writeChunk(proc.stdin, Buffer.from([0]));
   proc.stdin.end();
   await exitPromise;
@@ -845,6 +940,7 @@ async function main() {
   } = await loadTypeScriptDataModules();
 
   const publicScoresDir = path.join(repoRoot, 'public', 'scores');
+  const localizedBundles = loadLocalizedPianoCatalogs();
 
   // 1. Compute global sort_order (0..N-1), popularity_rank (1..N), and popularity_score
   //    over the FULL catalog before filtering by edition so replace and merge stay identical.
@@ -865,6 +961,7 @@ async function main() {
   const songRows = [];
   const scoreRows = [];
   const previewRows = [];
+  const i18nRows = [];
   const sourceCountByRepo = new Map();
   const categoryCounts = {};
   let totalRawScoreBytes = 0;
@@ -1000,7 +1097,43 @@ async function main() {
       contentHash,
     };
 
-    const searchText = buildSearchText(catalogItem);
+    const localizedSearchTokens = [];
+    for (const locale of EXTRA_I18N_LOCALES) {
+      const bundle = localizedBundles.get(locale);
+      const cardMeta = bundle?.card?.[entry.id] ?? {};
+      const detailMeta = bundle?.detail?.[entry.id] ?? {};
+      const locTitle = typeof cardMeta.t === 'string' ? cardMeta.t.trim() : '';
+      const locComposer = typeof cardMeta.c === 'string' ? cardMeta.c.trim() : '';
+      const locCatalogOpus = typeof cardMeta.o === 'string' ? cardMeta.o.trim() : '';
+      const locDescription = typeof cardMeta.d === 'string' ? cardMeta.d.trim() : '';
+      const locFocus = cleanStringArray(cardMeta.f);
+      const locEraOrStyle = typeof detailMeta.e === 'string' ? detailMeta.e.trim() : '';
+      const locOriginalLang = typeof detailMeta.l === 'string' ? detailMeta.l.trim() : '';
+      const locDetailedIntro = typeof detailMeta.i === 'string' ? detailMeta.i.trim() : '';
+      const locPracticeTips = cleanStringArray(detailMeta.p);
+      const locAliases = cleanStringArray(detailMeta.a);
+
+      if (locTitle) localizedSearchTokens.push(locTitle);
+      if (locComposer) localizedSearchTokens.push(locComposer);
+      if (locAliases.length > 0) localizedSearchTokens.push(...locAliases);
+
+      i18nRows.push({
+        songId: entry.id,
+        locale,
+        title: locTitle,
+        composer: locComposer,
+        catalogOpus: locCatalogOpus,
+        description: locDescription,
+        techniqueFocusJson: JSON.stringify(locFocus),
+        eraOrStyle: locEraOrStyle,
+        originalLang: locOriginalLang,
+        detailedIntro: locDetailedIntro,
+        practiceTipsJson: JSON.stringify(locPracticeTips),
+        aliasesJson: JSON.stringify(locAliases),
+      });
+    }
+
+    const searchText = buildSearchText(catalogItem, localizedSearchTokens);
 
     songRows.push({
       id: entry.id,
@@ -1117,6 +1250,8 @@ async function main() {
     ['score_count', String(scoreRows.length)],
     ['preview_count', String(previewRows.length)],
     ['content_digest', contentDigest],
+    ['i18n_locales', ALL_I18N_LOCALES.join(',')],
+    ['i18n_row_count', String(i18nRows.length)],
     ['built_at', builtAt],
   ];
 
@@ -1143,6 +1278,7 @@ async function main() {
     scoreRows,
     previewRows,
     assetRows: [],
+    i18nRows,
   });
 
   const dbBytes = readFileSync(outPath);
@@ -1161,6 +1297,8 @@ async function main() {
       packNameEn: editionMeta.nameEn,
       version: libraryVersion,
       songCount: songRows.length,
+      i18nLocales: ALL_I18N_LOCALES,
+      i18nRowCount: i18nRows.length,
       categories: categoryCounts,
       byteSize: dbSizeBytes,
       sha256: dbSha256,
@@ -1218,7 +1356,8 @@ async function main() {
       `  songs: ${songRows.length} (${JSON.stringify(categoryCounts)})\n` +
       `  sources: ${sourceRows.length} repos\n` +
       `  scores: ${scoreRows.length} (${formatMB(totalRawScoreBytes)} raw -> ${formatMB(totalCompressedScoreBytes)} deflate-raw, ${compressionRatio}% reduction)\n` +
-      `  previews: ${previewRows.length} rows (${totalPreviewBytes} note bytes)` +
+      `  previews: ${previewRows.length} rows (${totalPreviewBytes} note bytes)\n` +
+      `  i18n: ${i18nRows.length} rows (${ALL_I18N_LOCALES.join(', ')})` +
       (manifestPath ? `\n  manifest: ${path.basename(manifestPath)}` : '') +
       (!dbOnly
         ? `\n  assets copied: ${copiedAudio} Salamander MP3s, voice-bank.json, hand GLBs`

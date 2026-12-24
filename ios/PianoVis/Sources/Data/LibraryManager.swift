@@ -1040,16 +1040,72 @@ public final class LibraryManager: @unchecked Sendable {
 
         try recomputeSourceCounts(db: db)
 
+        // Merge localized song metadata when incoming database carries song_i18n
+        if tableExists(db: db, schema: "incoming", name: "song_i18n") {
+            try execute(
+                db: db,
+                sql: """
+                    CREATE TABLE IF NOT EXISTS main.song_i18n (
+                        song_id TEXT NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+                        locale TEXT NOT NULL CHECK (locale IN ('zh-Hant','ja','ko','fr','de','es')),
+                        title TEXT NOT NULL DEFAULT '',
+                        composer TEXT NOT NULL DEFAULT '',
+                        catalog_opus TEXT NOT NULL DEFAULT '',
+                        description TEXT NOT NULL DEFAULT '',
+                        technique_focus_json TEXT NOT NULL DEFAULT '[]',
+                        era_or_style TEXT NOT NULL DEFAULT '',
+                        original_lang TEXT NOT NULL DEFAULT '',
+                        detailed_intro TEXT NOT NULL DEFAULT '',
+                        practice_tips_json TEXT NOT NULL DEFAULT '[]',
+                        aliases_json TEXT NOT NULL DEFAULT '[]',
+                        PRIMARY KEY (song_id, locale)
+                    );
+                    CREATE INDEX IF NOT EXISTS main.idx_song_i18n_locale ON song_i18n(locale, song_id);
+                    """
+            )
+            try execute(
+                db: db,
+                sql: """
+                    INSERT INTO main.song_i18n (
+                        song_id, locale, title, composer, catalog_opus, description,
+                        technique_focus_json, era_or_style, original_lang,
+                        detailed_intro, practice_tips_json, aliases_json
+                    )
+                    SELECT
+                        i.song_id, i.locale, i.title, i.composer, i.catalog_opus, i.description,
+                        i.technique_focus_json, i.era_or_style, i.original_lang,
+                        i.detailed_intro, i.practice_tips_json, i.aliases_json
+                    FROM incoming.song_i18n i
+                    JOIN main.songs s ON s.id = i.song_id
+                    WHERE true
+                    ON CONFLICT(song_id, locale) DO UPDATE SET
+                        title = excluded.title,
+                        composer = excluded.composer,
+                        catalog_opus = excluded.catalog_opus,
+                        description = excluded.description,
+                        technique_focus_json = excluded.technique_focus_json,
+                        era_or_style = excluded.era_or_style,
+                        original_lang = excluded.original_lang,
+                        detailed_intro = excluded.detailed_intro,
+                        practice_tips_json = excluded.practice_tips_json,
+                        aliases_json = excluded.aliases_json;
+                    """
+            )
+        }
+
         // Update meta summary
         let finalSongCount = try queryScalarInt(db: db, sql: "SELECT COUNT(*) FROM main.songs;")
         let finalScoreCount = try queryScalarInt(db: db, sql: "SELECT COUNT(*) FROM main.scores;")
         let finalPreviewCount = try queryScalarInt(db: db, sql: "SELECT COUNT(*) FROM main.previews;")
+        let finalI18nCount = tableExists(db: db, schema: "main", name: "song_i18n")
+            ? (try queryScalarInt(db: db, sql: "SELECT COUNT(*) FROM main.song_i18n;"))
+            : 0
         let presentCategories = try readDistinctCategories(db: db)
         let mergedEdition = allCategories.isSubset(of: presentCategories) ? "full" : "merged"
         let digest = try computeContentDigest(db: db)
         let updatedISO = ISO8601DateFormatter().string(from: Date())
 
-        let metaUpdates: [(String, String)] = [
+        var metaUpdates: [(String, String)] = [
             ("schema_version", "2"),
             ("format", "pianovis-library"),
             ("edition", mergedEdition),
@@ -1062,6 +1118,10 @@ public final class LibraryManager: @unchecked Sendable {
             ("content_digest", digest),
             ("updated_at", updatedISO),
         ]
+        if finalI18nCount > 0 {
+            metaUpdates.append(("i18n_locales", "zh-Hans,zh-Hant,en,ja,ko,fr,de,es"))
+            metaUpdates.append(("i18n_row_count", String(finalI18nCount)))
+        }
         try upsertMetaEntries(db: db, entries: metaUpdates)
 
         try execute(db: db, sql: "COMMIT;")
@@ -1675,10 +1735,10 @@ public final class LibraryManager: @unchecked Sendable {
         }
     }
 
-    private static func tableExists(db: OpaquePointer, name: String) -> Bool {
+    private static func tableExists(db: OpaquePointer, schema: String = "main", name: String) -> Bool {
         guard let stmt = try? prepare(
             db: db,
-            sql: "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 LIMIT 1;"
+            sql: "SELECT 1 FROM \(schema).sqlite_master WHERE type = 'table' AND name = ?1 LIMIT 1;"
         ) else {
             return false
         }

@@ -65,7 +65,7 @@ import {
   invalidateLoadedScoreCache,
   loadSongBySlug,
 } from './data/songCatalog';
-import { getPlayCounts, PlayCountsMap, recordSongPlay } from './utils/playHistory';
+import { getPlayCounts, PlayCountsMap, subscribePlayCounts } from './utils/playHistory';
 import {
   ImportedMidiRecord,
   parseMidiBuffer,
@@ -310,6 +310,7 @@ const AppContent: React.FC = () => {
   const [playCounts, setPlayCounts] = useState<PlayCountsMap>(() => getPlayCounts());
   const playCountsRef = useRef<PlayCountsMap>(playCounts);
   playCountsRef.current = playCounts;
+  useEffect(() => subscribePlayCounts(setPlayCounts), []);
   const [importedSongs, setImportedSongs] = useState<ImportedMidiRecord[]>([]);
   const importedSongsRef = useRef<ImportedMidiRecord[]>(importedSongs);
   importedSongsRef.current = importedSongs;
@@ -545,7 +546,6 @@ const AppContent: React.FC = () => {
           setSelectedDrumSong(null);
           setSelectedGuitarSong(fullGuitarSong);
           setRetryTarget(null);
-          setPlayCounts(recordSongPlay(fullGuitarSong.id));
         } catch (err) {
           if (loadRequestRef.current !== reqId) return;
           const ui = getUiText(detectUiLanguage());
@@ -611,7 +611,6 @@ const AppContent: React.FC = () => {
           setSelectedGuitarSong(null);
           setSelectedDrumSong(fullDrumSong);
           setRetryTarget(null);
-          setPlayCounts(recordSongPlay(fullDrumSong.id));
         } catch (err) {
           if (loadRequestRef.current !== reqId) return;
           const ui = getUiText(detectUiLanguage());
@@ -666,7 +665,6 @@ const AppContent: React.FC = () => {
         setSelectedDrumSong(null);
         setSelectedViolinSong(fullViolinSong);
         setRetryTarget(null);
-        setPlayCounts(recordSongPlay(fullViolinSong.id));
       } catch (err) {
         if (loadRequestRef.current !== reqId) return;
         const ui = getUiText(detectUiLanguage());
@@ -720,7 +718,6 @@ const AppContent: React.FC = () => {
       setSelectedDrumSong(null);
       setSelectedSong(fullSong);
       setRetryTarget(null);
-      setPlayCounts(recordSongPlay(fullSong.id));
     } catch (err) {
       if (loadRequestRef.current !== reqId) return;
       if (isPlayerModuleReloadingError(err)) {
@@ -1060,7 +1057,6 @@ const AppContent: React.FC = () => {
         setSelectedGuitarSong(null);
         setSelectedDrumSong(null);
         setSelectedSong(recordToSongDefinition(record));
-        setPlayCounts(recordSongPlay(record.id));
       } catch (err) {
         const curLang = detectUiLanguage();
         const songLabel = isChineseLanguage(curLang)
@@ -1437,7 +1433,6 @@ const AppContent: React.FC = () => {
           setSelectedGuitarSong(null);
           setSelectedDrumSong(null);
           setSelectedSong(recordToSongDefinition(record));
-          setPlayCounts(recordSongPlay(record.id));
         } catch (err) {
           const curLang = detectUiLanguage();
           const songLabel = isChineseLanguage(curLang)

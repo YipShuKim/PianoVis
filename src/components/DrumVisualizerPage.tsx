@@ -36,6 +36,7 @@ import type {
 } from '../types/drums';
 import { PlaybackEngine } from '../engine/playbackEngine';
 import { webMediaSession } from '../utils/mediaSessionBridge';
+import { createPlaybackProgressTracker } from '../utils/playHistory';
 import { drumAudio } from '../audio/drumAudio';
 import { pianoAudio } from '../audio/pianoAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
@@ -673,6 +674,10 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     let lastMediaDuration = -1;
     let lastMediaTimeSec = -1;
     let lastMediaPushMs = -1;
+    const playTracker = createPlaybackProgressTracker(
+      song.id,
+      (song.totalBeats / Math.max(1, song.bpm)) * 60,
+    );
     const baseMediaHandlers = {
       onPlay: () => {
         clearAutoPlayTimer();
@@ -720,6 +725,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
       sceneWakeRef.current?.();
       ribbonWakeRef.current?.();
       syncDomFromSnapshot(snap);
+      playTracker.tick(snap.isPlaying, snap.currentTimeSec, snap.totalTimeSec, performance.now() / 1000);
 
       const a = loopARef.current;
       const b = loopBRef.current;
@@ -880,6 +886,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     return () => {
       clearAutoPlayTimer();
       clearAutoAdvanceTimer();
+      playTracker.dispose(performance.now() / 1000);
       webMediaSession.clear();
       pendingPlayRef.current = false;
       for (const id of manualHitTimersRef.current) window.clearTimeout(id);

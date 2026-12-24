@@ -35,6 +35,7 @@ import {
 } from '../types/guitar';
 import { PlaybackEngine } from '../engine/playbackEngine';
 import { webMediaSession } from '../utils/mediaSessionBridge';
+import { createPlaybackProgressTracker } from '../utils/playHistory';
 import { guitarAudio } from '../audio/guitarAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
 import {
@@ -492,6 +493,10 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     let lastMediaDuration = -1;
     let lastMediaTimeSec = -1;
     let lastMediaPushMs = -1;
+    const playTracker = createPlaybackProgressTracker(
+      song.id,
+      (song.totalBeats / Math.max(1, song.bpm)) * 60,
+    );
     const baseMediaHandlers = {
       onPlay: () => {
         clearAutoPlayTimer();
@@ -531,6 +536,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
       sceneWakeRef.current?.();
       ribbonWakeRef.current?.();
       syncDomFromSnapshot(snap);
+      playTracker.tick(snap.isPlaying, snap.currentTimeSec, snap.totalTimeSec, performance.now() / 1000);
 
       const a = loopARef.current;
       const b = loopBRef.current;
@@ -686,6 +692,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     return () => {
       clearAutoPlayTimer();
       clearAutoAdvanceTimer();
+      playTracker.dispose(performance.now() / 1000);
       webMediaSession.clear();
       pendingPlayRef.current = false;
       unsubSnap();

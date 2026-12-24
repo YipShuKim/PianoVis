@@ -10,7 +10,7 @@ import type { DrumSongCatalogEntry } from '../types/drums';
 import { resolveSongDetails } from '../data/songCatalog';
 import { getSongSlug } from '../data/songSlugs';
 import { extractDisplayArtist, getSongPopularity } from '../data/songPopularity';
-import { computeClickBoost, type PlayCountsMap } from './playHistory';
+import { computePlayBoost, type PlayCountsMap } from './playHistory';
 import {
   ALL_DIFFICULTY_GRADES,
   formatGradeLabel,
@@ -477,13 +477,16 @@ function createPianoComparator(
         const recB = playCounts?.[b.id];
         const countA = recA?.count ?? 0;
         const countB = recB?.count ?? 0;
+        const secsA = recA?.playedSeconds ?? 0;
+        const secsB = recB?.playedSeconds ?? 0;
         const lastA = recA?.lastPlayedAt ?? 0;
         const lastB = recB?.lastPlayedAt ?? 0;
         const effPopDiff =
-          basePopB + computeClickBoost(countB) - (basePopA + computeClickBoost(countA));
+          basePopB + computePlayBoost(recB) - (basePopA + computePlayBoost(recA));
         return (
           effPopDiff ||
           countB - countA ||
+          secsB - secsA ||
           lastB - lastA ||
           a.difficulty - b.difficulty ||
           titleCollator.compare(getTitle(a), getTitle(b))
@@ -763,15 +766,18 @@ export function orderAltCatalogEntries<T extends AltCatalogEntry>(
     const recB = playCounts?.[b.id];
     const countA = recA?.count ?? 0;
     const countB = recB?.count ?? 0;
+    const secsA = recA?.playedSeconds ?? 0;
+    const secsB = recB?.playedSeconds ?? 0;
     const lastA = recA?.lastPlayedAt ?? 0;
     const lastB = recB?.lastPlayedAt ?? 0;
     const effPopDiff =
       (b.popularityScore ?? 50) +
-      computeClickBoost(countB) -
-      ((a.popularityScore ?? 50) + computeClickBoost(countA));
+      computePlayBoost(recB) -
+      ((a.popularityScore ?? 50) + computePlayBoost(recA));
     return (
       effPopDiff ||
       countB - countA ||
+      secsB - secsA ||
       lastB - lastA ||
       a.difficulty - b.difficulty ||
       collator.compare(getTitle(a), getTitle(b))

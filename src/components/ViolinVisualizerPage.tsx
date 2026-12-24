@@ -34,6 +34,7 @@ import {
 } from '../types/violin';
 import { PlaybackEngine } from '../engine/playbackEngine';
 import { webMediaSession } from '../utils/mediaSessionBridge';
+import { createPlaybackProgressTracker } from '../utils/playHistory';
 import { violinAudio } from '../audio/violinAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
 import {
@@ -460,6 +461,10 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     let lastMediaDuration = -1;
     let lastMediaTimeSec = -1;
     let lastMediaPushMs = -1;
+    const playTracker = createPlaybackProgressTracker(
+      song.id,
+      (song.totalBeats / Math.max(1, song.bpm)) * 60,
+    );
     const baseMediaHandlers = {
       onPlay: () => {
         clearAutoPlayTimer();
@@ -499,6 +504,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       sceneWakeRef.current?.();
       ribbonWakeRef.current?.();
       syncDomFromSnapshot(snap);
+      playTracker.tick(snap.isPlaying, snap.currentTimeSec, snap.totalTimeSec, performance.now() / 1000);
 
       // Enforce A-B loop during active playback
       const a = loopARef.current;
@@ -657,6 +663,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     return () => {
       clearAutoPlayTimer();
       clearAutoAdvanceTimer();
+      playTracker.dispose(performance.now() / 1000);
       webMediaSession.clear();
       pendingPlayRef.current = false;
       unsubSnap();

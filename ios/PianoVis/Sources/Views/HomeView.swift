@@ -44,6 +44,10 @@ struct HomeView: View {
                             importedMidiSection(columns: columns, metrics: metrics)
                         }
 
+                        if appVM.isCrossCategorySearchFallback {
+                            crossCategorySearchBanner
+                        }
+
                         if appVM.groupedSections.isEmpty {
                             emptyState
                         } else {
@@ -275,7 +279,7 @@ struct HomeView: View {
                     filterMenuChip(
                         icon: "rectangle.grid.2x2",
                         text: appVM.groupBy.label(isEnglish: isEnglish),
-                        active: appVM.groupBy != .category
+                        active: appVM.groupBy != .none
                     )
                 }
 
@@ -410,33 +414,53 @@ struct HomeView: View {
         )
     }
 
+    private var crossCategorySearchBanner: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(theme.goldBright)
+            Text(isEnglish
+                 ? "No matches in current filters — showing results across all pieces"
+                 : "当前筛选下无匹配结果，已展示全曲库搜索结果")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundColor(theme.textSecondary)
+                .lineLimit(2)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .glassCard(theme: theme, cornerRadius: 9)
+    }
+
     private func sectionView(
         _ section: HomeSectionGroup,
         columns: [GridItem],
         metrics: AdaptiveLayoutMetrics
     ) -> some View {
         VStack(alignment: .leading, spacing: metrics.isCompactGridCard ? 8 : 9) {
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text(section.title)
-                    .font(PianoFont.display(metrics.isCompactGridCard ? 16.5 : 17.5, weight: .bold))
-                    .foregroundColor(theme.textPrimary)
-                    .lineLimit(1)
-                Text("\(section.entries.count)")
-                    .font(PianoFont.mono(11, weight: .semibold))
-                    .foregroundColor(theme.gold)
-                    .padding(.horizontal, 6.5)
-                    .padding(.vertical, 1.5)
-                    .background(Capsule().fill(theme.goldSoft))
-                Spacer(minLength: 6)
-                if let subtitle = section.subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundColor(theme.textMuted)
+            if !section.title.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text(section.title)
+                        .font(PianoFont.display(metrics.isCompactGridCard ? 16.5 : 17.5, weight: .bold))
+                        .foregroundColor(theme.textPrimary)
                         .lineLimit(1)
-                        .truncationMode(.tail)
+                    Text("\(section.entries.count)")
+                        .font(PianoFont.mono(11, weight: .semibold))
+                        .foregroundColor(theme.gold)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(theme.goldSoft))
+                    Spacer(minLength: 6)
+                    if let subtitle = section.subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundColor(theme.textMuted)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
                 }
+                .padding(.top, 2)
             }
-            .padding(.top, 2)
 
             LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
                 ForEach(section.entries) { entry in

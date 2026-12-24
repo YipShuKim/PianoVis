@@ -255,6 +255,68 @@ test('default home popularity ranking spans all categories and applies user clic
   assert.match(appSrc, /if \(filters\.groupBy !== 'none'\) params\.set\('group', filters\.groupBy\)/);
 });
 
+test('playHistory 50% threshold tracker ranks <50% by seconds and >=50% by count', () => {
+  const ph = core.playHistory;
+  assert.equal(ph.computeSecondsBoost(0), 0);
+  assert.ok(ph.computeSecondsBoost(10) > 0);
+  assert.ok(ph.computeSecondsBoost(300) <= 18);
+  assert.ok(ph.computeClickBoost(1) === 22);
+  assert.ok(ph.computeSecondsBoost(9999) < ph.computeClickBoost(1));
+  assert.equal(ph.computePlayBoost({ count: 0, playedSeconds: 30, lastPlayedAt: 1 }), ph.computeSecondsBoost(30));
+  assert.equal(ph.computePlayBoost({ count: 1, playedSeconds: 30, lastPlayedAt: 1 }), ph.computeClickBoost(1));
+
+  // Tracker test on a 20-second song (50% threshold = 10s)
+  const commits = [];
+  const tracker = ph.createPlaybackProgressTracker('demo-song', 20, (delta, inc) => {
+    commits.push({ delta, inc });
+  });
+  // Play 6 seconds (<50%): flushes seconds only, zero count increments
+  for (let t = 0; t <= 6; t += 1) tracker.tick(true, t, 20, t);
+  tracker.tick(false, 6, 20, 6);
+  assert.equal(commits.some((c) => c.inc), false);
+  const secsBefore = commits.reduce((s, c) => s + c.delta, 0);
+  assert.ok(secsBefore >= 5.5 && secsBefore <= 6.5, `Expected ~6s, got ${secsBefore}`);
+
+  // Resume and play 5 more seconds (total 11s >= 10s threshold) -> credits count=1 once
+  for (let t = 10; t <= 15; t += 1) tracker.tick(true, 6 + (t - 10), 20, t);
+  assert.equal(commits.filter((c) => c.inc).length, 1);
+  // Playing further in the same cycle must NOT double-credit
+  for (let t = 16; t <= 19; t += 1) tracker.tick(true, 11 + (t - 15), 20, t);
+  assert.equal(commits.filter((c) => c.inc).length, 1);
+
+  // Finish cycle / replay another 11s -> credits count=2
+  tracker.finishCycle(19);
+  for (let t = 30; t <= 41; t += 1) tracker.tick(true, t - 30, 20, t);
+  assert.equal(commits.filter((c) => c.inc).length, 2);
+
+  // Paused seek-to-start (e.g. handleRestart: pause() + seekBeat(0)) resets cycle -> credits count=3
+  tracker.tick(false, 11, 20, 41);
+  tracker.tick(false, 0, 20, 42);
+  for (let t = 50; t <= 61; t += 1) tracker.tick(true, t - 50, 20, t);
+  assert.equal(commits.filter((c) => c.inc).length, 3);
+
+  // Verify ordering: <50% song ranked by playedSeconds; >=50% song strictly ahead
+  const baseA = { id: 'a', popularityScore: 50, difficulty: 1, titleZh: 'A', titleEn: 'A' };
+  const baseB = { id: 'b', popularityScore: 50, difficulty: 1, titleZh: 'B', titleEn: 'B' };
+  const baseC = { id: 'c', popularityScore: 50, difficulty: 1, titleZh: 'C', titleEn: 'C' };
+  const map = {
+    a: { count: 0, playedSeconds: 12, lastPlayedAt: 100 },
+    b: { count: 0, playedSeconds: 45, lastPlayedAt: 90 },
+    c: { count: 1, playedSeconds: 11, lastPlayedAt: 50 },
+  };
+  const ordered = [baseA, baseB, baseC].sort((x, y) => {
+    const rx = map[x.id];
+    const ry = map[y.id];
+    return (
+      (y.popularityScore + ph.computePlayBoost(ry)) -
+        (x.popularityScore + ph.computePlayBoost(rx)) ||
+      (ry.count - rx.count) ||
+      ((ry.playedSeconds ?? 0) - (rx.playedSeconds ?? 0))
+    );
+  });
+  assert.deepEqual(ordered.map((x) => x.id), ['c', 'b', 'a']);
+});
+
 test('formatDocumentTitle formats localized song titles and falls back to appTitle', async () => {
   const res = await build({
     entryPoints: [ROOT + 'src/utils/documentTitle.ts'],

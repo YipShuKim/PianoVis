@@ -30,6 +30,7 @@ import { metronomeAudio } from '../audio/metronomeAudio';
 import { solfegeVoiceAudio } from '../audio/solfegeVoiceAudio';
 import { LeadMelodyNote } from '../utils/leadMelody';
 import { webMediaSession } from '../utils/mediaSessionBridge';
+import { createPlaybackProgressTracker } from '../utils/playHistory';
 import { reportClientEvent } from '../utils/clientErrorLogger';
 import { PianoStage3D } from './PianoStage3D';
 import { SheetMusicView } from './SheetMusicView';
@@ -505,6 +506,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     let lastMediaDuration = -1;
     let lastMediaTimeSec = -1;
     let lastMediaPushMs = -1;
+    const playTracker = createPlaybackProgressTracker(
+      song.id,
+      (song.totalBeats / Math.max(1, song.bpm)) * 60,
+    );
     const baseMediaHandlers = {
       onPlay: () => {
         clearAutoPlayTimer();
@@ -541,6 +546,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       }
       scorePedalRef.current = next.pedalActive;
       syncEffectivePedal(next);
+      playTracker.tick(next.isPlaying, next.currentTimeSec, next.totalTimeSec, performance.now() / 1000);
 
       // Fast imperative DOM updates (zero React re-renders)
       syncDomFromSnapshot(next);
@@ -735,6 +741,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       solfegeVoiceAudio.stopAll();
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
+      playTracker.dispose(performance.now() / 1000);
       webMediaSession.clear();
     };
   }, [song, clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, syncDomFromSnapshot, syncEffectivePedal, clearManualPedal]);

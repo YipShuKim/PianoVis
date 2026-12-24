@@ -100,6 +100,21 @@ export interface SheetRenderSymbol {
   width: number;
 }
 
+export interface SheetRenderTempoLabel {
+  beat: number;
+  label: string;
+  x: number;
+  y: number;
+}
+
+export interface SheetRenderFermata {
+  beat: number;
+  hand: Hand;
+  x: number;
+  y: number;
+  inverted: boolean;
+}
+
 export interface SheetRenderEngravedData {
   harmony: {
     symbols: SheetRenderSymbol[];
@@ -114,6 +129,8 @@ export interface SheetRenderEngravedData {
   beamedChordKeys: Set<string>;
   ties: { id: string; x1: number; y1: number; x2: number; y2: number; hand: Hand }[];
   crossovers: { id: string; x1: number; y1: number; x2: number; y2: number }[];
+  tempoLabels?: SheetRenderTempoLabel[];
+  fermatas?: SheetRenderFermata[];
   beatTicks: number[];
   chordLayouts: Map<
     string,
@@ -478,6 +495,42 @@ export function renderSheetTileToCanvas(
       if (dx < winMinX - 40 || dx > winMaxX + 40) continue;
       ctx.fillText(d.marking, dx, SHEET_DYNAMICS_Y);
     }
+  }
+
+  // 7b. Expressive tempo labels (rit., a tempo, Presto, ...)
+  if (engraved.tempoLabels && engraved.tempoLabels.length > 0) {
+    ctx.globalAlpha = 0.94;
+    ctx.fillStyle = '#7c4314';
+    ctx.font = `italic 700 11.5px ${fonts.serif}`;
+    ctx.textAlign = 'left';
+    for (let i = 0; i < engraved.tempoLabels.length; i++) {
+      const t = engraved.tempoLabels[i];
+      if (t.x < winMinX - 80 || t.x > winMaxX + 40) continue;
+      ctx.fillText(t.label, t.x, t.y);
+    }
+  }
+
+  // 7c. Fermata glyphs (upright above treble, inverted below bass)
+  if (engraved.fermatas && engraved.fermatas.length > 0) {
+    ctx.strokeStyle = '#1c1d22';
+    ctx.fillStyle = '#1c1d22';
+    ctx.lineWidth = 1.75;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < engraved.fermatas.length; i++) {
+      const f = engraved.fermatas[i];
+      if (f.x < winMinX - 24 || f.x > winMaxX + 24) continue;
+      ctx.globalAlpha = handMode !== 'both' && handMode !== f.hand ? 0.25 : 0.92;
+      const arcTipY = f.inverted ? f.y + 10.5 : f.y - 10.5;
+      const dotY = f.inverted ? f.y + 2.2 : f.y - 2.2;
+      ctx.beginPath();
+      ctx.moveTo(f.x - 8.5, f.y);
+      ctx.quadraticCurveTo(f.x, arcTipY, f.x + 8.5, f.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(f.x, dotY, 1.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.lineCap = 'butt';
   }
 
   // 8. Crossover handoff connectors

@@ -2441,22 +2441,40 @@ function archUncrossingFlightsTop(
       }
 
       const oMid = otherKnotBox(knots[(kStart + kEnd) >> 1], side);
-      let minOppY = Infinity;
-      for (let k = kStart + 1; k < kEnd; k++) minOppY = Math.min(minOppY, otherKnotBox(knots[k], side).preferredY);
+      let minNearOppY = Infinity;
+      for (let k = kStart + 1; k < kEnd; k++) {
+        const uk = clampNumber((knots[k].beat - startBeat) / span, 0, 1);
+        const smoothXk = lerpNumber(b0.preferredX, b1.preferredX, smoothstepNumber(uk, 0, 1));
+        const ok = otherKnotBox(knots[k], side);
+        if (Math.abs(ok.preferredX - smoothXk) < 1.35) {
+          minNearOppY = Math.min(minNearOppY, ok.preferredY);
+        }
+      }
+      if (!Number.isFinite(minNearOppY)) minNearOppY = o0.preferredY;
+      const isDepartingLower =
+        b0.preferredY < o0.preferredY - 0.12 &&
+        gap1 > gap0 + 0.45 &&
+        o0.preferredY >= WHITE_KEY_TOP_Y + 0.68;
       const goUnder =
-        (b0.preferredY < o0.preferredY - 0.15 && minOppY >= WHITE_KEY_TOP_Y + 0.82) ||
+        (b0.preferredY < o0.preferredY - 0.15 && minNearOppY >= WHITE_KEY_TOP_Y + 0.78) ||
+        isDepartingLower ||
         (oMid.activeNotes.length === 0 && oMid.preferredY > Math.max(o0.preferredY, o1.preferredY) + 0.18);
+      const isDelayedApproach = !goUnder && gap0 > 0.50 && gap1 <= 0.38 && spanSec >= 0.35;
+      const maxUpperY = isDelayedApproach ? WHITE_KEY_TOP_Y + 1.18 : WHITE_KEY_TOP_Y + 1.48;
 
       for (let k = kStart + 1; k < kEnd; k++) {
         if (knots[k].beat <= startBeat + 1e-4 || knots[k].beat >= endBeat - 1e-4) continue;
         const b = knotBox(knots[k], side);
         if (b.activeNotes.length > 0) continue;
         const o = otherKnotBox(knots[k], side);
-        const u = clampNumber((knots[k].beat - startBeat) / span, 0, 1), s = smoothstepNumber(u, 0, 1), arch = Math.sin(Math.PI * u);
+        const u = clampNumber((knots[k].beat - startBeat) / span, 0, 1);
+        const uEff = isDelayedApproach ? clampNumber((u - 0.30) / 0.70, 0, 1) : u;
+        const s = smoothstepNumber(uEff, 0, 1);
+        const arch = Math.sin(Math.PI * uEff);
         const smoothX = lerpNumber(b0.preferredX, b1.preferredX, s), baseY = lerpNumber(b0.preferredY, b1.preferredY, s);
         const clearY = goUnder
           ? Math.max(WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET, Math.min(baseY, o.preferredY - 0.35))
-          : Math.min(Math.max(baseY + 0.80 * arch, o.preferredY + 0.72 * arch), WHITE_KEY_TOP_Y + 1.48);
+          : Math.min(Math.max(baseY + 0.80 * arch, o.preferredY + 0.72 * arch), maxUpperY);
         const clearZ = clampNumber(lerpNumber(b0.preferredZ, b1.preferredZ, s) + (goUnder ? 0.28 : -0.22) * arch, KEY_BACK_Z + 0.85, KEY_FRONT_Z + 1.45);
         b.preferredX = b.plannedX = smoothX; b.preferredY = clearY; b.preferredZ = clearZ; b.preferredYaw = 0;
         includeXYZBounds(b, smoothX, clearY, clearZ);

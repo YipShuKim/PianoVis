@@ -43,6 +43,7 @@ import {
   createControlBarProgressSyncState,
   syncControlBarProgressDom,
 } from '../utils/playbackDomSync';
+import { beatToBaseSec, createTempoMap } from '../utils/tempoMap';
 
 const WAVEFORM_BARS = 120;
 const WAVEFORM_SVG_W = 1000;
@@ -308,6 +309,11 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     return { bars, ticks, pedals };
   }, [song]);
 
+  const tempoMap = useMemo(
+    () => createTempoMap(song.bpm, song.tempoChanges),
+    [song.bpm, song.tempoChanges],
+  );
+
   const updateHoverPreview = (clientX: number) => {
     const el = trackRef.current;
     const tip = hoverTipRef.current;
@@ -319,8 +325,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     const width = Math.max(1, rect.width);
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / width));
     const beat = ratio * song.totalBeats;
-    const totalTime = snapshotRef?.current.totalTimeSec || snapshot.totalTimeSec;
-    const timeSec = ratio * Math.max(0, totalTime);
+    const timeSec = beatToBaseSec(tempoMap, beat) / Math.max(0.1, settings.tempoScale || 1);
     const { measure, isPickup } = beatToMeasureInfo(beat, song.timeSignature, song.pickupBeats ?? 0);
     const barLabel = isPickup
       ? text.visualizer.pickupLabel

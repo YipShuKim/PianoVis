@@ -127,6 +127,17 @@ export interface TimeSignatureChange extends TimeSignature {
   beat: number;
 }
 
+export interface TempoChange {
+  beat: number;
+  bpm: number;
+  label?: string;
+}
+
+export interface FermataEvent {
+  beat: number;
+  hand?: Hand | 'both';
+}
+
 export interface SongDefinition {
   id: string;
   slug?: string;
@@ -140,6 +151,8 @@ export interface SongDefinition {
   tempoMarking: string;
   timeSignature: TimeSignature;
   timeSignatureChanges?: TimeSignatureChange[];
+  tempoChanges?: TempoChange[];
+  fermatas?: FermataEvent[];
   keySignature: KeySignature;
   pickupBeats?: number;
   totalBeats: number;

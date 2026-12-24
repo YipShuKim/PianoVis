@@ -1,4 +1,4 @@
-{"preview":{"id":"mod-spider-at-midnight","startSec":15,"endSec":57.5,"totalSec":78.75,"beatsPerMeasure":3,"startBeat":36,"endBeat":138,"pickupBeats":0,"minMidi":43,"maxMidi":83,"notes":"AAAUFBQ8ABUUFDwAFBQUFBQUAHkUFBQ8FBQUPRQUFBQUFDwAPRQUFBQUFDwAPBQVFDwUFBQAPBQUFTwUFBQ8FBQUFBUUPAA8AAAUFBQ9AAAUFBQ8AAAUFBQ8AD0APAAUFBQAKBQAFBQUACkUACgUACgUADw9ACgUACgUADw8ABUUFAAUFBQAeAAUFRQAKBQAFBQUACgUACgUACkUADw8ABQUFD0AFBQUAHBwcHBAcHBwsECwsLCwsLCAsEBAQHBgQEBwoKCgsLCwsICAcHBwcHBwIFBwYEBgcKCgoJDwYEBAcGBAQHCgoKCwsLCwgIAAAHBwcHBAQLCwsLCAgLCwsPCA8MDwQLCwsECwsECwsLBAsLBAsLBAsLBAsEBAsLBAsLAAcACAsLCwgPDw8MDwQLCwsECwsECwsLBAsLBAsLBAsLBAsEAAcHBwcEBwcHCwHxISEhkfEhISGR8SEhISEhIsLBISEh8SEhIfEhISEhISLB8fEhISEhISHx8fEhISHxISEh8fEhISHxISEh8SEhISEhIsHx8sLBISEh8sLBISEh8sLBISEh8fHx8fEhISEhIZEhISEhISGRISGRISGRISLBISGRISGRISKBISEhISEhISEiwsEhISEhIZEhISEhISGRISGRISGRISLBIfEhISGR8SEhIZMk1MSk0wTEpITC9KSEdKSEctRTIxMjU5ODk+QUBBRUNBQDk8Pj0+QUA+Oz5APDs8PkA/QENFMjEyNTk4OT5BQEFFQ0FANzw3Oz49PkA5PEA/QEE5PUJBQkc8QDRMLUVERTRHRy1IR0g0SkotTEw0UVEtTDQtSko1UVEtSjUtSEdFNkhHRTRHLUVERTRHRy1IR0g0SkotTEw0UVEtTDQyTUxKTTBMSkhM","chords":[[56,"Am"],[120,"G"]]},
+{"preview":{"id":"mod-spider-at-midnight","startSec":15,"endSec":57.5,"totalSec":78.75,"beatsPerMeasure":3,"startBeat":36,"endBeat":138,"pickupBeats":0,"minMidi":43,"maxMidi":83,"notes":"AAAUFBQ8ABUUFDwAFBQUFBQUAHkUFBQ8FBQUPRQUFBQUFDwAPRQUFBQUFDwAPBQVFDwUFBQAPBQUFTwUFBQ8FBQUFBUUPAA8AAAUFBQ9AAAUFBQ8AAAUFBQ8AD0APAAUFBQAKBQAFBQUACkUACgUACgUADw9ACgUACgUADw8ABUUFAAUFBQAeAAUFRQAKBQAFBQUACgUACgUACkUADw8ABQUFD0AFBQUAHBwcHBAcHBwsECwsLCwsLCAsEBAQHBgQEBwoKCgsLCwsICAcHBwcHBwIFBwYEBgcKCgoJDwYEBAcGBAQHCgoKCwsLCwgIAAAHBwcHBAQLCwsLCAgLCwsPCA8MDwQLCwsECwsECwsLBAsLBAsLBAsLBAsEBAsLBAsLAAcACAsLCwgPDw8MDwQLCwsECwsECwsLBAsLBAsLBAsLBAsEAAcHBwcEBwcHCwHxISEhkfEhISGR8SEhISEhIsLBISEh0SEhIdEhISEhISLB8fEhISEhISHx8fEhISHRISEh8fEhISHRISEh0SEhISEhIsHx8sLBISEh8sLBISEh8sLBISEh8fHx8fEhISEhIZEhISEhISGRISGRISGRISLBISGRISGRISKBISEhISEhISEiwsEhISEhIZEhISEhISGRISGRISGRISLBIfEhISGR8SEhIZMk1MSk0wTEpITC9KSEdKSEctRTIxMjU5ODk+QUBBRUNBQDk8Pj0+QUA+Oz5APDs8PkA/QENFMjEyNTk4OT5BQEFFQ0FANzw3Oz49PkA5PEA/QEE7P0JBQkc+QDRMLUVERTRHRy1IR0g0SkotTEw0UVEtTDQtSko1UVEtSjUtSEdFNkhHRTRHLUVERTRHRy1IR0g0SkotTEw0UVEtTDQyTUxKTTBMSkhM","chords":[[56,"Am"],[120,"G"]]},
   "totalBeats": 189,
   "pickupBeats": 0,
   "notes": [
@@ -793,7 +793,7 @@
       "id": "n87",
       "midi": 53,
       "startBeat": 49.5,
-      "durationBeats": 1.5,
+      "durationBeats": 1.32,
       "velocity": 0.5,
       "hand": "right",
       "finger": 2
@@ -805,7 +805,8 @@
       "durationBeats": 0.5,
       "velocity": 0.52,
       "hand": "left",
-      "finger": 2
+      "finger": 2,
+      "isCrossover": true
     },
     {
       "id": "n89",
@@ -830,7 +831,7 @@
       "id": "n91",
       "midi": 62,
       "startBeat": 52.5,
-      "durationBeats": 1.5,
+      "durationBeats": 1.32,
       "velocity": 0.62,
       "hand": "right",
       "finger": 2
@@ -842,7 +843,8 @@
       "durationBeats": 0.5,
       "velocity": 0.68,
       "hand": "left",
-      "finger": 2
+      "finger": 2,
+      "isCrossover": true
     },
     {
       "id": "n93",
@@ -1029,7 +1031,7 @@
       "id": "n113",
       "midi": 62,
       "startBeat": 67.5,
-      "durationBeats": 1.5,
+      "durationBeats": 1.32,
       "velocity": 0.647,
       "hand": "right",
       "finger": 2
@@ -1041,7 +1043,8 @@
       "durationBeats": 0.5,
       "velocity": 0.733,
       "hand": "left",
-      "finger": 2
+      "finger": 2,
+      "isCrossover": true
     },
     {
       "id": "n115",
@@ -1112,7 +1115,7 @@
       "id": "n122",
       "midi": 53,
       "startBeat": 73.5,
-      "durationBeats": 1.5,
+      "durationBeats": 1.32,
       "velocity": 0.5,
       "hand": "right",
       "finger": 2
@@ -1124,7 +1127,8 @@
       "durationBeats": 0.5,
       "velocity": 0.52,
       "hand": "left",
-      "finger": 2
+      "finger": 2,
+      "isCrossover": true
     },
     {
       "id": "n124",
@@ -1149,7 +1153,7 @@
       "id": "n126",
       "midi": 62,
       "startBeat": 76.5,
-      "durationBeats": 1.5,
+      "durationBeats": 1.32,
       "velocity": 0.62,
       "hand": "right",
       "finger": 2
@@ -1161,7 +1165,8 @@
       "durationBeats": 0.5,
       "velocity": 0.68,
       "hand": "left",
-      "finger": 2
+      "finger": 2,
+      "isCrossover": true
     },
     {
       "id": "n128",
@@ -1347,7 +1352,7 @@
     },
     {
       "id": "n148",
-      "midi": 57,
+      "midi": 59,
       "startBeat": 90,
       "durationBeats": 3,
       "velocity": 0.72,
@@ -1356,7 +1361,7 @@
     },
     {
       "id": "n149",
-      "midi": 61,
+      "midi": 63,
       "startBeat": 90,
       "durationBeats": 3,
       "velocity": 0.72,
@@ -1405,7 +1410,7 @@
     },
     {
       "id": "n154",
-      "midi": 60,
+      "midi": 62,
       "startBeat": 93,
       "durationBeats": 1.5,
       "velocity": 0.72,
@@ -2231,7 +2236,7 @@
       "id": "n245",
       "midi": 47,
       "startBeat": 145.5,
-      "durationBeats": 1.5,
+      "durationBeats": 1.32,
       "velocity": 0.5,
       "hand": "right",
       "finger": 2
@@ -2243,7 +2248,8 @@
       "durationBeats": 0.5,
       "velocity": 0.5,
       "hand": "left",
-      "finger": 2
+      "finger": 2,
+      "isCrossover": true
     },
     {
       "id": "n247",
@@ -2267,7 +2273,7 @@
       "id": "n249",
       "midi": 50,
       "startBeat": 148.5,
-      "durationBeats": 1.5,
+      "durationBeats": 1.32,
       "velocity": 0.52,
       "hand": "right",
       "finger": 2
@@ -2279,7 +2285,8 @@
       "durationBeats": 0.5,
       "velocity": 0.58,
       "hand": "left",
-      "finger": 2
+      "finger": 2,
+      "isCrossover": true
     },
     {
       "id": "n251",
@@ -2370,7 +2377,7 @@
       "id": "n260",
       "midi": 53,
       "startBeat": 157.5,
-      "durationBeats": 1.5,
+      "durationBeats": 1.32,
       "velocity": 0.5,
       "hand": "right",
       "finger": 2
@@ -2382,7 +2389,8 @@
       "durationBeats": 0.5,
       "velocity": 0.52,
       "hand": "left",
-      "finger": 2
+      "finger": 2,
+      "isCrossover": true
     },
     {
       "id": "n262",
@@ -3042,6 +3050,57 @@
     {
       "beat": 186,
       "marking": "ff"
+    }
+  ],
+  "tempoChanges": [
+    {
+      "beat": 90,
+      "bpm": 122,
+      "label": "rit."
+    },
+    {
+      "beat": 91.5,
+      "bpm": 102
+    },
+    {
+      "beat": 93,
+      "bpm": 92
+    },
+    {
+      "beat": 94.5,
+      "bpm": 48
+    },
+    {
+      "beat": 96,
+      "bpm": 144,
+      "label": "a tempo"
+    },
+    {
+      "beat": 165,
+      "bpm": 64
+    },
+    {
+      "beat": 168,
+      "bpm": 168,
+      "label": "Presto"
+    },
+    {
+      "beat": 186,
+      "bpm": 68
+    }
+  ],
+  "fermatas": [
+    {
+      "beat": 94.5,
+      "hand": "both"
+    },
+    {
+      "beat": 165,
+      "hand": "both"
+    },
+    {
+      "beat": 186,
+      "hand": "both"
     }
   ]
 }

@@ -233,6 +233,11 @@ test('renderSheetTileToCanvas draws HiDPI tile with all engraving elements match
       ties: [{ id: 't1', x1: 105, y1: 52, x2: 185, y2: 52, hand: 'right' }],
       crossovers: [{ id: 'c1', x1: 100, y1: 52, x2: 260, y2: 204 }],
       beatTicks: [24, 102, 180, 258, 340],
+      tempoLabels: [{ beat: 0, label: 'rit.', x: 24, y: 30 }],
+      fermatas: [
+        { beat: 1, hand: 'right', x: 102, y: 26, inverted: false },
+        { beat: 1, hand: 'left', x: 102, y: 224, inverted: true },
+      ],
       chordLayouts: new Map([
         ['right:0', { badgeLines: ['E5'], badgeAnchorY: 34, crossoverY: 16 }],
         ['left:200', { badgeLines: ['D3', 'A2'], badgeAnchorY: 220, crossoverY: 238 }],
@@ -278,9 +283,10 @@ test('renderSheetTileToCanvas draws HiDPI tile with all engraving elements match
     assert.ok(Math.abs(ellipses[0].args[4] - (-18 * Math.PI) / 180) < 1e-6);
 
     const texts = ctx.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0]);
-    for (const expected of ['G#m', '1', '2', 'Ped.', 'f', '♯', '交', 'E5', 'D3', 'A2']) {
+    for (const expected of ['G#m', '1', '2', 'Ped.', 'f', 'rit.', '♯', '交', 'E5', 'D3', 'A2']) {
       assert.ok(texts.includes(expected), `missing rendered text "${expected}" in ${JSON.stringify(texts)}`);
     }
+    assert.ok(ctx.calls.filter((c) => c.name === 'arc').length >= 2, 'should draw fermata dots');
 
     assert.equal(createdPaths.length, 3, 'should construct Path2D for 1 tie + 2 un-beamed flags');
     assert.ok(ctx.calls.some((c) => c.name === 'setLineDash' && c.args[0].length === 2));

@@ -18,6 +18,13 @@ import {
   type LeadMelodyNote,
 } from '../utils/leadMelody';
 import { shouldRenderFrame } from '../utils/framePacer';
+import {
+  baseSecToBeat,
+  beatToBaseSec,
+  bpmAtBeat,
+  createTempoMap,
+  type TempoMap,
+} from '../utils/tempoMap';
 
 const EMPTY_NOTES: NoteEvent[] = [];
 /** Hardware audio-clock lookahead window in seconds (immune to UI stalls). */
@@ -144,10 +151,11 @@ export class PlaybackEngine {
   private pedalActive = false;
 
   // Authoritative master clock anchor (zero delta accumulation / zero drift)
+  private tempoMap: TempoMap = createTempoMap(120);
   private clockSource: AudioClockSource | null = null;
   private activeClockKind: 'audio' | 'perf' = 'perf';
   private anchorClockTime = 0;
-  private anchorBeat = 0;
+  private anchorSongSec = 0;
   private lastRawAudioTime = -1;
   private lastRawAdvancePerfMs = 0;
   // Phase-locked smooth visual clock (decoupled from 10ms audio clock steps)
@@ -259,6 +267,12 @@ export class PlaybackEngine {
       .slice()
       .sort((a, b) => a.startBeat - b.startBeat);
     const dynamics = song.dynamics.slice().sort((a, b) => a.beat - b.beat);
+    const tempoChanges = song.tempoChanges
+      ? song.tempoChanges.slice().sort((a, b) => a.beat - b.beat)
+      : undefined;
+    const fermatas = song.fermatas
+      ? song.fermatas.slice().sort((a, b) => a.beat - b.beat)
+      : undefined;
 
     let maxNoteDur = 0;
     for (let i = 0; i < notes.length; i++) {
@@ -282,12 +296,15 @@ export class PlaybackEngine {
       notes,
       pedalEvents,
       dynamics,
+      ...(tempoChanges ? { tempoChanges } : {}),
+      ...(fermatas ? { fermatas } : {}),
     };
     this.song = orderedSong;
+    this.tempoMap = createTempoMap(song.bpm, orderedSong.tempoChanges);
     this.leadMelodyNotes = extractLeadMelody(orderedSong);
     this.leadMelodyIdSet = new Set(this.leadMelodyNotes.map((n) => n.id));
     this.currentBeat = 0;
-    this.anchorBeat = 0;
+    this.anchorSongSec = 0;
     this.resetVisualClock();
     this.resetQueryCursors();
     this.pedalActive = false;
@@ -347,7 +364,7 @@ export class PlaybackEngine {
     this.stopSchedulerTimer();
     this.cancelRaf();
     this.currentBeat = 0;
-    this.anchorBeat = 0;
+    this.anchorSongSec = 0;
     this.resetVisualClock();
     this.resetQueryCursors();
     this.resetScheduleCursors(0);
@@ -362,7 +379,7 @@ export class PlaybackEngine {
   seekTimeSec(seconds: number): void {
     if (!this.song) return;
     const safeSec = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
-    this.seekBeat(safeSec * this.getBeatsPerSec());
+    this.seekBeat(this.scaledSecToBeat(safeSec));
   }
 
   /**
@@ -400,7 +417,7 @@ export class PlaybackEngine {
       this.syncPedalStateAtBeat(clamped, true);
       this.scheduleAhead();
     } else {
-      this.anchorBeat = clamped;
+      this.anchorSongSec = this.beatToScaledSec(clamped);
       this.resetVisualClock();
     }
 
@@ -545,10 +562,16 @@ export class PlaybackEngine {
     this.endedListeners.clear();
   }
 
-  private getBeatsPerSec(): number {
-    if (!this.song) return 1;
-    const tempoScale = Math.max(0.1, this.settings.tempoScale || 1);
-    return (this.song.bpm * tempoScale) / 60;
+  private getTempoScale(): number {
+    return Math.max(0.1, this.settings.tempoScale || 1);
+  }
+
+  private beatToScaledSec(beat: number): number {
+    return beatToBaseSec(this.tempoMap, beat) / this.getTempoScale();
+  }
+
+  private scaledSecToBeat(sec: number): number {
+    return baseSecToBeat(this.tempoMap, Math.max(0, sec) * this.getTempoScale());
   }
 
   private readClock(): { clockTime: number; kind: 'audio' | 'perf' } {
@@ -596,7 +619,7 @@ export class PlaybackEngine {
   private reanchorClock(beat: number, applyPreroll: boolean): void {
     const { clockTime, kind } = this.readClock();
     this.activeClockKind = kind;
-    this.anchorBeat = beat;
+    this.anchorSongSec = this.beatToScaledSec(beat);
     this.anchorClockTime =
       applyPreroll && kind === 'audio'
         ? clockTime + START_PREROLL_SEC
@@ -611,7 +634,7 @@ export class PlaybackEngine {
       // Seamless handoff between performance.now fallback and hardware AudioContext.
       const prevBeat = this.currentBeat;
       this.activeClockKind = kind;
-      this.anchorBeat = prevBeat;
+      this.anchorSongSec = this.beatToScaledSec(prevBeat);
       this.anchorClockTime =
         kind === 'audio' ? clockTime + START_PREROLL_SEC : clockTime;
       this.resetVisualClock();
@@ -646,7 +669,7 @@ export class PlaybackEngine {
     }
     if (clockTime < this.anchorClockTime - 0.5) {
       // Unexpected backwards clock jump — re-anchor safely.
-      this.anchorBeat = this.currentBeat;
+      this.anchorSongSec = this.beatToScaledSec(this.currentBeat);
       this.anchorClockTime = clockTime;
       this.resetVisualClock();
     }
@@ -694,16 +717,14 @@ export class PlaybackEngine {
     const elapsedSec = Math.max(0, this.visualClockSec - this.anchorClockTime);
     const computedBeat = Math.min(
       this.song.totalBeats,
-      this.anchorBeat + elapsedSec * this.getBeatsPerSec(),
+      this.scaledSecToBeat(this.anchorSongSec + elapsedSec),
     );
     return Math.max(this.currentBeat, computedBeat);
   }
 
   private beatToWhen(beat: number, useAudio: boolean): number | undefined {
     if (!useAudio) return undefined;
-    const bps = this.getBeatsPerSec();
-    if (bps <= 0) return undefined;
-    return this.anchorClockTime + (beat - this.anchorBeat) / bps;
+    return this.anchorClockTime + (this.beatToScaledSec(beat) - this.anchorSongSec);
   }
 
   private resetScheduleCursors(beat: number): void {
@@ -773,11 +794,12 @@ export class PlaybackEngine {
     const epoch = this.scheduleEpoch;
 
     const { clockTime, useAudio } = this.ensureClockContinuity();
-    const bps = this.getBeatsPerSec();
     const horizonClock = clockTime + LOOKAHEAD_SEC;
     const horizonBeat = Math.min(
       this.song.totalBeats,
-      this.anchorBeat + Math.max(0, horizonClock - this.anchorClockTime) * bps,
+      this.scaledSecToBeat(
+        this.anchorSongSec + Math.max(0, horizonClock - this.anchorClockTime),
+      ),
     );
 
     if (horizonBeat < this.scheduledBeat - BEAT_EPS) {
@@ -930,7 +952,9 @@ export class PlaybackEngine {
     // and would freeze intermediate rAF frames into 40Hz stepping).
     const nowBeat = Math.min(
       this.song.totalBeats,
-      this.anchorBeat + Math.max(0, clockTime - this.anchorClockTime) * bps,
+      this.scaledSecToBeat(
+        this.anchorSongSec + Math.max(0, clockTime - this.anchorClockTime),
+      ),
     );
     const isBackgroundHidden =
       typeof document !== 'undefined' && document.hidden === true;
@@ -1052,9 +1076,11 @@ export class PlaybackEngine {
       };
     }
 
-    const tempoScale = Math.max(0.1, this.settings.tempoScale || 1);
-    const effectiveBpm = song.bpm * tempoScale;
-    const secondsPerBeat = 60 / effectiveBpm;
+    const tempoScale = this.getTempoScale();
+    const localBpm = bpmAtBeat(this.tempoMap, this.currentBeat);
+    const effectiveBpm = this.tempoMap.isConstant
+      ? song.bpm * tempoScale
+      : Math.round(localBpm * tempoScale * 10) / 10;
 
     // Inline measure computation (matches beatToMeasureInfo without object allocation)
     const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
@@ -1078,8 +1104,8 @@ export class PlaybackEngine {
       isPlaying: this.isPlaying,
       currentBeat: this.currentBeat,
       totalBeats: song.totalBeats,
-      currentTimeSec: this.currentBeat * secondsPerBeat,
-      totalTimeSec: song.totalBeats * secondsPerBeat,
+      currentTimeSec: this.beatToScaledSec(this.currentBeat),
+      totalTimeSec: this.beatToScaledSec(song.totalBeats),
       currentMeasure,
       currentBeatInMeasure,
       activeNotes,

@@ -449,6 +449,8 @@ interface SheetEngravedData {
   beamedChordKeys: Set<string>;
   ties: { id: string; x1: number; y1: number; x2: number; y2: number; hand: Hand }[];
   crossovers: { id: string; x1: number; y1: number; x2: number; y2: number }[];
+  tempoLabels: { beat: number; label: string; x: number; y: number }[];
+  fermatas: { beat: number; hand: Hand; x: number; y: number; inverted: boolean }[];
   beatTicks: number[];
   chordLayouts: Map<
     string,
@@ -556,6 +558,18 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
           (cx) => Math.max(cx.x1, cx.x2) >= winMinX - 16 && Math.min(cx.x1, cx.x2) <= winMaxX + 16,
         ),
       [engraved.crossovers, winMinX, winMaxX],
+    );
+
+    const visibleTempoLabels = useMemo(
+      () =>
+        engraved.tempoLabels.filter((t) => t.x >= winMinX - 80 && t.x <= winMaxX + 40),
+      [engraved.tempoLabels, winMinX, winMaxX],
+    );
+
+    const visibleFermatas = useMemo(
+      () =>
+        engraved.fermatas.filter((f) => f.x >= winMinX - 24 && f.x <= winMaxX + 24),
+      [engraved.fermatas, winMinX, winMaxX],
     );
 
     const visibleTies = useMemo(
@@ -837,6 +851,49 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
               {d.marking}
             </text>
           ))}
+
+          {/* Expressive Tempo Markings (rit., a tempo, Presto, ...) */}
+          {visibleTempoLabels.map((t, idx) => (
+            <text
+              key={`tempo-${t.beat}-${idx}`}
+              className="sheet-tempo-mark"
+              data-beat={t.beat}
+              x={t.x}
+              y={t.y}
+              fontFamily="var(--font-serif)"
+              fontStyle="italic"
+              fontWeight="700"
+              fontSize="11.5"
+              fill="#7c4314"
+              textAnchor="start"
+            >
+              {t.label}
+            </text>
+          ))}
+
+          {/* Fermata Glyphs (upright above treble, inverted below bass) */}
+          {visibleFermatas.map((f, idx) => {
+            const muted = handMode !== 'both' && handMode !== f.hand;
+            return (
+              <g
+                key={`fermata-${f.beat}-${f.hand}-${idx}`}
+                className="sheet-fermata-mark"
+                data-beat={f.beat}
+                data-hand={f.hand}
+                transform={`translate(${f.x}, ${f.y})`}
+                opacity={muted ? 0.25 : 0.92}
+              >
+                <path
+                  d={f.inverted ? 'M -8.5 0 Q 0 10.5 8.5 0' : 'M -8.5 0 Q 0 -10.5 8.5 0'}
+                  fill="none"
+                  stroke="#1c1d22"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+                <circle cx="0" cy={f.inverted ? 2.2 : -2.2} r="1.55" fill="#1c1d22" />
+              </g>
+            );
+          })}
 
           {/* Crossover Handoff Connectors */}
           {visibleCrossovers.map((cx) => {
@@ -1850,6 +1907,92 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
     }
 
+    const chordTopClear = (chord: ChordGroup): number => {
+      const topMostY = Math.min(...chord.segments.map((s) => s.y));
+      const stemTop = chord.hasStem && chord.stemDir === -1 ? chord.stemTipY : topMostY;
+      const layout = chordLayouts.get(chord.key);
+      if (
+        layout &&
+        showBadge &&
+        layout.badgeLines.length > 0 &&
+        !chord.segments[0].isContinuation
+      ) {
+        const extraStackHeight =
+          layout.badgeLines.length > 1 ? (layout.badgeLines.length - 1) * badgeLineGap : 0;
+        const topBadgeY = layout.badgeAnchorY - extraStackHeight;
+        return topBadgeY - badgeFontSize;
+      }
+      return Math.min(TREBLE_TOP_Y - 7, stemTop - 5);
+    };
+
+    const chordBotClear = (chord: ChordGroup): number => {
+      const bottomMostY = Math.max(...chord.segments.map((s) => s.y));
+      const stemBot = chord.hasStem && chord.stemDir === 1 ? chord.stemTipY : bottomMostY;
+      const layout = chordLayouts.get(chord.key);
+      if (
+        layout &&
+        showBadge &&
+        layout.badgeLines.length > 0 &&
+        !chord.segments[0].isContinuation
+      ) {
+        const extraStackHeight =
+          layout.badgeLines.length > 1 ? (layout.badgeLines.length - 1) * badgeLineGap : 0;
+        const bottomBadgeY = layout.badgeAnchorY + extraStackHeight;
+        return bottomBadgeY + 6;
+      }
+      return Math.max(BASS_BOTTOM_Y + 7, stemBot + 6);
+    };
+
+    // Layout fermatas above treble and/or below bass staves
+    const fermatas: { beat: number; hand: Hand; x: number; y: number; inverted: boolean }[] = [];
+    for (const f of song.fermatas ?? []) {
+      const fx = beatToX(f.beat);
+      const targetHand = f.hand ?? 'both';
+      if (targetHand === 'right' || targetHand === 'both') {
+        let topClear = TREBLE_TOP_Y - 7;
+        for (const c of chords) {
+          if (c.hand === 'right' && Math.abs(c.startBeat - f.beat) < 0.06) {
+            topClear = Math.min(topClear, chordTopClear(c));
+          }
+        }
+        const fy = Math.min(TREBLE_TOP_Y - 12, topClear - 5);
+        fermatas.push({ beat: f.beat, hand: 'right', x: fx, y: fy, inverted: false });
+        minTrebleClearY = Math.min(minTrebleClearY, fy - 12);
+      }
+      if (targetHand === 'left' || targetHand === 'both') {
+        let botClear = BASS_BOTTOM_Y + 7;
+        for (const c of chords) {
+          if (c.hand === 'left' && Math.abs(c.startBeat - f.beat) < 0.06) {
+            botClear = Math.max(botClear, chordBotClear(c));
+          }
+        }
+        const fy = Math.max(BASS_BOTTOM_Y + 12, botClear + 6);
+        fermatas.push({ beat: f.beat, hand: 'left', x: fx, y: fy, inverted: true });
+        maxBassClearY = Math.max(maxBassClearY, fy + 13);
+      }
+    }
+
+    // Layout labeled tempo markings (rit., a tempo, Presto, ...)
+    const tempoLabels: { beat: number; label: string; x: number; y: number }[] = [];
+    for (const tc of song.tempoChanges ?? []) {
+      const label = tc.label?.trim();
+      if (!label) continue;
+      let localTop = TREBLE_TOP_Y - 16;
+      for (const c of chords) {
+        if (c.hand === 'right' && c.startBeat >= tc.beat - 0.5 && c.startBeat <= tc.beat + 1.8) {
+          localTop = Math.min(localTop, chordTopClear(c));
+        }
+      }
+      for (const f of fermatas) {
+        if (!f.inverted && f.beat >= tc.beat - 0.5 && f.beat <= tc.beat + 1.8) {
+          localTop = Math.min(localTop, f.y - 11);
+        }
+      }
+      const ty = Math.min(TREBLE_TOP_Y - 22, localTop - 6);
+      tempoLabels.push({ beat: tc.beat, label, x: beatToX(tc.beat), y: ty });
+      minTrebleClearY = Math.min(minTrebleClearY, ty - 12);
+    }
+
     const topShift = Math.max(0, Math.max(24, harmony.bottom + 4) - minTrebleClearY);
     const pedalY = Math.max(BASS_BOTTOM_Y + 34, maxBassClearY + 14);
     const svgHeight = Math.max(256, pedalY + 20) + topShift;
@@ -1866,6 +2009,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       beamedChordKeys,
       ties,
       crossovers,
+      tempoLabels,
+      fermatas,
       beatTicks,
       chordLayouts,
       harmony,

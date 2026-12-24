@@ -62,6 +62,9 @@ function loadTsModule(relPath, extraMocks = {}) {
       if (spec === '../utils/framePacer') {
         return { shouldRenderFrame: () => true };
       }
+      if (spec === '../utils/tempoMap') {
+        return loadTsModule('src/utils/tempoMap.ts');
+      }
       throw new Error(`Unexpected require in test loader: ${spec}`);
     },
     mod,

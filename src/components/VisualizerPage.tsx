@@ -2,7 +2,6 @@ import React, { startTransition, useCallback, useEffect, useMemo, useRef, useSta
 import {
   ArrowLeft,
   BookOpen,
-  Eye,
   Footprints,
   Layers,
   Moon,
@@ -1241,10 +1240,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     handleUiUpdateSettings({ showLyricsBar: false });
   }, [handleUiUpdateSettings]);
 
-  const handleShowLyricsBar = useCallback(() => {
-    handleUiUpdateSettings({ showLyricsBar: true });
-  }, [handleUiUpdateSettings]);
-
   const localizedCatalog = useLocalizedCatalog(lang, 'piano');
   const displaySongTitle = resolveLocalizedSongTitle(song, lang, localizedCatalog);
   const displayComposer = resolveLocalizedSongComposer(song.id, song.composer, lang, localizedCatalog);
@@ -1478,19 +1473,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                     </div>
                   )}
                 </div>
-              )}
-
-              {settings.mode === 'waterfall' && !settings.showLyricsBar && (
-                <button
-                  type="button"
-                  className="stage-restore-bar-btn"
-                  onClick={handleShowLyricsBar}
-                  title={t.lyricsBar.showBarBtn}
-                  aria-label={t.lyricsBar.showBarBtn}
-                >
-                  <Eye size={13} />
-                  <span>{t.lyricsBar.showBarBtn}</span>
-                </button>
               )}
 
               {cameraAdjusted && (

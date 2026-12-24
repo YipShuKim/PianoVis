@@ -773,6 +773,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
                       onUpdateSettings({
                         noteBadgeMode: opt.value,
                         showFingering: opt.value !== 'none',
+                        showLyricsBar: opt.value !== 'none',
                       })
                     }
                     aria-pressed={settings.noteBadgeMode === opt.value}

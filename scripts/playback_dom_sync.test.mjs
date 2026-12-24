@@ -1503,6 +1503,69 @@ test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 b
   }
 });
 
+test('L2 ControlBar note-badge segmented buttons link directly to top LyricsSolfegeBar visibility', async () => {
+  const song = loadKGeZhiWangSong();
+  const snapshot = makePlaybackSnapshot(song, 0, false);
+  const snapshotRef = { current: snapshot };
+  const patches = [];
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          ui.AppPreferencesProvider,
+          null,
+          React.createElement(ui.ControlBar, {
+            song,
+            snapshot,
+            snapshotRef,
+            settings: { ...DEFAULT_PIANO_SETTINGS, noteBadgeMode: 'finger', showLyricsBar: false },
+            onTogglePlay: () => {},
+            onRestart: () => {},
+            onSeekBeat: () => {},
+            onUpdateSettings: (patch) => patches.push(patch),
+          }),
+        ),
+      );
+    });
+
+    const buttons = container.querySelectorAll('.note-badge-segmented button');
+    assert.equal(buttons.length, 5, 'expected 5 note-badge segmented buttons');
+
+    // Click each of the 4 left buttons (finger / solfege / note / jianpu) -> showLyricsBar: true
+    for (let i = 0; i < 4; i++) {
+      await act(async () => {
+        buttons[i].dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
+      });
+    }
+    // Click rightmost Off button (关) -> showLyricsBar: false
+    await act(async () => {
+      buttons[4].dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
+    });
+
+    assert.equal(patches.length, 5);
+    assert.deepEqual(
+      patches.map((p) => [p.noteBadgeMode, p.showFingering, p.showLyricsBar]),
+      [
+        ['finger', true, true],
+        ['solfege', true, true],
+        ['note', true, true],
+        ['jianpu', true, true],
+        ['none', false, false],
+      ],
+    );
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.parentNode?.removeChild(container);
+  }
+});
+
 after(() => {
   for (const port of createdMessagePorts) {
     try {

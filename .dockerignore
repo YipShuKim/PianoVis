@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+.DS_Store
+ios/build
+ios/PianoVis/Resources/NativeData

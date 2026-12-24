@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usesEnglishSongMeta, type LanguageLike } from '../../i18n/config';
 import type { ViolinSongMetaEn } from './violinMetaEn';
 
 export type { ViolinSongMetaEn };
@@ -16,7 +17,7 @@ export function getCachedViolinMetaEn(): Record<string, ViolinSongMetaEn> | null
 
 /**
  * Lazily loads the consolidated English Violin metadata chunk (`violin-meta-en`)
- * once on demand when `lang === 'en'`, keeping Chinese sessions free of English prose.
+ * once on demand when using English metadata (`en`, `ja`, `ko`, `fr`, `de`, `es`), keeping Chinese sessions free of extra bytes.
  */
 export function loadViolinMetaEn(): Promise<Record<string, ViolinSongMetaEn>> {
   if (cachedViolinMetaEn) return Promise.resolve(cachedViolinMetaEn);
@@ -35,18 +36,19 @@ export function loadViolinMetaEn(): Promise<Record<string, ViolinSongMetaEn>> {
 }
 
 /**
- * React hook returning the English Violin metadata map when `lang === 'en'`
+ * React hook returning the English Violin metadata map for non-Chinese locales
  * (loaded lazily and cached globally), or `null` in Chinese mode or while loading.
  */
 export function useViolinMetaEn(
-  lang: 'zh' | 'en',
+  lang: LanguageLike,
 ): Record<string, ViolinSongMetaEn> | null {
+  const needsEn = usesEnglishSongMeta(lang);
   const [metaMap, setMetaMap] = useState<Record<string, ViolinSongMetaEn> | null>(
-    () => (lang === 'en' ? cachedViolinMetaEn : null),
+    () => (needsEn ? cachedViolinMetaEn : null),
   );
 
   useEffect(() => {
-    if (lang !== 'en') return;
+    if (!needsEn) return;
     if (cachedViolinMetaEn) {
       setMetaMap(cachedViolinMetaEn);
       return;
@@ -62,7 +64,7 @@ export function useViolinMetaEn(
     return () => {
       active = false;
     };
-  }, [lang]);
+  }, [needsEn]);
 
-  return lang === 'en' ? metaMap : null;
+  return needsEn ? metaMap : null;
 }

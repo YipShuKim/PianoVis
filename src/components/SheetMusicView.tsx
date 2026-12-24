@@ -9,7 +9,7 @@ import {
   TimeSignature,
   VisualizerSettings,
 } from '../types/piano';
-import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
+import { AppLanguage, getUiText, isChineseLanguage, useAppPreferences } from '../i18n';
 import { shouldRenderFrame } from '../utils/framePacer';
 import {
   dynamicToLabel,
@@ -2112,7 +2112,10 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       <div className="sheet-toolbar">
         <div className="sheet-toolbar-left">
           <span className="sheet-key-tag">
-            {lang === 'en' ? song.titleEn || song.titleZh : song.titleZh} ·{' '}
+            {isChineseLanguage(lang)
+              ? song.titleZh || song.titleEn
+              : song.titleEn || song.titleZh}{' '}
+            ·{' '}
             {formatKeySignature(song.keySignature, lang)} ·{' '}
             <span ref={timeSigTextRef}>{initialTimeSigLabel}</span> ·{' '}
             {song.bpm} BPM · {formatTempoMarking(song.tempoMarking, lang)}

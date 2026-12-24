@@ -12,7 +12,7 @@ import {
   Sun,
   Volume2,
 } from 'lucide-react';
-import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
+import { AppLanguage, getUiText, isChineseLanguage, useAppPreferences } from '../i18n';
 import { formatComposerForLang } from '../data/songMetaEnLoader';
 import {
   DynamicMarking,
@@ -37,13 +37,14 @@ import { SongInfoDrawer } from './SongInfoDrawer';
 import { PlaylistDrawer } from './PlaylistDrawer';
 import { LyricsSolfegeBar } from './LyricsSolfegeBar';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
+import { LanguageSelector } from './LanguageSelector';
 import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
 import {
-  dynamicToLabelZh,
-  formatKeySignatureBilingual,
-  formatTempoMarkingBilingual,
-  MUSIC_TERM_LABELS,
-  PEDAL_LABELS,
+  dynamicToLabel,
+  formatKeySignature,
+  formatKeySignatureShort,
+  formatTempoMarking,
+  getPedalLabel,
 } from '../utils/musicTheory';
 
 const GITHUB_REPO_URL = 'https://github.com/ypwhs/PianoVis';
@@ -120,13 +121,10 @@ function formatMeasureBeat(
   lang: AppLanguage,
 ): string {
   const displayBeatNum = Math.floor(beatInMeasure * beatUnitFactor) + 1;
-  if (lang === 'en') {
-    return measure === 0
-      ? `Pickup · Beat ${displayBeatNum}`
-      : `Bar ${measure} · Beat ${displayBeatNum}`;
-  }
-  const measureDisplay = measure === 0 ? '弱起' : `第 ${measure} 小节`;
-  return `${measureDisplay} · ${displayBeatNum} 拍`;
+  const vis = getUiText(lang).visualizer;
+  return measure === 0
+    ? vis.pickupBeat(displayBeatNum)
+    : vis.measureBeat(measure, displayBeatNum);
 }
 
 function bindSharedAudio(ctx: AudioContext): void {
@@ -142,7 +140,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   onUpdateSettings,
   playlist,
 }) => {
-  const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
+  const { lang, theme, toggleTheme } = useAppPreferences();
   const t = getUiText(lang);
   const langRef = useRef<AppLanguage>(lang);
   langRef.current = lang;
@@ -397,9 +395,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         lastDynamicRef.current = dyn;
         lastDynamicLangRef.current = curLang;
         dynEl.className = `hud-badge hud-badge-dynamic dyn-${dyn}`;
-        const labelZh = dynamicToLabelZh(dyn);
-        dynEl.textContent = curLang === 'en' ? dyn : labelZh;
-        dynEl.title = `${MUSIC_TERM_LABELS.dynamic} · ${labelZh}`;
+        const dynLabel = dynamicToLabel(dyn, curLang);
+        dynEl.textContent = dynLabel;
+        dynEl.title = dynLabel;
       }
     }
 
@@ -496,7 +494,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       const p = playlistRef.current;
       webMediaSession.update(
         {
-          title: activeLang === 'en' ? song.titleEn || song.titleZh : song.titleZh,
+          title: isChineseLanguage(activeLang)
+            ? song.titleZh || song.titleEn
+            : song.titleEn || song.titleZh,
           artist: formatComposerForLang(song.composer, activeLang),
           album: 'PianoVis',
           isPlaying: next.isPlaying,
@@ -1043,13 +1043,13 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     lastDynamicRef.current = null;
     syncDomFromSnapshot(snapshotRef.current);
   }, [lang, syncDomFromSnapshot]);
-  const tempoMarkingBilingual = useMemo(
-    () => formatTempoMarkingBilingual(song.tempoMarking),
-    [song.tempoMarking],
+  const tempoMarkingText = useMemo(
+    () => formatTempoMarking(song.tempoMarking, lang),
+    [song.tempoMarking, lang],
   );
-  const keySignatureBilingual = useMemo(
-    () => formatKeySignatureBilingual(song.keySignature),
-    [song.keySignature],
+  const keySignatureText = useMemo(
+    () => formatKeySignature(song.keySignature, lang),
+    [song.keySignature, lang],
   );
 
   const handleCloseInfo = useCallback(() => {
@@ -1156,12 +1156,13 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     handleUiUpdateSettings({ showLyricsBar: true });
   }, [handleUiUpdateSettings]);
 
-  const displaySongTitle = lang === 'en' ? song.titleEn || song.titleZh : song.titleZh;
+  const displaySongTitle = isChineseLanguage(lang)
+    ? song.titleZh || song.titleEn
+    : song.titleEn || song.titleZh;
   const displayComposer = formatComposerForLang(song.composer, lang);
-  const keyBadgeText = lang === 'en' ? song.keySignature.labelEn : song.keySignature.labelZh;
+  const keyBadgeText = formatKeySignatureShort(song.keySignature, lang);
   const initialDynamic = initialSnapshot.currentDynamic;
-  const dynamicBadgeText =
-    lang === 'en' ? initialDynamic : dynamicToLabelZh(initialDynamic);
+  const dynamicBadgeText = dynamicToLabel(initialDynamic, lang);
 
   return (
     <div className="visualizer-page">
@@ -1201,42 +1202,42 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         </div>
 
         {/* Piano Standard Metadata Badges */}
-        <div className="hud-badges" aria-label={lang === 'en' ? 'Music theory status' : '乐曲乐理与演奏状态'}>
+        <div className="hud-badges" aria-label={t.visualizer.musicTheoryAria}>
           <span
             className="hud-badge hud-badge-key"
-            title={`${MUSIC_TERM_LABELS.keySignature} · ${keySignatureBilingual}`}
+            title={`${t.songInfoDrawer.keyLabel} · ${keySignatureText}`}
           >
-            {lang === 'en' ? 'Key' : '调号'} <strong>{keyBadgeText}</strong>
+            {t.visualizer.keyShort} <strong>{keyBadgeText}</strong>
           </span>
           <span
             className="hud-badge hud-badge-time"
-            title={MUSIC_TERM_LABELS.timeSignature}
+            title={t.songInfoDrawer.timeLabel}
           >
-            {lang === 'en' ? 'Time' : '拍号'}{' '}
+            {t.visualizer.timeShort}{' '}
             <strong>
               {song.timeSignature.numerator}/{song.timeSignature.denominator}
             </strong>
           </span>
           <span
             className="hud-badge hud-badge-tempo"
-            title={`${MUSIC_TERM_LABELS.tempo} · ${MUSIC_TERM_LABELS.bpm} · ${tempoMarkingBilingual}`}
+            title={`${t.songInfoDrawer.tempoLabel} · ${tempoMarkingText}`}
           >
             <strong>{uiState.effectiveBpm}</strong> BPM
             <span className="hud-tempo-marking">
-              {' '}· {lang === 'en' ? song.tempoMarking : tempoMarkingBilingual}
+              {' '}· {tempoMarkingText}
             </span>
           </span>
           <span
             ref={measureBadgeRef}
             className="hud-badge hud-badge-measure"
-            title={`${MUSIC_TERM_LABELS.measure} · ${MUSIC_TERM_LABELS.beat}`}
+            title={t.visualizer.rhythmStatusAria}
           >
             {initialMeasureText}
           </span>
           <span
             ref={dynamicBadgeRef}
             className={`hud-badge hud-badge-dynamic dyn-${initialDynamic}`}
-            title={`${MUSIC_TERM_LABELS.dynamic} · ${dynamicToLabelZh(initialDynamic)}`}
+            title={dynamicBadgeText}
           >
             {dynamicBadgeText}
           </span>
@@ -1244,21 +1245,17 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             <span
               ref={pedalBadgeRef}
               className="hud-badge hud-badge-pedal"
-              title={
-                lang === 'en'
-                  ? 'Sustain Pedal (hold Shift)'
-                  : `${PEDAL_LABELS.sustain.bilingual}（可按住 Shift 手动踩下）`
-              }
+              title={t.visualizer.sustainTitleWithShift}
             >
               <Footprints size={13} />
-              {lang === 'en' ? 'Sustain' : PEDAL_LABELS.sustain.shortBilingual}
+              {getPedalLabel('sustain', lang)}
             </span>
           )}
         </div>
 
         {/* Right: Mode Toggle, FPS, Language, Theme, GitHub & Settings */}
         <div className="hud-right">
-          <div className="mode-toggle" role="tablist" aria-label={lang === 'en' ? 'View mode' : '可视化模式切换'}>
+          <div className="mode-toggle" role="tablist" aria-label={t.visualizer.viewModeAria}>
             <button
               type="button"
               role="tab"
@@ -1283,15 +1280,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
           <FpsMonitorBadge />
 
-          <button
-            type="button"
-            className="btn-icon hud-pref-btn"
-            onClick={toggleLang}
-            title={t.common.langToggleTitle}
-            aria-label={t.common.langToggleTitle}
-          >
-            {t.common.langSwitchLabel}
-          </button>
+          <LanguageSelector variant="hud" />
 
           <button
             type="button"
@@ -1329,7 +1318,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       {/* Main Concert Stage */}
       <main className="stage-workspace">
         {settings.mode === 'sheet' && (
-          <section className="stage-sheet-pane" aria-label="五线谱视图">
+          <section className="stage-sheet-pane" aria-label={t.visualizer.modeSheet}>
             <SheetMusicView
               song={sheetDisplaySong}
               snapshot={sheetSnapshot}
@@ -1342,7 +1331,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
           </section>
         )}
 
-        <section className="stage-3d-pane" aria-label="3D 钢琴舞台">
+        <section className="stage-3d-pane" aria-label={t.visualizer.stageAriaPiano}>
           {(needsAudioUnlock || (settings.mode === 'waterfall' && settings.showLyricsBar)) && (
             <div className="stage-top-center-stack">
               {needsAudioUnlock && (
@@ -1390,7 +1379,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                   </div>
                   {settings.showDynamics && (
                     <div className="velocity-meter">
-                      <span>{lang === 'en' ? 'Velocity' : '触键力度'}</span>
+                      <span>{t.visualizer.velocityLabel}</span>
                       <div className="velocity-track">
                         <div
                           ref={velocityFillRef}
@@ -1421,11 +1410,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                   type="button"
                   className="btn-reset-camera"
                   onClick={handleResetCamera}
-                  title={
-                    lang === 'en'
-                      ? 'Reset to default preset view (or double-click canvas)'
-                      : '恢复当前预设默认视角（也可双击空白处或再点下方视角预设）'
-                  }
+                  title={t.common.resetView}
                   aria-label={t.common.resetView}
                 >
                   <RotateCcw size={12} />

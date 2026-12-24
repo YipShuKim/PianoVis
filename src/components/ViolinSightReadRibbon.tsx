@@ -6,7 +6,7 @@ import type {
   ViolinStringIndex,
   ViolinVisualizerSettings,
 } from '../types/violin';
-import type { AppLanguage } from '../i18n';
+import { getUiText, type AppLanguage } from '../i18n';
 import { getBeatsPerMeasure } from '../utils/musicTheory';
 import { shouldRenderFrame } from '../utils/framePacer';
 
@@ -69,6 +69,7 @@ export interface ViolinSightReadRibbonProps {
 
 export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React.memo(
   ({ song, plans, snapshotRef, wakeRef, settings, theme, lang, onSeekBeat }) => {
+    const t = getUiText(lang);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const layoutRef = useRef<{
       gutterW: number;
@@ -514,11 +515,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
       <div
         className="violin-sight-ribbon"
         role="region"
-        aria-label={
-          lang === 'en'
-            ? 'Four-string violin sight-reading guide; drag horizontally or click to seek'
-            : '四弦小提琴视奏引导带，可左右无极拖动或点击跳转播放'
-        }
+        aria-label={t.violin.ribbonAria}
       >
         <canvas
           ref={canvasRef}

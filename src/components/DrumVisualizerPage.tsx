@@ -47,14 +47,14 @@ import {
 import {
   type AppLanguage,
   getUiText,
+  isChineseLanguage,
   useAppPreferences,
 } from '../i18n';
 import { formatComposerForLang } from '../data/songMetaEnLoader';
 import { useDrumMetaEn } from '../data/drums/drumMetaEnLoader';
 import {
-  dynamicToLabelZh,
-  formatTempoMarkingBilingual,
-  MUSIC_TERM_LABELS,
+  dynamicToLabel,
+  formatTempoMarking,
 } from '../utils/musicTheory';
 import { DrumStage3D, type DrumStage3DHandle } from './DrumStage3D';
 import { DrumSheetMusicView } from './DrumSheetMusicView';
@@ -64,6 +64,7 @@ import { ControlBar } from './ControlBar';
 import { SongInfoDrawer } from './SongInfoDrawer';
 import { PlaylistDrawer } from './PlaylistDrawer';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
+import { LanguageSelector } from './LanguageSelector';
 import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
 
 export interface DrumVisualizerPageProps {
@@ -181,13 +182,10 @@ function formatMeasureBeat(
   lang: AppLanguage,
 ): string {
   const displayBeatNum = Math.floor(beatInMeasure * beatUnitFactor) + 1;
-  if (lang === 'en') {
-    return measure === 0
-      ? `Pickup · Beat ${displayBeatNum}`
-      : `Bar ${measure} · Beat ${displayBeatNum}`;
-  }
-  const measureDisplay = measure === 0 ? '弱起' : `第 ${measure} 小节`;
-  return `${measureDisplay} · ${displayBeatNum} 拍`;
+  const vis = getUiText(lang).visualizer;
+  return measure === 0
+    ? vis.pickupBeat(displayBeatNum)
+    : vis.measureBeat(measure, displayBeatNum);
 }
 
 interface DiscreteUiState {
@@ -212,10 +210,11 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
   onUpdateSettings,
   playlist,
 }) => {
-  const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
+  const { lang, theme, toggleTheme } = useAppPreferences();
   const drumMetaEn = useDrumMetaEn(lang);
   const t = getUiText(lang);
-  const isEn = lang === 'en';
+  const dt = t.drums;
+  const isZh = isChineseLanguage(lang);
   const langRef = useRef<AppLanguage>(lang);
   langRef.current = lang;
 
@@ -558,7 +557,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     }
     if (dynamicBadgeRef.current) {
       const dyn: DynamicMarking = snap.currentDynamic;
-      const dynText = langRef.current === 'en' ? dyn : dynamicToLabelZh(dyn);
+      const dynText = dynamicToLabel(dyn, langRef.current);
       const dynClass = `hud-badge hud-badge-dynamic dyn-${dyn}`;
       if (dynText !== lastHudDynTextRef.current) {
         lastHudDynTextRef.current = dynText;
@@ -582,7 +581,8 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     if (key === lastHudKeyRef.current) return;
     lastHudKeyRef.current = key;
 
-    const isEnNow = langRef.current === 'en';
+    const activeIsZh = isChineseLanguage(langRef.current);
+    const activeDt = getUiText(langRef.current).drums;
     const activePlans = snap.activeNotes
       .map((n) => planByNoteIdRef.current.get(n.id))
       .filter((p): p is DrumNotePlan => Boolean(p));
@@ -592,7 +592,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
         .slice(0, 3)
         .map((n) => {
           const meta = DRUM_PIECE_META[midiToDrumPiece(n.midi)];
-          return isEnNow ? meta.shortLabel : meta.labelZh;
+          return activeIsZh ? meta.labelZh : meta.shortLabel;
         })
         .join(' + ');
       setActiveHud({
@@ -610,7 +610,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
       .slice(0, 3)
       .map((piece) => {
         const meta = DRUM_PIECE_META[piece];
-        return isEnNow ? meta.shortLabel : meta.labelZh;
+        return activeIsZh ? meta.labelZh : meta.shortLabel;
       })
       .join(' + ');
     const suffix = uniquePieces.length > 3 ? ` +${uniquePieces.length - 3}` : '';
@@ -619,17 +619,11 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     const isGhost = activePlans.every((p) => p.isGhost || p.articulation === 'ghost');
     const hasOpenHat = activePlans.some((p) => p.piece === 'hihat-open');
     const badgeText = isAccent
-      ? isEnNow
-        ? 'Accent >'
-        : '重音 >'
+      ? activeDt.accentTag
       : isGhost
-        ? isEnNow
-          ? 'Ghost'
-          : '鬼音'
+        ? activeDt.ghostTag
         : hasOpenHat
-          ? isEnNow
-            ? 'Open o'
-            : '开镲 o'
+          ? activeDt.openHatTag
           : '';
 
     setActiveHud({
@@ -718,12 +712,14 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
       }
 
       const activeLang = langRef.current;
+      const activeIsZh = isChineseLanguage(activeLang);
+      const activeDt = getUiText(activeLang).drums;
       const p = playlistRef.current;
       webMediaSession.update(
         {
-          title: activeLang === 'en' ? song.titleEn || song.titleZh : song.titleZh,
+          title: activeIsZh ? song.titleZh : song.titleEn || song.titleZh,
           artist: formatComposerForLang(song.composer, activeLang),
-          album: activeLang === 'en' ? 'PianoVis · Drums' : 'PianoVis · 架子鼓',
+          album: `PianoVis · ${activeDt.instrumentDrums}`,
           isPlaying: snap.isPlaying,
           currentTimeSec: snap.currentTimeSec,
           totalTimeSec: snap.totalTimeSec,
@@ -1289,26 +1285,6 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     [onUpdateSettings],
   );
 
-  const cameraOptions = useMemo(
-    () =>
-      isEn
-        ? [
-            { value: 'third-person', label: 'Stage', title: 'Third-person full kit stage view' },
-            { value: 'first-person', label: 'POV', title: 'Drummer first-person seated view' },
-            { value: 'overhead', label: 'Top', title: 'Overhead top-down kit view' },
-            { value: 'pedals', label: 'Pedals', title: 'Close-up kick & hi-hat pedal view' },
-            { value: 'side-profile', label: 'Side', title: 'Front-left side profile of drummer and kit' },
-          ]
-        : [
-            { value: 'third-person', label: '第三视角', title: '全局舞台第三视角' },
-            { value: 'first-person', label: '鼓手视角', title: '鼓手坐姿第一视角' },
-            { value: 'overhead', label: '俯拍全景', title: '正上方俯拍全景' },
-            { value: 'pedals', label: '双脚踏板', title: '底鼓与踩镲双脚踏板特写' },
-            { value: 'side-profile', label: '侧拍视角', title: '左前方侧拍 · 鼓手侧面与全套鼓组' },
-          ],
-    [isEn],
-  );
-
   const controlBarSettings = useMemo(() => toEngineSettings(settings), [settings]);
   const controlBarSnapshot = useMemo<PlaybackSnapshot>(
     () => ({
@@ -1324,30 +1300,24 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
   const pitchRangeFormatter = useCallback(
     (midi: number) => {
       const meta = DRUM_PIECE_META[midiToDrumPiece(midi)];
-      return isEn ? meta.shortLabel : meta.labelZh;
+      return isZh ? meta.labelZh : meta.shortLabel;
     },
-    [isEn],
+    [isZh],
   );
 
   const backingBadgeText = useMemo(() => {
     if (!hasBackingTrack) return undefined;
     if (backingStatus === 'loading') {
-      return isEn ? 'Backing Loading…' : '伴奏加载中…';
+      return dt.backingLoading;
     }
-    return settings.backingEnabled
-      ? isEn
-        ? 'Backing Track On'
-        : '含原曲伴奏'
-      : isEn
-        ? 'Backing Off'
-        : '伴奏已关';
-  }, [hasBackingTrack, backingStatus, settings.backingEnabled, isEn]);
+    return settings.backingEnabled ? dt.backingOn : dt.backingOff;
+  }, [hasBackingTrack, backingStatus, settings.backingEnabled, dt]);
 
-  const displaySongTitle = isEn ? song.titleEn || song.titleZh : song.titleZh;
+  const displaySongTitle = isZh ? song.titleZh : song.titleEn || song.titleZh;
   const displayComposer = formatComposerForLang(song.composer, lang);
-  const tempoMarkingBilingual = useMemo(
-    () => formatTempoMarkingBilingual(song.tempoMarking),
-    [song.tempoMarking],
+  const tempoMarkingText = useMemo(
+    () => formatTempoMarking(song.tempoMarking, lang),
+    [song.tempoMarking, lang],
   );
   const initialMeasureText = formatMeasureBeat(
     initialSnapshot.currentMeasure,
@@ -1356,6 +1326,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     lang,
   );
   const initialDynamic = initialSnapshot.currentDynamic;
+  const initialDynamicLabel = dynamicToLabel(initialDynamic, lang);
 
   return (
     <div className="visualizer-page drum-visualizer-page">
@@ -1366,10 +1337,10 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
             type="button"
             className="btn-back"
             onClick={handleBack}
-            title={isEn ? 'Back to Drum Library' : '返回鼓曲库'}
+            title={dt.backToDrumLibrary}
           >
             <ArrowLeft size={16} />
-            <span>{isEn ? 'Drum Library' : '返回鼓曲库'}</span>
+            <span>{dt.backToDrumLibrary}</span>
           </button>
 
           <div className="hud-title-block">
@@ -1396,46 +1367,46 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
 
         <div
           className="hud-badges"
-          aria-label={isEn ? 'Rhythm & playback status' : '节奏与演奏状态'}
+          aria-label={t.visualizer.rhythmStatusAria}
         >
           <span
             className="hud-badge hud-badge-key"
-            title={isEn ? 'Unpitched percussion staff' : '打击乐中性谱号（无调号）'}
+            title={t.visualizer.percussionTitle}
           >
-            {isEn ? 'Clef' : '调号'} <strong>{isEn ? 'Percussion' : '打击乐'}</strong>
+            {t.visualizer.clefShort} <strong>{t.visualizer.percussionLabel}</strong>
           </span>
           <span
             className="hud-badge hud-badge-time"
-            title={MUSIC_TERM_LABELS.timeSignature}
+            title={t.songInfoDrawer.timeLabel}
           >
-            {isEn ? 'Time' : '拍号'}{' '}
+            {t.visualizer.timeShort}{' '}
             <strong>
               {song.timeSignature.numerator}/{song.timeSignature.denominator}
             </strong>
           </span>
           <span
             className="hud-badge hud-badge-tempo"
-            title={`${MUSIC_TERM_LABELS.tempo} · ${tempoMarkingBilingual}`}
+            title={`${t.songInfoDrawer.tempoLabel} · ${tempoMarkingText}`}
           >
             <strong>{uiState.effectiveBpm}</strong> BPM
             <span className="hud-tempo-marking">
               {' '}
-              · {isEn ? song.tempoMarking : tempoMarkingBilingual}
+              · {tempoMarkingText}
             </span>
           </span>
           <span
             ref={measureBadgeRef}
             className="hud-badge hud-badge-measure"
-            title={`${MUSIC_TERM_LABELS.measure} · ${MUSIC_TERM_LABELS.beat}`}
+            title={initialMeasureText}
           >
             {initialMeasureText}
           </span>
           <span
             ref={dynamicBadgeRef}
             className={`hud-badge hud-badge-dynamic dyn-${initialDynamic}`}
-            title={`${MUSIC_TERM_LABELS.dynamic} · ${dynamicToLabelZh(initialDynamic)}`}
+            title={initialDynamicLabel}
           >
-            {isEn ? initialDynamic : dynamicToLabelZh(initialDynamic)}
+            {initialDynamicLabel}
           </span>
           {hasBackingTrack && (
             <button
@@ -1450,12 +1421,8 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
               className="hud-badge"
               title={
                 settings.backingEnabled
-                  ? isEn
-                    ? 'Click to mute backing track'
-                    : '点击关闭同步原曲伴奏'
-                  : isEn
-                    ? 'Click to enable backing track'
-                    : '点击开启同步原曲伴奏'
+                  ? dt.backingToggleMuteTitle
+                  : dt.backingToggleEnableTitle
               }
               style={{
                 display: 'inline-flex',
@@ -1474,13 +1441,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
             >
               <Music2 size={11} />
               <span>
-                {settings.backingEnabled
-                  ? isEn
-                    ? 'Backing'
-                    : '原曲伴奏'
-                  : isEn
-                    ? 'Drums Only'
-                    : '纯鼓'}
+                {settings.backingEnabled ? dt.backingShort : dt.drumsOnlyShort}
               </span>
             </button>
           )}
@@ -1490,7 +1451,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
           <div
             className="mode-toggle"
             role="tablist"
-            aria-label={isEn ? 'View mode' : '可视化模式切换'}
+            aria-label={t.visualizer.viewModeAria}
           >
             <button
               type="button"
@@ -1502,7 +1463,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
               }
             >
               <Layers size={14} />
-              <span>{isEn ? '3D Stage' : '3D 舞台'}</span>
+              <span>{dt.modeStage}</span>
             </button>
             <button
               type="button"
@@ -1514,21 +1475,13 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
               }
             >
               <Music size={14} />
-              <span>{isEn ? 'Drum Sheet' : '架子鼓谱'}</span>
+              <span>{dt.modeSheet}</span>
             </button>
           </div>
 
           <FpsMonitorBadge />
 
-          <button
-            type="button"
-            className="btn-icon hud-pref-btn"
-            onClick={toggleLang}
-            title={t.common.langToggleTitle}
-            aria-label={t.common.langToggleTitle}
-          >
-            {t.common.langSwitchLabel}
-          </button>
+          <LanguageSelector variant="hud" />
 
           <button
             type="button"
@@ -1558,7 +1511,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
           <section
             className="stage-sheet-pane"
             style={{ height: '58%', minHeight: 280, maxHeight: '68vh', padding: '8px 14px 6px' }}
-            aria-label={isEn ? 'PAS Drum Sheet Music' : 'PAS 五线架子鼓谱'}
+            aria-label={t.sheet.drumSheetAria(displaySongTitle)}
           >
             <DrumSheetMusicView
               song={song}
@@ -1574,7 +1527,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
 
         <section
           className="stage-3d-pane"
-          aria-label={isEn ? '3D Drum Kit Stage' : '3D 架子鼓舞台'}
+          aria-label={t.visualizer.stageAriaDrums}
         >
           {needsAudioUnlock && (
             <div className="stage-top-center-stack">
@@ -1595,7 +1548,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
               <div
                 className="guitar-live-hud-pill drum-live-hud-pill"
                 aria-live="polite"
-                aria-label={isEn ? 'Live drum status' : '实时打击状态'}
+                aria-label={t.visualizer.liveStatusAria}
               >
                 <span className="guitar-hud-note">
                   {activeHud ? activeHud.piecesText : '—'}
@@ -1639,7 +1592,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
             <div
               className="violin-pov-switcher"
               role="group"
-              aria-label={isEn ? 'Camera perspective' : '观演与鼓手视角切换'}
+              aria-label={t.visualizer.cameraPerspectiveAria}
             >
               <button
                 type="button"
@@ -1650,7 +1603,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
                   handleResetCamera();
                 }}
               >
-                {isEn ? '3rd Person' : '第三视角'}
+                {dt.cameraChoices.find((c) => c.value === 'third-person')?.label ?? 'Stage'}
               </button>
               <button
                 type="button"
@@ -1661,7 +1614,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
                   handleResetCamera();
                 }}
               >
-                {isEn ? 'Drummer POV' : '鼓手视角'}
+                {dt.cameraChoices.find((c) => c.value === 'first-person')?.label ?? 'POV'}
               </button>
             </div>
           )}
@@ -1706,7 +1659,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
         progressUpdaterRef={progressUpdaterRef}
         settings={controlBarSettings}
         instrument="drums"
-        customCameraOptions={cameraOptions}
+        customCameraOptions={dt.cameraChoices}
         activeCameraValue={settings.cameraPreset}
         onSelectCamera={handleSelectCamera}
         loopA={loopA}
@@ -1714,18 +1667,12 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
         onToggleLoop={handleToggleLoop}
         loopTitle={
           loopA === null
-            ? isEn
-              ? 'Set loop start (A)'
-              : '设置循环起点 (A)'
+            ? dt.loopSetA
             : loopB === null
-              ? isEn
-                ? 'Set loop end (B)'
-                : '设置循环终点 (B)'
-              : isEn
-                ? 'Clear A-B loop'
-                : '清除 A-B 循环'
+              ? dt.loopSetB
+              : dt.loopClear
         }
-        loopAriaLabel={isEn ? 'A-B Loop' : 'A-B 循环'}
+        loopAriaLabel={dt.loopLabel}
         onTogglePlay={handleTogglePlay}
         onRestart={handleRestart}
         onSeekBeat={handleSeekBeat}

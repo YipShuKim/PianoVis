@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usesEnglishSongMeta, type LanguageLike } from '../../i18n/config';
 import type { DrumSongMetaEn } from './drumMetaEn';
 
 export type { DrumSongMetaEn };
@@ -16,7 +17,7 @@ export function getCachedDrumMetaEn(): Record<string, DrumSongMetaEn> | null {
 
 /**
  * Lazily loads the consolidated English Drum metadata chunk (`drum-meta-en`)
- * once on demand when `lang === 'en'`, keeping Chinese sessions free of English prose.
+ * once on demand when using English metadata (`en`, `ja`, `ko`, `fr`, `de`, `es`), keeping Chinese sessions free of extra bytes.
  */
 export function loadDrumMetaEn(): Promise<Record<string, DrumSongMetaEn>> {
   if (cachedDrumMetaEn) return Promise.resolve(cachedDrumMetaEn);
@@ -35,18 +36,19 @@ export function loadDrumMetaEn(): Promise<Record<string, DrumSongMetaEn>> {
 }
 
 /**
- * React hook returning the English Drum metadata map when `lang === 'en'`
+ * React hook returning the English Drum metadata map for non-Chinese locales
  * (loaded lazily and cached globally), or `null` in Chinese mode or while loading.
  */
 export function useDrumMetaEn(
-  lang: 'zh' | 'en',
+  lang: LanguageLike,
 ): Record<string, DrumSongMetaEn> | null {
+  const needsEn = usesEnglishSongMeta(lang);
   const [metaMap, setMetaMap] = useState<Record<string, DrumSongMetaEn> | null>(
-    () => (lang === 'en' ? cachedDrumMetaEn : null),
+    () => (needsEn ? cachedDrumMetaEn : null),
   );
 
   useEffect(() => {
-    if (lang !== 'en') return;
+    if (!needsEn) return;
     if (cachedDrumMetaEn) {
       setMetaMap(cachedDrumMetaEn);
       return;
@@ -62,7 +64,7 @@ export function useDrumMetaEn(
     return () => {
       active = false;
     };
-  }, [lang]);
+  }, [needsEn]);
 
-  return lang === 'en' ? metaMap : null;
+  return needsEn ? metaMap : null;
 }

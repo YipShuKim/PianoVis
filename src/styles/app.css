@@ -174,6 +174,7 @@ input:focus-visible {
   gap: 10px;
   min-width: 0;
   min-height: 36px;
+  overflow: hidden;
 }
 
 .home-brand-divider {
@@ -7389,6 +7390,12 @@ input:focus-visible {
   .home-subtitle {
     display: none;
   }
+  :root:lang(ja) .home-brand-row .feature-pills,
+  :root:lang(fr) .home-brand-row .feature-pills,
+  :root:lang(de) .home-brand-row .feature-pills,
+  :root:lang(es) .home-brand-row .feature-pills {
+    display: none;
+  }
 }
 
 .imported-delete-btn {
@@ -8356,4 +8363,230 @@ input:focus-visible {
   background: rgba(15, 23, 42, 0.045);
   color: var(--slate);
   border-color: rgba(15, 23, 42, 0.12);
+}
+
+/* =====================================================================
+   Internationalization: Multi-Script Font Fallbacks & Language Selector
+   ===================================================================== */
+
+:root:lang(zh-Hant) {
+  --font-sans: 'PingFang TC', 'Noto Sans CJK TC', 'Hiragino Sans TC',
+    'Microsoft JhengHei', 'HarmonyOS Sans SC', -apple-system, BlinkMacSystemFont,
+    sans-serif;
+}
+
+:root:lang(ja) {
+  --font-sans: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI',
+    'Yu Gothic', 'Noto Sans CJK JP', 'Meiryo', -apple-system, BlinkMacSystemFont,
+    sans-serif;
+}
+
+:root:lang(ko) {
+  --font-sans: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR',
+    -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.lang-selector {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.lang-selector-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.lang-selector-code {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.lang-selector-caret {
+  opacity: 0.72;
+  transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+.lang-selector-caret.is-open {
+  transform: rotate(180deg);
+  opacity: 1;
+}
+
+.lang-selector-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 900;
+  min-width: 212px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(14, 18, 28, 0.96);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lang-selector-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ivory-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s var(--ease-out), color 0.14s var(--ease-out),
+    border-color 0.14s var(--ease-out);
+}
+
+.lang-selector-item:hover,
+.lang-selector-item:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8f6f0;
+}
+
+.lang-selector-item.is-active {
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.2), rgba(212, 175, 55, 0.08));
+  border-color: rgba(212, 175, 55, 0.36);
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+.lang-selector-native {
+  white-space: nowrap;
+}
+
+.lang-selector-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.lang-selector-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
+  opacity: 0.62;
+  white-space: nowrap;
+}
+
+.lang-selector-item.is-active .lang-selector-tag {
+  opacity: 0.86;
+}
+
+.lang-selector-check {
+  color: var(--gold-bright);
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .lang-selector-menu {
+  background: rgba(255, 255, 255, 0.97);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="light"] .lang-selector-item {
+  color: #334155;
+}
+
+[data-theme="light"] .lang-selector-item:hover,
+[data-theme="light"] .lang-selector-item:focus-visible {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+}
+
+[data-theme="light"] .lang-selector-item.is-active {
+  background: linear-gradient(90deg, rgba(217, 155, 32, 0.18), rgba(217, 155, 32, 0.06));
+  border-color: rgba(180, 120, 20, 0.36);
+  color: #8a5600;
+}
+
+[data-theme="light"] .lang-selector-check {
+  color: #8a5600;
+}
+
+@media (max-width: 640px) {
+  .lang-selector-hud .lang-selector-caret {
+    display: none;
+  }
+  .lang-selector-hud .lang-selector-trigger {
+    padding: 0 6px;
+    gap: 3px;
+  }
+  .lang-selector-hud .lang-selector-code {
+    font-size: 0.68rem;
+  }
+  .lang-selector-menu {
+    min-width: 196px;
+    max-width: calc(100vw - 20px);
+  }
+  .home-chrome {
+    position: relative;
+  }
+  .home-brand-row {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 6px;
+    overflow: visible;
+  }
+  .home-brand-row .brand-mark {
+    width: 100%;
+    min-width: 0;
+    padding-right: 170px;
+    overflow: hidden;
+  }
+  .home-brand-row .brand-version-badge {
+    display: none;
+  }
+  .home-brand-row .instrument-switcher {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .home-brand-row .instrument-switcher::-webkit-scrollbar {
+    display: none;
+  }
+  .home-brand-row .instrument-switch-btn {
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+  .home-top-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 20;
+  }
+  .section-header {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .section-title {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .section-meta {
+    flex-shrink: 0;
+    margin-left: auto;
+  }
 }

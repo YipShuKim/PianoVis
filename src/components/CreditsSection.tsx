@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ExternalLink, Star } from 'lucide-react';
-import { useAppPreferences } from '../i18n';
+import { getUiText, useAppPreferences, type UiTextBundle } from '../i18n';
 
 const REPO_URL = 'https://github.com/ypwhs/PianoVis';
 const DOCS_BASE = `${REPO_URL}/blob/master/docs`;
@@ -12,10 +12,9 @@ interface CreditLink {
   stars?: number;
 }
 
-interface CreditItem {
+interface CreditItem<K extends string = string> {
   name: string;
-  descZh: string;
-  descEn: string;
+  descKey: K;
   badge: string;
   licenseUrl?: string;
   links: Readonly<CreditLink[]>;
@@ -28,12 +27,16 @@ interface RepoSource {
   stars?: number;
 }
 
+type ScoreGroupTitleKey =
+  | 'pianoGroupTitle'
+  | 'violinGroupTitle'
+  | 'guitarGroupTitle'
+  | 'drumsGroupTitle';
+
 interface ScoreGroup {
-  titleZh: string;
-  titleEn: string;
+  titleKey: ScoreGroupTitleKey;
   docPath: string;
-  noteZh?: string;
-  noteEn?: string;
+  noteKey?: 'drumsGroupNote';
   repos: Readonly<RepoSource[]>;
 }
 
@@ -52,11 +55,10 @@ function sortRepos(repos: Readonly<RepoSource[]>): RepoSource[] {
   );
 }
 
-const AUDIO_CREDITS: Readonly<CreditItem[]> = [
+const AUDIO_CREDITS: Readonly<CreditItem<keyof UiTextBundle['credits']['audioDescs']>[]> = [
   {
     name: 'Salamander Grand Piano',
-    descZh: '钢琴采样 · Alexander Holm',
-    descEn: 'Piano Samples · Alexander Holm',
+    descKey: 'salamander',
     badge: 'CC-BY-3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
     links: [
@@ -74,8 +76,7 @@ const AUDIO_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: 'SolfeSinger',
-    descZh: '真人感唱名 · Frieve-A',
-    descEn: 'Vocal Solfège · Frieve-A',
+    descKey: 'solfesinger',
     badge: 'MIT',
     licenseUrl: 'https://github.com/Frieve-A/solfesinger',
     links: [
@@ -88,8 +89,7 @@ const AUDIO_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: 'Solo Violin Samples',
-    descZh: '小提琴实录采样',
-    descEn: 'Violin Samples',
+    descKey: 'violin',
     badge: 'CC-BY-3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
     links: [
@@ -102,8 +102,7 @@ const AUDIO_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: 'Classical Guitar Samples',
-    descZh: '古典吉他实录采样 · Freesound quartertone',
-    descEn: 'Guitar Samples · Freesound quartertone',
+    descKey: 'guitar',
     badge: 'CC-BY-3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
     links: [
@@ -116,8 +115,7 @@ const AUDIO_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: 'Salamander Drumkit',
-    descZh: '架子鼓实录采样 · Alexander Holm (Rytmenpinne)',
-    descEn: 'Acoustic Drumkit · Alexander Holm (Rytmenpinne)',
+    descKey: 'drums',
     badge: 'CC-BY-SA-3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
     links: [
@@ -134,11 +132,10 @@ const AUDIO_CREDITS: Readonly<CreditItem[]> = [
   },
 ];
 
-const MODEL_CREDITS: Readonly<CreditItem[]> = [
+const MODEL_CREDITS: Readonly<CreditItem<keyof UiTextBundle['credits']['modelDescs']>[]> = [
   {
     name: '3D Hand Models',
-    descZh: '双手模型 · @webxr-input-profiles/assets',
-    descEn: 'Hand Models · @webxr-input-profiles/assets',
+    descKey: 'hands',
     badge: 'MIT',
     licenseUrl: 'https://github.com/immersive-web/webxr-input-profiles',
     links: [
@@ -151,8 +148,7 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: '3D Drummer Character',
-    descZh: '鼓手人物模型 (drummer.glb)',
-    descEn: 'Drummer Character (drummer.glb)',
+    descKey: 'drummer',
     badge: 'MIT',
     licenseUrl: 'https://github.com/mrdoob/three.js/blob/dev/LICENSE',
     links: [
@@ -165,8 +161,7 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: '3D Violin Model',
-    descZh: '小提琴模型 (violin.glb) · Voldepreuss',
-    descEn: 'Violin Model (violin.glb) · Voldepreuss',
+    descKey: 'violin',
     badge: 'CC-BY-4.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
     links: [
@@ -178,8 +173,7 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: '3D Violin Bow',
-    descZh: '小提琴琴弓 (bow.glb) · CharlotteMeehan',
-    descEn: 'Violin Bow (bow.glb) · CharlotteMeehan',
+    descKey: 'bow',
     badge: 'CC-BY-4.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
     links: [
@@ -191,8 +185,7 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: '3D Classical Guitar',
-    descZh: '古典吉他模型 (guitar.glb) · Ya / Yarik16',
-    descEn: 'Guitar Model (guitar.glb) · Ya / Yarik16',
+    descKey: 'guitar',
     badge: 'CC-BY-4.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
     links: [
@@ -206,8 +199,7 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
 
 const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
   {
-    titleZh: '钢琴曲库（1,571 首 · 24 个源）',
-    titleEn: 'Piano Repertoire (1,571 · 24 sources)',
+    titleKey: 'pianoGroupTitle',
     docPath: 'SCORE_SOURCES.md',
     repos: sortRepos([
       { name: 'hsdllcw/everyonepiano-music-database', count: 456, stars: 44, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
@@ -237,8 +229,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
     ]),
   },
   {
-    titleZh: '小提琴曲库（340 首 · 27 个源）',
-    titleEn: 'Violin Repertoire (340 · 27 sources)',
+    titleKey: 'violinGroupTitle',
     docPath: 'VIOLIN_SCORE_SOURCES.md',
     repos: sortRepos([
       { name: 'Lynri-Watts/midi-model-fork', count: 70, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
@@ -271,8 +262,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
     ]),
   },
   {
-    titleZh: '吉他曲库（361 首 · 6 个源）',
-    titleEn: 'Guitar Repertoire (361 · 6 sources)',
+    titleKey: 'guitarGroupTitle',
     docPath: 'GUITAR_SCORE_SOURCES.md',
     repos: sortRepos([
       { name: 'maximoskp/classical_guitar_midi', count: 199, stars: 1, url: 'https://github.com/maximoskp/classical_guitar_midi' },
@@ -284,11 +274,9 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
     ]),
   },
   {
-    titleZh: '架子鼓曲库（83 首 · 5 个公开源）',
-    titleEn: 'Drums Repertoire (83 · 5 sources)',
+    titleKey: 'drumsGroupTitle',
     docPath: 'DRUMS_SCORE_SOURCES.md',
-    noteZh: '51 首含同源多轨伴奏，14 首真人实录，18 首 CC0 教学谱',
-    noteEn: '51 with same-source backing, 14 human recordings, 18 CC0 studies',
+    noteKey: 'drumsGroupNote',
     repos: sortRepos([
       { name: 'thewildwestmidis/midis', count: 28, stars: 25, url: 'https://github.com/thewildwestmidis/midis' },
       { name: 'jitashe.org', count: 22, url: 'https://www.jitashe.org/' },
@@ -301,14 +289,14 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
 
 export const CreditsSection: React.FC = () => {
   const { lang } = useAppPreferences();
-  const isEn = lang === 'en';
+  const c = getUiText(lang).credits;
   const [open, setOpen] = useState(false);
 
   return (
     <section className="drawer-section">
       <div className="drawer-section-head">
         <h3 className="drawer-section-title">
-          {isEn ? 'Open Source & Credits' : '开源与致谢'}
+          {c.sectionTitle}
         </h3>
       </div>
 
@@ -320,9 +308,7 @@ export const CreditsSection: React.FC = () => {
               <div className="drawer-credit-main">
                 <span className="drawer-credit-name">PianoVis</span>
                 <span className="drawer-credit-desc">
-                  {isEn
-                    ? 'App Source & 3D Engine'
-                    : '应用源码与 3D 引擎'}
+                  {c.appDesc}
                 </span>
               </div>
               <a
@@ -366,15 +352,13 @@ export const CreditsSection: React.FC = () => {
         >
           <span className="drawer-accordion-left">
             <span className="drawer-accordion-title">
-              {isEn
-                ? 'Third-Party Scores, Audio & 3D Models'
-                : '第三方曲谱、音源与三维模型致谢'}
+              {c.thirdPartyTrigger}
             </span>
           </span>
           <span className="drawer-accordion-right">
             {!open && (
               <span className="drawer-accordion-summary">
-                {isEn ? 'Scores · Audio · 3D' : '曲谱 · 音源 · 模型'}
+                {c.thirdPartySummary}
               </span>
             )}
             <ChevronDown
@@ -392,19 +376,17 @@ export const CreditsSection: React.FC = () => {
               <div className="drawer-credits-group">
                 <div className="drawer-credits-group-head">
                   <div className="drawer-credits-group-label">
-                    {isEn ? 'Score Sources (Sorted by Count)' : '四乐器曲谱来源（按收录数排序）'}
+                    {c.scoreSourcesHeading}
                   </div>
                   <div className="drawer-credits-snapshot">
-                    {isEn
-                      ? `Stars: ${STAR_SNAPSHOT_DATE} snapshot`
-                      : `Star 静态快照 · ${STAR_SNAPSHOT_DATE}`}
+                    {c.starsSnapshot(STAR_SNAPSHOT_DATE)}
                   </div>
                 </div>
                 {SCORE_SOURCE_GROUPS.map((group) => (
                   <div key={group.docPath} className="drawer-credits-source-item">
                     <div className="drawer-credits-source-head">
                       <span className="drawer-credit-name">
-                        {isEn ? group.titleEn : group.titleZh}
+                        {c[group.titleKey]}
                       </span>
                       <a
                         className="drawer-credits-doc-link"
@@ -412,13 +394,13 @@ export const CreditsSection: React.FC = () => {
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        <span>{isEn ? 'Details' : '明细'}</span>
+                        <span>{c.detailsLink}</span>
                         <ExternalLink size={10} aria-hidden="true" />
                       </a>
                     </div>
-                    {(group.noteZh || group.noteEn) && (
+                    {group.noteKey && (
                       <div className="drawer-credits-note">
-                        {isEn ? group.noteEn : group.noteZh}
+                        {c[group.noteKey]}
                       </div>
                     )}
                     <div className="drawer-repo-grid">
@@ -428,7 +410,7 @@ export const CreditsSection: React.FC = () => {
                             <span className="drawer-repo-name">{repo.name}</span>
                             <span className="drawer-repo-meta">
                               <span className="drawer-repo-count">
-                                {isEn ? repo.count : `${repo.count} 首`}
+                                {c.songCountChip(repo.count)}
                               </span>
                               {repo.stars !== undefined && (
                                 <span className="drawer-repo-stars">
@@ -462,7 +444,7 @@ export const CreditsSection: React.FC = () => {
 
               <div className="drawer-credits-group">
                 <div className="drawer-credits-group-label">
-                  {isEn ? 'Audio Samples' : '音源采样'}
+                  {c.audioSamplesHeading}
                 </div>
                 {AUDIO_CREDITS.map((item) => (
                   <div key={item.name} className="drawer-credit-block">
@@ -470,7 +452,7 @@ export const CreditsSection: React.FC = () => {
                       <div className="drawer-credit-main">
                         <span className="drawer-credit-name">{item.name}</span>
                         <span className="drawer-credit-desc">
-                          {isEn ? item.descEn : item.descZh}
+                          {c.audioDescs[item.descKey]}
                         </span>
                       </div>
                       {item.licenseUrl ? (
@@ -514,7 +496,7 @@ export const CreditsSection: React.FC = () => {
 
               <div className="drawer-credits-group">
                 <div className="drawer-credits-group-label">
-                  {isEn ? '3D Models' : '三维模型'}
+                  {c.modelsHeading}
                 </div>
                 {MODEL_CREDITS.map((item) => (
                   <div key={item.name} className="drawer-credit-block">
@@ -522,7 +504,7 @@ export const CreditsSection: React.FC = () => {
                       <div className="drawer-credit-main">
                         <span className="drawer-credit-name">{item.name}</span>
                         <span className="drawer-credit-desc">
-                          {isEn ? item.descEn : item.descZh}
+                          {c.modelDescs[item.descKey]}
                         </span>
                       </div>
                       {item.licenseUrl ? (

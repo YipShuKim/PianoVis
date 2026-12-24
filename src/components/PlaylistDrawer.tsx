@@ -12,11 +12,13 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AppLanguage,
   CATEGORY_BADGES_BY_LANG,
   DRUM_CATEGORY_BADGES_BY_LANG,
   GUITAR_CATEGORY_BADGES_BY_LANG,
   VIOLIN_CATEGORY_BADGES_BY_LANG,
   getUiText,
+  isChineseLanguage,
   useAppPreferences,
 } from '../i18n';
 import { formatComposerForLang } from '../data/songMetaEnLoader';
@@ -37,15 +39,17 @@ export interface PlaylistDrawerProps {
   onClose: () => void;
 }
 
-function getTrackTitle(item: PlaylistItem, lang: 'zh' | 'en'): string {
-  return lang === 'en' ? item.titleEn || item.titleZh : item.titleZh || item.titleEn;
+function getTrackTitle(item: PlaylistItem, lang: AppLanguage): string {
+  return isChineseLanguage(lang)
+    ? item.titleZh || item.titleEn
+    : item.titleEn || item.titleZh;
 }
 
 function getTrackDurationSec(item: PlaylistItem): number {
   return (item.totalBeats / Math.max(1, item.bpm)) * 60;
 }
 
-function getCategoryBadge(item: PlaylistItem, lang: 'zh' | 'en'): string {
+function getCategoryBadge(item: PlaylistItem, lang: AppLanguage): string {
   const cat = item.category;
   switch (item.instrument) {
     case 'violin':

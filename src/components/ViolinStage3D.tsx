@@ -8,7 +8,7 @@ import type {
   ViolinVisualizerSettings,
 } from '../types/violin';
 import { ViolinSceneManager } from '../scene/violin/ViolinSceneManager';
-import { useAppPreferences } from '../i18n';
+import { getUiText, useAppPreferences } from '../i18n';
 
 export interface ViolinStage3DProps {
   snapshot: PlaybackSnapshot;
@@ -44,6 +44,7 @@ const ViolinStage3DInner: React.FC<ViolinStage3DProps> = ({
   onUserNoteOff,
 }) => {
   const { lang } = useAppPreferences();
+  const t = getUiText(lang);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const managerRef = useRef<ViolinSceneManager | null>(null);
   const noteOnRef = useRef(onUserNoteOn);
@@ -88,7 +89,7 @@ const ViolinStage3DInner: React.FC<ViolinStage3DProps> = ({
       );
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : '无法初始化 3D WebGL 渲染上下文';
+        err instanceof Error ? err.message : t.visualizer.webglErrorBody;
       setWebglError(msg);
     }
 
@@ -164,9 +165,7 @@ const ViolinStage3DInner: React.FC<ViolinStage3DProps> = ({
               color: '#fcd34d',
             }}
           >
-            {lang === 'en'
-              ? '3D Violin Stage Unavailable'
-              : '3D 小提琴舞台暂时不可用'}
+            {t.visualizer.stage3dUnavailable(t.violin.instrumentViolin)}
           </div>
           <div
             style={{
@@ -176,9 +175,7 @@ const ViolinStage3DInner: React.FC<ViolinStage3DProps> = ({
               color: '#94a3b8',
             }}
           >
-            {lang === 'en'
-              ? 'Unable to start WebGL rendering in this browser. Please check hardware acceleration settings or refresh the page.'
-              : '当前浏览器或显卡环境未能启动 WebGL 渲染。请检查硬件加速设置或切换至现代浏览器后刷新页面。'}
+            {t.visualizer.webglErrorBody}
           </div>
           <div
             style={{
@@ -208,9 +205,7 @@ const ViolinStage3DInner: React.FC<ViolinStage3DProps> = ({
             pointerEvents: 'none',
           }}
         >
-          {lang === 'en'
-            ? 'Restoring 3D rendering context…'
-            : '正在恢复 3D 渲染上下文…'}
+          {t.visualizer.restoringContext}
         </div>
       )}
     </div>

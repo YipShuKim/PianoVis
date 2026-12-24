@@ -2,10 +2,10 @@ import React from 'react';
 import { Keyboard, Music2, RotateCcw, X } from 'lucide-react';
 import {
   DEFAULT_DRUM_SETTINGS,
-  type DrumCameraPreset,
+  type DrumPieceId,
   type DrumVisualizerSettings,
 } from '../types/drums';
-import { getUiText, useAppPreferences } from '../i18n';
+import { getUiText, isChineseLanguage, useAppPreferences } from '../i18n';
 import { CreditsSection } from './CreditsSection';
 import { FrameRateSettingSection } from './FrameRateSettingSection';
 
@@ -51,29 +51,18 @@ const DrumToggleRow: React.FC<DrumToggleRowProps> = ({
   </button>
 );
 
-const DRUM_CAMERA_CHOICES: readonly {
-  value: DrumCameraPreset;
-  labelZh: string;
-  labelEn: string;
-}[] = [
-  { value: 'third-person', labelZh: '第三视角', labelEn: '3rd Person' },
-  { value: 'first-person', labelZh: '鼓手视角', labelEn: 'Drummer POV' },
-  { value: 'overhead', labelZh: '俯拍全景', labelEn: 'Overhead' },
-  { value: 'pedals', labelZh: '双脚踏板', labelEn: 'Pedals' },
-  { value: 'side-profile', labelZh: '侧拍视角', labelEn: 'Side View' },
-];
-
 const KEYBOARD_HINTS: readonly {
   keys: string;
+  piece?: DrumPieceId;
   zh: string;
   en: string;
 }[] = [
-  { keys: 'B / V', zh: '底鼓', en: 'Kick' },
-  { keys: 'F / J', zh: '军鼓', en: 'Snare' },
-  { keys: 'H', zh: '敲鼓边', en: 'Cross-Stick' },
-  { keys: 'D / K', zh: '闭镲', en: 'Closed HH' },
-  { keys: 'E', zh: '开镲', en: 'Open HH' },
-  { keys: 'C', zh: '踩镲踏板', en: 'HH Pedal' },
+  { keys: 'B / V', piece: 'kick', zh: '底鼓', en: 'Kick' },
+  { keys: 'F / J', piece: 'snare', zh: '军鼓', en: 'Snare' },
+  { keys: 'H', piece: 'rimshot', zh: '敲鼓边', en: 'Cross-Stick' },
+  { keys: 'D / K', piece: 'hihat-closed', zh: '闭镲', en: 'Closed HH' },
+  { keys: 'E', piece: 'hihat-open', zh: '开镲', en: 'Open HH' },
+  { keys: 'C', piece: 'hihat-pedal', zh: '踩镲踏板', en: 'HH Pedal' },
   { keys: 'R / T / G', zh: '高/中/落通', en: 'Hi/Mid/Flr Tom' },
   { keys: 'Q / U', zh: '左/右吊镲', en: 'Crash 1 / 2' },
   { keys: 'I / O', zh: '叮叮/镲帽', en: 'Ride / Bell' },
@@ -129,8 +118,9 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
     onUpdateSettings,
   }) => {
     const { lang } = useAppPreferences();
-    const isEn = lang === 'en';
+    const isZh = isChineseLanguage(lang);
     const t = getUiText(lang);
+    const dt = t.drums;
     const modified = isDrumSettingsModified(settings);
 
     return (
@@ -144,11 +134,11 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
           className={`settings-drawer drum-settings-drawer ${open ? 'open' : ''}`}
           role="dialog"
           aria-modal="true"
-          aria-label={isEn ? 'Drum Settings' : '架子鼓设置'}
+          aria-label={dt.settingsTitle}
         >
           <div className="drawer-header">
             <h2 className="drawer-title">
-              {isEn ? 'Drum Settings' : '架子鼓设置'}
+              {dt.settingsTitle}
             </h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               {modified && (
@@ -184,13 +174,13 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                 <div className="drawer-block">
                   <div className="drawer-row-head">
                     <span className="drawer-row-label">
-                      {isEn ? 'View Mode' : '视图模式'}
+                      {dt.viewModeLabel}
                     </span>
                   </div>
                   <div
                     className="drawer-segmented drawer-segmented-2"
                     role="group"
-                    aria-label={isEn ? 'View Mode' : '视图模式'}
+                    aria-label={dt.viewModeLabel}
                   >
                     <button
                       type="button"
@@ -198,7 +188,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                       aria-pressed={settings.mode === 'stage'}
                       onClick={() => onUpdateSettings({ mode: 'stage' })}
                     >
-                      {isEn ? '3D Stage' : '3D 舞台'}
+                      {dt.modeStage}
                     </button>
                     <button
                       type="button"
@@ -206,7 +196,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                       aria-pressed={settings.mode === 'sheet'}
                       onClick={() => onUpdateSettings({ mode: 'sheet' })}
                     >
-                      {isEn ? 'Drum Sheet' : '架子鼓谱'}
+                      {dt.modeSheet}
                     </button>
                   </div>
                 </div>
@@ -232,7 +222,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                     role="group"
                     aria-label={t.settingsDrawer.cameraLabel}
                   >
-                    {DRUM_CAMERA_CHOICES.map((cam) => {
+                    {dt.cameraChoices.map((cam) => {
                       const active = settings.cameraPreset === cam.value;
                       return (
                         <button
@@ -245,7 +235,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                             onResetCamera();
                           }}
                         >
-                          {isEn ? cam.labelEn : cam.labelZh}
+                          {cam.label}
                         </button>
                       );
                     })}
@@ -253,60 +243,40 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                 </div>
 
                 <DrumToggleRow
-                  label={isEn ? 'Show Hands' : '显示双手'}
-                  desc={
-                    isEn
-                      ? 'Translucent matched-grip drummer hands'
-                      : '显示半透明对称式握棒双手'
-                  }
+                  label={dt.showHands}
+                  desc={dt.showHandsDesc}
                   checked={settings.showHands}
                   onToggle={() =>
                     onUpdateSettings({ showHands: !settings.showHands })
                   }
                 />
                 <DrumToggleRow
-                  label={isEn ? 'Show Feet' : '显示双脚'}
-                  desc={
-                    isEn
-                      ? 'Kick drum and hi-hat pedal footwork'
-                      : '显示底鼓与踩镲踏板双脚联动'
-                  }
+                  label={dt.showFeet}
+                  desc={dt.showFeetDesc}
                   checked={settings.showFeet}
                   onToggle={() =>
                     onUpdateSettings({ showFeet: !settings.showFeet })
                   }
                 />
                 <DrumToggleRow
-                  label={isEn ? 'Show Drumsticks' : '显示鼓棒'}
-                  desc={
-                    isEn
-                      ? '5A hickory sticks with rebound arcs'
-                      : '显示 5A 胡桃木鼓棒击打与回弹轨迹'
-                  }
+                  label={dt.showSticks}
+                  desc={dt.showSticksDesc}
                   checked={settings.showSticks}
                   onToggle={() =>
                     onUpdateSettings({ showSticks: !settings.showSticks })
                   }
                 />
                 <DrumToggleRow
-                  label={isEn ? 'Kit Piece Labels' : '鼓件标签'}
-                  desc={
-                    isEn
-                      ? 'Display subtle labels on drums and cymbals'
-                      : '在鼓面与镲片上方显示轻量标签'
-                  }
+                  label={dt.showPieceLabels}
+                  desc={dt.showPieceLabelsDesc}
                   checked={settings.showPieceLabels}
                   onToggle={() =>
                     onUpdateSettings({ showPieceLabels: !settings.showPieceLabels })
                   }
                 />
                 <DrumToggleRow
-                  label={isEn ? 'Note Guide Ribbon' : '音符引导'}
-                  desc={
-                    isEn
-                      ? 'Show 4-lane limb sight-reading ribbon & 3D cues'
-                      : '显示四行肢体视奏带与 3D 击打预判引导'
-                  }
+                  label={dt.showNoteHighway}
+                  desc={dt.showNoteHighwayDesc}
                   checked={settings.showNoteHighway}
                   onToggle={() =>
                     onUpdateSettings({ showNoteHighway: !settings.showNoteHighway })
@@ -316,7 +286,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                 <div className="drawer-slider-row">
                   <div className="drawer-slider-top">
                     <span className="drawer-row-label">
-                      {isEn ? 'Guide Scroll Speed' : '引导流速'}
+                      {dt.highwaySpeed}
                     </span>
                     <span className="drawer-value-readout">
                       {settings.highwaySpeed.toFixed(2)}x
@@ -343,29 +313,21 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
             <section className="drawer-section">
               <div className="drawer-section-head">
                 <h3 className="drawer-section-title">
-                  {isEn ? 'Notation & Expression' : '鼓谱与记号'}
+                  {dt.notationSectionTitle}
                 </h3>
               </div>
               <div className="drawer-card">
                 <DrumToggleRow
-                  label={isEn ? 'Sticking Marks (R/L)' : '棒法标注 (R/L)'}
-                  desc={
-                    isEn
-                      ? 'Show hand and foot sticking above notes and ribbon'
-                      : '在鼓谱与视奏带上标注 R/L 与脚法'
-                  }
+                  label={dt.showSticking}
+                  desc={dt.showStickingDesc}
                   checked={settings.showSticking}
                   onToggle={() =>
                     onUpdateSettings({ showSticking: !settings.showSticking })
                   }
                 />
                 <DrumToggleRow
-                  label={isEn ? 'Dynamics & Ghost Notes' : '力度与鬼音'}
-                  desc={
-                    isEn
-                      ? 'Highlight accents (>) and parenthesized ghost strokes'
-                      : '区分重音记号 (>) 与括号鬼音弱击'
-                  }
+                  label={dt.showDynamics}
+                  desc={dt.showDynamicsDesc}
                   checked={settings.showDynamics}
                   onToggle={() =>
                     onUpdateSettings({ showDynamics: !settings.showDynamics })
@@ -389,7 +351,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
                   <Music2 size={13} />
-                  <span>{isEn ? 'Backing Track' : '同步原曲伴奏'}</span>
+                  <span>{dt.backingTrackBadge}</span>
                 </h3>
                 <span
                   style={{
@@ -407,13 +369,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                       : '1px solid rgba(148, 163, 184, 0.22)',
                   }}
                 >
-                  {hasBackingTrack
-                    ? isEn
-                      ? 'Available'
-                      : '支持伴奏'
-                    : isEn
-                      ? 'Drums Only'
-                      : '纯鼓曲目'}
+                  {hasBackingTrack ? dt.backingAvailable : dt.pureDrumBadge}
                 </span>
               </div>
               <div
@@ -427,15 +383,9 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                 }
               >
                 <DrumToggleRow
-                  label={isEn ? 'Enable Backing Track' : '原曲伴奏开关'}
+                  label={dt.backingEnabled}
                   desc={
-                    hasBackingTrack
-                      ? isEn
-                        ? 'Synchronize real Salamander piano accompaniment'
-                        : '同步演奏同源原曲伴奏（共享时钟）'
-                      : isEn
-                        ? 'This piece is a pure solo drum track'
-                        : '纯鼓曲目，不含同步原曲伴奏轨道'
+                    hasBackingTrack ? dt.backingEnabledDesc : dt.pureDrumHint
                   }
                   checked={hasBackingTrack ? settings.backingEnabled : false}
                   disabled={!hasBackingTrack}
@@ -454,7 +404,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                 >
                   <div className="drawer-slider-top">
                     <span className="drawer-row-label">
-                      {isEn ? 'Backing Volume' : '伴奏音量'}
+                      {dt.backingVolume}
                     </span>
                     <span className="drawer-value-readout">
                       {Math.round(settings.backingVolume * 100)}%
@@ -487,7 +437,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                 <div className="drawer-slider-row">
                   <div className="drawer-slider-top">
                     <span className="drawer-row-label">
-                      {isEn ? 'Drum Kit Volume' : '架子鼓音量'}
+                      {dt.drumVolume}
                     </span>
                     <span className="drawer-value-readout">
                       {Math.round(settings.volume * 100)}%
@@ -509,7 +459,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                 <div className="drawer-slider-row">
                   <div className="drawer-slider-top">
                     <span className="drawer-row-label">
-                      {isEn ? 'Hall Reverb' : '混响'}
+                      {dt.reverbMix}
                     </span>
                     <span className="drawer-value-readout">
                       {Math.round(settings.reverbMix * 100)}%
@@ -549,7 +499,7 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
                   <Keyboard size={13} />
-                  <span>{isEn ? 'Keyboard Kit Shortcuts' : '键盘打鼓按键提示'}</span>
+                  <span>{dt.keyboardShortcutsTitle}</span>
                 </h3>
               </div>
               <div className="drawer-card" style={{ padding: '10px 12px' }}>
@@ -561,36 +511,43 @@ export const DrumSettingsDrawer: React.FC<DrumSettingsDrawerProps> = React.memo(
                     fontSize: '0.73rem',
                   }}
                 >
-                  {KEYBOARD_HINTS.map((item) => (
-                    <div
-                      key={item.keys}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 6,
-                        padding: '3px 0',
-                      }}
-                    >
-                      <span style={{ opacity: 0.86 }}>
-                        {isEn ? item.en : item.zh}
-                      </span>
-                      <kbd
+                  {KEYBOARD_HINTS.map((item) => {
+                    const label = item.piece
+                      ? (t.sheet.drumLegendItems?.[item.piece] ?? (isZh ? item.zh : item.en))
+                      : item.keys === 'Space'
+                        ? t.settingsDrawer.shortcutPlayPause
+                        : isZh
+                          ? item.zh
+                          : item.en;
+                    return (
+                      <div
+                        key={item.keys}
                         style={{
-                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                          fontSize: '0.67rem',
-                          fontWeight: 700,
-                          padding: '2px 5px',
-                          borderRadius: 5,
-                          background: 'rgba(148, 163, 184, 0.16)',
-                          border: '1px solid rgba(148, 163, 184, 0.28)',
-                          whiteSpace: 'nowrap',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 6,
+                          padding: '3px 0',
                         }}
                       >
-                        {item.keys}
-                      </kbd>
-                    </div>
-                  ))}
+                        <span style={{ opacity: 0.86 }}>{label}</span>
+                        <kbd
+                          style={{
+                            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                            fontSize: '0.67rem',
+                            fontWeight: 700,
+                            padding: '2px 5px',
+                            borderRadius: 5,
+                            background: 'rgba(148, 163, 184, 0.16)',
+                            border: '1px solid rgba(148, 163, 184, 0.28)',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {item.keys}
+                        </kbd>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </section>

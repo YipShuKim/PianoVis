@@ -26,7 +26,7 @@ import {
   VisualizerSettings,
 } from '../types/piano';
 import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
-import { getUiText, useAppPreferences } from '../i18n';
+import { getUiText, isChineseLanguage, useAppPreferences } from '../i18n';
 import { PedalLyreWidget } from './PedalLyreWidget';
 import {
   beatToMeasureInfo,
@@ -137,13 +137,13 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   const noteBadgeOptions = useMemo<{ value: NoteBadgeMode; label: string; title: string }[]>(
     () => [
-      { value: 'finger', label: cb.badgeFinger, title: lang === 'en' ? 'Fingering' : MUSIC_TERM_LABELS.fingering },
-      { value: 'solfege', label: cb.badgeSolfege, title: lang === 'en' ? 'Solfège' : MUSIC_TERM_LABELS.solfege },
-      { value: 'note', label: cb.badgeNote, title: lang === 'en' ? 'Pitch Name' : MUSIC_TERM_LABELS.pitchName },
-      { value: 'jianpu', label: cb.badgeJianpu, title: lang === 'en' ? 'Numbered Notation' : MUSIC_TERM_LABELS.jianpu },
+      { value: 'finger', label: cb.badgeFinger, title: cb.badgeFingerTitle },
+      { value: 'solfege', label: cb.badgeSolfege, title: cb.badgeSolfegeTitle },
+      { value: 'note', label: cb.badgeNote, title: cb.badgeNoteTitle },
+      { value: 'jianpu', label: cb.badgeJianpu, title: cb.badgeJianpuTitle },
       { value: 'none', label: cb.badgeOff, title: cb.badgeOffTitle },
     ],
-    [cb, lang],
+    [cb],
   );
 
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -312,12 +312,8 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     const timeSec = ratio * Math.max(0, totalTime);
     const { measure, isPickup } = beatToMeasureInfo(beat, song.timeSignature, song.pickupBeats ?? 0);
     const barLabel = isPickup
-      ? lang === 'en'
-        ? 'Pickup'
-        : '弱起'
-      : lang === 'en'
-        ? `Bar ${measure}`
-        : `第 ${measure} 小节`;
+      ? text.visualizer.pickupLabel
+      : text.visualizer.measureOnly(measure);
     const nextText = `${formatTime(timeSec)} · ${barLabel}`;
     if (tip.textContent !== nextText) {
       tip.textContent = nextText;
@@ -399,15 +395,16 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   const isDefaultTempo = Math.abs(settings.tempoScale - 1) < 0.005;
 
+  const isZh = isChineseLanguage(lang);
   const prevTitle = playlist?.prevTrack
-    ? lang === 'en'
-      ? playlist.prevTrack.titleEn || playlist.prevTrack.titleZh
-      : playlist.prevTrack.titleZh || playlist.prevTrack.titleEn
+    ? isZh
+      ? playlist.prevTrack.titleZh || playlist.prevTrack.titleEn
+      : playlist.prevTrack.titleEn || playlist.prevTrack.titleZh
     : undefined;
   const nextTitle = playlist?.nextTrack
-    ? lang === 'en'
-      ? playlist.nextTrack.titleEn || playlist.nextTrack.titleZh
-      : playlist.nextTrack.titleZh || playlist.nextTrack.titleEn
+    ? isZh
+      ? playlist.nextTrack.titleZh || playlist.nextTrack.titleEn
+      : playlist.nextTrack.titleEn || playlist.nextTrack.titleZh
     : undefined;
   const playlistTotal = playlist?.state.orderedItems.length ?? 0;
   const playlistPos =

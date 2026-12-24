@@ -133,7 +133,12 @@ import {
   type PlaylistState,
   type VisualizerPlaylistControls,
 } from './utils/playlistQueue';
-import { AppPreferencesProvider } from './i18n';
+import {
+  AppPreferencesProvider,
+  getUiText,
+  isChineseLanguage,
+  useAppPreferences,
+} from './i18n';
 
 const VALID_CATEGORIES = new Set<CategoryFilter>(['all', 'beginner', 'etude', 'classical', 'modern', 'ost', 'pop']);
 const VALID_GROUPS = new Set<GroupByMode>(['none', 'category', 'difficulty', 'key', 'artist']);
@@ -259,7 +264,9 @@ function instrumentFromPathname(pathname: string): InstrumentMode {
   return 'piano';
 }
 
-export const App: React.FC = () => {
+const AppContent: React.FC = () => {
+  const { lang } = useAppPreferences();
+  const t = getUiText(lang);
   const [instrument, setInstrument] = useState<InstrumentMode>(() =>
     instrumentFromPathname(window.location.pathname),
   );
@@ -523,10 +530,9 @@ export const App: React.FC = () => {
           ]);
           if (loadRequestRef.current !== reqId) return;
           if (!fullGuitarSong) {
+            const ui = getUiText(detectUiLanguage());
             throw new Error(
-              detectUiLanguage() === 'en'
-                ? `Guitar score not found: ${label ?? songSlug}`
-                : `吉他乐谱未找到：${label ?? songSlug}`,
+              ui.errors.scoreNotFound(ui.guitar.instrumentGuitar, label ?? songSlug),
             );
           }
           ensureFallbackQueueForSong(fullGuitarSong.id, 'guitar', guitarCatMod.GUITAR_CATALOG);
@@ -540,10 +546,11 @@ export const App: React.FC = () => {
           setPlayCounts(recordSongPlay(fullGuitarSong.id));
         } catch (err) {
           if (loadRequestRef.current !== reqId) return;
+          const ui = getUiText(detectUiLanguage());
           const msg =
             err instanceof Error
               ? err.message
-              : `吉他乐谱加载失败：${label ?? songSlug}`;
+              : ui.errors.scoreLoadFailed(ui.guitar.instrumentGuitar, label ?? songSlug);
           setLoadError(msg);
           setRetryTarget({ slug: songSlug, label, uiId });
           setSelectedGuitarSong(null);
@@ -589,10 +596,9 @@ export const App: React.FC = () => {
           ]);
           if (loadRequestRef.current !== reqId) return;
           if (!fullDrumSong) {
+            const ui = getUiText(detectUiLanguage());
             throw new Error(
-              detectUiLanguage() === 'en'
-                ? `Drum chart not found: ${label ?? songSlug}`
-                : `架子鼓乐谱未找到：${label ?? songSlug}`,
+              ui.errors.scoreNotFound(ui.drums.instrumentDrums, label ?? songSlug),
             );
           }
           ensureFallbackQueueForSong(fullDrumSong.id, 'drums', drumCatMod.DRUM_SONG_CATALOG);
@@ -606,10 +612,11 @@ export const App: React.FC = () => {
           setPlayCounts(recordSongPlay(fullDrumSong.id));
         } catch (err) {
           if (loadRequestRef.current !== reqId) return;
+          const ui = getUiText(detectUiLanguage());
           const msg =
             err instanceof Error
               ? err.message
-              : `架子鼓乐谱加载失败：${label ?? songSlug}`;
+              : ui.errors.scoreLoadFailed(ui.drums.instrumentDrums, label ?? songSlug);
           setLoadError(msg);
           setRetryTarget({ slug: songSlug, label, uiId });
           setSelectedDrumSong(null);
@@ -644,10 +651,9 @@ export const App: React.FC = () => {
         ]);
         if (loadRequestRef.current !== reqId) return;
         if (!fullViolinSong) {
+          const ui = getUiText(detectUiLanguage());
           throw new Error(
-            detectUiLanguage() === 'en'
-              ? `Violin score not found: ${label ?? songSlug}`
-              : `小提琴乐谱未找到：${label ?? songSlug}`,
+            ui.errors.scoreNotFound(ui.violin.instrumentViolin, label ?? songSlug),
           );
         }
         ensureFallbackQueueForSong(fullViolinSong.id, 'violin', violinCatMod.VIOLIN_CATALOG);
@@ -661,10 +667,11 @@ export const App: React.FC = () => {
         setPlayCounts(recordSongPlay(fullViolinSong.id));
       } catch (err) {
         if (loadRequestRef.current !== reqId) return;
+        const ui = getUiText(detectUiLanguage());
         const msg =
           err instanceof Error
             ? err.message
-            : `小提琴乐谱加载失败：${label ?? songSlug}`;
+            : ui.errors.scoreLoadFailed(ui.violin.instrumentViolin, label ?? songSlug);
         setLoadError(msg);
         setRetryTarget({ slug: songSlug, label, uiId });
         setSelectedViolinSong(null);
@@ -701,11 +708,7 @@ export const App: React.FC = () => {
       const playerResult = (await playerRequest)?.[0];
       if (loadRequestRef.current !== reqId) return;
       if (!playerResult || controller.signal.aborted) {
-        throw new Error(
-          detectUiLanguage() === 'en'
-            ? 'Player loading timed out. Please tap Retry.'
-            : '播放器加载超时，请点击“重试”。',
-        );
+        throw new Error(getUiText(detectUiLanguage()).errors.loadingTimeout);
       }
       if (playerResult.status === 'rejected') throw playerResult.reason;
       ensureFallbackQueueForSong(fullSong.id, 'piano');
@@ -728,17 +731,14 @@ export const App: React.FC = () => {
       if (isAbort && !timedOut) {
         return;
       }
+      const ui = getUiText(detectUiLanguage());
       const effectiveError = isAbort && timedOut
-        ? new Error(
-            detectUiLanguage() === 'en'
-              ? 'Player loading timed out. Please tap Retry.'
-              : '播放器加载超时，请点击“重试”。',
-          )
+        ? new Error(ui.errors.loadingTimeout)
         : err;
       const rawMessage =
         effectiveError instanceof Error
           ? effectiveError.message
-          : `乐谱加载失败：${label ?? songSlug}`;
+          : ui.errors.scoreLoadFailed(ui.violin.instrumentPiano, label ?? songSlug);
       const friendlyMessage = formatPlayerLoadError(effectiveError, {
         songLabel: label ?? songSlug,
       });
@@ -952,12 +952,17 @@ export const App: React.FC = () => {
       enteredFromHomeRef.current = true;
 
       const songSlug = entry.slug;
+      const curLang = detectUiLanguage();
+      const songLabel = isChineseLanguage(curLang)
+        ? entry.titleZh
+        : entry.titleEn || entry.titleZh;
       if (!songSlug) {
         reportClientEvent('score_load_fail', {
           songId: entry.id,
           message: 'missing_slug',
         });
-        setLoadError(`乐谱未找到：${entry.titleZh}`);
+        const ui = getUiText(curLang);
+        setLoadError(ui.errors.scoreNotFound(ui.violin.instrumentPiano, songLabel));
         return;
       }
 
@@ -980,7 +985,7 @@ export const App: React.FC = () => {
         `/song/${encodeURIComponent(songSlug)}`,
       );
 
-      await loadSongBySlugInternal(songSlug, entry.titleZh, entry.id);
+      await loadSongBySlugInternal(songSlug, songLabel, entry.id);
     },
     [loadSongBySlugInternal, setPlaylistStateSynced],
   );
@@ -1032,8 +1037,12 @@ export const App: React.FC = () => {
         setSelectedSong(recordToSongDefinition(record));
         setPlayCounts(recordSongPlay(record.id));
       } catch (err) {
+        const curLang = detectUiLanguage();
+        const songLabel = isChineseLanguage(curLang)
+          ? record.entry.titleZh
+          : record.entry.titleEn || record.entry.titleZh;
         setLoadError(
-          formatPlayerLoadError(err, { songLabel: record.entry.titleZh }),
+          formatPlayerLoadError(err, { songLabel }),
         );
       } finally {
         setLoadingSongId(null);
@@ -1048,7 +1057,7 @@ export const App: React.FC = () => {
       if (list.length === 0) return;
       setLoadError(null);
       setRetryTarget(null);
-      const isEn = detectUiLanguage() === 'en';
+      const ui = getUiText(detectUiLanguage());
       const newRecords: ImportedMidiRecord[] = [];
       const errors: string[] = [];
 
@@ -1062,14 +1071,8 @@ export const App: React.FC = () => {
           const reason =
             err instanceof Error
               ? err.message
-              : isEn
-                ? 'Invalid MIDI file'
-                : '无法识别的 MIDI 文件';
-          errors.push(
-            isEn
-              ? `Failed to import ${file.name}: ${reason}`
-              : `导入 ${file.name} 失败：${reason}`,
-          );
+              : ui.errors.invalidMidi;
+          errors.push(ui.home.importMidiError(file.name, reason));
         }
       }
 
@@ -1205,7 +1208,11 @@ export const App: React.FC = () => {
         '',
         `/song/${encodeURIComponent(entry.slug)}`,
       );
-      await loadSongBySlugInternal(entry.slug, entry.titleZh, entry.id);
+      const curLang = detectUiLanguage();
+      const songLabel = isChineseLanguage(curLang)
+        ? entry.titleZh
+        : entry.titleEn || entry.titleZh;
+      await loadSongBySlugInternal(entry.slug, songLabel, entry.id);
     },
     [loadSongBySlugInternal, setPlaylistStateSynced],
   );
@@ -1264,7 +1271,11 @@ export const App: React.FC = () => {
         '',
         `/song/${encodeURIComponent(entry.slug)}`,
       );
-      await loadSongBySlugInternal(entry.slug, entry.titleZh, entry.id);
+      const curLang = detectUiLanguage();
+      const songLabel = isChineseLanguage(curLang)
+        ? entry.titleZh
+        : entry.titleEn || entry.titleZh;
+      await loadSongBySlugInternal(entry.slug, songLabel, entry.id);
     },
     [loadSongBySlugInternal, setPlaylistStateSynced],
   );
@@ -1326,7 +1337,11 @@ export const App: React.FC = () => {
         '',
         `/song/${encodeURIComponent(entry.slug)}`,
       );
-      await loadSongBySlugInternal(entry.slug, entry.titleZh, entry.id);
+      const curLang = detectUiLanguage();
+      const songLabel = isChineseLanguage(curLang)
+        ? entry.titleZh
+        : entry.titleEn || entry.titleZh;
+      await loadSongBySlugInternal(entry.slug, songLabel, entry.id);
     },
     [loadSongBySlugInternal, setPlaylistStateSynced],
   );
@@ -1379,11 +1394,12 @@ export const App: React.FC = () => {
         loadRequestRef.current += 1;
         const record = importedSongsRef.current.find((r) => r.id === targetItem.id);
         if (!record) {
-          setLoadError(
-            detectUiLanguage() === 'en'
-              ? `Imported MIDI not found: ${targetItem.titleEn || targetItem.titleZh}`
-              : `未找到本地导入的 MIDI：${targetItem.titleZh}`,
-          );
+          const curLang = detectUiLanguage();
+          const ui = getUiText(curLang);
+          const title = isChineseLanguage(curLang)
+            ? targetItem.titleZh
+            : targetItem.titleEn || targetItem.titleZh;
+          setLoadError(ui.errors.importedNotFound(title));
           return;
         }
         setLoadError(null);
@@ -1398,7 +1414,11 @@ export const App: React.FC = () => {
           setSelectedSong(recordToSongDefinition(record));
           setPlayCounts(recordSongPlay(record.id));
         } catch (err) {
-          setLoadError(formatPlayerLoadError(err, { songLabel: record.entry.titleZh }));
+          const curLang = detectUiLanguage();
+          const songLabel = isChineseLanguage(curLang)
+            ? record.entry.titleZh
+            : record.entry.titleEn || record.entry.titleZh;
+          setLoadError(formatPlayerLoadError(err, { songLabel }));
         } finally {
           setLoadingSongId(null);
         }
@@ -1428,10 +1448,9 @@ export const App: React.FC = () => {
         '',
         `/song/${encodeURIComponent(targetSlug)}`,
       );
-      const label =
-        detectUiLanguage() === 'en'
-          ? targetItem.titleEn || targetItem.titleZh
-          : targetItem.titleZh;
+      const label = isChineseLanguage(detectUiLanguage())
+        ? targetItem.titleZh
+        : targetItem.titleEn || targetItem.titleZh;
       await loadSongBySlugInternal(targetSlug, label, targetItem.id);
     },
     [loadSongBySlugInternal, setPlaylistStateSynced, stopAudioSafely],
@@ -1555,8 +1574,7 @@ export const App: React.FC = () => {
   ]);
 
   return (
-    <AppPreferencesProvider>
-      <div className="app-shell">
+    <div className="app-shell">
         {selectedDrumSong && drumPlayer ? (
           <drumPlayer.DrumVisualizerPage
             song={selectedDrumSong}
@@ -1638,11 +1656,11 @@ export const App: React.FC = () => {
               }}
               style={{ flexShrink: 0, padding: '6px 12px', cursor: 'pointer' }}
             >
-              {detectUiLanguage() === 'en' ? 'Retry' : '重试'}
+              {t.common.retry}
             </button>
             <button
               type="button"
-              aria-label={detectUiLanguage() === 'en' ? 'Dismiss' : '关闭'}
+              aria-label={t.common.dismiss}
               onClick={() => {
                 setLoadError(null);
                 setRetryTarget(null);
@@ -1662,9 +1680,14 @@ export const App: React.FC = () => {
             </button>
           </div>
         )}
-      </div>
-    </AppPreferencesProvider>
+    </div>
   );
 };
+
+export const App: React.FC = () => (
+  <AppPreferencesProvider>
+    <AppContent />
+  </AppPreferencesProvider>
+);
 
 export default App;

@@ -169,7 +169,8 @@ test('9. Static UI verification: dot-crossover removed, on-demand legends, clean
   const visSrc = fs.readFileSync(new URL('../src/components/VisualizerPage.tsx', import.meta.url), 'utf8');
   const sheetSrc = fs.readFileSync(new URL('../src/components/SheetMusicView.tsx', import.meta.url), 'utf8');
   const wfSrc = fs.readFileSync(new URL('../src/scene/WaterfallNotes3D.ts', import.meta.url), 'utf8');
-  const i18nSrc = fs.readFileSync(new URL('../src/i18n/index.ts', import.meta.url), 'utf8');
+  const i18nZhSrc = fs.readFileSync(new URL('../src/i18n/locales/zh-Hans.ts', import.meta.url), 'utf8');
+  const i18nEnSrc = fs.readFileSync(new URL('../src/i18n/locales/en.ts', import.meta.url), 'utf8');
 
   assert.ok(!visSrc.includes('dot-crossover'), 'VisualizerPage must not render old dot-crossover legend');
   assert.ok(visSrc.includes('dot-shift'), 'VisualizerPage must render on-demand dot-shift legend');
@@ -183,10 +184,10 @@ test('9. Static UI verification: dot-crossover removed, on-demand legends, clean
 
   assert.ok(wfSrc.includes('detectHandPositionShifts'), 'WaterfallNotes3D must detect shifts for circled badges');
 
-  assert.ok(!i18nSrc.includes("crossover: '换手'"), 'i18n must replace 换手 with 跨手');
-  assert.ok(!i18nSrc.includes("crossoverTag: '换手'"), 'i18n must replace crossoverTag 换手 with 跨手');
-  assert.ok(i18nSrc.includes("crossover: '跨手'"), 'i18n zh crossover must be 跨手');
-  assert.ok(i18nSrc.includes("handShift: '移位'"), 'i18n zh handShift must be 移位');
-  assert.ok(i18nSrc.includes("handShift: 'Shift'"), 'i18n en handShift must be Shift');
-  assert.ok(i18nSrc.includes("crossover: 'Hand Cross'"), 'i18n en crossover must be Hand Cross');
+  assert.ok(!i18nZhSrc.includes("crossover: '换手'"), 'i18n must replace 换手 with 跨手');
+  assert.ok(!i18nZhSrc.includes("crossoverTag: '换手'"), 'i18n must replace crossoverTag 换手 with 跨手');
+  assert.ok(i18nZhSrc.includes("crossover: '跨手'"), 'i18n zh-Hans crossover must be 跨手');
+  assert.ok(i18nZhSrc.includes("handShift: '移位'"), 'i18n zh-Hans handShift must be 移位');
+  assert.ok(i18nEnSrc.includes("handShift: 'Shift'"), 'i18n en handShift must be Shift');
+  assert.ok(i18nEnSrc.includes("crossover: 'Hand Cross'"), 'i18n en crossover must be Hand Cross');
 });

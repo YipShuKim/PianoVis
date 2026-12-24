@@ -5,6 +5,11 @@ import type {
   NoteBadgeMode,
   TimeSignature,
 } from '../types/piano';
+import {
+  resolveAppLanguage,
+  type AppLanguage,
+  type LanguageLike,
+} from '../i18n/config';
 
 /** Full 88-key piano MIDI range: A0 (21) through C8 (108). */
 export const KEY_RANGE = {
@@ -376,9 +381,68 @@ const DYNAMIC_LABELS_EN: Readonly<Record<DynamicMarking, string>> = {
   ff: 'ff fortissimo',
 };
 
-/** Returns a localized dynamic label (`zh`: bilingual `mf 中强`, `en`: `mf mezzo-forte`). */
-export function dynamicToLabel(marking: DynamicMarking, lang: 'zh' | 'en' = 'zh'): string {
-  return lang === 'en' ? DYNAMIC_LABELS_EN[marking] : DYNAMIC_LABELS_ZH[marking];
+const DYNAMIC_LABELS_BY_LANG: Readonly<
+  Record<AppLanguage, Readonly<Record<DynamicMarking, string>>>
+> = {
+  'zh-Hans': DYNAMIC_LABELS_ZH,
+  'zh-Hant': {
+    pp: 'pp 極弱',
+    p: 'p 弱',
+    mp: 'mp 中弱',
+    mf: 'mf 中強',
+    f: 'f 強',
+    ff: 'ff 極強',
+  },
+  en: DYNAMIC_LABELS_EN,
+  ja: {
+    pp: 'pp ピアニッシモ',
+    p: 'p ピアノ',
+    mp: 'mp メゾピアノ',
+    mf: 'mf メゾフォルテ',
+    f: 'f フォルテ',
+    ff: 'ff フォルティッシモ',
+  },
+  ko: {
+    pp: 'pp 피아니시모',
+    p: 'p 피아노',
+    mp: 'mp 메조피아노',
+    mf: 'mf 메조포르테',
+    f: 'f 포르테',
+    ff: 'ff 포르티시모',
+  },
+  fr: {
+    pp: 'pp pianissimo',
+    p: 'p piano',
+    mp: 'mp mezzo-piano',
+    mf: 'mf mezzo-forte',
+    f: 'f forte',
+    ff: 'ff fortissimo',
+  },
+  de: {
+    pp: 'pp pianissimo',
+    p: 'p piano',
+    mp: 'mp mezzopiano',
+    mf: 'mf mezzoforte',
+    f: 'f forte',
+    ff: 'ff fortissimo',
+  },
+  es: {
+    pp: 'pp pianísimo',
+    p: 'p piano',
+    mp: 'mp mezzo-piano',
+    mf: 'mf mezzo-forte',
+    f: 'f forte',
+    ff: 'ff fortísimo',
+  },
+};
+
+/** Returns a localized dynamic label across all supported BCP 47 locales. */
+export function dynamicToLabel(
+  marking: DynamicMarking,
+  lang: LanguageLike = 'zh-Hans',
+): string {
+  const resolved = resolveAppLanguage(lang);
+  return DYNAMIC_LABELS_BY_LANG[resolved][marking];
 }
 
 const TEMPO_MARKING_ZH: Readonly<Record<string, string>> = {
@@ -580,23 +644,165 @@ export function formatKeySignatureBilingual(ks: KeySignature): string {
   return `${zhBase} · ${en}`;
 }
 
-/** Formats a tempo marking according to active UI language (`zh`: bilingual, `en`: original). */
-export function formatTempoMarking(marking: string, lang: 'zh' | 'en' = 'zh'): string {
-  return lang === 'en' ? marking.trim() : formatTempoMarkingBilingual(marking);
-}
+const SIMP_TO_TRAD_MUSIC_MAP: ReadonlyArray<readonly [string, string]> = [
+  ['大调', '大調'],
+  ['小调', '小調'],
+  ['充满', '充滿'],
+  ['带', '帶'],
+  ['流动', '流動'],
+  ['动', '動'],
+  ['表现', '表現'],
+  ['持续', '持續'],
+  ['慢', '慢'],
+  ['缓', '緩'],
+  ['极', '極'],
+  ['严', '嚴'],
+  ['格', '格'],
+  ['圆', '圓'],
+  ['舞', '舞'],
+  ['曲', '曲'],
+  ['进', '進'],
+  ['行', '行'],
+  ['态', '態'],
+  ['气', '氣'],
+  ['略', '略'],
+  ['表', '表'],
+  ['情', '情'],
+  ['过', '過'],
+  ['拉格泰姆', '拉格泰姆'],
+];
 
-/** Formats a key signature according to active UI language (`zh`: bilingual, `en`: English). */
-export function formatKeySignature(ks: KeySignature, lang: 'zh' | 'en' = 'zh'): string {
-  return lang === 'en' ? (ks.labelEn.trim() || ks.labelZh.trim()) : formatKeySignatureBilingual(ks);
-}
-
-/** Returns a compact localized pedal label. */
-export function getPedalLabel(type: PedalType, lang: 'zh' | 'en' = 'zh', full = false): string {
-  const entry = PEDAL_LABELS[type];
-  if (lang === 'en') {
-    return full ? `${entry.en} Pedal` : entry.en;
+function toTraditionalMusicText(text: string): string {
+  let out = text;
+  for (const [simp, trad] of SIMP_TO_TRAD_MUSIC_MAP) {
+    if (out.includes(simp)) out = out.split(simp).join(trad);
   }
-  return full ? entry.bilingual : entry.shortBilingual;
+  return out;
+}
+
+const PEDAL_LABELS_BY_LANG: Readonly<
+  Record<AppLanguage, Readonly<Record<PedalType, { short: string; full: string }>>>
+> = {
+  'zh-Hans': {
+    unaCorda: { short: '柔音 Una Corda', full: '柔音踏板 Una Corda' },
+    sostenuto: { short: '持音 Sostenuto', full: '持音踏板 Sostenuto' },
+    sustain: { short: '延音 Sustain', full: '延音踏板 Sustain' },
+  },
+  'zh-Hant': {
+    unaCorda: { short: '柔音 Una Corda', full: '柔音踏板 Una Corda' },
+    sostenuto: { short: '持音 Sostenuto', full: '持音踏板 Sostenuto' },
+    sustain: { short: '延音 Sustain', full: '延音踏板 Sustain' },
+  },
+  en: {
+    unaCorda: { short: 'Una Corda', full: 'Una Corda Pedal' },
+    sostenuto: { short: 'Sostenuto', full: 'Sostenuto Pedal' },
+    sustain: { short: 'Sustain', full: 'Sustain Pedal' },
+  },
+  ja: {
+    unaCorda: { short: 'ウナコルダ', full: 'ウナコルダペダル' },
+    sostenuto: { short: 'ソステヌート', full: 'ソステヌートペダル' },
+    sustain: { short: 'サスティン', full: 'サスティンペダル' },
+  },
+  ko: {
+    unaCorda: { short: '우나 코르다', full: '우나 코르다 페달' },
+    sostenuto: { short: '소스테누토', full: '소스테누토 페달' },
+    sustain: { short: '서스테인', full: '서스테인 페달' },
+  },
+  fr: {
+    unaCorda: { short: 'Una Corda', full: 'Pédale Una Corda' },
+    sostenuto: { short: 'Sostenuto', full: 'Pédale Sostenuto' },
+    sustain: { short: 'Sustain', full: 'Pédale de sustain' },
+  },
+  de: {
+    unaCorda: { short: 'Una Corda', full: 'Una-Corda-Pedal' },
+    sostenuto: { short: 'Sostenuto', full: 'Sostenuto-Pedal' },
+    sustain: { short: 'Haltepedal', full: 'Haltepedal (Sustain)' },
+  },
+  es: {
+    unaCorda: { short: 'Una Corda', full: 'Pedal Una Corda' },
+    sostenuto: { short: 'Sostenuto', full: 'Pedal Sostenuto' },
+    sustain: { short: 'Sustain', full: 'Pedal de sustain' },
+  },
+};
+
+function formatSingleKeyPart(raw: string, resolved: AppLanguage): string {
+  const m = raw.trim().match(/^([A-Ga-g][♯♭#b]?)\s*(Major|Minor)(\s*\([^)]*\))?$/i);
+  if (!m) return raw.trim();
+  const [, tonic, modeRaw, suffix = ''] = m;
+  const isMinor = modeRaw.toLowerCase() === 'minor';
+  switch (resolved) {
+    case 'ja':
+      return `${tonic} ${isMinor ? '短調' : '長調'}${suffix}`;
+    case 'ko':
+      return `${tonic} ${isMinor ? '단조' : '장조'}${suffix}`;
+    case 'fr':
+      return `${tonic} ${isMinor ? 'mineur' : 'majeur'}${suffix}`;
+    case 'de':
+      return `${isMinor ? tonic.toLowerCase() : tonic.toUpperCase()}-${isMinor ? 'Moll' : 'Dur'}${suffix}`;
+    case 'es':
+      return `${tonic} ${isMinor ? 'menor' : 'mayor'}${suffix}`;
+    default:
+      return `${tonic} ${isMinor ? 'Minor' : 'Major'}${suffix}`;
+  }
+}
+
+/** Formats a compact localized key signature label for badges and cards. */
+export function formatKeySignatureShort(
+  ks: KeySignature,
+  lang: LanguageLike = 'zh-Hans',
+): string {
+  const resolved = resolveAppLanguage(lang);
+  if (resolved === 'zh-Hans') return ks.labelZh.trim() || ks.labelEn.trim();
+  if (resolved === 'zh-Hant') {
+    return toTraditionalMusicText(ks.labelZh.trim()) || ks.labelEn.trim();
+  }
+  const en = ks.labelEn.trim();
+  if (!en) return toTraditionalMusicText(ks.labelZh.trim());
+  if (resolved === 'en') return en;
+  if (en.includes(' / ')) {
+    return en
+      .split(' / ')
+      .map((part) => formatSingleKeyPart(part, resolved))
+      .join(' / ');
+  }
+  return formatSingleKeyPart(en, resolved);
+}
+
+/** Formats a tempo marking according to active UI language. */
+export function formatTempoMarking(
+  marking: string,
+  lang: LanguageLike = 'zh-Hans',
+): string {
+  const resolved = resolveAppLanguage(lang);
+  if (resolved === 'zh-Hans') return formatTempoMarkingBilingual(marking);
+  if (resolved === 'zh-Hant') {
+    return toTraditionalMusicText(formatTempoMarkingBilingual(marking));
+  }
+  return marking.trim();
+}
+
+/** Formats a key signature according to active UI language. */
+export function formatKeySignature(
+  ks: KeySignature,
+  lang: LanguageLike = 'zh-Hans',
+): string {
+  const resolved = resolveAppLanguage(lang);
+  if (resolved === 'zh-Hans') return formatKeySignatureBilingual(ks);
+  if (resolved === 'zh-Hant') {
+    return toTraditionalMusicText(formatKeySignatureBilingual(ks));
+  }
+  return formatKeySignatureShort(ks, resolved);
+}
+
+/** Returns a compact or full localized pedal label. */
+export function getPedalLabel(
+  type: PedalType,
+  lang: LanguageLike = 'zh-Hans',
+  full = false,
+): string {
+  const resolved = resolveAppLanguage(lang);
+  const entry = PEDAL_LABELS_BY_LANG[resolved][type];
+  return full ? entry.full : entry.short;
 }
 
 function getKeySignatureAlterations(sharps: number): number[] {

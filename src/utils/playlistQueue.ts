@@ -13,6 +13,11 @@ import type {
   SortByMode,
 } from './catalogOrdering';
 import { formatGradeLabel } from './difficulty';
+import {
+  isChineseLanguage,
+  resolveAppLanguage,
+  type AppLanguage,
+} from '../i18n/config';
 
 export type PlayOrderMode = 'list-loop' | 'single-loop' | 'shuffle';
 
@@ -85,102 +90,86 @@ type AnyCatalogEntry =
 const VALID_MODES = new Set<PlayOrderMode>(['list-loop', 'single-loop', 'shuffle']);
 const CJK_RE = /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
 
-const INSTRUMENT_LABELS: Readonly<Record<OrderingLang, Readonly<Record<InstrumentMode, string>>>> = {
-  zh: {
-    piano: '钢琴',
-    violin: '小提琴',
-    guitar: '吉他',
-    drums: '架子鼓',
-  },
-  en: {
-    piano: 'Piano',
-    violin: 'Violin',
-    guitar: 'Guitar',
-    drums: 'Drums',
-  },
+const INSTRUMENT_LABELS: Readonly<Record<AppLanguage, Readonly<Record<InstrumentMode, string>>>> = {
+  'zh-Hans': { piano: '钢琴', violin: '小提琴', guitar: '吉他', drums: '架子鼓' },
+  'zh-Hant': { piano: '鋼琴', violin: '小提琴', guitar: '吉他', drums: '架子鼓' },
+  en: { piano: 'Piano', violin: 'Violin', guitar: 'Guitar', drums: 'Drums' },
+  ja: { piano: 'ピアノ', violin: 'ヴァイオリン', guitar: 'ギター', drums: 'ドラム' },
+  ko: { piano: '피아노', violin: '바이올린', guitar: '기타', drums: '드럼' },
+  fr: { piano: 'Piano', violin: 'Violon', guitar: 'Guitare', drums: 'Batterie' },
+  de: { piano: 'Klavier', violin: 'Violine', guitar: 'Gitarre', drums: 'Schlagzeug' },
+  es: { piano: 'Piano', violin: 'Violín', guitar: 'Guitarra', drums: 'Batería' },
 };
 
-const CATEGORY_LABELS: Readonly<Record<OrderingLang, Readonly<Record<CategoryFilter, string>>>> = {
-  zh: {
-    all: '全部曲库',
-    beginner: '启蒙音乐',
-    etude: '练习曲',
-    classical: '古典音乐',
-    modern: '现代钢琴',
-    ost: '影视原声',
-    pop: '流行音乐',
-  },
-  en: {
-    all: 'All Songs',
-    beginner: 'Beginner',
-    etude: 'Etudes',
-    classical: 'Classical',
-    modern: 'Modern',
-    ost: 'Film & OST',
-    pop: 'Pop',
-  },
+const CATEGORY_LABELS: Readonly<Record<AppLanguage, Readonly<Record<CategoryFilter, string>>>> = {
+  'zh-Hans': { all: '全部曲库', beginner: '启蒙音乐', etude: '练习曲', classical: '古典音乐', modern: '现代钢琴', ost: '影视原声', pop: '流行音乐' },
+  'zh-Hant': { all: '全部曲庫', beginner: '啟蒙音樂', etude: '練習曲', classical: '古典音樂', modern: '現代鋼琴', ost: '影視原聲', pop: '流行音樂' },
+  en: { all: 'All Songs', beginner: 'Beginner', etude: 'Etudes', classical: 'Classical', modern: 'Modern', ost: 'Film & OST', pop: 'Pop' },
+  ja: { all: 'すべての曲', beginner: '入門', etude: '練習曲', classical: 'クラシック', modern: '現代ピアノ', ost: '映画・OST', pop: 'ポップス' },
+  ko: { all: '전체 곡', beginner: '입문', etude: '연습곡', classical: '클래식', modern: '현대 피아노', ost: '영화·OST', pop: '팝' },
+  fr: { all: 'Tous les morceaux', beginner: 'Débutant', etude: 'Études', classical: 'Classique', modern: 'Moderne', ost: 'Bandes originales', pop: 'Pop' },
+  de: { all: 'Alle Stücke', beginner: 'Anfänger', etude: 'Etüden', classical: 'Klassik', modern: 'Modern', ost: 'Film & OST', pop: 'Pop' },
+  es: { all: 'Todas las piezas', beginner: 'Inicial', etude: 'Estudios', classical: 'Clásica', modern: 'Moderno', ost: 'Bandas sonoras', pop: 'Pop' },
 };
 
-const DIFFICULTY_TIER_LABELS: Readonly<Record<OrderingLang, Readonly<Record<string, string>>>> = {
-  zh: {
-    beginner: '启蒙',
-    intermediate: '初中级',
-    advanced: '中高级',
-    virtuoso: '演奏级',
-  },
-  en: {
-    beginner: 'Beginner Tier',
-    intermediate: 'Intermediate Tier',
-    advanced: 'Advanced Tier',
-    virtuoso: 'Virtuoso Tier',
-  },
+const DIFFICULTY_TIER_LABELS: Readonly<Record<AppLanguage, Readonly<Record<string, string>>>> = {
+  'zh-Hans': { beginner: '启蒙', intermediate: '初中级', advanced: '中高级', virtuoso: '演奏级' },
+  'zh-Hant': { beginner: '啟蒙', intermediate: '初中級', advanced: '中高級', virtuoso: '演奏級' },
+  en: { beginner: 'Beginner Tier', intermediate: 'Intermediate Tier', advanced: 'Advanced Tier', virtuoso: 'Virtuoso Tier' },
+  ja: { beginner: '入門', intermediate: '初中級', advanced: '中上級', virtuoso: '演奏会級' },
+  ko: { beginner: '입문', intermediate: '초중급', advanced: '중고급', virtuoso: '연주회급' },
+  fr: { beginner: 'Débutant', intermediate: 'Intermédiaire', advanced: 'Avancé', virtuoso: 'Virtuose' },
+  de: { beginner: 'Anfänger', intermediate: 'Mittelstufe', advanced: 'Fortgeschritten', virtuoso: 'Virtuos' },
+  es: { beginner: 'Inicial', intermediate: 'Intermedio', advanced: 'Avanzado', virtuoso: 'Virtuoso' },
 };
 
-const KEY_FILTER_LABELS: Readonly<Record<OrderingLang, Readonly<Record<Exclude<KeyFilter, 'all'>, string>>>> = {
-  zh: {
-    natural: 'C / a 调',
-    sharp: '升号调',
-    flat: '降号调',
-  },
-  en: {
-    natural: 'C / A Minor',
-    sharp: 'Sharp Keys',
-    flat: 'Flat Keys',
-  },
+const KEY_FILTER_LABELS: Readonly<Record<AppLanguage, Readonly<Record<Exclude<KeyFilter, 'all'>, string>>>> = {
+  'zh-Hans': { natural: 'C / a 调', sharp: '升号调', flat: '降号调' },
+  'zh-Hant': { natural: 'C / a 調', sharp: '升記號調', flat: '降記號調' },
+  en: { natural: 'C / A Minor', sharp: 'Sharp Keys', flat: 'Flat Keys' },
+  ja: { natural: 'C / a 調', sharp: 'シャープ系', flat: 'フラット系' },
+  ko: { natural: 'C / a 조', sharp: '올림표 조', flat: '내림표 조' },
+  fr: { natural: 'Do / La mineur', sharp: 'Dièses', flat: 'Bémols' },
+  de: { natural: 'C / a-Moll', sharp: 'Kreuztonarten', flat: 'Be-Tonarten' },
+  es: { natural: 'Do / La menor', sharp: 'Sostenidos', flat: 'Bemoles' },
 };
 
-const SORT_LABELS: Readonly<Record<OrderingLang, Readonly<Record<Exclude<SortByMode, 'popular'>, string>>>> = {
-  zh: {
-    'difficulty-asc': '难度从易到难',
-    'difficulty-desc': '难度从难到易',
-    'duration-asc': '时长从短到长',
-    'duration-desc': '时长从长到短',
-    'bpm-desc': '速度从快到慢',
-    title: '曲名排序',
-  },
-  en: {
-    'difficulty-asc': 'Difficulty Asc',
-    'difficulty-desc': 'Difficulty Desc',
-    'duration-asc': 'Duration Asc',
-    'duration-desc': 'Duration Desc',
-    'bpm-desc': 'Tempo Desc',
-    title: 'Title A-Z',
-  },
+const SORT_LABELS: Readonly<Record<AppLanguage, Readonly<Record<Exclude<SortByMode, 'popular'>, string>>>> = {
+  'zh-Hans': { 'difficulty-asc': '难度从易到难', 'difficulty-desc': '难度从难到易', 'duration-asc': '时长从短到长', 'duration-desc': '时长从长到短', 'bpm-desc': '速度从快到慢', title: '曲名排序' },
+  'zh-Hant': { 'difficulty-asc': '難度由易到難', 'difficulty-desc': '難度由難到易', 'duration-asc': '時長由短到長', 'duration-desc': '時長由長到短', 'bpm-desc': '速度由快到慢', title: '曲名排序' },
+  en: { 'difficulty-asc': 'Difficulty Asc', 'difficulty-desc': 'Difficulty Desc', 'duration-asc': 'Duration Asc', 'duration-desc': 'Duration Desc', 'bpm-desc': 'Tempo Desc', title: 'Title A-Z' },
+  ja: { 'difficulty-asc': '難易度 易→難', 'difficulty-desc': '難易度 難→易', 'duration-asc': '長さ 短→長', 'duration-desc': '長さ 長→短', 'bpm-desc': 'テンポ 速→遅', title: '曲名順' },
+  ko: { 'difficulty-asc': '난이도 쉬움→어려움', 'difficulty-desc': '난이도 어려움→쉬움', 'duration-asc': '길이 짧음→긺', 'duration-desc': '길이 긺→짧음', 'bpm-desc': '템포 빠름→느림', title: '제목순' },
+  fr: { 'difficulty-asc': 'Difficulté croissante', 'difficulty-desc': 'Difficulté décroissante', 'duration-asc': 'Durée croissante', 'duration-desc': 'Durée décroissante', 'bpm-desc': 'Tempo décroissant', title: 'Titre A-Z' },
+  de: { 'difficulty-asc': 'Schwierigkeit aufsteigend', 'difficulty-desc': 'Schwierigkeit absteigend', 'duration-asc': 'Dauer aufsteigend', 'duration-desc': 'Dauer absteigend', 'bpm-desc': 'Tempo absteigend', title: 'Titel A-Z' },
+  es: { 'difficulty-asc': 'Dificultad asc.', 'difficulty-desc': 'Dificultad desc.', 'duration-asc': 'Duración asc.', 'duration-desc': 'Duración desc.', 'bpm-desc': 'Tempo desc.', title: 'Título A-Z' },
 };
 
-const GROUP_LABELS: Readonly<Record<OrderingLang, Readonly<Record<Exclude<GroupByMode, 'none'>, string>>>> = {
-  zh: {
-    category: '按类型分区',
-    difficulty: '按难度分区',
-    key: '按调号分区',
-    artist: '按作者分区',
-  },
-  en: {
-    category: 'Grouped by Category',
-    difficulty: 'Grouped by Difficulty',
-    key: 'Grouped by Key',
-    artist: 'Grouped by Artist',
-  },
+const GROUP_LABELS: Readonly<Record<AppLanguage, Readonly<Record<Exclude<GroupByMode, 'none'>, string>>>> = {
+  'zh-Hans': { category: '按类型分区', difficulty: '按难度分区', key: '按调号分区', artist: '按作者分区' },
+  'zh-Hant': { category: '按類型分區', difficulty: '按難度分區', key: '按調號分區', artist: '按作者分區' },
+  en: { category: 'Grouped by Category', difficulty: 'Grouped by Difficulty', key: 'Grouped by Key', artist: 'Grouped by Artist' },
+  ja: { category: 'ジャンル別', difficulty: '難易度別', key: '調号別', artist: '作曲家別' },
+  ko: { category: '분류별', difficulty: '난이도별', key: '조표별', artist: '작곡가별' },
+  fr: { category: 'Par catégorie', difficulty: 'Par difficulté', key: 'Par tonalité', artist: 'Par artiste' },
+  de: { category: 'Nach Kategorie', difficulty: 'Nach Schwierigkeit', key: 'Nach Tonart', artist: 'Nach Künstler' },
+  es: { category: 'Por categoría', difficulty: 'Por dificultad', key: 'Por tonalidad', artist: 'Por artista' },
+};
+
+const SOURCE_EXTRA_LABELS: Readonly<
+  Record<
+    AppLanguage,
+    { imported: string; fallback: string; search: (q: string) => string }
+  >
+> = {
+  'zh-Hans': { imported: '本地导入 MIDI', fallback: '全部曲库（跨分类搜索）', search: (q) => `搜索“${q}”` },
+  'zh-Hant': { imported: '本機匯入 MIDI', fallback: '全部曲庫（跨分類搜尋）', search: (q) => `搜尋「${q}」` },
+  en: { imported: 'Imported MIDI', fallback: 'All Songs (Search Fallback)', search: (q) => `Search "${q}"` },
+  ja: { imported: 'インポート MIDI', fallback: 'すべての曲（横断検索）', search: (q) => `検索「${q}」` },
+  ko: { imported: '가져온 MIDI', fallback: '전체 곡(통합 검색)', search: (q) => `검색 "${q}"` },
+  fr: { imported: 'MIDI importé', fallback: 'Tous les morceaux (recherche globale)', search: (q) => `Recherche « ${q} »` },
+  de: { imported: 'Importiertes MIDI', fallback: 'Alle Stücke (Suche)', search: (q) => `Suche „${q}“` },
+  es: { imported: 'MIDI importado', fallback: 'Todas las piezas (búsqueda global)', search: (q) => `Buscar «${q}»` },
 };
 
 export function loadPlayOrderMode(): PlayOrderMode {
@@ -502,50 +491,53 @@ export function formatPlaylistSourceLabel(
   source: PlaylistSourceInfo,
   lang: OrderingLang,
 ): string {
+  const resolved = resolveAppLanguage(lang);
+  const isZh = isChineseLanguage(resolved);
+  const extra = SOURCE_EXTRA_LABELS[resolved];
   if (source.isImportedList) {
-    return lang === 'en' ? 'Imported MIDI' : '本地导入 MIDI';
+    return extra.imported;
   }
 
   const parts: string[] = [];
   if (source.instrument !== 'piano') {
-    parts.push(INSTRUMENT_LABELS[lang][source.instrument]);
+    parts.push(INSTRUMENT_LABELS[resolved][source.instrument]);
   }
 
   if (source.isCrossCategoryFallback) {
-    parts.push(lang === 'en' ? 'All Songs (Search Fallback)' : '全部曲库（跨分类搜索）');
+    parts.push(extra.fallback);
   } else {
-    parts.push(CATEGORY_LABELS[lang][source.category]);
+    parts.push(CATEGORY_LABELS[resolved][source.category]);
   }
 
   if (source.artist && source.artist !== 'all') {
-    if (lang === 'zh' || !CJK_RE.test(source.artist)) {
+    if (isZh || !CJK_RE.test(source.artist)) {
       parts.push(source.artist);
     }
   }
 
   if (source.difficulty !== 'all') {
     if (typeof source.difficulty === 'number') {
-      parts.push(formatGradeLabel(source.difficulty, lang, 'short'));
+      parts.push(formatGradeLabel(source.difficulty, resolved, 'short'));
     } else {
-      parts.push(DIFFICULTY_TIER_LABELS[lang][source.difficulty] ?? source.difficulty);
+      parts.push(DIFFICULTY_TIER_LABELS[resolved][source.difficulty] ?? source.difficulty);
     }
   }
 
   if (source.keyFilter !== 'all') {
-    parts.push(KEY_FILTER_LABELS[lang][source.keyFilter]);
+    parts.push(KEY_FILTER_LABELS[resolved][source.keyFilter]);
   }
 
   const trimmedQuery = source.searchQuery.trim();
-  if (trimmedQuery && (lang === 'zh' || !CJK_RE.test(trimmedQuery))) {
-    parts.push(lang === 'en' ? `Search "${trimmedQuery}"` : `搜索“${trimmedQuery}”`);
+  if (trimmedQuery && (isZh || !CJK_RE.test(trimmedQuery))) {
+    parts.push(extra.search(trimmedQuery));
   }
 
   if (source.groupBy !== 'none') {
-    parts.push(GROUP_LABELS[lang][source.groupBy]);
+    parts.push(GROUP_LABELS[resolved][source.groupBy]);
   }
 
   if (source.sortBy !== 'popular') {
-    parts.push(SORT_LABELS[lang][source.sortBy]);
+    parts.push(SORT_LABELS[resolved][source.sortBy]);
   }
 
   return parts.join(' · ');

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AppLanguage } from '../i18n';
+import { usesEnglishSongMeta, type LanguageLike } from '../i18n/config';
 import type { SongEnglishMetaMap } from './songMetaEnTypes';
 
 let cachedEnMeta: SongEnglishMetaMap | null = null;
@@ -7,7 +7,7 @@ let pendingPromise: Promise<SongEnglishMetaMap> | null = null;
 
 /**
  * Lazily loads the consolidated English song metadata bundle once on demand
- * when `lang === 'en'`, keeping the default Chinese bundle free of extra bytes.
+ * when using English metadata (`en`, `ja`, `ko`, `fr`, `de`, `es`), keeping Chinese bundles free of extra bytes.
  */
 export function loadEnglishSongMeta(): Promise<SongEnglishMetaMap> {
   if (cachedEnMeta) return Promise.resolve(cachedEnMeta);
@@ -26,16 +26,17 @@ export function loadEnglishSongMeta(): Promise<SongEnglishMetaMap> {
 }
 
 /**
- * React hook returning the English song metadata map when `lang === 'en'`
+ * React hook returning the English song metadata map for non-Chinese locales
  * (loaded lazily and cached globally), or `null` while in Chinese mode or loading.
  */
-export function useEnglishSongMeta(lang: AppLanguage): SongEnglishMetaMap | null {
+export function useEnglishSongMeta(lang: LanguageLike): SongEnglishMetaMap | null {
+  const needsEn = usesEnglishSongMeta(lang);
   const [metaMap, setMetaMap] = useState<SongEnglishMetaMap | null>(() =>
-    lang === 'en' ? cachedEnMeta : null,
+    needsEn ? cachedEnMeta : null,
   );
 
   useEffect(() => {
-    if (lang !== 'en') return;
+    if (!needsEn) return;
     if (cachedEnMeta) {
       setMetaMap(cachedEnMeta);
       return;
@@ -51,9 +52,9 @@ export function useEnglishSongMeta(lang: AppLanguage): SongEnglishMetaMap | null
     return () => {
       active = false;
     };
-  }, [lang]);
+  }, [needsEn]);
 
-  return lang === 'en' ? metaMap : null;
+  return needsEn ? metaMap : null;
 }
 
 const KNOWN_COMPOSER_EN: Readonly<Record<string, string>> = {
@@ -210,9 +211,9 @@ const CJK_RE = /[\u4e00-\u9fff]/;
  * Formats a composer string cleanly for the active UI language.
  * In `en` mode, removes leading Chinese names/annotations so zero CJK remains.
  */
-export function formatComposerForLang(composer: string, lang: AppLanguage): string {
+export function formatComposerForLang(composer: string, lang: LanguageLike): string {
   const trimmed = composer.trim();
-  if (!trimmed || lang !== 'en') return trimmed;
+  if (!trimmed || !usesEnglishSongMeta(lang)) return trimmed;
 
   if (!CJK_RE.test(trimmed)) return trimmed;
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { useAppPreferences } from '../i18n';
+import { getUiText, useAppPreferences } from '../i18n';
 import {
   getLatestRenderActivity,
   shouldRenderFrame,
@@ -29,12 +29,9 @@ const FpsMonitorBadgeInner: React.FC = () => {
   const valueRef = useRef<HTMLSpanElement | null>(null);
   const rafRef = useRef<number | null>(null);
 
-  const initialTooltip =
-    lang === 'en'
-      ? 'Avg frame 16.7ms / Max frame 16.7ms'
-      : '平均帧耗时 16.7ms / 最大帧耗时 16.7ms';
-  const initialAria =
-    lang === 'en' ? `Frame rate ${INITIAL_FPS} FPS` : `当前帧率 ${INITIAL_FPS} FPS`;
+  const fpsText = getUiText(lang).fpsBadge;
+  const initialTooltip = fpsText.avgMaxTooltip('16.7', '16.7');
+  const initialAria = fpsText.ariaRate(INITIAL_FPS);
 
   useEffect(() => {
     const WINDOW_SIZE = 30;
@@ -72,19 +69,15 @@ const FpsMonitorBadgeInner: React.FC = () => {
           lastTone = 'fps-good';
           badgeEl.className = 'fps-badge fps-good';
         }
-        const tooltip =
-          langRef.current === 'en'
-            ? `Last measured ${lastMeasuredFps} FPS (power-saving)`
-            : `最近实测 ${lastMeasuredFps} FPS（静止节能中）`;
+        const idleFpsText = getUiText(langRef.current).fpsBadge;
+        const tooltip = idleFpsText.idleTooltip(lastMeasuredFps);
         if (tooltip !== lastTooltip) {
           lastTooltip = tooltip;
           badgeEl.title = tooltip;
         }
         badgeEl.setAttribute(
           'aria-label',
-          langRef.current === 'en'
-            ? `Frame rate ${lastMeasuredFps} FPS (power-saving)`
-            : `当前帧率 ${lastMeasuredFps} FPS（静止节能中）`,
+          idleFpsText.ariaRateIdle(lastMeasuredFps),
         );
       }
       if (valueRef.current) {
@@ -153,16 +146,17 @@ const FpsMonitorBadgeInner: React.FC = () => {
               ? 'fps-warn'
               : 'fps-good';
 
+        const liveFpsText = getUiText(langRef.current).fpsBadge;
         const badgeEl = badgeRef.current;
         if (badgeEl) {
           if (tone !== lastTone) {
             lastTone = tone;
             badgeEl.className = `fps-badge ${tone}`;
           }
-          const tooltip =
-            langRef.current === 'en'
-              ? `Avg frame ${avgMs.toFixed(1)}ms / Max frame ${maxFrameMs.toFixed(1)}ms`
-              : `平均帧耗时 ${avgMs.toFixed(1)}ms / 最大帧耗时 ${maxFrameMs.toFixed(1)}ms`;
+          const tooltip = liveFpsText.avgMaxTooltip(
+            avgMs.toFixed(1),
+            maxFrameMs.toFixed(1),
+          );
           if (tooltip !== lastTooltip) {
             lastTooltip = tooltip;
             badgeEl.title = tooltip;
@@ -175,12 +169,7 @@ const FpsMonitorBadgeInner: React.FC = () => {
             valueRef.current.textContent = `${fps} FPS`;
           }
           if (badgeEl) {
-            badgeEl.setAttribute(
-              'aria-label',
-              langRef.current === 'en'
-                ? `Frame rate ${fps} FPS`
-                : `当前帧率 ${fps} FPS`,
-            );
+            badgeEl.setAttribute('aria-label', liveFpsText.ariaRate(fps));
           }
         }
       }

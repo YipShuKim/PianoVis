@@ -9,7 +9,7 @@ import type {
   ManualDrumHit,
 } from '../types/drums';
 import { DrumSceneManager, type DrumKinematicsAuditSnapshot } from '../scene/drums/DrumSceneManager';
-import { useAppPreferences } from '../i18n';
+import { getUiText, useAppPreferences } from '../i18n';
 
 export interface DrumStage3DHandle {
   resetCamera: () => void;
@@ -51,6 +51,7 @@ const DrumStage3DInner = React.forwardRef<DrumStage3DHandle, DrumStage3DProps>(
     ref,
   ) => {
     const { lang } = useAppPreferences();
+    const t = getUiText(lang);
     const containerRef = useRef<HTMLDivElement | null>(null);
     const managerRef = useRef<DrumSceneManager | null>(null);
     const hitCbRef = useRef(onUserDrumHit);
@@ -120,7 +121,7 @@ const DrumStage3DInner = React.forwardRef<DrumStage3DHandle, DrumStage3DProps>(
         manager.setTheme(theme);
         manager.updateState(snapshot, song, plans, settings, manualActiveHits, snapshotRef);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : '无法初始化 3D WebGL 渲染上下文';
+        const msg = err instanceof Error ? err.message : t.visualizer.webglErrorBody;
         setWebglError(msg);
       }
 
@@ -188,12 +189,10 @@ const DrumStage3DInner = React.forwardRef<DrumStage3DHandle, DrumStage3DProps>(
             }}
           >
             <div style={{ fontSize: '18px', fontWeight: 600, color: '#fcd34d' }}>
-              {lang === 'en' ? '3D Drum Stage Unavailable' : '3D 架子鼓舞台暂时不可用'}
+              {t.visualizer.stage3dUnavailable(t.drums.instrumentDrums)}
             </div>
             <div style={{ maxWidth: '420px', fontSize: '13px', lineHeight: 1.6, color: '#94a3b8' }}>
-              {lang === 'en'
-                ? 'Unable to start WebGL rendering in this browser. Please check hardware acceleration settings or refresh the page.'
-                : '当前浏览器或显卡环境未能启动 WebGL 渲染。请检查硬件加速设置或切换至现代浏览器后刷新页面。'}
+              {t.visualizer.webglErrorBody}
             </div>
             <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>
               {webglError}
@@ -217,7 +216,7 @@ const DrumStage3DInner = React.forwardRef<DrumStage3DHandle, DrumStage3DProps>(
               pointerEvents: 'none',
             }}
           >
-            {lang === 'en' ? 'Restoring 3D rendering context…' : '正在恢复 3D 渲染上下文…'}
+            {t.visualizer.restoringContext}
           </div>
         )}
       </div>

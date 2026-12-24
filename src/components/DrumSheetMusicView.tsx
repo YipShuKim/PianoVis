@@ -11,7 +11,14 @@ import type {
   DrumSongDefinition,
   DrumVisualizerSettings,
 } from '../types/drums';
-import { useAppPreferences } from '../i18n';
+import {
+  getUiText,
+  isChineseLanguage,
+  resolveAppLanguage,
+  useAppPreferences,
+  type AppLanguage,
+  type LanguageLike,
+} from '../i18n';
 import { DRUM_PIECE_META } from '../utils/drumSticking';
 import {
   formatTempoMarking,
@@ -33,7 +40,7 @@ export interface DrumSheetMusicViewProps {
   snapshot: PlaybackSnapshot;
   settings: DrumVisualizerSettings;
   theme?: 'dark' | 'light';
-  language?: 'zh' | 'en';
+  language?: LanguageLike;
   onSeekBeat?: (beat: number) => void;
 }
 
@@ -870,7 +877,7 @@ interface DrumSystemSvgProps {
   palette: DrumPalette;
   showSticking: boolean;
   showDynamics: boolean;
-  lang: 'zh' | 'en';
+  lang: AppLanguage;
   canSeek: boolean;
   onSystemClick: (e: React.MouseEvent<SVGSVGElement>, sys: EngravedDrumSystem) => void;
 }
@@ -907,11 +914,7 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
         preserveAspectRatio="xMidYMid meet"
         className="drum-sheet-svg"
         role="img"
-        aria-label={
-          lang === 'en'
-            ? `Drum notation system ${sys.systemIndex + 1}`
-            : `架子鼓五线谱第 ${sys.systemIndex + 1} 行`
-        }
+        aria-label={getUiText(lang).sheet.drumSystemAria(sys.systemIndex + 1)}
         onClick={(e) => onSystemClick(e, sys)}
         style={{
           display: 'block',
@@ -1379,8 +1382,9 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
 }) => {
   const prefs = useAppPreferences();
   const activeTheme = theme ?? prefs.theme;
-  const lang = language ?? prefs.lang;
-  const isEn = lang === 'en';
+  const lang = resolveAppLanguage(language ?? prefs.lang);
+  const t = getUiText(lang);
+  const isZh = isChineseLanguage(lang);
   const palette = activeTheme === 'light' ? LIGHT_PALETTE : DARK_PALETTE;
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -1537,13 +1541,13 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
       >
         <div className="guitar-sheet-meta">
           <span className="guitar-sheet-title" style={{ color: palette.titleInk }}>
-            {isEn ? song.titleEn || song.titleZh : song.titleZh} ·{' '}
-            {isEn ? 'PAS Percussion' : 'PAS 架子鼓谱'} ·{' '}
+            {isZh ? song.titleZh : song.titleEn || song.titleZh} ·{' '}
+            {t.sheet.pasPercussion} ·{' '}
             {song.timeSignature.numerator}/{song.timeSignature.denominator} ·{' '}
             {song.bpm} BPM · {formatTempoMarking(song.tempoMarking, lang)}
           </span>
           <span className="guitar-sheet-hint">
-            {isEn ? 'Click any measure to seek' : '点击任意小节跳转播放'}
+            {t.sheet.clickMeasureToSeek}
           </span>
         </div>
 
@@ -1568,7 +1572,7 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
             }}
           >
             <BookOpen size={12} />
-            <span>{isEn ? 'Key Legend' : '鼓谱图例'}</span>
+            <span>{t.drums.legendTitle}</span>
             {legendOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
         </div>
@@ -1626,12 +1630,12 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
                     <circle cx={9} cy={2} r={1.6} fill="none" stroke={palette.titleInk} strokeWidth={0.8} />
                   )}
                 </svg>
-                <span>{isEn ? item.en : item.zh}</span>
+                <span>{t.sheet.drumLegendItems?.[item.piece] ?? (isZh ? item.zh : item.en)}</span>
               </span>
             );
           })}
           <span style={{ color: palette.mutedInk, marginLeft: 'auto' }}>
-            {isEn ? 'Stems up: Hands · Stems down: Feet · (●) Ghost · > Accent' : '上符干：双手 · 下符干：双脚 · (●) 鬼音 · > 重音'}
+            {t.sheet.drumLegendFooter}
           </span>
         </div>
       )}
@@ -1642,11 +1646,9 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
         className="guitar-sheet-scroll drum-sheet-scroll"
         tabIndex={0}
         role="region"
-        aria-label={
-          isEn
-            ? `${song.titleEn} PAS 5-line drum sheet music`
-            : `${song.titleZh} 标准 PAS 五线架子鼓谱`
-        }
+        aria-label={t.sheet.drumSheetAria(
+          isZh ? song.titleZh : song.titleEn || song.titleZh,
+        )}
         onScroll={handleScroll}
         onWheel={() => {
           lastManualScrollRef.current = Date.now();

@@ -17,6 +17,12 @@ import {
   getGradeDescription,
   matchesDifficultyTier,
 } from './difficulty';
+import {
+  isChineseLanguage,
+  resolveAppLanguage,
+  type AppLanguage,
+  type LanguageLike,
+} from '../i18n/config';
 
 export type CategoryFilter = 'all' | SongCategory;
 export type GroupByMode = 'none' | 'category' | 'difficulty' | 'key' | 'artist';
@@ -54,7 +60,7 @@ export const DEFAULT_HOME_FILTERS: HomeFilterState = {
 };
 
 export type InstrumentMode = 'piano' | 'violin' | 'guitar' | 'drums';
-export type OrderingLang = 'zh' | 'en';
+export type OrderingLang = LanguageLike;
 
 export interface CatalogDerivedMeta {
   artist: string;
@@ -92,14 +98,22 @@ const CATEGORY_ORDER: readonly SongCategory[] = [
   'pop',
 ];
 
-const CATEGORY_TITLES: Readonly<Record<OrderingLang, Readonly<Record<SongCategory, string>>>> = {
-  zh: {
+const CATEGORY_TITLES: Readonly<Record<AppLanguage, Readonly<Record<SongCategory, string>>>> = {
+  'zh-Hans': {
     beginner: '启蒙音乐',
     etude: '练习曲',
     classical: '古典音乐',
     modern: '现代钢琴',
     ost: '影视原声',
     pop: '流行音乐',
+  },
+  'zh-Hant': {
+    beginner: '啟蒙音樂',
+    etude: '練習曲',
+    classical: '古典音樂',
+    modern: '現代鋼琴',
+    ost: '影視原聲',
+    pop: '流行音樂',
   },
   en: {
     beginner: 'Beginner',
@@ -109,10 +123,50 @@ const CATEGORY_TITLES: Readonly<Record<OrderingLang, Readonly<Record<SongCategor
     ost: 'Film & OST',
     pop: 'Pop',
   },
+  ja: {
+    beginner: '入門',
+    etude: '練習曲',
+    classical: 'クラシック',
+    modern: '現代ピアノ',
+    ost: '映画・OST',
+    pop: 'ポップス',
+  },
+  ko: {
+    beginner: '입문',
+    etude: '연습곡',
+    classical: '클래식',
+    modern: '현대 피아노',
+    ost: '영화·OST',
+    pop: '팝',
+  },
+  fr: {
+    beginner: 'Débutant',
+    etude: 'Études',
+    classical: 'Classique',
+    modern: 'Piano moderne',
+    ost: 'Bandes originales',
+    pop: 'Pop',
+  },
+  de: {
+    beginner: 'Anfänger',
+    etude: 'Etüden',
+    classical: 'Klassik',
+    modern: 'Modernes Klavier',
+    ost: 'Filmmusik & OST',
+    pop: 'Pop',
+  },
+  es: {
+    beginner: 'Inicial',
+    etude: 'Estudios',
+    classical: 'Clásica',
+    modern: 'Piano moderno',
+    ost: 'Bandas sonoras',
+    pop: 'Pop',
+  },
 };
 
-const CATEGORY_SUBTITLES: Readonly<Record<OrderingLang, Readonly<Record<SongCategory, string>>>> = {
-  zh: {
+const CATEGORY_SUBTITLES: Readonly<Record<AppLanguage, Readonly<Record<SongCategory, string>>>> = {
+  'zh-Hans': {
     beginner: '旋律简单好听，适合入门认键与双手配合',
     etude: '拜厄、车尔尼、布格缪勒、哈农与克莱门蒂经典练习',
     classical: '巴洛克、古典、浪漫与印象派经典钢琴曲',
@@ -120,14 +174,110 @@ const CATEGORY_SUBTITLES: Readonly<Record<OrderingLang, Readonly<Record<SongCate
     ost: '电影、剧集、动漫与游戏原声精选',
     pop: '精选华语与欧美流行钢琴曲',
   },
+  'zh-Hant': {
+    beginner: '旋律簡單好聽，適合入門認鍵與雙手配合',
+    etude: '拜厄、徹爾尼、布格繆勒、哈農與克萊門蒂經典練習',
+    classical: '巴洛克、古典、浪漫與印象派經典鋼琴曲',
+    modern: '當代獨奏鋼琴、新世紀與輕音樂精選',
+    ost: '電影、劇集、動漫與遊戲原聲精選',
+    pop: '精選華語與歐美流行鋼琴曲',
+  },
   en: {
     beginner: 'Simple melodies for learning keys and basic coordination',
     etude: 'Classic Beyer, Czerny, Burgmüller, Hanon & Clementi exercises',
     classical: 'Baroque, Classical, Romantic & Impressionist piano pieces',
     modern: 'Contemporary solo piano, new age & instrumental favorites',
     ost: 'Film, TV, anime & game soundtracks',
-    pop: 'Curated Mandarin & international pop piano songs',
+    pop: 'Curated pop piano favorites from around the world',
   },
+  ja: {
+    beginner: '鍵盤の配置と両手の連携を学ぶやさしい旋律',
+    etude: 'バイエル、ツェルニー、ブルグミュラー、ハノン、クレメンティの名練習曲',
+    classical: 'バロック、古典派、ロマン派、印象派の名曲',
+    modern: '現代ソロピアノ、ニューエイジ、イージーリスニング特集',
+    ost: '映画・ドラマ・アニメ・ゲームのサウンドトラック',
+    pop: '世界各地の定番ポップス・ピアノ編曲',
+  },
+  ko: {
+    beginner: '건반 익히기와 양손 협응에 알맞은 쉬운 멜로디',
+    etude: '바이엘, 체르니, 부르크뮐러, 하농, 클레멘티의 고전 연습곡',
+    classical: '바로크, 고전, 낭만, 인상주의 피아노 명곡',
+    modern: '현대 솔로 피아노, 뉴에이지, 연주곡 모음',
+    ost: '영화·드라마·애니메이션·게임 사운드트랙',
+    pop: '세계 각지의 인기 팝 피아노 편곡',
+  },
+  fr: {
+    beginner: 'Mélodies simples pour apprendre le clavier et la coordination',
+    etude: 'Exercices classiques de Beyer, Czerny, Burgmüller, Hanon et Clementi',
+    classical: 'Pièces baroques, classiques, romantiques et impressionnistes',
+    modern: 'Piano solo contemporain, new age et musique instrumentale',
+    ost: 'Bandes originales de films, séries, animés et jeux',
+    pop: 'Sélection de morceaux pop arrangés pour piano',
+  },
+  de: {
+    beginner: 'Einfache Melodien zum Kennenlernen der Tasten und Koordination',
+    etude: 'Klassische Etüden von Beyer, Czerny, Burgmüller, Hanon und Clementi',
+    classical: 'Klavierwerke des Barock, der Klassik, Romantik und des Impressionismus',
+    modern: 'Zeitgenössisches Soloklavier, New Age und Instrumentalstücke',
+    ost: 'Soundtracks aus Film, Serie, Anime und Spielen',
+    pop: 'Ausgewählte Pop-Arrangements für Klavier',
+  },
+  es: {
+    beginner: 'Melodías sencillas para aprender las teclas y la coordinación',
+    etude: 'Estudios clásicos de Beyer, Czerny, Burgmüller, Hanon y Clementi',
+    classical: 'Piezas barrocas, clásicas, románticas e impresionistas',
+    modern: 'Piano solista contemporáneo, new age y música instrumental',
+    ost: 'Bandas sonoras de cine, series, anime y videojuegos',
+    pop: 'Selección de éxitos pop arreglados para piano',
+  },
+};
+
+const KEY_GROUP_LABELS: Readonly<
+  Record<
+    AppLanguage,
+    readonly { key: 'natural' | 'sharp' | 'flat'; title: string; subtitle: string }[]
+  >
+> = {
+  'zh-Hans': [
+    { key: 'natural', title: '无升降号 (C 大调 / a 小调)', subtitle: '纯白键主调，容易上手读谱' },
+    { key: 'sharp', title: '升号调 (♯)', subtitle: '明亮清澈的升号调' },
+    { key: 'flat', title: '降号调 (♭)', subtitle: '柔和抒情的降号调' },
+  ],
+  'zh-Hant': [
+    { key: 'natural', title: '無升降記號 (C 大調 / a 小調)', subtitle: '純白鍵主調，容易上手讀譜' },
+    { key: 'sharp', title: '升記號調 (♯)', subtitle: '明亮清澈的升記號調' },
+    { key: 'flat', title: '降記號調 (♭)', subtitle: '柔和抒情的降記號調' },
+  ],
+  en: [
+    { key: 'natural', title: 'Natural (C Major / A Minor)', subtitle: 'White-key home tonality for easy reading' },
+    { key: 'sharp', title: 'Sharp Keys (♯)', subtitle: 'Bright sharp tonalities' },
+    { key: 'flat', title: 'Flat Keys (♭)', subtitle: 'Warm flat tonalities' },
+  ],
+  ja: [
+    { key: 'natural', title: '調号なし (C 長調 / a 短調)', subtitle: '白鍵中心で譜読みしやすい調性' },
+    { key: 'sharp', title: 'シャープ系 (♯)', subtitle: '明るく澄んだシャープの調' },
+    { key: 'flat', title: 'フラット系 (♭)', subtitle: '柔らかく抒情的なフラットの調' },
+  ],
+  ko: [
+    { key: 'natural', title: '조표 없음 (C 장조 / a 단조)', subtitle: '흰 건반 중심의 읽기 쉬운 조성' },
+    { key: 'sharp', title: '올림표 조 (♯)', subtitle: '맑고 밝은 올림표 조성' },
+    { key: 'flat', title: '내림표 조 (♭)', subtitle: '따뜻하고 서정적인 내림표 조성' },
+  ],
+  fr: [
+    { key: 'natural', title: 'Sans altérations (Do majeur / La mineur)', subtitle: 'Tonalité naturelle sur touches blanches' },
+    { key: 'sharp', title: 'Tonalités avec dièses (♯)', subtitle: 'Tonalités lumineuses à dièses' },
+    { key: 'flat', title: 'Tonalités avec bémols (♭)', subtitle: 'Tonalités chaleureuses à bémols' },
+  ],
+  de: [
+    { key: 'natural', title: 'Ohne Vorzeichen (C-Dur / a-Moll)', subtitle: 'Natürliche Tonart auf weißen Tasten' },
+    { key: 'sharp', title: 'Kreuztonarten (♯)', subtitle: 'Strahlende Kreuztonarten' },
+    { key: 'flat', title: 'Be-Tonarten (♭)', subtitle: 'Warme Be-Tonarten' },
+  ],
+  es: [
+    { key: 'natural', title: 'Sin alteraciones (Do mayor / La menor)', subtitle: 'Tonalidad natural en teclas blancas' },
+    { key: 'sharp', title: 'Tonalidades con sostenidos (♯)', subtitle: 'Tonalidades luminosas con sostenidos' },
+    { key: 'flat', title: 'Tonalidades con bemoles (♭)', subtitle: 'Tonalidades cálidas con bemoles' },
+  ],
 };
 
 const DIGIT_TO_ZH: Readonly<Record<string, string>> = {
@@ -157,8 +307,16 @@ const ZH_TO_DIGIT: Readonly<Record<string, string>> = {
   九: '9',
 };
 
-const titleCollatorZh = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
-const titleCollatorEn = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+export const COLLATORS_BY_LANG: Readonly<Record<AppLanguage, Intl.Collator>> = {
+  'zh-Hans': new Intl.Collator('zh-Hans', { numeric: true, sensitivity: 'base' }),
+  'zh-Hant': new Intl.Collator('zh-Hant', { numeric: true, sensitivity: 'base' }),
+  en: new Intl.Collator('en', { numeric: true, sensitivity: 'base' }),
+  ja: new Intl.Collator('ja', { numeric: true, sensitivity: 'base' }),
+  ko: new Intl.Collator('ko', { numeric: true, sensitivity: 'base' }),
+  fr: new Intl.Collator('fr', { numeric: true, sensitivity: 'base' }),
+  de: new Intl.Collator('de', { numeric: true, sensitivity: 'base' }),
+  es: new Intl.Collator('es', { numeric: true, sensitivity: 'base' }),
+};
 
 export function isArtistBarCategory(category: CategoryFilter): boolean {
   return (
@@ -256,7 +414,7 @@ export function buildPianoCatalogMetaMap(
         entry.keySignature.tonic,
         entry.difficultyLabel,
         `grade${entry.difficulty}`,
-        CATEGORY_TITLES.zh[entry.category],
+        CATEGORY_TITLES['zh-Hans'][entry.category],
         CATEGORY_TITLES.en[entry.category],
         ...entry.techniqueFocus,
         ...(details.names.popular ?? []),
@@ -278,8 +436,10 @@ function createPianoComparator(
   playCounts: PlayCountsMap | undefined,
   lang: OrderingLang,
 ): (a: SongCatalogEntry, b: SongCatalogEntry) => number {
-  const titleCollator = lang === 'en' ? titleCollatorEn : titleCollatorZh;
-  const getTitle = (s: SongCatalogEntry) => (lang === 'en' ? s.titleEn || s.titleZh : s.titleZh);
+  const resolvedLang = resolveAppLanguage(lang);
+  const titleCollator = COLLATORS_BY_LANG[resolvedLang];
+  const isZh = isChineseLanguage(resolvedLang);
+  const getTitle = (s: SongCatalogEntry) => (isZh ? s.titleZh : s.titleEn || s.titleZh);
 
   return (a, b) => {
     const ma = metaMap.get(a.id);
@@ -410,19 +570,20 @@ export function orderPianoCatalogEntries(
     };
   }
 
+  const resolvedLang = resolveAppLanguage(lang);
   let sections: SongSection[];
   if (groupBy === 'category') {
     sections = CATEGORY_ORDER.map((cat) => ({
       key: `cat-${cat}`,
-      title: CATEGORY_TITLES[lang][cat],
-      subtitle: CATEGORY_SUBTITLES[lang][cat],
+      title: CATEGORY_TITLES[resolvedLang][cat],
+      subtitle: CATEGORY_SUBTITLES[resolvedLang][cat],
       items: filteredSongs.filter((s) => s.category === cat).sort(compareSongs),
     })).filter((sec) => sec.items.length > 0);
   } else if (groupBy === 'difficulty') {
     sections = ALL_DIFFICULTY_GRADES.map((grade) => ({
       key: `diff-${grade}`,
-      title: formatGradeLabel(grade, lang, 'full'),
-      subtitle: getGradeDescription(grade, lang),
+      title: formatGradeLabel(grade, resolvedLang, 'full'),
+      subtitle: getGradeDescription(grade, resolvedLang),
       items: filteredSongs.filter((s) => s.difficulty === grade).sort(compareSongs),
     })).filter((sec) => sec.items.length > 0);
   } else if (groupBy === 'artist') {
@@ -433,7 +594,7 @@ export function orderPianoCatalogEntries(
       if (list) list.push(s);
       else groups.set(artist, [s]);
     }
-    const collator = lang === 'en' ? titleCollatorEn : titleCollatorZh;
+    const collator = COLLATORS_BY_LANG[resolvedLang];
     sections = [...groups.entries()]
       .map(([artist, items]) => {
         const sortedItems = items.sort(compareSongs);
@@ -456,26 +617,7 @@ export function orderPianoCatalogEntries(
       )
       .map(({ key, title, subtitle, items }) => ({ key, title, subtitle, items }));
   } else {
-    const keyGroups: { key: 'natural' | 'sharp' | 'flat'; title: string; subtitle: string }[] =
-      lang === 'en'
-        ? [
-            {
-              key: 'natural',
-              title: 'Natural (C Major / A Minor)',
-              subtitle: 'White-key home tonality for easy reading',
-            },
-            { key: 'sharp', title: 'Sharp Keys (♯)', subtitle: 'Bright sharp tonalities' },
-            { key: 'flat', title: 'Flat Keys (♭)', subtitle: 'Warm flat tonalities' },
-          ]
-        : [
-            {
-              key: 'natural',
-              title: '无升降号 (C 大调 / a 小调)',
-              subtitle: '纯白键主调，容易上手读谱',
-            },
-            { key: 'sharp', title: '升号调 (♯)', subtitle: '明亮清澈的升号调' },
-            { key: 'flat', title: '降号调 (♭)', subtitle: '柔和抒情的降号调' },
-          ];
+    const keyGroups = KEY_GROUP_LABELS[resolvedLang];
     sections = keyGroups
       .map((g) => ({
         key: `key-${g.key}`,
@@ -548,7 +690,9 @@ export function orderAltCatalogEntries<T extends AltCatalogEntry>(
     return true;
   });
 
-  const collator = lang === 'en' ? titleCollatorEn : titleCollatorZh;
+  const resolvedLang = resolveAppLanguage(lang);
+  const collator = COLLATORS_BY_LANG[resolvedLang];
+  const isZh = isChineseLanguage(resolvedLang);
   return filtered.slice().sort((a, b) => {
     if (sortBy === 'difficulty-asc') return a.difficulty - b.difficulty;
     if (sortBy === 'difficulty-desc') return b.difficulty - a.difficulty;
@@ -561,8 +705,8 @@ export function orderAltCatalogEntries<T extends AltCatalogEntry>(
     if (sortBy === 'bpm-desc') return b.bpm - a.bpm;
     if (sortBy === 'title') {
       return collator.compare(
-        lang === 'en' ? a.titleEn : a.titleZh,
-        lang === 'en' ? b.titleEn : b.titleZh,
+        isZh ? a.titleZh : a.titleEn || a.titleZh,
+        isZh ? b.titleZh : b.titleEn || b.titleZh,
       );
     }
     const recA = playCounts?.[a.id];
@@ -581,8 +725,8 @@ export function orderAltCatalogEntries<T extends AltCatalogEntry>(
       lastB - lastA ||
       a.difficulty - b.difficulty ||
       collator.compare(
-        lang === 'en' ? a.titleEn || a.titleZh : a.titleZh,
-        lang === 'en' ? b.titleEn || b.titleZh : b.titleZh,
+        isZh ? a.titleZh : a.titleEn || a.titleZh,
+        isZh ? b.titleZh : b.titleEn || b.titleZh,
       )
     );
   });

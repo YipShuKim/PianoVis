@@ -14,7 +14,14 @@ import type {
   GuitarVisualizerSettings,
   RightHandFinger,
 } from '../types/guitar';
-import { useAppPreferences } from '../i18n';
+import {
+  getUiText,
+  isChineseLanguage,
+  resolveAppLanguage,
+  useAppPreferences,
+  type AppLanguage,
+  type LanguageLike,
+} from '../i18n';
 import {
   dynamicToLabel,
   formatKeySignature,
@@ -48,7 +55,7 @@ export interface GuitarSheetMusicViewProps {
   snapshot: PlaybackSnapshot;
   settings: GuitarVisualizerSettings;
   theme?: 'dark' | 'light';
-  language?: 'zh' | 'en';
+  language?: LanguageLike;
   onSeekBeat?: (beat: number) => void;
   onChangeSheetMode?: (mode: GuitarSheetMode) => void;
 }
@@ -1057,7 +1064,7 @@ interface GuitarSystemSvgProps {
   trebleSigSteps: readonly number[];
   showFingerMarkers: boolean;
   showRightHandMarks: boolean;
-  lang: 'zh' | 'en';
+  lang: AppLanguage;
   canSeek: boolean;
   onSystemClick: (e: React.MouseEvent<SVGSVGElement>, sys: EngravedGuitarSystem) => void;
 }
@@ -1717,7 +1724,9 @@ const GuitarSheetMusicViewInner: React.FC<GuitarSheetMusicViewProps> = ({
 }) => {
   const prefs = useAppPreferences();
   const activeTheme = theme ?? prefs.theme;
-  const lang = language ?? prefs.lang;
+  const lang = resolveAppLanguage(language ?? prefs.lang);
+  const t = getUiText(lang);
+  const isZh = isChineseLanguage(lang);
   const palette = activeTheme === 'light' ? LIGHT_PALETTE : DARK_PALETTE;
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -1862,21 +1871,9 @@ const GuitarSheetMusicViewInner: React.FC<GuitarSheetMusicViewProps> = ({
   const sigCount = Math.abs(sharpsCount);
   const trebleSigSteps = sharpsCount >= 0 ? TREBLE_SHARP_STEPS : TREBLE_FLAT_STEPS;
 
-  const seekHint =
-    lang === 'en' ? 'Click any measure to seek' : '点击任意小节即可跳转播放';
+  const seekHint = t.sheet.clickMeasureToSeek;
 
-  const modeChoices: { value: GuitarSheetMode; label: string }[] =
-    lang === 'en'
-      ? [
-          { value: 'both', label: 'Staff + TAB' },
-          { value: 'tab', label: 'TAB' },
-          { value: 'staff', label: 'Staff' },
-        ]
-      : [
-          { value: 'both', label: '双谱' },
-          { value: 'tab', label: '六线谱' },
-          { value: 'staff', label: '五线谱' },
-        ];
+  const modeChoices = t.guitar.sheetModeChoices;
 
   const shouldVirtualize = systems.length > VIRTUALIZE_MIN_SYSTEMS;
   const winMinY = scrollWindow.bucket * SCROLL_BUCKET_PX - WINDOW_OVERSCAN_PX;
@@ -1905,7 +1902,7 @@ const GuitarSheetMusicViewInner: React.FC<GuitarSheetMusicViewProps> = ({
       >
         <div className="guitar-sheet-meta">
           <span className="guitar-sheet-title" style={{ color: palette.titleInk }}>
-            {lang === 'en' ? song.titleEn || song.titleZh : song.titleZh} ·{' '}
+            {isZh ? song.titleZh : song.titleEn || song.titleZh} ·{' '}
             {formatKeySignature(song.keySignature, lang)} · {song.timeSignature.numerator}/
             {song.timeSignature.denominator} · {song.bpm} BPM ·{' '}
             {formatTempoMarking(song.tempoMarking, lang)}
@@ -1918,7 +1915,7 @@ const GuitarSheetMusicViewInner: React.FC<GuitarSheetMusicViewProps> = ({
             <div
               className="guitar-sheet-mode-pills"
               role="group"
-              aria-label={lang === 'en' ? 'Sheet display mode' : '谱面显示模式'}
+              aria-label={t.guitar.sheetModeAria}
             >
               {modeChoices.map((choice) => (
                 <button
@@ -1961,11 +1958,9 @@ const GuitarSheetMusicViewInner: React.FC<GuitarSheetMusicViewProps> = ({
         className="guitar-sheet-scroll"
         tabIndex={0}
         role="region"
-        aria-label={
-          lang === 'en'
-            ? `${song.titleEn} guitar treble-8vb staff and TAB sheet music`
-            : `${song.titleZh} 吉他高音谱表（低八度记谱）与六线谱`
-        }
+        aria-label={t.sheet.guitarSheetAria(
+          isZh ? song.titleZh : song.titleEn || song.titleZh,
+        )}
         onScroll={handleScroll}
         onWheel={() => {
           lastManualScrollRef.current = Date.now();

@@ -8,7 +8,7 @@ import type {
   ManualGuitarNote,
 } from '../types/guitar';
 import { GuitarSceneManager } from '../scene/guitar/GuitarSceneManager';
-import { useAppPreferences } from '../i18n';
+import { getUiText, useAppPreferences } from '../i18n';
 
 export interface GuitarStage3DProps {
   snapshot: PlaybackSnapshot;
@@ -45,6 +45,7 @@ const GuitarStage3DInner: React.FC<GuitarStage3DProps> = ({
   onUserNoteOff,
 }) => {
   const { lang } = useAppPreferences();
+  const t = getUiText(lang);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const managerRef = useRef<GuitarSceneManager | null>(null);
   const noteOnRef = useRef(onUserNoteOn);
@@ -90,7 +91,7 @@ const GuitarStage3DInner: React.FC<GuitarStage3DProps> = ({
       );
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : '无法初始化 3D WebGL 渲染上下文';
+        err instanceof Error ? err.message : t.visualizer.webglErrorBody;
       setWebglError(msg);
     }
 
@@ -166,9 +167,7 @@ const GuitarStage3DInner: React.FC<GuitarStage3DProps> = ({
               color: '#fcd34d',
             }}
           >
-            {lang === 'en'
-              ? '3D Guitar Stage Unavailable'
-              : '3D 吉他舞台暂时不可用'}
+            {t.visualizer.stage3dUnavailable(t.guitar.instrumentGuitar)}
           </div>
           <div
             style={{
@@ -178,9 +177,7 @@ const GuitarStage3DInner: React.FC<GuitarStage3DProps> = ({
               color: '#94a3b8',
             }}
           >
-            {lang === 'en'
-              ? 'Unable to start WebGL rendering in this browser. Please check hardware acceleration settings or refresh the page.'
-              : '当前浏览器或显卡环境未能启动 WebGL 渲染。请检查硬件加速设置或切换至现代浏览器后刷新页面。'}
+            {t.visualizer.webglErrorBody}
           </div>
           <div
             style={{
@@ -210,9 +207,7 @@ const GuitarStage3DInner: React.FC<GuitarStage3DProps> = ({
             pointerEvents: 'none',
           }}
         >
-          {lang === 'en'
-            ? 'Restoring 3D rendering context…'
-            : '正在恢复 3D 渲染上下文…'}
+          {t.visualizer.restoringContext}
         </div>
       )}
     </div>

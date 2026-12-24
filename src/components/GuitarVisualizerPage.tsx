@@ -44,16 +44,17 @@ import {
 import {
   AppLanguage,
   getUiText,
+  isChineseLanguage,
   useAppPreferences,
 } from '../i18n';
 import { formatComposerForLang } from '../data/songMetaEnLoader';
 import { useGuitarMetaEn } from '../data/guitar/guitarMetaEnLoader';
 import {
-  dynamicToLabelZh,
-  formatKeySignatureBilingual,
-  formatTempoMarkingBilingual,
+  dynamicToLabel,
+  formatKeySignature,
+  formatKeySignatureShort,
+  formatTempoMarking,
   midiToNoteName,
-  MUSIC_TERM_LABELS,
 } from '../utils/musicTheory';
 import { GuitarStage3D } from './GuitarStage3D';
 import { GuitarSheetMusicView } from './GuitarSheetMusicView';
@@ -63,6 +64,7 @@ import { ControlBar } from './ControlBar';
 import { SongInfoDrawer } from './SongInfoDrawer';
 import { PlaylistDrawer } from './PlaylistDrawer';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
+import { LanguageSelector } from './LanguageSelector';
 import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
 
 export interface GuitarVisualizerPageProps {
@@ -166,13 +168,10 @@ function formatMeasureBeat(
   lang: AppLanguage,
 ): string {
   const displayBeatNum = Math.floor(beatInMeasure * beatUnitFactor) + 1;
-  if (lang === 'en') {
-    return measure === 0
-      ? `Pickup · Beat ${displayBeatNum}`
-      : `Bar ${measure} · Beat ${displayBeatNum}`;
-  }
-  const measureDisplay = measure === 0 ? '弱起' : `第 ${measure} 小节`;
-  return `${measureDisplay} · ${displayBeatNum} 拍`;
+  const vis = getUiText(lang).visualizer;
+  return measure === 0
+    ? vis.pickupBeat(displayBeatNum)
+    : vis.measureBeat(measure, displayBeatNum);
 }
 
 function formatGuitarPitchForKey(midi: number, keySig: KeySignature): string {
@@ -212,11 +211,11 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
   onUpdateSettings,
   playlist,
 }) => {
-  const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
+  const { lang, theme, toggleTheme } = useAppPreferences();
   const guitarMetaEn = useGuitarMetaEn(lang);
   const t = getUiText(lang);
   const gt = t.guitar;
-  const isEn = lang === 'en';
+  const isZh = isChineseLanguage(lang);
   const langRef = useRef<AppLanguage>(lang);
   langRef.current = lang;
 
@@ -364,7 +363,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     }
     if (dynamicBadgeRef.current) {
       const dyn: DynamicMarking = snap.currentDynamic;
-      const dynText = langRef.current === 'en' ? dyn : dynamicToLabelZh(dyn);
+      const dynText = dynamicToLabel(dyn, langRef.current);
       const dynClass = `hud-badge hud-badge-dynamic dyn-${dyn}`;
       if (dynText !== lastHudDynTextRef.current) {
         lastHudDynTextRef.current = dynText;
@@ -397,7 +396,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
       .map((n) => formatGuitarPitchForKey(n.midi, keySigRef.current))
       .join(' + ');
     const suffix = sortedNotes.length > 4 ? ` +${sortedNotes.length - 4}` : '';
-    const isEnNow = langRef.current === 'en';
+    const gtNow = getUiText(langRef.current).guitar;
 
     if (activePlans.length === 0) {
       setActiveHud({
@@ -425,8 +424,8 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     const isStrum = Boolean(strumPlan);
     const rhLabel = strumPlan
       ? (strumPlan.strumDirection === 'up' || strumPlan.rightHandFinger === 'strum-up')
-        ? (isEnNow ? '↑ Up' : '↑ 上扫')
-        : (isEnNow ? '↓ Down' : '↓ 下扫')
+        ? `↑ ${gtNow.strumUp}`
+        : `↓ ${gtNow.strumDown}`
       : byString
           .slice(0, 4)
           .map((p) => p.rightHandFinger)
@@ -437,14 +436,12 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
       : `${primary.stringName}`;
     const fretText = isChord
       ? `${byString.map((p) => p.fret).join('/')}`
-      : primary.fret === 0
-        ? (isEnNow ? 'Open' : '空弦')
-        : (isEnNow ? `Fret ${primary.fret}` : `${primary.fret} 品`);
+      : gtNow.fretLabel(primary.fret);
     const fingerText = isChord
       ? byString.map((p) => p.finger).join('/')
       : primary.finger === 0
-        ? (isEnNow ? 'Open' : '空弦')
-        : `${primary.finger} ${isEnNow ? 'Fing' : '指'}`;
+        ? gtNow.openString
+        : `${primary.finger} ${gtNow.fingerLabel}`;
 
     setActiveHud({
       notesText: `${names}${suffix}`,
@@ -525,12 +522,14 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
       }
 
       const activeLang = langRef.current;
+      const activeIsZh = isChineseLanguage(activeLang);
+      const activeGt = getUiText(activeLang).guitar;
       const p = playlistRef.current;
       webMediaSession.update(
         {
-          title: activeLang === 'en' ? song.titleEn || song.titleZh : song.titleZh,
+          title: activeIsZh ? song.titleZh : song.titleEn || song.titleZh,
           artist: formatComposerForLang(song.composer, activeLang),
-          album: activeLang === 'en' ? 'PianoVis · Guitar' : 'PianoVis · 吉他',
+          album: `PianoVis · ${activeGt.instrumentGuitar}`,
           isPlaying: snap.isPlaying,
           currentTimeSec: snap.currentTimeSec,
           totalTimeSec: snap.totalTimeSec,
@@ -1138,16 +1137,16 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     return gt.chordBadgeCount(chordOnsets);
   }, [plans, gt]);
 
-  const displaySongTitle = isEn ? song.titleEn || song.titleZh : song.titleZh;
+  const displaySongTitle = isZh ? song.titleZh : song.titleEn || song.titleZh;
   const displayComposer = formatComposerForLang(song.composer, lang);
-  const keyBadgeText = isEn ? song.keySignature.labelEn : song.keySignature.labelZh;
-  const tempoMarkingBilingual = useMemo(
-    () => formatTempoMarkingBilingual(song.tempoMarking),
-    [song.tempoMarking],
+  const keyBadgeText = formatKeySignatureShort(song.keySignature, lang);
+  const tempoMarkingText = useMemo(
+    () => formatTempoMarking(song.tempoMarking, lang),
+    [song.tempoMarking, lang],
   );
-  const keySignatureBilingual = useMemo(
-    () => formatKeySignatureBilingual(song.keySignature),
-    [song.keySignature],
+  const keySignatureFull = useMemo(
+    () => formatKeySignature(song.keySignature, lang),
+    [song.keySignature, lang],
   );
   const initialMeasureText = formatMeasureBeat(
     initialSnapshot.currentMeasure,
@@ -1156,6 +1155,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     lang,
   );
   const initialDynamic = initialSnapshot.currentDynamic;
+  const initialDynamicLabel = dynamicToLabel(initialDynamic, lang);
 
   return (
     <div className="visualizer-page guitar-visualizer-page">
@@ -1196,46 +1196,46 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
 
         <div
           className="hud-badges"
-          aria-label={isEn ? 'Music theory status' : '乐曲乐理与演奏状态'}
+          aria-label={t.visualizer.musicTheoryAria}
         >
           <span
             className="hud-badge hud-badge-key"
-            title={`${MUSIC_TERM_LABELS.keySignature} · ${keySignatureBilingual}`}
+            title={`${t.visualizer.keyShort} · ${keySignatureFull}`}
           >
-            {isEn ? 'Key' : '调号'} <strong>{keyBadgeText}</strong>
+            {t.visualizer.keyShort} <strong>{keyBadgeText}</strong>
           </span>
           <span
             className="hud-badge hud-badge-time"
-            title={MUSIC_TERM_LABELS.timeSignature}
+            title={t.songInfoDrawer.timeLabel}
           >
-            {isEn ? 'Time' : '拍号'}{' '}
+            {t.visualizer.timeShort}{' '}
             <strong>
               {song.timeSignature.numerator}/{song.timeSignature.denominator}
             </strong>
           </span>
           <span
             className="hud-badge hud-badge-tempo"
-            title={`${MUSIC_TERM_LABELS.tempo} · ${tempoMarkingBilingual}`}
+            title={`${t.songInfoDrawer.tempoLabel} · ${tempoMarkingText}`}
           >
             <strong>{uiState.effectiveBpm}</strong> BPM
             <span className="hud-tempo-marking">
               {' '}
-              · {isEn ? song.tempoMarking : tempoMarkingBilingual}
+              · {tempoMarkingText}
             </span>
           </span>
           <span
             ref={measureBadgeRef}
             className="hud-badge hud-badge-measure"
-            title={`${MUSIC_TERM_LABELS.measure} · ${MUSIC_TERM_LABELS.beat}`}
+            title={initialMeasureText}
           >
             {initialMeasureText}
           </span>
           <span
             ref={dynamicBadgeRef}
             className={`hud-badge hud-badge-dynamic dyn-${initialDynamic}`}
-            title={`${MUSIC_TERM_LABELS.dynamic} · ${dynamicToLabelZh(initialDynamic)}`}
+            title={initialDynamicLabel}
           >
-            {isEn ? initialDynamic : dynamicToLabelZh(initialDynamic)}
+            {initialDynamicLabel}
           </span>
         </div>
 
@@ -1243,7 +1243,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
           <div
             className="mode-toggle"
             role="tablist"
-            aria-label={isEn ? 'View mode' : '可视化模式切换'}
+            aria-label={t.visualizer.viewModeAria}
           >
             <button
               type="button"
@@ -1273,15 +1273,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
 
           <FpsMonitorBadge />
 
-          <button
-            type="button"
-            className="btn-icon hud-pref-btn"
-            onClick={toggleLang}
-            title={t.common.langToggleTitle}
-            aria-label={t.common.langToggleTitle}
-          >
-            {t.common.langSwitchLabel}
-          </button>
+          <LanguageSelector variant="hud" />
 
           <button
             type="button"
@@ -1310,7 +1302,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
         {settings.mode === 'sheet' && (
           <section
             className="stage-sheet-pane"
-            aria-label={isEn ? 'Guitar sheet music and TAB' : '吉他五线谱与六线谱视图'}
+            aria-label={t.sheet.guitarSheetAria(displaySongTitle)}
           >
             <GuitarSheetMusicView
               song={song}
@@ -1327,7 +1319,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
 
         <section
           className="stage-3d-pane"
-          aria-label={isEn ? '3D Guitar Stage' : '3D 吉他舞台'}
+          aria-label={t.visualizer.stageAriaGuitar}
         >
           {needsAudioUnlock && (
             <div className="stage-top-center-stack">
@@ -1348,7 +1340,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
               <div
                 className="guitar-live-hud-pill"
                 aria-live="polite"
-                aria-label={isEn ? 'Live guitar status' : '实时演奏状态'}
+                aria-label={t.visualizer.liveStatusAria}
               >
                 <span className="guitar-hud-note">
                   {activeHud ? activeHud.notesText : '—'}
@@ -1360,7 +1352,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
                 )}
                 {activeHud && activeHud.chordCount >= 3 && activeHud.barreFret === 0 && (
                   <span className="guitar-hud-chord-badge">
-                    {isEn ? `${activeHud.chordCount}-Str` : `${activeHud.chordCount} 弦和弦`}
+                    {gt.chordStrBadge(activeHud.chordCount)}
                   </span>
                 )}
                 <span className="guitar-hud-sep" aria-hidden="true" />
@@ -1403,7 +1395,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
             <div
               className="violin-pov-switcher"
               role="group"
-              aria-label={isEn ? 'Camera perspective' : '观演与演奏视角切换'}
+              aria-label={t.visualizer.cameraPerspectiveAria}
             >
               <button
                 type="button"
@@ -1414,7 +1406,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
                   handleResetCamera();
                 }}
               >
-                {isEn ? '3rd Person' : '第三视角'}
+                {gt.cameraChoices.find((c) => c.value === 'third-person')?.label ?? '3rd Person'}
               </button>
               <button
                 type="button"
@@ -1425,7 +1417,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
                   handleResetCamera();
                 }}
               >
-                {isEn ? '1st Person' : '第一视角'}
+                {gt.cameraChoices.find((c) => c.value === 'first-person')?.label ?? '1st Person'}
               </button>
             </div>
           )}

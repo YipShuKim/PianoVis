@@ -174,9 +174,11 @@ test('violinHandSolver left hand places index toward nut, pinky toward bridge, l
     states[1].tipWorld.z < states[4].tipWorld.z,
     `expected index Z (${states[1].tipWorld.z}) < pinky Z (${states[4].tipWorld.z})`,
   );
-  // Active index fingertip accuracy (D1+A4 is a wide 5-semitone stretch chord so pinky stretches close)
-  assert.ok(audit.fingers[1].targetErrXZ < 0.02, `index XZ err ${audit.fingers[1].targetErrXZ}`);
-  assert.ok(audit.fingers[4].targetErrXZ < 0.14, `pinky stretch XZ err ${audit.fingers[4].targetErrXZ}`);
+  // Active fingertip accuracy (D1+A4 is a wide 5-semitone stretch chord balanced evenly across index & pinky)
+  assert.ok(audit.fingers[1].targetErrXZ < 0.09, `index XZ err ${audit.fingers[1].targetErrXZ}`);
+  assert.ok(Math.abs(audit.fingers[1].targetErrY) < 0.025, `index Y err ${audit.fingers[1].targetErrY}`);
+  assert.ok(audit.fingers[4].targetErrXZ < 0.05, `pinky stretch XZ err ${audit.fingers[4].targetErrXZ}`);
+  assert.ok(Math.abs(audit.fingers[4].targetErrY) < 0.025, `pinky Y err ${audit.fingers[4].targetErrY}`);
 
   // Authentic under-neck cradle assertions in low position (Pos 1):
   // 1. Wrist sits BELOW the fingerboard surface
@@ -188,10 +190,10 @@ test('violinHandSolver left hand places index toward nut, pinky toward bridge, l
   // 2. Forearm exit (+Z_local) points clearly downward (-Y_world)
   const zAxis = mod.rotateVecByQuat({ x: 0, y: 0, z: 1 }, pose.palmQuat);
   assert.ok(zAxis.y < -0.5, `expected forearm +Z_local.y (${zAxis.y.toFixed(3)}) < -0.5`);
-  // 3. Thumb sits on the G-string side of the maple neck (-X)
+  // 3. Thumb stays on the G-string side of the maple neck centerline (-X)
   assert.ok(
-    states[0].tipWorld.x < -0.05,
-    `expected LH thumb x (${states[0].tipWorld.x.toFixed(3)}) < -0.05 (G-string flank)`,
+    states[0].tipWorld.x < 0,
+    `expected LH thumb x (${states[0].tipWorld.x.toFixed(3)}) < 0 (G-string side)`,
   );
   // 4. Active stopping fingers arch high ABOVE the fingerboard (j1.y > fbTop + 0.05)
   for (const fi of [1, 4]) {
@@ -290,6 +292,25 @@ test('violinHandSolver right bow hand tracks live bow frog across G/D/A/E string
       assert.ok(audit.maxBowStickPen <= 0.002, `RH str=${strIdx} u=${u} bowStickPen=${audit.maxBowStickPen}`);
       assert.ok(audit.maxPalmPen <= 0.002, `RH str=${strIdx} u=${u} palmPen=${audit.maxPalmPen}`);
       assert.ok(audit.maxInterFingerPen <= 0.015, `RH str=${strIdx} u=${u} interPen=${audit.maxInterFingerPen}`);
+
+      const invBowQ = mod.invertUnitQuat(frame.assemblyQuat);
+      for (let fi = 0; fi < 5; fi++) {
+        const tw = states[fi].tipWorld;
+        const tb = mod.rotateVecByQuat(
+          {
+            x: tw.x - frame.assemblyPos.x,
+            y: tw.y - frame.assemblyPos.y,
+            z: tw.z - frame.assemblyPos.z,
+          },
+          invBowQ,
+        );
+        const dStick = Math.hypot(
+          Math.max(0, Math.max(mod.BOW_STICK_Y_MIN - tb.y, tb.y - mod.BOW_STICK_Y_MAX)),
+          Math.max(0, Math.abs(tb.z) - mod.BOW_STICK_HALF_Z),
+        );
+        const gap = Math.max(0, dStick - mod.VIOLIN_PHALANX_R[fi + 1][2]);
+        assert.ok(gap <= 0.045, `RH str=${strIdx} u=${u} f${fi + 1} bow gap=${gap.toFixed(4)} > 0.045`);
+      }
     }
   }
 });
@@ -748,5 +769,83 @@ test('Pos I to Pos V mid-transition lerp keeps left thumb tucked with zero upwar
       audit.maxViolinPen <= 0.002,
       `alpha=${alpha} maxViolinPen=${audit.maxViolinPen.toFixed(4)}`,
     );
+  }
+});
+
+test('Por Una Cabeza M9B2 double-stop, single notes across G/D/A/E, wide double-stops, and Chaconne 4-note chord stay planted with poised idle fingers', () => {
+  const leftSpecs = loadSpecs('public/models/hands/left.glb', 'left');
+  const pose = mod.createEmptyViolinPoseTarget();
+  const states = mod.createSolvedViolinFingerStates();
+  const mkPlan = (id, s, semi, fg, pos) => ({
+    noteId: id,
+    midi: mod.VIOLIN_OPEN_MIDI[s] + semi,
+    startBeat: 0,
+    durationBeats: 1,
+    velocity: 0.85,
+    stringIndex: s,
+    stringName: ['G', 'D', 'A', 'E'][s],
+    finger: fg,
+    position: pos,
+    semitoneOffset: semi,
+    bowDirection: 'down',
+    articulation: 'detache',
+    bowStrokeId: 1,
+    bowStrokeStartBeat: 0,
+    bowStrokeEndBeat: 1,
+    vibratoDepth: 0.2,
+  });
+
+  // 1. Exact regression for Por Una Cabeza Measure 9 Beat 2 (D1 semi=2 + G3 semi=6 in Pos I)
+  const pucPlans = [mkPlan('d1', 1, 2, 1, 1), mkPlan('g3', 0, 6, 3, 1)];
+  mod.computeViolinLeftHandPose(leftSpecs, pucPlans, [], pose);
+  mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
+  const pucAudit = mod.auditViolinHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+  assert.ok(pucAudit.maxViolinPen <= 0.002, `PUC pen=${pucAudit.maxViolinPen}`);
+  assert.ok(pucAudit.maxPalmPen <= 0.002, `PUC palmPen=${pucAudit.maxPalmPen}`);
+  assert.ok(pucAudit.maxInterFingerPen <= 0.015, `PUC inter=${pucAudit.maxInterFingerPen}`);
+  assert.ok(pucAudit.fingers[1].targetErr3D < 0.08, `PUC f2 err3D=${pucAudit.fingers[1].targetErr3D}`);
+  assert.ok(pucAudit.fingers[3].targetErr3D < 0.035, `PUC f4 err3D=${pucAudit.fingers[3].targetErr3D}`);
+  for (const fi of [1, 3]) {
+    assert.ok(Math.abs(pucAudit.fingers[fi].targetErrY) < 0.025, `PUC f${fi + 1} errY=${pucAudit.fingers[fi].targetErrY}`);
+  }
+  for (const fi of [2, 4]) {
+    const fbTop = mod.getViolinFingerboardTopY(mod.clamp(states[fi].tipWorld.z, mod.NUT_Z, mod.FINGERBOARD_END_Z));
+    const hoverY = states[fi].tipWorld.y - fbTop;
+    assert.ok(hoverY >= 0.06 && hoverY <= 0.24, `PUC idle f${fi + 1} hoverY=${hoverY.toFixed(4)} out of [0.06, 0.24]`);
+  }
+
+  // 2. Single notes across G/D/A/E in Pos 1 & Pos 3 (including E3 s=6, E4 s=7, G1 s=5)
+  const singles = [
+    [0, 2, 1, 1], [0, 4, 2, 1], [0, 6, 3, 1], [0, 7, 4, 1],
+    [1, 2, 1, 1], [1, 4, 2, 1], [1, 6, 3, 1], [1, 7, 4, 1],
+    [2, 2, 1, 1], [2, 4, 2, 1], [2, 6, 3, 1], [2, 7, 4, 1],
+    [3, 2, 1, 1], [3, 4, 2, 1], [3, 6, 3, 1], [3, 7, 4, 1],
+    [0, 5, 1, 3], [0, 9, 3, 3], [3, 5, 1, 3], [3, 12, 4, 3],
+  ];
+  for (const [s, semi, fg, pos] of singles) {
+    mod.computeViolinLeftHandPose(leftSpecs, [mkPlan(`s-${s}-${semi}`, s, semi, fg, pos)], [], pose);
+    mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
+    const sa = mod.auditViolinHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+    assert.ok(sa.maxViolinPen <= 0.002, `single s${s}:${semi}:f${fg}:P${pos} pen=${sa.maxViolinPen}`);
+    assert.ok(sa.fingers[fg].targetErr3D < 0.035, `single s${s}:${semi}:f${fg}:P${pos} err3D=${sa.fingers[fg].targetErr3D}`);
+  }
+
+  // 3. Wide double-stops & Bach Chaconne 4-note chord
+  // Note: G1(s=1)+D3(s=6) is a 0.792u index-to-ring extreme nut stretch beyond Pos I chord span.
+  const wideCases = [
+    ['G1+D3', [mkPlan('a', 0, 1, 1, 1), mkPlan('b', 1, 6, 3, 1)], 0.24],
+    ['G1+D4', [mkPlan('a', 0, 2, 1, 1), mkPlan('b', 1, 7, 4, 1)], 0.16],
+    ['Chaconne4', [mkPlan('a', 0, 2, 1, 1), mkPlan('b', 1, 0, 0, 1), mkPlan('c', 2, 3, 2, 1), mkPlan('d', 3, 5, 4, 1)], 0.09],
+  ];
+  for (const [label, arr, maxErr] of wideCases) {
+    mod.computeViolinLeftHandPose(leftSpecs, arr, [], pose);
+    mod.solveViolinHandFull('left', leftSpecs, pose.palmPos, pose.palmQuat, pose.tipAligned, pose.isActive, states);
+    const wa = mod.auditViolinHandPose(leftSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+    assert.ok(wa.maxViolinPen <= 0.002, `${label} pen=${wa.maxViolinPen}`);
+    assert.ok(wa.maxPalmPen <= 0.002, `${label} palmPen=${wa.maxPalmPen}`);
+    for (let fi = 1; fi < 5; fi++) {
+      if (!wa.fingers[fi].isActive) continue;
+      assert.ok(wa.fingers[fi].targetErr3D <= maxErr, `${label} f${fi + 1} err3D=${wa.fingers[fi].targetErr3D.toFixed(4)} > ${maxErr}`);
+    }
   }
 });

@@ -531,67 +531,113 @@ function computeSingleCandidateUnaryCost(
   return cost;
 }
 
-const ALT_FINGERS_UP: readonly ViolinFinger[] = [2, 3, 4, 1];
-const ALT_FINGERS_DOWN: readonly ViolinFinger[] = [1, 2, 3, 4];
-
 /**
- * Adjusts chord finger assignments when two stopped notes in the same hand position
- * land in the same finger bucket at slightly different semitone offsets (e.g. G#3 + E4
- * in 1st position -> fingers 1 and 2). Fast path avoids heap churn when no collision exists.
+ * Adjusts chord finger assignments when stopped notes in the same hand position
+ * collide on the same finger at different offsets, invert order relative to
+ * semitone offsets, leave an overly wide stretch between adjacent fingers, or
+ * waste finger 1/4 on a wide span. Fast path returns immediately when valid.
  */
 function refineChordFingers(cands: readonly ViolinPitchCandidate[]): ViolinPitchCandidate[] {
   const len = cands.length;
   if (len <= 1) return cands.slice();
 
-  // Fast allocation-free check for stopped-finger conflict
-  let seenMask = 0;
-  let needsRefine = false;
-  const firstOffsetByFinger = [-1, -1, -1, -1, -1];
-
+  const stoppedIndices: number[] = [];
   for (let i = 0; i < len; i++) {
-    const f = cands[i].finger;
-    if (f === 0) continue;
-    const bit = 1 << f;
-    if ((seenMask & bit) === 0) {
-      seenMask |= bit;
-      firstOffsetByFinger[f] = cands[i].semitoneOffset;
-    } else if (firstOffsetByFinger[f] !== cands[i].semitoneOffset) {
-      needsRefine = true;
-      break;
+    if (cands[i].finger > 0 && cands[i].semitoneOffset > 0) {
+      stoppedIndices.push(i);
     }
   }
-
-  if (!needsRefine) {
+  if (stoppedIndices.length <= 1) {
     return cands.slice();
   }
 
-  const out: ViolinPitchCandidate[] = new Array(len);
-  const usedOffset = [-1, -1, -1, -1, -1];
+  stoppedIndices.sort(
+    (a, b) =>
+      cands[a].semitoneOffset - cands[b].semitoneOffset ||
+      cands[a].stringIndex - cands[b].stringIndex,
+  );
+  const minSemi = cands[stoppedIndices[0]].semitoneOffset;
+  const maxSemi = cands[stoppedIndices[stoppedIndices.length - 1]].semitoneOffset;
+  const span = maxSemi - minSemi;
 
-  for (let i = 0; i < len; i++) {
-    const src = cands[i];
-    if (src.finger === 0) {
-      out[i] = src;
-      continue;
-    }
-    const prevOffset = usedOffset[src.finger];
-    if (prevOffset < 0) {
-      usedOffset[src.finger] = src.semitoneOffset;
-      out[i] = src;
-    } else if (prevOffset === src.semitoneOffset) {
-      out[i] = src;
-    } else {
-      const order = src.semitoneOffset > prevOffset ? ALT_FINGERS_UP : ALT_FINGERS_DOWN;
-      let chosenFinger: ViolinFinger = src.finger;
-      for (let k = 0; k < order.length; k++) {
-        const alt = order[k];
-        if (usedOffset[alt] < 0 && Math.abs(alt - src.finger) <= 2) {
-          chosenFinger = alt;
-          break;
-        }
+  let isValid = true;
+  let minF = 5;
+  let maxF = 0;
+  const usedSemiByFinger = [-1, -1, -1, -1, -1];
+  for (let k = 0; k < stoppedIndices.length; k++) {
+    const c = cands[stoppedIndices[k]];
+    if (c.finger < minF) minF = c.finger;
+    if (c.finger > maxF) maxF = c.finger;
+    if (k > 0) {
+      const prev = cands[stoppedIndices[k - 1]];
+      if (c.semitoneOffset > prev.semitoneOffset && c.finger <= prev.finger) {
+        isValid = false;
+        break;
       }
-      usedOffset[chosenFinger] = src.semitoneOffset;
-      out[i] = chosenFinger === src.finger ? src : { ...src, finger: chosenFinger };
+      if (c.semitoneOffset === prev.semitoneOffset && c.finger < prev.finger) {
+        isValid = false;
+        break;
+      }
+      const df = c.finger - prev.finger;
+      const ds = c.semitoneOffset - prev.semitoneOffset;
+      if ((df === 1 && ds >= 4) || (df > 0 && ds / df > 2.5)) {
+        isValid = false;
+        break;
+      }
+    }
+    const existingSemi = usedSemiByFinger[c.finger];
+    if (existingSemi >= 0 && existingSemi !== c.semitoneOffset) {
+      isValid = false;
+      break;
+    }
+    usedSemiByFinger[c.finger] = c.semitoneOffset;
+  }
+
+  if (isValid && !(minF > 1 && span >= 4) && !(maxF < 4 && span >= 5)) {
+    return cands.slice();
+  }
+
+  const groups: Array<{ semi: number; indices: number[] }> = [];
+  for (let k = 0; k < stoppedIndices.length; k++) {
+    const idx = stoppedIndices[k];
+    const semi = cands[idx].semitoneOffset;
+    const prevGroup = groups[groups.length - 1];
+    if (prevGroup && prevGroup.semi === semi) {
+      prevGroup.indices.push(idx);
+    } else {
+      groups.push({ semi, indices: [idx] });
+    }
+  }
+
+  const groupCount = groups.length;
+  const baseAnchor = span >= 4 ? minSemi : minSemi <= 2 ? 1 : minSemi;
+  const assigned: number[] = new Array(groupCount);
+  for (let g = 0; g < groupCount; g++) {
+    const minAllowed = g === 0 ? 1 : assigned[g - 1] + 1;
+    const maxAllowed = 4 - (groupCount - 1 - g);
+    const rel = groups[g].semi - baseAnchor;
+    const ideal =
+      span >= 4
+        ? Math.round(1 + (rel / Math.max(1, span)) * 3)
+        : rel <= 1
+          ? 1
+          : rel <= 3
+            ? 2
+            : rel <= 5
+              ? 3
+              : 4;
+    assigned[g] = clamp(ideal, minAllowed, maxAllowed);
+  }
+
+  const out = cands.slice();
+  for (let g = 0; g < groupCount; g++) {
+    const f = assigned[g] as ViolinFinger;
+    const idxs = groups[g].indices;
+    for (let k = 0; k < idxs.length; k++) {
+      const idx = idxs[k];
+      if (out[idx].finger !== f) {
+        out[idx] = { ...out[idx], finger: f };
+      }
     }
   }
   return out;
@@ -650,6 +696,8 @@ function buildChordStates(
         let minStr = 3;
         let maxStr = 0;
 
+        let minStoppedSemi = 99;
+        let maxStoppedSemi = -99;
         for (let i = 0; i < refined.length; i++) {
           const c = refined[i];
           cost += computeSingleCandidateUnaryCost(
@@ -663,6 +711,8 @@ function buildChordStates(
           if (c.finger > 0) {
             stoppedCount++;
             posSum += c.position;
+            if (c.semitoneOffset < minStoppedSemi) minStoppedSemi = c.semitoneOffset;
+            if (c.semitoneOffset > maxStoppedSemi) maxStoppedSemi = c.semitoneOffset;
           }
           if (c.stringIndex < minStr) minStr = c.stringIndex;
           if (c.stringIndex > maxStr) maxStr = c.stringIndex;
@@ -677,6 +727,13 @@ function buildChordStates(
         if (stoppedCount >= 2) {
           const posSpread = maxStoppedPos - minStoppedPos;
           cost += posSpread === 0 ? 0 : posSpread === 1 ? 3.5 : 18 * posSpread;
+          const semiSpread = maxStoppedSemi - minStoppedSemi;
+          if (semiSpread > 5) {
+            cost += (semiSpread - 5) * 16;
+          }
+          if (semiSpread > 7) {
+            cost += (semiSpread - 7) * 60;
+          }
         }
 
         // Prefer natural pitch-to-string ordering (lower pitch on lower string).
@@ -764,19 +821,43 @@ function buildChordStates(
     return bestFallbackStates;
   }
 
-  // Fallback for impossible synthetic inputs (e.g. two simultaneous notes both < D4=62
-  // where only the G string has non-negative semitone offset): greedy distinct-first assignment.
+  // Fallback for wide/synthetic chords that exceeded position-spread pruning:
+  // pick distinct-string candidates ordered by pitch while minimizing semitone spread.
+  const order = Array.from({ length: count }, (_, idx) => idx).sort(
+    (a, b) => items[a].clampedMidi - items[b].clampedMidi,
+  );
   let usedMask = 0;
-  const fallbackAssignments: ViolinPitchCandidate[] = [];
-  for (let i = 0; i < count; i++) {
-    const cands = getCachedCandidates(items[i].clampedMidi, true);
-    const freeFromBoth = cands.find(
-      (c) => ((usedMask | occupiedStringMask) & (1 << c.stringIndex)) === 0,
-    );
-    const freeFromChord =
-      freeFromBoth ?? cands.find((c) => (usedMask & (1 << c.stringIndex)) === 0) ?? cands[0];
-    usedMask |= 1 << freeFromChord.stringIndex;
-    fallbackAssignments.push(freeFromChord);
+  let pickedMinSemi = 99;
+  let pickedMaxSemi = -99;
+  const fallbackAssignments: ViolinPitchCandidate[] = new Array(count);
+  for (let k = 0; k < order.length; k++) {
+    const idx = order[k];
+    const cands = getCachedCandidates(items[idx].clampedMidi, true);
+    let bestCand = cands[0];
+    let bestScore = Infinity;
+    for (let j = 0; j < cands.length; j++) {
+      const c = cands[j];
+      const bit = 1 << c.stringIndex;
+      let score = 0;
+      if ((usedMask & bit) !== 0) score += 1000;
+      if ((occupiedStringMask & bit) !== 0) score += 200;
+      if (c.finger > 0 && pickedMinSemi <= pickedMaxSemi) {
+        const nextMin = Math.min(pickedMinSemi, c.semitoneOffset);
+        const nextMax = Math.max(pickedMaxSemi, c.semitoneOffset);
+        score += (nextMax - nextMin) * 12;
+      }
+      score += c.position * 0.5;
+      if (score < bestScore) {
+        bestScore = score;
+        bestCand = c;
+      }
+    }
+    usedMask |= 1 << bestCand.stringIndex;
+    if (bestCand.finger > 0) {
+      if (bestCand.semitoneOffset < pickedMinSemi) pickedMinSemi = bestCand.semitoneOffset;
+      if (bestCand.semitoneOffset > pickedMaxSemi) pickedMaxSemi = bestCand.semitoneOffset;
+    }
+    fallbackAssignments[idx] = bestCand;
   }
   const refined = refineChordFingers(fallbackAssignments);
   let lowStr = 3 as ViolinStringIndex;

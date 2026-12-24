@@ -16,7 +16,8 @@
  *   2. Zero palm-underside penetration (`maxPalmPen <= 0.002`)
  *   3. Zero severe inter-finger capsule overlap (`maxInterFingerPen <= 0.015`)
  *   4. Zero bone length distortion (`<= 1e-4`)
- *   5. Accurate active stopped fingertip XZ contact (reports median & worst active tip error)
+ *   5. Tight active fingertip vertical/horizontal/3D contact (no floating tips), poised idle
+ *      fingers (no sky-pointing claws), and tight right-hand bow-hold contact gap.
  */
 
 import fs from 'node:fs';
@@ -35,6 +36,15 @@ const MAX_BOW_STICK_PEN = 0.002;
 const MAX_PALM_PEN = 0.002;
 const MAX_INTER_FINGER_PEN = 0.015;
 const MAX_BONE_LEN_ERR = 1e-4;
+const MAX_MEDIAN_TIP_ERR_Y = 0.010;
+const MAX_P90_TIP_ERR_Y = 0.025;
+const MAX_P95_TIP_ERR_Y = 0.045;
+const MAX_P90_TIP_ERR_XZ = 0.065;
+const MAX_P95_TIP_ERR_XZ = 0.12;
+const MAX_SINGLE_P95_ERR_3D = 0.025;
+const MAX_IDLE_MEDIAN_HOVER_Y = 0.16;
+const MAX_IDLE_MAX_HOVER_Y = 0.42;
+const MAX_RH_BOW_GAP = 0.045;
 
 const FINGER_BONE_NAMES = {
   1: ['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'],
@@ -188,7 +198,13 @@ try {
   let palmViolations = 0;
   let interViolations = 0;
   let gripViolations = 0;
+  let rhMaxBowGap = 0;
+  let rhWorstBowGapCase = '';
   const activeTipErrorsXZ = [];
+  const activeTipErrorsY = [];
+  const activeTipErrors3D = [];
+  const singleTipErrors3D = [];
+  const idleHoverHeightsY = [];
   const violationSamples = [];
 
   function checkFrame(label, activePlans, bowU = 0.25, bowLiftY = 0.005, contactZ = solver.BOW_CONTACT_Z) {
@@ -337,11 +353,43 @@ try {
         const fi = audit.fingers[i];
         if (side === 'LH' && fi.isActive && fi.finger >= 2 && fi.targetErrXZ !== null) {
           activeTipErrorsXZ.push(fi.targetErrXZ);
+          activeTipErrorsY.push(fi.targetErrY ?? 0);
+          activeTipErrors3D.push(fi.targetErr3D ?? fi.targetErrXZ);
+          if (stoppedPlans.length === 1) {
+            singleTipErrors3D.push(fi.targetErr3D ?? fi.targetErrXZ);
+          }
           if (fi.targetErrXZ > worstTipErrXZ) {
             worstTipErrXZ = fi.targetErrXZ;
             worstTipCase = `${label} ${side} f${fi.finger}`;
           }
+        } else if (side === 'LH' && !fi.isActive && fi.finger >= 2 && stoppedPlans.length > 0) {
+          const fbTopAtIdle = solver.getViolinFingerboardTopY(
+            solver.clamp(fi.tipWorld.z, solver.NUT_Z, solver.FINGERBOARD_END_Z),
+          );
+          idleHoverHeightsY.push(fi.tipWorld.y - fbTopAtIdle);
         }
+      }
+    }
+
+    const invBowQ = solver.invertUnitQuat(bowFrame.assemblyQuat);
+    for (let i = 0; i < 5; i++) {
+      const tw = rhStates[i].tipWorld;
+      const tb = solver.rotateVecByQuat(
+        {
+          x: tw.x - bowFrame.assemblyPos.x,
+          y: tw.y - bowFrame.assemblyPos.y,
+          z: tw.z - bowFrame.assemblyPos.z,
+        },
+        invBowQ,
+      );
+      const dStick = Math.hypot(
+        Math.max(0, Math.max(solver.BOW_STICK_Y_MIN - tb.y, tb.y - solver.BOW_STICK_Y_MAX)),
+        Math.max(0, Math.abs(tb.z) - solver.BOW_STICK_HALF_Z),
+      );
+      const gap = Math.max(0, dStick - solver.VIOLIN_PHALANX_R[i + 1][2]);
+      if (gap > rhMaxBowGap) {
+        rhMaxBowGap = gap;
+        rhWorstBowGapCase = `${label} RH f${i + 1}`;
       }
     }
   }
@@ -374,6 +422,14 @@ try {
 
   const torture = [
     synth([], 'synth:idle', 0.16, 0.12),
+    synth([
+      { s: 0, semi: 6, fg: 3, pos: 1 },
+      { s: 1, semi: 2, fg: 1, pos: 1 },
+    ], 'synth:por-una-cabeza-m9b2-G3-D1', 0.25, 0.005),
+    synth([
+      { s: 0, semi: 1, fg: 1, pos: 1 },
+      { s: 1, semi: 6, fg: 3, pos: 1 },
+    ], 'synth:tchaikovsky-wide-G1-D3', 0.25, 0.005),
     synth([{ s: 1, semi: 0, fg: 0, pos: 1 }, { s: 2, semi: 2, fg: 1, pos: 1 }], 'synth:pos1-open-plus-stopped', 0.12, 0.005),
     synth([{ s: 0, semi: 1, fg: 1, pos: 1 }], 'synth:pos1-low-G-semi1', 0.04, 0.005),
     synth([{ s: 3, semi: 7, fg: 4, pos: 1 }], 'synth:pos1-E-pinky-stretch', 0.04, 0.005),
@@ -445,14 +501,39 @@ try {
   }
 
   activeTipErrorsXZ.sort((a, b) => a - b);
-  const medianTipErrXZ =
-    activeTipErrorsXZ.length > 0
-      ? activeTipErrorsXZ[Math.floor(activeTipErrorsXZ.length / 2)]
-      : 0;
-  const p95TipErrXZ =
-    activeTipErrorsXZ.length > 0
-      ? activeTipErrorsXZ[Math.floor(activeTipErrorsXZ.length * 0.95)]
-      : 0;
+  activeTipErrorsY.sort((a, b) => a - b);
+  activeTipErrors3D.sort((a, b) => a - b);
+  singleTipErrors3D.sort((a, b) => a - b);
+  idleHoverHeightsY.sort((a, b) => a - b);
+  const pct = (arr, p) =>
+    arr.length > 0 ? arr[Math.min(arr.length - 1, Math.floor(arr.length * p))] : 0;
+
+  const medianTipErrXZ = pct(activeTipErrorsXZ, 0.5);
+  const p90TipErrXZ = pct(activeTipErrorsXZ, 0.9);
+  const p95TipErrXZ = pct(activeTipErrorsXZ, 0.95);
+  const medianTipErrY = pct(activeTipErrorsY, 0.5);
+  const p90TipErrY = pct(activeTipErrorsY, 0.9);
+  const p95TipErrY = pct(activeTipErrorsY, 0.95);
+  const maxTipErrY = pct(activeTipErrorsY, 1.0);
+  const medianTipErr3D = pct(activeTipErrors3D, 0.5);
+  const p95TipErr3D = pct(activeTipErrors3D, 0.95);
+  const maxTipErr3D = pct(activeTipErrors3D, 1.0);
+  const singleP95Err3D = pct(singleTipErrors3D, 0.95);
+  const singleMaxErr3D = pct(singleTipErrors3D, 1.0);
+  const idleMedianHoverY = pct(idleHoverHeightsY, 0.5);
+  const idleP95HoverY = pct(idleHoverHeightsY, 0.95);
+  const idleMaxHoverY = pct(idleHoverHeightsY, 1.0);
+
+  const contactFailures = [];
+  if (medianTipErrY > MAX_MEDIAN_TIP_ERR_Y) contactFailures.push(`medianTipErrY=${medianTipErrY.toFixed(4)} > ${MAX_MEDIAN_TIP_ERR_Y}`);
+  if (p90TipErrY > MAX_P90_TIP_ERR_Y) contactFailures.push(`p90TipErrY=${p90TipErrY.toFixed(4)} > ${MAX_P90_TIP_ERR_Y}`);
+  if (p95TipErrY > MAX_P95_TIP_ERR_Y) contactFailures.push(`p95TipErrY=${p95TipErrY.toFixed(4)} > ${MAX_P95_TIP_ERR_Y}`);
+  if (p90TipErrXZ > MAX_P90_TIP_ERR_XZ) contactFailures.push(`p90TipErrXZ=${p90TipErrXZ.toFixed(4)} > ${MAX_P90_TIP_ERR_XZ}`);
+  if (p95TipErrXZ > MAX_P95_TIP_ERR_XZ) contactFailures.push(`p95TipErrXZ=${p95TipErrXZ.toFixed(4)} > ${MAX_P95_TIP_ERR_XZ}`);
+  if (singleP95Err3D > MAX_SINGLE_P95_ERR_3D) contactFailures.push(`singleP95Err3D=${singleP95Err3D.toFixed(4)} > ${MAX_SINGLE_P95_ERR_3D}`);
+  if (idleMedianHoverY > MAX_IDLE_MEDIAN_HOVER_Y) contactFailures.push(`idleMedianHoverY=${idleMedianHoverY.toFixed(4)} > ${MAX_IDLE_MEDIAN_HOVER_Y}`);
+  if (idleMaxHoverY > MAX_IDLE_MAX_HOVER_Y) contactFailures.push(`idleMaxHoverY=${idleMaxHoverY.toFixed(4)} > ${MAX_IDLE_MAX_HOVER_Y}`);
+  if (rhMaxBowGap > MAX_RH_BOW_GAP) contactFailures.push(`rhMaxBowGap=${rhMaxBowGap.toFixed(4)} > ${MAX_RH_BOW_GAP} @ ${rhWorstBowGapCase}`);
 
   console.log(
     `[violin-hands:audit] songs=${files.length}, uniqueFrames=${framesChecked} | ` +
@@ -461,14 +542,23 @@ try {
     `maxPalmPen=${worstPalmPen.toFixed(4)} | ` +
     `maxInterPen=${worstInterPen.toFixed(4)} | ` +
     `maxBoneErr=${worstBoneErr.toFixed(6)} | ` +
-    `tipErrXZ(med=${medianTipErrXZ.toFixed(4)}, p95=${p95TipErrXZ.toFixed(4)}, max=${worstTipErrXZ.toFixed(4)} @ ${worstTipCase})`,
+    `tipErrY(med=${medianTipErrY.toFixed(4)}, p90=${p90TipErrY.toFixed(4)}, p95=${p95TipErrY.toFixed(4)}, max=${maxTipErrY.toFixed(4)}) | ` +
+    `tipErrXZ(med=${medianTipErrXZ.toFixed(4)}, p90=${p90TipErrXZ.toFixed(4)}, p95=${p95TipErrXZ.toFixed(4)}, max=${worstTipErrXZ.toFixed(4)} @ ${worstTipCase}) | ` +
+    `tipErr3D(med=${medianTipErr3D.toFixed(4)}, p95=${p95TipErr3D.toFixed(4)}, max=${maxTipErr3D.toFixed(4)}) | ` +
+    `single3D(p95=${singleP95Err3D.toFixed(4)}, max=${singleMaxErr3D.toFixed(4)}) | ` +
+    `idleHoverY(med=${idleMedianHoverY.toFixed(4)}, p95=${idleP95HoverY.toFixed(4)}, max=${idleMaxHoverY.toFixed(4)}) | ` +
+    `rhMaxBowGap=${rhMaxBowGap.toFixed(4)} (${rhWorstBowGapCase})`,
   );
   console.log(
-    `[violin-hands:audit] violations: pen=${penViolations}, bow=${bowPenViolations}, palm=${palmViolations}, inter=${interViolations}, grip=${gripViolations}`,
+    `[violin-hands:audit] violations: pen=${penViolations}, bow=${bowPenViolations}, palm=${palmViolations}, inter=${interViolations}, grip=${gripViolations}, contact=${contactFailures.length}`,
   );
   if (violationSamples.length > 0) {
     console.log('Sample violations:');
     for (const s of violationSamples) console.log('  ' + s);
+  }
+  if (contactFailures.length > 0) {
+    console.log('Contact failures:');
+    for (const s of contactFailures) console.log('  ' + s);
   }
 
   if (
@@ -477,11 +567,12 @@ try {
     palmViolations > 0 ||
     interViolations > 0 ||
     gripViolations > 0 ||
+    contactFailures.length > 0 ||
     worstBoneErr > MAX_BONE_LEN_ERR
   ) {
     process.exitCode = 1;
   } else {
-    console.log(`[violin-hands:audit] PASS (0 clipping violations across all ${files.length} violin scores)`);
+    console.log(`[violin-hands:audit] PASS (0 clipping/contact violations across all ${files.length} violin scores)`);
   }
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

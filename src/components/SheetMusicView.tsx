@@ -451,6 +451,7 @@ interface SheetEngravedData {
   crossovers: { id: string; x1: number; y1: number; x2: number; y2: number }[];
   tempoLabels: { beat: number; label: string; x: number; y: number }[];
   fermatas: { beat: number; hand: Hand; x: number; y: number; inverted: boolean }[];
+  dynamicYForBeat: (beat: number) => number;
   beatTicks: number[];
   chordLayouts: Map<
     string,
@@ -841,7 +842,7 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
               data-start={d.beat}
               data-end={nextBeat}
               x={dx}
-              y={DYNAMICS_Y}
+              y={engraved.dynamicYForBeat(d.beat)}
               fontFamily="var(--font-serif)"
               fontStyle="italic"
               fontWeight="700"
@@ -1307,7 +1308,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const activeChordsScratchRef = useRef<ChordGroup[]>([]);
   const activeChordSeenRef = useRef<Set<ChordGroup>>(new Set());
   const activePedalsScratchRef = useRef<Array<{ startBeat: number; endBeat: number; x1: number; x2: number }>>([]);
-  const activeDynamicsScratchRef = useRef<Array<{ startBeat: number; endBeat: number; dx: number; marking: string }>>([]);
+  const activeDynamicsScratchRef = useRef<Array<{ startBeat: number; endBeat: number; dx: number; dy: number; marking: string }>>([]);
 
   useEffect(() => {
     if (!useCanvasTiles || typeof document === 'undefined' || !document.fonts) return;
@@ -1925,25 +1926,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       return Math.min(TREBLE_TOP_Y - 7, stemTop - 5);
     };
 
-    const chordBotClear = (chord: ChordGroup): number => {
-      const bottomMostY = Math.max(...chord.segments.map((s) => s.y));
-      const stemBot = chord.hasStem && chord.stemDir === 1 ? chord.stemTipY : bottomMostY;
-      const layout = chordLayouts.get(chord.key);
-      if (
-        layout &&
-        showBadge &&
-        layout.badgeLines.length > 0 &&
-        !chord.segments[0].isContinuation
-      ) {
-        const extraStackHeight =
-          layout.badgeLines.length > 1 ? (layout.badgeLines.length - 1) * badgeLineGap : 0;
-        const bottomBadgeY = layout.badgeAnchorY + extraStackHeight;
-        return bottomBadgeY + 6;
-      }
-      return Math.max(BASS_BOTTOM_Y + 7, stemBot + 6);
-    };
-
-    // Layout fermatas above treble and/or below bass staves
+    // Layout upright fermatas above treble and/or bass staves
     const fermatas: { beat: number; hand: Hand; x: number; y: number; inverted: boolean }[] = [];
     for (const f of song.fermatas ?? []) {
       const fx = beatToX(f.beat);
@@ -1960,17 +1943,28 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         minTrebleClearY = Math.min(minTrebleClearY, fy - 12);
       }
       if (targetHand === 'left' || targetHand === 'both') {
-        let botClear = BASS_BOTTOM_Y + 7;
+        let bassTopY = BASS_TOP_Y;
         for (const c of chords) {
           if (c.hand === 'left' && Math.abs(c.startBeat - f.beat) < 0.06) {
-            botClear = Math.max(botClear, chordBotClear(c));
+            const topMostY = Math.min(...c.segments.map((s) => s.y));
+            const stemTop = c.hasStem && c.stemDir === -1 ? c.stemTipY : topMostY;
+            bassTopY = Math.min(bassTopY, topMostY - 4, stemTop);
           }
         }
-        const fy = Math.max(BASS_BOTTOM_Y + 12, botClear + 6);
-        fermatas.push({ beat: f.beat, hand: 'left', x: fx, y: fy, inverted: true });
-        maxBassClearY = Math.max(maxBassClearY, fy + 13);
+        const fy = Math.min(BASS_TOP_Y - 6, bassTopY - 4);
+        fermatas.push({ beat: f.beat, hand: 'left', x: fx, y: fy, inverted: false });
       }
     }
+
+    const dynamicYForBeat = (beat: number): number => {
+      let y = DYNAMICS_Y;
+      for (const f of fermatas) {
+        if (f.hand === 'left' && !f.inverted && Math.abs(f.beat - beat) < 0.06 && f.y - 6 < y + 4) {
+          y = Math.min(y, Math.max(TREBLE_TOP_Y + 46, f.y - 11));
+        }
+      }
+      return y;
+    };
 
     // Layout labeled tempo markings (rit., a tempo, Presto, ...)
     const tempoLabels: { beat: number; label: string; x: number; y: number }[] = [];
@@ -1984,7 +1978,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         }
       }
       for (const f of fermatas) {
-        if (!f.inverted && f.beat >= tc.beat - 0.5 && f.beat <= tc.beat + 1.8) {
+        if (f.hand === 'right' && f.beat >= tc.beat - 0.5 && f.beat <= tc.beat + 1.8) {
           localTop = Math.min(localTop, f.y - 11);
         }
       }
@@ -2011,6 +2005,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       crossovers,
       tempoLabels,
       fermatas,
+      dynamicYForBeat,
       beatTicks,
       chordLayouts,
       harmony,
@@ -2086,7 +2081,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         });
       }
     }
-    const dynamicRanges: Array<{ startBeat: number; endBeat: number; dx: number; marking: string }> = [];
+    const dynamicRanges: Array<{ startBeat: number; endBeat: number; dx: number; dy: number; marking: string }> = [];
     if (settings.showDynamics) {
       for (let i = 0; i < song.dynamics.length; i++) {
         const d = song.dynamics[i];
@@ -2094,6 +2089,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           startBeat: d.beat,
           endBeat: song.dynamics[i + 1]?.beat ?? song.totalBeats + 1,
           dx: engraved.beatToX(d.beat),
+          dy: engraved.dynamicYForBeat(d.beat),
           marking: d.marking,
         });
       }
@@ -2329,7 +2325,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         const txt = createSvgEl('text');
         txt.setAttribute('class', 'sheet-dynamic-mark is-active');
         txt.setAttribute('x', String(d.dx));
-        txt.setAttribute('y', String(DYNAMICS_Y));
+        txt.setAttribute('y', String(d.dy));
         txt.setAttribute('font-family', fonts.serif);
         txt.setAttribute('font-style', 'italic');
         txt.setAttribute('font-weight', '700');

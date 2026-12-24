@@ -1460,24 +1460,32 @@ test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 b
     assert.equal(getAccText('n151'), '♯', 'Bar 31 E#4 must display sharp');
     assert.equal(getAccText('n152'), '', 'Bar 31 second F#4 must suppress redundant sharp');
 
-    // Bar 31 LH (n148=B3, n149=D#4) -> chord pill B + rit. label
+    // Bar 29-30 beat 4 RH (n141=G4, n147=A4) & Bar 31 LH (n148=B3, n149=D#4) -> pure G, Am, B + rit.
+    assert.equal(getBadgeText('n141'), 'G4');
+    assert.equal(getBadgeText('n147'), 'A4');
     const bar31LhBadges = getChordByNoteId('n148')
       .querySelectorAll('.sheet-chord-badge tspan')
       .map((el) => el.textContent?.trim());
     assert.deepEqual(bar31LhBadges, ['D♯4', 'B3']);
     const chordTexts = container.querySelectorAll('.sheet-chord-symbol text').map((el) => el.textContent?.trim());
     assert.ok(chordTexts.includes('B'), `Expected Bar 31 chord symbol B, got: ${chordTexts.join(', ')}`);
+    assert.equal(chordTexts.includes('Em/G'), false, `Unexpected Em/G in Bar 29: ${chordTexts.join(', ')}`);
+    assert.equal(chordTexts.includes('F/A'), false, `Unexpected F/A in Bar 30: ${chordTexts.join(', ')}`);
     const bar31TempoTexts = container
       .querySelectorAll('.sheet-tempo-mark')
       .map((el) => el.textContent?.trim());
     assert.ok(bar31TempoTexts.includes('rit.'), `Expected rit. at Bar 31, got: ${bar31TempoTexts.join(', ')}`);
 
-    // Bar 32 beat 1 LH (n154=D4), beat 4 fermatas (both hands), Bar 33 a tempo
+    // Bar 32 beat 1 LH (n154=D4), beat 4 upright fermatas (both hands above their staves), Bar 33 a tempo
     assert.equal(getBadgeText('n154'), 'D4');
     const bar32Fermatas = container
       .querySelectorAll('.sheet-fermata-mark')
       .filter((el) => Number(el.getAttribute('data-beat')) === 94.5);
-    assert.equal(bar32Fermatas.length, 2, 'Expected upright and inverted fermatas at Bar 32 beat 4');
+    assert.equal(bar32Fermatas.length, 2, 'Expected two upright fermatas at Bar 32 beat 4');
+    for (const fg of bar32Fermatas) {
+      const pathD = fg.querySelector('path')?.getAttribute('d') ?? '';
+      assert.ok(pathD.includes('Q 0 -10.5'), `Expected upright fermata arc, got: ${pathD}`);
+    }
     assert.ok(bar31TempoTexts.includes('a tempo'), `Expected a tempo at Bar 33, got: ${bar31TempoTexts.join(', ')}`);
 
     // Scroll to Bar 17 (beat 49.5) and verify phrase-release RH dotted quarter still shows dot

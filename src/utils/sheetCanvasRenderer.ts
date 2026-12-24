@@ -131,6 +131,7 @@ export interface SheetRenderEngravedData {
   crossovers: { id: string; x1: number; y1: number; x2: number; y2: number }[];
   tempoLabels?: SheetRenderTempoLabel[];
   fermatas?: SheetRenderFermata[];
+  dynamicYForBeat?: (beat: number) => number;
   beatTicks: number[];
   chordLayouts: Map<
     string,
@@ -493,7 +494,7 @@ export function renderSheetTileToCanvas(
       const d = song.dynamics[i];
       const dx = engraved.beatToX(d.beat);
       if (dx < winMinX - 40 || dx > winMaxX + 40) continue;
-      ctx.fillText(d.marking, dx, SHEET_DYNAMICS_Y);
+      ctx.fillText(d.marking, dx, engraved.dynamicYForBeat?.(d.beat) ?? SHEET_DYNAMICS_Y);
     }
   }
 

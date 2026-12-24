@@ -338,37 +338,38 @@ const RIPPLE_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 const FLOOR_VERTEX_SHADER = /* glsl */ `
+  varying vec3 vWorldPos;
+  varying float vFogDepth;
+
+  void main() {
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vec4 mvPos = viewMatrix * worldPos;
+    vWorldPos = worldPos.xyz;
+    vFogDepth = -mvPos.z;
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const FLOOR_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uBaseColor;
   uniform vec3 uSpecColor;
   uniform float uShininess;
   uniform vec3 uFogColor;
   uniform float uFogDensity;
 
-  varying vec3 vColor;
+  varying vec3 vWorldPos;
+  varying float vFogDepth;
 
   void main() {
-    vec4 worldPos = modelMatrix * vec4(position, 1.0);
-    vec4 mvPos = viewMatrix * worldPos;
-    float fogDepth = -mvPos.z;
-
-    // Analytical flat-plane (N = (0, 1, 0)) concert-hall key specular + exponential fog per vertex
-    vec3 viewDir = normalize(cameraPosition - worldPos.xyz);
+    vec3 viewDir = normalize(cameraPosition - vWorldPos);
+    // Analytical flat-plane (N = (0, 1, 0)) concert-hall key + rim specular sheen
     const vec3 keyDir = vec3(0.2007, 0.8027, 0.5619);
     vec3 halfKey = normalize(keyDir + viewDir);
     float spec = pow(max(halfKey.y, 0.0001), uShininess) * 0.45;
     vec3 col = uBaseColor + uSpecColor * spec;
-    float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * fogDepth * fogDepth);
-    vColor = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
-
-    gl_Position = projectionMatrix * mvPos;
-  }
-`;
-
-const FLOOR_FRAGMENT_SHADER = /* glsl */ `
-  varying vec3 vColor;
-
-  void main() {
-    gl_FragColor = vec4(vColor, 1.0);
+    float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+    col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+    gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -873,8 +874,8 @@ export class PianoKeyboard3D {
       damperLipGeo,
     );
 
-    // 7. Concert hall floor plane (24x16 vertex-lit grid + minimal fragment shader + renderOrder=1 for Early-Z)
-    const floorGeo = new THREE.PlaneGeometry(60, 40, 24, 16);
+    // 7. Concert hall floor plane (analytical flat-normal shader + renderOrder=1 so keys/chassis populate Early-Z first)
+    const floorGeo = new THREE.PlaneGeometry(60, 40);
     this.floorMat = new THREE.ShaderMaterial({
       uniforms: {
         uBaseColor: { value: new THREE.Color(0x070a12).multiplyScalar(1.35) },
@@ -962,13 +963,11 @@ export class PianoKeyboard3D {
     this.whiteKeyInstanced = new THREE.InstancedMesh(whiteGeo, whiteMat, whiteSpecs.length);
     this.whiteKeyInstanced.name = 'WhiteKeysInstanced';
     this.whiteKeyInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.whiteKeyInstanced.renderOrder = -1;
     this.whiteKeyInstanced.frustumCulled = false;
 
     this.blackKeyInstanced = new THREE.InstancedMesh(blackGeo, blackMat, blackSpecs.length);
     this.blackKeyInstanced.name = 'BlackKeysInstanced';
     this.blackKeyInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.blackKeyInstanced.renderOrder = -1;
     this.blackKeyInstanced.frustumCulled = false;
 
     const whiteMidis = new Int16Array(whiteSpecs.length);

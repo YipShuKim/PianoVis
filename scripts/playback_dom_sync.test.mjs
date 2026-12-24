@@ -43,9 +43,12 @@ class FakeEvent {
   constructor(type, init = {}) {
     this.type = type;
     this.detail = init.detail;
+    this.key = init.key ?? '';
+    this.target = init.target ?? null;
     this.bubbles = Boolean(init.bubbles);
     this.cancelable = Boolean(init.cancelable);
     this.defaultPrevented = false;
+    this._stopped = false;
   }
   initEvent(type, bubbles = false, cancelable = false) {
     this.type = type;
@@ -55,7 +58,9 @@ class FakeEvent {
   preventDefault() {
     this.defaultPrevented = true;
   }
-  stopPropagation() {}
+  stopPropagation() {
+    this._stopped = true;
+  }
 }
 
 class EventTargetBase {
@@ -70,9 +75,15 @@ class EventTargetBase {
     this._listeners.get(type)?.delete(fn);
   }
   dispatchEvent(ev) {
-    const set = this._listeners.get(ev.type);
-    if (set) {
-      for (const fn of [...set]) fn.call(this, ev);
+    if (!ev.target) ev.target = this;
+    let cur = this;
+    while (cur) {
+      const set = cur._listeners?.get(ev.type);
+      if (set) {
+        for (const fn of [...set]) fn.call(cur, ev);
+      }
+      if (!ev.bubbles || ev._stopped) break;
+      cur = cur.parentNode ?? null;
     }
     return !ev.defaultPrevented;
   }
@@ -238,6 +249,12 @@ class FakeElement extends FakeNode {
   querySelectorAll(selector) {
     const parts = selector.trim().split(/\s+/);
     const matchesSimple = (el, sel) => {
+      const attrMatch = sel.match(/\[([^\]=]+)="([^"]*)"\]/);
+      if (attrMatch) {
+        if (el.getAttribute(attrMatch[1]) !== attrMatch[2]) return false;
+        const rest = sel.replace(attrMatch[0], '');
+        return rest ? matchesSimple(el, rest) : true;
+      }
       const tokens = sel.match(/([.#]?[^.#]+)/g) || [];
       for (const tok of tokens) {
         if (tok.startsWith('.')) {
@@ -281,6 +298,61 @@ class FakeElement extends FakeNode {
   }
   querySelector(selector) {
     return this.querySelectorAll(selector)[0] ?? null;
+  }
+  contains(node) {
+    let cur = node ?? null;
+    while (cur) {
+      if (cur === this) return true;
+      cur = cur.parentNode ?? null;
+    }
+    return false;
+  }
+  getContext(kind) {
+    if (this.tagName !== 'CANVAS' || kind !== '2d') return null;
+    if (!this._ctx2d) {
+      const ctx = {
+        _drawOps: 0,
+        font: '',
+        textBaseline: 'alphabetic',
+        textAlign: 'left',
+        strokeStyle: '',
+        fillStyle: '',
+        lineWidth: 1,
+        setTransform() {},
+        clearRect() {
+          ctx._drawOps++;
+        },
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        closePath() {},
+        stroke() {
+          ctx._drawOps++;
+        },
+        fill() {
+          ctx._drawOps++;
+        },
+        arc() {},
+        fillText() {
+          ctx._drawOps++;
+        },
+        measureText(text) {
+          return { width: String(text).length * 6 };
+        },
+        setLineDash() {},
+        createLinearGradient() {
+          return { addColorStop() {} };
+        },
+        roundRect() {},
+        fillRect() {
+          ctx._drawOps++;
+        },
+        save() {},
+        restore() {},
+      };
+      this._ctx2d = ctx;
+    }
+    return this._ctx2d;
   }
   focus() {}
 }
@@ -426,6 +498,7 @@ async function loadUiModules() {
           export { SheetMusicView } from './components/SheetMusicView';
           export { ControlBar } from './components/ControlBar';
           export { FpsMonitorBadge } from './components/FpsMonitorBadge';
+          export * as fpsStats from './utils/fpsStats';
           export { AppPreferencesProvider } from './i18n';
           export { formatTime } from './utils/musicTheory';
           ${hasHelperFile ? "export * as playbackDomSync from './utils/playbackDomSync';" : 'export const playbackDomSync = null;'}
@@ -938,6 +1011,122 @@ test('L2 FpsMonitorBadge (real mounted component): survives pre-mount active:tru
     }
     assert.equal(valueEl.textContent, '30 FPS');
     assert.ok(badgeEl.className.includes('fps-warn'), `Expected fps-warn at 30 FPS, got "${badgeEl.className}"`);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    assert.equal(rafQueue.size, 0, 'FpsMonitorBadge leaked rAF callback after unmount');
+    container.parentNode?.removeChild(container);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 5. fpsStats 1% Low math & FpsMonitorBadge click popover behavior
+// ---------------------------------------------------------------------------
+test('fpsStats: computes accurate 1% Low FPS and chart ceiling presets', () => {
+  const { fpsStats } = ui;
+  assert.ok(fpsStats, 'fpsStats module missing from test bundle');
+
+  const steady60 = new Float64Array(100).fill(16.6667);
+  assert.equal(fpsStats.computeOnePercentLowFps(steady60, steady60.length), 60);
+
+  const steady165 = new Float64Array(200).fill(1000 / 165);
+  assert.equal(fpsStats.computeOnePercentLowFps(steady165, steady165.length), 165);
+
+  const withOneHitch = new Float64Array(100).fill(1000 / 165);
+  withOneHitch[42] = 100;
+  assert.equal(fpsStats.computeOnePercentLowFps(withOneHitch, withOneHitch.length), 10);
+
+  const withTwoSlow = new Float64Array(200).fill(1000 / 120);
+  withTwoSlow[10] = 50;
+  withTwoSlow[150] = 50;
+  assert.equal(fpsStats.computeOnePercentLowFps(withTwoSlow, withTwoSlow.length), 20);
+
+  assert.equal(fpsStats.chooseChartCeilingFps(60), 80);
+  assert.equal(fpsStats.chooseChartCeilingFps(120), 140);
+  assert.equal(fpsStats.chooseChartCeilingFps(165), 200);
+  assert.equal(fpsStats.chooseChartCeilingFps(240), 260);
+});
+
+test('L2 FpsMonitorBadge popover: toggles FPS curve + 1% Low, stays asleep while paused, closes on Escape and outside click', async () => {
+  rafQueue.clear();
+  doc.hidden = false;
+  fakeNowMs = 20_000;
+
+  win.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active: true } }));
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          ui.AppPreferencesProvider,
+          null,
+          React.createElement(ui.FpsMonitorBadge),
+        ),
+      );
+    });
+
+    const badgeEl = container.querySelector('.fps-badge');
+    assert.ok(badgeEl, 'FpsMonitorBadge trigger missing');
+    assert.equal(container.querySelector('.fps-popover'), null, 'Popover must be unmounted when closed');
+    assert.equal(badgeEl.getAttribute('aria-expanded'), 'false');
+
+    // Feed 49 steady 60Hz frames + 1 hitch frame of 100ms -> 1% Low must equal 10 FPS
+    for (let i = 0; i < 49; i++) {
+      flushNextRaf(16.6667);
+    }
+    flushNextRaf(100);
+
+    // Click badge to open popover
+    await act(async () => {
+      badgeEl.dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
+    });
+
+    const popoverEl = container.querySelector('.fps-popover');
+    assert.ok(popoverEl, 'Expected .fps-popover to mount after click');
+    assert.equal(badgeEl.getAttribute('aria-expanded'), 'true');
+    assert.ok(badgeEl.classList.contains('is-open'), 'Expected trigger to carry is-open class');
+
+    const low1El = container.querySelector('[data-testid="fps-stat-low1pct"]');
+    assert.ok(low1El, 'Missing 1% Low stat element');
+    assert.equal(low1El.textContent, '10', `Expected 1% Low FPS = 10 from 100ms hitch, got "${low1El.textContent}"`);
+
+    const canvasEl = container.querySelector('canvas');
+    assert.ok(canvasEl, 'Missing FPS chart canvas');
+    const ctx = canvasEl.getContext('2d');
+    assert.ok(ctx && ctx._drawOps > 0, `Expected canvas draw calls > 0, got ${ctx?._drawOps}`);
+
+    // Pausing while popover is open MUST keep rAF stopped at 0 and preserve last 1% Low
+    win.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active: false } }));
+    assert.equal(rafQueue.size, 0, 'FpsMonitorBadge failed to sleep when paused with popover open');
+    const statusEl = container.querySelector('[data-testid="fps-popover-status"]');
+    assert.ok(
+      statusEl && (statusEl.textContent.includes('静止节能') || statusEl.textContent.includes('Power-saving')),
+      `Expected idle status label when paused, got "${statusEl?.textContent}"`,
+    );
+    assert.equal(low1El.textContent, '10', 'Paused state must preserve last measured 1% Low');
+
+    // Escape closes and unmounts popover
+    await act(async () => {
+      doc.dispatchEvent(new FakeEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    assert.equal(container.querySelector('.fps-popover'), null, 'Popover must close on Escape');
+    assert.equal(badgeEl.getAttribute('aria-expanded'), 'false');
+
+    // Re-open and close on outside pointerdown
+    await act(async () => {
+      badgeEl.dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
+    });
+    assert.ok(container.querySelector('.fps-popover'), 'Popover should reopen on click');
+
+    await act(async () => {
+      doc.dispatchEvent(new FakeEvent('pointerdown', { target: doc.body, bubbles: true }));
+    });
+    assert.equal(container.querySelector('.fps-popover'), null, 'Popover must close on outside pointerdown');
   } finally {
     await act(async () => {
       root.unmount();

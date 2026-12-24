@@ -378,6 +378,16 @@ export interface UiTextBundle {
     idleTooltip: (fps: number) => string;
     ariaRate: (fps: number) => string;
     ariaRateIdle: (fps: number) => string;
+    panelAria: string;
+    panelTitle: string;
+    statusLive: string;
+    statusIdle: string;
+    currentLabel: string;
+    low1PctLabel: string;
+    avgLabel: string;
+    frameTimeSummary: (avgMs: string, maxMs: string) => string;
+    windowLabel: (seconds: number) => string;
+    clickHint: string;
   };
   lyricsBar: {
     ariaLabel: string;

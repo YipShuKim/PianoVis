@@ -131,6 +131,8 @@ function invokeFormatterSample(fnPath, fn) {
   }
   if (fnPath.endsWith('drumSystemAria')) return fn(2);
   if (fnPath.endsWith('avgMaxTooltip')) return fn('16.2', '24.5');
+  if (fnPath.endsWith('frameTimeSummary')) return fn('16.2', '24.5');
+  if (fnPath.endsWith('windowLabel')) return fn(20);
   if (fnPath.endsWith('idleTooltip') || fnPath.endsWith('ariaRate') || fnPath.endsWith('ariaRateIdle')) {
     return fn(60);
   }

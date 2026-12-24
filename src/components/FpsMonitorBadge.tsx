@@ -57,14 +57,38 @@ function getToneFillRgb(tone: FpsTone, isLight: boolean): string {
   return isLight ? '5, 150, 105' : '52, 211, 153';
 }
 
+const paletteCache = new Map<string, ChartPalette>();
+const chartTicksScratch = [0, 0, 0];
+
+interface GradientCache {
+  ctx: CanvasRenderingContext2D | null;
+  curveTone: FpsTone;
+  isLight: boolean;
+  padT: number;
+  plotH: number;
+  grad: CanvasGradient | null;
+}
+
+const gradientCache: GradientCache = {
+  ctx: null,
+  curveTone: 'fps-good',
+  isLight: false,
+  padT: -1,
+  plotH: -1,
+  grad: null,
+};
+
 function getChartPalette(
   curveTone: FpsTone,
   lowTone: FpsTone,
   isLight: boolean,
 ): ChartPalette {
+  const key = `${curveTone}|${lowTone}|${isLight ? 1 : 0}`;
+  const cached = paletteCache.get(key);
+  if (cached) return cached;
   const curveRgb = getToneFillRgb(curveTone, isLight);
   const lowStroke = getToneStrokeColor(lowTone, isLight);
-  return {
+  const palette: ChartPalette = {
     grid: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.075)',
     axisText: isLight ? '#64748b' : 'rgba(203, 213, 225, 0.62)',
     curve: getToneStrokeColor(curveTone, isLight),
@@ -75,6 +99,38 @@ function getChartPalette(
     lowPillText: lowStroke,
     dotHalo: isLight ? 'rgba(255, 255, 255, 0.95)' : 'rgba(14, 18, 28, 0.95)',
   };
+  paletteCache.set(key, palette);
+  return palette;
+}
+
+function getFillGradient(
+  ctx: CanvasRenderingContext2D,
+  palette: ChartPalette,
+  curveTone: FpsTone,
+  isLight: boolean,
+  padT: number,
+  plotH: number,
+): CanvasGradient {
+  if (
+    gradientCache.ctx === ctx &&
+    gradientCache.grad &&
+    gradientCache.curveTone === curveTone &&
+    gradientCache.isLight === isLight &&
+    gradientCache.padT === padT &&
+    gradientCache.plotH === plotH
+  ) {
+    return gradientCache.grad;
+  }
+  const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+  grad.addColorStop(0, palette.fillTop);
+  grad.addColorStop(1, palette.fillBottom);
+  gradientCache.ctx = ctx;
+  gradientCache.curveTone = curveTone;
+  gradientCache.isLight = isLight;
+  gradientCache.padT = padT;
+  gradientCache.plotH = plotH;
+  gradientCache.grad = grad;
+  return grad;
 }
 
 function applyToneClass(el: HTMLElement | null, tone: FpsTone): void {
@@ -143,10 +199,13 @@ function drawFpsChart(
   ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'right';
-  const ticks = [0, Math.round(ceiling / 2), ceiling];
+  chartTicksScratch[0] = 0;
+  chartTicksScratch[1] = Math.round(ceiling / 2);
+  chartTicksScratch[2] = ceiling;
   ctx.setLineDash([]);
   ctx.lineWidth = 1;
-  for (const tickVal of ticks) {
+  for (let i = 0; i < 3; i++) {
+    const tickVal = chartTicksScratch[i];
     const y = Math.round(yForFps(tickVal)) + 0.5;
     ctx.strokeStyle = palette.grid;
     ctx.beginPath();
@@ -161,12 +220,9 @@ function drawFpsChart(
   // FPS curve + translucent area fill
   if (count > 0) {
     const safeCount = Math.min(count, points.length);
-    const xAt = (idx: number) =>
-      safeCount <= 1 ? padL + plotW : padL + (idx / (safeCount - 1)) * plotW;
+    const xScale = safeCount <= 1 ? 0 : plotW / (safeCount - 1);
 
-    const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-    grad.addColorStop(0, palette.fillTop);
-    grad.addColorStop(1, palette.fillBottom);
+    const grad = getFillGradient(ctx, palette, curveTone, isLight, padT, plotH);
 
     ctx.beginPath();
     if (safeCount === 1) {
@@ -174,9 +230,9 @@ function drawFpsChart(
       ctx.moveTo(padL, y0);
       ctx.lineTo(padL + plotW, y0);
     } else {
-      ctx.moveTo(xAt(0), yForFps(points[0]));
+      ctx.moveTo(padL, yForFps(points[0]));
       for (let i = 1; i < safeCount; i++) {
-        ctx.lineTo(xAt(i), yForFps(points[i]));
+        ctx.lineTo(padL + i * xScale, yForFps(points[i]));
       }
     }
     const lineEndX = padL + plotW;
@@ -192,9 +248,9 @@ function drawFpsChart(
       ctx.moveTo(padL, y0);
       ctx.lineTo(lineEndX, y0);
     } else {
-      ctx.moveTo(xAt(0), yForFps(points[0]));
+      ctx.moveTo(padL, yForFps(points[0]));
       for (let i = 1; i < safeCount; i++) {
-        ctx.lineTo(xAt(i), yForFps(points[i]));
+        ctx.lineTo(padL + i * xScale, yForFps(points[i]));
       }
     }
     ctx.strokeStyle = palette.curve;
@@ -218,7 +274,6 @@ function drawFpsChart(
   if (browserRefreshHz > 0) {
     const yRefresh = Math.max(padT + 1, Math.min(padT + plotH - 1, yForFps(browserRefreshHz)));
     const refreshColor = isLight ? 'rgba(2, 132, 199, 0.72)' : 'rgba(125, 211, 252, 0.74)';
-    ctx.save();
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = refreshColor;
     ctx.lineWidth = 1.05;
@@ -226,7 +281,7 @@ function drawFpsChart(
     ctx.moveTo(padL, yRefresh);
     ctx.lineTo(cssW - padR, yRefresh);
     ctx.stroke();
-    ctx.restore();
+    ctx.setLineDash([]);
 
     const rLabel = `${browserRefreshHz} Hz`;
     ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
@@ -258,7 +313,6 @@ function drawFpsChart(
   // Dashed horizontal 1% Low reference line + left-aligned label pill
   if (low1PctFps > 0) {
     const yLow = Math.max(padT + 1, Math.min(padT + plotH - 1, yForFps(low1PctFps)));
-    ctx.save();
     ctx.setLineDash([4, 3]);
     ctx.strokeStyle = palette.lowLine;
     ctx.lineWidth = 1.1;
@@ -266,7 +320,7 @@ function drawFpsChart(
     ctx.moveTo(padL, yLow);
     ctx.lineTo(cssW - padR, yLow);
     ctx.stroke();
-    ctx.restore();
+    ctx.setLineDash([]);
 
     const label = `1% Low ${low1PctFps}`;
     ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
@@ -342,10 +396,12 @@ const FpsMonitorBadgeInner: React.FC = () => {
 
     let lastMeasuredFps = INITIAL_FPS;
     let lastFps = INITIAL_FPS;
+    let lastAvgMs = 16.7;
+    let lastMaxMs = 16.7;
     let lastTone: FpsTone = 'fps-good';
     let lastTooltip = '';
-    let latestTooltip = '';
     let tooltipDirty = false;
+    let tooltipFocusedOrHovered = false;
 
     const activityState = createFpsMonitorActivityState(
       typeof document !== 'undefined' && document.hidden,
@@ -430,7 +486,6 @@ const FpsMonitorBadgeInner: React.FC = () => {
         }
         const idleFpsText = getUiText(langRef.current).fpsBadge;
         const tooltip = `${idleFpsText.idleTooltip(lastMeasuredFps)} · ${idleFpsText.clickHint}`;
-        latestTooltip = tooltip;
         tooltipDirty = false;
         if (tooltip !== lastTooltip) {
           lastTooltip = tooltip;
@@ -494,6 +549,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
 
         const { fps, avgMs, maxMs } = computeShortWindowMetrics(telemetry);
         lastMeasuredFps = fps;
+        lastAvgMs = avgMs;
+        lastMaxMs = maxMs;
         recordCurvePoint(telemetry, fps);
 
         const hitchActive = now - lastHitchTs <= 1200;
@@ -503,18 +560,17 @@ const FpsMonitorBadgeInner: React.FC = () => {
         const badgeEl = badgeRef.current;
         const toneChanged = tone !== lastTone;
         const fpsChanged = fps !== lastFps;
-        const nextTooltip = `${liveFpsText.avgMaxTooltip(
-          avgMs.toFixed(1),
-          maxMs.toFixed(1),
-        )} · ${liveFpsText.clickHint}`;
-        latestTooltip = nextTooltip;
         if (badgeEl) {
           if (toneChanged) {
             lastTone = tone;
             toneRef.current = tone;
             applyToneClass(badgeEl, tone);
           }
-          if (fpsChanged || toneChanged) {
+          if (tooltipFocusedOrHovered) {
+            const nextTooltip = `${liveFpsText.avgMaxTooltip(
+              avgMs.toFixed(1),
+              maxMs.toFixed(1),
+            )} · ${liveFpsText.clickHint}`;
             tooltipDirty = false;
             if (nextTooltip !== lastTooltip) {
               lastTooltip = nextTooltip;
@@ -572,17 +628,31 @@ const FpsMonitorBadgeInner: React.FC = () => {
     });
 
     const handleTooltipReveal = () => {
+      tooltipFocusedOrHovered = true;
       const badgeEl = badgeRef.current;
-      if (!badgeEl || !tooltipDirty || latestTooltip === lastTooltip) return;
+      if (!badgeEl || !tooltipDirty) return;
+      const liveFpsText = getUiText(langRef.current).fpsBadge;
+      const nextTooltip = `${liveFpsText.avgMaxTooltip(
+        lastAvgMs.toFixed(1),
+        lastMaxMs.toFixed(1),
+      )} · ${liveFpsText.clickHint}`;
       tooltipDirty = false;
-      lastTooltip = latestTooltip;
-      badgeEl.title = latestTooltip;
+      if (nextTooltip !== lastTooltip) {
+        lastTooltip = nextTooltip;
+        badgeEl.title = nextTooltip;
+      }
+    };
+
+    const handleTooltipHide = () => {
+      tooltipFocusedOrHovered = false;
     };
 
     const badgeEl = badgeRef.current;
     if (badgeEl && typeof badgeEl.addEventListener === 'function') {
       badgeEl.addEventListener('pointerenter', handleTooltipReveal);
       badgeEl.addEventListener('focus', handleTooltipReveal);
+      badgeEl.addEventListener('pointerleave', handleTooltipHide);
+      badgeEl.addEventListener('blur', handleTooltipHide);
     }
 
     window.addEventListener('pianovis:render-activity', handleRenderActivity);
@@ -602,6 +672,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
       if (badgeEl && typeof badgeEl.removeEventListener === 'function') {
         badgeEl.removeEventListener('pointerenter', handleTooltipReveal);
         badgeEl.removeEventListener('focus', handleTooltipReveal);
+        badgeEl.removeEventListener('pointerleave', handleTooltipHide);
+        badgeEl.removeEventListener('blur', handleTooltipHide);
       }
       window.removeEventListener('pianovis:render-activity', handleRenderActivity);
       if (typeof document !== 'undefined') {

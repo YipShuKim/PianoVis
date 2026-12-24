@@ -1403,11 +1403,15 @@ test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 b
     assert.equal(getBadgeText('n28'), 'A5');
     assert.equal(getBadgeText('n30'), 'D5');
     assert.equal(getBadgeText('n31'), 'F3');
-    // Bar 6 RH n30 (2.5 beats in 6/8) must split into 2 tied segments (n30__0 -> n30__1)
-    const n30Segs = container
-      .querySelectorAll('.sheet-note-seg')
-      .filter((s) => s.getAttribute('data-note-id') === 'n30');
-    assert.equal(n30Segs.length, 2, `Expected Bar 6 D5 (n30) to split into 2 tied segments, got ${n30Segs.length}`);
+    // Bar 6 RH n30 (2.5 beats in 6/8) must split into 2 tied segments (n30__0 -> n30__1);
+    // deduplicate by notehead X because chords straddling a 640px tile boundary render in adjacent tiles.
+    const n30SegXs = new Set(
+      container
+        .querySelectorAll('.sheet-note-seg')
+        .filter((s) => s.getAttribute('data-note-id') === 'n30')
+        .map((s) => s.querySelector('.sheet-note-head')?.getAttribute('cx')),
+    );
+    assert.equal(n30SegXs.size, 2, `Expected Bar 6 D5 (n30) to split into 2 tied segments, got ${n30SegXs.size}`);
 
     // Bar 7 RH (n33..35, n37..39) = C5, B4, A4, C5, B4, A4; Bar 8 RH (n41) = B4
     assert.deepEqual(

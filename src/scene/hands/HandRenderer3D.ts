@@ -75,6 +75,22 @@ function isDeepThumbWhitePitchClass(midi: number): boolean {
   return pc === 0 || pc === 4 || pc === 5 || pc === 11;
 }
 
+// Every point on a phalanx lies between its endpoints along X. Include all
+// four joints so a bent finger cannot hide a collision between its tips.
+function fingersSeparatedX(a: FingerChain, b: FingerChain, pad: number): boolean {
+  const ra = PHALANX_CAPSULE_R[a.finger], rb = PHALANX_CAPSULE_R[b.finger];
+  const gap = Math.max(ra[0], ra[1], ra[2]) + Math.max(rb[0], rb[1], rb[2]) + pad;
+  const a0 = a.lastJ0World.x, a1 = a.lastJ1World.x, a2 = a.lastJ2World.x, a3 = a.lastTipWorld.x;
+  const b0 = b.lastJ0World.x, b1 = b.lastJ1World.x, b2 = b.lastJ2World.x, b3 = b.lastTipWorld.x;
+  return Math.min(a0, a1, a2, a3) - Math.max(b0, b1, b2, b3) > gap ||
+    Math.min(b0, b1, b2, b3) - Math.max(a0, a1, a2, a3) > gap;
+}
+
+function clearanceHeight(p: THREE.Vector3, rx: number, rz: number, fx: number, fz: number): number {
+  const height = getKeySurfaceHeightAt(p.x, p.z, rx, rz);
+  return fx > 0 ? Math.max(getKeySurfaceHeightAt(p.x, p.z, rx, rz, fx, fz), height) : height;
+}
+
 export class HandRenderer3D {
   public readonly group = new THREE.Group();
   private readonly overlays: HandVisualOverlays;
@@ -101,6 +117,7 @@ export class HandRenderer3D {
   private readonly tmpJ2World = new THREE.Vector3();
   private readonly tmpSolvedTipLocal = new THREE.Vector3();
   private readonly tmpClearWorld = new THREE.Vector3();
+  private readonly tmpDeficits = { sT: 0, dT: 0, d2: 0, d1: 0 };
   private readonly tmpLeftIdleMargins: number[] = [0, 0, 0, 0, 0];
   private readonly tmpLeftDesiredPhis: number[] = [0, 0, 0, 0, 0];
   private readonly tmpRightIdleMargins: number[] = [0, 0, 0, 0, 0];
@@ -658,6 +675,7 @@ export class HandRenderer3D {
 
   private maxTwoHandPairPen(cA: FingerChain, cB: FingerChain): number {
     if (Math.abs(cA.lastTipWorld.x - cB.lastTipWorld.x) > 1.35 && Math.abs(cA.lastJ0World.x - cB.lastJ0World.x) > 1.35) return 0;
+    if (fingersSeparatedX(cA, cB, 0)) return 0;
     const rA = PHALANX_CAPSULE_R[cA.finger], rB = PHALANX_CAPSULE_R[cB.finger];
     let worst = 0;
     for (let sA = 0; sA < 3; sA++) {
@@ -675,6 +693,7 @@ export class HandRenderer3D {
 
   /** Single canonical intra-hand 3D capsule pair penetration probe. */
   private evalIntraPairPen(cA: FingerChain, cB: FingerChain, adj: boolean, pad = 0, includeS00 = false): number {
+    if (fingersSeparatedX(cA, cB, pad)) return 0;
     const lo = cA.finger < cB.finger ? cA : cB, hi = cA.finger < cB.finger ? cB : cA;
     const rA = PHALANX_CAPSULE_R[lo.finger], rB = PHALANX_CAPSULE_R[hi.finger];
     let pen = Math.max(
@@ -1076,6 +1095,18 @@ export class HandRenderer3D {
     }
   }
 
+  private liftTipToSurface(
+    rig: HandRig, finger: FingerNumber, tipLocal: THREE.Vector3, scaleX: number, invScaleX: number,
+    fX: number, fZ: number, extraMargin: number,
+  ): void {
+    this.localToWorld(rig, tipLocal, scaleX, this.tmpClearWorld);
+    const sY = getKeySurfaceHeightAt(this.tmpClearWorld.x, this.tmpClearWorld.z, FINGER_FOOTPRINT_RX[finger], FINGER_FOOTPRINT_RZ[finger], fX, fZ);
+    if (sY > 0 && this.tmpClearWorld.y < sY + FINGER_TIP_SKIN_RADIUS[finger] + extraMargin) {
+      this.tmpClearWorld.y = sY + FINGER_TIP_SKIN_RADIUS[finger] + extraMargin;
+      this.worldToLocal(rig, this.tmpClearWorld, invScaleX, tipLocal);
+    }
+  }
+
   private liftIdleTipLocalAboveKeys(
     rig: HandRig, finger: FingerNumber, tipLocal: THREE.Vector3, scaleX: number, invScaleX: number,
     hoverMargin: number, featherScale = 1, isReattack = false, allowStraightRescue = false,
@@ -1083,15 +1114,7 @@ export class HandRenderer3D {
     const fX = isReattack ? 0 : IDLE_FEATHER_X * featherScale;
     const fZ = isReattack ? 0 : IDLE_FEATHER_Z * featherScale;
     const extraMargin = isReattack ? 0.006 : hoverMargin;
-    const liftTip = () => {
-      this.localToWorld(rig, tipLocal, scaleX, this.tmpClearWorld);
-      const sY = getKeySurfaceHeightAt(this.tmpClearWorld.x, this.tmpClearWorld.z, FINGER_FOOTPRINT_RX[finger], FINGER_FOOTPRINT_RZ[finger], fX, fZ);
-      if (sY > 0 && this.tmpClearWorld.y < sY + FINGER_TIP_SKIN_RADIUS[finger] + extraMargin) {
-        this.tmpClearWorld.y = sY + FINGER_TIP_SKIN_RADIUS[finger] + extraMargin;
-        this.worldToLocal(rig, this.tmpClearWorld, invScaleX, tipLocal);
-      }
-    };
-    liftTip();
+    this.liftTipToSurface(rig, finger, tipLocal, scaleX, invScaleX, fX, fZ, extraMargin);
 
     const chain = rig.chains[finger - 1];
     if (!chain || chain.isThumb || isReattack || allowStraightRescue) return;
@@ -1109,7 +1132,7 @@ export class HandRenderer3D {
       const minY = j0.y + THREE.MathUtils.lerp(-0.008, 0.0065, deepT);
       if (deepT > 0 && tipLocal.y < minY) { tipLocal.y = minY; dy = tipLocal.y - j0.y; zAdjusted = true; }
     }
-    const backMax = Math.max(minFloor, Math.hypot(dx, dy, availDz));
+    const backMax = zAdjusted ? Math.max(minFloor, Math.hypot(dx, dy, availDz)) : rawBackMax;
     const minArch = Math.min(baseMin, backMax), maxArch = Math.min(totalL * 0.885, backMax);
     const dist = Math.hypot(dx, dy, dz);
     if (dist < minArch || dist > maxArch) {
@@ -1121,33 +1144,34 @@ export class HandRenderer3D {
         zAdjusted = true;
       }
     }
-    if (zAdjusted) liftTip();
+    if (zAdjusted) this.liftTipToSurface(rig, finger, tipLocal, scaleX, invScaleX, fX, fZ, extraMargin);
+  }
+
+  private queryDeficits(
+    f: FingerNumber, tW: THREE.Vector3, j2W: THREE.Vector3, j1W: THREE.Vector3,
+    tipM: number, jM: number, fX: number, fZ: number,
+  ) {
+    const rX = FINGER_FOOTPRINT_RX[f], rZ = FINGER_FOOTPRINT_RZ[f];
+    const sT = clearanceHeight(tW, rX, rZ, fX, fZ);
+    const s2 = clearanceHeight(j2W, rX, rZ * 0.75, fX, fZ);
+    const s1 = clearanceHeight(j1W, rX, rZ * 0.75, fX, fZ);
+    const out = this.tmpDeficits;
+    out.sT = sT;
+    out.dT = sT > 0 ? sT + FINGER_TIP_SKIN_RADIUS[f] + tipM - tW.y : 0;
+    out.d2 = s2 > 0 ? s2 + FINGER_J2_SKIN_RADIUS[f] + jM - j2W.y : 0;
+    out.d1 = s1 > 0 ? s1 + FINGER_J1_SKIN_RADIUS[f] + jM - j1W.y : 0;
+    return out;
   }
 
   private applyIdleFingerClearance(
     rig: HandRig, chain: FingerChain, desiredPhi: number, scaleX: number, invScaleX: number,
     hoverMargin: number, maxSplayOverride?: number, featherScale = 1, allowStraightRescue = false,
   ): void {
-    const f = chain.finger, rX = FINGER_FOOTPRINT_RX[f], rZ = FINGER_FOOTPRINT_RZ[f];
+    const f = chain.finger;
     const j0 = chain.restPosAligned[0];
     const totalL = chain.lengths[0] + chain.lengths[1] + chain.lengths[2];
     this.localToWorld(rig, j0, scaleX, this.tmpClearWorld);
     const availDzLocal = Math.max(0.01, (this.tmpClearWorld.z - (KEY_BACK_Z + 0.04)) * INV_HAND_SCALE);
-
-    const queryDeficits = (
-      tW: THREE.Vector3, j2W: THREE.Vector3, j1W: THREE.Vector3,
-      tipM: number, jM: number, fX: number, fZ: number,
-    ) => {
-      const surf = (w: THREE.Vector3, rz: number) =>
-        fX > 0 ? Math.max(getKeySurfaceHeightAt(w.x, w.z, rX, rz, fX, fZ), getKeySurfaceHeightAt(w.x, w.z, rX, rz)) : getKeySurfaceHeightAt(w.x, w.z, rX, rz);
-      const sT = surf(tW, rZ), s2 = surf(j2W, rZ * 0.75), s1 = surf(j1W, rZ * 0.75);
-      return {
-        sT,
-        dT: sT > 0 ? sT + FINGER_TIP_SKIN_RADIUS[f] + tipM - tW.y : 0,
-        d2: s2 > 0 ? s2 + FINGER_J2_SKIN_RADIUS[f] + jM - j2W.y : 0,
-        d1: s1 > 0 ? s1 + FINGER_J1_SKIN_RADIUS[f] + jM - j1W.y : 0,
-      };
-    };
 
     const relaxOverCurled = (reachFactor: number, phiTry: number, splayTry?: number): boolean => {
       const dxR = this.tmpSolvedTipLocal.x - j0.x, dyR = this.tmpSolvedTipLocal.y - j0.y;
@@ -1182,7 +1206,7 @@ export class HandRenderer3D {
       this.localToWorld(rig, this.tmpTip, scaleX, this.tmpTipWorld);
       this.localToWorld(rig, this.tmpJ2, scaleX, this.tmpJ2World);
       this.localToWorld(rig, this.tmpJ1, scaleX, this.tmpJ1World);
-      const { sT, dT, d2, d1 } = queryDeficits(this.tmpTipWorld, this.tmpJ2World, this.tmpJ1World, hoverMargin, IDLE_JOINT_MARGIN, fX, fZ);
+      const { sT, dT, d2, d1 } = this.queryDeficits(f, this.tmpTipWorld, this.tmpJ2World, this.tmpJ1World, hoverMargin, IDLE_JOINT_MARGIN, fX, fZ);
       const lift = Math.max(0, dT, d2 * 1.35, d1 * 1.8);
       if (lift <= 1e-4) break;
 
@@ -1222,7 +1246,7 @@ export class HandRenderer3D {
     if (chain.isActive) return;
 
     for (let sp = 0; sp < 5; sp++) {
-      const { sT, dT, d2, d1 } = queryDeficits(chain.lastTipWorld, chain.lastJ2World, chain.lastJ1World, 0.006, 0.006, 0, 0);
+      const { sT, dT, d2, d1 } = this.queryDeficits(f, chain.lastTipWorld, chain.lastJ2World, chain.lastJ1World, 0.006, 0.006, 0, 0);
       const needLift = Math.max(0, dT, d2 * 1.45, d1 * 2.0);
       if (needLift <= 1e-4) break;
       this.tmpTipWorld.copy(chain.lastTipWorld);
@@ -1253,7 +1277,7 @@ export class HandRenderer3D {
       this.tmpSolvedTipLocal.set(svX, svY, svZ);
       if (relaxOverCurled(0.875, Math.min(desiredPhi, 26), maxSplayOverride ?? ACTIVE_MAX_SPLAY_RAD[f])) {
         this.cacheChainWorldJoints(rig, chain, scaleX);
-        const { dT, d2, d1 } = queryDeficits(chain.lastTipWorld, chain.lastJ2World, chain.lastJ1World, 0.002, 0.002, 0, 0);
+        const { dT, d2, d1 } = this.queryDeficits(f, chain.lastTipWorld, chain.lastJ2World, chain.lastJ1World, 0.002, 0.002, 0, 0);
         if (dT > 0 || d2 > 0 || d1 > 0) {
           this.tmpSolvedTipLocal.set(svX, svY, svZ);
           this.solveFingerChain(rig, chain, this.tmpSolvedTipLocal, desiredPhi, maxSplayOverride ?? ACTIVE_MAX_SPLAY_RAD[f]);

@@ -380,8 +380,8 @@ const KEY_VERTEX_SHADER = /* glsl */ `
 
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
-  varying vec3 vDiffuseColor;
-  varying vec3 vEmissive;
+  flat varying vec3 vDiffuseColor;
+  flat varying vec3 vEmissive;
   varying float vFogDepth;
 
   void main() {
@@ -424,8 +424,8 @@ const KEY_FRAGMENT_SHADER = /* glsl */ `
 
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
-  varying vec3 vDiffuseColor;
-  varying vec3 vEmissive;
+  flat varying vec3 vDiffuseColor;
+  flat varying vec3 vEmissive;
   varying float vFogDepth;
 
   void main() {

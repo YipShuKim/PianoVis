@@ -236,12 +236,13 @@ export class PianoSceneManager {
     this.container = container;
     this.callbacks = callbacks;
 
-    // Renderer (disable unused stencil buffer & cap DPR conservatively for stable high FPS)
+    // Renderer (disable unused stencil buffer & request high-performance GPU; let Three.js
+    // create the native WebGL2 context since ANGLE D3D11 stalls swapchain presentation on alpha:false)
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: false,
       stencil: false,
-      powerPreference: 'default',
+      powerPreference: 'high-performance',
     });
     const rect = container.getBoundingClientRect();
     const initW = Math.max(1, Math.floor(rect.width || window.innerWidth));

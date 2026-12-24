@@ -65,7 +65,7 @@ export interface SheetMusicViewProps {
 const WINDOW_BUCKET_PX = 640;
 const WINDOW_PAD_LEFT = 640;
 const WINDOW_PAD_RIGHT = 1120;
-const SCROLL_ANCHOR_STEP = 32;
+const SCROLL_ANCHOR_STEP = 512;
 
 const STEP = STAFF_STEP_PX; // px per diatonic step (line spacing = 10px)
 const TREBLE_TOP_Y = 62; // F5 (step 10)
@@ -461,40 +461,54 @@ interface SheetEngravedData {
   hasAnyCrossover: boolean;
 }
 
-interface SheetSvgContentProps {
+interface SheetSvgTileProps {
+  tileIdx: number;
   song: SongDefinition;
   engraved: SheetEngravedData;
-  winMinX: number;
-  winMaxX: number;
   sheetScale: number;
   handMode: HandPracticeMode;
   noteBadgeMode: NoteBadgeMode;
   showPedal: boolean;
   showDynamics: boolean;
   lang: AppLanguage;
+  onMountTile: (tileIdx: number, el: SVGSVGElement | null) => void;
 }
 
-const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
+const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
   ({
+    tileIdx,
     song,
     engraved,
-    winMinX,
-    winMaxX,
     sheetScale,
     handMode,
     noteBadgeMode,
     showPedal,
     showDynamics,
     lang,
+    onMountTile,
   }) => {
     const crossoverTag = getUiText(lang).sheet.crossoverTag;
+    const svgRef = useCallback(
+      (el: SVGSVGElement | null) => {
+        onMountTile(tileIdx, el);
+      },
+      [tileIdx, onMountTile],
+    );
 
-    const winWidth = Math.max(1, winMaxX - winMinX);
+    const safeScale = sheetScale > 0 ? sheetScale : 1;
+    const px0 = Math.round(tileIdx * WINDOW_BUCKET_PX * safeScale);
+    const px1 = Math.round(
+      Math.min(engraved.totalWidth, (tileIdx + 1) * WINDOW_BUCKET_PX) * safeScale,
+    );
+    const tileCssW = Math.max(1, px1 - px0);
+    const winMinX = px0 / safeScale;
+    const winMaxX = px1 / safeScale;
+    const winWidth = Math.max(1e-3, winMaxX - winMinX);
     const staffEndX = Math.min(winMaxX, engraved.totalWidth - RIGHT_PAD + 14);
     const staffStartX = Math.max(0, winMinX);
 
     const visibleBeatTicks = useMemo(
-      () => engraved.beatTicks.filter((tx) => tx >= winMinX && tx <= winMaxX),
+      () => engraved.beatTicks.filter((tx) => tx >= winMinX - 2 && tx <= winMaxX + 2),
       [engraved.beatTicks, winMinX, winMaxX],
     );
 
@@ -512,7 +526,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
       return song.pedalEvents.filter((p) => {
         const x1 = engraved.beatToX(p.startBeat);
         const x2 = engraved.beatToX(p.endBeat);
-        return x2 >= winMinX && x1 <= winMaxX;
+        return x2 >= winMinX - 8 && x1 <= winMaxX + 8;
       });
     }, [showPedal, song.pedalEvents, engraved, winMinX, winMaxX]);
 
@@ -533,7 +547,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
     const visibleCrossovers = useMemo(
       () =>
         engraved.crossovers.filter(
-          (cx) => Math.max(cx.x1, cx.x2) >= winMinX && Math.min(cx.x1, cx.x2) <= winMaxX,
+          (cx) => Math.max(cx.x1, cx.x2) >= winMinX - 16 && Math.min(cx.x1, cx.x2) <= winMaxX + 16,
         ),
       [engraved.crossovers, winMinX, winMaxX],
     );
@@ -541,7 +555,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
     const visibleTies = useMemo(
       () =>
         engraved.ties.filter(
-          (tie) => Math.max(tie.x1, tie.x2) >= winMinX && Math.min(tie.x1, tie.x2) <= winMaxX,
+          (tie) => Math.max(tie.x1, tie.x2) >= winMinX - 8 && Math.min(tie.x1, tie.x2) <= winMaxX + 8,
         ),
       [engraved.ties, winMinX, winMaxX],
     );
@@ -561,7 +575,7 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
 
     const { symbols, fontSize } = engraved.harmony;
     const visibleSymbols = useMemo(
-      () => symbols.filter((s) => s.x + s.width / 2 >= winMinX && s.x - s.width / 2 <= winMaxX),
+      () => symbols.filter((s) => s.x + s.width / 2 >= winMinX - 4 && s.x - s.width / 2 <= winMaxX + 4),
       [symbols, winMinX, winMaxX],
     );
 
@@ -570,11 +584,12 @@ const SheetSvgContent: React.FC<SheetSvgContentProps> = React.memo(
 
     return (
       <svg
-        className="sheet-svg-window"
-        width={winWidth * sheetScale}
-        height={engraved.svgHeight * sheetScale}
+        ref={svgRef}
+        className="sheet-svg-tile"
+        width={tileCssW}
+        height={engraved.svgHeight * safeScale}
         viewBox={`${winMinX} 0 ${winWidth} ${engraved.svgHeight}`}
-        style={{ left: `${winMinX * sheetScale}px` }}
+        style={{ left: `${px0}px` }}
       >
 
         {visibleSymbols.map(({ anchorId, hand, symbol, x, y, width }) => (
@@ -1147,16 +1162,38 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const programmaticScrollRef = useRef<number>(-1);
   const lastSubOffsetRef = useRef<number>(0);
 
-  // Imperative SVG active-note highlight lookup tables (rebuilt only on window/engraving change)
+  // Imperative SVG active-note highlight lookup tables (incrementally indexed per mounted tile)
+  const tileElsRef = useRef<Map<number, SVGSVGElement>>(new Map());
+  const tileIndexMapRef = useRef<
+    Map<
+      number,
+      {
+        segEntries: Array<[string, Element]>;
+        chordEntries: Array<[string, Element]>;
+        pedals: Array<{ el: Element; start: number; end: number; active: boolean }>;
+        dynamics: Array<{ el: Element; start: number; end: number; active: boolean }>;
+        harmonySymbols: Element[];
+      }
+    >
+  >(new Map());
+  const lastIndexSignatureRef = useRef<unknown>(null);
   const noteSegMapRef = useRef<Map<string, Element[]>>(new Map());
   const noteChordMapRef = useRef<Map<string, Element[]>>(new Map());
-  const activeSegElsRef = useRef<Set<Element>>(new Set());
-  const activeChordElsRef = useRef<Set<Element>>(new Set());
-  const lastActiveNoteIdsRef = useRef<Set<string>>(new Set());
+  const activeSegBufRef = useRef<[Set<Element>, Set<Element>]>([new Set(), new Set()]);
+  const activeChordBufRef = useRef<[Set<Element>, Set<Element>]>([new Set(), new Set()]);
+  const activeIdsBufRef = useRef<[Set<string>, Set<string>]>([new Set(), new Set()]);
+  const activeBufIdxRef = useRef<0 | 1>(0);
   const pedalItemsRef = useRef<Array<{ el: Element; start: number; end: number; active: boolean }>>([]);
   const dynamicItemsRef = useRef<Array<{ el: Element; start: number; end: number; active: boolean }>>([]);
   const lastTimeSigLabelRef = useRef<string>('');
   const lastBeatQuarterRef = useRef<number>(-1);
+  const hasPlayheadPxRef = useRef<boolean>(false);
+  const lastPlayheadPxRef = useRef<number>(0);
+
+  const handleMountTile = useCallback((tileIdx: number, el: SVGSVGElement | null) => {
+    if (el) tileElsRef.current.set(tileIdx, el);
+    else tileElsRef.current.delete(tileIdx);
+  }, []);
 
   const [viewportHeight, setViewportHeight] = useState<number>(280);
   const sheetScaleRef = useRef<number>(1);
@@ -1756,6 +1793,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     }
     vp.scrollLeft = anchored;
     scrollLeftRef.current = anchored;
+    hasPlayheadPxRef.current = false;
     syncWindowFromScrollLeft(anchored);
   }, [engraved, scaledHeaderWidth, scaledTotalWidth, sheetScale, snapshotRef, syncWindowFromScrollLeft]);
 
@@ -1774,20 +1812,29 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       rootMargin: `0px -1px 0px -${scaledHeaderWidth + 1}px`,
       threshold: 0.999,
     });
-    vp.querySelectorAll('.sheet-chord-symbol').forEach((node) => observer.observe(node));
+    for (const tileIdx of tileIndexMapRef.current.values()) {
+      for (let i = 0; i < tileIdx.harmonySymbols.length; i++) {
+        observer.observe(tileIdx.harmonySymbols[i]);
+      }
+    }
     return () => observer.disconnect();
   }, [engraved.harmony, windowState, scaledHeaderWidth]);
 
   // Imperatively apply active note, pedal, dynamic, and inline time signature updates
-  // directly onto SVG DOM nodes with zero React re-renders.
+  // directly onto SVG DOM nodes with zero React re-renders and zero per-note Set allocations.
   const applyActiveSnapshot = useCallback((snap: PlaybackSnapshot) => {
     const segMap = noteSegMapRef.current;
     const chordMap = noteChordMapRef.current;
-    const prevSegs = activeSegElsRef.current;
-    const prevChords = activeChordElsRef.current;
+    const curIdx = activeBufIdxRef.current;
+    const nextIdx: 0 | 1 = curIdx === 0 ? 1 : 0;
+    const prevIds = activeIdsBufRef.current[curIdx];
+    const nextIds = activeIdsBufRef.current[nextIdx];
+    const prevSegs = activeSegBufRef.current[curIdx];
+    const nextSegs = activeSegBufRef.current[nextIdx];
+    const prevChords = activeChordBufRef.current[curIdx];
+    const nextChords = activeChordBufRef.current[nextIdx];
 
     const notes = snap.activeNotes;
-    const prevIds = lastActiveNoteIdsRef.current;
     let idsChanged = notes.length !== prevIds.size;
     if (!idsChanged) {
       for (let i = 0; i < notes.length; i++) {
@@ -1799,7 +1846,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     }
 
     if (idsChanged) {
-      const nextIds = new Set<string>();
+      nextIds.clear();
       for (let i = 0; i < notes.length; i++) {
         nextIds.add(notes[i].id);
       }
@@ -1814,8 +1861,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         }
       }
       if (trulyChanged) {
-        const nextSegs = new Set<Element>();
-        const nextChords = new Set<Element>();
+        nextSegs.clear();
+        nextChords.clear();
         for (const id of nextIds) {
           const segs = segMap.get(id);
           if (segs) {
@@ -1840,9 +1887,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           if (!prevChords.has(el)) el.classList.add('is-active');
         }
 
-        activeSegElsRef.current = nextSegs;
-        activeChordElsRef.current = nextChords;
-        lastActiveNoteIdsRef.current = nextIds;
+        activeBufIdxRef.current = nextIdx;
       }
     }
 
@@ -1882,66 +1927,172 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     }
   }, [engraved]);
 
-  // Rebuild DOM lookup maps only when window/engraving/visibility changes
+  // Incrementally index ONLY newly mounted tiles and prune unmounted tiles (zero full-SVG querySelectorAll)
   useLayoutEffect(() => {
-    const vp = viewportRef.current;
-    const segMap = new Map<string, Element[]>();
-    const chordMap = new Map<string, Element[]>();
-    const pedals: Array<{ el: Element; start: number; end: number; active: boolean }> = [];
-    const dynamics: Array<{ el: Element; start: number; end: number; active: boolean }> = [];
+    const sigKey = `${sheetScale}|${settings.showPedal ? 1 : 0}|${settings.showDynamics ? 1 : 0}|${settings.handMode}|${settings.noteBadgeMode}`;
+    const cache = tileIndexMapRef.current;
+    const mounted = tileElsRef.current;
+    const segMap = noteSegMapRef.current;
+    const chordMap = noteChordMapRef.current;
 
-    if (vp) {
-      vp.querySelectorAll('.sheet-note-seg').forEach((el) => {
-        const id = el.getAttribute('data-note-id');
-        if (!id) return;
-        const list = segMap.get(id);
-        if (list) list.push(el);
-        else segMap.set(id, [el]);
-      });
+    const fullReset =
+      lastIndexSignatureRef.current !== null &&
+      (lastIndexSignatureRef.current as { engraved: unknown; sigKey: string }).engraved === engraved
+        ? (lastIndexSignatureRef.current as { engraved: unknown; sigKey: string }).sigKey !== sigKey
+        : lastIndexSignatureRef.current !== null;
+    lastIndexSignatureRef.current = { engraved, sigKey };
 
-      vp.querySelectorAll('.sheet-chord-group').forEach((el) => {
-        const raw = el.getAttribute('data-note-ids');
-        if (!raw) return;
-        const parts = raw.split(' ');
-        for (let i = 0; i < parts.length; i++) {
-          const id = parts[i];
-          if (!id) continue;
-          const list = chordMap.get(id);
-          if (list) list.push(el);
-          else chordMap.set(id, [el]);
+    let changed = fullReset;
+    if (fullReset) {
+      cache.clear();
+      segMap.clear();
+      chordMap.clear();
+      activeSegBufRef.current[0].clear();
+      activeSegBufRef.current[1].clear();
+      activeChordBufRef.current[0].clear();
+      activeChordBufRef.current[1].clear();
+      activeIdsBufRef.current[0].clear();
+      activeIdsBufRef.current[1].clear();
+      lastBeatQuarterRef.current = -1;
+    } else {
+      const curIdx = activeBufIdxRef.current;
+      const curSegs = activeSegBufRef.current[curIdx];
+      const curChords = activeChordBufRef.current[curIdx];
+      for (const [tileIdx, info] of cache) {
+        if (mounted.has(tileIdx)) continue;
+        changed = true;
+        for (let i = 0; i < info.segEntries.length; i++) {
+          const [id, el] = info.segEntries[i];
+          curSegs.delete(el);
+          const list = segMap.get(id);
+          if (list) {
+            const idx = list.indexOf(el);
+            if (idx >= 0) list.splice(idx, 1);
+            if (list.length === 0) segMap.delete(id);
+          }
         }
-      });
-
-      vp.querySelectorAll('.sheet-pedal-group').forEach((el) => {
-        pedals.push({
-          el,
-          start: Number(el.getAttribute('data-start') || 0),
-          end: Number(el.getAttribute('data-end') || 0),
-          active: false,
-        });
-      });
-
-      vp.querySelectorAll('.sheet-dynamic-mark').forEach((el) => {
-        dynamics.push({
-          el,
-          start: Number(el.getAttribute('data-start') || 0),
-          end: Number(el.getAttribute('data-end') || 0),
-          active: false,
-        });
-      });
+        for (let i = 0; i < info.chordEntries.length; i++) {
+          const [id, el] = info.chordEntries[i];
+          curChords.delete(el);
+          const list = chordMap.get(id);
+          if (list) {
+            const idx = list.indexOf(el);
+            if (idx >= 0) list.splice(idx, 1);
+            if (list.length === 0) chordMap.delete(id);
+          }
+        }
+        cache.delete(tileIdx);
+      }
     }
 
-    noteSegMapRef.current = segMap;
-    noteChordMapRef.current = chordMap;
-    pedalItemsRef.current = pedals;
-    dynamicItemsRef.current = dynamics;
-    activeSegElsRef.current = new Set();
-    activeChordElsRef.current = new Set();
-    lastActiveNoteIdsRef.current = new Set();
-    lastBeatQuarterRef.current = -1;
+    for (const [tileIdx, svgEl] of mounted) {
+      if (cache.has(tileIdx)) continue;
+      changed = true;
+      const segEntries: Array<[string, Element]> = [];
+      const chordEntries: Array<[string, Element]> = [];
+      const pedals: Array<{ el: Element; start: number; end: number; active: boolean }> = [];
+      const dynamics: Array<{ el: Element; start: number; end: number; active: boolean }> = [];
+      const harmonySymbols: Element[] = [];
 
-    applyActiveSnapshot(snapshotRef?.current ?? snapshotLatestRef.current);
-  }, [engraved, windowState, settings.showPedal, settings.showDynamics, settings.handMode, settings.noteBadgeMode, applyActiveSnapshot, snapshotRef]);
+      if (typeof svgEl.querySelectorAll === 'function') {
+        svgEl.querySelectorAll('.sheet-note-seg').forEach((el) => {
+          const id = el.getAttribute('data-note-id');
+          if (!id) return;
+          segEntries.push([id, el]);
+          const list = segMap.get(id);
+          if (list) list.push(el);
+          else segMap.set(id, [el]);
+        });
+
+        svgEl.querySelectorAll('.sheet-chord-group').forEach((el) => {
+          const raw = el.getAttribute('data-note-ids');
+          if (!raw) return;
+          const parts = raw.split(' ');
+          for (let i = 0; i < parts.length; i++) {
+            const id = parts[i];
+            if (!id) continue;
+            chordEntries.push([id, el]);
+            const list = chordMap.get(id);
+            if (list) list.push(el);
+            else chordMap.set(id, [el]);
+          }
+        });
+
+        if (settings.showPedal) {
+          svgEl.querySelectorAll('.sheet-pedal-group').forEach((el) => {
+            pedals.push({
+              el,
+              start: Number(el.getAttribute('data-start') || 0),
+              end: Number(el.getAttribute('data-end') || 0),
+              active: false,
+            });
+          });
+        }
+
+        if (settings.showDynamics) {
+          svgEl.querySelectorAll('.sheet-dynamic-mark').forEach((el) => {
+            dynamics.push({
+              el,
+              start: Number(el.getAttribute('data-start') || 0),
+              end: Number(el.getAttribute('data-end') || 0),
+              active: false,
+            });
+          });
+        }
+
+        if (engraved.harmony.bottom) {
+          svgEl.querySelectorAll('.sheet-chord-symbol').forEach((el) => {
+            harmonySymbols.push(el);
+          });
+        }
+      }
+
+      cache.set(tileIdx, { segEntries, chordEntries, pedals, dynamics, harmonySymbols });
+    }
+
+    if (changed) {
+      const nextPedals: Array<{ el: Element; start: number; end: number; active: boolean }> = [];
+      const nextDynamics: Array<{ el: Element; start: number; end: number; active: boolean }> = [];
+      for (const info of cache.values()) {
+        for (let i = 0; i < info.pedals.length; i++) nextPedals.push(info.pedals[i]);
+        for (let i = 0; i < info.dynamics.length; i++) nextDynamics.push(info.dynamics[i]);
+      }
+      pedalItemsRef.current = nextPedals;
+      dynamicItemsRef.current = nextDynamics;
+
+      // Immediately sync active classes onto newly mounted elements without tearing down existing highlights
+      const liveSnap = snapshotRef?.current ?? snapshotLatestRef.current;
+      const curIdx = activeBufIdxRef.current;
+      const curSegs = activeSegBufRef.current[curIdx];
+      const curChords = activeChordBufRef.current[curIdx];
+      const notes = liveSnap.activeNotes;
+      for (let i = 0; i < notes.length; i++) {
+        const id = notes[i].id;
+        const segs = segMap.get(id);
+        if (segs) {
+          for (let j = 0; j < segs.length; j++) {
+            const el = segs[j];
+            if (!curSegs.has(el)) {
+              curSegs.add(el);
+              el.classList.add('is-active');
+            }
+          }
+        }
+        const chords = chordMap.get(id);
+        if (chords) {
+          for (let j = 0; j < chords.length; j++) {
+            const el = chords[j];
+            if (!curChords.has(el)) {
+              curChords.add(el);
+              el.classList.add('is-active');
+            }
+          }
+        }
+      }
+      lastBeatQuarterRef.current = -1;
+      applyActiveSnapshot(liveSnap);
+    }
+  }, [engraved, windowState, sheetScale, settings.showPedal, settings.showDynamics, settings.handMode, settings.noteBadgeMode, applyActiveSnapshot, snapshotRef]);
 
   useEffect(() => {
     if (!activeUpdaterRef) return;
@@ -2126,7 +2277,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         scale,
       );
 
-      syncSheetPlayheadDom(playheadEl, scaledPx);
+      if (!hasPlayheadPxRef.current || Math.abs(scaledPx - lastPlayheadPxRef.current) > 0.001) {
+        if (syncSheetPlayheadDom(playheadEl, scaledPx)) {
+          hasPlayheadPxRef.current = true;
+          lastPlayheadPxRef.current = scaledPx;
+        }
+      }
 
       let keepAnimating = snap.isPlaying;
 
@@ -2241,6 +2397,15 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       windowState.widthBucket * WINDOW_BUCKET_PX +
       WINDOW_PAD_RIGHT,
   );
+  const firstTileIdx = Math.max(0, Math.floor(winMinX / WINDOW_BUCKET_PX));
+  const lastTileIdx = Math.max(
+    firstTileIdx,
+    Math.ceil(winMaxX / WINDOW_BUCKET_PX) - 1,
+  );
+  const visibleTileIndices: number[] = [];
+  for (let i = firstTileIdx; i <= lastTileIdx; i++) {
+    visibleTileIndices.push(i);
+  }
 
   const initialPlayheadX = computeSheetPlayheadPx(
     snapshot.currentBeat,
@@ -2540,18 +2705,21 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
               aria-hidden="true"
             />
 
-            <SheetSvgContent
-              song={song}
-              engraved={engraved}
-              winMinX={winMinX}
-              winMaxX={winMaxX}
-              sheetScale={sheetScale}
-              handMode={settings.handMode}
-              noteBadgeMode={settings.noteBadgeMode}
-              showPedal={settings.showPedal}
-              showDynamics={settings.showDynamics}
-              lang={lang}
-            />
+            {visibleTileIndices.map((tileIdx) => (
+              <SheetSvgTile
+                key={tileIdx}
+                tileIdx={tileIdx}
+                song={song}
+                engraved={engraved}
+                sheetScale={sheetScale}
+                handMode={settings.handMode}
+                noteBadgeMode={settings.noteBadgeMode}
+                showPedal={settings.showPedal}
+                showDynamics={settings.showDynamics}
+                lang={lang}
+                onMountTile={handleMountTile}
+              />
+            ))}
           </div>
         </div>
       </div>

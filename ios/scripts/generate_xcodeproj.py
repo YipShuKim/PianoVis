@@ -370,7 +370,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
         '\t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";\n'
         '\t\t\t\tCODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;\n'
         '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
-        '\t\t\t\tCURRENT_PROJECT_VERSION = 1;\n'
+        '\t\t\t\tCURRENT_PROJECT_VERSION = 2;\n'
         '\t\t\t\tDEVELOPMENT_TEAM = W26WBSVK66;\n'
         '\t\t\t\tENABLE_DEBUG_DYLIB = NO;\n'
         '\t\t\t\tENABLE_PREVIEWS = NO;\n'
@@ -401,7 +401,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
     common_test_target_settings = (
         '\t\t\t\tBUNDLE_LOADER = "$(TEST_HOST)";\n'
         '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
-        '\t\t\t\tCURRENT_PROJECT_VERSION = 1;\n'
+        '\t\t\t\tCURRENT_PROJECT_VERSION = 2;\n'
         '\t\t\t\tDEVELOPMENT_TEAM = W26WBSVK66;\n'
         '\t\t\t\tENABLE_TESTABILITY = YES;\n'
         '\t\t\t\tGENERATE_INFOPLIST_FILE = YES;\n'

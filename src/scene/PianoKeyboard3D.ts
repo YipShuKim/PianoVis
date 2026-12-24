@@ -338,40 +338,64 @@ const RIPPLE_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 const FLOOR_VERTEX_SHADER = /* glsl */ `
-  varying vec3 vWorldPos;
-  varying float vFogDepth;
-
-  void main() {
-    vec4 worldPos = modelMatrix * vec4(position, 1.0);
-    vec4 mvPos = viewMatrix * worldPos;
-    vWorldPos = worldPos.xyz;
-    vFogDepth = -mvPos.z;
-    gl_Position = projectionMatrix * mvPos;
-  }
-`;
-
-const FLOOR_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uBaseColor;
   uniform vec3 uSpecColor;
   uniform float uShininess;
   uniform vec3 uFogColor;
   uniform float uFogDensity;
+  uniform float uExposure;
 
-  varying vec3 vWorldPos;
-  varying float vFogDepth;
+  varying vec3 vColor;
+
+  vec3 rrtAndOdtFit(vec3 v) {
+    vec3 a = v * (v + 0.0245786) - 0.000090537;
+    vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+    return a / b;
+  }
+
+  vec3 acesFilmic(vec3 color) {
+    const mat3 ACESInputMat = mat3(
+      vec3(0.59719, 0.07600, 0.02840),
+      vec3(0.35458, 0.90834, 0.13383),
+      vec3(0.04823, 0.01566, 0.83777)
+    );
+    const mat3 ACESOutputMat = mat3(
+      vec3(1.60475, -0.10208, -0.00327),
+      vec3(-0.53108, 1.10813, -0.07276),
+      vec3(-0.07367, -0.00605, 1.07602)
+    );
+    color *= uExposure / 0.6;
+    color = ACESInputMat * color;
+    color = rrtAndOdtFit(color);
+    color = ACESOutputMat * color;
+    return clamp(color, 0.0, 1.0);
+  }
 
   void main() {
-    vec3 viewDir = normalize(cameraPosition - vWorldPos);
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vec4 mvPos = viewMatrix * worldPos;
+    float fogDepth = -mvPos.z;
+
+    vec3 viewDir = normalize(cameraPosition - worldPos.xyz);
     // Analytical flat-plane (N = (0, 1, 0)) concert-hall key + rim specular sheen
     const vec3 keyDir = vec3(0.2007, 0.8027, 0.5619);
     vec3 halfKey = normalize(keyDir + viewDir);
     float spec = pow(max(halfKey.y, 0.0001), uShininess) * 0.45;
     vec3 col = uBaseColor + uSpecColor * spec;
-    float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+    float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * fogDepth * fogDepth);
     col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
-    gl_FragColor = vec4(col, 1.0);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+    col = acesFilmic(col);
+    vColor = mix(col * 12.92, pow(col, vec3(0.41666)) * 1.055 - 0.055, step(vec3(0.0031308), col));
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const FLOOR_FRAGMENT_SHADER = /* glsl */ `
+  /* colorspace-passthrough: srgb */
+  varying vec3 vColor;
+
+  void main() {
+    gl_FragColor = vec4(vColor, 1.0);
   }
 `;
 
@@ -716,79 +740,135 @@ export class PianoKeyboard3D {
   }
 
   private createWhiteKeyGeometry(): THREE.BufferGeometry {
-    const w = WHITE_KEY_WIDTH;
+    // Clean low-poly chamfered white key (12 tris vs 48 from ExtrudeGeometry):
+    // eliminates sub-pixel side/bottom/back bevel slivers that break Intel Xe MSAA MCS
+    // while keeping exact outer bounds, crisp front lip catchlight, and full 360° silhouette.
+    const hw = WHITE_KEY_WIDTH * 0.5;
     const d = WHITE_KEY_DEPTH;
     const h = WHITE_KEY_HEIGHT;
-    const bevel = 0.008;
+    const ch = 0.014; // subtle 45° front-top chamfer catching overhead concert key light
 
-    const shape = new THREE.Shape();
-    const r = 0.018; // subtle rounded front lip
-    shape.moveTo(0, -h + bevel);
-    shape.lineTo(0, -bevel);
-    shape.lineTo(d - r, -bevel);
-    shape.quadraticCurveTo(d, -bevel, d, -bevel - r);
-    shape.lineTo(d, -h + bevel);
-    shape.lineTo(0, -h + bevel);
+    const pos: number[] = [];
+    const norm: number[] = [];
+    const pushQuad = (
+      ax: number, ay: number, az: number,
+      bx: number, by: number, bz: number,
+      cx: number, cy: number, cz: number,
+      dx: number, dy: number, dz: number,
+      nx: number, ny: number, nz: number,
+    ) => {
+      pos.push(
+        ax, ay, az, bx, by, bz, cx, cy, cz,
+        ax, ay, az, cx, cy, cz, dx, dy, dz,
+      );
+      norm.push(
+        nx, ny, nz, nx, ny, nz, nx, ny, nz,
+        nx, ny, nz, nx, ny, nz, nx, ny, nz,
+      );
+    };
 
-    const extrudeDepth = Math.max(0.05, w - bevel * 2);
-    const rawGeom = new THREE.ExtrudeGeometry(shape, {
-      depth: extrudeDepth,
-      bevelEnabled: true,
-      bevelThickness: bevel,
-      bevelSize: bevel,
-      bevelSegments: 1,
-      curveSegments: 3,
-    });
+    // Top face (+Y)
+    pushQuad(-hw, 0, 0, -hw, 0, d - ch, hw, 0, d - ch, hw, 0, 0, 0, 1, 0);
+    // Front-top chamfer (+Y/+Z)
+    pushQuad(-hw, 0, d - ch, -hw, -ch, d, hw, -ch, d, hw, 0, d - ch, 0, 0.7071068, 0.7071068);
+    // Front face (+Z)
+    pushQuad(-hw, -ch, d, -hw, -h, d, hw, -h, d, hw, -ch, d, 0, 0, 1);
+    // Left vertical face (-X)
+    pushQuad(-hw, 0, 0, -hw, -h, 0, -hw, -h, d, -hw, -ch, d, -1, 0, 0);
+    // Upper-left chamfer corner fill (-X)
+    pos.push(-hw, 0, 0, -hw, -ch, d, -hw, 0, d - ch);
+    norm.push(-1, 0, 0, -1, 0, 0, -1, 0, 0);
+    // Right vertical face (+X)
+    pushQuad(hw, -ch, d, hw, -h, d, hw, -h, 0, hw, 0, 0, 1, 0, 0);
+    // Upper-right chamfer corner fill (+X)
+    pos.push(hw, 0, d - ch, hw, -ch, d, hw, 0, 0);
+    norm.push(1, 0, 0, 1, 0, 0, 1, 0, 0);
 
-    rawGeom.translate(0, 0, -extrudeDepth / 2);
-    rawGeom.rotateY(-Math.PI / 2);
-    rawGeom.computeVertexNormals();
-    const geom = cullHiddenFacesAndIndex(rawGeom, true, true);
-    rawGeom.dispose();
-    return geom;
+    const raw = new THREE.BufferGeometry();
+    raw.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    raw.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    const indexed = mergeVertices(raw, 1e-4);
+    raw.dispose();
+    return indexed;
   }
 
   private createBlackKeyGeometry(): THREE.BufferGeometry {
-    const w = BLACK_KEY_WIDTH;
+    // Clean Steinway tapered low-poly black key (12 tris vs 40 from ExtrudeGeometry):
+    // preserves exact upward taper (11%), front slope (0.13), and upper catchlight bevel
+    // without buried bottom/back/side slivers.
+    const hw = BLACK_KEY_WIDTH * 0.5;
+    const tw = hw * 0.89; // Steinway top-face taper
     const d = BLACK_KEY_DEPTH;
     const h = BLACK_KEY_HEIGHT + 0.04; // extend slightly below resting white key top so no gap on press
-    const bevel = 0.009;
     const frontSlope = 0.13;
+    // Matches original Steinway quadratic bevel shoulder (q0->q1: dy=-0.04095, dz=+0.05925, ~34.6° normal)
+    // so the upper-front black-key bevel catches the exact bright overhead silver specular highlight.
+    const midY = -0.04095;
+    const midZ = d - frontSlope * 0.5442;
+    const midW = hw * (1.0 - ((midY + h) / h) * 0.11);
 
-    const shape = new THREE.Shape();
-    shape.moveTo(0, -h + bevel);
-    shape.lineTo(0, -bevel);
-    shape.lineTo(d - frontSlope, -bevel);
-    shape.quadraticCurveTo(d - frontSlope * 0.55, -bevel, d - 0.01, -h * 0.72);
-    shape.lineTo(d, -h + bevel);
-    shape.lineTo(0, -h + bevel);
+    const pos: number[] = [];
+    const norm: number[] = [];
+    const pushQuad = (
+      ax: number, ay: number, az: number,
+      bx: number, by: number, bz: number,
+      cx: number, cy: number, cz: number,
+      dx: number, dy: number, dz: number,
+    ) => {
+      const ux = bx - ax, uy = by - ay, uz = bz - az;
+      const vx = cx - ax, vy = cy - ay, vz = cz - az;
+      let nx = uy * vz - uz * vy;
+      let ny = uz * vx - ux * vz;
+      let nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      pos.push(
+        ax, ay, az, bx, by, bz, cx, cy, cz,
+        ax, ay, az, cx, cy, cz, dx, dy, dz,
+      );
+      norm.push(
+        nx, ny, nz, nx, ny, nz, nx, ny, nz,
+        nx, ny, nz, nx, ny, nz, nx, ny, nz,
+      );
+    };
 
-    const extrudeDepth = Math.max(0.04, w - bevel * 2);
-    const rawGeom = new THREE.ExtrudeGeometry(shape, {
-      depth: extrudeDepth,
-      bevelEnabled: true,
-      bevelThickness: bevel,
-      bevelSize: bevel * 0.85,
-      bevelSegments: 1,
-      curveSegments: 2,
-    });
-
-    rawGeom.translate(0, 0, -extrudeDepth / 2);
-    rawGeom.rotateY(-Math.PI / 2);
-
-    // Subtle upward taper so top face is slightly narrower than base (Steinway look)
-    const pos = rawGeom.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const py = pos.getY(i);
-      const t = Math.max(0, Math.min(1, (py + h) / h));
-      const scaleX = 1.0 - t * 0.11;
-      pos.setX(i, pos.getX(i) * scaleX);
+    // Top face (+Y)
+    pushQuad(-tw, 0, 0, -tw, 0, d - frontSlope, tw, 0, d - frontSlope, tw, 0, 0);
+    // Upper-front catchlight chamfer
+    pushQuad(-tw, 0, d - frontSlope, -midW, midY, midZ, midW, midY, midZ, tw, 0, d - frontSlope);
+    // Sloped front face
+    pushQuad(-midW, midY, midZ, -hw, -h, d, hw, -h, d, midW, midY, midZ);
+    // Left tapered side (-X)
+    pushQuad(-tw, 0, 0, -hw, -h, 0, -hw, -h, d, -midW, midY, midZ);
+    // Upper-left triangle fill (-X)
+    {
+      const ux = -midW - -tw, uy = midY - 0, uz = midZ - 0;
+      const vx = -tw - -tw, vy = 0 - 0, vz = (d - frontSlope) - 0;
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      pos.push(-tw, 0, 0, -midW, midY, midZ, -tw, 0, d - frontSlope);
+      norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
     }
-    pos.needsUpdate = true;
-    rawGeom.computeVertexNormals();
-    const geom = cullHiddenFacesAndIndex(rawGeom, true, true);
-    rawGeom.dispose();
-    return geom;
+    // Right tapered side (+X)
+    pushQuad(midW, midY, midZ, hw, -h, d, hw, -h, 0, tw, 0, 0);
+    // Upper-right triangle fill (+X)
+    {
+      const ux = midW - tw, uy = midY - 0, uz = midZ - (d - frontSlope);
+      const vx = tw - tw, vy = 0 - 0, vz = 0 - (d - frontSlope);
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      pos.push(tw, 0, d - frontSlope, midW, midY, midZ, tw, 0, 0);
+      norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    }
+
+    const raw = new THREE.BufferGeometry();
+    raw.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    raw.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    const indexed = mergeVertices(raw, 1e-4);
+    raw.dispose();
+    return indexed;
   }
 
   private buildPianoBody(): void {
@@ -830,8 +910,10 @@ export class PianoKeyboard3D {
     const cheekW = 0.56;
     const fullBodyW = totalW + cheekW * 2 + 0.08;
 
-    // 1. Keybed base underneath keys
-    const bedGeo = new THREE.BoxGeometry(fullBodyW, 0.26, WHITE_KEY_DEPTH + 0.62);
+    // 1. Keybed base underneath keys (cull buried bottom face)
+    const rawBedGeo = new THREE.BoxGeometry(fullBodyW, 0.26, WHITE_KEY_DEPTH + 0.62);
+    const bedGeo = cullHiddenFacesAndIndex(rawBedGeo, true, false);
+    rawBedGeo.dispose();
     const bed = new THREE.Mesh(bedGeo, matteInnerMat);
     bed.position.set(0, -0.14, 0.04);
     // The keys cover most of the bed, which in turn covers the broad top of the apron.
@@ -1003,7 +1085,8 @@ export class PianoKeyboard3D {
     );
 
     // 7. Concert hall floor plane, last among opaque surfaces.
-    const floorGeo = new THREE.PlaneGeometry(60, 40);
+    // Vertex-lit on a modest 24x16 grid so fragment shader is 1 instruction across 4K pixels.
+    const floorGeo = new THREE.PlaneGeometry(60, 40, 24, 16);
     this.floorMat = new THREE.ShaderMaterial({
       uniforms: {
         uBaseColor: { value: new THREE.Color(0x070a12).multiplyScalar(1.35) },
@@ -1011,9 +1094,11 @@ export class PianoKeyboard3D {
         uShininess: { value: 44.0 },
         uFogColor: { value: new THREE.Color(0x090c14) },
         uFogDensity: { value: 0.017 },
+        uExposure: { value: 1.15 },
       },
       vertexShader: FLOOR_VERTEX_SHADER,
       fragmentShader: FLOOR_FRAGMENT_SHADER,
+      toneMapped: false,
       depthWrite: true,
       depthTest: true,
     });
@@ -1041,6 +1126,7 @@ export class PianoKeyboard3D {
       u.uShininess.value = 26.0;
       (u.uFogColor.value as THREE.Color).setHex(0xe6eaf2);
       u.uFogDensity.value = 0.013;
+      u.uExposure.value = 1.08;
       for (const km of [this.whiteKeyMat, this.blackKeyMat]) {
         const ku = km.uniforms;
         (ku.uHemiSkyColor.value as THREE.Color).setHex(0xffffff);
@@ -1065,6 +1151,7 @@ export class PianoKeyboard3D {
       u.uShininess.value = 44.0;
       (u.uFogColor.value as THREE.Color).setHex(0x090c14);
       u.uFogDensity.value = 0.017;
+      u.uExposure.value = 1.16;
       for (const km of [this.whiteKeyMat, this.blackKeyMat]) {
         const ku = km.uniforms;
         (ku.uHemiSkyColor.value as THREE.Color).setHex(0xd4e3f8);

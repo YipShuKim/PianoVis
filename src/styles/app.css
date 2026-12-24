@@ -2894,12 +2894,14 @@ input:focus-visible {
 }
 
 .sheet-svg-window,
-.sheet-svg-tile {
+.sheet-svg-tile,
+.sheet-canvas-tile,
+.sheet-active-overlay {
   position: absolute;
   top: 0;
   pointer-events: none;
   display: block;
-  contain: layout paint style;
+  contain: layout style paint;
 }
 
 /* Imperative active-note highlight states (zero React re-renders during playback) */

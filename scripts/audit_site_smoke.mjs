@@ -2250,7 +2250,7 @@ async function runWholeSiteChecks(opts) {
                 const ph = document.querySelector('.sheet-playhead');
                 const track = document.querySelector('.stage-sheet-pane .sheet-track');
                 if (!ph || !track) return null;
-                return track.querySelectorAll('.sheet-note-seg').length > 10 ? true : null;
+                return track.querySelectorAll('.sheet-note-seg').length > 10 || track.querySelectorAll('.sheet-canvas-tile').length > 0 ? true : null;
               }`,
               WAIT_TIMEOUT_MS,
               100,

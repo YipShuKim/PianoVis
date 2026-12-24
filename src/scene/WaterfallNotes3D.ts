@@ -78,6 +78,54 @@ function makeInstancedFromGeometry(base: THREE.BufferGeometry): THREE.InstancedB
   return inst;
 }
 
+function bakeAcesFilmicSrgbInPlace(data: Uint8ClampedArray, exposure: number): void {
+  const scale = exposure / 0.6;
+  const rrt = (v: number) =>
+    (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+  const toLinear = (u8: number) => {
+    const c = u8 / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  const toSrgb = (lin: number) => {
+    const c = lin <= 0 ? 0 : lin >= 1 ? 1 : lin;
+    const s = c < 0.0031308 ? c * 12.92 : Math.pow(c, 0.41666) * 1.055 - 0.055;
+    return Math.max(0, Math.min(255, Math.round(s * 255)));
+  };
+  for (let i = 0; i < data.length; i += 4) {
+    const r = toLinear(data[i]) * scale;
+    const g = toLinear(data[i + 1]) * scale;
+    const b = toLinear(data[i + 2]) * scale;
+    const ir = rrt(0.59719 * r + 0.35458 * g + 0.04823 * b);
+    const ig = rrt(0.07600 * r + 0.90834 * g + 0.01566 * b);
+    const ib = rrt(0.02840 * r + 0.13383 * g + 0.83777 * b);
+    data[i] = toSrgb(1.60475 * ir - 0.53108 * ig - 0.07367 * ib);
+    data[i + 1] = toSrgb(-0.10208 * ir + 1.10813 * ig - 0.00605 * ib);
+    data[i + 2] = toSrgb(-0.00327 * ir - 0.07276 * ig + 1.07602 * ib);
+  }
+}
+
+const BACKDROP_VERTEX_SHADER = /* glsl */ `
+  varying vec2 vUv;
+
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const BACKDROP_FRAGMENT_SHADER = /* glsl */ `
+  /* colorspace-passthrough: srgb */
+  uniform sampler2D uMap;
+  uniform float uVisibilityAlpha;
+
+  varying vec2 vUv;
+
+  void main() {
+    vec3 col = texture2D(uMap, vUv).rgb;
+    gl_FragColor = vec4(col, uVisibilityAlpha);
+  }
+`;
+
 const GRID_VERTEX_SHADER = /* glsl */ `
   attribute vec2 aLineData; // z, isMeasure (0 = beat, 1 = measure)
 
@@ -350,7 +398,7 @@ export class WaterfallNotes3D {
   private backdropCanvas!: HTMLCanvasElement;
   private backdropCtx: CanvasRenderingContext2D | null = null;
   private backdropTex!: THREE.CanvasTexture;
-  private backdropMat!: THREE.MeshBasicMaterial;
+  private backdropMat!: THREE.ShaderMaterial;
   private backdropMesh!: THREE.Mesh;
   private gridMat!: THREE.ShaderMaterial;
   private strikeRailMat!: THREE.MeshBasicMaterial;
@@ -433,10 +481,7 @@ export class WaterfallNotes3D {
   private lastUniformAlpha = -1;
   private pulsePhase = 0;
 
-  private readonly maxAnisotropy: number;
-
-  constructor(maxAnisotropy = 16) {
-    this.maxAnisotropy = Math.max(1, maxAnisotropy);
+  constructor(_maxAnisotropy = 16) {
     this.group.name = 'WaterfallNotes3D';
 
     // Anchor flush 0.01 above the low-profile fallboard top (y = 0.42) so 100% of every
@@ -513,6 +558,14 @@ export class WaterfallNotes3D {
       ctx.fillRect(x0, 0, pw, h);
     }
 
+    // Pre-apply exact ACES Filmic tonemapping + sRGB once on CPU so the 3.8M-pixel
+    // 4K runway fragment shader executes a single bilinear lookup with zero tone-map ALU.
+    if (typeof ctx.getImageData === 'function' && typeof ctx.putImageData === 'function') {
+      const img = ctx.getImageData(0, 0, w, h);
+      bakeAcesFilmicSrgbInPlace(img.data, isLight ? 1.08 : 1.16);
+      ctx.putImageData(img, 0, 0);
+    }
+
     this.backdropTex.needsUpdate = true;
   }
 
@@ -522,7 +575,7 @@ export class WaterfallNotes3D {
     const isLight = theme === 'light';
 
     this.paintRunwayBackdrop(theme);
-    this.backdropMat.opacity = this.visibilityAlpha;
+    this.backdropMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
     (this.barMat.uniforms.uHorizonColor.value as THREE.Color).setHex(isLight ? 0xe2e7f0 : 0x090c14);
 
     (this.gridMat.uniforms.uMeasureColor.value as THREE.Color).setHex(isLight ? 0x94a3b8 : 0xfef3c7);
@@ -636,20 +689,25 @@ export class WaterfallNotes3D {
   private buildRunwayBackdrop(): void {
     this.backdropCanvas = document.createElement('canvas');
     this.backdropCanvas.width = 1024;
-    this.backdropCanvas.height = 128;
+    this.backdropCanvas.height = 32;
     this.backdropCtx = this.backdropCanvas.getContext('2d');
     this.backdropTex = new THREE.CanvasTexture(this.backdropCanvas);
-    this.backdropTex.colorSpace = THREE.SRGBColorSpace;
-    this.backdropTex.generateMipmaps = true;
-    this.backdropTex.minFilter = THREE.LinearMipmapNearestFilter;
+    this.backdropTex.colorSpace = THREE.NoColorSpace;
+    this.backdropTex.generateMipmaps = false;
+    this.backdropTex.minFilter = THREE.LinearFilter;
     this.backdropTex.magFilter = THREE.LinearFilter;
-    this.backdropTex.anisotropy = Math.min(2, this.maxAnisotropy);
+    this.backdropTex.anisotropy = 1;
     this.paintRunwayBackdrop(this.currentTheme);
 
-    this.backdropMat = new THREE.MeshBasicMaterial({
-      map: this.backdropTex,
+    this.backdropMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: this.backdropTex },
+        uVisibilityAlpha: { value: 1.0 },
+      },
+      vertexShader: BACKDROP_VERTEX_SHADER,
+      fragmentShader: BACKDROP_FRAGMENT_SHADER,
       transparent: false,
-      opacity: 1.0,
+      toneMapped: false,
       depthWrite: true,
       depthTest: true,
       side: THREE.FrontSide,
@@ -1250,7 +1308,7 @@ export class WaterfallNotes3D {
         this.backdropMat.depthWrite = !fading;
         this.backdropMesh.renderOrder = fading ? 1 : 5;
       }
-      this.backdropMat.opacity = this.visibilityAlpha;
+      this.backdropMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.barMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.tipMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.badgeMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;

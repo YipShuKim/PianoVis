@@ -26,7 +26,11 @@ import {
   VisualizerSettings,
 } from '../types/piano';
 import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
-import { getUiText, isChineseLanguage, useAppPreferences } from '../i18n';
+import { getUiText, useAppPreferences } from '../i18n';
+import {
+  resolveLocalizedSongTitle,
+  useLocalizedCatalog,
+} from '../data/localizedCatalogLoader';
 import { PedalLyreWidget } from './PedalLyreWidget';
 import {
   beatToMeasureInfo,
@@ -402,16 +406,12 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   const isDefaultTempo = Math.abs(settings.tempoScale - 1) < 0.005;
 
-  const isZh = isChineseLanguage(lang);
+  const localizedCatalog = useLocalizedCatalog(lang, instrument);
   const prevTitle = playlist?.prevTrack
-    ? isZh
-      ? playlist.prevTrack.titleZh || playlist.prevTrack.titleEn
-      : playlist.prevTrack.titleEn || playlist.prevTrack.titleZh
+    ? resolveLocalizedSongTitle(playlist.prevTrack, lang, localizedCatalog)
     : undefined;
   const nextTitle = playlist?.nextTrack
-    ? isZh
-      ? playlist.nextTrack.titleZh || playlist.nextTrack.titleEn
-      : playlist.nextTrack.titleEn || playlist.nextTrack.titleZh
+    ? resolveLocalizedSongTitle(playlist.nextTrack, lang, localizedCatalog)
     : undefined;
   const playlistTotal = playlist?.state.orderedItems.length ?? 0;
   const playlistPos =

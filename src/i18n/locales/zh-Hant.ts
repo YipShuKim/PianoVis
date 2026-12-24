@@ -217,7 +217,7 @@ export const LOCALE_ZH_HANT: LocalePack = {
       viewModeAria: '視覺化模式切換',
       keyShort: '調號',
       timeShort: '拍號',
-      clefShort: '調號',
+      clefShort: '譜號',
       percussionLabel: '打擊樂',
       percussionTitle: '打擊樂中性譜號（無調號）',
       velocityLabel: '觸鍵力度',
@@ -489,7 +489,7 @@ export const LOCALE_ZH_HANT: LocalePack = {
     fpsBadge: {
       title: '即時渲染幀率',
       avgMaxTooltip: (avgMs, maxMs) => `平均幀耗時 ${avgMs}ms / 最大幀耗時 ${maxMs}ms`,
-      idleTooltip: (fps) => `最近實測 ${fps} FPS（靜止節能中）`,
+      idleTooltip: (fps) => `最近量測 ${fps} FPS（靜止節能中）`,
       ariaRate: (fps) => `目前幀率 ${fps} FPS`,
       ariaRateIdle: (fps) => `目前幀率 ${fps} FPS（靜止節能中）`,
       panelAria: '幀率曲線與 1% Low 統計',

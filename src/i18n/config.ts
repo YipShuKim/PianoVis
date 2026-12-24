@@ -1,5 +1,8 @@
 export const LANG_STORAGE_KEY = 'pianovis.lang.v1';
 
+export const UNIVERSAL_LANGUAGE_LABEL = 'Language';
+export const UNIVERSAL_LANGUAGE_TOOLTIP = 'Language · 语言 · 言語 · 언어';
+
 export const SUPPORTED_LANGUAGES = [
   'zh-Hans',
   'zh-Hant',
@@ -19,6 +22,7 @@ export type LanguageLike = AppLanguage | 'zh';
 export interface LanguageMeta {
   code: AppLanguage;
   nativeName: string;
+  internationalName: string;
   shortLabel: string;
   htmlLang: AppLanguage;
   collatorLocale: AppLanguage;
@@ -30,6 +34,7 @@ export const LANGUAGE_METADATA: readonly LanguageMeta[] = [
   {
     code: 'zh-Hans',
     nativeName: '简体中文',
+    internationalName: 'Simplified Chinese',
     shortLabel: '简体',
     htmlLang: 'zh-Hans',
     collatorLocale: 'zh-Hans',
@@ -39,6 +44,7 @@ export const LANGUAGE_METADATA: readonly LanguageMeta[] = [
   {
     code: 'zh-Hant',
     nativeName: '繁體中文',
+    internationalName: 'Traditional Chinese',
     shortLabel: '繁體',
     htmlLang: 'zh-Hant',
     collatorLocale: 'zh-Hant',
@@ -48,6 +54,7 @@ export const LANGUAGE_METADATA: readonly LanguageMeta[] = [
   {
     code: 'en',
     nativeName: 'English',
+    internationalName: 'English',
     shortLabel: 'EN',
     htmlLang: 'en',
     collatorLocale: 'en',
@@ -57,6 +64,7 @@ export const LANGUAGE_METADATA: readonly LanguageMeta[] = [
   {
     code: 'ja',
     nativeName: '日本語',
+    internationalName: 'Japanese',
     shortLabel: '日本語',
     htmlLang: 'ja',
     collatorLocale: 'ja',
@@ -66,6 +74,7 @@ export const LANGUAGE_METADATA: readonly LanguageMeta[] = [
   {
     code: 'ko',
     nativeName: '한국어',
+    internationalName: 'Korean',
     shortLabel: '한국어',
     htmlLang: 'ko',
     collatorLocale: 'ko',
@@ -75,6 +84,7 @@ export const LANGUAGE_METADATA: readonly LanguageMeta[] = [
   {
     code: 'fr',
     nativeName: 'Français',
+    internationalName: 'French',
     shortLabel: 'FR',
     htmlLang: 'fr',
     collatorLocale: 'fr',
@@ -84,6 +94,7 @@ export const LANGUAGE_METADATA: readonly LanguageMeta[] = [
   {
     code: 'de',
     nativeName: 'Deutsch',
+    internationalName: 'German',
     shortLabel: 'DE',
     htmlLang: 'de',
     collatorLocale: 'de',
@@ -93,6 +104,7 @@ export const LANGUAGE_METADATA: readonly LanguageMeta[] = [
   {
     code: 'es',
     nativeName: 'Español',
+    internationalName: 'Spanish',
     shortLabel: 'ES',
     htmlLang: 'es',
     collatorLocale: 'es',

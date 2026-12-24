@@ -23,6 +23,8 @@ import {
   type AppLanguage,
   type LanguageLike,
 } from '../i18n/config';
+import { formatKeySignatureShort } from './musicTheory';
+import type { LocalizedCatalogBundle } from '../data/localizedCatalogLoader';
 
 export type CategoryFilter = 'all' | SongCategory;
 export type GroupByMode = 'none' | 'category' | 'difficulty' | 'key' | 'artist';
@@ -254,17 +256,17 @@ const KEY_GROUP_LABELS: Readonly<
     { key: 'flat', title: 'Flat Keys (♭)', subtitle: 'Warm flat tonalities' },
   ],
   ja: [
-    { key: 'natural', title: '調号なし (C 長調 / a 短調)', subtitle: '白鍵中心で譜読みしやすい調性' },
+    { key: 'natural', title: '調号なし（ハ長調 / イ短調）', subtitle: '白鍵中心で譜読みしやすい調性' },
     { key: 'sharp', title: 'シャープ系 (♯)', subtitle: '明るく澄んだシャープの調' },
     { key: 'flat', title: 'フラット系 (♭)', subtitle: '柔らかく抒情的なフラットの調' },
   ],
   ko: [
-    { key: 'natural', title: '조표 없음 (C 장조 / a 단조)', subtitle: '흰 건반 중심의 읽기 쉬운 조성' },
+    { key: 'natural', title: '조표 없음 (다장조 / 가단조)', subtitle: '흰 건반 중심의 읽기 쉬운 조성' },
     { key: 'sharp', title: '올림표 조 (♯)', subtitle: '맑고 밝은 올림표 조성' },
     { key: 'flat', title: '내림표 조 (♭)', subtitle: '따뜻하고 서정적인 내림표 조성' },
   ],
   fr: [
-    { key: 'natural', title: 'Sans altérations (Do majeur / La mineur)', subtitle: 'Tonalité naturelle sur touches blanches' },
+    { key: 'natural', title: 'Sans altérations (do majeur / la mineur)', subtitle: 'Tonalité naturelle sur touches blanches' },
     { key: 'sharp', title: 'Tonalités avec dièses (♯)', subtitle: 'Tonalités lumineuses à dièses' },
     { key: 'flat', title: 'Tonalités avec bémols (♭)', subtitle: 'Tonalités chaleureuses à bémols' },
   ],
@@ -274,7 +276,7 @@ const KEY_GROUP_LABELS: Readonly<
     { key: 'flat', title: 'Be-Tonarten (♭)', subtitle: 'Warme Be-Tonarten' },
   ],
   es: [
-    { key: 'natural', title: 'Sin alteraciones (Do mayor / La menor)', subtitle: 'Tonalidad natural en teclas blancas' },
+    { key: 'natural', title: 'Sin alteraciones (do mayor / la menor)', subtitle: 'Tonalidad natural en teclas blancas' },
     { key: 'sharp', title: 'Tonalidades con sostenidos (♯)', subtitle: 'Tonalidades luminosas con sostenidos' },
     { key: 'flat', title: 'Tonalidades con bemoles (♭)', subtitle: 'Tonalidades cálidas con bemoles' },
   ],
@@ -435,11 +437,13 @@ function createPianoComparator(
   sortBy: SortByMode,
   playCounts: PlayCountsMap | undefined,
   lang: OrderingLang,
+  localizedCatalog?: LocalizedCatalogBundle | null,
 ): (a: SongCatalogEntry, b: SongCatalogEntry) => number {
   const resolvedLang = resolveAppLanguage(lang);
   const titleCollator = COLLATORS_BY_LANG[resolvedLang];
   const isZh = isChineseLanguage(resolvedLang);
-  const getTitle = (s: SongCatalogEntry) => (isZh ? s.titleZh : s.titleEn || s.titleZh);
+  const getTitle = (s: SongCatalogEntry) =>
+    localizedCatalog?.[s.id]?.t || (isZh ? s.titleZh : s.titleEn || s.titleZh);
 
   return (a, b) => {
     const ma = metaMap.get(a.id);
@@ -500,8 +504,10 @@ export function orderPianoCatalogEntries(
   playCounts: PlayCountsMap | undefined,
   lang: OrderingLang,
   metaMap?: Map<string, CatalogDerivedMeta>,
+  localizedCatalog?: LocalizedCatalogBundle | null,
 ): PianoOrderingResult {
   const resolvedMeta = metaMap ?? buildPianoCatalogMetaMap(entries);
+  const resolvedLang = resolveAppLanguage(lang);
   const {
     category: categoryFilter,
     groupBy,
@@ -517,8 +523,22 @@ export function orderPianoCatalogEntries(
   const hasQuery = queryVariants.length > 0;
   const matchesQuery = (entry: SongCatalogEntry) => {
     if (!hasQuery) return true;
-    const haystack = resolvedMeta.get(entry.id)?.haystack ?? '';
-    return queryVariants.some((v) => haystack.includes(v));
+    const baseHaystack = resolvedMeta.get(entry.id)?.haystack ?? '';
+    if (queryVariants.some((v) => baseHaystack.includes(v))) return true;
+    const loc = localizedCatalog?.[entry.id];
+    const localizedKey = formatKeySignatureShort(entry.keySignature, resolvedLang);
+    const extraHaystack = normalizeSearchText(
+      [
+        localizedKey,
+        loc?.t ?? '',
+        loc?.c ?? '',
+        loc?.o ?? '',
+        loc?.d ?? '',
+        ...(loc?.f ?? []),
+        loc?.g ?? '',
+      ].join(' '),
+    );
+    return queryVariants.some((v) => extraHaystack.includes(v));
   };
 
   const strict = entries.filter((entry) => {
@@ -558,7 +578,13 @@ export function orderPianoCatalogEntries(
     }
   }
 
-  const compareSongs = createPianoComparator(resolvedMeta, sortBy, playCounts, lang);
+  const compareSongs = createPianoComparator(
+    resolvedMeta,
+    sortBy,
+    playCounts,
+    lang,
+    localizedCatalog,
+  );
 
   if (groupBy === 'none') {
     const orderedSongs = filteredSongs.slice().sort(compareSongs);
@@ -570,7 +596,6 @@ export function orderPianoCatalogEntries(
     };
   }
 
-  const resolvedLang = resolveAppLanguage(lang);
   let sections: SongSection[];
   if (groupBy === 'category') {
     sections = CATEGORY_ORDER.map((cat) => ({
@@ -601,10 +626,17 @@ export function orderPianoCatalogEntries(
         const maxPop = Math.max(
           ...sortedItems.map((it) => resolvedMeta.get(it.id)?.popularity ?? 0),
         );
+        const locTitle =
+          sortedItems.map((it) => localizedCatalog?.[it.id]?.c).find(Boolean) ??
+          artist;
+        const firstComposer = sortedItems[0]?.composer;
         return {
           key: `artist-${artist}`,
-          title: artist,
-          subtitle: sortedItems[0]?.composer !== artist ? sortedItems[0]?.composer : undefined,
+          title: locTitle,
+          subtitle:
+            !localizedCatalog && firstComposer !== artist
+              ? firstComposer
+              : undefined,
           items: sortedItems,
           maxPop,
         };
@@ -653,7 +685,9 @@ export function orderAltCatalogEntries<T extends AltCatalogEntry>(
   filters: HomeFilterState,
   playCounts: PlayCountsMap | undefined,
   lang: OrderingLang,
+  localizedCatalog?: LocalizedCatalogBundle | null,
 ): T[] {
+  const resolvedLang = resolveAppLanguage(lang);
   const {
     category: categoryFilter,
     difficulty: difficultyFilter,
@@ -682,17 +716,36 @@ export function orderAltCatalogEntries<T extends AltCatalogEntry>(
     }
     if (variants.length > 0) {
       const grooveStyle = (entry as Partial<DrumSongCatalogEntry>).grooveStyle ?? '';
+      const loc = localizedCatalog?.[entry.id];
+      const localizedKey = formatKeySignatureShort(entry.keySignature, resolvedLang);
       const hay = normalizeSearchText(
-        `${entry.titleZh} ${entry.titleEn} ${entry.composer} ${entry.description} ${entry.techniqueFocus.join(' ')} ${entry.keySignature.labelZh} ${entry.keySignature.labelEn} ${grooveStyle}`,
+        [
+          entry.titleZh,
+          entry.titleEn,
+          entry.composer,
+          entry.description,
+          entry.techniqueFocus.join(' '),
+          entry.keySignature.labelZh,
+          entry.keySignature.labelEn,
+          localizedKey,
+          grooveStyle,
+          loc?.t ?? '',
+          loc?.c ?? '',
+          loc?.o ?? '',
+          loc?.d ?? '',
+          ...(loc?.f ?? []),
+          loc?.g ?? '',
+        ].join(' '),
       );
       if (!variants.some((v) => hay.includes(v))) return false;
     }
     return true;
   });
 
-  const resolvedLang = resolveAppLanguage(lang);
   const collator = COLLATORS_BY_LANG[resolvedLang];
   const isZh = isChineseLanguage(resolvedLang);
+  const getTitle = (s: T) =>
+    localizedCatalog?.[s.id]?.t || (isZh ? s.titleZh : s.titleEn || s.titleZh);
   return filtered.slice().sort((a, b) => {
     if (sortBy === 'difficulty-asc') return a.difficulty - b.difficulty;
     if (sortBy === 'difficulty-desc') return b.difficulty - a.difficulty;
@@ -704,10 +757,7 @@ export function orderAltCatalogEntries<T extends AltCatalogEntry>(
     }
     if (sortBy === 'bpm-desc') return b.bpm - a.bpm;
     if (sortBy === 'title') {
-      return collator.compare(
-        isZh ? a.titleZh : a.titleEn || a.titleZh,
-        isZh ? b.titleZh : b.titleEn || b.titleZh,
-      );
+      return collator.compare(getTitle(a), getTitle(b));
     }
     const recA = playCounts?.[a.id];
     const recB = playCounts?.[b.id];
@@ -724,10 +774,7 @@ export function orderAltCatalogEntries<T extends AltCatalogEntry>(
       countB - countA ||
       lastB - lastA ||
       a.difficulty - b.difficulty ||
-      collator.compare(
-        isZh ? a.titleZh : a.titleEn || a.titleZh,
-        isZh ? b.titleZh : b.titleEn || b.titleZh,
-      )
+      collator.compare(getTitle(a), getTitle(b))
     );
   });
 }

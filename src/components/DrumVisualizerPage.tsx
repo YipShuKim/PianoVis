@@ -50,7 +50,12 @@ import {
   isChineseLanguage,
   useAppPreferences,
 } from '../i18n';
-import { formatComposerForLang } from '../data/songMetaEnLoader';
+import {
+  getCachedLocalizedCatalog,
+  resolveLocalizedSongComposer,
+  resolveLocalizedSongTitle,
+  useLocalizedCatalog,
+} from '../data/localizedCatalogLoader';
 import { useDrumMetaEn } from '../data/drums/drumMetaEnLoader';
 import {
   dynamicToLabel,
@@ -783,14 +788,14 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
         mediaJumped ||
         (snap.isPlaying && nowMs - lastMediaPushMs >= 10000);
       if (shouldPushMedia) {
+        const cachedLoc = getCachedLocalizedCatalog(activeLang, 'drums');
         if (activeLang !== lastMediaLang) {
           lastMediaLang = activeLang;
-          const activeIsZh = isChineseLanguage(activeLang);
           const activeDt = getUiText(activeLang).drums;
-          cachedMediaTitle = activeIsZh ? song.titleZh : song.titleEn || song.titleZh;
-          cachedMediaArtist = formatComposerForLang(song.composer, activeLang);
           cachedMediaAlbum = `PianoVis · ${activeDt.instrumentDrums}`;
         }
+        cachedMediaTitle = resolveLocalizedSongTitle(song, activeLang, cachedLoc);
+        cachedMediaArtist = resolveLocalizedSongComposer(song.id, song.composer, activeLang, cachedLoc);
         lastMediaPlaying = snap.isPlaying;
         lastMediaCanStep = canStep;
         lastMediaDuration = snap.totalTimeSec;
@@ -1359,8 +1364,9 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     return settings.backingEnabled ? dt.backingOn : dt.backingOff;
   }, [hasBackingTrack, backingStatus, settings.backingEnabled, dt]);
 
-  const displaySongTitle = isZh ? song.titleZh : song.titleEn || song.titleZh;
-  const displayComposer = formatComposerForLang(song.composer, lang);
+  const localizedCatalog = useLocalizedCatalog(lang, 'drums');
+  const displaySongTitle = resolveLocalizedSongTitle(song, lang, localizedCatalog);
+  const displayComposer = resolveLocalizedSongComposer(song.id, song.composer, lang, localizedCatalog);
   const tempoMarkingText = useMemo(
     () => formatTempoMarking(song.tempoMarking, lang),
     [song.tempoMarking, lang],

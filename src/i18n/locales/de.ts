@@ -106,7 +106,7 @@ export const LOCALE_DE: LocalePack = {
       subtitle: '3D-Klavier-Visualisierer und Fingersatz-Training',
       pill3dKeys: '88-Tasten-3D-Klavier',
       pillHands: 'Natürlicher Fingersatz',
-      pillModes: 'Wasserfall / Notenblatt',
+      pillModes: 'Notenfall / Notenblatt',
       all: 'Alle',
       categoriesAria: 'Kategorien',
       groupingAria: 'Gruppierung',
@@ -206,7 +206,7 @@ export const LOCALE_DE: LocalePack = {
     },
     visualizer: {
       backToLibrary: 'Bibliothek',
-      modeWaterfall: 'Wasserfall',
+      modeWaterfall: 'Notenfall',
       modeSheet: 'Notenblatt',
       songInfo: 'Info',
       settings: 'Einstellungen',

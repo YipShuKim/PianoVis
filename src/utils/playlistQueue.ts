@@ -127,11 +127,11 @@ const KEY_FILTER_LABELS: Readonly<Record<AppLanguage, Readonly<Record<Exclude<Ke
   'zh-Hans': { natural: 'C / a 调', sharp: '升号调', flat: '降号调' },
   'zh-Hant': { natural: 'C / a 調', sharp: '升記號調', flat: '降記號調' },
   en: { natural: 'C / A Minor', sharp: 'Sharp Keys', flat: 'Flat Keys' },
-  ja: { natural: 'C / a 調', sharp: 'シャープ系', flat: 'フラット系' },
-  ko: { natural: 'C / a 조', sharp: '올림표 조', flat: '내림표 조' },
-  fr: { natural: 'Do / La mineur', sharp: 'Dièses', flat: 'Bémols' },
-  de: { natural: 'C / a-Moll', sharp: 'Kreuztonarten', flat: 'Be-Tonarten' },
-  es: { natural: 'Do / La menor', sharp: 'Sostenidos', flat: 'Bemoles' },
+  ja: { natural: 'ハ長調 / イ短調', sharp: 'シャープ系', flat: 'フラット系' },
+  ko: { natural: '다장조 / 가단조', sharp: '올림표 조', flat: '내림표 조' },
+  fr: { natural: 'do / la mineur', sharp: 'Dièses', flat: 'Bémols' },
+  de: { natural: 'C-Dur / a-Moll', sharp: 'Kreuztonarten', flat: 'Be-Tonarten' },
+  es: { natural: 'do / la menor', sharp: 'Sostenidos', flat: 'Bemoles' },
 };
 
 const SORT_LABELS: Readonly<Record<AppLanguage, Readonly<Record<Exclude<SortByMode, 'popular'>, string>>>> = {

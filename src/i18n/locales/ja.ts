@@ -5,7 +5,7 @@ export const LOCALE_JA: LocalePack = {
   categories: {
     piano: {
       labels: {
-        beginner: '入門・初級',
+        beginner: '入門',
         etude: '練習曲',
         classical: 'クラシック',
         modern: '現代ピアノ',
@@ -13,7 +13,7 @@ export const LOCALE_JA: LocalePack = {
         pop: 'ポップス',
       },
       badges: {
-        beginner: '初級',
+        beginner: '入門',
         etude: '練習曲',
         classical: 'クラシック',
         modern: '現代',
@@ -23,7 +23,7 @@ export const LOCALE_JA: LocalePack = {
     },
     violin: {
       labels: {
-        beginner: '入門・初級',
+        beginner: '入門',
         etude: '練習曲',
         classical: 'クラシック',
         modern: '現代曲',
@@ -31,7 +31,7 @@ export const LOCALE_JA: LocalePack = {
         pop: 'ポップス',
       },
       badges: {
-        beginner: '初級',
+        beginner: '入門',
         etude: '練習曲',
         classical: 'クラシック',
         modern: '現代',
@@ -41,7 +41,7 @@ export const LOCALE_JA: LocalePack = {
     },
     guitar: {
       labels: {
-        beginner: '入門・初級',
+        beginner: '入門',
         etude: '練習曲',
         classical: 'クラシック',
         modern: 'モダン・フィンガースタイル',
@@ -49,7 +49,7 @@ export const LOCALE_JA: LocalePack = {
         pop: 'ポップス',
       },
       badges: {
-        beginner: '初級',
+        beginner: '入門',
         etude: '練習曲',
         classical: 'クラシック',
         modern: 'ソロギター',
@@ -59,7 +59,7 @@ export const LOCALE_JA: LocalePack = {
     },
     drums: {
       labels: {
-        beginner: '入門・初級',
+        beginner: '入門',
         etude: 'ルーディメンツ',
         classical: 'クラシック',
         modern: 'ジャズ＆グルーヴ',
@@ -67,7 +67,7 @@ export const LOCALE_JA: LocalePack = {
         pop: 'ポップ＆ロック',
       },
       badges: {
-        beginner: '初級',
+        beginner: '入門',
         etude: '基礎',
         classical: 'クラシック',
         modern: 'グルーヴ',
@@ -93,8 +93,8 @@ export const LOCALE_JA: LocalePack = {
       crossover: '手の交差',
       handShift: 'ポジション移動',
       handShiftTitle: 'ポジション移動：丸囲みの指番号は手のポジション変更を示します',
-      sustainPedal: 'サスティンペダル',
-      unaCordaPedal: 'ウナコルダ',
+      sustainPedal: 'ダンパーペダル',
+      unaCordaPedal: 'ウナ・コルダ',
       sostenutoPedal: 'ソステヌート',
       off: 'オフ',
       resetView: '視点をリセット',
@@ -105,7 +105,7 @@ export const LOCALE_JA: LocalePack = {
       subtitle: '3Dピアノビジュアライザー＆運指練習',
       pill3dKeys: '88鍵 3Dピアノ',
       pillHands: '自然な運指',
-      pillModes: 'ウォーターフォール / 五線譜',
+      pillModes: 'ノーツ落下 / 五線譜',
       all: 'すべて',
       categoriesAria: 'カテゴリー',
       groupingAria: 'グループ分け',
@@ -175,7 +175,7 @@ export const LOCALE_JA: LocalePack = {
       },
       keyFilters: {
         all: 'すべての調',
-        natural: 'C / a',
+        natural: 'ハ / イ',
         sharp: 'シャープ系 (♯)',
         flat: 'フラット系 (♭)',
       },
@@ -205,7 +205,7 @@ export const LOCALE_JA: LocalePack = {
     },
     visualizer: {
       backToLibrary: 'ライブラリ',
-      modeWaterfall: 'ウォーターフォール',
+      modeWaterfall: 'ノーツ落下',
       modeSheet: '五線譜',
       songInfo: '楽曲情報',
       settings: '設定',
@@ -221,9 +221,9 @@ export const LOCALE_JA: LocalePack = {
       clefShort: '音部記号',
       percussionLabel: '打楽器',
       percussionTitle: '無音程打楽器譜',
-      velocityLabel: '強弱',
-      sustainShort: 'サスティン',
-      sustainTitleWithShift: 'サスティンペダル（Shiftキー長押し）',
+      velocityLabel: '打鍵の強さ',
+      sustainShort: 'ダンパー',
+      sustainTitleWithShift: 'ダンパーペダル（Shiftキー長押し）',
       freePlayHint: 'A–L 自由演奏 / Shift ペダル',
       stageLegendRh: '右手',
       stageLegendLh: '左手',
@@ -485,12 +485,12 @@ export const LOCALE_JA: LocalePack = {
     pedalWidget: {
       ariaLabel: 'ピアノ3本ペダル',
       unaCordaTop: '弱音',
-      unaCordaSub: 'ウナコルダ',
+      unaCordaSub: 'ウナ・コルダ',
       sostenutoTop: '保持',
       sostenutoSub: 'ソステヌート',
-      sustainTop: 'サスティン',
-      sustainSub: 'ダンパー',
-      sustainTitle: 'サスティン / ダンパーペダル',
+      sustainTop: 'ダンパー',
+      sustainSub: 'ペダル',
+      sustainTitle: 'ダンパーペダル（サスティン）',
     },
     fpsBadge: {
       title: 'リアルタイム描画 FPS',
@@ -540,8 +540,8 @@ export const LOCALE_JA: LocalePack = {
       fingerLabel: '指',
       openString: '開放弦',
       positionLabel: (pos) => `第${pos}ポジション`,
-      downBow: 'ダウン',
-      upBow: 'アップ',
+      downBow: '下げ弓',
+      upBow: '上げ弓',
       loopSetA: '区間A設定',
       loopSetB: '区間B設定',
       loopClear: 'A-Bリピート解除',
@@ -550,7 +550,7 @@ export const LOCALE_JA: LocalePack = {
       notationSectionTitle: '記譜と表現',
       ribbonAria: 'ヴァイオリン4弦初見ガイドリボン。横ドラッグまたはクリックで再生位置を移動',
       showBow: '弓を表示',
-      showBowDesc: 'ダウンボウ / アップボウの運弓と弦への接点をアニメーション表示',
+      showBowDesc: '下げ弓（⊓） / 上げ弓（∨）の運弓と弦への接点をアニメーション表示',
       showHands: '半透明3Dハンド',
       showHandsDesc: '弦を押さえる左手と弓を持つ右手の可動モデルを表示',
       showFingerMarkers: '押弦マーカー',
@@ -692,8 +692,8 @@ export const LOCALE_JA: LocalePack = {
       showNoteHighwayDesc: '4レーン四肢初見ガイドリボンと3D打撃キューを表示',
       showPieceLabels: 'キット名ラベル',
       showPieceLabelsDesc: '各ドラムやシンバル上に控えめなラベルを表示',
-      showSticking: '手順記号 (R/L)',
-      showStickingDesc: '音符やリボンの上に手足のR/L手順記号を表示',
+      showSticking: 'スティッキング (R/L)',
+      showStickingDesc: '音符やリボンの上に手足の R/L スティッキングを表示',
       showDynamics: '強弱＆ゴーストノート',
       showDynamicsDesc: 'アクセント (>) と括弧付きゴーストノートを強調表示',
       highwaySpeed: 'ガイドスクロール速度',

@@ -648,6 +648,12 @@ const SIMP_TO_TRAD_MUSIC_MAP: ReadonlyArray<readonly [string, string]> = [
   ['大调', '大調'],
   ['小调', '小調'],
   ['充满', '充滿'],
+  ['庄', '莊'],
+  ['广', '廣'],
+  ['泼', '潑'],
+  ['欢', '歡'],
+  ['优', '優'],
+  ['轻', '輕'],
   ['带', '帶'],
   ['流动', '流動'],
   ['动', '動'],
@@ -657,7 +663,6 @@ const SIMP_TO_TRAD_MUSIC_MAP: ReadonlyArray<readonly [string, string]> = [
   ['缓', '緩'],
   ['极', '極'],
   ['严', '嚴'],
-  ['格', '格'],
   ['圆', '圓'],
   ['舞', '舞'],
   ['曲', '曲'],
@@ -669,6 +674,14 @@ const SIMP_TO_TRAD_MUSIC_MAP: ReadonlyArray<readonly [string, string]> = [
   ['表', '表'],
   ['情', '情'],
   ['过', '過'],
+  ['满', '滿'],
+  ['现', '現'],
+  ['续', '續'],
+  ['调', '調'],
+  ['乐', '樂'],
+  ['声', '聲'],
+  ['节', '節'],
+  ['激', '激'],
   ['拉格泰姆', '拉格泰姆'],
 ];
 
@@ -699,50 +712,107 @@ const PEDAL_LABELS_BY_LANG: Readonly<
     sustain: { short: 'Sustain', full: 'Sustain Pedal' },
   },
   ja: {
-    unaCorda: { short: 'ウナコルダ', full: 'ウナコルダペダル' },
+    unaCorda: { short: 'ウナ・コルダ', full: 'ウナ・コルダ（弱音ペダル）' },
     sostenuto: { short: 'ソステヌート', full: 'ソステヌートペダル' },
-    sustain: { short: 'サスティン', full: 'サスティンペダル' },
+    sustain: { short: 'ダンパー', full: 'ダンパーペダル' },
   },
   ko: {
     unaCorda: { short: '우나 코르다', full: '우나 코르다 페달' },
     sostenuto: { short: '소스테누토', full: '소스테누토 페달' },
-    sustain: { short: '서스테인', full: '서스테인 페달' },
+    sustain: { short: '댐퍼', full: '댐퍼(서스테인) 페달' },
   },
   fr: {
-    unaCorda: { short: 'Una Corda', full: 'Pédale Una Corda' },
-    sostenuto: { short: 'Sostenuto', full: 'Pédale Sostenuto' },
-    sustain: { short: 'Sustain', full: 'Pédale de sustain' },
+    unaCorda: { short: 'Una Corda', full: 'Pédale douce (Una Corda)' },
+    sostenuto: { short: 'Sostenuto', full: 'Pédale tonale (Sostenuto)' },
+    sustain: { short: 'Pédale forte', full: 'Pédale forte' },
   },
   de: {
-    unaCorda: { short: 'Una Corda', full: 'Una-Corda-Pedal' },
+    unaCorda: { short: 'Una Corda', full: 'Una-Corda-Pedal (Leisepedal)' },
     sostenuto: { short: 'Sostenuto', full: 'Sostenuto-Pedal' },
-    sustain: { short: 'Haltepedal', full: 'Haltepedal (Sustain)' },
+    sustain: { short: 'Haltepedal', full: 'Haltepedal (Dämpferpedal)' },
   },
   es: {
-    unaCorda: { short: 'Una Corda', full: 'Pedal Una Corda' },
-    sostenuto: { short: 'Sostenuto', full: 'Pedal Sostenuto' },
-    sustain: { short: 'Sustain', full: 'Pedal de sustain' },
+    unaCorda: { short: 'Una Corda', full: 'Pedal celeste (Una Corda)' },
+    sostenuto: { short: 'Sostenuto', full: 'Pedal tonal (Sostenuto)' },
+    sustain: { short: 'Resonancia', full: 'Pedal de resonancia' },
   },
 };
 
+const JA_TONIC_NAMES: Readonly<Record<string, string>> = {
+  C: 'ハ', 'C#': '嬰ハ', Db: '変ニ', D: 'ニ', 'D#': '嬰ニ', Eb: '変ホ',
+  E: 'ホ', F: 'ヘ', 'F#': '嬰ヘ', Gb: '変ト', G: 'ト', 'G#': '嬰ト',
+  Ab: '変イ', A: 'イ', 'A#': '嬰イ', Bb: '変ロ', B: 'ロ',
+  Cb: '変ハ', 'B#': '嬰ロ', 'E#': '嬰ホ', Fb: '変ヘ',
+};
+
+const KO_TONIC_NAMES: Readonly<Record<string, string>> = {
+  C: '다', 'C#': '올림다', Db: '내림라', D: '라', 'D#': '올림라', Eb: '내림마',
+  E: '마', F: '바', 'F#': '올림바', Gb: '내림사', G: '사', 'G#': '올림사',
+  Ab: '내림가', A: '가', 'A#': '올림가', Bb: '내림나', B: '나',
+  Cb: '내림다', 'B#': '올림나', 'E#': '올림마', Fb: '내림바',
+};
+
+const FR_TONIC_NAMES: Readonly<Record<string, string>> = {
+  C: 'do', 'C#': 'do dièse', Db: 'ré bémol', D: 'ré', 'D#': 'ré dièse', Eb: 'mi bémol',
+  E: 'mi', F: 'fa', 'F#': 'fa dièse', Gb: 'sol bémol', G: 'sol', 'G#': 'sol dièse',
+  Ab: 'la bémol', A: 'la', 'A#': 'la dièse', Bb: 'si bémol', B: 'si',
+  Cb: 'do bémol', 'B#': 'si dièse', 'E#': 'mi dièse', Fb: 'fa bémol',
+};
+
+const DE_MAJOR_TONIC_NAMES: Readonly<Record<string, string>> = {
+  C: 'C', 'C#': 'Cis', Db: 'Des', D: 'D', 'D#': 'Dis', Eb: 'Es',
+  E: 'E', F: 'F', 'F#': 'Fis', Gb: 'Ges', G: 'G', 'G#': 'Gis',
+  Ab: 'As', A: 'A', 'A#': 'Ais', Bb: 'B', B: 'H',
+  Cb: 'Ces', 'B#': 'His', 'E#': 'Eis', Fb: 'Fes',
+};
+
+const DE_MINOR_TONIC_NAMES: Readonly<Record<string, string>> = {
+  C: 'c', 'C#': 'cis', Db: 'des', D: 'd', 'D#': 'dis', Eb: 'es',
+  E: 'e', F: 'f', 'F#': 'fis', Gb: 'ges', G: 'g', 'G#': 'gis',
+  Ab: 'as', A: 'a', 'A#': 'ais', Bb: 'b', B: 'h',
+  Cb: 'ces', 'B#': 'his', 'E#': 'eis', Fb: 'fes',
+};
+
+const ES_TONIC_NAMES: Readonly<Record<string, string>> = {
+  C: 'do', 'C#': 'do sostenido', Db: 're bemol', D: 're', 'D#': 're sostenido', Eb: 'mi bemol',
+  E: 'mi', F: 'fa', 'F#': 'fa sostenido', Gb: 'sol bemol', G: 'sol', 'G#': 'sol sostenido',
+  Ab: 'la bemol', A: 'la', 'A#': 'la sostenido', Bb: 'si bemol', B: 'si',
+  Cb: 'do bemol', 'B#': 'si sostenido', 'E#': 'mi sostenido', Fb: 'fa bemol',
+};
+
 function formatSingleKeyPart(raw: string, resolved: AppLanguage): string {
-  const m = raw.trim().match(/^([A-Ga-g][♯♭#b]?)\s*(Major|Minor)(\s*\([^)]*\))?$/i);
+  const m = raw.trim().match(/^([A-Ga-g])([♯♭#b]?)\s*(Major|Minor)(\s*\([^)]*\))?$/i);
   if (!m) return raw.trim();
-  const [, tonic, modeRaw, suffix = ''] = m;
+  const [, letterRaw, accRaw, modeRaw, suffix = ''] = m;
+  const letter = letterRaw.toUpperCase();
+  const acc = accRaw === '♯' ? '#' : accRaw === '♭' ? 'b' : accRaw;
+  const keyId = `${letter}${acc}`;
   const isMinor = modeRaw.toLowerCase() === 'minor';
   switch (resolved) {
-    case 'ja':
-      return `${tonic} ${isMinor ? '短調' : '長調'}${suffix}`;
-    case 'ko':
-      return `${tonic} ${isMinor ? '단조' : '장조'}${suffix}`;
-    case 'fr':
-      return `${tonic} ${isMinor ? 'mineur' : 'majeur'}${suffix}`;
-    case 'de':
-      return `${isMinor ? tonic.toLowerCase() : tonic.toUpperCase()}-${isMinor ? 'Moll' : 'Dur'}${suffix}`;
-    case 'es':
-      return `${tonic} ${isMinor ? 'menor' : 'mayor'}${suffix}`;
+    case 'ja': {
+      const note = JA_TONIC_NAMES[keyId] ?? keyId;
+      return `${note}${isMinor ? '短調' : '長調'}${suffix}`;
+    }
+    case 'ko': {
+      const note = KO_TONIC_NAMES[keyId] ?? keyId;
+      return `${note}${isMinor ? '단조' : '장조'}${suffix}`;
+    }
+    case 'fr': {
+      const note = FR_TONIC_NAMES[keyId] ?? keyId.toLowerCase();
+      return `${note} ${isMinor ? 'mineur' : 'majeur'}${suffix}`;
+    }
+    case 'de': {
+      const note = isMinor
+        ? DE_MINOR_TONIC_NAMES[keyId] ?? keyId.toLowerCase()
+        : DE_MAJOR_TONIC_NAMES[keyId] ?? keyId;
+      return `${note}-${isMinor ? 'Moll' : 'Dur'}${suffix}`;
+    }
+    case 'es': {
+      const note = ES_TONIC_NAMES[keyId] ?? keyId.toLowerCase();
+      return `${note} ${isMinor ? 'menor' : 'mayor'}${suffix}`;
+    }
     default:
-      return `${tonic} ${isMinor ? 'Minor' : 'Major'}${suffix}`;
+      return `${letter}${accRaw} ${isMinor ? 'Minor' : 'Major'}${suffix}`;
   }
 }
 

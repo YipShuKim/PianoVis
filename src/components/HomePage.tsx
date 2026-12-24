@@ -47,6 +47,10 @@ import { useViolinMetaEn } from '../data/violin/violinMetaEnLoader';
 import { useGuitarMetaEn } from '../data/guitar/guitarMetaEnLoader';
 import { useDrumMetaEn } from '../data/drums/drumMetaEnLoader';
 import {
+  useLocalizedCatalog,
+  type LocalizedSongCardMeta,
+} from '../data/localizedCatalogLoader';
+import {
   loadDrumPreviewPack,
   loadGuitarPreviewPack,
   loadViolinPreviewPack,
@@ -231,6 +235,7 @@ interface SongCardProps {
   aliasLine: string;
   lang: AppLanguage;
   enMeta?: SongEnglishMeta;
+  localizedMeta?: LocalizedSongCardMeta;
   playCount: number;
   isLoading: boolean;
   disabled: boolean;
@@ -238,7 +243,18 @@ interface SongCardProps {
 }
 
 const SongCard: React.FC<SongCardProps> = React.memo(
-  ({ entry, estSeconds, aliasLine, lang, enMeta, playCount, isLoading, disabled, onSelectSong }) => {
+  ({
+    entry,
+    estSeconds,
+    aliasLine,
+    lang,
+    enMeta,
+    localizedMeta,
+    playCount,
+    isLoading,
+    disabled,
+    onSelectSong,
+  }) => {
     const t = getUiText(lang);
     const isZh = isChineseLanguage(lang);
     const useEnMeta = usesEnglishSongMeta(lang);
@@ -247,20 +263,35 @@ const SongCard: React.FC<SongCardProps> = React.memo(
     const badgeLabel = getCategoryBadges(lang)[entry.category];
     const diffLabel = formatGradeLabel(entry.difficulty, lang, 'short');
     const tierColor = TIER_COLOR_BY_ID[getDifficultyTier(entry.difficulty)];
-    const primaryTitle = isZh ? entry.titleZh : entry.titleEn || entry.titleZh;
-    const secondaryTitle = isZh ? entry.titleEn : '';
-    const displayComposer = formatComposerForLang(entry.composer, lang);
-    const displayAliasLine = useEnMeta
-      ? enMeta?.catalogOpus && !CJK_RE.test(enMeta.catalogOpus)
-        ? enMeta.catalogOpus
-        : ''
-      : aliasLine;
-    const displayDesc = useEnMeta
-      ? enMeta?.description ?? (!CJK_RE.test(entry.description) ? entry.description : '')
-      : entry.description;
-    const displayFocus = useEnMeta
-      ? enMeta?.techniqueFocus ?? []
-      : entry.techniqueFocus;
+    const primaryTitle =
+      localizedMeta?.t || (isZh ? entry.titleZh : entry.titleEn || entry.titleZh);
+    const secondaryTitle =
+      entry.titleEn &&
+      (isZh ||
+        (Boolean(localizedMeta?.t) &&
+          localizedMeta!.t!.trim().toLowerCase() !==
+            entry.titleEn.trim().toLowerCase()))
+        ? entry.titleEn
+        : '';
+    const displayComposer =
+      localizedMeta?.c || formatComposerForLang(entry.composer, lang);
+    const displayAliasLine = localizedMeta
+      ? localizedMeta.o ?? ''
+      : useEnMeta
+        ? enMeta?.catalogOpus && !CJK_RE.test(enMeta.catalogOpus)
+          ? enMeta.catalogOpus
+          : ''
+        : aliasLine;
+    const displayDesc = localizedMeta?.d
+      ? localizedMeta.d
+      : useEnMeta
+        ? enMeta?.description ?? (!CJK_RE.test(entry.description) ? entry.description : '')
+        : entry.description;
+    const displayFocus = localizedMeta
+      ? localizedMeta.f ?? []
+      : useEnMeta
+        ? enMeta?.techniqueFocus ?? []
+        : entry.techniqueFocus;
 
     return (
       <button
@@ -377,6 +408,7 @@ interface ViolinSongCardProps {
   entry: ViolinSongCatalogEntry;
   previewNotes?: PreviewNote[];
   detailedIntroEn?: string;
+  localizedMeta?: LocalizedSongCardMeta;
   lang: AppLanguage;
   playCount: number;
   isLoading: boolean;
@@ -384,7 +416,16 @@ interface ViolinSongCardProps {
 }
 
 const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
-  ({ entry, previewNotes, detailedIntroEn, lang, playCount, isLoading, onSelect }) => {
+  ({
+    entry,
+    previewNotes,
+    detailedIntroEn,
+    localizedMeta,
+    lang,
+    playCount,
+    isLoading,
+    onSelect,
+  }) => {
     const t = getUiText(lang);
     const isZh = isChineseLanguage(lang);
     const useEnMeta = usesEnglishSongMeta(lang);
@@ -394,13 +435,24 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
     const badgeLabel = getViolinCategoryBadges(lang)[entry.category];
     const diffLabel = formatGradeLabel(entry.difficulty, lang, 'short');
     const tierColor = TIER_COLOR_BY_ID[getDifficultyTier(entry.difficulty)];
-    const primaryTitle = isZh ? entry.titleZh : entry.titleEn || entry.titleZh;
-    const secondaryTitle = isZh ? entry.titleEn : '';
-    const displayComposer = formatComposerForLang(entry.composer, lang);
+    const primaryTitle =
+      localizedMeta?.t || (isZh ? entry.titleZh : entry.titleEn || entry.titleZh);
+    const secondaryTitle =
+      entry.titleEn &&
+      (isZh ||
+        (Boolean(localizedMeta?.t) &&
+          localizedMeta!.t!.trim().toLowerCase() !==
+            entry.titleEn.trim().toLowerCase()))
+        ? entry.titleEn
+        : '';
+    const displayComposer =
+      localizedMeta?.c || formatComposerForLang(entry.composer, lang);
     const enIntro = detailedIntroEn ?? entry.detailedIntroEn ?? '';
-    const displayDesc = useEnMeta
-      ? enIntro.split('\n')[0] || entry.description
-      : entry.description;
+    const displayDesc = localizedMeta?.d
+      ? localizedMeta.d
+      : useEnMeta
+        ? enIntro.split('\n')[0] || (!CJK_RE.test(entry.description) ? entry.description : '')
+        : entry.description;
 
     const previewAdapter = useMemo(
       () =>
@@ -459,9 +511,11 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
         {(() => {
           const hasPoly = (entry.chordCount ?? 0) > 0 || (entry.maxPolyphony ?? 1) >= 2;
           const tags = uniqueTags(
-            useEnMeta
-              ? entry.techniqueFocus.filter((tag) => !CJK_RE.test(tag))
-              : entry.techniqueFocus,
+            localizedMeta
+              ? localizedMeta.f ?? []
+              : useEnMeta
+                ? entry.techniqueFocus.filter((tag) => !CJK_RE.test(tag))
+                : entry.techniqueFocus,
           );
           if (!hasPoly && tags.length === 0) return null;
           return (
@@ -531,6 +585,7 @@ interface GuitarSongCardProps {
   entry: GuitarSongCatalogEntry;
   previewNotes?: PreviewNote[];
   detailedIntroEn?: string;
+  localizedMeta?: LocalizedSongCardMeta;
   lang: AppLanguage;
   playCount: number;
   isLoading: boolean;
@@ -538,7 +593,16 @@ interface GuitarSongCardProps {
 }
 
 const GuitarSongCard: React.FC<GuitarSongCardProps> = React.memo(
-  ({ entry, previewNotes, detailedIntroEn, lang, playCount, isLoading, onSelect }) => {
+  ({
+    entry,
+    previewNotes,
+    detailedIntroEn,
+    localizedMeta,
+    lang,
+    playCount,
+    isLoading,
+    onSelect,
+  }) => {
     const t = getUiText(lang);
     const isZh = isChineseLanguage(lang);
     const useEnMeta = usesEnglishSongMeta(lang);
@@ -548,16 +612,29 @@ const GuitarSongCard: React.FC<GuitarSongCardProps> = React.memo(
     const badgeLabel = getGuitarCategoryBadges(lang)[entry.category];
     const diffLabel = formatGradeLabel(entry.difficulty, lang, 'short');
     const tierColor = TIER_COLOR_BY_ID[getDifficultyTier(entry.difficulty)];
-    const primaryTitle = isZh ? entry.titleZh : entry.titleEn || entry.titleZh;
-    const secondaryTitle = isZh ? entry.titleEn : '';
-    const displayComposer = formatComposerForLang(entry.composer, lang);
+    const primaryTitle =
+      localizedMeta?.t || (isZh ? entry.titleZh : entry.titleEn || entry.titleZh);
+    const secondaryTitle =
+      entry.titleEn &&
+      (isZh ||
+        (Boolean(localizedMeta?.t) &&
+          localizedMeta!.t!.trim().toLowerCase() !==
+            entry.titleEn.trim().toLowerCase()))
+        ? entry.titleEn
+        : '';
+    const displayComposer =
+      localizedMeta?.c || formatComposerForLang(entry.composer, lang);
     const enIntro = detailedIntroEn ?? entry.detailedIntroEn ?? '';
-    const displayDesc = useEnMeta
-      ? enIntro.split('\n')[0] || (!CJK_RE.test(entry.description) ? entry.description : '')
-      : entry.description;
-    const displayTags = useEnMeta
-      ? entry.techniqueFocus.filter((tag) => !CJK_RE.test(tag))
-      : entry.techniqueFocus;
+    const displayDesc = localizedMeta?.d
+      ? localizedMeta.d
+      : useEnMeta
+        ? enIntro.split('\n')[0] || (!CJK_RE.test(entry.description) ? entry.description : '')
+        : entry.description;
+    const displayTags = localizedMeta
+      ? localizedMeta.f ?? []
+      : useEnMeta
+        ? entry.techniqueFocus.filter((tag) => !CJK_RE.test(tag))
+        : entry.techniqueFocus;
     const hasBarreCue =
       entry.techniqueFocus.some((tag) => /横按|barre/i.test(tag)) ||
       (entry.maxPolyphony ?? 1) >= 5;
@@ -700,6 +777,7 @@ interface DrumSongCardProps {
   entry: DrumSongCatalogEntry;
   previewNotes?: PreviewNote[];
   detailedIntroEn?: string;
+  localizedMeta?: LocalizedSongCardMeta;
   lang: AppLanguage;
   playCount: number;
   isLoading: boolean;
@@ -707,7 +785,16 @@ interface DrumSongCardProps {
 }
 
 const DrumSongCard: React.FC<DrumSongCardProps> = React.memo(
-  ({ entry, previewNotes, detailedIntroEn, lang, playCount, isLoading, onSelect }) => {
+  ({
+    entry,
+    previewNotes,
+    detailedIntroEn,
+    localizedMeta,
+    lang,
+    playCount,
+    isLoading,
+    onSelect,
+  }) => {
     const t = getUiText(lang);
     const isZh = isChineseLanguage(lang);
     const useEnMeta = usesEnglishSongMeta(lang);
@@ -716,16 +803,30 @@ const DrumSongCard: React.FC<DrumSongCardProps> = React.memo(
     const badgeLabel = getDrumCategoryBadges(lang)[entry.category];
     const diffLabel = formatGradeLabel(entry.difficulty, lang, 'short');
     const tierColor = TIER_COLOR_BY_ID[getDifficultyTier(entry.difficulty)];
-    const primaryTitle = isZh ? entry.titleZh : entry.titleEn || entry.titleZh;
-    const secondaryTitle = isZh ? entry.titleEn : '';
-    const displayComposer = formatComposerForLang(entry.composer, lang);
+    const primaryTitle =
+      localizedMeta?.t || (isZh ? entry.titleZh : entry.titleEn || entry.titleZh);
+    const secondaryTitle =
+      entry.titleEn &&
+      (isZh ||
+        (Boolean(localizedMeta?.t) &&
+          localizedMeta!.t!.trim().toLowerCase() !==
+            entry.titleEn.trim().toLowerCase()))
+        ? entry.titleEn
+        : '';
+    const displayComposer =
+      localizedMeta?.c || formatComposerForLang(entry.composer, lang);
     const enIntro = detailedIntroEn ?? '';
-    const displayDesc = useEnMeta
-      ? enIntro.split('\n')[0] || (!CJK_RE.test(entry.description) ? entry.description : '')
-      : entry.description;
-    const displayTags = useEnMeta
-      ? entry.techniqueFocus.filter((tag) => !CJK_RE.test(tag))
-      : entry.techniqueFocus;
+    const displayDesc = localizedMeta?.d
+      ? localizedMeta.d
+      : useEnMeta
+        ? enIntro.split('\n')[0] || (!CJK_RE.test(entry.description) ? entry.description : '')
+        : entry.description;
+    const displayTags = localizedMeta
+      ? localizedMeta.f ?? []
+      : useEnMeta
+        ? entry.techniqueFocus.filter((tag) => !CJK_RE.test(tag))
+        : entry.techniqueFocus;
+    const displayGroove = localizedMeta?.g || entry.grooveStyle;
 
     const previewAdapter = useMemo(
       () =>
@@ -774,8 +875,8 @@ const DrumSongCard: React.FC<DrumSongCardProps> = React.memo(
               <Activity size={11} opacity={0.8} style={{ flexShrink: 0 }} />
               {entry.bpm} BPM · {tempoLabel}
             </span>
-            {entry.grooveStyle && (
-              <span className="drum-groove-badge">{entry.grooveStyle}</span>
+            {displayGroove && (
+              <span className="drum-groove-badge">{displayGroove}</span>
             )}
           </div>
 
@@ -944,6 +1045,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, [isDrums, drumPreviewMap]);
 
   const { lang, theme, toggleTheme } = useAppPreferences();
+  const localizedCatalog = useLocalizedCatalog(lang, instrument);
   const englishMetaMap = useEnglishSongMeta(isAltInstrument ? 'zh-Hans' : lang);
   const violinMetaEn = useViolinMetaEn(isViolin ? lang : 'zh-Hans');
   const guitarMetaEn = useGuitarMetaEn(isGuitar ? lang : 'zh-Hans');
@@ -1041,24 +1143,29 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const artistChipItems = useMemo(() => {
     if (!showArtistBar) return [];
-    const counts = new Map<string, { count: number; sampleComposer: string }>();
+    const counts = new Map<string, { count: number; sampleComposer: string; locLabel?: string }>();
     for (const entry of SONG_CATALOG) {
       if (entry.category !== categoryFilter) continue;
       const artist = entryMetaMap.get(entry.id)?.artist ?? extractDisplayArtist(entry.composer);
+      const locComposer = localizedCatalog?.[entry.id]?.c;
       const prev = counts.get(artist);
-      if (prev) prev.count += 1;
-      else counts.set(artist, { count: 1, sampleComposer: entry.composer });
+      if (prev) {
+        prev.count += 1;
+        if (!prev.locLabel && locComposer) prev.locLabel = locComposer;
+      } else {
+        counts.set(artist, { count: 1, sampleComposer: entry.composer, locLabel: locComposer });
+      }
     }
     const collator = COLLATORS_BY_LANG[lang];
     const isZh = isChineseLanguage(lang);
     return [...counts.entries()]
       .map(([name, info]) => ({
         name,
-        label: isZh ? name : formatComposerForLang(info.sampleComposer, lang),
+        label: info.locLabel || (isZh ? name : formatComposerForLang(info.sampleComposer, lang)),
         count: info.count,
       }))
       .sort((a, b) => b.count - a.count || collator.compare(a.label, b.label));
-  }, [entryMetaMap, categoryFilter, showArtistBar, lang]);
+  }, [entryMetaMap, categoryFilter, showArtistBar, lang, localizedCatalog]);
 
   // Measure whether artist chips exceed 2 rows (compact 24 + 6 + 24 = 54px) or
   // overflow horizontally on compact mobile collapsed row, and keep active chip visible.
@@ -1104,8 +1211,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         playCounts,
         lang,
         entryMetaMap,
+        localizedCatalog,
       ),
-    [activeFilters, playCounts, lang, entryMetaMap],
+    [activeFilters, playCounts, lang, entryMetaMap, localizedCatalog],
   );
   const {
     filteredSongs,
@@ -1236,19 +1344,25 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const altArtistChips = useMemo(() => {
     if (!isAltInstrument || !showArtistBar) return [];
-    const map = new Map<string, { name: string; label: string; count: number }>();
+    const map = new Map<string, { name: string; label: string; count: number; hasLoc?: boolean }>();
     for (const entry of altCatalogList) {
       if (entry.category !== categoryFilter) continue;
       const key = extractDisplayArtist(entry.composer);
       if (!key) continue;
+      const locComposer = localizedCatalog?.[entry.id]?.c;
       const existing = map.get(key);
       if (existing) {
         existing.count += 1;
+        if (!existing.hasLoc && locComposer) {
+          existing.label = locComposer;
+          existing.hasLoc = true;
+        }
       } else {
         map.set(key, {
           name: key,
-          label: formatComposerForLang(key, lang),
+          label: locComposer || formatComposerForLang(key, lang),
           count: 1,
+          hasLoc: Boolean(locComposer),
         });
       }
     }
@@ -1256,12 +1370,18 @@ export const HomePage: React.FC<HomePageProps> = ({
     return Array.from(map.values()).sort(
       (a, b) => b.count - a.count || collator.compare(a.label, b.label),
     );
-  }, [isAltInstrument, showArtistBar, altCatalogList, categoryFilter, lang]);
+  }, [isAltInstrument, showArtistBar, altCatalogList, categoryFilter, lang, localizedCatalog]);
 
   const filteredAltSongs = useMemo(() => {
     if (!isAltInstrument) return [];
-    return orderAltCatalogEntries(altCatalogList, activeFilters, playCounts, lang);
-  }, [isAltInstrument, altCatalogList, activeFilters, playCounts, lang]);
+    return orderAltCatalogEntries(
+      altCatalogList,
+      activeFilters,
+      playCounts,
+      lang,
+      localizedCatalog,
+    );
+  }, [isAltInstrument, altCatalogList, activeFilters, playCounts, lang, localizedCatalog]);
 
   const handleSelectPianoWithQueue = useCallback(
     (entry: SongCatalogEntry) => {
@@ -1654,17 +1774,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </button>
               </div>
             )}
-
-            <span className="home-brand-divider" aria-hidden="true" />
-            <p className="home-subtitle">
-              {isDrums
-                ? t.drums.subtitle
-                : isGuitar
-                  ? t.guitar.subtitle
-                  : isViolin
-                    ? t.violin.subtitle
-                    : t.home.subtitle}
-            </p>
 
             <div className="feature-pills" role="list">
               <span className="feature-pill" role="listitem">
@@ -2254,6 +2363,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   entry={entry}
                   previewNotes={violinPreviewMap?.get(entry.id)}
                   detailedIntroEn={violinMetaEn?.[entry.id]?.detailedIntroEn}
+                  localizedMeta={localizedCatalog?.[entry.id]}
                   lang={lang}
                   playCount={playCounts?.[entry.id]?.count ?? 0}
                   isLoading={loadingSongId === entry.id}
@@ -2269,6 +2379,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   entry={entry}
                   previewNotes={guitarPreviewMap?.get(entry.id)}
                   detailedIntroEn={guitarMetaEn?.[entry.id]?.detailedIntroEn}
+                  localizedMeta={localizedCatalog?.[entry.id]}
                   lang={lang}
                   playCount={playCounts?.[entry.id]?.count ?? 0}
                   isLoading={loadingSongId === entry.id}
@@ -2284,6 +2395,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   entry={entry}
                   previewNotes={drumPreviewMap?.get(entry.id)}
                   detailedIntroEn={drumMetaEn?.[entry.id]?.detailedIntroEn}
+                  localizedMeta={localizedCatalog?.[entry.id]}
                   lang={lang}
                   playCount={playCounts?.[entry.id]?.count ?? 0}
                   isLoading={loadingSongId === entry.id}
@@ -2303,6 +2415,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     aliasLine={meta?.aliasLine ?? ''}
                     lang={lang}
                     enMeta={englishMetaMap?.[entry.id]}
+                    localizedMeta={localizedCatalog?.[entry.id]}
                     playCount={playCounts?.[entry.id]?.count ?? 0}
                     isLoading={loadingSongId === entry.id}
                     disabled={false}
@@ -2338,6 +2451,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           aliasLine={meta?.aliasLine ?? ''}
                           lang={lang}
                           enMeta={englishMetaMap?.[entry.id]}
+                          localizedMeta={localizedCatalog?.[entry.id]}
                           playCount={playCounts?.[entry.id]?.count ?? 0}
                           isLoading={loadingSongId === entry.id}
                           disabled={false}

@@ -32,7 +32,9 @@ const FORBIDDEN_REGION_LABELS = [
   'zh-HK',
   'zh-MO',
 ];
-const SIMPLIFIED_ONLY_RE = /[钢谱练节选设隐简键响声击扫转换关乐启复随单库]/;
+const ZH_HANT_SIMPLIFIED_ONLY_RE = /[钢谱练节选设隐简键响声击扫转换关乐启复随单库]/;
+const JA_SIMPLIFIED_ONLY_RE = /[钢谱练节选设隐简键响击扫转换关乐启复单库]/;
+const LITERAL_KEY_LEAK_RE = /(?:[A-G][♯♭#b]?\s+[長短]調|[A-G][♯♭#b]?\s+[장단]조|[A-G][♯♭#b]?\s+(?:majeur|mineur|mayor|menor)\b)/;
 
 async function bundleAndImport(contents) {
   const result = await build({
@@ -195,6 +197,11 @@ test('1. SUPPORTED_LANGUAGES are region-neutral BCP 47 tags with zero flags or r
     ['zh-Hans', 'zh-Hant', 'en', 'ja', 'ko', 'fr', 'de', 'es'],
   );
   assert.equal(config.LANGUAGE_METADATA.length, config.SUPPORTED_LANGUAGES.length);
+  assert.equal(config.UNIVERSAL_LANGUAGE_LABEL, 'Language');
+  assert.ok(config.UNIVERSAL_LANGUAGE_TOOLTIP.includes('Language'));
+  assert.ok(config.UNIVERSAL_LANGUAGE_TOOLTIP.includes('语言'));
+  assert.ok(config.UNIVERSAL_LANGUAGE_TOOLTIP.includes('言語'));
+  assert.ok(config.UNIVERSAL_LANGUAGE_TOOLTIP.includes('언어'));
 
   for (const meta of config.LANGUAGE_METADATA) {
     assert.equal(REGION_SUBTAG_RE.test(meta.code), false, `Region code leaked in ${meta.code}`);
@@ -202,9 +209,12 @@ test('1. SUPPORTED_LANGUAGES are region-neutral BCP 47 tags with zero flags or r
     assert.equal(meta.collatorLocale, meta.code);
     assert.equal(FLAG_EMOJI_RE.test(meta.nativeName), false);
     assert.equal(FLAG_EMOJI_RE.test(meta.shortLabel), false);
+    assert.equal(FLAG_EMOJI_RE.test(meta.internationalName), false);
+    assert.ok(meta.internationalName.trim().length > 0);
     for (const banned of FORBIDDEN_REGION_LABELS) {
       assert.equal(meta.nativeName.includes(banned), false);
       assert.equal(meta.shortLabel.includes(banned), false);
+      assert.equal(meta.internationalName.includes(banned), false);
     }
   }
 });
@@ -270,9 +280,16 @@ test('3. All 8 locale packs have 100% key parity, valid formatters, and clean sc
       if (['en', 'fr', 'de', 'es', 'ko'].includes(lang)) {
         assert.equal(HAN_RE.test(value), false, `[${lang}] Han char leaked at ${keyPath}: ${value}`);
       }
-      if (lang === 'zh-Hant' || lang === 'ja') {
+      if (lang === 'zh-Hant') {
         assert.equal(
-          SIMPLIFIED_ONLY_RE.test(value),
+          ZH_HANT_SIMPLIFIED_ONLY_RE.test(value),
+          false,
+          `[${lang}] Simplified-only char leaked at ${keyPath}: ${value}`,
+        );
+      }
+      if (lang === 'ja') {
+        assert.equal(
+          JA_SIMPLIFIED_ONLY_RE.test(value),
           false,
           `[${lang}] Simplified-only char leaked at ${keyPath}: ${value}`,
         );
@@ -345,7 +362,7 @@ test('4. Utility modules support all 8 locales plus legacy zh without Han leaks'
         assert.equal(HAN_RE.test(val), false, `[${lang}] Han char leaked in ${label}: "${val}"`);
       }
       if (lang === 'zh-Hant') {
-        assert.equal(SIMPLIFIED_ONLY_RE.test(val), false, `[zh-Hant] Simplified char in ${label}: "${val}"`);
+        assert.equal(ZH_HANT_SIMPLIFIED_ONLY_RE.test(val), false, `[zh-Hant] Simplified char in ${label}: "${val}"`);
       }
     }
   }
@@ -358,5 +375,179 @@ test('5. src/i18n/index.ts lazy-loads secondary locales without static imports',
     const sideEffectRe = new RegExp(`^\\s*import\\s+['"]\\.\\/locales\\/${lazy}['"]`, 'm');
     assert.equal(staticImportRe.test(src) || sideEffectRe.test(src), false, `src/i18n/index.ts must not statically import ${lazy}`);
     assert.ok(src.includes(`import('./locales/${lazy}')`), `Missing dynamic import for ${lazy}`);
+  }
+});
+
+test('6. Universal compact LanguageSelector, clean header, and SW I18N_CACHE wiring', () => {
+  const selectorSrc = fs.readFileSync(ROOT + 'src/components/LanguageSelector.tsx', 'utf8');
+  assert.ok(selectorSrc.includes('Languages'), 'LanguageSelector must use Languages icon');
+  assert.ok(selectorSrc.includes('UNIVERSAL_LANGUAGE_LABEL'), 'LanguageSelector must render universal label');
+  assert.ok(selectorSrc.includes('UNIVERSAL_LANGUAGE_TOOLTIP'), 'LanguageSelector must use multilingual tooltip');
+  assert.equal(selectorSrc.includes('lang-selector-tag'), false, 'Dropdown rows must omit redundant BCP 47 tag column');
+
+  const homeSrc = fs.readFileSync(ROOT + 'src/components/HomePage.tsx', 'utf8');
+  assert.equal(homeSrc.includes('home-subtitle'), false, 'HomePage must not render truncated home-subtitle');
+  assert.equal(homeSrc.includes('home-brand-divider'), false, 'HomePage must not render orphaned home-brand-divider');
+
+  const swSrc = fs.readFileSync(ROOT + 'public/sw.js', 'utf8');
+  assert.ok(swSrc.includes('const I18N_CACHE ='), 'sw.js must define versioned I18N_CACHE');
+  assert.ok(swSrc.includes('I18N_CACHE,'), 'sw.js must register I18N_CACHE in ACTIVE_CACHES');
+  assert.ok(swSrc.includes('isLocalizedCatalogJsonPath'), 'sw.js must route localized catalog JSON requests');
+});
+
+test('7. Authoritative Wikipedia & textbook music key signatures and terminology', async () => {
+  const m = await modPromise;
+  const packs = getPackMap(m);
+  const keyCases = [
+    {
+      ks: { tonic: 'C', mode: 'major', sharps: 0, labelZh: 'C 大调', labelEn: 'C Major' },
+      exp: { ja: 'ハ長調', ko: '다장조', fr: 'do majeur', de: 'C-Dur', es: 'do mayor', 'zh-Hant': 'C 大調' },
+    },
+    {
+      ks: { tonic: 'A', mode: 'minor', sharps: 0, labelZh: 'a 小调', labelEn: 'A Minor' },
+      exp: { ja: 'イ短調', ko: '가단조', fr: 'la mineur', de: 'a-Moll', es: 'la menor', 'zh-Hant': 'a 小調' },
+    },
+    {
+      ks: { tonic: 'F', mode: 'major', sharps: -1, labelZh: 'F 大调', labelEn: 'F Major' },
+      exp: { ja: 'ヘ長調', ko: '바장조', fr: 'fa majeur', de: 'F-Dur', es: 'fa mayor', 'zh-Hant': 'F 大調' },
+    },
+    {
+      ks: { tonic: 'G', mode: 'minor', sharps: -2, labelZh: 'g 小调', labelEn: 'G Minor (2♭)' },
+      exp: { ja: 'ト短調 (2♭)', ko: '사단조 (2♭)', fr: 'sol mineur (2♭)', de: 'g-Moll (2♭)', es: 'sol menor (2♭)', 'zh-Hant': 'g 小調' },
+    },
+    {
+      ks: { tonic: 'Eb', mode: 'major', sharps: -3, labelZh: 'E♭ 大调', labelEn: 'Eb Major (3♭)' },
+      exp: { ja: '変ホ長調 (3♭)', ko: '내림마장조 (3♭)', fr: 'mi bémol majeur (3♭)', de: 'Es-Dur (3♭)', es: 'mi bemol mayor (3♭)', 'zh-Hant': 'E♭ 大調' },
+    },
+    {
+      ks: { tonic: 'F#', mode: 'minor', sharps: 3, labelZh: 'f♯ 小调', labelEn: 'F# Minor (3♯)' },
+      exp: { ja: '嬰ヘ短調 (3♯)', ko: '올림바단조 (3♯)', fr: 'fa dièse mineur (3♯)', de: 'fis-Moll (3♯)', es: 'fa sostenido menor (3♯)', 'zh-Hant': 'f♯ 小調' },
+    },
+    {
+      ks: { tonic: 'B', mode: 'major', sharps: 5, labelZh: 'B 大调', labelEn: 'B Major (5♯)' },
+      exp: { ja: 'ロ長調 (5♯)', ko: '나장조 (5♯)', fr: 'si majeur (5♯)', de: 'H-Dur (5♯)', es: 'si mayor (5♯)', 'zh-Hant': 'B 大調' },
+    },
+    {
+      ks: { tonic: 'Bb', mode: 'major', sharps: -2, labelZh: 'B♭ 大调', labelEn: 'Bb Major (2♭)' },
+      exp: { ja: '変ロ長調 (2♭)', ko: '내림나장조 (2♭)', fr: 'si bémol majeur (2♭)', de: 'B-Dur (2♭)', es: 'si bemol mayor (2♭)', 'zh-Hant': 'B♭ 大調' },
+    },
+    {
+      ks: { tonic: 'B', mode: 'minor', sharps: 2, labelZh: 'b 小调', labelEn: 'B Minor (2♯)' },
+      exp: { ja: 'ロ短調 (2♯)', ko: '나단조 (2♯)', fr: 'si mineur (2♯)', de: 'h-Moll (2♯)', es: 'si menor (2♯)', 'zh-Hant': 'b 小調' },
+    },
+    {
+      ks: { tonic: 'Bb', mode: 'minor', sharps: -5, labelZh: 'b♭ 小调', labelEn: 'Bb Minor (5♭)' },
+      exp: { ja: '変ロ短調 (5♭)', ko: '내림나단조 (5♭)', fr: 'si bémol mineur (5♭)', de: 'b-Moll (5♭)', es: 'si bemol menor (5♭)', 'zh-Hant': 'b♭ 小調' },
+    },
+  ];
+
+  for (const { ks, exp } of keyCases) {
+    for (const [lang, expected] of Object.entries(exp)) {
+      assert.equal(m.musicTheory.formatKeySignatureShort(ks, lang), expected, `[${lang}] ${ks.labelEn}`);
+    }
+  }
+
+  assert.equal(packs.ja.ui.common.sustainPedal, 'ダンパーペダル');
+  assert.equal(packs.ja.ui.violin.downBow, '下げ弓');
+  assert.equal(packs.ja.ui.violin.upBow, '上げ弓');
+  assert.equal(packs.ja.ui.visualizer.modeWaterfall, 'ノーツ落下');
+  assert.equal(packs.ja.ui.visualizer.velocityLabel, '打鍵の強さ');
+  assert.equal(packs.ja.categories.piano.labels.beginner, '入門');
+  assert.equal(packs.ja.categories.piano.badges.beginner, '入門');
+  assert.equal(packs.ja.ui.drums.showSticking, 'スティッキング (R/L)');
+  assert.equal(packs.ko.ui.visualizer.modeWaterfall, '노트 낙하');
+  assert.equal(packs.ko.ui.visualizer.timeShort, '박자표');
+  assert.equal(packs.ko.ui.visualizer.velocityLabel, '타건 세기');
+  assert.equal(packs.ko.ui.settingsDrawer.dynamicsLabel, '셈여림표 (pp–ff)');
+  assert.equal(packs.fr.ui.common.sustainPedal, 'Pédale forte');
+  assert.equal(packs.fr.ui.drums.showSticking, 'Sticking (R/L)');
+  assert.equal(packs.de.ui.visualizer.modeWaterfall, 'Notenfall');
+  assert.equal(packs.es.ui.common.sustainPedal, 'Pedal de resonancia');
+  assert.equal(packs.es.ui.visualizer.velocityLabel, 'Pulsación');
+  assert.equal(packs.es.ui.drums.showSticking, 'Baqueteo (R/L)');
+  assert.equal(packs['zh-Hant'].ui.visualizer.clefShort, '譜號');
+});
+
+test('8. Shipped localized catalog JSON files cover 100% of IDs and pass script hygiene', async () => {
+  const catalogMod = await bundleAndImport(`
+    export { SONG_CATALOG } from './data/songCatalog';
+    export { VIOLIN_CATALOG } from './data/violin/violinCatalog';
+    export { GUITAR_CATALOG } from './data/guitar/guitarCatalog';
+    export { DRUM_SONG_CATALOG } from './data/drums/drumCatalog';
+  `);
+  const expectedIds = {
+    piano: catalogMod.SONG_CATALOG.map((s) => s.id),
+    violin: catalogMod.VIOLIN_CATALOG.map((s) => s.id),
+    guitar: catalogMod.GUITAR_CATALOG.map((s) => s.id),
+    drums: catalogMod.DRUM_SONG_CATALOG.map((s) => s.id),
+  };
+  const requiredLangs = ['zh-Hant', 'ja'];
+  const catalogRoot = `${ROOT}public/i18n/catalog`;
+  assert.ok(fs.existsSync(catalogRoot), `Missing ${catalogRoot}`);
+  const discoveredLangs = fs
+    .readdirSync(catalogRoot, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
+    .map((d) => d.name);
+  const langs = [...new Set([...requiredLangs, ...discoveredLangs])];
+
+  for (const lang of langs) {
+    for (const inst of ['piano', 'violin', 'guitar', 'drums']) {
+      const cardPath = `${ROOT}public/i18n/catalog/${lang}/${inst}.json`;
+      const detPath = `${ROOT}public/i18n/catalog/${lang}/${inst}-details.json`;
+      assert.ok(fs.existsSync(cardPath), `Missing ${cardPath}`);
+      assert.ok(fs.existsSync(detPath), `Missing ${detPath}`);
+
+      const cards = JSON.parse(fs.readFileSync(cardPath, 'utf8'));
+      const dets = JSON.parse(fs.readFileSync(detPath, 'utf8'));
+      const ids = expectedIds[inst];
+      assert.ok(Object.keys(cards).length >= ids.length, `[${lang}/${inst}] card count mismatch`);
+
+      for (const id of ids) {
+        const c = cards[id];
+        assert.ok(c && typeof c === 'object', `[${lang}/${inst}] missing card id=${id}`);
+        assert.ok(typeof c.t === 'string' && c.t.trim().length > 0, `[${lang}/${inst}] empty t id=${id}`);
+        assert.ok(typeof c.c === 'string' && c.c.trim().length > 0, `[${lang}/${inst}] empty c id=${id}`);
+        assert.ok(typeof c.d === 'string' && c.d.trim().length > 0, `[${lang}/${inst}] empty d id=${id}`);
+        if (lang === 'zh-Hant') {
+          assert.ok(dets[id] && typeof dets[id] === 'object', `[zh-Hant/${inst}] missing details id=${id}`);
+        }
+      }
+
+      for (const [bundleLabel, data] of [['cards', cards], ['details', dets]]) {
+        const raw = JSON.stringify(data);
+        assert.equal(FLAG_EMOJI_RE.test(raw), false, `[${lang}/${inst} ${bundleLabel}] flag emoji`);
+        for (const banned of FORBIDDEN_REGION_LABELS) {
+          assert.equal(raw.includes(banned), false, `[${lang}/${inst} ${bundleLabel}] forbidden region label ${banned}`);
+        }
+        if (lang === 'zh-Hant') {
+          assert.equal(
+            ZH_HANT_SIMPLIFIED_ONLY_RE.test(raw),
+            false,
+            `[${lang}/${inst} ${bundleLabel}] Simplified-only char leaked: ${raw.match(ZH_HANT_SIMPLIFIED_ONLY_RE)?.[0]}`,
+          );
+        }
+        if (lang === 'ja') {
+          assert.equal(
+            JA_SIMPLIFIED_ONLY_RE.test(raw),
+            false,
+            `[${lang}/${inst} ${bundleLabel}] Simplified-only char leaked: ${raw.match(JA_SIMPLIFIED_ONLY_RE)?.[0]}`,
+          );
+        }
+        if (['ko', 'fr', 'de', 'es'].includes(lang)) {
+          assert.equal(
+            HAN_RE.test(raw),
+            false,
+            `[${lang}/${inst} ${bundleLabel}] Han char leaked: ${raw.match(HAN_RE)?.[0]}`,
+          );
+        }
+        if (['ja', 'ko', 'fr', 'de', 'es'].includes(lang)) {
+          assert.equal(
+            LITERAL_KEY_LEAK_RE.test(raw),
+            false,
+            `[${lang}/${inst} ${bundleLabel}] literal key leak: ${raw.match(LITERAL_KEY_LEAK_RE)?.[0]}`,
+          );
+        }
+      }
+    }
   }
 });

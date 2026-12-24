@@ -21,6 +21,12 @@ import {
   useEnglishSongMeta,
 } from '../data/songMetaEnLoader';
 import {
+  needsLocalizedCatalog,
+  useLocalizedCatalog,
+  useLocalizedSongDetails,
+  type CatalogInstrument,
+} from '../data/localizedCatalogLoader';
+import {
   formatKeySignature,
   formatKeySignatureShort,
   formatTempoMarking,
@@ -62,6 +68,18 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   const isGuitar = guitarSong.instrument === 'guitar';
   const isDrums = drumSong.instrument === 'drums';
   const isAltInstrument = isViolin || isGuitar || isDrums;
+  const catalogInstrument: CatalogInstrument = isDrums
+    ? 'drums'
+    : isGuitar
+      ? 'guitar'
+      : isViolin
+        ? 'violin'
+        : 'piano';
+  const needsLocCatalog = needsLocalizedCatalog(lang);
+  const localizedCatalog = useLocalizedCatalog(lang, catalogInstrument);
+  const localizedDetails = useLocalizedSongDetails(lang, catalogInstrument, open);
+  const locCard = needsLocCatalog ? localizedCatalog?.[song.id] : undefined;
+  const locDet = needsLocCatalog ? localizedDetails?.[song.id] : undefined;
   const enMetaMap = useEnglishSongMeta(isAltInstrument ? 'zh-Hans' : lang);
   const enMeta = useEnMeta && !isAltInstrument ? enMetaMap?.[song.id] : undefined;
   const text = getUiText(lang).songInfoDrawer;
@@ -99,20 +117,25 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
     const fmt = pitchRangeFormatter ?? ((m: number) => midiToNoteName(m, flats));
     return { low: fmt(low), high: fmt(high), span: high - low };
   }, [song.notes, song.keySignature.sharps, pitchRangeFormatter]);
-  const focus = useEnMeta
-    ? (enMeta?.techniqueFocus ?? (isAltInstrument ? song.techniqueFocus : [])).filter(
-        (tag) => !CJK_RE.test(tag),
-      )
-    : song.techniqueFocus;
-  const introSource = useEnMeta
-    ? enMeta?.detailedIntro ??
-      enMetaOverride?.detailedIntro ??
-      drumSong.detailedIntroEn ??
-      guitarSong.detailedIntroEn ??
-      violinSong.detailedIntroEn ??
-      enMeta?.description ??
-      (!CJK_RE.test(song.description) ? song.description : song.titleEn)
-    : song.detailedIntro || details.detailedIntro || song.description;
+  const focus = locCard
+    ? locCard.f ?? []
+    : useEnMeta
+      ? (enMeta?.techniqueFocus ?? (isAltInstrument ? song.techniqueFocus : [])).filter(
+          (tag) => !CJK_RE.test(tag),
+        )
+      : song.techniqueFocus;
+  const introSource =
+    locDet?.i ||
+    locCard?.d ||
+    (useEnMeta
+      ? enMeta?.detailedIntro ??
+        enMetaOverride?.detailedIntro ??
+        drumSong.detailedIntroEn ??
+        guitarSong.detailedIntroEn ??
+        violinSong.detailedIntroEn ??
+        enMeta?.description ??
+        (!CJK_RE.test(song.description) ? song.description : song.titleEn)
+      : song.detailedIntro || details.detailedIntro || song.description);
   const paragraphs = useMemo(
     () =>
       plainSongIntro(introSource)
@@ -129,36 +152,56 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
     guitarSong.guitarCategory ??
     violinSong.violinCategory ??
     'classical';
-  const displayComposer = formatComposerForLang(song.composer, lang);
+  const displayTitle =
+    locCard?.t || (isZh ? song.titleZh || song.titleEn : song.titleEn || song.titleZh);
+  const displayComposer = locCard?.c || formatComposerForLang(song.composer, lang);
   const rawEnEra = enMeta?.eraOrStyle ?? (isAltInstrument ? song.eraOrStyle : undefined);
-  const displayEra = useEnMeta
-    ? rawEnEra
-        ?.split(' · ')
-        .map((part) => part.trim())
-        .filter((part) => part && !CJK_RE.test(part))
-        .join(' · ') || undefined
-    : song.eraOrStyle ?? details.eraOrStyle;
+  const displayEra = locDet?.e
+    ? locDet.e
+    : locCard
+      ? undefined
+      : useEnMeta
+        ? rawEnEra
+            ?.split(' · ')
+            .map((part) => part.trim())
+            .filter((part) => part && !CJK_RE.test(part))
+            .join(' · ') || undefined
+        : song.eraOrStyle ?? details.eraOrStyle;
   const displayYear = useEnMeta ? enMeta?.year ?? ((song.year ?? details.year) && !CJK_RE.test(song.year ?? details.year ?? '') ? (song.year ?? details.year) : undefined) : song.year ?? details.year;
   const displayPopular = useMemo(() => {
+    if (locDet?.a && locDet.a.length > 0) {
+      return [...new Set(locDet.a)];
+    }
     const listed = new Set([song.titleZh, song.titleEn, names.officialZh, names.officialEn, names.original]);
     const raw = [...new Set(names.popular)].filter((alias) => !listed.has(alias));
     if (!useEnMeta) return raw;
     return raw.filter((alias) => !CJK_RE.test(alias));
-  }, [names, song.titleZh, song.titleEn, useEnMeta]);
-  const displayOriginalLang = useEnMeta
-    ? enMeta?.originalLang ?? translateOriginalLangToEn(names.originalLang)
-    : names.originalLang;
-  const displayCatalogOpus = useEnMeta
-    ? enMeta?.catalogOpus ?? (names.catalogOpus && !CJK_RE.test(names.catalogOpus) ? names.catalogOpus : undefined)
-    : names.catalogOpus;
-  const displayTips = useEnMeta
-    ? (enMeta?.practiceTips ??
-      enMetaOverride?.practiceTips ??
-      drumSong.practiceTipsEn ??
-      guitarSong.practiceTipsEn ??
-      violinSong.practiceTipsEn ??
-      [])
-    : (song.practiceTips && song.practiceTips.length > 0 ? song.practiceTips : details.practiceTips);
+  }, [locDet, names, song.titleZh, song.titleEn, useEnMeta]);
+  const displayOriginalLang = locDet?.l
+    ? locDet.l
+    : locCard
+      ? undefined
+      : useEnMeta
+        ? enMeta?.originalLang ?? translateOriginalLangToEn(names.originalLang)
+        : names.originalLang;
+  const displayCatalogOpus = locCard
+    ? locCard.o
+    : useEnMeta
+      ? enMeta?.catalogOpus ?? (names.catalogOpus && !CJK_RE.test(names.catalogOpus) ? names.catalogOpus : undefined)
+      : names.catalogOpus;
+  const displayTips =
+    locDet?.p && locDet.p.length > 0
+      ? locDet.p
+      : locCard
+        ? []
+        : useEnMeta
+          ? (enMeta?.practiceTips ??
+            enMetaOverride?.practiceTips ??
+            drumSong.practiceTipsEn ??
+            guitarSong.practiceTipsEn ??
+            violinSong.practiceTipsEn ??
+            [])
+          : (song.practiceTips && song.practiceTips.length > 0 ? song.practiceTips : details.practiceTips);
   const englishTitles = [...new Set([song.titleEn, names.officialEn].filter(Boolean))];
 
   return (
@@ -227,7 +270,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
               )}
             </div>
             <h3 className="info-song-title">
-              {isZh ? song.titleZh || song.titleEn : song.titleEn || song.titleZh}
+              {displayTitle}
             </h3>
             <p className="info-song-composer">{displayComposer}</p>
           </div>

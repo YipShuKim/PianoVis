@@ -12,8 +12,13 @@ import {
   Sun,
   Volume2,
 } from 'lucide-react';
-import { AppLanguage, getUiText, isChineseLanguage, useAppPreferences } from '../i18n';
-import { formatComposerForLang } from '../data/songMetaEnLoader';
+import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
+import {
+  getCachedLocalizedCatalog,
+  resolveLocalizedSongComposer,
+  resolveLocalizedSongTitle,
+  useLocalizedCatalog,
+} from '../data/localizedCatalogLoader';
 import {
   DynamicMarking,
   PlaybackSnapshot,
@@ -589,13 +594,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         mediaJumped ||
         (next.isPlaying && nowMs - lastMediaPushMs >= 10000);
       if (shouldPushMedia) {
-        if (activeLang !== lastMediaLang) {
-          lastMediaLang = activeLang;
-          cachedMediaTitle = isChineseLanguage(activeLang)
-            ? song.titleZh || song.titleEn
-            : song.titleEn || song.titleZh;
-          cachedMediaArtist = formatComposerForLang(song.composer, activeLang);
-        }
+        const cachedLoc = getCachedLocalizedCatalog(activeLang, 'piano');
+        lastMediaLang = activeLang;
+        cachedMediaTitle = resolveLocalizedSongTitle(song, activeLang, cachedLoc);
+        cachedMediaArtist = resolveLocalizedSongComposer(song.id, song.composer, activeLang, cachedLoc);
         lastMediaPlaying = next.isPlaying;
         lastMediaCanStep = canStep;
         lastMediaDuration = next.totalTimeSec;
@@ -1243,10 +1245,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     handleUiUpdateSettings({ showLyricsBar: true });
   }, [handleUiUpdateSettings]);
 
-  const displaySongTitle = isChineseLanguage(lang)
-    ? song.titleZh || song.titleEn
-    : song.titleEn || song.titleZh;
-  const displayComposer = formatComposerForLang(song.composer, lang);
+  const localizedCatalog = useLocalizedCatalog(lang, 'piano');
+  const displaySongTitle = resolveLocalizedSongTitle(song, lang, localizedCatalog);
+  const displayComposer = resolveLocalizedSongComposer(song.id, song.composer, lang, localizedCatalog);
   const keyBadgeText = formatKeySignatureShort(song.keySignature, lang);
   const initialDynamic = initialSnapshot.currentDynamic;
   const dynamicBadgeText = dynamicToLabel(initialDynamic, lang);

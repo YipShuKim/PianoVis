@@ -43,10 +43,14 @@ import {
 import {
   AppLanguage,
   getUiText,
-  isChineseLanguage,
   useAppPreferences,
 } from '../i18n';
-import { formatComposerForLang } from '../data/songMetaEnLoader';
+import {
+  getCachedLocalizedCatalog,
+  resolveLocalizedSongComposer,
+  resolveLocalizedSongTitle,
+  useLocalizedCatalog,
+} from '../data/localizedCatalogLoader';
 import { useViolinMetaEn } from '../data/violin/violinMetaEnLoader';
 import {
   dynamicToLabel,
@@ -189,7 +193,6 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   const violinMetaEn = useViolinMetaEn(lang);
   const t = getUiText(lang);
   const vt = t.violin;
-  const isZh = isChineseLanguage(lang);
   const langRef = useRef<AppLanguage>(lang);
   langRef.current = lang;
 
@@ -554,14 +557,14 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         mediaJumped ||
         (snap.isPlaying && nowMs - lastMediaPushMs >= 10000);
       if (shouldPushMedia) {
+        const cachedLoc = getCachedLocalizedCatalog(activeLang, 'violin');
         if (activeLang !== lastMediaLang) {
           lastMediaLang = activeLang;
-          const activeIsZh = isChineseLanguage(activeLang);
           const activeVt = getUiText(activeLang).violin;
-          cachedMediaTitle = activeIsZh ? song.titleZh : song.titleEn || song.titleZh;
-          cachedMediaArtist = formatComposerForLang(song.composer, activeLang);
           cachedMediaAlbum = `PianoVis · ${activeVt.instrumentViolin}`;
         }
+        cachedMediaTitle = resolveLocalizedSongTitle(song, activeLang, cachedLoc);
+        cachedMediaArtist = resolveLocalizedSongComposer(song.id, song.composer, activeLang, cachedLoc);
         lastMediaPlaying = snap.isPlaying;
         lastMediaCanStep = canStep;
         lastMediaDuration = snap.totalTimeSec;
@@ -1148,8 +1151,9 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     return t.guitar.chordBadgeCount(chordOnsets);
   }, [plans, t]);
 
-  const displaySongTitle = isZh ? song.titleZh : song.titleEn || song.titleZh;
-  const displayComposer = formatComposerForLang(song.composer, lang);
+  const localizedCatalog = useLocalizedCatalog(lang, 'violin');
+  const displaySongTitle = resolveLocalizedSongTitle(song, lang, localizedCatalog);
+  const displayComposer = resolveLocalizedSongComposer(song.id, song.composer, lang, localizedCatalog);
   const keyBadgeText = formatKeySignatureShort(song.keySignature, lang);
   const tempoMarkingText = useMemo(
     () => formatTempoMarking(song.tempoMarking, lang),

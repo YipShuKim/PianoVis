@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown, Globe } from 'lucide-react';
+import { Check, ChevronDown, Languages } from 'lucide-react';
 import {
-  LANGUAGE_META_BY_CODE,
   LANGUAGE_METADATA,
-  getUiText,
+  UNIVERSAL_LANGUAGE_LABEL,
+  UNIVERSAL_LANGUAGE_TOOLTIP,
   useAppPreferences,
   type AppLanguage,
 } from '../i18n';
@@ -15,8 +15,6 @@ export interface LanguageSelectorProps {
 export const LanguageSelector: React.FC<LanguageSelectorProps> = React.memo(
   ({ variant = 'home' }) => {
     const { lang, setLang } = useAppPreferences();
-    const t = getUiText(lang);
-    const currentMeta = LANGUAGE_META_BY_CODE[lang];
     const [open, setOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement | null>(null);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -115,12 +113,14 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = React.memo(
           aria-haspopup="menu"
           aria-expanded={open}
           aria-controls={menuId}
-          aria-label={t.common.langToggleTitle}
-          title={t.common.langToggleTitle}
+          aria-label={UNIVERSAL_LANGUAGE_TOOLTIP}
+          title={UNIVERSAL_LANGUAGE_TOOLTIP}
           data-testid="language-selector-trigger"
         >
-          <Globe size={variant === 'hud' ? 14 : 13} aria-hidden="true" />
-          <span className="lang-selector-code">{currentMeta.shortLabel}</span>
+          <Languages size={variant === 'hud' ? 15 : 14} aria-hidden="true" />
+          {variant === 'home' && (
+            <span className="lang-selector-label">{UNIVERSAL_LANGUAGE_LABEL}</span>
+          )}
           <ChevronDown
             size={11}
             className={`lang-selector-caret${open ? ' is-open' : ''}`}
@@ -133,10 +133,14 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = React.memo(
             id={menuId}
             className="lang-selector-menu"
             role="menu"
-            aria-label={t.common.languageMenuAria}
+            aria-label={UNIVERSAL_LANGUAGE_TOOLTIP}
             data-testid="language-selector-menu"
             onKeyDown={handleMenuKeyDown}
           >
+            <div className="lang-selector-header" aria-hidden="true">
+              <Languages size={11} />
+              <span>{UNIVERSAL_LANGUAGE_LABEL}</span>
+            </div>
             {LANGUAGE_METADATA.map((meta, idx) => {
               const active = meta.code === lang;
               return (
@@ -149,20 +153,16 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = React.memo(
                   role="menuitemradio"
                   aria-checked={active}
                   data-lang={meta.code}
+                  title={`${meta.nativeName} · ${meta.internationalName} (${meta.code})`}
                   className={`lang-selector-item${active ? ' is-active' : ''}`}
                   onClick={() => handleSelect(meta.code)}
                 >
                   <span className="lang-selector-native" lang={meta.htmlLang}>
                     {meta.nativeName}
                   </span>
-                  <span className="lang-selector-meta">
-                    <span className="lang-selector-tag">{meta.code}</span>
+                  <span className="lang-selector-check-slot" aria-hidden="true">
                     {active && (
-                      <Check
-                        size={13}
-                        className="lang-selector-check"
-                        aria-hidden="true"
-                      />
+                      <Check size={13} className="lang-selector-check" />
                     )}
                   </span>
                 </button>

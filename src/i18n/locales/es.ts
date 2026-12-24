@@ -430,7 +430,7 @@ export const LOCALE_ES: LocalePack = {
       ],
       cameraChoices: [
         { value: 'classic', label: 'Clásica' },
-        { value: 'performer', label: 'Vista de intérprete' },
+        { value: 'performer', label: 'Intérprete' },
         { value: 'cinematic', label: 'Cinematográfica' },
       ],
     },

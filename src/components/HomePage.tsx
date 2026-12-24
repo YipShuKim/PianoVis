@@ -1704,6 +1704,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 {APP_VERSION}
               </a>
             </div>
+          </header>
 
             {onSwitchInstrument && (
               <div
@@ -1807,7 +1808,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                       : t.home.pillModes}
               </span>
             </div>
-          </header>
 
           <div className="home-top-actions">
             {!isAltInstrument && onImportMidiFiles && (

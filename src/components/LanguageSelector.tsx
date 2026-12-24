@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown, Languages } from 'lucide-react';
+import { Check, Languages } from 'lucide-react';
 import {
   LANGUAGE_METADATA,
   UNIVERSAL_LANGUAGE_LABEL,
@@ -101,7 +101,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = React.memo(
     const triggerClass =
       variant === 'hud'
         ? `btn-icon hud-pref-btn lang-selector-trigger${open ? ' active' : ''}`
-        : `pref-btn lang-selector-trigger${open ? ' active' : ''}`;
+        : `pref-btn pref-btn-icon lang-selector-trigger${open ? ' active' : ''}`;
 
     return (
       <div ref={containerRef} className={`lang-selector lang-selector-${variant}`}>
@@ -117,15 +117,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = React.memo(
           title={UNIVERSAL_LANGUAGE_TOOLTIP}
           data-testid="language-selector-trigger"
         >
-          <Languages size={variant === 'hud' ? 15 : 14} aria-hidden="true" />
-          {variant === 'home' && (
-            <span className="lang-selector-label">{UNIVERSAL_LANGUAGE_LABEL}</span>
-          )}
-          <ChevronDown
-            size={11}
-            className={`lang-selector-caret${open ? ' is-open' : ''}`}
-            aria-hidden="true"
-          />
+          <Languages size={variant === 'hud' ? 16 : 14} aria-hidden="true" />
         </button>
 
         {open && (

@@ -416,12 +416,12 @@ export const LOCALE_JA: LocalePack = {
       keyLabelChoices: [
         { value: 'none', label: 'オフ' },
         { value: 'note', label: '音名 (C4)' },
-        { value: 'solfege', label: '階名 / ソルフェージュ' },
+        { value: 'solfege', label: '階名 (ドレ)' },
       ],
       cameraChoices: [
         { value: 'classic', label: 'クラシック' },
         { value: 'performer', label: '演奏者視点' },
-        { value: 'cinematic', label: 'シネマティック' },
+        { value: 'cinematic', label: 'シネマ' },
       ],
     },
     songInfoDrawer: {

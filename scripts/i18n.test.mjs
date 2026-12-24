@@ -384,6 +384,9 @@ test('6. Universal compact LanguageSelector, clean header, and SW I18N_CACHE wir
   assert.ok(selectorSrc.includes('UNIVERSAL_LANGUAGE_LABEL'), 'LanguageSelector must render universal label');
   assert.ok(selectorSrc.includes('UNIVERSAL_LANGUAGE_TOOLTIP'), 'LanguageSelector must use multilingual tooltip');
   assert.equal(selectorSrc.includes('lang-selector-tag'), false, 'Dropdown rows must omit redundant BCP 47 tag column');
+  assert.equal(selectorSrc.includes('lang-selector-label'), false, 'LanguageSelector trigger must be icon-only without text label');
+  assert.equal(selectorSrc.includes('lang-selector-caret'), false, 'LanguageSelector trigger must omit caret icon');
+  assert.ok(selectorSrc.includes('pref-btn-icon'), 'LanguageSelector home trigger must use square pref-btn-icon styling');
 
   const homeSrc = fs.readFileSync(ROOT + 'src/components/HomePage.tsx', 'utf8');
   assert.equal(homeSrc.includes('home-subtitle'), false, 'HomePage must not render truncated home-subtitle');

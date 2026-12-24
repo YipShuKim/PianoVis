@@ -266,7 +266,7 @@ export const LOCALE_FR: LocalePack = {
       cameraHint:
         'Glisser gauche/1 doigt dans le vide pour pivoter · Glisser droit/2 doigts pour déplacer et pincer pour zoomer · Molette pour zoomer · Double-clic ou clic sur un préréglage pour réinitialiser',
       cameraClassic: 'Classique',
-      cameraPerformer: 'Vue interprète',
+      cameraPerformer: 'Interprète',
       cameraCinematic: 'Cinéma',
       cameraClassicTitle: 'Vue classique',
       cameraPerformerTitle: 'Vue interprète',
@@ -282,7 +282,7 @@ export const LOCALE_FR: LocalePack = {
       badgeNoteTitle: 'Nom de la note',
       badgeJianpu: 'Jianpu',
       badgeJianpuTitle: 'Notation chiffrée (Jianpu)',
-      badgeOff: 'Désactivé',
+      badgeOff: 'Non',
       badgeOffTitle: 'Masquer les étiquettes',
       mute: 'Couper le son',
       unmute: 'Rétablir le son',
@@ -429,7 +429,7 @@ export const LOCALE_FR: LocalePack = {
       ],
       cameraChoices: [
         { value: 'classic', label: 'Classique' },
-        { value: 'performer', label: 'Vue interprète' },
+        { value: 'performer', label: 'Interprète' },
         { value: 'cinematic', label: 'Cinématique' },
       ],
     },

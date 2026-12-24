@@ -874,7 +874,7 @@ export class PianoKeyboard3D {
       damperLipGeo,
     );
 
-    // 7. Concert hall floor plane (analytical flat-normal shader + renderOrder=1 so keys/chassis populate Early-Z first)
+    // 7. Concert hall floor plane (analytical flat-normal shader + renderOrder=2 so keys/chassis/bars/backdrop populate Early-Z first)
     const floorGeo = new THREE.PlaneGeometry(60, 40);
     this.floorMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -893,7 +893,7 @@ export class PianoKeyboard3D {
     floor.name = 'ConcertHallFloor';
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, -0.59, -3.5);
-    floor.renderOrder = 1;
+    floor.renderOrder = 2;
     this.freezeStatic(floor);
     this.group.add(floor);
     this.disposables.push(floorGeo, this.floorMat);

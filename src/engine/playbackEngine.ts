@@ -919,11 +919,16 @@ export class PlaybackEngine {
 
     // Detect end-of-track directly on the off-main-thread scheduler clock so
     // background tabs (where rAF is paused) still complete and auto-advance.
+    // While visible in the foreground, never overwrite `this.currentBeat` from
+    // the raw 25ms audio clock (which leads latency-compensated `computeVisualBeat()`
+    // and would freeze intermediate rAF frames into 40Hz stepping).
     const nowBeat = Math.min(
       this.song.totalBeats,
       this.anchorBeat + Math.max(0, clockTime - this.anchorClockTime) * bps,
     );
-    if (nowBeat > this.currentBeat) {
+    const isBackgroundHidden =
+      typeof document !== 'undefined' && document.hidden === true;
+    if (isBackgroundHidden && nowBeat > this.currentBeat) {
       this.currentBeat = nowBeat;
     }
     if (nowBeat >= this.song.totalBeats - BEAT_EPS) {

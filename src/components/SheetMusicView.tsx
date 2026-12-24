@@ -1147,6 +1147,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const pedalItemsRef = useRef<Array<{ el: Element; start: number; end: number; active: boolean }>>([]);
   const dynamicItemsRef = useRef<Array<{ el: Element; start: number; end: number; active: boolean }>>([]);
   const lastTimeSigLabelRef = useRef<string>('');
+  const lastBeatQuarterRef = useRef<number>(-1);
 
   const [viewportHeight, setViewportHeight] = useState<number>(280);
   const sheetScaleRef = useRef<number>(1);
@@ -1698,17 +1699,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     const prevSegs = activeSegElsRef.current;
     const prevChords = activeChordElsRef.current;
 
-    const nextIds = new Set<string>();
     const notes = snap.activeNotes;
-    for (let i = 0; i < notes.length; i++) {
-      nextIds.add(notes[i].id);
-    }
-
     const prevIds = lastActiveNoteIdsRef.current;
-    let idsChanged = nextIds.size !== prevIds.size;
+    let idsChanged = notes.length !== prevIds.size;
     if (!idsChanged) {
-      for (const id of nextIds) {
-        if (!prevIds.has(id)) {
+      for (let i = 0; i < notes.length; i++) {
+        if (!prevIds.has(notes[i].id)) {
           idsChanged = true;
           break;
         }
@@ -1716,65 +1712,85 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     }
 
     if (idsChanged) {
-      const nextSegs = new Set<Element>();
-      const nextChords = new Set<Element>();
-      for (const id of nextIds) {
-        const segs = segMap.get(id);
-        if (segs) {
-          for (let i = 0; i < segs.length; i++) nextSegs.add(segs[i]);
+      const nextIds = new Set<string>();
+      for (let i = 0; i < notes.length; i++) {
+        nextIds.add(notes[i].id);
+      }
+      // Handle duplicate note IDs cleanly when array length differed only by duplicates
+      let trulyChanged = nextIds.size !== prevIds.size;
+      if (!trulyChanged) {
+        for (const id of nextIds) {
+          if (!prevIds.has(id)) {
+            trulyChanged = true;
+            break;
+          }
         }
-        const chords = chordMap.get(id);
-        if (chords) {
-          for (let i = 0; i < chords.length; i++) nextChords.add(chords[i]);
+      }
+      if (trulyChanged) {
+        const nextSegs = new Set<Element>();
+        const nextChords = new Set<Element>();
+        for (const id of nextIds) {
+          const segs = segMap.get(id);
+          if (segs) {
+            for (let i = 0; i < segs.length; i++) nextSegs.add(segs[i]);
+          }
+          const chords = chordMap.get(id);
+          if (chords) {
+            for (let i = 0; i < chords.length; i++) nextChords.add(chords[i]);
+          }
+        }
+
+        for (const el of prevSegs) {
+          if (!nextSegs.has(el)) el.classList.remove('is-active');
+        }
+        for (const el of nextSegs) {
+          if (!prevSegs.has(el)) el.classList.add('is-active');
+        }
+        for (const el of prevChords) {
+          if (!nextChords.has(el)) el.classList.remove('is-active');
+        }
+        for (const el of nextChords) {
+          if (!prevChords.has(el)) el.classList.add('is-active');
+        }
+
+        activeSegElsRef.current = nextSegs;
+        activeChordElsRef.current = nextChords;
+        lastActiveNoteIdsRef.current = nextIds;
+      }
+    }
+
+    const beatQuarter = Math.floor(snap.currentBeat * 4);
+    if (beatQuarter !== lastBeatQuarterRef.current) {
+      lastBeatQuarterRef.current = beatQuarter;
+      const beatRounded = beatQuarter / 4;
+      const pedals = pedalItemsRef.current;
+      for (let i = 0; i < pedals.length; i++) {
+        const item = pedals[i];
+        const active = beatRounded >= item.start && beatRounded < item.end;
+        if (active !== item.active) {
+          item.active = active;
+          item.el.classList.toggle('is-active', active);
         }
       }
 
-      for (const el of prevSegs) {
-        if (!nextSegs.has(el)) el.classList.remove('is-active');
-      }
-      for (const el of nextSegs) {
-        if (!prevSegs.has(el)) el.classList.add('is-active');
-      }
-      for (const el of prevChords) {
-        if (!nextChords.has(el)) el.classList.remove('is-active');
-      }
-      for (const el of nextChords) {
-        if (!prevChords.has(el)) el.classList.add('is-active');
+      const dynamics = dynamicItemsRef.current;
+      for (let i = 0; i < dynamics.length; i++) {
+        const item = dynamics[i];
+        const active = beatRounded >= item.start && beatRounded < item.end;
+        if (active !== item.active) {
+          item.active = active;
+          item.el.classList.toggle('is-active', active);
+        }
       }
 
-      activeSegElsRef.current = nextSegs;
-      activeChordElsRef.current = nextChords;
-      lastActiveNoteIdsRef.current = nextIds;
-    }
-
-    const beatRounded = Math.floor(snap.currentBeat * 4) / 4;
-    const pedals = pedalItemsRef.current;
-    for (let i = 0; i < pedals.length; i++) {
-      const item = pedals[i];
-      const active = beatRounded >= item.start && beatRounded < item.end;
-      if (active !== item.active) {
-        item.active = active;
-        item.el.classList.toggle('is-active', active);
-      }
-    }
-
-    const dynamics = dynamicItemsRef.current;
-    for (let i = 0; i < dynamics.length; i++) {
-      const item = dynamics[i];
-      const active = beatRounded >= item.start && beatRounded < item.end;
-      if (active !== item.active) {
-        item.active = active;
-        item.el.classList.toggle('is-active', active);
-      }
-    }
-
-    const tsEl = timeSigTextRef.current;
-    if (tsEl) {
-      const ts = engraved.timeSignatureAtBeat(beatRounded);
-      const label = `${ts.numerator}/${ts.denominator}`;
-      if (label !== lastTimeSigLabelRef.current) {
-        lastTimeSigLabelRef.current = label;
-        tsEl.textContent = label;
+      const tsEl = timeSigTextRef.current;
+      if (tsEl) {
+        const ts = engraved.timeSignatureAtBeat(beatRounded);
+        const label = `${ts.numerator}/${ts.denominator}`;
+        if (label !== lastTimeSigLabelRef.current) {
+          lastTimeSigLabelRef.current = label;
+          tsEl.textContent = label;
+        }
       }
     }
   }, [engraved]);
@@ -1835,6 +1851,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     activeSegElsRef.current = new Set();
     activeChordElsRef.current = new Set();
     lastActiveNoteIdsRef.current = new Set();
+    lastBeatQuarterRef.current = -1;
 
     applyActiveSnapshot(snapshotRef?.current ?? snapshotLatestRef.current);
   }, [engraved, windowState, settings.showPedal, settings.showDynamics, settings.handMode, settings.noteBadgeMode, applyActiveSnapshot, snapshotRef]);
@@ -1869,6 +1886,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     let cooldownTimerId: number | null = null;
     let disposed = false;
     let forceNextDraw = true;
+    let lastLoopNow = -1;
+    let lastWrittenScrollLeft = -1;
 
     const clearCooldownTimer = () => {
       if (cooldownTimerId !== null) {
@@ -1914,6 +1933,11 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         return;
       }
       forceNextDraw = false;
+      const dtSec =
+        lastLoopNow > 0
+          ? Math.min(0.05, Math.max(0.001, (now - lastLoopNow) / 1000))
+          : 1 / 60;
+      lastLoopNow = now;
 
       const snap = snapshotRef?.current ?? snapshotLatestRef.current;
       const playheadEl = playheadRef.current;
@@ -1946,15 +1970,24 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           if (snap.isPlaying) {
             const diff = clamped - scrollLeftRef.current;
             if (Math.abs(diff) > 1.5) {
-              const nextLeft = Math.max(0, Math.min(maxScroll, scrollLeftRef.current + diff * 0.16));
+              const scrollRate = 1 - Math.exp(-dtSec / 0.10);
+              const nextLeft = Math.max(0, Math.min(maxScroll, scrollLeftRef.current + diff * scrollRate));
               scrollLeftRef.current = nextLeft;
-              vp.scrollLeft = nextLeft;
+              const roundedLeft = Math.round(nextLeft);
+              if (roundedLeft !== lastWrittenScrollLeft) {
+                vp.scrollLeft = roundedLeft;
+                lastWrittenScrollLeft = roundedLeft;
+              }
             }
           } else if (Math.abs(clamped - scrollLeftRef.current) > visibleWidth * 0.42) {
             const prevScrollLeft = scrollLeftRef.current;
             const nextLeft = Math.max(0, Math.min(maxScroll, prevScrollLeft + (clamped - prevScrollLeft) * 0.2));
             scrollLeftRef.current = nextLeft;
-            vp.scrollLeft = nextLeft;
+            const roundedLeft = Math.round(nextLeft);
+            if (roundedLeft !== lastWrittenScrollLeft) {
+              vp.scrollLeft = roundedLeft;
+              lastWrittenScrollLeft = roundedLeft;
+            }
             if (Math.abs(nextLeft - prevScrollLeft) > 0.25) {
               keepAnimating = true;
             }

@@ -318,6 +318,53 @@ test('createMediaSessionController wires metadata, audioSession, keepalive audio
   assert.equal(posCalls.length, 1);
   assert.deepEqual(posCalls[0], { duration: 279, position: 12, playbackRate: 1 });
 
+  // Steady playing updates over 3.0s (>1.2s linear progression) must NOT replay keepalive audio or spam setPositionState
+  for (let i = 1; i <= 60; i++) {
+    clockMs = i * 50; // up to 3000ms
+    controller.update(
+      {
+        title: '钟',
+        artist: '李斯特',
+        album: 'PianoVis',
+        isPlaying: true,
+        currentTimeSec: 12 + i * 0.05,
+        totalTimeSec: 279,
+        canStep: true,
+      },
+      {
+        onPlay: () => events.push('play'),
+        onPause: () => events.push('pause'),
+        onPrev: () => events.push('prev'),
+        onNext: () => events.push('next'),
+        onSeekTo: (s) => events.push(`seek:${s}`),
+      },
+    );
+  }
+  assert.equal(playCalls, 1, 'steady playing frames must not repeatedly invoke keepaliveAudio.play()');
+  assert.equal(posCalls.length, 1, 'steady playing frames within 10s must not spam setPositionState');
+
+  // Seeking (>1.2s jump) must immediately update position state
+  controller.update(
+    {
+      title: '钟',
+      artist: '李斯特',
+      album: 'PianoVis',
+      isPlaying: true,
+      currentTimeSec: 30,
+      totalTimeSec: 279,
+      canStep: true,
+    },
+    {
+      onPlay: () => events.push('play'),
+      onPause: () => events.push('pause'),
+      onPrev: () => events.push('prev'),
+      onNext: () => events.push('next'),
+      onSeekTo: (s) => events.push(`seek:${s}`),
+    },
+  );
+  assert.equal(posCalls.length, 2, 'seek jump must immediately call setPositionState');
+  assert.equal(posCalls[1].position, 30);
+
   actionMap.get('play')?.();
   actionMap.get('pause')?.();
   actionMap.get('previoustrack')?.();
@@ -351,6 +398,99 @@ test('createMediaSessionController wires metadata, audioSession, keepalive audio
   assert.equal(mockMediaSession.metadata, null);
   assert.equal(mockMediaSession.playbackState, 'none');
   assert.equal(actionMap.size, 0);
+});
+
+test('PlaybackEngine foreground rAF playback stays smooth with outputLatency > 0 when 25ms scheduler ticks interleave', () => {
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCaf = globalThis.cancelAnimationFrame;
+  const prevWindow = globalThis.window;
+  const prevWorker = globalThis.Worker;
+  const prevDoc = globalThis.document;
+  const prevPerf = globalThis.performance;
+
+  let intervalCb = null;
+  let rafCb = null;
+  let simMs = 1000;
+  let audioTime = 1.0;
+
+  globalThis.Worker = undefined;
+  globalThis.document = { hidden: false };
+  globalThis.performance = { now: () => simMs };
+  globalThis.requestAnimationFrame = (cb) => {
+    rafCb = cb;
+    return 1;
+  };
+  globalThis.cancelAnimationFrame = () => {
+    rafCb = null;
+  };
+  globalThis.window = {
+    setInterval: (cb) => {
+      intervalCb = cb;
+      return 77;
+    },
+    clearInterval: () => {
+      intervalCb = null;
+    },
+  };
+
+  try {
+    const { PlaybackEngine } = loadTsModule('src/engine/playbackEngine.ts');
+    const engine = new PlaybackEngine();
+    engine.setClockSource({
+      getCurrentTime: () => audioTime,
+      getOutputLatencySec: () => 0.032,
+      isRunning: () => true,
+    });
+    engine.loadSong(makeShortSong(120, 64));
+    engine.play();
+    assert.equal(typeof intervalCb, 'function');
+
+    // Warm past preroll (40ms) and outputLatency (32ms) so visual clock tracks steadily
+    for (let i = 0; i < 20; i++) {
+      simMs += 1000 / 165;
+      audioTime += 1 / 165;
+      if (i % 4 === 0) intervalCb();
+      const cb = rafCb;
+      if (cb) cb(simMs);
+    }
+
+    const deltas = [];
+    let lastBeat = engine.getSnapshot().currentBeat;
+    let nextTickMs = simMs + 25;
+    for (let frame = 0; frame < 60; frame++) {
+      simMs += 1000 / 165;
+      audioTime += 1 / 165;
+      if (simMs >= nextTickMs) {
+        nextTickMs += 25;
+        intervalCb();
+      }
+      const cb = rafCb;
+      assert.equal(typeof cb, 'function', 'rAF must remain scheduled during playback');
+      cb(simMs);
+      const beat = engine.getSnapshot().currentBeat;
+      deltas.push(beat - lastBeat);
+      lastBeat = beat;
+    }
+
+    const zeroFrames = deltas.filter((d) => d <= 1e-6).length;
+    const sorted = deltas.slice().sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    const maxDelta = sorted[sorted.length - 1];
+    assert.equal(zeroFrames, 0, `expected zero frozen frames in foreground 165Hz playback, got ${zeroFrames}`);
+    assert.ok(median > 0, 'median beat delta must be positive');
+    assert.ok(
+      maxDelta <= median * 2.0,
+      `expected smooth beat progression without 25ms jumps (max=${maxDelta}, median=${median})`,
+    );
+    engine.dispose();
+  } finally {
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCaf;
+    globalThis.window = prevWindow;
+    globalThis.Worker = prevWorker;
+    globalThis.document = prevDoc;
+    globalThis.performance = prevPerf;
+  }
 });
 
 test('Web App and all 4 visualizers keep playing when hidden and wire webMediaSession', () => {

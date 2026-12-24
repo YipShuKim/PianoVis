@@ -480,6 +480,48 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     void guitarAudio.ensureReady();
 
     let lastSheetUpdateMs = 0;
+    let lastMediaLang: AppLanguage | null = null;
+    let cachedMediaTitle = '';
+    let cachedMediaArtist = '';
+    let cachedMediaAlbum = '';
+    let lastMediaPlaying: boolean | null = null;
+    let lastMediaCanStep: boolean | null = null;
+    let lastMediaDuration = -1;
+    let lastMediaTimeSec = -1;
+    let lastMediaPushMs = -1;
+    const baseMediaHandlers = {
+      onPlay: () => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        autoPlayCancelledRef.current = true;
+        void guitarAudio.ensureReady().then(() => {
+          const cur = engineRef.current;
+          if (!cur || cur.getSnapshot().isPlaying) return;
+          cur.resetClockTracker();
+          cur.play();
+        });
+      },
+      onPause: () => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        pendingPlayRef.current = false;
+        engineRef.current?.pause();
+        guitarAudio.stopAll();
+        metronomeAudio.stopAll();
+      },
+      onSeekTo: (seconds: number) => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        autoPlayCancelledRef.current = true;
+        engineRef.current?.seekTimeSec(seconds);
+      },
+    };
+    const mediaHandlersNoStep = { ...baseMediaHandlers };
+    const mediaHandlersWithStep = {
+      ...baseMediaHandlers,
+      onPrev: () => playlistRef.current?.onPrev(),
+      onNext: () => playlistRef.current?.onNext(),
+    };
 
     const unsubSnap = engine.subscribe((snap) => {
       snapshotRef.current = snap;
@@ -522,49 +564,53 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
       }
 
       const activeLang = langRef.current;
-      const activeIsZh = isChineseLanguage(activeLang);
-      const activeGt = getUiText(activeLang).guitar;
-      const p = playlistRef.current;
-      webMediaSession.update(
-        {
-          title: activeIsZh ? song.titleZh : song.titleEn || song.titleZh,
-          artist: formatComposerForLang(song.composer, activeLang),
-          album: `PianoVis · ${activeGt.instrumentGuitar}`,
-          isPlaying: snap.isPlaying,
-          currentTimeSec: snap.currentTimeSec,
-          totalTimeSec: snap.totalTimeSec,
-          canStep: Boolean(p?.canStep),
-        },
-        {
-          onPlay: () => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            autoPlayCancelledRef.current = true;
-            void guitarAudio.ensureReady().then(() => {
-              const cur = engineRef.current;
-              if (!cur || cur.getSnapshot().isPlaying) return;
-              cur.resetClockTracker();
-              cur.play();
-            });
+      const canStep = Boolean(playlistRef.current?.canStep);
+      const nowMs = performance.now();
+      const elapsedSec =
+        lastMediaPushMs >= 0 ? Math.max(0, (nowMs - lastMediaPushMs) / 1000) : 0;
+      const expectedTimeSec =
+        lastMediaPlaying && snap.isPlaying
+          ? lastMediaTimeSec + elapsedSec
+          : lastMediaTimeSec;
+      const mediaJumped =
+        lastMediaPushMs >= 0 &&
+        (Math.abs(snap.currentTimeSec - expectedTimeSec) > 1.2 ||
+          snap.currentTimeSec < lastMediaTimeSec - 0.1);
+      const shouldPushMedia =
+        lastMediaPushMs < 0 ||
+        snap.isPlaying !== lastMediaPlaying ||
+        activeLang !== lastMediaLang ||
+        canStep !== lastMediaCanStep ||
+        Math.abs(snap.totalTimeSec - lastMediaDuration) > 0.05 ||
+        mediaJumped ||
+        (snap.isPlaying && nowMs - lastMediaPushMs >= 10000);
+      if (shouldPushMedia) {
+        if (activeLang !== lastMediaLang) {
+          lastMediaLang = activeLang;
+          const activeIsZh = isChineseLanguage(activeLang);
+          const activeGt = getUiText(activeLang).guitar;
+          cachedMediaTitle = activeIsZh ? song.titleZh : song.titleEn || song.titleZh;
+          cachedMediaArtist = formatComposerForLang(song.composer, activeLang);
+          cachedMediaAlbum = `PianoVis · ${activeGt.instrumentGuitar}`;
+        }
+        lastMediaPlaying = snap.isPlaying;
+        lastMediaCanStep = canStep;
+        lastMediaDuration = snap.totalTimeSec;
+        lastMediaTimeSec = snap.currentTimeSec;
+        lastMediaPushMs = nowMs;
+        webMediaSession.update(
+          {
+            title: cachedMediaTitle,
+            artist: cachedMediaArtist,
+            album: cachedMediaAlbum,
+            isPlaying: snap.isPlaying,
+            currentTimeSec: snap.currentTimeSec,
+            totalTimeSec: snap.totalTimeSec,
+            canStep,
           },
-          onPause: () => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            pendingPlayRef.current = false;
-            engineRef.current?.pause();
-            guitarAudio.stopAll();
-            metronomeAudio.stopAll();
-          },
-          onPrev: p?.canStep ? () => playlistRef.current?.onPrev() : undefined,
-          onNext: p?.canStep ? () => playlistRef.current?.onNext() : undefined,
-          onSeekTo: (seconds) => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            autoPlayCancelledRef.current = true;
-            engineRef.current?.seekTimeSec(seconds);
-          },
-        },
-      );
+          canStep ? mediaHandlersWithStep : mediaHandlersNoStep,
+        );
+      }
     });
 
     const unsubNoteOn = engine.onNoteOn((note, when) => {

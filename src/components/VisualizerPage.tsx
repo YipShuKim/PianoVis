@@ -451,6 +451,41 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     lastVelocityPctRef.current = -1;
     lastVelocityEmitTsRef.current = 0;
 
+    let lastMediaLang: AppLanguage | null = null;
+    let cachedMediaTitle = '';
+    let cachedMediaArtist = '';
+    let lastMediaPlaying: boolean | null = null;
+    let lastMediaCanStep: boolean | null = null;
+    let lastMediaDuration = -1;
+    let lastMediaTimeSec = -1;
+    let lastMediaPushMs = -1;
+    const baseMediaHandlers = {
+      onPlay: () => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        const curEngine = engineRef.current;
+        if (!curEngine) return;
+        requestPlayback(curEngine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
+      },
+      onPause: () => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        pendingPlayRef.current = false;
+        engineRef.current?.pause();
+      },
+      onSeekTo: (seconds: number) => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        engineRef.current?.seekTimeSec(seconds);
+      },
+    };
+    const mediaHandlersNoStep = { ...baseMediaHandlers };
+    const mediaHandlersWithStep = {
+      ...baseMediaHandlers,
+      onPrev: () => playlistRef.current?.onPrev(),
+      onNext: () => playlistRef.current?.onNext(),
+    };
+
     const handleSnapshot = (next: PlaybackSnapshot) => {
       // A frozen WebKit clock can keep reporting running without a statechange.
       if (next.isPlaying && !pianoAudio.isAudioRunning()) {
@@ -491,42 +526,52 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       }
 
       const activeLang = langRef.current;
-      const p = playlistRef.current;
-      webMediaSession.update(
-        {
-          title: isChineseLanguage(activeLang)
+      const canStep = Boolean(playlistRef.current?.canStep);
+      const nowMs = performance.now();
+      const elapsedSec =
+        lastMediaPushMs >= 0 ? Math.max(0, (nowMs - lastMediaPushMs) / 1000) : 0;
+      const expectedTimeSec =
+        lastMediaPlaying && next.isPlaying
+          ? lastMediaTimeSec + elapsedSec
+          : lastMediaTimeSec;
+      const mediaJumped =
+        lastMediaPushMs >= 0 &&
+        (Math.abs(next.currentTimeSec - expectedTimeSec) > 1.2 ||
+          next.currentTimeSec < lastMediaTimeSec - 0.1);
+      const shouldPushMedia =
+        lastMediaPushMs < 0 ||
+        next.isPlaying !== lastMediaPlaying ||
+        activeLang !== lastMediaLang ||
+        canStep !== lastMediaCanStep ||
+        Math.abs(next.totalTimeSec - lastMediaDuration) > 0.05 ||
+        mediaJumped ||
+        (next.isPlaying && nowMs - lastMediaPushMs >= 10000);
+      if (shouldPushMedia) {
+        if (activeLang !== lastMediaLang) {
+          lastMediaLang = activeLang;
+          cachedMediaTitle = isChineseLanguage(activeLang)
             ? song.titleZh || song.titleEn
-            : song.titleEn || song.titleZh,
-          artist: formatComposerForLang(song.composer, activeLang),
-          album: 'PianoVis',
-          isPlaying: next.isPlaying,
-          currentTimeSec: next.currentTimeSec,
-          totalTimeSec: next.totalTimeSec,
-          canStep: Boolean(p?.canStep),
-        },
-        {
-          onPlay: () => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            const curEngine = engineRef.current;
-            if (!curEngine) return;
-            requestPlayback(curEngine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
+            : song.titleEn || song.titleZh;
+          cachedMediaArtist = formatComposerForLang(song.composer, activeLang);
+        }
+        lastMediaPlaying = next.isPlaying;
+        lastMediaCanStep = canStep;
+        lastMediaDuration = next.totalTimeSec;
+        lastMediaTimeSec = next.currentTimeSec;
+        lastMediaPushMs = nowMs;
+        webMediaSession.update(
+          {
+            title: cachedMediaTitle,
+            artist: cachedMediaArtist,
+            album: 'PianoVis',
+            isPlaying: next.isPlaying,
+            currentTimeSec: next.currentTimeSec,
+            totalTimeSec: next.totalTimeSec,
+            canStep,
           },
-          onPause: () => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            pendingPlayRef.current = false;
-            engineRef.current?.pause();
-          },
-          onPrev: p?.canStep ? () => playlistRef.current?.onPrev() : undefined,
-          onNext: p?.canStep ? () => playlistRef.current?.onNext() : undefined,
-          onSeekTo: (seconds) => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            engineRef.current?.seekTimeSec(seconds);
-          },
-        },
-      );
+          canStep ? mediaHandlersWithStep : mediaHandlersNoStep,
+        );
+      }
     };
 
     const unsubSnapshot = engine.subscribe(handleSnapshot);

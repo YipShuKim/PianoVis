@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
   Hand,
   NoteEvent,
@@ -588,15 +589,49 @@ export class WaterfallNotes3D {
     shape.quadraticCurveTo(-hw, 1, -hw, 1 - b * 1.4);
     shape.closePath();
 
-    const geom = new THREE.ExtrudeGeometry(shape, {
+    const rawGeom = new THREE.ExtrudeGeometry(shape, {
       depth: 1,
       bevelEnabled: false,
       curveSegments: 2,
     });
     // Extrude runs 0..+1 along Z; flip to 0..-1 so positive length extends away from strike line
-    geom.translate(0, 0, -1);
-    geom.computeVertexNormals();
-    return geom;
+    rawGeom.translate(0, 0, -1);
+    rawGeom.computeVertexNormals();
+
+    // Cull always-hidden downward-facing bottom triangles and index shared vertices
+    const nonIdx = rawGeom.index ? rawGeom.toNonIndexed() : rawGeom;
+    const posAttr = nonIdx.attributes.position as THREE.BufferAttribute;
+    const normAttr = nonIdx.attributes.normal as THREE.BufferAttribute;
+    const keptPos: number[] = [];
+    const keptNorm: number[] = [];
+    for (let i = 0; i < posAttr.count; i += 3) {
+      const ax = posAttr.getX(i), ay = posAttr.getY(i), az = posAttr.getZ(i);
+      const bx = posAttr.getX(i + 1), by = posAttr.getY(i + 1), bz = posAttr.getZ(i + 1);
+      const cx = posAttr.getX(i + 2), cy = posAttr.getY(i + 2), cz = posAttr.getZ(i + 2);
+      const ux = bx - ax, uy = by - ay, uz = bz - az;
+      const vx = cx - ax, vy = cy - ay, vz = cz - az;
+      const nx = uy * vz - uz * vy;
+      const ny = uz * vx - ux * vz;
+      const nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz);
+      if (len < 1e-10) continue;
+      if (ny / len < -0.88) continue;
+      keptPos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      keptNorm.push(
+        normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i),
+        normAttr.getX(i + 1), normAttr.getY(i + 1), normAttr.getZ(i + 1),
+        normAttr.getX(i + 2), normAttr.getY(i + 2), normAttr.getZ(i + 2),
+      );
+    }
+    if (nonIdx !== rawGeom) nonIdx.dispose();
+    rawGeom.dispose();
+
+    const filtered = new THREE.BufferGeometry();
+    filtered.setAttribute('position', new THREE.Float32BufferAttribute(keptPos, 3));
+    filtered.setAttribute('normal', new THREE.Float32BufferAttribute(keptNorm, 3));
+    const indexed = mergeVertices(filtered, 1e-4);
+    filtered.dispose();
+    return indexed;
   }
 
   private buildRunwayBackdrop(): void {
@@ -618,13 +653,13 @@ export class WaterfallNotes3D {
       opacity: 1.0,
       depthWrite: true,
       depthTest: true,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
     });
     const bgGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.3, RUNWAY_LENGTH);
     const bgMesh = new THREE.Mesh(bgGeo, this.backdropMat);
     bgMesh.rotation.x = -Math.PI / 2;
     bgMesh.position.set(0, -0.02, -RUNWAY_LENGTH / 2);
-    bgMesh.renderOrder = 0;
+    bgMesh.renderOrder = 1;
     this.runwayGroup.add(bgMesh);
     this.disposables.push(this.backdropTex, this.backdropMat, bgGeo);
   }

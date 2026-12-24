@@ -47,6 +47,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
     let lastFps = INITIAL_FPS;
     let lastTone = 'fps-good';
     let lastTooltip = '';
+    let latestTooltip = '';
+    let tooltipDirty = false;
     const activityState = createFpsMonitorActivityState(
       typeof document !== 'undefined' && document.hidden,
     );
@@ -71,6 +73,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
         }
         const idleFpsText = getUiText(langRef.current).fpsBadge;
         const tooltip = idleFpsText.idleTooltip(lastMeasuredFps);
+        latestTooltip = tooltip;
+        tooltipDirty = false;
         if (tooltip !== lastTooltip) {
           lastTooltip = tooltip;
           badgeEl.title = tooltip;
@@ -148,22 +152,30 @@ const FpsMonitorBadgeInner: React.FC = () => {
 
         const liveFpsText = getUiText(langRef.current).fpsBadge;
         const badgeEl = badgeRef.current;
+        const toneChanged = tone !== lastTone;
+        const fpsChanged = fps !== lastFps;
+        const nextTooltip = liveFpsText.avgMaxTooltip(
+          avgMs.toFixed(1),
+          maxFrameMs.toFixed(1),
+        );
+        latestTooltip = nextTooltip;
         if (badgeEl) {
-          if (tone !== lastTone) {
+          if (toneChanged) {
             lastTone = tone;
             badgeEl.className = `fps-badge ${tone}`;
           }
-          const tooltip = liveFpsText.avgMaxTooltip(
-            avgMs.toFixed(1),
-            maxFrameMs.toFixed(1),
-          );
-          if (tooltip !== lastTooltip) {
-            lastTooltip = tooltip;
-            badgeEl.title = tooltip;
+          if (fpsChanged || toneChanged) {
+            tooltipDirty = false;
+            if (nextTooltip !== lastTooltip) {
+              lastTooltip = nextTooltip;
+              badgeEl.title = nextTooltip;
+            }
+          } else {
+            tooltipDirty = true;
           }
         }
 
-        if (fps !== lastFps) {
+        if (fpsChanged) {
           lastFps = fps;
           if (valueRef.current) {
             valueRef.current.textContent = `${fps} FPS`;
@@ -206,6 +218,20 @@ const FpsMonitorBadgeInner: React.FC = () => {
       lastEmitTs = lastTs;
     });
 
+    const handleTooltipReveal = () => {
+      const badgeEl = badgeRef.current;
+      if (!badgeEl || !tooltipDirty || latestTooltip === lastTooltip) return;
+      tooltipDirty = false;
+      lastTooltip = latestTooltip;
+      badgeEl.title = latestTooltip;
+    };
+
+    const badgeEl = badgeRef.current;
+    if (badgeEl && typeof badgeEl.addEventListener === 'function') {
+      badgeEl.addEventListener('pointerenter', handleTooltipReveal);
+      badgeEl.addEventListener('focus', handleTooltipReveal);
+    }
+
     window.addEventListener('pianovis:render-activity', handleRenderActivity);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -219,6 +245,10 @@ const FpsMonitorBadgeInner: React.FC = () => {
     return () => {
       activityState.disposed = true;
       unsubscribeFrameRate();
+      if (badgeEl && typeof badgeEl.removeEventListener === 'function') {
+        badgeEl.removeEventListener('pointerenter', handleTooltipReveal);
+        badgeEl.removeEventListener('focus', handleTooltipReveal);
+      }
       window.removeEventListener('pianovis:render-activity', handleRenderActivity);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);

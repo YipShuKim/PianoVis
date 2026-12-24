@@ -1,0 +1,13 @@
+services:
+  pianovis:
+    image: ${PIANOVIS_IMAGE:-ghcr.io/yipshukim/pianovis:latest}
+    container_name: pianovis
+    restart: unless-stopped
+    ports:
+      - "${PIANOVIS_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -540,20 +540,18 @@ function create5ADrumstickMesh(
   const latheGeo = new THREE.LatheGeometry(pts, 20);
   latheGeo.rotateX(-Math.PI / 2); // map +Y -> -Z (tip) and -Y -> +Z (butt)
   const stickMesh = new THREE.Mesh(latheGeo, woodMat);
-  stickMesh.castShadow = true;
-  stickMesh.receiveShadow = true;
   group.add(stickMesh);
   disposables.push(latheGeo);
 
   // Subtle metallic/colored grip band near fulcrum for crisp L/R readability
   const bandGeo = new THREE.CylinderGeometry(0.0077, 0.0077, 0.020, 20);
   bandGeo.rotateX(-Math.PI / 2);
-  const bandMat = new THREE.MeshStandardMaterial({
+  const bandMat = new THREE.MeshPhongMaterial({
     color: ringColorHex,
+    specular: 0xffffff,
+    shininess: 88,
     emissive: ringColorHex,
-    emissiveIntensity: 0.28,
-    roughness: 0.35,
-    metalness: 0.2,
+    emissiveIntensity: 0.34,
   });
   const bandMesh = new THREE.Mesh(bandGeo, bandMat);
   bandMesh.position.z = 0.036; // just behind fulcrum pinch
@@ -604,11 +602,12 @@ export class DrumSticks3D {
     this.group.name = 'DrumSticks3D';
 
     const hickoryTex = createHickoryWoodTexture();
-    const woodMat = new THREE.MeshStandardMaterial({
+    const woodMat = new THREE.MeshPhongMaterial({
       map: hickoryTex,
-      roughness: 0.44,
-      metalness: 0.04,
-      envMapIntensity: 0.65,
+      specular: 0x5c4f3e,
+      shininess: 54,
+      emissive: 0x241d14,
+      emissiveIntensity: 0.14,
     });
     this.disposables.push(hickoryTex, woodMat);
 

@@ -299,3 +299,27 @@ test('formatDocumentTitle formats localized song titles and falls back to appTit
     'PianoVis — 3D 钢琴可视化演奏与指法练习',
   );
 });
+
+test('all 4 web 3D scene managers disable shadows, RoomEnvironment, and FogExp2 (iOS-aligned bright style)', () => {
+  const managers = [
+    'src/scene/PianoSceneManager.ts',
+    'src/scene/violin/ViolinSceneManager.ts',
+    'src/scene/guitar/GuitarSceneManager.ts',
+    'src/scene/drums/DrumSceneManager.ts',
+  ];
+
+  for (const rel of managers) {
+    const src = fs.readFileSync(ROOT + rel, 'utf8');
+    assert.ok(src.includes('this.renderer.shadowMap.enabled = false;'), `${rel} must disable shadowMap`);
+    assert.ok(!src.includes('shadowMap.enabled = true'), `${rel} must not enable shadowMap`);
+    assert.ok(!src.includes('castShadow = true'), `${rel} must not cast shadows`);
+    assert.ok(!src.includes('RoomEnvironment'), `${rel} must not import or use RoomEnvironment`);
+    assert.ok(!src.includes('PMREMGenerator'), `${rel} must not allocate PMREMGenerator`);
+    assert.ok(!src.includes('FogExp2'), `${rel} must not use FogExp2`);
+    assert.ok(src.includes('this.scene.fog = null;'), `${rel} must explicitly leave scene.fog null`);
+  }
+
+  const keyboardSrc = fs.readFileSync(ROOT + 'src/scene/PianoKeyboard3D.ts', 'utf8');
+  assert.ok(!keyboardSrc.includes('uFogColor'), 'PianoKeyboard3D shaders must not retain fog color uniform');
+  assert.ok(!keyboardSrc.includes('uFogDensity'), 'PianoKeyboard3D shaders must not retain fog density uniform');
+});

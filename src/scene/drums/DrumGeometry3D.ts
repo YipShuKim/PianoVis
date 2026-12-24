@@ -879,8 +879,6 @@ function createTubeBetween(
   const mesh = new THREE.Mesh(geo, material);
   mesh.position.copy(a).addScaledVector(dir, 0.5);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
   return mesh;
 }
 
@@ -914,7 +912,6 @@ function createTripodStand(
     rubberMat,
   );
   collarMesh.position.set(baseX, collarTop, baseZ);
-  collarMesh.castShadow = true;
   g.add(collarMesh);
 
   const strutRing = new THREE.Mesh(
@@ -941,8 +938,6 @@ function createTripodStand(
 
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.024, 12), rubberMat);
     foot.position.set(footPos.x, baseY + 0.012, footPos.z);
-    foot.castShadow = true;
-    foot.receiveShadow = true;
     g.add(foot);
   }
 
@@ -1008,8 +1003,6 @@ function createDrumShellUnit(
   const shellGeo = new THREE.CylinderGeometry(r, r, d, 48, 1, true);
   const shell = new THREE.Mesh(shellGeo, woodMat);
   shell.position.y = -d * 0.5;
-  shell.castShadow = true;
-  shell.receiveShadow = true;
   g.add(shell);
 
   // Batter drumhead
@@ -1017,7 +1010,6 @@ function createDrumShellUnit(
   headGeo.rotateX(-Math.PI / 2);
   const head = new THREE.Mesh(headGeo, headMat);
   head.position.y = 0.001;
-  head.receiveShadow = true;
   head.userData = { drumPiece: hitPieceId };
   g.add(head);
   hitMeshes.push(head);
@@ -1033,7 +1025,6 @@ function createDrumShellUnit(
   hoopGeo.rotateX(Math.PI / 2);
   const topHoop = new THREE.Mesh(hoopGeo, chromeMat);
   topHoop.position.y = 0.004;
-  topHoop.castShadow = true;
   if (layout.id === 'snare') {
     topHoop.userData = { drumPiece: 'rimshot' as DrumPieceId };
     hitMeshes.push(topHoop);
@@ -1145,8 +1136,8 @@ function batchStaticKitMeshes(
   root.updateMatrixWorld(true);
 
   const buckets = new Map<
-    string,
-    { mat: THREE.Material; castShadow: boolean; receiveShadow: boolean; meshes: THREE.Mesh[] }
+    number,
+    { mat: THREE.Material; meshes: THREE.Mesh[] }
   >();
   const matIds = new Map<THREE.Material, number>();
   let nextMatId = 1;
@@ -1169,16 +1160,13 @@ function batchStaticKitMeshes(
         mid = nextMatId++;
         matIds.set(mat, mid);
       }
-      const key = `${mid}:${mesh.castShadow ? 1 : 0}:${mesh.receiveShadow ? 1 : 0}`;
-      let bucket = buckets.get(key);
+      let bucket = buckets.get(mid);
       if (!bucket) {
         bucket = {
           mat,
-          castShadow: mesh.castShadow,
-          receiveShadow: mesh.receiveShadow,
           meshes: [],
         };
-        buckets.set(key, bucket);
+        buckets.set(mid, bucket);
       }
       bucket.meshes.push(mesh);
     }
@@ -1227,8 +1215,6 @@ function batchStaticKitMeshes(
 
     const batchedMesh = new THREE.Mesh(merged, bucket.mat);
     batchedMesh.name = 'DrumKitStaticBatch';
-    batchedMesh.castShadow = bucket.castShadow;
-    batchedMesh.receiveShadow = bucket.receiveShadow;
     root.add(batchedMesh);
 
     for (const m of bucket.meshes) {
@@ -1270,26 +1256,33 @@ export function buildDrumKitMesh(
   const rugTex = createRugTexture(maxAnisotropy);
   const cymbalWarmTex = createCymbalLathingTextures('warm', maxAnisotropy);
   const cymbalBrightTex = createCymbalLathingTextures('bright', maxAnisotropy);
+  // Roughness maps are unused under bright shadowless Phong shading; release them immediately.
+  cymbalWarmTex.roughnessMap.dispose();
+  cymbalBrightTex.roughnessMap.dispose();
 
-  const woodMat = new THREE.MeshStandardMaterial({
+  const woodMat = new THREE.MeshPhongMaterial({
     map: woodTex,
-    roughness: 0.28,
-    metalness: 0.08,
-    envMapIntensity: 1.05,
+    specular: 0x6b5a4a,
+    shininess: 88,
+    emissive: 0x1a1410,
+    emissiveIntensity: 0.14,
   });
-  const chromeMat = new THREE.MeshStandardMaterial({
-    color: 0xe5e7eb,
-    metalness: 0.94,
-    roughness: 0.14,
-    envMapIntensity: 1.35,
+  const chromeMat = new THREE.MeshPhongMaterial({
+    color: 0xeaf0f6,
+    specular: 0xffffff,
+    shininess: 124,
+    emissive: 0x5c6674,
+    emissiveIntensity: 0.34,
   });
-  const darkMetalMat = new THREE.MeshStandardMaterial({
-    color: 0x334155,
-    metalness: 0.78,
-    roughness: 0.36,
+  const darkMetalMat = new THREE.MeshPhongMaterial({
+    color: 0x5a687c,
+    specular: 0xcbd5e1,
+    shininess: 76,
+    emissive: 0x202736,
+    emissiveIntensity: 0.28,
   });
   const rubberMat = new THREE.MeshLambertMaterial({
-    color: 0x1a1e26,
+    color: 0x1f2530,
   });
   const snareHeadMat = new THREE.MeshLambertMaterial({
     map: snareHeadTex,
@@ -1297,34 +1290,40 @@ export function buildDrumKitMesh(
   const tomHeadMat = new THREE.MeshLambertMaterial({
     map: tomHeadTex,
   });
-  const kickFrontMat = new THREE.MeshStandardMaterial({
+  const kickFrontMat = new THREE.MeshPhongMaterial({
     map: kickFrontTex,
-    roughness: 0.48,
-    metalness: 0.12,
+    specular: 0x4b5563,
+    shininess: 52,
+    emissive: 0x1a1f2b,
+    emissiveIntensity: 0.14,
   });
-  const cymbalWarmMat = new THREE.MeshStandardMaterial({
+  const cymbalWarmMat = new THREE.MeshPhongMaterial({
     map: cymbalWarmTex.map,
-    roughnessMap: cymbalWarmTex.roughnessMap,
-    metalness: 0.92,
-    roughness: 0.28,
-    envMapIntensity: 1.35,
+    color: 0xe6c88a,
+    specular: 0xffe4a0,
+    shininess: 86,
+    emissive: 0x453210,
+    emissiveIntensity: 0.22,
     side: THREE.DoubleSide,
   });
-  const cymbalBrightMat = new THREE.MeshStandardMaterial({
+  const cymbalBrightMat = new THREE.MeshPhongMaterial({
     map: cymbalBrightTex.map,
-    roughnessMap: cymbalBrightTex.roughnessMap,
-    metalness: 0.94,
-    roughness: 0.24,
-    envMapIntensity: 1.4,
+    color: 0xf2dca4,
+    specular: 0xfff0c0,
+    shininess: 96,
+    emissive: 0x4a3814,
+    emissiveIntensity: 0.24,
     side: THREE.DoubleSide,
   });
   const feltMat = new THREE.MeshLambertMaterial({
     color: 0xe8e4dc,
   });
-  const leatherMat = new THREE.MeshStandardMaterial({
-    color: 0x1b1e25,
-    roughness: 0.52,
-    metalness: 0.08,
+  const leatherMat = new THREE.MeshPhongMaterial({
+    color: 0x242934,
+    specular: 0x555c6b,
+    shininess: 48,
+    emissive: 0x141820,
+    emissiveIntensity: 0.22,
   });
   const rugMat = new THREE.MeshLambertMaterial({
     map: rugTex,
@@ -1334,7 +1333,6 @@ export function buildDrumKitMesh(
   const rugMesh = new THREE.Mesh(new THREE.BoxGeometry(RUG_WIDTH_X, RUG_TOP_Y, RUG_DEPTH_Z), rugMat);
   rugMesh.name = 'DrumRug';
   rugMesh.position.set(0, RUG_TOP_Y * 0.5, RUG_CENTER_Z);
-  rugMesh.receiveShadow = true;
   rugMesh.renderOrder = 1;
   root.add(rugMesh);
 
@@ -1349,12 +1347,16 @@ export function buildDrumKitMesh(
     leatherMat,
   );
   seatMesh.position.set(THRONE_POS_X, THRONE_TOP_Y - 0.036, THRONE_POS_Z);
-  seatMesh.castShadow = true;
-  seatMesh.receiveShadow = true;
   throneGroup.add(seatMesh);
   const seatPiping = new THREE.Mesh(
     new THREE.TorusGeometry(THRONE_RADIUS - 0.004, 0.005, 8, 36),
-    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45, metalness: 0.3 }),
+    new THREE.MeshPhongMaterial({
+      color: 0xd97706,
+      specular: 0xfde68a,
+      shininess: 68,
+      emissive: 0x4a2804,
+      emissiveIntensity: 0.26,
+    }),
   );
   seatPiping.rotation.x = Math.PI / 2;
   seatPiping.position.set(THRONE_POS_X, THRONE_TOP_Y - 0.004, THRONE_POS_Z);
@@ -1371,8 +1373,6 @@ export function buildDrumKitMesh(
     woodMat,
   );
   kickShell.rotation.x = Math.PI / 2;
-  kickShell.castShadow = true;
-  kickShell.receiveShadow = true;
   kickGroup.add(kickShell);
 
   // Wood hoops with chrome inlay
@@ -1383,7 +1383,6 @@ export function buildDrumKitMesh(
     );
     hoop.position.z = hz;
     hoop.scale.set(1, 1, 1.35);
-    hoop.castShadow = true;
     kickGroup.add(hoop);
   }
 
@@ -1400,7 +1399,6 @@ export function buildDrumKitMesh(
     tomHeadMat,
   );
   kickHeadMesh.position.z = KICK_DEPTH * 0.5 + 0.001;
-  kickHeadMesh.receiveShadow = true;
   kickHeadMesh.userData = { drumPiece: 'kick' as DrumPieceId };
   kickGroup.add(kickHeadMesh);
   hitMeshes.push(kickHeadMesh, frontHead);
@@ -1467,8 +1465,6 @@ export function buildDrumKitMesh(
   kickPedalGroup.name = 'KickPedalAssembly';
   const kpBase = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.012, 0.305), darkMetalMat);
   kpBase.position.set(KICK_PEDAL_X, RUG_TOP_Y + 0.006, 0.06);
-  kpBase.castShadow = true;
-  kpBase.receiveShadow = true;
   kickPedalGroup.add(kpBase);
 
   // Twin vertical chrome posts
@@ -1508,11 +1504,15 @@ export function buildDrumKitMesh(
   kickPedalPivot.position.copy(KICK_PEDAL_HINGE_POS);
   const footboard = new THREE.Mesh(
     new THREE.BoxGeometry(0.078, 0.01, KICK_PEDAL_LENGTH),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.3 }),
+    new THREE.MeshPhongMaterial({
+      color: 0xb0bdd0,
+      specular: 0xffffff,
+      shininess: 100,
+      emissive: 0x3b4656,
+      emissiveIntensity: 0.28,
+    }),
   );
   footboard.position.set(0, 0.005, -KICK_PEDAL_LENGTH * 0.5);
-  footboard.castShadow = true;
-  footboard.receiveShadow = true;
   kickPedalPivot.add(footboard);
   const gripStrip = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, KICK_PEDAL_LENGTH * 0.55), rubberMat);
   gripStrip.position.set(0, 0.006, -KICK_PEDAL_LENGTH * 0.45);
@@ -1540,7 +1540,6 @@ export function buildDrumKitMesh(
     chromeMat,
   );
   beaterRod.position.set(0, KICK_BEATER_LENGTH * 0.5, 0);
-  beaterRod.castShadow = true;
   kickBeaterPivot.add(beaterRod);
   const beaterFelt = new THREE.Mesh(
     new THREE.CylinderGeometry(KICK_BEATER_FELT_RADIUS, KICK_BEATER_FELT_RADIUS, 0.042, 18),
@@ -1548,7 +1547,6 @@ export function buildDrumKitMesh(
   );
   beaterFelt.rotation.x = Math.PI / 2;
   beaterFelt.position.set(0, KICK_BEATER_LENGTH, 0);
-  beaterFelt.castShadow = true;
   kickBeaterPivot.add(beaterFelt);
   kickBeaterPivot.rotation.x = KICK_BEATER_REST_ANGLE;
   kickPedalGroup.add(kickBeaterPivot);
@@ -1687,14 +1685,10 @@ export function buildDrumKitMesh(
   const hhBot = new THREE.Mesh(hhGeo, cymbalWarmMat);
   hhBot.rotation.x = Math.PI;
   hhBot.position.y = -0.002;
-  hhBot.castShadow = true;
-  hhBot.receiveShadow = true;
   hihatPivot.add(hhBot);
 
   const hihatTopGroup = new THREE.Group();
   const hhTop = new THREE.Mesh(hhGeo, cymbalBrightMat);
-  hhTop.castShadow = true;
-  hhTop.receiveShadow = true;
   hhTop.userData = { drumPiece: 'hihat-closed' as DrumPieceId };
   hihatTopGroup.add(hhTop);
   hitMeshes.push(hhTop);
@@ -1731,10 +1725,15 @@ export function buildDrumKitMesh(
   const hihatPedalPivot = new THREE.Group();
   const hhFootboard = new THREE.Mesh(
     new THREE.BoxGeometry(0.072, 0.01, HIHAT_PEDAL_LENGTH),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.3 }),
+    new THREE.MeshPhongMaterial({
+      color: 0xb0bdd0,
+      specular: 0xffffff,
+      shininess: 100,
+      emissive: 0x3b4656,
+      emissiveIntensity: 0.28,
+    }),
   );
   hhFootboard.position.set(0, 0.005, -HIHAT_PEDAL_LENGTH * 0.5);
-  hhFootboard.castShadow = true;
   hihatPedalPivot.add(hhFootboard);
   const hhGrip = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.012, HIHAT_PEDAL_LENGTH * 0.55), rubberMat);
   hhGrip.position.set(0, 0.006, -HIHAT_PEDAL_LENGTH * 0.45);
@@ -1773,8 +1772,6 @@ export function buildDrumKitMesh(
 
     const cymGeo = createCymbalGeometry(layout.radius, bellRadius, bellHeight, bowDrop);
     const cymMesh = new THREE.Mesh(cymGeo, mat);
-    cymMesh.castShadow = true;
-    cymMesh.receiveShadow = true;
     cymMesh.userData = { drumPiece: pieceId };
     pivot.add(cymMesh);
     hitMeshes.push(cymMesh);
@@ -1851,9 +1848,9 @@ export function buildDrumKitMesh(
   const setTheme = (nextTheme: 'dark' | 'light') => {
     const isLight = nextTheme === 'light';
     rugMat.color.setHex(isLight ? 0x6b7280 : 0xffffff);
-    chromeMat.envMapIntensity = isLight ? 1.15 : 1.42;
-    cymbalWarmMat.envMapIntensity = isLight ? 1.15 : 1.45;
-    cymbalBrightMat.envMapIntensity = isLight ? 1.18 : 1.5;
+    chromeMat.emissiveIntensity = isLight ? 0.22 : 0.32;
+    cymbalWarmMat.emissiveIntensity = isLight ? 0.14 : 0.22;
+    cymbalBrightMat.emissiveIntensity = isLight ? 0.16 : 0.24;
     const nextBlending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
     for (const [pieceId, handle] of Object.entries(rippleByPiece)) {
       if (!handle) continue;

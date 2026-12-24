@@ -341,8 +341,6 @@ const FLOOR_VERTEX_SHADER = /* glsl */ `
   uniform vec3 uBaseColor;
   uniform vec3 uSpecColor;
   uniform float uShininess;
-  uniform vec3 uFogColor;
-  uniform float uFogDensity;
   uniform float uExposure;
 
   varying vec3 vColor;
@@ -374,7 +372,6 @@ const FLOOR_VERTEX_SHADER = /* glsl */ `
   void main() {
     vec4 worldPos = modelMatrix * vec4(position, 1.0);
     vec4 mvPos = viewMatrix * worldPos;
-    float fogDepth = -mvPos.z;
 
     vec3 viewDir = normalize(cameraPosition - worldPos.xyz);
     // Analytical flat-plane (N = (0, 1, 0)) concert-hall key + rim specular sheen
@@ -382,8 +379,6 @@ const FLOOR_VERTEX_SHADER = /* glsl */ `
     vec3 halfKey = normalize(keyDir + viewDir);
     float spec = pow(max(halfKey.y, 0.0001), uShininess) * 0.45;
     vec3 col = uBaseColor + uSpecColor * spec;
-    float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * fogDepth * fogDepth);
-    col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
     col = acesFilmic(col);
     vColor = mix(col * 12.92, pow(col, vec3(0.41666)) * 1.055 - 0.055, step(vec3(0.0031308), col));
     gl_Position = projectionMatrix * mvPos;
@@ -406,7 +401,6 @@ const KEY_VERTEX_SHADER = /* glsl */ `
   varying vec3 vWorldPos;
   flat varying vec3 vDiffuseColor;
   flat varying vec3 vEmissive;
-  varying float vFogDepth;
 
   void main() {
     vec3 instColor = vec3(1.0);
@@ -426,9 +420,7 @@ const KEY_VERTEX_SHADER = /* glsl */ `
     vWorldPos = worldPos.xyz;
     vWorldNormal = normalize(mat3(modelMatrix) * localNormal);
 
-    vec4 mvPos = viewMatrix * worldPos;
-    vFogDepth = -mvPos.z;
-    gl_Position = projectionMatrix * mvPos;
+    gl_Position = projectionMatrix * viewMatrix * worldPos;
   }
 `;
 
@@ -443,14 +435,11 @@ const KEY_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uSpecularColor;
   uniform float uShininess;
   uniform float uIsBlack;
-  uniform vec3 uFogColor;
-  uniform float uFogDensity;
 
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
   flat varying vec3 vDiffuseColor;
   flat varying vec3 vEmissive;
-  varying float vFogDepth;
 
   void main() {
     const float RECIPROCAL_PI = 0.318309886;
@@ -503,8 +492,6 @@ const KEY_FRAGMENT_SHADER = /* glsl */ `
       fRim * (uRimColor * (uRimIntensity * rimDotNL * specNorm * specPowRim));
 
     vec3 col = totalDiffuse + totalSpec + vEmissive;
-    float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
-    col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
@@ -611,18 +598,16 @@ export class PianoKeyboard3D {
   ): THREE.ShaderMaterial {
     return new THREE.ShaderMaterial({
       uniforms: {
-        uHemiSkyColor: { value: new THREE.Color(0xd4e3f8) },
-        uHemiGroundColor: { value: new THREE.Color(0x3e352a) },
-        uHemiIntensity: { value: 1.18 },
-        uKeyColor: { value: new THREE.Color(0xfff3dc) },
-        uKeyIntensity: { value: 2.45 },
-        uRimColor: { value: new THREE.Color(0x93c5fd) },
-        uRimIntensity: { value: 1.58 },
+        uHemiSkyColor: { value: new THREE.Color(0xeef5ff) },
+        uHemiGroundColor: { value: new THREE.Color(0x7a7f90) },
+        uHemiIntensity: { value: 1.55 },
+        uKeyColor: { value: new THREE.Color(0xfff4e0) },
+        uKeyIntensity: { value: 2.55 },
+        uRimColor: { value: new THREE.Color(0xbcd8ff) },
+        uRimIntensity: { value: 1.45 },
         uSpecularColor: { value: new THREE.Color(specularHex) },
         uShininess: { value: shininess },
         uIsBlack: { value: isBlack ? 1.0 : 0.0 },
-        uFogColor: { value: new THREE.Color(0x090c14) },
-        uFogDensity: { value: 0.017 },
       },
       vertexShader: KEY_VERTEX_SHADER,
       fragmentShader: KEY_FRAGMENT_SHADER,
@@ -878,8 +863,8 @@ export class PianoKeyboard3D {
       depthFunc: THREE.LessDepth,
       specular: 0x8899b8,
       shininess: 46,
-      emissive: 0x111726,
-      emissiveIntensity: 0.42,
+      emissive: 0x1a2236,
+      emissiveIntensity: 0.48,
     });
     this.ebonyMat = ebonyMat;
 
@@ -1089,12 +1074,10 @@ export class PianoKeyboard3D {
     const floorGeo = new THREE.PlaneGeometry(60, 40, 24, 16);
     this.floorMat = new THREE.ShaderMaterial({
       uniforms: {
-        uBaseColor: { value: new THREE.Color(0x070a12).multiplyScalar(1.35) },
-        uSpecColor: { value: new THREE.Color(0x243045) },
+        uBaseColor: { value: new THREE.Color(0x0c111d) },
+        uSpecColor: { value: new THREE.Color(0x2d3a54) },
         uShininess: { value: 44.0 },
-        uFogColor: { value: new THREE.Color(0x090c14) },
-        uFogDensity: { value: 0.017 },
-        uExposure: { value: 1.15 },
+        uExposure: { value: 1.22 },
       },
       vertexShader: FLOOR_VERTEX_SHADER,
       fragmentShader: FLOOR_FRAGMENT_SHADER,
@@ -1118,51 +1101,43 @@ export class PianoKeyboard3D {
       this.ebonyMat.color.setHex(0x2a3345);
       this.ebonyMat.specular.setHex(0xa8b8d0);
       this.ebonyMat.shininess = 40;
-      this.ebonyMat.emissive.setHex(0x121826);
-      this.ebonyMat.emissiveIntensity = 0.30;
+      this.ebonyMat.emissive.setHex(0x1c2538);
+      this.ebonyMat.emissiveIntensity = 0.36;
       this.matteInnerMat.color.setHex(0x1c2434);
-      (u.uBaseColor.value as THREE.Color).setHex(0xdce2ec).multiplyScalar(1.12);
+      (u.uBaseColor.value as THREE.Color).setHex(0xe2e8f0);
       (u.uSpecColor.value as THREE.Color).setHex(0xf8fafc);
       u.uShininess.value = 26.0;
-      (u.uFogColor.value as THREE.Color).setHex(0xe6eaf2);
-      u.uFogDensity.value = 0.013;
-      u.uExposure.value = 1.08;
+      u.uExposure.value = 1.12;
       for (const km of [this.whiteKeyMat, this.blackKeyMat]) {
         const ku = km.uniforms;
         (ku.uHemiSkyColor.value as THREE.Color).setHex(0xffffff);
-        (ku.uHemiGroundColor.value as THREE.Color).setHex(0xcbd5e1);
-        ku.uHemiIntensity.value = 1.32;
-        (ku.uKeyColor.value as THREE.Color).setHex(0xfff8eb);
-        ku.uKeyIntensity.value = 2.25;
-        (ku.uRimColor.value as THREE.Color).setHex(0xdbeafe);
-        ku.uRimIntensity.value = 1.38;
-        (ku.uFogColor.value as THREE.Color).setHex(0xe6eaf2);
-        ku.uFogDensity.value = 0.013;
+        (ku.uHemiGroundColor.value as THREE.Color).setHex(0xdbe2ec);
+        ku.uHemiIntensity.value = 1.52;
+        (ku.uKeyColor.value as THREE.Color).setHex(0xfff9ee);
+        ku.uKeyIntensity.value = 2.35;
+        (ku.uRimColor.value as THREE.Color).setHex(0xe0edff);
+        ku.uRimIntensity.value = 1.25;
       }
     } else {
       this.ebonyMat.color.setHex(EBONY_BODY_HEX);
       this.ebonyMat.specular.setHex(0x8899b8);
       this.ebonyMat.shininess = 46;
-      this.ebonyMat.emissive.setHex(0x111726);
-      this.ebonyMat.emissiveIntensity = 0.42;
+      this.ebonyMat.emissive.setHex(0x1a2236);
+      this.ebonyMat.emissiveIntensity = 0.48;
       this.matteInnerMat.color.setHex(MATTE_INNER_HEX);
-      (u.uBaseColor.value as THREE.Color).setHex(0x070a12).multiplyScalar(1.35);
-      (u.uSpecColor.value as THREE.Color).setHex(0x243045);
+      (u.uBaseColor.value as THREE.Color).setHex(0x0c111d);
+      (u.uSpecColor.value as THREE.Color).setHex(0x2d3a54);
       u.uShininess.value = 44.0;
-      (u.uFogColor.value as THREE.Color).setHex(0x090c14);
-      u.uFogDensity.value = 0.017;
-      u.uExposure.value = 1.16;
+      u.uExposure.value = 1.22;
       for (const km of [this.whiteKeyMat, this.blackKeyMat]) {
         const ku = km.uniforms;
-        (ku.uHemiSkyColor.value as THREE.Color).setHex(0xd4e3f8);
-        (ku.uHemiGroundColor.value as THREE.Color).setHex(0x3e352a);
-        ku.uHemiIntensity.value = 1.18;
-        (ku.uKeyColor.value as THREE.Color).setHex(0xfff3dc);
-        ku.uKeyIntensity.value = 2.45;
-        (ku.uRimColor.value as THREE.Color).setHex(0x93c5fd);
-        ku.uRimIntensity.value = 1.58;
-        (ku.uFogColor.value as THREE.Color).setHex(0x090c14);
-        ku.uFogDensity.value = 0.017;
+        (ku.uHemiSkyColor.value as THREE.Color).setHex(0xeef5ff);
+        (ku.uHemiGroundColor.value as THREE.Color).setHex(0x7a7f90);
+        ku.uHemiIntensity.value = 1.55;
+        (ku.uKeyColor.value as THREE.Color).setHex(0xfff4e0);
+        ku.uKeyIntensity.value = 2.55;
+        (ku.uRimColor.value as THREE.Color).setHex(0xbcd8ff);
+        ku.uRimIntensity.value = 1.45;
       }
     }
   }

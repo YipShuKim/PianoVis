@@ -253,7 +253,7 @@ export class PianoSceneManager {
     this.lastDpr = initDpr;
     this.renderer.setPixelRatio(initDpr);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.22;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = false;
     this.renderer.domElement.style.display = 'block';
@@ -264,18 +264,18 @@ export class PianoSceneManager {
     this.renderer.setSize(initW, initH, false);
     container.appendChild(this.renderer.domElement);
 
-    // Scene & deep midnight concert hall atmosphere (clear contour separation for satin ebony chassis)
+    // Scene & bright shadowless concert hall backdrop (aligned with iOS clarity, no dark fog)
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x090c14);
-    this.scene.fog = new THREE.FogExp2(0x090c14, 0.017);
+    this.scene.fog = null;
 
     // Camera
     this.camera = new THREE.PerspectiveCamera(38, initW / initH, 0.1, 80);
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
 
-    // Lean 3-light concert-hall rig sculpting piano cheeks, fallboard, keyslip & translucent hands
-    this.hemiLight = new THREE.HemisphereLight(0xd4e3f8, 0x3e352a, 1.18);
+    // Lean bright 3-light shadowless rig matching iOS clarity with subtle sculptural contours
+    this.hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x7a7f90, 1.55);
     this.hemiLight.matrixAutoUpdate = false;
     this.hemiLight.updateMatrix();
     this.hemiLight.updateMatrixWorld(true);
@@ -283,9 +283,9 @@ export class PianoSceneManager {
     this.scene.add(this.hemiLight);
 
     // Warm overhead/front concert key light (also pulses subtly with active note density)
-    this.keyLightBaseIntensity = 2.45;
+    this.keyLightBaseIntensity = 2.55;
     this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
-    this.keyLight = new THREE.DirectionalLight(0xfff3dc, this.keyLightBaseIntensity);
+    this.keyLight = new THREE.DirectionalLight(0xfff4e0, this.keyLightBaseIntensity);
     this.keyLight.position.set(1.8, 9.2, 6.8);
     this.keyLight.castShadow = false;
     this.keyLight.matrixAutoUpdate = false;
@@ -295,7 +295,7 @@ export class PianoSceneManager {
     this.scene.add(this.keyLight);
 
     // Crisp silver-sapphire rim light carving out cheek blocks, fallboard crest & glass hand contours
-    this.rimLight = new THREE.DirectionalLight(0x93c5fd, 1.58);
+    this.rimLight = new THREE.DirectionalLight(0xbcd8ff, 1.45);
     this.rimLight.position.set(-5.0, 5.6, -7.0);
     this.rimLight.matrixAutoUpdate = false;
     this.rimLight.updateMatrix();
@@ -609,38 +609,33 @@ export class PianoSceneManager {
     this.currentTheme = theme;
 
     const bg = this.scene.background as THREE.Color;
-    const fog = this.scene.fog as THREE.FogExp2;
 
     if (theme === 'light') {
       bg.setHex(0xe6eaf2);
-      fog.color.setHex(0xe6eaf2);
-      fog.density = 0.013;
       this.hemiLight.color.setHex(0xffffff);
-      this.hemiLight.groundColor.setHex(0xcbd5e1);
-      this.hemiLight.intensity = 1.32;
-      this.keyLight.color.setHex(0xfff8eb);
-      this.keyLightBaseIntensity = 2.25;
+      this.hemiLight.groundColor.setHex(0xdbe2ec);
+      this.hemiLight.intensity = 1.52;
+      this.keyLight.color.setHex(0xfff9ee);
+      this.keyLightBaseIntensity = 2.35;
       this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
       this.keyLight.intensity = this.keyLightBaseIntensity;
       this.lastFlushedKeyLightIntensity = this.keyLightBaseIntensity;
-      this.rimLight.color.setHex(0xdbeafe);
-      this.rimLight.intensity = 1.38;
-      this.renderer.toneMappingExposure = 1.08;
+      this.rimLight.color.setHex(0xe0edff);
+      this.rimLight.intensity = 1.25;
+      this.renderer.toneMappingExposure = 1.12;
     } else {
       bg.setHex(0x090c14);
-      fog.color.setHex(0x090c14);
-      fog.density = 0.017;
-      this.hemiLight.color.setHex(0xd4e3f8);
-      this.hemiLight.groundColor.setHex(0x3e352a);
-      this.hemiLight.intensity = 1.18;
-      this.keyLight.color.setHex(0xfff3dc);
-      this.keyLightBaseIntensity = 2.45;
+      this.hemiLight.color.setHex(0xeef5ff);
+      this.hemiLight.groundColor.setHex(0x7a7f90);
+      this.hemiLight.intensity = 1.55;
+      this.keyLight.color.setHex(0xfff4e0);
+      this.keyLightBaseIntensity = 2.55;
       this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
       this.keyLight.intensity = this.keyLightBaseIntensity;
       this.lastFlushedKeyLightIntensity = this.keyLightBaseIntensity;
-      this.rimLight.color.setHex(0x93c5fd);
-      this.rimLight.intensity = 1.58;
-      this.renderer.toneMappingExposure = 1.16;
+      this.rimLight.color.setHex(0xbcd8ff);
+      this.rimLight.intensity = 1.45;
+      this.renderer.toneMappingExposure = 1.22;
     }
 
     this.keyboard.setTheme(theme);

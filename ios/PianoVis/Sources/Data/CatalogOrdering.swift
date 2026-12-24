@@ -27,6 +27,39 @@ enum CatalogOrdering {
         (entry.popularityScore ?? 50) + computePlayBoost(count: playCount, playedSeconds: playedSeconds)
     }
 
+    static func buildSearchHaystacks(for entries: [SongCatalogEntry]) -> [String: String] {
+        var map: [String: String] = [:]
+        map.reserveCapacity(entries.count)
+        for entry in entries {
+            map[entry.id] = buildSearchHaystack(for: entry)
+        }
+        return map
+    }
+
+    static func buildSearchHaystack(for entry: SongCatalogEntry) -> String {
+        [
+            entry.titleZh,
+            entry.titleEn,
+            entry.slug ?? "",
+            entry.composer,
+            entry.composerEn ?? "",
+            entry.names?.original ?? "",
+            entry.names?.catalogOpus ?? "",
+            (entry.names?.popular ?? []).joined(separator: " "),
+            entry.keySignature.labelZh,
+            entry.keySignature.labelEn,
+        ].joined(separator: " ").lowercased()
+    }
+
+    private static func compareTitles(
+        _ lhs: SongCatalogEntry,
+        _ rhs: SongCatalogEntry,
+        isEnglish: Bool
+    ) -> ComparisonResult {
+        lhs.displayTitle(isEnglish: isEnglish)
+            .localizedCaseInsensitiveCompare(rhs.displayTitle(isEnglish: isEnglish))
+    }
+
     static func sortEntries(
         _ list: [SongCatalogEntry],
         sortBy: HomeSortBy,
@@ -35,10 +68,15 @@ enum CatalogOrdering {
         lastPlayedAt: [String: TimeInterval] = [:],
         isEnglish: Bool
     ) -> [SongCatalogEntry] {
-        list.sorted { lhs, rhs in
-            let lTitle = lhs.displayTitle(isEnglish: isEnglish)
-            let rTitle = rhs.displayTitle(isEnglish: isEnglish)
-            let titleCmp = lTitle.localizedCaseInsensitiveCompare(rTitle)
+        if sortBy == .title {
+            return list.sorted { lhs, rhs in
+                let cmp = compareTitles(lhs, rhs, isEnglish: isEnglish)
+                if cmp != .orderedSame { return cmp == .orderedAscending }
+                return (lhs.popularityScore ?? 50) > (rhs.popularityScore ?? 50)
+            }
+        }
+
+        return list.sorted { lhs, rhs in
             let popDiff = (rhs.popularityScore ?? 50) - (lhs.popularityScore ?? 50)
 
             switch sortBy {
@@ -56,40 +94,39 @@ enum CatalogOrdering {
                 let lastR = lastPlayedAt[rhs.id] ?? 0
                 if lastL != lastR { return lastL > lastR }
                 if lhs.difficulty != rhs.difficulty { return lhs.difficulty < rhs.difficulty }
-                return titleCmp == .orderedAscending
+                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
 
             case .difficultyAsc:
                 if lhs.difficulty != rhs.difficulty { return lhs.difficulty < rhs.difficulty }
                 if popDiff != 0 { return popDiff < 0 }
-                return titleCmp == .orderedAscending
+                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
 
             case .difficultyDesc:
                 if lhs.difficulty != rhs.difficulty { return lhs.difficulty > rhs.difficulty }
                 if popDiff != 0 { return popDiff < 0 }
-                return titleCmp == .orderedAscending
+                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
 
             case .durationAsc:
                 if lhs.displayDurationSec != rhs.displayDurationSec {
                     return lhs.displayDurationSec < rhs.displayDurationSec
                 }
                 if popDiff != 0 { return popDiff < 0 }
-                return titleCmp == .orderedAscending
+                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
 
             case .durationDesc:
                 if lhs.displayDurationSec != rhs.displayDurationSec {
                     return lhs.displayDurationSec > rhs.displayDurationSec
                 }
                 if popDiff != 0 { return popDiff < 0 }
-                return titleCmp == .orderedAscending
+                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
 
             case .bpmDesc:
                 if lhs.bpm != rhs.bpm { return lhs.bpm > rhs.bpm }
                 if popDiff != 0 { return popDiff < 0 }
-                return titleCmp == .orderedAscending
+                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
 
             case .title:
-                if titleCmp != .orderedSame { return titleCmp == .orderedAscending }
-                return popDiff < 0
+                return false
             }
         }
     }
@@ -104,25 +141,23 @@ enum CatalogOrdering {
         playCounts: [String: Int],
         playSeconds: [String: Double] = [:],
         lastPlayedAt: [String: TimeInterval] = [:],
-        isEnglish: Bool
+        isEnglish: Bool,
+        searchHaystacks: [String: String]? = nil
     ) -> (entries: [SongCatalogEntry], isCrossCategoryFallback: Bool) {
-        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let queryTerms = searchQuery
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+        let hasQuery = !queryTerms.isEmpty
 
         func matchesQuery(_ entry: SongCatalogEntry) -> Bool {
-            guard !query.isEmpty else { return true }
-            let haystack = [
-                entry.titleZh,
-                entry.titleEn,
-                entry.slug ?? "",
-                entry.composer,
-                entry.composerEn ?? "",
-                entry.names?.original ?? "",
-                entry.names?.catalogOpus ?? "",
-                (entry.names?.popular ?? []).joined(separator: " "),
-                entry.keySignature.labelZh,
-                entry.keySignature.labelEn,
-            ].joined(separator: " ").lowercased()
-            return haystack.contains(query)
+            guard hasQuery else { return true }
+            let haystack = searchHaystacks?[entry.id] ?? buildSearchHaystack(for: entry)
+            for term in queryTerms where !haystack.contains(term) {
+                return false
+            }
+            return true
         }
 
         let strict = entries.filter { entry in
@@ -148,7 +183,7 @@ enum CatalogOrdering {
         let hasOtherFilter = (category != nil) || (difficulty != nil) || (keyFilter != .all)
         var resolved = strict
         var isFallback = false
-        if !query.isEmpty && strict.isEmpty && hasOtherFilter {
+        if hasQuery && strict.isEmpty && hasOtherFilter {
             let globalHits = entries.filter(matchesQuery)
             if !globalHits.isEmpty {
                 resolved = globalHits

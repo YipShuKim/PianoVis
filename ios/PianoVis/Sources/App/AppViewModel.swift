@@ -114,12 +114,44 @@ final class AppViewModel: ObservableObject {
     @Published var pendingSeekBeat: Double?
 
     // Home filters
-    @Published var selectedCategory: SongCategory? = nil
-    @Published var groupBy: HomeGroupBy = .none
-    @Published var selectedDifficulty: Int? = nil
-    @Published var keyFilter: HomeKeyFilter = .all
-    @Published var sortBy: HomeSortBy = .popular
-    @Published var searchQuery: String = ""
+    @Published var selectedCategory: SongCategory? = nil {
+        didSet {
+            if oldValue != selectedCategory { rebuildFilteredCatalog() }
+        }
+    }
+    @Published var groupBy: HomeGroupBy = .none {
+        didSet {
+            if oldValue != groupBy { rebuildFilteredCatalog() }
+        }
+    }
+    @Published var selectedDifficulty: Int? = nil {
+        didSet {
+            if oldValue != selectedDifficulty { rebuildFilteredCatalog() }
+        }
+    }
+    @Published var keyFilter: HomeKeyFilter = .all {
+        didSet {
+            if oldValue != keyFilter { rebuildFilteredCatalog() }
+        }
+    }
+    @Published var sortBy: HomeSortBy = .popular {
+        didSet {
+            if oldValue != sortBy { rebuildFilteredCatalog() }
+        }
+    }
+    @Published var searchQuery: String = "" {
+        didSet {
+            if oldValue != searchQuery { rebuildFilteredCatalog() }
+        }
+    }
+
+    @Published private(set) var filteredEntries: [SongCatalogEntry] = []
+    @Published private(set) var groupedSections: [HomeSectionGroup] = []
+    @Published private(set) var isCrossCategorySearchFallback: Bool = false
+
+    private var searchHaystacks: [String: String] = [:]
+    private var cachedCategoryCounts: [SongCategory: Int] = [:]
+    private var isBatchUpdatingFilters: Bool = false
 
     let playbackEngine: PlaybackEngine
 
@@ -518,6 +550,7 @@ final class AppViewModel: ObservableObject {
         libraryInfo = CatalogStore.shared.libraryInfo
         importedEntries = ImportedSongStore.shared.loadEntries()
         isCatalogLoaded = true
+        rebuildCatalogCaches()
     }
 
     func reloadCatalogAfterLibraryChange() async {
@@ -525,6 +558,7 @@ final class AppViewModel: ObservableObject {
         CatalogStore.shared.reload()
         catalogEntries = CatalogStore.shared.entries
         libraryInfo = CatalogStore.shared.libraryInfo
+        rebuildCatalogCaches()
 
         if let category = selectedCategory, categoryCount(category) == 0 {
             selectedCategory = nil
@@ -534,6 +568,40 @@ final class AppViewModel: ObservableObject {
            !catalogEntries.contains(where: { $0.id == activeSong.id }) {
             closeVisualizer()
         }
+    }
+
+    private func rebuildCatalogCaches() {
+        searchHaystacks = CatalogOrdering.buildSearchHaystacks(for: catalogEntries)
+        var counts: [SongCategory: Int] = [:]
+        for entry in catalogEntries {
+            counts[entry.category, default: 0] += 1
+        }
+        cachedCategoryCounts = counts
+        rebuildFilteredCatalog()
+    }
+
+    private func rebuildFilteredCatalog() {
+        guard !isBatchUpdatingFilters else { return }
+        let result = CatalogOrdering.filterAndSortEntries(
+            entries: catalogEntries,
+            category: selectedCategory,
+            difficulty: selectedDifficulty,
+            keyFilter: keyFilter,
+            searchQuery: searchQuery,
+            sortBy: sortBy,
+            playCounts: playCounts,
+            playSeconds: playSeconds,
+            lastPlayedAt: playLastPlayedAt,
+            isEnglish: isEnglish,
+            searchHaystacks: searchHaystacks
+        )
+        filteredEntries = result.entries
+        isCrossCategorySearchFallback = result.isCrossCategoryFallback
+        groupedSections = CatalogOrdering.groupSections(
+            result.entries,
+            groupBy: groupBy,
+            isEnglish: isEnglish
+        )
     }
 
     func importLibraryFile(from url: URL, mode: LibraryImportMode = .auto) {
@@ -929,6 +997,7 @@ final class AppViewModel: ObservableObject {
             iCloudManualFeedback = isEnglish ? pair.en : pair.zh
         }
         UserDefaults.standard.set(isEnglish ? "en" : "zh", forKey: Self.langStorageKey)
+        rebuildFilteredCatalog()
         if selectedSong != nil {
             syncNowPlaying()
         }
@@ -948,12 +1017,15 @@ final class AppViewModel: ObservableObject {
 
     func resetFilters() {
         HapticsManager.selection()
+        isBatchUpdatingFilters = true
         selectedCategory = nil
         groupBy = .none
         selectedDifficulty = nil
         keyFilter = .all
         sortBy = .popular
         searchQuery = ""
+        isBatchUpdatingFilters = false
+        rebuildFilteredCatalog()
     }
 
     var hasActiveFilters: Bool {
@@ -967,34 +1039,7 @@ final class AppViewModel: ObservableObject {
 
     func categoryCount(_ category: SongCategory?) -> Int {
         guard let category else { return catalogEntries.count }
-        return catalogEntries.reduce(0) { $0 + ($1.category == category ? 1 : 0) }
-    }
-
-    private var filteredResult: (entries: [SongCatalogEntry], isCrossCategoryFallback: Bool) {
-        CatalogOrdering.filterAndSortEntries(
-            entries: catalogEntries,
-            category: selectedCategory,
-            difficulty: selectedDifficulty,
-            keyFilter: keyFilter,
-            searchQuery: searchQuery,
-            sortBy: sortBy,
-            playCounts: playCounts,
-            playSeconds: playSeconds,
-            lastPlayedAt: playLastPlayedAt,
-            isEnglish: isEnglish
-        )
-    }
-
-    var filteredEntries: [SongCatalogEntry] {
-        filteredResult.entries
-    }
-
-    var isCrossCategorySearchFallback: Bool {
-        filteredResult.isCrossCategoryFallback
-    }
-
-    var groupedSections: [HomeSectionGroup] {
-        CatalogOrdering.groupSections(filteredEntries, groupBy: groupBy, isEnglish: isEnglish)
+        return cachedCategoryCounts[category] ?? 0
     }
 
     var orderedHomeEntries: [SongCatalogEntry] {
@@ -1018,6 +1063,7 @@ final class AppViewModel: ObservableObject {
 
     func selectSong(_ entry: SongCatalogEntry, seekBeat: Double? = nil, isImportedList: Bool = false) {
         guard loadingSongId == nil else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         let baseList = isImportedList ? importedEntries : orderedHomeEntries
         let queueEntries = baseList.contains(where: { $0.id == entry.id }) ? baseList : [entry]
         let source = currentHomePlaylistSource(isImportedList: isImportedList)
@@ -1493,6 +1539,7 @@ final class AppViewModel: ObservableObject {
             }
             ICloudSyncManager.shared.pushPlayCounts(playCounts)
         }
+        rebuildFilteredCatalog()
     }
 
     private func persistSettings(pushToCloud: Bool = true) {

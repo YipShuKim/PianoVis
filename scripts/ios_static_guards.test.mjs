@@ -363,3 +363,25 @@ test('Info.plist declares literal CFBundlePackageType APPL for App Store validat
     'ios/PianoVis/Info.plist must not rely on $(PRODUCT_PACKAGE_TYPE) which expands empty during archive export',
   );
 });
+
+test('HomeView isolates search TextField from keyboard layout thrashing and CatalogOrdering avoids eager ICU title comparisons', () => {
+  const home = readRepoFile('ios/PianoVis/Sources/Views/HomeView.swift');
+  assert.ok(
+    home.includes('.ignoresSafeArea(.keyboard'),
+    'HomeView.swift must ignore keyboard safe area on the outer GeometryReader to prevent layout class flips during IME typing',
+  );
+  assert.equal(
+    home.includes('text: $appVM.searchQuery'),
+    false,
+    'HomeView.swift must bind TextField to a debounced local draft instead of $appVM.searchQuery',
+  );
+
+  const ordering = readRepoFile('ios/PianoVis/Sources/Data/CatalogOrdering.swift');
+  const sortBody = ordering.match(/static func sortEntries[\s\S]*?switch sortBy \{/);
+  assert.ok(sortBody, 'Could not locate sortEntries header in CatalogOrdering.swift');
+  assert.equal(
+    sortBody[0].includes('localizedCaseInsensitiveCompare'),
+    false,
+    'CatalogOrdering.sortEntries must not compute localizedCaseInsensitiveCompare eagerly before switch sortBy',
+  );
+});

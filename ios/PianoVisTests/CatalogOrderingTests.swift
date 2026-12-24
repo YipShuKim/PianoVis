@@ -242,4 +242,64 @@ final class CatalogOrderingTests: XCTestCase {
         XCTAssertEqual(PlaylistSourceInfo.defaultLibrary.groupBy, .none)
         XCTAssertEqual(PlaylistSourceInfo.importedMidi.groupBy, .none)
     }
+
+    func testSearchAndSort1600SongsPerformanceUnderBudget() {
+        var entries: [SongCatalogEntry] = []
+        entries.reserveCapacity(1600)
+        for i in 0..<1600 {
+            let composer = (i % 5 == 0) ? "Chopin" : "Composer \(i % 40)"
+            let titleZh = (i % 7 == 0) ? "月光练习曲 \(i)" : "测试乐曲 \(i)"
+            entries.append(
+                makeEntry(
+                    id: "song-\(i)",
+                    category: SongCategory.allCases[i % 3],
+                    titleZh: titleZh,
+                    titleEn: "\(composer) Piece \(i)",
+                    composer: composer,
+                    difficulty: (i % 10) + 1,
+                    sharps: (i % 7) - 3,
+                    popularityRank: i + 1,
+                    popularityScore: 35 + (i % 66)
+                )
+            )
+        }
+        let haystacks = CatalogOrdering.buildSearchHaystacks(for: entries)
+        let queries = [
+            "c", "ch", "cho", "chop", "chopi", "chopin", "chopin 10",
+            "月", "月光", "练习", "测试", "123", "", "g", "f", "c", "composer", "5", "月光 7", ""
+        ]
+        let start = CFAbsoluteTimeGetCurrent()
+        var lastCount = 0
+        for q in queries {
+            let result = CatalogOrdering.filterAndSortEntries(
+                entries: entries,
+                category: nil,
+                difficulty: nil,
+                keyFilter: .all,
+                searchQuery: q,
+                sortBy: .popular,
+                playCounts: [:],
+                isEnglish: false,
+                searchHaystacks: haystacks
+            )
+            lastCount = result.entries.count
+        }
+        let elapsed = CFAbsoluteTimeGetCurrent() - start
+        XCTAssertEqual(lastCount, 1600)
+        XCTAssertLessThan(elapsed, 0.5, "20 incremental searches across 1600 songs took \(elapsed)s (expected < 0.5s)")
+    }
+
+    @MainActor
+    func testAppViewModelCachesFilteredSectionsAndUpdatesOnSearch() {
+        let vm = AppViewModel()
+        let initialCount = vm.filteredEntries.count
+        XCTAssertGreaterThan(initialCount, 0)
+        XCTAssertEqual(vm.groupedSections.count, 1)
+        vm.searchQuery = "Chopin"
+        XCTAssertLessThan(vm.filteredEntries.count, initialCount)
+        XCTAssertGreaterThan(vm.filteredEntries.count, 0)
+        XCTAssertEqual(vm.groupedSections.flatMap(\.entries).count, vm.filteredEntries.count)
+        vm.resetFilters()
+        XCTAssertEqual(vm.filteredEntries.count, initialCount)
+    }
 }

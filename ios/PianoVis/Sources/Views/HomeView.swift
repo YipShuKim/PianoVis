@@ -5,6 +5,8 @@ struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ObservedObject var appVM: AppViewModel
+    @State private var searchDraft: String = ""
+    @State private var searchDebounceTask: Task<Void, Never>? = nil
 
     private var isEnglish: Bool { appVM.isEnglish }
 
@@ -20,51 +22,81 @@ struct HomeView: View {
                 repeating: GridItem(.flexible(), spacing: metrics.homeGridSpacing),
                 count: metrics.homeColumnCount
             )
+            let sections = appVM.groupedSections
+            let isFallback = appVM.isCrossCategorySearchFallback
 
             ZStack {
                 theme.pageGradient.ignoresSafeArea()
                 ambientGlows.ignoresSafeArea()
 
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
                         headerSection(metrics: metrics)
                         searchBar
-                        categoryPills
-                        filterControlsBar
-
-                        if let error = appVM.loadError {
-                            errorBanner(error)
-                        }
-
-                        if let message = appVM.libraryBannerMessage {
-                            successBanner(message)
-                        }
-
-                        if !appVM.importedEntries.isEmpty {
-                            importedMidiSection(columns: columns, metrics: metrics)
-                        }
-
-                        if appVM.isCrossCategorySearchFallback {
-                            crossCategorySearchBanner
-                        }
-
-                        if appVM.groupedSections.isEmpty {
-                            emptyState
-                        } else {
-                            ForEach(appVM.groupedSections) { section in
-                                sectionView(section, columns: columns, metrics: metrics)
-                            }
-                        }
                     }
                     .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
                     .padding(.leading, metrics.homeLeadingPadding)
                     .padding(.trailing, metrics.homeTrailingPadding)
                     .padding(.top, metrics.homeTopPadding)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, metrics.isCompactHeight ? 6 : 8)
                     .frame(maxWidth: .infinity)
+
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
+                            categoryPills
+                            filterControlsBar
+
+                            if let error = appVM.loadError {
+                                errorBanner(error)
+                            }
+
+                            if let message = appVM.libraryBannerMessage {
+                                successBanner(message)
+                            }
+
+                            if !appVM.importedEntries.isEmpty {
+                                importedMidiSection(columns: columns, metrics: metrics)
+                            }
+
+                            if isFallback {
+                                crossCategorySearchBanner
+                            }
+
+                            if sections.isEmpty {
+                                emptyState
+                            } else {
+                                ForEach(sections) { section in
+                                    sectionView(section, columns: columns, metrics: metrics)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
+                        .padding(.leading, metrics.homeLeadingPadding)
+                        .padding(.trailing, metrics.homeTrailingPadding)
+                        .padding(.top, 1)
+                        .padding(.bottom, 28)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
                 }
-                .scrollDismissesKeyboard(.interactively)
             }
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onAppear {
+            if searchDraft != appVM.searchQuery {
+                searchDraft = appVM.searchQuery
+            }
+        }
+        .onChange(of: appVM.searchQuery) { newValue in
+            if searchDraft != newValue {
+                searchDebounceTask?.cancel()
+                searchDebounceTask = nil
+                searchDraft = newValue
+            }
+        }
+        .onDisappear {
+            searchDebounceTask?.cancel()
+            searchDebounceTask = nil
         }
         .sheet(isPresented: $appVM.showLibraryManager) {
             LibraryManagerSheet(appVM: appVM)
@@ -174,16 +206,29 @@ struct HomeView: View {
 
             TextField(
                 isEnglish ? "Search title, composer, opus, key…" : "搜索曲名、作曲家、编号、调号…",
-                text: $appVM.searchQuery
+                text: $searchDraft
             )
             .font(.system(size: 13.5))
             .foregroundColor(theme.textPrimary)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
+            .submitLabel(.search)
+            .onSubmit {
+                commitSearchImmediately()
+                dismissKeyboard()
+            }
+            .onChange(of: searchDraft) { nextDraft in
+                scheduleSearchCommit(for: nextDraft)
+            }
 
-            if !appVM.searchQuery.isEmpty {
+            if !searchDraft.isEmpty {
                 Button {
-                    appVM.searchQuery = ""
+                    searchDebounceTask?.cancel()
+                    searchDebounceTask = nil
+                    searchDraft = ""
+                    if appVM.searchQuery != "" {
+                        appVM.searchQuery = ""
+                    }
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 14))
@@ -195,6 +240,38 @@ struct HomeView: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 7)
         .glassCard(theme: theme, cornerRadius: 11)
+    }
+
+    private func scheduleSearchCommit(for nextDraft: String) {
+        searchDebounceTask?.cancel()
+        if nextDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if appVM.searchQuery != "" {
+                appVM.searchQuery = ""
+            }
+            return
+        }
+        searchDebounceTask = Task { @MainActor in
+            do {
+                try await Task.sleep(nanoseconds: 150_000_000)
+            } catch {
+                return
+            }
+            if appVM.searchQuery != nextDraft {
+                appVM.searchQuery = nextDraft
+            }
+        }
+    }
+
+    private func commitSearchImmediately() {
+        searchDebounceTask?.cancel()
+        searchDebounceTask = nil
+        if appVM.searchQuery != searchDraft {
+            appVM.searchQuery = searchDraft
+        }
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private var categoryPills: some View {

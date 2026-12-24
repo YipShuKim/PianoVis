@@ -795,6 +795,7 @@ export class PianoKeyboard3D {
     // Satin lacquered charcoal-ebony chassis so cheeks, keyslip & fallboard stay sculptural in both themes
     const ebonyMat = new THREE.MeshPhongMaterial({
       color: EBONY_BODY_HEX,
+      depthFunc: THREE.LessDepth,
       specular: 0x8899b8,
       shininess: 46,
       emissive: 0x111726,
@@ -804,11 +805,13 @@ export class PianoKeyboard3D {
 
     const matteInnerMat = new THREE.MeshLambertMaterial({
       color: MATTE_INNER_HEX,
+      depthFunc: THREE.LessDepth,
     });
     this.matteInnerMat = matteInnerMat;
 
     const feltMat = new THREE.MeshLambertMaterial({
       color: CRIMSON_FELT_HEX,
+      depthFunc: THREE.LessDepth,
       emissive: 0x3b080e,
       emissiveIntensity: 0.50,
     });
@@ -831,6 +834,10 @@ export class PianoKeyboard3D {
     const bedGeo = new THREE.BoxGeometry(fullBodyW, 0.26, WHITE_KEY_DEPTH + 0.62);
     const bed = new THREE.Mesh(bedGeo, matteInnerMat);
     bed.position.set(0, -0.14, 0.04);
+    // The keys cover most of the bed, which in turn covers the broad top of the apron.
+    // Defer these two opaque surfaces so depth testing rejects their hidden pixels.
+    // Strict LessDepth keeps the original foreground winner at equal depth.
+    bed.renderOrder = 3;
     this.freezeStatic(bed);
     this.group.add(bed);
     this.disposables.push(bedGeo);
@@ -877,8 +884,20 @@ export class PianoKeyboard3D {
     const mergedEbonyGeo = cullHiddenFacesAndIndex(rawMergedEbony, true, false);
     rawMergedEbony.dispose();
 
+    // LessDepth also makes the first coplanar triangle win within the chassis.
+    // Reverse triangle order once, keeping the winding and normals of each face.
+    const indices = mergedEbonyGeo.index!.array;
+    for (let a = 0, b = indices.length - 3; a < b; a += 3, b -= 3) {
+      for (let j = 0; j < 3; j++) {
+        const tmp = indices[a + j];
+        indices[a + j] = indices[b + j];
+        indices[b + j] = tmp;
+      }
+    }
+
     const ebonyBody = new THREE.Mesh(mergedEbonyGeo, ebonyMat);
     ebonyBody.name = 'PianoEbonyChassisMerged';
+    ebonyBody.renderOrder = 4;
     this.freezeStatic(ebonyBody);
     this.group.add(ebonyBody);
     this.disposables.push(mergedEbonyGeo);
@@ -917,6 +936,7 @@ export class PianoKeyboard3D {
     // 6. Deep crimson felt strip nestled right along KEY_BACK_Z
     const feltGeo = new THREE.BoxGeometry(totalW + 0.04, 0.056, 0.068);
     const felt = new THREE.Mesh(feltGeo, feltMat);
+    felt.renderOrder = 2;
     felt.position.set(0, WHITE_KEY_TOP_Y + 0.026, KEY_BACK_Z - 0.012);
     this.freezeStatic(felt);
     this.group.add(felt);
@@ -982,7 +1002,7 @@ export class PianoKeyboard3D {
       damperLipGeo,
     );
 
-    // 7. Concert hall floor plane (analytical flat-normal shader + renderOrder=2 so keys/chassis/bars/backdrop populate Early-Z first)
+    // 7. Concert hall floor plane, last among opaque surfaces.
     const floorGeo = new THREE.PlaneGeometry(60, 40);
     this.floorMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -1001,7 +1021,7 @@ export class PianoKeyboard3D {
     floor.name = 'ConcertHallFloor';
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, -0.59, -3.5);
-    floor.renderOrder = 2;
+    floor.renderOrder = 6;
     this.freezeStatic(floor);
     this.group.add(floor);
     this.disposables.push(floorGeo, this.floorMat);
@@ -1094,7 +1114,11 @@ export class PianoKeyboard3D {
     this.whiteKeyMat = whiteMat;
     this.blackKeyMat = blackMat;
 
+    // Black keys cover the backs of the white keys, which overlap the felt.
+    // Keep that priority at equal depth as well, including individual MSAA samples.
+    whiteMat.depthFunc = THREE.LessDepth;
     this.whiteKeyInstanced = new THREE.InstancedMesh(whiteGeo, whiteMat, whiteSpecs.length);
+    this.whiteKeyInstanced.renderOrder = 1;
     this.whiteKeyInstanced.name = 'WhiteKeysInstanced';
     this.whiteKeyInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.whiteKeyInstanced.frustumCulled = false;

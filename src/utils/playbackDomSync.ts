@@ -67,6 +67,7 @@ export interface ControlBarProgressSyncState {
 }
 
 export interface ControlBarProgressElements {
+  trackPixels?: number;
   fillEl: { style: { clipPath?: string; transform?: string } } | null;
   fillInnerEl?: { style: { transform: string } } | null;
   thumbCarrierEl: { style: { transform: string } } | null;
@@ -97,8 +98,13 @@ export function syncControlBarProgressDom(
   formatTimeFn: (sec: number) => string,
 ): { ratio: number; pct: number; updatedBar: boolean } {
   const ratio = computePlaybackProgressRatio(beat, totalBeats);
-  const pctStep = Math.round(ratio * 2500); // 0.04% resolution (< 0.6px on 1440p) cuts redundant compositor updates
-  const pct = pctStep / 25;
+  // All three transforms share the same physical pixel. Keep full precision for scrubbing.
+  const pixels = elements.trackPixels;
+  const displayed = pixels && pixels > 0 && pixels < 10000
+    ? Math.round(ratio * pixels) / pixels
+    : ratio;
+  const pctStep = Math.round(displayed * 10000);
+  const pct = pctStep / 100;
   let updatedBar = false;
 
   if (pctStep !== state.lastPctStep) {

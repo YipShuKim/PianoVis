@@ -668,6 +668,17 @@ if (ui.playbackDomSync) {
       assert.ok(Math.abs(fillPct - thumbPct) < 0.02);
     }
 
+    // Coalesce playback writes within one physical pixel, even when a time label changes.
+    const live = { ...cbEls, trackPixels: 1000 };
+    const sync = (els, beat, time) =>
+      pds.syncControlBarProgressDom(els, cbState, beat, time, 100, ui.formatTime);
+    assert.equal(sync(live, 50, 25).updatedBar, true);
+    assert.equal(sync(live, 50.02, 26).updatedBar, false);
+    assert.equal(cbEls.currentTimeEl.textContent, ui.formatTime(26));
+    assert.equal(attrs.get('aria-valuenow'), '50');
+    assert.equal(sync(cbEls, 50.02, 26).pct, 50.02);
+    assert.equal(sync(live, 50.06, 26).pct, 50.1);
+
     // FpsMonitorBadge activity state machine
     const actState = pds.createFpsMonitorActivityState(false);
     assert.equal(pds.shouldRunFpsMonitorLoop(actState), true);

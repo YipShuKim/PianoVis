@@ -109,6 +109,7 @@ async function loadStageModules() {
         resolveDir: path.join(ROOT, 'src'),
         contents: `
           export { PianoKeyboard3D } from './scene/PianoKeyboard3D';
+          export { PianoSceneManager } from './scene/PianoSceneManager';
           export { WaterfallNotes3D } from './scene/WaterfallNotes3D';
           export { ViolinBow3D } from './scene/violin/ViolinBow3D';
           export { ViolinHighway3D } from './scene/violin/ViolinHighway3D';
@@ -242,6 +243,34 @@ function maxTransformDelta(snapA, snapB) {
 
 const stage = await loadStageModules();
 
+test('PianoSceneManager: the last light pulse settles and stops scheduling paused frames at high refresh rates', (t) => {
+  const raf = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = () => 1;
+  t.after(() => {
+    if (raf) globalThis.requestAnimationFrame = raf;
+    else delete globalThis.requestAnimationFrame;
+  });
+
+  for (const hz of [60, 165, 240]) {
+    const manager = Object.assign(Object.create(stage.PianoSceneManager.prototype), {
+      lastFrameTime: 0, latestSnapshot: { isPlaying: false, activeNotes: [] },
+      latestSettings: stage.DEFAULT_SETTINGS, latestSong: {}, latestManualNotes: [],
+      hands: { contactSnapshot: (snapshot) => snapshot, update() {} },
+      keyboard: { update: () => false }, waterfall: { update: () => false },
+      renderer: { render() {} }, resolvedTwoHand: { left: [], right: [] },
+      cameraSettled: true, cameraDragMode: 'none', activePointers: new Map(), warmingHands: [],
+      keyLight: new THREE.DirectionalLight(0xffffff, 2.45), keyLightBaseIntensity: 2.45,
+      smoothedKeyLightIntensity: 2.45, lastFlushedKeyLightIntensity: 2.45,
+    });
+    manager.tick(1000 / hz);
+    assert.ok(manager.smoothedKeyLightIntensity > 2.29 && manager.smoothedKeyLightIntensity < 2.45);
+    assert.notEqual(manager.rafId, null);
+    for (let i = 2; i <= hz && manager.rafId !== null; i++) manager.tick(i * 1000 / hz);
+    assert.equal(manager.rafId, null, `still rendering at ${hz} Hz`);
+    assert.ok(Math.abs(manager.keyLight.intensity - 2.29) < 1e-6);
+  }
+});
+
 test('PianoKeyboard3D: active key matrixWorld depresses across registers and returns cleanly to rest', () => {
   const scene = new THREE.Scene();
   const keyboard = new stage.PianoKeyboard3D(4);
@@ -312,7 +341,7 @@ test('WaterfallNotes3D: note transforms advance across beats and restore cleanly
   const waterfall = new stage.WaterfallNotes3D(4);
   scene.add(waterfall.group);
 
-  const sampleAtBeat = (beat) => {
+  const sampleAtBeat = (beat, camera) => {
     waterfall.update(
       0.016,
       {
@@ -326,6 +355,8 @@ test('WaterfallNotes3D: note transforms advance across beats and restore cleanly
       },
       song,
       settings,
+      undefined,
+      camera,
     );
     scene.updateMatrixWorld(false);
     assertObjectMatricesFinite(waterfall.group, `WaterfallNotes3D beat=${beat}`);
@@ -352,6 +383,19 @@ test('WaterfallNotes3D: note transforms advance across beats and restore cleanly
     rewindResidual.maxAttr < 1e-3 && rewindResidual.maxInstance < 1e-3 && rewindResidual.maxWorld < 1e-3,
     `Waterfall did not restore on rewind to beat 0: ${JSON.stringify(rewindResidual)}`,
   );
+  // A fixed overhead view can omit distant notes, but must not resize the
+  // retained bars. Starting an orbit at the same beat restores the full list.
+  const fullCount = waterfall.barGeo.instanceCount;
+  const original = waterfall.barInterleaved.array.slice(0, fullCount * 10);
+  const camera = new THREE.PerspectiveCamera(38, 2, 0.1, 80);
+  camera.position.set(0, 7, 3);
+  camera.lookAt(0, 0, -1);
+  sampleAtBeat(0, camera);
+  const kept = waterfall.barGeo.instanceCount;
+  assert.ok(kept > 0 && kept < fullCount, `Expected a visible prefix, got ${kept}/${fullCount}`);
+  assert.deepEqual(waterfall.barInterleaved.array.slice(0, kept * 10), original.slice(0, kept * 10));
+  sampleAtBeat(0);
+  assert.equal(waterfall.barGeo.instanceCount, fullCount);
   waterfall.dispose();
 });
 

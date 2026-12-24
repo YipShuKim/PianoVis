@@ -1206,19 +1206,10 @@ export class PianoSceneManager {
         this.resolvedTwoHand,
       );
 
-      // 2. Update 3D waterfall notes runway
-      const waterfallAnimating = this.waterfall.update(
-        dt,
-        snap,
-        snap.displaySong,
-        settings,
-        this.resolvedTwoHand,
-      );
-
-      // 3. Update articulated translucent hands (after keyboard so key dip syncs 1:1)
+      // 2. Update articulated translucent hands (after keyboard so key dip syncs 1:1)
       this.hands.update(dt, snap, settings, this.keyboard, song.keySignature, this.resolvedTwoHand);
 
-      // 4. Smart smooth camera framing lerp + damped user offsets (skip when settled)
+      // 3. Smart smooth camera framing lerp + damped user offsets (skip when settled)
       const userRate = 1 - Math.exp(-dt / 0.09);
       let userMoving = false;
       if (Math.abs(this.targetUserZoom - this.currentUserZoom) > 1e-4) {
@@ -1295,7 +1286,14 @@ export class PianoSceneManager {
         }
       }
 
-      // Subtle dynamic key-light warmth pulse based on active note density (dirty-guarded)
+      // 4. Cull distant notes only after the camera settles. Keep the full runway
+      // during orbit, preset changes and paused inspection.
+      const settledView = isPlaying && this.cameraSettled ? this.camera : undefined;
+      const waterfallAnimating = this.waterfall.update(
+        dt, snap, snap.displaySong, settings, this.resolvedTwoHand, settledView,
+      );
+
+      // Even sub-0.0001 steps must accumulate at high refresh rates or paused frames never settle.
       const targetIntensity =
         this.keyLightBaseIntensity - 0.16 + Math.min(0.46, playback.activeNotes.length * 0.08);
       const diff = targetIntensity - this.smoothedKeyLightIntensity;

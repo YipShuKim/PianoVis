@@ -315,6 +315,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const syncEffectivePedal = useCallback((next?: PlaybackSnapshot) => {
     const effective = scorePedalRef.current || manualPedalRef.current;
+    const pedalChanged = snapshotRef.current.pedalActive !== effective;
     const snapshot = next ?? snapshotRef.current;
     if (next || snapshot.pedalActive !== effective) {
       snapshotRef.current = snapshot.pedalActive === effective
@@ -322,8 +323,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         : { ...snapshot, pedalActive: effective };
       sceneWakeRef.current?.();
     }
-    pedalBadgeRef.current?.classList.toggle('active', effective);
-    pedalUpdaterRef.current?.(effective);
+    if (!next || pedalChanged) {
+      pedalBadgeRef.current?.classList.toggle('active', effective);
+      pedalUpdaterRef.current?.(effective);
+    }
   }, []);
 
   useEffect(() => {

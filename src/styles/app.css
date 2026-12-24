@@ -2379,6 +2379,7 @@ input:focus-visible {
 }
 
 .solfege-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2397,15 +2398,32 @@ input:focus-visible {
 }
 
 .solfege-chip.is-past {
-  opacity: 0.42;
+  /* Tint the three paints directly. Group opacity changes force a new layout
+     when each flex item moves from the current to the played state. */
+  color: rgba(226, 232, 240, 0.3024);
+  background: rgba(255, 255, 255, 0.021);
+  border-color: rgba(255, 255, 255, 0.042);
 }
 
 .solfege-chip.is-current {
-  color: #161005;
+  color: transparent;
   background: linear-gradient(135deg, #fde68a 0%, #f5b942 58%, #d99b1e 100%);
   border-color: rgba(255, 243, 196, 0.8);
   box-shadow: 0 0 12px rgba(245, 180, 50, 0.5);
+}
+
+/* Keep both weights laid out when the highlighted syllable changes. */
+.solfege-chip::after {
+  content: attr(data-syllable);
+  content: attr(data-syllable) / "";
+  position: absolute;
+  color: #161005;
   font-weight: 700;
+  visibility: hidden;
+}
+
+.solfege-chip.is-current::after {
+  visibility: visible;
 }
 
 .solfege-chip.is-lh {
@@ -6437,8 +6455,13 @@ input:focus-visible {
   background: rgba(15, 23, 42, 0.05);
   border-color: rgba(15, 23, 42, 0.12);
 }
+[data-theme="light"] .solfege-chip.is-past {
+  color: rgba(51, 65, 85, 0.42);
+  background: rgba(15, 23, 42, 0.021);
+  border-color: rgba(15, 23, 42, 0.0504);
+}
 [data-theme="light"] .solfege-chip.is-current {
-  color: #161005;
+  color: transparent;
   background: linear-gradient(135deg, #fde68a 0%, #f5b942 60%, #d4961a 100%);
   border-color: rgba(180, 125, 18, 0.72);
   box-shadow: 0 2px 10px rgba(217, 119, 6, 0.28);

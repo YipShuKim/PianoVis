@@ -147,7 +147,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   );
 
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const trackRectRef = useRef<{ left: number; width: number }>({ left: 0, width: 0 });
+  const trackRectRef = useRef({ left: 0, width: 0, pixels: 0 });
   const fillRef = useRef<HTMLDivElement | null>(null);
   const fillInnerRef = useRef<SVGSVGElement | null>(null);
   const thumbCarrierRef = useRef<HTMLDivElement | null>(null);
@@ -161,7 +161,11 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     const el = trackRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    trackRectRef.current = { left: rect.left, width: rect.width };
+    trackRectRef.current = {
+      left: rect.left,
+      width: rect.width,
+      pixels: Math.round(rect.width * (window.devicePixelRatio || 1)),
+    };
   };
 
   useEffect(() => {
@@ -200,6 +204,9 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           thumbCarrierEl: thumbCarrierRef.current,
           currentTimeEl: currentTimeRef.current,
           trackEl: trackRef.current,
+          trackPixels: snapshotRef?.current.isPlaying && !draggingRef.current
+            ? trackRectRef.current.pixels
+            : undefined,
         },
         syncState,
         beat,

@@ -284,11 +284,10 @@ const BADGE_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     float fade = vAlpha * uVisibilityAlpha;
-    if (fade < 0.01) discard;
     vec4 tex = texture2D(uAtlas, vUv);
     float a = tex.a * fade;
-    if (a < 0.01) discard;
-    gl_FragColor = vec4(tex.rgb, a);
+    // With depth writes off, zero coverage leaves both color and depth untouched.
+    gl_FragColor = vec4(tex.rgb, a * step(0.01, a));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -352,6 +351,7 @@ export class WaterfallNotes3D {
   private backdropCtx: CanvasRenderingContext2D | null = null;
   private backdropTex!: THREE.CanvasTexture;
   private backdropMat!: THREE.MeshBasicMaterial;
+  private backdropMesh!: THREE.Mesh;
   private gridMat!: THREE.ShaderMaterial;
   private strikeRailMat!: THREE.MeshBasicMaterial;
   private strikeHaloMat!: THREE.MeshBasicMaterial;
@@ -415,14 +415,13 @@ export class WaterfallNotes3D {
   private readonly resolvedRightNotes: NoteEvent[] = [];
   private readonly physicalActiveMask = new Uint8Array(128);
 
-  // Pre-allocated scratch buffer for visible note ordering (auto-growing)
-  private visibleNoteIndices = new Int32Array(INITIAL_NOTE_POOL_SIZE);
-
   // Cursor & dirty-check caches
   private lastSong: SongDefinition | null = null;
   private lastCursorIdx = 0;
   private lastCurrentBeat = Number.NaN;
   private lastSpeedUnit = Number.NaN;
+  private readonly runwayClip = new THREE.Matrix4();
+  private lastVisibleDistance = RUNWAY_LENGTH;
   private lastHandMode: VisualizerSettings['handMode'] | null = null;
   private lastShowDynamics = false;
   private lastShowHands = true;
@@ -659,7 +658,9 @@ export class WaterfallNotes3D {
     const bgMesh = new THREE.Mesh(bgGeo, this.backdropMat);
     bgMesh.rotation.x = -Math.PI / 2;
     bgMesh.position.set(0, -0.02, -RUNWAY_LENGTH / 2);
-    bgMesh.renderOrder = 1;
+    // Keep the opaque runway behind the keys, note bars, bed and case.
+    bgMesh.renderOrder = 5;
+    this.backdropMesh = bgMesh;
     this.runwayGroup.add(bgMesh);
     this.disposables.push(this.backdropTex, this.backdropMat, bgGeo);
   }
@@ -699,9 +700,6 @@ export class WaterfallNotes3D {
   private ensureNoteCapacity(needed: number): void {
     if (needed <= this.noteCapacity) return;
     const cap = nextCapacity(this.noteCapacity, needed);
-    const nextVis = new Int32Array(cap);
-    nextVis.set(this.visibleNoteIndices);
-    this.visibleNoteIndices = nextVis;
 
     const nextBarArr = new Float32Array(cap * 10);
     nextBarArr.set(this.barInterleaved.array as Float32Array);
@@ -1198,12 +1196,29 @@ export class WaterfallNotes3D {
     return startIdx;
   }
 
+  /** Conservative upper bound for the start of a visible note on the tilted runway. */
+  private visibleDistance(camera: THREE.PerspectiveCamera): number {
+    camera.updateMatrixWorld();
+    const m = this.runwayClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      .multiply(this.runwayGroup.matrixWorld).elements;
+    // Top clip plane: w - y >= 0. Only truncate when moving away from the
+    // strike line (-Z) moves toward the outside of that plane.
+    const slope = m[11] - m[9];
+    if (slope <= 0) return RUNWAY_LENGTH;
+    // Maximize over the full width, the highest badge center (below 0.4)
+    // and the billboard's half-height in view space. Leave room for grid edges.
+    const margin = m[15] - m[13] + Math.abs(m[3] - m[1]) * (KEYBOARD_TOTAL_WIDTH + 0.3) / 2
+      + Math.max(0, m[7] - m[5]) * 0.4 + camera.projectionMatrix.elements[5] * CHORD_BADGE_HEIGHT / 2;
+    return Math.min(RUNWAY_LENGTH, Math.max(0, margin / slope) + 0.04);
+  }
+
   public update(
     dt: number,
     snapshot: PlaybackSnapshot,
     song: SongDefinition,
     settings: VisualizerSettings,
     preResolved?: { left: readonly NoteEvent[]; right: readonly NoteEvent[] },
+    camera?: THREE.PerspectiveCamera,
   ): boolean {
     if (snapshot.isPlaying) {
       this.pulsePhase += dt * 7.5;
@@ -1233,6 +1248,7 @@ export class WaterfallNotes3D {
       if (this.backdropMat.transparent !== fading) {
         this.backdropMat.transparent = fading;
         this.backdropMat.depthWrite = !fading;
+        this.backdropMesh.renderOrder = fading ? 1 : 5;
       }
       this.backdropMat.opacity = this.visibilityAlpha;
       this.barMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
@@ -1262,8 +1278,10 @@ export class WaterfallNotes3D {
 
     const solfegeSystem: 'fixed' | 'movable' = settings.solfegeSystem;
 
+    const visibleDistance = camera ? this.visibleDistance(camera) : RUNWAY_LENGTH;
     const stateUnchanged =
       !songChanged &&
+      visibleDistance === this.lastVisibleDistance &&
       currentBeat === this.lastCurrentBeat &&
       speedUnit === this.lastSpeedUnit &&
       settings.handMode === this.lastHandMode &&
@@ -1295,13 +1313,13 @@ export class WaterfallNotes3D {
       this.prepareBadges(song, settings);
     }
 
-    const maxLookaheadBeats = RUNWAY_LENGTH / speedUnit;
+    const visibleEnd = currentBeat + visibleDistance / speedUnit;
 
     // 1. Update scrolling beat & measure grid lines in a single auto-growing batched draw call
     const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
     const pickup = song.pickupBeats && song.pickupBeats > 0 ? song.pickupBeats : 0;
     const beatStep = song.timeSignature.denominator === 8 ? 0.5 : 1.0;
-    const endBeat = Math.min(song.totalBeats + 1, currentBeat + maxLookaheadBeats);
+    const endBeat = Math.min(song.totalBeats + 1, visibleEnd);
 
     let gIdx = 0;
     const firstStep = Math.ceil((currentBeat - pickup) / beatStep);
@@ -1343,13 +1361,14 @@ export class WaterfallNotes3D {
     this.gridMesh.visible = gIdx > 0;
     flushBufferRange(this.gridDataAttr, gIdx * 2);
 
-    // 2. Collect visible notes front-to-back from incremental cursor / binary search;
-    //    auto-grow pools so dense pieces never clip bars, badges, or sparks.
+    // 2. Fill all four instance buffers in one front-to-back walk. Read each array
+    //    after its capacity check, since growth replaces the underlying buffer.
     const notes = song.notes;
     const searchBeat = currentBeat - this.cachedMaxDuration;
     const startIdx = this.findStartIndex(notes, searchBeat, songChanged, currentBeat);
     const handMode = settings.handMode;
-    const lookaheadEnd = currentBeat + maxLookaheadBeats;
+    // Preserve the original length and shading of bars crossing the screen edge.
+    const lookaheadEnd = currentBeat + RUNWAY_LENGTH / speedUnit;
 
     const showDynamics = settings.showDynamics;
     const showHands = settings.showHands;
@@ -1383,45 +1402,79 @@ export class WaterfallNotes3D {
       }
     }
 
-    let visibleCount = 0;
+    let barCount = 0;
+    let tipCount = 0;
     let badgeCount = 0;
     let sparkCount = 0;
 
     for (let i = startIdx; i < notes.length; i++) {
       const note = notes[i];
-      if (note.startBeat > lookaheadEnd) break;
+      if (note.startBeat > visibleEnd) break;
       const noteEnd = note.startBeat + note.durationBeats;
       if (noteEnd <= currentBeat) continue;
       if (!this.isNoteVisibleForHand(note, handMode)) continue;
 
-      if (visibleCount >= this.noteCapacity) {
-        this.ensureNoteCapacity(visibleCount + 1);
+      if (barCount >= this.noteCapacity) {
+        this.ensureNoteCapacity(barCount + 1);
       }
-      this.visibleNoteIndices[visibleCount++] = i;
 
       const isActive =
         note.startBeat <= currentBeat &&
-        noteEnd > currentBeat &&
         note.midi >= 0 &&
         note.midi < 128 &&
         this.physicalActiveMask[note.midi] !== 0;
-      const entry = this.noteBadges[i] ?? null;
-      const needSpark = isActive;
-      if (!entry && !needSpark) continue;
-
       const spec = getCachedKeySpec(note.midi);
       const v = showDynamics ? normalizeVelocity(note.velocity) : 0.72;
       const barHeight = (spec.isBlack ? 0.11 : 0.095) + (showDynamics ? v * 0.048 : 0.025);
       const baseY = spec.isBlack ? 0.05 : 0.015;
 
+      const isRight = note.hand === 'right' ? 1 : 0;
+      const visibleStartBeat = Math.max(currentBeat, note.startBeat);
+      const visibleEndBeat = Math.min(lookaheadEnd, noteEnd);
+      const distFromStrike = (visibleStartBeat - currentBeat) * speedUnit;
+      const rawLength = (visibleEndBeat - visibleStartBeat) * speedUnit;
+      const gap = noteEnd <= lookaheadEnd ? Math.min(0.06, rawLength * 0.16) : 0;
+      const barLength = Math.max(0.06, rawLength - gap);
+      const barWidth = spec.width * (spec.isBlack ? 0.88 : 0.86);
+
+      const horizonFade =
+        distFromStrike > RUNWAY_LENGTH - 2.2
+          ? Math.max(0, (RUNWAY_LENGTH - distFromStrike) / 2.2)
+          : 1;
+
+      const barArr = this.barInterleaved.array as Float32Array;
+      const bOff = barCount * 10;
+      barArr[bOff] = spec.x;
+      barArr[bOff + 1] = baseY;
+      barArr[bOff + 2] = -distFromStrike;
+      barArr[bOff + 3] = barWidth;
+      barArr[bOff + 4] = barHeight;
+      barArr[bOff + 5] = barLength;
+      barArr[bOff + 6] = isRight;
+      barArr[bOff + 7] = v;
+      barArr[bOff + 8] = isActive ? 1 : 0;
+      barArr[bOff + 9] = isActive ? 0.96 : 0.72 + v * 0.22;
+      barCount++;
+
+      // Glowing leading tip highlight (cull low-visibility distant tips on CPU)
+      if (horizonFade > 0.22) {
+        const tipOpacity = (isActive ? 0.98 : 0.45 + v * 0.25) * horizonFade;
+        if (tipOpacity > 0.025) {
+          const tipArr = this.tipInterleaved.array as Float32Array;
+          const tOff = tipCount * 6;
+          tipArr[tOff] = spec.x;
+          tipArr[tOff + 1] = baseY + barHeight + 0.008;
+          tipArr[tOff + 2] = -distFromStrike - 0.06;
+          tipArr[tOff + 3] = barWidth * 0.94;
+          tipArr[tOff + 4] = isRight;
+          tipArr[tOff + 5] = tipOpacity;
+          tipCount++;
+        }
+      }
+
       // Crisp note badges (fingering / solfege / note name / jianpu)
+      const entry = this.noteBadges[i];
       if (entry) {
-        const visibleStartBeat = Math.max(currentBeat, note.startBeat);
-        const distFromStrike = (visibleStartBeat - currentBeat) * speedUnit;
-        const horizonFade =
-          distFromStrike > RUNWAY_LENGTH - 2.2
-            ? Math.max(0, (RUNWAY_LENGTH - distFromStrike) / 2.2)
-            : 1;
         const centerX = this.chordCenters[i];
         // The hand renderer still shows a centered chord in badge-only mode.
         const pinActiveOnWaterfall = isActive && !showHands && centerX === undefined;
@@ -1456,7 +1509,7 @@ export class WaterfallNotes3D {
       }
 
       // Luminous impact spark at the exact strike line (z = 0)
-      if (needSpark) {
+      if (isActive) {
         if (sparkCount >= this.sparkCapacity) {
           this.ensureSparkCapacity(sparkCount + 1);
         }
@@ -1475,70 +1528,6 @@ export class WaterfallNotes3D {
         this.sparkMetaMidi[sparkCount] = note.midi;
         this.sparkMetaVel[sparkCount] = v;
         sparkCount++;
-      }
-    }
-
-    // 3. Populate interleaved bar & tip buffers front-to-back to maximize hardware Early-Z rejection
-    const barArr = this.barInterleaved.array as Float32Array;
-    const tipArr = this.tipInterleaved.array as Float32Array;
-
-    let barCount = 0;
-    let tipCount = 0;
-
-    for (let k = 0; k < visibleCount; k++) {
-      const note = notes[this.visibleNoteIndices[k]];
-      const spec = getCachedKeySpec(note.midi);
-      const isRight = note.hand === 'right' ? 1 : 0;
-      const noteEnd = note.startBeat + note.durationBeats;
-      const isActive =
-        note.startBeat <= currentBeat &&
-        noteEnd > currentBeat &&
-        note.midi >= 0 &&
-        note.midi < 128 &&
-        this.physicalActiveMask[note.midi] !== 0;
-      const v = showDynamics ? normalizeVelocity(note.velocity) : 0.72;
-
-      const visibleStartBeat = Math.max(currentBeat, note.startBeat);
-      const visibleEndBeat = Math.min(lookaheadEnd, noteEnd);
-      const distFromStrike = (visibleStartBeat - currentBeat) * speedUnit;
-      const rawLength = (visibleEndBeat - visibleStartBeat) * speedUnit;
-      const gap = noteEnd <= lookaheadEnd ? Math.min(0.06, rawLength * 0.16) : 0;
-      const barLength = Math.max(0.06, rawLength - gap);
-      const barWidth = spec.width * (spec.isBlack ? 0.88 : 0.86);
-      const barHeight = (spec.isBlack ? 0.11 : 0.095) + (showDynamics ? v * 0.048 : 0.025);
-      const baseY = spec.isBlack ? 0.05 : 0.015;
-
-      const horizonFade =
-        distFromStrike > RUNWAY_LENGTH - 2.2
-          ? Math.max(0, (RUNWAY_LENGTH - distFromStrike) / 2.2)
-          : 1;
-
-      const bOff = barCount * 10;
-      barArr[bOff] = spec.x;
-      barArr[bOff + 1] = baseY;
-      barArr[bOff + 2] = -distFromStrike;
-      barArr[bOff + 3] = barWidth;
-      barArr[bOff + 4] = barHeight;
-      barArr[bOff + 5] = barLength;
-      barArr[bOff + 6] = isRight;
-      barArr[bOff + 7] = v;
-      barArr[bOff + 8] = isActive ? 1 : 0;
-      barArr[bOff + 9] = isActive ? 0.96 : 0.72 + v * 0.22;
-      barCount++;
-
-      // Glowing leading tip highlight (cull low-visibility distant tips on CPU)
-      if (horizonFade > 0.22) {
-        const tipOpacity = (isActive ? 0.98 : 0.45 + v * 0.25) * horizonFade;
-        if (tipOpacity > 0.025) {
-          const tOff = tipCount * 6;
-          tipArr[tOff] = spec.x;
-          tipArr[tOff + 1] = baseY + barHeight + 0.008;
-          tipArr[tOff + 2] = -distFromStrike - 0.06;
-          tipArr[tOff + 3] = barWidth * 0.94;
-          tipArr[tOff + 4] = isRight;
-          tipArr[tOff + 5] = tipOpacity;
-          tipCount++;
-        }
       }
     }
 
@@ -1561,6 +1550,7 @@ export class WaterfallNotes3D {
 
     this.lastCurrentBeat = currentBeat;
     this.lastSpeedUnit = speedUnit;
+    this.lastVisibleDistance = visibleDistance;
     this.lastHandMode = handMode;
     this.lastShowDynamics = showDynamics;
     this.lastShowHands = showHands;

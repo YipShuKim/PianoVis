@@ -481,7 +481,7 @@ test('8. Shipped localized catalog JSON files cover 100% of IDs and pass script 
     guitar: catalogMod.GUITAR_CATALOG.map((s) => s.id),
     drums: catalogMod.DRUM_SONG_CATALOG.map((s) => s.id),
   };
-  const requiredLangs = ['zh-Hant', 'ja', 'ko', 'fr'];
+  const requiredLangs = ['zh-Hant', 'ja', 'ko', 'fr', 'de'];
   const catalogRoot = `${ROOT}public/i18n/catalog`;
   assert.ok(fs.existsSync(catalogRoot), `Missing ${catalogRoot}`);
   const discoveredLangs = fs

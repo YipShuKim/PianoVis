@@ -349,3 +349,17 @@ test('APP_STORE_METADATA.md lists live privacy/support URLs, contact email, and 
     );
   }
 });
+
+test('Info.plist declares literal CFBundlePackageType APPL for App Store validation', () => {
+  const infoPlist = readRepoFile('ios/PianoVis/Info.plist');
+  assert.match(
+    infoPlist,
+    /<key>CFBundlePackageType<\/key>\s*<string>APPL<\/string>/,
+    'ios/PianoVis/Info.plist must declare literal <string>APPL</string> for CFBundlePackageType',
+  );
+  assert.equal(
+    infoPlist.includes('$(PRODUCT_PACKAGE_TYPE)'),
+    false,
+    'ios/PianoVis/Info.plist must not rely on $(PRODUCT_PACKAGE_TYPE) which expands empty during archive export',
+  );
+});

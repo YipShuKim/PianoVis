@@ -545,6 +545,12 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private weak var scnView: InteractivePianoSCNView?
     private weak var engine: PlaybackEngine?
     private var thermalObserverToken: NSObjectProtocol?
+    private var bgObserverToken: NSObjectProtocol?
+    private var fgObserverToken: NSObjectProtocol?
+    private var isAppInBackground: Bool {
+        stateLock.withLock { $0.isAppInBackground }
+    }
+    var isRenderLoopPausedForBackground: Bool { isAppInBackground }
 
     private let stateLock = OSAllocatedUnfairLock(initialState: StageSyncState())
 
@@ -555,6 +561,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         var manualPedal: Bool = false
         var isDarkTheme: Bool = true
         var appliedThemeDark: Bool?
+        var isAppInBackground: Bool = false
         var viewportSize: CGSize = .zero
         var viewportChangedCount: Int = 0
         var targetUserZoom: Float = 1.0
@@ -691,13 +698,21 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         if let token = thermalObserverToken {
             NotificationCenter.default.removeObserver(token)
         }
+        if let token = bgObserverToken {
+            NotificationCenter.default.removeObserver(token)
+        }
+        if let token = fgObserverToken {
+            NotificationCenter.default.removeObserver(token)
+        }
     }
 
     func attachView(_ view: InteractivePianoSCNView) {
         scnView = view
         let size = view.bounds.size
-        if size.width > 10 && size.height > 10 {
-            stateLock.withLock { box in
+        let currentlyBackground = (UIApplication.shared.applicationState == .background)
+        stateLock.withLock { box in
+            box.isAppInBackground = currentlyBackground
+            if size.width > 10 && size.height > 10 {
                 let changed = abs(box.viewportSize.width - size.width) > 0.5
                     || abs(box.viewportSize.height - size.height) > 0.5
                 if changed {
@@ -717,13 +732,53 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
                 self.applyThermalFrameRate(to: view)
             }
         }
-        wakeRenderLoop()
+        if bgObserverToken == nil {
+            bgObserverToken = NotificationCenter.default.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self else { return }
+                self.stateLock.withLock { box in
+                    box.isAppInBackground = true
+                }
+                self.scnView?.rendersContinuously = false
+                self.scnView?.isPlaying = false
+            }
+        }
+        if fgObserverToken == nil {
+            fgObserverToken = NotificationCenter.default.addObserver(
+                forName: UIApplication.willEnterForegroundNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self else { return }
+                self.stateLock.withLock { box in
+                    box.isAppInBackground = false
+                }
+                self.wakeRenderLoop()
+            }
+        }
+        if currentlyBackground {
+            view.rendersContinuously = false
+            view.isPlaying = false
+        } else {
+            wakeRenderLoop()
+        }
     }
 
     func detachView() {
         if let token = thermalObserverToken {
             NotificationCenter.default.removeObserver(token)
             thermalObserverToken = nil
+        }
+        if let token = bgObserverToken {
+            NotificationCenter.default.removeObserver(token)
+            bgObserverToken = nil
+        }
+        if let token = fgObserverToken {
+            NotificationCenter.default.removeObserver(token)
+            fgObserverToken = nil
         }
         engine?.liveState.onStateMutation = nil
         scnView = nil
@@ -759,11 +814,13 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     }
 
     func wakeRenderLoop() {
-        stateLock.withLock { box in
+        let shouldWake = stateLock.withLock { box -> Bool in
             box.wakeGeneration &+= 1
+            return !box.isAppInBackground
         }
+        guard shouldWake else { return }
         let applyWake: () -> Void = { [weak self] in
-            guard let self, let view = self.scnView else { return }
+            guard let self, !self.isAppInBackground, let view = self.scnView else { return }
             self.applyThermalFrameRate(to: view)
             if !view.rendersContinuously {
                 view.rendersContinuously = true
@@ -1114,6 +1171,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     // MARK: - SCNSceneRendererDelegate (Silky 60/120fps Loop, Zero SwiftUI Churn)
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+        if isAppInBackground { return }
         let rawDt: Double
         if lastRenderTime == 0 || (time - lastRenderTime) > 0.25 {
             rawDt = 1.0 / 60.0

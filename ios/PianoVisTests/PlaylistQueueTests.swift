@@ -292,7 +292,8 @@ final class PlaylistQueueTests: XCTestCase {
     }
 
     func testVisualizerViewTrackSwitchUpdatesPlaybackEngineToNewSongAcrossNextPrevJumpAndShuffle() async throws {
-        let appVM = AppViewModel()
+        let testEngine = PlaybackEngine()
+        let appVM = AppViewModel(playbackEngine: testEngine)
         appVM.loadCatalog()
         let ordered = appVM.orderedHomeEntries
         XCTAssertGreaterThanOrEqual(ordered.count, 3, "Expected at least 3 real bundled songs in orderedHomeEntries")
@@ -312,7 +313,6 @@ final class PlaylistQueueTests: XCTestCase {
         )
 
         appVM.setPlayOrderMode(.listLoop)
-        let testEngine = PlaybackEngine()
 
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         let host = UIHostingController(rootView: TrackSwitchTestHost(appVM: appVM, engine: testEngine))

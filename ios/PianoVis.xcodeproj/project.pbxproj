@@ -15,6 +15,7 @@
 		4BF09C0CCBE5D8A3C5BA1F39 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 469BC03C7CEB90DC5AB76BF3 /* Theme.swift */; };
 		316938286E5762789C59AD64 /* AudioSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F7AD2A2A6B30FFC5512D8DD /* AudioSessionManager.swift */; };
 		9433B72BE45AE7AE431471D3 /* MetronomeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919EEFD38E051F0E3C4951D1 /* MetronomeEngine.swift */; };
+		36B8462680AAFA31A9AFA944 /* NowPlayingManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79005A63B830E7ACA9913C02 /* NowPlayingManager.swift */; };
 		7392DAF3F4C51B279F09E699 /* PianoAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8D0EDC245D2123BDF0C6A5B /* PianoAudioEngine.swift */; };
 		F959346036B3E75C829F7E9E /* SolfegeVoiceEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7ADB0B88905538CE16F419F /* SolfegeVoiceEngine.swift */; };
 		C9597D83BD2C6EE10A6915F7 /* CatalogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98CC8A02C11CCA67F3417886 /* CatalogStore.swift */; };
@@ -48,6 +49,7 @@
 		F62ABBAED187016D58E15346 /* SongInfoSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66964E217E898DDB3C209C8C /* SongInfoSheet.swift */; };
 		B15750A6A842172762FCD29C /* VisualizerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A60033A013882B675CCF344C /* VisualizerView.swift */; };
 		E72080FD71128C6786C1756C /* AdaptiveLayoutAndOrientationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88699AC5A5D2456E5DE1EE6F /* AdaptiveLayoutAndOrientationTests.swift */; };
+		A9B3F2010F981BFC978C8C45 /* BackgroundPlaybackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B1453B3202A07A9A3925D5F /* BackgroundPlaybackTests.swift */; };
 		F7729EBFF9D492F7253CF13D /* ICloudSyncManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FD7BB6913FB61B59330317A /* ICloudSyncManagerTests.swift */; };
 		7D67BA5ED2635F54FDB0DE84 /* LibraryManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A42DE4CDB73E4692B376375 /* LibraryManagerTests.swift */; };
 		36AAB4B12952CB4E6E5B06A7 /* MidiParserAndStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3326EE63D5D5658E66DA96B /* MidiParserAndStoreTests.swift */; };
@@ -82,6 +84,7 @@
 		469BC03C7CEB90DC5AB76BF3 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Theme.swift"; sourceTree = "<group>"; };
 		1F7AD2A2A6B30FFC5512D8DD /* AudioSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioSessionManager.swift"; sourceTree = "<group>"; };
 		919EEFD38E051F0E3C4951D1 /* MetronomeEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetronomeEngine.swift"; sourceTree = "<group>"; };
+		79005A63B830E7ACA9913C02 /* NowPlayingManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NowPlayingManager.swift"; sourceTree = "<group>"; };
 		B8D0EDC245D2123BDF0C6A5B /* PianoAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PianoAudioEngine.swift"; sourceTree = "<group>"; };
 		A7ADB0B88905538CE16F419F /* SolfegeVoiceEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SolfegeVoiceEngine.swift"; sourceTree = "<group>"; };
 		98CC8A02C11CCA67F3417886 /* CatalogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CatalogStore.swift"; sourceTree = "<group>"; };
@@ -115,6 +118,7 @@
 		66964E217E898DDB3C209C8C /* SongInfoSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongInfoSheet.swift"; sourceTree = "<group>"; };
 		A60033A013882B675CCF344C /* VisualizerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VisualizerView.swift"; sourceTree = "<group>"; };
 		88699AC5A5D2456E5DE1EE6F /* AdaptiveLayoutAndOrientationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AdaptiveLayoutAndOrientationTests.swift"; sourceTree = "<group>"; };
+		6B1453B3202A07A9A3925D5F /* BackgroundPlaybackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BackgroundPlaybackTests.swift"; sourceTree = "<group>"; };
 		8FD7BB6913FB61B59330317A /* ICloudSyncManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ICloudSyncManagerTests.swift"; sourceTree = "<group>"; };
 		9A42DE4CDB73E4692B376375 /* LibraryManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryManagerTests.swift"; sourceTree = "<group>"; };
 		C3326EE63D5D5658E66DA96B /* MidiParserAndStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MidiParserAndStoreTests.swift"; sourceTree = "<group>"; };
@@ -236,6 +240,7 @@
 			children = (
 				1F7AD2A2A6B30FFC5512D8DD,
 				919EEFD38E051F0E3C4951D1,
+				79005A63B830E7ACA9913C02,
 				B8D0EDC245D2123BDF0C6A5B,
 				A7ADB0B88905538CE16F419F,
 			);
@@ -311,6 +316,7 @@
 			isa = PBXGroup;
 			children = (
 				88699AC5A5D2456E5DE1EE6F,
+				6B1453B3202A07A9A3925D5F,
 				8FD7BB6913FB61B59330317A,
 				9A42DE4CDB73E4692B376375,
 				C3326EE63D5D5658E66DA96B,
@@ -437,6 +443,7 @@
 				4BF09C0CCBE5D8A3C5BA1F39 /* Theme.swift in Sources */,
 				316938286E5762789C59AD64 /* AudioSessionManager.swift in Sources */,
 				9433B72BE45AE7AE431471D3 /* MetronomeEngine.swift in Sources */,
+				36B8462680AAFA31A9AFA944 /* NowPlayingManager.swift in Sources */,
 				7392DAF3F4C51B279F09E699 /* PianoAudioEngine.swift in Sources */,
 				F959346036B3E75C829F7E9E /* SolfegeVoiceEngine.swift in Sources */,
 				C9597D83BD2C6EE10A6915F7 /* CatalogStore.swift in Sources */,
@@ -477,6 +484,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E72080FD71128C6786C1756C /* AdaptiveLayoutAndOrientationTests.swift in Sources */,
+				A9B3F2010F981BFC978C8C45 /* BackgroundPlaybackTests.swift in Sources */,
 				F7729EBFF9D492F7253CF13D /* ICloudSyncManagerTests.swift in Sources */,
 				7D67BA5ED2635F54FDB0DE84 /* LibraryManagerTests.swift in Sources */,
 				36AAB4B12952CB4E6E5B06A7 /* MidiParserAndStoreTests.swift in Sources */,

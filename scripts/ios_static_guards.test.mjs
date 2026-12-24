@@ -201,3 +201,40 @@ test('Release build pipeline exports and audits the iOS SQLite library and manif
     'scripts/audit_dist_release.mjs must check pianovis-full.sqlite',
   );
 });
+
+test('iOS background audio mode, Metal background pause, and Control Center remote commands are wired', () => {
+  const infoPlist = readRepoFile('ios/PianoVis/Info.plist');
+  assert.match(
+    infoPlist,
+    /<key>UIBackgroundModes<\/key>\s*<array>[\s\S]*?<string>audio<\/string>[\s\S]*?<\/array>/,
+    'Info.plist must declare UIBackgroundModes containing audio',
+  );
+
+  const nowPlaying = readRepoFile('ios/PianoVis/Sources/Audio/NowPlayingManager.swift');
+  for (const symbol of [
+    'MPNowPlayingInfoCenter',
+    'MPRemoteCommandCenter',
+    'playCommand',
+    'pauseCommand',
+    'togglePlayPauseCommand',
+    'nextTrackCommand',
+    'previousTrackCommand',
+  ]) {
+    assert.ok(
+      nowPlaying.includes(symbol),
+      `NowPlayingManager.swift must reference ${symbol}`,
+    );
+  }
+
+  const stage = readRepoFile('ios/PianoVis/Sources/Scene3D/PianoStage3DView.swift');
+  assert.ok(
+    stage.includes('didEnterBackgroundNotification'),
+    'PianoStage3DView.swift must pause Metal rendering on didEnterBackgroundNotification',
+  );
+
+  const sheet = readRepoFile('ios/PianoVis/Sources/Views/SheetMusicView.swift');
+  assert.ok(
+    sheet.includes('didEnterBackgroundNotification'),
+    'SheetMusicView.swift must pause CADisplayLink on didEnterBackgroundNotification',
+  );
+});

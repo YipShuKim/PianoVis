@@ -11,7 +11,7 @@ struct VisualizerView: View {
     let initialSeekBeat: Double?
     let onBack: () -> Void
 
-    @StateObject private var engine: PlaybackEngine
+    @ObservedObject private var engine: PlaybackEngine
     @ObservedObject private var audioEngine = PianoAudioEngine.shared
     @ObservedObject private var orientationManager = OrientationManager.shared
 
@@ -19,22 +19,14 @@ struct VisualizerView: View {
         song: SongDefinition,
         appVM: AppViewModel,
         initialSeekBeat: Double?,
-        engine: @autoclosure @escaping () -> PlaybackEngine = PlaybackEngine(),
+        engine: PlaybackEngine? = nil,
         onBack: @escaping () -> Void
     ) {
         self.song = song
         self.appVM = appVM
         self.initialSeekBeat = initialSeekBeat
-        self._engine = StateObject(wrappedValue: engine())
+        self.engine = engine ?? appVM.playbackEngine
         self.onBack = onBack
-    }
-
-    private struct SongSwitchToken: Equatable {
-        let song: SongDefinition
-
-        static func == (lhs: SongSwitchToken, rhs: SongSwitchToken) -> Bool {
-            lhs.song.id == rhs.song.id
-        }
     }
 
     @State private var manualActiveNotes: Set<Int> = []
@@ -47,9 +39,6 @@ struct VisualizerView: View {
     @State private var lastLoggedLayoutKey: String = ""
     #endif
     @State private var didBootstrap = false
-    @State private var isViewActive = true
-    @State private var autoPlayTask: Task<Void, Never>? = nil
-    @State private var autoAdvanceTask: Task<Void, Never>? = nil
     @State private var cameraResetNonce: Int = 0
     @State private var cameraAdjusted = false
     @State private var didTeardown = false
@@ -155,21 +144,13 @@ struct VisualizerView: View {
                             engine.setManualPedal(pressed)
                         },
                         onTogglePlay: {
-                            cancelAutoPlay()
-                            cancelAutoAdvance()
-                            audioEngine.startIfNeeded()
-                            engine.togglePlay()
+                            appVM.togglePlay()
                         },
                         onRestart: {
-                            cancelAutoPlay()
-                            cancelAutoAdvance()
-                            audioEngine.startIfNeeded()
-                            engine.restart()
+                            appVM.restartCurrentTrack()
                         },
                         onSeekBeat: { beat in
-                            cancelAutoPlay()
-                            cancelAutoAdvance()
-                            engine.seek(toBeat: beat)
+                            appVM.seekCurrentTrack(toBeat: beat)
                         },
                         onResetCamera: {
                             resetCameraView()
@@ -179,13 +160,9 @@ struct VisualizerView: View {
                         },
                         playlistState: appVM.playlistState,
                         onPrevTrack: {
-                            cancelAutoPlay()
-                            cancelAutoAdvance()
                             appVM.playlistPrev()
                         },
                         onNextTrack: {
-                            cancelAutoPlay()
-                            cancelAutoAdvance()
                             appVM.playlistNext(manual: true)
                         },
                         onCyclePlayOrderMode: {
@@ -212,39 +189,16 @@ struct VisualizerView: View {
         .statusBarHidden(false)
         .onAppear(perform: bootstrap)
         .onDisappear(perform: teardown)
-        .onChange(of: appVM.settings) { next in
-            engine.applySettings(next)
-            audioEngine.setVolume(next.volume)
-            audioEngine.setVocalSolfege(mode: next.vocalSolfegeMode, volume: next.vocalSolfegeVolume)
-        }
         .onChange(of: engine.snapshot.isPlaying) { playing in
             UIApplication.shared.isIdleTimerDisabled = playing
         }
         .onChange(of: scenePhase) { phase in
-            isViewActive = (phase == .active)
             if phase == .background || phase == .inactive {
-                cancelAutoPlay()
-                cancelAutoAdvance()
-                if engine.snapshot.isPlaying {
-                    engine.pause()
-                }
                 releaseAllManualNotes()
-                if phase == .background {
-                    audioEngine.suspendForBackground()
-                }
-            } else if phase == .active {
-                audioEngine.startIfNeeded()
             }
         }
-        .onChange(of: SongSwitchToken(song: song)) { next in
-            handleSongSwitched(to: next.song)
-        }
-        .onChange(of: appVM.trackReplayNonce) { _ in
-            cancelAutoPlay()
-            cancelAutoAdvance()
-            audioEngine.startIfNeeded()
-            engine.seek(toBeat: 0)
-            engine.play()
+        .onChange(of: song.id) { _ in
+            releaseAllManualNotes()
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(
@@ -296,9 +250,7 @@ struct VisualizerView: View {
                 settings: settings,
                 isEnglish: isEnglish
             ) { beat in
-                cancelAutoPlay()
-                cancelAutoAdvance()
-                engine.seek(toBeat: beat)
+                appVM.seekCurrentTrack(toBeat: beat)
             }
             .padding(.horizontal, padH)
             .padding(.top, padTop)
@@ -1226,82 +1178,22 @@ struct VisualizerView: View {
         cameraAdjusted = false
     }
 
-    private func cancelAutoPlay() {
-        autoPlayTask?.cancel()
-        autoPlayTask = nil
-    }
-
-    private func cancelAutoAdvance() {
-        autoAdvanceTask?.cancel()
-        autoAdvanceTask = nil
-    }
-
-    private func handleSongSwitched(to nextSong: SongDefinition) {
-        cancelAutoPlay()
-        cancelAutoAdvance()
-        releaseAllManualNotes()
-        engine.loadSong(nextSong)
-        engine.applySettings(appVM.settings)
-        guard isViewActive, scenePhase == .active else { return }
-        autoPlayTask = Task { @MainActor in
-            do {
-                try await Task.sleep(nanoseconds: 250_000_000)
-            } catch {
-                return
-            }
-            guard !Task.isCancelled, isViewActive, scenePhase == .active, !engine.snapshot.isPlaying else {
-                return
-            }
-            audioEngine.startIfNeeded()
-            engine.play()
-            autoPlayTask = nil
-        }
-    }
-
     private func bootstrap() {
         guard !didBootstrap else { return }
         didBootstrap = true
-        isViewActive = (scenePhase == .active)
 
         audioEngine.startIfNeeded()
         audioEngine.setVolume(settings.volume)
         audioEngine.setVocalSolfege(mode: settings.vocalSolfegeMode, volume: settings.vocalSolfegeVolume)
-        audioEngine.onAudioInterruption = { interrupted in
-            Task { @MainActor in
-                if interrupted {
-                    cancelAutoPlay()
-                    cancelAutoAdvance()
-                    engine.pause()
-                    releaseAllManualNotes()
-                }
+
+        if engine.liveState.songId != song.id {
+            engine.loadSong(song)
+            engine.applySettings(settings)
+            if let seekBeat = initialSeekBeat {
+                engine.seek(toBeat: max(0, min(seekBeat, song.score.totalBeats)))
+                engine.pause()
             }
         }
-
-        engine.onEnded = { [weak appVM] in
-            cancelAutoAdvance()
-            guard let appVM, isViewActive, scenePhase == .active else { return }
-            let shouldReplay = appVM.playlistState.mode == .singleLoop || !appVM.playlistState.canStep
-            let delayNs: UInt64 = shouldReplay ? 650_000_000 : 800_000_000
-            autoAdvanceTask = Task { @MainActor in
-                do {
-                    try await Task.sleep(nanoseconds: delayNs)
-                } catch {
-                    return
-                }
-                guard !Task.isCancelled, isViewActive, scenePhase == .active else { return }
-                if shouldReplay {
-                    engine.seek(toBeat: 0)
-                    audioEngine.startIfNeeded()
-                    engine.play()
-                } else {
-                    appVM.playlistSongEnded()
-                }
-                autoAdvanceTask = nil
-            }
-        }
-
-        engine.loadSong(song)
-        engine.applySettings(settings)
 
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-demoOpenSettings") {
@@ -1324,47 +1216,21 @@ struct VisualizerView: View {
             }
         }
         #endif
-
-        if let seekBeat = initialSeekBeat {
-            engine.seek(toBeat: max(0, min(seekBeat, song.score.totalBeats)))
-            engine.pause()
-        } else {
-            cancelAutoPlay()
-            autoPlayTask = Task { @MainActor in
-                do {
-                    try await Task.sleep(nanoseconds: 500_000_000)
-                } catch {
-                    return
-                }
-                guard !Task.isCancelled, isViewActive, scenePhase == .active, !engine.snapshot.isPlaying else {
-                    return
-                }
-                audioEngine.startIfNeeded()
-                engine.play()
-                autoPlayTask = nil
-            }
-        }
     }
 
     private func prepareForBack() {
-        isViewActive = false
-        cancelAutoPlay()
-        cancelAutoAdvance()
-        engine.pause()
+        appVM.prepareForBack()
         releaseAllManualNotes()
     }
 
     private func teardown() {
         guard !didTeardown else { return }
         didTeardown = true
-        isViewActive = false
-        cancelAutoPlay()
-        cancelAutoAdvance()
-        engine.onEnded = nil
         UIApplication.shared.isIdleTimerDisabled = false
         releaseAllManualNotes()
-        engine.stop()
-        audioEngine.onAudioInterruption = nil
+        if appVM.selectedSong == nil {
+            engine.stop()
+        }
         orientationManager.resetToAutoIfNeeded()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-demoAuditTransition") {

@@ -148,7 +148,10 @@ public final class PlaybackEngine: ObservableObject {
     private var manualPedalActive: Bool = false
 
     private var isPlaying: Bool = false
+    public private(set) var isBackgroundMode: Bool = false
     public var onEnded: (() -> Void)? = nil
+    public var onStateChanged: (() -> Void)? = nil
+    public var currentSong: SongDefinition? { song }
     private var currentBeat: Double = 0
     private var anchorMediaTime: CFTimeInterval = 0
     private var anchorBeat: Double = 0
@@ -167,6 +170,7 @@ public final class PlaybackEngine: ObservableObject {
     private var lastDispatchedManualPedal: Bool = false
 
     private var displayLink: CADisplayLink? = nil
+    private var backgroundTimer: DispatchSourceTimer? = nil
     private let beatEps: Double = 1e-6
     private let snapshotIntervalSec: CFTimeInterval = 1.0 / 5.0
 
@@ -188,7 +192,7 @@ public final class PlaybackEngine: ObservableObject {
     public init() {}
 
     deinit {
-        invalidateDisplayLink()
+        stopPlaybackLoopOnly()
     }
 
     // MARK: - Public API
@@ -250,6 +254,27 @@ public final class PlaybackEngine: ObservableObject {
         updateLiveFrameState(atBeat: 0, notesOverride: sortedNotes, songIdOverride: normalizedSong.id, bumpMutation: true)
         publishSnapshot(force: true)
         liveState.notifyStateMutation()
+        onStateChanged?()
+    }
+
+    public func setBackgroundMode(_ inBackground: Bool) {
+        guard isBackgroundMode != inBackground else { return }
+        isBackgroundMode = inBackground
+
+        if isPlaying {
+            currentBeat = computeCurrentBeat(now: CACurrentMediaTime())
+            stopPlaybackLoopOnly()
+            startPlaybackLoop()
+        }
+
+        if !inBackground {
+            if isPlaying {
+                currentBeat = computeCurrentBeat(now: CACurrentMediaTime())
+            }
+            updateLiveFrameState(atBeat: currentBeat, bumpMutation: true)
+            publishSnapshot(force: true)
+            liveState.notifyStateMutation()
+        }
     }
 
     public func applySettings(_ newSettings: VisualizerSettings) {
@@ -303,6 +328,9 @@ public final class PlaybackEngine: ObservableObject {
         updateLiveFrameState(atBeat: currentBeat, bumpMutation: true)
         publishSnapshot(force: true)
         liveState.notifyStateMutation()
+        if tempoChanged {
+            onStateChanged?()
+        }
     }
 
     public func play() {
@@ -327,8 +355,9 @@ public final class PlaybackEngine: ObservableObject {
 
         updateLiveFrameState(atBeat: currentBeat, bumpMutation: true)
         publishSnapshot(force: true)
-        startDisplayLink()
+        startPlaybackLoop()
         liveState.notifyStateMutation()
+        onStateChanged?()
     }
 
     public func pause() {
@@ -345,6 +374,7 @@ public final class PlaybackEngine: ObservableObject {
         updateLiveFrameState(atBeat: currentBeat, bumpMutation: true)
         publishSnapshot(force: true)
         liveState.notifyStateMutation()
+        onStateChanged?()
     }
 
     public func togglePlay() {
@@ -361,6 +391,11 @@ public final class PlaybackEngine: ObservableObject {
         if !wasPlaying {
             play()
         }
+    }
+
+    public func seek(toTimeSeconds seconds: Double) {
+        let clampedSec = seconds.isFinite ? max(0.0, seconds) : 0.0
+        seek(toBeat: clampedSec * beatsPerSecond)
     }
 
     public func seek(toBeat beat: Double) {
@@ -385,6 +420,7 @@ public final class PlaybackEngine: ObservableObject {
         updateLiveFrameState(atBeat: clamped, bumpMutation: true)
         publishSnapshot(force: true)
         liveState.notifyStateMutation()
+        onStateChanged?()
     }
 
     public func setManualPedal(_ active: Bool) {
@@ -413,9 +449,19 @@ public final class PlaybackEngine: ObservableObject {
         updateLiveFrameState(atBeat: 0, bumpMutation: true)
         publishSnapshot(force: true)
         liveState.notifyStateMutation()
+        onStateChanged?()
     }
 
-    // MARK: - CADisplayLink Loop
+    // MARK: - Foreground CADisplayLink & Background DispatchSourceTimer Loops
+
+    private func startPlaybackLoop() {
+        stopPlaybackLoopOnly()
+        if isBackgroundMode {
+            startBackgroundTimer()
+        } else {
+            startDisplayLink()
+        }
+    }
 
     private func startDisplayLink() {
         invalidateDisplayLink()
@@ -429,8 +475,20 @@ public final class PlaybackEngine: ObservableObject {
         displayLink = link
     }
 
+    private func startBackgroundTimer() {
+        invalidateBackgroundTimer()
+        let timer = DispatchSource.makeTimerSource(flags: .strict, queue: .main)
+        timer.schedule(deadline: .now() + .milliseconds(16), repeating: .milliseconds(16), leeway: .milliseconds(4))
+        timer.setEventHandler { [weak self] in
+            self?.handlePlaybackTick(now: CACurrentMediaTime())
+        }
+        backgroundTimer = timer
+        timer.resume()
+    }
+
     private func stopPlaybackLoopOnly() {
         invalidateDisplayLink()
+        invalidateBackgroundTimer()
     }
 
     private func invalidateDisplayLink() {
@@ -438,10 +496,21 @@ public final class PlaybackEngine: ObservableObject {
         displayLink = nil
     }
 
+    private func invalidateBackgroundTimer() {
+        if let timer = backgroundTimer {
+            timer.setEventHandler {}
+            timer.cancel()
+            backgroundTimer = nil
+        }
+    }
+
     fileprivate func handleDisplayLinkTick(_ link: CADisplayLink) {
+        handlePlaybackTick(now: CACurrentMediaTime())
+    }
+
+    private func handlePlaybackTick(now: CFTimeInterval) {
         guard isPlaying, let song else { return }
 
-        let now = CACurrentMediaTime()
         let prevBeat = currentBeat
         let nextBeat = computeCurrentBeat(now: now)
         currentBeat = nextBeat
@@ -458,11 +527,12 @@ public final class PlaybackEngine: ObservableObject {
             dispatchPedalIfNeeded(force: true)
             updateLiveFrameState(atBeat: currentBeat, sampleTime: now)
             publishSnapshot(force: true)
+            onStateChanged?()
             onEnded?()
             return
         }
 
-        if now - lastSnapshotPublishTime >= snapshotIntervalSec {
+        if !isBackgroundMode && now - lastSnapshotPublishTime >= snapshotIntervalSec {
             publishSnapshot(force: false)
         }
     }

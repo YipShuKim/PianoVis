@@ -114,16 +114,23 @@ final class AppViewModel: ObservableObject {
     @Published var sortBy: HomeSortBy = .popular
     @Published var searchQuery: String = ""
 
+    let playbackEngine: PlaybackEngine
+
     private var didHandleLaunchArgs = false
     private var activeLibraryImportTask: Task<Void, Never>? = nil
     private var iCloudManualFeedbackPair: (zh: String, en: String)? = nil
     private var songLoadGeneration: UInt64 = 0
+    private var autoPlayTask: Task<Void, Never>? = nil
+    private var autoAdvanceTask: Task<Void, Never>? = nil
+    private var isAppInBackground: Bool = false
+    private var wasPlayingBeforeInterruption: Bool = false
 
     var theme: PianoTheme {
         PianoTheme.forDarkMode(isDarkTheme)
     }
 
-    init() {
+    init(playbackEngine: PlaybackEngine = PlaybackEngine()) {
+        self.playbackEngine = playbackEngine
         let defaults = UserDefaults.standard
 
         if let data = defaults.data(forKey: Self.settingsStorageKey),
@@ -155,8 +162,192 @@ final class AppViewModel: ObservableObject {
 
         self.playOrderMode = PlayOrderMode.load(from: defaults)
         self.iCloudLibrarySyncEnabled = ICloudSyncManager.shared.isSyncExternalLibraryEnabled
+        configurePlaybackAndRemoteControls()
         loadCatalog()
         startICloudSync()
+    }
+
+    private func configurePlaybackAndRemoteControls() {
+        playbackEngine.onStateChanged = { [weak self] in
+            self?.syncNowPlaying()
+        }
+        playbackEngine.onEnded = { [weak self] in
+            self?.handlePlaybackEnded()
+        }
+        PianoAudioEngine.shared.onAudioInterruption = { [weak self] interrupted in
+            Task { @MainActor [weak self] in
+                self?.handleAudioInterruption(interrupted)
+            }
+        }
+        NowPlayingManager.shared.configure(
+            handlers: NowPlayingCommandHandlers(
+                onPlay: { [weak self] in
+                    self?.playCurrentTrack()
+                },
+                onPause: { [weak self] in
+                    self?.pauseCurrentTrack()
+                },
+                onTogglePlayPause: { [weak self] in
+                    self?.togglePlay()
+                },
+                onNextTrack: { [weak self] in
+                    self?.playlistNext(manual: true, immediatePlay: true)
+                },
+                onPreviousTrack: { [weak self] in
+                    self?.playlistPrev(immediatePlay: true)
+                },
+                onSeekToTime: { [weak self] seconds in
+                    self?.seekCurrentTrack(toTimeSeconds: seconds)
+                }
+            )
+        )
+    }
+
+    func handleScenePhaseChange(_ phase: ScenePhase) {
+        switch phase {
+        case .active:
+            isAppInBackground = false
+            playbackEngine.setBackgroundMode(false)
+            if selectedSong != nil {
+                if playbackEngine.snapshot.isPlaying {
+                    PianoAudioEngine.shared.startIfNeeded()
+                }
+                syncNowPlaying()
+            }
+        case .inactive:
+            // Keep playback alive when Control Center is pulled down from the top-right corner.
+            break
+        case .background:
+            isAppInBackground = true
+            if selectedSong != nil && (playbackEngine.snapshot.isPlaying || autoPlayTask != nil || autoAdvanceTask != nil) {
+                playbackEngine.setBackgroundMode(true)
+                syncNowPlaying()
+            } else if selectedSong != nil {
+                playbackEngine.setBackgroundMode(true)
+                PianoAudioEngine.shared.pauseEngineForIdleBackground()
+                syncNowPlaying()
+            } else {
+                NowPlayingManager.shared.clear()
+                PianoAudioEngine.shared.suspendForBackground()
+            }
+        @unknown default:
+            break
+        }
+    }
+
+    func cancelPendingPlaybackTasks() {
+        autoPlayTask?.cancel()
+        autoPlayTask = nil
+        autoAdvanceTask?.cancel()
+        autoAdvanceTask = nil
+    }
+
+    func playCurrentTrack() {
+        guard selectedSong != nil else { return }
+        cancelPendingPlaybackTasks()
+        wasPlayingBeforeInterruption = false
+        PianoAudioEngine.shared.startIfNeeded()
+        playbackEngine.setBackgroundMode(isAppInBackground)
+        playbackEngine.play()
+        syncNowPlaying()
+    }
+
+    func pauseCurrentTrack() {
+        cancelPendingPlaybackTasks()
+        wasPlayingBeforeInterruption = false
+        playbackEngine.pause()
+        if isAppInBackground {
+            PianoAudioEngine.shared.pauseEngineForIdleBackground()
+        }
+        syncNowPlaying()
+    }
+
+    func togglePlay() {
+        guard selectedSong != nil else { return }
+        if playbackEngine.snapshot.isPlaying {
+            pauseCurrentTrack()
+        } else {
+            playCurrentTrack()
+        }
+    }
+
+    func restartCurrentTrack() {
+        guard selectedSong != nil else { return }
+        cancelPendingPlaybackTasks()
+        wasPlayingBeforeInterruption = false
+        PianoAudioEngine.shared.startIfNeeded()
+        playbackEngine.setBackgroundMode(isAppInBackground)
+        playbackEngine.restart()
+        syncNowPlaying()
+    }
+
+    func seekCurrentTrack(toBeat beat: Double) {
+        guard selectedSong != nil else { return }
+        cancelPendingPlaybackTasks()
+        playbackEngine.seek(toBeat: beat)
+        syncNowPlaying()
+    }
+
+    func seekCurrentTrack(toTimeSeconds seconds: Double) {
+        guard selectedSong != nil else { return }
+        cancelPendingPlaybackTasks()
+        playbackEngine.seek(toTimeSeconds: seconds)
+        syncNowPlaying()
+    }
+
+    func syncNowPlaying() {
+        guard let song = selectedSong else {
+            NowPlayingManager.shared.clear()
+            return
+        }
+        NowPlayingManager.shared.update(
+            song: song,
+            snapshot: playbackEngine.snapshot,
+            playlistState: playlistState,
+            isEnglish: isEnglish
+        )
+    }
+
+    private func handlePlaybackEnded() {
+        cancelPendingPlaybackTasks()
+        guard selectedSong != nil else { return }
+        let shouldReplay = playlistState.mode == .singleLoop || !playlistState.canStep
+        let delayNs: UInt64 = shouldReplay ? 650_000_000 : (isAppInBackground ? 250_000_000 : 800_000_000)
+        autoAdvanceTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: delayNs)
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled, self.selectedSong != nil else { return }
+            if shouldReplay {
+                self.playbackEngine.seek(toBeat: 0)
+                PianoAudioEngine.shared.startIfNeeded()
+                self.playbackEngine.setBackgroundMode(self.isAppInBackground)
+                self.playbackEngine.play()
+                self.syncNowPlaying()
+            } else {
+                self.playlistSongEnded()
+            }
+            self.autoAdvanceTask = nil
+        }
+    }
+
+    private func handleAudioInterruption(_ interrupted: Bool) {
+        if interrupted {
+            if playbackEngine.snapshot.isPlaying || autoPlayTask != nil || autoAdvanceTask != nil {
+                wasPlayingBeforeInterruption = true
+            }
+            cancelPendingPlaybackTasks()
+            playbackEngine.pause()
+            syncNowPlaying()
+        } else if wasPlayingBeforeInterruption && selectedSong != nil {
+            wasPlayingBeforeInterruption = false
+            PianoAudioEngine.shared.startIfNeeded()
+            playbackEngine.setBackgroundMode(isAppInBackground)
+            playbackEngine.play()
+            syncNowPlaying()
+        }
     }
 
     private func startICloudSync() {
@@ -690,7 +881,13 @@ final class AppViewModel: ObservableObject {
         transform(&next)
         guard next != settings else { return }
         settings = next
+        playbackEngine.applySettings(next)
+        PianoAudioEngine.shared.setVolume(next.volume)
+        PianoAudioEngine.shared.setVocalSolfege(mode: next.vocalSolfegeMode, volume: next.vocalSolfegeVolume)
         persistSettings()
+        if selectedSong != nil {
+            syncNowPlaying()
+        }
     }
 
     func toggleLanguage() {
@@ -700,6 +897,9 @@ final class AppViewModel: ObservableObject {
             iCloudManualFeedback = isEnglish ? pair.en : pair.zh
         }
         UserDefaults.standard.set(isEnglish ? "en" : "zh", forKey: Self.langStorageKey)
+        if selectedSong != nil {
+            syncNowPlaying()
+        }
         ICloudSyncManager.shared.pushLanguage(isEnglish: isEnglish)
     }
 
@@ -901,8 +1101,10 @@ final class AppViewModel: ObservableObject {
     private func loadSongIntoVisualizer(
         _ entry: SongCatalogEntry,
         seekBeat: Double? = nil,
-        nextPlaylistState: PlaylistState? = nil
+        nextPlaylistState: PlaylistState? = nil,
+        immediatePlay: Bool = false
     ) {
+        let wasOpen = (selectedSong != nil)
         songLoadGeneration &+= 1
         let expectedGen = songLoadGeneration
         loadingSongId = entry.id
@@ -914,11 +1116,53 @@ final class AppViewModel: ObservableObject {
                 let score = try await ScoreLoader.shared.loadScore(for: entry)
                 guard expectedGen == self.songLoadGeneration else { return }
                 let definition = SongDefinition(meta: entry, score: score)
+                self.cancelPendingPlaybackTasks()
+                self.wasPlayingBeforeInterruption = false
+
+                self.playbackEngine.loadSong(definition)
+                self.playbackEngine.applySettings(self.settings)
+                PianoAudioEngine.shared.setVolume(self.settings.volume)
+                PianoAudioEngine.shared.setVocalSolfege(
+                    mode: self.settings.vocalSolfegeMode,
+                    volume: self.settings.vocalSolfegeVolume
+                )
+
                 if let nextPlaylistState {
                     self.playlistState = nextPlaylistState
                 }
                 self.selectedSong = definition
                 self.loadingSongId = nil
+
+                if let seekBeat {
+                    self.playbackEngine.seek(toBeat: max(0, min(seekBeat, definition.score.totalBeats)))
+                    self.playbackEngine.pause()
+                } else if immediatePlay || self.isAppInBackground {
+                    PianoAudioEngine.shared.startIfNeeded()
+                    self.playbackEngine.setBackgroundMode(self.isAppInBackground)
+                    self.playbackEngine.play()
+                } else {
+                    let delayNs: UInt64 = wasOpen ? 250_000_000 : 500_000_000
+                    self.autoPlayTask = Task { @MainActor [weak self] in
+                        do {
+                            try await Task.sleep(nanoseconds: delayNs)
+                        } catch {
+                            return
+                        }
+                        guard let self,
+                              !Task.isCancelled,
+                              self.selectedSong?.id == definition.id,
+                              !self.playbackEngine.snapshot.isPlaying else {
+                            return
+                        }
+                        PianoAudioEngine.shared.startIfNeeded()
+                        self.playbackEngine.setBackgroundMode(self.isAppInBackground)
+                        self.playbackEngine.play()
+                        self.syncNowPlaying()
+                        self.autoPlayTask = nil
+                    }
+                }
+                self.syncNowPlaying()
+
                 let songId = entry.id
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                     self?.incrementPlayCount(for: songId)
@@ -934,20 +1178,20 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    func playlistPrev() {
-        applyPlaylistStep(PlaylistQueueEngine.stepPrev(playlistState))
+    func playlistPrev(immediatePlay: Bool = false) {
+        applyPlaylistStep(PlaylistQueueEngine.stepPrev(playlistState), immediatePlay: immediatePlay)
     }
 
-    func playlistNext(manual: Bool = true) {
-        applyPlaylistStep(PlaylistQueueEngine.stepNext(playlistState, manual: manual))
+    func playlistNext(manual: Bool = true, immediatePlay: Bool = false) {
+        applyPlaylistStep(PlaylistQueueEngine.stepNext(playlistState, manual: manual), immediatePlay: immediatePlay)
     }
 
     func playlistSongEnded() {
-        applyPlaylistStep(PlaylistQueueEngine.stepNext(playlistState, manual: false))
+        applyPlaylistStep(PlaylistQueueEngine.stepNext(playlistState, manual: false), immediatePlay: isAppInBackground)
     }
 
     func playlistJump(to index: Int) {
-        applyPlaylistStep(PlaylistQueueEngine.jump(in: playlistState, to: index))
+        applyPlaylistStep(PlaylistQueueEngine.jump(in: playlistState, to: index), immediatePlay: false)
     }
 
     func cyclePlayOrderMode() {
@@ -959,6 +1203,9 @@ final class AppViewModel: ObservableObject {
         mode.save()
         if !playlistState.baseEntries.isEmpty {
             playlistState = PlaylistQueueEngine.setMode(playlistState, to: mode)
+            if selectedSong != nil {
+                syncNowPlaying()
+            }
         }
     }
 
@@ -967,23 +1214,50 @@ final class AppViewModel: ObservableObject {
         playOrderMode = .shuffle
         playOrderMode.save()
         playlistState = PlaylistQueueEngine.reshuffle(playlistState)
+        if selectedSong != nil {
+            syncNowPlaying()
+        }
     }
 
-    private func applyPlaylistStep(_ result: PlaylistStepResult) {
+    private func applyPlaylistStep(_ result: PlaylistStepResult, immediatePlay: Bool) {
         switch result.action {
         case .none:
             return
         case .replay:
             playlistState = result.nextState
+            cancelPendingPlaybackTasks()
+            wasPlayingBeforeInterruption = false
+            playbackEngine.seek(toBeat: 0)
+            PianoAudioEngine.shared.startIfNeeded()
+            playbackEngine.setBackgroundMode(isAppInBackground)
+            playbackEngine.play()
             trackReplayNonce &+= 1
+            syncNowPlaying()
         case .switchTrack:
             guard let target = result.targetEntry else { return }
-            loadSongIntoVisualizer(target, seekBeat: nil, nextPlaylistState: result.nextState)
+            loadSongIntoVisualizer(
+                target,
+                seekBeat: nil,
+                nextPlaylistState: result.nextState,
+                immediatePlay: immediatePlay || isAppInBackground
+            )
         }
+    }
+
+    func prepareForBack() {
+        cancelPendingPlaybackTasks()
+        wasPlayingBeforeInterruption = false
+        playbackEngine.pause()
+        syncNowPlaying()
     }
 
     func closeVisualizer() {
         songLoadGeneration &+= 1
+        cancelPendingPlaybackTasks()
+        wasPlayingBeforeInterruption = false
+        playbackEngine.stop()
+        playbackEngine.setBackgroundMode(false)
+        NowPlayingManager.shared.clear()
         selectedSong = nil
         pendingSeekBeat = nil
         loadingSongId = nil

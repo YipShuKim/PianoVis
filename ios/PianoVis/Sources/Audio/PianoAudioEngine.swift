@@ -260,6 +260,35 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         }
     }
 
+    /// Pauses audio rendering while paused in the background without deactivating the
+    /// audio session, keeping PianoVis visible in Control Center for instant resume.
+    func pauseEngineForIdleBackground() {
+        renderLock.withLock {
+            isSuspendedForBackground = true
+            isEngineRunning = false
+            isEngineStarting = false
+            scorePedalDown = false
+            manualPedalDown = false
+            for idx in 0..<PianoAudioEngine.maxVoices {
+                if voices[idx].isActive {
+                    voices[idx].isActive = false
+                    voices[idx].heldByPedal = false
+                    voices[idx].hasAutoRelease = false
+                    voices[idx].isReleasing = false
+                }
+            }
+        }
+        metronome.stopAll()
+        solfege.stop()
+
+        engineQueue.async { [weak self] in
+            guard let self else { return }
+            let shouldPause = self.renderLock.withLock { self.isSuspendedForBackground }
+            guard shouldPause else { return }
+            self.pauseEngineOnQueue()
+        }
+    }
+
     func setVolume(_ volume: Double) {
         let clamped = Float(max(0.0, min(1.0, volume.isFinite ? volume : 0.85)))
         renderLock.withLock {

@@ -1414,6 +1414,9 @@ private final class SheetMusicHostView: UIView {
 
     // 120Hz CADisplayLink
     private var displayLink: CADisplayLink? = nil
+    private var isAppInBackground: Bool = false
+    private var bgObserverToken: NSObjectProtocol?
+    private var fgObserverToken: NSObjectProtocol?
 
     // Direct tap/drag-to-seek tracking
     private weak var activeTouch: UITouch? = nil
@@ -1429,6 +1432,7 @@ private final class SheetMusicHostView: UIView {
         setupLayers()
         setupSeekHintPill()
         preallocateActiveNotePool(count: 24)
+        registerAppLifecycleObservers()
     }
 
     @available(*, unavailable)
@@ -1437,7 +1441,42 @@ private final class SheetMusicHostView: UIView {
     }
 
     deinit {
+        removeAppLifecycleObservers()
         stopDisplayLink()
+    }
+
+    private func registerAppLifecycleObservers() {
+        isAppInBackground = (UIApplication.shared.applicationState == .background)
+        bgObserverToken = NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.isAppInBackground = true
+            self.displayLink?.isPaused = true
+        }
+        fgObserverToken = NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.isAppInBackground = false
+            self.renderLiveFrame(force: true)
+            self.syncDisplayLinkPauseState()
+        }
+    }
+
+    private func removeAppLifecycleObservers() {
+        if let token = bgObserverToken {
+            NotificationCenter.default.removeObserver(token)
+            bgObserverToken = nil
+        }
+        if let token = fgObserverToken {
+            NotificationCenter.default.removeObserver(token)
+            fgObserverToken = nil
+        }
     }
 
     // MARK: Setup
@@ -1594,6 +1633,7 @@ private final class SheetMusicHostView: UIView {
     }
 
     func tearDown() {
+        removeAppLifecycleObservers()
         stopDisplayLink()
         activeTouch = nil
     }
@@ -1785,13 +1825,13 @@ private final class SheetMusicHostView: UIView {
         let proxy = SheetDisplayLinkProxy(owner: self)
         let link = CADisplayLink(target: proxy, selector: #selector(SheetDisplayLinkProxy.handleFrame(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
-        link.isPaused = !(engine?.liveState.isPlaying ?? false)
+        link.isPaused = isAppInBackground || !(engine?.liveState.isPlaying ?? false)
         link.add(to: .main, forMode: .common)
         displayLink = link
     }
 
     private func syncDisplayLinkPauseState() {
-        let shouldPlay = engine?.liveState.isPlaying ?? false
+        let shouldPlay = !isAppInBackground && (engine?.liveState.isPlaying ?? false)
         if displayLink?.isPaused == shouldPlay {
             displayLink?.isPaused = !shouldPlay
         }

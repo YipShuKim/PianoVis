@@ -20,6 +20,8 @@ const {
   violinAudio,
   VIOLIN_MAX_VOICES,
   VIOLIN_SAMPLE_NOTES,
+  VIOLIN_SPICCATO_NOTES,
+  VIOLIN_PIZZICATO_NOTES,
   VIOLIN_SAMPLE_URLS,
 } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
@@ -164,8 +166,8 @@ class MockAudioContext {
       setPeriodicWave(wave) {
         this.periodicWave = wave;
       },
-      start(when = 0) {
-        this.starts.push(when);
+      start(when = 0, offset = 0) {
+        this.starts.push(offset ? [when, offset] : when);
       },
       stop(when = 0) {
         this.stops.push(when);
@@ -205,8 +207,8 @@ class MockAudioContext {
       stops: [],
       connections: [],
       onended: null,
-      start(when = 0) {
-        this.starts.push(when);
+      start(when = 0, offset = 0) {
+        this.starts.push(offset ? [when, offset] : when);
       },
       stop(when = 0) {
         this.stops.push(when);
@@ -360,7 +362,7 @@ test('all 15 self-hosted real solo violin MP3 samples exist, are valid MP3s, and
   const attributionPath = join(violinAudioDir, 'ATTRIBUTION.md');
   assert.ok(existsSync(attributionPath), 'Missing public/audio/violin/ATTRIBUTION.md');
   const attributionText = readFileSync(attributionPath, 'utf8');
-  assert.match(attributionText, /CC BY 3\.0/);
+  assert.match(attributionText, /CC0 1\.0/);
 
   let totalBytes = 0;
   for (const note of VIOLIN_SAMPLE_NOTES) {
@@ -378,7 +380,32 @@ test('all 15 self-hosted real solo violin MP3 samples exist, are valid MP3s, and
 
   assert.ok(
     totalBytes > 400_000 && totalBytes < 2_500_000,
-    `Expected total violin sample pack < 2.5 MB, got ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`,
+    `Expected total violin Arco sample pack < 2.5 MB, got ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`,
+  );
+
+  // Also verify the 11 stereo spiccato & 12 stereo pizzicato CC0 recordings exist and are valid MP3s
+  assert.equal(VIOLIN_SPICCATO_NOTES.length, 11);
+  assert.equal(VIOLIN_PIZZICATO_NOTES.length, 12);
+  let extraBytes = 0;
+  for (const [prefix, list] of [
+    ['spic', VIOLIN_SPICCATO_NOTES],
+    ['pizz', VIOLIN_PIZZICATO_NOTES],
+  ]) {
+    for (const note of list) {
+      const mp3Path = join(violinAudioDir, `${prefix}-${note}.mp3`);
+      assert.ok(existsSync(mp3Path), `Missing violin ${prefix} sample ${mp3Path}`);
+      const st = statSync(mp3Path);
+      assert.ok(st.size > 8_000, `Violin ${prefix}-${note}.mp3 unexpectedly tiny (${st.size} B)`);
+      extraBytes += st.size;
+      const header = readFileSync(mp3Path).subarray(0, 4);
+      const hasId3 = header[0] === 0x49 && header[1] === 0x44 && header[2] === 0x33;
+      const hasMpegSync = header[0] === 0xff && (header[1] & 0xe0) === 0xe0;
+      assert.ok(hasId3 || hasMpegSync, `Invalid MP3 header in ${prefix}-${note}.mp3`);
+    }
+  }
+  assert.ok(
+    extraBytes > 200_000 && extraBytes < 1_000_000,
+    `Expected extra spic+pizz pack compact (< 1 MB), got ${(extraBytes / 1024).toFixed(1)} KB`,
   );
 });
 
@@ -613,4 +640,64 @@ test('polyphonic 3/4-note rolled chords dynamically scale bus headroom on real s
   engine.noteOff(62, 7.2);
   engine.noteOff(70, 7.2);
   assert.ok(engine.polyHeadroomGain.gain.value > quadHeadroom);
+});
+
+test('multi-articulation routing: real spiccato, pizzicato, slur continuation offset, and marcato bow-bite layer', (t) => {
+  const ctx = new MockAudioContext();
+  ctx.state = 'running';
+  ctx.currentTime = 4.0;
+  const engine = new ViolinAudioEngine(ctx);
+  t.after(() => engine.dispose());
+
+  const arcoBuf = ctx.createBuffer(2, 48000 * 5, 48000);
+  const spicBuf = ctx.createBuffer(2, 48000 * 1, 48000);
+  const pizzBuf = ctx.createBuffer(2, 48000 * 1.4, 48000);
+  engine.registerSampleBuffer('A4', arcoBuf);
+  engine.registerSpiccatoSampleBuffer('A4', spicBuf);
+  engine.registerPizzicatoSampleBuffer('A4', pizzBuf);
+  assert.equal(engine.getLoadedSpiccatoCount(), 1);
+  assert.equal(engine.getLoadedPizzicatoCount(), 1);
+
+  // 1. Spiccato / staccato routes to real spiccato buffer and rings naturally without 0.16s hard cut
+  const srcIdxSpic = ctx.createdBufferSources.length;
+  engine.noteOn(69, 0.8, 4.0, { articulation: 'spiccato', durationSec: 0.25 });
+  const spicVoice = [...engine.allVoices].at(-1);
+  assert.equal(spicVoice.kind, 'sample');
+  assert.equal(spicVoice.naturalDecayOneShot, true);
+  assert.equal(ctx.createdBufferSources[srcIdxSpic].buffer, spicBuf);
+  const stopAfterTrigger = ctx.createdBufferSources[srcIdxSpic].stops[0];
+  assert.ok(stopAfterTrigger >= 4.8, `Expected natural room tail >= 0.8s, got ${stopAfterTrigger - 4.0}s`);
+  // noteOff must NOT truncate naturalDecayOneShot room decay
+  engine.noteOff(69, 4.15);
+  assert.equal(ctx.createdBufferSources[srcIdxSpic].stops.length, 1);
+  engine.stopAll();
+
+  // 2. Pizzicato routes to real pizzicato buffer when loaded
+  const srcIdxPizz = ctx.createdBufferSources.length;
+  engine.noteOn(69, 0.82, 5.0, { articulation: 'pizzicato', durationSec: 0.35 });
+  const pizzVoice = [...engine.allVoices].at(-1);
+  assert.equal(pizzVoice.kind, 'sample');
+  assert.equal(pizzVoice.naturalDecayOneShot, true);
+  assert.equal(ctx.createdBufferSources[srcIdxPizz].buffer, pizzBuf);
+  engine.stopAll();
+
+  // 3. Slur continuation enters mid-stroke (`slurOffsetSec > 0.15`) with smooth crossfade
+  const srcIdxSlur = ctx.createdBufferSources.length;
+  engine.noteOn(71, 0.78, 6.0, {
+    articulation: 'legato',
+    durationSec: 0.5,
+    isSlurContinuation: true,
+  });
+  const slurStart = ctx.createdBufferSources[srcIdxSlur].starts[0];
+  assert.ok(Array.isArray(slurStart) && slurStart[1] > 0.15 && slurStart[1] < 0.6, `Expected slurOffsetSec in (0.15, 0.6), got ${JSON.stringify(slurStart)}`);
+  engine.stopAll();
+
+  // 4. Marcato with loaded spiccato layers Arco body + subtle Spiccato bow-bite transient
+  const srcIdxMarc = ctx.createdBufferSources.length;
+  engine.noteOn(69, 0.9, 7.0, { articulation: 'marcato', durationSec: 0.8 });
+  const spawned = ctx.createdBufferSources.slice(srcIdxMarc);
+  assert.equal(spawned.length, 2, 'Expected Arco body + layered Spiccato bow-bite transient on marcato');
+  assert.equal(spawned[0].buffer, arcoBuf);
+  assert.equal(spawned[1].buffer, spicBuf);
+  engine.stopAll();
 });

@@ -153,7 +153,7 @@ export const DEFAULT_VIOLIN_SETTINGS: ViolinVisualizerSettings = {
   cameraPreset: 'third-person',
   highwaySpeed: 1.0,
   volume: 0.85,
-  reverbMix: 0.28,
+  reverbMix: 0.30,
 };
 
 export interface ManualViolinNote {

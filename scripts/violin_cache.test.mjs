@@ -805,6 +805,8 @@ test('public/sw.js caches /audio/violin/*.mp3 in persistent pianovis-audio-v1 wi
   for (const url of mod.VIOLIN_AUDIO_URLS) {
     assert.equal(sw.isAudioAssetPath(url), true, `expected SW to match violin sample ${url}`);
   }
+  assert.equal(sw.isAudioAssetPath('/audio/violin/spic-A4.mp3'), true);
+  assert.equal(sw.isAudioAssetPath('/audio/violin/pizz-A4.mp3'), true);
   assert.equal(sw.isAudioAssetPath('/audio/violin/ATTRIBUTION.md'), false);
 
   const scoreCache = await caches.open(sw.SCORE_CACHE);

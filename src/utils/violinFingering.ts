@@ -1064,6 +1064,7 @@ function classifySliceArticulation(
   if (connectedToNeighbor) {
     const intervalFromPrev = prevTopMidi !== null ? Math.abs(currTopMidi - prevTopMidi) : 99;
     const intervalToNext = nextTopMidi !== null ? Math.abs(nextTopMidi - currTopMidi) : 99;
+    const hasExplicitSlur = getSliceScoreSlurId(curr) !== undefined;
 
     if (
       durSec <= 0.22 &&
@@ -1073,7 +1074,9 @@ function classifySliceArticulation(
         category === 'etude')
     ) {
       if (
-        (category === 'classical' || isLyricalCantabileCategory(category)) &&
+        (hasExplicitSlur ||
+          (durSec >= 0.3 && isLyricalCantabileCategory(category)) ||
+          category === 'classical') &&
         intervalFromPrev !== 0 &&
         intervalToNext !== 0 &&
         ((intervalFromPrev >= 1 && intervalFromPrev <= 2) ||
@@ -1086,10 +1089,14 @@ function classifySliceArticulation(
 
     if (
       durSec >= 0.42 ||
-      isLyricalCantabileCategory(category) ||
+      hasExplicitSlur ||
+      (durSec >= 0.3 && isLyricalCantabileCategory(category)) ||
       (intervalFromPrev >= 1 && intervalFromPrev <= 4) ||
       (intervalToNext >= 1 && intervalToNext <= 4)
     ) {
+      if (durSec < 0.3 && !hasExplicitSlur && isLyricalCantabileCategory(category)) {
+        return 'detache';
+      }
       return 'legato';
     }
   }

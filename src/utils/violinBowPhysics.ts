@@ -28,6 +28,47 @@ export const VIOLIN_SAMPLE_NOTES = [
 
 export type ViolinSampleNoteName = (typeof VIOLIN_SAMPLE_NOTES)[number];
 
+/**
+ * 11 real recorded stereo solo violin spiccato samples (G3..C6) for crisp
+ * bounced/detached strokes and subtle bow-bite transient layering on marcato.
+ */
+export const VIOLIN_SPICCATO_NOTES = [
+  'G3',
+  'A3',
+  'C4',
+  'E4',
+  'G4',
+  'A4',
+  'C5',
+  'E5',
+  'G5',
+  'A5',
+  'C6',
+] as const;
+
+export type ViolinSpiccatoNoteName = (typeof VIOLIN_SPICCATO_NOTES)[number];
+
+/**
+ * 12 real recorded stereo solo violin pizzicato samples (G3..A6) for natural
+ * plucked-string body resonance and room decay.
+ */
+export const VIOLIN_PIZZICATO_NOTES = [
+  'G3',
+  'A3',
+  'C4',
+  'E4',
+  'G4',
+  'A4',
+  'C5',
+  'E5',
+  'G5',
+  'A5',
+  'E6',
+  'A6',
+] as const;
+
+export type ViolinPizzicatoNoteName = (typeof VIOLIN_PIZZICATO_NOTES)[number];
+
 /** Maximum usable hair fraction on a single bow stroke (frog/tip safety margins reserved). */
 export const MAX_USABLE_BOW_FRACTION = 0.88;
 
@@ -222,6 +263,7 @@ export function buildBowGainCurve(
   physics: ViolinBowPhysics,
   articulation: ViolinArticulation,
   points = 48,
+  isSampleBacked = false,
 ): Float32Array {
   const len = Math.max(8, Math.floor(points));
   const curve = new Float32Array(len);
@@ -264,8 +306,13 @@ export function buildBowGainCurve(
     return curve;
   }
 
-  const attackSec =
-    articulation === 'legato'
+  const attackSec = isSampleBacked
+    ? articulation === 'legato'
+      ? Math.min(0.024, safeDur * 0.16)
+      : articulation === 'marcato'
+        ? Math.min(0.007, safeDur * 0.1)
+        : Math.min(0.011, safeDur * 0.12)
+    : articulation === 'legato'
       ? Math.min(0.068, safeDur * 0.24)
       : articulation === 'marcato'
         ? Math.min(0.012, safeDur * 0.14)
@@ -289,9 +336,11 @@ export function buildBowGainCurve(
     // 2. Marcato initial rosin accent bite decaying smoothly into sustained bow draw
     let accentMult = 1.0;
     if (articulation === 'marcato' && t >= attackSec) {
-      accentMult = 0.84 + 0.34 * Math.exp(-(t - attackSec) / 0.075);
+      accentMult = isSampleBacked
+        ? 0.86 + 0.3 * Math.exp(-(t - attackSec) / 0.065)
+        : 0.84 + 0.34 * Math.exp(-(t - attackSec) / 0.075);
     } else if (articulation === 'marcato') {
-      accentMult = 1.18;
+      accentMult = isSampleBacked ? 1.16 : 1.18;
     }
 
     // 3. Continuous frog<->tip physical weight & organic mid-bow phrasing breath

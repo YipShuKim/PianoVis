@@ -1134,34 +1134,35 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "category": "ost",
     "difficulty": 7,
     "difficultyLabel": "7 级",
-    "bpm": 57,
+    "bpm": 116,
     "tempoMarking": "Tempo di Tango",
     "timeSignature": {
-      "numerator": 2,
+      "numerator": 4,
       "denominator": 4
     },
     "keySignature": {
-      "tonic": "G",
+      "tonic": "A",
       "mode": "major",
-      "sharps": 1,
-      "labelZh": "G 大调 (1♯)",
-      "labelEn": "G Major (1♯)"
+      "sharps": 3,
+      "labelZh": "A 大调 (3♯)",
+      "labelEn": "A Major (3♯)"
     },
-    "pickupBeats": 0,
-    "totalBeats": 129,
-    "noteCount": 548,
-    "description": "卡洛斯·加德尔 1935 年创作的探戈曲目，常见于《闻香识女人》等电影，共 548 音及 186 处双音。",
+    "pickupBeats": 2,
+    "totalBeats": 262,
+    "noteCount": 433,
+    "description": "卡洛斯·加德尔 1935 年探戈曲目，《闻香识女人》经典配乐，A 大调/a 小调 4/4 拍，含 433 音与 74 处和弦。",
     "techniqueFocus": [
-      "三六度双音音准",
-      "回音装饰与顿弓",
-      "大小调呼吸对比"
+      "探戈切分与连弓",
+      "小调三连音推进",
+      "双三音和弦重音"
     ],
     "accentColor": "#e11d48",
     "previewNotes": [],
     "scoreUrl": "/violin-scores/vmp-por-una-cabeza.json",
-    "maxPolyphony": 2,
-    "chordCount": 186,
-    "sourceRepo": "Lynri-Watts/midi-model-fork",
+    "maxPolyphony": 3,
+    "chordCount": 74,
+    "sourceRepo": "Rilay9/PianoProject",
+    "bowingSource": "authoritative",
     "popularityScore": 98,
     "names": {
       "officialZh": "一步之遥",
@@ -1171,11 +1172,11 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     },
     "year": "1935",
     "eraOrStyle": "经典电影探戈弦乐名曲 · Cinema Tango Classic",
-    "detailedIntro": "《一步之遥》（Por una Cabeza）由阿根廷探戈歌手兼作曲家卡洛斯·加德尔作于 1935 年，因电影《闻香识女人》中的探戈舞场景而广为人知。本谱源自弦乐重奏编配（G 大调，2/4 拍，57 BPM，共 548 音），保留了 186 处三度与六度双音以及标志性的回音装饰音型。",
+    "detailedIntro": "《一步之遥》（Por una Cabeza）由阿根廷作曲家卡洛斯·加德尔作于 1935 年，因电影《闻香识女人》中的探戈场景广为人知。本谱采用 A 大调与 a 小调交替的 4/4 拍版本（弱起 2 拍，116 BPM，共 433 音），保留主部切分休止、回音装饰、副歌三连音上行以及 74 处适合独奏演奏的双音与三音和弦。",
     "practiceTips": [
-      "开篇回音装饰句手指快速灵活滚指，落到随后的长音或双音时立即稳住弓速。",
-      "186 处双音建议先单独练准低声部音准，再合奏双弦校准差音与共鸣。",
-      "副歌重音段使用下半弓利落顿弓，句尾干脆收束以体现探戈停顿节奏。"
+      "弱起两拍分两弓连奏（下弓接上弓），自然落到第一小节强拍下弓，休止符前干脆收弓突出探戈停顿感。",
+      "a 小调副歌连续三连音使用上弓连奏并自然渐强，落到强拍双音或三音和弦时转为下半弓重音。",
+      "高八度再现段注意换把音准，尾奏上行分解和弦保持连贯，末音 A5 稳定延音。"
     ]
   },
   {

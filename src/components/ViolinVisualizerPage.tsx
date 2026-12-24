@@ -550,6 +550,11 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
           : rollOffsetSec > 0
             ? violinAudio.getCurrentTime() + rollOffsetSec
             : undefined;
+      const isSlurContinuation = Boolean(
+        plan &&
+          plan.slurGroupId !== undefined &&
+          plan.bowStrokeStartBeat < note.startBeat - 1e-4,
+      );
       violinAudio.noteOn(note.midi, note.velocity, scheduledWhen, {
         articulation: plan?.articulation,
         vibratoDepth: plan?.vibratoDepth,
@@ -557,6 +562,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         stringIndex: plan?.stringIndex,
         durationSec,
         chordSize: plan?.chordSize,
+        isSlurContinuation,
       });
     });
 

@@ -9,9 +9,13 @@ import { midiToFreq } from '../utils/musicTheory';
 import {
   buildBowGainCurve,
   computeViolinBowPhysics,
+  VIOLIN_PIZZICATO_NOTES,
   VIOLIN_SAMPLE_NOTES,
+  VIOLIN_SPICCATO_NOTES,
   type ViolinBowPhysics,
+  type ViolinPizzicatoNoteName,
   type ViolinSampleNoteName,
+  type ViolinSpiccatoNoteName,
 } from '../utils/violinBowPhysics';
 import {
   VIOLIN_MAX_MIDI,
@@ -19,11 +23,18 @@ import {
   VIOLIN_OPEN_STRINGS,
 } from '../utils/violinFingering';
 
-export { VIOLIN_SAMPLE_NOTES, type ViolinSampleNoteName };
+export {
+  VIOLIN_SAMPLE_NOTES,
+  VIOLIN_SPICCATO_NOTES,
+  VIOLIN_PIZZICATO_NOTES,
+  type ViolinSampleNoteName,
+  type ViolinSpiccatoNoteName,
+  type ViolinPizzicatoNoteName,
+};
 
 export const VIOLIN_MAX_VOICES = 24;
 const MAX_VOICES = VIOLIN_MAX_VOICES;
-const HALL_IR_SECONDS = 1.95;
+const HALL_IR_SECONDS = 2.1;
 const BOW_NOISE_SECONDS = 1.2;
 const STEAL_RELEASE_SEC = 0.018;
 const STOP_ALL_RELEASE_SEC = 0.022;
@@ -84,29 +95,62 @@ interface SampleSpec {
   midi: number;
   loopStart: number;
   loopEnd: number;
+  slurOffsetSec: number;
 }
 
 /**
- * Exact MIDI pitches and verified zero-crossing steady-state vibrato loop windows
- * (seconds) measured directly from the 15 normalized `/audio/violin/*.mp3` recordings.
+ * Exact MIDI pitches, verified stereo zero-crossing steady-state vibrato loop windows,
+ * and slur-continuation entry offsets (seconds) measured from the 15 CC0 VSCO-2-CE
+ * stereo solo violin recordings under `/audio/violin/*.mp3`.
  */
 const VIOLIN_SAMPLE_SPECS: Readonly<Record<ViolinSampleNoteName, SampleSpec>> = {
-  G3: { midi: 55, loopStart: 1.1885, loopEnd: 4.174 },
-  A3: { midi: 57, loopStart: 1.1886, loopEnd: 4.213 },
-  C4: { midi: 60, loopStart: 1.188, loopEnd: 4.1864 },
-  E4: { midi: 64, loopStart: 1.1891, loopEnd: 3.8682 },
-  G4: { midi: 67, loopStart: 1.1887, loopEnd: 4.1323 },
-  A4: { midi: 69, loopStart: 1.188, loopEnd: 4.184 },
-  C5: { midi: 72, loopStart: 1.1896, loopEnd: 4.0498 },
-  E5: { midi: 76, loopStart: 1.1882, loopEnd: 4.1317 },
-  G5: { midi: 79, loopStart: 1.188, loopEnd: 3.992 },
-  A5: { midi: 81, loopStart: 1.1886, loopEnd: 4.2184 },
-  C6: { midi: 84, loopStart: 1.1881, loopEnd: 4.1405 },
-  E6: { midi: 88, loopStart: 1.188, loopEnd: 3.9773 },
-  G6: { midi: 91, loopStart: 1.188, loopEnd: 3.9157 },
-  A6: { midi: 93, loopStart: 1.1881, loopEnd: 4.1839 },
-  C7: { midi: 96, loopStart: 1.188, loopEnd: 3.963 },
+  G3: { midi: 55, loopStart: 1.2027, loopEnd: 4.2705, slurOffsetSec: 0.3368 },
+  A3: { midi: 57, loopStart: 1.2258, loopEnd: 4.0867, slurOffsetSec: 0.3578 },
+  C4: { midi: 60, loopStart: 1.2252, loopEnd: 4.2754, slurOffsetSec: 0.3329 },
+  E4: { midi: 64, loopStart: 1.2194, loopEnd: 4.0153, slurOffsetSec: 0.3376 },
+  G4: { midi: 67, loopStart: 1.2355, loopEnd: 4.1354, slurOffsetSec: 0.3397 },
+  A4: { midi: 69, loopStart: 1.2173, loopEnd: 3.9909, slurOffsetSec: 0.3309 },
+  C5: { midi: 72, loopStart: 1.2224, loopEnd: 3.9771, slurOffsetSec: 0.3469 },
+  E5: { midi: 76, loopStart: 1.2329, loopEnd: 4.0395, slurOffsetSec: 0.3417 },
+  G5: { midi: 79, loopStart: 1.2085, loopEnd: 3.9313, slurOffsetSec: 0.3429 },
+  A5: { midi: 81, loopStart: 1.2212, loopEnd: 3.9514, slurOffsetSec: 0.358 },
+  C6: { midi: 84, loopStart: 1.2149, loopEnd: 4.0918, slurOffsetSec: 0.3296 },
+  E6: { midi: 88, loopStart: 1.2232, loopEnd: 3.97, slurOffsetSec: 0.3425 },
+  G6: { midi: 91, loopStart: 1.2225, loopEnd: 3.8243, slurOffsetSec: 0.3303 },
+  A6: { midi: 93, loopStart: 1.2253, loopEnd: 4.2149, slurOffsetSec: 0.3457 },
+  C7: { midi: 96, loopStart: 1.2269, loopEnd: 4.2302, slurOffsetSec: 0.3412 },
 };
+
+const VIOLIN_SPICCATO_MIDI: Readonly<Record<ViolinSpiccatoNoteName, number>> = {
+  G3: 55,
+  A3: 57,
+  C4: 60,
+  E4: 64,
+  G4: 67,
+  A4: 69,
+  C5: 72,
+  E5: 76,
+  G5: 79,
+  A5: 81,
+  C6: 84,
+};
+
+const VIOLIN_PIZZICATO_MIDI: Readonly<Record<ViolinPizzicatoNoteName, number>> = {
+  G3: 55,
+  A3: 57,
+  C4: 60,
+  E4: 64,
+  G4: 67,
+  A4: 69,
+  C5: 72,
+  E5: 76,
+  G5: 79,
+  A5: 81,
+  E6: 88,
+  A6: 93,
+};
+
+const MAX_SPICCATO_TARGET_MIDI = 89;
 
 const MIDI_TO_SAMPLE_SPEC = new Map<number, SampleSpec>(
   Object.values(VIOLIN_SAMPLE_SPECS).map((spec) => [spec.midi, spec]),
@@ -140,6 +184,7 @@ export interface ViolinNoteOnOptions {
   bowDirection?: BowDirection;
   stringIndex?: ViolinStringIndex;
   chordSize?: number;
+  isSlurContinuation?: boolean;
 }
 
 interface ActiveViolinVoice {
@@ -152,6 +197,7 @@ interface ActiveViolinVoice {
   scheduledReleaseAt: number | null;
   releaseEndAudioTime: number | null;
   autoReleaseOnly: boolean;
+  naturalDecayOneShot?: boolean;
   outputGain: GainNode;
   sources: AudioScheduledSourceNode[];
   nodesToDisconnect: AudioNode[];
@@ -402,7 +448,7 @@ function createViolinHallImpulseResponse(ctx: AudioContext): AudioBuffer | null 
       energy += data[i] * data[i];
     }
     if (energy > 0) {
-      const normScale = 0.84 / Math.sqrt(energy);
+      const normScale = 0.88 / Math.sqrt(energy);
       for (let i = 0; i < length; i++) {
         data[i] *= normScale;
       }
@@ -423,19 +469,19 @@ function computeWetGainForMix(mix: number): number {
 function getReleaseTimeForArticulation(articulation: ViolinArticulation): number {
   switch (articulation) {
     case 'legato':
-      return 0.095;
+      return 0.145;
     case 'detache':
-      return 0.072;
+      return 0.105;
     case 'staccato':
-      return 0.038;
+      return 0.085;
     case 'spiccato':
-      return 0.042;
+      return 0.095;
     case 'pizzicato':
-      return 0.055;
+      return 0.14;
     case 'marcato':
-      return 0.078;
+      return 0.115;
     case 'tremolo':
-      return 0.065;
+      return 0.085;
   }
 }
 
@@ -468,7 +514,14 @@ export class ViolinAudioEngine implements AudioClockSource {
   private readonly sampleBuffers = new Map<number, AudioBuffer>();
   private readonly loadedSampleMidis: number[] = [];
   private readonly nearestSampleMidi = new Int16Array(128).fill(-1);
+  private readonly spicBuffers = new Map<number, AudioBuffer>();
+  private readonly loadedSpicMidis: number[] = [];
+  private readonly nearestSpicMidi = new Int16Array(128).fill(-1);
+  private readonly pizzBuffers = new Map<number, AudioBuffer>();
+  private readonly loadedPizzMidis: number[] = [];
+  private readonly nearestPizzMidi = new Int16Array(128).fill(-1);
   private sampleLoadPromise: Promise<boolean> | null = null;
+  private extraLoadPromise: Promise<void> | null = null;
   private coreSamplesReadyPromise: Promise<boolean> | null = null;
   private resolveCoreSamplesReady: ((ok: boolean) => void) | null = null;
   private readonly sampleAbortControllers = new Set<AbortController>();
@@ -603,6 +656,16 @@ export class ViolinAudioEngine implements AudioClockSource {
     return this.sampleBuffers.size;
   }
 
+  /** Returns the number of currently decoded real spiccato sample buffers (0..11). */
+  getLoadedSpiccatoCount(): number {
+    return this.spicBuffers.size;
+  }
+
+  /** Returns the number of currently decoded real pizzicato sample buffers (0..12). */
+  getLoadedPizzicatoCount(): number {
+    return this.pizzBuffers.size;
+  }
+
   /** Injects a pre-built AudioBuffer for a sample note/MIDI (used by headless unit tests). */
   registerSampleBuffer(noteOrMidi: ViolinSampleNoteName | number, buffer: AudioBuffer): void {
     const midi =
@@ -614,12 +677,46 @@ export class ViolinAudioEngine implements AudioClockSource {
       this.loadedSampleMidis.sort((a, b) => a - b);
     }
     this.sampleBuffers.set(midi, buffer);
-    this.rebuildNearestSampleTable();
+    this.rebuildNearestTable(this.loadedSampleMidis, this.nearestSampleMidi);
     if (this.sampleBuffers.size >= CORE_SAMPLE_READY_COUNT && this.resolveCoreSamplesReady) {
       const resolve = this.resolveCoreSamplesReady;
       this.resolveCoreSamplesReady = null;
       resolve(true);
     }
+  }
+
+  /** Injects a pre-built AudioBuffer for a spiccato sample note/MIDI (used by unit tests). */
+  registerSpiccatoSampleBuffer(
+    noteOrMidi: ViolinSpiccatoNoteName | number,
+    buffer: AudioBuffer,
+  ): void {
+    const midi =
+      typeof noteOrMidi === 'number'
+        ? Math.round(noteOrMidi)
+        : VIOLIN_SPICCATO_MIDI[noteOrMidi];
+    if (!this.spicBuffers.has(midi)) {
+      this.loadedSpicMidis.push(midi);
+      this.loadedSpicMidis.sort((a, b) => a - b);
+    }
+    this.spicBuffers.set(midi, buffer);
+    this.rebuildNearestTable(this.loadedSpicMidis, this.nearestSpicMidi);
+  }
+
+  /** Injects a pre-built AudioBuffer for a pizzicato sample note/MIDI (used by unit tests). */
+  registerPizzicatoSampleBuffer(
+    noteOrMidi: ViolinPizzicatoNoteName | number,
+    buffer: AudioBuffer,
+  ): void {
+    const midi =
+      typeof noteOrMidi === 'number'
+        ? Math.round(noteOrMidi)
+        : VIOLIN_PIZZICATO_MIDI[noteOrMidi];
+    if (!this.pizzBuffers.has(midi)) {
+      this.loadedPizzMidis.push(midi);
+      this.loadedPizzMidis.sort((a, b) => a - b);
+    }
+    this.pizzBuffers.set(midi, buffer);
+    this.rebuildNearestTable(this.loadedPizzMidis, this.nearestPizzMidi);
   }
 
   /**
@@ -685,7 +782,69 @@ export class ViolinAudioEngine implements AudioClockSource {
         }
       });
 
+    // Queue non-blocking background fetch for real stereo spiccato & pizzicato sets
+    this.loadExtraArticulationSamples(targetCtx);
+
     return this.sampleLoadPromise;
+  }
+
+  private loadExtraArticulationSamples(targetCtx: AudioContext): void {
+    if (this.disposed || this.ctx !== targetCtx || targetCtx.state === 'closed') return;
+    if (
+      this.spicBuffers.size >= VIOLIN_SPICCATO_NOTES.length &&
+      this.pizzBuffers.size >= VIOLIN_PIZZICATO_NOTES.length
+    ) {
+      return;
+    }
+    if (this.extraLoadPromise) return;
+
+    const tasks: Array<{
+      kind: 'spic' | 'pizz';
+      note: string;
+      midi: number;
+      file: string;
+    }> = [
+      ...VIOLIN_SPICCATO_NOTES.map((note) => ({
+        kind: 'spic' as const,
+        note,
+        midi: VIOLIN_SPICCATO_MIDI[note],
+        file: `spic-${note}.mp3`,
+      })),
+      ...VIOLIN_PIZZICATO_NOTES.map((note) => ({
+        kind: 'pizz' as const,
+        note,
+        midi: VIOLIN_PIZZICATO_MIDI[note],
+        file: `pizz-${note}.mp3`,
+      })),
+    ];
+
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (!this.disposed && this.ctx === targetCtx) {
+        const idx = cursor++;
+        if (idx >= tasks.length) return;
+        const item = tasks[idx];
+        const existingMap = item.kind === 'spic' ? this.spicBuffers : this.pizzBuffers;
+        if (existingMap.has(item.midi)) continue;
+        const decoded = await this.fetchAndDecodeAudioFile(targetCtx, item.file);
+        if (!decoded || this.disposed || this.ctx !== targetCtx) continue;
+        if (item.kind === 'spic') {
+          this.registerSpiccatoSampleBuffer(item.midi, decoded);
+        } else {
+          this.registerPizzicatoSampleBuffer(item.midi, decoded);
+        }
+      }
+    };
+
+    const workers: Promise<void>[] = [];
+    for (let i = 0; i < Math.min(4, tasks.length); i++) {
+      workers.push(worker());
+    }
+    this.extraLoadPromise = Promise.allSettled(workers)
+      .then(() => {})
+      .finally(() => {
+        this.extraLoadPromise = null;
+      });
   }
 
   /**
@@ -728,7 +887,16 @@ export class ViolinAudioEngine implements AudioClockSource {
     const spec = VIOLIN_SAMPLE_SPECS[noteName];
     if (this.sampleBuffers.has(spec.midi)) return;
 
-    const url = `${VIOLIN_SAMPLE_BASE_URL}${noteName}.mp3`;
+    const decoded = await this.fetchAndDecodeAudioFile(targetCtx, `${noteName}.mp3`);
+    if (!decoded || this.disposed || this.ctx !== targetCtx) return;
+    this.registerSampleBuffer(noteName, decoded);
+  }
+
+  private async fetchAndDecodeAudioFile(
+    targetCtx: AudioContext,
+    fileName: string,
+  ): Promise<AudioBuffer | null> {
+    const url = `${VIOLIN_SAMPLE_BASE_URL}${fileName}`;
     const controller = new AbortController();
     this.sampleAbortControllers.add(controller);
     const timeoutId = globalThis.setTimeout(() => controller.abort(), 10_000);
@@ -761,29 +929,28 @@ export class ViolinAudioEngine implements AudioClockSource {
           await writeStoredCacheHash(audioCache, AUDIO_META_URL, expectedAudioHash);
         }
       }
-      if (!response || !response.ok) return;
+      if (!response || !response.ok) return null;
 
       const arrayBuf = await response.arrayBuffer();
       if (this.disposed || this.ctx !== targetCtx || targetCtx.state === 'closed') {
-        return;
+        return null;
       }
 
       const decoded = await targetCtx.decodeAudioData(arrayBuf);
-      if (this.disposed || this.ctx !== targetCtx) return;
-
-      this.registerSampleBuffer(noteName, decoded);
+      if (this.disposed || this.ctx !== targetCtx) return null;
+      return decoded;
     } catch {
       // Gracefully fall back to procedural bowed-string synth in headless/offline environments
+      return null;
     } finally {
       globalThis.clearTimeout(timeoutId);
       this.sampleAbortControllers.delete(controller);
     }
   }
 
-  private rebuildNearestSampleTable(): void {
-    const midis = this.loadedSampleMidis;
+  private rebuildNearestTable(midis: readonly number[], table: Int16Array): void {
     if (midis.length === 0) {
-      this.nearestSampleMidi.fill(-1);
+      table.fill(-1);
       return;
     }
     for (let m = 0; m < 128; m++) {
@@ -799,8 +966,7 @@ export class ViolinAudioEngine implements AudioClockSource {
           bestMidi = cand;
         }
       }
-      this.nearestSampleMidi[m] =
-        bestDist <= MAX_SAMPLE_PITCH_SHIFT_SEMITONES ? bestMidi : -1;
+      table[m] = bestDist <= MAX_SAMPLE_PITCH_SHIFT_SEMITONES ? bestMidi : -1;
     }
   }
 
@@ -814,6 +980,28 @@ export class ViolinAudioEngine implements AudioClockSource {
     const spec = MIDI_TO_SAMPLE_SPEC.get(sampleMidi);
     if (!buffer || !spec) return null;
     return { sampleMidi, buffer, spec };
+  }
+
+  private findNearestSpiccatoSample(
+    midi: number,
+  ): { sampleMidi: number; buffer: AudioBuffer } | null {
+    if (midi < 0 || midi > MAX_SPICCATO_TARGET_MIDI) return null;
+    const sampleMidi = this.nearestSpicMidi[midi];
+    if (sampleMidi < 0) return null;
+    const buffer = this.spicBuffers.get(sampleMidi);
+    if (!buffer) return null;
+    return { sampleMidi, buffer };
+  }
+
+  private findNearestPizzicatoSample(
+    midi: number,
+  ): { sampleMidi: number; buffer: AudioBuffer } | null {
+    if (midi < 0 || midi >= 128) return null;
+    const sampleMidi = this.nearestPizzMidi[midi];
+    if (sampleMidi < 0) return null;
+    const buffer = this.pizzBuffers.get(sampleMidi);
+    if (!buffer) return null;
+    return { sampleMidi, buffer };
   }
 
   /**
@@ -987,37 +1175,77 @@ export class ViolinAudioEngine implements AudioClockSource {
 
     const sampleMatch =
       articulation !== 'pizzicato' ? this.findNearestSample(clampedMidi) : null;
+    const spicMatch = this.findNearestSpiccatoSample(clampedMidi);
+    const pizzMatch =
+      articulation === 'pizzicato' ? this.findNearestPizzicatoSample(clampedMidi) : null;
+    const isSlurContinuation = Boolean(options?.isSlurContinuation);
 
-    const voice = sampleMatch
-      ? this.spawnSampleVoice(
-          ctx,
-          clampedMidi,
-          vel,
-          startAt,
-          articulation,
-          bowDirection,
-          stringIndex,
-          rawVibrato,
-          durationSec,
-          physics,
-          effectiveChordDensity,
-          sampleMatch.sampleMidi,
-          sampleMatch.buffer,
-          sampleMatch.spec,
-        )
-      : this.spawnSynthVoice(
-          ctx,
-          clampedMidi,
-          vel,
-          startAt,
-          articulation,
-          bowDirection,
-          stringIndex,
-          rawVibrato,
-          durationSec,
-          physics,
-          effectiveChordDensity,
-        );
+    let voice: ActiveViolinVoice;
+    if (articulation === 'pizzicato' && pizzMatch) {
+      voice = this.spawnOneShotSampleVoice(
+        ctx,
+        clampedMidi,
+        vel,
+        startAt,
+        articulation,
+        stringIndex,
+        physics,
+        effectiveChordDensity,
+        pizzMatch.sampleMidi,
+        pizzMatch.buffer,
+        'pizz',
+      );
+    } else if (
+      (articulation === 'spiccato' || articulation === 'staccato') &&
+      spicMatch
+    ) {
+      voice = this.spawnOneShotSampleVoice(
+        ctx,
+        clampedMidi,
+        vel,
+        startAt,
+        articulation,
+        stringIndex,
+        physics,
+        effectiveChordDensity,
+        spicMatch.sampleMidi,
+        spicMatch.buffer,
+        'spic',
+      );
+    } else if (sampleMatch) {
+      voice = this.spawnSampleVoice(
+        ctx,
+        clampedMidi,
+        vel,
+        startAt,
+        articulation,
+        bowDirection,
+        stringIndex,
+        rawVibrato,
+        durationSec,
+        physics,
+        effectiveChordDensity,
+        sampleMatch.sampleMidi,
+        sampleMatch.buffer,
+        sampleMatch.spec,
+        isSlurContinuation,
+        spicMatch,
+      );
+    } else {
+      voice = this.spawnSynthVoice(
+        ctx,
+        clampedMidi,
+        vel,
+        startAt,
+        articulation,
+        bowDirection,
+        stringIndex,
+        rawVibrato,
+        durationSec,
+        physics,
+        effectiveChordDensity,
+      );
+    }
 
     let list = this.voicesByMidi.get(clampedMidi);
     if (!list) {
@@ -1062,6 +1290,11 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
 
     voice.autoReleaseOnly = false;
+    // Allow natural studio room decay on real one-shot spiccato/pizzicato recordings
+    // (they are still safely stopped on same-pitch re-articulation, stopAll, or cleanup deadline).
+    if (voice.naturalDecayOneShot) {
+      return;
+    }
     const fadeSec = getReleaseTimeForArticulation(voice.articulation);
     this.releaseVoiceAt(voice, releaseAt, fadeSec);
     const remainingAfterRelease = Math.max(
@@ -1205,6 +1438,13 @@ export class ViolinAudioEngine implements AudioClockSource {
     this.sampleBuffers.clear();
     this.loadedSampleMidis.length = 0;
     this.nearestSampleMidi.fill(-1);
+    this.spicBuffers.clear();
+    this.loadedSpicMidis.length = 0;
+    this.nearestSpicMidi.fill(-1);
+    this.pizzBuffers.clear();
+    this.loadedPizzMidis.length = 0;
+    this.nearestPizzMidi.fill(-1);
+    this.extraLoadPromise = null;
     this.teardownContextOnly();
   }
 
@@ -1249,6 +1489,7 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
     this.sampleAbortControllers.clear();
     this.sampleLoadPromise = null;
+    this.extraLoadPromise = null;
     this.coreSamplesReadyPromise = null;
     if (this.resolveCoreSamplesReady) {
       const resolve = this.resolveCoreSamplesReady;
@@ -1258,6 +1499,12 @@ export class ViolinAudioEngine implements AudioClockSource {
     this.sampleBuffers.clear();
     this.loadedSampleMidis.length = 0;
     this.nearestSampleMidi.fill(-1);
+    this.spicBuffers.clear();
+    this.loadedSpicMidis.length = 0;
+    this.nearestSpicMidi.fill(-1);
+    this.pizzBuffers.clear();
+    this.loadedPizzMidis.length = 0;
+    this.nearestPizzMidi.fill(-1);
 
     for (const v of Array.from(this.allVoices)) {
       this.cleanupVoice(v);
@@ -1538,10 +1785,133 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
   }
 
+  private spawnOneShotSampleVoice(
+    ctx: AudioContext,
+    midi: number,
+    velocity: number,
+    startAt: number,
+    articulation: ViolinArticulation,
+    stringIndex: ViolinStringIndex,
+    physics: ViolinBowPhysics,
+    chordDensity: number,
+    sampleMidi: number,
+    buffer: AudioBuffer,
+    kindTag: 'spic' | 'pizz',
+  ): ActiveViolinVoice {
+    const sources: AudioScheduledSourceNode[] = [];
+    const nodes: AudioNode[] = [];
+    const registerNorm = clamp(
+      (midi - VIOLIN_MIN_MIDI) / (VIOLIN_MAX_MIDI - VIOLIN_MIN_MIDI),
+      0,
+      1,
+    );
+    const pitchRatio = Math.pow(2, (midi - sampleMidi) / 12);
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    setAudioParamValue(source.playbackRate, pitchRatio, startAt);
+
+    // Zero-resonance Butterworth warmth lowpass (Q = 0.55 <= 0.70)
+    const warmthFilter = ctx.createBiquadFilter();
+    warmthFilter.type = 'lowpass';
+    const chordWarmth = chordDensity > 1 ? Math.max(0.84, 1 - 0.04 * (chordDensity - 1)) : 1.0;
+    const cutoff = clamp(
+      (kindTag === 'pizz' ? 4800 + 8200 * velocity : 4600 + 9800 * velocity) * chordWarmth,
+      3600,
+      15200,
+    );
+    setAudioParamValue(warmthFilter.frequency, cutoff, startAt);
+    setAudioParamValue(warmthFilter.Q, 0.55, startAt);
+
+    const presenceShelf = ctx.createBiquadFilter();
+    presenceShelf.type = 'highshelf';
+    setAudioParamValue(presenceShelf.frequency, 3600, startAt);
+    setAudioParamValue(presenceShelf.Q, 0.7, startAt);
+    const shelfGain = clamp((velocity - 0.58) * 5.0 + (kindTag === 'spic' ? 0.6 : -0.4), -3.5, 2.6);
+    setAudioParamValue(presenceShelf.gain, shelfGain, startAt);
+
+    source.connect(warmthFilter);
+    warmthFilter.connect(presenceShelf);
+    sources.push(source);
+    nodes.push(source, warmthFilter, presenceShelf);
+
+    const registerTrim = 1.05 - registerNorm * 0.14;
+    const chordVoiceTrim = chordDensity > 1 ? 1 / Math.pow(chordDensity, 0.14) : 1.0;
+    const peakAmp =
+      Math.pow(velocity, 1.08) *
+      (kindTag === 'pizz' ? 0.96 : 0.94) *
+      registerTrim *
+      chordVoiceTrim;
+
+    const outputGain = ctx.createGain();
+    setAudioParamValue(outputGain.gain, 0.0001, startAt);
+    outputGain.gain.linearRampToValueAtTime?.(peakAmp, startAt + 0.003);
+    presenceShelf.connect(outputGain);
+    nodes.push(outputGain);
+
+    const targetBus = this.sampleBusInput ?? ctx.destination;
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      const pan = clamp(
+        (STRING_PAN_BY_INDEX[stringIndex] ?? 0) + (registerNorm - 0.5) * 0.1,
+        -0.35,
+        0.35,
+      );
+      setAudioParamValue(panner.pan, pan, startAt);
+      outputGain.connect(panner);
+      panner.connect(targetBus);
+      nodes.push(panner);
+    } else {
+      outputGain.connect(targetBus);
+    }
+
+    source.start(startAt);
+
+    const naturalDur = Math.min(
+      Math.max(0.28, (buffer.duration || 0.9) / Math.max(0.5, pitchRatio)),
+      kindTag === 'pizz' ? 1.5 : 0.95,
+    );
+    const stopTime = startAt + naturalDur;
+    if (naturalDur < (buffer.duration || 1.2) / Math.max(0.5, pitchRatio) - 0.05) {
+      outputGain.gain.setTargetAtTime?.(0.0001, Math.max(startAt + 0.04, stopTime - 0.12), 0.04);
+    }
+    try {
+      source.stop(stopTime);
+    } catch {
+      // ignore
+    }
+
+    const voice: ActiveViolinVoice = {
+      id: this.nextVoiceId++,
+      midi,
+      kind: 'sample',
+      articulation,
+      startedAt: startAt,
+      peakAmp: peakAmp * physics.speedLoudnessFactor,
+      scheduledReleaseAt: stopTime,
+      releaseEndAudioTime: stopTime,
+      autoReleaseOnly: true,
+      naturalDecayOneShot: true,
+      outputGain,
+      sources,
+      nodesToDisconnect: nodes,
+      isReleasing: true,
+      isDisposed: false,
+      cleanupDeadlineMs: 0,
+    };
+
+    source.onended = () => {
+      this.cleanupVoice(voice);
+    };
+    const waitMs = Math.max(60, Math.ceil((stopTime - ctx.currentTime + 0.1) * 1000));
+    this.scheduleVoiceCleanup(voice, nowPerfMs() + waitMs);
+    return voice;
+  }
+
   /**
-   * Tier 1: Real recorded solo violin sample playback coupled to `ViolinBowPhysics`
+   * Tier 1: Real recorded stereo solo violin sample playback coupled to `ViolinBowPhysics`
    * (Helmholtz bow-speed loudness & brightness + frog<->tip arm-weight taper +
-   * sul-tasto / sul-ponticello warmth filter with Q = 0.58, bypassing synthetic formants).
+   * crisp zero-lag attack / steady-bow slur entry + subtle spiccato bite transient).
    */
   private spawnSampleVoice(
     ctx: AudioContext,
@@ -1558,6 +1928,8 @@ export class ViolinAudioEngine implements AudioClockSource {
     sampleMidi: number,
     buffer: AudioBuffer,
     spec: SampleSpec,
+    isSlurContinuation = false,
+    spicMatch: { sampleMidi: number; buffer: AudioBuffer } | null = null,
   ): ActiveViolinVoice {
     const sources: AudioScheduledSourceNode[] = [];
     const nodes: AudioNode[] = [];
@@ -1573,10 +1945,16 @@ export class ViolinAudioEngine implements AudioClockSource {
     source.buffer = buffer;
     setAudioParamValue(source.playbackRate, pitchRatio, startAt);
 
+    // Slurred legato continuation enters mid-stroke (`slurOffsetSec`) where bow tone is steady
+    const startOffsetSec =
+      isSlurContinuation && (buffer.duration || 5.0) > spec.slurOffsetSec + 0.5
+        ? spec.slurOffsetSec
+        : 0;
+
     // Enable verified zero-crossing interior loop ONLY when a sustained note exceeds
-    // the 5.4s sample's natural steady body (> ~2.2s..3.5s depending on pitch shift).
+    // the sample's steady body duration from `startOffsetSec`.
     const effectiveHoldSec = durationSec ?? 3.2;
-    const sampleSecondsConsumed = effectiveHoldSec * pitchRatio;
+    const sampleSecondsConsumed = startOffsetSec + effectiveHoldSec * pitchRatio;
     if (
       articulation !== 'spiccato' &&
       articulation !== 'staccato' &&
@@ -1612,42 +1990,56 @@ export class ViolinAudioEngine implements AudioClockSource {
       nodes.push(extraVibOsc, extraVibGain);
     }
 
-    // Zero-resonance Butterworth lowpass warmth filter (Q = 0.58 <= 0.70, NO horn peak!)
-    // modulated by velocity, Helmholtz bow speed (`speedBrightnessFactor`), and bridge distance.
+    // Zero-resonance Butterworth lowpass warmth filter (Q = 0.55 <= 0.70, NO horn peak!)
+    // paired with a gentle highshelf presence contour for clear solo violin projection.
     const warmthFilter = ctx.createBiquadFilter();
     warmthFilter.type = 'lowpass';
-    const chordWarmth = chordDensity > 1 ? Math.max(0.8, 1 - 0.05 * (chordDensity - 1)) : 1.0;
-    const ponticelloSheen = 1 + physics.contactZOffset * 1.35;
+    const chordWarmth = chordDensity > 1 ? Math.max(0.82, 1 - 0.045 * (chordDensity - 1)) : 1.0;
+    const ponticelloSheen = 1 + physics.contactZOffset * 1.25;
     const initialCutoff = clamp(
-      (1950 + 9600 * Math.pow(velocity, 0.9) * physics.speedBrightnessFactor) *
+      (4200 + 10800 * Math.pow(velocity, 0.78) * physics.speedBrightnessFactor) *
         ponticelloSheen *
         chordWarmth,
-      1550,
-      13500,
+      3600,
+      15500,
     );
     setAudioParamValue(warmthFilter.frequency, initialCutoff, startAt);
-    setAudioParamValue(warmthFilter.Q, 0.58, startAt);
+    setAudioParamValue(warmthFilter.Q, 0.55, startAt);
+
+    const presenceShelf = ctx.createBiquadFilter();
+    presenceShelf.type = 'highshelf';
+    setAudioParamValue(presenceShelf.frequency, 3600, startAt);
+    setAudioParamValue(presenceShelf.Q, 0.7, startAt);
+    const shelfGainDb = clamp(
+      (velocity - 0.58) * 5.2 +
+        physics.contactZOffset * 14 +
+        (articulation === 'marcato' ? 1.4 : 0),
+      -3.8,
+      2.6,
+    );
+    setAudioParamValue(presenceShelf.gain, shelfGainDb, startAt);
 
     // On long down-bows (frog -> tip), gently warm the overtone spectrum toward the lighter tip;
     // on up-bows (tip -> frog), bloom slightly brighter toward the middle/frog.
     const envDur = clamp(durationSec ?? 1.4, 0.08, 8.0);
     if (envDur >= 0.35) {
       const endCutoff = clamp(
-        initialCutoff * (bowDirection === 'down' ? clamp(physics.taperRatio + 0.16, 0.72, 0.96) : 1.08),
-        1400,
-        13800,
+        initialCutoff * (bowDirection === 'down' ? clamp(physics.taperRatio + 0.16, 0.76, 0.96) : 1.08),
+        3200,
+        15800,
       );
       warmthFilter.frequency.linearRampToValueAtTime?.(endCutoff, startAt + envDur);
     }
 
     source.connect(warmthFilter);
+    warmthFilter.connect(presenceShelf);
     sources.push(source);
-    nodes.push(source, warmthFilter);
+    nodes.push(source, warmthFilter, presenceShelf);
 
     // Optional fast bow-scrub amplitude modulation for `tremolo`
     const modStageGain = ctx.createGain();
     setAudioParamValue(modStageGain.gain, 1.0, startAt);
-    warmthFilter.connect(modStageGain);
+    presenceShelf.connect(modStageGain);
     nodes.push(modStageGain);
 
     if (articulation === 'tremolo') {
@@ -1663,17 +2055,53 @@ export class ViolinAudioEngine implements AudioClockSource {
       nodes.push(tremOsc, tremGain);
     }
 
-    // Physical bow-speed & frog<->tip arm-weight gain curve (`buildBowGainCurve`)
+    // Physical bow-speed & frog<->tip arm-weight gain curve (`isSampleBacked = true` avoids double-attack!)
     const registerTrim = 1.06 - registerNorm * 0.16;
     const chordVoiceTrim = chordDensity > 1 ? 1 / Math.pow(chordDensity, 0.14) : 1.0;
-    const rawPeakAmp = Math.pow(velocity, 1.16) * 0.92 * registerTrim * chordVoiceTrim;
-    const gainCurve = buildBowGainCurve(rawPeakAmp, envDur, physics, articulation, 18);
+    const rawPeakAmp = Math.pow(velocity, 1.12) * 0.94 * registerTrim * chordVoiceTrim;
+    const gainCurve = buildBowGainCurve(rawPeakAmp, envDur, physics, articulation, 18, true);
     const effectivePeakAmp = rawPeakAmp * physics.speedLoudnessFactor;
 
     const outputGain = ctx.createGain();
-    scheduleGainCurvePoints(outputGain.gain, gainCurve, startAt, envDur);
+    if (isSlurContinuation) {
+      // Smooth 26ms bow-connection crossfade when entering mid-stroke on a slurred note
+      const slurTarget = Math.max(0.0001, gainCurve[Math.min(3, gainCurve.length - 1)] ?? effectivePeakAmp);
+      setAudioParamValue(outputGain.gain, 0.0001, startAt);
+      outputGain.gain.linearRampToValueAtTime?.(slurTarget, startAt + 0.026);
+      if (envDur > 0.05) {
+        const tailVal = Math.max(0.0001, gainCurve[gainCurve.length - 1] ?? slurTarget);
+        outputGain.gain.linearRampToValueAtTime?.(tailVal, startAt + envDur);
+      }
+    } else {
+      scheduleGainCurvePoints(outputGain.gain, gainCurve, startAt, envDur);
+    }
     modStageGain.connect(outputGain);
     nodes.push(outputGain);
+
+    // Subtle real spiccato rosin-bite transient on `marcato` and brisk `detache`
+    const wantTransientLayer =
+      !isSlurContinuation &&
+      spicMatch !== null &&
+      (articulation === 'marcato' ||
+        (articulation === 'detache' && durationSec !== undefined && durationSec <= 0.36));
+    if (wantTransientLayer && spicMatch) {
+      const transSrc = ctx.createBufferSource();
+      transSrc.buffer = spicMatch.buffer;
+      setAudioParamValue(
+        transSrc.playbackRate,
+        Math.pow(2, (midi - spicMatch.sampleMidi) / 12),
+        startAt,
+      );
+      const transGain = ctx.createGain();
+      const biteScale = articulation === 'marcato' ? 0.28 : 0.16;
+      const bitePeak = Math.max(0.0001, effectivePeakAmp * biteScale);
+      setAudioParamValue(transGain.gain, bitePeak, startAt);
+      transGain.gain.linearRampToValueAtTime?.(0.0001, startAt + 0.085);
+      transSrc.connect(transGain);
+      transGain.connect(outputGain);
+      sources.push(transSrc);
+      nodes.push(transSrc, transGain);
+    }
 
     // Stereo string panorama -> clean `sampleBusInput` (bypasses synthetic formants!)
     const targetBus = this.sampleBusInput ?? ctx.destination;
@@ -1692,8 +2120,13 @@ export class ViolinAudioEngine implements AudioClockSource {
       outputGain.connect(targetBus);
     }
 
-    for (const src of sources) {
-      src.start(startAt);
+    for (let i = 0; i < sources.length; i++) {
+      const src = sources[i];
+      if (src === source && startOffsetSec > 0) {
+        source.start(startAt, startOffsetSec);
+      } else {
+        src.start(startAt);
+      }
     }
 
     const naturalSelfDecaySec =

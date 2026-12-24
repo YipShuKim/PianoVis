@@ -1997,11 +1997,11 @@ export const VIOLIN_META_EN: Record<string, ViolinSongMetaEn> = {
     ]
   },
   "vmp-por-una-cabeza": {
-    "detailedIntroEn": "Written in 1935 by Argentine tango legend Carlos Gardel and unforgettable from Al Pacino’s tango scene in Scent of a Woman, Por una Cabeza is a crown jewel of film-music violin repertoire. This 548-note string score preserves 186 rich double-stop harmonies alongside stylish ornamental turns, crisp tango staccatos, and sweeping minor-to-major dramatic flourishes.",
+    "detailedIntroEn": "Written in 1935 by Argentine composer Carlos Gardel and featured prominently in Scent of a Woman, Por una Cabeza alternates between bright A major verses and an impassioned A minor refrain in 4/4 tango time (116 BPM, two-beat pickup). This 433-note solo violin adaptation preserves authentic tango rests, dotted turns, rising triplet figures, and 74 playable double- and triple-stop chords.",
     "practiceTipsEn": [
-      "Execute the opening G-major ornamental turns with snappy finger agility before settling into poised, singing bow strokes.",
-      "Across the 186 double-stop harmonies, tune the lower voice cleanly first so parallel thirds and sixths lock into resonant intonation.",
-      "Use biting lower-half martelé accents and sudden dramatic pauses in the chorus to mirror the sharp pivots of tango dance."
+      "Play the two-beat pickup in two slurred pairs (down-bow then up-bow) so bar 1 lands naturally on a down-bow, releasing cleanly before each rest.",
+      "Slur the ascending triplet groups in the A-minor refrain on a growing up-bow leading into strong down-bow marcato chords.",
+      "Check intonation across the high-octave recapitulation shifts and sustain the final rising arpeggio cleanly into the A5 ending."
     ]
   },
   "vmp-merry-go-round-of-life": {

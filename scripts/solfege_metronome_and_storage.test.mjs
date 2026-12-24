@@ -53,6 +53,7 @@ const bundlePromise = (async () => {
         export * as importedSongsStore from './utils/importedSongsStore';
         export * as assetCacheMeta from './utils/assetCacheMeta';
         export * as sheetEngraving from './utils/sheetEngraving';
+        export { formatNoteBadgeText } from './utils/musicTheory';
         export { extractLeadMelody } from './utils/leadMelody';
         export { DEFAULT_SETTINGS } from './types/piano';
       `,
@@ -1036,4 +1037,13 @@ test('sheetEngraving preserves key signatures, measure accidental memory, ledger
       assert.ok(Math.abs(geom.stemBaseYs[i] - geom.stemTipYs[i]) >= 18);
     }
   }
+});
+
+test('formatNoteBadgeText respects explicit enharmonic accidental spelling for note labels', async () => {
+  const { formatNoteBadgeText } = await bundlePromise;
+  const aMinor = { tonic: 'A', mode: 'minor', sharps: 0, labelZh: 'a 小调', labelEn: 'A Minor' };
+  assert.equal(formatNoteBadgeText(65, 1, 'note', aMinor, 'fixed', 'sharp'), 'E♯4');
+  assert.equal(formatNoteBadgeText(77, 2, 'note', aMinor, 'fixed', 'sharp'), 'E♯5');
+  assert.equal(formatNoteBadgeText(65, 1, 'note', aMinor, 'fixed'), 'F4');
+  assert.equal(formatNoteBadgeText(77, 2, 'note', aMinor, 'fixed'), 'F5');
 });

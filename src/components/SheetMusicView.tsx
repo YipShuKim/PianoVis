@@ -38,6 +38,7 @@ import {
   getMeasureBeamUnit,
   midiToDiatonicStaffStep,
   normalizeTimeSignatureChanges,
+  resolveMeasureAccidental,
   staffStepToY,
   type AccidentalSymbol,
 } from '../utils/sheetEngraving';
@@ -1131,6 +1132,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const playheadRef = useRef<HTMLDivElement | null>(null);
   const timeSigTextRef = useRef<HTMLSpanElement | null>(null);
   const lastManualScrollRef = useRef<number>(0);
+  const manualPausedBrowseRef = useRef<boolean>(false);
+  const lastPausedBeatRef = useRef<number>(snapshot.currentBeat);
+  const wasPlayingRef = useRef<boolean>(snapshot.isPlaying);
   const scheduleLoopRef = useRef<(() => void) | null>(null);
   const snapshotLatestRef = useRef<PlaybackSnapshot>(snapshot);
   snapshotLatestRef.current = snapshot;
@@ -1220,10 +1224,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const engraved = useMemo(() => {
     const timeline = buildMeasureTimeline(song, pxPerBeat);
     const { boundaries, measures, beatToX, xToBeat, timeSignatureAtBeat, measureAtBeat, totalWidth, hasMeterChanges } = timeline;
-    const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
     const pickup = song.pickupBeats ?? 0;
 
-    // Split notes across measure boundaries for ties
+    // Split notes across measure boundaries (and compound 6/8 dotted-quarter + quarter ties)
     const segments: SplitSegment[] = [];
     const segById = new Map<string, SplitSegment>();
 
@@ -1246,7 +1249,19 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           }
         }
         const barEnd = boundaries[mIdx + 1] ?? end;
-        const segEnd = Math.min(end, barEnd);
+        let segEnd = Math.min(end, barEnd);
+        const mSpec = measures[mIdx];
+        if (
+          mSpec &&
+          mSpec.timeSignature.denominator === 8 &&
+          mSpec.timeSignature.numerator === 6
+        ) {
+          const relStart = cursor - mSpec.beat;
+          const rawDur = segEnd - cursor;
+          if (relStart <= 0.02 && rawDur >= 2.35 && rawDur <= 2.65) {
+            segEnd = Math.min(segEnd, mSpec.beat + 1.5);
+          }
+        }
         const dur = segEnd - cursor;
         if (dur <= 0.005) break;
 
@@ -1282,6 +1297,30 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
     }
 
+    // Resolve accidentals per (hand, measure) so repeated sharps/flats inside a bar are suppressed
+    // and reverts emit courtesy/key-restoring cancellation symbols.
+    const segsByHandMeasure = new Map<string, SplitSegment[]>();
+    for (const seg of segments) {
+      const hmKey = `${seg.note.hand}:${seg.measureIndex}`;
+      const list = segsByHandMeasure.get(hmKey);
+      if (list) list.push(seg);
+      else segsByHandMeasure.set(hmKey, [seg]);
+    }
+    for (const mSegs of segsByHandMeasure.values()) {
+      const measureMemory = new Map<number, AccidentalSymbol>();
+      mSegs.sort((a, b) => a.startBeat - b.startBeat || a.diatonicStep - b.diatonicStep);
+      for (const seg of mSegs) {
+        seg.accidentalSymbol = resolveMeasureAccidental({
+          midi: seg.note.midi,
+          diatonicStep: seg.diatonicStep,
+          rawSymbol: seg.accidentalSymbol,
+          isContinuation: seg.isContinuation,
+          keySignature: song.keySignature,
+          measureMemory,
+        });
+      }
+    }
+
     // Group into chords by (hand, quantized startBeat)
     const groupMap = new Map<string, SplitSegment[]>();
     for (const seg of segments) {
@@ -1292,7 +1331,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       else groupMap.set(key, [seg]);
     }
 
-    const defaultBeamUnit = song.timeSignature.denominator === 8 ? beatsPerMeasure : 1.0;
+    const defaultBeamUnit = getMeasureBeamUnit(song.timeSignature, true);
 
     const shiftResult = detectHandPositionShifts(song.notes, settings.handMode);
     const chords: ChordGroup[] = [];
@@ -1383,20 +1422,55 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
     chords.sort((a, b) => a.startBeat - b.startBeat);
 
-    // Build beams
-    const beamBuckets = new Map<string, ChordGroup[]>();
+    // Build beams across contiguous flagged runs per (hand, measure, beam bucket),
+    // splitting whenever a non-beamed note intervenes or a rest gap (>= 0.45 beat) appears.
+    const chordsByHandMeasure = new Map<string, ChordGroup[]>();
     for (const c of chords) {
-      if (!c.beamGroupKey) continue;
-      const list = beamBuckets.get(c.beamGroupKey);
+      const hmKey = `${c.hand}:${c.measureIndex}`;
+      const list = chordsByHandMeasure.get(hmKey);
       if (list) list.push(c);
-      else beamBuckets.set(c.beamGroupKey, [c]);
+      else chordsByHandMeasure.set(hmKey, [c]);
+    }
+
+    const beamRuns: Array<{ key: string; group: ChordGroup[] }> = [];
+    for (const hmChords of chordsByHandMeasure.values()) {
+      let activeKey: string | null = null;
+      let activeRun: ChordGroup[] = [];
+      let prevEnd = -Infinity;
+      let runIdx = 0;
+
+      const flushRun = () => {
+        if (activeKey && activeRun.length >= 2) {
+          beamRuns.push({ key: `${activeKey}:${runIdx++}`, group: activeRun });
+        }
+        activeKey = null;
+        activeRun = [];
+      };
+
+      for (const c of hmChords) {
+        if (!c.beamGroupKey || c.flags === 0) {
+          flushRun();
+          prevEnd = -Infinity;
+          continue;
+        }
+        const gap = c.startBeat - prevEnd;
+        if (activeKey === c.beamGroupKey && gap < 0.45) {
+          activeRun.push(c);
+        } else {
+          flushRun();
+          activeKey = c.beamGroupKey;
+          activeRun = [c];
+        }
+        const maxDur = Math.max(...c.segments.map((s) => s.durationBeats));
+        prevEnd = Math.max(prevEnd, c.startBeat + maxDur);
+      }
+      flushRun();
     }
 
     const beams: BeamSpan[] = [];
     const beamedChordKeys = new Set<string>();
 
-    for (const [bKey, group] of beamBuckets.entries()) {
-      if (group.length < 2) continue;
+    for (const { key: bKey, group } of beamRuns) {
       const hand = group[0].hand;
       const geom = computeBeamGroupGeometry(
         group.map((c) => ({
@@ -1547,6 +1621,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             badgeMode,
             song.keySignature,
             solfegeSystem,
+            highestSeg.note.accidental,
           );
           return topLabel ? [topLabel] : [];
         }
@@ -1558,7 +1633,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           const { note } = chord.segments[i];
           if (chord.segments.length > 2 && !uniquePcs.delete(note.midi % 12)) continue;
           const label = formatNoteBadgeText(
-            note.midi, note.finger, badgeMode, song.keySignature, solfegeSystem,
+            note.midi, note.finger, badgeMode, song.keySignature, solfegeSystem, note.accidental,
           );
           if (label && !labels.includes(label)) labels.push(label);
         }
@@ -1882,6 +1957,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   // Reset scroll window on song change
   useEffect(() => {
     const vp = viewportRef.current;
+    manualPausedBrowseRef.current = false;
+    lastManualScrollRef.current = 0;
+    lastPausedBeatRef.current = (snapshotRef?.current ?? snapshotLatestRef.current).currentBeat;
     if (vp) {
       programmaticScrollRef.current = 0;
       scrollAnchorRef.current = 0;
@@ -1895,7 +1973,56 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       setWindowState((prev) => ({ ...prev, bucket: 0 }));
       syncWindowFromScrollLeft(0);
     }
-  }, [song, syncWindowFromScrollLeft]);
+  }, [song, snapshotRef, syncWindowFromScrollLeft]);
+
+  // Native non-passive wheel listener converts vertical mouse-wheel deltas into horizontal
+  // staff scrolling while paused or playing without waking idle rAF loops.
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const handleNativeWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return;
+      const absY = Math.abs(e.deltaY);
+      const absX = Math.abs(e.deltaX);
+      if (absY >= absX && absY > 0.01) {
+        const unit =
+          e.deltaMode === 1
+            ? 28
+            : e.deltaMode === 2
+              ? Math.max(120, (vp.clientWidth || vpClientWidthRef.current || 1280) * 0.85)
+              : 1;
+        const deltaPx = e.deltaY * unit;
+        const clientW = vp.clientWidth || vpClientWidthRef.current || 0;
+        const scrollW = vp.scrollWidth || vpScrollWidthRef.current || 0;
+        const maxScroll = Math.max(0, scrollW - clientW);
+        if (maxScroll <= 0) return;
+
+        e.preventDefault();
+        lastManualScrollRef.current = Date.now();
+        manualPausedBrowseRef.current = true;
+        if (motionLayerRef.current) {
+          motionLayerRef.current.style.transform = 'translate3d(0px, 0, 0)';
+        }
+        lastSubOffsetRef.current = 0;
+
+        const nextLeft = Math.max(0, Math.min(maxScroll, vp.scrollLeft + deltaPx));
+        vpClientWidthRef.current = clientW;
+        vpScrollWidthRef.current = scrollW;
+        programmaticScrollRef.current = nextLeft;
+        scrollAnchorRef.current = nextLeft;
+        scrollLeftRef.current = nextLeft;
+        vp.scrollLeft = nextLeft;
+        syncWindowFromScrollLeft(nextLeft);
+      } else if (absX > 0.01) {
+        lastManualScrollRef.current = Date.now();
+        manualPausedBrowseRef.current = true;
+      }
+    };
+    vp.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => {
+      vp.removeEventListener('wheel', handleNativeWheel);
+    };
+  }, [syncWindowFromScrollLeft]);
 
   // Direct DOM 60fps playhead & smooth auto-scroll reading snapshotRef without React re-renders.
   // Sleeps completely when paused and settled (or tab hidden), waking on playback/seek/scroll/resize.
@@ -2004,8 +2131,25 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       let keepAnimating = snap.isPlaying;
 
       if (vp) {
+        const justStartedPlaying = snap.isPlaying && !wasPlayingRef.current;
+        wasPlayingRef.current = snap.isPlaying;
+        if (justStartedPlaying) {
+          manualPausedBrowseRef.current = false;
+          lastManualScrollRef.current = 0;
+        } else if (!snap.isPlaying) {
+          if (Math.abs(snap.currentBeat - lastPausedBeatRef.current) > 1e-4) {
+            lastPausedBeatRef.current = snap.currentBeat;
+            manualPausedBrowseRef.current = false;
+            lastManualScrollRef.current = 0;
+          }
+        } else {
+          lastPausedBeatRef.current = snap.currentBeat;
+        }
+
         const elapsedSinceManual = Date.now() - lastManualScrollRef.current;
-        const allowScroll = snap.isPlaying || elapsedSinceManual >= 1600;
+        const allowScroll = snap.isPlaying
+          ? elapsedSinceManual >= 2000
+          : !manualPausedBrowseRef.current;
         const clientW = vpClientWidthRef.current || 1280;
         const totalScrollW = vpScrollWidthRef.current || (scaledHeaderWidth + scaledTotalWidth);
         if (allowScroll) {
@@ -2043,13 +2187,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             scrollLeftRef.current = settled;
             applySheetScroll(vp, motionLayerRef.current, settled, true);
           }
-        } else if (!snap.isPlaying) {
+        } else {
           clearCooldownTimer();
-          const remainingMs = Math.max(16, 1600 - elapsedSinceManual + 16);
-          cooldownTimerId = window.setTimeout(() => {
-            cooldownTimerId = null;
-            schedule();
-          }, remainingMs);
         }
         syncWindowFromScrollLeft(scrollLeftRef.current);
       }
@@ -2128,6 +2267,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     const clickX = (e.clientX - rect.left + lastSubOffsetRef.current) / sheetScaleRef.current;
     const beat = engraved.xToBeat(clickX);
     const clamped = Math.max(0, Math.min(song.totalBeats, beat));
+    manualPausedBrowseRef.current = false;
+    lastManualScrollRef.current = 0;
     onSeekBeat(clamped);
   };
 
@@ -2159,6 +2300,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       suppressSheetClickRef.current = true;
       const targetX = drag.startBeatX - dx / Math.max(0.05, sheetScaleRef.current);
       const nextBeat = Math.max(0, Math.min(song.totalBeats, engraved.xToBeat(targetX)));
+      manualPausedBrowseRef.current = false;
       lastManualScrollRef.current = 0;
       onSeekBeat(nextBeat);
       scheduleLoopRef.current?.();
@@ -2238,18 +2380,16 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           if (Math.abs(vp.scrollLeft - programmaticScrollRef.current) <= 1) {
             return;
           }
+          lastManualScrollRef.current = Date.now();
+          manualPausedBrowseRef.current = true;
           if (motionLayerRef.current) {
             motionLayerRef.current.style.transform = 'translate3d(0px, 0, 0)';
           }
           lastSubOffsetRef.current = 0;
+          scrollLeftRef.current = vp.scrollLeft;
           scrollAnchorRef.current = vp.scrollLeft;
           programmaticScrollRef.current = vp.scrollLeft;
           syncWindow(vp);
-          scheduleLoopRef.current?.();
-        }}
-        onWheel={() => {
-          lastManualScrollRef.current = Date.now();
-          scheduleLoopRef.current?.();
         }}
       >
         {/* Sticky Clef + Key Sig + Time Sig Header */}

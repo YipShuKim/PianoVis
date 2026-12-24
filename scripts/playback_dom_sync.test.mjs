@@ -47,6 +47,11 @@ class FakeEvent {
     this.target = init.target ?? null;
     this.bubbles = Boolean(init.bubbles);
     this.cancelable = Boolean(init.cancelable);
+    this.deltaX = init.deltaX ?? 0;
+    this.deltaY = init.deltaY ?? 0;
+    this.deltaMode = init.deltaMode ?? 0;
+    this.ctrlKey = Boolean(init.ctrlKey);
+    this.metaKey = Boolean(init.metaKey);
     this.defaultPrevented = false;
     this._stopped = false;
   }
@@ -1186,6 +1191,270 @@ test('L2 FpsMonitorBadge popover: toggles FPS curve + 1% Low, stays asleep while
       root.unmount();
     });
     assert.equal(rafQueue.size, 0, 'FpsMonitorBadge leaked rAF callback after unmount');
+    container.parentNode?.removeChild(container);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 5. Real mounted SheetMusicView mouse-wheel scrolling & Tarantella engraving
+// ---------------------------------------------------------------------------
+function loadSpiderAtMidnightSong() {
+  const raw = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'public/scores/mod-spider-at-midnight.json'), 'utf8'),
+  );
+  return {
+    id: 'mod-spider-at-midnight',
+    titleZh: '午夜蜘蛛（塔兰泰拉舞曲）',
+    titleEn: 'Tarantella (Spider at Midnight)',
+    composer: 'Glenda Austin',
+    bpm: 144,
+    tempoMarking: 'Animato',
+    timeSignature: { numerator: 6, denominator: 8 },
+    keySignature: {
+      tonic: 'A',
+      mode: 'minor',
+      sharps: 0,
+      labelZh: 'a 小调',
+      labelEn: 'A Minor',
+    },
+    pickupBeats: 0,
+    totalBeats: raw.totalBeats,
+    notes: raw.notes,
+    pedalEvents: raw.pedalEvents ?? [],
+    dynamics: raw.dynamics ?? [],
+  };
+}
+
+test('L2 SheetMusicView wheel scrolling: vertical deltaY scrolls horizontally without snap-back while paused or playing and keeps idle rAF at 0', async () => {
+  rafQueue.clear();
+  resizeObservers.clear();
+
+  const song = loadKGeZhiWangSong();
+  const snapshotRef = { current: makePlaybackSnapshot(song, 0, false) };
+  const wakeRef = { current: null };
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  const renderSheet = (snapProp) =>
+    React.createElement(
+      ui.AppPreferencesProvider,
+      null,
+      React.createElement(ui.SheetMusicView, {
+        song,
+        snapshot: snapProp,
+        snapshotRef,
+        wakeRef,
+        settings: DEFAULT_PIANO_SETTINGS,
+        onSeekBeat: () => {},
+      }),
+    );
+
+  try {
+    await act(async () => {
+      root.render(renderSheet(makePlaybackSnapshot(song, 0, false)));
+    });
+    const vp = container.querySelector('.sheet-scroll-viewport');
+    assert.ok(vp, 'SheetMusicView missing .sheet-scroll-viewport');
+    vp.clientWidth = 1280;
+    vp.scrollWidth = 9600;
+
+    // Drain initial mount frame so paused view starts completely idle
+    await act(async () => {
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+    assert.equal(rafQueue.size, 0, 'Expected 0 queued rAF when paused and settled');
+    assert.equal(vp.scrollLeft, 0);
+
+    // Vertical wheel scroll while paused must preventDefault, move scrollLeft, and NOT schedule idle rAF
+    const wheelPaused = new FakeEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaX: 0,
+      deltaY: 240,
+      deltaMode: 0,
+    });
+    await act(async () => {
+      vp.dispatchEvent(wheelPaused);
+    });
+    assert.equal(wheelPaused.defaultPrevented, true, 'Vertical wheel on staff viewport must call preventDefault()');
+    assert.equal(vp.scrollLeft, 240, `Expected vp.scrollLeft=240 after wheel, got ${vp.scrollLeft}`);
+    assert.equal(rafQueue.size, 0, 'Paused wheel scrolling must not leave an active rAF loop');
+
+    // Even if wakeRef triggers a redraw while paused, scroll position MUST stay at 240 (no snap-back)
+    await act(async () => {
+      wakeRef.current?.();
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+    assert.equal(vp.scrollLeft, 240, `Paused viewport snapped back after wake (scrollLeft=${vp.scrollLeft})`);
+
+    // Seeking currentBeat while paused clears manual browse mode and re-centers to the seeked beat
+    const seekSnap = makePlaybackSnapshot(song, 64, false);
+    snapshotRef.current = seekSnap;
+    await act(async () => {
+      root.render(renderSheet(seekSnap));
+    });
+    await act(async () => {
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+    assert.ok(vp.scrollLeft > 500, `Expected seek while paused to re-center viewport, got scrollLeft=${vp.scrollLeft}`);
+
+    // While playing, vertical wheel scroll yields auto-follow instead of snapping back on next frame
+    const playSnap = makePlaybackSnapshot(song, 64, true);
+    snapshotRef.current = playSnap;
+    await act(async () => {
+      root.render(renderSheet(playSnap));
+    });
+    await act(async () => {
+      flushNextRaf(16.67);
+    });
+    const beforePlayWheel = vp.scrollLeft;
+    const origDateNow = Date.now;
+    const baseWallNow = origDateNow();
+    Date.now = () => baseWallNow;
+    try {
+      const wheelPlaying = new FakeEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaX: 0,
+        deltaY: 420,
+        deltaMode: 0,
+      });
+      await act(async () => {
+        vp.dispatchEvent(wheelPlaying);
+      });
+      assert.equal(wheelPlaying.defaultPrevented, true);
+      assert.equal(vp.scrollLeft, beforePlayWheel + 420);
+
+      // Next frame (+100ms, well within 2s cooldown) must hold the scrolled position
+      Date.now = () => baseWallNow + 100;
+      await act(async () => {
+        flushNextRaf(16.67);
+      });
+      assert.equal(
+        vp.scrollLeft,
+        beforePlayWheel + 420,
+        `Playing viewport fought manual wheel during cooldown (${vp.scrollLeft} vs ${beforePlayWheel + 420})`,
+      );
+    } finally {
+      Date.now = origDateNow;
+    }
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.parentNode?.removeChild(container);
+  }
+});
+
+test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 badge, suppressed redundant sharp, 6/8 tie & beam grouping', async () => {
+  rafQueue.clear();
+  resizeObservers.clear();
+
+  const song = loadSpiderAtMidnightSong();
+  const snapshotRef = { current: makePlaybackSnapshot(song, 0, false) };
+  const wakeRef = { current: null };
+  const settings = { ...DEFAULT_PIANO_SETTINGS, noteBadgeMode: 'note' };
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  const renderAt = (beat) => {
+    const snap = makePlaybackSnapshot(song, beat, false);
+    snapshotRef.current = snap;
+    return React.createElement(
+      ui.AppPreferencesProvider,
+      null,
+      React.createElement(ui.SheetMusicView, {
+        song,
+        snapshot: snap,
+        snapshotRef,
+        wakeRef,
+        settings,
+        onSeekBeat: () => {},
+      }),
+    );
+  };
+
+  try {
+    await act(async () => {
+      root.render(renderAt(0));
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+
+    const getChordByNoteId = (noteId) =>
+      container.querySelectorAll('.sheet-chord-group').find((g) =>
+        (g.getAttribute('data-note-ids') || '').split(' ').includes(noteId),
+      );
+    const getBadgeText = (noteId) =>
+      getChordByNoteId(noteId)?.querySelector('.sheet-chord-badge')?.textContent ?? '';
+    const getAccText = (noteId) =>
+      container
+        .querySelectorAll('.sheet-note-seg')
+        .find((s) => s.getAttribute('data-note-id') === noteId)
+        ?.querySelector('.sheet-note-accidental')?.textContent ?? '';
+
+    // Bar 5 RH (n24, n25, n27, n28) = D5, D5, A5, A5; Bar 6 RH (n30) = D5 tied; Bar 6 LH (n31) = F3
+    assert.equal(getBadgeText('n24'), 'D5');
+    assert.equal(getBadgeText('n25'), 'D5');
+    assert.equal(getBadgeText('n27'), 'A5');
+    assert.equal(getBadgeText('n28'), 'A5');
+    assert.equal(getBadgeText('n30'), 'D5');
+    assert.equal(getBadgeText('n31'), 'F3');
+    // Bar 6 RH n30 (2.5 beats in 6/8) must split into 2 tied segments (n30__0 -> n30__1)
+    const n30Segs = container
+      .querySelectorAll('.sheet-note-seg')
+      .filter((s) => s.getAttribute('data-note-id') === 'n30');
+    assert.equal(n30Segs.length, 2, `Expected Bar 6 D5 (n30) to split into 2 tied segments, got ${n30Segs.length}`);
+
+    // Bar 7 RH (n33..35, n37..39) = C5, B4, A4, C5, B4, A4; Bar 8 RH (n41) = B4
+    assert.deepEqual(
+      ['n33', 'n34', 'n35', 'n37', 'n38', 'n39'].map(getBadgeText),
+      ['C5', 'B4', 'A4', 'C5', 'B4', 'A4'],
+    );
+    assert.equal(getBadgeText('n41'), 'B4');
+
+    // Bar 5 LH (n23, n26) and Bar 5 RH (n25, n28) must NOT be beamed (flags rendered instead)
+    for (const id of ['n23', 'n26', 'n25', 'n28']) {
+      const chord = getChordByNoteId(id);
+      assert.ok(chord?.querySelector('.sheet-chord-flag'), `Expected standalone flag on ${id} in Bar 5`);
+    }
+    // Bar 7 RH (n33..35 & n37..39) must be beamed in 2 groups of 3 (no standalone flags)
+    for (const id of ['n33', 'n34', 'n35', 'n37', 'n38', 'n39']) {
+      const chord = getChordByNoteId(id);
+      assert.equal(chord?.querySelector('.sheet-chord-flag'), null, `Expected ${id} in Bar 7 to be beamed`);
+    }
+
+    // Check Bar 7 SVG beams count: Bar 7 beat 18..21 occupies x=24+18*116..24+21*116 = 2112..2460
+    const beamLines = container.querySelectorAll('svg line').filter((ln) => ln.getAttribute('stroke-width') === '3.8');
+    const bar7RhBeams = beamLines.filter((ln) => {
+      const x1 = Number(ln.getAttribute('x1'));
+      const y1 = Number(ln.getAttribute('y1'));
+      return x1 >= 2090 && x1 <= 2480 && y1 < 130;
+    });
+    assert.equal(bar7RhBeams.length, 2, `Expected 2 separate 3-note RH beams in Bar 7, got ${bar7RhBeams.length}`);
+
+    // Scroll to Bar 31 (beat 90) so Bar 31 is inside the virtualized SVG window
+    const vp = container.querySelector('.sheet-scroll-viewport');
+    vp.clientWidth = 1280;
+    vp.scrollWidth = 24000;
+    await act(async () => {
+      root.render(renderAt(90));
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+    assert.equal(getBadgeText('n150'), 'F♯4');
+    assert.equal(getBadgeText('n151'), 'E♯4');
+    assert.equal(getBadgeText('n152'), 'F♯4');
+    assert.equal(getBadgeText('n153'), 'B4');
+    assert.equal(getAccText('n150'), '♯', 'Bar 31 first F#4 must display sharp');
+    assert.equal(getAccText('n151'), '♯', 'Bar 31 E#4 must display sharp');
+    assert.equal(getAccText('n152'), '', 'Bar 31 second F#4 must suppress redundant sharp');
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
     container.parentNode?.removeChild(container);
   }
 });

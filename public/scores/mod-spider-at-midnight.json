@@ -1,5 +1,4 @@
-{"preview":{"id":"mod-spider-at-midnight","startSec":15,"endSec":57.5,"totalSec":78.75,"beatsPerMeasure":3,"startBeat":36,"endBeat":138,"pickupBeats":0,"minMidi":43,"maxMidi":83,"notes":"AAAUFBQ8ABUUFDwAFBQUFBQUAHkUFBQ8FBQUPRQUFBQUFDwAPRQUFBQUFDwAPBQVFDwUFBQAPBQUFTwUFBQ8FBQUFBUUPAA8AAAUFBQ9AAAUFBQ8AAAUFBQ8AD0APAAUFBQAKBQAFBQUACkUACgUACgUADw9ACgUACgUADw8ABUUFAAUFBQAeAAUFRQAKBQAFBQUACgUACgUACkUADw8ABQUFD0AFBQUAHBwcHBAcHBwsECwsLCwsLCAsEBAQHBgQEBwoKCgsLCwsICAcHBwcHBwIFBwYEBgcKCgoJDwYEBAcGBAQHCgoKCwsLCwgIAAAHBwcHBAQLCwsLCAgLCwsPCA8MDwQLCwsECwsECwsLBAsLBAsLBAsLBAsEBAsLBAsLBAsECAsLCwgPDw8MDwQLCwsECwsECwsLBAsLBAsLBAsLBAsEAAcHBwcEBwcHCwHxISEhkfEhISGR8SEhISEhIsLBISEh8SEhIfEhISEhISLB8fEhISEhISHx8fEhISHxISEh8fEhISHxISEh8SEhISEhIsHx8sLBISEh8sLBISEh8sLBISEh8fHx8fEhISEhIZEhISEhISGRISGRISGRISLBISGRISGRISKBISEhISEhISEiwsEhISEhIZEhISEhISGRISGRISGRISLBIfEhISGR8SEhIZMk1MSk0wTEpITC9KSEdKSEctRTIxMjU5ODk+QUBBRUNBQDk8Pj0+QUA+Oz5APDs8PkA/QENFMjEyNTk4OT5BQEFFQ0FANzw3Oz49PkA5PEA/QEE5PUJBQkU8QDRMLUVERTRHRy1IR0g0SkotTEw0UVEtTDQtTU01UVEtTDQtTEpINkxKSDRMLUVERTRHRy1IR0g0SkotTEw0UVEtTDQyTUxKTTBMSkhM","chords":[[56,"Am"],[120,"G"]]},
-
+{"preview":{"id":"mod-spider-at-midnight","startSec":15,"endSec":57.5,"totalSec":78.75,"beatsPerMeasure":3,"startBeat":36,"endBeat":138,"pickupBeats":0,"minMidi":43,"maxMidi":83,"notes":"AAAUFBQ8ABUUFDwAFBQUFBQUAHkUFBQ8FBQUPRQUFBQUFDwAPRQUFBQUFDwAPBQVFDwUFBQAPBQUFTwUFBQ8FBQUFBUUPAA8AAAUFBQ9AAAUFBQ8AAAUFBQ8AD0APAAUFBQAKBQAFBQUACkUACgUACgUADw9ACgUACgUADw8ABUUFAAUFBQAeAAUFRQAKBQAFBQUACgUACgUACkUADw8ABQUFD0AFBQUAHBwcHBAcHBwsECwsLCwsLCAsEBAQHBgQEBwoKCgsLCwsICAcHBwcHBwIFBwYEBgcKCgoJDwYEBAcGBAQHCgoKCwsLCwgIAAAHBwcHBAQLCwsLCAgLCwsPCA8MDwQLCwsECwsECwsLBAsLBAsLBAsLBAsEBAsLBAsLAAcACAsLCwgPDw8MDwQLCwsECwsECwsLBAsLBAsLBAsLBAsEAAcHBwcEBwcHCwHxISEhkfEhISGR8SEhISEhIsLBISEh8SEhIfEhISEhISLB8fEhISEhISHx8fEhISHxISEh8fEhISHxISEh8SEhISEhIsHx8sLBISEh8sLBISEh8sLBISEh8fHx8fEhISEhIZEhISEhISGRISGRISGRISLBISGRISGRISKBISEhISEhISEiwsEhISEhIZEhISEhISGRISGRISGRISLBIfEhISGR8SEhIZMk1MSk0wTEpITC9KSEdKSEctRTIxMjU5ODk+QUBBRUNBQDk8Pj0+QUA+Oz5APDs8PkA/QENFMjEyNTk4OT5BQEFFQ0FANzw3Oz49PkA5PEA/QEE5PUJBQkc8QDRMLUVERTRHRy1IR0g0SkotTEw0UVEtTDQtSko1UVEtSjUtSEdFNkhHRTRHLUVERTRHRy1IR0g0SkotTEw0UVEtTDQyTUxKTTBMSkhM","chords":[[56,"Am"],[120,"G"]]},
   "totalBeats": 189,
   "pickupBeats": 0,
   "notes": [
@@ -222,21 +221,21 @@
     },
     {
       "id": "n24",
-      "midi": 77,
+      "midi": 74,
       "startBeat": 12,
       "durationBeats": 1,
       "velocity": 0.74,
       "hand": "right",
-      "finger": 3
+      "finger": 2
     },
     {
       "id": "n25",
-      "midi": 77,
+      "midi": 74,
       "startBeat": 13,
       "durationBeats": 0.5,
       "velocity": 0.68,
       "hand": "right",
-      "finger": 3
+      "finger": 2
     },
     {
       "id": "n26",
@@ -270,25 +269,25 @@
       "midi": 45,
       "startBeat": 15,
       "durationBeats": 0.5,
-      "velocity": 0.54,
+      "velocity": 0.4,
       "hand": "left",
       "finger": 5
     },
     {
       "id": "n30",
-      "midi": 76,
+      "midi": 74,
       "startBeat": 15,
       "durationBeats": 2.5,
-      "velocity": 0.714,
+      "velocity": 0.48,
       "hand": "right",
-      "finger": 3
+      "finger": 2
     },
     {
       "id": "n31",
-      "midi": 52,
+      "midi": 53,
       "startBeat": 16.5,
       "durationBeats": 0.5,
-      "velocity": 0.48,
+      "velocity": 0.38,
       "hand": "left",
       "finger": 1
     },
@@ -303,7 +302,7 @@
     },
     {
       "id": "n33",
-      "midi": 76,
+      "midi": 72,
       "startBeat": 18,
       "durationBeats": 0.5,
       "velocity": 0.825,
@@ -312,7 +311,7 @@
     },
     {
       "id": "n34",
-      "midi": 74,
+      "midi": 71,
       "startBeat": 18.5,
       "durationBeats": 0.5,
       "velocity": 0.816,
@@ -321,7 +320,7 @@
     },
     {
       "id": "n35",
-      "midi": 72,
+      "midi": 69,
       "startBeat": 19,
       "durationBeats": 0.5,
       "velocity": 0.847,
@@ -340,7 +339,7 @@
     },
     {
       "id": "n37",
-      "midi": 76,
+      "midi": 72,
       "startBeat": 19.5,
       "durationBeats": 0.5,
       "velocity": 0.888,
@@ -349,7 +348,7 @@
     },
     {
       "id": "n38",
-      "midi": 74,
+      "midi": 71,
       "startBeat": 20,
       "durationBeats": 0.5,
       "velocity": 0.888,
@@ -358,7 +357,7 @@
     },
     {
       "id": "n39",
-      "midi": 72,
+      "midi": 69,
       "startBeat": 20.5,
       "durationBeats": 0.5,
       "velocity": 0.919,
@@ -376,12 +375,12 @@
     },
     {
       "id": "n41",
-      "midi": 76,
+      "midi": 71,
       "startBeat": 21,
       "durationBeats": 3,
       "velocity": 0.95,
       "hand": "right",
-      "finger": 3
+      "finger": 2
     },
     {
       "id": "n42",
@@ -1397,12 +1396,12 @@
     },
     {
       "id": "n153",
-      "midi": 69,
+      "midi": 71,
       "startBeat": 91.5,
       "durationBeats": 1.5,
       "velocity": 0.87,
       "hand": "right",
-      "finger": 4
+      "finger": 5
     },
     {
       "id": "n154",
@@ -1660,21 +1659,21 @@
     },
     {
       "id": "n182",
-      "midi": 77,
+      "midi": 74,
       "startBeat": 108,
       "durationBeats": 1,
       "velocity": 0.74,
       "hand": "right",
-      "finger": 3
+      "finger": 2
     },
     {
       "id": "n183",
-      "midi": 77,
+      "midi": 74,
       "startBeat": 109,
       "durationBeats": 0.5,
       "velocity": 0.68,
       "hand": "right",
-      "finger": 3
+      "finger": 2
     },
     {
       "id": "n184",
@@ -1708,25 +1707,25 @@
       "midi": 45,
       "startBeat": 111,
       "durationBeats": 0.5,
-      "velocity": 0.54,
+      "velocity": 0.4,
       "hand": "left",
       "finger": 5
     },
     {
       "id": "n188",
-      "midi": 76,
+      "midi": 74,
       "startBeat": 111,
       "durationBeats": 2.5,
-      "velocity": 0.714,
+      "velocity": 0.48,
       "hand": "right",
-      "finger": 3
+      "finger": 2
     },
     {
       "id": "n189",
-      "midi": 52,
+      "midi": 53,
       "startBeat": 112.5,
       "durationBeats": 0.5,
-      "velocity": 0.48,
+      "velocity": 0.38,
       "hand": "left",
       "finger": 1
     },
@@ -1741,7 +1740,7 @@
     },
     {
       "id": "n191",
-      "midi": 76,
+      "midi": 72,
       "startBeat": 114,
       "durationBeats": 0.5,
       "velocity": 0.825,
@@ -1750,7 +1749,7 @@
     },
     {
       "id": "n192",
-      "midi": 74,
+      "midi": 71,
       "startBeat": 114.5,
       "durationBeats": 0.5,
       "velocity": 0.816,
@@ -1759,7 +1758,7 @@
     },
     {
       "id": "n193",
-      "midi": 72,
+      "midi": 69,
       "startBeat": 115,
       "durationBeats": 0.5,
       "velocity": 0.847,
@@ -1778,7 +1777,7 @@
     },
     {
       "id": "n195",
-      "midi": 76,
+      "midi": 72,
       "startBeat": 115.5,
       "durationBeats": 0.5,
       "velocity": 0.888,
@@ -1787,7 +1786,7 @@
     },
     {
       "id": "n196",
-      "midi": 74,
+      "midi": 71,
       "startBeat": 116,
       "durationBeats": 0.5,
       "velocity": 0.888,
@@ -1796,7 +1795,7 @@
     },
     {
       "id": "n197",
-      "midi": 72,
+      "midi": 69,
       "startBeat": 116.5,
       "durationBeats": 0.5,
       "velocity": 0.919,
@@ -1814,12 +1813,12 @@
     },
     {
       "id": "n199",
-      "midi": 76,
+      "midi": 71,
       "startBeat": 117,
       "durationBeats": 3,
       "velocity": 0.95,
       "hand": "right",
-      "finger": 3
+      "finger": 2
     },
     {
       "id": "n200",
@@ -2901,6 +2900,10 @@
       "marking": "mf"
     },
     {
+      "beat": 15,
+      "marking": "p"
+    },
+    {
       "beat": 21,
       "marking": "ff"
     },
@@ -2979,6 +2982,10 @@
     {
       "beat": 96,
       "marking": "mf"
+    },
+    {
+      "beat": 111,
+      "marking": "p"
     },
     {
       "beat": 117,

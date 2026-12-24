@@ -270,6 +270,8 @@ export function getMovableDoRootPc(keySignature?: KeySignature): number {
   return keySignature.mode === 'minor' ? positiveMod(tonicPc + 3, 12) : tonicPc;
 }
 
+const LETTER_NAMES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
+
 /**
  * Formats the per-note badge label shown on waterfall notes, translucent hands,
  * and sheet music according to the active `NoteBadgeMode` and solfège system.
@@ -280,6 +282,7 @@ export function formatNoteBadgeText(
   mode: NoteBadgeMode,
   keySignature?: KeySignature,
   solfegeSystem: 'fixed' | 'movable' = 'fixed',
+  explicitAccidental?: 'sharp' | 'flat' | 'natural',
 ): string {
   const preferFlats = (keySignature?.sharps ?? 0) < 0;
   const rootPc =
@@ -291,10 +294,21 @@ export function formatNoteBadgeText(
       return String(finger);
     case 'solfege':
       return midiToSolfegeDisplay(midi - rootPc, preferFlats);
-    case 'note':
+    case 'note': {
+      if (explicitAccidental) {
+        const alteration =
+          explicitAccidental === 'sharp' ? 1 : explicitAccidental === 'flat' ? -1 : 0;
+        const spelling = findSpellingByAlteration(Math.round(midi), alteration);
+        if (spelling) {
+          const acc =
+            spelling.alteration === 1 ? '♯' : spelling.alteration === -1 ? '♭' : '';
+          return `${LETTER_NAMES[spelling.letterIndex]}${acc}${spelling.octave}`;
+        }
+      }
       return midiToNoteName(midi, preferFlats)
         .replace(/#/g, '♯')
         .replace(/b/g, '♭');
+    }
     case 'jianpu':
       return midiToJianpu(midi - rootPc, preferFlats);
     case 'none':

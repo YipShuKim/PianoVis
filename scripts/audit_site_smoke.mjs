@@ -2611,7 +2611,7 @@ async function runWholeSiteChecks(opts) {
             const player = await waitForLivePlayer(cdp);
             await ensurePaused(cdp);
 
-            await clickElementCenter(cdp, `document.querySelector('.hud-right .btn-icon:last-child')`);
+            await clickElementCenter(cdp, `document.querySelector('.hud-right > .btn-icon:last-child')`);
             const settingsInfo = await cdp.waitFor(
               `() => {
                 const drawer = document.querySelector('.settings-drawer:not(.song-info-drawer).open');
@@ -2817,7 +2817,7 @@ async function runWholeSiteChecks(opts) {
               await cdp.send('Page.navigate', { url: `${baseUrl}/song/k-ge-zhi-wang` });
               await waitForLivePlayer(cdp);
               await sleep(600);
-              await clickElementCenter(cdp, `document.querySelector('.hud-right .btn-icon:last-child')`);
+              await clickElementCenter(cdp, `document.querySelector('.hud-right > .btn-icon:last-child')`);
               await cdp.waitFor(
                 `() => !!document.querySelector('.settings-drawer:not(.song-info-drawer).open')`,
                 WAIT_TIMEOUT_MS,

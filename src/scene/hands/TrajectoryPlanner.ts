@@ -9,14 +9,14 @@ import {
   HAND_SCALE, IDLE_YIELD_PALM_SEPARATION_X, KEY_MAX_X, KEY_MIN_X, MAX_COLLISION_YAW_RAD, MAX_PALM_SPREAD_X,
   MAX_PUSH_REACH_OFFSET_X, MIN_PALM_SEPARATION_X, PALM_BASE_PITCH, PALM_BASE_ROLL, PALM_BASE_Y_OFFSET,
   PALM_BASE_Z_OFFSET, PALM_CLEARANCE_MARGIN, PALM_FINGER_OFFSET_WEIGHT, PALM_MIN_Y_OFFSET, REACH_MAX, REACH_MIN,
-  SIDE_CLIP_RZ, WIDE_ARCH_DROP_Y, WIDE_BLACK_SPAN_KEYS, WIDE_MID_PINKY_BIAS, WIDE_MID_TRIGGER_KEYS,
+  SIDE_CLIP_RZ, WHITE_STRIKE_Z_OFFSET, WIDE_ARCH_DROP_Y, WIDE_BLACK_SPAN_KEYS, WIDE_MID_PINKY_BIAS, WIDE_MID_TRIGGER_KEYS,
   WIDE_MID_W_MID, WIDE_MID_W_OLD, WIDE_SHIFT_Z, WIDE_SPAN_RANGE, WIDE_SPAN_START, WIDE_SPREAD_GAIN,
   getCachedKeySpecPure,
 } from './handConstants';
 import {
-  clampNumber, computePalmUndersideDeficit, computePureSplayConeInterval, computeSafeActiveYMax, eulerYXZToQuat,
-  evaluateTwoHand3DClearance, lerpNumber, makeZeroHandChains, populateCorridorWorldChains, searchActiveYawCone,
-  smoothstepNumber,
+  checkBlackKeySideClip, clampNumber, computePalmUndersideDeficit, computePureSplayConeInterval, computeSafeActiveYMax, eulerYXZToQuat,
+  evaluateTwoHand3DClearance, invertUnitQuat, lerpNumber, makeZeroHandChains, populateCorridorWorldChains, searchActiveYawCone,
+  smoothstepNumber, solveCorridorFingerAtWorld, worldToLocalAligned,
 } from './handIK';
 import type {
   AxisBounds, FeasibleCorridorKnot, FingerBoneSpec, HandCorridorBox, HandPose, HandRig, PlannedNote,
@@ -315,7 +315,10 @@ const scratchYawSearchOut: SplayConeSearchResult = { loX: 0, hiX: 0, spreadX: 1,
 const scratchChainL = makeZeroHandChains();
 const scratchChainR = makeZeroHandChains();
 const scratchQuat = { x: 0, y: 0, z: 0, w: 1 };
+const scratchInvQuat = { x: 0, y: 0, z: 0, w: 1 };
 const scratchTargetLocal = { x: 0, y: 0, z: 0 };
+const scratchLocalOut = { x: 0, y: 0, z: 0 };
+const scratchTipWorld = { x: 0, y: 0, z: 0 };
 const scratchCheckLPalm = { x: 0, y: 0, z: 0 };
 const scratchCheckRPalm = { x: 0, y: 0, z: 0 };
 const scratchCheckLEuler = { pitch: 0, yaw: 0, roll: 0 };
@@ -1236,6 +1239,219 @@ function optimizeLockedSpanPositions(
   }
 }
 
+function calmSandwichedBlackPlaneZ(
+  hand: Hand, knots: readonly FeasibleCorridorKnot[], boxes: HandCorridorBox[], segRegimes: readonly TrajectoryRegime[],
+  knotAnchored: Uint8Array, pFlat: Float64Array, nKnots: number, bothHandsPresent: boolean,
+): void {
+  const sign: 1 | -1 = hand === 'right' ? 1 : -1;
+  const specs = DEFAULT_HAND_FINGER_SPECS[hand];
+  const baseZ = KEY_FRONT_Z + PALM_BASE_Z_OFFSET;
+  const floorY = WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET;
+
+  for (let gStart = 0; gStart < nKnots - 1; ) {
+    if (segRegimes[gStart] !== 'SUSTAIN_LOCK') { gStart++; continue; }
+    const startNotes = boxes[gStart].activeNotes;
+    const zCur = pFlat[gStart * 8 + 2];
+    const xCur = pFlat[gStart * 8];
+    let gEnd = gStart;
+    while (
+      gEnd + 1 < nKnots &&
+      segRegimes[gEnd] === 'SUSTAIN_LOCK' &&
+      Math.abs(pFlat[(gEnd + 1) * 8] - xCur) < 1e-6 &&
+      Math.abs(pFlat[(gEnd + 1) * 8 + 2] - zCur) < 1e-6
+    ) {
+      gEnd++;
+    }
+    if (startNotes.length === 1) {
+      const n = startNotes[0];
+      const f = n.finger;
+      const kSpec = getCachedKeySpecPure(n.midi);
+      const pc = ((n.midi % 12) + 12) % 12;
+      const wideInNarrowAlley = (pc === 2 || pc === 7 || pc === 9) && f >= 2 && f <= 4;
+      if (!kSpec.isBlack && f >= 2 && f <= 5 && !wideInNarrowAlley) {
+        let spanEnd = gEnd;
+        while (
+          spanEnd + 1 < nKnots &&
+          boxes[spanEnd + 1].activeNotes.length === 1 &&
+          boxes[spanEnd + 1].activeNotes[0].id === n.id &&
+          boxes[spanEnd + 1].activeNotes[0].finger === f
+        ) {
+          spanEnd++;
+        }
+        let pIdx = gStart - 1;
+        while (pIdx >= 0 && boxes[pIdx].activeNotes.length === 0) pIdx--;
+        let nIdx = spanEnd + 1;
+        while (nIdx < nKnots && boxes[nIdx].activeNotes.length === 0) nIdx++;
+        if (
+          pIdx >= 0 && nIdx < nKnots &&
+          knots[gStart].timeSec - knots[pIdx].timeSec <= 0.65 &&
+          knots[nIdx].timeSec - knots[spanEnd].timeSec <= 0.65 &&
+          hasBlackNote(boxes[pIdx].activeNotes) &&
+          hasBlackNote(boxes[nIdx].activeNotes)
+        ) {
+          const zPrev = pFlat[pIdx * 8 + 2];
+          const zNext = pFlat[nIdx * 8 + 2];
+          if (zPrev < zCur - 0.20 && zNext < zCur - 0.20) {
+            let zLo = -Infinity, zHi = Infinity;
+            let sameSingleNote = true;
+            for (let j = gStart; j <= spanEnd; j++) {
+              const bx = boxes[j];
+              if (bx.activeNotes.length !== 1 || bx.activeNotes[0].id !== n.id || bx.activeNotes[0].finger !== f) {
+                sameSingleNote = false; break;
+              }
+              zLo = Math.max(zLo, bx.z[0]);
+              zHi = Math.min(zHi, bx.z[1]);
+            }
+            if (sameSingleNote && zLo + 0.02 <= zHi) {
+              const targetZ = clampNumber(Math.max(zPrev, zNext), zLo + 0.02, zHi);
+              if (targetZ < zCur - 0.08 && targetZ >= zLo - 1e-4 && targetZ <= zHi + 1e-4) {
+                const blackLiftY =
+                  clampNumber((Math.max(0, baseZ - targetZ) - BLACK_LIFT_SHIFT_MIN) / BLACK_LIFT_SHIFT_SPAN, 0, 1) *
+                  BLACK_KEY_HEIGHT * BLACK_LIFT_Y_FACTOR;
+                const basePrefY = WHITE_KEY_TOP_Y + PALM_BASE_Y_OFFSET + blackLiftY;
+                const strikeY = WHITE_KEY_TOP_Y - 0.085 + ACTIVE_TIP_Y_PAD[f];
+                const baseZTip = KEY_FRONT_Z + WHITE_STRIKE_Z_OFFSET[f];
+                const fSpec = specs[f];
+                const totalL = fSpec.lengths[0] + fSpec.lengths[1] + fSpec.lengths[2];
+                const targetYs = new Float64Array(spanEnd - gStart + 1);
+                const ownChains = hand === 'left' ? scratchChainL : scratchChainR;
+                let safe = true;
+
+                for (let j = gStart; j <= spanEnd; j++) {
+                  const off = j * 8;
+                  const bx = boxes[j];
+                  const px = pFlat[off];
+                  const spr = pFlat[off + 3];
+                  const yaw = pFlat[off + 4];
+                  const pitch = pFlat[off + 5];
+                  const roll = pFlat[off + 6];
+                  eulerYXZToQuat(pitch, yaw, roll, scratchQuat);
+                  invertUnitQuat(scratchQuat, scratchInvQuat);
+                  scratchTargetLocal.x = px; scratchTargetLocal.y = basePrefY; scratchTargetLocal.z = targetZ;
+                  const underDef = computePalmUndersideDeficit(sign, scratchQuat, scratchTargetLocal, spr, PALM_CLEARANCE_MARGIN * 0.82);
+                  const yMax = computeSafeActiveYMax(hand, bx.activeNotes, px, targetZ, spr, yaw);
+                  const minY = Math.max(floorY, basePrefY + underDef);
+                  if (minY > yMax + 1e-4 || minY > WHITE_KEY_TOP_Y + 1.15) { safe = false; break; }
+                  const targetY = minY;
+                  const cone = computePureSplayConeInterval(hand, bx.activeNotes, spr, yaw, targetZ, targetY, scratchConeOut);
+                  if (cone.loX > cone.hiX || px < cone.loX - 1e-3 || px > cone.hiX + 1e-3) { safe = false; break; }
+
+                  scratchTargetLocal.y = targetY;
+                  const invScaleX = 1 / (HAND_SCALE * spr);
+                  scratchTipWorld.x = kSpec.x; scratchTipWorld.y = strikeY; scratchTipWorld.z = baseZTip;
+                  worldToLocalAligned(scratchTipWorld, scratchTargetLocal, scratchInvQuat, invScaleX, scratchLocalOut);
+                  const dxL = scratchLocalOut.x - fSpec.j0Aligned.x;
+                  const dyL = scratchLocalOut.y - fSpec.j0Aligned.y;
+                  const dzL = scratchLocalOut.z - fSpec.j0Aligned.z;
+                  const latSq = dxL * dxL + dyL * dyL;
+                  const maxD = Math.sqrt(Math.max(0, (totalL * 0.985) ** 2 - latSq));
+                  const minComf = Math.sqrt(Math.max(0, (totalL * 0.72) ** 2 - latSq));
+                  const curD = -dzL;
+                  const desD = curD > maxD ? maxD : curD < minComf ? Math.min(maxD, minComf) : curD;
+                  const shiftZ = clampNumber((curD - desD) * HAND_SCALE, KEY_BACK_Z + 0.24 - baseZTip, KEY_FRONT_Z - 0.05 - baseZTip);
+                  solveCorridorFingerAtWorld(specs, ownChains, scratchTargetLocal, scratchQuat, scratchInvQuat, spr, invScaleX, sign, f - 1, kSpec.x, strikeY, baseZTip + shiftZ, true);
+                  const ch = ownChains[f - 1];
+                  if (checkBlackKeySideClip(ch.tipWorld, ch.j2World, ch.j1World, f) > 0.010) { safe = false; break; }
+
+                  if (bothHandsPresent) {
+                    const oBx = otherKnotBox(knots[j], hand);
+                    const testBx: HandCorridorBox = {
+                      ...bx, preferredX: px, preferredY: targetY, preferredZ: targetZ,
+                      preferredSpreadX: spr, preferredYaw: yaw, preferredPitch: pitch, preferredRoll: roll,
+                    };
+                    const hit = hand === 'left' ? evalPairClearance(testBx, oBx) : evalPairClearance(oBx, testBx);
+                    if (hit.worstPen > 0.003) { safe = false; break; }
+                  }
+                  targetYs[j - gStart] = targetY;
+                }
+
+                const nextRegAfterSpan = spanEnd + 1 < nKnots - 1 ? segRegimes[spanEnd + 1] : 'END_TAIL';
+                const hasAnchoredRelease =
+                  spanEnd + 1 < nKnots &&
+                  segRegimes[spanEnd] === 'SUSTAIN_LOCK' &&
+                  boxes[spanEnd + 1].activeNotes.length === 0 &&
+                  (nextRegAfterSpan === 'ACTIVE_TRANSITION' || nextRegAfterSpan === 'IDLE_PARK' || nextRegAfterSpan === 'END_TAIL');
+                if (safe && hasAnchoredRelease && bothHandsPresent) {
+                  const relIdx = spanEnd + 1;
+                  const bxRel = boxes[relIdx];
+                  const relY = targetYs[spanEnd - gStart];
+                  const oBx = otherKnotBox(knots[relIdx], hand);
+                  const origBx: HandCorridorBox = {
+                    ...bxRel, preferredX: pFlat[relIdx * 8], preferredY: pFlat[relIdx * 8 + 1], preferredZ: pFlat[relIdx * 8 + 2],
+                    preferredSpreadX: pFlat[relIdx * 8 + 3], preferredYaw: pFlat[relIdx * 8 + 4], preferredPitch: pFlat[relIdx * 8 + 5], preferredRoll: pFlat[relIdx * 8 + 6],
+                  };
+                  const origPen = (hand === 'left' ? evalPairClearance(origBx, oBx) : evalPairClearance(oBx, origBx)).worstPen;
+                  const testBx: HandCorridorBox = { ...origBx, preferredY: relY, preferredZ: targetZ };
+                  const newPen = (hand === 'left' ? evalPairClearance(testBx, oBx) : evalPairClearance(oBx, testBx)).worstPen;
+                  if (newPen > Math.max(0.003, origPen + 0.001)) safe = false;
+                }
+
+                if (safe) {
+                  for (let j = gStart; j <= spanEnd; j++) {
+                    const off = j * 8;
+                    const ty = targetYs[j - gStart];
+                    pFlat[off + 1] = ty;
+                    pFlat[off + 2] = targetZ;
+                    boxes[j].preferredY = ty;
+                    boxes[j].preferredZ = targetZ;
+                    boxes[j].y = expandBounds(boxes[j].y, ty);
+                    boxes[j].z = expandBounds(boxes[j].z, targetZ);
+                  }
+                  if (hasAnchoredRelease) {
+                    const relIdx = spanEnd + 1;
+                    const relY = targetYs[spanEnd - gStart];
+                    pFlat[relIdx * 8 + 1] = relY;
+                    pFlat[relIdx * 8 + 2] = targetZ;
+                    boxes[relIdx].preferredY = relY;
+                    boxes[relIdx].preferredZ = targetZ;
+                    boxes[relIdx].y = expandBounds(boxes[relIdx].y, relY);
+                    boxes[relIdx].z = expandBounds(boxes[relIdx].z, targetZ);
+                  }
+                  const interpGap = (aIdx: number, bIdx: number) => {
+                    if (bIdx - aIdx <= 1) return;
+                    const tA = knots[aIdx].timeSec, tB = knots[bIdx].timeSec;
+                    const yA = pFlat[aIdx * 8 + 1], yB = pFlat[bIdx * 8 + 1];
+                    const zA = pFlat[aIdx * 8 + 2], zB = pFlat[bIdx * 8 + 2];
+                    const spanT = Math.max(1e-4, tB - tA);
+                    for (let k = aIdx + 1; k < bIdx; k++) {
+                      const bxK = boxes[k];
+                      if (bxK.activeNotes.length > 0 || knotAnchored[k] || bxK.regime === 'END_TAIL' || bxK.regime === 'IDLE_PARK') continue;
+                      const alpha = clampNumber((knots[k].timeSec - tA) / spanT, 0, 1);
+                      const ny = lerpNumber(yA, yB, alpha);
+                      const nz = lerpNumber(zA, zB, alpha);
+                      if (bothHandsPresent) {
+                        const oBx = otherKnotBox(knots[k], hand);
+                        const origBx: HandCorridorBox = {
+                          ...bxK, preferredX: pFlat[k * 8], preferredY: pFlat[k * 8 + 1], preferredZ: pFlat[k * 8 + 2],
+                          preferredSpreadX: pFlat[k * 8 + 3], preferredYaw: pFlat[k * 8 + 4], preferredPitch: pFlat[k * 8 + 5], preferredRoll: pFlat[k * 8 + 6],
+                        };
+                        const origPen = (hand === 'left' ? evalPairClearance(origBx, oBx) : evalPairClearance(oBx, origBx)).worstPen;
+                        const testBx: HandCorridorBox = { ...origBx, preferredY: ny, preferredZ: nz };
+                        const newPen = (hand === 'left' ? evalPairClearance(testBx, oBx) : evalPairClearance(oBx, testBx)).worstPen;
+                        if (newPen > Math.max(0.003, origPen + 0.001)) continue;
+                      }
+                      pFlat[k * 8 + 1] = ny;
+                      pFlat[k * 8 + 2] = nz;
+                      bxK.preferredY = ny;
+                      bxK.preferredZ = nz;
+                      bxK.y = expandBounds(bxK.y, ny);
+                      bxK.z = expandBounds(bxK.z, nz);
+                    }
+                  };
+                  interpGap(pIdx, gStart);
+                  interpGap(hasAnchoredRelease ? spanEnd + 1 : spanEnd, nIdx);
+                  gEnd = spanEnd;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    gStart = gEnd + 1;
+  }
+}
+
 function smoothLockedTrailingSlivers(
   knots: readonly FeasibleCorridorKnot[], boxes: HandCorridorBox[], segRegimes: readonly TrajectoryRegime[], pFlat: Float64Array, nKnots: number,
 ): void {
@@ -1453,6 +1669,7 @@ function buildOptimizedHandSegments(
   anchorSustainEndKnots(boxes, segRegimes, splinePFlat, nKnots);
   guardBlackToWhiteSubReleaseZ(boxes, segRegimes, segHasActive, splinePFlat, nKnots);
   optimizeLockedSpanPositions(hand, knots, boxes, segRegimes, segHasActive, splinePFlat, nKnots, bothHandsPresent);
+  calmSandwichedBlackPlaneZ(hand, knots, boxes, segRegimes, splineAnchored, splinePFlat, nKnots, bothHandsPresent);
   smoothLockedTrailingSlivers(knots, boxes, segRegimes, splinePFlat, nKnots);
   relaxCorridorKnots(hand, knots, boxes, splineAnchored, splinePFlat, nKnots, bothHandsPresent);
   alignMicroArpeggioSlivers(hand, knots, boxes, segRegimes, segHasActive, splineAnchored, splinePFlat, nKnots, bothHandsPresent);
@@ -1583,10 +1800,11 @@ function assembleHandSegmentsTop(
     const p0 = pArr[i];
     const p1 = pArr[i + 1];
     const reg = segRegimes[i];
+    const soloPinky = boxes[i].activeNotes.length === 1 && boxes[i].activeNotes[0].finger === 5;
     if (p0 === p1) {
       segments.push({
         startBeat: k0.beat, endBeat: k1.beat, startSec: k0.timeSec, endSec: k1.timeSec, regime: reg,
-        p0, p1, v0: ZERO_CHANNEL_CONST, v1: ZERO_CHANNEL_CONST, a0: ZERO_CHANNEL_CONST, a1: ZERO_CHANNEL_CONST,
+        p0, p1, v0: ZERO_CHANNEL_CONST, v1: ZERO_CHANNEL_CONST, a0: ZERO_CHANNEL_CONST, a1: ZERO_CHANNEL_CONST, soloPinky,
       });
       continue;
     }
@@ -1646,7 +1864,7 @@ function assembleHandSegmentsTop(
         setA0(0, 0); setA1(0, 0);
       }
     }
-    segments.push({ startBeat: k0.beat, endBeat: k1.beat, startSec: k0.timeSec, endSec: k1.timeSec, regime: reg, p0, p1, v0, v1, a0, a1 });
+    segments.push({ startBeat: k0.beat, endBeat: k1.beat, startSec: k0.timeSec, endSec: k1.timeSec, regime: reg, p0, p1, v0, v1, a0, a1, soloPinky });
   }
 
   unifyEmptyFlightRuns(segments, knots, boxes, segRegimes);
@@ -2597,7 +2815,7 @@ export class TrajectoryPlanner {
         x = evalCh(0);
       }
       y = evalCh(1);
-      z = evalCh(2, hasActive && !activeHasBlack && seg.p1[2] < seg.p0[2] - 0.14 ? smoothstepNumber(s, 0.90, 1.0) : s);
+      z = evalCh(2, hasActive && !activeHasBlack && !seg.soloPinky && seg.p1[2] < seg.p0[2] - 0.14 ? smoothstepNumber(s, 0.90, 1.0) : s);
       spreadX = clampNumber(evalCh(3), 1.0, MAX_PALM_SPREAD_X);
       yaw = evalCh(4); pitch = evalCh(5); roll = evalCh(6);
       expressGain = clampNumber(lerpNumber(seg.p0[7], seg.p1[7], s), 0, 1);

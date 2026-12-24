@@ -1088,8 +1088,8 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     year: "2023",
     originalLang: "Mandarin",
     catalogOpus: "Album \"Happily, Painfully After\"",
-    detailedIntro: "Dust and Ashes is the lead single from JJ Lin's 2023 album Happily, Painfully After, with lyrics by Xiaohan and music by JJ Lin.\n\nSet entirely on white keys in A minor, the piano version opens with steady left-hand 16th-note arpeggios supporting the right-hand A4-E5-F5-E5-C5 motif. Two verse-chorus waves expand downward into low E1-A1 bass notes, followed by a two-beat breath on C4 before a quiet reprise closes on low A1 and a rolled chord.",
-    practiceTips: ["Keep the opening left-hand 16th-note figures (F3-C4-F4 and G3-B3-D4) light and even so the right-hand line projects clearly.", "Prepare left-hand shifts early when the chorus drops to E1-A1, and change the damper pedal cleanly with each harmony.", "Take a relaxed breath over the two-beat C4 transition before connecting into the final reprise and closing rolled chord."],
+    detailedIntro: "Dust and Ashes is the lead single from JJ Lin's 2023 album Happily, Painfully After, with lyrics by Xiaohan and music by JJ Lin.\n\nSet in the original key of E minor (1♯), the piano version opens with steady left-hand 16th-note arpeggios supporting the right-hand E5-B5-C6-B5-G5 motif. Two verse-chorus waves expand downward into low B1-E2 bass notes, followed by a two-beat breath on G4 before a quiet reprise closes on low E2 and a rolled chord.",
+    practiceTips: ["Keep the opening left-hand 16th-note figures (C4-G4-C5 and D4-F#4-A4) light and even so the right-hand line projects clearly.", "Prepare left-hand shifts early when the chorus drops to B1-E2, and change the damper pedal cleanly with each harmony.", "Take a relaxed breath over the two-beat G4 transition before connecting into the final reprise and closing rolled chord."],
   },
   "pop-famous-fiona-proud-of-you": {
     techniqueFocus: ["White-key legato phrasing and balance", "Clear right-hand melody voicing", "Clean damper-pedal changes"],

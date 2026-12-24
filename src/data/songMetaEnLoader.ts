@@ -136,6 +136,7 @@ const KNOWN_COMPOSER_EN: Readonly<Record<string, string>> = {
   '哈农': 'Charles-Louis Hanon',
   '车尔尼': 'Carl Czerny',
   '布格缪勒': 'Friedrich Burgmüller',
+  '格伦达·奥斯汀': 'Glenda Austin',
   '里姆斯基-科萨科夫': 'Nikolai Rimsky-Korsakov',
   '亨德尔 / 哈尔沃森': 'Handel / Halvorsen',
   '莱翁托维奇': 'Mykola Leontovych',

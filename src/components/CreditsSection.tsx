@@ -218,7 +218,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
       { name: 'lucasnfe/adl-piano-midi', count: 9, stars: 71, url: 'https://github.com/lucasnfe/adl-piano-midi' },
       { name: 'craigsapp/mozart-piano-sonatas', count: 9, stars: 25, url: 'https://github.com/craigsapp/mozart-piano-sonatas' },
       { name: 'quangvu16/Piano-Led', count: 8, stars: 1, url: 'https://github.com/quangvu16/Piano-Led' },
-      { name: 'ypwhs/PianoVis', count: 7, stars: 1, url: REPO_URL },
+      { name: 'ypwhs/PianoVis', count: 8, stars: 1, url: REPO_URL },
       { name: 'craigsapp/beethoven-piano-sonatas', count: 5, stars: 16, url: 'https://github.com/craigsapp/beethoven-piano-sonatas' },
       { name: 'craigsapp/joplin', count: 4, stars: 8, url: 'https://github.com/craigsapp/joplin' },
       { name: 'thewildwestmidis/midis', count: 1, stars: 25, url: 'https://github.com/thewildwestmidis/midis' },

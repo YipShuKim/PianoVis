@@ -630,6 +630,7 @@ function resolveSourceRepo(entry) {
 
   // 3. Explicit multi-category exceptions
   if (id === 'ost-screwbot-factory-world-scales') return 'ypwhs/PianoVis';
+  if (id === 'mod-spider-at-midnight') return 'ypwhs/PianoVis';
   if (id === 'ost-lalaland-someone-in-the-crowd') return 'ypwhs/PianoVis';
   if (id === 'ost-lalaland-mia-sebastian') return 'thewildwestmidis/midis';
   if (id === 'ost-lalaland-another-day-of-sun') return 'mjkaufer/jamnetic-algorhythms';

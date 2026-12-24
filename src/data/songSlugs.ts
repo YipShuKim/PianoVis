@@ -885,6 +885,7 @@ export const SONG_SLUGS: Readonly<Record<string, string>> = {
   "ost-sadness-sorrow": "sadness-and-sorrow",
   "ost-schindlers-list": "theme-from-schindlers-list",
   "ost-screwbot-factory-world-scales": "screwbot-factory-world-scales",
+  "mod-spider-at-midnight": "tarantella-spider-at-midnight",
   "ost-secret-base": "secret-base",
   "ost-secret-garden": "song-from-a-secret-garden",
   "ost-senbonzakura": "senbonzakura",

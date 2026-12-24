@@ -1,0 +1,3040 @@
+{"preview":{"id":"mod-spider-at-midnight","startSec":15,"endSec":57.5,"totalSec":78.75,"beatsPerMeasure":3,"startBeat":36,"endBeat":138,"pickupBeats":0,"minMidi":43,"maxMidi":83,"notes":"AAAUFBQ8ABUUFDwAFBQUFBQUAHkUFBQ8FBQUPRQUFBQUFDwAPRQUFBQUFDwAPBQVFDwUFBQAPBQUFTwUFBQ8FBQUFBUUPAA8AAAUFBQ9AAAUFBQ8AAAUFBQ8AD0APAAUFBQAKBQAFBQUACkUACgUACgUADw9ACgUACgUADw8ABUUFAAUFBQAeAAUFRQAKBQAFBQUACgUACgUACkUADw8ABQUFD0AFBQUAHBwcHBAcHBwsECwsLCwsLCAsEBAQHBgQEBwoKCgsLCwsICAcHBwcHBwIFBwYEBgcKCgoJDwYEBAcGBAQHCgoKCwsLCwgIAAAHBwcHBAQLCwsLCAgLCwsPCA8MDwQLCwsECwsECwsLBAsLBAsLBAsLBAsEBAsLBAsLBAsECAsLCwgPDw8MDwQLCwsECwsECwsLBAsLBAsLBAsLBAsEAAcHBwcEBwcHCwHxISEhkfEhISGR8SEhISEhIsLBISEh8SEhIfEhISEhISLB8fEhISEhISHx8fEhISHxISEh8fEhISHxISEh8SEhISEhIsHx8sLBISEh8sLBISEh8sLBISEh8fHx8fEhISEhIZEhISEhISGRISGRISGRISLBISGRISGRISKBISEhISEhISEiwsEhISEhIZEhISEhISGRISGRISGRISLBIfEhISGR8SEhIZMk1MSk0wTEpITC9KSEdKSEctRTIxMjU5ODk+QUBBRUNBQDk8Pj0+QUA+Oz5APDs8PkA/QENFMjEyNTk4OT5BQEFFQ0FANzw3Oz49PkA5PEA/QEE5PUJBQkU8QDRMLUVERTRHRy1IR0g0SkotTEw0UVEtTDQtTU01UVEtTDQtTEpINkxKSDRMLUVERTRHRy1IR0g0SkotTEw0UVEtTDQyTUxKTTBMSkhM","chords":[[56,"Am"],[120,"G"]]},
+
+  "totalBeats": 189,
+  "pickupBeats": 0,
+  "notes": [
+    {
+      "id": "n0",
+      "midi": 45,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n1",
+      "midi": 69,
+      "startBeat": 0,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n2",
+      "midi": 68,
+      "startBeat": 0.5,
+      "durationBeats": 0.5,
+      "velocity": 0.66,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n3",
+      "midi": 69,
+      "startBeat": 1,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n4",
+      "midi": 52,
+      "startBeat": 1.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n5",
+      "midi": 71,
+      "startBeat": 1.5,
+      "durationBeats": 1,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n6",
+      "midi": 71,
+      "startBeat": 2.5,
+      "durationBeats": 0.5,
+      "velocity": 0.67,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n7",
+      "midi": 45,
+      "startBeat": 3,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n8",
+      "midi": 72,
+      "startBeat": 3,
+      "durationBeats": 0.5,
+      "velocity": 0.71,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n9",
+      "midi": 71,
+      "startBeat": 3.5,
+      "durationBeats": 0.5,
+      "velocity": 0.67,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n10",
+      "midi": 72,
+      "startBeat": 4,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n11",
+      "midi": 52,
+      "startBeat": 4.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n12",
+      "midi": 74,
+      "startBeat": 4.5,
+      "durationBeats": 1,
+      "velocity": 0.73,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n13",
+      "midi": 74,
+      "startBeat": 5.5,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n14",
+      "midi": 45,
+      "startBeat": 6,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n15",
+      "midi": 76,
+      "startBeat": 6,
+      "durationBeats": 1,
+      "velocity": 0.74,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n16",
+      "midi": 76,
+      "startBeat": 7,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n17",
+      "midi": 52,
+      "startBeat": 7.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n18",
+      "midi": 81,
+      "startBeat": 7.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n19",
+      "midi": 81,
+      "startBeat": 8.5,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n20",
+      "midi": 45,
+      "startBeat": 9,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n21",
+      "midi": 76,
+      "startBeat": 9,
+      "durationBeats": 3,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n22",
+      "midi": 52,
+      "startBeat": 10.5,
+      "durationBeats": 0.5,
+      "velocity": 0.45,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n23",
+      "midi": 45,
+      "startBeat": 12,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n24",
+      "midi": 77,
+      "startBeat": 12,
+      "durationBeats": 1,
+      "velocity": 0.74,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n25",
+      "midi": 77,
+      "startBeat": 13,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n26",
+      "midi": 53,
+      "startBeat": 13.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n27",
+      "midi": 81,
+      "startBeat": 13.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n28",
+      "midi": 81,
+      "startBeat": 14.5,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n29",
+      "midi": 45,
+      "startBeat": 15,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n30",
+      "midi": 76,
+      "startBeat": 15,
+      "durationBeats": 2.5,
+      "velocity": 0.714,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n31",
+      "midi": 52,
+      "startBeat": 16.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n32",
+      "midi": 45,
+      "startBeat": 18,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n33",
+      "midi": 76,
+      "startBeat": 18,
+      "durationBeats": 0.5,
+      "velocity": 0.825,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n34",
+      "midi": 74,
+      "startBeat": 18.5,
+      "durationBeats": 0.5,
+      "velocity": 0.816,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n35",
+      "midi": 72,
+      "startBeat": 19,
+      "durationBeats": 0.5,
+      "velocity": 0.847,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n36",
+      "midi": 54,
+      "startBeat": 19.5,
+      "durationBeats": 0.5,
+      "velocity": 0.775,
+      "hand": "left",
+      "finger": 1,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n37",
+      "midi": 76,
+      "startBeat": 19.5,
+      "durationBeats": 0.5,
+      "velocity": 0.888,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n38",
+      "midi": 74,
+      "startBeat": 20,
+      "durationBeats": 0.5,
+      "velocity": 0.888,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n39",
+      "midi": 72,
+      "startBeat": 20.5,
+      "durationBeats": 0.5,
+      "velocity": 0.919,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n40",
+      "midi": 52,
+      "startBeat": 21,
+      "durationBeats": 3,
+      "velocity": 0.86,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n41",
+      "midi": 76,
+      "startBeat": 21,
+      "durationBeats": 3,
+      "velocity": 0.95,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n42",
+      "midi": 45,
+      "startBeat": 24,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n43",
+      "midi": 69,
+      "startBeat": 24,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n44",
+      "midi": 68,
+      "startBeat": 24.5,
+      "durationBeats": 0.5,
+      "velocity": 0.66,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n45",
+      "midi": 69,
+      "startBeat": 25,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n46",
+      "midi": 52,
+      "startBeat": 25.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n47",
+      "midi": 71,
+      "startBeat": 25.5,
+      "durationBeats": 1,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n48",
+      "midi": 71,
+      "startBeat": 26.5,
+      "durationBeats": 0.5,
+      "velocity": 0.67,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n49",
+      "midi": 45,
+      "startBeat": 27,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n50",
+      "midi": 72,
+      "startBeat": 27,
+      "durationBeats": 0.5,
+      "velocity": 0.71,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n51",
+      "midi": 71,
+      "startBeat": 27.5,
+      "durationBeats": 0.5,
+      "velocity": 0.67,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n52",
+      "midi": 72,
+      "startBeat": 28,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n53",
+      "midi": 52,
+      "startBeat": 28.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n54",
+      "midi": 74,
+      "startBeat": 28.5,
+      "durationBeats": 1,
+      "velocity": 0.73,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n55",
+      "midi": 74,
+      "startBeat": 29.5,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n56",
+      "midi": 45,
+      "startBeat": 30,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n57",
+      "midi": 76,
+      "startBeat": 30,
+      "durationBeats": 1,
+      "velocity": 0.74,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n58",
+      "midi": 76,
+      "startBeat": 31,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n59",
+      "midi": 52,
+      "startBeat": 31.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n60",
+      "midi": 81,
+      "startBeat": 31.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n61",
+      "midi": 81,
+      "startBeat": 32.5,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n62",
+      "midi": 45,
+      "startBeat": 33,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n63",
+      "midi": 76,
+      "startBeat": 33,
+      "durationBeats": 3,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n64",
+      "midi": 52,
+      "startBeat": 34.5,
+      "durationBeats": 0.5,
+      "velocity": 0.45,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n65",
+      "midi": 50,
+      "startBeat": 36,
+      "durationBeats": 1.5,
+      "velocity": 0.38,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n66",
+      "midi": 77,
+      "startBeat": 36,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n67",
+      "midi": 76,
+      "startBeat": 36.5,
+      "durationBeats": 0.5,
+      "velocity": 0.47,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n68",
+      "midi": 74,
+      "startBeat": 37,
+      "durationBeats": 0.5,
+      "velocity": 0.5,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n69",
+      "midi": 77,
+      "startBeat": 37.5,
+      "durationBeats": 1,
+      "velocity": 0.56,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n70",
+      "midi": 48,
+      "startBeat": 39,
+      "durationBeats": 1.5,
+      "velocity": 0.493,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n71",
+      "midi": 76,
+      "startBeat": 39,
+      "durationBeats": 0.5,
+      "velocity": 0.6,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n72",
+      "midi": 74,
+      "startBeat": 39.5,
+      "durationBeats": 0.5,
+      "velocity": 0.59,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n73",
+      "midi": 72,
+      "startBeat": 40,
+      "durationBeats": 0.5,
+      "velocity": 0.62,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n74",
+      "midi": 76,
+      "startBeat": 40.5,
+      "durationBeats": 1,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n75",
+      "midi": 47,
+      "startBeat": 42,
+      "durationBeats": 1.5,
+      "velocity": 0.607,
+      "hand": "left",
+      "finger": 4
+    },
+    {
+      "id": "n76",
+      "midi": 74,
+      "startBeat": 42,
+      "durationBeats": 0.5,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n77",
+      "midi": 72,
+      "startBeat": 42.5,
+      "durationBeats": 0.5,
+      "velocity": 0.71,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n78",
+      "midi": 71,
+      "startBeat": 43,
+      "durationBeats": 0.5,
+      "velocity": 0.74,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n79",
+      "midi": 74,
+      "startBeat": 43.5,
+      "durationBeats": 0.5,
+      "velocity": 0.78,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n80",
+      "midi": 72,
+      "startBeat": 44,
+      "durationBeats": 0.5,
+      "velocity": 0.78,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n81",
+      "midi": 71,
+      "startBeat": 44.5,
+      "durationBeats": 0.5,
+      "velocity": 0.81,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n82",
+      "midi": 45,
+      "startBeat": 45,
+      "durationBeats": 3,
+      "velocity": 0.72,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n83",
+      "midi": 69,
+      "startBeat": 45,
+      "durationBeats": 3,
+      "velocity": 0.84,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n84",
+      "midi": 50,
+      "startBeat": 48,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n85",
+      "midi": 49,
+      "startBeat": 48.5,
+      "durationBeats": 0.5,
+      "velocity": 0.45,
+      "hand": "left",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n86",
+      "midi": 50,
+      "startBeat": 49,
+      "durationBeats": 0.5,
+      "velocity": 0.47,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n87",
+      "midi": 53,
+      "startBeat": 49.5,
+      "durationBeats": 1.5,
+      "velocity": 0.5,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n88",
+      "midi": 57,
+      "startBeat": 51,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n89",
+      "midi": 56,
+      "startBeat": 51.5,
+      "durationBeats": 0.5,
+      "velocity": 0.517,
+      "hand": "left",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n90",
+      "midi": 57,
+      "startBeat": 52,
+      "durationBeats": 0.5,
+      "velocity": 0.563,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n91",
+      "midi": 62,
+      "startBeat": 52.5,
+      "durationBeats": 1.5,
+      "velocity": 0.62,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n92",
+      "midi": 65,
+      "startBeat": 54,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n93",
+      "midi": 64,
+      "startBeat": 54.5,
+      "durationBeats": 0.5,
+      "velocity": 0.677,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n94",
+      "midi": 65,
+      "startBeat": 55,
+      "durationBeats": 0.5,
+      "velocity": 0.723,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n95",
+      "midi": 69,
+      "startBeat": 55.5,
+      "durationBeats": 0.5,
+      "velocity": 0.78,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n96",
+      "midi": 67,
+      "startBeat": 56,
+      "durationBeats": 0.5,
+      "velocity": 0.777,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n97",
+      "midi": 65,
+      "startBeat": 56.5,
+      "durationBeats": 0.5,
+      "velocity": 0.813,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n98",
+      "midi": 64,
+      "startBeat": 57,
+      "durationBeats": 3,
+      "velocity": 0.84,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n99",
+      "midi": 57,
+      "startBeat": 58.5,
+      "durationBeats": 1.5,
+      "velocity": 0.72,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n100",
+      "midi": 60,
+      "startBeat": 58.5,
+      "durationBeats": 1.5,
+      "velocity": 0.74,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n101",
+      "midi": 62,
+      "startBeat": 60,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n102",
+      "midi": 61,
+      "startBeat": 60.5,
+      "durationBeats": 0.5,
+      "velocity": 0.45,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n103",
+      "midi": 62,
+      "startBeat": 61,
+      "durationBeats": 0.5,
+      "velocity": 0.47,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n104",
+      "midi": 65,
+      "startBeat": 61.5,
+      "durationBeats": 0.5,
+      "velocity": 0.5,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n105",
+      "midi": 64,
+      "startBeat": 62,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n106",
+      "midi": 62,
+      "startBeat": 62.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n107",
+      "midi": 59,
+      "startBeat": 63,
+      "durationBeats": 3,
+      "velocity": 0.4,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n108",
+      "midi": 62,
+      "startBeat": 64.5,
+      "durationBeats": 1.5,
+      "velocity": 0.47,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n109",
+      "midi": 64,
+      "startBeat": 64.5,
+      "durationBeats": 1.5,
+      "velocity": 0.5,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n110",
+      "midi": 60,
+      "startBeat": 66,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n111",
+      "midi": 59,
+      "startBeat": 66.5,
+      "durationBeats": 0.5,
+      "velocity": 0.526,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n112",
+      "midi": 60,
+      "startBeat": 67,
+      "durationBeats": 0.5,
+      "velocity": 0.581,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n113",
+      "midi": 62,
+      "startBeat": 67.5,
+      "durationBeats": 1.5,
+      "velocity": 0.647,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n114",
+      "midi": 64,
+      "startBeat": 69,
+      "durationBeats": 0.5,
+      "velocity": 0.733,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n115",
+      "midi": 63,
+      "startBeat": 69.5,
+      "durationBeats": 0.5,
+      "velocity": 0.739,
+      "hand": "left",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n116",
+      "midi": 64,
+      "startBeat": 70,
+      "durationBeats": 0.5,
+      "velocity": 0.794,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n117",
+      "midi": 67,
+      "startBeat": 70.5,
+      "durationBeats": 1.5,
+      "velocity": 0.83,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n118",
+      "midi": 69,
+      "startBeat": 70.5,
+      "durationBeats": 1.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n119",
+      "midi": 50,
+      "startBeat": 72,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n120",
+      "midi": 49,
+      "startBeat": 72.5,
+      "durationBeats": 0.5,
+      "velocity": 0.45,
+      "hand": "left",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n121",
+      "midi": 50,
+      "startBeat": 73,
+      "durationBeats": 0.5,
+      "velocity": 0.47,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n122",
+      "midi": 53,
+      "startBeat": 73.5,
+      "durationBeats": 1.5,
+      "velocity": 0.5,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n123",
+      "midi": 57,
+      "startBeat": 75,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n124",
+      "midi": 56,
+      "startBeat": 75.5,
+      "durationBeats": 0.5,
+      "velocity": 0.517,
+      "hand": "left",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n125",
+      "midi": 57,
+      "startBeat": 76,
+      "durationBeats": 0.5,
+      "velocity": 0.563,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n126",
+      "midi": 62,
+      "startBeat": 76.5,
+      "durationBeats": 1.5,
+      "velocity": 0.62,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n127",
+      "midi": 65,
+      "startBeat": 78,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n128",
+      "midi": 64,
+      "startBeat": 78.5,
+      "durationBeats": 0.5,
+      "velocity": 0.677,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n129",
+      "midi": 65,
+      "startBeat": 79,
+      "durationBeats": 0.5,
+      "velocity": 0.723,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n130",
+      "midi": 69,
+      "startBeat": 79.5,
+      "durationBeats": 0.5,
+      "velocity": 0.78,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n131",
+      "midi": 67,
+      "startBeat": 80,
+      "durationBeats": 0.5,
+      "velocity": 0.777,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n132",
+      "midi": 65,
+      "startBeat": 80.5,
+      "durationBeats": 0.5,
+      "velocity": 0.813,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n133",
+      "midi": 64,
+      "startBeat": 81,
+      "durationBeats": 3,
+      "velocity": 0.84,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n134",
+      "midi": 55,
+      "startBeat": 82.5,
+      "durationBeats": 1.5,
+      "velocity": 0.72,
+      "hand": "left",
+      "finger": 4
+    },
+    {
+      "id": "n135",
+      "midi": 60,
+      "startBeat": 82.5,
+      "durationBeats": 1.5,
+      "velocity": 0.74,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n136",
+      "midi": 55,
+      "startBeat": 84,
+      "durationBeats": 3,
+      "velocity": 0.38,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n137",
+      "midi": 59,
+      "startBeat": 84,
+      "durationBeats": 3,
+      "velocity": 0.38,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n138",
+      "midi": 62,
+      "startBeat": 84,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n139",
+      "midi": 61,
+      "startBeat": 84.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n140",
+      "midi": 62,
+      "startBeat": 85,
+      "durationBeats": 0.5,
+      "velocity": 0.53,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n141",
+      "midi": 64,
+      "startBeat": 85.5,
+      "durationBeats": 1.5,
+      "velocity": 0.59,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n142",
+      "midi": 57,
+      "startBeat": 87,
+      "durationBeats": 3,
+      "velocity": 0.55,
+      "hand": "left",
+      "finger": 4
+    },
+    {
+      "id": "n143",
+      "midi": 60,
+      "startBeat": 87,
+      "durationBeats": 3,
+      "velocity": 0.55,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n144",
+      "midi": 64,
+      "startBeat": 87,
+      "durationBeats": 0.5,
+      "velocity": 0.66,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n145",
+      "midi": 63,
+      "startBeat": 87.5,
+      "durationBeats": 0.5,
+      "velocity": 0.66,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n146",
+      "midi": 64,
+      "startBeat": 88,
+      "durationBeats": 0.5,
+      "velocity": 0.71,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n147",
+      "midi": 65,
+      "startBeat": 88.5,
+      "durationBeats": 1.5,
+      "velocity": 0.77,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n148",
+      "midi": 57,
+      "startBeat": 90,
+      "durationBeats": 3,
+      "velocity": 0.72,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n149",
+      "midi": 61,
+      "startBeat": 90,
+      "durationBeats": 3,
+      "velocity": 0.72,
+      "hand": "left",
+      "finger": 1,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n150",
+      "midi": 66,
+      "startBeat": 90,
+      "durationBeats": 0.5,
+      "velocity": 0.84,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n151",
+      "midi": 65,
+      "startBeat": 90.5,
+      "durationBeats": 0.5,
+      "velocity": 0.81,
+      "hand": "right",
+      "finger": 1,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n152",
+      "midi": 66,
+      "startBeat": 91,
+      "durationBeats": 0.5,
+      "velocity": 0.83,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n153",
+      "midi": 69,
+      "startBeat": 91.5,
+      "durationBeats": 1.5,
+      "velocity": 0.87,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n154",
+      "midi": 60,
+      "startBeat": 93,
+      "durationBeats": 1.5,
+      "velocity": 0.72,
+      "hand": "left",
+      "finger": 1,
+      "accidental": "natural"
+    },
+    {
+      "id": "n155",
+      "midi": 64,
+      "startBeat": 93,
+      "durationBeats": 1.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n156",
+      "midi": 52,
+      "startBeat": 94.5,
+      "durationBeats": 1.5,
+      "velocity": 0.86,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n157",
+      "midi": 76,
+      "startBeat": 94.5,
+      "durationBeats": 1.5,
+      "velocity": 0.95,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n158",
+      "midi": 45,
+      "startBeat": 96,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n159",
+      "midi": 69,
+      "startBeat": 96,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n160",
+      "midi": 68,
+      "startBeat": 96.5,
+      "durationBeats": 0.5,
+      "velocity": 0.66,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n161",
+      "midi": 69,
+      "startBeat": 97,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n162",
+      "midi": 52,
+      "startBeat": 97.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n163",
+      "midi": 71,
+      "startBeat": 97.5,
+      "durationBeats": 1,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n164",
+      "midi": 71,
+      "startBeat": 98.5,
+      "durationBeats": 0.5,
+      "velocity": 0.67,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n165",
+      "midi": 45,
+      "startBeat": 99,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n166",
+      "midi": 72,
+      "startBeat": 99,
+      "durationBeats": 0.5,
+      "velocity": 0.71,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n167",
+      "midi": 71,
+      "startBeat": 99.5,
+      "durationBeats": 0.5,
+      "velocity": 0.67,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n168",
+      "midi": 72,
+      "startBeat": 100,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n169",
+      "midi": 52,
+      "startBeat": 100.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n170",
+      "midi": 74,
+      "startBeat": 100.5,
+      "durationBeats": 1,
+      "velocity": 0.73,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n171",
+      "midi": 74,
+      "startBeat": 101.5,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n172",
+      "midi": 45,
+      "startBeat": 102,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n173",
+      "midi": 76,
+      "startBeat": 102,
+      "durationBeats": 1,
+      "velocity": 0.74,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n174",
+      "midi": 76,
+      "startBeat": 103,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n175",
+      "midi": 52,
+      "startBeat": 103.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n176",
+      "midi": 81,
+      "startBeat": 103.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n177",
+      "midi": 81,
+      "startBeat": 104.5,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n178",
+      "midi": 45,
+      "startBeat": 105,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n179",
+      "midi": 76,
+      "startBeat": 105,
+      "durationBeats": 3,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n180",
+      "midi": 52,
+      "startBeat": 106.5,
+      "durationBeats": 0.5,
+      "velocity": 0.45,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n181",
+      "midi": 45,
+      "startBeat": 108,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n182",
+      "midi": 77,
+      "startBeat": 108,
+      "durationBeats": 1,
+      "velocity": 0.74,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n183",
+      "midi": 77,
+      "startBeat": 109,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n184",
+      "midi": 53,
+      "startBeat": 109.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n185",
+      "midi": 81,
+      "startBeat": 109.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n186",
+      "midi": 81,
+      "startBeat": 110.5,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n187",
+      "midi": 45,
+      "startBeat": 111,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n188",
+      "midi": 76,
+      "startBeat": 111,
+      "durationBeats": 2.5,
+      "velocity": 0.714,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n189",
+      "midi": 52,
+      "startBeat": 112.5,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n190",
+      "midi": 45,
+      "startBeat": 114,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n191",
+      "midi": 76,
+      "startBeat": 114,
+      "durationBeats": 0.5,
+      "velocity": 0.825,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n192",
+      "midi": 74,
+      "startBeat": 114.5,
+      "durationBeats": 0.5,
+      "velocity": 0.816,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n193",
+      "midi": 72,
+      "startBeat": 115,
+      "durationBeats": 0.5,
+      "velocity": 0.847,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n194",
+      "midi": 54,
+      "startBeat": 115.5,
+      "durationBeats": 0.5,
+      "velocity": 0.775,
+      "hand": "left",
+      "finger": 1,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n195",
+      "midi": 76,
+      "startBeat": 115.5,
+      "durationBeats": 0.5,
+      "velocity": 0.888,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n196",
+      "midi": 74,
+      "startBeat": 116,
+      "durationBeats": 0.5,
+      "velocity": 0.888,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n197",
+      "midi": 72,
+      "startBeat": 116.5,
+      "durationBeats": 0.5,
+      "velocity": 0.919,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n198",
+      "midi": 52,
+      "startBeat": 117,
+      "durationBeats": 3,
+      "velocity": 0.86,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n199",
+      "midi": 76,
+      "startBeat": 117,
+      "durationBeats": 3,
+      "velocity": 0.95,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n200",
+      "midi": 45,
+      "startBeat": 120,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n201",
+      "midi": 69,
+      "startBeat": 120,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n202",
+      "midi": 68,
+      "startBeat": 120.5,
+      "durationBeats": 0.5,
+      "velocity": 0.66,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n203",
+      "midi": 69,
+      "startBeat": 121,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n204",
+      "midi": 52,
+      "startBeat": 121.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n205",
+      "midi": 71,
+      "startBeat": 121.5,
+      "durationBeats": 1,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n206",
+      "midi": 71,
+      "startBeat": 122.5,
+      "durationBeats": 0.5,
+      "velocity": 0.67,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n207",
+      "midi": 45,
+      "startBeat": 123,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n208",
+      "midi": 72,
+      "startBeat": 123,
+      "durationBeats": 0.5,
+      "velocity": 0.71,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n209",
+      "midi": 71,
+      "startBeat": 123.5,
+      "durationBeats": 0.5,
+      "velocity": 0.67,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n210",
+      "midi": 72,
+      "startBeat": 124,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n211",
+      "midi": 52,
+      "startBeat": 124.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n212",
+      "midi": 74,
+      "startBeat": 124.5,
+      "durationBeats": 1,
+      "velocity": 0.73,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n213",
+      "midi": 74,
+      "startBeat": 125.5,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n214",
+      "midi": 45,
+      "startBeat": 126,
+      "durationBeats": 0.5,
+      "velocity": 0.54,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n215",
+      "midi": 76,
+      "startBeat": 126,
+      "durationBeats": 1,
+      "velocity": 0.74,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n216",
+      "midi": 76,
+      "startBeat": 127,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n217",
+      "midi": 52,
+      "startBeat": 127.5,
+      "durationBeats": 0.5,
+      "velocity": 0.46,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n218",
+      "midi": 81,
+      "startBeat": 127.5,
+      "durationBeats": 1,
+      "velocity": 0.76,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n219",
+      "midi": 81,
+      "startBeat": 128.5,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n220",
+      "midi": 45,
+      "startBeat": 129,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n221",
+      "midi": 76,
+      "startBeat": 129,
+      "durationBeats": 3,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n222",
+      "midi": 52,
+      "startBeat": 130.5,
+      "durationBeats": 0.5,
+      "velocity": 0.45,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n223",
+      "midi": 50,
+      "startBeat": 132,
+      "durationBeats": 1.5,
+      "velocity": 0.38,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n224",
+      "midi": 77,
+      "startBeat": 132,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n225",
+      "midi": 76,
+      "startBeat": 132.5,
+      "durationBeats": 0.5,
+      "velocity": 0.47,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n226",
+      "midi": 74,
+      "startBeat": 133,
+      "durationBeats": 0.5,
+      "velocity": 0.5,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n227",
+      "midi": 77,
+      "startBeat": 133.5,
+      "durationBeats": 1,
+      "velocity": 0.56,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n228",
+      "midi": 48,
+      "startBeat": 135,
+      "durationBeats": 1.5,
+      "velocity": 0.493,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n229",
+      "midi": 76,
+      "startBeat": 135,
+      "durationBeats": 0.5,
+      "velocity": 0.6,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n230",
+      "midi": 74,
+      "startBeat": 135.5,
+      "durationBeats": 0.5,
+      "velocity": 0.59,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n231",
+      "midi": 72,
+      "startBeat": 136,
+      "durationBeats": 0.5,
+      "velocity": 0.62,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n232",
+      "midi": 76,
+      "startBeat": 136.5,
+      "durationBeats": 1,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n233",
+      "midi": 47,
+      "startBeat": 138,
+      "durationBeats": 1.5,
+      "velocity": 0.607,
+      "hand": "left",
+      "finger": 4
+    },
+    {
+      "id": "n234",
+      "midi": 74,
+      "startBeat": 138,
+      "durationBeats": 0.5,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n235",
+      "midi": 72,
+      "startBeat": 138.5,
+      "durationBeats": 0.5,
+      "velocity": 0.71,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n236",
+      "midi": 71,
+      "startBeat": 139,
+      "durationBeats": 0.5,
+      "velocity": 0.74,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n237",
+      "midi": 74,
+      "startBeat": 139.5,
+      "durationBeats": 0.5,
+      "velocity": 0.78,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n238",
+      "midi": 72,
+      "startBeat": 140,
+      "durationBeats": 0.5,
+      "velocity": 0.78,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n239",
+      "midi": 71,
+      "startBeat": 140.5,
+      "durationBeats": 0.5,
+      "velocity": 0.81,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n240",
+      "midi": 45,
+      "startBeat": 141,
+      "durationBeats": 3,
+      "velocity": 0.72,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n241",
+      "midi": 69,
+      "startBeat": 141,
+      "durationBeats": 3,
+      "velocity": 0.84,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n242",
+      "midi": 45,
+      "startBeat": 144,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n243",
+      "midi": 44,
+      "startBeat": 144.5,
+      "durationBeats": 0.5,
+      "velocity": 0.45,
+      "hand": "left",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n244",
+      "midi": 45,
+      "startBeat": 145,
+      "durationBeats": 0.5,
+      "velocity": 0.47,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n245",
+      "midi": 47,
+      "startBeat": 145.5,
+      "durationBeats": 1.5,
+      "velocity": 0.5,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n246",
+      "midi": 48,
+      "startBeat": 147,
+      "durationBeats": 0.5,
+      "velocity": 0.5,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n247",
+      "midi": 47,
+      "startBeat": 147.5,
+      "durationBeats": 0.5,
+      "velocity": 0.47,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n248",
+      "midi": 48,
+      "startBeat": 148,
+      "durationBeats": 0.5,
+      "velocity": 0.49,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n249",
+      "midi": 50,
+      "startBeat": 148.5,
+      "durationBeats": 1.5,
+      "velocity": 0.52,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n250",
+      "midi": 52,
+      "startBeat": 150,
+      "durationBeats": 0.5,
+      "velocity": 0.58,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n251",
+      "midi": 51,
+      "startBeat": 150.5,
+      "durationBeats": 0.5,
+      "velocity": 0.55,
+      "hand": "left",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n252",
+      "midi": 52,
+      "startBeat": 151,
+      "durationBeats": 0.5,
+      "velocity": 0.57,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n253",
+      "midi": 53,
+      "startBeat": 151.5,
+      "durationBeats": 0.5,
+      "velocity": 0.6,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n254",
+      "midi": 54,
+      "startBeat": 152,
+      "durationBeats": 0.5,
+      "velocity": 0.64,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n255",
+      "midi": 56,
+      "startBeat": 152.5,
+      "durationBeats": 0.5,
+      "velocity": 0.68,
+      "hand": "right",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n256",
+      "midi": 57,
+      "startBeat": 153,
+      "durationBeats": 3,
+      "velocity": 0.84,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n257",
+      "midi": 50,
+      "startBeat": 156,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n258",
+      "midi": 49,
+      "startBeat": 156.5,
+      "durationBeats": 0.5,
+      "velocity": 0.45,
+      "hand": "left",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n259",
+      "midi": 50,
+      "startBeat": 157,
+      "durationBeats": 0.5,
+      "velocity": 0.47,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n260",
+      "midi": 53,
+      "startBeat": 157.5,
+      "durationBeats": 1.5,
+      "velocity": 0.5,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n261",
+      "midi": 57,
+      "startBeat": 159,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n262",
+      "midi": 56,
+      "startBeat": 159.5,
+      "durationBeats": 0.5,
+      "velocity": 0.517,
+      "hand": "left",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n263",
+      "midi": 57,
+      "startBeat": 160,
+      "durationBeats": 0.5,
+      "velocity": 0.563,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n264",
+      "midi": 62,
+      "startBeat": 160.5,
+      "durationBeats": 1.5,
+      "velocity": 0.63,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n265",
+      "midi": 40,
+      "startBeat": 162,
+      "durationBeats": 3,
+      "velocity": 0.76,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n266",
+      "midi": 52,
+      "startBeat": 165,
+      "durationBeats": 3,
+      "velocity": 0.86,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n267",
+      "midi": 59,
+      "startBeat": 165,
+      "durationBeats": 3,
+      "velocity": 0.86,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n268",
+      "midi": 62,
+      "startBeat": 165,
+      "durationBeats": 3,
+      "velocity": 0.86,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n269",
+      "midi": 68,
+      "startBeat": 165,
+      "durationBeats": 3,
+      "velocity": 0.95,
+      "hand": "right",
+      "finger": 1,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n270",
+      "midi": 71,
+      "startBeat": 165,
+      "durationBeats": 3,
+      "velocity": 0.95,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n271",
+      "midi": 76,
+      "startBeat": 165,
+      "durationBeats": 3,
+      "velocity": 0.95,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n272",
+      "midi": 57,
+      "startBeat": 168,
+      "durationBeats": 0.5,
+      "velocity": 0.26,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n273",
+      "midi": 60,
+      "startBeat": 168,
+      "durationBeats": 0.5,
+      "velocity": 0.26,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n274",
+      "midi": 69,
+      "startBeat": 168,
+      "durationBeats": 0.5,
+      "velocity": 0.34,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n275",
+      "midi": 68,
+      "startBeat": 168.5,
+      "durationBeats": 0.5,
+      "velocity": 0.31,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n276",
+      "midi": 69,
+      "startBeat": 169,
+      "durationBeats": 0.5,
+      "velocity": 0.33,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n277",
+      "midi": 52,
+      "startBeat": 169.5,
+      "durationBeats": 0.5,
+      "velocity": 0.26,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n278",
+      "midi": 59,
+      "startBeat": 169.5,
+      "durationBeats": 0.5,
+      "velocity": 0.26,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n279",
+      "midi": 71,
+      "startBeat": 169.5,
+      "durationBeats": 0.5,
+      "velocity": 0.36,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n280",
+      "midi": 57,
+      "startBeat": 171,
+      "durationBeats": 0.5,
+      "velocity": 0.38,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n281",
+      "midi": 60,
+      "startBeat": 171,
+      "durationBeats": 0.5,
+      "velocity": 0.38,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n282",
+      "midi": 72,
+      "startBeat": 171,
+      "durationBeats": 0.5,
+      "velocity": 0.48,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n283",
+      "midi": 71,
+      "startBeat": 171.5,
+      "durationBeats": 0.5,
+      "velocity": 0.45,
+      "hand": "right",
+      "finger": 2
+    },
+    {
+      "id": "n284",
+      "midi": 72,
+      "startBeat": 172,
+      "durationBeats": 0.5,
+      "velocity": 0.47,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n285",
+      "midi": 52,
+      "startBeat": 172.5,
+      "durationBeats": 0.5,
+      "velocity": 0.38,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n286",
+      "midi": 59,
+      "startBeat": 172.5,
+      "durationBeats": 0.5,
+      "velocity": 0.38,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n287",
+      "midi": 74,
+      "startBeat": 172.5,
+      "durationBeats": 0.5,
+      "velocity": 0.5,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n288",
+      "midi": 57,
+      "startBeat": 174,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n289",
+      "midi": 60,
+      "startBeat": 174,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n290",
+      "midi": 76,
+      "startBeat": 174,
+      "durationBeats": 0.5,
+      "velocity": 0.7,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n291",
+      "midi": 75,
+      "startBeat": 174.5,
+      "durationBeats": 0.5,
+      "velocity": 0.67,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n292",
+      "midi": 76,
+      "startBeat": 175,
+      "durationBeats": 0.5,
+      "velocity": 0.69,
+      "hand": "right",
+      "finger": 3
+    },
+    {
+      "id": "n293",
+      "midi": 52,
+      "startBeat": 175.5,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n294",
+      "midi": 59,
+      "startBeat": 175.5,
+      "durationBeats": 0.5,
+      "velocity": 0.52,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n295",
+      "midi": 77,
+      "startBeat": 175.5,
+      "durationBeats": 0.5,
+      "velocity": 0.72,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n296",
+      "midi": 57,
+      "startBeat": 177,
+      "durationBeats": 0.5,
+      "velocity": 0.57,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n297",
+      "midi": 60,
+      "startBeat": 177,
+      "durationBeats": 0.5,
+      "velocity": 0.57,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n298",
+      "midi": 78,
+      "startBeat": 177,
+      "durationBeats": 0.5,
+      "velocity": 0.728,
+      "hand": "right",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n299",
+      "midi": 77,
+      "startBeat": 177.5,
+      "durationBeats": 0.5,
+      "velocity": 0.756,
+      "hand": "right",
+      "finger": 2,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n300",
+      "midi": 78,
+      "startBeat": 178,
+      "durationBeats": 0.5,
+      "velocity": 0.791,
+      "hand": "right",
+      "finger": 3,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n301",
+      "midi": 52,
+      "startBeat": 178.5,
+      "durationBeats": 0.5,
+      "velocity": 0.72,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n302",
+      "midi": 59,
+      "startBeat": 178.5,
+      "durationBeats": 0.5,
+      "velocity": 0.72,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n303",
+      "midi": 80,
+      "startBeat": 178.5,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "right",
+      "finger": 4,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n304",
+      "midi": 57,
+      "startBeat": 180,
+      "durationBeats": 0.5,
+      "velocity": 0.84,
+      "hand": "left",
+      "finger": 3
+    },
+    {
+      "id": "n305",
+      "midi": 60,
+      "startBeat": 180,
+      "durationBeats": 0.5,
+      "velocity": 0.84,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n306",
+      "midi": 81,
+      "startBeat": 180,
+      "durationBeats": 0.5,
+      "velocity": 0.92,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n307",
+      "midi": 52,
+      "startBeat": 183,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n308",
+      "midi": 59,
+      "startBeat": 183,
+      "durationBeats": 0.5,
+      "velocity": 0.86,
+      "hand": "left",
+      "finger": 2
+    },
+    {
+      "id": "n309",
+      "midi": 68,
+      "startBeat": 183,
+      "durationBeats": 0.5,
+      "velocity": 0.94,
+      "hand": "right",
+      "finger": 1,
+      "accidental": "sharp"
+    },
+    {
+      "id": "n310",
+      "midi": 74,
+      "startBeat": 183,
+      "durationBeats": 0.5,
+      "velocity": 0.94,
+      "hand": "right",
+      "finger": 4
+    },
+    {
+      "id": "n311",
+      "midi": 76,
+      "startBeat": 183,
+      "durationBeats": 0.5,
+      "velocity": 0.95,
+      "hand": "right",
+      "finger": 5
+    },
+    {
+      "id": "n312",
+      "midi": 45,
+      "startBeat": 186,
+      "durationBeats": 3,
+      "velocity": 0.92,
+      "hand": "left",
+      "finger": 5
+    },
+    {
+      "id": "n313",
+      "midi": 52,
+      "startBeat": 186,
+      "durationBeats": 3,
+      "velocity": 0.92,
+      "hand": "left",
+      "finger": 1
+    },
+    {
+      "id": "n314",
+      "midi": 60,
+      "startBeat": 186,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 1
+    },
+    {
+      "id": "n315",
+      "midi": 69,
+      "startBeat": 186,
+      "durationBeats": 3,
+      "velocity": 0.98,
+      "hand": "right",
+      "finger": 5
+    }
+  ],
+  "pedalEvents": [
+    {
+      "startBeat": 93,
+      "endBeat": 95.95
+    },
+    {
+      "startBeat": 162,
+      "endBeat": 167.95
+    },
+    {
+      "startBeat": 186,
+      "endBeat": 188.95
+    }
+  ],
+  "dynamics": [
+    {
+      "beat": 0,
+      "marking": "mf"
+    },
+    {
+      "beat": 21,
+      "marking": "ff"
+    },
+    {
+      "beat": 24,
+      "marking": "mf"
+    },
+    {
+      "beat": 36,
+      "marking": "p"
+    },
+    {
+      "beat": 45,
+      "marking": "f"
+    },
+    {
+      "beat": 48,
+      "marking": "p"
+    },
+    {
+      "beat": 51,
+      "marking": "mp"
+    },
+    {
+      "beat": 54,
+      "marking": "mf"
+    },
+    {
+      "beat": 57,
+      "marking": "f"
+    },
+    {
+      "beat": 60,
+      "marking": "p"
+    },
+    {
+      "beat": 66,
+      "marking": "mp"
+    },
+    {
+      "beat": 70.5,
+      "marking": "f"
+    },
+    {
+      "beat": 72,
+      "marking": "p"
+    },
+    {
+      "beat": 75,
+      "marking": "mp"
+    },
+    {
+      "beat": 78,
+      "marking": "mf"
+    },
+    {
+      "beat": 81,
+      "marking": "f"
+    },
+    {
+      "beat": 84,
+      "marking": "p"
+    },
+    {
+      "beat": 87,
+      "marking": "mf"
+    },
+    {
+      "beat": 90,
+      "marking": "f"
+    },
+    {
+      "beat": 94.5,
+      "marking": "ff"
+    },
+    {
+      "beat": 96,
+      "marking": "mf"
+    },
+    {
+      "beat": 117,
+      "marking": "ff"
+    },
+    {
+      "beat": 120,
+      "marking": "mf"
+    },
+    {
+      "beat": 132,
+      "marking": "p"
+    },
+    {
+      "beat": 141,
+      "marking": "f"
+    },
+    {
+      "beat": 144,
+      "marking": "p"
+    },
+    {
+      "beat": 153,
+      "marking": "f"
+    },
+    {
+      "beat": 156,
+      "marking": "p"
+    },
+    {
+      "beat": 159,
+      "marking": "mp"
+    },
+    {
+      "beat": 165,
+      "marking": "ff"
+    },
+    {
+      "beat": 168,
+      "marking": "pp"
+    },
+    {
+      "beat": 171,
+      "marking": "p"
+    },
+    {
+      "beat": 174,
+      "marking": "mf"
+    },
+    {
+      "beat": 178.5,
+      "marking": "f"
+    },
+    {
+      "beat": 186,
+      "marking": "ff"
+    }
+  ]
+}

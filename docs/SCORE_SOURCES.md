@@ -8,17 +8,17 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1571 首** 钢琴曲目（全部 1571 份均统一存于 `public/scores/*.json`；已全部移除 GPL-3.0 来源乐谱，保留全部流行/影视/现代曲目）：
+当前版本共收录 **1572 首** 钢琴曲目（全部 1572 份均统一存于 `public/scores/*.json`；已全部移除 GPL-3.0 来源乐谱，保留全部流行/影视/现代曲目）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 108 | `ypwhs/PianoVis` 教学编配 5 首 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 14 首 + `hsdllcw/everyonepiano-music-database` 56 首 + `inq-OS/pianor` 2 首 + `HOAI-droid/Pianooo` 10 首 + Mutopia Project 9 首 |
 | 练习曲（Etude） | 481 | `ya-luotao/dacapo` + `kimyir111/PPP`（CC0/PD） + `inq-OS/pianor`（MIT/CC0） + Mutopia Project（含 `HOAI-droid/Pianooo`） + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `wwelder/fur-elise` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` + `craigsapp/scarlatti-keyboard-sonatas` |
 | 古典音乐（Classical） | 447 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 178 首 + Mutopia Project 17 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 + `pl-wnifc/humdrum-chopin-first-editions` + `craigsapp` Humdrum `**kern` 24 首 |
-| 现代钢琴（Modern Piano） | 56 | `musetrainer/library` 4 首 + 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、劳尔·迪·布拉西奥、林海、神秘园、喜多郎、DJ Okawari、班得瑞、坂本龙一独奏曲等 52 首（`everyonepiano-music-database` + `lucasnfe/adl-piano-midi` + `Lynri-Watts/midi-model-fork`） |
+| 现代钢琴（Modern Piano） | 57 | `musetrainer/library` 4 首 + 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、劳尔·迪·布拉西奥、林海、神秘园、喜多郎、DJ Okawari、班得瑞、坂本龙一独奏曲及格伦达·奥斯汀《午夜蜘蛛（塔兰泰拉舞曲）》等 53 首（`everyonepiano-music-database` + `lucasnfe/adl-piano-midi` + `Lynri-Watts/midi-model-fork` + `ypwhs/PianoVis`） |
 | 影视原声（OST） | 108 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database`（含《不能说的秘密》《海上钢琴师》《你的名字。》《言叶之庭》《爱乐之城》等钢琴影视动漫配乐） |
 | 华语与欧美流行（Pop） | 371 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 154 首 + `quangvu16/Piano-Led` 6 首 + `lucasnfe/adl-piano-midi` 6 首 |
-| **合计** | **1571** | **全部统一存于 `public/scores/*.json`（1571 份）** |
+| **合计** | **1572** | **全部统一存于 `public/scores/*.json`（1572 份）** |
 
 ---
 
@@ -260,11 +260,15 @@ SOFTWARE.
   - [`lucasnfe/adl-piano-midi`](https://github.com/lucasnfe/adl-piano-midi)（精编双轨钢琴库，9 首）：艾奥迪《另一段人生》《美丽之夜》、喜多郎《喜悦》，披头士《Let It Be》《Yesterday》《Blackbird》、埃尔顿·约翰《Can You Feel the Love Tonight》《Circle of Life》、比利·乔尔《Honesty》。
   - [`Lynri-Watts/midi-model-fork`](https://github.com/Lynri-Watts/midi-model-fork)（Apache-2.0 License，双轨钢琴独奏谱，2 首）：李闰珉《Reason》、《你的名字。》插曲《黄昏之时》。
 
+### 6. 用户提供乐谱手动校对录入
+
+- **`mod-spider-at-midnight`《午夜蜘蛛（塔兰泰拉舞曲）》（Tarantella (Spider at Midnight)，Glenda Austin，© 1996 The Willis Music Co.）**：依据用户提供的三页印制琴谱照片逐小节核对录入，a 小调、6/8 拍、`Animato`（四分音符 144 BPM，相当于附点四分音符 96 BPM）。原谱 47 小节，按 `D.C. al Coda` 展开为 63 小节（189 拍，316 个音符，3 处延音踏板），完整保留原谱指法标注、力度起伏、`rit.` 及尾声渐强至 `a` 小调主和弦；版权归原作者及 The Willis Music Co. 所有，仅作个人学习练习，不纳入 App Store 内置公版曲库。
+
 ---
 
 ## 七、通用谱面清洗与质量校验
 
-对全部钢琴乐谱（共 **1,571 份** 独立 JSON 乐谱）统一执行了以下清洗与校验流程：
+对全部钢琴乐谱（共 **1,572 份** 独立 JSON 乐谱）统一执行了以下清洗与校验流程：
 
 1. **整小节前导空白与尾随静音裁剪（Leading/Trailing Silence Trim）**：
    - 针对原有 275 份乐谱执行整小节（`shiftMeasures * beatsPerMeasure`）偏移清洗，共裁剪 **37 首**（36 首前导空小节 + 1 首尾随长静音，完整保留弱起拍 `pickupBeats` 与小节强弱拍位置，同步更新 `pedalEvents`、`dynamics`、`totalBeats` 与预览谱条 `previewNotes`）。
@@ -284,7 +288,7 @@ SOFTWARE.
 
 | 乐器专区 | 曲目数 | 完整来源与核验文档 |
 | --- | ---: | --- |
-| 钢琴（`/`） | 1,571 | 本文档（1,571 份统一 JSON，覆盖 22 个开源谱源；`piano-midi.de` 与 `Mutopia Project` 为正主来源） |
+| 钢琴（`/`） | 1,572 | 本文档（1,572 份统一 JSON，覆盖 24 个谱源；`piano-midi.de` 与 `Mutopia Project` 为主要来源） |
 | 小提琴（`/violin`） | 340 | [`VIOLIN_SCORE_SOURCES.md`](VIOLIN_SCORE_SOURCES.md)（27 个外部开源仓库 / 语料库） |
 | 吉他（`/guitar`） | 361 | [`GUITAR_SCORE_SOURCES.md`](GUITAR_SCORE_SOURCES.md)（6 个外部开源仓库 / 语料库） |
 | 架子鼓（`/drums`） | 83 | [`DRUMS_SCORE_SOURCES.md`](DRUMS_SCORE_SOURCES.md)（5 个真实开源/实录谱源，51 首附带同源多轨伴奏） |

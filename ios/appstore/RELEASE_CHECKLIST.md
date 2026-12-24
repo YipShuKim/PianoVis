@@ -46,8 +46,8 @@ Verify each item is green in your final QA run before archiving:
 | Edition Flag | Count | Category Breakdown | Intended Use | Guideline 5.2.1 Status |
 | --- | ---: | --- | --- | :---: |
 | **`--edition=public-domain`** *(default)* | **986** | Beginner **58** · Etude **481** · Classical **447** | Default App Store build & public releases | **Compliant** *(PD compositions only; see attribution & territory notes below)* |
-| `--edition=full` | **1,571** | All 6 categories (includes Pop, OST, Modern, and full Beginner) | Authorized builds / local self-hosted testing only | **Do NOT ship on App Store without written licenses** |
-| `--edition=expansion` | **585** | Delta beyond the 986 PD built-in set | Incremental `.sqlite` merge pack for local testing / user-supplied imports | **Do NOT host or bundle without rights clearance** |
+| `--edition=full` | **1,572** | All 6 categories (includes Pop, OST, Modern, and full Beginner) | Authorized builds / local self-hosted testing only | **Do NOT ship on App Store without written licenses** |
+| `--edition=expansion` | **586** | Delta beyond the 986 PD built-in set | Incremental `.sqlite` merge pack for local testing / user-supplied imports | **Do NOT host or bundle without rights clearance** |
 
 ### Usage Examples
 

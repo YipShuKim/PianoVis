@@ -208,7 +208,7 @@
       <h3>3. 运行与网络说明</h3>
       <ul>
         <li><strong>启动与后台零网络请求</strong>：PianoVis 不内置任何远程接口、统计服务或外部字体地址。应用界面、88 键 3D 舞台、五线谱大谱表与 64 复音音频 / 共振峰唱名引擎均在设备本地运行。</li>
-        <li><strong>986 首内置曲库完整内置</strong>：应用随安装包内置 Schema V2 单文件曲库 <code>pianovis.sqlite</code>（含 <strong>986 首</strong>分级曲目：启蒙 58 / 练习曲 481 / 古典 447 及封面预览数据）、30 个 Salamander 三角钢琴采样、SolfeSinger 谐波人声音色库及 3D 手部模型（<code>.glb</code>，由纯 Swift glTF 2.0 解析器加载），开启飞行模式即可完整使用。</li>
+        <li><strong>内置分级曲库随包附带</strong>：应用随安装包内置 Schema V2 单文件曲库 <code>pianovis.sqlite</code>（含启蒙 / 练习曲 / 古典分级曲目及封面预览数据）、30 个 Salamander 三角钢琴采样、SolfeSinger 谐波人声音色库及 3D 手部模型（<code>.glb</code>，由纯 Swift glTF 2.0 解析器加载），开启飞行模式即可完整使用。</li>
         <li><strong>可选的用户主动链接导入</strong>：应用内不预设任何外部曲库下载链接。仅当您在「曲库管理」中自行输入链接并点击「下载并导入」，或通过 <code>pianovis://</code> 链接唤起后在确认卡片中明确点击「确认下载并导入」时，应用才会向您指定的地址发起单次下载请求。该请求不携带设备标识、播放记录或任何个人数据。</li>
         <li><strong>无遥测与日志上传</strong>：应用不包含任何远程日志或错误上报通道。</li>
       </ul>
@@ -258,7 +258,7 @@
       <h3>3. Network Behavior</h3>
       <ul>
         <li><strong>Zero background or startup network requests</strong>: PianoVis includes no analytics endpoints, cloud APIs, or external font hosts. The UI, 88-key 3D stage, grand staff, and 64-voice piano &amp; formant solfege audio engine run entirely on device.</li>
-        <li><strong>986 built-in pieces bundled locally</strong>: All <strong>986</strong> built-in piano scores (58 beginner, 481 etude, 447 classical) and their preview data live inside Schema V2 <code>pianovis.sqlite</code>, alongside 30 Salamander Grand Piano samples, the SolfeSinger harmonic voice bank, and the 3D hand models (<code>.glb</code>, loaded via a pure-Swift glTF 2.0 parser). Everything works in Airplane Mode.</li>
+        <li><strong>Built-in graded library bundled locally</strong>: All built-in piano scores (graded across beginner, etude, and classical categories) and their preview data live inside Schema V2 <code>pianovis.sqlite</code>, alongside 30 Salamander Grand Piano samples, the SolfeSinger harmonic voice bank, and the 3D hand models (<code>.glb</code>, loaded via a pure-Swift glTF 2.0 parser). Everything works in Airplane Mode.</li>
         <li><strong>Optional user-initiated URL import</strong>: No external download URLs are hardcoded in the app. An outbound network request occurs solely when you manually enter a URL and tap <em>Download &amp; Import</em>, or review the host/path of a <code>pianovis://</code> link and tap <em>Confirm &amp; Import</em>. Such requests carry no device identifiers, play history, or personal information.</li>
         <li><strong>No telemetry or log uploads</strong>: The app contains no remote logging or diagnostic reporting endpoints.</li>
       </ul>

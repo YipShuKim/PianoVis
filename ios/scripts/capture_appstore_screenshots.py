@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import plistlib
 import shutil
 import sqlite3
 import subprocess
@@ -32,35 +33,54 @@ EXPECTED_SONGS = 986
 # App Store Connect accepted sizes (width x height), portrait listed; landscape is swapped.
 ACCEPTED = {
     "iphone-6.9": [(1320, 2868), (1290, 2796), (1260, 2736)],
+    "iphone-duo": [(1398, 2034), (2007, 2853)],
     "ipad-13": [(2064, 2752), (2048, 2732)],
 }
-RESIZE_FALLBACK = {"iphone-6.9": (1320, 2868), "ipad-13": (2064, 2752)}
+RESIZE_FALLBACK = {
+    "iphone-6.9": (1320, 2868),
+    "iphone-duo": (1398, 2034),
+    "ipad-13": (2064, 2752),
+}
 
 DEVICES = {
     "iphone-6.9": {"name": "iPhone 18 Pro Max", "udid": "880330D2-CFC2-4811-B2ED-CE4F4AAC31B0"},
-    "ipad-13": {"name": "NNP-iPad-13-M5", "udid": "A427034E-3014-4F6C-BEF5-03BCE18218A9"},
+    "iphone-duo": {
+        "name": "iPhone Duo",
+        "udid": "436D8A55-DF48-4239-AE78-25254ABD9891",
+        "display": "1",
+        "force_landscape_bundle": True,
+        "rotate_portrait_raw_ccw": True,
+    },
+    "ipad-13": {
+        "name": "NNP-iPad-13-M5",
+        "udid": "A427034E-3014-4F6C-BEF5-03BCE18218A9",
+        "force_landscape_bundle": True,
+        "rotate_portrait_raw_ccw": True,
+    },
 }
+LANDSCAPE_TMP_DIR = Path("/tmp/pianovis-sim-landscape-app")
 LANGS = {"zh-Hans": "zh", "en-US": "en"}
 
 # (file stem, launch args, wait seconds, orientation by device class)
-# iPad multitasking apps (UIRequiresFullScreen=false) stay in the simulator's portrait orientation,
-# so the iPad 13" set is captured in portrait (2064x2752), which App Store Connect accepts.
+# iPad 13" and iPhone Duo are captured in landscape using a temporary landscape-only Info.plist app copy
+# (rotating portrait-native simulator framebuffers 90° CCW to upright landscape pixels).
 SCENES = [
-    ("01_home_catalog", [], 4.0, {"iphone-6.9": "portrait", "ipad-13": "portrait"}),
+    ("01_home_catalog", [], 5.0,
+     {"iphone-6.9": "portrait", "iphone-duo": "landscape", "ipad-13": "landscape"}),
     ("02_waterfall_3d_hands",
-     ["-demoSong", "clair-de-lune", "-demoMode", "waterfall", "-demoSeekBeat", "24"], 7.0,
-     {"iphone-6.9": "landscape", "ipad-13": "portrait"}),
+     ["-demoSong", "clair-de-lune", "-demoMode", "waterfall", "-demoSeekBeat", "24"], 8.0,
+     {"iphone-6.9": "landscape", "iphone-duo": "landscape", "ipad-13": "landscape"}),
     ("03_grand_staff_sheet",
-     ["-demoSong", "twinkle-variations", "-demoMode", "sheet", "-demoSeekBeat", "12"], 7.0,
-     {"iphone-6.9": "landscape", "ipad-13": "portrait"}),
+     ["-demoSong", "twinkle-variations", "-demoMode", "sheet", "-demoSeekBeat", "12"], 8.0,
+     {"iphone-6.9": "landscape", "iphone-duo": "landscape", "ipad-13": "landscape"}),
     ("04_playlist_drawer",
-     ["-demoSong", "cls-chpn-op66", "-demoMode", "waterfall", "-demoSeekBeat", "16", "-demoOpenPlaylist"], 8.0,
-     {"iphone-6.9": "landscape", "ipad-13": "portrait"}),
-    ("05_library_manager", ["-demoOpenLibrary"], 5.0,
-     {"iphone-6.9": "portrait", "ipad-13": "portrait"}),
+     ["-demoSong", "cls-chpn-op66", "-demoMode", "waterfall", "-demoSeekBeat", "16", "-demoOpenPlaylist"], 9.0,
+     {"iphone-6.9": "landscape", "iphone-duo": "landscape", "ipad-13": "landscape"}),
+    ("05_library_manager", ["-demoOpenLibrary"], 6.0,
+     {"iphone-6.9": "portrait", "iphone-duo": "landscape", "ipad-13": "landscape"}),
     ("06_settings_solfege",
-     ["-demoSong", "ode-to-joy", "-demoMode", "waterfall", "-demoSeekBeat", "8", "-demoOpenSettings"], 8.0,
-     {"iphone-6.9": "portrait", "ipad-13": "portrait"}),
+     ["-demoSong", "ode-to-joy", "-demoMode", "waterfall", "-demoSeekBeat", "8", "-demoOpenSettings"], 8.5,
+     {"iphone-6.9": "portrait", "iphone-duo": "landscape", "ipad-13": "landscape"}),
 ]
 # Verification only (never part of the final set): expanded credits, scrolled to score sources.
 CREDITS_CHECK = (
@@ -100,16 +120,41 @@ def verify_library():
     print(f"Library OK: edition={meta['edition']} songs={meta['song_count']} version={meta.get('library_version')}")
 
 
-def normalize(raw_path, device_key, final_path, want_landscape):
-    """Convert to opaque RGB; keep accepted pixel size or resize with LANCZOS."""
+def build_landscape_app_bundle(env):
+    """Copy Simulator Debug .app to /tmp, force landscape-only Info.plist, and re-sign ad-hoc."""
+    tmp_app = LANDSCAPE_TMP_DIR / "PianoVis.app"
+    if LANDSCAPE_TMP_DIR.exists():
+        shutil.rmtree(LANDSCAPE_TMP_DIR)
+    LANDSCAPE_TMP_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(APP_PATH, tmp_app, symlinks=True)
+    plist_path = tmp_app / "Info.plist"
+    with open(plist_path, "rb") as f:
+        pl = plistlib.load(f)
+    orientations = [
+        "UIInterfaceOrientationLandscapeRight",
+        "UIInterfaceOrientationLandscapeLeft",
+    ]
+    pl["UIRequiresFullScreen"] = True
+    pl["UISupportedInterfaceOrientations"] = orientations
+    pl["UISupportedInterfaceOrientations~ipad"] = orientations
+    with open(plist_path, "wb") as f:
+        plistlib.dump(pl, f)
+    run(["codesign", "--force", "--sign", "-", str(tmp_app)], env, timeout=120)
+    return tmp_app
+
+
+def normalize(raw_path, device_key, final_path, want_landscape, rotate_portrait_raw_ccw=False):
+    """Convert to opaque RGB; rotate portrait-native landscape framebuffer 90° CCW; keep accepted pixel size."""
     img = Image.open(raw_path)
     raw_size = img.size
     img = img.convert("RGB")
+    if want_landscape and rotate_portrait_raw_ccw and img.height > img.width:
+        img = img.rotate(90, expand=True)
     portrait_sizes = ACCEPTED[device_key]
     accepted = [(w, h) for w, h in portrait_sizes] + [(h, w) for w, h in portrait_sizes]
     is_landscape = img.width > img.height
     if is_landscape != want_landscape:
-        print(f"  WARNING orientation mismatch for {final_path.name}: raw {raw_size}, want landscape={want_landscape}")
+        print(f"  WARNING orientation mismatch for {final_path.name}: raw {raw_size} -> {img.size}, want landscape={want_landscape}")
     if img.size not in accepted:
         tw, th = RESIZE_FALLBACK[device_key]
         target = (th, tw) if is_landscape else (tw, th)
@@ -119,7 +164,7 @@ def normalize(raw_path, device_key, final_path, want_landscape):
     return raw_size, img.size
 
 
-def capture_one(env, udid, args, wait, orientation, raw_path, lang_code):
+def capture_one(env, udid, args, wait, orientation, raw_path, lang_code, display=None):
     run(["xcrun", "simctl", "terminate", udid, APP_BUNDLE_ID], env, check=False)
     launch = [
         "xcrun", "simctl", "launch", "--terminate-running-process", udid, APP_BUNDLE_ID,
@@ -129,24 +174,54 @@ def capture_one(env, udid, args, wait, orientation, raw_path, lang_code):
     ] + args
     run(launch, env, timeout=60)
     time.sleep(wait)
-    run(["xcrun", "simctl", "io", udid, "screenshot", "--type=png", str(raw_path)], env, timeout=60)
+    shot_cmd = ["xcrun", "simctl", "io", udid, "screenshot", "--type=png"]
+    if display:
+        shot_cmd.append(f"--display={display}")
+    shot_cmd.append(str(raw_path))
+    run(shot_cmd, env, timeout=60)
 
 
-def prepare_language(env, udid, lang_code):
+def prepare_language(env, udid, lang_code, install_app_path):
     run(["xcrun", "simctl", "terminate", udid, APP_BUNDLE_ID], env, check=False)
     run(["xcrun", "simctl", "uninstall", udid, APP_BUNDLE_ID], env, check=False)
-    run(["xcrun", "simctl", "install", udid, str(APP_PATH)], env, timeout=120)
+    run(["xcrun", "simctl", "install", udid, str(install_app_path)], env, timeout=120)
     for key, value in (("pianovis.lang.v1", lang_code), ("pianovis.theme.v1", "dark")):
         run(["xcrun", "simctl", "spawn", udid, "defaults", "write", APP_BUNDLE_ID, key, "-string", value], env, check=False)
 
 
+def preserve_existing_other_devices(selected_devices):
+    """When capturing a subset of devices, copy untouched device folders from MIRROR_ROOT into OUT_ROOT."""
+    if not MIRROR_ROOT.exists():
+        return
+    for lang_dir in LANGS:
+        for device_key in DEVICES:
+            if device_key in selected_devices:
+                continue
+            dst = OUT_ROOT / lang_dir / device_key
+            src = MIRROR_ROOT / lang_dir / device_key
+            if not dst.exists() and src.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(src, dst)
+                print(f"Preserved existing {lang_dir}/{device_key} from {src}")
+
+
 def capture_all(args, env, report):
     RAW_DIR.mkdir(parents=True, exist_ok=True)
+    landscape_app_path = None
+    if any(DEVICES[d].get("force_landscape_bundle") for d in args.devices):
+        landscape_app_path = build_landscape_app_bundle(env)
+        print(f"Prepared landscape-only Simulator bundle: {landscape_app_path}")
     for device_key in args.devices:
         dev = DEVICES[device_key]
         udid = dev["udid"]
+        display = dev.get("display")
+        install_app_path = landscape_app_path if dev.get("force_landscape_bundle") else APP_PATH
+        rotate_ccw = bool(dev.get("rotate_portrait_raw_ccw"))
         run(["xcrun", "simctl", "boot", udid], env, check=False)
-        run(["xcrun", "simctl", "bootstatus", udid, "-b"], env, timeout=240)
+        bs = run(["xcrun", "simctl", "bootstatus", udid, "-b"], env, timeout=240, check=False)
+        if bs.returncode != 0 or "Failed" in (bs.stdout + bs.stderr):
+            print(f"  NOTE {device_key} bootstatus non-clean (RC={bs.returncode}); waiting 4s before continuing")
+            time.sleep(4.0)
         run([
             "xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41",
             "--batteryState", "charged", "--batteryLevel", "100",
@@ -154,15 +229,18 @@ def capture_all(args, env, report):
         ], env, check=False)
         for lang_dir in args.langs:
             lang_code = LANGS[lang_dir]
-            prepare_language(env, udid, lang_code)
+            prepare_language(env, udid, lang_code, install_app_path)
             for stem, scene_args, wait, orient_map in SCENES:
                 if args.only and not any(stem.startswith(o) for o in args.only):
                     continue
                 orientation = orient_map[device_key]
                 raw_path = RAW_DIR / f"{device_key}_{lang_dir}_{stem}.png"
-                capture_one(env, udid, scene_args, wait, orientation, raw_path, lang_code)
+                capture_one(env, udid, scene_args, wait, orientation, raw_path, lang_code, display=display)
                 final_path = OUT_ROOT / lang_dir / device_key / f"{stem}.png"
-                raw_size, final_size = normalize(raw_path, device_key, final_path, orientation == "landscape")
+                raw_size, final_size = normalize(
+                    raw_path, device_key, final_path, orientation == "landscape",
+                    rotate_portrait_raw_ccw=rotate_ccw,
+                )
                 print(f"{device_key} {lang_dir} {stem}: raw={raw_size} final={final_size}")
                 report.append({
                     "device": device_key, "lang": lang_dir, "scene": stem,
@@ -172,7 +250,7 @@ def capture_all(args, env, report):
                 stem, scene_args, wait = CREDITS_CHECK
                 orientation = "portrait"
                 raw_path = Path("/tmp") / f"pianovis_{device_key}_{lang_dir}_{stem}.png"
-                capture_one(env, udid, scene_args, wait, orientation, raw_path, lang_code)
+                capture_one(env, udid, scene_args, wait, orientation, raw_path, lang_code, display=display)
                 print(f"credits check capture: {raw_path}")
 
 
@@ -270,6 +348,7 @@ def main():
 
     report = []
     try:
+        preserve_existing_other_devices(set(args.devices))
         capture_all(args, env, report)
     finally:
         run(["xcrun", "simctl", "shutdown", "all"], env, check=False)

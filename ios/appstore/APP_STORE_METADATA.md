@@ -4,7 +4,7 @@
 >
 > Architecture: **iOS App** (`SwiftUI` + `SceneKit/Metal` + `AVAudioEngine` + `Canvas` grand staff + pure-Swift glTF 2.0 crystal hands). Zero background or startup network requests.
 >
-> Default App Store build (`--edition=public-domain`): **986** public-domain graded pieces (**58** beginner / **481** etude / **447** classical), bundled inside a single Schema V2 `pianovis.sqlite` database.
+> Default App Store build (`--edition=public-domain`): graded public-domain piano library (beginner, etude, and classical categories), bundled inside a single Schema V2 `pianovis.sqlite` database.
 >
 > **Guideline 5.2.1 Note:** The default `--edition=public-domain` catalog excludes contemporary copyrighted pop, soundtrack, and modern solo repertoire. See [RELEASE_CHECKLIST.md](./RELEASE_CHECKLIST.md) for edition export flags and copyright verification details.
 
@@ -47,7 +47,7 @@ PianoVis 3D 钢琴可视化与指法
 
 ### Promotional Text *(≤ 170 chars — editable without new review)*
 ```text
-内置 986 首分级曲库与 Salamander 三角钢琴采样，88 键 3D 舞台、25 关节水晶双手自然指法、瀑布流与五线谱大谱表同步显示，搭载实时共振峰唱名跟唱，并支持用户主动导入本地 MIDI 与外部曲库包。无广告、启动零联网。
+内置丰富分级钢琴曲库与 Salamander 三角钢琴采样，88 键 3D 舞台、25 关节水晶双手自然指法、瀑布流与五线谱大谱表同步显示，搭载实时共振峰唱名跟唱，并支持用户主动导入本地 MIDI 与外部曲库包。无广告、启动零联网。
 ```
 *(122 chars)*
 
@@ -78,11 +78,11 @@ PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可�
 • 共振峰主旋律唱名跟唱
   内置开源 SolfeSinger 谐波人声音色库（MIT）与共振峰合成器，仅跟唱主旋律单音而不叠唱和弦，支持「首调 / 固定调」自由切换、独立人声音量调节以及瀑布流上方唱音歌词栏显示，辅助视唱与旋律记忆。
 
-• 986 首内置分级曲库
-  应用内置 986 首经跨度与指法校验的完整曲目，统一封装在单一 Schema V2 SQLite 曲库文件中，覆盖 1–10 级难度分级：
-  - 启蒙音乐（58 首）：欢乐颂、生日快乐、小星星变奏曲、绿袖子、奇异恩典及经典传统民谣与入门旋律
-  - 练习曲（481 首）：拜厄 Op.101、车尔尼 Op.599 / 821 / 840 / 849 / 299、哈农、布格缪勒 Op.100 / 109、克莱门蒂、库劳以及巴赫、亨德尔经典练习
-  - 古典音乐（447 首）：巴赫《平均律键盘曲集》、肖邦练习曲与前奏曲、舒曼《童年情景》、柴可夫斯基《四季》，以及贝多芬、莫扎特、李斯特、德彪西、萨蒂等经典钢琴作品
+• 内置分级钢琴曲库
+  应用内置海量经跨度与指法校验的完整曲目，统一封装在单一 Schema V2 SQLite 曲库文件中，覆盖 1–10 级难度分级：
+  - 启蒙音乐：欢乐颂、生日快乐、小星星变奏曲、绿袖子、奇异恩典及经典传统民谣与入门旋律
+  - 练习曲：拜厄 Op.101、车尔尼 Op.599 / 821 / 840 / 849 / 299、哈农、布格缪勒 Op.100 / 109、克莱门蒂、库劳以及巴赫、亨德尔经典练习
+  - 古典音乐：巴赫《平均律键盘曲集》、肖邦练习曲与前奏曲、舒曼《童年情景》、柴可夫斯基《四季》，以及贝多芬、莫扎特、李斯特、德彪西、萨蒂等经典钢琴作品
 
 • 曲库管理与用户自主导入
   内置「曲库管理」页面，支持查看当前曲库状态、版本、体积、分类统计与来源归属明细。您可以：
@@ -107,7 +107,7 @@ PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可�
 ### What's New *(1.0.0 — optional for initial release)*
 ```text
 PianoVis iOS 首个正式版本上线：
-• 内置 986 首分级钢琴曲库（启蒙 58 / 练习曲 481 / 古典 447）与 30 个 Salamander 采样
+• 内置丰富分级钢琴曲库（启蒙 / 练习曲 / 古典）与 30 个 Salamander 采样
 • 88 键 3D 舞台、25 关节水晶双手动画与交互式黄铜三踏板
 • 瀑布流与上谱下琴同步五线谱双模式，0.25x–1.5x 变速与单双手分练
 • 64 复音钢琴引擎与实时共振峰首调 / 固定调唱名跟唱
@@ -134,7 +134,7 @@ PianoVis: 3D Piano & Fingering
 
 ### Promotional Text *(≤ 170 chars — editable without new review)*
 ```text
-88-key 3D piano practice app with 986 built-in pieces, 25-joint crystal hands, split grand staff, Salamander audio, and local MIDI / SQLite library import.
+88-key 3D piano practice app with a rich built-in piano library, 25-joint crystal hands, split grand staff, Salamander audio, and local MIDI / SQLite library import.
 ```
 *(160 chars)*
 
@@ -165,18 +165,18 @@ HIGHLIGHTS
 • Formant Solfege Singing
   Built-in SolfeSinger voice bank (MIT) and formant synthesizer sing only the lead melody line (never chords), with Movable Do and Fixed Do, independent vocal volume, and a live solfege bar.
 
-• 986 Built-in Graded Pieces
+• Built-in Graded Piano Library
   Single Schema V2 SQLite library across Grades 1–10:
-  - Beginner (58): Ode to Joy, Happy Birthday, Twinkle Variations, Greensleeves, Amazing Grace, folk melodies, and starter pieces
-  - Etudes (481): Beyer Op. 101, Czerny Op. 599/821/840/849/299, Hanon, Burgmüller Op. 100 & 109, Clementi, Kuhlau, Bach, and Handel
-  - Classical (447): Bach Well-Tempered Clavier, Chopin Etudes & Preludes, Schumann, Tchaikovsky, Beethoven, Mozart, Liszt, Debussy, Satie, and more
+  - Beginner: Ode to Joy, Happy Birthday, Twinkle Variations, Greensleeves, Amazing Grace, folk melodies, and starter pieces
+  - Etudes: Beyer Op. 101, Czerny Op. 599/821/840/849/299, Hanon, Burgmüller Op. 100 & 109, Clementi, Kuhlau, Bach, and Handel
+  - Classical: Bach Well-Tempered Clavier, Chopin Etudes & Preludes, Schumann, Tchaikovsky, Beethoven, Mozart, Liszt, Debussy, Satie, and more
 
 • Score Library Manager & User-Initiated Import
   Inspect library status, version, size, counts, and source attributions:
   - Import local `.mid` / `.midi` files for on-device playback
   - Import `.sqlite` / `.pvlib` / `.db` packs, or enter/confirm a user-supplied URL or manifest JSON
   - Choose Auto, Merge (deduplicated by song ID and content hash), or Replace
-  - Reset to the built-in 986 pieces anytime while preserving settings, play counts, and MIDI files
+  - Reset to the built-in library anytime while preserving settings, play counts, and MIDI files
 
 • Focused Practice Tools & Fast Filtering
   Adjust tempo 0.25x–1.5x with reset, practice Left, Right, or Both Hands, enable the woodblock metronome, tune waterfall speed, browse piano-roll previews, and filter by category, grade (1–10), key, composer, play counts, or search.
@@ -194,7 +194,7 @@ HIGHLIGHTS
 ### What's New *(1.0.0 — optional for initial release)*
 ```text
 Initial iOS release of PianoVis:
-• 986 built-in piano pieces (58 beginner / 481 etude / 447 classical) and 30 Salamander samples
+• Built-in graded piano library (beginner, etudes, classical) and 30 Salamander samples
 • 88-key 3D stage, 25-joint crystal hands, and interactive 3-pedal lyre
 • Waterfall & split grand staff with 3D hands, 0.25x–1.5x speed, LH/RH/Both practice
 • 64-voice sampler + formant solfege singing (Movable Do / Fixed Do)
@@ -222,13 +222,13 @@ Thank you for reviewing PianoVis!
 
 1. Public-Domain Bundled Library & Zero Startup Network Requests
    PianoVis is built with SwiftUI, SceneKit/Metal, Canvas, and AVAudioEngine — with zero third-party SDKs, no embedded browser/server, no login, and zero background or startup network requests.
-   All 986 built-in public-domain piano scores (58 beginner, 481 etude, 447 classical) and their piano-roll previews are stored in a single Schema V2 SQLite database (NativeData/pianovis.sqlite), alongside 30 Salamander Grand Piano MP3 samples, the SolfeSinger harmonic voice bank (voice-bank.json), and 3D hand models (left.glb / right.glb, loaded by a pure-Swift glTF 2.0 parser).
+   All built-in public-domain piano scores (graded across beginner, etude, and classical categories) and their piano-roll previews are stored in a single Schema V2 SQLite database (NativeData/pianovis.sqlite), alongside 30 Salamander Grand Piano MP3 samples, the SolfeSinger harmonic voice bank (voice-bank.json), and 3D hand models (left.glb / right.glb, loaded by a pure-Swift glTF 2.0 parser).
 
 2. Optional User-Initiated Library & MIDI Import
    Users can tap "Library" in the top bar (or open Settings → Score Library) to:
    - Import local .mid / .midi files for on-device playback.
    - Import local .sqlite / .pvlib / .db score library packages, or explicitly paste/confirm a user-provided HTTPS/HTTP URL or manifest JSON.
-   No URL is hardcoded in the app, and no automatic download occurs on launch or when opening a pianovis:// link — users always review the host and path and tap "Confirm & Import". Users can reset back to the built-in 986 public-domain library at any time.
+   No URL is hardcoded in the app, and no automatic download occurs on launch or when opening a pianovis:// link — users always review the host and path and tap "Confirm & Import". Users can reset back to the built-in public-domain library at any time.
 
 3. Local Storage & Private iCloud Sync
    Only four non-sensitive preference keys are written to UserDefaults.standard on device:
@@ -245,7 +245,7 @@ Thank you for reviewing PianoVis!
    UIBackgroundModes: audio is strictly used so piano playback continues smoothly when the user returns to the Home Screen or locks the device. It is paired with MPNowPlayingInfoCenter and MPRemoteCommandCenter to support play, pause, toggle play/pause, next track, previous track, and scrub/playback position controls on the Lock Screen and in Control Center. Immediately upon entering the background, SceneKit/Metal rendering and CADisplayLink frame updates pause completely, leaving only the lightweight audio playback timer running to save battery.
 
 6. Quick Review Walkthrough
-   - Launch PianoVis: lands directly on the bilingual 986-piece public-domain library (use the ZH/EN toggle at the top to switch languages; Dark/Light theme toggle beside it).
+   - Launch PianoVis: lands directly on the bilingual built-in public-domain library (use the ZH/EN toggle at the top to switch languages; Dark/Light theme toggle beside it).
    - Tap "Library" in the top bar to inspect current library status, categories, installed packs, and import options (local file, URL, or MIDI).
    - Tap any piece (e.g., "Ode to Joy" or "Happy Birthday" under Beginner) to enter the 3D Visualizer.
    - Tap Play in the bottom bar to hear the Salamander grand piano and watch the 25-joint crystal hands animate on the 88 keys.

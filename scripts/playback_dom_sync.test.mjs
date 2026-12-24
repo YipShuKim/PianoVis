@@ -1460,9 +1460,9 @@ test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 b
     assert.equal(getAccText('n151'), '♯', 'Bar 31 E#4 must display sharp');
     assert.equal(getAccText('n152'), '', 'Bar 31 second F#4 must suppress redundant sharp');
 
-    // Bar 29-30 beat 4 RH (n141=G4, n147=A4) & Bar 31 LH (n148=B3, n149=D#4) -> pure G, Am, B + rit.
-    assert.equal(getBadgeText('n141'), 'G4');
-    assert.equal(getBadgeText('n147'), 'A4');
+    // Bar 29-30 beat 4 RH (n141=F4, n147=G4) & Bar 31 LH (n148=B3, n149=D#4) -> B + rit.
+    assert.equal(getBadgeText('n141'), 'F4');
+    assert.equal(getBadgeText('n147'), 'G4');
     const bar31LhBadges = getChordByNoteId('n148')
       .querySelectorAll('.sheet-chord-badge tspan')
       .map((el) => el.textContent?.trim());

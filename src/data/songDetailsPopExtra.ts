@@ -2718,6 +2718,20 @@ export const POP_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     detailedIntro: "收录于林俊杰 2015 年专辑《和自己对话》的《关键词》。\n\n钢琴版速度较快，音符却相对疏朗，每拍平均不到两个音。右手 B4、E5、B5 与 A4、D5、A5 是两组形状相同的上行音型，后一组整体下移一个全音。",
     practiceTips: ["右手 B4-E5-B5 与 A4-D5-A5 是同一个形状下移一个全音，先把第一组弹熟，再平移到第二组。", "左手 F3、A3、C4 反复摆动，每个音要弹得轻而均匀，给速度较快的右手留出空间。"],
   },
+  "pop-famous-jj-yuanyuchou": {
+    names: {
+      popular: [],
+      officialZh: "愿与愁",
+      officialEn: "Dust and Ashes",
+      original: "愿与愁",
+      originalLang: "汉语",
+      catalogOpus: "专辑《重拾_快乐》",
+    },
+    year: "2023",
+    eraOrStyle: "华语流行 · 叙事钢琴抒情曲",
+    detailedIntro: "林俊杰 2023 年专辑《重拾_快乐》主打曲《愿与愁》，由小寒作词、林俊杰作曲。\n\n钢琴版采用 a 小调全白键编配。开头由左手均匀的十六分音符分解和弦托起右手 A4、E5、F5、E5、C5 动机，随后经两轮主副歌层层推进，低音区在副歌下探至 E1 至 A1；接近尾声处留出两拍呼吸过渡，再以安静的主题再现落回低音 A1 与上行滚奏和弦收束。",
+    practiceTips: ["开头左手十六分音符 F3-C4-F4 与 G3-B3-D4 保持均匀轻触，把力量留给右手高音线条。", "副歌低音区下探至 E1-A1，换和声时提前预备手位并及时更换延音踏板，避免低音混浊。", "尾声前两拍单独 C4 过渡后，适当放慢气口，自然衔接主题再现与末小节上行滚奏和弦。"],
+  },
   "pop-famous-fiona-proud-of-you": {
     names: {
       popular: ["Proud of You"],

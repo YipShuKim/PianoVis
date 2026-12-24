@@ -1210,6 +1210,7 @@ export const SONG_SLUGS: Readonly<Record<string, string>> = {
   "pop-famous-jj-kexi-meiruguo": "ke-xi-mei-ru-guo",
   "pop-famous-jj-tashuo": "ta-shuo",
   "pop-famous-jj-xiaojiuwo": "xiao-jiu-wo",
+  "pop-famous-jj-yuanyuchou": "yuan-yu-chou",
   "pop-famous-jj-zuichibi": "zui-chi-bi",
   "pop-famous-john-all-of-me": "all-of-me",
   "pop-famous-joker-gangganghao": "gang-gang-hao",

@@ -202,7 +202,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
     titleKey: 'pianoGroupTitle',
     docPath: 'SCORE_SOURCES.md',
     repos: sortRepos([
-      { name: 'hsdllcw/everyonepiano-music-database', count: 456, stars: 44, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
+      { name: 'hsdllcw/everyonepiano-music-database', count: 457, stars: 44, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
       { name: 'piano-midi.de', count: 226, url: 'https://www.piano-midi.de/' },
       { name: 'music-x-lab/POP909-Dataset', count: 213, stars: 431, url: 'https://github.com/music-x-lab/POP909-Dataset' },
       { name: 'MutopiaProject/MutopiaProject', count: 149, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },

@@ -1259,6 +1259,7 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'pop-famous-jj-zuichibi': 82,
   'pop-famous-jj-xiaojiuwo': 82,
   'pop-famous-jj-guanjianci': 82,
+  'pop-famous-jj-yuanyuchou': 90,
   'pop-famous-fiona-proud-of-you': 79,
   'pop-famous-beyond-haikuo-tiankong': 98,
   'pop-famous-beyond-guanghui-suiyue': 92,

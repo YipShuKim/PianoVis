@@ -330,9 +330,9 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     assert.equal(full.meta.pack_id, 'pianovis-full');
     assert.equal(full.meta.pack_name_zh, '曲库');
     assert.equal(full.meta.pack_name_en, 'Score Library');
-    assert.equal(full.song_count, 1572);
-    assert.equal(full.score_count, 1572);
-    assert.equal(full.preview_count, 1572);
+    assert.equal(full.song_count, 1573);
+    assert.equal(full.score_count, 1573);
+    assert.equal(full.preview_count, 1573);
     assert.equal(full.asset_count, 0);
 
     const fullManifestJson = JSON.parse(readFileSync(fullManifest, 'utf8'));
@@ -343,7 +343,7 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     assert.equal(fullManifestJson.packId, 'pianovis-full');
     assert.equal(fullManifestJson.packNameZh, '曲库');
     assert.equal(fullManifestJson.packNameEn, 'Score Library');
-    assert.equal(fullManifestJson.songCount, 1572);
+    assert.equal(fullManifestJson.songCount, 1573);
     assert.equal(fullManifestJson.byteSize, fullBytes.length);
     assert.equal(fullManifestJson.sha256, createHash('sha256').update(fullBytes).digest('hex'));
     assert.equal(fullManifestJson.url, 'full.sqlite');
@@ -353,7 +353,7 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
       classical: 447,
       modern: 57,
       ost: 108,
-      pop: 371,
+      pop: 372,
     });
     assert.deepEqual(full.quick_check, ['ok']);
     assert.deepEqual(full.fk_errors, []);
@@ -376,14 +376,14 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     const exp = inspectDb(expDb);
     assert.equal(exp.meta.edition, 'expansion');
     assert.equal(exp.meta.pack_id, 'pianovis-expansion');
-    assert.equal(exp.song_count, 586);
-    assert.equal(exp.score_count, 586);
-    assert.equal(exp.preview_count, 586);
+    assert.equal(exp.song_count, 587);
+    assert.equal(exp.score_count, 587);
+    assert.equal(exp.preview_count, 587);
     assert.deepEqual(exp.categories, {
       beginner: 50,
       modern: 57,
       ost: 108,
-      pop: 371,
+      pop: 372,
     });
     assert.deepEqual(exp.quick_check, ['ok']);
     assert.deepEqual(exp.fk_errors, []);
@@ -399,10 +399,10 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     // 4. Merge expansion into a copy of PD and verify exact parity + idempotency
     execFileSync('cp', [pdDb, mergedDb]);
     const firstMerge = mergeIntoTarget(mergedDb, expDb);
-    assert.equal(firstMerge.added, 586);
+    assert.equal(firstMerge.added, 587);
     assert.equal(firstMerge.updated, 0);
     assert.equal(firstMerge.skipped, 0);
-    assert.equal(firstMerge.total_songs, 1572);
+    assert.equal(firstMerge.total_songs, 1573);
     assert.deepEqual(firstMerge.quick_check, ['ok']);
     assert.deepEqual(firstMerge.fk_errors, []);
     assert.deepEqual(firstMerge.order_rows, full.order_rows);
@@ -410,8 +410,8 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     const secondMerge = mergeIntoTarget(mergedDb, expDb);
     assert.equal(secondMerge.added, 0);
     assert.equal(secondMerge.updated, 0);
-    assert.equal(secondMerge.skipped, 586);
-    assert.equal(secondMerge.total_songs, 1572);
+    assert.equal(secondMerge.skipped, 587);
+    assert.equal(secondMerge.total_songs, 1573);
     assert.deepEqual(secondMerge.quick_check, ['ok']);
     assert.deepEqual(secondMerge.fk_errors, []);
   } finally {

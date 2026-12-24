@@ -8,7 +8,7 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1572 首** 钢琴曲目（全部 1572 份均统一存于 `public/scores/*.json`；已全部移除 GPL-3.0 来源乐谱，保留全部流行/影视/现代曲目）：
+当前版本共收录 **1573 首** 钢琴曲目（全部 1573 份均统一存于 `public/scores/*.json`；已全部移除 GPL-3.0 来源乐谱，保留全部流行/影视/现代曲目）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
@@ -17,8 +17,8 @@
 | 古典音乐（Classical） | 447 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 178 首 + Mutopia Project 17 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 + `pl-wnifc/humdrum-chopin-first-editions` + `craigsapp` Humdrum `**kern` 24 首 |
 | 现代钢琴（Modern Piano） | 57 | `musetrainer/library` 4 首 + 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、劳尔·迪·布拉西奥、林海、神秘园、喜多郎、DJ Okawari、班得瑞、坂本龙一独奏曲及格伦达·奥斯汀《午夜蜘蛛（塔兰泰拉舞曲）》等 53 首（`everyonepiano-music-database` + `lucasnfe/adl-piano-midi` + `Lynri-Watts/midi-model-fork` + `ypwhs/PianoVis`） |
 | 影视原声（OST） | 108 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database`（含《不能说的秘密》《海上钢琴师》《你的名字。》《言叶之庭》《爱乐之城》等钢琴影视动漫配乐） |
-| 华语与欧美流行（Pop） | 371 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 154 首 + `quangvu16/Piano-Led` 6 首 + `lucasnfe/adl-piano-midi` 6 首 |
-| **合计** | **1572** | **全部统一存于 `public/scores/*.json`（1572 份）** |
+| 华语与欧美流行（Pop） | 372 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 155 首 + `quangvu16/Piano-Led` 6 首 + `lucasnfe/adl-piano-midi` 6 首 |
+| **合计** | **1573** | **全部统一存于 `public/scores/*.json`（1573 份）** |
 
 ---
 
@@ -235,12 +235,13 @@ SOFTWARE.
 - **《Lonely Christmas》**　沿用[人人钢琴第 1528 号谱](https://github.com/hsdllcw/everyonepiano-music-database/tree/688a6e3b4f274e74dec471a3956d20eaf20e46e2/流行/lonely%20christmas-陈奕迅-圣诞歌曲)。原文件标为 1/4，曲库曾按 4/4 分小节。开头两个八分音符弱起后，左手 524 音中的 508 音落在间隔 1.5 个四分音符的重拍上，与[同曲 6/8 拍编配](https://www.guitarworld.com.cn/pu/q51180)吻合。保留每分钟 104 个四分音符及全部音符事件，从第 1 拍起每 3 拍一小节，共 128 个完整小节。踏板随小节及尾声换和声，保留结尾放缓的时值。
 - **加工与校验**：全部 24 首满足 `firstBeat === 0.0`、0 左右手倒置/重叠交叉、单手并发 ≤ 5、跨度 ≤ 13 半音、MIDI `21..108`、力度 `0.15..1.0`、指法 `1..5`、`tempoMarking` 与双语词表完全一致。
 
-### 3. 其他点名流行曲目与华语/欧美金曲（108 首）
+### 3. 其他点名流行曲目与华语/欧美金曲（109 首）
 
 - **来源与解析**：[`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)，经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码。
 - **冯曦妤《A Little Love》（1 首）**：`pop-fiona-a-little-love`（1,510 个音符，`80 BPM` `Andante`，`F 大调 (1♭)`，6 级）。
-- **华语世纪金曲第一批（`pop-famous-*.json`，53 首，59,537 个音符）**：周杰伦 12 首、林俊杰 7 首、冯曦妤《Proud of You》1 首、Beyond 3 首、张国荣 / 李宗盛 2 首、邓紫棋 3 首、邓丽君 2 首、孙燕姿 1 首、五月天 3 首及 19 首华语经典。（审计剔除 1 份半音簇异常源文件《朋友》。）
-- **第 6 波华语精选与欧美流行经典（`pop-famous-*.json`，54 首，69,591 个音符；`pop-famous-*` 合计 107 首 / 129,128 音符）**：
+- **林俊杰《愿与愁》（`pop-famous-jj-yuanyuchou`，1 首）**：采用 [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database/tree/688a6e3b4f274e74dec471a3956d20eaf20e46e2/流行/愿与愁-林俊杰)（`musicNo: 0015295`，`EOPer` 编配，v301 格式，MIT 仓库），经 `emizuki/eop2midi` 规范解码并保留原生双手分配标记。全曲保留原谱 a 小调（全白键，音域 `E1–G5`）、`4/4` 拍、`72 BPM` `Andante`，去除开头 2 秒等待使首音归零，共 1,269 音符、278 拍（尾声前第 65 小节为原曲 2 拍呼吸过渡段）。原谱仅 1 处跨手同键重叠（第 8 小节第 3.75 拍左手 `C4` 与第 4.75 拍右手 `C4`），截断左手持音后同键冲突归零；保留原谱逐音力度，按和声低音换根周期补充 113 处延音踏板事件与 13 处力度记号。
+- **华语世纪金曲第一批（`pop-famous-*.json`，54 首）**：周杰伦 12 首、林俊杰 8 首（含《愿与愁》）、冯曦妤《Proud of You》1 首、Beyond 3 首、张国荣 / 李宗盛 2 首、邓紫棋 3 首、邓丽君 2 首、孙燕姿 1 首、五月天 3 首及 19 首华语经典。（审计剔除 1 份半音簇异常源文件《朋友》。）
+- **第 6 波华语精选与欧美流行经典（`pop-famous-*.json`，54 首，69,591 个音符；`pop-famous-*` 合计 108 首）**：
   - **华语精选（35 首）**：张学友 4 首（《吻别》《一千个伤心的理由》《她来听我的演唱会》《祝福》）、周杰伦 7 首（《星晴》《说好不哭》《退后》《轨迹》《借口》《给我一首歌的时间》《等你下课》）、其他华语经典 24 首（《冰雨》《我怀念的》《分手快乐》《慢冷》《寂寞寂寞就好》《刚刚好》《李白》《模特》《断桥残雪》《烟火里的尘埃》《以后别做朋友》《你，好不好？》《爱人错过》《欧若拉》《小半》《奇妙能力歌》《安和桥》《盛夏的果实》《这世界那么多人》《红色高跟鞋》《爱很简单》《普通朋友》《大城小爱》《来自天堂的魔鬼》）。
   - **欧美经典（19 首）**：`Someone Like You`、`Rolling in the Deep`、`Viva La Vida`、`Fix You`、`Hey Jude`、`Bohemian Rhapsody`、`Perfect`、`Shape of You`、`All of Me`、`Love Story`、`When I Was Your Man`、`You Raise Me Up`、`Right Here Waiting`、`Yesterday Once More`、`Imagine`、`Faded`、`Shallow`、`A Thousand Years`、`Just the Way You Are`。（跳过音符不足 350 的 `beatles-yesterday`。）
 

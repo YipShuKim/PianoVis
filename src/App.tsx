@@ -877,8 +877,12 @@ export const App: React.FC = () => {
       }
     };
 
-    // The first context may already exist while the score and player are loading.
+    // Keep playing smoothly when switching tabs or returning to Home Screen;
+    // only mark pre-unlock background transitions so WebKit can recreate safely if needed.
     const markBackgrounded = () => {
+      pianoAudio.markBackgrounded();
+    };
+    const handlePageHide = () => {
       pianoAudio.markBackgrounded();
       try {
         pianoAudio.stopAll();
@@ -890,12 +894,12 @@ export const App: React.FC = () => {
       if (document.hidden) markBackgrounded();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('pagehide', markBackgrounded);
+    window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('popstate', handlePopState);
     window.addEventListener('pageshow', handlePageShow);
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('pagehide', markBackgrounded);
+      window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('pageshow', handlePageShow);
     };

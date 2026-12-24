@@ -34,6 +34,7 @@ import {
   type ManualGuitarNote,
 } from '../types/guitar';
 import { PlaybackEngine } from '../engine/playbackEngine';
+import { webMediaSession } from '../utils/mediaSessionBridge';
 import { guitarAudio } from '../audio/guitarAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
 import {
@@ -522,6 +523,49 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
           setSheetSnapshot(snap);
         }
       }
+
+      const activeLang = langRef.current;
+      const p = playlistRef.current;
+      webMediaSession.update(
+        {
+          title: activeLang === 'en' ? song.titleEn || song.titleZh : song.titleZh,
+          artist: formatComposerForLang(song.composer, activeLang),
+          album: activeLang === 'en' ? 'PianoVis · Guitar' : 'PianoVis · 吉他',
+          isPlaying: snap.isPlaying,
+          currentTimeSec: snap.currentTimeSec,
+          totalTimeSec: snap.totalTimeSec,
+          canStep: Boolean(p?.canStep),
+        },
+        {
+          onPlay: () => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            autoPlayCancelledRef.current = true;
+            void guitarAudio.ensureReady().then(() => {
+              const cur = engineRef.current;
+              if (!cur || cur.getSnapshot().isPlaying) return;
+              cur.resetClockTracker();
+              cur.play();
+            });
+          },
+          onPause: () => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            pendingPlayRef.current = false;
+            engineRef.current?.pause();
+            guitarAudio.stopAll();
+            metronomeAudio.stopAll();
+          },
+          onPrev: p?.canStep ? () => playlistRef.current?.onPrev() : undefined,
+          onNext: p?.canStep ? () => playlistRef.current?.onNext() : undefined,
+          onSeekTo: (seconds) => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            autoPlayCancelledRef.current = true;
+            engineRef.current?.seekTimeSec(seconds);
+          },
+        },
+      );
     });
 
     const unsubNoteOn = engine.onNoteOn((note, when) => {
@@ -573,12 +617,12 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     const unsubEnded = engine.onEnded(() => {
       clearAutoAdvanceTimer();
       const p = playlistRef.current;
-      if (!p || document.hidden) return;
+      if (!p) return;
       const shouldReplay = p.state.mode === 'single-loop' || !p.canStep;
       const delayMs = shouldReplay ? 650 : 800;
       autoAdvanceTimerRef.current = window.setTimeout(() => {
         autoAdvanceTimerRef.current = null;
-        if (engineRef.current !== engine || document.hidden) return;
+        if (engineRef.current !== engine) return;
         const latest = playlistRef.current;
         if (!latest) return;
         if (latest.state.mode === 'single-loop' || !latest.canStep) {
@@ -594,6 +638,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     return () => {
       clearAutoPlayTimer();
       clearAutoAdvanceTimer();
+      webMediaSession.clear();
       pendingPlayRef.current = false;
       unsubSnap();
       unsubNoteOn();
@@ -631,28 +676,20 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
     syncDomFromSnapshot(snapshotRef.current);
   }, [lang, syncDomFromSnapshot]);
 
-  // Safari / iOS foreground recovery
+  // Keep audio playing seamlessly in background tabs; resync visual rAF on return.
   useEffect(() => {
     const handleVisibility = () => {
-      if (document.hidden) {
-        preserveTailOnLeaveRef.current = false;
-        clearAutoAdvanceTimer();
-        const eng = engineRef.current;
-        if (eng && eng.getSnapshot().isPlaying) {
-          eng.pause();
+      if (!document.hidden) {
+        engineRef.current?.resumeVisualLoop();
+        if (!guitarAudio.isRunning()) {
+          void guitarAudio.ensureReady().then(() => {
+            engineRef.current?.resetClockTracker();
+          });
         }
-        try {
-          guitarAudio.stopAll();
-        } catch {
-          // ignore
-        }
-      } else {
-        void guitarAudio.ensureReady().then(() => {
-          engineRef.current?.resetClockTracker();
-        });
       }
     };
     const handlePageShow = () => {
+      engineRef.current?.resumeVisualLoop();
       void guitarAudio.ensureReady().then(() => {
         engineRef.current?.resetClockTracker();
       });
@@ -663,7 +700,7 @@ export const GuitarVisualizerPage: React.FC<GuitarVisualizerPageProps> = ({
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [clearAutoAdvanceTimer]);
+  }, []);
 
   const ensureAudioAndPlay = useCallback(async (opts?: { isAutoPlay?: boolean }) => {
     const engine = engineRef.current;

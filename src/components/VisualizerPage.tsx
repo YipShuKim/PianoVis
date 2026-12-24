@@ -25,6 +25,7 @@ import { pianoAudio } from '../audio/pianoAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
 import { solfegeVoiceAudio } from '../audio/solfegeVoiceAudio';
 import { LeadMelodyNote } from '../utils/leadMelody';
+import { webMediaSession } from '../utils/mediaSessionBridge';
 import { reportClientEvent } from '../utils/clientErrorLogger';
 import { PianoStage3D } from './PianoStage3D';
 import { SheetMusicView } from './SheetMusicView';
@@ -192,7 +193,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     if (engineRef.current !== engine || !ctx || !pianoAudio.isAudioRunning()) return;
     coldLoadRef.current = false;
     setNeedsAudioUnlock(false);
-    if (!pendingPlayRef.current || !stageMountedRef.current || document.hidden) return;
+    if (!pendingPlayRef.current || !stageMountedRef.current) return;
 
     pendingPlayRef.current = false;
     bindSharedAudio(ctx);
@@ -490,6 +491,42 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       if (settingsRef.current.mode === 'sheet') {
         sheetActiveUpdaterRef.current?.(next);
       }
+
+      const activeLang = langRef.current;
+      const p = playlistRef.current;
+      webMediaSession.update(
+        {
+          title: activeLang === 'en' ? song.titleEn || song.titleZh : song.titleZh,
+          artist: formatComposerForLang(song.composer, activeLang),
+          album: 'PianoVis',
+          isPlaying: next.isPlaying,
+          currentTimeSec: next.currentTimeSec,
+          totalTimeSec: next.totalTimeSec,
+          canStep: Boolean(p?.canStep),
+        },
+        {
+          onPlay: () => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            const curEngine = engineRef.current;
+            if (!curEngine) return;
+            requestPlayback(curEngine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
+          },
+          onPause: () => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            pendingPlayRef.current = false;
+            engineRef.current?.pause();
+          },
+          onPrev: p?.canStep ? () => playlistRef.current?.onPrev() : undefined,
+          onNext: p?.canStep ? () => playlistRef.current?.onNext() : undefined,
+          onSeekTo: (seconds) => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            engineRef.current?.seekTimeSec(seconds);
+          },
+        },
+      );
     };
 
     const unsubSnapshot = engine.subscribe(handleSnapshot);
@@ -552,12 +589,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const unsubEnded = engine.onEnded(() => {
       clearAutoAdvanceTimer();
       const p = playlistRef.current;
-      if (!p || document.hidden) return;
+      if (!p) return;
       const shouldReplay = p.state.mode === 'single-loop' || !p.canStep;
       const delayMs = shouldReplay ? 650 : 800;
       autoAdvanceTimerRef.current = window.setTimeout(() => {
         autoAdvanceTimerRef.current = null;
-        if (engineRef.current !== engine || document.hidden) return;
+        if (engineRef.current !== engine) return;
         const latest = playlistRef.current;
         if (!latest) return;
         if (latest.state.mode === 'single-loop' || !latest.canStep) {
@@ -610,6 +647,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       solfegeVoiceAudio.stopAll();
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
+      webMediaSession.clear();
     };
   }, [song, clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, syncDomFromSnapshot, syncEffectivePedal, clearManualPedal]);
 
@@ -709,6 +747,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     pianoAudio.releaseAllWithTail();
     metronomeAudio.stopAll();
     solfegeVoiceAudio.stopAll();
+    webMediaSession.clear();
     onBackHome();
   }, [clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, onBackHome]);
 
@@ -862,7 +901,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     let hidden = false;
     let wasRunningBeforeHide = false;
 
-    const handleHide = () => {
+    const handlePageHide = () => {
       if (hidden) return;
       hidden = true;
       clearAutoAdvanceTimer();
@@ -881,6 +920,19 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       solfegeVoiceAudio.stopAll();
     };
 
+    const handleBackgroundHidden = () => {
+      hidden = true;
+      hiddenAtRef.current = performance.now();
+      wasRunningBeforeHide =
+        Boolean(engineRef.current?.getSnapshot().isPlaying) || pianoAudio.isAudioRunning();
+      heldKeysRef.current.forEach((midi) => {
+        pianoAudio.noteOff(midi, `user-kbd-${midi}`);
+      });
+      heldKeysRef.current.clear();
+      setManualActiveNotes([]);
+      clearManualPedal();
+    };
+
     const handleShow = (fromBfcache = false) => {
       if (document.hidden) return;
       hidden = false;
@@ -891,6 +943,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       }
       const engine = engineRef.current;
       if (!engine) return;
+      if (engine.getSnapshot().isPlaying) {
+        engine.resumeVisualLoop();
+      }
       if (pianoAudio.isAudioRunning()) {
         startPlaybackIfReady(engine);
       } else if (wasRunningBeforeHide) {
@@ -901,7 +956,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        handleHide();
+        handleBackgroundHidden();
       } else {
         handleShow(false);
       }
@@ -931,13 +986,13 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('pageshow', onPageShow);
     window.addEventListener('focus', onFocus);
-    window.addEventListener('pagehide', handleHide);
+    window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('popstate', onPopState);
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('focus', onFocus);
-      window.removeEventListener('pagehide', handleHide);
+      window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('popstate', onPopState);
     };
   }, [clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, startPlaybackIfReady, clearManualPedal]);

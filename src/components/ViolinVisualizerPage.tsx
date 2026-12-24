@@ -33,6 +33,7 @@ import {
   type ViolinVisualizerSettings,
 } from '../types/violin';
 import { PlaybackEngine } from '../engine/playbackEngine';
+import { webMediaSession } from '../utils/mediaSessionBridge';
 import { violinAudio } from '../audio/violinAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
 import {
@@ -490,6 +491,49 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
           setSheetSnapshot(snap);
         }
       }
+
+      const activeLang = langRef.current;
+      const p = playlistRef.current;
+      webMediaSession.update(
+        {
+          title: activeLang === 'en' ? song.titleEn || song.titleZh : song.titleZh,
+          artist: formatComposerForLang(song.composer, activeLang),
+          album: activeLang === 'en' ? 'PianoVis · Violin' : 'PianoVis · 小提琴',
+          isPlaying: snap.isPlaying,
+          currentTimeSec: snap.currentTimeSec,
+          totalTimeSec: snap.totalTimeSec,
+          canStep: Boolean(p?.canStep),
+        },
+        {
+          onPlay: () => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            autoPlayCancelledRef.current = true;
+            void violinAudio.ensureReady().then(() => {
+              const cur = engineRef.current;
+              if (!cur || cur.getSnapshot().isPlaying) return;
+              cur.resetClockTracker();
+              cur.play();
+            });
+          },
+          onPause: () => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            pendingPlayRef.current = false;
+            engineRef.current?.pause();
+            violinAudio.stopAll();
+            metronomeAudio.stopAll();
+          },
+          onPrev: p?.canStep ? () => playlistRef.current?.onPrev() : undefined,
+          onNext: p?.canStep ? () => playlistRef.current?.onNext() : undefined,
+          onSeekTo: (seconds) => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            autoPlayCancelledRef.current = true;
+            engineRef.current?.seekTimeSec(seconds);
+          },
+        },
+      );
     });
 
     const unsubNoteOn = engine.onNoteOn((note, when) => {
@@ -537,12 +581,12 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     const unsubEnded = engine.onEnded(() => {
       clearAutoAdvanceTimer();
       const p = playlistRef.current;
-      if (!p || document.hidden) return;
+      if (!p) return;
       const shouldReplay = p.state.mode === 'single-loop' || !p.canStep;
       const delayMs = shouldReplay ? 650 : 800;
       autoAdvanceTimerRef.current = window.setTimeout(() => {
         autoAdvanceTimerRef.current = null;
-        if (engineRef.current !== engine || document.hidden) return;
+        if (engineRef.current !== engine) return;
         const latest = playlistRef.current;
         if (!latest) return;
         if (latest.state.mode === 'single-loop' || !latest.canStep) {
@@ -558,6 +602,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     return () => {
       clearAutoPlayTimer();
       clearAutoAdvanceTimer();
+      webMediaSession.clear();
       pendingPlayRef.current = false;
       unsubSnap();
       unsubNoteOn();
@@ -593,28 +638,21 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     syncDomFromSnapshot(snapshotRef.current);
   }, [lang, syncDomFromSnapshot]);
 
-  // Safari / iOS foreground recovery
+  // Keep audio playing seamlessly in background tabs; resync visual rAF on return.
   useEffect(() => {
     const handleVisibility = () => {
-      if (document.hidden) {
-        clearAutoAdvanceTimer();
-        const eng = engineRef.current;
-        if (eng && eng.getSnapshot().isPlaying) {
-          eng.pause();
+      if (!document.hidden) {
+        engineRef.current?.resumeVisualLoop();
+        if (!violinAudio.isRunning()) {
+          void violinAudio.ensureReady().then(() => {
+            engineRef.current?.resetClockTracker();
+          });
         }
-        try {
-          violinAudio.stopAll();
-        } catch {
-          // ignore
-        }
-      } else {
-        void violinAudio.ensureReady().then(() => {
-          engineRef.current?.resetClockTracker();
-        });
       }
     };
 
     const handlePageShow = () => {
+      engineRef.current?.resumeVisualLoop();
       void violinAudio.ensureReady().then(() => {
         engineRef.current?.resetClockTracker();
       });
@@ -626,7 +664,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [clearAutoAdvanceTimer]);
+  }, []);
 
   const ensureAudioAndPlay = useCallback(
     async (opts?: { isAutoPlay?: boolean }) => {

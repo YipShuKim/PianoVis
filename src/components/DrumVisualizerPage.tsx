@@ -35,6 +35,7 @@ import type {
   ManualDrumHit,
 } from '../types/drums';
 import { PlaybackEngine } from '../engine/playbackEngine';
+import { webMediaSession } from '../utils/mediaSessionBridge';
 import { drumAudio } from '../audio/drumAudio';
 import { pianoAudio } from '../audio/pianoAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
@@ -715,6 +716,57 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
           setSheetSnapshot(snap);
         }
       }
+
+      const activeLang = langRef.current;
+      const p = playlistRef.current;
+      webMediaSession.update(
+        {
+          title: activeLang === 'en' ? song.titleEn || song.titleZh : song.titleZh,
+          artist: formatComposerForLang(song.composer, activeLang),
+          album: activeLang === 'en' ? 'PianoVis · Drums' : 'PianoVis · 架子鼓',
+          isPlaying: snap.isPlaying,
+          currentTimeSec: snap.currentTimeSec,
+          totalTimeSec: snap.totalTimeSec,
+          canStep: Boolean(p?.canStep),
+        },
+        {
+          onPlay: () => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            autoPlayCancelledRef.current = true;
+            void drumAudio.ensureReady().then(() => {
+              const cur = engineRef.current;
+              if (!cur || cur.getSnapshot().isPlaying) return;
+              cur.resetClockTracker();
+              cur.play();
+              const bg = backingEngineRef.current;
+              if (bg && settingsRef.current.backingEnabled) {
+                bg.resetClockTracker();
+                bg.seekBeat(cur.getSnapshot().currentBeat);
+                bg.play();
+              }
+            });
+          },
+          onPause: () => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            pendingPlayRef.current = false;
+            engineRef.current?.pause();
+            stopBackingAudio();
+            drumAudio.stopAll();
+            metronomeAudio.stopAll();
+          },
+          onPrev: p?.canStep ? () => playlistRef.current?.onPrev() : undefined,
+          onNext: p?.canStep ? () => playlistRef.current?.onNext() : undefined,
+          onSeekTo: (seconds) => {
+            clearAutoPlayTimer();
+            clearAutoAdvanceTimer();
+            autoPlayCancelledRef.current = true;
+            engineRef.current?.seekTimeSec(seconds);
+            backingEngineRef.current?.seekTimeSec(seconds);
+          },
+        },
+      );
     });
 
     const unsubNoteOn = engine.onNoteOn((note, when) => {
@@ -754,12 +806,12 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     const unsubEnded = engine.onEnded(() => {
       clearAutoAdvanceTimer();
       const p = playlistRef.current;
-      if (!p || document.hidden) return;
+      if (!p) return;
       const shouldReplay = p.state.mode === 'single-loop' || !p.canStep;
       const delayMs = shouldReplay ? 650 : 800;
       autoAdvanceTimerRef.current = window.setTimeout(() => {
         autoAdvanceTimerRef.current = null;
-        if (engineRef.current !== engine || document.hidden) return;
+        if (engineRef.current !== engine) return;
         const latest = playlistRef.current;
         if (!latest) return;
         if (latest.state.mode === 'single-loop' || !latest.canStep) {
@@ -781,6 +833,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     return () => {
       clearAutoPlayTimer();
       clearAutoAdvanceTimer();
+      webMediaSession.clear();
       pendingPlayRef.current = false;
       for (const id of manualHitTimersRef.current) window.clearTimeout(id);
       manualHitTimersRef.current = [];
@@ -830,32 +883,26 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     syncDomFromSnapshot(snapshotRef.current);
   }, [lang, syncDomFromSnapshot]);
 
-  // Foreground / background visibility recovery
+  // Keep drum & backing audio playing seamlessly in background tabs; resync visual rAF on return.
   useEffect(() => {
     const handleVisibility = () => {
-      if (document.hidden) {
-        clearAutoAdvanceTimer();
-        const eng = engineRef.current;
-        if (eng && eng.getSnapshot().isPlaying) {
-          eng.pause();
+      if (!document.hidden) {
+        engineRef.current?.resumeVisualLoop();
+        backingEngineRef.current?.resumeVisualLoop();
+        if (!drumAudio.isRunning()) {
+          void drumAudio.ensureReady().then(() => {
+            engineRef.current?.resetClockTracker();
+            backingEngineRef.current?.resetClockTracker();
+          });
         }
-        stopBackingAudio();
-        try {
-          drumAudio.stopAll();
-        } catch {
-          // ignore
-        }
-      } else {
-        void drumAudio.ensureReady().then(() => {
-          engineRef.current?.resetClockTracker();
-          backingEngineRef.current?.resetClockTracker();
-        });
-        if (hasBackingTrack && settingsRef.current.backingEnabled) {
+        if (hasBackingTrack && settingsRef.current.backingEnabled && !pianoAudio.isAudioRunning()) {
           void pianoAudio.recoverAfterBackground({ fromGesture: false });
         }
       }
     };
     const handlePageShow = () => {
+      engineRef.current?.resumeVisualLoop();
+      backingEngineRef.current?.resumeVisualLoop();
       void drumAudio.ensureReady().then(() => {
         engineRef.current?.resetClockTracker();
         backingEngineRef.current?.resetClockTracker();
@@ -867,7 +914,7 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [hasBackingTrack, stopBackingAudio, clearAutoAdvanceTimer]);
+  }, [hasBackingTrack]);
 
   const ensureAudioAndPlay = useCallback(
     async (opts?: { isAutoPlay?: boolean }) => {

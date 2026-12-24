@@ -359,6 +359,31 @@ export class PlaybackEngine {
     }
   }
 
+  seekTimeSec(seconds: number): void {
+    if (!this.song) return;
+    const safeSec = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+    this.seekBeat(safeSec * this.getBeatsPerSec());
+  }
+
+  /**
+   * Resumes visual rAF updates and snaps the display playhead when returning
+   * from a background tab where requestAnimationFrame was throttled/paused.
+   */
+  resumeVisualLoop(): void {
+    if (this.disposed || !this.song) return;
+    this.resetClockTracker();
+    if (this.isPlaying) {
+      this.currentBeat = this.computeVisualBeat();
+      this.pedalActive = this.computePedalActiveAtBeat(this.currentBeat);
+      this.emitSnapshot();
+      if (this.rafId === null) {
+        this.rafId = requestAnimationFrame(this.tick);
+      }
+    } else {
+      this.emitSnapshot();
+    }
+  }
+
   seekBeat(beat: number): void {
     if (!this.song) return;
     const clamped = Math.max(0, Math.min(this.song.totalBeats, beat));
@@ -891,7 +916,34 @@ export class PlaybackEngine {
     }
 
     this.scheduledBeat = horizonBeat;
+
+    // Detect end-of-track directly on the off-main-thread scheduler clock so
+    // background tabs (where rAF is paused) still complete and auto-advance.
+    const nowBeat = Math.min(
+      this.song.totalBeats,
+      this.anchorBeat + Math.max(0, clockTime - this.anchorClockTime) * bps,
+    );
+    if (nowBeat > this.currentBeat) {
+      this.currentBeat = nowBeat;
+    }
+    if (nowBeat >= this.song.totalBeats - BEAT_EPS) {
+      this.finishTrackPlayback();
+    }
   };
+
+  private finishTrackPlayback(): void {
+    if (!this.song) return;
+    this.currentBeat = this.song.totalBeats;
+    this.isPlaying = false;
+    this.resetVisualClock();
+    this.scheduleEpoch++;
+    this.stopSchedulerTimer();
+    this.cancelRaf();
+    this.releaseAllScheduledNotes();
+    this.setPedalActive(false);
+    this.emitSnapshot();
+    this.emitEnded();
+  }
 
   /** Visual-only rAF loop deriving beat strictly from the master hardware clock. */
   private tick = (now = performance.now()): void => {
@@ -906,16 +958,7 @@ export class PlaybackEngine {
     this.currentBeat = nextBeat;
 
     if (nextBeat >= this.song.totalBeats - BEAT_EPS) {
-      this.currentBeat = this.song.totalBeats;
-      this.isPlaying = false;
-      this.resetVisualClock();
-      this.scheduleEpoch++;
-      this.stopSchedulerTimer();
-      this.cancelRaf();
-      this.releaseAllScheduledNotes();
-      this.setPedalActive(false);
-      this.emitSnapshot();
-      this.emitEnded();
+      this.finishTrackPlayback();
       return;
     }
 

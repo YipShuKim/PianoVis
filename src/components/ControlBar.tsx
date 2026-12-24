@@ -113,7 +113,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   onTogglePlaylist,
 }) => {
   const isNonPiano = instrument === 'violin' || instrument === 'guitar' || instrument === 'drums';
-  const { lang } = useAppPreferences();
+  const { lang, theme } = useAppPreferences();
   const text = getUiText(lang);
   const cb = text.controlBar;
 
@@ -148,8 +148,11 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const trackRectRef = useRef<{ left: number; width: number }>({ left: 0, width: 0 });
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fillRef = useRef<HTMLDivElement | null>(null);
-  const fillInnerRef = useRef<SVGSVGElement | null>(null);
+  const fillInnerRef = useRef<HTMLCanvasElement | null>(null);
+  const [railSize, setRailSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
   const thumbCarrierRef = useRef<HTMLDivElement | null>(null);
   const hoverTipRef = useRef<HTMLDivElement | null>(null);
   const currentTimeRef = useRef<HTMLSpanElement | null>(null);
@@ -162,6 +165,12 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     trackRectRef.current = { left: rect.left, width: rect.width };
+    const railEl = railRef.current;
+    const w = Math.round(railEl ? railEl.clientWidth || rect.width : rect.width);
+    const h = Math.round(railEl ? railEl.clientHeight || rect.height : rect.height);
+    if (w > 0 && h > 0) {
+      setRailSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    }
   };
 
   useEffect(() => {
@@ -296,6 +305,118 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
     }));
     return { bars, ticks, pedals };
   }, [song]);
+
+  // Render static unplayed + played waveforms once per song/theme/size into DPR-scaled canvases
+  // so 60–165Hz playback composites pure GPU textures without re-rasterizing 240 SVG nodes.
+  useEffect(() => {
+    const baseCanvas = baseCanvasRef.current;
+    const playedCanvas = fillInnerRef.current;
+    if (
+      !baseCanvas ||
+      !playedCanvas ||
+      typeof baseCanvas.getContext !== 'function' ||
+      typeof playedCanvas.getContext !== 'function'
+    ) {
+      return;
+    }
+
+    const cssW = Math.max(1, railSize.width || railRef.current?.clientWidth || 1000);
+    const cssH = Math.max(1, railSize.height || railRef.current?.clientHeight || WAVEFORM_SVG_H);
+    const dpr = Math.min(3, Math.max(1, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1));
+    const backingW = Math.max(1, Math.round(cssW * dpr));
+    const backingH = Math.max(1, Math.round(cssH * dpr));
+
+    if (baseCanvas.width !== backingW) baseCanvas.width = backingW;
+    if (baseCanvas.height !== backingH) baseCanvas.height = backingH;
+    if (playedCanvas.width !== backingW) playedCanvas.width = backingW;
+    if (playedCanvas.height !== backingH) playedCanvas.height = backingH;
+
+    const sx = cssW / WAVEFORM_SVG_W;
+    const sy = cssH / WAVEFORM_SVG_H;
+    const isLight = theme === 'light';
+
+    const drawRoundedBar = (
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      r: number,
+    ) => {
+      const rr = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.lineTo(x + w - rr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+      ctx.lineTo(x + w, y + h - rr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      ctx.lineTo(x + rr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+      ctx.lineTo(x, y + rr);
+      ctx.quadraticCurveTo(x, y, x + rr, y);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    const baseCtx = baseCanvas.getContext('2d');
+    if (baseCtx) {
+      baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      baseCtx.clearRect(0, 0, cssW, cssH);
+
+      const barColorNeutral = isLight ? 'rgba(71, 85, 105, 0.28)' : 'rgba(148, 163, 184, 0.38)';
+      const barColorLh = isLight ? 'rgba(2, 132, 199, 0.34)' : 'rgba(56, 189, 248, 0.34)';
+      const barColorRh = isLight ? 'rgba(217, 119, 6, 0.34)' : 'rgba(245, 189, 88, 0.34)';
+      const radius = Math.min(1.8 * sx, 1.8 * sy);
+
+      for (let i = 0; i < timelineSvgData.bars.length; i++) {
+        const bar = timelineSvgData.bars[i];
+        baseCtx.fillStyle =
+          bar.bias < -0.25 ? barColorLh : bar.bias > 0.25 ? barColorRh : barColorNeutral;
+        drawRoundedBar(baseCtx, bar.x * sx, bar.y * sy, bar.w * sx, bar.h * sy, radius);
+      }
+
+      const tickColor = isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(255, 255, 255, 0.14)';
+      const tickMajorColor = isLight ? 'rgba(180, 125, 18, 0.48)' : 'rgba(245, 200, 91, 0.36)';
+      for (let i = 0; i < timelineSvgData.ticks.length; i++) {
+        const t = timelineSvgData.ticks[i];
+        const tx = Math.round(t.x * sx) + 0.5;
+        baseCtx.strokeStyle = t.major ? tickMajorColor : tickColor;
+        baseCtx.lineWidth = t.major ? 1.25 : 1;
+        baseCtx.beginPath();
+        baseCtx.moveTo(tx, (t.major ? 22 : 24) * sy);
+        baseCtx.lineTo(tx, (WAVEFORM_SVG_H - 2) * sy);
+        baseCtx.stroke();
+      }
+
+      if (settings.showPedal && timelineSvgData.pedals.length > 0) {
+        baseCtx.fillStyle = isLight ? 'rgba(180, 125, 18, 0.52)' : 'rgba(212, 175, 55, 0.52)';
+        const py = (WAVEFORM_SVG_H - 2.2) * sy;
+        const ph = 2 * sy;
+        for (let i = 0; i < timelineSvgData.pedals.length; i++) {
+          const p = timelineSvgData.pedals[i];
+          drawRoundedBar(baseCtx, p.x * sx, py, p.w * sx, ph, Math.min(1 * sx, ph * 0.5));
+        }
+      }
+    }
+
+    const playedCtx = playedCanvas.getContext('2d');
+    if (playedCtx) {
+      playedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      playedCtx.clearRect(0, 0, cssW, cssH);
+
+      const grad = playedCtx.createLinearGradient(0, 0, 0, cssH);
+      grad.addColorStop(0, '#fde68a');
+      grad.addColorStop(0.52, '#f59e0b');
+      grad.addColorStop(1, '#b45309');
+      playedCtx.fillStyle = grad;
+
+      const radius = Math.min(1.8 * sx, 1.8 * sy);
+      for (let i = 0; i < timelineSvgData.bars.length; i++) {
+        const bar = timelineSvgData.bars[i];
+        drawRoundedBar(playedCtx, bar.x * sx, bar.y * sy, bar.w * sx, bar.h * sy, radius);
+      }
+    }
+  }, [timelineSvgData, theme, settings.showPedal, railSize.width, railSize.height]);
 
   const updateHoverPreview = (clientX: number) => {
     const el = trackRef.current;
@@ -463,7 +584,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
         >
           <div ref={hoverTipRef} className="progress-hover-tip" aria-hidden="true" />
 
-          <div className="timeline-rail">
+          <div ref={railRef} className="timeline-rail">
             {/* Optional A-B Loop Highlight Region */}
             {loopA !== null && song.totalBeats > 0 && (
               <div
@@ -479,83 +600,25 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
               />
             )}
 
-            {/* Unplayed muted waveform + 4/8-bar ticks + pedal track */}
-            <svg
-              className="progress-waveform-svg is-base"
-              viewBox={`0 0 ${WAVEFORM_SVG_W} ${WAVEFORM_SVG_H}`}
-              preserveAspectRatio="none"
+            {/* Static DPR-scaled unplayed waveform + 4/8-bar ticks + pedal track */}
+            <canvas
+              ref={baseCanvasRef}
+              className="progress-waveform-canvas is-base"
               aria-hidden="true"
-            >
-              {timelineSvgData.bars.map((bar, idx) => (
-                <rect
-                  key={idx}
-                  className={bar.bias < -0.25 ? 'wf-bar wf-bar-lh' : bar.bias > 0.25 ? 'wf-bar wf-bar-rh' : 'wf-bar'}
-                  x={bar.x}
-                  y={bar.y}
-                  width={bar.w}
-                  height={bar.h}
-                  rx={1.8}
-                />
-              ))}
-              {timelineSvgData.ticks.map((t, idx) => (
-                <line
-                  key={`t-${idx}`}
-                  className={t.major ? 'wf-tick is-major' : 'wf-tick'}
-                  x1={t.x}
-                  x2={t.x}
-                  y1={t.major ? 22 : 24}
-                  y2={WAVEFORM_SVG_H - 2}
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
-              {settings.showPedal &&
-                timelineSvgData.pedals.map((p, idx) => (
-                  <rect
-                    key={`p-${idx}`}
-                    className="wf-pedal"
-                    x={p.x}
-                    y={WAVEFORM_SVG_H - 2.2}
-                    width={p.w}
-                    height="2"
-                    rx="1"
-                  />
-                ))}
-            </svg>
+            />
 
-            {/* Played amber-gold waveform mask via pure-compositor inverse translate3d (zero React renders, zero clipPath repaint) */}
+            {/* Played amber-gold waveform mask via pure-compositor inverse translate3d over static DPR canvas */}
             <div
               ref={fillRef}
               className="progress-waveform-played"
               style={{ transform: `translate3d(-${(100 - initialPct).toFixed(2)}%, 0, 0)` }}
               aria-hidden="true"
             >
-              <svg
+              <canvas
                 ref={fillInnerRef}
-                className="progress-waveform-svg is-played progress-waveform-played-inner"
+                className="progress-waveform-canvas is-played progress-waveform-played-inner"
                 style={{ transform: `translate3d(${(100 - initialPct).toFixed(2)}%, 0, 0)` }}
-                viewBox={`0 0 ${WAVEFORM_SVG_W} ${WAVEFORM_SVG_H}`}
-                preserveAspectRatio="none"
-              >
-                <defs>
-                  <linearGradient id="pv-wf-gold" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#fde68a" />
-                    <stop offset="52%" stopColor="#f59e0b" />
-                    <stop offset="100%" stopColor="#b45309" />
-                  </linearGradient>
-                </defs>
-                {timelineSvgData.bars.map((bar, idx) => (
-                  <rect
-                    key={idx}
-                    className="wf-bar-played"
-                    x={bar.x}
-                    y={bar.y}
-                    width={bar.w}
-                    height={bar.h}
-                    rx={1.8}
-                    fill="url(#pv-wf-gold)"
-                  />
-                ))}
-              </svg>
+              />
             </div>
 
             <div

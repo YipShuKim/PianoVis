@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
   BowDirection,
   ManualViolinNote,
@@ -86,6 +87,7 @@ export class ViolinBow3D {
   private readonly rosinParticles: RosinParticle[] = [];
   private readonly rosinPointsGeo: THREE.BufferGeometry;
   private readonly rosinPointsMat: THREE.PointsMaterial;
+  private readonly rosinPoints: THREE.Points;
   private readonly rosinPositions: Float32Array;
   private rosinSpawnAccum = 0;
 
@@ -127,6 +129,7 @@ export class ViolinBow3D {
     this.contactGlowSprite = new THREE.Sprite(this.contactGlowMat);
     this.contactGlowSprite.scale.set(0.24, 0.24, 1);
     this.contactGlowSprite.renderOrder = 14;
+    this.contactGlowSprite.visible = false;
     this.group.add(this.contactGlowSprite);
 
     // Delicate rosin dust/spark particles
@@ -160,9 +163,10 @@ export class ViolinBow3D {
         depthWrite: false,
       }),
     );
-    const rosinPoints = new THREE.Points(this.rosinPointsGeo, this.rosinPointsMat);
-    rosinPoints.frustumCulled = false;
-    this.group.add(rosinPoints);
+    this.rosinPoints = new THREE.Points(this.rosinPointsGeo, this.rosinPointsMat);
+    this.rosinPoints.frustumCulled = false;
+    this.rosinPoints.visible = false;
+    this.group.add(this.rosinPoints);
 
     this.applyBowTransform();
   }
@@ -191,45 +195,99 @@ export class ViolinBow3D {
         model.scale.setScalar(BOW_GLB_SCALE);
         model.rotation.y = Math.PI / 2;
         model.position.set(0, -BOW_HAIR_RAW_Y * BOW_GLB_SCALE, 0);
+        model.updateMatrixWorld(true);
 
-        // Upgrade per-instance cloned materials to authentic Pernambuco / Ebony / Silver / Horsehair PBR finish
+        // Merge matte non-metallic bow parts (horsehair, ebony grip, leather frog) into 1 Lambert
+        // draw call without PMREM; render varnished Pernambuco stick with Phong specular and keep
+        // only the tiny silver fittings on PBR StandardMaterial (5 PBR draws -> 3 lightweight draws).
+        const matteGeos: THREE.BufferGeometry[] = [];
+        const matteMeshesToRemove: THREE.Mesh[] = [];
+        const tmpColor = new THREE.Color();
+
         model.traverse((node) => {
           if (!(node instanceof THREE.Mesh)) return;
           node.castShadow = false;
           node.receiveShadow = false;
           const name = node.name || '';
-          const pbr = new THREE.MeshStandardMaterial({ envMapIntensity: 1.15 });
-          if (name.includes('Object_5')) {
-            pbr.color.setHex(0x6e2110);
-            pbr.roughness = 0.20;
-            pbr.metalness = 0.08;
-          } else if (name.includes('Object_6')) {
-            pbr.color.setHex(0xf8f4e8);
-            pbr.emissive.setHex(0xfff6e0);
-            pbr.emissiveIntensity = 0.08;
-            pbr.roughness = 0.52;
-            pbr.metalness = 0.02;
-          } else if (name.includes('Object_3')) {
-            pbr.color.setHex(0xdbe2ea);
-            pbr.roughness = 0.22;
-            pbr.metalness = 0.92;
-          } else if (name.includes('Object_4')) {
-            pbr.color.setHex(0x1f1916);
-            pbr.roughness = 0.66;
-            pbr.metalness = 0.06;
-          } else {
-            pbr.color.setHex(0x15161b);
-            pbr.roughness = 0.28;
-            pbr.metalness = 0.12;
-          }
           const oldMats = Array.isArray(node.material) ? node.material : [node.material];
           for (const om of oldMats) {
             if (om && !isSharedViolinResource(om)) om.dispose();
           }
-          node.material = pbr;
-          this.glbMaterials.push(pbr);
-          this.materials.push(pbr);
+
+          if (name.includes('Object_5')) {
+            // Varnished Pernambuco bow stick (glossy highlight without PMREM cubemap sampling)
+            const stickMat = this.trackMat(
+              new THREE.MeshPhongMaterial({
+                color: 0x6e2110,
+                specular: 0x6b3e26,
+                shininess: 88,
+              }),
+            );
+            node.material = stickMat;
+          } else if (name.includes('Object_3')) {
+            // Silver winding / ferrule / screw (234 tris, metallic sheen)
+            const silverMat = new THREE.MeshStandardMaterial({
+              color: 0xdbe2ea,
+              roughness: 0.22,
+              metalness: 0.92,
+              envMapIntensity: 1.15,
+            });
+            node.material = silverMat;
+            this.glbMaterials.push(silverMat);
+            this.materials.push(silverMat);
+          } else {
+            // Matte non-metallic horsehair (Object_6), ebony frog (Object_4), leather grip (Object_2)
+            const g = node.geometry.index ? node.geometry.toNonIndexed() : node.geometry.clone();
+            for (const attrName of Object.keys(g.attributes)) {
+              if (attrName !== 'position' && attrName !== 'normal') {
+                g.deleteAttribute(attrName);
+              }
+            }
+            g.applyMatrix4(node.matrixWorld);
+            if (!g.attributes.normal) g.computeVertexNormals();
+
+            if (name.includes('Object_6')) {
+              tmpColor.setHex(0xfffcf2);
+            } else if (name.includes('Object_4')) {
+              tmpColor.setHex(0x1f1916);
+            } else {
+              tmpColor.setHex(0x15161b);
+            }
+            const vertCount = g.attributes.position.count;
+            const colors = new Float32Array(vertCount * 3);
+            for (let vi = 0; vi < vertCount; vi++) {
+              colors[vi * 3] = tmpColor.r;
+              colors[vi * 3 + 1] = tmpColor.g;
+              colors[vi * 3 + 2] = tmpColor.b;
+            }
+            g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            matteGeos.push(g);
+            matteMeshesToRemove.push(node);
+          }
         });
+
+        if (matteGeos.length > 0) {
+          const mergedMatte = mergeGeometries(matteGeos, false);
+          for (const g of matteGeos) g.dispose();
+          if (mergedMatte) {
+            this.geometries.push(mergedMatte);
+            const matteMat = this.trackMat(
+              new THREE.MeshLambertMaterial({
+                vertexColors: true,
+                emissive: 0x161410,
+                emissiveIntensity: 0.08,
+              }),
+            );
+            const mergedMesh = new THREE.Mesh(mergedMatte, matteMat);
+            mergedMesh.name = 'ViolinBowMatteBatch';
+            mergedMesh.castShadow = false;
+            mergedMesh.receiveShadow = false;
+            this.bowAssembly.add(mergedMesh);
+            for (const rm of matteMeshesToRemove) {
+              rm.parent?.remove(rm);
+            }
+          }
+        }
 
         this.bowAssembly.add(model);
         onLoaded?.();
@@ -554,11 +612,15 @@ export class ViolinBow3D {
 
     this.applyBowTransform();
 
-    // Update subtle contact rosin shimmer
-    this.contactGlowMat.color.setHex(activeColorHex);
-    this.contactGlowMat.opacity = inRetakeArc ? 0 : this.currentGlowOpacity * 0.72;
-    const glowScale = 0.16 + this.currentGlowOpacity * 0.15 + Math.sin(elapsedTime * 18) * 0.014;
-    this.contactGlowSprite.scale.set(glowScale, glowScale, 1);
+    // Update subtle contact rosin shimmer (hide sprite when opacity is zero)
+    const glowOpacity = inRetakeArc ? 0 : this.currentGlowOpacity * 0.72;
+    this.contactGlowSprite.visible = glowOpacity > 0.002;
+    if (this.contactGlowSprite.visible) {
+      this.contactGlowMat.color.setHex(activeColorHex);
+      this.contactGlowMat.opacity = glowOpacity;
+      const glowScale = 0.16 + this.currentGlowOpacity * 0.15 + Math.sin(elapsedTime * 18) * 0.014;
+      this.contactGlowSprite.scale.set(glowScale, glowScale, 1);
+    }
 
     // Update delicate rosin sparks scaled by real instantaneous bow speed & friction drive
     let anyParticleAlive = false;
@@ -604,6 +666,7 @@ export class ViolinBow3D {
         this.rosinPositions[i * 3 + 1] = -20;
       }
     }
+    this.rosinPoints.visible = anyParticleAlive;
     if (anyParticleAlive) {
       animating = true;
       (this.rosinPointsGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;

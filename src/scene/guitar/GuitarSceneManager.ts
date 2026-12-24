@@ -222,8 +222,9 @@ export class GuitarSceneManager {
     this.fillLight.position.set(3.4, 2.8, 4.0);
     this.scene.add(this.fillLight);
 
-    // Transparent shadow-only catcher so the guitar floats cleanly against the concert backdrop
-    this.stageGeo = new THREE.PlaneGeometry(36, 36);
+    // Transparent shadow-only catcher tightly fitted to the projected keyLight shadow bounds
+    // (x in [-1.75, 3.85], z in [-6.40, 2.80] at y = -2.4) with renderOrder = 2 for Early-Z rejection.
+    this.stageGeo = new THREE.PlaneGeometry(5.6, 9.2);
     this.stageGeo.rotateX(-Math.PI / 2);
     this.stageMat = new THREE.ShadowMaterial({
       color: 0x000000,
@@ -231,9 +232,9 @@ export class GuitarSceneManager {
       depthWrite: false,
     });
     this.stageMesh = new THREE.Mesh(this.stageGeo, this.stageMat);
-    this.stageMesh.position.set(0, -2.4, 0.12);
+    this.stageMesh.position.set(1.05, -2.4, -1.80);
     this.stageMesh.receiveShadow = true;
-    this.stageMesh.renderOrder = -1;
+    this.stageMesh.renderOrder = 2;
     this.scene.add(this.stageMesh);
 
     const maxAnisotropy = Math.min(

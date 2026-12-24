@@ -165,6 +165,37 @@ const GUITAR_STRING_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+const GUITAR_LABEL_BILLBOARD_VERTEX_SHADER = /* glsl */ `
+  attribute vec3 aCenter;
+  attribute vec2 aSize;
+  attribute vec4 aUvRect;
+
+  varying vec2 vUv;
+
+  void main() {
+    vec4 mvCenter = modelViewMatrix * vec4(aCenter, 1.0);
+    mvCenter.xy += position.xy * aSize;
+    vUv = aUvRect.xy + uv * aUvRect.zw;
+    gl_Position = projectionMatrix * mvCenter;
+  }
+`;
+
+const GUITAR_LABEL_BILLBOARD_FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uAtlas;
+  uniform float uOpacity;
+
+  varying vec2 vUv;
+
+  void main() {
+    vec4 tex = texture2D(uAtlas, vUv);
+    float a = tex.a * uOpacity;
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(tex.rgb, a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 interface StringVisual {
   stringIndex: GuitarStringIndex;
   vibratingMesh: THREE.Mesh;
@@ -180,7 +211,7 @@ interface StringVisual {
 interface FingerMarkerSlot {
   group: THREE.Group;
   padMesh: THREE.Mesh;
-  padMat: THREE.MeshStandardMaterial;
+  padMat: THREE.MeshLambertMaterial;
   ringMesh: THREE.Mesh;
   ringMat: THREE.MeshBasicMaterial;
   badgeSprite: THREE.Sprite;
@@ -232,7 +263,7 @@ export class GuitarFretboard3D {
   // Sleek barre bar pill spanning barred strings behind barreFret
   private readonly barreGroup = new THREE.Group();
   private readonly barrePillMesh: THREE.Mesh;
-  private readonly barrePillMat: THREE.MeshStandardMaterial;
+  private readonly barrePillMat: THREE.MeshLambertMaterial;
   private readonly barreCapLeft: THREE.Mesh;
   private readonly barreCapRight: THREE.Mesh;
   private readonly barreBadgeSprite: THREE.Sprite;
@@ -328,15 +359,13 @@ export class GuitarFretboard3D {
     this.pluckGroup.add(this.strumArrowSprite);
     this.group.add(this.pluckGroup);
 
-    // Sleek barre pill spanning affected strings behind barreFret
+    // Sleek barre pill spanning affected strings behind barreFret (lightweight Lambert, zero PMREM)
     this.barreGroup.name = 'GuitarBarreIndicator';
     this.barrePillMat = this.trackMat(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshLambertMaterial({
         color: 0xfef3c7,
         emissive: 0xf59e0b,
         emissiveIntensity: 0.72,
-        roughness: 0.25,
-        metalness: 0.18,
         transparent: true,
         opacity: 0.88,
       }),
@@ -519,28 +548,96 @@ export class GuitarFretboard3D {
 
   private buildStringLabels(): void {
     this.stringLabelGroup.name = 'GuitarStringLabels';
+
+    // Pack all 6 static E6..e1 string badges into one 3x2 CanvasTexture atlas (6 draws -> 1 draw)
+    const tile = 128;
+    const cols = 3;
+    const rows = 2;
+    const atlasW = tile * cols;
+    const atlasH = tile * rows;
+    const canvas = document.createElement('canvas');
+    canvas.width = atlasW;
+    canvas.height = atlasH;
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, atlasW, atlasH);
+
+    for (let i = 0; i < 6; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const cx = col * tile + tile / 2;
+      const cy = row * tile + tile / 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, tile * 0.43, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(12, 18, 32, 0.90)';
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = GUITAR_STRING_HEX[i];
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 50px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(GUITAR_STRING_NAMES[i], cx, cy + 2);
+    }
+
+    const atlasTex = this.trackTex(new THREE.CanvasTexture(canvas));
+    atlasTex.colorSpace = THREE.SRGBColorSpace;
+    atlasTex.needsUpdate = true;
+
+    const basePlane = new THREE.PlaneGeometry(1, 1);
+    const instGeo = new THREE.InstancedBufferGeometry();
+    for (const [k, v] of Object.entries(basePlane.attributes)) {
+      instGeo.setAttribute(k, v);
+    }
+    if (basePlane.index) instGeo.setIndex(basePlane.index);
+    basePlane.dispose();
+
+    const centers = new Float32Array(6 * 3);
+    const sizes = new Float32Array(6 * 2);
+    const uvRects = new Float32Array(6 * 4);
+    const uRef = clamp((BRIDGE_Z - 0.14 - NUT_Z) / SCALE_LENGTH, 0, 1);
     for (let i = 0; i < 6; i++) {
       const si = i as GuitarStringIndex;
-      const tex = this.getCachedBadge(
-        GUITAR_STRING_NAMES[i],
-        GUITAR_STRING_HEX[i],
-        'rgba(12, 18, 32, 0.90)',
-      );
-      const mat = this.trackMat(
-        new THREE.SpriteMaterial({
-          map: tex,
-          transparent: true,
-          opacity: 0.92,
-          depthTest: false,
-        }),
-      );
-      const sprite = new THREE.Sprite(mat);
-      const p = getStringPoint(si, clamp((BRIDGE_Z - 0.14 - NUT_Z) / SCALE_LENGTH, 0, 1));
-      sprite.position.set(p.x * 1.14, SOUNDBOARD_Y + 0.088, BRIDGE_Z + 0.18);
-      sprite.scale.set(0.072, 0.072, 1);
-      sprite.renderOrder = 14;
-      this.stringLabelGroup.add(sprite);
+      const p = getStringPoint(si, uRef);
+      centers[i * 3] = p.x * 1.14;
+      centers[i * 3 + 1] = SOUNDBOARD_Y + 0.088;
+      centers[i * 3 + 2] = BRIDGE_Z + 0.18;
+      sizes[i * 2] = 0.072;
+      sizes[i * 2 + 1] = 0.072;
+
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      uvRects[i * 4] = col / cols;
+      uvRects[i * 4 + 1] = 1.0 - (row + 1) / rows;
+      uvRects[i * 4 + 2] = 1 / cols;
+      uvRects[i * 4 + 3] = 1 / rows;
     }
+    instGeo.setAttribute('aCenter', new THREE.InstancedBufferAttribute(centers, 3));
+    instGeo.setAttribute('aSize', new THREE.InstancedBufferAttribute(sizes, 2));
+    instGeo.setAttribute('aUvRect', new THREE.InstancedBufferAttribute(uvRects, 4));
+    instGeo.instanceCount = 6;
+    this.trackGeo(instGeo);
+
+    const mat = this.trackMat(
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uAtlas: { value: atlasTex },
+          uOpacity: { value: 0.92 },
+        },
+        vertexShader: GUITAR_LABEL_BILLBOARD_VERTEX_SHADER,
+        fragmentShader: GUITAR_LABEL_BILLBOARD_FRAGMENT_SHADER,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+
+    const mesh = new THREE.Mesh(instGeo, mat);
+    mesh.name = 'GuitarStringLabelsBatch';
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 14;
+    this.stringLabelGroup.add(mesh);
     this.group.add(this.stringLabelGroup);
   }
 
@@ -557,12 +654,10 @@ export class GuitarFretboard3D {
       slotGroup.visible = false;
 
       const padMat = this.trackMat(
-        new THREE.MeshStandardMaterial({
+        new THREE.MeshLambertMaterial({
           color: 0xffffff,
           emissive: 0x38bdf8,
           emissiveIntensity: 0.82,
-          roughness: 0.24,
-          metalness: 0.12,
           transparent: true,
           opacity: 0.96,
         }),

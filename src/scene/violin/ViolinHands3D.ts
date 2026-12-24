@@ -280,7 +280,7 @@ varying float vPalmDist;`,
         )
         .replace(
           '#include <opaque_fragment>',
-          `float pvNdv = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
+          `float pvNdv = clamp(abs(dot(normal, geometryViewDir)), 0.0, 1.0);
 float pvOm = 1.0 - pvNdv;
 float pvSqrt = sqrt(pvOm);
 float pvFresnel = pvOm * pvSqrt * sqrt(pvSqrt);

@@ -143,7 +143,7 @@ export class DrumSceneManager {
 
   private readonly stageMesh: THREE.Mesh;
   private readonly stageGeo: THREE.CircleGeometry;
-  private readonly stageMat: THREE.MeshStandardMaterial;
+  private readonly stageMat: THREE.MeshLambertMaterial;
 
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly keyLight: THREE.DirectionalLight;
@@ -303,17 +303,15 @@ export class DrumSceneManager {
     this.fillLight.position.set(-2.2, 1.8, 2.4);
     this.scene.add(this.fillLight);
 
-    // Subtle reflective dark stage floor
+    // Matte stage floor without PMREM environment sampling; renderOrder = 2 enables Early-Z behind kit/drummer
     this.stageGeo = new THREE.CircleGeometry(28.0, 64);
     this.stageGeo.rotateX(-Math.PI / 2);
-    this.stageMat = new THREE.MeshStandardMaterial({
-      color: 0x0e1320,
-      roughness: 0.72,
-      metalness: 0.14,
-      envMapIntensity: 0.65,
+    this.stageMat = new THREE.MeshLambertMaterial({
+      color: 0x101626,
     });
     this.stageMesh = new THREE.Mesh(this.stageGeo, this.stageMat);
     this.stageMesh.receiveShadow = true;
+    this.stageMesh.renderOrder = 2;
     this.scene.add(this.stageMesh);
 
     const maxAnisotropy = Math.min(4, Math.max(1, this.renderer.capabilities.getMaxAnisotropy() || 4));
@@ -500,8 +498,6 @@ export class DrumSceneManager {
       fog.color.setHex(0xedf1f7);
       fog.density = 0.06;
       this.stageMat.color.setHex(0xe2e8f0);
-      this.stageMat.roughness = 0.85;
-      this.stageMat.metalness = 0.04;
       this.hemiLight.color.setHex(0xffffff);
       this.hemiLight.groundColor.setHex(0xcbd5e1);
       this.hemiLight.intensity = 1.18;
@@ -514,9 +510,7 @@ export class DrumSceneManager {
       bg.setHex(0x0a0d16);
       fog.color.setHex(0x0a0d16);
       fog.density = 0.085;
-      this.stageMat.color.setHex(0x0e1320);
-      this.stageMat.roughness = 0.72;
-      this.stageMat.metalness = 0.14;
+      this.stageMat.color.setHex(0x101626);
       this.hemiLight.color.setHex(0xeef2ff);
       this.hemiLight.groundColor.setHex(0x3b2a1c);
       this.hemiLight.intensity = 0.92;
@@ -847,9 +841,10 @@ export class DrumSceneManager {
     const handsAnim = drummerAnim;
     const feetAnim = false;
 
-    // Dynamic shadow refresh: 30Hz during playback/motion, 0 shadow redraws when paused or orbiting
+    // Dynamic shadow refresh: time-based 20Hz (>= 50ms) during playback/motion across 60Hz–165Hz displays,
+    // 0 shadow redraws when paused or orbiting
     const dynamicShadowMoving = isPlaying || sticksAnim || drummerAnim;
-    if (this.shadowDirty || (dynamicShadowMoving && now - this.lastShadowUpdateMs >= 33)) {
+    if (this.shadowDirty || (dynamicShadowMoving && now - this.lastShadowUpdateMs >= 50)) {
       this.renderer.shadowMap.needsUpdate = true;
       this.shadowDirty = false;
       this.lastShadowUpdateMs = now;

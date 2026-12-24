@@ -255,6 +255,10 @@ export class GuitarGeometry3D {
           for (const mat of mats) {
             if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
             const matName = (mat.name || '').toLowerCase();
+            // Enable hardware backface culling on all solid/closed guitar parts (90.5% of triangles);
+            // keep DoubleSide only on body2 (ribs) & body3 (back plate) visible inside the soundhole cavity.
+            const needsDoubleSide = matName === 'body2' || matName === 'body3';
+            mat.side = needsDoubleSide ? THREE.DoubleSide : THREE.FrontSide;
             if (matName.includes('tuning') || matName.includes('fret') || matName.includes('string')) {
               mat.envMapIntensity = 1.4;
             } else if (matName.includes('body1') || matName.includes('pattern')) {

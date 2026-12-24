@@ -1288,22 +1288,14 @@ export function buildDrumKitMesh(
     metalness: 0.78,
     roughness: 0.36,
   });
-  const rubberMat = new THREE.MeshStandardMaterial({
+  const rubberMat = new THREE.MeshLambertMaterial({
     color: 0x1a1e26,
-    metalness: 0.04,
-    roughness: 0.82,
   });
-  const snareHeadMat = new THREE.MeshStandardMaterial({
+  const snareHeadMat = new THREE.MeshLambertMaterial({
     map: snareHeadTex,
-    roughness: 0.76,
-    metalness: 0.02,
-    envMapIntensity: 0.45,
   });
-  const tomHeadMat = new THREE.MeshStandardMaterial({
+  const tomHeadMat = new THREE.MeshLambertMaterial({
     map: tomHeadTex,
-    roughness: 0.68,
-    metalness: 0.04,
-    envMapIntensity: 0.5,
   });
   const kickFrontMat = new THREE.MeshStandardMaterial({
     map: kickFrontTex,
@@ -1326,27 +1318,24 @@ export function buildDrumKitMesh(
     envMapIntensity: 1.4,
     side: THREE.DoubleSide,
   });
-  const feltMat = new THREE.MeshStandardMaterial({
+  const feltMat = new THREE.MeshLambertMaterial({
     color: 0xe8e4dc,
-    roughness: 0.95,
-    metalness: 0.0,
   });
   const leatherMat = new THREE.MeshStandardMaterial({
     color: 0x1b1e25,
     roughness: 0.52,
     metalness: 0.08,
   });
-  const rugMat = new THREE.MeshStandardMaterial({
+  const rugMat = new THREE.MeshLambertMaterial({
     map: rugTex,
-    roughness: 0.92,
-    metalness: 0.02,
   });
 
-  // --- 1. Woven Drum Rug ---
+  // --- 1. Woven Drum Rug (matte Lambert, renderOrder = 1 for Early-Z behind drum kit & drummer) ---
   const rugMesh = new THREE.Mesh(new THREE.BoxGeometry(RUG_WIDTH_X, RUG_TOP_Y, RUG_DEPTH_Z), rugMat);
   rugMesh.name = 'DrumRug';
   rugMesh.position.set(0, RUG_TOP_Y * 0.5, RUG_CENTER_Z);
   rugMesh.receiveShadow = true;
+  rugMesh.renderOrder = 1;
   root.add(rugMesh);
 
   // --- 2. Drum Throne ---
@@ -1419,7 +1408,7 @@ export function buildDrumKitMesh(
   // Center impact patch (Falam slam dot)
   const patch = new THREE.Mesh(
     new THREE.CircleGeometry(0.052, 24),
-    new THREE.MeshStandardMaterial({ color: 0xe2dcd0, roughness: 0.9 }),
+    new THREE.MeshLambertMaterial({ color: 0xe2dcd0 }),
   );
   patch.position.z = KICK_DEPTH * 0.5 + 0.0025;
   kickGroup.add(patch);

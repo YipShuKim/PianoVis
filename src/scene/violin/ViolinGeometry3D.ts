@@ -233,13 +233,44 @@ function createPositionBadgeTexture(position: number): THREE.CanvasTexture {
 interface FingerMarkerSlot {
   group: THREE.Group;
   padMesh: THREE.Mesh;
-  padMat: THREE.MeshStandardMaterial;
+  padMat: THREE.MeshLambertMaterial;
   ringMesh: THREE.Mesh;
   ringMat: THREE.MeshBasicMaterial;
   badgeSprite: THREE.Sprite;
   badgeMat: THREE.SpriteMaterial;
   lastBadgeKey: string;
 }
+
+const VIOLIN_LABEL_BILLBOARD_VERTEX_SHADER = /* glsl */ `
+  attribute vec3 aCenter;
+  attribute vec2 aSize;
+  attribute vec4 aUvRect;
+
+  varying vec2 vUv;
+
+  void main() {
+    vec4 mvCenter = modelViewMatrix * vec4(aCenter, 1.0);
+    mvCenter.xy += position.xy * aSize;
+    vUv = aUvRect.xy + uv * aUvRect.zw;
+    gl_Position = projectionMatrix * mvCenter;
+  }
+`;
+
+const VIOLIN_LABEL_BILLBOARD_FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uAtlas;
+  uniform float uOpacity;
+
+  varying vec2 vUv;
+
+  void main() {
+    vec4 tex = texture2D(uAtlas, vUv);
+    float a = tex.a * uOpacity;
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(tex.rgb, a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
 
 const VIOLIN_STRING_VERTEX_SHADER = /* glsl */ `
   attribute float aStringU;
@@ -545,35 +576,101 @@ export class ViolinGeometry3D {
 
   private buildStringLabels(): void {
     this.stringLabelGroup.name = 'ViolinStringLabels';
+
+    // Pack all 4 static G/D/A/E circular badges into a single 2x2 CanvasTexture atlas (4 draws -> 1 draw)
+    const tile = 128;
+    const atlasSize = tile * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = atlasSize;
+    canvas.height = atlasSize;
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, atlasSize, atlasSize);
+
+    for (let i = 0; i < 4; i++) {
+      const col = i & 1;
+      const row = i >> 1;
+      const cx = col * tile + tile / 2;
+      const cy = row * tile + tile / 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, tile * 0.43, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(12, 18, 32, 0.88)';
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = VIOLIN_STRING_HEX[i];
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 64px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(VIOLIN_STRING_NAMES[i], cx, cy + 3);
+    }
+
+    const atlasTex = this.trackTex(new THREE.CanvasTexture(canvas));
+    atlasTex.colorSpace = THREE.SRGBColorSpace;
+    atlasTex.needsUpdate = true;
+
+    const basePlane = new THREE.PlaneGeometry(1, 1);
+    const instGeo = new THREE.InstancedBufferGeometry();
+    for (const [k, v] of Object.entries(basePlane.attributes)) {
+      instGeo.setAttribute(k, v);
+    }
+    if (basePlane.index) instGeo.setIndex(basePlane.index);
+    basePlane.dispose();
+
+    const centers = new Float32Array(4 * 3);
+    const sizes = new Float32Array(4 * 2);
+    const uvRects = new Float32Array(4 * 4);
     for (let i = 0; i < 4; i++) {
       const si = i as ViolinStringIndex;
-      const tex = this.trackTex(
-        createBadgeTexture(VIOLIN_STRING_NAMES[i], VIOLIN_STRING_HEX[i], 'rgba(12, 18, 32, 0.88)'),
-      );
-      const mat = this.trackMat(
-        new THREE.SpriteMaterial({
-          map: tex,
-          transparent: true,
-          opacity: 0.90,
-          depthTest: false,
-        }),
-      );
-      const sprite = new THREE.Sprite(mat);
       const p = getStringPointAtZ(si, FINGERBOARD_END_Z - 0.14);
-      sprite.position.set(p.x * 1.15, p.y + 0.052, p.z);
-      sprite.scale.set(0.098, 0.098, 1);
-      sprite.renderOrder = 12;
-      this.stringLabelGroup.add(sprite);
+      centers[i * 3] = p.x * 1.15;
+      centers[i * 3 + 1] = p.y + 0.052;
+      centers[i * 3 + 2] = p.z;
+      sizes[i * 2] = 0.098;
+      sizes[i * 2 + 1] = 0.098;
+
+      const col = i & 1;
+      const row = i >> 1;
+      uvRects[i * 4] = col * 0.5;
+      uvRects[i * 4 + 1] = 1.0 - (row + 1) * 0.5;
+      uvRects[i * 4 + 2] = 0.5;
+      uvRects[i * 4 + 3] = 0.5;
     }
+    instGeo.setAttribute('aCenter', new THREE.InstancedBufferAttribute(centers, 3));
+    instGeo.setAttribute('aSize', new THREE.InstancedBufferAttribute(sizes, 2));
+    instGeo.setAttribute('aUvRect', new THREE.InstancedBufferAttribute(uvRects, 4));
+    instGeo.instanceCount = 4;
+    this.trackGeo(instGeo);
+
+    const mat = this.trackMat(
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uAtlas: { value: atlasTex },
+          uOpacity: { value: 0.90 },
+        },
+        vertexShader: VIOLIN_LABEL_BILLBOARD_VERTEX_SHADER,
+        fragmentShader: VIOLIN_LABEL_BILLBOARD_FRAGMENT_SHADER,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+
+    const mesh = new THREE.Mesh(instGeo, mat);
+    mesh.name = 'ViolinStringLabelsBatch';
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 12;
+    this.stringLabelGroup.add(mesh);
     this.group.add(this.stringLabelGroup);
   }
 
   private buildFingerMarkerPool(): void {
     this.fingerMarkersGroup.name = 'ViolinFingerMarkers';
 
-    const padGeo = this.trackGeo(new THREE.SphereGeometry(0.032, 18, 14));
+    const padGeo = this.trackGeo(new THREE.SphereGeometry(0.032, 14, 10));
     padGeo.scale(1.0, 0.52, 1.18);
-    const ringGeo = this.trackGeo(new THREE.RingGeometry(0.038, 0.056, 24));
+    const ringGeo = this.trackGeo(new THREE.RingGeometry(0.038, 0.056, 20));
     ringGeo.rotateX(-Math.PI / 2);
 
     for (let i = 0; i < FINGER_POOL_SIZE; i++) {
@@ -581,12 +678,10 @@ export class ViolinGeometry3D {
       slotGroup.visible = false;
 
       const padMat = this.trackMat(
-        new THREE.MeshStandardMaterial({
+        new THREE.MeshLambertMaterial({
           color: 0xffffff,
           emissive: 0x38bdf8,
           emissiveIntensity: 0.85,
-          roughness: 0.22,
-          metalness: 0.12,
           transparent: true,
           opacity: 0.95,
         }),

@@ -223,8 +223,9 @@ export class ViolinSceneManager {
     this.fillLight.position.set(-3.4, 2.8, 4.0);
     this.scene.add(this.fillLight);
 
-    // Transparent shadow-only catcher well below the instrument & hands (zero opaque floor rim)
-    this.stageGeo = new THREE.PlaneGeometry(28, 28);
+    // Transparent shadow-only catcher tightly fitted to the projected keyLight shadow bounds
+    // (x in [-5.1, 1.4], z in [-7.4, 2.4] at y = -3.4) with renderOrder = 2 for Early-Z rejection.
+    this.stageGeo = new THREE.PlaneGeometry(6.5, 9.8);
     this.stageGeo.rotateX(-Math.PI / 2);
     this.stageMat = new THREE.ShadowMaterial({
       color: 0x000000,
@@ -232,9 +233,9 @@ export class ViolinSceneManager {
       depthWrite: false,
     });
     this.stageMesh = new THREE.Mesh(this.stageGeo, this.stageMat);
-    this.stageMesh.position.set(0, -3.4, 0.1);
+    this.stageMesh.position.set(-1.85, -3.4, -2.5);
     this.stageMesh.receiveShadow = true;
-    this.stageMesh.renderOrder = -1;
+    this.stageMesh.renderOrder = 2;
     this.scene.add(this.stageMesh);
 
     const maxAnisotropy = Math.min(

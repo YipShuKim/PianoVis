@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
   Hand,
   NoteEvent,
@@ -78,14 +79,24 @@ function makeInstancedFromGeometry(base: THREE.BufferGeometry): THREE.InstancedB
 }
 
 const GRID_VERTEX_SHADER = /* glsl */ `
-  attribute vec2 aLineData; // z, isMeasure (0 = beat, 1 = measure)
+  attribute vec2 aLineData; // beat, isMeasure (0 = beat, 1 = measure)
+
+  uniform float uCurrentBeat;
+  uniform float uSpeedUnit;
+  uniform float uRunwayLength;
 
   varying float vIsMeasure;
 
   void main() {
+    float dist = (aLineData.x - uCurrentBeat) * uSpeedUnit;
+    if (dist < -0.01 * uSpeedUnit || dist > uRunwayLength) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      vIsMeasure = 0.0;
+      return;
+    }
     float lineDepth = mix(0.014, 0.032, aLineData.y);
     float yPos = mix(0.002, 0.004, aLineData.y);
-    vec3 localPos = vec3(position.x, yPos, position.z * lineDepth + aLineData.x);
+    vec3 localPos = vec3(position.x, yPos, position.z * lineDepth - dist);
     vIsMeasure = aLineData.y;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(localPos, 1.0);
   }
@@ -110,9 +121,13 @@ const GRID_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 const BAR_VERTEX_SHADER = /* glsl */ `
-  attribute vec4 aBarGeom;  // x, baseY, -distFromStrike, barWidth
-  attribute vec4 aBarSize;  // barHeight, barLength, isRight, velocity
+  attribute vec4 aBarGeom;  // x, baseY, startBeat, barWidth
+  attribute vec4 aBarSize;  // barHeight, endBeat, isRight, velocity
   attribute vec2 aBarState; // isActive, baseAlpha
+
+  uniform float uCurrentBeat;
+  uniform float uSpeedUnit;
+  uniform float uMaxLookahead;
 
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
@@ -125,8 +140,22 @@ const BAR_VERTEX_SHADER = /* glsl */ `
   varying float vHeightFrac;
 
   void main() {
-    vec3 barScale = vec3(aBarGeom.w, aBarSize.x, max(aBarSize.y, 0.001));
-    vec3 runwayPos = position * barScale + aBarGeom.xyz;
+    float startBeat = aBarGeom.z;
+    float endBeat = aBarSize.y;
+    float lookaheadEnd = uCurrentBeat + uMaxLookahead;
+    float visStart = max(uCurrentBeat, startBeat);
+    float visEnd = min(lookaheadEnd, endBeat);
+    float rawLength = (visEnd - visStart) * uSpeedUnit;
+    if (rawLength <= 0.0 || endBeat <= uCurrentBeat || startBeat > lookaheadEnd) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    float distFromStrike = (visStart - uCurrentBeat) * uSpeedUnit;
+    float gap = endBeat <= lookaheadEnd ? min(0.06, rawLength * 0.16) : 0.0;
+    float barLength = max(0.06, rawLength - gap);
+
+    vec3 barScale = vec3(aBarGeom.w, aBarSize.x, barLength);
+    vec3 runwayPos = position * barScale + vec3(aBarGeom.x, aBarGeom.y, -distFromStrike);
 
     // Diagonal-scale inverse-transpose keeps chamfer normals crisp on very long notes
     vec3 localNormal = normalize(normal / max(barScale, vec3(0.0001)));
@@ -214,18 +243,34 @@ const BAR_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 const TIP_VERTEX_SHADER = /* glsl */ `
-  attribute vec4 aTipGeom; // x, y, z, widthScale
-  attribute vec2 aTipData; // isRight, opacity
+  attribute vec4 aTipGeom; // x, y, startBeat, widthScale
+  attribute vec2 aTipData; // isRight, baseOpacity
+
+  uniform float uCurrentBeat;
+  uniform float uSpeedUnit;
+  uniform float uRunwayLength;
 
   varying vec2 vUv;
   varying float vIsRight;
   varying float vOpacity;
 
   void main() {
-    vec3 localPos = vec3(position.x * aTipGeom.w, position.y, position.z) + aTipGeom.xyz;
+    float visStart = max(uCurrentBeat, aTipGeom.z);
+    float distFromStrike = (visStart - uCurrentBeat) * uSpeedUnit;
+    float horizonFade = clamp((uRunwayLength - distFromStrike) / 2.2, 0.0, 1.0);
+    float opacity = aTipData.y * horizonFade;
+    if (horizonFade <= 0.22 || opacity <= 0.025) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      vUv = vec2(0.0);
+      vIsRight = 0.0;
+      vOpacity = 0.0;
+      return;
+    }
+    vec3 localPos = vec3(position.x * aTipGeom.w, position.y, position.z)
+      + vec3(aTipGeom.x, aTipGeom.y, -distFromStrike - 0.06);
     vUv = uv;
     vIsRight = aTipData.x;
-    vOpacity = aTipData.y;
+    vOpacity = opacity;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(localPos, 1.0);
   }
 `;
@@ -251,16 +296,32 @@ const TIP_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 const BADGE_VERTEX_SHADER = /* glsl */ `
-  attribute vec4 aPosAlpha; // x, y, z, opacity
+  attribute vec4 aPosAlpha; // x, y, startBeat, pinActive (1 = pinned on strike, 0 = scrolling)
   attribute vec2 aSize;     // width, height
   attribute vec4 aUvRect;   // u0, v0, uW, vH
+
+  uniform float uCurrentBeat;
+  uniform float uSpeedUnit;
+  uniform float uRunwayLength;
 
   varying vec2 vUv;
   varying float vAlpha;
 
   void main() {
-    vec4 mvCenter = modelViewMatrix * vec4(aPosAlpha.xyz, 1.0);
-    vAlpha = aPosAlpha.w;
+    float visStart = max(uCurrentBeat, aPosAlpha.z);
+    float distFromStrike = (visStart - uCurrentBeat) * uSpeedUnit;
+    float horizonFade = clamp((uRunwayLength - distFromStrike) / 2.2, 0.0, 1.0);
+    bool pinActive = aPosAlpha.w > 0.5;
+    if (distFromStrike >= uRunwayLength - 1.5 || horizonFade <= 0.35 || (!pinActive && distFromStrike < 0.08)) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      vUv = vec2(0.0);
+      vAlpha = 0.0;
+      return;
+    }
+    float bAlpha = pinActive ? 0.96 : horizonFade * 0.94;
+    float zPos = pinActive ? -0.18 : -(distFromStrike + 0.16);
+    vec4 mvCenter = modelViewMatrix * vec4(aPosAlpha.x, aPosAlpha.y, zPos, 1.0);
+    vAlpha = bAlpha;
     // Fade in the entire chord once both ends are inside the camera frustum.
     if (aSize.y >= ${MIN_CHORD_HEIGHT}) {
       vec4 center = projectionMatrix * mvCenter;
@@ -295,7 +356,9 @@ const BADGE_FRAGMENT_SHADER = /* glsl */ `
 
 const SPARK_VERTEX_SHADER = /* glsl */ `
   attribute vec4 aPosAlpha; // x, y, z, opacity
-  attribute vec3 aSizeHand; // width, height, isRight
+  attribute vec3 aSizeHand; // baseSize, midi, isRight
+
+  uniform float uPulsePhase;
 
   varying vec2 vUv;
   varying float vAlpha;
@@ -303,7 +366,9 @@ const SPARK_VERTEX_SHADER = /* glsl */ `
 
   void main() {
     vec4 mvCenter = modelViewMatrix * vec4(aPosAlpha.xyz, 1.0);
-    mvCenter.xy += position.xy * aSizeHand.xy;
+    float pulse = 0.88 + sin(uPulsePhase + aSizeHand.y) * 0.12;
+    float sz = aSizeHand.x * pulse;
+    mvCenter.xy += position.xy * vec2(sz, sz * 0.72);
     vUv = uv;
     vAlpha = aPosAlpha.w;
     vIsRight = aSizeHand.z;
@@ -405,19 +470,17 @@ export class WaterfallNotes3D {
   private sparkMat!: THREE.ShaderMaterial;
   private sparkInterleaved!: THREE.InstancedInterleavedBuffer;
   private sparkCapacity = INITIAL_SPARK_POOL_SIZE;
-  private sparkCount = 0;
-  private sparkMetaMidi = new Int16Array(INITIAL_SPARK_POOL_SIZE);
-  private sparkMetaVel = new Float32Array(INITIAL_SPARK_POOL_SIZE);
 
   // Shared two-hand physical reach buffers so strike glow matches pressed keys & fingers 1:1
   private readonly resolvedLeftNotes: NoteEvent[] = [];
   private readonly resolvedRightNotes: NoteEvent[] = [];
   private readonly physicalActiveMask = new Uint8Array(128);
+  private readonly lastPhysicalActiveMask = new Uint8Array(128);
 
   // Pre-allocated scratch buffer for visible note ordering (auto-growing)
   private visibleNoteIndices = new Int32Array(INITIAL_NOTE_POOL_SIZE);
 
-  // Cursor & dirty-check caches
+  // Cursor & dirty-check caches for GPU-uniform scrolling (avoids per-frame bufferSubData)
   private lastSong: SongDefinition | null = null;
   private lastCursorIdx = 0;
   private lastCurrentBeat = Number.NaN;
@@ -428,6 +491,14 @@ export class WaterfallNotes3D {
   private lastBadgeMode: VisualizerSettings['noteBadgeMode'] | null = null;
   private lastSolfegeSystem: 'fixed' | 'movable' | null = null;
   private cachedMaxDuration = 8;
+
+  // Validity window for uploaded note/grid buffers (rebuilt only on beat-event or horizon boundary)
+  private validMinBeat = Number.POSITIVE_INFINITY;
+  private nextNoteEventBeat = Number.NEGATIVE_INFINITY;
+  private lastGridFirstStep = Number.NaN;
+  private lastGridFirstMeasure = Number.NaN;
+  private lastGridEndStep = Number.NaN;
+  private lastGridEndMeasure = Number.NaN;
 
   private visibilityAlpha = 1;
   private lastUniformAlpha = -1;
@@ -576,7 +647,7 @@ export class WaterfallNotes3D {
 
   private createUnitBarGeometry(): THREE.BufferGeometry {
     // Unit-width ([-0.5..0.5]), unit-height ([0..1]), unit-length ([0..-1] along -Z)
-    // with chamfered upper edges so bars catch overhead light like glass ribbons.
+    // with chamfered upper edges; hidden bottom face (y = 0) culled and welded into Uint16 indices.
     const hw = 0.5;
     const b = 0.12;
     const shape = new THREE.Shape();
@@ -588,15 +659,38 @@ export class WaterfallNotes3D {
     shape.quadraticCurveTo(-hw, 1, -hw, 1 - b * 1.4);
     shape.closePath();
 
-    const geom = new THREE.ExtrudeGeometry(shape, {
+    const raw = new THREE.ExtrudeGeometry(shape, {
       depth: 1,
       bevelEnabled: false,
-      curveSegments: 2,
+      curveSegments: 1,
     });
     // Extrude runs 0..+1 along Z; flip to 0..-1 so positive length extends away from strike line
-    geom.translate(0, 0, -1);
-    geom.computeVertexNormals();
-    return geom;
+    raw.translate(0, 0, -1);
+    raw.computeVertexNormals();
+
+    const nonIdx = raw.index ? raw.toNonIndexed() : raw;
+    const pos = nonIdx.attributes.position as THREE.BufferAttribute;
+    const norm = nonIdx.attributes.normal as THREE.BufferAttribute;
+    const keptPos: number[] = [];
+    const keptNorm: number[] = [];
+    for (let i = 0; i < pos.count; i += 3) {
+      const ny = (norm.getY(i) + norm.getY(i + 1) + norm.getY(i + 2)) / 3;
+      if (ny < -0.9) continue; // bottom face resting flush on opaque runway is never visible
+      for (let k = 0; k < 3; k++) {
+        const vi = i + k;
+        keptPos.push(pos.getX(vi), pos.getY(vi), pos.getZ(vi));
+        keptNorm.push(norm.getX(vi), norm.getY(vi), norm.getZ(vi));
+      }
+    }
+    if (nonIdx !== raw) nonIdx.dispose();
+    raw.dispose();
+
+    const filtered = new THREE.BufferGeometry();
+    filtered.setAttribute('position', new THREE.Float32BufferAttribute(keptPos, 3));
+    filtered.setAttribute('normal', new THREE.Float32BufferAttribute(keptNorm, 3));
+    const indexed = mergeVertices(filtered, 1e-4);
+    filtered.dispose();
+    return indexed;
   }
 
   private buildRunwayBackdrop(): void {
@@ -618,13 +712,14 @@ export class WaterfallNotes3D {
       opacity: 1.0,
       depthWrite: true,
       depthTest: true,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
     });
     const bgGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.3, RUNWAY_LENGTH);
     const bgMesh = new THREE.Mesh(bgGeo, this.backdropMat);
     bgMesh.rotation.x = -Math.PI / 2;
     bgMesh.position.set(0, -0.02, -RUNWAY_LENGTH / 2);
-    bgMesh.renderOrder = 0;
+    // Render after opaque waterfall bars (renderOrder = -1) so Early-Z skips occluded runway pixels
+    bgMesh.renderOrder = 1;
     this.runwayGroup.add(bgMesh);
     this.disposables.push(this.backdropTex, this.backdropMat, bgGeo);
   }
@@ -708,15 +803,6 @@ export class WaterfallNotes3D {
     this.sparkInterleaved.setUsage(THREE.DynamicDrawUsage);
     this.sparkGeo.setAttribute('aPosAlpha', new THREE.InterleavedBufferAttribute(this.sparkInterleaved, 4, 0));
     this.sparkGeo.setAttribute('aSizeHand', new THREE.InterleavedBufferAttribute(this.sparkInterleaved, 3, 4));
-
-    const nextMidi = new Int16Array(cap);
-    nextMidi.set(this.sparkMetaMidi);
-    this.sparkMetaMidi = nextMidi;
-
-    const nextVel = new Float32Array(cap);
-    nextVel.set(this.sparkMetaVel);
-    this.sparkMetaVel = nextVel;
-
     this.sparkCapacity = cap;
   }
 
@@ -744,6 +830,9 @@ export class WaterfallNotes3D {
 
     this.barMat = new THREE.ShaderMaterial({
       uniforms: {
+        uCurrentBeat: { value: 0.0 },
+        uSpeedUnit: { value: BASE_SPEED_UNIT },
+        uMaxLookahead: { value: RUNWAY_LENGTH / BASE_SPEED_UNIT },
         uRhColor: { value: this.rhColor },
         uRhBright: { value: this.rhBright },
         uLhColor: { value: this.lhColor },
@@ -763,7 +852,7 @@ export class WaterfallNotes3D {
     this.barMesh = new THREE.Mesh(this.barGeo, this.barMat);
     this.barMesh.visible = false;
     this.barMesh.frustumCulled = false;
-    this.barMesh.renderOrder = 0;
+    this.barMesh.renderOrder = -1;
     this.runwayGroup.add(this.barMesh);
 
     // Pre-rotated unit tip plane tightly fitted to leading edge (no instance rotation math)
@@ -780,6 +869,9 @@ export class WaterfallNotes3D {
 
     this.tipMat = new THREE.ShaderMaterial({
       uniforms: {
+        uCurrentBeat: { value: 0.0 },
+        uSpeedUnit: { value: BASE_SPEED_UNIT },
+        uRunwayLength: { value: RUNWAY_LENGTH },
         uRhBright: { value: this.rhBright },
         uLhBright: { value: this.lhBright },
         uVisibilityAlpha: { value: 1.0 },
@@ -939,6 +1031,9 @@ export class WaterfallNotes3D {
 
     this.badgeMat = new THREE.ShaderMaterial({
       uniforms: {
+        uCurrentBeat: { value: 0.0 },
+        uSpeedUnit: { value: BASE_SPEED_UNIT },
+        uRunwayLength: { value: RUNWAY_LENGTH },
         uAtlas: { value: this.badgeAtlasTex },
         uVisibilityAlpha: { value: 1.0 },
       },
@@ -971,6 +1066,9 @@ export class WaterfallNotes3D {
 
     this.gridMat = new THREE.ShaderMaterial({
       uniforms: {
+        uCurrentBeat: { value: 0.0 },
+        uSpeedUnit: { value: BASE_SPEED_UNIT },
+        uRunwayLength: { value: RUNWAY_LENGTH },
         uMeasureColor: { value: new THREE.Color(0xfef3c7) },
         uMeasureOpacity: { value: 0.28 },
         uBeatColor: { value: new THREE.Color(0x94a3b8) },
@@ -1005,6 +1103,7 @@ export class WaterfallNotes3D {
 
     this.sparkMat = new THREE.ShaderMaterial({
       uniforms: {
+        uPulsePhase: { value: 0.0 },
         uSparkTex: { value: this.sparkTex },
         uRhBright: { value: this.rhBright },
         uLhBright: { value: this.lhBright },
@@ -1109,20 +1208,6 @@ export class WaterfallNotes3D {
     renderer.initTexture(this.badgeAtlasTex);
   }
 
-  private updateSparkPulses(): void {
-    const count = this.sparkCount;
-    if (count <= 0) return;
-    const sparkArr = this.sparkInterleaved.array as Float32Array;
-    for (let i = 0; i < count; i++) {
-      const pulse = 0.88 + Math.sin(this.pulsePhase + this.sparkMetaMidi[i]) * 0.12;
-      const size = (0.42 + this.sparkMetaVel[i] * 0.44) * pulse;
-      const sOff = i * 7 + 4;
-      sparkArr[sOff] = size;
-      sparkArr[sOff + 1] = size * 0.72;
-    }
-    flushBufferRange(this.sparkInterleaved, count * 7);
-  }
-
   private isNoteVisibleForHand(note: NoteEvent, handMode: VisualizerSettings['handMode']): boolean {
     if (handMode === 'both') return true;
     return note.hand === handMode;
@@ -1193,7 +1278,7 @@ export class WaterfallNotes3D {
       const fading = this.visibilityAlpha < 0.995;
       if (this.barMat.transparent !== fading) {
         this.barMat.transparent = fading;
-        this.barMesh.renderOrder = fading ? 3 : 0;
+        this.barMesh.renderOrder = fading ? 3 : -1;
       }
       if (this.backdropMat.transparent !== fading) {
         this.backdropMat.transparent = fading;
@@ -1227,21 +1312,29 @@ export class WaterfallNotes3D {
 
     const solfegeSystem: 'fixed' | 'movable' = settings.solfegeSystem;
 
-    const stateUnchanged =
-      !songChanged &&
-      currentBeat === this.lastCurrentBeat &&
-      speedUnit === this.lastSpeedUnit &&
-      settings.handMode === this.lastHandMode &&
-      settings.showDynamics === this.lastShowDynamics &&
-      settings.showHands === this.lastShowHands &&
-      settings.noteBadgeMode === this.lastBadgeMode &&
-      solfegeSystem === this.lastSolfegeSystem;
+    // Push smooth GPU-driven scroll & pulse uniforms (zero bufferSubData)
+    const maxLookaheadBeats = RUNWAY_LENGTH / speedUnit;
+    this.barMat.uniforms.uCurrentBeat.value = currentBeat;
+    this.barMat.uniforms.uSpeedUnit.value = speedUnit;
+    this.barMat.uniforms.uMaxLookahead.value = maxLookaheadBeats;
+    this.tipMat.uniforms.uCurrentBeat.value = currentBeat;
+    this.tipMat.uniforms.uSpeedUnit.value = speedUnit;
+    this.badgeMat.uniforms.uCurrentBeat.value = currentBeat;
+    this.badgeMat.uniforms.uSpeedUnit.value = speedUnit;
+    this.gridMat.uniforms.uCurrentBeat.value = currentBeat;
+    this.gridMat.uniforms.uSpeedUnit.value = speedUnit;
+    this.sparkMat.uniforms.uPulsePhase.value = this.pulsePhase;
 
-    if (stateUnchanged) {
-      // Breathe hit sparks only during active playback so paused mode sleeps cleanly at 0 FPS
-      if (snapshot.isPlaying) {
-        this.updateSparkPulses();
-      }
+    const settingsChanged =
+      songChanged ||
+      speedUnit !== this.lastSpeedUnit ||
+      settings.handMode !== this.lastHandMode ||
+      settings.showDynamics !== this.lastShowDynamics ||
+      settings.showHands !== this.lastShowHands ||
+      settings.noteBadgeMode !== this.lastBadgeMode ||
+      solfegeSystem !== this.lastSolfegeSystem;
+
+    if (!settingsChanged && currentBeat === this.lastCurrentBeat) {
       return alphaAnimating;
     }
 
@@ -1260,64 +1353,62 @@ export class WaterfallNotes3D {
       this.prepareBadges(song, settings);
     }
 
-    const maxLookaheadBeats = RUNWAY_LENGTH / speedUnit;
-
-    // 1. Update scrolling beat & measure grid lines in a single auto-growing batched draw call
+    // 1. Update beat & measure grid instance buffer only when the visible beat/measure range changes
     const beatsPerMeasure = getBeatsPerMeasure(song.timeSignature);
     const pickup = song.pickupBeats && song.pickupBeats > 0 ? song.pickupBeats : 0;
     const beatStep = song.timeSignature.denominator === 8 ? 0.5 : 1.0;
     const endBeat = Math.min(song.totalBeats + 1, currentBeat + maxLookaheadBeats);
 
-    let gIdx = 0;
-    const firstStep = Math.ceil((currentBeat - pickup) / beatStep);
-    for (let s = firstStep; s < firstStep + MAX_GRID_SAFETY_ITERATIONS; s++) {
-      const sBeat = pickup + s * beatStep;
-      if (sBeat < currentBeat - 0.01) continue;
-      if (sBeat > endBeat) break;
-      const rel = sBeat - pickup;
-      if (rel >= 0 && Math.abs(rel - Math.round(rel / beatsPerMeasure) * beatsPerMeasure) < 0.01) {
-        continue;
-      }
-      const dist = (sBeat - currentBeat) * speedUnit;
-      if (dist <= RUNWAY_LENGTH) {
+    const firstStep = Math.ceil((currentBeat - 0.01 - pickup) / beatStep);
+    const endStep = Math.floor((endBeat - pickup) / beatStep);
+    const firstMeasureIndex = Math.max(0, Math.floor((currentBeat - 0.01 - pickup) / beatsPerMeasure));
+    const endMeasureIndex = Math.floor((endBeat - pickup) / beatsPerMeasure);
+
+    const gridDirty =
+      settingsChanged ||
+      firstStep !== this.lastGridFirstStep ||
+      endStep !== this.lastGridEndStep ||
+      firstMeasureIndex !== this.lastGridFirstMeasure ||
+      endMeasureIndex !== this.lastGridEndMeasure;
+
+    if (gridDirty) {
+      let gIdx = 0;
+      for (let s = firstStep; s < firstStep + MAX_GRID_SAFETY_ITERATIONS; s++) {
+        const sBeat = pickup + s * beatStep;
+        if (sBeat < currentBeat - 0.01) continue;
+        if (sBeat > endBeat) break;
+        const rel = sBeat - pickup;
+        if (rel >= 0 && Math.abs(rel - Math.round(rel / beatsPerMeasure) * beatsPerMeasure) < 0.01) {
+          continue;
+        }
         if (gIdx >= this.gridCapacity) this.ensureGridCapacity(gIdx + 1);
         const gridArr = this.gridDataAttr.array as Float32Array;
         const gOff = gIdx * 2;
-        gridArr[gOff] = -dist;
+        gridArr[gOff] = sBeat;
         gridArr[gOff + 1] = 0;
         gIdx++;
       }
-    }
 
-    const firstMeasureIndex = Math.max(0, Math.floor((currentBeat - pickup) / beatsPerMeasure));
-    for (let m = firstMeasureIndex; m < firstMeasureIndex + MAX_GRID_SAFETY_ITERATIONS; m++) {
-      const mBeat = pickup + m * beatsPerMeasure;
-      if (mBeat < currentBeat - 0.01) continue;
-      if (mBeat > endBeat) break;
-      const dist = (mBeat - currentBeat) * speedUnit;
-      if (dist <= RUNWAY_LENGTH) {
+      for (let m = firstMeasureIndex; m < firstMeasureIndex + MAX_GRID_SAFETY_ITERATIONS; m++) {
+        const mBeat = pickup + m * beatsPerMeasure;
+        if (mBeat < currentBeat - 0.01) continue;
+        if (mBeat > endBeat) break;
         if (gIdx >= this.gridCapacity) this.ensureGridCapacity(gIdx + 1);
         const gridArr = this.gridDataAttr.array as Float32Array;
         const gOff = gIdx * 2;
-        gridArr[gOff] = -dist;
+        gridArr[gOff] = mBeat;
         gridArr[gOff + 1] = 1;
         gIdx++;
       }
+      this.gridGeo.instanceCount = gIdx;
+      this.gridMesh.visible = gIdx > 0;
+      flushBufferRange(this.gridDataAttr, gIdx * 2);
+
+      this.lastGridFirstStep = firstStep;
+      this.lastGridEndStep = endStep;
+      this.lastGridFirstMeasure = firstMeasureIndex;
+      this.lastGridEndMeasure = endMeasureIndex;
     }
-    this.gridGeo.instanceCount = gIdx;
-    this.gridMesh.visible = gIdx > 0;
-    flushBufferRange(this.gridDataAttr, gIdx * 2);
-
-    // 2. Collect visible notes front-to-back from incremental cursor / binary search;
-    //    auto-grow pools so dense pieces never clip bars, badges, or sparks.
-    const notes = song.notes;
-    const searchBeat = currentBeat - this.cachedMaxDuration;
-    const startIdx = this.findStartIndex(notes, searchBeat, songChanged, currentBeat);
-    const handMode = settings.handMode;
-    const lookaheadEnd = currentBeat + maxLookaheadBeats;
-
-    const showDynamics = settings.showDynamics;
-    const showHands = settings.showHands;
 
     // Resolve physically pressed notes once per frame (zero glowing sparks without a real finger)
     this.physicalActiveMask.fill(0);
@@ -1348,16 +1439,58 @@ export class WaterfallNotes3D {
       }
     }
 
+    let activeMaskChanged = false;
+    for (let m = 0; m < 128; m++) {
+      if (this.physicalActiveMask[m] !== this.lastPhysicalActiveMask[m]) {
+        activeMaskChanged = true;
+        break;
+      }
+    }
+
+    const notesWindowDirty =
+      settingsChanged ||
+      activeMaskChanged ||
+      currentBeat < this.validMinBeat ||
+      currentBeat >= this.nextNoteEventBeat;
+
+    if (!notesWindowDirty) {
+      this.lastCurrentBeat = currentBeat;
+      return alphaAnimating;
+    }
+
+    // 2. Collect visible notes front-to-back from incremental cursor / binary search;
+    //    auto-grow pools so dense pieces never clip bars, badges, or sparks.
+    const notes = song.notes;
+    const searchBeat = currentBeat - this.cachedMaxDuration;
+    const startIdx = this.findStartIndex(notes, searchBeat, songChanged, currentBeat);
+    const handMode = settings.handMode;
+    const lookaheadEnd = currentBeat + maxLookaheadBeats;
+
+    const showDynamics = settings.showDynamics;
+    const showHands = settings.showHands;
+
     let visibleCount = 0;
     let badgeCount = 0;
     let sparkCount = 0;
+    let nextEventBeat = Number.POSITIVE_INFINITY;
 
     for (let i = startIdx; i < notes.length; i++) {
       const note = notes[i];
-      if (note.startBeat > lookaheadEnd) break;
+      if (note.startBeat > lookaheadEnd) {
+        const enterBeat = note.startBeat - maxLookaheadBeats;
+        if (enterBeat < nextEventBeat) nextEventBeat = enterBeat;
+        break;
+      }
       const noteEnd = note.startBeat + note.durationBeats;
       if (noteEnd <= currentBeat) continue;
       if (!this.isNoteVisibleForHand(note, handMode)) continue;
+
+      if (note.startBeat > currentBeat && note.startBeat < nextEventBeat) {
+        nextEventBeat = note.startBeat;
+      }
+      if (noteEnd > currentBeat && noteEnd < nextEventBeat) {
+        nextEventBeat = noteEnd;
+      }
 
       if (visibleCount >= this.noteCapacity) {
         this.ensureNoteCapacity(visibleCount + 1);
@@ -1379,66 +1512,46 @@ export class WaterfallNotes3D {
       const barHeight = (spec.isBlack ? 0.11 : 0.095) + (showDynamics ? v * 0.048 : 0.025);
       const baseY = spec.isBlack ? 0.05 : 0.015;
 
-      // Crisp note badges (fingering / solfege / note name / jianpu)
+      // Crisp note badges (fingering / solfege / note name / jianpu) — GPU shader handles smooth -Z scroll & horizon cull
       if (entry) {
-        const visibleStartBeat = Math.max(currentBeat, note.startBeat);
-        const distFromStrike = (visibleStartBeat - currentBeat) * speedUnit;
-        const horizonFade =
-          distFromStrike > RUNWAY_LENGTH - 2.2
-            ? Math.max(0, (RUNWAY_LENGTH - distFromStrike) / 2.2)
-            : 1;
         const centerX = this.chordCenters[i];
-        // The hand renderer still shows a centered chord in badge-only mode.
         const pinActiveOnWaterfall = isActive && !showHands && centerX === undefined;
-        if (
-          distFromStrike < RUNWAY_LENGTH - 1.5 &&
-          horizonFade > 0.35 &&
-          (pinActiveOnWaterfall || distFromStrike >= 0.08)
-        ) {
-          const badgeH = (centerX !== undefined
-            ? Math.max(MIN_CHORD_HEIGHT, Math.min(CHORD_BADGE_HEIGHT, this.chordGaps[i] * speedUnit * 0.75))
-            : pinActiveOnWaterfall ? 0.195 : 0.165) * 0.91;
-          const bAlpha = pinActiveOnWaterfall ? 0.96 : horizonFade * 0.94;
-          if (bAlpha > 0.02) {
-            if (badgeCount >= this.badgeCapacity) {
-              this.ensureBadgeCapacity(badgeCount + 1);
-            }
-            const badgeArr = this.badgeInterleaved.array as Float32Array;
-            const bOff = badgeCount * 10;
-            badgeArr[bOff] = centerX ?? spec.x;
-            badgeArr[bOff + 1] = baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115);
-            badgeArr[bOff + 2] = pinActiveOnWaterfall ? -0.18 : -(distFromStrike + 0.16);
-            badgeArr[bOff + 3] = bAlpha;
-            badgeArr[bOff + 4] = badgeH * entry.aspect;
-            badgeArr[bOff + 5] = badgeH;
-            badgeArr[bOff + 6] = entry.u0;
-            badgeArr[bOff + 7] = entry.v0;
-            badgeArr[bOff + 8] = entry.uW;
-            badgeArr[bOff + 9] = entry.vH;
-            badgeCount++;
-          }
+        const badgeH = (centerX !== undefined
+          ? Math.max(MIN_CHORD_HEIGHT, Math.min(CHORD_BADGE_HEIGHT, this.chordGaps[i] * speedUnit * 0.75))
+          : pinActiveOnWaterfall ? 0.195 : 0.165) * 0.91;
+        if (badgeCount >= this.badgeCapacity) {
+          this.ensureBadgeCapacity(badgeCount + 1);
         }
+        const badgeArr = this.badgeInterleaved.array as Float32Array;
+        const bOff = badgeCount * 10;
+        badgeArr[bOff] = centerX ?? spec.x;
+        badgeArr[bOff + 1] = baseY + barHeight + (pinActiveOnWaterfall ? 0.14 : 0.115);
+        badgeArr[bOff + 2] = note.startBeat;
+        badgeArr[bOff + 3] = pinActiveOnWaterfall ? 1 : 0;
+        badgeArr[bOff + 4] = badgeH * entry.aspect;
+        badgeArr[bOff + 5] = badgeH;
+        badgeArr[bOff + 6] = entry.u0;
+        badgeArr[bOff + 7] = entry.v0;
+        badgeArr[bOff + 8] = entry.uW;
+        badgeArr[bOff + 9] = entry.vH;
+        badgeCount++;
       }
 
-      // Luminous impact spark at the exact strike line (z = 0)
+      // Luminous impact spark at the exact strike line (z = 0; pulse animated in vertex shader via uPulsePhase)
       if (needSpark) {
         if (sparkCount >= this.sparkCapacity) {
           this.ensureSparkCapacity(sparkCount + 1);
         }
         const sparkArr = this.sparkInterleaved.array as Float32Array;
-        const pulse = 0.88 + Math.sin(this.pulsePhase + note.midi) * 0.12;
-        const size = (0.42 + v * 0.44) * pulse;
+        const baseSize = 0.42 + v * 0.44;
         const sOff = sparkCount * 7;
         sparkArr[sOff] = spec.x;
         sparkArr[sOff + 1] = baseY + 0.08;
         sparkArr[sOff + 2] = 0.02;
         sparkArr[sOff + 3] = 0.52 + v * 0.42;
-        sparkArr[sOff + 4] = size;
-        sparkArr[sOff + 5] = size * 0.72;
+        sparkArr[sOff + 4] = baseSize;
+        sparkArr[sOff + 5] = note.midi;
         sparkArr[sOff + 6] = note.hand === 'right' ? 1 : 0;
-
-        this.sparkMetaMidi[sparkCount] = note.midi;
-        this.sparkMetaVel[sparkCount] = v;
         sparkCount++;
       }
     }
@@ -1463,48 +1576,33 @@ export class WaterfallNotes3D {
         this.physicalActiveMask[note.midi] !== 0;
       const v = showDynamics ? normalizeVelocity(note.velocity) : 0.72;
 
-      const visibleStartBeat = Math.max(currentBeat, note.startBeat);
-      const visibleEndBeat = Math.min(lookaheadEnd, noteEnd);
-      const distFromStrike = (visibleStartBeat - currentBeat) * speedUnit;
-      const rawLength = (visibleEndBeat - visibleStartBeat) * speedUnit;
-      const gap = noteEnd <= lookaheadEnd ? Math.min(0.06, rawLength * 0.16) : 0;
-      const barLength = Math.max(0.06, rawLength - gap);
       const barWidth = spec.width * (spec.isBlack ? 0.88 : 0.86);
       const barHeight = (spec.isBlack ? 0.11 : 0.095) + (showDynamics ? v * 0.048 : 0.025);
       const baseY = spec.isBlack ? 0.05 : 0.015;
 
-      const horizonFade =
-        distFromStrike > RUNWAY_LENGTH - 2.2
-          ? Math.max(0, (RUNWAY_LENGTH - distFromStrike) / 2.2)
-          : 1;
-
       const bOff = barCount * 10;
       barArr[bOff] = spec.x;
       barArr[bOff + 1] = baseY;
-      barArr[bOff + 2] = -distFromStrike;
+      barArr[bOff + 2] = note.startBeat;
       barArr[bOff + 3] = barWidth;
       barArr[bOff + 4] = barHeight;
-      barArr[bOff + 5] = barLength;
+      barArr[bOff + 5] = noteEnd;
       barArr[bOff + 6] = isRight;
       barArr[bOff + 7] = v;
       barArr[bOff + 8] = isActive ? 1 : 0;
       barArr[bOff + 9] = isActive ? 0.96 : 0.72 + v * 0.22;
       barCount++;
 
-      // Glowing leading tip highlight (cull low-visibility distant tips on CPU)
-      if (horizonFade > 0.22) {
-        const tipOpacity = (isActive ? 0.98 : 0.45 + v * 0.25) * horizonFade;
-        if (tipOpacity > 0.025) {
-          const tOff = tipCount * 6;
-          tipArr[tOff] = spec.x;
-          tipArr[tOff + 1] = baseY + barHeight + 0.008;
-          tipArr[tOff + 2] = -distFromStrike - 0.06;
-          tipArr[tOff + 3] = barWidth * 0.94;
-          tipArr[tOff + 4] = isRight;
-          tipArr[tOff + 5] = tipOpacity;
-          tipCount++;
-        }
-      }
+      // Glowing leading tip highlight (GPU vertex shader handles smooth scroll & horizon culling)
+      const baseTipOpacity = isActive ? 0.98 : 0.45 + v * 0.25;
+      const tOff = tipCount * 6;
+      tipArr[tOff] = spec.x;
+      tipArr[tOff + 1] = baseY + barHeight + 0.008;
+      tipArr[tOff + 2] = note.startBeat;
+      tipArr[tOff + 3] = barWidth * 0.94;
+      tipArr[tOff + 4] = isRight;
+      tipArr[tOff + 5] = baseTipOpacity;
+      tipCount++;
     }
 
     this.barGeo.instanceCount = barCount;
@@ -1519,11 +1617,13 @@ export class WaterfallNotes3D {
     this.badgeMesh.visible = badgeCount > 0;
     flushBufferRange(this.badgeInterleaved, badgeCount * 10);
 
-    this.sparkCount = sparkCount;
     this.sparkGeo.instanceCount = sparkCount;
     this.sparkMesh.visible = sparkCount > 0;
     flushBufferRange(this.sparkInterleaved, sparkCount * 7);
 
+    this.lastPhysicalActiveMask.set(this.physicalActiveMask);
+    this.validMinBeat = currentBeat;
+    this.nextNoteEventBeat = nextEventBeat;
     this.lastCurrentBeat = currentBeat;
     this.lastSpeedUnit = speedUnit;
     this.lastHandMode = handMode;

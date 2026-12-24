@@ -10,11 +10,13 @@ export const SHORT_WINDOW_SIZE = 30;
 export const LONG_WINDOW_CAPACITY = 600;
 export const CURVE_HISTORY_CAPACITY = 60;
 export const CURVE_WINDOW_SECONDS = 20;
+export const RAW_VSYNC_CAPACITY = 120;
 export const MAX_DISPLAY_FPS = 360;
 
 export type FpsTone = 'fps-good' | 'fps-warn' | 'fps-bad';
 
 const CHART_CEILING_PRESETS = [80, 140, 200, 260, 360] as const;
+const STANDARD_REFRESH_RATES = [60, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360] as const;
 
 export interface FpsTelemetryState {
   shortDts: Float64Array;
@@ -24,6 +26,10 @@ export interface FpsTelemetryState {
   longIdx: number;
   longCount: number;
   scratchSorted: Float64Array;
+  rawVsyncDts: Float64Array;
+  rawVsyncIdx: number;
+  rawVsyncCount: number;
+  rawVsyncScratch: Float64Array;
   curveFps: Float32Array;
   curveIdx: number;
   curveCount: number;
@@ -41,6 +47,7 @@ export interface DetailedFpsSnapshot {
   currentFps: number;
   avgFps: number;
   low1PctFps: number;
+  browserRefreshHz: number;
   avgMs: number;
   maxMs: number;
   sampleCount: number;
@@ -56,12 +63,59 @@ export function createFpsTelemetryState(): FpsTelemetryState {
     longIdx: 0,
     longCount: 0,
     scratchSorted: new Float64Array(LONG_WINDOW_CAPACITY),
+    rawVsyncDts: new Float64Array(RAW_VSYNC_CAPACITY),
+    rawVsyncIdx: 0,
+    rawVsyncCount: 0,
+    rawVsyncScratch: new Float64Array(RAW_VSYNC_CAPACITY),
     curveFps: new Float32Array(CURVE_HISTORY_CAPACITY),
     curveIdx: 0,
     curveCount: 0,
     maxFrameMs: 0,
     resetLongOnNextFrame: false,
   };
+}
+
+/**
+ * Records raw rAF VSync interval (ms) before frame-rate capping so the browser's
+ * native monitor refresh rate (e.g. 60Hz, 120Hz, 165Hz) can be estimated accurately.
+ */
+export function recordRawVsyncDt(state: FpsTelemetryState, dtMs: number): boolean {
+  if (!(dtMs >= 2.2 && dtMs <= 50)) return false;
+  state.rawVsyncDts[state.rawVsyncIdx] = dtMs;
+  state.rawVsyncIdx = (state.rawVsyncIdx + 1) % RAW_VSYNC_CAPACITY;
+  if (state.rawVsyncCount < RAW_VSYNC_CAPACITY) state.rawVsyncCount++;
+  return true;
+}
+
+/**
+ * Estimates the browser/monitor native refresh rate (Hz) from raw rAF intervals.
+ * Uses the 8th percentile interval so occasional GPU frame drops do not mask 165Hz.
+ */
+export function estimateBrowserRefreshHz(
+  rawDts: ArrayLike<number>,
+  count: number,
+  scratch?: Float64Array,
+): number {
+  const safeCount = Math.min(count, rawDts.length);
+  if (safeCount < 8) return 0;
+
+  const buf =
+    scratch && scratch.length >= safeCount
+      ? scratch.subarray(0, safeCount)
+      : new Float64Array(safeCount);
+  for (let i = 0; i < safeCount; i++) {
+    buf[i] = rawDts[i];
+  }
+  buf.sort();
+
+  const idx = Math.min(safeCount - 1, Math.floor(safeCount * 0.08));
+  const fastDt = buf[idx];
+  if (!(fastDt > 0)) return 0;
+  const rawHz = 1000 / fastDt;
+  for (const rate of STANDARD_REFRESH_RATES) {
+    if (Math.abs(rawHz - rate) / rate <= 0.06) return rate;
+  }
+  return Math.min(MAX_DISPLAY_FPS, Math.max(30, Math.round(rawHz)));
 }
 
 /**
@@ -182,12 +236,18 @@ export function computeDetailedFpsSnapshot(
       : 60;
 
   const longCount = state.longCount;
+  const browserRefreshHz = estimateBrowserRefreshHz(
+    state.rawVsyncDts,
+    state.rawVsyncCount,
+    state.rawVsyncScratch,
+  );
   if (longCount <= 0) {
     const fallbackMs = 1000 / safeFallback;
     return {
       currentFps: safeFallback,
       avgFps: safeFallback,
       low1PctFps: safeFallback,
+      browserRefreshHz,
       avgMs: fallbackMs,
       maxMs: fallbackMs,
       sampleCount: 0,
@@ -212,6 +272,7 @@ export function computeDetailedFpsSnapshot(
     currentFps: safeFallback,
     avgFps,
     low1PctFps,
+    browserRefreshHz,
     avgMs,
     maxMs: maxMs > 0 ? maxMs : state.maxFrameMs,
     sampleCount: longCount,

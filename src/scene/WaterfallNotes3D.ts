@@ -642,9 +642,9 @@ export class WaterfallNotes3D {
     this.backdropTex = new THREE.CanvasTexture(this.backdropCanvas);
     this.backdropTex.colorSpace = THREE.SRGBColorSpace;
     this.backdropTex.generateMipmaps = true;
-    this.backdropTex.minFilter = THREE.LinearMipmapLinearFilter;
+    this.backdropTex.minFilter = THREE.LinearMipmapNearestFilter;
     this.backdropTex.magFilter = THREE.LinearFilter;
-    this.backdropTex.anisotropy = this.maxAnisotropy;
+    this.backdropTex.anisotropy = Math.min(2, this.maxAnisotropy);
     this.paintRunwayBackdrop(this.currentTheme);
 
     this.backdropMat = new THREE.MeshBasicMaterial({

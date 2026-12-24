@@ -312,6 +312,7 @@ class FakeElement extends FakeNode {
     if (!this._ctx2d) {
       const ctx = {
         _drawOps: 0,
+        _texts: [],
         font: '',
         textBaseline: 'alphabetic',
         textAlign: 'left',
@@ -321,6 +322,7 @@ class FakeElement extends FakeNode {
         setTransform() {},
         clearRect() {
           ctx._drawOps++;
+          ctx._texts.length = 0;
         },
         beginPath() {},
         moveTo() {},
@@ -333,8 +335,9 @@ class FakeElement extends FakeNode {
           ctx._drawOps++;
         },
         arc() {},
-        fillText() {
+        fillText(text) {
           ctx._drawOps++;
+          ctx._texts.push(String(text));
         },
         measureText(text) {
           return { width: String(text).length * 6 };
@@ -732,7 +735,12 @@ test('L2 SheetMusicView (real mounted component): cold start (no NaN swallow), +
       `Cold-start first rAF failed to move .sheet-playhead (beat0X=${beat0X}, beat4X=${beat4X}) — possible NaN guard deadlock!`,
     );
 
-    // 2b. Micro-step advance (+0.02 beat per frame across 12 frames)
+    // 2b. Micro-step advance (+0.02 beat per frame across 12 frames) & sub-pixel compositor scroll
+    const trackEl = container.querySelector('.sheet-track');
+    const motionLayerEl = container.querySelector('.sheet-motion-layer');
+    assert.ok(trackEl, 'SheetMusicView missing .sheet-track');
+    assert.ok(motionLayerEl, 'SheetMusicView missing .sheet-motion-layer');
+    let sawSubPixelTransform = false;
     let prevX = beat4X;
     for (let i = 1; i <= 12; i++) {
       snapshotRef.current = makePlaybackSnapshot(song, 4.0 + i * 0.02, true);
@@ -744,8 +752,19 @@ test('L2 SheetMusicView (real mounted component): cold start (no NaN swallow), +
         curX > prevX + 0.05,
         `Micro-step #${i} (+0.02 beat) failed to advance playhead: prevX=${prevX}, curX=${curX}`,
       );
+      assert.ok(
+        !trackEl.style.transform,
+        `Expected .sheet-track to remain untransformed (got "${trackEl.style.transform}")`,
+      );
+      if (motionLayerEl.style.transform && motionLayerEl.style.transform.includes('translate3d(-')) {
+        sawSubPixelTransform = true;
+      }
       prevX = curX;
     }
+    assert.ok(
+      sawSubPixelTransform,
+      `Expected sub-pixel .sheet-motion-layer translate3d during smooth scroll (last="${motionLayerEl.style.transform}", scrollLeft=${viewportEl.scrollLeft})`,
+    );
 
     // 2c. Forward jump (seek from beat 4.24 -> beat 48.0)
     snapshotRef.current = makePlaybackSnapshot(song, 48.0, true);
@@ -1046,6 +1065,22 @@ test('fpsStats: computes accurate 1% Low FPS and chart ceiling presets', () => {
   assert.equal(fpsStats.chooseChartCeilingFps(120), 140);
   assert.equal(fpsStats.chooseChartCeilingFps(165), 200);
   assert.equal(fpsStats.chooseChartCeilingFps(240), 260);
+
+  // Browser native refresh-rate estimator (8th percentile snaps to standard Hz)
+  const rawTooFew = new Float64Array(5).fill(16.6667);
+  assert.equal(fpsStats.estimateBrowserRefreshHz(rawTooFew, rawTooFew.length), 0);
+
+  const raw60 = new Float64Array(30).fill(16.6667);
+  assert.equal(fpsStats.estimateBrowserRefreshHz(raw60, raw60.length), 60);
+
+  const raw120 = new Float64Array(30).fill(8.3333);
+  assert.equal(fpsStats.estimateBrowserRefreshHz(raw120, raw120.length), 120);
+
+  const raw165Drops = new Float64Array(100);
+  for (let i = 0; i < 100; i++) {
+    raw165Drops[i] = i < 80 ? 1000 / 165 : 1000 / 82.5;
+  }
+  assert.equal(fpsStats.estimateBrowserRefreshHz(raw165Drops, raw165Drops.length), 165);
 });
 
 test('L2 FpsMonitorBadge popover: toggles FPS curve + 1% Low, stays asleep while paused, closes on Escape and outside click', async () => {
@@ -1099,6 +1134,14 @@ test('L2 FpsMonitorBadge popover: toggles FPS curve + 1% Low, stays asleep while
     assert.ok(canvasEl, 'Missing FPS chart canvas');
     const ctx = canvasEl.getContext('2d');
     assert.ok(ctx && ctx._drawOps > 0, `Expected canvas draw calls > 0, got ${ctx?._drawOps}`);
+    assert.ok(
+      ctx._texts.includes('60 Hz'),
+      `Expected browser refresh-rate line label "60 Hz" on canvas, got ${JSON.stringify(ctx._texts)}`,
+    );
+    assert.ok(
+      ctx._texts.includes('1% Low 10'),
+      `Expected "1% Low 10" label on canvas, got ${JSON.stringify(ctx._texts)}`,
+    );
 
     // Pausing while popover is open MUST keep rAF stopped at 0 and preserve last 1% Low
     win.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active: false } }));

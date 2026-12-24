@@ -304,6 +304,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const lastDynamicLangRef = useRef<AppLanguage>(lang);
   const lastVelocityPctRef = useRef<number>(-1);
   const lastVelocityEmitTsRef = useRef<number>(0);
+  const velocitySmoothedRef = useRef<number>(0);
+  const velocityHoldUntilMsRef = useRef<number>(0);
+  const velocityLastMsRef = useRef<number>(0);
+  const velocityLastWrittenRef = useRef<number>(-1);
 
   const beatUnitFactor = song.timeSignature.denominator === 8 ? 2 : 1;
   const beatUnitFactorRef = useRef(beatUnitFactor);
@@ -403,22 +407,53 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
     const velEl = velocityFillRef.current;
     if (velEl) {
-      const now = performance.now();
-      const notes = next.activeNotes;
-      const isEmpty = notes.length === 0;
-      if (isEmpty || now - lastVelocityEmitTsRef.current >= 100) {
+      if (!next.isPlaying) {
+        velocitySmoothedRef.current = 0;
+        velocityHoldUntilMsRef.current = 0;
+        velocityLastMsRef.current = 0;
+        if (velocityLastWrittenRef.current !== 0) {
+          velocityLastWrittenRef.current = 0;
+          lastVelocityPctRef.current = 0;
+          velEl.style.transform = 'scaleX(0)';
+        }
+      } else {
+        const now = performance.now();
+        const dtSec =
+          velocityLastMsRef.current > 0
+            ? Math.min(0.1, Math.max(0.001, (now - velocityLastMsRef.current) / 1000))
+            : 1 / 60;
+        velocityLastMsRef.current = now;
+
+        const notes = next.activeNotes;
         let peak = 0;
         for (let i = 0; i < notes.length; i++) {
           if (notes[i].velocity > peak) peak = notes[i].velocity;
         }
-        const pct = isEmpty ? 0 : Math.round(Math.min(1, peak) * 100);
+        peak = Math.min(1, Math.max(0, peak));
+
+        let cur = velocitySmoothedRef.current;
+        if (peak >= cur) {
+          cur += (peak - cur) * (1 - Math.exp(-dtSec / 0.07));
+          if (peak > 0.02) {
+            velocityHoldUntilMsRef.current = now + 120;
+          }
+        } else if (now >= velocityHoldUntilMsRef.current) {
+          cur += (peak - cur) * (1 - Math.exp(-dtSec / 0.36));
+        }
+        if (peak === 0 && cur < 0.004) {
+          cur = 0;
+        }
+        velocitySmoothedRef.current = cur;
+
         if (
-          (pct === 0 && lastVelocityPctRef.current !== 0) ||
-          Math.abs(pct - lastVelocityPctRef.current) >= 2
+          (now - lastVelocityEmitTsRef.current >= 32 &&
+            Math.abs(cur - velocityLastWrittenRef.current) >= 0.012) ||
+          (cur === 0 && velocityLastWrittenRef.current !== 0)
         ) {
-          lastVelocityPctRef.current = pct;
+          velocityLastWrittenRef.current = cur;
+          lastVelocityPctRef.current = Math.round(cur * 100);
           lastVelocityEmitTsRef.current = now;
-          velEl.style.transform = `scaleX(${pct / 100})`;
+          velEl.style.transform = `scaleX(${cur.toFixed(3)})`;
         }
       }
     }
@@ -450,6 +485,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     scorePedalRef.current = false;
     lastVelocityPctRef.current = -1;
     lastVelocityEmitTsRef.current = 0;
+    velocitySmoothedRef.current = 0;
+    velocityHoldUntilMsRef.current = 0;
+    velocityLastMsRef.current = 0;
+    velocityLastWrittenRef.current = -1;
 
     let lastMediaLang: AppLanguage | null = null;
     let cachedMediaTitle = '';

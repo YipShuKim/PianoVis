@@ -27,7 +27,7 @@ const SCHEDULER_INTERVAL_MS = 25;
 /** Tiny lead when starting/seeking so the first event lands cleanly in the future. */
 const START_PREROLL_SEC = 0.018;
 /** Soft phase-locked correction time constant for the visual clock (seconds). */
-const VISUAL_CLOCK_PLL_TAU_SEC = 0.18;
+const VISUAL_CLOCK_PLL_TAU_SEC = 0.42;
 /** Error threshold above which the visual clock hard-syncs to heard audio time. */
 const VISUAL_CLOCK_HARD_SYNC_SEC = 0.12;
 /** Maximum performance.now() step per visual tick (seconds). */
@@ -655,7 +655,7 @@ export class PlaybackEngine {
     return out;
   }
 
-  private computeVisualBeat(): number {
+  private computeVisualBeat(rafNowMs?: number): number {
     if (!this.song) return 0;
     if (!this.isPlaying) return this.currentBeat;
     const { clockTime, useAudio } = this.ensureClockContinuity();
@@ -663,7 +663,13 @@ export class PlaybackEngine {
       ? Math.max(0, Math.min(0.25, this.clockSource?.getOutputLatencySec?.() ?? 0))
       : 0;
     const targetHeardTime = useAudio ? clockTime - latencySec : clockTime;
-    const perfNowMs = performance.now();
+    const rawPerfNow = performance.now();
+    const perfNowMs =
+      typeof rafNowMs === 'number' &&
+      Number.isFinite(rafNowMs) &&
+      Math.abs(rafNowMs - rawPerfNow) < 100
+        ? rafNowMs
+        : rawPerfNow;
 
     if (this.lastVisualPerfMs < 0) {
       this.visualClockSec = targetHeardTime;
@@ -959,7 +965,7 @@ export class PlaybackEngine {
       return;
     }
 
-    const nextBeat = this.computeVisualBeat();
+    const nextBeat = this.computeVisualBeat(now);
     this.currentBeat = nextBeat;
 
     if (nextBeat >= this.song.totalBeats - BEAT_EPS) {

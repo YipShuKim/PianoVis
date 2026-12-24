@@ -61,9 +61,10 @@ export interface SheetMusicViewProps {
   onSeekBeat: (beat: number) => void;
 }
 
-const WINDOW_BUCKET_PX = 320;
-const WINDOW_PAD_LEFT = 700;
-const WINDOW_PAD_RIGHT = 1200;
+const WINDOW_BUCKET_PX = 640;
+const WINDOW_PAD_LEFT = 640;
+const WINDOW_PAD_RIGHT = 1120;
+const SCROLL_ANCHOR_STEP = 32;
 
 const STEP = STAFF_STEP_PX; // px per diatonic step (line spacing = 10px)
 const TREBLE_TOP_Y = 62; // F5 (step 10)
@@ -1126,6 +1127,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const { lang } = useAppPreferences();
   const sheetText = getUiText(lang).sheet;
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const motionLayerRef = useRef<HTMLDivElement | null>(null);
   const playheadRef = useRef<HTMLDivElement | null>(null);
   const timeSigTextRef = useRef<HTMLSpanElement | null>(null);
   const lastManualScrollRef = useRef<number>(0);
@@ -1137,6 +1139,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const vpClientWidthRef = useRef<number>(1280);
   const vpScrollWidthRef = useRef<number>(0);
   const scrollLeftRef = useRef<number>(0);
+  const scrollAnchorRef = useRef<number>(0);
+  const programmaticScrollRef = useRef<number>(-1);
+  const lastSubOffsetRef = useRef<number>(0);
 
   // Imperative SVG active-note highlight lookup tables (rebuilt only on window/engraving change)
   const noteSegMapRef = useRef<Map<string, Element[]>>(new Map());
@@ -1667,9 +1672,16 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     const beat = (snapshotRef?.current ?? snapshotLatestRef.current).currentBeat;
     const visibleWidth = Math.max(120, vpClientWidthRef.current - scaledHeaderWidth);
     const nextScrollLeft = Math.max(0, engraved.beatToX(beat) * sheetScale - visibleWidth * 0.28);
-    vp.scrollLeft = nextScrollLeft;
-    scrollLeftRef.current = nextScrollLeft;
-    syncWindowFromScrollLeft(nextScrollLeft);
+    const anchored = Math.floor(nextScrollLeft);
+    programmaticScrollRef.current = anchored;
+    scrollAnchorRef.current = anchored;
+    lastSubOffsetRef.current = 0;
+    if (motionLayerRef.current) {
+      motionLayerRef.current.style.transform = 'translate3d(0px, 0, 0)';
+    }
+    vp.scrollLeft = anchored;
+    scrollLeftRef.current = anchored;
+    syncWindowFromScrollLeft(anchored);
   }, [engraved, scaledHeaderWidth, scaledTotalWidth, sheetScale, snapshotRef, syncWindowFromScrollLeft]);
 
   // A slash chord must enter the viewport as a unit, never as a lone bass or
@@ -1871,6 +1883,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   useEffect(() => {
     const vp = viewportRef.current;
     if (vp) {
+      programmaticScrollRef.current = 0;
+      scrollAnchorRef.current = 0;
+      lastSubOffsetRef.current = 0;
+      if (motionLayerRef.current) {
+        motionLayerRef.current.style.transform = 'translate3d(0px, 0, 0)';
+      }
       vp.scrollLeft = 0;
       scrollLeftRef.current = 0;
       lastBucketRef.current = 0;
@@ -1887,7 +1905,38 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     let disposed = false;
     let forceNextDraw = true;
     let lastLoopNow = -1;
-    let lastWrittenScrollLeft = -1;
+
+    const applySheetScroll = (
+      vp: HTMLDivElement,
+      motionEl: HTMLDivElement | null,
+      nextLeft: number,
+      forceCommitScrollLeft: boolean,
+    ) => {
+      if (
+        forceCommitScrollLeft ||
+        nextLeft < scrollAnchorRef.current ||
+        nextLeft - scrollAnchorRef.current >= SCROLL_ANCHOR_STEP
+      ) {
+        const nextAnchor = Math.max(0, Math.floor(nextLeft));
+        if (nextAnchor !== programmaticScrollRef.current) {
+          programmaticScrollRef.current = nextAnchor;
+          vp.scrollLeft = nextAnchor;
+        }
+        scrollAnchorRef.current = nextAnchor;
+      }
+      const subOffset = Math.max(0, nextLeft - scrollAnchorRef.current);
+      if (
+        motionEl &&
+        (Math.abs(subOffset - lastSubOffsetRef.current) > 0.002 ||
+          (subOffset === 0 && lastSubOffsetRef.current !== 0))
+      ) {
+        lastSubOffsetRef.current = subOffset;
+        motionEl.style.transform =
+          subOffset > 0.001
+            ? `translate3d(${(-subOffset).toFixed(3)}px, 0, 0)`
+            : 'translate3d(0px, 0, 0)';
+      }
+    };
 
     const clearCooldownTimer = () => {
       if (cooldownTimerId !== null) {
@@ -1969,28 +2018,30 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
           if (snap.isPlaying) {
             const diff = clamped - scrollLeftRef.current;
-            if (Math.abs(diff) > 1.5) {
-              const scrollRate = 1 - Math.exp(-dtSec / 0.10);
-              const nextLeft = Math.max(0, Math.min(maxScroll, scrollLeftRef.current + diff * scrollRate));
-              scrollLeftRef.current = nextLeft;
-              const roundedLeft = Math.round(nextLeft);
-              if (roundedLeft !== lastWrittenScrollLeft) {
-                vp.scrollLeft = roundedLeft;
-                lastWrittenScrollLeft = roundedLeft;
-              }
-            }
+            const nextLeft =
+              Math.abs(diff) <= 0.75
+                ? clamped
+                : Math.max(
+                    0,
+                    Math.min(
+                      maxScroll,
+                      scrollLeftRef.current + diff * (1 - Math.exp(-dtSec / 0.10)),
+                    ),
+                  );
+            scrollLeftRef.current = nextLeft;
+            applySheetScroll(vp, motionLayerRef.current, nextLeft, Math.abs(diff) >= 48);
           } else if (Math.abs(clamped - scrollLeftRef.current) > visibleWidth * 0.42) {
             const prevScrollLeft = scrollLeftRef.current;
             const nextLeft = Math.max(0, Math.min(maxScroll, prevScrollLeft + (clamped - prevScrollLeft) * 0.2));
             scrollLeftRef.current = nextLeft;
-            const roundedLeft = Math.round(nextLeft);
-            if (roundedLeft !== lastWrittenScrollLeft) {
-              vp.scrollLeft = roundedLeft;
-              lastWrittenScrollLeft = roundedLeft;
-            }
+            applySheetScroll(vp, motionLayerRef.current, nextLeft, true);
             if (Math.abs(nextLeft - prevScrollLeft) > 0.25) {
               keepAnimating = true;
             }
+          } else if (lastSubOffsetRef.current > 0.001) {
+            const settled = Math.max(0, Math.min(maxScroll, Math.round(scrollLeftRef.current)));
+            scrollLeftRef.current = settled;
+            applySheetScroll(vp, motionLayerRef.current, settled, true);
           }
         } else if (!snap.isPlaying) {
           clearCooldownTimer();
@@ -2074,7 +2125,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       return;
     }
     const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = (e.clientX - rect.left) / sheetScaleRef.current;
+    const clickX = (e.clientX - rect.left + lastSubOffsetRef.current) / sheetScaleRef.current;
     const beat = engraved.xToBeat(clickX);
     const clamped = Math.max(0, Math.min(song.totalBeats, beat));
     onSeekBeat(clamped);
@@ -2183,7 +2234,17 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         ref={viewportRef}
         className="sheet-scroll-viewport"
         onScroll={(e) => {
-          syncWindow(e.currentTarget);
+          const vp = e.currentTarget;
+          if (Math.abs(vp.scrollLeft - programmaticScrollRef.current) <= 1) {
+            return;
+          }
+          if (motionLayerRef.current) {
+            motionLayerRef.current.style.transform = 'translate3d(0px, 0, 0)';
+          }
+          lastSubOffsetRef.current = 0;
+          scrollAnchorRef.current = vp.scrollLeft;
+          programmaticScrollRef.current = vp.scrollLeft;
+          syncWindow(vp);
           scheduleLoopRef.current?.();
         }}
         onWheel={() => {
@@ -2323,29 +2384,35 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             }
           }}
         >
-          {/* Playhead cursor (driven directly by rAF transform3d) */}
           <div
-            ref={playheadRef}
-            className="sheet-playhead"
-            style={{
-              transform: formatSheetPlayheadTransform(initialPlayheadX),
-              top: engraved.harmony.bottom ? engraved.harmony.bottom * sheetScale + 3 : undefined,
-            }}
-            aria-hidden="true"
-          />
+            ref={motionLayerRef}
+            className="sheet-motion-layer"
+            style={{ transform: 'translate3d(0px, 0, 0)' }}
+          >
+            {/* Playhead cursor (driven directly by rAF transform3d) */}
+            <div
+              ref={playheadRef}
+              className="sheet-playhead"
+              style={{
+                transform: formatSheetPlayheadTransform(initialPlayheadX),
+                top: engraved.harmony.bottom ? engraved.harmony.bottom * sheetScale + 3 : undefined,
+              }}
+              aria-hidden="true"
+            />
 
-          <SheetSvgContent
-            song={song}
-            engraved={engraved}
-            winMinX={winMinX}
-            winMaxX={winMaxX}
-            sheetScale={sheetScale}
-            handMode={settings.handMode}
-            noteBadgeMode={settings.noteBadgeMode}
-            showPedal={settings.showPedal}
-            showDynamics={settings.showDynamics}
-            lang={lang}
-          />
+            <SheetSvgContent
+              song={song}
+              engraved={engraved}
+              winMinX={winMinX}
+              winMaxX={winMaxX}
+              sheetScale={sheetScale}
+              handMode={settings.handMode}
+              noteBadgeMode={settings.noteBadgeMode}
+              showPedal={settings.showPedal}
+              showDynamics={settings.showDynamics}
+              lang={lang}
+            />
+          </div>
         </div>
       </div>
     </div>

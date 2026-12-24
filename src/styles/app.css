@@ -2573,6 +2573,7 @@ input:focus-visible {
   background: linear-gradient(90deg, var(--lh-cyan), var(--gold-bright), var(--rh-amber));
   transform-origin: left center;
   transform: scaleX(0);
+  will-change: transform;
 }
 
 /* ==========================================================================
@@ -2798,6 +2799,7 @@ input:focus-visible {
   overflow-y: hidden;
   display: flex;
   align-items: center;
+  contain: layout style;
   background:
     radial-gradient(ellipse 80% 90% at 50% 50%, rgba(255, 255, 255, 0.55), transparent 72%),
     linear-gradient(180deg, #faf7f0 0%, #f4ede0 100%);
@@ -2846,11 +2848,22 @@ input:focus-visible {
   cursor: grabbing;
 }
 
+.sheet-motion-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 100%;
+  pointer-events: none;
+  will-change: transform;
+}
+
 .sheet-svg-window {
   position: absolute;
   top: 0;
   pointer-events: none;
   display: block;
+  contain: layout style;
 }
 
 /* Imperative active-note highlight states (zero React re-renders during playback) */
@@ -2883,8 +2896,7 @@ input:focus-visible {
 }
 
 .sheet-note-seg .sheet-note-halo {
-  display: none;
-  opacity: 0.34;
+  opacity: 0;
 }
 .sheet-note-seg .sheet-note-accidental,
 .sheet-note-seg .sheet-note-dot {
@@ -2898,7 +2910,7 @@ input:focus-visible {
   fill: #faf7f0;
 }
 .sheet-note-seg.is-active .sheet-note-halo {
-  display: inline;
+  opacity: 0.34;
 }
 .sheet-note-seg.is-active[data-hand='right'] .sheet-note-halo {
   fill: #f59e0b;
@@ -2944,12 +2956,13 @@ input:focus-visible {
 }
 
 .sheet-dynamic-mark {
-  font-size: 13.5px;
+  font-size: 14px;
   fill: #2f2d28;
+  opacity: 0.85;
 }
 .sheet-dynamic-mark.is-active {
-  font-size: 15.5px;
   fill: #b45309;
+  opacity: 1;
 }
 
 .sheet-playhead {

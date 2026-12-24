@@ -11,6 +11,7 @@ import {
   readCurveHistory,
   recordCurvePoint,
   recordFrameDt,
+  recordRawVsyncDt,
   resetAllFpsTelemetry,
   resetShortWindowOnResume,
   type FpsTone,
@@ -90,6 +91,7 @@ function drawFpsChart(
   count: number,
   currentFps: number,
   low1PctFps: number,
+  browserRefreshHz: number,
   curveTone: FpsTone,
   lowTone: FpsTone,
   isLight: boolean,
@@ -114,7 +116,7 @@ function drawFpsChart(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
 
-  let maxObserved = Math.max(currentFps, low1PctFps);
+  let maxObserved = Math.max(currentFps, low1PctFps, browserRefreshHz);
   for (let i = 0; i < count; i++) {
     if (points[i] > maxObserved) maxObserved = points[i];
   }
@@ -207,6 +209,47 @@ function drawFpsChart(
     ctx.fill();
   }
 
+  // Dashed horizontal browser native refresh-rate line (e.g. 165 Hz) + right-aligned pill
+  if (browserRefreshHz > 0) {
+    const yRefresh = Math.max(padT + 1, Math.min(padT + plotH - 1, yForFps(browserRefreshHz)));
+    const refreshColor = isLight ? 'rgba(2, 132, 199, 0.72)' : 'rgba(125, 211, 252, 0.74)';
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = refreshColor;
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.moveTo(padL, yRefresh);
+    ctx.lineTo(cssW - padR, yRefresh);
+    ctx.stroke();
+    ctx.restore();
+
+    const rLabel = `${browserRefreshHz} Hz`;
+    ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    const rTextW = ctx.measureText ? ctx.measureText(rLabel).width : rLabel.length * 5.6;
+    const rPillW = Math.ceil(rTextW + 8);
+    const rPillH = 13;
+    const rPillX = cssW - padR - rPillW - 3;
+    const rPillY = Math.max(
+      padT,
+      Math.min(
+        padT + plotH - rPillH,
+        yRefresh <= padT + rPillH + 2 ? yRefresh + 2 : yRefresh - rPillH - 2,
+      ),
+    );
+    ctx.fillStyle = palette.lowPillBg;
+    if (typeof ctx.roundRect === 'function') {
+      ctx.beginPath();
+      ctx.roundRect(rPillX, rPillY, rPillW, rPillH, 3);
+      ctx.fill();
+    } else {
+      ctx.fillRect(rPillX, rPillY, rPillW, rPillH);
+    }
+    ctx.fillStyle = isLight ? '#0369a1' : '#7dd3fc';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(rLabel, rPillX + 4, rPillY + rPillH / 2 + 0.5);
+  }
+
   // Dashed horizontal 1% Low reference line + left-aligned label pill
   if (low1PctFps > 0) {
     const yLow = Math.max(padT + 1, Math.min(padT + plotH - 1, yForFps(low1PctFps)));
@@ -286,6 +329,7 @@ const FpsMonitorBadgeInner: React.FC = () => {
     const curveScratch = new Float32Array(CURVE_HISTORY_CAPACITY);
 
     let lastTs = performance.now();
+    let lastRawTs = lastTs;
     let lastEmitTs = lastTs;
     let lastHitchTs = -Infinity;
     let isIdle = false;
@@ -364,6 +408,7 @@ const FpsMonitorBadgeInner: React.FC = () => {
           count,
           snap.currentFps,
           snap.low1PctFps,
+          snap.browserRefreshHz,
           curveTone,
           lowTone,
           themeRef.current === 'light',
@@ -413,6 +458,7 @@ const FpsMonitorBadgeInner: React.FC = () => {
       resetShortWindowOnResume(telemetry);
       lastHitchTs = -Infinity;
       lastTs = performance.now();
+      lastRawTs = lastTs;
       lastEmitTs = lastTs;
       rafRef.current = window.requestAnimationFrame(tick);
       if (openRef.current) {
@@ -426,6 +472,10 @@ const FpsMonitorBadgeInner: React.FC = () => {
         activityState.documentHidden = document.hidden;
       }
       if (!shouldRunFpsMonitorLoop(activityState)) return;
+
+      const rawDt = now - lastRawTs;
+      lastRawTs = now;
+      recordRawVsyncDt(telemetry, rawDt);
 
       if (!shouldRenderFrame(now)) {
         rafRef.current = window.requestAnimationFrame(tick);

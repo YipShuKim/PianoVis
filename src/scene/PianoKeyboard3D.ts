@@ -375,6 +375,119 @@ const FLOOR_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+const KEY_VERTEX_SHADER = /* glsl */ `
+  attribute vec3 aInstanceEmissive;
+
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPos;
+  varying vec3 vDiffuseColor;
+  varying vec3 vEmissive;
+  varying float vFogDepth;
+
+  void main() {
+    vec3 instColor = vec3(1.0);
+    #ifdef USE_INSTANCING_COLOR
+      instColor = instanceColor;
+    #endif
+    vDiffuseColor = instColor;
+    vEmissive = aInstanceEmissive;
+
+    vec4 localPos = vec4(position, 1.0);
+    vec3 localNormal = normal;
+    #ifdef USE_INSTANCING
+      localPos = instanceMatrix * localPos;
+      localNormal = mat3(instanceMatrix) * localNormal;
+    #endif
+    vec4 worldPos = modelMatrix * localPos;
+    vWorldPos = worldPos.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * localNormal);
+
+    vec4 mvPos = viewMatrix * worldPos;
+    vFogDepth = -mvPos.z;
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const KEY_FRAGMENT_SHADER = /* glsl */ `
+  uniform vec3 uHemiSkyColor;
+  uniform vec3 uHemiGroundColor;
+  uniform float uHemiIntensity;
+  uniform vec3 uKeyColor;
+  uniform float uKeyIntensity;
+  uniform vec3 uRimColor;
+  uniform float uRimIntensity;
+  uniform vec3 uSpecularColor;
+  uniform float uShininess;
+  uniform float uIsBlack;
+  uniform vec3 uFogColor;
+  uniform float uFogDensity;
+
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPos;
+  varying vec3 vDiffuseColor;
+  varying vec3 vEmissive;
+  varying float vFogDepth;
+
+  void main() {
+    const float RECIPROCAL_PI = 0.318309886;
+    const vec3 KEY_DIR = vec3(0.1554, 0.7945, 0.5872);
+    const vec3 RIM_DIR = vec3(-0.4871, 0.5456, -0.6820);
+
+    vec3 n = normalize(vWorldNormal);
+    vec3 viewDir = normalize(cameraPosition - vWorldPos);
+
+    // Analytical hemisphere + key + rim concert-hall irradiance (matches PianoSceneManager rig)
+    float hemiW = 0.5 * n.y + 0.5;
+    vec3 totalDiffuse = vDiffuseColor * mix(uHemiGroundColor, uHemiSkyColor, hemiW) * (uHemiIntensity * RECIPROCAL_PI);
+
+    float keyDotNL = max(dot(n, KEY_DIR), 0.0);
+    float rimDotNL = max(dot(n, RIM_DIR), 0.0);
+    totalDiffuse += vDiffuseColor * (uKeyColor * (uKeyIntensity * keyDotNL * RECIPROCAL_PI) + uRimColor * (uRimIntensity * rimDotNL * RECIPROCAL_PI));
+
+    // Normalized Blinn-Phong specular with fast squaring chain (white ~96, black ~64)
+    float specNorm = 0.25 * RECIPROCAL_PI * (uShininess * 0.5 + 1.0);
+    vec3 halfKey = normalize(KEY_DIR + viewDir);
+    float nhK = max(dot(n, halfKey), 0.0);
+    float nhK2 = nhK * nhK;
+    float nhK4 = nhK2 * nhK2;
+    float nhK8 = nhK4 * nhK4;
+    float nhK16 = nhK8 * nhK8;
+    float nhK32 = nhK16 * nhK16;
+    float nhK64 = nhK32 * nhK32;
+    float specPowKey = mix(nhK64 * nhK32, nhK64, uIsBlack);
+    float dotVHK = clamp(dot(viewDir, halfKey), 0.0, 1.0);
+    float omK = 1.0 - dotVHK;
+    float omK2 = omK * omK;
+    vec3 fKey = uSpecularColor + (1.0 - uSpecularColor) * (omK2 * omK2 * omK);
+
+    vec3 halfRim = normalize(RIM_DIR + viewDir);
+    float nhR = max(dot(n, halfRim), 0.0);
+    float nhR2 = nhR * nhR;
+    float nhR4 = nhR2 * nhR2;
+    float nhR8 = nhR4 * nhR4;
+    float nhR16 = nhR8 * nhR8;
+    float nhR32 = nhR16 * nhR16;
+    float nhR64 = nhR32 * nhR32;
+    float specPowRim = mix(nhR64 * nhR32, nhR64, uIsBlack);
+    float dotVHR = clamp(dot(viewDir, halfRim), 0.0, 1.0);
+    float omR = 1.0 - dotVHR;
+    float omR2 = omR * omR;
+    vec3 fRim = uSpecularColor + (1.0 - uSpecularColor) * (omR2 * omR2 * omR);
+
+    vec3 totalSpec =
+      fKey * (uKeyColor * (uKeyIntensity * keyDotNL * specNorm * specPowKey)) +
+      fRim * (uRimColor * (uRimIntensity * rimDotNL * specNorm * specPowRim));
+
+    vec3 col = totalDiffuse + totalSpec + vEmissive;
+    float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+    col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+    gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 export class PianoKeyboard3D {
   public readonly group = new THREE.Group();
 
@@ -385,6 +498,8 @@ export class PianoKeyboard3D {
 
   private whiteKeyInstanced!: THREE.InstancedMesh;
   private blackKeyInstanced!: THREE.InstancedMesh;
+  private whiteKeyMat!: THREE.ShaderMaterial;
+  private blackKeyMat!: THREE.ShaderMaterial;
   private whiteEmissiveAttr!: THREE.InstancedBufferAttribute;
   private blackEmissiveAttr!: THREE.InstancedBufferAttribute;
 
@@ -464,39 +579,32 @@ export class PianoKeyboard3D {
     }
   }
 
-  /** Creates a shared lightweight MeshPhongMaterial with per-instance emissive glow. */
+  /** Creates a lightweight analytical concert-hall instanced key shader with per-instance emissive glow. */
   private createInstancedKeyMaterial(
     specularHex: number,
     shininess: number,
-  ): THREE.MeshPhongMaterial {
-    const mat = new THREE.MeshPhongMaterial({
-      color: 0xffffff,
-      emissive: 0x000000,
-      specular: specularHex,
-      shininess,
+    isBlack: boolean,
+  ): THREE.ShaderMaterial {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uHemiSkyColor: { value: new THREE.Color(0xd4e3f8) },
+        uHemiGroundColor: { value: new THREE.Color(0x3e352a) },
+        uHemiIntensity: { value: 1.18 },
+        uKeyColor: { value: new THREE.Color(0xfff3dc) },
+        uKeyIntensity: { value: 2.45 },
+        uRimColor: { value: new THREE.Color(0x93c5fd) },
+        uRimIntensity: { value: 1.58 },
+        uSpecularColor: { value: new THREE.Color(specularHex) },
+        uShininess: { value: shininess },
+        uIsBlack: { value: isBlack ? 1.0 : 0.0 },
+        uFogColor: { value: new THREE.Color(0x090c14) },
+        uFogDensity: { value: 0.017 },
+      },
+      vertexShader: KEY_VERTEX_SHADER,
+      fragmentShader: KEY_FRAGMENT_SHADER,
+      depthWrite: true,
+      depthTest: true,
     });
-    mat.customProgramCacheKey = () => 'pianovis-key-instanced-phong';
-    mat.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          '#include <common>\nattribute vec3 aInstanceEmissive;\nvarying vec3 vInstanceEmissive;',
-        )
-        .replace(
-          '#include <color_vertex>',
-          '#include <color_vertex>\nvInstanceEmissive = aInstanceEmissive;',
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <common>',
-          '#include <common>\nvarying vec3 vInstanceEmissive;',
-        )
-        .replace(
-          'vec3 totalEmissiveRadiance = emissive;',
-          'vec3 totalEmissiveRadiance = emissive + vInstanceEmissive;',
-        );
-    };
-    return mat;
   }
 
   private createRippleTexture(): THREE.CanvasTexture {
@@ -600,9 +708,9 @@ export class PianoKeyboard3D {
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.minFilter = THREE.LinearMipmapNearestFilter;
     tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = this.maxAnisotropy;
+    tex.anisotropy = Math.min(2, this.maxAnisotropy);
     tex.needsUpdate = true;
     return tex;
   }
@@ -913,6 +1021,18 @@ export class PianoKeyboard3D {
       u.uShininess.value = 26.0;
       (u.uFogColor.value as THREE.Color).setHex(0xe6eaf2);
       u.uFogDensity.value = 0.013;
+      for (const km of [this.whiteKeyMat, this.blackKeyMat]) {
+        const ku = km.uniforms;
+        (ku.uHemiSkyColor.value as THREE.Color).setHex(0xffffff);
+        (ku.uHemiGroundColor.value as THREE.Color).setHex(0xcbd5e1);
+        ku.uHemiIntensity.value = 1.32;
+        (ku.uKeyColor.value as THREE.Color).setHex(0xfff8eb);
+        ku.uKeyIntensity.value = 2.25;
+        (ku.uRimColor.value as THREE.Color).setHex(0xdbeafe);
+        ku.uRimIntensity.value = 1.38;
+        (ku.uFogColor.value as THREE.Color).setHex(0xe6eaf2);
+        ku.uFogDensity.value = 0.013;
+      }
     } else {
       this.ebonyMat.color.setHex(EBONY_BODY_HEX);
       this.ebonyMat.specular.setHex(0x8899b8);
@@ -925,6 +1045,18 @@ export class PianoKeyboard3D {
       u.uShininess.value = 44.0;
       (u.uFogColor.value as THREE.Color).setHex(0x090c14);
       u.uFogDensity.value = 0.017;
+      for (const km of [this.whiteKeyMat, this.blackKeyMat]) {
+        const ku = km.uniforms;
+        (ku.uHemiSkyColor.value as THREE.Color).setHex(0xd4e3f8);
+        (ku.uHemiGroundColor.value as THREE.Color).setHex(0x3e352a);
+        ku.uHemiIntensity.value = 1.18;
+        (ku.uKeyColor.value as THREE.Color).setHex(0xfff3dc);
+        ku.uKeyIntensity.value = 2.45;
+        (ku.uRimColor.value as THREE.Color).setHex(0x93c5fd);
+        ku.uRimIntensity.value = 1.58;
+        (ku.uFogColor.value as THREE.Color).setHex(0x090c14);
+        ku.uFogDensity.value = 0.017;
+      }
     }
   }
 
@@ -957,8 +1089,10 @@ export class PianoKeyboard3D {
     this.blackEmissiveAttr.setUsage(THREE.DynamicDrawUsage);
     blackGeo.setAttribute('aInstanceEmissive', this.blackEmissiveAttr);
 
-    const whiteMat = this.createInstancedKeyMaterial(0x55524a, 92);
-    const blackMat = this.createInstancedKeyMaterial(0x64748b, 58);
+    const whiteMat = this.createInstancedKeyMaterial(0x55524a, 92, false);
+    const blackMat = this.createInstancedKeyMaterial(0x64748b, 58, true);
+    this.whiteKeyMat = whiteMat;
+    this.blackKeyMat = blackMat;
 
     this.whiteKeyInstanced = new THREE.InstancedMesh(whiteGeo, whiteMat, whiteSpecs.length);
     this.whiteKeyInstanced.name = 'WhiteKeysInstanced';

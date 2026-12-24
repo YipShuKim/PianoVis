@@ -97,8 +97,8 @@ export function syncControlBarProgressDom(
   formatTimeFn: (sec: number) => string,
 ): { ratio: number; pct: number; updatedBar: boolean } {
   const ratio = computePlaybackProgressRatio(beat, totalBeats);
-  const pctStep = Math.round(ratio * 10000); // 0.01% resolution for stepless scrubbing
-  const pct = pctStep / 100;
+  const pctStep = Math.round(ratio * 2500); // 0.04% resolution (< 0.6px on 1440p) cuts redundant compositor updates
+  const pct = pctStep / 25;
   let updatedBar = false;
 
   if (pctStep !== state.lastPctStep) {

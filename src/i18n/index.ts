@@ -219,7 +219,6 @@ function applyDocumentPreferences(lang: AppLanguage, theme: AppTheme): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.theme = theme;
   document.documentElement.lang = LANGUAGE_META_BY_CODE[lang].htmlLang;
-  document.title = getLocalePack(lang).appTitle;
 }
 
 if (typeof window !== 'undefined') {

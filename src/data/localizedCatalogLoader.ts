@@ -143,8 +143,9 @@ export function loadLocalizedSongDetails(
 export function useLocalizedCatalog(
   lang: LanguageLike,
   instrument: CatalogInstrument,
+  enabled = true,
 ): LocalizedCatalogBundle | null {
-  const needs = needsLocalizedCatalog(lang);
+  const needs = enabled && needsLocalizedCatalog(lang);
   const resolved = resolveAppLanguage(lang);
   const [bundle, setBundle] = useState<LocalizedCatalogBundle | null>(() =>
     needs ? getCachedLocalizedCatalog(resolved, instrument) : null,

@@ -139,6 +139,8 @@ import {
   isChineseLanguage,
   useAppPreferences,
 } from './i18n';
+import { useLocalizedCatalog } from './data/localizedCatalogLoader';
+import { formatDocumentTitle } from './utils/documentTitle';
 
 const VALID_CATEGORIES = new Set<CategoryFilter>(['all', 'beginner', 'etude', 'classical', 'modern', 'ost', 'pop']);
 const VALID_GROUPS = new Set<GroupByMode>(['none', 'category', 'difficulty', 'key', 'artist']);
@@ -265,7 +267,7 @@ function instrumentFromPathname(pathname: string): InstrumentMode {
 }
 
 const AppContent: React.FC = () => {
-  const { lang } = useAppPreferences();
+  const { lang, localeRevision } = useAppPreferences();
   const t = getUiText(lang);
   const [instrument, setInstrument] = useState<InstrumentMode>(() =>
     instrumentFromPathname(window.location.pathname),
@@ -770,6 +772,29 @@ const AppContent: React.FC = () => {
         '',
     );
   }, [selectedSong, selectedViolinSong, selectedGuitarSong, selectedDrumSong]);
+
+  const activeTitleTarget = useMemo(() => {
+    if (selectedSong) return { song: selectedSong, instrument: 'piano' as const };
+    if (selectedViolinSong) return { song: selectedViolinSong, instrument: 'violin' as const };
+    if (selectedGuitarSong) return { song: selectedGuitarSong, instrument: 'guitar' as const };
+    if (selectedDrumSong) return { song: selectedDrumSong, instrument: 'drums' as const };
+    return null;
+  }, [selectedSong, selectedViolinSong, selectedGuitarSong, selectedDrumSong]);
+
+  const activeLocalizedCatalog = useLocalizedCatalog(
+    lang,
+    activeTitleTarget?.instrument ?? 'piano',
+    activeTitleTarget !== null,
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title = formatDocumentTitle(
+      lang,
+      activeTitleTarget?.song,
+      activeLocalizedCatalog,
+    );
+  }, [lang, localeRevision, activeTitleTarget, activeLocalizedCatalog]);
 
   // Persist user visualizer settings
   useEffect(() => {

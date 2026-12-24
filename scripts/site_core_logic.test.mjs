@@ -254,3 +254,48 @@ test('default home popularity ranking spans all categories and applies user clic
   assert.match(appSrc, /VALID_GROUPS = new Set<GroupByMode>\(\['none', 'category'/);
   assert.match(appSrc, /if \(filters\.groupBy !== 'none'\) params\.set\('group', filters\.groupBy\)/);
 });
+
+test('formatDocumentTitle formats localized song titles and falls back to appTitle', async () => {
+  const res = await build({
+    entryPoints: [ROOT + 'src/utils/documentTitle.ts'],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+  });
+  const code = Buffer.from(res.outputFiles[0].contents).toString('base64');
+  const { formatDocumentTitle, SITE_BRAND_TITLE } = await import(`data:text/javascript;base64,${code}`);
+  const sampleSong = {
+    id: 'mod-spider-at-midnight',
+    titleZh: '午夜蜘蛛（塔兰泰拉舞曲）',
+    titleEn: 'Tarantella (Spider at Midnight)',
+  };
+
+  assert.equal(SITE_BRAND_TITLE, 'PianoVis');
+  assert.equal(
+    formatDocumentTitle('zh-Hans', null),
+    'PianoVis — 3D 钢琴可视化演奏与指法练习',
+  );
+  assert.equal(
+    formatDocumentTitle('en', undefined),
+    'PianoVis — 3D Piano Visualizer & Fingering Practice',
+  );
+  assert.equal(
+    formatDocumentTitle('zh-Hans', sampleSong),
+    '午夜蜘蛛（塔兰泰拉舞曲） — PianoVis',
+  );
+  assert.equal(
+    formatDocumentTitle('en', sampleSong),
+    'Tarantella (Spider at Midnight) — PianoVis',
+  );
+  assert.equal(
+    formatDocumentTitle('ja', sampleSong, {
+      'mod-spider-at-midnight': { t: '真夜中のクモ（タランテラ）' },
+    }),
+    '真夜中のクモ（タランテラ） — PianoVis',
+  );
+  assert.equal(
+    formatDocumentTitle('zh-Hans', { id: 'empty', titleZh: '   ', titleEn: '' }),
+    'PianoVis — 3D 钢琴可视化演奏与指法练习',
+  );
+});

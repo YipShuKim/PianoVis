@@ -2,6 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-d4af37.svg)](LICENSE)
 [![GitHub](https://img.shields.io/badge/GitHub-ypwhs%2FPianoVis-181717?logo=github)](https://github.com/ypwhs/PianoVis)
+[![GitHub Stars](https://img.shields.io/github/stars/ypwhs/PianoVis?style=flat&logo=github&color=d4af37)](https://github.com/ypwhs/PianoVis/stargazers)
 
 基于 **React + TypeScript + Three.js + Web Audio API** 打造的开源沉浸式 3D 多乐器可视化演奏与指法教学应用，当前内置三大乐器共 **2,305 首** 开源精品曲目：
 
@@ -130,3 +131,13 @@ npm run qa:guitar    # 吉他曲库溯源、音域、网格精度、速度与多
 - 多乐器代码复用、共用架构与工程规范：[docs/MULTI_INSTRUMENT_ARCHITECTURE.md](docs/MULTI_INSTRUMENT_ARCHITECTURE.md)
 - 钢琴曲目与开源资源来源说明：[docs/SCORE_SOURCES.md](docs/SCORE_SOURCES.md)
 - 钢琴乐谱录入、清洗与验收流程：[docs/SCORE_INGESTION_GUIDE.md](docs/SCORE_INGESTION_GUIDE.md)
+
+## Star History
+
+<a href="https://www.star-history.com/#ypwhs/PianoVis&Date">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ypwhs/PianoVis&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=ypwhs/PianoVis&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=ypwhs/PianoVis&type=Date" />
+ </picture>
+</a>

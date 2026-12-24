@@ -65,12 +65,12 @@ const AUDIO_CREDITS: Readonly<CreditItem<keyof UiTextBundle['credits']['audioDes
       {
         label: 'sfzinstruments/SalamanderGrandPiano',
         url: 'https://github.com/sfzinstruments/SalamanderGrandPiano',
-        stars: 294,
+        stars: 322,
       },
       {
         label: 'Tonejs/audio',
         url: 'https://github.com/Tonejs/audio',
-        stars: 41,
+        stars: 42,
       },
     ],
   },
@@ -96,7 +96,7 @@ const AUDIO_CREDITS: Readonly<CreditItem<keyof UiTextBundle['credits']['audioDes
       {
         label: 'nbrosowsky/tonejs-instruments',
         url: 'https://github.com/nbrosowsky/tonejs-instruments',
-        stars: 558,
+        stars: 561,
       },
     ],
   },
@@ -109,7 +109,7 @@ const AUDIO_CREDITS: Readonly<CreditItem<keyof UiTextBundle['credits']['audioDes
       {
         label: 'nbrosowsky/tonejs-instruments',
         url: 'https://github.com/nbrosowsky/tonejs-instruments',
-        stars: 558,
+        stars: 561,
       },
     ],
   },
@@ -142,7 +142,7 @@ const MODEL_CREDITS: Readonly<CreditItem<keyof UiTextBundle['credits']['modelDes
       {
         label: 'immersive-web/webxr-input-profiles',
         url: 'https://github.com/immersive-web/webxr-input-profiles',
-        stars: 219,
+        stars: 221,
       },
     ],
   },
@@ -155,7 +155,7 @@ const MODEL_CREDITS: Readonly<CreditItem<keyof UiTextBundle['credits']['modelDes
       {
         label: 'mrdoob/three.js',
         url: 'https://github.com/mrdoob/three.js',
-        stars: 122143,
+        stars: 122532,
       },
     ],
   },
@@ -205,21 +205,21 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
       { name: 'hsdllcw/everyonepiano-music-database', count: 457, stars: 44, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
       { name: 'piano-midi.de', count: 226, url: 'https://www.piano-midi.de/' },
       { name: 'music-x-lab/POP909-Dataset', count: 213, stars: 431, url: 'https://github.com/music-x-lab/POP909-Dataset' },
-      { name: 'MutopiaProject/MutopiaProject', count: 149, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
+      { name: 'MutopiaProject/MutopiaProject', count: 149, stars: 323, url: 'https://github.com/MutopiaProject/MutopiaProject' },
       { name: 'inq-OS/pianor', count: 99, stars: 3, url: 'https://github.com/inq-OS/pianor' },
       { name: 'humdrum-tools/bach-wtc', count: 92, stars: 8, url: 'https://github.com/humdrum-tools/bach-wtc' },
       { name: 'kimyir111/PPP', count: 73, stars: 0, url: 'https://github.com/kimyir111/PPP' },
       { name: 'musetrainer/library', count: 45, stars: 125, url: 'https://github.com/musetrainer/library' },
       { name: 'craigsapp/scarlatti-keyboard-sonatas', count: 44, stars: 5, url: 'https://github.com/craigsapp/scarlatti-keyboard-sonatas' },
       { name: 'pl-wnifc/humdrum-chopin-first-editions', count: 39, stars: 11, url: 'https://github.com/pl-wnifc/humdrum-chopin-first-editions' },
-      { name: 'ya-luotao/dacapo', count: 32, stars: 18, url: 'https://github.com/ya-luotao/dacapo' },
+      { name: 'ya-luotao/dacapo', count: 32, stars: 19, url: 'https://github.com/ya-luotao/dacapo' },
       { name: 'Lynri-Watts/midi-model-fork', count: 30, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
       { name: 'humdrum-tools/inventions', count: 26, stars: 3, url: 'https://github.com/humdrum-tools/inventions' },
       { name: 'lucasnfe/adl-piano-midi', count: 9, stars: 71, url: 'https://github.com/lucasnfe/adl-piano-midi' },
       { name: 'craigsapp/mozart-piano-sonatas', count: 9, stars: 25, url: 'https://github.com/craigsapp/mozart-piano-sonatas' },
       { name: 'quangvu16/Piano-Led', count: 8, stars: 1, url: 'https://github.com/quangvu16/Piano-Led' },
-      { name: 'ypwhs/PianoVis', count: 8, stars: 1, url: REPO_URL },
-      { name: 'craigsapp/beethoven-piano-sonatas', count: 5, stars: 16, url: 'https://github.com/craigsapp/beethoven-piano-sonatas' },
+      { name: 'ypwhs/PianoVis', count: 8, stars: 11, url: REPO_URL },
+      { name: 'craigsapp/beethoven-piano-sonatas', count: 5, stars: 17, url: 'https://github.com/craigsapp/beethoven-piano-sonatas' },
       { name: 'craigsapp/joplin', count: 4, stars: 8, url: 'https://github.com/craigsapp/joplin' },
       { name: 'thewildwestmidis/midis', count: 1, stars: 25, url: 'https://github.com/thewildwestmidis/midis' },
       { name: 'mjkaufer/jamnetic-algorhythms', count: 1, stars: 4, url: 'https://github.com/mjkaufer/jamnetic-algorhythms' },
@@ -233,7 +233,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
     docPath: 'VIOLIN_SCORE_SOURCES.md',
     repos: sortRepos([
       { name: 'Lynri-Watts/midi-model-fork', count: 70, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
-      { name: 'MutopiaProject/MutopiaProject', count: 55, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
+      { name: 'MutopiaProject/MutopiaProject', count: 55, stars: 323, url: 'https://github.com/MutopiaProject/MutopiaProject' },
       { name: 'salu133445/bach-violin-dataset', count: 27, stars: 40, url: 'https://github.com/salu133445/bach-violin-dataset' },
       { name: 'presto.fuzzylogic.co.za/etudes', count: 25, url: 'https://presto.fuzzylogic.co.za/etudes' },
       { name: 'crescendoacademyec/inicio', count: 23, stars: 0, url: 'https://github.com/crescendoacademyec/inicio' },
@@ -241,7 +241,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
       { name: 'OpenScore/StringQuartets', count: 14, stars: 37, url: 'https://github.com/OpenScore/StringQuartets' },
       { name: 'ptigas/markovjam', count: 13, stars: 6, url: 'https://github.com/ptigas/markovjam' },
       { name: 'nctamer/violin-etudes', count: 13, stars: 2, url: 'https://github.com/nctamer/violin-etudes' },
-      { name: 'cuthbertLab/music21', count: 12, stars: 2665, url: 'https://github.com/cuthbertLab/music21' },
+      { name: 'cuthbertLab/music21', count: 12, stars: 2674, url: 'https://github.com/cuthbertLab/music21' },
       { name: 'bel28kent/telemann', count: 12, stars: 3, url: 'https://github.com/bel28kent/telemann' },
       { name: 'bitmidi.com', count: 11, url: 'https://bitmidi.com/' },
       { name: 'thewildwestmidis/midis', count: 7, stars: 25, url: 'https://github.com/thewildwestmidis/midis' },
@@ -251,7 +251,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
       { name: 'hsdllcw/everyonepiano-music-database', count: 4, stars: 44, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
       { name: 'eat-sleep-code-repeat-it/mumupu', count: 4, stars: 0, url: 'https://github.com/eat-sleep-code-repeat-it/mumupu' },
       { name: 'syntithenai/abc2book', count: 3, stars: 12, url: 'https://github.com/syntithenai/abc2book' },
-      { name: 'jukedeck/nottingham-dataset', count: 2, stars: 149, url: 'https://github.com/jukedeck/nottingham-dataset' },
+      { name: 'jukedeck/nottingham-dataset', count: 2, stars: 150, url: 'https://github.com/jukedeck/nottingham-dataset' },
       { name: 'Bill-Gray/abc', count: 2, stars: 3, url: 'https://github.com/Bill-Gray/abc' },
       { name: 'DIYgod/fiddlehead-library', count: 2, stars: 1, url: 'https://github.com/DIYgod/fiddlehead-library' },
       { name: 'rajeshprasanth/Violin-Etudes', count: 2, stars: 0, url: 'https://github.com/rajeshprasanth/Violin-Etudes' },
@@ -266,7 +266,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
     docPath: 'GUITAR_SCORE_SOURCES.md',
     repos: sortRepos([
       { name: 'maximoskp/classical_guitar_midi', count: 199, stars: 1, url: 'https://github.com/maximoskp/classical_guitar_midi' },
-      { name: 'MutopiaProject/MutopiaProject', count: 89, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
+      { name: 'MutopiaProject/MutopiaProject', count: 89, stars: 323, url: 'https://github.com/MutopiaProject/MutopiaProject' },
       { name: 'jitashe.org', count: 51, url: 'https://www.jitashe.org/' },
       { name: 'amamiya-yuuko/AnimeTAB', count: 16, stars: 9, url: 'https://github.com/amamiya-yuuko/AnimeTAB' },
       { name: 'GCraftsman/pd-score-corpus', count: 5, stars: 0, url: 'https://github.com/GCraftsman/pd-score-corpus' },
@@ -331,7 +331,7 @@ export const CreditsSection: React.FC = () => {
                 <span className="drawer-repo-meta">
                   <span className="drawer-repo-stars">
                     <Star size={9} aria-hidden="true" />
-                    {formatStars(1)}
+                    {formatStars(11)}
                   </span>
                   <ExternalLink size={9} className="drawer-repo-ext" aria-hidden="true" />
                 </span>

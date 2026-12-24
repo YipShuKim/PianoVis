@@ -77,10 +77,10 @@ node ios/scripts/export_native_resources.mjs --edition=expansion --out=<output-d
 
 ## 3. Step-by-Step Release & CLI Upload Instructions
 
-### Step 1: Update Contact Email Template & Host Legal/Support Pages
-- [ ] In [privacy-policy.html](./privacy-policy.html) and [support.html](./support.html), replace `YOUR_EMAIL@example.com` with your real support email address.
-- [ ] Host both HTML files over HTTPS (e.g., public `gh-pages` branch or your HTTPS static site).
-- [ ] Open both URLs on mobile Safari to verify HTTPS returns HTTP `200`, no login/CAPTCHA blocks App Review, and both ZH & EN render cleanly.
+### Step 1: Update Contact Email & Host Legal/Support Pages
+- [x] In [privacy-policy.html](./privacy-policy.html) and [support.html](./support.html), replaced `YOUR_EMAIL@example.com` with `ypw@dlcv.ai`, synced exact byte copies to `public/privacy-policy.html` and `public/support.html`, and completed bilingual iCloud & background playback disclosures.
+- [x] Hosted both static HTML files live over HTTPS at `https://piano.ypw.io/privacy-policy.html` and `https://piano.ypw.io/support.html` with contact email `ypw@dlcv.ai`.
+- [x] Verified both HTTPS URLs return HTTP `200`, serve their dedicated static HTML titles (not SPA `index.html` fallback), contain `ypw@dlcv.ai`, and render ZH & EN cleanly without login/CAPTCHA.
 
 ### Step 2: Create the App Record in App Store Connect
 1. Go to [App Store Connect](https://appstoreconnect.apple.com/) → **Apps** → **+** → **New App**.
@@ -126,6 +126,14 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash ios/scripts/build_
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash ios/scripts/archive_appstore.sh
 ```
 
+> **Signing Note:** `xcodebuild archive` (`ios/build/PianoVis.xcarchive`) succeeds directly, while `-exportArchive` requires Apple account access to refresh the App Store provisioning profile with `iCloud.com.ypw.pianovis` (the cached December 21 profile predates the December 23 iCloud entitlement) and perform cloud-managed Distribution signing (`signingStyle = automatic` + `-allowProvisioningUpdates`, no manual local `Apple Distribution` certificate required). Use either option below to complete `.ipa` export:
+> 1. **Non-interactive CLI with API Key**:
+>    ```bash
+>    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ASC_ISSUER_ID="<your Issuer ID>" bash ios/scripts/archive_appstore.sh
+>    ```
+>    Automatically picks up `~/.appstoreconnect/private_keys/AuthKey_8724D28A9K.p8` (never print, copy, or commit `.p8` contents).
+> 2. **Interactive GUI session**: Sign into **Xcode → Settings → Accounts** and run `bash ios/scripts/archive_appstore.sh`, or open `ios/build/PianoVis.xcarchive` in **Xcode Organizer → Distribute App**.
+
 Confirm outputs exist:
 - Archive: `ios/build/PianoVis.xcarchive`
 - Exported IPA: `ios/build/export/PianoVis.ipa`
@@ -135,17 +143,19 @@ Confirm outputs exist:
 Choose either **Transporter** (simplest GUI) or **`xcrun altool` CLI**:
 
 #### Option 1 — Transporter (GUI)
-1. Install **Transporter** from the Mac App Store.
+1. Open `/Applications/Transporter.app` (installed from the Mac App Store).
 2. Sign in with your Apple ID (`W26WBSVK66`).
 3. Drag `PianoVis.ipa` into Transporter and click **Deliver**.
 
 #### Option 2 — `xcrun altool` (CLI, App Store Connect API Key — recommended)
+Local API key file exists at `~/.appstoreconnect/private_keys/AuthKey_8724D28A9K.p8` (never print, copy, or commit `.p8` key contents).
+
 ```bash
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun altool \
   --upload-app \
   --type ios \
   --file "ios/build/export/PianoVis.ipa" \
-  --apiKey "<YOUR_API_KEY_ID>" \
+  --apiKey "8724D28A9K" \
   --apiIssuer "<YOUR_ISSUER_ID>"
 ```
 *(Or use `--validate-app` with the exact same flags first to pre-check errors without uploading. Never commit `.p8` keys or passwords to git.)*
@@ -155,7 +165,7 @@ Once App Store Connect finishes processing (~5–20 minutes):
 - [ ] Confirm **Export Compliance** shows *No non-exempt encryption* (`ITSAppUsesNonExemptEncryption = false`).
 - [ ] Install the **TestFlight** build on your physical iPhone and an iPad (if available).
 - [ ] Enable **Airplane Mode** → cold-launch → verify `986` PD catalog (`58 / 481 / 447`) & `Canvas` preview thumbnails load, 3D `SceneKit/Metal` piano & crystal hands render smoothly, and the 64-voice Salamander piano plays even with the **Ring/Silent switch ON**.
-- [ ] Open **Library** manager → verify status badge shows **Built-in Public Domain**, count is **986**, and Settings credits list only PD sources.
+- [ ] Open **Library** manager → verify status badge shows **Built-in Library** / **内置曲库**, count is **986**, and Settings credits list only PD sources.
 - [ ] Verify multi-touch chords, glissando drag, and interactive sustain pedal respond cleanly.
 - [ ] Enable **Vocal Solfège** (Movable Do & Fixed Do) → confirm formant synthesis sings cleanly without crackling or crash.
 - [ ] Test **Landscape lock button**, **Waterfall ↔ Canvas Sheet seek**, **Dark/Light**, **ZH/EN**, **background/return**, and **incoming call / audio interruption** recovery.

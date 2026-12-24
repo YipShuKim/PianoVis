@@ -238,3 +238,114 @@ test('iOS background audio mode, Metal background pause, and Control Center remo
     'SheetMusicView.swift must pause CADisplayLink on didEnterBackgroundNotification',
   );
 });
+
+function listFilesRecursive(relDir, extension) {
+  const startDir = path.join(ROOT, relDir);
+  const results = [];
+  const stack = [startDir];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const fullPath = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(fullPath);
+      } else if (entry.isFile() && entry.name.endsWith(extension)) {
+        results.push(path.relative(ROOT, fullPath));
+      }
+    }
+  }
+  return results.sort();
+}
+
+function readRepoBuffer(relPath) {
+  const fullPath = path.join(ROOT, relPath);
+  assert.ok(fs.existsSync(fullPath), `Expected file to exist: ${relPath}`);
+  return fs.readFileSync(fullPath);
+}
+
+function extractLangSection(html, langId, relPath) {
+  const pattern = new RegExp(`<section[^>]*\\bid="${langId}"[^>]*>([\\s\\S]*?)<\\/section>`);
+  const match = html.match(pattern);
+  assert.ok(match, `Could not locate <section id="${langId}"> in ${relPath}`);
+  return match[1];
+}
+
+test('No Swift source under ios/PianoVis/Sources/ references SCORE_SOURCES.md', () => {
+  const swiftFiles = listFilesRecursive('ios/PianoVis/Sources', '.swift');
+  assert.ok(swiftFiles.length > 0, 'Expected Swift source files under ios/PianoVis/Sources');
+  for (const relPath of swiftFiles) {
+    const src = readRepoFile(relPath);
+    assert.equal(
+      src.includes('SCORE_SOURCES.md'),
+      false,
+      `${relPath} must not reference SCORE_SOURCES.md`,
+    );
+  }
+});
+
+test('App Store and public privacy/support HTML pages match byte-for-byte with contact email and bilingual iCloud disclosures', () => {
+  const pairs = [
+    {
+      appstorePath: 'ios/appstore/privacy-policy.html',
+      publicPath: 'public/privacy-policy.html',
+      zhCheck: (section) => section.includes('iCloud.com.ypw.pianovis'),
+      enCheck: (section) => section.includes('iCloud.com.ypw.pianovis'),
+      requirementLabel: 'iCloud.com.ypw.pianovis',
+    },
+    {
+      appstorePath: 'ios/appstore/support.html',
+      publicPath: 'public/support.html',
+      zhCheck: (section) => /iCloud\s*云?同步/i.test(section),
+      enCheck: (section) => /iCloud\s+sync/i.test(section),
+      requirementLabel: 'iCloud sync',
+    },
+  ];
+
+  for (const { appstorePath, publicPath, zhCheck, enCheck, requirementLabel } of pairs) {
+    const appstoreBuf = readRepoBuffer(appstorePath);
+    const publicBuf = readRepoBuffer(publicPath);
+    assert.equal(
+      appstoreBuf.equals(publicBuf),
+      true,
+      `${appstorePath} must byte-match ${publicPath}`,
+    );
+
+    const html = appstoreBuf.toString('utf8');
+    assert.ok(
+      html.includes('ypw@dlcv.ai'),
+      `${appstorePath} must contain contact email ypw@dlcv.ai`,
+    );
+    assert.equal(
+      html.includes('YOUR_EMAIL@example.com'),
+      false,
+      `${appstorePath} must not contain placeholder YOUR_EMAIL@example.com`,
+    );
+
+    const zhSection = extractLangSection(html, 'zh', appstorePath);
+    const enSection = extractLangSection(html, 'en', appstorePath);
+    assert.ok(
+      zhCheck(zhSection),
+      `${appstorePath} zh section must reference ${requirementLabel}`,
+    );
+    assert.ok(
+      enCheck(enSection),
+      `${appstorePath} en section must reference ${requirementLabel}`,
+    );
+  }
+});
+
+test('APP_STORE_METADATA.md lists live privacy/support URLs, contact email, and UIBackgroundModes', () => {
+  const relPath = 'ios/appstore/APP_STORE_METADATA.md';
+  const src = readRepoFile(relPath);
+  for (const required of [
+    'https://piano.ypw.io/privacy-policy.html',
+    'https://piano.ypw.io/support.html',
+    'ypw@dlcv.ai',
+    'UIBackgroundModes',
+  ]) {
+    assert.ok(
+      src.includes(required),
+      `${relPath} must contain ${required}`,
+    );
+  }
+});

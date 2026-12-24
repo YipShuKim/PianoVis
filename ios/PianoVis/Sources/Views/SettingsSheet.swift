@@ -486,11 +486,6 @@ struct SettingsSheet: View {
                             .tracking(0.5)
                             .foregroundColor(theme.gold)
                         Spacer()
-                        if let docUrl = URL(string: "https://github.com/ypwhs/PianoVis/blob/master/docs/SCORE_SOURCES.md") {
-                            Link(isEnglish ? "Details" : "明细", destination: docUrl)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(theme.goldBright)
-                        }
                     }
                     .id("scoreSourcesSection")
 

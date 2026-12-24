@@ -182,7 +182,7 @@
     <section class="lang-block" id="zh" lang="zh-CN">
       <span class="badge">零个人数据收集 · 零追踪 · 启动零联网</span>
       <h2>隐私政策</h2>
-      <p class="meta">适用应用：PianoVis（iOS / iPadOS，Bundle ID：<code>com.ypw.pianovis</code>）· 生效日期：2026 年 12 月 23 日</p>
+      <p class="meta">适用应用：PianoVis（iOS / iPadOS，Bundle ID：<code>com.ypw.pianovis</code>）· 生效日期：2026 年 12 月 24 日</p>
 
       <p>感谢使用 <strong>PianoVis</strong>。我们非常重视您的隐私。本应用不要求注册账号，启动与日常使用期间不发起任何网络请求，也不收集、存储、出售或向开发者服务器传输您的个人数据。</p>
 
@@ -196,14 +196,14 @@
       </ul>
 
       <h3>2. 仅存储在您设备本地的数据</h3>
-      <p>为了记住您的使用偏好，应用仅在设备本地 <code>UserDefaults</code> 中写入以下非敏感设置数据，且永不离开您的设备：</p>
+      <p>为了记住您的使用偏好，应用仅在设备本地 <code>UserDefaults</code> 中写入以下非敏感设置数据（登录 iCloud 时仅通过您私有的 <code>NSUbiquitousKeyValueStore</code> 在本人苹果设备间自动同步）：</p>
       <ul>
         <li><code>pianovis.lang.v1</code>：界面语言（中文 / 英文）</li>
         <li><code>pianovis.theme.v1</code>：日间 / 夜间主题偏好</li>
         <li><code>pianovis.settings.v1</code>：演奏与显示设置（视角、瀑布流速度、标注模式、踏板、唱音模式与音量等）</li>
         <li><code>pianovis.playCounts.v1</code>：本地曲目播放次数（仅用于曲库本地排序）</li>
       </ul>
-      <p>如果您主动导入外部 SQLite 曲库包或本地 MIDI 文件，相关数据保存在应用沙盒本地目录 <code>Application Support/PianoVis/Library/</code> 及本地曲目存储中；当您登录 iCloud 时，上述导入内容及界面偏好、播放计数会通过您私有的 <strong>iCloud 云盘（<code>iCloud.com.ypw.pianovis</code>）</strong> 与 <strong>iCloud 键值存储</strong>在您本人的多台苹果设备间自动同步（开发者无法访问您的 iCloud 数据）。卸载本应用即可清除本机副本；如需关闭大体积外部曲库同步，可在「曲库管理 → iCloud 云同步」中切换。</p>
+      <p>如果您主动导入外部 SQLite 曲库包或本地 MIDI 文件，相关数据保存在应用沙盒本地目录 <code>Application Support/PianoVis/Library/</code> 及本地曲目存储中；当您登录 iCloud 时，上述导入内容及界面偏好、播放计数会通过您私有的 <strong>iCloud 云盘（<code>iCloud.com.ypw.pianovis</code></strong>，在「文件 → iCloud 云盘 → PianoVis」中可见）与 <strong>iCloud 键值存储（<code>NSUbiquitousKeyValueStore</code>）</strong>在您本人的多台苹果设备间自动同步（开发者无法访问您的 iCloud 数据）。卸载本应用即可清除本机副本；如需关闭大体积外部曲库同步，可在「曲库管理 → iCloud 云同步」中切换。</p>
 
       <h3>3. 运行与网络说明</h3>
       <ul>
@@ -223,7 +223,7 @@
       <p>如本隐私政策发生变更，我们将在本页面更新内容及生效日期。如有任何隐私相关疑问，请联系：</p>
       <ul>
         <li>开发者：Peiwen Yang</li>
-        <li>联系邮箱：<a href="mailto:YOUR_EMAIL@example.com">YOUR_EMAIL@example.com</a> <em>（发布前请替换为真实邮箱）</em></li>
+        <li>联系邮箱：<a href="mailto:ypw@dlcv.ai">ypw@dlcv.ai</a></li>
         <li>问题反馈：<a href="https://github.com/ypwhs/PianoVis/issues">https://github.com/ypwhs/PianoVis/issues</a></li>
       </ul>
     </section>
@@ -232,7 +232,7 @@
     <section class="lang-block" id="en" lang="en">
       <span class="badge">Zero Data Collection · Zero Tracking · Zero Startup Requests</span>
       <h2>Privacy Policy</h2>
-      <p class="meta">App: PianoVis (iOS / iPadOS, Bundle ID: <code>com.ypw.pianovis</code>) · Effective Date: December 23, 2026</p>
+      <p class="meta">App: PianoVis (iOS / iPadOS, Bundle ID: <code>com.ypw.pianovis</code>) · Effective Date: December 24, 2026</p>
 
       <p>Thank you for using <strong>PianoVis</strong>. Your privacy matters. PianoVis requires no account, makes zero network requests on launch or during normal practice, and does not collect, store, sell, or transmit personal data to any developer server.</p>
 
@@ -246,14 +246,14 @@
       </ul>
 
       <h3>2. Data Stored Locally on Your Device</h3>
-      <p>To remember your preferences, the app stores only the following non-sensitive keys in local device <code>UserDefaults</code>, which never leave your device:</p>
+      <p>To remember your preferences, the app stores only the following non-sensitive keys in local device <code>UserDefaults</code> (when signed into iCloud, they sync privately across your own Apple devices via <code>NSUbiquitousKeyValueStore</code>):</p>
       <ul>
         <li><code>pianovis.lang.v1</code>: Interface language (English / Simplified Chinese)</li>
         <li><code>pianovis.theme.v1</code>: Dark or Light appearance preference</li>
         <li><code>pianovis.settings.v1</code>: Practice and display settings (camera preset, waterfall speed, note badge mode, pedal toggle, vocal solfege mode and volume, etc.)</li>
         <li><code>pianovis.playCounts.v1</code>: Local play counts used solely for sorting inside your library</li>
       </ul>
-      <p>If you choose to import an external SQLite score library or local MIDI files, they are stored strictly inside your device's app sandbox at <code>Application Support/PianoVis/Library/</code> and local imported MIDI storage. You can reset back to the built-in library or delete imported MIDI pieces at any time. Uninstalling PianoVis permanently removes all locally stored data.</p>
+      <p>If you choose to import an external SQLite score library or local MIDI files, local copies are stored inside your device's app sandbox at <code>Application Support/PianoVis/Library/</code> and local imported MIDI storage. When you are signed into iCloud, your preferences and play counts sync across your Apple devices via <code>NSUbiquitousKeyValueStore</code>, and imported external libraries and MIDI files sync inside your private <strong>iCloud Drive container (<code>iCloud.com.ypw.pianovis</code></strong>, visible under Files → iCloud Drive → PianoVis). The developer has zero access to your iCloud data. You can toggle external library sync in <em>Score Library → iCloud Sync</em>, reset back to the built-in library, or delete imported MIDI pieces at any time. Uninstalling PianoVis removes local copies on this device.</p>
 
       <h3>3. Network Behavior</h3>
       <ul>
@@ -273,7 +273,7 @@
       <p>Any updates to this Privacy Policy will be posted on this page with an updated effective date. For questions, please contact:</p>
       <ul>
         <li>Developer: Peiwen Yang</li>
-        <li>Email: <a href="mailto:YOUR_EMAIL@example.com">YOUR_EMAIL@example.com</a> <em>(replace with your real email before hosting)</em></li>
+        <li>Email: <a href="mailto:ypw@dlcv.ai">ypw@dlcv.ai</a></li>
         <li>Issues: <a href="https://github.com/ypwhs/PianoVis/issues">https://github.com/ypwhs/PianoVis/issues</a></li>
       </ul>
     </section>

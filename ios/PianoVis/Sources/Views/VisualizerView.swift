@@ -37,6 +37,7 @@ struct VisualizerView: View {
     #if DEBUG
     @State private var currentFps: Int = 60
     @State private var lastLoggedLayoutKey: String = ""
+    private let hideDebugFpsBadge = ProcessInfo.processInfo.arguments.contains("-demoHideFPS")
     #endif
     @State private var didBootstrap = false
     @State private var cameraResetNonce: Int = 0
@@ -330,7 +331,9 @@ struct VisualizerView: View {
                     hudBadgesScrollStrip(metrics: metrics, compact: true)
                         .frame(maxWidth: .infinity)
                     #if DEBUG
-                    fpsBadge(compact: true)
+                    if !hideDebugFpsBadge {
+                        fpsBadge(compact: true)
+                    }
                     #endif
                     langToggleButton(size: row2IconSize)
                     themeToggleButton(size: row2IconSize)
@@ -665,7 +668,9 @@ struct VisualizerView: View {
                 modeToggleSegmented(compact: tight, tall: metrics.isDuoInnerExpanded)
             }
             #if DEBUG
-            fpsBadge(compact: tight)
+            if !hideDebugFpsBadge {
+                fpsBadge(compact: tight)
+            }
             #endif
             langToggleButton(size: iconSize)
             themeToggleButton(size: iconSize)

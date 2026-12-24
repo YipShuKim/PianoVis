@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Support &amp; FAQ / 帮助与支持 — PianoVis</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --card: #111520;
+      --border: rgba(212, 175, 90, 0.24);
+      --gold: #d4af5a;
+      --text: #eef1f6;
+      --muted: #9aa3b2;
+      --accent-bg: rgba(212, 175, 90, 0.12);
+      --link: #e5c470;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f7fa;
+        --card: #ffffff;
+        --border: rgba(138, 102, 24, 0.22);
+        --gold: #8a6618;
+        --text: #161922;
+        --muted: #556070;
+        --accent-bg: rgba(138, 102, 24, 0.08);
+        --link: #7c580f;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.01em; }
+    .brand p { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .lang-nav {
+      display: inline-flex;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .lang-nav button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .lang-nav button.active {
+      background: var(--accent-bg);
+      color: var(--gold);
+    }
+    section.lang-block {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 26px;
+      margin-bottom: 24px;
+    }
+    section.lang-block h2 {
+      margin: 0 0 14px;
+      font-size: 1.3rem;
+      color: var(--gold);
+    }
+    details {
+      border-top: 1px solid var(--border);
+      padding: 14px 0;
+    }
+    details:first-of-type { border-top: 0; padding-top: 4px; }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.98rem;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after {
+      content: "+";
+      color: var(--gold);
+      font-size: 1.2rem;
+      font-weight: 400;
+      flex-shrink: 0;
+    }
+    details[open] summary::after { content: "−"; }
+    details p, details ul {
+      margin: 10px 0 0;
+      font-size: 0.94rem;
+      color: var(--muted);
+    }
+    details ul { padding-left: 20px; }
+    .contact-card {
+      margin-top: 18px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: var(--accent-bg);
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    .contact-card h3 { margin: 0 0 6px; font-size: 1rem; color: var(--gold); }
+    .contact-card ul { margin: 6px 0 0; padding-left: 20px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.86em;
+      background: var(--accent-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .hidden { display: none; }
+    footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 24px;
+    }
+    @media (max-width: 540px) {
+      .wrap { padding: 20px 14px 48px; }
+      section.lang-block { padding: 18px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <svg class="brand-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="7" fill="#0d0f14" stroke="#c8a24a" stroke-width="1.5"/>
+          <rect x="5" y="8" width="6.5" height="16" rx="1" fill="#f7f4ec"/>
+          <rect x="12.75" y="8" width="6.5" height="16" rx="1" fill="#f7f4ec"/>
+          <rect x="20.5" y="8" width="6.5" height="16" rx="1" fill="#f7f4ec"/>
+          <rect x="9.5" y="8" width="5" height="9.5" rx="1" fill="#14161c"/>
+          <rect x="17.5" y="8" width="5" height="9.5" rx="1" fill="#14161c"/>
+          <rect x="5" y="6" width="22" height="2" rx="0.75" fill="#6f1018"/>
+        </svg>
+        <div>
+          <h1>PianoVis</h1>
+          <p>Support &amp; FAQ · 帮助与支持</p>
+        </div>
+      </div>
+      <nav class="lang-nav" aria-label="Language switch">
+        <button type="button" data-view="all" class="active">双语 / Both</button>
+        <button type="button" data-view="zh">中文</button>
+        <button type="button" data-view="en">English</button>
+      </nav>
+    </header>
+
+    <!-- Simplified Chinese -->
+    <section class="lang-block" id="zh" lang="zh-CN">
+      <h2>常见问题与使用支持</h2>
+
+      <details open>
+        <summary>开启静音键后没有声音怎么办？</summary>
+        <p>PianoVis 使用 iOS 媒体播放模式（<code>AVAudioSession.Category.playback</code>），正常情况下即使开启机身侧面静音开关也会正常出声。若仍无声音，请依次检查：</p>
+        <ul>
+          <li>是否已调高系统媒体音量。</li>
+          <li>是否连接了蓝牙耳机或外部音频输出设备。</li>
+          <li>点击一次「播放」或轻点任意 3D 琴键以唤醒音频会话。</li>
+          <li>若被来电或闹钟打断，返回应用后重新点击播放即可恢复。</li>
+        </ul>
+      </details>
+
+      <details open>
+        <summary>如何在 iPhone 上获得更宽阔的 88 键视野？</summary>
+        <p>建议在演奏页将手机横置，或直接点击演奏页顶栏的<strong>横竖屏切换 / 横屏锁定按钮</strong>，即可锁定横屏宽视野浏览完整的 88 键 3D 钢琴与五线谱大谱表。此外您还可以在设置中切换「经典 / 演奏者 / 电影」三组 3D 视角。</p>
+      </details>
+
+      <details>
+        <summary>是否需要联网才能使用？</summary>
+        <p><strong>默认完全不需要。</strong>应用内置的 <strong>986 首</strong>钢琴乐谱（启蒙 58 / 练习曲 481 / 古典 447）、30 个 Salamander 三角钢琴采样、25 关节 3D 水晶手部模型以及 SolfeSinger 人声唱名音色库均打包在安装包中，开启飞行模式也可流畅演奏、浏览五线谱和跟唱。仅在您主动输入或确认外部曲库下载链接时，应用才会发起单次网络请求。</p>
+      </details>
+
+      <details>
+        <summary>如何导入外部 SQLite 曲库包、链接或单首 MIDI？</summary>
+        <p>点击首页顶栏的<strong>「曲库」</strong>按钮（或进入演奏页「设置 → 曲库管理」），即可看到全部导入方式：</p>
+        <ul>
+          <li><strong>本地曲库文件</strong>：选择 <code>.sqlite</code>、<code>.pvlib</code> 或 <code>.db</code> 曲库包导入，支持「自动识别 / 合并去重 / 整库替换」三种模式。</li>
+          <li><strong>通过链接下载导入</strong>：输入或粘贴 SQLite 曲库包或清单 JSON 地址后点击「下载并导入」；若通过 <code>pianovis://</code> 链接唤起应用，需先核对主机与路径并点击「确认下载并导入」，不会自动下载。</li>
+          <li><strong>导入单首 MIDI</strong>：点击「选择本地 MIDI 文件」打开 <code>.mid</code> / <code>.midi</code> 即可播放，导入曲目仅保存在本机。</li>
+        </ul>
+        <p>合并模式会按曲目编号与内容摘要自动去重，重复导入同一扩展包不会产生重复记录。</p>
+      </details>
+
+      <details>
+        <summary>换新手机或在 iPad 上使用时，已导入的曲库和 MIDI 会自动同步吗？</summary>
+        <p><strong>会的，体验与库乐队一致。</strong>只要使用同一 Apple ID 并开启 iCloud 云盘，您导入的外部 SQLite 曲库包、单首 MIDI 曲目、演奏设置、深浅主题、中英文偏好以及播放次数都会自动同步到新手机与 iPad。您也可以在苹果「文件」应用的<strong>「iCloud 云盘 → PianoVis」</strong>文件夹中查看或直接拖入 <code>.mid</code> / <code>.sqlite</code> / <code>.pvlib</code> 文件。</p>
+        <p>如需节省 iCloud 云盘空间，可在「曲库管理 → iCloud 云同步」中关闭「通过 iCloud 同步外部曲库」（关闭后仍同步轻量设置与 MIDI，且本机外部曲库会保留随整机备份）。</p>
+      </details>
+
+      <details>
+        <summary>返回桌面或锁屏后能否继续播放、如何控制切歌？</summary>
+        <p><strong>可以。</strong>开始播放曲目后，返回桌面或锁屏仍会继续演奏钢琴音频。您可在控制中心（屏幕右上角下拉）或锁屏媒体卡片中使用播放、暂停、上一首、下一首与进度拖动控制；切入后台时 3D <code>Metal</code> 画面渲染会自动暂停以节省电量，返回应用后即刻恢复。</p>
+      </details>
+
+      <details>
+        <summary>如何从外部扩展曲库恢复为内置曲库？</summary>
+        <p>当您正在使用外部扩展曲库时，打开「曲库管理」页面并滚动到底部，点击红色边框按钮<strong>「恢复内置曲库」</strong>并二次确认，即可清除外部曲库并切回内置的 <strong>986 首</strong>曲库。您的界面偏好、播放计数以及已导入的 MIDI 曲目均会保留。</p>
+      </details>
+
+      <details>
+        <summary>如何使用「人声唱名跟唱」功能？</summary>
+        <p>进入任意曲目演奏页后，点击右上角「设置」齿轮按钮，在「唱名与人声跟唱」分组中选择<strong>首调（Movable Do）</strong>或<strong>固定调（Fixed Do）</strong>，并可单独调节人声音量。播放时瀑布流上方会同步显示实时唱音歌词栏。</p>
+        <p>该引擎基于实时共振峰合成器运行，只跟唱主旋律单音而不叠唱和弦，帮助视唱和旋律记忆。</p>
+      </details>
+
+      <details>
+        <summary>支持多指触控自由弹奏吗？</summary>
+        <p>支持！88 键 <code>SceneKit/Metal</code> 3D 钢琴支持多指同时按压琴键与手指滑动滑奏（glissando），并配有实时发光反馈与轻微触觉振动；您也可以直接点击悬浮的三踏板组件体验延音效果。</p>
+      </details>
+
+      <details>
+        <summary>支持 iPad 吗？</summary>
+        <p>支持！PianoVis 兼容 iPhone、折叠屏与 iPad（iOS 16.0 及以上），完整适配横竖屏布局，在大屏上可同时清晰查看 88 键 3D 舞台、25 关节水晶双手及多小节五线谱。</p>
+      </details>
+
+      <details>
+        <summary>如何切换瀑布流 / 五线谱、练习速度与音符标注？</summary>
+        <p>演奏页顶栏可在「瀑布流」与「五线谱」间一键切换；点击或拖动五线谱任意位置可直接跳转到对应小节。底部控制栏支持 <code>0.25x–1.5x</code> 变速与原速复位、双手 / 右手 / 左手分练、节拍器与标注模式切换（指法 / 唱名 / 音名 / 简谱 / 关）。</p>
+      </details>
+
+      <details>
+        <summary>如何重置本地偏好设置或播放记录？</summary>
+        <p>所有偏好设置与播放次数仅保存在设备本地 <code>UserDefaults</code> 中。卸载并重新安装 PianoVis 即可清空全部本地数据，无需注销或联系客服。</p>
+      </details>
+
+      <div class="contact-card">
+        <h3>联系我们 / 提交反馈</h3>
+        <p>如果您在使用过程中遇到问题、发现乐谱错音或有功能建议，欢迎通过以下渠道联系我们（反馈时请注明机型、iOS 版本与曲目名称）：</p>
+        <ul>
+          <li>邮箱：<a href="mailto:ypw@dlcv.ai">ypw@dlcv.ai</a></li>
+          <li>问题反馈：<a href="https://github.com/ypwhs/PianoVis/issues">https://github.com/ypwhs/PianoVis/issues</a></li>
+          <li>项目主页：<a href="https://github.com/ypwhs/PianoVis">https://github.com/ypwhs/PianoVis</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- English -->
+    <section class="lang-block" id="en" lang="en">
+      <h2>Frequently Asked Questions &amp; Support</h2>
+
+      <details open>
+        <summary>No sound when my iPhone mute switch is on?</summary>
+        <p>PianoVis uses iOS media playback mode (<code>AVAudioSession.Category.playback</code>), so piano and solfege audio play even when the Ring/Silent switch is turned on. If you still hear no sound, check:</p>
+        <ul>
+          <li>Confirm your system media volume is turned up.</li>
+          <li>Check whether audio is routed to Bluetooth headphones or an external speaker.</li>
+          <li>Tap Play or press any 3D key once to wake the audio session.</li>
+          <li>After a phone call or alarm interruption, tap Play again to resume smoothly.</li>
+        </ul>
+      </details>
+
+      <details open>
+        <summary>How do I get the widest 88-key view on iPhone?</summary>
+        <p>Rotate your iPhone to landscape, or tap the <strong>orientation lock button</strong> in the Visualizer top bar to lock landscape mode for a full-width 88-key 3D piano and grand staff view. You can also switch between Classic, Performer, and Cinema camera presets in Settings.</p>
+      </details>
+
+      <details>
+        <summary>Do I need an internet connection?</summary>
+        <p><strong>No.</strong> All <strong>986</strong> built-in piano scores (58 beginner, 481 etude, 447 classical), 30 Salamander grand piano samples, 25-joint 3D crystal hand models, and the SolfeSinger harmonic voice bank are bundled inside the app with zero startup or background requests. Network access is used solely if you explicitly download an external library pack from a URL you provide or confirm.</p>
+      </details>
+
+      <details>
+        <summary>How do I import an external SQLite library, URL, or MIDI file?</summary>
+        <p>Tap <strong>Library</strong> in the Home top bar (or open <em>Settings → Score Library</em>) to access all import options:</p>
+        <ul>
+          <li><strong>Local Library File</strong>: Select a <code>.sqlite</code>, <code>.pvlib</code>, or <code>.db</code> package with <em>Auto</em>, <em>Merge</em>, or <em>Replace</em> mode.</li>
+          <li><strong>Import from URL</strong>: Enter or paste a direct SQLite pack or manifest JSON URL and tap <em>Download &amp; Import</em>. Incoming <code>pianovis://</code> links display the host and path for explicit confirmation before anything is downloaded.</li>
+          <li><strong>Import Single MIDI</strong>: Choose any local <code>.mid</code> or <code>.midi</code> file for instant on-device playback.</li>
+        </ul>
+        <p>Merge mode deduplicates automatically by song ID and content hash, so re-importing the same pack will not create duplicates.</p>
+      </details>
+
+      <details>
+        <summary>Will imported libraries and MIDI files sync to a new iPhone or iPad?</summary>
+        <p><strong>Yes.</strong> When signed into the same Apple ID with iCloud Drive enabled, your imported external SQLite libraries, single MIDI pieces, practice settings, Dark/Light theme, language preference, and play counts sync automatically across your iPhone and iPad. You can also view or drop <code>.mid</code>, <code>.sqlite</code>, or <code>.pvlib</code> files directly in <strong>Files → iCloud Drive → PianoVis</strong>.</p>
+        <p>To save iCloud Drive storage, toggle off <em>Sync External Library via iCloud</em> under <em>Score Library → iCloud Sync</em> (lightweight settings and imported MIDI files continue to sync, and the local library stays included in device backups).</p>
+      </details>
+
+      <details>
+        <summary>Can playback continue in the background or on the Lock Screen?</summary>
+        <p><strong>Yes.</strong> Piano playback continues when you return to the Home Screen or lock your device. Use Control Center (swipe down from the top-right corner) or the Lock Screen media card for play, pause, previous, next, and scrub controls. 3D <code>Metal</code> rendering pauses automatically in the background to save battery and resumes as soon as you return to the app.</p>
+      </details>
+
+      <details>
+        <summary>How do I reset back to the built-in library?</summary>
+        <p>When an external library is active, open <strong>Score Library</strong>, scroll to the bottom, tap the red-outlined <strong>Reset to Built-in Library</strong> button, and confirm. The app removes the external library and switches back to the built-in <strong>986</strong> pieces while preserving your settings, play counts, and locally imported MIDI files.</p>
+      </details>
+
+      <details>
+        <summary>How does the Solfege Singing feature work?</summary>
+        <p>Inside any piece, open <strong>Settings</strong> (gear icon) and choose <strong>Movable Do</strong> or <strong>Fixed Do</strong> under <em>Vocal Solfège</em>, where you can also adjust vocal volume independently. A live solfege phrase bar appears above the stage during playback.</p>
+        <p>The real-time formant synthesizer sings only the lead melody line (without stacking chords) to aid ear training and sight-singing.</p>
+      </details>
+
+      <details>
+        <summary>Can I play the 3D keyboard with multiple fingers?</summary>
+        <p>Yes! The 88-key <code>SceneKit/Metal</code> piano supports simultaneous multi-touch chords and glissando dragging across keys with glowing visual feedback and subtle haptic taps. You can also press the floating three-pedal lyre widget for sustain.</p>
+      </details>
+
+      <details>
+        <summary>Is iPad supported?</summary>
+        <p>Yes! PianoVis supports iPhone, foldable displays, and iPad (iOS 16.0+) in both landscape and portrait orientations with a spacious grand staff and 3D stage layout.</p>
+      </details>
+
+      <details>
+        <summary>How do I switch views, speed, hands, and note labels?</summary>
+        <p>Use the top bar to toggle between <strong>Waterfall</strong> and <strong>Sheet</strong> (tap or drag any bar on the grand staff to seek). Use the bottom bar to adjust speed (<code>0.25x–1.5x</code>) with quick reset, select Both / Right / Left Hand, toggle the metronome, and switch note labels (Fingering, Solfège, Pitch, Jianpu, or Off).</p>
+      </details>
+
+      <details>
+        <summary>How do I reset my local settings or play history?</summary>
+        <p>All preferences and play counts live strictly in local <code>UserDefaults</code> on your device. Simply uninstall and reinstall PianoVis to clear everything cleanly.</p>
+      </details>
+
+      <div class="contact-card">
+        <h3>Contact &amp; Bug Reports</h3>
+        <p>Found a bug, a score typo, or have a feature idea? Reach out with your device model, iOS version, and song title:</p>
+        <ul>
+          <li>Email: <a href="mailto:ypw@dlcv.ai">ypw@dlcv.ai</a></li>
+          <li>Issues: <a href="https://github.com/ypwhs/PianoVis/issues">https://github.com/ypwhs/PianoVis/issues</a></li>
+          <li>Source Repository: <a href="https://github.com/ypwhs/PianoVis">https://github.com/ypwhs/PianoVis</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      © 2026 Peiwen Yang · PianoVis (MIT License) · <a href="privacy-policy.html">Privacy Policy / 隐私政策</a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var buttons = document.querySelectorAll('.lang-nav button');
+      var zh = document.getElementById('zh');
+      var en = document.getElementById('en');
+      function setView(mode) {
+        buttons.forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-view') === mode);
+        });
+        zh.classList.toggle('hidden', mode === 'en');
+        en.classList.toggle('hidden', mode === 'zh');
+      }
+      buttons.forEach(function (b) {
+        b.addEventListener('click', function () {
+          setView(b.getAttribute('data-view'));
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

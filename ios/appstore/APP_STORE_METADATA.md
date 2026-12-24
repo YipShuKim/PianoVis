@@ -25,8 +25,8 @@
 | **Copyright** | `2026 Peiwen Yang` |
 | **Export Compliance** | `ITSAppUsesNonExemptEncryption = false` (No non-exempt encryption) |
 | **App Privacy** | **Data Not Collected** (zero tracking, zero analytics, zero accounts, zero background requests; optional user-initiated URL import fetches only the URL submitted or confirmed by the user) |
-| **Privacy Policy URL** | `https://<your-domain-or-github-pages>/privacy-policy.html` *(host `ios/appstore/privacy-policy.html`)* |
-| **Support URL** | `https://<your-domain-or-github-pages>/support.html` *(host `ios/appstore/support.html`)* |
+| **Privacy Policy URL** | `https://piano.ypw.io/privacy-policy.html` *(hosted from `public/privacy-policy.html`)* |
+| **Support URL** | `https://piano.ypw.io/support.html` *(hosted from `public/support.html`)* |
 | **Marketing URL** *(optional)* | `https://github.com/ypwhs/PianoVis` |
 
 ---
@@ -94,6 +94,9 @@ PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可�
 • 实用练琴与多维筛选工具
   支持 0.25x–1.5x 无级变速与原速复位、左手 / 右手 / 双手分练、木鱼强弱拍节拍器、瀑布流下落速度调节、快速曲目与作曲家搜索、难度级数 / 调号 / 分类分组筛选、钢琴卷帘封面预览及本地播放次数排序。
 
+• 播放列表队列与后台控制
+  支持列表循环、单曲循环与随机播放三种队列模式，可随时切换上一首 / 下一首。返回桌面或锁屏后音频仍可继续播放，并可通过控制中心（右上角下拉）与锁屏媒体卡片执行播放、暂停、上一首、下一首及进度拖动；进入后台后自动暂停 3D 渲染以节省电量。
+
 • 为 iPhone 与 iPad 打造
   支持中英文双语与日间 / 夜间双主题；全面适配刘海屏、灵动岛、折叠屏与底部安全区域；iPhone 支持横竖屏切换与横屏锁定以获得宽阔的 88 键视野，iPad 提供沉浸式大屏分栏与多小节乐谱体验；开启机身静音开关仍可正常外放练琴。
 
@@ -109,6 +112,7 @@ PianoVis iOS 首个正式版本上线：
 • 瀑布流与上谱下琴同步五线谱双模式，0.25x–1.5x 变速与单双手分练
 • 64 复音钢琴引擎与实时共振峰首调 / 固定调唱名跟唱
 • 新增曲库管理：支持导入本地 MIDI、外部 SQLite 曲库包与链接按需下载，并可随时恢复内置曲库
+• 新增播放列表队列（列表循环 / 单曲循环 / 随机播放、上一首 / 下一首）与后台音频播放及控制中心 / 锁屏媒体控制
 • 支持 iPhone 横屏锁定、折叠屏与 iPad 适配、日夜主题与中英文切换
 ```
 
@@ -142,46 +146,49 @@ piano,3d,fingering,sheet,music,waterfall,solfege,sightreading,czerny,beyer,chopi
 
 ### Description *(≤ 4000 chars)*
 ```text
-PianoVis is a 3D piano visualizer and fingering practice app for iPhone and iPad. Practice directly on device with no account, no ads, no tracking, and zero background or startup network requests.
+PianoVis is a 3D piano visualizer and fingering practice app for iPhone and iPad. Practice on device with no account, no ads, no tracking, and zero startup network requests.
 
 HIGHLIGHTS
 
 • 88-Key 3D Grand Piano & Multi-Touch
-  Explore a real-time 88-key 3D piano stage with ebony lacquer styling, burgundy felt, a champagne-gold nameplate, and an animated brass damper rail. Switch between Classic, Performer, and Cinema camera presets, or play the 3D keys directly with multi-touch polyphony, glissando drag, and velocity glow.
+  Real-time 88-key 3D stage with ebony lacquer, burgundy felt, a champagne-gold nameplate, and an animated brass damper rail. Switch Classic, Performer, and Cinema cameras, or play with multi-touch polyphony, glissando drag, and velocity glow.
 
 • 25-Joint Crystal Hands & Natural Fingering
-  Translucent 25-joint hands rendered with Fresnel crystal highlights and real-time kinematics. Color-coded right and left hands show ergonomic 1–5 finger placement, wrist transitions, and crossover lifts without obscuring key labels.
+  Translucent 25-joint hands with Fresnel crystal shading and real-time kinematics. Color-coded hands show ergonomic 1–5 finger placement, wrist transitions, and crossover lifts without obscuring key labels.
 
 • Waterfall & Split Grand Staff View
-  Toggle between the 3D waterfall and a split grand staff synced directly above the animated 3D keyboard and hands. Tap or drag anywhere on the staff to seek. Show synchronized Fingering (1–5), Solfege (Do Re), Pitch (C4), or Jianpu (1 2 3) badges, dynamics, and optional key labels.
+  Toggle between the 3D waterfall and a split grand staff synced above the 3D keyboard. Tap or drag the staff to seek. Show Fingering (1–5), Solfege (Do Re), Pitch (C4), or Jianpu (1 2 3) badges, dynamics, and optional key labels.
 
 • 64-Voice Salamander Grand Piano Sound
-  Real-time 64-voice sampler with 30 bundled Salamander Grand Piano samples (Alexander Holm, CC-BY-3.0), concert-hall reverb, harmonic synthesis fallback, and an interactive three-pedal lyre—warm tone even in Airplane Mode.
+  64-voice sampler with 30 Salamander Grand Piano samples (Alexander Holm, CC-BY-3.0), concert-hall reverb, harmonic fallback, and an interactive three-pedal lyre—warm tone even in Airplane Mode.
 
 • Formant Solfege Singing
-  Uses the bundled SolfeSinger voice bank (MIT) and a real-time formant synthesizer. Sings only the lead melody line (never chords), supports Movable Do and Fixed Do, offers independent vocal volume, and shows a live solfege bar above the stage.
+  Built-in SolfeSinger voice bank (MIT) and formant synthesizer sing only the lead melody line (never chords), with Movable Do and Fixed Do, independent vocal volume, and a live solfege bar.
 
 • 986 Built-in Graded Pieces
-  Bundled inside a single Schema V2 SQLite library database, calibrated across Grades 1–10:
-  - Beginner (58): Ode to Joy, Happy Birthday, Twinkle Variations, Greensleeves, Amazing Grace, traditional folk melodies, and starter pieces
-  - Etudes (481): Beyer Op. 101, Czerny Op. 599 / 821 / 840 / 849 / 299, Hanon, Burgmüller Op. 100 & 109, Clementi, Kuhlau, and classic Bach/Handel studies
-  - Classical (447): Bach Well-Tempered Clavier, Chopin Etudes and Preludes, Schumann Scenes from Childhood, Tchaikovsky The Seasons, plus works by Beethoven, Mozart, Liszt, Debussy, Satie, and more
+  Single Schema V2 SQLite library across Grades 1–10:
+  - Beginner (58): Ode to Joy, Happy Birthday, Twinkle Variations, Greensleeves, Amazing Grace, folk melodies, and starter pieces
+  - Etudes (481): Beyer Op. 101, Czerny Op. 599/821/840/849/299, Hanon, Burgmüller Op. 100 & 109, Clementi, Kuhlau, Bach, and Handel
+  - Classical (447): Bach Well-Tempered Clavier, Chopin Etudes & Preludes, Schumann, Tchaikovsky, Beethoven, Mozart, Liszt, Debussy, Satie, and more
 
 • Score Library Manager & User-Initiated Import
-  Inspect the active library status, version, size, category counts, and source attributions at any time. You can also:
-  - Import local `.mid` / `.midi` files for instant on-device playback
-  - Import external `.sqlite` / `.pvlib` / `.db` library files, or explicitly enter/confirm a user-supplied URL or manifest JSON for on-demand download
-  - Choose Auto, Merge (deduplicated by song ID and content hash), or Replace mode
-  - Reset back to the built-in 986-piece library in one tap while preserving settings, play counts, and locally imported MIDI files
+  Inspect library status, version, size, counts, and source attributions:
+  - Import local `.mid` / `.midi` files for on-device playback
+  - Import `.sqlite` / `.pvlib` / `.db` packs, or enter/confirm a user-supplied URL or manifest JSON
+  - Choose Auto, Merge (deduplicated by song ID and content hash), or Replace
+  - Reset to the built-in 986 pieces anytime while preserving settings, play counts, and MIDI files
 
 • Focused Practice Tools & Fast Filtering
-  Adjust tempo from 0.25x to 1.5x with one-tap reset, practice Left, Right, or Both Hands, enable the woodblock metronome, tune waterfall speed, browse piano-roll previews, and filter by category, grade (1–10), key, composer, play counts, or search.
+  Adjust tempo 0.25x–1.5x with reset, practice Left, Right, or Both Hands, enable the woodblock metronome, tune waterfall speed, browse piano-roll previews, and filter by category, grade (1–10), key, composer, play counts, or search.
+
+• Playlist Queue & Background Audio
+  List Loop, Single Loop, or Shuffle modes with previous/next controls. Audio continues on the Home Screen or Lock Screen, with play, pause, previous, next, and scrub controls in Control Center and on the Lock Screen. 3D Metal rendering pauses in the background to save battery.
 
 • Crafted for iPhone & iPad
-  Supports English and Simplified Chinese with Dark and Light themes. Respects Dynamic Island, notches, foldable displays, and safe areas. Includes an iPhone landscape lock toggle for a wide 88-key view, universal iPad layout, and media playback audio that works with the silent switch on.
+  English and Simplified Chinese with Dark and Light themes, safe-area support for Dynamic Island, notches, and foldables, landscape lock for wide 88-key viewing, universal iPad layout, and playback with the silent switch on.
 
 • Private by Design & iCloud Sync
-  No sign-up, no analytics, no ads, and zero startup network calls. External libraries, imported MIDI pieces, settings, and play counts automatically sync across your devices via your private iCloud account (also accessible in Files → iCloud Drive → PianoVis). An outbound URL download occurs solely when you tap Download & Import or confirm an external library link.
+  No sign-up, analytics, ads, or startup network calls. External libraries, imported MIDI files, settings, and play counts sync via your private iCloud account (Files → iCloud Drive → PianoVis). External downloads occur only when you tap Download & Import or confirm a link.
 ```
 
 ### What's New *(1.0.0 — optional for initial release)*
@@ -192,6 +199,7 @@ Initial iOS release of PianoVis:
 • Waterfall & split grand staff with 3D hands, 0.25x–1.5x speed, LH/RH/Both practice
 • 64-voice sampler + formant solfege singing (Movable Do / Fixed Do)
 • Score Library manager with local MIDI import, SQLite/URL library import, and one-tap reset
+• Playlist queue (list loop, single loop, shuffle, prev/next) plus background audio playback with Control Center & Lock Screen media controls
 • iPhone landscape lock, foldable & iPad layout, Dark/Light & EN/ZH themes
 ```
 
@@ -205,7 +213,7 @@ Initial iOS release of PianoVis:
 | **First Name** | `Peiwen` |
 | **Last Name** | `Yang` |
 | **Phone Number** | `<+86 / +1 your phone>` |
-| **Email Address** | `<your-review-contact@example.com>` |
+| **Email Address** | `ypw@dlcv.ai` |
 | **Sign-In Required** | **No** (no user accounts or login exist in the app) |
 
 ### Review Notes *(paste into App Store Connect → App Review Information → Notes)*
@@ -233,16 +241,20 @@ Thank you for reviewing PianoVis!
 4. Audio & Silent Switch Behavior
    AVAudioSession is configured off the main thread with category .playback so the 64-voice AVAudioEngine piano sampler and formant solfege synthesizer play immediately during practice even if the iPhone Ring/Silent switch is enabled.
 
-5. Quick Review Walkthrough
+5. Background Audio Mode (UIBackgroundModes: audio) — Guideline 2.5.4
+   UIBackgroundModes: audio is strictly used so piano playback continues smoothly when the user returns to the Home Screen or locks the device. It is paired with MPNowPlayingInfoCenter and MPRemoteCommandCenter to support play, pause, toggle play/pause, next track, previous track, and scrub/playback position controls on the Lock Screen and in Control Center. Immediately upon entering the background, SceneKit/Metal rendering and CADisplayLink frame updates pause completely, leaving only the lightweight audio playback timer running to save battery.
+
+6. Quick Review Walkthrough
    - Launch PianoVis: lands directly on the bilingual 986-piece public-domain library (use the ZH/EN toggle at the top to switch languages; Dark/Light theme toggle beside it).
    - Tap "Library" in the top bar to inspect current library status, categories, installed packs, and import options (local file, URL, or MIDI).
    - Tap any piece (e.g., "Ode to Joy" or "Happy Birthday" under Beginner) to enter the 3D Visualizer.
    - Tap Play in the bottom bar to hear the Salamander grand piano and watch the 25-joint crystal hands animate on the 88 keys.
+   - Tap Play → return to the Home Screen or lock the device / pull down Control Center (top-right corner) → verify playback continues and pause, play, previous, and next controls work.
    - Toggle between "Waterfall" and "Sheet" (Canvas grand staff) in the top bar; tap or drag any measure in Sheet view to seek.
    - Open Settings (gear icon) to enable "Vocal Solfège" (Movable Do / Fixed Do formant synthesis), choose camera presets, inspect dynamic open-source credits, or manage the library.
    - On iPhone, tap the orientation button in the top bar (or rotate the device) to lock landscape mode for a full-width 88-key view.
 
-6. Encryption & Privacy
+7. Encryption & Privacy
    - ITSAppUsesNonExemptEncryption is set to false (no custom/non-exempt encryption).
    - Zero data collection, zero tracking, zero ads, and zero developer-hosted analytics or cloud endpoints.
 ```

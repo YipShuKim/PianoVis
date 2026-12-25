@@ -1099,6 +1099,78 @@ test('fpsStats: computes accurate 1% Low FPS and chart ceiling presets', () => {
     raw165Drops[i] = i < 80 ? 1000 / 165 : 1000 / 82.5;
   }
   assert.equal(fpsStats.estimateBrowserRefreshHz(raw165Drops, raw165Drops.length), 165);
+
+  // Ignore background-throttled / occlusion rAF gaps (>= 500ms) while preserving real hitches
+  const tel = fpsStats.createFpsTelemetryState();
+  assert.equal(fpsStats.recordFrameDt(tel, 1006), false);
+  assert.equal(fpsStats.recordFrameDt(tel, 500), false);
+  assert.equal(tel.longCount, 0);
+  assert.equal(fpsStats.recordFrameDt(tel, 100), true);
+  assert.equal(fpsStats.recordFrameDt(tel, 250), true);
+  assert.equal(tel.longCount, 2);
+  assert.equal(tel.maxFrameMs, 250);
+});
+
+test('L2 FpsMonitorBadge: resets stale telemetry and skips wake-up frames on background return', async () => {
+  rafQueue.clear();
+  doc.hidden = false;
+  fakeNowMs = 40_000;
+
+  win.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active: true } }));
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          ui.AppPreferencesProvider,
+          null,
+          React.createElement(ui.FpsMonitorBadge),
+        ),
+      );
+    });
+
+    const badgeEl = container.querySelector('.fps-badge');
+    const valueEl = container.querySelector('.fps-value');
+    assert.ok(badgeEl && valueEl, 'FpsMonitorBadge missing DOM elements');
+
+    // Pollute telemetry with a severe hitch before switching away
+    for (let i = 0; i < 30; i++) flushNextRaf(16.6667);
+    flushNextRaf(320);
+
+    await act(async () => {
+      badgeEl.dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
+    });
+    assert.equal(container.querySelector('[data-testid="fps-stat-low1pct"]')?.textContent, '3');
+
+    // Background tab -> return visible with two slow wake-up frames (120ms, 80ms), then steady 60Hz
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(rafQueue.size, 0, 'FpsMonitorBadge must pause rAF while hidden');
+
+    doc.hidden = false;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(rafQueue.size, 1, 'FpsMonitorBadge must resume rAF on visible');
+
+    flushNextRaf(120);
+    flushNextRaf(80);
+    for (let i = 0; i < 35; i++) flushNextRaf(16.6667);
+
+    assert.equal(valueEl.textContent, '60 FPS');
+    assert.equal(
+      container.querySelector('[data-testid="fps-stat-low1pct"]')?.textContent,
+      '60',
+      'Wake-up delay frames and pre-background hitch must not pollute post-return 1% Low',
+    );
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.parentNode?.removeChild(container);
+  }
 });
 
 test('L2 FpsMonitorBadge popover: toggles FPS curve + 1% Low, stays asleep while paused, closes on Escape and outside click', async () => {

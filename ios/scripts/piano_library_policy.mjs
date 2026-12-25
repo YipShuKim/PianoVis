@@ -557,6 +557,7 @@ const PIANO_LED_IDS = new Set([
 ]);
 
 const LYNRI_IDS = new Set([
+  'ost-call-of-silence',
   'ost-flower-dance',
   'ost-merry-christmas-mr-lawrence',
   'ost-always-with-me',

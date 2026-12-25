@@ -1584,6 +1584,7 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'pop-ext-yifuzhiming': 91,
   'pop-ext-xiayizhan-tianhou': 85,
   'mod-juebie-shu': 82,
+  'ost-call-of-silence': 88,
 };
 
 const POPULARITY_BY_TITLE: Readonly<Record<string, number>> = {

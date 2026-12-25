@@ -213,7 +213,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
       { name: 'craigsapp/scarlatti-keyboard-sonatas', count: 44, stars: 5, url: 'https://github.com/craigsapp/scarlatti-keyboard-sonatas' },
       { name: 'pl-wnifc/humdrum-chopin-first-editions', count: 39, stars: 11, url: 'https://github.com/pl-wnifc/humdrum-chopin-first-editions' },
       { name: 'ya-luotao/dacapo', count: 32, stars: 19, url: 'https://github.com/ya-luotao/dacapo' },
-      { name: 'Lynri-Watts/midi-model-fork', count: 30, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
+      { name: 'Lynri-Watts/midi-model-fork', count: 31, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
       { name: 'humdrum-tools/inventions', count: 26, stars: 3, url: 'https://github.com/humdrum-tools/inventions' },
       { name: 'lucasnfe/adl-piano-midi', count: 9, stars: 71, url: 'https://github.com/lucasnfe/adl-piano-midi' },
       { name: 'craigsapp/mozart-piano-sonatas', count: 9, stars: 25, url: 'https://github.com/craigsapp/mozart-piano-sonatas' },

@@ -1908,4 +1908,18 @@ export const SONG_META_EN_OST: SongEnglishSourceMap = {
       "In bars 97-100, keep the 104 BPM pulse steady through the dense chord figures without rushing and clear the pedal cleanly at each harmony change; ease the volume as the texture thins from bar 101 and hold the final bar chord for four full beats.",
     ],
   },
+  "ost-call-of-silence": {
+    techniqueFocus: ["Pickup phrasing and spacious voicing", "Left-hand pedal and chord control", "Melodic projection and closing sustain"],
+    eraOrStyle: "Anime soundtrack · Emotional solo piano condensed arrangement",
+    year: "2017",
+    originalLang: "English",
+    catalogOpus: "Attack on Titan Season 2 Original Soundtrack · Disc 1, Track 5",
+    detailedIntro: "Call of Silence is an insert song from Attack on Titan Season 2, composed and arranged by Hiroyuki Sawano with lyrics by cAnON. and vocals by Gemie, released on June 7, 2017 on the album TV Anime Attack on Titan Season 2 Original Soundtrack. Also known as Ymir's Theme, it accompanies Ymir's backstory flashback in Season 2 Episode 10, pairing ethereal vocals with slow-building harmonies about isolation and selfhood.\n\nThis version is a condensed solo piano arrangement in F-sharp minor (three sharps), opening with a two-beat pickup into 4/4 time across 274 beats (two pickup beats plus 68 full measures) at a steady quarter-note tempo of 120 BPM, for a playing time of about 2 minutes 17 seconds. Compared with the 2-minute-59-second vocal recording, it condenses repeated sections into a compact solo rendition. Every pitch stays within the seven diatonic degrees of F-sharp natural minor, moving from sparse high-register melody notes and open fifth basses to fuller chordal textures before settling on a sustained F-sharp minor tonic chord.",
+    practiceTips: [
+      "In the two-beat pickup, play the opening high notes softly with relaxed fingers and count both beats clearly before the left-hand bass enters on beat one of bar 1.",
+      "Across bars 1-16, keep left-hand chords light on the keys and change the pedal every four beats as written, lifting cleanly in the tiny gap before the next harmony so bass notes do not blur.",
+      "In the denser middle section around bars 32-60, project the top right-hand note of each chord and soften inner left-hand voices, shifting hand weight gently instead of striking from the shoulder.",
+      "In bars 67-68, align the final descending right-hand figures with the bass and plant the pedal firmly on the F-sharp minor tonic chord on beat one of bar 68, holding all four beats before releasing.",
+    ],
+  },
 };

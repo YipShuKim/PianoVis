@@ -1585,6 +1585,7 @@ export const SONG_SLUGS: Readonly<Record<string, string>> = {
   "etude-pd-scarlatti-k498": "scarlatti-keyboard-sonata-k-498",
   "etude-pd-scarlatti-k512": "scarlatti-keyboard-sonata-k-512",
   "mod-juebie-shu": "jue-bie-shu",
+  "ost-call-of-silence": "call-of-silence",
 };
 
 /** Returns the canonical readable URL slug for a catalog entry ID. */

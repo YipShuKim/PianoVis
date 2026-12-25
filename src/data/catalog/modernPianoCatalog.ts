@@ -3583,7 +3583,7 @@ export const MODERN_PIANO_CATALOG: SongCatalogEntry[] = [
     },
     pickupBeats: 0,
     totalBeats: 428,
-    noteCount: 1504,
+    noteCount: 1636,
     description: "《诀别书》是邓垚作曲并演奏的当代器乐作品，改编自同名歌剧间奏，F 大调 4/4 拍钢琴独奏编配。",
     techniqueFocus: ["跳音触键与清晰断句", "左右手和弦与旋律层次", "刮奏与高潮节奏推进"],
     accentColor: "#d97706",

@@ -1894,4 +1894,18 @@ export const SONG_META_EN_OST: SongEnglishSourceMap = {
       "Build steadily from pp through p and mf to f in the final sprint, leaving crisp silences after the accented hits in bars 61–62 before landing firmly on the closing A minor chord.",
     ],
   },
+  "mod-juebie-shu": {
+    techniqueFocus: ["Crisp staccato touch and phrasing", "Melody-over-accompaniment voicing", "Glissando and climax pacing"],
+    eraOrStyle: "Contemporary instrumental · Opera interlude piano solo",
+    year: "2023",
+    originalLang: "Instrumental",
+    catalogOpus: "Opera Juebie Shu Interlude · Piano Solo",
+    detailedIntro: "Juebie Shu (Farewell Letter) is a contemporary instrumental piece composed and performed by Deng Yao, adapted from the interlude of the opera Juebie Shu and originally released on September 25, 2023. Released jointly by NetEase Cloud Music and Yunshang Studio with arrangement and production by Wei Wei, the original recording weaves piano, guzheng, dizi and xiao flutes with bass. Its title draws on the farewell verse of Zhuo Wenjun of the Western Han dynasty, using bright instrumental textures to carry words left unsaid at parting.\n\nThe piece is in F major (one flat in the key signature) and 4/4 time, spanning 107 measures at a steady quarter-note tempo of 104 BPM, giving a total playing time of about 4 minutes 7 seconds. The opening favors light, detached staccato figures whose bright keyboard color contrasts with the farewell title; as the theme develops, the right-hand line separates from the accompaniment, a guzheng-like tremolo build leads into a chromatic descending glissando at bar 64, and the coda settles into a calm, sustained chord.",
+    practiceTips: [
+      "In bars 1-8, keep right-hand staccato notes short and even, stay close to the keys without lifting the wrist, and leave the pedal up so the rests stay crisp.",
+      "At bar 9 (theme entry), bring out the right-hand melody while playing left-hand chords lightly; practice each hand alone first and align beats one and three cleanly.",
+      "Through bars 49-64, keep the left-hand bass pulse steady; at the chromatic descending glissando on beat one of bar 64, relax the wrist from D5 down to A3 and land directly on the next chord.",
+      "In bars 97-100, keep the 104 BPM pulse steady through the dense chord figures without rushing and clear the pedal cleanly at each harmony change; ease the volume as the texture thins from bar 101 and hold the final bar chord for four full beats.",
+    ],
+  },
 };

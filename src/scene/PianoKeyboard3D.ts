@@ -227,7 +227,7 @@ interface RippleSlot {
 
 const WHITE_KEY_BASE_HEX = 0xf7f4ec;
 const BLACK_KEY_BASE_HEX = 0x1a1f2b;
-const EBONY_BODY_HEX = 0x283142;
+const EBONY_BODY_HEX = 0x252e40;
 const MATTE_INNER_HEX = 0x161d2b;
 const CRIMSON_FELT_HEX = 0x8f1824;
 const GOLD_TRIM_HEX = 0xe5c168;
@@ -385,7 +385,7 @@ const FLOOR_VERTEX_SHADER = /* glsl */ `
 
     vec3 viewDir = normalize(cameraPosition - worldPos.xyz);
     // Analytical flat-plane (N = (0, 1, 0)) concert-hall key + rim specular sheen
-    const vec3 keyDir = vec3(0.2007, 0.8027, 0.5619);
+    const vec3 keyDir = vec3(0.0, 0.8131, 0.5821);
     vec3 halfKey = normalize(keyDir + viewDir);
     float spec = pow(max(halfKey.y, 0.0001), uShininess) * 0.45;
     vec3 col = uBaseColor + uSpecColor * spec;
@@ -453,8 +453,8 @@ const KEY_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     const float RECIPROCAL_PI = 0.318309886;
-    const vec3 KEY_DIR = vec3(0.1554, 0.7945, 0.5872);
-    const vec3 RIM_DIR = vec3(-0.4871, 0.5456, -0.6820);
+    const vec3 KEY_DIR = vec3(0.0, 0.8131, 0.5821);
+    const vec3 RIM_DIR = vec3(0.0, 0.3193, -0.9476);
 
     vec3 n = normalize(vWorldNormal);
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
@@ -632,11 +632,11 @@ export class PianoKeyboard3D {
       uniforms: {
         uHemiSkyColor: { value: new THREE.Color(0xeef5ff) },
         uHemiGroundColor: { value: new THREE.Color(0x7a7f90) },
-        uHemiIntensity: { value: 1.55 },
+        uHemiIntensity: { value: 1.62 },
         uKeyColor: { value: new THREE.Color(0xfff4e0) },
-        uKeyIntensity: { value: 2.55 },
-        uRimColor: { value: new THREE.Color(0xbcd8ff) },
-        uRimIntensity: { value: 1.45 },
+        uKeyIntensity: { value: 2.45 },
+        uRimColor: { value: new THREE.Color(0xc8dcff) },
+        uRimIntensity: { value: 0.45 },
         uSpecularColor: { value: new THREE.Color(specularHex) },
         uShininess: { value: shininess },
         uIsBlack: { value: isBlack ? 1.0 : 0.0 },
@@ -893,10 +893,10 @@ export class PianoKeyboard3D {
     const ebonyMat = new THREE.MeshPhongMaterial({
       color: EBONY_BODY_HEX,
       depthFunc: THREE.LessDepth,
-      specular: 0x8899b8,
-      shininess: 46,
-      emissive: 0x1a2236,
-      emissiveIntensity: 0.48,
+      specular: 0x1e2636,
+      shininess: 32,
+      emissive: 0x0b101d,
+      emissiveIntensity: 0.14,
     });
     this.ebonyMat = ebonyMat;
 
@@ -1137,10 +1137,10 @@ export class PianoKeyboard3D {
     const u = this.floorMat.uniforms;
     if (theme === 'light') {
       this.ebonyMat.color.setHex(0x2a3345);
-      this.ebonyMat.specular.setHex(0xa8b8d0);
-      this.ebonyMat.shininess = 40;
-      this.ebonyMat.emissive.setHex(0x1c2538);
-      this.ebonyMat.emissiveIntensity = 0.36;
+      this.ebonyMat.specular.setHex(0x354258);
+      this.ebonyMat.shininess = 28;
+      this.ebonyMat.emissive.setHex(0x121826);
+      this.ebonyMat.emissiveIntensity = 0.28;
       this.matteInnerMat.color.setHex(0x1c2434);
       (u.uBaseColor.value as THREE.Color).setHex(0xe2e8f0);
       (u.uSpecColor.value as THREE.Color).setHex(0xf8fafc);
@@ -1150,18 +1150,18 @@ export class PianoKeyboard3D {
         const ku = km.uniforms;
         (ku.uHemiSkyColor.value as THREE.Color).setHex(0xffffff);
         (ku.uHemiGroundColor.value as THREE.Color).setHex(0xdbe2ec);
-        ku.uHemiIntensity.value = 1.52;
+        ku.uHemiIntensity.value = 1.56;
         (ku.uKeyColor.value as THREE.Color).setHex(0xfff9ee);
-        ku.uKeyIntensity.value = 2.35;
+        ku.uKeyIntensity.value = 2.25;
         (ku.uRimColor.value as THREE.Color).setHex(0xe0edff);
-        ku.uRimIntensity.value = 1.25;
+        ku.uRimIntensity.value = 0.38;
       }
     } else {
       this.ebonyMat.color.setHex(EBONY_BODY_HEX);
-      this.ebonyMat.specular.setHex(0x8899b8);
-      this.ebonyMat.shininess = 46;
-      this.ebonyMat.emissive.setHex(0x1a2236);
-      this.ebonyMat.emissiveIntensity = 0.48;
+      this.ebonyMat.specular.setHex(0x1e2636);
+      this.ebonyMat.shininess = 32;
+      this.ebonyMat.emissive.setHex(0x0b101d);
+      this.ebonyMat.emissiveIntensity = 0.14;
       this.matteInnerMat.color.setHex(MATTE_INNER_HEX);
       (u.uBaseColor.value as THREE.Color).setHex(0x0c111d);
       (u.uSpecColor.value as THREE.Color).setHex(0x2d3a54);
@@ -1171,11 +1171,11 @@ export class PianoKeyboard3D {
         const ku = km.uniforms;
         (ku.uHemiSkyColor.value as THREE.Color).setHex(0xeef5ff);
         (ku.uHemiGroundColor.value as THREE.Color).setHex(0x7a7f90);
-        ku.uHemiIntensity.value = 1.55;
+        ku.uHemiIntensity.value = 1.62;
         (ku.uKeyColor.value as THREE.Color).setHex(0xfff4e0);
-        ku.uKeyIntensity.value = 2.55;
-        (ku.uRimColor.value as THREE.Color).setHex(0xbcd8ff);
-        ku.uRimIntensity.value = 1.45;
+        ku.uKeyIntensity.value = 2.45;
+        (ku.uRimColor.value as THREE.Color).setHex(0xc8dcff);
+        ku.uRimIntensity.value = 0.45;
       }
     }
   }
@@ -1210,7 +1210,7 @@ export class PianoKeyboard3D {
     blackGeo.setAttribute('aInstanceEmissive', this.blackEmissiveAttr);
 
     const whiteMat = this.createInstancedKeyMaterial(0x55524a, 92, false);
-    const blackMat = this.createInstancedKeyMaterial(0x64748b, 58, true);
+    const blackMat = this.createInstancedKeyMaterial(0x5b6e8a, 68, true);
     this.whiteKeyMat = whiteMat;
     this.blackKeyMat = blackMat;
 

@@ -595,8 +595,8 @@ export class WaterfallNotes3D {
     this.gridMat.uniforms.uBeatOpacity.value = isLight ? 0.65 : 0.12;
 
     const targetBlending = isLight ? THREE.NormalBlending : THREE.CustomBlending;
-    this.strikeRailMat.color.setHex(isLight ? 0xd97706 : 0xfde68a);
-    this.strikeRailMat.opacity = isLight ? 0.82 : 0.72;
+    this.strikeRailMat.color.setHex(isLight ? 0xd97706 : 0xfcd966);
+    this.strikeRailMat.opacity = isLight ? 0.82 : 0.84;
     if (this.strikeRailMat.blending !== targetBlending) {
       if (isLight) {
         this.strikeRailMat.blending = THREE.NormalBlending;
@@ -607,7 +607,7 @@ export class WaterfallNotes3D {
     }
 
     this.strikeHaloMat.color.setHex(0xf59e0b);
-    this.strikeHaloMat.opacity = isLight ? 0.22 : 0.24;
+    this.strikeHaloMat.opacity = isLight ? 0.22 : 0.34;
     if (this.strikeHaloMat.blending !== targetBlending) {
       if (isLight) {
         this.strikeHaloMat.blending = THREE.NormalBlending;
@@ -745,10 +745,11 @@ export class WaterfallNotes3D {
   private buildStrikeLine(): void {
     const railGeo = new THREE.BoxGeometry(KEYBOARD_TOTAL_WIDTH + 0.12, 0.022, 0.036);
     this.strikeRailMat = new THREE.MeshBasicMaterial({
-      color: 0xfde68a,
+      color: 0xfcd966,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.84,
       depthWrite: false,
+      toneMapped: false,
     });
     configureAlphaPreservingAdditive(this.strikeRailMat);
     const rail = new THREE.Mesh(railGeo, this.strikeRailMat);
@@ -762,8 +763,9 @@ export class WaterfallNotes3D {
       map: this.sparkTex,
       color: 0xf59e0b,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.34,
       depthWrite: false,
+      toneMapped: false,
     });
     configureAlphaPreservingAdditive(this.strikeHaloMat);
     const halo = new THREE.Mesh(haloGeo, this.strikeHaloMat);

@@ -355,19 +355,19 @@ export class PianoSceneManager {
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
 
-    // Lean bright 3-light shadowless rig matching iOS clarity with subtle sculptural contours
-    this.hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x7a7f90, 1.55);
+    // Lean bright 3-light shadowless rig matching iOS clarity with subtle symmetric contours
+    this.hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x7a7f90, 1.62);
     this.hemiLight.matrixAutoUpdate = false;
     this.hemiLight.updateMatrix();
     this.hemiLight.updateMatrixWorld(true);
     this.hemiLight.matrixWorldAutoUpdate = false;
     this.scene.add(this.hemiLight);
 
-    // Warm overhead/front concert key light (also pulses subtly with active note density)
-    this.keyLightBaseIntensity = 2.55;
+    // Warm centered overhead/front concert key light (also pulses subtly with active note density)
+    this.keyLightBaseIntensity = 2.45;
     this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
     this.keyLight = new THREE.DirectionalLight(0xfff4e0, this.keyLightBaseIntensity);
-    this.keyLight.position.set(1.8, 9.2, 6.8);
+    this.keyLight.position.set(0, 9.5, 6.8);
     this.keyLight.castShadow = false;
     this.keyLight.matrixAutoUpdate = false;
     this.keyLight.updateMatrix();
@@ -375,9 +375,9 @@ export class PianoSceneManager {
     this.keyLight.matrixWorldAutoUpdate = false;
     this.scene.add(this.keyLight);
 
-    // Crisp silver-sapphire rim light carving out cheek blocks, fallboard crest & glass hand contours
-    this.rimLight = new THREE.DirectionalLight(0xbcd8ff, 1.45);
-    this.rimLight.position.set(-5.0, 5.6, -7.0);
+    // Subtle centered low rim light carving out fallboard crest & glass hand contours without side glare
+    this.rimLight = new THREE.DirectionalLight(0xc8dcff, 0.45);
+    this.rimLight.position.set(0, 3.2, -9.5);
     this.rimLight.matrixAutoUpdate = false;
     this.rimLight.updateMatrix();
     this.rimLight.updateMatrixWorld(true);
@@ -1188,27 +1188,27 @@ export class PianoSceneManager {
       bg.setHex(0xe6eaf2);
       this.hemiLight.color.setHex(0xffffff);
       this.hemiLight.groundColor.setHex(0xdbe2ec);
-      this.hemiLight.intensity = 1.52;
+      this.hemiLight.intensity = 1.56;
       this.keyLight.color.setHex(0xfff9ee);
-      this.keyLightBaseIntensity = 2.35;
+      this.keyLightBaseIntensity = 2.25;
       this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
       this.keyLight.intensity = this.keyLightBaseIntensity;
       this.lastFlushedKeyLightIntensity = this.keyLightBaseIntensity;
       this.rimLight.color.setHex(0xe0edff);
-      this.rimLight.intensity = 1.25;
+      this.rimLight.intensity = 0.38;
       this.renderer.toneMappingExposure = 1.12;
     } else {
       bg.setHex(0x090c14);
       this.hemiLight.color.setHex(0xeef5ff);
       this.hemiLight.groundColor.setHex(0x7a7f90);
-      this.hemiLight.intensity = 1.55;
+      this.hemiLight.intensity = 1.62;
       this.keyLight.color.setHex(0xfff4e0);
-      this.keyLightBaseIntensity = 2.55;
+      this.keyLightBaseIntensity = 2.45;
       this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
       this.keyLight.intensity = this.keyLightBaseIntensity;
       this.lastFlushedKeyLightIntensity = this.keyLightBaseIntensity;
-      this.rimLight.color.setHex(0xbcd8ff);
-      this.rimLight.intensity = 1.45;
+      this.rimLight.color.setHex(0xc8dcff);
+      this.rimLight.intensity = 0.45;
       this.renderer.toneMappingExposure = 1.22;
     }
 
@@ -1662,7 +1662,7 @@ export class PianoSceneManager {
       const bounds = getSongMidiBounds(song.notes);
       this.songCenterX = bounds.centerX;
       this.songSpanWidth = bounds.width;
-      this.keyLight.position.x = this.songCenterX + 1.8;
+      this.keyLight.position.x = 0;
       this.keyLight.updateMatrix();
       this.keyLight.updateMatrixWorld(true);
       this.cameraTargetDirty = true;

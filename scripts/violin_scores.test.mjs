@@ -648,13 +648,31 @@ test('all 340 violin scores obey authentic concert/studio tempos with zero doubl
   const porUnaCabeza = getViolinCatalogEntryById('vmp-por-una-cabeza');
   assert.ok(porUnaCabeza, 'vmp-por-una-cabeza must exist in VIOLIN_CATALOG');
   assert.ok(
-    porUnaCabeza.bpm >= 52 && porUnaCabeza.bpm <= 64,
-    `Por una Cabeza in 2/4 16th-note pulse must play at authentic Tempo di Tango (52..64 BPM), got ${porUnaCabeza.bpm}`,
+    porUnaCabeza.bpm >= 108 && porUnaCabeza.bpm <= 124,
+    `Por una Cabeza in 4/4 quarter-note pulse must play at authentic Tempo di Tango (108..124 BPM), got ${porUnaCabeza.bpm}`,
   );
+  assert.equal(porUnaCabeza.timeSignature.numerator, 4);
+  assert.equal(porUnaCabeza.timeSignature.denominator, 4);
+  assert.equal(porUnaCabeza.pickupBeats, 2);
+  assert.equal(porUnaCabeza.bowingSource, 'authoritative');
   const tangoDurSec = (porUnaCabeza.totalBeats * 60) / porUnaCabeza.bpm;
   assert.ok(
     tangoDurSec >= 125 && tangoDurSec <= 155,
     `Por una Cabeza duration must be ~2:15 (125..155s), got ${tangoDurSec.toFixed(1)}s`,
+  );
+  const tangoSong = await loadViolinSongBySlug(porUnaCabeza.slug);
+  const minStartBeat = Math.min(...tangoSong.notes.map((n) => n.startBeat));
+  assert.equal(minStartBeat, 0, 'Por una Cabeza must begin cleanly at beat 0 with zero leading silence');
+  const tangoVels = tangoSong.notes.map((n) => n.velocity);
+  assert.ok(
+    Math.max(...tangoVels) - Math.min(...tangoVels) >= 0.25,
+    'Por una Cabeza must have expressive dynamic velocity spread >= 0.25',
+  );
+  assert.ok(
+    tangoSong.notes.some((n) => n.slurGroupId !== undefined) &&
+      tangoSong.notes.some((n) => n.articulation === 'marcato') &&
+      tangoSong.notes.some((n) => n.articulation === 'staccato'),
+    'Por una Cabeza must preserve authentic slurs, marcato, and staccato markings',
   );
 
   for (const entry of VIOLIN_CATALOG) {

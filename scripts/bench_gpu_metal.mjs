@@ -1408,7 +1408,7 @@ async function runBench(opts) {
         await cdp.send('Page.reload', { ignoreCache: true });
         await waitForPlayerReady(cdp);
         await sleep(Math.max(520, navWarmupMs));
-        await clickSelector(cdp, `document.querySelector('.hud-right .btn-icon:last-child')`);
+        await clickSelector(cdp, `document.querySelector('.hud-right > .btn-icon:last-child')`);
         await cdp.waitFor(
           `() => !!document.querySelector('.settings-drawer:not(.song-info-drawer).open')`,
           WAIT_TIMEOUT_MS,

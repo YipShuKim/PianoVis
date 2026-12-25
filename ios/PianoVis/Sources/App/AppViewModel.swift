@@ -1,7 +1,9 @@
 import SwiftUI
 import Combine
+import QuartzCore
 
 enum HomeGroupBy: String, CaseIterable, Identifiable {
+    case none
     case category
     case difficulty
     case key
@@ -11,10 +13,11 @@ enum HomeGroupBy: String, CaseIterable, Identifiable {
 
     func label(isEnglish: Bool) -> String {
         switch self {
-        case .category: return isEnglish ? "Category" : "类型"
-        case .difficulty: return isEnglish ? "Difficulty" : "难度"
-        case .key: return isEnglish ? "Key" : "调号"
-        case .artist: return isEnglish ? "Composer" : "作曲家"
+        case .none: return isEnglish ? "Unified" : "不分区"
+        case .category: return isEnglish ? "By Category" : "按类型分区"
+        case .difficulty: return isEnglish ? "By Difficulty" : "按难度分区"
+        case .key: return isEnglish ? "By Key" : "按调号分区"
+        case .artist: return isEnglish ? "By Artist" : "按作曲家分区"
         }
     }
 }
@@ -74,11 +77,15 @@ final class AppViewModel: ObservableObject {
     private static let langStorageKey = "pianovis.lang.v1"
     private static let themeStorageKey = "pianovis.theme.v1"
     private static let playCountsStorageKey = "pianovis.playCounts.v1"
+    private static let playSecondsStorageKey = "pianovis.playSeconds.v1"
+    private static let playLastPlayedAtStorageKey = "pianovis.playLastPlayedAt.v1"
 
     @Published var settings: VisualizerSettings
     @Published var isEnglish: Bool
     @Published var isDarkTheme: Bool
     @Published private(set) var playCounts: [String: Int]
+    @Published private(set) var playSeconds: [String: Double]
+    @Published private(set) var playLastPlayedAt: [String: TimeInterval]
     @Published var playOrderMode: PlayOrderMode
     @Published private(set) var playlistState: PlaylistState = .empty
     @Published private(set) var trackReplayNonce: Int = 0
@@ -107,12 +114,44 @@ final class AppViewModel: ObservableObject {
     @Published var pendingSeekBeat: Double?
 
     // Home filters
-    @Published var selectedCategory: SongCategory? = nil
-    @Published var groupBy: HomeGroupBy = .category
-    @Published var selectedDifficulty: Int? = nil
-    @Published var keyFilter: HomeKeyFilter = .all
-    @Published var sortBy: HomeSortBy = .popular
-    @Published var searchQuery: String = ""
+    @Published var selectedCategory: SongCategory? = nil {
+        didSet {
+            if oldValue != selectedCategory { rebuildFilteredCatalog() }
+        }
+    }
+    @Published var groupBy: HomeGroupBy = .none {
+        didSet {
+            if oldValue != groupBy { rebuildFilteredCatalog() }
+        }
+    }
+    @Published var selectedDifficulty: Int? = nil {
+        didSet {
+            if oldValue != selectedDifficulty { rebuildFilteredCatalog() }
+        }
+    }
+    @Published var keyFilter: HomeKeyFilter = .all {
+        didSet {
+            if oldValue != keyFilter { rebuildFilteredCatalog() }
+        }
+    }
+    @Published var sortBy: HomeSortBy = .popular {
+        didSet {
+            if oldValue != sortBy { rebuildFilteredCatalog() }
+        }
+    }
+    @Published var searchQuery: String = "" {
+        didSet {
+            if oldValue != searchQuery { rebuildFilteredCatalog() }
+        }
+    }
+
+    @Published private(set) var filteredEntries: [SongCatalogEntry] = []
+    @Published private(set) var groupedSections: [HomeSectionGroup] = []
+    @Published private(set) var isCrossCategorySearchFallback: Bool = false
+
+    private var searchHaystacks: [String: String] = [:]
+    private var cachedCategoryCounts: [SongCategory: Int] = [:]
+    private var isBatchUpdatingFilters: Bool = false
 
     let playbackEngine: PlaybackEngine
 
@@ -124,6 +163,7 @@ final class AppViewModel: ObservableObject {
     private var autoAdvanceTask: Task<Void, Never>? = nil
     private var isAppInBackground: Bool = false
     private var wasPlayingBeforeInterruption: Bool = false
+    private var playProgressTracker: PlaybackProgressTracker? = nil
 
     var theme: PianoTheme {
         PianoTheme.forDarkMode(isDarkTheme)
@@ -160,6 +200,20 @@ final class AppViewModel: ObservableObject {
             self.playCounts = [:]
         }
 
+        if let data = defaults.data(forKey: Self.playSecondsStorageKey),
+           let decoded = try? JSONDecoder().decode([String: Double].self, from: data) {
+            self.playSeconds = decoded
+        } else {
+            self.playSeconds = [:]
+        }
+
+        if let data = defaults.data(forKey: Self.playLastPlayedAtStorageKey),
+           let decoded = try? JSONDecoder().decode([String: TimeInterval].self, from: data) {
+            self.playLastPlayedAt = decoded
+        } else {
+            self.playLastPlayedAt = [:]
+        }
+
         self.playOrderMode = PlayOrderMode.load(from: defaults)
         self.iCloudLibrarySyncEnabled = ICloudSyncManager.shared.isSyncExternalLibraryEnabled
         configurePlaybackAndRemoteControls()
@@ -171,7 +225,17 @@ final class AppViewModel: ObservableObject {
         playbackEngine.onStateChanged = { [weak self] in
             self?.syncNowPlaying()
         }
+        playbackEngine.onPlaybackProgressTick = { [weak self] songId, isPlaying, currentTimeSec, totalTimeSec in
+            guard let self, self.playProgressTracker?.songId == songId else { return }
+            self.playProgressTracker?.tick(
+                isPlaying: isPlaying,
+                currentTimeSec: currentTimeSec,
+                totalDurationSec: totalTimeSec,
+                nowSec: CACurrentMediaTime()
+            )
+        }
         playbackEngine.onEnded = { [weak self] in
+            self?.playProgressTracker?.finishCycle(nowSec: CACurrentMediaTime())
             self?.handlePlaybackEnded()
         }
         PianoAudioEngine.shared.onAudioInterruption = { [weak self] interrupted in
@@ -486,6 +550,7 @@ final class AppViewModel: ObservableObject {
         libraryInfo = CatalogStore.shared.libraryInfo
         importedEntries = ImportedSongStore.shared.loadEntries()
         isCatalogLoaded = true
+        rebuildCatalogCaches()
     }
 
     func reloadCatalogAfterLibraryChange() async {
@@ -493,6 +558,7 @@ final class AppViewModel: ObservableObject {
         CatalogStore.shared.reload()
         catalogEntries = CatalogStore.shared.entries
         libraryInfo = CatalogStore.shared.libraryInfo
+        rebuildCatalogCaches()
 
         if let category = selectedCategory, categoryCount(category) == 0 {
             selectedCategory = nil
@@ -502,6 +568,40 @@ final class AppViewModel: ObservableObject {
            !catalogEntries.contains(where: { $0.id == activeSong.id }) {
             closeVisualizer()
         }
+    }
+
+    private func rebuildCatalogCaches() {
+        searchHaystacks = CatalogOrdering.buildSearchHaystacks(for: catalogEntries)
+        var counts: [SongCategory: Int] = [:]
+        for entry in catalogEntries {
+            counts[entry.category, default: 0] += 1
+        }
+        cachedCategoryCounts = counts
+        rebuildFilteredCatalog()
+    }
+
+    private func rebuildFilteredCatalog() {
+        guard !isBatchUpdatingFilters else { return }
+        let result = CatalogOrdering.filterAndSortEntries(
+            entries: catalogEntries,
+            category: selectedCategory,
+            difficulty: selectedDifficulty,
+            keyFilter: keyFilter,
+            searchQuery: searchQuery,
+            sortBy: sortBy,
+            playCounts: playCounts,
+            playSeconds: playSeconds,
+            lastPlayedAt: playLastPlayedAt,
+            isEnglish: isEnglish,
+            searchHaystacks: searchHaystacks
+        )
+        filteredEntries = result.entries
+        isCrossCategorySearchFallback = result.isCrossCategoryFallback
+        groupedSections = CatalogOrdering.groupSections(
+            result.entries,
+            groupBy: groupBy,
+            isEnglish: isEnglish
+        )
     }
 
     func importLibraryFile(from url: URL, mode: LibraryImportMode = .auto) {
@@ -897,6 +997,7 @@ final class AppViewModel: ObservableObject {
             iCloudManualFeedback = isEnglish ? pair.en : pair.zh
         }
         UserDefaults.standard.set(isEnglish ? "en" : "zh", forKey: Self.langStorageKey)
+        rebuildFilteredCatalog()
         if selectedSong != nil {
             syncNowPlaying()
         }
@@ -916,15 +1017,21 @@ final class AppViewModel: ObservableObject {
 
     func resetFilters() {
         HapticsManager.selection()
+        isBatchUpdatingFilters = true
         selectedCategory = nil
+        groupBy = .none
         selectedDifficulty = nil
         keyFilter = .all
         sortBy = .popular
         searchQuery = ""
+        isBatchUpdatingFilters = false
+        rebuildFilteredCatalog()
     }
 
     var hasActiveFilters: Bool {
         selectedCategory != nil ||
+        groupBy != .none ||
+        sortBy != .popular ||
         selectedDifficulty != nil ||
         keyFilter != .all ||
         !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -932,137 +1039,7 @@ final class AppViewModel: ObservableObject {
 
     func categoryCount(_ category: SongCategory?) -> Int {
         guard let category else { return catalogEntries.count }
-        return catalogEntries.reduce(0) { $0 + ($1.category == category ? 1 : 0) }
-    }
-
-    var filteredEntries: [SongCatalogEntry] {
-        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-
-        let filtered = catalogEntries.filter { entry in
-            if let category = selectedCategory, entry.category != category {
-                return false
-            }
-            if let difficulty = selectedDifficulty, entry.difficulty != difficulty {
-                return false
-            }
-            switch keyFilter {
-            case .all:
-                break
-            case .natural:
-                if entry.keySignature.sharps != 0 { return false }
-            case .sharp:
-                if entry.keySignature.sharps <= 0 { return false }
-            case .flat:
-                if entry.keySignature.sharps >= 0 { return false }
-            }
-            if !query.isEmpty {
-                let haystack = [
-                    entry.titleZh,
-                    entry.titleEn,
-                    entry.composer,
-                    entry.composerEn ?? "",
-                    entry.names?.original ?? "",
-                    entry.names?.catalogOpus ?? "",
-                    (entry.names?.popular ?? []).joined(separator: " "),
-                    entry.keySignature.labelZh,
-                    entry.keySignature.labelEn,
-                ].joined(separator: " ").lowercased()
-                if !haystack.contains(query) {
-                    return false
-                }
-            }
-            return true
-        }
-
-        return sortEntries(filtered)
-    }
-
-    var groupedSections: [HomeSectionGroup] {
-        let items = filteredEntries
-        guard !items.isEmpty else { return [] }
-
-        switch groupBy {
-        case .category:
-            var map: [SongCategory: [SongCatalogEntry]] = [:]
-            for item in items {
-                map[item.category, default: []].append(item)
-            }
-            return SongCategory.allCases.compactMap { category in
-                guard let entries = map[category], !entries.isEmpty else { return nil }
-                return HomeSectionGroup(
-                    id: "cat-\(category.rawValue)",
-                    title: categoryTitle(category),
-                    subtitle: categorySubtitle(category),
-                    entries: entries
-                )
-            }
-
-        case .difficulty:
-            var map: [Int: [SongCatalogEntry]] = [:]
-            for item in items {
-                map[item.difficulty, default: []].append(item)
-            }
-            return map.keys.sorted().compactMap { grade in
-                guard let entries = map[grade], !entries.isEmpty else { return nil }
-                return HomeSectionGroup(
-                    id: "diff-\(grade)",
-                    title: isEnglish ? "Grade \(grade)" : "\(grade) 级",
-                    subtitle: difficultySubtitle(grade),
-                    entries: entries
-                )
-            }
-
-        case .key:
-            var map: [String: (sharps: Int, label: String, entries: [SongCatalogEntry])] = [:]
-            for item in items {
-                let label = isEnglish ? item.keySignature.labelEn : item.keySignature.labelZh
-                let groupKey = "\(item.keySignature.sharps)-\(label)"
-                if map[groupKey] == nil {
-                    map[groupKey] = (item.keySignature.sharps, label, [item])
-                } else {
-                    map[groupKey]?.entries.append(item)
-                }
-            }
-            return map.values
-                .sorted { lhs, rhs in
-                    if lhs.sharps != rhs.sharps { return abs(lhs.sharps) < abs(rhs.sharps) }
-                    return lhs.label < rhs.label
-                }
-                .map { bucket in
-                    HomeSectionGroup(
-                        id: "key-\(bucket.sharps)-\(bucket.label)",
-                        title: bucket.label,
-                        subtitle: bucket.sharps == 0
-                            ? (isEnglish ? "No sharps or flats" : "无升降号")
-                            : (bucket.sharps > 0
-                                ? (isEnglish ? "\(bucket.sharps) sharp(s)" : "\(bucket.sharps) 个升号")
-                                : (isEnglish ? "\(-bucket.sharps) flat(s)" : "\(-bucket.sharps) 个降号")),
-                        entries: bucket.entries
-                    )
-                }
-
-        case .artist:
-            var map: [String: [SongCatalogEntry]] = [:]
-            for item in items {
-                let name = item.displayComposer(isEnglish: isEnglish)
-                map[name, default: []].append(item)
-            }
-            return map.keys
-                .sorted { lhs, rhs in
-                    let lc = map[lhs]?.count ?? 0
-                    let rc = map[rhs]?.count ?? 0
-                    if lc != rc { return lc > rc }
-                    return lhs.localizedCompare(rhs) == .orderedAscending
-                }
-                .map { name in
-                    HomeSectionGroup(
-                        id: "artist-\(name)",
-                        title: name,
-                        subtitle: nil,
-                        entries: map[name] ?? []
-                    )
-                }
-        }
+        return cachedCategoryCounts[category] ?? 0
     }
 
     var orderedHomeEntries: [SongCatalogEntry] {
@@ -1086,6 +1063,7 @@ final class AppViewModel: ObservableObject {
 
     func selectSong(_ entry: SongCatalogEntry, seekBeat: Double? = nil, isImportedList: Bool = false) {
         guard loadingSongId == nil else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         let baseList = isImportedList ? importedEntries : orderedHomeEntries
         let queueEntries = baseList.contains(where: { $0.id == entry.id }) ? baseList : [entry]
         let source = currentHomePlaylistSource(isImportedList: isImportedList)
@@ -1118,6 +1096,19 @@ final class AppViewModel: ObservableObject {
                 let definition = SongDefinition(meta: entry, score: score)
                 self.cancelPendingPlaybackTasks()
                 self.wasPlayingBeforeInterruption = false
+                self.playProgressTracker?.dispose(nowSec: CACurrentMediaTime())
+                let songId = entry.id
+                let estDurationSec = (definition.score.totalBeats / max(1.0, definition.meta.bpm)) * 60.0
+                self.playProgressTracker = PlaybackProgressTracker(
+                    songId: songId,
+                    totalDurationSec: estDurationSec
+                ) { [weak self] deltaSec, incrementCount in
+                    self?.commitPlaybackProgress(
+                        for: songId,
+                        deltaSeconds: deltaSec,
+                        incrementCount: incrementCount
+                    )
+                }
 
                 self.playbackEngine.loadSong(definition)
                 self.playbackEngine.applySettings(self.settings)
@@ -1162,11 +1153,6 @@ final class AppViewModel: ObservableObject {
                     }
                 }
                 self.syncNowPlaying()
-
-                let songId = entry.id
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                    self?.incrementPlayCount(for: songId)
-                }
             } catch {
                 guard expectedGen == self.songLoadGeneration else { return }
                 self.loadingSongId = nil
@@ -1227,6 +1213,7 @@ final class AppViewModel: ObservableObject {
             playlistState = result.nextState
             cancelPendingPlaybackTasks()
             wasPlayingBeforeInterruption = false
+            playProgressTracker?.finishCycle(nowSec: CACurrentMediaTime())
             playbackEngine.seek(toBeat: 0)
             PianoAudioEngine.shared.startIfNeeded()
             playbackEngine.setBackgroundMode(isAppInBackground)
@@ -1255,6 +1242,8 @@ final class AppViewModel: ObservableObject {
         songLoadGeneration &+= 1
         cancelPendingPlaybackTasks()
         wasPlayingBeforeInterruption = false
+        playProgressTracker?.dispose(nowSec: CACurrentMediaTime())
+        playProgressTracker = nil
         playbackEngine.stop()
         playbackEngine.setBackgroundMode(false)
         NowPlayingManager.shared.clear()
@@ -1522,49 +1511,35 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    private func sortEntries(_ list: [SongCatalogEntry]) -> [SongCatalogEntry] {
-        switch sortBy {
-        case .popular:
-            return list.sorted { lhs, rhs in
-                let lp = lhs.popularityRank
-                let rp = rhs.popularityRank
-                let lBoost = playCounts[lhs.id] ?? 0
-                let rBoost = playCounts[rhs.id] ?? 0
-                let lScore = Double(lp) - Double(min(lBoost, 20)) * 6.0
-                let rScore = Double(rp) - Double(min(rBoost, 20)) * 6.0
-                if abs(lScore - rScore) > 0.01 { return lScore < rScore }
-                return lhs.displayTitle(isEnglish: isEnglish) < rhs.displayTitle(isEnglish: isEnglish)
-            }
-        case .difficultyAsc:
-            return list.sorted {
-                if $0.difficulty != $1.difficulty { return $0.difficulty < $1.difficulty }
-                return $0.popularityRank < $1.popularityRank
-            }
-        case .difficultyDesc:
-            return list.sorted {
-                if $0.difficulty != $1.difficulty { return $0.difficulty > $1.difficulty }
-                return $0.popularityRank < $1.popularityRank
-            }
-        case .durationAsc:
-            return list.sorted { $0.displayDurationSec < $1.displayDurationSec }
-        case .durationDesc:
-            return list.sorted { $0.displayDurationSec > $1.displayDurationSec }
-        case .bpmDesc:
-            return list.sorted { $0.bpm > $1.bpm }
-        case .title:
-            return list.sorted {
-                $0.displayTitle(isEnglish: isEnglish)
-                    .localizedCompare($1.displayTitle(isEnglish: isEnglish)) == .orderedAscending
-            }
-        }
-    }
+    private func commitPlaybackProgress(
+        for songId: String,
+        deltaSeconds: Double,
+        incrementCount: Bool
+    ) {
+        guard !songId.isEmpty else { return }
+        let safeDelta = (deltaSeconds.isFinite && deltaSeconds > 0) ? deltaSeconds : 0
+        guard safeDelta > 0 || incrementCount else { return }
 
-    private func incrementPlayCount(for songId: String) {
-        playCounts[songId, default: 0] += 1
-        if let encoded = try? JSONEncoder().encode(playCounts) {
-            UserDefaults.standard.set(encoded, forKey: Self.playCountsStorageKey)
+        let now = Date().timeIntervalSince1970
+        if safeDelta > 0 {
+            let nextSeconds = (playSeconds[songId] ?? 0) + safeDelta
+            playSeconds[songId] = (nextSeconds * 100).rounded() / 100
+            if let encodedSecs = try? JSONEncoder().encode(playSeconds) {
+                UserDefaults.standard.set(encodedSecs, forKey: Self.playSecondsStorageKey)
+            }
         }
-        ICloudSyncManager.shared.pushPlayCounts(playCounts)
+        playLastPlayedAt[songId] = now
+        if let encodedLast = try? JSONEncoder().encode(playLastPlayedAt) {
+            UserDefaults.standard.set(encodedLast, forKey: Self.playLastPlayedAtStorageKey)
+        }
+        if incrementCount {
+            playCounts[songId, default: 0] += 1
+            if let encoded = try? JSONEncoder().encode(playCounts) {
+                UserDefaults.standard.set(encoded, forKey: Self.playCountsStorageKey)
+            }
+            ICloudSyncManager.shared.pushPlayCounts(playCounts)
+        }
+        rebuildFilteredCatalog()
     }
 
     private func persistSettings(pushToCloud: Bool = true) {
@@ -1573,46 +1548,6 @@ final class AppViewModel: ObservableObject {
         }
         if pushToCloud {
             ICloudSyncManager.shared.pushSettings(settings)
-        }
-    }
-
-    private func categoryTitle(_ category: SongCategory) -> String {
-        switch category {
-        case .beginner: return isEnglish ? "Beginner" : "启蒙音乐"
-        case .etude: return isEnglish ? "Etudes" : "练习曲"
-        case .classical: return isEnglish ? "Classical" : "古典音乐"
-        case .modern: return isEnglish ? "Modern Piano" : "现代钢琴"
-        case .ost: return isEnglish ? "Soundtracks" : "影视原声"
-        case .pop: return isEnglish ? "Pop" : "流行音乐"
-        }
-    }
-
-    private func categorySubtitle(_ category: SongCategory) -> String {
-        switch category {
-        case .beginner: return isEnglish ? "Simple melodies for learning keys and basic coordination" : "旋律简单好听，适合入门认键与双手配合"
-        case .etude: return isEnglish ? "Beyer, Czerny, Burgmüller, Hanon & Clementi exercises" : "拜厄、车尔尼、布格缪勒、哈农与克莱门蒂经典练习"
-        case .classical: return isEnglish ? "Baroque, Classical, Romantic & Impressionist repertoire" : "巴洛克、古典、浪漫与印象派经典钢琴曲"
-        case .modern: return isEnglish ? "Contemporary solo piano, new age & instrumental favorites" : "当代独奏钢琴、新世纪与轻音乐精选"
-        case .ost: return isEnglish ? "Film, TV, anime & game soundtracks" : "电影、电视剧、动漫与游戏配乐"
-        case .pop: return isEnglish ? "Curated Mandarin & international pop piano songs" : "精选华语与国际流行钢琴改编"
-        }
-    }
-
-    private func difficultySubtitle(_ grade: Int) -> String {
-        if isEnglish {
-            switch grade {
-            case 1...2: return "Starter · Hand position & simple rhythm"
-            case 3...5: return "Early Intermediate · Coordination & phrasing"
-            case 6...8: return "Upper Intermediate · Expressive repertoire"
-            default: return "Concert Level · Virtuoso technique"
-            }
-        } else {
-            switch grade {
-            case 1...2: return "启蒙阶段 · 基础手型与节奏"
-            case 3...5: return "初中级 · 双手配合与分句"
-            case 6...8: return "中高级 · 表现力与完整曲式"
-            default: return "演奏级 · 高难度音乐会技巧"
-            }
         }
     }
 }

@@ -2,7 +2,6 @@ import React, { startTransition, useCallback, useEffect, useMemo, useRef, useSta
 import {
   ArrowLeft,
   BookOpen,
-  Eye,
   Footprints,
   Layers,
   Moon,
@@ -13,7 +12,12 @@ import {
   Volume2,
 } from 'lucide-react';
 import { AppLanguage, getUiText, useAppPreferences } from '../i18n';
-import { formatComposerForLang } from '../data/songMetaEnLoader';
+import {
+  getCachedLocalizedCatalog,
+  resolveLocalizedSongComposer,
+  resolveLocalizedSongTitle,
+  useLocalizedCatalog,
+} from '../data/localizedCatalogLoader';
 import {
   DynamicMarking,
   PlaybackSnapshot,
@@ -26,6 +30,7 @@ import { metronomeAudio } from '../audio/metronomeAudio';
 import { solfegeVoiceAudio } from '../audio/solfegeVoiceAudio';
 import { LeadMelodyNote } from '../utils/leadMelody';
 import { webMediaSession } from '../utils/mediaSessionBridge';
+import { createPlaybackProgressTracker } from '../utils/playHistory';
 import { reportClientEvent } from '../utils/clientErrorLogger';
 import { PianoStage3D } from './PianoStage3D';
 import { SheetMusicView } from './SheetMusicView';
@@ -37,13 +42,14 @@ import { SongInfoDrawer } from './SongInfoDrawer';
 import { PlaylistDrawer } from './PlaylistDrawer';
 import { LyricsSolfegeBar } from './LyricsSolfegeBar';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
+import { LanguageSelector } from './LanguageSelector';
 import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
 import {
-  dynamicToLabelZh,
-  formatKeySignatureBilingual,
-  formatTempoMarkingBilingual,
-  MUSIC_TERM_LABELS,
-  PEDAL_LABELS,
+  dynamicToLabel,
+  formatKeySignature,
+  formatKeySignatureShort,
+  formatTempoMarking,
+  getPedalLabel,
 } from '../utils/musicTheory';
 
 const GITHUB_REPO_URL = 'https://github.com/ypwhs/PianoVis';
@@ -120,13 +126,10 @@ function formatMeasureBeat(
   lang: AppLanguage,
 ): string {
   const displayBeatNum = Math.floor(beatInMeasure * beatUnitFactor) + 1;
-  if (lang === 'en') {
-    return measure === 0
-      ? `Pickup · Beat ${displayBeatNum}`
-      : `Bar ${measure} · Beat ${displayBeatNum}`;
-  }
-  const measureDisplay = measure === 0 ? '弱起' : `第 ${measure} 小节`;
-  return `${measureDisplay} · ${displayBeatNum} 拍`;
+  const vis = getUiText(lang).visualizer;
+  return measure === 0
+    ? vis.pickupBeat(displayBeatNum)
+    : vis.measureBeat(measure, displayBeatNum);
 }
 
 function bindSharedAudio(ctx: AudioContext): void {
@@ -142,7 +145,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   onUpdateSettings,
   playlist,
 }) => {
-  const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
+  const { lang, theme, toggleTheme } = useAppPreferences();
   const t = getUiText(lang);
   const langRef = useRef<AppLanguage>(lang);
   langRef.current = lang;
@@ -306,6 +309,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const lastDynamicLangRef = useRef<AppLanguage>(lang);
   const lastVelocityPctRef = useRef<number>(-1);
   const lastVelocityEmitTsRef = useRef<number>(0);
+  const velocitySmoothedRef = useRef<number>(0);
+  const velocityHoldUntilMsRef = useRef<number>(0);
+  const velocityLastMsRef = useRef<number>(0);
+  const velocityLastWrittenRef = useRef<number>(-1);
 
   const beatUnitFactor = song.timeSignature.denominator === 8 ? 2 : 1;
   const beatUnitFactorRef = useRef(beatUnitFactor);
@@ -313,6 +320,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const syncEffectivePedal = useCallback((next?: PlaybackSnapshot) => {
     const effective = scorePedalRef.current || manualPedalRef.current;
+    const pedalChanged = snapshotRef.current.pedalActive !== effective;
     const snapshot = next ?? snapshotRef.current;
     if (next || snapshot.pedalActive !== effective) {
       snapshotRef.current = snapshot.pedalActive === effective
@@ -320,8 +328,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         : { ...snapshot, pedalActive: effective };
       sceneWakeRef.current?.();
     }
-    pedalBadgeRef.current?.classList.toggle('active', effective);
-    pedalUpdaterRef.current?.(effective);
+    if (!next || pedalChanged) {
+      pedalBadgeRef.current?.classList.toggle('active', effective);
+      pedalUpdaterRef.current?.(effective);
+    }
   }, []);
 
   useEffect(() => {
@@ -397,30 +407,61 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         lastDynamicRef.current = dyn;
         lastDynamicLangRef.current = curLang;
         dynEl.className = `hud-badge hud-badge-dynamic dyn-${dyn}`;
-        const labelZh = dynamicToLabelZh(dyn);
-        dynEl.textContent = curLang === 'en' ? dyn : labelZh;
-        dynEl.title = `${MUSIC_TERM_LABELS.dynamic} · ${labelZh}`;
+        const dynLabel = dynamicToLabel(dyn, curLang);
+        dynEl.textContent = dynLabel;
+        dynEl.title = dynLabel;
       }
     }
 
     const velEl = velocityFillRef.current;
     if (velEl) {
-      const now = performance.now();
-      const notes = next.activeNotes;
-      const isEmpty = notes.length === 0;
-      if (isEmpty || now - lastVelocityEmitTsRef.current >= 100) {
+      if (!next.isPlaying) {
+        velocitySmoothedRef.current = 0;
+        velocityHoldUntilMsRef.current = 0;
+        velocityLastMsRef.current = 0;
+        if (velocityLastWrittenRef.current !== 0) {
+          velocityLastWrittenRef.current = 0;
+          lastVelocityPctRef.current = 0;
+          velEl.style.transform = 'scaleX(0)';
+        }
+      } else {
+        const now = performance.now();
+        const dtSec =
+          velocityLastMsRef.current > 0
+            ? Math.min(0.1, Math.max(0.001, (now - velocityLastMsRef.current) / 1000))
+            : 1 / 60;
+        velocityLastMsRef.current = now;
+
+        const notes = next.activeNotes;
         let peak = 0;
         for (let i = 0; i < notes.length; i++) {
           if (notes[i].velocity > peak) peak = notes[i].velocity;
         }
-        const pct = isEmpty ? 0 : Math.round(Math.min(1, peak) * 100);
+        peak = Math.min(1, Math.max(0, peak));
+
+        let cur = velocitySmoothedRef.current;
+        if (peak >= cur) {
+          cur += (peak - cur) * (1 - Math.exp(-dtSec / 0.07));
+          if (peak > 0.02) {
+            velocityHoldUntilMsRef.current = now + 120;
+          }
+        } else if (now >= velocityHoldUntilMsRef.current) {
+          cur += (peak - cur) * (1 - Math.exp(-dtSec / 0.36));
+        }
+        if (peak === 0 && cur < 0.004) {
+          cur = 0;
+        }
+        velocitySmoothedRef.current = cur;
+
         if (
-          (pct === 0 && lastVelocityPctRef.current !== 0) ||
-          Math.abs(pct - lastVelocityPctRef.current) >= 2
+          (now - lastVelocityEmitTsRef.current >= 32 &&
+            Math.abs(cur - velocityLastWrittenRef.current) >= 0.012) ||
+          (cur === 0 && velocityLastWrittenRef.current !== 0)
         ) {
-          lastVelocityPctRef.current = pct;
+          velocityLastWrittenRef.current = cur;
+          lastVelocityPctRef.current = Math.round(cur * 100);
           lastVelocityEmitTsRef.current = now;
-          velEl.style.transform = `scaleX(${pct / 100})`;
+          velEl.style.transform = `scaleX(${cur.toFixed(3)})`;
         }
       }
     }
@@ -452,6 +493,49 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     scorePedalRef.current = false;
     lastVelocityPctRef.current = -1;
     lastVelocityEmitTsRef.current = 0;
+    velocitySmoothedRef.current = 0;
+    velocityHoldUntilMsRef.current = 0;
+    velocityLastMsRef.current = 0;
+    velocityLastWrittenRef.current = -1;
+
+    let lastMediaLang: AppLanguage | null = null;
+    let cachedMediaTitle = '';
+    let cachedMediaArtist = '';
+    let lastMediaPlaying: boolean | null = null;
+    let lastMediaCanStep: boolean | null = null;
+    let lastMediaDuration = -1;
+    let lastMediaTimeSec = -1;
+    let lastMediaPushMs = -1;
+    const playTracker = createPlaybackProgressTracker(
+      song.id,
+      (song.totalBeats / Math.max(1, song.bpm)) * 60,
+    );
+    const baseMediaHandlers = {
+      onPlay: () => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        const curEngine = engineRef.current;
+        if (!curEngine) return;
+        requestPlayback(curEngine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
+      },
+      onPause: () => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        pendingPlayRef.current = false;
+        engineRef.current?.pause();
+      },
+      onSeekTo: (seconds: number) => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        engineRef.current?.seekTimeSec(seconds);
+      },
+    };
+    const mediaHandlersNoStep = { ...baseMediaHandlers };
+    const mediaHandlersWithStep = {
+      ...baseMediaHandlers,
+      onPrev: () => playlistRef.current?.onPrev(),
+      onNext: () => playlistRef.current?.onNext(),
+    };
 
     const handleSnapshot = (next: PlaybackSnapshot) => {
       // A frozen WebKit clock can keep reporting running without a statechange.
@@ -462,6 +546,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       }
       scorePedalRef.current = next.pedalActive;
       syncEffectivePedal(next);
+      playTracker.tick(next.isPlaying, next.currentTimeSec, next.totalTimeSec, performance.now() / 1000);
 
       // Fast imperative DOM updates (zero React re-renders)
       syncDomFromSnapshot(next);
@@ -493,40 +578,49 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       }
 
       const activeLang = langRef.current;
-      const p = playlistRef.current;
-      webMediaSession.update(
-        {
-          title: activeLang === 'en' ? song.titleEn || song.titleZh : song.titleZh,
-          artist: formatComposerForLang(song.composer, activeLang),
-          album: 'PianoVis',
-          isPlaying: next.isPlaying,
-          currentTimeSec: next.currentTimeSec,
-          totalTimeSec: next.totalTimeSec,
-          canStep: Boolean(p?.canStep),
-        },
-        {
-          onPlay: () => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            const curEngine = engineRef.current;
-            if (!curEngine) return;
-            requestPlayback(curEngine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
+      const canStep = Boolean(playlistRef.current?.canStep);
+      const nowMs = performance.now();
+      const elapsedSec =
+        lastMediaPushMs >= 0 ? Math.max(0, (nowMs - lastMediaPushMs) / 1000) : 0;
+      const expectedTimeSec =
+        lastMediaPlaying && next.isPlaying
+          ? lastMediaTimeSec + elapsedSec
+          : lastMediaTimeSec;
+      const mediaJumped =
+        lastMediaPushMs >= 0 &&
+        (Math.abs(next.currentTimeSec - expectedTimeSec) > 1.2 ||
+          next.currentTimeSec < lastMediaTimeSec - 0.1);
+      const shouldPushMedia =
+        lastMediaPushMs < 0 ||
+        next.isPlaying !== lastMediaPlaying ||
+        activeLang !== lastMediaLang ||
+        canStep !== lastMediaCanStep ||
+        Math.abs(next.totalTimeSec - lastMediaDuration) > 0.05 ||
+        mediaJumped ||
+        (next.isPlaying && nowMs - lastMediaPushMs >= 10000);
+      if (shouldPushMedia) {
+        const cachedLoc = getCachedLocalizedCatalog(activeLang, 'piano');
+        lastMediaLang = activeLang;
+        cachedMediaTitle = resolveLocalizedSongTitle(song, activeLang, cachedLoc);
+        cachedMediaArtist = resolveLocalizedSongComposer(song.id, song.composer, activeLang, cachedLoc);
+        lastMediaPlaying = next.isPlaying;
+        lastMediaCanStep = canStep;
+        lastMediaDuration = next.totalTimeSec;
+        lastMediaTimeSec = next.currentTimeSec;
+        lastMediaPushMs = nowMs;
+        webMediaSession.update(
+          {
+            title: cachedMediaTitle,
+            artist: cachedMediaArtist,
+            album: 'PianoVis',
+            isPlaying: next.isPlaying,
+            currentTimeSec: next.currentTimeSec,
+            totalTimeSec: next.totalTimeSec,
+            canStep,
           },
-          onPause: () => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            pendingPlayRef.current = false;
-            engineRef.current?.pause();
-          },
-          onPrev: p?.canStep ? () => playlistRef.current?.onPrev() : undefined,
-          onNext: p?.canStep ? () => playlistRef.current?.onNext() : undefined,
-          onSeekTo: (seconds) => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            engineRef.current?.seekTimeSec(seconds);
-          },
-        },
-      );
+          canStep ? mediaHandlersWithStep : mediaHandlersNoStep,
+        );
+      }
     };
 
     const unsubSnapshot = engine.subscribe(handleSnapshot);
@@ -647,6 +741,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       solfegeVoiceAudio.stopAll();
       heldKeysRef.current.clear();
       setManualActiveNotes([]);
+      playTracker.dispose(performance.now() / 1000);
       webMediaSession.clear();
     };
   }, [song, clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, syncDomFromSnapshot, syncEffectivePedal, clearManualPedal]);
@@ -1043,13 +1138,13 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     lastDynamicRef.current = null;
     syncDomFromSnapshot(snapshotRef.current);
   }, [lang, syncDomFromSnapshot]);
-  const tempoMarkingBilingual = useMemo(
-    () => formatTempoMarkingBilingual(song.tempoMarking),
-    [song.tempoMarking],
+  const tempoMarkingText = useMemo(
+    () => formatTempoMarking(song.tempoMarking, lang),
+    [song.tempoMarking, lang],
   );
-  const keySignatureBilingual = useMemo(
-    () => formatKeySignatureBilingual(song.keySignature),
-    [song.keySignature],
+  const keySignatureText = useMemo(
+    () => formatKeySignature(song.keySignature, lang),
+    [song.keySignature, lang],
   );
 
   const handleCloseInfo = useCallback(() => {
@@ -1152,16 +1247,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     handleUiUpdateSettings({ showLyricsBar: false });
   }, [handleUiUpdateSettings]);
 
-  const handleShowLyricsBar = useCallback(() => {
-    handleUiUpdateSettings({ showLyricsBar: true });
-  }, [handleUiUpdateSettings]);
-
-  const displaySongTitle = lang === 'en' ? song.titleEn || song.titleZh : song.titleZh;
-  const displayComposer = formatComposerForLang(song.composer, lang);
-  const keyBadgeText = lang === 'en' ? song.keySignature.labelEn : song.keySignature.labelZh;
+  const localizedCatalog = useLocalizedCatalog(lang, 'piano');
+  const displaySongTitle = resolveLocalizedSongTitle(song, lang, localizedCatalog);
+  const displayComposer = resolveLocalizedSongComposer(song.id, song.composer, lang, localizedCatalog);
+  const keyBadgeText = formatKeySignatureShort(song.keySignature, lang);
   const initialDynamic = initialSnapshot.currentDynamic;
-  const dynamicBadgeText =
-    lang === 'en' ? initialDynamic : dynamicToLabelZh(initialDynamic);
+  const dynamicBadgeText = dynamicToLabel(initialDynamic, lang);
 
   return (
     <div className="visualizer-page">
@@ -1201,42 +1292,42 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         </div>
 
         {/* Piano Standard Metadata Badges */}
-        <div className="hud-badges" aria-label={lang === 'en' ? 'Music theory status' : '乐曲乐理与演奏状态'}>
+        <div className="hud-badges" aria-label={t.visualizer.musicTheoryAria}>
           <span
             className="hud-badge hud-badge-key"
-            title={`${MUSIC_TERM_LABELS.keySignature} · ${keySignatureBilingual}`}
+            title={`${t.songInfoDrawer.keyLabel} · ${keySignatureText}`}
           >
-            {lang === 'en' ? 'Key' : '调号'} <strong>{keyBadgeText}</strong>
+            {t.visualizer.keyShort} <strong>{keyBadgeText}</strong>
           </span>
           <span
             className="hud-badge hud-badge-time"
-            title={MUSIC_TERM_LABELS.timeSignature}
+            title={t.songInfoDrawer.timeLabel}
           >
-            {lang === 'en' ? 'Time' : '拍号'}{' '}
+            {t.visualizer.timeShort}{' '}
             <strong>
               {song.timeSignature.numerator}/{song.timeSignature.denominator}
             </strong>
           </span>
           <span
             className="hud-badge hud-badge-tempo"
-            title={`${MUSIC_TERM_LABELS.tempo} · ${MUSIC_TERM_LABELS.bpm} · ${tempoMarkingBilingual}`}
+            title={`${t.songInfoDrawer.tempoLabel} · ${tempoMarkingText}`}
           >
             <strong>{uiState.effectiveBpm}</strong> BPM
             <span className="hud-tempo-marking">
-              {' '}· {lang === 'en' ? song.tempoMarking : tempoMarkingBilingual}
+              {' '}· {tempoMarkingText}
             </span>
           </span>
           <span
             ref={measureBadgeRef}
             className="hud-badge hud-badge-measure"
-            title={`${MUSIC_TERM_LABELS.measure} · ${MUSIC_TERM_LABELS.beat}`}
+            title={t.visualizer.rhythmStatusAria}
           >
             {initialMeasureText}
           </span>
           <span
             ref={dynamicBadgeRef}
             className={`hud-badge hud-badge-dynamic dyn-${initialDynamic}`}
-            title={`${MUSIC_TERM_LABELS.dynamic} · ${dynamicToLabelZh(initialDynamic)}`}
+            title={dynamicBadgeText}
           >
             {dynamicBadgeText}
           </span>
@@ -1244,21 +1335,17 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             <span
               ref={pedalBadgeRef}
               className="hud-badge hud-badge-pedal"
-              title={
-                lang === 'en'
-                  ? 'Sustain Pedal (hold Shift)'
-                  : `${PEDAL_LABELS.sustain.bilingual}（可按住 Shift 手动踩下）`
-              }
+              title={t.visualizer.sustainTitleWithShift}
             >
               <Footprints size={13} />
-              {lang === 'en' ? 'Sustain' : PEDAL_LABELS.sustain.shortBilingual}
+              {getPedalLabel('sustain', lang)}
             </span>
           )}
         </div>
 
         {/* Right: Mode Toggle, FPS, Language, Theme, GitHub & Settings */}
         <div className="hud-right">
-          <div className="mode-toggle" role="tablist" aria-label={lang === 'en' ? 'View mode' : '可视化模式切换'}>
+          <div className="mode-toggle" role="tablist" aria-label={t.visualizer.viewModeAria}>
             <button
               type="button"
               role="tab"
@@ -1283,15 +1370,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
           <FpsMonitorBadge />
 
-          <button
-            type="button"
-            className="btn-icon hud-pref-btn"
-            onClick={toggleLang}
-            title={t.common.langToggleTitle}
-            aria-label={t.common.langToggleTitle}
-          >
-            {t.common.langSwitchLabel}
-          </button>
+          <LanguageSelector variant="hud" />
 
           <button
             type="button"
@@ -1329,7 +1408,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       {/* Main Concert Stage */}
       <main className="stage-workspace">
         {settings.mode === 'sheet' && (
-          <section className="stage-sheet-pane" aria-label="五线谱视图">
+          <section className="stage-sheet-pane" aria-label={t.visualizer.modeSheet}>
             <SheetMusicView
               song={sheetDisplaySong}
               snapshot={sheetSnapshot}
@@ -1342,7 +1421,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
           </section>
         )}
 
-        <section className="stage-3d-pane" aria-label="3D 钢琴舞台">
+        <section className="stage-3d-pane" aria-label={t.visualizer.stageAriaPiano}>
           {(needsAudioUnlock || (settings.mode === 'waterfall' && settings.showLyricsBar)) && (
             <div className="stage-top-center-stack">
               {needsAudioUnlock && (
@@ -1390,7 +1469,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                   </div>
                   {settings.showDynamics && (
                     <div className="velocity-meter">
-                      <span>{lang === 'en' ? 'Velocity' : '触键力度'}</span>
+                      <span>{t.visualizer.velocityLabel}</span>
                       <div className="velocity-track">
                         <div
                           ref={velocityFillRef}
@@ -1403,29 +1482,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
                 </div>
               )}
 
-              {settings.mode === 'waterfall' && !settings.showLyricsBar && (
-                <button
-                  type="button"
-                  className="stage-restore-bar-btn"
-                  onClick={handleShowLyricsBar}
-                  title={t.lyricsBar.showBarBtn}
-                  aria-label={t.lyricsBar.showBarBtn}
-                >
-                  <Eye size={13} />
-                  <span>{t.lyricsBar.showBarBtn}</span>
-                </button>
-              )}
-
               {cameraAdjusted && (
                 <button
                   type="button"
                   className="btn-reset-camera"
                   onClick={handleResetCamera}
-                  title={
-                    lang === 'en'
-                      ? 'Reset to default preset view (or double-click canvas)'
-                      : '恢复当前预设默认视角（也可双击空白处或再点下方视角预设）'
-                  }
+                  title={t.common.resetView}
                   aria-label={t.common.resetView}
                 >
                   <RotateCcw size={12} />

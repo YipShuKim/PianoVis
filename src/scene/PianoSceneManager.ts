@@ -190,6 +190,7 @@ export class PianoSceneManager {
   private targetLookAt = new THREE.Vector3(-0.3, 0.3, -1.75);
   private cameraInitialized = false;
   private keyLightBaseIntensity = 2.25;
+  private smoothedKeyLightIntensity = 2.45;
   private lastFlushedKeyLightIntensity = -1;
   private currentTheme: 'dark' | 'light' = 'dark';
 
@@ -235,12 +236,13 @@ export class PianoSceneManager {
     this.container = container;
     this.callbacks = callbacks;
 
-    // Renderer (disable unused stencil buffer & cap DPR conservatively for stable high FPS)
+    // Renderer (disable unused stencil buffer & request high-performance GPU; let Three.js
+    // create the native WebGL2 context since ANGLE D3D11 stalls swapchain presentation on alpha:false)
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: false,
       stencil: false,
-      powerPreference: 'default',
+      powerPreference: 'high-performance',
     });
     const rect = container.getBoundingClientRect();
     const initW = Math.max(1, Math.floor(rect.width || window.innerWidth));
@@ -251,7 +253,7 @@ export class PianoSceneManager {
     this.lastDpr = initDpr;
     this.renderer.setPixelRatio(initDpr);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.22;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = false;
     this.renderer.domElement.style.display = 'block';
@@ -262,18 +264,18 @@ export class PianoSceneManager {
     this.renderer.setSize(initW, initH, false);
     container.appendChild(this.renderer.domElement);
 
-    // Scene & deep midnight concert hall atmosphere (clear contour separation for satin ebony chassis)
+    // Scene & bright shadowless concert hall backdrop (aligned with iOS clarity, no dark fog)
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x090c14);
-    this.scene.fog = new THREE.FogExp2(0x090c14, 0.017);
+    this.scene.fog = null;
 
     // Camera
     this.camera = new THREE.PerspectiveCamera(38, initW / initH, 0.1, 80);
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
 
-    // Lean 3-light concert-hall rig sculpting piano cheeks, fallboard, keyslip & translucent hands
-    this.hemiLight = new THREE.HemisphereLight(0xd4e3f8, 0x3e352a, 1.18);
+    // Lean bright 3-light shadowless rig matching iOS clarity with subtle sculptural contours
+    this.hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x7a7f90, 1.55);
     this.hemiLight.matrixAutoUpdate = false;
     this.hemiLight.updateMatrix();
     this.hemiLight.updateMatrixWorld(true);
@@ -281,8 +283,9 @@ export class PianoSceneManager {
     this.scene.add(this.hemiLight);
 
     // Warm overhead/front concert key light (also pulses subtly with active note density)
-    this.keyLightBaseIntensity = 2.45;
-    this.keyLight = new THREE.DirectionalLight(0xfff3dc, this.keyLightBaseIntensity);
+    this.keyLightBaseIntensity = 2.55;
+    this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
+    this.keyLight = new THREE.DirectionalLight(0xfff4e0, this.keyLightBaseIntensity);
     this.keyLight.position.set(1.8, 9.2, 6.8);
     this.keyLight.castShadow = false;
     this.keyLight.matrixAutoUpdate = false;
@@ -292,7 +295,7 @@ export class PianoSceneManager {
     this.scene.add(this.keyLight);
 
     // Crisp silver-sapphire rim light carving out cheek blocks, fallboard crest & glass hand contours
-    this.rimLight = new THREE.DirectionalLight(0x93c5fd, 1.58);
+    this.rimLight = new THREE.DirectionalLight(0xbcd8ff, 1.45);
     this.rimLight.position.set(-5.0, 5.6, -7.0);
     this.rimLight.matrixAutoUpdate = false;
     this.rimLight.updateMatrix();
@@ -606,36 +609,33 @@ export class PianoSceneManager {
     this.currentTheme = theme;
 
     const bg = this.scene.background as THREE.Color;
-    const fog = this.scene.fog as THREE.FogExp2;
 
     if (theme === 'light') {
       bg.setHex(0xe6eaf2);
-      fog.color.setHex(0xe6eaf2);
-      fog.density = 0.013;
       this.hemiLight.color.setHex(0xffffff);
-      this.hemiLight.groundColor.setHex(0xcbd5e1);
-      this.hemiLight.intensity = 1.32;
-      this.keyLight.color.setHex(0xfff8eb);
-      this.keyLightBaseIntensity = 2.25;
+      this.hemiLight.groundColor.setHex(0xdbe2ec);
+      this.hemiLight.intensity = 1.52;
+      this.keyLight.color.setHex(0xfff9ee);
+      this.keyLightBaseIntensity = 2.35;
+      this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
       this.keyLight.intensity = this.keyLightBaseIntensity;
       this.lastFlushedKeyLightIntensity = this.keyLightBaseIntensity;
-      this.rimLight.color.setHex(0xdbeafe);
-      this.rimLight.intensity = 1.38;
-      this.renderer.toneMappingExposure = 1.08;
+      this.rimLight.color.setHex(0xe0edff);
+      this.rimLight.intensity = 1.25;
+      this.renderer.toneMappingExposure = 1.12;
     } else {
       bg.setHex(0x090c14);
-      fog.color.setHex(0x090c14);
-      fog.density = 0.017;
-      this.hemiLight.color.setHex(0xd4e3f8);
-      this.hemiLight.groundColor.setHex(0x3e352a);
-      this.hemiLight.intensity = 1.18;
-      this.keyLight.color.setHex(0xfff3dc);
-      this.keyLightBaseIntensity = 2.45;
+      this.hemiLight.color.setHex(0xeef5ff);
+      this.hemiLight.groundColor.setHex(0x7a7f90);
+      this.hemiLight.intensity = 1.55;
+      this.keyLight.color.setHex(0xfff4e0);
+      this.keyLightBaseIntensity = 2.55;
+      this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
       this.keyLight.intensity = this.keyLightBaseIntensity;
       this.lastFlushedKeyLightIntensity = this.keyLightBaseIntensity;
-      this.rimLight.color.setHex(0x93c5fd);
-      this.rimLight.intensity = 1.58;
-      this.renderer.toneMappingExposure = 1.16;
+      this.rimLight.color.setHex(0xbcd8ff);
+      this.rimLight.intensity = 1.45;
+      this.renderer.toneMappingExposure = 1.22;
     }
 
     this.keyboard.setTheme(theme);
@@ -1202,19 +1202,10 @@ export class PianoSceneManager {
         this.resolvedTwoHand,
       );
 
-      // 2. Update 3D waterfall notes runway
-      const waterfallAnimating = this.waterfall.update(
-        dt,
-        snap,
-        snap.displaySong,
-        settings,
-        this.resolvedTwoHand,
-      );
-
-      // 3. Update articulated translucent hands (after keyboard so key dip syncs 1:1)
+      // 2. Update articulated translucent hands (after keyboard so key dip syncs 1:1)
       this.hands.update(dt, snap, settings, this.keyboard, song.keySignature, this.resolvedTwoHand);
 
-      // 4. Smart smooth camera framing lerp + damped user offsets (skip when settled)
+      // 3. Smart smooth camera framing lerp + damped user offsets (skip when settled)
       const userRate = 1 - Math.exp(-dt / 0.09);
       let userMoving = false;
       if (Math.abs(this.targetUserZoom - this.currentUserZoom) > 1e-4) {
@@ -1291,19 +1282,30 @@ export class PianoSceneManager {
         }
       }
 
-      // Subtle dynamic key-light warmth pulse based on active note density (dirty-guarded)
+      // 4. Cull distant notes only after the camera settles. Keep the full runway
+      // during orbit, preset changes and paused inspection.
+      const settledView = isPlaying && this.cameraSettled ? this.camera : undefined;
+      const waterfallAnimating = this.waterfall.update(
+        dt, snap, snap.displaySong, settings, this.resolvedTwoHand, settledView,
+      );
+
+      // Even sub-0.0001 steps must accumulate at high refresh rates or paused frames never settle.
       const targetIntensity =
         this.keyLightBaseIntensity - 0.16 + Math.min(0.46, playback.activeNotes.length * 0.08);
-      const diff = targetIntensity - this.keyLight.intensity;
+      const diff = targetIntensity - this.smoothedKeyLightIntensity;
       let keyLightAnimating = false;
-      let nextIntensity = targetIntensity;
       if (Math.abs(diff) > 0.002) {
-        nextIntensity = this.keyLight.intensity + diff * (1 - Math.exp(-dt / 0.14));
+        this.smoothedKeyLightIntensity += diff * (1 - Math.exp(-dt / 0.14));
         keyLightAnimating = true;
+      } else {
+        this.smoothedKeyLightIntensity = targetIntensity;
       }
-      if (Math.abs(nextIntensity - this.lastFlushedKeyLightIntensity) > 1e-4) {
-        this.keyLight.intensity = nextIntensity;
-        this.lastFlushedKeyLightIntensity = nextIntensity;
+      if (
+        Math.abs(this.smoothedKeyLightIntensity - this.lastFlushedKeyLightIntensity) > 0.008 ||
+        (!keyLightAnimating && this.smoothedKeyLightIntensity !== this.lastFlushedKeyLightIntensity)
+      ) {
+        this.keyLight.intensity = this.smoothedKeyLightIntensity;
+        this.lastFlushedKeyLightIntensity = this.smoothedKeyLightIntensity;
       }
 
       const handsAnimating = this.areHandsStillAnimating(settings);

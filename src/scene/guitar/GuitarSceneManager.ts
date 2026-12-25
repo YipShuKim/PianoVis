@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { PlaybackSnapshot } from '../../types/piano';
 import type {
   GuitarCameraPreset,
@@ -46,17 +45,11 @@ export class GuitarSceneManager {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
-  private readonly pmremGenerator: THREE.PMREMGenerator;
-  private readonly envRT: THREE.WebGLRenderTarget;
 
   private readonly instrumentRoot = new THREE.Group();
   private readonly guitar: GuitarGeometry3D;
   private readonly fretboard: GuitarFretboard3D;
   private readonly hands: GuitarHands3D;
-
-  private readonly stageMesh: THREE.Mesh;
-  private readonly stageGeo: THREE.PlaneGeometry;
-  private readonly stageMat: THREE.ShadowMaterial;
 
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly keyLight: THREE.DirectionalLight;
@@ -169,12 +162,9 @@ export class GuitarSceneManager {
 
     this.renderer.setPixelRatio(initDpr);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.20;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -185,63 +175,38 @@ export class GuitarSceneManager {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0a0d16);
-    this.scene.fog = new THREE.FogExp2(0x0a0d16, 0.024);
-
-    this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    const roomEnv = new RoomEnvironment();
-    this.envRT = this.pmremGenerator.fromScene(roomEnv, 0.04);
-    roomEnv.dispose();
-    this.scene.environment = this.envRT.texture;
+    this.scene.fog = null;
 
     this.camera = new THREE.PerspectiveCamera(this.baseFov, initW / initH, 0.08, 180);
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
 
-    // Studio concert lighting rig
-    this.hemiLight = new THREE.HemisphereLight(0xe6efff, 0x3b2a1c, 0.88);
+    // Bright shadowless concert lighting rig matching iOS clarity
+    this.hemiLight = new THREE.HemisphereLight(0xf0f6ff, 0x7c746c, 1.48);
     this.scene.add(this.hemiLight);
 
+    this.keyLightBaseIntensity = 2.45;
     this.keyLight = new THREE.DirectionalLight(0xfff3dc, this.keyLightBaseIntensity);
     this.keyLight.position.set(-2.8, 7.8, 4.8);
-    this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(512, 512);
-    this.keyLight.shadow.camera.near = 2.0;
-    this.keyLight.shadow.camera.far = 16.0;
-    this.keyLight.shadow.camera.left = -3.8;
-    this.keyLight.shadow.camera.right = 3.8;
-    this.keyLight.shadow.camera.top = 3.8;
-    this.keyLight.shadow.camera.bottom = -3.8;
-    this.keyLight.shadow.bias = -0.0006;
+    this.keyLight.castShadow = false;
     this.scene.add(this.keyLight);
 
-    this.rimLight = new THREE.DirectionalLight(0x93c5fd, 1.28);
+    this.rimLight = new THREE.DirectionalLight(0xbcd8ff, 1.28);
     this.rimLight.position.set(4.8, 4.4, -4.8);
     this.scene.add(this.rimLight);
 
-    this.fillLight = new THREE.DirectionalLight(0xfde68a, 0.58);
+    this.fillLight = new THREE.DirectionalLight(0xfef3c7, 0.78);
     this.fillLight.position.set(3.4, 2.8, 4.0);
     this.scene.add(this.fillLight);
-
-    // Transparent shadow-only catcher tightly fitted to the projected keyLight shadow bounds
-    // (x in [-1.75, 3.85], z in [-6.40, 2.80] at y = -2.4) with renderOrder = 2 for Early-Z rejection.
-    this.stageGeo = new THREE.PlaneGeometry(5.6, 9.2);
-    this.stageGeo.rotateX(-Math.PI / 2);
-    this.stageMat = new THREE.ShadowMaterial({
-      color: 0x000000,
-      opacity: 0.14,
-      depthWrite: false,
-    });
-    this.stageMesh = new THREE.Mesh(this.stageGeo, this.stageMat);
-    this.stageMesh.position.set(1.05, -2.4, -1.80);
-    this.stageMesh.receiveShadow = true;
-    this.stageMesh.renderOrder = 2;
-    this.scene.add(this.stageMesh);
 
     const maxAnisotropy = Math.min(
       4,
       Math.max(1, this.renderer.capabilities.getMaxAnisotropy() || 4),
     );
-    const onModelLoaded = () => this.markShadowDirty();
+    const onModelLoaded = () => {
+      this.forceNextFrame = true;
+      this.requestRender();
+    };
 
     this.instrumentRoot.name = 'GuitarInstrumentRoot';
     this.instrumentRoot.position.set(0, 0.42, 0);
@@ -306,7 +271,8 @@ export class GuitarSceneManager {
       this.cameraSettled = false;
       this.lastFrameTime = performance.now();
       this.callbacks.onContextRestored?.();
-      this.markShadowDirty();
+      this.forceNextFrame = true;
+      this.requestRender();
     };
 
     dom.addEventListener('pointerdown', this.boundPointerDown);
@@ -334,12 +300,6 @@ export class GuitarSceneManager {
     broadcastRenderActivity(active);
   }
 
-  private markShadowDirty(): void {
-    this.renderer.shadowMap.needsUpdate = true;
-    this.forceNextFrame = true;
-    this.requestRender();
-  }
-
   private computeTargetDpr(width: number, height: number): number {
     const nativeDpr = Math.min(window.devicePixelRatio || 1, GuitarSceneManager.MAX_DPR);
     const area = Math.max(1, width * height);
@@ -362,7 +322,8 @@ export class GuitarSceneManager {
     this.renderer.setSize(width, height, false);
     this.cameraTargetDirty = true;
     this.cameraSettled = false;
-    this.markShadowDirty();
+    this.forceNextFrame = true;
+    this.requestRender();
   }
 
   private cancelScheduledFrame(): void {
@@ -402,38 +363,31 @@ export class GuitarSceneManager {
     this.currentTheme = theme;
 
     const bg = this.scene.background as THREE.Color;
-    const fog = this.scene.fog as THREE.FogExp2;
 
     if (theme === 'light') {
       bg.setHex(0xe9edf5);
-      fog.color.setHex(0xe9edf5);
-      fog.density = 0.020;
-      this.stageMat.opacity = 0.08;
       this.hemiLight.color.setHex(0xffffff);
-      this.hemiLight.groundColor.setHex(0xcbd5e1);
-      this.hemiLight.intensity = 1.15;
-      this.keyLightBaseIntensity = 2.02;
+      this.hemiLight.groundColor.setHex(0xdbe2ec);
+      this.hemiLight.intensity = 1.50;
+      this.keyLightBaseIntensity = 2.20;
       this.keyLight.color.setHex(0xfff9ee);
       this.keyLight.intensity = this.keyLightBaseIntensity;
-      this.rimLight.color.setHex(0xdbeafe);
-      this.rimLight.intensity = 1.02;
-      this.fillLight.intensity = 0.44;
-      this.renderer.toneMappingExposure = 1.02;
+      this.rimLight.color.setHex(0xe0edff);
+      this.rimLight.intensity = 1.08;
+      this.fillLight.intensity = 0.58;
+      this.renderer.toneMappingExposure = 1.10;
     } else {
       bg.setHex(0x0a0d16);
-      fog.color.setHex(0x0a0d16);
-      fog.density = 0.026;
-      this.stageMat.opacity = 0.14;
-      this.hemiLight.color.setHex(0xe6efff);
-      this.hemiLight.groundColor.setHex(0x3b2a1c);
-      this.hemiLight.intensity = 0.88;
-      this.keyLightBaseIntensity = 2.25;
+      this.hemiLight.color.setHex(0xf0f6ff);
+      this.hemiLight.groundColor.setHex(0x7c746c);
+      this.hemiLight.intensity = 1.48;
+      this.keyLightBaseIntensity = 2.45;
       this.keyLight.color.setHex(0xfff3dc);
       this.keyLight.intensity = this.keyLightBaseIntensity;
-      this.rimLight.color.setHex(0x93c5fd);
+      this.rimLight.color.setHex(0xbcd8ff);
       this.rimLight.intensity = 1.28;
-      this.fillLight.intensity = 0.58;
-      this.renderer.toneMappingExposure = 1.08;
+      this.fillLight.intensity = 0.78;
+      this.renderer.toneMappingExposure = 1.20;
     }
 
     this.guitar.setTheme(theme);
@@ -1148,11 +1102,6 @@ export class GuitarSceneManager {
     if (typeof window !== 'undefined') {
       delete (window as unknown as Record<string, unknown>).__GUITAR_HANDS_AUDIT__;
     }
-    this.stageGeo.dispose();
-    this.stageMat.dispose();
-    this.scene.environment = null;
-    this.envRT.dispose();
-    this.pmremGenerator.dispose();
     this.scene.clear();
 
     this.latestSnapshot = null;

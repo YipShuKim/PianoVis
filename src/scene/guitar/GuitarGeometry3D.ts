@@ -5,6 +5,7 @@ import {
   getCachedGuitarModelTemplate,
   isSharedGuitarResource,
 } from '../../utils/guitarModelCache';
+import { convertStandardToBrightPhong } from '../shared/brightPhongMaterial';
 
 /** Open guitar string MIDI pitches: E2(40), A2(45), D3(50), G3(55), B3(59), E4(64). */
 export const GUITAR_OPEN_MIDI: readonly [number, number, number, number, number, number] = [
@@ -192,7 +193,7 @@ export class GuitarGeometry3D {
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly glbRoot = new THREE.Group();
-  private readonly glbMaterials: THREE.MeshStandardMaterial[] = [];
+  private readonly glbMaterials: THREE.MeshPhongMaterial[] = [];
   private disposed = false;
 
   constructor(maxAnisotropy = 4, onLoaded?: () => void) {
@@ -245,27 +246,17 @@ export class GuitarGeometry3D {
 
         model.traverse((node) => {
           if (!(node instanceof THREE.Mesh)) return;
-          const isThinPart = /string|object_18|object_20/i.test(
-            `${node.name} ${node.parent?.name ?? ''}`,
-          );
-          node.castShadow = !isThinPart;
+          node.castShadow = false;
           node.receiveShadow = false;
 
-          const mats = Array.isArray(node.material) ? node.material : [node.material];
-          for (const mat of mats) {
-            if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+          const isArray = Array.isArray(node.material);
+          const mats: THREE.Material[] = isArray ? (node.material as THREE.Material[]) : [node.material as THREE.Material];
+          const replaced = mats.map((mat: THREE.Material) => {
+            if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
             const matName = (mat.name || '').toLowerCase();
             // Enable hardware backface culling on all solid/closed guitar parts (90.5% of triangles);
             // keep DoubleSide only on body2 (ribs) & body3 (back plate) visible inside the soundhole cavity.
             const needsDoubleSide = matName === 'body2' || matName === 'body3';
-            mat.side = needsDoubleSide ? THREE.DoubleSide : THREE.FrontSide;
-            if (matName.includes('tuning') || matName.includes('fret') || matName.includes('string')) {
-              mat.envMapIntensity = 1.4;
-            } else if (matName.includes('body1') || matName.includes('pattern')) {
-              mat.envMapIntensity = 0.95;
-            } else {
-              mat.envMapIntensity = 1.05;
-            }
             if (mat.map && mat.map.anisotropy < maxAnisotropy) {
               mat.map.anisotropy = maxAnisotropy;
               mat.map.needsUpdate = true;
@@ -273,12 +264,17 @@ export class GuitarGeometry3D {
             if (mat.normalMap && mat.normalMap.anisotropy < maxAnisotropy) {
               mat.normalMap.anisotropy = maxAnisotropy;
             }
-            if (mat.roughnessMap && mat.roughnessMap.anisotropy < maxAnisotropy) {
-              mat.roughnessMap.anisotropy = maxAnisotropy;
+            const metalBoost = /tuning|fret|string/.test(matName);
+            const phong = convertStandardToBrightPhong(mat, { metalBoost });
+            phong.side = needsDoubleSide ? THREE.DoubleSide : THREE.FrontSide;
+            if (!isSharedGuitarResource(mat)) {
+              mat.dispose();
             }
-            mat.needsUpdate = true;
-            this.glbMaterials.push(mat);
-          }
+            this.materials.push(phong);
+            this.glbMaterials.push(phong);
+            return phong;
+          });
+          node.material = isArray ? replaced : replaced[0];
         });
 
         this.glbRoot.add(model);
@@ -293,10 +289,22 @@ export class GuitarGeometry3D {
 
   private buildFallbackSilhouette(): void {
     const spruceMat = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xd0a268, roughness: 0.42, metalness: 0.04 }),
+      new THREE.MeshPhongMaterial({
+        color: 0xd0a268,
+        specular: 0x6b5a44,
+        shininess: 72,
+        emissive: 0x2b1e10,
+        emissiveIntensity: 0.2,
+      }),
     );
     const ebonyMat = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x1a1715, roughness: 0.38, metalness: 0.06 }),
+      new THREE.MeshPhongMaterial({
+        color: 0x1a1715,
+        specular: 0x555c6b,
+        shininess: 76,
+        emissive: 0x181c26,
+        emissiveIntensity: 0.35,
+      }),
     );
     const body = new THREE.Mesh(
       this.trackGeo(new THREE.BoxGeometry(2.1, 0.56, 2.8)),
@@ -312,13 +320,14 @@ export class GuitarGeometry3D {
   }
 
   public setTheme(theme: 'dark' | 'light'): void {
-    const baseEnv = theme === 'light' ? 0.85 : 1.12;
+    const baseEmissive = theme === 'light' ? 0.06 : 0.1;
     for (const mat of this.glbMaterials) {
+      if (mat.emissiveMap) continue;
       const name = (mat.name || '').toLowerCase();
       if (name.includes('tuning') || name.includes('fret') || name.includes('string')) {
-        mat.envMapIntensity = baseEnv * 1.25;
+        mat.emissiveIntensity = theme === 'light' ? 0.18 : 0.24;
       } else {
-        mat.envMapIntensity = baseEnv;
+        mat.emissiveIntensity = baseEmissive;
       }
     }
   }

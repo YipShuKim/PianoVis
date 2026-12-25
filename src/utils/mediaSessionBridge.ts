@@ -169,7 +169,7 @@ function getDefaultKeepaliveAudio(): AudioElementLike | null {
   }
   if (!cachedSilentWavUrl) {
     try {
-      const wav = buildSilentWavBytes(1, 8000);
+      const wav = buildSilentWavBytes(10, 8000);
       const copy = new Uint8Array(wav.byteLength);
       copy.set(wav);
       const blob = new Blob([copy.buffer], { type: 'audio/wav' });
@@ -220,6 +220,7 @@ export function createMediaSessionController(env?: MediaSessionControllerEnv) {
   let lastDurationSec = -1;
   let keepaliveAudio: AudioElementLike | null = null;
   let keepaliveInitialized = false;
+  let keepalivePlaying = false;
   let latestPositionSec = 0;
   let latestDurationSec = 0;
   let boundHasPrev = false;
@@ -240,21 +241,38 @@ export function createMediaSessionController(env?: MediaSessionControllerEnv) {
   };
 
   const syncKeepaliveAudio = (isPlaying: boolean): void => {
+    if (!isPlaying) {
+      if (keepaliveAudio && keepalivePlaying) {
+        keepalivePlaying = false;
+        try {
+          keepaliveAudio.pause();
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
     if (!keepaliveInitialized) {
       keepaliveInitialized = true;
       keepaliveAudio = createKeepaliveAudio();
     }
     if (!keepaliveAudio) return;
+    if (
+      keepalivePlaying &&
+      (keepaliveAudio as { paused?: boolean }).paused !== true
+    ) {
+      return;
+    }
     try {
-      if (isPlaying) {
-        const result = keepaliveAudio.play();
-        if (result && typeof (result as Promise<unknown>).catch === 'function') {
-          (result as Promise<unknown>).catch(() => {});
-        }
-      } else {
-        keepaliveAudio.pause();
+      keepalivePlaying = true;
+      const result = keepaliveAudio.play();
+      if (result && typeof (result as Promise<unknown>).catch === 'function') {
+        (result as Promise<unknown>).catch(() => {
+          keepalivePlaying = false;
+        });
       }
     } catch {
+      keepalivePlaying = false;
       // Ignore autoplay rejections when not triggered by a user gesture
     }
   };
@@ -385,8 +403,15 @@ export function createMediaSessionController(env?: MediaSessionControllerEnv) {
         if (clamped) {
           const tNow = nowMs();
           const durationChanged = Math.abs(clamped.duration - lastDurationSec) > 0.05;
-          const jumped = Math.abs(clamped.position - lastPositionSec) > 1.2;
-          const elapsedDue = lastPositionPushMs < 0 || tNow - lastPositionPushMs >= 1000;
+          const elapsedSec =
+            lastPositionPushMs >= 0 ? Math.max(0, (tNow - lastPositionPushMs) / 1000) : 0;
+          const expectedPos =
+            lastPositionSec >= 0 && payload.isPlaying && !stateChanged
+              ? lastPositionSec + elapsedSec
+              : lastPositionSec;
+          const jumped =
+            lastPositionSec >= 0 && Math.abs(clamped.position - expectedPos) > 1.2;
+          const elapsedDue = lastPositionPushMs < 0 || tNow - lastPositionPushMs >= 10000;
           if (stateChanged || durationChanged || jumped || elapsedDue) {
             lastPositionPushMs = tNow;
             lastPositionSec = clamped.position;
@@ -414,6 +439,7 @@ export function createMediaSessionController(env?: MediaSessionControllerEnv) {
       boundHasPrev = false;
       boundHasNext = false;
       boundHasSeek = false;
+      keepalivePlaying = false;
 
       if (keepaliveAudio) {
         try {

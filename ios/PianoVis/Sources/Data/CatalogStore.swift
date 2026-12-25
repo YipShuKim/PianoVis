@@ -197,7 +197,8 @@ public final class CatalogStore: ObservableObject {
         composer: String? = nil,
         sort: CatalogSortOrder = .popular,
         isEnglish: Bool = false,
-        playCounts: [String: Int] = [:]
+        playCounts: [String: Int] = [:],
+        playSeconds: [String: Double] = [:]
     ) -> [SongCatalogEntry] {
         loadIfNeeded()
         let queryTerms = searchText
@@ -236,10 +237,18 @@ public final class CatalogStore: ObservableObject {
         switch sort {
         case .popular:
             return filtered.sorted { lhs, rhs in
-                if lhs.popularityRank != rhs.popularityRank {
-                    return lhs.popularityRank < rhs.popularityRank
-                }
-                return lhs.id < rhs.id
+                let leftPlays = playCounts[lhs.id] ?? 0
+                let rightPlays = playCounts[rhs.id] ?? 0
+                let leftSecs = playSeconds[lhs.id] ?? 0
+                let rightSecs = playSeconds[rhs.id] ?? 0
+                let effDiff = CatalogOrdering.effectivePopularity(for: rhs, playCount: rightPlays, playedSeconds: rightSecs)
+                    - CatalogOrdering.effectivePopularity(for: lhs, playCount: leftPlays, playedSeconds: leftSecs)
+                if effDiff != 0 { return effDiff < 0 }
+                if leftPlays != rightPlays { return leftPlays > rightPlays }
+                if abs(leftSecs - rightSecs) > 0.001 { return leftSecs > rightSecs }
+                if lhs.difficulty != rhs.difficulty { return lhs.difficulty < rhs.difficulty }
+                return lhs.displayTitle(isEnglish: isEnglish)
+                    .localizedCaseInsensitiveCompare(rhs.displayTitle(isEnglish: isEnglish)) == .orderedAscending
             }
         case .difficultyAsc:
             return filtered.sorted { lhs, rhs in

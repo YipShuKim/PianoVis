@@ -1880,4 +1880,18 @@ export const SONG_META_EN_OST: SongEnglishSourceMap = {
       "In bars 73–80 (Blues Minor), shape the walking bass through C–E♭–F–F♯–G–B♭ and land firmly on the closing C fifth-octave chord on beat three of bar 80.",
     ],
   },
+  "mod-spider-at-midnight": {
+    techniqueFocus: ["6/8 tarantella bounce", "Alternating-hand phrasing", "Chromatic runs and dynamics"],
+    eraOrStyle: "Modern teaching solo · 6/8 tarantella",
+    year: "1996",
+    originalLang: "English",
+    catalogOpus: "The Willis Music Co. · Piano Solo",
+    detailedIntro: "Tarantella (Spider at Midnight) is a spirited 1996 piano solo in A minor and 6/8 time by American composer and educator Glenda Austin. Expanded through its D.C. al Coda form, the piece spans 63 measures (189 quarter-note beats).\n\nThe opening theme weaves a nimble chromatic neighbor motif (A–G♯–A) over light, detached left-hand A–E fifths before cresting at E5. A shadowy middle section in D minor passes sinuous phrases seamlessly between left and right hands, pauses on a broad ritardando, and returns to the opening dance. In the Coda, a creeping chromatic ascent reaches a dramatic E7 fermata before sprinting from pp to ff into crisp off-beat rests and a resonant closing A minor chord.",
+    practiceTips: [
+      "Keep the left-hand thumb light and buoyant on E3 across bars 1–12 so the bass swings in two dotted-quarter pulses per measure without overpowering the melody.",
+      "Prepare the incoming hand in place during the alternating-hand passages in bars 17–28 so the eighth notes flow like one continuous line.",
+      "Articulate the chromatic ascent in the Coda cleanly (F3–F♯3–G♯3), then open the sound fully across the sustained E2 and E7 fermata.",
+      "Build steadily from pp through p and mf to f in the final sprint, leaving crisp silences after the accented hits in bars 61–62 before landing firmly on the closing A minor chord.",
+    ],
+  },
 };

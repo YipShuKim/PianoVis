@@ -15,6 +15,7 @@ import {
   computeViolinBowPhysics,
   sampleBowWeightProfile,
 } from '../../utils/violinBowPhysics';
+import { convertStandardToBrightPhong } from '../shared/brightPhongMaterial';
 
 /** Open violin string MIDI pitches: G3, D4, A4, E5. */
 export const VIOLIN_OPEN_MIDI: readonly [number, number, number, number] = [55, 62, 69, 76];
@@ -329,7 +330,7 @@ export class ViolinGeometry3D {
   private readonly materials: THREE.Material[] = [];
   private readonly textures: THREE.Texture[] = [];
   private readonly glbRoot = new THREE.Group();
-  private readonly glbMaterials: THREE.MeshStandardMaterial[] = [];
+  private readonly glbMaterials: THREE.MeshPhongMaterial[] = [];
   private disposed = false;
 
   private readonly strings: StringVisual[] = [];
@@ -436,26 +437,28 @@ export class ViolinGeometry3D {
 
         model.traverse((node) => {
           if (!(node instanceof THREE.Mesh)) return;
-          node.castShadow = true;
+          node.castShadow = false;
           node.receiveShadow = false;
-          const mats = Array.isArray(node.material) ? node.material : [node.material];
-          for (const mat of mats) {
-            if (mat instanceof THREE.MeshStandardMaterial) {
-              mat.envMapIntensity = 1.15;
-              if (mat.map && mat.map.anisotropy < maxAnisotropy) {
-                mat.map.anisotropy = maxAnisotropy;
-                mat.map.needsUpdate = true;
-              }
-              if (mat.normalMap && mat.normalMap.anisotropy < maxAnisotropy) {
-                mat.normalMap.anisotropy = maxAnisotropy;
-              }
-              if (mat.roughnessMap && mat.roughnessMap.anisotropy < maxAnisotropy) {
-                mat.roughnessMap.anisotropy = maxAnisotropy;
-              }
-              mat.needsUpdate = true;
-              this.glbMaterials.push(mat);
+          const isArray = Array.isArray(node.material);
+          const mats: THREE.Material[] = isArray ? (node.material as THREE.Material[]) : [node.material as THREE.Material];
+          const replaced = mats.map((mat: THREE.Material) => {
+            if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
+            if (mat.map && mat.map.anisotropy < maxAnisotropy) {
+              mat.map.anisotropy = maxAnisotropy;
+              mat.map.needsUpdate = true;
             }
-          }
+            if (mat.normalMap && mat.normalMap.anisotropy < maxAnisotropy) {
+              mat.normalMap.anisotropy = maxAnisotropy;
+            }
+            const phong = convertStandardToBrightPhong(mat);
+            if (!isSharedViolinResource(mat)) {
+              mat.dispose();
+            }
+            this.materials.push(phong);
+            this.glbMaterials.push(phong);
+            return phong;
+          });
+          node.material = isArray ? replaced : replaced[0];
         });
 
         this.glbRoot.add(model);
@@ -470,10 +473,22 @@ export class ViolinGeometry3D {
 
   private buildFallbackSilhouette(): void {
     const woodMat = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xa44a1c, roughness: 0.3, metalness: 0.05 }),
+      new THREE.MeshPhongMaterial({
+        color: 0xa44a1c,
+        specular: 0x6b4530,
+        shininess: 92,
+        emissive: 0x2b1206,
+        emissiveIntensity: 0.25,
+      }),
     );
     const ebonyMat = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.35, metalness: 0.08 }),
+      new THREE.MeshPhongMaterial({
+        color: 0x16181d,
+        specular: 0x555c6b,
+        shininess: 78,
+        emissive: 0x181c26,
+        emissiveIntensity: 0.35,
+      }),
     );
     const body = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.7, 0.36, 3.4)), woodMat);
     body.position.set(0, -0.05, 1.1);
@@ -770,9 +785,9 @@ export class ViolinGeometry3D {
   }
 
   public setTheme(theme: 'dark' | 'light'): void {
-    const envIntensity = theme === 'light' ? 0.92 : 1.22;
+    const emissiveI = theme === 'light' ? 0.06 : 0.1;
     for (const mat of this.glbMaterials) {
-      mat.envMapIntensity = envIntensity;
+      if (!mat.emissiveMap) mat.emissiveIntensity = emissiveI;
     }
     this.positionBracketMat.opacity = theme === 'light' ? 0.78 : 0.65;
   }

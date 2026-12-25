@@ -19,7 +19,7 @@ import {
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const exportScript = path.join(repoRoot, 'ios', 'scripts', 'export_native_resources.mjs');
 
-const REQUIRED_TABLES = ['meta', 'packs', 'sources', 'songs', 'scores', 'previews', 'assets'];
+const REQUIRED_TABLES = ['meta', 'packs', 'sources', 'songs', 'scores', 'previews', 'assets', 'song_i18n'];
 const REQUIRED_META_KEYS = [
   'schema_version',
   'format',
@@ -33,6 +33,8 @@ const REQUIRED_META_KEYS = [
   'score_count',
   'preview_count',
   'content_digest',
+  'i18n_locales',
+  'i18n_row_count',
   'built_at',
 ];
 const REQUIRED_EXPLICIT_INDEXES = [
@@ -46,6 +48,7 @@ const REQUIRED_EXPLICIT_INDEXES = [
   'idx_songs_source_repo',
   'idx_songs_copyright',
   'idx_songs_content_hash',
+  'idx_song_i18n_locale',
 ];
 
 function parseCreditsPianoSources() {
@@ -87,6 +90,9 @@ song_count = conn.execute("SELECT COUNT(*) FROM songs").fetchone()[0]
 score_count = conn.execute("SELECT COUNT(*) FROM scores").fetchone()[0]
 preview_count = conn.execute("SELECT COUNT(*) FROM previews").fetchone()[0]
 asset_count = conn.execute("SELECT COUNT(*) FROM assets").fetchone()[0]
+i18n_count = conn.execute("SELECT COUNT(*) FROM song_i18n").fetchone()[0]
+i18n_by_locale = dict(conn.execute("SELECT locale, COUNT(*) FROM song_i18n GROUP BY locale").fetchall())
+clair_ja = conn.execute("SELECT title, composer FROM song_i18n WHERE song_id = 'clair-de-lune' AND locale = 'ja'").fetchone()
 quick_check = [r[0] for r in conn.execute("PRAGMA quick_check").fetchall()]
 fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
 bad_previews = conn.execute("SELECT COUNT(*) FROM previews WHERE length(notes_blob) != note_count * 4").fetchone()[0]
@@ -108,6 +114,9 @@ print(json.dumps({
     "score_count": score_count,
     "preview_count": preview_count,
     "asset_count": asset_count,
+    "i18n_count": i18n_count,
+    "i18n_by_locale": i18n_by_locale,
+    "clair_ja": list(clair_ja) if clair_ja else None,
     "quick_check": quick_check,
     "fk_errors": fk_errors,
     "bad_previews": bad_previews,
@@ -188,6 +197,7 @@ song_cols = [r[1] for r in conn.execute("PRAGMA main.table_info(songs)").fetchal
 score_cols = [r[1] for r in conn.execute("PRAGMA main.table_info(scores)").fetchall()]
 preview_cols = [r[1] for r in conn.execute("PRAGMA main.table_info(previews)").fetchall()]
 pack_cols = [r[1] for r in conn.execute("PRAGMA main.table_info(packs)").fetchall()]
+i18n_cols = [r[1] for r in conn.execute("PRAGMA main.table_info(song_i18n)").fetchall()]
 
 def upsert_sql(table, cols):
     col_list = ", ".join(cols)
@@ -197,6 +207,7 @@ conn.execute(upsert_sql("songs", song_cols))
 conn.execute(upsert_sql("scores", score_cols))
 conn.execute(upsert_sql("previews", preview_cols))
 conn.execute(upsert_sql("packs", pack_cols))
+conn.execute(upsert_sql("song_i18n", i18n_cols))
 
 conn.execute("""
     INSERT INTO main.sources (repo_name, url, stars, license, song_count, snapshot_date)
@@ -216,9 +227,11 @@ conn.execute("""
 conn.execute("DELETE FROM main.sources WHERE song_count = 0")
 
 total_songs = conn.execute("SELECT COUNT(*) FROM main.songs").fetchone()[0]
+total_i18n = conn.execute("SELECT COUNT(*) FROM main.song_i18n").fetchone()[0]
 conn.execute("UPDATE main.meta SET value = ? WHERE key = 'song_count'", (str(total_songs),))
 conn.execute("UPDATE main.meta SET value = ? WHERE key = 'score_count'", (str(total_songs),))
 conn.execute("UPDATE main.meta SET value = ? WHERE key = 'preview_count'", (str(total_songs),))
+conn.execute("UPDATE main.meta SET value = ? WHERE key = 'i18n_row_count'", (str(total_i18n),))
 conn.execute("COMMIT;")
 conn.execute("DETACH DATABASE incoming;")
 
@@ -231,6 +244,7 @@ print(json.dumps({
     "updated": updated,
     "skipped": skipped,
     "total_songs": total_songs,
+    "total_i18n": total_i18n,
     "fk_errors": fk_errors,
     "quick_check": quick_check,
     "order_rows": order_rows,
@@ -290,6 +304,18 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     assert.equal(pd.score_count, 986);
     assert.equal(pd.preview_count, 986);
     assert.equal(pd.asset_count, 0);
+    assert.equal(pd.meta.i18n_locales, 'zh-Hans,zh-Hant,en,ja,ko,fr,de,es');
+    assert.equal(pd.meta.i18n_row_count, String(986 * 6));
+    assert.equal(pd.i18n_count, 986 * 6);
+    assert.deepEqual(pd.i18n_by_locale, {
+      'zh-Hant': 986,
+      ja: 986,
+      ko: 986,
+      fr: 986,
+      de: 986,
+      es: 986,
+    });
+    assert.ok(pd.clair_ja && pd.clair_ja[0].includes('月の光'), 'Expected ja title for clair-de-lune');
     assert.deepEqual(pd.categories, { beginner: 58, etude: 481, classical: 447 });
     assert.deepEqual(pd.quick_check, ['ok']);
     assert.deepEqual(pd.fk_errors, []);
@@ -320,7 +346,7 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     const pdDigestLines = pd.order_rows.map((r) => `${r[0]}:${r[4]}\n`).sort().join('');
     assert.equal(pd.meta.content_digest, createHash('sha256').update(pdDigestLines).digest('hex'));
 
-    // 2. Validate full build (1,571 songs) & 0-delta parity with CreditsSection.tsx
+    // 2. Validate full build (1,572 songs) & 0-delta parity with CreditsSection.tsx
     const full = inspectDb(fullDb);
     assert.deepEqual(full.tables, [...REQUIRED_TABLES].sort());
     for (const idx of REQUIRED_EXPLICIT_INDEXES) {
@@ -330,10 +356,12 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     assert.equal(full.meta.pack_id, 'pianovis-full');
     assert.equal(full.meta.pack_name_zh, '曲库');
     assert.equal(full.meta.pack_name_en, 'Score Library');
-    assert.equal(full.song_count, 1571);
-    assert.equal(full.score_count, 1571);
-    assert.equal(full.preview_count, 1571);
+    assert.equal(full.song_count, 1573);
+    assert.equal(full.score_count, 1573);
+    assert.equal(full.preview_count, 1573);
     assert.equal(full.asset_count, 0);
+    assert.equal(full.i18n_count, 1573 * 6);
+    assert.equal(full.meta.i18n_row_count, String(1573 * 6));
 
     const fullManifestJson = JSON.parse(readFileSync(fullManifest, 'utf8'));
     const fullBytes = readFileSync(fullDb);
@@ -343,7 +371,7 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     assert.equal(fullManifestJson.packId, 'pianovis-full');
     assert.equal(fullManifestJson.packNameZh, '曲库');
     assert.equal(fullManifestJson.packNameEn, 'Score Library');
-    assert.equal(fullManifestJson.songCount, 1571);
+    assert.equal(fullManifestJson.songCount, 1573);
     assert.equal(fullManifestJson.byteSize, fullBytes.length);
     assert.equal(fullManifestJson.sha256, createHash('sha256').update(fullBytes).digest('hex'));
     assert.equal(fullManifestJson.url, 'full.sqlite');
@@ -351,9 +379,9 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
       beginner: 108,
       etude: 481,
       classical: 447,
-      modern: 56,
+      modern: 57,
       ost: 108,
-      pop: 371,
+      pop: 372,
     });
     assert.deepEqual(full.quick_check, ['ok']);
     assert.deepEqual(full.fk_errors, []);
@@ -372,18 +400,19 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
       );
     }
 
-    // 3. Validate expansion build (585 songs, disjoint from PD)
+    // 3. Validate expansion build (586 songs, disjoint from PD)
     const exp = inspectDb(expDb);
     assert.equal(exp.meta.edition, 'expansion');
     assert.equal(exp.meta.pack_id, 'pianovis-expansion');
-    assert.equal(exp.song_count, 585);
-    assert.equal(exp.score_count, 585);
-    assert.equal(exp.preview_count, 585);
+    assert.equal(exp.song_count, 587);
+    assert.equal(exp.score_count, 587);
+    assert.equal(exp.preview_count, 587);
+    assert.equal(exp.i18n_count, 587 * 6);
     assert.deepEqual(exp.categories, {
       beginner: 50,
-      modern: 56,
+      modern: 57,
       ost: 108,
-      pop: 371,
+      pop: 372,
     });
     assert.deepEqual(exp.quick_check, ['ok']);
     assert.deepEqual(exp.fk_errors, []);
@@ -399,10 +428,11 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     // 4. Merge expansion into a copy of PD and verify exact parity + idempotency
     execFileSync('cp', [pdDb, mergedDb]);
     const firstMerge = mergeIntoTarget(mergedDb, expDb);
-    assert.equal(firstMerge.added, 585);
+    assert.equal(firstMerge.added, 587);
     assert.equal(firstMerge.updated, 0);
     assert.equal(firstMerge.skipped, 0);
-    assert.equal(firstMerge.total_songs, 1571);
+    assert.equal(firstMerge.total_songs, 1573);
+    assert.equal(firstMerge.total_i18n, 1573 * 6);
     assert.deepEqual(firstMerge.quick_check, ['ok']);
     assert.deepEqual(firstMerge.fk_errors, []);
     assert.deepEqual(firstMerge.order_rows, full.order_rows);
@@ -410,8 +440,9 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     const secondMerge = mergeIntoTarget(mergedDb, expDb);
     assert.equal(secondMerge.added, 0);
     assert.equal(secondMerge.updated, 0);
-    assert.equal(secondMerge.skipped, 585);
-    assert.equal(secondMerge.total_songs, 1571);
+    assert.equal(secondMerge.skipped, 587);
+    assert.equal(secondMerge.total_songs, 1573);
+    assert.equal(secondMerge.total_i18n, 1573 * 6);
     assert.deepEqual(secondMerge.quick_check, ['ok']);
     assert.deepEqual(secondMerge.fk_errors, []);
   } finally {

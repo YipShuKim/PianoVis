@@ -6,7 +6,7 @@ import type {
   DrumSongDefinition,
   DrumVisualizerSettings,
 } from '../types/drums';
-import type { AppLanguage } from '../i18n';
+import { getUiText, type AppLanguage } from '../i18n';
 import { getBeatsPerMeasure } from '../utils/musicTheory';
 import { shouldRenderFrame } from '../utils/framePacer';
 
@@ -164,6 +164,7 @@ export interface DrumSightReadRibbonProps {
 
 export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.memo(
   ({ song, plans, snapshotRef, wakeRef, settings, theme, lang, onSeekBeat }) => {
+    const t = getUiText(lang);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const layoutRef = useRef<{
       gutterW: number;
@@ -503,7 +504,7 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = isLight ? 'rgba(100, 116, 139, 0.85)' : 'rgba(148, 163, 184, 0.82)';
-        ctx.fillText(lang === 'en' ? 'LIMBS' : '肢体', gutterW * 0.5, topRailH * 0.5);
+        ctx.fillText(t.drums.limbsHeader, gutterW * 0.5, topRailH * 0.5);
 
         ctx.font = '700 8.4px ui-monospace, SFMono-Regular, Menlo, monospace';
         for (let r = 0; r < 4; r++) {
@@ -647,11 +648,7 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
         className="guitar-sight-ribbon drum-sight-ribbon"
         style={{ height: 108 }}
         role="region"
-        aria-label={
-          lang === 'en'
-            ? 'Four-lane drum limb sight-reading ribbon; drag horizontally or click to seek'
-            : '四行架子鼓肢体视奏引导带，可左右无极拖动或点击跳转播放'
-        }
+        aria-label={t.drums.ribbonAria}
       >
         <canvas
           ref={canvasRef}

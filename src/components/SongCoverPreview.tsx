@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
-import type { AppLanguage } from '../i18n';
+import { getUiText, type AppLanguage } from '../i18n';
 import type { SongCatalogEntry } from '../types/piano';
 import { formatTime, getBeatsPerMeasure, isBlackKey } from '../utils/musicTheory';
 import {
@@ -172,7 +172,7 @@ function drawCover(
   if (preview) {
     const time = (sec: number) => formatTime(sec).replace(/^0/, '');
     const whole = preview.startSec === 0 && preview.endSec === preview.totalSec;
-    const tag = whole ? (lang === 'en' ? 'Full' : '全曲')
+    const tag = whole ? getUiText(lang).home.fullSongTag
       : `${time(preview.startSec)}–${time(preview.endSec)}`;
     drawCaption(ctx, width, height, preview.chords, tag);
   }

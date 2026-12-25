@@ -7,12 +7,14 @@ const PREVIEW_CACHE = `${CACHE_PREFIX}previews-v1`;
 const AUDIO_CACHE = `${CACHE_PREFIX}audio-v1`;
 const SCORE_CACHE = `${CACHE_PREFIX}scores-v1`;
 const MODEL_CACHE = `${CACHE_PREFIX}models-v2`;
+const I18N_CACHE = `${CACHE_PREFIX}i18n-${SW_VERSION}`;
 const ACTIVE_CACHES = new Set([
   STATIC_CACHE,
   PREVIEW_CACHE,
   AUDIO_CACHE,
   SCORE_CACHE,
   MODEL_CACHE,
+  I18N_CACHE,
 ]);
 
 const PREVIEW_PATH = '/previews/song-previews.v1.bin';
@@ -66,6 +68,10 @@ function isModelAssetPath(pathname) {
 
 function isScoreJsonPath(pathname) {
   return /^\/(?:scores|violin-scores|guitar-scores|drum-scores)\/[^/]+\.json$/.test(pathname);
+}
+
+function isLocalizedCatalogJsonPath(pathname) {
+  return /^\/i18n\/catalog\/[a-zA-Z-]+\/[a-z-]+\.json$/.test(pathname);
 }
 
 function isAudioAssetPath(pathname) {
@@ -1311,6 +1317,27 @@ async function handleDrumPreviewPack(event) {
   return Response.error();
 }
 
+async function handleLocalizedCatalogJson(request, pathname) {
+  const cache = await caches.open(I18N_CACHE);
+  const cached = await cache.match(pathname);
+  if (cached) {
+    return cached;
+  }
+  try {
+    const response = await fetchWithTimeout(
+      request,
+      { cache: 'no-cache', credentials: 'same-origin' },
+      MANIFEST_TIMEOUT_MS,
+    );
+    if (isCacheableResponse(pathname, response)) {
+      await cache.put(pathname, response.clone());
+    }
+    return response;
+  } catch {
+    return Response.error();
+  }
+}
+
 async function handleScoreJson(event, pathname) {
   const cache = await caches.open(SCORE_CACHE);
   const cached = await cache.match(pathname);
@@ -1455,6 +1482,11 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
 
     if (pathname === DRUM_PREVIEW_PATH) {
       event.respondWith(handleDrumPreviewPack(event));
+      return;
+    }
+
+    if (isLocalizedCatalogJsonPath(pathname)) {
+      event.respondWith(handleLocalizedCatalogJson(request, pathname));
       return;
     }
 

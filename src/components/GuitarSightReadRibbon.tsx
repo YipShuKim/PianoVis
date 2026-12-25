@@ -6,7 +6,7 @@ import type {
   GuitarStringIndex,
   GuitarVisualizerSettings,
 } from '../types/guitar';
-import type { AppLanguage } from '../i18n';
+import { getUiText, type AppLanguage } from '../i18n';
 import { getBeatsPerMeasure } from '../utils/musicTheory';
 import { shouldRenderFrame } from '../utils/framePacer';
 
@@ -108,6 +108,7 @@ export interface GuitarSightReadRibbonProps {
 
 export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React.memo(
   ({ song, plans, snapshotRef, wakeRef, settings, theme, lang, onSeekBeat }) => {
+    const t = getUiText(lang);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const layoutRef = useRef<{
       gutterW: number;
@@ -604,11 +605,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
       <div
         className="guitar-sight-ribbon"
         role="region"
-        aria-label={
-          lang === 'en'
-            ? 'Six-string guitar TAB sight-reading ribbon; drag horizontally or click to seek'
-            : '六线吉他视奏引导带，可左右无极拖动或点击跳转播放'
-        }
+        aria-label={t.guitar.ribbonAria}
       >
         <canvas
           ref={canvasRef}

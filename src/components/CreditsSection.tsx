@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ExternalLink, Star } from 'lucide-react';
-import { useAppPreferences } from '../i18n';
+import { getUiText, useAppPreferences, type UiTextBundle } from '../i18n';
 
 const REPO_URL = 'https://github.com/ypwhs/PianoVis';
 const DOCS_BASE = `${REPO_URL}/blob/master/docs`;
@@ -12,10 +12,9 @@ interface CreditLink {
   stars?: number;
 }
 
-interface CreditItem {
+interface CreditItem<K extends string = string> {
   name: string;
-  descZh: string;
-  descEn: string;
+  descKey: K;
   badge: string;
   licenseUrl?: string;
   links: Readonly<CreditLink[]>;
@@ -28,12 +27,16 @@ interface RepoSource {
   stars?: number;
 }
 
+type ScoreGroupTitleKey =
+  | 'pianoGroupTitle'
+  | 'violinGroupTitle'
+  | 'guitarGroupTitle'
+  | 'drumsGroupTitle';
+
 interface ScoreGroup {
-  titleZh: string;
-  titleEn: string;
+  titleKey: ScoreGroupTitleKey;
   docPath: string;
-  noteZh?: string;
-  noteEn?: string;
+  noteKey?: 'drumsGroupNote';
   repos: Readonly<RepoSource[]>;
 }
 
@@ -52,30 +55,28 @@ function sortRepos(repos: Readonly<RepoSource[]>): RepoSource[] {
   );
 }
 
-const AUDIO_CREDITS: Readonly<CreditItem[]> = [
+const AUDIO_CREDITS: Readonly<CreditItem<keyof UiTextBundle['credits']['audioDescs']>[]> = [
   {
     name: 'Salamander Grand Piano',
-    descZh: '钢琴采样 · Alexander Holm',
-    descEn: 'Piano Samples · Alexander Holm',
+    descKey: 'salamander',
     badge: 'CC-BY-3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
     links: [
       {
         label: 'sfzinstruments/SalamanderGrandPiano',
         url: 'https://github.com/sfzinstruments/SalamanderGrandPiano',
-        stars: 294,
+        stars: 322,
       },
       {
         label: 'Tonejs/audio',
         url: 'https://github.com/Tonejs/audio',
-        stars: 41,
+        stars: 42,
       },
     ],
   },
   {
     name: 'SolfeSinger',
-    descZh: '真人感唱名 · Frieve-A',
-    descEn: 'Vocal Solfège · Frieve-A',
+    descKey: 'solfesinger',
     badge: 'MIT',
     licenseUrl: 'https://github.com/Frieve-A/solfesinger',
     links: [
@@ -88,36 +89,33 @@ const AUDIO_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: 'Solo Violin Samples',
-    descZh: '小提琴实录采样',
-    descEn: 'Violin Samples',
+    descKey: 'violin',
     badge: 'CC-BY-3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
     links: [
       {
         label: 'nbrosowsky/tonejs-instruments',
         url: 'https://github.com/nbrosowsky/tonejs-instruments',
-        stars: 558,
+        stars: 561,
       },
     ],
   },
   {
     name: 'Classical Guitar Samples',
-    descZh: '古典吉他实录采样 · Freesound quartertone',
-    descEn: 'Guitar Samples · Freesound quartertone',
+    descKey: 'guitar',
     badge: 'CC-BY-3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
     links: [
       {
         label: 'nbrosowsky/tonejs-instruments',
         url: 'https://github.com/nbrosowsky/tonejs-instruments',
-        stars: 558,
+        stars: 561,
       },
     ],
   },
   {
     name: 'Salamander Drumkit',
-    descZh: '架子鼓实录采样 · Alexander Holm (Rytmenpinne)',
-    descEn: 'Acoustic Drumkit · Alexander Holm (Rytmenpinne)',
+    descKey: 'drums',
     badge: 'CC-BY-SA-3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
     links: [
@@ -134,39 +132,36 @@ const AUDIO_CREDITS: Readonly<CreditItem[]> = [
   },
 ];
 
-const MODEL_CREDITS: Readonly<CreditItem[]> = [
+const MODEL_CREDITS: Readonly<CreditItem<keyof UiTextBundle['credits']['modelDescs']>[]> = [
   {
     name: '3D Hand Models',
-    descZh: '双手模型 · @webxr-input-profiles/assets',
-    descEn: 'Hand Models · @webxr-input-profiles/assets',
+    descKey: 'hands',
     badge: 'MIT',
     licenseUrl: 'https://github.com/immersive-web/webxr-input-profiles',
     links: [
       {
         label: 'immersive-web/webxr-input-profiles',
         url: 'https://github.com/immersive-web/webxr-input-profiles',
-        stars: 219,
+        stars: 221,
       },
     ],
   },
   {
     name: '3D Drummer Character',
-    descZh: '鼓手人物模型 (drummer.glb)',
-    descEn: 'Drummer Character (drummer.glb)',
+    descKey: 'drummer',
     badge: 'MIT',
     licenseUrl: 'https://github.com/mrdoob/three.js/blob/dev/LICENSE',
     links: [
       {
         label: 'mrdoob/three.js',
         url: 'https://github.com/mrdoob/three.js',
-        stars: 122143,
+        stars: 122532,
       },
     ],
   },
   {
     name: '3D Violin Model',
-    descZh: '小提琴模型 (violin.glb) · Voldepreuss',
-    descEn: 'Violin Model (violin.glb) · Voldepreuss',
+    descKey: 'violin',
     badge: 'CC-BY-4.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
     links: [
@@ -178,8 +173,7 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: '3D Violin Bow',
-    descZh: '小提琴琴弓 (bow.glb) · CharlotteMeehan',
-    descEn: 'Violin Bow (bow.glb) · CharlotteMeehan',
+    descKey: 'bow',
     badge: 'CC-BY-4.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
     links: [
@@ -191,8 +185,7 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
   },
   {
     name: '3D Classical Guitar',
-    descZh: '古典吉他模型 (guitar.glb) · Ya / Yarik16',
-    descEn: 'Guitar Model (guitar.glb) · Ya / Yarik16',
+    descKey: 'guitar',
     badge: 'CC-BY-4.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
     links: [
@@ -206,28 +199,27 @@ const MODEL_CREDITS: Readonly<CreditItem[]> = [
 
 const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
   {
-    titleZh: '钢琴曲库（1,571 首 · 24 个源）',
-    titleEn: 'Piano Repertoire (1,571 · 24 sources)',
+    titleKey: 'pianoGroupTitle',
     docPath: 'SCORE_SOURCES.md',
     repos: sortRepos([
-      { name: 'hsdllcw/everyonepiano-music-database', count: 456, stars: 44, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
+      { name: 'hsdllcw/everyonepiano-music-database', count: 457, stars: 44, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
       { name: 'piano-midi.de', count: 226, url: 'https://www.piano-midi.de/' },
       { name: 'music-x-lab/POP909-Dataset', count: 213, stars: 431, url: 'https://github.com/music-x-lab/POP909-Dataset' },
-      { name: 'MutopiaProject/MutopiaProject', count: 149, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
+      { name: 'MutopiaProject/MutopiaProject', count: 149, stars: 323, url: 'https://github.com/MutopiaProject/MutopiaProject' },
       { name: 'inq-OS/pianor', count: 99, stars: 3, url: 'https://github.com/inq-OS/pianor' },
       { name: 'humdrum-tools/bach-wtc', count: 92, stars: 8, url: 'https://github.com/humdrum-tools/bach-wtc' },
       { name: 'kimyir111/PPP', count: 73, stars: 0, url: 'https://github.com/kimyir111/PPP' },
       { name: 'musetrainer/library', count: 45, stars: 125, url: 'https://github.com/musetrainer/library' },
       { name: 'craigsapp/scarlatti-keyboard-sonatas', count: 44, stars: 5, url: 'https://github.com/craigsapp/scarlatti-keyboard-sonatas' },
       { name: 'pl-wnifc/humdrum-chopin-first-editions', count: 39, stars: 11, url: 'https://github.com/pl-wnifc/humdrum-chopin-first-editions' },
-      { name: 'ya-luotao/dacapo', count: 32, stars: 18, url: 'https://github.com/ya-luotao/dacapo' },
+      { name: 'ya-luotao/dacapo', count: 32, stars: 19, url: 'https://github.com/ya-luotao/dacapo' },
       { name: 'Lynri-Watts/midi-model-fork', count: 30, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
       { name: 'humdrum-tools/inventions', count: 26, stars: 3, url: 'https://github.com/humdrum-tools/inventions' },
       { name: 'lucasnfe/adl-piano-midi', count: 9, stars: 71, url: 'https://github.com/lucasnfe/adl-piano-midi' },
       { name: 'craigsapp/mozart-piano-sonatas', count: 9, stars: 25, url: 'https://github.com/craigsapp/mozart-piano-sonatas' },
       { name: 'quangvu16/Piano-Led', count: 8, stars: 1, url: 'https://github.com/quangvu16/Piano-Led' },
-      { name: 'ypwhs/PianoVis', count: 7, stars: 1, url: REPO_URL },
-      { name: 'craigsapp/beethoven-piano-sonatas', count: 5, stars: 16, url: 'https://github.com/craigsapp/beethoven-piano-sonatas' },
+      { name: 'ypwhs/PianoVis', count: 8, stars: 11, url: REPO_URL },
+      { name: 'craigsapp/beethoven-piano-sonatas', count: 5, stars: 17, url: 'https://github.com/craigsapp/beethoven-piano-sonatas' },
       { name: 'craigsapp/joplin', count: 4, stars: 8, url: 'https://github.com/craigsapp/joplin' },
       { name: 'thewildwestmidis/midis', count: 1, stars: 25, url: 'https://github.com/thewildwestmidis/midis' },
       { name: 'mjkaufer/jamnetic-algorhythms', count: 1, stars: 4, url: 'https://github.com/mjkaufer/jamnetic-algorhythms' },
@@ -237,12 +229,11 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
     ]),
   },
   {
-    titleZh: '小提琴曲库（340 首 · 27 个源）',
-    titleEn: 'Violin Repertoire (340 · 27 sources)',
+    titleKey: 'violinGroupTitle',
     docPath: 'VIOLIN_SCORE_SOURCES.md',
     repos: sortRepos([
       { name: 'Lynri-Watts/midi-model-fork', count: 70, stars: 3, url: 'https://github.com/Lynri-Watts/midi-model-fork' },
-      { name: 'MutopiaProject/MutopiaProject', count: 55, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
+      { name: 'MutopiaProject/MutopiaProject', count: 55, stars: 323, url: 'https://github.com/MutopiaProject/MutopiaProject' },
       { name: 'salu133445/bach-violin-dataset', count: 27, stars: 40, url: 'https://github.com/salu133445/bach-violin-dataset' },
       { name: 'presto.fuzzylogic.co.za/etudes', count: 25, url: 'https://presto.fuzzylogic.co.za/etudes' },
       { name: 'crescendoacademyec/inicio', count: 23, stars: 0, url: 'https://github.com/crescendoacademyec/inicio' },
@@ -250,7 +241,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
       { name: 'OpenScore/StringQuartets', count: 14, stars: 37, url: 'https://github.com/OpenScore/StringQuartets' },
       { name: 'ptigas/markovjam', count: 13, stars: 6, url: 'https://github.com/ptigas/markovjam' },
       { name: 'nctamer/violin-etudes', count: 13, stars: 2, url: 'https://github.com/nctamer/violin-etudes' },
-      { name: 'cuthbertLab/music21', count: 12, stars: 2665, url: 'https://github.com/cuthbertLab/music21' },
+      { name: 'cuthbertLab/music21', count: 12, stars: 2674, url: 'https://github.com/cuthbertLab/music21' },
       { name: 'bel28kent/telemann', count: 12, stars: 3, url: 'https://github.com/bel28kent/telemann' },
       { name: 'bitmidi.com', count: 11, url: 'https://bitmidi.com/' },
       { name: 'thewildwestmidis/midis', count: 7, stars: 25, url: 'https://github.com/thewildwestmidis/midis' },
@@ -260,7 +251,7 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
       { name: 'hsdllcw/everyonepiano-music-database', count: 4, stars: 44, url: 'https://github.com/hsdllcw/everyonepiano-music-database' },
       { name: 'eat-sleep-code-repeat-it/mumupu', count: 4, stars: 0, url: 'https://github.com/eat-sleep-code-repeat-it/mumupu' },
       { name: 'syntithenai/abc2book', count: 3, stars: 12, url: 'https://github.com/syntithenai/abc2book' },
-      { name: 'jukedeck/nottingham-dataset', count: 2, stars: 149, url: 'https://github.com/jukedeck/nottingham-dataset' },
+      { name: 'jukedeck/nottingham-dataset', count: 2, stars: 150, url: 'https://github.com/jukedeck/nottingham-dataset' },
       { name: 'Bill-Gray/abc', count: 2, stars: 3, url: 'https://github.com/Bill-Gray/abc' },
       { name: 'DIYgod/fiddlehead-library', count: 2, stars: 1, url: 'https://github.com/DIYgod/fiddlehead-library' },
       { name: 'rajeshprasanth/Violin-Etudes', count: 2, stars: 0, url: 'https://github.com/rajeshprasanth/Violin-Etudes' },
@@ -271,12 +262,11 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
     ]),
   },
   {
-    titleZh: '吉他曲库（361 首 · 6 个源）',
-    titleEn: 'Guitar Repertoire (361 · 6 sources)',
+    titleKey: 'guitarGroupTitle',
     docPath: 'GUITAR_SCORE_SOURCES.md',
     repos: sortRepos([
       { name: 'maximoskp/classical_guitar_midi', count: 199, stars: 1, url: 'https://github.com/maximoskp/classical_guitar_midi' },
-      { name: 'MutopiaProject/MutopiaProject', count: 89, stars: 322, url: 'https://github.com/MutopiaProject/MutopiaProject' },
+      { name: 'MutopiaProject/MutopiaProject', count: 89, stars: 323, url: 'https://github.com/MutopiaProject/MutopiaProject' },
       { name: 'jitashe.org', count: 51, url: 'https://www.jitashe.org/' },
       { name: 'amamiya-yuuko/AnimeTAB', count: 16, stars: 9, url: 'https://github.com/amamiya-yuuko/AnimeTAB' },
       { name: 'GCraftsman/pd-score-corpus', count: 5, stars: 0, url: 'https://github.com/GCraftsman/pd-score-corpus' },
@@ -284,11 +274,9 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
     ]),
   },
   {
-    titleZh: '架子鼓曲库（83 首 · 5 个公开源）',
-    titleEn: 'Drums Repertoire (83 · 5 sources)',
+    titleKey: 'drumsGroupTitle',
     docPath: 'DRUMS_SCORE_SOURCES.md',
-    noteZh: '51 首含同源多轨伴奏，14 首真人实录，18 首 CC0 教学谱',
-    noteEn: '51 with same-source backing, 14 human recordings, 18 CC0 studies',
+    noteKey: 'drumsGroupNote',
     repos: sortRepos([
       { name: 'thewildwestmidis/midis', count: 28, stars: 25, url: 'https://github.com/thewildwestmidis/midis' },
       { name: 'jitashe.org', count: 22, url: 'https://www.jitashe.org/' },
@@ -301,14 +289,14 @@ const SCORE_SOURCE_GROUPS: Readonly<ScoreGroup[]> = [
 
 export const CreditsSection: React.FC = () => {
   const { lang } = useAppPreferences();
-  const isEn = lang === 'en';
+  const c = getUiText(lang).credits;
   const [open, setOpen] = useState(false);
 
   return (
     <section className="drawer-section">
       <div className="drawer-section-head">
         <h3 className="drawer-section-title">
-          {isEn ? 'Open Source & Credits' : '开源与致谢'}
+          {c.sectionTitle}
         </h3>
       </div>
 
@@ -320,9 +308,7 @@ export const CreditsSection: React.FC = () => {
               <div className="drawer-credit-main">
                 <span className="drawer-credit-name">PianoVis</span>
                 <span className="drawer-credit-desc">
-                  {isEn
-                    ? 'App Source & 3D Engine'
-                    : '应用源码与 3D 引擎'}
+                  {c.appDesc}
                 </span>
               </div>
               <a
@@ -345,7 +331,7 @@ export const CreditsSection: React.FC = () => {
                 <span className="drawer-repo-meta">
                   <span className="drawer-repo-stars">
                     <Star size={9} aria-hidden="true" />
-                    {formatStars(1)}
+                    {formatStars(11)}
                   </span>
                   <ExternalLink size={9} className="drawer-repo-ext" aria-hidden="true" />
                 </span>
@@ -366,15 +352,13 @@ export const CreditsSection: React.FC = () => {
         >
           <span className="drawer-accordion-left">
             <span className="drawer-accordion-title">
-              {isEn
-                ? 'Third-Party Scores, Audio & 3D Models'
-                : '第三方曲谱、音源与三维模型致谢'}
+              {c.thirdPartyTrigger}
             </span>
           </span>
           <span className="drawer-accordion-right">
             {!open && (
               <span className="drawer-accordion-summary">
-                {isEn ? 'Scores · Audio · 3D' : '曲谱 · 音源 · 模型'}
+                {c.thirdPartySummary}
               </span>
             )}
             <ChevronDown
@@ -392,19 +376,17 @@ export const CreditsSection: React.FC = () => {
               <div className="drawer-credits-group">
                 <div className="drawer-credits-group-head">
                   <div className="drawer-credits-group-label">
-                    {isEn ? 'Score Sources (Sorted by Count)' : '四乐器曲谱来源（按收录数排序）'}
+                    {c.scoreSourcesHeading}
                   </div>
                   <div className="drawer-credits-snapshot">
-                    {isEn
-                      ? `Stars: ${STAR_SNAPSHOT_DATE} snapshot`
-                      : `Star 静态快照 · ${STAR_SNAPSHOT_DATE}`}
+                    {c.starsSnapshot(STAR_SNAPSHOT_DATE)}
                   </div>
                 </div>
                 {SCORE_SOURCE_GROUPS.map((group) => (
                   <div key={group.docPath} className="drawer-credits-source-item">
                     <div className="drawer-credits-source-head">
                       <span className="drawer-credit-name">
-                        {isEn ? group.titleEn : group.titleZh}
+                        {c[group.titleKey]}
                       </span>
                       <a
                         className="drawer-credits-doc-link"
@@ -412,13 +394,13 @@ export const CreditsSection: React.FC = () => {
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        <span>{isEn ? 'Details' : '明细'}</span>
+                        <span>{c.detailsLink}</span>
                         <ExternalLink size={10} aria-hidden="true" />
                       </a>
                     </div>
-                    {(group.noteZh || group.noteEn) && (
+                    {group.noteKey && (
                       <div className="drawer-credits-note">
-                        {isEn ? group.noteEn : group.noteZh}
+                        {c[group.noteKey]}
                       </div>
                     )}
                     <div className="drawer-repo-grid">
@@ -428,7 +410,7 @@ export const CreditsSection: React.FC = () => {
                             <span className="drawer-repo-name">{repo.name}</span>
                             <span className="drawer-repo-meta">
                               <span className="drawer-repo-count">
-                                {isEn ? repo.count : `${repo.count} 首`}
+                                {c.songCountChip(repo.count)}
                               </span>
                               {repo.stars !== undefined && (
                                 <span className="drawer-repo-stars">
@@ -462,7 +444,7 @@ export const CreditsSection: React.FC = () => {
 
               <div className="drawer-credits-group">
                 <div className="drawer-credits-group-label">
-                  {isEn ? 'Audio Samples' : '音源采样'}
+                  {c.audioSamplesHeading}
                 </div>
                 {AUDIO_CREDITS.map((item) => (
                   <div key={item.name} className="drawer-credit-block">
@@ -470,7 +452,7 @@ export const CreditsSection: React.FC = () => {
                       <div className="drawer-credit-main">
                         <span className="drawer-credit-name">{item.name}</span>
                         <span className="drawer-credit-desc">
-                          {isEn ? item.descEn : item.descZh}
+                          {c.audioDescs[item.descKey]}
                         </span>
                       </div>
                       {item.licenseUrl ? (
@@ -514,7 +496,7 @@ export const CreditsSection: React.FC = () => {
 
               <div className="drawer-credits-group">
                 <div className="drawer-credits-group-label">
-                  {isEn ? '3D Models' : '三维模型'}
+                  {c.modelsHeading}
                 </div>
                 {MODEL_CREDITS.map((item) => (
                   <div key={item.name} className="drawer-credit-block">
@@ -522,7 +504,7 @@ export const CreditsSection: React.FC = () => {
                       <div className="drawer-credit-main">
                         <span className="drawer-credit-name">{item.name}</span>
                         <span className="drawer-credit-desc">
-                          {isEn ? item.descEn : item.descZh}
+                          {c.modelDescs[item.descKey]}
                         </span>
                       </div>
                       {item.licenseUrl ? (

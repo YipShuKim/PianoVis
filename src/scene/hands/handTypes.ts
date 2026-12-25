@@ -169,6 +169,7 @@ export interface TrajectorySegment {
   v1: SplineChannel8;
   a0: SplineChannel8;
   a1: SplineChannel8;
+  soloPinky?: boolean;
 }
 
 export interface SingleHandTrajectory {

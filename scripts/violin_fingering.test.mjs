@@ -948,3 +948,49 @@ test('polyphonic fugues, fantasias, concertos, asymmetric rhythms, and pause dam
   assert.equal(paused1.u, playingStep.u);
   assert.equal(paused2.u, playingStep.u);
 });
+
+test('simultaneous chords assign strictly monotonic ergonomic fingers without wasted-finger wide stretches', () => {
+  const chordCases = [
+    { label: 'G major 4-note chord', midis: [67, 71, 74, 79], bpm: 92 },
+    { label: 'Bach Fuga 3-note chord', midis: [62, 64, 79], bpm: 76 },
+    { label: 'D3+E8 double-stop', midis: [65, 84], bpm: 112 },
+  ];
+
+  for (const tc of chordCases) {
+    const notes = tc.midis.map((midi, idx) => makeNote(`c-${idx}`, midi, 0, 1.0, 0.85));
+    const plans = planViolinPerformance(notes, { tempoBpm: tc.bpm, category: 'classical' });
+    const stopped = plans
+      .filter((p) => p.finger > 0 && p.semitoneOffset > 0)
+      .sort((a, b) => a.semitoneOffset - b.semitoneOffset || a.stringIndex - b.stringIndex);
+
+    for (let i = 1; i < stopped.length; i++) {
+      const prev = stopped[i - 1];
+      const curr = stopped[i];
+      if (curr.semitoneOffset > prev.semitoneOffset) {
+        assert.ok(
+          curr.finger > prev.finger,
+          `${tc.label}: inverted/duplicate fingers prev(s${prev.stringIndex}:${prev.semitoneOffset}=f${prev.finger}) curr(s${curr.stringIndex}:${curr.semitoneOffset}=f${curr.finger})`,
+        );
+      } else {
+        assert.ok(
+          curr.finger >= prev.finger,
+          `${tc.label}: decreasing finger on equal semitone`,
+        );
+      }
+      const df = curr.finger - prev.finger;
+      const ds = curr.semitoneOffset - prev.semitoneOffset;
+      const span = stopped[stopped.length - 1].semitoneOffset - stopped[0].semitoneOffset;
+      if (df > 0 && span <= 7) {
+        assert.ok(ds / df <= 2.5, `${tc.label}: excessive stretch ds=${ds}, df=${df}`);
+      }
+    }
+
+    if (stopped.length >= 2) {
+      const span = stopped[stopped.length - 1].semitoneOffset - stopped[0].semitoneOffset;
+      const minF = Math.min(...stopped.map((p) => p.finger));
+      const maxF = Math.max(...stopped.map((p) => p.finger));
+      if (span >= 4) assert.equal(minF, 1, `${tc.label}: wide span ${span} must anchor finger 1`);
+      if (span >= 5) assert.equal(maxF, 4, `${tc.label}: wide span ${span} must use finger 4`);
+    }
+  }
+});

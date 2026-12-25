@@ -185,6 +185,12 @@ function findPhraseIndexForNote(phrases: readonly SolfegePhrase[], noteIdx: numb
   return noteIdx <= phrases[0].startIndex ? 0 : phrases.length - 1;
 }
 
+function chipClass(index: number, active: number, anchor: number, left: boolean): string {
+  const past = active >= 0 ? index < active : anchor > 0 && index <= anchor;
+  const state = index === active ? ' is-current' : past ? ' is-past' : '';
+  return `solfege-chip${state}${left ? ' is-lh' : ''}`;
+}
+
 const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
   song,
   leadMelody,
@@ -243,18 +249,9 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
     for (let offset = 0; offset < len; offset++) {
       const el = children[offset] as HTMLElement;
       const globalIndex = phrase.startIndex + offset;
-      const isCurrent = globalIndex === activeIdx;
-      const isPast =
-        activeIdx >= 0
-          ? globalIndex < activeIdx
-          : anchorIdx > 0 && globalIndex <= anchorIdx;
-      if (el.classList.contains('is-current') !== isCurrent) {
-        el.classList.toggle('is-current', isCurrent);
-      }
-      if (el.classList.contains('is-past') !== isPast) {
-        el.classList.toggle('is-past', isPast);
-      }
-      if (isCurrent) activeChild = el;
+      const className = chipClass(globalIndex, activeIdx, anchorIdx, phrase.notes[offset].hand === 'left');
+      if (el.className !== className) el.className = className;
+      if (globalIndex === activeIdx) activeChild = el;
     }
     if (isOverflowingRef.current && activeChild) {
       activeChild.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -422,17 +419,13 @@ const LyricsSolfegeBarInner: React.FC<LyricsSolfegeBarProps> = ({
         <div ref={chipsRef} className="solfege-chips" aria-label={text.leadSolfegeLabel}>
           {currentPhrase.notes.map((note, offset) => {
             const globalIndex = currentPhrase.startIndex + offset;
-            const isCurrent = globalIndex === renderActiveIdx;
-            const isPast =
-              renderActiveIdx >= 0
-                ? globalIndex < renderActiveIdx
-                : renderAnchorIdx > 0 && globalIndex <= renderAnchorIdx;
             const label =
               solfegeSystem === 'fixed' ? note.solfegeFixed : note.solfegeMovable;
             return (
               <span
-                key={note.id}
-                className={`solfege-chip${isCurrent ? ' is-current' : ''}${isPast ? ' is-past' : ''}${note.hand === 'left' ? ' is-lh' : ''}`}
+                key={offset}
+                data-syllable={label}
+                className={chipClass(globalIndex, renderActiveIdx, renderAnchorIdx, note.hand === 'left')}
               >
                 {label}
               </span>

@@ -449,3 +449,71 @@ test('simultaneous chord and back-to-back repeated pitch emit zero dropped notes
     v.restore();
   }
 });
+
+test('variable tempoChanges and fermata slowdown drive exact playback durations, effectiveBpm, when timestamps, and seekTimeSec', async () => {
+  const { PlaybackEngine, DEFAULT_SETTINGS } = await modPromise;
+  const v = makeVirtualClock();
+  const engine = new PlaybackEngine();
+  try {
+    engine.setClockSource(v.clockSource);
+    const song = makeSong({
+      bpm: 120, // 0.5 s/beat on beat 0..2
+      totalBeats: 8,
+      tempoChanges: [
+        { beat: 2, bpm: 60, label: 'rit.' }, // 1.0 s/beat on beat 2..4 (2s)
+        { beat: 4, bpm: 40 }, // 1.5 s/beat on beat 4..6 (3s fermata hold)
+        { beat: 6, bpm: 160, label: 'Presto' }, // 0.375 s/beat on beat 6..8 (0.75s)
+      ],
+      fermatas: [{ beat: 4, hand: 'both' }],
+      notes: [
+        { id: 't0', midi: 60, startBeat: 0, durationBeats: 2, hand: 'right', finger: 1, velocity: 80 },
+        { id: 't1', midi: 62, startBeat: 2, durationBeats: 2, hand: 'right', finger: 2, velocity: 80 },
+        { id: 't2', midi: 64, startBeat: 4, durationBeats: 2, hand: 'right', finger: 3, velocity: 90 },
+        { id: 't3', midi: 67, startBeat: 6, durationBeats: 2, hand: 'right', finger: 5, velocity: 95 },
+      ],
+    });
+    engine.loadSong(song);
+
+    // Total base duration = 2*0.5 + 2*1.0 + 2*1.5 + 2*0.375 = 6.75s
+    assert.ok(Math.abs(engine.getSnapshot().totalTimeSec - 6.75) < 1e-6);
+    assert.equal(engine.getSnapshot().effectiveBpm, 120);
+
+    // Verify seekTimeSec <-> seekBeat round-trip across every tempo boundary
+    engine.seekTimeSec(1.5); // 1.0s into beat 0..2 + 0.5s into 60 BPM => beat 2.5
+    assert.ok(Math.abs(engine.getSnapshot().currentBeat - 2.5) < 1e-6);
+    assert.equal(engine.getSnapshot().effectiveBpm, 60);
+
+    engine.seekBeat(4.5); // 1.0 + 2.0 + 0.75 = 3.75s
+    assert.ok(Math.abs(engine.getSnapshot().currentTimeSec - 3.75) < 1e-6);
+    assert.equal(engine.getSnapshot().effectiveBpm, 40);
+
+    engine.seekTimeSec(6.375); // 6.0 + 0.375 => beat 7.0
+    assert.ok(Math.abs(engine.getSnapshot().currentBeat - 7.0) < 1e-6);
+    assert.equal(engine.getSnapshot().effectiveBpm, 160);
+
+    // Verify tempoScale (0.5x doubles totalTimeSec and halves effectiveBpm)
+    engine.setSettings({ ...DEFAULT_SETTINGS, tempoScale: 0.5 });
+    assert.ok(Math.abs(engine.getSnapshot().totalTimeSec - 13.5) < 1e-6);
+    assert.equal(engine.getSnapshot().effectiveBpm, 80);
+
+    // Schedule from start at 1.0x and assert exact hardware `when` gaps match fermata hold
+    engine.setSettings({ ...DEFAULT_SETTINGS, tempoScale: 1.0 });
+    engine.seekBeat(0);
+    const onWhen = new Map();
+    const offWhen = new Map();
+    engine.onNoteOn((n, when) => onWhen.set(n.id, when));
+    engine.onNoteOff((n, when) => offWhen.set(n.id, when));
+
+    engine.play();
+    v.advanceTo(7000, 25);
+
+    assert.ok(Math.abs(onWhen.get('t1') - onWhen.get('t0') - 1.0) < 1e-6, 'beat 0..2 at 120 BPM = 1.0s');
+    assert.ok(Math.abs(onWhen.get('t2') - onWhen.get('t1') - 2.0) < 1e-6, 'beat 2..4 at 60 BPM = 2.0s');
+    assert.ok(Math.abs(offWhen.get('t2') - onWhen.get('t2') - 3.0) < 1e-6, 'beat 4..6 fermata at 40 BPM = 3.0s');
+    assert.ok(Math.abs(onWhen.get('t3') - onWhen.get('t2') - 3.0) < 1e-6, 'beat 6 onset follows 3.0s fermata');
+    assert.ok(Math.abs(offWhen.get('t3') - onWhen.get('t3') - 0.75) < 1e-6, 'beat 6..8 Presto at 160 BPM = 0.75s');
+  } finally {
+    engine.dispose();
+    v.restore();
+  }
+});

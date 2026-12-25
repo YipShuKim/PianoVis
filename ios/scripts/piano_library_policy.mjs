@@ -62,7 +62,7 @@ export const CANONICAL_REPO_META = {
   'MutopiaProject/MutopiaProject': {
     repoName: 'MutopiaProject/MutopiaProject',
     url: 'https://github.com/MutopiaProject/MutopiaProject',
-    stars: 322,
+    stars: 323,
     license: 'Public Domain / CC0',
     snapshotDate: SNAPSHOT_DATE,
   },
@@ -111,7 +111,7 @@ export const CANONICAL_REPO_META = {
   'ya-luotao/dacapo': {
     repoName: 'ya-luotao/dacapo',
     url: 'https://github.com/ya-luotao/dacapo',
-    stars: 18,
+    stars: 19,
     license: 'MIT',
     snapshotDate: SNAPSHOT_DATE,
   },
@@ -153,14 +153,14 @@ export const CANONICAL_REPO_META = {
   'ypwhs/PianoVis': {
     repoName: 'ypwhs/PianoVis',
     url: 'https://github.com/ypwhs/PianoVis',
-    stars: 1,
+    stars: 11,
     license: 'MIT',
     snapshotDate: SNAPSHOT_DATE,
   },
   'craigsapp/beethoven-piano-sonatas': {
     repoName: 'craigsapp/beethoven-piano-sonatas',
     url: 'https://github.com/craigsapp/beethoven-piano-sonatas',
-    stars: 16,
+    stars: 17,
     license: 'Public Domain',
     snapshotDate: SNAPSHOT_DATE,
   },
@@ -630,6 +630,7 @@ function resolveSourceRepo(entry) {
 
   // 3. Explicit multi-category exceptions
   if (id === 'ost-screwbot-factory-world-scales') return 'ypwhs/PianoVis';
+  if (id === 'mod-spider-at-midnight') return 'ypwhs/PianoVis';
   if (id === 'ost-lalaland-someone-in-the-crowd') return 'ypwhs/PianoVis';
   if (id === 'ost-lalaland-mia-sebastian') return 'thewildwestmidis/midis';
   if (id === 'ost-lalaland-another-day-of-sun') return 'mjkaufer/jamnetic-algorhythms';

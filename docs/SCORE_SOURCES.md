@@ -8,17 +8,17 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1571 首** 钢琴曲目（全部 1571 份均统一存于 `public/scores/*.json`；已全部移除 GPL-3.0 来源乐谱，保留全部流行/影视/现代曲目）：
+当前版本共收录 **1573 首** 钢琴曲目（全部 1573 份均统一存于 `public/scores/*.json`；已全部移除 GPL-3.0 来源乐谱，保留全部流行/影视/现代曲目）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 108 | `ypwhs/PianoVis` 教学编配 5 首 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 14 首 + `hsdllcw/everyonepiano-music-database` 56 首 + `inq-OS/pianor` 2 首 + `HOAI-droid/Pianooo` 10 首 + Mutopia Project 9 首 |
 | 练习曲（Etude） | 481 | `ya-luotao/dacapo` + `kimyir111/PPP`（CC0/PD） + `inq-OS/pianor`（MIT/CC0） + Mutopia Project（含 `HOAI-droid/Pianooo`） + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `wwelder/fur-elise` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` + `craigsapp/scarlatti-keyboard-sonatas` |
 | 古典音乐（Classical） | 447 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 178 首 + Mutopia Project 17 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 + `pl-wnifc/humdrum-chopin-first-editions` + `craigsapp` Humdrum `**kern` 24 首 |
-| 现代钢琴（Modern Piano） | 56 | `musetrainer/library` 4 首 + 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、劳尔·迪·布拉西奥、林海、神秘园、喜多郎、DJ Okawari、班得瑞、坂本龙一独奏曲等 52 首（`everyonepiano-music-database` + `lucasnfe/adl-piano-midi` + `Lynri-Watts/midi-model-fork`） |
+| 现代钢琴（Modern Piano） | 57 | `musetrainer/library` 4 首 + 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、劳尔·迪·布拉西奥、林海、神秘园、喜多郎、DJ Okawari、班得瑞、坂本龙一独奏曲及格伦达·奥斯汀《午夜蜘蛛（塔兰泰拉舞曲）》等 53 首（`everyonepiano-music-database` + `lucasnfe/adl-piano-midi` + `Lynri-Watts/midi-model-fork` + `ypwhs/PianoVis`） |
 | 影视原声（OST） | 108 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database`（含《不能说的秘密》《海上钢琴师》《你的名字。》《言叶之庭》《爱乐之城》等钢琴影视动漫配乐） |
-| 华语与欧美流行（Pop） | 371 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 154 首 + `quangvu16/Piano-Led` 6 首 + `lucasnfe/adl-piano-midi` 6 首 |
-| **合计** | **1571** | **全部统一存于 `public/scores/*.json`（1571 份）** |
+| 华语与欧美流行（Pop） | 372 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 155 首 + `quangvu16/Piano-Led` 6 首 + `lucasnfe/adl-piano-midi` 6 首 |
+| **合计** | **1573** | **全部统一存于 `public/scores/*.json`（1573 份）** |
 
 ---
 
@@ -235,12 +235,13 @@ SOFTWARE.
 - **《Lonely Christmas》**　沿用[人人钢琴第 1528 号谱](https://github.com/hsdllcw/everyonepiano-music-database/tree/688a6e3b4f274e74dec471a3956d20eaf20e46e2/流行/lonely%20christmas-陈奕迅-圣诞歌曲)。原文件标为 1/4，曲库曾按 4/4 分小节。开头两个八分音符弱起后，左手 524 音中的 508 音落在间隔 1.5 个四分音符的重拍上，与[同曲 6/8 拍编配](https://www.guitarworld.com.cn/pu/q51180)吻合。保留每分钟 104 个四分音符及全部音符事件，从第 1 拍起每 3 拍一小节，共 128 个完整小节。踏板随小节及尾声换和声，保留结尾放缓的时值。
 - **加工与校验**：全部 24 首满足 `firstBeat === 0.0`、0 左右手倒置/重叠交叉、单手并发 ≤ 5、跨度 ≤ 13 半音、MIDI `21..108`、力度 `0.15..1.0`、指法 `1..5`、`tempoMarking` 与双语词表完全一致。
 
-### 3. 其他点名流行曲目与华语/欧美金曲（108 首）
+### 3. 其他点名流行曲目与华语/欧美金曲（109 首）
 
 - **来源与解析**：[`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)，经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码。
 - **冯曦妤《A Little Love》（1 首）**：`pop-fiona-a-little-love`（1,510 个音符，`80 BPM` `Andante`，`F 大调 (1♭)`，6 级）。
-- **华语世纪金曲第一批（`pop-famous-*.json`，53 首，59,537 个音符）**：周杰伦 12 首、林俊杰 7 首、冯曦妤《Proud of You》1 首、Beyond 3 首、张国荣 / 李宗盛 2 首、邓紫棋 3 首、邓丽君 2 首、孙燕姿 1 首、五月天 3 首及 19 首华语经典。（审计剔除 1 份半音簇异常源文件《朋友》。）
-- **第 6 波华语精选与欧美流行经典（`pop-famous-*.json`，54 首，69,591 个音符；`pop-famous-*` 合计 107 首 / 129,128 音符）**：
+- **林俊杰《愿与愁》（`pop-famous-jj-yuanyuchou`，1 首）**：采用 [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database/tree/688a6e3b4f274e74dec471a3956d20eaf20e46e2/流行/愿与愁-林俊杰)（`musicNo: 0015295`，`EOPer` 编配，v301 格式，MIT 仓库），经 `emizuki/eop2midi` 规范解码并保留原生双手分配标记。原 EOP 文件为全白键 a 小调记谱，入库时整体上移纯五度（`+7` 半音）还原至原曲 e 小调（1♯ `F♯`，音域 `B1–D6`），保留 `4/4` 拍、`72 BPM` `Andante`，去除开头 2 秒等待使首音归零，共 1,269 音符、278 拍（尾声前第 65 小节为原曲 2 拍呼吸过渡段）。原谱仅 1 处跨手同键重叠（第 8 小节第 3.75 拍左手 `G4` 与第 4.75 拍右手 `G4`），截断左手持音后同键冲突归零；保留原谱逐音力度，按和声低音换根周期补充 113 处延音踏板事件与 13 处力度记号。
+- **华语世纪金曲第一批（`pop-famous-*.json`，54 首）**：周杰伦 12 首、林俊杰 8 首（含《愿与愁》）、冯曦妤《Proud of You》1 首、Beyond 3 首、张国荣 / 李宗盛 2 首、邓紫棋 3 首、邓丽君 2 首、孙燕姿 1 首、五月天 3 首及 19 首华语经典。（审计剔除 1 份半音簇异常源文件《朋友》。）
+- **第 6 波华语精选与欧美流行经典（`pop-famous-*.json`，54 首，69,591 个音符；`pop-famous-*` 合计 108 首）**：
   - **华语精选（35 首）**：张学友 4 首（《吻别》《一千个伤心的理由》《她来听我的演唱会》《祝福》）、周杰伦 7 首（《星晴》《说好不哭》《退后》《轨迹》《借口》《给我一首歌的时间》《等你下课》）、其他华语经典 24 首（《冰雨》《我怀念的》《分手快乐》《慢冷》《寂寞寂寞就好》《刚刚好》《李白》《模特》《断桥残雪》《烟火里的尘埃》《以后别做朋友》《你，好不好？》《爱人错过》《欧若拉》《小半》《奇妙能力歌》《安和桥》《盛夏的果实》《这世界那么多人》《红色高跟鞋》《爱很简单》《普通朋友》《大城小爱》《来自天堂的魔鬼》）。
   - **欧美经典（19 首）**：`Someone Like You`、`Rolling in the Deep`、`Viva La Vida`、`Fix You`、`Hey Jude`、`Bohemian Rhapsody`、`Perfect`、`Shape of You`、`All of Me`、`Love Story`、`When I Was Your Man`、`You Raise Me Up`、`Right Here Waiting`、`Yesterday Once More`、`Imagine`、`Faded`、`Shallow`、`A Thousand Years`、`Just the Way You Are`。（跳过音符不足 350 的 `beatles-yesterday`。）
 
@@ -260,11 +261,15 @@ SOFTWARE.
   - [`lucasnfe/adl-piano-midi`](https://github.com/lucasnfe/adl-piano-midi)（精编双轨钢琴库，9 首）：艾奥迪《另一段人生》《美丽之夜》、喜多郎《喜悦》，披头士《Let It Be》《Yesterday》《Blackbird》、埃尔顿·约翰《Can You Feel the Love Tonight》《Circle of Life》、比利·乔尔《Honesty》。
   - [`Lynri-Watts/midi-model-fork`](https://github.com/Lynri-Watts/midi-model-fork)（Apache-2.0 License，双轨钢琴独奏谱，2 首）：李闰珉《Reason》、《你的名字。》插曲《黄昏之时》。
 
+### 6. 用户提供乐谱手动校对录入
+
+- **`mod-spider-at-midnight`《午夜蜘蛛（塔兰泰拉舞曲）》（Tarantella (Spider at Midnight)，Glenda Austin，© 1996 The Willis Music Co.）**：依据用户提供的三页印制琴谱照片逐小节核对录入，a 小调、6/8 拍、`Animato`（四分音符 144 BPM，相当于附点四分音符 96 BPM）。原谱 47 小节，按 `D.C. al Coda` 展开为 63 小节（189 拍，316 个音符，3 处延音踏板），完整保留原谱指法标注、力度起伏、`rit.` 及尾声渐强至 `a` 小调主和弦；版权归原作者及 The Willis Music Co. 所有，仅作个人学习练习，不纳入 App Store 内置公版曲库。
+
 ---
 
 ## 七、通用谱面清洗与质量校验
 
-对全部钢琴乐谱（共 **1,571 份** 独立 JSON 乐谱）统一执行了以下清洗与校验流程：
+对全部钢琴乐谱（共 **1,572 份** 独立 JSON 乐谱）统一执行了以下清洗与校验流程：
 
 1. **整小节前导空白与尾随静音裁剪（Leading/Trailing Silence Trim）**：
    - 针对原有 275 份乐谱执行整小节（`shiftMeasures * beatsPerMeasure`）偏移清洗，共裁剪 **37 首**（36 首前导空小节 + 1 首尾随长静音，完整保留弱起拍 `pickupBeats` 与小节强弱拍位置，同步更新 `pedalEvents`、`dynamics`、`totalBeats` 与预览谱条 `previewNotes`）。
@@ -284,7 +289,7 @@ SOFTWARE.
 
 | 乐器专区 | 曲目数 | 完整来源与核验文档 |
 | --- | ---: | --- |
-| 钢琴（`/`） | 1,571 | 本文档（1,571 份统一 JSON，覆盖 22 个开源谱源；`piano-midi.de` 与 `Mutopia Project` 为正主来源） |
+| 钢琴（`/`） | 1,572 | 本文档（1,572 份统一 JSON，覆盖 24 个谱源；`piano-midi.de` 与 `Mutopia Project` 为主要来源） |
 | 小提琴（`/violin`） | 340 | [`VIOLIN_SCORE_SOURCES.md`](VIOLIN_SCORE_SOURCES.md)（27 个外部开源仓库 / 语料库） |
 | 吉他（`/guitar`） | 361 | [`GUITAR_SCORE_SOURCES.md`](GUITAR_SCORE_SOURCES.md)（6 个外部开源仓库 / 语料库） |
 | 架子鼓（`/drums`） | 83 | [`DRUMS_SCORE_SOURCES.md`](DRUMS_SCORE_SOURCES.md)（5 个真实开源/实录谱源，51 首附带同源多轨伴奏） |

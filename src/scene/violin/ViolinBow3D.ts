@@ -75,7 +75,7 @@ export class ViolinBow3D {
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly textures: THREE.Texture[] = [];
-  private readonly glbMaterials: THREE.MeshStandardMaterial[] = [];
+  private readonly glbMaterials: THREE.MeshPhongMaterial[] = [];
   private disposed = false;
 
   private readonly bowPivot = new THREE.Group();
@@ -225,12 +225,13 @@ export class ViolinBow3D {
             );
             node.material = stickMat;
           } else if (name.includes('Object_3')) {
-            // Silver winding / ferrule / screw (234 tris, metallic sheen)
-            const silverMat = new THREE.MeshStandardMaterial({
-              color: 0xdbe2ea,
-              roughness: 0.22,
-              metalness: 0.92,
-              envMapIntensity: 1.15,
+            // Silver winding / ferrule / screw (234 tris, bright shadowless metallic sheen)
+            const silverMat = new THREE.MeshPhongMaterial({
+              color: 0xe6ecf2,
+              specular: 0xffffff,
+              shininess: 120,
+              emissive: 0x3a434e,
+              emissiveIntensity: 0.35,
             });
             node.material = silverMat;
             this.glbMaterials.push(silverMat);
@@ -301,10 +302,22 @@ export class ViolinBow3D {
 
   private buildFallbackBow(): void {
     const stickMat = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x6e2110, roughness: 0.26, metalness: 0.05 }),
+      new THREE.MeshPhongMaterial({
+        color: 0x6e2110,
+        specular: 0x6b3e26,
+        shininess: 88,
+        emissive: 0x240b05,
+        emissiveIntensity: 0.22,
+      }),
     );
     const hairMat = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xf8f4e8, roughness: 0.5 }),
+      new THREE.MeshPhongMaterial({
+        color: 0xf8f4e8,
+        specular: 0xffffff,
+        shininess: 40,
+        emissive: 0x302e28,
+        emissiveIntensity: 0.16,
+      }),
     );
     const stick = new THREE.Mesh(
       this.trackGeo(new THREE.BoxGeometry(HAIR_LENGTH + 0.5, 0.04, 0.04)),
@@ -349,8 +362,8 @@ export class ViolinBow3D {
 
   public setTheme(theme: 'dark' | 'light'): void {
     this.rosinPointsMat.opacity = theme === 'light' ? 0.52 : 0.74;
-    const envI = theme === 'light' ? 0.9 : 1.15;
-    for (const m of this.glbMaterials) m.envMapIntensity = envI;
+    const emissiveI = theme === 'light' ? 0.25 : 0.35;
+    for (const m of this.glbMaterials) m.emissiveIntensity = emissiveI;
   }
 
   public update(

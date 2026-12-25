@@ -2256,3 +2256,185 @@ test('idle non-thumb fingers keep natural C-arch curvature (PIP >= 24°, reach <
     harness.dispose();
   }
 });
+
+test('Mariage dAmour opening LH eliminates white-to-black Z teleport and Bb3<->D3 Z-sawing at 60Hz and 165Hz', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, inst } = harness;
+    const kb = {
+      getKeyStrikePoint(midi, out) {
+        const spec = mod.getCachedKeySpec(midi);
+        const yBase = spec.isBlack ? mod.WHITE_KEY_TOP_Y + mod.BLACK_KEY_HEIGHT : mod.WHITE_KEY_TOP_Y;
+        const z = spec.isBlack ? mod.KEY_BACK_Z + mod.BLACK_KEY_DEPTH * 0.56 : mod.KEY_FRONT_Z - 0.34;
+        out.set(spec.x, yBase - 0.085, z);
+        return out;
+      },
+    };
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'none', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+    const raw = JSON.parse(readFileSync(new URL('../public/scores/mxl-mariage-damour.json', import.meta.url), 'utf8'));
+    const notes = raw.notes
+      .map((n, i) => ({
+        id: n.id ?? `mariage-${i}`,
+        midi: n.midi,
+        startBeat: n.startBeat,
+        durationBeats: n.durationBeats > 0 ? n.durationBeats : 0.05,
+        velocity: n.velocity ?? 0.72,
+        hand: n.hand ?? (n.midi >= 60 ? 'right' : 'left'),
+        finger: n.finger,
+      }))
+      .sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
+    const song = {
+      id: 'mxl-mariage-damour',
+      bpm: 72,
+      totalBeats: raw.totalBeats,
+      notes: mod.assignRolledVoices(notes),
+      pedalEvents: raw.pedalEvents || [],
+      dynamics: raw.dynamics || [],
+      keySignature: { tonic: 'G', mode: 'minor', sharps: -2 },
+    };
+
+    const run = (hz, maxSec) => {
+      inst.setSong(song);
+      const secPerBeat = 60 / song.bpm;
+      const dt = 1 / hz;
+      const preSnap = inst.contactSnapshot(
+        { isPlaying: false, currentBeat: -0.5 / secPerBeat, effectiveBpm: song.bpm, activeNotes: [] },
+        song,
+        settings,
+      );
+      for (let w = 0; w < 20; w++) inst.update(1 / 60, preSnap, settings, kb, song.keySignature);
+      let prevZ = null;
+      let maxVz = 0;
+      let zSpikes15 = 0;
+      let zMin = Infinity;
+      let zMax = -Infinity;
+      let bioDef = 0;
+      let clrDef = 0;
+      for (let t = 0; t <= maxSec + 1e-9; t += dt) {
+        const beat = t / secPerBeat;
+        const activeNotes = song.notes.filter(
+          n => n.startBeat <= beat + 1e-6 && n.startBeat + Math.max(0.01, n.durationBeats) > beat + 1e-6,
+        );
+        const snap = inst.contactSnapshot(
+          { isPlaying: true, currentBeat: beat, effectiveBpm: song.bpm, activeNotes },
+          song,
+          settings,
+        );
+        inst.update(dt, snap, settings, kb, song.keySignature);
+        const z = inst.leftRig.palmCenter.z;
+        if (prevZ !== null) {
+          const vz = Math.abs(z - prevZ) / dt;
+          if (vz > maxVz) maxVz = vz;
+          if (vz > 15) zSpikes15++;
+        }
+        if (beat >= 1.0 && beat <= 3.0) {
+          if (z < zMin) zMin = z;
+          if (z > zMax) zMax = z;
+        }
+        const bio = inst.getAuditBiomechanics();
+        const clr = inst.getAuditClearance();
+        bioDef += bio.activeBlackKeySideClip + bio.fingerCapsuleSelfIntersect + bio.twoHandCollision;
+        clrDef += clr.palmUndersideClip + clr.activeDeepClip;
+        prevZ = z;
+      }
+      return { maxVz, zSpikes15, zSpan: zMax - zMin, bioDef, clrDef };
+    };
+
+    const r60Short = run(60, 3.5);
+    const r165Short = run(165, 3.5);
+    const r60Long = run(60, 25.0);
+
+    assert.ok(r60Short.maxVz <= 10.5, `60Hz 0~3.5s maxVz=${r60Short.maxVz.toFixed(2)} m/s`);
+    assert.ok(r165Short.maxVz <= 10.5, `165Hz 0~3.5s maxVz=${r165Short.maxVz.toFixed(2)} m/s`);
+    assert.ok(r60Long.maxVz <= 14.0, `60Hz 0~25s maxVz=${r60Long.maxVz.toFixed(2)} m/s`);
+    assert.equal(r60Long.zSpikes15, 0, `expected zero Z spikes >15 m/s in 0~25s, got ${r60Long.zSpikes15}`);
+    assert.ok(r60Short.zSpan <= 0.05, `60Hz beat 1..3 palmZ span=${r60Short.zSpan.toFixed(3)} m`);
+    assert.ok(r165Short.zSpan <= 0.05, `165Hz beat 1..3 palmZ span=${r165Short.zSpan.toFixed(3)} m`);
+    assert.equal(r60Short.bioDef + r165Short.bioDef + r60Long.bioDef, 0, 'unexpected biomech defect');
+    assert.equal(r60Short.clrDef + r165Short.clrDef + r60Long.clrDef, 0, 'unexpected clearance defect');
+  } finally {
+    harness.dispose();
+  }
+});
+
+test('Sandwiched white note across opposite-hand sub-knots and solo pinky white-to-black stay smooth at 165Hz', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod, inst } = harness;
+    const kb = {
+      getKeyStrikePoint(midi, out) {
+        const spec = mod.getCachedKeySpec(midi);
+        const yBase = spec.isBlack ? mod.WHITE_KEY_TOP_Y + mod.BLACK_KEY_HEIGHT : mod.WHITE_KEY_TOP_Y;
+        const z = spec.isBlack ? mod.KEY_BACK_Z + mod.BLACK_KEY_DEPTH * 0.56 : mod.KEY_FRONT_Z - 0.34;
+        out.set(spec.x, yBase - 0.085, z);
+        return out;
+      },
+    };
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'none', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
+
+    const checkPhrase = (label, notes) => {
+      const song = {
+        id: label,
+        bpm: 72,
+        totalBeats: 4,
+        notes: mod.assignRolledVoices(notes),
+        pedalEvents: [],
+        dynamics: [],
+        keySignature: { tonic: 'G', mode: 'minor', sharps: -2 },
+      };
+      inst.setSong(song);
+      const secPerBeat = 60 / song.bpm;
+      const dt = 1 / 165;
+      const preSnap = inst.contactSnapshot(
+        { isPlaying: false, currentBeat: -0.5 / secPerBeat, effectiveBpm: song.bpm, activeNotes: [] },
+        song,
+        settings,
+      );
+      for (let w = 0; w < 20; w++) inst.update(1 / 60, preSnap, settings, kb, song.keySignature);
+      let prevZ = null;
+      let maxVz = 0;
+      let blackClip = 0;
+      for (let t = 0; t <= 2.4; t += dt) {
+        const beat = t / secPerBeat;
+        const activeNotes = song.notes.filter(
+          n => n.startBeat <= beat + 1e-6 && n.startBeat + Math.max(0.01, n.durationBeats) > beat + 1e-6,
+        );
+        const snap = inst.contactSnapshot(
+          { isPlaying: true, currentBeat: beat, effectiveBpm: song.bpm, activeNotes },
+          song,
+          settings,
+        );
+        inst.update(dt, snap, settings, kb, song.keySignature);
+        const z = inst.leftRig.palmCenter.z;
+        if (prevZ !== null) {
+          const vz = Math.abs(z - prevZ) / dt;
+          if (vz > maxVz) maxVz = vz;
+        }
+        blackClip += inst.getAuditBiomechanics().activeBlackKeySideClip;
+        prevZ = z;
+      }
+      assert.ok(maxVz <= 13.0, `${label}: 165Hz maxVz=${maxVz.toFixed(2)} m/s`);
+      assert.equal(blackClip, 0, `${label}: expected zero activeBlackKeySideClip, got ${blackClip}`);
+    };
+
+    // (a) Sandwiched D3(5) between Bb3(1) chords, split by concurrent RH eighth-note onset & release
+    checkPhrase('sandwiched-opposite-hand-split', [
+      { id: 'l-lead0', hand: 'left', midi: 43, finger: 5, startBeat: 0.0, durationBeats: 0.5, velocity: 0.72 },
+      { id: 'l-lead1', hand: 'left', midi: 50, finger: 3, startBeat: 0.5, durationBeats: 0.5, velocity: 0.72 },
+      { id: 'l0', hand: 'left', midi: 58, finger: 1, startBeat: 1.0, durationBeats: 0.5, velocity: 0.72 },
+      { id: 'l1', hand: 'left', midi: 50, finger: 5, startBeat: 1.5, durationBeats: 0.5, velocity: 0.72 },
+      { id: 'l2', hand: 'left', midi: 58, finger: 1, startBeat: 2.0, durationBeats: 0.5, velocity: 0.72 },
+      { id: 'r0', hand: 'right', midi: 79, finger: 3, startBeat: 1.75, durationBeats: 0.23, velocity: 0.72 },
+    ]);
+
+    // (b) Solo pinky white->black transition after an octave dyad
+    checkPhrase('solo-pinky-white-to-black', [
+      { id: 'p0', hand: 'left', midi: 43, finger: 5, startBeat: 0.0, durationBeats: 0.5, velocity: 0.72 },
+      { id: 'p1', hand: 'left', midi: 55, finger: 1, startBeat: 0.0, durationBeats: 0.5, velocity: 0.72 },
+      { id: 'p2', hand: 'left', midi: 50, finger: 5, startBeat: 0.5, durationBeats: 0.5, velocity: 0.72 },
+      { id: 'p3', hand: 'left', midi: 58, finger: 1, startBeat: 1.0, durationBeats: 0.5, velocity: 0.72 },
+    ]);
+  } finally {
+    harness.dispose();
+  }
+});

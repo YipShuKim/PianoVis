@@ -34,6 +34,7 @@ import {
 } from '../types/violin';
 import { PlaybackEngine } from '../engine/playbackEngine';
 import { webMediaSession } from '../utils/mediaSessionBridge';
+import { createPlaybackProgressTracker } from '../utils/playHistory';
 import { violinAudio } from '../audio/violinAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
 import {
@@ -45,14 +46,19 @@ import {
   getUiText,
   useAppPreferences,
 } from '../i18n';
-import { formatComposerForLang } from '../data/songMetaEnLoader';
+import {
+  getCachedLocalizedCatalog,
+  resolveLocalizedSongComposer,
+  resolveLocalizedSongTitle,
+  useLocalizedCatalog,
+} from '../data/localizedCatalogLoader';
 import { useViolinMetaEn } from '../data/violin/violinMetaEnLoader';
 import {
-  dynamicToLabelZh,
-  formatKeySignatureBilingual,
-  formatTempoMarkingBilingual,
+  dynamicToLabel,
+  formatKeySignature,
+  formatKeySignatureShort,
+  formatTempoMarking,
   midiToNoteName,
-  MUSIC_TERM_LABELS,
 } from '../utils/musicTheory';
 import { ViolinStage3D } from './ViolinStage3D';
 import { ViolinSheetMusicView } from './ViolinSheetMusicView';
@@ -62,6 +68,7 @@ import { ControlBar } from './ControlBar';
 import { SongInfoDrawer } from './SongInfoDrawer';
 import { PlaylistDrawer } from './PlaylistDrawer';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
+import { LanguageSelector } from './LanguageSelector';
 import type { VisualizerPlaylistControls } from '../utils/playlistQueue';
 
 export interface ViolinVisualizerPageProps {
@@ -140,13 +147,10 @@ function formatMeasureBeat(
   lang: AppLanguage,
 ): string {
   const displayBeatNum = Math.floor(beatInMeasure * beatUnitFactor) + 1;
-  if (lang === 'en') {
-    return measure === 0
-      ? `Pickup · Beat ${displayBeatNum}`
-      : `Bar ${measure} · Beat ${displayBeatNum}`;
-  }
-  const measureDisplay = measure === 0 ? '弱起' : `第 ${measure} 小节`;
-  return `${measureDisplay} · ${displayBeatNum} 拍`;
+  const vis = getUiText(lang).visualizer;
+  return measure === 0
+    ? vis.pickupBeat(displayBeatNum)
+    : vis.measureBeat(measure, displayBeatNum);
 }
 
 function formatViolinPitchForKey(midi: number, keySig: KeySignature): string {
@@ -186,11 +190,10 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
   onUpdateSettings,
   playlist,
 }) => {
-  const { lang, toggleLang, theme, toggleTheme } = useAppPreferences();
+  const { lang, theme, toggleTheme } = useAppPreferences();
   const violinMetaEn = useViolinMetaEn(lang);
   const t = getUiText(lang);
   const vt = t.violin;
-  const isEn = lang === 'en';
   const langRef = useRef<AppLanguage>(lang);
   langRef.current = lang;
 
@@ -346,7 +349,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       }
       if (dynamicBadgeRef.current) {
         const dyn: DynamicMarking = snap.currentDynamic;
-        const dynText = langRef.current === 'en' ? dyn : dynamicToLabelZh(dyn);
+        const dynText = dynamicToLabel(dyn, langRef.current);
         const dynClass = `hud-badge hud-badge-dynamic dyn-${dyn}`;
         if (dynText !== lastHudDynTextRef.current) {
           lastHudDynTextRef.current = dynText;
@@ -386,18 +389,17 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
             sortedNotes.length,
             primaryPlan?.chordSize ?? 1,
           );
+          const vtNow = getUiText(langRef.current).violin;
           if (primaryPlan) {
             const isChord = activePlans.length >= 2;
             const stringText = isChord
               ? uniqueStrings.join('·')
-              : `${primaryPlan.stringName} ${langRef.current === 'en' ? 'Str' : '弦'}`;
+              : `${primaryPlan.stringName} ${vtNow.stringLabel}`;
             const fingerText = isChord
               ? activePlans.map((p) => String(p.finger)).join('/')
               : primaryPlan.finger === 0
-                ? langRef.current === 'en'
-                  ? 'Open'
-                  : '空弦'
-                : `${primaryPlan.finger} ${langRef.current === 'en' ? 'Fing' : '指'}`;
+                ? vtNow.openString
+                : `${primaryPlan.finger} ${vtNow.fingerLabel}`;
             setActiveHud({
               notesText: names,
               stringText,
@@ -410,8 +412,8 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
           } else {
             setActiveHud({
               notesText: names,
-              stringText: langRef.current === 'en' ? 'A Str' : 'A 弦',
-              fingerText: langRef.current === 'en' ? 'Open' : '空弦',
+              stringText: `A ${vtNow.stringLabel}`,
+              fingerText: vtNow.openString,
               position: 1,
               bowDirection: 'down',
               articulation: 'detache',
@@ -450,12 +452,59 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     void violinAudio.ensureReady();
 
     let lastSheetUpdateMs = 0;
+    let lastMediaLang: AppLanguage | null = null;
+    let cachedMediaTitle = '';
+    let cachedMediaArtist = '';
+    let cachedMediaAlbum = '';
+    let lastMediaPlaying: boolean | null = null;
+    let lastMediaCanStep: boolean | null = null;
+    let lastMediaDuration = -1;
+    let lastMediaTimeSec = -1;
+    let lastMediaPushMs = -1;
+    const playTracker = createPlaybackProgressTracker(
+      song.id,
+      (song.totalBeats / Math.max(1, song.bpm)) * 60,
+    );
+    const baseMediaHandlers = {
+      onPlay: () => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        autoPlayCancelledRef.current = true;
+        void violinAudio.ensureReady().then(() => {
+          const cur = engineRef.current;
+          if (!cur || cur.getSnapshot().isPlaying) return;
+          cur.resetClockTracker();
+          cur.play();
+        });
+      },
+      onPause: () => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        pendingPlayRef.current = false;
+        engineRef.current?.pause();
+        violinAudio.stopAll();
+        metronomeAudio.stopAll();
+      },
+      onSeekTo: (seconds: number) => {
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        autoPlayCancelledRef.current = true;
+        engineRef.current?.seekTimeSec(seconds);
+      },
+    };
+    const mediaHandlersNoStep = { ...baseMediaHandlers };
+    const mediaHandlersWithStep = {
+      ...baseMediaHandlers,
+      onPrev: () => playlistRef.current?.onPrev(),
+      onNext: () => playlistRef.current?.onNext(),
+    };
 
     const unsubSnap = engine.subscribe((snap) => {
       snapshotRef.current = snap;
       sceneWakeRef.current?.();
       ribbonWakeRef.current?.();
       syncDomFromSnapshot(snap);
+      playTracker.tick(snap.isPlaying, snap.currentTimeSec, snap.totalTimeSec, performance.now() / 1000);
 
       // Enforce A-B loop during active playback
       const a = loopARef.current;
@@ -493,47 +542,53 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       }
 
       const activeLang = langRef.current;
-      const p = playlistRef.current;
-      webMediaSession.update(
-        {
-          title: activeLang === 'en' ? song.titleEn || song.titleZh : song.titleZh,
-          artist: formatComposerForLang(song.composer, activeLang),
-          album: activeLang === 'en' ? 'PianoVis · Violin' : 'PianoVis · 小提琴',
-          isPlaying: snap.isPlaying,
-          currentTimeSec: snap.currentTimeSec,
-          totalTimeSec: snap.totalTimeSec,
-          canStep: Boolean(p?.canStep),
-        },
-        {
-          onPlay: () => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            autoPlayCancelledRef.current = true;
-            void violinAudio.ensureReady().then(() => {
-              const cur = engineRef.current;
-              if (!cur || cur.getSnapshot().isPlaying) return;
-              cur.resetClockTracker();
-              cur.play();
-            });
+      const canStep = Boolean(playlistRef.current?.canStep);
+      const nowMs = performance.now();
+      const elapsedSec =
+        lastMediaPushMs >= 0 ? Math.max(0, (nowMs - lastMediaPushMs) / 1000) : 0;
+      const expectedTimeSec =
+        lastMediaPlaying && snap.isPlaying
+          ? lastMediaTimeSec + elapsedSec
+          : lastMediaTimeSec;
+      const mediaJumped =
+        lastMediaPushMs >= 0 &&
+        (Math.abs(snap.currentTimeSec - expectedTimeSec) > 1.2 ||
+          snap.currentTimeSec < lastMediaTimeSec - 0.1);
+      const shouldPushMedia =
+        lastMediaPushMs < 0 ||
+        snap.isPlaying !== lastMediaPlaying ||
+        activeLang !== lastMediaLang ||
+        canStep !== lastMediaCanStep ||
+        Math.abs(snap.totalTimeSec - lastMediaDuration) > 0.05 ||
+        mediaJumped ||
+        (snap.isPlaying && nowMs - lastMediaPushMs >= 10000);
+      if (shouldPushMedia) {
+        const cachedLoc = getCachedLocalizedCatalog(activeLang, 'violin');
+        if (activeLang !== lastMediaLang) {
+          lastMediaLang = activeLang;
+          const activeVt = getUiText(activeLang).violin;
+          cachedMediaAlbum = `PianoVis · ${activeVt.instrumentViolin}`;
+        }
+        cachedMediaTitle = resolveLocalizedSongTitle(song, activeLang, cachedLoc);
+        cachedMediaArtist = resolveLocalizedSongComposer(song.id, song.composer, activeLang, cachedLoc);
+        lastMediaPlaying = snap.isPlaying;
+        lastMediaCanStep = canStep;
+        lastMediaDuration = snap.totalTimeSec;
+        lastMediaTimeSec = snap.currentTimeSec;
+        lastMediaPushMs = nowMs;
+        webMediaSession.update(
+          {
+            title: cachedMediaTitle,
+            artist: cachedMediaArtist,
+            album: cachedMediaAlbum,
+            isPlaying: snap.isPlaying,
+            currentTimeSec: snap.currentTimeSec,
+            totalTimeSec: snap.totalTimeSec,
+            canStep,
           },
-          onPause: () => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            pendingPlayRef.current = false;
-            engineRef.current?.pause();
-            violinAudio.stopAll();
-            metronomeAudio.stopAll();
-          },
-          onPrev: p?.canStep ? () => playlistRef.current?.onPrev() : undefined,
-          onNext: p?.canStep ? () => playlistRef.current?.onNext() : undefined,
-          onSeekTo: (seconds) => {
-            clearAutoPlayTimer();
-            clearAutoAdvanceTimer();
-            autoPlayCancelledRef.current = true;
-            engineRef.current?.seekTimeSec(seconds);
-          },
-        },
-      );
+          canStep ? mediaHandlersWithStep : mediaHandlersNoStep,
+        );
+      }
     });
 
     const unsubNoteOn = engine.onNoteOn((note, when) => {
@@ -550,6 +605,11 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
           : rollOffsetSec > 0
             ? violinAudio.getCurrentTime() + rollOffsetSec
             : undefined;
+      const isSlurContinuation = Boolean(
+        plan &&
+          plan.slurGroupId !== undefined &&
+          plan.bowStrokeStartBeat < note.startBeat - 1e-4,
+      );
       violinAudio.noteOn(note.midi, note.velocity, scheduledWhen, {
         articulation: plan?.articulation,
         vibratoDepth: plan?.vibratoDepth,
@@ -557,6 +617,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         stringIndex: plan?.stringIndex,
         durationSec,
         chordSize: plan?.chordSize,
+        isSlurContinuation,
       });
     });
 
@@ -602,6 +663,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     return () => {
       clearAutoPlayTimer();
       clearAutoAdvanceTimer();
+      playTracker.dispose(performance.now() / 1000);
       webMediaSession.clear();
       pendingPlayRef.current = false;
       unsubSnap();
@@ -1093,21 +1155,20 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
       }
     }
     if (chordOnsets <= 0) return undefined;
-    return isEn ? `${chordOnsets} Chords` : `${chordOnsets} 处和弦`;
-  }, [plans, isEn]);
+    return t.guitar.chordBadgeCount(chordOnsets);
+  }, [plans, t]);
 
-  const displaySongTitle = isEn ? song.titleEn || song.titleZh : song.titleZh;
-  const displayComposer = formatComposerForLang(song.composer, lang);
-  const keyBadgeText = isEn
-    ? song.keySignature.labelEn
-    : song.keySignature.labelZh;
-  const tempoMarkingBilingual = useMemo(
-    () => formatTempoMarkingBilingual(song.tempoMarking),
-    [song.tempoMarking],
+  const localizedCatalog = useLocalizedCatalog(lang, 'violin');
+  const displaySongTitle = resolveLocalizedSongTitle(song, lang, localizedCatalog);
+  const displayComposer = resolveLocalizedSongComposer(song.id, song.composer, lang, localizedCatalog);
+  const keyBadgeText = formatKeySignatureShort(song.keySignature, lang);
+  const tempoMarkingText = useMemo(
+    () => formatTempoMarking(song.tempoMarking, lang),
+    [song.tempoMarking, lang],
   );
-  const keySignatureBilingual = useMemo(
-    () => formatKeySignatureBilingual(song.keySignature),
-    [song.keySignature],
+  const keySignatureFull = useMemo(
+    () => formatKeySignature(song.keySignature, lang),
+    [song.keySignature, lang],
   );
   const initialMeasureText = formatMeasureBeat(
     initialSnapshot.currentMeasure,
@@ -1116,6 +1177,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
     lang,
   );
   const initialDynamic = initialSnapshot.currentDynamic;
+  const initialDynamicLabel = dynamicToLabel(initialDynamic, lang);
 
   return (
     <div className="visualizer-page violin-visualizer-page">
@@ -1156,46 +1218,46 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
 
         <div
           className="hud-badges"
-          aria-label={isEn ? 'Music theory status' : '乐曲乐理与演奏状态'}
+          aria-label={t.visualizer.musicTheoryAria}
         >
           <span
             className="hud-badge hud-badge-key"
-            title={`${MUSIC_TERM_LABELS.keySignature} · ${keySignatureBilingual}`}
+            title={`${t.visualizer.keyShort} · ${keySignatureFull}`}
           >
-            {isEn ? 'Key' : '调号'} <strong>{keyBadgeText}</strong>
+            {t.visualizer.keyShort} <strong>{keyBadgeText}</strong>
           </span>
           <span
             className="hud-badge hud-badge-time"
-            title={MUSIC_TERM_LABELS.timeSignature}
+            title={t.songInfoDrawer.timeLabel}
           >
-            {isEn ? 'Time' : '拍号'}{' '}
+            {t.visualizer.timeShort}{' '}
             <strong>
               {song.timeSignature.numerator}/{song.timeSignature.denominator}
             </strong>
           </span>
           <span
             className="hud-badge hud-badge-tempo"
-            title={`${MUSIC_TERM_LABELS.tempo} · ${tempoMarkingBilingual}`}
+            title={`${t.songInfoDrawer.tempoLabel} · ${tempoMarkingText}`}
           >
             <strong>{uiState.effectiveBpm}</strong> BPM
             <span className="hud-tempo-marking">
               {' '}
-              · {isEn ? song.tempoMarking : tempoMarkingBilingual}
+              · {tempoMarkingText}
             </span>
           </span>
           <span
             ref={measureBadgeRef}
             className="hud-badge hud-badge-measure"
-            title={`${MUSIC_TERM_LABELS.measure} · ${MUSIC_TERM_LABELS.beat}`}
+            title={initialMeasureText}
           >
             {initialMeasureText}
           </span>
           <span
             ref={dynamicBadgeRef}
             className={`hud-badge hud-badge-dynamic dyn-${initialDynamic}`}
-            title={`${MUSIC_TERM_LABELS.dynamic} · ${dynamicToLabelZh(initialDynamic)}`}
+            title={initialDynamicLabel}
           >
-            {isEn ? initialDynamic : dynamicToLabelZh(initialDynamic)}
+            {initialDynamicLabel}
           </span>
         </div>
 
@@ -1203,7 +1265,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
           <div
             className="mode-toggle"
             role="tablist"
-            aria-label={isEn ? 'View mode' : '可视化模式切换'}
+            aria-label={t.visualizer.viewModeAria}
           >
             <button
               type="button"
@@ -1233,15 +1295,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
 
           <FpsMonitorBadge />
 
-          <button
-            type="button"
-            className="btn-icon hud-pref-btn"
-            onClick={toggleLang}
-            title={t.common.langToggleTitle}
-            aria-label={t.common.langToggleTitle}
-          >
-            {t.common.langSwitchLabel}
-          </button>
+          <LanguageSelector variant="hud" />
 
           <button
             type="button"
@@ -1274,7 +1328,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
         {settings.mode === 'sheet' && (
           <section
             className="stage-sheet-pane"
-            aria-label={isEn ? 'Violin sheet music' : '小提琴五线谱视图'}
+            aria-label={t.sheet.violinSheetAria(displaySongTitle)}
           >
             <ViolinSheetMusicView
               song={song}
@@ -1290,7 +1344,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
 
         <section
           className="stage-3d-pane"
-          aria-label={isEn ? '3D Violin Stage' : '3D 小提琴舞台'}
+          aria-label={t.visualizer.stageAriaViolin}
         >
           {needsAudioUnlock && (
             <div className="stage-top-center-stack">
@@ -1311,7 +1365,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
               <div
                 className="violin-live-hud-pill"
                 aria-live="polite"
-                aria-label={isEn ? 'Live violin status' : '实时演奏状态'}
+                aria-label={t.visualizer.liveStatusAria}
               >
                 <span className="violin-hud-note">
                   {activeHud ? activeHud.notesText : '—'}
@@ -1373,7 +1427,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
             <div
               className="violin-pov-switcher"
               role="group"
-              aria-label={isEn ? 'Camera perspective' : '观演与演奏视角切换'}
+              aria-label={t.visualizer.cameraPerspectiveAria}
             >
               <button
                 type="button"
@@ -1384,7 +1438,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
                   handleResetCamera();
                 }}
               >
-                {isEn ? '3rd Person' : '第三视角'}
+                {vt.cameraChoices.find((c) => c.value === 'third-person')?.label ?? '3rd Person'}
               </button>
               <button
                 type="button"
@@ -1395,7 +1449,7 @@ export const ViolinVisualizerPage: React.FC<ViolinVisualizerPageProps> = ({
                   handleResetCamera();
                 }}
               >
-                {isEn ? '1st Person' : '第一视角'}
+                {vt.cameraChoices.find((c) => c.value === 'first-person')?.label ?? '1st Person'}
               </button>
             </div>
           )}

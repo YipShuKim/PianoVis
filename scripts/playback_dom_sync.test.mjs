@@ -43,9 +43,17 @@ class FakeEvent {
   constructor(type, init = {}) {
     this.type = type;
     this.detail = init.detail;
+    this.key = init.key ?? '';
+    this.target = init.target ?? null;
     this.bubbles = Boolean(init.bubbles);
     this.cancelable = Boolean(init.cancelable);
+    this.deltaX = init.deltaX ?? 0;
+    this.deltaY = init.deltaY ?? 0;
+    this.deltaMode = init.deltaMode ?? 0;
+    this.ctrlKey = Boolean(init.ctrlKey);
+    this.metaKey = Boolean(init.metaKey);
     this.defaultPrevented = false;
+    this._stopped = false;
   }
   initEvent(type, bubbles = false, cancelable = false) {
     this.type = type;
@@ -55,7 +63,9 @@ class FakeEvent {
   preventDefault() {
     this.defaultPrevented = true;
   }
-  stopPropagation() {}
+  stopPropagation() {
+    this._stopped = true;
+  }
 }
 
 class EventTargetBase {
@@ -70,9 +80,15 @@ class EventTargetBase {
     this._listeners.get(type)?.delete(fn);
   }
   dispatchEvent(ev) {
-    const set = this._listeners.get(ev.type);
-    if (set) {
-      for (const fn of [...set]) fn.call(this, ev);
+    if (!ev.target) ev.target = this;
+    let cur = this;
+    while (cur) {
+      const set = cur._listeners?.get(ev.type);
+      if (set) {
+        for (const fn of [...set]) fn.call(cur, ev);
+      }
+      if (!ev.bubbles || ev._stopped) break;
+      cur = cur.parentNode ?? null;
     }
     return !ev.defaultPrevented;
   }
@@ -238,6 +254,12 @@ class FakeElement extends FakeNode {
   querySelectorAll(selector) {
     const parts = selector.trim().split(/\s+/);
     const matchesSimple = (el, sel) => {
+      const attrMatch = sel.match(/\[([^\]=]+)="([^"]*)"\]/);
+      if (attrMatch) {
+        if (el.getAttribute(attrMatch[1]) !== attrMatch[2]) return false;
+        const rest = sel.replace(attrMatch[0], '');
+        return rest ? matchesSimple(el, rest) : true;
+      }
       const tokens = sel.match(/([.#]?[^.#]+)/g) || [];
       for (const tok of tokens) {
         if (tok.startsWith('.')) {
@@ -281,6 +303,64 @@ class FakeElement extends FakeNode {
   }
   querySelector(selector) {
     return this.querySelectorAll(selector)[0] ?? null;
+  }
+  contains(node) {
+    let cur = node ?? null;
+    while (cur) {
+      if (cur === this) return true;
+      cur = cur.parentNode ?? null;
+    }
+    return false;
+  }
+  getContext(kind) {
+    if (this.tagName !== 'CANVAS' || kind !== '2d') return null;
+    if (!this._ctx2d) {
+      const ctx = {
+        _drawOps: 0,
+        _texts: [],
+        font: '',
+        textBaseline: 'alphabetic',
+        textAlign: 'left',
+        strokeStyle: '',
+        fillStyle: '',
+        lineWidth: 1,
+        setTransform() {},
+        clearRect() {
+          ctx._drawOps++;
+          ctx._texts.length = 0;
+        },
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        closePath() {},
+        stroke() {
+          ctx._drawOps++;
+        },
+        fill() {
+          ctx._drawOps++;
+        },
+        arc() {},
+        fillText(text) {
+          ctx._drawOps++;
+          ctx._texts.push(String(text));
+        },
+        measureText(text) {
+          return { width: String(text).length * 6 };
+        },
+        setLineDash() {},
+        createLinearGradient() {
+          return { addColorStop() {} };
+        },
+        roundRect() {},
+        fillRect() {
+          ctx._drawOps++;
+        },
+        save() {},
+        restore() {},
+      };
+      this._ctx2d = ctx;
+    }
+    return this._ctx2d;
   }
   focus() {}
 }
@@ -426,6 +506,7 @@ async function loadUiModules() {
           export { SheetMusicView } from './components/SheetMusicView';
           export { ControlBar } from './components/ControlBar';
           export { FpsMonitorBadge } from './components/FpsMonitorBadge';
+          export * as fpsStats from './utils/fpsStats';
           export { AppPreferencesProvider } from './i18n';
           export { formatTime } from './utils/musicTheory';
           ${hasHelperFile ? "export * as playbackDomSync from './utils/playbackDomSync';" : 'export const playbackDomSync = null;'}
@@ -504,6 +585,8 @@ function loadKGeZhiWangSong() {
     notes: raw.notes,
     pedalEvents: raw.pedalEvents ?? [],
     dynamics: raw.dynamics ?? [],
+    tempoChanges: raw.tempoChanges ?? [],
+    fermatas: raw.fermatas ?? [],
   };
 }
 
@@ -592,6 +675,17 @@ if (ui.playbackDomSync) {
       assert.ok(Math.abs(fillPct - thumbPct) < 0.02);
     }
 
+    // Coalesce playback writes within one physical pixel, even when a time label changes.
+    const live = { ...cbEls, trackPixels: 1000 };
+    const sync = (els, beat, time) =>
+      pds.syncControlBarProgressDom(els, cbState, beat, time, 100, ui.formatTime);
+    assert.equal(sync(live, 50, 25).updatedBar, true);
+    assert.equal(sync(live, 50.02, 26).updatedBar, false);
+    assert.equal(cbEls.currentTimeEl.textContent, ui.formatTime(26));
+    assert.equal(attrs.get('aria-valuenow'), '50');
+    assert.equal(sync(cbEls, 50.02, 26).pct, 50.02);
+    assert.equal(sync(live, 50.06, 26).pct, 50.1);
+
     // FpsMonitorBadge activity state machine
     const actState = pds.createFpsMonitorActivityState(false);
     assert.equal(pds.shouldRunFpsMonitorLoop(actState), true);
@@ -659,7 +753,12 @@ test('L2 SheetMusicView (real mounted component): cold start (no NaN swallow), +
       `Cold-start first rAF failed to move .sheet-playhead (beat0X=${beat0X}, beat4X=${beat4X}) — possible NaN guard deadlock!`,
     );
 
-    // 2b. Micro-step advance (+0.02 beat per frame across 12 frames)
+    // 2b. Micro-step advance (+0.02 beat per frame across 12 frames) & sub-pixel compositor scroll
+    const trackEl = container.querySelector('.sheet-track');
+    const motionLayerEl = container.querySelector('.sheet-motion-layer');
+    assert.ok(trackEl, 'SheetMusicView missing .sheet-track');
+    assert.ok(motionLayerEl, 'SheetMusicView missing .sheet-motion-layer');
+    let sawSubPixelTransform = false;
     let prevX = beat4X;
     for (let i = 1; i <= 12; i++) {
       snapshotRef.current = makePlaybackSnapshot(song, 4.0 + i * 0.02, true);
@@ -671,8 +770,19 @@ test('L2 SheetMusicView (real mounted component): cold start (no NaN swallow), +
         curX > prevX + 0.05,
         `Micro-step #${i} (+0.02 beat) failed to advance playhead: prevX=${prevX}, curX=${curX}`,
       );
+      assert.ok(
+        !trackEl.style.transform,
+        `Expected .sheet-track to remain untransformed (got "${trackEl.style.transform}")`,
+      );
+      if (motionLayerEl.style.transform && motionLayerEl.style.transform.includes('translate3d(-')) {
+        sawSubPixelTransform = true;
+      }
       prevX = curX;
     }
+    assert.ok(
+      sawSubPixelTransform,
+      `Expected sub-pixel .sheet-motion-layer translate3d during smooth scroll (last="${motionLayerEl.style.transform}", scrollLeft=${viewportEl.scrollLeft})`,
+    );
 
     // 2c. Forward jump (seek from beat 4.24 -> beat 48.0)
     snapshotRef.current = makePlaybackSnapshot(song, 48.0, true);
@@ -943,6 +1053,515 @@ test('L2 FpsMonitorBadge (real mounted component): survives pre-mount active:tru
       root.unmount();
     });
     assert.equal(rafQueue.size, 0, 'FpsMonitorBadge leaked rAF callback after unmount');
+    container.parentNode?.removeChild(container);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 5. fpsStats 1% Low math & FpsMonitorBadge click popover behavior
+// ---------------------------------------------------------------------------
+test('fpsStats: computes accurate 1% Low FPS and chart ceiling presets', () => {
+  const { fpsStats } = ui;
+  assert.ok(fpsStats, 'fpsStats module missing from test bundle');
+
+  const steady60 = new Float64Array(100).fill(16.6667);
+  assert.equal(fpsStats.computeOnePercentLowFps(steady60, steady60.length), 60);
+
+  const steady165 = new Float64Array(200).fill(1000 / 165);
+  assert.equal(fpsStats.computeOnePercentLowFps(steady165, steady165.length), 165);
+
+  const withOneHitch = new Float64Array(100).fill(1000 / 165);
+  withOneHitch[42] = 100;
+  assert.equal(fpsStats.computeOnePercentLowFps(withOneHitch, withOneHitch.length), 10);
+
+  const withTwoSlow = new Float64Array(200).fill(1000 / 120);
+  withTwoSlow[10] = 50;
+  withTwoSlow[150] = 50;
+  assert.equal(fpsStats.computeOnePercentLowFps(withTwoSlow, withTwoSlow.length), 20);
+
+  assert.equal(fpsStats.chooseChartCeilingFps(60), 80);
+  assert.equal(fpsStats.chooseChartCeilingFps(120), 140);
+  assert.equal(fpsStats.chooseChartCeilingFps(165), 200);
+  assert.equal(fpsStats.chooseChartCeilingFps(240), 260);
+
+  // Browser native refresh-rate estimator (8th percentile snaps to standard Hz)
+  const rawTooFew = new Float64Array(5).fill(16.6667);
+  assert.equal(fpsStats.estimateBrowserRefreshHz(rawTooFew, rawTooFew.length), 0);
+
+  const raw60 = new Float64Array(30).fill(16.6667);
+  assert.equal(fpsStats.estimateBrowserRefreshHz(raw60, raw60.length), 60);
+
+  const raw120 = new Float64Array(30).fill(8.3333);
+  assert.equal(fpsStats.estimateBrowserRefreshHz(raw120, raw120.length), 120);
+
+  const raw165Drops = new Float64Array(100);
+  for (let i = 0; i < 100; i++) {
+    raw165Drops[i] = i < 80 ? 1000 / 165 : 1000 / 82.5;
+  }
+  assert.equal(fpsStats.estimateBrowserRefreshHz(raw165Drops, raw165Drops.length), 165);
+});
+
+test('L2 FpsMonitorBadge popover: toggles FPS curve + 1% Low, stays asleep while paused, closes on Escape and outside click', async () => {
+  rafQueue.clear();
+  doc.hidden = false;
+  fakeNowMs = 20_000;
+
+  win.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active: true } }));
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          ui.AppPreferencesProvider,
+          null,
+          React.createElement(ui.FpsMonitorBadge),
+        ),
+      );
+    });
+
+    const badgeEl = container.querySelector('.fps-badge');
+    assert.ok(badgeEl, 'FpsMonitorBadge trigger missing');
+    assert.equal(container.querySelector('.fps-popover'), null, 'Popover must be unmounted when closed');
+    assert.equal(badgeEl.getAttribute('aria-expanded'), 'false');
+
+    // Feed 49 steady 60Hz frames + 1 hitch frame of 100ms -> 1% Low must equal 10 FPS
+    for (let i = 0; i < 49; i++) {
+      flushNextRaf(16.6667);
+    }
+    flushNextRaf(100);
+
+    // Click badge to open popover
+    await act(async () => {
+      badgeEl.dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
+    });
+
+    const popoverEl = container.querySelector('.fps-popover');
+    assert.ok(popoverEl, 'Expected .fps-popover to mount after click');
+    assert.equal(badgeEl.getAttribute('aria-expanded'), 'true');
+    assert.ok(badgeEl.classList.contains('is-open'), 'Expected trigger to carry is-open class');
+
+    const low1El = container.querySelector('[data-testid="fps-stat-low1pct"]');
+    assert.ok(low1El, 'Missing 1% Low stat element');
+    assert.equal(low1El.textContent, '10', `Expected 1% Low FPS = 10 from 100ms hitch, got "${low1El.textContent}"`);
+
+    const canvasEl = container.querySelector('canvas');
+    assert.ok(canvasEl, 'Missing FPS chart canvas');
+    const ctx = canvasEl.getContext('2d');
+    assert.ok(ctx && ctx._drawOps > 0, `Expected canvas draw calls > 0, got ${ctx?._drawOps}`);
+    assert.ok(
+      ctx._texts.includes('60 Hz'),
+      `Expected browser refresh-rate line label "60 Hz" on canvas, got ${JSON.stringify(ctx._texts)}`,
+    );
+    assert.ok(
+      ctx._texts.includes('1% Low 10'),
+      `Expected "1% Low 10" label on canvas, got ${JSON.stringify(ctx._texts)}`,
+    );
+
+    // Pausing while popover is open MUST keep rAF stopped at 0 and preserve last 1% Low
+    win.dispatchEvent(new CustomEvent('pianovis:render-activity', { detail: { active: false } }));
+    assert.equal(rafQueue.size, 0, 'FpsMonitorBadge failed to sleep when paused with popover open');
+    const statusEl = container.querySelector('[data-testid="fps-popover-status"]');
+    assert.ok(
+      statusEl && (statusEl.textContent.includes('静止节能') || statusEl.textContent.includes('Power-saving')),
+      `Expected idle status label when paused, got "${statusEl?.textContent}"`,
+    );
+    assert.equal(low1El.textContent, '10', 'Paused state must preserve last measured 1% Low');
+
+    // Escape closes and unmounts popover
+    await act(async () => {
+      doc.dispatchEvent(new FakeEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    assert.equal(container.querySelector('.fps-popover'), null, 'Popover must close on Escape');
+    assert.equal(badgeEl.getAttribute('aria-expanded'), 'false');
+
+    // Re-open and close on outside pointerdown
+    await act(async () => {
+      badgeEl.dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
+    });
+    assert.ok(container.querySelector('.fps-popover'), 'Popover should reopen on click');
+
+    await act(async () => {
+      doc.dispatchEvent(new FakeEvent('pointerdown', { target: doc.body, bubbles: true }));
+    });
+    assert.equal(container.querySelector('.fps-popover'), null, 'Popover must close on outside pointerdown');
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    assert.equal(rafQueue.size, 0, 'FpsMonitorBadge leaked rAF callback after unmount');
+    container.parentNode?.removeChild(container);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 5. Real mounted SheetMusicView mouse-wheel scrolling & Tarantella engraving
+// ---------------------------------------------------------------------------
+function loadSpiderAtMidnightSong() {
+  const raw = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'public/scores/mod-spider-at-midnight.json'), 'utf8'),
+  );
+  return {
+    id: 'mod-spider-at-midnight',
+    titleZh: '午夜蜘蛛（塔兰泰拉舞曲）',
+    titleEn: 'Tarantella (Spider at Midnight)',
+    composer: 'Glenda Austin',
+    bpm: 144,
+    tempoMarking: 'Animato',
+    timeSignature: { numerator: 6, denominator: 8 },
+    keySignature: {
+      tonic: 'A',
+      mode: 'minor',
+      sharps: 0,
+      labelZh: 'a 小调',
+      labelEn: 'A Minor',
+    },
+    pickupBeats: 0,
+    totalBeats: raw.totalBeats,
+    notes: raw.notes,
+    pedalEvents: raw.pedalEvents ?? [],
+    dynamics: raw.dynamics ?? [],
+    tempoChanges: raw.tempoChanges ?? [],
+    fermatas: raw.fermatas ?? [],
+  };
+}
+
+test('L2 SheetMusicView wheel scrolling: vertical deltaY scrolls horizontally without snap-back while paused or playing and keeps idle rAF at 0', async () => {
+  rafQueue.clear();
+  resizeObservers.clear();
+
+  const song = loadKGeZhiWangSong();
+  const snapshotRef = { current: makePlaybackSnapshot(song, 0, false) };
+  const wakeRef = { current: null };
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  const renderSheet = (snapProp) =>
+    React.createElement(
+      ui.AppPreferencesProvider,
+      null,
+      React.createElement(ui.SheetMusicView, {
+        song,
+        snapshot: snapProp,
+        snapshotRef,
+        wakeRef,
+        settings: DEFAULT_PIANO_SETTINGS,
+        onSeekBeat: () => {},
+      }),
+    );
+
+  try {
+    await act(async () => {
+      root.render(renderSheet(makePlaybackSnapshot(song, 0, false)));
+    });
+    const vp = container.querySelector('.sheet-scroll-viewport');
+    assert.ok(vp, 'SheetMusicView missing .sheet-scroll-viewport');
+    vp.clientWidth = 1280;
+    vp.scrollWidth = 9600;
+
+    // Drain initial mount frame so paused view starts completely idle
+    await act(async () => {
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+    assert.equal(rafQueue.size, 0, 'Expected 0 queued rAF when paused and settled');
+    assert.equal(vp.scrollLeft, 0);
+
+    // Vertical wheel scroll while paused must preventDefault, move scrollLeft, and NOT schedule idle rAF
+    const wheelPaused = new FakeEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaX: 0,
+      deltaY: 240,
+      deltaMode: 0,
+    });
+    await act(async () => {
+      vp.dispatchEvent(wheelPaused);
+    });
+    assert.equal(wheelPaused.defaultPrevented, true, 'Vertical wheel on staff viewport must call preventDefault()');
+    assert.equal(vp.scrollLeft, 240, `Expected vp.scrollLeft=240 after wheel, got ${vp.scrollLeft}`);
+    assert.equal(rafQueue.size, 0, 'Paused wheel scrolling must not leave an active rAF loop');
+
+    // Even if wakeRef triggers a redraw while paused, scroll position MUST stay at 240 (no snap-back)
+    await act(async () => {
+      wakeRef.current?.();
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+    assert.equal(vp.scrollLeft, 240, `Paused viewport snapped back after wake (scrollLeft=${vp.scrollLeft})`);
+
+    // Seeking currentBeat while paused clears manual browse mode and re-centers to the seeked beat
+    const seekSnap = makePlaybackSnapshot(song, 64, false);
+    snapshotRef.current = seekSnap;
+    await act(async () => {
+      root.render(renderSheet(seekSnap));
+    });
+    await act(async () => {
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+    assert.ok(vp.scrollLeft > 500, `Expected seek while paused to re-center viewport, got scrollLeft=${vp.scrollLeft}`);
+
+    // While playing, vertical wheel scroll yields auto-follow instead of snapping back on next frame
+    const playSnap = makePlaybackSnapshot(song, 64, true);
+    snapshotRef.current = playSnap;
+    await act(async () => {
+      root.render(renderSheet(playSnap));
+    });
+    await act(async () => {
+      flushNextRaf(16.67);
+    });
+    const beforePlayWheel = vp.scrollLeft;
+    const origDateNow = Date.now;
+    const baseWallNow = origDateNow();
+    Date.now = () => baseWallNow;
+    try {
+      const wheelPlaying = new FakeEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaX: 0,
+        deltaY: 420,
+        deltaMode: 0,
+      });
+      await act(async () => {
+        vp.dispatchEvent(wheelPlaying);
+      });
+      assert.equal(wheelPlaying.defaultPrevented, true);
+      assert.equal(vp.scrollLeft, beforePlayWheel + 420);
+
+      // Next frame (+100ms, well within 2s cooldown) must hold the scrolled position
+      Date.now = () => baseWallNow + 100;
+      await act(async () => {
+        flushNextRaf(16.67);
+      });
+      assert.equal(
+        vp.scrollLeft,
+        beforePlayWheel + 420,
+        `Playing viewport fought manual wheel during cooldown (${vp.scrollLeft} vs ${beforePlayWheel + 420})`,
+      );
+    } finally {
+      Date.now = origDateNow;
+    }
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.parentNode?.removeChild(container);
+  }
+});
+
+test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 badge, suppressed redundant sharp, 6/8 tie & beam grouping', async () => {
+  rafQueue.clear();
+  resizeObservers.clear();
+
+  const song = loadSpiderAtMidnightSong();
+  const snapshotRef = { current: makePlaybackSnapshot(song, 0, false) };
+  const wakeRef = { current: null };
+  const settings = { ...DEFAULT_PIANO_SETTINGS, noteBadgeMode: 'note' };
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  const renderAt = (beat) => {
+    const snap = makePlaybackSnapshot(song, beat, false);
+    snapshotRef.current = snap;
+    return React.createElement(
+      ui.AppPreferencesProvider,
+      null,
+      React.createElement(ui.SheetMusicView, {
+        song,
+        snapshot: snap,
+        snapshotRef,
+        wakeRef,
+        settings,
+        onSeekBeat: () => {},
+      }),
+    );
+  };
+
+  try {
+    await act(async () => {
+      root.render(renderAt(0));
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+
+    const getChordByNoteId = (noteId) =>
+      container.querySelectorAll('.sheet-chord-group').find((g) =>
+        (g.getAttribute('data-note-ids') || '').split(' ').includes(noteId),
+      );
+    const getBadgeText = (noteId) =>
+      getChordByNoteId(noteId)?.querySelector('.sheet-chord-badge')?.textContent ?? '';
+    const getAccText = (noteId) =>
+      container
+        .querySelectorAll('.sheet-note-seg')
+        .find((s) => s.getAttribute('data-note-id') === noteId)
+        ?.querySelector('.sheet-note-accidental')?.textContent ?? '';
+
+    // Bar 5 RH (n24, n25, n27, n28) = D5, D5, A5, A5; Bar 6 RH (n30) = D5 tied; Bar 6 LH (n31) = F3
+    assert.equal(getBadgeText('n24'), 'D5');
+    assert.equal(getBadgeText('n25'), 'D5');
+    assert.equal(getBadgeText('n27'), 'A5');
+    assert.equal(getBadgeText('n28'), 'A5');
+    assert.equal(getBadgeText('n30'), 'D5');
+    assert.equal(getBadgeText('n31'), 'F3');
+    // Bar 6 RH n30 (2.5 beats in 6/8) must split into 2 tied segments (n30__0 -> n30__1);
+    // deduplicate by notehead X because chords straddling a 640px tile boundary render in adjacent tiles.
+    const n30SegXs = new Set(
+      container
+        .querySelectorAll('.sheet-note-seg')
+        .filter((s) => s.getAttribute('data-note-id') === 'n30')
+        .map((s) => s.querySelector('.sheet-note-head')?.getAttribute('cx')),
+    );
+    assert.equal(n30SegXs.size, 2, `Expected Bar 6 D5 (n30) to split into 2 tied segments, got ${n30SegXs.size}`);
+
+    // Bar 7 RH (n33..35, n37..39) = C5, B4, A4, C5, B4, A4; Bar 8 RH (n41) = B4
+    assert.deepEqual(
+      ['n33', 'n34', 'n35', 'n37', 'n38', 'n39'].map(getBadgeText),
+      ['C5', 'B4', 'A4', 'C5', 'B4', 'A4'],
+    );
+    assert.equal(getBadgeText('n41'), 'B4');
+
+    // Bar 5 LH (n23, n26) and Bar 5 RH (n25, n28) must NOT be beamed (flags rendered instead)
+    for (const id of ['n23', 'n26', 'n25', 'n28']) {
+      const chord = getChordByNoteId(id);
+      assert.ok(chord?.querySelector('.sheet-chord-flag'), `Expected standalone flag on ${id} in Bar 5`);
+    }
+    // Bar 7 RH (n33..35 & n37..39) must be beamed in 2 groups of 3 (no standalone flags)
+    for (const id of ['n33', 'n34', 'n35', 'n37', 'n38', 'n39']) {
+      const chord = getChordByNoteId(id);
+      assert.equal(chord?.querySelector('.sheet-chord-flag'), null, `Expected ${id} in Bar 7 to be beamed`);
+    }
+
+    // Check Bar 7 SVG beams count: Bar 7 beat 18..21 occupies x=24+18*116..24+21*116 = 2112..2460
+    const beamLines = container.querySelectorAll('svg line').filter((ln) => ln.getAttribute('stroke-width') === '3.8');
+    const bar7RhBeams = beamLines.filter((ln) => {
+      const x1 = Number(ln.getAttribute('x1'));
+      const y1 = Number(ln.getAttribute('y1'));
+      return x1 >= 2090 && x1 <= 2480 && y1 < 130;
+    });
+    assert.equal(bar7RhBeams.length, 2, `Expected 2 separate 3-note RH beams in Bar 7, got ${bar7RhBeams.length}`);
+
+    // Scroll to Bar 31 (beat 90) so Bar 31 is inside the virtualized SVG window
+    const vp = container.querySelector('.sheet-scroll-viewport');
+    vp.clientWidth = 1280;
+    vp.scrollWidth = 24000;
+    await act(async () => {
+      root.render(renderAt(90));
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+    assert.equal(getBadgeText('n150'), 'F♯4');
+    assert.equal(getBadgeText('n151'), 'E♯4');
+    assert.equal(getBadgeText('n152'), 'F♯4');
+    assert.equal(getBadgeText('n153'), 'B4');
+    assert.equal(getAccText('n150'), '♯', 'Bar 31 first F#4 must display sharp');
+    assert.equal(getAccText('n151'), '♯', 'Bar 31 E#4 must display sharp');
+    assert.equal(getAccText('n152'), '', 'Bar 31 second F#4 must suppress redundant sharp');
+
+    // Bar 29-30 beat 4 RH (n141=F4, n147=G4) & Bar 31 LH (n148=B3, n149=D#4) -> B + rit.
+    assert.equal(getBadgeText('n141'), 'F4');
+    assert.equal(getBadgeText('n147'), 'G4');
+    const bar31LhBadges = getChordByNoteId('n148')
+      .querySelectorAll('.sheet-chord-badge tspan')
+      .map((el) => el.textContent?.trim());
+    assert.deepEqual(bar31LhBadges, ['D♯4', 'B3']);
+    const chordTexts = container.querySelectorAll('.sheet-chord-symbol text').map((el) => el.textContent?.trim());
+    assert.ok(chordTexts.includes('B'), `Expected Bar 31 chord symbol B, got: ${chordTexts.join(', ')}`);
+    assert.equal(chordTexts.includes('Em/G'), false, `Unexpected Em/G in Bar 29: ${chordTexts.join(', ')}`);
+    assert.equal(chordTexts.includes('F/A'), false, `Unexpected F/A in Bar 30: ${chordTexts.join(', ')}`);
+    const bar31TempoTexts = container
+      .querySelectorAll('.sheet-tempo-mark')
+      .map((el) => el.textContent?.trim());
+    assert.ok(bar31TempoTexts.includes('rit.'), `Expected rit. at Bar 31, got: ${bar31TempoTexts.join(', ')}`);
+
+    // Bar 32 beat 1 LH (n154=D4), beat 4 upright fermatas (both hands above their staves), Bar 33 a tempo
+    assert.equal(getBadgeText('n154'), 'D4');
+    const bar32Fermatas = container
+      .querySelectorAll('.sheet-fermata-mark')
+      .filter((el) => Number(el.getAttribute('data-beat')) === 94.5);
+    assert.equal(bar32Fermatas.length, 2, 'Expected two upright fermatas at Bar 32 beat 4');
+    for (const fg of bar32Fermatas) {
+      const pathD = fg.querySelector('path')?.getAttribute('d') ?? '';
+      assert.ok(pathD.includes('Q 0 -10.5'), `Expected upright fermata arc, got: ${pathD}`);
+    }
+    assert.ok(bar31TempoTexts.includes('a tempo'), `Expected a tempo at Bar 33, got: ${bar31TempoTexts.join(', ')}`);
+
+    // Scroll to Bar 17 (beat 49.5) and verify phrase-release RH dotted quarter still shows dot
+    await act(async () => {
+      root.render(renderAt(49.5));
+      while (rafQueue.size > 0) flushNextRaf(16.67);
+    });
+    const n87Chord = getChordByNoteId('n87');
+    assert.ok(n87Chord?.querySelector('.sheet-note-dot'), 'Bar 17 RH n87 (1.32 beats) must keep dotted-quarter engraving');
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.parentNode?.removeChild(container);
+  }
+});
+
+test('L2 ControlBar note-badge segmented buttons link directly to top LyricsSolfegeBar visibility', async () => {
+  const song = loadKGeZhiWangSong();
+  const snapshot = makePlaybackSnapshot(song, 0, false);
+  const snapshotRef = { current: snapshot };
+  const patches = [];
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          ui.AppPreferencesProvider,
+          null,
+          React.createElement(ui.ControlBar, {
+            song,
+            snapshot,
+            snapshotRef,
+            settings: { ...DEFAULT_PIANO_SETTINGS, noteBadgeMode: 'finger', showLyricsBar: false },
+            onTogglePlay: () => {},
+            onRestart: () => {},
+            onSeekBeat: () => {},
+            onUpdateSettings: (patch) => patches.push(patch),
+          }),
+        ),
+      );
+    });
+
+    const buttons = container.querySelectorAll('.note-badge-segmented button');
+    assert.equal(buttons.length, 5, 'expected 5 note-badge segmented buttons');
+
+    // Click each of the 4 left buttons (finger / solfege / note / jianpu) -> showLyricsBar: true
+    for (let i = 0; i < 4; i++) {
+      await act(async () => {
+        buttons[i].dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
+      });
+    }
+    // Click rightmost Off button (关) -> showLyricsBar: false
+    await act(async () => {
+      buttons[4].dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
+    });
+
+    assert.equal(patches.length, 5);
+    assert.deepEqual(
+      patches.map((p) => [p.noteBadgeMode, p.showFingering, p.showLyricsBar]),
+      [
+        ['finger', true, true],
+        ['solfege', true, true],
+        ['note', true, true],
+        ['jianpu', true, true],
+        ['none', false, false],
+      ],
+    );
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
     container.parentNode?.removeChild(container);
   }
 });

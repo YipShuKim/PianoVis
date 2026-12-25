@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AppLanguage,
   CATEGORY_BADGES_BY_LANG,
   DRUM_CATEGORY_BADGES_BY_LANG,
   GUITAR_CATEGORY_BADGES_BY_LANG,
@@ -19,7 +20,11 @@ import {
   getUiText,
   useAppPreferences,
 } from '../i18n';
-import { formatComposerForLang } from '../data/songMetaEnLoader';
+import {
+  resolveLocalizedSongComposer,
+  resolveLocalizedSongTitle,
+  useLocalizedCatalog,
+} from '../data/localizedCatalogLoader';
 import { formatTime } from '../utils/musicTheory';
 import {
   formatPlaylistSourceLabel,
@@ -37,15 +42,11 @@ export interface PlaylistDrawerProps {
   onClose: () => void;
 }
 
-function getTrackTitle(item: PlaylistItem, lang: 'zh' | 'en'): string {
-  return lang === 'en' ? item.titleEn || item.titleZh : item.titleZh || item.titleEn;
-}
-
 function getTrackDurationSec(item: PlaylistItem): number {
   return (item.totalBeats / Math.max(1, item.bpm)) * 60;
 }
 
-function getCategoryBadge(item: PlaylistItem, lang: 'zh' | 'en'): string {
+function getCategoryBadge(item: PlaylistItem, lang: AppLanguage): string {
   const cat = item.category;
   switch (item.instrument) {
     case 'violin':
@@ -77,6 +78,7 @@ export const PlaylistDrawer: React.FC<PlaylistDrawerProps> = ({
   const { state, nextTrack, canStep, onNext, onSelectIndex, onSetMode, onReshuffle } =
     playlist;
   const { orderedItems, currentIndex, mode, source } = state;
+  const localizedCatalog = useLocalizedCatalog(lang, source.instrument);
 
   const [query, setQuery] = useState('');
   const [scrollTop, setScrollTop] = useState(0);
@@ -102,18 +104,23 @@ export const PlaylistDrawer: React.FC<PlaylistDrawerProps> = ({
     const out: IndexedEntry[] = new Array(orderedItems.length);
     for (let i = 0; i < orderedItems.length; i++) {
       const item = orderedItems[i];
-      const displayTitle = getTrackTitle(item, lang);
-      const displayComposer = formatComposerForLang(item.composer, lang);
+      const displayTitle = resolveLocalizedSongTitle(item, lang, localizedCatalog);
+      const displayComposer = resolveLocalizedSongComposer(
+        item.id,
+        item.composer,
+        lang,
+        localizedCatalog,
+      );
       out[i] = {
         item,
         originalIndex: i,
         displayTitle,
         displayComposer,
-        searchText: `${item.titleZh} ${item.titleEn} ${item.composer} ${displayComposer}`.toLowerCase(),
+        searchText: `${item.titleZh} ${item.titleEn} ${displayTitle} ${item.composer} ${displayComposer}`.toLowerCase(),
       };
     }
     return out;
-  }, [orderedItems, lang]);
+  }, [orderedItems, lang, localizedCatalog]);
 
   const trimmedQuery = query.trim().toLowerCase();
   const filteredEntries = useMemo<IndexedEntry[]>(() => {
@@ -223,9 +230,11 @@ export const PlaylistDrawer: React.FC<PlaylistDrawerProps> = ({
     [text.modeListLoop, text.modeSingleLoop, text.modeShuffle],
   );
 
-  const nextTrackTitle = nextTrack ? getTrackTitle(nextTrack, lang) : '';
+  const nextTrackTitle = nextTrack
+    ? resolveLocalizedSongTitle(nextTrack, lang, localizedCatalog)
+    : '';
   const nextTrackComposer = nextTrack
-    ? formatComposerForLang(nextTrack.composer, lang)
+    ? resolveLocalizedSongComposer(nextTrack.id, nextTrack.composer, lang, localizedCatalog)
     : '';
   const nextTrackDuration = nextTrack ? formatTime(getTrackDurationSec(nextTrack)) : '';
 

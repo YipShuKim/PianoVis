@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usesEnglishSongMeta, type LanguageLike } from '../../i18n/config';
 import type { GuitarSongMetaEn } from './guitarMetaEn';
 
 export type { GuitarSongMetaEn };
@@ -16,7 +17,7 @@ export function getCachedGuitarMetaEn(): Record<string, GuitarSongMetaEn> | null
 
 /**
  * Lazily loads the consolidated English Guitar metadata chunk (`guitar-meta-en`)
- * once on demand when `lang === 'en'`, keeping Chinese sessions free of English prose.
+ * once on demand when using English metadata (`en`, `ja`, `ko`, `fr`, `de`, `es`), keeping Chinese sessions free of extra bytes.
  */
 export function loadGuitarMetaEn(): Promise<Record<string, GuitarSongMetaEn>> {
   if (cachedGuitarMetaEn) return Promise.resolve(cachedGuitarMetaEn);
@@ -35,18 +36,19 @@ export function loadGuitarMetaEn(): Promise<Record<string, GuitarSongMetaEn>> {
 }
 
 /**
- * React hook returning the English Guitar metadata map when `lang === 'en'`
+ * React hook returning the English Guitar metadata map for non-Chinese locales
  * (loaded lazily and cached globally), or `null` in Chinese mode or while loading.
  */
 export function useGuitarMetaEn(
-  lang: 'zh' | 'en',
+  lang: LanguageLike,
 ): Record<string, GuitarSongMetaEn> | null {
+  const needsEn = usesEnglishSongMeta(lang);
   const [metaMap, setMetaMap] = useState<Record<string, GuitarSongMetaEn> | null>(
-    () => (lang === 'en' ? cachedGuitarMetaEn : null),
+    () => (needsEn ? cachedGuitarMetaEn : null),
   );
 
   useEffect(() => {
-    if (lang !== 'en') return;
+    if (!needsEn) return;
     if (cachedGuitarMetaEn) {
       setMetaMap(cachedGuitarMetaEn);
       return;
@@ -62,7 +64,7 @@ export function useGuitarMetaEn(
     return () => {
       active = false;
     };
-  }, [lang]);
+  }, [needsEn]);
 
-  return lang === 'en' ? metaMap : null;
+  return needsEn ? metaMap : null;
 }

@@ -445,7 +445,7 @@ struct SettingsSheet: View {
                 badge: "MIT",
                 licenseUrlString: "https://github.com/ypwhs/PianoVis/blob/master/LICENSE",
                 links: [
-                    AssetCreditLink(label: "ypwhs/PianoVis", urlString: "https://github.com/ypwhs/PianoVis", stars: 1),
+                    AssetCreditLink(label: "ypwhs/PianoVis", urlString: "https://github.com/ypwhs/PianoVis", stars: 11),
                 ]
             )
 
@@ -523,8 +523,8 @@ struct SettingsSheet: View {
                         badge: "CC-BY-3.0",
                         licenseUrlString: "https://creativecommons.org/licenses/by/3.0/",
                         links: [
-                            AssetCreditLink(label: "sfzinstruments/SalamanderGrandPiano", urlString: "https://github.com/sfzinstruments/SalamanderGrandPiano", stars: 294),
-                            AssetCreditLink(label: "Tonejs/audio", urlString: "https://github.com/Tonejs/audio", stars: 41),
+                            AssetCreditLink(label: "sfzinstruments/SalamanderGrandPiano", urlString: "https://github.com/sfzinstruments/SalamanderGrandPiano", stars: 322),
+                            AssetCreditLink(label: "Tonejs/audio", urlString: "https://github.com/Tonejs/audio", stars: 42),
                         ]
                     )
                     creditRow(
@@ -542,7 +542,7 @@ struct SettingsSheet: View {
                         badge: "MIT",
                         licenseUrlString: "https://github.com/immersive-web/webxr-input-profiles",
                         links: [
-                            AssetCreditLink(label: "immersive-web/webxr-input-profiles", urlString: "https://github.com/immersive-web/webxr-input-profiles", stars: 219),
+                            AssetCreditLink(label: "immersive-web/webxr-input-profiles", urlString: "https://github.com/immersive-web/webxr-input-profiles", stars: 221),
                         ]
                     )
                 }

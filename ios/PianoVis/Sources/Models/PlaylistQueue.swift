@@ -61,7 +61,7 @@ struct PlaylistSourceInfo: Equatable, Sendable {
         difficulty: nil,
         keyFilter: .all,
         sortBy: .popular,
-        groupBy: .category,
+        groupBy: .none,
         searchQuery: "",
         isImportedList: false
     )
@@ -71,7 +71,7 @@ struct PlaylistSourceInfo: Equatable, Sendable {
         difficulty: nil,
         keyFilter: .all,
         sortBy: .popular,
-        groupBy: .category,
+        groupBy: .none,
         searchQuery: "",
         isImportedList: true
     )
@@ -101,8 +101,8 @@ struct PlaylistSourceInfo: Equatable, Sendable {
             parts.append(isEnglish ? "Search \"\(trimmedQuery)\"" : "搜索“\(trimmedQuery)”")
         }
 
-        if groupBy != .category {
-            parts.append(isEnglish ? "By \(groupBy.label(isEnglish: true))" : "按\(groupBy.label(isEnglish: false))分组")
+        if groupBy != .none {
+            parts.append(groupBy.label(isEnglish: isEnglish))
         }
 
         if sortBy != .popular {

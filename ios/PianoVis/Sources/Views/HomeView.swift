@@ -5,6 +5,8 @@ struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ObservedObject var appVM: AppViewModel
+    @State private var searchDraft: String = ""
+    @State private var searchDebounceTask: Task<Void, Never>? = nil
 
     private var isEnglish: Bool { appVM.isEnglish }
 
@@ -20,47 +22,81 @@ struct HomeView: View {
                 repeating: GridItem(.flexible(), spacing: metrics.homeGridSpacing),
                 count: metrics.homeColumnCount
             )
+            let sections = appVM.groupedSections
+            let isFallback = appVM.isCrossCategorySearchFallback
 
             ZStack {
                 theme.pageGradient.ignoresSafeArea()
                 ambientGlows.ignoresSafeArea()
 
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
                         headerSection(metrics: metrics)
                         searchBar
-                        categoryPills
-                        filterControlsBar
-
-                        if let error = appVM.loadError {
-                            errorBanner(error)
-                        }
-
-                        if let message = appVM.libraryBannerMessage {
-                            successBanner(message)
-                        }
-
-                        if !appVM.importedEntries.isEmpty {
-                            importedMidiSection(columns: columns, metrics: metrics)
-                        }
-
-                        if appVM.groupedSections.isEmpty {
-                            emptyState
-                        } else {
-                            ForEach(appVM.groupedSections) { section in
-                                sectionView(section, columns: columns, metrics: metrics)
-                            }
-                        }
                     }
                     .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
                     .padding(.leading, metrics.homeLeadingPadding)
                     .padding(.trailing, metrics.homeTrailingPadding)
                     .padding(.top, metrics.homeTopPadding)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, metrics.isCompactHeight ? 6 : 8)
                     .frame(maxWidth: .infinity)
+
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
+                            categoryPills
+                            filterControlsBar
+
+                            if let error = appVM.loadError {
+                                errorBanner(error)
+                            }
+
+                            if let message = appVM.libraryBannerMessage {
+                                successBanner(message)
+                            }
+
+                            if !appVM.importedEntries.isEmpty {
+                                importedMidiSection(columns: columns, metrics: metrics)
+                            }
+
+                            if isFallback {
+                                crossCategorySearchBanner
+                            }
+
+                            if sections.isEmpty {
+                                emptyState
+                            } else {
+                                ForEach(sections) { section in
+                                    sectionView(section, columns: columns, metrics: metrics)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
+                        .padding(.leading, metrics.homeLeadingPadding)
+                        .padding(.trailing, metrics.homeTrailingPadding)
+                        .padding(.top, 1)
+                        .padding(.bottom, 28)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
                 }
-                .scrollDismissesKeyboard(.interactively)
             }
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onAppear {
+            if searchDraft != appVM.searchQuery {
+                searchDraft = appVM.searchQuery
+            }
+        }
+        .onChange(of: appVM.searchQuery) { newValue in
+            if searchDraft != newValue {
+                searchDebounceTask?.cancel()
+                searchDebounceTask = nil
+                searchDraft = newValue
+            }
+        }
+        .onDisappear {
+            searchDebounceTask?.cancel()
+            searchDebounceTask = nil
         }
         .sheet(isPresented: $appVM.showLibraryManager) {
             LibraryManagerSheet(appVM: appVM)
@@ -170,16 +206,29 @@ struct HomeView: View {
 
             TextField(
                 isEnglish ? "Search title, composer, opus, key…" : "搜索曲名、作曲家、编号、调号…",
-                text: $appVM.searchQuery
+                text: $searchDraft
             )
             .font(.system(size: 13.5))
             .foregroundColor(theme.textPrimary)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
+            .submitLabel(.search)
+            .onSubmit {
+                commitSearchImmediately()
+                dismissKeyboard()
+            }
+            .onChange(of: searchDraft) { nextDraft in
+                scheduleSearchCommit(for: nextDraft)
+            }
 
-            if !appVM.searchQuery.isEmpty {
+            if !searchDraft.isEmpty {
                 Button {
-                    appVM.searchQuery = ""
+                    searchDebounceTask?.cancel()
+                    searchDebounceTask = nil
+                    searchDraft = ""
+                    if appVM.searchQuery != "" {
+                        appVM.searchQuery = ""
+                    }
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 14))
@@ -191,6 +240,38 @@ struct HomeView: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 7)
         .glassCard(theme: theme, cornerRadius: 11)
+    }
+
+    private func scheduleSearchCommit(for nextDraft: String) {
+        searchDebounceTask?.cancel()
+        if nextDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if appVM.searchQuery != "" {
+                appVM.searchQuery = ""
+            }
+            return
+        }
+        searchDebounceTask = Task { @MainActor in
+            do {
+                try await Task.sleep(nanoseconds: 150_000_000)
+            } catch {
+                return
+            }
+            if appVM.searchQuery != nextDraft {
+                appVM.searchQuery = nextDraft
+            }
+        }
+    }
+
+    private func commitSearchImmediately() {
+        searchDebounceTask?.cancel()
+        searchDebounceTask = nil
+        if appVM.searchQuery != searchDraft {
+            appVM.searchQuery = searchDraft
+        }
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private var categoryPills: some View {
@@ -275,7 +356,7 @@ struct HomeView: View {
                     filterMenuChip(
                         icon: "rectangle.grid.2x2",
                         text: appVM.groupBy.label(isEnglish: isEnglish),
-                        active: appVM.groupBy != .category
+                        active: appVM.groupBy != .none
                     )
                 }
 
@@ -410,33 +491,53 @@ struct HomeView: View {
         )
     }
 
+    private var crossCategorySearchBanner: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(theme.goldBright)
+            Text(isEnglish
+                 ? "No matches in current filters — showing results across all pieces"
+                 : "当前筛选下无匹配结果，已展示全曲库搜索结果")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundColor(theme.textSecondary)
+                .lineLimit(2)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .glassCard(theme: theme, cornerRadius: 9)
+    }
+
     private func sectionView(
         _ section: HomeSectionGroup,
         columns: [GridItem],
         metrics: AdaptiveLayoutMetrics
     ) -> some View {
         VStack(alignment: .leading, spacing: metrics.isCompactGridCard ? 8 : 9) {
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text(section.title)
-                    .font(PianoFont.display(metrics.isCompactGridCard ? 16.5 : 17.5, weight: .bold))
-                    .foregroundColor(theme.textPrimary)
-                    .lineLimit(1)
-                Text("\(section.entries.count)")
-                    .font(PianoFont.mono(11, weight: .semibold))
-                    .foregroundColor(theme.gold)
-                    .padding(.horizontal, 6.5)
-                    .padding(.vertical, 1.5)
-                    .background(Capsule().fill(theme.goldSoft))
-                Spacer(minLength: 6)
-                if let subtitle = section.subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundColor(theme.textMuted)
+            if !section.title.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text(section.title)
+                        .font(PianoFont.display(metrics.isCompactGridCard ? 16.5 : 17.5, weight: .bold))
+                        .foregroundColor(theme.textPrimary)
                         .lineLimit(1)
-                        .truncationMode(.tail)
+                    Text("\(section.entries.count)")
+                        .font(PianoFont.mono(11, weight: .semibold))
+                        .foregroundColor(theme.gold)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(theme.goldSoft))
+                    Spacer(minLength: 6)
+                    if let subtitle = section.subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundColor(theme.textMuted)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
                 }
+                .padding(.top, 2)
             }
-            .padding(.top, 2)
 
             LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
                 ForEach(section.entries) { entry in

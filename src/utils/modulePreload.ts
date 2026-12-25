@@ -1,4 +1,11 @@
 import { reportClientEvent } from './clientErrorLogger';
+import {
+  isChineseLanguage,
+  readStoredAppLanguage,
+  resolveAppLanguage,
+  type AppLanguage,
+  type LanguageLike,
+} from '../i18n/config';
 import { loadViolinCatalogModule } from '../data/violin/violinCatalogLoader';
 import { loadGuitarCatalogModule } from '../data/guitar/guitarCatalogLoader';
 import { loadDrumCatalogModule } from '../data/drums/drumCatalogLoader';
@@ -354,21 +361,17 @@ export function isNetworkLoadError(error: unknown): boolean {
   return messages.some((msg) => NETWORK_ERROR_PATTERNS.some((pattern) => pattern.test(msg)));
 }
 
-export function detectUiLanguage(): 'zh' | 'en' {
+export function detectUiLanguage(): AppLanguage {
   if (typeof document !== 'undefined') {
-    const docLang = (document.documentElement.lang || '').toLowerCase();
-    if (docLang.startsWith('en')) return 'en';
-    if (docLang.startsWith('zh')) return 'zh';
-  }
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = window.localStorage.getItem('pianovis.lang.v1');
-      if (stored === 'en') return 'en';
-    } catch {
-      // Ignore storage errors
+    const docLang = (document.documentElement.lang || '').trim();
+    if (docLang) {
+      const normalizedDoc = resolveAppLanguage(docLang, 'zh-Hans');
+      if (docLang.toLowerCase().startsWith('zh') || normalizedDoc !== 'zh-Hans') {
+        return normalizedDoc;
+      }
     }
   }
-  return 'zh';
+  return readStoredAppLanguage();
 }
 
 export function isBrowserOnline(): boolean {
@@ -381,32 +384,89 @@ export function isSaveDataEnabled(nav?: { connection?: { saveData?: boolean } } 
   return target?.connection?.saveData === true;
 }
 
+const LOAD_ERROR_TEMPLATES: Readonly<
+  Record<
+    AppLanguage,
+    {
+      offline: string;
+      dynamicErr: string;
+      networkErr: string;
+      songGeneric: (label: string) => string;
+      generic: string;
+    }
+  >
+> = {
+  'zh-Hans': {
+    offline: '当前处于离线状态，播放器或该曲目尚未缓存到本地，请联网后点击“重试”。',
+    dynamicErr: '播放器模块加载失败（可能刚发布新版本或网络波动），请点击“重试”或刷新页面。',
+    networkErr: '网络连接异常，播放器或乐谱加载失败，请检查网络后点击“重试”。',
+    songGeneric: (label) => `乐谱或播放器加载失败（${label}），请检查网络后点击“重试”。`,
+    generic: '播放器加载失败，请检查网络后点击“重试”。',
+  },
+  'zh-Hant': {
+    offline: '目前處於離線狀態，播放器或該曲目尚未快取至本機，請連線後點擊「重試」。',
+    dynamicErr: '播放器模組載入失敗（可能剛發佈新版本或網路波動），請點擊「重試」或重新整理頁面。',
+    networkErr: '網路連線異常，播放器或樂譜載入失敗，請檢查網路後點擊「重試」。',
+    songGeneric: (label) => `樂譜或播放器載入失敗（${label}），請檢查網路後點擊「重試」。`,
+    generic: '播放器載入失敗，請檢查網路後點擊「重試」。',
+  },
+  en: {
+    offline: 'You appear to be offline and this song or player is not cached yet. Reconnect and tap Retry.',
+    dynamicErr: 'Failed to load the piano player module (a new version may have just rolled out or the connection flickered). Tap Retry or refresh the page.',
+    networkErr: 'Network error while loading the piano player or score. Please check your connection and tap Retry.',
+    songGeneric: (label) => `Unable to load "${label}". Please check your network and tap Retry.`,
+    generic: 'Unable to load the piano player. Please check your connection and tap Retry.',
+  },
+  ja: {
+    offline: 'オフラインのため、プレーヤーまたはこの楽曲がまだキャッシュされていません。接続して再試行してください。',
+    dynamicErr: 'プレーヤーモジュールの読み込みに失敗しました（更新直後または通信不安定の可能性があります）。再試行または再読み込みしてください。',
+    networkErr: 'ネットワークエラーによりプレーヤーまたは楽譜を読み込めませんでした。接続を確認して再試行してください。',
+    songGeneric: (label) => `「${label}」を読み込めませんでした。接続を確認して再試行してください。`,
+    generic: 'プレーヤーを読み込めませんでした。接続を確認して再試行してください。',
+  },
+  ko: {
+    offline: '오프라인 상태이며 이 곡이나 플레이어가 아직 캐시되지 않았습니다. 네트워크 연결 후 다시 시도해 주세요.',
+    dynamicErr: '플레이어 모듈을 불러오지 못했습니다(새 버전 배포 또는 네트워크 변동). 다시 시도하거나 페이지를 새로 고쳐 주세요.',
+    networkErr: '네트워크 오류로 플레이어 또는 악보를 불러오지 못했습니다. 연결을 확인하고 다시 시도해 주세요.',
+    songGeneric: (label) => `"${label}"을(를) 불러오지 못했습니다. 연결을 확인하고 다시 시도해 주세요.`,
+    generic: '플레이어를 불러오지 못했습니다. 연결을 확인하고 다시 시도해 주세요.',
+  },
+  fr: {
+    offline: 'Vous semblez hors ligne et ce morceau ou le lecteur n’est pas encore en cache. Reconnectez-vous puis réessayez.',
+    dynamicErr: 'Échec du chargement du module de lecture (mise à jour récente ou instabilité réseau). Réessayez ou actualisez la page.',
+    networkErr: 'Erreur réseau lors du chargement du lecteur ou de la partition. Vérifiez votre connexion puis réessayez.',
+    songGeneric: (label) => `Impossible de charger « ${label} ». Vérifiez votre connexion puis réessayez.`,
+    generic: 'Impossible de charger le lecteur. Vérifiez votre connexion puis réessayez.',
+  },
+  de: {
+    offline: 'Sie sind offenbar offline und dieses Stück oder der Player ist noch nicht zwischengespeichert. Verbinden Sie sich und versuchen Sie es erneut.',
+    dynamicErr: 'Das Player-Modul konnte nicht geladen werden (möglicherweise nach einem Update oder wegen Netzwerkproblemen). Bitte erneut versuchen oder neu laden.',
+    networkErr: 'Netzwerkfehler beim Laden von Player oder Noten. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
+    songGeneric: (label) => `„${label}“ konnte nicht geladen werden. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.`,
+    generic: 'Der Player konnte nicht geladen werden. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
+  },
+  es: {
+    offline: 'Parece que no tienes conexión y esta pieza o el reproductor aún no está en caché. Conéctate y pulsa Reintentar.',
+    dynamicErr: 'Error al cargar el módulo del reproductor (puede haber una actualización reciente o un fallo de red). Pulsa Reintentar o recarga la página.',
+    networkErr: 'Error de red al cargar el reproductor o la partitura. Comprueba tu conexión y pulsa Reintentar.',
+    songGeneric: (label) => `No se pudo cargar «${label}». Comprueba tu conexión y pulsa Reintentar.`,
+    generic: 'No se pudo cargar el reproductor. Comprueba tu conexión y pulsa Reintentar.',
+  },
+};
+
 export function formatPlayerLoadError(
   error: unknown,
-  options?: { lang?: 'zh' | 'en'; offline?: boolean; songLabel?: string },
+  options?: { lang?: LanguageLike; offline?: boolean; songLabel?: string },
 ): string {
-  const lang = options?.lang ?? detectUiLanguage();
+  const lang = options?.lang ? resolveAppLanguage(options.lang) : detectUiLanguage();
   const offline = options?.offline ?? !isBrowserOnline();
   const dynamicErr = isDynamicImportError(error);
   const networkErr = isNetworkLoadError(error);
+  const tpl = LOAD_ERROR_TEMPLATES[lang];
 
-  if (offline) {
-    return lang === 'en'
-      ? 'You appear to be offline and this song or player is not cached yet. Reconnect and tap Retry.'
-      : '当前处于离线状态，播放器或该曲目尚未缓存到本地，请联网后点击“重试”。';
-  }
-
-  if (dynamicErr) {
-    return lang === 'en'
-      ? 'Failed to load the piano player module (a new version may have just rolled out or the connection flickered). Tap Retry or refresh the page.'
-      : '播放器模块加载失败（可能刚发布新版本或网络波动），请点击“重试”或刷新页面。';
-  }
-
-  if (networkErr) {
-    return lang === 'en'
-      ? 'Network error while loading the piano player or score. Please check your connection and tap Retry.'
-      : '网络连接异常，播放器或乐谱加载失败，请检查网络后点击“重试”。';
-  }
+  if (offline) return tpl.offline;
+  if (dynamicErr) return tpl.dynamicErr;
+  if (networkErr) return tpl.networkErr;
 
   const raw = extractErrorMessages(error)[0]?.trim() || '';
   if (raw && !/importing a module script|dynamically imported module|failed to fetch/i.test(raw)) {
@@ -414,14 +474,14 @@ export function formatPlayerLoadError(
   }
 
   if (options?.songLabel) {
-    return lang === 'en'
-      ? `Unable to load "${options.songLabel}". Please check your network and tap Retry.`
-      : `乐谱或播放器加载失败（${options.songLabel}），请检查网络后点击“重试”。`;
+    const safeLabel =
+      !isChineseLanguage(lang) && /[\u4e00-\u9fff]/.test(options.songLabel)
+        ? 'this piece'
+        : options.songLabel;
+    return tpl.songGeneric(safeLabel);
   }
 
-  return lang === 'en'
-    ? 'Unable to load the piano player. Please check your connection and tap Retry.'
-    : '播放器加载失败，请检查网络后点击“重试”。';
+  return tpl.generic;
 }
 
 function normalizePathname(pathname?: string): string {

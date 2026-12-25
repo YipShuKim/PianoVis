@@ -1082,6 +1082,15 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     detailedIntro: "The Key is a song on JJ Lin's 2015 album From M.E. to Myself.\n\nThis piano version moves briskly but sparsely, with fewer than two notes per beat. The right hand plays B4-E5-B5 and then the same shape a whole tone lower, A4-D5-A5.",
     practiceTips: ["Right hand: B4-E5-B5 and A4-D5-A5 are one shape moved down a whole tone. Learn the first group, then shift it.", "Keep the left-hand F3, A3, C4 swing light and even so the faster right hand has room."],
   },
+  "pop-famous-jj-yuanyuchou": {
+    techniqueFocus: ["16th-note arpeggio texture", "Clear right-hand melody voicing", "Harmonic damper-pedal changes"],
+    eraOrStyle: "Pop - Narrative Piano Ballad",
+    year: "2023",
+    originalLang: "Mandarin",
+    catalogOpus: "Album \"Happily, Painfully After\"",
+    detailedIntro: "Dust and Ashes is the lead single from JJ Lin's 2023 album Happily, Painfully After, with lyrics by Xiaohan and music by JJ Lin.\n\nSet in the original key of E minor (1♯), the piano version opens with steady left-hand 16th-note arpeggios supporting the right-hand E5-B5-C6-B5-G5 motif. Two verse-chorus waves expand downward into low B1-E2 bass notes, followed by a two-beat breath on G4 before a quiet reprise closes on low E2 and a rolled chord.",
+    practiceTips: ["Keep the opening left-hand 16th-note figures (C4-G4-C5 and D4-F#4-A4) light and even so the right-hand line projects clearly.", "Prepare left-hand shifts early when the chorus drops to B1-E2, and change the damper pedal cleanly with each harmony.", "Take a relaxed breath over the two-beat G4 transition before connecting into the final reprise and closing rolled chord."],
+  },
   "pop-famous-fiona-proud-of-you": {
     techniqueFocus: ["White-key legato phrasing and balance", "Clear right-hand melody voicing", "Clean damper-pedal changes"],
     eraOrStyle: "Pop - Bright Classic Melody",

@@ -2,6 +2,21 @@ import Compression
 import Foundation
 import SQLite3
 
+public struct SongLocalizationRecord: Hashable, Sendable {
+    public let songId: String
+    public let locale: String
+    public let title: String
+    public let composer: String
+    public let catalogOpus: String
+    public let description: String
+    public let techniqueFocus: [String]
+    public let eraOrStyle: String
+    public let originalLang: String
+    public let detailedIntro: String
+    public let practiceTips: [String]
+    public let aliases: [String]
+}
+
 public enum SongDatabaseError: Error, LocalizedError {
     case databaseMissing
     case openFailed(String)
@@ -347,7 +362,7 @@ public final class SongDatabase: @unchecked Sendable {
         }
     }
 
-    // MARK: - Counts
+    // MARK: - Counts & Localization Queries
 
     public func songCount() throws -> Int {
         try queryScalarInt("SELECT COUNT(*) FROM songs;")
@@ -355,6 +370,113 @@ public final class SongDatabase: @unchecked Sendable {
 
     public func scoreCount() throws -> Int {
         try queryScalarInt("SELECT COUNT(*) FROM scores;")
+    }
+
+    public func supportedI18nLocales() -> [String] {
+        (try? withDatabase { db in
+            if Self.tableExists(db: db, name: "meta"),
+               let raw = Self.queryMetaValue(db: db, key: "i18n_locales") {
+                let parsed = raw
+                    .split(separator: ",")
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+                if !parsed.isEmpty {
+                    return parsed
+                }
+            }
+            var locales = ["zh-Hans", "en"]
+            if Self.tableExists(db: db, name: "song_i18n") {
+                let sql = "SELECT DISTINCT locale FROM song_i18n ORDER BY locale ASC;"
+                var stmt: OpaquePointer?
+                if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt {
+                    defer { sqlite3_finalize(stmt) }
+                    while sqlite3_step(stmt) == SQLITE_ROW {
+                        if let loc = Self.readColumnString(stmt, index: 0), !loc.isEmpty, !locales.contains(loc) {
+                            locales.append(loc)
+                        }
+                    }
+                }
+            }
+            return locales
+        }) ?? ["zh-Hans", "en"]
+    }
+
+    public func loadSongI18n(songId: String, locale: String) -> SongLocalizationRecord? {
+        try? withDatabase { db in
+            guard Self.tableExists(db: db, name: "song_i18n") else { return nil }
+            let sql = """
+                SELECT song_id, locale, title, composer, catalog_opus, description,
+                       technique_focus_json, era_or_style, original_lang,
+                       detailed_intro, practice_tips_json, aliases_json
+                FROM song_i18n
+                WHERE song_id = ?1 AND locale = ?2
+                LIMIT 1;
+                """
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+                return nil
+            }
+            defer { sqlite3_finalize(stmt) }
+            try Self.bindText(db: db, stmt: stmt, index: 1, value: songId)
+            try Self.bindText(db: db, stmt: stmt, index: 2, value: locale)
+            guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+            return Self.decodeSongLocalizationRow(stmt)
+        }
+    }
+
+    public func loadAllSongI18n(locale: String) -> [String: SongLocalizationRecord] {
+        (try? withDatabase { db in
+            guard Self.tableExists(db: db, name: "song_i18n") else { return [:] }
+            let sql = """
+                SELECT song_id, locale, title, composer, catalog_opus, description,
+                       technique_focus_json, era_or_style, original_lang,
+                       detailed_intro, practice_tips_json, aliases_json
+                FROM song_i18n
+                WHERE locale = ?1;
+                """
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+                return [:]
+            }
+            defer { sqlite3_finalize(stmt) }
+            try Self.bindText(db: db, stmt: stmt, index: 1, value: locale)
+            var result: [String: SongLocalizationRecord] = [:]
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                if let record = Self.decodeSongLocalizationRow(stmt) {
+                    result[record.songId] = record
+                }
+            }
+            return result
+        }) ?? [:]
+    }
+
+    private static func decodeSongLocalizationRow(_ stmt: OpaquePointer) -> SongLocalizationRecord? {
+        guard let songId = readColumnString(stmt, index: 0),
+              let locale = readColumnString(stmt, index: 1) else {
+            return nil
+        }
+        return SongLocalizationRecord(
+            songId: songId,
+            locale: locale,
+            title: readColumnString(stmt, index: 2) ?? "",
+            composer: readColumnString(stmt, index: 3) ?? "",
+            catalogOpus: readColumnString(stmt, index: 4) ?? "",
+            description: readColumnString(stmt, index: 5) ?? "",
+            techniqueFocus: decodeJSONStringArray(readColumnString(stmt, index: 6)),
+            eraOrStyle: readColumnString(stmt, index: 7) ?? "",
+            originalLang: readColumnString(stmt, index: 8) ?? "",
+            detailedIntro: readColumnString(stmt, index: 9) ?? "",
+            practiceTips: decodeJSONStringArray(readColumnString(stmt, index: 10)),
+            aliases: decodeJSONStringArray(readColumnString(stmt, index: 11))
+        )
+    }
+
+    private static func decodeJSONStringArray(_ raw: String?) -> [String] {
+        guard let raw, let data = raw.data(using: .utf8),
+              let arr = try? JSONDecoder().decode([String].self, from: data) else {
+            return []
+        }
+        return arr
     }
 
     // MARK: - Shared Decompression

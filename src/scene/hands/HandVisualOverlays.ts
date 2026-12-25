@@ -22,6 +22,7 @@ import {
   WHITE_STRIKE_Z_OFFSET,
 } from './handConstants';
 import { buildReachLut } from './handIK';
+import { simplifySkinnedHandGeometry } from './handMeshSimplify';
 import type { BadgeTextureEntry, FingerChain, GlassUniforms, HandRig } from './handTypes';
 
 /**
@@ -596,6 +597,12 @@ export class HandVisualOverlays {
       return;
     }
 
+    const origGeo = skinnedMesh.geometry;
+    const simplifiedGeo = simplifySkinnedHandGeometry(origGeo, 1200);
+    if (simplifiedGeo !== origGeo) {
+      skinnedMesh.geometry = simplifiedGeo;
+      origGeo.dispose();
+    }
     this.disposables.push(skinnedMesh.geometry);
     if (skinnedMesh.skeleton) this.disposables.push(skinnedMesh.skeleton);
     for (const m of Array.isArray(skinnedMesh.material) ? skinnedMesh.material : [skinnedMesh.material]) this.disposables.push(m);

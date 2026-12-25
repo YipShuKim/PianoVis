@@ -13,7 +13,14 @@ import type {
   ViolinStringName,
   ViolinVisualizerSettings,
 } from '../types/violin';
-import { useAppPreferences } from '../i18n';
+import {
+  getUiText,
+  isChineseLanguage,
+  resolveAppLanguage,
+  useAppPreferences,
+  type AppLanguage,
+  type LanguageLike,
+} from '../i18n';
 import {
   dynamicToLabel,
   formatKeySignature,
@@ -49,7 +56,7 @@ export interface ViolinSheetMusicViewProps {
   snapshot: PlaybackSnapshot;
   settings: ViolinVisualizerSettings;
   theme?: 'dark' | 'light';
-  language?: 'zh' | 'en';
+  language?: LanguageLike;
   onSeekBeat?: (beat: number) => void;
 }
 
@@ -1275,7 +1282,7 @@ interface ViolinSystemSvgProps {
   sigCount: number;
   sigSymbol: '♯' | '♭';
   trebleSigSteps: readonly number[];
-  lang: 'zh' | 'en';
+  lang: AppLanguage;
   canSeek: boolean;
   onSystemClick: (e: React.MouseEvent<SVGSVGElement>, sys: EngravedViolinSystem) => void;
 }
@@ -1816,7 +1823,9 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
 }) => {
   const prefs = useAppPreferences();
   const activeTheme = theme ?? prefs.theme;
-  const lang = language ?? prefs.lang;
+  const lang = resolveAppLanguage(language ?? prefs.lang);
+  const t = getUiText(lang);
+  const isZh = isChineseLanguage(lang);
   const palette = activeTheme === 'light' ? LIGHT_PALETTE : DARK_PALETTE;
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -1966,8 +1975,7 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
   const sigCount = Math.abs(sharpsCount);
   const trebleSigSteps = sharpsCount >= 0 ? TREBLE_SHARP_STEPS : TREBLE_FLAT_STEPS;
 
-  const seekHint =
-    lang === 'en' ? 'Click any measure to seek' : '点击任意小节或音符即可跳转播放';
+  const seekHint = t.sheet.clickMeasureToSeek;
 
   const shouldVirtualize = systems.length > VIRTUALIZE_MIN_SYSTEMS;
   const winMinY = scrollWindow.bucket * SCROLL_BUCKET_PX - WINDOW_OVERSCAN_PX;
@@ -2031,7 +2039,7 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
               textOverflow: 'ellipsis',
             }}
           >
-            {lang === 'en' ? song.titleEn || song.titleZh : song.titleZh} ·{' '}
+            {isZh ? song.titleZh : song.titleEn || song.titleZh} ·{' '}
             {formatKeySignature(song.keySignature, lang)} · {song.timeSignature.numerator}/
             {song.timeSignature.denominator} · {song.bpm} BPM ·{' '}
             {formatTempoMarking(song.tempoMarking, lang)}
@@ -2051,9 +2059,9 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
           {settings.showBowingMarks && (
             <span style={{ color: palette.mutedInk, whiteSpace: 'nowrap' }}>
               <strong style={{ color: palette.titleInk }}>⊓</strong>{' '}
-              {lang === 'en' ? 'Down' : '下弓'} ·{' '}
+              {t.violin.downBow} ·{' '}
               <strong style={{ color: palette.titleInk }}>∨</strong>{' '}
-              {lang === 'en' ? 'Up' : '上弓'}
+              {t.violin.upBow}
             </span>
           )}
           {(['G', 'D', 'A', 'E'] as const).map((sName) => {
@@ -2087,11 +2095,9 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
         className="violin-sheet-scroll"
         tabIndex={0}
         role="region"
-        aria-label={
-          lang === 'en'
-            ? `${song.titleEn} violin treble staff sheet music`
-            : `${song.titleZh} 小提琴高音谱表五线谱`
-        }
+        aria-label={t.sheet.violinSheetAria(
+          isZh ? song.titleZh : song.titleEn || song.titleZh,
+        )}
         onScroll={handleScroll}
         onWheel={() => {
           lastManualScrollRef.current = Date.now();

@@ -228,7 +228,7 @@ export const ViolinSettingsDrawer: React.FC<ViolinSettingsDrawerProps> = React.m
             <section className="drawer-section">
               <div className="drawer-section-head">
                 <h3 className="drawer-section-title">
-                  {lang === 'en' ? 'Notation & Expression' : '谱面与表现'}
+                  {vt.notationSectionTitle}
                 </h3>
               </div>
               <div className="drawer-card">

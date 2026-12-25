@@ -1,11 +1,13 @@
 /// <reference types="vite/client" />
 import type {
   DynamicEvent,
+  FermataEvent,
   NoteEvent,
   PedalEvent,
   SongCatalogEntry,
   SongDefinition,
   SongDetailedMeta,
+  TempoChange,
   TimeSignatureChange,
 } from '../types/piano';
 import { assignRolledVoices } from '../utils/handReach';
@@ -51,6 +53,8 @@ interface LazyScorePayload {
   totalBeats: number;
   pickupBeats?: number;
   timeSignatureChanges?: TimeSignatureChange[];
+  tempoChanges?: TempoChange[];
+  fermatas?: FermataEvent[];
 }
 
 const EXTRA_DETAILS_MAP: Record<string, SongDetailedMeta> = {
@@ -331,6 +335,12 @@ export async function loadSongBySlug(
       timeSignature: entry.timeSignature,
       ...(payload.timeSignatureChanges ?? entry.timeSignatureChanges
         ? { timeSignatureChanges: payload.timeSignatureChanges ?? entry.timeSignatureChanges }
+        : {}),
+      ...(Array.isArray(payload.tempoChanges) && payload.tempoChanges.length > 0
+        ? { tempoChanges: payload.tempoChanges }
+        : {}),
+      ...(Array.isArray(payload.fermatas) && payload.fermatas.length > 0
+        ? { fermatas: payload.fermatas }
         : {}),
       keySignature: entry.keySignature,
       pickupBeats: payload.pickupBeats ?? entry.pickupBeats,

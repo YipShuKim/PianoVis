@@ -151,6 +151,8 @@ public final class PlaybackEngine: ObservableObject {
     public private(set) var isBackgroundMode: Bool = false
     public var onEnded: (() -> Void)? = nil
     public var onStateChanged: (() -> Void)? = nil
+    public var onPlaybackProgressTick: ((String, Bool, Double, Double) -> Void)? = nil
+    private var lastProgressTickMediaTime: CFTimeInterval = 0
     public var currentSong: SongDefinition? { song }
     private var currentBeat: Double = 0
     private var anchorMediaTime: CFTimeInterval = 0
@@ -355,6 +357,7 @@ public final class PlaybackEngine: ObservableObject {
 
         updateLiveFrameState(atBeat: currentBeat, bumpMutation: true)
         publishSnapshot(force: true)
+        emitProgressTick(now: CACurrentMediaTime(), force: true)
         startPlaybackLoop()
         liveState.notifyStateMutation()
         onStateChanged?()
@@ -373,6 +376,7 @@ public final class PlaybackEngine: ObservableObject {
 
         updateLiveFrameState(atBeat: currentBeat, bumpMutation: true)
         publishSnapshot(force: true)
+        emitProgressTick(now: CACurrentMediaTime(), force: true)
         liveState.notifyStateMutation()
         onStateChanged?()
     }
@@ -419,6 +423,7 @@ public final class PlaybackEngine: ObservableObject {
 
         updateLiveFrameState(atBeat: clamped, bumpMutation: true)
         publishSnapshot(force: true)
+        emitProgressTick(now: CACurrentMediaTime(), force: true)
         liveState.notifyStateMutation()
         onStateChanged?()
     }
@@ -448,6 +453,7 @@ public final class PlaybackEngine: ObservableObject {
 
         updateLiveFrameState(atBeat: 0, bumpMutation: true)
         publishSnapshot(force: true)
+        emitProgressTick(now: CACurrentMediaTime(), force: true)
         liveState.notifyStateMutation()
         onStateChanged?()
     }
@@ -527,14 +533,27 @@ public final class PlaybackEngine: ObservableObject {
             dispatchPedalIfNeeded(force: true)
             updateLiveFrameState(atBeat: currentBeat, sampleTime: now)
             publishSnapshot(force: true)
+            emitProgressTick(now: now, force: true)
             onStateChanged?()
             onEnded?()
             return
         }
 
+        emitProgressTick(now: now, force: false)
+
         if !isBackgroundMode && now - lastSnapshotPublishTime >= snapshotIntervalSec {
             publishSnapshot(force: false)
         }
+    }
+
+    private func emitProgressTick(now: CFTimeInterval, force: Bool) {
+        guard let song, let onPlaybackProgressTick else { return }
+        if !force && now - lastProgressTickMediaTime < 1.0 {
+            return
+        }
+        lastProgressTickMediaTime = now
+        let bps = max(0.01, beatsPerSecond)
+        onPlaybackProgressTick(song.id, isPlaying, currentBeat / bps, song.totalBeats / bps)
     }
 
     // MARK: - Clock & Event Scheduling

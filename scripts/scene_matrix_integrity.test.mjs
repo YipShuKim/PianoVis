@@ -112,6 +112,8 @@ async function loadSceneModules() {
         resolveDir: path.join(ROOT, 'src'),
         contents: `
           export { TranslucentHands3D } from './scene/TranslucentHands3D';
+          export { HandRenderer3D } from './scene/hands/HandRenderer3D';
+          export { PHALANX_CAPSULE_R } from './scene/hands/handConstants';
           export { getCachedKeySpec } from './scene/PianoKeyboard3D';
           export {
             BLACK_KEY_CENTER_Z,
@@ -236,6 +238,29 @@ const sceneMod = await loadSceneModules();
 // ---------------------------------------------------------------------------
 // 1. Piano HandRenderer3D / TranslucentHands3D (real left.glb & right.glb)
 // ---------------------------------------------------------------------------
+test('Piano finger separation preserves padded contacts and bent joint crossings in both directions', () => {
+  const hands = new sceneMod.HandRenderer3D(1, false);
+  const chain = (finger, x) => ({
+    finger,
+    lastJ0World: new THREE.Vector3(x, 0, 0),
+    lastJ1World: new THREE.Vector3(x, 0, 0.3),
+    lastJ2World: new THREE.Vector3(x, 0, 0.6),
+    lastTipWorld: new THREE.Vector3(x, 0, 0.9),
+  });
+  const radii = sceneMod.PHALANX_CAPSULE_R;
+  const a = chain(2, 0), b = chain(4, radii[2][0] + radii[4][0] + 0.01);
+  for (const [lo, hi] of [[a, b], [b, a]]) {
+    assert.equal(hands.maxTwoHandPairPen(lo, hi), 0);
+    assert.ok(hands.evalIntraPairPen(lo, hi, false, 0, true) <= 0);
+    assert.ok(Math.abs(hands.evalIntraPairPen(lo, hi, false, 0.014, true) - 0.004) < 1e-9);
+  }
+  // Bring only an interior joint into contact without moving either end.
+  b.lastJ2World.x = 0;
+  assert.ok(hands.evalIntraPairPen(a, b, false) > 0);
+  assert.ok(hands.maxTwoHandPairPen(b, a) > 0);
+  hands.dispose();
+});
+
 test('L1 Piano HandRenderer3D: palmGroup.matrixWorld, GPU boneMatrices & active fingertip skinning stay locked to CPU solver across wide registers', async () => {
   installLocalAssetFetch();
   const scene = new THREE.Scene();

@@ -554,6 +554,42 @@ export default defineConfig({
             }
           }
           if (
+            id.includes('/src/i18n/locales/zh-Hant.ts') ||
+            id.includes('\\src\\i18n\\locales\\zh-Hant.ts')
+          ) {
+            return 'i18n-zh-Hant';
+          }
+          if (
+            id.includes('/src/i18n/locales/ja.ts') ||
+            id.includes('\\src\\i18n\\locales\\ja.ts')
+          ) {
+            return 'i18n-ja';
+          }
+          if (
+            id.includes('/src/i18n/locales/ko.ts') ||
+            id.includes('\\src\\i18n\\locales\\ko.ts')
+          ) {
+            return 'i18n-ko';
+          }
+          if (
+            id.includes('/src/i18n/locales/fr.ts') ||
+            id.includes('\\src\\i18n\\locales\\fr.ts')
+          ) {
+            return 'i18n-fr';
+          }
+          if (
+            id.includes('/src/i18n/locales/de.ts') ||
+            id.includes('\\src\\i18n\\locales\\de.ts')
+          ) {
+            return 'i18n-de';
+          }
+          if (
+            id.includes('/src/i18n/locales/es.ts') ||
+            id.includes('\\src\\i18n\\locales\\es.ts')
+          ) {
+            return 'i18n-es';
+          }
+          if (
             id.includes('/src/data/violin/violinMetaEn.ts') ||
             id.includes('\\src\\data\\violin\\violinMetaEn.ts')
           ) {

@@ -25,6 +25,7 @@ import {
 } from './DrumGeometry3D';
 import { evaluatePedalKinematics, type DrumFeetState } from './DrumFeet3D';
 import { normalizeDrumVelocity, type DrumStickKinematics } from './DrumSticks3D';
+import { convertStandardToBrightPhong } from '../shared/brightPhongMaterial';
 
 export { evaluatePedalKinematics, type DrumFeetState };
 
@@ -333,7 +334,7 @@ export class DrumDrummer3D {
 
   private readonly modelRoot = new THREE.Group();
   private rig: DrummerRig | null = null;
-  private topMat: THREE.MeshStandardMaterial | null = null;
+  private topMat: THREE.MeshPhongMaterial | null = null;
   private readonly drummerMaterials: Array<{
     mat: THREE.Material;
     origTransparent: boolean;
@@ -492,16 +493,18 @@ export class DrumDrummer3D {
         }
         const mesh = node as THREE.Mesh;
         if (mesh.isMesh) {
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
+          mesh.castShadow = false;
+          mesh.receiveShadow = false;
           mesh.frustumCulled = false;
 
-          // Restyle outfit to modern studio musician attire while keeping original normal/roughness maps for realistic wrinkles
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          for (const m of mats) {
-            if (!m) continue;
+          // Restyle outfit to modern studio musician attire and convert PBR materials to bright shadowless Phong
+          const isArray = Array.isArray(mesh.material);
+          const mats: THREE.Material[] = isArray ? (mesh.material as THREE.Material[]) : [mesh.material as THREE.Material];
+          const replaced = mats.map((m: THREE.Material) => {
+            if (!m) return m;
             const isHead =
               DRUMMER_HEAD_MATERIAL_NAMES.has(m.name) || DRUMMER_HEAD_MESH_NAMES.has(mesh.name);
+            let nextMat: THREE.Material = m;
             if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
               const sm = m as THREE.MeshStandardMaterial;
               if (sm.name === 'Wolf3D_Skin' || sm.name === 'Wolf3D_Body') {
@@ -511,41 +514,53 @@ export class DrumDrummer3D {
                 sm.color.setHex(0x2c3545);
                 sm.roughness = 0.80;
                 sm.metalness = 0.04;
-                sm.needsUpdate = true;
-                this.topMat = sm;
               } else if (sm.name === 'Wolf3D_Outfit_Bottom') {
                 sm.map = null;
                 sm.color.setHex(0x1b2230);
                 sm.roughness = 0.88;
                 sm.metalness = 0.02;
-                sm.needsUpdate = true;
               } else if (sm.name === 'Wolf3D_Outfit_Footwear') {
                 sm.map = null;
                 sm.color.setHex(0x1e232c);
                 sm.roughness = 0.62;
                 sm.metalness = 0.08;
-                sm.needsUpdate = true;
               } else if (sm.name === 'Wolf3D_Headwear') {
                 sm.map = null;
                 sm.color.setHex(0x1f242c);
                 sm.roughness = 0.86;
                 sm.metalness = 0.04;
-                sm.needsUpdate = true;
               }
+              const isOutfitCloth = sm.name === 'Wolf3D_Outfit_Top' || sm.name === 'Wolf3D_Outfit_Bottom' || sm.name === 'Wolf3D_Headwear';
+              const phong = convertStandardToBrightPhong(sm, {
+                emissiveIntensity: sm.name === 'Wolf3D_Outfit_Top' ? 0.34 : isOutfitCloth ? 0.24 : 0.12,
+                shininess: isOutfitCloth ? 8 : undefined,
+              });
+              if (isOutfitCloth) {
+                phong.specular.setHex(0x0a0d12);
+              }
+              if (sm.name === 'Wolf3D_Outfit_Top') {
+                this.topMat = phong;
+              }
+              if (sm.userData?.pianovisClonedMaterial === true) {
+                sm.dispose();
+              }
+              nextMat = phong;
             }
-            if (!this.drummerMaterials.some((e) => e.mat === m)) {
-              this.attachCameraFadeShader(m, isHead);
-              if (m.userData?.pianovisClonedMaterial === true) {
-                this.disposables.push(m);
+            if (!this.drummerMaterials.some((e) => e.mat === nextMat)) {
+              this.attachCameraFadeShader(nextMat, isHead);
+              if (nextMat.userData?.pianovisClonedMaterial === true) {
+                this.disposables.push(nextMat);
               }
               this.drummerMaterials.push({
-                mat: m,
-                origTransparent: m.transparent,
-                origOpacity: m.opacity,
-                origDepthWrite: m.depthWrite,
+                mat: nextMat,
+                origTransparent: nextMat.transparent,
+                origOpacity: nextMat.opacity,
+                origDepthWrite: nextMat.depthWrite,
               });
             }
-          }
+            return nextMat;
+          });
+          mesh.material = isArray ? replaced : replaced[0];
         }
       });
 
@@ -783,10 +798,10 @@ export class DrumDrummer3D {
       // with zero crossing triangles) of Wolf3D_Body into dark matte sock material so no skin sliver
       // ever peeks through the shoe collar from any angle or Heel-Up tilt — with zero extra geometry
       // poking out of the trouser cuffs.
-      const sockMat = new THREE.MeshStandardMaterial({
-        color: 0x131720,
-        roughness: 0.92,
-        metalness: 0.02,
+      const sockMat = new THREE.MeshLambertMaterial({
+        color: 0x181d28,
+        emissive: 0x0e121a,
+        emissiveIntensity: 0.2,
       });
       this.attachCameraFadeShader(sockMat, false);
       this.disposables.push(sockMat);

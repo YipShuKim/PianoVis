@@ -794,6 +794,7 @@ async function runWorker() {
       outOfBoundsZ: 0,
       maxErrKeys: 0,
       maxPalmVelKeysPerSec: 0,
+      maxPalmVelZMps: 0,
       nonConvergingPausedFrames: 0,
     };
 
@@ -848,7 +849,9 @@ async function runWorker() {
         const d3Keys = Math.hypot(px - tr.prevPalmX, py - tr.prevPalmY, pz - tr.prevPalmZ) / WHITE_KEY_PITCH;
         const velKeys = dxKeys / DT;
         const vel3Keys = d3Keys / DT;
+        const velZMps = Math.abs(pz - tr.prevPalmZ) / DT;
         if (velKeys > metrics.maxPalmVelKeysPerSec) metrics.maxPalmVelKeysPerSec = velKeys;
+        if (velZMps > metrics.maxPalmVelZMps) metrics.maxPalmVelZMps = velZMps;
 
         // Compute requiredJumpVelKeysPerSec from active-note key-center shifts across any pose gap covering curSec
         let reqJumpVel = 0;
@@ -1385,6 +1388,7 @@ async function runWorker() {
         maxChordHoldJitter: +metrics.maxChordHoldJitter.toFixed(4),
         maxErrKeys: +metrics.maxErrKeys.toFixed(4),
         maxPalmVelKeysPerSec: +metrics.maxPalmVelKeysPerSec.toFixed(2),
+        maxPalmVelZMps: +metrics.maxPalmVelZMps.toFixed(2),
       },
       samples,
     };
@@ -1602,6 +1606,7 @@ async function runMain() {
       nonConvergingPausedFrames: 0,
       maxErrKeys: 0,
       maxPalmVelKeysPerSec: 0,
+      maxPalmVelZMps: 0,
     };
 
     const sampleBucket = {
@@ -1648,6 +1653,7 @@ async function runMain() {
       if (m.maxChordHoldJitter > totals.maxChordHoldJitter) totals.maxChordHoldJitter = m.maxChordHoldJitter;
       if (m.maxErrKeys > totals.maxErrKeys) totals.maxErrKeys = m.maxErrKeys;
       if (m.maxPalmVelKeysPerSec > totals.maxPalmVelKeysPerSec) totals.maxPalmVelKeysPerSec = m.maxPalmVelKeysPerSec;
+      if (m.maxPalmVelZMps > totals.maxPalmVelZMps) totals.maxPalmVelZMps = m.maxPalmVelZMps;
 
       for (const k of Object.keys(sampleBucket)) {
         if (sampleBucket[k].length < 20 && r.samples[k]?.length) {
@@ -1750,7 +1756,7 @@ async function runMain() {
       console.log(`chordHoldJitterEvents        : ${totals.chordHoldJitterEvents} (max=${totals.maxChordHoldJitter})`);
       console.log(`repeatedNoteWhiplashEvents   : ${totals.repeatedNoteWhiplashEvents}`);
       console.log(`endOfPieceTeleportEvents     : ${totals.endOfPieceTeleportEvents}`);
-      console.log(`teleports (>70k/s)           : ${totals.teleports} (maxVel=${totals.maxPalmVelKeysPerSec}k/s)`);
+      console.log(`teleports (>70k/s)           : ${totals.teleports} (maxVel=${totals.maxPalmVelKeysPerSec}k/s, maxVelZ=${totals.maxPalmVelZMps}m/s)`);
       console.log(`boomerangs (>=15st<=0.6s)    : ${totals.boomerangs}`);
       console.log(`activeBlackKeySideClip       : ${totals.activeBlackKeySideClip}`);
       console.log(`fingerCapsuleSelfIntersect   : ${totals.fingerCapsuleSelfIntersect}`);

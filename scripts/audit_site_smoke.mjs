@@ -1709,6 +1709,7 @@ async function readSheetAndControlBarState(cdp) {
     `(() => {
       const playhead = document.querySelector('.sheet-playhead');
       const vp = document.querySelector('.sheet-scroll-viewport');
+      const motionLayer = document.querySelector('.sheet-motion-layer');
       const slider = document.querySelector('[role="slider"]');
       const rail = document.querySelector('.timeline-rail');
       const fill = document.querySelector('.progress-waveform-played');
@@ -1784,9 +1785,17 @@ async function readSheetAndControlBarState(cdp) {
         thumbScreenPct = ((tr.left + tr.width * 0.5 - railRect.left) / railRect.width) * 100;
       }
 
+      let motionX = 0;
+      if (motionLayer) {
+        const mt = motionLayer.style.transform || '';
+        const mm = mt.match(/translate3d\\(\\s*([-\\d.]+)px/i) || mt.match(/translateX\\(\\s*([-\\d.]+)px/i);
+        if (mm) motionX = parseFloat(mm[1]);
+      }
+
       return {
         transformX: transformX !== null ? Number(transformX.toFixed(2)) : null,
         playheadLeft: playheadRect ? Number(playheadRect.left.toFixed(2)) : null,
+        motionX: Number.isFinite(motionX) ? Number(motionX.toFixed(2)) : 0,
         scrollLeft: vp ? Number(vp.scrollLeft.toFixed(2)) : null,
         activeCount: activeNotes.length,
         minActiveDistPx,
@@ -2241,7 +2250,7 @@ async function runWholeSiteChecks(opts) {
                 const ph = document.querySelector('.sheet-playhead');
                 const track = document.querySelector('.stage-sheet-pane .sheet-track');
                 if (!ph || !track) return null;
-                return track.querySelectorAll('.sheet-note-seg').length > 10 ? true : null;
+                return track.querySelectorAll('.sheet-note-seg').length > 10 || track.querySelectorAll('.sheet-canvas-tile').length > 0 ? true : null;
               }`,
               WAIT_TIMEOUT_MS,
               100,
@@ -2295,11 +2304,11 @@ async function runWholeSiteChecks(opts) {
                   `sheet-playhead transformX was non-monotonic during playback: ${samples.map((s) => s.transformX).join(' -> ')}`,
                 );
               }
-              const docPosFirst = (first.playheadLeft ?? 0) + (first.scrollLeft ?? 0);
-              const docPosLast = (last.playheadLeft ?? 0) + (last.scrollLeft ?? 0);
+              const docPosFirst = (first.playheadLeft ?? 0) + (first.scrollLeft ?? 0) - (first.motionX ?? 0);
+              const docPosLast = (last.playheadLeft ?? 0) + (last.scrollLeft ?? 0) - (last.motionX ?? 0);
               if (docPosLast - docPosFirst <= 20) {
                 errs.push(
-                  `sheet-playhead screen position did not advance (left+scroll ${docPosFirst.toFixed(1)} -> ${docPosLast.toFixed(1)})`,
+                  `sheet-playhead screen position did not advance (left+scroll-motion ${docPosFirst.toFixed(1)} -> ${docPosLast.toFixed(1)})`,
                 );
               }
             }
@@ -2611,7 +2620,7 @@ async function runWholeSiteChecks(opts) {
             const player = await waitForLivePlayer(cdp);
             await ensurePaused(cdp);
 
-            await clickElementCenter(cdp, `document.querySelector('.hud-right .btn-icon:last-child')`);
+            await clickElementCenter(cdp, `document.querySelector('.hud-right > .btn-icon:last-child')`);
             const settingsInfo = await cdp.waitFor(
               `() => {
                 const drawer = document.querySelector('.settings-drawer:not(.song-info-drawer).open');
@@ -2817,7 +2826,7 @@ async function runWholeSiteChecks(opts) {
               await cdp.send('Page.navigate', { url: `${baseUrl}/song/k-ge-zhi-wang` });
               await waitForLivePlayer(cdp);
               await sleep(600);
-              await clickElementCenter(cdp, `document.querySelector('.hud-right .btn-icon:last-child')`);
+              await clickElementCenter(cdp, `document.querySelector('.hud-right > .btn-icon:last-child')`);
               await cdp.waitFor(
                 `() => !!document.querySelector('.settings-drawer:not(.song-info-drawer).open')`,
                 WAIT_TIMEOUT_MS,

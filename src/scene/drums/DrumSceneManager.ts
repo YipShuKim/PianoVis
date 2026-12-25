@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { PlaybackSnapshot } from '../../types/piano';
 import type {
   DrumCameraPreset,
@@ -134,8 +133,6 @@ export class DrumSceneManager {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
-  private readonly pmremGenerator: THREE.PMREMGenerator;
-  private readonly envRT: THREE.WebGLRenderTarget;
 
   private readonly kit: DrumKitHandles;
   private readonly sticks: DrumSticks3D;
@@ -178,8 +175,6 @@ export class DrumSceneManager {
   private disposed = false;
   private contextLost = false;
   private forceNextFrame = true;
-  private shadowDirty = true;
-  private lastShadowUpdateMs = 0;
   private lastWidth = 0;
   private lastHeight = 0;
   private lastDpr = 0;
@@ -252,12 +247,9 @@ export class DrumSceneManager {
 
     this.renderer.setPixelRatio(initDpr);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.toneMappingExposure = 1.20;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -268,49 +260,34 @@ export class DrumSceneManager {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0a0d16);
-    this.scene.fog = new THREE.FogExp2(0x0a0d16, 0.085);
-
-    this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    const roomEnv = new RoomEnvironment();
-    this.envRT = this.pmremGenerator.fromScene(roomEnv, 0.04);
-    roomEnv.dispose();
-    this.scene.environment = this.envRT.texture;
+    this.scene.fog = null;
 
     this.camera = new THREE.PerspectiveCamera(40, initW / initH, 0.04, 80);
 
-    // Concert studio lighting rig
-    this.hemiLight = new THREE.HemisphereLight(0xeef2ff, 0x3b2a1c, 0.92);
+    // Bright shadowless concert studio lighting rig matching iOS clarity
+    this.hemiLight = new THREE.HemisphereLight(0xf2f6ff, 0x7c746c, 1.50);
     this.scene.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xfff1d6, 2.35);
+    this.keyLight = new THREE.DirectionalLight(0xfff4e0, 2.50);
     this.keyLight.position.set(2.4, 4.2, 2.6);
-    this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(512, 512);
-    this.keyLight.shadow.camera.near = 0.5;
-    this.keyLight.shadow.camera.far = 11.0;
-    this.keyLight.shadow.camera.left = -1.8;
-    this.keyLight.shadow.camera.right = 1.8;
-    this.keyLight.shadow.camera.top = 1.8;
-    this.keyLight.shadow.camera.bottom = -1.8;
-    this.keyLight.shadow.bias = -0.0006;
+    this.keyLight.castShadow = false;
     this.scene.add(this.keyLight);
 
-    this.rimLight = new THREE.DirectionalLight(0x93c5fd, 1.35);
+    this.rimLight = new THREE.DirectionalLight(0xbcd8ff, 1.32);
     this.rimLight.position.set(-2.8, 2.6, -2.5);
     this.scene.add(this.rimLight);
 
-    this.fillLight = new THREE.DirectionalLight(0xfde68a, 0.62);
+    this.fillLight = new THREE.DirectionalLight(0xfef3c7, 0.80);
     this.fillLight.position.set(-2.2, 1.8, 2.4);
     this.scene.add(this.fillLight);
 
-    // Matte stage floor without PMREM environment sampling; renderOrder = 2 enables Early-Z behind kit/drummer
+    // Matte stage floor; renderOrder = 2 enables Early-Z behind kit/drummer
     this.stageGeo = new THREE.CircleGeometry(28.0, 64);
     this.stageGeo.rotateX(-Math.PI / 2);
     this.stageMat = new THREE.MeshLambertMaterial({
-      color: 0x101626,
+      color: 0x141b2d,
     });
     this.stageMesh = new THREE.Mesh(this.stageGeo, this.stageMat);
-    this.stageMesh.receiveShadow = true;
     this.stageMesh.renderOrder = 2;
     this.scene.add(this.stageMesh);
 
@@ -319,7 +296,6 @@ export class DrumSceneManager {
     this.sticks = new DrumSticks3D();
     this.drummer = new DrumDrummer3D(() => {
       this.drummer.setCameraPreset(this.latestSettings.cameraPreset);
-      this.shadowDirty = true;
       this.forceNextFrame = true;
       this.requestRender();
     });
@@ -397,7 +373,6 @@ export class DrumSceneManager {
     };
     this.boundContextRestored = () => {
       this.contextLost = false;
-      this.shadowDirty = true;
       this.forceNextFrame = true;
       this.lastFrameTime = performance.now();
       this.callbacks.onContextRestored?.();
@@ -451,7 +426,6 @@ export class DrumSceneManager {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
-    this.shadowDirty = true;
     this.forceNextFrame = true;
     this.requestRender();
   }
@@ -491,34 +465,29 @@ export class DrumSceneManager {
     if (theme === this.currentTheme) return;
     this.currentTheme = theme;
     const bg = this.scene.background as THREE.Color;
-    const fog = this.scene.fog as THREE.FogExp2;
 
     if (theme === 'light') {
       bg.setHex(0xedf1f7);
-      fog.color.setHex(0xedf1f7);
-      fog.density = 0.06;
-      this.stageMat.color.setHex(0xe2e8f0);
+      this.stageMat.color.setHex(0xe6ecf5);
       this.hemiLight.color.setHex(0xffffff);
-      this.hemiLight.groundColor.setHex(0xcbd5e1);
-      this.hemiLight.intensity = 1.18;
-      this.keyLight.intensity = 2.05;
-      this.rimLight.color.setHex(0xdbeafe);
-      this.rimLight.intensity = 1.05;
-      this.fillLight.intensity = 0.48;
-      this.renderer.toneMappingExposure = 1.02;
+      this.hemiLight.groundColor.setHex(0xdbe2ec);
+      this.hemiLight.intensity = 1.52;
+      this.keyLight.intensity = 2.20;
+      this.rimLight.color.setHex(0xe0edff);
+      this.rimLight.intensity = 1.08;
+      this.fillLight.intensity = 0.60;
+      this.renderer.toneMappingExposure = 1.10;
     } else {
       bg.setHex(0x0a0d16);
-      fog.color.setHex(0x0a0d16);
-      fog.density = 0.085;
-      this.stageMat.color.setHex(0x101626);
-      this.hemiLight.color.setHex(0xeef2ff);
-      this.hemiLight.groundColor.setHex(0x3b2a1c);
-      this.hemiLight.intensity = 0.92;
-      this.keyLight.intensity = 2.35;
-      this.rimLight.color.setHex(0x93c5fd);
-      this.rimLight.intensity = 1.35;
-      this.fillLight.intensity = 0.62;
-      this.renderer.toneMappingExposure = 1.1;
+      this.stageMat.color.setHex(0x141b2d);
+      this.hemiLight.color.setHex(0xf2f6ff);
+      this.hemiLight.groundColor.setHex(0x7c746c);
+      this.hemiLight.intensity = 1.50;
+      this.keyLight.intensity = 2.50;
+      this.rimLight.color.setHex(0xbcd8ff);
+      this.rimLight.intensity = 1.32;
+      this.fillLight.intensity = 0.80;
+      this.renderer.toneMappingExposure = 1.20;
     }
 
     this.kit.setTheme(theme);
@@ -841,15 +810,6 @@ export class DrumSceneManager {
     const handsAnim = drummerAnim;
     const feetAnim = false;
 
-    // Dynamic shadow refresh: time-based 20Hz (>= 50ms) during playback/motion across 60Hz–165Hz displays,
-    // 0 shadow redraws when paused or orbiting
-    const dynamicShadowMoving = isPlaying || sticksAnim || drummerAnim;
-    if (this.shadowDirty || (dynamicShadowMoving && now - this.lastShadowUpdateMs >= 50)) {
-      this.renderer.shadowMap.needsUpdate = true;
-      this.shadowDirty = false;
-      this.lastShadowUpdateMs = now;
-    }
-
     // Render frame
     this.renderer.render(this.scene, this.camera);
 
@@ -1150,8 +1110,6 @@ export class DrumSceneManager {
     this.drummer.dispose();
     this.stageGeo.dispose();
     this.stageMat.dispose();
-    this.envRT.dispose();
-    this.pmremGenerator.dispose();
     this.renderer.dispose();
     if (dom.parentNode === this.container) {
       this.container.removeChild(dom);

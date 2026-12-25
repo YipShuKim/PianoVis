@@ -66,19 +66,6 @@
 			</array>
 		</dict>
 	</array>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Viewer</string>
-			<key>CFBundleURLName</key>
-			<string>com.ypw.pianovis.import</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>pianovis</string>
-			</array>
-		</dict>
-	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
@@ -88,14 +75,14 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>PianoVis Library Package</string>
+			<string>PianoVis Library Database</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.ypw.pianovis.library</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
 				<array>
-					<string>pvlib</string>
+					<string>pianodb</string>
 				</array>
 			</dict>
 		</dict>

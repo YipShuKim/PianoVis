@@ -1349,7 +1349,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
                     guard let logicalName = Self.logicalFileNameFromICloudStub(name) else { continue }
                     if Self.shouldSkipDroppedFileName(logicalName) { continue }
                     let logicalExt = (logicalName as NSString).pathExtension.lowercased()
-                    guard ["mid", "midi", "sqlite", "pvlib", "db"].contains(logicalExt) else { continue }
+                    guard logicalExt == "mid" || logicalExt == "midi" || LibraryManager.supportedLibraryExtensions.contains(logicalExt) else { continue }
                     let logicalURL = dir.appendingPathComponent(logicalName)
                     requestUbiquitousDownload(logicalURL: logicalURL, stubURL: url)
                     Self.appendUnique(logicalName, to: &outcome.pendingDownloads)
@@ -1360,7 +1360,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 if Self.shouldSkipDroppedFileName(name) { continue }
 
                 let ext = url.pathExtension.lowercased()
-                guard ["mid", "midi", "sqlite", "pvlib", "db"].contains(ext) else { continue }
+                guard ext == "mid" || ext == "midi" || LibraryManager.supportedLibraryExtensions.contains(ext) else { continue }
                 guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]),
                       values.isRegularFile == true else {
                     continue
@@ -1372,7 +1372,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
                     modifiedAtMs: Int64(((values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000).rounded())
                 )
                 if seen.contains(fp) {
-                    if ["sqlite", "pvlib", "db"].contains(ext),
+                    if LibraryManager.supportedLibraryExtensions.contains(ext),
                        isSyncExternalLibraryEnabled,
                        let remoteState = readRemoteLibraryState(from: privateLibraryDir),
                        remoteState.mode == "external",
@@ -1897,7 +1897,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
         if name == stateFileName {
             return true
         }
-        if name.hasPrefix(snapshotPrefix) && name.hasSuffix(".sqlite") {
+        if name.hasPrefix(snapshotPrefix) && name.lowercased().hasSuffix(".sqlite") {
             return true
         }
         return false

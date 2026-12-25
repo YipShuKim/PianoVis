@@ -180,11 +180,11 @@
 
     <!-- Simplified Chinese -->
     <section class="lang-block" id="zh" lang="zh-CN">
-      <span class="badge">零个人数据收集 · 零追踪 · 启动零联网</span>
+      <span class="badge">零个人数据收集 · 零追踪 · 纯本地与 iCloud</span>
       <h2>隐私政策</h2>
-      <p class="meta">适用应用：PianoVis（iOS / iPadOS，Bundle ID：<code>com.ypw.pianovis</code>）· 生效日期：2026 年 12 月 24 日</p>
+      <p class="meta">适用应用：PianoVis（iOS / iPadOS，Bundle ID：<code>com.ypw.pianovis</code>）· 生效日期：2026 年 12 月 25 日</p>
 
-      <p>感谢使用 <strong>PianoVis</strong>。我们非常重视您的隐私。本应用不要求注册账号，启动与日常使用期间不发起任何网络请求，也不收集、存储、出售或向开发者服务器传输您的个人数据。</p>
+      <p>感谢使用 <strong>PianoVis</strong>。我们非常重视您的隐私。本应用不要求注册账号，不连接任何开发者服务器或第三方接口，不发起自定义网络请求，也不收集、存储、出售或传输您的个人数据。</p>
 
       <h3>1. 我们收集哪些数据？</h3>
       <p><strong>我们不收集任何个人身份信息。</strong> 具体而言：</p>
@@ -203,13 +203,13 @@
         <li><code>pianovis.settings.v1</code>：演奏与显示设置（视角、瀑布流速度、标注模式、踏板、唱音模式与音量等）</li>
         <li><code>pianovis.playCounts.v1</code>：本地曲目播放次数（仅用于曲库本地排序）</li>
       </ul>
-      <p>如果您主动导入外部 SQLite 曲库包或本地 MIDI 文件，相关数据保存在应用沙盒本地目录 <code>Application Support/PianoVis/Library/</code> 及本地曲目存储中；当您登录 iCloud 时，上述导入内容及界面偏好、播放计数会通过您私有的 <strong>iCloud 云盘（<code>iCloud.com.ypw.pianovis</code></strong>，在「文件 → iCloud 云盘 → PianoVis」中可见）与 <strong>iCloud 键值存储（<code>NSUbiquitousKeyValueStore</code>）</strong>在您本人的多台苹果设备间自动同步（开发者无法访问您的 iCloud 数据）。卸载本应用即可清除本机副本；如需关闭大体积外部曲库同步，可在「曲库管理 → iCloud 云同步」中切换。</p>
+      <p>如果您主动导入本地 <code>.pianodb</code> / <code>.sqlite</code> / <code>.db</code> 曲库文件或 <code>.mid</code> / <code>.midi</code> 文件，相关数据保存在应用沙盒本地目录 <code>Application Support/PianoVis/Library/</code> 及本地曲目存储中；当您登录 iCloud 时，上述导入内容及界面偏好、播放计数会通过您私有的 <strong>iCloud 云盘（<code>iCloud.com.ypw.pianovis</code></strong>，在「文件 → iCloud 云盘 → PianoVis」中可见）与 <strong>iCloud 键值存储（<code>NSUbiquitousKeyValueStore</code>）</strong>在您本人的多台苹果设备间自动同步（开发者无法访问您的 iCloud 数据）。卸载本应用即可清除本机副本；如需关闭大体积外部曲库同步，可在「曲库管理 → iCloud 云同步」中切换。</p>
 
       <h3>3. 运行与网络说明</h3>
       <ul>
-        <li><strong>启动与后台零网络请求</strong>：PianoVis 不内置任何远程接口、统计服务或外部字体地址。应用界面、88 键 3D 舞台、五线谱大谱表与 64 复音音频 / 共振峰唱名引擎均在设备本地运行。</li>
+        <li><strong>纯设备本地运行（无自有服务器）</strong>：PianoVis 不内置任何远程接口、统计服务、网址下载器或外部字体地址。应用界面、88 键 3D 舞台、五线谱大谱表与 64 复音音频 / 共振峰唱名引擎均在设备本地运行。</li>
         <li><strong>内置分级曲库随包附带</strong>：应用随安装包内置 Schema V2 单文件曲库 <code>pianovis.sqlite</code>（含启蒙 / 练习曲 / 古典分级曲目及封面预览数据）、30 个 Salamander 三角钢琴采样、SolfeSinger 谐波人声音色库及 3D 手部模型（<code>.glb</code>，由纯 Swift glTF 2.0 解析器加载），开启飞行模式即可完整使用。</li>
-        <li><strong>可选的用户主动链接导入</strong>：应用内不预设任何外部曲库下载链接。仅当您在「曲库管理」中自行输入链接并点击「下载并导入」，或通过 <code>pianovis://</code> 链接唤起后在确认卡片中明确点击「确认下载并导入」时，应用才会向您指定的地址发起单次下载请求。该请求不携带设备标识、播放记录或任何个人数据。</li>
+        <li><strong>仅使用 Apple iCloud 同步</strong>：应用内不提供通过链接下载文件的功能，唯一的跨设备同步通道为 Apple 官方提供的 iCloud 云盘与键值存储，且仅在您本人的私有容器内传输个人偏好与自行导入的文件。</li>
         <li><strong>无遥测与日志上传</strong>：应用不包含任何远程日志或错误上报通道。</li>
       </ul>
 
@@ -230,11 +230,11 @@
 
     <!-- English -->
     <section class="lang-block" id="en" lang="en">
-      <span class="badge">Zero Data Collection · Zero Tracking · Zero Startup Requests</span>
+      <span class="badge">Zero Data Collection · Zero Tracking · Local &amp; iCloud Only</span>
       <h2>Privacy Policy</h2>
-      <p class="meta">App: PianoVis (iOS / iPadOS, Bundle ID: <code>com.ypw.pianovis</code>) · Effective Date: December 24, 2026</p>
+      <p class="meta">App: PianoVis (iOS / iPadOS, Bundle ID: <code>com.ypw.pianovis</code>) · Effective Date: December 25, 2026</p>
 
-      <p>Thank you for using <strong>PianoVis</strong>. Your privacy matters. PianoVis requires no account, makes zero network requests on launch or during normal practice, and does not collect, store, sell, or transmit personal data to any developer server.</p>
+      <p>Thank you for using <strong>PianoVis</strong>. Your privacy matters. PianoVis requires no account, connects to no developer server or third-party API, includes no custom networking code, and does not collect, store, sell, or transmit personal data.</p>
 
       <h3>1. Data We Collect</h3>
       <p><strong>We collect no personal data.</strong> Specifically:</p>
@@ -253,13 +253,13 @@
         <li><code>pianovis.settings.v1</code>: Practice and display settings (camera preset, waterfall speed, note badge mode, pedal toggle, vocal solfege mode and volume, etc.)</li>
         <li><code>pianovis.playCounts.v1</code>: Local play counts used solely for sorting inside your library</li>
       </ul>
-      <p>If you choose to import an external SQLite score library or local MIDI files, local copies are stored inside your device's app sandbox at <code>Application Support/PianoVis/Library/</code> and local imported MIDI storage. When you are signed into iCloud, your preferences and play counts sync across your Apple devices via <code>NSUbiquitousKeyValueStore</code>, and imported external libraries and MIDI files sync inside your private <strong>iCloud Drive container (<code>iCloud.com.ypw.pianovis</code></strong>, visible under Files → iCloud Drive → PianoVis). The developer has zero access to your iCloud data. You can toggle external library sync in <em>Score Library → iCloud Sync</em>, reset back to the built-in library, or delete imported MIDI pieces at any time. Uninstalling PianoVis removes local copies on this device.</p>
+      <p>If you choose to import local <code>.pianodb</code> / <code>.sqlite</code> / <code>.db</code> score libraries or <code>.mid</code> / <code>.midi</code> files, local copies are stored inside your device's app sandbox at <code>Application Support/PianoVis/Library/</code> and local imported MIDI storage. When you are signed into iCloud, your preferences and play counts sync across your Apple devices via <code>NSUbiquitousKeyValueStore</code>, and imported external libraries and MIDI files sync inside your private <strong>iCloud Drive container (<code>iCloud.com.ypw.pianovis</code></strong>, visible under Files → iCloud Drive → PianoVis). The developer has zero access to your iCloud data. You can toggle external library sync in <em>Score Library → iCloud Sync</em>, reset back to the built-in library, or delete imported MIDI pieces at any time. Uninstalling PianoVis removes local copies on this device.</p>
 
       <h3>3. Network Behavior</h3>
       <ul>
-        <li><strong>Zero background or startup network requests</strong>: PianoVis includes no analytics endpoints, cloud APIs, or external font hosts. The UI, 88-key 3D stage, grand staff, and 64-voice piano &amp; formant solfege audio engine run entirely on device.</li>
+        <li><strong>On-device execution with no developer backend</strong>: PianoVis includes no analytics endpoints, cloud APIs, URL downloaders, or external font hosts. The UI, 88-key 3D stage, grand staff, and 64-voice piano &amp; formant solfege audio engine run entirely on device.</li>
         <li><strong>Built-in graded library bundled locally</strong>: All built-in piano scores (graded across beginner, etude, and classical categories) and their preview data live inside Schema V2 <code>pianovis.sqlite</code>, alongside 30 Salamander Grand Piano samples, the SolfeSinger harmonic voice bank, and the 3D hand models (<code>.glb</code>, loaded via a pure-Swift glTF 2.0 parser). Everything works in Airplane Mode.</li>
-        <li><strong>Optional user-initiated URL import</strong>: No external download URLs are hardcoded in the app. An outbound network request occurs solely when you manually enter a URL and tap <em>Download &amp; Import</em>, or review the host/path of a <code>pianovis://</code> link and tap <em>Confirm &amp; Import</em>. Such requests carry no device identifiers, play history, or personal information.</li>
+        <li><strong>Apple iCloud sync only</strong>: PianoVis does not download files from URLs. Cross-device synchronization relies exclusively on Apple iCloud Drive and iCloud Key-Value Store inside your private account container.</li>
         <li><strong>No telemetry or log uploads</strong>: The app contains no remote logging or diagnostic reporting endpoints.</li>
       </ul>
 

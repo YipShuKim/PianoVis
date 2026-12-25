@@ -1,6 +1,5 @@
 import Compression
 import CryptoKit
-import Darwin
 import Foundation
 import SQLite3
 import XCTest
@@ -9,7 +8,6 @@ import XCTest
 final class LibraryManagerTests: XCTestCase {
     private var tempDir: URL!
     private var exportedURLs: [URL] = []
-    private var activeServer: LoopbackHTTPServer?
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -20,9 +18,6 @@ final class LibraryManagerTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        activeServer?.stop()
-        activeServer = nil
-
         for url in exportedURLs {
             LibraryManager.shared.cleanupExportedSQLiteCopy(at: url)
         }
@@ -132,7 +127,7 @@ final class LibraryManagerTests: XCTestCase {
         let exportedURL = try LibraryManager.shared.prepareExportableSQLiteCopy()
         exportedURLs.append(exportedURL)
 
-        XCTAssertEqual(exportedURL.pathExtension.lowercased(), "sqlite")
+        XCTAssertEqual(exportedURL.pathExtension.lowercased(), "pianodb")
         XCTAssertTrue(FileManager.default.fileExists(atPath: exportedURL.path))
 
         // Verify SQLite 3 magic header
@@ -215,129 +210,53 @@ final class LibraryManagerTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: SongDatabase.externalLibraryDatabaseURL().path))
     }
 
-    // MARK: - 5. URL Import Guards & Loopback Server Tests
+    // MARK: - 5. Dedicated .pianodb Extension & Supported Extensions
 
-    func testURLImportRejectsExternalHTTPURLs() async {
-        for badURL in ["http://example.com/library.sqlite", "http://example.com/manifest.json"] {
-            do {
-                _ = try await LibraryManager.shared.importFromURL(badURL, mode: .auto) { _, _ in }
-                XCTFail("Expected invalidURL error for \(badURL)")
-            } catch let error as LibraryManagerError {
-                guard case .invalidURL = error else {
-                    XCTFail("Expected LibraryManagerError.invalidURL for \(badURL), got \(error)")
-                    return
-                }
-            } catch {
-                XCTFail("Unexpected error type for \(badURL): \(error)")
-            }
-        }
-    }
+    func testImportLocalPianoDBExtensionAndSupportedExtensions() throws {
+        XCTAssertEqual(LibraryManager.supportedLibraryExtensions, ["pianodb", "sqlite", "db"])
+        XCTAssertFalse(LibraryManager.supportedLibraryExtensions.contains("pvlib"))
 
-    func testURLImportRejectsHTMLResponseForManifestAndSQLite() async throws {
-        let htmlBody = Data("<!doctype html><html><body>SPA</body></html>".utf8)
-        let server = try LoopbackHTTPServer(routes: [
-            "/manifest.json": .init(statusCode: 200, reason: "OK", contentType: "text/html; charset=utf-8", body: htmlBody),
-            "/library.sqlite": .init(statusCode: 200, reason: "OK", contentType: "text/html; charset=utf-8", body: htmlBody),
-        ])
-        activeServer = server
+        let syntheticSongId = "test-pianodb-piece-\(UUID().uuidString.prefix(8).lowercased())"
+        let pianodbURL = tempDir.appendingPathComponent("custom-library.pianodb")
+        try createSyntheticSchemaV2Database(at: pianodbURL, songId: syntheticSongId)
 
-        for path in ["/manifest.json", "/library.sqlite"] {
-            let urlString = "http://127.0.0.1:\(server.port)\(path)"
-            do {
-                _ = try await LibraryManager.shared.importFromURL(urlString, mode: .merge) { _, _ in }
-                XCTFail("Expected HTML rejection for \(path)")
-            } catch let error as LibraryManagerError {
-                guard case .downloadFailed(let detail) = error else {
-                    XCTFail("Expected LibraryManagerError.downloadFailed for \(path), got \(error)")
-                    continue
-                }
-                XCTAssertTrue(
-                    detail.localizedCaseInsensitiveContains("html"),
-                    "Expected HTML notice in error detail for \(path), got: \(detail)"
-                )
-            } catch {
-                XCTFail("Unexpected error for \(path): \(error)")
-            }
-        }
+        let info = try LibraryManager.shared.validateSQLiteLibrary(at: pianodbURL)
+        XCTAssertEqual(info.schemaVersion, 2)
+        XCTAssertEqual(info.songCount, 1)
 
-        XCTAssertFalse(SongDatabase.shared.isUsingExternalLibrary)
-        XCTAssertEqual(try SongDatabase.shared.songCount(), 986)
-    }
-
-    func testURLImportManifestChecksumMismatchThrows() async throws {
-        let syntheticSongId = "test-url-badhash-\(UUID().uuidString.prefix(8).lowercased())"
-        let packURL = tempDir.appendingPathComponent("badhash-pack.sqlite")
-        try createSyntheticSchemaV2Database(at: packURL, songId: syntheticSongId)
-        let packData = try Data(contentsOf: packURL)
-
-        let wrongHash = String(repeating: "0", count: 64)
-        let manifestJSON = """
-        {
-            "format": "pianovis-library-manifest",
-            "schemaVersion": 2,
-            "url": "/pack.sqlite",
-            "sha256": "\(wrongHash)",
-            "byteSize": \(packData.count)
-        }
-        """
-
-        let server = try LoopbackHTTPServer(routes: [
-            "/manifest.json": .init(statusCode: 200, reason: "OK", contentType: "application/json", body: Data(manifestJSON.utf8)),
-            "/pack.sqlite": .init(statusCode: 200, reason: "OK", contentType: "application/octet-stream", body: packData),
-        ])
-        activeServer = server
-
-        let manifestURL = "http://127.0.0.1:\(server.port)/manifest.json"
-        do {
-            _ = try await LibraryManager.shared.importFromURL(manifestURL, mode: .merge) { _, _ in }
-            XCTFail("Expected checksumMismatch error")
-        } catch let error as LibraryManagerError {
-            guard case .checksumMismatch(let expected, let actual) = error else {
-                XCTFail("Expected LibraryManagerError.checksumMismatch, got \(error)")
-                return
-            }
-            XCTAssertEqual(expected, wrongHash)
-            XCTAssertNotEqual(actual, wrongHash)
-        } catch {
-            XCTFail("Unexpected error: \(error)")
-        }
-
-        XCTAssertFalse(SongDatabase.shared.isUsingExternalLibrary)
-        XCTAssertEqual(try SongDatabase.shared.songCount(), 986)
-    }
-
-    func testURLImportValidManifestWithMatchingSHA256ImportsCleanly() async throws {
-        let syntheticSongId = "test-url-good-\(UUID().uuidString.prefix(8).lowercased())"
-        let packURL = tempDir.appendingPathComponent("good-pack.sqlite")
-        try createSyntheticSchemaV2Database(at: packURL, songId: syntheticSongId)
-        let packData = try Data(contentsOf: packURL)
-        let digestHex = SHA256.hash(data: packData).map { String(format: "%02x", $0) }.joined()
-
-        let manifestJSON = """
-        {
-            "format": "pianovis-library-manifest",
-            "schemaVersion": 2,
-            "url": "/pack.sqlite",
-            "sha256": "\(digestHex)",
-            "byteSize": \(packData.count)
-        }
-        """
-
-        let server = try LoopbackHTTPServer(routes: [
-            "/manifest.json": .init(statusCode: 200, reason: "OK", contentType: "application/json", body: Data(manifestJSON.utf8)),
-            "/pack.sqlite": .init(statusCode: 200, reason: "OK", contentType: "application/octet-stream", body: packData),
-        ])
-        activeServer = server
-
-        let manifestURL = "http://127.0.0.1:\(server.port)/manifest.json"
-        let result = try await LibraryManager.shared.importFromURL(manifestURL, mode: .merge) { _, _ in }
-
-        XCTAssertEqual(result.appliedMode, .merge)
-        XCTAssertEqual(result.addedCount, 1)
-        XCTAssertEqual(result.totalSongCount, 987)
+        let replaceResult = try LibraryManager.shared.importLocalFile(from: pianodbURL, mode: .replace)
+        XCTAssertEqual(replaceResult.appliedMode, .replace)
+        XCTAssertEqual(replaceResult.totalSongCount, 1)
         XCTAssertTrue(SongDatabase.shared.isUsingExternalLibrary)
-        XCTAssertEqual(try SongDatabase.shared.songCount(), 987)
         XCTAssertNotNil(try SongDatabase.shared.loadCatalogEntry(id: syntheticSongId))
+
+        try LibraryManager.shared.resetToBuiltInLibrary()
+        XCTAssertFalse(SongDatabase.shared.isUsingExternalLibrary)
+        XCTAssertEqual(try SongDatabase.shared.songCount(), 986)
+
+        let mergeResult = try LibraryManager.shared.importLocalFile(from: pianodbURL, mode: .merge)
+        XCTAssertEqual(mergeResult.appliedMode, .merge)
+        XCTAssertEqual(mergeResult.addedCount, 1)
+        XCTAssertEqual(mergeResult.totalSongCount, 987)
+        XCTAssertNotNil(try SongDatabase.shared.loadCatalogEntry(id: syntheticSongId))
+    }
+
+    @MainActor
+    func testHandleIncomingURLAcceptsPianoDBAndIgnoresLegacySchemes() {
+        let vm = AppViewModel()
+        vm.showLibraryManager = false
+
+        if let customScheme = URL(string: "pianovis://import?url=https://example.com/lib.sqlite") {
+            vm.handleIncomingURL(customScheme)
+        }
+        XCTAssertFalse(vm.showLibraryManager)
+
+        vm.handleIncomingURL(tempDir.appendingPathComponent("legacy.pvlib"))
+        XCTAssertFalse(vm.showLibraryManager)
+
+        vm.handleIncomingURL(tempDir.appendingPathComponent("custom.pianodb"))
+        XCTAssertTrue(vm.showLibraryManager)
+        vm.showLibraryManager = false
     }
 
     // MARK: - Helpers
@@ -723,182 +642,5 @@ final class LibraryManagerTests: XCTestCase {
         _ = data.withUnsafeBytes { raw in
             sqlite3_bind_blob(stmt, index, raw.baseAddress, Int32(data.count), transient)
         }
-    }
-}
-
-// MARK: - Lightweight Local Loopback HTTP Server (127.0.0.1)
-
-private final class LoopbackHTTPServer: @unchecked Sendable {
-    struct RouteResponse: Sendable {
-        let statusCode: Int
-        let reason: String
-        let contentType: String
-        let body: Data
-    }
-
-    let port: UInt16
-
-    private let serverFd: Int32
-    private let routes: [String: RouteResponse]
-    private let lock = NSLock()
-    private var stopped = false
-    private let group = DispatchGroup()
-
-    init(routes: [String: RouteResponse]) throws {
-        self.routes = routes
-
-        let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
-        guard fd >= 0 else {
-            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
-        }
-
-        var reuse: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
-
-        var addr = sockaddr_in()
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = in_port_t(0)
-        addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
-
-        let bindResult = withUnsafePointer(to: &addr) { ptr in
-            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
-                Darwin.bind(fd, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
-            }
-        }
-        guard bindResult == 0 else {
-            let err = errno
-            Darwin.close(fd)
-            throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
-        }
-
-        guard Darwin.listen(fd, 16) == 0 else {
-            let err = errno
-            Darwin.close(fd)
-            throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
-        }
-
-        var boundAddr = sockaddr_in()
-        var addrLen = socklen_t(MemoryLayout<sockaddr_in>.size)
-        let nameResult = withUnsafeMutablePointer(to: &boundAddr) { ptr in
-            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
-                Darwin.getsockname(fd, sockPtr, &addrLen)
-            }
-        }
-        guard nameResult == 0 else {
-            let err = errno
-            Darwin.close(fd)
-            throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
-        }
-
-        self.serverFd = fd
-        self.port = UInt16(bigEndian: boundAddr.sin_port)
-
-        group.enter()
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            self?.acceptLoop()
-        }
-    }
-
-    deinit {
-        stop()
-    }
-
-    func stop() {
-        lock.lock()
-        let alreadyStopped = stopped
-        stopped = true
-        lock.unlock()
-        guard !alreadyStopped else { return }
-
-        Darwin.shutdown(serverFd, SHUT_RDWR)
-        Darwin.close(serverFd)
-        _ = group.wait(timeout: .now() + 2.0)
-    }
-
-    private func isStopped() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return stopped
-    }
-
-    private func acceptLoop() {
-        defer { group.leave() }
-
-        while !isStopped() {
-            var pfd = pollfd(fd: serverFd, events: Int16(POLLIN), revents: 0)
-            let ready = Darwin.poll(&pfd, 1, 50)
-            if ready <= 0 { continue }
-            if (pfd.revents & Int16(POLLNVAL | POLLERR | POLLHUP)) != 0 { break }
-
-            let clientFd = Darwin.accept(serverFd, nil, nil)
-            if clientFd < 0 {
-                if isStopped() { break }
-                continue
-            }
-
-            handleClient(clientFd)
-        }
-    }
-
-    private func handleClient(_ clientFd: Int32) {
-        defer {
-            Darwin.shutdown(clientFd, SHUT_WR)
-            Darwin.close(clientFd)
-        }
-
-        var noSigPipe: Int32 = 1
-        setsockopt(clientFd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
-        var timeout = timeval(tv_sec: 5, tv_usec: 0)
-        setsockopt(clientFd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-
-        var requestData = Data()
-        var buffer = [UInt8](repeating: 0, count: 4096)
-        let headerEnd = Data("\r\n\r\n".utf8)
-        while requestData.count < 16384 {
-            let n = Darwin.recv(clientFd, &buffer, buffer.count, 0)
-            if n <= 0 { break }
-            requestData.append(buffer, count: n)
-            if requestData.range(of: headerEnd) != nil { break }
-        }
-
-        let path = Self.parseRequestPath(from: requestData)
-        let response = routes[path] ?? RouteResponse(
-            statusCode: 404,
-            reason: "Not Found",
-            contentType: "text/plain",
-            body: Data("Not Found".utf8)
-        )
-
-        let headerText = "HTTP/1.1 \(response.statusCode) \(response.reason)\r\n"
-            + "Content-Type: \(response.contentType)\r\n"
-            + "Content-Length: \(response.body.count)\r\n"
-            + "Connection: close\r\n\r\n"
-        var payload = Data(headerText.utf8)
-        payload.append(response.body)
-
-        payload.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return }
-            var sent = 0
-            while sent < payload.count {
-                let written = Darwin.send(clientFd, base.advanced(by: sent), payload.count - sent, 0)
-                if written <= 0 { break }
-                sent += written
-            }
-        }
-    }
-
-    private static func parseRequestPath(from data: Data) -> String {
-        guard let text = String(data: data, encoding: .utf8),
-              let firstLine = text.split(separator: "\r\n", maxSplits: 1).first else {
-            return "/"
-        }
-        let parts = firstLine.split(separator: " ")
-        guard parts.count >= 2 else { return "/" }
-        let rawTarget = String(parts[1])
-        if let queryIdx = rawTarget.firstIndex(of: "?") {
-            return String(rawTarget[..<queryIdx])
-        }
-        return rawTarget
     }
 }

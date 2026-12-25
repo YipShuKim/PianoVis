@@ -385,3 +385,78 @@ test('HomeView isolates search TextField from keyboard layout thrashing and Cata
     'CatalogOrdering.sortEntries must not compute localizedCaseInsensitiveCompare eagerly before switch sortBy',
   );
 });
+
+test('iOS app stays purely local + Apple iCloud with .pianodb and zero networking APIs or legacy pvlib/URL scheme', () => {
+  const swiftFiles = listFilesRecursive('ios/PianoVis/Sources', '.swift');
+  const forbiddenSwiftTokens = [
+    'URLSession',
+    'URLRequest',
+    'URLConnection',
+    'NSURLConnection',
+    'CFNetwork',
+    'CFSocket',
+    'NWConnection',
+    'WKWebView',
+    'SFSafariViewController',
+    'Darwin.socket',
+    'importFromURL',
+    'pianovis://',
+  ];
+  for (const relPath of swiftFiles) {
+    const src = readRepoFile(relPath);
+    for (const token of forbiddenSwiftTokens) {
+      assert.equal(
+        src.toLowerCase().includes(token.toLowerCase()),
+        false,
+        `${relPath} must not contain "${token}" so the iOS app stays purely local + iCloud`,
+      );
+    }
+    assert.equal(
+      /pvlib/i.test(src),
+      false,
+      `${relPath} must not reference legacy pvlib`,
+    );
+  }
+
+  const infoPlist = readRepoFile('ios/PianoVis/Info.plist');
+  assert.match(
+    infoPlist,
+    /<key>UTTypeIdentifier<\/key>\s*<string>com\.ypw\.pianovis\.library<\/string>[\s\S]*?<string>pianodb<\/string>/,
+    'Info.plist must export .pianodb under com.ypw.pianovis.library',
+  );
+  assert.match(
+    infoPlist,
+    /<key>LSHandlerRank<\/key>\s*<string>Owner<\/string>\s*<key>LSItemContentTypes<\/key>\s*<array>\s*<string>com\.ypw\.pianovis\.library<\/string>/,
+    'Info.plist must register com.ypw.pianovis.library with LSHandlerRank = Owner',
+  );
+  for (const forbidden of ['pvlib', 'CFBundleURLTypes', 'pianovis://']) {
+    assert.equal(
+      infoPlist.toLowerCase().includes(forbidden.toLowerCase()),
+      false,
+      `Info.plist must not contain ${forbidden}`,
+    );
+  }
+
+  for (const relPath of [
+    'ios/appstore/privacy-policy.html',
+    'ios/appstore/support.html',
+    'ios/appstore/APP_STORE_METADATA.md',
+    'ios/appstore/RELEASE_CHECKLIST.md',
+  ]) {
+    const text = readRepoFile(relPath);
+    assert.equal(/pvlib/i.test(text), false, `${relPath} must not reference pvlib`);
+  }
+  for (const relPath of [
+    'ios/appstore/privacy-policy.html',
+    'ios/appstore/support.html',
+    'ios/appstore/APP_STORE_METADATA.md',
+  ]) {
+    const text = readRepoFile(relPath);
+    assert.equal(/pianovis:\/\//i.test(text), false, `${relPath} must not reference pianovis://`);
+  }
+  assert.equal(
+    readRepoFile('ios/appstore/RELEASE_CHECKLIST.md').includes('enters/confirms a URL'),
+    false,
+    'RELEASE_CHECKLIST.md must not describe removed URL import flow',
+  );
+});

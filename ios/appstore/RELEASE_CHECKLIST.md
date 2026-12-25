@@ -2,7 +2,7 @@
 
 > Prepared for the default **public-domain** App Store build (`--edition=public-domain`: **986** pieces — `58` beginner / `481` etude / `447` classical), bundled in a single Schema V2 `pianovis.sqlite` database.
 >
-> Architecture: **iOS App** (`SwiftUI` + `SceneKit/Metal` + `AVAudioEngine` + `Canvas` grand staff + pure-Swift glTF 2.0 crystal hands). Zero background or startup network requests; optional user-initiated external library import runs strictly on demand.
+> Architecture: **iOS App** (`SwiftUI` + `SceneKit/Metal` + `AVAudioEngine` + `Canvas` grand staff + pure-Swift glTF 2.0 crystal hands). Pure local execution with Apple iCloud sync only (zero custom networking code).
 
 ---
 
@@ -13,18 +13,18 @@ Verify each item is green in your final QA run before archiving:
 - [x] **Bundle ID**: `com.ypw.pianovis`
 - [x] **Apple Developer Team**: `W26WBSVK66` (`Peiwen Yang`, Paid Individual Program, Automatic Signing)
 - [x] **Deployment Target & Family**: `iOS 16.0+`, Universal (`TARGETED_DEVICE_FAMILY = "1,2"` for iPhone & iPad)
-- [x] **Version / Build**: `MARKETING_VERSION = 1.0.0`, `CURRENT_PROJECT_VERSION = 1`
+- [x] **Version / Build**: `MARKETING_VERSION = 1.0.0`, `CURRENT_PROJECT_VERSION = 4`
 - [x] **Zero External SDK Dependencies**: Pure `SwiftUI` + `SceneKit/Metal` + `AVAudioEngine` + `Canvas` grand staff + pure-Swift glTF 2.0 `.glb` hand loader (no CocoaPods, no SPM packages, no embedded browser/server)
 - [x] **Privacy Manifest (`PrivacyInfo.xcprivacy`)**: `NSPrivacyTracking = false`, `NSPrivacyTrackingDomains = []`, `NSPrivacyCollectedDataTypes = []`, `NSPrivacyAccessedAPITypes` declares `UserDefaults` (`CA92.1`) and `FileTimestamp` (`C617.1`)
 - [x] **iCloud Capabilities (`PianoVis.entitlements` & `Info.plist`)**:
   - `iCloud.com.ypw.pianovis` (`CloudDocuments` + `NSUbiquitousContainers` public document scope named `PianoVis`, visible under Files → iCloud Drive → PianoVis)
   - `ubiquity-kvstore-identifier` (`$(TeamIdentifierPrefix)$(CFBundleIdentifier)`) for cross-device settings, language, theme, and play-count sync
   - SQLite runs strictly on local disk copies (`Application Support/PianoVis/Library/`); `isExcludedFromBackup` is enabled automatically after successful iCloud Drive snapshot upload to avoid duplicate quota usage, and disabled when iCloud is unavailable or turned off
-- [x] **Encryption (`Info.plist`)**: `ITSAppUsesNonExemptEncryption = false`, clean ATS defaults with no background networking
-- [x] **Document & URL Handling (`Info.plist`)**:
-  - `CFBundleDocumentTypes` for `public.midi-audio`, `com.ypw.pianovis.library`, and `public.database`
-  - `UTExportedTypeDeclarations` for `com.ypw.pianovis.library` (`.pvlib`, conforming to `public.database` and `public.data`)
-  - `CFBundleURLTypes` for `pianovis://` (`com.ypw.pianovis.import`), always gated by an in-app confirmation card before any download starts
+- [x] **Encryption (`Info.plist`)**: `ITSAppUsesNonExemptEncryption = false`, zero custom networking code (`URLSession` / `URLRequest` removed; Apple iCloud only)
+- [x] **Document Handling (`Info.plist`)**:
+  - `CFBundleDocumentTypes` for `public.midi-audio`, `com.ypw.pianovis.library` (`Owner`), and `public.database` (`Alternate`)
+  - `UTExportedTypeDeclarations` for `com.ypw.pianovis.library` (`.pianodb`, conforming to `public.database` and `public.data`)
+  - No `CFBundleURLTypes` / custom URL scheme (pure local file & iCloud sync)
 - [x] **Local & iCloud Persistence**: `UserDefaults` keys `pianovis.lang.v1`, `pianovis.theme.v1`, `pianovis.settings.v1`, `pianovis.playCounts.v1` sync via `NSUbiquitousKeyValueStore`; imported libraries & MIDI packages sync via `iCloud.com.ypw.pianovis` (with local cache in `Application Support/PianoVis/Library/` and `Application Support/ImportedMIDI/`)
 - [x] **AppIcon**: `1024×1024` RGB PNG (no alpha channel) in `ios/PianoVis/Assets.xcassets/AppIcon.appiconset`
 - [x] **LaunchScreen**: `LaunchScreen.storyboard` with `#080a0f` background + centered `LaunchLogo` emblem
@@ -47,7 +47,7 @@ Verify each item is green in your final QA run before archiving:
 | --- | ---: | --- | --- | :---: |
 | **`--edition=public-domain`** *(default)* | **986** | Beginner **58** · Etude **481** · Classical **447** | Default App Store build & public releases | **Compliant** *(PD compositions only; see attribution & territory notes below)* |
 | `--edition=full` | **1,572** | All 6 categories (includes Pop, OST, Modern, and full Beginner) | Authorized builds / local self-hosted testing only | **Do NOT ship on App Store without written licenses** |
-| `--edition=expansion` | **586** | Delta beyond the 986 PD built-in set | Incremental `.sqlite` merge pack for local testing / user-supplied imports | **Do NOT host or bundle without rights clearance** |
+| `--edition=expansion` | **586** | Delta beyond the 986 PD built-in set | Incremental `.pianodb` / `.sqlite` merge pack for local testing | **Do NOT host or bundle without rights clearance** |
 
 ### Usage Examples
 
@@ -65,7 +65,7 @@ node ios/scripts/export_native_resources.mjs --edition=expansion --out=<output-d
 
 ### Additional Source-License & Territory Notes
 
-1. **Zero Hardcoded External URLs**: The iOS app contains no hardcoded links to any full library or expansion pack. External import works only when a user picks a local file or explicitly enters/confirms a URL.
+1. **Zero Hardcoded External URLs & Zero Networking Code**: The iOS app contains no URL download code, custom URL scheme, or links to any external library pack. External import works strictly through local files (`.pianodb`, `.sqlite`, `.db`, `.mid`, `.midi`) or the user's private Apple iCloud Drive folder.
 2. **Territory Verification for Early-20th-Century Classical Works**: Pre-1929 first publications are generally public domain in the US; if distributing globally, review local post-mortem / wartime terms for late-19th/early-20th-century composers present in the Classical subset (e.g., Rachmaninoff, Ravel, Halvorsen).
 3. **Community Source Repository Audit**: Keep an eye on transcription provenance for any community-sourced `.eop` files lacking an explicit repository `LICENSE` file, preferring verified PD/CC0/MIT editions (`IMSLP`, `Mutopia Project`, `inq-OS/pianor`, `kimyir111/PPP`, `ya-luotao/dacapo`, `humdrum-tools/*`, `pl-wnifc/*`).
 4. **CC-BY-3.0 Attribution**: Retain explicit attribution for **Alexander Holm (`Salamander Grand Piano`, CC-BY-3.0)** inside Settings credits, Support, and Privacy pages.

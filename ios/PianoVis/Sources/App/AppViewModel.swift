@@ -95,11 +95,9 @@ final class AppViewModel: ObservableObject {
     @Published private(set) var libraryInfo: LibraryInfo?
     @Published private(set) var isCatalogLoaded = false
     @Published var showLibraryManager = false
-    @Published var pendingImportURL: String? = nil
     @Published private(set) var isImportingLibrary = false
     @Published private(set) var isExportingLibrary = false
     @Published var exportedLibraryItem: ExportedLibraryShareItem? = nil
-    @Published private(set) var libraryImportProgress: Double? = nil
     @Published private(set) var libraryImportStatusText: String? = nil
     @Published var libraryBannerMessage: String? = nil
     @Published private(set) var iCloudSyncState: ICloudSyncState = .unavailable
@@ -611,20 +609,6 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    func importLibraryFromURL(_ urlString: String, mode: LibraryImportMode = .auto) {
-        guard !isImportingLibrary else { return }
-        let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
-        pendingImportURL = nil
-        activeLibraryImportTask = Task {
-            await performImportLibraryFromURL(trimmed, mode: mode)
-        }
-    }
-
-    func cancelLibraryImport() {
-        activeLibraryImportTask?.cancel()
-        LibraryManager.shared.cancelActiveDownload()
-    }
-
     func resetToBuiltInLibrary() {
         guard !isImportingLibrary else { return }
         activeLibraryImportTask = Task {
@@ -633,43 +617,22 @@ final class AppViewModel: ObservableObject {
     }
 
     func handleIncomingURL(_ url: URL) {
-        if url.scheme?.lowercased() == "pianovis" {
-            let host = url.host?.lowercased() ?? ""
-            let path = url.path.lowercased()
-            if host == "import" || path == "/import" || path == "import" {
-                let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-                if let rawTarget = components?.queryItems?.first(where: { $0.name == "url" })?.value?
-                    .trimmingCharacters(in: .whitespacesAndNewlines),
-                   !rawTarget.isEmpty {
-                    pendingImportURL = rawTarget
-                    showLibraryManager = true
-                    loadError = nil
-                }
-            }
-            return
-        }
-
         let ext = url.pathExtension.lowercased()
-        switch ext {
-        case "sqlite", "pvlib", "db":
+        if LibraryManager.supportedLibraryExtensions.contains(ext) {
             showLibraryManager = true
             importLibraryFile(from: url, mode: .auto)
-        case "mid", "midi":
+        } else if ext == "mid" || ext == "midi" {
             importMidiFile(from: url)
-        default:
-            break
         }
     }
 
     private func performImportLibraryFile(from url: URL, mode: LibraryImportMode) async {
         isImportingLibrary = true
-        libraryImportProgress = nil
         libraryImportStatusText = isEnglish ? "Validating & importing library..." : "正在校验并导入曲库…"
         loadError = nil
         libraryBannerMessage = nil
         defer {
             isImportingLibrary = false
-            libraryImportProgress = nil
             libraryImportStatusText = nil
             activeLibraryImportTask = nil
         }
@@ -683,7 +646,32 @@ final class AppViewModel: ObservableObject {
 
         do {
             let result = try await Task.detached(priority: .userInitiated) {
-                try LibraryManager.shared.importLocalFile(from: url, mode: mode)
+                let fm = FileManager.default
+                let ext = url.pathExtension.lowercased()
+                let stageExt = ext.isEmpty ? "pianodb" : ext
+                let stagedURL = fm.temporaryDirectory
+                    .appendingPathComponent("pianovis-open-\(UUID().uuidString).\(stageExt)")
+                defer { try? fm.removeItem(at: stagedURL) }
+
+                var coordError: NSError?
+                var copyError: Error?
+                let coordinator = NSFileCoordinator(filePresenter: nil)
+                coordinator.coordinate(readingItemAt: url, options: [], error: &coordError) { coordinatedURL in
+                    do {
+                        try? fm.removeItem(at: stagedURL)
+                        try fm.copyItem(at: coordinatedURL, to: stagedURL)
+                    } catch {
+                        copyError = error
+                    }
+                }
+                if let coordError {
+                    throw coordError
+                }
+                if let copyError {
+                    throw copyError
+                }
+
+                return try LibraryManager.shared.importLocalFile(from: stagedURL, mode: mode)
             }.value
             await reloadCatalogAfterLibraryChange()
             libraryBannerMessage = formatImportSuccessMessage(result)
@@ -707,7 +695,7 @@ final class AppViewModel: ObservableObject {
             )
             #endif
         } catch {
-            loadError = formatLibraryError(error, isDownload: false)
+            loadError = formatLibraryError(error)
             #if DEBUG
             printDemoLibraryLog(
                 action: "importFile",
@@ -723,102 +711,13 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    private func performImportLibraryFromURL(_ urlString: String, mode: LibraryImportMode) async {
-        isImportingLibrary = true
-        libraryImportProgress = nil
-        libraryImportStatusText = isEnglish ? "Connecting..." : "正在连接…"
-        loadError = nil
-        libraryBannerMessage = nil
-        defer {
-            isImportingLibrary = false
-            libraryImportProgress = nil
-            libraryImportStatusText = nil
-            activeLibraryImportTask = nil
-        }
-
-        do {
-            let result = try await LibraryManager.shared.importFromURL(urlString, mode: mode) { [weak self] progress, status in
-                Task { @MainActor [weak self] in
-                    guard let self, self.isImportingLibrary else { return }
-                    self.libraryImportProgress = progress
-                    if let status {
-                        self.libraryImportStatusText = status
-                    }
-                }
-            }
-            await reloadCatalogAfterLibraryChange()
-            libraryBannerMessage = formatImportSuccessMessage(result)
-            if let info = libraryInfo, info.isExternalLibrary {
-                ICloudSyncManager.shared.pushExternalLibraryState(
-                    activeDBURL: SongDatabase.externalLibraryDatabaseURL(),
-                    info: info,
-                    sourceURL: info.packs.first?.sourceURL
-                )
-            }
-            HapticsManager.light()
-            #if DEBUG
-            printDemoLibraryLog(
-                action: "importURL",
-                status: "ok",
-                added: result.addedCount,
-                updated: result.updatedCount,
-                skippedDuplicates: result.skippedDuplicateCount,
-                total: result.totalSongCount,
-                edition: libraryInfo?.edition ?? "unknown"
-            )
-            #endif
-        } catch is CancellationError {
-            #if DEBUG
-            printDemoLibraryLog(
-                action: "importURL",
-                status: "error",
-                added: 0,
-                updated: 0,
-                skippedDuplicates: 0,
-                total: catalogEntries.count,
-                edition: libraryInfo?.edition ?? "unknown",
-                errorMessage: "cancelled"
-            )
-            #endif
-        } catch let urlError as URLError where urlError.code == .cancelled {
-            #if DEBUG
-            printDemoLibraryLog(
-                action: "importURL",
-                status: "error",
-                added: 0,
-                updated: 0,
-                skippedDuplicates: 0,
-                total: catalogEntries.count,
-                edition: libraryInfo?.edition ?? "unknown",
-                errorMessage: "cancelled"
-            )
-            #endif
-        } catch {
-            loadError = formatLibraryError(error, isDownload: true)
-            #if DEBUG
-            printDemoLibraryLog(
-                action: "importURL",
-                status: "error",
-                added: 0,
-                updated: 0,
-                skippedDuplicates: 0,
-                total: catalogEntries.count,
-                edition: libraryInfo?.edition ?? "unknown",
-                errorMessage: error.localizedDescription
-            )
-            #endif
-        }
-    }
-
     private func performResetToBuiltInLibrary() async {
         isImportingLibrary = true
-        libraryImportProgress = nil
         libraryImportStatusText = isEnglish ? "Restoring built-in library..." : "正在恢复内置曲库…"
         loadError = nil
         libraryBannerMessage = nil
         defer {
             isImportingLibrary = false
-            libraryImportProgress = nil
             libraryImportStatusText = nil
             activeLibraryImportTask = nil
         }
@@ -866,30 +765,13 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    private func formatLibraryError(_ error: Error, isDownload: Bool) -> String {
+    private func formatLibraryError(_ error: Error) -> String {
         if let libError = error as? LibraryManagerError {
             if isEnglish {
-                let prefix = isDownload ? "Failed to download library" : "Failed to import library"
-                return "\(prefix): \(libError.localizedDescription)"
+                return "Failed to import library: \(libError.localizedDescription)"
             }
-            let prefix = isDownload ? "下载曲库失败" : "导入曲库失败"
+            let prefix = "导入曲库失败"
             switch libError {
-            case .downloadFailed(let detail):
-                let lower = detail.lowercased()
-                if lower.contains("html") || detail.contains("网页") {
-                    return "\(prefix)：该链接返回的是 HTML 网页，并非有效的曲库文件或清单 JSON，请检查链接地址是否正确。"
-                }
-                return "\(prefix)：\(detail)"
-            case .invalidURL(let detail):
-                return "\(prefix)：链接地址无效（\(detail)）。"
-            case .invalidManifest(let detail):
-                let lower = detail.lowercased()
-                if lower.contains("html") || detail.contains("网页") {
-                    return "\(prefix)：该链接返回的是 HTML 网页，并非有效的清单 JSON，请检查链接地址是否正确。"
-                }
-                return "\(prefix)：曲库清单格式无效（\(detail)）。"
-            case .checksumMismatch:
-                return "\(prefix)：文件 SHA-256 校验未通过，请重试或重新获取文件。"
             case .invalidFile(let detail):
                 return "\(prefix)：曲库文件无效或已损坏（\(detail)）。"
             case .unsupportedSchema(let detail):
@@ -901,13 +783,9 @@ final class AppViewModel: ObservableObject {
             }
         }
         if isEnglish {
-            return isDownload
-                ? "Failed to download library: \(error.localizedDescription)"
-                : "Failed to import library: \(error.localizedDescription)"
+            return "Failed to import library: \(error.localizedDescription)"
         }
-        return isDownload
-            ? "下载曲库失败：\(error.localizedDescription)"
-            : "导入曲库失败：\(error.localizedDescription)"
+        return "导入曲库失败：\(error.localizedDescription)"
     }
 
     private func formatImportSuccessMessage(_ result: LibraryImportResult) -> String {
@@ -1268,7 +1146,6 @@ final class AppViewModel: ObservableObject {
         var demoWaterfallSpeed: Double?
         var demoOpenLibrary = false
         var demoImportLibraryFile: String?
-        var demoImportLibraryURL: String?
         var demoResetLibrary = false
         var demoTriggerCloudSync = false
         var demoImportMidiFile: String?
@@ -1308,11 +1185,6 @@ final class AppViewModel: ObservableObject {
             }
             if arg == "-demoImportLibraryFile", idx + 1 < args.count {
                 demoImportLibraryFile = args[idx + 1]
-                idx += 2
-                continue
-            }
-            if arg == "-demoImportLibraryURL", idx + 1 < args.count {
-                demoImportLibraryURL = args[idx + 1]
                 idx += 2
                 continue
             }
@@ -1440,9 +1312,8 @@ final class AppViewModel: ObservableObject {
         if demoOpenLibrary {
             showLibraryManager = true
         }
-        if demoResetLibrary || demoImportLibraryFile != nil || demoImportLibraryURL != nil || demoImportMidiFile != nil || demoTriggerCloudSync || demoExportLibrary {
+        if demoResetLibrary || demoImportLibraryFile != nil || demoImportMidiFile != nil || demoTriggerCloudSync || demoExportLibrary {
             let fileArg = demoImportLibraryFile
-            let urlArg = demoImportLibraryURL
             let midiArg = demoImportMidiFile
             let shouldReset = demoResetLibrary
             let shouldSync = demoTriggerCloudSync
@@ -1455,8 +1326,6 @@ final class AppViewModel: ObservableObject {
                 }
                 if let fileArg {
                     await performImportLibraryFile(from: URL(fileURLWithPath: fileArg), mode: .auto)
-                } else if let urlArg {
-                    await performImportLibraryFromURL(urlArg, mode: .auto)
                 }
                 if let midiArg {
                     let midiURL = URL(fileURLWithPath: midiArg)

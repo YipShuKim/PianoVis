@@ -45,7 +45,7 @@ PianoVis iOS 应用面向 **iPhone、iPhone Duo 与 iPad**（iOS 16.0+），基�
 - **瀑布流与 GPU 瓦片缓存五线谱**：一键切换 3D 落下瀑布流与上谱下琴同步分屏的五线谱大谱表。五线谱按 8 拍切分静态瓦片并后台预热，配合 `CADisplayLink` 高刷平滑平移（启用 `CADisableMinimumFrameDurationOnPhone = true`），支持点击或拖动任意小节跳转，并标注指法、唱名、音名、简谱与力度记号。
 - **64 复音钢琴引擎与共振峰唱名跟唱**：基于 `AVAudioEngine` / `AVAudioSourceNode` 实时合成 30 个 Salamander Grand Piano 采样与音乐厅混响，内置木鱼强弱拍节拍器与三踏板架；SolfeSinger 谐波人声音色库仅跟唱主旋律单音，支持「固定调 / 首调」切换与独立音量调节。切至后台时自动挂起音频引擎并在返回前台后恢复。
 - **986 首公有领域分级曲库与动态分类**：默认打包 **986 首**经校验的公有领域乐谱（**启蒙 58 / 练习曲 481 / 古典 447**），首页分类胶囊自动仅展示数量大于零的分类；当用户导入包含更多分类的外部曲库包后，其余分类胶囊与来源致谢列表自动动态呈现。每首配备钢琴卷帘封面预览、1–10 级难度分级、热度加本地播放次数加权排序、调号筛选与搜索。
-- **外部曲库导入、导出与一键恢复**：点击首页顶栏「曲库」或「设置 → 曲库管理」即可管理当前曲库状态、已安装包记录与来源明细，支持本地 `.sqlite` 文件导入（兼容 `.pvlib` / `.db` 后缀）、用户手动填写或确认的链接与清单 JSON 下载导入（支持 `pianovis://` 唤起二次确认，不自动下载）、`自动识别 / 合并去重 / 整库替换` 三种模式、单首 `.mid` / `.midi` 导入、**导出当前曲库（`.sqlite`）**，以及随时一键恢复内置 986 首曲库（完整保留界面设置、播放计数与本地导入 MIDI）。
+- **外部曲库导入、导出与一键恢复**：点击首页顶栏「曲库」或「设置 → 曲库管理」即可管理当前曲库状态、已安装包记录与来源明细，支持专属 `.pianodb` 曲库文件直接点开导入（底层为标准 SQLite 3 单文件，兼容 `.sqlite` / `.db` 后缀）、`自动识别 / 合并去重 / 整库替换` 三种模式、单首 `.mid` / `.midi` 导入、**导出当前曲库（`.pianodb`）**，以及随时一键恢复内置曲库（完整保留界面设置、播放计数与本地导入 MIDI）。全应用不含自定义网络下载代码，跨设备仅通过 Apple iCloud 同步。
 - **iCloud 云同步与隐私友好**：无登录、无统计追踪、无广告；界面语言、主题、练习偏好与本地播放计数在应用沙盒 `UserDefaults` 中保存，登录 iCloud 后通过键值存储自动跨设备同步；已导入曲库与 MIDI 包同步于容器私有 `SyncData/` 目录（不对「文件」App 暴露内部文件），公开目录 `文件 → iCloud 云盘 → PianoVis` 仅用于拖入文件导入并在同步后自动收纳去重，不重复占用云盘空间。
 
 ---
@@ -92,13 +92,12 @@ PianoVis iOS 应用面向 **iPhone、iPhone Duo 与 iPad**（iOS 16.0+），基�
 1. **打开曲库管理**：点击首页顶栏「曲库」按钮，或在演奏页「设置 → 曲库管理」中点击「管理 / 导入外部曲库」。
 2. **查看当前状态**：核对当前版本标签（`内置公有领域` / `外部扩展曲库`）、总曲目数、分类统计、库文件体积与已安装包列表；「设置 → 开源与致谢」同步读取当前活动曲库的来源归属明细与总数。
 3. **选择导入方式与模式**：
-   - **本地文件导入**：支持 `.sqlite`、`.pvlib`（自定义导出类型 `com.ypw.pianovis.library`）与 `.db` 文件。
-   - **链接下载导入**：在输入框粘贴或填写 SQLite 曲库包或清单 JSON 链接，点击「下载并导入」后实时展示下载进度与取消按钮。
-   - **外部链接唤起**：应用注册 `pianovis://` 地址方案（`com.ypw.pianovis.import`）；唤起后不会自动下载，而是在卡片中展示目标主机与完整路径，须用户点击「确认下载并导入」才会发起请求。
+   - **专属格式直接打开**：支持 `.pianodb`（自定义导出类型 `com.ypw.pianovis.library`，`LSHandlerRank = Owner`，底层为标准 SQLite 3 单文件），可在「文件」、Safari 下载或隔空投送中点开直导；同时兼容 `.sqlite` 与 `.db` 后缀。
+   - **纯本地与 iCloud 同步**：不包含网址下载或自定义 `pianovis://` 协议，仅通过本地文件打开与 Apple 官方 iCloud 云盘同步数据。
    - **导入模式**：默认「自动识别」（完整包替换、扩展包合并），亦可手动指定「合并去重」（按曲目编号与内容摘要自动去重）或「整库替换」。
-4. **单首 MIDI 导入**：点击「选择本地 MIDI 文件」打开 `.mid` / `.midi`，导入曲目独立保存于本机。
-5. **恢复内置曲库**：仅当处于外部扩展曲库状态时，页面底部展示红框按钮「恢复内置公有领域曲库」；二次确认后清除外部曲库并切回内置 986 首公有领域曲库，保留界面偏好、播放计数与本地导入 MIDI，并将重置状态同步至同一 Apple ID 的其他设备。
-6. **iCloud 换机与跨设备自动同步**：接入 `iCloud.com.ypw.pianovis`（`CloudDocuments`）与 `NSUbiquitousKeyValueStore`。在「文件 → iCloud 云盘 → PianoVis」可见同步目录，支持直接拖入 `.mid` / `.midi` / `.sqlite` / `.pvlib` 自动入库；运行时 SQLite 始终只读打开本机副本并通过 `NSFileCoordinator` 复制快照，杜绝多端锁库损坏。外部曲库上传成功后自动标记本机缓存不重复参与整机备份，关闭 iCloud 或未登录时保持整机备份兜底。
+4. **单首 MIDI 导入**：点击「选择本地 MIDI 文件」打开 `.mid` / `.midi`，导入曲目独立保存于本机并随 iCloud 同步。
+5. **恢复内置曲库**：仅当处于外部扩展曲库状态时，页面底部展示红框按钮「恢复内置曲库」；二次确认后清除外部曲库并切回内置曲库，保留界面偏好、播放计数与本地导入 MIDI，并将重置状态同步至同一 Apple ID 的其他设备。
+6. **iCloud 换机与跨设备自动同步**：接入 `iCloud.com.ypw.pianovis`（`CloudDocuments`）与 `NSUbiquitousKeyValueStore`。在「文件 → iCloud 云盘 → PianoVis」可见同步目录，支持直接拖入 `.pianodb` / `.sqlite` / `.db` / `.mid` / `.midi` 自动入库；运行时 SQLite 始终只读打开本机副本并通过 `NSFileCoordinator` 复制快照，杜绝多端锁库损坏。外部曲库上传成功后自动标记本机缓存不重复参与整机备份，关闭 iCloud 或未登录时保持整机备份兜底。
 
 ```mermaid
 flowchart TB
@@ -131,7 +130,7 @@ flowchart TB
 
 | 模块目录 | 主要文件与职责 |
 | --- | --- |
-| `App/` | `PianoVisApp`（含 URL 唤起分发）、`AppViewModel`、`AdaptiveLayoutMetrics`、`OrientationManager`、`Theme`、`HapticsManager` |
+| `App/` | `PianoVisApp`（含本地文件打开分发）、`AppViewModel`、`AdaptiveLayoutMetrics`、`OrientationManager`、`Theme`、`HapticsManager` |
 | `Audio/` | `AudioSessionManager`、`PianoAudioEngine`、`SolfegeVoiceEngine`、`MetronomeEngine` |
 | `Data/` | `SongDatabase`、`CatalogStore`、`ScoreLoader`、`SongPreviewPack`、`ChordSymbolLookup` 及外部曲库管理存储 |
 | `Engine/` | `PlaybackEngine`、`LeadMelodyExtractor` |

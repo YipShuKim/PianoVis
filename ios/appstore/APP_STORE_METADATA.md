@@ -24,7 +24,7 @@
 | **Price** | Free (recommended) — update in App Store Connect if priced |
 | **Copyright** | `2026 Peiwen Yang` |
 | **Export Compliance** | `ITSAppUsesNonExemptEncryption = false` (No non-exempt encryption) |
-| **App Privacy** | **Data Not Collected** (zero tracking, zero analytics, zero accounts, zero background requests; optional user-initiated URL import fetches only the URL submitted or confirmed by the user) |
+| **App Privacy** | **Data Not Collected** (zero tracking, zero analytics, zero accounts, zero custom networking code; Apple iCloud only for private device sync) |
 | **Privacy Policy URL** | `https://piano.ypw.io/privacy-policy.html` *(hosted from `public/privacy-policy.html`)* |
 | **Support URL** | `https://piano.ypw.io/support.html` *(hosted from `public/support.html`)* |
 | **Marketing URL** *(optional)* | `https://github.com/ypwhs/PianoVis` |
@@ -47,7 +47,7 @@ PianoVis 3D 钢琴可视化与指法
 
 ### Promotional Text *(≤ 170 chars — editable without new review)*
 ```text
-内置丰富分级钢琴曲库与 Salamander 三角钢琴采样，88 键 3D 舞台、25 关节水晶双手自然指法、瀑布流与五线谱大谱表同步显示，搭载实时共振峰唱名跟唱，并支持用户主动导入本地 MIDI 与外部曲库包。无广告、启动零联网。
+内置丰富分级钢琴曲库与 Salamander 三角钢琴采样，88 键 3D 舞台、25 关节水晶双手自然指法、瀑布流与五线谱大谱表同步显示，搭载实时共振峰唱名跟唱，支持 .pianodb / MIDI 本地导入与 iCloud 自动同步。无广告、纯本地运行。
 ```
 *(122 chars)*
 
@@ -86,8 +86,8 @@ PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可�
 
 • 曲库管理与用户自主导入
   内置「曲库管理」页面，支持查看当前曲库状态、版本、体积、分类统计与来源归属明细。您可以：
-  - 导入本地单首 `.mid` / `.midi` 文件即刻演奏（仅保存于本机）
-  - 导入本地 `.sqlite` / `.pvlib` / `.db` 曲库包，或在主动填写、粘贴链接并点击确认后下载导入外部曲库包与清单 JSON
+  - 导入本地单首 `.mid` / `.midi` 文件即刻演奏（并随 iCloud 自动同步）
+  - 通过「文件」、Safari 下载或隔空投送直接点开专属 `.pianodb` 曲库文件导入（标准 SQLite 3 单文件，兼容 `.sqlite` / `.db` 后缀），亦可放入 iCloud 云盘自动同步
   - 自由选择「自动识别 / 合并去重 / 整库替换」导入模式，按曲目编号与内容摘要自动去重
   - 随时一键「恢复内置曲库」，同时完整保留界面设置、播放计数与已导入的 MIDI 曲目
 
@@ -100,8 +100,8 @@ PianoVis 是一款专为钢琴学习者与音乐爱好者打造的 3D 钢琴可�
 • 为 iPhone 与 iPad 打造
   支持中英文双语与日间 / 夜间双主题；全面适配刘海屏、灵动岛、折叠屏与底部安全区域；iPhone 支持横竖屏切换与横屏锁定以获得宽阔的 88 键视野，iPad 提供沉浸式大屏分栏与多小节乐谱体验；开启机身静音开关仍可正常外放练琴。
 
-• 隐私友好・默认零联网
-  无账号体系、无广告、无第三方统计追踪。启动与日常练琴期间不发起任何网络请求，仅在您主动点击下载或确认外部链接时向您指定的地址发起单次请求。所有界面偏好与本地播放记录仅保存在您的设备中。
+• 隐私友好・纯本地与 iCloud 同步
+  无账号体系、无广告、无第三方统计追踪，不含任何自定义网络请求代码或自有后端服务器。所有界面偏好、本地播放记录与您自行导入的曲库仅保存在设备本地，并在登录同一 Apple ID 时通过 Apple 官方 iCloud 在本人设备间自动同步。
 ```
 
 ### What's New *(1.0.0 — optional for initial release)*
@@ -111,7 +111,7 @@ PianoVis iOS 首个正式版本上线：
 • 88 键 3D 舞台、25 关节水晶双手动画与交互式黄铜三踏板
 • 瀑布流与上谱下琴同步五线谱双模式，0.25x–1.5x 变速与单双手分练
 • 64 复音钢琴引擎与实时共振峰首调 / 固定调唱名跟唱
-• 新增曲库管理：支持导入本地 MIDI、外部 SQLite 曲库包与链接按需下载，并可随时恢复内置曲库
+• 新增曲库管理：支持专属 .pianodb（兼容 .sqlite / .db）直接点开导入、本地 MIDI 导入、iCloud 自动同步与一键恢复内置曲库
 • 新增播放列表队列（列表循环 / 单曲循环 / 随机播放、上一首 / 下一首）与后台音频播放及控制中心 / 锁屏媒体控制
 • 支持 iPhone 横屏锁定、折叠屏与 iPad 适配、日夜主题与中英文切换
 ```
@@ -134,7 +134,7 @@ PianoVis: 3D Piano & Fingering
 
 ### Promotional Text *(≤ 170 chars — editable without new review)*
 ```text
-88-key 3D piano practice app with a rich built-in piano library, 25-joint crystal hands, split grand staff, Salamander audio, and local MIDI / SQLite library import.
+88-key 3D piano practice app with a rich built-in piano library, 25-joint crystal hands, split grand staff, Salamander audio, .pianodb/MIDI import & iCloud sync.
 ```
 *(160 chars)*
 
@@ -173,8 +173,8 @@ HIGHLIGHTS
 
 • Score Library Manager & User-Initiated Import
   Inspect library status, version, size, counts, and source attributions:
-  - Import local `.mid` / `.midi` files for on-device playback
-  - Import `.sqlite` / `.pvlib` / `.db` packs, or enter/confirm a user-supplied URL or manifest JSON
+  - Import local `.mid` / `.midi` files for on-device playback with iCloud sync
+  - Open dedicated `.pianodb` library files directly from Files, Safari downloads, or AirDrop (standard SQLite 3 format; compatible with `.sqlite` / `.db`)
   - Choose Auto, Merge (deduplicated by song ID and content hash), or Replace
   - Reset to the built-in library anytime while preserving settings, play counts, and MIDI files
 
@@ -187,8 +187,8 @@ HIGHLIGHTS
 • Crafted for iPhone & iPad
   English and Simplified Chinese with Dark and Light themes, safe-area support for Dynamic Island, notches, and foldables, landscape lock for wide 88-key viewing, universal iPad layout, and playback with the silent switch on.
 
-• Private by Design & iCloud Sync
-  No sign-up, analytics, ads, or startup network calls. External libraries, imported MIDI files, settings, and play counts sync via your private iCloud account (Files → iCloud Drive → PianoVis). External downloads occur only when you tap Download & Import or confirm a link.
+• Private by Design & Apple iCloud Sync
+  No sign-up, analytics, ads, developer servers, or custom networking code. External libraries, imported MIDI files, settings, and play counts live locally on device and sync solely through your private Apple iCloud account (Files → iCloud Drive → PianoVis).
 ```
 
 ### What's New *(1.0.0 — optional for initial release)*
@@ -198,7 +198,7 @@ Initial iOS release of PianoVis:
 • 88-key 3D stage, 25-joint crystal hands, and interactive 3-pedal lyre
 • Waterfall & split grand staff with 3D hands, 0.25x–1.5x speed, LH/RH/Both practice
 • 64-voice sampler + formant solfege singing (Movable Do / Fixed Do)
-• Score Library manager with local MIDI import, SQLite/URL library import, and one-tap reset
+• Score Library manager with .pianodb / .sqlite / MIDI local import, iCloud sync, and one-tap reset
 • Playlist queue (list loop, single loop, shuffle, prev/next) plus background audio playback with Control Center & Lock Screen media controls
 • iPhone landscape lock, foldable & iPad layout, Dark/Light & EN/ZH themes
 ```
@@ -220,41 +220,28 @@ Initial iOS release of PianoVis:
 ```text
 Thank you for reviewing PianoVis!
 
-1. Public-Domain Bundled Library & Zero Startup Network Requests
-   PianoVis is built with SwiftUI, SceneKit/Metal, Canvas, and AVAudioEngine — with zero third-party SDKs, no embedded browser/server, no login, and zero background or startup network requests.
-   All built-in public-domain piano scores (graded across beginner, etude, and classical categories) and their piano-roll previews are stored in a single Schema V2 SQLite database (NativeData/pianovis.sqlite), alongside 30 Salamander Grand Piano MP3 samples, the SolfeSinger harmonic voice bank (voice-bank.json), and 3D hand models (left.glb / right.glb, loaded by a pure-Swift glTF 2.0 parser).
+1. Public-Domain Library & Zero Custom Networking Code
+PianoVis uses SwiftUI, SceneKit/Metal, Canvas, and AVAudioEngine — zero third-party SDKs, no embedded browser/server, no login, no developer backend, and zero URLSession/URLRequest APIs anywhere in the app source. All built-in public-domain scores (beginner, etude, classical) and previews live in a single Schema V2 SQLite file (NativeData/pianovis.sqlite), alongside 30 Salamander MP3 samples, SolfeSinger voice-bank.json, and hand models (left.glb/right.glb).
 
-2. Optional User-Initiated Library & MIDI Import
-   Users can tap "Library" in the top bar (or open Settings → Score Library) to:
-   - Import local .mid / .midi files for on-device playback.
-   - Import local .sqlite / .pvlib / .db score library packages, or explicitly paste/confirm a user-provided HTTPS/HTTP URL or manifest JSON.
-   No URL is hardcoded in the app, and no automatic download occurs on launch or when opening a pianovis:// link — users always review the host and path and tap "Confirm & Import". Users can reset back to the built-in public-domain library at any time.
+2. Optional Local Library (.pianodb) & MIDI Import
+Tap "Library" (or Settings → Score Library) to import local .mid/.midi files or .pianodb library files (PianoVis's dedicated extension for standard SQLite 3 single files, LSHandlerRank = Owner; also compatible with .sqlite/.db) directly from Files, Safari downloads, AirDrop, or the in-app picker. No URL download feature or custom URL scheme exists. Users can export their current library as .pianodb and reset to the built-in library anytime.
 
 3. Local Storage & Private iCloud Sync
-   Only four non-sensitive preference keys are written to UserDefaults.standard on device:
-   - pianovis.lang.v1 (interface language)
-   - pianovis.theme.v1 (Dark/Light appearance)
-   - pianovis.settings.v1 (practice & display settings)
-   - pianovis.playCounts.v1 (local play counts for sorting)
-   When signed into iCloud, those preferences sync via NSUbiquitousKeyValueStore, and imported libraries/MIDI pieces sync inside the user's private iCloud Drive container (iCloud.com.ypw.pianovis, visible in Files → iCloud Drive → PianoVis). The developer has zero access to user iCloud data. SQLite always opens local sandbox copies under Application Support/PianoVis/Library/.
+Only four non-sensitive preference keys are stored in UserDefaults.standard: pianovis.lang.v1, pianovis.theme.v1, pianovis.settings.v1, and pianovis.playCounts.v1. When signed into iCloud, they sync via NSUbiquitousKeyValueStore, and imported libraries/MIDI pieces sync inside the user's private iCloud Drive container (iCloud.com.ypw.pianovis, visible in Files → iCloud Drive → PianoVis). The developer has zero access to user iCloud data. SQLite always opens local sandbox copies under Application Support/PianoVis/Library/.
 
 4. Audio & Silent Switch Behavior
-   AVAudioSession is configured off the main thread with category .playback so the 64-voice AVAudioEngine piano sampler and formant solfege synthesizer play immediately during practice even if the iPhone Ring/Silent switch is enabled.
+AVAudioSession uses .playback off the main thread so the 64-voice AVAudioEngine piano sampler and formant solfege synthesizer play even with the Ring/Silent switch on.
 
 5. Background Audio Mode (UIBackgroundModes: audio) — Guideline 2.5.4
-   UIBackgroundModes: audio is strictly used so piano playback continues smoothly when the user returns to the Home Screen or locks the device. It is paired with MPNowPlayingInfoCenter and MPRemoteCommandCenter to support play, pause, toggle play/pause, next track, previous track, and scrub/playback position controls on the Lock Screen and in Control Center. Immediately upon entering the background, SceneKit/Metal rendering and CADisplayLink frame updates pause completely, leaving only the lightweight audio playback timer running to save battery.
+Used strictly so piano playback continues on the Home Screen or Lock Screen. Paired with MPNowPlayingInfoCenter and MPRemoteCommandCenter for play, pause, toggle, next, previous, and scrub controls in Control Center and on the Lock Screen. SceneKit/Metal and CADisplayLink pause completely in the background to save battery.
 
 6. Quick Review Walkthrough
-   - Launch PianoVis: lands directly on the bilingual built-in public-domain library (use the ZH/EN toggle at the top to switch languages; Dark/Light theme toggle beside it).
-   - Tap "Library" in the top bar to inspect current library status, categories, installed packs, and import options (local file, URL, or MIDI).
-   - Tap any piece (e.g., "Ode to Joy" or "Happy Birthday" under Beginner) to enter the 3D Visualizer.
-   - Tap Play in the bottom bar to hear the Salamander grand piano and watch the 25-joint crystal hands animate on the 88 keys.
-   - Tap Play → return to the Home Screen or lock the device / pull down Control Center (top-right corner) → verify playback continues and pause, play, previous, and next controls work.
-   - Toggle between "Waterfall" and "Sheet" (Canvas grand staff) in the top bar; tap or drag any measure in Sheet view to seek.
-   - Open Settings (gear icon) to enable "Vocal Solfège" (Movable Do / Fixed Do formant synthesis), choose camera presets, inspect dynamic open-source credits, or manage the library.
-   - On iPhone, tap the orientation button in the top bar (or rotate the device) to lock landscape mode for a full-width 88-key view.
+- Launch PianoVis: opens directly to the bilingual built-in library (ZH/EN and Dark/Light toggles at top).
+- Tap "Library" to inspect status, categories, packs, and local import/export (.pianodb, .sqlite, .mid, iCloud Drive).
+- Open any piece (e.g., "Ode to Joy") and tap Play to hear Salamander audio and see 25-joint crystal hands on 88 keys.
+- Return to Home Screen or lock device / pull down Control Center → verify background playback and remote controls.
+- Toggle Waterfall / Sheet (tap/drag staff to seek), check Settings → Vocal Solfège (Movable/Fixed Do) and dynamic credits, and test landscape lock on iPhone.
 
 7. Encryption & Privacy
-   - ITSAppUsesNonExemptEncryption is set to false (no custom/non-exempt encryption).
-   - Zero data collection, zero tracking, zero ads, and zero developer-hosted analytics or cloud endpoints.
+ITSAppUsesNonExemptEncryption = false. Zero data collection, zero tracking, zero ads, and zero developer-hosted endpoints.
 ```

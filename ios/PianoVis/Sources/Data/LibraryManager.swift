@@ -65,10 +65,6 @@ public enum LibraryManagerError: Error, LocalizedError {
     case invalidFile(String)
     case unsupportedSchema(String)
     case sqliteFailed(String)
-    case invalidURL(String)
-    case downloadFailed(String)
-    case invalidManifest(String)
-    case checksumMismatch(expected: String, actual: String)
     case baseDatabaseMissing
 
     public var errorDescription: String? {
@@ -79,26 +75,10 @@ public enum LibraryManagerError: Error, LocalizedError {
             return "Unsupported library format: \(detail)"
         case .sqliteFailed(let detail):
             return "Library database error: \(detail)"
-        case .invalidURL(let detail):
-            return "Invalid library URL: \(detail)"
-        case .downloadFailed(let detail):
-            return "Library download failed: \(detail)"
-        case .invalidManifest(let detail):
-            return "Invalid library manifest: \(detail)"
-        case .checksumMismatch(let expected, let actual):
-            return "SHA-256 verification failed (expected \(expected.prefix(12)), got \(actual.prefix(12)))."
         case .baseDatabaseMissing:
             return "Built-in library database is unavailable for merge."
         }
     }
-}
-
-private struct LibraryManifestPayload: Decodable {
-    let format: String
-    let schemaVersion: Int
-    let url: String
-    let sha256: String?
-    let byteSize: Int64?
 }
 
 private struct ExistingSongRow {
@@ -176,126 +156,18 @@ private struct IncomingSourceRow {
     let snapshotDate: String
 }
 
-private final class LibraryDownloadSessionDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    private let stateLock = NSLock()
-    private let destinationURL: URL
-    private let progressHandler: @Sendable (Double?, String?) -> Void
-    private var continuation: CheckedContinuation<(URL, URLResponse), Error>?
-    private var receivedFile = false
-    private var lastReportedFraction: Double = -1
-    private var lastReportTime: CFAbsoluteTime = 0
-
-    init(
-        destinationURL: URL,
-        progressHandler: @escaping @Sendable (Double?, String?) -> Void,
-        continuation: CheckedContinuation<(URL, URLResponse), Error>
-    ) {
-        self.destinationURL = destinationURL
-        self.progressHandler = progressHandler
-        self.continuation = continuation
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didWriteData bytesWritten: Int64,
-        totalBytesWritten: Int64,
-        totalBytesExpectedToWrite: Int64
-    ) {
-        let now = CFAbsoluteTimeGetCurrent()
-        let fraction: Double? = totalBytesExpectedToWrite > 0
-            ? min(1.0, max(0.0, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
-            : nil
-
-        stateLock.lock()
-        let shouldEmit: Bool
-        if let fraction {
-            shouldEmit = (fraction >= 1.0)
-                || (fraction - lastReportedFraction >= 0.01)
-                || (now - lastReportTime >= 0.15)
-            if shouldEmit {
-                lastReportedFraction = fraction
-                lastReportTime = now
-            }
-        } else {
-            shouldEmit = (now - lastReportTime >= 0.25)
-            if shouldEmit {
-                lastReportTime = now
-            }
-        }
-        stateLock.unlock()
-
-        guard shouldEmit else { return }
-        let formatted = ByteCountFormatter.string(fromByteCount: totalBytesWritten, countStyle: .file)
-        if let fraction, totalBytesExpectedToWrite > 0 {
-            let totalFormatted = ByteCountFormatter.string(fromByteCount: totalBytesExpectedToWrite, countStyle: .file)
-            progressHandler(fraction, "\(formatted) / \(totalFormatted)")
-        } else {
-            progressHandler(nil, formatted)
-        }
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didFinishDownloadingTo location: URL
-    ) {
-        do {
-            try? FileManager.default.removeItem(at: destinationURL)
-            try FileManager.default.moveItem(at: location, to: destinationURL)
-            stateLock.lock()
-            receivedFile = true
-            stateLock.unlock()
-            if let response = downloadTask.response {
-                resumeOnce(.success((destinationURL, response)))
-            } else {
-                resumeOnce(.failure(LibraryManagerError.downloadFailed("Missing server response.")))
-            }
-        } catch {
-            resumeOnce(.failure(LibraryManagerError.downloadFailed(error.localizedDescription)))
-        }
-    }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error {
-            resumeOnce(.failure(error))
-            return
-        }
-        stateLock.lock()
-        let didMove = receivedFile
-        stateLock.unlock()
-        if !didMove {
-            resumeOnce(.failure(LibraryManagerError.downloadFailed("Download finished without file data.")))
-        }
-    }
-
-    private func resumeOnce(_ result: Result<(URL, URLResponse), Error>) {
-        stateLock.lock()
-        guard let cont = continuation else {
-            stateLock.unlock()
-            return
-        }
-        continuation = nil
-        stateLock.unlock()
-        cont.resume(with: result)
-    }
-}
-
-/// Validates, imports, merges, downloads on demand, and resets external PianoVis
-/// SQLite score libraries without initiating network traffic automatically.
+/// Validates, imports, merges, exports, and resets local PianoVis SQLite score
+/// libraries without making any network requests.
 public final class LibraryManager: @unchecked Sendable {
     public static let shared = LibraryManager()
+    public static let supportedLibraryExtensions: Set<String> = ["pianodb", "sqlite", "db"]
 
     private static let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     private static let sqliteHeaderBytes = Data("SQLite format 3\0".utf8)
     private static let requiredCoreTables = ["meta", "packs", "sources", "songs", "scores", "previews"]
     private static let allCategories: Set<String> = ["beginner", "etude", "classical", "modern", "ost", "pop"]
-    private static let maxManifestBytes: Int64 = 2 * 1024 * 1024
 
     private let operationLock = NSLock()
-    private let downloadLock = NSLock()
-    private var activeDownloadTask: URLSessionDownloadTask?
-    private var activeDownloadSession: URLSession?
 
     private init() {}
 
@@ -456,99 +328,6 @@ public final class LibraryManager: @unchecked Sendable {
         }
     }
 
-    // MARK: - On-Demand URL Import
-
-    public func importFromURL(
-        _ urlString: String,
-        mode: LibraryImportMode = .auto,
-        progress: @escaping @Sendable (Double?, String?) -> Void
-    ) async throws -> LibraryImportResult {
-        let validatedURL = try Self.validateDownloadURL(urlString)
-        let firstDownload = try await downloadFileOnDemand(from: validatedURL, progress: progress)
-        defer { try? FileManager.default.removeItem(at: firstDownload.fileURL) }
-
-        if Self.detectHTMLResponse(fileURL: firstDownload.fileURL, response: firstDownload.response) {
-            throw LibraryManagerError.downloadFailed(
-                "The server returned an HTML webpage instead of a library file or manifest JSON. Please verify the link address."
-            )
-        }
-
-        if Self.isManifestResponse(
-            fileURL: firstDownload.fileURL,
-            requestURL: validatedURL,
-            response: firstDownload.response
-        ) {
-            progress(nil, "Reading library manifest...")
-            let manifestData = try Data(contentsOf: firstDownload.fileURL)
-            guard Int64(manifestData.count) <= Self.maxManifestBytes else {
-                throw LibraryManagerError.invalidManifest("Manifest file exceeds maximum size.")
-            }
-            let manifest: LibraryManifestPayload
-            do {
-                manifest = try JSONDecoder().decode(LibraryManifestPayload.self, from: manifestData)
-            } catch {
-                throw LibraryManagerError.invalidManifest(error.localizedDescription)
-            }
-            guard manifest.format == "pianovis-library-manifest", manifest.schemaVersion == 2 else {
-                throw LibraryManagerError.invalidManifest("Unsupported manifest format or schema version.")
-            }
-            guard let resolvedURL = URL(string: manifest.url, relativeTo: validatedURL)?.absoluteURL else {
-                throw LibraryManagerError.invalidManifest("Manifest library URL is invalid.")
-            }
-            let verifiedTargetURL = try Self.validateDownloadURL(resolvedURL.absoluteString)
-
-            progress(0.0, "Downloading library...")
-            let sqliteDownload = try await downloadFileOnDemand(from: verifiedTargetURL, progress: progress)
-            defer { try? FileManager.default.removeItem(at: sqliteDownload.fileURL) }
-
-            if Self.detectHTMLResponse(fileURL: sqliteDownload.fileURL, response: sqliteDownload.response) {
-                throw LibraryManagerError.downloadFailed(
-                    "The server returned an HTML webpage instead of a SQLite library file. Please verify the library link in the manifest."
-                )
-            }
-
-            if let expectedHash = Self.nonEmpty(manifest.sha256)?.lowercased() {
-                progress(1.0, "Verifying SHA-256...")
-                let actualHash = try Self.sha256Hex(ofFileAt: sqliteDownload.fileURL)
-                guard actualHash == expectedHash else {
-                    throw LibraryManagerError.checksumMismatch(expected: expectedHash, actual: actualHash)
-                }
-            }
-
-            try Task.checkCancellation()
-            progress(1.0, "Validating & installing...")
-            return try await Task.detached(priority: .userInitiated) {
-                try LibraryManager.shared.importLocalFile(
-                    from: sqliteDownload.fileURL,
-                    mode: mode,
-                    sourceURL: verifiedTargetURL.absoluteString
-                )
-            }.value
-        }
-
-        try Task.checkCancellation()
-        progress(1.0, "Validating & installing...")
-        return try await Task.detached(priority: .userInitiated) {
-            try LibraryManager.shared.importLocalFile(
-                from: firstDownload.fileURL,
-                mode: mode,
-                sourceURL: validatedURL.absoluteString
-            )
-        }.value
-    }
-
-    public func cancelActiveDownload() {
-        downloadLock.lock()
-        let task = activeDownloadTask
-        let session = activeDownloadSession
-        activeDownloadTask = nil
-        activeDownloadSession = nil
-        downloadLock.unlock()
-
-        task?.cancel()
-        session?.invalidateAndCancel()
-    }
-
     // MARK: - Reset & Cloud Snapshot Installation
 
     public func installSyncedSnapshot(from url: URL, sourceURL: String? = nil) throws -> LibraryImportResult {
@@ -568,7 +347,7 @@ public final class LibraryManager: @unchecked Sendable {
         try removeExternalLibraryOnly()
     }
 
-    // MARK: - Export Active SQLite Library
+    // MARK: - Export Active SQLite Library (.pianodb)
 
     public func prepareExportableSQLiteCopy() throws -> URL {
         operationLock.lock()
@@ -580,7 +359,7 @@ public final class LibraryManager: @unchecked Sendable {
         let info = try SongDatabase.shared.loadLibraryInfo()
         let sanitizedVersion = Self.sanitizeExportFileComponent(info.version.isEmpty ? "1.0.0" : info.version)
         let prefix = info.isExternalLibrary ? "pianovis-library" : "pianovis-builtin"
-        let fileName = "\(prefix)-\(sanitizedVersion).sqlite"
+        let fileName = "\(prefix)-\(sanitizedVersion).pianodb"
 
         let exportDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("pianovis-export-\(UUID().uuidString)", isDirectory: true)
@@ -615,124 +394,6 @@ public final class LibraryManager: @unchecked Sendable {
         let cleaned = trimmed.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
         let collapsed = String(cleaned).trimmingCharacters(in: CharacterSet(charactersIn: ".-_"))
         return collapsed.isEmpty ? "v1" : collapsed
-    }
-
-    // MARK: - Download Helpers
-
-    private func downloadFileOnDemand(
-        from url: URL,
-        progress: @escaping @Sendable (Double?, String?) -> Void
-    ) async throws -> (fileURL: URL, response: URLResponse) {
-        let tempFileURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pianovis-download-\(UUID().uuidString).tmp")
-        defer { clearActiveDownloadReferences() }
-
-        let result: (URL, URLResponse) = try await withTaskCancellationHandler(operation: {
-            try await withCheckedThrowingContinuation { continuation in
-                let config = URLSessionConfiguration.ephemeral
-                config.waitsForConnectivity = false
-                config.timeoutIntervalForRequest = 30
-                config.timeoutIntervalForResource = 600
-                config.requestCachePolicy = .reloadIgnoringLocalCacheData
-
-                let delegate = LibraryDownloadSessionDelegate(
-                    destinationURL: tempFileURL,
-                    progressHandler: progress,
-                    continuation: continuation
-                )
-                let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
-                let task = session.downloadTask(with: url)
-
-                downloadLock.lock()
-                activeDownloadSession = session
-                activeDownloadTask = task
-                downloadLock.unlock()
-
-                if Task.isCancelled {
-                    cancelActiveDownload()
-                } else {
-                    task.resume()
-                }
-            }
-        }, onCancel: {
-            cancelActiveDownload()
-        })
-
-        if let http = result.1 as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            try? FileManager.default.removeItem(at: tempFileURL)
-            throw LibraryManagerError.downloadFailed("HTTP \(http.statusCode)")
-        }
-        return (result.0, result.1)
-    }
-
-    private func clearActiveDownloadReferences() {
-        downloadLock.lock()
-        let session = activeDownloadSession
-        activeDownloadTask = nil
-        activeDownloadSession = nil
-        downloadLock.unlock()
-        session?.finishTasksAndInvalidate()
-    }
-
-    private static func validateDownloadURL(_ raw: String) throws -> URL {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
-              let components = URLComponents(string: trimmed),
-              let scheme = components.scheme?.lowercased(),
-              let host = components.host?.lowercased(),
-              !host.isEmpty,
-              let url = components.url else {
-            throw LibraryManagerError.invalidURL("Please enter a valid URL.")
-        }
-
-        if scheme == "https" {
-            return url
-        }
-        if scheme == "http", host == "127.0.0.1" || host == "localhost" {
-            return url
-        }
-        throw LibraryManagerError.invalidURL("Only HTTPS URLs are allowed (HTTP is restricted to localhost).")
-    }
-
-    private static func detectHTMLResponse(fileURL: URL, response: URLResponse) -> Bool {
-        if let http = response as? HTTPURLResponse,
-           let contentType = http.value(forHTTPHeaderField: "Content-Type")?.lowercased(),
-           contentType.contains("text/html") {
-            return true
-        }
-        if let sample = try? readLeadingBytes(from: fileURL, count: 256), !sample.isEmpty {
-            let trimmed = String(decoding: sample, as: UTF8.self)
-                .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
-                .lowercased()
-            if trimmed.hasPrefix("<!doctype html") || trimmed.hasPrefix("<html") {
-                return true
-            }
-        }
-        return false
-    }
-
-    private static func isManifestResponse(
-        fileURL: URL,
-        requestURL: URL,
-        response: URLResponse
-    ) -> Bool {
-        if let http = response as? HTTPURLResponse,
-           let contentType = http.value(forHTTPHeaderField: "Content-Type")?.lowercased(),
-           contentType.contains("json") {
-            return true
-        }
-        if requestURL.pathExtension.lowercased() == "json" {
-            return true
-        }
-        if let sample = try? readLeadingBytes(from: fileURL, count: 64) {
-            for byte in sample {
-                if byte == 0x20 || byte == 0x09 || byte == 0x0A || byte == 0x0D {
-                    continue
-                }
-                return byte == 0x7B // '{'
-            }
-        }
-        return false
     }
 
     // MARK: - Merge Engine
@@ -1632,18 +1293,6 @@ public final class LibraryManager: @unchecked Sendable {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         return try handle.read(upToCount: count) ?? Data()
-    }
-
-    private static func sha256Hex(ofFileAt url: URL) throws -> String {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        while true {
-            let chunk = try handle.read(upToCount: 1024 * 1024) ?? Data()
-            if chunk.isEmpty { break }
-            hasher.update(data: chunk)
-        }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     private static func nonEmpty(_ value: String?) -> String? {

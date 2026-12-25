@@ -7,6 +7,7 @@ import type {
 } from '../types/piano';
 import { resolvePhysicalTwoHandNotes } from '../utils/handReach';
 import {
+  KEY_BACK_Z,
   KEY_FRONT_Z,
   KEYBOARD_TOTAL_WIDTH,
   WHITE_KEY_TOP_Y,
@@ -126,8 +127,55 @@ export class PianoSceneManager {
 
   private readonly container: HTMLElement;
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly staticCanvas: HTMLCanvasElement | null;
+  private readonly staticCtx: CanvasRenderingContext2D | null;
+  private readonly gridOverlayEl: HTMLDivElement | null;
+  private readonly gridLineEls: HTMLDivElement[] = [];
+  private readonly gridLineIsMeas: boolean[] = [];
+  private lastGridTheme: 'dark' | 'light' = 'dark';
+  private damperLineEl: HTMLDivElement | null = null;
+  private lastGridVisibleCount = 0;
+  private lastDamperLineVisible = false;
   private readonly scene: THREE.Scene;
+  private readonly savedBackground: THREE.Color;
   private readonly camera: THREE.PerspectiveCamera;
+
+  // Partial-region settled-frame state (static 4K 4x MSAA snapshot + fixed full-viewport transparent dynamic WebGL layer)
+  private partialActive = false;
+  private staticSnapshotValid = false;
+  private staticCaptureKey = '';
+  private resizeSettling = false;
+  private resizeSettleTimer: number | null = null;
+  private pendingWidth = 0;
+  private pendingHeight = 0;
+  private pendingDpr = 1;
+  private deferPartialFrames = 0;
+  private partialReenterCooldownUntil = 0;
+  private readonly tmpProjVec = new THREE.Vector3();
+  private readonly tmpProjVecB = new THREE.Vector3();
+  public partialDebug: {
+    active: boolean;
+    fullW: number;
+    fullH: number;
+    subX: number;
+    subY: number;
+    subW: number;
+    subH: number;
+    pixelRatio: number;
+    captures: number;
+    resizes: number;
+  } = {
+    active: false,
+    fullW: 0,
+    fullH: 0,
+    subX: 0,
+    subY: 0,
+    subW: 0,
+    subH: 0,
+    pixelRatio: 1,
+    captures: 0,
+    resizes: 0,
+  };
   private readonly keyboard: PianoKeyboard3D;
   private readonly hands: TranslucentHands3D;
   private readonly warmingHands: THREE.Object3D[] = [];
@@ -227,6 +275,7 @@ export class PianoSceneManager {
   private readonly boundDoubleClick: (e: MouseEvent) => void;
   private readonly boundContextMenu: (e: MouseEvent) => void;
   private readonly boundWindowBlur: () => void;
+  private readonly boundWindowResize: () => void;
   private readonly boundVisibilityChange: () => void;
   private readonly boundContextLost: (e: Event) => void;
   private readonly boundContextRestored: () => void;
@@ -236,11 +285,15 @@ export class PianoSceneManager {
     this.container = container;
     this.callbacks = callbacks;
 
-    // Renderer (disable unused stencil buffer & request high-performance GPU; let Three.js
-    // create the native WebGL2 context since ANGLE D3D11 stalls swapchain presentation on alpha:false)
+    // Ensure container anchors absolutely positioned layers (static 4K snapshot, 2D grid overlay, dynamic WebGL).
+    if (container.style && (!container.style.position || container.style.position === 'static')) {
+      container.style.position = 'relative';
+    }
+
+    // Native alpha:true keeps ANGLE D3D11 fast and lets partial-region sub-canvas composite cleanly over the static 4K layer.
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
-      alpha: false,
+      alpha: true,
       stencil: false,
       powerPreference: 'high-performance',
     });
@@ -257,16 +310,45 @@ export class PianoSceneManager {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = false;
     this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.position = 'absolute';
+    this.renderer.domElement.style.left = '0px';
+    this.renderer.domElement.style.top = '0px';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
+    this.renderer.domElement.style.zIndex = '2';
+    this.renderer.domElement.style.pointerEvents = 'none';
     this.renderer.domElement.style.touchAction = 'none';
-    this.renderer.domElement.style.cursor = 'pointer';
     this.renderer.setSize(initW, initH, false);
+    container.style.touchAction = 'none';
+    container.style.cursor = 'pointer';
+    // Keep WebGL canvas first in DOM order while static/overlay canvases render behind it via z-index.
     container.appendChild(this.renderer.domElement);
+
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      this.staticCanvas = document.createElement('canvas');
+      this.staticCanvas.className = 'piano-static-layer';
+      this.staticCanvas.setAttribute('aria-hidden', 'true');
+      this.staticCanvas.style.cssText =
+        'position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none;display:none;contain:strict;';
+      this.staticCtx = this.staticCanvas.getContext('2d', { alpha: false });
+      container.appendChild(this.staticCanvas);
+
+      this.gridOverlayEl = document.createElement('div');
+      this.gridOverlayEl.className = 'piano-grid-overlay';
+      this.gridOverlayEl.setAttribute('aria-hidden', 'true');
+      this.gridOverlayEl.style.cssText =
+        'position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:hidden;display:none;contain:strict;';
+      container.appendChild(this.gridOverlayEl);
+    } else {
+      this.staticCanvas = null;
+      this.staticCtx = null;
+      this.gridOverlayEl = null;
+    }
 
     // Scene & bright shadowless concert hall backdrop (aligned with iOS clarity, no dark fog)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x090c14);
+    this.savedBackground = new THREE.Color(0x090c14);
+    this.scene.background = this.savedBackground;
     this.scene.fog = null;
 
     // Camera
@@ -274,19 +356,19 @@ export class PianoSceneManager {
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
 
-    // Lean bright 3-light shadowless rig matching iOS clarity with subtle sculptural contours
-    this.hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x7a7f90, 1.55);
+    // Lean bright 3-light shadowless rig matching iOS clarity with subtle symmetric contours
+    this.hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x7a7f90, 1.62);
     this.hemiLight.matrixAutoUpdate = false;
     this.hemiLight.updateMatrix();
     this.hemiLight.updateMatrixWorld(true);
     this.hemiLight.matrixWorldAutoUpdate = false;
     this.scene.add(this.hemiLight);
 
-    // Warm overhead/front concert key light (also pulses subtly with active note density)
-    this.keyLightBaseIntensity = 2.55;
+    // Warm centered overhead/front concert key light (also pulses subtly with active note density)
+    this.keyLightBaseIntensity = 2.45;
     this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
     this.keyLight = new THREE.DirectionalLight(0xfff4e0, this.keyLightBaseIntensity);
-    this.keyLight.position.set(1.8, 9.2, 6.8);
+    this.keyLight.position.set(0, 9.5, 6.8);
     this.keyLight.castShadow = false;
     this.keyLight.matrixAutoUpdate = false;
     this.keyLight.updateMatrix();
@@ -294,9 +376,9 @@ export class PianoSceneManager {
     this.keyLight.matrixWorldAutoUpdate = false;
     this.scene.add(this.keyLight);
 
-    // Crisp silver-sapphire rim light carving out cheek blocks, fallboard crest & glass hand contours
-    this.rimLight = new THREE.DirectionalLight(0xbcd8ff, 1.45);
-    this.rimLight.position.set(-5.0, 5.6, -7.0);
+    // Subtle centered low rim light carving out fallboard crest & glass hand contours without side glare
+    this.rimLight = new THREE.DirectionalLight(0xc8dcff, 0.45);
+    this.rimLight.position.set(0, 3.2, -9.5);
     this.rimLight.matrixAutoUpdate = false;
     this.rimLight.updateMatrix();
     this.rimLight.updateMatrixWorld(true);
@@ -324,15 +406,20 @@ export class PianoSceneManager {
     // Bind resize observer
     this.resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const w = Math.max(1, Math.floor(entry.contentRect.width));
-        const h = Math.max(1, Math.floor(entry.contentRect.height));
+        const w = Math.floor(entry.contentRect.width);
+        const h = Math.floor(entry.contentRect.height);
+        if ((typeof document !== 'undefined' && document.hidden) || w < 64 || h < 64) {
+          return;
+        }
         this.handleResize(w, h);
       }
     });
     this.resizeObserver.observe(this.container);
 
-    // Bind pointer interactions (piano key play + empty-space orbit + right/middle/Shift/2-finger pan & zoom)
+    // Bind pointer interactions on full-viewport container so unpressed outer keys and empty-space orbit
+    // remain fully interactive even when the dynamic WebGL canvas is cropped to the active region.
     const dom = this.renderer.domElement;
+    const hitEl = this.container;
     this.boundTick = (t) => this.tick(t);
     this.boundPointerDown = (e) => this.handlePointerDown(e);
     this.boundPointerMove = (e) => this.handlePointerMove(e);
@@ -345,10 +432,19 @@ export class PianoSceneManager {
       e.stopPropagation();
     };
     this.boundWindowBlur = () => this.cancelActiveInteractions();
+    this.boundWindowResize = () => {
+      if (this.disposed || (typeof document !== 'undefined' && document.hidden)) return;
+      const w = Math.floor(this.container.clientWidth);
+      const h = Math.floor(this.container.clientHeight);
+      if (w >= 64 && h >= 64) {
+        this.handleResize(w, h);
+      }
+    };
     this.boundVisibilityChange = () => this.handleVisibilityChange();
     this.boundContextLost = (e) => {
       e.preventDefault();
       this.contextLost = true;
+      this.invalidateStaticLayer(true);
       this.cancelScheduledFrame();
       this.setRenderActivity(false);
       this.resetJankWindow();
@@ -363,6 +459,7 @@ export class PianoSceneManager {
     this.boundContextRestored = () => {
       this.contextLost = false;
       this.cameraSettled = false;
+      this.invalidateStaticLayer(true);
       this.forceNextFrame = true;
       this.lastFrameTime = performance.now();
       this.resetJankWindow();
@@ -380,24 +477,27 @@ export class PianoSceneManager {
       dpr: this.lastDpr,
       w: this.lastWidth,
       h: this.lastHeight,
+      partialActive: this.partialActive,
+      subW: this.partialDebug.subW,
+      subH: this.partialDebug.subH,
       programs: this.renderer.info.programs?.length ?? 0,
       textures: this.renderer.info.memory.textures,
       geometries: this.renderer.info.memory.geometries,
       calls: this.renderer.info.render.calls,
     }));
 
-    dom.addEventListener('pointerdown', this.boundPointerDown);
-    dom.addEventListener('pointermove', this.boundPointerMove);
-    dom.addEventListener('pointerup', this.boundPointerUp);
-    dom.addEventListener('pointercancel', this.boundPointerUp);
-    dom.addEventListener('pointerleave', this.boundPointerLeave);
-    dom.addEventListener('wheel', this.boundWheel, { passive: false });
-    dom.addEventListener('dblclick', this.boundDoubleClick);
-    dom.addEventListener('contextmenu', this.boundContextMenu);
-    this.container.addEventListener('contextmenu', this.boundContextMenu);
+    hitEl.addEventListener('pointerdown', this.boundPointerDown);
+    hitEl.addEventListener('pointermove', this.boundPointerMove);
+    hitEl.addEventListener('pointerup', this.boundPointerUp);
+    hitEl.addEventListener('pointercancel', this.boundPointerUp);
+    hitEl.addEventListener('pointerleave', this.boundPointerLeave);
+    hitEl.addEventListener('wheel', this.boundWheel, { passive: false });
+    hitEl.addEventListener('dblclick', this.boundDoubleClick);
+    hitEl.addEventListener('contextmenu', this.boundContextMenu);
     dom.addEventListener('webglcontextlost', this.boundContextLost);
     dom.addEventListener('webglcontextrestored', this.boundContextRestored);
     window.addEventListener('blur', this.boundWindowBlur);
+    window.addEventListener('resize', this.boundWindowResize);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.boundVisibilityChange);
     }
@@ -426,6 +526,17 @@ export class PianoSceneManager {
       this.resetJankWindow();
       this.setRenderActivity(false);
       return;
+    }
+    const w = Math.floor(this.container.clientWidth);
+    const h = Math.floor(this.container.clientHeight);
+    if (
+      w >= 64 &&
+      h >= 64 &&
+      (w !== this.lastWidth ||
+        h !== this.lastHeight ||
+        this.computeTargetDpr(w, h) !== this.lastDpr)
+    ) {
+      this.handleResize(w, h);
     }
     this.lastFrameTime = performance.now();
     this.resetJankWindow();
@@ -533,26 +644,405 @@ export class PianoSceneManager {
   }
 
   private handleResize(width: number, height: number): void {
-    if (this.disposed) return;
+    if (this.disposed || width < 64 || height < 64) return;
     const dpr = this.computeTargetDpr(width, height);
-    if (width === this.lastWidth && height === this.lastHeight && dpr === this.lastDpr) {
+    if (
+      !this.resizeSettling &&
+      width === this.lastWidth &&
+      height === this.lastHeight &&
+      dpr === this.lastDpr
+    ) {
       return;
     }
-    this.lastWidth = width;
-    this.lastHeight = height;
-    this.lastDpr = dpr;
-    this.renderer.setPixelRatio(dpr);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height, false);
-    this.cameraTargetDirty = true;
-    this.cameraSettled = false;
-    this.forceNextFrame = true;
-    this.requestRender();
+
+    // Keep the fixed full-viewport static + dynamic layers CSS-scaled in 1:1 lockstep during drag
+    // (ZERO renderer.setSize() calls while dragging), then commit one native swapchain after 160ms.
+    this.pendingWidth = width;
+    this.pendingHeight = height;
+    this.pendingDpr = dpr;
+    this.resizeSettling = true;
+    if (this.gridOverlayEl) {
+      this.gridOverlayEl.style.display = 'none';
+    }
+    if (this.resizeSettleTimer !== null) {
+      window.clearTimeout(this.resizeSettleTimer);
+    }
+    this.resizeSettleTimer = window.setTimeout(() => {
+      this.resizeSettleTimer = null;
+      this.resizeSettling = false;
+      if (this.disposed) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        return;
+      }
+      const nextW = this.pendingWidth;
+      const nextH = this.pendingHeight;
+      const nextDpr = this.pendingDpr;
+      if (nextW < 64 || nextH < 64) return;
+
+      this.lastWidth = nextW;
+      this.lastHeight = nextH;
+      this.lastDpr = nextDpr;
+      this.invalidateStaticLayer(true);
+      this.camera.aspect = nextW / nextH;
+      this.camera.updateProjectionMatrix();
+
+      const canSnap =
+        Boolean(this.latestSettings) &&
+        this.cameraDragMode === 'none' &&
+        !this.twoFingerGestureActive &&
+        !(this.latestSettings!.mode !== 'sheet' && this.latestSettings!.cameraPreset === 'cinematic');
+      if (canSnap && this.latestSettings) {
+        this.updateCameraTargets(this.latestSettings);
+        this.cameraTargetDirty = false;
+        this.currentCamPos.copy(this.targetCamPos);
+        this.currentLookAt.copy(this.targetLookAt);
+        this.camera.position.copy(this.currentCamPos);
+        this.camera.lookAt(this.currentLookAt);
+        this.cameraSettled = true;
+      } else {
+        this.cameraTargetDirty = true;
+        this.cameraSettled = false;
+      }
+
+      this.renderer.setPixelRatio(nextDpr);
+      this.renderer.setSize(nextW, nextH, false);
+      this.partialDebug.resizes++;
+      // Split the native-4K swapchain commit and static snapshot capture across separate frames.
+      this.deferPartialFrames = 1;
+      this.forceNextFrame = true;
+      this.requestRender();
+    }, 160);
+  }
+
+  private invalidateStaticLayer(exitPartial = false): void {
+    this.staticSnapshotValid = false;
+    this.staticCaptureKey = '';
+    if (exitPartial && this.partialActive) {
+      this.exitPartialDynamicMode();
+    }
+  }
+
+  private exitPartialDynamicMode(): void {
+    if (!this.partialActive) return;
+    this.partialActive = false;
+    this.partialDebug.active = false;
+    this.partialDebug.pixelRatio = 1;
+
+    if (this.staticCanvas) this.staticCanvas.style.display = 'none';
+    this.hideGridOverlay();
+
+    this.scene.background = this.savedBackground;
+    this.renderer.setClearColor(this.savedBackground, 1);
+    this.keyboard.setPartialDynamicMode(false);
+    this.waterfall.setPartialDynamicMode(false, false);
+  }
+
+  private hideGridOverlay(): void {
+    if (this.gridOverlayEl) this.gridOverlayEl.style.display = 'none';
+    for (let i = 0; i < this.lastGridVisibleCount; i++) {
+      this.gridLineEls[i].style.display = 'none';
+    }
+    this.lastGridVisibleCount = 0;
+    if (this.damperLineEl && this.lastDamperLineVisible) {
+      this.damperLineEl.style.display = 'none';
+      this.lastDamperLineVisible = false;
+    }
+  }
+
+  private captureStaticLayer(settings: VisualizerSettings): boolean {
+    if (!this.staticCanvas || !this.staticCtx || this.lastWidth <= 0 || this.lastHeight <= 0) {
+      return false;
+    }
+    const pxW = Math.max(1, Math.round(this.lastWidth * this.lastDpr));
+    const pxH = Math.max(1, Math.round(this.lastHeight * this.lastDpr));
+    if (this.staticCanvas.width !== pxW || this.staticCanvas.height !== pxH) {
+      this.staticCanvas.width = pxW;
+      this.staticCanvas.height = pxH;
+    }
+
+    // WebGL buffer is always full-viewport native DPR — zero setSize() needed for static capture.
+    const wasPartial = this.partialActive;
+    if (wasPartial) {
+      this.keyboard.setPartialDynamicMode(false);
+      this.waterfall.setPartialDynamicMode(false, false);
+    }
+
+    const prevBg = this.scene.background;
+    const prevHandsVisible = this.hands.group.visible;
+    const wf = this.waterfall as unknown as {
+      gridMesh?: THREE.Object3D;
+      barMesh?: THREE.Object3D;
+      tipMesh?: THREE.Object3D;
+      badgeMesh?: THREE.Object3D;
+      sparkMesh?: THREE.Object3D;
+    };
+    const prevGrid = wf.gridMesh?.visible ?? false;
+    const prevBar = wf.barMesh?.visible ?? false;
+    const prevTip = wf.tipMesh?.visible ?? false;
+    const prevBadge = wf.badgeMesh?.visible ?? false;
+    const prevSpark = wf.sparkMesh?.visible ?? false;
+    const prevKeyLight = this.keyLight.intensity;
+
+    this.scene.background = this.savedBackground;
+    this.renderer.setClearColor(this.savedBackground, 1);
+    this.keyLight.intensity = this.keyLightBaseIntensity;
+    this.hands.group.visible = false;
+    if (wf.gridMesh) wf.gridMesh.visible = false;
+    if (wf.barMesh) wf.barMesh.visible = false;
+    if (wf.tipMesh) wf.tipMesh.visible = false;
+    if (wf.badgeMesh) wf.badgeMesh.visible = false;
+    if (wf.sparkMesh) wf.sparkMesh.visible = false;
+    this.keyboard.prepareStaticCapture();
+
+    this.renderer.render(this.scene, this.camera);
+    this.staticCtx.drawImage(this.renderer.domElement, 0, 0, pxW, pxH);
+
+    this.keyboard.restoreAfterStaticCapture();
+    if (wasPartial) {
+      this.keyboard.setPartialDynamicMode(true);
+      this.waterfall.setPartialDynamicMode(true, true);
+    }
+    this.hands.group.visible = prevHandsVisible;
+    if (wf.gridMesh) wf.gridMesh.visible = prevGrid;
+    if (wf.barMesh) wf.barMesh.visible = prevBar;
+    if (wf.tipMesh) wf.tipMesh.visible = prevTip;
+    if (wf.badgeMesh) wf.badgeMesh.visible = prevBadge;
+    if (wf.sparkMesh) wf.sparkMesh.visible = prevSpark;
+    this.keyLight.intensity = prevKeyLight;
+    this.scene.background = prevBg;
+
+    this.staticSnapshotValid = true;
+    this.staticCaptureKey = `${this.currentTheme}|${settings.mode}|${settings.keyLabelMode}|${settings.showPedal ? 1 : 0}|${this.lastWidth}x${this.lastHeight}@${this.lastDpr.toFixed(3)}|${this.camera.position.x.toFixed(3)},${this.camera.position.y.toFixed(3)},${this.camera.position.z.toFixed(3)}`;
+    this.partialDebug.captures++;
+    return true;
+  }
+
+  private updatePartialDynamicFrame(
+    settings: VisualizerSettings,
+    isPlaying: boolean,
+  ): void {
+    if (!this.staticCanvas || !this.staticCtx) {
+      if (this.partialActive) {
+        this.exitPartialDynamicMode();
+      }
+      return;
+    }
+    const wfInfo = this.waterfall.getPartialDynamicInfo();
+    const wfSettled =
+      settings.mode === 'sheet' ? !wfInfo.visible : wfInfo.visibilityAlpha >= 0.995;
+
+    // While resizing, keep existing partial layers alive so static + dynamic CSS-scale together at 165 FPS.
+    if (this.resizeSettling) {
+      if (this.partialActive) {
+        this.keyLight.intensity = this.keyLightBaseIntensity;
+        let dragMinX = Infinity;
+        let dragMaxX = -Infinity;
+        if (settings.showHands || settings.noteBadgeMode !== 'none') {
+          const rigs = [this.hands.leftRig, this.hands.rightRig];
+          for (let i = 0; i < rigs.length; i++) {
+            const rig = rigs[i];
+            if (!rig || !rig.root?.visible) continue;
+            if (settings.showHands && rig.loaded && rig.palmGroup.visible) {
+              const px = rig.palmGroup.position.x;
+              if (px - 1.45 < dragMinX) dragMinX = px - 1.45;
+              if (px + 1.45 > dragMaxX) dragMaxX = px + 1.45;
+            }
+          }
+        }
+        if (wfInfo.visible && wfInfo.maxX >= wfInfo.minX && wfInfo.maxDist > 0) {
+          if (wfInfo.minX < dragMinX) dragMinX = wfInfo.minX;
+          if (wfInfo.maxX > dragMaxX) dragMaxX = wfInfo.maxX;
+        }
+        this.keyboard.syncPartialDynamicBuffers(dragMinX, dragMaxX);
+      }
+      return;
+    }
+
+    const canPartial =
+      !this.disposed &&
+      !this.contextLost &&
+      isPlaying &&
+      this.cameraSettled &&
+      this.cameraDragMode === 'none' &&
+      !this.twoFingerGestureActive &&
+      !(settings.mode !== 'sheet' && settings.cameraPreset === 'cinematic') &&
+      this.lastWidth >= 256 &&
+      this.lastHeight >= 160 &&
+      wfSettled &&
+      this.warmingHands.length === 0;
+
+    if (!canPartial) {
+      if (this.partialActive) {
+        this.exitPartialDynamicMode();
+      }
+      return;
+    }
+    if (this.deferPartialFrames > 0) {
+      this.deferPartialFrames--;
+      return;
+    }
+    if (!this.partialActive && performance.now() < this.partialReenterCooldownUntil) {
+      return;
+    }
+
+    const desiredKey = `${this.currentTheme}|${settings.mode}|${settings.keyLabelMode}|${settings.showPedal ? 1 : 0}|${this.lastWidth}x${this.lastHeight}@${this.lastDpr.toFixed(3)}|${this.camera.position.x.toFixed(3)},${this.camera.position.y.toFixed(3)},${this.camera.position.z.toFixed(3)}`;
+    if (!this.staticSnapshotValid || this.staticCaptureKey !== desiredKey) {
+      if (!this.captureStaticLayer(settings)) return;
+    }
+
+    const fullW = this.lastWidth;
+    const fullH = this.lastHeight;
+    let worldMinX = Infinity;
+    let worldMaxX = -Infinity;
+
+    // 1. Both articulated translucent hands (when shown or floating badges are active)
+    const needsHands = settings.showHands || settings.noteBadgeMode !== 'none';
+    if (needsHands) {
+      const rigs = [this.hands.leftRig, this.hands.rightRig];
+      for (let i = 0; i < rigs.length; i++) {
+        const rig = rigs[i];
+        if (!rig || !rig.root?.visible) continue;
+        if (settings.showHands && rig.loaded && rig.palmGroup.visible) {
+          const px = rig.palmGroup.position.x;
+          if (px - 1.45 < worldMinX) worldMinX = px - 1.45;
+          if (px + 1.45 > worldMaxX) worldMaxX = px + 1.45;
+        } else {
+          for (let f = 0; f < 5; f++) {
+            if (rig.badgeVisible[f] && rig.badgeOpacity[f] > 0.015) {
+              const bx = rig.badgeX[f];
+              if (bx - 0.5 < worldMinX) worldMinX = bx - 0.5;
+              if (bx + 0.5 > worldMaxX) worldMaxX = bx + 0.5;
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Waterfall active notes/badges/sparks
+    if (wfInfo.visible && wfInfo.maxX >= wfInfo.minX && wfInfo.maxDist > 0) {
+      if (wfInfo.minX < worldMinX) worldMinX = wfInfo.minX;
+      if (wfInfo.maxX > worldMaxX) worldMaxX = wfInfo.maxX;
+    }
+
+    // 3. Enter partial mode with zero WebGL buffer resize or CSS transform shifting.
+    if (!this.partialActive) {
+      this.partialActive = true;
+      this.keyboard.setPartialDynamicMode(true);
+      this.waterfall.setPartialDynamicMode(true, true);
+      if (this.staticCanvas) this.staticCanvas.style.display = 'block';
+      this.scene.background = null;
+      this.renderer.setClearColor(0x000000, 0);
+    }
+    if (this.gridOverlayEl && this.gridOverlayEl.style.display !== 'block') {
+      this.gridOverlayEl.style.display = 'block';
+    }
+    // Keep steady key light in partial mode so dynamic pressed keys match static resting keys seamlessly.
+    this.keyLight.intensity = this.keyLightBaseIntensity;
+
+    const kbBounds = this.keyboard.syncPartialDynamicBuffers(worldMinX, worldMaxX);
+    this.drawPartialOverlayDom(wfInfo, kbBounds.damperActive);
+
+    this.partialDebug.active = true;
+    this.partialDebug.fullW = fullW;
+    this.partialDebug.fullH = fullH;
+    this.partialDebug.subX = 0;
+    this.partialDebug.subY = 0;
+    this.partialDebug.subW = fullW;
+    this.partialDebug.subH = fullH;
+    this.partialDebug.pixelRatio = 1;
+  }
+
+  private drawPartialOverlayDom(
+    wfInfo: ReturnType<WaterfallNotes3D['getPartialDynamicInfo']>,
+    damperActive: boolean,
+  ): void {
+    const host = this.gridOverlayEl;
+    if (!host) return;
+
+    const fullW = this.lastWidth;
+    const fullH = this.lastHeight;
+    const halfW = (KEYBOARD_TOTAL_WIDTH + 0.3) * 0.5;
+    const vA = this.tmpProjVec;
+    const vB = this.tmpProjVecB;
+    let used = 0;
+
+    if (wfInfo.visible && wfInfo.gridLineCount > 0) {
+      const isLight = wfInfo.theme === 'light';
+      const beatCol = isLight ? 'rgba(181,196,216,0.65)' : 'rgba(104,120,148,0.22)';
+      const measCol = isLight ? 'rgba(128,148,176,0.62)' : 'rgba(254,243,199,0.40)';
+      const mat = wfInfo.runwayMatrixWorld;
+
+      const themeChanged = this.lastGridTheme !== wfInfo.theme;
+      this.lastGridTheme = wfInfo.theme;
+
+      for (let i = 0; i < wfInfo.gridLineCount; i++) {
+        const z = -wfInfo.gridLineDists[i];
+        const isMeas = wfInfo.gridLineIsMeasure[i] !== 0;
+        const yOff = isMeas ? 0.004 : 0.002;
+        vA.set(-halfW, yOff, z).applyMatrix4(mat).project(this.camera);
+        vB.set(halfW, yOff, z).applyMatrix4(mat).project(this.camera);
+        const y0 = (-vA.y * 0.5 + 0.5) * fullH;
+        if (y0 < -4 || y0 > fullH + 4) continue;
+        const x0 = Math.max(0, (vA.x * 0.5 + 0.5) * fullW);
+        const x1 = Math.min(fullW, (vB.x * 0.5 + 0.5) * fullW);
+        const w = Math.max(0, x1 - x0);
+        if (w < 1) continue;
+
+        let el = this.gridLineEls[used];
+        if (!el) {
+          el = document.createElement('div');
+          el.style.cssText =
+            'position:absolute;top:0;left:0;width:1px;height:1px;transform-origin:0 0;will-change:transform;pointer-events:none;';
+          host.appendChild(el);
+          this.gridLineEls.push(el);
+          this.gridLineIsMeas.push(!isMeas);
+        }
+        if (themeChanged || this.gridLineIsMeas[used] !== isMeas) {
+          this.gridLineIsMeas[used] = isMeas;
+          el.style.height = isMeas ? '1.5px' : '1px';
+          el.style.background = isMeas ? measCol : beatCol;
+        }
+        el.style.display = 'block';
+        // Pure compositor transform (scaleX + translate3d) — zero Blink Layout per frame!
+        el.style.transform = `translate3d(${x0.toFixed(1)}px,${y0.toFixed(2)}px,0) scaleX(${w.toFixed(1)})`;
+        used++;
+      }
+    }
+
+    for (let i = used; i < this.lastGridVisibleCount; i++) {
+      this.gridLineEls[i].style.display = 'none';
+    }
+    this.lastGridVisibleCount = used;
+
+    if (damperActive) {
+      const lift = this.keyboard.getDamperLift();
+      const y = WHITE_KEY_TOP_Y + 0.058 + lift * 0.045;
+      const z = KEY_BACK_Z + 0.002;
+      const dHalfW = KEYBOARD_TOTAL_WIDTH * 0.5 + 0.02;
+      vA.set(-dHalfW, y, z).project(this.camera);
+      vB.set(dHalfW, y, z).project(this.camera);
+      const x0 = Math.max(0, (vA.x * 0.5 + 0.5) * fullW);
+      const x1 = Math.min(fullW, (vB.x * 0.5 + 0.5) * fullW);
+      const y0 = (-vA.y * 0.5 + 0.5) * fullH;
+      const w = Math.max(0, x1 - x0);
+      if (!this.damperLineEl) {
+        this.damperLineEl = document.createElement('div');
+        this.damperLineEl.style.cssText =
+          'position:absolute;top:0;left:0;width:1px;height:1.5px;transform-origin:0 0;background:#fde68a;pointer-events:none;will-change:transform,opacity;';
+        host.appendChild(this.damperLineEl);
+      }
+      this.damperLineEl.style.display = 'block';
+      this.damperLineEl.style.opacity = Math.min(0.85, lift * 0.85).toFixed(3);
+      this.damperLineEl.style.transform = `translate3d(${x0.toFixed(1)}px,${y0.toFixed(2)}px,0) scaleX(${w.toFixed(1)})`;
+      this.lastDamperLineVisible = true;
+    } else if (this.damperLineEl && this.lastDamperLineVisible) {
+      this.damperLineEl.style.display = 'none';
+      this.lastDamperLineVisible = false;
+    }
   }
 
   private hitTestPointer(e: MouseEvent | PointerEvent): { midi: number; velocity: number } | null {
-    const rect = this.renderer.domElement.getBoundingClientRect();
+    const rect = this.container.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
 
     const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -581,6 +1071,8 @@ export class PianoSceneManager {
   }
 
   private markCameraAdjustedDirty(): void {
+    this.invalidateStaticLayer(true);
+    this.partialReenterCooldownUntil = performance.now() + 350;
     this.cameraTargetDirty = true;
     this.cameraSettled = false;
     this.notifyCameraAdjusted();
@@ -588,6 +1080,8 @@ export class PianoSceneManager {
   }
 
   public resetUserCamera(): void {
+    this.invalidateStaticLayer(true);
+    this.partialReenterCooldownUntil = performance.now() + 350;
     this.targetUserZoom = 1.0;
     this.targetUserPanX = 0;
     this.targetUserPanZ = 0;
@@ -608,33 +1102,36 @@ export class PianoSceneManager {
     if (theme === this.currentTheme) return;
     this.currentTheme = theme;
 
-    const bg = this.scene.background as THREE.Color;
+    // Exit partial mode first so scene.background is restored before updating color.
+    this.invalidateStaticLayer(true);
+    const bg = this.savedBackground;
+    this.scene.background = bg;
 
     if (theme === 'light') {
       bg.setHex(0xe6eaf2);
       this.hemiLight.color.setHex(0xffffff);
       this.hemiLight.groundColor.setHex(0xdbe2ec);
-      this.hemiLight.intensity = 1.52;
+      this.hemiLight.intensity = 1.56;
       this.keyLight.color.setHex(0xfff9ee);
-      this.keyLightBaseIntensity = 2.35;
+      this.keyLightBaseIntensity = 2.25;
       this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
       this.keyLight.intensity = this.keyLightBaseIntensity;
       this.lastFlushedKeyLightIntensity = this.keyLightBaseIntensity;
       this.rimLight.color.setHex(0xe0edff);
-      this.rimLight.intensity = 1.25;
+      this.rimLight.intensity = 0.38;
       this.renderer.toneMappingExposure = 1.12;
     } else {
       bg.setHex(0x090c14);
       this.hemiLight.color.setHex(0xeef5ff);
       this.hemiLight.groundColor.setHex(0x7a7f90);
-      this.hemiLight.intensity = 1.55;
+      this.hemiLight.intensity = 1.62;
       this.keyLight.color.setHex(0xfff4e0);
-      this.keyLightBaseIntensity = 2.55;
+      this.keyLightBaseIntensity = 2.45;
       this.smoothedKeyLightIntensity = this.keyLightBaseIntensity;
       this.keyLight.intensity = this.keyLightBaseIntensity;
       this.lastFlushedKeyLightIntensity = this.keyLightBaseIntensity;
-      this.rimLight.color.setHex(0xbcd8ff);
-      this.rimLight.intensity = 1.45;
+      this.rimLight.color.setHex(0xc8dcff);
+      this.rimLight.intensity = 0.45;
       this.renderer.toneMappingExposure = 1.22;
     }
 
@@ -691,7 +1188,7 @@ export class PianoSceneManager {
     this.lastPinchDist = 0;
     this.cameraDragMode = 'none';
     this.cameraDragPointerId = null;
-    this.renderer.domElement.style.cursor = 'pointer';
+    this.container.style.cursor = 'pointer';
     this.activePointers.forEach((midi) => {
       this.callbacks.onUserNoteOff?.(midi);
     });
@@ -736,13 +1233,13 @@ export class PianoSceneManager {
         this.activePointers.clear();
         this.cameraDragMode = 'none';
         this.cameraDragPointerId = null;
-        this.renderer.domElement.style.cursor = 'pointer';
+        this.container.style.cursor = 'pointer';
         this.twoFingerGestureActive = true;
         if (this.touchPoints.size === 2) {
           this.initPinchFromTouchPoints();
         }
         try {
-          this.renderer.domElement.setPointerCapture(e.pointerId);
+          this.container.setPointerCapture(e.pointerId);
         } catch {
           // ignore
         }
@@ -764,9 +1261,9 @@ export class PianoSceneManager {
       this.cameraDragPointerId = e.pointerId;
       this.lastDragX = e.clientX;
       this.lastDragY = e.clientY;
-      this.renderer.domElement.style.cursor = 'grabbing';
+      this.container.style.cursor = 'grabbing';
       try {
-        this.renderer.domElement.setPointerCapture(e.pointerId);
+        this.container.setPointerCapture(e.pointerId);
       } catch {
         // ignore
       }
@@ -779,7 +1276,7 @@ export class PianoSceneManager {
     const hit = this.hitTestPointer(e);
     if (hit) {
       try {
-        this.renderer.domElement.setPointerCapture(e.pointerId);
+        this.container.setPointerCapture(e.pointerId);
       } catch {
         // ignore if capture unsupported
       }
@@ -794,9 +1291,9 @@ export class PianoSceneManager {
     this.cameraDragPointerId = e.pointerId;
     this.lastDragX = e.clientX;
     this.lastDragY = e.clientY;
-    this.renderer.domElement.style.cursor = 'grabbing';
+    this.container.style.cursor = 'grabbing';
     try {
-      this.renderer.domElement.setPointerCapture(e.pointerId);
+      this.container.setPointerCapture(e.pointerId);
     } catch {
       // ignore
     }
@@ -882,7 +1379,7 @@ export class PianoSceneManager {
     if (this.cameraDragPointerId === e.pointerId) return;
     if (e.pointerType === 'touch' && this.touchPoints.has(e.pointerId)) return;
     try {
-      if (this.renderer.domElement.hasPointerCapture(e.pointerId)) return;
+      if (this.container.hasPointerCapture(e.pointerId)) return;
     } catch {
       // ignore
     }
@@ -905,7 +1402,7 @@ export class PianoSceneManager {
     if (e.pointerId === this.cameraDragPointerId) {
       this.cameraDragMode = 'none';
       this.cameraDragPointerId = null;
-      this.renderer.domElement.style.cursor = 'pointer';
+      this.container.style.cursor = 'pointer';
     }
 
     const prevMidi = this.activePointers.get(e.pointerId);
@@ -915,8 +1412,8 @@ export class PianoSceneManager {
       this.requestRender();
     }
     try {
-      if (this.renderer.domElement.hasPointerCapture(e.pointerId)) {
-        this.renderer.domElement.releasePointerCapture(e.pointerId);
+      if (this.container.hasPointerCapture(e.pointerId)) {
+        this.container.releasePointerCapture(e.pointerId);
       }
     } catch {
       // ignore
@@ -1088,7 +1585,7 @@ export class PianoSceneManager {
       const bounds = getSongMidiBounds(song.notes);
       this.songCenterX = bounds.centerX;
       this.songSpanWidth = bounds.width;
-      this.keyLight.position.x = this.songCenterX + 1.8;
+      this.keyLight.position.x = 0;
       this.keyLight.updateMatrix();
       this.keyLight.updateMatrixWorld(true);
       this.cameraTargetDirty = true;
@@ -1208,28 +1705,28 @@ export class PianoSceneManager {
       // 3. Smart smooth camera framing lerp + damped user offsets (skip when settled)
       const userRate = 1 - Math.exp(-dt / 0.09);
       let userMoving = false;
-      if (Math.abs(this.targetUserZoom - this.currentUserZoom) > 1e-4) {
+      if (Math.abs(this.targetUserZoom - this.currentUserZoom) > 5e-4) {
         this.currentUserZoom += (this.targetUserZoom - this.currentUserZoom) * userRate;
         userMoving = true;
       } else if (this.currentUserZoom !== this.targetUserZoom) {
         this.currentUserZoom = this.targetUserZoom;
         userMoving = true;
       }
-      if (Math.abs(this.targetUserPanX - this.currentUserPanX) > 1e-4) {
+      if (Math.abs(this.targetUserPanX - this.currentUserPanX) > 5e-4) {
         this.currentUserPanX += (this.targetUserPanX - this.currentUserPanX) * userRate;
         userMoving = true;
       } else if (this.currentUserPanX !== this.targetUserPanX) {
         this.currentUserPanX = this.targetUserPanX;
         userMoving = true;
       }
-      if (Math.abs(this.targetUserPanZ - this.currentUserPanZ) > 1e-4) {
+      if (Math.abs(this.targetUserPanZ - this.currentUserPanZ) > 5e-4) {
         this.currentUserPanZ += (this.targetUserPanZ - this.currentUserPanZ) * userRate;
         userMoving = true;
       } else if (this.currentUserPanZ !== this.targetUserPanZ) {
         this.currentUserPanZ = this.targetUserPanZ;
         userMoving = true;
       }
-      if (Math.abs(this.targetUserPitchDelta - this.currentUserPitchDelta) > 1e-4) {
+      if (Math.abs(this.targetUserPitchDelta - this.currentUserPitchDelta) > 5e-4) {
         this.currentUserPitchDelta +=
           (this.targetUserPitchDelta - this.currentUserPitchDelta) * userRate;
         userMoving = true;
@@ -1237,7 +1734,7 @@ export class PianoSceneManager {
         this.currentUserPitchDelta = this.targetUserPitchDelta;
         userMoving = true;
       }
-      if (Math.abs(this.targetUserYawDelta - this.currentUserYawDelta) > 1e-4) {
+      if (Math.abs(this.targetUserYawDelta - this.currentUserYawDelta) > 5e-4) {
         this.currentUserYawDelta +=
           (this.targetUserYawDelta - this.currentUserYawDelta) * userRate;
         userMoving = true;
@@ -1271,8 +1768,8 @@ export class PianoSceneManager {
         if (
           !cinematicDriftActive &&
           !userMoving &&
-          this.currentCamPos.distanceToSquared(this.targetCamPos) < 1e-7 &&
-          this.currentLookAt.distanceToSquared(this.targetLookAt) < 1e-7
+          this.currentCamPos.distanceToSquared(this.targetCamPos) < 1e-5 &&
+          this.currentLookAt.distanceToSquared(this.targetLookAt) < 1e-5
         ) {
           this.currentCamPos.copy(this.targetCamPos);
           this.currentLookAt.copy(this.targetLookAt);
@@ -1325,6 +1822,9 @@ export class PianoSceneManager {
     }
 
     if (this.warmingHands.length) this.finishHandWarmup();
+    if (this.latestSettings) {
+      this.updatePartialDynamicFrame(this.latestSettings, isPlaying);
+    }
     this.renderer.render(this.scene, this.camera);
 
     if (keepAlive || this.needsRender) {
@@ -1360,21 +1860,26 @@ export class PianoSceneManager {
     this.cancelScheduledFrame();
     this.setRenderActivity(false);
 
+    if (this.resizeSettleTimer !== null) {
+      window.clearTimeout(this.resizeSettleTimer);
+      this.resizeSettleTimer = null;
+    }
     this.resizeObserver.disconnect();
 
     const dom = this.renderer.domElement;
-    dom.removeEventListener('pointerdown', this.boundPointerDown);
-    dom.removeEventListener('pointermove', this.boundPointerMove);
-    dom.removeEventListener('pointerup', this.boundPointerUp);
-    dom.removeEventListener('pointercancel', this.boundPointerUp);
-    dom.removeEventListener('pointerleave', this.boundPointerLeave);
-    dom.removeEventListener('wheel', this.boundWheel);
-    dom.removeEventListener('dblclick', this.boundDoubleClick);
-    dom.removeEventListener('contextmenu', this.boundContextMenu);
-    this.container.removeEventListener('contextmenu', this.boundContextMenu);
+    const hitEl = this.container;
+    hitEl.removeEventListener('pointerdown', this.boundPointerDown);
+    hitEl.removeEventListener('pointermove', this.boundPointerMove);
+    hitEl.removeEventListener('pointerup', this.boundPointerUp);
+    hitEl.removeEventListener('pointercancel', this.boundPointerUp);
+    hitEl.removeEventListener('pointerleave', this.boundPointerLeave);
+    hitEl.removeEventListener('wheel', this.boundWheel);
+    hitEl.removeEventListener('dblclick', this.boundDoubleClick);
+    hitEl.removeEventListener('contextmenu', this.boundContextMenu);
     dom.removeEventListener('webglcontextlost', this.boundContextLost);
     dom.removeEventListener('webglcontextrestored', this.boundContextRestored);
     window.removeEventListener('blur', this.boundWindowBlur);
+    window.removeEventListener('resize', this.boundWindowResize);
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.boundVisibilityChange);
     }
@@ -1405,5 +1910,18 @@ export class PianoSceneManager {
     if (dom.parentElement === this.container) {
       this.container.removeChild(dom);
     }
+    if (this.staticCanvas) {
+      this.staticCanvas.width = 0;
+      this.staticCanvas.height = 0;
+      if (this.staticCanvas.parentElement === this.container) {
+        this.container.removeChild(this.staticCanvas);
+      }
+    }
+    if (this.gridOverlayEl && this.gridOverlayEl.parentElement === this.container) {
+      this.container.removeChild(this.gridOverlayEl);
+    }
+    this.gridLineEls.length = 0;
+    this.gridLineIsMeas.length = 0;
+    this.damperLineEl = null;
   }
 }

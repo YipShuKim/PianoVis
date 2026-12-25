@@ -45,6 +45,10 @@ final class ICloudSyncManagerTests: XCTestCase {
             "pianovis-full.sqlite"
         )
         XCTAssertEqual(
+            ICloudSyncManager.logicalFileNameFromICloudStub(".my-library.pianodb.icloud"),
+            "my-library.pianodb"
+        )
+        XCTAssertEqual(
             ICloudSyncManager.logicalFileNameFromICloudStub(".abc.pvmidi.json.icloud"),
             "abc.pvmidi.json"
         )
@@ -75,7 +79,8 @@ final class ICloudSyncManagerTests: XCTestCase {
         XCTAssertFalse(ICloudSyncManager.shouldSkipDroppedFileName("pianovis-full.sqlite"))
         XCTAssertFalse(ICloudSyncManager.shouldSkipDroppedFileName("my-song.mid"))
         XCTAssertFalse(ICloudSyncManager.shouldSkipDroppedFileName("chopin-nocturne.midi"))
-        XCTAssertFalse(ICloudSyncManager.shouldSkipDroppedFileName("custom-pack.pvlib"))
+        XCTAssertFalse(ICloudSyncManager.shouldSkipDroppedFileName("custom-pack.pianodb"))
+        XCTAssertFalse(ICloudSyncManager.shouldSkipDroppedFileName("pianovis-library-v2026.12.25.8.pianodb"))
     }
 
     // MARK: - 4. CloudLibraryState JSON Codable Round-Trip

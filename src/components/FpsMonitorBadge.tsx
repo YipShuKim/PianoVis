@@ -393,6 +393,9 @@ const FpsMonitorBadgeInner: React.FC = () => {
     let lastEmitTs = lastTs;
     let lastHitchTs = -Infinity;
     let isIdle = false;
+    let warmupSkipFrames = 0;
+    let warmupUntilTs = 0;
+    let blurredAt = 0;
 
     let lastMeasuredFps = INITIAL_FPS;
     let lastFps = INITIAL_FPS;
@@ -503,13 +506,14 @@ const FpsMonitorBadgeInner: React.FC = () => {
       }
     };
 
-    const startLoop = () => {
+    const startLoop = (skipFrames = 1) => {
       if (typeof document !== 'undefined') {
         activityState.documentHidden = document.hidden;
       }
       if (!shouldRunFpsMonitorLoop(activityState)) return;
       if (rafRef.current !== null) return;
       isIdle = false;
+      warmupSkipFrames = skipFrames;
       resetShortWindowOnResume(telemetry);
       lastHitchTs = -Infinity;
       lastTs = performance.now();
@@ -527,6 +531,32 @@ const FpsMonitorBadgeInner: React.FC = () => {
         activityState.documentHidden = document.hidden;
       }
       if (!shouldRunFpsMonitorLoop(activityState)) return;
+
+      if (warmupSkipFrames > 0 || (warmupUntilTs > 0 && now < warmupUntilTs)) {
+        if (warmupSkipFrames > 0) warmupSkipFrames--;
+        lastTs = now;
+        lastRawTs = now;
+        lastEmitTs = now;
+        rafRef.current = window.requestAnimationFrame(tick);
+        return;
+      }
+      if (warmupUntilTs > 0) {
+        warmupUntilTs = 0;
+        lastTs = now;
+        lastRawTs = now;
+        lastEmitTs = now;
+        rafRef.current = window.requestAnimationFrame(tick);
+        return;
+      }
+
+      if (now - lastTs >= 300) {
+        lastTs = now;
+        lastRawTs = now;
+        warmupUntilTs = now + 200;
+        warmupSkipFrames = 1;
+        rafRef.current = window.requestAnimationFrame(tick);
+        return;
+      }
 
       const rawDt = now - lastRawTs;
       lastRawTs = now;
@@ -613,7 +643,32 @@ const FpsMonitorBadgeInner: React.FC = () => {
       if (action === 'stop') {
         cancelFrame();
       } else if (action === 'start') {
-        startLoop();
+        resetAllFpsTelemetry(telemetry);
+        warmupUntilTs = performance.now() + 250;
+        startLoop(2);
+      }
+    };
+
+    const handleWindowBlur = () => {
+      blurredAt = performance.now();
+    };
+
+    const handleWindowFocus = () => {
+      const now = performance.now();
+      if (blurredAt > 0 && now - blurredAt >= 250 && shouldRunFpsMonitorLoop(activityState)) {
+        blurredAt = 0;
+        resetAllFpsTelemetry(telemetry);
+        warmupUntilTs = now + 250;
+        warmupSkipFrames = 2;
+        lastHitchTs = -Infinity;
+        lastTs = now;
+        lastRawTs = now;
+        lastEmitTs = now;
+        if (openRef.current) {
+          refreshPopover();
+        }
+      } else {
+        blurredAt = 0;
       }
     };
 
@@ -656,12 +711,14 @@ const FpsMonitorBadgeInner: React.FC = () => {
     }
 
     window.addEventListener('pianovis:render-activity', handleRenderActivity);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange);
     }
 
     if (shouldRunFpsMonitorLoop(activityState)) {
-      startLoop();
+      startLoop(0);
     } else if (!activityState.renderActive) {
       showIdleState();
     }
@@ -676,6 +733,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
         badgeEl.removeEventListener('blur', handleTooltipHide);
       }
       window.removeEventListener('pianovis:render-activity', handleRenderActivity);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
       }

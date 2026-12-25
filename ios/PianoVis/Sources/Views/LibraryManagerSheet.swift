@@ -13,7 +13,6 @@ struct LibraryManagerSheet: View {
 
     @ObservedObject var appVM: AppViewModel
 
-    @State private var urlInput: String = ""
     @State private var selectedMode: LibraryImportMode = .auto
     @State private var showLibraryFileImporter = false
     @State private var showMidiImporter = false
@@ -35,10 +34,11 @@ struct LibraryManagerSheet: View {
         if let exported = UTType("com.ypw.pianovis.library") {
             types.append(exported)
         }
-        if let byExtension = UTType(filenameExtension: "pvlib"), !types.contains(byExtension) {
+        if let byExtension = UTType(filenameExtension: "pianodb"), !types.contains(byExtension) {
             types.append(byExtension)
         }
         types.append(UTType.database)
+        // Keep UTType.data as fallback for cross-app files without an indexed UTI.
         types.append(UTType.data)
         return types
     }
@@ -124,7 +124,7 @@ struct LibraryManagerSheet: View {
             titleVisibility: .visible
         ) {
             Button(
-                isEnglish ? "Reset to 986 Built-in Pieces" : "恢复为内置 986 首曲库",
+                isEnglish ? "Reset to Built-in Library" : "恢复内置曲库",
                 role: .destructive
             ) {
                 HapticsManager.selection()
@@ -134,8 +134,8 @@ struct LibraryManagerSheet: View {
         } message: {
             Text(
                 isEnglish
-                    ? "The active external library pack will be cleared and switched back to the built-in 986 pieces. Your preferences, play counts, and locally imported MIDI files will be preserved."
-                    : "将清除当前外部曲库并切回应用内置的 986 首曲目。您的界面设置、播放计数以及本地导入的 MIDI 曲目均会保留。"
+                    ? "The active external library pack will be cleared and switched back to the built-in library. Your preferences, play counts, and locally imported MIDI files will be preserved."
+                    : "将清除当前外部曲库并切回应用内置曲库。您的界面设置、播放计数以及本地导入的 MIDI 曲目均会保留。"
             )
         }
     }
@@ -256,12 +256,12 @@ struct LibraryManagerSheet: View {
                         ProgressView()
                             .scaleEffect(0.75)
                             .tint(theme.goldBright)
-                        Text(isEnglish ? "Preparing SQLite File…" : "正在准备曲库文件…")
+                        Text(isEnglish ? "Preparing Library File…" : "正在准备曲库文件…")
                             .font(.system(size: 12.5, weight: .semibold))
                     } else {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 13, weight: .semibold))
-                        Text(isEnglish ? "Export Current Library (.sqlite)" : "导出当前曲库（.sqlite）")
+                        Text(isEnglish ? "Export Current Library (.pianodb)" : "导出当前曲库（.pianodb）")
                             .font(.system(size: 12.5, weight: .semibold))
                     }
                     Spacer()
@@ -592,15 +592,7 @@ struct LibraryManagerSheet: View {
     // MARK: - Section 2: Import External Library
 
     private var importLibrarySection: some View {
-        let pendingRaw = appVM.pendingImportURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let trimmedURL = urlInput.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        return sectionCard(title: isEnglish ? "Import External Library" : "导入外部曲库") {
-            if !pendingRaw.isEmpty {
-                pendingURLConfirmationCard(pendingRaw)
-                Divider().overlay(theme.borderSubtle)
-            }
-
+        sectionCard(title: isEnglish ? "Import External Library" : "导入外部曲库") {
             VStack(alignment: .leading, spacing: 8) {
                 Text(isEnglish ? "Import Mode" : "导入模式")
                     .font(.system(size: 12.5, weight: .semibold))
@@ -628,7 +620,7 @@ struct LibraryManagerSheet: View {
                 HStack(spacing: 8) {
                     Image(systemName: "doc.badge.plus")
                         .font(.system(size: 14, weight: .semibold))
-                    Text(isEnglish ? "Import Local Library (.sqlite)" : "选择本地曲库文件（.sqlite）")
+                    Text(isEnglish ? "Import Local Library (.pianodb / .sqlite)" : "选择本地曲库文件（.pianodb / .sqlite）")
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -668,99 +660,14 @@ struct LibraryManagerSheet: View {
                 }
             }
 
-            Divider().overlay(theme.borderSubtle)
-
-            VStack(alignment: .leading, spacing: 9) {
-                Text(isEnglish ? "Import from URL" : "通过链接下载导入")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundColor(theme.textPrimary)
-
-                HStack(spacing: 8) {
-                    Image(systemName: "link")
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundColor(theme.gold)
-
-                    TextField("https://example.com/library.sqlite", text: $urlInput)
-                        .font(PianoFont.mono(12, weight: .regular))
-                        .foregroundColor(theme.textPrimary)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .disabled(appVM.isImportingLibrary)
-
-                    if !urlInput.isEmpty && !appVM.isImportingLibrary {
-                        Button {
-                            urlInput = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 14))
-                                .foregroundColor(theme.textMuted)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(isEnglish ? "Clear URL" : "清空链接")
-                    }
-
-                    Button {
-                        HapticsManager.selection()
-                        if let pasted = UIPasteboard.general.string {
-                            urlInput = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
-                        }
-                    } label: {
-                        Text(isEnglish ? "Paste" : "粘贴")
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundColor(theme.goldBright)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .background(Capsule().fill(theme.goldSoft))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(appVM.isImportingLibrary)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(theme.isDark ? Color.black.opacity(0.32) : Color.black.opacity(0.045))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(theme.borderHairline, lineWidth: 0.9)
-                )
-
-                Button {
-                    HapticsManager.selection()
-                    appVM.importLibraryFromURL(trimmedURL, mode: selectedMode)
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.down.circle.fill")
-                            .font(.system(size: 13.5, weight: .semibold))
-                        Text(isEnglish ? "Download & Import" : "下载并导入")
-                            .font(.system(size: 13, weight: .bold))
-                    }
-                    .foregroundColor(trimmedURL.isEmpty || appVM.isImportingLibrary ? theme.textMuted : Color(hex: 0x0A0C12))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 38)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(
-                                trimmedURL.isEmpty || appVM.isImportingLibrary
-                                    ? AnyShapeStyle(theme.surfaceHover)
-                                    : AnyShapeStyle(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            )
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(trimmedURL.isEmpty || appVM.isImportingLibrary)
-
-                if appVM.isImportingLibrary {
-                    importProgressView
-                }
+            if appVM.isImportingLibrary {
+                importProgressView
             }
 
             Text(
                 isEnglish
-                    ? "Supports standard SQLite library files (.sqlite; compatible with .pvlib / .db) and manifest JSON links. Network requests are sent only when you tap Download & Import or confirm an incoming link. Merging deduplicates automatically by song ID and content hash."
-                    : "支持标准 SQLite 曲库文件（.sqlite，兼容 .pvlib / .db 后缀）与清单 JSON 链接。应用仅在您点击「下载并导入」或确认外部链接时发起单次请求；合并模式会按曲目编号与内容摘要自动去重，不产生重复数据。"
+                    ? "Uses the dedicated .pianodb format (standard SQLite 3 single file; compatible with .sqlite / .db extensions). Open .pianodb files directly from Files, Safari downloads, or AirDrop, or drop them into iCloud Drive. Merging deduplicates automatically by song ID and content hash."
+                    : "采用 PianoVis 专属 .pianodb 后缀（底层为标准 SQLite 3 单文件，兼容 .sqlite / .db）。在「文件」、Safari 下载或隔空投送中点开 .pianodb 即可直接导入，也可放入 iCloud 云盘自动同步；合并模式按曲目编号与内容摘要自动去重。"
             )
             .font(.system(size: 11))
             .foregroundColor(theme.textMuted)
@@ -768,137 +675,19 @@ struct LibraryManagerSheet: View {
         }
     }
 
-    private func pendingURLConfirmationCard(_ rawURL: String) -> some View {
-        let parsed = URL(string: rawURL)
-        let hostText = parsed?.host ?? (isEnglish ? "Unknown host" : "未知主机")
-        let fullPath: String = {
-            guard let parsed else { return rawURL }
-            let path = parsed.path.isEmpty ? "/" : parsed.path
-            if let query = parsed.query, !query.isEmpty {
-                return "\(path)?\(query)"
-            }
-            return path
-        }()
-
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "link.badge.plus")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(theme.goldBright)
-                Text(isEnglish ? "Confirm External Library Link" : "确认外部曲库下载链接")
-                    .font(.system(size: 13.5, weight: .bold))
-                    .foregroundColor(theme.textPrimary)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .top, spacing: 6) {
-                    Text(isEnglish ? "Host:" : "主机：")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(theme.textMuted)
-                    Text(hostText)
-                        .font(PianoFont.mono(11.5, weight: .semibold))
-                        .foregroundColor(theme.goldBright)
-                }
-                HStack(alignment: .top, spacing: 6) {
-                    Text(isEnglish ? "Path:" : "路径：")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(theme.textMuted)
-                    Text(fullPath)
-                        .font(PianoFont.mono(11, weight: .regular))
-                        .foregroundColor(theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            HStack(spacing: 8) {
-                Button {
-                    HapticsManager.selection()
-                    appVM.importLibraryFromURL(rawURL, mode: selectedMode)
-                } label: {
-                    Text(isEnglish ? "Confirm & Import" : "确认下载并导入")
-                        .font(.system(size: 12.5, weight: .bold))
-                        .foregroundColor(Color(hex: 0x0A0C12))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 36)
-                        .background(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        )
-                }
-                .buttonStyle(.plain)
-                .disabled(appVM.isImportingLibrary)
-
-                Button {
-                    HapticsManager.selection()
-                    appVM.pendingImportURL = nil
-                } label: {
-                    Text(isEnglish ? "Cancel" : "取消")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundColor(theme.textSecondary)
-                        .padding(.horizontal, 14)
-                        .frame(height: 36)
-                        .background(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(theme.surfaceHover)
-                        )
-                }
-                .buttonStyle(.plain)
-                .disabled(appVM.isImportingLibrary)
-            }
-        }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(theme.goldSoft.opacity(theme.isDark ? 0.5 : 0.7))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(theme.borderGold, lineWidth: 1)
-        )
-    }
-
     private var importProgressView: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 8) {
-                if let progress = appVM.libraryImportProgress {
-                    let clamped = min(max(progress, 0.0), 1.0)
-                    ProgressView(value: clamped)
-                        .tint(theme.gold)
-                    Text("\(Int((clamped * 100).rounded()))%")
-                        .font(PianoFont.mono(11, weight: .bold))
-                        .foregroundColor(theme.goldBright)
-                        .frame(width: 38, alignment: .trailing)
-                } else {
-                    ProgressView()
-                        .tint(theme.gold)
-                    Text(isEnglish ? "Working…" : "处理中…")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(theme.textSecondary)
-                    Spacer()
-                }
-            }
-
-            HStack(spacing: 8) {
-                if let status = appVM.libraryImportStatusText, !status.isEmpty {
-                    Text(status)
-                        .font(.system(size: 11))
-                        .foregroundColor(theme.textSecondary)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 4)
-                Button {
-                    HapticsManager.selection()
-                    appVM.cancelLibraryImport()
-                } label: {
-                    Text(isEnglish ? "Cancel" : "取消")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(theme.rose)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(theme.rose.opacity(0.14)))
-                }
-                .buttonStyle(.plain)
-            }
+        HStack(spacing: 8) {
+            ProgressView()
+                .tint(theme.gold)
+            Text(
+                (appVM.libraryImportStatusText?.isEmpty == false)
+                    ? appVM.libraryImportStatusText!
+                    : (isEnglish ? "Working…" : "处理中…")
+            )
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundColor(theme.textSecondary)
+            .lineLimit(2)
+            Spacer()
         }
         .padding(10)
         .background(
@@ -947,16 +736,10 @@ struct LibraryManagerSheet: View {
                     guideGroupTitle(isEnglish ? "SUPPORTED FORMATS" : "支持格式")
 
                     guideRow(
-                        badge: ".sqlite",
+                        badge: ".pianodb",
                         detail: isEnglish
-                            ? "Standard SQLite library file (compatible with .pvlib / .db extensions — all use the same format). Validated before loading so corrupted files never overwrite your library."
-                            : "标准 SQLite 曲库文件（兼容 .pvlib / .db 后缀，本质为同一种文件）。导入前会完整校验，损坏文件不会覆盖现有曲库。"
-                    )
-                    guideRow(
-                        badge: "URL / .json",
-                        detail: isEnglish
-                            ? "Direct HTTPS link to a library file or manifest JSON with SHA-256 verification. Also supports pianovis://import?url= links with confirmation."
-                            : "直链曲库文件或清单 JSON（自动校验 SHA-256）。也支持通过 pianovis://import?url= 唤起确认导入。"
+                            ? "Dedicated PianoVis library format (standard SQLite 3 single file; compatible with .sqlite / .db extensions). Opens directly with PianoVis from Files, Safari downloads, or AirDrop, and validates integrity before loading."
+                            : "PianoVis 专属曲库后缀（底层为标准 SQLite 3 单文件，兼容 .sqlite / .db）。在「文件」、Safari 下载或隔空投送中点开即可直接唤起导入，校验通过后才生效，损坏文件不会覆盖现有曲库。"
                     )
                     guideRow(
                         badge: ".mid / .midi",
@@ -969,8 +752,8 @@ struct LibraryManagerSheet: View {
 
                     guideGroupTitle(isEnglish ? "3 EASY WAYS TO IMPORT" : "三种导入方式")
 
-                    guideBullet(isEnglish ? "1. Pick a local file or paste a URL right here." : "1. 在本页直接选择本地文件，或粘贴曲库链接下载导入。")
-                    guideBullet(isEnglish ? "2. Open .sqlite or .mid files with PianoVis from Files, Safari, or AirDrop." : "2. 在「文件」、Safari 或隔空投送中直接选择用 PianoVis 打开。")
+                    guideBullet(isEnglish ? "1. Open .pianodb, .sqlite, or .mid files directly in PianoVis from Files, Safari downloads, AirDrop, or other apps." : "1. 在「文件」、Safari 下载、隔空投送或其他应用中点开 .pianodb / .sqlite / .mid，直接用 PianoVis 打开导入。")
+                    guideBullet(isEnglish ? "2. Pick local library or MIDI files right here on this page." : "2. 在本页直接选择本地曲库包或 MIDI 文件导入。")
                     guideBullet(isEnglish ? "3. Drop files into Files → iCloud Drive → PianoVis to import and sync across devices automatically (libraries are moved into private sync storage without duplicate copies)." : "3. 放入「文件 → iCloud 云盘 → PianoVis」自动导入并跨设备同步（曲库导入后会自动收纳至私有同步空间，不重复占用云盘）。")
 
                     Divider().overlay(theme.borderSubtle)
@@ -978,7 +761,7 @@ struct LibraryManagerSheet: View {
                     guideGroupTitle(isEnglish ? "MODE, BACKUP & SAFETY" : "模式、备份与安全说明")
 
                     guideBullet(isEnglish ? "Auto mode replaces on standard library packs and merges/deduplicates on expansion packs by song ID and content hash." : "「自动识别」会在导入标准曲库包时整库替换，导入扩展包时按编号与内容摘要合并去重。")
-                    guideBullet(isEnglish ? "Tap Export Current Library (.sqlite) above anytime to back up via Files, AirDrop, or Share Sheet." : "可随时在上方点击「导出当前曲库（.sqlite）」，通过隔空投送或存储到「文件」备份与分享。")
+                    guideBullet(isEnglish ? "Tap Export Current Library (.pianodb) above anytime to back up or share via Files and AirDrop." : "可随时在上方点击「导出当前曲库（.pianodb）」，通过隔空投送或存储到「文件」备份与分享。")
                     guideBullet(isEnglish ? "You can reset to the built-in library anytime while keeping settings, play counts, and MIDI pieces." : "随时可一键恢复内置曲库，界面设置、播放计数与已导入 MIDI 均会保留。")
                 }
             }
@@ -1091,8 +874,8 @@ struct LibraryManagerSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(
                     isEnglish
-                        ? "Remove the external library pack and return to the built-in 986 pieces. Settings, play counts, and imported MIDI files remain intact."
-                        : "移除当前外部曲库并恢复为应用内置的 986 首曲目。设置、播放计数与已导入的 MIDI 文件均会保留。"
+                        ? "Remove the external library pack and return to the built-in library. Settings, play counts, and imported MIDI files remain intact."
+                        : "移除当前外部曲库并恢复为应用内置曲库。设置、播放计数与已导入的 MIDI 文件均会保留。"
                 )
                 .font(.system(size: 11.5))
                 .foregroundColor(theme.textMuted)

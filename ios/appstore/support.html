@@ -208,23 +208,23 @@
 
       <details>
         <summary>是否需要联网才能使用？</summary>
-        <p><strong>默认完全不需要。</strong>应用内置的丰富分级钢琴乐谱（启蒙 / 练习曲 / 古典）、30 个 Salamander 三角钢琴采样、25 关节 3D 水晶手部模型以及 SolfeSinger 人声唱名音色库均打包在安装包中，开启飞行模式也可流畅演奏、浏览五线谱和跟唱。仅在您主动输入或确认外部曲库下载链接时，应用才会发起单次网络请求。</p>
+        <p><strong>完全不需要。</strong>应用内置的丰富分级钢琴乐谱（启蒙 / 练习曲 / 古典）、30 个 Salamander 三角钢琴采样、25 关节 3D 水晶手部模型以及 SolfeSinger 人声唱名音色库均打包在安装包中，无自有服务器或任何自定义网络请求，开启飞行模式也可完整使用。仅在您登录同一 Apple ID 时，通过 Apple 官方 iCloud 自动同步个人偏好与自行导入的文件。</p>
       </details>
 
       <details>
-        <summary>如何导入外部 SQLite 曲库包、链接或单首 MIDI？</summary>
-        <p>点击首页顶栏的<strong>「曲库」</strong>按钮（或进入演奏页「设置 → 曲库管理」），即可看到全部导入方式：</p>
+        <summary>如何导入外部曲库文件（.pianodb / .sqlite）或单首 MIDI？</summary>
+        <p>点击首页顶栏的<strong>「曲库」</strong>按钮（或进入演奏页「设置 → 曲库管理」），即可看到全部本地导入方式：</p>
         <ul>
-          <li><strong>本地曲库文件</strong>：选择 <code>.sqlite</code>、<code>.pvlib</code> 或 <code>.db</code> 曲库包导入，支持「自动识别 / 合并去重 / 整库替换」三种模式。</li>
-          <li><strong>通过链接下载导入</strong>：输入或粘贴 SQLite 曲库包或清单 JSON 地址后点击「下载并导入」；若通过 <code>pianovis://</code> 链接唤起应用，需先核对主机与路径并点击「确认下载并导入」，不会自动下载。</li>
-          <li><strong>导入单首 MIDI</strong>：点击「选择本地 MIDI 文件」打开 <code>.mid</code> / <code>.midi</code> 即可播放，导入曲目仅保存在本机。</li>
+          <li><strong>直接点开导入（推荐）</strong>：在「文件」、Safari 下载、隔空投送（AirDrop）或其他应用中点开 <code>.pianodb</code> 文件（PianoVis 专属后缀，底层为标准 SQLite 3 单文件），可直接唤起 PianoVis 校验并导入。</li>
+          <li><strong>应用内选择本地文件</strong>：选择 <code>.pianodb</code>、<code>.sqlite</code> 或 <code>.db</code> 曲库包，支持「自动识别 / 合并去重 / 整库替换」三种模式。</li>
+          <li><strong>导入单首 MIDI</strong>：点击「选择本地 MIDI 文件」打开 <code>.mid</code> / <code>.midi</code> 即可播放，并随 iCloud 自动同步。</li>
         </ul>
-        <p>合并模式会按曲目编号与内容摘要自动去重，重复导入同一扩展包不会产生重复记录。</p>
+        <p>合并模式会按曲目编号与内容摘要自动去重，重复导入同一扩展包不会产生重复记录；您也可随时点击「导出当前曲库（.pianodb）」备份或分享。</p>
       </details>
 
       <details>
         <summary>换新手机或在 iPad 上使用时，已导入的曲库和 MIDI 会自动同步吗？</summary>
-        <p><strong>会的，体验与库乐队一致。</strong>只要使用同一 Apple ID 并开启 iCloud 云盘，您导入的外部 SQLite 曲库包、单首 MIDI 曲目、演奏设置、深浅主题、中英文偏好以及播放次数都会自动同步到新手机与 iPad。您也可以在苹果「文件」应用的<strong>「iCloud 云盘 → PianoVis」</strong>文件夹中查看或直接拖入 <code>.mid</code> / <code>.sqlite</code> / <code>.pvlib</code> 文件。</p>
+        <p><strong>会的，体验与库乐队一致。</strong>只要使用同一 Apple ID 并开启 iCloud 云盘，您导入的外部曲库包、单首 MIDI 曲目、演奏设置、深浅主题、中英文偏好以及播放次数都会自动同步到新手机与 iPad。您也可以在苹果「文件」应用的<strong>「iCloud 云盘 → PianoVis」</strong>文件夹中查看或直接拖入 <code>.pianodb</code> / <code>.sqlite</code> / <code>.mid</code> 文件。</p>
         <p>如需节省 iCloud 云盘空间，可在「曲库管理 → iCloud 云同步」中关闭「通过 iCloud 同步外部曲库」（关闭后仍同步轻量设置与 MIDI，且本机外部曲库会保留随整机备份）。</p>
       </details>
 
@@ -297,23 +297,23 @@
 
       <details>
         <summary>Do I need an internet connection?</summary>
-        <p><strong>No.</strong> All built-in piano scores (beginner, etude, and classical), 30 Salamander grand piano samples, 25-joint 3D crystal hand models, and the SolfeSinger harmonic voice bank are bundled inside the app with zero startup or background requests. Network access is used solely if you explicitly download an external library pack from a URL you provide or confirm.</p>
+        <p><strong>No.</strong> All built-in piano scores (beginner, etude, and classical), 30 Salamander grand piano samples, 25-joint 3D crystal hand models, and the SolfeSinger harmonic voice bank are bundled inside the app with zero developer servers or custom networking code. Everything works in Airplane Mode. When signed into iCloud with the same Apple ID, Apple iCloud syncs your preferences and user-imported files across your devices.</p>
       </details>
 
       <details>
-        <summary>How do I import an external SQLite library, URL, or MIDI file?</summary>
-        <p>Tap <strong>Library</strong> in the Home top bar (or open <em>Settings → Score Library</em>) to access all import options:</p>
+        <summary>How do I import an external library (.pianodb / .sqlite) or MIDI file?</summary>
+        <p>Tap <strong>Library</strong> in the Home top bar (or open <em>Settings → Score Library</em>) to access all local import options:</p>
         <ul>
-          <li><strong>Local Library File</strong>: Select a <code>.sqlite</code>, <code>.pvlib</code>, or <code>.db</code> package with <em>Auto</em>, <em>Merge</em>, or <em>Replace</em> mode.</li>
-          <li><strong>Import from URL</strong>: Enter or paste a direct SQLite pack or manifest JSON URL and tap <em>Download &amp; Import</em>. Incoming <code>pianovis://</code> links display the host and path for explicit confirmation before anything is downloaded.</li>
-          <li><strong>Import Single MIDI</strong>: Choose any local <code>.mid</code> or <code>.midi</code> file for instant on-device playback.</li>
+          <li><strong>Open Directly (Recommended)</strong>: Tap any <code>.pianodb</code> file (PianoVis's dedicated extension for standard SQLite 3 library files) in Files, Safari downloads, AirDrop, or another app to open and import it straight into PianoVis.</li>
+          <li><strong>Pick a Local Library File</strong>: Select a <code>.pianodb</code>, <code>.sqlite</code>, or <code>.db</code> package with <em>Auto</em>, <em>Merge</em>, or <em>Replace</em> mode.</li>
+          <li><strong>Import Single MIDI</strong>: Choose any local <code>.mid</code> or <code>.midi</code> file for instant on-device playback and automatic iCloud sync.</li>
         </ul>
-        <p>Merge mode deduplicates automatically by song ID and content hash, so re-importing the same pack will not create duplicates.</p>
+        <p>Merge mode deduplicates automatically by song ID and content hash, so re-importing the same pack will not create duplicates. You can also tap <em>Export Current Library (.pianodb)</em> anytime to back up or share.</p>
       </details>
 
       <details>
         <summary>Will imported libraries and MIDI files sync to a new iPhone or iPad?</summary>
-        <p><strong>Yes.</strong> When signed into the same Apple ID with iCloud Drive enabled, your imported external SQLite libraries, single MIDI pieces, practice settings, Dark/Light theme, language preference, and play counts sync automatically across your iPhone and iPad. You can also view or drop <code>.mid</code>, <code>.sqlite</code>, or <code>.pvlib</code> files directly in <strong>Files → iCloud Drive → PianoVis</strong>.</p>
+        <p><strong>Yes.</strong> When signed into the same Apple ID with iCloud Drive enabled, your imported external libraries, single MIDI pieces, practice settings, Dark/Light theme, language preference, and play counts sync automatically across your iPhone and iPad. You can also view or drop <code>.pianodb</code>, <code>.sqlite</code>, or <code>.mid</code> files directly in <strong>Files → iCloud Drive → PianoVis</strong>.</p>
         <p>To save iCloud Drive storage, toggle off <em>Sync External Library via iCloud</em> under <em>Score Library → iCloud Sync</em> (lightweight settings and imported MIDI files continue to sync, and the local library stays included in device backups).</p>
       </details>
 

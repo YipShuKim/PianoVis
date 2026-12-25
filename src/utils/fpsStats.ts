@@ -120,10 +120,10 @@ export function estimateBrowserRefreshHz(
 
 /**
  * Records a single frame duration (ms) in both short and long ring buffers.
- * Ignores non-positive or > 2000ms background pauses. Zero allocations.
+ * Ignores non-positive or >= 500ms background-throttled / occlusion pauses. Zero allocations.
  */
 export function recordFrameDt(state: FpsTelemetryState, dtMs: number): boolean {
-  if (!(dtMs > 0 && dtMs < 2000)) return false;
+  if (!(dtMs > 0 && dtMs < 500)) return false;
 
   if (state.resetLongOnNextFrame) {
     state.longIdx = 0;

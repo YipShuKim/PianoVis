@@ -37,6 +37,10 @@ import { SheetMusicView } from './SheetMusicView';
 import { planDisplaySongForHands } from '../scene/TranslucentHands3D';
 import { detectHandPositionShifts } from '../utils/handPositionShift';
 import { ControlBar } from './ControlBar';
+import {
+  MidiPracticeDock,
+  type MidiPracticeExternalActions,
+} from '../midiPractice/MidiPracticeDock';
 import { SettingsDrawer } from './SettingsDrawer';
 import { SongInfoDrawer } from './SongInfoDrawer';
 import { PlaylistDrawer } from './PlaylistDrawer';
@@ -164,6 +168,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const scorePedalRef = useRef<boolean>(false);
   const heldShiftCodesRef = useRef(new Set<string>());
   const pointerPedalRef = useRef(false);
+  const midiPedalRef = useRef(false);
+  const midiPracticeActiveRef = useRef(false);
+  const midiPracticeActionsRef = useRef<MidiPracticeExternalActions | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -340,7 +347,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const updateManualPedal = useCallback((nextShift: boolean, nextPointer: boolean) => {
     pointerPedalRef.current = nextPointer;
-    const nextManual = nextShift || nextPointer;
+    const nextManual = nextShift || nextPointer || midiPedalRef.current;
     manualPedalRef.current = nextManual;
     pianoAudio.setManualPedal(nextManual);
     syncEffectivePedal();
@@ -544,7 +551,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         engine.pause();
         return;
       }
-      scorePedalRef.current = next.pedalActive;
+      scorePedalRef.current = midiPracticeActiveRef.current ? false : next.pedalActive;
       syncEffectivePedal(next);
       playTracker.tick(next.isPlaying, next.currentTimeSec, next.totalTimeSec, performance.now() / 1000);
 
@@ -800,6 +807,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   }, [clearAutoPlayTimer, requestPlayback]);
 
   const handleTogglePlay = useCallback(() => {
+    if (midiPracticeActiveRef.current) {
+      midiPracticeActionsRef.current?.skipStep();
+      return;
+    }
     clearAutoPlayTimer();
     clearAutoAdvanceTimer();
     const engine = engineRef.current;
@@ -816,6 +827,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   }, [clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, song.id]);
 
   const handleRestart = useCallback(() => {
+    if (midiPracticeActiveRef.current) {
+      midiPracticeActionsRef.current?.resetSteps();
+      return;
+    }
     clearAutoPlayTimer();
     clearAutoAdvanceTimer();
     const engine = engineRef.current;
@@ -827,6 +842,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   }, [clearAutoPlayTimer, clearAutoAdvanceTimer, requestPlayback, song.id]);
 
   const handleSeekBeat = useCallback((beat: number) => {
+    if (midiPracticeActiveRef.current) {
+      midiPracticeActionsRef.current?.seekBeat(beat);
+      return;
+    }
     clearAutoPlayTimer();
     clearAutoAdvanceTimer();
     engineRef.current?.seekBeat(beat);
@@ -848,6 +867,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const handleUserNoteOn = useCallback(
     (midi: number, velocity: number) => {
+      if (midiPracticeActionsRef.current) {
+        midiPracticeActionsRef.current.noteOn(midi, velocity);
+        return;
+      }
       pianoAudio.noteOn(midi, velocity, `user-ptr-${midi}`);
       syncManualSet((prev) => (prev.includes(midi) ? prev : [...prev, midi]));
     },
@@ -856,6 +879,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const handleUserNoteOff = useCallback(
     (midi: number) => {
+      if (midiPracticeActionsRef.current) {
+        midiPracticeActionsRef.current.noteOff(midi);
+        return;
+      }
       pianoAudio.noteOff(midi, `user-ptr-${midi}`);
       syncManualSet((prev) => prev.filter((m) => m !== midi));
     },
@@ -927,6 +954,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       const midi = KEYBOARD_MIDI_MAP[key];
       if (midi !== undefined && !e.repeat && !heldKeysRef.current.has(key)) {
         heldKeysRef.current.set(key, midi);
+        if (midiPracticeActionsRef.current) {
+          midiPracticeActionsRef.current.noteOn(midi, 0.78);
+          return;
+        }
         pianoAudio.noteOn(midi, 0.78, `user-kbd-${midi}`);
         syncManualSet((prev) => (prev.includes(midi) ? prev : [...prev, midi]));
       }
@@ -944,6 +975,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       const midi = heldKeysRef.current.get(key);
       if (midi !== undefined) {
         heldKeysRef.current.delete(key);
+        if (midiPracticeActionsRef.current) {
+          midiPracticeActionsRef.current.noteOff(midi);
+          return;
+        }
         pianoAudio.noteOff(midi, `user-kbd-${midi}`);
         syncManualSet((prev) => prev.filter((m) => m !== midi));
       }
@@ -1243,6 +1278,33 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     [handleUiUpdateSettings],
   );
 
+  const handleMidiPedalChange = useCallback(
+    (active: boolean) => {
+      midiPedalRef.current = active;
+      updateManualPedal(heldShiftCodesRef.current.size > 0, pointerPedalRef.current);
+    },
+    [updateManualPedal],
+  );
+
+  const handleMidiPracticeActiveChange = useCallback(
+    (active: boolean) => {
+      midiPracticeActiveRef.current = active;
+      if (active) {
+        scorePedalRef.current = false;
+        syncEffectivePedal();
+      }
+    },
+    [syncEffectivePedal],
+  );
+
+  const handlePracticeScorePause = useCallback(() => {
+    clearAutoPlayTimer();
+    clearAutoAdvanceTimer();
+    pendingPlayRef.current = false;
+    cancelPlayLagMeasure();
+    engineRef.current?.pause();
+  }, [clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure]);
+
   const handleHideLyricsBar = useCallback(() => {
     handleUiUpdateSettings({ showLyricsBar: false });
   }, [handleUiUpdateSettings]);
@@ -1513,6 +1575,19 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             />
           )}
         </section>
+
+        <MidiPracticeDock
+          song={song}
+          handMode={settings.handMode}
+          engineRef={engineRef}
+          actionsRef={midiPracticeActionsRef}
+          theme={theme}
+          onManualActiveNotesChange={setManualActiveNotes}
+          onPedalChange={handleMidiPedalChange}
+          onPracticeActiveChange={handleMidiPracticeActiveChange}
+          onUpdateHandMode={(mode) => handleUiUpdateSettings({ handMode: mode })}
+          onRequestScorePause={handlePracticeScorePause}
+        />
       </main>
 
       {/* Bottom Console Control Bar */}

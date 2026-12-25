@@ -19,6 +19,7 @@ import type {
   TimeSignature,
 } from '../types/piano';
 import {
+  buildArpeggioPath,
   buildStemFlagPath,
   buildTiePath,
   computeLedgerLines,
@@ -80,6 +81,8 @@ export interface SheetRenderChord {
   segments: SheetRenderSegment[];
   hasCrossover: boolean;
   hasShift: boolean;
+  isRolled?: boolean;
+  arpeggioX?: number;
 }
 
 export interface SheetRenderBeam {
@@ -127,7 +130,7 @@ export interface SheetRenderEngravedData {
   chords: SheetRenderChord[];
   beams: SheetRenderBeam[];
   beamedChordKeys: Set<string>;
-  ties: { id: string; x1: number; y1: number; x2: number; y2: number; hand: Hand }[];
+  ties: { id: string; x1: number; y1: number; x2: number; y2: number; hand: Hand; curveDir: 1 | -1 }[];
   crossovers: { id: string; x1: number; y1: number; x2: number; y2: number }[];
   tempoLabels?: SheetRenderTempoLabel[];
   fermatas?: SheetRenderFermata[];
@@ -561,8 +564,7 @@ export function renderSheetTileToCanvas(
     for (let i = 0; i < engraved.ties.length; i++) {
       const tie = engraved.ties[i];
       if (Math.max(tie.x1, tie.x2) < winMinX - 8 || Math.min(tie.x1, tie.x2) > winMaxX + 8) continue;
-      const curveDir = tie.hand === 'right' ? 1 : -1;
-      ctx.stroke(new Path2D(buildTiePath(tie.x1, tie.y1, tie.x2, tie.y2, curveDir, 4, 12)));
+      ctx.stroke(new Path2D(buildTiePath(tie.x1, tie.y1, tie.x2, tie.y2, tie.curveDir, 4)));
     }
   }
 
@@ -628,6 +630,22 @@ export function renderSheetTileToCanvas(
         ctx.lineWidth = 1.8;
         ctx.stroke(new Path2D(buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)));
       }
+      ctx.lineCap = 'butt';
+    }
+
+    // Vertical wavy arpeggio sign for rolled chords
+    if (chord.isRolled && chord.arpeggioX !== undefined && chord.segments.length >= 2) {
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (let sIdx = 0; sIdx < chord.segments.length; sIdx++) {
+        const sy = chord.segments[sIdx].y;
+        if (sy < minY) minY = sy;
+        if (sy > maxY) maxY = sy;
+      }
+      ctx.strokeStyle = '#1d1f26';
+      ctx.lineWidth = 1.45;
+      ctx.lineCap = 'round';
+      ctx.stroke(new Path2D(buildArpeggioPath(chord.arpeggioX, minY, maxY)));
       ctx.lineCap = 'butt';
     }
 

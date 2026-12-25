@@ -28,6 +28,7 @@ import {
   TREBLE_CLEF_PATHS,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
+  buildArpeggioPath,
   buildGrandBracePath,
   buildStemFlagPath,
   buildTiePath,
@@ -35,6 +36,8 @@ import {
   computeBeamGroupGeometry,
   computeChordNoteheadOffsets,
   computeLedgerLines,
+  computeTieCurveDirection,
+  detectRolledChordAnchors,
   getMeasureBeamUnit,
   midiToDiatonicStaffStep,
   normalizeTimeSignatureChanges,
@@ -138,6 +141,8 @@ interface ChordGroup {
   segments: (SplitSegment & { headOffsetX: number; accidentalOffsetX: number })[];
   hasCrossover: boolean;
   hasShift: boolean;
+  isRolled: boolean;
+  arpeggioX?: number;
 }
 
 interface BeamSpan {
@@ -447,7 +452,7 @@ interface SheetEngravedData {
   chords: ChordGroup[];
   beams: BeamSpan[];
   beamedChordKeys: Set<string>;
-  ties: { id: string; x1: number; y1: number; x2: number; y2: number; hand: Hand }[];
+  ties: { id: string; x1: number; y1: number; x2: number; y2: number; hand: Hand; curveDir: 1 | -1 }[];
   crossovers: { id: string; x1: number; y1: number; x2: number; y2: number }[];
   tempoLabels: { beat: number; label: string; x: number; y: number }[];
   fermatas: { beat: number; hand: Hand; x: number; y: number; inverted: boolean }[];
@@ -914,19 +919,16 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
           })}
 
           {/* Tie Arcs across barlines */}
-          {visibleTies.map((tie) => {
-            const curveDir = tie.hand === 'right' ? 1 : -1;
-            return (
-              <path
-                key={tie.id}
-                d={buildTiePath(tie.x1, tie.y1, tie.x2, tie.y2, curveDir, 4, 12)}
-                fill="none"
-                stroke="#1c1d22"
-                strokeWidth="1.35"
-                opacity="0.82"
-              />
-            );
-          })}
+          {visibleTies.map((tie) => (
+            <path
+              key={tie.id}
+              d={buildTiePath(tie.x1, tie.y1, tie.x2, tie.y2, tie.curveDir, 4)}
+              fill="none"
+              stroke="#1c1d22"
+              strokeWidth="1.35"
+              opacity="0.82"
+            />
+          ))}
 
           {/* Beams */}
           {visibleBeams.map((beam) => {
@@ -1031,6 +1033,20 @@ const SheetChord = React.memo(
             d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)}
             fill="none"
             strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        )}
+
+        {chord.isRolled && chord.arpeggioX !== undefined && chord.segments.length >= 2 && (
+          <path
+            className="sheet-chord-arpeggio"
+            d={buildArpeggioPath(
+              chord.arpeggioX,
+              Math.min(...chord.segments.map((s) => s.y)),
+              Math.max(...chord.segments.map((s) => s.y)),
+            )}
+            fill="none"
+            strokeWidth="1.45"
             strokeLinecap="round"
           />
         )}
@@ -1533,11 +1549,24 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
     }
 
-    // Group into chords by (hand, quantized startBeat)
+    // Group into chords by (hand, quantized anchorBeat), aligning genuine rolled chords
+    const measureIndexOfBeat = (beat: number): number => {
+      for (let i = 0; i < boundaries.length - 1; i++) {
+        if (beat >= boundaries[i] - 1e-6 && beat < boundaries[i + 1] - 1e-6) {
+          return i;
+        }
+      }
+      return Math.max(0, boundaries.length - 2);
+    };
+    const rolledAnchorByNoteId = detectRolledChordAnchors(song.notes, measureIndexOfBeat);
     const groupMap = new Map<string, SplitSegment[]>();
+    const rolledGroupKeys = new Set<string>();
     for (const seg of segments) {
-      const beatKey = Math.round(seg.startBeat * 100);
+      const rolledAnchor = !seg.isContinuation ? rolledAnchorByNoteId.get(seg.note.id) : undefined;
+      const groupBeat = rolledAnchor ?? seg.startBeat;
+      const beatKey = Math.round(groupBeat * 100);
       const key = `${seg.note.hand}:${beatKey}`;
+      if (rolledAnchor !== undefined) rolledGroupKeys.add(key);
       const list = groupMap.get(key);
       if (list) list.push(seg);
       else groupMap.set(key, [seg]);
@@ -1547,12 +1576,21 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
     const shiftResult = detectHandPositionShifts(song.notes, settings.handMode);
     const chords: ChordGroup[] = [];
+    const segRenderInfoById = new Map<
+      string,
+      { nx: number; segIdx: number; chordSegYs: number[]; stemDir: 1 | -1; diatonicStep: number }
+    >();
     for (const [key, segs] of groupMap.entries()) {
       segs.sort((a, b) => a.diatonicStep - b.diatonicStep);
       const hand = segs[0].note.hand;
-      const startBeat = segs[0].startBeat;
+      const startBeat = Math.min(...segs.map((s) => s.startBeat));
+      const maxOrigStart = Math.max(...segs.map((s) => s.startBeat));
+      const isRolled =
+        rolledGroupKeys.has(key) && segs.length >= 2 && maxOrigStart - startBeat > 0.025;
       const measureIndex = segs[0].measureIndex;
-      const minDur = Math.min(...segs.map((s) => s.durationBeats));
+      const minDur = Math.min(
+        ...segs.map((s) => s.durationBeats + (s.startBeat - startBeat)),
+      );
       const { isHollow, hasStem, hasDot, flags } = classifyDurationBeats(minDur);
 
       const midStep = hand === 'right' ? 6 : -6; // B4 / D3
@@ -1588,6 +1626,30 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const ys = arrangedSegs.map((s) => s.y);
       const topY = Math.min(...ys);
       const bottomY = Math.max(...ys);
+      let arpeggioX: number | undefined;
+      if (isRolled) {
+        let minLeft = 0;
+        for (const s of arrangedSegs) {
+          minLeft = Math.min(minLeft, s.headOffsetX - 6.5);
+          if (getLedgerSteps(s.diatonicStep, hand).length > 0) {
+            minLeft = Math.min(minLeft, s.headOffsetX - 9.5);
+          }
+          if (s.accidentalSymbol) {
+            minLeft = Math.min(minLeft, s.headOffsetX + s.accidentalOffsetX - 6);
+          }
+        }
+        arpeggioX = x + minLeft - 4.5;
+      }
+      for (let i = 0; i < arrangedSegs.length; i++) {
+        const s = arrangedSegs[i];
+        segRenderInfoById.set(s.segId, {
+          nx: x + s.headOffsetX,
+          segIdx: i,
+          chordSegYs: ys,
+          stemDir,
+          diatonicStep: s.diatonicStep,
+        });
+      }
       const stemX = stemDir === -1 ? x + 5.2 : x - 5.2;
       const stemBaseY = stemDir === -1 ? bottomY : topY;
       const stemTipY =
@@ -1629,6 +1691,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         segments: arrangedSegs,
         hasCrossover: arrangedSegs.some((s) => s.note.isCrossover),
         hasShift: arrangedSegs.some((s) => !s.isContinuation && shiftResult.shiftedNoteIds.has(s.note.id)),
+        isRolled,
+        arpeggioX,
       });
     }
 
@@ -1721,18 +1785,32 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     }
 
     // Build tie arcs
-    const ties: { id: string; x1: number; y1: number; x2: number; y2: number; hand: Hand }[] = [];
+    const ties: { id: string; x1: number; y1: number; x2: number; y2: number; hand: Hand; curveDir: 1 | -1 }[] = [];
     for (const seg of segments) {
       if (!seg.tieToNext || !seg.tieToSegId) continue;
       const target = segById.get(seg.tieToSegId);
       if (!target) continue;
+      const fromInfo = segRenderInfoById.get(seg.segId);
+      const toInfo = segRenderInfoById.get(target.segId);
+      const curveDir: 1 | -1 = fromInfo
+        ? computeTieCurveDirection(
+            fromInfo.segIdx,
+            fromInfo.chordSegYs,
+            fromInfo.stemDir,
+            seg.note.hand,
+            fromInfo.diatonicStep,
+          )
+        : seg.note.hand === 'right'
+          ? 1
+          : -1;
       ties.push({
         id: `${seg.segId}->${target.segId}`,
-        x1: beatToX(seg.startBeat) + 5,
+        x1: (fromInfo ? fromInfo.nx : beatToX(seg.startBeat)) + 5.5,
         y1: seg.y,
-        x2: beatToX(target.startBeat) - 5,
+        x2: (toInfo ? toInfo.nx : beatToX(target.startBeat)) - 5.5,
         y2: target.y,
         hand: seg.note.hand,
+        curveDir,
       });
     }
 
@@ -2376,6 +2454,23 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           f2.setAttribute('stroke-width', '2.0');
           f2.setAttribute('stroke-linecap', 'round');
           cg.appendChild(f2);
+        }
+
+        if (chord.isRolled && chord.arpeggioX !== undefined && chord.segments.length >= 2) {
+          let minY = Infinity;
+          let maxY = -Infinity;
+          for (let sIdx = 0; sIdx < chord.segments.length; sIdx++) {
+            const sy = chord.segments[sIdx].y;
+            if (sy < minY) minY = sy;
+            if (sy > maxY) maxY = sy;
+          }
+          const arp = createSvgEl('path');
+          arp.setAttribute('class', 'sheet-chord-arpeggio');
+          arp.setAttribute('d', buildArpeggioPath(chord.arpeggioX, minY, maxY));
+          arp.setAttribute('fill', 'none');
+          arp.setAttribute('stroke-width', '1.45');
+          arp.setAttribute('stroke-linecap', 'round');
+          cg.appendChild(arp);
         }
 
         for (let sIdx = 0; sIdx < chord.segments.length; sIdx++) {

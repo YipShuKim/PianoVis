@@ -1,9 +1,11 @@
 import type {
+  Hand,
   KeySignature,
   NoteEvent,
   TimeSignature,
   TimeSignatureChange,
 } from '../types/piano';
+import { groupSameHandRolledOnsets } from './leadMelody';
 import { getBeatsPerMeasure, midiToStaffPosition } from './musicTheory';
 
 export type StaffClef = 'treble' | 'bass';
@@ -488,6 +490,101 @@ export function evalCubicBezierY(arc: CubicSlurControlPoints, x: number): number
   );
 }
 
+/**
+ * Detects genuine single-hand rolled (arpeggiated) chords that share a measure
+ * and release window, mapping each member note's id to the rolled chord's
+ * anchor onset (`minStart`) so the staff engraves them as a vertically aligned
+ * chord with a wavy arpeggio sign instead of staggered note columns.
+ */
+export function detectRolledChordAnchors(
+  notes: readonly NoteEvent[],
+  getMeasureIndex: (beat: number) => number,
+): Map<string, number> {
+  const anchorMap = new Map<string, number>();
+  for (const hand of ['left', 'right'] as const) {
+    const handNotes = notes
+      .filter((n) => n.hand === hand)
+      .sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
+    const clusters = groupSameHandRolledOnsets(handNotes);
+    for (const cluster of clusters) {
+      if (cluster.notes.length < 2) continue;
+      if (cluster.maxStart - cluster.minStart <= 0.025) continue;
+      const firstMeasure = getMeasureIndex(cluster.notes[0].startBeat);
+      let sameMeasure = true;
+      let minEnd = Infinity;
+      let maxEnd = -Infinity;
+      for (const n of cluster.notes) {
+        if (getMeasureIndex(n.startBeat) !== firstMeasure) {
+          sameMeasure = false;
+          break;
+        }
+        const e = n.startBeat + n.durationBeats;
+        if (e < minEnd) minEnd = e;
+        if (e > maxEnd) maxEnd = e;
+      }
+      if (!sameMeasure || maxEnd - minEnd > 0.35 + 1e-6) continue;
+      for (const n of cluster.notes) {
+        anchorMap.set(n.id, cluster.minStart);
+      }
+    }
+  }
+  return anchorMap;
+}
+
+/**
+ * Builds a vertical wavy arpeggio SVG path spanning `[topY - 4, bottomY + 4]`
+ * placed to the left of a rolled chord.
+ */
+export function buildArpeggioPath(
+  x: number,
+  topY: number,
+  bottomY: number,
+): string {
+  const yStart = topY - 4;
+  const yEnd = bottomY + 4;
+  const span = Math.max(16.5, yEnd - yStart);
+  const halfWaves = Math.max(3, Math.round(span / 5.5));
+  const stepY = span / halfWaves;
+  const amp = 2.1;
+  let d = `M ${x.toFixed(2)} ${yStart.toFixed(2)}`;
+  for (let i = 0; i < halfWaves; i++) {
+    const dir = i % 2 === 0 ? -1 : 1;
+    const cy = yStart + (i + 0.5) * stepY;
+    const ny = yStart + (i + 1) * stepY;
+    d += ` Q ${(x + dir * amp).toFixed(2)} ${cy.toFixed(2)}, ${x.toFixed(2)} ${ny.toFixed(2)}`;
+  }
+  return d;
+}
+
+/**
+ * Determines tie arc direction (`-1` = upward, `1` = downward) following
+ * standard grand-staff engraving rules:
+ * - Single bass note arches up to clear bass badges and pedal lines.
+ * - Multi-note chord outer voices arch outward (top up, bottom down);
+ *   inner voices arch toward the wider adjacent interval gap.
+ */
+export function computeTieCurveDirection(
+  segIdxInChord: number,
+  chordSegYs: readonly number[],
+  stemDir: 1 | -1,
+  hand: Hand,
+  diatonicStep: number,
+): 1 | -1 {
+  const n = chordSegYs.length;
+  if (n <= 1) {
+    if (hand === 'left') return -1;
+    if (diatonicStep >= 6) return -1;
+    return stemDir === -1 ? 1 : -1;
+  }
+  if (segIdxInChord === n - 1) return -1;
+  if (segIdxInChord === 0) return 1;
+  const gapUp = chordSegYs[segIdxInChord] - chordSegYs[segIdxInChord + 1];
+  const gapDown = chordSegYs[segIdxInChord - 1] - chordSegYs[segIdxInChord];
+  if (gapUp > gapDown) return -1;
+  if (gapDown > gapUp) return 1;
+  return segIdxInChord >= n / 2 ? -1 : 1;
+}
+
 export function buildTiePath(
   x1: number,
   y1: number,
@@ -495,9 +592,18 @@ export function buildTiePath(
   y2: number,
   curveDir: 1 | -1,
   verticalOffset = 3.8,
-  archDepth = 11,
+  archDepth?: number,
 ): string {
-  const midX = (x1 + x2) / 2;
-  const arcY = (y1 + y2) / 2 + curveDir * archDepth;
-  return `M ${x1} ${y1 + curveDir * verticalOffset} Q ${midX} ${arcY} ${x2} ${y2 + curveDir * verticalOffset}`;
+  const startY = y1 + curveDir * verticalOffset;
+  const endY = y2 + curveDir * verticalOffset;
+  if (archDepth !== undefined) {
+    const midX = (x1 + x2) / 2;
+    const arcY = (y1 + y2) / 2 + curveDir * archDepth;
+    return `M ${x1} ${startY} Q ${midX} ${arcY} ${x2} ${endY}`;
+  }
+  const span = Math.max(1, Math.abs(x2 - x1));
+  const bulge = Math.min(18, Math.max(7.5, 5.5 + span * 0.032));
+  const cx1 = x1 + (x2 - x1) * 0.25;
+  const cx2 = x1 + (x2 - x1) * 0.75;
+  return `M ${x1} ${startY} C ${cx1} ${startY + curveDir * bulge}, ${cx2} ${endY + curveDir * bulge}, ${x2} ${endY}`;
 }

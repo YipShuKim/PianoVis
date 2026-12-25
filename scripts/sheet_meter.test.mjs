@@ -28,12 +28,22 @@ const sheetMod = await loadBundledModule(
   'src/components/SheetMusicView.tsx',
   'sheet.mjs',
 );
+const engravingMod = await loadBundledModule(
+  'src/utils/sheetEngraving.ts',
+  'engraving.mjs',
+);
 const catalogMod = await loadBundledModule(
   'src/data/catalog/musetrainerCatalog.ts',
   'catalog.mjs',
 );
 
 const { buildMeasureTimeline, normalizeTimeSignatureChanges } = sheetMod;
+const {
+  buildArpeggioPath,
+  buildTiePath,
+  computeTieCurveDirection,
+  detectRolledChordAnchors,
+} = engravingMod;
 const { MUSETRAINER_CATALOG } = catalogMod;
 const mariageScoreJson = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'public/scores/mxl-mariage-damour.json'), 'utf8'),
@@ -184,4 +194,60 @@ test('Mariage dAmour mixed-meter timeline aligns with score and catalog entry', 
   const inlineCount = tl.measures.filter((m) => m.timeSignatureChange).length;
   assert.equal(inlineCount, 31);
   assert.equal(tl.boundaries[tl.boundaries.length - 1], 208);
+});
+
+test('detectRolledChordAnchors aligns Fushishanxia Bar 106 rolled Fmaj7 and ignores non-rolled passages', () => {
+  const fushi = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'public/scores/pop-eason-fushishanxia.json'), 'utf8'),
+  );
+  const getMeasure = (beat) => (beat < 2 ? 0 : 1 + Math.floor((beat - 2) / 4));
+  const anchors = detectRolledChordAnchors(fushi.notes, getMeasure);
+  assert.equal(anchors.get('pe-fush-1094'), 422);
+  assert.equal(anchors.get('pe-fush-1095'), 422);
+  assert.equal(anchors.get('pe-fush-1096'), 422);
+  assert.equal(anchors.has('pe-fush-1093'), false);
+
+  // Ignore simultaneous micro-jitter (<= 0.025), cross-barline rolls, and fast non-overlapping runs
+  const synthetic = [
+    { id: 'sim1', midi: 60, startBeat: 0, durationBeats: 2, velocity: 0.7, hand: 'right' },
+    { id: 'sim2', midi: 64, startBeat: 0.02, durationBeats: 1.98, velocity: 0.7, hand: 'right' },
+    { id: 'xb1', midi: 60, startBeat: 3.95, durationBeats: 2, velocity: 0.7, hand: 'right' },
+    { id: 'xb2', midi: 67, startBeat: 4.05, durationBeats: 1.9, velocity: 0.7, hand: 'right' },
+    { id: 'run1', midi: 60, startBeat: 8.0, durationBeats: 0.25, velocity: 0.7, hand: 'right' },
+    { id: 'run2', midi: 62, startBeat: 8.25, durationBeats: 0.25, velocity: 0.7, hand: 'right' },
+  ];
+  const synAnchors = detectRolledChordAnchors(synthetic, (b) => Math.floor(b / 4));
+  assert.equal(synAnchors.size, 0);
+
+  // Verify final sustained Fmaj7 in Fushishanxia has a single continuous pedal event (422..429.9)
+  const tailPedals = fushi.pedalEvents.filter((p) => p.endBeat >= 422);
+  assert.deepEqual(tailPedals, [{ startBeat: 422, endBeat: 429.9 }]);
+});
+
+test('buildArpeggioPath, computeTieCurveDirection, and adaptive buildTiePath follow grand-staff engraving', () => {
+  const arp = buildArpeggioPath(40, 87, 112);
+  assert.match(arp, /^M 40\.00 83\.00 Q /);
+  assert.ok(arp.endsWith('40.00 116.00'), `expected arpeggio path to end at y=116.00, got ${arp}`);
+  const qCount = (arp.match(/ Q /g) || []).length;
+  assert.ok(qCount >= 3, `expected at least 3 wavy half-waves, got ${qCount}`);
+
+  // C4 (y=112), E4 (y=102), A4 (y=87) sorted ascending by diatonicStep
+  const ys = [112, 102, 87];
+  assert.equal(computeTieCurveDirection(0, ys, -1, 'right', 0), 1); // C4 down
+  assert.equal(computeTieCurveDirection(1, ys, -1, 'right', 2), -1); // E4 up into wider E4-A4 gap
+  assert.equal(computeTieCurveDirection(2, ys, -1, 'right', 5), -1); // A4 up
+  assert.equal(computeTieCurveDirection(0, [219], 1, 'left', -19), -1); // single bass F1 up
+
+  // Explicit archDepth keeps legacy quadratic Q path for Violin/Guitar callers
+  assert.match(buildTiePath(10, 50, 40, 50, 1, 3.5, 10), /^M 10 53\.5 Q 25 60 40 53\.5$/);
+
+  // Omitted archDepth produces span-adaptive cubic Bezier C path
+  const shortTie = buildTiePath(10, 100, 80, 100, 1, 4);
+  const longTie = buildTiePath(10, 100, 460, 100, 1, 4);
+  assert.match(shortTie, /^M 10 104 C /);
+  assert.match(longTie, /^M 10 104 C /);
+  const cyShort = Number(shortTie.match(/C [\d.]+ ([\d.]+)/)[1]);
+  const cyLong = Number(longTie.match(/C [\d.]+ ([\d.]+)/)[1]);
+  assert.ok(cyLong > cyShort, `expected longer tie bulge (${cyLong}) > shorter tie bulge (${cyShort})`);
+  assert.ok(cyLong - 104 >= 17, `expected 450px tie bulge near 18px, got ${cyLong - 104}`);
 });

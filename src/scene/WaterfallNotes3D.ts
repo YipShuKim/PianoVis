@@ -23,6 +23,7 @@ import {
   COLOR_LH_BRIGHT,
   COLOR_RH,
   COLOR_RH_BRIGHT,
+  configureAlphaPreservingAdditive,
   getCachedKeySpec,
   normalizeVelocity,
 } from './PianoKeyboard3D';
@@ -401,8 +402,18 @@ export class WaterfallNotes3D {
   private backdropMat!: THREE.ShaderMaterial;
   private backdropMesh!: THREE.Mesh;
   private gridMat!: THREE.ShaderMaterial;
+  private strikeRailMesh!: THREE.Mesh;
+  private strikeHaloMesh!: THREE.Mesh;
   private strikeRailMat!: THREE.MeshBasicMaterial;
   private strikeHaloMat!: THREE.MeshBasicMaterial;
+  private partialDynamicMode = false;
+  private hideGridInPartialMode = false;
+  private activeMinX = Infinity;
+  private activeMaxX = -Infinity;
+  private activeMaxDist = 0;
+  private gridLineCount = 0;
+  private gridLineDists = new Float32Array(INITIAL_GRID_POOL_SIZE);
+  private gridLineIsMeasure = new Uint8Array(INITIAL_GRID_POOL_SIZE);
 
   // Merged instanced grid lines (measure + beat in 1 draw call, auto-growing)
   private gridMesh!: THREE.Mesh;
@@ -583,18 +594,26 @@ export class WaterfallNotes3D {
     (this.gridMat.uniforms.uBeatColor.value as THREE.Color).setHex(isLight ? 0xcbd5e1 : 0x94a3b8);
     this.gridMat.uniforms.uBeatOpacity.value = isLight ? 0.65 : 0.12;
 
-    const targetBlending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+    const targetBlending = isLight ? THREE.NormalBlending : THREE.CustomBlending;
     this.strikeRailMat.color.setHex(isLight ? 0xd97706 : 0xfde68a);
     this.strikeRailMat.opacity = isLight ? 0.82 : 0.72;
     if (this.strikeRailMat.blending !== targetBlending) {
-      this.strikeRailMat.blending = targetBlending;
+      if (isLight) {
+        this.strikeRailMat.blending = THREE.NormalBlending;
+      } else {
+        configureAlphaPreservingAdditive(this.strikeRailMat);
+      }
       this.strikeRailMat.needsUpdate = true;
     }
 
     this.strikeHaloMat.color.setHex(0xf59e0b);
     this.strikeHaloMat.opacity = isLight ? 0.22 : 0.24;
     if (this.strikeHaloMat.blending !== targetBlending) {
-      this.strikeHaloMat.blending = targetBlending;
+      if (isLight) {
+        this.strikeHaloMat.blending = THREE.NormalBlending;
+      } else {
+        configureAlphaPreservingAdditive(this.strikeHaloMat);
+      }
       this.strikeHaloMat.needsUpdate = true;
     }
   }
@@ -729,12 +748,13 @@ export class WaterfallNotes3D {
       color: 0xfde68a,
       transparent: true,
       opacity: 0.72,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
+    configureAlphaPreservingAdditive(this.strikeRailMat);
     const rail = new THREE.Mesh(railGeo, this.strikeRailMat);
     rail.position.set(0, 0.02, 0.0);
     rail.renderOrder = 2;
+    this.strikeRailMesh = rail;
     this.runwayGroup.add(rail);
 
     const haloGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.25, 0.24);
@@ -743,13 +763,14 @@ export class WaterfallNotes3D {
       color: 0xf59e0b,
       transparent: true,
       opacity: 0.24,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
+    configureAlphaPreservingAdditive(this.strikeHaloMat);
     const halo = new THREE.Mesh(haloGeo, this.strikeHaloMat);
     halo.rotation.x = -Math.PI / 2;
     halo.position.set(0, 0.008, -0.02);
     halo.renderOrder = 1;
+    this.strikeHaloMesh = halo;
     this.runwayGroup.add(halo);
 
     this.disposables.push(railGeo, this.strikeRailMat, haloGeo, this.strikeHaloMat);
@@ -1416,7 +1437,20 @@ export class WaterfallNotes3D {
       }
     }
     this.gridGeo.instanceCount = gIdx;
-    this.gridMesh.visible = gIdx > 0;
+    this.gridLineCount = gIdx;
+    if (this.gridLineDists.length < gIdx) {
+      const nextLen = nextCapacity(this.gridLineDists.length, gIdx);
+      const nextDists = new Float32Array(nextLen);
+      const nextFlags = new Uint8Array(nextLen);
+      this.gridLineDists = nextDists;
+      this.gridLineIsMeasure = nextFlags;
+    }
+    const gArrRead = this.gridDataAttr.array as Float32Array;
+    for (let gi = 0; gi < gIdx; gi++) {
+      this.gridLineDists[gi] = -gArrRead[gi * 2];
+      this.gridLineIsMeasure[gi] = gArrRead[gi * 2 + 1] > 0.5 ? 1 : 0;
+    }
+    this.gridMesh.visible = gIdx > 0 && !(this.partialDynamicMode && this.hideGridInPartialMode);
     flushBufferRange(this.gridDataAttr, gIdx * 2);
 
     // 2. Fill all four instance buffers in one front-to-back walk. Read each array
@@ -1464,6 +1498,9 @@ export class WaterfallNotes3D {
     let tipCount = 0;
     let badgeCount = 0;
     let sparkCount = 0;
+    let activeMinX = Infinity;
+    let activeMaxX = -Infinity;
+    let activeMaxDist = 0;
 
     for (let i = startIdx; i < notes.length; i++) {
       const note = notes[i];
@@ -1513,6 +1550,11 @@ export class WaterfallNotes3D {
       barArr[bOff + 8] = isActive ? 1 : 0;
       barArr[bOff + 9] = isActive ? 0.96 : 0.72 + v * 0.22;
       barCount++;
+      const barHalfW = barWidth * 0.5 + 0.04;
+      if (spec.x - barHalfW < activeMinX) activeMinX = spec.x - barHalfW;
+      if (spec.x + barHalfW > activeMaxX) activeMaxX = spec.x + barHalfW;
+      const farDist = distFromStrike + barLength;
+      if (farDist > activeMaxDist) activeMaxDist = farDist;
 
       // Glowing leading tip highlight (cull low-visibility distant tips on CPU)
       if (horizonFade > 0.22) {
@@ -1562,6 +1604,12 @@ export class WaterfallNotes3D {
             badgeArr[bOff + 8] = entry.uW;
             badgeArr[bOff + 9] = entry.vH;
             badgeCount++;
+            const bx = centerX ?? spec.x;
+            const bHalfW = badgeH * entry.aspect * 0.52;
+            if (bx - bHalfW < activeMinX) activeMinX = bx - bHalfW;
+            if (bx + bHalfW > activeMaxX) activeMaxX = bx + bHalfW;
+            const bDist = pinActiveOnWaterfall ? 0.35 : distFromStrike + 0.35;
+            if (bDist > activeMaxDist) activeMaxDist = bDist;
           }
         }
       }
@@ -1586,6 +1634,9 @@ export class WaterfallNotes3D {
         this.sparkMetaMidi[sparkCount] = note.midi;
         this.sparkMetaVel[sparkCount] = v;
         sparkCount++;
+        const sHalfW = size * 0.55;
+        if (spec.x - sHalfW < activeMinX) activeMinX = spec.x - sHalfW;
+        if (spec.x + sHalfW > activeMaxX) activeMaxX = spec.x + sHalfW;
       }
     }
 
@@ -1606,6 +1657,9 @@ export class WaterfallNotes3D {
     this.sparkMesh.visible = sparkCount > 0;
     flushBufferRange(this.sparkInterleaved, sparkCount * 7);
 
+    this.activeMinX = activeMinX;
+    this.activeMaxX = activeMaxX;
+    this.activeMaxDist = activeMaxDist;
     this.lastCurrentBeat = currentBeat;
     this.lastSpeedUnit = speedUnit;
     this.lastVisibleDistance = visibleDistance;
@@ -1615,6 +1669,42 @@ export class WaterfallNotes3D {
     this.lastBadgeMode = settings.noteBadgeMode;
     this.lastSolfegeSystem = solfegeSystem;
     return alphaAnimating;
+  }
+
+  public setPartialDynamicMode(enabled: boolean, hideGrid = false): void {
+    this.partialDynamicMode = enabled;
+    this.hideGridInPartialMode = hideGrid;
+    this.backdropMesh.visible = !enabled;
+    this.strikeRailMesh.visible = !enabled;
+    this.strikeHaloMesh.visible = !enabled;
+    this.gridMesh.visible =
+      this.gridLineCount > 0 && !(enabled && hideGrid);
+  }
+
+  public getPartialDynamicInfo(): {
+    visible: boolean;
+    minX: number;
+    maxX: number;
+    maxDist: number;
+    visibilityAlpha: number;
+    theme: 'dark' | 'light';
+    gridLineCount: number;
+    gridLineDists: Float32Array;
+    gridLineIsMeasure: Uint8Array;
+    runwayMatrixWorld: THREE.Matrix4;
+  } {
+    return {
+      visible: this.group.visible && this.visibilityAlpha > 0.02,
+      minX: this.activeMinX,
+      maxX: this.activeMaxX,
+      maxDist: this.activeMaxDist,
+      visibilityAlpha: this.visibilityAlpha,
+      theme: this.currentTheme,
+      gridLineCount: this.gridLineCount,
+      gridLineDists: this.gridLineDists,
+      gridLineIsMeasure: this.gridLineIsMeasure,
+      runwayMatrixWorld: this.runwayGroup.matrixWorld,
+    };
   }
 
   public dispose(): void {

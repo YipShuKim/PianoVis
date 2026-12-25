@@ -101,6 +101,16 @@ function flushAttributeRange(
   attr.needsUpdate = true;
 }
 
+export function configureAlphaPreservingAdditive(mat: THREE.Material): void {
+  mat.blending = THREE.CustomBlending;
+  mat.blendEquation = THREE.AddEquation;
+  mat.blendSrc = THREE.SrcAlphaFactor;
+  mat.blendDst = THREE.OneFactor;
+  mat.blendEquationAlpha = THREE.AddEquation;
+  mat.blendSrcAlpha = THREE.ZeroFactor;
+  mat.blendDstAlpha = THREE.OneFactor;
+}
+
 function cullHiddenFacesAndIndex(
   source: THREE.BufferGeometry,
   cullBottom: boolean,
@@ -514,6 +524,28 @@ export class PianoKeyboard3D {
   private whiteEmissiveAttr!: THREE.InstancedBufferAttribute;
   private blackEmissiveAttr!: THREE.InstancedBufferAttribute;
 
+  // Partial-region settled-frame dynamic meshes (draw only active keys + depth-only black mask)
+  private readonly staticBodyObjects: THREE.Object3D[] = [];
+  private dynWhiteKeyInstanced!: THREE.InstancedMesh;
+  private dynBlackKeyInstanced!: THREE.InstancedMesh;
+  private dynWhiteEmissiveAttr!: THREE.InstancedBufferAttribute;
+  private dynBlackEmissiveAttr!: THREE.InstancedBufferAttribute;
+  private depthBlackKeyInstanced!: THREE.InstancedMesh;
+  private depthBlackMat!: THREE.MeshBasicMaterial;
+  private dynLabelMesh!: THREE.Mesh;
+  private dynLabelPosAttr!: THREE.BufferAttribute;
+  private dynLabelUvAttr!: THREE.BufferAttribute;
+  private partialDynamicMode = false;
+  private staticCaptureActive = false;
+  private labelUvsData!: Float32Array;
+  private readonly labelQuadIndices = new Uint16Array(52 * 6);
+  private damperBarBaseVisible = true;
+  private stashedDamperY = 0;
+  private stashedDamperLipVisible = false;
+  private stashedStripVisible = false;
+  private stashedRippleVisible = false;
+  private stashedLabelVisible = true;
+
   private stripInstanced!: THREE.InstancedMesh;
   private stripInterleaved!: THREE.InstancedInterleavedBuffer;
   private prevStripCount = 0;
@@ -907,6 +939,7 @@ export class PianoKeyboard3D {
     bed.renderOrder = 3;
     this.freezeStatic(bed);
     this.group.add(bed);
+    this.staticBodyObjects.push(bed);
     this.disposables.push(bedGeo);
 
     // 2-5. Merge lacquered ebony chassis parts (apron, keyslip, both cheeks, fallboard) into 1 draw call
@@ -967,6 +1000,7 @@ export class PianoKeyboard3D {
     ebonyBody.renderOrder = 4;
     this.freezeStatic(ebonyBody);
     this.group.add(ebonyBody);
+    this.staticBodyObjects.push(ebonyBody);
     this.disposables.push(mergedEbonyGeo);
 
     // Merge front keyslip gold inlay + rear fallboard gold pinstripe into 1 draw call
@@ -983,6 +1017,7 @@ export class PianoKeyboard3D {
     goldTrim.name = 'PianoGoldTrimMerged';
     this.freezeStatic(goldTrim);
     this.group.add(goldTrim);
+    this.staticBodyObjects.push(goldTrim);
     this.disposables.push(mergedGoldGeo);
 
     // Embossed gold PIANOVIS nameplate centered cleanly on the fallboard face
@@ -998,6 +1033,7 @@ export class PianoKeyboard3D {
     plate.position.set(0, 0.345, KEY_BACK_Z - 0.015);
     this.freezeStatic(plate);
     this.group.add(plate);
+    this.staticBodyObjects.push(plate);
     this.disposables.push(plateTex, plateMat, plateGeo);
 
     // 6. Deep crimson felt strip nestled right along KEY_BACK_Z
@@ -1007,6 +1043,7 @@ export class PianoKeyboard3D {
     felt.position.set(0, WHITE_KEY_TOP_Y + 0.026, KEY_BACK_Z - 0.012);
     this.freezeStatic(felt);
     this.group.add(felt);
+    this.staticBodyObjects.push(felt);
     this.disposables.push(feltGeo);
 
     // 6b. Sculpted polished brass sustain damper lift bar behind the crimson felt
@@ -1023,9 +1060,9 @@ export class PianoKeyboard3D {
       color: 0xfde68a,
       transparent: true,
       opacity: 0,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
+    configureAlphaPreservingAdditive(this.damperGlowMat);
 
     // Merge damper rail + 9 brass lift brackets into 1 static Mesh (1 draw call instead of 2)
     const damperRailGeo = new THREE.BoxGeometry(totalW + 0.04, 0.028, 0.024);
@@ -1092,6 +1129,7 @@ export class PianoKeyboard3D {
     floor.renderOrder = 6;
     this.freezeStatic(floor);
     this.group.add(floor);
+    this.staticBodyObjects.push(floor);
     this.disposables.push(floorGeo, this.floorMat);
   }
 
@@ -1208,9 +1246,9 @@ export class PianoKeyboard3D {
       vertexShader: STRIP_VERTEX_SHADER,
       fragmentShader: STRIP_FRAGMENT_SHADER,
       transparent: true,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
+    configureAlphaPreservingAdditive(stripMat);
     this.stripInstanced = new THREE.InstancedMesh(stripGeo, stripMat, TOTAL_KEYS);
     this.stripInstanced.name = 'KeyFrontStripsInstanced';
     this.stripInstanced.renderOrder = 2;
@@ -1379,9 +1417,112 @@ export class PianoKeyboard3D {
     this.freezeStatic(this.labelMesh);
     this.group.add(this.labelMesh);
 
+    this.labelUvsData = labelUvs;
+
+    const dynWhiteGeo = whiteGeo.clone();
+    this.dynWhiteEmissiveAttr = new THREE.InstancedBufferAttribute(
+      new Float32Array(whiteSpecs.length * 3),
+      3,
+    );
+    this.dynWhiteEmissiveAttr.setUsage(THREE.DynamicDrawUsage);
+    dynWhiteGeo.setAttribute('aInstanceEmissive', this.dynWhiteEmissiveAttr);
+    this.dynWhiteKeyInstanced = new THREE.InstancedMesh(dynWhiteGeo, whiteMat, whiteSpecs.length);
+    this.dynWhiteKeyInstanced.name = 'DynamicWhiteKeysInstanced';
+    this.dynWhiteKeyInstanced.renderOrder = 1;
+    this.dynWhiteKeyInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.dynWhiteKeyInstanced.frustumCulled = false;
+    this.dynWhiteKeyInstanced.visible = false;
+    this.dynWhiteKeyInstanced.count = 0;
+    if (this.dynWhiteKeyInstanced.instanceColor) {
+      this.dynWhiteKeyInstanced.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    }
+    this.freezeStatic(this.dynWhiteKeyInstanced);
+
+    const dynBlackGeo = blackGeo.clone();
+    this.dynBlackEmissiveAttr = new THREE.InstancedBufferAttribute(
+      new Float32Array(blackSpecs.length * 3),
+      3,
+    );
+    this.dynBlackEmissiveAttr.setUsage(THREE.DynamicDrawUsage);
+    dynBlackGeo.setAttribute('aInstanceEmissive', this.dynBlackEmissiveAttr);
+    this.dynBlackKeyInstanced = new THREE.InstancedMesh(dynBlackGeo, blackMat, blackSpecs.length);
+    this.dynBlackKeyInstanced.name = 'DynamicBlackKeysInstanced';
+    this.dynBlackKeyInstanced.renderOrder = 0;
+    this.dynBlackKeyInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.dynBlackKeyInstanced.frustumCulled = false;
+    this.dynBlackKeyInstanced.visible = false;
+    this.dynBlackKeyInstanced.count = 0;
+    if (this.dynBlackKeyInstanced.instanceColor) {
+      this.dynBlackKeyInstanced.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    }
+    this.freezeStatic(this.dynBlackKeyInstanced);
+
+    const depthBlackGeo = blackGeo.clone();
+    this.depthBlackMat = new THREE.MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: true,
+      depthTest: true,
+      depthFunc: THREE.LessEqualDepth,
+    });
+    this.depthBlackKeyInstanced = new THREE.InstancedMesh(
+      depthBlackGeo,
+      this.depthBlackMat,
+      blackSpecs.length,
+    );
+    this.depthBlackKeyInstanced.name = 'DepthOnlyRestingBlackKeys';
+    this.depthBlackKeyInstanced.renderOrder = -1;
+    this.depthBlackKeyInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.depthBlackKeyInstanced.frustumCulled = false;
+    this.depthBlackKeyInstanced.visible = false;
+    this.depthBlackKeyInstanced.count = 0;
+    this.freezeStatic(this.depthBlackKeyInstanced);
+
+    const dynLabelPositions = new Float32Array(whiteCount * 4 * 3);
+    const dynLabelUvs = new Float32Array(whiteCount * 4 * 2);
+    for (let i = 0; i < whiteCount; i++) {
+      const vi = i * 4;
+      const ii = i * 6;
+      this.labelQuadIndices[ii] = vi;
+      this.labelQuadIndices[ii + 1] = vi + 2;
+      this.labelQuadIndices[ii + 2] = vi + 1;
+      this.labelQuadIndices[ii + 3] = vi + 1;
+      this.labelQuadIndices[ii + 4] = vi + 2;
+      this.labelQuadIndices[ii + 5] = vi + 3;
+    }
+    const dynLabelGeo = new THREE.BufferGeometry();
+    this.dynLabelPosAttr = new THREE.BufferAttribute(dynLabelPositions, 3);
+    this.dynLabelPosAttr.setUsage(THREE.DynamicDrawUsage);
+    this.dynLabelUvAttr = new THREE.BufferAttribute(dynLabelUvs, 2);
+    this.dynLabelUvAttr.setUsage(THREE.DynamicDrawUsage);
+    dynLabelGeo.setAttribute('position', this.dynLabelPosAttr);
+    dynLabelGeo.setAttribute('uv', this.dynLabelUvAttr);
+    dynLabelGeo.setIndex(new THREE.BufferAttribute(this.labelQuadIndices, 1));
+    dynLabelGeo.setDrawRange(0, 0);
+    this.dynLabelMesh = new THREE.Mesh(dynLabelGeo, this.labelMat);
+    this.dynLabelMesh.name = 'DynamicWhiteKeyLabels';
+    this.dynLabelMesh.renderOrder = 2;
+    this.dynLabelMesh.frustumCulled = false;
+    this.dynLabelMesh.visible = false;
+    this.freezeStatic(this.dynLabelMesh);
+
+    this.group.add(
+      this.depthBlackKeyInstanced,
+      this.dynWhiteKeyInstanced,
+      this.dynBlackKeyInstanced,
+      this.dynLabelMesh,
+    );
+
     this.disposables.push(
       whiteGeo,
       blackGeo,
+      dynWhiteGeo,
+      dynBlackGeo,
+      depthBlackGeo,
+      this.depthBlackMat,
+      this.dynWhiteKeyInstanced,
+      this.dynBlackKeyInstanced,
+      this.depthBlackKeyInstanced,
+      dynLabelGeo,
       stripGeo,
       whiteMat,
       blackMat,
@@ -1452,10 +1593,10 @@ export class PianoKeyboard3D {
       vertexShader: RIPPLE_VERTEX_SHADER,
       fragmentShader: RIPPLE_FRAGMENT_SHADER,
       transparent: true,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.FrontSide,
     });
+    configureAlphaPreservingAdditive(rippleMat);
     this.rippleInstanced = new THREE.InstancedMesh(
       this.rippleGeometry,
       rippleMat,
@@ -1528,9 +1669,10 @@ export class PianoKeyboard3D {
 
     if (mode === 'none') {
       this.labelMesh.visible = false;
+      this.dynLabelMesh.visible = false;
       return;
     }
-    this.labelMesh.visible = true;
+    this.labelMesh.visible = !this.partialDynamicMode;
     if (this.labelsNeedFullSync) {
       this.labelsNeedFullSync = false;
       const labelPosArr = this.labelPosAttr.array as Float32Array;
@@ -2057,7 +2199,8 @@ export class PianoKeyboard3D {
     const pedalShown = showPedal && pedalActive;
     if (showPedal !== this.lastShowPedal) {
       this.lastShowPedal = showPedal;
-      this.damperBarGroup.visible = showPedal;
+      this.damperBarBaseVisible = showPedal;
+      this.damperBarGroup.visible = !this.partialDynamicMode && showPedal;
     }
     const targetLift = pedalShown ? 1 : 0;
     const liftTau = targetLift > this.damperLift ? 0.042 : 0.075;
@@ -2079,6 +2222,285 @@ export class PianoKeyboard3D {
     return isAnimating;
   }
 
+  public getDamperLift(): number {
+    return this.damperLift;
+  }
+
+  public getHasActiveRipples(): boolean {
+    return this.prevRippleCount > 0;
+  }
+
+  public prepareStaticCapture(): void {
+    this.staticCaptureActive = true;
+    this.stashedDamperY = this.damperBarGroup.position.y;
+    this.stashedDamperLipVisible = this.damperLipMesh.visible;
+    this.stashedStripVisible = this.stripInstanced.visible;
+    this.stashedRippleVisible = this.rippleInstanced.visible;
+    this.stashedLabelVisible = this.currentLabelMode !== 'none';
+
+    for (let i = 0; i < this.staticBodyObjects.length; i++) {
+      this.staticBodyObjects[i].visible = true;
+    }
+    this.whiteKeyInstanced.visible = true;
+    this.blackKeyInstanced.visible = true;
+    this.labelMesh.visible = this.stashedLabelVisible;
+    this.damperBarGroup.visible = this.damperBarBaseVisible;
+    this.damperBarGroup.position.y = 0;
+    this.damperBarGroup.updateMatrix();
+    this.damperLipMesh.visible = false;
+    this.stripInstanced.visible = false;
+    this.rippleInstanced.visible = false;
+    this.dynWhiteKeyInstanced.visible = false;
+    this.dynBlackKeyInstanced.visible = false;
+    this.depthBlackKeyInstanced.visible = false;
+    this.dynLabelMesh.visible = false;
+
+    const whiteEmArr = this.whiteEmissiveAttr.array as Float32Array;
+    const blackEmArr = this.blackEmissiveAttr.array as Float32Array;
+    const labelPosArr = this.labelPosAttr.array as Float32Array;
+    let wMin = 1000, wMax = -1, bMin = 1000, bMax = -1, lMin = 1000, lMax = -1;
+    for (let i = 0; i < this.keyList.length; i++) {
+      const entry = this.keyList[i];
+      if (!entry.needsReset && entry.lastAngle === 0 && entry.lastEmR === 0 && entry.lastEmG === 0 && entry.lastEmB === 0 &&
+          entry.lastColorR === entry.baseColor.r && entry.lastColorG === entry.baseColor.g && entry.lastColorB === entry.baseColor.b) {
+        continue;
+      }
+      this.tmpMatrix.makeTranslation(entry.spec.x, entry.pivotY, KEY_BACK_Z);
+      const idx = entry.instanceIndex;
+      const emOff = idx * 3;
+      if (entry.spec.isBlack) {
+        this.blackKeyInstanced.setMatrixAt(idx, this.tmpMatrix);
+        this.blackKeyInstanced.setColorAt(idx, entry.baseColor);
+        blackEmArr[emOff] = 0; blackEmArr[emOff + 1] = 0; blackEmArr[emOff + 2] = 0;
+        if (idx < bMin) bMin = idx; if (idx > bMax) bMax = idx;
+      } else {
+        this.whiteKeyInstanced.setMatrixAt(idx, this.tmpMatrix);
+        this.whiteKeyInstanced.setColorAt(idx, entry.baseColor);
+        whiteEmArr[emOff] = 0; whiteEmArr[emOff + 1] = 0; whiteEmArr[emOff + 2] = 0;
+        if (idx < wMin) wMin = idx; if (idx > wMax) wMax = idx;
+        if (this.stashedLabelVisible) {
+          this.writeLabelQuadPositions(labelPosArr, entry.labelIndex, entry.spec.x, entry.pivotY, 0);
+          if (entry.labelIndex < lMin) lMin = entry.labelIndex; if (entry.labelIndex > lMax) lMax = entry.labelIndex;
+        }
+      }
+    }
+    flushAttributeRange(this.whiteKeyInstanced.instanceMatrix, wMin, wMax, 16);
+    if (this.whiteKeyInstanced.instanceColor) flushAttributeRange(this.whiteKeyInstanced.instanceColor, wMin, wMax, 3);
+    flushAttributeRange(this.whiteEmissiveAttr, wMin, wMax, 3);
+    flushAttributeRange(this.blackKeyInstanced.instanceMatrix, bMin, bMax, 16);
+    if (this.blackKeyInstanced.instanceColor) flushAttributeRange(this.blackKeyInstanced.instanceColor, bMin, bMax, 3);
+    flushAttributeRange(this.blackEmissiveAttr, bMin, bMax, 3);
+    flushAttributeRange(this.labelPosAttr, lMin, lMax, 12);
+  }
+
+  public restoreAfterStaticCapture(): void {
+    if (!this.staticCaptureActive) return;
+    this.staticCaptureActive = false;
+    this.damperBarGroup.position.y = this.stashedDamperY;
+    this.damperBarGroup.updateMatrix();
+    this.damperLipMesh.visible = this.stashedDamperLipVisible;
+    this.stripInstanced.visible = this.stashedStripVisible;
+    this.rippleInstanced.visible = this.stashedRippleVisible;
+
+    const whiteEmArr = this.whiteEmissiveAttr.array as Float32Array;
+    const blackEmArr = this.blackEmissiveAttr.array as Float32Array;
+    const labelPosArr = this.labelPosAttr.array as Float32Array;
+    let wMin = 1000, wMax = -1, bMin = 1000, bMax = -1, lMin = 1000, lMax = -1;
+    for (let i = 0; i < this.keyList.length; i++) {
+      const entry = this.keyList[i];
+      if (!entry.needsReset && entry.lastAngle === 0 && entry.lastEmR === 0 && entry.lastEmG === 0 && entry.lastEmB === 0 &&
+          entry.lastColorR === entry.baseColor.r && entry.lastColorG === entry.baseColor.g && entry.lastColorB === entry.baseColor.b) {
+        continue;
+      }
+      this.tmpMatrix.makeRotationX(entry.lastAngle);
+      this.tmpMatrix.setPosition(entry.spec.x, entry.pivotY, KEY_BACK_Z);
+      this.tmpColor.setRGB(entry.lastColorR, entry.lastColorG, entry.lastColorB);
+      const idx = entry.instanceIndex;
+      const emOff = idx * 3;
+      if (entry.spec.isBlack) {
+        this.blackKeyInstanced.setMatrixAt(idx, this.tmpMatrix);
+        this.blackKeyInstanced.setColorAt(idx, this.tmpColor);
+        blackEmArr[emOff] = entry.lastEmR; blackEmArr[emOff + 1] = entry.lastEmG; blackEmArr[emOff + 2] = entry.lastEmB;
+        if (idx < bMin) bMin = idx; if (idx > bMax) bMax = idx;
+      } else {
+        this.whiteKeyInstanced.setMatrixAt(idx, this.tmpMatrix);
+        this.whiteKeyInstanced.setColorAt(idx, this.tmpColor);
+        whiteEmArr[emOff] = entry.lastEmR; whiteEmArr[emOff + 1] = entry.lastEmG; whiteEmArr[emOff + 2] = entry.lastEmB;
+        if (idx < wMin) wMin = idx; if (idx > wMax) wMax = idx;
+        if (this.stashedLabelVisible) {
+          this.writeLabelQuadPositions(labelPosArr, entry.labelIndex, entry.spec.x, entry.pivotY, entry.lastAngle);
+          if (entry.labelIndex < lMin) lMin = entry.labelIndex; if (entry.labelIndex > lMax) lMax = entry.labelIndex;
+        }
+      }
+    }
+    flushAttributeRange(this.whiteKeyInstanced.instanceMatrix, wMin, wMax, 16);
+    if (this.whiteKeyInstanced.instanceColor) flushAttributeRange(this.whiteKeyInstanced.instanceColor, wMin, wMax, 3);
+    flushAttributeRange(this.whiteEmissiveAttr, wMin, wMax, 3);
+    flushAttributeRange(this.blackKeyInstanced.instanceMatrix, bMin, bMax, 16);
+    if (this.blackKeyInstanced.instanceColor) flushAttributeRange(this.blackKeyInstanced.instanceColor, bMin, bMax, 3);
+    flushAttributeRange(this.blackEmissiveAttr, bMin, bMax, 3);
+    flushAttributeRange(this.labelPosAttr, lMin, lMax, 12);
+
+    this.applyVisibilityForPartialMode();
+  }
+
+  public setPartialDynamicMode(enabled: boolean): void {
+    if (this.partialDynamicMode === enabled) return;
+    this.partialDynamicMode = enabled;
+    this.applyVisibilityForPartialMode();
+  }
+
+  private applyVisibilityForPartialMode(): void {
+    const partial = this.partialDynamicMode;
+    for (let i = 0; i < this.staticBodyObjects.length; i++) {
+      this.staticBodyObjects[i].visible = !partial;
+    }
+    this.whiteKeyInstanced.visible = !partial;
+    this.blackKeyInstanced.visible = !partial;
+    this.labelMesh.visible = !partial && this.currentLabelMode !== 'none';
+    this.damperBarGroup.visible = !partial && this.damperBarBaseVisible;
+    if (!partial) {
+      this.dynWhiteKeyInstanced.visible = false;
+      this.dynBlackKeyInstanced.visible = false;
+      this.depthBlackKeyInstanced.visible = false;
+      this.dynLabelMesh.visible = false;
+    }
+  }
+
+  /** Packs only active/animating keys for partial-region rendering and returns their world X bounds. */
+  public syncPartialDynamicBuffers(
+    rangeMinX = -Infinity,
+    rangeMaxX = Infinity,
+  ): { minX: number; maxX: number; hasActiveKeys: boolean; damperActive: boolean } {
+    if (!this.partialDynamicMode) {
+      return { minX: KEY_MIN_X, maxX: KEY_MAX_X, hasActiveKeys: true, damperActive: false };
+    }
+
+    const dynWhiteEm = this.dynWhiteEmissiveAttr.array as Float32Array;
+    const dynBlackEm = this.dynBlackEmissiveAttr.array as Float32Array;
+    const dynLabelPos = this.dynLabelPosAttr.array as Float32Array;
+    const dynLabelUv = this.dynLabelUvAttr.array as Float32Array;
+    const labelsOn = this.currentLabelMode !== 'none';
+
+    let dwCount = 0;
+    let dbCount = 0;
+    let dmCount = 0;
+    let dlCount = 0;
+    let minX = Infinity;
+    let maxX = -Infinity;
+
+    for (let i = 0; i < this.keyList.length; i++) {
+      const entry = this.keyList[i];
+      const isDyn =
+        entry.currentPress > 0 ||
+        entry.currentGlow > 0 ||
+        entry.lastAngle > 1e-5 ||
+        entry.lastEmR > 2e-4 ||
+        entry.lastEmG > 2e-4 ||
+        entry.lastEmB > 2e-4;
+
+      if (isDyn) {
+        const hw = entry.spec.width * 0.52;
+        if (entry.spec.x - hw < minX) minX = entry.spec.x - hw;
+        if (entry.spec.x + hw > maxX) maxX = entry.spec.x + hw;
+
+        this.tmpMatrix.makeRotationX(entry.lastAngle);
+        this.tmpMatrix.setPosition(entry.spec.x, entry.pivotY, KEY_BACK_Z);
+        this.tmpColor.setRGB(entry.lastColorR, entry.lastColorG, entry.lastColorB);
+
+        if (entry.spec.isBlack) {
+          this.dynBlackKeyInstanced.setMatrixAt(dbCount, this.tmpMatrix);
+          this.dynBlackKeyInstanced.setColorAt(dbCount, this.tmpColor);
+          const off = dbCount * 3;
+          dynBlackEm[off] = entry.lastEmR;
+          dynBlackEm[off + 1] = entry.lastEmG;
+          dynBlackEm[off + 2] = entry.lastEmB;
+          dbCount++;
+        } else {
+          this.dynWhiteKeyInstanced.setMatrixAt(dwCount, this.tmpMatrix);
+          this.dynWhiteKeyInstanced.setColorAt(dwCount, this.tmpColor);
+          const off = dwCount * 3;
+          dynWhiteEm[off] = entry.lastEmR;
+          dynWhiteEm[off + 1] = entry.lastEmG;
+          dynWhiteEm[off + 2] = entry.lastEmB;
+          dwCount++;
+
+          if (labelsOn) {
+            this.writeLabelQuadPositions(
+              dynLabelPos,
+              dlCount,
+              entry.spec.x,
+              entry.pivotY,
+              entry.lastAngle,
+            );
+            const srcUi = entry.labelIndex * 8;
+            const dstUi = dlCount * 8;
+            for (let k = 0; k < 8; k++) {
+              dynLabelUv[dstUi + k] = this.labelUvsData[srcUi + k];
+            }
+            dlCount++;
+          }
+        }
+      } else if (
+        entry.spec.isBlack &&
+        entry.spec.x >= rangeMinX - 0.5 &&
+        entry.spec.x <= rangeMaxX + 0.5
+      ) {
+        this.tmpMatrix.makeTranslation(entry.spec.x, entry.pivotY, KEY_BACK_Z);
+        this.depthBlackKeyInstanced.setMatrixAt(dmCount, this.tmpMatrix);
+        dmCount++;
+      }
+    }
+
+    this.dynWhiteKeyInstanced.count = dwCount;
+    this.dynWhiteKeyInstanced.visible = dwCount > 0;
+    if (dwCount > 0) {
+      flushAttributeRange(this.dynWhiteKeyInstanced.instanceMatrix, 0, dwCount - 1, 16);
+      if (this.dynWhiteKeyInstanced.instanceColor) {
+        flushAttributeRange(this.dynWhiteKeyInstanced.instanceColor, 0, dwCount - 1, 3);
+      }
+      flushAttributeRange(this.dynWhiteEmissiveAttr, 0, dwCount - 1, 3);
+    }
+
+    this.dynBlackKeyInstanced.count = dbCount;
+    this.dynBlackKeyInstanced.visible = dbCount > 0;
+    if (dbCount > 0) {
+      flushAttributeRange(this.dynBlackKeyInstanced.instanceMatrix, 0, dbCount - 1, 16);
+      if (this.dynBlackKeyInstanced.instanceColor) {
+        flushAttributeRange(this.dynBlackKeyInstanced.instanceColor, 0, dbCount - 1, 3);
+      }
+      flushAttributeRange(this.dynBlackEmissiveAttr, 0, dbCount - 1, 3);
+    }
+
+    this.depthBlackKeyInstanced.count = dmCount;
+    this.depthBlackKeyInstanced.visible = dmCount > 0;
+    if (dmCount > 0) {
+      flushAttributeRange(this.depthBlackKeyInstanced.instanceMatrix, 0, dmCount - 1, 16);
+    }
+
+    this.dynLabelMesh.geometry.setDrawRange(0, dlCount * 6);
+    this.dynLabelMesh.visible = labelsOn && dlCount > 0;
+    if (labelsOn && dlCount > 0) {
+      flushAttributeRange(this.dynLabelPosAttr, 0, dlCount - 1, 12);
+      flushAttributeRange(this.dynLabelUvAttr, 0, dlCount - 1, 8);
+    }
+
+    // Active ripples also fall inside the dynamic bounds
+    for (let i = 0; i < this.ripplePool.length; i++) {
+      const slot = this.ripplePool[i];
+      if (!slot.active) continue;
+      if (slot.x - slot.maxScale < minX) minX = slot.x - slot.maxScale;
+      if (slot.x + slot.maxScale > maxX) maxX = slot.x + slot.maxScale;
+    }
+
+    return {
+      minX,
+      maxX,
+      hasActiveKeys: dwCount > 0 || dbCount > 0 || this.prevRippleCount > 0,
+      damperActive: this.lastShowPedal && this.damperLift > 0.002,
+    };
+  }
+
   public dispose(): void {
     for (const d of this.disposables) {
       d.dispose();
@@ -2095,6 +2517,10 @@ export class PianoKeyboard3D {
     this.disposables = [];
     this.whiteKeyInstanced.userData = {};
     this.blackKeyInstanced.userData = {};
+    this.dynWhiteKeyInstanced.userData = {};
+    this.dynBlackKeyInstanced.userData = {};
+    this.depthBlackKeyInstanced.userData = {};
+    this.staticBodyObjects.length = 0;
     this.ripplePool.length = 0;
     this.filteredLeftNotes.length = 0;
     this.filteredRightNotes.length = 0;

@@ -140,24 +140,19 @@ export class PianoSceneManager {
   private readonly savedBackground: THREE.Color;
   private readonly camera: THREE.PerspectiveCamera;
 
-  // Partial-region settled-frame state (static 4K 4x MSAA snapshot + sliding fixed-size WebGL sub-canvas)
+  // Partial-region settled-frame state (static 4K 4x MSAA snapshot + fixed full-viewport transparent dynamic WebGL layer)
   private partialActive = false;
   private staticSnapshotValid = false;
   private staticCaptureKey = '';
   private resizeSettling = false;
   private resizeSettleTimer: number | null = null;
-  private pendingResizeAfterVisible = false;
+  private pendingWidth = 0;
+  private pendingHeight = 0;
+  private pendingDpr = 1;
   private deferPartialFrames = 0;
   private partialReenterCooldownUntil = 0;
-  private subX = 0;
-  private subY = 0;
-  private subW = 0;
-  private subH = 0;
-  private lastAppliedSubX = -1;
-  private lastAppliedSubY = -1;
   private readonly tmpProjVec = new THREE.Vector3();
   private readonly tmpProjVecB = new THREE.Vector3();
-  private static readonly SUB_GRID_PX = 256;
   public partialDebug: {
     active: boolean;
     fullW: number;
@@ -318,8 +313,8 @@ export class PianoSceneManager {
     this.renderer.domElement.style.position = 'absolute';
     this.renderer.domElement.style.left = '0px';
     this.renderer.domElement.style.top = '0px';
-    this.renderer.domElement.style.width = `${initW}px`;
-    this.renderer.domElement.style.height = `${initH}px`;
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.zIndex = '2';
     this.renderer.domElement.style.pointerEvents = 'none';
     this.renderer.domElement.style.touchAction = 'none';
@@ -414,10 +409,8 @@ export class PianoSceneManager {
         const w = Math.floor(entry.contentRect.width);
         const h = Math.floor(entry.contentRect.height);
         if ((typeof document !== 'undefined' && document.hidden) || w < 64 || h < 64) {
-          this.pendingResizeAfterVisible = true;
           return;
         }
-        this.pendingResizeAfterVisible = false;
         this.handleResize(w, h);
       }
     });
@@ -485,8 +478,8 @@ export class PianoSceneManager {
       w: this.lastWidth,
       h: this.lastHeight,
       partialActive: this.partialActive,
-      subW: this.subW,
-      subH: this.subH,
+      subW: this.partialDebug.subW,
+      subH: this.partialDebug.subH,
       programs: this.renderer.info.programs?.length ?? 0,
       textures: this.renderer.info.memory.textures,
       geometries: this.renderer.info.memory.geometries,
@@ -539,12 +532,10 @@ export class PianoSceneManager {
     if (
       w >= 64 &&
       h >= 64 &&
-      (this.pendingResizeAfterVisible ||
-        w !== this.lastWidth ||
+      (w !== this.lastWidth ||
         h !== this.lastHeight ||
         this.computeTargetDpr(w, h) !== this.lastDpr)
     ) {
-      this.pendingResizeAfterVisible = false;
       this.handleResize(w, h);
     }
     this.lastFrameTime = performance.now();
@@ -656,51 +647,23 @@ export class PianoSceneManager {
     if (this.disposed || width < 64 || height < 64) return;
     const dpr = this.computeTargetDpr(width, height);
     if (
+      !this.resizeSettling &&
       width === this.lastWidth &&
       height === this.lastHeight &&
-      dpr === this.lastDpr &&
-      !this.resizeSettling
+      dpr === this.lastDpr
     ) {
       return;
     }
-    // Skip restoring the old full-res swapchain when exiting partial mode during resize.
-    this.invalidateStaticLayer(true, true);
-    this.lastWidth = width;
-    this.lastHeight = height;
-    this.lastDpr = dpr;
-    this.camera.aspect = width / height;
-    this.camera.clearViewOffset();
-    this.camera.updateProjectionMatrix();
 
-    // Snap settled cameras immediately on resize so full-4K rendering does not linger for seconds.
-    const canSnap =
-      Boolean(this.latestSettings) &&
-      this.cameraDragMode === 'none' &&
-      !this.twoFingerGestureActive &&
-      !(this.latestSettings!.mode !== 'sheet' && this.latestSettings!.cameraPreset === 'cinematic');
-    if (canSnap && this.latestSettings) {
-      this.updateCameraTargets(this.latestSettings);
-      this.cameraTargetDirty = false;
-      this.currentCamPos.copy(this.targetCamPos);
-      this.currentLookAt.copy(this.targetLookAt);
-      this.camera.position.copy(this.currentCamPos);
-      this.camera.lookAt(this.currentLookAt);
-      this.cameraSettled = true;
-    } else {
-      this.cameraTargetDirty = true;
-      this.cameraSettled = false;
-    }
-
-    // During continuous drag, only allocate once at 1x DPR when expanding out of a small sub-canvas;
-    // defer the heavy native-DPR 4x MSAA swapchain commit until resize settles for 150ms.
-    const dom = this.renderer.domElement;
-    if (dom.width < width * 0.75 || dom.height < height * 0.75) {
-      this.renderer.setPixelRatio(1);
-      this.renderer.setSize(width, height, false);
-    }
-    this.applyFullWebGlCanvasStyle(width, height);
-
+    // Keep the fixed full-viewport static + dynamic layers CSS-scaled in 1:1 lockstep during drag
+    // (ZERO renderer.setSize() calls while dragging), then commit one native swapchain after 160ms.
+    this.pendingWidth = width;
+    this.pendingHeight = height;
+    this.pendingDpr = dpr;
     this.resizeSettling = true;
+    if (this.gridOverlayEl) {
+      this.gridOverlayEl.style.display = 'none';
+    }
     if (this.resizeSettleTimer !== null) {
       window.clearTimeout(this.resizeSettleTimer);
     }
@@ -709,46 +672,57 @@ export class PianoSceneManager {
       this.resizeSettling = false;
       if (this.disposed) return;
       if (typeof document !== 'undefined' && document.hidden) {
-        this.pendingResizeAfterVisible = true;
         return;
       }
-      this.renderer.setPixelRatio(this.lastDpr);
-      this.renderer.setSize(this.lastWidth, this.lastHeight, false);
-      this.applyFullWebGlCanvasStyle(this.lastWidth, this.lastHeight);
+      const nextW = this.pendingWidth;
+      const nextH = this.pendingHeight;
+      const nextDpr = this.pendingDpr;
+      if (nextW < 64 || nextH < 64) return;
+
+      this.lastWidth = nextW;
+      this.lastHeight = nextH;
+      this.lastDpr = nextDpr;
+      this.invalidateStaticLayer(true);
+      this.camera.aspect = nextW / nextH;
+      this.camera.updateProjectionMatrix();
+
+      const canSnap =
+        Boolean(this.latestSettings) &&
+        this.cameraDragMode === 'none' &&
+        !this.twoFingerGestureActive &&
+        !(this.latestSettings!.mode !== 'sheet' && this.latestSettings!.cameraPreset === 'cinematic');
+      if (canSnap && this.latestSettings) {
+        this.updateCameraTargets(this.latestSettings);
+        this.cameraTargetDirty = false;
+        this.currentCamPos.copy(this.targetCamPos);
+        this.currentLookAt.copy(this.targetLookAt);
+        this.camera.position.copy(this.currentCamPos);
+        this.camera.lookAt(this.currentLookAt);
+        this.cameraSettled = true;
+      } else {
+        this.cameraTargetDirty = true;
+        this.cameraSettled = false;
+      }
+
+      this.renderer.setPixelRatio(nextDpr);
+      this.renderer.setSize(nextW, nextH, false);
+      this.partialDebug.resizes++;
       // Split the native-4K swapchain commit and static snapshot capture across separate frames.
       this.deferPartialFrames = 1;
       this.forceNextFrame = true;
       this.requestRender();
-    }, 150);
-
-    this.forceNextFrame = true;
-    this.requestRender();
+    }, 160);
   }
 
-  private applyFullWebGlCanvasStyle(width: number, height: number): void {
-    const style = this.renderer.domElement.style;
-    style.left = '0px';
-    style.top = '0px';
-    style.width = `${width}px`;
-    style.height = `${height}px`;
-    style.transform = '';
-    this.subX = 0;
-    this.subY = 0;
-    this.subW = width;
-    this.subH = height;
-    this.lastAppliedSubX = 0;
-    this.lastAppliedSubY = 0;
-  }
-
-  private invalidateStaticLayer(exitPartial = false, skipResize = false): void {
+  private invalidateStaticLayer(exitPartial = false): void {
     this.staticSnapshotValid = false;
     this.staticCaptureKey = '';
     if (exitPartial && this.partialActive) {
-      this.exitPartialDynamicMode(skipResize);
+      this.exitPartialDynamicMode();
     }
   }
 
-  private exitPartialDynamicMode(skipResize = false): void {
+  private exitPartialDynamicMode(): void {
     if (!this.partialActive) return;
     this.partialActive = false;
     this.partialDebug.active = false;
@@ -761,19 +735,6 @@ export class PianoSceneManager {
     this.renderer.setClearColor(this.savedBackground, 1);
     this.keyboard.setPartialDynamicMode(false);
     this.waterfall.setPartialDynamicMode(false, false);
-
-    this.camera.clearViewOffset();
-    this.camera.aspect = Math.max(1, this.lastWidth) / Math.max(1, this.lastHeight);
-    this.camera.updateProjectionMatrix();
-    if (!skipResize) {
-      const targetPxW = Math.max(1, Math.round(this.lastWidth * this.lastDpr));
-      const targetPxH = Math.max(1, Math.round(this.lastHeight * this.lastDpr));
-      if (this.renderer.domElement.width !== targetPxW || this.renderer.domElement.height !== targetPxH) {
-        this.renderer.setSize(this.lastWidth, this.lastHeight, false);
-      }
-      this.applyFullWebGlCanvasStyle(this.lastWidth, this.lastHeight);
-      this.deferPartialFrames = 1;
-    }
   }
 
   private hideGridOverlay(): void {
@@ -799,15 +760,11 @@ export class PianoSceneManager {
       this.staticCanvas.height = pxH;
     }
 
-    // Ensure WebGL buffer is full-viewport for the 1-frame 4K 4x MSAA static snapshot.
-    if (this.partialActive) {
+    // WebGL buffer is always full-viewport native DPR — zero setSize() needed for static capture.
+    const wasPartial = this.partialActive;
+    if (wasPartial) {
       this.keyboard.setPartialDynamicMode(false);
       this.waterfall.setPartialDynamicMode(false, false);
-      this.camera.clearViewOffset();
-      this.camera.aspect = this.lastWidth / this.lastHeight;
-      this.camera.updateProjectionMatrix();
-      this.renderer.setSize(this.lastWidth, this.lastHeight, false);
-      this.applyFullWebGlCanvasStyle(this.lastWidth, this.lastHeight);
     }
 
     const prevBg = this.scene.background;
@@ -841,6 +798,10 @@ export class PianoSceneManager {
     this.staticCtx.drawImage(this.renderer.domElement, 0, 0, pxW, pxH);
 
     this.keyboard.restoreAfterStaticCapture();
+    if (wasPartial) {
+      this.keyboard.setPartialDynamicMode(true);
+      this.waterfall.setPartialDynamicMode(true, true);
+    }
     this.hands.group.visible = prevHandsVisible;
     if (wf.gridMesh) wf.gridMesh.visible = prevGrid;
     if (wf.barMesh) wf.barMesh.visible = prevBar;
@@ -856,40 +817,6 @@ export class PianoSceneManager {
     return true;
   }
 
-  private expandBoundsFromWorldBox(
-    minX: number,
-    minY: number,
-    minZ: number,
-    maxX: number,
-    maxY: number,
-    maxZ: number,
-    mat: THREE.Matrix4 | null,
-    bounds: { minX: number; minY: number; maxX: number; maxY: number },
-  ): void {
-    const fullW = this.lastWidth;
-    const fullH = this.lastHeight;
-    const v = this.tmpProjVec;
-    for (let ix = 0; ix < 2; ix++) {
-      const x = ix === 0 ? minX : maxX;
-      for (let iy = 0; iy < 2; iy++) {
-        const y = iy === 0 ? minY : maxY;
-        for (let iz = 0; iz < 2; iz++) {
-          const z = iz === 0 ? minZ : maxZ;
-          v.set(x, y, z);
-          if (mat) v.applyMatrix4(mat);
-          v.project(this.camera);
-          if (!Number.isFinite(v.x) || !Number.isFinite(v.y)) continue;
-          const sx = (v.x * 0.5 + 0.5) * fullW;
-          const sy = (-v.y * 0.5 + 0.5) * fullH;
-          if (sx < bounds.minX) bounds.minX = sx;
-          if (sx > bounds.maxX) bounds.maxX = sx;
-          if (sy < bounds.minY) bounds.minY = sy;
-          if (sy > bounds.maxY) bounds.maxY = sy;
-        }
-      }
-    }
-  }
-
   private updatePartialDynamicFrame(
     settings: VisualizerSettings,
     isPlaying: boolean,
@@ -903,10 +830,37 @@ export class PianoSceneManager {
     const wfInfo = this.waterfall.getPartialDynamicInfo();
     const wfSettled =
       settings.mode === 'sheet' ? !wfInfo.visible : wfInfo.visibilityAlpha >= 0.995;
+
+    // While resizing, keep existing partial layers alive so static + dynamic CSS-scale together at 165 FPS.
+    if (this.resizeSettling) {
+      if (this.partialActive) {
+        this.keyLight.intensity = this.keyLightBaseIntensity;
+        let dragMinX = Infinity;
+        let dragMaxX = -Infinity;
+        if (settings.showHands || settings.noteBadgeMode !== 'none') {
+          const rigs = [this.hands.leftRig, this.hands.rightRig];
+          for (let i = 0; i < rigs.length; i++) {
+            const rig = rigs[i];
+            if (!rig || !rig.root?.visible) continue;
+            if (settings.showHands && rig.loaded && rig.palmGroup.visible) {
+              const px = rig.palmGroup.position.x;
+              if (px - 1.45 < dragMinX) dragMinX = px - 1.45;
+              if (px + 1.45 > dragMaxX) dragMaxX = px + 1.45;
+            }
+          }
+        }
+        if (wfInfo.visible && wfInfo.maxX >= wfInfo.minX && wfInfo.maxDist > 0) {
+          if (wfInfo.minX < dragMinX) dragMinX = wfInfo.minX;
+          if (wfInfo.maxX > dragMaxX) dragMaxX = wfInfo.maxX;
+        }
+        this.keyboard.syncPartialDynamicBuffers(dragMinX, dragMaxX);
+      }
+      return;
+    }
+
     const canPartial =
       !this.disposed &&
       !this.contextLost &&
-      !this.resizeSettling &&
       isPlaying &&
       this.cameraSettled &&
       this.cameraDragMode === 'none' &&
@@ -933,22 +887,11 @@ export class PianoSceneManager {
 
     const desiredKey = `${this.currentTheme}|${settings.mode}|${settings.keyLabelMode}|${settings.showPedal ? 1 : 0}|${this.lastWidth}x${this.lastHeight}@${this.lastDpr.toFixed(3)}|${this.camera.position.x.toFixed(3)},${this.camera.position.y.toFixed(3)},${this.camera.position.z.toFixed(3)}`;
     if (!this.staticSnapshotValid || this.staticCaptureKey !== desiredKey) {
-      this.camera.clearViewOffset();
-      this.camera.aspect = this.lastWidth / this.lastHeight;
-      this.camera.updateProjectionMatrix();
       if (!this.captureStaticLayer(settings)) return;
-    }
-
-    // Ensure full-viewport un-offset camera matrices before projecting active world bounds.
-    if (this.partialActive) {
-      this.camera.clearViewOffset();
-      this.camera.aspect = this.lastWidth / this.lastHeight;
-      this.camera.updateProjectionMatrix();
     }
 
     const fullW = this.lastWidth;
     const fullH = this.lastHeight;
-    const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     let worldMinX = Infinity;
     let worldMaxX = -Infinity;
 
@@ -960,32 +903,15 @@ export class PianoSceneManager {
         const rig = rigs[i];
         if (!rig || !rig.root?.visible) continue;
         if (settings.showHands && rig.loaded && rig.palmGroup.visible) {
-          const p = rig.palmGroup.position;
-          const xPad = 1.45;
-          if (p.x - xPad < worldMinX) worldMinX = p.x - xPad;
-          if (p.x + xPad > worldMaxX) worldMaxX = p.x + xPad;
-          this.expandBoundsFromWorldBox(
-            p.x - xPad,
-            p.y - 0.55,
-            p.z - 1.95,
-            p.x + xPad,
-            p.y + 0.55,
-            p.z + 1.05,
-            null,
-            bounds,
-          );
+          const px = rig.palmGroup.position.x;
+          if (px - 1.45 < worldMinX) worldMinX = px - 1.45;
+          if (px + 1.45 > worldMaxX) worldMaxX = px + 1.45;
         } else {
           for (let f = 0; f < 5; f++) {
             if (rig.badgeVisible[f] && rig.badgeOpacity[f] > 0.015) {
-              const bx = rig.badgeX[f], by = rig.badgeY[f], bz = rig.badgeZ[f];
+              const bx = rig.badgeX[f];
               if (bx - 0.5 < worldMinX) worldMinX = bx - 0.5;
               if (bx + 0.5 > worldMaxX) worldMaxX = bx + 0.5;
-              this.expandBoundsFromWorldBox(
-                bx - 0.45, by - 0.35, bz - 0.35,
-                bx + 0.45, by + 0.35, bz + 0.35,
-                null,
-                bounds,
-              );
             }
           }
         }
@@ -993,133 +919,37 @@ export class PianoSceneManager {
     }
 
     // 2. Waterfall active notes/badges/sparks
-    const hasWfNotes = wfInfo.visible && wfInfo.maxX >= wfInfo.minX && wfInfo.maxDist > 0;
-    if (hasWfNotes) {
+    if (wfInfo.visible && wfInfo.maxX >= wfInfo.minX && wfInfo.maxDist > 0) {
       if (wfInfo.minX < worldMinX) worldMinX = wfInfo.minX;
       if (wfInfo.maxX > worldMaxX) worldMaxX = wfInfo.maxX;
-      this.expandBoundsFromWorldBox(
-        wfInfo.minX - 0.12,
-        -0.05,
-        -wfInfo.maxDist - 0.15,
-        wfInfo.maxX + 0.12,
-        0.65,
-        0.35,
-        wfInfo.runwayMatrixWorld,
-        bounds,
-      );
     }
 
-    // 3. Active/animating piano keys & ripples
-    let justEnteredPartial = false;
+    // 3. Enter partial mode with zero WebGL buffer resize or CSS transform shifting.
     if (!this.partialActive) {
       this.partialActive = true;
-      justEnteredPartial = true;
-      // Reset sub-rect so the first partial frame snaps tightly to active content.
-      this.subX = 0;
-      this.subY = 0;
-      this.subW = 0;
-      this.subH = 0;
-      this.lastAppliedSubX = -1;
-      this.lastAppliedSubY = -1;
       this.keyboard.setPartialDynamicMode(true);
       this.waterfall.setPartialDynamicMode(true, true);
       if (this.staticCanvas) this.staticCanvas.style.display = 'block';
-      if (this.gridOverlayEl) this.gridOverlayEl.style.display = 'block';
       this.scene.background = null;
       this.renderer.setClearColor(0x000000, 0);
+    }
+    if (this.gridOverlayEl && this.gridOverlayEl.style.display !== 'block') {
+      this.gridOverlayEl.style.display = 'block';
     }
     // Keep steady key light in partial mode so dynamic pressed keys match static resting keys seamlessly.
     this.keyLight.intensity = this.keyLightBaseIntensity;
 
     const kbBounds = this.keyboard.syncPartialDynamicBuffers(worldMinX, worldMaxX);
-    if (kbBounds.hasActiveKeys && kbBounds.maxX >= kbBounds.minX) {
-      if (kbBounds.minX < worldMinX) worldMinX = kbBounds.minX;
-      if (kbBounds.maxX > worldMaxX) worldMaxX = kbBounds.maxX;
-      this.expandBoundsFromWorldBox(
-        kbBounds.minX - 0.18,
-        -0.32,
-        KEY_BACK_Z - 0.08,
-        kbBounds.maxX + 0.18,
-        WHITE_KEY_TOP_Y + 0.36,
-        KEY_FRONT_Z + 0.16,
-        null,
-        bounds,
-      );
-    }
-
-    // Draw compositor-only hairline grid lines & optional damper lift strip behind WebGL (zero Layout / 4K 2D redraw).
     this.drawPartialOverlayDom(wfInfo, kbBounds.damperActive);
 
-    // Compute pixel-snapped dynamic sub-rect; slide via CSS transform without reallocating the WebGL swapchain!
-    const grid = PianoSceneManager.SUB_GRID_PX;
-    const dpr = Math.max(1, this.lastDpr);
-    let rawX0 = 0;
-    let rawY0 = 0;
-    let rawX1 = grid;
-    let rawY1 = grid;
-    if (Number.isFinite(bounds.minX) && bounds.maxX > bounds.minX && bounds.maxY > bounds.minY) {
-      rawX0 = Math.max(0, Math.floor(bounds.minX - 20));
-      rawY0 = Math.max(0, Math.floor(bounds.minY - 20));
-      rawX1 = Math.min(fullW, Math.ceil(bounds.maxX + 20));
-      rawY1 = Math.min(fullH, Math.ceil(bounds.maxY + 20));
-    }
-    const tightW = Math.max(64, Math.min(fullW, rawX1 - rawX0));
-    const tightH = Math.max(64, Math.min(fullH, rawY1 - rawY0));
-    // Allocate backing store in 128px steps with small slack; NEVER shrink during playback to avoid swapchain stalls.
-    const allocW = justEnteredPartial
-      ? Math.max(grid, Math.min(fullW, Math.ceil((tightW + grid) / grid) * grid))
-      : Math.max(this.subW, Math.min(fullW, Math.ceil((tightW + grid) / grid) * grid));
-    const allocH = justEnteredPartial
-      ? Math.max(grid, Math.min(fullH, Math.ceil((tightH + grid) / grid) * grid))
-      : Math.max(this.subH, Math.min(fullH, Math.ceil((tightH + grid) / grid) * grid));
-
-    // Only resize the WebGL backing store when the instantaneous active span actually exceeds our ceiling.
-    if (allocW !== this.subW || allocH !== this.subH) {
-      this.subW = allocW;
-      this.subH = allocH;
-      const style = this.renderer.domElement.style;
-      style.left = '0px';
-      style.top = '0px';
-      style.width = `${allocW}px`;
-      style.height = `${allocH}px`;
-      this.renderer.setSize(allocW, allocH, false);
-      this.lastAppliedSubX = -1;
-      this.lastAppliedSubY = -1;
-      this.partialDebug.resizes++;
-    }
-
-    // Slide the fixed-size sub-canvas strictly when active content moves outside the current window.
-    let nextX = this.subX;
-    let nextY = this.subY;
-    if (justEnteredPartial || rawX0 < this.subX || rawX1 > this.subX + this.subW) {
-      const centerX = (rawX0 + rawX1) * 0.5;
-      nextX = Math.max(0, Math.min(fullW - this.subW, centerX - this.subW * 0.5));
-    }
-    if (justEnteredPartial || rawY0 < this.subY || rawY1 > this.subY + this.subH) {
-      const centerY = (rawY0 + rawY1) * 0.5;
-      nextY = Math.max(0, Math.min(fullH - this.subH, centerY - this.subH * 0.5));
-    }
-    // Snap to exact physical pixel boundary so sub-canvas lines up 1:1 with the static 4K snapshot underneath.
-    nextX = Math.max(0, Math.min(fullW - this.subW, Math.round(nextX * dpr) / dpr));
-    nextY = Math.max(0, Math.min(fullH - this.subH, Math.round(nextY * dpr) / dpr));
-    this.subX = nextX;
-    this.subY = nextY;
-
-    if (this.subX !== this.lastAppliedSubX || this.subY !== this.lastAppliedSubY) {
-      this.lastAppliedSubX = this.subX;
-      this.lastAppliedSubY = this.subY;
-      this.renderer.domElement.style.transform = `translate3d(${this.subX}px,${this.subY}px,0)`;
-    }
-
-    this.camera.setViewOffset(fullW, fullH, this.subX, this.subY, this.subW, this.subH);
     this.partialDebug.active = true;
     this.partialDebug.fullW = fullW;
     this.partialDebug.fullH = fullH;
-    this.partialDebug.subX = this.subX;
-    this.partialDebug.subY = this.subY;
-    this.partialDebug.subW = this.subW;
-    this.partialDebug.subH = this.subH;
-    this.partialDebug.pixelRatio = Number(((this.subW * this.subH) / Math.max(1, fullW * fullH)).toFixed(4));
+    this.partialDebug.subX = 0;
+    this.partialDebug.subY = 0;
+    this.partialDebug.subW = fullW;
+    this.partialDebug.subH = fullH;
+    this.partialDebug.pixelRatio = 1;
   }
 
   private drawPartialOverlayDom(
@@ -1218,15 +1048,7 @@ export class PianoSceneManager {
     const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     this.pointerNdc.set(ndcX, ndcY);
-    if (this.partialActive) {
-      this.camera.clearViewOffset();
-      this.camera.aspect = Math.max(1, this.lastWidth) / Math.max(1, this.lastHeight);
-      this.camera.updateProjectionMatrix();
-      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-      this.camera.setViewOffset(this.lastWidth, this.lastHeight, this.subX, this.subY, this.subW, this.subH);
-    } else {
-      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    }
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
     return this.keyboard.hitTestRay(this.raycaster.ray.origin, this.raycaster.ray.direction);
   }
 

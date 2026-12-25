@@ -394,6 +394,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
     let lastHitchTs = -Infinity;
     let isIdle = false;
     let warmupSkipFrames = 0;
+    let warmupUntilTs = 0;
+    let blurredAt = 0;
 
     let lastMeasuredFps = INITIAL_FPS;
     let lastFps = INITIAL_FPS;
@@ -530,8 +532,16 @@ const FpsMonitorBadgeInner: React.FC = () => {
       }
       if (!shouldRunFpsMonitorLoop(activityState)) return;
 
-      if (warmupSkipFrames > 0) {
-        warmupSkipFrames--;
+      if (warmupSkipFrames > 0 || (warmupUntilTs > 0 && now < warmupUntilTs)) {
+        if (warmupSkipFrames > 0) warmupSkipFrames--;
+        lastTs = now;
+        lastRawTs = now;
+        lastEmitTs = now;
+        rafRef.current = window.requestAnimationFrame(tick);
+        return;
+      }
+      if (warmupUntilTs > 0) {
+        warmupUntilTs = 0;
         lastTs = now;
         lastRawTs = now;
         lastEmitTs = now;
@@ -539,9 +549,10 @@ const FpsMonitorBadgeInner: React.FC = () => {
         return;
       }
 
-      if (now - lastTs >= 500) {
+      if (now - lastTs >= 300) {
         lastTs = now;
         lastRawTs = now;
+        warmupUntilTs = now + 200;
         warmupSkipFrames = 1;
         rafRef.current = window.requestAnimationFrame(tick);
         return;
@@ -633,7 +644,31 @@ const FpsMonitorBadgeInner: React.FC = () => {
         cancelFrame();
       } else if (action === 'start') {
         resetAllFpsTelemetry(telemetry);
+        warmupUntilTs = performance.now() + 250;
         startLoop(2);
+      }
+    };
+
+    const handleWindowBlur = () => {
+      blurredAt = performance.now();
+    };
+
+    const handleWindowFocus = () => {
+      const now = performance.now();
+      if (blurredAt > 0 && now - blurredAt >= 250 && shouldRunFpsMonitorLoop(activityState)) {
+        blurredAt = 0;
+        resetAllFpsTelemetry(telemetry);
+        warmupUntilTs = now + 250;
+        warmupSkipFrames = 2;
+        lastHitchTs = -Infinity;
+        lastTs = now;
+        lastRawTs = now;
+        lastEmitTs = now;
+        if (openRef.current) {
+          refreshPopover();
+        }
+      } else {
+        blurredAt = 0;
       }
     };
 
@@ -676,6 +711,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
     }
 
     window.addEventListener('pianovis:render-activity', handleRenderActivity);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange);
     }
@@ -696,6 +733,8 @@ const FpsMonitorBadgeInner: React.FC = () => {
         badgeEl.removeEventListener('blur', handleTooltipHide);
       }
       window.removeEventListener('pianovis:render-activity', handleRenderActivity);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
       }

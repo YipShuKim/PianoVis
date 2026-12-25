@@ -1137,16 +1137,16 @@ test('L2 FpsMonitorBadge: resets stale telemetry and skips wake-up frames on bac
     const valueEl = container.querySelector('.fps-value');
     assert.ok(badgeEl && valueEl, 'FpsMonitorBadge missing DOM elements');
 
-    // Pollute telemetry with a severe hitch before switching away
+    // Pollute telemetry with a severe hitch (< 300ms occlusion threshold) before switching away
     for (let i = 0; i < 30; i++) flushNextRaf(16.6667);
-    flushNextRaf(320);
+    flushNextRaf(250);
 
     await act(async () => {
       badgeEl.dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
     });
-    assert.equal(container.querySelector('[data-testid="fps-stat-low1pct"]')?.textContent, '3');
+    assert.equal(container.querySelector('[data-testid="fps-stat-low1pct"]')?.textContent, '4');
 
-    // Background tab -> return visible with two slow wake-up frames (120ms, 80ms), then steady 60Hz
+    // Background tab -> return visible with slow wake-up frames crossing 250ms, then steady 60Hz
     doc.hidden = true;
     doc.dispatchEvent(new Event('visibilitychange'));
     assert.equal(rafQueue.size, 0, 'FpsMonitorBadge must pause rAF while hidden');
@@ -1157,6 +1157,7 @@ test('L2 FpsMonitorBadge: resets stale telemetry and skips wake-up frames on bac
 
     flushNextRaf(120);
     flushNextRaf(80);
+    flushNextRaf(60);
     for (let i = 0; i < 35; i++) flushNextRaf(16.6667);
 
     assert.equal(valueEl.textContent, '60 FPS');
@@ -1164,6 +1165,22 @@ test('L2 FpsMonitorBadge: resets stale telemetry and skips wake-up frames on bac
       container.querySelector('[data-testid="fps-stat-low1pct"]')?.textContent,
       '60',
       'Wake-up delay frames and pre-background hitch must not pollute post-return 1% Low',
+    );
+
+    // Alt-Tab blur -> focus (>= 250ms away) also resets stale telemetry and skips wake-up window
+    flushNextRaf(250);
+    assert.notEqual(container.querySelector('[data-testid="fps-stat-low1pct"]')?.textContent, '60');
+    win.dispatchEvent(new Event('blur'));
+    fakeNowMs += 500;
+    win.dispatchEvent(new Event('focus'));
+    flushNextRaf(120);
+    flushNextRaf(150);
+    for (let i = 0; i < 35; i++) flushNextRaf(16.6667);
+    assert.equal(valueEl.textContent, '60 FPS');
+    assert.equal(
+      container.querySelector('[data-testid="fps-stat-low1pct"]')?.textContent,
+      '60',
+      'Post-focus wake-up window must clear stale hitch from before Alt-Tab',
     );
   } finally {
     await act(async () => {

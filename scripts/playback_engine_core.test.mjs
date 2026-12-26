@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -558,4 +559,51 @@ test('regular full/half bars clear only sustained bass seconds, including a rele
   const repeated = Array.from({ length: 90 }, (_, startBeat) =>
     [42, 43].map(midi => ({ midi, startBeat, durationBeats: 0.5 }))).flat();
   assert.deepEqual(resolveScorePedals(repeated, long, meter, 120), long);
+});
+
+test('Croatian Rhapsody sustains each middle bar without carrying adjacent bass notes across changes', async () => {
+  const { resolveScorePedals } = await modPromise;
+  const score = JSON.parse(readFileSync(path.join(ROOT, 'public/scores/ost-croatian-rhapsody.json')));
+  const resolve = events => resolveScorePedals(score.notes, events, { numerator: 4, denominator: 4 }, 96);
+  const pedals = resolve(score.pedalEvents);
+  const outside = p => p.endBeat <= 132 || p.startBeat >= 148;
+  assert.deepEqual(resolve(pedals), pedals);
+  assert.deepEqual(pedals.filter(outside), resolve(score.pedalEvents.filter(outside)));
+  for (let start = 132; start < 148; start += 4) {
+    const releases = score.notes.map(n => n.startBeat + n.durationBeats).filter(t => t >= start && t < start + 4);
+    assert.ok(releases.some(t => pedals.some(p => p.startBeat <= t && t < p.endBeat)), 'expected actual sustain');
+  }
+  // Check what is still ringing when the next bass note starts, including pedal holds.
+  const ringing = new Map();
+  for (const { midi, startBeat, durationBeats } of score.notes) {
+    if (midi > 53) continue; // Bass line through F3
+    for (const [key, end] of ringing) {
+      if (end <= startBeat) ringing.delete(key);
+      else assert.ok(key === midi || Math.abs(key - midi) > 2, `Bass clash at beat ${startBeat}`);
+    }
+    const off = startBeat + durationBeats;
+    const pedal = pedals.find(p => p.startBeat <= off && off < p.endBeat);
+    ringing.set(midi, pedal?.endBeat ?? off);
+  }
+});
+
+test('rapid changes do not erase a whole pedal or a bar within a longer pedal', async () => {
+  const { resolveScorePedals } = await modPromise;
+  const meter = { numerator: 4, denominator: 4 };
+  const run = Array.from({ length: 64 }, (_, i) => ({
+    startBeat: i / 4, durationBeats: 0.2, midi: 45 + (i % 2),
+  }));
+  const bars = [0, 4, 8, 12].map(startBeat => ({ startBeat, endBeat: startBeat + 3.88 }));
+  for (const source of [bars, [{ startBeat: 0, endBeat: 16 }]]) {
+    const notes = source.length === 1 ? run.slice(8, 56) : run;
+    const pedals = resolveScorePedals(notes, source, meter, 96);
+    assert.deepEqual(resolveScorePedals(notes, pedals, meter, 96), pedals);
+    for (const { startBeat } of bars) {
+      assert.ok(pedals.some(p => p.startBeat < startBeat + 4 && p.endBeat > startBeat));
+    }
+    for (const [i, p] of pedals.entries()) {
+      assert.ok(p.startBeat < p.endBeat && (!i || pedals[i - 1].endBeat < p.startBeat));
+      assert.ok(source.some(s => s.startBeat <= p.startBeat && p.endBeat <= s.endBeat));
+    }
+  }
 });

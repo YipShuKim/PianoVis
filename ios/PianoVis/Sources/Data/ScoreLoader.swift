@@ -76,6 +76,13 @@ public actor ScoreLoader {
         return SongDefinition(meta: entry, score: score)
     }
 
+    // Keep sorting, melody extraction and timeline compilation on the score actor.
+    func loadForPlayback(_ entry: SongCatalogEntry) async throws -> PlaybackEngine.PreparedSong {
+        let song = try await loadSong(for: entry)
+        try Task.checkCancellation()
+        return PlaybackEngine.prepareSong(song)
+    }
+
     public func loadSong(id: String) async throws -> SongDefinition {
         guard let entry = CatalogStore.shared.entry(for: id) else {
             throw ScoreLoaderError.songNotFound(id)

@@ -25,7 +25,7 @@ import {
   VisualizerSettings,
 } from '../types/piano';
 import { PlaybackEngine } from '../engine/playbackEngine';
-import { pianoAudio, SALAMANDER_SAMPLE_NOTES } from '../audio/pianoAudio';
+import { pianoAudio } from '../audio/pianoAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
 import { solfegeVoiceAudio } from '../audio/solfegeVoiceAudio';
 import { LeadMelodyNote } from '../utils/leadMelody';
@@ -153,15 +153,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const settingsRef = useRef<VisualizerSettings>(settings);
   settingsRef.current = settings;
   const playlistRef = useRef<VisualizerPlaylistControls | undefined>(playlist);
-  playlistRef.current = playlist;
   const autoAdvanceTimerRef = useRef<number | null>(null);
 
   const heldKeysRef = useRef<Map<string, number>>(new Map());
   const autoPlayRef = useRef<{
     startup: Promise<void>;
     timer?: number;
-    onSongReady?: () => void;
-    unsubscribe?: () => void;
   } | null>(null);
   const [manualActiveNotes, setManualActiveNotes] = useState<number[]>([]);
   const [manualPedal, setManualPedal] = useState(false);
@@ -363,7 +360,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const clearAutoPlayTimer = useCallback(() => {
     window.clearTimeout(autoPlayRef.current?.timer);
-    autoPlayRef.current?.unsubscribe?.();
     autoPlayRef.current = null;
   }, []);
 
@@ -752,15 +748,13 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     };
   }, [song, clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, syncDomFromSnapshot, syncEffectivePedal, clearManualPedal]);
 
-  const handleSongReady = useCallback(() => autoPlayRef.current?.onSongReady?.(), []);
-
-  // Start as soon as the stage and samples are both ready. Preserve the
-  // previous timeout for slow downloads or unavailable graphics.
+  // Give each song a quiet lead-in, even when graphics and samples are cached.
+  // Explicit transport actions can still cancel the timer and play immediately.
   useEffect(() => {
     const engine = engineRef.current;
     const autoPlay = autoPlayRef.current;
     if (!mountStage || !engine || !autoPlay) return;
-    const start = () => {
+    autoPlay.timer = window.setTimeout(() => {
       clearAutoPlayTimer();
       if (engineRef.current !== engine) return;
       requestPlayback(engine, autoPlay.startup);
@@ -773,17 +767,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
           }
         });
       }
-    };
-    autoPlay.timer = window.setTimeout(start, 500);
-    autoPlay.onSongReady = () => {
-      if (pianoAudio.getLoadedSampleCount() === SALAMANDER_SAMPLE_NOTES.length) {
-        start();
-      } else {
-        autoPlay.unsubscribe = pianoAudio.onStatusChange((_, loaded, total) => {
-          if (loaded === total) start();
-        });
-      }
-    };
+    }, 500);
   }, [mountStage, song, requestPlayback, clearAutoPlayTimer]);
 
   // Keep engine settings and audio volume synchronized
@@ -811,11 +795,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const engine = engineRef.current;
     if (!engine) return;
     const ready = pianoAudio.recoverAfterBackground({ fromGesture: true });
-    if (pendingPlayRef.current || autoPlayRef.current !== null) {
-      clearAutoPlayTimer();
-      requestPlayback(engine, ready);
-    }
-  }, [clearAutoPlayTimer, requestPlayback]);
+    // An incidental gesture may unlock audio, but must not skip the lead-in.
+    if (pendingPlayRef.current) requestPlayback(engine, ready);
+  }, [requestPlayback]);
 
   const handleTogglePlay = useCallback(() => {
     clearAutoPlayTimer();
@@ -914,7 +896,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         const p = playlistRef.current;
         if (p?.canStep) {
           e.preventDefault();
-          clearAutoAdvanceTimer();
           if (e.code === 'BracketLeft') p.onPrev();
           else p.onNext();
         }
@@ -984,7 +965,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [drawerOpen, infoOpen, playlistOpen, clearAutoAdvanceTimer, handleRestart, handleTogglePlay, syncManualSet, updateManualPedal, clearManualPedal]);
+  }, [drawerOpen, infoOpen, playlistOpen, handleRestart, handleTogglePlay, syncManualSet, updateManualPedal, clearManualPedal]);
 
   // State changes can arrive either side of the resume promise on WebKit.
   useEffect(() => {
@@ -1216,22 +1197,33 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const guardedPlaylist = useMemo<VisualizerPlaylistControls | undefined>(() => {
     if (!playlist) return undefined;
+    // The old engine stays mounted while the next score is downloading.
+    const stopCurrent = () => {
+      clearAutoPlayTimer();
+      clearAutoAdvanceTimer();
+      pendingPlayRef.current = false;
+      engineRef.current?.pause();
+    };
     return {
       ...playlist,
       onPrev: () => {
-        clearAutoAdvanceTimer();
+        if (!playlist.canStep) return;
+        stopCurrent();
         playlist.onPrev();
       },
       onNext: () => {
-        clearAutoAdvanceTimer();
+        if (!playlist.canStep) return;
+        stopCurrent();
         playlist.onNext();
       },
       onSelectIndex: (idx: number) => {
-        clearAutoAdvanceTimer();
+        if (idx === playlist.state.currentIndex || !playlist.state.orderedItems[idx]) return;
+        stopCurrent();
         playlist.onSelectIndex(idx);
       },
     };
-  }, [playlist, clearAutoAdvanceTimer]);
+  }, [playlist, clearAutoPlayTimer, clearAutoAdvanceTimer]);
+  playlistRef.current = guardedPlaylist;
 
   const handleUiUpdateSettings = useCallback(
     (patch: Partial<VisualizerSettings>) => {
@@ -1526,7 +1518,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
               manualActiveNotes={manualActiveNotes}
               cameraResetNonce={cameraResetNonce}
               onCameraAdjusted={setCameraAdjusted}
-              onSongReady={handleSongReady}
               onUserNoteOn={handleUserNoteOn}
               onUserNoteOff={handleUserNoteOff}
             />

@@ -105,7 +105,9 @@ public final class LiveFrameState {
     }
 }
 
-private struct PedalTransition {
+private let beatEps: Double = 1e-6
+
+private struct PedalTransition: Sendable {
     let beat: Double
     let active: Bool
 }
@@ -173,7 +175,6 @@ public final class PlaybackEngine: ObservableObject {
 
     private var displayLink: CADisplayLink? = nil
     private var backgroundEndWatchdog: DispatchSourceTimer? = nil
-    private let beatEps: Double = 1e-6
     private let snapshotIntervalSec: CFTimeInterval = 1.0 / 5.0
 
     private var activeNotesBuffer: [NoteEvent] = []
@@ -217,15 +218,16 @@ public final class PlaybackEngine: ObservableObject {
 
     // MARK: - Public API
 
-    public func loadSong(_ song: SongDefinition) {
-        stopPlaybackLoopOnly()
-        let audio = PianoAudioEngine.shared
-        audio.stopSequencer()
-        audio.stopAll()
-        audio.stopSolfege()
-        audio.setScorePedal(false)
-        audio.setManualPedal(manualPedalActive)
+    struct PreparedSong: Sendable {
+        let song: SongDefinition
+        fileprivate let maxNoteDuration: Double
+        fileprivate let pedals: [PedalTransition]
+        fileprivate let leads: [LeadMelodyNote]
+        fileprivate let timeline: CompiledSequencerTimeline
+    }
 
+    // This step only reads the score. The live engine and audio state stay on the caller's thread.
+    static func prepareSong(_ song: SongDefinition) -> PreparedSong {
         let sortedNotes = song.notes.sorted { lhs, rhs in
             if lhs.startBeat != rhs.startBeat {
                 return lhs.startBeat < rhs.startBeat
@@ -245,20 +247,37 @@ public final class PlaybackEngine: ObservableObject {
         )
         let normalizedSong = SongDefinition(meta: song.meta, score: normalizedScore)
 
-        self.song = normalizedSong
-        self.maxNoteDuration = sortedNotes.reduce(0.0) { max($0, $1.durationBeats) }
-        self.pedalTransitions = buildPedalTransitions(sortedPedals)
-
-        let extractedLeads = LeadMelodyExtractor.extract(from: normalizedSong)
-        self.leadMelodyNotes = extractedLeads
-        self.activeLeadNote = nil
-
-        let compiledTimeline = buildRealtimeTimeline(
+        let pedals = buildPedalTransitions(sortedPedals)
+        let leads = LeadMelodyExtractor.extract(from: normalizedSong)
+        return PreparedSong(
             song: normalizedSong,
-            pedalTransitions: pedalTransitions,
-            leads: extractedLeads
+            maxNoteDuration: sortedNotes.reduce(0.0) { max($0, $1.durationBeats) },
+            pedals: pedals,
+            leads: leads,
+            timeline: buildRealtimeTimeline(song: normalizedSong, pedalTransitions: pedals, leads: leads)
         )
-        audio.loadSequencerTimeline(compiledTimeline)
+    }
+
+    public func loadSong(_ song: SongDefinition) {
+        loadPreparedSong(Self.prepareSong(song))
+    }
+
+    func loadPreparedSong(_ prepared: PreparedSong) {
+        stopPlaybackLoopOnly()
+        let audio = PianoAudioEngine.shared
+        audio.stopSequencer()
+        audio.stopAll()
+        audio.stopSolfege()
+        audio.setScorePedal(false)
+        audio.setManualPedal(manualPedalActive)
+
+        let normalizedSong = prepared.song
+        self.song = normalizedSong
+        maxNoteDuration = prepared.maxNoteDuration
+        pedalTransitions = prepared.pedals
+        leadMelodyNotes = prepared.leads
+        activeLeadNote = nil
+        audio.loadSequencerTimeline(prepared.timeline)
         pushSequencerConfigToAudio()
 
         self.isPlaying = false
@@ -269,18 +288,18 @@ public final class PlaybackEngine: ObservableObject {
         self.sessionStartHeartbeat = audio.renderHeartbeat
 
         liveState.songId = normalizedSong.id
-        liveState.notes = sortedNotes
-        liveState.pedalEvents = sortedPedals
-        liveState.dynamics = sortedDynamics
+        liveState.notes = normalizedSong.notes
+        liveState.pedalEvents = normalizedSong.pedalEvents
+        liveState.dynamics = normalizedSong.dynamics
         liveState.totalBeats = normalizedSong.totalBeats
-        liveState.leadMelodyNotes = extractedLeads
+        liveState.leadMelodyNotes = prepared.leads
         liveState.manualPedal = manualPedalActive
 
         lastActiveNoteIds.removeAll(keepingCapacity: true)
         lastActiveSongId = normalizedSong.id
         lastPublishedHudSignature = nil
 
-        updateLiveFrameState(atBeat: 0, notesOverride: sortedNotes, songIdOverride: normalizedSong.id, bumpMutation: true)
+        updateLiveFrameState(atBeat: 0, notesOverride: normalizedSong.notes, songIdOverride: normalizedSong.id, bumpMutation: true)
         publishSnapshot(force: true)
         liveState.notifyStateMutation()
         onStateChanged?()
@@ -732,7 +751,7 @@ public final class PlaybackEngine: ObservableObject {
         )
     }
 
-    private func buildRealtimeTimeline(
+    private static func buildRealtimeTimeline(
         song: SongDefinition,
         pedalTransitions: [PedalTransition],
         leads: [LeadMelodyNote]
@@ -807,7 +826,7 @@ public final class PlaybackEngine: ObservableObject {
         )
     }
 
-    private func metronomeStepBeats(for song: SongDefinition) -> Double {
+    private static func metronomeStepBeats(for song: SongDefinition) -> Double {
         let ts = song.meta.timeSignature
         if ts.denominator == 8 && ts.numerator >= 6 && ts.numerator % 3 == 0 {
             return 1.5
@@ -1050,7 +1069,7 @@ public final class PlaybackEngine: ObservableObject {
         return false
     }
 
-    private func buildPedalTransitions(_ pedals: [PedalEvent]) -> [PedalTransition] {
+    private static func buildPedalTransitions(_ pedals: [PedalEvent]) -> [PedalTransition] {
         guard !pedals.isEmpty else { return [] }
         var merged: [PedalEvent] = []
         for event in pedals {

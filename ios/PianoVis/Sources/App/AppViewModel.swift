@@ -157,7 +157,7 @@ final class AppViewModel: ObservableObject {
     private var didHandleLaunchArgs = false
     private var activeLibraryImportTask: Task<Void, Never>? = nil
     private var iCloudManualFeedbackPair: (zh: String, en: String)? = nil
-    private var songLoadGeneration: UInt64 = 0
+    private var songLoadTask: Task<Void, Never>?
     private var autoPlayTask: Task<Void, Never>? = nil
     private var autoAdvanceTask: Task<Void, Never>? = nil
     private var isAppInBackground: Bool = false
@@ -962,18 +962,17 @@ final class AppViewModel: ObservableObject {
         nextPlaylistState: PlaylistState? = nil,
         immediatePlay: Bool = false
     ) {
-        let wasOpen = (selectedSong != nil)
-        songLoadGeneration &+= 1
-        let expectedGen = songLoadGeneration
+        cancelPendingPlaybackTasks()
+        songLoadTask?.cancel()
         loadingSongId = entry.id
         loadError = nil
         pendingSeekBeat = seekBeat
 
-        Task {
+        songLoadTask = Task {
             do {
-                let score = try await ScoreLoader.shared.loadScore(for: entry)
-                guard expectedGen == self.songLoadGeneration else { return }
-                let definition = SongDefinition(meta: entry, score: score)
+                let prepared = try await ScoreLoader.shared.loadForPlayback(entry)
+                guard !Task.isCancelled else { return }
+                let definition = prepared.song
                 self.cancelPendingPlaybackTasks()
                 self.wasPlayingBeforeInterruption = false
                 self.playProgressTracker?.dispose(nowSec: CACurrentMediaTime())
@@ -990,7 +989,7 @@ final class AppViewModel: ObservableObject {
                     )
                 }
 
-                self.playbackEngine.loadSong(definition)
+                self.playbackEngine.loadPreparedSong(prepared)
                 self.playbackEngine.applySettings(self.settings)
                 PianoAudioEngine.shared.setVolume(self.settings.volume)
                 PianoAudioEngine.shared.setVocalSolfege(
@@ -1014,10 +1013,10 @@ final class AppViewModel: ObservableObject {
                     self.playbackEngine.setBackgroundMode(self.isAppInBackground)
                     self.playbackEngine.play()
                 } else {
-                    let delayNs: UInt64 = wasOpen ? 250_000_000 : 500_000_000
+                    // The end pause precedes the switch. Each new song gets its own lead-in.
                     self.autoPlayTask = Task { @MainActor [weak self] in
                         do {
-                            try await Task.sleep(nanoseconds: delayNs)
+                            try await Task.sleep(nanoseconds: 500_000_000)
                         } catch {
                             return
                         }
@@ -1036,7 +1035,7 @@ final class AppViewModel: ObservableObject {
                 }
                 self.syncNowPlaying()
             } catch {
-                guard expectedGen == self.songLoadGeneration else { return }
+                guard !Task.isCancelled else { return }
                 self.loadingSongId = nil
                 self.pendingSeekBeat = nil
                 self.loadError = isEnglish
@@ -1124,7 +1123,8 @@ final class AppViewModel: ObservableObject {
     }
 
     func closeVisualizer() {
-        songLoadGeneration &+= 1
+        songLoadTask?.cancel()
+        songLoadTask = nil
         cancelPendingPlaybackTasks()
         wasPlayingBeforeInterruption = false
         playProgressTracker?.dispose(nowSec: CACurrentMediaTime())

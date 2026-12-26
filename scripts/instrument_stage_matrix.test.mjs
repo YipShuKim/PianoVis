@@ -269,7 +269,7 @@ test('Hand labels draw only the final packing, with one shadow per hand and one 
   overlay.dispose();
 });
 
-test('PianoSceneManager defers uniform reads until linking completes and signals readiness once after drawing', (t) => {
+test('PianoSceneManager defers uniform reads until linking completes and stops when idle', (t) => {
   const raf = globalThis.requestAnimationFrame;
   let scheduled = 0;
   globalThis.requestAnimationFrame = () => ++scheduled;
@@ -283,20 +283,15 @@ test('PianoSceneManager defers uniform reads until linking completes and signals
   const manager = Object.assign(Object.create(stage.PianoSceneManager.prototype), {
     renderer: { getContext: () => gl, render: () => events.push('draw') },
     scenePrograms: [{ getUniforms: () => events.push('uniforms') }],
-    warmupDeadline: Infinity, warmingHands: [], pendingSongFrame: true,
-    callbacks: { onSongReady() {
-      events.push('ready');
-      manager.requestRender();
-    } },
+    warmupDeadline: Infinity, warmingHands: [],
   });
   manager.tick(0);
   assert.deepEqual(events, []);
   assert.equal(manager.rafId, 1);
   linked = true;
   manager.tick(16);
-  assert.equal(scheduled, 2, 'a synchronous play request must schedule only one more frame');
-  manager.tick(32);
-  assert.deepEqual(events, ['uniforms', 'draw', 'ready', 'draw']);
+  assert.equal(scheduled, 1, 'the paused scene must not request another frame');
+  assert.deepEqual(events, ['uniforms', 'draw']);
 });
 
 test('PianoSceneManager: the last light pulse settles and stops scheduling paused frames at high refresh rates', (t) => {

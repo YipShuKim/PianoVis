@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 import XCTest
@@ -404,6 +405,47 @@ final class PlaylistQueueTests: XCTestCase {
             try await Task.sleep(nanoseconds: 20_000_000)
         }
         XCTFail("Timed out waiting for: \(description)")
+    }
+
+    func testForegroundAutoplayWaitsForBothTheEndPauseAndTheNewLeadIn() async throws {
+        guard PianoAudioEngine.usesOfflineAudio else { return XCTFail("Offline test audio required") }
+        let engine = PlaybackEngine()
+        let app = AppViewModel(playbackEngine: engine)
+        defer { app.closeVisualizer() }
+        app.setPlayOrderMode(.listLoop)
+        let entries = app.orderedHomeEntries
+        guard entries.count >= 2 else { return XCTFail("Expected two bundled songs") }
+        var selected: [Double] = []
+        var starts: [Double] = []
+        let selections = app.$selectedSong.compactMap { $0 }.sink { _ in
+            selected.append(CACurrentMediaTime())
+        }
+        let playback = engine.$snapshot.map(\.isPlaying).removeDuplicates().sink { playing in
+            if playing { starts.append(CACurrentMediaTime()) }
+        }
+        defer { selections.cancel(); playback.cancel() }
+
+        app.selectSong(entries[0])
+        try await waitForCondition("opening autoplay") { starts.count == 1 }
+        guard let first = starts.first, let opened = selected.first else { return }
+        XCTAssertGreaterThanOrEqual(first - opened, 0.5)
+        app.pauseCurrentTrack()
+        let ended = CACurrentMediaTime()
+        engine.onEnded?()
+        try await waitForCondition("next track autoplay") { starts.count == 2 }
+        XCTAssertEqual(app.selectedSong?.id, entries[1].id)
+        XCTAssertEqual(selected.count, 2)
+        guard selected.count == 2, starts.count == 2 else { return }
+        XCTAssertGreaterThanOrEqual(selected[1] - ended, 0.8)
+        XCTAssertGreaterThanOrEqual(starts[1] - selected[1], 0.5)
+        print("Foreground intervals (ms):", [first - opened, selected[1] - ended, starts[1] - selected[1]].map { Int($0 * 1000) })
+
+        app.playlistNext()
+        app.closeVisualizer()
+        try await Task.sleep(nanoseconds: 550_000_000)
+        XCTAssertNil(app.selectedSong)
+        XCTAssertFalse(engine.snapshot.isPlaying)
+        XCTAssertEqual(starts.count, 2)
     }
 
     func testVisualizerViewTrackSwitchUpdatesPlaybackEngineToNewSongAcrossNextPrevJumpAndShuffle() async throws {

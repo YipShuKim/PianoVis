@@ -103,7 +103,6 @@ export interface PianoVisAuditState {
 export interface PianoSceneCallbacks {
   onUserNoteOn?: (midi: number, velocity: number) => void;
   onUserNoteOff?: (midi: number) => void;
-  onSongReady?: () => void;
   onCameraAdjusted?: (adjusted: boolean) => void;
   onContextLost?: () => void;
   onContextRestored?: () => void;
@@ -184,7 +183,6 @@ export class PianoSceneManager {
   private readonly hands: TranslucentHands3D;
   private readonly warmingHands: THREE.Object3D[] = [];
   private readonly scenePrograms: THREE.WebGLProgram[];
-  private pendingSongFrame = false;
   private readonly handPrograms: THREE.WebGLProgram[] = [];
   private warmupDeadline = 0;
   private readonly waterfall: WaterfallNotes3D;
@@ -1678,7 +1676,6 @@ export class PianoSceneManager {
 
     if (song.id !== this.lastSongId) {
       this.lastSongId = song.id;
-      this.pendingSongFrame = true;
       const bounds = getSongMidiBounds(song.notes);
       this.songCenterX = bounds.centerX;
       this.songSpanWidth = bounds.width;
@@ -1938,13 +1935,6 @@ export class PianoSceneManager {
     } else {
       this.resetJankWindow();
       this.setRenderActivity(false);
-    }
-
-    // Starting playback with cached samples can synchronously request another frame.
-    if (this.pendingSongFrame && !this.warmingHands.length &&
-        (!this.latestSettings?.showHands || (this.hands.leftRig.loaded && this.hands.rightRig.loaded))) {
-      this.pendingSongFrame = false;
-      this.callbacks.onSongReady?.();
     }
   }
 

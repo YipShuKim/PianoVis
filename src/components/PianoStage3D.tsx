@@ -15,7 +15,6 @@ export interface PianoStage3DProps {
   manualActiveNotes: number[];
   theme?: 'dark' | 'light';
   cameraResetNonce?: number;
-  onSongReady?: () => void;
   onCameraAdjusted?: (adjusted: boolean) => void;
   onUserNoteOn?: (midi: number, velocity: number) => void;
   onUserNoteOff?: (midi: number) => void;
@@ -30,7 +29,6 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
   manualActiveNotes,
   theme = 'dark',
   cameraResetNonce = 0,
-  onSongReady,
   onCameraAdjusted,
   onUserNoteOn,
   onUserNoteOff,
@@ -57,7 +55,6 @@ const PianoStage3DInner: React.FC<PianoStage3DProps> = ({
       manager = new PianoSceneManager(container, {
         onUserNoteOn: (midi, velocity) => noteOnRef.current?.(midi, velocity),
         onUserNoteOff: (midi) => noteOffRef.current?.(midi),
-        onSongReady,
         onCameraAdjusted: (adjusted) => cameraAdjustedRef.current?.(adjusted),
         onContextLost: () => setContextLost(true),
         onContextRestored: () => setContextLost(false),

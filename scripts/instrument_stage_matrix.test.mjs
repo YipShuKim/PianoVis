@@ -686,3 +686,21 @@ test('DrumFeet3D & DrumSticks3D: pedal, beater, and sticks displace on hits and 
   feet.dispose();
   sticks.dispose();
 });
+
+test('only the new contact reaches the strike line on a repeated pedalled key', () => {
+  const waterfall = new stage.WaterfallNotes3D(4);
+  const base = { midi: 60, hand: 'left', velocity: .5, finger: 3, durationBeats: 4 };
+  const notes = ['tail', 'repeat', 'future'].map((id, startBeat) => ({ ...base, id, startBeat }));
+  const song = { notes, bpm: 90, totalBeats: 8, timeSignature: { numerator: 4, denominator: 4 },
+    keySignature: { tonic: 'C', sharps: 0, mode: 'major' } };
+  const draw = (currentBeat, showHands, left) => {
+    waterfall.update(1 / 60, { currentBeat, activeNotes: left, pedalActive: true }, song,
+      { ...stage.DEFAULT_SETTINGS, mode: 'waterfall', showHands }, { left, right: [] });
+    return waterfall.barGeo.instanceCount;
+  };
+  assert.equal(draw(1.1, true, [notes[1]]), 2);
+  assert.equal(draw(1.2, true, []), 1);
+  assert.equal(draw(1.2, false, []), 3);
+  assert.equal(draw(0.2, true, [notes[0]]), 3);
+  waterfall.dispose();
+});

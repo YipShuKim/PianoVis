@@ -34,11 +34,12 @@ function hasSimultaneousConflict(notes: readonly NoteEvent[], idx: number, start
   return false;
 }
 
-function hasLaterLeftAttack(notes: readonly NoteEvent[], idx: number, startBeat: number, endBeat: number): boolean {
+function hasLaterLeftAttack(notes: readonly NoteEvent[], idx: number, startBeat: number, endBeat: number, octaveTop?: number): boolean {
   const busyStart = startBeat + HAND_ANCHOR_WINDOW_BEATS + BEAT_EPS;
-  const busyEnd = endBeat - ROLLED_CHORD_MAX_END_DIFF_BEATS - BEAT_EPS;
+  const busyEnd = endBeat - (octaveTop == null ? ROLLED_CHORD_MAX_END_DIFF_BEATS : 0) - BEAT_EPS;
   for (let j = idx + 1; j < notes.length && notes[j].startBeat < busyEnd; j++) {
-    if (notes[j].hand === 'left' && notes[j].startBeat > busyStart) return true;
+    if (notes[j].startBeat > busyStart &&
+        (notes[j].hand === 'left' || (octaveTop != null && notes[j].midi <= octaveTop))) return true;
   }
   return false;
 }
@@ -109,7 +110,22 @@ function restoreSplitDyadsPass2(getOut: () => NoteEvent[], setLeft: (idx: number
       }
     }
 
-    if (leftIdx.length > 0 && rightIdx.length > 0 && topHeldMidi > -Infinity) {
+    // A pitch split can put the top of a sustained bass octave in a much
+    // louder, shorter treble chord. Reunite the voice at its attack only.
+    if (!activeLeft.length && !activeRight.length && leftIdx.length >= 2 && rightIdx.length >= 3) {
+      const chord = indices.map(i => out[i]).sort((a, b) => a.midi - b.midi);
+      const bass = chord[0];
+      const split = chord.findIndex(n => n.midi > bass.midi + 12);
+      if (split > leftIdx.length && split <= 4 && chord.length - split >= 2 &&
+          bass.durationBeats >= 0.75 && chord[split - 1].midi === bass.midi + 12 &&
+          chord.every((n, k) => !n.isCrossover && (!k || n.midi > chord[k - 1].midi) &&
+            (k < leftIdx.length ? n.hand === 'left' : n.hand === 'right') &&
+            (k < split ? Math.abs(n.velocity - bass.velocity) <= 0.05 && Math.abs(noteEnd(n) - noteEnd(bass)) <= 0.08
+              : n.velocity >= bass.velocity + 0.1 && noteEnd(n) < noteEnd(bass) - 0.2)) &&
+          !hasLaterLeftAttack(out, indices[0], beat, noteEnd(bass), bass.midi + 12)) {
+        for (const idx of rightIdx) if (out[idx].midi <= bass.midi + 12) setLeft(idx);
+      }
+    } else if (leftIdx.length > 0 && rightIdx.length > 0 && topHeldMidi > -Infinity) {
       let curMin = Infinity; let curMax = -Infinity; let freshLMin = Infinity; let curMinVel = Infinity; let curMaxVel = -Infinity;
       const usedMidis = new Set<number>();
       for (const n of activeLeft) { curMin = Math.min(curMin, n.midi); curMax = Math.max(curMax, n.midi); usedMidis.add(n.midi); }
@@ -122,6 +138,19 @@ function restoreSplitDyadsPass2(getOut: () => NoteEvent[], setLeft: (idx: number
       let countTotal = activeLeft.length + leftIdx.length;
       for (const idx of rightIdx.slice().sort((a, b) => out[a].midi - out[b].midi)) {
         const n = out[idx];
+        // If the bass steps across an inner note while the treble holds,
+        // take that note with the bass at its attack, before the crossing.
+        if (!activeLeft.length && activeRight.length === 1 && leftIdx.length === 1 && rightIdx.length === 1 &&
+            topHeldMidi - n.midi > MAX_HAND_SPAN_SEMITONES && n.midi <= MAX_LEFT_RESCUE_MIDI) {
+          const bass = out[leftIdx[0]], next = out[indices[indices.length - 1] + 1];
+          if (next?.hand === 'left' && ![bass, n, next, activeRight[0]].some(m => m.isCrossover) &&
+              bass.midi < n.midi && n.midi < next.midi && n.midi - bass.midi <= MAX_RESCUE_GAP_SEMITONES &&
+              next.midi - bass.midi <= MAX_CROSS_BEAT_SPAN_SEMITONES && next.startBeat === noteEnd(bass) &&
+              next.startBeat < noteEnd(n) && noteEnd(n) <= Math.min(noteEnd(next), noteEnd(activeRight[0]))) {
+            setLeft(idx);
+            break;
+          }
+        }
         const nextMinVel = Math.min(curMinVel, n.velocity);
         const nextMaxVel = Math.max(curMaxVel, n.velocity);
         const nextMin = Math.min(curMin, n.midi);
@@ -260,18 +289,148 @@ function restoreArpeggioTopPass4(getOut: () => NoteEvent[], setLeft: (idx: numbe
   }
 }
 
+// In two-voice exercises a pitch cutoff can split a running eighth-note
+// line between the hands, leaving the other hand holding a single note.
+// Only infer the lower staff for a complete, unambiguous repeated texture.
+function restoreSplitLines(notes: NoteEvent[], setLeft: (idx: number) => void): void {
+  let split = -Infinity, upper = Infinity;
+  for (const n of notes) {
+    if (n.isCrossover || n.startBeat % 0.5 !== 0 || n.durationBeats % 0.5 !== 0) return;
+    if (n.hand === 'left') split = Math.max(split, n.midi);
+    else upper = Math.min(upper, n.midi);
+    if (split >= upper) return;
+  }
+  if (!Number.isFinite(split) || !Number.isFinite(upper)) return;
+  const fixes: number[][] = [];
+  let leftEnd = -Infinity;
+  for (let i = 0; i < notes.length; i++) {
+    const hold = notes[i];
+    if (hold.hand === 'left') {
+      if (hold.durationBeats > 0.5) leftEnd = Math.max(leftEnd, noteEnd(hold));
+      continue;
+    }
+    if (hold.durationBeats < 1.5 || hold.startBeat < leftEnd) continue;
+    const end = noteEnd(hold);
+    const line: number[] = [];
+    let j = i;
+    while (j && notes[j - 1].startBeat === hold.startBeat) j--;
+    for (; j < notes.length && notes[j].startBeat < end; j++) {
+      const n = notes[j];
+      if (n === hold) continue;
+      if (n.durationBeats !== 0.5 ||
+          (line.length && n.startBeat !== noteEnd(notes[line[line.length - 1]]))) break;
+      line.push(j);
+    }
+    // A second note at the final onset makes the lower voice ambiguous.
+    if ((j < notes.length && notes[j].startBeat < end) || line.length < 3 || noteEnd(notes[line[line.length - 1]]) !== end) continue;
+    const pitches = line.map(k => notes[k].midi);
+    const low = Math.min(...pitches), high = Math.max(...pitches);
+    if (hold.midi < low && line.every(k => notes[k].hand === 'right')) {
+      if (leftEnd === hold.startBeat) fixes.push([i]);
+    } else if (hold.midi > high && high - low <= 12 && notes[line[0]].hand === 'left') {
+      // The last high note of an Alberti figure often coincides with
+      // the next melody attack just outside the held-note interval.
+      if (line.length === 3 && pitches[0] < pitches[2] && pitches[2] < pitches[1]) {
+        for (; j < notes.length && notes[j].startBeat === end; j++) {
+          if (notes[j].midi === high && notes[j].durationBeats === 0.5) line.push(j);
+        }
+      }
+      if (line.some(k => notes[k].hand === 'right')) fixes.push(line);
+    }
+  }
+  if (fixes.length < 2) return;
+  for (const line of fixes) for (const idx of line) setLeft(idx);
+  // Restore both voices of parallel octaves between established pairs.
+  for (let i = 2; i + 3 < notes.length; i++) {
+    if (notes[i].hand !== 'right' || notes[i - 2].hand !== 'left' || notes[i + 2].hand !== 'left') continue;
+    if ([-2, 0, 2].every(k => {
+      const a = notes[i + k], b = notes[i + k + 1];
+      return b.hand === 'right' && a.startBeat === notes[i].startBeat + k * 0.25 &&
+        a.startBeat === b.startBeat && a.durationBeats === 0.5 && b.durationBeats === 0.5 && b.midi - a.midi === 12;
+    })) setLeft(i);
+  }
+}
+
+// A pitch cutoff can split a sustained chord or the running voice over
+// it. Deal with complete, isolated groups before deciding what to lift.
+function restoreWideVoices(notes: NoteEvent[], assign: (idx: number, hand: Hand) => void): void {
+  if (!notes.some(n => n.hand === 'left') || !notes.some(n => n.hand === 'right')) return;
+  let until = -Infinity;
+  for (let i = 0; i < notes.length; i++) {
+    const start = notes[i].startBeat;
+    const free = start >= until - BEAT_EPS;
+    until = Math.max(until, noteEnd(notes[i]));
+    if (!free) continue;
+    let end = until;
+    for (let j = i + 1; j < notes.length && notes[j].startBeat === start; j++) end = Math.max(end, noteEnd(notes[j]));
+    if (end - start < 0.8 || end - start > 4) continue;
+    const held: number[] = [], line: number[] = [];
+    let j = i;
+    for (; j < notes.length && notes[j].startBeat < end - BEAT_EPS; j++) {
+      const n = notes[j];
+      if (n.isCrossover || noteEnd(n) > end + BEAT_EPS) break;
+      if (n.startBeat === start && noteEnd(n) === end) held.push(j);
+      else if (n.durationBeats <= (end - start) * 0.5 && (!line.length || n.durationBeats === notes[line[0]].durationBeats)) line.push(j);
+      else break;
+    }
+    if ((j < notes.length && notes[j].startBeat < end - BEAT_EPS) || !held.length || held.length > 2 || !line.length) continue;
+    const a = notes[held[0]], b = notes[held[held.length - 1]];
+    const upper = notes[line[0]].midi > Math.max(a.midi, b.midi);
+    const edge = upper ? Math.max(a.midi, b.midi) : Math.min(a.midi, b.midi);
+    if (Math.abs(a.midi - b.midi) > 5 || line.some(k => upper ? notes[k].midi <= edge : notes[k].midi >= edge)) continue;
+    // The quicker part can be a repeated dyad below a single sustained note.
+    const [p, q, r, s] = line;
+    const repeated = line.length === 4 && notes[p].startBeat === start && notes[q].startBeat === start &&
+      notes[r].startBeat === (start + end) / 2 && notes[s].startBeat === notes[r].startBeat &&
+      Math.abs(notes[p].midi - notes[q].midi) <= 5 &&
+      ((notes[p].midi === notes[r].midi && notes[q].midi === notes[s].midi) ||
+       (notes[p].midi === notes[s].midi && notes[q].midi === notes[r].midi));
+    if (!repeated && line.some((k, t) => {
+      if (!t) return false;
+      const prev = notes[line[t - 1]];
+      return notes[k].startBeat < noteEnd(prev) - BEAT_EPS || Math.abs(notes[k].midi - prev.midi) > 7;
+    })) continue;
+    // A compact chord repeated directly after the melody ends stays
+    // in the same hand, provided the repeated keys have room to ring.
+    let x: NoteEvent | undefined, y: NoteEvent | undefined;
+    if (held.length === 2 && notes[j] && notes[j].startBeat - end <= HAND_ANCHOR_WINDOW_BEATS) {
+      for (let k = j; k < notes.length && notes[k].startBeat === notes[j].startBeat; k++) {
+        const n = notes[k];
+        if (n.isCrossover) { x = y = undefined; break; }
+        if (n.midi === a.midi) x = n;
+        else if (n.midi === b.midi) y = n;
+      }
+    }
+    const restatement = x && y && Math.abs(x.durationBeats - y.durationBeats) <= HAND_ANCHOR_WINDOW_BEATS;
+    const splitChord = restatement && a.hand !== b.hand && Math.abs(notes[line[0]].midi - edge) >= 7;
+    const singleOnset = line.length === 1 && notes[line[0]].startBeat === start;
+    const minGap = singleOnset ? MAX_HAND_SPAN_SEMITONES + 1 : repeated ? 12 : 13;
+    if (!splitChord && !held.some(h => line.some(k => notes[h].hand === notes[k].hand &&
+        Math.abs(notes[h].midi - notes[k].midi) >= minGap))) continue;
+    if (restatement && (!notes[j + 2] || notes[j + 2].startBeat >= Math.max(noteEnd(notes[j]), noteEnd(notes[j + 1])) - BEAT_EPS)) {
+      held.push(j, j + 1);
+    }
+    for (const k of held) assign(k, upper ? 'left' : 'right');
+    for (const k of line) assign(k, upper ? 'right' : 'left');
+  }
+}
+
 /** Restore quiet accompaniment lines/chords split across a pitch-based hand boundary. */
 export function assignRolledVoices(notes: NoteEvent[]): NoteEvent[] {
   let out = notes;
   const getOut = () => out;
-  const setLeft = (idx: number) => {
+  const assign = (idx: number, hand: Hand) => {
+    if (out[idx].hand === hand) return;
     if (out === notes) out = notes.slice();
-    if (out[idx].hand !== 'left') out[idx] = { ...out[idx], hand: 'left' };
+    out[idx] = { ...out[idx], hand };
   };
-  restoreRolledAccompPass1(notes, setLeft);
+  const setLeft = (idx: number) => assign(idx, 'left');
+  restoreSplitLines(out, setLeft);
+  restoreRolledAccompPass1(out, setLeft);
   restoreSplitDyadsPass2(getOut, setLeft);
   restoreSustainedOctaveTopPass3(getOut, setLeft);
   restoreArpeggioTopPass4(getOut, setLeft);
+  restoreWideVoices(out, assign);
   return out;
 }
 
@@ -425,10 +584,31 @@ export function computeUnifiedAnchorCutoff(sorted: readonly NoteEvent[]): number
   return cutoff;
 }
 
-export function handNeedsRelief(sorted: readonly NoteEvent[]): boolean {
+// A sustained voice and a moving finger can share an octave. Do not stretch
+// for short legato tails, unrelated arpeggio steps or a new block chord.
+function canKeepHeldOctave(notes: readonly NoteEvent[]): boolean {
+  if (notes.length > 3) return false;
+  let latest = -Infinity, earliest = Infinity;
+  for (const n of notes) {
+    earliest = Math.min(earliest, n.startBeat);
+    latest = Math.max(latest, n.startBeat);
+  }
+  let attacks = 0;
+  for (const n of notes) {
+    if (n.startBeat >= latest - HAND_ANCHOR_WINDOW_BEATS) attacks++;
+    else if (n.startBeat > earliest + HAND_ANCHOR_WINDOW_BEATS || n.durationBeats < 0.8 ||
+        noteEnd(n) < latest + 0.15 - BEAT_EPS) return false;
+  }
+  return attacks === 1;
+}
+
+export function handNeedsRelief(sorted: readonly NoteEvent[], allowHeldOctave = true): boolean {
   const len = sorted.length;
   if (len <= 1) return false;
-  if (len > MAX_HAND_POLYPHONY || sorted[len - 1].midi - sorted[0].midi > MAX_HAND_SPAN_SEMITONES) return true;
+  const span = sorted[len - 1].midi - sorted[0].midi;
+  if (len > MAX_HAND_POLYPHONY || span > MAX_HAND_SPAN_SEMITONES) return true;
+  if (span <= MAX_CROSS_BEAT_SPAN_SEMITONES) return false;
+  if (allowHeldOctave && span <= 12 && canKeepHeldOctave(sorted)) return false;
   const cutoff = computeUnifiedAnchorCutoff(sorted);
   let anchorMin = Infinity; let anchorMax = -Infinity; let hasEarlier = false;
   for (let i = 0; i < len; i++) {
@@ -510,10 +690,10 @@ function tryRescueEdgeNotes(src: NoteEvent[], dst: NoteEvent[], isSrcRight: bool
   }
 }
 
-function resolveSingleHandWholeChords(src: readonly NoteEvent[], out: NoteEvent[]): void {
+function resolveSingleHandWholeChords(src: readonly NoteEvent[], out: NoteEvent[], allowHeldOctave: boolean): void {
   out.length = 0;
   if (src.length === 0) return;
-  if (!handNeedsRelief(src)) { for (let i = 0; i < src.length; i++) out.push(src[i]); return; }
+  if (!handNeedsRelief(src, allowHeldOctave)) { for (let i = 0; i < src.length; i++) out.push(src[i]); return; }
 
   const anchorCutoff = computeUnifiedAnchorCutoff(src);
   scratchAnchors.length = 0; scratchEarlier.length = 0;
@@ -534,6 +714,19 @@ function resolveSingleHandWholeChords(src: readonly NoteEvent[], out: NoteEvent[
     const nextMin = out.length === 0 ? n.midi : Math.min(n.midi, keptMin);
     const nextMax = out.length === 0 ? n.midi : Math.max(n.midi, keptMax);
     if (out.length === 0 || nextMax - nextMin <= MAX_HAND_SPAN_SEMITONES) { out.push(n); keptMin = nextMin; keptMax = nextMax; }
+  }
+
+  // A quiet bass chord can lose several keys to one short, louder inner
+  // voice. Prefer a larger playable grip when it also keeps the bass.
+  if (!scratchEarlier.length && src[0].hand === 'left' && src.length > out.length + 1 &&
+      src.every(n => n.startBeat === src[0].startBeat) && !out.includes(src[0])) {
+    let count = 1;
+    while (count < src.length && count < MAX_HAND_POLYPHONY &&
+           src[count].midi - src[0].midi <= MAX_HAND_SPAN_SEMITONES) count++;
+    if (count < src.length && count > out.length && noteEnd(src[0]) > noteEnd(src[count])) {
+      out.length = 0;
+      for (let i = 0; i < count; i++) out.push(src[i]);
+    }
   }
 
   if (scratchEarlier.length > 0 && out.length < MAX_HAND_POLYPHONY) {
@@ -567,7 +760,7 @@ function resolveSingleHandWholeChords(src: readonly NoteEvent[], out: NoteEvent[
 }
 
 /** Shared zero-allocation two-hand physical reach resolver for synchronized keyboard, waterfall, and 3D hands. */
-export function resolvePhysicalTwoHandNotes(activeNotes: readonly NoteEvent[], outLeft: NoteEvent[], outRight: NoteEvent[]): void {
+export function resolvePhysicalTwoHandNotes(activeNotes: readonly NoteEvent[], outLeft: NoteEvent[], outRight: NoteEvent[], pedalActive = false): void {
   outLeft.length = 0; outRight.length = 0;
   if (activeNotes.length === 0) return;
   dedupHand(activeNotes, 'left', scratchLeftRaw);
@@ -576,8 +769,10 @@ export function resolvePhysicalTwoHandNotes(activeNotes: readonly NoteEvent[], o
   sortByMidiAsc(scratchRightRaw);
   tryRescueEdgeNotes(scratchRightRaw, scratchLeftRaw, true);
   tryRescueEdgeNotes(scratchLeftRaw, scratchRightRaw, false);
-  resolveSingleHandWholeChords(scratchLeftRaw, outLeft);
-  resolveSingleHandWholeChords(scratchRightRaw, outRight);
+  const allowHeldOctave = !pedalActive && (!scratchLeftRaw.length || !scratchRightRaw.length ||
+    scratchLeftRaw[scratchLeftRaw.length - 1].midi < scratchRightRaw[0].midi);
+  resolveSingleHandWholeChords(scratchLeftRaw, outLeft, allowHeldOctave);
+  resolveSingleHandWholeChords(scratchRightRaw, outRight, allowHeldOctave);
 }
 
 /** Backward-compatible single-hand wrapper around `resolvePhysicalTwoHandNotes`. */

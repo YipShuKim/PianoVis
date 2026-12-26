@@ -92,6 +92,15 @@
 
 ---
 
+### 印刷指法对照
+
+`scripts/etude_fingering.test.mjs` 按起音时间、音高和左右手匹配印刷指号，分别检查移除已有指号后的推算结果和保留指号的演奏结果。以下版本只用于核对指法。
+
+- [拜厄 Op. 101，Peters 第 2721 号，版号 8033，约 1895 年](https://s9.imslp.org/files/imglnks/usimg/1/1c/IMSLP81208-PMLP31149-F_Beyer-Op101.pdf#page=24) 第 24、25、41、42、58 页。选取第 12、13、16、17、54、55、83 首。第 55 首第 6 小节低声部有音高差异，只核对共同的第一个音。第 83 首第 10 小节的长音与印刷谱不一致，未用该处判定指法对错。
+- [哈农，Schirmer 第 925 号，版号 15538，约 1900 年](https://s9.imslp.org/files/imglnks/usimg/1/1b/IMSLP91547-PMLP03129-Hanon_Final.pdf#page=73) 第 8、72、78 页。选取第 7、44、47 首，覆盖连续移位和同键轮指。
+
+---
+
 ## 四、扩展古典钢琴乐谱（`cls-*.json`，139 首）
 
 - **来源数据库**：[`piano-midi.de`](http://www.piano-midi.de/)（镜像数据集仓库：[`cheriell/ClassicalPianoMIDI-dataset`](https://github.com/cheriell/ClassicalPianoMIDI-dataset)，SMF MIDI 格式，**126 首**）+ [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database)（经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码，**14 首**）
@@ -171,6 +180,7 @@
      - **动漫原声（5 首）**：《铃芽之旅》、《Sparkle（你的名字。）》、《Unravel》、《Orange（四月是你的谎言）》、《哀与悲》。
   2. **[`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database) 经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码（107 首）**：
      - **首轮补齐（8 首，6,805 个音符）**：石进《夜的钢琴曲五/六/四/二》（4 首）、DJ Okawari《Luv Letter（情书）》、久石让《天空之城》、坂本龙一《Energy Flow》《Aqua》。
+       - **《Luv Letter（情书）》**　现有编配共 2,073 个音符，4/4 拍，每分钟 90 拍。第 2 小节把同时起落、力度接近的四个低音分给左手，右手可以继续弹旋律。第 1、5、6、91、92、95、96 小节同样处理。未改动音高、起音、时值和力度。[中级独奏版](https://www.canon-score.com/scores/740)标有指号，[初级独奏版](https://www.kokomu.jp/sheet-music/luv-letter-dj-okawari-easy-138414)为每分钟 70 拍、104 小节。只比对公开的版本说明，未以其他编配替换曲库乐谱。
      - **二轮扩充（51 首）**：石进《夜的钢琴曲》其他独立编号（1/3/7/8/9/10/11/12/13/14/15/31，共 12 首）、吉卜力/久石让（6 首：《风之谷》《幽灵公主》《旅路（起风了）》《向日葵之家的圆舞曲》《世界的约定》《Mother》）、坂本龙一（4 首：`Forbidden Colours`/`Opus`/`andata`/`Solitude`）、克莱德曼（3 首：《星空》《罗密欧与朱丽叶》《乒乓之恋》）、马克西姆（2 首：《克罗地亚狂想曲》《出埃及记》）、新世纪纯音乐（4 首：《风居住的街道》《神秘园之歌》《安妮的仙境》《初雪》）、经典电影原声（6 首：《我心永恒》《星光之城》《加勒比海盗》《天堂电影院》《辛德勒的名单》《月亮河》）、动漫与 Vocaloid（14 首：《千本樱》《鸟之诗》《青鸟》《穿越时空的思念》《打上花火》《Lemon》《Secret Base》《名侦探柯南主题曲》《直到世界的尽头》《残酷天使的行动纲领》《潮鸣》《团子大家族》《红莲华》《亡灵序曲》）。
        - **《克罗地亚狂想曲》（`ost-croatian-rhapsody`）**　与首次入库的双手谱逐音核对，1,957 个音符的音高、起音、时值和力度均未改动。第 34–37 小节保留首次入库时每小节一段的延音踏板，播放与导出时按低音变化短换踏。此处依据人人钢琴社区编配的入库记录，未核实原演奏的实际踩踏。第 25–31、50–52、67–69 小节按拍换踏板，其他低音二度叠响处在第 3 拍换踏板。第 71 小节第 2 拍沿用第 55 小节同一乐句的分手和指法，避免左手食指同时按两键。
        - **《Lemon》（`ost-lemon`）**　以[《Unnatural》主题曲版（0008917）](https://www.everyonepiano.com/Music-8917.html)的[独奏谱文件](https://github.com/hsdllcw/everyonepiano-music-database/tree/688a6e3b4f274e74dec471a3956d20eaf20e46e2/影视/Lemon-Unnatural主题曲)替换[完美演奏版（0010208）](https://www.everyonepiano.com/Music-10208.html)。原谱由 C 大调整体降半音至 B 大调（五个升号），每分钟 174 拍按两拍合一折算为 87 拍。去掉开头空白，保留半拍弱起和 90 个 4/4 小节，共 360.5 拍。全部 1,772 个音符沿用原始力度。

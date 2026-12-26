@@ -472,7 +472,7 @@ export class WaterfallNotes3D {
   // Shared two-hand physical reach buffers so strike glow matches pressed keys & fingers 1:1
   private readonly resolvedLeftNotes: NoteEvent[] = [];
   private readonly resolvedRightNotes: NoteEvent[] = [];
-  private readonly physicalActiveMask = new Uint8Array(128);
+  private readonly contactIds = new Array<string | undefined>(128);
 
   // Cursor & dirty-check caches
   private lastSong: SongDefinition | null = null;
@@ -1466,34 +1466,16 @@ export class WaterfallNotes3D {
     const showDynamics = settings.showDynamics;
     const showHands = settings.showHands;
 
-    // Resolve physically pressed notes once per frame (zero glowing sparks without a real finger)
-    this.physicalActiveMask.fill(0);
-    if (preResolved) {
-      const leftNotes = preResolved.left;
-      const rightNotes = preResolved.right;
-      for (let i = 0; i < leftNotes.length; i++) {
-        const m = leftNotes[i].midi;
-        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 1;
-      }
-      for (let i = 0; i < rightNotes.length; i++) {
-        const m = rightNotes[i].midi;
-        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 2;
-      }
-    } else if (snapshot.activeNotes.length > 0) {
-      resolvePhysicalTwoHandNotes(
-        snapshot.activeNotes,
-        this.resolvedLeftNotes,
-        this.resolvedRightNotes,
-      );
-      for (let i = 0; i < this.resolvedLeftNotes.length; i++) {
-        const m = this.resolvedLeftNotes[i].midi;
-        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 1;
-      }
-      for (let i = 0; i < this.resolvedRightNotes.length; i++) {
-        const m = this.resolvedRightNotes[i].midi;
-        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 2;
-      }
+    // A pedal tail and a reattack can share a key. Match the note identity
+    // so the new attack cannot light (or keep drawing) the earlier bar.
+    this.contactIds.fill(undefined);
+    if (!preResolved) {
+      resolvePhysicalTwoHandNotes(snapshot.activeNotes, this.resolvedLeftNotes, this.resolvedRightNotes);
     }
+    const left = preResolved?.left ?? this.resolvedLeftNotes;
+    const right = preResolved?.right ?? this.resolvedRightNotes;
+    for (const n of left) this.contactIds[n.midi] = n.id;
+    for (const n of right) this.contactIds[n.midi] = n.id;
 
     let barCount = 0;
     let tipCount = 0;
@@ -1510,15 +1492,13 @@ export class WaterfallNotes3D {
       if (noteEnd <= currentBeat) continue;
       if (!this.isNoteVisibleForHand(note, handMode)) continue;
 
+      const reached = note.startBeat <= currentBeat;
+      const isActive = reached && this.contactIds[note.midi] === note.id;
+      if (showHands && reached && !isActive) continue;
       if (barCount >= this.noteCapacity) {
         this.ensureNoteCapacity(barCount + 1);
       }
 
-      const isActive =
-        note.startBeat <= currentBeat &&
-        note.midi >= 0 &&
-        note.midi < 128 &&
-        this.physicalActiveMask[note.midi] !== 0;
       const spec = getCachedKeySpec(note.midi);
       const v = showDynamics ? normalizeVelocity(note.velocity) : 0.72;
       const barHeight = (spec.isBlack ? 0.11 : 0.095) + (showDynamics ? v * 0.048 : 0.025);

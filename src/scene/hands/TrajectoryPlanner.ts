@@ -11,7 +11,7 @@ import {
   PALM_BASE_Z_OFFSET, PALM_CLEARANCE_MARGIN, PALM_FINGER_OFFSET_WEIGHT, PALM_MIN_Y_OFFSET, REACH_MAX, REACH_MIN,
   SIDE_CLIP_RZ, WHITE_STRIKE_Z_OFFSET, WIDE_ARCH_DROP_Y, WIDE_BLACK_SPAN_KEYS, WIDE_MID_PINKY_BIAS, WIDE_MID_TRIGGER_KEYS,
   WIDE_MID_W_MID, WIDE_MID_W_OLD, WIDE_SHIFT_Z, WIDE_SPAN_RANGE, WIDE_SPAN_START, WIDE_SPREAD_GAIN,
-  getCachedKeySpecPure,
+  getCachedKeySpecPure, isClearCrossedRest,
 } from './handConstants';
 import {
   checkBlackKeySideClip, clampNumber, computePalmUndersideDeficit, computePureSplayConeInterval, computeSafeActiveYMax, eulerYXZToQuat,
@@ -892,6 +892,9 @@ function measureHandCorridorFootprint(box: HandCorridorBox, isLeft: boolean) {
 function projectTwoHandCorridorKnot(L: HandCorridorBox, R: HandCorridorBox): void {
   const lf = measureHandCorridorFootprint(L, true), rf = measureHandCorridorFootprint(R, false);
   const lAct = lf.act, rAct = rf.act;
+  // Preserve a safe crossed rest. Projecting to the usual side here can
+  // undo the parking choice and force two extra crossings in a single rest.
+  if ((!lAct || !rAct) && isClearCrossedRest(L.preferredX - R.preferredX, L.preferredSpreadX, R.preferredSpreadX)) return;
 
   if (lAct && rAct && (lf.meanX > rf.meanX + 0.08 || ((lf.hasCross || rf.hasCross) && lf.meanX > rf.meanX - 0.05))) {
     const upper = rf.hasCross && !lf.hasCross ? R : L, lower = upper === L ? R : L;
@@ -1800,11 +1803,10 @@ function assembleHandSegmentsTop(
     const p0 = pArr[i];
     const p1 = pArr[i + 1];
     const reg = segRegimes[i];
-    const soloPinky = boxes[i].activeNotes.length === 1 && boxes[i].activeNotes[0].finger === 5;
     if (p0 === p1) {
       segments.push({
         startBeat: k0.beat, endBeat: k1.beat, startSec: k0.timeSec, endSec: k1.timeSec, regime: reg,
-        p0, p1, v0: ZERO_CHANNEL_CONST, v1: ZERO_CHANNEL_CONST, a0: ZERO_CHANNEL_CONST, a1: ZERO_CHANNEL_CONST, soloPinky,
+        p0, p1, v0: ZERO_CHANNEL_CONST, v1: ZERO_CHANNEL_CONST, a0: ZERO_CHANNEL_CONST, a1: ZERO_CHANNEL_CONST,
       });
       continue;
     }
@@ -1864,7 +1866,7 @@ function assembleHandSegmentsTop(
         setA0(0, 0); setA1(0, 0);
       }
     }
-    segments.push({ startBeat: k0.beat, endBeat: k1.beat, startSec: k0.timeSec, endSec: k1.timeSec, regime: reg, p0, p1, v0, v1, a0, a1, soloPinky });
+    segments.push({ startBeat: k0.beat, endBeat: k1.beat, startSec: k0.timeSec, endSec: k1.timeSec, regime: reg, p0, p1, v0, v1, a0, a1 });
   }
 
   unifyEmptyFlightRuns(segments, knots, boxes, segRegimes);
@@ -1961,7 +1963,7 @@ function computeIdleParkAnchorsTop(
         const holdIv = ownIntervals[winStart + 1];
         const availHoldSec = Math.max(0, (holdIv.endBeat - holdIv.startBeat) * secPerBeat - 0.02);
         const actualSettleKeys = actualSettleDist / WHITE_KEY_PITCH;
-        let maxSettleCap = 0.275;
+        let maxSettleCap = 0.293;
         if (actualSettleKeys > 13.5 && otherIntervals.length > 0 && otherHasPoses) {
           const candStretch = Math.min(0.45, settleSec + availHoldSec, (1.12 * actualSettleKeys) / 56);
           if (candStretch > 0.285 && [0.28 / candStretch, 0.5 * (0.28 / candStretch + 1), 0.98].every((frac) => {
@@ -2785,7 +2787,7 @@ export class TrajectoryPlanner {
     const secPerBeat = extra?.secPerBeat ?? 60 / Math.max(20, plan.bpm);
     const handExtra = extra ? (hand === 'left' ? extra.left : extra.right) : undefined;
 
-    let activeNotes: readonly PlannedNote[] = [], upcomingNotes: readonly PlannedNote[] = [], activeHasBlack = false;
+    let activeNotes: readonly PlannedNote[] = [], upcomingNotes: readonly PlannedNote[] = [];
     if (poses.length > 0) {
       const activePoseIdx = binarySearchFirst(poses, beat + BEAT_EPS, keyPoseBeat) - 1;
       if (activePoseIdx >= 0) {
@@ -2793,7 +2795,6 @@ export class TrajectoryPlanner {
         for (let i = 0; i < pNotes.length; i++) {
           if (pNotes[i].release > beat + BEAT_EPS) {
             filtered.push(pNotes[i]);
-            if (getCachedKeySpecPure(pNotes[i].midi).isBlack) activeHasBlack = true;
           }
         }
         activeNotes = filtered;
@@ -2822,7 +2823,7 @@ export class TrajectoryPlanner {
         s = s <= tailStartU ? 0 : clampNumber((s - tailStartU) / Math.max(1e-6, 1 - tailStartU), 0, 1);
         effT = tailSec; usedHoldTail = true;
       }
-      const evalCh = (c: number, u = s) => evalQuinticHermiteChannel(seg.p0[c], seg.p1[c], seg.v0[c], seg.v1[c], seg.a0[c], seg.a1[c], T, u);
+      const evalCh = (c: number) => evalQuinticHermiteChannel(seg.p0[c], seg.p1[c], seg.v0[c], seg.v1[c], seg.a0[c], seg.a1[c], T, s);
       const deltaX = seg.p1[0] - seg.p0[0], absDX = Math.abs(deltaX), avgVelX = absDX / (effT * WHITE_KEY_PITCH);
       const v0S = usedHoldTail ? 0 : seg.v0[0], v1S = usedHoldTail ? 0 : seg.v1[0];
       const sameDir = v0S * deltaX >= -1e-9 && v1S * deltaX >= -1e-9 && Math.abs(effT * v0S) <= 0.60 * absDX + 1e-9 && Math.abs(effT * v1S) <= 0.60 * absDX + 1e-9;
@@ -2833,7 +2834,7 @@ export class TrajectoryPlanner {
         x = evalCh(0);
       }
       y = evalCh(1);
-      z = evalCh(2, hasActive && !activeHasBlack && !seg.soloPinky && seg.p1[2] < seg.p0[2] - 0.14 ? smoothstepNumber(s, 0.90, 1.0) : s);
+      z = evalCh(2);
       spreadX = clampNumber(evalCh(3), 1.0, MAX_PALM_SPREAD_X);
       yaw = evalCh(4); pitch = evalCh(5); roll = evalCh(6);
       expressGain = clampNumber(lerpNumber(seg.p0[7], seg.p1[7], s), 0, 1);

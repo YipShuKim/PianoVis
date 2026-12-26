@@ -3715,7 +3715,7 @@ async function runOfflineScan(C, bundlePath, leftNodes, rightNodes, bpmMap, prel
     return mergeOfflineResults([ev.getResult()], C, Date.now() - t0);
   }
 
-  const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, 10, files.length));
+  const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, WORKERS_OVERRIDE ?? 10, files.length));
   let nextIdx = 0;
   const partials = [];
 
@@ -4179,6 +4179,16 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null,
 
               if (ns.length === 2) {
                 const companion = ns[0] === n ? ns[1] : ns[0];
+                // A marked third can keep the thumb on the inside black
+                // key when the opposite hand moves to within one tone.
+                if (n.finger === 1 && companion.finger === 3 && !getCachedKeySpec(companion.midi).isBlack &&
+                    Math.abs(n.midi - companion.midi) >= 3 &&
+                    ns.every(m => m.durationBeats >= 1 && song.notes.some(src => src.id === m.id && src.finger === m.finger))) {
+                  const other = isRight ? hands.leftRig : hands.rightRig;
+                  if (other.poses.some(q => q.beat > pose.beat && q.beat < Math.min(n.release, companion.release) &&
+                      q.notes.some(m => m.startBeat === q.beat && (n.midi - m.midi) * (isRight ? 1 : -1) > 0 &&
+                        Math.abs(n.midi - m.midi) <= 2))) continue;
+                }
                 const isWeak34Locked = (adjPose) => {
                   if (!adjPose || adjPose.notes.length !== 2) return false;
                   const [a, b] = adjPose.notes;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createHandPlanner, hands } from './hand_planner.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const readNotes = id => JSON.parse(readFileSync(root + 'public/scores/' + id + '.json')).notes;
@@ -173,6 +174,85 @@ for (const number of studies) {
     }
   });
 }
+
+// Only explicitly printed digits, checked against pitch, beat and hand.
+// Format: hand, startBeat, stepBeats, MIDI, digits. '?' means no printed digit.
+// C. F. Peters #2721, plate 8033, ca. 1895. IMSLP #81208, pp. 24, 25, 41, 42, 58.
+// G. Schirmer #925, plate 15538, ca. 1900. IMSLP #91547, pp. 8, 72, 78.
+// The lower line in Beyer 55 m. 6 differs in pitch after its first note.
+// Compare only common material rather than treating it as an alternate fingering.
+const printedExamples = [
+  ['beyer-101-12',100,['r',0,1,[72,74,76,77,79],'12345'],['l',0,4,[60,67],'51']],
+  ['beyer-101-13',100,['r',0,4,[72,79],'15'],['l',0,1,[60,62,64,65,67],'54321']],
+  ['beyer-101-16',100,['r',0,1,[72,76,74,77,76,72,74],'1324312']],
+  ['beyer-101-17',112,['l',0,1,[64,67],'31']],
+  ['beyer-101-54',88,['r',0,0,[72],'1'],['l',.5,.5,[60,64,67],'531'],['l',2.5,.5,[59,62,67],'531'],['l',10.5,.5,[55,60,64],'521'],['r',14,.5,[72,84,72],'151']],
+  ['beyer-101-55',100,['l',0,.5,[60,67,64,67],'5131'],['l',12,.5,[55,62,59,62],'5131'],['l',20,.5,[55],'5'],['l',24,2,[55,67],'51'],['l',32,.5,[60,69,65,69],'5121']],
+  ['beyer-101-83',108,['r',0,.5,[64,60,62,64,65],'31??1'],['l',4,.5,[52,48,50,52,53,55,57],'35????3'],['r',28,.5,[84,79,83,81,79,77,76,74],'52432132']],
+  ['hanon-7',90,...['r','l'].map((h,k)=>[h,0,.25,[48,52,50,53,52,55,53,52,50,53,52,55,53,57,55,53].map(n=>n-12*k),['13243543','53423134'][k].repeat(2)])],
+  ['hanon-44',96,...['r','l'].map((h,k)=>[h,0,1/3,Array(12).fill(48-12*k),'321'.repeat(4)])],
+  ['hanon-47',92,...['r','l'].map((h,k)=>[h,0,.25,Array(8).fill(48-12*k),'4321'.repeat(2)])],
+];
+
+for (const [slug, bpm, ...examples] of printedExamples) {
+  test('Printed fingering with and without stored digits – ' + slug, () => {
+    const id = 'etude-' + slug;
+    const score = JSON.parse(readFileSync(root + 'public/scores/' + id + '.json'));
+    for (const blind of [true, false]) {
+      const input = blind ? score.notes.map(({ finger, ...n }) => n) : score.notes;
+      const notes = hands.assignRolledVoices(input);
+      const result = hands.TranslucentHands3D.computePlannedHands({ ...score, notes, id, bpm }, 'both');
+      for (const [hand, beat, step, pitches, digits] of examples) {
+        const poses = hand === 'r' ? result.rightPoses : result.leftPoses;
+        for (const [i, midi] of pitches.entries()) {
+          if (digits[i] === '?') continue;
+          const start = beat + i * step;
+          const n = result.displaySong.notes.find(n => Math.abs(n.startBeat - start) < .001 && n.midi === midi && n.hand[0] === hand);
+          const pose = poses.find(p => Math.abs(p.beat - start) < .001);
+          const where = [id, blind ? 'blind' : 'marked', hand, start, midi].join(' ');
+          assert.equal(n?.finger, Number(digits[i]), where);
+          assert.equal(pose?.notes.find(c => c.id === n.id)?.finger, n.finger, where + ' contact');
+        }
+      }
+    }
+  });
+}
+
+test('wide voice recovery respects key order, marked crossings and playable single attacks', () => {
+  const notes = [[72, 0, 2], [60, 0, 1], [64, 0, 1], [64, 1, 1], [60, 1, 1], [50, 3, 1]]
+    .map(([midi, startBeat, durationBeats], i) => ({
+      id: String(i), midi, startBeat, durationBeats, velocity: 0.7, hand: i === 5 ? 'left' : 'right',
+    }));
+  assert.deepEqual(hands.assignRolledVoices(notes).map(n => n.hand), ['right', 'left', 'left', 'left', 'left', 'left']);
+  const crossed = notes.map((n, i) => i === 3 ? { ...n, isCrossover: true } : n);
+  assert.deepEqual(hands.assignRolledVoices(crossed), crossed);
+  const single = [notes[0], { ...notes[1], midi: 59 }, notes[5]];
+  assert.deepEqual(hands.assignRolledVoices(single), single);
+});
+
+test('Beyer sustained voices survive later strikes on both staves', () => {
+  for (const [num, bpm] of [[62, 90], [81, 108], [83, 108], [98, 132], [100, 132], [101, 100], [105, 132], [106, 132]]) {
+    const id = 'etude-beyer-101-' + num;
+    const source = readNotes(id), notes = hands.assignRolledVoices(source);
+    assert.deepEqual(hands.assignRolledVoices(notes), notes);
+    if (num === 105) {
+      const reversed = hands.assignRolledVoices([...source].reverse().sort((a, b) => a.startBeat - b.startBeat));
+      for (const part of [notes, reversed]) for (const beat of [14, 17]) {
+        const chord = part.filter(n => n.startBeat === beat && n.durationBeats > 0.8);
+        assert.deepEqual(chord.map(n => n.hand), ['left', 'left']);
+      }
+    }
+    const planner = createHandPlanner(), song = { id, bpm, notes };
+    for (const startBeat of new Set(source.map(n => n.startBeat))) {
+      const long = source.filter(n => n.durationBeats >= 0.8 && n.startBeat + 0.05 < startBeat &&
+        n.startBeat + n.durationBeats > startBeat + 0.15);
+      if (!long.length) continue;
+      const frame = planner.contactSnapshot({ currentBeat: startBeat + 0.006 }, song, { handMode: 'both', showHands: true });
+      const expected = long.concat(source.filter(n => n.startBeat === startBeat));
+      for (const n of expected) assert.ok(frame.activeNotes.some(m => m.id === n.id), id + ' lost a contact at ' + startBeat);
+    }
+  }
+});
 
 // A 30-millibeat tolerance excludes short articulation overlaps. The span
 // limits are semitones for simultaneously held fingers, not melodic jumps.

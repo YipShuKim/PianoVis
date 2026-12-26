@@ -30,7 +30,7 @@ import {
   MAX_PALM_SPREAD_X, MIN_ADJ_TIP_GAP_X, MIN_PALM_SEPARATION_X,
   PALM_CLEARANCE_MARGIN, PALM_COLLISION_SPHERES, PALM_MIN_Y_OFFSET,
   PALM_UNDERSIDE_POINTS, PHALANX_CAPSULE_R, SIDE_CLIP_RX, SIDE_CLIP_RZ,
-  WHITE_APRON_MIN_Z, WHITE_STRIKE_Z_OFFSET, idleFingerCurve, whiteKeyOffsetLimit,
+  WHITE_APRON_MIN_Z, WHITE_STRIKE_Z_OFFSET, idleFingerCurve, isClearCrossedRest, whiteKeyOffsetLimit,
 } from './handConstants';
 import {
   checkBlackKeySideClip, computeAllowedPalmZRange, computePalmUndersideDeficit,
@@ -39,7 +39,7 @@ import {
   segSegDist3D, solveFingerIK3Joint,
 } from './handIK';
 import type {
-  BlackKeySidePenResult, FingerChain, FingerIKSolveResult, FingerKinematicsSpec,
+  BlackKeySidePenResult, Contact, FingerChain, FingerIKSolveResult, FingerKinematicsSpec,
   HandPose, HandRig, PalmZRangeResult, PlannedHandsResult, SplayConeBounds,
   TrajectoryState, TwoHandTrajectoryPlan, Vec3Like,
 } from './handTypes';
@@ -69,6 +69,10 @@ const REAR_WRIST_SPHERES: ReadonlyArray<{ x: number; y: number; z: number; r: nu
 ];
 
 const SPLAY_LIMIT_DEG: Readonly<Record<number, number>> = { 1: 52, 2: 28, 3: 28, 4: 28, 5: 34 };
+
+function contactRelease(n: Contact, mode: VisualizerSettings['handMode']): number {
+  return mode === 'both' ? n.release : Math.min(n.release, n.startBeat + n.durationBeats);
+}
 
 function isDeepThumbWhitePitchClass(midi: number): boolean {
   const pc = ((midi % 12) + 12) % 12;
@@ -164,6 +168,7 @@ export class HandRenderer3D {
   public readonly resolvedRightNotes: NoteEvent[] = [];
   private plannedSong?: SongDefinition;
   private displaySong?: SongDefinition;
+  private contactSong?: SongDefinition;
   private plannedMode?: VisualizerSettings['handMode'];
   private chordLookup?: ChordSymbolLookup;
   public readonly contacts: NoteEvent[] = [];
@@ -394,6 +399,20 @@ export class HandRenderer3D {
     this.leftRig.poses = planned.leftPoses;
     this.rightRig.poses = planned.rightPoses;
     this.displaySong = planned.displaySong;
+    // Only the falling bars follow the fingers. Sheet music and playback keep
+    // the written durations, including the part carried by the damper pedal.
+    const ends = new Map<string, number>();
+    for (const poses of [planned.leftPoses, planned.rightPoses]) {
+      for (const pose of poses) for (const n of pose.notes) ends.set(n.id, contactRelease(n, mode));
+    }
+    this.contactSong = {
+      ...planned.displaySong,
+      notes: planned.displaySong.notes.map(n => {
+        const end = ends.get(n.id);
+        return end != null && end > n.startBeat && end !== n.startBeat + n.durationBeats
+          ? { ...n, durationBeats: end - n.startBeat } : n;
+      }),
+    };
     this.trajectoryPlan =
       planned.trajectoryPlan ??
       this.trajectoryPlanner.buildPlan(
@@ -443,9 +462,7 @@ export class HandRenderer3D {
         if (!pose) continue;
         for (let i = 0; i < pose.notes.length; i++) {
           const n = pose.notes[i];
-          const release =
-            settings.handMode === 'both' ? n.release : Math.min(n.release, n.startBeat + n.durationBeats);
-          if (beat < release) this.contacts.push(n);
+          if (beat < contactRelease(n, settings.handMode)) this.contacts.push(n);
         }
       } else {
         const active = rig.sign === 1 ? this.resolvedRightNotes : this.resolvedLeftNotes;
@@ -462,9 +479,10 @@ export class HandRenderer3D {
         }
       }
     }
+    const displaySong = (articulate ? this.contactSong : this.displaySong) ?? song;
     let out = this.contactSnapshotOut;
     if (!out) {
-      out = { ...snapshot, activeNotes: this.contacts, displaySong: this.displaySong ?? song };
+      out = { ...snapshot, activeNotes: this.contacts, displaySong };
       this.contactSnapshotOut = out;
       return out;
     }
@@ -480,7 +498,7 @@ export class HandRenderer3D {
     out.pedalActive = snapshot.pedalActive;
     out.currentDynamic = snapshot.currentDynamic;
     out.effectiveBpm = snapshot.effectiveBpm;
-    out.displaySong = this.displaySong ?? song;
+    out.displaySong = displaySong;
     return out;
   }
 
@@ -676,7 +694,17 @@ export class HandRenderer3D {
 
   private maxTwoHandPairPen(cA: FingerChain, cB: FingerChain): number {
     if (Math.abs(cA.lastTipWorld.x - cB.lastTipWorld.x) > 1.35 && Math.abs(cA.lastJ0World.x - cB.lastJ0World.x) > 1.35) return 0;
-    if (fingersSeparatedX(cA, cB, 0)) return 0;
+    // A folded thumb pad extends beyond its capsule. A lone index can
+    // pivot away from a planted thumb, but a chord locks the palm.
+    let padding = 0;
+    if (cA.isThumb && cB.isThumb && (!cA.isActive || !cB.isActive)) {
+      const l = this.leftRig.activeByFinger, r = this.rightRig.activeByFinger;
+      const canTuck = (l[2] && r[2]) ||
+        (l[1] && r[2] && this.rightRig.activeNotes.length === 1) ||
+        (r[1] && l[2] && this.leftRig.activeNotes.length === 1);
+      padding = canTuck ? 0.02 : this.leftRig.hasActive && this.rightRig.hasActive ? 0.10 : 0.08;
+    } else if (!cA.isActive && !cB.isActive && cA.finger + cB.finger === 3) padding = 0.10;
+    if (fingersSeparatedX(cA, cB, padding)) return 0;
     const rA = PHALANX_CAPSULE_R[cA.finger], rB = PHALANX_CAPSULE_R[cB.finger];
     let worst = 0;
     for (let sA = 0; sA < 3; sA++) {
@@ -685,7 +713,7 @@ export class HandRenderer3D {
       for (let sB = 0; sB < 3; sB++) {
         const b0 = sB === 0 ? cB.lastJ0World : sB === 1 ? cB.lastJ1World : cB.lastJ2World;
         const b1 = sB === 0 ? cB.lastJ1World : sB === 1 ? cB.lastJ2World : cB.lastTipWorld;
-        const pen = rA[sA] + rB[sB] - segSegDist3D(a0, a1, b0, b1);
+        const pen = rA[sA] + rB[sB] + padding - segSegDist3D(a0, a1, b0, b1);
         if (pen > worst) worst = pen;
       }
     }
@@ -2201,6 +2229,7 @@ export class HandRenderer3D {
       [Math.max(c2.lastJ0World.y + 0.22, c1.lastJ0World.y + 0.26), highR, false],
       [Math.max(c2.lastJ0World.y + 0.34, c2.lastJ1World.y + 0.28, c1.lastJ0World.y + 0.44), highR, false],
       [c1.lastJ0World.y + straightR * 0.695, straightR, false],
+      [WHITE_KEY_TOP_Y + 0.13, straightR, false],
     ];
     outerThumb: for (const [py, pr, pocket] of poses) {
       for (const cx of candXs) {
@@ -2773,6 +2802,58 @@ export class HandRenderer3D {
     rig.lastSettled = converged;
   }
 
+  // Leave room for the moving hand before the finger capsules touch. Base
+  // the motion on score time so seeking and different frame rates agree.
+  private makeRoomBetweenHands(beat: number, secPerBeat: number): void {
+    const l = this.leftRig, r = this.rightRig;
+    const gap = r.palmCenter.x - l.palmCenter.x;
+    const clearance = 1.40 + 0.30 * (l.currentPalmSpreadX + r.currentPalmSpreadX - 2);
+    if (gap <= 0 || gap >= clearance) return;
+    const lastRelease = (rig: HandRig) => {
+      const pose = rig.poses[rig.poseIndex];
+      let release = -Infinity;
+      if (pose) for (const n of pose.notes) release = Math.max(release, n.release);
+      return release;
+    };
+    const move = (rig: HandRig, dx: number, release?: number) => {
+      if (!dx || (rig === l ? this.leftTrajState : this.rightTrajState)?.regime === 'SAME_KEY_REATTACK') return;
+      // A fast crossing or a raised hand already clears the other hand.
+      // An extra horizontal detour there would create a sudden reversal.
+      if (release !== undefined) {
+        const pose = rig.poses[rig.poseIndex], next = rig.poses[rig.poseIndex + 1];
+        if (pose && next) {
+          const speed = Math.abs(next.x - pose.x) / (WHITE_KEY_PITCH * Math.max(0.22, (next.beat - release) * secPerBeat));
+          dx *= 1 - THREE.MathUtils.smoothstep(speed, 9, 18);
+        }
+        dx *= 1 - THREE.MathUtils.smoothstep(rig.palmCenter.y, 0.86, 1.15);
+      }
+      rig.palmCenter.x += rig.sign * dx;
+      rig.smoothPalmCenter.x = rig.targetPalmX = rig.palmCenter.x;
+    };
+    if (l.hasActive && r.hasActive) {
+      // Only a single contact has room to pivot. The reach solver below
+      // clamps its palm to the available range with the finger planted.
+      if (l.activeByFinger[1] || r.activeByFinger[1] || l.activeMeanX >= r.activeMeanX) return;
+      if ((l.activeNotes.length === 1) !== (r.activeNotes.length === 1)) {
+        move(l.activeNotes.length === 1 ? l : r, Math.min(0.10, clearance - gap));
+      } else if (l.activeNotes.length === 1 && r.activeNotes.length === 1 && l.activeByFinger[2] && r.activeByFinger[2]) {
+        const distance = Math.min(0.12, (clearance - gap) * 0.5);
+        move(l, distance);
+        move(r, distance);
+      }
+      return;
+    }
+    const freeTime = (rig: HandRig, release: number, motion?: TrajectoryState) => {
+      if (rig.hasActive || motion?.regime === 'SAME_KEY_REATTACK' || motion?.regime === 'END_TAIL') return 0;
+      return THREE.MathUtils.clamp(Math.min(beat - release, rig.nextBeatDist) * secPerBeat, 0, 0.25);
+    };
+    const lEnd = lastRelease(l), rEnd = lastRelease(r);
+    const left = freeTime(l, lEnd, this.leftTrajState), right = freeTime(r, rEnd, this.rightTrajState);
+    const offset = THREE.MathUtils.smoothstep(gap, 0, 1.4 * WHITE_KEY_PITCH) * (clearance - gap) / Math.max(0.085, left + right);
+    move(l, left * offset, lEnd);
+    move(r, right * offset, rEnd);
+  }
+
   public update(
     dt: number, snapshot: PlaybackSnapshot, settings: VisualizerSettings,
     keyboard: PianoKeyboard3D, keySignature?: KeySignature,
@@ -2797,6 +2878,7 @@ export class HandRenderer3D {
     }
 
     const stepDt = Math.max(0, dt);
+    const beatStep = snapshot.currentBeat - (this.leftTrajState?.beat ?? this.rightTrajState?.beat ?? -Infinity);
     const runLeft = this.prepareHandRigTarget(this.leftRig, stepDt, snapshot, settings, keyboard, muteLeft, keySignature);
     const runRight = this.prepareHandRigTarget(this.rightRig, stepDt, snapshot, settings, keyboard, muteRight, keySignature);
     if (!runLeft && !runRight) { this.overlays.flushHandOverlays(this.leftRig, this.rightRig); return; }
@@ -2826,7 +2908,9 @@ export class HandRenderer3D {
       } else { rig.holdKey = ''; rig.holdDurationSec = 0; }
     }
 
-    if (!snapshot.isPlaying && runLeft && runRight && !muteLeft && !muteRight) {
+    if (snapshot.isPlaying && runLeft && runRight && !muteLeft && !muteRight) {
+      this.makeRoomBetweenHands(snapshot.currentBeat, secPerBeatHold);
+    } else if (runLeft && runRight && !muteLeft && !muteRight) {
       this.applyTwoHandCollisionAvoidance(this.leftRig, this.rightRig, false, snapshot.currentBeat, snapshot.effectiveBpm);
       for (const rig of [this.leftRig, this.rightRig]) {
         rig.palmCenter.set(rig.targetPalmX, rig.targetPalmY, rig.targetPalmZ);
@@ -2987,6 +3071,31 @@ export class HandRenderer3D {
             rig.palmCenter.set(svX, svY, svZ); rig.currentYaw = svYaw; rig.currentPalmSpreadX = svSpr;
             this.reSolveRigForPalm(rig, other, 0, true);
           }
+        }
+      }
+      // A grip change can snap the solved wrist beyond its planned arc.
+      // Keep the nearer solution only when every contact is still playable.
+      const stride = WHITE_KEY_PITCH * 60 * stepDt;
+      // A collision solution already moved the fingers as well as the wrist.
+      // Re-solving just one palm would lose that separation.
+      const continuous = !pass4Ran && beatStep > 0 && beatStep * secPerBeatHold < stepDt * 2 + 0.01;
+      for (const [rig, other, vis, changed, jumped, traj, inTail] of sides) {
+        if (!continuous || !vis || inTail || changed || jumped || !rig.solvedValid || traj?.regime === 'SAME_KEY_REATTACK') continue;
+        const from = rig.solvedTargetPalmPos.x, dx = rig.palmCenter.x - from;
+        if (Math.abs(dx) <= stride) continue;
+        const pose = rig.poses[rig.poseIndex], next = rig.poses[rig.poseIndex + 1];
+        if (pose && next && Math.abs(next.x - pose.x) > 48 * WHITE_KEY_PITCH * (next.beat - pose.beat) * secPerBeatHold) continue;
+        const x = from + Math.sign(dx) * stride;
+        if (rig.hasActive && Math.abs(x - rig.plannedX) > 2.5 * WHITE_KEY_PITCH) continue;
+        const before = this.capturePalmPair(rig, other);
+        rig.palmCenter.x = x;
+        if (!rig.hasActive) rig.palmCenter.y = Math.max(rig.palmCenter.y, rig.solvedTargetPalmPos.y - stride * 0.25);
+        this.reSolveRigForPalm(rig, other, 0, true);
+        if ((bothVis && this.findWorstTwoHandCollision(this.leftRig, this.rightRig).worstPen > 0.006) ||
+            (rig.hasActive && (this.evalActiveChainStatus(rig).score !== 0 ||
+              rig.chains.some(c => !c.isThumb && this.thumbIllegalCross(rig, c, -0.018, 0.05))))) {
+          this.restorePalmPair(rig, other, before);
+          this.reSolveRigForPalm(rig, other, 0, true);
         }
       }
     }
@@ -3641,6 +3750,7 @@ export class HandRenderer3D {
     for (const n of right.activeNotes) if (n.midi < rMinM) rMinM = n.midi;
     const isInterlocking = left.hasActive && right.hasActive && lMaxM >= rMinM;
 
+    if (isPlaying && (!left.hasActive || !right.hasActive) && isClearCrossedRest(left.palmCenter.x - right.palmCenter.x, left.currentPalmSpreadX, right.currentPalmSpreadX)) return;
     if (!isPlaying && !isInterlocking && left.hasActive !== right.hasActive) {
       for (let pass = 0; pass < 2; pass++) {
         let lIn = left.chains[0].lastTipWorld.x, rIn = right.chains[0].lastTipWorld.x;
@@ -3962,7 +4072,7 @@ export class HandRenderer3D {
       rig.chains?.splice(0); rig.activeNotes?.splice(0);
       rig.palmGroup?.clear(); rig.root?.clear();
     }
-    this.leftRigSpecs = this.rightRigSpecs = this.plannedSong = this.displaySong = this.chordLookup = this.trajectoryPlan = this.leftTrajState = this.rightTrajState = undefined;
+    this.leftRigSpecs = this.rightRigSpecs = this.plannedSong = this.displaySong = this.contactSong = this.chordLookup = this.trajectoryPlan = this.leftTrajState = this.rightTrajState = undefined;
     this.contacts.length = this.resolvedLeftNotes.length = this.resolvedRightNotes.length = 0;
     this.group.clear();
   }

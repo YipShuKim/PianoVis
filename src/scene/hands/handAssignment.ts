@@ -1,5 +1,6 @@
-import type { FingerNumber, Hand, NoteEvent, VisualizerSettings } from '../../types/piano';
+import type { FingerNumber, Hand, NoteEvent, PedalEvent, VisualizerSettings } from '../../types/piano';
 import {
+  HAND_ANCHOR_WINDOW_BEATS,
   MAX_HAND_POLYPHONY,
   MAX_HAND_SPAN_SEMITONES,
   ROLLED_CHORD_MAX_SPREAD_BEATS,
@@ -61,6 +62,7 @@ function addPose(poses: HandPose[], hand: Hand, notes: readonly NoteEvent[], bea
 export function buildTwoHandPosesForSong(
   rawNotes: readonly NoteEvent[],
   mode: VisualizerSettings['handMode'],
+  pedals: readonly PedalEvent[] = [],
 ): { leftPoses: HandPose[]; rightPoses: HandPose[]; reassignedById: Map<string, Hand> } {
   const notes = normalizeNotesForPlanning(rawNotes, mode);
   const beatsArr = new Float64Array(notes.length * 2);
@@ -80,27 +82,75 @@ export function buildTwoHandPosesForSong(
   const rescuedHandById = new Map<string, Hand>();
   const reassignedById = new Map<string, Hand>();
   const effectiveActive: NoteEvent[] = [];
-  let cursor = 0;
+  let cursor = 0, pedalCursor = 0;
   let lastBeat = -Infinity;
 
   const markRescued = (list: readonly NoteEvent[], hand: Hand) => {
     for (const n of list) if (n.hand !== hand) { rescuedHandById.set(n.id, hand); reassignedById.set(n.id, hand); }
   };
 
+  // A key between two strikes by the opposite hand may be an inner
+  // voice. Keep it there if switching hands would cross the chord or
+  // displace a sustained voice. Only borrow an entirely free hand.
+  const keepShortRepeat = (beat: number, first: number) => {
+    if (cursor - first > 2) return;
+    const hand = notes[first].hand === 'left' ? 'right' : 'left';
+    const dest = hand === 'left' ? leftPoses : rightPoses;
+    const last = dest[dest.length - 1];
+    if (!last || active.some(n => n.isCrossover || (rescuedHandById.get(n.id) ?? n.hand) === hand)) return;
+    const sign = hand === 'right' ? 1 : -1;
+    const fresh = notes.slice(first, cursor).sort((a, b) => a.midi - b.midi);
+    const held = active.filter(n => n.startBeat < beat - BEAT_EPS && n.startBeat + n.durationBeats >= beat + 0.15 - BEAT_EPS);
+    const recent = last.notes.filter(m => !m.isCrossover && beat - m.release <= HAND_ANCHOR_WINDOW_BEATS);
+    if (!recent.length) return;
+    // Even a short release tail still occupies its side of the keyboard.
+    const crosses = (n: NoteEvent) => active.some(m => m.startBeat < beat - BEAT_EPS && (n.midi - m.midi) * sign <= 0);
+    // A repeated key can stay under the same hand when its new partner
+    // is out of reach. The following chord may itself need reassigning.
+    const tooWide = fresh.length === 2 && fresh[1].midi - fresh[0].midi > MAX_HAND_SPAN_SEMITONES;
+    // Two neighbouring dyads can move as a unit, even with one step changed.
+    const pair = fresh.length === 2 && last.notes.length === 2 && fresh[0].durationBeats === fresh[1].durationBeats &&
+      fresh[1].midi - fresh[0].midi <= 5 &&
+      fresh.every((n, i) => !crosses(n) && !last.notes[i].isCrossover && Math.abs(n.midi - last.notes[i].midi) <= 2);
+    for (const n of fresh) {
+      if (n.durationBeats > 0.5 || (!pair && fresh.some(m => (m.midi - n.midi) * sign > 0))) continue;
+      if (!pair && crosses(n)) continue;
+      const repeated = recent.some(m => m.midi === n.midi);
+      const far = held.some(m => (n.midi - m.midi) * sign >= 12);
+      const near = held.length >= 2 && recent.some(m => Math.abs(n.midi - m.midi) <= 2);
+      const across = fresh.length === 2 || last.notes.some(m => !m.isCrossover && (n.midi - m.midi) * sign >= 5);
+      let returns = false;
+      for (let j = cursor; j < notes.length && notes[j].startBeat <= beat + 0.5 + BEAT_EPS; j++) {
+        const a = notes[j];
+        if (a.hand !== hand) continue;
+        if (a.startBeat < beat + n.durationBeats - BEAT_EPS) return;
+        if (a.midi === n.midi && !a.isCrossover) returns = true;
+      }
+      if ((repeated && (tooWide || (returns && (held.length || across)))) || (far && (repeated || near))) {
+        markRescued(pair ? fresh : [n], hand);
+        return;
+      }
+    }
+  };
+
   for (let bi = 0; bi < beatsArr.length; bi++) {
     const beat = beatsArr[bi];
     if (beat - lastBeat <= BEAT_EPS) continue;
     lastBeat = beat;
+    while (pedalCursor < pedals.length && pedals[pedalCursor].endBeat <= beat) pedalCursor++;
+    const pedalActive = pedalCursor < pedals.length && pedals[pedalCursor].startBeat <= beat;
+    const first = cursor;
     while (cursor < notes.length && notes[cursor].startBeat <= beat + BEAT_EPS) active.push(notes[cursor++]);
     for (let i = active.length - 1; i >= 0; i--) {
       if (active[i].startBeat + active[i].durationBeats <= beat + BEAT_EPS) { rescuedHandById.delete(active[i].id); active.splice(i, 1); }
     }
+    if (mode === 'both' && first < cursor) keepShortRepeat(beat, first);
     if (mode === 'both' && rescuedHandById.size > 0) {
       effectiveActive.length = 0;
       for (const n of active) { const ov = rescuedHandById.get(n.id); effectiveActive.push(ov && ov !== n.hand ? { ...n, hand: ov } : n); }
-      resolvePhysicalTwoHandNotes(effectiveActive, resolvedLeft, resolvedRight);
+      resolvePhysicalTwoHandNotes(effectiveActive, resolvedLeft, resolvedRight, pedalActive);
     } else {
-      resolvePhysicalTwoHandNotes(active, resolvedLeft, resolvedRight);
+      resolvePhysicalTwoHandNotes(active, resolvedLeft, resolvedRight, pedalActive);
       if (mode === 'left') resolvedRight.length = 0;
       else if (mode === 'right') resolvedLeft.length = 0;
     }

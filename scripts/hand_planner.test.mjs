@@ -134,6 +134,24 @@ test('a third attack inside a short overlap preserves the original contact', () 
   }
 });
 
+test('a repeated dyad can stay with the free hand only when both voices clear the held key', () => {
+  for (const [lower, duration, crossed, expected] of [
+    [62, 1.5, false, 'right'],
+    [59, 0.52, false, 'left'],
+    [62, 1.5, true, 'left'],
+  ]) {
+    const notes = [60, 61, 64, 64, lower, 64].map((midi, i) => ({
+      id: String(i), midi, hand: [0, 3, 4].includes(i) ? 'left' : 'right', velocity: 0.6,
+      startBeat: i < 3 ? 0 : i < 5 ? 0.5 : 1, durationBeats: i ? 0.5 : duration, isCrossover: crossed && i === 1,
+    }));
+    const frame = createHandPlanner().contactSnapshot({ currentBeat: 0.51 },
+      { bpm: 120, notes, pedalEvents: [] }, { handMode: 'both', showHands: true });
+    const byId = id => frame.activeNotes.find(n => n.id === id);
+    assert.deepEqual(['0', '3', '4'].map(id => byId(id)?.hand), ['left', 'right', expected]);
+    assert.equal(new Set(frame.activeNotes.map(n => n.hand + n.finger)).size, 3);
+  }
+});
+
 test('rotate fingers at speed, keep slow repetitions stable', () => {
   assert.equal(planLine([68,68,68], '333'), '321');
   assert.equal(planLine([68,68,68,68], '3333'), '4321');
@@ -531,6 +549,16 @@ test('assignRolledVoices rescues split accompaniment dyads and 8th-note arpeggio
     { id: 'r2', midi: 64, startBeat: 1, durationBeats: 0.4, hand: 'right', velocity: 0.60 },
   ];
   assert.deepEqual(hands.assignRolledVoices(noSkipOver).map(n => n.hand), ['right', 'left', 'right', 'right']);
+});
+
+test('assignRolledVoices leaves a chord at the end of a moving line intact in either note order', () => {
+  for (const chord of [[62, 67], [67, 62]]) {
+    const notes = [0, 2].flatMap(beat => [79, 59, 64, ...chord].map((midi, i) => ({
+      id: beat + '-' + midi, hand: i === 1 ? 'left' : 'right', midi, velocity: 0.5,
+      startBeat: beat + Math.min(i, 3) / 2, durationBeats: i ? 0.5 : 2,
+    })));
+    assert.deepEqual(hands.assignRolledVoices(notes), notes);
+  }
 });
 
 test('assignRolledVoices Pass 3 rescues split sustained LH open-octave chords without stealing genuine RH chords', () => {
@@ -1923,6 +1951,10 @@ test('Stage 2 continuous playback: 60Hz/165Hz idle tip invariance, splay-cone re
       }
     };
 
+    run60HzWindow('wu-wang-xin-an', [[11.9, 12.2], [73.7, 74.3], [177.4, 177.7], [262.4, 262.9], [433.4, 433.7]], (b, bio, vl, vr) => {
+      assert.ok(Math.max(vl, vr) <= 70, `wrist jump at ${b}: ${vl}, ${vr}`);
+      assert.equal(bio.twoHandCollision, 0, `collision at ${b}`);
+    }, 130);
     run60HzWindow('ost-merry-christmas-mr-lawrence', [[89.5, 90.3]], (b, bio) => {
       assert.equal(bio.fingerCapsuleSelfIntersect, 0, `MCML b=${b.toFixed(3)} selfCap=${bio.fingerCapsuleSelfIntersect}`);
     }, 100);
@@ -2484,5 +2516,194 @@ test('interlocking octaves clear both hands while retaining all four contacts', 
     }
   } finally {
     dispose();
+  }
+});
+
+function loadPianoStudy(id, bpm) {
+  const raw = JSON.parse(readFileSync(new URL('../public/scores/' + id + '.json', import.meta.url), 'utf8'));
+  const notes = hands.assignRolledVoices(raw.notes);
+  assert.deepEqual(hands.assignRolledVoices(notes), notes);
+  return { ...raw, id, bpm, notes };
+}
+
+test('held bass, moving melody, nearby black keys and pedal tails follow the same physical contacts', () => {
+  for (const [id, bpm, beats, hand, fingers] of [
+    ['ost-luv-letter', 90, [4.6, 6.25, 6.72, 7.5], 'left', '5321'],
+    ['ost-kiss-the-rain', 58, [8.9, 9.45, 10.3], 'right', '135'],
+    ['mod-spider-at-midnight', 144, [90.22, 90.7, 91.2], 'left', '31'],
+    ['wu-wang-xin-an', 130, [26.18, 26.37], 'left', '41'],
+  ]) {
+    const song = loadPianoStudy(id, bpm), original = structuredClone(song);
+    const planner = createHandPlanner();
+    let held;
+    for (const currentBeat of [...beats, beats[0]]) {
+      const activeNotes = song.notes.filter(n => n.startBeat <= currentBeat && n.startBeat + n.durationBeats > currentBeat);
+      const frame = planner.contactSnapshot({ currentBeat, activeNotes }, song, { handMode: 'both', showHands: true });
+      const pressed = frame.activeNotes.filter(n => n.hand === hand);
+      assert.equal(pressed.map(n => n.finger).join(''), fingers, id);
+      const fixed = pressed.filter(n => n.durationBeats >= 1.5).map(n => [n.id, n.finger]);
+      held ??= fixed;
+      assert.deepEqual(fixed, held);
+      const bars = frame.displaySong.notes.filter(n => n.startBeat <= currentBeat && n.startBeat + n.durationBeats > currentBeat);
+      assert.deepEqual(bars.map(n => n.id).sort(), frame.activeNotes.map(n => n.id).sort());
+      if (id === 'wu-wang-xin-an') {
+        assert.equal(activeNotes.filter(n => n.hand === hand).length, 6);
+        assert.equal(frame.activeNotes.length, 3);
+      } else {
+        assert.deepEqual(activeNotes.map(n => n.id).sort(), frame.activeNotes.map(n => n.id).sort());
+      }
+    }
+    const hidden = planner.contactSnapshot({ currentBeat: beats[0], activeNotes: [] }, song, { handMode: 'both', showHands: false });
+    assert.deepEqual(hidden.displaySong.notes.map(n => n.durationBeats), song.notes.map(n => n.durationBeats));
+    assert.deepEqual(song, original);
+  }
+});
+
+test('a repeated inner key in a wide dyad stays with its previous hand on the first pass', () => {
+  const song = loadPianoStudy('cls-bach-wtc2-f24', 72);
+  const planner = createHandPlanner();
+  const handsAt = currentBeat => planner.contactSnapshot({ currentBeat }, song, { handMode: 'both', showHands: true })
+    .activeNotes.map(n => [n.hand, n.id]);
+  const before = handsAt(43.6), after = handsAt(43.8);
+  assert.deepEqual(before.map(n => n[0]), ['left', 'left', 'right']);
+  assert.deepEqual(after, [before[1], ['left', song.notes.find(n => n.startBeat === 43.75).id], before[2]]);
+  const first = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+  const second = hands.TranslucentHands3D.computePlannedHands(first.displaySong, 'both');
+  for (const beat of [57, 58.5, 60.5]) {
+    const pair = song.notes.filter(n => n.startBeat === beat).sort((a, b) => a.midi - b.midi);
+    assert.equal(pair.length, 2);
+    assert.ok(pair[1].midi - pair[0].midi > hands.MAX_HAND_SPAN_SEMITONES);
+    for (const plan of [first, second]) {
+      for (const [poses, note] of [[plan.leftPoses, pair[0]], [plan.rightPoses, pair[1]]]) {
+        assert.ok(poses.some(p => p.beat === beat && p.notes.some(n => n.id === note.id)));
+      }
+    }
+  }
+});
+
+test('a short pedal bridge keeps the bar until the finger releases in two-hand mode', () => {
+  const song = loadPianoStudy('wu-wang-xin-an', 130);
+  const planner = createHandPlanner(), currentBeat = 49.99;
+  for (const handMode of ['both', 'right']) {
+    const frame = planner.contactSnapshot({ currentBeat }, song, { handMode, showHands: true });
+    const bars = frame.displaySong.notes.filter(n => n.hand === 'right' && n.startBeat <= currentBeat && n.startBeat + n.durationBeats > currentBeat);
+    assert.equal(frame.activeNotes.length, handMode === 'both' ? 1 : 0);
+    assert.deepEqual(bars.map(n => n.id), frame.activeNotes.map(n => n.id));
+  }
+});
+
+test('a lasting octave can share a finger position, but a pedal, short overlap or ninth requires release', () => {
+  for (const hand of ['left', 'right']) {
+    const raw = roll([48, 55, 60], hand).map((n, i) => ({ ...n, startBeat: i === 2 ? 1 : 0, durationBeats: i === 2 ? 0.5 : 2 }));
+    function count(notes, pedal = false) {
+      const a = [], b = [];
+      hands.resolvePhysicalTwoHandNotes(notes, a, b, pedal);
+      return (hand === 'left' ? a : b).length;
+    }
+    assert.equal(count(raw), 3);
+    assert.equal(count(raw, true), 1);
+    assert.equal(count(raw.map((n, i) => i === 2 ? { ...n, midi: 62 } : n)), 1);
+    assert.equal(count(raw.map((n, i) => i < 2 ? { ...n, durationBeats: 1.05 } : n)), 1);
+  }
+});
+
+test('pedal assistance preserves the anchor of the next grip and avoids an immediate finger swap', () => {
+  for (const [id, bpm, hand, beat] of [
+    ['pop-famous-lironghao-laoban', 67, 'right', 44.5],
+    ['beg-swallow', 81, 'left', 53],
+  ]) {
+    const song = loadPianoStudy(id, bpm);
+    const plan = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+    const grip = plan[hand + 'Poses'].find(p => p.beat === beat).notes;
+    assert.equal(grip.length, 3, id);
+    assert.ok(grip.some(n => n.startBeat < beat && n.finger === (hand === 'left' ? 5 : 1)), id);
+  }
+  const song = loadPianoStudy('mod-einaudi-le-onde', 112);
+  const { rightPoses } = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+  const attacks = rightPoses.filter(p => p.beat > 429.16 && p.beat < 429.24);
+  assert.equal(attacks.length, 1);
+  assert.equal(attacks[0].notes.length, 2);
+});
+
+test('a wide simultaneous bass grip retains the largest reachable low chord', () => {
+  const s = loadPianoStudy('wu-wang-xin-an', 130);
+  const frame = createHandPlanner().contactSnapshot({ currentBeat: 24.25 }, s, { handMode: 'both', showHands: true });
+  const low = frame.activeNotes.filter(n => n.hand === 'left');
+  assert.equal(low.length, 4);
+  assert.equal(new Set(low.map(n => n.finger)).size, 4);
+  assert.equal(low[0].midi, Math.min(...s.notes.filter(n => n.startBeat === 24).map(n => n.midi)));
+});
+
+// Test the deformed surfaces, independently of the finger capsules used
+// by the solver. A screen-space overlap alone is not a collision.
+function handSurface(mesh) {
+  mesh.skeleton.update();
+  const vertices = Array.from({ length: mesh.geometry.attributes.position.count },
+    (_, i) => mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld));
+  return { vertices, index: mesh.geometry.index.array, box: new THREE.Box3().setFromPoints(vertices) };
+}
+
+function surfacesIntersect(a, b) {
+  if (!a.box.intersectsBox(b.box)) return false;
+  const edges = (s, other) => {
+    const parts = [];
+    for (let i = 0; i < s.index.length; i += 3) {
+      const tri = [0, 1, 2].map(k => s.vertices[s.index[i + k]]);
+      const box = new THREE.Box3().setFromPoints(tri);
+      if (box.intersectsBox(other.box)) parts.push({ tri, box });
+    }
+    return parts;
+  };
+  const ray = new THREE.Ray(), hit = new THREE.Vector3();
+  const crosses = (tri, target) => tri.some((p, i) => {
+    ray.origin.copy(p);
+    ray.direction.subVectors(tri[(i + 1) % 3], p);
+    const length = ray.direction.length();
+    ray.direction.normalize();
+    return ray.intersectTriangle(...target, false, hit) && hit.distanceTo(p) <= length;
+  });
+  const left = edges(a, b), right = edges(b, a);
+  return left.some(x => right.some(y => x.box.intersectsBox(y.box) && (crosses(x.tri, y.tri) || crosses(y.tri, x.tri))));
+}
+
+test('skinned hand surfaces stay separate through a close pass and a held chord', async () => {
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod } = harness;
+    const inst = new mod.TranslucentHands3D(), kb = new mod.PianoKeyboard3D();
+    const meshes = [];
+    for (const rig of [inst.leftRig, inst.rightRig]) {
+      const buf = readFileSync(new URL('../public/models/hands/' + rig.hand + '.glb', import.meta.url));
+      const gltf = await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
+      inst.setupRigFromGLTF(rig, gltf.scene);
+      meshes.push(rig.armature.getObjectByName('HandGlass_' + rig.hand));
+    }
+    const settings = { mode: 'waterfall', showHands: true, handMode: 'both', noteBadgeMode: 'none',
+      playbackSpeed: 1, showDynamics: true, keyLabelMode: 'none', solfegeSystem: 'fixed' };
+    for (const [id, bpm, fps, start, count] of [
+      ['mod-spider-at-midnight', 144, 60, 22.2, 10],
+      ['ost-luv-letter', 90, 240, 262.15, 13],
+      ['wu-wang-xin-an', 130, 60, 21.2, 13],
+      ['wu-wang-xin-an', 130, 60, 24, 22],
+      ['wu-wang-xin-an', 130, 60, 50.8, 8],
+      ['wu-wang-xin-an', 130, 60, 121.1, 16],
+      ['wu-wang-xin-an', 130, 60, 163.65, 5],
+    ]) {
+      const song = loadPianoStudy(id, bpm);
+      for (let i = -fps * 0.75; i < count; i++) {
+        const currentSec = start + i / fps, currentBeat = currentSec * bpm / 60;
+        const snap = inst.contactSnapshot({ currentBeat, currentSec, effectiveBpm: bpm, isPlaying: true }, song, settings);
+        const resolved = { left: [], right: [] };
+        mod.resolvePhysicalTwoHandNotes(snap.activeNotes, resolved.left, resolved.right);
+        kb.update(1 / fps, snap.activeNotes, [], false, settings, resolved);
+        inst.update(1 / fps, snap, settings, kb, undefined, resolved);
+        if (i < 0) continue;
+        inst.group.updateMatrixWorld(true);
+        assert.ok(!surfacesIntersect(...meshes.map(handSurface)), id + ' at ' + currentSec);
+      }
+    }
+  } finally {
+    harness.dispose();
   }
 });

@@ -696,6 +696,10 @@ test('only the new contact reaches the strike line on a repeated pedalled key', 
   const draw = (currentBeat, showHands, left) => {
     waterfall.update(1 / 60, { currentBeat, activeNotes: left, pedalActive: true }, song,
       { ...stage.DEFAULT_SETTINGS, mode: 'waterfall', showHands }, { left, right: [] });
+    // One halo per actual contact. Upcoming bars and pedal tails add no highlights.
+    const glows = waterfall.runwayGroup.children.filter(mesh =>
+      mesh.visible && mesh.geometry?.isInstancedBufferGeometry && mesh.material.blending === THREE.AdditiveBlending);
+    assert.equal(glows.reduce((sum, mesh) => sum + mesh.geometry.instanceCount, 0), left.length);
     return waterfall.barGeo.instanceCount;
   };
   assert.equal(draw(1.1, true, [notes[1]]), 2);

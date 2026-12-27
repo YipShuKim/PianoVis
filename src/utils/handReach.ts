@@ -89,12 +89,14 @@ function restoreSplitDyadsPass2(getOut: () => NoteEvent[], setLeft: (idx: number
   }
   const activeRight: NoteEvent[] = [];
   const activeLeft: NoteEvent[] = [];
+  let lastBassGroup: number[] = [];
   let prevLeftBeat = -Infinity;
   let prevLeftMaxEnd = -Infinity;
   let prevLeftMaxMidi = -Infinity;
   let prevLeftVel = 0;
 
-  for (const { beat, indices } of groups) {
+  for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+    const { beat, indices } = groups[groupIndex];
     const out = getOut();
     pruneEndedNotes(activeRight, beat);
     pruneEndedNotes(activeLeft, beat);
@@ -124,6 +126,26 @@ function restoreSplitDyadsPass2(getOut: () => NoteEvent[], setLeft: (idx: number
               : n.velocity >= bass.velocity + 0.1 && noteEnd(n) < noteEnd(bass) - 0.2)) &&
           !hasLaterLeftAttack(out, indices[0], beat, noteEnd(bass), bass.midi + 12)) {
         for (const idx of rightIdx) if (out[idx].midi <= bass.midi + 12) setLeft(idx);
+      }
+    } else if (!activeLeft.length && !activeRight.length && leftIdx.length === 1 && rightIdx.length === 2 &&
+               beat - prevLeftMaxEnd <= 0.08 + BEAT_EPS && beat - prevLeftBeat <= 1) {
+      // A moving melody can start together with the repeated bass. Require
+      // a single follow-up note before release, leaving chords intact.
+      const bass = out[leftIdx[0]];
+      const [inner, melody] = rightIdx.sort((a, b) => out[a].midi - out[b].midi);
+      const n = out[inner], top = out[melody];
+      const following = groups[groupIndex + 1]?.indices;
+      const next = following?.length === 1 ? out[following[0]] : undefined;
+      if (next?.hand === 'right' && !next.isCrossover && next.midi > n.midi &&
+          next.startBeat >= noteEnd(top) - BEAT_EPS && next.startBeat < noteEnd(n) - BEAT_EPS &&
+          n.midi === prevLeftMaxMidi && n.midi > bass.midi && n.midi - bass.midi <= MAX_RESCUE_GAP_SEMITONES &&
+          n.startBeat === bass.startBeat && n.durationBeats === bass.durationBeats && n.velocity === bass.velocity &&
+          top.midi >= n.midi + 2 && top.velocity >= n.velocity + 0.08 &&
+          !indices.some(i => out[i].isCrossover) &&
+          [bass, n].every(key => lastBassGroup.some(i => out[i].hand === 'left' && !out[i].isCrossover &&
+            out[i].midi === key.midi && beat - noteEnd(out[i]) <= 0.08 + BEAT_EPS)) &&
+          !hasLaterLeftAttack(out, inner, beat, noteEnd(n), n.midi)) {
+        setLeft(inner);
       }
     } else if (leftIdx.length > 0 && rightIdx.length > 0 && topHeldMidi > -Infinity) {
       let curMin = Infinity; let curMax = -Infinity; let freshLMin = Infinity; let curMinVel = Infinity; let curMaxVel = -Infinity;
@@ -188,7 +210,10 @@ function restoreSplitDyadsPass2(getOut: () => NoteEvent[], setLeft: (idx: number
         maxEnd = Math.max(maxEnd, noteEnd(n)); maxMidi = Math.max(maxMidi, n.midi); velSum += n.velocity;
       } else activeRight.push(n);
     }
-    if (leftCount > 0) { prevLeftBeat = beat; prevLeftMaxEnd = maxEnd; prevLeftMaxMidi = maxMidi; prevLeftVel = velSum / leftCount; }
+    if (leftCount > 0) {
+      lastBassGroup = indices;
+      prevLeftBeat = beat; prevLeftMaxEnd = maxEnd; prevLeftMaxMidi = maxMidi; prevLeftVel = velSum / leftCount;
+    }
   }
 }
 

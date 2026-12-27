@@ -237,7 +237,7 @@ test('Beyer sustained voices survive later strikes on both staves', () => {
     assert.deepEqual(hands.assignRolledVoices(notes), notes);
     if (num === 105) {
       const reversed = hands.assignRolledVoices([...source].reverse().sort((a, b) => a.startBeat - b.startBeat));
-      for (const part of [notes, reversed]) for (const beat of [14, 17]) {
+      for (const part of [notes, reversed]) for (const beat of [14, 15, 17]) {
         const chord = part.filter(n => n.startBeat === beat && n.durationBeats > 0.8);
         assert.deepEqual(chord.map(n => n.hand), ['left', 'left']);
       }

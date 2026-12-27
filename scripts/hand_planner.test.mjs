@@ -551,6 +551,47 @@ test('assignRolledVoices rescues split accompaniment dyads and 8th-note arpeggio
   assert.deepEqual(hands.assignRolledVoices(noSkipOver).map(n => n.hand), ['right', 'left', 'right', 'right']);
 });
 
+test('Bubble keeps the repeated accompaniment in the left hand when the melody reattacks', () => {
+  const url = new URL('../public/scores/pop-famous-gem-paomo.json', import.meta.url);
+  const { notes, pickupBeats } = JSON.parse(readFileSync(url, 'utf8'));
+  for (const bar of [10, 12]) {
+    const beat = pickupBeats + (bar - 1) * 4 + 2;
+    const phrase = notes.filter(n => n.startBeat >= beat - 1.5 && n.startBeat < beat + 1);
+    const chord = phrase.filter(n => n.startBeat === beat).sort((a, b) => a.midi - b.midi);
+    const accompaniment = chord.slice(0, 2).map(n => n.midi);
+    for (const input of [phrase, [...phrase].sort((a, b) => a.startBeat - b.startBeat || b.midi - a.midi)]) {
+      const original = structuredClone(input);
+      const fixed = hands.assignRolledVoices(input);
+      assert.deepEqual(input, original);
+      assert.deepEqual(hands.assignRolledVoices(fixed), fixed);
+      for (const at of [beat - 0.9, beat + 0.1, beat + 0.6]) {
+        const left = snapshot(fixed, at, 'left').activeNotes.map(n => n.midi);
+        assert.ok(accompaniment.every(midi => left.includes(midi)), 'bar ' + bar + ' at ' + at);
+      }
+      assert.deepEqual(snapshot(fixed, beat + 0.1, 'right').activeNotes.map(n => n.midi), [chord[2].midi]);
+    }
+  }
+});
+
+test('a repeated bass needs both matching keys and a separate moving melody', () => {
+  const { notes } = contactStudy([
+    [48, 'left', 0, 1], [53, 'left', 0, 1],
+    [48, 'left', 1, 1], [53, 'right', 1, 1], [62, 'right', 1, 0.5], [64, 'right', 1.5, 0.5],
+  ]);
+  notes[4].velocity = 0.8;
+  assert.equal(hands.assignRolledVoices(notes)[3].hand, 'left');
+  for (const [index, change] of [[1, { midi: 55 }], [3, { isCrossover: true }], [3, { durationBeats: 0.5 }],
+    [3, { velocity: 0.8 }], [4, { velocity: 0.6 }], [5, { startBeat: 2 }], [5, { hand: 'left', midi: 45 }]]) {
+    const altered = notes.map((n, i) => i === index ? { ...n, ...change } : n);
+    assert.deepEqual(hands.assignRolledVoices(altered), altered);
+  }
+  const crossed = { ...notes[5], id: 'crossed', midi: 65, isCrossover: true };
+  for (const chord of [[notes[5], crossed], [crossed, notes[5]]]) {
+    const altered = [...notes.slice(0, 5), ...chord];
+    assert.deepEqual(hands.assignRolledVoices(altered), altered);
+  }
+});
+
 test('assignRolledVoices leaves a chord at the end of a moving line intact in either note order', () => {
   for (const chord of [[62, 67], [67, 62]]) {
     const notes = [0, 2].flatMap(beat => [79, 59, 64, ...chord].map((midi, i) => ({
@@ -1859,14 +1900,15 @@ test('Stage 2 continuous playback: 60Hz/165Hz idle tip invariance, splay-cone re
     await checkTipInvariance(mcmlSong, 4.0, 0.5);
     await checkTipInvariance(symSong, 16.0, 11.8);
 
-    // 2. Smooth splay-cone release glide across MCML b=90 and Jiangnan b=16.4 / b=130 (< 70 keys/s)
-    const maxPalmVelKeys = (song, bStop, checkRanges) => {
+    // 2. Measure palm travel and thumb movement independently during grip changes.
+    const peakSpeeds = (song, bStop, checkRanges) => {
       inst.setSong(song);
       const dt = 1 / 60;
       const dBeat = (song.bpm / 60) * dt;
       let prevL = null;
       let prevR = null;
-      let peak = 0;
+      const prevThumb = inst.leftRig.chains[0].lastTipWorld.clone();
+      let palm = 0, thumb = 0;
       for (let b = 0; b <= bStop + 1e-6; b += dBeat) {
         const activeNotes = song.notes.filter(n => n.startBeat <= b && n.startBeat + Math.max(0.01, n.durationBeats) > b);
         const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: song.bpm, activeNotes }, song, settings);
@@ -1875,20 +1917,26 @@ test('Stage 2 continuous playback: 60Hz/165Hz idle tip invariance, splay-cone re
         if (inWindow && prevL !== null && prevR !== null) {
           const vL = Math.abs(inst.leftRig.palmCenter.x - prevL) / (dt * mod.WHITE_KEY_PITCH);
           const vR = Math.abs(inst.rightRig.palmCenter.x - prevR) / (dt * mod.WHITE_KEY_PITCH);
-          peak = Math.max(peak, vL, vR);
+          palm = Math.max(palm, vL, vR);
+          thumb = Math.max(thumb, prevThumb.distanceTo(inst.leftRig.chains[0].lastTipWorld) / (dt * mod.WHITE_KEY_PITCH));
         }
         prevL = inst.leftRig.palmCenter.x;
         prevR = inst.rightRig.palmCenter.x;
+        prevThumb.copy(inst.leftRig.chains[0].lastTipWorld);
       }
-      return peak;
+      return { palm, thumb };
     };
 
-    const mcmlPeak = maxPalmVelKeys(mcmlSong, 91.0, [[89.0, 91.0]]);
+    const { palm: mcmlPeak } = peakSpeeds(mcmlSong, 91.0, [[89.0, 91.0]]);
     assert.ok(mcmlPeak < 70, `MCML m23 sub-release expected palm velocity < 70 keys/s, got ${mcmlPeak.toFixed(1)}`);
 
     const jiangnanSong = loadScore('pop-famous-jj-jiangnan', 112);
-    const jnPeak = maxPalmVelKeys(jiangnanSong, 131.0, [[15.5, 17.2], [129.2, 130.8]]);
+    const { palm: jnPeak } = peakSpeeds(jiangnanSong, 131.0, [[15.5, 17.2], [129.2, 130.8]]);
     assert.ok(jnPeak < 70, `Jiangnan release/attack glide expected palm velocity < 70 keys/s, got ${jnPeak.toFixed(1)}`);
+
+    const bubble = peakSpeeds(loadScore('pop-famous-gem-paomo', 68), 58.7, [[58.25, 58.7]]);
+    assert.ok(bubble.palm < 70, `Bubble m15 palm reached ${bubble.palm.toFixed(1)} keys/s`);
+    assert.ok(bubble.thumb < 70, `Bubble m15 thumb reached ${bubble.thumb.toFixed(1)} keys/s`);
 
     // 3. cls-alb-se5 m1-m4 and wide octave b=64 / b=108.875 clear idle black-key clip and f1-f2 self-collision
     const alb5Song = loadScore('cls-alb-se5', 132);
@@ -2607,7 +2655,28 @@ test('a lasting octave can share a finger position, but a pedal, short overlap o
   }
 });
 
+test('a repeated octave note only releases early with continuous pedal coverage', () => {
+  const song = loadPianoStudy('pop-famous-gem-paomo', 68);
+  const held = song.notes.find(n => n.hand === 'left' && n.startBeat === 57.5 && n.durationBeats > 1);
+  for (const [pedalEvents, covered] of [[song.pedalEvents, true], [[], false],
+    [[{ startBeat: 57.5, endBeat: 58.75 }], false], [[{ startBeat: 58.5, endBeat: 59.5 }], false]]) {
+    const { leftPoses } = hands.TranslucentHands3D.computePlannedHands({ ...song, pedalEvents }, 'both');
+    const first = leftPoses.find(p => p.beat === held.startBeat).notes.find(n => n.id === held.id);
+    const next = leftPoses.find(p => p.beat === 58.5).notes;
+    assert.equal(first.finger, 1);
+    assert.ok(first.release > 58.25);
+    assert.equal(first.release < 58.5, covered);
+    assert.equal(next.some(n => n.id === held.id), !covered);
+    assert.ok(next.some(n => n.startBeat === 58.5 && n.finger === 1));
+  }
+});
+
 test('pedal assistance preserves the anchor of the next grip and avoids an immediate finger swap', () => {
+  // A rapid turn does not leave enough time for a separate wrist transfer.
+  const fast = loadPianoStudy('pop-famous-queen-bohemian', 73);
+  const plan = hands.TranslucentHands3D.computePlannedHands(fast, 'both');
+  assert.ok(plan.rightPoses.find(p => p.beat === 264.625).notes.some(n => n.startBeat < 264.625));
+
   for (const [id, bpm, hand, beat] of [
     ['pop-famous-lironghao-laoban', 67, 'right', 44.5],
     ['beg-swallow', 81, 'left', 53],

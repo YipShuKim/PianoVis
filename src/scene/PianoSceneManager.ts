@@ -828,13 +828,11 @@ export class PianoSceneManager {
     const wf = this.waterfall as unknown as {
       gridMesh?: THREE.Object3D;
       barMesh?: THREE.Object3D;
-      tipMesh?: THREE.Object3D;
       badgeMesh?: THREE.Object3D;
       sparkMesh?: THREE.Object3D;
     };
     const prevGrid = wf.gridMesh?.visible ?? false;
     const prevBar = wf.barMesh?.visible ?? false;
-    const prevTip = wf.tipMesh?.visible ?? false;
     const prevBadge = wf.badgeMesh?.visible ?? false;
     const prevSpark = wf.sparkMesh?.visible ?? false;
     const prevKeyLight = this.keyLight.intensity;
@@ -845,7 +843,6 @@ export class PianoSceneManager {
     this.hands.group.visible = false;
     if (wf.gridMesh) wf.gridMesh.visible = false;
     if (wf.barMesh) wf.barMesh.visible = false;
-    if (wf.tipMesh) wf.tipMesh.visible = false;
     if (wf.badgeMesh) wf.badgeMesh.visible = false;
     if (wf.sparkMesh) wf.sparkMesh.visible = false;
     this.keyboard.prepareStaticCapture();
@@ -926,7 +923,6 @@ export class PianoSceneManager {
     this.hands.group.visible = prevHandsVisible;
     if (wf.gridMesh) wf.gridMesh.visible = prevGrid;
     if (wf.barMesh) wf.barMesh.visible = prevBar;
-    if (wf.tipMesh) wf.tipMesh.visible = prevTip;
     if (wf.badgeMesh) wf.badgeMesh.visible = prevBadge;
     if (wf.sparkMesh) wf.sparkMesh.visible = prevSpark;
     this.keyLight.intensity = prevKeyLight;

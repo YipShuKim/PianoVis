@@ -641,6 +641,7 @@ const _tmpShared: Contact[] = [];
 
 export function planTransfers(poses: HandPose[], sign: number, song: PlanSongLike): void {
   const effBpm = safeBpm(song.bpm);
+  const baseTravelSec = 0.095;
   const signOverPitch = sign * INV_WHITE_KEY_PITCH;
   const concertFingering = hasConcertFingering(song);
   if (concertFingering) {
@@ -676,14 +677,21 @@ export function planTransfers(poses: HandPose[], sign: number, song: PlanSongLik
         n.release = Math.min(n.release, nextSameBeat - Math.min((0.075 * effBpm) / 60, Math.max(0.05, nextSameBeat - n.startBeat) * 0.38));
       }
     }
-    // A jump from thumb to pinky on a held key needs a free wrist.
+    const travelWindow = (next.beat - pose.beat) * 0.85;
+    // A wide finger substitution on a held key needs a free wrist.
     // Hand just that last part to the pedal if it covers the entire move.
-    if (next.notes.length >= 3 && Math.abs(next.x - pose.x) > WHITE_KEY_PITCH * 3.5 &&
+    if (next.notes.length >= 2 && Math.abs(next.x - pose.x) > WHITE_KEY_PITCH * 3.5 &&
         next.notes.some(m => m.startBeat === next.beat)) {
       for (const n of pose.notes) {
         const index = findContactIdx(next.notes, n.id);
         if (index < 0 || Math.abs(n.finger - next.notes[index].finger) < 3 || (poses[i + 2] && findContactIdx(poses[i + 2].notes, n.id) >= 0)) continue;
-        const earliestLift = next.beat - Math.min((next.beat - pose.beat) * 0.85, 0.235 * effBpm / 60);
+        // Keep ordinary dyads held. Only free a thumb that must leap to
+        // the new attack just before the old key is struck again.
+        if (next.notes.length === 2 && (travelWindow < baseTravelSec * effBpm / 60 ||
+            n.finger !== 1 || n.isCrossover || !reattackLiftById.has(n.id) ||
+            !next.notes.some(m => m.startBeat === next.beat && !m.isCrossover &&
+              m.finger === 1 && Math.abs(m.midi - n.midi) >= 7))) continue;
+        const earliestLift = next.beat - Math.min(travelWindow, 0.235 * effBpm / 60);
         if (hasPedalCoveringRange(song.pedalEvents, earliestLift, next.notes[index].release)) {
           // Keep the held key if the remaining chord would need new fingers.
           const grip = next.notes.filter(m => m.id !== n.id);
@@ -731,7 +739,7 @@ export function planTransfers(poses: HandPose[], sign: number, song: PlanSongLik
       }
     }
     const dist = Math.abs(next.x - pose.x) * INV_WHITE_KEY_PITCH;
-    pose.travel = Math.min((next.beat - pose.beat) * 0.85, ((0.095 + Math.min(0.14, dist * 0.012)) * effBpm) / 60);
+    pose.travel = Math.min(travelWindow, ((baseTravelSec + Math.min(0.14, dist * 0.012)) * effBpm) / 60);
     // Moving the thumb onto a black key changes palm depth even when
     // horizontal travel is small. Leave time to reach the back of the key.
     const toBlackThumb = next.notes.some(m => m.finger === 1 && midiIsBlack(m.midi) && m.startBeat === next.beat) &&

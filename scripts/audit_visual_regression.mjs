@@ -367,6 +367,56 @@ async function runPage(browser, baseUrl, width, height, kind) {
   }
 }
 
+async function checkResponsiveDesktopBars(browser, baseUrl) {
+  const widths = [1180, 1200, 1280, 1366, 1440, 1480, 1512, 1600, 1680, 1920];
+  for (const lang of ['zh-Hans', 'en']) {
+    const { cdp, closePage } = await browser.createIsolatedPage({ probe: false });
+    const errors = [];
+    try {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `localStorage.setItem('pianovis.lang.v1',${JSON.stringify(lang)});localStorage.setItem('pianovis.theme.v1','dark');`,
+      });
+      await cdp.send('Page.navigate', { url: baseUrl + '/song/someone-in-the-crowd' });
+      await cdp.waitFor("() => !!document.querySelector('.control-bar .controls-row') && !!document.querySelector('.hud-bar')", 12000, 80);
+      await sleep(250);
+      for (const width of widths) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+        await sleep(50);
+        const overflow = await cdp.evaluate(`(() => {
+          const w = window.innerWidth;
+          const issues = [];
+          if (document.documentElement.scrollWidth > w + 1) {
+            issues.push('doc scrollWidth=' + document.documentElement.scrollWidth + '>' + w);
+          }
+          for (const sel of ['.hud-bar', '.control-bar']) {
+            const bar = document.querySelector(sel);
+            if (!bar) continue;
+            for (const el of bar.querySelectorAll('button, input:not([type=hidden]), [role=slider], a.btn-icon')) {
+              if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+              const r = el.getBoundingClientRect();
+              if (r.width <= 1 || r.height <= 1) continue;
+              if (r.left < -1 || r.right > w + 1) {
+                const label = (el.getAttribute('aria-label') || el.textContent || el.className).trim().slice(0, 24);
+                issues.push(sel + ' ' + label + ' (' + Math.round(r.left) + '..' + Math.round(r.right) + ' vs ' + w + ')');
+              }
+            }
+          }
+          return issues;
+        })()`);
+        if (overflow.length) errors.push(`${width}px: ${overflow.slice(0, 3).join('; ')}`);
+      }
+    } catch (e) {
+      errors.push('check error: ' + e.message);
+    } finally {
+      await closePage();
+    }
+    const id = `responsive-desktop-bars-${lang}`;
+    results.push({ id, passed: !errors.length, errors, checks: { bars: { widths, errors, passed: !errors.length } } });
+    console.error(errors.length ? '✗' : '✓', id, errors.slice(0, 3).join(' | '));
+  }
+}
+
 async function main() {
   const started = Date.now();
   const chrome = findChromeBinary();
@@ -380,6 +430,7 @@ async function main() {
         : [...instruments, 'fast', 'svg'];
       for (const kind of kinds) await runPage(browser, baseUrl, width, height, kind);
     }
+    await checkResponsiveDesktopBars(browser, baseUrl);
   } finally {
     server.close();
     server.closeAllConnections();

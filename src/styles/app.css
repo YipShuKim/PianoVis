@@ -3332,9 +3332,10 @@ input:focus-visible {
 .controls-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: nowrap;
+  justify-content: center;
+  column-gap: 10px;
+  row-gap: 7px;
+  flex-wrap: wrap;
 }
 
 .controls-secondary-scroll {
@@ -4349,12 +4350,13 @@ input:focus-visible {
   }
 }
 
-@media (max-width: 1460px) {
+@media (max-width: 1760px) {
   .control-bar {
     padding: 9px 10px 10px;
   }
   .controls-row {
-    gap: 5px;
+    column-gap: 6px;
+    row-gap: 6px;
   }
   .controls-group {
     gap: 4px;
@@ -4427,9 +4429,8 @@ input:focus-visible {
     padding: 8px 10px 9px;
   }
   .controls-row {
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    gap: 4px;
+    column-gap: 6px;
+    row-gap: 6px;
   }
   .controls-group,
   .controls-group-center {

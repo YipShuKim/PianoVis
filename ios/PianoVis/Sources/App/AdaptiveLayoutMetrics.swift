@@ -189,6 +189,33 @@ struct AdaptiveLayoutMetrics: Equatable {
 
     // MARK: - Home Catalog Grid Metrics
 
+    struct CatalogViewport: Equatable {
+        let expandedEdge: Edge.Set
+        let minimumHeaderHeight: CGFloat
+    }
+
+    // 安全区内的视图查不到外侧遮挡区，角落尺寸则包含状态栏的完整预留矩形。
+    func duoCatalogViewport(in geometry: GeometryProxy) -> CatalogViewport? {
+        guard #available(iOS 27.1, *) else { return nil }
+        let corners = geometry.containerCornerInsets
+        let leading = hasLeftCutout || (!isAsymmetricSideCutout && corners.topLeading.width > corners.topTrailing.width)
+        return duoCatalogViewport(corner: leading ? corners.topLeading : corners.topTrailing)
+    }
+
+    func duoCatalogViewport(corner: CGSize) -> CatalogViewport? {
+        guard interfaceIdiom == .phone, !isCompactHeight, layoutClass != .tabletRegular else { return nil }
+        // 展开竖屏时系统已经留出顶部空间，只需限制滚动内容不进入底部圆角。
+        if !isAsymmetricSideCutout, layoutClass == .squareExpanded,
+           corner.width > corner.height, corner.height > 0, corner.height <= safeAreaInsets.top {
+            return CatalogViewport(expandedEdge: [], minimumHeaderHeight: 0)
+        }
+        // 导航页已在顶部安全区内扣除了标题栏高度，避免重复预留。
+        guard isAsymmetricSideCutout, corner.width == max(safeAreaInsets.leading, safeAreaInsets.trailing),
+              corner.height > corner.width, corner.height < fullBoundsHeight else { return nil }
+        return CatalogViewport(expandedEdge: hasLeftCutout ? .leading : .trailing,
+                               minimumHeaderHeight: max(0, corner.height - safeAreaInsets.top))
+    }
+
     var homeColumnCount: Int {
         if size.width > size.height {
             if size.width >= 600 || fullBoundsWidth >= 640 {

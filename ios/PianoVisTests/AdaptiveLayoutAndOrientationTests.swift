@@ -114,6 +114,36 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
         }
     }
 
+    func testCatalogStartsBelowEitherSideOfDuoStatusBar() {
+        for (width, height, bar) in [(382.0, 644.0, 174.0), (867.0, 635.0, 124.0)] {
+            for left in [false, true] {
+                for top in [0.0, 82.0] {
+                    let metrics = AdaptiveLayoutMetrics(
+                        size: CGSize(width: width, height: height - top),
+                        safeAreaInsets: EdgeInsets(top: top, leading: left ? 84 : 0,
+                                                   bottom: 34, trailing: left ? 0 : 84),
+                        interfaceIdiom: .phone
+                    )
+                    let region = metrics.duoCatalogViewport(corner: CGSize(width: 84, height: bar))
+                    XCTAssertEqual(region?.expandedEdge, left ? .leading : .trailing)
+                    XCTAssertEqual(region?.minimumHeaderHeight, bar - top)
+                    XCTAssertNil(metrics.duoCatalogViewport(corner: CGSize(width: 55, height: 55)))
+                }
+            }
+        }
+    }
+
+    func testUnfoldedPortraitKeepsTopStatusBarInset() {
+        let metrics = AdaptiveLayoutMetrics(
+            size: CGSize(width: 669, height: 835),
+            safeAreaInsets: EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0),
+            interfaceIdiom: .phone
+        )
+        let viewport = metrics.duoCatalogViewport(corner: CGSize(width: 144, height: 82))
+        XCTAssertEqual(viewport?.expandedEdge, [])
+        XCTAssertEqual(viewport?.minimumHeaderHeight, 0)
+    }
+
     func testOrdinaryIPhonePortraitAndLandscapeNeverUseVerticalToolbar() {
         let portrait = AdaptiveLayoutMetrics(
             size: CGSize(width: 393, height: 852),
@@ -136,6 +166,7 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
                 )
                 XCTAssertEqual(metrics.layoutClass, .compactLandscape)
                 XCTAssertFalse(metrics.usesDuoVerticalToolbar)
+                XCTAssertNil(metrics.duoCatalogViewport(corner: CGSize(width: 84, height: 174)))
                 XCTAssertEqual(metrics.hasLeftCutout, sides.0 > sides.1 + 8)
                 XCTAssertEqual(metrics.hasRightCutout, sides.1 > sides.0 + 8)
                 XCTAssertEqual(metrics.isAsymmetricSideCutout, abs(sides.0 - sides.1) > 8)
@@ -155,6 +186,7 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
                     interfaceIdiom: .pad
                 )
                 XCTAssertFalse(metrics.usesDuoVerticalToolbar)
+                XCTAssertNil(metrics.duoCatalogViewport(corner: CGSize(width: 84, height: 174)))
                 XCTAssertEqual(metrics.hasLeftCutout, sides.0 > sides.1 + 8)
                 XCTAssertEqual(metrics.hasRightCutout, sides.1 > sides.0 + 8)
                 XCTAssertEqual(metrics.isAsymmetricSideCutout, abs(sides.0 - sides.1) > 8)

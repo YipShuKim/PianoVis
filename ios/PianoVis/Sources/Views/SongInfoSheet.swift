@@ -19,6 +19,17 @@ struct SongNavigationBar: ViewModifier {
     @Environment(\.pianoTheme) private var theme
     let isEnglish: Bool
 
+    var isCollection = false
+
+    private var backButton: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            DuoNativeToolbarBackButton(accessibilityLabel: isEnglish ? "Back" : "返回") {
+                dismiss()
+            }
+            .accessibilityIdentifier("songNavigationBack")
+        }
+    }
+
     func body(content: Content) -> some View {
         content
             .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
@@ -28,13 +39,12 @@ struct SongNavigationBar: ViewModifier {
             .applyHiddenNavigationBarBackground()
             .applyNativeVerticalToolbarBehavior()
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    DuoNativeToolbarBackButton(accessibilityLabel: isEnglish ? "Back" : "返回") {
-                        dismiss()
-                    }
-                    .accessibilityIdentifier("songNavigationBack")
+                // 曲目列表使用侧栏下方的空间，返回按钮随标题留在顶部。
+                if isCollection {
+                    backButton.applyHorizontalOnlyAxis()
+                } else {
+                    backButton.applyVerticalPreferredAxis()
                 }
-                .applyVerticalPreferredAxis()
             }
     }
 }

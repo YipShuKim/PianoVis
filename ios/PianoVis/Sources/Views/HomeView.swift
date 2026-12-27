@@ -1,5 +1,18 @@
 import SwiftUI
 
+// 只将滚动视口扩到侧栏下方，裁剪在底部安全区以内，回弹时也不越界。
+struct CatalogViewportModifier: ViewModifier {
+    let viewport: AdaptiveLayoutMetrics.CatalogViewport?
+
+    func body(content: Content) -> some View {
+        if let viewport {
+            content.clipped().ignoresSafeArea(.container, edges: viewport.expandedEdge)
+        } else {
+            content
+        }
+    }
+}
+
 struct HomeView: View {
     @Environment(\.pianoTheme) private var theme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -19,6 +32,8 @@ struct HomeView: View {
                 horizontalSizeClass: horizontalSizeClass,
                 verticalSizeClass: verticalSizeClass
             )
+            let viewport = metrics.duoCatalogViewport(in: geometry)
+            let side = viewport?.expandedEdge ?? []
             let columns = Array(
                 repeating: GridItem(.flexible(), spacing: metrics.homeGridSpacing),
                 count: metrics.homeColumnCount
@@ -34,18 +49,18 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
                         headerSection(metrics: metrics)
                         SongSearchBar(search: search, query: $appVM.searchQuery, isEnglish: isEnglish)
+                        if !side.isEmpty { filters }
                     }
                     .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
                     .padding(.leading, metrics.homeLeadingPadding)
                     .padding(.trailing, metrics.homeTrailingPadding)
                     .padding(.top, metrics.homeTopPadding)
                     .padding(.bottom, metrics.isCompactHeight ? 6 : 8)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: viewport?.minimumHeaderHeight, alignment: .top)
 
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
-                            HomeCategoryPillsView(appVM: appVM, theme: theme, isEnglish: isEnglish)
-                            HomeFilterControlsView(appVM: appVM, theme: theme, isEnglish: isEnglish)
+                            if side.isEmpty { filters }
 
                             if let error = appVM.loadError {
                                 errorBanner(error)
@@ -83,13 +98,14 @@ struct HomeView: View {
                             }
                         }
                         .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
-                        .padding(.leading, metrics.homeLeadingPadding)
-                        .padding(.trailing, metrics.homeTrailingPadding)
+                        .padding(.leading, side == .leading ? metrics.homeTrailingPadding : metrics.homeLeadingPadding)
+                        .padding(.trailing, side == .trailing ? metrics.homeLeadingPadding : metrics.homeTrailingPadding)
                         .padding(.top, 1)
                         .padding(.bottom, 28)
                         .frame(maxWidth: .infinity)
                     }
                     .scrollDismissesKeyboard(.immediately)
+                    .modifier(CatalogViewportModifier(viewport: viewport))
                 }
             }
         }
@@ -116,6 +132,12 @@ struct HomeView: View {
         .sheet(isPresented: $appVM.showLibraryManager) {
             LibraryManagerSheet(appVM: appVM)
         }
+    }
+
+    @ViewBuilder
+    private var filters: some View {
+        HomeCategoryPillsView(appVM: appVM, theme: theme, isEnglish: isEnglish)
+        HomeFilterControlsView(appVM: appVM, theme: theme, isEnglish: isEnglish)
     }
 
     private var ambientGlows: some View {

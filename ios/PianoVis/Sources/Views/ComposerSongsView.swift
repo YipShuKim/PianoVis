@@ -15,7 +15,7 @@ struct ComposerSongsView: View {
             playCounts: appVM.playCounts, playSeconds: appVM.playSeconds,
             lastPlayedAt: appVM.playLastPlayedAt, isEnglish: appVM.isEnglish
         )
-        VStack(spacing: 10) {
+        SongCollectionLayout {
             HStack(spacing: 10) {
                 SongSearchBar(search: search, query: $query, isEnglish: appVM.isEnglish)
                 Text(appVM.isEnglish ? "\(entries.count) pieces" : "\(entries.count) 首")
@@ -23,17 +23,16 @@ struct ComposerSongsView: View {
                     .foregroundColor(theme.gold)
                     .fixedSize()
             }
+        } grid: {
             SongCollectionGrid(appVM: appVM, search: search, entries: results, trackPrefix: "composerTrack") { entry in
                 search.endEditing()
                 appVM.selectSongFromComposer(entry, composerName: composerName, entries: entries)
                 closeSheet()
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 8)
         .background(theme.pageGradient.ignoresSafeArea())
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .navigationTitle(composerName)
-        .modifier(SongNavigationBar(isEnglish: appVM.isEnglish))
+        .modifier(SongNavigationBar(isEnglish: appVM.isEnglish, isCollection: true))
     }
 }

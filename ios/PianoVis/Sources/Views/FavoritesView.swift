@@ -21,10 +21,11 @@ struct FavoritesView: View {
         )
 
         NavigationStack {
-            VStack(spacing: 10) {
+            SongCollectionLayout {
                 SongSearchBar(search: search, query: $query, isEnglish: isEnglish)
                 HomeArtistFilterView(facets: facets, total: favorites.count, isEnglish: isEnglish,
                                      composerKey: $composerKey)
+            } grid: {
                 SongCollectionGrid(appVM: appVM, search: search, entries: results, trackPrefix: "favoriteTrack",
                                    isEmptyLibrary: favorites.isEmpty) { entry in
                     appVM.selectSongFromFavorites(entry, filteredEntries: results,
@@ -32,18 +33,37 @@ struct FavoritesView: View {
                     dismiss()
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
             .background(theme.pageGradient.ignoresSafeArea())
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .navigationTitle(isEnglish ? "My Favorites" : "我喜爱的音乐")
-            .modifier(SongNavigationBar(isEnglish: isEnglish))
+            .modifier(SongNavigationBar(isEnglish: isEnglish, isCollection: true))
             .onChange(of: facets.map(\.key)) { keys in
                 if let composerKey, !keys.contains(composerKey) { self.composerKey = nil }
             }
             .onReceive(appVM.willSelectSong) { search.endEditing() }
         }
         .preferredColorScheme(theme.colorScheme)
+    }
+}
+
+struct SongCollectionLayout<Header: View, Grid: View>: View {
+    @ViewBuilder let header: Header
+    @ViewBuilder let grid: Grid
+
+    var body: some View {
+        GeometryReader { geometry in
+            let metrics = AdaptiveLayoutMetrics(size: geometry.size, safeAreaInsets: geometry.safeAreaInsets)
+            let viewport = metrics.duoCatalogViewport(in: geometry)
+            VStack(spacing: 0) {
+                VStack(spacing: 10) { header }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
+                    .padding(.bottom, 10)
+                    .frame(minHeight: viewport?.minimumHeaderHeight)
+                grid.padding(.horizontal, 14)
+                    .modifier(CatalogViewportModifier(viewport: viewport))
+            }
+        }
     }
 }
 

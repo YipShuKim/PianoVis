@@ -228,6 +228,7 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
         XCTAssertEqual(metrics.hudTrailingPadding, 10)
         XCTAssertEqual(metrics.controlBarBottomPadding, 18)
         XCTAssertEqual(metrics.waveformHeight, 20)
+        XCTAssertEqual(metrics.sheetPaneHeight(forStageHeight: 246), 112, accuracy: 0.5)
     }
 
     func testIPhoneDuoFoldedPortraitPosture() {
@@ -377,15 +378,36 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
             AdaptiveLayoutMetrics(size: CGSize(width: 660, height: 951)),
             viewport(594, 432, left: 84, bottom: 34, right: 0),
             viewport(734, 373, left: 59, bottom: 20, right: 59),
-            viewport(867, 635, left: 0, bottom: 34, right: 84),
-            viewport(867, 635, left: 84, bottom: 34, right: 0),
+            AdaptiveLayoutMetrics(
+                size: CGSize(width: 874, height: 402),
+                safeAreaInsets: EdgeInsets(top: 0, leading: 0, bottom: 21, trailing: 0),
+                horizontalSizeClass: .regular,
+                verticalSizeClass: .compact,
+                interfaceIdiom: .phone
+            ),
+            AdaptiveLayoutMetrics(
+                size: CGSize(width: 951, height: 635),
+                safeAreaInsets: EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 0),
+                horizontalSizeClass: .regular,
+                verticalSizeClass: .regular,
+                interfaceIdiom: .phone
+            ),
+            AdaptiveLayoutMetrics(
+                size: CGSize(width: 466, height: 644),
+                safeAreaInsets: EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 0),
+                horizontalSizeClass: .compact,
+                verticalSizeClass: .regular,
+                interfaceIdiom: .phone
+            ),
             AdaptiveLayoutMetrics(size: CGSize(width: 1024, height: 1366)),
             AdaptiveLayoutMetrics(size: CGSize(width: 1179, height: 820)),
             AdaptiveLayoutMetrics(size: CGSize(width: 1180, height: 820)),
         ]
         for metrics in postures {
             let size = metrics.size
+            let hideFavoriteForDuo = metrics.usesDuoVerticalToolbar || (metrics.isDuoInnerLandscape && size.width == 951) || (metrics.interfaceIdiom == .phone && size.width == 466 && size.height == 644)
             for english in [false, true] {
+                let edgeInset: CGFloat = (size.width == 874 && size.height == 402) ? 20 : 0
                 let bar = ControlBarView(
                     song: song, engine: engine, hudState: engine.hudState, snapshot: engine.snapshot,
                     settings: VisualizerSettings(
@@ -396,8 +418,10 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
                     onUpdateSettings: { _ in }, playlistState: playlist, onPrevTrack: {}, onNextTrack: {},
                     onCyclePlayOrderMode: {}, onOpenPlaylist: {},
                     isFavorite: true,
-                    showFavoriteButton: !metrics.usesDuoVerticalToolbar,
-                    onToggleFavorite: {}
+                    showFavoriteButton: !hideFavoriteForDuo,
+                    onToggleFavorite: {},
+                    edgeLeadingInset: edgeInset,
+                    edgeTrailingInset: edgeInset
                 )
                 #if DEBUG
                 var frames: [ControlBarPart: CGRect] = [:]
@@ -420,11 +444,12 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
                 let label = "\(english ? "英文" : "中文")底栏在 \(size) 下实测 \(measured)"
                 #if DEBUG
                 if metrics.isExpandedTwoRowConsole {
-                    try checkRows(frames, metrics: metrics, label: label)
+                    try checkRows(frames, metrics: metrics, hideFavorite: hideFavoriteForDuo, label: label)
                 } else if metrics.isWideSingleRowConsole {
                     XCTAssertNotNil(frames[.tempoSlider], label)
                     XCTAssertEqual(try XCTUnwrap(frames[.volumeSlider]).width, 76, accuracy: 0.5, label)
                 } else {
+                    XCTAssertEqual(metrics.controlBarLeadingPadding, metrics.controlBarTrailingPadding, accuracy: 0.5, label)
                     XCTAssertNil(frames[.tempoSlider], label)
                     XCTAssertEqual(try XCTUnwrap(frames[.volumeSlider]).width, 52, accuracy: 0.5, label)
                 }
@@ -448,13 +473,13 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
 
     #if DEBUG
     private func checkRows(
-        _ frames: [ControlBarPart: CGRect], metrics: AdaptiveLayoutMetrics, label: String
+        _ frames: [ControlBarPart: CGRect], metrics: AdaptiveLayoutMetrics, hideFavorite: Bool, label: String
     ) throws {
         let tempo = try XCTUnwrap(frames[.tempoSlider], label)
         let volume = try XCTUnwrap(frames[.volumeSlider], label)
         let width = metrics.size.width
         let phone = width == 852 || width == 734
-        let duo = width == 951 || width == 867
+        let duo = width == 951
         if phone || duo {
             XCTAssertEqual(tempo.width, phone ? 92 : 104, accuracy: 0.5, label)
             XCTAssertEqual(volume.width, phone ? 112 : 132, accuracy: 0.5, label)
@@ -473,7 +498,7 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(bounds.minX, metrics.controlBarLeadingPadding - 0.5, label)
             XCTAssertLessThanOrEqual(bounds.maxX, width - metrics.controlBarTrailingPadding + 0.5, label)
             // 对已扣除安全区的横屏尺寸，换算为到屏幕边缘的距离。
-            let insets = width == 734 || width == 867 ? metrics.safeAreaInsets : EdgeInsets()
+            let insets = width == 734 ? metrics.safeAreaInsets : EdgeInsets()
             let left = bounds.minX + insets.leading
             let right = width - bounds.maxX + insets.trailing
             XCTAssertEqual(left, right, accuracy: 0.5, label)
@@ -485,12 +510,12 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
             return bounds
         }
 
-        let row1Parts: [ControlBarPart] = metrics.usesDuoVerticalToolbar
+        let row1Parts: [ControlBarPart] = hideFavorite
             ? [.transport, .playlist, .tempo, .volume]
             : [.transport, .favorite, .playlist, .tempo, .volume]
         let playback = try measure(row1Parts, row: 1)
         let practice = try measure([.hands, .badges, .metronome, .vocal, .camera, .pedals], row: 2)
-        if !metrics.usesDuoVerticalToolbar {
+        if !hideFavorite {
             let transport = try XCTUnwrap(frames[.transport], label)
             let favorite = try XCTUnwrap(frames[.favorite], label)
             let playlist = try XCTUnwrap(frames[.playlist], label)

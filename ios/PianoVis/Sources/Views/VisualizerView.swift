@@ -52,29 +52,54 @@ struct VisualizerView: View {
 
     var body: some View {
         GeometryReader { safeProxy in
-            let realBottomSafeInset = safeProxy.safeAreaInsets.bottom
+            let realSafeInsets = safeProxy.safeAreaInsets
+            let realBottomSafeInset = realSafeInsets.bottom
             // 在导航容器外读取安全区，避免竖栏改变内容尺寸后反复切换可见性。
             let navigationMetrics = AdaptiveLayoutMetrics(
                 size: safeProxy.size,
-                safeAreaInsets: safeProxy.safeAreaInsets,
+                safeAreaInsets: realSafeInsets,
                 horizontalSizeClass: horizontalSizeClass,
                 verticalSizeClass: verticalSizeClass
             )
+            let usesDuoRail = navigationMetrics.usesDuoVerticalToolbar
+            let hudLeading: CGFloat = usesDuoRail ? realSafeInsets.leading : min(realSafeInsets.leading, 18)
+            let hudTrailing: CGFloat = usesDuoRail ? realSafeInsets.trailing : min(realSafeInsets.trailing, 18)
+            let sheetLeading: CGFloat = usesDuoRail ? realSafeInsets.leading : max(0, realSafeInsets.leading - 20)
+            let sheetTrailing: CGFloat = usesDuoRail ? realSafeInsets.trailing : max(0, realSafeInsets.trailing - 20)
+            let overlayLeading: CGFloat = usesDuoRail ? realSafeInsets.leading : min(realSafeInsets.leading, 18)
+            let overlayTrailing: CGFloat = usesDuoRail ? realSafeInsets.trailing : min(realSafeInsets.trailing, 18)
+            let controlBarLeading: CGFloat = usesDuoRail ? 0 : min(realSafeInsets.leading, 20)
+            let controlBarTrailing: CGFloat = usesDuoRail ? 0 : min(realSafeInsets.trailing, 20)
 
             NavigationStack {
                 GeometryReader { geometry in
-                    let effectiveSafeInsets = EdgeInsets(
-                        top: geometry.safeAreaInsets.top,
-                        leading: geometry.safeAreaInsets.leading,
-                        bottom: max(geometry.safeAreaInsets.bottom, realBottomSafeInset),
-                        trailing: geometry.safeAreaInsets.trailing
-                    )
-                    let metrics = AdaptiveLayoutMetrics(
+                    let effectiveTopInset = geometry.safeAreaInsets.top
+                    let effectiveBottomInset = max(geometry.safeAreaInsets.bottom, realBottomSafeInset)
+                    let fullStageMetrics = AdaptiveLayoutMetrics(
                         size: CGSize(
                             width: geometry.size.width,
-                            height: max(1, geometry.size.height - effectiveSafeInsets.bottom)
+                            height: max(1, geometry.size.height - effectiveBottomInset)
                         ),
-                        safeAreaInsets: effectiveSafeInsets,
+                        safeAreaInsets: EdgeInsets(
+                            top: effectiveTopInset,
+                            leading: 0,
+                            bottom: effectiveBottomInset,
+                            trailing: 0
+                        ),
+                        horizontalSizeClass: horizontalSizeClass,
+                        verticalSizeClass: verticalSizeClass
+                    )
+                    let hudAndSheetMetrics = AdaptiveLayoutMetrics(
+                        size: CGSize(
+                            width: max(1, geometry.size.width - hudLeading - hudTrailing),
+                            height: max(1, geometry.size.height - effectiveBottomInset)
+                        ),
+                        safeAreaInsets: EdgeInsets(
+                            top: effectiveTopInset,
+                            leading: max(geometry.safeAreaInsets.leading, hudLeading),
+                            bottom: effectiveBottomInset,
+                            trailing: max(geometry.safeAreaInsets.trailing, hudTrailing)
+                        ),
                         horizontalSizeClass: horizontalSizeClass,
                         verticalSizeClass: verticalSizeClass
                     )
@@ -88,7 +113,9 @@ struct VisualizerView: View {
                             engine: engine,
                             orientationManager: orientationManager,
                             theme: theme,
-                            metrics: metrics,
+                            metrics: hudAndSheetMetrics,
+                            railLeading: hudLeading,
+                            railTrailing: hudTrailing,
                             topHudOcclusion: topHudOcclusion,
                             usesNativeToolbar: navigationMetrics.usesDuoVerticalToolbar,
                             manualPedal: manualPedal,
@@ -122,7 +149,7 @@ struct VisualizerView: View {
 
                         // 2. Main Concert Stage (.stage-workspace)
                         GeometryReader { stageGeo in
-                            let sheetHeight = metrics.sheetPaneHeight(forStageHeight: stageGeo.size.height)
+                            let sheetHeight = fullStageMetrics.sheetPaneHeight(forStageHeight: stageGeo.size.height)
                             let stageViewportSize = CGSize(
                                 width: stageGeo.size.width,
                                 height: max(1, stageGeo.size.height - (settings.mode == .sheet ? sheetHeight : 0))
@@ -131,8 +158,13 @@ struct VisualizerView: View {
                             VStack(spacing: 0) {
                                 // Top Sheet Pane (only when mode == .sheet)
                                 if settings.mode == .sheet {
-                                    sheetPane(height: sheetHeight, metrics: metrics)
-                                        .transition(.move(edge: .top).combined(with: .opacity))
+                                    sheetPane(
+                                        height: sheetHeight,
+                                        metrics: hudAndSheetMetrics,
+                                        railLeading: sheetLeading,
+                                        railTrailing: sheetTrailing
+                                    )
+                                    .transition(.move(edge: .top).combined(with: .opacity))
                                 }
 
                                 // 舞台始终保留，切换显示模式或折叠时的短暂零尺寸不再移除三维视图。
@@ -169,7 +201,9 @@ struct VisualizerView: View {
                                         appVM: appVM,
                                         engine: engine,
                                         theme: theme,
-                                        metrics: metrics,
+                                        metrics: fullStageMetrics,
+                                        railLeading: overlayLeading,
+                                        railTrailing: overlayTrailing,
                                         manualActiveNotes: manualActiveNotes,
                                         hasHandShifts: hasHandShifts,
                                         cameraAdjusted: cameraAdjusted,
@@ -190,7 +224,7 @@ struct VisualizerView: View {
                             hudState: engine.hudState,
                             snapshot: engine.snapshot,
                             settings: settings,
-                            metrics: metrics,
+                            metrics: fullStageMetrics,
                             isEnglish: isEnglish,
                             manualPedal: manualPedal,
                             onManualPedalChange: { pressed in
@@ -229,20 +263,22 @@ struct VisualizerView: View {
                             showFavoriteButton: !navigationMetrics.usesDuoVerticalToolbar,
                             onToggleFavorite: {
                                 appVM.toggleFavorite(song.id)
-                            }
+                            },
+                            edgeLeadingInset: controlBarLeading,
+                            edgeTrailingInset: controlBarTrailing
                         )
                     }
                     .background(stageWorkspaceBackdrop.ignoresSafeArea())
                     #if DEBUG
                     .onAppear {
-                        logLayoutMetricsIfNeeded(metrics, geometry: geometry)
+                        logLayoutMetricsIfNeeded(fullStageMetrics, geometry: geometry)
                     }
-                    .onChange(of: metrics) { next in
+                    .onChange(of: fullStageMetrics) { next in
                         logLayoutMetricsIfNeeded(next, geometry: geometry)
                     }
                     #endif
                 }
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(edges: [.horizontal, .bottom])
                 .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
                 .applyClearNavigationContainer()
                 .navigationBarBackButtonHidden(true)
@@ -405,7 +441,12 @@ struct VisualizerView: View {
 
     // MARK: - Top Sheet Split Pane (.stage-sheet-pane)
 
-    private func sheetPane(height: CGFloat, metrics: AdaptiveLayoutMetrics) -> some View {
+    private func sheetPane(
+        height: CGFloat,
+        metrics: AdaptiveLayoutMetrics,
+        railLeading: CGFloat = 0,
+        railTrailing: CGFloat = 0
+    ) -> some View {
         let padH: CGFloat = metrics.isCompactWidth ? 8 : 14
         let padTop: CGFloat = metrics.isCompactHeight ? 4 : 8
         let padBottom: CGFloat = metrics.isCompactHeight ? 4 : 6
@@ -431,7 +472,8 @@ struct VisualizerView: View {
             ) { beat in
                 appVM.seekCurrentTrack(toBeat: beat)
             }
-            .padding(.horizontal, padH)
+            .padding(.leading, padH + railLeading)
+            .padding(.trailing, padH + railTrailing)
             .padding(.top, padTop)
             .padding(.bottom, padBottom)
         }
@@ -1659,6 +1701,8 @@ private struct VisualizerTopHUDView: View {
     @ObservedObject var orientationManager: OrientationManager
     let theme: PianoTheme
     let metrics: AdaptiveLayoutMetrics
+    var railLeading: CGFloat = 0
+    var railTrailing: CGFloat = 0
     let topHudOcclusion: CGRect?
     let usesNativeToolbar: Bool
     let manualPedal: Bool
@@ -1681,8 +1725,8 @@ private struct VisualizerTopHUDView: View {
             }
             return metrics.isDuoInnerLandscape
         }()
-        let localOccMinX = topHudOcclusion.map { $0.minX - metrics.hudLeadingPadding - 6 }
-        let localOccMaxX = topHudOcclusion.map { $0.maxX - metrics.hudLeadingPadding + 6 }
+        let localOccMinX = topHudOcclusion.map { $0.minX - railLeading - metrics.hudLeadingPadding - 6 }
+        let localOccMaxX = topHudOcclusion.map { $0.maxX - railLeading - metrics.hudLeadingPadding + 6 }
 
         VStack(spacing: metrics.isHudSingleRow ? 0 : 4.5) {
             if metrics.isHudSingleRow {
@@ -1723,8 +1767,8 @@ private struct VisualizerTopHUDView: View {
                 }
             }
         }
-        .padding(.leading, metrics.hudLeadingPadding)
-        .padding(.trailing, metrics.hudTrailingPadding)
+        .padding(.leading, railLeading + metrics.hudLeadingPadding)
+        .padding(.trailing, railTrailing + metrics.hudTrailingPadding)
         .padding(.top, metrics.hudTopPadding)
         .padding(.bottom, metrics.hudVerticalPadding)
         .background(hudBackground)
@@ -2109,6 +2153,8 @@ private struct VisualizerStageOverlaysView: View {
     @ObservedObject var engine: PlaybackEngine
     let theme: PianoTheme
     let metrics: AdaptiveLayoutMetrics
+    var railLeading: CGFloat = 0
+    var railTrailing: CGFloat = 0
     let manualActiveNotes: Set<Int>
     let hasHandShifts: Bool
     let cameraAdjusted: Bool
@@ -2139,10 +2185,12 @@ private struct VisualizerStageOverlaysView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 10)
+            .padding(.leading, 10 + railLeading)
+            .padding(.trailing, 10 + railTrailing)
             .padding(.top, 8)
         } else {
             let ribbonCompact = metrics.isCompactHeight || metrics.size.width < 840
+            let symmetricRibbonInset = max(railLeading, railTrailing) + 14
             ZStack(alignment: .top) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 7) {
@@ -2153,12 +2201,14 @@ private struct VisualizerStageOverlaysView: View {
                     }
                     Spacer(minLength: 0)
                 }
+                .padding(.leading, 14 + railLeading)
+                .padding(.trailing, 14 + railTrailing)
 
                 if showSolfegeRibbon {
                     solfegeRibbonView(compact: ribbonCompact)
+                        .padding(.horizontal, symmetricRibbonInset)
                 }
             }
-            .padding(.horizontal, 14)
             .padding(.top, metrics.isCompactHeight ? 8 : 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }

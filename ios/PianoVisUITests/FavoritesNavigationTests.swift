@@ -117,10 +117,19 @@ final class FavoritesNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["duoRail.previous"].exists)
         XCTAssertTrue(app.buttons["duoRail.playPause"].exists)
         XCTAssertTrue(app.buttons["duoRail.next"].exists)
-        capture("duo-unfolded-player")
+        for railId in ["duoRail.songInfo", "duoRail.favorite", "duoRail.previous", "duoRail.playPause", "duoRail.next"] {
+            XCTAssertGreaterThanOrEqual(app.buttons[railId].frame.minX, 850, "\(railId) should sit on right vertical rail")
+        }
+        capture("duo-unfolded-sheet")
 
         app.buttons["duoRail.favorite"].tap()
         capture("duo-unfolded-player-fav")
+
+        let waterfallBtn = app.buttons.matching(NSPredicate(format: "label == '3D' OR label == '瀑布流'")).firstMatch
+        XCTAssertTrue(waterfallBtn.waitForExistence(timeout: 5))
+        waterfallBtn.tap()
+        usleep(400_000)
+        capture("duo-unfolded-waterfall")
 
         songInfo.tap()
         let composer = app.buttons["openComposerSongs"]
@@ -140,6 +149,25 @@ final class FavoritesNavigationTests: XCTestCase {
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         app.buttons["songNavigationBack"].firstMatch.tap()
         XCTAssertTrue(songInfo.waitForExistence(timeout: 5))
+    }
+
+    func testFoldedDuoFullBleedPlayer() throws {
+        continueAfterFailure = false
+        guard let hinge = XCUIDevice.shared.hinge else {
+            throw XCTSkip("当前设备无铰链，仅在折叠屏模拟器验证")
+        }
+        hinge.angle = 0
+
+        let app = XCUIApplication()
+        app.launchEnvironment["PIANOVIS_UI_TEST"] = "1"
+        app.launchArguments = ["-demoSong", "twinkle-variations", "-demoMode", "waterfall", "-demoSeekBeat", "12"]
+        app.launch()
+        defer { app.terminate() }
+
+        let songInfo = app.buttons["duoRail.songInfo"]
+        XCTAssertTrue(songInfo.waitForExistence(timeout: 12))
+        XCTAssertGreaterThanOrEqual(songInfo.frame.minX, 370)
+        capture("duo-folded-player")
     }
 
     func testLandscapePlayerFavoriteAndCenteredBar() throws {

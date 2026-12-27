@@ -25,6 +25,8 @@ struct ControlBarView: View {
     let isFavorite: Bool
     let showFavoriteButton: Bool
     let onToggleFavorite: (() -> Void)?
+    let edgeLeadingInset: CGFloat
+    let edgeTrailingInset: CGFloat
 
     @State private var isScrubbing = false
     @State private var scrubBeat: Double = 0
@@ -55,7 +57,9 @@ struct ControlBarView: View {
         onOpenPlaylist: (() -> Void)? = nil,
         isFavorite: Bool = false,
         showFavoriteButton: Bool = false,
-        onToggleFavorite: (() -> Void)? = nil
+        onToggleFavorite: (() -> Void)? = nil,
+        edgeLeadingInset: CGFloat = 0,
+        edgeTrailingInset: CGFloat = 0
     ) {
         self.song = song
         self.engine = engine
@@ -79,6 +83,8 @@ struct ControlBarView: View {
         self.isFavorite = isFavorite
         self.showFavoriteButton = showFavoriteButton
         self.onToggleFavorite = onToggleFavorite
+        self.edgeLeadingInset = edgeLeadingInset
+        self.edgeTrailingInset = edgeTrailingInset
         self.waveformProfile = WaveformProfile.cached(for: song)
     }
 
@@ -178,8 +184,8 @@ struct ControlBarView: View {
             )
             .zIndex(20)
         }
-        .padding(.leading, metrics.controlBarLeadingPadding)
-        .padding(.trailing, metrics.controlBarTrailingPadding)
+        .padding(.leading, edgeLeadingInset + metrics.controlBarLeadingPadding)
+        .padding(.trailing, edgeTrailingInset + metrics.controlBarTrailingPadding)
         .padding(.top, metrics.controlBarTopPadding)
         .padding(.bottom, metrics.controlBarBottomPadding)
         .background(controlBarBackground)
@@ -534,15 +540,10 @@ private struct ControlBarTwoRowSection: View {
     let ctx: ControlBarContext
 
     var body: some View {
-        // 展开内屏的系统状态区只在一侧，给另一侧留出同样的宽度。
-        let leading = ctx.metrics.safeAreaInsets.leading + ctx.metrics.controlBarLeadingPadding
-        let trailing = ctx.metrics.safeAreaInsets.trailing + ctx.metrics.controlBarTrailingPadding
         VStack(spacing: ctx.metrics.isCompactHeight ? 2 : 6) {
             ControlBarFittingPlaybackRow(ctx: ctx)
             ControlBarFittingPracticeRow(ctx: ctx)
         }
-        .padding(.leading, ctx.metrics.isDuoInnerLandscape ? max(0, trailing - leading) : 0)
-        .padding(.trailing, ctx.metrics.isDuoInnerLandscape ? max(0, leading - trailing) : 0)
     }
 }
 

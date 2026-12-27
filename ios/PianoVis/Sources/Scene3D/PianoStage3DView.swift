@@ -1428,16 +1428,20 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         )
         let halfSpan = paddedSpan * 0.5
         let fillRatio: Float = settings.mode == .sheet ? 0.94 : 0.96
+        let ultraWideSheetFactor: Float = settings.mode == .sheet
+            ? max(0.0, min(1.0, (aspect - 3.0) / 3.0))
+            : 0.0
+        let minBaseDist: Float = 4.4 - ultraWideSheetFactor * 1.45
         let baseDist = max(
-            4.4,
+            minBaseDist,
             min(18.5, halfSpan / max(0.28, tan(hFovRad * 0.5) * fillRatio))
         )
 
-        let cx = songCenterX
         let keyFrontZ = PianoStageMetrics.keyFrontZ
         let keyTopY = PianoStageMetrics.whiteKeyTopY
         let wideFactor = max(0.0, min(1.0, (aspect - 1.35) / 0.45))
 
+        var cx = songCenterX
         var basePos: SIMD3<Float>
         var baseLook: SIMD3<Float>
 
@@ -1447,12 +1451,22 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             // tighten distance & steeper overhead angle and balance top/bottom margins around keyboard + crystal hands.
             let narrowSheetFactor = max(0.0, min(1.0, (1.65 - aspect) / 0.65))
             let d = baseDist * (0.92 - narrowSheetFactor * 0.13)
-            basePos = SIMD3<Float>(
-                cx,
-                1.25 + d * (0.78 + narrowSheetFactor * 0.14),
+            let refPos = SIMD3<Float>(
+                0,
+                1.25 + d * (0.78 + narrowSheetFactor * 0.14 - ultraWideSheetFactor * 0.06),
                 keyFrontZ + 0.32 + d * (0.44 - narrowSheetFactor * 0.08)
             )
-            baseLook = SIMD3<Float>(cx, keyTopY + 0.06, -0.06 + narrowSheetFactor * 0.50)
+            let refLook = SIMD3<Float>(0, keyTopY + 0.06, -0.06 + narrowSheetFactor * 0.50 + ultraWideSheetFactor * 0.10)
+            let refForward = simd_normalize(refLook - refPos)
+            let kbDepth = simd_dot(SIMD3<Float>(0, keyTopY, 0.25) - refPos, refForward)
+            if kbDepth > 1e-3 {
+                let visHalfW = kbDepth * tan(vFovRad * 0.5) * aspect
+                let halfBoard = PianoStageMetrics.keyboardTotalWidth * 0.5 + 0.35
+                let maxCx = max(0.0, halfBoard - visHalfW * 0.98)
+                cx = max(-maxCx, min(maxCx, songCenterX))
+            }
+            basePos = SIMD3<Float>(cx, refPos.y, refPos.z)
+            baseLook = SIMD3<Float>(cx, refLook.y, refLook.z)
 
             let centerBlend = max(0.0, min(1.0, (1.75 - aspect) / 0.35))
             if centerBlend > 0.001 {

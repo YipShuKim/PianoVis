@@ -158,7 +158,7 @@ struct AdaptiveLayoutMetrics: Equatable {
         case .compactPortrait:
             return 210
         case .compactLandscape:
-            return 150
+            return 112
         case .squareExpanded:
             return 220
         case .tabletRegular:

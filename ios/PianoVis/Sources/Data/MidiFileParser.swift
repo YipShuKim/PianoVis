@@ -56,6 +56,13 @@ public enum MidiFileParser {
         let velocity: Int
     }
 
+    private static func pianoPitch(_ pitch: Int) -> Int {
+        var midi = pitch
+        while midi < 21 { midi += 12 }
+        while midi > 108 { midi -= 12 }
+        return midi
+    }
+
     private struct ActiveNoteStart {
         let startTick: Int
         let velocity: Int
@@ -111,7 +118,7 @@ public enum MidiFileParser {
     private static let ksMajorProfile: [Double] = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
     private static let ksMinorProfile: [Double] = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
     private static let pitchClassToSharpsMajor: [Int] = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5]
-    private static let pitchClassToSharpsMinor: [Int] = [-3, 4, -1, 6, 1, -4, 3, -2, 5, 0, -5, 2]
+    private static let pitchClassToSharpsMinor: [Int] = [-3, 4, -1, -6, 1, -4, 3, -2, 5, 0, -5, 2]
     private static let accentPalette: [String] = ["#f5c85b", "#60a5fa", "#a78bfa", "#34d399", "#fb7185", "#f59e0b"]
 
     public static func parse(data: Data, fileName: String) throws -> ParsedMidiImport {
@@ -233,7 +240,7 @@ public enum MidiFileParser {
                                 RawNote(
                                     trackIndex: trackIndex,
                                     channel: channel,
-                                    midi: midi,
+                                    midi: pianoPitch(midi),
                                     startTick: started.startTick,
                                     endTick: absTick,
                                     velocity: started.velocity
@@ -264,20 +271,22 @@ public enum MidiFileParser {
                 }
             }
 
-            for (ch, start) in pedalStartByChannel where absTick > start {
+            for start in pedalStartByChannel.values where absTick > start {
                 pedalSegments.append(RawPedalSegment(startTick: start, endTick: absTick))
             }
+            // Only a complete track can supply an implicit note end.
+            guard offset + chunkLen <= bytes.count else { break }
             for (key, stack) in activeNotes {
                 let midi = key & 0xFF
                 let ch = (key >> 8) & 0x0F
-                for started in stack where absTick > started.startTick {
+                for started in stack {
                     rawNotes.append(
                         RawNote(
                             trackIndex: trackIndex,
                             channel: ch,
-                            midi: midi,
+                            midi: pianoPitch(midi),
                             startTick: started.startTick,
-                            endTick: absTick,
+                            endTick: max(absTick, started.startTick + (ppq + 1) / 2),
                             velocity: started.velocity
                         )
                     )
@@ -302,63 +311,69 @@ public enum MidiFileParser {
             numerator: firstTs?.numerator ?? 4,
             denominator: firstTs?.denominator ?? 4
         )
-        let beatsPerMeasure = max(1.0, Double(timeSignature.numerator) * (4.0 / Double(timeSignature.denominator)))
+        let beatsPerMeasure = Double(timeSignature.numerator) * (4.0 / Double(timeSignature.denominator))
 
         let minStartTick = rawNotes.map(\.startTick).min() ?? 0
         let minStartBeat = Double(minStartTick) / Double(ppq)
         let trimMeasures = floor(max(0.0, minStartBeat) / beatsPerMeasure)
         let trimTicks = Int((trimMeasures * beatsPerMeasure * Double(ppq)).rounded())
 
-        let distinctTracks = Set(rawNotes.map(\.trackIndex)).sorted()
-        let rightTrack = distinctTracks.count >= 2 ? distinctTracks[0] : -1
-        let leftTrack = distinctTracks.count >= 2 ? distinctTracks[1] : -1
-
-        var notes: [NoteEvent] = []
-        notes.reserveCapacity(rawNotes.count)
-        let sortedRaw = rawNotes.sorted { lhs, rhs in
-            if lhs.startTick != rhs.startTick { return lhs.startTick < rhs.startTick }
-            return lhs.midi < rhs.midi
+        let tracks = Dictionary(grouping: rawNotes, by: \.trackIndex)
+        var trackHands: [Int: Hand] = [:]
+        if format == 1 && tracks.count == 2 {
+            let ids = tracks.keys.sorted()
+            let means = ids.map { id -> Double in
+                let items = tracks[id]!
+                return Double(items.reduce(0) { $0 + $1.midi }) / Double(items.count)
+            }
+            if abs(means[0] - means[1]) >= 2 {
+                trackHands[ids[0]] = means[0] > means[1] ? .right : .left
+                trackHands[ids[1]] = means[1] > means[0] ? .right : .left
+            }
         }
 
-        var lastEndByMidi: [Int: Double] = [:]
-        var noteIndex = 0
-        for item in sortedRaw {
-            let clampedMidi = max(21, min(108, item.midi))
-            let startBeat = roundBeat(max(0.0, Double(item.startTick - trimTicks) / Double(ppq)))
-            let rawDur = max(0.0625, Double(item.endTick - item.startTick) / Double(ppq))
-            let durationBeat = roundBeat(rawDur)
-
-            if let prevEnd = lastEndByMidi[clampedMidi], startBeat < prevEnd - 0.001 {
-                continue
-            }
-            lastEndByMidi[clampedMidi] = startBeat + durationBeat
-
-            let hand: Hand
-            if item.trackIndex == rightTrack {
-                hand = .right
-            } else if item.trackIndex == leftTrack {
-                hand = .left
-            } else {
-                hand = clampedMidi >= 60 ? .right : .left
-            }
-
-            let velNorm = max(0.12, min(1.0, Double(item.velocity) / 127.0))
-            noteIndex += 1
-            notes.append(
-                NoteEvent(
-                    id: "m\(noteIndex)",
-                    midi: clampedMidi,
-                    startBeat: startBeat,
-                    durationBeats: durationBeat,
-                    velocity: velNorm,
-                    hand: hand,
-                    finger: defaultFinger(midi: clampedMidi, hand: hand)
-                )
-            )
+        // Match the web importer: keep the louder duplicate, shorten a
+        // previous note on reattack, then restore chronological order.
+        struct TimedNote {
+            let raw: RawNote
+            let beat: Double
+            var duration: Double
+            let velocity: Double
         }
-
-        guard !notes.isEmpty else {
-            throw MidiParseError.noPlayableNotes
+        func roundedBeat(_ beat: Double) -> Double { (beat * 10_000).rounded() / 10_000 }
+        let timed = rawNotes.map { item in
+            TimedNote(raw: item,
+                      beat: roundedBeat(max(0, Double(item.startTick) / Double(ppq) - trimMeasures * beatsPerMeasure)),
+                      duration: roundedBeat(max(0.03125, Double(item.endTick - item.startTick) / Double(ppq))),
+                      velocity: max(0.15, min(1, Double(item.velocity) / 127)))
+        }.sorted { a, b in
+            a.beat != b.beat ? a.beat < b.beat : a.velocity > b.velocity
+        }
+        var kept: [TimedNote] = []
+        var lastIndex: [Int: Int] = [:]
+        for item in timed {
+            let midi = item.raw.midi
+            if let index = lastIndex[midi] {
+                let prev = kept[index]
+                let delta = item.beat - prev.beat
+                if delta < 0.015 {
+                    if item.velocity > prev.velocity { kept[index] = item }
+                    continue
+                }
+                if prev.beat + prev.duration > item.beat {
+                    let trimmed = delta - 0.005
+                    kept[index].duration = trimmed >= 0.03125 ? roundedBeat(trimmed) : max(0.03125, roundedBeat(delta))
+                }
+            }
+            lastIndex[midi] = kept.count
+            kept.append(item)
+        }
+        kept.sort { a, b in a.beat != b.beat ? a.beat < b.beat : a.raw.midi < b.raw.midi }
+        let notes = kept.enumerated().map { index, item in
+            let midi = item.raw.midi
+            let hand = trackHands[item.raw.trackIndex] ?? (midi >= 60 ? .right : .left)
+            return NoteEvent(id: "m\(index + 1)", midi: midi, startBeat: item.beat, durationBeats: item.duration,
+                             velocity: item.velocity, hand: hand, finger: defaultFinger(midi: midi, hand: hand))
         }
 
         let assignedNotes = HandReach.assignRolledVoices(notes)
@@ -372,7 +387,7 @@ public enum MidiFileParser {
         if let ks = keySigEvents.first {
             keySig = makeKeySignature(sharps: ks.sharps, isMinor: ks.isMinor)
         } else {
-            let inferred = inferKeySignature(notes: assignedNotes)
+            let inferred = inferKeySignature(notes: rawNotes)
             keySig = makeKeySignature(sharps: inferred.sharps, isMinor: inferred.isMinor)
         }
 
@@ -380,7 +395,7 @@ public enum MidiFileParser {
         let hashHex = stableShortHash(data: data, fileName: fileName)
         let id = "local-midi-\(hashHex)"
         let accent = accentPalette[abs(hashHex.hashValue) % accentPalette.count]
-        let difficulty = estimateDifficulty(notes: assignedNotes, bpm: bpm, totalBeats: totalBeats)
+        let difficulty = PianoDifficultyEstimator.estimate(notes: assignedNotes, totalBeats: totalBeats, bpm: bpm, keySignature: keySig)
         let difficultyLabel = "\(difficulty) 级"
         let tempoMarking = tempoLabelForBpm(bpm)
 
@@ -559,22 +574,31 @@ public enum MidiFileParser {
         )
     }
 
-    private static func inferKeySignature(notes: [NoteEvent]) -> (sharps: Int, isMinor: Bool) {
+    private static func inferKeySignature(notes: [RawNote]) -> (sharps: Int, isMinor: Bool) {
         var hist = [Double](repeating: 0.0, count: 12)
         for note in notes {
-            hist[((note.midi % 12) + 12) % 12] += max(0.1, note.durationBeats)
+            hist[((note.midi % 12) + 12) % 12] += Double(max(1, note.endTick - note.startTick))
+        }
+        let mean = hist.reduce(0, +) / 12
+        func correlation(_ profile: [Double], _ shift: Int) -> Double {
+            let average = profile.reduce(0, +) / 12
+            var product = 0.0, energy = 0.0, profileEnergy = 0.0
+            for i in 0..<12 {
+                let h = hist[(i + shift) % 12] - mean
+                let p = profile[i] - average
+                product += h * p
+                energy += h * h
+                profileEnergy += p * p
+            }
+            let denominator = sqrt(energy * profileEnergy)
+            return denominator > 1e-6 ? product / denominator : 0
         }
         var bestScore = -Double.infinity
         var bestSharps = 0
         var bestMinor = false
         for tonic in 0..<12 {
-            var maj = 0.0
-            var min = 0.0
-            for idx in 0..<12 {
-                let w = hist[(tonic + idx) % 12]
-                maj += w * ksMajorProfile[idx]
-                min += w * ksMinorProfile[idx]
-            }
+            let maj = correlation(ksMajorProfile, tonic)
+            let min = correlation(ksMinorProfile, tonic)
             if maj > bestScore {
                 bestScore = maj
                 bestSharps = pitchClassToSharpsMajor[tonic]
@@ -610,13 +634,6 @@ public enum MidiFileParser {
         hash ^= UInt64(data.count)
         hash &*= 1099511628211
         return String(format: "%010llx", hash & 0xFFFFFFFFFF)
-    }
-
-    private static func estimateDifficulty(notes: [NoteEvent], bpm: Double, totalBeats: Double) -> Int {
-        let totalSec = max(1.0, totalBeats * 60.0 / max(1.0, bpm))
-        let nps = Double(notes.count) / totalSec
-        let grade = Int((1.0 + nps * 0.85).rounded())
-        return max(1, min(10, grade))
     }
 
     private static func tempoLabelForBpm(_ bpm: Double) -> String {

@@ -25,6 +25,7 @@
 		54BAA84D2C7B75FB60B5A676 /* ImportedSongStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36AE1673C243EB54A7D0538D /* ImportedSongStore.swift */; };
 		CD95A0CC607F705177602340 /* LibraryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E89A148FFD38124B42C27753 /* LibraryManager.swift */; };
 		77D4F1F0139756F58739DDB5 /* MidiFileParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = D098DEE609584A8DEF3E410F /* MidiFileParser.swift */; };
+		F723D9B2D44AAEC92CD50AE7 /* PianoDifficultyEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BE15A0BB4A8B4D2E65384F3 /* PianoDifficultyEstimator.swift */; };
 		0CDA01A89D63E4DD0FCD14FB /* ScoreLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 322B5E3597CB26DB641A90C0 /* ScoreLoader.swift */; };
 		54A2479C74887AF9DEB8D009 /* SongDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AF5D5C5A5F9A1284C1A2549 /* SongDatabase.swift */; };
 		A37F16AED8E50D81DBDC9888 /* SongPreviewPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8B1771240C2CA4F8B29F1B5 /* SongPreviewPack.swift */; };
@@ -65,6 +66,7 @@
 		7D67BA5ED2635F54FDB0DE84 /* LibraryManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A42DE4CDB73E4692B376375 /* LibraryManagerTests.swift */; };
 		36AAB4B12952CB4E6E5B06A7 /* MidiParserAndStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3326EE63D5D5658E66DA96B /* MidiParserAndStoreTests.swift */; };
 		88877AF4ADA777974982D84F /* PedalAndRetriggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 443327BCF908A91646B505BF /* PedalAndRetriggerTests.swift */; };
+		085B00298D6FCBB2C3DCBD4A /* PianoDifficultyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E83FFE115EFE0581F6E239 /* PianoDifficultyTests.swift */; };
 		3C987EE83DAEC125D48CBB49 /* PlaybackAndMusicTheoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED01FE155FED274EC1D0738F /* PlaybackAndMusicTheoryTests.swift */; };
 		B775041761F402A7C64FE297 /* PlaylistQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67B72009298F56B8CC830804 /* PlaylistQueueTests.swift */; };
 		080A86B0A7A76983033061F1 /* StageCameraAndTransitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98582E0A50760F9C6F10F669 /* StageCameraAndTransitionTests.swift */; };
@@ -107,6 +109,7 @@
 		36AE1673C243EB54A7D0538D /* ImportedSongStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImportedSongStore.swift"; sourceTree = "<group>"; };
 		E89A148FFD38124B42C27753 /* LibraryManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryManager.swift"; sourceTree = "<group>"; };
 		D098DEE609584A8DEF3E410F /* MidiFileParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MidiFileParser.swift"; sourceTree = "<group>"; };
+		6BE15A0BB4A8B4D2E65384F3 /* PianoDifficultyEstimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PianoDifficultyEstimator.swift"; sourceTree = "<group>"; };
 		322B5E3597CB26DB641A90C0 /* ScoreLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScoreLoader.swift"; sourceTree = "<group>"; };
 		8AF5D5C5A5F9A1284C1A2549 /* SongDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongDatabase.swift"; sourceTree = "<group>"; };
 		E8B1771240C2CA4F8B29F1B5 /* SongPreviewPack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongPreviewPack.swift"; sourceTree = "<group>"; };
@@ -147,6 +150,7 @@
 		9A42DE4CDB73E4692B376375 /* LibraryManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryManagerTests.swift"; sourceTree = "<group>"; };
 		C3326EE63D5D5658E66DA96B /* MidiParserAndStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MidiParserAndStoreTests.swift"; sourceTree = "<group>"; };
 		443327BCF908A91646B505BF /* PedalAndRetriggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PedalAndRetriggerTests.swift"; sourceTree = "<group>"; };
+		F4E83FFE115EFE0581F6E239 /* PianoDifficultyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PianoDifficultyTests.swift"; sourceTree = "<group>"; };
 		ED01FE155FED274EC1D0738F /* PlaybackAndMusicTheoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaybackAndMusicTheoryTests.swift"; sourceTree = "<group>"; };
 		67B72009298F56B8CC830804 /* PlaylistQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaylistQueueTests.swift"; sourceTree = "<group>"; };
 		98582E0A50760F9C6F10F669 /* StageCameraAndTransitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StageCameraAndTransitionTests.swift"; sourceTree = "<group>"; };
@@ -283,6 +287,7 @@
 				36AE1673C243EB54A7D0538D,
 				E89A148FFD38124B42C27753,
 				D098DEE609584A8DEF3E410F,
+				6BE15A0BB4A8B4D2E65384F3,
 				322B5E3597CB26DB641A90C0,
 				8AF5D5C5A5F9A1284C1A2549,
 				E8B1771240C2CA4F8B29F1B5,
@@ -358,6 +363,7 @@
 				9A42DE4CDB73E4692B376375,
 				C3326EE63D5D5658E66DA96B,
 				443327BCF908A91646B505BF,
+				F4E83FFE115EFE0581F6E239,
 				ED01FE155FED274EC1D0738F,
 				67B72009298F56B8CC830804,
 				98582E0A50760F9C6F10F669,
@@ -492,6 +498,7 @@
 				54BAA84D2C7B75FB60B5A676 /* ImportedSongStore.swift in Sources */,
 				CD95A0CC607F705177602340 /* LibraryManager.swift in Sources */,
 				77D4F1F0139756F58739DDB5 /* MidiFileParser.swift in Sources */,
+				F723D9B2D44AAEC92CD50AE7 /* PianoDifficultyEstimator.swift in Sources */,
 				0CDA01A89D63E4DD0FCD14FB /* ScoreLoader.swift in Sources */,
 				54A2479C74887AF9DEB8D009 /* SongDatabase.swift in Sources */,
 				A37F16AED8E50D81DBDC9888 /* SongPreviewPack.swift in Sources */,
@@ -539,6 +546,7 @@
 				7D67BA5ED2635F54FDB0DE84 /* LibraryManagerTests.swift in Sources */,
 				36AAB4B12952CB4E6E5B06A7 /* MidiParserAndStoreTests.swift in Sources */,
 				88877AF4ADA777974982D84F /* PedalAndRetriggerTests.swift in Sources */,
+				085B00298D6FCBB2C3DCBD4A /* PianoDifficultyTests.swift in Sources */,
 				3C987EE83DAEC125D48CBB49 /* PlaybackAndMusicTheoryTests.swift in Sources */,
 				B775041761F402A7C64FE297 /* PlaylistQueueTests.swift in Sources */,
 				080A86B0A7A76983033061F1 /* StageCameraAndTransitionTests.swift in Sources */,
@@ -627,7 +635,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_PREVIEWS = NO;
@@ -658,7 +666,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_PREVIEWS = NO;
@@ -687,7 +695,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -715,7 +723,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;

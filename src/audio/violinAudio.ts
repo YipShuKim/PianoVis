@@ -37,6 +37,7 @@ const MAX_VOICES = VIOLIN_MAX_VOICES;
 const HALL_IR_SECONDS = 2.1;
 const BOW_NOISE_SECONDS = 1.2;
 const STEAL_RELEASE_SEC = 0.018;
+const SLUR_CROSSFADE_SEC = 0.022;
 const STOP_ALL_RELEASE_SEC = 0.022;
 const LATENCY_MAX_CLAMP_SEC = 0.25;
 const LATENCY_PROBE_INTERVAL_MS = 50;
@@ -104,21 +105,21 @@ interface SampleSpec {
  * stereo solo violin recordings under `/audio/violin/*.mp3`.
  */
 const VIOLIN_SAMPLE_SPECS: Readonly<Record<ViolinSampleNoteName, SampleSpec>> = {
-  G3: { midi: 55, loopStart: 1.2027, loopEnd: 4.2705, slurOffsetSec: 0.3368 },
-  A3: { midi: 57, loopStart: 1.2258, loopEnd: 4.0867, slurOffsetSec: 0.3578 },
-  C4: { midi: 60, loopStart: 1.2252, loopEnd: 4.2754, slurOffsetSec: 0.3329 },
-  E4: { midi: 64, loopStart: 1.2194, loopEnd: 4.0153, slurOffsetSec: 0.3376 },
-  G4: { midi: 67, loopStart: 1.2355, loopEnd: 4.1354, slurOffsetSec: 0.3397 },
-  A4: { midi: 69, loopStart: 1.2173, loopEnd: 3.9909, slurOffsetSec: 0.3309 },
-  C5: { midi: 72, loopStart: 1.2224, loopEnd: 3.9771, slurOffsetSec: 0.3469 },
-  E5: { midi: 76, loopStart: 1.2329, loopEnd: 4.0395, slurOffsetSec: 0.3417 },
-  G5: { midi: 79, loopStart: 1.2085, loopEnd: 3.9313, slurOffsetSec: 0.3429 },
-  A5: { midi: 81, loopStart: 1.2212, loopEnd: 3.9514, slurOffsetSec: 0.358 },
-  C6: { midi: 84, loopStart: 1.2149, loopEnd: 4.0918, slurOffsetSec: 0.3296 },
-  E6: { midi: 88, loopStart: 1.2232, loopEnd: 3.97, slurOffsetSec: 0.3425 },
-  G6: { midi: 91, loopStart: 1.2225, loopEnd: 3.8243, slurOffsetSec: 0.3303 },
-  A6: { midi: 93, loopStart: 1.2253, loopEnd: 4.2149, slurOffsetSec: 0.3457 },
-  C7: { midi: 96, loopStart: 1.2269, loopEnd: 4.2302, slurOffsetSec: 0.3412 },
+  G3: { midi: 55, loopStart: 1.3099093, loopEnd: 3.6485034, slurOffsetSec: 0.3674376 },
+  A3: { midi: 57, loopStart: 1.0846259, loopEnd: 4.5584807, slurOffsetSec: 0.4132880 },
+  C4: { midi: 60, loopStart: 2.0870975, loopEnd: 4.2993197, slurOffsetSec: 0.4091610 },
+  E4: { midi: 64, loopStart: 1.9637868, loopEnd: 4.6621542, slurOffsetSec: 0.4420862 },
+  G4: { midi: 67, loopStart: 1.1474830, loopEnd: 4.3295465, slurOffsetSec: 0.3790023 },
+  A4: { midi: 69, loopStart: 1.8698186, loopEnd: 4.1030159, slurOffsetSec: 0.3896599 },
+  C5: { midi: 72, loopStart: 1.5206122, loopEnd: 4.3873923, slurOffsetSec: 0.4089569 },
+  E5: { midi: 76, loopStart: 1.5440136, loopEnd: 4.1586848, slurOffsetSec: 0.4389796 },
+  G5: { midi: 79, loopStart: 1.6262132, loopEnd: 3.9168707, slurOffsetSec: 0.3985261 },
+  A5: { midi: 81, loopStart: 1.9315420, loopEnd: 4.3427211, slurOffsetSec: 0.3063265 },
+  C6: { midi: 84, loopStart: 1.3706803, loopEnd: 4.2599093, slurOffsetSec: 0.3489796 },
+  E6: { midi: 88, loopStart: 1.1969388, loopEnd: 4.2754195, slurOffsetSec: 0.3790023 },
+  G6: { midi: 91, loopStart: 2.0559184, loopEnd: 4.6495692, slurOffsetSec: 0.3494104 },
+  A6: { midi: 93, loopStart: 1.6385488, loopEnd: 4.6691383, slurOffsetSec: 0.3595238 },
+  C7: { midi: 96, loopStart: 1.4819048, loopEnd: 4.0075057, slurOffsetSec: 0.3059410 },
 };
 
 const VIOLIN_SPICCATO_MIDI: Readonly<Record<ViolinSpiccatoNoteName, number>> = {
@@ -174,7 +175,7 @@ const SYNTH_FALLBACK_BODY_FORMANTS: readonly {
   { freq: 4100, Q: 1.7, gainDb: 1.1 },
 ];
 
-const STRING_PAN_BY_INDEX: readonly number[] = [-0.18, -0.06, 0.06, 0.18];
+const STRING_PAN_BY_INDEX: readonly number[] = [-0.09, -0.03, 0.03, 0.09];
 const STRING_BRIGHTNESS_BY_INDEX: readonly number[] = [4.2, 4.9, 5.7, 6.4];
 
 export interface ViolinNoteOnOptions {
@@ -190,6 +191,8 @@ export interface ViolinNoteOnOptions {
 interface ActiveViolinVoice {
   id: number;
   midi: number;
+  stringIndex: ViolinStringIndex;
+  isChord?: boolean;
   kind: 'sample' | 'synth';
   articulation: ViolinArticulation;
   startedAt: number;
@@ -199,6 +202,7 @@ interface ActiveViolinVoice {
   autoReleaseOnly: boolean;
   naturalDecayOneShot?: boolean;
   outputGain: GainNode;
+  releaseGain: GainNode;
   sources: AudioScheduledSourceNode[];
   nodesToDisconnect: AudioNode[];
   isReleasing: boolean;
@@ -261,17 +265,30 @@ function scheduleGainCurvePoints(
   curve: Float32Array,
   startAt: number,
   durationSec: number,
+  slurred = false,
 ): void {
   const len = curve.length;
   if (len === 0) return;
-  setAudioParamValue(gainParam, curve[0], startAt);
+  setAudioParamValue(gainParam, slurred ? 0 : curve[0], startAt);
   if (len === 1 || typeof gainParam.linearRampToValueAtTime !== 'function') {
     return;
   }
-  const safeDur = Math.max(0.03, durationSec);
-  for (let i = 1; i < len; i++) {
-    const t = startAt + (i / (len - 1)) * safeDur;
-    gainParam.linearRampToValueAtTime(curve[i], t);
+  const step = durationSec / (len - 1);
+  let first = 1;
+  if (slurred) {
+    // 连弓只替换起音。交叠中点两音各保留约七成振幅，随后继续原有弓压变化。
+    const entry = SLUR_CROSSFADE_SEC;
+    first = Math.ceil(entry / step);
+    const level = curve[first];
+    gainParam.linearRampToValueAtTime(level * Math.SQRT1_2, startAt + entry / 2);
+    gainParam.linearRampToValueAtTime(level, startAt + entry);
+    first++;
+  }
+  // 长音仍按毫秒刻画起音和收弓，平缓的中段减少自动化事件。
+  const stride = Math.ceil(len / 32);
+  for (let i = first; i < len; i++) {
+    if (i * step > 0.1 && (len - 1 - i) * step > 0.09 && i % stride) continue;
+    gainParam.linearRampToValueAtTime(curve[i], startAt + i * step);
   }
 }
 
@@ -403,56 +420,57 @@ function createViolinHallImpulseResponse(ctx: AudioContext): AudioBuffer | null 
   const length = Math.max(512, Math.floor(sampleRate * HALL_IR_SECONDS));
   const buffer = ctx.createBuffer(2, length, sampleRate);
 
-  const earlyTaps: readonly { timeMs: number; gain: number; pan: number }[] = [
-    { timeMs: 9, gain: 0.42, pan: -0.38 },
-    { timeMs: 15, gain: 0.36, pan: 0.42 },
-    { timeMs: 22, gain: 0.31, pan: -0.22 },
-    { timeMs: 31, gain: 0.26, pan: 0.34 },
-    { timeMs: 43, gain: 0.21, pan: -0.52 },
-    { timeMs: 57, gain: 0.17, pan: 0.48 },
-    { timeMs: 74, gain: 0.14, pan: -0.16 },
-  ];
-
+  const left = buffer.getChannelData(0);
+  const right = buffer.getChannelData(1);
   let seed = 0x67c4a913;
   const nextRand = (): number => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return (seed / 0xffffffff) * 2 - 1;
   };
 
-  for (let ch = 0; ch < 2; ch++) {
-    const data = buffer.getChannelData(ch);
-
-    for (const tap of earlyTaps) {
-      const idx = Math.floor((tap.timeMs / 1000) * sampleRate);
-      if (idx >= 0 && idx < length) {
-        const chWeight =
-          ch === 0 ? 1 - Math.max(0, tap.pan) * 0.5 : 1 + Math.min(0, tap.pan) * 0.5;
-        data[idx] += tap.gain * chWeight;
+  // 侧墙、天花板和后墙的反射疏密不一。两耳之间保留微小的时差和强度差。
+  const arrivalsMs = [
+    8.7, 12.4, 16.9, 19.6, 23.3, 27.5, 30.1, 32.4,
+    35.7, 39.6, 41.8, 44.2, 46.9, 49.1, 52.6, 55.2,
+    57.1, 59.7, 62.8, 65.3, 67.6, 69.9, 73.1, 76.4,
+  ];
+  for (const ms of arrivalsMs) {
+    const pan = nextRand() * 0.7;
+    const level = (0.41 + nextRand() * 0.045) * Math.exp(-ms / 56);
+    const damping = Math.exp(-2 * Math.PI * (6500 - 50 * ms) / sampleRate);
+    for (const side of [-1, 1]) {
+      const data = side < 0 ? left : right;
+      const start = Math.round((ms - side * pan * 0.32) * sampleRate / 1000);
+      let amp = level * (1 + side * pan * 0.32) * (1 - damping);
+      for (let i = start; i < start + 12; i++) {
+        data[i] += amp;
+        amp *= damping;
       }
     }
+  }
 
-    let lpState = 0;
-    const preDelaySamples = Math.floor(sampleRate * 0.012);
-    for (let i = 0; i < length; i++) {
-      const t = i / length;
-      const onset = i < preDelaySamples ? i / Math.max(1, preDelaySamples) : 1;
-      const env = onset * Math.pow(1 - t, 2.9);
-      const cutoffAlpha = 0.36 * (1 - t * 0.75) + 0.05;
-      const white = nextRand();
-      lpState += cutoffAlpha * (white - lpState);
-      data[i] += lpState * env * 0.32;
-    }
+  // 扩散声逐渐接替早期反射。左右声道共用部分声能，高频比琴箱余韵更快衰减。
+  const bassAlpha = 1 - Math.exp(-2 * Math.PI * 150 / sampleRate);
+  let lowL = 0, lowR = 0, bassL = 0, bassR = 0;
+  for (let i = Math.ceil(0.038 * sampleRate); i < length; i++) {
+    const t = i / sampleRate;
+    const env = 0.085 * Math.min(1, (t - 0.038) / 0.034) * Math.exp(-3.4 * t);
+    const cutoff = 390 + 3400 * Math.exp(-1.7 * t);
+    const alpha = 1 - Math.exp(-2 * Math.PI * cutoff / sampleRate);
+    const common = 0.45 * nextRand();
+    lowL += alpha * (common + 0.68 * nextRand() - lowL);
+    lowR += alpha * (common + 0.68 * nextRand() - lowR);
+    bassL += bassAlpha * (lowL - bassL);
+    bassR += bassAlpha * (lowR - bassR);
+    left[i] += (lowL - bassL) * env;
+    right[i] += (lowR - bassR) * env;
+  }
 
+  for (const data of [left, right]) {
     let energy = 0;
-    for (let i = 0; i < length; i++) {
-      energy += data[i] * data[i];
-    }
-    if (energy > 0) {
-      const normScale = 0.88 / Math.sqrt(energy);
-      for (let i = 0; i < length; i++) {
-        data[i] *= normScale;
-      }
-    }
+    for (let i = 0; i < length; i++) energy += data[i] * data[i];
+    const scale = 0.75 / Math.sqrt(energy);
+    for (let i = 0; i < length; i++) data[i] *= scale;
   }
 
   return buffer;
@@ -469,31 +487,91 @@ function computeWetGainForMix(mix: number): number {
 function getReleaseTimeForArticulation(articulation: ViolinArticulation): number {
   switch (articulation) {
     case 'legato':
-      return 0.145;
+      return 0.155;
     case 'detache':
-      return 0.105;
+      return 0.095;
     case 'staccato':
       return 0.085;
     case 'spiccato':
-      return 0.095;
+      return 0.075;
     case 'pizzicato':
-      return 0.14;
+      return 0.16;
     case 'marcato':
-      return 0.115;
+      return 0.1;
     case 'tremolo':
       return 0.085;
   }
 }
 
-/**
- * Dual-tier self-hosted acoustic violin Web Audio engine coupled to Helmholtz bow physics:
- * - Tier 1 (Primary): 15 real recorded solo violin multi-samples (`/audio/violin/G3..C7.mp3`,
- *   max pitch shift <= +-2 semitones) routed directly through a zero-resonance Butterworth
- *   bow-speed warmth filter (`Q <= 0.62`, bypassing synthetic formants completely!) and
- *   physical frog<->tip bow-weight & bow-speed amplitude curves (`computeViolinBowPhysics`).
- * - Tier 2 (Instant fallback & pizzicato): Silky non-brassy bowed/plucked physical model
- *   governed by the exact same `computeViolinBowPhysics` & `buildBowGainCurve` dynamics.
- */
+/** 没有独立跳弓采样时，包络和音源使用相同的短弓时长。 */
+function shortBowDuration(articulation: ViolinArticulation, durationSec?: number): number | undefined {
+  if (articulation !== 'spiccato' && articulation !== 'staccato') return undefined;
+  return clamp((durationSec ?? 0.3) * 0.82, 0.075, articulation === 'spiccato' ? 0.17 : 0.215);
+}
+
+/** 实录声部只做宽带修饰，琴体共振峰留给合成声部。 */
+function connectSampleTone(
+  ctx: AudioContext,
+  source: AudioBufferSourceNode,
+  nodes: AudioNode[],
+  startAt: number,
+  midi: number,
+  velocity: number,
+  cutoff: number,
+): { warmthFilter: BiquadFilterNode; bridge: BiquadFilterNode } {
+  const upper = clamp((midi - 71) / 13, 0, 1);
+  const soft = 1 - velocity;
+  const warmthFilter = ctx.createBiquadFilter();
+  warmthFilter.type = 'lowpass';
+  setAudioParamValue(warmthFilter.frequency, cutoff, startAt);
+  // Web Audio 低通滤波器的 Q 以分贝表示，-3.5 分贝约为线性 Q 0.67。
+  setAudioParamValue(warmthFilter.Q, -3.5, startAt);
+
+  const body = ctx.createBiquadFilter();
+  body.type = 'peaking';
+  setAudioParamValue(body.frequency, 380, startAt);
+  setAudioParamValue(body.Q, 0.74, startAt);
+  const bodyWeight = 1 - 0.42 * clamp((61 - midi) / 6, 0, 1) - 0.25 * upper;
+  setAudioParamValue(body.gain, bodyWeight * (0.55 + 0.85 * soft), startAt);
+
+  const bridge = ctx.createBiquadFilter();
+  bridge.type = 'peaking';
+  setAudioParamValue(bridge.frequency, 4050, startAt);
+  setAudioParamValue(bridge.Q, 0.84, startAt);
+  setAudioParamValue(bridge.gain, -0.45 - 2.25 * soft - 1.65 * upper, startAt);
+  source.connect(warmthFilter);
+  warmthFilter.connect(body);
+  body.connect(bridge);
+  nodes.push(source, warmthFilter, body, bridge);
+  return { warmthFilter, bridge };
+}
+
+/** 释音单独控制，前瞻排程可以缩短余韵，无须取消弓压曲线。 */
+function connectVoiceOutput(
+  ctx: AudioContext,
+  outputGain: GainNode,
+  target: AudioNode,
+  nodes: AudioNode[],
+  stringIndex: ViolinStringIndex,
+  registerNorm: number,
+  startAt: number,
+): GainNode {
+  const releaseGain = ctx.createGain();
+  outputGain.connect(releaseGain);
+  nodes.push(releaseGain);
+  if (typeof ctx.createStereoPanner === 'function') {
+    const panner = ctx.createStereoPanner();
+    const pan = (STRING_PAN_BY_INDEX[stringIndex] ?? 0) + (registerNorm - 0.5) * 0.02;
+    setAudioParamValue(panner.pan, pan, startAt);
+    releaseGain.connect(panner);
+    panner.connect(target);
+    nodes.push(panner);
+  } else {
+    releaseGain.connect(target);
+  }
+  return releaseGain;
+}
+
 export class ViolinAudioEngine implements AudioClockSource {
   private ctx: AudioContext | null = null;
   private sampleBusInput: GainNode | null = null;
@@ -1140,29 +1218,23 @@ export class ViolinAudioEngine implements AudioClockSource {
       stringIndex,
     });
 
-    // Re-articulate any still-held unscheduled voice on the exact same MIDI pitch
-    // without cutting off an earlier lookahead note already scheduled to release before `startAt`.
-    const bucket = this.voicesByMidi.get(clampedMidi);
-    if (bucket && bucket.length > 0) {
-      for (let i = bucket.length - 1; i >= 0; i--) {
-        const prev = bucket[i];
-        if (prev.isDisposed) {
-          bucket.splice(i, 1);
-          continue;
-        }
-        const alreadyEndingInTime =
-          prev.isReleasing &&
-          prev.scheduledReleaseAt !== null &&
-          prev.scheduledReleaseAt <= startAt + 0.025;
-        if (!alreadyEndingInTime && prev.startedAt <= startAt + 1e-4) {
-          bucket.splice(i, 1);
-          const dampAt = Math.max(now, startAt - 0.006);
-          this.releaseVoiceAt(prev, dampAt, STEAL_RELEASE_SEC);
-        }
+    this.sweepCompletedReleases(now);
+    const isChord = (options?.chordSize ?? 1) > 1;
+    const isSlurContinuation =
+      Boolean(options?.isSlurContinuation) &&
+      articulation !== 'pizzicato' && articulation !== 'spiccato' && articulation !== 'staccato';
+    // 已收到松键的余音也可能仍在响。只在新音实际起奏时让出同一根弦，
+    // 保留同拍双音、滚奏和弦，以及先排入队列但尚未起奏的后续音符。
+    if (!isChord) {
+      const fade = isSlurContinuation ? SLUR_CROSSFADE_SEC : articulation === 'legato' ? 0.042 : 0.03;
+      for (const prev of this.allVoices) {
+        if (prev.stringIndex !== stringIndex || prev.isChord || prev.isDisposed) continue;
+        if (prev.startedAt >= startAt - 0.001) continue;
+        if (prev.releaseEndAudioTime !== null && prev.releaseEndAudioTime <= startAt + fade) continue;
+        this.removeVoiceFromMidiBucket(prev);
+        this.releaseVoiceAt(prev, startAt, fade, isSlurContinuation);
       }
     }
-
-    this.sweepCompletedReleases(now);
     this.enforceVoiceCap(now);
 
     const concurrentCount = this.countOverlappingVoicesAt(startAt);
@@ -1178,8 +1250,6 @@ export class ViolinAudioEngine implements AudioClockSource {
     const spicMatch = this.findNearestSpiccatoSample(clampedMidi);
     const pizzMatch =
       articulation === 'pizzicato' ? this.findNearestPizzicatoSample(clampedMidi) : null;
-    const isSlurContinuation = Boolean(options?.isSlurContinuation);
-
     let voice: ActiveViolinVoice;
     if (articulation === 'pizzicato' && pizzMatch) {
       voice = this.spawnOneShotSampleVoice(
@@ -1247,6 +1317,7 @@ export class ViolinAudioEngine implements AudioClockSource {
       );
     }
 
+    voice.isChord = isChord;
     let list = this.voicesByMidi.get(clampedMidi);
     if (!list) {
       list = [];
@@ -1277,10 +1348,9 @@ export class ViolinAudioEngine implements AudioClockSource {
     let targetIdx = -1;
     for (let i = 0; i < bucket.length; i++) {
       const v = bucket[i];
-      if (!v.isDisposed && (!v.isReleasing || v.autoReleaseOnly)) {
-        targetIdx = i;
-        break;
-      }
+      if (v.isDisposed || (v.isReleasing && !v.autoReleaseOnly)) continue;
+      if (v.startedAt > releaseAt || (releaseAt > now && v.startedAt === releaseAt)) continue;
+      if (targetIdx < 0 || v.startedAt < bucket[targetIdx].startedAt) targetIdx = i;
     }
     if (targetIdx < 0) return;
 
@@ -1605,7 +1675,7 @@ export class ViolinAudioEngine implements AudioClockSource {
     // 1a. Clean `sampleBusInput` for real recorded studio violin MP3s — bypasses synthetic
     // resonant peaking filters completely so real spruce/maple recordings never turn nasal/brassy!
     const sampleBusInput = ctx.createGain();
-    setAudioParamValue(sampleBusInput.gain, 1.0);
+    setAudioParamValue(sampleBusInput.gain, 0.9);
     sampleBusInput.connect(polyHeadroomGain);
     busNodes.push(polyHeadroomGain, sampleBusInput);
 
@@ -1688,10 +1758,10 @@ export class ViolinAudioEngine implements AudioClockSource {
       dynamicsHead = glueComp;
 
       limiterNode = ctx.createDynamicsCompressor();
-      setAudioParamValue(limiterNode.threshold, -1.8);
-      setAudioParamValue(limiterNode.knee, 5);
-      setAudioParamValue(limiterNode.ratio, 16);
-      setAudioParamValue(limiterNode.attack, 0.002);
+      setAudioParamValue(limiterNode.threshold, -5);
+      setAudioParamValue(limiterNode.knee, 3);
+      setAudioParamValue(limiterNode.ratio, 20);
+      setAudioParamValue(limiterNode.attack, 0.0005);
       setAudioParamValue(limiterNode.release, 0.08);
       busNodes.push(limiterNode);
     } else {
@@ -1713,8 +1783,13 @@ export class ViolinAudioEngine implements AudioClockSource {
     stopFadeGain.connect(masterGain);
 
     if (limiterNode) {
+      // 浏览器压缩器会自动补偿响度，给四音拨弦的瞬态再留约 1.3 分贝余量。
+      const outputTrim = ctx.createGain();
+      setAudioParamValue(outputTrim.gain, 0.86);
       masterGain.connect(limiterNode);
-      limiterNode.connect(ctx.destination);
+      limiterNode.connect(outputTrim);
+      outputTrim.connect(ctx.destination);
+      busNodes.push(outputTrim);
     } else {
       masterGain.connect(ctx.destination);
     }
@@ -1758,7 +1833,7 @@ export class ViolinAudioEngine implements AudioClockSource {
   private countOverlappingVoicesAt(atTime: number): number {
     let count = 0;
     for (const v of this.allVoices) {
-      if (v.isDisposed) continue;
+      if (v.isDisposed || (v.releaseEndAudioTime !== null && v.releaseEndAudioTime <= atTime)) continue;
       if (v.startedAt > atTime + CHORD_CONCURRENCY_WINDOW_SEC) continue;
       const stillSounding =
         !v.isReleasing ||
@@ -1779,7 +1854,7 @@ export class ViolinAudioEngine implements AudioClockSource {
     const targetGain = 1 / Math.pow(clampedDensity, 0.34);
     const when = Math.max(ctx.currentTime, atTime);
     if (typeof headroomNode.gain.setTargetAtTime === 'function') {
-      headroomNode.gain.setTargetAtTime(targetGain, when, 0.018);
+      headroomNode.gain.setTargetAtTime(targetGain, when, clampedDensity > 1 ? 0.006 : 0.018);
     } else {
       headroomNode.gain.value = targetGain;
     }
@@ -1811,31 +1886,14 @@ export class ViolinAudioEngine implements AudioClockSource {
     source.buffer = buffer;
     setAudioParamValue(source.playbackRate, pitchRatio, startAt);
 
-    // Zero-resonance Butterworth warmth lowpass (Q = 0.55 <= 0.70)
-    const warmthFilter = ctx.createBiquadFilter();
-    warmthFilter.type = 'lowpass';
-    const chordWarmth = chordDensity > 1 ? Math.max(0.84, 1 - 0.04 * (chordDensity - 1)) : 1.0;
-    const cutoff = clamp(
-      (kindTag === 'pizz' ? 4800 + 8200 * velocity : 4600 + 9800 * velocity) * chordWarmth,
-      3600,
-      15200,
-    );
-    setAudioParamValue(warmthFilter.frequency, cutoff, startAt);
-    setAudioParamValue(warmthFilter.Q, 0.55, startAt);
-
-    const presenceShelf = ctx.createBiquadFilter();
-    presenceShelf.type = 'highshelf';
-    setAudioParamValue(presenceShelf.frequency, 3600, startAt);
-    setAudioParamValue(presenceShelf.Q, 0.7, startAt);
-    const shelfGain = clamp((velocity - 0.58) * 5.0 + (kindTag === 'spic' ? 0.6 : -0.4), -3.5, 2.6);
-    setAudioParamValue(presenceShelf.gain, shelfGain, startAt);
-
-    source.connect(warmthFilter);
-    warmthFilter.connect(presenceShelf);
+    const chordWarmth = Math.max(0.84, 1 - 0.04 * (chordDensity - 1));
+    const cutoff =
+      (kindTag === 'pizz' ? 5200 + 6600 * velocity : 4800 + 7400 * velocity) *
+      chordWarmth * (1 - registerNorm * 0.17);
+    const { bridge } = connectSampleTone(ctx, source, nodes, startAt, midi, velocity, cutoff);
     sources.push(source);
-    nodes.push(source, warmthFilter, presenceShelf);
 
-    const registerTrim = 1.05 - registerNorm * 0.14;
+    const registerTrim = 1.02 - registerNorm * 0.03;
     const chordVoiceTrim = chordDensity > 1 ? 1 / Math.pow(chordDensity, 0.14) : 1.0;
     const peakAmp =
       Math.pow(velocity, 1.08) *
@@ -1844,37 +1902,23 @@ export class ViolinAudioEngine implements AudioClockSource {
       chordVoiceTrim;
 
     const outputGain = ctx.createGain();
-    setAudioParamValue(outputGain.gain, 0.0001, startAt);
-    outputGain.gain.linearRampToValueAtTime?.(peakAmp, startAt + 0.003);
-    presenceShelf.connect(outputGain);
+    setAudioParamValue(outputGain.gain, 0, startAt);
+    const attack = kindTag === 'pizz' ? 0.0018 : 0.0035;
+    outputGain.gain.linearRampToValueAtTime(peakAmp, startAt + attack);
+    bridge.connect(outputGain);
     nodes.push(outputGain);
 
-    const targetBus = this.sampleBusInput ?? ctx.destination;
-    if (typeof ctx.createStereoPanner === 'function') {
-      const panner = ctx.createStereoPanner();
-      const pan = clamp(
-        (STRING_PAN_BY_INDEX[stringIndex] ?? 0) + (registerNorm - 0.5) * 0.1,
-        -0.35,
-        0.35,
-      );
-      setAudioParamValue(panner.pan, pan, startAt);
-      outputGain.connect(panner);
-      panner.connect(targetBus);
-      nodes.push(panner);
-    } else {
-      outputGain.connect(targetBus);
-    }
+    const releaseGain = connectVoiceOutput(
+      ctx, outputGain, this.sampleBusInput ?? ctx.destination, nodes, stringIndex, registerNorm, startAt,
+    );
 
     source.start(startAt);
 
-    const naturalDur = Math.min(
-      Math.max(0.28, (buffer.duration || 0.9) / Math.max(0.5, pitchRatio)),
-      kindTag === 'pizz' ? 1.5 : 0.95,
-    );
+    const naturalDur = Math.min(buffer.duration / pitchRatio, kindTag === 'pizz' ? 1.6 : 1.05);
     const stopTime = startAt + naturalDur;
-    if (naturalDur < (buffer.duration || 1.2) / Math.max(0.5, pitchRatio) - 0.05) {
-      outputGain.gain.setTargetAtTime?.(0.0001, Math.max(startAt + 0.04, stopTime - 0.12), 0.04);
-    }
+    const tail = Math.min(naturalDur * 0.25, kindTag === 'pizz' ? 0.12 : 0.08);
+    setAudioParamValue(outputGain.gain, peakAmp, stopTime - tail);
+    outputGain.gain.linearRampToValueAtTime(0, stopTime);
     try {
       source.stop(stopTime);
     } catch {
@@ -1884,6 +1928,7 @@ export class ViolinAudioEngine implements AudioClockSource {
     const voice: ActiveViolinVoice = {
       id: this.nextVoiceId++,
       midi,
+      stringIndex,
       kind: 'sample',
       articulation,
       startedAt: startAt,
@@ -1893,6 +1938,7 @@ export class ViolinAudioEngine implements AudioClockSource {
       autoReleaseOnly: true,
       naturalDecayOneShot: true,
       outputGain,
+      releaseGain,
       sources,
       nodesToDisconnect: nodes,
       isReleasing: true,
@@ -1990,38 +2036,21 @@ export class ViolinAudioEngine implements AudioClockSource {
       nodes.push(extraVibOsc, extraVibGain);
     }
 
-    // Zero-resonance Butterworth lowpass warmth filter (Q = 0.55 <= 0.70, NO horn peak!)
-    // paired with a gentle highshelf presence contour for clear solo violin projection.
-    const warmthFilter = ctx.createBiquadFilter();
-    warmthFilter.type = 'lowpass';
-    const chordWarmth = chordDensity > 1 ? Math.max(0.82, 1 - 0.045 * (chordDensity - 1)) : 1.0;
-    const ponticelloSheen = 1 + physics.contactZOffset * 1.25;
+    const chordWarmth = Math.max(0.82, 1 - 0.045 * (chordDensity - 1));
     const initialCutoff = clamp(
-      (4200 + 10800 * Math.pow(velocity, 0.78) * physics.speedBrightnessFactor) *
-        ponticelloSheen *
-        chordWarmth,
-      3600,
-      15500,
+      (5400 + 8700 * Math.pow(velocity, 0.78) * physics.speedBrightnessFactor) *
+        (1 + physics.contactZOffset) * chordWarmth * (1 - 0.12 * registerNorm),
+      4300,
+      14800,
     );
-    setAudioParamValue(warmthFilter.frequency, initialCutoff, startAt);
-    setAudioParamValue(warmthFilter.Q, 0.55, startAt);
-
-    const presenceShelf = ctx.createBiquadFilter();
-    presenceShelf.type = 'highshelf';
-    setAudioParamValue(presenceShelf.frequency, 3600, startAt);
-    setAudioParamValue(presenceShelf.Q, 0.7, startAt);
-    const shelfGainDb = clamp(
-      (velocity - 0.58) * 5.2 +
-        physics.contactZOffset * 14 +
-        (articulation === 'marcato' ? 1.4 : 0),
-      -3.8,
-      2.6,
+    const { warmthFilter, bridge } = connectSampleTone(
+      ctx, source, nodes, startAt, midi, velocity, initialCutoff,
     );
-    setAudioParamValue(presenceShelf.gain, shelfGainDb, startAt);
 
     // On long down-bows (frog -> tip), gently warm the overtone spectrum toward the lighter tip;
     // on up-bows (tip -> frog), bloom slightly brighter toward the middle/frog.
-    const envDur = clamp(durationSec ?? 1.4, 0.08, 8.0);
+    const shortDur = shortBowDuration(articulation, durationSec);
+    const envDur = shortDur ?? clamp(durationSec ?? 1.4, 0.08, 8.0);
     if (envDur >= 0.35) {
       const endCutoff = clamp(
         initialCutoff * (bowDirection === 'down' ? clamp(physics.taperRatio + 0.16, 0.76, 0.96) : 1.08),
@@ -2031,15 +2060,12 @@ export class ViolinAudioEngine implements AudioClockSource {
       warmthFilter.frequency.linearRampToValueAtTime?.(endCutoff, startAt + envDur);
     }
 
-    source.connect(warmthFilter);
-    warmthFilter.connect(presenceShelf);
     sources.push(source);
-    nodes.push(source, warmthFilter, presenceShelf);
 
     // Optional fast bow-scrub amplitude modulation for `tremolo`
     const modStageGain = ctx.createGain();
     setAudioParamValue(modStageGain.gain, 1.0, startAt);
-    presenceShelf.connect(modStageGain);
+    bridge.connect(modStageGain);
     nodes.push(modStageGain);
 
     if (articulation === 'tremolo') {
@@ -2056,25 +2082,16 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
 
     // Physical bow-speed & frog<->tip arm-weight gain curve (`isSampleBacked = true` avoids double-attack!)
-    const registerTrim = 1.06 - registerNorm * 0.16;
+    // 高音已经经过琴桥衰减，避免再按音高大幅压低整体响度。
+    const registerTrim = 1.02 + registerNorm * 0.035;
     const chordVoiceTrim = chordDensity > 1 ? 1 / Math.pow(chordDensity, 0.14) : 1.0;
     const rawPeakAmp = Math.pow(velocity, 1.12) * 0.94 * registerTrim * chordVoiceTrim;
-    const gainCurve = buildBowGainCurve(rawPeakAmp, envDur, physics, articulation, 18, true);
+    const points = Math.max(24, Math.ceil(envDur / 0.008) + 1);
+    const gainCurve = buildBowGainCurve(rawPeakAmp, envDur, physics, articulation, points, true);
     const effectivePeakAmp = rawPeakAmp * physics.speedLoudnessFactor;
 
     const outputGain = ctx.createGain();
-    if (isSlurContinuation) {
-      // Smooth 26ms bow-connection crossfade when entering mid-stroke on a slurred note
-      const slurTarget = Math.max(0.0001, gainCurve[Math.min(3, gainCurve.length - 1)] ?? effectivePeakAmp);
-      setAudioParamValue(outputGain.gain, 0.0001, startAt);
-      outputGain.gain.linearRampToValueAtTime?.(slurTarget, startAt + 0.026);
-      if (envDur > 0.05) {
-        const tailVal = Math.max(0.0001, gainCurve[gainCurve.length - 1] ?? slurTarget);
-        outputGain.gain.linearRampToValueAtTime?.(tailVal, startAt + envDur);
-      }
-    } else {
-      scheduleGainCurvePoints(outputGain.gain, gainCurve, startAt, envDur);
-    }
+    scheduleGainCurvePoints(outputGain.gain, gainCurve, startAt, envDur, startOffsetSec > 0);
     modStageGain.connect(outputGain);
     nodes.push(outputGain);
 
@@ -2093,32 +2110,23 @@ export class ViolinAudioEngine implements AudioClockSource {
         startAt,
       );
       const transGain = ctx.createGain();
-      const biteScale = articulation === 'marcato' ? 0.28 : 0.16;
-      const bitePeak = Math.max(0.0001, effectivePeakAmp * biteScale);
-      setAudioParamValue(transGain.gain, bitePeak, startAt);
-      transGain.gain.linearRampToValueAtTime?.(0.0001, startAt + 0.085);
-      transSrc.connect(transGain);
-      transGain.connect(outputGain);
+      const biteScale = articulation === 'marcato' ? 0.16 : 0.085;
+      const biteFilter = ctx.createBiquadFilter();
+      biteFilter.type = 'lowpass';
+      setAudioParamValue(biteFilter.frequency, 6800 - 1700 * registerNorm, startAt);
+      setAudioParamValue(biteFilter.Q, -4, startAt);
+      setAudioParamValue(transGain.gain, biteScale, startAt);
+      transGain.gain.linearRampToValueAtTime(0, startAt + 0.075);
+      transSrc.connect(biteFilter);
+      biteFilter.connect(transGain);
+      transGain.connect(warmthFilter);
       sources.push(transSrc);
-      nodes.push(transSrc, transGain);
+      nodes.push(transSrc, biteFilter, transGain);
     }
 
-    // Stereo string panorama -> clean `sampleBusInput` (bypasses synthetic formants!)
-    const targetBus = this.sampleBusInput ?? ctx.destination;
-    if (typeof ctx.createStereoPanner === 'function') {
-      const panner = ctx.createStereoPanner();
-      const pan = clamp(
-        (STRING_PAN_BY_INDEX[stringIndex] ?? 0) + (registerNorm - 0.5) * 0.1,
-        -0.35,
-        0.35,
-      );
-      setAudioParamValue(panner.pan, pan, startAt);
-      outputGain.connect(panner);
-      panner.connect(targetBus);
-      nodes.push(panner);
-    } else {
-      outputGain.connect(targetBus);
-    }
+    const releaseGain = connectVoiceOutput(
+      ctx, outputGain, this.sampleBusInput ?? ctx.destination, nodes, stringIndex, registerNorm, startAt,
+    );
 
     for (let i = 0; i < sources.length; i++) {
       const src = sources[i];
@@ -2129,16 +2137,10 @@ export class ViolinAudioEngine implements AudioClockSource {
       }
     }
 
-    const naturalSelfDecaySec =
-      articulation === 'spiccato'
-        ? 0.16
-        : articulation === 'staccato' && durationSec !== undefined
-          ? Math.min(durationSec * 0.78, 0.21)
-          : null;
-
     const voice: ActiveViolinVoice = {
       id: this.nextVoiceId++,
       midi,
+      stringIndex,
       kind: 'sample',
       articulation,
       startedAt: startAt,
@@ -2147,6 +2149,7 @@ export class ViolinAudioEngine implements AudioClockSource {
       releaseEndAudioTime: null,
       autoReleaseOnly: false,
       outputGain,
+      releaseGain,
       sources,
       nodesToDisconnect: nodes,
       isReleasing: false,
@@ -2158,33 +2161,7 @@ export class ViolinAudioEngine implements AudioClockSource {
       this.cleanupVoice(voice);
     };
 
-    if (naturalSelfDecaySec !== null) {
-      const stopTime = startAt + naturalSelfDecaySec;
-      for (const src of sources) {
-        try {
-          src.stop(stopTime);
-        } catch {
-          // ignore
-        }
-      }
-      voice.isReleasing = true;
-      voice.autoReleaseOnly = true;
-      voice.scheduledReleaseAt = stopTime;
-      voice.releaseEndAudioTime = stopTime;
-      const waitMs = Math.max(40, Math.ceil((stopTime - ctx.currentTime + 0.08) * 1000));
-      this.scheduleVoiceCleanup(voice, nowPerfMs() + waitMs);
-    } else {
-      const maxHoldSec =
-        durationSec !== undefined
-          ? Math.max(durationSec + 0.65, 0.35)
-          : MAX_SUSTAIN_SAFETY_SEC;
-      const safetyEnd = startAt + maxHoldSec;
-      voice.autoReleaseOnly = true;
-      voice.scheduledReleaseAt = safetyEnd;
-      const waitMs = Math.max(120, Math.ceil((safetyEnd - ctx.currentTime + 0.15) * 1000));
-      this.scheduleVoiceCleanup(voice, nowPerfMs() + waitMs);
-    }
-
+    this.scheduleVoiceEnd(voice, ctx.currentTime, durationSec, shortDur);
     return voice;
   }
 
@@ -2380,45 +2357,28 @@ export class ViolinAudioEngine implements AudioClockSource {
       nodes.push(tremOsc, tremGain);
     }
 
-    const envDur = isPizz
-      ? 0.52 - stringIndex * 0.065
-      : clamp(durationSec ?? 1.2, 0.08, 8.0);
-    const gainCurve = buildBowGainCurve(rawPeakAmp, envDur, physics, articulation, 18);
+    const shortDur = isPizz ? 0.52 - stringIndex * 0.065 : shortBowDuration(articulation, durationSec);
+    const envDur = shortDur ?? clamp(durationSec ?? 1.2, 0.08, 8.0);
+    const points = Math.max(24, Math.ceil(envDur / 0.008) + 1);
+    const gainCurve = buildBowGainCurve(rawPeakAmp, envDur, physics, articulation, points);
 
     const outputGain = ctx.createGain();
     scheduleGainCurvePoints(outputGain.gain, gainCurve, startAt, envDur);
     modStageGain.connect(outputGain);
     nodes.push(outputGain);
 
-    const targetBus = this.synthBodyInput ?? ctx.destination;
-    if (typeof ctx.createStereoPanner === 'function') {
-      const panner = ctx.createStereoPanner();
-      const pan = clamp(
-        (STRING_PAN_BY_INDEX[stringIndex] ?? 0) + (registerNorm - 0.5) * 0.1,
-        -0.35,
-        0.35,
-      );
-      setAudioParamValue(panner.pan, pan, startAt);
-      outputGain.connect(panner);
-      panner.connect(targetBus);
-      nodes.push(panner);
-    } else {
-      outputGain.connect(targetBus);
-    }
+    const releaseGain = connectVoiceOutput(
+      ctx, outputGain, this.synthBodyInput ?? ctx.destination, nodes, stringIndex, registerNorm, startAt,
+    );
 
     for (const src of sources) {
       src.start(startAt);
     }
 
-    const naturalSelfDecaySec = isPizz
-      ? envDur + 0.04
-      : articulation === 'spiccato'
-        ? 0.155
-        : null;
-
     const voice: ActiveViolinVoice = {
       id: this.nextVoiceId++,
       midi,
+      stringIndex,
       kind: 'synth',
       articulation,
       startedAt: startAt,
@@ -2427,6 +2387,7 @@ export class ViolinAudioEngine implements AudioClockSource {
       releaseEndAudioTime: null,
       autoReleaseOnly: false,
       outputGain,
+      releaseGain,
       sources,
       nodesToDisconnect: nodes,
       isReleasing: false,
@@ -2438,34 +2399,30 @@ export class ViolinAudioEngine implements AudioClockSource {
       this.cleanupVoice(voice);
     };
 
-    if (naturalSelfDecaySec !== null) {
-      const stopTime = startAt + naturalSelfDecaySec;
-      for (const src of sources) {
-        try {
-          src.stop(stopTime);
-        } catch {
-          // ignore
-        }
-      }
+    this.scheduleVoiceEnd(voice, ctx.currentTime, durationSec, shortDur);
+    return voice;
+  }
+
+  private scheduleVoiceEnd(
+    voice: ActiveViolinVoice,
+    now: number,
+    durationSec?: number,
+    shortDur?: number,
+  ): void {
+    voice.autoReleaseOnly = true;
+    if (shortDur !== undefined) {
+      // 末段包络已经回到零，留出几毫秒再停止音源。
+      const stopTime = voice.startedAt + shortDur + 0.004;
+      for (const src of voice.sources) src.stop(stopTime);
       voice.isReleasing = true;
-      voice.autoReleaseOnly = true;
       voice.scheduledReleaseAt = stopTime;
       voice.releaseEndAudioTime = stopTime;
-      const waitMs = Math.max(40, Math.ceil((stopTime - ctx.currentTime + 0.08) * 1000));
-      this.scheduleVoiceCleanup(voice, nowPerfMs() + waitMs);
     } else {
-      const maxHoldSec =
-        durationSec !== undefined
-          ? Math.max(durationSec + 0.65, 0.35)
-          : MAX_SUSTAIN_SAFETY_SEC;
-      const safetyEnd = startAt + maxHoldSec;
-      voice.autoReleaseOnly = true;
-      voice.scheduledReleaseAt = safetyEnd;
-      const waitMs = Math.max(120, Math.ceil((safetyEnd - ctx.currentTime + 0.15) * 1000));
-      this.scheduleVoiceCleanup(voice, nowPerfMs() + waitMs);
+      const maxHold = durationSec !== undefined ? durationSec + 0.65 : MAX_SUSTAIN_SAFETY_SEC;
+      voice.scheduledReleaseAt = voice.startedAt + maxHold;
     }
-
-    return voice;
+    const waitMs = Math.ceil((voice.scheduledReleaseAt - now + 0.15) * 1000);
+    this.scheduleVoiceCleanup(voice, nowPerfMs() + waitMs);
   }
 
   private enforceVoiceCap(now: number): void {
@@ -2473,7 +2430,7 @@ export class ViolinAudioEngine implements AudioClockSource {
       let victim: ActiveViolinVoice | null = null;
 
       for (const v of this.allVoices) {
-        if (v.isReleasing && !v.autoReleaseOnly) {
+        if (v.startedAt <= now && v.isReleasing && !v.autoReleaseOnly) {
           victim = v;
           break;
         }
@@ -2513,44 +2470,44 @@ export class ViolinAudioEngine implements AudioClockSource {
     }
   }
 
-  private releaseVoiceAt(voice: ActiveViolinVoice, releaseTime: number, fadeSec: number): void {
+  private releaseVoiceAt(
+    voice: ActiveViolinVoice,
+    releaseTime: number,
+    fadeSec: number,
+    slurred = false,
+  ): void {
     if (voice.isDisposed || !this.ctx || this.ctx.state === 'closed') {
       this.cleanupVoice(voice);
       return;
     }
 
     const now = this.ctx.currentTime;
-    if (releaseTime <= now + 0.003) {
-      this.releaseVoiceImmediate(voice, fadeSec);
-      return;
-    }
+    const stopAt = releaseTime + fadeSec;
+    if (voice.releaseEndAudioTime !== null && voice.releaseEndAudioTime <= stopAt) return;
 
+    const gain = voice.releaseGain.gain;
+    const previousStart = voice.scheduledReleaseAt;
+    const previousEnd = voice.releaseEndAudioTime;
+    gain.cancelScheduledValues(releaseTime);
+    let level = 1;
+    if (
+      !voice.autoReleaseOnly && previousStart !== null && previousEnd !== null &&
+      previousStart < releaseTime
+    ) {
+      // 旧的线性释音已开始，补回被取消的斜坡前段，避免增益突然回升。
+      level = (previousEnd - releaseTime) / (previousEnd - previousStart);
+      gain.linearRampToValueAtTime(level, releaseTime);
+    } else {
+      setAudioParamValue(gain, 1, releaseTime);
+    }
+    if (slurred) {
+      gain.linearRampToValueAtTime(level * Math.SQRT1_2, releaseTime + fadeSec / 2);
+    }
+    gain.linearRampToValueAtTime(0, stopAt);
     voice.isReleasing = true;
     voice.autoReleaseOnly = false;
     voice.scheduledReleaseAt = releaseTime;
-
-    const effectiveRelease = Math.max(releaseTime, voice.startedAt + 0.036);
-    const stopAt = effectiveRelease + fadeSec + 0.02;
     voice.releaseEndAudioTime = stopAt;
-    const gainParam = voice.outputGain.gain;
-
-    try {
-      const withHold = gainParam as AudioParam & {
-        cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;
-      };
-      if (typeof withHold.cancelAndHoldAtTime === 'function') {
-        withHold.cancelAndHoldAtTime(effectiveRelease);
-      } else if (typeof gainParam.cancelScheduledValues === 'function') {
-        gainParam.cancelScheduledValues(effectiveRelease);
-      }
-      if (typeof gainParam.setTargetAtTime === 'function') {
-        gainParam.setTargetAtTime(0.0001, effectiveRelease, fadeSec / 3.5);
-      } else if (typeof gainParam.linearRampToValueAtTime === 'function') {
-        gainParam.linearRampToValueAtTime(0.0001, effectiveRelease + fadeSec);
-      }
-    } catch {
-      // ignore
-    }
 
     for (const src of voice.sources) {
       try {
@@ -2577,7 +2534,7 @@ export class ViolinAudioEngine implements AudioClockSource {
 
     const now = this.ctx.currentTime;
     try {
-      fadeOutParam(voice.outputGain.gain, now, fadeSec, voice.peakAmp);
+      fadeOutParam(voice.releaseGain.gain, now, fadeSec);
     } catch {
       // ignore
     }

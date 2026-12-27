@@ -275,20 +275,21 @@ export function buildBowGainCurve(
   const baseAmp = Math.max(0.0001, peakAmp * physics.speedLoudnessFactor);
 
   if (articulation === 'pizzicato') {
-    const attackSec = Math.min(0.005, safeDur * 0.15);
-    const decayTau = clamp(safeDur * 0.42, 0.08, 0.24);
+    const attackSec = Math.min(0.004, safeDur * 0.15);
+    const decayTau = clamp(safeDur * 0.46, 0.08, 0.24);
     for (let i = 0; i < len; i++) {
       const t = (i / (len - 1)) * safeDur;
       const att = t < attackSec ? Math.max(0.02, t / Math.max(1e-4, attackSec)) : 1;
       const dec = Math.exp(-Math.max(0, t - attackSec) / decayTau);
-      curve[i] = Math.max(0.0001, peakAmp * 1.12 * att * dec);
+      const tail = Math.min(1, (safeDur - t) / 0.04);
+      curve[i] = peakAmp * 1.08 * att * dec * tail;
     }
     return curve;
   }
 
   if (articulation === 'spiccato' || articulation === 'staccato') {
     const isSpiccato = articulation === 'spiccato';
-    const attackSec = Math.min(isSpiccato ? 0.007 : 0.009, safeDur * 0.18);
+    const attackSec = Math.min(isSpiccato ? 0.006 : 0.009, safeDur * 0.18);
     const gateDur = isSpiccato
       ? Math.min(safeDur * 0.62, 0.14)
       : Math.min(safeDur * 0.68, 0.18);
@@ -300,7 +301,9 @@ export function buildBowGainCurve(
       } else {
         const decayProgress = (t - attackSec) / Math.max(0.025, gateDur);
         const env = Math.exp(-decayProgress * (isSpiccato ? 2.6 : 2.1));
-        curve[i] = Math.max(0.0001, baseAmp * 1.06 * env);
+        // 跳弓和断奏的长弓替代音，在音源停止前平滑收至零。
+        const tail = Math.min(1, (safeDur - t) / Math.min(0.04, safeDur * 0.35));
+        curve[i] = baseAmp * 1.06 * env * tail * tail * (3 - 2 * tail);
       }
     }
     return curve;
@@ -308,18 +311,18 @@ export function buildBowGainCurve(
 
   const attackSec = isSampleBacked
     ? articulation === 'legato'
-      ? Math.min(0.024, safeDur * 0.16)
+      ? Math.min(0.021, safeDur * 0.16)
       : articulation === 'marcato'
-        ? Math.min(0.007, safeDur * 0.1)
-        : Math.min(0.011, safeDur * 0.12)
+        ? Math.min(0.009, safeDur * 0.1)
+        : Math.min(0.014, safeDur * 0.12)
     : articulation === 'legato'
       ? Math.min(0.068, safeDur * 0.24)
       : articulation === 'marcato'
         ? Math.min(0.012, safeDur * 0.14)
         : Math.min(0.026, safeDur * 0.18);
   const releaseBreathSec = Math.min(
-    articulation === 'legato' ? 0.055 : 0.045,
-    safeDur * 0.14,
+    articulation === 'legato' ? 0.065 : 0.052,
+    safeDur * 0.18,
   );
 
   for (let i = 0; i < len; i++) {
@@ -337,10 +340,10 @@ export function buildBowGainCurve(
     let accentMult = 1.0;
     if (articulation === 'marcato' && t >= attackSec) {
       accentMult = isSampleBacked
-        ? 0.86 + 0.3 * Math.exp(-(t - attackSec) / 0.065)
+        ? 0.89 + 0.21 * Math.exp(-(t - attackSec) / 0.075)
         : 0.84 + 0.34 * Math.exp(-(t - attackSec) / 0.075);
     } else if (articulation === 'marcato') {
-      accentMult = isSampleBacked ? 1.16 : 1.18;
+      accentMult = isSampleBacked ? 1.10 : 1.18;
     }
 
     // 3. Continuous frog<->tip physical weight & organic mid-bow phrasing breath
@@ -352,7 +355,9 @@ export function buildBowGainCurve(
     const remainSec = safeDur - t;
     if (remainSec < releaseBreathSec && releaseBreathSec > 1e-4) {
       const r = remainSec / releaseBreathSec;
-      tailTurnEnv = 0.72 + 0.28 * (r * r * (3 - 2 * r));
+      // 连弓时保持弦振，分弓换向时让弓压多退一点。
+      const breath = articulation === 'legato' ? 0.09 : articulation === 'marcato' ? 0.23 : 0.19;
+      tailTurnEnv = 1 - breath * (1 - r * r * (3 - 2 * r));
     }
 
     curve[i] = Math.max(

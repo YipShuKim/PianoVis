@@ -13,6 +13,7 @@ import { DEFAULT_GUITAR_SETTINGS } from '../../types/guitar';
 import { GuitarFretboard3D } from './GuitarFretboard3D';
 import { GuitarGeometry3D, clamp } from './GuitarGeometry3D';
 import { GuitarHands3D } from './GuitarHands3D';
+import { buildGuitarStrumTimeline, type GuitarStrumEvent } from './guitarHandSolver';
 import { broadcastRenderActivity, shouldRenderFrame } from '../../utils/framePacer';
 
 const USER_ZOOM_MIN = 0.38;
@@ -69,6 +70,8 @@ export class GuitarSceneManager {
   private latestSong: GuitarSongDefinition | null = null;
   private latestPlans: GuitarNotePlan[] = [];
   private lastPlansRef: GuitarNotePlan[] | null = null;
+  private strumTimeline: GuitarStrumEvent[] = [];
+  private lastStrumTimelineBpm = 0;
   private latestSettings: GuitarVisualizerSettings = DEFAULT_GUITAR_SETTINGS;
   private latestManualNotes: ManualGuitarNote[] = [];
 
@@ -411,6 +414,7 @@ export class GuitarSceneManager {
     this.latestSettings = settings;
     this.latestManualNotes = manualActiveNotes;
 
+    const effectiveTimelineBpm = Math.max(24, song?.bpm ?? snapshot?.effectiveBpm ?? 100);
     if (plans !== this.lastPlansRef) {
       this.lastPlansRef = plans;
       let sorted = true;
@@ -423,6 +427,11 @@ export class GuitarSceneManager {
       this.latestPlans = sorted
         ? plans
         : [...plans].sort((a, b) => a.startBeat - b.startBeat);
+      this.strumTimeline = buildGuitarStrumTimeline(this.latestPlans, effectiveTimelineBpm);
+      this.lastStrumTimelineBpm = effectiveTimelineBpm;
+    } else if (Math.abs(effectiveTimelineBpm - this.lastStrumTimelineBpm) > 1) {
+      this.strumTimeline = buildGuitarStrumTimeline(this.latestPlans, effectiveTimelineBpm);
+      this.lastStrumTimelineBpm = effectiveTimelineBpm;
     }
 
     if (
@@ -948,6 +957,7 @@ export class GuitarSceneManager {
       activePlans,
       this.latestManualNotes,
       settings,
+      this.strumTimeline,
     );
 
     const userRate = 1 - Math.exp(-dt / 0.09);
@@ -1109,6 +1119,8 @@ export class GuitarSceneManager {
     this.latestSong = null;
     this.latestPlans = [];
     this.lastPlansRef = null;
+    this.strumTimeline = [];
+    this.lastStrumTimelineBpm = 0;
     this.latestManualNotes = [];
     this.activePlansBuffer.length = 0;
 

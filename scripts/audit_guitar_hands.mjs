@@ -386,8 +386,59 @@ try {
     }
   }
 
+  // 3. Continuous lookahead strumming sweep on real multi-strum scores
+  const strumAuditScores = ['gpop-lan-lian-hua.json', 'gpop-ceng-jing-de-ni.json'];
+  let strumFramesChecked = 0;
+  for (const f of strumAuditScores) {
+    const fullPath = path.join(scoreDir, f);
+    if (!fs.existsSync(fullPath)) continue;
+    const score = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+    const bpm = score.bpm || 100;
+    const plans = planGuitarPerformance(score.notes, { tempoBpm: bpm, category: score.guitarCategory });
+    const timeline = solver.buildGuitarStrumTimeline(plans, bpm);
+    if (timeline.length === 0) continue;
+    const slug = f.replace('.json', '');
+    const maxBeat = Math.min(24, timeline[timeline.length - 1].startBeat + 1);
+    for (let b = -0.35; b <= maxBeat; b += 0.125) {
+      const active = plans.filter((p) => p.startBeat <= b + 0.02 && p.startBeat + p.durationBeats >= b - 0.02);
+      framesChecked++;
+      strumFramesChecked++;
+      solver.computeRightHandPose(rightSpecs, b, bpm, true, active, [], rhPose, timeline);
+      solver.solveGuitarHandFull(
+        'right', rightSpecs, rhPose.palmPos, rhPose.palmQuat,
+        rhPose.tipAligned, rhPose.isActive, rhPose.barreBlend, rhStates,
+      );
+      const rhAudit = solver.auditGuitarHandPose(rightSpecs, rhPose.palmPos, rhPose.palmQuat, rhStates, rhPose.targetWorld);
+      if (rhAudit.maxGuitarPen > worstGuitarPen) {
+        worstGuitarPen = rhAudit.maxGuitarPen;
+        worstCase = `${slug}:strum@b${b.toFixed(3)} RH f${rhAudit.worstFinger} seg${rhAudit.worstSegment}`;
+      }
+      if (rhAudit.maxPalmPen > worstPalmPen) worstPalmPen = rhAudit.maxPalmPen;
+      if (rhAudit.maxInterFingerPen > worstInterPen) worstInterPen = rhAudit.maxInterFingerPen;
+      if (rhAudit.maxGuitarPen > MAX_GUITAR_PEN) {
+        penViolations++;
+        if (violationSamples.length < 15) {
+          violationSamples.push(`[STRUM-PEN ${rhAudit.maxGuitarPen.toFixed(4)}] ${slug}@b${b.toFixed(3)} RH f${rhAudit.worstFinger}`);
+        }
+      }
+      if (rhAudit.maxPalmPen > MAX_PALM_PEN) palmViolations++;
+      if (rhAudit.maxInterFingerPen > MAX_INTER_FINGER_PEN) interViolations++;
+      for (let i = 0; i < 5; i++) {
+        const sp = rightSpecs[i];
+        const st = rhStates[i];
+        const scale = solver.GUITAR_HAND_SCALE;
+        const bErr = Math.max(
+          Math.abs(dist3(st.j0World, st.j1World) / scale - sp.lengths[0]),
+          Math.abs(dist3(st.j1World, st.j2World) / scale - sp.lengths[1]),
+          Math.abs(dist3(st.j2World, st.tipWorld) / scale - sp.lengths[2]),
+        );
+        if (bErr > worstBoneErr) worstBoneErr = bErr;
+      }
+    }
+  }
+
   console.log(
-    `[guitar-hands:audit] songs=${files.length}, uniqueFrames=${framesChecked} | ` +
+    `[guitar-hands:audit] songs=${files.length}, uniqueFrames=${framesChecked} (strumFrames=${strumFramesChecked}) | ` +
     `maxGuitarPen=${worstGuitarPen.toFixed(4)} (${worstCase}) | ` +
     `maxPalmPen=${worstPalmPen.toFixed(4)} | ` +
     `maxInterPen=${worstInterPen.toFixed(4)} | ` +

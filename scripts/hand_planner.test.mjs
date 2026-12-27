@@ -67,6 +67,21 @@ test('released scales allow thumb passage in both directions', () => {
   assert.equal(planLine(scale.reverse(), '54321321'), '54321321');
 });
 
+test('continuous scales turn without reversing onto a weak finger or cycling thumb and index', () => {
+  for (const hand of ['left', 'right']) for (const root of [48, 53, 55]) {
+    const steps = [0, 2, 4, 5, 7, 9, 11];
+    const up = [...steps, ...steps.map(k => k + 12), 24];
+    const run = [...up, ...up.slice(0, -1).reverse()].map(k => root + k);
+    const digits = planLine(run, '', 120, hand);
+    assert.doesNotMatch(digits, /1212|2121/);
+    for (let i = 1; i < run.length; i++) {
+      const outward = (run[i] > run[i - 1]) === (hand === 'right');
+      const [inner, outer] = outward ? [digits[i - 1], digits[i]] : [digits[i], digits[i - 1]];
+      assert.ok(outer > inner || (outer === '1' && '234'.includes(inner)), hand + ' ' + digits);
+    }
+  }
+});
+
 test('broken tenths change position on the octave, mirrored in either hand', () => {
   for (const [hand, sign] of [['left', -1], ['right', 1]]) {
     const pitches = [0,7,12,16,12,19,24,28].map(n => 62 + sign * n);
@@ -726,7 +741,8 @@ async function createNodeHandsHarness() {
       resolveDir: fileURLToPath(new URL('../src/', import.meta.url)),
       contents: `export { TranslucentHands3D } from './scene/TranslucentHands3D';
                  export { TrajectoryPlanner } from './scene/hands/TrajectoryPlanner';
-                 export { BOTH_IDLE_PALM_SEPARATION_X } from './scene/hands/handConstants';
+                 export { BOTH_IDLE_PALM_SEPARATION_X, DEFAULT_HAND_FINGER_SPECS } from './scene/hands/handConstants';
+                 export { solveFingerIK3Joint } from './scene/hands/handIK';
                  export { assignRolledVoices, resolvePhysicalTwoHandNotes } from './utils/handReach';
                  export { PianoKeyboard3D, getCachedKeySpec, mapDynamicIntensity, normalizeVelocity } from './scene/PianoKeyboard3D';
                  export { WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z, WHITE_KEY_PITCH } from './utils/musicTheory';`,
@@ -779,6 +795,59 @@ async function createNodeHandsHarness() {
     },
   };
 }
+
+test('reachable fingertip targets stay accurate and bend continuously across the reach table', async () => {
+  const { mod, dispose } = await createNodeHandsHarness();
+  try {
+    for (const hand of ['left', 'right']) for (const spec of Object.values(mod.DEFAULT_HAND_FINGER_SPECS[hand])) {
+      const origin = new THREE.Vector3().copy(spec.j0Aligned);
+      const axis = new THREE.Vector3(Math.sin(spec.restYaw), 0, -Math.cos(spec.restYaw));
+      const lo = spec.minReachable + 0.0015, hi = spec.lengths.reduce((a, b) => a + b) * 0.992;
+      let bend = Infinity;
+      for (let i = 0; i <= 1000; i++) {
+        const target = origin.clone().addScaledVector(axis, lo + (hi - lo) * i / 1000);
+        const result = mod.solveFingerIK3Joint(spec, target, true, hand === 'left' ? -1 : 1);
+        assert.ok(target.distanceTo(result.tipAligned) < 2e-6);
+        assert.ok(result.pipBendDeg <= bend);
+        bend = result.pipBendDeg;
+      }
+    }
+  } finally { dispose(); }
+});
+
+test('idle thumb clears the index on the black key in Debussy’s Serenade', async () => {
+  const { inst, kb, dispose } = await createNodeHandsHarness();
+  try {
+    const song = loadPianoStudy('cls-debussy-cc-3', 136);
+    const settings = { showHands: true, showDynamics: true, handMode: 'both' };
+    const frame = inst.contactSnapshot({ isPlaying: true, currentBeat: 24.8751, effectiveBpm: 136 }, song, settings);
+    inst.update(1 / 60, frame, settings, kb);
+    assert.deepEqual(frame.activeNotes.map(n => [n.hand, n.midi, n.finger]), [['right', 70, 2]]);
+    assert.equal(inst.getAuditBiomechanics().fingerCapsuleSelfIntersect, 0);
+  } finally { dispose(); }
+});
+
+test('the same key after a rest leaves the finger idle, a quick repeat lifts it', async () => {
+  const { inst, kb, dispose } = await createNodeHandsHarness();
+  try {
+    const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'none' };
+    for (const [start, effectiveBpm, repeat] of [[6, 120, false], [0.5, 120, true], [0.8, 60, true], [1.1, 240, false]]) {
+      const notes = [0, start].map((startBeat, i) => ({
+        id: String(i), midi: 67, hand: 'right', startBeat, durationBeats: 0.25, velocity: 0.75, finger: 3,
+      }));
+      const song = { bpm: 120, notes, pedalEvents: [], totalBeats: 7 };
+      for (let i = 0; i < start * 30; i++) {
+        const currentBeat = i / 30;
+        const frame = inst.contactSnapshot({ isPlaying: true, currentBeat, effectiveBpm }, song, settings);
+        inst.update(2 / effectiveBpm, frame, settings, kb);
+        if (start === 6 && currentBeat > 0.75 && currentBeat < start - 0.56) {
+          assert.ok(inst.rightRig.chains.every(c => !c.isReattacking && c.targetGlow === 0));
+        }
+        if (i === 12) assert.equal(inst.rightRig.chains.some(c => c.isReattacking && c.targetGlow > 0), repeat);
+      }
+    }
+  } finally { dispose(); }
+});
 
 function countReversals(vals, threshold = 0.002) {
   let r = 0, lastDir = 0;
@@ -2652,6 +2721,44 @@ test('a lasting octave can share a finger position, but a pedal, short overlap o
     assert.equal(count(raw, true), 1);
     assert.equal(count(raw.map((n, i) => i === 2 ? { ...n, midi: 62 } : n)), 1);
     assert.equal(count(raw.map((n, i) => i < 2 ? { ...n, durationBeats: 1.05 } : n)), 1);
+  }
+});
+
+test('a reachable octave keeps the old voice across a lift and waits for a late pedal catch', () => {
+  for (const hand of ['left', 'right']) {
+    const notes = roll([48, 60], hand).map((n, i) => ({ ...n, startBeat: i, durationBeats: i ? 0.75 : 2 }));
+    const plan = pedalEvents => hands.TranslucentHands3D.computePlannedHands({ bpm: 120, notes, pedalEvents }, 'both')[hand + 'Poses'];
+    for (const tail of [[], [{ startBeat: 1.3, endBeat: 3 }]]) {
+      const [first, next] = plan([{ startBeat: 0, endBeat: 1.25 }, ...tail]);
+      assert.equal(first.notes[0].release, 2);
+      assert.equal(next.notes.find(n => n.id === '0').release, 2);
+    }
+    const [first, next] = plan([{ startBeat: 0.98, endBeat: 2 }]);
+    assert.ok(first.notes[0].release >= 0.98 && first.notes[0].release <= 1);
+    assert.deepEqual(next.notes.map(n => n.id), ['1']);
+    notes.push({ ...notes[1], id: '2', midi: 62, startBeat: 1.25, durationBeats: 0.5 });
+    const [leaving, arrival] = plan([{ startBeat: 0.98, endBeat: 1.5 }]);
+    assert.equal(leaving.notes[0].release, 0.98);
+    assert.deepEqual(arrival.notes.map(n => n.id), ['1']);
+  }
+});
+
+test('a late pedal does not take away travel time when the same finger moves an octave', () => {
+  const song = loadPianoStudy('cls-grieg-spring', 162);
+  const { rightPoses } = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+  const [from, to] = rightPoses.filter(p => p.beat === 466.75 || p.beat === 467).map(p => p.notes[0]);
+  assert.equal(Math.abs(to.midi - from.midi), 12);
+  assert.ok(from.finger !== to.finger || from.release < to.startBeat);
+});
+
+test('Raindrop Prelude keeps the melody on the key and waterfall through a pedal change', () => {
+  const song = loadPianoStudy('cls-chpn-p15', 78);
+  const planner = createHandPlanner();
+  const held = song.notes.find(n => n.hand === 'right' && n.startBeat === 12 && n.durationBeats === 1.5);
+  for (const currentBeat of [13.1, 13.5, 13.25]) {
+    const frame = planner.contactSnapshot({ currentBeat }, song, { handMode: 'both', showHands: true });
+    assert.equal(frame.activeNotes.some(n => n.id === held.id), currentBeat < 13.5);
+    assert.equal(frame.displaySong.notes.find(n => n.id === held.id).durationBeats, 1.5);
   }
 });
 

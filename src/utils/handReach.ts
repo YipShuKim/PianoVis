@@ -609,9 +609,11 @@ export function computeUnifiedAnchorCutoff(sorted: readonly NoteEvent[]): number
   return cutoff;
 }
 
+type PedalCoverage = (held: NoteEvent) => boolean;
+
 // A sustained voice and a moving finger can share an octave. Do not stretch
 // for short legato tails, unrelated arpeggio steps or a new block chord.
-function canKeepHeldOctave(notes: readonly NoteEvent[]): boolean {
+function canKeepHeldOctave(notes: readonly NoteEvent[], pedalCovers?: PedalCoverage): boolean {
   if (notes.length > 3) return false;
   let latest = -Infinity, earliest = Infinity;
   for (const n of notes) {
@@ -619,21 +621,24 @@ function canKeepHeldOctave(notes: readonly NoteEvent[]): boolean {
     latest = Math.max(latest, n.startBeat);
   }
   let attacks = 0;
+  let needsFinger = false;
   for (const n of notes) {
     if (n.startBeat >= latest - HAND_ANCHOR_WINDOW_BEATS) attacks++;
     else if (n.startBeat > earliest + HAND_ANCHOR_WINDOW_BEATS || n.durationBeats < 0.8 ||
         noteEnd(n) < latest + 0.15 - BEAT_EPS) return false;
+    else if (!pedalCovers?.(n)) needsFinger = true;
   }
-  return attacks === 1;
+  // A change of pedal damps any released voice, even if the pedal goes down again.
+  return attacks === 1 && needsFinger;
 }
 
-export function handNeedsRelief(sorted: readonly NoteEvent[], allowHeldOctave = true): boolean {
+export function handNeedsRelief(sorted: readonly NoteEvent[], allowHeldOctave = true, pedalCovers?: PedalCoverage): boolean {
   const len = sorted.length;
   if (len <= 1) return false;
   const span = sorted[len - 1].midi - sorted[0].midi;
   if (len > MAX_HAND_POLYPHONY || span > MAX_HAND_SPAN_SEMITONES) return true;
   if (span <= MAX_CROSS_BEAT_SPAN_SEMITONES) return false;
-  if (allowHeldOctave && span <= 12 && canKeepHeldOctave(sorted)) return false;
+  if (allowHeldOctave && span <= 12 && canKeepHeldOctave(sorted, pedalCovers)) return false;
   const cutoff = computeUnifiedAnchorCutoff(sorted);
   let anchorMin = Infinity; let anchorMax = -Infinity; let hasEarlier = false;
   for (let i = 0; i < len; i++) {
@@ -715,10 +720,10 @@ function tryRescueEdgeNotes(src: NoteEvent[], dst: NoteEvent[], isSrcRight: bool
   }
 }
 
-function resolveSingleHandWholeChords(src: readonly NoteEvent[], out: NoteEvent[], allowHeldOctave: boolean): void {
+function resolveSingleHandWholeChords(src: readonly NoteEvent[], out: NoteEvent[], allowHeldOctave: boolean, pedalCovers?: PedalCoverage): void {
   out.length = 0;
   if (src.length === 0) return;
-  if (!handNeedsRelief(src, allowHeldOctave)) { for (let i = 0; i < src.length; i++) out.push(src[i]); return; }
+  if (!handNeedsRelief(src, allowHeldOctave, pedalCovers)) { for (let i = 0; i < src.length; i++) out.push(src[i]); return; }
 
   const anchorCutoff = computeUnifiedAnchorCutoff(src);
   scratchAnchors.length = 0; scratchEarlier.length = 0;
@@ -785,7 +790,7 @@ function resolveSingleHandWholeChords(src: readonly NoteEvent[], out: NoteEvent[
 }
 
 /** Shared zero-allocation two-hand physical reach resolver for synchronized keyboard, waterfall, and 3D hands. */
-export function resolvePhysicalTwoHandNotes(activeNotes: readonly NoteEvent[], outLeft: NoteEvent[], outRight: NoteEvent[], pedalActive = false): void {
+export function resolvePhysicalTwoHandNotes(activeNotes: readonly NoteEvent[], outLeft: NoteEvent[], outRight: NoteEvent[], pedal: boolean | PedalCoverage = false): void {
   outLeft.length = 0; outRight.length = 0;
   if (activeNotes.length === 0) return;
   dedupHand(activeNotes, 'left', scratchLeftRaw);
@@ -794,10 +799,11 @@ export function resolvePhysicalTwoHandNotes(activeNotes: readonly NoteEvent[], o
   sortByMidiAsc(scratchRightRaw);
   tryRescueEdgeNotes(scratchRightRaw, scratchLeftRaw, true);
   tryRescueEdgeNotes(scratchLeftRaw, scratchRightRaw, false);
-  const allowHeldOctave = !pedalActive && (!scratchLeftRaw.length || !scratchRightRaw.length ||
+  const pedalCovers = typeof pedal === 'function' ? pedal : undefined;
+  const allowHeldOctave = pedal !== true && (!scratchLeftRaw.length || !scratchRightRaw.length ||
     scratchLeftRaw[scratchLeftRaw.length - 1].midi < scratchRightRaw[0].midi);
-  resolveSingleHandWholeChords(scratchLeftRaw, outLeft, allowHeldOctave);
-  resolveSingleHandWholeChords(scratchRightRaw, outRight, allowHeldOctave);
+  resolveSingleHandWholeChords(scratchLeftRaw, outLeft, allowHeldOctave, pedalCovers);
+  resolveSingleHandWholeChords(scratchRightRaw, outRight, allowHeldOctave, pedalCovers);
 }
 
 /** Backward-compatible single-hand wrapper around `resolvePhysicalTwoHandNotes`. */

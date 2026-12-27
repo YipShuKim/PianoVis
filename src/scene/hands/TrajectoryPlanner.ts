@@ -29,6 +29,7 @@ const PAUSE_TAU_SEC = 0.012;
 const PAUSE_SNAP_EPS = 1e-4;
 const SUSTAIN_LOCK_MIN_SEC = 0.25;
 const REATTACK_MAX_STEP_SEC = 0.45;
+export const REATTACK_MAX_GAP_SEC = 0.35;
 const IDLE_MIN_GAP_SEC = 0.52;
 const IDLE_SETTLE_SEC = 0.25;
 const IDLE_PREP_MAX_SEC = 0.20;
@@ -353,7 +354,7 @@ function isSameKeyReattackTransition(
   scratchReattackOut.isReattack = false;
   if (
     (nextPose.beat - pose.beat) * secPerBeat > Math.max(REATTACK_MAX_STEP_SEC, 0.52) ||
-    (nextPose.beat - activeEnd) * secPerBeat > 0.35 ||
+    (nextPose.beat - activeEnd) * secPerBeat > REATTACK_MAX_GAP_SEC ||
     pose.notes.length === 0 ||
     pose.notes.length !== nextPose.notes.length
   ) {

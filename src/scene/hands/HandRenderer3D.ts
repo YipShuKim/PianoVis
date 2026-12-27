@@ -17,7 +17,7 @@ import {
   type PianoKeyboard3D,
 } from '../PianoKeyboard3D';
 import {
-  TrajectoryPlanner, getMaxOutwardPushForNotes, getMaxOutwardPushForRig,
+  REATTACK_MAX_GAP_SEC, TrajectoryPlanner, getMaxOutwardPushForNotes, getMaxOutwardPushForRig,
 } from './TrajectoryPlanner';
 import {
   ACTIVE_DEEP_CLIP_TOLERANCE, ACTIVE_MAX_SPLAY_RAD, ACTIVE_TIP_Y_PAD,
@@ -2230,6 +2230,7 @@ export class HandRenderer3D {
       [Math.max(c2.lastJ0World.y + 0.34, c2.lastJ1World.y + 0.28, c1.lastJ0World.y + 0.44), highR, false],
       [c1.lastJ0World.y + straightR * 0.695, straightR, false],
       [WHITE_KEY_TOP_Y + 0.13, straightR, false],
+      [WHITE_KEY_TOP_Y + FINGER_TIP_SKIN_RADIUS[1] + IDLE_HOVER_MARGIN, lowR, false],
     ];
     outerThumb: for (const [py, pr, pocket] of poses) {
       for (const cx of candXs) {
@@ -2424,6 +2425,7 @@ export class HandRenderer3D {
     const beatJump = rig.hand === 'left' ? this.leftBeatJump : this.rightBeatJump;
     const isPaused = !snapshot.isPlaying, PAUSE_TAU = 0.012, PAUSE_SNAP = 1e-4;
     const secondsToAttack = upcoming ? Math.max(0, upcoming.beat - snapshot.currentBeat) * 60 / Math.max(20, snapshot.effectiveBpm) : Infinity;
+    const maxReattackGap = REATTACK_MAX_GAP_SEC * (this.trajectoryPlan?.bpm ?? snapshot.effectiveBpm) / 60;
 
     this.refineActivePalmForSplayCones(rig);
     let { spreadX, scaleX, invScaleX } = this.syncPalmTransform(rig, true);
@@ -2540,7 +2542,9 @@ export class HandRenderer3D {
         }
 
         const currPose = rig.poses[rig.poseIndex];
-        const prevRe = upcomingNote && upcoming && currPose?.notes.find((n) => n.midi === upcomingNote.midi && n.id !== upcomingNote.id && n.release < upcoming.beat - 1e-6);
+        const prevRe = upcomingNote && upcoming && currPose?.notes.find((n) =>
+          n.midi === upcomingNote.midi && n.id !== upcomingNote.id && n.release < upcoming.beat - 1e-6 &&
+          upcoming.beat - n.release <= maxReattackGap);
         if (prevRe && upcomingNote && upcoming && snapshot.currentBeat >= prevRe.release - 1e-6) {
           chain.isReattacking = true;
           const phase = THREE.MathUtils.clamp((snapshot.currentBeat - prevRe.release) / Math.max(1e-4, upcoming.beat - prevRe.release), 0, 1);

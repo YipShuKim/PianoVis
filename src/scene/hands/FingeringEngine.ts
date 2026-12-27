@@ -451,8 +451,10 @@ function phraseFingers(poses: HandPose[], attackIndex: number[], sign: number, b
       else suggest(i, f0 === 5 && (f1 === 3 || f1 === 4) && f2 === 2 && f3 === 1 ? [f0, f1, f2, f3] : [5, g0 <= 3 ? 4 : 3, 2, 1]);
       i += 3; continue;
     }
+    // A turn reached mid-scale must leave room for the preceding steps.
     if (
       i + 7 < poses.length && inRange(g0, 1, 4) && inRange(g1, 1, 4) && inRange(g2, 1, 4) && inRange(dir * step(i + 3), 1, 4) &&
+      !(i > 0 && fast(i - 1) && inRange(dir * step(i - 1), 1, 2) && g0 <= 2 && g1 <= 2 && g2 <= 2) &&
       pitch(i + 5) === pitch(i + 3) && pitch(i + 6) === pitch(i + 2) && pitch(i + 7) === pitch(i + 1) &&
       fast(i + 3) && fast(i + 4) && fast(i + 5) && fast(i + 6) && dir * (pitch(i + 4) - n.midi) <= 10 &&
       !midiIsBlack(attacks[outward ? i : i + 4]!.midi)
@@ -758,7 +760,13 @@ export function planTransfers(poses: HandPose[], sign: number, song: PlanSongLik
       );
       if (lift > 0) {
         const contact = concertFingering && next.beat - pose.beat <= 0.061 ? Math.min((next.beat - pose.beat) / 2, effBpm / 3600) : 0;
-        n.release = Math.min(n.release, Math.max(pose.beat + contact, next.beat - pose.travel * lift));
+        // A pedal taking over a sustained key may start during the wrist move.
+        const pedalHold = pedalEvents[pedal];
+        const catchBeat = !dest && next.notes.length === 1 && Math.abs(n.midi - next.notes[0].midi) <= 12 &&
+          n.startBeat + n.durationBeats > next.beat + BEAT_EPS && n.release === next.beat &&
+          pedalHold?.startBeat <= next.beat && pedalHold.endBeat > next.beat
+          ? pedalHold.startBeat : -Infinity;
+        n.release = Math.min(n.release, Math.max(pose.beat + contact, catchBeat, next.beat - pose.travel * lift));
       }
     }
   }
@@ -1870,6 +1878,9 @@ export function planFingersForRig(
     const unitPose = pose.spread * WHITE_KEY_PITCH;
     const tightRollLeapPen = trimmedRollPose[pi] === 1 && absJump >= 5 ? 1400 : 380;
     const fastSameKeyCheck = !hasAnySameKey && (from < 0 || to < 0);
+    const inwardScale = nLen === 1 && prev?.notes.length === 1 && jump < 0 && absJump <= 2 &&
+      pi > 1 && !notes[0].finger && !_hintBuf[0] && dtPose <= 0.65 && prev.beat - poses[pi - 2].beat <= 0.65 &&
+      poses[pi - 2].notes.length === 1 && inRange((poses[pi - 2].notes[0].midi - prev.notes[0].midi) * rig.sign, 1, 2);
 
     for (let ci = 0; ci < candidateList.length; ci++) {
       const fingers = candidateList[ci];
@@ -2027,7 +2038,10 @@ export function planFingersForRig(
             if (mRelOkSingle) {
               const fPair = fj0 * 6 + fPrev;
               legato =
-                (thumbCrossOkSingle && ((jump > 0 && fj0 === 1 && (fPrev === 3 || fPrev === 4)) || (jump < 0 && fPrev === 1 && (fj0 === 3 || fj0 === 4 || (absJump <= 4 && fj0 === 2))))) ||
+                (thumbCrossOkSingle && (
+                  (jump > 0 && fj0 === 1 && (fPrev === 3 || fPrev === 4)) ||
+                  (jump < 0 && fPrev === 1 && (fj0 === 3 || fj0 === 4 || (absJump <= 4 && fj0 === 2 && !inwardScale)))
+                )) ||
                 (_fingerOrderSign[fPair] === midiOrderReqSingle && gapSingle <= _reachDiffMax[fPair] && gapSingle >= _reachDiffMin[fPair]);
             }
             if (!legato) penalty += 8;

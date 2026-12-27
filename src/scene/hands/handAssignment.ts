@@ -89,6 +89,17 @@ export function buildTwoHandPosesForSong(
     for (const n of list) if (n.hand !== hand) { rescuedHandById.set(n.id, hand); reassignedById.set(n.id, hand); }
   };
 
+  const pedalCovers = (held: NoteEvent) => {
+    const lift = pedals[pedalCursor].endBeat;
+    if (held.startBeat + held.durationBeats <= lift + BEAT_EPS) return true;
+    // A re-strike or a leap beyond an octave forces this finger off before the lift.
+    for (let j = cursor; j < notes.length && notes[j].startBeat < lift - BEAT_EPS; j++) {
+      const n = notes[j];
+      if (n.hand === held.hand && (n.midi === held.midi || Math.abs(n.midi - held.midi) > 12)) return true;
+    }
+    return false;
+  };
+
   // A key between two strikes by the opposite hand may be an inner
   // voice. Keep it there if switching hands would cross the chord or
   // displace a sustained voice. Only borrow an entirely free hand.
@@ -138,7 +149,7 @@ export function buildTwoHandPosesForSong(
     if (beat - lastBeat <= BEAT_EPS) continue;
     lastBeat = beat;
     while (pedalCursor < pedals.length && pedals[pedalCursor].endBeat <= beat) pedalCursor++;
-    const pedalActive = pedalCursor < pedals.length && pedals[pedalCursor].startBeat <= beat;
+    const pedal = pedals[pedalCursor]?.startBeat <= beat ? pedalCovers : false;
     const first = cursor;
     while (cursor < notes.length && notes[cursor].startBeat <= beat + BEAT_EPS) active.push(notes[cursor++]);
     for (let i = active.length - 1; i >= 0; i--) {
@@ -148,9 +159,9 @@ export function buildTwoHandPosesForSong(
     if (mode === 'both' && rescuedHandById.size > 0) {
       effectiveActive.length = 0;
       for (const n of active) { const ov = rescuedHandById.get(n.id); effectiveActive.push(ov && ov !== n.hand ? { ...n, hand: ov } : n); }
-      resolvePhysicalTwoHandNotes(effectiveActive, resolvedLeft, resolvedRight, pedalActive);
+      resolvePhysicalTwoHandNotes(effectiveActive, resolvedLeft, resolvedRight, pedal);
     } else {
-      resolvePhysicalTwoHandNotes(active, resolvedLeft, resolvedRight, pedalActive);
+      resolvePhysicalTwoHandNotes(active, resolvedLeft, resolvedRight, pedal);
       if (mode === 'left') resolvedRight.length = 0;
       else if (mode === 'right') resolvedLeft.length = 0;
     }

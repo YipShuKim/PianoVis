@@ -30,7 +30,7 @@ import { convertStandardToBrightPhong } from '../shared/brightPhongMaterial';
 export { evaluatePedalKinematics, type DrumFeetState };
 
 // Ready Player Me adult height is ~1.83 m; scale 0.94 -> ~1.72 m
-const DRUMMER_MODEL_SCALE = 0.94;
+export const DRUMMER_MODEL_SCALE = 0.94;
 const PEDALS_TRANSLUCENT_OPACITY = 0.36;
 const _tmpScaleOne = new THREE.Vector3(1, 1, 1);
 
@@ -117,13 +117,13 @@ export function buildStickInHandMatrix(isLeft: boolean, modelScale = DRUMMER_MOD
   return mat;
 }
 // Hips sit slightly above throne cushion so thighs slope downward ~5-10 deg naturally
-const DRUMMER_HIP_OFFSET_Y = 0.105;
+export const DRUMMER_HIP_OFFSET_Y = 0.105;
 
 // Exact footwear & segment dimensions measured from readyplayer.me.glb at scale 0.94
 const ANKLE_ABOVE_SOLE_M = (0.1264 + 0.0008) * DRUMMER_MODEL_SCALE; // 0.1196 m
 const ANKLE_TO_BALL_M = (0.0808 + 0.0418) * DRUMMER_MODEL_SCALE; // 0.1152 m
 
-interface BindAlignedJoint {
+export interface BindAlignedJoint {
   node: THREE.Object3D;
   /** Transforms a desired world orthonormal basis (targetDir, targetHint) into the joint's world quaternion. */
   bindCorrection: THREE.Quaternion;
@@ -138,7 +138,7 @@ interface FingerJoint {
   thumb?: boolean;
 }
 
-interface DrummerRig {
+export interface DrummerRig {
   hips: THREE.Object3D;
   spine: BindAlignedJoint;
   spine1: BindAlignedJoint;
@@ -172,6 +172,21 @@ interface DrummerRig {
 
   leftFingers: FingerJoint[];
   rightFingers: FingerJoint[];
+}
+
+export interface DrummerPostureSolveMetrics {
+  leanRad: number;
+  torsoTwistRad: number;
+  leftShoulderProtractRad: number;
+  rightShoulderProtractRad: number;
+  leftShoulderElevRad: number;
+  rightShoulderElevRad: number;
+  leftRawReachM: number;
+  rightRawReachM: number;
+  leftMaxReachM: number;
+  rightMaxReachM: number;
+  leftReachClamped: boolean;
+  rightReachClamped: boolean;
 }
 
 export interface DrummerPostureMetrics {
@@ -323,6 +338,543 @@ function computeTwoBoneMidPos(
     .addScaledVector(_polePerp, len1 * sinA);
 }
 
+export function computeDrummerTorsoAndShoulderPose(params: {
+  hipBase: THREE.Vector3;
+  leftHandTargetPos: THREE.Vector3;
+  rightHandTargetPos: THREE.Vector3;
+  leftArmLift01: number;
+  rightArmLift01: number;
+  armTotalLen: number;
+  currentBeat: number;
+  isPlaying: boolean;
+}): {
+  swayX: number;
+  bobY: number;
+  leanRad: number;
+  torsoTwist: number;
+  headNod: number;
+  leftProt: number;
+  leftElev: number;
+  rightProt: number;
+  rightElev: number;
+} {
+  const {
+    hipBase,
+    leftHandTargetPos,
+    rightHandTargetPos,
+    leftArmLift01,
+    rightArmLift01,
+    armTotalLen,
+    currentBeat,
+    isPlaying,
+  } = params;
+
+  const swayPhase = isPlaying ? currentBeat * Math.PI : 0;
+  const bobY = isPlaying ? Math.sin(swayPhase * 2) * 0.002 : 0;
+  const swayX = isPlaying ? Math.sin(swayPhase * 0.5) * 0.005 : 0;
+
+  // Approximate neutral seated shoulder centers (at scale 0.94 on drummer.glb)
+  const shY = hipBase.y + 0.455;
+  const shZ = hipBase.z + 0.004;
+  const leftDist = Math.hypot(
+    leftHandTargetPos.x - (hipBase.x - 0.156),
+    leftHandTargetPos.y - shY,
+    leftHandTargetPos.z - shZ,
+  );
+  const rightDist = Math.hypot(
+    rightHandTargetPos.x - (hipBase.x + 0.156),
+    rightHandTargetPos.y - shY,
+    rightHandTargetPos.z - shZ,
+  );
+
+  // Reach demand activates smoothly well before full extension so elbows stay naturally bent
+  const comfortStart = armTotalLen * 0.72;
+  const comfortFull = armTotalLen * 1.06;
+  const lReach = THREE.MathUtils.clamp((leftDist - comfortStart) / (comfortFull - comfortStart), 0, 1);
+  const rReach = THREE.MathUtils.clamp((rightDist - comfortStart) / (comfortFull - comfortStart), 0, 1);
+
+  // Also capture forward target Z extension for overhead cymbals (even when hand is near shoulder height)
+  const lFwdExtra = THREE.MathUtils.clamp((shZ - leftHandTargetPos.z - 0.34) / 0.24, 0, 1);
+  const rFwdExtra = THREE.MathUtils.clamp((shZ - rightHandTargetPos.z - 0.34) / 0.24, 0, 1);
+
+  const lDemand = Math.max(lReach, lFwdExtra);
+  const rDemand = Math.max(rReach, rFwdExtra);
+  const maxDemand = Math.max(lDemand, rDemand);
+
+  // Natural forward lean toward kit (0.14 rad relaxed base up to ~0.34 rad on far cymbal reaches)
+  const leanBase = isPlaying ? 0.14 + Math.sin(swayPhase) * 0.012 : 0.12;
+  const leanRad = leanBase + maxDemand * 0.19;
+
+  // In this GLB rig (model rotated PI around Y):
+  //   +Y spine twist moves RIGHT arm forward (-Z) and LEFT arm back (+Z).
+  //   -Y spine twist moves LEFT arm forward (-Z) and RIGHT arm back (+Z).
+  // So positive (rDemand - lDemand) twists the torso to bring the reaching shoulder forward!
+  const crossAssistR = THREE.MathUtils.clamp((0.06 - rightHandTargetPos.x) * 0.35, 0, 0.10);
+  const crossAssistL = THREE.MathUtils.clamp((leftHandTargetPos.x + 0.06) * 0.35, 0, 0.10);
+  const torsoTwist = THREE.MathUtils.clamp(
+    (rDemand - lDemand) * 0.21 + (crossAssistR - crossAssistL),
+    -0.22,
+    0.22,
+  );
+
+  // Clavicle/shoulder protraction & subtle elevation coupled to BOTH reach demand and dynamic lift
+  const lLift = isPlaying ? leftArmLift01 : 0;
+  const rLift = isPlaying ? rightArmLift01 : 0;
+  const lEng = lLift * lLift;
+  const rEng = rLift * rLift;
+  const lHeightElev = THREE.MathUtils.clamp((leftHandTargetPos.y - (shY - 0.14)) / 0.28, 0, 1);
+  const rHeightElev = THREE.MathUtils.clamp((rightHandTargetPos.y - (shY - 0.14)) / 0.28, 0, 1);
+
+  const leftProt = 0.05 + lDemand * 0.25 + lEng * 0.04;
+  const rightProt = 0.05 + rDemand * 0.25 + rEng * 0.04;
+  const leftElev = lDemand * 0.12 + lHeightElev * 0.06 + lEng * 0.05;
+  const rightElev = rDemand * 0.12 + rHeightElev * 0.06 + rEng * 0.05;
+
+  const headNod = isPlaying ? Math.sin(swayPhase * 2 - 0.4) * 0.022 : 0;
+  return {
+    swayX,
+    bobY,
+    leanRad,
+    torsoTwist,
+    headNod,
+    leftProt,
+    leftElev,
+    rightProt,
+    rightElev,
+  };
+}
+
+export function buildDrummerRigFromRoot(
+  root: THREE.Object3D,
+  hipGroup: THREE.Group,
+  hipWorldBase: THREE.Vector3,
+): DrummerRig {
+  const boneMap = new Map<string, THREE.Object3D>();
+  root.traverse((node) => {
+    if (node.name) boneMap.set(node.name, node);
+  });
+  const lookup = (name: string): THREE.Object3D | undefined =>
+    boneMap.get(name) ?? boneMap.get(`mixamorig${name}`) ?? boneMap.get(`mixamorig:${name}`);
+  const get = (name: string): THREE.Object3D => {
+    const b = lookup(name);
+    if (!b) throw new Error(`Missing drummer joint: ${name}`);
+    return b;
+  };
+
+  hipGroup.position.copy(hipWorldBase);
+  const hips = get('Hips');
+  hips.position.set(0, 0, 0);
+  hipGroup.updateMatrixWorld(true);
+
+  const distBetween = (a: THREE.Object3D, b: THREE.Object3D): number => {
+    const pA = new THREE.Vector3();
+    const pB = new THREE.Vector3();
+    a.getWorldPosition(pA);
+    b.getWorldPosition(pB);
+    return pA.distanceTo(pB);
+  };
+
+  const leftArmNode = get('LeftArm');
+  const leftForeNode = get('LeftForeArm');
+  const leftHandNode = get('LeftHand');
+  const leftMid1Node = get('LeftHandMiddle1');
+  const leftIdx1Node = get('LeftHandIndex1');
+  const leftPnk1Node = get('LeftHandPinky1');
+
+  const rightArmNode = get('RightArm');
+  const rightForeNode = get('RightForeArm');
+  const rightHandNode = get('RightHand');
+  const rightMid1Node = get('RightHandMiddle1');
+  const rightIdx1Node = get('RightHandIndex1');
+  const rightPnk1Node = get('RightHandPinky1');
+
+  const leftUpLegNode = get('LeftUpLeg');
+  const leftLegNode = get('LeftLeg');
+  const leftFootNode = get('LeftFoot');
+  const leftToeNode = get('LeftToeBase');
+
+  const rightUpLegNode = get('RightUpLeg');
+  const rightLegNode = get('RightLeg');
+  const rightFootNode = get('RightFoot');
+  const rightToeNode = get('RightToeBase');
+
+  const computeHandBackHint = (
+    hand: THREE.Object3D,
+    idx: THREE.Object3D,
+    pnk: THREE.Object3D,
+    isLeft: boolean,
+  ): THREE.Vector3 => {
+    const pH = new THREE.Vector3();
+    const pI = new THREE.Vector3();
+    const pP = new THREE.Vector3();
+    hand.getWorldPosition(pH);
+    idx.getWorldPosition(pI);
+    pnk.getWorldPosition(pP);
+    const vI = pI.sub(pH).normalize();
+    const vP = pP.sub(pH).normalize();
+    const n = isLeft ? vI.cross(vP) : vP.cross(vI);
+    return n.lengthSq() > 1e-6 ? n.normalize() : new THREE.Vector3(0, 1, 0);
+  };
+
+  const leftBackHint = computeHandBackHint(leftHandNode, leftIdx1Node, leftPnk1Node, true);
+  const rightBackHint = computeHandBackHint(rightHandNode, rightIdx1Node, rightPnk1Node, false);
+
+  const footBindFwd = new THREE.Vector3(0, 0, -1);
+  const fwdUp = new THREE.Vector3(0, 1, 0);
+  const legBindHint = new THREE.Vector3(0, 0, -1);
+  const armBindHint = new THREE.Vector3(0, 0, -1);
+
+  const collectFingers = (side: 'Left' | 'Right'): FingerJoint[] => {
+    const defs: Array<{ key: string; curlRad: number; thumb?: boolean }> = [
+      { key: `${side}HandThumb1`, curlRad: 0.34, thumb: true },
+      { key: `${side}HandThumb2`, curlRad: 0.42, thumb: true },
+      { key: `${side}HandIndex1`, curlRad: 1.02 },
+      { key: `${side}HandIndex2`, curlRad: 1.12 },
+      { key: `${side}HandIndex3`, curlRad: 0.65 },
+      { key: `${side}HandMiddle1`, curlRad: 1.16 },
+      { key: `${side}HandMiddle2`, curlRad: 1.24 },
+      { key: `${side}HandMiddle3`, curlRad: 0.72 },
+      { key: `${side}HandRing1`, curlRad: 1.20 },
+      { key: `${side}HandRing2`, curlRad: 1.26 },
+      { key: `${side}HandRing3`, curlRad: 0.75 },
+      { key: `${side}HandPinky1`, curlRad: 1.22 },
+      { key: `${side}HandPinky2`, curlRad: 1.28 },
+      { key: `${side}HandPinky3`, curlRad: 0.78 },
+    ];
+    const out: FingerJoint[] = [];
+    for (const d of defs) {
+      const node = lookup(d.key);
+      if (node) {
+        out.push({
+          node,
+          bindLocalQuat: node.quaternion.clone(),
+          curlRad: d.curlRad,
+          thumb: d.thumb,
+        });
+      }
+    }
+    return out;
+  };
+
+  return {
+    hips,
+    spine: captureBindJoint(get('Spine'), get('Spine1'), legBindHint),
+    spine1: captureBindJoint(get('Spine1'), get('Spine2'), legBindHint),
+    spine2: captureBindJoint(get('Spine2'), get('Neck'), legBindHint),
+    neck: captureBindJoint(get('Neck'), get('Head'), legBindHint),
+    head: captureBindJoint(get('Head'), lookup('HeadTop_End') ?? null, legBindHint),
+    headTop: lookup('HeadTop_End') ?? null,
+    leftShoulder: captureBindJoint(get('LeftShoulder'), leftArmNode, fwdUp),
+    rightShoulder: captureBindJoint(get('RightShoulder'), rightArmNode, fwdUp),
+
+    leftArm: captureBindJoint(leftArmNode, leftForeNode, armBindHint),
+    leftForeArm: captureBindJoint(leftForeNode, leftHandNode, armBindHint),
+    leftHand: captureBindJoint(leftHandNode, leftMid1Node, leftBackHint),
+
+    rightArm: captureBindJoint(rightArmNode, rightForeNode, armBindHint),
+    rightForeArm: captureBindJoint(rightForeNode, rightHandNode, armBindHint),
+    rightHand: captureBindJoint(rightHandNode, rightMid1Node, rightBackHint),
+
+    leftUpLeg: captureBindJoint(leftUpLegNode, leftLegNode, legBindHint),
+    leftLeg: captureBindJoint(leftLegNode, leftFootNode, legBindHint),
+    leftFoot: captureBindJoint(leftFootNode, leftToeNode, fwdUp, footBindFwd),
+    leftToeBase: captureBindJoint(leftToeNode, lookup('LeftToe_End') ?? null, fwdUp, footBindFwd),
+
+    rightUpLeg: captureBindJoint(rightUpLegNode, rightLegNode, legBindHint),
+    rightLeg: captureBindJoint(rightLegNode, rightFootNode, legBindHint),
+    rightFoot: captureBindJoint(rightFootNode, rightToeNode, fwdUp, footBindFwd),
+    rightToeBase: captureBindJoint(rightToeNode, lookup('RightToe_End') ?? null, fwdUp, footBindFwd),
+
+    armLenUpper: distBetween(leftArmNode, leftForeNode),
+    armLenFore: distBetween(leftForeNode, leftHandNode),
+    legLenThigh: distBetween(leftUpLegNode, leftLegNode),
+    legLenShin: distBetween(leftLegNode, leftFootNode),
+
+    leftFingers: collectFingers('Left'),
+    rightFingers: collectFingers('Right'),
+  };
+}
+
+const _solveStickMat = new THREE.Matrix4();
+const _solveHandMat = new THREE.Matrix4();
+const _solveHandPosL = new THREE.Vector3();
+const _solveHandQuatL = new THREE.Quaternion();
+const _solveHandPosR = new THREE.Vector3();
+const _solveHandQuatR = new THREE.Quaternion();
+const _solveHandScale = new THREE.Vector3();
+const _solveParentQuat = new THREE.Quaternion();
+
+/**
+ * Shared full-body seated drummer posture + two-bone leg/arm IK solver.
+ * Used identically by runtime `DrumDrummer3D.update()` and `scripts/audit_drum_kinematics.mjs`.
+ */
+export function solveDrummerPoseAndIK(params: {
+  hipGroup: THREE.Group;
+  rig: DrummerRig;
+  hipWorldBase: THREE.Vector3;
+  sticks: DrumStickKinematics;
+  stickInHandLeft: THREE.Matrix4;
+  stickInHandRight: THREE.Matrix4;
+  handInStickLeft: THREE.Matrix4;
+  handInStickRight: THREE.Matrix4;
+  kickBallWorld: THREE.Vector3;
+  kickPedalPitch: number;
+  rightHeelLiftM: number;
+  hihatBallWorld: THREE.Vector3;
+  hihatPedalPitch: number;
+  hihatPedalYaw: number;
+  currentBeat: number;
+  isPlaying: boolean;
+  outBoundLeft: { pos: THREE.Vector3; quat: THREE.Quaternion };
+  outBoundRight: { pos: THREE.Vector3; quat: THREE.Quaternion };
+}): DrummerPostureSolveMetrics {
+  const {
+    hipGroup,
+    rig: r,
+    hipWorldBase,
+    sticks,
+    stickInHandLeft,
+    stickInHandRight,
+    handInStickLeft,
+    handInStickRight,
+    kickBallWorld,
+    kickPedalPitch,
+    rightHeelLiftM,
+    hihatBallWorld,
+    hihatPedalPitch,
+    hihatPedalYaw,
+    currentBeat,
+    isPlaying,
+    outBoundLeft,
+    outBoundRight,
+  } = params;
+
+  // 1. Pre-compute exact target hand world transforms (T_hand = T_stick * inv(T_stick_in_hand))
+  _solveStickMat.compose(sticks.left.fulcrumPos, sticks.left.fulcrumQuat, _tmpScaleOne);
+  _solveHandMat.multiplyMatrices(_solveStickMat, handInStickLeft);
+  _solveHandMat.decompose(_solveHandPosL, _solveHandQuatL, _solveHandScale);
+
+  _solveStickMat.compose(sticks.right.fulcrumPos, sticks.right.fulcrumQuat, _tmpScaleOne);
+  _solveHandMat.multiplyMatrices(_solveStickMat, handInStickRight);
+  _solveHandMat.decompose(_solveHandPosR, _solveHandQuatR, _solveHandScale);
+
+  // 2. Smoothly allocate forward lean, torso twist, and clavicle/shoulder protraction
+  const p = computeDrummerTorsoAndShoulderPose({
+    hipBase: hipWorldBase,
+    leftHandTargetPos: _solveHandPosL,
+    rightHandTargetPos: _solveHandPosR,
+    leftArmLift01: sticks.left.armLift01 ?? 0,
+    rightArmLift01: sticks.right.armLift01 ?? 0,
+    armTotalLen: r.armLenUpper + r.armLenFore,
+    currentBeat,
+    isPlaying,
+  });
+
+  hipGroup.position.set(hipWorldBase.x + p.swayX, hipWorldBase.y + p.bobY, hipWorldBase.z);
+  r.hips.position.set(0, 0, 0);
+  r.hips.quaternion.identity();
+
+  applyWorldDeltaFromBind(r.spine, _euler.set(p.leanRad * 0.42, p.torsoTwist * 0.35, 0, 'YXZ'));
+  applyWorldDeltaFromBind(r.spine1, _euler.set(p.leanRad * 0.34, p.torsoTwist * 0.35, 0, 'YXZ'));
+  applyWorldDeltaFromBind(r.spine2, _euler.set(p.leanRad * 0.24, p.torsoTwist * 0.30, 0, 'YXZ'));
+  applyWorldDeltaFromBind(r.neck, _euler.set(-p.leanRad * 0.56 + p.headNod * 0.45, -p.torsoTwist * 0.45, 0, 'YXZ'));
+  applyWorldDeltaFromBind(r.head, _euler.set(-p.leanRad * 0.20 + p.headNod * 0.55, -p.torsoTwist * 0.20, 0, 'YXZ'));
+  hipGroup.updateMatrixWorld(true);
+
+  applyWorldDeltaFromBind(
+    r.leftShoulder,
+    _euler.set(0.03, -p.leftProt, p.leftElev, 'YXZ'),
+  );
+  applyWorldDeltaFromBind(
+    r.rightShoulder,
+    _euler.set(0.03, p.rightProt, -p.rightElev, 'YXZ'),
+  );
+  hipGroup.updateMatrixWorld(true);
+
+  // 3. Solve legs (flanking snare cleanly with zero thigh-to-shell collision)
+  const solveSingleLeg = (
+    upLeg: BindAlignedJoint,
+    knee: BindAlignedJoint,
+    foot: BindAlignedJoint,
+    toeBase: BindAlignedJoint,
+    lenThigh: number,
+    lenShin: number,
+    ballSurfaceWorld: THREE.Vector3,
+    pedalYaw: number,
+    pedalPitch: number,
+    heelLiftM: number,
+    isLeft: boolean,
+  ): void => {
+    _euler.set(pedalPitch, pedalYaw, 0, 'YXZ');
+    _pedalQuat.setFromEuler(_euler);
+    _pedalFwd.set(0, 0, -1).applyQuaternion(_pedalQuat).normalize();
+    _pedalNormal.set(0, 1, 0).applyQuaternion(_pedalQuat).normalize();
+
+    const heelPitchDelta =
+      heelLiftM > 0 ? Math.asin(THREE.MathUtils.clamp(heelLiftM / 0.145, 0, 0.24)) : 0;
+    const shoePitch = pedalPitch - heelPitchDelta;
+    _euler.set(shoePitch, pedalYaw, 0, 'YXZ');
+    const shoeQuat = new THREE.Quaternion().setFromEuler(_euler);
+    const shoeFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(shoeQuat).normalize();
+    const shoeNormal = new THREE.Vector3(0, 1, 0).applyQuaternion(shoeQuat).normalize();
+
+    _tmpA
+      .copy(ballSurfaceWorld)
+      .addScaledVector(shoeNormal, ANKLE_ABOVE_SOLE_M)
+      .addScaledVector(shoeFwd, -ANKLE_TO_BALL_M);
+
+    upLeg.node.getWorldPosition(_tmpB);
+    // Slightly wider natural V-spread flanks 14" snare shell & hoop cleanly
+    _tmpC.set(isLeft ? -0.50 : 0.42, 0.20, -0.86).normalize();
+    computeTwoBoneMidPos(_tmpB, _tmpA, lenThigh, lenShin, _tmpC, _midTarget, _clampedTarget);
+
+    _d1.subVectors(_midTarget, _tmpB).normalize();
+    applyAlignedDirection(upLeg, _d1, _tmpC);
+
+    knee.node.getWorldPosition(_tmpB);
+    _d2.subVectors(_tmpA, _tmpB).normalize();
+    applyAlignedDirection(knee, _d2, _tmpC);
+
+    applyAlignedDirection(foot, shoeFwd, shoeNormal);
+    applyAlignedDirection(toeBase, _pedalFwd, _pedalNormal);
+  };
+
+  solveSingleLeg(
+    r.rightUpLeg,
+    r.rightLeg,
+    r.rightFoot,
+    r.rightToeBase,
+    r.legLenThigh,
+    r.legLenShin,
+    kickBallWorld,
+    0,
+    kickPedalPitch,
+    rightHeelLiftM,
+    false,
+  );
+  solveSingleLeg(
+    r.leftUpLeg,
+    r.leftLeg,
+    r.leftFoot,
+    r.leftToeBase,
+    r.legLenThigh,
+    r.legLenShin,
+    hihatBallWorld,
+    hihatPedalYaw,
+    hihatPedalPitch,
+    0,
+    true,
+  );
+
+  // 4. Solve arms using pre-computed exact hand targets + dynamic elbow sweep
+  const solveSingleArm = (
+    arm: BindAlignedJoint,
+    foreArm: BindAlignedJoint,
+    hand: BindAlignedJoint,
+    targetHandPos: THREE.Vector3,
+    targetHandQuat: THREE.Quaternion,
+    fulcrumQuat: THREE.Quaternion,
+    isLeft: boolean,
+    liftEngage: number,
+  ): { rawDist: number; maxDist: number; clamped: boolean } => {
+    arm.node.getWorldPosition(_tmpB);
+    const rawDist = _tmpB.distanceTo(targetHandPos);
+    const maxDist = r.armLenUpper + r.armLenFore - 0.008;
+    const extFrac = THREE.MathUtils.clamp((rawDist / maxDist - 0.72) / 0.28, 0, 1);
+
+    const sideSign = isLeft ? -1 : 1;
+    // Keep elbows comfortably outside the ribcage (never tucked into the chest on floor tom or behind back on snare)
+    const baseOut = isLeft ? 0.52 : 0.56;
+    const poleX = sideSign * (baseOut + liftEngage * 0.20 + extFrac * 0.10);
+    const poleY = THREE.MathUtils.clamp(-0.84 + liftEngage * 0.30 + extFrac * 0.14, -0.88, -0.45);
+    const poleZ = THREE.MathUtils.lerp(-0.04, -0.10, extFrac);
+    const elbowPole = _d1.set(poleX, poleY, poleZ).normalize();
+
+    computeTwoBoneMidPos(
+      _tmpB,
+      targetHandPos,
+      r.armLenUpper,
+      r.armLenFore,
+      elbowPole,
+      _midTarget,
+      _clampedTarget,
+    );
+
+    _d2.subVectors(_midTarget, _tmpB).normalize();
+    applyAlignedDirection(arm, _d2, _worldUp);
+
+    foreArm.node.getWorldPosition(_tmpB);
+    _d2.subVectors(_clampedTarget, _tmpB).normalize();
+    _stickUp.set(0, 1, 0).applyQuaternion(fulcrumQuat).normalize();
+    applyAlignedDirection(foreArm, _d2, _stickUp);
+
+    if (hand.node.parent) {
+      hand.node.parent.updateMatrixWorld(true);
+      hand.node.parent.getWorldQuaternion(_solveParentQuat);
+      hand.node.quaternion.copy(_solveParentQuat).invert().multiply(targetHandQuat);
+    } else {
+      hand.node.quaternion.copy(targetHandQuat);
+    }
+    hand.node.updateMatrixWorld(true);
+
+    return { rawDist, maxDist, clamped: rawDist > maxDist };
+  };
+
+  const lLift = isPlaying ? (sticks.left.armLift01 ?? 0) : 0;
+  const rLift = isPlaying ? (sticks.right.armLift01 ?? 0) : 0;
+  const lIk = solveSingleArm(
+    r.leftArm,
+    r.leftForeArm,
+    r.leftHand,
+    _solveHandPosL,
+    _solveHandQuatL,
+    sticks.left.fulcrumQuat,
+    true,
+    lLift * lLift,
+  );
+  const rIk = solveSingleArm(
+    r.rightArm,
+    r.rightForeArm,
+    r.rightHand,
+    _solveHandPosR,
+    _solveHandQuatR,
+    sticks.right.fulcrumQuat,
+    false,
+    rLift * rLift,
+  );
+
+  hipGroup.updateMatrixWorld(true);
+
+  const writeBoundStick = (
+    handNode: THREE.Object3D,
+    stickInHand: THREE.Matrix4,
+    out: { pos: THREE.Vector3; quat: THREE.Quaternion },
+  ) => {
+    handNode.getWorldPosition(_solveHandPosL);
+    handNode.getWorldQuaternion(_solveHandQuatL);
+    _solveHandMat.compose(_solveHandPosL, _solveHandQuatL, _tmpScaleOne);
+    _solveStickMat.multiplyMatrices(_solveHandMat, stickInHand);
+    _solveStickMat.decompose(out.pos, out.quat, _solveHandScale);
+  };
+  writeBoundStick(r.leftHand.node, stickInHandLeft, outBoundLeft);
+  writeBoundStick(r.rightHand.node, stickInHandRight, outBoundRight);
+
+  return {
+    leanRad: p.leanRad,
+    torsoTwistRad: p.torsoTwist,
+    leftShoulderProtractRad: p.leftProt,
+    rightShoulderProtractRad: p.rightProt,
+    leftShoulderElevRad: p.leftElev,
+    rightShoulderElevRad: p.rightElev,
+    leftRawReachM: lIk.rawDist,
+    rightRawReachM: rIk.rawDist,
+    leftMaxReachM: lIk.maxDist,
+    rightMaxReachM: rIk.maxDist,
+    leftReachClamped: lIk.clamped,
+    rightReachClamped: rIk.clamped,
+  };
+}
+
 /**
  * Full seated realistic 3D drummer powered by `readyplayer.me.glb` (MIT license, Three.js examples).
  * Uses bind-pose orthonormal basis alignment so every limb rotates cleanly from its true A-pose
@@ -359,12 +911,6 @@ export class DrumDrummer3D {
   private disposed = false;
   private loaded = false;
   private translucentForPedals = false;
-  private readonly tmpStickMat = new THREE.Matrix4();
-  private readonly tmpHandMat = new THREE.Matrix4();
-  private readonly tmpHandPos = new THREE.Vector3();
-  private readonly tmpHandQuat = new THREE.Quaternion();
-  private readonly tmpHandScale = new THREE.Vector3();
-  private readonly tmpParentQuat = new THREE.Quaternion();
 
   private kickBeats: number[] = [];
   private kickVels: number[] = [];
@@ -566,190 +1112,10 @@ export class DrumDrummer3D {
 
       const lookup = (name: string): THREE.Object3D | undefined =>
         boneMap.get(name) ?? boneMap.get(`mixamorig${name}`) ?? boneMap.get(`mixamorig:${name}`);
-      const get = (name: string): THREE.Object3D => {
-        const b = lookup(name);
-        if (!b) throw new Error(`Missing drummer joint: ${name}`);
-        return b;
-      };
 
       // Attach to scene root BEFORE measuring bind-pose world matrices so rotation.y=PI & scale are baked in!
       this.modelRoot.add(instance);
-      this.group.position.copy(this.hipWorldBase);
-      const hips = get('Hips');
-      const hipsBindPos = hips.position.clone();
-      hips.position.set(0, 0, 0);
-      this.group.updateMatrixWorld(true);
-
-      // Measure real bind-pose world segment lengths
-      const distBetween = (a: THREE.Object3D, b: THREE.Object3D): number => {
-        const pA = new THREE.Vector3();
-        const pB = new THREE.Vector3();
-        a.getWorldPosition(pA);
-        b.getWorldPosition(pB);
-        return pA.distanceTo(pB);
-      };
-
-      const leftArmNode = get('LeftArm');
-      const leftForeNode = get('LeftForeArm');
-      const leftHandNode = get('LeftHand');
-      const leftMid1Node = get('LeftHandMiddle1');
-      const leftIdx1Node = get('LeftHandIndex1');
-      const leftPnk1Node = get('LeftHandPinky1');
-
-      const rightArmNode = get('RightArm');
-      const rightForeNode = get('RightForeArm');
-      const rightHandNode = get('RightHand');
-      const rightMid1Node = get('RightHandMiddle1');
-      const rightIdx1Node = get('RightHandIndex1');
-      const rightPnk1Node = get('RightHandPinky1');
-
-      const leftUpLegNode = get('LeftUpLeg');
-      const leftLegNode = get('LeftLeg');
-      const leftFootNode = get('LeftFoot');
-      const leftToeNode = get('LeftToeBase');
-
-      const rightUpLegNode = get('RightUpLeg');
-      const rightLegNode = get('RightLeg');
-      const rightFootNode = get('RightFoot');
-      const rightToeNode = get('RightToeBase');
-
-      // Compute exact bind-pose palm-normal hints (pointing OUT of back of hand)
-      const computeHandBackHint = (
-        hand: THREE.Object3D,
-        idx: THREE.Object3D,
-        pnk: THREE.Object3D,
-        isLeft: boolean,
-      ): THREE.Vector3 => {
-        const pH = new THREE.Vector3();
-        const pI = new THREE.Vector3();
-        const pP = new THREE.Vector3();
-        hand.getWorldPosition(pH);
-        idx.getWorldPosition(pI);
-        pnk.getWorldPosition(pP);
-        const vI = pI.sub(pH).normalize();
-        const vP = pP.sub(pH).normalize();
-        const n = isLeft ? vI.cross(vP) : vP.cross(vI);
-        return n.lengthSq() > 1e-6 ? n.normalize() : new THREE.Vector3(0, 1, 0);
-      };
-
-      const leftBackHint = computeHandBackHint(leftHandNode, leftIdx1Node, leftPnk1Node, true);
-      const rightBackHint = computeHandBackHint(rightHandNode, rightIdx1Node, rightPnk1Node, false);
-
-      // Compute exact foot sole horizontal forward vectors in world space (model rotated PI -> -Z forward!)
-      const footBindFwd = new THREE.Vector3(0, 0, -1);
-      const fwdUp = new THREE.Vector3(0, 1, 0);
-      const legBindHint = new THREE.Vector3(0, 0, -1);
-      const armBindHint = new THREE.Vector3(0, 0, -1);
-
-      // Capture finger joints relative to bind pose
-      const collectFingers = (side: 'Left' | 'Right'): FingerJoint[] => {
-        const defs: Array<{ key: string; curlRad: number; thumb?: boolean }> = [
-          { key: `${side}HandThumb1`, curlRad: 0.34, thumb: true },
-          { key: `${side}HandThumb2`, curlRad: 0.42, thumb: true },
-          { key: `${side}HandIndex1`, curlRad: 1.02 },
-          { key: `${side}HandIndex2`, curlRad: 1.12 },
-          { key: `${side}HandIndex3`, curlRad: 0.65 },
-          { key: `${side}HandMiddle1`, curlRad: 1.16 },
-          { key: `${side}HandMiddle2`, curlRad: 1.24 },
-          { key: `${side}HandMiddle3`, curlRad: 0.72 },
-          { key: `${side}HandRing1`, curlRad: 1.20 },
-          { key: `${side}HandRing2`, curlRad: 1.26 },
-          { key: `${side}HandRing3`, curlRad: 0.75 },
-          { key: `${side}HandPinky1`, curlRad: 1.22 },
-          { key: `${side}HandPinky2`, curlRad: 1.28 },
-          { key: `${side}HandPinky3`, curlRad: 0.78 },
-        ];
-        const out: FingerJoint[] = [];
-        for (const d of defs) {
-          const node = lookup(d.key);
-          if (node) {
-            out.push({
-              node,
-              bindLocalQuat: node.quaternion.clone(),
-              curlRad: d.curlRad,
-              thumb: d.thumb,
-            });
-          }
-        }
-        return out;
-      };
-
-      const leftFingers = collectFingers('Left');
-      const rightFingers = collectFingers('Right');
-
-      // Curl fingers cleanly INTO the palm (opposite of back-of-hand normal) using bind-pose world delta!
-      const curlHandTowardPalm = (
-        handNode: THREE.Object3D,
-        midNode: THREE.Object3D,
-        backNormal: THREE.Vector3,
-        fingers: FingerJoint[],
-        isLeft: boolean,
-      ): void => {
-        const pH = new THREE.Vector3();
-        const pM = new THREE.Vector3();
-        handNode.getWorldPosition(pH);
-        midNode.getWorldPosition(pM);
-        const fingerDir = pM.sub(pH).normalize();
-        // Curl axis: cross(fingerDir, -palmNormal) bends finger tip straight into palm
-        const curlAxisWorld = new THREE.Vector3()
-          .crossVectors(fingerDir, backNormal.clone().negate())
-          .normalize();
-        for (const f of fingers) {
-          if (!f.node.parent) continue;
-          const qW = new THREE.Quaternion();
-          const qPW = new THREE.Quaternion();
-          f.node.getWorldQuaternion(qW);
-          f.node.parent.getWorldQuaternion(qPW);
-          const qCurl = new THREE.Quaternion().setFromAxisAngle(
-            curlAxisWorld,
-            f.thumb ? (isLeft ? 0.36 : -0.36) : f.curlRad,
-          );
-          qW.premultiply(qCurl);
-          f.node.quaternion.copy(qPW.invert().multiply(qW));
-          f.node.updateMatrixWorld(true);
-        }
-      };
-
-      this.rig = {
-        hips,
-        spine: captureBindJoint(get('Spine'), get('Spine1'), legBindHint),
-        spine1: captureBindJoint(get('Spine1'), get('Spine2'), legBindHint),
-        spine2: captureBindJoint(get('Spine2'), get('Neck'), legBindHint),
-        neck: captureBindJoint(get('Neck'), get('Head'), legBindHint),
-        head: captureBindJoint(get('Head'), lookup('HeadTop_End') ?? null, legBindHint),
-        headTop: lookup('HeadTop_End') ?? null,
-        leftShoulder: captureBindJoint(get('LeftShoulder'), leftArmNode, fwdUp),
-        rightShoulder: captureBindJoint(get('RightShoulder'), rightArmNode, fwdUp),
-
-        leftArm: captureBindJoint(leftArmNode, leftForeNode, armBindHint),
-        leftForeArm: captureBindJoint(leftForeNode, leftHandNode, armBindHint),
-        leftHand: captureBindJoint(leftHandNode, leftMid1Node, leftBackHint),
-
-        rightArm: captureBindJoint(rightArmNode, rightForeNode, armBindHint),
-        rightForeArm: captureBindJoint(rightForeNode, rightHandNode, armBindHint),
-        rightHand: captureBindJoint(rightHandNode, rightMid1Node, rightBackHint),
-
-        leftUpLeg: captureBindJoint(leftUpLegNode, leftLegNode, legBindHint),
-        leftLeg: captureBindJoint(leftLegNode, leftFootNode, legBindHint),
-        leftFoot: captureBindJoint(leftFootNode, leftToeNode, fwdUp, footBindFwd),
-        leftToeBase: captureBindJoint(leftToeNode, lookup('LeftToe_End') ?? null, fwdUp, footBindFwd),
-
-        rightUpLeg: captureBindJoint(rightUpLegNode, rightLegNode, legBindHint),
-        rightLeg: captureBindJoint(rightLegNode, rightFootNode, legBindHint),
-        rightFoot: captureBindJoint(rightFootNode, rightToeNode, fwdUp, footBindFwd),
-        rightToeBase: captureBindJoint(rightToeNode, lookup('RightToe_End') ?? null, fwdUp, footBindFwd),
-
-        armLenUpper: distBetween(leftArmNode, leftForeNode),
-        armLenFore: distBetween(leftForeNode, leftHandNode),
-        legLenThigh: distBetween(leftUpLegNode, leftLegNode),
-        legLenShin: distBetween(leftLegNode, leftFootNode),
-
-        leftFingers,
-        rightFingers,
-      };
-
-      // Suppress unused warning on hipsBindPos (kept clear that hips are re-anchored on throne)
-      void hipsBindPos;
+      this.rig = buildDrummerRigFromRoot(instance, this.group, this.hipWorldBase);
 
       // Textbook American matched grip: on BOTH hands local +X curls fingertips straight into +Z palm side.
       const axisX = new THREE.Vector3(1, 0, 0);
@@ -785,10 +1151,6 @@ export class DrumDrummer3D {
           rotLocal(lookup(`${side}Hand${fn}3`), axisX, angles[2]);
         }
       };
-
-      void leftBackHint;
-      void rightBackHint;
-      void curlHandTowardPalm;
 
       applyMatchedGripCurls('Left');
       applyMatchedGripCurls('Right');
@@ -1120,108 +1482,39 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     if (!this.rig) return animating;
     const r = this.rig;
 
-    // 3. Steady, natural seated drummer posture (zero per-hit torso/head pulses, strictly still when paused)
-    const swayPhase = isPlaying ? currentBeat * Math.PI : 0;
-    const bobY = isPlaying ? Math.sin(swayPhase * 2) * 0.002 : 0;
-    const swayX = isPlaying ? Math.sin(swayPhase * 0.5) * 0.006 : 0;
-
-    // Gentle torso orientation toward active reach center (no hit-pulse twist spikes)
-    const reachBiasX = (sticks.left.fulcrumPos.x + sticks.right.fulcrumPos.x) * 0.5;
-    const torsoTwist = THREE.MathUtils.clamp(-reachBiasX * 0.55, -0.22, 0.22);
-
-    const farReachZ = Math.min(sticks.left.fulcrumPos.z, sticks.right.fulcrumPos.z);
-    const reachLeanExtra = THREE.MathUtils.clamp((-farReachZ - 0.12) * 0.45, 0, 0.18);
-    const leanRad = (isPlaying ? 0.14 + Math.sin(swayPhase) * 0.014 : 0.12) + reachLeanExtra;
-
-    // Gentle continuous beat nod (no hard gaze switches or hit-pulse head snapping)
-    const headNod = isPlaying ? Math.sin(swayPhase * 2 - 0.4) * 0.022 : 0;
-
-    this.group.position.set(this.hipWorldBase.x + swayX, this.hipWorldBase.y + bobY, this.hipWorldBase.z);
-    r.hips.position.set(0, 0, 0);
-    r.hips.quaternion.identity();
-
-    applyWorldDeltaFromBind(r.spine, _euler.set(leanRad * 0.42, torsoTwist * 0.35, 0, 'YXZ'));
-    applyWorldDeltaFromBind(r.spine1, _euler.set(leanRad * 0.34, torsoTwist * 0.35, 0, 'YXZ'));
-    applyWorldDeltaFromBind(r.spine2, _euler.set(leanRad * 0.24, torsoTwist * 0.30, 0, 'YXZ'));
-    applyWorldDeltaFromBind(r.neck, _euler.set(-leanRad * 0.52 + headNod * 0.45, -torsoTwist * 0.42, 0, 'YXZ'));
-    applyWorldDeltaFromBind(r.head, _euler.set(-leanRad * 0.12 + headNod * 0.55, -torsoTwist * 0.18, 0, 'YXZ'));
-    this.group.updateMatrixWorld(true);
-
-    // Pure geometric shoulder engagement coupled smoothly to forearm elevation (squared so light hi-hat stays calm)
-    const lLift = isPlaying ? (sticks.left.armLift01 ?? 0) : 0;
-    const rLift = isPlaying ? (sticks.right.armLift01 ?? 0) : 0;
-    const lEng = lLift * lLift;
-    const rEng = rLift * rLift;
-    applyWorldDeltaFromBind(
-      r.leftShoulder,
-      _euler.set(0.04 - lEng * 0.045, -0.06 - lEng * 0.035, lEng * 0.065, 'YXZ'),
-    );
-    applyWorldDeltaFromBind(
-      r.rightShoulder,
-      _euler.set(0.04 - rEng * 0.045, 0.06 + rEng * 0.035, -rEng * 0.065, 'YXZ'),
-    );
-
-    this.group.updateMatrixWorld(true);
-
-    // 4. Solve legs:
-    //    - Right foot (Kick): authentic Heel-Up (heel raised 2.4-2.8 cm) with toe joint counter-bent flat on pedal
-    //    - Left foot (Hi-Hat): authentic Heel-Down technique (foot lies flat on footboard)
+    // 3. Solve full-body seated drummer posture (lean, twist, clavicle protraction, legs, arms, bound sticks)
     const kickVel = this.getCurrentKickVelocity(currentBeat);
     const heelUpFactor = THREE.MathUtils.clamp((kickVel - 0.30) / 0.35, 0, 1);
     const rightHeelLiftM = heelUpFactor * (0.024 + kin.kickDepress01 * 0.004);
     this.posture.rightHeelLiftM = rightHeelLiftM;
     this.posture.leftHeelLiftM = 0;
 
-    this.solveLeg(
-      r.rightUpLeg,
-      r.rightLeg,
-      r.rightFoot,
-      r.rightToeBase,
-      r.legLenThigh,
-      r.legLenShin,
-      this.state.kickPedalSurfaceWorld,
-      0,
-      kickPedalAngle,
+    solveDrummerPoseAndIK({
+      hipGroup: this.group,
+      rig: r,
+      hipWorldBase: this.hipWorldBase,
+      sticks,
+      stickInHandLeft: this.stickInHandLeft,
+      stickInHandRight: this.stickInHandRight,
+      handInStickLeft: this.handInStickLeft,
+      handInStickRight: this.handInStickRight,
+      kickBallWorld: this.state.kickPedalSurfaceWorld,
+      kickPedalPitch: kickPedalAngle,
       rightHeelLiftM,
-      false,
-    );
-    this.solveLeg(
-      r.leftUpLeg,
-      r.leftLeg,
-      r.leftFoot,
-      r.leftToeBase,
-      r.legLenThigh,
-      r.legLenShin,
-      this.state.hihatPedalSurfaceWorld,
-      HIHAT_PEDAL_YAW,
-      hihatPedalAngle,
-      0,
-      true,
-    );
+      hihatBallWorld: this.state.hihatPedalSurfaceWorld,
+      hihatPedalPitch: hihatPedalAngle,
+      hihatPedalYaw: HIHAT_PEDAL_YAW,
+      currentBeat,
+      isPlaying,
+      outBoundLeft: this.boundStickState.left,
+      outBoundRight: this.boundStickState.right,
+    });
 
-    // 5. Solve arms: relaxed elbows beside ribcage on low hits, flaring smoothly out/up with forearm elevation
-    this.solveArm(
-      r.leftArm,
-      r.leftForeArm,
-      r.leftHand,
-      r.armLenUpper,
-      r.armLenFore,
-      sticks.left.fulcrumPos,
-      sticks.left.fulcrumQuat,
-      true,
-      lEng,
-    );
-    this.solveArm(
-      r.rightArm,
-      r.rightForeArm,
-      r.rightHand,
-      r.armLenUpper,
-      r.armLenFore,
-      sticks.right.fulcrumPos,
-      sticks.right.fulcrumQuat,
-      false,
-      rEng,
-    );
+    // Keep hand world snapshots aligned with the actual solved bound stick pivots for accurate audit metrics
+    this.leftHandWorld.copy(this.boundStickState.left.pos);
+    this.rightHandWorld.copy(this.boundStickState.right.pos);
+    this.leftHandQuat.copy(this.boundStickState.left.quat);
+    this.rightHandQuat.copy(this.boundStickState.right.quat);
 
     // Record live posture metrics for verification
     r.leftArm.node.getWorldPosition(_tmpA);
@@ -1237,8 +1530,6 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     r.rightHand.node.getWorldPosition(_tmpA);
     this.posture.rightWristY = _tmpA.y;
 
-    this.group.updateMatrixWorld(true);
-
     // Update synchronized camera-proximity fade uniforms using solved head world center
     r.head.node.getWorldPosition(_tmpA);
     if (r.headTop) {
@@ -1251,129 +1542,7 @@ float pvDrummerBayer4x4(vec2 fragCoord) {
     const camDist = cameraWorldPos ? cameraWorldPos.distanceTo(_tmpA) : 10;
     this.lastCamToHeadDistM = camDist;
     this.camFadeUniforms.uDrummerHeadFade.value = computeDrummerHeadFade(camDist);
-
-    // Derive exact rendered stick transforms from ACTUAL world-space hand nodes so even at
-    // maximum arm extension (e.g. high Moeller crash lift) a stick can NEVER detach from the fist.
-    const updateBoundStick = (
-      handNode: THREE.Object3D,
-      stickInHand: THREE.Matrix4,
-      out: { pos: THREE.Vector3; quat: THREE.Quaternion },
-    ) => {
-      handNode.getWorldPosition(this.tmpHandPos);
-      handNode.getWorldQuaternion(this.tmpHandQuat);
-      this.tmpHandMat.compose(this.tmpHandPos, this.tmpHandQuat, _tmpScaleOne);
-      this.tmpStickMat.multiplyMatrices(this.tmpHandMat, stickInHand);
-      this.tmpStickMat.decompose(out.pos, out.quat, this.tmpHandScale);
-    };
-    updateBoundStick(r.leftHand.node, this.stickInHandLeft, this.boundStickState.left);
-    updateBoundStick(r.rightHand.node, this.stickInHandRight, this.boundStickState.right);
     return animating;
-  }
-
-  private solveLeg(
-    upLeg: BindAlignedJoint,
-    knee: BindAlignedJoint,
-    foot: BindAlignedJoint,
-    toeBase: BindAlignedJoint,
-    lenThigh: number,
-    lenShin: number,
-    ballSurfaceWorld: THREE.Vector3,
-    pedalYaw: number,
-    pedalPitch: number,
-    heelLiftM: number,
-    isLeft: boolean,
-  ): void {
-    // Footboard direction (-Z rotated by yaw & pitch)
-    _euler.set(pedalPitch, pedalYaw, 0, 'YXZ');
-    _pedalQuat.setFromEuler(_euler);
-    _pedalFwd.set(0, 0, -1).applyQuaternion(_pedalQuat).normalize();
-    _pedalNormal.set(0, 1, 0).applyQuaternion(_pedalQuat).normalize();
-
-    // Heel-Up lifts the rear heel cleanly around the ball-of-foot pad; RightToeBase bends flat onto pedal
-    const heelPitchDelta = heelLiftM > 0 ? Math.asin(THREE.MathUtils.clamp(heelLiftM / 0.145, 0, 0.24)) : 0;
-    const shoePitch = pedalPitch - heelPitchDelta;
-    _euler.set(shoePitch, pedalYaw, 0, 'YXZ');
-    const shoeQuat = new THREE.Quaternion().setFromEuler(_euler);
-    const shoeFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(shoeQuat).normalize();
-    const shoeNormal = new THREE.Vector3(0, 1, 0).applyQuaternion(shoeQuat).normalize();
-
-    // Place ankle so ball-of-foot sole stays strictly flush at ballSurfaceWorld (+0.013 m above pedal centerline, 1 mm above grip strip)
-    _tmpA
-      .copy(ballSurfaceWorld)
-      .addScaledVector(shoeNormal, ANKLE_ABOVE_SOLE_M)
-      .addScaledVector(shoeFwd, -ANKLE_TO_BALL_M);
-
-    upLeg.node.getWorldPosition(_tmpB);
-    // Natural V-spread flanks the snare drum cleanly without touching thighs
-    _tmpC.set(isLeft ? -0.46 : 0.36, 0.22, -0.88).normalize();
-    computeTwoBoneMidPos(_tmpB, _tmpA, lenThigh, lenShin, _tmpC, _midTarget, _clampedTarget);
-
-    _d1.subVectors(_midTarget, _tmpB).normalize();
-    applyAlignedDirection(upLeg, _d1, _tmpC);
-
-    knee.node.getWorldPosition(_tmpB);
-    _d2.subVectors(_tmpA, _tmpB).normalize();
-    applyAlignedDirection(knee, _d2, _tmpC);
-
-    // Rear shoe angles up cleanly for Heel-Up; toe box counter-rotates flat onto footboard (zero penetration!)
-    applyAlignedDirection(foot, shoeFwd, shoeNormal);
-    applyAlignedDirection(toeBase, _pedalFwd, _pedalNormal);
-  }
-
-  private solveArm(
-    arm: BindAlignedJoint,
-    foreArm: BindAlignedJoint,
-    hand: BindAlignedJoint,
-    lenUpper: number,
-    lenFore: number,
-    fulcrumPos: THREE.Vector3,
-    fulcrumQuat: THREE.Quaternion,
-    isLeft: boolean,
-    liftEngage = 0,
-  ): void {
-    // Exact rigid-body hand target: T_hand_world = T_stick_world * invert(T_stick_in_hand)
-    this.tmpStickMat.compose(fulcrumPos, fulcrumQuat, _tmpScaleOne);
-    this.tmpHandMat.multiplyMatrices(
-      this.tmpStickMat,
-      isLeft ? this.handInStickLeft : this.handInStickRight,
-    );
-    this.tmpHandMat.decompose(this.tmpHandPos, this.tmpHandQuat, this.tmpHandScale);
-
-    arm.node.getWorldPosition(_tmpB);
-    // Low relaxed drummer elbow on groove; flares smoothly outward & upward (never behind back) on high lifts
-    const sideSign = isLeft ? -1 : 1;
-    const baseOut = isLeft ? 0.32 : 0.34;
-    const poleX = sideSign * (baseOut + liftEngage * 0.26);
-    const poleY = THREE.MathUtils.clamp(-0.93 + liftEngage * 0.38, -0.96, -0.52);
-    const poleZ = 0.08;
-    const elbowPole = _d1.set(poleX, poleY, poleZ).normalize();
-    computeTwoBoneMidPos(
-      _tmpB,
-      this.tmpHandPos,
-      lenUpper,
-      lenFore,
-      elbowPole,
-      _midTarget,
-      _clampedTarget,
-    );
-
-    _d2.subVectors(_midTarget, _tmpB).normalize();
-    applyAlignedDirection(arm, _d2, _worldUp);
-
-    foreArm.node.getWorldPosition(_tmpB);
-    _d2.subVectors(this.tmpHandPos, _tmpB).normalize();
-    _stickUp.set(0, 1, 0).applyQuaternion(fulcrumQuat).normalize();
-    applyAlignedDirection(foreArm, _d2, _stickUp);
-
-    // Assign exact hand world orientation so stick stays strictly locked in palm groove
-    if (hand.node.parent) {
-      hand.node.parent.updateMatrixWorld(true);
-      hand.node.parent.getWorldQuaternion(this.tmpParentQuat);
-      hand.node.quaternion.copy(this.tmpParentQuat.invert().multiply(this.tmpHandQuat));
-    } else {
-      hand.node.quaternion.copy(this.tmpHandQuat);
-    }
-    hand.node.updateMatrixWorld(true);
   }
 
   public dispose(): void {

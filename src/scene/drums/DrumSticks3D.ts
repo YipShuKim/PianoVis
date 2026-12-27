@@ -407,10 +407,10 @@ function writeWristPivotStickPose(
   out.contact01 = contact01;
   out.armLift01 = THREE.MathUtils.clamp(wristRiseM / 0.16, 0, 1);
 
-  // Hip-width outer anchor points create an authentic ~65-80 deg overhead V-angle over the snare,
+  // Hip-width outer anchor points create an authentic ~65-85 deg overhead V-angle over the snare,
   // ensuring stick butts point back toward the drummer's outer hips (never into the chest).
   const approachAnchorX = isLeft ? -0.34 : 0.34;
-  const approachAnchorZ = 0.56;
+  const approachAnchorZ = 0.51;
   const toTipX = surfacePos.x - approachAnchorX;
   const toTipZ = surfacePos.z - approachAnchorZ;
   const horizLen = Math.hypot(toTipX, toTipZ) || 1;

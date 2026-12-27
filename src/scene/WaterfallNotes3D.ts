@@ -626,39 +626,9 @@ export class WaterfallNotes3D {
     rawGeom.translate(0, 0, -1);
     rawGeom.computeVertexNormals();
 
-    // Cull always-hidden downward-facing bottom triangles and index shared vertices
-    const nonIdx = rawGeom.index ? rawGeom.toNonIndexed() : rawGeom;
-    const posAttr = nonIdx.attributes.position as THREE.BufferAttribute;
-    const normAttr = nonIdx.attributes.normal as THREE.BufferAttribute;
-    const keptPos: number[] = [];
-    const keptNorm: number[] = [];
-    for (let i = 0; i < posAttr.count; i += 3) {
-      const ax = posAttr.getX(i), ay = posAttr.getY(i), az = posAttr.getZ(i);
-      const bx = posAttr.getX(i + 1), by = posAttr.getY(i + 1), bz = posAttr.getZ(i + 1);
-      const cx = posAttr.getX(i + 2), cy = posAttr.getY(i + 2), cz = posAttr.getZ(i + 2);
-      const ux = bx - ax, uy = by - ay, uz = bz - az;
-      const vx = cx - ax, vy = cy - ay, vz = cz - az;
-      const nx = uy * vz - uz * vy;
-      const ny = uz * vx - ux * vz;
-      const nz = ux * vy - uy * vx;
-      const len = Math.hypot(nx, ny, nz);
-      if (len < 1e-10) continue;
-      if (ny / len < -0.88) continue;
-      keptPos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-      keptNorm.push(
-        normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i),
-        normAttr.getX(i + 1), normAttr.getY(i + 1), normAttr.getZ(i + 1),
-        normAttr.getX(i + 2), normAttr.getY(i + 2), normAttr.getZ(i + 2),
-      );
-    }
-    if (nonIdx !== rawGeom) nonIdx.dispose();
+    // Index shared vertices directly so bars remain watertight closed 3D solids from below and behind.
+    const indexed = mergeVertices(rawGeom, 1e-4);
     rawGeom.dispose();
-
-    const filtered = new THREE.BufferGeometry();
-    filtered.setAttribute('position', new THREE.Float32BufferAttribute(keptPos, 3));
-    filtered.setAttribute('normal', new THREE.Float32BufferAttribute(keptNorm, 3));
-    const indexed = mergeVertices(filtered, 1e-4);
-    filtered.dispose();
     return indexed;
   }
 
@@ -691,7 +661,7 @@ export class WaterfallNotes3D {
     const bgGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.3, RUNWAY_LENGTH);
     const bgMesh = new THREE.Mesh(bgGeo, this.backdropMat);
     bgMesh.rotation.x = -Math.PI / 2;
-    bgMesh.position.set(0, -0.02, -RUNWAY_LENGTH / 2);
+    bgMesh.position.set(0, -0.008, -RUNWAY_LENGTH / 2);
     // Keep the opaque runway behind the keys, note bars, bed and case.
     bgMesh.renderOrder = 5;
     this.backdropMesh = bgMesh;

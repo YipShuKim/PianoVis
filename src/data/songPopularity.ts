@@ -1017,7 +1017,7 @@ const POPULARITY_BY_ID: Readonly<Record<string, number>> = {
   'ost-game-castle-sky-bg': 48,
   'ost-lalaland-mia-sebastian': 93,
   'ost-lalaland-another-day-of-sun': 69,
-  'ost-lalaland-someone-in-the-crowd': 68,
+  'ost-lalaland-someone-in-the-crowd': 95,
   'ost-screwbot-factory-world-scales': 42,
   'mod-spider-at-midnight': 72,
   'bu-neng-shuo-de-mi-mi': 98,

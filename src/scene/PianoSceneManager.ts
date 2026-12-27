@@ -949,12 +949,19 @@ export class PianoSceneManager {
       return;
     }
 
+    const userOrbited =
+      Math.abs(this.currentUserYawDelta) > 0.005 ||
+      Math.abs(this.currentUserPitchDelta) > 0.005 ||
+      Math.abs(this.targetUserYawDelta) > 0.005 ||
+      Math.abs(this.targetUserPitchDelta) > 0.005;
+
     const canPartial =
       !this.disposed &&
       !this.contextLost &&
       this.cameraSettled &&
       this.cameraDragMode === 'none' &&
       !this.twoFingerGestureActive &&
+      !userOrbited &&
       !(settings.mode !== 'sheet' && settings.cameraPreset === 'cinematic') &&
       this.lastWidth >= 256 &&
       this.lastHeight >= 160 &&

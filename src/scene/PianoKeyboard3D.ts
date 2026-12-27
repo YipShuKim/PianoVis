@@ -800,6 +800,9 @@ export class PianoKeyboard3D {
     // Upper-right chamfer corner fill (+X)
     pos.push(hw, 0, d - ch, hw, -ch, d, hw, 0, 0);
     norm.push(1, 0, 0, 1, 0, 0, 1, 0, 0);
+    // Back face (-Z) & bottom face (-Y) so white keys stay watertight from rear & low angles
+    pushQuad(hw, 0, 0, hw, -h, 0, -hw, -h, 0, -hw, 0, 0, 0, 0, -1);
+    pushQuad(-hw, -h, d, -hw, -h, 0, hw, -h, 0, hw, -h, d, 0, -1, 0);
 
     const raw = new THREE.BufferGeometry();
     raw.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -879,6 +882,9 @@ export class PianoKeyboard3D {
       pos.push(tw, 0, d - frontSlope, midW, midY, midZ, tw, 0, 0);
       norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
     }
+    // Back face (-Z) & bottom face (-Y) so black keys stay watertight from rear & low angles
+    pushQuad(tw, 0, 0, hw, -h, 0, -hw, -h, 0, -tw, 0, 0);
+    pushQuad(-hw, -h, d, -hw, -h, 0, hw, -h, 0, hw, -h, d);
 
     const raw = new THREE.BufferGeometry();
     raw.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -924,15 +930,15 @@ export class PianoKeyboard3D {
     this.disposables.push(ebonyMat, matteInnerMat, feltMat, goldMat);
 
     const totalW = KEYBOARD_TOTAL_WIDTH;
-    const cheekW = 0.56;
+    const cheekW = 0.64;
     const fullBodyW = totalW + cheekW * 2 + 0.08;
 
-    // 1. Keybed base underneath keys (cull buried bottom face)
-    const rawBedGeo = new THREE.BoxGeometry(fullBodyW, 0.26, WHITE_KEY_DEPTH + 0.62);
-    const bedGeo = cullHiddenFacesAndIndex(rawBedGeo, true, false);
+    // 1. Inner keybed base underneath keys (keep all faces intact for 360° orbit)
+    const rawBedGeo = new THREE.BoxGeometry(fullBodyW - 0.08, 0.27, 3.04);
+    const bedGeo = cullHiddenFacesAndIndex(rawBedGeo, false, false);
     rawBedGeo.dispose();
     const bed = new THREE.Mesh(bedGeo, matteInnerMat);
-    bed.position.set(0, -0.14, 0.04);
+    bed.position.set(0, -0.145, -0.66);
     // The keys cover most of the bed, which in turn covers the broad top of the apron.
     // Defer these two opaque surfaces so depth testing rejects their hidden pixels.
     // Strict LessDepth keeps the original foreground winner at equal depth.
@@ -942,18 +948,46 @@ export class PianoKeyboard3D {
     this.staticBodyObjects.push(bed);
     this.disposables.push(bedGeo);
 
-    // 2-5. Merge lacquered ebony chassis parts (apron, keyslip, both cheeks, fallboard) into 1 draw call
-    const apronGeo = new THREE.BoxGeometry(fullBodyW + 0.08, 0.34, WHITE_KEY_DEPTH + 0.72);
-    const slipGeo = new THREE.BoxGeometry(totalW + 0.08, 0.22, 0.14);
+    // 2-5. Merge sculptural watertight 360° concert piano chassis parts into 1 draw call
+    const ebonyParts: Array<{ geo: THREE.BufferGeometry; x?: number; y?: number; z?: number }> = [];
+    const tempDisposables: THREE.BufferGeometry[] = [];
+    const addEbony = (geo: THREE.BufferGeometry, x = 0, y = 0, z = 0) => {
+      ebonyParts.push({ geo, x, y, z });
+      tempDisposables.push(geo);
+    };
+
+    // Front keyslip (preserves top at y = +0.115)
+    addEbony(new THREE.BoxGeometry(totalW + 0.12, 0.25, 0.16), 0, -0.01, KEY_FRONT_Z + 0.09);
+    // Full-height sealed fallboard wall (closes former hollow gap behind pressed keys)
+    addEbony(new THREE.BoxGeometry(totalW + 0.12, 0.56, 0.18), 0, 0.14, -0.85);
+    // Deep rear soundboard / concert case (top at y = +0.40, safely under tilted runway y >= 0.422)
+    addEbony(new THREE.BoxGeometry(fullBodyW - 0.16, 0.78, 1.32), 0, 0.01, -1.6);
+
+    // Tiered keybed surround + shadow reveal band + lower concert belly rail
+    addEbony(new THREE.BoxGeometry(fullBodyW + 0.1, 0.25, 3.2), 0, -0.235, -0.66);
+    addEbony(new THREE.BoxGeometry(fullBodyW - 0.04, 0.06, 3.08), 0, -0.39, -0.66);
+    addEbony(new THREE.BoxGeometry(fullBodyW + 0.02, 0.22, 3.12), 0, -0.53, -0.66);
+
+    // Architectural rear cabinet framing (4-bay concert piano rear facade)
+    addEbony(new THREE.BoxGeometry(fullBodyW + 0.04, 0.06, 0.12), 0, 0.38, -2.24);
+    addEbony(new THREE.BoxGeometry(fullBodyW - 0.08, 0.09, 0.05), 0, 0.33, -2.275);
+    addEbony(new THREE.BoxGeometry(fullBodyW - 0.08, 0.12, 0.05), 0, -0.56, -2.275);
+    for (const px of [-6.0, -3.0, 0, 3.0, 6.0]) {
+      addEbony(new THREE.BoxGeometry(0.24, 0.94, 0.05), px, -0.11, -2.275);
+    }
+
+    // Sculpted full-depth end cheeks spanning rear rim (-2.26) to front scroll (+0.96)
     const cheekShape = new THREE.Shape();
-    const czBack = KEY_BACK_Z - 0.32;
-    const czFront = KEY_FRONT_Z + 0.16;
-    cheekShape.moveTo(czBack, -0.26);
-    cheekShape.lineTo(czFront, -0.26);
-    cheekShape.lineTo(czFront, 0.28);
-    cheekShape.quadraticCurveTo(czFront - 0.08, 0.4, czFront - 0.38, 0.42);
-    cheekShape.lineTo(czBack + 0.65, 0.56);
-    cheekShape.quadraticCurveTo(czBack + 0.3, 0.64, czBack, 0.64);
+    const czBack = -2.26;
+    const czFront = KEY_FRONT_Z + 0.22;
+    cheekShape.moveTo(czBack, -0.36);
+    cheekShape.lineTo(czFront, -0.36);
+    cheekShape.lineTo(czFront, 0.32);
+    cheekShape.quadraticCurveTo(czFront - 0.1, 0.44, czFront - 0.42, 0.44);
+    cheekShape.lineTo(KEY_BACK_Z - 0.08, 0.56);
+    cheekShape.quadraticCurveTo(KEY_BACK_Z - 0.42, 0.58, KEY_BACK_Z - 0.72, 0.46);
+    cheekShape.lineTo(czBack + 0.18, 0.4);
+    cheekShape.quadraticCurveTo(czBack, 0.4, czBack, 0.26);
     cheekShape.closePath();
 
     const cheekGeo = new THREE.ExtrudeGeometry(cheekShape, {
@@ -962,26 +996,57 @@ export class PianoKeyboard3D {
       bevelThickness: 0.025,
       bevelSize: 0.02,
       bevelSegments: 1,
-      curveSegments: 5,
+      curveSegments: 6,
     });
     cheekGeo.translate(0, 0, -cheekW / 2);
     cheekGeo.rotateY(-Math.PI / 2);
     cheekGeo.computeVertexNormals();
+    tempDisposables.push(cheekGeo);
 
-    const fallboardGeo = new THREE.BoxGeometry(totalW + 0.1, 0.22, 0.16);
     const cheekOffsetX = totalW / 2 + cheekW / 2 + 0.04;
-    const rawMergedEbony = mergeStaticGeometries([
-      { geo: apronGeo, x: 0, y: -0.42, z: 0.06 },
-      { geo: slipGeo, x: 0, y: 0.005, z: KEY_FRONT_Z + 0.08 },
-      { geo: cheekGeo, x: -cheekOffsetX, y: 0, z: 0 },
-      { geo: cheekGeo, x: cheekOffsetX, y: 0, z: 0 },
-      { geo: fallboardGeo, x: 0, y: 0.31, z: KEY_BACK_Z - 0.1 },
-    ]);
-    apronGeo.dispose();
-    slipGeo.dispose();
-    cheekGeo.dispose();
-    fallboardGeo.dispose();
-    const mergedEbonyGeo = cullHiddenFacesAndIndex(rawMergedEbony, true, false);
+    ebonyParts.push({ geo: cheekGeo, x: -cheekOffsetX, y: 0, z: 0 });
+    ebonyParts.push({ geo: cheekGeo, x: cheekOffsetX, y: 0, z: 0 });
+
+    // Gold trim parts (merged into PianoGoldTrimMerged)
+    const goldParts: Array<{ geo: THREE.BufferGeometry; x?: number; y?: number; z?: number }> = [];
+    const goldTempDisposables: THREE.BufferGeometry[] = [];
+    const addGold = (geo: THREE.BufferGeometry, x = 0, y = 0, z = 0) => {
+      goldParts.push({ geo, x, y, z });
+      goldTempDisposables.push(geo);
+    };
+
+    // 4 sculpted tapered concert legs (capital block + tapered shaft + brass foot ferrule)
+    const legPositions: Array<[number, number]> = [
+      [-6.05, 0.42],
+      [6.05, 0.42],
+      [-5.45, -1.92],
+      [5.45, -1.92],
+    ];
+    for (const [lx, lz] of legPositions) {
+      addEbony(new THREE.BoxGeometry(0.38, 0.1, 0.38), lx, -0.67, lz);
+      const shaftGeo = new THREE.CylinderGeometry(0.145, 0.095, 0.44, 4);
+      shaftGeo.rotateY(Math.PI / 4);
+      shaftGeo.computeVertexNormals();
+      addEbony(shaftGeo, lx, -0.92, lz);
+      const ferruleGeo = new THREE.CylinderGeometry(0.098, 0.088, 0.05, 8);
+      addGold(ferruleGeo, lx, -1.135, lz);
+    }
+
+    // Center pedal lyre (twin columns, lower box, rear braces, tie bar, 3 brass pedals)
+    addEbony(new THREE.BoxGeometry(0.08, 0.48, 0.08), -0.34, -0.88, -0.45);
+    addEbony(new THREE.BoxGeometry(0.08, 0.48, 0.08), 0.34, -0.88, -0.45);
+    addEbony(new THREE.BoxGeometry(0.86, 0.11, 0.24), 0, -1.105, -0.45);
+    addEbony(new THREE.BoxGeometry(0.06, 0.46, 0.06), -0.26, -0.88, -0.78);
+    addEbony(new THREE.BoxGeometry(0.06, 0.46, 0.06), 0.26, -0.88, -0.78);
+    addEbony(new THREE.BoxGeometry(0.06, 0.06, 0.34), -0.26, -1.105, -0.615);
+    addEbony(new THREE.BoxGeometry(0.06, 0.06, 0.34), 0.26, -1.105, -0.615);
+    for (const px of [-0.22, 0, 0.22]) {
+      addGold(new THREE.BoxGeometry(0.075, 0.025, 0.26), px, -1.105, -0.26);
+    }
+
+    const rawMergedEbony = mergeStaticGeometries(ebonyParts);
+    for (const g of tempDisposables) g.dispose();
+    const mergedEbonyGeo = cullHiddenFacesAndIndex(rawMergedEbony, false, false);
     rawMergedEbony.dispose();
 
     // LessDepth also makes the first coplanar triangle win within the chassis.
@@ -1003,15 +1068,15 @@ export class PianoKeyboard3D {
     this.staticBodyObjects.push(ebonyBody);
     this.disposables.push(mergedEbonyGeo);
 
-    // Merge front keyslip gold inlay + rear fallboard gold pinstripe into 1 draw call
-    const frontGoldGeo = new THREE.BoxGeometry(totalW + 0.08, 0.016, 0.018);
-    const backGoldGeo = new THREE.BoxGeometry(totalW + 0.08, 0.012, 0.016);
-    const mergedGoldGeo = mergeStaticGeometries([
-      { geo: frontGoldGeo, x: 0, y: 0.115, z: KEY_FRONT_Z + 0.145 },
-      { geo: backGoldGeo, x: 0, y: 0.414, z: KEY_BACK_Z - 0.016 },
-    ]);
-    frontGoldGeo.dispose();
-    backGoldGeo.dispose();
+    // Front keyslip inlay, fallboard pinstripe, rear upper pinstripe, side waist hairline inlays
+    addGold(new THREE.BoxGeometry(totalW + 0.08, 0.016, 0.018), 0, 0.115, KEY_FRONT_Z + 0.165);
+    addGold(new THREE.BoxGeometry(totalW + 0.08, 0.012, 0.016), 0, 0.414, KEY_BACK_Z - 0.016);
+    addGold(new THREE.BoxGeometry(fullBodyW - 0.12, 0.016, 0.018), 0, 0.34, -2.305);
+    addGold(new THREE.BoxGeometry(0.018, 0.016, 3.1), -(fullBodyW / 2 + 0.055), -0.35, -0.66);
+    addGold(new THREE.BoxGeometry(0.018, 0.016, 3.1), fullBodyW / 2 + 0.055, -0.35, -0.66);
+
+    const mergedGoldGeo = mergeStaticGeometries(goldParts);
+    for (const g of goldTempDisposables) g.dispose();
 
     const goldTrim = new THREE.Mesh(mergedGoldGeo, goldMat);
     goldTrim.name = 'PianoGoldTrimMerged';
@@ -1125,7 +1190,7 @@ export class PianoKeyboard3D {
     const floor = new THREE.Mesh(floorGeo, this.floorMat);
     floor.name = 'ConcertHallFloor';
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, -0.59, -3.5);
+    floor.position.set(0, -1.16, -3.5);
     floor.renderOrder = 6;
     this.freezeStatic(floor);
     this.group.add(floor);

@@ -129,7 +129,7 @@ struct PlaylistSheet: View {
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .fill(
                                         selected
-                                            ? AnyShapeStyle(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                            ? AnyShapeStyle(PianoTheme.selectionGradient)
                                             : AnyShapeStyle(Color.clear)
                                     )
                             )
@@ -320,7 +320,7 @@ struct PlaylistSheet: View {
                         .font(.system(size: 11.5, weight: .bold))
                         .foregroundColor(Color(hex: 0x0A0C12))
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(theme.goldBright))
+                        .background(Circle().fill(PianoTheme.dark.goldBright))
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {

@@ -1,14 +1,109 @@
 import SwiftUI
 
+private struct SettingsPresetsView: View {
+    @Environment(\.pianoTheme) private var theme
+    @ObservedObject var appVM: AppViewModel
+    let cameraAdjusted: Bool
+    let onResetCamera: (() -> Void)?
+
+    var body: some View {
+        let isEnglish = appVM.isEnglish
+        let current = appVM.settings.activePreset
+        let canReset = cameraAdjusted || appVM.settings.canResetDrawer
+        VStack(spacing: 8) {
+            HStack {
+                Text(isEnglish ? "Quick Presets" : "快捷预设")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(theme.gold)
+                Spacer()
+                Button {
+                    HapticsManager.selection()
+                    appVM.updateSettings { $0 = $0.drawerDefaults }
+                    onResetCamera?()
+                } label: {
+                    Label(isEnglish ? "Restore Defaults" : "恢复默认", systemImage: "arrow.counterclockwise")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(canReset ? theme.goldBright : theme.textMuted)
+                        .padding(.horizontal, 10).frame(height: 30)
+                        .background(Capsule().fill(canReset ? theme.goldSoft : Color.clear))
+                }
+                .buttonStyle(.plain)
+                .disabled(!canReset)
+            }
+            HStack(spacing: 4) {
+                ForEach(SettingsPreset.allCases, id: \.self) { preset in
+                    let active = preset == current
+                    Button {
+                        HapticsManager.selection()
+                        appVM.updateSettings { $0.applyPreset(preset) }
+                        onResetCamera?()
+                    } label: {
+                        Text(preset.label(isEnglish: isEnglish))
+                            .font(.system(size: 13, weight: active ? .bold : .medium))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundColor(active ? Color(hex: 0x0A0C12) : theme.textSecondary)
+                            .frame(maxWidth: .infinity).frame(height: 34)
+                            .background(RoundedRectangle(cornerRadius: 9).fill(active ? PianoTheme.dark.goldBright : Color.clear))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(active ? .isSelected : [])
+                }
+            }
+            .padding(4)
+            .glassCard(theme: theme, cornerRadius: 12)
+        }
+    }
+}
+
 struct SettingsSheet: View {
     @Environment(\.pianoTheme) private var theme
     @Environment(\.dismiss) private var dismiss
 
     @ObservedObject var appVM: AppViewModel
     @ObservedObject var audioEngine: PianoAudioEngine
+    var cameraAdjusted = false
     var onResetCamera: (() -> Void)? = nil
-    @State private var showThirdPartyCredits = false
     @State private var showLibraryManager = false
+
+    var body: some View {
+        NavigationStack {
+            SettingsSectionsView(
+                appVM: appVM, audioEngine: audioEngine, cameraAdjusted: cameraAdjusted,
+                onResetCamera: onResetCamera, showLibraryManager: $showLibraryManager
+            )
+            .background(theme.background.ignoresSafeArea())
+            .navigationTitle(appVM.isEnglish ? "Playback Settings" : "演奏与显示设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
+            .applyClearNavigationContainer()
+            .applyHiddenNavigationBarBackground()
+            .applyNativeVerticalToolbarBehavior()
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: appVM.isEnglish ? "Close" : "关闭") {
+                        dismiss()
+                    }
+                }
+                .applyVerticalPreferredAxis()
+            }
+        }
+        .preferredColorScheme(theme.colorScheme)
+        .sheet(isPresented: $showLibraryManager) {
+            LibraryManagerSheet(appVM: appVM)
+        }
+    }
+
+}
+
+private struct SettingsSectionsView: View {
+    @Environment(\.pianoTheme) private var theme
+    @ObservedObject var appVM: AppViewModel
+    @ObservedObject var audioEngine: PianoAudioEngine
+    let cameraAdjusted: Bool
+    let onResetCamera: (() -> Void)?
+    @Binding var showLibraryManager: Bool
+    @State private var showThirdPartyCredits = false
 
     private var isEnglish: Bool { appVM.isEnglish }
     private var settings: VisualizerSettings { appVM.settings }
@@ -29,68 +124,48 @@ struct SettingsSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 16) {
-                        stageSection
-                        displaySection
-                        solfegeSection
-                        audioSection
-                        librarySection
-                        creditsSection
-                            .id("creditsSection")
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 16) {
+                    SettingsPresetsView(appVM: appVM, cameraAdjusted: cameraAdjusted, onResetCamera: onResetCamera)
+                    stageSection
+                    displaySection
+                    solfegeSection
+                    audioSection
+                    librarySection
+                    creditsSection
+                        .id("creditsSection")
                 }
-                .onAppear {
-                    #if DEBUG
-                    let args = ProcessInfo.processInfo.arguments
-                    if args.contains("-demoExpandCredits") {
-                        showThirdPartyCredits = true
-                    }
-                    if args.contains("-demoScrollScoreSources") {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            withAnimation(.none) {
-                                proxy.scrollTo("scoreSourcesSection", anchor: .top)
-                            }
-                        }
-                    } else if args.contains("-demoScrollAudioModels") {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            withAnimation(.none) {
-                                proxy.scrollTo("audioModelsSection", anchor: .top)
-                            }
-                        }
-                    } else if args.contains("-demoScrollCredits") {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            withAnimation(.none) {
-                                proxy.scrollTo("creditsSection", anchor: .bottom)
-                            }
-                        }
-                    }
-                    #endif
-                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
             }
-            .background(theme.background.ignoresSafeArea())
-            .navigationTitle(isEnglish ? "Playback Settings" : "演奏与显示设置")
-            .navigationBarTitleDisplayMode(.inline)
-            .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
-            .applyClearNavigationContainer()
-            .applyHiddenNavigationBarBackground()
-            .applyNativeVerticalToolbarBehavior()
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: isEnglish ? "Close" : "关闭") {
-                        dismiss()
+            .onAppear {
+                #if DEBUG
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("-demoExpandCredits") {
+                    showThirdPartyCredits = true
+                }
+                if args.contains("-demoScrollScoreSources") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        withAnimation(.none) {
+                            proxy.scrollTo("scoreSourcesSection", anchor: .top)
+                        }
+                    }
+                } else if args.contains("-demoScrollAudioModels") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        withAnimation(.none) {
+                            proxy.scrollTo("audioModelsSection", anchor: .top)
+                        }
+                    }
+                } else if args.contains("-demoScrollCredits") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        withAnimation(.none) {
+                            proxy.scrollTo("creditsSection", anchor: .bottom)
+                        }
                     }
                 }
-                .applyVerticalPreferredAxis()
+                #endif
             }
-        }
-        .preferredColorScheme(theme.colorScheme)
-        .sheet(isPresented: $showLibraryManager) {
-            LibraryManagerSheet(appVM: appVM)
         }
     }
 
@@ -117,7 +192,7 @@ struct SettingsSheet: View {
                                 .frame(height: 32)
                                 .background(
                                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(selected ? theme.goldBright : Color.clear)
+                                        .fill(selected ? PianoTheme.dark.goldBright : Color.clear)
                                 )
                                 .contentShape(Rectangle())
                         }

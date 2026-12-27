@@ -68,6 +68,7 @@
 		3C987EE83DAEC125D48CBB49 /* PlaybackAndMusicTheoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED01FE155FED274EC1D0738F /* PlaybackAndMusicTheoryTests.swift */; };
 		B775041761F402A7C64FE297 /* PlaylistQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67B72009298F56B8CC830804 /* PlaylistQueueTests.swift */; };
 		080A86B0A7A76983033061F1 /* StageCameraAndTransitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98582E0A50760F9C6F10F669 /* StageCameraAndTransitionTests.swift */; };
+		7FD2D2A0D672B57AD4FCE45B /* VisualRegressionAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5C978C1EA111191D8096F05 /* VisualRegressionAuditTests.swift */; };
 		1EA5219CC056C0B808A2E506 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FCB24FEA60EE0B8304C26869 /* Assets.xcassets */; };
 		3514ECD8D9889F94C96241C1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 21A3ABBE21439CE0FDDF0227 /* PrivacyInfo.xcprivacy */; };
 		62F467D7E23412A86A03DF2A /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 98B1BCAB6C93EA2FF04FC22D /* LaunchScreen.storyboard */; };
@@ -149,6 +150,7 @@
 		ED01FE155FED274EC1D0738F /* PlaybackAndMusicTheoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaybackAndMusicTheoryTests.swift"; sourceTree = "<group>"; };
 		67B72009298F56B8CC830804 /* PlaylistQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaylistQueueTests.swift"; sourceTree = "<group>"; };
 		98582E0A50760F9C6F10F669 /* StageCameraAndTransitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StageCameraAndTransitionTests.swift"; sourceTree = "<group>"; };
+		F5C978C1EA111191D8096F05 /* VisualRegressionAuditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VisualRegressionAuditTests.swift"; sourceTree = "<group>"; };
 		98BEB8E5A1F89EC8D48B7A26 /* PianoVis.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PianoVis.entitlements; sourceTree = "<group>"; };
 		B714AE17F5D767B2D922EC4C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FCB24FEA60EE0B8304C26869 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -359,6 +361,7 @@
 				ED01FE155FED274EC1D0738F,
 				67B72009298F56B8CC830804,
 				98582E0A50760F9C6F10F669,
+				F5C978C1EA111191D8096F05,
 			);
 			path = "PianoVisTests";
 			sourceTree = "<group>";
@@ -539,6 +542,7 @@
 				3C987EE83DAEC125D48CBB49 /* PlaybackAndMusicTheoryTests.swift in Sources */,
 				B775041761F402A7C64FE297 /* PlaylistQueueTests.swift in Sources */,
 				080A86B0A7A76983033061F1 /* StageCameraAndTransitionTests.swift in Sources */,
+				7FD2D2A0D672B57AD4FCE45B /* VisualRegressionAuditTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -623,7 +627,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_PREVIEWS = NO;
@@ -654,7 +658,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_PREVIEWS = NO;
@@ -683,7 +687,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -711,7 +715,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;

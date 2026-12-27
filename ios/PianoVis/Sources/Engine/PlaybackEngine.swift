@@ -3,7 +3,25 @@ import Foundation
 import QuartzCore
 import os
 
+enum PracticeLoop: Equatable {
+    case off
+    case start(Double)
+    case active(Range<Double>)
+
+    var range: Range<Double>? {
+        if case let .active(range) = self { return range }
+        return nil
+    }
+
+    func wrappedBeat(_ beat: Double) -> Double {
+        guard let range, beat >= range.upperBound else { return beat }
+        let length = range.upperBound - range.lowerBound
+        return range.lowerBound + (beat - range.upperBound).truncatingRemainder(dividingBy: length)
+    }
+}
+
 public struct LiveRenderSnapshot {
+    var practiceLoop: PracticeLoop = .off
     public var currentBeat: Double = 0
     public var isPlaying: Bool = false
     public var activeNotes: [NoteEvent] = []
@@ -23,13 +41,14 @@ public struct LiveRenderSnapshot {
         let elapsed = max(0.0, min(0.1, now - anchorMediaTime))
         let raw = anchorBeat + elapsed * beatsPerSecond
         let upper = totalBeats > 0 ? totalBeats : max(anchorBeat, raw)
-        return min(upper, max(anchorBeat, raw))
+        return min(upper, practiceLoop.wrappedBeat(raw))
     }
 }
 
 /// Main-thread frame state updated at display refresh rate (60/120Hz) so 3D SceneKit
 /// and Canvas renderers read live animation state without forcing 60Hz SwiftUI view rebuilds.
 public final class LiveFrameState {
+    var practiceLoop: PracticeLoop = .off
     public var currentBeat: Double = 0
     public var isPlaying: Bool = false
     public var activeNotes: [NoteEvent] = []
@@ -59,7 +78,7 @@ public final class LiveFrameState {
         let elapsed = max(0.0, min(0.1, now - anchorMediaTime))
         let raw = anchorBeat + elapsed * beatsPerSecond
         let upper = totalBeats > 0 ? totalBeats : max(anchorBeat, raw)
-        return min(upper, max(anchorBeat, raw))
+        return min(upper, practiceLoop.wrappedBeat(raw))
     }
 
     func publishRenderSnapshot(
@@ -76,6 +95,7 @@ public final class LiveFrameState {
         bumpMutation: Bool = false
     ) {
         renderLock.withLock { box in
+            box.practiceLoop = practiceLoop
             box.currentBeat = currentBeat
             box.isPlaying = isPlaying
             box.activeNotes = activeNotes
@@ -135,6 +155,7 @@ public final class PlaybackHudState: ObservableObject {
 /// audio clock to update `LiveFrameState` and throttled `PlaybackHudState`; background
 /// mode does zero periodic polling and wakes only on track completion.
 public final class PlaybackEngine: ObservableObject {
+    @Published private(set) var practiceLoop: PracticeLoop = .off
     @Published public private(set) var snapshot: PlaybackSnapshot = .empty
     @Published public private(set) var leadMelodyNotes: [LeadMelodyNote] = []
     public private(set) var activeLeadNote: LeadMelodyNote? = nil
@@ -166,6 +187,7 @@ public final class PlaybackEngine: ObservableObject {
     private static let globalSessionLock = OSAllocatedUnfairLock(initialState: UInt64(0))
     private var playbackSessionId: UInt64 = 0
     private var sessionStartHeartbeat: Int64 = 0
+    private var awaitingLoopClear = false
 
     private var displayLink: CADisplayLink? = nil
     private var backgroundEndWatchdog: DispatchSourceTimer? = nil
@@ -263,6 +285,8 @@ public final class PlaybackEngine: ObservableObject {
         audio.setManualPedal(manualPedalActive)
 
         let normalizedSong = prepared.song
+        practiceLoop = .off
+        awaitingLoopClear = false
         self.song = normalizedSong
         maxNoteDuration = prepared.maxNoteDuration
         leadMelodyNotes = prepared.leads
@@ -396,7 +420,7 @@ public final class PlaybackEngine: ObservableObject {
         )
 
         if currentBeat >= song.totalBeats - beatEps {
-            currentBeat = 0
+            currentBeat = practiceLoop.range?.lowerBound ?? 0
         }
 
         playbackSessionId = PlaybackEngine.nextGlobalSessionId()
@@ -446,6 +470,38 @@ public final class PlaybackEngine: ObservableObject {
         }
     }
 
+    func togglePracticeLoop() {
+        guard let song, song.totalBeats > beatEps else { return }
+        let now = CACurrentMediaTime()
+        let beat = isPlaying ? resolveAudioOrFallbackClock(now: now).beat : currentBeat
+        switch practiceLoop {
+        case .off:
+            practiceLoop = .start(min(beat, max(0, song.totalBeats - 0.25)))
+            return
+        case let .start(a):
+            let b = beat > a + 0.25 ? beat : min(a + 8, song.totalBeats)
+            practiceLoop = .active(a..<b)
+            currentBeat = a
+        case .active:
+            practiceLoop = .off
+            currentBeat = beat
+        }
+
+        // 新的播放编号使旧的曲终通知失效。清除循环时保留正在发声的琴键。
+        let audio = PianoAudioEngine.shared
+        playbackSessionId = Self.nextGlobalSessionId()
+        sessionStartHeartbeat = audio.renderHeartbeat
+        awaitingLoopClear = isPlaying && practiceLoop == .off
+        audio.setPracticeLoop(practiceLoop.range, isPlaying: isPlaying, sessionId: playbackSessionId)
+        reanchorClock(atBeat: currentBeat)
+        scorePedalActive = computeScorePedalActive(atBeat: currentBeat)
+        if isBackgroundMode { scheduleBackgroundEndWatchdog() }
+        updateLiveFrameState(atBeat: currentBeat, sampleTime: now, bumpMutation: true)
+        publishSnapshot(force: true)
+        liveState.notifyStateMutation()
+        onStateChanged?()
+    }
+
     public func restart() {
         let wasPlaying = isPlaying
         seek(toBeat: 0)
@@ -461,7 +517,12 @@ public final class PlaybackEngine: ObservableObject {
 
     public func seek(toBeat beat: Double) {
         guard let song else { return }
-        let clamped = max(0.0, min(song.totalBeats, beat))
+        let clamped: Double
+        if let range = practiceLoop.range, !range.contains(beat) || beat >= range.upperBound - beatEps {
+            clamped = range.lowerBound
+        } else {
+            clamped = max(0.0, min(song.totalBeats, beat))
+        }
         currentBeat = clamped
         anchorBeat = clamped
 
@@ -502,6 +563,7 @@ public final class PlaybackEngine: ObservableObject {
     }
 
     public func stop() {
+        practiceLoop = .off
         isPlaying = false
         stopPlaybackLoopOnly()
         currentBeat = 0
@@ -552,7 +614,7 @@ public final class PlaybackEngine: ObservableObject {
     /// with zero periodic background timers or snapshot polling.
     private func scheduleBackgroundEndWatchdog() {
         invalidateBackgroundWatchdog()
-        guard isPlaying, isBackgroundMode, let song else { return }
+        guard isPlaying, isBackgroundMode, practiceLoop.range == nil, let song else { return }
 
         let bps = max(0.01, beatsPerSecond)
         let remainingSec = max(0.0, (song.totalBeats - currentBeat) / bps)
@@ -704,12 +766,17 @@ public final class PlaybackEngine: ObservableObject {
             let activeBps = telemetry.beatsPerSecond > 0.01 ? telemetry.beatsPerSecond : beatsPerSecond
             let elapsed = max(0.0, min(0.1, now - telemetry.mediaTime))
             let rawBeat = telemetry.isPlaying ? (telemetry.beat + elapsed * activeBps) : telemetry.beat
-            let clamped = min(song.totalBeats, max(currentBeat, rawBeat))
+            // 循环内允许时钟从 B 回到 A。若恰在换段时清除，采用音频线程确认的位置。
+            let wrapped = practiceLoop.wrappedBeat(rawBeat)
+            let clamped = practiceLoop.range != nil || awaitingLoopClear
+                ? min(song.totalBeats, wrapped)
+                : min(song.totalBeats, max(currentBeat, rawBeat))
+            awaitingLoopClear = false
             return ResolvedClock(
                 beat: clamped,
                 audioActive: true,
-                reachedEnd: clamped >= song.totalBeats - beatEps,
-                scorePedal: telemetry.scorePedalActive,
+                reachedEnd: practiceLoop.range == nil && clamped >= song.totalBeats - beatEps,
+                scorePedal: wrapped < rawBeat ? computeScorePedalActive(atBeat: wrapped) : telemetry.scorePedalActive,
                 anchorMediaTime: telemetry.mediaTime,
                 anchorBeat: telemetry.beat,
                 beatsPerSecond: activeBps
@@ -719,14 +786,16 @@ public final class PlaybackEngine: ObservableObject {
         // Fallback software clock while the engine warms up or on simulators without audio hardware.
         let elapsed = max(0.0, now - anchorMediaTime)
         let computed = anchorBeat + elapsed * beatsPerSecond
-        let clamped = min(song.totalBeats, max(currentBeat, computed))
+        let clamped = practiceLoop.range == nil
+            ? min(song.totalBeats, max(currentBeat, computed))
+            : practiceLoop.wrappedBeat(computed)
         return ResolvedClock(
             beat: clamped,
             audioActive: false,
-            reachedEnd: clamped >= song.totalBeats - beatEps,
+            reachedEnd: practiceLoop.range == nil && clamped >= song.totalBeats - beatEps,
             scorePedal: computeScorePedalActive(atBeat: clamped),
-            anchorMediaTime: anchorMediaTime,
-            anchorBeat: anchorBeat,
+            anchorMediaTime: now,
+            anchorBeat: clamped,
             beatsPerSecond: beatsPerSecond
         )
     }
@@ -838,6 +907,7 @@ public final class PlaybackEngine: ObservableObject {
         let resolvedAnchorBeat = anchorBeatOverride ?? beat
         let total = song?.totalBeats ?? liveState.totalBeats
 
+        liveState.practiceLoop = practiceLoop
         liveState.currentBeat = beat
         liveState.isPlaying = isPlaying
         if activeChanged || bumpMutation {

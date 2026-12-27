@@ -299,6 +299,69 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testPracticeLoopSelectionAndSongChange() async throws {
+        guard PianoAudioEngine.usesOfflineAudio else { return XCTFail("测试进程必须隔离音频输出") }
+        CatalogStore.shared.loadIfNeeded()
+        let song = try await ScoreLoader.shared.loadSong(id: "twinkle-variations")
+        let next = try await ScoreLoader.shared.loadSong(id: "la-campanella")
+        let engine = PlaybackEngine()
+        defer { engine.stop() }
+        engine.loadSong(song)
+        engine.seek(toBeat: 2)
+        engine.togglePracticeLoop()
+        XCTAssertEqual(engine.practiceLoop, .start(2))
+        engine.seek(toBeat: 5)
+        engine.togglePracticeLoop()
+        XCTAssertEqual(engine.practiceLoop, .active(2..<5))
+        XCTAssertEqual(engine.liveState.currentBeat, 2)
+        XCTAssertFalse(engine.snapshot.isPlaying)
+        engine.seek(toBeat: 4)
+        engine.togglePracticeLoop()
+        XCTAssertEqual(engine.practiceLoop, .off)
+        XCTAssertEqual(engine.liveState.currentBeat, 4)
+        engine.seek(toBeat: song.totalBeats)
+        engine.togglePracticeLoop()
+        engine.togglePracticeLoop()
+        XCTAssertEqual(engine.practiceLoop, .active((song.totalBeats - 0.25)..<song.totalBeats))
+        engine.loadSong(next)
+        XCTAssertEqual(engine.practiceLoop, .off)
+        XCTAssertEqual(engine.liveState.currentBeat, 0)
+    }
+
+    func testPracticeLoopWrapsWithinAudioBlockAndDisplayFrame() {
+        let audio = PianoAudioEngine.makeForTesting()
+        let timeline = CompiledSequencerTimeline(
+            notes: [RTNoteEvent(startBeat: 0, durationBeats: 1, midi: 60, handRaw: 0, velocity: 0.7, detuneCents: 0)],
+            pedals: [RTPedalEvent(beat: 0.25, active: true), RTPedalEvent(beat: 0.75, active: false)],
+            leads: [], metronomes: [], totalBeats: 1, baseBpm: 120
+        )
+        audio.loadSequencerTimeline(timeline)
+        audio.setPracticeLoop(0.5..<1, isPlaying: true, sessionId: 7)
+        // 每半拍 12,000 个采样点。连续跨过两次曲尾后，应在 A 点之后 0.05 拍。
+        var samples = [Float](repeating: 0, count: 25_200)
+        _ = audio.renderOfflineBlockForTesting(frameCount: samples.count, pianoLeft: &samples, pianoRight: nil)
+        let clock = audio.readSequencerTelemetry()
+        XCTAssertTrue(clock.isPlaying && clock.scorePedalActive)
+        XCTAssertFalse(clock.hasReachedEnd)
+        XCTAssertEqual(clock.beat, 0.55, accuracy: 1e-6)
+        XCTAssertTrue(samples.allSatisfy { $0.isFinite })
+        for start in [0, 12_000, 24_000] {
+            XCTAssertTrue(samples[start..<(start + 1_200)].contains { abs($0) > 0.001 })
+        }
+        audio.setPracticeLoop(nil, isPlaying: true, sessionId: 8)
+        _ = audio.renderOfflineBlockForTesting(frameCount: 12_000, pianoLeft: &samples, pianoRight: nil)
+        XCTAssertTrue(audio.readSequencerTelemetry().hasReachedEnd)
+
+        var frame = LiveRenderSnapshot()
+        frame.practiceLoop = .active(0.5..<1)
+        frame.isPlaying = true
+        frame.anchorBeat = 0.95
+        frame.anchorMediaTime = 1
+        frame.totalBeats = 1
+        XCTAssertEqual(frame.interpolatedBeat(now: 1.05), clock.beat, accuracy: 1e-6)
+    }
+
     func testControlBarWidthThresholds() {
         for size in [CGSize(width: 660, height: 393), CGSize(width: 669, height: 951),
                      CGSize(width: 1024, height: 1366), CGSize(width: 1179, height: 820)] {
@@ -335,7 +398,9 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
             _ = String(reflecting: ControlBarView.Body.self)
             _ = String(reflecting: VisualizerView.Body.self)
             _ = String(reflecting: HomeView.Body.self)
+            _ = String(reflecting: HomeArtistFilterView.Body.self)
             _ = String(reflecting: SongInfoSheet.Body.self)
+            _ = String(reflecting: SettingsSheet.Body.self)
             _ = String(reflecting: FavoritesView.Body.self)
             _ = String(reflecting: ComposerSongsView.Body.self)
             done.fulfill()
@@ -414,7 +479,7 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
                         tempoScale: 0.75, noteBadgeMode: .solfege, showPedal: true, cameraPreset: .cinematic
                     ),
                     metrics: metrics, isEnglish: english, manualPedal: false, onManualPedalChange: { _ in },
-                    onTogglePlay: {}, onRestart: {}, onSeekBeat: { _ in }, onResetCamera: {},
+                    onTogglePlay: {}, onRestart: {}, onToggleLoop: {}, onSeekBeat: { _ in }, onResetCamera: {},
                     onUpdateSettings: { _ in }, playlistState: playlist, onPrevTrack: {}, onNextTrack: {},
                     onCyclePlayOrderMode: {}, onOpenPlaylist: {},
                     isFavorite: true,
@@ -443,6 +508,12 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
                 host.view.layoutIfNeeded()
                 let label = "\(english ? "英文" : "中文")底栏在 \(size) 下实测 \(measured)"
                 #if DEBUG
+                let loop = try XCTUnwrap(frames[.practiceLoop], label)
+                let waveform = try XCTUnwrap(frames[.waveform], label)
+                XCTAssertGreaterThan(waveform.width, 0, label)
+                XCTAssertLessThan(waveform.maxX, loop.minX, label)
+                XCTAssertLessThanOrEqual(loop.maxX, size.width - metrics.controlBarTrailingPadding + 0.5, label)
+                XCTAssertEqual(loop.height, metrics.waveformHeight, accuracy: 0.5, label)
                 if metrics.isExpandedTwoRowConsole {
                     try checkRows(frames, metrics: metrics, hideFavorite: hideFavoriteForDuo, label: label)
                 } else if metrics.isWideSingleRowConsole {
@@ -481,8 +552,8 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
         let phone = width == 852 || width == 734
         let duo = width == 951
         if phone || duo {
-            XCTAssertEqual(tempo.width, phone ? 92 : 104, accuracy: 0.5, label)
-            XCTAssertEqual(volume.width, phone ? 112 : 132, accuracy: 0.5, label)
+            XCTAssertEqual(tempo.width, phone ? 92 : 120, accuracy: 0.5, label)
+            XCTAssertEqual(volume.width, phone ? 112 : 148, accuracy: 0.5, label)
         }
 
         func measure(_ parts: [ControlBarPart], row: Int) throws -> CGRect {

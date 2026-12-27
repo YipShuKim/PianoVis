@@ -27,6 +27,16 @@ import {
   type TempoMap,
 } from '../utils/tempoMap';
 
+export type PracticeLoop = { a: number; b: number | null } | null;
+
+export function advancePracticeLoop(loop: PracticeLoop, beat: number, totalBeats: number): PracticeLoop {
+  if (!(totalBeats > 0) || !Number.isFinite(beat)) return null;
+  if (!loop) return { a: Math.max(0, Math.min(beat, totalBeats - 0.25)), b: null };
+  if (loop.b !== null) return null;
+  const b = beat > loop.a + 0.25 ? beat : loop.a + 8;
+  return { a: loop.a, b: Math.min(b, totalBeats) };
+}
+
 const EMPTY_NOTES: NoteEvent[] = [];
 /** Hardware audio-clock lookahead window in seconds (immune to UI stalls). */
 const LOOKAHEAD_SEC = 0.18;
@@ -145,6 +155,7 @@ export class PlaybackEngine {
 
   private isPlaying = false;
   private currentBeat = 0;
+  private practiceLoop: PracticeLoop = null;
   private pedalActive = false;
 
   // Authoritative master clock anchor (zero delta accumulation / zero drift)
@@ -288,6 +299,7 @@ export class PlaybackEngine {
   }
 
   loadSong(song: SongDefinition): void {
+    this.practiceLoop = null;
     this.stopInternal(false);
     const notes = song.notes
       .slice()
@@ -343,7 +355,10 @@ export class PlaybackEngine {
   play(): void {
     if (this.disposed || !this.song || this.isPlaying) return;
 
-    if (this.currentBeat >= this.song.totalBeats - BEAT_EPS) {
+    const loop = this.practiceLoop;
+    if (loop && loop.b !== null && (this.currentBeat < loop.a || this.currentBeat >= loop.b)) {
+      this.currentBeat = loop.a;
+    } else if (this.currentBeat >= this.song.totalBeats - BEAT_EPS) {
       this.currentBeat = 0;
     }
 
@@ -439,9 +454,23 @@ export class PlaybackEngine {
     }
   }
 
+  togglePracticeLoop(): PracticeLoop {
+    if (!this.song) return null;
+    const next = advancePracticeLoop(this.practiceLoop, this.currentBeat, this.song.totalBeats);
+    this.practiceLoop = next;
+    if (next && next.b !== null) this.seekBeat(next.a);
+    return next;
+  }
+
   seekBeat(beat: number): void {
     if (!this.song) return;
-    const clamped = Math.max(0, Math.min(this.song.totalBeats, beat));
+    const loop = this.practiceLoop;
+    const clamped = loop && loop.b !== null && (beat < loop.a || beat >= loop.b)
+      ? loop.a : Math.max(0, Math.min(this.song.totalBeats, beat));
+    this.movePlayhead(clamped);
+  }
+
+  private movePlayhead(clamped: number, loopStartTime?: number): void {
     this.currentBeat = clamped;
     this.scheduleEpoch++;
     this.resetLookaheadState();
@@ -451,10 +480,11 @@ export class PlaybackEngine {
     this.resetScheduleCursors(clamped);
 
     if (this.isPlaying) {
-      this.reanchorClock(clamped, true);
+      this.reanchorClock(clamped, loopStartTime === undefined);
+      if (loopStartTime !== undefined) this.anchorClockTime = loopStartTime;
       this.seedActiveNotesAtBeat(clamped, true);
       this.syncPedalStateAtBeat(clamped, true);
-      this.scheduleAhead();
+      if (loopStartTime === undefined) this.scheduleAhead();
     } else {
       this.anchorSongSec = this.beatToScaledSec(clamped);
       this.resetVisualClock();
@@ -830,13 +860,21 @@ export class PlaybackEngine {
 
   private scheduleAhead = (): void => {
     if (this.disposed || !this.isPlaying || !this.song) return;
-    const epoch = this.scheduleEpoch;
-
     const { clockTime, useAudio } = this.ensureClockContinuity();
+    const loop = this.practiceLoop;
+    if (loop && loop.b !== null) {
+      const end = this.beatToScaledSec(loop.b);
+      const elapsed = clockTime - this.anchorClockTime + this.anchorSongSec - end;
+      const length = end - this.beatToScaledSec(loop.a);
+      // 用实际越过 B 点的时间补偿调度间隔，避免每一轮都慢几毫秒。
+      if (elapsed >= 0 && length > 0) this.movePlayhead(loop.a, clockTime - elapsed % length);
+    }
+    const epoch = this.scheduleEpoch;
     const lookaheadSec = this.computeLookaheadSec(performance.now());
     const horizonClock = clockTime + lookaheadSec;
+    // B 点不属于本轮，音符、踏板和节拍器都不能提前排到下一段。
     const horizonBeat = Math.min(
-      this.song.totalBeats,
+      loop && loop.b !== null ? loop.b - 2 * BEAT_EPS : this.song.totalBeats,
       this.scaledSecToBeat(
         this.anchorSongSec + Math.max(0, horizonClock - this.anchorClockTime),
       ),
@@ -1001,7 +1039,7 @@ export class PlaybackEngine {
     if (isBackgroundHidden && nowBeat > this.currentBeat) {
       this.currentBeat = nowBeat;
     }
-    if (nowBeat >= this.song.totalBeats - BEAT_EPS) {
+    if (loop?.b == null && nowBeat >= this.song.totalBeats - BEAT_EPS) {
       this.finishTrackPlayback();
     }
   };
@@ -1031,8 +1069,14 @@ export class PlaybackEngine {
     }
 
     const nextBeat = this.computeVisualBeat(now);
-    this.currentBeat = nextBeat;
 
+    const loop = this.practiceLoop;
+    if (loop && loop.b !== null && nextBeat >= loop.b - BEAT_EPS) {
+      this.scheduleAhead();
+      this.rafId = requestAnimationFrame(this.tick);
+      return;
+    }
+    this.currentBeat = nextBeat;
     if (nextBeat >= this.song.totalBeats - BEAT_EPS) {
       this.finishTrackPlayback();
       return;

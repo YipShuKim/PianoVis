@@ -45,8 +45,11 @@ final class KeyboardScrollTests: XCTestCase {
         let first = try visibleTrack()
         let label = first.label
         let oldY = first.frame.minY
-        let bottom = keyboard.frame.minY - 85
-        let distance = min(155, bottom - field.frame.maxY - 35)
+        let available = keyboard.frame.minY - field.frame.maxY
+        let bottomMargin = min(85, max(20, available * 0.22))
+        let topMargin = min(35, max(12, available * 0.12))
+        let bottom = keyboard.frame.minY - bottomMargin
+        let distance = min(155, bottom - field.frame.maxY - topMargin)
         XCTAssertGreaterThan(distance, 55)
         let start = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: first.frame.midX, dy: bottom))

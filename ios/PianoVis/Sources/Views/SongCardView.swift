@@ -90,7 +90,7 @@ struct SongCardView: View {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(Color.black.opacity(0.45))
                     ProgressView()
-                        .tint(theme.goldBright)
+                        .tint(PianoTheme.dark.goldBright)
                         .scaleEffect(1.1)
                 }
             }

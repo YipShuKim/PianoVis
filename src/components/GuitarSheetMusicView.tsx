@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NOTATION_PALETTE, type NotationPalette } from '../utils/sightReadPalette';
 import type {
   NoteEvent,
   PlaybackSnapshot,
@@ -90,26 +91,14 @@ const ROMAN_FRETS = [
   'XX',
 ] as const;
 
-interface ThemePalette {
+interface ThemePalette extends NotationPalette {
   cardBg: string;
   cardBorder: string;
   cardShadow: string;
   toolbarBg: string;
   toolbarBorder: string;
-  titleInk: string;
-  mutedInk: string;
-  pageBg: string;
-  staffLine: string;
   tabLine: string;
-  barLine: string;
-  ink: string;
-  hollowFill: string;
   tabCutoutBg: string;
-  activeInk: string;
-  activeHalo: string;
-  activeMeasureFill: string;
-  measureNum: string;
-  measureNumActive: string;
   slurStroke: string;
   fingerInk: string;
   rhInk: string;
@@ -118,30 +107,18 @@ interface ThemePalette {
   barreBorder: string;
   dynamicInk: string;
   dynamicActiveInk: string;
-  playheadColor: string;
   strings: Readonly<Record<GuitarStringIndex, { text: string; bg: string; border: string }>>;
 }
 
 const DARK_PALETTE: ThemePalette = {
+  ...NOTATION_PALETTE.dark,
   cardBg: 'linear-gradient(180deg, #0d1320 0%, #090e18 100%)',
   cardBorder: 'rgba(212, 175, 55, 0.30)',
   cardShadow: '0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
   toolbarBg: 'rgba(17, 25, 40, 0.90)',
   toolbarBorder: 'rgba(212, 175, 55, 0.18)',
-  titleInk: '#f4efe4',
-  mutedInk: '#9aa7bd',
-  pageBg: 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(212, 175, 55, 0.06), transparent 70%)',
-  staffLine: 'rgba(226, 216, 196, 0.38)',
-  tabLine: 'rgba(203, 213, 225, 0.28)',
-  barLine: 'rgba(232, 223, 204, 0.56)',
-  ink: '#f1ece1',
-  hollowFill: '#0c121e',
+  tabLine: 'rgba(203, 213, 225, 0.46)',
   tabCutoutBg: '#0b101b',
-  activeInk: '#fbbf24',
-  activeHalo: '#f59e0b',
-  activeMeasureFill: 'rgba(245, 158, 11, 0.065)',
-  measureNum: '#8b97ad',
-  measureNumActive: '#fbbf24',
   slurStroke: 'rgba(241, 236, 225, 0.78)',
   fingerInk: '#cbd5e1',
   rhInk: '#e2d6bc',
@@ -150,7 +127,6 @@ const DARK_PALETTE: ThemePalette = {
   barreBorder: 'rgba(251, 191, 36, 0.48)',
   dynamicInk: '#e2d6bc',
   dynamicActiveInk: '#fbbf24',
-  playheadColor: '#fbbf24',
   strings: {
     5: { text: '#d8b4fe', bg: 'rgba(192, 132, 252, 0.18)', border: 'rgba(192, 132, 252, 0.44)' },
     4: { text: '#7dd3fc', bg: 'rgba(56, 189, 248, 0.18)', border: 'rgba(56, 189, 248, 0.44)' },
@@ -162,25 +138,14 @@ const DARK_PALETTE: ThemePalette = {
 };
 
 const LIGHT_PALETTE: ThemePalette = {
+  ...NOTATION_PALETTE.light,
   cardBg: 'linear-gradient(180deg, #fdfbf6 0%, #f5efe2 100%)',
   cardBorder: 'rgba(180, 125, 18, 0.34)',
   cardShadow: '0 12px 32px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92)',
   toolbarBg: 'rgba(238, 230, 213, 0.80)',
   toolbarBorder: 'rgba(28, 29, 34, 0.10)',
-  titleInk: '#231f18',
-  mutedInk: '#6b6355',
-  pageBg: 'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(255, 255, 255, 0.65), transparent 72%)',
-  staffLine: 'rgba(59, 56, 50, 0.56)',
-  tabLine: 'rgba(71, 65, 55, 0.36)',
-  barLine: 'rgba(43, 40, 35, 0.68)',
-  ink: '#1c1d22',
-  hollowFill: '#fbf8f1',
+  tabLine: 'rgba(71, 65, 55, 0.58)',
   tabCutoutBg: '#f9f5eb',
-  activeInk: '#d97706',
-  activeHalo: '#f59e0b',
-  activeMeasureFill: 'rgba(217, 119, 6, 0.065)',
-  measureNum: '#786f5e',
-  measureNumActive: '#b45309',
   slurStroke: 'rgba(28, 29, 34, 0.78)',
   fingerInk: '#453f36',
   rhInk: '#3b352c',
@@ -188,15 +153,14 @@ const LIGHT_PALETTE: ThemePalette = {
   barreBg: 'rgba(245, 158, 11, 0.14)',
   barreBorder: 'rgba(180, 125, 18, 0.44)',
   dynamicInk: '#2f2d28',
-  dynamicActiveInk: '#b45309',
-  playheadColor: '#d97706',
+  dynamicActiveInk: '#92400e',
   strings: {
-    5: { text: '#7e22ce', bg: 'rgba(147, 51, 234, 0.11)', border: 'rgba(147, 51, 234, 0.34)' },
-    4: { text: '#0369a1', bg: 'rgba(2, 132, 199, 0.11)', border: 'rgba(2, 132, 199, 0.34)' },
-    3: { text: '#0f766e', bg: 'rgba(13, 148, 136, 0.11)', border: 'rgba(13, 148, 136, 0.34)' },
-    2: { text: '#047857', bg: 'rgba(5, 150, 105, 0.11)', border: 'rgba(5, 150, 105, 0.34)' },
-    1: { text: '#b45309', bg: 'rgba(217, 119, 6, 0.12)', border: 'rgba(217, 119, 6, 0.36)' },
-    0: { text: '#c2410c', bg: 'rgba(234, 88, 12, 0.11)', border: 'rgba(234, 88, 12, 0.34)' },
+    5: { text: '#6b21a8', bg: 'rgba(147, 51, 234, 0.11)', border: 'rgba(147, 51, 234, 0.34)' },
+    4: { text: '#075985', bg: 'rgba(2, 132, 199, 0.11)', border: 'rgba(2, 132, 199, 0.34)' },
+    3: { text: '#115e59', bg: 'rgba(13, 148, 136, 0.11)', border: 'rgba(13, 148, 136, 0.34)' },
+    2: { text: '#065f46', bg: 'rgba(5, 150, 105, 0.11)', border: 'rgba(5, 150, 105, 0.34)' },
+    1: { text: '#92400e', bg: 'rgba(217, 119, 6, 0.12)', border: 'rgba(217, 119, 6, 0.36)' },
+    0: { text: '#9a3412', bg: 'rgba(234, 88, 12, 0.11)', border: 'rgba(234, 88, 12, 0.34)' },
   },
 };
 
@@ -1102,6 +1066,7 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
 
   return (
     <svg
+      fill={palette.ink}
       viewBox={`0 0 ${sys.logicalWidth} ${sys.svgHeight}`}
       width="100%"
       style={{
@@ -1109,6 +1074,8 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
         width: '100%',
         height: 'auto',
         cursor: canSeek ? 'pointer' : 'default',
+        forcedColorAdjust: 'none',
+        backgroundColor: palette.background,
         userSelect: 'none',
         overflow: 'hidden',
       }}
@@ -1488,7 +1455,7 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
                         transform={`rotate(-18 ${nx} ${ny})`}
                         fill={
                           chord.isHollow
-                            ? palette.hollowFill
+                            ? palette.background
                             : segActive
                               ? palette.activeInk
                               : palette.ink
@@ -1614,7 +1581,7 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
                         fontSize="9.4"
                         fontWeight="700"
                         fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                        fill={segActive ? '#0b0e16' : sc.text}
+                        fill={segActive ? palette.background : sc.text}
                         textAnchor="middle"
                       >
                         {seg.fret}
@@ -1703,7 +1670,7 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
             cy={Math.max(6, bandTop - 16)}
             r="4.0"
             fill={palette.playheadColor}
-            stroke={palette.hollowFill}
+            stroke={palette.background}
             strokeWidth="1.3"
           />
         </g>
@@ -1886,6 +1853,8 @@ const GuitarSheetMusicViewInner: React.FC<GuitarSheetMusicViewProps> = ({
       data-theme={activeTheme}
       style={{
         background: palette.cardBg,
+        colorScheme: `only ${activeTheme}`,
+        forcedColorAdjust: 'none',
         borderColor: palette.cardBorder,
         boxShadow: palette.cardShadow,
         color: palette.titleInk,
@@ -1907,7 +1876,7 @@ const GuitarSheetMusicViewInner: React.FC<GuitarSheetMusicViewProps> = ({
             {song.timeSignature.denominator} · {song.bpm} BPM ·{' '}
             {formatTempoMarking(song.tempoMarking, lang)}
           </span>
-          <span className="guitar-sheet-hint">{seekHint}</span>
+          <span className="guitar-sheet-hint" style={{ color: palette.mutedInk }}>{seekHint}</span>
         </div>
 
         <div className="guitar-sheet-controls">
@@ -1923,6 +1892,7 @@ const GuitarSheetMusicViewInner: React.FC<GuitarSheetMusicViewProps> = ({
                   type="button"
                   className={`guitar-sheet-mode-btn ${settings.sheetMode === choice.value ? 'active' : ''}`}
                   aria-pressed={settings.sheetMode === choice.value}
+                  style={{ color: settings.sheetMode === choice.value ? LIGHT_PALETTE.titleInk : palette.titleInk }}
                   onClick={() => onChangeSheetMode(choice.value)}
                 >
                   {choice.label}
@@ -1978,7 +1948,7 @@ const GuitarSheetMusicViewInner: React.FC<GuitarSheetMusicViewProps> = ({
             onSeekBeat(Math.max(0, clampedBeat - 1));
           }
         }}
-        style={{ background: palette.pageBg }}
+        style={{ background: palette.background }}
       >
         {systems.map((sys, idx) => {
           const isCurrentSystem = sys.systemIndex === activeSystemIndex;

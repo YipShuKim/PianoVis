@@ -610,6 +610,18 @@ public struct PlaybackSnapshot: Sendable {
     public static let empty = PlaybackSnapshot()
 }
 
+enum SettingsPreset: CaseIterable {
+    case concert, practice, sightRead
+
+    func label(isEnglish: Bool) -> String {
+        switch self {
+        case .concert: return isEnglish ? "Concert" : "沉浸欣赏"
+        case .practice: return isEnglish ? "Practice" : "节奏跟练"
+        case .sightRead: return isEnglish ? "Sight Reading" : "五线谱精练"
+        }
+    }
+}
+
 public struct VisualizerSettings: Codable, Equatable, Sendable {
     public var mode: VisualMode
     public var tempoScale: Double
@@ -630,6 +642,49 @@ public struct VisualizerSettings: Codable, Equatable, Sendable {
     public var volume: Double
 
     public static let defaultSettings = VisualizerSettings()
+
+    // 预设仅改变画面，保留当前速度、分手练习、音量和跟唱设置。
+    mutating func applyPreset(_ preset: SettingsPreset) {
+        showHands = preset != .sightRead
+        showFingering = preset != .concert
+        keyLabelMode = preset == .concert ? .none : .note
+        showLyricsBar = preset == .practice
+        showDynamics = true
+        showPedal = true
+        waterfallSpeed = preset == .sightRead ? 0.9 : 1
+        switch preset {
+        case .concert:
+            cameraPreset = .cinematic
+            noteBadgeMode = .none
+        case .practice:
+            cameraPreset = .classic
+            noteBadgeMode = .finger
+        case .sightRead:
+            cameraPreset = .performer
+            noteBadgeMode = .note
+        }
+    }
+
+    var activePreset: SettingsPreset? {
+        SettingsPreset.allCases.first { preset in
+            var candidate = self
+            candidate.applyPreset(preset)
+            if abs(candidate.waterfallSpeed - waterfallSpeed) < 0.01 { candidate.waterfallSpeed = waterfallSpeed }
+            return self == candidate
+        }
+    }
+
+    var drawerDefaults: VisualizerSettings {
+        VisualizerSettings(mode: mode, tempoScale: tempoScale, handMode: handMode)
+    }
+
+    var canResetDrawer: Bool {
+        var defaults = drawerDefaults
+        if abs(waterfallSpeed - defaults.waterfallSpeed) < 0.005 { defaults.waterfallSpeed = waterfallSpeed }
+        if abs(volume - defaults.volume) < 0.005 { defaults.volume = volume }
+        if abs(vocalSolfegeVolume - defaults.vocalSolfegeVolume) < 0.005 { defaults.vocalSolfegeVolume = vocalSolfegeVolume }
+        return self != defaults
+    }
 
     public init(
         mode: VisualMode = .waterfall,

@@ -536,6 +536,21 @@ interface SheetSvgTileProps {
   onMountTile: (tileIdx: number, el: SVGSVGElement | null) => void;
 }
 
+function SheetPaper({ x = 0, width, height }: { x?: number; width: number; height: number }) {
+  const id = React.useId();
+  return (
+    <>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#faf7f0" />
+          <stop offset="1" stopColor="#f4ede0" />
+        </linearGradient>
+      </defs>
+      <rect x={x} width={width} height={height} fill={`url(#${id})`} />
+    </>
+  );
+}
+
 const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
   ({
     tileIdx,
@@ -665,7 +680,7 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
         viewBox={`${winMinX} 0 ${winWidth} ${engraved.svgHeight}`}
         style={{ left: `${px0}px` }}
       >
-
+        <SheetPaper x={winMinX} width={winWidth} height={engraved.svgHeight} />
         {visibleSymbols.map(({ anchorId, hand, symbol, x, y, width }) => (
           <g
             key={anchorId}
@@ -3414,6 +3429,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             viewBox={`0 0 ${headerWidth} ${engraved.svgHeight}`}
             aria-hidden="true"
           >
+            <SheetPaper width={headerWidth} height={engraved.svgHeight} />
             <g transform={`translate(0, ${engraved.topShift})`}>
             {/* Staff lines */}
             {[0, 1, 2, 3, 4].map((i) => (

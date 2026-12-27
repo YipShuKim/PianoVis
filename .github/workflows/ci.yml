@@ -118,7 +118,7 @@ jobs:
             count=$((count + 1))
 
             case "$file" in
-              ios/PianoVis/*|ios/PianoVisTests/*|ios/PianoVis.xcodeproj/*|ios/appstore/*|ios/scripts/*.sh|ios/scripts/*.py|ios/ExportOptions.plist)
+              ios/PianoVis/*|ios/PianoVisTests/*|ios/PianoVisUITests/*|ios/PianoVis.xcodeproj/*|ios/appstore/*|ios/scripts/*.sh|ios/scripts/*.py|ios/ExportOptions.plist)
                 ;;
               *)
                 web_offline=true
@@ -193,6 +193,9 @@ jobs:
 
       - name: Run parallel offline unit, QA, 3D, build & dist checks
         run: node scripts/run_ci_gate.mjs --skip-multiframe
+
+      - name: Check visual regressions in the production build
+        run: npm run audit:visual -- --quick
 
   ci-multiframe:
     needs: changes

@@ -85,7 +85,11 @@ final class AppViewModel: ObservableObject {
     @Published private(set) var favoriteSongIds: Set<String>
 
     @Published var settings: VisualizerSettings
-    @Published var isEnglish: Bool
+    @Published var isEnglish: Bool {
+        didSet {
+            if oldValue != isEnglish { rebuildHomeArtists() }
+        }
+    }
     @Published var isDarkTheme: Bool
     @Published private(set) var playCounts: [String: Int]
     @Published private(set) var playSeconds: [String: Double]
@@ -119,8 +123,18 @@ final class AppViewModel: ObservableObject {
     // Home filters
     @Published var selectedCategory: SongCategory? = nil {
         didSet {
-            if oldValue != selectedCategory { rebuildFilteredCatalog() }
+            if oldValue != selectedCategory { rebuildHomeArtists(resetSelection: true) }
         }
+    }
+    @Published private(set) var homeArtistFacets: [CatalogOrdering.ComposerFacet] = []
+    @Published var selectedArtistKey: String? {
+        didSet {
+            if oldValue != selectedArtistKey { rebuildFilteredCatalog() }
+        }
+    }
+    private var selectedArtist: CatalogOrdering.ComposerFacet? {
+        guard let selectedArtistKey else { return nil }
+        return homeArtistFacets.first { $0.key == selectedArtistKey }
     }
     @Published var groupBy: HomeGroupBy = .none {
         didSet {
@@ -347,6 +361,12 @@ final class AppViewModel: ObservableObject {
         } else {
             playCurrentTrack()
         }
+    }
+
+    func togglePracticeLoop() {
+        guard selectedSong != nil else { return }
+        cancelPendingPlaybackTasks()
+        playbackEngine.togglePracticeLoop()
     }
 
     func restartCurrentTrack() {
@@ -592,7 +612,23 @@ final class AppViewModel: ObservableObject {
             counts[entry.category, default: 0] += 1
         }
         cachedCategoryCounts = counts
-        rebuildFilteredCatalog()
+        rebuildHomeArtists()
+    }
+
+    // 作者列表只随分类、曲库和语言更新，输入搜索词时沿用已分好的曲目。
+    private func rebuildHomeArtists(resetSelection: Bool = false) {
+        if let category = selectedCategory, category != .beginner {
+            homeArtistFacets = CatalogOrdering.composerFacets(
+                for: catalogEntries, isEnglish: isEnglish, homeCategory: category
+            )
+        } else {
+            homeArtistFacets = []
+        }
+        if selectedArtistKey != nil && (resetSelection || selectedArtist == nil) {
+            selectedArtistKey = nil
+        } else {
+            rebuildFilteredCatalog()
+        }
     }
 
     private func rebuildFilteredCatalog() {
@@ -608,7 +644,8 @@ final class AppViewModel: ObservableObject {
             playSeconds: playSeconds,
             lastPlayedAt: playLastPlayedAt,
             isEnglish: isEnglish,
-            searchHaystacks: searchHaystacks
+            searchHaystacks: searchHaystacks,
+            artistSongIDs: selectedArtist?.songIDs
         )
         filteredEntries = result.entries
         isCrossCategorySearchFallback = result.isCrossCategoryFallback
@@ -892,7 +929,6 @@ final class AppViewModel: ObservableObject {
             iCloudManualFeedback = isEnglish ? pair.en : pair.zh
         }
         defaults.set(isEnglish ? "en" : "zh", forKey: Self.langStorageKey)
-        rebuildFilteredCatalog()
         if selectedSong != nil {
             syncNowPlaying()
         }
@@ -994,6 +1030,7 @@ final class AppViewModel: ObservableObject {
         if isImportedList {
             return .importedMidi
         }
+        let artist = isCrossCategorySearchFallback ? nil : selectedArtist
         return PlaylistSourceInfo(
             category: isCrossCategorySearchFallback ? nil : selectedCategory,
             difficulty: isCrossCategorySearchFallback ? nil : selectedDifficulty,
@@ -1001,7 +1038,9 @@ final class AppViewModel: ObservableObject {
             sortBy: sortBy,
             groupBy: groupBy,
             searchQuery: searchQuery,
-            isImportedList: false
+            isImportedList: false,
+            composerFilter: artist?.nameZh,
+            composerFilterEn: artist?.nameEn
         )
     }
 

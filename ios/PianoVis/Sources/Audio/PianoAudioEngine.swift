@@ -42,6 +42,7 @@ struct RTMetronomeEvent {
 
 /// Raw non-owning view of a compiled timeline passed to the real-time thread (zero ARC).
 struct RTTimelineView {
+    var maxDuration: Double = 0
     var notes: UnsafePointer<RTNoteEvent>? = nil
     var noteCount: Int = 0
     var pedals: UnsafePointer<RTPedalEvent>? = nil
@@ -59,6 +60,7 @@ struct RTTimelineView {
 /// Heap-backed immutable timeline storage retained off the render thread until the
 /// real-time sequencer advances past it.
 final class CompiledSequencerTimeline: @unchecked Sendable {
+    let maxDuration: Double
     let noteCount: Int
     let pedalCount: Int
     let leadCount: Int
@@ -79,6 +81,8 @@ final class CompiledSequencerTimeline: @unchecked Sendable {
         totalBeats: Double,
         baseBpm: Double
     ) {
+        self.maxDuration = max(notes.reduce(0) { max($0, $1.durationBeats) },
+                               leads.reduce(0) { max($0, $1.durationBeats) })
         self.noteCount = notes.count
         self.pedalCount = pedals.count
         self.leadCount = leads.count
@@ -140,6 +144,7 @@ final class CompiledSequencerTimeline: @unchecked Sendable {
 
     func makeView(generation: UInt64) -> RTTimelineView {
         RTTimelineView(
+            maxDuration: maxDuration,
             notes: notesPtr.map { UnsafePointer($0) },
             noteCount: noteCount,
             pedals: pedalsPtr.map { UnsafePointer($0) },
@@ -282,7 +287,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         // 0 = noteOn, 1 = noteOff, 2 = stopAll, 3 = setManualPedal, 4 = setScorePedal,
         // 5 = setSampleRate, 6 = suspendImmediate, 7 = sequencerLoadTimeline,
         // 8 = sequencerPlay, 9 = sequencerPause, 10 = sequencerStop,
-        // 11 = sequencerSeek, 12 = sequencerUpdateConfig
+        // 11 = sequencerSeek, 12 = sequencerUpdateConfig, 13 = 设置或清除练习区间
         var kind: UInt8 = 0
         var midi: Int32 = 60
         var velocity: Float = 0.72
@@ -295,11 +300,13 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         var beat: Double = 0.0
         var tempoScale: Double = 1.0
         var sessionId: UInt64 = 0
+        var practiceLoop: Range<Double>?
         var sampleRate: Double = 48_000.0
         var timeline: RTTimelineView = RTTimelineView()
     }
 
     private struct RTSequencerState {
+        var practiceLoop: Range<Double>?
         var timeline: RTTimelineView = RTTimelineView()
         var isPlaying: Bool = false
         var currentBeat: Double = 0.0
@@ -612,6 +619,12 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
 
     func pauseSequencer() {
         commandRing.enqueue(AudioEngineCommand(kind: 9))
+    }
+
+    func setPracticeLoop(_ range: Range<Double>?, isPlaying: Bool, sessionId: UInt64) {
+        commandRing.enqueue(AudioEngineCommand(
+            kind: 13, flag: isPlaying, sessionId: sessionId, practiceLoop: range
+        ))
     }
 
     func stopSequencer() {
@@ -1117,13 +1130,14 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
             if sliceRendered { renderedAny = true }
 
             rtRenderSampleClock += Int64(sliceLen)
-            rtSequencer.currentBeat = min(
-                rtSequencer.timeline.totalBeats,
-                rtSequencer.currentBeat + Double(sliceLen) * beatsPerSample
-            )
+            rtSequencer.currentBeat += Double(sliceLen) * beatsPerSample
             sliceStart += sliceLen
 
-            if rtSequencer.currentBeat >= rtSequencer.timeline.totalBeats - PianoAudioEngine.beatEps {
+            if let loop = rtSequencer.practiceLoop, rtSequencer.currentBeat >= loop.upperBound - Self.beatEps {
+                // 保留不足一个采样点的余量，避免长时间重复后累积偏差。B 点的事件不发声。
+                let overshoot = max(0, rtSequencer.currentBeat - loop.upperBound)
+                restartPracticeLoopRealtime(at: loop.lowerBound, overshoot: overshoot)
+            } else if rtSequencer.currentBeat >= rtSequencer.timeline.totalBeats - PianoAudioEngine.beatEps {
                 finishSequencerRealtime()
                 endedSessionToSignal = rtSequencer.playbackSessionId
             }
@@ -1326,6 +1340,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
             }
             solfege.stopRealtime()
         case 7: // sequencerLoadTimeline
+            rtSequencer.practiceLoop = nil
             rtSequencer.timeline = cmd.timeline
             rtSequencer.isPlaying = false
             rtSequencer.currentBeat = 0.0
@@ -1347,6 +1362,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
             rtSequencer.scorePedalActive = false
             syncScorePedalRealtime()
         case 10: // sequencerStop
+            rtSequencer.practiceLoop = nil
             rtSequencer.isPlaying = false
             rtSequencer.currentBeat = 0.0
             rtSequencer.hasReachedEnd = false
@@ -1389,6 +1405,14 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
                 }
             }
             syncScorePedalRealtime()
+        case 13:
+            rtSequencer.playbackSessionId = cmd.sessionId
+            rtSequencer.practiceLoop = cmd.practiceLoop
+            if let loop = cmd.practiceLoop {
+                rtSequencer.isPlaying = cmd.flag
+                rtSequencer.hasReachedEnd = false
+                restartPracticeLoopRealtime(at: loop.lowerBound, overshoot: 0)
+            }
         default:
             break
         }
@@ -1418,7 +1442,9 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
                 if ev.startBeat > currentBeat + eps { break }
                 rtSequencer.nextNoteIndex += 1
                 guard matchesHandModeRealtime(ev.handRaw) else { continue }
-                let durSec = max(0.04, ev.durationBeats / bps)
+                let remaining = ev.durationBeats - (rtSequencer.practiceLoop == nil ? 0 : max(0, currentBeat - ev.startBeat))
+                guard remaining > eps else { continue }
+                let durSec = max(0.04, remaining / bps)
                 triggerNoteOnRealtime(
                     midi: Int(ev.midi),
                     normVel: Double(ev.velocity),
@@ -1436,7 +1462,9 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
                 if ev.startBeat > currentBeat + eps { break }
                 rtSequencer.nextLeadIndex += 1
                 guard matchesHandModeRealtime(ev.handRaw) else { continue }
-                let durSec = max(0.06, ev.durationBeats / bps)
+                let remaining = ev.durationBeats - (rtSequencer.practiceLoop == nil ? 0 : max(0, currentBeat - ev.startBeat))
+                guard remaining > eps else { continue }
+                let durSec = max(0.06, remaining / bps)
                 let sylIdx = useFixed ? Int(ev.fixedSyllableIndex) : Int(ev.movableSyllableIndex)
                 solfege.triggerNoteRealtime(
                     midi: Int(ev.midi),
@@ -1466,7 +1494,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
 
     private func nextSequencerEventBeatRealtime() -> Double {
         let timeline = rtSequencer.timeline
-        var earliest = timeline.totalBeats
+        var earliest = rtSequencer.practiceLoop?.upperBound ?? timeline.totalBeats
 
         if let pedals = timeline.pedals, rtSequencer.nextPedalIndex < timeline.pedalCount {
             let beat = pedals[rtSequencer.nextPedalIndex].beat
@@ -1487,6 +1515,14 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         return earliest
     }
 
+    private func restartPracticeLoopRealtime(at start: Double, overshoot: Double) {
+        releaseAllVoicesFastRealtime(preserveHeldKeys: true)
+        solfege.stopRealtime()
+        rtSequencer.currentBeat = start + overshoot
+        resetSequencerCursorsRealtime(toBeat: start)
+        syncScorePedalRealtime()
+    }
+
     private func finishSequencerRealtime() {
         rtSequencer.currentBeat = rtSequencer.timeline.totalBeats
         rtSequencer.isPlaying = false
@@ -1498,17 +1534,21 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
 
     private func resetSequencerCursorsRealtime(toBeat beat: Double) {
         let eps = PianoAudioEngine.beatEps
-        rtSequencer.nextNoteIndex = lowerBoundNotesRealtime(beat: beat - eps)
-        rtSequencer.nextLeadIndex = lowerBoundLeadsRealtime(beat: beat - eps)
+        // 从长音中间开始练习时，补奏仍按住的琴键及唱名，时值只取剩余部分。
+        let lookback = rtSequencer.practiceLoop == nil ? 0 : rtSequencer.timeline.maxDuration
+        rtSequencer.nextNoteIndex = lowerBoundNotesRealtime(beat: beat - lookback - eps)
+        rtSequencer.nextLeadIndex = lowerBoundLeadsRealtime(beat: beat - lookback - eps)
         rtSequencer.nextMetronomeIndex = lowerBoundMetronomesRealtime(beat: beat - eps)
 
         var pedalIdx = 0
         var active = false
         if let pedals = rtSequencer.timeline.pedals {
-            while pedalIdx < rtSequencer.timeline.pedalCount && pedals[pedalIdx].beat <= beat + eps {
-                active = pedals[pedalIdx].active
-                pedalIdx += 1
+            var high = rtSequencer.timeline.pedalCount
+            while pedalIdx < high {
+                let mid = (pedalIdx + high) >> 1
+                if pedals[mid].beat <= beat + eps { pedalIdx = mid + 1 } else { high = mid }
             }
+            if pedalIdx > 0 { active = pedals[pedalIdx - 1].active }
         }
         rtSequencer.nextPedalIndex = pedalIdx
         rtSequencer.scorePedalActive = active
@@ -1591,11 +1631,12 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         }
     }
 
-    private func releaseAllVoicesFastRealtime() {
+    private func releaseAllVoicesFastRealtime(preserveHeldKeys: Bool = false) {
         let sampleRate = rtOutputSampleRate
         let fastFactor = Float(exp(-1.0 / (PianoAudioEngine.stopAllReleaseTauSec * sampleRate)))
         for idx in 0..<PianoAudioEngine.maxVoices {
             if voices[idx].isActive {
+                if preserveHeldKeys && !voices[idx].hasAutoRelease && !voices[idx].heldByPedal { continue }
                 voices[idx].heldByPedal = false
                 voices[idx].hasAutoRelease = false
                 voices[idx].isReleasing = true

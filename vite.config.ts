@@ -629,7 +629,11 @@ export default defineConfig({
             id.includes('/src/data/catalog/') ||
             id.includes('\\src\\data\\catalog\\') ||
             id.includes('/src/data/songDetails') ||
-            id.includes('\\src\\data\\songDetails')
+            id.includes('\\src\\data\\songDetails') ||
+            id.includes('/src/data/songSlugs.ts') ||
+            id.includes('\\src\\data\\songSlugs.ts') ||
+            id.includes('/src/data/songPopularity.ts') ||
+            id.includes('\\src\\data\\songPopularity.ts')
           ) {
             return 'catalog-data';
           }

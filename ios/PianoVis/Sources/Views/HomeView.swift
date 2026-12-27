@@ -426,7 +426,7 @@ struct CompactSongCardView: View {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(Color.black.opacity(0.45))
                     ProgressView()
-                        .tint(theme.goldBright)
+                        .tint(PianoTheme.dark.goldBright)
                 }
             }
         }
@@ -649,6 +649,14 @@ private struct HomeCategoryPillsView: View {
             }
             .padding(.vertical, 1)
         }
+
+        if !appVM.homeArtistFacets.isEmpty {
+            HomeArtistFilterView(facets: appVM.homeArtistFacets,
+                                 total: appVM.categoryCount(appVM.selectedCategory),
+                                 isEnglish: isEnglish, isPop: appVM.selectedCategory == .pop,
+                                 composerKey: $appVM.selectedArtistKey)
+                .id(appVM.selectedCategory)
+        }
     }
 
     private func categoryPill(title: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -667,7 +675,7 @@ private struct HomeCategoryPillsView: View {
                 Capsule()
                     .fill(
                         selected
-                            ? AnyShapeStyle(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            ? AnyShapeStyle(PianoTheme.selectionGradient)
                             : AnyShapeStyle(theme.surface)
                     )
             )
@@ -677,6 +685,69 @@ private struct HomeCategoryPillsView: View {
             )
         }
         .buttonStyle(.plain)
+    }
+}
+
+struct HomeArtistFilterView: View {
+    @Environment(\.pianoTheme) private var theme
+    let facets: [CatalogOrdering.ComposerFacet]
+    let total: Int
+    let isEnglish: Bool
+    var isPop = false
+    @Binding var composerKey: String?
+
+    var body: some View {
+        let all = isPop ? (isEnglish ? "All Artists" : "全部歌手") : (isEnglish ? "All Composers" : "全部作者")
+        return HStack(spacing: 6) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 7) {
+                        pill(all, count: total, key: nil).id("")
+                        ForEach(facets, id: \.key) { facet in
+                            pill(facet.displayName, count: facet.count, key: facet.key)
+                        }
+                    }
+                }
+                .frame(height: 36)
+                .scrollDismissesKeyboard(.immediately)
+                .onChange(of: composerKey) { value in
+                    withAnimation { proxy.scrollTo(value ?? "", anchor: .center) }
+                }
+            }
+            if facets.count > 3 {
+                Menu {
+                    Picker(all, selection: $composerKey) {
+                        Text("\(all) (\(total))").tag(String?.none)
+                        ForEach(facets, id: \.key) { facet in
+                            Text("\(facet.displayName) (\(facet.count))").tag(Optional(facet.key))
+                        }
+                    }
+                } label: {
+                    Image(systemName: "line.3.horizontal.decrease.circle")
+                        .font(.title2).foregroundColor(theme.gold)
+                        .frame(width: 36, height: 36)
+                }
+                .accessibilityLabel(isPop ? (isEnglish ? "Filter by artist" : "按歌手筛选")
+                                          : (isEnglish ? "Filter by composer" : "按作者筛选"))
+            }
+        }
+    }
+
+    private func pill(_ name: String, count: Int, key: String?) -> some View {
+        let selected = key == composerKey
+        return Button {
+            HapticsManager.selection()
+            composerKey = key
+        } label: {
+            Text("\(name) (\(count))")
+                .font(.system(size: 13, weight: selected ? .bold : .medium))
+                .foregroundColor(selected ? theme.goldBright : theme.textSecondary)
+                .padding(.horizontal, 12).frame(height: 32)
+                .background(Capsule().fill(selected ? theme.goldSoft : theme.surface))
+                .overlay(Capsule().strokeBorder(selected ? theme.borderGold : theme.borderHairline))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

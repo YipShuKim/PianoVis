@@ -23,7 +23,8 @@ struct FavoritesView: View {
         NavigationStack {
             VStack(spacing: 10) {
                 SongSearchBar(search: search, query: $query, isEnglish: isEnglish)
-                composerPicker(facets, total: favorites.count)
+                HomeArtistFilterView(facets: facets, total: favorites.count, isEnglish: isEnglish,
+                                     composerKey: $composerKey)
                 SongCollectionGrid(appVM: appVM, search: search, entries: results, trackPrefix: "favoriteTrack",
                                    isEmptyLibrary: favorites.isEmpty) { entry in
                     appVM.selectSongFromFavorites(entry, filteredEntries: results,
@@ -43,58 +44,6 @@ struct FavoritesView: View {
             .onReceive(appVM.willSelectSong) { search.endEditing() }
         }
         .preferredColorScheme(theme.colorScheme)
-    }
-
-    private func composerPicker(_ facets: [CatalogOrdering.ComposerFacet], total: Int) -> some View {
-        let all = isEnglish ? "All Composers" : "全部作者"
-        return HStack(spacing: 6) {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 7) {
-                        pill(all, count: total, key: nil).id("")
-                        ForEach(facets, id: \.key) { facet in
-                            pill(facet.displayName, count: facet.count, key: facet.key)
-                        }
-                    }
-                }
-                .frame(height: 36)
-                .scrollDismissesKeyboard(.immediately)
-                .onChange(of: composerKey) { value in
-                    withAnimation { proxy.scrollTo(value ?? "", anchor: .center) }
-                }
-            }
-            if facets.count > 3 {
-                Menu {
-                    Picker(all, selection: $composerKey) {
-                        Text("\(all) (\(total))").tag(String?.none)
-                        ForEach(facets, id: \.key) { facet in
-                            Text("\(facet.displayName) (\(facet.count))").tag(Optional(facet.key))
-                        }
-                    }
-                } label: {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                        .font(.title2).foregroundColor(theme.gold)
-                        .frame(width: 36, height: 36)
-                }
-                .accessibilityLabel(isEnglish ? "Filter by composer" : "按作者筛选")
-            }
-        }
-    }
-
-    private func pill(_ name: String, count: Int, key: String?) -> some View {
-        let selected = key == composerKey
-        return Button {
-            composerKey = key
-        } label: {
-            Text("\(name) (\(count))")
-                .font(.system(size: 13, weight: selected ? .bold : .medium))
-                .foregroundColor(selected ? theme.goldBright : theme.textSecondary)
-                .padding(.horizontal, 12).frame(height: 32)
-                .background(Capsule().fill(selected ? theme.goldSoft : theme.surface))
-                .overlay(Capsule().strokeBorder(selected ? theme.borderGold : theme.borderHairline))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

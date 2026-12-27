@@ -42,8 +42,10 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
     test_name = tests_dir.name
     swift_files = collect_swift_sources()
     test_swift_files = collect_swift_files(tests_dir)
-    if ui_tests and not test_swift_files:
-        raise FileNotFoundError(f"No UI tests found in {tests_dir}")
+    # 两种工程各自收集测试，缺少对应的视觉测试时直接报告文件名。
+    visual_test = tests_dir / ("VisualRegressionUITests.swift" if ui_tests else "VisualRegressionAuditTests.swift")
+    if visual_test not in test_swift_files:
+        raise FileNotFoundError(f"未找到视觉测试 {visual_test.name}")
 
     # Core object IDs
     project_id = stable_id("project:PianoVis")
@@ -369,7 +371,7 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
         '\t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";\n'
         '\t\t\t\tCODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;\n'
         '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
-        '\t\t\t\tCURRENT_PROJECT_VERSION = 12;\n'
+        '\t\t\t\tCURRENT_PROJECT_VERSION = 13;\n'
         '\t\t\t\tDEVELOPMENT_TEAM = W26WBSVK66;\n'
         '\t\t\t\tENABLE_DEBUG_DYLIB = NO;\n'
         '\t\t\t\tENABLE_PREVIEWS = NO;\n'
@@ -400,7 +402,7 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
     common_test_target_settings = (
         ('\t\t\t\tTEST_TARGET_NAME = PianoVis;\n' if ui_tests else '\t\t\t\tBUNDLE_LOADER = "$(TEST_HOST)";\n')
         + '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
-        '\t\t\t\tCURRENT_PROJECT_VERSION = 12;\n'
+        '\t\t\t\tCURRENT_PROJECT_VERSION = 13;\n'
         '\t\t\t\tDEVELOPMENT_TEAM = W26WBSVK66;\n'
         '\t\t\t\tENABLE_TESTABILITY = YES;\n'
         '\t\t\t\tGENERATE_INFOPLIST_FILE = YES;\n'

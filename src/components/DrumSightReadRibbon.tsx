@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { NOTATION_PALETTE } from '../utils/sightReadPalette';
 import type { PlaybackSnapshot } from '../types/piano';
 import type {
   DrumNotePlan,
@@ -95,28 +96,28 @@ const LANE_COLORS_DARK: Readonly<Record<RibbonLaneIndex, LanePalette>> = {
 const LANE_COLORS_LIGHT: Readonly<Record<RibbonLaneIndex, LanePalette>> = {
   0: {
     fill: 'rgba(217, 119, 6, 0.18)',
-    active: '#d97706',
+    active: '#8a3908',
     border: '#b45309',
     text: '#78350f',
     glow: 'rgba(217, 119, 6, 0.45)',
   },
   1: {
     fill: 'rgba(2, 132, 199, 0.18)',
-    active: '#0284c7',
+    active: '#084e76',
     border: '#0369a1',
     text: '#0c4a6e',
     glow: 'rgba(2, 132, 199, 0.42)',
   },
   2: {
     fill: 'rgba(234, 88, 12, 0.20)',
-    active: '#ea580c',
+    active: '#902f0f',
     border: '#c2410c',
     text: '#7c2d12',
     glow: 'rgba(234, 88, 12, 0.46)',
   },
   3: {
     fill: 'rgba(13, 148, 136, 0.18)',
-    active: '#0d9488',
+    active: '#0f524f',
     border: '#0f766e',
     text: '#134e4a',
     glow: 'rgba(13, 148, 136, 0.42)',
@@ -220,7 +221,10 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
         ctx.clearRect(0, 0, width, height);
 
         const isLight = themeRef.current === 'light';
-        const palette = isLight ? LANE_COLORS_LIGHT : LANE_COLORS_DARK;
+        const palette = NOTATION_PALETTE[themeRef.current];
+        ctx.fillStyle = palette.background;
+        ctx.fillRect(0, 0, width, height);
+        const lanes = isLight ? LANE_COLORS_LIGHT : LANE_COLORS_DARK;
         const curSong = songRef.current;
         const curSettings = settingsRef.current;
         const curPlans = plansRef.current;
@@ -278,18 +282,14 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
           const bx = playheadX + (barBeat - curBeat) * pxPerBeat;
           if (bx < gutterW + 2 || bx > width - 2) continue;
 
-          ctx.strokeStyle = isLight
-            ? 'rgba(15, 23, 42, 0.16)'
-            : 'rgba(226, 232, 240, 0.14)';
+          ctx.strokeStyle = palette.barLine;
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(bx, topRailH - 2);
           ctx.lineTo(bx, height - bottomPad);
           ctx.stroke();
 
-          ctx.fillStyle = isLight
-            ? 'rgba(51, 65, 85, 0.72)'
-            : 'rgba(148, 163, 184, 0.80)';
+          ctx.fillStyle = palette.measureNum;
           ctx.fillText(String(barIdx + 1), bx + 4, topRailH * 0.5);
         }
 
@@ -332,7 +332,7 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
           const flash = laneFlash[r];
           if (flash <= 0.01) continue;
           const cy = laneY(r as RibbonLaneIndex);
-          const col = palette[r as RibbonLaneIndex];
+          const col = lanes[r as RibbonLaneIndex];
           const grad = ctx.createRadialGradient(
             playheadX,
             cy,
@@ -393,7 +393,7 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
         const pillH = Math.min(16.5, Math.max(12.5, laneH - 4.5));
         for (let i = 0; i < visible.length; i++) {
           const { plan, lane, x, cy } = visible[i];
-          const col = palette[lane];
+          const col = lanes[lane];
           const isGhost = Boolean(plan.isGhost || plan.articulation === 'ghost');
           const isAccent = Boolean(plan.isAccent || plan.articulation === 'accent');
           const dist = curBeat - plan.startBeat;
@@ -410,7 +410,7 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
 
           ctx.save();
           if (isPast) ctx.globalAlpha = 0.34;
-          else if (isGhost && curSettings.showDynamics) ctx.globalAlpha = 0.68;
+          else if (!isHit && isGhost && curSettings.showDynamics) ctx.globalAlpha = 0.68;
 
           const labelFont = isGhost
             ? '600 8.2px ui-monospace, SFMono-Regular, Menlo, monospace'
@@ -440,10 +440,11 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.shadowBlur = 0;
+          ctx.globalAlpha = 1;
 
           // Accent chevron mark above marker
           if (isAccent && curSettings.showDynamics && !isPast) {
-            ctx.strokeStyle = isLight ? '#b45309' : '#fde68a';
+            ctx.strokeStyle = palette.activeInk;
             ctx.lineWidth = 1.25;
             ctx.beginPath();
             ctx.moveTo(x - 3.5, y0 - 4.2);
@@ -454,7 +455,7 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
 
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = isHit ? '#0b0e16' : col.text;
+          ctx.fillStyle = isHit ? palette.background : col.text;
           ctx.fillText(label, x, cy + 0.4);
           ctx.restore();
         }
@@ -471,14 +472,14 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
         ctx.fillStyle = playheadGlow;
         ctx.fillRect(playheadX - 10, topRailH - 2, 20, height - topRailH);
 
-        ctx.strokeStyle = isLight ? '#d97706' : '#fcd34d';
+        ctx.strokeStyle = palette.playheadColor;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(playheadX, topRailH - 4);
         ctx.lineTo(playheadX, height - 2);
         ctx.stroke();
 
-        ctx.fillStyle = isLight ? '#d97706' : '#fcd34d';
+        ctx.fillStyle = palette.playheadColor;
         ctx.beginPath();
         ctx.moveTo(playheadX - 4.5, 4);
         ctx.lineTo(playheadX + 4.5, 4);
@@ -487,9 +488,7 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
         ctx.fill();
 
         // Left lane gutter (HH/CYM, SD/TOM, BD, HH-P)
-        ctx.fillStyle = isLight
-          ? 'rgba(248, 245, 238, 0.95)'
-          : 'rgba(11, 14, 22, 0.93)';
+        ctx.fillStyle = palette.background;
         ctx.fillRect(0, 0, gutterW, height);
         ctx.strokeStyle = isLight
           ? 'rgba(15, 23, 42, 0.12)'
@@ -503,21 +502,21 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
         ctx.font = '700 8.2px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = isLight ? 'rgba(100, 116, 139, 0.85)' : 'rgba(148, 163, 184, 0.82)';
+        ctx.fillStyle = palette.mutedInk;
         ctx.fillText(t.drums.limbsHeader, gutterW * 0.5, topRailH * 0.5);
 
         ctx.font = '700 8.4px ui-monospace, SFMono-Regular, Menlo, monospace';
         for (let r = 0; r < 4; r++) {
           const lane = LANE_ORDER[r];
           const cy = laneY(lane);
-          const col = palette[lane];
+          const col = lanes[lane];
           drawRoundedRectPath(ctx, 5, cy - 7.5, gutterW - 10, 15, 4.5);
           ctx.fillStyle = laneFlash[r] > 0.08 ? col.active : col.fill;
           ctx.fill();
           ctx.strokeStyle = col.border;
           ctx.lineWidth = laneFlash[r] > 0.08 ? 1.25 : 0.85;
           ctx.stroke();
-          ctx.fillStyle = laneFlash[r] > 0.08 ? '#0b0e16' : col.text;
+          ctx.fillStyle = laneFlash[r] > 0.08 ? palette.background : col.text;
           ctx.fillText(LANE_LABELS[lane], gutterW * 0.5, cy + 0.4);
         }
 
@@ -646,7 +645,7 @@ export const DrumSightReadRibbon: React.FC<DrumSightReadRibbonProps> = React.mem
     return (
       <div
         className="guitar-sight-ribbon drum-sight-ribbon"
-        style={{ height: 108 }}
+        style={{ height: 108, colorScheme: `only ${theme}`, forcedColorAdjust: 'none' }}
         role="region"
         aria-label={t.drums.ribbonAria}
       >

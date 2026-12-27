@@ -14,6 +14,7 @@ struct ControlBarView: View {
     let onManualPedalChange: (Bool) -> Void
     let onTogglePlay: () -> Void
     let onRestart: () -> Void
+    let onToggleLoop: () -> Void
     let onSeekBeat: (Double) -> Void
     let onResetCamera: () -> Void
     let onUpdateSettings: ((inout VisualizerSettings) -> Void) -> Void
@@ -47,6 +48,7 @@ struct ControlBarView: View {
         onManualPedalChange: @escaping (Bool) -> Void,
         onTogglePlay: @escaping () -> Void,
         onRestart: @escaping () -> Void,
+        onToggleLoop: @escaping () -> Void,
         onSeekBeat: @escaping (Double) -> Void,
         onResetCamera: @escaping () -> Void,
         onUpdateSettings: @escaping ((inout VisualizerSettings) -> Void) -> Void,
@@ -72,6 +74,7 @@ struct ControlBarView: View {
         self.onManualPedalChange = onManualPedalChange
         self.onTogglePlay = onTogglePlay
         self.onRestart = onRestart
+        self.onToggleLoop = onToggleLoop
         self.onSeekBeat = onSeekBeat
         self.onResetCamera = onResetCamera
         self.onUpdateSettings = onUpdateSettings
@@ -180,6 +183,7 @@ struct ControlBarView: View {
                 isScrubbing: $isScrubbing,
                 scrubBeat: $scrubBeat,
                 scrubRatio: $scrubRatio,
+                onToggleLoop: onToggleLoop,
                 onSeekBeat: onSeekBeat
             )
             .zIndex(20)
@@ -222,9 +226,67 @@ struct ControlBarView: View {
 
 // MARK: - Shallow Nominal Subviews (Prevents Deep Generic Type Metadata Stack Overflow on iOS Devices)
 
+private struct PracticeLoopButton: View {
+    let loop: PracticeLoop
+    let isEnglish: Bool
+    let theme: PianoTheme
+    let height: CGFloat
+    let action: () -> Void
+
+    private var label: String {
+        switch loop {
+        case .off: return isEnglish ? "Set loop start A" : "设置循环起点 A"
+        case .start: return isEnglish ? "Set loop end B" : "设置循环终点 B"
+        case .active: return isEnglish ? "Clear A–B loop" : "清除 A–B 循环"
+        }
+    }
+
+    var body: some View {
+        Button {
+            HapticsManager.selection()
+            action()
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "repeat")
+                Text(loop == .off || loop.range != nil ? "A–B" : "A…")
+            }
+            .font(PianoFont.mono(10.5, weight: .bold))
+            .foregroundColor(loop == .off ? theme.textSecondary : theme.goldBright)
+            .frame(width: 48, height: height)
+            .background(Capsule().fill(loop == .off ? theme.surfaceHover : theme.goldSoft))
+            .overlay(Capsule().strokeBorder(loop == .off ? theme.borderHairline : theme.borderGold))
+            .contentShape(Rectangle().inset(by: -4))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("controlBar.practiceLoop")
+        .accessibilityLabel(label)
+    }
+}
+
+private struct PracticeLoopMarkers: View {
+    let loop: PracticeLoop
+    let widthPerBeat: CGFloat
+    let color: Color
+
+    var body: some View {
+        switch loop {
+        case .off:
+            EmptyView()
+        case let .start(a):
+            Rectangle().fill(color).frame(width: 2).offset(x: widthPerBeat * a)
+        case let .active(range):
+            Rectangle()
+                .fill(color.opacity(0.2))
+                .overlay(Rectangle().strokeBorder(color, lineWidth: 1))
+                .frame(width: max(2, widthPerBeat * (range.upperBound - range.lowerBound)))
+                .offset(x: widthPerBeat * range.lowerBound)
+        }
+    }
+}
+
 private struct ControlBarWaveformRow: View {
     let song: SongDefinition
-    let engine: PlaybackEngine
+    @ObservedObject var engine: PlaybackEngine
     let snapshot: PlaybackSnapshot
     let settings: VisualizerSettings
     let metrics: AdaptiveLayoutMetrics
@@ -235,6 +297,7 @@ private struct ControlBarWaveformRow: View {
     @Binding var isScrubbing: Bool
     @Binding var scrubBeat: Double
     @Binding var scrubRatio: CGFloat
+    let onToggleLoop: () -> Void
     let onSeekBeat: (Double) -> Void
 
     var body: some View {
@@ -290,6 +353,12 @@ private struct ControlBarWaveformRow: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             }
                         }
+
+                        PracticeLoopMarkers(
+                            loop: engine.practiceLoop,
+                            widthPerBeat: trackWidth / safeTotalBeats,
+                            color: theme.leftHandBright
+                        )
 
                         Rectangle()
                             .fill(
@@ -355,8 +424,14 @@ private struct ControlBarWaveformRow: View {
                     )
                 }
                 .frame(height: metrics.waveformHeight)
+                .controlBounds(.waveform)
 
                 timePill(formatDuration(snapshot.totalTimeSec), highlighted: false)
+                PracticeLoopButton(
+                    loop: engine.practiceLoop, isEnglish: isEnglish, theme: theme,
+                    height: metrics.waveformHeight, action: onToggleLoop
+                )
+                .controlBounds(.practiceLoop)
             }
         }
     }
@@ -612,7 +687,7 @@ private struct ControlBarPlaybackRow: View {
     var body: some View {
         let regular = density == .regular
         let compact = density == .compact
-        let volumeWidth: CGFloat = ctx.metrics.isWideSingleRowConsole ? 76 : (regular ? 132 : (compact ? 52 : 112))
+        let volumeWidth: CGFloat = ctx.metrics.isWideSingleRowConsole ? 76 : (regular ? 148 : (compact ? 52 : 112))
         HStack(spacing: density.groupGap) {
             ControlBarTransportGroup(
                 ctx: ctx,
@@ -808,7 +883,7 @@ private struct ControlBarTransportGroup: View {
                         Circle()
                             .fill(
                                 LinearGradient(
-                                    colors: [Color(hex: 0xFBE08C), ctx.theme.goldBright, ctx.theme.gold],
+                                    colors: [Color(hex: 0xFBE08C), PianoTheme.dark.goldBright, PianoTheme.dark.gold],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -866,7 +941,7 @@ private struct ControlBarTempoGroup: View {
         let compact = density != .regular
         let sliderWidth: CGFloat = (ctx.metrics.isWideSingleRowConsole && density == .compact)
             ? 44
-            : (compact ? (density == .compact ? 68 : 92) : 104)
+            : (compact ? (density == .compact ? 68 : 92) : 120)
         let buttonSize: CGFloat = showsSlider ? (compact ? 20 : 24) : 17
         let speed = !showsSlider && ctx.isDefaultTempo ? "1.0x" : String(format: "%.2fx", ctx.settings.tempoScale)
         let bpm = "\(Int(ctx.snapshot.effectiveBpm.rounded())) BPM"
@@ -1189,6 +1264,7 @@ private struct ControlBarVolumeGroup: View {
 
 // 需求 3：仅在调试构建中记录实际显示的控件边界，供布局测试读取。
 enum ControlBarPart {
+    case waveform, practiceLoop
     case transport, favorite, playlist, tempo, volume, tempoSlider, volumeSlider
     case hands, badges, metronome, vocal, camera, pedals
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { NOTATION_PALETTE } from '../utils/sightReadPalette';
 import type { PlaybackSnapshot } from '../types/piano';
 import type {
   ViolinNotePlan,
@@ -28,10 +29,10 @@ const RIBBON_COLORS_DARK: Readonly<
 const RIBBON_COLORS_LIGHT: Readonly<
   Record<ViolinStringIndex, { fill: string; active: string; border: string; text: string }>
 > = {
-  0: { fill: 'rgba(217, 119, 6, 0.24)', active: '#d97706', border: '#b45309', text: '#78350f' },
-  1: { fill: 'rgba(5, 150, 105, 0.24)', active: '#059669', border: '#047857', text: '#064e3b' },
-  2: { fill: 'rgba(2, 132, 199, 0.24)', active: '#0284c7', border: '#0369a1', text: '#0c4a6e' },
-  3: { fill: 'rgba(147, 51, 234, 0.24)', active: '#9333ea', border: '#7e22ce', text: '#581c87' },
+  0: { fill: 'rgba(217, 119, 6, 0.24)', active: '#8a3908', border: '#b45309', text: '#78350f' },
+  1: { fill: 'rgba(5, 150, 105, 0.24)', active: '#06543e', border: '#047857', text: '#064e3b' },
+  2: { fill: 'rgba(2, 132, 199, 0.24)', active: '#084e76', border: '#0369a1', text: '#0c4a6e' },
+  3: { fill: 'rgba(147, 51, 234, 0.24)', active: '#621a9c', border: '#7e22ce', text: '#581c87' },
 };
 
 function drawRoundedRectPath(
@@ -125,7 +126,10 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
         ctx.clearRect(0, 0, width, height);
 
         const isLight = themeRef.current === 'light';
-        const palette = isLight ? RIBBON_COLORS_LIGHT : RIBBON_COLORS_DARK;
+        const palette = NOTATION_PALETTE[themeRef.current];
+        ctx.fillStyle = palette.background;
+        ctx.fillRect(0, 0, width, height);
+        const lanes = isLight ? RIBBON_COLORS_LIGHT : RIBBON_COLORS_DARK;
         const curSong = songRef.current;
         const curSettings = settingsRef.current;
         const curPlans = plansRef.current;
@@ -169,18 +173,14 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
           const bx = playheadX + (barBeat - curBeat) * pxPerBeat;
           if (bx < gutterW + 2 || bx > width - 2) continue;
 
-          ctx.strokeStyle = isLight
-            ? 'rgba(15, 23, 42, 0.14)'
-            : 'rgba(226, 232, 240, 0.13)';
+          ctx.strokeStyle = palette.barLine;
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(bx, topRailH - 2);
           ctx.lineTo(bx, height - 4);
           ctx.stroke();
 
-          ctx.fillStyle = isLight
-            ? 'rgba(51, 65, 85, 0.72)'
-            : 'rgba(148, 163, 184, 0.78)';
+          ctx.fillStyle = palette.measureNum;
           ctx.fillText(String(barIdx + 1), bx + 4, topRailH * 0.52);
         }
 
@@ -276,7 +276,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
         const barH = Math.min(14, Math.max(11, laneH - 4));
         for (let i = 0; i < visible.length; i++) {
           const { plan, x0, x1, cy } = visible[i];
-          const col = palette[plan.stringIndex];
+          const col = lanes[plan.stringIndex];
           const endB = plan.startBeat + plan.durationBeats;
           const isActive =
             curBeat >= plan.startBeat - 0.02 && curBeat <= endB + 0.02;
@@ -299,6 +299,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
           ctx.strokeStyle = col.border;
           ctx.stroke();
           ctx.shadowBlur = 0;
+          ctx.globalAlpha = 1;
 
           // Bright leading attack cap for upcoming notes
           if (!isActive && !isPast) {
@@ -318,7 +319,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
           ctx.font = '700 9.5px -apple-system, BlinkMacSystemFont, sans-serif';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = isActive ? '#0b0e16' : col.text;
+          ctx.fillStyle = isActive ? palette.background : col.text;
           ctx.fillText(label, x0 + 6, cy + 0.5);
 
           ctx.restore();
@@ -341,7 +342,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
         ctx.fillStyle = playheadGlow;
         ctx.fillRect(playheadX - 10, topRailH - 2, 20, height - topRailH);
 
-        ctx.strokeStyle = isLight ? '#d97706' : '#fcd34d';
+        ctx.strokeStyle = palette.playheadColor;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(playheadX, topRailH - 4);
@@ -349,7 +350,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
         ctx.stroke();
 
         // Playhead top chevron
-        ctx.fillStyle = isLight ? '#d97706' : '#fcd34d';
+        ctx.fillStyle = palette.playheadColor;
         ctx.beginPath();
         ctx.moveTo(playheadX - 4.5, 4);
         ctx.lineTo(playheadX + 4.5, 4);
@@ -358,9 +359,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
         ctx.fill();
 
         // Left String Gutter (E, A, D, G)
-        ctx.fillStyle = isLight
-          ? 'rgba(248, 245, 238, 0.92)'
-          : 'rgba(11, 14, 22, 0.90)';
+        ctx.fillStyle = palette.background;
         ctx.fillRect(0, 0, gutterW, height);
         ctx.strokeStyle = isLight
           ? 'rgba(15, 23, 42, 0.12)'
@@ -377,7 +376,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
         for (let r = 0; r < 4; r++) {
           const strIdx = RIBBON_STRING_ORDER[r];
           const cy = laneY(strIdx);
-          const col = palette[strIdx];
+          const col = lanes[strIdx];
           drawRoundedRectPath(ctx, 7, cy - 7, 21, 14, 5);
           ctx.fillStyle = col.fill;
           ctx.fill();
@@ -514,6 +513,7 @@ export const ViolinSightReadRibbon: React.FC<ViolinSightReadRibbonProps> = React
     return (
       <div
         className="violin-sight-ribbon"
+        style={{ colorScheme: `only ${theme}`, forcedColorAdjust: 'none' }}
         role="region"
         aria-label={t.violin.ribbonAria}
       >

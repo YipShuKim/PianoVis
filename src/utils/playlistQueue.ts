@@ -40,6 +40,7 @@ export interface PlaylistItem {
 }
 
 export interface PlaylistSourceInfo {
+  kind?: 'favorites' | 'composer';
   instrument: InstrumentMode;
   category: CategoryFilter;
   artist: string;
@@ -76,6 +77,8 @@ export interface VisualizerPlaylistControls {
   onNext: () => void;
   onSongEnded: () => void;
   onSelectIndex: (index: number) => void;
+  composerSongs?: readonly PlaylistItem[];
+  onSelectComposerSong?: (item: PlaylistItem) => void;
   onCycleMode: () => void;
   onSetMode: (mode: PlayOrderMode) => void;
   onReshuffle: () => void;
@@ -159,17 +162,17 @@ const GROUP_LABELS: Readonly<Record<AppLanguage, Readonly<Record<Exclude<GroupBy
 const SOURCE_EXTRA_LABELS: Readonly<
   Record<
     AppLanguage,
-    { imported: string; fallback: string; search: (q: string) => string }
+    { favorites: string; imported: string; fallback: string; search: (q: string) => string }
   >
 > = {
-  'zh-Hans': { imported: '本地导入 MIDI', fallback: '全部曲库（跨分类搜索）', search: (q) => `搜索“${q}”` },
-  'zh-Hant': { imported: '本機匯入 MIDI', fallback: '全部曲庫（跨分類搜尋）', search: (q) => `搜尋「${q}」` },
-  en: { imported: 'Imported MIDI', fallback: 'All Songs (Search Fallback)', search: (q) => `Search "${q}"` },
-  ja: { imported: 'インポート MIDI', fallback: 'すべての曲（横断検索）', search: (q) => `検索「${q}」` },
-  ko: { imported: '가져온 MIDI', fallback: '전체 곡(통합 검색)', search: (q) => `검색 "${q}"` },
-  fr: { imported: 'MIDI importé', fallback: 'Tous les morceaux (recherche globale)', search: (q) => `Recherche « ${q} »` },
-  de: { imported: 'Importiertes MIDI', fallback: 'Alle Stücke (Suche)', search: (q) => `Suche „${q}“` },
-  es: { imported: 'MIDI importado', fallback: 'Todas las piezas (búsqueda global)', search: (q) => `Buscar «${q}»` },
+  'zh-Hans': { favorites: '我喜爱的音乐', imported: '本地导入 MIDI', fallback: '全部曲库（跨分类搜索）', search: (q) => `搜索“${q}”` },
+  'zh-Hant': { favorites: '我喜愛的音樂', imported: '本機匯入 MIDI', fallback: '全部曲庫（跨分類搜尋）', search: (q) => `搜尋「${q}」` },
+  en: { favorites: 'My favorites', imported: 'Imported MIDI', fallback: 'All Songs (Search Fallback)', search: (q) => `Search "${q}"` },
+  ja: { favorites: 'お気に入り', imported: 'インポート MIDI', fallback: 'すべての曲（横断検索）', search: (q) => `検索「${q}」` },
+  ko: { favorites: '좋아하는 음악', imported: '가져온 MIDI', fallback: '전체 곡(통합 검색)', search: (q) => `검색 "${q}"` },
+  fr: { favorites: 'Mes favoris', imported: 'MIDI importé', fallback: 'Tous les morceaux (recherche globale)', search: (q) => `Recherche « ${q} »` },
+  de: { favorites: 'Meine Favoriten', imported: 'Importiertes MIDI', fallback: 'Alle Stücke (Suche)', search: (q) => `Suche „${q}“` },
+  es: { favorites: 'Mis favoritos', imported: 'MIDI importado', fallback: 'Todas las piezas (búsqueda global)', search: (q) => `Buscar «${q}»` },
 };
 
 export function loadPlayOrderMode(): PlayOrderMode {
@@ -503,13 +506,17 @@ export function formatPlaylistSourceLabel(
     parts.push(INSTRUMENT_LABELS[resolved][source.instrument]);
   }
 
-  if (source.isCrossCategoryFallback) {
+  if (source.kind === 'favorites') {
+    parts.push(extra.favorites);
+  } else if (source.kind === 'composer' && source.artist && source.artist !== 'all') {
+    parts.push(source.artist);
+  } else if (source.isCrossCategoryFallback) {
     parts.push(extra.fallback);
   } else {
     parts.push(CATEGORY_LABELS[resolved][source.category]);
   }
 
-  if (source.artist && source.artist !== 'all') {
+  if (source.kind !== 'composer' && source.artist && source.artist !== 'all') {
     if (isZh || !CJK_RE.test(source.artist)) {
       parts.push(source.artist);
     }

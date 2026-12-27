@@ -299,10 +299,9 @@ export class PianoSceneManager {
       }
     }
 
-    // Keep the dynamic overlay free of per-frame 4K MSAA resolve to cut GPU clocks and power;
-    // the static resting piano layer is still rendered via a temporary WebGL2 4x MSAA target.
+    // 动态画面开启抗锯齿，静态钢琴仍由独立的多重采样目标绘制。
     this.renderer = new THREE.WebGLRenderer({
-      antialias: false,
+      antialias: true,
       alpha: true,
       stencil: false,
       powerPreference: 'high-performance',

@@ -12,6 +12,62 @@ final class FavoritesAndComposerTests: XCTestCase {
         super.tearDown()
     }
 
+    func testQuickPresetsAndDrawerResetPreservePlaybackChoices() {
+        var settings = VisualizerSettings(mode: .sheet, tempoScale: 0.75, handMode: .left)
+        XCTAssertFalse(settings.canResetDrawer)
+        XCTAssertEqual(settings.activePreset, .practice)
+        settings.metronomeEnabled = true
+        settings.vocalSolfegeMode = .movable
+        settings.volume = 0.4
+        settings.applyPreset(.concert)
+        XCTAssertEqual(settings.activePreset, .concert)
+        XCTAssertTrue(settings.showHands && !settings.showFingering && !settings.showLyricsBar)
+        XCTAssertEqual(settings.noteBadgeMode, .none)
+        XCTAssertEqual(settings.keyLabelMode, .none)
+        XCTAssertEqual(settings.cameraPreset, .cinematic)
+        settings.applyPreset(.sightRead)
+        XCTAssertEqual(settings.activePreset, .sightRead)
+        XCTAssertFalse(settings.showHands || settings.showLyricsBar)
+        XCTAssertEqual(settings.cameraPreset, .performer)
+        XCTAssertEqual(settings.noteBadgeMode, .note)
+        XCTAssertEqual(settings.waterfallSpeed, 0.9)
+        settings.showPedal = false
+        XCTAssertNil(settings.activePreset)
+        settings.applyPreset(.practice)
+        XCTAssertTrue(settings.showHands && settings.showLyricsBar && settings.showPedal)
+        XCTAssertEqual(settings.noteBadgeMode, .finger)
+        XCTAssertEqual(settings.cameraPreset, .classic)
+        XCTAssertEqual(settings.volume, 0.4)
+        XCTAssertEqual(settings.vocalSolfegeMode, .movable)
+        XCTAssertTrue(settings.metronomeEnabled && settings.canResetDrawer)
+        settings = settings.drawerDefaults
+        XCTAssertEqual(settings, VisualizerSettings(mode: .sheet, tempoScale: 0.75, handMode: .left))
+        XCTAssertFalse(settings.canResetDrawer)
+    }
+
+    func testHomeArtistSelectionFollowsCategoryAndLanguage() throws {
+        let vm = AppViewModel(defaults: defaults)
+        XCTAssertTrue(vm.homeArtistFacets.isEmpty)
+        vm.selectedCategory = .classical
+        let artist = try XCTUnwrap(vm.homeArtistFacets.first)
+        vm.selectedArtistKey = artist.key
+        XCTAssertEqual(Set(vm.orderedHomeEntries.map(\.id)), artist.songIDs)
+        XCTAssertTrue(vm.filteredEntries.allSatisfy { $0.category == .classical })
+        vm.isEnglish.toggle()
+        XCTAssertEqual(vm.selectedArtistKey, artist.key)
+        XCTAssertEqual(vm.filteredEntries.count, artist.count)
+        let entry = try XCTUnwrap(vm.filteredEntries.first)
+        vm.searchQuery = entry.displayTitle(isEnglish: vm.isEnglish)
+        XCTAssertFalse(vm.isCrossCategorySearchFallback)
+        XCTAssertTrue(vm.filteredEntries.contains(entry))
+        XCTAssertTrue(Set(vm.filteredEntries.map(\.id)).isSubset(of: artist.songIDs))
+        vm.selectedCategory = .beginner
+        XCTAssertNil(vm.selectedArtistKey)
+        XCTAssertTrue(vm.homeArtistFacets.isEmpty)
+        vm.resetFilters()
+        XCTAssertEqual(vm.filteredEntries.count, vm.catalogEntries.count)
+    }
+
     func testMigrationTogglePersistenceAndReload() throws {
         defaults.set(["old", "removed"], forKey: "pianovis.favorites.v1")
         let removed = CloudFavoriteRecord(isFavorite: false, updatedAtMs: 41)
@@ -76,10 +132,10 @@ final class FavoritesAndComposerTests: XCTestCase {
     }
 
     func testBilingualComposerGroupingAndCombinedSearch() throws {
-        func song(_ id: String, _ name: String, _ en: String?, _ score: Int) -> SongCatalogEntry {
+        func song(_ id: String, _ name: String, _ en: String?, _ score: Int, artist: String? = nil) -> SongCatalogEntry {
             SongCatalogEntry(
                 id: id, slug: id, titleZh: id, titleEn: id, composer: name, composerEn: en,
-                artistZh: nil, category: .classical, difficulty: 3, difficultyLabel: "", bpm: 100,
+                artistZh: artist, category: artist == nil ? .classical : .pop, difficulty: 3, difficultyLabel: "", bpm: 100,
                 tempoMarking: "", timeSignature: TimeSignature(numerator: 4, denominator: 4),
                 timeSignatureChanges: nil, keySignature: KeySignature(tonic: "C", mode: "major", sharps: 0,
                                                                      labelZh: "C 大调", labelEn: "C Major"),
@@ -102,6 +158,12 @@ final class FavoritesAndComposerTests: XCTestCase {
         XCTAssertEqual(zh.map(\.displayName), ["肖邦", "巴赫", "舒伯特"])
         XCTAssertEqual(en.map(\.displayName), ["Chopin", "Bach", "Schubert"])
         XCTAssertEqual(en.map(\.count), [3, 1, 1])
+        let pop = [song("First", "甲和乙", "One and Two", 45, artist: "甲"),
+                   song("Second", "甲", "One", 50, artist: "甲")]
+        let singer = try XCTUnwrap(CatalogOrdering.composerFacets(for: pieces + pop, isEnglish: false, homeCategory: .pop).first)
+        XCTAssertEqual(singer.displayName, "甲")
+        XCTAssertEqual(singer.nameEn, "One")
+        XCTAssertEqual(singer.songIDs, ["First", "Second"])
         for key in ["肖邦", " Chopin", en[0].key] {
             let hits = CatalogOrdering.filterFavorites(
                 entries: pieces, composerKey: key, searchQuery: " wALtz major ", sortBy: .popular,
@@ -123,6 +185,11 @@ final class FavoritesAndComposerTests: XCTestCase {
         source.isFavoritesList = false
         XCTAssertEqual(source.formattedLabel(isEnglish: false), "作者：肖邦")
         XCTAssertEqual(source.formattedLabel(isEnglish: true), "Composer: Chopin")
+        let pop = PlaylistSourceInfo(category: .pop, difficulty: nil, keyFilter: .all, sortBy: .popular,
+                                     groupBy: .none, searchQuery: "", isImportedList: false,
+                                     composerFilter: "甲", composerFilterEn: "One")
+        XCTAssertEqual(pop.formattedLabel(isEnglish: false), "流行 · 甲")
+        XCTAssertEqual(pop.formattedLabel(isEnglish: true), "Pop · One")
     }
 
     func testBrowseAndFavoriteDuringPlaybackThenSwitchComposerTrack() async throws {

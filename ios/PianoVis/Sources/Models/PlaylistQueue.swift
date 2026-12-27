@@ -89,10 +89,11 @@ struct PlaylistSourceInfo: Equatable, Sendable {
         if isFavoritesList {
             parts.append(isEnglish ? "My Favorites" : "我喜爱的音乐")
             if let composer { parts.append(composer) }
-        } else if let composer {
-            parts.append(isEnglish ? "Composer: \(composer)" : "作者：\(composer)")
         } else if let category {
             parts.append(category.shortLabel(isEnglish: isEnglish))
+            if let composer { parts.append(composer) }
+        } else if let composer {
+            parts.append(isEnglish ? "Composer: \(composer)" : "作者：\(composer)")
         } else {
             parts.append(isEnglish ? "All Songs" : "全部曲库")
         }

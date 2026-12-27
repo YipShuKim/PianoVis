@@ -607,3 +607,36 @@ test('rapid changes do not erase a whole pedal or a bar within a longer pedal', 
     }
   }
 });
+
+test('循环期间不提前发出 B 点音符，回到 A 点恢复踏板，切歌清除区间', async () => {
+  const { PlaybackEngine } = await modPromise;
+  const v = makeVirtualClock();
+  const engine = new PlaybackEngine();
+  try {
+    engine.setClockSource(v.clockSource);
+    engine.loadSong(makeSong({ pedalEvents: [{ startBeat: 0.5, endBeat: 1.5 }] }));
+    engine.seekBeat(1);
+    engine.togglePracticeLoop();
+    engine.seekBeat(2);
+    engine.togglePracticeLoop();
+    const started = [];
+    const pedal = [];
+    engine.onNoteOn((note) => started.push(note.id));
+    engine.onPedalChange((down) => pedal.push(down));
+    engine.play();
+    v.advanceTo(1240, 23);
+    assert.equal(engine.getSnapshot().isPlaying, true);
+    assert.ok(Math.abs(engine.getSnapshot().currentBeat - 1.444) < 0.001);
+    assert.equal(started.filter((id) => id === 'r2').length, 3);
+    assert.ok(!started.includes('r3'));
+    assert.deepEqual(pedal.slice(0, 5), [true, false, true, false, true]);
+    engine.loadSong(makeSong({ id: 'next' }));
+    engine.play();
+    v.advanceTo(1250, 10);
+    assert.ok(engine.getSnapshot().currentBeat > 2);
+    assert.ok(started.includes('r3'));
+  } finally {
+    engine.dispose();
+    v.restore();
+  }
+});

@@ -38,7 +38,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import zlib from 'node:zlib';
+import { decodePngRgba } from './visual_regression_helpers.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -542,119 +542,6 @@ Environment:
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function paethPredictor(a, b, c) {
-  const p = a + b - c;
-  const pa = Math.abs(p - a);
-  const pb = Math.abs(p - b);
-  const pc = Math.abs(p - c);
-  if (pa <= pb && pa <= pc) return a;
-  if (pb <= pc) return b;
-  return c;
-}
-
-/**
- * Pure-Node PNG decoder supporting standard 8-bit non-interlaced PNGs from CDP captureScreenshot.
- */
-function decodePngRgba(pngBuf) {
-  if (
-    pngBuf.length < 33 ||
-    pngBuf[0] !== 0x89 ||
-    pngBuf[1] !== 0x50 ||
-    pngBuf[2] !== 0x4e ||
-    pngBuf[3] !== 0x47
-  ) {
-    throw new Error('Invalid PNG signature');
-  }
-  let offset = 8;
-  let width = 0;
-  let height = 0;
-  let bitDepth = 0;
-  let colorType = 0;
-  let interlace = 0;
-  const idatChunks = [];
-
-  while (offset + 8 <= pngBuf.length) {
-    const length = pngBuf.readUInt32BE(offset);
-    const type = pngBuf.toString('ascii', offset + 4, offset + 8);
-    const dataStart = offset + 8;
-    const dataEnd = dataStart + length;
-    if (dataEnd + 4 > pngBuf.length) break;
-
-    if (type === 'IHDR') {
-      width = pngBuf.readUInt32BE(dataStart);
-      height = pngBuf.readUInt32BE(dataStart + 4);
-      bitDepth = pngBuf[dataStart + 8];
-      colorType = pngBuf[dataStart + 9];
-      interlace = pngBuf[dataStart + 12];
-    } else if (type === 'IDAT') {
-      idatChunks.push(pngBuf.subarray(dataStart, dataEnd));
-    } else if (type === 'IEND') {
-      break;
-    }
-    offset = dataEnd + 4;
-  }
-
-  if (width <= 0 || height <= 0 || bitDepth !== 8 || interlace !== 0) {
-    throw new Error(
-      `Unsupported PNG format: ${width}x${height} bitDepth=${bitDepth} colorType=${colorType} interlace=${interlace}`,
-    );
-  }
-  const bpp =
-    colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : colorType === 0 ? 1 : 0;
-  if (bpp === 0) {
-    throw new Error(`Unsupported PNG colorType=${colorType}`);
-  }
-
-  const raw = zlib.inflateSync(Buffer.concat(idatChunks));
-  const stride = width * bpp;
-  const recon = new Uint8Array(height * stride);
-  const rgba = new Uint8Array(width * height * 4);
-
-  for (let y = 0; y < height; y++) {
-    const rowIn = y * (stride + 1);
-    const filter = raw[rowIn];
-    const rowOut = y * stride;
-    const prevOut = (y - 1) * stride;
-
-    for (let i = 0; i < stride; i++) {
-      const x = raw[rowIn + 1 + i];
-      const a = i >= bpp ? recon[rowOut + i - bpp] : 0;
-      const b = y > 0 ? recon[prevOut + i] : 0;
-      const c = y > 0 && i >= bpp ? recon[prevOut + i - bpp] : 0;
-      let v = x;
-      if (filter === 1) v = (x + a) & 0xff;
-      else if (filter === 2) v = (x + b) & 0xff;
-      else if (filter === 3) v = (x + ((a + b) >> 1)) & 0xff;
-      else if (filter === 4) v = (x + paethPredictor(a, b, c)) & 0xff;
-      recon[rowOut + i] = v;
-    }
-
-    for (let px = 0; px < width; px++) {
-      const dst = (y * width + px) * 4;
-      const src = rowOut + px * bpp;
-      if (bpp === 4) {
-        rgba[dst] = recon[src];
-        rgba[dst + 1] = recon[src + 1];
-        rgba[dst + 2] = recon[src + 2];
-        rgba[dst + 3] = recon[src + 3];
-      } else if (bpp === 3) {
-        rgba[dst] = recon[src];
-        rgba[dst + 1] = recon[src + 1];
-        rgba[dst + 2] = recon[src + 2];
-        rgba[dst + 3] = 255;
-      } else if (bpp === 2) {
-        rgba[dst] = rgba[dst + 1] = rgba[dst + 2] = recon[src];
-        rgba[dst + 3] = recon[src + 1];
-      } else {
-        rgba[dst] = rgba[dst + 1] = rgba[dst + 2] = recon[src];
-        rgba[dst + 3] = 255;
-      }
-    }
-  }
-
-  return { width, height, rgba };
 }
 
 function computePixelDiffStats(imgA, imgB, roiNorm = null, channelThreshold = 14) {
@@ -1339,7 +1226,7 @@ async function launchChromeBrowser(chromeBin, useSwiftShader, viewport = { width
     browserCdp = new CdpClient(wsBrowserUrl);
     await browserCdp.connect();
 
-    async function createIsolatedPage() {
+    async function createIsolatedPage({ probe = true } = {}) {
       let browserContextId = undefined;
       try {
         const ctxRes = await browserCdp.send('Target.createBrowserContext', {
@@ -1380,9 +1267,7 @@ async function launchChromeBrowser(chromeBin, useSwiftShader, viewport = { width
       await cdp.send('Page.enable');
       await cdp.send('Runtime.enable');
       await cdp.send('Network.enable');
-      await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-        source: PAGE_INIT_PROBE_SCRIPT,
-      });
+      if (probe) await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: PAGE_INIT_PROBE_SCRIPT });
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width: viewport.width,
         height: viewport.height,
@@ -1444,7 +1329,7 @@ async function clickCenter(cdp, x, y) {
   });
 }
 
-async function clickElementCenter(cdp, selectorExpression) {
+async function clickElementCenter(cdp, selectorExpression, timeout = WAIT_TIMEOUT_MS) {
   const probeExpr = `new Promise((resolve) => {
     const pick = () => {
       const el = (${selectorExpression});
@@ -1534,7 +1419,7 @@ async function clickElementCenter(cdp, selectorExpression) {
     });
   })`;
 
-  const deadline = Date.now() + WAIT_TIMEOUT_MS;
+  const deadline = Date.now() + timeout;
   let box = null;
   while (Date.now() < deadline) {
     try {
@@ -1551,7 +1436,7 @@ async function clickElementCenter(cdp, selectorExpression) {
   }
   if (!box) {
     throw new Error(
-      `Timed out after ${WAIT_TIMEOUT_MS}ms waiting for clickable element: ${selectorExpression}`,
+      `Timed out after ${timeout}ms waiting for clickable element: ${selectorExpression}`,
     );
   }
   await clickCenter(cdp, box.x, box.y);
@@ -2705,7 +2590,7 @@ async function runWholeSiteChecks(opts) {
             );
             await clickElementCenter(
               cdp,
-              `document.querySelector('.song-info-drawer.open .drawer-header .btn-icon')`,
+              `document.querySelector('.song-info-drawer.open .drawer-header > .btn-icon:last-child')`,
             );
             await cdp.waitFor(
               `() => !document.querySelector('.song-info-drawer.open')`,
@@ -2986,7 +2871,12 @@ async function main() {
   }
 }
 
-main().catch((err) => {
+export {
+  findChromeBinary, startDistServer, launchChromeBrowser, clickElementCenter, setReactInputValue,
+  ensurePlaying, ensurePaused, seekSliderRatio, STAGE_3D_CANVAS_SELECTOR,
+};
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) main().catch((err) => {
   console.error(err instanceof Error ? err.stack || err.message : String(err));
   process.exitCode = 1;
 });

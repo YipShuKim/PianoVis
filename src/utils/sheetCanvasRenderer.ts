@@ -319,7 +319,12 @@ export function renderSheetTileToCanvas(
       : resolveSheetFontStacks();
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, backingW, backingH);
+  // 各切片共用整行谱面的纵向渐变，按实际像素铺满，避免缩放后边缘透底。
+  const paper = ctx.createLinearGradient(0, 0, 0, backingH);
+  paper.addColorStop(0, '#faf7f0');
+  paper.addColorStop(1, '#f4ede0');
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, backingW, backingH);
   ctx.setTransform(dpr * safeScale, 0, 0, dpr * safeScale, -winMinX * dpr * safeScale, 0);
 
   ctx.textBaseline = 'alphabetic';

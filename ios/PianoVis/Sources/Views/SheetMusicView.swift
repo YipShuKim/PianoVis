@@ -42,6 +42,8 @@ struct SheetMusicView: View {
             isEnglish: isEnglish,
             onSeekBeat: onSeekBeat
         )
+        .background(Color(hex: 0xFAF7F0))
+        .environment(\.colorScheme, .light)
         .overlay(alignment: .topLeading) {
             let left = settings.handMode != .right
             let right = settings.handMode != .left
@@ -498,7 +500,7 @@ private enum SheetPalette {
     static let staffInkFull = cgColor(0x2B2C34, alpha: 0.72 * 0.92)
     static let staffInkDim = cgColor(0x2B2C34, alpha: 0.72 * 0.16)
     static let barInk = cgColor(0x1C1D22, alpha: 0.34)
-    static let barNumberInk = cgColor(0x7A7264, alpha: 1.0)
+    static let barNumberInk = cgColor(0x655E53)
     static let endBarThin = cgColor(0x1C1D22, alpha: 0.65)
     static let endBarThick = cgColor(0x1C1D22, alpha: 0.85)
     static let leftBarInk = cgColor(0x1C1D22, alpha: 0.78)
@@ -513,8 +515,8 @@ private enum SheetPalette {
     static let playheadDot = cgColor(0xD97706, alpha: 0.96)
     static let playheadDotGlow = cgColor(0xF59E0B, alpha: 0.34)
 
-    static let pedalInk = cgColor(0x7A7264, alpha: 0.72)
-    static let pedalActiveInk = cgColor(0xB88E2F, alpha: 1.0)
+    static let pedalInk = cgColor(0x655E53)
+    static let pedalActiveInk = cgColor(0x795009)
     static let dynamicInk = cgColor(0x2B2C34, alpha: 0.80)
 
     // Classic engraved charcoal-black ink for static tiles (matching Web SheetMusicView)
@@ -1726,6 +1728,8 @@ private final class SheetMusicHostView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        backgroundColor = SheetPalette.uiColor(0xFAF7F0)
+        overrideUserInterfaceStyle = .light
         isOpaque = true
         clipsToBounds = true
         isMultipleTouchEnabled = false
@@ -1763,6 +1767,7 @@ private final class SheetMusicHostView: UIView {
         ) { [weak self] _ in
             guard let self else { return }
             self.isAppInBackground = false
+            self.refreshPaperIfNeeded()
             self.renderLiveFrame(force: true)
             self.syncDisplayLinkPauseState()
         }
@@ -1895,6 +1900,7 @@ private final class SheetMusicHostView: UIView {
         self.isEnglish = isEnglish
         self.onSeekBeat = onSeekBeat
 
+        if backgroundLayer.contents == nil { refreshPaperIfNeeded() }
         if languageChanged {
             seekHintLabel.text = isEnglish ? "Drag or tap to seek" : "拖动或点击跳转"
             layoutSeekHintPill()
@@ -1916,6 +1922,7 @@ private final class SheetMusicHostView: UIView {
         super.didMoveToWindow()
         if window != nil {
             startDisplayLink()
+            refreshPaperIfNeeded()
             if bounds.width > 1, bounds.height > 1 {
                 let scale = currentDisplayScale()
                 if abs(scale - lastRenderScale) > 0.01 {
@@ -1944,6 +1951,7 @@ private final class SheetMusicHostView: UIView {
         let size = bounds.size
         guard size.width > 1, size.height > 1 else { return }
 
+        if backgroundLayer.contents == nil { refreshPaperIfNeeded() }
         let scale = currentDisplayScale()
         let sizeChanged = abs(size.width - lastLayoutSize.width) > 0.25
             || abs(size.height - lastLayoutSize.height) > 0.25
@@ -1965,7 +1973,7 @@ private final class SheetMusicHostView: UIView {
     }
 
     private func layoutSeekHintPill() {
-        let showPill = bounds.height >= 175
+        let showPill = bounds.height >= 175 && bounds.width >= 520
         seekHintPill.isHidden = !showPill
         guard showPill else { return }
 
@@ -2002,7 +2010,23 @@ private final class SheetMusicHostView: UIView {
 
     // MARK: Static Layer & Tile Config Rebuild
 
+    // 纸底独立于音符瓦片，恢复纸底时无需清空已绘制的乐谱。
+    private func refreshPaperIfNeeded() {
+        let size = bounds.size
+        guard size.width > 1, size.height > 1 else { return }
+        let scale = currentDisplayScale()
+        guard backgroundLayer.contents == nil || backgroundLayer.bounds.size != size
+            || backgroundLayer.contentsScale != scale else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        backgroundLayer.frame = CGRect(origin: .zero, size: size)
+        backgroundLayer.contentsScale = scale
+        backgroundLayer.contents = SheetTileRenderer.renderBackground(size: size, scale: scale)
+        CATransaction.commit()
+    }
+
     private func rebuildRenderConfiguration(rebuildStaticSizeLayers: Bool, rebuildHeader: Bool) {
+        refreshPaperIfNeeded()
         let size = bounds.size
         guard size.width > 1, size.height > 1, let song, let cachedLayout else { return }
 
@@ -2042,10 +2066,6 @@ private final class SheetMusicHostView: UIView {
 
         if refreshLayers {
             let fullRect = CGRect(origin: .zero, size: size)
-            backgroundLayer.frame = fullRect
-            backgroundLayer.contentsScale = scale
-            backgroundLayer.contents = SheetTileRenderer.renderBackground(size: size, scale: scale)
-
             staffLinesLayer.frame = fullRect
             staffLinesLayer.contentsScale = scale
             staffLinesLayer.contents = SheetTileRenderer.renderStaffLines(metrics: metrics, scale: scale)

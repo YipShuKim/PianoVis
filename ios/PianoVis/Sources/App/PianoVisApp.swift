@@ -23,8 +23,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 @main
 struct PianoVisApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var appVM = AppViewModel()
+    @StateObject private var appVM = AppViewModel(defaults: launchDefaults)
     @Environment(\.scenePhase) private var scenePhase
+
+    private static var launchDefaults: UserDefaults {
+        #if DEBUG
+        if PianoAudioEngine.isUIAutomation {
+            return UserDefaults(suiteName: "pianovis.uitests.\(UUID())")!
+        }
+        #endif
+        return .standard
+    }
 
     @ViewBuilder
     private var rootContent: some View {
@@ -45,6 +54,7 @@ struct PianoVisApp: App {
                 .zIndex(1)
             }
         }
+        .environmentObject(appVM)
         .environment(\.pianoTheme, appVM.theme)
         .preferredColorScheme(appVM.theme.colorScheme)
         .animation(.easeOut(duration: 0.16), value: appVM.selectedSong != nil)

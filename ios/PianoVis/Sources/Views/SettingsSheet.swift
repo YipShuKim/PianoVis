@@ -75,13 +75,17 @@ struct SettingsSheet: View {
             .background(theme.background.ignoresSafeArea())
             .navigationTitle(isEnglish ? "Playback Settings" : "演奏与显示设置")
             .navigationBarTitleDisplayMode(.inline)
+            .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
+            .applyClearNavigationContainer()
+            .applyHiddenNavigationBarBackground()
+            .applyNativeVerticalToolbarBehavior()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(isEnglish ? "Done" : "完成") {
+                ToolbarItem(placement: .topBarLeading) {
+                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: isEnglish ? "Close" : "关闭") {
                         dismiss()
                     }
-                    .foregroundColor(theme.gold)
                 }
+                .applyVerticalPreferredAxis()
             }
         }
         .preferredColorScheme(theme.colorScheme)

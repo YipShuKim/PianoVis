@@ -5,6 +5,8 @@ struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ObservedObject var appVM: AppViewModel
+    @State private var showFavorites = false
+    @State private var favoritesUsesFullScreen = false
     @StateObject private var search = SongSearchInput()
 
     private var isEnglish: Bool { appVM.isEnglish }
@@ -31,7 +33,7 @@ struct HomeView: View {
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
                         headerSection(metrics: metrics)
-                        searchBar
+                        SongSearchBar(search: search, query: $appVM.searchQuery, isEnglish: isEnglish)
                     }
                     .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
                     .padding(.leading, metrics.homeLeadingPadding)
@@ -52,6 +54,8 @@ struct HomeView: View {
                             if let message = appVM.libraryBannerMessage {
                                 successBanner(message)
                             }
+
+                            favoritesSection(usesFullScreen: metrics.usesDuoVerticalToolbar)
 
                             if !appVM.importedEntries.isEmpty {
                                 importedMidiSection(columns: columns, metrics: metrics)
@@ -83,6 +87,23 @@ struct HomeView: View {
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onReceive(appVM.$searchQuery.dropFirst()) { search.syncQuery($0) }
         .onReceive(appVM.willSelectSong) { search.endEditing() }
+        .accessibilityHidden(showFavorites)
+        .sheet(
+            isPresented: Binding(
+                get: { showFavorites && !favoritesUsesFullScreen },
+                set: { next in if !next && !favoritesUsesFullScreen { showFavorites = false } }
+            )
+        ) {
+            FavoritesView(appVM: appVM)
+        }
+        .fullScreenCover(
+            isPresented: Binding(
+                get: { showFavorites && favoritesUsesFullScreen },
+                set: { next in if !next && favoritesUsesFullScreen { showFavorites = false } }
+            )
+        ) {
+            FavoritesView(appVM: appVM)
+        }
         .sheet(isPresented: $appVM.showLibraryManager) {
             LibraryManagerSheet(appVM: appVM)
         }
@@ -182,37 +203,6 @@ struct HomeView: View {
                 .accessibilityLabel(isEnglish ? "Toggle Theme" : "切换深浅主题")
             }
         }
-    }
-
-    private var searchBar: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(theme.gold)
-
-            SongSearchField(
-                input: search,
-                query: $appVM.searchQuery,
-                placeholder: isEnglish ? "Search title, composer, opus, key…" : "搜索曲名、作曲家、编号、调号…",
-                fontSize: 13.5
-            )
-            .fixedSize(horizontal: false, vertical: true)
-
-            if search.hasText || !appVM.searchQuery.isEmpty {
-                Button {
-                    search.clear()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundColor(theme.textMuted)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(isEnglish ? "Clear search" : "清空搜索")
-            }
-        }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 7)
-        .glassCard(theme: theme, cornerRadius: 11)
     }
 
     private var categoryPills: some View {
@@ -450,6 +440,63 @@ struct HomeView: View {
         .glassCard(theme: theme, cornerRadius: 9)
     }
 
+    private func favoritesSection(usesFullScreen: Bool) -> some View {
+        let entries = appVM.favoriteEntries
+        return VStack(alignment: .leading, spacing: 6) {
+            Button {
+                search.endEditing()
+                favoritesUsesFullScreen = usesFullScreen
+                showFavorites = true
+            } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "heart.fill").foregroundColor(theme.rose)
+                        Text(isEnglish ? "My Favorites" : "我喜爱的音乐")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(theme.textPrimary)
+                        Text("\(entries.count)")
+                            .font(PianoFont.mono(11, weight: .semibold))
+                            .foregroundColor(theme.rose)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Capsule().fill(theme.rose.opacity(0.12)))
+                        Spacer()
+                        Text(isEnglish ? "View All" : "查看全部")
+                        Image(systemName: "chevron.right").font(.caption2.bold())
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(theme.gold)
+                    if entries.isEmpty {
+                        Text(isEnglish ? "Tap a heart to save a piece here." : "轻点曲目旁的爱心，就能收藏到这里。")
+                            .font(.caption)
+                            .foregroundColor(theme.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 11).padding(.vertical, 8)
+                .glassCard(theme: theme, cornerRadius: 12)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("openFavorites")
+            if !entries.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 9) {
+                        ForEach(entries) { entry in
+                            CompactSongCardView(
+                                entry: entry, isEnglish: isEnglish, isLoading: appVM.loadingSongId == entry.id,
+                                playCount: appVM.playCount(for: entry.id), coverHeight: 60, isFavorite: true,
+                                onToggleFavorite: { appVM.toggleFavorite(entry.id) }, trackPrefix: "previewTrack"
+                            ) {
+                                appVM.selectSongFromFavorites(entry, filteredEntries: entries)
+                            }
+                            .frame(width: 184)
+                        }
+                    }
+                }
+                .scrollDismissesKeyboard(.immediately)
+            }
+        }
+    }
+
     private func sectionView(
         _ section: HomeSectionGroup,
         columns: [GridItem],
@@ -482,28 +529,8 @@ struct HomeView: View {
 
             LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
                 ForEach(section.entries) { entry in
-                    if metrics.isCompactGridCard {
-                        CompactSongCardView(
-                            entry: entry,
-                            isEnglish: isEnglish,
-                            isLoading: appVM.loadingSongId == entry.id,
-                            playCount: appVM.playCount(for: entry.id),
-                            coverHeight: metrics.homeCoverHeight
-                        ) {
-                            appVM.selectSong(entry)
-                        }
-                        .accessibilityIdentifier("libraryTrack.\(entry.id)")
-                    } else {
-                        SongCardView(
-                            entry: entry,
-                            isEnglish: isEnglish,
-                            isLoading: appVM.loadingSongId == entry.id,
-                            playCount: appVM.playCount(for: entry.id),
-                            coverHeight: metrics.homeCoverHeight
-                        ) {
-                            appVM.selectSong(entry)
-                        }
-                        .accessibilityIdentifier("libraryTrack.\(entry.id)")
+                    CatalogSongCard(appVM: appVM, entry: entry, metrics: metrics, trackPrefix: "libraryTrack") {
+                        appVM.selectSong(entry)
                     }
                 }
             }
@@ -530,26 +557,8 @@ struct HomeView: View {
             LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
                 ForEach(appVM.importedEntries) { entry in
                     ZStack(alignment: .topTrailing) {
-                        if metrics.isCompactGridCard {
-                            CompactSongCardView(
-                                entry: entry,
-                                isEnglish: isEnglish,
-                                isLoading: appVM.loadingSongId == entry.id,
-                                playCount: appVM.playCount(for: entry.id),
-                                coverHeight: metrics.homeCoverHeight
-                            ) {
-                                appVM.selectSong(entry, isImportedList: true)
-                            }
-                        } else {
-                            SongCardView(
-                                entry: entry,
-                                isEnglish: isEnglish,
-                                isLoading: appVM.loadingSongId == entry.id,
-                                playCount: appVM.playCount(for: entry.id),
-                                coverHeight: metrics.homeCoverHeight
-                            ) {
-                                appVM.selectSong(entry, isImportedList: true)
-                            }
+                        CatalogSongCard(appVM: appVM, entry: entry, metrics: metrics, trackPrefix: "importedTrack") {
+                            appVM.selectSong(entry, isImportedList: true)
                         }
 
                         Button {
@@ -647,7 +656,7 @@ struct HomeView: View {
     }
 }
 
-private struct CompactSongCardView: View {
+struct CompactSongCardView: View {
     @Environment(\.pianoTheme) private var theme
 
     let entry: SongCatalogEntry
@@ -655,6 +664,9 @@ private struct CompactSongCardView: View {
     let isLoading: Bool
     let playCount: Int
     let coverHeight: CGFloat
+    var isFavorite = false
+    var onToggleFavorite: (() -> Void)? = nil
+    var trackPrefix = "libraryTrack"
     let onTap: () -> Void
 
     var body: some View {
@@ -667,6 +679,7 @@ private struct CompactSongCardView: View {
                 compactInfoSection
             }
             .background(theme.cardBackground)
+            .contentShape(Rectangle())
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -683,6 +696,11 @@ private struct CompactSongCardView: View {
             }
         }
         .buttonStyle(CompactCardPressStyle())
+        .accessibilityIdentifier("\(trackPrefix).\(entry.id)")
+        .overlay(alignment: .bottomTrailing) {
+            FavoriteButton(songId: entry.id, isFavorite: isFavorite, isEnglish: isEnglish, action: onToggleFavorite)
+                .padding(.bottom, 18)
+        }
     }
 
     private var compactCoverSection: some View {
@@ -746,12 +764,14 @@ private struct CompactSongCardView: View {
                 .foregroundColor(theme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .padding(.trailing, isFavorite || onToggleFavorite != nil ? 32 : 0)
 
             Text(entry.displayComposer(isEnglish: isEnglish))
                 .font(.system(size: isUltraCompact ? 10 : 10.5, weight: .medium))
                 .foregroundColor(theme.gold)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .padding(.trailing, isFavorite || onToggleFavorite != nil ? 32 : 0)
 
             HStack(spacing: isUltraCompact ? 3.5 : 4) {
                 HStack(spacing: 2) {
@@ -823,5 +843,43 @@ private struct CompactCardPressStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.975 : 1.0)
             .opacity(configuration.isPressed ? 0.92 : 1.0)
             .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+}
+
+struct SongSearchBar: View {
+    @Environment(\.pianoTheme) private var theme
+    @ObservedObject var search: SongSearchInput
+    @Binding var query: String
+    let isEnglish: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(theme.gold)
+
+            SongSearchField(
+                input: search,
+                query: $query,
+                placeholder: isEnglish ? "Search title, composer, opus, key…" : "搜索曲名、作曲家、编号、调号…",
+                fontSize: 13.5
+            )
+            .fixedSize(horizontal: false, vertical: true)
+
+            if search.hasText || !query.isEmpty {
+                Button {
+                    search.clear()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 14))
+                        .foregroundColor(theme.textMuted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isEnglish ? "Clear search" : "清空搜索")
+            }
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 7)
+        .glassCard(theme: theme, cornerRadius: 11)
     }
 }

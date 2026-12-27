@@ -1,5 +1,61 @@
 import SwiftUI
 
+struct FavoriteButton: View {
+    @Environment(\.pianoTheme) private var theme
+    let songId: String
+    let isFavorite: Bool
+    let isEnglish: Bool
+    let action: (() -> Void)?
+
+    var body: some View {
+        if let action {
+            Button(action: action) {
+                Image(systemName: isFavorite ? "heart.fill" : "heart")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(isFavorite ? theme.rose : theme.textMuted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("favorite.\(songId)")
+            .accessibilityLabel(isFavorite
+                ? (isEnglish ? "Remove from Favorites" : "取消收藏")
+                : (isEnglish ? "Add to Favorites" : "收藏"))
+        } else if isFavorite {
+            Image(systemName: "heart.fill")
+                .foregroundColor(theme.rose)
+                .frame(width: 44, height: 44)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+struct CatalogSongCard: View {
+    @ObservedObject var appVM: AppViewModel
+    let entry: SongCatalogEntry
+    let metrics: AdaptiveLayoutMetrics
+    let trackPrefix: String
+    let onTap: () -> Void
+
+    var body: some View {
+        if metrics.isCompactGridCard {
+            CompactSongCardView(
+                entry: entry, isEnglish: appVM.isEnglish, isLoading: appVM.loadingSongId == entry.id,
+                playCount: appVM.playCount(for: entry.id), coverHeight: metrics.homeCoverHeight,
+                isFavorite: appVM.isFavorite(entry.id), onToggleFavorite: { appVM.toggleFavorite(entry.id) },
+                trackPrefix: trackPrefix, onTap: onTap
+            )
+        } else {
+            SongCardView(
+                entry: entry, isEnglish: appVM.isEnglish, isLoading: appVM.loadingSongId == entry.id,
+                playCount: appVM.playCount(for: entry.id), coverHeight: metrics.homeCoverHeight,
+                isFavorite: appVM.isFavorite(entry.id), onToggleFavorite: { appVM.toggleFavorite(entry.id) },
+                trackPrefix: trackPrefix, onTap: onTap
+            )
+        }
+    }
+}
+
 struct SongCardView: View {
     @Environment(\.pianoTheme) private var theme
     let entry: SongCatalogEntry
@@ -7,6 +63,9 @@ struct SongCardView: View {
     let isLoading: Bool
     let playCount: Int
     var coverHeight: CGFloat = 112
+    var isFavorite = false
+    var onToggleFavorite: (() -> Void)? = nil
+    var trackPrefix = "libraryTrack"
     let onTap: () -> Void
 
     var body: some View {
@@ -19,6 +78,7 @@ struct SongCardView: View {
                 infoSection
             }
             .background(theme.cardBackground)
+            .contentShape(Rectangle())
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -36,6 +96,11 @@ struct SongCardView: View {
             }
         }
         .buttonStyle(CardPressStyle())
+        .accessibilityIdentifier("\(trackPrefix).\(entry.id)")
+        .overlay(alignment: .bottomTrailing) {
+            FavoriteButton(songId: entry.id, isFavorite: isFavorite, isEnglish: isEnglish, action: onToggleFavorite)
+                .padding(.bottom, 29)
+        }
     }
 
     private var coverSection: some View {
@@ -93,11 +158,13 @@ struct SongCardView: View {
                 .font(.system(size: 15.5, weight: .bold))
                 .foregroundColor(theme.textPrimary)
                 .lineLimit(1)
+                .padding(.trailing, isFavorite || onToggleFavorite != nil ? 32 : 0)
 
             Text(entry.displayComposer(isEnglish: isEnglish))
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundColor(theme.gold)
                 .lineLimit(1)
+                .padding(.trailing, isFavorite || onToggleFavorite != nil ? 32 : 0)
 
             HStack(spacing: 8) {
                 metaTag(icon: "tuningfork", text: isEnglish ? entry.keySignature.labelEn : entry.keySignature.labelZh)

@@ -1,11 +1,52 @@
 import SwiftUI
+import UIKit
 
 struct SongInfoSheet: View {
-    @Environment(\.pianoTheme) private var theme
-    @Environment(\.dismiss) private var dismiss
-
+    @EnvironmentObject private var inheritedModel: AppViewModel
     let song: SongDefinition
     let isEnglish: Bool
+    var appVM: AppViewModel? = nil
+    var initialShowComposerSongs = false
+
+    var body: some View {
+        SongInfoContent(song: song, isEnglish: isEnglish, appVM: appVM ?? inheritedModel,
+                        showComposerSongs: initialShowComposerSongs)
+    }
+}
+
+struct SongNavigationBar: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.pianoTheme) private var theme
+    let isEnglish: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
+            .applyClearNavigationContainer()
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(true)
+            .applyHiddenNavigationBarBackground()
+            .applyNativeVerticalToolbarBehavior()
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    DuoNativeToolbarBackButton(accessibilityLabel: isEnglish ? "Back" : "返回") {
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("songNavigationBack")
+                }
+                .applyVerticalPreferredAxis()
+            }
+    }
+}
+
+private struct SongInfoContent: View {
+    @Environment(\.pianoTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    // 自动切到下一首时，仍可继续浏览原曲的作者。
+    @State var song: SongDefinition
+    let isEnglish: Bool
+    @ObservedObject var appVM: AppViewModel
+    @State var showComposerSongs: Bool
 
     private var meta: SongCatalogEntry { song.meta }
 
@@ -32,10 +73,11 @@ struct SongInfoSheet: View {
     }
 
     var body: some View {
+        let songs = appVM.songs(byComposerOf: meta)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    headerCard
+                    headerCard(count: songs.count)
                     statsGrid
                     if hasNamesBlock {
                         namesCard
@@ -55,20 +97,16 @@ struct SongInfoSheet: View {
             }
             .background(theme.background.ignoresSafeArea())
             .navigationTitle(isEnglish ? "Piece Notes" : "曲目详情与赏析")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(isEnglish ? "Done" : "关闭") {
-                        dismiss()
-                    }
-                    .foregroundColor(theme.gold)
-                }
+            .modifier(SongNavigationBar(isEnglish: isEnglish))
+            .navigationDestination(isPresented: $showComposerSongs) {
+                ComposerSongsView(appVM: appVM, composerName: meta.displayComposer(isEnglish: isEnglish),
+                                  entries: songs, closeSheet: { dismiss() })
             }
         }
         .preferredColorScheme(theme.colorScheme)
     }
 
-    private var headerCard: some View {
+    private func headerCard(count: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(categoryName(meta.category))
@@ -90,6 +128,11 @@ struct SongInfoSheet: View {
                         .font(PianoFont.mono(11))
                         .foregroundColor(theme.textMuted)
                 }
+                Spacer(minLength: 0)
+                FavoriteButton(songId: song.id, isFavorite: appVM.isFavorite(song.id), isEnglish: isEnglish) {
+                    appVM.toggleFavorite(song.id)
+                }
+                .padding(.vertical, -10)
             }
 
             Text(meta.displayTitle(isEnglish: isEnglish))
@@ -103,15 +146,29 @@ struct SongInfoSheet: View {
                     .foregroundColor(theme.textSecondary)
             }
 
-            HStack(spacing: 6) {
-                Text(meta.displayComposer(isEnglish: isEnglish))
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(theme.gold)
-                if let era = isEnglish ? meta.eraOrStyleEn ?? meta.eraOrStyle : meta.eraOrStyle, !era.isEmpty {
-                    Text("· \(era)")
-                        .font(.system(size: 13))
-                        .foregroundColor(theme.textMuted)
+            Button {
+                showComposerSongs = true
+            } label: {
+                HStack(spacing: 7) {
+                    Text(meta.displayComposer(isEnglish: isEnglish))
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(2)
+                    Text(isEnglish ? "\(count) pieces" : "\(count) 首")
+                        .font(.caption).fixedSize()
+                    Image(systemName: "chevron.right").font(.caption.bold())
                 }
+                .foregroundColor(theme.goldBright)
+                .padding(.horizontal, 13).padding(.vertical, 9)
+                .background(Capsule().fill(theme.goldSoft))
+                .overlay(Capsule().strokeBorder(theme.borderGold))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("openComposerSongs")
+            .disabled(count == 0)
+            if let era = isEnglish ? meta.eraOrStyleEn ?? meta.eraOrStyle : meta.eraOrStyle, !era.isEmpty {
+                Text(era)
+                    .font(.system(size: 13))
+                    .foregroundColor(theme.textMuted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

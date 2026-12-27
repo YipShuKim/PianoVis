@@ -55,6 +55,9 @@ struct PlaylistSourceInfo: Equatable, Sendable {
     let groupBy: HomeGroupBy
     let searchQuery: String
     let isImportedList: Bool
+    var isFavoritesList: Bool = false
+    var composerFilter: String? = nil
+    var composerFilterEn: String? = nil
 
     static let defaultLibrary = PlaylistSourceInfo(
         category: nil,
@@ -81,8 +84,14 @@ struct PlaylistSourceInfo: Equatable, Sendable {
             return isEnglish ? "Imported MIDI" : "本地导入 MIDI"
         }
 
+        let composer = isEnglish ? composerFilterEn ?? composerFilter : composerFilter
         var parts: [String] = []
-        if let category {
+        if isFavoritesList {
+            parts.append(isEnglish ? "My Favorites" : "我喜爱的音乐")
+            if let composer { parts.append(composer) }
+        } else if let composer {
+            parts.append(isEnglish ? "Composer: \(composer)" : "作者：\(composer)")
+        } else if let category {
             parts.append(category.shortLabel(isEnglish: isEnglish))
         } else {
             parts.append(isEnglish ? "All Songs" : "全部曲库")

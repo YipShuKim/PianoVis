@@ -56,15 +56,18 @@ struct PlaylistSheet: View {
             .onReceive(appVM.willSelectSong) { search.endEditing() }
             .navigationTitle(isEnglish ? "Playlist" : "播放列表")
             .navigationBarTitleDisplayMode(.inline)
+            .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
+            .applyClearNavigationContainer()
+            .applyHiddenNavigationBarBackground()
+            .applyNativeVerticalToolbarBehavior()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(isEnglish ? "Done" : "完成") {
+                ToolbarItem(placement: .topBarLeading) {
+                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: isEnglish ? "Close" : "关闭") {
                         search.endEditing()
                         dismiss()
                     }
-                    .fontWeight(.semibold)
-                    .foregroundColor(theme.goldBright)
                 }
+                .applyVerticalPreferredAxis()
             }
         }
         .preferredColorScheme(theme.colorScheme)

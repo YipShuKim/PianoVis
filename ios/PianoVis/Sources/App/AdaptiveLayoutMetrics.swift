@@ -13,18 +13,21 @@ struct AdaptiveLayoutMetrics: Equatable {
     let safeAreaInsets: EdgeInsets
     let horizontalSizeClass: UserInterfaceSizeClass?
     let verticalSizeClass: UserInterfaceSizeClass?
+    let interfaceIdiom: UIUserInterfaceIdiom
     let layoutClass: ViewportLayoutClass
 
     init(
         size: CGSize,
         safeAreaInsets: EdgeInsets = EdgeInsets(),
         horizontalSizeClass: UserInterfaceSizeClass? = nil,
-        verticalSizeClass: UserInterfaceSizeClass? = nil
+        verticalSizeClass: UserInterfaceSizeClass? = nil,
+        interfaceIdiom: UIUserInterfaceIdiom = UIDevice.current.userInterfaceIdiom
     ) {
         self.size = size
         self.safeAreaInsets = safeAreaInsets
         self.horizontalSizeClass = horizontalSizeClass
         self.verticalSizeClass = verticalSizeClass
+        self.interfaceIdiom = interfaceIdiom
         self.layoutClass = Self.classify(size: size)
     }
 
@@ -67,6 +70,25 @@ struct AdaptiveLayoutMetrics: Equatable {
 
     var isLandscape: Bool {
         size.width > size.height
+    }
+
+    var hasRightCutout: Bool {
+        safeAreaInsets.trailing > safeAreaInsets.leading + 8
+    }
+
+    var hasLeftCutout: Bool {
+        safeAreaInsets.leading > safeAreaInsets.trailing + 8
+    }
+
+    var isAsymmetricSideCutout: Bool {
+        hasRightCutout || hasLeftCutout
+    }
+
+    var usesDuoVerticalToolbar: Bool {
+        // 普通手机横屏的侧边刘海也会造成不等宽安全区，不能仅凭左右差值显示竖栏。
+        guard interfaceIdiom == .phone, !isCompactHeight,
+              layoutClass != .tabletRegular else { return false }
+        return safeAreaInsets.top < 28 && isAsymmetricSideCutout
     }
 
     var isDuoInnerExpanded: Bool {

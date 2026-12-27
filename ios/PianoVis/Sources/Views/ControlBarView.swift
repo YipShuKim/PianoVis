@@ -22,6 +22,9 @@ struct ControlBarView: View {
     let onNextTrack: (() -> Void)?
     let onCyclePlayOrderMode: (() -> Void)?
     let onOpenPlaylist: (() -> Void)?
+    let isFavorite: Bool
+    let showFavoriteButton: Bool
+    let onToggleFavorite: (() -> Void)?
 
     @State private var isScrubbing = false
     @State private var scrubBeat: Double = 0
@@ -49,7 +52,10 @@ struct ControlBarView: View {
         onPrevTrack: (() -> Void)? = nil,
         onNextTrack: (() -> Void)? = nil,
         onCyclePlayOrderMode: (() -> Void)? = nil,
-        onOpenPlaylist: (() -> Void)? = nil
+        onOpenPlaylist: (() -> Void)? = nil,
+        isFavorite: Bool = false,
+        showFavoriteButton: Bool = false,
+        onToggleFavorite: (() -> Void)? = nil
     ) {
         self.song = song
         self.engine = engine
@@ -70,6 +76,9 @@ struct ControlBarView: View {
         self.onNextTrack = onNextTrack
         self.onCyclePlayOrderMode = onCyclePlayOrderMode
         self.onOpenPlaylist = onOpenPlaylist
+        self.isFavorite = isFavorite
+        self.showFavoriteButton = showFavoriteButton
+        self.onToggleFavorite = onToggleFavorite
         self.waveformProfile = WaveformProfile.cached(for: song)
     }
 
@@ -79,6 +88,20 @@ struct ControlBarView: View {
 
     private var isDefaultTempo: Bool {
         abs(settings.tempoScale - 1.0) < 0.005
+    }
+
+    private let tempoRange = 0.25...1.5
+    private let tempoStep = 0.05
+
+    private var tempoBinding: Binding<Double> {
+        Binding(
+            get: { settings.tempoScale },
+            set: { value in
+                let stepped = (value / tempoStep).rounded() * tempoStep
+                let scale = min(tempoRange.upperBound, max(tempoRange.lowerBound, stepped))
+                onUpdateSettings { $0.tempoScale = scale }
+            }
+        )
     }
 
     private var volumeBinding: Binding<Double> {
@@ -98,6 +121,14 @@ struct ControlBarView: View {
         case regular
         case portraitMedium
         case compact
+
+        var groupGap: CGFloat {
+            switch self {
+            case .regular: return 12
+            case .portraitMedium: return 8
+            case .compact: return 5
+            }
+        }
     }
 
     var body: some View {
@@ -324,7 +355,7 @@ struct ControlBarView: View {
     // MARK: - 播放控制与演奏辅助
 
     private func wideControls(density: ControlDensity) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: density == .compact ? 6 : 10) {
             playbackRow(density: density)
             verticalSeparator
             practiceRow(density: density)
@@ -332,68 +363,86 @@ struct ControlBarView: View {
     }
 
     private var twoRowControls: some View {
-        VStack(spacing: metrics.isCompactHeight ? 2 : 6) {
-            fittingRow(playbackRow)
+        // 展开内屏的系统状态区只在一侧，给另一侧留出同样的宽度。
+        let leading = metrics.safeAreaInsets.leading + metrics.controlBarLeadingPadding
+        let trailing = metrics.safeAreaInsets.trailing + metrics.controlBarTrailingPadding
+        return VStack(spacing: metrics.isCompactHeight ? 2 : 6) {
+            fittingRow(
+                { playbackRow(density: $0) },
+                narrow: { playbackRow(density: .compact, showsSlider: false) }
+            )
             fittingRow(practiceRow)
         }
+        .padding(.leading, metrics.isDuoInnerLandscape ? max(0, trailing - leading) : 0)
+        .padding(.trailing, metrics.isDuoInnerLandscape ? max(0, leading - trailing) : 0)
     }
 
     // 两行分别按实际文字宽度选择间距，最紧凑的样式仍放不下时才允许横滑。
-    private func fittingRow<Content: View>(_ row: (ControlDensity) -> Content) -> some View {
+    private func fittingRow<Content: View>(
+        _ row: (ControlDensity) -> Content, narrow: (() -> Content)? = nil
+    ) -> some View {
         ViewThatFits(in: .horizontal) {
             if !metrics.isCompactHeight {
                 row(.regular)
             }
             row(.portraitMedium)
             row(.compact)
-            ScrollView(.horizontal, showsIndicators: false) {
-                row(.compact).padding(.trailing, 12)
-            }
-            .mask(
-                HStack(spacing: 0) {
-                    Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 12)
+            if metrics.layoutClass == .compactPortrait {
+                if let narrow { narrow() }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    (narrow?() ?? row(.compact)).padding(.trailing, 12)
                 }
-            )
+                .mask(
+                    HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 12)
+                    }
+                )
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
-    private func playbackRow(density: ControlDensity) -> some View {
+    private func playbackRow(density: ControlDensity, showsSlider: Bool = true) -> some View {
         let regular = density == .regular
         let compact = density == .compact
-        let sliderWidth: CGFloat = compact ? 36 : (metrics.isWideSingleRowConsole ? 62 : 96)
-        return HStack(spacing: 0) {
+        let volumeWidth: CGFloat = metrics.isWideSingleRowConsole ? 76 : (regular ? 132 : (compact ? 52 : 112))
+        return HStack(spacing: density.groupGap) {
             transportButtons(
                 playSize: regular ? 38 : (compact ? 28 : 30),
                 restartSize: regular ? 32 : (compact ? 23 : 26),
                 spacing: compact ? 3 : 5
             )
-            if hasPlaylistControls {
-                Spacer(minLength: 4)
-                playlistModeAndToggleGroup(density: density)
+            .controlBounds(.transport)
+            if showFavoriteButton, let onToggleFavorite {
+                favoriteButton(density: density, action: onToggleFavorite)
+                    .controlBounds(.favorite)
             }
-            Spacer(minLength: 4)
-            compactSpeedControlPill(compact: !regular)
-            Spacer(minLength: 4)
-            volumeControl(sliderWidth: sliderWidth, compact: !regular)
+            if hasPlaylistControls {
+                playlistModeAndToggleGroup(density: density)
+                    .controlBounds(.playlist)
+            }
+            tempoControl(density: density, showsSlider: showsSlider)
+                .controlBounds(.tempo)
+            volumeControl(sliderWidth: volumeWidth, compact: !regular)
+                .controlBounds(.volume)
         }
     }
 
     private func practiceRow(density: ControlDensity) -> some View {
-        let gap: CGFloat = density == .compact ? 2.5 : 4
-        return HStack(spacing: 0) {
+        HStack(spacing: density.groupGap) {
             handModeSegmented(density: density)
-            Spacer(minLength: gap)
+                .controlBounds(.hands)
             noteBadgeSegmented(density: density)
-            Spacer(minLength: gap)
+                .controlBounds(.badges)
             metronomeButton(density: density)
-            Spacer(minLength: gap)
+                .controlBounds(.metronome)
             vocalSolfegeButton(density: density)
-            Spacer(minLength: gap)
+                .controlBounds(.vocal)
             cameraPresetSegmented(density: density)
+                .controlBounds(.camera)
             if settings.showPedal {
-                Spacer(minLength: gap)
                 PedalLyreObserverView(
                     hudState: hudState,
                     manualPedal: manualPedal,
@@ -401,6 +450,7 @@ struct ControlBarView: View {
                     compact: density != .regular,
                     onManualPedalChange: onManualPedalChange
                 )
+                .controlBounds(.pedals)
             }
         }
     }
@@ -409,6 +459,33 @@ struct ControlBarView: View {
 
     private var hasPlaylistControls: Bool {
         onPrevTrack != nil || onNextTrack != nil || onCyclePlayOrderMode != nil || onOpenPlaylist != nil
+    }
+
+    private func favoriteButton(density: ControlDensity, action: @escaping () -> Void) -> some View {
+        let height: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
+        let iconSize: CGFloat = density == .compact ? 11.5 : (density == .portraitMedium ? 12.5 : 13.5)
+        return Button {
+            HapticsManager.selection()
+            action()
+        } label: {
+            Image(systemName: isFavorite ? "heart.fill" : "heart")
+                .font(.system(size: iconSize, weight: .semibold))
+                .foregroundColor(isFavorite ? theme.rose : theme.textSecondary)
+                .frame(width: height, height: height)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(isFavorite ? theme.rose.opacity(0.16) : theme.surfaceHover)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(isFavorite ? theme.rose.opacity(0.45) : theme.borderHairline, lineWidth: 0.8)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("controlBar.favorite")
+        .accessibilityLabel(isFavorite
+            ? (isEnglish ? "Remove Favorite" : "取消收藏")
+            : (isEnglish ? "Favorite" : "收藏"))
     }
 
     private func playlistModeAndToggleGroup(density: ControlDensity) -> some View {
@@ -556,55 +633,51 @@ struct ControlBarView: View {
         }
     }
 
-    private func compactSpeedControlPill(compact: Bool) -> some View {
-        let btnSize: CGFloat = compact ? 17 : 20
-        let height: CGFloat = compact ? 27 : 31
-        let speedText = isDefaultTempo ? "1.0x" : String(format: "%.2fx", settings.tempoScale)
+    private func tempoControl(density: ControlDensity, showsSlider: Bool) -> some View {
+        let compact = density != .regular
+        let sliderWidth: CGFloat = (metrics.isWideSingleRowConsole && density == .compact)
+            ? 44
+            : (compact ? (density == .compact ? 68 : 92) : 104)
+        let buttonSize: CGFloat = showsSlider ? (compact ? 20 : 24) : 17
+        let speed = !showsSlider && isDefaultTempo ? "1.0x" : String(format: "%.2fx", settings.tempoScale)
+        let bpm = "\(Int(snapshot.effectiveBpm.rounded())) BPM"
 
-        return HStack(spacing: compact ? 2 : 3.5) {
+        return HStack(spacing: showsSlider ? (compact ? 4 : 6) : 2) {
+            tempoButton(increase: false, size: buttonSize)
+            if showsSlider {
+                SlimGoldSlider(value: tempoBinding, range: tempoRange, step: tempoStep, isDark: theme.isDark)
+                    .frame(width: sliderWidth, height: compact ? 22 : 24)
+                    .controlBounds(.tempoSlider)
+                tempoButton(increase: true, size: buttonSize)
+            }
             Button {
                 HapticsManager.selection()
-                stepTempo(delta: -0.1)
+                tempoBinding.wrappedValue = 1
             } label: {
-                Image(systemName: "minus")
-                    .font(.system(size: compact ? 8.5 : 9, weight: .bold))
-                    .foregroundColor(theme.textSecondary)
-                    .frame(width: btnSize, height: btnSize)
-                    .background(Circle().fill(theme.surfaceHover))
+                VStack(spacing: 0) {
+                    Text(speed)
+                        .font(PianoFont.mono(compact ? 10 : 11.5, weight: .semibold))
+                        .foregroundColor(isDefaultTempo ? theme.textPrimary : theme.goldBright)
+                    if showsSlider {
+                        Text(bpm)
+                            .font(PianoFont.mono(compact ? 9 : 10, weight: .medium))
+                            .foregroundColor(theme.textSecondary)
+                    }
+                }
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: showsSlider ? (compact ? 46 : 54) : 30)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Decrease Speed" : "减速")
-
-            Button {
-                HapticsManager.selection()
-                onUpdateSettings { $0.tempoScale = 1.0 }
-            } label: {
-                Text(speedText)
-                    .font(PianoFont.mono(compact ? 9.5 : 10.5, weight: .semibold))
-                    .foregroundColor(isDefaultTempo ? theme.textPrimary : theme.goldBright)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .frame(minWidth: compact ? 29 : 34)
-            }
-            .buttonStyle(.plain)
-            .disabled(isDefaultTempo)
             .accessibilityLabel(isEnglish ? "Reset speed to 1.0x" : "恢复原速")
-
-            Button {
-                HapticsManager.selection()
-                stepTempo(delta: 0.1)
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: compact ? 8.5 : 9, weight: .bold))
-                    .foregroundColor(theme.textSecondary)
-                    .frame(width: btnSize, height: btnSize)
-                    .background(Circle().fill(theme.surfaceHover))
+            .accessibilityValue("\(speed), \(bpm)")
+            if !showsSlider {
+                tempoButton(increase: true, size: buttonSize)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Increase Speed" : "加速")
         }
         .padding(.horizontal, compact ? 4 : 6)
-        .frame(height: height)
+        .frame(height: compact ? 27 : 31)
         .background(
             RoundedRectangle(cornerRadius: 8.5, style: .continuous)
                 .fill(isDefaultTempo ? theme.surfaceHover.opacity(0.55) : theme.goldSoft.opacity(0.45))
@@ -616,7 +689,7 @@ struct ControlBarView: View {
     }
 
     // 英文选项较长，紧凑时优先减少两侧留白，保留完整标题。
-    private var compactLabelPadding: CGFloat { isEnglish ? 2 : 4 }
+    private var compactLabelPadding: CGFloat { isEnglish ? 1.5 : 4 }
 
     private func handModeSegmented(density: ControlDensity) -> some View {
         let fontSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 10.5 : 11.5)
@@ -827,6 +900,7 @@ struct ControlBarView: View {
                 isDark: theme.isDark
             )
             .frame(width: sliderWidth, height: compact ? 22 : 24)
+            .controlBounds(.volumeSlider)
         }
         .padding(.horizontal, compact ? 4 : 5)
         .frame(height: compact ? 29 : 34)
@@ -857,9 +931,19 @@ struct ControlBarView: View {
 
     // MARK: - Helpers
 
-    private func stepTempo(delta: Double) {
-        let next = min(1.5, max(0.25, ((settings.tempoScale + delta) * 20).rounded() / 20))
-        onUpdateSettings { $0.tempoScale = next }
+    private func tempoButton(increase: Bool, size: CGFloat) -> some View {
+        Button {
+            HapticsManager.selection()
+            tempoBinding.wrappedValue = settings.tempoScale + (increase ? tempoStep : -tempoStep)
+        } label: {
+            Image(systemName: increase ? "plus" : "minus")
+                .font(.system(size: size * 0.45, weight: .bold))
+                .foregroundColor(theme.textSecondary)
+                .frame(width: size, height: size)
+                .background(Circle().fill(theme.surfaceHover))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(increase ? (isEnglish ? "Increase Speed" : "加速") : (isEnglish ? "Decrease Speed" : "减速"))
     }
 
     private func toggleMute() {
@@ -908,6 +992,32 @@ struct ControlBarView: View {
     private func formatDuration(_ sec: Double) -> String {
         let clamped = max(0, Int(sec.rounded()))
         return String(format: "%d:%02d", clamped / 60, clamped % 60)
+    }
+}
+
+// 需求 3：仅在调试构建中记录实际显示的控件边界，供布局测试读取。
+enum ControlBarPart {
+    case transport, favorite, playlist, tempo, volume, tempoSlider, volumeSlider
+    case hands, badges, metronome, vocal, camera, pedals
+}
+
+#if DEBUG
+struct ControlBarBounds: PreferenceKey {
+    static let defaultValue: [ControlBarPart: Anchor<CGRect>] = [:]
+
+    static func reduce(value: inout Value, nextValue: () -> Value) {
+        value.merge(nextValue()) { _, next in next }
+    }
+}
+#endif
+
+private extension View {
+    func controlBounds(_ part: ControlBarPart) -> some View {
+        #if DEBUG
+        transformAnchorPreference(key: ControlBarBounds.self, value: .bounds) { $0[part] = $1 }
+        #else
+        self
+        #endif
     }
 }
 

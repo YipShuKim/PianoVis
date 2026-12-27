@@ -79,6 +79,10 @@ final class AppViewModel: ObservableObject {
     private static let playCountsStorageKey = "pianovis.playCounts.v1"
     private static let playSecondsStorageKey = "pianovis.playSeconds.v1"
     private static let playLastPlayedAtStorageKey = "pianovis.playLastPlayedAt.v1"
+    private static let favoritesKey = "pianovis.favorites.v1"
+    private let defaults: UserDefaults
+    private var favoriteRecords: [String: CloudFavoriteRecord]
+    @Published private(set) var favoriteSongIds: Set<String>
 
     @Published var settings: VisualizerSettings
     @Published var isEnglish: Bool
@@ -168,9 +172,19 @@ final class AppViewModel: ObservableObject {
         PianoTheme.forDarkMode(isDarkTheme)
     }
 
-    init(playbackEngine: PlaybackEngine = PlaybackEngine()) {
+    init(playbackEngine: PlaybackEngine = PlaybackEngine(), defaults: UserDefaults = .standard) {
         self.playbackEngine = playbackEngine
-        let defaults = UserDefaults.standard
+        self.defaults = defaults
+        var records = CloudFavoriteRecord.load(from: defaults)
+        let storedIds = defaults.stringArray(forKey: Self.favoritesKey)
+            ?? defaults.data(forKey: Self.favoritesKey).flatMap { try? JSONDecoder().decode([String].self, from: $0) }
+            ?? []
+        // 旧列表没有修改时间，不能覆盖其他设备上已有的取消记录。
+        for id in storedIds where records[id] == nil {
+            records[id] = CloudFavoriteRecord(isFavorite: true, updatedAtMs: 0)
+        }
+        self.favoriteRecords = records
+        self.favoriteSongIds = Set(records.compactMap { $0.value.isFavorite ? $0.key : nil })
 
         if let data = defaults.data(forKey: Self.settingsStorageKey),
            let decoded = try? JSONDecoder().decode(VisualizerSettings.self, from: data) {
@@ -215,9 +229,10 @@ final class AppViewModel: ObservableObject {
 
         self.playOrderMode = PlayOrderMode.load(from: defaults)
         self.iCloudLibrarySyncEnabled = ICloudSyncManager.shared.isSyncExternalLibraryEnabled
+        if !records.isEmpty { persistFavorites() }
         configurePlaybackAndRemoteControls()
         loadCatalog()
-        startICloudSync()
+        if defaults === UserDefaults.standard { startICloudSync() }
     }
 
     private func configurePlaybackAndRemoteControls() {
@@ -454,22 +469,23 @@ final class AppViewModel: ObservableObject {
             onPreferencesMerged: { [weak self] snapshot in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
+                    self.mergeFavorites(snapshot.favorites)
                     if let remoteSettings = snapshot.settings, remoteSettings != self.settings {
                         self.settings = remoteSettings
                         self.persistSettings(pushToCloud: false)
                     }
                     if let remoteEnglish = snapshot.isEnglish, remoteEnglish != self.isEnglish {
                         self.isEnglish = remoteEnglish
-                        UserDefaults.standard.set(remoteEnglish ? "en" : "zh", forKey: Self.langStorageKey)
+                        self.defaults.set(remoteEnglish ? "en" : "zh", forKey: Self.langStorageKey)
                     }
                     if let remoteDark = snapshot.isDarkTheme, remoteDark != self.isDarkTheme {
                         self.isDarkTheme = remoteDark
-                        UserDefaults.standard.set(remoteDark ? "dark" : "light", forKey: Self.themeStorageKey)
+                        self.defaults.set(remoteDark ? "dark" : "light", forKey: Self.themeStorageKey)
                     }
                     if snapshot.playCounts != self.playCounts {
                         self.playCounts = snapshot.playCounts
                         if let encoded = try? JSONEncoder().encode(self.playCounts) {
-                            UserDefaults.standard.set(encoded, forKey: Self.playCountsStorageKey)
+                            self.defaults.set(encoded, forKey: Self.playCountsStorageKey)
                         }
                     }
                 }
@@ -875,7 +891,7 @@ final class AppViewModel: ObservableObject {
         if let pair = iCloudManualFeedbackPair {
             iCloudManualFeedback = isEnglish ? pair.en : pair.zh
         }
-        UserDefaults.standard.set(isEnglish ? "en" : "zh", forKey: Self.langStorageKey)
+        defaults.set(isEnglish ? "en" : "zh", forKey: Self.langStorageKey)
         rebuildFilteredCatalog()
         if selectedSong != nil {
             syncNowPlaying()
@@ -886,12 +902,61 @@ final class AppViewModel: ObservableObject {
     func toggleTheme() {
         HapticsManager.selection()
         isDarkTheme.toggle()
-        UserDefaults.standard.set(isDarkTheme ? "dark" : "light", forKey: Self.themeStorageKey)
+        defaults.set(isDarkTheme ? "dark" : "light", forKey: Self.themeStorageKey)
         ICloudSyncManager.shared.pushTheme(isDarkTheme: isDarkTheme)
     }
 
     func playCount(for songId: String) -> Int {
         playCounts[songId] ?? 0
+    }
+
+    func isFavorite(_ songId: String) -> Bool {
+        favoriteSongIds.contains(songId)
+    }
+
+    func toggleFavorite(_ songId: String) {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let previous = favoriteRecords[songId]?.updatedAtMs ?? 0
+        let timestamp = max(now, previous == .max ? previous : previous + 1)
+        favoriteRecords[songId] = CloudFavoriteRecord(isFavorite: !isFavorite(songId), updatedAtMs: timestamp)
+        favoriteSongIds.formSymmetricDifference([songId])
+        HapticsManager.light()
+        persistFavorites()
+        if defaults === UserDefaults.standard { ICloudSyncManager.shared.pushFavorites(favoriteRecords) }
+    }
+
+    func mergeFavorites(_ remote: [String: CloudFavoriteRecord]) {
+        // 收到回调前用户可能又点了爱心，按当前记录重新比较。
+        let merged = CloudFavoriteRecord.merge(favoriteRecords, remote)
+        guard merged != favoriteRecords else { return }
+        favoriteRecords = merged
+        favoriteSongIds = Set(merged.compactMap { $0.value.isFavorite ? $0.key : nil })
+        persistFavorites()
+    }
+
+    private func persistFavorites() {
+        guard let data = try? JSONEncoder().encode(favoriteRecords) else { return }
+        defaults.set(data, forKey: CloudFavoriteRecord.storageKey)
+        defaults.set(favoriteSongIds.sorted(), forKey: Self.favoritesKey)
+    }
+
+    var favoriteEntries: [SongCatalogEntry] {
+        guard !favoriteSongIds.isEmpty else { return [] }
+        var remaining = favoriteSongIds
+        let favorites = (catalogEntries + importedEntries).filter { remaining.remove($0.id) != nil }
+        return sortedSongs(favorites)
+    }
+
+    var favoriteCount: Int { favoriteEntries.count }
+
+    func songs(byComposerOf song: SongCatalogEntry) -> [SongCatalogEntry] {
+        let entries = CatalogOrdering.songs(byComposerOf: song, in: catalogEntries + importedEntries)
+        return sortedSongs(entries)
+    }
+
+    private func sortedSongs(_ entries: [SongCatalogEntry]) -> [SongCatalogEntry] {
+        CatalogOrdering.sortEntries(entries, sortBy: sortBy, playCounts: playCounts, playSeconds: playSeconds,
+                                    lastPlayedAt: playLastPlayedAt, isEnglish: isEnglish)
     }
 
     func resetFilters() {
@@ -942,10 +1007,40 @@ final class AppViewModel: ObservableObject {
 
     func selectSong(_ entry: SongCatalogEntry, seekBeat: Double? = nil, isImportedList: Bool = false) {
         guard loadingSongId == nil else { return }
-        // Ending editing can commit a new search. Queue the results the user actually tapped.
         let baseList = isImportedList ? importedEntries : orderedHomeEntries
-        let queueEntries = baseList.contains(where: { $0.id == entry.id }) ? baseList : [entry]
         let source = currentHomePlaylistSource(isImportedList: isImportedList)
+        selectSong(entry, from: baseList, source: source, seekBeat: seekBeat)
+    }
+
+    func selectSongFromFavorites(_ entry: SongCatalogEntry, filteredEntries: [SongCatalogEntry],
+                                 composerFilter: String? = nil, searchQuery: String = "") {
+        guard loadingSongId == nil else { return }
+        let songs = composerFilter == nil ? [] : songs(byComposerOf: entry)
+        let source = collectionSource(songs, composer: composerFilter, favorites: true, query: searchQuery)
+        selectSong(entry, from: filteredEntries, source: source)
+    }
+
+    func selectSongFromComposer(_ entry: SongCatalogEntry, composerName: String, entries: [SongCatalogEntry]) {
+        guard selectedSong?.id != entry.id else { return }
+        let source = collectionSource(entries, composer: composerName, favorites: false, query: "")
+        selectSong(entry, from: entries, source: source)
+    }
+
+    private func collectionSource(_ songs: [SongCatalogEntry], composer: String?, favorites: Bool,
+                                  query: String) -> PlaylistSourceInfo {
+        let otherName = CatalogOrdering.composerName(in: songs, isEnglish: !isEnglish)
+        return PlaylistSourceInfo(
+            category: nil, difficulty: nil, keyFilter: .all, sortBy: sortBy, groupBy: .none,
+            searchQuery: query, isImportedList: false, isFavoritesList: favorites,
+            composerFilter: isEnglish ? otherName ?? composer : composer,
+            composerFilterEn: isEnglish ? composer : otherName
+        )
+    }
+
+    private func selectSong(_ entry: SongCatalogEntry, from entries: [SongCatalogEntry],
+                            source: PlaylistSourceInfo, seekBeat: Double? = nil) {
+        // Ending editing can commit a new search. Queue the results the user actually tapped.
+        let queueEntries = entries.contains(where: { $0.id == entry.id }) ? entries : [entry]
         willSelectSong.send()
         let nextQueue = PlaylistQueueEngine.create(
             baseEntries: queueEntries,
@@ -968,10 +1063,10 @@ final class AppViewModel: ObservableObject {
         loadError = nil
         pendingSeekBeat = seekBeat
 
-        songLoadTask = Task {
+        songLoadTask = Task { [weak self] in
             do {
                 let prepared = try await ScoreLoader.shared.loadForPlayback(entry)
-                guard !Task.isCancelled else { return }
+                guard let self, !Task.isCancelled else { return }
                 let definition = prepared.song
                 self.cancelPendingPlaybackTasks()
                 self.wasPlayingBeforeInterruption = false
@@ -1035,7 +1130,7 @@ final class AppViewModel: ObservableObject {
                 }
                 self.syncNowPlaying()
             } catch {
-                guard !Task.isCancelled else { return }
+                guard let self, !Task.isCancelled else { return }
                 self.loadingSongId = nil
                 self.pendingSeekBeat = nil
                 self.loadError = isEnglish
@@ -1070,7 +1165,7 @@ final class AppViewModel: ObservableObject {
 
     func setPlayOrderMode(_ mode: PlayOrderMode) {
         playOrderMode = mode
-        mode.save()
+        mode.save(to: defaults)
         if !playlistState.baseEntries.isEmpty {
             playlistState = PlaylistQueueEngine.setMode(playlistState, to: mode)
             if selectedSong != nil {
@@ -1082,7 +1177,7 @@ final class AppViewModel: ObservableObject {
     func reshufflePlaylist() {
         guard !playlistState.baseEntries.isEmpty else { return }
         playOrderMode = .shuffle
-        playOrderMode.save()
+        playOrderMode.save(to: defaults)
         playlistState = PlaylistQueueEngine.reshuffle(playlistState)
         if selectedSong != nil {
             syncNowPlaying()
@@ -1401,17 +1496,17 @@ final class AppViewModel: ObservableObject {
             let nextSeconds = (playSeconds[songId] ?? 0) + safeDelta
             playSeconds[songId] = (nextSeconds * 100).rounded() / 100
             if let encodedSecs = try? JSONEncoder().encode(playSeconds) {
-                UserDefaults.standard.set(encodedSecs, forKey: Self.playSecondsStorageKey)
+                defaults.set(encodedSecs, forKey: Self.playSecondsStorageKey)
             }
         }
         playLastPlayedAt[songId] = now
         if let encodedLast = try? JSONEncoder().encode(playLastPlayedAt) {
-            UserDefaults.standard.set(encodedLast, forKey: Self.playLastPlayedAtStorageKey)
+            defaults.set(encodedLast, forKey: Self.playLastPlayedAtStorageKey)
         }
         if incrementCount {
             playCounts[songId, default: 0] += 1
             if let encoded = try? JSONEncoder().encode(playCounts) {
-                UserDefaults.standard.set(encoded, forKey: Self.playCountsStorageKey)
+                self.defaults.set(encoded, forKey: Self.playCountsStorageKey)
             }
             ICloudSyncManager.shared.pushPlayCounts(playCounts)
         }
@@ -1420,7 +1515,7 @@ final class AppViewModel: ObservableObject {
 
     private func persistSettings(pushToCloud: Bool = true) {
         if let encoded = try? JSONEncoder().encode(settings) {
-            UserDefaults.standard.set(encoded, forKey: Self.settingsStorageKey)
+            defaults.set(encoded, forKey: Self.settingsStorageKey)
         }
         if pushToCloud {
             ICloudSyncManager.shared.pushSettings(settings)

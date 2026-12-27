@@ -34,6 +34,31 @@ public struct CloudMidiPackage: Codable, Sendable {
     public let preview: StoredSongPreviewPayload
 }
 
+public struct CloudFavoriteRecord: Codable, Equatable, Sendable {
+    public let isFavorite: Bool
+    public let updatedAtMs: Int64
+
+    public init(isFavorite: Bool, updatedAtMs: Int64) {
+        self.isFavorite = isFavorite
+        self.updatedAtMs = updatedAtMs
+    }
+
+    static let storageKey = "pianovis.favoriteRecords.v1"
+
+    static func load(from defaults: UserDefaults) -> [String: Self] {
+        guard let data = defaults.data(forKey: storageKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: Self].self, from: data)) ?? [:]
+    }
+
+    static func merge(_ local: [String: Self], _ remote: [String: Self]) -> [String: Self] {
+        local.merging(remote) { lhs, rhs in
+            // 同一毫秒内的冲突以取消为准，两台设备交换记录后结果一致。
+            if lhs.updatedAtMs == rhs.updatedAtMs { return lhs.isFavorite ? rhs : lhs }
+            return lhs.updatedAtMs > rhs.updatedAtMs ? lhs : rhs
+        }
+    }
+}
+
 public struct CloudPreferencesSnapshot: Sendable {
     public let settings: VisualizerSettings?
     public let settingsUpdatedAtMs: Int64
@@ -42,6 +67,7 @@ public struct CloudPreferencesSnapshot: Sendable {
     public let isDarkTheme: Bool?
     public let themeUpdatedAtMs: Int64
     public let playCounts: [String: Int]
+    public var favorites: [String: CloudFavoriteRecord] = [:]
 }
 
 public struct ICloudSyncCallbacks: Sendable {
@@ -136,6 +162,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
     private static let kvLangKey = "pianovis.kv.lang.v1"
     private static let kvThemeKey = "pianovis.kv.theme.v1"
     private static let kvPlayCountsKey = "pianovis.kv.playCounts.v1"
+    private static let kvFavoritesKey = "pianovis.kv.favorites.v1"
     private static let kvDeletedMidiKey = "pianovis.kv.deletedMidi.v1"
 
     private static let snapshotPrefix = "pianovis-library-"
@@ -402,6 +429,29 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 self.kvSynchronize()
             }
         }
+    }
+
+    public func pushFavorites(_ records: [String: CloudFavoriteRecord]) {
+        workQueue.async { [weak self] in
+            guard let self, self.isReadyForKV() else { return }
+            let merged = self.mergeFavoritesWithCloud(records)
+            self.kvSynchronize()
+            if merged != records {
+                // 推送期间也可能收到其他设备的修改。
+                self.syncKeyValues()
+            }
+        }
+    }
+
+    private func mergeFavoritesWithCloud(_ local: [String: CloudFavoriteRecord]) -> [String: CloudFavoriteRecord] {
+        let remote = kvData(forKey: Self.kvFavoritesKey).flatMap {
+            try? JSONDecoder().decode([String: CloudFavoriteRecord].self, from: $0)
+        } ?? [:]
+        let merged = CloudFavoriteRecord.merge(local, remote)
+        if merged != remote, let data = try? JSONEncoder().encode(merged) {
+            kvSetData(data, forKey: Self.kvFavoritesKey)
+        }
+        return merged
     }
 
     // MARK: - Container Setup & Observers
@@ -1562,6 +1612,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
             kvSetData(encoded, forKey: Self.kvPlayCountsKey)
         }
 
+        let favorites = mergeFavoritesWithCloud(CloudFavoriteRecord.load(from: defaults))
         kvSynchronize()
 
         let snapshot = CloudPreferencesSnapshot(
@@ -1571,7 +1622,8 @@ public final class ICloudSyncManager: @unchecked Sendable {
             langUpdatedAtMs: resolvedLangTs,
             isDarkTheme: resolvedTheme,
             themeUpdatedAtMs: resolvedThemeTs,
-            playCounts: mergedCounts
+            playCounts: mergedCounts,
+            favorites: favorites
         )
         callbacks?.onPreferencesMerged(snapshot)
     }

@@ -263,6 +263,12 @@ const KNOWN_COMPOSER_EN: Readonly<Record<string, string>> = {
   '林-曼努尔·米兰达': 'Lin-Manuel Miranda',
   '阿梅代奥·托马西': 'Amedeo Tommasi',
   '路德维科·伊诺第': 'Ludovico Einaudi',
+  '弗朗茨·格鲁伯': 'Franz Xaver Gruber',
+  '莫文蔚': 'Karen Mok',
+  '李旭昊': 'Li Xuhao',
+  '联合军乐团创作室': 'Joint Military Band Studio',
+  '黄龄': 'Huang Ling',
+  '触手猴': 'marasy',
 };
 
 const CJK_RE = /[\u4e00-\u9fff]/;

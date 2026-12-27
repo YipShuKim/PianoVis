@@ -14,6 +14,7 @@ import { SONG_META_EN_PD_CLASSICAL_MASTERS } from './songMetaEnPdClassicalMaster
 import { SONG_META_EN_PD_ETUDE_EXPAND } from './songMetaEnPdEtudeExpand';
 import { SONG_META_EN_EXPAND_2026 } from './songMetaEnExpand2026';
 import { SONG_META_EN_EXPAND_2026_W2 } from './songMetaEnExpand2026W2';
+import { SONG_META_EN_EXPAND_2026_W3 } from './songMetaEnExpand2026W3';
 
 /**
  * Consolidated pure-English metadata map covering every song in the catalog.
@@ -34,6 +35,7 @@ const sources = {
   ...SONG_META_EN_PD_ETUDE_EXPAND,
   ...SONG_META_EN_EXPAND_2026,
   ...SONG_META_EN_EXPAND_2026_W2,
+  ...SONG_META_EN_EXPAND_2026_W3,
 };
 
 export const SONG_META_EN: SongEnglishMetaMap = Object.fromEntries(

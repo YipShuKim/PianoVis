@@ -429,6 +429,10 @@ const EOP_CLASSICAL_IDS = new Set([
   'cls-offenbach-can-can',
   'cls-rossini-william-tell',
   'cls-jessel-tin-soldiers',
+  'cls-sousa-stars-stripes',
+  'cls-agapkin-slavianka',
+  'cls-meacham-american-patrol',
+  'cls-joplin-felicity-rag',
 ]);
 
 const MUTOPIA_CLASSICAL_IDS = new Set([
@@ -614,6 +618,9 @@ const LYNRI_IDS = new Set([
   'ost-oscar-reflection-mulan',
   'ost-oscar-skyfall',
   'ost-oscar-surface-pressure',
+  'ost-game-hopes-dreams',
+  'ost-game-true-hero',
+  'ost-game-his-theme',
 ]);
 
 const ADL_PIANO_MIDI_IDS = new Set([

@@ -1072,4 +1072,8 @@ private struct ActivityShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+
+    static func dismantleUIViewController(_ uiViewController: UIActivityViewController, coordinator: ()) {
+        uiViewController.completionWithItemsHandler = nil
+    }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Metal
 import SceneKit
 import UIKit
 import simd
@@ -3115,7 +3116,7 @@ final class TranslucentHands3DNode: SCNNode {
     private var fallbackRightScratch: [NoteEvent] = []
 
     override init() {
-        let auraImg = Self.createAuraImage()
+        let auraImg = Self.createAuraImage(scale: UIScreen.main.scale)
         self.auraImage = auraImg
         let leftLoaded = GLBHandLoader.loadHand(hand: .left)
         let rightLoaded = GLBHandLoader.loadHand(hand: .right)
@@ -4603,84 +4604,49 @@ final class TranslucentHands3DNode: SCNNode {
             badgeTextureCache.removeAll(keepingCapacity: true)
         }
 
-        let isRight = hand == .right
-        let heightPx: CGFloat = 128
-        let fontSize: CGFloat = text.count <= 1 ? 52 : (text.count <= 2 ? 44 : 36)
-        let font = UIFont.systemFont(ofSize: fontSize, weight: .heavy)
-        let textColor = isRight
-            ? UIColor(red: 31.0 / 255.0, green: 18.0 / 255.0, blue: 2.0 / 255.0, alpha: 1.0) // #1f1202
-            : UIColor(red: 6.0 / 255.0, green: 26.0 / 255.0, blue: 38.0 / 255.0, alpha: 1.0) // #061a26
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: textColor,
-        ]
-        let textSize = (text as NSString).size(withAttributes: attrs)
-        let widthPx = max(heightPx, min(320, ceil(textSize.width + 52)))
-        let size = CGSize(width: widthPx, height: heightPx)
-
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1.0
-        format.opaque = false
-        let renderer = UIGraphicsImageRenderer(size: size, format: format)
-        let image = renderer.image { ctx in
-            let cg = ctx.cgContext
-            cg.clear(CGRect(origin: .zero, size: size))
-
-            let insetRect = CGRect(origin: .zero, size: size).insetBy(dx: 12, dy: 12)
-            let pillPath = UIBezierPath(roundedRect: insetRect, cornerRadius: insetRect.height * 0.5)
-
-            cg.saveGState()
-            let glowColor = isRight
-                ? UIColor(red: 245.0 / 255.0, green: 158.0 / 255.0, blue: 11.0 / 255.0, alpha: 0.75).cgColor
-                : UIColor(red: 56.0 / 255.0, green: 189.0 / 255.0, blue: 248.0 / 255.0, alpha: 0.75).cgColor
-            cg.setShadow(offset: .zero, blur: 10, color: glowColor)
-            let fillColor = isRight
-                ? UIColor(red: 245.0 / 255.0, green: 158.0 / 255.0, blue: 11.0 / 255.0, alpha: 0.95)
-                : UIColor(red: 56.0 / 255.0, green: 189.0 / 255.0, blue: 248.0 / 255.0, alpha: 0.95)
-            fillColor.setFill()
-            pillPath.fill()
-            cg.restoreGState()
-
-            let borderColor = isRight
-                ? UIColor(red: 253.0 / 255.0, green: 230.0 / 255.0, blue: 138.0 / 255.0, alpha: 0.98)
-                : UIColor(red: 186.0 / 255.0, green: 230.0 / 255.0, blue: 253.0 / 255.0, alpha: 0.98)
-            borderColor.setStroke()
-            pillPath.lineWidth = 4.0
-            pillPath.stroke()
-
-            let textRect = CGRect(
-                x: (size.width - textSize.width) * 0.5,
-                y: (size.height - textSize.height) * 0.5 + 1.0,
-                width: textSize.width,
-                height: textSize.height
-            )
-            (text as NSString).draw(in: textRect, withAttributes: attrs)
+        let badge = StageLabelRasterizer.Badge(hand: hand, text: text, kind: .hand)
+        let width = Int(badge.size.width)
+        let height = Int(badge.size.height)
+        guard let cg = StageLabelRasterizer.context(width: width, height: height) else {
+            preconditionFailure("Unable to allocate hand badge")
         }
-
-        let uploaded = PianoStageMetrics.makeMetalTexture(from: image, device: badgeMetalDevice)
-        let entry = (texture: uploaded, aspect: Float(widthPx / heightPx))
+        badge.draw(in: cg)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
+                                                                  width: width, height: height, mipmapped: false)
+        descriptor.usage = .shaderRead
+        descriptor.storageMode = .shared
+        let uploaded: Any
+        if let texture = badgeMetalDevice?.makeTexture(descriptor: descriptor), let bytes = cg.data {
+            withExtendedLifetime(cg) {
+                texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+                                withBytes: bytes, bytesPerRow: width * 4)
+            }
+            uploaded = texture
+        } else {
+            guard let image = cg.makeImage() else { preconditionFailure("Unable to create hand badge") }
+            uploaded = image
+        }
+        let entry = (texture: uploaded, aspect: Float(width) / Float(height))
         badgeTextureCache[cacheKey] = entry
         return entry
     }
 
-    private static func createAuraImage() -> UIImage {
+    private static func createAuraImage(scale: CGFloat) -> UIImage {
         let size = CGSize(width: 128, height: 128)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { ctx in
-            let cg = ctx.cgContext
+        return UIImage(cgImage: StageLabelRasterizer.image(size: size, scale: scale) { cg in
             cg.clear(CGRect(origin: .zero, size: size))
             let colorSpace = CGColorSpaceCreateDeviceRGB()
             let colors = [
-                UIColor(white: 1.0, alpha: 0.96).cgColor,
-                UIColor(white: 1.0, alpha: 0.52).cgColor,
-                UIColor(white: 1.0, alpha: 0.14).cgColor,
-                UIColor(white: 1.0, alpha: 0.0).cgColor,
+                CGColor(gray: 1.0, alpha: 0.96),
+                CGColor(gray: 1.0, alpha: 0.52),
+                CGColor(gray: 1.0, alpha: 0.14),
+                CGColor(gray: 1.0, alpha: 0.0),
             ] as CFArray
             if let grad = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0.0, 0.42, 0.76, 1.0]) {
                 let center = CGPoint(x: 64, y: 64)
                 cg.drawRadialGradient(grad, startCenter: center, startRadius: 2, endCenter: center, endRadius: 62, options: [])
             }
-        }
+        }, scale: scale, orientation: .up)
     }
 
     private func relaxedTip(_ chain: FingerChain, rig: HandRigState, fade: Float) -> SIMD3<Float> {

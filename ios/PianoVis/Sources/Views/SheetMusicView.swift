@@ -477,7 +477,7 @@ private enum SheetPalette {
         let g = CGFloat((hex >> 8) & 0xFF) / 255.0
         let b = CGFloat(hex & 0xFF) / 255.0
         return CGColor(colorSpace: colorSpace, components: [r, g, b, alpha])
-            ?? UIColor(red: r, green: g, blue: b, alpha: alpha).cgColor
+            ?? CGColor(red: r, green: g, blue: b, alpha: alpha)
     }
 
     static func uiColor(_ hex: UInt32, alpha: CGFloat = 1.0) -> UIColor {
@@ -690,13 +690,19 @@ private final class ActiveNoteLayer: CALayer {
 
 private final class TilePrefetchGate: @unchecked Sendable {
     private let lock = NSLock()
-    private var activePrefix: String = ""
+    private var activePrefix: String?
     private var activeRange: ClosedRange<Int> = 0...0
 
     func update(prefix: String, range: ClosedRange<Int>) {
         lock.lock()
         activePrefix = prefix
         activeRange = range
+        lock.unlock()
+    }
+
+    func invalidate() {
+        lock.lock()
+        activePrefix = nil
         lock.unlock()
     }
 
@@ -717,7 +723,7 @@ private enum SheetTileRenderer {
     private static let flatOrderBass = [20, 23, 19, 22, 18, 21, 17]
     private static let noteTiltRadians: CGFloat = -18.0 * .pi / 180.0
 
-    private enum TextAnchor {
+    enum TextAnchor {
         case center
         case leading
     }
@@ -751,7 +757,7 @@ private enum SheetTileRenderer {
         return UIFont(descriptor: descriptor, size: size)
     }
 
-    private static func drawText(
+    static func drawText(
         _ string: String,
         font: UIFont,
         color: CGColor,
@@ -837,7 +843,10 @@ private enum SheetTileRenderer {
         let badge = labels.joined(separator: "·")
         let sign: CGFloat = first.note.hand == .right ? -1 : 1
         let radius = font.pointSize * 0.76
-        let width = (badge as NSString).size(withAttributes: [.font: font]).width
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: badge, attributes: [
+            NSAttributedString.Key(kCTFontAttributeName as String): font as CTFont,
+        ]))
+        let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
         let half = shift ? (badge.count == 1 ? radius : max(radius, width * 0.5 + 3.75)) : width * 0.5
         // 相邻但不能合写为滚奏的音符分别标注，避免两个指法叠在一起。
         let hand = first.note.hand
@@ -854,7 +863,7 @@ private enum SheetTileRenderer {
                 cg.setFillColor(SheetPalette.cgColor(0xF0FDFA))
                 cg.setStrokeColor(SheetPalette.cgColor(0x0D9488))
                 cg.setLineWidth(1.15)
-                cg.drawPath(using: .fillStroke)
+                BitmapPathRenderer.draw { cg.drawPath(using: .fillStroke) }
             }
             let color = shift ? SheetPalette.cgColor(0x115E59) : SheetPalette.noteInk
             drawText(badge, font: font, color: color, at: CGPoint(x: x, y: y), anchor: .center, in: cg)
@@ -866,7 +875,7 @@ private enum SheetTileRenderer {
             cg.setFillColor(SheetPalette.cgColor(0xF5F3FF))
             cg.setStrokeColor(SheetPalette.cgColor(0x9333EA, alpha: 0.58))
             cg.setLineWidth(0.95)
-            cg.drawPath(using: .fillStroke)
+            BitmapPathRenderer.draw { cg.drawPath(using: .fillStroke) }
             drawText(config.isEnglish ? "Cross" : "跨手", font: UIFont.systemFont(ofSize: 7.5, weight: .bold),
                      color: SheetPalette.cgColor(0x7E22CE), at: CGPoint(x: x, y: cy), anchor: .center, in: cg)
         }
@@ -1204,11 +1213,34 @@ private enum SheetTileRenderer {
     // MARK: Fixed-Beat Scrolling Tile Rasterizer (Thread-Safe)
 
     static func renderTile(tileIndex: Int, config: TileRenderConfig) -> CGImage? {
+        let size = CGSize(width: config.metrics.tileWidthPt, height: config.metrics.size.height)
+        return renderBitmap(size: size, scale: config.renderScale) {
+            drawTile(tileIndex: tileIndex, config: config, in: $0)
+        }
+    }
+
+    static func renderBitmap(size: CGSize, scale: CGFloat, draw: (CGContext) -> Void) -> CGImage? {
+        guard size.width > 1, size.height > 1, scale.isFinite, scale > 0 else { return nil }
+        let width = Int(ceil(size.width * scale))
+        let height = Int(ceil(size.height * scale))
+        guard let cg = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: SheetPalette.colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        ) else { return nil }
+        // 与原先的左上原点保持一致；drawText 再局部翻转，令 CoreText 字形正向。
+        cg.translateBy(x: 0, y: CGFloat(height))
+        cg.scaleBy(x: scale, y: -scale)
+        draw(cg)
+        return cg.makeImage()
+    }
+
+    static func drawTile(tileIndex: Int, config: TileRenderConfig, in cg: CGContext) {
         let metrics = config.metrics
         let cached = config.layout
         let tileWidth = metrics.tileWidthPt
         let tileHeight = metrics.size.height
-        guard tileWidth > 1, tileHeight > 1 else { return nil }
+        guard tileWidth > 1, tileHeight > 1 else { return }
 
         let tileStartBeat = Double(tileIndex) * StaffMetrics.beatsPerTile
         let tileEndBeat = tileStartBeat + StaffMetrics.beatsPerTile
@@ -1226,14 +1258,7 @@ private enum SheetTileRenderer {
         let accFont = UIFont.systemFont(ofSize: metrics.lineSpacing * 1.2, weight: .bold)
         let badgeFont = UIFont.systemFont(ofSize: max(8.0, metrics.lineSpacing * 0.78), weight: .bold)
 
-        let renderer = UIGraphicsImageRenderer(
-            size: CGSize(width: tileWidth, height: tileHeight),
-            format: makeFormat(scale: config.renderScale, opaque: false)
-        )
-
-        let image = renderer.image { ctx in
-            let cg = ctx.cgContext
-
+        autoreleasepool {
             // 1. Measure barlines & bar numbers
             var barIdx = CachedScoreLayout.lowerBound(cached.measureBarBeats, target: tileStartBeat - edgeMarginBeats)
             if barIdx < cached.measureBarBeats.count {
@@ -1281,7 +1306,7 @@ private enum SheetTileRenderer {
                     cg.addPath(barsPath)
                     cg.setStrokeColor(SheetPalette.barInk)
                     cg.setLineWidth(0.9)
-                    cg.strokePath()
+                    BitmapPathRenderer.draw { cg.strokePath() }
                 }
             }
 
@@ -1292,13 +1317,13 @@ private enum SheetTileRenderer {
                 cg.setLineWidth(1.0)
                 cg.move(to: CGPoint(x: endX - 5, y: metrics.trebleTop))
                 cg.addLine(to: CGPoint(x: endX - 5, y: metrics.bassBottom))
-                cg.strokePath()
+                BitmapPathRenderer.draw { cg.strokePath() }
 
                 cg.setStrokeColor(SheetPalette.endBarThick)
                 cg.setLineWidth(2.8)
                 cg.move(to: CGPoint(x: endX, y: metrics.trebleTop))
                 cg.addLine(to: CGPoint(x: endX, y: metrics.bassBottom))
-                cg.strokePath()
+                BitmapPathRenderer.draw { cg.strokePath() }
             }
 
             // 3. Pedal brackets (seamlessly span across tile edges)
@@ -1338,7 +1363,7 @@ private enum SheetTileRenderer {
                     cg.addPath(pedPath)
                     cg.setStrokeColor(SheetPalette.pedalInk)
                     cg.setLineWidth(1.05)
-                    cg.strokePath()
+                    BitmapPathRenderer.draw { cg.strokePath() }
                 }
             }
 
@@ -1405,7 +1430,7 @@ private enum SheetTileRenderer {
                     cg.addCurve(to: CGPoint(x: x2, y: arcY),
                                 control1: CGPoint(x: x1 + (x2 - x1) * 0.25, y: controlY),
                                 control2: CGPoint(x: x1 + (x2 - x1) * 0.75, y: controlY))
-                    cg.strokePath()
+                    BitmapPathRenderer.draw { cg.strokePath() }
                 }
                 if config.handMode == .both, let target = seg.nextCross {
                     let next = cached.segments[target]
@@ -1418,7 +1443,7 @@ private enum SheetTileRenderer {
                     cg.move(to: CGPoint(x: x, y: y))
                     cg.addQuadCurve(to: CGPoint(x: x2, y: y2),
                                     control: CGPoint(x: (x + x2) / 2 + 10 * unit, y: (y + y2) / 2))
-                    cg.strokePath()
+                    BitmapPathRenderer.draw { cg.strokePath() }
                     cg.restoreGState()
                 }
 
@@ -1448,7 +1473,7 @@ private enum SheetTileRenderer {
                         cg.addPath(ledgerPath)
                         cg.setStrokeColor(handMatches ? SheetPalette.staffInkFull : SheetPalette.staffInkDim)
                         cg.setLineWidth(0.95)
-                        cg.strokePath()
+                        BitmapPathRenderer.draw { cg.strokePath() }
                     }
                 }
 
@@ -1471,13 +1496,13 @@ private enum SheetTileRenderer {
                 cg.rotate(by: noteTiltRadians)
                 if isHollow {
                     cg.setFillColor(SheetPalette.hollowFill)
-                    cg.fillEllipse(in: noteOvalRect)
+                    BitmapPathRenderer.draw { cg.fillEllipse(in: noteOvalRect) }
                     cg.setStrokeColor(fillColor)
                     cg.setLineWidth(1.7)
-                    cg.strokeEllipse(in: noteOvalRect)
+                    BitmapPathRenderer.draw { cg.strokeEllipse(in: noteOvalRect) }
                 } else {
                     cg.setFillColor(fillColor)
-                    cg.fillEllipse(in: noteOvalRect)
+                    BitmapPathRenderer.draw { cg.fillEllipse(in: noteOvalRect) }
                 }
                 cg.restoreGState()
 
@@ -1508,7 +1533,7 @@ private enum SheetTileRenderer {
                         cg.addQuadCurve(to: CGPoint(x: waveX, y: waveY + CGFloat(i + 1) * stepY),
                                         control: CGPoint(x: waveX + dx * unit, y: waveY + (CGFloat(i) + 0.5) * stepY))
                     }
-                    cg.strokePath()
+                    BitmapPathRenderer.draw { cg.strokePath() }
                     cg.restoreGState()
                 }
 
@@ -1525,7 +1550,7 @@ private enum SheetTileRenderer {
                     cg.setLineWidth(1.3)
                     cg.move(to: CGPoint(x: stemX, y: stemUp ? bottomY : topY))
                     cg.addLine(to: CGPoint(x: stemX, y: stemEndY))
-                    cg.strokePath()
+                    BitmapPathRenderer.draw { cg.strokePath() }
 
                     if flags > 0 {
                         cg.saveGState()
@@ -1537,7 +1562,7 @@ private enum SheetTileRenderer {
                             cg.addLine(to: CGPoint(x: 0.6, y: 0))
                             cg.addCurve(to: CGPoint(x: 7.6, y: 21), control1: CGPoint(x: 1.6, y: 7), control2: CGPoint(x: 13.6, y: 8))
                             cg.addCurve(to: CGPoint(x: -0.6, y: 6), control1: CGPoint(x: 9.6, y: 10), control2: CGPoint(x: 3.6, y: 10))
-                            cg.fillPath()
+                            BitmapPathRenderer.draw { cg.fillPath() }
                             cg.translateBy(x: 0, y: 7)
                         }
                         cg.restoreGState()
@@ -1601,13 +1626,13 @@ private enum SheetTileRenderer {
                 cg.addPath(stemsPath)
                 cg.setStrokeColor(color)
                 cg.setLineWidth(1.3)
-                cg.strokePath()
+                BitmapPathRenderer.draw { cg.strokePath() }
 
                 cg.setStrokeColor(color)
                 cg.setLineWidth(3.2)
                 cg.move(to: CGPoint(x: firstStemX, y: extremeY))
                 cg.addLine(to: CGPoint(x: lastStemX, y: extremeY))
-                cg.strokePath()
+                BitmapPathRenderer.draw { cg.strokePath() }
 
                 if beam.isSixteenth {
                     let offset2: CGFloat = beam.stemUp ? 4.8 : -4.8
@@ -1615,16 +1640,46 @@ private enum SheetTileRenderer {
                     cg.setLineWidth(2.4)
                     cg.move(to: CGPoint(x: firstStemX, y: extremeY + offset2))
                     cg.addLine(to: CGPoint(x: lastStemX, y: extremeY + offset2))
-                    cg.strokePath()
+                    BitmapPathRenderer.draw { cg.strokePath() }
                 }
 
                 beamIdx += 1
             }
         }
+    }
 
-        return image.cgImage
+}
+
+#if DEBUG
+/// 供原生并发测试复用实际瓦片与文字绘制路径，不访问 UIView 或图层。
+struct SheetTileRasterizationFixture: Sendable {
+    private let config: TileRenderConfig
+
+    init(song: SongDefinition, size: CGSize, scale: CGFloat, badgeMode: NoteBadgeMode) {
+        let layout = CachedScoreLayout.layout(for: song)
+        config = TileRenderConfig(
+            songId: song.id, keySignature: song.meta.keySignature, layout: layout,
+            metrics: StaffMetrics(size: size, paged: false, layout: layout), renderScale: scale,
+            handMode: .both, isEnglish: true, badgeMode: badgeMode, solfegeSystem: .fixed,
+            showPedal: true, showDynamics: true, cacheKeyPrefix: "raster-test"
+        )
+    }
+
+    var size: CGSize { CGSize(width: config.metrics.tileWidthPt, height: config.metrics.size.height) }
+    var shiftedNoteCount: Int { config.layout.shifts.shiftedNoteIds.count }
+
+    func render() -> CGImage? { SheetTileRenderer.renderTile(tileIndex: 0, config: config) }
+    func draw(in context: CGContext) { SheetTileRenderer.drawTile(tileIndex: 0, config: config, in: context) }
+
+    static func renderOrientationText() -> CGImage? {
+        SheetTileRenderer.renderBitmap(size: CGSize(width: 64, height: 64), scale: 1) { context in
+            SheetTileRenderer.drawText("F", font: UIFont.systemFont(ofSize: 36, weight: .bold),
+                                       color: CGColor(gray: 0, alpha: 1),
+                                       at: CGPoint(x: 32, y: 32), anchor: .center, in: context)
+        }
     }
 }
+#endif
 
 // MARK: - DisplayLink Proxy
 
@@ -1941,6 +1996,9 @@ private final class SheetMusicHostView: UIView {
     }
 
     func tearDown() {
+        renderGeneration &+= 1
+        prefetchGate.invalidate()
+        inFlightTileKeys.removeAll()
         removeAppLifecycleObservers()
         stopDisplayLink()
         activeTouch = nil

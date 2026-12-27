@@ -109,10 +109,18 @@ struct PianoStage3DView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ uiView: InteractivePianoSCNView, coordinator: StageCoordinator) {
+        uiView.onKeyTouchDown = nil
+        uiView.onKeyTouchUp = nil
+        uiView.onCameraOrbitDrag = nil
+        uiView.onCameraTwoFingerGesture = nil
+        uiView.onCameraGestureActiveChanged = nil
+        uiView.onCameraReset = nil
+        uiView.onViewportSizeChanged = nil
+        uiView.onInteractionWake = nil
+        coordinator.detachView()
         uiView.delegate = nil
         uiView.isPlaying = false
         uiView.rendersContinuously = false
-        coordinator.detachView()
     }
 }
 
@@ -543,7 +551,6 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private let rimLightNode = SCNNode()
 
     private weak var scnView: InteractivePianoSCNView?
-    private weak var engine: PlaybackEngine?
     private var thermalObserverToken: NSObjectProtocol?
     private var bgObserverToken: NSObjectProtocol?
     private var fgObserverToken: NSObjectProtocol?
@@ -551,16 +558,21 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         stateLock.withLock { $0.isAppInBackground }
     }
     var isRenderLoopPausedForBackground: Bool { isAppInBackground }
+    private var canRender: Bool {
+        stateLock.withLock { !$0.isTornDown && !$0.isAppInBackground }
+    }
 
     private let stateLock = OSAllocatedUnfairLock(initialState: StageSyncState())
 
     private struct StageSyncState {
+        weak var liveState: LiveFrameState?
         var song: SongDefinition?
         var settings: VisualizerSettings?
         var manualActiveNotes: Set<Int> = []
         var manualPedal: Bool = false
         var isDarkTheme: Bool = true
-        var appliedThemeDark: Bool?
+        var hasFpsCallback: Bool = false
+        var isTornDown: Bool = false
         var isAppInBackground: Bool = false
         var viewportSize: CGSize = .zero
         var viewportChangedCount: Int = 0
@@ -654,7 +666,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         initialViewportSize: CGSize = .zero,
         onCameraAdjusted: ((Bool) -> Void)?
     ) {
-        self.engine = engine
+        dispatchPrecondition(condition: .onQueue(.main))
         self.onManualNoteOn = onManualNoteOn
         self.onManualNoteOff = onManualNoteOff
         self.onFpsUpdate = onFpsUpdate
@@ -664,6 +676,8 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
 
         let resolvedSize = Self.resolveInitialViewport(initialViewportSize)
         stateLock.withLock { box in
+            box.liveState = engine.liveState
+            box.hasFpsCallback = onFpsUpdate != nil
             box.song = song
             box.settings = settings
             box.manualActiveNotes = manualActiveNotes
@@ -707,6 +721,8 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     }
 
     func attachView(_ view: InteractivePianoSCNView) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        guard !stateLock.withLock({ $0.isTornDown }) else { return }
         scnView = view
         let size = view.bounds.size
         let currentlyBackground = (UIApplication.shared.applicationState == .background)
@@ -754,6 +770,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             ) { [weak self] _ in
                 guard let self else { return }
                 self.stateLock.withLock { box in
+                    guard !box.isTornDown else { return }
                     box.isAppInBackground = false
                 }
                 self.wakeRenderLoop()
@@ -768,6 +785,20 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     }
 
     func detachView() {
+        dispatchPrecondition(condition: .onQueue(.main))
+        let liveState = stateLock.withLock { box -> LiveFrameState? in
+            box.isTornDown = true
+            box.isAppInBackground = true
+            box.hasFpsCallback = false
+            let liveState = box.liveState
+            box.liveState = nil
+            return liveState
+        }
+        liveState?.onStateMutation = nil
+        onFpsUpdate = nil
+        onCameraAdjusted = nil
+        onManualNoteOn = { _, _ in }
+        onManualNoteOff = { _ in }
         if let token = thermalObserverToken {
             NotificationCenter.default.removeObserver(token)
             thermalObserverToken = nil
@@ -780,7 +811,6 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             NotificationCenter.default.removeObserver(token)
             fgObserverToken = nil
         }
-        engine?.liveState.onStateMutation = nil
         scnView = nil
     }
 
@@ -815,12 +845,13 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
 
     func wakeRenderLoop() {
         let shouldWake = stateLock.withLock { box -> Bool in
+            guard !box.isTornDown else { return false }
             box.wakeGeneration &+= 1
             return !box.isAppInBackground
         }
         guard shouldWake else { return }
         let applyWake: () -> Void = { [weak self] in
-            guard let self, !self.isAppInBackground, let view = self.scnView else { return }
+            guard let self, self.canRender, let view = self.scnView else { return }
             self.applyThermalFrameRate(to: view)
             if !view.rendersContinuously {
                 view.rendersContinuously = true
@@ -839,13 +870,13 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private func pauseRenderLoopIfIdle(expectedWakeGeneration: UInt64) {
         DispatchQueue.main.async { [weak self] in
             guard let self, let view = self.scnView else { return }
-            let canSleep = self.stateLock.withLock { box in
-                box.wakeGeneration == expectedWakeGeneration
+            let (canSleep, liveState) = self.stateLock.withLock { box in
+                (!box.isTornDown && box.wakeGeneration == expectedWakeGeneration
                     && box.manualActiveNotes.isEmpty
-                    && !box.userGestureActive
+                    && !box.userGestureActive, box.liveState)
             }
             guard canSleep else { return }
-            let livePlaying = self.engine?.liveState.isPlaying ?? false
+            let livePlaying = liveState?.readRenderSnapshot().isPlaying ?? false
             guard !livePlaying else { return }
             view.rendersContinuously = false
             view.isPlaying = false
@@ -865,7 +896,12 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         cameraResetNonce: Int,
         onCameraAdjusted: ((Bool) -> Void)?
     ) {
-        self.engine = engine
+        dispatchPrecondition(condition: .onQueue(.main))
+        guard !stateLock.withLock({ $0.isTornDown }) else { return }
+        let previousLiveState = stateLock.withLock { $0.liveState }
+        if previousLiveState !== engine.liveState {
+            previousLiveState?.onStateMutation = nil
+        }
         engine.liveState.onStateMutation = { [weak self] in
             self?.wakeRenderLoop()
         }
@@ -887,32 +923,24 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         lastCameraResetNonce = cameraResetNonce
 
         let currentSize = scnView?.bounds.size ?? .zero
-        let (presetChanged, themeChanged, needsWake): (Bool, Bool, Bool) = stateLock.withLock { box in
+        let (presetChanged, needsWake): (Bool, Bool) = stateLock.withLock { box in
             let didChangeSong = box.song?.id != song.id
             let didChangeSettings = box.settings != settings
             let didChangePreset = box.settings != nil && box.settings?.cameraPreset != settings.cameraPreset
-            let didChangeTheme = box.appliedThemeDark != isDarkTheme
+            let didChangeTheme = box.isDarkTheme != isDarkTheme
             let didChangeManual = box.manualActiveNotes != manualActiveNotes || box.manualPedal != manualPedal
+            box.liveState = engine.liveState
+            box.hasFpsCallback = onFpsUpdate != nil
             box.song = song
             box.settings = settings
             box.manualActiveNotes = manualActiveNotes
             box.manualPedal = manualPedal
             box.isDarkTheme = isDarkTheme
-            if didChangeTheme {
-                box.appliedThemeDark = isDarkTheme
-            }
             if currentSize.width > 10 && currentSize.height > 10 && box.viewportSize != currentSize {
                 box.viewportSize = currentSize
                 box.viewportChangedCount += 1
             }
-            return (didChangePreset, didChangeTheme, didChangeSong || didChangeSettings || didChangeTheme || didChangeManual || triggerReset)
-        }
-
-        if themeChanged {
-            SCNTransaction.begin()
-            SCNTransaction.animationDuration = 0
-            applyTheme(isDark: isDarkTheme)
-            SCNTransaction.commit()
+            return (didChangePreset, didChangeSong || didChangeSettings || didChangeTheme || didChangeManual || triggerReset)
         }
 
         if triggerReset || presetChanged {
@@ -1011,6 +1039,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private func notifyCameraAdjustedIfNeeded(_ adjusted: Bool, force: Bool = false) {
         let deliver: () -> Void = { [weak self] in
             guard let self else { return }
+            guard !self.stateLock.withLock({ $0.isTornDown }) else { return }
             guard force || adjusted != self.lastReportedAdjusted else { return }
             self.lastReportedAdjusted = adjusted
             self.onCameraAdjusted?(adjusted)
@@ -1076,7 +1105,6 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         scene.rootNode.addChildNode(handsNode)
 
         applyTheme(isDark: isDark)
-        stateLock.withLock { $0.appliedThemeDark = isDark }
     }
 
     private func applyTheme(isDark: Bool) {
@@ -1171,7 +1199,16 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     // MARK: - SCNSceneRendererDelegate (Silky 60/120fps Loop, Zero SwiftUI Churn)
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
-        if isAppInBackground { return }
+        let sync: StageSyncState = stateLock.withLock { box in
+            let copy = box
+            if !box.isTornDown && !box.isAppInBackground
+                && box.resetRequested && box.song != nil && box.settings != nil {
+                box.resetRequested = false
+            }
+            return copy
+        }
+        guard !sync.isTornDown, !sync.isAppInBackground,
+              let song = sync.song, let settings = sync.settings else { return }
         let rawDt: Double
         if lastRenderTime == 0 || (time - lastRenderTime) > 0.25 {
             rawDt = 1.0 / 60.0
@@ -1181,16 +1218,6 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         lastRenderTime = time
         let dt = Float(max(0.001, min(0.05, rawDt)))
 
-        let sync: StageSyncState = stateLock.withLock { box in
-            let copy = box
-            if box.resetRequested && box.song != nil && box.settings != nil {
-                box.resetRequested = false
-            }
-            return copy
-        }
-
-        guard let song = sync.song, let settings = sync.settings else { return }
-
         if lastAppliedThemeDark != sync.isDarkTheme {
             applyTheme(isDark: sync.isDarkTheme)
         }
@@ -1199,7 +1226,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             applySongBounds(song: song, settings: settings, snapCamera: !cameraInitialized)
         }
 
-        let liveSnap = engine?.liveState.readRenderSnapshot()
+        let liveSnap = sync.liveState?.readRenderSnapshot()
         let liveMatchesSong = (liveSnap?.songId == song.id)
         let currentBeat = liveMatchesSong ? (liveSnap?.interpolatedBeat() ?? 0) : 0
         let isPlaying = liveMatchesSong ? (liveSnap?.isPlaying ?? false) : false
@@ -1616,7 +1643,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     }
 
     private func updateFpsCounter(now: TimeInterval) {
-        guard let callback = onFpsUpdate else {
+        guard stateLock.withLock({ $0.hasFpsCallback && !$0.isTornDown }) else {
             fpsWindowStart = 0
             fpsFrameCount = 0
             return
@@ -1634,8 +1661,9 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             fpsFrameCount = 0
             if fps != lastReportedFps {
                 lastReportedFps = fps
-                DispatchQueue.main.async {
-                    callback(fps)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, !self.stateLock.withLock({ $0.isTornDown }) else { return }
+                    self.onFpsUpdate?(fps)
                 }
             }
         }

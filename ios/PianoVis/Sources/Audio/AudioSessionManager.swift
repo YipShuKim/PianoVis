@@ -233,21 +233,41 @@ final class AudioSessionManager: @unchecked Sendable {
     private var cachedSampleRate: Double = 48_000.0
     private var observersRegistered = false
     private var observerTokens: [NSObjectProtocol] = []
+    private var interruptionCallback: ((Bool) -> Void)?
+    private var routeChangedCallback: ((Double) -> Void)?
+    private var mediaServicesResetCallback: ((Double) -> Void)?
 
     /// Called on main thread: `true` = interrupted / pause playback, `false` = resumed.
-    var onInterruption: ((Bool) -> Void)?
+    var onInterruption: ((Bool) -> Void)? {
+        get { stateLock.withLock { interruptionCallback } }
+        set { stateLock.withLock { interruptionCallback = newValue } }
+    }
     /// Called on `sessionQueue` when hardware route changes (e.g. Bluetooth / speaker switch).
-    var onRouteChanged: ((Double) -> Void)?
+    var onRouteChanged: ((Double) -> Void)? {
+        get { stateLock.withLock { routeChangedCallback } }
+        set { stateLock.withLock { routeChangedCallback = newValue } }
+    }
     /// Called on `sessionQueue` after `mediaServicesWereResetNotification` reconfigures session.
-    var onMediaServicesReset: ((Double) -> Void)?
+    var onMediaServicesReset: ((Double) -> Void)? {
+        get { stateLock.withLock { mediaServicesResetCallback } }
+        set { stateLock.withLock { mediaServicesResetCallback = newValue } }
+    }
 
     var currentSampleRate: Double {
         stateLock.withLock { cachedSampleRate }
     }
 
-    private init() {
-        registerNotificationsIfNeeded()
+    private init(observesNotifications: Bool = true) {
+        if observesNotifications {
+            registerNotificationsIfNeeded()
+        }
     }
+
+    #if DEBUG
+    static func makeForTesting() -> AudioSessionManager {
+        AudioSessionManager(observesNotifications: false)
+    }
+    #endif
 
     deinit {
         let tokens = stateLock.withLock { observerTokens }

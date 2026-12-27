@@ -572,18 +572,9 @@ final class WaterfallNotes3DNode: SCNNode {
         }
 
         private func rasterizeAndUpload(hand: Hand, text: String, allowGrow: Bool) -> AtlasUVEntry? {
-            let isRight = hand == .right
-            let heightPx = rowHeight
-            let fontSize: CGFloat = text.count <= 1 ? 44 : (text.count <= 2 ? 36 : 30)
-            let font = UIFont.systemFont(ofSize: fontSize, weight: .heavy)
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: font,
-                .foregroundColor: isRight
-                    ? UIColor(red: 0.996, green: 0.953, blue: 0.780, alpha: 1.0) // #fef3c7
-                    : UIColor(red: 0.878, green: 0.949, blue: 0.996, alpha: 1.0), // #e0f2fe
-            ]
-            let textSize = (text as NSString).size(withAttributes: attrs)
-            let widthPx = max(heightPx, min(280, Int(ceil(textSize.width + 32))))
+            let badge = StageLabelRasterizer.Badge(hand: hand, text: text, kind: .waterfall)
+            let heightPx = Int(badge.size.height)
+            let widthPx = Int(badge.size.width)
 
             if cursorX + widthPx + pad > atlasWidth {
                 cursorX = pad
@@ -602,80 +593,22 @@ final class WaterfallNotes3DNode: SCNNode {
             let py = cursorY
             cursorX += widthPx + pad
 
-            let size = CGSize(width: widthPx, height: heightPx)
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1.0
-            format.opaque = false
-            format.preferredRange = .standard
-            let renderer = UIGraphicsImageRenderer(size: size, format: format)
-            let image = renderer.image { ctx in
-                let cg = ctx.cgContext
-                cg.clear(CGRect(origin: .zero, size: size))
-
-                let insetRect = CGRect(origin: .zero, size: size).insetBy(dx: 5, dy: 5)
-                let pillPath = UIBezierPath(roundedRect: insetRect, cornerRadius: insetRect.height * 0.5)
-
-                let fillColor = isRight
-                    ? UIColor(red: 28.0 / 255.0, green: 17.0 / 255.0, blue: 3.0 / 255.0, alpha: 0.88)
-                    : UIColor(red: 4.0 / 255.0, green: 22.0 / 255.0, blue: 34.0 / 255.0, alpha: 0.88)
-                fillColor.setFill()
-                pillPath.fill()
-
-                let strokeColor = isRight
-                    ? UIColor(red: 253.0 / 255.0, green: 224.0 / 255.0, blue: 71.0 / 255.0, alpha: 0.94)
-                    : UIColor(red: 125.0 / 255.0, green: 211.0 / 255.0, blue: 252.0 / 255.0, alpha: 0.94)
-                strokeColor.setStroke()
-                pillPath.lineWidth = 4.0
-                pillPath.stroke()
-
-                let textRect = CGRect(
-                    x: (size.width - textSize.width) * 0.5,
-                    y: (size.height - textSize.height) * 0.5 + 1.0,
-                    width: textSize.width,
-                    height: textSize.height
-                )
-                (text as NSString).draw(in: textRect, withAttributes: attrs)
+            let bytesPerRow = widthPx * 4
+            let needed = bytesPerRow * heightPx
+            if pendingPixelScratch.count < needed {
+                pendingPixelScratch = [UInt8](repeating: 0, count: needed)
             }
-
-            if let tex = texture, let cgImage = image.cgImage {
-                let bytesPerRow = widthPx * 4
-                let needed = bytesPerRow * heightPx
-                if pendingPixelScratch.count < needed {
-                    pendingPixelScratch = [UInt8](repeating: 0, count: needed)
-                }
-                let colorSpace = CGColorSpaceCreateDeviceRGB()
-                let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
-                let drawn = pendingPixelScratch.withUnsafeMutableBytes { rawBuf -> Bool in
-                    guard let base = rawBuf.baseAddress,
-                          let ctx = CGContext(
-                              data: base,
-                              width: widthPx,
-                              height: heightPx,
-                              bitsPerComponent: 8,
-                              bytesPerRow: bytesPerRow,
-                              space: colorSpace,
-                              bitmapInfo: bitmapInfo
-                          )
-                    else {
-                        return false
-                    }
-                    ctx.clear(CGRect(x: 0, y: 0, width: widthPx, height: heightPx))
-                    ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: widthPx, height: heightPx))
-                    return true
-                }
-                if drawn {
-                    pendingPixelScratch.withUnsafeBytes { rawBuf in
-                        if let base = rawBuf.baseAddress {
-                            tex.replace(
-                                region: MTLRegionMake2D(px, py, widthPx, heightPx),
-                                mipmapLevel: 0,
-                                withBytes: base,
-                                bytesPerRow: bytesPerRow
-                            )
-                        }
-                    }
-                }
+            guard let tex = texture else { return nil }
+            let drawn = pendingPixelScratch.withUnsafeMutableBytes { rawBuf -> Bool in
+                guard let base = rawBuf.baseAddress,
+                      let cg = StageLabelRasterizer.context(width: widthPx, height: heightPx, data: base)
+                else { return false }
+                badge.draw(in: cg)
+                tex.replace(region: MTLRegionMake2D(px, py, widthPx, heightPx), mipmapLevel: 0,
+                            withBytes: base, bytesPerRow: bytesPerRow)
+                return true
             }
+            guard drawn else { return nil }
 
             let invW = 1.0 / Float(atlasWidth)
             let invH = 1.0 / Float(atlasHeight)
@@ -700,7 +633,7 @@ final class WaterfallNotes3DNode: SCNNode {
     private let strikeHaloMaterial = SCNMaterial()
     private let sparkImage: UIImage
     private let whitePixelImage: UIImage
-    private let fingerBadgeAtlasImage: UIImage
+    private let fingerBadgeAtlasImage: CGImage
 
     private let barMaterial = SCNMaterial()
     private let gridMaterial = SCNMaterial()
@@ -800,11 +733,13 @@ final class WaterfallNotes3DNode: SCNNode {
     private var beatColorLin: SIMD3<Float> = darkBeatLin
 
     override init() {
-        let sparkImg = Self.createSparkImage()
-        let whiteImg = Self.createWhitePixelImage()
+        // 场景由主线程创建；先记录显示倍率，静态纹理仍保持原有像素密度。
+        let textureScale = UIScreen.main.scale
+        let sparkImg = Self.createSparkImage(scale: textureScale)
+        let whiteImg = Self.createWhitePixelImage(scale: textureScale)
         let atlasImg = Self.createFingerBadgeAtlasImage()
-        let darkBg = Self.createBackdropImage(isDark: true)
-        let lightBg = Self.createBackdropImage(isDark: false)
+        let darkBg = Self.createBackdropImage(isDark: true, scale: textureScale)
+        let lightBg = Self.createBackdropImage(isDark: false, scale: textureScale)
         let template = Self.createUnitRibbonBarTemplate()
 
         self.sparkImage = sparkImg
@@ -1588,7 +1523,7 @@ final class WaterfallNotes3DNode: SCNNode {
         ]
     }
 
-    private static func configureFingerBadgeMaterial(_ mat: SCNMaterial, atlasImage: UIImage) {
+    private static func configureFingerBadgeMaterial(_ mat: SCNMaterial, atlasImage: CGImage) {
         mat.lightingModel = .constant
         mat.diffuse.contents = atlasImage
         mat.blendMode = .alpha
@@ -1861,96 +1796,62 @@ final class WaterfallNotes3DNode: SCNNode {
 
     // MARK: - Procedural Textures & Finger Badge Atlas
 
-    private static func createFingerBadgeAtlasImage() -> UIImage {
+    static func createFingerBadgeAtlasImage() -> CGImage {
         let cell = atlasCellPx
         let size = CGSize(width: cell * CGFloat(atlasCols), height: cell * CGFloat(atlasRows))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1.0
-        let renderer = UIGraphicsImageRenderer(size: size, format: format)
-        return renderer.image { ctx in
-            let cg = ctx.cgContext
-            cg.clear(CGRect(origin: .zero, size: size))
-
-            let font = UIFont.systemFont(ofSize: 68, weight: .heavy)
+        return StageLabelRasterizer.image(size: size) { cg in
             for row in 0..<atlasRows {
                 let isRight = row % 2 == 1
                 let isShift = row >= 2
-                let fillColor: UIColor
+                let fillColor: CGColor
                 if isShift {
                     fillColor = isRight
-                        ? UIColor(red: 26 / 255, green: 20 / 255, blue: 8 / 255, alpha: 0.94)
-                        : UIColor(red: 6 / 255, green: 24 / 255, blue: 34 / 255, alpha: 0.94)
+                        ? StageLabelRasterizer.color(26 / 255, 20 / 255, 8 / 255, 0.94)
+                        : StageLabelRasterizer.color(6 / 255, 24 / 255, 34 / 255, 0.94)
                 } else {
                     fillColor = isRight
-                        ? UIColor(red: 28 / 255, green: 17 / 255, blue: 3 / 255, alpha: 0.88)
-                        : UIColor(red: 4 / 255, green: 22 / 255, blue: 34 / 255, alpha: 0.88)
+                        ? StageLabelRasterizer.color(28 / 255, 17 / 255, 3 / 255, 0.88)
+                        : StageLabelRasterizer.color(4 / 255, 22 / 255, 34 / 255, 0.88)
                 }
                 let strokeColor = isRight
-                    ? UIColor(red: 253.0 / 255.0, green: 224.0 / 255.0, blue: 71.0 / 255.0, alpha: 0.94)
-                    : UIColor(red: 125.0 / 255.0, green: 211.0 / 255.0, blue: 252.0 / 255.0, alpha: 0.94)
-                let textColor = isRight
-                    ? UIColor(red: 0.996, green: 0.953, blue: 0.780, alpha: 1.0) // #fef3c7
-                    : UIColor(red: 0.878, green: 0.949, blue: 0.996, alpha: 1.0) // #e0f2fe
-                let attrs: [NSAttributedString.Key: Any] = [
-                    .font: font,
-                    .foregroundColor: isShift ? UIColor(red: 204 / 255, green: 251 / 255, blue: 241 / 255, alpha: 1) : textColor,
-                ]
-
+                    ? StageLabelRasterizer.color(253 / 255, 224 / 255, 71 / 255, 0.94)
+                    : StageLabelRasterizer.color(125 / 255, 211 / 255, 252 / 255, 0.94)
+                let textColor = isShift ? StageLabelRasterizer.color(204 / 255, 251 / 255, 241 / 255)
+                    : (isRight ? StageLabelRasterizer.color(0.996, 0.953, 0.780)
+                       : StageLabelRasterizer.color(0.878, 0.949, 0.996))
+                let outerStroke = isShift ? StageLabelRasterizer.color(45 / 255, 212 / 255, 191 / 255) : strokeColor
+                let innerStroke = isShift ? strokeColor.copy(alpha: 0.88) : nil
                 for col in 0..<atlasCols {
-                    let origin = CGPoint(x: CGFloat(col) * cell, y: CGFloat(row) * cell)
-                    let cellRect = CGRect(origin: origin, size: CGSize(width: cell, height: cell))
+                    let cellRect = CGRect(x: CGFloat(col) * cell, y: CGFloat(row) * cell, width: cell, height: cell)
                     let insetRect = cellRect.insetBy(dx: 8, dy: 8)
-                    let pillPath = UIBezierPath(roundedRect: insetRect, cornerRadius: insetRect.height * 0.5)
-                    fillColor.setFill()
-                    pillPath.fill()
-                    if isShift {
-                        UIColor(red: 45 / 255, green: 212 / 255, blue: 191 / 255, alpha: 1).setStroke()
-                        pillPath.lineWidth = 8
-                        pillPath.stroke()
-                        strokeColor.withAlphaComponent(0.88).setStroke()
-                        cg.setLineWidth(3.5)
-                        cg.strokeEllipse(in: cellRect.insetBy(dx: 19, dy: 19))
-                    } else {
-                        strokeColor.setStroke()
-                        pillPath.lineWidth = 6
-                        pillPath.stroke()
-                    }
-
-                    let text = "\(col + 1)"
-                    let textSize = (text as NSString).size(withAttributes: attrs)
-                    let textRect = CGRect(
-                        x: cellRect.minX + (cell - textSize.width) * 0.5,
-                        y: cellRect.minY + (cell - textSize.height) * 0.5 + 1.0,
-                        width: textSize.width,
-                        height: textSize.height
-                    )
-                    (text as NSString).draw(in: textRect, withAttributes: attrs)
+                    StageLabelRasterizer.drawPill(in: cg, rect: insetRect, fill: fillColor, stroke: outerStroke,
+                                                  lineWidth: isShift ? 8 : 6, innerStroke: innerStroke)
+                    let label = StageLabelRasterizer.Label(text: "\(col + 1)", fontSize: 68, color: textColor)
+                    label.drawCentered(in: cellRect, context: cg)
                 }
             }
         }
     }
 
-    private static func createBackdropImage(isDark: Bool) -> UIImage {
+    private static func createBackdropImage(isDark: Bool, scale: CGFloat) -> UIImage {
         let size = CGSize(width: 2048, height: 256)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { ctx in
-            let cg = ctx.cgContext
+        return UIImage(cgImage: StageLabelRasterizer.image(size: size, scale: scale) { cg in
             let colorSpace = CGColorSpaceCreateDeviceRGB()
 
             let colors: [CGColor]
             if isDark {
                 colors = [
-                    UIColor(red: 0.024, green: 0.031, blue: 0.055, alpha: 1.0).cgColor, // #06080e
-                    UIColor(red: 0.024, green: 0.031, blue: 0.055, alpha: 1.0).cgColor, // #06080e
-                    UIColor(red: 0.020, green: 0.027, blue: 0.047, alpha: 1.0).cgColor, // #05070c
-                    UIColor(red: 0.016, green: 0.020, blue: 0.035, alpha: 1.0).cgColor, // #040509
+                    StageLabelRasterizer.color(0.024, 0.031, 0.055, 1.0), // #06080e
+                    StageLabelRasterizer.color(0.024, 0.031, 0.055, 1.0), // #06080e
+                    StageLabelRasterizer.color(0.020, 0.027, 0.047, 1.0), // #05070c
+                    StageLabelRasterizer.color(0.016, 0.020, 0.035, 1.0), // #040509
                 ]
             } else {
                 colors = [
-                    UIColor(red: 0.902, green: 0.918, blue: 0.949, alpha: 1.0).cgColor, // #e6eaf2
-                    UIColor(red: 0.886, green: 0.906, blue: 0.941, alpha: 1.0).cgColor, // #e2e7f0
-                    UIColor(red: 0.867, green: 0.890, blue: 0.933, alpha: 1.0).cgColor, // #dde3ee
-                    UIColor(red: 0.847, green: 0.875, blue: 0.922, alpha: 1.0).cgColor, // #d8dfeb
+                    StageLabelRasterizer.color(0.902, 0.918, 0.949, 1.0), // #e6eaf2
+                    StageLabelRasterizer.color(0.886, 0.906, 0.941, 1.0), // #e2e7f0
+                    StageLabelRasterizer.color(0.867, 0.890, 0.933, 1.0), // #dde3ee
+                    StageLabelRasterizer.color(0.847, 0.875, 0.922, 1.0), // #d8dfeb
                 ]
             }
             if let gradient = CGGradient(colorsSpace: colorSpace, colors: colors as CFArray, locations: [0.0, 0.22, 0.85, 1.0]) {
@@ -1970,8 +1871,8 @@ final class WaterfallNotes3DNode: SCNNode {
 
             // 36 black-key lane tints
             let laneColor = isDark
-                ? UIColor(red: 0.012, green: 0.020, blue: 0.039, alpha: 0.38).cgColor
-                : UIColor(red: 0.773, green: 0.808, blue: 0.867, alpha: 0.62).cgColor
+                ? StageLabelRasterizer.color(0.012, 0.020, 0.039, 0.38)
+                : StageLabelRasterizer.color(0.773, 0.808, 0.867, 0.62)
             cg.setFillColor(laneColor)
             for spec in PianoStageMetrics.allKeySpecs where spec.isBlack {
                 let laneW = spec.width * 0.98
@@ -1982,8 +1883,8 @@ final class WaterfallNotes3DNode: SCNNode {
 
             // 8 C-octave vertical dividers
             let dividerColor = isDark
-                ? UIColor(red: 0.580, green: 0.639, blue: 0.722, alpha: 0.16).cgColor
-                : UIColor(red: 0.580, green: 0.639, blue: 0.722, alpha: 0.42).cgColor
+                ? StageLabelRasterizer.color(0.580, 0.639, 0.722, 0.16)
+                : StageLabelRasterizer.color(0.580, 0.639, 0.722, 0.42)
             cg.setFillColor(dividerColor)
             for spec in PianoStageMetrics.allKeySpecs where !spec.isBlack && (spec.midi % 12 == 0) {
                 let cx = spec.x - spec.width * 0.5 - 0.006
@@ -1991,34 +1892,31 @@ final class WaterfallNotes3DNode: SCNNode {
                 let pw = max(1.5, toPxX(cx + 0.007) - x0)
                 cg.fill(CGRect(x: x0, y: 0, width: pw, height: size.height))
             }
-        }
+        }, scale: scale, orientation: .up)
     }
 
-    private static func createWhitePixelImage() -> UIImage {
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4))
-        return renderer.image { ctx in
-            UIColor.white.setFill()
-            ctx.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
-        }
+    private static func createWhitePixelImage(scale: CGFloat) -> UIImage {
+        UIImage(cgImage: StageLabelRasterizer.image(size: CGSize(width: 4, height: 4), scale: scale) { cg in
+            cg.setFillColor(StageLabelRasterizer.color(1, 1, 1))
+            cg.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        }, scale: scale, orientation: .up)
     }
 
-    private static func createSparkImage() -> UIImage {
+    private static func createSparkImage(scale: CGFloat) -> UIImage {
         let size = CGSize(width: 128, height: 128)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { ctx in
-            let cg = ctx.cgContext
+        return UIImage(cgImage: StageLabelRasterizer.image(size: size, scale: scale) { cg in
             cg.clear(CGRect(origin: .zero, size: size))
             let colorSpace = CGColorSpaceCreateDeviceRGB()
             let colors = [
-                UIColor(white: 1.0, alpha: 1.0).cgColor,
-                UIColor(white: 1.0, alpha: 0.74).cgColor,
-                UIColor(white: 1.0, alpha: 0.20).cgColor,
-                UIColor(white: 1.0, alpha: 0.0).cgColor,
+                CGColor(gray: 1.0, alpha: 1.0),
+                CGColor(gray: 1.0, alpha: 0.74),
+                CGColor(gray: 1.0, alpha: 0.20),
+                CGColor(gray: 1.0, alpha: 0.0),
             ] as CFArray
             if let grad = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0.0, 0.32, 0.68, 1.0]) {
                 let center = CGPoint(x: 64, y: 64)
                 cg.drawRadialGradient(grad, startCenter: center, startRadius: 2, endCenter: center, endRadius: 64, options: [])
             }
-        }
+        }, scale: scale, orientation: .up)
     }
 }

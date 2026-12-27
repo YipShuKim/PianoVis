@@ -108,4 +108,9 @@ struct SongSearchField: UIViewRepresentable {
         if field.placeholder != placeholder { field.placeholder = placeholder }
         field.textColor = UIColor(theme.textPrimary)
     }
+
+    static func dismantleUIView(_ field: UITextField, coordinator: ()) {
+        field.delegate = nil
+        field.removeTarget(nil, action: nil, for: .allEvents)
+    }
 }

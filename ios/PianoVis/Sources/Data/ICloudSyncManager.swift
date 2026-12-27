@@ -174,7 +174,12 @@ public final class ICloudSyncManager: @unchecked Sendable {
     private let lock = NSLock()
     private let workQueue = DispatchQueue(label: "com.ypw.pianovis.icloud.sync", qos: .utility)
 
-    private var callbacks: ICloudSyncCallbacks?
+    private var storedCallbacks: ICloudSyncCallbacks?
+    private var callbacks: ICloudSyncCallbacks? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedCallbacks
+    }
     private var started = false
     private var containerURL: URL?
     private var documentsURL: URL?
@@ -201,6 +206,16 @@ public final class ICloudSyncManager: @unchecked Sendable {
             self.lastSyncDate = storedDate
         }
     }
+
+    #if DEBUG
+    static func makeForTesting() -> ICloudSyncManager {
+        let manager = ICloudSyncManager()
+        manager.started = true
+        return manager
+    }
+
+    func callbackSnapshotForTesting() -> ICloudSyncCallbacks? { callbacks }
+    #endif
 
     public var isSyncExternalLibraryEnabled: Bool {
         get {
@@ -231,7 +246,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
 
     public func start(callbacks: ICloudSyncCallbacks) {
         lock.lock()
-        self.callbacks = callbacks
+        self.storedCallbacks = callbacks
         if started {
             let state = syncState
             let avail = isAvailable
@@ -2039,7 +2054,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
         self.syncState = state
         let avail = self.isAvailable
         let date = self.lastSyncDate
-        let cb = self.callbacks
+        let cb = self.storedCallbacks
         lock.unlock()
         cb?.onStateChanged(state, avail, date)
     }

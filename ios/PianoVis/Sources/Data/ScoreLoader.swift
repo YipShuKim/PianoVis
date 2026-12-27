@@ -84,7 +84,8 @@ public actor ScoreLoader {
     }
 
     public func loadSong(id: String) async throws -> SongDefinition {
-        guard let entry = CatalogStore.shared.entry(for: id) else {
+        let entry = await MainActor.run { CatalogStore.shared.entry(for: id) }
+        guard let entry else {
             throw ScoreLoaderError.songNotFound(id)
         }
         return try await loadSong(for: entry)

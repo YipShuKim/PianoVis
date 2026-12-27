@@ -306,6 +306,149 @@ final class BackgroundPlaybackTests: XCTestCase {
         XCTAssertTrue(view.rendersContinuously)
     }
 
+    func testStageCoordinatorConcurrentUpdatesAndDetachRejectLateWork() async throws {
+        XCTAssertTrue(PianoAudioEngine.usesOfflineAudio)
+        let songs = [makeShortSong(id: "stage-a"), makeShortSong(id: "stage-b")]
+        let engines = [PlaybackEngine(), PlaybackEngine()]
+        for index in songs.indices { engines[index].loadSong(songs[index]) }
+        defer { engines.forEach { $0.stop() } }
+        let viewport = CGSize(width: 393, height: 420)
+        var detached = false
+        var fpsCallbacks = 0
+        let callback: (Int) -> Void = { _ in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertFalse(detached, "Detached stage must not deliver queued FPS blocks")
+            fpsCallbacks += 1
+        }
+        let coordinator = StageCoordinator(
+            song: songs[0], engine: engines[0], settings: .defaultSettings,
+            manualActiveNotes: [], manualPedal: false,
+            onManualNoteOn: { _, _ in }, onManualNoteOff: { _ in },
+            onFpsUpdate: callback, isDarkTheme: true, cameraResetNonce: 0,
+            initialViewportSize: viewport, onCameraAdjusted: nil
+        )
+        let view = InteractivePianoSCNView(frame: CGRect(origin: .zero, size: viewport))
+        coordinator.attachView(view)
+        let renderer = SCNRenderer(device: nil, options: nil)
+        let renderQueue = DispatchQueue(label: "stage-concurrency-test")
+        let firstFrames = expectation(description: "Initial renderer frames")
+        renderQueue.async {
+            coordinator.renderer(renderer, updateAtTime: 1)
+            coordinator.renderer(renderer, updateAtTime: 1.6)
+            firstFrames.fulfill()
+        }
+        await fulfillment(of: [firstFrames], timeout: 10)
+        try await waitForCondition("FPS delivered on main queue") { fpsCallbacks > 0 }
+
+        let framesFinished = expectation(description: "Renderer continues across teardown")
+        let continueAfterDetach = DispatchSemaphore(value: 0)
+        renderQueue.async {
+            for index in 0..<160 {
+                autoreleasepool {
+                    coordinator.renderer(renderer, updateAtTime: 2 + Double(index) * 0.017)
+                }
+                if index == 79 {
+                    XCTAssertEqual(continueAfterDetach.wait(timeout: .now() + 10), .success)
+                }
+            }
+            framesFinished.fulfill()
+        }
+        for index in 0..<80 {
+            let choice = index % 2
+            coordinator.updateFromSwiftUI(
+                song: songs[choice], engine: engines[choice], settings: .defaultSettings,
+                manualActiveNotes: [], manualPedal: index % 3 == 0,
+                onManualNoteOn: { _, _ in }, onManualNoteOff: { _ in },
+                onFpsUpdate: index % 3 == 0 ? nil : callback,
+                isDarkTheme: choice == 0, cameraResetNonce: 0, onCameraAdjusted: nil
+            )
+            await Task.yield()
+        }
+        PianoStage3DView.dismantleUIView(view, coordinator: coordinator)
+        detached = true
+        let callbacksAtDetach = fpsCallbacks
+        continueAfterDetach.signal()
+        coordinator.wakeRenderLoop()
+        coordinator.updateFromSwiftUI(
+            song: songs[0], engine: engines[0], settings: .defaultSettings,
+            manualActiveNotes: [], manualPedal: false,
+            onManualNoteOn: { _, _ in XCTFail("Detached note callback") },
+            onManualNoteOff: { _ in XCTFail("Detached note callback") },
+            onFpsUpdate: callback, isDarkTheme: false, cameraResetNonce: 1,
+            onCameraAdjusted: { _ in XCTFail("Detached camera callback") }
+        )
+        coordinator.handleKeyTouchDown(midi: 60, velocity: 0.5)
+        coordinator.handleKeyTouchUp(midi: 60)
+        coordinator.resetUserCamera()
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        await fulfillment(of: [framesFinished], timeout: 20)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(fpsCallbacks, callbacksAtDetach)
+        XCTAssertNil(engines[0].liveState.onStateMutation)
+        XCTAssertNil(engines[1].liveState.onStateMutation)
+        XCTAssertTrue(coordinator.isRenderLoopPausedForBackground)
+        XCTAssertFalse(view.isPlaying)
+        XCTAssertFalse(view.rendersContinuously)
+    }
+
+    func testStageDismantleClearsCallbacksAndQueuedWakeAndFps() {
+        let engine = PlaybackEngine()
+        defer { engine.stop() }
+        let coordinator = StageCoordinator(
+            song: makeShortSong(), engine: engine, settings: .defaultSettings,
+            manualActiveNotes: [], manualPedal: false,
+            onManualNoteOn: { _, _ in }, onManualNoteOff: { _ in },
+            onFpsUpdate: { _ in XCTFail("Stale FPS callback after dismantle") },
+            isDarkTheme: true, cameraResetNonce: 0,
+            initialViewportSize: CGSize(width: 393, height: 420), onCameraAdjusted: nil
+        )
+        let view = InteractivePianoSCNView(frame: CGRect(x: 0, y: 0, width: 393, height: 420))
+        coordinator.attachView(view)
+        view.onKeyTouchDown = { _, _ in }
+        view.onKeyTouchUp = { _ in }
+        view.onCameraOrbitDrag = { _, _ in }
+        view.onCameraTwoFingerGesture = { _, _, _ in }
+        view.onCameraGestureActiveChanged = { _ in }
+        view.onCameraReset = {}
+        view.onViewportSizeChanged = { _ in }
+        view.onInteractionWake = {}
+        let renderer = SCNRenderer(device: nil, options: nil)
+        let group = DispatchGroup()
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            coordinator.renderer(renderer, updateAtTime: 1)
+            coordinator.renderer(renderer, updateAtTime: 1.6)
+            coordinator.wakeRenderLoop()
+            group.leave()
+        }
+        // Keep the main queue occupied until teardown so pending blocks run afterward.
+        XCTAssertEqual(group.wait(timeout: .now() + 10), .success)
+        PianoStage3DView.dismantleUIView(view, coordinator: coordinator)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertNil(view.delegate)
+        XCTAssertNil(view.onKeyTouchDown)
+        XCTAssertNil(view.onKeyTouchUp)
+        XCTAssertNil(view.onCameraOrbitDrag)
+        XCTAssertNil(view.onCameraTwoFingerGesture)
+        XCTAssertNil(view.onCameraGestureActiveChanged)
+        XCTAssertNil(view.onCameraReset)
+        XCTAssertNil(view.onViewportSizeChanged)
+        XCTAssertNil(view.onInteractionWake)
+        XCTAssertFalse(view.isPlaying)
+        XCTAssertFalse(view.rendersContinuously)
+    }
+
+    func testSongSearchFieldDismantleRemovesDelegateAndTargets() {
+        let input = SongSearchInput()
+        let field = UITextField()
+        input.attach(to: field)
+        XCTAssertNotNil(field.delegate)
+        XCTAssertFalse(field.allTargets.isEmpty)
+        SongSearchField.dismantleUIView(field, coordinator: ())
+        XCTAssertNil(field.delegate)
+        XCTAssertTrue(field.allTargets.isEmpty)
+    }
+
     func testRealtimeSequencerSubSlicePrecisionIn4096FrameBuffer() async throws {
         let sampleRate = 48_000.0
         let frameCount = 4096

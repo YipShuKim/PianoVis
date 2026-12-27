@@ -75,6 +75,36 @@ test('single-meter song stays strictly linear with no inline time signatures', (
   assert.equal(tl.totalWidth, 24 + 16 * 78 + 56);
 });
 
+test('fast piano pages keep complete bars stationary and fit the cursor after meter changes and seeks', () => {
+  const song = { timeSignature: { numerator: 4, denominator: 4 }, totalBeats: 48 };
+  const tl = buildMeasureTimeline(song, 78);
+  const x = tl.beatToX;
+  const left = sheetMod.buildSheetPages(tl.measures, x(48), 940);
+  assert.equal(left(x(7.99)), 0);
+  assert.ok(left(x(8)) > 0);
+  assert.equal(left(x(8)), left(x(15.99)));
+  const chord = (at, sharp) => ({
+    x: at, segments: [{ headOffsetX: 0, accidentalOffsetX: -12, accidentalSymbol: sharp ? '♯' : null }],
+  });
+  sheetMod.layoutPianoBarlines(tl.measures, [chord(x(4), true), chord(x(8) - 13), chord(x(8)), chord(x(12))]);
+  assert.ok(tl.measures[1].ruleX <= x(4) - 19);
+  assert.equal(tl.measures[2].ruleX, null, 'crowded barline stays between the staves');
+  assert.equal(tl.measures[3].ruleX, x(12) - 10);
+  assert.equal(left(x(0)), 0);
+
+  const mixed = buildMeasureTimeline({
+    ...song, pickupBeats: 1, timeSignatureChanges: [{ beat: 9, numerator: 6, denominator: 8 }],
+  }, 116);
+  for (const width of [180, 330, 768, 1366]) {
+    const page = sheetMod.buildSheetPages(mixed.measures, mixed.beatToX(48), width);
+    for (let beat = 48; beat >= 0; beat -= 0.125) {
+      const px = mixed.beatToX(beat);
+      const cursor = px - page(px);
+      assert.ok(cursor >= 0 && cursor < width, `cursor clipped at beat ${beat} on width ${width}`);
+    }
+  }
+});
+
 test('single-meter song with pickup keeps measure 0 anacrusis', () => {
   const tl = buildMeasureTimeline(
     { timeSignature: { numerator: 3, denominator: 4 }, totalBeats: 10, pickupBeats: 1 },

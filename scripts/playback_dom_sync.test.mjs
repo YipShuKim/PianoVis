@@ -784,6 +784,19 @@ test('L2 SheetMusicView (real mounted component): cold start (no NaN swallow), +
       `Expected sub-pixel .sheet-motion-layer translate3d during smooth scroll (last="${motionLayerEl.style.transform}", scrollLeft=${viewportEl.scrollLeft})`,
     );
 
+    // At double tempo the cursor travels across the page, even after a seek.
+    const atFastBeat = async (beat) => {
+      snapshotRef.current = { ...makePlaybackSnapshot(song, beat, true), effectiveBpm: 200 };
+      await act(async () => { flushNextRaf(16.67); });
+      return [viewportEl.scrollLeft, motionLayerEl.style.transform, parseTranslate3dX(playheadEl.style.transform)];
+    };
+    const [left, offset, cursor] = await atFastBeat(24);
+    const [nextLeft, nextOffset, nextCursor] = await atFastBeat(24.5);
+    assert.ok(left > 0 && nextCursor > cursor);
+    assert.equal(nextLeft, left);
+    assert.equal(nextOffset, offset);
+    assert.deepEqual(await atFastBeat(24), [left, offset, cursor]);
+
     // 2c. Forward jump (seek from beat 4.24 -> beat 48.0)
     snapshotRef.current = makePlaybackSnapshot(song, 48.0, true);
     await act(async () => {
@@ -1516,7 +1529,11 @@ test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 b
     // Bar 5 LH (n23, n26) and Bar 5 RH (n25, n28) must NOT be beamed (flags rendered instead)
     for (const id of ['n23', 'n26', 'n25', 'n28']) {
       const chord = getChordByNoteId(id);
-      assert.ok(chord?.querySelector('.sheet-chord-flag'), `Expected standalone flag on ${id} in Bar 5`);
+      const flag = chord?.querySelector('.sheet-chord-flag');
+      assert.ok(flag, `Expected standalone flag on ${id} in Bar 5`);
+      const stem = chord.querySelector('.sheet-chord-stem');
+      assert.ok(Math.abs(Number(stem.getAttribute('y1')) - Number(stem.getAttribute('y2'))) >= 35);
+      assert.match(flag.getAttribute('d'), /Z$/, 'flag must use a filled, tapered outline');
     }
     // Bar 7 RH (n33..35 & n37..39) must be beamed in 2 groups of 3 (no standalone flags)
     for (const id of ['n33', 'n34', 'n35', 'n37', 'n38', 'n39']) {

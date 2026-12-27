@@ -56,6 +56,21 @@ export function buildGrandBracePath(x: number, topY: number, bottomY: number): s
           C ${x + 7} ${topY + 26}, ${x + 6} ${topY + 6}, ${x + 12} ${topY} Z`;
 }
 
+// Piano flags have a thick root at the stem tip and taper to an open end.
+// Both directions extend to the right. Mirror only the vertical coordinates.
+export function buildPianoFlagPath(
+  stemX: number,
+  stemTipY: number,
+  stemDir: 1 | -1,
+  flagIndex: 1 | 2,
+): string {
+  const y = stemTipY - stemDir * (flagIndex === 1 ? 0 : 7);
+  const d = -stemDir;
+  return `M ${stemX - 0.6} ${y} h 1.2
+    c 1 ${7 * d} 13 ${8 * d} 7 ${21 * d}
+    c 2 ${-11 * d} -4 ${-11 * d} -8.2 ${-15 * d} Z`;
+}
+
 export function buildStemFlagPath(
   stemX: number,
   stemTipY: number,

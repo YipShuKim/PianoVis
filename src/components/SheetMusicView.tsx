@@ -30,7 +30,7 @@ import {
   TREBLE_SHARP_STEPS,
   buildArpeggioPath,
   buildGrandBracePath,
-  buildStemFlagPath,
+  buildPianoFlagPath,
   buildTiePath,
   classifyDurationBeats,
   computeBeamGroupGeometry,
@@ -53,6 +53,7 @@ import {
   syncSheetPlayheadDom,
 } from '../utils/playbackDomSync';
 import {
+  type SheetRenderMeasure,
   canUseSheetCanvasTiles,
   computeActiveOverlayBounds,
   renderSheetTileToCanvas,
@@ -97,15 +98,38 @@ function getLedgerSteps(diatonicStep: number, hand: Hand): number[] {
   return computeLedgerLines(diatonicStep, hand === 'right' ? 'treble' : 'bass');
 }
 
-export interface MeasureBoundary {
-  beat: number;
-  endBeat: number;
-  measureNumber: number;
-  isPickupStart?: boolean;
-  timeSignature: TimeSignature;
-  timeSignatureChange?: TimeSignature;
-  barX: number;
-  sigX?: number;
+export type MeasureBoundary = SheetRenderMeasure;
+
+const FAST_SHEET_BPM = 150;
+const PAGE_SPAN = 0.76;
+
+// Fit whole bars between turns, keeping the next entrance visible on the right.
+// Only subdivide a bar when it cannot fit by itself (e.g. on a narrow phone).
+export function buildSheetPages(measures: MeasureBoundary[], endX: number, width: number) {
+  const starts = [0];
+  const inset = width * 0.08;
+  const span = Math.max(1, width * PAGE_SPAN);
+  let start = LEFT_PAD;
+  for (let i = 0; i < measures.length && endX - start > width - 2 * inset; i++) {
+    const bar = measures[i].barX;
+    const length = (measures[i + 1]?.barX ?? endX) - bar;
+    const parts = Math.ceil(length / span - 1e-6);
+    for (let part = 0; part < parts; part++) {
+      if (bar + length * (part + 1) / parts > start + span + 1e-6) {
+        start = bar + length * part / parts;
+        starts.push(start);
+      }
+    }
+  }
+  return (x: number) => {
+    let lo = 0, hi = starts.length;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (starts[mid] <= x) lo = mid;
+      else hi = mid;
+    }
+    return Math.max(0, starts[lo] - inset);
+  };
 }
 
 interface SplitSegment {
@@ -143,6 +167,30 @@ interface ChordGroup {
   hasShift: boolean;
   isRolled: boolean;
   arpeggioX?: number;
+}
+
+// Keep the beat grid intact. If the glyphs leave no clear column, print the
+// barline only between the staves instead of drawing through a note.
+export function layoutPianoBarlines(measures: MeasureBoundary[], chords: ChordGroup[]) {
+  let first = 0;
+  for (const m of measures) {
+    if (!m.beat || m.timeSignatureChange) continue;
+    const x = m.barX;
+    while (first < chords.length && chords[first].x < x - 72) first++;
+    let left = x - 48;
+    let right = x - 10;
+    for (let i = first; i < chords.length && chords[i].x < x + 48; i++) {
+      const c = chords[i];
+      for (const seg of c.segments) {
+        const head = c.x + seg.headOffsetX;
+        if (c.x < x - 1e-6) left = Math.max(left, head + 9);
+        else right = Math.min(right, head + (seg.accidentalSymbol ? seg.accidentalOffsetX - 7 : -9));
+      }
+      if (c.x < x && c.flags && c.stemDir === -1) left = Math.max(left, c.stemX + 11);
+      if (c.x >= x && c.arpeggioX !== undefined) right = Math.min(right, c.arpeggioX - 3);
+    }
+    m.ruleX = left <= right ? right : null;
+  }
 }
 
 interface BeamSpan {
@@ -690,7 +738,7 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
 
           {/* Barlines, Measure Numbers & Inline Time Signature Changes */}
           {visibleMeasures.map((m, idx) => {
-            const bx = m.barX;
+            const bx = m.ruleX ?? m.barX;
             const numY = 14 - engraved.topShift;
             if (m.beat === 0) {
               return m.measureNumber > 0 ? (
@@ -715,8 +763,8 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
                 <line
                   x1={bx}
                   x2={bx}
-                  y1={TREBLE_TOP_Y}
-                  y2={BASS_BOTTOM_Y}
+                  y1={m.ruleX === null ? TREBLE_TOP_Y + 40 : TREBLE_TOP_Y}
+                  y2={m.ruleX === null ? BASS_TOP_Y : BASS_BOTTOM_Y}
                   stroke="#2b2823"
                   strokeWidth="1.25"
                   opacity="0.72"
@@ -1021,19 +1069,13 @@ const SheetChord = React.memo(
         {!isBeamed && chord.flags >= 1 && (
           <path
             className="sheet-chord-flag"
-            d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)}
-            fill="none"
-            strokeWidth="1.9"
-            strokeLinecap="round"
+            d={buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)}
           />
         )}
         {!isBeamed && chord.flags >= 2 && (
           <path
             className="sheet-chord-flag"
-            d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)}
-            fill="none"
-            strokeWidth="1.8"
-            strokeLinecap="round"
+            d={buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)}
           />
         )}
 
@@ -1386,6 +1428,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     else tileElsRef.current.delete(tileIdx);
   }, []);
 
+  const [viewportWidth, setViewportWidth] = useState(1280);
   const [viewportHeight, setViewportHeight] = useState<number>(280);
   const sheetScaleRef = useRef<number>(1);
 
@@ -1395,7 +1438,10 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     const readMetrics = () => {
       const rect = vp.getBoundingClientRect();
       if (rect.height > 0) setViewportHeight(rect.height);
-      if (vp.clientWidth > 0) vpClientWidthRef.current = vp.clientWidth;
+      if (vp.clientWidth > 0) {
+        vpClientWidthRef.current = vp.clientWidth;
+        setViewportWidth(vp.clientWidth);
+      }
       if (vp.scrollWidth > 0) vpScrollWidthRef.current = vp.scrollWidth;
     };
     readMetrics();
@@ -1445,10 +1491,15 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     (chordLookup.byNoteId.size > 0 || chordLookup.singleHandByNoteId.size > 0 || chordLookup.combined.length > 0);
   // More horizontal room on short screens keeps inversions legible after scaling.
   const symbolFontSize = viewportHeight < 160 ? 32 : 19;
-  const pxPerBeat = Math.max(
+  const normalSpacing = Math.max(
     song.timeSignature.denominator === 8 ? 116 : 78,
     showSymbols ? symbolFontSize * 6 : 0,
   );
+  // Keep a four-beat bar together on phones without scaling down the glyphs.
+  const compactSpacing = Math.max(52, Math.floor((viewportWidth - headerWidth) * PAGE_SPAN / 4));
+  const pxPerBeat = song.bpm * settings.tempoScale >= FAST_SHEET_BPM && viewportHeight >= 200
+    ? Math.min(normalSpacing, compactSpacing)
+    : normalSpacing;
   const engraved = useMemo(() => {
     const timeline = buildMeasureTimeline(song, pxPerBeat);
     const { boundaries, measures, beatToX, xToBeat, timeSignatureAtBeat, measureAtBeat, totalWidth, hasMeterChanges } = timeline;
@@ -1652,10 +1703,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
       const stemX = stemDir === -1 ? x + 5.2 : x - 5.2;
       const stemBaseY = stemDir === -1 ? bottomY : topY;
+      // Leave clearance between the innermost flag and the notehead.
+      const stemLength = flags ? 7 * STEP : STEM_LEN;
       const stemTipY =
         stemDir === -1
-          ? Math.min(topY - STEM_LEN, hand === 'right' ? TREBLE_TOP_Y + 20 : BASS_TOP_Y + 20)
-          : Math.max(bottomY + STEM_LEN, hand === 'right' ? TREBLE_TOP_Y + 20 : BASS_TOP_Y + 20);
+          ? Math.min(topY - stemLength, hand === 'right' ? TREBLE_TOP_Y + 20 : BASS_TOP_Y + 20)
+          : Math.max(bottomY + stemLength, hand === 'right' ? TREBLE_TOP_Y + 20 : BASS_TOP_Y + 20);
 
       const measure = measures[measureIndex];
       const beamUnit =
@@ -1971,6 +2024,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
     }
 
+    layoutPianoBarlines(measures, chords);
+
     // Reserve clearance for beamed stem tips as well
     for (const beam of beams) {
       if (beam.hand === 'right' && beam.stemDir === -1) {
@@ -2109,6 +2164,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const scaledTotalWidth = Math.round(engraved.totalWidth * sheetScale);
   const scaledSvgHeight = Math.round(engraved.svgHeight * sheetScale);
 
+  const pageLeft = useMemo(() => buildSheetPages(
+    engraved.measures,
+    engraved.beatToX(song.totalBeats),
+    Math.max(120, viewportWidth - scaledHeaderWidth) / sheetScale,
+  ), [engraved, song.totalBeats, viewportWidth, scaledHeaderWidth, sheetScale]);
+
   // Changing badge modes can change both the beat spacing and the fit scale.
   // Re-anchor immediately instead of leaving a paused cursor behind the clefs.
   useLayoutEffect(() => {
@@ -2116,9 +2177,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     if (!vp) return;
     vpClientWidthRef.current = vp.clientWidth || vpClientWidthRef.current;
     vpScrollWidthRef.current = scaledHeaderWidth + scaledTotalWidth;
-    const beat = (snapshotRef?.current ?? snapshotLatestRef.current).currentBeat;
+    const snap = snapshotRef?.current ?? snapshotLatestRef.current;
+    const x = engraved.beatToX(snap.currentBeat);
     const visibleWidth = Math.max(120, vpClientWidthRef.current - scaledHeaderWidth);
-    const nextScrollLeft = Math.max(0, engraved.beatToX(beat) * sheetScale - visibleWidth * 0.28);
+    const nextScrollLeft = snap.effectiveBpm >= FAST_SHEET_BPM
+      ? Math.min(Math.max(0, scaledTotalWidth - visibleWidth), pageLeft(x) * sheetScale)
+      : Math.max(0, x * sheetScale - visibleWidth * 0.28);
     const anchored = Math.floor(nextScrollLeft);
     programmaticScrollRef.current = anchored;
     scrollAnchorRef.current = anchored;
@@ -2130,7 +2194,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     scrollLeftRef.current = anchored;
     hasPlayheadPxRef.current = false;
     syncWindowFromScrollLeft(anchored);
-  }, [engraved, scaledHeaderWidth, scaledTotalWidth, sheetScale, snapshotRef, syncWindowFromScrollLeft]);
+  }, [engraved, pageLeft, scaledHeaderWidth, scaledTotalWidth, sheetScale, snapshotRef, syncWindowFromScrollLeft]);
 
   // Pre-indexed JS-memory lookup tables for tight Canvas-mode SVG active overlay
   const overlayIndex = useMemo(() => {
@@ -2440,19 +2504,13 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         if (!isBeamed && chord.flags >= 1) {
           const f1 = createSvgEl('path');
           f1.setAttribute('class', 'sheet-chord-flag');
-          f1.setAttribute('d', buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1));
-          f1.setAttribute('fill', 'none');
-          f1.setAttribute('stroke-width', '2.1');
-          f1.setAttribute('stroke-linecap', 'round');
+          f1.setAttribute('d', buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1));
           cg.appendChild(f1);
         }
         if (!isBeamed && chord.flags >= 2) {
           const f2 = createSvgEl('path');
           f2.setAttribute('class', 'sheet-chord-flag');
-          f2.setAttribute('d', buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2));
-          f2.setAttribute('fill', 'none');
-          f2.setAttribute('stroke-width', '2.0');
-          f2.setAttribute('stroke-linecap', 'round');
+          f2.setAttribute('d', buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2));
           cg.appendChild(f2);
         }
 
@@ -3090,11 +3148,17 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           clearCooldownTimer();
           const curScaledHeader = Math.round(headerWidth * scale);
           const visibleWidth = Math.max(120, clientW - curScaledHeader);
-          const targetScrollLeft = scaledPx - visibleWidth * 0.28;
+          const paged = snap.effectiveBpm >= FAST_SHEET_BPM;
+          const targetScrollLeft = paged
+            ? Math.round(pageLeft(scaledPx / scale) * scale)
+            : scaledPx - visibleWidth * 0.28;
           const maxScroll = Math.max(0, totalScrollW - clientW);
           const clamped = Math.max(0, Math.min(maxScroll, targetScrollLeft));
 
-          if (snap.isPlaying) {
+          if (paged) {
+            scrollLeftRef.current = clamped;
+            applySheetScroll(vp, motionLayerRef.current, clamped, true);
+          } else if (snap.isPlaying) {
             const diff = clamped - scrollLeftRef.current;
             const nextLeft =
               Math.abs(diff) <= 0.75
@@ -3162,7 +3226,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       cancelFrame();
       clearCooldownTimer();
     };
-  }, [snapshotRef, wakeRef, song.totalBeats, engraved, headerWidth, scaledHeaderWidth, scaledTotalWidth, syncWindowFromScrollLeft]);
+  }, [snapshotRef, wakeRef, song.totalBeats, engraved, pageLeft, headerWidth, scaledHeaderWidth, scaledTotalWidth, syncWindowFromScrollLeft]);
 
   useEffect(() => {
     scheduleLoopRef.current?.();
@@ -3201,14 +3265,19 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   }>({ active: false, pointerId: -1, startX: 0, startBeatX: 0, exceeded: false });
   const suppressSheetClickRef = useRef(false);
 
+  // Capture the beat under the pointer before a page can turn mid-tap.
+  const pressedBeat = useRef<number | null>(null);
+  const beatAtPointer = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return engraved.xToBeat((e.clientX - rect.left + lastSubOffsetRef.current) / sheetScaleRef.current);
+  };
   const handleSvgClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const beat = pressedBeat.current ?? beatAtPointer(e);
+    pressedBeat.current = null;
     if (suppressSheetClickRef.current) {
       suppressSheetClickRef.current = false;
       return;
     }
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = (e.clientX - rect.left + lastSubOffsetRef.current) / sheetScaleRef.current;
-    const beat = engraved.xToBeat(clickX);
     const clamped = Math.max(0, Math.min(song.totalBeats, beat));
     manualPausedBrowseRef.current = false;
     lastManualScrollRef.current = 0;
@@ -3218,6 +3287,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const handleSheetPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     suppressSheetClickRef.current = false;
+    pressedBeat.current = beatAtPointer(e);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -3253,6 +3323,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   const handleSheetPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = sheetDragRef.current;
     if (!drag.active || drag.pointerId !== e.pointerId) return;
+    if (e.type !== 'pointerup') pressedBeat.current = null;
     drag.active = false;
     drag.pointerId = -1;
     e.currentTarget.classList.remove('is-dragging');

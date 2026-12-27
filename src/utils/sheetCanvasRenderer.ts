@@ -20,7 +20,7 @@ import type {
 } from '../types/piano';
 import {
   buildArpeggioPath,
-  buildStemFlagPath,
+  buildPianoFlagPath,
   buildTiePath,
   computeLedgerLines,
   staffStepToY,
@@ -43,6 +43,7 @@ export interface SheetRenderMeasure {
   timeSignature: TimeSignature;
   timeSignatureChange?: TimeSignature;
   barX: number;
+  ruleX?: number | null;
   sigX?: number;
 }
 
@@ -392,7 +393,7 @@ export function renderSheetTileToCanvas(
     const m = measures[i];
     const rightEdge = (m.sigX ?? m.barX) + (m.timeSignatureChange ? 36 : 0);
     if (rightEdge < winMinX - 40 || m.barX > winMaxX + 40) continue;
-    const bx = m.barX;
+    const bx = m.ruleX ?? m.barX;
 
     if (m.beat === 0) {
       if (m.measureNumber > 0) {
@@ -409,8 +410,8 @@ export function renderSheetTileToCanvas(
     ctx.globalAlpha = 0.72;
     ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.moveTo(bx, SHEET_TREBLE_TOP_Y);
-    ctx.lineTo(bx, SHEET_BASS_BOTTOM_Y);
+    ctx.moveTo(bx, m.ruleX === null ? SHEET_TREBLE_TOP_Y + 40 : SHEET_TREBLE_TOP_Y);
+    ctx.lineTo(bx, m.ruleX === null ? SHEET_BASS_TOP_Y : SHEET_BASS_BOTTOM_Y);
     ctx.stroke();
 
     const ts = m.timeSignatureChange;
@@ -622,15 +623,11 @@ export function renderSheetTileToCanvas(
 
     // Un-beamed flags
     if (!isBeamed && chord.flags >= 1) {
-      ctx.strokeStyle = '#1d1f26';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 1.9;
-      ctx.stroke(new Path2D(buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)));
+      ctx.fillStyle = '#1d1f26';
+      ctx.fill(new Path2D(buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)));
       if (chord.flags >= 2) {
-        ctx.lineWidth = 1.8;
-        ctx.stroke(new Path2D(buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)));
+        ctx.fill(new Path2D(buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)));
       }
-      ctx.lineCap = 'butt';
     }
 
     // Vertical wavy arpeggio sign for rolled chords

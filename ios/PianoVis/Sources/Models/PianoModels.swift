@@ -74,9 +74,17 @@ public enum VisualMode: String, Codable, CaseIterable, Hashable, Sendable {
 }
 
 public enum HandPracticeMode: String, Codable, CaseIterable, Hashable, Sendable {
+    case left
     case both
     case right
-    case left
+
+    func label(isEnglish: Bool) -> String {
+        switch self {
+        case .left: return isEnglish ? "LH" : "左手"
+        case .both: return isEnglish ? "Both" : "双手"
+        case .right: return isEnglish ? "RH" : "右手"
+        }
+    }
 }
 
 public enum CameraPreset: String, Codable, CaseIterable, Hashable, Sendable {

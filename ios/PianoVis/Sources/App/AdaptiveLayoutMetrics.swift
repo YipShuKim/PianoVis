@@ -87,21 +87,11 @@ struct AdaptiveLayoutMetrics: Equatable {
     }
 
     var isWideSingleRowConsole: Bool {
-        isWide || (isDuoInnerExpanded && isLandscape && size.width >= 720)
+        layoutClass == .tabletRegular && size.width >= 1180
     }
 
     var isExpandedTwoRowConsole: Bool {
-        if isWideSingleRowConsole {
-            return false
-        }
-        switch layoutClass {
-        case .squareExpanded:
-            return true
-        case .tabletRegular:
-            return size.width < 1020
-        case .compactPortrait, .compactLandscape:
-            return false
-        }
+        layoutClass != .compactPortrait && !isWideSingleRowConsole
     }
 
     var needsTopBreathingSpace: Bool {
@@ -413,15 +403,6 @@ struct AdaptiveLayoutMetrics: Equatable {
         hudVerticalPadding + topHudExtraPadding
     }
 
-    var showDockPedalInline: Bool {
-        switch layoutClass {
-        case .squareExpanded, .tabletRegular:
-            return true
-        case .compactPortrait, .compactLandscape:
-            return false
-        }
-    }
-
     var controlBarHorizontalPadding: CGFloat {
         switch layoutClass {
         case .compactPortrait:
@@ -429,7 +410,7 @@ struct AdaptiveLayoutMetrics: Equatable {
         case .compactLandscape:
             return 8
         case .squareExpanded:
-            return isWideSingleRowConsole ? 8 : 14
+            return 14
         case .tabletRegular:
             return size.width >= 1020 ? 18 : 14
         }
@@ -443,7 +424,7 @@ struct AdaptiveLayoutMetrics: Equatable {
         if safeAreaInsets.leading >= 24 {
             return min(base, 8)
         }
-        let edgeTarget: CGFloat = isWideSingleRowConsole && layoutClass == .squareExpanded ? 14 : 16
+        let edgeTarget: CGFloat = 16
         if safeAreaInsets.bottom <= 1 && safeAreaInsets.leading < edgeTarget {
             return max(base, edgeTarget - safeAreaInsets.leading)
         }
@@ -458,7 +439,7 @@ struct AdaptiveLayoutMetrics: Equatable {
         if safeAreaInsets.trailing >= 24 {
             return min(base, 8)
         }
-        let edgeTarget: CGFloat = isWideSingleRowConsole && layoutClass == .squareExpanded ? 14 : 16
+        let edgeTarget: CGFloat = 16
         if safeAreaInsets.bottom <= 1 && safeAreaInsets.trailing < edgeTarget {
             return max(base, edgeTarget - safeAreaInsets.trailing)
         }
@@ -473,9 +454,9 @@ struct AdaptiveLayoutMetrics: Equatable {
         case .compactPortrait:
             return 6
         case .compactLandscape:
-            return 4.5
+            return 3
         case .squareExpanded:
-            return isWideSingleRowConsole ? 6 : 7
+            return 7
         case .tabletRegular:
             return size.width >= 980 ? 8 : 7
         }

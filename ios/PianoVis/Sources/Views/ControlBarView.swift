@@ -101,23 +101,17 @@ struct ControlBarView: View {
     }
 
     var body: some View {
-        let rowSpacing: CGFloat = metrics.isCompactHeight
-            ? (metrics.size.width < 760 ? 3 : 4)
-            : (metrics.isDuoInnerLandscape ? 5 : 6)
-
-        VStack(spacing: rowSpacing) {
-            Group {
-                if metrics.isWideSingleRowConsole {
-                    tabletWideControlsRow
-                } else if metrics.isExpandedTwoRowConsole {
-                    expandedTwoRowControls
-                } else if metrics.layoutClass == .compactLandscape {
-                    compactLandscapeControlsRow
-                } else {
-                    compactPortraitControlsRows
+        VStack(spacing: metrics.isCompactHeight ? 4 : 6) {
+            if metrics.isWideSingleRowConsole {
+                ViewThatFits(in: .horizontal) {
+                    wideControls(density: .regular)
+                    wideControls(density: .portraitMedium)
+                    wideControls(density: .compact)
+                    twoRowControls
                 }
+            } else {
+                twoRowControls
             }
-            .zIndex(1)
 
             waveformTimelineRow
                 .zIndex(20)
@@ -327,244 +321,88 @@ struct ControlBarView: View {
             )
     }
 
-    // MARK: - Responsive Console Layouts
+    // MARK: - 播放控制与演奏辅助
 
-    private var tabletWideControlsRow: some View {
-        let isMediumWide = metrics.size.width < 1020
-        let isTightWide = metrics.size.width < 900
-        let isUltraTightWide = metrics.size.width < 820
-        let density: ControlDensity = isTightWide ? .compact : (isMediumWide ? .portraitMedium : .regular)
-        let outerSpacing: CGFloat = isUltraTightWide ? 4 : (isTightWide ? 5 : (isMediumWide ? 6 : 10))
-        let middleSpacing: CGFloat = isUltraTightWide ? 3 : (isTightWide ? 3.5 : (isMediumWide ? 5 : 8))
-        let volumeSliderWidth: CGFloat = isUltraTightWide ? 32 : (isTightWide ? 38 : (isMediumWide ? 46 : 62))
-        let showSeparators = !isMediumWide
-
-        return HStack(spacing: outerSpacing) {
-            transportButtons(
-                playSize: isTightWide ? 30 : (isMediumWide ? 31 : 38),
-                restartSize: isTightWide ? 25 : (isMediumWide ? 26 : 32),
-                spacing: isTightWide ? 3.5 : (isMediumWide ? 4 : 5)
-            )
-
-            if !isMediumWide {
-                Spacer(minLength: 4)
-            }
-
-            ViewThatFits(in: .horizontal) {
-                wideMiddleControlsCluster(
-                    density: density,
-                    spacing: middleSpacing,
-                    showSeparators: showSeparators
-                )
-                trailingFadeScroll(fadeWidth: isMediumWide ? 10 : 12) {
-                    wideMiddleControlsCluster(
-                        density: density,
-                        spacing: middleSpacing,
-                        showSeparators: showSeparators
-                    )
-                    .padding(.trailing, isMediumWide ? 10 : 12)
-                }
-            }
-            .frame(maxWidth: .infinity)
-
-            if !isMediumWide {
-                Spacer(minLength: 4)
-            }
-
-            HStack(spacing: isTightWide ? 4 : (isMediumWide ? 5 : 8)) {
-                compactSpeedControlPill(compact: isMediumWide)
-                if settings.showPedal {
-                    if showSeparators {
-                        verticalSeparator
-                    }
-                    PedalLyreObserverView(
-                        hudState: hudState,
-                        manualPedal: manualPedal,
-                        isEnglish: isEnglish,
-                        compact: isMediumWide,
-                        onManualPedalChange: onManualPedalChange
-                    )
-                }
-                if !isTightWide {
-                    verticalSeparator
-                }
-                volumeControl(sliderWidth: volumeSliderWidth, compact: isMediumWide)
-            }
+    private func wideControls(density: ControlDensity) -> some View {
+        HStack(spacing: 10) {
+            playbackRow(density: density)
+            verticalSeparator
+            practiceRow(density: density)
         }
     }
 
-    private func wideMiddleControlsCluster(
-        density: ControlDensity,
-        spacing: CGFloat,
-        showSeparators: Bool
-    ) -> some View {
-        HStack(spacing: spacing) {
+    private var twoRowControls: some View {
+        VStack(spacing: metrics.isCompactHeight ? 2 : 6) {
+            fittingRow(playbackRow)
+            fittingRow(practiceRow)
+        }
+    }
+
+    // 两行分别按实际文字宽度选择间距，最紧凑的样式仍放不下时才允许横滑。
+    private func fittingRow<Content: View>(_ row: (ControlDensity) -> Content) -> some View {
+        ViewThatFits(in: .horizontal) {
+            if !metrics.isCompactHeight {
+                row(.regular)
+            }
+            row(.portraitMedium)
+            row(.compact)
+            ScrollView(.horizontal, showsIndicators: false) {
+                row(.compact).padding(.trailing, 12)
+            }
+            .mask(
+                HStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 12)
+                }
+            )
+        }
+    }
+
+    private func playbackRow(density: ControlDensity) -> some View {
+        let regular = density == .regular
+        let compact = density == .compact
+        let sliderWidth: CGFloat = compact ? 36 : (metrics.isWideSingleRowConsole ? 62 : 96)
+        return HStack(spacing: 0) {
+            transportButtons(
+                playSize: regular ? 38 : (compact ? 28 : 30),
+                restartSize: regular ? 32 : (compact ? 23 : 26),
+                spacing: compact ? 3 : 5
+            )
             if hasPlaylistControls {
+                Spacer(minLength: 4)
                 playlistModeAndToggleGroup(density: density)
-                if showSeparators {
-                    verticalSeparator
-                }
             }
+            Spacer(minLength: 4)
+            compactSpeedControlPill(compact: !regular)
+            Spacer(minLength: 4)
+            volumeControl(sliderWidth: sliderWidth, compact: !regular)
+        }
+    }
+
+    private func practiceRow(density: ControlDensity) -> some View {
+        let gap: CGFloat = density == .compact ? 2.5 : 4
+        return HStack(spacing: 0) {
             handModeSegmented(density: density)
-            if showSeparators {
-                verticalSeparator
-            }
+            Spacer(minLength: gap)
             noteBadgeSegmented(density: density)
-            if showSeparators {
-                verticalSeparator
-            }
+            Spacer(minLength: gap)
             metronomeButton(density: density)
+            Spacer(minLength: gap)
             vocalSolfegeButton(density: density)
+            Spacer(minLength: gap)
             cameraPresetSegmented(density: density)
-        }
-        .padding(.vertical, 1)
-    }
-
-    private var expandedTwoRowControls: some View {
-        let compactRow1 = metrics.size.width < 720
-        let row2Density: ControlDensity = metrics.size.width < 760 ? .portraitMedium : .regular
-
-        return VStack(spacing: 6) {
-            HStack(spacing: compactRow1 ? 6 : 8) {
-                transportButtons(
-                    playSize: compactRow1 ? 31 : 38,
-                    restartSize: compactRow1 ? 26 : 32,
-                    spacing: compactRow1 ? 4 : 5
-                )
-                Spacer(minLength: 6)
-                compactSpeedControlPill(compact: compactRow1)
-                if settings.showPedal {
-                    PedalLyreObserverView(
-                        hudState: hudState,
-                        manualPedal: manualPedal,
-                        isEnglish: isEnglish,
-                        compact: compactRow1,
-                        onManualPedalChange: onManualPedalChange
-                    )
-                }
-                volumeControl(
-                    sliderWidth: metrics.size.width >= 740 ? 58 : 42,
-                    compact: compactRow1
-                )
-            }
-
-            trailingFadeScroll(fadeWidth: 10) {
-                HStack(spacing: row2Density == .portraitMedium ? 5.5 : 7) {
-                    if hasPlaylistControls {
-                        playlistModeAndToggleGroup(density: row2Density)
-                        verticalSeparator
-                    }
-                    handModeSegmented(density: row2Density)
-                    verticalSeparator
-                    noteBadgeSegmented(density: row2Density)
-                    verticalSeparator
-                    metronomeButton(density: row2Density)
-                    vocalSolfegeButton(density: row2Density)
-                    cameraPresetSegmented(density: row2Density)
-                }
-                .padding(.vertical, 1)
-            }
-        }
-    }
-
-    private var compactLandscapeControlsRow: some View {
-        let isTightLandscape = metrics.size.width < 740
-
-        return HStack(spacing: isTightLandscape ? 3.5 : 4) {
-            transportButtons(
-                playSize: isTightLandscape ? 28 : 29,
-                restartSize: isTightLandscape ? 23 : 24,
-                spacing: isTightLandscape ? 2.5 : 3.5
-            )
-
-            trailingFadeScroll(fadeWidth: isTightLandscape ? 8 : 6) {
-                HStack(spacing: isTightLandscape ? 3 : 3.5) {
-                    if hasPlaylistControls {
-                        playlistModeAndToggleGroup(density: .compact)
-                    }
-                    handModeSegmented(density: .compact)
-                    noteBadgeSegmented(density: .compact)
-                    metronomeButton(density: .compact)
-                    vocalSolfegeButton(density: .compact)
-                    cameraPresetSegmented(density: .compact)
-                    compactSpeedControlPill(compact: true)
-                    volumeControl(sliderWidth: 28, compact: true)
-                }
-                .padding(.vertical, 1)
-                .padding(.trailing, isTightLandscape ? 8 : 4)
-            }
-            .frame(maxWidth: .infinity)
-
-            // Keep docked frameless brass 3-pedal lyre pinned visibly on landscape!
             if settings.showPedal {
+                Spacer(minLength: gap)
                 PedalLyreObserverView(
                     hudState: hudState,
                     manualPedal: manualPedal,
                     isEnglish: isEnglish,
-                    compact: true,
+                    compact: density != .regular,
                     onManualPedalChange: onManualPedalChange
                 )
             }
         }
-    }
-
-    private var compactPortraitControlsRows: some View {
-        let density: ControlDensity = metrics.size.width < 415 ? .compact : .portraitMedium
-        let itemSpacing: CGFloat = density == .compact ? 4 : 5
-
-        return VStack(spacing: 6) {
-            HStack(spacing: 5) {
-                transportButtons(playSize: 33, restartSize: 27, spacing: 3.5)
-                if hasPlaylistControls {
-                    playlistModeAndToggleGroup(density: .compact)
-                }
-                Spacer(minLength: 2)
-                if settings.showPedal {
-                    PedalLyreObserverView(
-                        hudState: hudState,
-                        manualPedal: manualPedal,
-                        isEnglish: isEnglish,
-                        compact: true,
-                        onManualPedalChange: onManualPedalChange
-                    )
-                }
-            }
-
-            trailingFadeScroll(fadeWidth: density == .compact ? 10 : 12) {
-                HStack(spacing: itemSpacing) {
-                    handModeSegmented(density: density)
-                    noteBadgeSegmented(density: density)
-                    metronomeButton(density: density)
-                    vocalSolfegeButton(density: density)
-                    verticalSeparator
-                    cameraPresetSegmented(density: density)
-                    compactSpeedControlPill(compact: true)
-                    volumeControl(sliderWidth: 48, compact: density == .compact)
-                }
-                .padding(.vertical, 1)
-                .padding(.trailing, 12)
-            }
-        }
-    }
-
-    private func trailingFadeScroll<Content: View>(
-        fadeWidth: CGFloat = 12,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            content()
-        }
-        .mask(
-            HStack(spacing: 0) {
-                Color.black
-                LinearGradient(
-                    colors: [Color.black, Color.black.opacity(0.0)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .frame(width: fadeWidth)
-            }
-        )
     }
 
     // MARK: - Console Sub-Controls
@@ -777,9 +615,12 @@ struct ControlBarView: View {
         )
     }
 
+    // 英文选项较长，紧凑时优先减少两侧留白，保留完整标题。
+    private var compactLabelPadding: CGFloat { isEnglish ? 2 : 4 }
+
     private func handModeSegmented(density: ControlDensity) -> some View {
         let fontSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? 4 : (density == .portraitMedium ? 5 : 8.5)
+        let hPad: CGFloat = density == .compact ? compactLabelPadding : (density == .portraitMedium ? 5 : 8.5)
         let itemHeight: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
 
         return HStack(spacing: density == .compact ? 1 : 1.5) {
@@ -789,7 +630,7 @@ struct ControlBarView: View {
                     HapticsManager.selection()
                     onUpdateSettings { $0.handMode = mode }
                 } label: {
-                    Text(handModeLabel(mode))
+                    Text(mode.label(isEnglish: isEnglish))
                         .font(.system(size: fontSize, weight: selected ? .bold : .medium))
                         .foregroundColor(selected ? handModeActiveColor(mode) : theme.textSecondary)
                         .lineLimit(1)
@@ -800,6 +641,7 @@ struct ControlBarView: View {
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
                                 .fill(selected ? handModeBgColor(mode) : Color.clear)
                         )
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -810,7 +652,7 @@ struct ControlBarView: View {
 
     private func noteBadgeSegmented(density: ControlDensity) -> some View {
         let fontSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? 4 : (density == .portraitMedium ? 5 : 8)
+        let hPad: CGFloat = density == .compact ? compactLabelPadding : (density == .portraitMedium ? 5 : 8)
         let itemHeight: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
 
         return HStack(spacing: density == .compact ? 1 : 1.5) {
@@ -835,6 +677,7 @@ struct ControlBarView: View {
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
                                 .fill(selected ? theme.goldSoft : Color.clear)
                         )
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -874,7 +717,7 @@ struct ControlBarView: View {
         let active = settings.vocalSolfegeMode != .off
         let iconSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 11 : 12)
         let fontSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? 4.5 : (density == .portraitMedium ? 6 : 9)
+        let hPad: CGFloat = density == .compact ? compactLabelPadding : (density == .portraitMedium ? 6 : 9)
         let buttonHeight: CGFloat = density == .compact ? 29 : (density == .portraitMedium ? 31 : 34)
 
         return Button {
@@ -915,7 +758,7 @@ struct ControlBarView: View {
         let iconSize: CGFloat = density == .compact ? 9.5 : (density == .portraitMedium ? 10.5 : 11.5)
         let iconWidth: CGFloat = density == .compact ? 18 : (density == .portraitMedium ? 20 : 24)
         let fontSize: CGFloat = density == .compact ? 9.5 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? 3.5 : (density == .portraitMedium ? 5 : 8)
+        let hPad: CGFloat = density == .compact ? compactLabelPadding : (density == .portraitMedium ? 5 : 8)
         let itemHeight: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
 
         return HStack(spacing: 1) {
@@ -1025,14 +868,6 @@ struct ControlBarView: View {
             onUpdateSettings { $0.volume = 0 }
         } else {
             onUpdateSettings { $0.volume = max(0.2, lastNonZeroVolume) }
-        }
-    }
-
-    private func handModeLabel(_ mode: HandPracticeMode) -> String {
-        switch mode {
-        case .both: return isEnglish ? "Both" : "双手"
-        case .right: return isEnglish ? "RH" : "右手"
-        case .left: return isEnglish ? "LH" : "左手"
         }
     }
 

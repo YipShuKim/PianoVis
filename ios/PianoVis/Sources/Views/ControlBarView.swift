@@ -117,35 +117,66 @@ struct ControlBarView: View {
         )
     }
 
-    private enum ControlDensity {
-        case regular
-        case portraitMedium
-        case compact
-
-        var groupGap: CGFloat {
-            switch self {
-            case .regular: return 12
-            case .portraitMedium: return 8
-            case .compact: return 5
-            }
-        }
+    private var renderContext: ControlBarContext {
+        ControlBarContext(
+            theme: theme,
+            hudState: hudState,
+            snapshot: snapshot,
+            settings: settings,
+            metrics: metrics,
+            isEnglish: isEnglish,
+            manualPedal: manualPedal,
+            playlistState: playlistState,
+            isFavorite: isFavorite,
+            showFavoriteButton: showFavoriteButton,
+            tempoRange: tempoRange,
+            tempoStep: tempoStep,
+            tempoBinding: tempoBinding,
+            volumeBinding: volumeBinding,
+            onManualPedalChange: onManualPedalChange,
+            onTogglePlay: onTogglePlay,
+            onRestart: onRestart,
+            onResetCamera: onResetCamera,
+            onUpdateSettings: onUpdateSettings,
+            onPrevTrack: onPrevTrack,
+            onNextTrack: onNextTrack,
+            onCyclePlayOrderMode: onCyclePlayOrderMode,
+            onOpenPlaylist: onOpenPlaylist,
+            onToggleFavorite: onToggleFavorite,
+            onToggleMute: toggleMute
+        )
     }
 
     var body: some View {
+        let ctx = renderContext
         VStack(spacing: metrics.isCompactHeight ? 4 : 6) {
             if metrics.isWideSingleRowConsole {
                 ViewThatFits(in: .horizontal) {
-                    wideControls(density: .regular)
-                    wideControls(density: .portraitMedium)
-                    wideControls(density: .compact)
-                    twoRowControls
+                    ControlBarWideSection(ctx: ctx, density: .regular)
+                    ControlBarWideSection(ctx: ctx, density: .portraitMedium)
+                    ControlBarWideSection(ctx: ctx, density: .compact)
+                    ControlBarTwoRowSection(ctx: ctx)
                 }
             } else {
-                twoRowControls
+                ControlBarTwoRowSection(ctx: ctx)
             }
 
-            waveformTimelineRow
-                .zIndex(20)
+            ControlBarWaveformRow(
+                song: song,
+                engine: engine,
+                snapshot: snapshot,
+                settings: settings,
+                metrics: metrics,
+                theme: theme,
+                isEnglish: isEnglish,
+                waveformProfile: waveformProfile,
+                safeTotalBeats: safeTotalBeats,
+                isScrubbing: $isScrubbing,
+                scrubBeat: $scrubBeat,
+                scrubRatio: $scrubRatio,
+                onSeekBeat: onSeekBeat
+            )
+            .zIndex(20)
         }
         .padding(.leading, metrics.controlBarLeadingPadding)
         .padding(.trailing, metrics.controlBarTrailingPadding)
@@ -171,9 +202,36 @@ struct ControlBarView: View {
         .ignoresSafeArea(edges: .bottom)
     }
 
-    // MARK: - 120-Bar Hand-Colored Waveform Timeline Scrubber
+    // MARK: - Helpers
 
-    private var waveformTimelineRow: some View {
+    private func toggleMute() {
+        if settings.volume > 0.01 {
+            lastNonZeroVolume = settings.volume
+            onUpdateSettings { $0.volume = 0 }
+        } else {
+            onUpdateSettings { $0.volume = max(0.2, lastNonZeroVolume) }
+        }
+    }
+}
+
+// MARK: - Shallow Nominal Subviews (Prevents Deep Generic Type Metadata Stack Overflow on iOS Devices)
+
+private struct ControlBarWaveformRow: View {
+    let song: SongDefinition
+    let engine: PlaybackEngine
+    let snapshot: PlaybackSnapshot
+    let settings: VisualizerSettings
+    let metrics: AdaptiveLayoutMetrics
+    let theme: PianoTheme
+    let isEnglish: Bool
+    let waveformProfile: WaveformProfile
+    let safeTotalBeats: Double
+    @Binding var isScrubbing: Bool
+    @Binding var scrubBeat: Double
+    @Binding var scrubRatio: CGFloat
+    let onSeekBeat: (Double) -> Void
+
+    var body: some View {
         TimelineView(.animation(minimumInterval: isScrubbing ? (1.0 / 30.0) : (1.0 / 4.0), paused: !snapshot.isPlaying && !isScrubbing)) { _ in
             let liveMatchesSong = (engine.liveState.songId == song.id)
             let liveBeat = isScrubbing ? scrubBeat : (liveMatchesSong ? engine.liveState.currentBeat : 0)
@@ -352,45 +410,157 @@ struct ControlBarView: View {
             )
     }
 
-    // MARK: - 播放控制与演奏辅助
+    private func formatDuration(_ sec: Double) -> String {
+        let clamped = max(0, Int(sec.rounded()))
+        return String(format: "%d:%02d", clamped / 60, clamped % 60)
+    }
+}
 
-    private func wideControls(density: ControlDensity) -> some View {
-        HStack(spacing: density == .compact ? 6 : 10) {
-            playbackRow(density: density)
-            verticalSeparator
-            practiceRow(density: density)
+private enum ControlBarDensity {
+    case regular
+    case portraitMedium
+    case compact
+
+    var groupGap: CGFloat {
+        switch self {
+        case .regular: return 12
+        case .portraitMedium: return 8
+        case .compact: return 5
         }
     }
+}
 
-    private var twoRowControls: some View {
-        // 展开内屏的系统状态区只在一侧，给另一侧留出同样的宽度。
-        let leading = metrics.safeAreaInsets.leading + metrics.controlBarLeadingPadding
-        let trailing = metrics.safeAreaInsets.trailing + metrics.controlBarTrailingPadding
-        return VStack(spacing: metrics.isCompactHeight ? 2 : 6) {
-            fittingRow(
-                { playbackRow(density: $0) },
-                narrow: { playbackRow(density: .compact, showsSlider: false) }
+private struct ControlBarContext {
+    let theme: PianoTheme
+    let hudState: PlaybackHudState
+    let snapshot: PlaybackSnapshot
+    let settings: VisualizerSettings
+    let metrics: AdaptiveLayoutMetrics
+    let isEnglish: Bool
+    let manualPedal: Bool
+    let playlistState: PlaylistState
+    let isFavorite: Bool
+    let showFavoriteButton: Bool
+    let tempoRange: ClosedRange<Double>
+    let tempoStep: Double
+    let tempoBinding: Binding<Double>
+    let volumeBinding: Binding<Double>
+    let onManualPedalChange: (Bool) -> Void
+    let onTogglePlay: () -> Void
+    let onRestart: () -> Void
+    let onResetCamera: () -> Void
+    let onUpdateSettings: ((inout VisualizerSettings) -> Void) -> Void
+    let onPrevTrack: (() -> Void)?
+    let onNextTrack: (() -> Void)?
+    let onCyclePlayOrderMode: (() -> Void)?
+    let onOpenPlaylist: (() -> Void)?
+    let onToggleFavorite: (() -> Void)?
+    let onToggleMute: () -> Void
+
+    var isDefaultTempo: Bool {
+        abs(settings.tempoScale - 1.0) < 0.005
+    }
+
+    var hasPlaylistControls: Bool {
+        onPrevTrack != nil || onNextTrack != nil || onCyclePlayOrderMode != nil || onOpenPlaylist != nil
+    }
+
+    var compactLabelPadding: CGFloat { isEnglish ? 1.5 : 4 }
+
+    var segmentedShell: some View {
+        RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(theme.isDark ? Color.black.opacity(0.36) : Color.black.opacity(0.05))
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(theme.borderHairline, lineWidth: 0.8)
             )
-            fittingRow(practiceRow)
-        }
-        .padding(.leading, metrics.isDuoInnerLandscape ? max(0, trailing - leading) : 0)
-        .padding(.trailing, metrics.isDuoInnerLandscape ? max(0, leading - trailing) : 0)
     }
 
-    // 两行分别按实际文字宽度选择间距，最紧凑的样式仍放不下时才允许横滑。
-    private func fittingRow<Content: View>(
-        _ row: (ControlDensity) -> Content, narrow: (() -> Content)? = nil
-    ) -> some View {
+    var verticalSeparator: some View {
+        Rectangle()
+            .fill(theme.borderHairline)
+            .frame(width: 1, height: 20)
+    }
+
+    func handModeActiveColor(_ mode: HandPracticeMode) -> Color {
+        switch mode {
+        case .both: return theme.goldBright
+        case .right: return theme.rightHandBright
+        case .left: return theme.leftHandBright
+        }
+    }
+
+    func handModeBgColor(_ mode: HandPracticeMode) -> Color {
+        switch mode {
+        case .both: return theme.goldSoft
+        case .right: return theme.rightHandSoft
+        case .left: return theme.leftHandSoft
+        }
+    }
+
+    func noteBadgeLabel(_ mode: NoteBadgeMode) -> String {
+        switch mode {
+        case .finger: return isEnglish ? "Finger" : "指法"
+        case .solfege: return isEnglish ? "Solfege" : "唱名"
+        case .note: return isEnglish ? "Note" : "音名"
+        case .jianpu: return isEnglish ? "Jianpu" : "简谱"
+        case .none: return isEnglish ? "Off" : "关"
+        }
+    }
+
+    func cameraPresetLabel(_ preset: CameraPreset) -> String {
+        switch preset {
+        case .classic: return isEnglish ? "Classic" : "经典"
+        case .performer: return isEnglish ? "Player" : "演奏者"
+        case .cinematic: return isEnglish ? "Cinema" : "电影"
+        }
+    }
+}
+
+private struct ControlBarWideSection: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
+        HStack(spacing: density == .compact ? 6 : 10) {
+            ControlBarPlaybackRow(ctx: ctx, density: density, showsSlider: true)
+            ctx.verticalSeparator
+            ControlBarPracticeRow(ctx: ctx, density: density)
+        }
+    }
+}
+
+private struct ControlBarTwoRowSection: View {
+    let ctx: ControlBarContext
+
+    var body: some View {
+        // 展开内屏的系统状态区只在一侧，给另一侧留出同样的宽度。
+        let leading = ctx.metrics.safeAreaInsets.leading + ctx.metrics.controlBarLeadingPadding
+        let trailing = ctx.metrics.safeAreaInsets.trailing + ctx.metrics.controlBarTrailingPadding
+        VStack(spacing: ctx.metrics.isCompactHeight ? 2 : 6) {
+            ControlBarFittingPlaybackRow(ctx: ctx)
+            ControlBarFittingPracticeRow(ctx: ctx)
+        }
+        .padding(.leading, ctx.metrics.isDuoInnerLandscape ? max(0, trailing - leading) : 0)
+        .padding(.trailing, ctx.metrics.isDuoInnerLandscape ? max(0, leading - trailing) : 0)
+    }
+}
+
+private struct ControlBarFittingPlaybackRow: View {
+    let ctx: ControlBarContext
+
+    var body: some View {
         ViewThatFits(in: .horizontal) {
-            if !metrics.isCompactHeight {
-                row(.regular)
+            if !ctx.metrics.isCompactHeight {
+                ControlBarPlaybackRow(ctx: ctx, density: .regular, showsSlider: true)
             }
-            row(.portraitMedium)
-            row(.compact)
-            if metrics.layoutClass == .compactPortrait {
-                if let narrow { narrow() }
+            ControlBarPlaybackRow(ctx: ctx, density: .portraitMedium, showsSlider: true)
+            ControlBarPlaybackRow(ctx: ctx, density: .compact, showsSlider: true)
+            if ctx.metrics.layoutClass == .compactPortrait {
+                ControlBarPlaybackRow(ctx: ctx, density: .compact, showsSlider: false)
                 ScrollView(.horizontal, showsIndicators: false) {
-                    (narrow?() ?? row(.compact)).padding(.trailing, 12)
+                    ControlBarPlaybackRow(ctx: ctx, density: .compact, showsSlider: false)
+                        .padding(.trailing, 12)
                 }
                 .mask(
                     HStack(spacing: 0) {
@@ -403,122 +573,167 @@ struct ControlBarView: View {
         }
         .frame(maxWidth: .infinity, alignment: .center)
     }
+}
 
-    private func playbackRow(density: ControlDensity, showsSlider: Bool = true) -> some View {
+private struct ControlBarFittingPracticeRow: View {
+    let ctx: ControlBarContext
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if !ctx.metrics.isCompactHeight {
+                ControlBarPracticeRow(ctx: ctx, density: .regular)
+            }
+            ControlBarPracticeRow(ctx: ctx, density: .portraitMedium)
+            ControlBarPracticeRow(ctx: ctx, density: .compact)
+            if ctx.metrics.layoutClass == .compactPortrait {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    ControlBarPracticeRow(ctx: ctx, density: .compact)
+                        .padding(.trailing, 12)
+                }
+                .mask(
+                    HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 12)
+                    }
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+private struct ControlBarPlaybackRow: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+    let showsSlider: Bool
+
+    var body: some View {
         let regular = density == .regular
         let compact = density == .compact
-        let volumeWidth: CGFloat = metrics.isWideSingleRowConsole ? 76 : (regular ? 132 : (compact ? 52 : 112))
-        return HStack(spacing: density.groupGap) {
-            transportButtons(
+        let volumeWidth: CGFloat = ctx.metrics.isWideSingleRowConsole ? 76 : (regular ? 132 : (compact ? 52 : 112))
+        HStack(spacing: density.groupGap) {
+            ControlBarTransportGroup(
+                ctx: ctx,
                 playSize: regular ? 38 : (compact ? 28 : 30),
                 restartSize: regular ? 32 : (compact ? 23 : 26),
                 spacing: compact ? 3 : 5
             )
             .controlBounds(.transport)
-            if showFavoriteButton, let onToggleFavorite {
-                favoriteButton(density: density, action: onToggleFavorite)
+            if ctx.showFavoriteButton, let onToggleFavorite = ctx.onToggleFavorite {
+                ControlBarFavoriteButton(ctx: ctx, density: density, action: onToggleFavorite)
                     .controlBounds(.favorite)
             }
-            if hasPlaylistControls {
-                playlistModeAndToggleGroup(density: density)
+            if ctx.hasPlaylistControls {
+                ControlBarPlaylistGroup(ctx: ctx, density: density)
                     .controlBounds(.playlist)
             }
-            tempoControl(density: density, showsSlider: showsSlider)
+            ControlBarTempoGroup(ctx: ctx, density: density, showsSlider: showsSlider)
                 .controlBounds(.tempo)
-            volumeControl(sliderWidth: volumeWidth, compact: !regular)
+            ControlBarVolumeGroup(ctx: ctx, sliderWidth: volumeWidth, compact: !regular)
                 .controlBounds(.volume)
         }
     }
+}
 
-    private func practiceRow(density: ControlDensity) -> some View {
+private struct ControlBarPracticeRow: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
         HStack(spacing: density.groupGap) {
-            handModeSegmented(density: density)
+            ControlBarHandModeGroup(ctx: ctx, density: density)
                 .controlBounds(.hands)
-            noteBadgeSegmented(density: density)
+            ControlBarNoteBadgeGroup(ctx: ctx, density: density)
                 .controlBounds(.badges)
-            metronomeButton(density: density)
+            ControlBarMetronomeButton(ctx: ctx, density: density)
                 .controlBounds(.metronome)
-            vocalSolfegeButton(density: density)
+            ControlBarVocalButton(ctx: ctx, density: density)
                 .controlBounds(.vocal)
-            cameraPresetSegmented(density: density)
+            ControlBarCameraGroup(ctx: ctx, density: density)
                 .controlBounds(.camera)
-            if settings.showPedal {
+            if ctx.settings.showPedal {
                 PedalLyreObserverView(
-                    hudState: hudState,
-                    manualPedal: manualPedal,
-                    isEnglish: isEnglish,
+                    hudState: ctx.hudState,
+                    manualPedal: ctx.manualPedal,
+                    isEnglish: ctx.isEnglish,
                     compact: density != .regular,
-                    onManualPedalChange: onManualPedalChange
+                    onManualPedalChange: ctx.onManualPedalChange
                 )
                 .controlBounds(.pedals)
             }
         }
     }
+}
 
-    // MARK: - Console Sub-Controls
+private struct ControlBarFavoriteButton: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+    let action: () -> Void
 
-    private var hasPlaylistControls: Bool {
-        onPrevTrack != nil || onNextTrack != nil || onCyclePlayOrderMode != nil || onOpenPlaylist != nil
-    }
-
-    private func favoriteButton(density: ControlDensity, action: @escaping () -> Void) -> some View {
+    var body: some View {
         let height: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
         let iconSize: CGFloat = density == .compact ? 11.5 : (density == .portraitMedium ? 12.5 : 13.5)
-        return Button {
+        Button {
             HapticsManager.selection()
             action()
         } label: {
-            Image(systemName: isFavorite ? "heart.fill" : "heart")
+            Image(systemName: ctx.isFavorite ? "heart.fill" : "heart")
                 .font(.system(size: iconSize, weight: .semibold))
-                .foregroundColor(isFavorite ? theme.rose : theme.textSecondary)
+                .foregroundColor(ctx.isFavorite ? ctx.theme.rose : ctx.theme.textSecondary)
                 .frame(width: height, height: height)
                 .background(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(isFavorite ? theme.rose.opacity(0.16) : theme.surfaceHover)
+                        .fill(ctx.isFavorite ? ctx.theme.rose.opacity(0.16) : ctx.theme.surfaceHover)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(isFavorite ? theme.rose.opacity(0.45) : theme.borderHairline, lineWidth: 0.8)
+                        .strokeBorder(ctx.isFavorite ? ctx.theme.rose.opacity(0.45) : ctx.theme.borderHairline, lineWidth: 0.8)
                 )
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("controlBar.favorite")
-        .accessibilityLabel(isFavorite
-            ? (isEnglish ? "Remove Favorite" : "取消收藏")
-            : (isEnglish ? "Favorite" : "收藏"))
+        .accessibilityLabel(ctx.isFavorite
+            ? (ctx.isEnglish ? "Remove Favorite" : "取消收藏")
+            : (ctx.isEnglish ? "Favorite" : "收藏"))
     }
+}
 
-    private func playlistModeAndToggleGroup(density: ControlDensity) -> some View {
+private struct ControlBarPlaylistGroup: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
         let height: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
         let iconSize: CGFloat = density == .compact ? 10.5 : (density == .portraitMedium ? 11.5 : 12)
         let fontSize: CGFloat = density == .compact ? 9.5 : (density == .portraitMedium ? 10.5 : 11)
-        let mode = playlistState.mode
+        let mode = ctx.playlistState.mode
         let isSpecial = mode != .listLoop
 
-        return HStack(spacing: density == .compact ? 3 : 4) {
-            if let onCyclePlayOrderMode {
+        HStack(spacing: density == .compact ? 3 : 4) {
+            if let onCyclePlayOrderMode = ctx.onCyclePlayOrderMode {
                 Button {
                     HapticsManager.selection()
                     onCyclePlayOrderMode()
                 } label: {
                     Image(systemName: mode.systemImage)
                         .font(.system(size: iconSize, weight: isSpecial ? .bold : .semibold))
-                        .foregroundColor(isSpecial ? theme.goldBright : theme.textSecondary)
+                        .foregroundColor(isSpecial ? ctx.theme.goldBright : ctx.theme.textSecondary)
                         .frame(width: height, height: height)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(isSpecial ? theme.goldSoft : theme.surfaceHover)
+                                .fill(isSpecial ? ctx.theme.goldSoft : ctx.theme.surfaceHover)
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(isSpecial ? theme.borderGold : theme.borderHairline, lineWidth: 0.8)
+                                .strokeBorder(isSpecial ? ctx.theme.borderGold : ctx.theme.borderHairline, lineWidth: 0.8)
                         )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(mode.label(isEnglish: isEnglish))
+                .accessibilityLabel(mode.label(isEnglish: ctx.isEnglish))
             }
 
-            if let onOpenPlaylist {
+            if let onOpenPlaylist = ctx.onOpenPlaylist {
                 Button {
                     HapticsManager.selection()
                     onOpenPlaylist()
@@ -526,66 +741,73 @@ struct ControlBarView: View {
                     HStack(spacing: 3.5) {
                         Image(systemName: "list.bullet")
                             .font(.system(size: iconSize - 0.5, weight: .semibold))
-                        if playlistState.totalCount > 0 {
-                            Text("\(playlistState.displayPosition)/\(playlistState.totalCount)")
+                        if ctx.playlistState.totalCount > 0 {
+                            Text("\(ctx.playlistState.displayPosition)/\(ctx.playlistState.totalCount)")
                                 .font(PianoFont.mono(fontSize, weight: .semibold))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
                     }
-                    .foregroundColor(theme.textPrimary)
+                    .foregroundColor(ctx.theme.textPrimary)
                     .padding(.horizontal, density == .compact ? 6.5 : 8)
                     .frame(height: height)
                     .background(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(theme.surfaceHover)
+                            .fill(ctx.theme.surfaceHover)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(theme.borderHairline, lineWidth: 0.8)
+                            .strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8)
                     )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isEnglish ? "Playlist" : "播放列表")
+                .accessibilityLabel(ctx.isEnglish ? "Playlist" : "播放列表")
             }
         }
     }
+}
 
-    private func transportButtons(playSize: CGFloat, restartSize: CGFloat, spacing: CGFloat = 5) -> some View {
-        let canStep = playlistState.canStep
+private struct ControlBarTransportGroup: View {
+    let ctx: ControlBarContext
+    let playSize: CGFloat
+    let restartSize: CGFloat
+    let spacing: CGFloat
 
-        return HStack(spacing: spacing) {
-            if let onPrevTrack {
+    var body: some View {
+        let canStep = ctx.playlistState.canStep
+
+        HStack(spacing: spacing) {
+            if let onPrevTrack = ctx.onPrevTrack {
                 Button {
                     HapticsManager.light()
                     onPrevTrack()
                 } label: {
                     Image(systemName: "backward.end.fill")
                         .font(.system(size: restartSize * 0.40, weight: .semibold))
-                        .foregroundColor(canStep ? theme.textPrimary : theme.textMuted.opacity(0.45))
+                        .foregroundColor(canStep ? ctx.theme.textPrimary : ctx.theme.textMuted.opacity(0.45))
                         .frame(width: restartSize, height: restartSize)
-                        .background(Circle().fill(theme.surfaceHover))
-                        .overlay(Circle().strokeBorder(theme.borderHairline, lineWidth: 0.8))
+                        .background(Circle().fill(ctx.theme.surfaceHover))
+                        .overlay(Circle().strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .disabled(!canStep)
-                .accessibilityLabel(isEnglish ? "Previous track" : "上一首")
+                .accessibilityLabel(ctx.isEnglish ? "Previous track" : "上一首")
             }
 
             Button {
                 HapticsManager.light()
-                onTogglePlay()
+                ctx.onTogglePlay()
             } label: {
-                Image(systemName: snapshot.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: ctx.snapshot.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: playSize * 0.42, weight: .bold))
                     .foregroundColor(Color(hex: 0x0B0D14))
-                    .offset(x: snapshot.isPlaying ? 0 : 1.5)
+                    .offset(x: ctx.snapshot.isPlaying ? 0 : 1.5)
                     .frame(width: playSize, height: playSize)
                     .background(
                         Circle()
                             .fill(
                                 LinearGradient(
-                                    colors: [Color(hex: 0xFBE08C), theme.goldBright, theme.gold],
+                                    colors: [Color(hex: 0xFBE08C), ctx.theme.goldBright, ctx.theme.gold],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -595,73 +817,79 @@ struct ControlBarView: View {
                         Circle()
                             .strokeBorder(Color(hex: 0xFFF0BE, opacity: 0.42), lineWidth: 1)
                     )
-                    .shadow(color: theme.gold.opacity(0.36), radius: 8, y: 2)
+                    .shadow(color: ctx.theme.gold.opacity(0.36), radius: 8, y: 2)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(snapshot.isPlaying ? (isEnglish ? "Pause" : "暂停") : (isEnglish ? "Play" : "播放"))
+            .accessibilityLabel(ctx.snapshot.isPlaying ? (ctx.isEnglish ? "Pause" : "暂停") : (ctx.isEnglish ? "Play" : "播放"))
 
-            if let onNextTrack {
+            if let onNextTrack = ctx.onNextTrack {
                 Button {
                     HapticsManager.light()
                     onNextTrack()
                 } label: {
                     Image(systemName: "forward.end.fill")
                         .font(.system(size: restartSize * 0.40, weight: .semibold))
-                        .foregroundColor(canStep ? theme.textPrimary : theme.textMuted.opacity(0.45))
+                        .foregroundColor(canStep ? ctx.theme.textPrimary : ctx.theme.textMuted.opacity(0.45))
                         .frame(width: restartSize, height: restartSize)
-                        .background(Circle().fill(theme.surfaceHover))
-                        .overlay(Circle().strokeBorder(theme.borderHairline, lineWidth: 0.8))
+                        .background(Circle().fill(ctx.theme.surfaceHover))
+                        .overlay(Circle().strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .disabled(!canStep)
-                .accessibilityLabel(isEnglish ? "Next track" : "下一首")
+                .accessibilityLabel(ctx.isEnglish ? "Next track" : "下一首")
             }
 
             Button {
                 HapticsManager.light()
-                onRestart()
+                ctx.onRestart()
             } label: {
                 Image(systemName: "arrow.counterclockwise")
                     .font(.system(size: restartSize * 0.44, weight: .semibold))
-                    .foregroundColor(theme.textSecondary)
+                    .foregroundColor(ctx.theme.textSecondary)
                     .frame(width: restartSize, height: restartSize)
-                    .background(Circle().fill(theme.surfaceHover))
-                    .overlay(Circle().strokeBorder(theme.borderHairline, lineWidth: 0.8))
+                    .background(Circle().fill(ctx.theme.surfaceHover))
+                    .overlay(Circle().strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Restart" : "重新开始")
+            .accessibilityLabel(ctx.isEnglish ? "Restart" : "重新开始")
         }
     }
+}
 
-    private func tempoControl(density: ControlDensity, showsSlider: Bool) -> some View {
+private struct ControlBarTempoGroup: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+    let showsSlider: Bool
+
+    var body: some View {
         let compact = density != .regular
-        let sliderWidth: CGFloat = (metrics.isWideSingleRowConsole && density == .compact)
+        let sliderWidth: CGFloat = (ctx.metrics.isWideSingleRowConsole && density == .compact)
             ? 44
             : (compact ? (density == .compact ? 68 : 92) : 104)
         let buttonSize: CGFloat = showsSlider ? (compact ? 20 : 24) : 17
-        let speed = !showsSlider && isDefaultTempo ? "1.0x" : String(format: "%.2fx", settings.tempoScale)
-        let bpm = "\(Int(snapshot.effectiveBpm.rounded())) BPM"
+        let speed = !showsSlider && ctx.isDefaultTempo ? "1.0x" : String(format: "%.2fx", ctx.settings.tempoScale)
+        let bpm = "\(Int(ctx.snapshot.effectiveBpm.rounded())) BPM"
 
-        return HStack(spacing: showsSlider ? (compact ? 4 : 6) : 2) {
+        HStack(spacing: showsSlider ? (compact ? 4 : 6) : 2) {
             tempoButton(increase: false, size: buttonSize)
             if showsSlider {
-                SlimGoldSlider(value: tempoBinding, range: tempoRange, step: tempoStep, isDark: theme.isDark)
+                SlimGoldSlider(value: ctx.tempoBinding, range: ctx.tempoRange, step: ctx.tempoStep, isDark: ctx.theme.isDark)
                     .frame(width: sliderWidth, height: compact ? 22 : 24)
                     .controlBounds(.tempoSlider)
                 tempoButton(increase: true, size: buttonSize)
             }
             Button {
                 HapticsManager.selection()
-                tempoBinding.wrappedValue = 1
+                ctx.tempoBinding.wrappedValue = 1
             } label: {
                 VStack(spacing: 0) {
                     Text(speed)
                         .font(PianoFont.mono(compact ? 10 : 11.5, weight: .semibold))
-                        .foregroundColor(isDefaultTempo ? theme.textPrimary : theme.goldBright)
+                        .foregroundColor(ctx.isDefaultTempo ? ctx.theme.textPrimary : ctx.theme.goldBright)
                     if showsSlider {
                         Text(bpm)
                             .font(PianoFont.mono(compact ? 9 : 10, weight: .medium))
-                            .foregroundColor(theme.textSecondary)
+                            .foregroundColor(ctx.theme.textSecondary)
                     }
                 }
                 .lineLimit(1)
@@ -670,7 +898,7 @@ struct ControlBarView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Reset speed to 1.0x" : "恢复原速")
+            .accessibilityLabel(ctx.isEnglish ? "Reset speed to 1.0x" : "恢复原速")
             .accessibilityValue("\(speed), \(bpm)")
             if !showsSlider {
                 tempoButton(increase: true, size: buttonSize)
@@ -680,39 +908,56 @@ struct ControlBarView: View {
         .frame(height: compact ? 27 : 31)
         .background(
             RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                .fill(isDefaultTempo ? theme.surfaceHover.opacity(0.55) : theme.goldSoft.opacity(0.45))
+                .fill(ctx.isDefaultTempo ? ctx.theme.surfaceHover.opacity(0.55) : ctx.theme.goldSoft.opacity(0.45))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                .strokeBorder(isDefaultTempo ? theme.borderHairline : theme.borderGold.opacity(0.7), lineWidth: 0.8)
+                .strokeBorder(ctx.isDefaultTempo ? ctx.theme.borderHairline : ctx.theme.borderGold.opacity(0.7), lineWidth: 0.8)
         )
     }
 
-    // 英文选项较长，紧凑时优先减少两侧留白，保留完整标题。
-    private var compactLabelPadding: CGFloat { isEnglish ? 1.5 : 4 }
+    private func tempoButton(increase: Bool, size: CGFloat) -> some View {
+        Button {
+            HapticsManager.selection()
+            ctx.tempoBinding.wrappedValue = ctx.settings.tempoScale + (increase ? ctx.tempoStep : -ctx.tempoStep)
+        } label: {
+            Image(systemName: increase ? "plus" : "minus")
+                .font(.system(size: size * 0.45, weight: .bold))
+                .foregroundColor(ctx.theme.textSecondary)
+                .frame(width: size, height: size)
+                .background(Circle().fill(ctx.theme.surfaceHover))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(increase ? (ctx.isEnglish ? "Increase Speed" : "加速") : (ctx.isEnglish ? "Decrease Speed" : "减速"))
+    }
+}
 
-    private func handModeSegmented(density: ControlDensity) -> some View {
+private struct ControlBarHandModeGroup: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
         let fontSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? compactLabelPadding : (density == .portraitMedium ? 5 : 8.5)
+        let hPad: CGFloat = density == .compact ? ctx.compactLabelPadding : (density == .portraitMedium ? 5 : 8.5)
         let itemHeight: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
 
-        return HStack(spacing: density == .compact ? 1 : 1.5) {
+        HStack(spacing: density == .compact ? 1 : 1.5) {
             ForEach(HandPracticeMode.allCases, id: \.self) { mode in
-                let selected = settings.handMode == mode
+                let selected = ctx.settings.handMode == mode
                 Button {
                     HapticsManager.selection()
-                    onUpdateSettings { $0.handMode = mode }
+                    ctx.onUpdateSettings { $0.handMode = mode }
                 } label: {
-                    Text(mode.label(isEnglish: isEnglish))
+                    Text(mode.label(isEnglish: ctx.isEnglish))
                         .font(.system(size: fontSize, weight: selected ? .bold : .medium))
-                        .foregroundColor(selected ? handModeActiveColor(mode) : theme.textSecondary)
+                        .foregroundColor(selected ? ctx.handModeActiveColor(mode) : ctx.theme.textSecondary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, hPad)
                         .frame(height: itemHeight)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(selected ? handModeBgColor(mode) : Color.clear)
+                                .fill(selected ? ctx.handModeBgColor(mode) : Color.clear)
                         )
                         .contentShape(Rectangle())
                 }
@@ -720,35 +965,40 @@ struct ControlBarView: View {
             }
         }
         .padding(2.5)
-        .background(segmentedShell)
+        .background(ctx.segmentedShell)
     }
+}
 
-    private func noteBadgeSegmented(density: ControlDensity) -> some View {
+private struct ControlBarNoteBadgeGroup: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
         let fontSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? compactLabelPadding : (density == .portraitMedium ? 5 : 8)
+        let hPad: CGFloat = density == .compact ? ctx.compactLabelPadding : (density == .portraitMedium ? 5 : 8)
         let itemHeight: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
 
-        return HStack(spacing: density == .compact ? 1 : 1.5) {
+        HStack(spacing: density == .compact ? 1 : 1.5) {
             ForEach(NoteBadgeMode.allCases, id: \.self) { mode in
-                let selected = settings.noteBadgeMode == mode
+                let selected = ctx.settings.noteBadgeMode == mode
                 Button {
                     HapticsManager.selection()
-                    onUpdateSettings {
+                    ctx.onUpdateSettings {
                         $0.noteBadgeMode = mode
                         $0.showLyricsBar = (mode != .none)
                         $0.showFingering = (mode != .none)
                     }
                 } label: {
-                    Text(noteBadgeLabel(mode))
+                    Text(ctx.noteBadgeLabel(mode))
                         .font(.system(size: fontSize, weight: selected ? .bold : .medium))
-                        .foregroundColor(selected ? theme.goldBright : theme.textSecondary)
+                        .foregroundColor(selected ? ctx.theme.goldBright : ctx.theme.textSecondary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, hPad)
                         .frame(height: itemHeight)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(selected ? theme.goldSoft : Color.clear)
+                                .fill(selected ? ctx.theme.goldSoft : Color.clear)
                         )
                         .contentShape(Rectangle())
                 }
@@ -756,46 +1006,56 @@ struct ControlBarView: View {
             }
         }
         .padding(2.5)
-        .background(segmentedShell)
+        .background(ctx.segmentedShell)
     }
+}
 
-    private func metronomeButton(density: ControlDensity) -> some View {
-        let active = settings.metronomeEnabled
+private struct ControlBarMetronomeButton: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
+        let active = ctx.settings.metronomeEnabled
         let iconSize: CGFloat = density == .compact ? 11.5 : (density == .portraitMedium ? 12.5 : 14)
         let buttonWidth: CGFloat = density == .compact ? 26 : (density == .portraitMedium ? 29 : 34)
         let buttonHeight: CGFloat = density == .compact ? 29 : (density == .portraitMedium ? 31 : 34)
 
-        return Button {
+        Button {
             HapticsManager.selection()
-            onUpdateSettings { $0.metronomeEnabled.toggle() }
+            ctx.onUpdateSettings { $0.metronomeEnabled.toggle() }
         } label: {
             Image(systemName: "metronome")
                 .font(.system(size: iconSize, weight: .semibold))
-                .foregroundColor(active ? theme.goldBright : theme.textSecondary)
+                .foregroundColor(active ? ctx.theme.goldBright : ctx.theme.textSecondary)
                 .frame(width: buttonWidth, height: buttonHeight)
                 .background(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(active ? theme.goldSoft : theme.surfaceHover.opacity(0.7))
+                        .fill(active ? ctx.theme.goldSoft : ctx.theme.surfaceHover.opacity(0.7))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(active ? theme.borderGold : theme.borderHairline, lineWidth: 0.8)
+                        .strokeBorder(active ? ctx.theme.borderGold : ctx.theme.borderHairline, lineWidth: 0.8)
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Metronome" : "节拍器")
+        .accessibilityLabel(ctx.isEnglish ? "Metronome" : "节拍器")
     }
+}
 
-    private func vocalSolfegeButton(density: ControlDensity) -> some View {
-        let active = settings.vocalSolfegeMode != .off
+private struct ControlBarVocalButton: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
+        let active = ctx.settings.vocalSolfegeMode != .off
         let iconSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 11 : 12)
         let fontSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? compactLabelPadding : (density == .portraitMedium ? 6 : 9)
+        let hPad: CGFloat = density == .compact ? ctx.compactLabelPadding : (density == .portraitMedium ? 6 : 9)
         let buttonHeight: CGFloat = density == .compact ? 29 : (density == .portraitMedium ? 31 : 34)
 
-        return Button {
+        Button {
             HapticsManager.selection()
-            onUpdateSettings {
+            ctx.onUpdateSettings {
                 if $0.vocalSolfegeMode == .off {
                     $0.vocalSolfegeMode = ($0.solfegeSystem == .movable) ? .movable : .fixed
                 } else {
@@ -806,65 +1066,70 @@ struct ControlBarView: View {
             HStack(spacing: density == .compact ? 2.5 : 3.5) {
                 Image(systemName: active ? "mic.fill" : "mic")
                     .font(.system(size: iconSize, weight: .semibold))
-                Text(isEnglish ? "Vocal" : "唱名")
+                Text(ctx.isEnglish ? "Vocal" : "唱名")
                     .font(.system(size: fontSize, weight: .semibold))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
-            .foregroundColor(active ? theme.goldBright : theme.textSecondary)
+            .foregroundColor(active ? ctx.theme.goldBright : ctx.theme.textSecondary)
             .padding(.horizontal, hPad)
             .frame(height: buttonHeight)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(active ? theme.goldSoft : theme.surfaceHover.opacity(0.7))
+                    .fill(active ? ctx.theme.goldSoft : ctx.theme.surfaceHover.opacity(0.7))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(active ? theme.borderGold : theme.borderHairline, lineWidth: 0.8)
+                    .strokeBorder(active ? ctx.theme.borderGold : ctx.theme.borderHairline, lineWidth: 0.8)
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Vocal Solfege" : "人声唱名")
+        .accessibilityLabel(ctx.isEnglish ? "Vocal Solfege" : "人声唱名")
     }
+}
 
-    private func cameraPresetSegmented(density: ControlDensity) -> some View {
+private struct ControlBarCameraGroup: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
         let iconSize: CGFloat = density == .compact ? 9.5 : (density == .portraitMedium ? 10.5 : 11.5)
         let iconWidth: CGFloat = density == .compact ? 18 : (density == .portraitMedium ? 20 : 24)
         let fontSize: CGFloat = density == .compact ? 9.5 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? compactLabelPadding : (density == .portraitMedium ? 5 : 8)
+        let hPad: CGFloat = density == .compact ? ctx.compactLabelPadding : (density == .portraitMedium ? 5 : 8)
         let itemHeight: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
 
-        return HStack(spacing: 1) {
+        HStack(spacing: 1) {
             Button {
                 HapticsManager.selection()
-                onResetCamera()
+                ctx.onResetCamera()
             } label: {
                 Image(systemName: "video")
                     .font(.system(size: iconSize, weight: .semibold))
-                    .foregroundColor(theme.textMuted)
+                    .foregroundColor(ctx.theme.textMuted)
                     .frame(width: iconWidth, height: itemHeight)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Reset Camera View" : "恢复默认视角")
+            .accessibilityLabel(ctx.isEnglish ? "Reset Camera View" : "恢复默认视角")
 
             ForEach(CameraPreset.allCases, id: \.self) { preset in
-                let selected = settings.cameraPreset == preset
+                let selected = ctx.settings.cameraPreset == preset
                 Button {
                     HapticsManager.selection()
-                    onUpdateSettings { $0.cameraPreset = preset }
-                    onResetCamera()
+                    ctx.onUpdateSettings { $0.cameraPreset = preset }
+                    ctx.onResetCamera()
                 } label: {
-                    Text(cameraPresetLabel(preset))
+                    Text(ctx.cameraPresetLabel(preset))
                         .font(.system(size: fontSize, weight: selected ? .bold : .medium))
-                        .foregroundColor(selected ? theme.goldBright : theme.textSecondary)
+                        .foregroundColor(selected ? ctx.theme.goldBright : ctx.theme.textSecondary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, hPad)
                         .frame(height: itemHeight)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(selected ? theme.goldSoft : Color.clear)
+                                .fill(selected ? ctx.theme.goldSoft : Color.clear)
                         )
                         .contentShape(Rectangle())
                 }
@@ -872,32 +1137,38 @@ struct ControlBarView: View {
             }
         }
         .padding(2.5)
-        .background(segmentedShell)
+        .background(ctx.segmentedShell)
     }
+}
 
-    private func volumeControl(sliderWidth: CGFloat, compact: Bool) -> some View {
+private struct ControlBarVolumeGroup: View {
+    let ctx: ControlBarContext
+    let sliderWidth: CGFloat
+    let compact: Bool
+
+    var body: some View {
         HStack(spacing: compact ? 3 : 4) {
             Button {
                 HapticsManager.selection()
-                toggleMute()
+                ctx.onToggleMute()
             } label: {
-                Image(systemName: settings.volume > 0.01 ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                Image(systemName: ctx.settings.volume > 0.01 ? "speaker.wave.2.fill" : "speaker.slash.fill")
                     .font(.system(size: compact ? 11 : 13, weight: .semibold))
-                    .foregroundColor(settings.volume > 0.01 ? theme.textSecondary : theme.rose)
+                    .foregroundColor(ctx.settings.volume > 0.01 ? ctx.theme.textSecondary : ctx.theme.rose)
                     .frame(width: compact ? 22 : 28, height: compact ? 22 : 28)
                     .background(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(theme.surfaceHover.opacity(0.7))
+                            .fill(ctx.theme.surfaceHover.opacity(0.7))
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(settings.volume > 0.01 ? (isEnglish ? "Mute" : "静音") : (isEnglish ? "Unmute" : "取消静音"))
+            .accessibilityLabel(ctx.settings.volume > 0.01 ? (ctx.isEnglish ? "Mute" : "静音") : (ctx.isEnglish ? "Unmute" : "取消静音"))
 
             SlimGoldSlider(
-                value: volumeBinding,
+                value: ctx.volumeBinding,
                 range: 0.0...1.0,
                 step: 0.01,
-                isDark: theme.isDark
+                isDark: ctx.theme.isDark
             )
             .frame(width: sliderWidth, height: compact ? 22 : 24)
             .controlBounds(.volumeSlider)
@@ -906,92 +1177,12 @@ struct ControlBarView: View {
         .frame(height: compact ? 29 : 34)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(theme.surfaceHover.opacity(0.45))
+                .fill(ctx.theme.surfaceHover.opacity(0.45))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(theme.borderHairline, lineWidth: 0.8)
+                .strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8)
         )
-    }
-
-    private var segmentedShell: some View {
-        RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(theme.isDark ? Color.black.opacity(0.36) : Color.black.opacity(0.05))
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(theme.borderHairline, lineWidth: 0.8)
-            )
-    }
-
-    private var verticalSeparator: some View {
-        Rectangle()
-            .fill(theme.borderHairline)
-            .frame(width: 1, height: 20)
-    }
-
-    // MARK: - Helpers
-
-    private func tempoButton(increase: Bool, size: CGFloat) -> some View {
-        Button {
-            HapticsManager.selection()
-            tempoBinding.wrappedValue = settings.tempoScale + (increase ? tempoStep : -tempoStep)
-        } label: {
-            Image(systemName: increase ? "plus" : "minus")
-                .font(.system(size: size * 0.45, weight: .bold))
-                .foregroundColor(theme.textSecondary)
-                .frame(width: size, height: size)
-                .background(Circle().fill(theme.surfaceHover))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(increase ? (isEnglish ? "Increase Speed" : "加速") : (isEnglish ? "Decrease Speed" : "减速"))
-    }
-
-    private func toggleMute() {
-        if settings.volume > 0.01 {
-            lastNonZeroVolume = settings.volume
-            onUpdateSettings { $0.volume = 0 }
-        } else {
-            onUpdateSettings { $0.volume = max(0.2, lastNonZeroVolume) }
-        }
-    }
-
-    private func handModeActiveColor(_ mode: HandPracticeMode) -> Color {
-        switch mode {
-        case .both: return theme.goldBright
-        case .right: return theme.rightHandBright
-        case .left: return theme.leftHandBright
-        }
-    }
-
-    private func handModeBgColor(_ mode: HandPracticeMode) -> Color {
-        switch mode {
-        case .both: return theme.goldSoft
-        case .right: return theme.rightHandSoft
-        case .left: return theme.leftHandSoft
-        }
-    }
-
-    private func noteBadgeLabel(_ mode: NoteBadgeMode) -> String {
-        switch mode {
-        case .finger: return isEnglish ? "Finger" : "指法"
-        case .solfege: return isEnglish ? "Solfege" : "唱名"
-        case .note: return isEnglish ? "Note" : "音名"
-        case .jianpu: return isEnglish ? "Jianpu" : "简谱"
-        case .none: return isEnglish ? "Off" : "关"
-        }
-    }
-
-    private func cameraPresetLabel(_ preset: CameraPreset) -> String {
-        switch preset {
-        case .classic: return isEnglish ? "Classic" : "经典"
-        case .performer: return isEnglish ? "Player" : "演奏者"
-        case .cinematic: return isEnglish ? "Cinema" : "电影"
-        }
-    }
-
-    private func formatDuration(_ sec: Double) -> String {
-        let clamped = max(0, Int(sec.rounded()))
-        return String(format: "%d:%02d", clamped / 60, clamped % 60)
     }
 }
 

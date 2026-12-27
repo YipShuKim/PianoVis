@@ -310,6 +310,40 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
         XCTAssertFalse(wide.isExpandedTwoRowConsole)
     }
 
+    /// 防止 SwiftUI 嵌套泛型类型元数据过深在真机 1 MB 主线程栈上触发 `decodeMangledType` 栈溢出。
+    func testViewBodyGenericTypeMetadataFitsMobileStack() {
+        let controlBarDesc = String(reflecting: ControlBarView.Body.self)
+        let visualizerDesc = String(reflecting: VisualizerView.Body.self)
+        let homeDesc = String(reflecting: HomeView.Body.self)
+        let songInfoDesc = String(reflecting: SongInfoSheet.Body.self)
+        let favoritesDesc = String(reflecting: FavoritesView.Body.self)
+        let composerDesc = String(reflecting: ComposerSongsView.Body.self)
+
+        print("TYPE_META_LEN controlBar=\(controlBarDesc.count) visualizer=\(visualizerDesc.count) home=\(homeDesc.count) songInfo=\(songInfoDesc.count) favorites=\(favoritesDesc.count) composer=\(composerDesc.count)")
+
+        XCTAssertLessThan(controlBarDesc.count, 4_000, "ControlBarView.Body 泛型类型过深 (\(controlBarDesc.count) 字符)")
+        XCTAssertLessThan(visualizerDesc.count, 16_000, "VisualizerView.Body 泛型类型过深 (\(visualizerDesc.count) 字符)")
+        XCTAssertLessThan(homeDesc.count, 12_000, "HomeView.Body 泛型类型过深 (\(homeDesc.count) 字符)")
+        XCTAssertLessThan(songInfoDesc.count, 6_000, "SongInfoSheet.Body 泛型类型过深 (\(songInfoDesc.count) 字符)")
+        XCTAssertLessThan(favoritesDesc.count, 6_000, "FavoritesView.Body 泛型类型过深 (\(favoritesDesc.count) 字符)")
+        XCTAssertLessThan(composerDesc.count, 6_000, "ComposerSongsView.Body 泛型类型过深 (\(composerDesc.count) 字符)")
+
+        // 在 512 KB 栈线程（仅为真机主线程 1 MB 栈的一半）上解析所有核心视图 Body 类型，确保绝不栈溢出。
+        let done = expectation(description: "512KB stack metadata decode")
+        let worker = Thread {
+            _ = String(reflecting: ControlBarView.Body.self)
+            _ = String(reflecting: VisualizerView.Body.self)
+            _ = String(reflecting: HomeView.Body.self)
+            _ = String(reflecting: SongInfoSheet.Body.self)
+            _ = String(reflecting: FavoritesView.Body.self)
+            _ = String(reflecting: ComposerSongsView.Body.self)
+            done.fulfill()
+        }
+        worker.stackSize = 512 * 1024
+        worker.start()
+        wait(for: [done], timeout: 5.0)
+    }
+
     @MainActor
     func testControlBarHeightAndHorizontalScrolling() async throws {
         guard PianoAudioEngine.usesOfflineAudio else { return XCTFail("测试进程必须隔离音频输出") }

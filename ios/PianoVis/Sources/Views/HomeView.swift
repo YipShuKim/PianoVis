@@ -44,8 +44,8 @@ struct HomeView: View {
 
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
-                            categoryPills
-                            filterControlsBar
+                            HomeCategoryPillsView(appVM: appVM, theme: theme, isEnglish: isEnglish)
+                            HomeFilterControlsView(appVM: appVM, theme: theme, isEnglish: isEnglish)
 
                             if let error = appVM.loadError {
                                 errorBanner(error)
@@ -55,7 +55,16 @@ struct HomeView: View {
                                 successBanner(message)
                             }
 
-                            favoritesSection(usesFullScreen: metrics.usesDuoVerticalToolbar)
+                            HomeFavoritesSectionView(
+                                appVM: appVM,
+                                theme: theme,
+                                isEnglish: isEnglish,
+                                onOpenAll: {
+                                    search.endEditing()
+                                    favoritesUsesFullScreen = metrics.usesDuoVerticalToolbar
+                                    showFavorites = true
+                                }
+                            )
 
                             if !appVM.importedEntries.isEmpty {
                                 importedMidiSection(columns: columns, metrics: metrics)
@@ -205,223 +214,6 @@ struct HomeView: View {
         }
     }
 
-    private var categoryPills: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                categoryPill(
-                    title: isEnglish ? "All" : "全部",
-                    count: appVM.categoryCount(nil),
-                    selected: appVM.selectedCategory == nil
-                ) {
-                    HapticsManager.selection()
-                    appVM.selectedCategory = nil
-                }
-
-                ForEach(SongCategory.allCases.filter { appVM.categoryCount($0) > 0 }, id: \.self) { category in
-                    categoryPill(
-                        title: shortCategoryLabel(category),
-                        count: appVM.categoryCount(category),
-                        selected: appVM.selectedCategory == category
-                    ) {
-                        HapticsManager.selection()
-                        appVM.selectedCategory = category
-                    }
-                }
-            }
-            .padding(.vertical, 1)
-        }
-    }
-
-    private func categoryPill(title: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Text(title)
-                    .font(.system(size: 12, weight: selected ? .bold : .medium))
-                Text("\(count)")
-                    .font(PianoFont.mono(10.5, weight: .semibold))
-                    .opacity(selected ? 0.92 : 0.65)
-            }
-            .foregroundColor(selected ? Color(hex: 0x0A0C12) : theme.textSecondary)
-            .padding(.horizontal, 10.5)
-            .padding(.vertical, 5.5)
-            .background(
-                Capsule()
-                    .fill(
-                        selected
-                            ? AnyShapeStyle(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            : AnyShapeStyle(theme.surface)
-                    )
-            )
-            .overlay(
-                Capsule()
-                    .strokeBorder(selected ? Color.clear : theme.borderHairline, lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var selectedGradeLabel: String {
-        if let grade = appVM.selectedDifficulty {
-            return isEnglish ? "Lv.\(grade)" : "\(grade)级"
-        }
-        return isEnglish ? "All Grades" : "全等级"
-    }
-
-    private var filterControlsBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 5.5) {
-                Menu {
-                    ForEach(HomeGroupBy.allCases) { mode in
-                        Button {
-                            HapticsManager.selection()
-                            appVM.groupBy = mode
-                        } label: {
-                            if appVM.groupBy == mode {
-                                Label(mode.label(isEnglish: isEnglish), systemImage: "checkmark")
-                            } else {
-                                Text(mode.label(isEnglish: isEnglish))
-                            }
-                        }
-                    }
-                } label: {
-                    filterMenuChip(
-                        icon: "rectangle.grid.2x2",
-                        text: appVM.groupBy.label(isEnglish: isEnglish),
-                        active: appVM.groupBy != .none
-                    )
-                }
-
-                Menu {
-                    ForEach(HomeSortBy.allCases) { mode in
-                        Button {
-                            HapticsManager.selection()
-                            appVM.sortBy = mode
-                        } label: {
-                            if appVM.sortBy == mode {
-                                Label(mode.label(isEnglish: isEnglish), systemImage: "checkmark")
-                            } else {
-                                Text(mode.label(isEnglish: isEnglish))
-                            }
-                        }
-                    }
-                } label: {
-                    filterMenuChip(
-                        icon: "arrow.up.arrow.down",
-                        text: appVM.sortBy.label(isEnglish: isEnglish),
-                        active: appVM.sortBy != .popular
-                    )
-                }
-
-                Menu {
-                    ForEach(HomeKeyFilter.allCases) { kf in
-                        Button {
-                            HapticsManager.selection()
-                            appVM.keyFilter = kf
-                        } label: {
-                            if appVM.keyFilter == kf {
-                                Label(kf.label(isEnglish: isEnglish), systemImage: "checkmark")
-                            } else {
-                                Text(kf.label(isEnglish: isEnglish))
-                            }
-                        }
-                    }
-                } label: {
-                    filterMenuChip(
-                        icon: "music.note",
-                        text: appVM.keyFilter.label(isEnglish: isEnglish),
-                        active: appVM.keyFilter != .all
-                    )
-                }
-
-                Menu {
-                    Button {
-                        HapticsManager.selection()
-                        appVM.selectedDifficulty = nil
-                    } label: {
-                        if appVM.selectedDifficulty == nil {
-                            Label(isEnglish ? "All Grades" : "全等级", systemImage: "checkmark")
-                        } else {
-                            Text(isEnglish ? "All Grades" : "全等级")
-                        }
-                    }
-
-                    ForEach(1...10, id: \.self) { grade in
-                        Button {
-                            HapticsManager.selection()
-                            appVM.selectedDifficulty = grade
-                        } label: {
-                            let label = isEnglish ? "Grade \(grade)" : "\(grade) 级"
-                            if appVM.selectedDifficulty == grade {
-                                Label(label, systemImage: "checkmark")
-                            } else {
-                                Text(label)
-                            }
-                        }
-                    }
-                } label: {
-                    filterMenuChip(
-                        icon: "chart.bar.fill",
-                        text: selectedGradeLabel,
-                        active: appVM.selectedDifficulty != nil
-                    )
-                }
-
-                if appVM.hasActiveFilters {
-                    Button {
-                        appVM.resetFilters()
-                    } label: {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(theme.goldBright)
-                            .frame(width: 26, height: 26)
-                            .background(Circle().fill(theme.goldSoft))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(isEnglish ? "Reset filters" : "重置筛选")
-                }
-            }
-            .padding(.vertical, 1)
-            .padding(.trailing, 10)
-        }
-        .mask(
-            HStack(spacing: 0) {
-                Color.black
-                LinearGradient(
-                    colors: [Color.black, Color.black.opacity(0.0)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .frame(width: 12)
-            }
-        )
-    }
-
-    private func filterMenuChip(icon: String, text: String, active: Bool = false) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(active ? theme.goldBright : theme.gold)
-            Text(text)
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundColor(active ? theme.goldBright : theme.textPrimary)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-            Image(systemName: "chevron.down")
-                .font(.system(size: 8.5, weight: .semibold))
-                .foregroundColor(active ? theme.gold : theme.textMuted)
-        }
-        .padding(.horizontal, 8.5)
-        .padding(.vertical, 5)
-        .background(
-            Capsule()
-                .fill(active ? theme.goldSoft : theme.surface)
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(active ? theme.borderGold : theme.borderHairline, lineWidth: 0.9)
-        )
-    }
-
     private var crossCategorySearchBanner: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
@@ -438,63 +230,6 @@ struct HomeView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .glassCard(theme: theme, cornerRadius: 9)
-    }
-
-    private func favoritesSection(usesFullScreen: Bool) -> some View {
-        let entries = appVM.favoriteEntries
-        return VStack(alignment: .leading, spacing: 6) {
-            Button {
-                search.endEditing()
-                favoritesUsesFullScreen = usesFullScreen
-                showFavorites = true
-            } label: {
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "heart.fill").foregroundColor(theme.rose)
-                        Text(isEnglish ? "My Favorites" : "我喜爱的音乐")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundColor(theme.textPrimary)
-                        Text("\(entries.count)")
-                            .font(PianoFont.mono(11, weight: .semibold))
-                            .foregroundColor(theme.rose)
-                            .padding(.horizontal, 7).padding(.vertical, 2)
-                            .background(Capsule().fill(theme.rose.opacity(0.12)))
-                        Spacer()
-                        Text(isEnglish ? "View All" : "查看全部")
-                        Image(systemName: "chevron.right").font(.caption2.bold())
-                    }
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(theme.gold)
-                    if entries.isEmpty {
-                        Text(isEnglish ? "Tap a heart to save a piece here." : "轻点曲目旁的爱心，就能收藏到这里。")
-                            .font(.caption)
-                            .foregroundColor(theme.textSecondary)
-                            .lineLimit(1)
-                    }
-                }
-                .padding(.horizontal, 11).padding(.vertical, 8)
-                .glassCard(theme: theme, cornerRadius: 12)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("openFavorites")
-            if !entries.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 9) {
-                        ForEach(entries) { entry in
-                            CompactSongCardView(
-                                entry: entry, isEnglish: isEnglish, isLoading: appVM.loadingSongId == entry.id,
-                                playCount: appVM.playCount(for: entry.id), coverHeight: 60, isFavorite: true,
-                                onToggleFavorite: { appVM.toggleFavorite(entry.id) }, trackPrefix: "previewTrack"
-                            ) {
-                                appVM.selectSongFromFavorites(entry, filteredEntries: entries)
-                            }
-                            .frame(width: 184)
-                        }
-                    }
-                }
-                .scrollDismissesKeyboard(.immediately)
-            }
-        }
     }
 
     private func sectionView(
@@ -881,5 +616,294 @@ struct SongSearchBar: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 7)
         .glassCard(theme: theme, cornerRadius: 11)
+    }
+}
+
+private struct HomeCategoryPillsView: View {
+    @ObservedObject var appVM: AppViewModel
+    let theme: PianoTheme
+    let isEnglish: Bool
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                categoryPill(
+                    title: isEnglish ? "All" : "全部",
+                    count: appVM.categoryCount(nil),
+                    selected: appVM.selectedCategory == nil
+                ) {
+                    HapticsManager.selection()
+                    appVM.selectedCategory = nil
+                }
+
+                ForEach(SongCategory.allCases.filter { appVM.categoryCount($0) > 0 }, id: \.self) { category in
+                    categoryPill(
+                        title: category.shortLabel(isEnglish: isEnglish),
+                        count: appVM.categoryCount(category),
+                        selected: appVM.selectedCategory == category
+                    ) {
+                        HapticsManager.selection()
+                        appVM.selectedCategory = category
+                    }
+                }
+            }
+            .padding(.vertical, 1)
+        }
+    }
+
+    private func categoryPill(title: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.system(size: 12, weight: selected ? .bold : .medium))
+                Text("\(count)")
+                    .font(PianoFont.mono(10.5, weight: .semibold))
+                    .opacity(selected ? 0.92 : 0.65)
+            }
+            .foregroundColor(selected ? Color(hex: 0x0A0C12) : theme.textSecondary)
+            .padding(.horizontal, 10.5)
+            .padding(.vertical, 5.5)
+            .background(
+                Capsule()
+                    .fill(
+                        selected
+                            ? AnyShapeStyle(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            : AnyShapeStyle(theme.surface)
+                    )
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(selected ? Color.clear : theme.borderHairline, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct HomeFilterControlsView: View {
+    @ObservedObject var appVM: AppViewModel
+    let theme: PianoTheme
+    let isEnglish: Bool
+
+    private var selectedGradeLabel: String {
+        if let grade = appVM.selectedDifficulty {
+            return isEnglish ? "Lv.\(grade)" : "\(grade)级"
+        }
+        return isEnglish ? "All Grades" : "全等级"
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 5.5) {
+                Menu {
+                    ForEach(HomeGroupBy.allCases) { mode in
+                        Button {
+                            HapticsManager.selection()
+                            appVM.groupBy = mode
+                        } label: {
+                            if appVM.groupBy == mode {
+                                Label(mode.label(isEnglish: isEnglish), systemImage: "checkmark")
+                            } else {
+                                Text(mode.label(isEnglish: isEnglish))
+                            }
+                        }
+                    }
+                } label: {
+                    filterMenuChip(
+                        icon: "rectangle.grid.2x2",
+                        text: appVM.groupBy.label(isEnglish: isEnglish),
+                        active: appVM.groupBy != .none
+                    )
+                }
+
+                Menu {
+                    ForEach(HomeSortBy.allCases) { mode in
+                        Button {
+                            HapticsManager.selection()
+                            appVM.sortBy = mode
+                        } label: {
+                            if appVM.sortBy == mode {
+                                Label(mode.label(isEnglish: isEnglish), systemImage: "checkmark")
+                            } else {
+                                Text(mode.label(isEnglish: isEnglish))
+                            }
+                        }
+                    }
+                } label: {
+                    filterMenuChip(
+                        icon: "arrow.up.arrow.down",
+                        text: appVM.sortBy.label(isEnglish: isEnglish),
+                        active: appVM.sortBy != .popular
+                    )
+                }
+
+                Menu {
+                    ForEach(HomeKeyFilter.allCases) { kf in
+                        Button {
+                            HapticsManager.selection()
+                            appVM.keyFilter = kf
+                        } label: {
+                            if appVM.keyFilter == kf {
+                                Label(kf.label(isEnglish: isEnglish), systemImage: "checkmark")
+                            } else {
+                                Text(kf.label(isEnglish: isEnglish))
+                            }
+                        }
+                    }
+                } label: {
+                    filterMenuChip(
+                        icon: "music.note",
+                        text: appVM.keyFilter.label(isEnglish: isEnglish),
+                        active: appVM.keyFilter != .all
+                    )
+                }
+
+                Menu {
+                    Button {
+                        HapticsManager.selection()
+                        appVM.selectedDifficulty = nil
+                    } label: {
+                        if appVM.selectedDifficulty == nil {
+                            Label(isEnglish ? "All Grades" : "全等级", systemImage: "checkmark")
+                        } else {
+                            Text(isEnglish ? "All Grades" : "全等级")
+                        }
+                    }
+
+                    ForEach(1...10, id: \.self) { grade in
+                        Button {
+                            HapticsManager.selection()
+                            appVM.selectedDifficulty = grade
+                        } label: {
+                            let label = isEnglish ? "Grade \(grade)" : "\(grade) 级"
+                            if appVM.selectedDifficulty == grade {
+                                Label(label, systemImage: "checkmark")
+                            } else {
+                                Text(label)
+                            }
+                        }
+                    }
+                } label: {
+                    filterMenuChip(
+                        icon: "chart.bar.fill",
+                        text: selectedGradeLabel,
+                        active: appVM.selectedDifficulty != nil
+                    )
+                }
+
+                if appVM.hasActiveFilters {
+                    Button {
+                        appVM.resetFilters()
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(theme.goldBright)
+                            .frame(width: 26, height: 26)
+                            .background(Circle().fill(theme.goldSoft))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isEnglish ? "Reset filters" : "重置筛选")
+                }
+            }
+            .padding(.vertical, 1)
+            .padding(.trailing, 10)
+        }
+        .mask(
+            HStack(spacing: 0) {
+                Color.black
+                LinearGradient(
+                    colors: [Color.black, Color.black.opacity(0.0)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 12)
+            }
+        )
+    }
+
+    private func filterMenuChip(icon: String, text: String, active: Bool = false) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundColor(active ? theme.goldBright : theme.gold)
+            Text(text)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundColor(active ? theme.goldBright : theme.textPrimary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 8.5, weight: .semibold))
+                .foregroundColor(active ? theme.gold : theme.textMuted)
+        }
+        .padding(.horizontal, 8.5)
+        .padding(.vertical, 5)
+        .background(
+            Capsule()
+                .fill(active ? theme.goldSoft : theme.surface)
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(active ? theme.borderGold : theme.borderHairline, lineWidth: 0.9)
+        )
+    }
+}
+
+private struct HomeFavoritesSectionView: View {
+    @ObservedObject var appVM: AppViewModel
+    let theme: PianoTheme
+    let isEnglish: Bool
+    let onOpenAll: () -> Void
+
+    var body: some View {
+        let entries = appVM.favoriteEntries
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: onOpenAll) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "heart.fill").foregroundColor(theme.rose)
+                        Text(isEnglish ? "My Favorites" : "我喜爱的音乐")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(theme.textPrimary)
+                        Text("\(entries.count)")
+                            .font(PianoFont.mono(11, weight: .semibold))
+                            .foregroundColor(theme.rose)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Capsule().fill(theme.rose.opacity(0.12)))
+                        Spacer()
+                        Text(isEnglish ? "View All" : "查看全部")
+                        Image(systemName: "chevron.right").font(.caption2.bold())
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(theme.gold)
+                    if entries.isEmpty {
+                        Text(isEnglish ? "Tap a heart to save a piece here." : "轻点曲目旁的爱心，就能收藏到这里。")
+                            .font(.caption)
+                            .foregroundColor(theme.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 11).padding(.vertical, 8)
+                .glassCard(theme: theme, cornerRadius: 12)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("openFavorites")
+            if !entries.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 9) {
+                        ForEach(entries) { entry in
+                            CompactSongCardView(
+                                entry: entry, isEnglish: isEnglish, isLoading: appVM.loadingSongId == entry.id,
+                                playCount: appVM.playCount(for: entry.id), coverHeight: 60, isFavorite: true,
+                                onToggleFavorite: { appVM.toggleFavorite(entry.id) }, trackPrefix: "previewTrack"
+                            ) {
+                                appVM.selectSongFromFavorites(entry, filteredEntries: entries)
+                            }
+                            .frame(width: 184)
+                        }
+                    }
+                }
+                .scrollDismissesKeyboard(.immediately)
+            }
+        }
     }
 }

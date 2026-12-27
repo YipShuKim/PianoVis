@@ -82,9 +82,42 @@ struct VisualizerView: View {
 
                     VStack(spacing: 0) {
                         // 1. Top Concert HUD Bar
-                        topConcertHUD(
-                            metrics: metrics, topHudOcclusion: topHudOcclusion,
-                            usesNativeToolbar: navigationMetrics.usesDuoVerticalToolbar
+                        VisualizerTopHUDView(
+                            song: song,
+                            appVM: appVM,
+                            engine: engine,
+                            orientationManager: orientationManager,
+                            theme: theme,
+                            metrics: metrics,
+                            topHudOcclusion: topHudOcclusion,
+                            usesNativeToolbar: navigationMetrics.usesDuoVerticalToolbar,
+                            manualPedal: manualPedal,
+                            showSongInfo: showSongInfo,
+                            showSettings: showSettings,
+                            currentFps: {
+                                #if DEBUG
+                                currentFps
+                                #else
+                                60
+                                #endif
+                            }(),
+                            hideDebugFpsBadge: {
+                                #if DEBUG
+                                hideDebugFpsBadge
+                                #else
+                                true
+                                #endif
+                            }(),
+                            onBack: {
+                                prepareForBack()
+                                onBack()
+                            },
+                            onPresentSongInfo: { toComposer, useFullScreen in
+                                presentSongInfo(toComposer: toComposer, useFullScreen: useFullScreen)
+                            },
+                            onOpenSettings: {
+                                showSettings = true
+                            }
                         )
 
                         // 2. Main Concert Stage (.stage-workspace)
@@ -131,7 +164,17 @@ struct VisualizerView: View {
                                         }
                                     )
 
-                                    stageOverlays(metrics: metrics)
+                                    VisualizerStageOverlaysView(
+                                        song: song,
+                                        appVM: appVM,
+                                        engine: engine,
+                                        theme: theme,
+                                        metrics: metrics,
+                                        manualActiveNotes: manualActiveNotes,
+                                        hasHandShifts: hasHandShifts,
+                                        cameraAdjusted: cameraAdjusted,
+                                        onResetCamera: resetCameraView
+                                    )
                                 }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .clipped()
@@ -1603,6 +1646,623 @@ private struct MaxWidthHuggingLayout: Layout {
         child.place(
             at: bounds.origin,
             proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+        )
+    }
+}
+
+// MARK: - Shallow Nominal Subviews for Top HUD & Stage Overlays (Prevents Deep Type Metadata Stack Overflow)
+
+private struct VisualizerTopHUDView: View {
+    let song: SongDefinition
+    @ObservedObject var appVM: AppViewModel
+    @ObservedObject var engine: PlaybackEngine
+    @ObservedObject var orientationManager: OrientationManager
+    let theme: PianoTheme
+    let metrics: AdaptiveLayoutMetrics
+    let topHudOcclusion: CGRect?
+    let usesNativeToolbar: Bool
+    let manualPedal: Bool
+    let showSongInfo: Bool
+    let showSettings: Bool
+    let currentFps: Int
+    let hideDebugFpsBadge: Bool
+    let onBack: () -> Void
+    let onPresentSongInfo: (Bool, Bool) -> Void
+    let onOpenSettings: () -> Void
+
+    private var isEnglish: Bool { appVM.isEnglish }
+    private var settings: VisualizerSettings { appVM.settings }
+
+    var body: some View {
+        let moveModeToggleToLeft: Bool = {
+            guard metrics.isHudSingleRow else { return false }
+            if let occ = topHudOcclusion {
+                return occ.midX >= metrics.size.width * 0.45
+            }
+            return metrics.isDuoInnerLandscape
+        }()
+        let localOccMinX = topHudOcclusion.map { $0.minX - metrics.hudLeadingPadding - 6 }
+        let localOccMaxX = topHudOcclusion.map { $0.maxX - metrics.hudLeadingPadding + 6 }
+
+        VStack(spacing: metrics.isHudSingleRow ? 0 : 4.5) {
+            if metrics.isHudSingleRow {
+                let rowSpacing: CGFloat = metrics.isTightSingleRowHud
+                    ? (metrics.size.width < 680 ? 5 : 6)
+                    : 9
+                TopHudCameraAvoidanceLayout(
+                    spacing: rowSpacing,
+                    occlusionMinX: localOccMinX,
+                    occlusionMaxX: localOccMaxX
+                ) {
+                    leftCluster(includeModeToggle: moveModeToggleToLeft)
+                    badgesStrip(compact: metrics.isCompactHeight || metrics.size.width < 680)
+                        .frame(maxWidth: .infinity)
+                    rightCluster(includeModeToggle: !moveModeToggleToLeft)
+                }
+            } else {
+                let row1IconSize: CGFloat = metrics.isDuoInnerExpanded ? 34 : 28
+                let row2IconSize: CGFloat = metrics.isDuoInnerExpanded ? 34 : 26
+                HStack(spacing: 6) {
+                    leftCluster(includeModeToggle: false)
+                    Spacer(minLength: 4)
+                    modeToggle(compact: true, tall: metrics.isDuoInnerExpanded)
+                    orientationLockButton(size: row1IconSize)
+                    settingsButton(size: row1IconSize)
+                }
+
+                HStack(spacing: 6) {
+                    badgesStrip(compact: true)
+                        .frame(maxWidth: .infinity)
+                    #if DEBUG
+                    if !hideDebugFpsBadge {
+                        fpsBadge(compact: true)
+                    }
+                    #endif
+                    langToggleButton(size: row2IconSize)
+                    themeToggleButton(size: row2IconSize)
+                }
+            }
+        }
+        .padding(.leading, metrics.hudLeadingPadding)
+        .padding(.trailing, metrics.hudTrailingPadding)
+        .padding(.top, metrics.hudTopPadding)
+        .padding(.bottom, metrics.hudVerticalPadding)
+        .background(hudBackground)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(theme.borderHairline)
+                .frame(height: 1)
+        }
+    }
+
+    private var hudBackground: some View {
+        LinearGradient(
+            colors: theme.isDark
+                ? [Color(red: 12 / 255, green: 15 / 255, blue: 22 / 255, opacity: 0.97),
+                   Color(red: 10 / 255, green: 12 / 255, blue: 18 / 255, opacity: 0.95)]
+                : [Color(hex: 0xFCF9F2, opacity: 0.97), Color(hex: 0xF3ECE0, opacity: 0.96)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .ignoresSafeArea(edges: .top)
+    }
+
+    private func leftCluster(includeModeToggle: Bool) -> some View {
+        let ultraTight = metrics.isHudSingleRow && metrics.size.width < 680
+        let tight = metrics.isCompactHeight || metrics.isTightSingleRowHud
+        let iconSize: CGFloat = metrics.isCompactHeight
+            ? 27
+            : (metrics.isDuoInnerExpanded ? 34 : (metrics.isTightSingleRowHud ? 28 : 31))
+        let backVisualWidth: CGFloat
+        let backVisualHeight: CGFloat
+        let backHitWidth: CGFloat
+        let backHitHeight: CGFloat
+        let backChevronSize: CGFloat
+        if metrics.isWide {
+            backVisualWidth = 44; backVisualHeight = 42
+            backHitWidth = 44; backHitHeight = 44
+            backChevronSize = metrics.showBackButtonLabel ? 15.5 : 16.5
+        } else if metrics.isCompactHeight {
+            backVisualWidth = 38; backVisualHeight = 32
+            backHitWidth = 44; backHitHeight = 40
+            backChevronSize = 15
+        } else {
+            backVisualWidth = 44; backVisualHeight = 40
+            backHitWidth = 44; backHitHeight = 44
+            backChevronSize = 16.5
+        }
+        let infoCornerRadius: CGFloat = iconSize >= 34 ? 9 : 8
+        let titleMaxWidth: CGFloat
+        if metrics.isWide {
+            titleMaxWidth = 230
+        } else if ultraTight {
+            titleMaxWidth = metrics.size.width < 630 ? 84 : 98
+        } else if metrics.isTightSingleRowHud {
+            titleMaxWidth = 108
+        } else if metrics.isHudSingleRow {
+            titleMaxWidth = 150
+        } else {
+            titleMaxWidth = .infinity
+        }
+
+        return HStack(spacing: ultraTight ? 5 : (metrics.isCompactWidth || metrics.isTightSingleRowHud ? 6 : 8)) {
+            Button {
+                HapticsManager.light()
+                onBack()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: backChevronSize, weight: .bold))
+                    if metrics.showBackButtonLabel {
+                        Text(isEnglish ? "Library" : "返回曲库")
+                            .font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                }
+                .foregroundColor(theme.textPrimary)
+                .padding(.horizontal, metrics.showBackButtonLabel ? 13 : 0)
+                .frame(minWidth: backVisualWidth, minHeight: backVisualHeight)
+                .frame(width: metrics.showBackButtonLabel ? nil : backVisualWidth, height: backVisualHeight)
+                .background(Capsule().fill(theme.surfaceHover.opacity(theme.isDark ? 0.90 : 0.92)))
+                .overlay(Capsule().strokeBorder(theme.isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.14), lineWidth: 1))
+                .frame(minWidth: backHitWidth, minHeight: backHitHeight)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isEnglish ? "Back to Library" : "返回曲库")
+
+            Group {
+                if metrics.isHudSingleRow {
+                    MaxWidthHuggingLayout(maxWidth: titleMaxWidth) {
+                        titleStack
+                    }
+                } else {
+                    titleStack
+                        .frame(maxWidth: titleMaxWidth, alignment: .leading)
+                }
+            }
+            .layoutPriority(1)
+
+            if !usesNativeToolbar {
+                Button {
+                    HapticsManager.selection()
+                    onPresentSongInfo(false, false)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "book.closed")
+                            .font(.system(size: iconSize >= 34 ? 14 : 12, weight: .semibold))
+                        if metrics.showInfoButtonLabel {
+                            Text(isEnglish ? "Notes" : "曲目详情")
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+                    .foregroundColor(showSongInfo ? theme.goldBright : theme.gold)
+                    .padding(.horizontal, metrics.showInfoButtonLabel ? 9 : 0)
+                    .frame(minWidth: iconSize, minHeight: iconSize)
+                    .background(RoundedRectangle(cornerRadius: infoCornerRadius, style: .continuous).fill(showSongInfo ? theme.goldSoft : theme.surfaceHover.opacity(0.75)))
+                    .overlay(RoundedRectangle(cornerRadius: infoCornerRadius, style: .continuous).strokeBorder(showSongInfo ? theme.borderGold : theme.borderHairline, lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isEnglish ? "Song Info" : "曲目详情")
+            }
+
+            if includeModeToggle {
+                modeToggle(compact: tight, tall: metrics.isDuoInnerExpanded)
+            }
+        }
+    }
+
+    private var titleStack: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(song.meta.displayTitle(isEnglish: isEnglish))
+                .accessibilityIdentifier("playingTrack.\(song.id)")
+                .font(.system(size: metrics.isCompactHeight ? 13 : (metrics.isTightSingleRowHud ? 13.5 : 14.5), weight: .bold))
+                .foregroundColor(theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            Button {
+                onPresentSongInfo(true, usesNativeToolbar)
+            } label: {
+                Text(song.meta.displayComposer(isEnglish: isEnglish))
+                    .font(.system(size: metrics.isCompactHeight ? 10 : 10.5, weight: .medium))
+                    .foregroundColor(theme.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel((isEnglish ? "Composer: " : "作曲家：") + song.meta.displayComposer(isEnglish: isEnglish))
+            .accessibilityIdentifier("playingComposer")
+        }
+    }
+
+    private func badgesStrip(compact: Bool) -> some View {
+        let snapshot = engine.snapshot
+        let measureInfo = MusicTheory.beatToMeasureInfo(
+            beat: snapshot.currentBeat,
+            timeSignature: song.meta.timeSignature,
+            pickupBeats: song.pickupBeats,
+            timeSignatureChanges: song.timeSignatureChanges
+        )
+        let keyLabel = isEnglish ? song.meta.keySignature.labelEn : song.meta.keySignature.labelZh
+        let tsLabel = "\(measureInfo.timeSignature.numerator)/\(measureInfo.timeSignature.denominator)"
+        let bpmValue = Int(snapshot.effectiveBpm.rounded())
+        let tempoMarking = metrics.isWide
+            ? MusicTheory.tempoMarkingLabel(song.meta.tempoMarking, isEnglish: isEnglish)
+            : ""
+        let tightSingleRow = metrics.isTightSingleRowHud && !compact
+        let hidePrefixes = compact || tightSingleRow
+        let badgeHeight: CGFloat = compact ? 23 : (tightSingleRow ? 24 : 26)
+        let fontSize: CGFloat = compact ? 10 : (tightSingleRow ? 10.5 : 11.5)
+        let badgeHorizontalPad: CGFloat = compact ? 5.5 : (tightSingleRow ? 6 : 8)
+
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: compact ? 3.5 : (tightSingleRow ? 4 : 5)) {
+                hudBadge(height: badgeHeight, horizontalPadding: badgeHorizontalPad) {
+                    HStack(spacing: 3) {
+                        if !hidePrefixes {
+                            Text(isEnglish ? "Key" : "调号").foregroundColor(theme.textMuted)
+                        }
+                        Text(keyLabel).fontWeight(.semibold).foregroundColor(theme.textPrimary)
+                    }
+                    .font(.system(size: fontSize))
+                }
+                hudBadge(height: badgeHeight, horizontalPadding: badgeHorizontalPad) {
+                    HStack(spacing: 3) {
+                        if !hidePrefixes {
+                            Text(isEnglish ? "Time" : "拍号").foregroundColor(theme.textMuted)
+                        }
+                        Text(tsLabel).font(PianoFont.mono(fontSize, weight: .semibold)).foregroundColor(theme.textPrimary)
+                    }
+                    .font(.system(size: fontSize))
+                }
+                hudBadge(height: badgeHeight, horizontalPadding: badgeHorizontalPad) {
+                    HStack(spacing: tightSingleRow ? 2 : 3) {
+                        Text("\(bpmValue)").font(PianoFont.mono(fontSize, weight: .bold)).foregroundColor(theme.textPrimary)
+                        Text("BPM").font(.system(size: fontSize - 0.5, weight: .medium)).foregroundColor(theme.textMuted)
+                        if !tempoMarking.isEmpty {
+                            Text("· \(tempoMarking)").font(.system(size: fontSize - 0.5, weight: .medium)).foregroundColor(theme.textSecondary).lineLimit(1)
+                        }
+                    }
+                }
+                HudLiveMetricsBadgesView(
+                    hudState: engine.hudState,
+                    isPickup: measureInfo.isPickup,
+                    beatsPerMeasure: measureInfo.beatsPerMeasure,
+                    showPedal: settings.showPedal,
+                    manualPedal: manualPedal,
+                    isEnglish: isEnglish,
+                    hidePrefixes: hidePrefixes,
+                    badgeHeight: badgeHeight,
+                    fontSize: fontSize,
+                    badgeHorizontalPad: badgeHorizontalPad,
+                    spacing: compact ? 3.5 : (tightSingleRow ? 4 : 5)
+                )
+            }
+            .padding(.vertical, 1)
+            .padding(.trailing, 14)
+        }
+        .mask(
+            HStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [Color.black, Color.black.opacity(0.0)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 16)
+            }
+        )
+    }
+
+    private func hudBadge<Content: View>(height: CGFloat, horizontalPadding: CGFloat, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, horizontalPadding)
+            .frame(height: height)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(theme.surfaceHover.opacity(0.65)))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(theme.borderHairline, lineWidth: 0.8))
+    }
+
+    private func rightCluster(includeModeToggle: Bool) -> some View {
+        let ultraTight = metrics.isHudSingleRow && metrics.size.width < 680
+        let tight = metrics.isCompactHeight || metrics.isTightSingleRowHud
+        let iconSize: CGFloat = metrics.isCompactHeight
+            ? 27
+            : (metrics.isDuoInnerExpanded ? 34 : (metrics.isTightSingleRowHud ? 28 : 31))
+
+        return HStack(spacing: ultraTight ? 3.5 : (tight ? 4 : 6)) {
+            if includeModeToggle {
+                modeToggle(compact: tight, tall: metrics.isDuoInnerExpanded)
+            }
+            #if DEBUG
+            if !hideDebugFpsBadge {
+                fpsBadge(compact: tight)
+            }
+            #endif
+            langToggleButton(size: iconSize)
+            themeToggleButton(size: iconSize)
+            orientationLockButton(size: iconSize)
+            settingsButton(size: iconSize)
+        }
+    }
+
+    private func modeToggle(compact: Bool, tall: Bool) -> some View {
+        HStack(spacing: 2) {
+            modeTabButton(mode: .waterfall, icon: "square.stack.3d.up.fill", label: isEnglish ? "3D" : "瀑布流", compact: compact, tall: tall)
+            modeTabButton(mode: .sheet, icon: "music.note.list", label: isEnglish ? "Sheet" : "乐谱", compact: compact, tall: tall)
+        }
+        .padding(2.5)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(theme.isDark ? Color.black.opacity(0.42) : Color.black.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(theme.borderHairline, lineWidth: 0.8))
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func modeTabButton(mode: VisualMode, icon: String, label: String, compact: Bool, tall: Bool) -> some View {
+        let selected = settings.mode == mode
+        let tabHeight: CGFloat = compact ? (tall ? 27 : 23) : 25
+        return Button {
+            HapticsManager.selection()
+            withAnimation(.easeInOut(duration: 0.22)) {
+                appVM.updateSettings { $0.mode = mode }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: compact ? 10 : 11, weight: .semibold))
+                Text(label).font(.system(size: compact ? 11 : 11.5, weight: .semibold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            }
+            .foregroundColor(selected ? Color(hex: 0x0A0C12) : theme.textSecondary)
+            .padding(.horizontal, compact ? 6.5 : 9)
+            .frame(height: tabHeight)
+            .fixedSize(horizontal: true, vertical: false)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? theme.goldBright : Color.clear))
+        }
+        .buttonStyle(.plain)
+    }
+
+    #if DEBUG
+    private func fpsBadge(compact: Bool) -> some View {
+        let color: Color = currentFps >= 50 ? theme.emerald : (currentFps >= 30 ? theme.goldBright : theme.rose)
+        return Text("\(currentFps) FPS")
+            .font(PianoFont.mono(compact ? 9.5 : 10, weight: .bold))
+            .foregroundColor(color)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, compact ? 5.5 : 6.5)
+            .frame(height: compact ? 24 : 28)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(theme.surfaceHover.opacity(0.75)))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(theme.borderHairline, lineWidth: 0.8))
+    }
+    #endif
+
+    private func langToggleButton(size: CGFloat) -> some View {
+        let radius: CGFloat = size >= 34 ? 9 : 8
+        return Button { appVM.toggleLanguage() } label: {
+            Text(isEnglish ? "中" : "EN")
+                .font(.system(size: size >= 34 ? 12.5 : 11, weight: .bold))
+                .foregroundColor(theme.textSecondary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 3)
+                .frame(minWidth: size, minHeight: size)
+                .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(theme.surfaceHover.opacity(0.75)))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(theme.borderHairline, lineWidth: 0.8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isEnglish ? "Switch to Chinese" : "切换为英文")
+    }
+
+    private func themeToggleButton(size: CGFloat) -> some View {
+        let radius: CGFloat = size >= 34 ? 9 : 8
+        return Button { appVM.toggleTheme() } label: {
+            Image(systemName: appVM.isDarkTheme ? "sun.max.fill" : "moon.stars.fill")
+                .font(.system(size: size >= 34 ? 14.5 : 12.5, weight: .semibold))
+                .foregroundColor(theme.goldBright)
+                .frame(width: size, height: size)
+                .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(theme.surfaceHover.opacity(0.75)))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(theme.borderHairline, lineWidth: 0.8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isEnglish ? "Toggle Theme" : "切换深浅主题")
+    }
+
+    private func orientationLockButton(size: CGFloat) -> some View {
+        let isLandscape = orientationManager.isCurrentlyLandscape || orientationManager.mode == .landscape
+        let radius: CGFloat = size >= 34 ? 9 : 8
+        return Button {
+            HapticsManager.selection()
+            orientationManager.toggleOrientation()
+        } label: {
+            Image(systemName: isLandscape ? "lock.rotation" : "rectangle.landscape.rotate")
+                .font(.system(size: size >= 34 ? 14.5 : 12.5, weight: .semibold))
+                .foregroundColor(isLandscape ? theme.goldBright : theme.textSecondary)
+                .frame(width: size, height: size)
+                .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(isLandscape ? theme.goldSoft : theme.surfaceHover.opacity(0.75)))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(isLandscape ? theme.borderGold : theme.borderHairline, lineWidth: 0.8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isEnglish ? "Toggle Screen Orientation" : "切换横竖屏")
+    }
+
+    private func settingsButton(size: CGFloat) -> some View {
+        let radius: CGFloat = size >= 34 ? 9 : 8
+        return Button {
+            HapticsManager.selection()
+            onOpenSettings()
+        } label: {
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: size >= 34 ? 15 : 13, weight: .semibold))
+                .foregroundColor(showSettings ? theme.goldBright : theme.textPrimary)
+                .frame(width: size, height: size)
+                .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(showSettings ? theme.goldSoft : theme.surfaceHover.opacity(0.75)))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(showSettings ? theme.borderGold : theme.borderHairline, lineWidth: 0.8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isEnglish ? "Settings" : "设置")
+    }
+}
+
+private struct VisualizerStageOverlaysView: View {
+    let song: SongDefinition
+    @ObservedObject var appVM: AppViewModel
+    @ObservedObject var engine: PlaybackEngine
+    let theme: PianoTheme
+    let metrics: AdaptiveLayoutMetrics
+    let manualActiveNotes: Set<Int>
+    let hasHandShifts: Bool
+    let cameraAdjusted: Bool
+    let onResetCamera: () -> Void
+
+    private var isEnglish: Bool { appVM.isEnglish }
+    private var settings: VisualizerSettings { appVM.settings }
+
+    var body: some View {
+        let showWaterfallHUD = settings.mode == .waterfall
+        let showSolfegeRibbon = showWaterfallHUD && settings.showLyricsBar && !engine.leadMelodyNotes.isEmpty
+
+        if metrics.stageOverlayUsesSeparateRows {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .top, spacing: 8) {
+                    stageTopLeftStack(showWaterfallHUD: showWaterfallHUD, compact: true)
+                    Spacer(minLength: 4)
+                    if cameraAdjusted {
+                        resetCameraPillButton
+                    }
+                }
+                if showSolfegeRibbon {
+                    HStack {
+                        Spacer(minLength: 0)
+                        solfegeRibbonView(compact: true)
+                        Spacer(minLength: 0)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
+        } else {
+            let ribbonCompact = metrics.isCompactHeight || metrics.size.width < 840
+            ZStack(alignment: .top) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        stageTopLeftStack(showWaterfallHUD: showWaterfallHUD, compact: metrics.isCompactHeight)
+                        if cameraAdjusted {
+                            resetCameraPillButton
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+
+                if showSolfegeRibbon {
+                    solfegeRibbonView(compact: ribbonCompact)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, metrics.isCompactHeight ? 8 : 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    @ViewBuilder
+    private func stageTopLeftStack(showWaterfallHUD: Bool, compact: Bool) -> some View {
+        if showWaterfallHUD {
+            VStack(alignment: .leading, spacing: compact ? 5 : 6) {
+                HStack(spacing: compact ? 8 : 11) {
+                    legendItem(color: theme.leftHand, label: isEnglish ? "LH" : "左手", compact: compact)
+                    legendItem(color: theme.rightHand, label: isEnglish ? "RH" : "右手", compact: compact)
+                    if settings.noteBadgeMode == .finger && hasHandShifts {
+                        legendItem(color: Color(hex: theme.isDark ? 0x2DD4BF : 0x0F766E),
+                                   label: isEnglish ? "Shift" : "移位", compact: compact, ring: true)
+                    }
+                }
+
+                if settings.showDynamics {
+                    liveVelocityMeter(compact: compact)
+                }
+            }
+            .padding(.horizontal, compact ? 9 : 11)
+            .padding(.vertical, compact ? 6 : 8)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.isDark ? Color(hex: 0x090C12, opacity: 0.84) : Color(hex: 0xFAF7F0, opacity: 0.90)))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(theme.borderHairline, lineWidth: 0.8))
+            .shadow(color: Color.black.opacity(theme.isDark ? 0.34 : 0.08), radius: 8, y: 3)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func legendItem(color: Color, label: String, compact: Bool, ring: Bool = false) -> some View {
+        HStack(spacing: 4) {
+            if ring {
+                Circle().strokeBorder(color, lineWidth: 1.5).frame(width: 9, height: 9)
+            } else {
+                Circle().fill(color).frame(width: compact ? 6 : 7, height: compact ? 6 : 7).shadow(color: color.opacity(0.6), radius: 3)
+            }
+            Text(label).font(.system(size: compact ? 10 : 11, weight: .medium)).foregroundColor(theme.textSecondary).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    private func liveVelocityMeter(compact: Bool) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 6.0, paused: !engine.snapshot.isPlaying && manualActiveNotes.isEmpty)) { _ in
+            let maxVel = engine.liveState.activeNotes.reduce(0.0) { max($0, $1.velocity) }
+            let clamped = CGFloat(min(1.0, max(0.0, maxVel)))
+
+            HStack(spacing: 6) {
+                Text(isEnglish ? "Velocity" : "触键力度")
+                    .font(.system(size: compact ? 9.5 : 10.5, weight: .medium))
+                    .foregroundColor(theme.textMuted)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(theme.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.09))
+                        Capsule()
+                            .fill(LinearGradient(colors: [theme.leftHand, theme.goldBright, theme.rightHand], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: max(0, geo.size.width * clamped))
+                    }
+                }
+                .frame(width: compact ? 76 : 96, height: 5)
+            }
+        }
+    }
+
+    private var resetCameraPillButton: some View {
+        Button {
+            HapticsManager.selection()
+            onResetCamera()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.counterclockwise").font(.system(size: 11, weight: .bold))
+                Text(isEnglish ? "Reset View" : "恢复视角").font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            }
+            .foregroundColor(theme.isDark ? Color(hex: 0xF3DFA2) : Color(hex: 0x8C6615))
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Capsule().fill(theme.isDark ? Color(hex: 0x0C1018, opacity: 0.90) : Color(hex: 0xFAF6EE, opacity: 0.94)))
+            .overlay(Capsule().strokeBorder(Color(hex: 0xD4AF5A, opacity: 0.48), lineWidth: 1))
+            .shadow(color: Color.black.opacity(theme.isDark ? 0.36 : 0.10), radius: 8, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isEnglish ? "Reset Camera View" : "恢复视角")
+    }
+
+    private func solfegeRibbonView(compact: Bool) -> some View {
+        SolfegeRibbonView(
+            song: song,
+            engine: engine,
+            leadMelodyNotes: engine.leadMelodyNotes,
+            solfegeSystem: settings.solfegeSystem,
+            isPlaying: engine.snapshot.isPlaying,
+            isEnglish: isEnglish,
+            compact: compact,
+            onChangeSolfegeSystem: { system in
+                appVM.updateSettings { $0.solfegeSystem = system }
+            },
+            onHideBar: {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    appVM.updateSettings { $0.showLyricsBar = false }
+                }
+            }
         )
     }
 }

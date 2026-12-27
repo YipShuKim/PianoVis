@@ -372,54 +372,38 @@ test('PianoKeyboard3D: active key matrixWorld depresses across registers and ret
   keyboard.dispose();
 });
 
-test('PianoKeyboard3D: concert grand pedal lyre proportions and sustain pedal animation', () => {
+test('PianoKeyboard3D: tabletop cabinet sits flush with no legs or under-piano pedals and animates damper rail', () => {
   const scene = new THREE.Scene();
   const keyboard = new stage.PianoKeyboard3D(4);
   scene.add(keyboard.group);
 
   keyboard.update(0.016, [], [], false, stage.DEFAULT_SETTINGS);
   scene.updateMatrixWorld(false);
-  assertObjectMatricesFinite(keyboard.group, 'pedal rest');
-  const rest = keyboard.getSustainPedalState();
-  assert.ok(rest.floorY <= -6.0, `floorY=${rest.floorY} too high`);
-  assert.ok(rest.pivotY >= rest.floorY + 0.5 && rest.pivotY <= rest.floorY + 1.2,
-    `pivotY=${rest.pivotY} disproportionate to floorY=${rest.floorY}`);
-  assert.ok(rest.pivotY < -5.0, `pedal lyre must hang well below belly (-0.64), got ${rest.pivotY}`);
-  assert.ok(Math.abs(rest.angle - (-0.04)) < 1e-4, `rest angle=${rest.angle}`);
-  assert.ok(Math.abs(rest.rodOffsetY) < 1e-4, `rest rodOffsetY=${rest.rodOffsetY}`);
-  assert.ok(rest.tipWorldY > rest.floorY + 0.4, `rest tipWorldY=${rest.tipWorldY} too close to floor`);
+  assertObjectMatricesFinite(keyboard.group, 'tabletop rest');
 
+  const floor = keyboard.group.getObjectByName('ConcertHallFloor');
+  assert.ok(floor, 'ConcertHallFloor must exist');
+  assert.ok(Math.abs(floor.position.y - (-0.64)) < 1e-4, `expected flush tabletop floor y=-0.64, got ${floor.position.y}`);
+
+  for (const forbidden of ['SustainPedalPivot', 'SustainPedalRod', 'SustainPedalBrass']) {
+    assert.equal(keyboard.group.getObjectByName(forbidden), undefined, `unexpected under-piano mesh ${forbidden}`);
+  }
+  const goldTrim = keyboard.group.getObjectByName('PianoGoldTrimMerged');
+  assert.ok(goldTrim?.geometry, 'PianoGoldTrimMerged must exist');
+  const goldTris = goldTrim.geometry.index
+    ? goldTrim.geometry.index.count / 3
+    : goldTrim.geometry.attributes.position.count / 3;
+  assert.ok(goldTris <= 120, `expected lightweight gold trim (<=120 tris), got ${goldTris}`);
+
+  assert.ok(keyboard.getDamperLift() < 1e-3);
   for (let i = 0; i < 20; i++) {
     keyboard.update(0.025, [], [], true, stage.DEFAULT_SETTINGS);
   }
-  scene.updateMatrixWorld(false);
-  assertObjectMatricesFinite(keyboard.group, 'pedal pressed');
-  const pressed = keyboard.getSustainPedalState();
-  assert.ok(pressed.angle > rest.angle + 0.2, `expected pedal angle to drop down: ${rest.angle} -> ${pressed.angle}`);
-  assert.ok(pressed.rodOffsetY > 0.14, `expected push-rod to lift: ${pressed.rodOffsetY}`);
-  assert.ok(pressed.tipWorldY < rest.tipWorldY - 0.2, `expected tip to lower: ${rest.tipWorldY} -> ${pressed.tipWorldY}`);
-  assert.ok(pressed.tipWorldY > pressed.floorY + 0.4, `pressed tip must clear floor: ${pressed.tipWorldY} vs ${pressed.floorY}`);
-
-  // Static capture resets pedal to rest, restore brings back pressed state, partial hides it cleanly
-  keyboard.prepareStaticCapture();
-  assert.ok(Math.abs(keyboard.getSustainPedalState().angle - (-0.04)) < 1e-4);
-  keyboard.restoreAfterStaticCapture();
-  assert.ok(keyboard.getSustainPedalState().angle > 0.15);
-  keyboard.setPartialDynamicMode(true);
-  const pedalPivot = keyboard.group.getObjectByName('SustainPedalPivot');
-  const pedalRod = keyboard.group.getObjectByName('SustainPedalRod');
-  assert.equal(pedalPivot?.visible, false);
-  assert.equal(pedalRod?.visible, false);
-  keyboard.setPartialDynamicMode(false);
-  assert.equal(pedalPivot?.visible, true);
-  assert.equal(pedalRod?.visible, true);
-
+  assert.ok(keyboard.getDamperLift() > 0.9, `expected damper rail to lift, got ${keyboard.getDamperLift()}`);
   for (let i = 0; i < 30; i++) {
     keyboard.update(0.025, [], [], false, stage.DEFAULT_SETTINGS);
   }
-  const released = keyboard.getSustainPedalState();
-  assert.ok(Math.abs(released.angle - rest.angle) < 1e-3, `released angle=${released.angle} did not return to ${rest.angle}`);
-  assert.ok(Math.abs(released.rodOffsetY) < 1e-3, `released rodOffsetY=${released.rodOffsetY}`);
+  assert.ok(keyboard.getDamperLift() < 1e-2, `expected damper rail to settle, got ${keyboard.getDamperLift()}`);
   keyboard.dispose();
 });
 

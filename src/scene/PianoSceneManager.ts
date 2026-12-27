@@ -109,14 +109,13 @@ export interface PianoSceneCallbacks {
 }
 
 const USER_ZOOM_MIN = 0.52;
-const USER_ZOOM_MAX = 2.1;
+const USER_ZOOM_MAX = 1.65;
 const USER_PAN_X_LIMIT = KEYBOARD_TOTAL_WIDTH * 0.45;
 const USER_PAN_Z_LIMIT = 6.0;
-const CAMERA_PITCH_MIN = -0.14;
+const CAMERA_PITCH_MIN = 0.06;
 const CAMERA_PITCH_MAX = 1.54;
 const CAMERA_DIST_MIN = 2.6;
-const CAMERA_DIST_MAX = 32;
-const CAMERA_MIN_Y = -6.15;
+const CAMERA_DIST_MAX = 26;
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
@@ -368,7 +367,7 @@ export class PianoSceneManager {
     this.scene.fog = null;
 
     // Camera
-    this.camera = new THREE.PerspectiveCamera(38, initW / initH, 0.1, 120);
+    this.camera = new THREE.PerspectiveCamera(38, initW / initH, 0.1, 80);
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
 
@@ -1534,16 +1533,15 @@ export class PianoSceneManager {
     );
     const newYaw = baseYaw + this.currentUserYawDelta;
 
-    const lowAngleBlend = clamp((0.15 - newPitch) / 0.29, 0, 1);
     const lx = this.baseLookAt.x + this.currentUserPanX;
-    const ly = this.baseLookAt.y - lowAngleBlend * 3.1;
+    const ly = this.baseLookAt.y;
     const lz = this.baseLookAt.z + this.currentUserPanZ;
     const cosP = Math.cos(newPitch);
 
     this.targetLookAt.set(lx, ly, lz);
     this.targetCamPos.set(
       lx + Math.sin(newYaw) * cosP * newR,
-      Math.max(CAMERA_MIN_Y, ly + Math.sin(newPitch) * newR),
+      ly + Math.sin(newPitch) * newR,
       lz + Math.cos(newYaw) * cosP * newR,
     );
   }

@@ -231,19 +231,8 @@ const EBONY_BODY_HEX = 0x252e40;
 const MATTE_INNER_HEX = 0x161d2b;
 const CRIMSON_FELT_HEX = 0x8f1824;
 const GOLD_TRIM_HEX = 0xe5c168;
-
-// Concert grand proportions (1 unit ≈ 9.74 cm, keytop y = +0.22, belly bottom y = -0.64)
-const FLOOR_Y = -6.80;
-const LYRE_Z = -0.78;
-const PEDAL_PIVOT_Y = -6.02;
-const PEDAL_PIVOT_Z = -0.48;
-const PEDAL_X: readonly [number, number, number] = [-0.76, 0, 0.76];
-const SUSTAIN_PEDAL_REST_ANGLE = -0.04;
-const SUSTAIN_PEDAL_PRESS_ANGLE = 0.20;
-const SUSTAIN_ROD_BASE_Y = -3.26;
-const SUSTAIN_ROD_LIFT = 0.16;
-const PEDAL_TIP_LENGTH = 1.08;
-const SUSTAIN_PEDAL_BASE_EMISSIVE = 0.18;
+// Tabletop seating plane matching the bottom of the lower belly rail (y = -0.53 - 0.11)
+const TABLETOP_FLOOR_Y = -0.64;
 
 const WHITE_KEY_DIP_ANGLE = 0.082; // ~4.7 deg
 const BLACK_KEY_DIP_ANGLE = 0.076; // ~4.35 deg
@@ -580,9 +569,6 @@ export class PianoKeyboard3D {
   private damperLipMesh!: THREE.Mesh;
   private damperBrassMat!: THREE.MeshPhongMaterial;
   private damperGlowMat!: THREE.MeshBasicMaterial;
-  private sustainPedalPivot!: THREE.Group;
-  private sustainRodMesh!: THREE.Mesh;
-  private sustainPedalMat!: THREE.MeshPhongMaterial;
   private ebonyMat!: THREE.MeshPhongMaterial;
   private matteInnerMat!: THREE.MeshLambertMaterial;
   private floorMat!: THREE.ShaderMaterial;
@@ -910,32 +896,6 @@ export class PianoKeyboard3D {
     return indexed;
   }
 
-  private createBrassPedalGeometry(): THREE.BufferGeometry {
-    const shape = new THREE.Shape();
-    shape.moveTo(-0.075, 0);
-    shape.lineTo(0.075, 0);
-    shape.lineTo(0.078, 0.68);
-    shape.quadraticCurveTo(0.13, 0.78, 0.13, 0.94);
-    shape.quadraticCurveTo(0.13, PEDAL_TIP_LENGTH, 0, PEDAL_TIP_LENGTH);
-    shape.quadraticCurveTo(-0.13, PEDAL_TIP_LENGTH, -0.13, 0.94);
-    shape.quadraticCurveTo(-0.13, 0.78, -0.078, 0.68);
-    shape.closePath();
-
-    const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.044,
-      bevelEnabled: true,
-      bevelThickness: 0.009,
-      bevelSize: 0.008,
-      bevelSegments: 2,
-      curveSegments: 10,
-    });
-    // Map shape (X, Y) onto (X, +Z) with thickness centered on Y = 0
-    geo.translate(0, 0, -0.022);
-    geo.rotateX(Math.PI / 2);
-    geo.computeVertexNormals();
-    return geo;
-  }
-
   private buildPianoBody(): void {
     // Satin lacquered charcoal-ebony chassis so cheeks, keyslip & fallboard stay sculptural in both themes
     const ebonyMat = new THREE.MeshPhongMaterial({
@@ -1057,76 +1017,10 @@ export class PianoKeyboard3D {
       goldTempDisposables.push(geo);
     };
 
-    // 4 sculpted tapered concert legs (capital, stepped collar, shaft, ferrule, caster)
-    const legPositions: Array<[number, number]> = [
-      [-5.85, 0.28],
-      [5.85, 0.28],
-      [-5.25, -1.84],
-      [5.25, -1.84],
-    ];
-    for (const [lx, lz] of legPositions) {
-      addEbony(new THREE.BoxGeometry(0.76, 0.44, 0.76), lx, -0.86, lz);
-      addEbony(new THREE.BoxGeometry(0.84, 0.12, 0.84), lx, -1.14, lz);
-      const shaftGeo = new THREE.CylinderGeometry(0.36, 0.21, 4.92, 4);
-      shaftGeo.rotateY(Math.PI / 4);
-      shaftGeo.computeVertexNormals();
-      addEbony(shaftGeo, lx, -3.66, lz);
-      addGold(new THREE.CylinderGeometry(0.215, 0.19, 0.26, 12), lx, -6.25, lz);
-      addGold(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 10), lx, -6.46, lz);
-      addGold(new THREE.BoxGeometry(0.22, 0.18, 0.18), lx, -6.54, lz);
-      const wheelGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.16, 16);
-      wheelGeo.rotateZ(Math.PI / 2);
-      wheelGeo.computeVertexNormals();
-      addGold(wheelGeo, lx, FLOOR_Y + 0.14, lz);
-    }
-
-    // Center pedal lyre (upper block, twin columns, lower box, angled rear stays)
-    addEbony(new THREE.BoxGeometry(2.64, 0.26, 0.72), 0, -0.77, LYRE_Z);
-    for (const s of [-1, 1]) {
-      addEbony(new THREE.BoxGeometry(0.22, 4.72, 0.24), s * 1.08, -3.26, LYRE_Z);
-      addEbony(new THREE.BoxGeometry(0.30, 0.12, 0.30), s * 1.08, -0.96, LYRE_Z);
-      addEbony(new THREE.BoxGeometry(0.30, 0.12, 0.30), s * 1.08, -5.56, LYRE_Z);
-
-      const start = new THREE.Vector3(s * 0.94, -5.85, LYRE_Z - 0.36);
-      const end = new THREE.Vector3(s * 1.10, -0.66, -2.02);
-      const dir = new THREE.Vector3().subVectors(end, start);
-      const stayLen = dir.length();
-      const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
-      const stayQuat = new THREE.Quaternion().setFromUnitVectors(
-        new THREE.Vector3(0, 1, 0),
-        dir.normalize(),
-      );
-      const stayGeo = new THREE.CylinderGeometry(0.068, 0.068, stayLen, 10);
-      stayGeo.applyQuaternion(stayQuat);
-      stayGeo.computeVertexNormals();
-      addEbony(stayGeo, mid.x, mid.y, mid.z);
-
-      for (const anchor of [start, end]) {
-        const collarGeo = new THREE.CylinderGeometry(0.095, 0.095, 0.14, 10);
-        collarGeo.applyQuaternion(stayQuat);
-        collarGeo.computeVertexNormals();
-        addGold(collarGeo, anchor.x, anchor.y, anchor.z);
-      }
-    }
-    addEbony(new THREE.BoxGeometry(2.68, 0.74, 0.76), 0, -5.99, LYRE_Z);
-    addGold(new THREE.BoxGeometry(2.48, 0.025, 0.02), 0, -5.74, LYRE_Z + 0.39);
-    for (const px of PEDAL_X) {
-      addGold(new THREE.BoxGeometry(0.28, 0.03, 0.04), px, -5.84, LYRE_Z + 0.39);
-      addGold(new THREE.BoxGeometry(0.28, 0.03, 0.04), px, -6.22, LYRE_Z + 0.39);
-    }
-
-    // Vertical brass push-rods & sculpted pedals (left/center static, right sustain animated)
-    for (const px of [PEDAL_X[0], PEDAL_X[1]]) {
-      addGold(new THREE.CylinderGeometry(0.032, 0.032, 4.76, 10), px, SUSTAIN_ROD_BASE_Y, LYRE_Z);
-      const pedalGeo = this.createBrassPedalGeometry();
-      pedalGeo.rotateX(SUSTAIN_PEDAL_REST_ANGLE);
-      pedalGeo.computeVertexNormals();
-      addGold(pedalGeo, px, PEDAL_PIVOT_Y, PEDAL_PIVOT_Z);
-    }
-
     const rawMergedEbony = mergeStaticGeometries(ebonyParts);
     for (const g of tempDisposables) g.dispose();
-    const mergedEbonyGeo = cullHiddenFacesAndIndex(rawMergedEbony, false, false);
+    // Cull hidden underside faces because the tabletop cabinet rests flush on TABLETOP_FLOOR_Y.
+    const mergedEbonyGeo = cullHiddenFacesAndIndex(rawMergedEbony, true, false);
     rawMergedEbony.dispose();
 
     // LessDepth also makes the first coplanar triangle win within the chassis.
@@ -1164,35 +1058,6 @@ export class PianoKeyboard3D {
     this.group.add(goldTrim);
     this.staticBodyObjects.push(goldTrim);
     this.disposables.push(mergedGoldGeo);
-
-    // Animated right sustain pedal & push-rod synchronized with sustain damper lift
-    this.sustainPedalMat = new THREE.MeshPhongMaterial({
-      color: 0xe6be63,
-      specular: 0xfff5cc,
-      shininess: 124,
-      emissive: 0x8f6214,
-      emissiveIntensity: SUSTAIN_PEDAL_BASE_EMISSIVE,
-    });
-    const sustainPedalGeo = this.createBrassPedalGeometry();
-    const sustainPedalMesh = new THREE.Mesh(sustainPedalGeo, this.sustainPedalMat);
-    sustainPedalMesh.name = 'SustainPedalBrass';
-    this.freezeStatic(sustainPedalMesh, false);
-
-    this.sustainPedalPivot = new THREE.Group();
-    this.sustainPedalPivot.name = 'SustainPedalPivot';
-    this.sustainPedalPivot.position.set(PEDAL_X[2], PEDAL_PIVOT_Y, PEDAL_PIVOT_Z);
-    this.sustainPedalPivot.rotation.x = SUSTAIN_PEDAL_REST_ANGLE;
-    this.sustainPedalPivot.add(sustainPedalMesh);
-    this.freezeStatic(this.sustainPedalPivot, false);
-    this.group.add(this.sustainPedalPivot);
-
-    const sustainRodGeo = new THREE.CylinderGeometry(0.032, 0.032, 4.76, 10);
-    this.sustainRodMesh = new THREE.Mesh(sustainRodGeo, this.sustainPedalMat);
-    this.sustainRodMesh.name = 'SustainPedalRod';
-    this.sustainRodMesh.position.set(PEDAL_X[2], SUSTAIN_ROD_BASE_Y, LYRE_Z);
-    this.freezeStatic(this.sustainRodMesh, false);
-    this.group.add(this.sustainRodMesh);
-    this.disposables.push(this.sustainPedalMat, sustainPedalGeo, sustainRodGeo);
 
     // Embossed gold PIANOVIS nameplate centered cleanly on the fallboard face
     const plateTex = this.createNameplateTexture();
@@ -1280,9 +1145,9 @@ export class PianoKeyboard3D {
       damperLipGeo,
     );
 
-    // 7. Concert hall floor plane, last among opaque surfaces.
+    // 7. Tabletop surface plane flush under the lower belly rail, last among opaque surfaces.
     // Vertex-lit on a modest 24x16 grid so fragment shader is 1 instruction across 4K pixels.
-    const floorGeo = new THREE.PlaneGeometry(110, 90, 24, 16);
+    const floorGeo = new THREE.PlaneGeometry(60, 40, 24, 16);
     this.floorMat = new THREE.ShaderMaterial({
       uniforms: {
         uBaseColor: { value: new THREE.Color(0x0c111d) },
@@ -1299,7 +1164,7 @@ export class PianoKeyboard3D {
     const floor = new THREE.Mesh(floorGeo, this.floorMat);
     floor.name = 'ConcertHallFloor';
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, FLOOR_Y, -3.5);
+    floor.position.set(0, TABLETOP_FLOOR_Y, -3.5);
     floor.renderOrder = 6;
     this.freezeStatic(floor);
     this.group.add(floor);
@@ -2391,12 +2256,6 @@ export class PianoKeyboard3D {
       this.damperBrassMat.emissiveIntensity = 0.22 + this.damperLift * 0.68;
       this.damperGlowMat.opacity = this.damperLift * 0.85;
       this.damperLipMesh.visible = this.damperLift > 0.002;
-      this.sustainPedalPivot.rotation.x =
-        SUSTAIN_PEDAL_REST_ANGLE + this.damperLift * (SUSTAIN_PEDAL_PRESS_ANGLE - SUSTAIN_PEDAL_REST_ANGLE);
-      this.sustainPedalPivot.updateMatrix();
-      this.sustainRodMesh.position.y = SUSTAIN_ROD_BASE_Y + this.damperLift * SUSTAIN_ROD_LIFT;
-      this.sustainRodMesh.updateMatrix();
-      this.sustainPedalMat.emissiveIntensity = SUSTAIN_PEDAL_BASE_EMISSIVE + this.damperLift * 0.50;
     }
 
     return isAnimating;
@@ -2404,23 +2263,6 @@ export class PianoKeyboard3D {
 
   public getDamperLift(): number {
     return this.damperLift;
-  }
-
-  public getSustainPedalState(): {
-    angle: number;
-    rodOffsetY: number;
-    pivotY: number;
-    floorY: number;
-    tipWorldY: number;
-  } {
-    const angle = this.sustainPedalPivot.rotation.x;
-    return {
-      angle,
-      rodOffsetY: this.sustainRodMesh.position.y - SUSTAIN_ROD_BASE_Y,
-      pivotY: PEDAL_PIVOT_Y,
-      floorY: FLOOR_Y,
-      tipWorldY: PEDAL_PIVOT_Y - Math.sin(angle) * PEDAL_TIP_LENGTH,
-    };
   }
 
   public getHasActiveRipples(): boolean {
@@ -2445,12 +2287,6 @@ export class PianoKeyboard3D {
     this.damperBarGroup.position.y = 0;
     this.damperBarGroup.updateMatrix();
     this.damperLipMesh.visible = false;
-    this.sustainPedalPivot.visible = true;
-    this.sustainPedalPivot.rotation.x = SUSTAIN_PEDAL_REST_ANGLE;
-    this.sustainPedalPivot.updateMatrix();
-    this.sustainRodMesh.visible = true;
-    this.sustainRodMesh.position.y = SUSTAIN_ROD_BASE_Y;
-    this.sustainRodMesh.updateMatrix();
     this.stripInstanced.visible = false;
     this.rippleInstanced.visible = false;
     this.dynWhiteKeyInstanced.visible = false;
@@ -2502,11 +2338,6 @@ export class PianoKeyboard3D {
     this.damperBarGroup.position.y = this.stashedDamperY;
     this.damperBarGroup.updateMatrix();
     this.damperLipMesh.visible = this.stashedDamperLipVisible;
-    this.sustainPedalPivot.rotation.x =
-      SUSTAIN_PEDAL_REST_ANGLE + this.damperLift * (SUSTAIN_PEDAL_PRESS_ANGLE - SUSTAIN_PEDAL_REST_ANGLE);
-    this.sustainPedalPivot.updateMatrix();
-    this.sustainRodMesh.position.y = SUSTAIN_ROD_BASE_Y + this.damperLift * SUSTAIN_ROD_LIFT;
-    this.sustainRodMesh.updateMatrix();
     this.stripInstanced.visible = this.stashedStripVisible;
     this.rippleInstanced.visible = this.stashedRippleVisible;
 
@@ -2567,8 +2398,6 @@ export class PianoKeyboard3D {
     this.blackKeyInstanced.visible = !partial;
     this.labelMesh.visible = !partial && this.currentLabelMode !== 'none';
     this.damperBarGroup.visible = !partial && this.damperBarBaseVisible;
-    this.sustainPedalPivot.visible = !partial;
-    this.sustainRodMesh.visible = !partial;
     if (!partial) {
       this.dynWhiteKeyInstanced.visible = false;
       this.dynBlackKeyInstanced.visible = false;
@@ -2737,7 +2566,6 @@ export class PianoKeyboard3D {
     this.keyList.length = 0;
     this.keyByMidi.fill(null);
     this.interactiveMeshes.length = 0;
-    this.sustainPedalPivot.clear();
     this.damperBarGroup.clear();
     this.group.clear();
   }
